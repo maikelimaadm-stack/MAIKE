@@ -52,7 +52,7 @@
 import { resolverUnidade, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
-import { consumirCustoMedio, consumirPorLote } from '../estoqueFisico/estoqueFisicoMotor.js';
+import { consumirCustoMedio, consumirPorLote, normalizarLoteDaEntrada } from '../estoqueFisico/estoqueFisicoMotor.js';
 import {
   TIPOS_DESPESA, TIPO_PERCENTUAL, TIPO_VALOR, elegiveisDoGeral, normalizarAjuste, ratearDespesasAquisicao, valorDoAjuste,
 } from './valoresAquisicao.js';
@@ -198,6 +198,12 @@ export const normalizarDocumento = (corpo, casas) => {
     doc.valor_bruto = null;
   }
   doc.itens = itensCorpo.map((it, indice) => normalizarItem(it, indice, casas));
+  // D-PROD-673: o lote do fabricante e a validade na linha só existem na COMPRA (na venda os lotes de onde sai são
+  // escolhidos na confirmação, ou o FEFO).
+  const comLote = doc.itens.findIndex((i) => i.lote_fabricante || i.data_validade);
+  if (comLote >= 0 && corpo.direcao !== 'PAGAR') {
+    throw invalido('na venda o lote não vai na linha: os lotes de onde sai são escolhidos na confirmação', { field: 'lote_fabricante', reason: 'lote_na_venda', colecao: 'itens', indice: comLote });
+  }
   const temMercadoria = doc.itens.some((i) => i.tipo_item === 'MERCADORIA');
   if (temMercadoria) {
     if (!presente(corpo.data_operacional)) {
@@ -253,8 +259,14 @@ const normalizarItem = (it, indice, casas = 4) => {
     // D-PROD-288 / D-PROD-371 (UE-2): a unidade de estoque do produto (KG, L, SC, UN...), SACO ou a sigla de uma
     // conversão dele; quem confere é o plano, com o produto (`exigirUnidadeCompativel`).
     if (typeof it.unidade !== 'string' || !it.unidade.trim()) throw invalido('mercadoria usa a unidade de estoque do produto ou uma unidade de conversão dele', { field: 'unidade', reason: 'unidade_invalida', ...extra });
-    return { ...base, produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, descricao: textoLinha(it.descricao, 'descricao', {}, extra) };
+    // D-PROD-673: lote do fabricante e validade da linha (a confirmação usa estes quando o corpo não traz outros).
+    const lote = normalizarLoteDaEntrada(it.lote_fabricante, it.data_validade, { indice });
+    return {
+      ...base, produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, descricao: textoLinha(it.descricao, 'descricao', {}, extra),
+      lote_fabricante: lote.fabricante, data_validade: lote.validade,
+    };
   }
+  if (presente(it.lote_fabricante) || presente(it.data_validade)) throw invalido('serviço não tem lote', { field: 'lote_fabricante', reason: 'nao_permitido_em_servico', ...extra });
   if (presente(it.produto_id)) throw invalido('serviço não tem produto', { field: 'produto_id', reason: 'nao_permitido_em_servico', ...extra });
   if (presente(it.local_estoque_id)) throw invalido('serviço não tem local de estoque', { field: 'local_estoque_id', reason: 'nao_permitido_em_servico', ...extra });
   if (it.unidade !== 'UN') throw invalido('serviço usa a unidade UN', { field: 'unidade', reason: 'unidade_invalida', ...extra });

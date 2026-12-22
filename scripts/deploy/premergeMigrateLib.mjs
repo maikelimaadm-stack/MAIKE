@@ -404,6 +404,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // operacao_financeira_id; "SaidaEstoque": documento_chave, documento_numero, operacao_financeira_id) e 4 índices NÃO
   // únicos tenant-first. Nenhuma tabela nova, UNIQUE, CHECK, FK, DROP, RENAME, ALTER COLUMN ou DML.
   '20270105100000_estoque_financeiro_vinculos': 'aa0a2b56ac3d27f4040d64b0538876fa2f7e0d1eb3f91315fef79c28cbc0944e',
+  // D-PROD-673: EXPAND (aplicar só pela permissão do proprietário) — lote do fabricante e validade na linha do lançamento
+  // da Central: 2 colunas anuláveis sem DEFAULT em "OperacaoFinanceiraItem". Nenhuma tabela nova, índice, UNIQUE,
+  // CHECK, FK, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270106100000_financeiro_item_lote': '4b00f6d8e9b2435954f17c0e33a58abaf419eb04dc8f31709fe59b675563666b',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

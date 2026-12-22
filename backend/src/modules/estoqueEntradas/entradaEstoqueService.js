@@ -49,11 +49,13 @@ import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/pris
 import { registrarEvento } from '../auditoria/auditService.js';
 import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import { MOTIVO_AJUSTES_AUSENTES, ajusteAusenteNaEdicao, mensagemAjusteAusente } from '../financeiro/travaAjustesEdicao.js';
+import { lancarLigadoAoEstoqueNaTransacao } from '../financeiro/operacaoFinanceiraService.js';
 import {
   aplicarEntradaDocumentada, estornarEntradaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
 import {
   avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, entradaManualComDocumento, lancamentoQueMexeNoEstoque, travarDocumentoDeEstoque,
+  exigirLancamentoLigadoNaEdicao, lancamentoLigadoResumo,
 } from '../estoqueFisico/documentoDeEstoque.js';
 import { lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
@@ -243,6 +245,7 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     motivo_exclusao: e.motivo_exclusao,
     excluida_de: e.excluida_de,
     operacao_financeira_id: e.operacao_financeira_id ?? null, // D-PROD-671: o lançamento da Central ligado (sem valores)
+    lancamento_financeiro: await lancamentoLigadoResumo(db, cli, e.operacao_financeira_id), // D-PROD-675: número e situação, sem valores
     itens_historico: e.itens.filter((i) => i.revisao_fim !== null).map(comoItem),
     eventos: e.eventos.map((v) => ({
       id: v.id, tipo: v.tipo, modo: v.modo, revisao_anterior: v.revisao_anterior, revisao_nova: v.revisao_nova,
@@ -541,7 +544,9 @@ export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const entrada = normalizarCriacao(corpo);
-  const fingerprint = fingerprintDePayload(fingerprintDaCriacao(entrada));
+  // D-PROD-673: "Gerar conta a pagar" — o lançamento da Central nasce ligado a esta entrada, na mesma transação.
+  const financeiro = corpo.financeiro ?? null;
+  const fingerprint = fingerprintDePayload({ ...fingerprintDaCriacao(entrada), ...(financeiro ? { financeiro } : {}) });
   const r = await emTransacao(
     TRANSACAO_LONGA,
     (tx) =>
@@ -632,9 +637,12 @@ export const criar = async (contexto, corpo) => {
             },
           });
           await registrarEvento(contexto, { acao: 'entrada_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: { ...paraAuditoria(cabecalho, linhas), ...(despesas.length ? { despesas } : {}) } }, tx);
+          // D-PROD-673: o lançamento gerado já ligado (VINCULADO: títulos sim, estoque não — a entrada já movimentou).
+          const lancamento = financeiro ? await lancarLigadoAoEstoqueNaTransacao(tx, contexto, { empresaId, lado: 'entrada', documentoEstoqueId: id, financeiro }) : null;
           // D-PROD-671 (J10): documento parecido já lançado → AVISO na resposta (gravou; não bloqueia).
           const avisos = avisoDeSemelhantes(await documentosSemelhantes(tx, cli, empresaId, { lado: 'ENTRADA', documento: entrada.documento_numero, ignorar: id, parceiroId: entrada.fornecedor_id ?? null }));
-          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(avisos.length ? { avisos } : {}) } };
+          const todosAvisos = [...avisos, ...(lancamento?.avisos ?? [])]; // D-PROD-674: + o aviso de quantidade do lançamento gerado
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: { id: lancamento.id, numero: lancamento.numero } } : {}), ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }`. Nenhuma unique gravada aqui tem `operation_id`:
@@ -909,6 +917,8 @@ const substituir = async (tx, contexto, e, corpo = {}) => {
     if (!p) throw invalida('produto_id', 'produto_inexistente', 'produto não encontrado nesta fazenda');
     if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo');
   }
+  // D-PROD-674: ligada a um lançamento confirmado, a edição mantém o fornecedor e os produtos dele.
+  await exigirLancamentoLigadoNaEdicao(tx, cli, atual, { lado: 'entrada', produtoIds: novosIds, fornecedorId: nova.fornecedor_id ?? null });
   // A trava do documento na mesma posição da criação (depois dos produtos, antes das camadas); a própria entrada não conflita.
   await exigirDocumentoLivre(tx, cli, empresaId, nova.documento_numero, e.id, nova.fornecedor_id ?? null);
   // D-PROD-576: despesas ausentes no corpo → as vigentes ficam (rateadas de novo sobre as linhas novas); [] → nenhuma.

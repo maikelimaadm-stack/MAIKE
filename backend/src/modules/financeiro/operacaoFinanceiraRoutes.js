@@ -42,8 +42,8 @@ import {
 } from './operacaoFinanceiraPlano.js';
 import { CRITERIO_QUANTIDADE, CRITERIO_VALOR, TIPOS_AJUSTE } from './valoresAquisicao.js';
 import {
-  LIMITE_LISTA_MAXIMO, LIMITE_LISTA_PADRAO, SITUACOES_LISTA, cancelar, confirmar, criarRascunho, descartarRascunho, detalhar, elegibilidade, estornarLiquidacao,
-  excluirConfirmado, listar, previa, registrarLiquidacao, retificar, substituirRascunho,
+  LIMITE_LISTA_MAXIMO, LIMITE_LISTA_PADRAO, SITUACOES_LISTA, cancelar, confirmar, criarRascunho, descartarRascunho, desvincularEstoque, detalhar, elegibilidade, estornarLiquidacao,
+  excluirConfirmado, listar, previa, registrarLiquidacao, retificar, substituirRascunho, vincularEstoque,
 } from './operacaoFinanceiraService.js';
 import { definirPerfil, obterPerfil } from './perfilFinanceiroService.js';
 import { DATA_VALIDADE, LOTES_ESCOLHIDOS, LOTE_FABRICANTE } from '../estoqueFisico/loteEscolhaSchema.js';
@@ -116,6 +116,9 @@ const ITEM = {
     rateios: { type: 'array', maxItems: MAX_RATEIOS_ITENS_TOTAL, items: RATEIO },
     desconto: AJUSTE,
     acrescimo: AJUSTE,
+    // D-PROD-673: lote do fabricante e validade na linha da compra (na venda, recusado: os lotes vêm na confirmação).
+    lote_fabricante: LOTE_FABRICANTE,
+    data_validade: DATA_VALIDADE,
   },
 };
 const PARCELA = { type: 'object', required: ['vencimento', 'valor'], additionalProperties: false, properties: { vencimento: DIA, valor: DINHEIRO } };
@@ -148,6 +151,25 @@ const DOC_PROPS = {
   parcelas: { type: 'array', minItems: 1, maxItems: MAX_PARCELAS, items: PARCELA },
 };
 const DOC_OBRIGATORIOS = ['empresa_id', 'direcao', 'conteudo', 'condicao', 'parceiro_id', 'data_emissao', 'rateio_modo', 'parcelas'];
+
+/**
+ * D-PROD-673 — "Gerar a pagar/receber" no Estoque: o lançamento da Central que nasce JÁ LIGADO à entrada (ou saída)
+ * manual, na mesma transação. O mesmo documento do POST, sem `empresa_id` (é a da entrada) e sem `direcao` (compra na
+ * entrada, venda na saída); `baixa_no_ato` como na confirmação.
+ */
+const DOC_SEM_EMPRESA = Object.fromEntries(Object.entries(DOC_PROPS).filter(([k]) => k !== 'empresa_id' && k !== 'direcao'));
+export const FINANCEIRO_LIGADO_AO_ESTOQUE = Object.freeze({
+  type: 'object',
+  required: ['documento'],
+  additionalProperties: false,
+  properties: {
+    documento: { type: 'object', required: DOC_OBRIGATORIOS.filter((c) => c !== 'empresa_id' && c !== 'direcao'), additionalProperties: false, properties: DOC_SEM_EMPRESA },
+    baixa_no_ato: {
+      type: 'object', required: ['metodo', 'data'], additionalProperties: false,
+      properties: { metodo: ENUM(METODOS), data: DIA, referencia: TEXTO_NULO(120) },
+    },
+  },
+});
 
 // D-PROD-158: `duplicado_de_id` (opcional) = cópia de outro lançamento da MESMA empresa (só proveniência no AuditLog).
 const CRIAR = {
@@ -198,7 +220,27 @@ const CONFIRMAR = {
       // D-PROD-671: "a mercadoria já entrou/saiu no estoque" — a entrada (compra) ou a saída (venda) manual a ligar; a
       // confirmação não mexe no estoque (efeito VINCULADO).
       vinculo_estoque_id: ID,
+      // D-PROD-673: "só financeiro" — confirma o lançamento com mercadoria sem mexer no estoque (liga depois).
+      efeito_estoque: ENUM(['NENHUM']),
     },
+  },
+};
+/** D-PROD-673: ligar depois a entrada/saída manual ao lançamento confirmado só no financeiro. */
+const VINCULAR_ESTOQUE = {
+  params: PARAMS,
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'operation_id', 'versao', 'vinculo_estoque_id'],
+    additionalProperties: false,
+    properties: { empresa_id: ID, operation_id: OPERATION_ID, versao: { type: 'integer', minimum: 1 }, vinculo_estoque_id: ID },
+  },
+};
+/** D-PROD-674: desfazer o vínculo (o lançamento fica só financeiro; nada é cancelado). */
+const DESVINCULAR_ESTOQUE = {
+  params: PARAMS,
+  body: {
+    type: 'object', required: ['empresa_id', 'operation_id', 'versao'], additionalProperties: false,
+    properties: { empresa_id: ID, operation_id: OPERATION_ID, versao: { type: 'integer', minimum: 1 } },
   },
 };
 const CANCELAR = {
@@ -418,6 +460,11 @@ export const registrarOperacaoFinanceiraRoutes = async (app) => {
   app.post('/operacoes-financeiras/:id/previa', { ...auth, preHandler: [g.ver], schema: PREVIA }, async (request) => previa(ctx(request), idDe(request), corpo(request)));
   app.post('/operacoes-financeiras/:id/confirmar', { ...auth, preHandler: [g.confirmar], schema: CONFIRMAR }, async (request) =>
     confirmar(ctx(request), idDe(request), corpo(request)));
+  // D-PROD-673: "a mercadoria entrou/saiu depois" — liga o documento do Estoque ao lançamento só no financeiro.
+  app.post('/operacoes-financeiras/:id/vincular-estoque', { ...auth, preHandler: [g.confirmar], schema: VINCULAR_ESTOQUE }, async (request) =>
+    vincularEstoque(ctx(request), idDe(request), corpo(request)));
+  app.post('/operacoes-financeiras/:id/desvincular-estoque', { ...auth, preHandler: [g.confirmar], schema: DESVINCULAR_ESTOQUE }, async (request) =>
+    desvincularEstoque(ctx(request), idDe(request), corpo(request)));
   app.post('/operacoes-financeiras/:id/cancelar', { ...auth, preHandler: [g.cancelar], schema: CANCELAR }, async (request) =>
     cancelar(ctx(request), idDe(request), corpo(request)));
   // D-PROD-158: elegibilidade (fonte única), retificação e exclusão lógica do confirmado.

@@ -3703,6 +3703,9 @@ model OperacaoFinanceiraItem {
   valor_desconto_item      Decimal? @db.Decimal(18, 4)
   acrescimo_tipo           String?  @db.VarChar(12)
   acrescimo_informado      Decimal? @db.Decimal(18, 6)
+  /// D-PROD-673: lote do fabricante e validade na linha de mercadoria da compra (como na entrada manual).
+  lote_fabricante          String?  @db.VarChar(64)
+  data_validade            DateTime? @db.Date
   valor_acrescimo_item     Decimal? @db.Decimal(18, 4)
   /// D-PROD-672: despesas de aquisição rateadas na linha: as do documento (já no líquido) e as de fora (só no custo:
   /// custo da compra = líquido + despesas externas). NULL = linha anterior (zero).

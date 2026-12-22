@@ -330,7 +330,8 @@ describe('V4 — J16: a Central com mercadoria exige a ação do Estoque', () =>
     assert.equal(await foto(s.c), antes, 'nada gravado');
   });
 
-  test('VINCULADO não se retifica (cancela e lança de novo); a elegibilidade diz por quê', async () => {
+  // D-PROD-674 (etapa 07): o VINCULADO passou a se retificar (substituição só financeira; ver estoqueFinanceiroIntegracao I5).
+  test('VINCULADO se retifica e se exclui sem provar nada do estoque (etapa 07)', async () => {
     const s = await montarTenant(app);
     const m = await motivosDe(s);
     const e = s.e1;
@@ -338,14 +339,13 @@ describe('V4 — J16: a Central com mercadoria exige a ação do Estoque', () =>
     const corpo = docCom(e, s.local, [{ produto: e.sal, quantidade: '100', valor_unitario: '20' }], { documento_referencia: 'NF-300' });
     const c = await A.confirmar(s.token, await A.criar(s.token, corpo), e.id, { vinculo_estoque_id: entrada.id });
     const eleg = await A.ok(A.req('GET', `/operacoes-financeiras/${c.id}/elegibilidade?empresa_id=${e.id}`, s.token));
-    assert.equal(eleg.editar.permitido, false);
-    assert.ok(eleg.editar.motivos.some((x) => x.codigo === 'vinculado_ao_estoque'));
+    assert.equal(eleg.editar.permitido, true, JSON.stringify(eleg.editar));
     assert.equal(eleg.excluir.permitido, true, 'excluir o VINCULADO não prova nada do estoque');
-    const ret = await A.req('POST', `/operacoes-financeiras/${c.id}/retificar`, s.token, { ...corpo, versao: c.versao, motivo: 'corrigir', descricao: 'x', operation_id: opId() });
-    assert.equal(ret.statusCode, 409, ret.body);
-    assert.equal(codigo(ret), 'OPERACAO_RETIFICACAO_BLOQUEADA');
-    // excluir: só o financeiro, o vínculo sai
-    const ex = await A.ok(A.req('POST', `/operacoes-financeiras/${c.id}/excluir`, s.token, { empresa_id: e.id, versao: c.versao, motivo: 'lançado errado', operation_id: opId() }));
+    const ret = await A.ok(A.req('POST', `/operacoes-financeiras/${c.id}/retificar`, s.token, { ...corpo, versao: c.versao, motivo: 'corrigir', descricao: 'x', operation_id: opId() }));
+    assert.equal(ret.efeito_estoque, 'VINCULADO');
+    assert.equal(await estoque(e.sal), '100.0000');
+    // excluir (a versão atual): só o financeiro, o vínculo sai
+    const ex = await A.ok(A.req('POST', `/operacoes-financeiras/${ret.id}/excluir`, s.token, { empresa_id: e.id, versao: ret.versao, motivo: 'lançado errado', operation_id: opId() }));
     assert.equal(ex.status, 'CANCELADO');
     assert.equal(await estoque(e.sal), '100.0000');
     assert.equal((await prisma().entradaEstoque.findUnique({ where: { id: entrada.id } })).operacao_financeira_id, null);

@@ -31,6 +31,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
+import { lancarLigadoAoEstoqueNaTransacao } from '../financeiro/operacaoFinanceiraService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
@@ -41,6 +42,7 @@ import { aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../es
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
 import {
   avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, lancamentoQueMexeNoEstoque, saidaManualComDocumento, travarDocumentoDeEstoque,
+  exigirLancamentoLigadoNaEdicao, lancamentoLigadoResumo,
 } from '../estoqueFisico/documentoDeEstoque.js';
 import { comoData, diaDe, diaDoCorpo, listarKeyset, termoDeBusca } from '../patrimonio/patrimonioComum.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
@@ -135,6 +137,7 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     excluida_por_usuario_id: s.excluida_por_usuario_id,
     motivo_exclusao: s.motivo_exclusao,
     operacao_financeira_id: s.operacao_financeira_id ?? null, // D-PROD-671: o lançamento da Central ligado (sem valores)
+    lancamento_financeiro: await lancamentoLigadoResumo(db, cli, s.operacao_financeira_id), // D-PROD-675: número e situação, sem valores
     eventos: s.eventos.map((v) => ({
       id: v.id, tipo: v.tipo, modo: modoDoEvento(v), versao_anterior: v.versao_anterior, versao_nova: v.versao_nova, motivo: v.motivo, usuario_id: v.usuario_id, criado_em: iso(v.createdAt),
     })),
@@ -240,7 +243,9 @@ export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const saida = normalizarCriacao(corpo);
-  const fingerprint = fingerprintDePayload(fingerprintDaCriacao(saida));
+  // D-PROD-673: "Gerar conta a receber" — o lançamento da Central nasce ligado a esta saída, na mesma transação.
+  const financeiro = corpo.financeiro ?? null;
+  const fingerprint = fingerprintDePayload({ ...fingerprintDaCriacao(saida), ...(financeiro ? { financeiro } : {}) });
   const r = await emTransacao(
     TRANSACAO_LONGA,
     (tx) =>
@@ -315,8 +320,11 @@ export const criar = async (contexto, corpo) => {
             },
           });
           await registrarEvento(contexto, { acao: 'saida_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(cabecalho, linhas) }, tx);
+          // D-PROD-673: a venda gerada já ligada (VINCULADO: títulos sim, estoque não — a saída já baixou).
+          const lancamento = financeiro ? await lancarLigadoAoEstoqueNaTransacao(tx, contexto, { empresaId, lado: 'saida', documentoEstoqueId: id, financeiro }) : null;
           const avisos = await avisosDoDocumento(tx, cli, empresaId, saida.documento_numero, id);
-          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(avisos.length ? { avisos } : {}) } };
+          const todosAvisos = [...avisos, ...(lancamento?.avisos ?? [])]; // D-PROD-674: + o aviso de quantidade do lançamento gerado
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: { id: lancamento.id, numero: lancamento.numero } } : {}), ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }` (o molde do `criar` das Entradas). Nenhuma unique
@@ -552,6 +560,8 @@ const substituir = async (tx, contexto, e) => {
     if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo', { indice });
     return quantidadeDeEstoque(item, p, indice);
   });
+  // D-PROD-674: ligada a um lançamento confirmado, a edição mantém os produtos dele.
+  await exigirLancamentoLigadoNaEdicao(tx, cli, atual, { lado: 'saida', produtoIds: nova.itens.map((i) => i.produto_id) });
   const fisicoAtual = { motivo_id: atual.motivo_id, data_saida: diaDe(atual.data_saida), centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null };
   const linhasAtuais = vigentes.map(linhaDoSnapshot);
   if (mesmaVersaoFisica(fisicoAtual, linhasAtuais, nova)) {
