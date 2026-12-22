@@ -58,7 +58,7 @@ Formato novo entra em `FORMATOS`; cadastro novo, como um destino em `porta/desti
 
 ## Banco
 
-Migração `relatorios_e_importador`, junto com a dos relatórios: `Importacao`, `ImportacaoLinha` e `ModeloDeImportacao`. Não toca em nenhuma tabela que existe. A data do nome é acertada no dia da PR.
+Migração `relatorios_e_importador`, junto com a dos relatórios: `Importacao`, `ImportacaoLinha` e `ModeloDeImportacao`. Não toca em nenhuma tabela que existe. Aplicação, volta e ensaio em `MAIKE-RELATORIOS-E-IMPORTADOR-RUNBOOK-RELEASE.md`.
 
 ## Revisão antes da PR
 

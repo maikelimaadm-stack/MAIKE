@@ -233,6 +233,15 @@ const COLUNAS_OK = [
   { table_name: 'PlanoManutencaoBem', column_name: 'base_data' },
   // D-PROD-730: a lixeira, que toda exclusão grava.
   { table_name: 'ItemLixeira', column_name: 'expira_em' },
+  // D-PROD-740 e D-PROD-731: as definições, as automações por regra e a central de avisos.
+  { table_name: 'Automacao', column_name: 'definicao_id' },
+  { table_name: 'AvisoInterno', column_name: 'situacoes' },
+  { table_name: 'AvisoDaPessoa', column_name: 'lido_em' },
+  { table_name: 'PreferenciaDeAviso', column_name: 'desligadas' },
+  { table_name: 'AutomacaoExecucao', column_name: 'resultado' },
+  { table_name: 'PropostaAutomacao', column_name: 'situacao' },
+  { table_name: 'Definicao', column_name: 'situacao' },
+  { table_name: 'DefinicaoVersao', column_name: 'documento' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

@@ -3,10 +3,11 @@
  *
  * Antes a folha do celular (`itensDaConta`) e o menu do avatar no computador (`userMenu`) eram escritos à mão, cada
  * um no seu lugar, e já mostravam coisas diferentes. Agora os dois (e o iPhone, que usa a folha da página) saem deste
- * descritor: o celular o passa para a `FolhaDeMenu`; o computador o desenha com `MenuDaContaSuspenso`.
+ * descritor: o celular o passa para a `FolhaDeMenu`; o computador desenha a parte da pessoa
+ * (`menuDaContaNoComputador`, D-PROD-729) com `MenuDaContaSuspenso`.
  *
- * O formato é o da `FolhaDeMenu` (grupos com `filhos`), com três campos a mais que só o computador lê:
- * `acao` (o ícone, da biblioteca única), `testId` e, no suspenso, `tipo` ("marcar" = vários com ✓; "escolher" = um só).
+ * O formato é o da `FolhaDeMenu` (grupos com `filhos`), com dois campos a mais que só o computador lê: `acao` (o ícone,
+ * da biblioteca única) e `testId`.
  *
  * @typedef {{ id: string, titulo: string, filhos?: ItemDaConta[], [campo: string]: any }} ItemDaConta
  */
@@ -57,7 +58,7 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
       }],
     },
     {
-      // D-PROD-650: a central de configurações, logo abaixo do perfil (não é as Configurações Gerais do administrador).
+      // D-PROD-650: a central de configurações, logo abaixo do perfil (o rebanho no mapa e os ícones ficam em Administração › Mapa e ícones).
       id: "grupo-configuracoes",
       titulo: "",
       emLinha: true,
@@ -144,12 +145,42 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
 }
 
 /**
- * O que fazer com a escolha, pelo id (o mesmo no celular, no iPhone e no computador).
+ * D-PROD-729 — o menu do nome no computador e no tablet: só o que é da pessoa (Minha conta, Configurações, Ajuda e
+ * suporte, Sair). A empresa se troca no topo (`SeletorDeEmpresa`), que ali está sempre à vista; a sincronização, o tema
+ * e as páginas de ajuda ficam em Configurações. No celular a folha da Conta continua com tudo, no mesmo descritor.
+ * @param {ItemDaConta[]} grupos o que `montarMenuDaConta` devolve
+ * @returns {ItemDaConta[]}
+ */
+export function menuDaContaNoComputador(grupos) {
+  const grupo = (/** @type {string} */ id) => grupos.filter((g) => g.id === id);
+  return [
+    ...grupo("grupo-perfil"),
+    ...grupo("grupo-configuracoes"),
+    {
+      id: "grupo-ajuda",
+      titulo: "",
+      filhos: [{
+        id: "ajuda-e-suporte",
+        titulo: t("settings.ajudaESuporte", "Ajuda e suporte"),
+        simbolo: sfDaAcao("ajuda"),
+        acao: "ajuda",
+        testId: "conta-ajuda",
+        abre: true,
+      }],
+    },
+    ...grupo("grupo-sair"),
+  ];
+}
+
+/**
+ * O que fazer com a escolha, pelo id (o mesmo no celular, no iPhone e no computador). Em `configuracoes`, o `valor` é
+ * a categoria em que a tela abre.
  * @param {string} id
  * @returns {{ tipo: "minha-conta"|"configuracoes"|"sincronizacao"|"sair"|"tema"|"empresa"|"pagina"|"nada", valor?: string }}
  */
 export function acaoDaEscolha(id) {
   if (id === "central-de-configuracoes") return { tipo: "configuracoes" };
+  if (id === "ajuda-e-suporte") return { tipo: "configuracoes", valor: "ajuda" };
   if (id === "minha-conta" || id === "sincronizacao" || id === "sair") return { tipo: id };
   if (id.startsWith("tema:")) return { tipo: "tema", valor: id.slice(5) };
   if (id.startsWith("empresa:")) return { tipo: "empresa", valor: id.slice(8) };

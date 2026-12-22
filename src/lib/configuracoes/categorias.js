@@ -5,6 +5,9 @@
  * tem um id estável (o endereço usa ele: `/configuracoes?categoria=aparencia`), o rótulo, o ícone da biblioteca
  * única e quem a vê. Novas categorias entram aqui, sem mexer na tela.
  *
+ * D-PROD-729: só os ajustes da pessoa e do aparelho. Minha conta fica no menu do nome; Empresas, Mapa e ícones, Usuários
+ * e Permissões, no módulo Administração do menu. Nenhum deles se repete aqui.
+ *
  * Linhas: `ir` (tela do app), `pagina` (página pública), `acao` (o que a tela faz: abrir a sincronização, trocar
  * o tema ou o idioma) e `info` (só informa).
  *
@@ -21,13 +24,6 @@ import { t } from "@/lib/i18n";
 
 /** @type {readonly CategoriaDeConfiguracao[]} */
 export const CATEGORIAS_DE_CONFIGURACAO = Object.freeze([
-  {
-    id: "conta",
-    get rotulo() { return t("settings.conta", "Conta"); },
-    acao: "conta",
-    get descricao() { return t("settings.perfilSenhaAparelhosConectadosEExclusaoDa", "Perfil, senha, aparelhos conectados e exclusão da conta."); },
-    linhas: () => [{ id: "minha-conta", titulo: t("settings.minhaConta", "Minha conta"), sub: t("settings.perfilSenhaESeguranca", "Perfil, senha e segurança"), tipo: "ir", destino: "MinhaConta" }],
-  },
   {
     id: "aparencia",
     get rotulo() { return t("settings.aparencia", "Aparência"); },
@@ -73,29 +69,6 @@ export const CATEGORIAS_DE_CONFIGURACAO = Object.freeze([
         },
       ];
     },
-  },
-  {
-    id: "fazenda",
-    get rotulo() { return t("settings.fazenda", "Fazenda"); },
-    acao: "trocarEmpresa",
-    get descricao() { return t("settings.ajustesDaEmpresaAtivaValemParaTodos", "Ajustes da empresa ativa. Valem para todos os usuários."); },
-    soAdministrador: true,
-    linhas: () => [
-      { id: "rebanho-icones", titulo: t("settings.rebanhoNoMapaEIcones", "Rebanho no mapa e ícones"), sub: t("settings.organizacaoDoRebanhoEIconesDoMapa", "Organização do rebanho e ícones do Mapa Geral"), tipo: "ir", destino: "ConfiguracoesGerais" },
-      { id: "empresa", titulo: t("settings.cadastroEFusoHorario", "Cadastro e fuso horário"), sub: t("settings.dadosDaEmpresaEOFusoQue", "Dados da empresa e o fuso que define o dia da fazenda"), tipo: "ir", destino: "Empresa" },
-    ],
-  },
-  {
-    // D-PROD-652: a administração da organização num acesso só, com as telas que já existem.
-    id: "administracao",
-    get rotulo() { return t("settings.administracao", "Administração"); },
-    acao: "administracao",
-    get descricao() { return t("settings.quemEntraNoSistemaEOQue", "Quem entra no sistema e o que cada um pode fazer. Valem para todas as empresas da organização."); },
-    soAdministrador: true,
-    linhas: () => [
-      { id: "usuarios", titulo: t("settings.usuarios", "Usuários"), sub: t("settings.contasDeAcessoAtivarEDesativarRedefinir", "Contas de acesso, ativar e desativar, redefinir senha"), tipo: "ir", destino: "Usuarios" },
-      { id: "permissoes", titulo: t("settings.permissoes", "Permissões"), sub: t("settings.oQueCadaUsuarioVeEFaz", "O que cada usuário vê e faz, tela por tela"), tipo: "ir", destino: "Permissoes" },
-    ],
   },
   {
     id: "ajuda",

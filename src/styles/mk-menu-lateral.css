@@ -2,9 +2,9 @@
  * celular e o menu suspenso das linhas da folha da conta. Só tokens do Design System (ds-tokens.css): claro e escuro
  * iguais.
  *
- * Topo e menu lateral não têm cartão, borda nem sombra: ficam sobre o fundo da página, e quem se destaca é o painel
- * branco do conteúdo (.mk-painel). Cada módulo é um grupo que abre e fecha; a tela aberta usa a seleção neutra do
- * sistema (fundo --ds-superficie-3, ícone no verde de texto). Recolhido, vira um trilho de ícones.
+ * Topo e menu lateral não têm cartão, borda nem sombra: ficam sobre o fundo da página, como o conteúdo. Cada módulo é
+ * um grupo que abre e fecha; a tela aberta usa a seleção neutra do sistema (fundo --ds-superficie-3, ícone no verde de
+ * texto). Recolhido, vira um trilho de ícones.
  */
 
 /* ── casca do tablet e do computador (md+) ─────────────────────────────────────────────────── */
@@ -19,14 +19,6 @@
     border-radius: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
-  }
-
-  /* o conteúdo num painel branco, com a rolagem dentro dele (as telas já redesenhadas) */
-  .mk-shell-raiz .mk-painel {
-    margin: 0 8px 8px 0;
-    border: 1px solid var(--ds-borda);
-    border-radius: 16px;
-    background: var(--ds-superficie);
   }
 }
 

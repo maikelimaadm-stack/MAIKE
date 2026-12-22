@@ -56,7 +56,7 @@ Pelas rotas do topo de `backend/src/plataforma/rotasDosRelatorios.js`, sobre as 
 
 ## Banco
 
-`RelatorioSalvo`, na mesma migração do importador. Não toca em nenhuma tabela que existe. A data do nome é acertada no dia da PR.
+`RelatorioSalvo`, na mesma migração do importador. Não toca em nenhuma tabela que existe. Aplicação, volta e ensaio em `MAIKE-RELATORIOS-E-IMPORTADOR-RUNBOOK-RELEASE.md`.
 
 ## Revisão antes da PR
 

@@ -15,7 +15,7 @@ import {
 import { t, tn } from "@/lib/i18n";
 
 /**
- * Configurações Gerais — escopo P0.1 + MAIKE-REBANHO-LOTES-01.
+ * Mapa e ícones (antes "Configurações Gerais", D-PROD-729) — escopo P0.1 + MAIKE-REBANHO-LOTES-01.
  *
  * Mantém a configuração de ícones (`ConfiguracaoIcone`) e a organização visual
  * do rebanho no mapa por fazenda (`Empresa.visualizacao_rebanho`: Por lote,
@@ -86,7 +86,7 @@ export default function ConfiguracoesGerais() {
   // D-PROD-539: enquanto o usuário não chega, nada de "Acesso restrito" piscando para o administrador.
   if (usuarioCarregando) {
     return (
-      <CadastroWorkspace mode="list" title={t("settings.configuracoesGerais", "Configurações Gerais")} subtitle={t("common.carregando", "Carregando…")}>
+      <CadastroWorkspace mode="list" title={t("settings.mapaEIcones", "Mapa e ícones")} subtitle={t("common.carregando", "Carregando…")}>
         {null}
       </CadastroWorkspace>
     );
@@ -96,7 +96,7 @@ export default function ConfiguracoesGerais() {
     return (
       <CadastroWorkspace
         mode="list"
-        title={t("settings.configuracoesGerais", "Configurações Gerais")}
+        title={t("settings.mapaEIcones", "Mapa e ícones")}
         subtitle={t("settings.acessoRestritoAAdministradores", "Acesso restrito a administradores.")}
       >
         {/* D-PROD-555: aviso numa linha da lista agrupada, nas cores do tema (sem caixa âmbar). */}
@@ -120,7 +120,7 @@ export default function ConfiguracoesGerais() {
   return (
     <CadastroWorkspace
       mode="list"
-      title={t("settings.configuracoesGerais", "Configurações Gerais")}
+      title={t("settings.mapaEIcones", "Mapa e ícones")}
       subtitle={t("settings.iconesEParametrosDoMapaGeral", "Ícones e parâmetros do Mapa Geral.")}
     >
       {/* D-PROD-555: a tela é uma lista de ajustes em grupos (cartão arredondado, linhas finas), nas cores do tema. */}
