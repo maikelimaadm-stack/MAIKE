@@ -117,8 +117,9 @@ describe("D-PROD-729 computador: três guias com os campos à vista", () => {
     for (const id of ["campo-nome-transferencia", "botao-transferir-propriedade", "bloco-excluir-organizacao", "confirmar-excluir-organizacao"]) {
       expect(painelDe(id), id).toBe(organizacao);
     }
-    expect(screen.getByTestId("bloco-excluir-organizacao").textContent).toContain("Esta ação não pode ser desfeita.");
-    expect(screen.getByTestId("bloco-excluir-organizacao").textContent).toContain("Os registros da organização não são apagados agora.");
+    // D-PROD-735: a organização abre em "Guardar por 30 dias"; o "não pode ser desfeita" é só da exclusão sem volta.
+    expect(screen.getByTestId("bloco-excluir-organizacao").textContent).toContain("Por 30 dias, você pode restaurar a organização com todos os registros");
+    expect(screen.getByTestId("bloco-excluir-organizacao").textContent).not.toContain("Esta ação não pode ser desfeita.");
 
     fireEvent.click(await guia(/Excluir minha conta/));
     const excluir = painelDe("confirmar-excluir-conta");
@@ -175,7 +176,7 @@ describe("D-PROD-729 computador: três guias com os campos à vista", () => {
     fireEvent.submit(screen.getByTestId("bloco-excluir-organizacao"));
     expect(rede.org).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("confirmar-excluir-organizacao"));
-    await waitFor(() => expect(rede.org).toHaveBeenCalledWith("Sítio Boa"));
+    await waitFor(() => expect(rede.org).toHaveBeenCalledWith("Sítio Boa", { guardar30Dias: true }));
     expect(rede.conta).not.toHaveBeenCalled();
     expect(rede.transf).toHaveBeenCalledTimes(1);
     cleanup();

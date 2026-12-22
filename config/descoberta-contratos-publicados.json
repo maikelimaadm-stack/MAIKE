@@ -44,6 +44,10 @@
         [
           "PATRIMONIO_ABASTECIMENTOS",
           "salvar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
         ]
       ],
       "discriminador": null,
@@ -54,8 +58,7 @@
         "corpo.operation_id",
         "corpo.produto_id",
         "corpo.quantidade",
-        "corpo.tanque_cheio",
-        "corpo.tanque_id"
+        "corpo.tanque_cheio"
       ],
       "eventos": [
         "abastecimento.confirmado"
@@ -105,17 +108,49 @@
       "eventos": [],
       "tipos_aceitos": []
     },
+    "abastecimento.corrigir": {
+      "rota": "PATCH /patrimonio-abastecimentos/:id",
+      "registrada": true,
+      "tipo": "edicao",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "corrigir"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "cancelar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "editar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.operation_id",
+        "corpo.versao"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
     "abastecimento.detalhar": {
       "rota": "GET /patrimonio-abastecimentos/:id",
       "registrada": true,
       "tipo": "leitura",
       "guarda": [
         "patrimonioAbastecimentos",
-        "ver"
+        "detalhar"
       ],
       "exige": [
         [
           "PATRIMONIO_ABASTECIMENTOS",
+          "visualizar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
           "visualizar"
         ]
       ],
@@ -148,6 +183,43 @@
       "eventos": [],
       "tipos_aceitos": []
     },
+    "abastecimento.opcoes_formulario.consultar": {
+      "rota": "GET /patrimonio-abastecimentos-opcoes/formulario",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "formulario"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "novo"
+        ],
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "salvar"
+        ],
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "cancelar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "editar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
     "abastecimento.opcoes_locais.consultar": {
       "rota": "GET /patrimonio-abastecimentos-opcoes/locais",
       "registrada": true,
@@ -164,12 +236,54 @@
         [
           "PATRIMONIO_ABASTECIMENTOS",
           "salvar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
         ]
       ],
       "discriminador": null,
       "obrigatorios": [
         "consulta.empresa_id",
         "consulta.produto_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.opcoes_medidor.consultar": {
+      "rota": "GET /patrimonio-abastecimentos-opcoes/medidor",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "formulario"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "novo"
+        ],
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "salvar"
+        ],
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "cancelar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "editar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.bem_id",
+        "consulta.empresa_id"
       ],
       "eventos": [],
       "tipos_aceitos": []
@@ -234,6 +348,10 @@
         [
           "PATRIMONIO_ABASTECIMENTOS",
           "salvar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
         ]
       ],
       "discriminador": null,
@@ -242,8 +360,7 @@
         "corpo.data_operacional",
         "corpo.empresa_id",
         "corpo.produto_id",
-        "corpo.quantidade",
-        "corpo.tanque_id"
+        "corpo.quantidade"
       ],
       "eventos": [],
       "tipos_aceitos": []

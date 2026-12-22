@@ -1,0 +1,141 @@
+/* D-PROD-735 — a tela da lixeira: o botão Restaurar, o "Não volta" e o título do dia. Os ids no :not() são a técnica das
+ * outras folhas do DS (vencem as regras gerais de botão do cadastro). Sem cor literal: só var(--ds-*).
+ */
+
+/* ── Computador: pílula branca, com a seta em verde, na ponta da linha ─────────────────────── */
+button.mk-lixeira__restaurar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+button.mk-lixeira__nao-volta:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 0 auto;
+  border: 0;
+  border-radius: var(--ds-r-pill);
+  background: transparent;
+  color: var(--ds-texto-2);
+  font: inherit;
+  font-weight: 400;
+  letter-spacing: var(--ds-tracking);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.mk-lixeira__restaurar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 12px;
+  background: var(--ds-superficie);
+  box-shadow: 0 0 0 1px var(--ds-anel-neutro), var(--ds-s1);
+  color: var(--ds-texto);
+  font-weight: 500;
+}
+
+button.mk-lixeira__restaurar:hover:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-botao-hover);
+}
+
+button.mk-lixeira__restaurar:disabled:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-botao-off-texto);
+  cursor: progress;
+}
+
+button.mk-lixeira__restaurar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ds-acento-texto);
+}
+
+button.mk-lixeira__nao-volta:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+button.mk-lixeira__nao-volta:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > svg {
+  width: 16px;
+  height: 16px;
+}
+
+button:is(.mk-lixeira__restaurar, .mk-lixeira__nao-volta):focus-visible:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  outline: 2px solid var(--ds-foco);
+  outline-offset: 2px;
+}
+
+.mk-lixeira__acabando {
+  color: var(--ds-erro);
+  font-weight: 700;
+}
+
+.mk-lixeira__explica {
+  margin: 0;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-corpo);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: var(--ds-tracking);
+}
+
+.mk-lixeira__ficha-acao {
+  display: flex;
+  padding-top: 8px;
+}
+
+.mk-lixeira__ficha-acao > button.mk-lixeira__restaurar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  margin-left: 0;
+}
+
+/* ── Celular: o título do dia com o prazo, e a pílula verde clara na linha ─────────────────── */
+.mk-lixeira__dia {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-corpo);
+  letter-spacing: var(--ds-tracking);
+}
+
+.ds-lista__faixa > .mk-lixeira__explica {
+  padding: 0 16px 12px;
+}
+
+@media (max-width: 1023px) {
+  /* a tabela rola por baixo do botão da linha: uma sombra suave marca onde ele começa */
+  .mg-grid :is(.b1-td--acao, .b1-th--acao) {
+    box-shadow: -6px 0 8px -6px var(--ds-trilho);
+  }
+
+  button.mk-lixeira__restaurar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    height: 36px;
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* a pílula tem 36px e o toque alcança 44px */
+  .ds-linha__acoes > button.mk-lixeira__restaurar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    position: relative;
+    background: var(--ds-v10-card-sel-bg);
+    box-shadow: none;
+    color: var(--ds-acento-texto);
+    font-size: var(--ds-t-botao-toque);
+  }
+
+  .ds-linha__acoes > button.mk-lixeira__restaurar::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  .ds-linha__acoes > button.mk-lixeira__restaurar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* como na imagem aprovada: a linha começa no nome; a marca só aparece quando ela é escolhida */
+  .ds-lista:has(.mk-lixeira__dia) .ds-linha:not(.is-selected):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > .ds-linha__marca {
+    display: none;
+  }
+}

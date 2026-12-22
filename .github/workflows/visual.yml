@@ -25,6 +25,7 @@ on:
       - 'tests/smoke/fixtures/estoqueConsultaFake.js'
       - 'tests/smoke/fixtures/lancamentosFakeCore.js'
       - 'tests/apoio/servidorDoStudio.js'
+      - 'tests/smoke/fixtures/lixeiraFake.js'
       - '.github/workflows/visual.yml'
 
 permissions:

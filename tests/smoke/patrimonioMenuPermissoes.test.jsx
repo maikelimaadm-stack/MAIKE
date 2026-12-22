@@ -587,7 +587,7 @@ describe('PAT-M3b — Bens dentro do shell: permissão explícita', () => {
 });
 
 describe('PAT-M3c — Abastecimentos dentro do shell: permissão explícita', () => {
-  it('quem só tem visualizar+novo confirma o abastecimento ("Confirmar" não exige salvar); diálogos com data-permissao-explicita', async () => {
+  it('quem só tem visualizar+novo grava o abastecimento pelo ✓ da barra (não exige a permissão de salvar)', async () => {
     sessao.permissoes = [registro([MODULO_PATRIMONIO], [tela(MODULO_PATRIMONIO, TELA_ABASTECIMENTO, { visualizar: true, novo: true })])];
     const estado = criarEstadoAbastecimentos();
     backend = instalarBackendFake(async (req) => {
@@ -599,12 +599,9 @@ describe('PAT-M3c — Abastecimentos dentro do shell: permissão explícita', ()
     const novo = await screen.findByRole('button', { name: 'Novo abastecimento' }, { timeout: 3000 });
     expect(novo.closest('[data-permissao-explicita]')).toBeTruthy();
     await act(async () => fireEvent.click(novo));
-    const form = await screen.findByTestId('abastecimento-form');
+    const form = await screen.findByTestId('lancamento-abastecimento');
     await preencherTrator(form);
-    await act(async () => fireEvent.click(within(form).getByTestId('abastecimento-previa')));
-    const dialogo = await screen.findByTestId('dialogo-previa-abastecimento');
-    expect(dialogo.hasAttribute('data-permissao-explicita')).toBe(true);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Salvar' })[0]));
     expect(screen.queryAllByText(/Ação bloqueada/i)).toHaveLength(0);
     await waitFor(() => expect(backend.chamadas.some((c) => c.method === 'POST' && c.path === '/patrimonio-abastecimentos')).toBe(true));
     expect(await screen.findByTestId('abastecimento-consulta')).toBeTruthy();

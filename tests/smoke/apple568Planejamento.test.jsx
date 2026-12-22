@@ -32,7 +32,7 @@ vi.mock("@/lib/nativo/listaDoSistema", async (importOriginal) => ({
 /** O pedido da lista dos pastos. */
 const pedidoDosPastos = () => lista.pedidos.get("Pastos");
 
-const { default: OndeFoiFeita, detalheDoPasto, PASTOS_POR_VEZ_MAX, ONDE_COM_AREAS } = await import("@/components/lancar-atividade/OndeFoiFeita");
+const { default: OndeFoiFeita, PASTOS_POR_VEZ_MAX, ONDE_COM_AREAS } = await import("@/components/lancar-atividade/OndeFoiFeita");
 const { default: EtapasDoProcesso } = await import("@/components/processos-area/EtapasDoProcesso");
 const { default: DialogoCustoPorPasto } = await import("@/components/processos-area/DialogoCustoPorPasto");
 const { default: VisualizadorDeFotos } = await import("@/components/tarefas/VisualizadorDeFotos");
@@ -49,6 +49,7 @@ afterEach(() => {
 const PASTOS = [
   { id: "a1", nome: "Pasto 1", tamanho_hectares: 12, setor_id: "s1", setor_nome: "Norte" },
   { id: "a2", nome: "Pasto 2", tamanho_hectares: 0, setor_id: null },
+  { id: "a3", nome: "Pasto 3", tamanho_hectares: 0, setor_id: "s1", setor_nome: "Norte" },
 ];
 
 const montarOnde = (/** @type {any} */ extra = {}) => {
@@ -70,21 +71,40 @@ const montarOnde = (/** @type {any} */ extra = {}) => {
 };
 
 describe("D-PROD-568 — item 13: vários pastos na lista do sistema", () => {
-  it("o detalhe da linha leva o setor e o tamanho (a pesquisa do sistema acha pelo setor)", () => {
-    expect(detalheDoPasto(PASTOS[0])).toBe("NORTE · 12 ha");
-    expect(detalheDoPasto(PASTOS[1])).toBe("Sem setor");
-  });
-
-  it("no celular com a lista do sistema, a folha da página não abre e a lista marca vários", () => {
+  it("no celular com a lista do sistema: primeiro os setores, depois os pastos do setor, que marca vários (D-PROD-761)", () => {
     celular = true;
     lista.noSistema = true;
-    const onAreaIds = montarOnde();
+    const onAreaIds = montarOnde({ areaIds: ["a2"] });
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
     expect(screen.queryByTestId("atividade-pastos-lista")).toBeNull();
-    expect(pedidoDosPastos()).toMatchObject({ aberta: true, titulo: "Pastos", multipla: true });
-    expect(pedidoDosPastos().opcoes.map((/** @type {any} */ o) => o.id)).toEqual(["a1", "a2"]);
-    pedidoDosPastos().aoMarcar(["a2"]);
-    expect(onAreaIds).toHaveBeenCalledWith(["a2"]);
+    const setores = lista.pedidos.get("Setor");
+    expect(setores).toMatchObject({ aberta: true });
+    expect(setores.opcoes).toEqual([
+      { id: "s1", rotulo: "NORTE", detalhe: "2 pastos" },
+      { id: "__sem_setor__", rotulo: "Sem setor", detalhe: "1 pasto" },
+    ]);
+    // O aparelho avisa a escolha e, na mesma hora, que a lista fechou: a folha segue para os pastos.
+    act(() => {
+      setores.aoEscolher("s1");
+      setores.aoFechar();
+    });
+    const pastos = lista.pedidos.get("NORTE");
+    expect(pastos).toMatchObject({ aberta: true, multipla: true, marcados: [] });
+    expect(pastos.opcoes.map((/** @type {any} */ o) => [o.id, o.detalhe])).toEqual([["a1", "12 ha"], ["a3", null]]);
+    // O que já estava marcado em outro setor continua.
+    pastos.aoMarcar(["a1", "a3"]);
+    expect(onAreaIds).toHaveBeenCalledWith(["a2", "a1", "a3"]);
+  });
+
+  it("fechar a lista dos setores sem escolher fecha tudo", () => {
+    celular = true;
+    lista.noSistema = true;
+    montarOnde();
+    fireEvent.click(screen.getByTestId("atividade-add-pasto"));
+    act(() => lista.pedidos.get("Setor").aoFechar());
+    lista.pedidos.clear();
+    fireEvent.click(screen.getByTestId("atividade-add-pasto"));
+    expect(lista.pedidos.get("Setor")).toMatchObject({ aberta: true });
   });
 
   it("no limite, as linhas não marcadas ficam travadas e o excesso não entra", () => {
@@ -103,6 +123,9 @@ describe("D-PROD-568 — item 13: vários pastos na lista do sistema", () => {
   it("sem a lista do sistema (site, Android), a folha da página de sempre", () => {
     montarOnde();
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
+    expect(screen.queryByTestId("atividade-pastos-lista")).toBeNull();
+    expect(screen.getByTestId("atividade-pastos-escolha-setor").textContent).toBe("Escolha o setor para ver os pastos.");
+    fireEvent.click(screen.getByRole("radio", { name: "NORTE" }));
     expect(screen.getByTestId("atividade-pastos-lista")).toBeTruthy();
   });
 });

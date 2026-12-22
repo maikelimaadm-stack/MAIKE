@@ -66,8 +66,8 @@ const Suporte = ({ autenticado }) => (
 
     <SecaoLegal id="exclusao" titulo="Como excluir a minha conta">
       <p>
-        Qualquer usuário pode excluir a própria conta. Excluir a organização inteira só pode ser feito pelo administrador
-        da organização. Também dá para pedir pelo e-mail <EmailSuporte />, informando o login e a organização. O passo a
+        Qualquer usuário pode excluir a própria conta. Excluir a organização inteira só pode ser feito pelo dono da
+        organização. Também dá para pedir pelo e-mail <EmailSuporte />, informando o login e a organização. O passo a
         passo e o que é apagado ou mantido estão na página{' '}
         <Link className="font-medium text-[#16a34a] underline underline-offset-2" to="/excluir-conta">
           Excluir conta

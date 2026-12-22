@@ -54,11 +54,23 @@ const itensExcluirConta = () => [
   t("settings.seusDadosPessoaisSaoAnonimizados", "Seus dados pessoais são anonimizados."),
   t("settings.osLancamentosQueVoceFezContinuamNa", "Os lançamentos que você fez continuam na organização, com o autor “Usuário removido”."),
 ];
-const itensExcluirOrganizacao = () => [
+/** D-PROD-735: guardada por 30 dias (o dono pode voltar atrás) ou excluída de uma vez. */
+const GUARDAR = "guardar";
+const SEM_VOLTA = "sem-volta";
+/** @param {boolean} guardar */
+const itensExcluirOrganizacao = (guardar) => [
   t("settings.aOrganizacaoFicaInativa", "A organização fica inativa."),
   t("settings.todosOsAcessosSaoEncerrados", "Todos os acessos são encerrados."),
-  t("settings.todasAsContasSaoAnonimizadas", "Todas as contas são anonimizadas."),
-  t("settings.osRegistrosDaOrganizacaoNaoSaoApagados", "Os registros da organização não são apagados agora."),
+  ...(guardar
+    ? [
+        t("settings.porTrintaDiasODonoPodeRestaurar", "Por 30 dias, você pode restaurar a organização com todos os registros, entrando com o seu login e a sua senha."),
+        t("settings.asContasDosOutrosNaoVoltam", "As contas dos outros usuários são anonimizadas agora e não voltam. Se restaurar, cadastre cada um de novo."),
+        t("settings.depoisDosTrintaDiasNaoVolta", "Depois dos 30 dias, a organização não pode mais ser restaurada e a sua conta também é anonimizada."),
+      ]
+    : [
+        t("settings.todasAsContasSaoAnonimizadas", "Todas as contas são anonimizadas."),
+        t("settings.osRegistrosDaOrganizacaoNaoSaoApagados", "Os registros da organização não são apagados agora."),
+      ]),
 ];
 
 /** D-PROD-567: o aviso antes de excluir com registros feitos neste aparelho que ainda não chegaram ao sistema. */
@@ -125,6 +137,8 @@ export default function MinhaConta() {
   const [erroConta, setErroConta] = useState(/** @type {string|null} */ (null));
   const [nomeOrg, setNomeOrg] = useState("");
   const [marcouOrg, setMarcouOrg] = useState(false);
+  const [volta, setVolta] = useState(GUARDAR);
+  const guardarOrg = volta === GUARDAR;
   const [erroOrg, setErroOrg] = useState(/** @type {string|null} */ (null));
   const [excluindo, setExcluindo] = useState(/** @type {null | 'conta' | 'organizacao'} */ (null));
   const enviando = excluindo !== null;
@@ -232,7 +246,7 @@ export default function MinhaConta() {
   };
 
   /** Mesmo que o "Sair": limpa sessão e caches locais e cai na tela de login, com o aviso. */
-  const concluir = (tipo) => {
+  const concluir = (/** @type {'conta'|'organizacao'|'organizacao_guardada'} */ tipo) => {
     guardarAvisoDeExclusao(tipo);
     logout();
   };
@@ -263,8 +277,8 @@ export default function MinhaConta() {
         setExcluindo(null);
         return;
       }
-      await excluirOrganizacao(nomeOrg);
-      concluir("organizacao");
+      await excluirOrganizacao(nomeOrg, { guardar30Dias: guardarOrg });
+      concluir(guardarOrg ? "organizacao_guardada" : "organizacao");
     } catch (e) {
       setErroOrg(getApiErrorMessage(e, t("settings.naoFoiPossivelExcluirAOrganizacaoAgora", "Não foi possível excluir a organização agora. Tente novamente.")));
       setExcluindo(null);
@@ -305,6 +319,7 @@ export default function MinhaConta() {
     setErroConta(null);
     setNomeOrg("");
     setMarcouOrg(false);
+    setVolta(GUARDAR);
     setErroOrg(null);
     setErroSenha(null);
     setConfirmarSair(false);
@@ -549,7 +564,24 @@ export default function MinhaConta() {
     <BlocoExclusao
       celular={celular}
       titulo={t("settings.excluirOrganizacao", "Excluir organização")}
-      itens={itensExcluirOrganizacao()}
+      escolha={
+        <CampoDeEscolha celular={celular} rotulo={t("settings.sePrecisarVoltarAtras", "Se precisar voltar atrás")}>
+          <B1Select
+            value={volta}
+            onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => { setVolta(e.target.value); setMarcouOrg(false); }}
+            className={celular ? "w-full" : CLASSE_CAMPO_PC}
+            aria-label={t("settings.sePrecisarVoltarAtras", "Se precisar voltar atrás")}
+            data-testid="select-volta-organizacao"
+            disabled={enviando}
+            semOpcaoVazia
+          >
+            <option value={GUARDAR}>{t("settings.guardarPorTrintaDias", "Guardar por 30 dias")}</option>
+            <option value={SEM_VOLTA}>{t("settings.excluirAgoraSemVolta", "Excluir agora, sem volta")}</option>
+          </B1Select>
+        </CampoDeEscolha>
+      }
+      temVolta={guardarOrg}
+      itens={itensExcluirOrganizacao(guardarOrg)}
       instrucao={t("settings.paraConfirmarDigiteONomeDaOrganizacao", "Para confirmar, digite o nome da organização{{valor}}.", { valor: nomeDaOrganizacao ? `: ${nomeDaOrganizacao}` : "" })}
       rotuloCampo={t("settings.nomeDaOrganizacao", "Nome da organização")}
       valor={nomeOrg}
@@ -964,6 +996,8 @@ function FormularioSenha({ formId, celular, enviando, erroServidor, onConfirmar 
  *   celular: boolean,
  *   titulo: string,
  *   avisos?: React.ReactNode,
+ *   escolha?: React.ReactNode,
+ *   temVolta?: boolean,
  *   itens: string[],
  *   instrucao: string,
  *   rotuloCampo: string,
@@ -987,6 +1021,8 @@ function BlocoExclusao({
   celular,
   titulo,
   avisos = null,
+  escolha = null,
+  temVolta = false,
   itens,
   instrucao,
   rotuloCampo,
@@ -1008,6 +1044,7 @@ function BlocoExclusao({
   const idMarcar = useId();
   return (
     <Bloco celular={celular} titulo={titulo} testId={testId}>
+      {escolha}
       <Linha celular={celular}>
         {avisos}
         <div>
@@ -1016,7 +1053,7 @@ function BlocoExclusao({
             {itens.map((item) => <li key={item}>{item}</li>)}
           </ul>
         </div>
-        <p className="mk-conta__texto mk-conta__texto--forte">{t("settings.estaAcaoNaoPodeSerDesfeita", "Esta ação não pode ser desfeita.")}</p>
+        {temVolta ? null : <p className="mk-conta__texto mk-conta__texto--forte">{t("settings.estaAcaoNaoPodeSerDesfeita", "Esta ação não pode ser desfeita.")}</p>}
         <div className="mk-conta__marcar">
           <Checkbox
             id={idMarcar}

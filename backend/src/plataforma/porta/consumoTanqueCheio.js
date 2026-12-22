@@ -6,6 +6,8 @@ import { intervalosDaFazenda, metricaDoMedidor } from '../../modules/patrimonio/
 /** @typedef {import('../catalogoDados/contratoFonte.js').PedidoDeLeitura} PedidoDeLeitura */
 
 const unidadeDoUso = (/** @type {string} */ medida) => (medida.endsWith('_HORA') ? 'h' : 'km');
+/** O tanque; no lançamento sem tanque (D-PROD-760), o produto. */
+const tanqueOuProduto = (/** @type {{ tanque_id: string|null, produto_id: string }} */ a) => a.tanque_id ?? `produto:${a.produto_id}`;
 const demais = () => new ErroPlataforma('CONSULTA_GRANDE_DEMAIS', 'abastecimentos demais; use um período menor');
 
 /** Os intervalos com leitura válida (sem ela não há consumo: ficam de fora, nunca viram zero). @param {PedidoDeLeitura} pedido */
@@ -44,8 +46,9 @@ export const lerConsumoPorMaquina = async (pedido) => {
   const juntar = (/** @type {any} */ x, /** @type {string} */ metodo) => {
     const chave = `${x.bem_id}|${x.medida}`;
     const m = maquinas.get(chave) ?? { bem_id: x.bem_id, medida: x.medida, unidade: x.unidade, data: x.data, metodo, tanques: new Map() };
-    const t = m.tanques.get(x.tanque_id) ?? { quantidade: dec(0), uso: dec(0) };
-    m.tanques.set(x.tanque_id, { quantidade: t.quantidade.plus(x.quantidade), uso: t.uso.plus(x.uso) });
+    const tanque = tanqueOuProduto(x);
+    const t = m.tanques.get(tanque) ?? { quantidade: dec(0), uso: dec(0) };
+    m.tanques.set(tanque, { quantidade: t.quantidade.plus(x.quantidade), uso: t.uso.plus(x.uso) });
     if (x.data > m.data) m.data = x.data;
     maquinas.set(chave, m);
   };
@@ -54,11 +57,11 @@ export const lerConsumoPorMaquina = async (pedido) => {
 
   const lancados = await tx.abastecimentoBem.findMany({
     where: {
-      cliente_id: clienteId, empresa_id: empresaId, status: 'CONFIRMADO', medidor_tipo: { in: ['HORIMETRO', 'ODOMETRO'] }, medidor_leitura: { not: null },
+      cliente_id: clienteId, empresa_id: empresaId, status: 'CONFIRMADO', medidor_tipo: { in: ['HORIMETRO', 'ODOMETRO'] },
       ...(recorte.bem_id ? { bem_id: recorte.bem_id } : {}),
       ...(periodo ? { data_operacional: { ...(periodo.de ? { gte: new Date(`${periodo.de}T00:00:00.000Z`) } : {}), lte: new Date(`${periodo.ate}T00:00:00.000Z`) } } : {}),
     },
-    select: { bem_id: true, tanque_id: true, unidade: true, medidor_tipo: true, medidor_leitura: true, quantidade: true, data_operacional: true },
+    select: { bem_id: true, tanque_id: true, produto_id: true, unidade: true, medidor_tipo: true, medidor_leitura: true, quantidade: true, data_operacional: true },
     orderBy: [{ data_operacional: 'asc' }, { medidor_leitura: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }], take: limite,
   });
   if (lancados.length >= limite) throw demais();
@@ -66,15 +69,18 @@ export const lerConsumoPorMaquina = async (pedido) => {
   const porTanque = new Map();
   for (const a of lancados) {
     if (comCheio.has(a.bem_id)) continue;
-    const chave = [a.bem_id, a.tanque_id, a.unidade, a.medidor_tipo].join('|');
+    const chave = [a.bem_id, tanqueOuProduto(a), a.unidade, a.medidor_tipo].join('|');
     porTanque.set(chave, [...(porTanque.get(chave) ?? []), a]);
   }
   for (const linhas of porTanque.values()) {
-    const [primeira, ultima] = [linhas[0], linhas[linhas.length - 1]];
+    // Sem leitura (D-PROD-760), o abastecimento não marca o começo nem o fim, mas o que entrou no meio conta.
+    const comLeitura = linhas.filter((a) => a.medidor_leitura !== null);
+    const [primeira, ultima] = [comLeitura[0], comLeitura[comLeitura.length - 1]];
+    if (!primeira || primeira === ultima) continue;
     const uso = dec(ultima.medidor_leitura).minus(dec(primeira.medidor_leitura));
     const medida = metricaDoMedidor(primeira.medidor_tipo, primeira.unidade)?.metrica;
     if (!medida || !uso.gt(0)) continue;
-    const quantidade = linhas.slice(1).reduce((t, a) => t.plus(dec(a.quantidade)), dec(0));
+    const quantidade = linhas.slice(linhas.indexOf(primeira) + 1, linhas.indexOf(ultima) + 1).reduce((t, a) => t.plus(dec(a.quantidade)), dec(0));
     juntar({ ...primeira, medida, quantidade, uso, data: ultima.data_operacional.toISOString().slice(0, 10) }, 'ESTIMADO');
   }
 

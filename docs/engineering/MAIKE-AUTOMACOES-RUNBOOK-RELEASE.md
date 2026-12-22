@@ -1,6 +1,6 @@
 # MAIKE — Automações com condição e definições: runbook de release (D-PROD-731 e D-PROD-740)
 
-> **Estado: `SCHEMA_APPLIED_PROD: NÃO`.** Só com a liberação escrita do proprietário.
+> **Estado: `SCHEMA_APPLIED_PROD: SIM`** (2026-12-22, com a liberação do proprietário). O §3 não se aplica outra vez: a guarda recusa.
 
 Molde: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md) (D-PROD-730).
 
@@ -18,7 +18,7 @@ As seis tabelas nascem vazias, com RLS, política só para `maike_vercel` e sem 
 
 **Ordem com o merge:** ela **antes**. O código novo lê e grava nas tabelas em toda rodada do agendador e em todo aviso; sem a migração o preflight do deploy barra a publicação. O código de hoje funciona igual com o banco novo: ignora as tabelas e as colunas têm padrão.
 
-**Se outra migração entrar antes:** refazer as contagens (126 e 127) e o nome e o SHA-256 da anterior no §3.
+**Ordem em produção:** depois da `20270109100000_abastecimento_unico` (D-PROD-760), na mesma janela. Se outra entrar entre as duas: refazer as contagens (127 e 128) e o nome e o SHA-256 da anterior no §3.
 
 ## 1. Trava e duração
 
@@ -30,7 +30,7 @@ Evitar o minuto em que o agendador roda (a cada 5 minutos).
 
 ```sql
 SELECT (SELECT system_identifier FROM pg_control_system()) AS sid,                                -- 7692130048193495360
-       count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 126 (recontar)
+       count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 127 (recontar)
        count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)  AS ruins        -- 0
   FROM _prisma_migrations;
 SELECT to_regclass('public."Definicao"'), to_regclass('public."AutomacaoExecucao"');               -- nulo, nulo
@@ -60,11 +60,11 @@ BEGIN
   SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL),
          count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)
     INTO n_ok, n_ruim FROM _prisma_migrations;
-  IF n_ok <> 126 OR n_ruim <> 0 THEN
+  IF n_ok <> 127 OR n_ruim <> 0 THEN
     RAISE EXCEPTION 'RELEASE_BLOCKED: histórico com % concluídas e % com falha', n_ok, n_ruim;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '20270108100000_lixeira'
-                   AND checksum = '36be6b906e88f2f3a4df86b417035841ed64465b0ad0d896314b96636b9ee7ec'
+  IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '20270109100000_abastecimento_unico'
+                   AND checksum = 'e8e4cb800a63077a0914beda3574f69463cfcde93d3652c4ea6007b6971bb6e1'
                    AND finished_at IS NOT NULL AND rolled_back_at IS NULL) THEN
     RAISE EXCEPTION 'RELEASE_BLOCKED: a anterior não está concluída com o checksum do repositório';
   END IF;
@@ -421,7 +421,7 @@ COMMIT;
 ## 4. Depois, somente leitura
 
 ```sql
-SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 127
+SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 128
        count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)  AS ruins        -- 0
   FROM _prisma_migrations;
 SELECT (SELECT count(*) FROM "Automacao") AS automacoes, (SELECT count(*) FROM "AvisoInterno") AS avisos; -- iguais ao §2
@@ -474,9 +474,9 @@ O registro em `_prisma_migrations` fica, e uma migração nova formaliza a volta
 
 ## 6. Ensaio local
 
-2026-12-22, PostgreSQL 16, nunca produção. Os blocos dos §2 a §5 foram extraídos deste arquivo e rodados como estão, só com o identificador do banco local no lugar do de produção, num banco com as 126 migrações anteriores, 3 automações e 20 mil avisos:
+2026-12-22, PostgreSQL 16, nunca produção. Os blocos dos §2 a §5 foram extraídos deste arquivo e rodados como estão, só com o identificador do banco local no lugar do de produção, num banco com as 127 migrações anteriores (a do abastecimento aplicada pelo roteiro dela, na mesma sequência), 3 automações e 20 mil avisos:
 
-- aplicar: 0,1 s; 127 no histórico, as 6 tabelas novas vazias, RLS ligado, sem acesso de `anon`;
+- aplicar: 0,1 s; 128 no histórico, as 6 tabelas novas vazias, RLS ligado, sem acesso de `anon`;
 - as linhas de `Automacao` e `AvisoInterno` ficaram idênticas (soma de conferência das colunas antigas, antes e depois);
 - aplicar de novo: recusada pela guarda, sem mudar nada;
 - `prisma migrate status` em dia e `prisma migrate diff` contra o `schema.prisma`: sem diferença;
@@ -487,3 +487,4 @@ O registro em `_prisma_migrations` fica, e uma migração nova formaliza a volta
 | Data | O quê |
 |---|---|
 | 2026-12-22 | Preparada e ensaiada só em PostgreSQL 16 local. Nada aplicado em produção |
+| 2026-12-22 | Aplicada em produção pelo §3, com o proprietário no app. Conferida: 128 concluídas, 0 com falha, checksum igual, 6 tabelas vazias, `Automacao` e `AvisoInterno` seguem com 0 linhas. O catálogo inteiro (138 tabelas; colunas, regras, índices e políticas) igual ao de um banco local com as 128 migrações |

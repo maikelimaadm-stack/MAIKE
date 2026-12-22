@@ -89,6 +89,8 @@ const comRotulo = (rotulo, valor) => {
  *   faixa na largura toda ANTES do card (título de grupo), quando devolve algo. A tela entrega as linhas já na ordem.
  * @param {(row: object) => import('react').ReactNode} [props.corpo] opt-in (D-PROD-267): o corpo do card desenhado pela
  *   tela (no lugar do selo, título, subtítulo e campos); o card continua com a seleção, o abrir e o ⚡ do motor
+ * @param {(row: object) => string | null} [props.nota] opt-in (D-PROD-735): no celular, um aviso curto embaixo do
+ *   detalhe da linha, por inteiro (o detalhe corta numa linha só)
  */
 export function Base1Cards({
   rows,
@@ -113,6 +115,7 @@ export function Base1Cards({
   subtitle = undefined,
   corpo = undefined,
   separador = undefined,
+  nota = undefined,
 }) {
   const celular = useCelular();
   const comAcoes = typeof renderAcoesDaLinha === "function";
@@ -303,6 +306,7 @@ export function Base1Cards({
                             ))}
                           </span>
                         ) : null}
+                        {nota?.(r) ? <span className="ds-linha__nota" data-testid="b1-linha-nota">{nota(r)}</span> : null}
                       </span>
                     )}
                     {temValor ? (

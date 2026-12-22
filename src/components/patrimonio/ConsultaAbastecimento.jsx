@@ -1,5 +1,5 @@
 import React from "react";
-import { Ban, Gauge } from "lucide-react";
+import { Ban, Gauge, Pencil } from "lucide-react";
 import { formatarInstante } from "@/lib/diaCivil";
 import {
   UNIDADE_MEDIDOR,
@@ -24,7 +24,7 @@ import { mostrarGravado } from "@/lib/i18n/gravados";
 /** Motivo legível de "dados insuficientes" / "não se aplica" no consumo. */
 export const MOTIVO_CONSUMO = Object.freeze(
   /** @type {Record<string, string>} */ ({
-    get sem_tanque_cheio_anterior() { return t("machinery.naoHaAbastecimentoAnteriorComTanqueCheio", "não há abastecimento anterior com tanque cheio neste tanque"); },
+    get sem_tanque_cheio_anterior() { return t("machinery.naoHaAbastecimentoAnteriorComTanqueCheio", "não há abastecimento anterior com tanque cheio"); },
     get nao_e_tanque_cheio() { return t("machinery.esteAbastecimentoNaoCompletouOTanque", "este abastecimento não completou o tanque"); },
     get medidor_trocado() { return t("machinery.oMedidorMudouEntreOsDoisTanques", "o medidor mudou entre os dois tanques cheios"); },
     get intervalo_nao_positivo() { return t("machinery.aLeituraNaoAvancouEntreOsDois", "a leitura não avançou entre os dois tanques cheios"); },
@@ -32,6 +32,8 @@ export const MOTIVO_CONSUMO = Object.freeze(
     // D-PROD-162 (P-03): litros e quilos nunca se somam.
     get unidades_misturadas() { return t("machinery.oIntervaloTemAbastecimentosEmLitrosE", "o intervalo tem abastecimentos em litros e em quilos, que não se somam"); },
     get sem_medidor() { return t("machinery.oBemNaoTemMedidor", "o bem não tem medidor"); },
+    // D-PROD-760: abastecido com o medidor quebrado.
+    get sem_leitura() { return t("machinery.oAbastecimentoFoiGravadoSemALeitura", "o abastecimento foi gravado sem a leitura do medidor"); },
     get medidor_ciclos() { return t("machinery.oMedidorEDeCiclosSemMetrica", "o medidor é de ciclos (sem métrica de consumo)"); },
     get cancelado() { return t("machinery.oAbastecimentoFoiCancelado", "o abastecimento foi cancelado"); },
   }),
@@ -82,7 +84,7 @@ export function ConsumoDoAbastecimento({ consumo }) {
       <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-[12px]" data-testid="abastecimento-consumo">
         <p className="font-semibold">{naoAplica ? t("machinery.consumoNaoSeAplica", "Consumo não se aplica") : t("machinery.dadosInsuficientes", "Dados insuficientes")}</p>
         <p className="text-[var(--ds-texto-2)]">
-          {MOTIVO_CONSUMO[String(consumo?.motivo ?? "")] ?? t("machinery.naoHaDoisTanquesCheiosConsecutivosCom", "não há dois tanques cheios consecutivos com leitura neste tanque")}.
+          {MOTIVO_CONSUMO[String(consumo?.motivo ?? "")] ?? t("machinery.naoHaDoisTanquesCheiosConsecutivosCom", "não há dois tanques cheios consecutivos com leitura")}.
         </p>
         {consumo?.metodologia ? <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]">{consumo.metodologia}</p> : null}
       </div>
@@ -102,7 +104,7 @@ export function ConsumoDoAbastecimento({ consumo }) {
 }
 
 /**
- * Consulta de um abastecimento (fato confirmado ou cancelado; nada se edita):
+ * Consulta de um abastecimento (fato confirmado ou cancelado):
  * máquina, PRODUTO (o da época: trocar os Produtos aceitos do tanque no
  * cadastro de Bens não reescreve o histórico), quantidade baixada na unidade
  * gravada no abastecimento (L ou kg), leitura do medidor, tanque, custo médio
@@ -110,9 +112,9 @@ export function ConsumoDoAbastecimento({ consumo }) {
  * consumo. D-PROD-162: sem tipo de combustível e sem fator. D-PROD-211: origem
  * (estoque da fazenda ou posto externo, que não tem local nem movimento), o centro de custo (snapshot) e, com
  * contador, a leitura anterior, o avanço do medidor e o intervalo confiável.
- * @param {{ detalhe: any, podeCancelar: boolean, onCancelar: () => void, onVerConsumo: () => void, fuso?: string|null }} props
+ * @param {{ detalhe: any, podeCancelar: boolean, onCancelar: () => void, onVerConsumo: () => void, onCorrigir?: (() => void)|null, fuso?: string|null }} props `onCorrigir` (D-PROD-760): só quando este registro se corrige
  */
-export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCancelar, onVerConsumo, fuso = null }) {
+export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCancelar, onVerConsumo, onCorrigir = null, fuso = null }) {
   const unidade = UNIDADE_MEDIDOR[String(d?.medidor?.tipo ?? "")] ?? "";
   const fatias = Array.isArray(d?.fatias) ? d.fatias : [];
   // A unidade GRAVADA no abastecimento (snapshot): a do Produto pode ter mudado depois.
@@ -129,6 +131,15 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
       <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
         <Campo rotulo={t("machinery.maquinaVeiculo", "Máquina/Veículo")} testId="consulta-bem">
           {rotuloDoBem(d.bem)}
+        </Campo>
+        <Campo rotulo={t("machinery.responsavel", "Responsável")} testId="consulta-responsavel">
+          {d.responsavel?.nome ?? "—"}
+        </Campo>
+        <Campo rotulo={t("machinery.atividade", "Atividade")} testId="consulta-atividade">
+          {d.atividade?.nome ?? "—"}
+        </Campo>
+        <Campo rotulo={t("machinery.setorEArea", "Setor e área")} testId="consulta-lugar">
+          {[d.setor?.nome, d.area?.nome].filter(Boolean).join(" · ") || "—"}
         </Campo>
         <Campo rotulo={t("machinery.produto", "Produto")} testId="consulta-produto">
           {d.produto?.nome ?? "—"}
@@ -157,18 +168,25 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
           </>
         ) : null}
         <Campo rotulo={t("machinery.tanqueCheio", "Tanque cheio")}>{d.tanque_cheio ? t("common.sim", "Sim") : t("common.nao", "Não")}</Campo>
-        <Campo rotulo={t("machinery.tanque", "Tanque")}>
-          {d.tanque?.identificador ?? "—"}
-          {d.tanque?.capacidade_litros ? ` (${formatarLitros(d.tanque.capacidade_litros)} L)` : ""}
-        </Campo>
+        {/* D-PROD-760: o lançamento novo não pede tanque, referência nem centro de custo; só o registro que os tem os mostra. */}
+        {d.tanque?.identificador ? (
+          <Campo rotulo={t("machinery.tanque", "Tanque")}>
+            {d.tanque.identificador}
+            {d.tanque.capacidade_litros ? ` (${formatarLitros(d.tanque.capacidade_litros)} L)` : ""}
+          </Campo>
+        ) : null}
         <Campo rotulo={externo ? t("machinery.valorDaNota", "Valor da nota") : t("machinery.custoMedio", "Custo médio")} testId="consulta-custo">
           {formatarCusto(d.custo_total)}
           {d.custo_unitario ? ` (${formatarCusto(d.custo_unitario)}${porUnidade ? `/${porUnidade}` : ""})` : ""}
         </Campo>
-        <Campo rotulo={externo ? t("machinery.numeroDaNotaOuCupom", "Número da nota ou cupom") : t("machinery.referenciaExterna", "Referência externa")}>{d.referencia_externa || "—"}</Campo>
-        <Campo rotulo={t("machinery.centroDeCusto", "Centro de custo")} testId="consulta-centro-custo">
-          {rotuloDoCentroDeCusto(d)}
-        </Campo>
+        {externo || d.referencia_externa ? (
+          <Campo rotulo={externo ? t("machinery.numeroDaNotaOuCupom", "Número da nota ou cupom") : t("machinery.referenciaExterna", "Referência externa")}>{d.referencia_externa || "—"}</Campo>
+        ) : null}
+        {d.centro_custo ? (
+          <Campo rotulo={t("machinery.centroDeCusto", "Centro de custo")} testId="consulta-centro-custo">
+            {rotuloDoCentroDeCusto(d)}
+          </Campo>
+        ) : null}
         {d.observacao ? (
           <Campo rotulo={t("machinery.observacao", "Observação")} span="sm:col-span-3">
             {d.observacao}
@@ -180,7 +198,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
       </dl>
 
       {fatias.length ? (
-        <div className="mt-3 min-w-0 overflow-x-auto">
+        <div className="mt-3 min-w-0 shrink-0 overflow-x-auto">
           <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{t("machinery.lotesConsumidosFifo", "Lotes consumidos (FIFO)")}</p>
           <table className="w-full text-[12px]" data-testid="consulta-fatias">
             <thead>
@@ -230,6 +248,11 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
         <button type="button" className={BOTAO_SECUNDARIO} onClick={onVerConsumo} data-testid="abastecimento-ver-consumo-bem">
           <Gauge size={16} className="mr-1" aria-hidden /> {t("machinery.consumoDoBem", "Consumo do bem")}
         </button>
+        {onCorrigir ? (
+          <button type="button" className={BOTAO_SECUNDARIO} onClick={onCorrigir} data-testid="abastecimento-corrigir">
+            <Pencil size={16} className="mr-1" aria-hidden /> {t("machinery.corrigirAbastecimento", "Corrigir abastecimento")}
+          </button>
+        ) : null}
         {podeCancelar && d.status === "CONFIRMADO" ? (
           <button type="button" className={BOTAO_PERIGO} onClick={onCancelar} data-testid="abastecimento-cancelar">
             <Ban size={16} aria-hidden /> {t("machinery.cancelarAbastecimento", "Cancelar abastecimento")}

@@ -16740,6 +16740,48 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
 - **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
 
+## D-PROD-735 — A tela da lixeira, a volta da organização e os 30 dias nos textos
+
+**Data:** 2026-12-22 · **Tipo:** visual e configuração (site, Android e iPhone; servidor com um campo a mais), sem migração · **Base:** D-PROD-730, D-PROD-512, D-PROD-567, D-PROD-729
+
+- **Contexto:** o servidor já guarda por 30 dias o que é excluído (D-PROD-730), mas ninguém via nem restaurava. O proprietário aprovou a imagem da tela em 22/12 ("Pode levar a lixeira").
+- **Decisão:** (1) a tela é uma lista do modelo base 1 em Administração → Lixeira: Registro, Tipo, Quem excluiu, Excluído em, Prazo para voltar e Restaurar; no celular, linhas agrupadas pelo dia. Fala sempre em "prazo para voltar", porque a remoção definitiva continua desligada. (2) Não há permissão nova: vê a tela quem pode excluir alguma coisa, e o servidor devolve só os tipos que a pessoa pode excluir. Por isso ela não aparece em Permissões e abre o módulo Administração mesmo para quem não o tem. (3) O que volta igual restaura num toque; o que é lançado de novo (estoque, financeiro, atividade, máquina) pergunta antes, porque mexe no saldo. (4) Excluir organização passa a oferecer "Guardar por 30 dias" (padrão) ou "Excluir agora, sem volta"; na volta, o dono entra com login e senha e toca em Restaurar organização. A senha fica só na memória da tela. (5) Privacidade, Termos, Excluir conta e Suporte dizem o que passou a acontecer, com vigência nova.
+- **Motor base 1 (tudo opcional):** `acao` na coluna que só tem o botão da linha (sem nome à vista, sem menu, fora dos filtros e presa à direita, para o botão estar sempre à vista), `depois` no filtro da tela (pílula depois das de coluna) e `cardsNota` (aviso curto na linha do celular). O filtro de data passa a aceitar a data com a hora.
+- **Servidor:** `GET /lixeira` devolve `total` na primeira página. A remoção definitiva, ainda desligada, espera uma hora depois do prazo, para não disputar com uma restauração no último instante.
+- **Alternativa recusada:** uma permissão "ver a lixeira". Seria mais uma coisa a marcar, e quem exclui sem querer é justamente quem precisa achar.
+- **R14/R15/R16:** a mesma tela nos três. No iPhone, a confirmação e os filtros são os do sistema, com SF Symbol `arrow.uturn.backward`. O Android recebe pela atualização automática; o iPhone, no próximo build.
+- **Fora:** ligar a remoção definitiva (`LIXEIRA_REMOCAO_LIGADA`), que pede um sim próprio do proprietário.
+- **Reversão:** reverter o commit. O servidor continua guardando.
+- **Testes:** `lixeiraTelaD735`, `minhaContaExcluirD512`, `loginTela`, `lixeira.test.mjs` e a imagem `lixeira` nos testes visuais. Relatório: [`MAIKE-LIXEIRA-TELA-D735-REPORT.md`](./MAIKE-LIXEIRA-TELA-D735-REPORT.md).
+
+## D-PROD-760 — Abastecimento único: o mesmo registro no menu e no mapa
+
+**Data:** 2026-12-22 · **Tipo:** servidor com migração (CONTRACT aditiva `20270109100000_abastecimento_unico`), numa PR; tela, em outra · **Base:** D-PROD-159, D-PROD-162, D-PROD-211, D-PROD-314, D-PROD-531, D-PROD-608, D-PROD-644, D-PROD-730
+
+- **Contexto:** o abastecimento tinha dois registros, o do menu (`AbastecimentoBem`) e o do mapa (`DiarioMaquina`), com campos, regras e telas diferentes. O proprietário pediu a tela do menu igual ao lançamento do mapa. Relatório: [`MAIKE-ABASTECIMENTO-UNICO-D760-REPORT.md`](./MAIKE-ABASTECIMENTO-UNICO-D760-REPORT.md); aplicação: [`MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md`](./MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md).
+- **Decisão:** (1) **um registro só, `AbastecimentoBem`**, com a atividade (a máquina do serviço), o responsável, o setor e a área, todos opcionais. O diário lança, mostra, corrige e exclui esse registro no formato de sempre dele. (2) O corpo sem `tanque_id` é o lançamento novo: o servidor acha o tanque ou grava sem. (3) A leitura do mesmo dia não barra; medidor quebrado, salto grande e abastecimento parecido voltam para a pessoa confirmar. (4) Corrigir no próprio registro, com a saída antiga guardada fora de vista (`versao_de_id`). (5) LT, LITRO e LITROS valem como L no abastecimento; o cadastro não muda. (6) Quem lança pelo mapa também lança e corrige aqui, sem valores se não tem "ver custo".
+- **Quem lê abastecimento** usa `AbastecimentoBem` com `status = 'CONFIRMADO'` e `versao_de_id` nulo, e aceita tanque e leitura nulos. Não soma o tipo `abastecimento` do diário de novo.
+- **Alternativa recusada:** manter os dois registros e juntar na tela. Consumo, estoque, relatórios e automações teriam de somar duas fontes para sempre.
+- **Preservado:** o corpo com `tanque_id` (o aplicativo instalado), o posto externo, o cancelamento, o "só o último" do estoque (D-PROD-314) e as linhas antigas do diário.
+- **R10:** `cliente_id` em toda consulta, FKs compostas e índices com ele na frente.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. Sem build.
+- **Tela (PR 2):** um formulário só (`LancamentoAbastecimento`), aberto pelo menu e pelo mapa, no site, no Android e no iPhone. Grava direto, sem a janela de revisão: a recusa aparece no campo, e o que pede certeza vira pergunta. O setor vem antes da área, os dois opcionais. O posto externo saiu da tela (os registros antigos continuam abrindo). Sem internet, fica na fila de envio com o mesmo código.
+- **Reversão:** reverter o commit; o banco pode ficar. Runbook, §5.
+- **Testes:** `abastecimentoUnico` (novo), `diarioMaquina`, `lixeiraMaquinas`, `patrimonioP1Abastecimentos` e os das migrations.
+
+## D-PROD-761 — Primeiro o setor, depois a área, onde a área é escolhida
+
+**Data:** 2026-12-22 · **Tipo:** tela, sem servidor e sem migração · **Base:** D-PROD-432, D-PROD-561, D-PROD-567, D-PROD-568, D-PROD-593, D-PROD-760
+
+- **Contexto:** o proprietário pediu, no abastecimento, "a gente escolhe primeiro setor e depois area". A Nova atividade, o Planejamento e a lista de pastos do lançamento (a do sistema, no iPhone) mostravam todas as áreas juntas.
+- **Decisão:** nas três, a lista de áreas só aparece depois do setor e mostra as dele. Fazenda com um setor só: ele já vem escolhido. Na Nova atividade e no Planejamento é um campo Setor; no "+ Pasto" do lançamento são os botões de setor, sem "Todos"; no iPhone, a lista do sistema dos setores e, em seguida, a dos pastos do escolhido. Onde dá para marcar várias áreas, trocar o setor mantém as já marcadas.
+- **O setor aqui é só o caminho até a área:** não vai no corpo de nenhum pedido.
+- **Um lugar só:** `src/domain/pastagem/setoresDasAreas.js`.
+- **Substitui:** o "Todos" da folha dos pastos (D-PROD-561) e a lista única do iPhone com o setor no detalhe (D-PROD-568, item 13).
+- **R14/R15/R16:** igual no site, Android e iPhone. Sem build novo: a lista do sistema já existe no aplicativo instalado.
+- **Reversão:** reverter o commit.
+- **Testes:** `apple568Planejamento`, `atividadesSemAreasVisualD561`, `lancarAtividadeVisualD540` e `processosArea`.
+
 ## D-PROD-741 — MAK Studio: registros dos módulos, no servidor e no aparelho sem internet
 
 **Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (4 tabelas novas), e código do aplicativo sem tela · **Base:** D-PROD-740, D-PROD-309, D-PROD-691

@@ -48,8 +48,8 @@ describe('D-PROD-680 — matriz de papéis nas Configurações', () => {
       const vistas = modulo.pages
         .filter((tela) => (!PAGINAS_SO_ADMINISTRADOR.includes(tela.id) || ehAdministrador(usuario)) && canAccessPage(permissao, tela.id, 'administracao'))
         .map((tela) => tela.url);
-      if (SO_ADMINISTRACAO.has(papel)) expect(vistas).toEqual(['Empresa', 'ConfiguracoesGerais', 'Usuarios', 'Permissoes', 'MakStudio']);
-      else expect(vistas).toEqual(papel === 'acessoTotal' ? ['Empresa'] : []);
+      if (SO_ADMINISTRACAO.has(papel)) expect(vistas).toEqual(['Empresa', 'ConfiguracoesGerais', 'Usuarios', 'Permissoes', 'MakStudio', 'Lixeira']);
+      else expect(vistas).toEqual(papel === 'acessoTotal' ? ['Empresa', 'Lixeira'] : []);
     });
   }
 

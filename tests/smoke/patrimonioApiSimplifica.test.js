@@ -212,7 +212,7 @@ describe('API-2 — opções do bem: Produtos que o tanque aceita', () => {
 describe('API-3 — abastecimento em quantidade da unidade do Produto', () => {
   it('RECURSOS_OPCOES_ABASTECIMENTO sem tipos nem produtos-por-tipo; todos pedem a empresa', async () => {
     const { api } = await carregar();
-    expect([...api.RECURSOS_OPCOES_ABASTECIMENTO]).toEqual(['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem']);
+    expect([...api.RECURSOS_OPCOES_ABASTECIMENTO]).toEqual(['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem', 'formulario', 'medidor']);
     for (const recurso of ['tipos', 'produtos']) await expect(api.listOpcoesAbastecimento(recurso, { empresa_id: 'emp-1' }), recurso).rejects.toBeTruthy();
     await expect(api.listOpcoesAbastecimento('bens', {})).rejects.toBeTruthy();
     expect(backend.chamadas).toEqual([]);
@@ -437,10 +437,11 @@ describe('DOM-1 — domínio do front sem medições, perfis e combustíveis', (
       expect(nome in dominio, nome).toBe(false);
     }
     // D-PROD-169: SACO guarda o estoque em kg; o selo do Produto aceito diz que ele é em sacos.
-    expect(dominio.ROTULO_UNIDADE_ESTOQUE).toEqual({ L: 'L', KG: 'kg', SACO: 'kg' });
-    expect(dominio.SELO_UNIDADE_DO_PRODUTO).toEqual({ L: 'L', KG: 'kg', SACO: 'kg · saco' });
-    expect([...dominio.UNIDADES_ESTOQUE_TANQUE]).toEqual(['L', 'KG', 'SACO']);
-    expect(['L', 'KG', 'SACO', 'UN', null].map(dominio.unidadeEfetivaDoEstoque)).toEqual(['L', 'KG', 'KG', null, null]);
+    expect(dominio.ROTULO_UNIDADE_ESTOQUE).toEqual({ L: 'L', KG: 'kg', SACO: 'kg', LT: 'L', LITRO: 'L', LITROS: 'L' });
+    expect(dominio.SELO_UNIDADE_DO_PRODUTO).toEqual({ L: 'L', KG: 'kg', SACO: 'kg · saco', LT: 'L', LITRO: 'L', LITROS: 'L' });
+    expect([...dominio.UNIDADES_ESTOQUE_TANQUE]).toEqual(['L', 'KG', 'SACO', 'LT', 'LITRO', 'LITROS']);
+    // D-PROD-760: as outras siglas de litro valem como L.
+    expect(['L', 'KG', 'SACO', 'LT', 'LITRO', 'LITROS', 'UN', null].map(dominio.unidadeEfetivaDoEstoque)).toEqual(['L', 'KG', 'KG', 'L', 'L', 'L', null, null]);
     for (const natureza of dominio.NATUREZAS_PATRIMONIO) {
       expect('medicoes' in dominio.CAPACIDADES_DA_NATUREZA[natureza], natureza).toBe(false);
     }

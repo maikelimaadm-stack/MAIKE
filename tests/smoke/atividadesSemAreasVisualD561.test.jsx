@@ -92,6 +92,12 @@ const comCliente = (ui) => {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 };
 
+/** Na folha dos pastos: primeiro o setor, depois o pasto (D-PROD-761). @param {string} setor @param {RegExp} pasto */
+const marcarPasto = async (setor, pasto) => {
+  fireEvent.click(await screen.findByRole("radio", { name: setor }));
+  fireEvent.click(within(screen.getByTestId("atividade-pastos-lista")).getByRole("option", { name: pasto }));
+};
+
 /**
  * Mapa → "+" (Nova atividade) → o tipo → tela do lançamento em Com áreas, com o PASTO 1 escolhido na folha. (Aberto
  * pelo pasto, o lançamento tem o pasto fixo no cartão da atividade, sem "Onde foi feita".)
@@ -106,8 +112,7 @@ const abrirPeloPasto = async (tipo = "ROÇADA") => {
   fireEvent.click(quadro);
   await screen.findByTestId("atividade-lancar");
   fireEvent.click(screen.getByTestId("atividade-add-pasto"));
-  const lista = await screen.findByTestId("atividade-pastos-lista");
-  fireEvent.click(within(lista).getByRole("option", { name: /PASTO 1\b/i }));
+  await marcarPasto("SEDE", /PASTO 1\b/i);
   fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
   await waitFor(() => expect(screen.getAllByTestId("atividade-pasto-pilula")).toHaveLength(1));
   return screen.getByTestId("atividade-lancar");
@@ -182,12 +187,13 @@ describe("Onde foi feita · Com áreas", () => {
   it("vários pastos: a folha por setor com pesquisa, 'Usar a área toda' e o POST em lote", async () => {
     await abrirPeloPasto();
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
-    const lista = await screen.findByTestId("atividade-pastos-lista");
-    // O setor em botões (Todos e cada setor) e a pesquisa.
+    // Primeiro o setor (D-PROD-761); sem ele, nenhum pasto na folha.
+    expect(await screen.findByTestId("atividade-pastos-escolha-setor")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Todos" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "RETIRO" }));
+    const lista = screen.getByTestId("atividade-pastos-lista");
     // As opções são as linhas da lista (sem testId, como no artefato); o nome vem em "Título" (textoDeLinha).
     expect(within(lista).getAllByRole("option").map((b) => b.textContent.toUpperCase())).toEqual(["PASTO 28 HA", "PASTO 3"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Todos" }));
     fireEvent.change(screen.getByLabelText("Pesquisar pasto"), { target: { value: "2" } });
     fireEvent.click(within(lista).getByRole("option", { name: /PASTO 2/i }));
     fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
@@ -210,8 +216,7 @@ describe("Onde foi feita · Com áreas", () => {
   it("com vários pastos a escolha de lote à mão some (só automático) e o lote não vai", async () => {
     await abrirPeloPasto();
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
-    const lista = await screen.findByTestId("atividade-pastos-lista");
-    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 2/i }));
+    await marcarPasto("RETIRO", /PASTO 2/i);
     fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
     fireEvent.click(screen.getByTestId("atividade-add-produto"));
     await escolher("atividade-produto", "HERBICIDA");
@@ -230,8 +235,7 @@ describe("Onde foi feita · Com áreas", () => {
   it("vários pastos com um sem tamanho: a nota avisa e não lança; sem pasto nenhum também não", async () => {
     await abrirPeloPasto();
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
-    const lista = await screen.findByTestId("atividade-pastos-lista");
-    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 3/i }));
+    await marcarPasto("RETIRO", /PASTO 3/i);
     fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
     expect(screen.getByTestId("atividade-pastos-aviso").textContent).toMatch(/PASTO 3 sem o tamanho/);
     confirmar("Lançar");
@@ -291,7 +295,12 @@ describe("Onde foi feita · Sem áreas", () => {
     comCliente(<LancarAtividade />);
     fireEvent.click(await screen.findByTestId("lancar-atividade-nova"));
     expect(screen.getByRole("radio", { name: "Com áreas" }).getAttribute("aria-checked")).toBe("true");
-    expect(await screen.findAllByTestId("lancar-atividade-escolher-pasto")).toHaveLength(3); // Com áreas: o pasto primeiro
+    // Com áreas: o setor primeiro, depois os pastos dele (D-PROD-761).
+    await screen.findByTestId("lancar-atividade-setor");
+    expect(screen.queryAllByTestId("lancar-atividade-escolher-pasto")).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("lancar-atividade-setor"));
+    fireEvent.click(await screen.findByRole("option", { name: /RETIRO/i }));
+    expect(await screen.findAllByTestId("lancar-atividade-escolher-pasto")).toHaveLength(2);
     fireEvent.click(screen.getByTestId("atividade-onde-sem_areas"));
     const tipos = (await screen.findAllByTestId("atividade-nova-tipo")).map((b) => b.textContent || "");
     expect(tipos.some((t) => t.includes("MANUTENÇÃO"))).toBe(true);

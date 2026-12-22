@@ -10,6 +10,7 @@ const TELAS = [
   { nome: 'inicio', rota: '/inicio', texto: 'Rebanho por categoria' },
   { nome: 'produtos', rota: '/produtos', texto: 'Diesel S10' },
   { nome: 'configuracoes', rota: '/configuracoes', texto: 'Aparência' },
+  { nome: 'lixeira', rota: '/lixeira', texto: 'Sal mineral 30 kg' }, // D-PROD-735
 ];
 
 for (const { nome, rota, texto } of TELAS) {
@@ -40,7 +41,8 @@ test('mapa', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await semRolagemLateral(page);
   // O mapa é desenhado pela placa de vídeo simulada: aceita uma folga pequena nas bordas dos pastos.
-  await expect(page).toHaveScreenshot('mapa.png', { maxDiffPixelRatio: 0.01 });
+  // A figura do ponto entra um instante depois dos pastos (como em "mapa: ponto comum"): a foto espera por ela.
+  await expect(() => expect(page).toHaveScreenshot('mapa.png', { maxDiffPixelRatio: 0.01 })).toPass({ timeout: 20_000 });
 });
 
 // D-PROD-726: o detalhe do ponto comum. O mapa abre com a porteira no meio: é ali que o toque cai.

@@ -607,6 +607,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/lixeira/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Lixeira/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/empresa/",
       "destination": "/index.html"
     },
@@ -652,6 +660,14 @@
     },
     {
       "source": "/Inicio/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/lixeira",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Lixeira",
       "destination": "/index.html"
     },
     {

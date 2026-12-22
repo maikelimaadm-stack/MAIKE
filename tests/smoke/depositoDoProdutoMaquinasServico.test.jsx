@@ -12,6 +12,9 @@ if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
 }
 
+const opcoes = vi.hoisted(() => vi.fn());
+vi.mock("@/services/abastecimentoService", async (importOriginal) => ({ .../** @type {any} */ (await importOriginal()), opcoesDoLancamento: opcoes }));
+
 const { TelaReceita, TelaInsumos, TelaAbastecimento } = await import("@/components/lancar-atividade/maquinas-servico");
 
 const OP = {
@@ -99,21 +102,23 @@ describe("depósito do produto — máquinas do serviço (D-PROD-531)", () => {
   });
 
   it("Abastecimento: combustível em dois depósitos não vem com um escolhido; em um só, vem", async () => {
-    const diesel = { id: "c1", nome: "Óleo diesel", unidade_estoque: "L", locais_estoque_ids: ["d2", "d3"] };
-    const gasolina = { id: "c2", nome: "Gasolina", unidade_estoque: "L", locais_estoque_ids: ["d3"] };
-    comCliente(
-      <TelaAbastecimento item={ITEM} op={OP} produtos={[diesel, gasolina]} depositos={DEPOSITOS} sub="" hoje={HOJE} enviando={false} erro={null} onGravar={vi.fn()} onVoltar={() => {}} />,
-    );
-    expect(screen.getByTestId("abast-deposito").textContent).not.toMatch(/retiro|galpão/i);
-    fireEvent.click(screen.getByTestId("abast-deposito"));
-    const lista = await screen.findByTestId("abast-deposito-lista");
-    expect(within(lista).queryByText(/sede/i)).toBeNull();
-    expect(within(lista).queryByText(/retiro/i)).toBeTruthy();
+    const abrir = async (/** @type {string[]} */ ids) => {
+      const depositos = DEPOSITOS.filter((d) => ids.includes(d.id));
+      opcoes.mockResolvedValue({
+        maquinas: [{ id: "m1", nome: "TRATOR 1", medidor: { tipo: "SEM_MEDIDOR" } }], responsaveis: [{ id: "f1", nome: "ANA LIMA" }], setores: [], areas: [],
+        atividades: [{ maquina_servico_id: "ms1", bem_id: "m1", nome: "ROÇADA", area_id: null }],
+        combustiveis: [{ id: "c1", nome: "Óleo diesel", unidade: "L", controla_lote: false, depositos }],
+      });
+      comCliente(<TelaAbastecimento item={ITEM} fazenda="emp-1" sub="" hoje={HOJE} onGravado={vi.fn()} onVoltar={() => {}} />);
+      await screen.findByTestId("lancamento-abastecimento");
+      return screen.getByRole("combobox", { name: "Saiu de" });
+    };
+    const dois = await abrir(["d2", "d3"]);
+    expect(dois.textContent).not.toMatch(/retiro|galpão/i);
+    fireEvent.click(dois);
+    const nomes = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(nomes).toEqual([expect.stringMatching(/retiro/i), expect.stringMatching(/galpão/i)]);
     cleanup();
-
-    comCliente(
-      <TelaAbastecimento item={ITEM} op={OP} produtos={[gasolina, diesel]} depositos={DEPOSITOS} sub="" hoje={HOJE} enviando={false} erro={null} onGravar={vi.fn()} onVoltar={() => {}} />,
-    );
-    expect(screen.getByTestId("abast-deposito").textContent).toMatch(/galpão/i);
+    expect((await abrir(["d3"])).textContent).toMatch(/galpão/i);
   });
 });
