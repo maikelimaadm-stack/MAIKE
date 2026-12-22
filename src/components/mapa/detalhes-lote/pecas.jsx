@@ -4,6 +4,7 @@ import { TextoCorrido } from "@/components/mapa/CampoDl";
 import { useMediaQuery } from "@/components/common/MobileSheet";
 import { TONS } from "@/components/mapa/detalhes-lote/catalogo";
 import { urlSubiconeLote } from "@/assets/icones/lotes";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 /*
  * Peças visuais do Detalhes do Lote v8 (mockup docs/design/detalhes-do-lote/
@@ -65,8 +66,8 @@ export const DlUiContext = React.createContext(/** @type {DlUi | null} */ (null)
 /** Modo da tela e medidas do mockup. Fora do provider, calcula pelas media queries. */
 export function useDlUi() {
   const ctx = React.useContext(DlUiContext);
-  const celular = useMediaQuery("(max-width: 639px)");
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const celular = useMediaQuery(CONSULTAS_DE_TELA.pecasDeCelular);
+  const desktop = useMediaQuery(CONSULTAS_DE_TELA.computador);
   const proprio = React.useMemo(() => montarUi(celular, desktop), [celular, desktop]);
   return ctx || proprio;
 }
@@ -76,8 +77,8 @@ export function useDlUi() {
  * @param {{ children?: React.ReactNode }} props
  */
 export function DlUiProvider({ children }) {
-  const celular = useMediaQuery("(max-width: 639px)");
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const celular = useMediaQuery(CONSULTAS_DE_TELA.pecasDeCelular);
+  const desktop = useMediaQuery(CONSULTAS_DE_TELA.computador);
   const ui = React.useMemo(() => montarUi(celular, desktop), [celular, desktop]);
   return <DlUiContext.Provider value={ui}>{children}</DlUiContext.Provider>;
 }

@@ -110,7 +110,7 @@ export default function MobileSheet({
     const folha = sheetRef.current;
     // Com tela Base1 aberta, a saída é a do design (D-PROD-165): a folha sai na hora e a cópia deixada
     // pelo movimento desce (`mk-folha-sai`), partindo de onde o dedo largou.
-    if (!folha || !window.matchMedia?.("(max-width: 639px)").matches || movimentoBase1Ligado()) {
+    if (!folha || !window.matchMedia?.(CONSULTA_DO_CELULAR).matches || movimentoBase1Ligado()) {
       cancelarSaida();
       fecharRef.current?.();
       return;
@@ -164,7 +164,7 @@ export default function MobileSheet({
   React.useEffect(() => {
     const folha = sheetRef.current;
     if (!open || !folha) return undefined;
-    const celular = () => window.matchMedia?.("(max-width: 639px)").matches;
+    const celular = () => window.matchMedia?.(CONSULTA_DO_CELULAR).matches;
     const CURVA = "transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)";
 
     /** @type {null | { y0: number, x0: number, h0: number, max: number, base: number, desloc: number, decidido: boolean, arrastando: boolean, ultimoY: number, ultimoT: number, vel: number, noCorpo: boolean, quadro: number }} */

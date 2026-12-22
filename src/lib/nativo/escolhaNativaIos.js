@@ -5,13 +5,6 @@
  * D-PROD-495: a folha de ações do sistema (a folhinha clara no meio da tela) saiu do produto. Menu e escolha
  * abrem na folha da página, igual no app e no site: `FolhaDeMenu` e a lista inteira (`listaDoSistema.js`).
  */
-import { Capacitor } from "@capacitor/core";
+import { ehIos } from "./plataforma.js";
 
-/** @returns {boolean} */
-export function ehIos() {
-  try {
-    return Capacitor.getPlatform() === "ios";
-  } catch {
-    return false;
-  }
-}
+export { ehIos };

@@ -9,6 +9,7 @@ import { useMovimentoBase1 } from "@/components/cadastro/base1/movimentoBase1";
 import { useCascoBase1 } from "@/components/cadastro/base1/telaBase1";
 import { camadaDoTopo, useVoltar } from "@/lib/app/botaoVoltar";
 import { useCabecalhoDoSistema } from "@/lib/nativo/useTopoNativoIos";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 /**
  * Celular (D-PROD-494): o cadastro aberto pelo "Novo" de uma lista é uma TELA INTEIRA, igual à de um registro novo —
@@ -92,8 +93,8 @@ function PaginaDoCadastroRapido({ onClose, title, formId, saving, casco, childre
  * }} props
  */
 export default function CadastroRapidoSheet({ open, onClose, title, formId, saving = false, children }) {
-  const desktopAgora = useMediaQuery("(min-width: 1024px)");
-  const celularAgora = useMediaQuery("(max-width: 639px)");
+  const desktopAgora = useMediaQuery(CONSULTAS_DE_TELA.computador);
+  const celularAgora = useMediaQuery(CONSULTAS_DE_TELA.pecasDeCelular);
   // D-PROD-656: aberto, fica na apresentação em que abriu — girar o tablet não remonta o formulário.
   const modo = useLayoutFixo(celularAgora ? "celular" : desktopAgora ? "desktop" : "tablet", { ativo: open });
   const desktop = modo === "desktop";
