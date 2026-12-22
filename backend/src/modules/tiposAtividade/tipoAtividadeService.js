@@ -16,7 +16,7 @@ import {
   tipoAtividadeInvalido,
   tipoAtividadeUsadoEmModeloProcesso,
 } from '../../shared/errors/AppError.js';
-import { contarEtapasComTipoAtividade, propagarNomeTipoAtividadeNasEtapas } from '../modelosProcesso/modeloProcessoRepository.js';
+import { propagarNomeTipoAtividadeNasEtapas } from '../modelosProcesso/modeloProcessoRepository.js';
 import {
   listarTiposAtividade,
   buscarTipoAtividade,
@@ -24,10 +24,10 @@ import {
   inserirTipoAtividade,
   atualizarTipoAtividadePorId,
   excluirTipoAtividadePorId,
-  contarTiposTarefaLigados,
   propagarNomeTipoAtividade,
 } from './tipoAtividadeRepository.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const MEDIDO_EM = Object.freeze(['HA', 'HORA', 'METRO', 'UNIDADE']);
@@ -213,9 +213,11 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarTipoAtividade(auth.clienteId, id, tx);
     if (!anterior) throw tipoAtividadeNotFound();
-    if ((await contarTiposTarefaLigados(tx, auth.clienteId, id)) > 0) throw tipoAtividadeDeleteBlocked();
-    // ATIVIDADES-B: etapa de modelo de processo também segura o tipo (a FK RESTRICT é a última barreira).
-    if ((await contarEtapasComTipoAtividade(tx, auth.clienteId, id)) > 0) throw tipoAtividadeUsadoEmModeloProcesso();
+    // D-PROD-770: tipo de tarefa, modelo, planejamento e atividade (regra única dos vínculos).
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'TipoAtividade', anterior);
+    if (preso?.chave === 'tipos_tarefa') throw tipoAtividadeDeleteBlocked();
+    if (preso?.chave === 'modelos_planejamento') throw tipoAtividadeUsadoEmModeloProcesso();
+    if (preso) throw tipoAtividadeDeleteBlocked(`este tipo de atividade já foi usado em ${preso.chave === 'planejamentos' ? 'planejamento' : 'atividade lançada'} e não pode ser excluído; inative-o`, { details: { motivo: preso.chave, quantidade: preso.quantidade } });
     await guardarNaLixeira(contexto, tx, { entidade: 'TipoAtividade', id });
     await excluirTipoAtividadePorId(tx, auth.clienteId, id);
     await registrarEvento(

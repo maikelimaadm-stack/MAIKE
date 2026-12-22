@@ -62,7 +62,7 @@ import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo } from "@/lib/maikeNotify";
-import { acaoDaEscolha, montarMenuDaConta, rotuloDaVersao } from "@/lib/conta/menuDaConta";
+import { acaoDaEscolha, menuDaContaNoComputador, montarMenuDaConta, rotuloDaVersao } from "@/lib/conta/menuDaConta";
 import MenuDaContaSuspenso from "@/components/navigation/MenuDaContaSuspenso";
 import { esquecerLeiturasDaEmpresa, planoDaTrocaDeEmpresa, avisoDeTrocaEmOutraAba } from "@/lib/empresa/trocarEmpresa";
 import ErroDaTela from "@/components/common/ErroDaTela";
@@ -727,7 +727,7 @@ function LayoutShell({ children, currentPageName }) {
   const [contaAberta, setContaAberta] = useState(false);
   // D-PROD-649: a folha do celular, a do iPhone e o menu do avatar no computador saem do MESMO descritor
   // (`montarMenuDaConta`): perfil → empresa → Sistema (sincronização, tema) → Ajuda → Sair, e a versão embaixo
-  // (D-PROD-529/564). Excluir a conta fica dentro da Minha conta; as Configurações Gerais, no módulo Administração.
+  // (D-PROD-529/564). Excluir a conta fica dentro da Minha conta; o rebanho no mapa e os ícones, no módulo Administração.
   const itensDaConta = montarMenuDaConta({
     nome: user?.full_name,
     email: user?.email,
@@ -742,7 +742,7 @@ function LayoutShell({ children, currentPageName }) {
     const escolha = acaoDaEscolha(id);
     if (escolha.tipo === "minha-conta") navigate(createPageUrl("MinhaConta"));
     // D-PROD-653: a tela de onde a pessoa veio vai junto (ajuda contextual e o "Relatar um problema").
-    else if (escolha.tipo === "configuracoes") navigate(createPageUrl("Configuracoes"), { state: { telaDeOrigem: telaNoTopo?.title || null, moduloDeOrigem: telaNoTopo?.moduleTitle || telaNoTopo?.moduleId || null } });
+    else if (escolha.tipo === "configuracoes") navigate(createPageUrl("Configuracoes") + (escolha.valor ? `?categoria=${escolha.valor}` : ""), { state: { telaDeOrigem: telaNoTopo?.title || null, moduloDeOrigem: telaNoTopo?.moduleTitle || telaNoTopo?.moduleId || null } });
     else if (escolha.tipo === "sincronizacao") abrirDadosOffline();
     else if (escolha.tipo === "sair") void handleLogout();
     else if (escolha.tipo === "tema" && escolha.valor) tema.trocar(escolha.valor);
@@ -813,17 +813,15 @@ function LayoutShell({ children, currentPageName }) {
     </Button>;
 
   const inicialDoUsuario = user?.full_name?.charAt(0).toUpperCase() || 'U';
-  // D-PROD-564: no computador e no tablet, a conta fica no pé do menu lateral; o menu traz quem está na conta, a Minha conta,
-  // a troca de empresa (submenu com ✓ na atual), a sincronização, o tema e a ajuda (submenus), o Sair e a versão —
-  // os mesmos itens da folha do celular (R14). As Configurações Gerais ficam no módulo Administração.
+  // D-PROD-564/728: no computador e no tablet, a conta fica no pé do menu lateral. O menu traz só o que é da pessoa: quem
+  // está na conta, Minha conta, Configurações, Ajuda e suporte, Sair e a versão. A empresa se troca no topo.
   const userMenu =
   <MenuDaContaSuspenso
-    grupos={itensDaConta}
+    grupos={menuDaContaNoComputador(itensDaConta)}
     aoEscolher={escolherNaConta}
     inicial={inicialDoUsuario}
     tituloDoBotao={user?.full_name || t("navigation.conta", "Conta")}
-    versao={textoDaVersao}
-    alerta={filaEnvio.atencao > 0} />;
+    versao={textoDaVersao} />;
 
   return (
     <div className={`mk-shell-raiz h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[var(--ds-bg)] safe-area-top flex flex-col`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
@@ -1007,7 +1005,7 @@ function LayoutShell({ children, currentPageName }) {
         aoBuscar={() => setSearchOpen(true)}
         aoClicarMenu={aoClicarMenu}
         conta={userMenu} />
-      <main ref={mainRef} className={`${naInicio ? "mk-painel " : telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
+      <main ref={mainRef} className={`${naInicio || telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
           {paginaLiberada ? <ErroDaTela>{children}</ErroDaTela> : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">

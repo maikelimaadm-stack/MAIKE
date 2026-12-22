@@ -317,7 +317,7 @@ describe("D-PROD-495 — a conta no computador", () => {
     await montar();
     // o botão da folha mora no cabeçalho do celular (escondido no computador pela folha de estilos)
     expect((await screen.findByTestId("botao-da-conta")).closest(".mk-mhdr")).not.toBeNull();
-    // no pé do menu lateral, a inicial e o nome abrem o menu; o tema fica no submenu "Tema"
+    // no pé do menu lateral, a inicial e o nome abrem o menu; o tema fica em Configurações (D-PROD-729)
     const doComputador = /** @type {HTMLElement} */ (
       [...document.querySelectorAll("button[aria-haspopup='menu'][data-testid='menu-do-usuario']")].find((b) => !b.closest(".mk-mhdr"))
     );
@@ -327,10 +327,8 @@ describe("D-PROD-495 — a conta no computador", () => {
     await act(async () => {
       fireEvent(doComputador, new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
     });
-    await act(async () => {
-      fireEvent.keyDown(screen.getByTestId("conta-tema"), { key: "ArrowRight" });
-    });
-    expect(await screen.findByTestId("seletor-tema")).toBeTruthy();
+    expect(await screen.findByTestId("menu-do-usuario-conteudo")).toBeTruthy();
+    expect(screen.queryByTestId("conta-tema")).toBeNull();
     expect(screen.queryByTestId("folha-da-conta")).toBeNull();
   });
 });

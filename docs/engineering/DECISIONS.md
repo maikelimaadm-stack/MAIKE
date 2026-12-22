@@ -16586,6 +16586,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
+## D-PROD-728 — Início sem o painel branco e na largura toda
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem mudança de dados · **Base:** D-PROD-504, D-PROD-551, D-PROD-720 (superada no painel branco do Início)
+
+- **Contexto:** o proprietário achou o Início muito branco e com espaço sobrando no computador. O conteúdo ficava num painel branco (`.mk-painel`) e parava em 1360px: sem contar o menu, sobravam 66px dos dois lados em telas de 1366 e 1536, e 380px em 1920. Cartões curtos também esticavam até a altura do vizinho.
+- **Decisão:** (1) o Início fica direto sobre o fundo da página (`--ds-bg`), como as outras telas, com cartões brancos sem borda; o `.mk-painel` sai. (2) A largura é a que o menu lateral deixa, com 12px de cada lado, sem limite. (3) No computador cada cartão tem o seu lugar (`grid-template-areas`): três colunas a partir de 1180px (com o peso embaixo das categorias de 1340 a 1499px) e quatro a partir de 1500px; a altura que sobra vai para o gráfico do rebanho. `data-sem` tira do desenho o estoque sem permissão e o peso sem projeção. (4) A partir de 1800px as linhas dos cartões ficam mais altas.
+- **Preservado:** os mesmos cartões, números, textos, "Ver estoque", menu lateral, topo e botões; no celular nada muda.
+- **R14/R15:** site, Android e iPhone iguais em cada largura. **R16:** nenhuma peça nativa nova; no iPad e no tablet Android chega com um build novo.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `inicioD504` (I9); visual `inicio` e `inicio-monitor`; `larguras.spec` mede a sobra dos lados de 1180 a 2560px.
+
+## D-PROD-729 — Menu do administrador: a empresa num lugar só, o menu do nome com o que é da pessoa e a Administração em grupos
+
+**Data:** 2026-12-22 · **Tipo:** visual e organização do menu e da Minha conta, sem migração e sem servidor · **Base:** D-PROD-564, D-PROD-649 (decisão aberta do seletor de empresa), D-PROD-650, D-PROD-652, D-PROD-720, D-PROD-722
+
+- **Contexto:** o proprietário apontou que o menu do administrador no computador fugia do padrão, misturava assuntos e trocava a empresa em dois lugares. Ele aprovou a proposta com a imagem de antes e depois. Relatório: [`MAIKE-VISUAL-MENU-ADMINISTRADOR-D729-REPORT.md`](./MAIKE-VISUAL-MENU-ADMINISTRADOR-D729-REPORT.md).
+- **Decisão:** (1) no computador e no tablet a empresa se troca só no topo; (2) o menu do nome traz Minha conta, Configurações, Ajuda e suporte e Sair (`menuDaContaNoComputador`, tirado do mesmo descritor do celular); "Ajuda e suporte" abre Configurações nessa categoria; (3) Administração em dois grupos: Cadastros (Empresas; Mapa e ícones) e Acesso (Usuários; Permissões); "Empresa" passa a "Empresas" e "Configurações Gerais" a "Mapa e ícones", no menu e no título da tela; (4) Configurações deixa de repetir Minha conta, Fazenda e Administração.
+- **Minha conta (computador e tablet):** o proprietário achou a tela misturada e aprovou a imagem com três guias, nas peças dos cadastros (`CadastroWorkspace`, `Base1PanelTabs`, `B1Field`): "Dados e senha" (dados, senha e outros aparelhos), "Organização" (dono, transferir e excluir a organização) e "Excluir minha conta". A exclusão da organização sai de perto da exclusão da conta. Confirmações, permissões e chamadas ao servidor iguais; transferir deixa de ser botão vermelho. No tablet as guias são seções empilhadas. A lista e as telas do celular não mudam.
+- **Quem alcança o quê:** nenhum papel perde acesso. As quatro telas estão no módulo Administração com a mesma regra de permissão, e a Minha conta, no menu do nome (computador) e na folha da Conta (celular). `sistemaIntegradoD680` confere os seis papéis.
+- **Preservado:** ids, urls e permissões das telas; a folha da Conta do celular, com Trocar empresa e Tema em menus suspensos, como o proprietário pediu em 2026-12-11.
+- **Custo:** no computador, trocar o tema e abrir Privacidade, Termos ou Suporte pede um clique a mais.
+- **R14/R15:** os grupos e nomes novos e a tela Configurações valem no site, no Android e no iPhone. **R16:** no iPad o menu do nome continua o do sistema, agora sem segundo nível (`useMenuDoBotao` perdeu esse caminho, sem uso). Nenhuma peça nativa nova; chega ao app no próximo build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** `menuDaContaD649`, `menuLateralContaD564`, `menusDoSistemaNoIpadD722`, `configuracoesD650`, `sistemaIntegradoD680`, `contaDoCelularD495`, `temaDesignSystemD462`; `minhaContaTelasD564`, `minhaContaExcluirD512`, `senhaSegurancaD534`, `apple567ContaMinhaConta`; visual `menu-administrador` e `minha-conta*` (novos).
+
 ## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703
@@ -16687,6 +16712,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta PR:** registros, formulários, listas, uso no aparelho, aplicativos na tela e item de menu.
 - **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
 - **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
+## D-PROD-770 — Vínculos: o servidor diz o que prende um registro, pela mesma regra que recusa a exclusão
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e mensagens), sem migração, sem CSS e sem tela nova · **Base:** D-PROD-137, D-PROD-207, D-PROD-392, D-PROD-607, D-PROD-702, D-PROD-703, D-PROD-730
+
+- **Contexto:** o registro já usado não pode ser excluído, e a tela dizia só um motivo, às vezes nenhum ("vínculo inválido para este tenant"). O proprietário pediu a ação Vínculos em tudo que trava na exclusão. Relatório: [`MAIKE-VINCULOS-D770-REPORT.md`](./MAIKE-VINCULOS-D770-REPORT.md).
+- **Decisão:** (1) um registro só diz o que prende cada cadastro (`vinculosTipos.js`). A exclusão pergunta a ele dentro da própria transação (`vinculosQuePrendem`) e a janela lista a partir dele: a recusa e a janela não têm como discordar. (2) Nos lançamentos, quem responde é o próprio comando de excluir, ensaiado e desfeito (`emEnsaioDesfeito`), sem copiar as regras do estoque e do financeiro. (3) `GET /vinculos/:entidade/:id` devolve os grupos com o total e os primeiros registros; `grupo` + `cursor` traz o resto. (4) Vê quem vê a tela do registro; o que é de um módulo que a pessoa não vê aparece só como quantidade.
+- **O que passa a recusar (aprovado pelo proprietário em 22/12):** marca e categoria de produto usadas em produto, e unidade de medida usada também quando o pedido não vem da tela.
+- **O que passa a explicar:** produto em formulação ou modelo, tipo de atividade em planejamento ou atividade, cultura com medição de forragem, parceiro que é operador, oficina ou fornecedor de despesa, bem com diário ou manutenção. O banco já recusava; agora é 409 com o motivo, não 403.
+- **Preservado:** nenhuma outra regra de exclusão muda; códigos, frases e detalhes que as telas já leem são os mesmos. O que só a tela confere na área e na categoria de manejo continua só na tela, e a janela mostra. Parceiro, centros, natureza e setor, que a tela só inativa, mostram onde são usados.
+- **Alternativa recusada:** ler só as chaves do banco. Perderia os vínculos guardados por nome (marca, categoria, unidade) e dentro de documento (suplementação, manejo, bebedouro), e as regras de negócio do estoque.
+- **R10:** `cliente_id` em toda consulta. **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor; a ação nas telas vem em outra PR. Sem build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** `vinculosRegra` (novo: compara o registro com as chaves do PostgreSQL; tabela nova que aponte para um cadastro reprova até entrar) e `vinculos` (novo: a janela e a exclusão, lado a lado).
 
 ## D-PROD-750 — Uma porta só para executar uma operação do sistema (módulo único, passo 3)
 

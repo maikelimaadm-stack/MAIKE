@@ -95,10 +95,11 @@ export const DEFAULT_MENU = [
     get title() { return t("common.administracao", "Administração"); },
     icon: "Settings",
     submenu: [
-      { id: "adm-empresa", get title() { return t("navigation.empresa", "Empresa"); }, url: "Empresa" },
-      { id: "adm-usuarios", get title() { return t("navigation.usuarios", "Usuários"); }, url: "Usuarios" },
-      { id: "adm-permissoes", get title() { return t("navigation.permissoes", "Permissões"); }, url: "Permissoes" },
-      { id: "adm-configuracoes", get title() { return t("navigation.configuracoesGerais", "Configurações Gerais"); }, url: "ConfiguracoesGerais" },
+      // D-PROD-729: em grupos como os outros módulos. Os ids e as urls não mudam (as permissões continuam iguais).
+      { id: "adm-empresa", get title() { return t("navigation.empresas", "Empresas"); }, url: "Empresa", get secao() { return t("sync.cadastros", "Cadastros"); } },
+      { id: "adm-configuracoes", get title() { return t("navigation.mapaEIcones", "Mapa e ícones"); }, url: "ConfiguracoesGerais", get secao() { return t("sync.cadastros", "Cadastros"); } },
+      { id: "adm-usuarios", get title() { return t("navigation.usuarios", "Usuários"); }, url: "Usuarios", get secao() { return t("navigation.acesso", "Acesso"); } },
+      { id: "adm-permissoes", get title() { return t("navigation.permissoes", "Permissões"); }, url: "Permissoes", get secao() { return t("navigation.acesso", "Acesso"); } },
     ],
   },
 ];

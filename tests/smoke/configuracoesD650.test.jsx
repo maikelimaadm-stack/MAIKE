@@ -1,5 +1,6 @@
 /**
- * D-PROD-650 — central de configurações (Sistema, etapa 3).
+ * D-PROD-650 — central de configurações (Sistema, etapa 3). D-PROD-729: só o que é da pessoa e do aparelho; a conta
+ * fica no menu do nome e o que é da empresa, no módulo Administração.
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -29,12 +30,13 @@ describe("D-PROD-650 registro das categorias", () => {
   it("ids estáveis e únicos", () => {
     const ids = CATEGORIAS_DE_CONFIGURACAO.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(["conta", "aparencia", "regiao", "sincronizacao", "fazenda", "administracao", "ajuda"]);
+    expect(ids).toEqual(["aparencia", "regiao", "sincronizacao", "ajuda"]);
   });
 
-  it("Fazenda só para administrador", () => {
-    expect(categoriasVisiveis(ctx(false)).map((c) => c.categoria.id)).not.toContain("fazenda");
-    expect(categoriasVisiveis(ctx(true)).map((c) => c.categoria.id)).toContain("fazenda");
+  it("D-PROD-729: as mesmas categorias para todos, sem repetir Minha conta nem as telas da Administração", () => {
+    const destinos = (/** @type {boolean} */ adm) => categoriasVisiveis(ctx(adm)).flatMap((c) => c.linhas.map((l) => l.destino)).filter(Boolean);
+    expect(categoriasVisiveis(ctx(true)).map((c) => c.categoria.id)).toEqual(categoriasVisiveis(ctx(false)).map((c) => c.categoria.id));
+    for (const tela of ["MinhaConta", "Empresa", "ConfiguracoesGerais", "Usuarios", "Permissoes"]) expect(destinos(true), tela).not.toContain(tela);
   });
 
   it("categoria pedida só vale se a pessoa a vê", () => {
@@ -65,19 +67,18 @@ describe("D-PROD-650 tela Configurações", () => {
         <MemoryRouter initialEntries={[endereco]}>
           <Routes>
             <Route path="/configuracoes" element={<Configuracoes />} />
-            <Route path="/minhaconta" element={<div data-testid="tela-minha-conta" />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     );
     // espera a leitura da versão e do usuário terminarem antes de tocar
     await screen.findByTestId("configuracao-versao");
-    await waitFor(() => expect(screen.getByTestId("configuracoes-conta")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("configuracoes-aparencia")).toBeTruthy());
   };
 
   it("mostra as categorias do usuário comum, com o tema marcado e a fila", async () => {
     await montar();
-    expect(await screen.findByTestId("configuracoes-conta")).toBeTruthy();
+    expect(await screen.findByTestId("configuracoes-aparencia")).toBeTruthy();
     expect(screen.queryByTestId("configuracoes-fazenda")).toBeNull();
     expect(screen.getByTestId("configuracao-tema:escuro").getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("configuracao-sincronizacao").textContent).toContain("Aguardando envio (2)");
@@ -92,8 +93,6 @@ describe("D-PROD-650 tela Configurações", () => {
     expect(abrirDadosOffline).toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("configuracao-legal:termos"));
     expect(abrirPaginaPublica).toHaveBeenCalledWith("termos");
-    fireEvent.click(screen.getByTestId("configuracao-minha-conta"));
-    expect(await screen.findByTestId("tela-minha-conta")).toBeTruthy();
   });
 
   it("D-PROD-653: Relatar um problema abre a folha e só libera o e-mail com título e descrição", async () => {
@@ -121,10 +120,11 @@ describe("D-PROD-650 tela Configurações", () => {
     window.localStorage.removeItem("mk-regional");
   });
 
-  it("administrador vê a Fazenda", async () => {
+  it("D-PROD-729: o administrador não vê Fazenda nem Administração aqui, e o endereço antigo abre a tela no começo", async () => {
     estado.usuario = { id: "u2", nome: "Adm", administrador_fazenda: true };
     await montar("/configuracoes?categoria=fazenda");
-    expect(await screen.findByTestId("configuracoes-fazenda")).toBeTruthy();
+    expect(screen.queryByTestId("configuracoes-fazenda")).toBeNull();
+    expect(screen.queryByTestId("configuracoes-administracao")).toBeNull();
   });
 
   it("registrada no escopo, nas páginas e no menu da conta", () => {
@@ -134,13 +134,7 @@ describe("D-PROD-650 tela Configurações", () => {
   });
 });
 
-describe("D-PROD-652 administração na central", () => {
-  it("Administração só para administrador, com Usuários e Permissões", () => {
-    expect(categoriasVisiveis(ctx(false)).map((c) => c.categoria.id)).not.toContain("administracao");
-    const adm = categoriasVisiveis(ctx(true)).find((c) => c.categoria.id === "administracao");
-    expect(adm?.linhas.map((l) => l.destino)).toEqual(["Usuarios", "Permissoes"]);
-  });
-
+describe("D-PROD-652 fuso só para o administrador", () => {
   it("Empresa: só o administrador recebe o botão de salvar o fuso", () => {
     const empresa = readFileSync("src/pages/Empresa.jsx", "utf8");
     expect(empresa).toContain("onSalvarFuso={podeTrocarFuso ? salvarFuso : undefined}");

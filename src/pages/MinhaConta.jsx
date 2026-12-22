@@ -1,11 +1,15 @@
 import React, { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Briefcase, ChevronRight, KeyRound, Mail, MonitorSmartphone, ShieldCheck, Trash2, UserRound, Users } from "lucide-react";
+import { ArrowLeftRight, Briefcase, ChevronRight, KeyRound, Mail, MonitorSmartphone, Trash2, UserRound, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
+import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
+import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
+import { SecaoForm } from "@/components/gestao/GestaoFormParts";
 import { useMediaQuery } from "@/components/common/MobileSheet";
 import { SENHA_MINIMA, validarNovaSenhaDigitada } from "@/components/usuarios/DialogoNovaSenha";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
@@ -33,7 +37,7 @@ const PAPEL_ADMINISTRADOR = "administrador";
 /** Formulário de Alterar senha: no celular o ✓ do topo o envia por este id. */
 const FORM_SENHA = "form-alterar-senha";
 
-/** @typedef {'perfil' | 'senha' | 'organizacao' | 'excluir'} Secao */
+/** @typedef {'dados' | 'organizacao' | 'excluir'} Secao guia do computador */
 /** @typedef {'senha' | 'sair' | 'transferir' | 'excluir-organizacao' | 'excluir-conta'} Tela */
 
 /** Título de cada tela do celular (vai para o topo). */
@@ -63,6 +67,13 @@ export const avisoDeExcluirComPendencias = (/** @type {number} */ n) =>
 
 const CLASSE_SUCESSO = "rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800";
 const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800";
+const CLASSE_ERRO = "text-sm text-red-600";
+/** Computador e tablet: os mesmos avisos nas cores do sistema (acompanham o tema escuro). */
+const CLASSE_SUCESSO_PC = "m-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-3 text-[13px] text-[var(--ds-acento-texto)]";
+const CLASSE_AVISO_PC = "m-0 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]";
+const CLASSE_ERRO_PC = "m-0 text-[13px] text-[var(--ds-erro)]";
+/** O campo Base1 sem as maiúsculas: e-mail, senha e a palavra da confirmação aparecem como foram escritos. */
+const CLASSE_CAMPO_PC = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case");
 
 /**
  * Minha conta (D-PROD-512) — exigência das lojas de aplicativos.
@@ -83,9 +94,10 @@ const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm
  * conectado.
  *
  * D-PROD-564 — as telas da conta:
- *  - computador (768px ou mais): duas colunas. À esquerda, quem está na conta e as seções (Perfil, Senha e
- *    segurança, Organização — só com dono — e Excluir); à direita, a seção escolhida com os campos à vista, sem
- *    janelas. As confirmações ficam no próprio bloco.
+ *  - computador e tablet (768px ou mais), D-PROD-729: as peças das telas de cadastro (`CadastroWorkspace`, guias do
+ *    `Base1PanelTabs` e campos `B1Field`). "Dados e senha" tem o que é da pessoa; "Organização" (só com dono) tem o dono,
+ *    a transferência e a exclusão da organização; "Excluir minha conta" fala só da conta. As confirmações ficam no
+ *    próprio bloco, sem janelas.
  *  - celular: a lista em grupos da folha da conta (`mk-fm__*`, D-PROD-529). Cada linha com seta abre a sua própria
  *    tela no lugar da lista; o topo do sistema mostra ✕ (volta para a lista), o título e, só em Alterar senha, o ✓ que
  *    envia o formulário (D-PROD-467: nada de barra embaixo). As outras telas têm a ação num botão largo no corpo.
@@ -96,13 +108,15 @@ const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm
 export default function MinhaConta() {
   const { user, logout } = useAuth();
   const celular = useMediaQuery(CONSULTAS_DE_TELA.celular);
+  // No tablet as guias viram seções empilhadas: não há guia para abrir.
+  const semGuias = useMediaQuery(CONSULTAS_DE_TELA.ateOTablet);
   const { data: situacao, isLoading, isError, refetch } = useQuery(/** @type {import("@tanstack/react-query").UseQueryOptions<any>} */ ({
     queryKey: ["conta-situacao-exclusao"],
     queryFn: () => getSituacaoDaExclusao(),
     staleTime: 0,
   }));
 
-  const [secao, setSecao] = useState(/** @type {Secao} */ ("perfil"));
+  const [secao, setSecao] = useState(/** @type {Secao} */ ("dados"));
   const [tela, setTela] = useState(/** @type {Tela | null} */ (null));
 
   // Exclusões: cada bloco tem a sua marcação, o seu campo e o seu erro (no computador os dois ficam à vista juntos).
@@ -151,7 +165,7 @@ export default function MinhaConta() {
 
   // Sem dono (ou depois de deixar de ser dono), as seções e telas que dependem disso somem.
   useEffect(() => {
-    if (!dono && secao === "organizacao") setSecao("perfil");
+    if (!dono && secao === "organizacao") setSecao("dados");
   }, [dono, secao]);
   useEffect(() => {
     if (!ehDono && (tela === "transferir" || tela === "excluir-organizacao")) setTela(null);
@@ -314,8 +328,17 @@ export default function MinhaConta() {
 
   // ── Blocos: os mesmos no computador e nas telas do celular ─────────────────────────────────────────────
   const classeAcoes = celular ? "mk-conta__acoes mk-conta__acoes--largas" : "mk-conta__acoes";
+  const classeSucesso = celular ? CLASSE_SUCESSO : CLASSE_SUCESSO_PC;
+  const classeAviso = celular ? CLASSE_AVISO : CLASSE_AVISO_PC;
+  const classeErro = celular ? CLASSE_ERRO : CLASSE_ERRO_PC;
 
-  const blocoPerfil = (
+  const blocoPerfil = !celular ? (
+    <Bloco celular={false} titulo={t("settings.seusDados", "Seus dados")}>
+      <DadoFixo rotulo={t("common.nome", "Nome")} valor={nome} />
+      {email ? <DadoFixo rotulo={t("settings.eMail", "E-mail")} valor={email} /> : null}
+      {funcao ? <DadoFixo rotulo={t("settings.funcao", "Função")} valor={funcao} testId="funcao-na-conta" /> : null}
+    </Bloco>
+  ) : (
     <div className="mk-fm__grupo">
       <div className="mk-fm__linha">
         <span className="mk-fm__icone" aria-hidden="true"><UserRound /></span>
@@ -346,66 +369,60 @@ export default function MinhaConta() {
   );
 
   const avisoDeSeguranca = avisoSeguranca ? (
-    <p className={CLASSE_SUCESSO} role="status" data-testid="aviso-seguranca">{avisoSeguranca}</p>
+    <p className={classeSucesso} role="status" data-testid="aviso-seguranca">{avisoSeguranca}</p>
   ) : null;
 
   const blocoSenha = (
-    <div className="mk-fm__grupo">
-      <FormularioSenha
-        formId={FORM_SENHA}
-        titulo={celular ? null : t("settings.alterarSenha", "Alterar senha")}
-        comBotao={!celular}
-        enviando={enviandoSenha}
-        erroServidor={erroSenha}
-        onConfirmar={confirmarAlterarSenha}
-      />
-    </div>
+    // Trocar de guia (computador) monta o formulário de novo: a senha digitada pela metade não fica guardada.
+    <FormularioSenha
+      key={secao}
+      formId={FORM_SENHA}
+      celular={celular}
+      enviando={enviandoSenha}
+      erroServidor={erroSenha}
+      onConfirmar={confirmarAlterarSenha}
+    />
   );
 
   const textoSair = t("settings.aSuaContaSeraDesconectadaEmTodos", "A sua conta será desconectada em todos os outros aparelhos e navegadores. Este continua conectado.");
-  const erroDeSair = erroSair ? <p className="text-sm text-red-600" role="alert" data-testid="erro-sair-outros">{erroSair}</p> : null;
+  const erroDeSair = erroSair ? <p className={classeErro} role="alert" data-testid="erro-sair-outros">{erroSair}</p> : null;
   const botaoConfirmarSair = (
-    <Button disabled={enviandoSair} onClick={confirmarSairDosOutros} data-testid="confirmar-sair-outros">
+    <Acao celular={celular} disabled={enviandoSair} onClick={confirmarSairDosOutros} testId="confirmar-sair-outros">
       {enviandoSair ? t("settings.desconectando", "Desconectando…") : t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")}
-    </Button>
+    </Acao>
   );
   // Celular: a própria tela é a confirmação. Computador: o botão mostra a confirmação ali mesmo.
   const blocoSair = (
-    <div className="mk-fm__grupo">
-      {celular ? (
-        <div className="mk-conta__bloco">
-          <p className="mk-conta__texto">{textoSair}</p>
-          {erroDeSair}
-          <div className={classeAcoes}>{botaoConfirmarSair}</div>
-        </div>
-      ) : (
-        <div className="mk-conta__bloco">
-          <p className="mk-conta__subtitulo">{t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")}</p>
-          {confirmarSair ? (
-            <div className="mk-conta__confirma" data-testid="confirmacao-sair-outros">
-              <p className="mk-conta__texto">{textoSair}</p>
-              {erroDeSair}
-              <div className={classeAcoes}>
-                <Button variant="outline" onClick={() => setConfirmarSair(false)} disabled={enviandoSair}>{t("common.cancelar", "Cancelar")}</Button>
-                {botaoConfirmarSair}
-              </div>
-            </div>
+    <Bloco celular={celular} titulo={t("settings.outrosAparelhos", "Outros aparelhos")}>
+      <Linha celular={celular} testId={!celular && confirmarSair ? "confirmacao-sair-outros" : undefined}>
+        <p className="mk-conta__texto">{textoSair}</p>
+        {erroDeSair}
+        <div className={classeAcoes}>
+          {celular ? botaoConfirmarSair : confirmarSair ? (
+            <>
+              <Acao celular={false} papel="secundario" onClick={() => setConfirmarSair(false)} disabled={enviandoSair}>{t("common.cancelar", "Cancelar")}</Acao>
+              {botaoConfirmarSair}
+            </>
           ) : (
-            <div className={classeAcoes}>
-              <Button
-                variant="outline"
-                onClick={() => { setErroSair(null); setConfirmarSair(true); }}
-                data-testid="botao-sair-outros-aparelhos"
-              >
-                {t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")}
-              </Button>
-            </div>
+            <Acao celular={false} papel="secundario" onClick={() => { setErroSair(null); setConfirmarSair(true); }} testId="botao-sair-outros-aparelhos">
+              {t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")}
+            </Acao>
           )}
         </div>
-      )}
-    </div>
+      </Linha>
+    </Bloco>
   );
 
+  const blocoDono = dono ? (
+    <Bloco celular={false} titulo={t("settings.dono", "Dono")}>
+      <DadoFixo
+        rotulo={t("settings.donoDaOrganizacao", "Dono da organização")}
+        valor={dono.nome}
+        testId="dono-organizacao"
+        dica={ehDono ? <p className="b1-campo-dica" data-testid="voce-e-dono">{t("settings.voceEODono", "Você é o dono")}</p> : undefined}
+      />
+    </Bloco>
+  ) : null;
   const linhaDono = dono ? (
     <div className="mk-fm__linha">
       <span className="mk-fm__icone" aria-hidden="true"><Users /></span>
@@ -417,24 +434,23 @@ export default function MinhaConta() {
     </div>
   ) : null;
 
-  const textoTransferir = (
-    <p className="mk-fm__explica">
-      {t("settings.oNovoDonoPassaAResponderPela", "O novo dono passa a responder pela organização. Se a pessoa ainda não for administradora, passa a ser. Você continua administrador.")}
-    </p>
-  );
+  const explicacaoDaTransferencia = t("settings.oNovoDonoPassaAResponderPela", "O novo dono passa a responder pela organização. Se a pessoa ainda não for administradora, passa a ser. Você continua administrador.");
+  const textoTransferir = <p className="mk-fm__explica">{explicacaoDaTransferencia}</p>;
 
   const blocoTransferir = (
-    <div className="mk-fm__grupo">
-      <div className="mk-conta__bloco">
-        {celular ? null : <p className="mk-conta__subtitulo">{t("settings.transferirPropriedade", "Transferir propriedade")}</p>}
-        {candidatos.length === 0 ? (
+    <Bloco celular={celular} titulo={t("settings.transferirPropriedade", "Transferir propriedade")}>
+      {candidatos.length === 0 ? (
+        <Linha celular={celular}>
           <p className="mk-fm__sub" data-testid="sem-candidatos">{t("settings.naoHaOutroUsuarioAtivoNestaOrganizacao", "Não há outro usuário ativo nesta organização para receber a propriedade.")}</p>
-        ) : (
-          <>
+        </Linha>
+      ) : (
+        <>
+          {celular ? null : <Linha celular={false}><p className="mk-conta__dica">{explicacaoDaTransferencia}</p></Linha>}
+          <CampoDeEscolha celular={celular} rotulo={t("settings.novoDono", "Novo dono")}>
             <B1Select
               value={destinoId}
               onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => { setDestinoId(e.target.value); setConfirmandoTransferencia(false); }}
-              className="w-full"
+              className={celular ? "w-full" : CLASSE_CAMPO_PC}
               aria-label={t("settings.novoDono", "Novo dono")}
               data-testid="select-novo-dono"
               semOpcaoVazia
@@ -444,24 +460,28 @@ export default function MinhaConta() {
                 <option key={u.id} value={String(u.id)}>{u.nome}</option>
               ))}
             </B1Select>
-            {destino && destino.papel_tenant !== PAPEL_ADMINISTRADOR ? (
-              <p className={CLASSE_AVISO} role="alert" data-testid="aviso-vira-administrador">
-                {tn("settings.naoEAdministradorAoReceberAPropriedade", "{{nome}} não é administrador. Ao receber a propriedade, passa a ser administrador desta organização.", { nome: destino.nome })}
-              </p>
-            ) : null}
-            <Input
-              value={nomeTransferencia}
-              onChange={(e) => { setNomeTransferencia(e.target.value); setConfirmandoTransferencia(false); }}
-              aria-label={t("settings.nomeDaOrganizacaoParaTransferir", "Nome da organização para transferir")}
-              placeholder={nomeDaOrganizacao ?? t("settings.nomeDaOrganizacao", "Nome da organização")}
-              autoComplete="off"
-              data-testid="campo-nome-transferencia"
-            />
+          </CampoDeEscolha>
+          {destino && destino.papel_tenant !== PAPEL_ADMINISTRADOR ? (
+            <p className={classeAviso} role="alert" data-testid="aviso-vira-administrador">
+              {tn("settings.naoEAdministradorAoReceberAPropriedade", "{{nome}} não é administrador. Ao receber a propriedade, passa a ser administrador desta organização.", { nome: destino.nome })}
+            </p>
+          ) : null}
+          <CampoDeTexto
+            celular={celular}
+            rotulo={t("settings.nomeDaOrganizacao", "Nome da organização")}
+            nomeAcessivel={t("settings.nomeDaOrganizacaoParaTransferir", "Nome da organização para transferir")}
+            exemplo={nomeDaOrganizacao ?? t("settings.nomeDaOrganizacao", "Nome da organização")}
+            valor={nomeTransferencia}
+            onValor={(v) => { setNomeTransferencia(v); setConfirmandoTransferencia(false); }}
+            autoComplete="off"
+            testId="campo-nome-transferencia"
+          />
+          <Linha celular={celular}>
             <p className="mk-conta__dica">
               {tn("settings.paraConfirmarDigiteONomeDaOrganizacao", "Para confirmar, digite o nome da organização{{valor}}.", { valor: nomeDaOrganizacao ? `: ${nomeDaOrganizacao}` : "" })}
             </p>
             {erroTransferencia ? (
-              <p className="text-sm text-red-600" role="alert" data-testid="erro-transferencia">{erroTransferencia}</p>
+              <p className={classeErro} role="alert" data-testid="erro-transferencia">{erroTransferencia}</p>
             ) : null}
             {confirmandoTransferencia && destino ? (
               <div className="mk-conta__confirma" data-testid="confirmacao-transferencia">
@@ -469,57 +489,66 @@ export default function MinhaConta() {
                   {tn("settings.transferirAPropriedadeDaOrganizacaoParaVoce", "Transferir a propriedade da organização para {{nome}}? Você deixa de ser o dono.", { nome: destino.nome })}
                 </p>
                 <div className={classeAcoes}>
-                  <Button variant="outline" onClick={() => setConfirmandoTransferencia(false)} disabled={enviandoTransferencia}>{t("common.cancelar", "Cancelar")}</Button>
-                  <Button
-                    variant="destructive"
+                  <Acao celular={celular} papel="secundario" onClick={() => setConfirmandoTransferencia(false)} disabled={enviandoTransferencia}>{t("common.cancelar", "Cancelar")}</Acao>
+                  <Acao
+                    celular={celular}
+                    papel={celular ? "perigo" : "principal"}
                     disabled={!transferenciaOk || enviandoTransferencia}
                     onClick={confirmarTransferencia}
-                    data-testid="confirmar-transferir-propriedade"
+                    testId="confirmar-transferir-propriedade"
                   >
                     {enviandoTransferencia ? t("settings.transferindo", "Transferindo…") : t("settings.confirmarTransferencia", "Confirmar transferência")}
-                  </Button>
+                  </Acao>
                 </div>
               </div>
             ) : (
               <div className={classeAcoes}>
-                <Button
-                  variant="destructive"
+                <Acao
+                  celular={celular}
+                  papel={celular ? "perigo" : "principal"}
                   disabled={!transferenciaOk || enviandoTransferencia}
                   onClick={() => { setErroTransferencia(null); setConfirmandoTransferencia(true); }}
-                  data-testid="botao-transferir-propriedade"
+                  testId="botao-transferir-propriedade"
                 >
                   {t("settings.transferirPropriedade", "Transferir propriedade")}
-                </Button>
+                </Acao>
               </div>
             )}
-          </>
-        )}
-      </div>
-    </div>
+          </Linha>
+        </>
+      )}
+    </Bloco>
   );
 
   const avisoDono = ehDono ? (
-    <p className={CLASSE_AVISO} role="alert" data-testid="aviso-dono">
+    <p className={classeAviso} role="alert" data-testid="aviso-dono">
       {t("settings.voceEODonoDestaOrganizacaoPor", "Você é o dono desta organização, por isso não exclui só a sua conta: o dono exclui a organização em \"Excluir organização\". Se quiser continuar com a organização sem você, transfira a propriedade para outro usuário e depois exclua a sua conta.")}
     </p>
   ) : null;
-  // Celular: da tela "Excluir conta" o dono vai direto para "Excluir organização" (no computador ela está logo acima).
-  const irParaExcluirOrganizacao = ehDono && celular && tela === "excluir-conta" ? (
+  // Da exclusão da conta o dono vai direto para "Excluir organização": no celular, a tela; no computador, a guia
+  // Organização (no tablet as seções ficam uma embaixo da outra, e ela está logo acima).
+  const irParaExcluirOrganizacao = ehDono && (celular ? tela === "excluir-conta" : !semGuias) ? (
     <div className={classeAcoes}>
-      <Button variant="outline" onClick={() => abrirTela("excluir-organizacao")} data-testid="ir-excluir-organizacao">
+      <Acao
+        celular={celular}
+        papel="secundario"
+        onClick={() => (celular ? abrirTela("excluir-organizacao") : escolherSecao("organizacao"))}
+        testId="ir-excluir-organizacao"
+      >
         {t("settings.excluirOrganizacao", "Excluir organização")}
-      </Button>
+      </Acao>
     </div>
   ) : null;
   const avisoUltimoAdmin = ultimoAdmin ? (
-    <p className={CLASSE_AVISO} role="alert" data-testid="aviso-ultimo-admin">
+    <p className={classeAviso} role="alert" data-testid="aviso-ultimo-admin">
       {t("settings.voceEOUnicoAdministradorDestaOrganizacao", "Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização.")}
     </p>
   ) : null;
 
   const blocoExcluirOrganizacao = (
     <BlocoExclusao
-      titulo={celular ? null : t("settings.excluirOrganizacao", "Excluir organização")}
+      celular={celular}
+      titulo={t("settings.excluirOrganizacao", "Excluir organização")}
       itens={itensExcluirOrganizacao()}
       instrucao={t("settings.paraConfirmarDigiteONomeDaOrganizacao", "Para confirmar, digite o nome da organização{{valor}}.", { valor: nomeDaOrganizacao ? `: ${nomeDaOrganizacao}` : "" })}
       rotuloCampo={t("settings.nomeDaOrganizacao", "Nome da organização")}
@@ -533,7 +562,6 @@ export default function MinhaConta() {
       erro={erroOrg}
       onConfirmar={confirmarOrganizacao}
       textoBotao={t("settings.excluirOrganizacao", "Excluir organização")}
-      classeAcoes={classeAcoes}
       testIdCampo="campo-nome-organizacao"
       testIdMarcar="marcar-excluir-organizacao"
       testIdConfirmar="confirmar-excluir-organizacao"
@@ -543,7 +571,8 @@ export default function MinhaConta() {
 
   const blocoExcluirConta = (
     <BlocoExclusao
-      titulo={celular ? null : t("settings.excluirConta", "Excluir conta")}
+      celular={celular}
+      titulo={t("settings.excluirConta", "Excluir conta")}
       avisos={<>{avisoDono}{irParaExcluirOrganizacao}{avisoUltimoAdmin}</>}
       itens={itensExcluirConta()}
       instrucao={t("settings.paraConfirmarDigite", "Para confirmar, digite {{palavra}}.", { palavra: PALAVRA_DE_CONFIRMACAO })}
@@ -558,7 +587,6 @@ export default function MinhaConta() {
       erro={erroConta}
       onConfirmar={confirmarConta}
       textoBotao={t("settings.excluirConta", "Excluir conta")}
-      classeAcoes={classeAcoes}
       testIdCampo="campo-confirmar-conta"
       testIdMarcar="marcar-excluir-conta"
       testIdConfirmar="confirmar-excluir-conta"
@@ -567,10 +595,10 @@ export default function MinhaConta() {
   );
 
   const alertaSituacao = isError ? (
-    <p className="text-sm text-red-600" role="alert">{t("settings.naoFoiPossivelVerificarASuaConta", "Não foi possível verificar a sua conta agora. Tente novamente mais tarde.")}</p>
+    <p className={classeErro} role="alert">{t("settings.naoFoiPossivelVerificarASuaConta", "Não foi possível verificar a sua conta agora. Tente novamente mais tarde.")}</p>
   ) : null;
   const avisoTransferencia = sucessoTransferencia ? (
-    <p className={CLASSE_SUCESSO} role="status" data-testid="sucesso-transferencia">{sucessoTransferencia}</p>
+    <p className={classeSucesso} role="status" data-testid="sucesso-transferencia">{sucessoTransferencia}</p>
   ) : null;
 
   // ── Celular: a tela aberta no lugar da lista ───────────────────────────────────────────────────────────
@@ -668,75 +696,172 @@ export default function MinhaConta() {
     );
   }
 
-  // ── Computador: duas colunas ───────────────────────────────────────────────────────────────────────────
-  /** @type {{ id: Secao, nome: string, icone: React.ReactNode }[]} */
-  const secoes = [{ id: "perfil", nome: t("settings.perfil", "Perfil"), icone: <UserRound /> }, { id: "senha", nome: t("settings.senhaESeguranca", "Senha e segurança"), icone: <ShieldCheck /> }];
-  if (dono) secoes.push({ id: "organizacao", nome: t("settings.organizacao", "Organização"), icone: <Users /> });
-  secoes.push({ id: "excluir", nome: t("common.excluir", "Excluir"), icone: <Trash2 /> });
-  const secaoAberta = secoes.find((s) => s.id === secao) ?? secoes[0];
+  // ── Computador e tablet: as guias das telas de cadastro ────────────────────────────────────────────────
+  /** @type {{ id: Secao, nome: string }[]} */
+  const guias = [{ id: "dados", nome: t("settings.dadosESenha", "Dados e senha") }];
+  if (dono) guias.push({ id: "organizacao", nome: t("settings.organizacao", "Organização") });
+  guias.push({ id: "excluir", nome: t("settings.excluirMinhaConta", "Excluir minha conta") });
+  const paineis = {
+    dados: (
+      <div className="mk-conta-b1__blocos" data-testid="bloco-senha-seguranca">
+        {avisoDeSeguranca}
+        {blocoPerfil}
+        {blocoSenha}
+        {blocoSair}
+      </div>
+    ),
+    organizacao: dono ? (
+      <div className="mk-conta-b1__blocos" data-testid="bloco-dono">
+        {blocoDono}
+        {ehDono ? <>{blocoTransferir}{blocoExcluirOrganizacao}</> : null}
+      </div>
+    ) : null,
+    excluir: <div className="mk-conta-b1__blocos">{blocoExcluirConta}</div>,
+  };
 
   return (
-    <div className="mk-conta-rolagem">
-      <div className="mk-conta-pc" data-testid="minha-conta">
-        <nav className="mk-fm mk-conta mk-conta-pc__menu" aria-label={t("settings.secoesDaConta", "Seções da conta")}>
-          <div className="mk-fm__quem">
-            <span className="mk-fm__avatar" aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
-            <span className="mk-fm__textos">
-              <span className="mk-fm__quem-nome">{nome}</span>
-              {email ? <span className="mk-fm__sub">{email}</span> : null}
-            </span>
+    <CadastroWorkspace title={t("common.minhaConta", "Minha conta")} pageLayout="base1-list">
+      <div className="mg-shell mg-shell--fill mg-shell--join-table min-h-0 min-w-0 flex-1">
+        <div className="mg-form-scroll min-h-0 flex-1 overflow-auto p-3" data-testid="minha-conta">
+          <div className="mk-conta mk-conta-b1">
+            {alertaSituacao}
+            {avisoTransferencia}
+            <Base1PanelTabs
+              tabs={guias.map((g, i) => ({ id: g.id, label: `${i + 1}. ${g.nome}` }))}
+              value={secao}
+              onChange={(id) => escolherSecao(/** @type {Secao} */ (id))}
+              renderPanel={(id) => paineis[/** @type {Secao} */ (id)] ?? null}
+            />
           </div>
-          <div className="mk-fm__grupo">
-            {secoes.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`mk-fm__linha${s.id === secaoAberta.id ? " is-marcado" : ""}${s.id === "excluir" ? " is-destrutivo" : ""}`}
-                aria-current={s.id === secaoAberta.id ? "page" : undefined}
-                onClick={() => escolherSecao(s.id)}
-                data-testid={`secao-${s.id}`}
-              >
-                <span className="mk-fm__icone" aria-hidden="true">{s.icone}</span>
-                <span className="mk-fm__textos"><span className="mk-fm__nome">{s.nome}</span></span>
-              </button>
-            ))}
-          </div>
-        </nav>
-
-        <div className="mk-fm mk-conta mk-conta-pc__painel">
-          {alertaSituacao}
-          {avisoTransferencia}
-          <h2 className="mk-conta-pc__titulo">{secaoAberta.nome}</h2>
-
-          {secaoAberta.id === "perfil" ? (
-            <section className="mk-fm__secao" aria-label={t("settings.perfil", "Perfil")}>{blocoPerfil}</section>
-          ) : null}
-
-          {secaoAberta.id === "senha" ? (
-            <section className="mk-fm__secao" aria-label={t("settings.senhaESeguranca", "Senha e segurança")} data-testid="bloco-senha-seguranca">
-              {avisoDeSeguranca}
-              {blocoSenha}
-              {blocoSair}
-              {textoSeguranca}
-            </section>
-          ) : null}
-
-          {secaoAberta.id === "organizacao" && dono ? (
-            <section className="mk-fm__secao" aria-label={t("settings.organizacao", "Organização")} data-testid="bloco-dono">
-              <div className="mk-fm__grupo">{linhaDono}</div>
-              {ehDono ? <>{blocoTransferir}{textoTransferir}</> : null}
-            </section>
-          ) : null}
-
-          {secaoAberta.id === "excluir" ? (
-            <section className="mk-fm__secao" aria-label={t("common.excluir", "Excluir")}>
-              {ehDono ? blocoExcluirOrganizacao : null}
-              {blocoExcluirConta}
-            </section>
-          ) : null}
         </div>
       </div>
-    </div>
+    </CadastroWorkspace>
+  );
+}
+
+/**
+ * Um bloco da conta. Celular: o cartão da folha (o título está no topo da tela). Computador: a grade de campos dos
+ * cadastros com o título do grupo. O Enter num campo não envia nada, a não ser no formulário da senha (`onSubmit`).
+ *
+ * @param {{
+ *   celular: boolean,
+ *   titulo: string,
+ *   children: React.ReactNode,
+ *   testId?: string,
+ *   formId?: string,
+ *   onSubmit?: (evento: React.FormEvent) => void,
+ * }} props
+ */
+function Bloco({ celular, titulo, children, testId, formId, onSubmit }) {
+  if (celular) {
+    return (
+      <div className="mk-fm__grupo">
+        {onSubmit ? (
+          <form id={formId} onSubmit={onSubmit} className="mk-conta__bloco" data-testid={testId} noValidate>{children}</form>
+        ) : (
+          <div className="mk-conta__bloco" data-testid={testId}>{children}</div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <form
+      id={formId}
+      data-densidade={DENSIDADE_BASE1}
+      data-testid={testId}
+      className="b1 mg-b1-form-grid b1-form-embutido grid grid-cols-12 gap-x-3 gap-y-2"
+      onSubmit={onSubmit ?? ((e) => e.preventDefault())}
+      aria-label={titulo}
+      noValidate
+    >
+      <SecaoForm titulo={titulo} />
+      {children}
+    </form>
+  );
+}
+
+/**
+ * Textos e botões do bloco: no computador ocupam a linha inteira da grade; no celular seguem soltos no cartão.
+ *
+ * @param {{ celular: boolean, children: React.ReactNode, testId?: string }} props
+ */
+function Linha({ celular, children, testId }) {
+  if (celular) return <>{children}</>;
+  return <div className="col-span-12 flex min-w-0 flex-col gap-2.5" data-testid={testId}>{children}</div>;
+}
+
+/**
+ * O botão de ação do bloco: o do celular (`Button`) ou o das telas de cadastro (`tb-btn`).
+ *
+ * @param {{
+ *   celular: boolean,
+ *   papel?: 'principal' | 'secundario' | 'perigo',
+ *   tipo?: 'button' | 'submit',
+ *   disabled?: boolean,
+ *   onClick?: () => void,
+ *   testId?: string,
+ *   children: React.ReactNode,
+ * }} props
+ */
+function Acao({ celular, papel = "principal", tipo = "button", disabled = false, onClick, testId, children }) {
+  if (celular) {
+    const variante = /** @type {const} */ ({ principal: "default", secundario: "outline", perigo: "destructive" })[papel];
+    return <Button type={tipo} variant={variante} disabled={disabled} onClick={onClick} data-testid={testId}>{children}</Button>;
+  }
+  const cor = { principal: "tb-btn-green", secundario: "tb-btn-gray", perigo: "tb-btn-red" }[papel];
+  return <button type={tipo} className={`tb-btn ${cor}`} disabled={disabled} onClick={onClick} data-testid={testId}>{children}</button>;
+}
+
+/**
+ * Campo de texto do bloco: no computador é o campo dos cadastros, com o nome sempre à vista.
+ *
+ * @param {{
+ *   celular: boolean,
+ *   rotulo: string,
+ *   nomeAcessivel?: string,
+ *   exemplo?: string,
+ *   valor: string,
+ *   onValor: (valor: string) => void,
+ *   tipo?: string,
+ *   autoComplete?: string,
+ *   disabled?: boolean,
+ *   testId: string,
+ * }} props
+ */
+function CampoDeTexto({ celular, rotulo, nomeAcessivel = rotulo, exemplo = rotulo, valor, onValor, tipo = "text", autoComplete = "off", disabled = false, testId }) {
+  const comuns = {
+    type: tipo,
+    value: valor,
+    onChange: (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => onValor(e.target.value),
+    "aria-label": nomeAcessivel,
+    autoComplete,
+    disabled,
+    "data-testid": testId,
+  };
+  if (celular) return <Input {...comuns} placeholder={exemplo} />;
+  return (
+    <B1Field label={rotulo} span={4} hasValue={valor.length > 0} disabled={disabled}>
+      <input {...comuns} className={CLASSE_CAMPO_PC} />
+    </B1Field>
+  );
+}
+
+/** @param {{ celular: boolean, rotulo: string, children: React.ReactNode }} props */
+function CampoDeEscolha({ celular, rotulo, children }) {
+  if (celular) return <>{children}</>;
+  return <B1Field label={rotulo} span={4} hasValue>{children}</B1Field>;
+}
+
+/**
+ * Dado só de leitura (computador), no campo desativado dos cadastros.
+ *
+ * @param {{ rotulo: string, valor: string, testId?: string, dica?: React.ReactNode }} props
+ */
+function DadoFixo({ rotulo, valor, testId, dica }) {
+  return (
+    <B1Field label={rotulo} span={4} hasValue disabled dica={dica}>
+      <input type="text" readOnly value={valor} title={valor} className={CLASSE_CAMPO_PC} data-testid={testId} />
+    </B1Field>
   );
 }
 
@@ -780,14 +905,13 @@ function LinhaQueAbre({ icone, texto, onClick, testId, destrutivo = false, disab
  *
  * @param {{
  *   formId: string,
- *   titulo: string|null,
- *   comBotao: boolean,
+ *   celular: boolean,
  *   enviando: boolean,
  *   erroServidor: string|null,
  *   onConfirmar: (dados: { senhaAtual: string, novaSenha: string, confirmacao: string }) => void,
  * }} props
  */
-function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onConfirmar }) {
+function FormularioSenha({ formId, celular, enviando, erroServidor, onConfirmar }) {
   const [atual, setAtual] = useState("");
   const [nova, setNova] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
@@ -812,45 +936,23 @@ function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onC
   const erro = erroLocal || erroServidor;
 
   return (
-    <form id={formId} onSubmit={enviar} className="mk-conta__bloco" data-testid="form-alterar-senha" noValidate>
-      {titulo ? <p className="mk-conta__subtitulo">{titulo}</p> : null}
-      <Input
-        type="password"
-        value={atual}
-        onChange={(e) => setAtual(e.target.value)}
-        aria-label={t("settings.senhaAtual", "Senha atual")}
-        placeholder={t("settings.senhaAtual", "Senha atual")}
-        autoComplete="current-password"
-        data-testid="campo-senha-atual"
-      />
-      <Input
-        type="password"
-        value={nova}
-        onChange={(e) => setNova(e.target.value)}
-        aria-label={t("settings.novaSenha", "Nova senha")}
-        placeholder={t("settings.novaSenha", "Nova senha")}
-        autoComplete="new-password"
-        data-testid="campo-senha-nova"
-      />
-      <Input
-        type="password"
-        value={confirmacao}
-        onChange={(e) => setConfirmacao(e.target.value)}
-        aria-label={t("settings.confirmarNovaSenha", "Confirmar nova senha")}
-        placeholder={t("settings.confirmarNovaSenha", "Confirmar nova senha")}
-        autoComplete="new-password"
-        data-testid="campo-senha-confirmacao"
-      />
-      <p className="mk-conta__dica">{tn("settings.peloMenosCaracteresDigiteANovaSenha", "Pelo menos {{SENHA_MINIMA}} caracteres. Digite a nova senha duas vezes.", { SENHA_MINIMA })}</p>
-      {erro ? <p className="text-sm text-red-600" role="alert" data-testid="erro-alterar-senha">{erro}</p> : null}
-      {comBotao ? (
-        <div className="mk-conta__acoes">
-          <Button type="submit" disabled={enviando} data-testid="confirmar-alterar-senha">
-            {enviando ? t("settings.alterando", "Alterando…") : t("settings.alterarSenha", "Alterar senha")}
-          </Button>
-        </div>
-      ) : null}
-    </form>
+    <Bloco celular={celular} titulo={t("settings.alterarSenha", "Alterar senha")} formId={formId} onSubmit={enviar} testId="form-alterar-senha">
+      <CampoDeTexto celular={celular} tipo="password" rotulo={t("settings.senhaAtual", "Senha atual")} valor={atual} onValor={setAtual} autoComplete="current-password" testId="campo-senha-atual" />
+      <CampoDeTexto celular={celular} tipo="password" rotulo={t("settings.novaSenha", "Nova senha")} valor={nova} onValor={setNova} autoComplete="new-password" testId="campo-senha-nova" />
+      <CampoDeTexto celular={celular} tipo="password" rotulo={t("settings.confirmarNovaSenha", "Confirmar nova senha")} valor={confirmacao} onValor={setConfirmacao} autoComplete="new-password" testId="campo-senha-confirmacao" />
+      <Linha celular={celular}>
+        <p className="mk-conta__dica">{tn("settings.peloMenosCaracteresDigiteANovaSenha", "Pelo menos {{SENHA_MINIMA}} caracteres. Digite a nova senha duas vezes.", { SENHA_MINIMA })}</p>
+        {celular ? null : <p className="mk-conta__dica">{t("settings.aoAlterarASenhaOsOutrosAparelhos", "Ao alterar a senha, a sua conta sai dos outros aparelhos. Este continua conectado.")}</p>}
+        {erro ? <p className={celular ? CLASSE_ERRO : CLASSE_ERRO_PC} role="alert" data-testid="erro-alterar-senha">{erro}</p> : null}
+        {celular ? null : (
+          <div className="mk-conta__acoes">
+            <Acao celular={false} tipo="submit" disabled={enviando} testId="confirmar-alterar-senha">
+              {enviando ? t("settings.alterando", "Alterando…") : t("settings.alterarSenha", "Alterar senha")}
+            </Acao>
+          </div>
+        )}
+      </Linha>
+    </Bloco>
   );
 }
 
@@ -859,7 +961,8 @@ function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onC
  * confirmação e o botão de perigo, desativado até a marcação e o campo estarem certos.
  *
  * @param {{
- *   titulo: string|null,
+ *   celular: boolean,
+ *   titulo: string,
  *   avisos?: React.ReactNode,
  *   itens: string[],
  *   instrucao: string,
@@ -874,7 +977,6 @@ function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onC
  *   erro: string|null,
  *   onConfirmar: () => void,
  *   textoBotao: string,
- *   classeAcoes: string,
  *   testIdCampo: string,
  *   testIdMarcar: string,
  *   testIdConfirmar: string,
@@ -882,6 +984,7 @@ function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onC
  * }} props
  */
 function BlocoExclusao({
+  celular,
   titulo,
   avisos = null,
   itens,
@@ -897,7 +1000,6 @@ function BlocoExclusao({
   erro,
   onConfirmar,
   textoBotao,
-  classeAcoes,
   testIdCampo,
   testIdMarcar,
   testIdConfirmar,
@@ -905,9 +1007,8 @@ function BlocoExclusao({
 }) {
   const idMarcar = useId();
   return (
-    <div className="mk-fm__grupo">
-      <div className="mk-conta__bloco" data-testid={testId}>
-        {titulo ? <p className="mk-conta__subtitulo is-perigo">{titulo}</p> : null}
+    <Bloco celular={celular} titulo={titulo} testId={testId}>
+      <Linha celular={celular}>
         {avisos}
         <div>
           <p className="mk-conta__rotulo">{t("settings.oQueAcontece", "O que acontece")}</p>
@@ -926,22 +1027,17 @@ function BlocoExclusao({
           />
           <label htmlFor={idMarcar}>{t("settings.entendoEQueroExcluir", "Entendo e quero excluir")}</label>
         </div>
-        <Input
-          value={valor}
-          onChange={(e) => onValor(e.target.value)}
-          aria-label={rotuloCampo}
-          autoComplete="off"
-          disabled={enviando}
-          data-testid={testIdCampo}
-        />
+      </Linha>
+      <CampoDeTexto celular={celular} rotulo={rotuloCampo} exemplo="" valor={valor} onValor={onValor} disabled={enviando} testId={testIdCampo} />
+      <Linha celular={celular}>
         <p className="mk-conta__dica">{instrucao}</p>
-        {erro ? <p className="text-sm text-red-600" role="alert" data-testid="erro-exclusao">{erro}</p> : null}
-        <div className={classeAcoes}>
-          <Button variant="destructive" disabled={!podeConfirmar} onClick={onConfirmar} data-testid={testIdConfirmar}>
+        {erro ? <p className={celular ? CLASSE_ERRO : CLASSE_ERRO_PC} role="alert" data-testid="erro-exclusao">{erro}</p> : null}
+        <div className={celular ? "mk-conta__acoes mk-conta__acoes--largas" : "mk-conta__acoes"}>
+          <Acao celular={celular} papel="perigo" disabled={!podeConfirmar} onClick={onConfirmar} testId={testIdConfirmar}>
             {enviandoEste ? t("settings.excluindo", "Excluindo…") : textoBotao}
-          </Button>
+          </Acao>
         </div>
-      </div>
-    </div>
+      </Linha>
+    </Bloco>
   );
 }

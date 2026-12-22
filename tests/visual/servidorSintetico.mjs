@@ -102,6 +102,8 @@ const pagina = (items) => ({ items, next_cursor: null, has_more: false, total: i
 /** @type {Record<string, (query: URLSearchParams) => unknown>} */
 const LEITURAS = {
   '/auth/contexto': () => ({ cliente_id: CLIENTE, usuario_id: 'u1', login: 'dono', nome: 'DONO', administrador_fazenda: true, papel_tenant: 'admin', eh_dono: true }),
+  // D-PROD-729: a Minha conta de quem é o dono (as três guias).
+  '/conta/exclusao': () => ({ administrador_fazenda: true, ultimo_administrador: false, organizacao_nome: 'DEMONSTRAÇÃO', dono: { id: 'u1', nome: 'DONO' }, eh_dono: true, usuarios_candidatos: [{ id: 'u2', nome: 'JOÃO DO CAMPO', papel_tenant: 'usuario' }] }),
   '/empresas': () => EMPRESAS,
   '/rebanho/posicoes': () => ({ ativo: true, itens: GRUPOS }),
   '/rebanho/saldos': (q) =>
