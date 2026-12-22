@@ -174,7 +174,7 @@
   opacity: 0.5;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-ll-dlg.is-tela > .mk-ll {
     padding-left: 24px;
     padding-right: 24px;
@@ -203,7 +203,7 @@
   gap: 8px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-ll__grade {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -714,7 +714,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-dl__infos:not(.mk-dl__infos--2) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -737,7 +737,7 @@
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-dl__infos:not(.mk-dl__infos--2) > .mk-dl__vazio {
     display: block;
     border-top: 1px solid var(--ds-borda-cartao);
@@ -749,7 +749,7 @@
   border-top: 0;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-dl__infos:not(.mk-dl__infos--2) .mk-dl__info:nth-child(-n + 3) {
     border-top: 1px solid var(--ds-borda-cartao);
   }
@@ -891,7 +891,7 @@
   padding-right: 10px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-ll-dlg.is-tela:has(> .mk-ll > .mk-dl) > .mk-ll {
     padding-left: 12px;
     padding-right: 12px;
@@ -1175,7 +1175,7 @@
   word-break: normal;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-al__quadros {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

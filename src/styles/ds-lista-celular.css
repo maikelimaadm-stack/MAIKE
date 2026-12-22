@@ -1,6 +1,6 @@
 /* Design System G3 — a lista de registros no celular, em linhas (D-PROD-497).
  *
- * Até 767px de largura (o corte em que a lista do cadastro abre em "cartões") os registros deixam de ser cartões
+ * Até 639px de largura (o corte em que a lista do cadastro abre em "cartões") os registros deixam de ser cartões
  * soltos e viram linhas, no modelo das listas do aparelho:
  *   - um bloco branco de cantos redondos por grupo, com um fio fino entre as linhas (recuado à esquerda);
  *   - na linha (D-PROD-525, "Número em destaque"): o ponto na cor do registro, o nome, o detalhe embaixo numa linha
@@ -13,7 +13,7 @@
  * vencem os CSS antigos. Sem cor literal: só var(--ds-*).
  */
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* ── 1. A lista: blocos, um por grupo ─────────────────────────────────────────────────── */
   :where(.ds-lista):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     display: flex !important;
@@ -272,7 +272,7 @@
   }
 }
 
-@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
   :where(.ds-linha):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     transition: none;
   }

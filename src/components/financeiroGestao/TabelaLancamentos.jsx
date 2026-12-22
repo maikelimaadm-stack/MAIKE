@@ -1,32 +1,77 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { comparar, ehCanonico, formatarMoeda } from "@/lib/dinheiroDecimal";
 import { ehDiaValido, formatarDia } from "@/lib/diaCivil";
 import { ROTULO_CONDICAO, ROTULO_CONTEUDO, ROTULO_DIRECAO } from "@/services/operacaoFinanceiraService";
-import { ROTULO_SITUACAO_REGISTRO, Selo } from "@/components/financeiroGestao/ConsultaLancamento";
+import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
+import { CorpoDoCardLancamento, DirecaoLancamento, VencimentoNaTabela, corDoPonto, valorNaColuna } from "@/components/financeiroGestao/LancamentoNaLista";
+import { ROTULO_SITUACAO_REGISTRO, Selo } from "@/components/financeiroGestao/SeloLancamento";
 import { situacaoNaLista } from "@/components/financeiroGestao/lancamentoModelo";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 import { t } from "@/lib/i18n";
 
 export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v2";
 
 /**
- * Larguras (D-PROD-568, iPad): as colunas padrão somam 652 px, como no Abastecimentos (a grade do tablet tem ~660 px
- * úteis tirando a seleção e a barra); Direção (já é pílula de filtro) e Emissão ficam opcionais. A versão da chave subiu
- * para a preferência antiga (com as colunas largas) não voltar.
+ * As colunas da tabela têm chave própria (D-PROD-727): a ordem nova, com o parceiro na frente e o em aberto no fim, só
+ * aparece para quem já usava a tela se a preferência antiga não voltar. Os campos dos cartões continuam na chave de cima.
  */
+export const LANCAMENTOS_TABELA_KEY = "colunas_lancamentos_financeiros_v3";
+export const LANCAMENTOS_TABELA_ESTREITA_KEY = "colunas_lancamentos_financeiros_v3_estreita";
+
+const COLUNA = {
+  numero: { id: "numero", label: "Nº", sortable: true },
+  parceiro: { id: "parceiro", get label() { return t("finance.parceiro", "Parceiro"); }, sortable: true },
+  direcao: { id: "direcao", get label() { return t("finance.direcao", "Direção"); }, sortable: true },
+  proximo_vencimento: { id: "proximo_vencimento", get label() { return t("finance.proxVencimento", "Próx. vencimento"); }, sortable: true },
+  status: { id: "status", get label() { return t("common.situacao", "Situação"); }, sortable: true },
+  valor_total: { id: "valor_total", get label() { return t("finance.total", "Total"); }, sortable: true, align: "right" },
+  saldo_aberto: { id: "saldo_aberto", get label() { return t("finance.emAberto", "Em aberto"); }, sortable: true, align: "right" },
+  data_emissao: { id: "data_emissao", get label() { return t("finance.emissao", "Emissão"); }, sortable: true },
+  condicao: { id: "condicao", get label() { return t("common.condicao", "Condição"); }, sortable: true },
+  conteudo: { id: "conteudo", get label() { return t("finance.conteudo", "Conteúdo"); }, sortable: true },
+  tem_estoque: { id: "tem_estoque", get label() { return t("common.estoque", "Estoque"); }, sortable: true, align: "center" },
+};
+/**
+ * A definição da coluna com a largura e o padrão desta tabela (o rótulo continua lido na hora, no idioma da tela).
+ * @param {keyof typeof COLUNA} id @param {number} width @param {boolean} [padrao]
+ * @returns {{ id: string, label: string, default: boolean, sortable: boolean, align?: string, width: number }}
+ */
+const coluna = (id, width, padrao = true) => /** @type {any} */ (Object.defineProperties({ default: padrao, width }, Object.getOwnPropertyDescriptors(COLUNA[id])));
+
+/** Computador: quem é, para onde vai o dinheiro, quando vence, a situação e, por último, quanto falta. */
 export const LANCAMENTOS_COLUNAS = [
-  { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
-  { id: "status", get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 118 },
-  { id: "direcao", get label() { return t("finance.direcao", "Direção"); }, default: false, sortable: true, width: 100 },
-  { id: "parceiro", get label() { return t("finance.parceiro", "Parceiro"); }, default: true, sortable: true, width: 150 },
-  { id: "data_emissao", get label() { return t("finance.emissao", "Emissão"); }, default: false, sortable: true, width: 100 },
-  { id: "valor_total", get label() { return t("finance.total", "Total"); }, default: true, sortable: true, align: "right", width: 110 },
-  { id: "saldo_aberto", get label() { return t("finance.emAberto", "Em aberto"); }, default: true, sortable: true, align: "right", width: 110 },
-  { id: "proximo_vencimento", get label() { return t("finance.proxVencimento", "Próx. vencimento"); }, default: true, sortable: true, width: 104 },
-  { id: "condicao", get label() { return t("common.condicao", "Condição"); }, default: false, sortable: true, width: 100 },
-  { id: "conteudo", get label() { return t("finance.conteudo", "Conteúdo"); }, default: false, sortable: true, width: 120 },
-  { id: "tem_estoque", get label() { return t("common.estoque", "Estoque"); }, default: false, sortable: true, align: "center", width: 80 },
+  coluna("numero", 60),
+  coluna("parceiro", 230),
+  coluna("direcao", 104),
+  coluna("proximo_vencimento", 196),
+  coluna("status", 118),
+  coluna("valor_total", 104),
+  coluna("saldo_aberto", 112),
+  coluna("data_emissao", 100, false),
+  coluna("condicao", 100, false),
+  coluna("conteudo", 120, false),
+  coluna("tem_estoque", 80, false),
+];
+
+/**
+ * Tablet e celular: nº e direção vão embaixo do parceiro, e em aberto e vencimento vêm logo depois, à vista sem arrastar.
+ * No tablet as colunas padrão somam 640 px (a grade tem ~660 px úteis, D-PROD-568); no celular, as três primeiras cabem.
+ * @param {boolean} celular
+ */
+export const colunasEstreitas = (celular) => [
+  coluna("parceiro", celular ? 136 : 196),
+  coluna("saldo_aberto", celular ? 96 : 112),
+  Object.defineProperty(coluna("proximo_vencimento", celular ? 98 : 110), "label", { get: () => t("finance.vencimento", "Vencimento"), enumerable: true }),
+  coluna("status", 118),
+  coluna("valor_total", 104),
+  coluna("numero", 60, false),
+  coluna("direcao", 100, false),
+  coluna("data_emissao", 100, false),
+  coluna("condicao", 100, false),
+  coluna("conteudo", 120, false),
+  coluna("tem_estoque", 80, false),
 ];
 
 /** Cards: parceiro é o título e o nº é o código; no celular, Situação, Total e Próx. vencimento. */
@@ -90,21 +135,57 @@ export default function TabelaLancamentos(props) {
   const locale = props.locale || "pt-BR";
   const hoje = props.hoje;
   const valorDoCampo = useCallback((/** @type {any} */ item, /** @type {string} */ id) => valorDoCampoLancamento(locale, hoje)(item, id), [locale, hoje]);
+  const celular = useCelular();
+  const telaEstreita = useMediaQuery(CONSULTAS_DE_TELA.ateOTablet);
+  // A forma da tabela fica a de quando a lista abriu: girar o tablet não troca as colunas nem perde os filtros da pessoa.
+  const [forma] = useState(() => ({ estreita: telaEstreita, colunas: telaEstreita ? colunasEstreitas(celular) : LANCAMENTOS_COLUNAS }));
+  const moeda = props.moeda;
   const renderCell = useCallback(
     (/** @type {any} */ item, /** @type {string} */ colId) => {
-      if (colId === "numero") return <span className="font-mono" data-testid={`lancamento-numero-${item.id}`}>{item.numero ?? "–"}</span>;
-      if (colId === "status") return <Selo status={situacaoNaLista(item, hoje)} rotulo={valorDoCampo(item, "status")} testId={`lancamento-situacao-${item.id}`} />;
-      if (colId === "parceiro") return <span className="uppercase">{item.parceiro_nome || "–"}</span>;
+      const situacao = situacaoNaLista(item, hoje);
+      if (colId === "numero") return <span className="lf-numero" data-testid={`lancamento-numero-${item.id}`}>{item.numero ?? "–"}</span>;
+      if (colId === "status") return <Selo status={situacao} rotulo={valorDoCampo(item, "status")} testId={`lancamento-situacao-${item.id}`} />;
+      if (colId === "parceiro")
+        return (
+          <span className={`lf-parceiro${forma.estreita ? " lf-duas-linhas" : ""}`}>
+            <span className="lf-parceiro__nome">{item.parceiro_nome || "–"}</span>
+            {forma.estreita ? (
+              <DirecaoLancamento direcao={item.direcao} tamanho={12}>
+                <span>{[item.numero, valorDoCampo(item, "direcao")].filter((v) => v != null && v !== "").join(" · ")}</span>
+              </DirecaoLancamento>
+            ) : null}
+          </span>
+        );
+      if (colId === "direcao") return <DirecaoLancamento direcao={item.direcao} />;
+      if (colId === "proximo_vencimento") return <VencimentoNaTabela item={item} locale={locale} hoje={hoje} duasLinhas={forma.estreita} />;
+      if (colId === "valor_total") return <span className="lf-total">{valorNaColuna(item, colId, { locale, moeda })}</span>;
+      if (colId === "saldo_aberto") {
+        // Na tabela estreita o rascunho mostra o total em cinza, com a situação embaixo: a linha nunca fica sem valor.
+        if (item.saldo_aberto == null && forma.estreita)
+          return (
+            <span className="lf-duas-linhas lf-aberto is-suave">
+              <span>{valorNaColuna(item, "valor_total", { locale, moeda })}</span>
+              <small>{valorDoCampo(item, "status")}</small>
+            </span>
+          );
+        return <span className={`lf-aberto${situacao === "VENCIDO" ? " is-vencido" : ""}`}>{valorNaColuna(item, colId, { locale, moeda })}</span>;
+      }
       const v = valorDoCampo(item, colId);
       return v || "–";
     },
-    [valorDoCampo, hoje],
+    [valorDoCampo, hoje, locale, moeda, forma],
   );
+  const campos = props.cardFields?.length ? props.cardFields : LANCAMENTOS_CAMPOS_CARD;
+  const corpoDoCard = useCallback(
+    (/** @type {any} */ item) => <CorpoDoCardLancamento item={item} locale={locale} hoje={hoje} campos={campos} colunas={LANCAMENTOS_COLUNAS} valorDoCampo={valorDoCampo} celular={celular} />,
+    [locale, hoje, campos, valorDoCampo, celular],
+  );
+  const pontoDoCard = useCallback((/** @type {any} */ item) => ({ texto: "", cor: corDoPonto(item, hoje) }), [hoje]);
   return (
     <CadastroBase1Grade
       rows={props.rows}
-      columns={LANCAMENTOS_COLUNAS}
-      storageKey={LANCAMENTOS_STORAGE_KEY}
+      columns={forma.colunas}
+      storageKey={forma.estreita ? LANCAMENTOS_TABELA_ESTREITA_KEY : LANCAMENTOS_TABELA_KEY}
       droppableId="colunas-lancamentos-financeiros"
       getFieldValue={valorDoCampo}
       compararParaOrdenar={compararLancamentosParaOrdenar}
@@ -126,6 +207,9 @@ export default function TabelaLancamentos(props) {
       cardsPerRow={props.cardsPerRow}
       cardsTitleColId="parceiro"
       cardsCodeColId="numero"
+      cardsBody={corpoDoCard}
+      cardsAvatar={pontoDoCard}
+      onDisplayChange={props.onDisplayChange}
       {...BASE1_LISTA_INTEGRADA_VISUAL.grade}
       configureColumnsAnchorRef={props.configureColumnsAnchorRef}
     />

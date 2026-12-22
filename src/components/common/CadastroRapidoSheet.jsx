@@ -76,7 +76,7 @@ function PaginaDoCadastroRapido({ onClose, title, formId, saving, casco, childre
  * Cadastro rápido aberto pelo + de uma lista de seleção (D-PROD-95): o
  * formulário da entidade abre por cima do formulário atual, que fica intacto.
  *
- * - Celular (até 767px, D-PROD-494): tela inteira, com ✕ / ✓ no topo, como a tela de um registro novo.
+ * - Celular (abaixo de 640px, D-PROD-494): tela inteira, com ✕ / ✓ no topo, como a tela de um registro novo.
  * - Tablet: folha grande com ✕ / ✓ redondos no cabeçalho.
  * - Desktop (≥1024px, D-PROD-106): diálogo de desktop — título à esquerda,
  *   ✕ Cancelar e ✓ Salvar com os mesmos botões da barra do registro. Nada de

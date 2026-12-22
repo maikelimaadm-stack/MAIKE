@@ -221,7 +221,7 @@
 }
 
 /* Celular: botões largos e altos para o dedo (D-PROD-121) */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mg-confirm-dialog {
     border-radius: 20px;
   }
@@ -265,7 +265,7 @@
 }
 
 /* Toasts: cartão inteiro clicável no celular sem estourar a largura */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mg-toast-host {
     width: calc(100vw - 24px);
   }
@@ -348,7 +348,7 @@
   background: var(--ds-erro-fundo);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mg-alerta {
     border-radius: 20px;
   }

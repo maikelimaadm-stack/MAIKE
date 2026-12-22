@@ -373,7 +373,7 @@ normal; simulação de perfil não altera o host. O estado desta missão e a val
 ## Missão concluída (2026-12-09) — MAIKE-CELULAR-LISTA-EM-LINHAS: a lista de registros do celular em linhas (D-PROD-497)
 
 - Entrega 4 da padronização do celular. O proprietário: "ajustar minha tabela no modelo do iPhone".
-- Até 767px (639px antes da D-PROD-727) cada registro é uma linha: o nome, o detalhe embaixo, o valor à direita e a setinha (abre com um toque). Um bloco branco por grupo, fio fino entre as linhas. Sem selo e sem caixa de marcar.
+- Até 639px cada registro é uma linha: o nome, o detalhe embaixo, o valor à direita e a setinha (abre com um toque). Um bloco branco por grupo, fio fino entre as linhas. Sem selo e sem caixa de marcar.
 - Um toque marca (multisseleção), dois abrem (D-PROD-86). Só a situação entra desenhada no detalhe.
 - Toda lista abre em linhas no celular; sair do registro volta para a forma em que a pessoa estava (antes voltava sempre para a tabela). O menu chama a forma de "Lista".
 - Tablet e computador não mudam. Igual no app e no site (R14). Sem banco, sem servidor, sem build novo.

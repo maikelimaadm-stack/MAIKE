@@ -182,7 +182,7 @@
 }
 
 /* Celular: a barra fica sobre o cinza, sem a faixa branca e sem a linha entre as duas linhas */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .cadastro-b1--full-page .mg-shell--join-table:has(> .mg-shell__body, > .mg-shell__scroll, > .mg-form-scroll) .mg-toolbar--responsive:not(#mk-padrao) {
     padding: 2px 0;
   }
@@ -600,7 +600,7 @@
 }
 
 /* Desktop: mesmos blocos brancos do mobile, com densidade de mouse. */
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   :is(.fpc--pop, .b1ref .fpop, .cadastro-b1.mg-b1-glass-pop, .cadastro-b1 .mg-pill-select-panel):not(#mk-padrao) {
     background: var(--mk-sup-fundo);
     border: 1px solid var(--mk-sup-borda);
@@ -700,7 +700,7 @@
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-select:not(#mk-padrao) {
     background: var(--mk-sup-fundo);
     border: 1px solid var(--mk-sup-borda);

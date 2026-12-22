@@ -21,7 +21,7 @@ const opcoes = [
 beforeEach(() => {
   cleanup();
   window.matchMedia = vi.fn().mockImplementation((q) => ({
-    matches: /max-width:\s*767px/.test(q),
+    matches: /max-width:\s*639px/.test(q),
     media: q,
     addEventListener() {},
     removeEventListener() {},

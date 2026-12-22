@@ -221,7 +221,7 @@ describe('Lançamentos financeiros', () => {
 
   it('no celular, a lista de entradas abre dentro da janela e aceita o toque; o Escape fecha só a lista', async () => {
     const original = window.matchMedia;
-    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: /max-width:\s*767px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: /max-width:\s*639px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
     try {
       const { default: DialogoLigarEstoque } = await import('@/components/financeiroGestao/DialogoLigarEstoque');
       const onFechar = vi.fn();

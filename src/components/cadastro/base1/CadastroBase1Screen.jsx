@@ -32,6 +32,7 @@ const X = ICONE_DA_ACAO.fechar.web;
  *   listErrorMessage?: string,
  *   recordForm: React.ReactNode,
  *   listSlot: React.ReactNode,
+ *   resumoDaLista?: React.ReactNode,
  *   deleteDialog: { title: string, descriptionOne: string, descriptionMany: (n: number) => string, confirmText?: string },
  *   recordCode?: string,
  *   extraToolbar?: React.ReactNode,
@@ -63,6 +64,7 @@ export default function CadastroBase1Screen({
   listErrorMessage,
   recordForm,
   listSlot,
+  resumoDaLista = null,
   deleteDialog,
   recordCode,
   extraToolbar = null,
@@ -235,6 +237,7 @@ export default function CadastroBase1Screen({
           onClearFilters={c.handleClearFilters}
           filtersActive={c.chrome.filtersActive || c.chrome.searchActive || Boolean(c.searchPickId)}
           viewMode={c.showForm ? "record" : c.chrome.viewMode}
+          resumoDaLista={resumoDaLista}
           onViewModeChange={c.onViewModeChange}
         >
           {!c.showForm ? <OrdemDaListaContext.Provider value={c.definirOrdemDaLista ?? null}>{listSlot}</OrdemDaListaContext.Provider> : null}

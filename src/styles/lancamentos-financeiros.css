@@ -1,0 +1,876 @@
+/* ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Lançamentos Financeiros: a tabela, os cards e o registro (D-PROD-727)
+   Só o desenho de dentro. O fundo da tela, os botões, os filtros e a moldura da tabela continuam os do Base1.
+   O valor e o vencimento se leem primeiro; vencido é vermelho; número fica à direita, com algarismos de mesma largura.
+   ───────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/* ── 1. Peças comuns ──────────────────────────────────────────────────────────────────────────────────────────── */
+.lf-direcao {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+
+.lf-direcao svg {
+  flex: 0 0 auto;
+  color: var(--ds-acento-texto);
+}
+
+.lf-direcao[data-direcao="PAGAR"] svg {
+  color: var(--ds-aviso);
+}
+
+.lf-duas-linhas {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ── 2. A tabela ──────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a altura da linha sai do conteúdo (36px no computador): a grade do Base1 não muda */
+.lf-parceiro {
+  display: flex;
+  min-width: 0;
+  min-height: 36px;
+  align-items: center;
+}
+
+.lf-parceiro.lf-duas-linhas {
+  min-height: 48px;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.lf-parceiro__nome {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--ds-texto);
+  font-weight: var(--ds-peso-rotulo);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lf-parceiro .lf-direcao {
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-numero,
+.lf-total {
+  color: var(--ds-texto-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.lf-vencimento {
+  font-variant-numeric: tabular-nums;
+}
+
+.lf-vencimento__prazo {
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-vencimento:not(.lf-duas-linhas) .lf-vencimento__prazo {
+  margin-left: 8px;
+}
+
+.lf-vencimento.is-vencido .lf-vencimento__dia,
+.lf-vencimento.is-vencido .lf-vencimento__prazo {
+  color: var(--ds-erro);
+}
+
+.lf-vencimento.is-vencido .lf-vencimento__dia {
+  font-weight: var(--ds-peso-rotulo);
+}
+
+.lf-aberto {
+  color: var(--ds-texto);
+  font-size: 13.5px;
+  font-weight: var(--ds-peso-rotulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.lf-aberto.lf-duas-linhas {
+  align-items: flex-end;
+}
+
+.lf-aberto small {
+  font-size: var(--ds-t-mini);
+  font-weight: 400;
+}
+
+.lf-aberto.is-suave {
+  color: var(--ds-texto-2);
+}
+
+.lf-aberto.is-vencido {
+  color: var(--ds-erro);
+}
+
+/* a soma no rodapé, entre a contagem e a paginação */
+.lf-totais {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+  margin: 0 auto;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-totais__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.lf-totais strong {
+  color: var(--ds-texto);
+  font-size: var(--ds-t-botao);
+  font-weight: var(--ds-peso-rotulo);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 3. O card do computador ──────────────────────────────────────────────────────────────────────────────────── */
+.lf-card__topo {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-right: 28px;
+}
+
+.lf-card__topo .mg-b1-card__title {
+  text-transform: uppercase;
+}
+
+.lf-card__sub {
+  gap: 4px;
+}
+
+.lf-card__meio {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.lf-card__valor {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.lf-card__rotulo {
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+  line-height: 1.3;
+}
+
+.lf-card__numero {
+  overflow: hidden;
+  color: var(--ds-texto);
+  font-size: 20px;
+  font-weight: var(--ds-peso-rotulo);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lf-card__numero.is-suave,
+.lf-suave {
+  color: var(--ds-texto-2);
+}
+
+.lf-card__pe {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ds-linha);
+  font-size: 12.5px;
+}
+
+.lf-card__pe svg {
+  flex: 0 0 auto;
+  color: var(--ds-texto-2);
+}
+
+.lf-card__dia {
+  font-weight: 500;
+}
+
+.lf-card__prazo {
+  margin-left: auto;
+  color: var(--ds-texto-2);
+}
+
+.lf-card__pe.is-vencido,
+.lf-card__pe.is-vencido svg,
+.lf-card__pe.is-vencido .lf-card__prazo {
+  color: var(--ds-erro);
+}
+
+.lf-card__pe.is-vencido .lf-card__dia {
+  font-weight: var(--ds-peso-rotulo);
+}
+
+/* na linha do celular, só a cor muda: o tamanho e o lugar são os da lista do aparelho */
+.ds-lista .ds-linha .lf-vencida:not(#lf-a#lf-b#lf-c#lf-d#lf-e#lf-f) {
+  color: var(--ds-erro);
+}
+
+.ds-lista .ds-linha .lf-suave:not(#lf-a#lf-b#lf-c#lf-d#lf-e#lf-f) {
+  color: var(--ds-texto-2);
+}
+
+/* ── 4. O registro ────────────────────────────────────────────────────────────────────────────────────────────── */
+.lf-registro {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 34px;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-botao);
+}
+
+.lf-registro > * {
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.lf-registro__topo {
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+
+.lf-registro__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lf-registro__parceiro {
+  margin: 0;
+  color: var(--ds-texto);
+  font-size: 20px;
+  font-weight: var(--ds-peso-rotulo);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.lf-registro__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+  color: var(--ds-texto-2);
+}
+
+.lf-registro__sub .lf-direcao + span {
+  margin-left: -4px;
+}
+
+.lf-registro__aviso {
+  margin-top: 14px;
+}
+
+.lf-numeros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 44px;
+  margin-top: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--ds-linha);
+  border-bottom: 1px solid var(--ds-linha);
+}
+
+.lf-numeros__par {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lf-numeros__rotulo {
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-numeros__valor {
+  font-size: 16px;
+  font-weight: var(--ds-peso-rotulo);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.lf-numeros__valor svg {
+  display: none;
+}
+
+.lf-numeros__valor small {
+  display: block;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+  font-weight: 500;
+}
+
+.lf-numeros__par.is-principal .lf-numeros__valor {
+  font-size: 24px;
+}
+
+.lf-numeros__par.is-vencido .lf-numeros__valor,
+.lf-numeros__par.is-vencido .lf-numeros__valor small {
+  color: var(--ds-erro);
+}
+
+.lf-numeros__acao {
+  margin-left: auto;
+}
+
+.lf-nota {
+  margin: 10px 0 0;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+  line-height: 1.4;
+}
+
+.lf-secao {
+  margin-top: 24px;
+}
+
+.lf-secao__titulo {
+  margin: 0 0 8px;
+  color: var(--ds-texto);
+  font-size: 14px;
+  font-weight: var(--ds-peso-rotulo);
+  line-height: 1.3;
+}
+
+/* linhas de rótulo e valor: resultado da venda, rateio e despesas */
+.lf-linhas {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ds-linha);
+  list-style: none;
+}
+
+.lf-linhas > li {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 22px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ds-linha);
+  font-variant-numeric: tabular-nums;
+}
+
+.lf-linhas > li > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.lf-linhas > li > :last-child {
+  font-weight: 500;
+}
+
+.lf-linhas b,
+.lf-linhas > li > b:last-child {
+  font-weight: var(--ds-peso-rotulo);
+}
+
+.lf-linhas__nome small {
+  display: block;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-registro .is-suave {
+  color: var(--ds-texto-2);
+}
+
+/* itens e parcelas */
+.lf-tabela {
+  overflow: hidden;
+  border: 1px solid var(--ds-borda);
+  border-radius: 14px;
+  background: var(--ds-superficie);
+}
+
+.lf-tabela__cab,
+.lf-tabela__linha {
+  display: grid;
+  align-items: center;
+  column-gap: 14px;
+  padding: 0 14px;
+}
+
+.lf-tabela--itens :is(.lf-tabela__cab, .lf-tabela__linha) {
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.6fr) repeat(5, minmax(0, 1fr));
+}
+
+.lf-tabela--itens.is-com-subtotal :is(.lf-tabela__cab, .lf-tabela__linha) {
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.4fr) repeat(6, minmax(0, 1fr));
+}
+
+.lf-tabela--parcelas :is(.lf-tabela__cab, .lf-tabela__linha) {
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.8fr) minmax(0, 1.1fr) repeat(3, minmax(0, 1fr));
+}
+
+.lf-tabela__cab {
+  min-height: 34px;
+  border-bottom: 1px solid var(--ds-borda);
+  font-size: var(--ds-t-rotulo);
+  font-weight: 500;
+}
+
+.lf-tabela__linha {
+  min-height: 38px;
+}
+
+.lf-tabela__linha > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lf-tabela__item + .lf-tabela__item,
+.lf-tabela__pe {
+  border-top: 1px solid var(--ds-linha);
+}
+
+.lf-tabela .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lf-tabela .is-forte,
+.lf-item__nome {
+  font-weight: var(--ds-peso-rotulo);
+}
+
+.lf-item__nome,
+.lf-item__local {
+  text-transform: uppercase;
+}
+
+.lf-item__mais,
+.lf-item__efeito {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0;
+  padding: 0 14px 8px;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-item__mais b {
+  color: var(--ds-texto);
+  font-weight: 500;
+}
+
+.lf-item__efeito {
+  display: block;
+  color: var(--ds-acento-texto);
+}
+
+/* no computador o rodapé já diz que deu entrada ou saída: a linha do item só aparece quando conta algo a mais */
+.lf-item__efeito.is-simples {
+  display: none;
+}
+
+.lf-tabela__item > [data-testid$="-classificacao"] {
+  padding: 0 14px 12px;
+}
+
+.lf-tabela__acao,
+.lf-baixas {
+  padding: 0 14px 12px;
+}
+
+.lf-baixas {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  list-style: none;
+}
+
+.lf-parcela__dia small {
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-parcela__dia.is-vencido,
+.lf-parcela__dia.is-vencido small {
+  color: var(--ds-erro);
+}
+
+.lf-parcela__dia.is-vencido {
+  font-weight: 500;
+}
+
+.lf-tabela__pe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 9px 14px;
+}
+
+.lf-tabela__pe p {
+  margin: 0;
+}
+
+.lf-tabela__conta {
+  min-width: 0;
+  flex: 1 1 240px;
+  color: var(--ds-acento-texto);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-tabela__conta .is-erro {
+  color: var(--ds-erro);
+  font-weight: var(--ds-peso-rotulo);
+}
+
+.lf-tabela__soma {
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-tabela__soma b {
+  margin-left: 10px;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-botao);
+  font-weight: var(--ds-peso-rotulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.lf-so-estreito {
+  display: none;
+}
+
+/* dados gerais */
+.lf-dados {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--ds-linha);
+}
+
+.lf-par dt {
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+}
+
+.lf-par dd {
+  margin: 1px 0 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.lf-par--largo {
+  grid-column: 1 / -1;
+}
+
+.lf-historico {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--ds-linha);
+  font-size: var(--ds-t-rotulo);
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  /* as ações do documento ao lado do nome; dois grupos curtos lado a lado */
+  .lf-registro:has(> .lf-registro__acoes) > .lf-registro__topo {
+    grid-column: 1;
+  }
+
+  .lf-registro > .lf-registro__acoes {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .lf-registro > .lf-secao--meia {
+    grid-column: span 1;
+  }
+}
+
+/* ── 5. Registro no tablet: itens e parcelas em bloco, sem espremer as colunas ─────────────────────────────────── */
+@media (max-width: 1023px) {
+  .lf-tabela__cab,
+  .lf-tabela .is-zero {
+    display: none;
+  }
+
+  .lf-so-estreito {
+    display: inline;
+  }
+
+  .lf-tabela--itens .lf-tabela__linha,
+  .lf-tabela--itens.is-com-subtotal .lf-tabela__linha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 0;
+    padding: 10px 14px 6px;
+  }
+
+  .lf-item__nome {
+    flex: 1 1 60%;
+    order: 1;
+    font-size: 14px;
+  }
+
+  .lf-item__liq {
+    flex: 0 0 auto;
+    order: 2;
+    margin-left: 12px;
+    font-size: 14px;
+  }
+
+  /* quebra de linha: do nome e do líquido para "quantidade × valor · local" */
+  .lf-tabela--itens .lf-tabela__linha::after {
+    height: 0;
+    flex: 0 0 100%;
+    order: 3;
+    content: "";
+  }
+
+  .lf-item__qtd,
+  .lf-item__unit,
+  .lf-item__local,
+  .lf-item__sub,
+  .lf-item__desc,
+  .lf-item__acr {
+    color: var(--ds-texto-2);
+    font-size: 12.5px;
+  }
+
+  .lf-item__qtd { order: 4; }
+  .lf-item__unit { order: 5; }
+  .lf-item__local { order: 6; }
+  .lf-item__sub { order: 7; }
+  .lf-item__desc { order: 8; }
+  .lf-item__acr { order: 9; }
+
+  .lf-item__unit::before {
+    content: "\00a0×\00a0";
+  }
+
+  .lf-item__local::before {
+    content: "\00a0·\00a0";
+  }
+
+  .lf-item__sub::before,
+  .lf-item__desc::before,
+  .lf-item__acr::before {
+    content: "\00a0·\00a0" attr(data-rotulo) "\00a0";
+  }
+
+  .lf-item__efeito.is-simples {
+    display: block;
+  }
+
+  .lf-tabela--parcelas .lf-tabela__linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 12px;
+    padding: 10px 14px;
+  }
+
+  .lf-parcela__n { order: 1; font-weight: var(--ds-peso-rotulo); }
+  .lf-parcela__saldo { order: 2; font-size: 15px; }
+  .lf-parcela__dia { order: 3; }
+  .lf-parcela__selo { order: 4; text-align: right; }
+  .lf-parcela__valor { order: 5; }
+  .lf-parcela__pago { order: 6; }
+
+  .lf-tabela .lf-parcela__valor {
+    text-align: left;
+  }
+
+  .lf-parcela__valor,
+  .lf-parcela__pago {
+    color: var(--ds-texto-2);
+    font-size: 12.5px;
+  }
+
+  .lf-parcela__valor::before,
+  .lf-parcela__pago::before {
+    content: attr(data-rotulo) "\00a0";
+  }
+
+  .lf-dados {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ── 6. Registro no celular: um cartão só, com o que falta e o botão da baixa no começo ────────────────────────── */
+@media (max-width: 767px) {
+  .lf-registro {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    border-radius: var(--ds-r-card);
+    background: var(--ds-superficie);
+    font-size: 14px;
+  }
+
+  .lf-registro__parceiro {
+    font-size: 18px;
+  }
+
+  .lf-numeros {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 14px;
+    padding: 0;
+    border: 0;
+  }
+
+  .lf-numeros__par.is-principal .lf-numeros__valor {
+    font-size: 28px;
+  }
+
+  .lf-numeros__par--vencimento {
+    margin-top: 6px;
+  }
+
+  .lf-numeros__par--vencimento .lf-numeros__rotulo {
+    display: none;
+  }
+
+  .lf-numeros__par--vencimento .lf-numeros__valor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .lf-numeros__par--vencimento .lf-numeros__valor svg {
+    display: block;
+  }
+
+  .lf-numeros__par--vencimento .lf-numeros__valor small {
+    display: inline;
+    font-size: 14px;
+  }
+
+  .lf-numeros__acao {
+    order: 1;
+    margin: 14px 0 0;
+  }
+
+  .lf-registro .lf-baixar {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* total e recebido viram linhas, depois do botão */
+  .lf-numeros__par--lado:not(.is-principal) {
+    min-height: 38px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    order: 2;
+    border-bottom: 1px solid var(--ds-linha);
+  }
+
+  .lf-numeros__par--lado:not(.is-principal) .lf-numeros__rotulo {
+    font-size: 14px;
+  }
+
+  .lf-numeros__par--lado:not(.is-principal) .lf-numeros__valor {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .lf-numeros__par--vencimento + .lf-numeros__par--lado {
+    margin-top: 12px;
+    border-top: 1px solid var(--ds-linha);
+  }
+
+  .lf-secao__titulo {
+    font-size: 15px;
+  }
+
+  /* os itens e as parcelas ficam no mesmo cartão: só o fio separa */
+  .lf-tabela {
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--ds-linha);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .lf-tabela--itens .lf-tabela__linha,
+  .lf-tabela--itens.is-com-subtotal .lf-tabela__linha,
+  .lf-tabela--parcelas .lf-tabela__linha,
+  .lf-item__mais,
+  .lf-item__efeito,
+  .lf-tabela__acao,
+  .lf-baixas,
+  .lf-tabela__pe,
+  .lf-tabela__item > [data-testid$="-classificacao"] {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .lf-linhas > li {
+    min-height: 38px;
+    gap: 12px;
+  }
+
+  .lf-dados {
+    display: block;
+    padding-top: 0;
+  }
+
+  .lf-par {
+    display: flex;
+    min-height: 38px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--ds-linha);
+  }
+
+  .lf-par dt {
+    flex: 0 0 auto;
+    font-size: 14px;
+  }
+
+  .lf-par dd {
+    margin: 0;
+    text-align: right;
+  }
+
+  .lf-registro > .lf-registro__acoes {
+    order: 9;
+    margin-top: 20px;
+  }
+}

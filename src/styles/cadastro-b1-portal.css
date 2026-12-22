@@ -484,7 +484,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .b1-portal-compras .mdlc {
     width: min(640px, calc(100vw - 16px)) !important;
     max-width: calc(100vw - 16px) !important;

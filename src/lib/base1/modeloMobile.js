@@ -114,7 +114,7 @@ export const ACOES_DO_MODELO = Object.freeze({
 
 /**
  * Até que largura a tela é "celular". É a MESMA consulta de `useCelular` (quem decide o desenho das peças) e do
- * CSS do modelo (`@media (max-width: 767px)`); o teste confere os três.
+ * CSS do modelo (`@media (max-width: 639px)`); o teste confere os três.
  */
 export const LARGURA_DO_CELULAR = LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR;
 export const CONSULTA_DO_CELULAR = CONSULTAS_DE_TELA.pecasDeCelular;

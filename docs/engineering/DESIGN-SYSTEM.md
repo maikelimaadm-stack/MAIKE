@@ -65,8 +65,7 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-selecao.css` | selo, avatar, interruptor, caixa de seleção |
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
 | `ds-botoes-celular.css` | a família única dos botões no celular (só até 767px; no computador a folha não tem regra nenhuma) |
-| `mk-painel-telas.css` | as telas dentro do painel cinza da casca (tablet e computador) |
-| `ds-lista-celular.css` | a lista de registros em linhas no celular (só até 767px; no computador a folha não tem regra nenhuma) |
+| `ds-lista-celular.css` | a lista de registros em linhas no celular (só até 639px; no computador a folha não tem regra nenhuma) |
 | `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular) |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
@@ -99,14 +98,6 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 | Folha de baixo | `MobileSheet` (`.mk-sheet`) | sólida, raio 20 em cima, alça `--ds-trilho`. Lista de opções, filtro e anexo abrem inteiros (`initialLarge`). No cabeçalho: ✕ à esquerda e ✓ à direita; com algo para limpar, "Limpar" no lugar do ✕ (`headerStart`, D-PROD-495) |
 | Abas | `Base1PanelTabs` | ativa = cápsula `--ds-superficie-3` |
 | Menu superior | `.mk-topnav` | ativo = texto 600 + sublinhado verde de 2px |
-
-## O painel da tela (D-PROD-727)
-
-No tablet e no computador o conteúdo de toda tela, menos o Mapa Geral, mora no painel da casca (`.mk-painel`, em
-`Layout.jsx`): fundo cinza suave (`--ds-painel`), a rolagem dentro dele e o título de 22px em cima. O branco é da tabela,
-dos cartões e dos campos. Uma tela nova feita com `CadastroBase1Screen` ou `CadastroWorkspace` já nasce assim; não ponha
-fundo na tela. `src/styles/mk-painel-telas.css` só cuida do fundo, da margem e do título: botão, filtro, tabela, rodapé e
-cartão têm um desenho só, o que o proprietário aprovou, e não mudam por estarem no painel. No celular não há painel.
 
 ## Vidro
 
@@ -213,7 +204,7 @@ teste e só diminui.
 
 ## Lista no celular
 
-Até 767px a lista de registros é desenhada **em linhas** (D-PROD-497, `Base1Cards.jsx` + `src/styles/ds-lista-celular.css`),
+Até 639px a lista de registros é desenhada **em linhas** (D-PROD-497, `Base1Cards.jsx` + `src/styles/ds-lista-celular.css`),
 no modelo das listas do aparelho. No tablet e no computador continuam os cartões.
 
 - Um bloco (`.ds-lista__bloco`, `--ds-superficie`, raio `--ds-r-card`) por grupo; fio `--ds-linha` entre as linhas, recuado 16px.
@@ -224,6 +215,17 @@ no modelo das listas do aparelho. No tablet e no computador continuam os cartõe
 - Gestos: um toque marca, dois abrem, a setinha abre com um toque.
 - Tela com linha própria: desenhe o conteúdo com `ds-linha__conteudo` e as mesmas peças (`__texto`, `__nome`, `__detalhe`,
   `__valor`, `__numero`, `__rotulo`; `is-falta` deixa o número em `--ds-erro`).
+
+## Lista e registro de dinheiro (D-PROD-727)
+
+O modelo é Lançamentos Financeiros (`LancamentoNaLista.jsx`, `ConsultaLancamento.jsx`, `lancamentos-financeiros.css`). O fundo da tela, os botões e a moldura da tabela são os do Base1: nada de painel atrás.
+
+- **Primeiro o que decide:** quem, quanto falta e quando vence. O resto vem depois.
+- **Vencimento** com a data e os dias ("há 8 dias", "em 22 dias"); vencido em `--ds-erro`. Os dias só contam no que está em aberto.
+- **Número à direita**, com algarismos de mesma largura (`tabular-nums`); o que falta em peso 600, o total em cinza.
+- **Direção** com a seta e o texto: a cor nunca vai sozinha.
+- **Tabela até 1023px:** no máximo três colunas à vista no celular, com o que decide; o resto a pessoa liga nas colunas.
+- **Registro:** o topo resume e traz a ação do dia; itens em tabela (em bloco até 1023px); campo vazio não ocupa lugar; ação de excluir ou cancelar fica no fim no celular.
 
 ## Cancelar/Salvar no celular
 

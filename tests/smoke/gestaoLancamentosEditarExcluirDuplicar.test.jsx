@@ -17,6 +17,7 @@
  *  FIL-* filtro de situação do registro + selos; DET-* histórico de revisões;
  *  MOB-* 390 px sem rolagem horizontal; ERR-* e SVC-* mensagens e service.
  */
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testing-library/react';
@@ -921,8 +922,9 @@ describe('DSK — desktop 1280 e 1440 px', () => {
     const excluir = screen.getByTestId('botao-excluir-lancamento');
     const grupo = excluir.parentElement;
     expect(grupo).toContainElement(screen.getByTestId('botao-cancelar-lancamento'));
-    expect(grupo.className).toMatch(/(^|\s)flex-wrap(\s|$)/);
-    expect(grupo.className).toMatch(/(^|\s)min-w-0(\s|$)/);
+    // D-PROD-727: a quebra de linha vem da folha do registro.
+    expect(grupo.className).toBe('lf-registro__acoes');
+    expect(readFileSync('src/styles/lancamentos-financeiros.css', 'utf8')).toMatch(/\.lf-registro__acoes \{\s*display: flex;\s*flex-wrap: wrap;/);
   });
 });
 

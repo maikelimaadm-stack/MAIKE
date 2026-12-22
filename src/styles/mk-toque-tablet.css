@@ -1,8 +1,8 @@
 /* D-PROD-725 — a área de toque no tablet. Os botões pequenos das listas, do rodapé, dos filtros e da tabela de produtos
    ficam com o MESMO desenho: um `::after` invisível leva o toque a 44px em volta deles, e o espaço entre um e outro
    cresce para que as áreas não se cubram. Só com o dedo (`pointer: coarse`); com o mouse nada muda, e o celular tem o
-   modelo dele (até 767px). */
-@media (min-width: 768px) and (pointer: coarse) {
+   modelo dele (até 639px). */
+@media (min-width: 640px) and (pointer: coarse) {
   .b1-tabela-barra :is(.tb-btn, .b1-mais__btn, .view-seg button):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
   .mg-summary :is(.b1-reg-nav, .mg-summary__footer-actions) .tb-btn:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
   .mg-grid .th-menu:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),

@@ -12,7 +12,7 @@
    específica. Se uma tela sair diferente, o conserto é na peça ou no bloco "3. O MODELO" do estilo, e vale para todas.
 3. O teste `tests/smoke/modeloMobileBase1.test.js` recusa regra de linha escrita por tela e confere que as medidas do
    estilo e da configuração são as mesmas.
-4. "Celular" é tela de até **767 px** — a mesma largura na peça (`useCelular`), na configuração e no estilo.
+4. "Celular" é tela de até **639 px** — a mesma largura na peça (`useCelular`), na configuração e no estilo.
    Tablet e computador continuam com o desenho deles.
 
 ## Onde mora

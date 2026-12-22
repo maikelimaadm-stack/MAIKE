@@ -32,7 +32,7 @@ const renderIntegrated = (extra = {}) =>
 describe("CadastroListaChrome — pesquisa integrada fechada ao montar", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (query) => ({
-      matches: query.includes("min-width: 768px"),
+      matches: query.includes("min-width: 640px"),
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),

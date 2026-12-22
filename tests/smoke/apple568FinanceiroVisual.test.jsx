@@ -18,12 +18,12 @@ import LotesDaConfirmacao from '@/components/financeiroGestao/LotesDaConfirmacao
 import MaikeAvisosHost from '@/components/common/MaikeAvisosHost';
 import FormularioParceiro from '@/components/gestao/FormularioParceiro';
 import { FiltroOpcoes } from '@/components/patrimonio/PatrimonioFormParts';
-import { LANCAMENTOS_COLUNAS, LANCAMENTOS_STORAGE_KEY } from '@/components/financeiroGestao/TabelaLancamentos';
+import { LANCAMENTOS_STORAGE_KEY, LANCAMENTOS_TABELA_ESTREITA_KEY, LANCAMENTOS_TABELA_KEY, colunasEstreitas } from '@/components/financeiroGestao/TabelaLancamentos';
 import { NATUREZAS_COLUNAS, NATUREZAS_STORAGE_KEY } from '@/components/gestao/TabelaNaturezas';
 import { CENTROS_COLUNAS } from '@/components/gestao/TabelaCentros';
 import { BENS_COLUNAS } from '@/components/patrimonio/TabelaBens';
 import { PARCEIROS_COLUNAS, PARCEIROS_STORAGE_KEY } from '@/components/gestao/TabelaParceiros';
-import { Selo } from '@/components/financeiroGestao/ConsultaLancamento';
+import { Selo } from '@/components/financeiroGestao/SeloLancamento';
 import { semTraducao } from './helpers/semTraducao';
 
 const ler = (arquivo) => semTraducao(readFileSync(arquivo, 'utf8'));
@@ -109,7 +109,8 @@ describe('itens 11 e 12 — tabelas no iPad', () => {
   const soma = (colunas) => colunas.filter((c) => c.default !== false).reduce((t, c) => t + c.width, 0);
 
   it.each([
-    ['Lançamentos', LANCAMENTOS_COLUNAS],
+    // D-PROD-727: até 1023 px a tabela abre com as colunas estreitas; as do computador são mais largas.
+    ['Lançamentos', colunasEstreitas(false)],
     ['Naturezas', NATUREZAS_COLUNAS],
     ['Centros', CENTROS_COLUNAS],
     ['Bens', BENS_COLUNAS],
@@ -121,6 +122,7 @@ describe('itens 11 e 12 — tabelas no iPad', () => {
 
   it('as chaves das colunas subiram de versão (a preferência larga antiga não volta)', () => {
     expect(LANCAMENTOS_STORAGE_KEY).toBe('colunas_lancamentos_financeiros_v2');
+    expect([LANCAMENTOS_TABELA_KEY, LANCAMENTOS_TABELA_ESTREITA_KEY]).toEqual(['colunas_lancamentos_financeiros_v3', 'colunas_lancamentos_financeiros_v3_estreita']);
     expect(NATUREZAS_STORAGE_KEY).toBe('colunas_naturezas_financeiras_v2');
     expect(PARCEIROS_STORAGE_KEY).toBe('colunas_parceiros_v2');
     expect(ler('src/components/gestao/CentrosCadastroTela.jsx')).toMatch(/colunas_centros_custo_v2[\s\S]*colunas_centros_resultado_v2/);

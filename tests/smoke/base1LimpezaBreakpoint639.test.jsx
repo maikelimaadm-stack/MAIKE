@@ -113,7 +113,7 @@ describe("Base1 — breakpoint do celular e congelamento de colunas", () => {
     expect(congeladasNoCabecalho()).toBe(3);
   });
 
-  it("useCelular acompanha a consulta: true em 767 px, false em 768 px", () => {
+  it("useCelular acompanha a consulta: true em 639 px, false em 640 px", () => {
     const { getByTestId } = render(<Medidor />);
     expect(getByTestId("celular").textContent).toBe("false");
 
@@ -124,9 +124,9 @@ describe("Base1 — breakpoint do celular e congelamento de colunas", () => {
     expect(getByTestId("celular").textContent).toBe("false");
   });
 
-  it("a consulta do celular é a mesma nos arquivos do Base1 (sem a largura espalhada)", () => {
+  it("a consulta do celular é a mesma nos arquivos do Base1 (sem o literal 639 espalhado)", () => {
     expect(CONSULTA_DO_CELULAR).toBe(`(max-width: ${LARGURA_DO_CELULAR}px)`);
-    expect(LARGURA_DO_CELULAR).toBe(767);
+    expect(LARGURA_DO_CELULAR).toBe(639);
 
     for (const arquivo of [
       "src/hooks/useCadastroListaChromeState.js",
@@ -135,7 +135,7 @@ describe("Base1 — breakpoint do celular e congelamento de colunas", () => {
       "src/components/cadastro/base1/Base1Grid.jsx",
     ]) {
       const fonte = ler(arquivo);
-      expect(fonte, arquivo).not.toMatch(/max-width: 767px/);
+      expect(fonte, arquivo).not.toMatch(/max-width: 639px/);
       expect(fonte, arquivo).toMatch(/CONSULTA_DO_CELULAR|useCelular/);
     }
     expect(ler("src/hooks/useCadastroListaChromeState.js")).toContain("matchMedia(CONSULTA_DO_CELULAR)");

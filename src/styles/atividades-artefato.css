@@ -87,7 +87,7 @@
 .mk-ati-sa__seg .mk-ati-sa__seg-op.is-on:not(#mj#mj#mj#mj#mj#mj#mj){font-weight:600!important;box-shadow:0 1px 3px #0000001f!important}
 .mk-ll__seg:not(#mj#mj#mj#mj#mj#mj#mj){padding:3px!important;border:0!important;border-radius:999px!important;background:var(--ds-superficie-3, #e5e5ea)!important;box-shadow:none!important}
 .mk-ll__seg .mk-ll__seg-op.is-on:not(#mj#mj#mj#mj#mj#mj#mj){background:var(--ds-superficie)!important;box-shadow:0 1px 3px #0000001f!important;font-weight:600!important}
-@media(max-width:767px){
+@media(max-width:639px){
 .mk-atp--detalhe .mk-dp-kpis{grid-template-columns:1fr 1fr!important}
 }
 @media(min-width:1024px){

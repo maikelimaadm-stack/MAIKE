@@ -152,7 +152,9 @@ describe('LANC-1 — lista, filtros, perfil e fuso', () => {
     const linha = within(screen.getByTestId(`lancamento-numero-${doc.id}`).closest('tr'));
     expect(linha.getByText(/^AGROPECUÁRIA BOA VISTA$/i)).toBeTruthy();
     expect(linha.getByText('Confirmado')).toBeTruthy();
-    expect(linha.getAllByText(/R\$\s1\.000,00/).length).toBeGreaterThan(0);
+    // D-PROD-727: na coluna de dinheiro o número vai sem o símbolo; o valor completo fica no título da célula.
+    expect(linha.getAllByText('1.000,00').length).toBe(2);
+    expect(linha.getAllByTitle(/R\$\s1\.000,00/).length).toBe(2);
     await escolherOpcao(screen.getByRole('combobox', { name: 'Filtrar por direção' }), 'A receber');
     await waitFor(() => expect(chamadas('GET', '/operacoes-financeiras').some((c) => c.query.direcao === 'RECEBER')).toBe(true));
     await escolherOpcao(screen.getByRole('combobox', { name: 'Filtrar por situação' }), 'Rascunhos');
@@ -886,25 +888,26 @@ describe('LANC-1b — ordenação da lista pelo valor canônico (não pelo texto
     semearDocumento(estado, doc('50.00', '2026-12-01'), { confirmar: true });
     // D-PROD-568: Emissão ficou opcional (iPad); aqui a pessoa a ligou.
     window.localStorage.setItem(
-      'colunas_lancamentos_financeiros_v2_visiveis',
+      'colunas_lancamentos_financeiros_v3_visiveis',
       JSON.stringify(['numero', 'status', 'parceiro', 'data_emissao', 'valor_total', 'saldo_aberto', 'proximo_vencimento']),
     );
     await montar();
-    await screen.findAllByText(/R\$\s1\.000,00/);
+    await screen.findAllByText('1.000,00');
     const th = (nome) => screen.getAllByRole('columnheader').find((c) => c.textContent.trim().startsWith(nome));
     const cabecalho = (nome) => th(nome).querySelector('button') || th(nome);
-    // Valor de cada linha NA COLUNA (célula na posição do cabeçalho); Intl separa "R$" com espaço não separável.
+    // Valor de cada linha NA COLUNA (célula na posição do cabeçalho); sem o símbolo da moeda (D-PROD-727).
     const coluna = (nome) => {
       const indice = [...th(nome).parentElement.children].indexOf(th(nome));
-      return [...document.querySelectorAll('tbody tr')].map((tr) => tr.children[indice]?.textContent.replace(/\s/g, ' ').trim());
+      // Na coluna do vencimento conta o dia; o prazo ("em 3 dias") vem depois dele.
+      return [...document.querySelectorAll('tbody tr')].map((tr) => (tr.children[indice]?.querySelector('.lf-vencimento__dia') ?? tr.children[indice])?.textContent.replace(/\s/g, ' ').trim());
     };
 
     await clicar(cabecalho('Total'));
-    expect(coluna('Total')).toEqual(['R$ 50,00', 'R$ 200,00', 'R$ 1.000,00']);
+    expect(coluna('Total')).toEqual(['50,00', '200,00', '1.000,00']);
     await clicar(cabecalho('Total'));
-    expect(coluna('Total')).toEqual(['R$ 1.000,00', 'R$ 200,00', 'R$ 50,00']);
+    expect(coluna('Total')).toEqual(['1.000,00', '200,00', '50,00']);
     await clicar(cabecalho('Em aberto'));
-    expect(coluna('Em aberto')).toEqual(['R$ 50,00', 'R$ 200,00', 'R$ 1.000,00']);
+    expect(coluna('Em aberto')).toEqual(['50,00', '200,00', '1.000,00']);
     await clicar(cabecalho('Emissão'));
     expect(coluna('Emissão')).toEqual(['20/11/2026', '01/12/2026', '15/01/2027']);
     await clicar(cabecalho('Emissão'));
@@ -1095,15 +1098,15 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     await montar();
     await abrir(doc.id);
     const item = await screen.findByTestId('consulta-item-1');
-    expect(within(item).getByTestId('consulta-item-1-subtotal')).toHaveTextContent(/R\$\s8\.000,00/);
-    expect(within(item).getByTestId('consulta-item-1-desconto')).toHaveTextContent(/R\$\s500,00/);
-    expect(within(item).getByTestId('consulta-item-1-liquido')).toHaveTextContent(/R\$\s7\.500,00/);
+    expect(within(item).getByTestId('consulta-item-1-subtotal')).toHaveTextContent(/^8\.000,00$/);
+    expect(within(item).getByTestId('consulta-item-1-desconto')).toHaveTextContent(/^500,00$/);
+    expect(within(item).getByTestId('consulta-item-1-liquido')).toHaveTextContent(/^7\.500,00$/);
     expect(within(item).getByTestId('consulta-item-1-custo-kg')).toHaveTextContent(/R\$\s2,34375\/kg/);
     expect(within(item).getByTestId('consulta-item-1-residuo')).toHaveTextContent(/R\$\s0,00/);
     expect(screen.getByTestId('consulta-total')).toHaveTextContent(/R\$\s7\.500,00/);
     const totais = screen.getByTestId('consulta-rateio-totais');
-    expect(within(totais).getByTestId('consulta-rateio-totais-liquido')).toHaveTextContent(/R\$\s7\.500,00/);
-    expect(totais).toHaveTextContent(/Σ líquido confere com o total do documento/);
+    expect(within(totais).getByTestId('consulta-rateio-totais-liquido')).toHaveTextContent(/^7\.500,00$/);
+    expect(totais.closest('.lf-tabela__pe')).toHaveTextContent('O líquido confere com o total do documento.');
     expect(totais).not.toHaveTextContent(/NÃO confere/);
     expect(screen.queryByText(/fora do custo FIFO/)).toBeNull();
   });

@@ -59,7 +59,7 @@
 }
 .mk-sheet :is(.mk-pill, .mgs__busca):not(#mk-padrao) { margin-left: 0; margin-right: 0; }
 .mk-config-body:not(#mk-padrao) { padding: 0 0 8px; gap: 8px; }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   :root { --mk-filter-row-height: 40px; }
   .b1ref .fpop .fvr:not(#mk-padrao) { font-size: 14px; }
 }

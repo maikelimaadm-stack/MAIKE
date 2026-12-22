@@ -633,7 +633,7 @@ describe('UX-A12 — lista', () => {
   });
 
   it('celular (390 px): cards com máquina + Produto + quantidade + data, sem tabela', async () => {
-    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: /max-width:\s*767px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: /max-width:\s*639px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
     window.innerWidth = 390;
     await semear({ data_operacional: '2026-06-10', medidor_leitura: '1535.0' });
     await montar();
@@ -647,7 +647,7 @@ describe('UX-A12 — lista', () => {
   });
 
   it('celular (390 px): o card mostra a Situação (Cancelado ≠ Confirmado sem abrir o registro) — contrato §1.4', async () => {
-    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: /max-width:\s*767px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: /max-width:\s*639px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
     window.innerWidth = 390;
     const antigo = await semear({ data_operacional: '2026-06-08', medidor_leitura: '1530.0' });
     await semear({ data_operacional: '2026-06-10', medidor_leitura: '1535.0' });

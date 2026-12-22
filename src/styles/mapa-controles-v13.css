@@ -603,7 +603,7 @@
 .mk-mapa--editando .mk-mapa-local__visualizacao {
   display: none !important;
 }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-mapa--v13:has(.mk-mapa-local) .mk-mapa-faixa:not(#mk13a):not(#mk13b) {
     padding-right: calc(10px + var(--mk-mapa-botao) + 6px + env(safe-area-inset-right));
   }

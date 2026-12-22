@@ -32,7 +32,7 @@ import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 const ler = (p) => readFileSync(`${process.cwd()}/${p}`, "utf8");
 const matchMediaOriginal = window.matchMedia;
 const comoCelular = (celular) => {
-  window.matchMedia = (q) => ({ matches: celular && q.includes("max-width: 767px"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+  window.matchMedia = (q) => ({ matches: celular && q.includes("max-width: 639px"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 };
 
 afterEach(() => { cleanup(); window.matchMedia = matchMediaOriginal; });

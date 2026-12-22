@@ -27,6 +27,7 @@ import { EFEITO_VINCULADO, documentoLigado, efeitoNoEstoque, mensagensDosAvisos,
 import DialogoLigarEstoque from "@/components/financeiroGestao/DialogoLigarEstoque";
 import { comLotesNaLinha } from "@/components/financeiroGestao/lancamentoModelo";
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { TotaisEmAberto } from "@/components/financeiroGestao/LancamentoNaLista";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import {
   CODIGO_ENVIO_PENDENTE,
@@ -129,6 +130,9 @@ export default function LancamentosFinanceirosTela() {
   // Comandos desta tela reenviam com o MESMO operation_id (ou CAS por versao): repetir é seguro.
   const contextoMoeda = { locale: perfilUi.locale, moeda: perfilUi.moeda, casas: perfilUi.moeda_casas, comandoIdempotente: true };
   const hoje = hojeNoFuso(fuso);
+  // As linhas como a pessoa vê (com os filtros do cabeçalho): é delas a soma do rodapé.
+  const [linhasNaTela, setLinhasNaTela] = useState(/** @type {any[]} */ ([]));
+  const aoMostrarLinhas = useCallback((/** @type {{ rows: any[] }} */ { rows }) => setLinhasNaTela(rows), []);
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -952,10 +956,13 @@ export default function LancamentosFinanceirosTela() {
           descriptionMany: (n) => t("finance.descartarRascunhos", "Descartar {{n}} rascunhos?", { n }),
         }}
         recordForm={conteudoRegistro}
+        resumoDaLista={<TotaisEmAberto linhas={linhasNaTela} locale={perfilUi.locale} moeda={perfilUi.moeda} parcial={Boolean(controller.chromeFooter?.hasMore)} />}
         listSlot={
           <TabelaLancamentos
             locale={perfilUi.locale}
+            moeda={perfilUi.moeda}
             hoje={hoje}
+            onDisplayChange={aoMostrarLinhas}
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}

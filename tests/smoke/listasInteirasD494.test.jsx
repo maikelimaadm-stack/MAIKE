@@ -687,7 +687,7 @@ describe("D-PROD-494 — o sim/não dos formulários", () => {
     const css = ler("src/styles/mk-toggles.css");
     const i = css.indexOf("label.mk-simnao:not(#mk-padrao) {");
     expect(i).toBeGreaterThan(0);
-    expect(css.lastIndexOf("@media (max-width: 767px)", i)).toBeGreaterThan(css.lastIndexOf("}\n}", i));
+    expect(css.lastIndexOf("@media (max-width: 639px)", i)).toBeGreaterThan(css.lastIndexOf("}\n}", i));
     const corpo = css.slice(css.indexOf("{", i) + 1, css.indexOf("}", i));
     expect(corpo).toMatch(/flex-direction:\s*row-reverse/);
     expect(corpo).toMatch(/justify-content:\s*space-between/);

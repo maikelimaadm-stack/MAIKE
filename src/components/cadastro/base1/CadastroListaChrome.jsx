@@ -83,6 +83,7 @@ const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar:
  * @param {() => void} [props.onClearFilters]
  * @param {boolean} [props.filtersActive]
  * @param {'record'|'table'|'cards'} [props.viewMode]
+ * @param {import('react').ReactNode} [props.resumoDaLista] soma ou total da tela no rodapé da tabela, ao lado da contagem
  * @param {(m: 'record'|'table'|'cards'|'list') => void} [props.onViewModeChange] `list` é o voltar do registro: a forma
  *   de lista em que a pessoa estava (D-PROD-497)
  * @param {boolean} [props.recordModeAvailable]
@@ -151,6 +152,7 @@ export default function CadastroListaChrome({
   onClearFilters,
   filtersActive = false,
   viewMode = "table",
+  resumoDaLista = null,
   onViewModeChange,
   recordModeAvailable = true,
   cardsModeAvailable = false,
@@ -1013,6 +1015,7 @@ export default function CadastroListaChrome({
       ) : (
         <div className="mg-summary__counts" />
       )}
+      {!recordMode && viewMode === "table" ? resumoDaLista : null}
       {loadingMore && celular ? <span className="mg-summary__loading">{t("common.carregando", "Carregando…")}</span> : null}
       {recordMode && temNavegacao(contextoNav.info) ? (
         <span className="mg-summary__footer-actions">

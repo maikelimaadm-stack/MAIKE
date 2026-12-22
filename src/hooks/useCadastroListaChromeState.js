@@ -4,7 +4,7 @@ import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
 import { t } from "@/lib/i18n";
 
 /**
- * A forma em que a lista abre: no celular (até 767px), em linhas (`cards`); no resto, em tabela. É a mesma regra em
+ * A forma em que a lista abre: no celular (até 639px), em linhas (`cards`); no resto, em tabela. É a mesma regra em
  * toda tela de lista (D-PROD-497: antes, as telas que não passavam a forma abriam em tabela também no celular).
  * @returns {'table'|'cards'}
  */

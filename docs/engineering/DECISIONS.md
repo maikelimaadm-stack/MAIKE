@@ -16586,16 +16586,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
-## D-PROD-727 — O visual do Início no modelo Base1, e com ele em todas as telas
+## D-PROD-727 — Lançamentos Financeiros mais fáceis de ler: tabela, cards e registro
 
-**Data:** 2026-12-22 · **Tipo:** só visual, sem migração e sem configuração · **Base:** D-PROD-720, D-PROD-693, D-PROD-164
+**Data:** 2026-12-22 · **Tipo:** só visual, sem migração e sem configuração · **Base:** D-PROD-525, D-PROD-567, D-PROD-568, D-PROD-693, D-PROD-724
 
-- **Pedido do proprietário:** "Leve para o modelo base 1 o modelo visual novo". Vendo a primeira imagem (painel branco): "Não gostei do fundo e tal tudo muito branco" e "Meus botoes e tabelas e tal eu ainda prefiro o estilo de antes".
-- **Decisão:** (1) no tablet e no computador, toda tela menos o Mapa Geral, o Início incluído, fica no painel da casca (`.mk-painel`), agora cinza suave (`--ds-painel`); o branco é da tabela, dos cartões e dos campos; (2) título de 22px em cima, igual ao do Início; (3) botões, filtros, tabela, rodapé e cartões ficam com o desenho que já estava no ar, sombra incluída: `src/styles/mk-painel-telas.css` só cuida do fundo, da margem e do título; (4) Configurações, Permissões e Lançar atividade usam o mesmo título, sem cartão em volta; (5) no celular o fundo das telas Base1 passa ao cinza do Início (`--ds-bg`); (6) as peças de celular do Base1 passam a valer até 767px, o corte da casca (`LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR`): entre 640 e 767px a casca já era de celular e as peças ainda eram de computador.
-- **Não muda:** botões, menus, nomes, campos, ordem das coisas, Mapa Geral, janelas e folhas.
-- **iOS:** as telas são as mesmas; as barras, os menus e as listas do aparelho continuam nativos. Aparece no app com um build novo. No iPhone deitado (667px) as listas passam a abrir em linhas, como em pé.
+- **Pedido do proprietário:** depois de ver o painel do Início nas telas do Base1: "Não gostei do fundo e tal tudo muito branco", "Meus botoes e tabelas e tal eu ainda prefiro o estilo de antes" e "Eu não quero esse fundo na tabela e tal me envie imagines de melhorias". Sobre as imagens dos lançamentos: "Sim, as três".
+- **Decisão:** (1) nenhuma tela do Base1 ganha painel nem fundo novo; o painel branco fica só no Início. (2) **Tabela:** parceiro na frente, direção à vista, vencimento com os dias ("vencido há 8 dias"), total e em aberto por último, linha de 36px e, no rodapé, quanto falta pagar e receber. Até 1023px a tabela abre com colunas estreitas: parceiro (com nº e direção embaixo), em aberto e vencimento, à vista sem arrastar. (3) **Cards:** o valor em aberto grande, a situação ao lado e o vencimento embaixo; no celular, o ponto da linha tem a cor da situação. (4) **Registro:** nome, quanto falta, vencimento e o botão da baixa no começo; itens e parcelas em tabela; campo vazio não aparece; no celular, Excluir e Cancelar vão para o fim.
+- **Não muda:** fundo da tela, moldura da tabela, botões, filtros, menus, ordem das linhas, regras, valores, permissões e impressão. "Configurar campos dos cartões" continua valendo no card novo. As outras telas do Base1 ficam iguais.
+- **Dinheiro:** nas colunas o número vai sem o símbolo só quando a moeda do documento é a da empresa. A soma do rodapé é exata (`somar`), segue os filtros, diz "(carregados)" quando ainda há páginas e some quando há moedas diferentes.
+- **Preferência de colunas:** chave nova (`_v3`, e `_v3_estreita` até 1023px), para a ordem nova aparecer a quem já usava a tela; os campos dos cartões continuam na `_v2`.
+- **Alternativa recusada:** o painel do Início em todas as telas do Base1, em branco e em cinza. O proprietário viu e não quis.
+- **R14/R15:** site, Android e iPhone/iPad iguais; os ícones são os do Lucide. **R16:** nenhuma peça nativa nova; chega ao app no próximo build.
 - **Reversão:** reverter o commit.
-- **Testes:** smoke `base1PainelD727` (novo); visual `telas` com as imagens novas e `larguras` com 700px.
+- **Testes:** smoke `lancamentosVisualD727` (novo); visual `telas` com `financeiro-tabela`, `financeiro-cards` e `financeiro-parcelado` (novas) e `financeiro-venda`.
 
 ## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
 

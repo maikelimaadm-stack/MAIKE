@@ -180,7 +180,7 @@ button[data-mk-map-action]:is([class*="bg-amber"], [class*="bg-yellow"]):not(#mk
 .mk-map-list-sheet .mk-ll { min-width: 0; }
 .mk-map-list-sheet .mk-ll-dlg__slot:empty { display: none; }
 .mk-map-list-subtitle { margin: 0; padding: 0 16px 8px; font-size: 12px; color: var(--mkq-64748b, var(--ds-texto-2)); overflow-wrap: anywhere; }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-map-list-sheet .mk-map-task-panel { overflow: visible; }
   .mk-map-list-sheet .mk-map-task-panel .cadastro-b1--full-page { height: auto; max-height: none; }
 }
@@ -225,7 +225,7 @@ button[data-mk-map-action]:is([class*="bg-amber"], [class*="bg-yellow"]):not(#mk
 }
 
 /* Filtros laterais também no celular, deixando parte do mapa à vista. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-map-filter-sheet:not(#mk-padrao) {
     width: min(300px, calc(100vw - 32px));
     height: calc(100 * var(--mk-dvh, 1dvh));
@@ -249,7 +249,7 @@ button[data-mk-map-action]:is([class*="bg-amber"], [class*="bg-yellow"]):not(#mk
   gap: 6px;
   text-align: left;
 }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-map-filter-sheet .mk-map-filter-header:not(#mk-padrao) { box-shadow: 0 -16px 0 var(--mk-sup-fundo); }
 }
 
@@ -301,7 +301,7 @@ button[data-mk-map-action]:is([class*="bg-amber"], [class*="bg-yellow"]):not(#mk
   line-height: 1.35;
   overflow-wrap: normal;
 }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* regra repetida removida: idêntica mais adiante (MAIKE-G4-CSS-REPETIDO.md) */
 }
 
@@ -320,14 +320,14 @@ button[data-mk-map-action]:is([class*="bg-amber"], [class*="bg-yellow"]):not(#mk
 }
 
 /* Mobile aprovado: uma opção por linha. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-map-action-choices .mk-al__quadros:not(#mk-padrao) { grid-template-columns: minmax(0, 1fr); }
 }
 
 .mk-al__quadro:disabled:not(#mk-padrao) { opacity: .45; cursor: not-allowed; transform: none; background: var(--ds-superficie); }
 
 /* Respiro lateral da lista de manejos e históricos no celular. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-map-action-choices {
     box-sizing: border-box;
     min-width: 0;

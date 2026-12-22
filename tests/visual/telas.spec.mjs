@@ -70,6 +70,24 @@ test('mapa: filtros das tarefas', async ({ page }) => {
   await expect(page).toHaveScreenshot('mapa-filtros-tarefas.png', { maxDiffPixelRatio: 0.01 });
 });
 
+// D-PROD-727: a lista de lançamentos nas duas formas. O celular abre em cartões, o resto abre em tabela.
+for (const { forma, botao, imagem } of [
+  { forma: 'table', botao: 'Tabela', imagem: 'financeiro-tabela.png' },
+  { forma: 'cards', botao: 'Cartões', imagem: 'financeiro-cards.png' },
+]) {
+  test(`lançamentos em ${botao.toLowerCase()}`, async ({ page }) => {
+    await page.goto('/lancamentosfinanceiros');
+    await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
+    const doCelular = page.getByTestId('troca-de-visualizacao').filter({ visible: true });
+    if (!(await doCelular.count())) await page.getByRole('button', { name: botao, exact: true }).filter({ visible: true }).first().click();
+    else if ((await doCelular.getAttribute('data-forma')) !== forma) await doCelular.click();
+    await expect(page.getByTestId(forma === 'table' ? 'b1-row' : 'b1-card').filter({ visible: true })).toHaveCount(5);
+    await semRolagemLateral(page);
+    await esperarMovimento(page);
+    await expect(page).toHaveScreenshot(imagem);
+  });
+}
+
 test('formulário de lançamento', async ({ page }) => {
   await page.goto('/lancamentosfinanceiros');
   await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
@@ -159,18 +177,6 @@ const abrirRegistro = async (/** @type {import('@playwright/test').Page} */ page
   else await page.getByRole('row').filter({ hasText: texto }).first().dblclick();
 };
 
-// D-PROD-727: o cadastro aberto, a tela mais comum do modelo Base1.
-test('cadastro aberto', async ({ page }) => {
-  await page.goto('/produtos');
-  await esperarTela(page, page.getByText('Diesel S10'));
-  await abrirRegistro(page, 'Diesel S10');
-  await expect(page.locator('.mg-form-scroll').getByText('Unidade de Medida').filter({ visible: true }).first()).toBeVisible();
-  await semRolagemLateral(page);
-  await esperarMovimento(page);
-  await voltarAoComeco(page);
-  await expect(page).toHaveScreenshot('produto-aberto.png');
-});
-
 // D-PROD-724: a ligação entre o Estoque e o Financeiro.
 test('saída do estoque que gera a conta a receber', async ({ page }) => {
   await telaAlta(page);
@@ -223,6 +229,18 @@ test('compra confirmada ligada à entrada do estoque', async ({ page }) => {
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('financeiro-ligar-estoque.png');
+});
+
+// D-PROD-727: o registro com duas parcelas (cada uma na sua linha, com o botão dela).
+test('lançamento parcelado', async ({ page }) => {
+  await telaAlta(page);
+  await page.goto('/lancamentosfinanceiros');
+  await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
+  await abrirRegistro(page, 'FRIGORÍFICO CENTRAL');
+  await expect(page.getByTestId('consulta-em-aberto')).toContainText('30.000,00');
+  await semRolagemLateral(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('financeiro-parcelado.png');
 });
 
 test('venda com o resultado', async ({ page }) => {

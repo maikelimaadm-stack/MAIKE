@@ -204,7 +204,7 @@ describe("MOTORBASE1-GLOBAL-SELECT-TITLE-01 — título workspace", () => {
   beforeEach(() => {
     cleanup();
     vi.stubGlobal("matchMedia", (query) => ({
-      matches: query.includes("min-width: 768px"),
+      matches: query.includes("min-width: 640px"),
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),

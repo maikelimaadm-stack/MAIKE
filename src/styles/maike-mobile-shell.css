@@ -903,7 +903,7 @@
 }
 
 /* Celular: faixa de ações (com o raio à direita) + linha pesquisa · filtros · visualização */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .cadastro-b1--full-page .mg-toolbar--responsive,
   .cadastro-b1--full-page .mg-toolbar--responsive.is-search-expanded {
     flex-flow: column nowrap;
@@ -1097,7 +1097,7 @@
   pointer-events: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mg-b1-glass-pop.mg-mais-opcoes {
     width: auto !important;
     min-width: 236px;
@@ -1171,7 +1171,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .cadastro-b1 .mg-b1-cards-grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
@@ -1297,7 +1297,7 @@
  * outras aberturas. O wrapper do Radix é posicionado por estilo inline; aqui
  * ele é preso ao rodapé. A sombra gigante faz o fundo escuro (toque fora fecha).
  */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   [data-radix-popper-content-wrapper]:has(> .mk-select) {
     position: fixed !important;
     top: auto !important;
@@ -1432,7 +1432,7 @@
   font-size: 12px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* Seleção pelo toque e pelo selo ✓ — sem a bolinha de marcar no canto */
   .cadastro-b1--full-page .b1-card__select {
     display: none;
@@ -1511,7 +1511,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   border-radius: 999px !important;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   form[data-mk-lanc] {
     --mg-btn-h: 44px;
   }
@@ -1807,7 +1807,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
 }
 
 /* Fora do celular a folha vira diálogo centralizado (ex.: Trocar empresa no tablet). */
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-sheet {
     top: 50%;
     right: auto;
@@ -1832,7 +1832,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
 }
 
 /* Barra de ações Base1 no tablet: uma linha como no desktop, mesma altura do sistema */
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 640px) and (max-width: 1023px) {
   .cadastro-b1--full-page .cadastro-b1--portal-compras {
     --mg-btn-h: var(--mk-action-height);
   }
@@ -2123,14 +2123,14 @@ form[data-mk-lanc] button[class*="border-dashed"] {
 }
 
 /* Fora do celular: diálogo centralizado com o mesmo visual */
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-sheet {
     border-radius: 28px;
   }
 }
 
 /* Select genérico (Radix) na folha: mesmo fundo e cartões */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-select {
     border-radius: 36px 36px 0 0 !important;
     background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave))) !important;
@@ -2210,7 +2210,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
  * largura mudava a cada quadro, o conteúdo era redesenhado e a folha piscava
  * ao descer da grande para a média.
  */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-sheet-scrim {
     animation: mk-fade-in 0.25s ease;
     transition: opacity 0.2s ease;
@@ -2415,7 +2415,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
 }
 
 /* Select genérico (Radix) no celular: cartão flutuante + lista agrupada */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-select {
     right: 8px !important;
     bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
@@ -2472,7 +2472,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
  * As medidas são as da folha da página (`.mk-sheet` grande); as cores vêm do Design System (`ds-campos.css`).
  * Fora do celular o cabeçalho nem é desenhado (`select.jsx`).
  */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .mk-select:not(#mk-padrao) {
     right: auto !important;
     bottom: auto !important;
@@ -2692,7 +2692,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   min-height: 0;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-sheet.mk-cr {
     width: min(760px, calc(100% - 32px));
     height: calc(86 * var(--mk-dvh, 1dvh)) !important;
@@ -2839,7 +2839,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
 }
 
 /* Registro aberto no celular: a faixa do cabeçalho do registro fica vazia (título foi para o app) */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .cadastro-b1--full-page .mg-toolbar.border-b:has(> [data-testid="cadastro-record-header"]:only-child) {
     display: none;
   }
@@ -3014,7 +3014,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   padding: 0;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* Edição: a linha de pesquisa/visualização fica vazia — some com a divisória */
   .cadastro-b1--full-page .mg-toolbar--responsive > .ml-auto:empty {
     display: none !important;
@@ -3063,7 +3063,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   transform: translateY(-50%);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .cadastro-b1--full-page .mg-field__control .b1-select-btn {
     font-size: 16px !important;
   }
@@ -3239,7 +3239,7 @@ a.mk-anexos__arquivo:hover {
   background: var(--ds-erro-fundo);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-sheet.mk-anexos {
     width: min(560px, calc(100% - 32px));
   }
@@ -3992,7 +3992,7 @@ button.mk-switch[data-mk-tocado][data-state="unchecked"]:not(#mk-padrao) .mk-swi
 }
 
 /* Select do shadcn (Radix) no desktop/tablet: mesmo visual do painel de seleção */
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .mk-select:not(#mk-padrao) {
     padding: 4px;
     border: 1px solid var(--mkq-e7eaee, var(--ds-linha));
