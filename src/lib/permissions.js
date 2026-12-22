@@ -103,10 +103,36 @@ export const canAccessModule = (permission, moduleId) => {
   return normalized.modulos_permitidos.includes(moduleId);
 };
 
+/**
+ * D-PROD-735 — a lixeira não tem permissão própria: vê quem pode excluir alguma coisa, e o servidor só devolve os tipos
+ * que a pessoa pode excluir (espelho de `entidadesPermitidas`, em `lixeiraTipos.js`).
+ */
+export const TELA_DA_LIXEIRA = "adm-lixeira";
+const ACOES_DE_EXCLUIR = Object.freeze({
+  // No estoque a exclusão segue a ação de lançar; nos bens e no rascunho financeiro, a de editar ou salvar.
+  "sup-estoque": Object.freeze(["entrada", "saida", "ajuste"]),
+  "pat-bens-patrimoniais": Object.freeze(["excluir", "editar", "salvar"]),
+  "ges-lancamentos-financeiros": Object.freeze(["excluir", "salvar"]),
+});
+
+/** @param {any} permission */
+export const podeVerLixeira = (permission) => {
+  const normalized = normalizePermissionRecord(permission);
+  if (!normalized) return false;
+  if (normalized.is_admin === true) return true;
+  return normalized.permissoes_telas.some(
+    (linha) =>
+      linha?.visualizar === true &&
+      normalized.modulos_permitidos.includes(linha.modulo_id) &&
+      (ACOES_DE_EXCLUIR[/** @type {keyof typeof ACOES_DE_EXCLUIR} */ (linha.tela_id)] ?? ["excluir"]).some((acao) => linha[acao] === true),
+  );
+};
+
 export const canAccessPage = (permission, pageId, moduleId) => {
   const normalized = normalizePermissionRecord(permission);
   if (!normalized) return false;
   if (normalized.is_admin === true) return true;
+  if (pageId === TELA_DA_LIXEIRA) return podeVerLixeira(normalized);
   if (!canAccessModule(normalized, moduleId)) return false;
   const pagePermission = getPagePermission(normalized, pageId);
   return pagePermission?.visualizar === true;

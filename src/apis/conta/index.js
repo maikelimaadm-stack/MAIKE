@@ -47,12 +47,27 @@ export const transferirPropriedade = (usuarioDestinoId, nomeOrganizacao) => {
   );
 };
 
-/** Exclui a organização inteira (só o dono; o servidor confere o nome). */
-export const excluirOrganizacao = (nomeOrganizacao) => {
+/**
+ * Exclui a organização inteira (só o dono; o servidor confere o nome).
+ * @param {string} nomeOrganizacao
+ * @param {{ guardar30Dias?: boolean }} [opcoes] guardada, o dono pode voltar atrás em 30 dias (D-PROD-735)
+ */
+export const excluirOrganizacao = (nomeOrganizacao, { guardar30Dias = false } = {}) => {
   const contexto = ctx('excluirOrganizacao');
   assertArgument(typeof nomeOrganizacao === 'string' && nomeOrganizacao.trim().length > 0, 'nome_organizacao', contexto);
   return runProviderCall(
-    () => nativeRequest('/conta/organizacao/excluir', { method: 'POST', body: { nome_organizacao: nomeOrganizacao }, autenticado: true }, contexto),
+    () => nativeRequest('/conta/organizacao/excluir', { method: 'POST', body: { nome_organizacao: nomeOrganizacao, ...(guardar30Dias ? { guardar_30_dias: true } : {}) }, autenticado: true }, contexto),
     contexto
   );
+};
+
+/**
+ * O dono volta atrás dentro dos 30 dias. Sem sessão (a organização está fechada): o servidor confere login e senha.
+ * @param {{ login: string, senha: string }} credenciais
+ */
+export const restaurarOrganizacao = ({ login, senha }) => {
+  const contexto = ctx('restaurarOrganizacao');
+  assertArgument(typeof login === 'string' && login.trim().length > 0, 'login', contexto);
+  assertArgument(typeof senha === 'string' && senha.length > 0, 'senha', contexto);
+  return runProviderCall(() => nativeRequest('/conta/organizacao/restaurar', { method: 'POST', body: { login, senha } }, contexto), contexto);
 };

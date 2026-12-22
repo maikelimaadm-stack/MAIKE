@@ -62,7 +62,7 @@ export const SELECT_COLUMN_WIDTH_ACOES = 84;
  * Grade Modelo Base1 (referência CONTROLE-DE-ESTOQUE / frota equipamentos).
  *
  * @param {object} props
- * @param {Array<{ key: string; label: string; sortable?: boolean; align?: string; width?: number; pinned?: 'left'; papel?: 'titulo' | 'codigo'; numero?: boolean; render?: (r: object) => import('react').ReactNode; text?: (r: object) => string }>} props.columns
+ * @param {Array<{ key: string; label: string; sortable?: boolean; align?: string; width?: number; pinned?: 'left'; papel?: 'titulo' | 'codigo'; numero?: boolean; acao?: boolean; render?: (r: object) => import('react').ReactNode; text?: (r: object) => string }>} props.columns
  * @param {object[]} props.rows
  * @param {boolean} [props.loading]
  * @param {{ key: string; dir: 'asc'|'desc' }} [props.sort]
@@ -379,10 +379,13 @@ export default function Base1Grid({
                 ...(isFrozen
                   ? { left: lefts[c.key] ?? leftBase, zIndex: 2, background: stickyBg(on) }
                   : {}),
+                // O botão da linha fica preso à direita: sempre à vista, mesmo com a tabela mais larga que a tela.
+                ...(c.acao ? { position: "sticky", right: 0, zIndex: 1, background: stickyBg(on) } : {}),
               }}
               className={cn(
                 onOpen && "cursor-pointer",
                 isFrozen && "is-frozen",
+                c.acao && "b1-td--acao",
                 i === frozenCount - 1 && frozenCount > 0 && "is-frozen-anchor",
                 c.align === "right" && "!text-right tabular-nums",
                 ehColunaDeNumero(c) && "b1-td--num",
@@ -440,7 +443,8 @@ export default function Base1Grid({
                 : isFrozen
                   ? t("common.congelarAteEstaColuna", "Congelar até esta coluna")
                   : t("common.congelarColuna", "Congelar coluna");
-              const itens = [
+              // A coluna que só tem o botão da linha (D-PROD-735) não mostra o nome nem o menu "…" no cabeçalho.
+              const itens = c.acao ? [] : [
                 ...(onFilter
                   ? [{ key: "filter", label: abrirFiltroDireto ? t("common.filtrar", "Filtrar") : t("common.abrirFiltroAvancado", "Abrir filtro avançado"), icon: <Filter className="h-4 w-4" /> }]
                   : []),
@@ -489,10 +493,12 @@ export default function Base1Grid({
                   style={{
                     ...(c.width ? { width: c.width, minWidth: c.width, maxWidth: c.width } : { minWidth: 110 }),
                     ...(isFrozen ? { left: lefts[c.key] ?? leftBase, zIndex: 4 } : {}),
+                    ...(c.acao ? { position: "sticky", right: 0, zIndex: 4 } : {}),
                   }}
                   className={cn(
                     "group relative",
                     isFrozen && "is-frozen",
+                    c.acao && "b1-th--acao",
                     isAnchor && "is-frozen-anchor",
                     c.align === "right" && "!text-right",
                     ehColunaDeNumero(c) && "b1-th--num",
@@ -508,7 +514,7 @@ export default function Base1Grid({
                       onClick={() => c.sortable !== false && onSort?.(c.key)}
                       title={c.label}
                     >
-                      <span className="truncate">{c.label}</span>
+                      <span className={c.acao ? "sr-only" : "truncate"}>{c.label}</span>
                       {sort?.key === c.key ? (
                         sort.dir === "asc" ? (
                           <ArrowUp className="h-3 w-3 shrink-0 text-[#94a3b8]" aria-hidden />

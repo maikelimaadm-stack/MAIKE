@@ -56,7 +56,7 @@ const Table2 = ICONE_DA_ACAO.verTabela.web;
 const FileText = ICONE_DA_ACAO.verRegistro.web;
 
 /** O símbolo do sistema das ações dos marcados no menu "Mais opções" (D-PROD-564). */
-const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), vinculos: sfDaAcao("vinculos"), excluir: sfDaAcao("excluir") }); // D-PROD-565
+const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), vinculos: sfDaAcao("vinculos"), excluir: sfDaAcao("excluir"), restaurar: sfDaAcao("restaurar") }); // D-PROD-565
 
 /**
  * Chrome de listagem estilo Modelo Base1 (frota/equipamentos — CONTROLE-DE-ESTOQUE).

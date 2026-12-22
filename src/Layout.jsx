@@ -55,7 +55,7 @@ import PermissionAlertDialog from "@/components/common/PermissionAlertDialog";
 import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
 import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
-import { ACTION_LABELS, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
+import { ACTION_LABELS, TELA_DA_LIXEIRA, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
 import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
@@ -474,7 +474,9 @@ function LayoutShell({ children, currentPageName }) {
 
       if (item.submenu?.length) {
         const filteredSubmenu = filterMenuByPermissions(item.submenu, item.id);
-        if (!canAccessModule(normalizedPermissions, item.id) || filteredSubmenu.length === 0) return null;
+        // A lixeira abre o módulo dela mesmo sem ele liberado: quem exclui precisa achar o que excluiu (D-PROD-735).
+        const soALixeira = filteredSubmenu.every((tela) => tela.id === TELA_DA_LIXEIRA);
+        if (filteredSubmenu.length === 0 || (!soALixeira && !canAccessModule(normalizedPermissions, item.id))) return null;
         return { ...item, submenu: filteredSubmenu };
       }
 

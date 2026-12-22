@@ -47,6 +47,7 @@
   "estaFormulacaoJaFoiUsadaEmLancamento": "Esta formulación ya se usó en registro(s) de suplementación y no se puede eliminar. Desactívela.",
   "estaFormulacaoNaoFoiEncontradaAtualizeA": "No se encontró esta formulación. Actualice la lista e intente de nuevo.",
   "estaLeituraDeCochoNaoFoiEncontrada": "No se encontró esta lectura de comedero. Actualice el mapa e intente de nuevo.",
+  "estaLeituraReajustouUmCicloFechado": "Esta lectura no se puede eliminar: reajustó un ciclo del comedero que ya se cerró. No se borró nada.",
   "estaLinhaNaoFoiEncontradaNesteApontamento": "No se encontró esta línea en este parte de trabajo. Los partes se volverán a leer. No se cambió nada.",
   "estaListaENativaDoSistemaE": "Esta lista es nativa del sistema y no se puede eliminar.",
   "estaMarcaNaoFoiEncontradaAtualizeA": "No se encontró esta marca. Actualice la lista e intente de nuevo.",
@@ -170,6 +171,5 @@
   "voceNaoPodeDesativarASuaPropria": "No puede desactivar su propia cuenta.",
   "voceNaoPodeRemoverAsSuasProprias": "No puede quitar sus propios permisos.",
   "voceNaoTemAcessoAEsteRegistro": "No tiene acceso a este registro.",
-  "voceNaoTemPermissaoParaEstaAcao": "No tiene permiso para esta acción. No se guardó nada. Pida al administrador del establecimiento que lo habilite en Usuarios.",
-  "estaLeituraReajustouUmCicloFechado": "Esta lectura no se puede eliminar: reajustó un ciclo del comedero que ya se cerró. No se borró nada."
+  "voceNaoTemPermissaoParaEstaAcao": "No tiene permiso para esta acción. No se guardó nada. Pida al administrador del establecimiento que lo habilite en Usuarios."
 }
