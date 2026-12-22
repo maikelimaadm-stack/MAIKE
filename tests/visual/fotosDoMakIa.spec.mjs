@@ -87,6 +87,6 @@ test('sem internet', async ({ page }, info) => {
   await esperarTela(page, page.getByTestId('funcao-na-conta'));
   await page.getByTestId('assistente-botao').click();
   await page.getByTestId('assistente-anexo-arquivo').setInputFiles({ name: 'nota-4512.jpg', mimeType: 'image/jpeg', buffer: JPEG });
-  await expect(page.getByTestId('assistente-anexo')).toHaveAttribute('data-situacao', /guardado|erro/);
+  await expect(page.getByTestId('assistente-anexo')).toHaveAttribute('data-situacao', 'guardado');
   await foto(page, info, '11-sem-internet');
 });
