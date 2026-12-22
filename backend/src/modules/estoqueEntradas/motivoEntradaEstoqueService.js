@@ -74,9 +74,12 @@ export const criarMotivo = async (contexto, corpo) => {
   const { nome, chave } = normalizarNome(corpo?.nome);
   await garantirMotivosPadrao(prisma, auth.clienteId);
   try {
-    const m = await prisma.motivoEntradaEstoque.create({ data: { cliente_id: auth.clienteId, nome, chave, natureza: MOTIVO_ENTRADA, ativo: true } });
-    await registrarEvento(contexto, { acao: 'motivo_entrada_estoque.criar', entidade: ENTIDADE_MOTIVO, entidadeId: m.id, dadosNovos: comoMotivo(m) });
-    return comoMotivo(m);
+    // O motivo e a linha da trilha dele, juntos: ou os dois ou nenhum (D-PROD-703).
+    return await prisma.$transaction(async (tx) => {
+      const m = await tx.motivoEntradaEstoque.create({ data: { cliente_id: auth.clienteId, nome, chave, natureza: MOTIVO_ENTRADA, ativo: true } });
+      await registrarEvento(contexto, { acao: 'motivo_entrada_estoque.criar', entidade: ENTIDADE_MOTIVO, entidadeId: m.id, dadosNovos: comoMotivo(m) }, tx);
+      return comoMotivo(m);
+    });
   } catch (erro) {
     if (ehDuplicado(erro)) throw duplicado(nome);
     throw erro;
@@ -102,9 +105,11 @@ export const editarMotivo = async (contexto, id, corpo) => {
   const mudou = (data.nome !== undefined && data.nome !== atual.nome) || (data.ativo !== undefined && data.ativo !== atual.ativo);
   if (!mudou) throw invalido('nada mudou no motivo', { field: 'nome', reason: 'nada_a_alterar' });
   try {
-    const m = await prisma.motivoEntradaEstoque.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } }, data });
-    await registrarEvento(contexto, { acao: 'motivo_entrada_estoque.editar', entidade: ENTIDADE_MOTIVO, entidadeId: id, dadosAnteriores: comoMotivo(atual), dadosNovos: comoMotivo(m) });
-    return comoMotivo(m);
+    return await prisma.$transaction(async (tx) => {
+      const m = await tx.motivoEntradaEstoque.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } }, data });
+      await registrarEvento(contexto, { acao: 'motivo_entrada_estoque.editar', entidade: ENTIDADE_MOTIVO, entidadeId: id, dadosAnteriores: comoMotivo(atual), dadosNovos: comoMotivo(m) }, tx);
+      return comoMotivo(m);
+    });
   } catch (erro) {
     if (ehDuplicado(erro)) throw duplicado(data.nome);
     throw erro;
