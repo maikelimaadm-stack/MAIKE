@@ -17,7 +17,8 @@ import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento, registrarEventoDeSistema } from '../auditoria/auditService.js';
 import { decodificarCursor, codificarCursor } from '../../shared/pagination/keysetCursor.js';
 import { STATUS_EXCLUIDO } from '../../shared/idempotency/operacaoIdempotenteService.js';
-import { devolverCopia, religar } from './lixeiraCopia.js';
+import { devolverCopia, exigirCadastrosDoLancamento, religar } from './lixeiraCopia.js';
+import { LEVAM_JUNTO } from './lixeiraJunto.js';
 import { DIAS_NA_LIXEIRA, DIA_MS, MODOS, TIPOS_DA_LIXEIRA, entidadesPermitidas, tipoDaLixeira } from './lixeiraTipos.js';
 import { CONFERENCIAS, REFAZER } from './lixeiraRefazer.js';
 
@@ -32,6 +33,9 @@ const autorizacaoDaLixeira = async (contexto) => {
   if (entidades.length === 0) throw acaoNaoPermitida({ tela: 'lixeira', acao: 'visualizar' });
   return { aut, entidades };
 };
+
+/** Cadastros que um lançamento usa e que podem ter ido para a lixeira depois dele. */
+const CADASTROS_DE_LANCAMENTO = Object.freeze([...LEVAM_JUNTO, 'CategoriaManejo', 'PontoSuplementacao']);
 
 const COMO = Object.freeze({ [MODOS.COPIA]: 'volta_igual', [MODOS.REFAZER]: 'lancado_de_novo', [MODOS.SEM_VOLTA]: 'sem_volta' });
 
@@ -222,6 +226,7 @@ export const restaurar = async (contexto, id) => {
   if (item.situacao === 'RESTAURADO') return resposta(contexto, item, { repetido: true });
 
   if (item.modo === MODOS.REFAZER) {
+    await exigirCadastrosDoLancamento(db, auth.clienteId, item, CADASTROS_DE_LANCAMENTO).catch(semNomeDeQuemNaoVe(aut));
     // O comando do módulo abre a própria transação; a chave fixa do item faz a repetição devolver o mesmo lançamento.
     const refeito = await REFAZER[item.entidade](contexto, item, `lixeira-${item.id}`, AJUDA).catch(semNomeDeQuemNaoVe(aut));
     const final = await emTransacao(TX, async (tx) => {

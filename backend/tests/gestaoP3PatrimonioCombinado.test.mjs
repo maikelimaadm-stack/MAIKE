@@ -165,7 +165,8 @@ describe('C2 — produto com item financeiro E aceito num tanque de bem', () => 
     const ex = await excluirReq(s.token, sub.json(), e.id);
     assert.equal(ex.statusCode, 200, ex.body);
     assert.equal(ex.json().status, 'CANCELADO');
-    await produtoBloqueado(s, e.milho, 'movimentações de estoque');
+    // Excluído o documento, o movimento e o estorno dele não prendem mais (D-PROD-772): resta o aceite do tanque.
+    await produtoBloqueado(s, e.milho, 'tanques do patrimônio');
     await trocaDeFazendaRecusada(s, e.milho, s.e2, bemMilho);
     assert.equal(await prisma().produto.count({ where: { cliente_id: s.c, id: e.milho.id } }), 1, 'o produto continua existindo');
 
@@ -213,8 +214,8 @@ describe('C2b — compra P3 em L → abastecimento em L → cancelamentos (D-PRO
     const movs = await p.movimentacaoEstoque.findMany({ where: { cliente_id: s.c, produto_id: diesel.id } });
     assert.equal(movs.length, 4, 'entrada da compra, saída do abastecimento, estorno do abastecimento e estorno da compra');
     assert.ok(movs.every((m) => m.unidade_medida === 'L'), JSON.stringify(movs.map((m) => m.unidade_medida)));
-    // O histórico segura o Produto (movimentos) e o aceite (FK do abastecimento): nunca 403.
-    await produtoBloqueado(s, diesel, 'movimentações de estoque');
+    // Nunca 403. Cancelada (não excluída), a compra continua na lista do financeiro e é ela que prende (D-PROD-772).
+    await produtoBloqueado(s, diesel, 'lançamentos financeiros');
   });
 });
 

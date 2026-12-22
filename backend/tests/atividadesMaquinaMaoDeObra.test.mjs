@@ -6,7 +6,7 @@
  * - a final entra na série do bem (leitura operacional do cadastro do bem);
  * - mão de obra: papel Funcionário, ativo, da fazenda; horas ou diárias (até 31);
  * - editar: sem a chave não muda; data com máquina recusa; trocar marca as antigas como excluídas; "só o último";
- * - excluir com linha é lógico; bem e parceiro usados não saem do cadastro.
+ * - excluir com linha é lógico; bem e parceiro usados não saem do cadastro; só em lançamento excluído, o bem sai (D-PROD-772).
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -318,6 +318,11 @@ describe('ATIVIDADES-E2 — editar e excluir', () => {
     const del = await x.req('DELETE', `/processos-area/${p.id}/apontamentos/${ap.id}`);
     assert.deepEqual([del.statusCode, del.json().code], [409, 'APONTAMENTO_MAQUINA_LEITURA_POSTERIOR']);
 
+    // Bem usado em lançamento que vale não sai do cadastro.
+    const excluirBem = () => x.req('DELETE', `/bens-patrimoniais/${x.trator.id}?empresa_id=${x.e.id}&versao=1`);
+    const preso = await excluirBem();
+    assert.deepEqual([preso.statusCode, preso.json().code], [409, 'BEM_PATRIMONIAL_EM_USO']);
+
     // O último sai (lógico); depois o primeiro também.
     const ap2 = l2.json().etapas[0].apontamentos[0];
     const del2 = await x.req('DELETE', `/processos-area/${outro.id}/apontamentos/${ap2.id}`);
@@ -332,9 +337,9 @@ describe('ATIVIDADES-E2 — editar e excluir', () => {
     // A série do bem volta ao cadastro.
     assert.equal(await x.operacional(x.trator), null);
 
-    // Cadastros usados não saem.
-    const bemDel = await x.req('DELETE', `/bens-patrimoniais/${x.trator.id}?empresa_id=${x.e.id}&versao=1`);
-    assert.deepEqual([bemDel.statusCode, bemDel.json().code], [409, 'BEM_PATRIMONIAL_EM_USO']);
+    // Só com lançamentos excluídos, o bem sai (D-PROD-772); a pessoa segue só inativando.
+    const bemDel = await excluirBem();
+    assert.equal(bemDel.statusCode, 204, bemDel.body);
     const pesDel = await x.req('DELETE', `/fornecedores/${x.joao.id}`);
     assert.deepEqual([pesDel.statusCode, pesDel.json().code, pesDel.json().details.processos], [409, 'PARCEIRO_EM_USO', 1]);
   });

@@ -81,7 +81,7 @@ export const REGRAS_ESTOQUE = Object.freeze([
   },
   {
     codigo: 'EST-006', gravidade: 'ALTA',
-    regra: 'lançamento de cocho em vigor cita uma baixa (e uma devolução) ativa e só dele; cancelado, estornada; e toda baixa de suplementação com mais de 1 dia tem o lançamento (a tela grava em dois pedidos: baixa e depois lançamento)',
+    regra: 'lançamento de cocho em vigor cita uma baixa (e uma devolução) ativa e só dele; cancelado, estornada; e toda baixa de suplementação com mais de 1 dia tem o lançamento (a tela grava em dois pedidos: baixa e depois lançamento). O do cancelado pode ter saído com o produto excluído (D-PROD-772)',
     recomendacao: 'Confira no cocho se a baixa foi mesmo usada. Se foi, faça o lançamento que falta; se não foi, cancele pela tela do cocho.',
     consulta: (/** @type {string} */ cli) => Prisma.sql`WITH ev AS (
         SELECT e.id, e.empresa_id, COALESCE(e.dados->>'situacao', '') = 'cancelado' AS cancelado, v.papel, v.sentido, v.mov_id
@@ -90,7 +90,7 @@ export const REGRAS_ESTOQUE = Object.freeze([
          WHERE e.cliente_id = ${cli} AND v.mov_id IS NOT NULL
       ), x AS (
         SELECT 'SuplementacaoEvento:' || ev.id || ':' || ev.papel AS chave, ev.empresa_id, 'SuplementacaoEvento' AS entidade, ev.id AS registro_id,
-               concat_ws(',', CASE WHEN m.id IS NULL THEN 'movimento_inexistente' END, CASE WHEN m.empresa_id <> ev.empresa_id THEN 'empresa' END, CASE WHEN m.tipo_movimentacao <> ev.sentido THEN 'sentido' END,
+               concat_ws(',', CASE WHEN m.id IS NULL AND NOT ev.cancelado THEN 'movimento_inexistente' END, CASE WHEN m.empresa_id <> ev.empresa_id THEN 'empresa' END, CASE WHEN m.tipo_movimentacao <> ev.sentido THEN 'sentido' END,
                  CASE WHEN m.id IS NOT NULL AND NOT ev.cancelado AND (m.status <> 'Ativa' OR m.movimento_filho_id IS NOT NULL) THEN 'em_vigor_com_movimento_estornado' END,
                  CASE WHEN ev.cancelado AND m.status = 'Ativa' THEN 'cancelado_sem_estorno' END,
                  CASE WHEN NOT ev.cancelado AND count(*) FILTER (WHERE NOT ev.cancelado) OVER (PARTITION BY ev.mov_id) > 1 THEN 'movimento_citado_duas_vezes' END) AS motivo,

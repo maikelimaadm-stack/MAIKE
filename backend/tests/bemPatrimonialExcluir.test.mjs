@@ -3,7 +3,7 @@
  *
  * - Bem novo, com tanque e produto aceito: `DELETE /bens-patrimoniais/:id?empresa_id=&versao=` → 204; o bem, os tanques
  *   e os aceites saem; a auditoria `delete` fica.
- * - Bem com abastecimento (mesmo cancelado): 409 `BEM_PATRIMONIAL_EM_USO` e nada sai.
+ * - Bem com abastecimento em vigor: 409 `BEM_PATRIMONIAL_EM_USO` e nada sai; cancelado, o bem sai (D-PROD-772).
  * - Versão velha → 409 de concorrência; bem de outra fazenda → 404; sem a ação "excluir" da tela → 403.
  */
 
@@ -45,18 +45,23 @@ describe('excluir bem patrimonial (D-PROD-287)', () => {
     if (auditoria) assert.equal(auditoria.length, 1, 'a exclusão fica na auditoria');
   });
 
-  test('bem com abastecimento (mesmo cancelado): 409 BEM_PATRIMONIAL_EM_USO e nada sai', async () => {
+  test('bem com abastecimento: 409 BEM_PATRIMONIAL_EM_USO e nada sai; cancelado o abastecimento, o bem sai (D-PROD-772)', async () => {
     const s = await montarAbastecimento(app);
     const A = acoesAbastecimento(app);
     const ab = await A.confirmarOk(s.token, corpoAbastecimento(s));
     const id = ab.abastecimento?.id ?? ab.id;
-    await A.cancelar(s.token, id, { empresa_id: s.e1.id, versao: ab.abastecimento?.versao ?? ab.versao ?? 1, motivo: 'lançado errado', operation_id: `c-${id}` });
     const bem = await A.bem(s.token, s.e1.id, s.trator.id);
     const r = await excluir(A, s.token, s.e1.id, s.trator.id, bem.versao);
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code, 'BEM_PATRIMONIAL_EM_USO');
     assert.equal(r.json().details.abastecimentos, 1);
     assert.equal(await prisma().bemPatrimonial.count({ where: { id: s.trator.id } }), 1);
+
+    const k = await A.cancelar(s.token, id, { empresa_id: s.e1.id, versao: ab.abastecimento?.versao ?? ab.versao ?? 1, motivo: 'lançado errado', operation_id: `c-${id}` });
+    assert.equal(k.statusCode, 200, k.body);
+    const solto = await excluir(A, s.token, s.e1.id, s.trator.id, (await A.bem(s.token, s.e1.id, s.trator.id)).versao);
+    assert.equal(solto.statusCode, 204, solto.body);
+    assert.equal(await prisma().bemPatrimonial.count({ where: { id: s.trator.id } }), 0);
   });
 
   test('versão velha → 409; outra fazenda → 404; sem a ação "excluir" → 403', async () => {
