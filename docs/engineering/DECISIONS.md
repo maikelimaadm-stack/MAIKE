@@ -16518,4 +16518,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit. Nada gravado muda.
 - **Testes:** smoke `telasNosIdiomasD712` (o mesmo lançamento nos três idiomas: tela traduzida, total igual e corpo idêntico no envio), `permissaoNosIdiomasD712` (a casca de verdade em cada idioma: quem só vê não salva, edita nem exclui, e quem pode continua podendo), `gravadosD712` (o mapa cobre as listas fixas e o português sai igual), `textoNoTopoD712` (nenhum módulo prende o texto no idioma em que foi carregado) e `frasesD712` (os pedaços de frase que as telas recortam existem nos três idiomas, e o desenho do lote não muda com o idioma); a suíte inteira roda em português sem mudar o que espera ler.
 
+## D-PROD-680 — Sistema, etapas 8 e 10: o que faltava conferido e testado junto
+
+**Data:** 2026-12-22 · **Tipo:** teste e documentação, sem mudança de tela, sem migração · **Base:** D-PROD-647 a D-PROD-656, D-PROD-693, D-PROD-725
+
+- **Contexto:** as etapas 8 (componentes adaptativos) e 10 (testes integrados) do plano de organização esperaram a fase 3. Nesse tempo a main ganhou o Início e o menu lateral novos (PR 766), as larguras num lugar só com 17 tamanhos conferidos no navegador (D-PROD-693) e o toque de 44px no tablet (D-PROD-725). Relatório: [`MAIKE-SISTEMA-08-10-D680-REPORT.md`](./MAIKE-SISTEMA-08-10-D680-REPORT.md).
+- **Etapa 8, conferida:** menu da conta único (D-PROD-649) e menu lateral novo já estão na main; janelas e folhas já escolhem pela faixa (`CONSULTAS_DE_TELA`) e ficam na apresentação em que abriram (D-PROD-656). As "colunas com prioridade" não entram: cada lista já escolhe as colunas visíveis (`ConfiguracaoColunasB1Dialog`) e o `larguras.spec` reprova rolagem lateral. Levar as peças de 639 para 767 px muda o desenho e fica com a frente Visual.
+- **Etapa 10, decisão:** `sistemaIntegradoD680` junta a matriz de papéis da auditoria (dono, administrador, acesso total, operacional, leitura, sem permissão) nas Configurações e no menu da conta, o aparelho sem internet (troca de empresa com pendências, estado da sincronização, apagar cópias, preferências) e as faixas nas onze larguras do plano. O que outras suítes já cobrem não é repetido.
+- **R16:** nada muda no app; sem build.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `sistemaIntegradoD680` (novo, 23).
+
 <!-- Próxima decisão: D-PROD-657 -->
