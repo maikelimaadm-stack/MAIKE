@@ -58,9 +58,10 @@ export const excluirOrganizacao = (nomeOrganizacao) => {
 };
 
 /**
- * D-PROD-759 — o WhatsApp do MAK IA nesta conta. `ligado: false` = a pessoa não está no piloto e a tela não mostra nada.
+ * D-PROD-759 — o WhatsApp do MAK IA nesta conta. `ligado: false` = desligado ou fora do piloto; `simulado` = só o
+ * simulador responde. Nos dois a tela diz que ainda não está disponível e não oferece código.
  * @typedef {{ id: string, canal: string, numero: string|null, ligado_em: string, ultimo_uso_em: string|null, empresa_id: string|null, avisos: 'nenhum'|'criticos'|'todos' }} NumeroLigado
- * @returns {Promise<{ ligado: boolean, numero_do_canal: string|null, vinculos: NumeroLigado[] }>}
+ * @returns {Promise<{ ligado: boolean, simulado: boolean, numero_do_canal: string|null, vinculos: NumeroLigado[] }>}
  */
 export const getWhatsappDaConta = () => {
   const contexto = ctx('getWhatsappDaConta');

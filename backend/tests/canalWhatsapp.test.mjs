@@ -128,7 +128,8 @@ describe('ligar o número', () => {
     assert.ok(!JSON.stringify(await prisma().codigoCanal.findMany()).includes(codigo.slice(4, 8)), 'o código não fica no banco');
     assert.match(texto((await conversar(x.sim.texto(codigo.toLowerCase().replaceAll('-', ' '))))[0]), /está ligado/);
     process.env.MAK_IA_WHATSAPP_NUMERO = '+55 65 3333-0000';
-    const { vinculos, numero_do_canal } = (await chamar('GET', '/conta/whatsapp', x.token)).json();
+    const { vinculos, numero_do_canal, simulado } = (await chamar('GET', '/conta/whatsapp', x.token)).json();
+    assert.equal(simulado, true);
     delete process.env.MAK_IA_WHATSAPP_NUMERO;
     assert.equal(numero_do_canal, '+55 65 3333-0000');
     assert.equal(vinculos.length, 1); assert.match(vinculos[0].numero, /^•••• \d{4}$/);
@@ -143,7 +144,7 @@ describe('ligar o número', () => {
     assert.match(texto((await conversar(x.sim.texto(codigo)))[0]), /não vale mais/);
     process.env.MAK_IA_WHATSAPP_PILOTO = 'ninguem';
     assert.equal((await chamar('POST', '/conta/whatsapp/codigo', x.token)).statusCode, 503);
-    assert.deepEqual((await chamar('GET', '/conta/whatsapp', x.token)).json(), { ligado: false, numero_do_canal: null, vinculos: [] });
+    assert.deepEqual((await chamar('GET', '/conta/whatsapp', x.token)).json(), { ligado: false, simulado: false, numero_do_canal: null, vinculos: [] });
   });
   test('trocar a senha, desativar a conta ou desligar o número encerra na hora; outro cliente não desliga', async () => {
     const x = await cenario(); await ligar(x);

@@ -21,6 +21,19 @@ export default function WhatsappDaConta({ whatsapp, celular }) {
   const acoes = celular ? "mk-conta__acoes mk-conta__acoes--largas" : "mk-conta__acoes";
   const varios = vinculos.length > 1;
 
+  if (!whatsapp.disponivel) {
+    return (
+      <div className="mk-conta-b1__blocos" data-testid="bloco-whatsapp">
+        <Bloco celular={celular} titulo={t("settings.whatsappNoMakIa", "MAK IA no WhatsApp")} testId="whatsapp-indisponivel">
+          {celular ? <p className="mk-conta__rotulo">{t("settings.whatsappNoMakIa", "MAK IA no WhatsApp")}</p> : null}
+          <Linha celular={celular}>
+            <p className="mk-conta__texto">{t("settings.whatsappIndisponivel", "Ainda não está disponível. Quando estiver, você liga o seu número aqui.")}</p>
+          </Linha>
+        </Bloco>
+      </div>
+    );
+  }
+
   return (
     <div className="mk-conta-b1__blocos" data-testid="bloco-whatsapp">
       {sucesso ? <p className={celular ? CLASSE_SUCESSO : CLASSE_SUCESSO_PC} role="status" data-testid="whatsapp-sucesso">{sucesso}</p> : null}

@@ -1,5 +1,5 @@
 /**
- * D-PROD-759 — a guia WhatsApp da Minha conta: só aparece para quem está no piloto; o código some quando o número liga ou
+ * D-PROD-759 — a guia WhatsApp da Minha conta: fora do piloto ou no simulado diz que ainda não está disponível, só a quem administra; o código some quando o número liga ou
  * vence; os avisos e o Desligar falam com o servidor; no celular é uma tela da lista.
  */
 import React from "react";
@@ -9,11 +9,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { MobileShellProvider } from "@/lib/mobileShellContext";
 
+const quem = vi.hoisted(() => ({ administra: true }));
 const zap = { ler: vi.fn(), codigo: vi.fn(), avisos: vi.fn(), desligar: vi.fn() };
 vi.mock("@/lib/AuthContext", () => ({ useAuth: () => ({ user: { full_name: "Maria", email: "maria@exemplo.com" }, logout: vi.fn() }) }));
 vi.mock("@/services/contaService", async (importOriginal) => ({
   ...(await importOriginal()),
-  getSituacaoDaExclusao: () => Promise.resolve({ administrador_fazenda: true, ultimo_administrador: false, organizacao_nome: "Sítio Boa", dono: { id: "u1", nome: "Maria" }, eh_dono: true, usuarios_candidatos: [] }),
+  getSituacaoDaExclusao: () => Promise.resolve({ administrador_fazenda: quem.administra, ultimo_administrador: false, organizacao_nome: "Sítio Boa", dono: { id: "u1", nome: "Maria" }, eh_dono: true, usuarios_candidatos: [] }),
 }));
 vi.mock("@/services/whatsappDaContaService", () => ({
   getWhatsappDaConta: () => zap.ler(),
@@ -26,7 +27,7 @@ import MinhaConta from "../../src/pages/MinhaConta";
 import { relogio } from "@/components/conta/WhatsappDaConta";
 
 const NUMERO = { id: "v1", canal: "whatsapp", numero: "•••• 6666", ligado_em: "2026-12-22T14:00:00.000Z", ultimo_uso_em: null, empresa_id: null, avisos: "todos" };
-const ligado = (vinculos, numero_do_canal = null) => ({ ligado: true, numero_do_canal, vinculos });
+const ligado = (vinculos, numero_do_canal = null) => ({ ligado: true, simulado: false, numero_do_canal, vinculos });
 const midia = window.matchMedia;
 const noCelular = () => {
   window.matchMedia = /** @type {any} */ ((q) => ({ matches: q.includes("767px"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
@@ -39,14 +40,34 @@ const montar = () => render(
 const abrirGuia = async () => fireEvent.click(await screen.findByRole("tab", { name: /WhatsApp/ }));
 
 beforeEach(() => {
+  quem.administra = true;
   for (const f of Object.values(zap)) f.mockReset();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
 afterEach(() => { cleanup(); window.matchMedia = midia; vi.useRealTimers(); });
 
 describe("a guia WhatsApp", () => {
-  it("fora do piloto não existe: as guias ficam como eram", async () => {
-    zap.ler.mockResolvedValue({ ligado: false, numero_do_canal: null, vinculos: [] });
+  it.each([
+    ["desligado", { ligado: false, simulado: false, numero_do_canal: null, vinculos: [] }],
+    ["só no simulado", { ligado: true, simulado: true, numero_do_canal: null, vinculos: [NUMERO] }],
+  ])("%s: quem administra lê que ainda não está disponível, sem código nem número", async (_, resposta) => {
+    zap.ler.mockResolvedValue(resposta);
+    montar();
+    await abrirGuia();
+    expect(screen.getByTestId("whatsapp-indisponivel").textContent).toContain("Ainda não está disponível");
+    for (const id of ["whatsapp-pedir-codigo", "whatsapp-numero", "whatsapp-avisos", "whatsapp-ligar"]) expect(screen.queryByTestId(id)).toBeNull();
+    cleanup();
+    noCelular();
+    montar();
+    const linha = await screen.findByTestId("linha-whatsapp");
+    expect(linha.textContent).toContain("Ainda não disponível");
+    fireEvent.click(linha);
+    expect(await screen.findByTestId("whatsapp-indisponivel")).toBeTruthy();
+    expect(screen.queryByTestId("whatsapp-pedir-codigo")).toBeNull();
+  });
+  it("desligado, quem não administra não vê a guia", async () => {
+    quem.administra = false;
+    zap.ler.mockResolvedValue({ ligado: false, simulado: false, numero_do_canal: null, vinculos: [] });
     montar();
     await screen.findByRole("tab", { name: /2\. Organização/ });
     expect(screen.queryByRole("tab", { name: /WhatsApp/ })).toBeNull();

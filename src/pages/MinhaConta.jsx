@@ -96,7 +96,8 @@ export const avisoDeExcluirComPendencias = (/** @type {number} */ n) =>
  *    envia o formulário (D-PROD-467: nada de barra embaixo). As outras telas têm a ação num botão largo no corpo.
  *  - os blocos (senha, sair, transferir e as duas exclusões) são os mesmos nas duas larguras.
  *
- * D-PROD-759 — "WhatsApp" (só quem está no piloto): o número ligado ao MAK IA, os avisos nele e o código para ligar.
+ * D-PROD-759 — "WhatsApp": quem está no piloto vê o número ligado ao MAK IA, os avisos nele e o código para ligar.
+ * Antes disso (desligado ou no simulado), só quem administra vê a guia, com "Ainda não está disponível" e nenhum código.
  *
  * Igual no app, no site no computador e no site no celular (R14).
  */
@@ -160,6 +161,9 @@ export default function MinhaConta() {
   const email = /** @type {any} */ (user)?.email || "";
   const funcao = situacao ? (situacao.administrador_fazenda === true ? t("settings.administrador", "Administrador") : t("settings.usuario", "Usuário")) : null;
 
+  // Enquanto o WhatsApp não está ligado, só quem administra vê a guia, e ela diz que ainda não está disponível.
+  const temWhatsapp = whatsapp.disponivel || (whatsapp.respondeu && situacao?.administrador_fazenda === true);
+
   // Sem dono (ou depois de deixar de ser dono), as seções e telas que dependem disso somem.
   useEffect(() => {
     if (!dono && secao === "organizacao") setSecao("dados");
@@ -169,10 +173,10 @@ export default function MinhaConta() {
   }, [ehDono, tela]);
 
   useEffect(() => {
-    if (whatsapp.ligado) return;
+    if (temWhatsapp) return;
     if (secao === "whatsapp") setSecao("dados");
     if (tela === "whatsapp") setTela(null);
-  }, [whatsapp.ligado, secao, tela]);
+  }, [temWhatsapp, secao, tela]);
 
   /** O servidor encerrou as outras sessões; sem token novo, esta também precisa entrar de novo. */
   const seguirOuEntrarDeNovo = (tokenTrocado, mensagem) => {
@@ -660,14 +664,14 @@ export default function MinhaConta() {
             {textoSeguranca}
           </section>
 
-          {whatsapp.ligado ? (
+          {temWhatsapp ? (
             <section className="mk-fm__secao" aria-label="MAK IA" data-testid="secao-whatsapp">
               <div className="mk-fm__titulo">MAK IA</div>
               <div className="mk-fm__grupo">
                 <LinhaQueAbre
                   icone={<MessageCircle />}
                   texto="WhatsApp"
-                  valor={whatsapp.vinculos.length ? whatsapp.vinculos.map(nomeDoNumero).join(", ") : t("settings.whatsappNaoLigado", "Não ligado")}
+                  valor={!whatsapp.disponivel ? t("settings.whatsappEmBreve", "Ainda não disponível") : whatsapp.vinculos.length ? whatsapp.vinculos.map(nomeDoNumero).join(", ") : t("settings.whatsappNaoLigado", "Não ligado")}
                   onClick={() => abrirTela("whatsapp")}
                   testId="linha-whatsapp"
                 />
@@ -719,7 +723,7 @@ export default function MinhaConta() {
   // ── Computador e tablet: as guias das telas de cadastro ────────────────────────────────────────────────
   /** @type {{ id: Secao, nome: string }[]} */
   const guias = [{ id: "dados", nome: t("settings.dadosESenha", "Dados e senha") }];
-  if (whatsapp.ligado) guias.push({ id: "whatsapp", nome: "WhatsApp" });
+  if (temWhatsapp) guias.push({ id: "whatsapp", nome: "WhatsApp" });
   if (dono) guias.push({ id: "organizacao", nome: t("settings.organizacao", "Organização") });
   guias.push({ id: "excluir", nome: t("settings.excluirMinhaConta", "Excluir minha conta") });
   const paineis = {
@@ -731,7 +735,7 @@ export default function MinhaConta() {
         {blocoSair}
       </div>
     ),
-    whatsapp: whatsapp.ligado ? <WhatsappDaConta whatsapp={whatsapp} celular={false} /> : null,
+    whatsapp: temWhatsapp ? <WhatsappDaConta whatsapp={whatsapp} celular={false} /> : null,
     organizacao: dono ? (
       <div className="mk-conta-b1__blocos" data-testid="bloco-dono">
         {blocoDono}

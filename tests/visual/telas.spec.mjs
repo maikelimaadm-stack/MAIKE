@@ -283,7 +283,7 @@ test('minha conta', async ({ page }) => {
   await expect(page).toHaveScreenshot('minha-conta-excluir.png');
 });
 
-// D-PROD-759: a guia WhatsApp só existe para quem está no piloto; no celular ela é uma linha que abre a tela.
+// D-PROD-759: a guia WhatsApp com o número ligado; no celular ela é uma linha que abre a tela.
 test('minha conta: whatsapp', async ({ page }) => {
   await page.route('**/api/native/conta/whatsapp', (rota) => rota.fulfill({ json: WHATSAPP_LIGADO }));
   await page.goto('/minhaconta');

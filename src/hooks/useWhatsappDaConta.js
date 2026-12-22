@@ -65,7 +65,10 @@ export default function useWhatsappDaConta() {
   const reler = () => cliente.invalidateQueries({ queryKey: CHAVE });
 
   return {
-    ligado: data?.ligado === true,
+    /** O servidor respondeu (com erro ou sem rede a guia não aparece). */
+    respondeu: Boolean(data),
+    /** Um WhatsApp de verdade atende esta pessoa. No simulado o código não teria para onde ir. */
+    disponivel: data?.ligado === true && data.simulado !== true,
     numeroDoCanal: data?.numero_do_canal ?? null,
     vinculos, codigo, falta, fazendo, erro, sucesso,
     pedirCodigo: () => fazer('codigo', async () => {
