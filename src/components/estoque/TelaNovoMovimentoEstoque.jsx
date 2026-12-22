@@ -3,6 +3,9 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Loader2, Plus } from "lucide-react";
 import B1Field from "@/components/cadastro/base1/B1Field";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
+import DetalheDeValores from "@/components/valores/DetalheDeValores";
+import CamposAjuste from "@/components/valores/CamposAjuste";
+import ResumoDeValores from "@/components/valores/ResumoDeValores";
 import CadastroMotivosEstoque from "@/components/estoque/CadastroMotivosEstoque";
 import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
 import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
@@ -16,10 +19,11 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import { useCelular } from "@/components/common/MobileSheet";
 import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
 import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEstoqueService";
-import { formatarReais } from "@/lib/estoqueConsultaRegras";
+import { formatarCustoUnitario, formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import {
+  LIMITES_AJUSTE_VALOR,
   LIMITES_CUSTO,
   LIMITES_ENTRADA,
   LIMITES_TOTAL,
@@ -55,6 +59,10 @@ import {
   unidadeEstoqueDe,
   nomeDaUnidadeDeEstoque,
   equivalenciaDaLinha,
+  ajusteDoCampo,
+  comAjuste,
+  custoPorUnidadeDeEstoque,
+  previaDoFormulario,
   avisoDoTotalDaLinha,
   totalGravadoDaLinha,
   validarFormularioEntrada,
@@ -190,7 +198,7 @@ const COLUNAS_ENTRADA = [
 const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? "")) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : String(dia ?? ""));
 
 /** O nome de cada campo da linha na lista "Item N: ..." da grade (D-PROD-583). */
-const NOME_DO_CAMPO_ENTRADA = { produto: "produto", deposito: "local de estoque", unidade: "unidade", quantidade: "quantidade", custo: "valor unitário", total: "total", lote: "lote", validade: "validade" };
+const NOME_DO_CAMPO_ENTRADA = { produto: "produto", deposito: "local de estoque", unidade: "unidade", quantidade: "quantidade", custo: "valor unitário", total: "total", lote: "lote", validade: "validade", desconto: "desconto", acrescimo: "acréscimo" };
 
 /**
  * O texto de uma célula da linha da ENTRADA quando ela não está marcada (D-PROD-583): o que foi digitado ou escolhido.
@@ -236,7 +244,7 @@ function ChaveSemCusto({ linha, indice, onMudar }) {
   const chave = (
     <SimNao
       checked={linha.custo_zero}
-      onChange={(v) => onMudar({ ...linha, custo_zero: v, custo: "", total: "" })}
+      onChange={(v) => onMudar({ ...linha, custo_zero: v, custo: "", total: "", ...SEM_AJUSTES_DA_LINHA })}
       ariaLabel={celular ? "Sem custo" : undefined}
       testId={`entrada-linha-${indice}-sem-custo`}
     />
@@ -388,6 +396,72 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
     default:
       return null;
   }
+}
+
+/**
+ * D-PROD-721 — o detalhe de valores da linha da ENTRADA: desconto e acréscimo do produto e, com tudo preenchido, o
+ * líquido e o custo final (com a parte do desconto geral e das despesas). A linha "Sem custo" não tem detalhe.
+ * @param {{ linha: any, indice: number, erros: Record<string, string>, previa: any, onMudar: (l: any) => void }} p
+ */
+function detalheDaEntrada({ linha, indice, erros, previa, onMudar }) {
+  if (linha.custo_zero) return null;
+  const conta = previa?.itens?.[indice] ?? null;
+  return (
+    <DetalheDeValores
+      prefixo={`entrada-linha-${indice}`}
+      desconto={ajusteDoCampo(linha, "desconto")}
+      acrescimo={ajusteDoCampo(linha, "acrescimo")}
+      onMudar={(campo, ajuste) => onMudar(comAjuste(linha, campo, ajuste))}
+      locale={LOCALE_ENTRADA}
+      limites={LIMITES_AJUSTE_VALOR}
+      casasMin={2}
+      simbolo="R$"
+      erros={{ desconto: erros[`itens.${indice}.desconto`], acrescimo: erros[`itens.${indice}.acrescimo`] }}
+      calculados={[
+        { rotulo: "Valor líquido", valor: conta ? formatarReais(conta.liquido) : "—", testId: `entrada-linha-${indice}-liquido` },
+        { rotulo: "Custo total", valor: conta ? formatarReais(conta.custo_total) : "—", testId: `entrada-linha-${indice}-custo-total` },
+        ...(conta?.custo_kg ? [{ rotulo: `Custo por ${custoPorUnidadeDeEstoque(linha.produto?.unidade_estoque)}`, valor: formatarCustoUnitario(conta.custo_kg), testId: `entrada-linha-${indice}-custo-final` }] : []),
+      ]}
+    />
+  );
+}
+
+/** O saldo de implantação não tem compra: escolhido esse motivo, os ajustes saem (o servidor recusa). */
+const SEM_AJUSTES_GERAIS = { desconto_geral: null, desconto_geral_digitado: undefined, acrescimo_geral: null, acrescimo_geral_digitado: undefined };
+const SEM_AJUSTES_DA_LINHA = { desconto: null, desconto_digitado: undefined, acrescimo: null, acrescimo_digitado: undefined };
+
+const temValor = (/** @type {unknown} */ v) => /[1-9]/.test(String(v ?? ""));
+
+/**
+ * D-PROD-721 — "Totais" da entrada: desconto e acréscimo gerais (rateados entre os produtos com custo) e o resumo, que
+ * só mostra as linhas que têm valor.
+ * @param {{ entrada: any, erros: Record<string, string>, previa: any, onMudar: (mudanca: Record<string, any>) => void }} props
+ */
+function TotaisDaEntrada({ entrada, erros, previa, onMudar }) {
+  const mudar = (/** @type {'desconto_geral'|'acrescimo_geral'} */ campo) => (/** @type {{ tipo: string, texto: string }} */ ajuste) => {
+    const novo = comAjuste(entrada, campo, ajuste);
+    onMudar({ [campo]: novo[campo], [`${campo}_digitado`]: ajuste });
+  };
+  const r = previa?.resumo ?? null;
+  const linha = (/** @type {string} */ rotulo, /** @type {string} */ campo, /** @type {string} */ sinal, /** @type {string} */ testId) =>
+    r && temValor(r[campo]) ? { rotulo, valor: `${sinal}${formatarReais(r[campo])}`, testId } : null;
+  return (
+    <>
+      <CamposAjuste rotulo="Desconto geral" ajuste={ajusteDoCampo(entrada, "desconto_geral")} onMudar={mudar("desconto_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={2} simbolo="R$" erro={erros.desconto_geral} testId="entrada-desconto-geral" />
+      <CamposAjuste rotulo="Acréscimo geral" ajuste={ajusteDoCampo(entrada, "acrescimo_geral")} onMudar={mudar("acrescimo_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={2} simbolo="R$" erro={erros.acrescimo_geral} testId="entrada-acrescimo-geral" />
+      <ResumoDeValores
+        linhas={[
+          { rotulo: "Soma dos produtos", valor: r ? formatarReais(r.subtotal_bruto) : "—", testId: "entrada-resumo-bruto" },
+          linha("Descontos dos produtos", "descontos_itens", "− ", "entrada-resumo-descontos"),
+          linha("Acréscimos dos produtos", "acrescimos_itens", "+ ", "entrada-resumo-acrescimos"),
+          linha("Desconto geral", "desconto_geral", "− ", "entrada-resumo-desconto-geral"),
+          linha("Acréscimo geral", "acrescimo_geral", "+ ", "entrada-resumo-acrescimo-geral"),
+          linha("Despesas", "despesas", "+ ", "entrada-resumo-despesas"),
+          { rotulo: "Custo total da entrada", valor: r ? formatarReais(r.custo_total_aquisicao) : "—", testId: "entrada-resumo-custo-total", destaque: true },
+        ]}
+      />
+    </>
+  );
 }
 
 const COLUNAS_SAIDA = [
@@ -776,6 +850,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   });
 
   const totalEntrada = tipo === TIPO_ENTRADA ? totalDasLinhas(entrada.itens) : "";
+  // D-PROD-721: a conta de descontos, acréscimos e despesas do que está na tela (a mesma do servidor).
+  const previaEntrada = tipo === TIPO_ENTRADA ? previaDoFormulario(entrada) : null;
 
   // D-PROD-568 (D-PROD-467): no celular, Cancelar e Lançar ficam só no topo (o ✕ e o ✓ da barra); o rodapé é do computador.
   const rodape = modoMotivos || celular ? null : (
@@ -870,7 +946,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   onChange={(v) => {
                     const m = motivos.find((/** @type {any} */ x) => x.id === v) ?? null;
                     const proximo = m ? { id: m.id, nome: m.nome, natureza: m.natureza } : null;
-                    mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "", despesas: [] } : { motivo: proximo });
+                    mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "", despesas: [], ...SEM_AJUSTES_GERAIS, itens: entrada.itens.map((l) => ({ ...l, ...SEM_AJUSTES_DA_LINHA })) } : { motivo: proximo });
                   }}
                   options={opcoesDeMotivo(motivos, entrada.motivo)}
                   required
@@ -951,6 +1027,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   total={totalEntrada ? formatarReais(totalEntrada) : "—"}
                   rotuloTotal="Total da entrada"
                   celular={celular}
+                  detalhe={implantacao ? null : (linha, i) => detalheDaEntrada({ linha, indice: i, erros, previa: previaEntrada, onMudar: (l) => mudarLinha(i, l) })}
                 />
                 {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
               </CartaoForm>
@@ -959,6 +1036,11 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               {implantacao ? null : (
                 <CartaoForm titulo="Despesas" testId="entrada-cartao-despesas">
                   <CamposDespesasEntrada empresaId={empresaId} linhas={entrada.despesas ?? []} onMudar={(despesas) => mudarEntrada({ despesas })} erros={erros} />
+                </CartaoForm>
+              )}
+              {implantacao ? null : (
+                <CartaoForm titulo="Totais" testId="entrada-cartao-totais">
+                  <TotaisDaEntrada entrada={entrada} erros={erros} previa={previaEntrada} onMudar={mudarEntrada} />
                 </CartaoForm>
               )}
               {celular ? (

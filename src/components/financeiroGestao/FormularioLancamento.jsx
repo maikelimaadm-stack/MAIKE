@@ -5,14 +5,20 @@ import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
+import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
+import CamposAjuste from "@/components/valores/CamposAjuste";
+import ResumoDeValores from "@/components/valores/ResumoDeValores";
+import { AJUSTE_EM_PERCENTUAL } from "@/lib/ajusteDigitado";
 import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import { SecaoItens, SecaoParcelas, SecaoRateio, SecaoRateioPorItem } from "@/components/financeiroGestao/SecoesLancamento";
 import { DialogoEscopoPorItem } from "@/components/financeiroGestao/DialogosLancamento";
 import {
+  aceitaDespesas,
   alvoDaReferencia,
   alvoDoErroDoRateioPorItem,
   calcularResumo,
   comPesoGravado,
+  contextoDasDespesas,
   descreverMudancasFisicas,
   entrarNoPorItem,
   formularioDeDuplicacao,
@@ -30,7 +36,7 @@ import {
   voltarAoGeral,
 } from "@/components/financeiroGestao/lancamentoModelo";
 import { lerErroGestao, mensagemDoMotivo, mensagemErroGestao } from "@/lib/gestaoErros";
-import { LIMITES, formatarMoeda } from "@/lib/dinheiroDecimal";
+import { LIMITES, comparar, formatarMoeda, simboloDaMoeda } from "@/lib/dinheiroDecimal";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo, notifyWarning } from "@/lib/maikeNotify";
 import { ROTULO_METODO, buscarOpcoesLancamento } from "@/services/operacaoFinanceiraService";
@@ -60,6 +66,7 @@ const ROTULOS_ERRO = /** @type {Record<string, string>} */ ({
   valor_desconto: "Desconto",
   valor_acrescimo: "Acréscimo",
   total: "Total",
+  despesas: "Despesas",
   itens: "Itens",
   rateio: "Rateio",
   rateio_itens: "Rateio por item",
@@ -75,6 +82,7 @@ const rotuloDoErro = (chave) => {
   if (raiz === "itens" && indice != null && sub === "rateio") return `Item ${Number(indice) + 1}, rateio`;
   if (raiz === "itens" && indice != null) return `Item ${Number(indice) + 1}`;
   if (raiz === "rateios" && indice != null) return `Rateio, linha ${Number(indice) + 1}`;
+  if (raiz === "despesas" && indice != null) return `Despesa ${Number(indice) + 1}`;
   if (raiz === "parcelas" && indice != null) return `Parcela ${Number(indice) + 1}`;
   return ROTULOS_ERRO[raiz] ?? raiz;
 };
@@ -147,7 +155,7 @@ export default function FormularioLancamento({
   // Documento como foi carregado: "Confirmar" só regrava (PUT) se algo mudou (§8.7).
   const docInicial = useRef(/** @type {string|null} */ (null));
   if (docInicial.current === null) {
-    docInicial.current = editando && resumo.valido ? JSON.stringify(montarDocumento(form, resumo)) : "";
+    docInicial.current = editando && resumo.valido ? JSON.stringify(montarDocumento(form, resumo, { edicao: editando })) : "";
   }
 
   const c = { locale, moeda, casas };
@@ -244,7 +252,46 @@ export default function FormularioLancamento({
     return undefined;
   };
   const ctx = { empresaId, locale, moeda, casas, readOnly, erroDe };
+  const errosDasDespesas = Object.fromEntries(Object.keys(resumo.erros).filter((k) => k.startsWith("despesas")).map((k) => [k, erroDe(k) ?? ""]));
   const set = (/** @type {string} */ campo, /** @type {unknown} */ valor) => setForm((f) => ({ ...f, [campo]: valor }));
+
+  const simbolo = simboloDaMoeda(moeda);
+  const limitesDinheiro = { casas, inteiros: LIMITES.DINHEIRO.inteiros };
+  /** D-PROD-721: o desconto ou o acréscimo geral, em valor ou em percentual (cada um no seu campo do formulário). */
+  const campoGeral = (/** @type {'desconto'|'acrescimo'} */ campo, /** @type {string} */ rotulo, /** @type {string} */ testId) => {
+    const tipo = form[`${campo}_tipo`];
+    return {
+      rotulo,
+      ajuste: { tipo, texto: tipo === AJUSTE_EM_PERCENTUAL ? form[`${campo}_percentual`] : form[`valor_${campo}`] },
+      onMudar: (/** @type {{ tipo: string, texto: string }} */ a) =>
+        setForm((f) => ({
+          ...f,
+          [`${campo}_tipo`]: a.tipo,
+          [`${campo}_percentual`]: a.tipo === AJUSTE_EM_PERCENTUAL ? a.texto : "",
+          [`valor_${campo}`]: a.tipo === AJUSTE_EM_PERCENTUAL ? "" : a.texto,
+        })),
+      locale,
+      limites: limitesDinheiro,
+      casasMin: casas,
+      simbolo,
+      readOnly,
+      erro: erroDe(`valor_${campo}`),
+      testId,
+    };
+  };
+  /** O resumo da conta: só as linhas que têm valor (a soma dos itens e o total aparecem sempre, fora daqui). */
+  const linhasDoResumo = [
+    ["Descontos dos itens", "descontos_itens", "− "],
+    ["Acréscimos dos itens", "acrescimos_itens", "+ "],
+    ...(form.desconto_tipo === AJUSTE_EM_PERCENTUAL ? [["Valor do desconto geral", "desconto_geral", "− "]] : []),
+    ...(form.acrescimo_tipo === AJUSTE_EM_PERCENTUAL ? [["Valor do acréscimo geral", "acrescimo_geral", "+ "]] : []),
+    ["Despesas neste lançamento", "despesas_documento", "+ "],
+    ["Despesas à parte", "despesas_externas", ""],
+    ...(resumo.valores?.despesas_externas && comparar(resumo.valores.despesas_externas, "0") > 0 ? [["Custo total da mercadoria", "custo_total_aquisicao", ""]] : []),
+  ].map(([rotulo, campo, sinal]) => {
+    const v = resumo.valores?.[campo];
+    return v && comparar(v, "0") > 0 ? { rotulo, valor: `${sinal}${formatarMoeda(v, { locale, moeda, casas })}`, testId: `resumo-${campo.replace(/_/g, "-")}` } : null;
+  });
 
   const trocarDirecao = async (/** @type {string} */ direcao) => {
     const algoEscolhido =
@@ -349,7 +396,7 @@ export default function FormularioLancamento({
         );
         return;
       }
-      const doc = montarDocumento(form, resumo);
+      const doc = montarDocumento(form, resumo, { edicao: editando });
       if (JSON.stringify(doc) === docInicial.current) {
         notifyInfo("Nada para corrigir", "Nenhum campo do lançamento foi alterado.");
         return;
@@ -360,7 +407,7 @@ export default function FormularioLancamento({
       return;
     }
     retratar(form);
-    onSubmit(montarDocumento(form, resumo));
+    onSubmit(montarDocumento(form, resumo, { edicao: editando }));
   };
 
   const pedirConfirmacao = () => {
@@ -370,7 +417,7 @@ export default function FormularioLancamento({
       return;
     }
     if (!validar()) return;
-    const doc = montarDocumento(form, resumo);
+    const doc = montarDocumento(form, resumo, { edicao: editando });
     retratar(form);
     onConfirmar({ doc, alterado: !editando || JSON.stringify(doc) !== docInicial.current });
   };
@@ -529,6 +576,24 @@ export default function FormularioLancamento({
               <SecaoItens form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
             </CartaoForm>
           ) : null}
+          {aceitaDespesas(form) && !(readOnly && !form.despesas.length) ? (
+            <CartaoForm titulo="Despesas" testId="lancamento-cartao-despesas">
+              <CamposDespesasEntrada
+                empresaId={empresaId}
+                linhas={form.despesas}
+                onMudar={(despesas) => set("despesas", despesas)}
+                erros={errosDasDespesas}
+                prefixo="lancamento"
+                readOnly={readOnly}
+                financeiro={{
+                  ...contextoDasDespesas({ locale, casas }),
+                  simbolo,
+                  formatar: (v) => formatarMoeda(v, c),
+                  buscarFornecedor: (a) => buscarOpcoesLancamento("parceiros", empresaId, { ...a, direcao: "PAGAR" }),
+                }}
+              />
+            </CartaoForm>
+          ) : null}
           <CartaoForm titulo={comProdutos ? "Totais" : null} testId="lancamento-cartao-valores">
             {!comProdutos ? (
               <CampoNumero
@@ -547,36 +612,46 @@ export default function FormularioLancamento({
             ) : (
               <ValorCalculado label="Soma dos itens" span={4} valor={resumo.bruto ? formatarMoeda(resumo.bruto, c) : "—"} testId="valor-bruto-itens" />
             )}
-            <CampoNumero
-              label="Desconto"
-              span={4}
-              locale={locale}
-              limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
-              casasMin={casas}
-              value={form.valor_desconto}
-              onChange={(v) => set("valor_desconto", v)}
-              readOnly={readOnly}
-              error={erroDe("valor_desconto")}
-              testId="valor-desconto"
-            />
-            <CampoNumero
-              label="Acréscimo"
-              span={4}
-              locale={locale}
-              limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
-              casasMin={casas}
-              value={form.valor_acrescimo}
-              onChange={(v) => set("valor_acrescimo", v)}
-              readOnly={readOnly}
-              error={erroDe("valor_acrescimo")}
-              testId="valor-acrescimo"
-            />
+            {comProdutos ? (
+              <>
+                <CamposAjuste {...campoGeral("desconto", "Desconto geral", "valor-desconto")} />
+                <CamposAjuste {...campoGeral("acrescimo", "Acréscimo geral", "valor-acrescimo")} />
+                <ResumoDeValores linhas={linhasDoResumo} />
+              </>
+            ) : (
+              <>
+                <CampoNumero
+                  label="Desconto"
+                  span={4}
+                  locale={locale}
+                  limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
+                  casasMin={casas}
+                  value={form.valor_desconto}
+                  onChange={(v) => set("valor_desconto", v)}
+                  readOnly={readOnly}
+                  error={erroDe("valor_desconto")}
+                  testId="valor-desconto"
+                />
+                <CampoNumero
+                  label="Acréscimo"
+                  span={4}
+                  locale={locale}
+                  limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
+                  casasMin={casas}
+                  value={form.valor_acrescimo}
+                  onChange={(v) => set("valor_acrescimo", v)}
+                  readOnly={readOnly}
+                  error={erroDe("valor_acrescimo")}
+                  testId="valor-acrescimo"
+                />
+              </>
+            )}
             <ValorCalculado label={`Total (${moeda})`} span={12} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="total-lancamento" />
             {erroDe("total") ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe("total")}</B1TextoDeApoio> : null}
             {comProdutos ? (
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
-                Desconto e acréscimo são rateados entre os itens proporcionalmente ao subtotal. Na compra, o custo do lote é o valor líquido da mercadoria
-                (a prévia mostra o rateio por item).
+                O desconto e o acréscimo gerais são divididos entre as mercadorias, pelo valor de cada uma (sem mercadoria, entre os serviços).
+                Na compra, o custo do lote é o valor líquido mais as despesas (a prévia mostra item por item).
               </B1TextoDeApoio>
             ) : null}
           </CartaoForm>

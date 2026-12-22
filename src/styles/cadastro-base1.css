@@ -4323,13 +4323,13 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   height: 25px;
   border: 0;
   border-radius: 999px;
-  background: #f1f3f4;
+  background: var(--ds-superficie-2);
   color: var(--ds-texto-forte);
   box-shadow: 0 2px 6px rgba(34, 197, 94, 0.3);
   cursor: pointer;
 }
 .cadastro-b1 .b1-grade__btn:hover:not(:disabled) {
-  background: #e8ebed;
+  background: var(--ds-superficie-3);
 }
 .cadastro-b1 .b1-grade__btn:disabled {
   opacity: 0.4;
@@ -4349,10 +4349,10 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
 .cadastro-b1 .b1-grade__tabela th {
   height: 30px;
   padding: 0 9px;
-  border-right: 1px solid #e7eaee;
-  border-bottom: 1px solid #e7eaee;
+  border-right: 1px solid var(--ds-linha);
+  border-bottom: 1px solid var(--ds-linha);
   background: var(--ds-superficie-suave);
-  color: #52514e;
+  color: var(--ds-texto-2);
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
@@ -4360,8 +4360,8 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
 .cadastro-b1 .b1-grade__tabela td {
   height: 26px;
   padding: 0 9px;
-  border-right: 1px solid #e7eaee;
-  border-bottom: 1px solid #e7eaee;
+  border-right: 1px solid var(--ds-linha);
+  border-bottom: 1px solid var(--ds-linha);
   white-space: nowrap;
   vertical-align: middle;
   cursor: default;
@@ -4375,13 +4375,13 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   font-variant-numeric: tabular-nums;
 }
 .cadastro-b1 .b1-grade__tabela tbody tr:nth-child(even) td {
-  background: #fafbfc;
+  background: color-mix(in srgb, var(--ds-superficie-2) 40%, var(--ds-superficie));
 }
 .cadastro-b1 .b1-grade__tabela tbody tr:hover td {
-  background: #eef6ff;
+  background: var(--ds-superficie-2);
 }
 .cadastro-b1 .b1-grade__tabela tbody tr.tem-erro td {
-  background: #fff7f7;
+  background: var(--ds-erro-fundo);
 }
 .cadastro-b1 .b1-grade__tabela tbody tr.is-marcada td {
   background: rgba(52, 199, 89, 0.07);
@@ -4425,12 +4425,16 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   white-space: nowrap;
   border: 0;
 }
-.cadastro-b1 .b1-grade__entrada .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input),
-.cadastro-b1 .b1-grade__entrada .mg-field.mg-has-value .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input),
-.cadastro-b1 .b1-grade__entrada .mg-field:focus-within .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input) {
+.cadastro-b1 .b1-grade__entrada .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn),
+.cadastro-b1 .b1-grade__entrada .mg-field.mg-has-value .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn),
+.cadastro-b1 .b1-grade__entrada .mg-field:focus-within .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn) {
   padding: 0 7px !important;
   align-items: center;
   font-size: 12px;
+}
+/* o número digitado fica alinhado com o título da coluna */
+.cadastro-b1 .b1-grade__tabela .is-numero .mg-field__control input {
+  text-align: right;
 }
 .cadastro-b1 .b1-grade__entrada .mg-b1-field-msg {
   display: none;
@@ -4444,10 +4448,16 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   min-height: 26px;
   padding: 0 7px;
 }
+/* D-PROD-721: o detalhe de valores da linha marcada (desconto, acréscimo, custo final), entre a tabela e o rodapé. */
+.cadastro-b1 .b1-grade__detalhe {
+  padding: 8px 10px;
+  border-top: 1px solid var(--ds-linha);
+  background: var(--ds-superficie);
+}
 .cadastro-b1 .b1-grade__erros {
   margin: 0;
   padding: 6px 10px;
-  border-top: 1px solid #e7eaee;
+  border-top: 1px solid var(--ds-linha);
   list-style: none;
   color: var(--ds-erro);
   font-size: 12px;
@@ -4468,7 +4478,7 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   gap: 12px;
   height: 32px;
   padding: 0 10px;
-  border-top: 1px solid #e7eaee;
+  border-top: 1px solid var(--ds-linha);
   background: var(--ds-superficie-suave);
   font-size: 12px;
   font-weight: 600;

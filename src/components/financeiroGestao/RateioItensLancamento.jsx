@@ -26,6 +26,12 @@ const somaOuNada = (valores, casas) => {
   }
 };
 
+/** @param {unknown} v */
+const temValorPositivo = (v) => {
+  const x = lido(v);
+  return x !== null && comparar(x, "0") > 0;
+};
+
 /** O item veio com o rateio do cabeçalho (servidor da rodada 4)? @param {any} item */
 export const temRateioDoItem = (item) => lido(item?.valor_liquido) !== null;
 
@@ -83,8 +89,14 @@ export function ValoresRateadosDoItem({ item, c, prefixo }) {
           </Celula>
         </>
       ) : null}
+      {/* D-PROD-721: as despesas da compra só aparecem quando há (as deste lançamento já estão no acréscimo). */}
+      {temValorPositivo(item?.valor_despesas_externas) ? (
+        <Celula rotulo="Despesas à parte" testId={`${prefixo}-despesas-externas`}>
+          {dinheiro(item.valor_despesas_externas)}
+        </Celula>
+      ) : null}
       {custo !== null ? (
-        <Celula rotulo={`Custo/${porUnidade} (líquido)`} testId={`${prefixo}-custo-kg`}>
+        <Celula rotulo={`Custo/${porUnidade} (${temValorPositivo(item?.valor_despesas_externas) ? "com despesas" : "líquido"})`} testId={`${prefixo}-custo-kg`}>
           {formatarMoeda(custo, { ...c, casasMax: 8 })}/{porUnidade}
         </Celula>
       ) : null}

@@ -25,6 +25,8 @@ import {
 } from '@/lib/dinheiroDecimal';
 import { ehDiaValido, somarDias } from '@/lib/diaCivil';
 import { dividirArredondar } from '@/lib/estoqueEntradasRegras';
+import { AJUSTE_EM_PERCENTUAL, AJUSTE_EM_VALOR, ajusteEmBranco, ajusteParaCampo, lerAjusteDigitado } from '@/lib/ajusteDigitado';
+import { corpoDasDespesas, despesasDaEntrada, validarDespesas } from '@/lib/estoqueDespesasRegras';
 import { depositoValeParaProduto } from '@/lib/depositosDoProduto';
 import { rotuloDoEstoque, unidadeDeEstoqueDoProduto } from '@/lib/unidadeLancamentoRegras';
 import { mensagemDaLinhaDoRateio } from '@/lib/gestaoErros';
@@ -56,6 +58,11 @@ export const itemVazio = (tipo = 'MERCADORIA') => ({
   unidade: tipo === 'SERVICO' ? 'UN' : 'KG',
   quantidade: '',
   valor_unitario: '',
+  // D-PROD-721: qual dos dois a pessoa digitou ('unitario' ou 'total'; o outro é calculado) e os ajustes da linha.
+  valor_total: '',
+  origem_valor: 'unitario',
+  desconto: ajusteEmBranco(),
+  acrescimo: ajusteEmBranco(),
 });
 
 /** @returns {any} */
@@ -89,6 +96,12 @@ export const formularioVazio = ({ hoje }) => ({
   valor_bruto: '',
   valor_desconto: '',
   valor_acrescimo: '',
+  // D-PROD-721: o geral em valor (`valor_*`) ou em percentual (`*_percentual`, só com produtos) e as despesas da compra.
+  desconto_tipo: AJUSTE_EM_VALOR,
+  desconto_percentual: '',
+  acrescimo_tipo: AJUSTE_EM_VALOR,
+  acrescimo_percentual: '',
+  despesas: [],
   itens: [],
   rateio_escopo: 'GERAL',
   rateio_modo: 'VALOR',
@@ -152,7 +165,21 @@ export const formularioDoDetalhe = (d, ctx) => {
     unidade: i.unidade === 'SACO' || i.unidade === 'UN' || i.unidade === 'L' || ehSiglaDeConversao(i.unidade) ? i.unidade : 'KG',
     quantidade: numero(i.quantidade, 4),
     valor_unitario: numero(i.valor_unitario, 6),
+    valor_total: '',
+    origem_valor: 'unitario',
+    desconto: ajusteParaCampo(i.desconto, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
+    acrescimo: ajusteParaCampo(i.acrescimo, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
   }));
+  // D-PROD-721: o geral como foi informado. `valor_desconto`/`valor_acrescimo` do cabeçalho somam também os ajustes das
+  // linhas e as despesas (D-PROD-672); o servidor antigo, sem os campos novos, só tem os do cabeçalho.
+  const geral = (/** @type {'desconto'|'acrescimo'} */ campo) => {
+    const percentual = d?.[`${campo}_tipo`] === AJUSTE_EM_PERCENTUAL;
+    return {
+      [`${campo}_tipo`]: percentual ? AJUSTE_EM_PERCENTUAL : AJUSTE_EM_VALOR,
+      [`${campo}_percentual`]: percentual ? numero(d?.[`${campo}_percentual`], 6) : '',
+      [`valor_${campo}`]: percentual ? '' : dinheiro(d?.[`valor_${campo}_geral`] ?? d?.[`valor_${campo}`]),
+    };
+  };
   const modo = d?.rateio_modo === 'PERCENTUAL' ? 'PERCENTUAL' : 'VALOR';
   const linhaDoRateio = (/** @type {any} */ r) => ({
     chave: novaChaveLinha(),
@@ -192,8 +219,13 @@ export const formularioDoDetalhe = (d, ctx) => {
     descricao: t(d?.descricao),
     metodo_preferido: t(d?.metodo_preferido),
     valor_bruto: d?.conteudo === 'COM_PRODUTOS' ? '' : dinheiro(d?.valor_bruto),
-    valor_desconto: dinheiro(d?.valor_desconto),
-    valor_acrescimo: dinheiro(d?.valor_acrescimo),
+    valor_desconto: '',
+    valor_acrescimo: '',
+    ...geral('desconto'),
+    ...geral('acrescimo'),
+    despesas: despesasDaEntrada(d).map((/** @type {any} */ linha, /** @type {number} */ k) => ({
+      ...linha, valor: dinheiro(d.despesas[k]?.valor), cobranca: d.despesas[k]?.cobranca,
+    })),
     itens,
     rateio_escopo: escopo,
     rateio_modo: modo,
@@ -221,11 +253,16 @@ export const formularioDoDetalhe = (d, ctx) => {
  * @param {{ locale: string, casas: number, hoje: string }} ctx
  * @returns {any}
  */
-export const formularioDeDuplicacao = (d, ctx) => ({
-  ...formularioDoDetalhe(d, ctx),
-  documento_referencia: '',
-  efeito_fisico_confirmado: false,
-});
+export const formularioDeDuplicacao = (d, ctx) => {
+  const form = formularioDoDetalhe(d, ctx);
+  return {
+    ...form,
+    documento_referencia: '',
+    efeito_fisico_confirmado: false,
+    // D-PROD-721: a cópia leva as despesas sem o número da fatura delas (a fatura da cópia é outra).
+    despesas: form.despesas.map((/** @type {any} */ x) => ({ ...x, documento_numero: '' })),
+  };
+};
 
 /**
  * Situação de exibição do registro: excluído e versão substituída por correção
@@ -373,7 +410,8 @@ export const mudancasFisicas = (d, formulario, resumo) => {
     if (String(antigo.unidade ?? '') !== String(item.unidade ?? '')) dif('unidade');
     if (!mesmoDecimal(antigo.quantidade_estoque, r.kg)) dif('quantidade');
     if (!mesmoDecimal(antigo.fator_kg, fator)) dif('fator');
-    if (compra && !mesmoDecimal(antigo.valor_liquido, resumo.liquidos?.[k] ?? null)) dif('custo');
+    // D-PROD-672: o custo do lote é o líquido + as despesas cobradas à parte (`custo_total`; sem ele, o líquido).
+    if (compra && !mesmoDecimal(antigo.custo_total ?? antigo.valor_liquido, resumo.custos?.[k] ?? resumo.liquidos?.[k] ?? null)) dif('custo');
   }
   return { muda: diferencas.length > 0, diferencas };
 };
@@ -389,7 +427,7 @@ const ROTULO_MUDANCA_FISICA = /** @type {Record<string, string>} */ ({
   unidade: 'unidade',
   quantidade: 'quantidade',
   fator: 'peso por saco',
-  custo: 'custo (valor líquido da mercadoria: preço, desconto ou acréscimo)',
+  custo: 'custo (valor líquido da mercadoria: preço, desconto, acréscimo ou despesa)',
 });
 
 /**
@@ -559,6 +597,38 @@ export const alteracaoAoEscolherProduto = (item, opcao, direcao) => {
   if (direcao === 'RECEBER' && produto && item?.local?.id && !depositoValeParaProduto(item.local.id, produto)) patch.local = null;
   return patch;
 };
+
+/**
+ * D-PROD-721 — digitou a quantidade, o valor unitário ou o valor total do item. O item guarda qual dos dois valores a
+ * pessoa digitou (`origem_valor`) e só o OUTRO é calculado: com o total digitado, unitário = total ÷ quantidade (6
+ * casas, o que o servidor aceita). Mudar a quantidade preserva o que foi digitado; reescrever o mesmo número (sair do
+ * campo) não recalcula nada.
+ * @param {any} item @param {'quantidade'|'valor_unitario'|'valor_total'} campo @param {string} texto
+ * @param {{ locale: string, casas: number }} ctx @param {string} [mostrado] o texto que o campo mostrava (o total calculado não está no item)
+ */
+export const comValorDoItem = (item, campo, texto, { locale, casas }, mostrado = item[campo]) => {
+  const limites = { quantidade: LIMITES.QUANTIDADE, valor_unitario: LIMITES.PRECO, valor_total: { casas, inteiros: LIMITES.DINHEIRO.inteiros } };
+  const ler = (/** @type {string} */ c, /** @type {any} */ v) => lerNumeroLocal(String(v ?? ''), locale, limites[/** @type {keyof typeof limites} */ (c)]);
+  const antes = ler(campo, mostrado);
+  const agora = ler(campo, texto);
+  if (antes.ok && agora.ok && comparar(antes.valor, agora.valor) === 0) {
+    return campo === 'valor_total' && item.origem_valor !== 'total' ? item : { ...item, [campo]: texto };
+  }
+  const novo = { ...item, [campo]: texto };
+  if (campo !== 'quantidade') novo.origem_valor = campo === 'valor_total' ? 'total' : 'unitario';
+  if (novo.origem_valor !== 'total') return { ...novo, valor_total: '' };
+  const q = ler('quantidade', novo.quantidade);
+  const total = ler('valor_total', novo.valor_total);
+  if (q.ok && total.ok && ehPositivo(q.valor)) novo.valor_unitario = paraTextoDeEdicao(dividirArredondar(total.valor, q.valor, LIMITES.PRECO.casas), locale, { casasMin: 0, casasMax: LIMITES.PRECO.casas });
+  return novo;
+};
+
+/** As despesas valem para este formulário? Só a compra com mercadoria (o servidor recusa as outras). @param {any} form */
+export const aceitaDespesas = (form) =>
+  form?.conteudo === 'COM_PRODUTOS' && form.direcao === 'PAGAR' && (form.itens ?? []).some((/** @type {any} */ i) => i.tipo_item === 'MERCADORIA');
+
+/** O contexto do número e da cobrança das despesas no lançamento financeiro. @param {{ locale: string, casas: number }} ctx */
+export const contextoDasDespesas = ({ locale, casas }) => ({ locale, limites: { casas, inteiros: LIMITES.DINHEIRO.inteiros }, comCobranca: true });
 
 // ─── Rateio POR ITEM (D-PROD-156) ────────────────────────────────────────
 
@@ -894,8 +964,16 @@ export const calcularResumo = (form, ctx) => {
     } else if (!item.descricao.trim()) {
       e.descricao = 'Descreva o serviço';
     }
+    // D-PROD-721: desconto e acréscimo da linha (mercadoria e serviço).
+    /** @type {Record<string, any>} */
+    const ajustes = {};
+    for (const campo of ['desconto', 'acrescimo']) {
+      const lido = lerAjusteDigitado(item[campo], locale, DIN);
+      if (lido.erro) e[campo] = lido.erro;
+      ajustes[campo] = lido.ajuste;
+    }
     for (const [campo, msg] of Object.entries(e)) erros[`itens.${i}.${campo}`] = msg;
-    return { subtotal, kg, quantidade: q.valor, valor_unitario: vu.valor, erros: e };
+    return { subtotal, kg, quantidade: q.valor, valor_unitario: vu.valor, desconto: ajustes.desconto, acrescimo: ajustes.acrescimo, erros: e };
   });
   if (comProdutos && !form.itens.length) erros.itens = 'Inclua pelo menos um item';
   if (form.itens.length > MAX_ITENS) erros.itens = `No máximo ${MAX_ITENS} itens`;
@@ -909,14 +987,68 @@ export const calcularResumo = (form, ctx) => {
     if (b.erro) erros.valor_bruto = b.erro;
     bruto = b.erro ? null : b.valor && naEscala(b.valor, casas);
   }
-  const desc = lerCampo(form.valor_desconto, locale, DIN);
-  const acr = lerCampo(form.valor_acrescimo, locale, DIN);
-  if (desc.erro) erros.valor_desconto = desc.erro;
-  if (acr.erro) erros.valor_acrescimo = acr.erro;
-  const desconto = desc.valor ? naEscala(desc.valor, casas) : naEscala('0', casas);
-  const acrescimo = acr.valor ? naEscala(acr.valor, casas) : naEscala('0', casas);
+  // D-PROD-721: o geral em percentual só existe com produtos (sem produtos, o campo é sempre em valor).
+  const geral = (/** @type {'desconto'|'acrescimo'} */ campo) => {
+    if (comProdutos && form[`${campo}_tipo`] === AJUSTE_EM_PERCENTUAL) {
+      const lido = lerAjusteDigitado({ tipo: AJUSTE_EM_PERCENTUAL, texto: form[`${campo}_percentual`] ?? '' }, locale, DIN);
+      if (lido.erro) erros[`valor_${campo}`] = lido.erro;
+      return { erro: lido.erro, valor: naEscala('0', casas), percentual: lido.ajuste?.percentual ?? null };
+    }
+    const v = lerCampo(form[`valor_${campo}`], locale, DIN);
+    if (v.erro) erros[`valor_${campo}`] = v.erro;
+    return { erro: v.erro, valor: naEscala(v.valor || '0', casas), percentual: null };
+  };
+  const desc = geral('desconto');
+  const acr = geral('acrescimo');
+  let desconto = desc.valor;
+  let acrescimo = acr.valor;
+  // D-PROD-721: as despesas de aquisição (só na compra com mercadoria; fora dela ficam guardadas e não vão).
+  const cDespesas = contextoDasDespesas(ctx);
+  const linhasDeDespesa = aceitaDespesas(form) && Array.isArray(form.despesas) ? form.despesas : [];
+  const errosDespesas = validarDespesas(linhasDeDespesa, cDespesas);
+  Object.assign(erros, errosDespesas);
+  /** @type {any[]|null} */
+  const despesas = Object.keys(errosDespesas).length ? null : corpoDasDespesas(linhasDeDespesa, cDespesas);
+  // Com ajuste na linha, geral em percentual ou despesa, o total sai da conta completa (`ratearCabecalho`), não da
+  // subtração do cabeçalho.
+  const contaCompleta = comProdutos && (linhasDeDespesa.length > 0 || Boolean(desc.percentual || acr.percentual) || itens.some((i) => i.desconto || i.acrescimo || i.erros.desconto || i.erros.acrescimo));
+  const calcularRateio = () => ratearCabecalho({
+    direcao: form.direcao,
+    casas,
+    valor_desconto: desc.valor,
+    valor_acrescimo: acr.valor,
+    desconto_percentual: desc.percentual,
+    acrescimo_percentual: acr.percentual,
+    despesas: despesas ?? [],
+    itens: itens.map((i, k) => {
+      const item = form.itens[k];
+      const mercadoria = item?.tipo_item === 'MERCADORIA';
+      return {
+        ordem: k + 1, tipo_item: item?.tipo_item, valor_total: /** @type {string} */ (i.subtotal), quantidade_estoque: mercadoria ? i.kg : null,
+        unidade_estoque: mercadoria ? unidadeDeEstoqueDoProduto(item.produto) : null, desconto: i.desconto, acrescimo: i.acrescimo,
+      };
+    }),
+  });
+  /** @type {ReturnType<typeof ratearCabecalho>} */
+  let contaDosAjustes = null;
   let total = null;
-  if (bruto && !desc.erro && !acr.erro) {
+  if (contaCompleta) {
+    const pronta = bruto && !desc.erro && !acr.erro && despesas && itens.every((i) => i.subtotal && ehPositivo(i.subtotal) && !i.erros.desconto && !i.erros.acrescimo);
+    if (pronta) {
+      contaDosAjustes = calcularRateio();
+      if (contaDosAjustes) {
+        desconto = contaDosAjustes.resumo.desconto_geral ?? desconto;
+        acrescimo = contaDosAjustes.resumo.acrescimo_geral ?? acrescimo;
+        total = contaDosAjustes.resumo.valor_titulos;
+        const falha = contaDosAjustes.erro;
+        if (falha?.field === 'despesas') {
+          erros[`despesas.${falha.details.indice}.criterio`] = 'Os produtos têm unidades de estoque diferentes: use o rateio pelo valor.';
+          total = null;
+        } else if (total && comparar(total, LIMITE_TOTAL) > 0) erros.total = 'Total acima do limite permitido';
+        else if (!ehPositivo(total)) erros.total = 'O total precisa ser maior que zero (confira o desconto)';
+      }
+    }
+  } else if (bruto && !desc.erro && !acr.erro) {
     total = somar([subtrair(bruto, desconto, casas), acrescimo], casas);
     if (!ehPositivo(total)) erros.total = 'O total precisa ser maior que zero (confira o desconto)';
     else if (comparar(total, LIMITE_TOTAL) > 0) erros.total = 'Total acima do limite permitido';
@@ -929,25 +1061,23 @@ export const calcularResumo = (form, ctx) => {
   // O líquido de cada item é também a BASE do rateio por item (D-PROD-156).
   /** @type {Array<string|null>} */
   const liquidos = itens.map(() => null);
+  /** O custo do lote de cada item: o líquido + as despesas cobradas à parte (D-PROD-672). @type {Array<string|null>} */
+  const custos = itens.map(() => null);
   if (comProdutos && totalValido && itens.length && itens.every((i) => i.subtotal && ehPositivo(i.subtotal))) {
-    const rateio = ratearCabecalho({
-      direcao: form.direcao,
-      casas,
-      valor_desconto: desconto,
-      valor_acrescimo: acrescimo,
-      itens: itens.map((i, k) => ({ ordem: k + 1, tipo_item: form.itens[k]?.tipo_item, valor_total: /** @type {string} */ (i.subtotal), quantidade_estoque: form.itens[k]?.tipo_item === 'MERCADORIA' ? i.kg : null })),
-    });
+    const rateio = contaDosAjustes ?? calcularRateio();
+    contaDosAjustes = rateio;
     rateio?.itens.forEach((ri, k) => {
       if (ehPositivo(ri.valor_liquido)) liquidos[k] = ri.valor_liquido;
+      custos[k] = ri.custo_total ?? liquidos[k];
     });
     if (rateio?.erro) {
-      const { reason, details } = rateio.erro;
-      erros[`itens.${details.indice}.liquido`] = mensagemDaLinhaDoRateio(reason, details, { locale, moeda: ctx.moeda, casas }) ?? 'O valor líquido deste item é inválido.';
+      const { reason, details, field } = rateio.erro;
+      if (field !== 'despesas') erros[`itens.${details.indice}.liquido`] = mensagemDaLinhaDoRateio(reason, details, { locale, moeda: ctx.moeda, casas }) ?? 'O valor líquido deste item é inválido.';
     } else if (rateio && form.direcao === 'PAGAR') {
       // Como o servidor (valor_excede_limite_estoque): na compra, lote e movimento
       // recebem o LÍQUIDO, que o acréscimo rateado pode levar acima do teto do estoque.
       rateio.itens.forEach((ri, k) => {
-        if (form.itens[k]?.tipo_item === 'MERCADORIA' && comparar(ri.valor_liquido, LIMITE_ESTOQUE) > 0) {
+        if (form.itens[k]?.tipo_item === 'MERCADORIA' && comparar(ri.custo_total ?? ri.valor_liquido, LIMITE_ESTOQUE) > 0) {
           erros[`itens.${k}.liquido`] = 'Com o acréscimo rateado, o valor líquido desta mercadoria passa do limite do estoque (9.999.999.999,9999). Reduza o acréscimo ou divida o item.';
         }
       });
@@ -1078,6 +1208,13 @@ export const calcularResumo = (form, ctx) => {
           : [],
     },
     liquidos,
+    custos,
+    // D-PROD-721: o que vai no corpo e o que o resumo da tela mostra.
+    descontoPercentual: desc.percentual,
+    acrescimoPercentual: acr.percentual,
+    despesas: despesas ?? [],
+    linhas: contaDosAjustes?.itens ?? null,
+    valores: contaDosAjustes?.resumo ?? null,
     rateioItens,
     parcelas,
     diferencaParcelas,
@@ -1088,11 +1225,14 @@ export const calcularResumo = (form, ctx) => {
 
 /**
  * Corpo DOC da API (POST/PUT, §5). Só monta com o resumo VÁLIDO.
+ * `edicao` (D-PROD-721): na edição e na correção os ajustes e as despesas vão SEMPRE, mesmo vazios (`null`/`[]` tira o
+ * que havia): a edição troca o documento inteiro e o servidor recusa a que deixa de fora um ajuste gravado (D-PROD-670).
  * @param {any} form
  * @param {ReturnType<typeof calcularResumo>} resumo
+ * @param {{ edicao?: boolean }} [opcoes]
  * @returns {Record<string, unknown>}
  */
-export const montarDocumento = (form, resumo) => {
+export const montarDocumento = (form, resumo, { edicao = false } = {}) => {
   const comProdutos = form.conteudo === 'COM_PRODUTOS';
   const porItem = comProdutos && form.rateio_escopo === 'POR_ITEM';
   /** @type {Record<string, unknown>} */
@@ -1113,8 +1253,17 @@ export const montarDocumento = (form, resumo) => {
   if (documento) doc.documento_referencia = documento;
   if (form.metodo_preferido) doc.metodo_preferido = form.metodo_preferido;
   if (!comProdutos && resumo.bruto) doc.valor_bruto = resumo.bruto;
-  if (ehPositivo(resumo.desconto)) doc.valor_desconto = resumo.desconto;
-  if (ehPositivo(resumo.acrescimo)) doc.valor_acrescimo = resumo.acrescimo;
+  // O geral em valor OU em percentual, nunca os dois (o servidor recusa).
+  if (resumo.descontoPercentual) doc.desconto_percentual = resumo.descontoPercentual;
+  else if (ehPositivo(resumo.desconto)) doc.valor_desconto = resumo.desconto;
+  if (resumo.acrescimoPercentual) doc.acrescimo_percentual = resumo.acrescimoPercentual;
+  else if (ehPositivo(resumo.acrescimo)) doc.valor_acrescimo = resumo.acrescimo;
+  if (resumo.despesas.length) doc.despesas = resumo.despesas;
+  if (edicao) {
+    doc.desconto_percentual = doc.desconto_percentual ?? null;
+    doc.acrescimo_percentual = doc.acrescimo_percentual ?? null;
+    doc.despesas = doc.despesas ?? [];
+  }
   if (comProdutos) {
     doc.itens = form.itens.map((/** @type {any} */ item, /** @type {number} */ i) => {
       const r = resumo.itens[i];
@@ -1126,6 +1275,8 @@ export const montarDocumento = (form, resumo) => {
       }
       const d = item.descricao.trim();
       if (d) linha.descricao = d;
+      if (r.desconto || edicao) linha.desconto = r.desconto ?? null;
+      if (r.acrescimo || edicao) linha.acrescimo = r.acrescimo ?? null;
       // POR_ITEM: as linhas do item vão aninhadas nele (o servidor associa pela
       // ordem do item na MESMA requisição — nunca por índice de outra coleção).
       if (porItem) {

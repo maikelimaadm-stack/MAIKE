@@ -106,6 +106,7 @@ const LEITURAS = {
   '/lancamentos-tarefa': () => TAREFAS,
   '/usuarios/page': () => pagina(CONTAS),
   '/estoque/relatorio/estoque-atual': () => RELATORIO_DO_ESTOQUE,
+  '/estoque/motivos-entrada': () => ({ items: [{ id: 'mot-compra', nome: 'Compra', natureza: 'ENTRADA', ativo: true, padrao: true }] }),
 };
 
 /** Um estado por página aberta, para um teste não ver o que o outro fez. */
