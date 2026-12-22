@@ -36,7 +36,12 @@ const TOLERANCIA_CENTAVOS = 1;
 const invalido = (reason, message, extra = {}) => new AppError('ENTRADA_PAGAMENTO_INVALIDO', message, { details: { field: 'pagamento', reason, ...extra } });
 
 /** Valor → a menor parte da moeda (centavo no Real; o próprio guarani, que não tem centavo). @param {unknown} v @param {number} casas */
-const centavosDe = (v, casas) => Math.round(Number(v) * 10 ** casas);
+const centavosDe = (v, casas) => {
+  // D-PROD-679: exato (Decimal, meio para cima), não `Math.round(Number(v) × 10^casas)`: 1,005 dá 101 centavos, não 100.
+  const n = Number(v);
+  if (v === null || v === undefined || v === '' || !Number.isFinite(n)) return NaN;
+  return dec(typeof v === 'string' ? v.trim() : String(n)).times(dec(10).pow(casas)).toDecimalPlaces(0).toNumber();
+};
 /** O caminho de volta, em texto decimal mínimo (sem zeros à direita: o financeiro confere as casas da moeda). @param {number} c @param {number} casas */
 const textoDeCentavos = (c, casas) => dec(String(c)).dividedBy(10 ** casas).toFixed();
 const diaDe = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
