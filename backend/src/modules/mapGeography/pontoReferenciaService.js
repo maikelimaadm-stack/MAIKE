@@ -1,7 +1,7 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
-import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
+import { exigirVersaoEsperada, pedidoJaAplicado, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
@@ -169,7 +169,8 @@ export const atualizar = async (contexto, id, entrada) => {
 
     const campos = camposDe(entrada);
     await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
-    const registro = Object.keys(campos).length
+    // D-PROD-703: edição que não muda nada não toca a linha (a versão e o "alterado por" do conflito ficam certos).
+    const registro = Object.keys(campos).length && !pedidoJaAplicado(anterior, campos)
       ? await atualizarPontoPorId(tx, auth.clienteId, id, campos)
       : anterior;
 

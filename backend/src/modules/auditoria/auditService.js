@@ -18,86 +18,11 @@ import { auditWriteFailed } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { inserirAuditLog, inserirAuditLogsEmLote, listarAuditLogs } from './auditRepository.js';
 import { numerarCriacoesAuditadas } from '../idGlobal/idGlobalService.js';
+import { sanitizarPayload } from './filtroDaTrilha.js';
+import { soOQueMudou } from './soOQueMudou.js';
 
-/**
- * Chaves cujo valor nunca é persistido, em qualquer profundidade.
- * A comparação é sobre o nome normalizado do campo, não sobre o valor: tentar
- * reconhecer "isto parece uma senha" é heurística, e heurística falha calada.
- */
-const CHAVES_PROIBIDAS = [
-  'senha',
-  'password',
-  'passwd',
-  'senha_hash',
-  'hash',
-  'credencial',
-  'credential',
-  'segredo',
-  'secret',
-  'token',
-  'authorization',
-  'cookie',
-  'api_key',
-  'apikey',
-];
-
-const MARCADOR = '[removido]';
-const PROFUNDIDADE_MAXIMA = 8;
-
-const ehChaveProibida = (chave) => {
-  const normalizada = String(chave).toLowerCase().replace(/[\s-]/g, '_');
-  return CHAVES_PROIBIDAS.some(
-    (proibida) => normalizada === proibida || normalizada.endsWith(`_${proibida}`)
-  );
-};
-
-/** Binário não entra no PostgreSQL nem no payload de auditoria. */
-const ehConteudoBinario = (valor) =>
-  valor instanceof Uint8Array ||
-  valor instanceof ArrayBuffer ||
-  (typeof Buffer !== 'undefined' && Buffer.isBuffer(valor));
-
-/**
- * Remove segredo e binário de um payload, preservando a forma.
- *
- * Exportada porque é regra de contrato e precisa de teste próprio — não é
- * detalhe interno.
- *
- * @param {unknown} valor
- * @param {number} [profundidade]
- * @returns {unknown}
- */
-export const sanitizarPayload = (valor, profundidade = 0) => {
-  if (valor === null || valor === undefined) return valor ?? null;
-  if (profundidade > PROFUNDIDADE_MAXIMA) return MARCADOR;
-  if (ehConteudoBinario(valor)) return MARCADOR;
-
-  if (Array.isArray(valor)) {
-    return valor.map((item) => sanitizarPayload(item, profundidade + 1));
-  }
-
-  if (valor instanceof Date) return valor.toISOString();
-  if (
-    typeof valor === 'object' &&
-    valor !== null &&
-    typeof /** @type {{ toFixed?: unknown, toJSON?: () => unknown }} */ (valor).toFixed === 'function' &&
-    typeof /** @type {{ toJSON?: () => unknown }} */ (valor).toJSON === 'function'
-  ) {
-    return /** @type {{ toJSON: () => unknown }} */ (valor).toJSON();
-  }
-  if (typeof valor === 'object') {
-    /** @type {Record<string, unknown>} */
-    const saida = {};
-    for (const [chave, conteudo] of Object.entries(valor)) {
-      saida[chave] = ehChaveProibida(chave)
-        ? MARCADOR
-        : sanitizarPayload(conteudo, profundidade + 1);
-    }
-    return saida;
-  }
-
-  return valor;
-};
+// O filtro (segredo, documento, binário) mora em `filtroDaTrilha.js`; reexportado porque é regra de contrato com teste próprio.
+export { sanitizarPayload };
 
 /**
  * Registra um evento de auditoria.
@@ -109,13 +34,17 @@ export const sanitizarPayload = (valor, profundidade = 0) => {
  * reserva o ID Global e grava o `RegistroGlobal`, no MESMO `tx`. Sem `tx`, numa
  * transação própria. Qualquer outro evento segue exatamente como antes.
  *
+ * D-PROD-703: a edição das entidades de `soOQueMudou.js` guarda só o que mudou; se nada mudou, não há linha (volta `null`).
+ *
  * @param {{requestId: string, aparelhoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{acao: string, entidade: string, entidadeId?: string|null,
- *          dadosAnteriores?: unknown, dadosNovos?: unknown}} evento
+ *          dadosAnteriores?: unknown, dadosNovos?: unknown}} eventoPedido
  * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
  */
-export const registrarEvento = async (contexto, evento, tx) => {
+export const registrarEvento = async (contexto, eventoPedido, tx) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const [evento] = await soOQueMudou(auth.clienteId, [eventoPedido], tx);
+  if (!evento) return null;
 
   const registro = {
     cliente_id: auth.clienteId,
@@ -124,8 +53,8 @@ export const registrarEvento = async (contexto, evento, tx) => {
     entidade: String(evento.entidade),
     entidade_id: evento.entidadeId ? String(evento.entidadeId) : null,
     dados_anteriores:
-      evento.dadosAnteriores === undefined ? null : sanitizarPayload(evento.dadosAnteriores),
-    dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos),
+      evento.dadosAnteriores === undefined ? null : sanitizarPayload(evento.dadosAnteriores, evento.entidade),
+    dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos, evento.entidade),
     request_id: contexto.requestId,
   };
 
@@ -148,11 +77,12 @@ export const registrarEvento = async (contexto, evento, tx) => {
  * consecutivos, na ordem do lote).
  *
  * @param {{requestId: string, aparelhoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{acao: string, entidade: string, entidadeId?: string|null, dadosAnteriores?: unknown, dadosNovos?: unknown}[]} eventos
+ * @param {{acao: string, entidade: string, entidadeId?: string|null, dadosAnteriores?: unknown, dadosNovos?: unknown}[]} eventosPedidos
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  */
-export const registrarEventosEmLote = async (contexto, eventos, tx) => {
+export const registrarEventosEmLote = async (contexto, eventosPedidos, tx) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const eventos = await soOQueMudou(auth.clienteId, eventosPedidos, tx);
   if (eventos.length === 0) return { count: 0 };
   const registros = eventos.map((evento) => ({
     cliente_id: auth.clienteId,
@@ -160,8 +90,8 @@ export const registrarEventosEmLote = async (contexto, eventos, tx) => {
     acao: String(evento.acao),
     entidade: String(evento.entidade),
     entidade_id: evento.entidadeId ? String(evento.entidadeId) : null,
-    dados_anteriores: evento.dadosAnteriores === undefined ? null : sanitizarPayload(evento.dadosAnteriores),
-    dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos),
+    dados_anteriores: evento.dadosAnteriores === undefined ? null : sanitizarPayload(evento.dadosAnteriores, evento.entidade),
+    dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos, evento.entidade),
     request_id: contexto.requestId,
   }));
   let gravados;
@@ -182,7 +112,7 @@ export const registrarEventosEmLote = async (contexto, eventos, tx) => {
  *
  * @param {{requestId: string}} contexto
  * @param {string} clienteId
- * @param {{acao: string, entidade: string, entidadeId?: string|null, dadosNovos?: unknown}} evento
+ * @param {{acao: string, entidade: string, entidadeId?: string|null, dadosAnteriores?: unknown, dadosNovos?: unknown}} evento
  * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
  */
 export const registrarEventoDeSistema = async (contexto, clienteId, evento, tx) => {
@@ -196,8 +126,8 @@ export const registrarEventoDeSistema = async (contexto, clienteId, evento, tx) 
     acao: String(evento.acao),
     entidade: String(evento.entidade),
     entidade_id: evento.entidadeId ? String(evento.entidadeId) : null,
-    dados_anteriores: null,
-    dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos),
+    dados_anteriores: evento.dadosAnteriores === undefined ? null : sanitizarPayload(evento.dadosAnteriores, evento.entidade),
+    dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos, evento.entidade),
     request_id: contexto.requestId,
   };
 

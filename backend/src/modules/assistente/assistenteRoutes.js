@@ -61,13 +61,21 @@ const PERGUNTAR_SCHEMA = {
 };
 
 /**
+ * Cabeçalhos da chamada interna: o token de quem está no chat e o id da requisição do chat (D-PROD-703). Com o mesmo
+ * id, a linha do lançamento e a do cartão (`AssistenteCartao`) ficam ligadas na trilha: é assim que se sabe que foi pela IA.
+ * @param {import('fastify').FastifyRequest} request
+ * @returns {Record<string, string>}
+ */
+const cabecalhosDe = (request) => ({ authorization: String(request.headers.authorization ?? ''), 'x-request-id': /** @type {any} */ (request).contexto.requestId });
+
+/**
  * D-PROD-589: a consulta do catálogo (consultar_sistema) roda a rota GET real dentro do próprio servidor, com
  * o MESMO token de quem perguntou: passa pela autenticação, pela guarda e pelo schema da rota.
  * @param {import('fastify').FastifyRequest} request
  */
 const chamarRotaDe = (request) => async (/** @type {'GET'} */ metodo, /** @type {string} */ url, /** @type {Record<string, string>} */ query) => {
   if (metodo !== 'GET') throw new AppError('REQUEST_VALIDATION_FAILED', 'o assistente só consulta');
-  const r = await request.server.inject({ method: 'GET', url, query, headers: { authorization: String(request.headers.authorization ?? '') } });
+  const r = await request.server.inject({ method: 'GET', url, query, headers: cabecalhosDe(request) });
   return { statusCode: r.statusCode, body: r.body };
 };
 
@@ -80,8 +88,7 @@ const chamarRotaDe = (request) => async (/** @type {'GET'} */ metodo, /** @type 
  */
 const escreverRotaDe = (request) => async (metodo, url, corpo, opcoes = {}) => {
   if (!METODOS_DE_LANCAMENTO.includes(metodo)) throw new AppError('REQUEST_VALIDATION_FAILED', 'método de lançamento não permitido');
-  /** @type {Record<string, string>} */
-  const headers = { authorization: String(request.headers.authorization ?? '') };
+  const headers = cabecalhosDe(request);
   if (opcoes.ensaio) headers[CABECALHO_ENSAIO] = segredoDoEnsaio();
   const r = await request.server.inject({ method: metodo, url, payload: corpo, headers });
   return { statusCode: r.statusCode, body: r.body };
@@ -96,7 +103,6 @@ const escreverRotaDe = (request) => async (metodo, url, corpo, opcoes = {}) => {
  * @returns {import('./assistenteLancamentos.js').EnsaiarRotas}
  */
 const ensaiarRotasDe = (request) => async (passos) => emEnsaioDesfeito(async () => {
-  const authorization = String(request.headers.authorization ?? '');
   /** @type {Array<{ statusCode?: number, body?: string, corpo?: any, recusa?: string }>} */
   const resultados = [];
   for (const passo of passos) {
@@ -109,7 +115,7 @@ const ensaiarRotasDe = (request) => async (passos) => emEnsaioDesfeito(async () 
       resultados.push({ recusa: e.message });
       break;
     }
-    const r = await request.server.inject({ method: /** @type {any} */ (passo.metodo), url: passo.url, payload: corpo, headers: { authorization } });
+    const r = await request.server.inject({ method: /** @type {any} */ (passo.metodo), url: passo.url, payload: corpo, headers: cabecalhosDe(request) });
     resultados.push({ statusCode: r.statusCode, body: r.body, corpo });
     if (r.statusCode >= 400) break;
   }
