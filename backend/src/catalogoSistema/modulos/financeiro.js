@@ -69,4 +69,28 @@ export const MODULO_FINANCEIRO = Object.freeze({
     { id: 'financeiro.opcoes_locais.consultar', tipo: 'leitura', descricao: 'Depósitos (locais de estoque) ativos, com id; busca por nome ou número em q.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/locais' }, permissao: ver },
   ],
   eventos: [],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Financeiro', en: 'Finance' },
+    sinonimos: { 'pt-BR': ['pagar', 'receber', 'parcela', 'título'] },
+    operacoes: {
+      'financeiro.criar': { nomes: { 'pt-BR': 'Lançamento financeiro (rascunho)', en: 'Financial entry (draft)' }, sinonimos: { 'pt-BR': ['conta a pagar', 'conta a receber', 'boleto', 'despesa', 'receita'] },
+        documentos: [
+          { tipo: 'nota_de_servico', nomes: { 'pt-BR': 'nota de serviço ou conta de consumo, sem mercadoria', en: 'service invoice or utility bill, no goods' }, formas: ['imagem', 'pdf'], conta: true, campos: ['parceiro_id', 'data_emissao', 'documento_referencia', 'descricao', 'valor_bruto', 'valor_desconto', 'valor_acrescimo', 'parcelas'] },
+          // Quem não lança estoque prepara o rascunho; a confirmação, que mexe no estoque, é de quem pode.
+          { tipo: 'nota_fiscal', nomes: { 'pt-BR': 'nota fiscal, cupom ou recibo de compra de mercadoria', en: 'goods invoice or receipt' }, reserva_de: 'estoque.entrada.confirmar', formas: ['imagem', 'pdf'], conta: true, campos: ['parceiro_id', 'data_emissao', 'documento_referencia', 'valor_desconto', 'valor_acrescimo', 'itens.produto_id', 'itens.unidade', 'itens.quantidade', 'itens.valor_unitario', 'itens.desconto', 'itens.acrescimo', 'despesas.tipo', 'despesas.descricao', 'despesas.valor', 'parcelas'] },
+          { tipo: 'boleto', formas: ['imagem', 'pdf'], campos: ['parceiro_id', 'documento_referencia', 'valor_bruto', 'parcelas'] },
+          { tipo: 'recibo', formas: ['imagem', 'pdf'], campos: ['parceiro_id', 'data_emissao', 'valor_bruto', 'descricao'] },
+        ],
+      },
+      'financeiro.confirmar': { nomes: { 'pt-BR': 'Confirmar lançamento financeiro', en: 'Confirm financial entry' } },
+      'financeiro.cancelar': { nomes: { 'pt-BR': 'Cancelar lançamento financeiro', en: 'Cancel financial entry' } },
+      'financeiro.liquidar': { nomes: { 'pt-BR': 'Baixa de título', en: 'Settle bill' }, sinonimos: { 'pt-BR': ['paguei', 'recebi pagamento', 'dar baixa'] },
+        documentos: [
+          { tipo: 'comprovante_de_pagamento', formas: ['imagem', 'pdf'], campos: ['valor', 'data', 'referencia'] },
+        ],
+      },
+      'financeiro.estornar_liquidacao': { nomes: { 'pt-BR': 'Estornar baixa de título', en: 'Reverse settlement' } },
+    },
+  },
 });

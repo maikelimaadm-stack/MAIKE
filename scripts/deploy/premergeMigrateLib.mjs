@@ -438,9 +438,16 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // índices tenant-first (4 parciais), 5 CHECKs, 6 FKs RESTRICT (Cliente, Empresa e Definicao) e 3 CASCADE das filhas para
   // o registro, sempre com o cliente junto. Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
   '20270201100000_studio_registros': '6654172b5e5fbe4483c3b2768462278fdc8c0aeb4a6217a92d7e7f5bff452ca3',
+  // D-PROD-755 e D-PROD-756: EXPAND (aplicar só pela liberação do proprietário) — os documentos e os canais do MAK IA: tabelas novas
+  // "DocumentoAssistente", "VinculoCanal", "CodigoCanal", "MensagemCanal", "EnvioCanal" e "PropostaCanal", com RLS, uniques e
+  // índices tenant-first (4 índices parciais, sem o cliente na frente: 2 garantem uma identidade por pessoa no sistema inteiro
+  // e 2 são da passada da fila), 8 CHECKs e 8 FKs RESTRICT. Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270202100000_mak_documentos_e_canais': '1372e47ed725e8950464bfb39ffdd05d35a97ed419223fe0d3a054dec12b7747',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-755 e D-PROD-756 (documentos e canais do MAK IA): RLS/REVOKE das 6 tabelas novas (mesmo corpo, lista nova).
+  '5b80893092d27d696bac243526a39fe5642d7c9376ede341e1356685fbae6f0b',
   // D-PROD-741 (registros do MAK Studio): RLS/REVOKE das tabelas novas RegistroStudio, RegistroStudioIndice, RegistroStudioEfeito e RegistroStudioArquivo (mesmo corpo, lista nova).
   '1b059c872627b4d8d26f7507fbcb4fdfd7c581bf76c7b3db735b08c772e17b4a',
   // D-PROD-732 e D-PROD-733 (relatórios e importador): RLS/REVOKE das 4 tabelas novas (mesmo corpo, lista nova).

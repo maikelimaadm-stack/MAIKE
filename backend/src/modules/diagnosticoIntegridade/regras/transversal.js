@@ -19,11 +19,11 @@ const uniao = (partes) => Prisma.join(partes, '\n  UNION ALL ');
 export const TABELAS_SEM_FK_DE_FAZENDA = Object.freeze([
   'AnexoTarefa', 'AplicacaoMedicamento', 'AreaPastagem', 'Automacao', 'AutomacaoExecucao', 'AvisoInterno', 'Bebedouro',
   'BebedouroAlerta', 'BebedouroHistorico', 'BebedouroSanidade', 'CADANIMAIS', 'ComentarioTarefa',
-  'ConfiguracaoIcone', 'ConversaAssistente', 'DocumentoConhecimento', 'EstoqueLoteNota', 'EventoSanitario',
+  'ConfiguracaoIcone', 'ConversaAssistente', 'DocumentoAssistente', 'DocumentoConhecimento', 'EnvioCanal', 'EstoqueLoteNota', 'EventoSanitario',
   'Fornecedor', 'HistoricoLancamentoTarefa', 'Importacao', 'LancamentoTarefa', 'LinhaGeografica', 'ManejoTecnicoRebanho',
   'Marca', 'MovimentacaoEstoque', 'MovimentacaoMapa', 'MovimentacaoPecuaria', 'PontoReferencia',
-  'PontoSuplementacao', 'Produto', 'ProdutoReposicaoLocal', 'PropostaAutomacao', 'Setor', 'SuplementacaoEvento',
-  'SuplementacaoLote', 'TarefaAssistente',
+  'PontoSuplementacao', 'Produto', 'ProdutoReposicaoLocal', 'PropostaAutomacao', 'PropostaCanal', 'Setor', 'SuplementacaoEvento',
+  'SuplementacaoLote', 'TarefaAssistente', 'VinculoCanal',
 ]);
 
 /**
@@ -83,6 +83,7 @@ export const LIGACOES_SO_PELO_CLIENTE = Object.freeze([
   ['EntradaEstoqueItem', 'movimentacao_estorno_id', 'MovimentacaoEstoque'],
   ['EntradaEstoqueItem', 'produto_id', 'Produto'],
   ['EntradaEstoque', 'fornecedor_id', 'Fornecedor'],
+  ['EnvioCanal', 'vinculo_id', 'VinculoCanal'],
   ['HistoricoLancamentoTarefa', 'tarefa_id', 'LancamentoTarefa'],
   ['LEITURACOCHO', 'ponto_suplementacao_id', 'PontoSuplementacao'],
   ['LancamentoTarefa', 'area_id', 'AreaPastagem'],

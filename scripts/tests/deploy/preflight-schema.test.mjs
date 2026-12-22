@@ -194,6 +194,13 @@ const COLUNAS_OK = [
   { table_name: 'ImportacaoLinha', column_name: 'recibo' },
   { table_name: 'ModeloDeImportacao', column_name: 'documento' },
   { table_name: 'RelatorioSalvo', column_name: 'documento' },
+  // D-PROD-755 e D-PROD-756: os documentos e os canais do MAK IA.
+  { table_name: 'DocumentoAssistente', column_name: 'caminho' },
+  { table_name: 'VinculoCanal', column_name: 'epoca_usuario' },
+  { table_name: 'CodigoCanal', column_name: 'resumo' },
+  { table_name: 'MensagemCanal', column_name: 'conteudo' },
+  { table_name: 'EnvioCanal', column_name: 'situacao' },
+  { table_name: 'PropostaCanal', column_name: 'corpo' },
   // D-PROD-741: os registros do MAK Studio, com o índice, os efeitos e as fotos.
   { table_name: 'RegistroStudio', column_name: 'valores' },
   { table_name: 'RegistroStudioIndice', column_name: 'campo_id' },
