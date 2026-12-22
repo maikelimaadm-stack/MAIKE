@@ -20,7 +20,7 @@ import { join } from 'node:path';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { removerVencidos } from '../src/modules/lixeira/lixeiraService.js';
+import { FOLGA_DA_REMOCAO_MS, removerVencidos } from '../src/modules/lixeira/lixeiraService.js';
 import { MAX_AUTOMACOES_POR_EMPRESA, rodarAutomacoes } from '../src/modules/automacoes/automacaoService.js';
 import { concluirOrganizacoesVencidas } from '../src/modules/conta/contaService.js';
 
@@ -370,20 +370,25 @@ describe('LX4 — quem vê o quê', () => {
     assert.deepEqual(await nomes(`?empresa_id=${c.empresa.id}`), ['BRAHMAN', 'NELORE', 'ANGUS']);
     assert.deepEqual(await nomes('?busca=nel'), ['NELORE']);
     const vistos = [];
+    const totais = [];
     let cursor = '';
     do {
       const p = await ok(req('GET', `/lixeira?limite=3${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, c.token));
       vistos.push(...p.itens.map((i) => i.nome));
+      totais.push(p.total);
       cursor = p.proximo_cursor;
     } while (cursor);
     assert.deepEqual(vistos, ['SENEPOL', 'BRAHMAN', 'NELORE', 'ANGUS']);
+    // O total de tudo o que casa com o filtro vem só na primeira página.
+    assert.deepEqual(totais, [4, null]);
+    assert.equal((await ok(req('GET', '/lixeira?busca=nel', c.token))).total, 1);
     assert.equal((await req('GET', '/lixeira?cursor=torto', c.token)).statusCode, 400);
     assert.equal((await req('GET', '/lixeira?tipo=Usuario', c.token)).statusCode, 400);
   });
 });
 
 describe('LX5 — o prazo e a remoção definitiva', () => {
-  const vencer = (id) => prisma().itemLixeira.update({ where: { id }, data: { expira_em: new Date(Date.now() - 1000) } });
+  const vencer = (id, ha = 1000) => prisma().itemLixeira.update({ where: { id }, data: { expira_em: new Date(Date.now() - ha) } });
 
   test('vencido some da lista e não volta; desligada, a remoção não apaga nada', async () => {
     const c = await conta();
@@ -403,8 +408,11 @@ describe('LX5 — o prazo e a remoção definitiva', () => {
     const c = await conta();
     for (const nome of ['VELHA', 'NOVA']) await apagarMarca(c, await marca(c, nome));
     const [nova, velha] = await lixeira(c.token);
-    await vencer(velha.id);
     const env = { LIXEIRA_REMOCAO_LIGADA: 'true' };
+    // Recém-vencido ainda não sai: uma restauração aceita no último instante pode estar terminando.
+    await vencer(velha.id);
+    assert.deepEqual(await removerVencidos(SISTEMA, { env }), { ligada: true, removidos: 0 });
+    await vencer(velha.id, FOLGA_DA_REMOCAO_MS + 1000);
     assert.deepEqual(await removerVencidos(SISTEMA, { env }), { ligada: true, removidos: 1 });
     assert.deepEqual(await removerVencidos(SISTEMA, { env }), { ligada: true, removidos: 0 });
     const v = await prisma().itemLixeira.findUnique({ where: { id: velha.id } });
@@ -462,6 +470,17 @@ describe('LX7 — a organização excluída', () => {
     assert.ok((await ok(req('GET', '/marcas', token))).items.some((x) => x.id === m.id));
     const trilha = await prisma().auditLog.findMany({ where: { cliente_id: c.cli, entidade: 'Cliente' }, orderBy: { createdAt: 'asc' } });
     assert.deepEqual(trilha.map((t) => t.acao), ['excluir_organizacao', 'restaurar_organizacao']);
+  });
+
+  test('nos 30 dias ninguém toma o login do dono: outra organização recebe login em uso, e ele ainda volta', async () => {
+    const c = await conta();
+    const outra = await conta();
+    const novo = (login) => req('POST', '/usuarios', outra.token, { nome: 'Outra pessoa', login, senha: 'senha-de-teste-1' });
+    await ok(excluir(c, { guardar_30_dias: true }));
+    await recusa(novo(c.credenciais.login), 409, 'USUARIO_LOGIN_DUPLICADO');
+    await ok(novo(`${c.credenciais.login}x`), 201);
+    assert.equal((await ok(voltar(c.credenciais))).organizacao_restaurada, true);
+    await ok(entrar(c.credenciais));
   });
 
   test('sem pedir os 30 dias (app antigo ou "apagar agora"), sai na hora e não volta', async () => {

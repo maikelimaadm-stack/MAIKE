@@ -48,6 +48,8 @@ const ConfiguracoesGerais = paginaSobDemanda(() => import('./pages/Configuracoes
 const MinhaConta = paginaSobDemanda(() => import('./pages/MinhaConta'));
 // D-PROD-650: Configurações — a central, para qualquer usuário logado, fora do menu (abre pelo menu da conta).
 const Configuracoes = paginaSobDemanda(() => import('./pages/Configuracoes'));
+// D-PROD-735: Lixeira — o que foi excluído e ainda pode voltar.
+const Lixeira = paginaSobDemanda(() => import('./pages/Lixeira'));
 const Parceiros = paginaSobDemanda(() => import('./pages/Parceiros'));
 const CentrosCusto = paginaSobDemanda(() => import('./pages/CentrosCusto'));
 const CentrosResultado = paginaSobDemanda(() => import('./pages/CentrosResultado'));
@@ -88,6 +90,7 @@ export const PAGES = {
     "Usuarios": Usuarios,
     "Permissoes": Permissoes,
     "ConfiguracoesGerais": ConfiguracoesGerais,
+    "Lixeira": Lixeira,
     "MinhaConta": MinhaConta,
     "Configuracoes": Configuracoes,
     "Parceiros": Parceiros,

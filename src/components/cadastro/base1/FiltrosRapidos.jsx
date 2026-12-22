@@ -39,9 +39,10 @@ const X = ICONE_DA_ACAO.fechar.web;
  * folha "Filtros". `nome` é o nome acessível ("Filtrar por situação"); `coluna`, a coluna da grade que ele já cobre
  * (a pílula automática dela não aparece, nem em "+ Filtro", para não haver duas — D-PROD-237).
  * `ocultarPadrao` (opt-in, D-PROD-237): no valor padrão a pílula mostra só o rótulo ("Status ⌄"), sem o texto do padrão.
+ * `depois` (opt-in, D-PROD-735): a pílula fica depois das pílulas de coluna.
  * Com mais de 8 opções, a janela ganha o campo "Pesquisar…".
  * @typedef {{ id: string, tipo?: 'escolha', rotulo: string, nome: string, opcoes: Array<{ value: string, label: string }>,
- *   valor: string, padrao: string, onChange: (valor: string) => void, coluna?: string, ocultarPadrao?: boolean }} FiltroDeEscolha
+ *   valor: string, padrao: string, onChange: (valor: string) => void, coluna?: string, ocultarPadrao?: boolean, depois?: boolean }} FiltroDeEscolha
  */
 /**
  * Filtro de PERÍODO que a tela controla (D-PROD-237): uma pílula só com "De" e "Até" (dias `aaaa-mm-dd`); a pílula
@@ -49,7 +50,7 @@ const X = ICONE_DA_ACAO.fechar.web;
  * aplica. `testId` prefixa os campos (`-de`, `-ate`) e o aviso (`-invertido`). `hoje` (D-PROD-567, opcional): o dia
  * da fazenda (AAAA-MM-DD) de onde os atalhos "Hoje", "7 dias", "Este mês" e "Mês passado" contam; sem ele, o aparelho.
  * @typedef {{ id: string, tipo: 'periodo', rotulo: string, nome: string, de: string, ate: string,
- *   onChange: (periodo: { de: string, ate: string }) => void, coluna?: string, testId?: string, hoje?: string }} FiltroDePeriodo
+ *   onChange: (periodo: { de: string, ate: string }) => void, coluna?: string, testId?: string, hoje?: string, depois?: boolean }} FiltroDePeriodo
  */
 /** @typedef {FiltroDeEscolha | FiltroDePeriodo} FiltroDaTela */
 /** @type {React.Context<FiltroDaTela[]>} */
@@ -935,6 +936,42 @@ export default function FiltrosRapidos({
     );
   };
 
+  /** As pílulas dos filtros da tela no celular, as ligadas primeiro. @param {FiltroDaTela[]} lista */
+  const chipsNoCelular = (lista) =>
+    [...lista]
+      .sort((a, b) => Number(filtroDaTelaAtivo(b)) - Number(filtroDaTelaAtivo(a)))
+      .map((f) => {
+        const ativo = filtroDaTelaAtivo(f);
+        return (
+          <span
+            key={`#tela:${f.id}`}
+            className={cn("b1-fr-chip", ativo && "is-on")}
+            data-filtro-tela={f.id}
+          >
+            <button
+              type="button"
+              className="b1-fr-chip__btn"
+              aria-haspopup="dialog"
+              aria-label={f.nome}
+              onClick={() => tocarNaTela(f)}
+            >
+              <span className="b1-fr-chip__rot">{f.rotulo}</span>
+              {ativo ? null : <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />}
+            </button>
+            {ativo ? (
+              <button
+                type="button"
+                className="b1-fr-chip__x"
+                aria-label={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo: f.rotulo })}
+                onClick={() => limparFiltroDaTela(f)}
+              >
+                <X size={13} aria-hidden />
+              </button>
+            ) : null}
+          </span>
+        );
+      });
+
   /** @param {string} id */
   const alternarNaFaixa = (id) => {
     const proximo = fixos.includes(id) ? fixos.filter((x) => x !== id) : [...fixos, id];
@@ -1412,39 +1449,7 @@ export default function FiltrosRapidos({
                 <span>{t("common.limpar", "Limpar")}</span>
               </button>
             ) : null}
-            {[...daTela]
-              .sort((a, b) => Number(filtroDaTelaAtivo(b)) - Number(filtroDaTelaAtivo(a)))
-              .map((f) => {
-                const ativo = filtroDaTelaAtivo(f);
-                return (
-                  <span
-                    key={`#tela:${f.id}`}
-                    className={cn("b1-fr-chip", ativo && "is-on")}
-                    data-filtro-tela={f.id}
-                  >
-                    <button
-                      type="button"
-                      className="b1-fr-chip__btn"
-                      aria-haspopup="dialog"
-                      aria-label={f.nome}
-                      onClick={() => tocarNaTela(f)}
-                    >
-                      <span className="b1-fr-chip__rot">{f.rotulo}</span>
-                      {ativo ? null : <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />}
-                    </button>
-                    {ativo ? (
-                      <button
-                        type="button"
-                        className="b1-fr-chip__x"
-                        aria-label={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo: f.rotulo })}
-                        onClick={() => limparFiltroDaTela(f)}
-                      >
-                        <X size={13} aria-hidden />
-                      </button>
-                    ) : null}
-                  </span>
-                );
-              })}
+            {chipsNoCelular(daTela.filter((f) => !f.depois))}
             {[...naFaixa]
               .sort((a, b) => Number(infoDoFiltro(b).ativo) - Number(infoDoFiltro(a).ativo))
               .map((id) => {
@@ -1475,6 +1480,7 @@ export default function FiltrosRapidos({
                   </span>
                 );
               })}
+            {chipsNoCelular(daTela.filter((f) => f.depois))}
           </div>
         </div>
       ) : (
@@ -1583,8 +1589,9 @@ export default function FiltrosRapidos({
               </JanelaDaFaixa>
             </span>
             <span className="b1-fr__sep" aria-hidden="true" />
-            {daTela.map(chipDaTela)}
+            {daTela.filter((f) => !f.depois).map(chipDaTela)}
             {naFaixa.map(chipDoFiltro)}
+            {daTela.filter((f) => f.depois).map(chipDaTela)}
           </div>
           <button
             type="button"

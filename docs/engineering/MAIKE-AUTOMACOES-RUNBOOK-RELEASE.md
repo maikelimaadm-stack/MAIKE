@@ -1,6 +1,6 @@
 # MAIKE — Automações com condição e definições: runbook de release (D-PROD-731 e D-PROD-740)
 
-> **Estado: `SCHEMA_APPLIED_PROD: NÃO`.** Só com a liberação escrita do proprietário.
+> **Estado: `SCHEMA_APPLIED_PROD: SIM`** (2026-12-22, com a liberação do proprietário). O §3 não se aplica outra vez: a guarda recusa.
 
 Molde: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md) (D-PROD-730).
 
@@ -487,3 +487,4 @@ O registro em `_prisma_migrations` fica, e uma migração nova formaliza a volta
 | Data | O quê |
 |---|---|
 | 2026-12-22 | Preparada e ensaiada só em PostgreSQL 16 local. Nada aplicado em produção |
+| 2026-12-22 | Aplicada em produção pelo §3, com o proprietário no app. Conferida: 128 concluídas, 0 com falha, checksum igual, 6 tabelas vazias, `Automacao` e `AvisoInterno` seguem com 0 linhas. O catálogo inteiro (138 tabelas; colunas, regras, índices e políticas) igual ao de um banco local com as 128 migrações |
