@@ -22,6 +22,7 @@ import {
   passagensDosTrechos,
   validarLeitura,
 } from "@/domain/suplementacao/leituraComoAjuste";
+import { diaEMesNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 const OPCOES_COCHO_PRECISA = COCHO_PRECISA.map((v) => ({ value: v, label: ROTULO_COCHO_PRECISA[v] }));
 
@@ -34,9 +35,9 @@ const numeroOuNulo = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 /** "273,6" (1 casa). @param {number} kg */
-const kg1 = (kg) => kg.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kg1 = (kg) => numeroNaTela(kg, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** 'AAAA-MM-DD' → 'DD/MM'. @param {string} dia */
-const diaMes = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+const diaMes = (dia) => diaEMesNaTela(dia.slice(8, 10), dia.slice(5, 7));
 
 /**
  * @typedef {{ baseKg: number, inicio: string, saldoPonto: { dia: string, kg: number } | null, passagens: any[] }} CicloDaLeitura

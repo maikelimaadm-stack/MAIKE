@@ -52,6 +52,7 @@ import "@/styles/mk-dp-cocho.css";
 import "@/styles/mk-dp-historico.css";
 // v13 (redesenho aprovado pelo dono): grades em colunas, barras e réguas; carregado por último.
 import "@/styles/mk-dp-cocho-v13.css";
+import { dinheiroNaTela, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
 
 const FILTROS_COCHO = [
   { valor: "todos", rotulo: "Todos os registros" },
@@ -78,15 +79,15 @@ const FILTROS_COCHO = [
 const ROTULO_RESTANTE_CICLO = "Restante do ciclo (estimado)";
 
 /** Dias com até 1 casa ("4", "2,3"); o SSOT não arredonda. @param {number} dias */
-const formatarDias = (dias) => dias.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const formatarDias = (dias) => numeroNaTela(dias, { maximumFractionDigits: 1 });
 
 /** Número pt-BR com casas fixas, ou null. @param {unknown} v @param {number} casas */
 const numero = (v, casas) =>
-  typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }) : null;
+  typeof v === "number" && Number.isFinite(v) ? numeroNaTela(v, { minimumFractionDigits: casas, maximumFractionDigits: casas }) : null;
 
 /** "R$ 1.080,00", ou null. @param {unknown} v */
 const reais = (v) =>
-  typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }) : null;
+  typeof v === "number" && Number.isFinite(v) ? dinheiroNaTela(v) : null;
 
 /** Dia da leitura ou do lançamento em dd/mm/aaaa. @param {unknown} data */
 const diaBR = (data) => formatarDia(String(data ?? "").slice(0, 10));
@@ -507,7 +508,7 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
                           valor={
                             <span className="mk-dp-c13-qtd">
                               <b>{formatarKgNivel(item.kg)}</b>
-                              <small>{`${item.sacos.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} sacos`}</small>
+                              <small>{`${numeroNaTela(item.sacos, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} sacos`}</small>
                             </span>
                           }
                         />
@@ -939,7 +940,7 @@ function CartaoPeriodoFechado({ evento, resumo }) {
           sub={resumo.peso_medio_periodo_aproximado ? <span className="mk-dp-cocho__atencao">{`aproximado${motivoPeso ? `: ${motivoPeso}` : ""}`}</span> : null}
           data-testid="peso-medio-periodo" /> :
         null}
-        <Celula rotulo="Custo por cab/dia (R$)" valor={numero(resumo.custo_cab_dia, 2) ?? "Sem custo"} />
+        <Celula rotulo={`Custo por cab/dia (${simboloDaEmpresa()})`} valor={numero(resumo.custo_cab_dia, 2) ?? "Sem custo"} />
         <Celula rotulo="Custo do período" valor={custoPeriodo ?? "Sem custo"} />
         {custoPeriodo && custoKg ? <Celula rotulo="Custo por kg" valor={`${custoKg}/kg`} /> : null}
         {sobraHerdada ?

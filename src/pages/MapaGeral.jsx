@@ -81,6 +81,7 @@ import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
 const MapaGoogleNativo = componenteSobDemanda(() => import("@/components/mapa/MapaGoogleNativo.jsx"));
@@ -1924,9 +1925,9 @@ export default function MapaGeral({ ativo = true } = {}) {
       const info = uaPorAreaMap[area.id];
       if (!info || info.ua === 0) return null;
       const ha = getAreaEfetiva(area); // Usa área efetiva!
-      const uaStr = info.ua.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const uaStr = numeroNaTela(info.ua, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
       if (ha > 0) {
-        const uaHa = (info.ua / ha).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const uaHa = numeroNaTela(info.ua / ha, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         return `${uaStr} UA (${uaHa}/ha)`;
       }
       return `${uaStr} UA`;
@@ -2248,12 +2249,12 @@ export default function MapaGeral({ ativo = true } = {}) {
             onClick={() => {setTarefasContext({});setFormularioTarefa(null);setAnimTelaTarefa(null);setShowTarefas(true);}}
             onKeyDown={(/** @type {React.KeyboardEvent} */ e) => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();setTarefasContext({});setFormularioTarefa(null);setAnimTelaTarefa(null);setShowTarefas(true);}}}>
             <div className="mk-mapa-resumo__item">
-              <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{tarefasMapaFiltradas.length.toLocaleString('pt-BR')}</span>
+              <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numeroNaTela(tarefasMapaFiltradas.length)}</span>
               <span className="mk-mapa-resumo__rot">{tarefasMapaFiltradas.length === 1 ? 'tarefa aberta' : 'tarefas abertas'}</span>
             </div>
             {tarefasAtrasadasNoMapa > 0 &&
             <div className="mk-mapa-resumo__item">
-                <span className="mk-mapa-resumo__num" style={{ color: 'var(--ds-erro)' }}>{tarefasAtrasadasNoMapa.toLocaleString('pt-BR')}</span>
+                <span className="mk-mapa-resumo__num" style={{ color: 'var(--ds-erro)' }}>{numeroNaTela(tarefasAtrasadasNoMapa)}</span>
                 <span className="mk-mapa-resumo__rot">{tarefasAtrasadasNoMapa === 1 ? 'atrasada' : 'atrasadas'}</span>
               </div>
             }
@@ -2273,18 +2274,18 @@ export default function MapaGeral({ ativo = true } = {}) {
         // D-PROD-642: aba Áreas — "48 áreas · 3.250 ha · 32 ocupadas · 16 livres" (das áreas que o filtro deixa).
         <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo das áreas" data-mk-resumo-areas="">
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{resumoDasAreas.total.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numeroNaTela(resumoDasAreas.total)}</span>
             <span className="mk-mapa-resumo__rot">{resumoDasAreas.total === 1 ? 'área' : 'áreas'}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDasAreas.hectares.toLocaleString('pt-BR')}<small> ha</small></span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDasAreas.hectares)}<small> ha</small></span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDasAreas.ocupadas.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDasAreas.ocupadas)}</span>
             <span className="mk-mapa-resumo__rot">{resumoDasAreas.ocupadas === 1 ? 'ocupada' : 'ocupadas'}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDasAreas.livres.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDasAreas.livres)}</span>
             <span className="mk-mapa-resumo__rot">{resumoDasAreas.livres === 1 ? 'livre' : 'livres'}</span>
           </div>
         </div> :
@@ -2292,15 +2293,15 @@ export default function MapaGeral({ ativo = true } = {}) {
         // D-PROD-642: aba Pontos — os cochos, depósitos e pontos de referência que o mapa mostra (não o rebanho).
         <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo dos pontos" data-mk-resumo-pontos="">
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{resumoDosPontos.cochos.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numeroNaTela(resumoDosPontos.cochos)}</span>
             <span className="mk-mapa-resumo__rot">{resumoDosPontos.cochos === 1 ? 'cocho' : 'cochos'}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDosPontos.depositos.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDosPontos.depositos)}</span>
             <span className="mk-mapa-resumo__rot">{resumoDosPontos.depositos === 1 ? 'depósito' : 'depósitos'}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDosPontos.referencia.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDosPontos.referencia)}</span>
             <span className="mk-mapa-resumo__rot">{resumoDosPontos.referencia === 1 ? 'ponto' : 'pontos'}</span>
           </div>
         </div> :
@@ -2316,16 +2317,16 @@ export default function MapaGeral({ ativo = true } = {}) {
           {/* D-PROD-285: uma linha só — "1.319 animais · 250 kg · 12 ocupadas" (milhar pt-BR); D-PROD-642: as áreas
               contadas são as ocupadas pelos lotes do filtro. */}
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde" data-valor={totalCabecas}>{totalCabecas.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde" data-valor={totalCabecas}>{numeroNaTela(totalCabecas)}</span>
             <span className="mk-mapa-resumo__rot">animais</span>
           </div>
           {pesoMedioGeral > 0 &&
           <div className="mk-mapa-resumo__item" title="Peso médio">
-              <span className="mk-mapa-resumo__num">{pesoMedioGeral.toLocaleString('pt-BR')}<small> kg</small></span>
+              <span className="mk-mapa-resumo__num">{numeroNaTela(pesoMedioGeral)}<small> kg</small></span>
             </div>
           }
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{areasOcupadas.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(areasOcupadas)}</span>
             <span className="mk-mapa-resumo__rot">{areasOcupadas === 1 ? 'área ocupada' : 'áreas ocupadas'}</span>
           </div>
           {mapaGeralPermissions.visualizar_lotes &&

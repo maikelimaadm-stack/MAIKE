@@ -1,4 +1,5 @@
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { dataNaTela, dataPorExtenso, diaEMesNaTela } from "@/lib/regional/formato";
 
 /**
  * Animal-dia da linha: cabeças × dias do período; a linha de um ciclo com passagens (D-PROD-440, `passagem_chave`)
@@ -79,17 +80,17 @@ export function diaDoLancamento(valor) {
 /** "dd/mm" do dia do lançamento, sem fuso. @param {unknown} valor */
 export function rotuloDiaMes(valor) {
   const dia = diaDoLancamento(valor);
-  if (!dia) return new Date(String(valor)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  if (!dia) return dataNaTela(new Date(String(valor)), { day: "2-digit", month: "2-digit" });
   const [, mes, d] = dia.split("-");
-  return `${d}/${mes}`;
+  return diaEMesNaTela(d, mes);
 }
 
 /** Mês curto do lançamento ("dez. de 26"), sem fuso. @param {unknown} valor */
 export function rotuloMesAno(valor) {
   const dia = diaDoLancamento(valor);
-  if (!dia) return new Date(String(valor)).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
+  if (!dia) return dataPorExtenso(new Date(String(valor)), { month: "short", year: "2-digit" });
   const [ano, mes] = dia.split("-").map(Number);
-  return new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(ano, mes - 1, 1)));
+  return dataPorExtenso(new Date(Date.UTC(ano, mes - 1, 1)), { month: "short", year: "2-digit", timeZone: "UTC" });
 }
 
 /**

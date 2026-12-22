@@ -31,6 +31,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { listarCulturas } from "@/services/culturaCadastroService";
 import { culturasParaArea, rotuloCultura } from "@/domain/areas/culturaDaArea";
 import { ALTURA_MAXIMA_CM, DIAS_DESCANSO_MAXIMO, formatarAlturaCm, lerAlturaCm, lerDiasDescanso } from "@/domain/pastagem/parametrosManejo";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 // Listas e regras compartilhadas com a importação por arquivo (D-PROD-90).
 const CORES_DISPONIVEIS = CORES_CADASTRO;
@@ -47,7 +48,7 @@ const formatHa = (val, maxCasas = 2) => {
   if (!val && val !== 0) return '';
   const num = typeof val === 'number' ? val : lerHectares(val);
   if (typeof num !== 'number' || Number.isNaN(num)) return String(val);
-  return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: maxCasas });
+  return numeroNaTela(num, { minimumFractionDigits: 2, maximumFractionDigits: maxCasas });
 };
 
 /**

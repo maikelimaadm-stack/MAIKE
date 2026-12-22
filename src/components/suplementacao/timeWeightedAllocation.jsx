@@ -1,7 +1,7 @@
 import { safeDivide } from "../utils/pecuariaUtils";
+import { diasDeRelogio } from "@/lib/diaCivil";
 import { ratearCicloPelasPassagens } from "@/domain/suplementacao/saldoDoCocho";
 
-const DAY_MS = 86400000;
 
 const parseDateLocal = (value) => {
   if (!value) return null;
@@ -15,7 +15,7 @@ const parseDateLocal = (value) => {
   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
 };
 
-const diffDays = (start, end) => Math.max(0, Math.ceil((end - start) / DAY_MS));
+const diffDays = (start, end) => Math.max(0, Math.ceil(diasDeRelogio(start, end)));
 
 export function buildTimeWeightedLoteAllocations({
   lotes = [],

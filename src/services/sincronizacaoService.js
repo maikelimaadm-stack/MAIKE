@@ -36,6 +36,7 @@ import {
   tentarDeNovoNaFilaDeEntidades,
   excluirDaFilaDeEntidades,
 } from '@/lib/offline/offlineEntityRuntime';
+import { numeroNaTela } from '@/lib/regional/formato';
 
 /**
  * D-PROD-328 — a FILA ÚNICA. Antes, a janela "Sincronização" mostrava só a fila do motor (cochos, depósitos) e os
@@ -206,7 +207,7 @@ export const lerFilaDeEnvio = async () => {
       avisoAoExcluir: 'As fotos saem do celular e não vão para a tarefa.',
       detalhes: [
         { rotulo: 'Fotos', valor: String(lista.length) },
-        { rotulo: 'Tamanho', valor: `${kb.toLocaleString('pt-BR')} KB` },
+        { rotulo: 'Tamanho', valor: `${numeroNaTela(kb)} KB` },
       ],
       confirmando: false,
       progresso: {},

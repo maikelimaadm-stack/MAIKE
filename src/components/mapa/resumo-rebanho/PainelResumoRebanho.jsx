@@ -3,6 +3,7 @@ import { DlUiProvider, useDlUi, COR, CartaoDl, PilulaTitulo } from "@/components
 import { resumoDoRebanho, TODAS_FAZENDAS, DIAS_HORIZONTE } from "@/domain/rebanho/resumoDoRebanho";
 import { TEXTO_UA } from "@/domain/pastagem/unidadeAnimal";
 import "@/styles/mk-detalhes-lote.css";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /*
  * D-PROD-213 — Resumo do Rebanho (Mapa Geral). Casca IGUAL à do Detalhes do
@@ -22,7 +23,7 @@ const ABAS = [
 const num = (v, casas = 0) =>
   v === null || v === undefined || !Number.isFinite(v)
     ? "—"
-    : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+    : numeroNaTela(v, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 /** Rótulo eyebrow (o mesmo do NumerosDl). */
 const EYEBROW = /** @type {React.CSSProperties} */ ({

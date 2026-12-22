@@ -36,6 +36,7 @@ import useConversaAoVivo from '@/hooks/useConversaAoVivo';
 import useVozDoAssistente, { ehIOS, palavrasDe } from '@/hooks/useVozDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
+import { dataHoraNaTela } from '@/lib/regional/formato';
 
 /** Quantas falas anteriores vão como contexto (o servidor aceita até 10). */
 export const MAX_HISTORICO = 10;
@@ -82,7 +83,7 @@ export const comandoDeVoz = (frase) => {
 const quandoDoAviso = (iso) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return dataHoraNaTela(d, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 };
 const PERGUNTA_DOS_AVISOS = 'Me explique os avisos novos e o que eu devo fazer.';
 

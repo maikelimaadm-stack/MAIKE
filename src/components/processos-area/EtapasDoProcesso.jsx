@@ -17,6 +17,7 @@ import {
   textoDoAtraso,
   textoDoFeito,
 } from "@/components/processos-area/opcoesProcessoArea";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Botão pequeno do motor (`tb-btn`), 44px no toque. */
 const BOTAO_LINHA = `tb-btn tb-btn-sm ${BOTAO_TOQUE}`;
@@ -53,7 +54,7 @@ export const podeMudarProdutosPrevistos = (processo, etapa) =>
   etapa?.situacao !== ETAPA_PULADA;
 
 /** Número pt-BR com até 4 casas. @param {unknown} n */
-const numeroBr = (n) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "—");
+const numeroBr = (n) => (Number.isFinite(Number(n)) ? numeroNaTela(Number(n), { maximumFractionDigits: 4 }) : "—");
 
 /**
  * ATIVIDADES-E1: "UREIA 2 KG/ha · total 120 KG" — o total previsto é dose × área trabalhada (só leitura).
@@ -88,14 +89,14 @@ export function ResumoDoCusto({ custo }) {
       data-testid="processo-custo"
     >
       <span>
-        Custo <strong className="tabular-nums" data-testid="processo-custo-total">{formatarReais(custo.total) || "R$ 0,00"}</strong>
+        Custo <strong className="tabular-nums" data-testid="processo-custo-total">{formatarReais(custo.total) || formatarReais(0)}</strong>
       </span>
       <span className="tabular-nums" data-testid="processo-custo-por-ha">
         {custo.por_ha === null || custo.por_ha === undefined ? "— /ha" : `${formatarReais(custo.por_ha)}/ha`}
       </span>
       <span className="tabular-nums text-[var(--mg-text-2,#475569)]" data-testid="processo-custo-partes">
-        Produtos {formatarReais(custo.produtos) || "R$ 0,00"} · Máquinas {formatarReais(custo.maquinas) || "R$ 0,00"} · Mão de obra{" "}
-        {formatarReais(custo.mao_de_obra) || "R$ 0,00"}
+        Produtos {formatarReais(custo.produtos) || formatarReais(0)} · Máquinas {formatarReais(custo.maquinas) || formatarReais(0)} · Mão de obra{" "}
+        {formatarReais(custo.mao_de_obra) || formatarReais(0)}
       </span>
       {semCusto ? (
         <span className="text-[11px] text-[var(--ds-aviso-texto)]" data-testid="processo-custo-sem-custo">
@@ -209,7 +210,7 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
                   <span className="ds-linha__detalhe">Nenhum produto previsto</span>
                 ) : null}
                 {comCusto && apontamentos.length && etapa?.custo ? (
-                  <span className="ds-linha__detalhe tabular-nums">Custo da etapa: {formatarReais(etapa.custo.total) || "R$ 0,00"}</span>
+                  <span className="ds-linha__detalhe tabular-nums">Custo da etapa: {formatarReais(etapa.custo.total) || formatarReais(0)}</span>
                 ) : null}
               </span>
               <MenuDaLinha
@@ -389,7 +390,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                       ) : null}
                       {comCusto && apontamentos.length && etapa?.custo ? (
                         <span className="block text-[11px] normal-case tabular-nums text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-custo`}>
-                          Custo da etapa: {formatarReais(etapa.custo.total) || "R$ 0,00"}
+                          Custo da etapa: {formatarReais(etapa.custo.total) || formatarReais(0)}
                         </span>
                       ) : null}
                     </td>

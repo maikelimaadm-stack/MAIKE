@@ -173,7 +173,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
           </Campo>
         ) : null}
         <Campo rotulo="Registrado por">
-          {d.criado_por?.login ?? "—"} {d.created_date ? `em ${formatarInstante(d.created_date, "pt-BR", fuso)}` : ""}
+          {d.criado_por?.login ?? "—"} {d.created_date ? `em ${formatarInstante(d.created_date, undefined, fuso)}` : ""}
         </Campo>
       </dl>
 
@@ -213,7 +213,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
       {d.cancelamento ? (
         <div className="mt-3 min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-[12px]" data-testid="consulta-cancelamento">
           <p className="font-semibold">
-            Cancelado {d.cancelamento.cancelado_em ? `em ${formatarInstante(d.cancelamento.cancelado_em, "pt-BR", fuso)}` : ""}
+            Cancelado {d.cancelamento.cancelado_em ? `em ${formatarInstante(d.cancelamento.cancelado_em, undefined, fuso)}` : ""}
             {d.cancelamento.cancelado_por?.login ? ` por ${d.cancelamento.cancelado_por.login}` : ""}
           </p>
           <p className="break-words">Motivo: {d.cancelamento.motivo}</p>

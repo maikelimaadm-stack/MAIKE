@@ -13,6 +13,7 @@
  * Sem React, sem provider, sem `window`.
  */
 
+import { diasDeRelogio } from "@/lib/diaCivil";
 import { safeDivide } from "./pecuariaUtils";
 import { buildTimeWeightedLoteAllocations } from "../suplementacao/timeWeightedAllocation";
 import { calcularFechamentoConsumo, pesoMedioDoPeriodo, PATCH_REABERTURA_CONSUMO } from "@/domain/suplementacao/fechamentoConsumo";
@@ -50,7 +51,7 @@ export function calcularDiasPeriodo(dataInicio, dataFim) {
   const inicio = parseDateLocal(dataInicio);
   const fim = parseDateLocal(dataFim);
   if (!inicio || !fim) return 0;
-  return Math.max(1, Math.ceil((fim - inicio) / 86400000));
+  return Math.max(1, Math.ceil(diasDeRelogio(inicio, fim)));
 }
 
 /**

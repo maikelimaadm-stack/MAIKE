@@ -12,6 +12,7 @@ import {
   rotuloFaixaIdade,
   sexoOficial,
 } from "@/domain/lotes/categoriaOficialDerivada";
+import { decimalNoCampo } from "@/lib/regional/formato";
 
 export const FORMULARIO_CATEGORIA_MANEJO_ID = "formulario-categoria-manejo-base1";
 
@@ -127,7 +128,7 @@ export function buildFormInitialFromRecord(editando) {
     idade_minima_meses: editando.idade_minima_meses ?? "",
     idade_maxima_meses: editando.idade_maxima_meses ?? "",
     curva_ganho_id: editando.curva_ganho_id ?? "",
-    peso_objetivo_kg: editando.peso_objetivo_kg === null || editando.peso_objetivo_kg === undefined ? "" : String(editando.peso_objetivo_kg).replace(".", ","),
+    peso_objetivo_kg: editando.peso_objetivo_kg === null || editando.peso_objetivo_kg === undefined ? "" : decimalNoCampo(editando.peso_objetivo_kg),
     faixa_idade_alterada: false,
   };
 }

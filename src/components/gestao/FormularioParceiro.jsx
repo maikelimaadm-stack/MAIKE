@@ -11,6 +11,7 @@ import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
 import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
 import { UFS } from "@/lib/patrimonioDominio";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 export const FORMULARIO_PARCEIRO_ID = "formulario-parceiro-base1";
 
@@ -19,7 +20,7 @@ const TIPOS_PESSOA = [
   { value: "Jurídica", label: "Pessoa jurídica" },
 ];
 
-const LOCALE = "pt-BR";
+const LOCALE = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 
 /** As UFs como opções do Estado; um valor gravado fora da lista (cadastro antigo) entra no fim para não sumir. @param {string} atual */
 const opcoesUf = (atual) => {
@@ -215,7 +216,7 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
           />
           <CampoTexto label="Cargo" span={8} value={form.funcionario_cargo} onChange={(v) => set("funcionario_cargo", v)} readOnly={readOnly} maxLength={120} placeholder="Ex.: Tratorista" />
           <CampoNumero
-            label="Custo por hora (R$)"
+            label={`Custo por hora (${simboloDaEmpresa()})`}
             value={form.funcionario_custo_hora}
             onChange={(v) => set("funcionario_custo_hora", v)}
             locale={LOCALE}
@@ -226,7 +227,7 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
             testId="parceiro-funcionario-custo-hora"
           />
           <CampoNumero
-            label="Custo por diária (R$)"
+            label={`Custo por diária (${simboloDaEmpresa()})`}
             value={form.funcionario_custo_diaria}
             onChange={(v) => set("funcionario_custo_diaria", v)}
             locale={LOCALE}

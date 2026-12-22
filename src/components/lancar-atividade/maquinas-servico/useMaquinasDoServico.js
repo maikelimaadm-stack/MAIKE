@@ -18,6 +18,7 @@ import {
 import { alterarNoAparelho, avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 import { TIPO_DIARIO_MAQUINA } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { MENSAGEM_DO_REGISTRO } from "./regrasDoServico";
+import { digitadoComVirgula } from "@/lib/regional/formato";
 
 /** A lista de uma resposta (a lista, ou `{ itens }` / `{ items }`). @param {any} resposta @returns {any[]} */
 export const comoLista = (resposta) => {
@@ -33,7 +34,7 @@ const comAChegada = (p, chegada) => ({
   corpo: {
     ...p.corpo,
     ...(chegada.horaFim ? { hora_fim: String(chegada.horaFim) } : {}),
-    ...(chegada.leituraFim ? { horimetro_final: String(chegada.leituraFim).replace(/\./g, "").replace(",", ".") } : {}),
+    ...(chegada.leituraFim ? { horimetro_final: digitadoComVirgula(String(chegada.leituraFim)).replace(/\./g, "").replace(",", ".") } : {}),
     ...(chegada.confirmarSalto ? { confirmar_salto: true } : {}),
   },
 });

@@ -7,6 +7,7 @@
  * - Agrupamento de lotes por categoria
  * - Parsing de marcações em observações
  */
+import { dataNaTela, digitadoComVirgula, juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 // ============================================
 // FORMATAÇÃO
@@ -15,9 +16,9 @@
 export function formatDecimal(value, digits = 2, keepIntegers = false) {
   const number = Number(value || 0);
   if (keepIntegers && Number.isInteger(number)) {
-    return number.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+    return numeroNaTela(number, { maximumFractionDigits: 0 });
   }
-  return number.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return numeroNaTela(number, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function formatKg(value, digits = 2) {
@@ -29,8 +30,8 @@ export function formatDateBR(value, options = {}) {
   const raw = String(value);
   const datePart = raw.includes("T") ? raw.split("T")[0] : raw;
   const [year, month, day] = datePart.split("-");
-  if (year && month && day) return `${day}/${month}/${year}`;
-  return new Date(value).toLocaleDateString("pt-BR", options);
+  if (year && month && day) return juntarData(day, month, year);
+  return dataNaTela(new Date(value), options);
 }
 
 export function getTodayLocalDate() {
@@ -163,7 +164,7 @@ export function getSexoAnteriorFromObs(observacoes) {
  */
 export function parseNumber(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-  const texto = String(value ?? "").trim();
+  const texto = digitadoComVirgula(String(value ?? "").trim());
   if (!texto) return 0;
   const normalizado = texto.includes(",") ? texto.replace(/\./g, "").replace(",", ".") : texto;
   const n = Number(normalizado);

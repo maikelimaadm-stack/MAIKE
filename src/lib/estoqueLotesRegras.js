@@ -6,9 +6,10 @@
 // Só imports relativos e sem efeitos de tela: as regras de abastecimento e de atividade (que o backend também carrega,
 // nos testes de contrato da tela) importam este módulo direto pelo Node, sem o alias `@/`.
 import { dividirArredondar, lerNumeroLocal, multiplicarArredondar } from './dinheiroDecimal.js';
+import { diaEMesNaTela, juntarData, sinalDecimal } from './regional/formato.js';
 
 /** Locale e limites das quantidades de lote: os mesmos da Entrada (`estoqueEntradasRegras`: pt-BR, 10 inteiros e 4 casas). */
-const LOCALE_ENTRADA = 'pt-BR';
+const LOCALE_ENTRADA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 
 /**
@@ -21,10 +22,10 @@ const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
  */
 export const textoDaQuantidadeDoLote = (digitado) => {
   const limpo = String(digitado ?? '').replace(/[^0-9.,]/g, '');
-  if (limpo.includes(',')) return limpo.replace(/\./g, '');
-  const pontos = (limpo.match(/\./g) ?? []).length;
-  if (pontos === 1) return limpo.replace('.', ',');
-  return limpo.replace(/\./g, '');
+  const decimal = sinalDecimal();
+  const milhar = decimal === ',' ? '.' : ',';
+  const pedacos = limpo.split(milhar);
+  return pedacos.length === 2 && !limpo.includes(decimal) ? pedacos.join(decimal) : pedacos.join('');
 };
 
 /** Dias de antecedência do aviso "vence em N dias" (o mesmo do servidor). */
@@ -37,7 +38,7 @@ const num = (/** @type {unknown} */ v) => {
 const q4 = (/** @type {number} */ n) => Math.round(n * 10000) / 10000;
 
 /** AAAA-MM-DD → dd/mm. @param {string|null|undefined} dia */
-export const diaMes = (dia) => (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : '');
+export const diaMes = (dia) => (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? diaEMesNaTela(dia.slice(8, 10), dia.slice(5, 7)) : '');
 
 /** Texto do aviso do lote (vencido ou vencendo em até 30 dias); vazio sem aviso. @param {any} lote */
 export const avisoDoLote = (lote) => {
@@ -206,7 +207,7 @@ export const lotesDaConfirmacao = (direcao, efeitos, estado) => {
 export const ESCOLHA_LOTE_INICIAL = Object.freeze({ lotes: null, confirmaVencido: false, loteVencido: false, erroLote: '' });
 
 /** AAAA-MM-DD → dd/mm/aaaa. @param {string|null|undefined} dia */
-const diaMesAno = (dia) => (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : '');
+const diaMesAno = (dia) => (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4)) : '');
 
 /**
  * Texto do alerta quando a resposta de uma saída traz `avisos: [{ tipo: 'lote_vencido', lote, validade }]` (o

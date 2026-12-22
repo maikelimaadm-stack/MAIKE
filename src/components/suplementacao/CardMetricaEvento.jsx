@@ -8,9 +8,10 @@ import { baseDoCicloDoEvento } from "@/domain/suplementacao/nivelSuplementacao";
 import { resumoDoFechamento } from "@/domain/suplementacao/fechamentoConsumo";
 import { ResumoFechamentoConsumo } from "./FarolConsumo";
 import { LinhaHistorico } from "@/components/lotes/CartaoHistorico";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Dias com até 1 casa ("4", "6,7"). @param {number} dias */
-const formatarDias = (dias) => dias.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const formatarDias = (dias) => numeroNaTela(dias, { maximumFractionDigits: 1 });
 
 /**
  * @typedef {{ chave: string, rotulo: string, valor: string, desvio?: { real: number, esperado: number } | null }} CelulaMetrica
@@ -119,13 +120,13 @@ export function metricasDoEvento({
   /** @param {number} v */
   const fmtNum3 = (v) =>
   v > 0 ?
-  v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " kg" :
+  numeroNaTela(v, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " kg" :
   "-";
 
   /** @param {number|null} v */
   const fmtSacos = (v) =>
   v != null && v > 0 ?
-  v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) :
+  numeroNaTela(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) :
   "-";
 
   /** @type {SecaoMetrica[]} */
@@ -152,7 +153,7 @@ export function metricasDoEvento({
       {
         chave: "desvio",
         rotulo: "Desvio",
-        valor: desvioKg != null ? `${desvioKg > 0 ? "+" : ""}${desvioKg.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg` : "-",
+        valor: desvioKg != null ? `${desvioKg > 0 ? "+" : ""}${numeroNaTela(desvioKg, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg` : "-",
         desvio: desvioKg != null ? { real: consumoCabDiaReal, esperado: consumoEsperadoCabDia } : null,
       },
     ] });

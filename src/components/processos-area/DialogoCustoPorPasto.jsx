@@ -2,6 +2,7 @@ import React from "react";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { useCelular } from "@/components/common/MobileSheet";
 import { custoPorPasto, formatarHectares, formatarReais } from "@/components/processos-area/opcoesProcessoArea";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 /**
  * ATIVIDADES-F1 — o custo por pasto: a soma dos processos de cada área (todos, inclusive concluídos e cancelados), com
@@ -69,7 +70,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
                 <th className="py-1 pr-2 text-right">Máquinas</th>
                 <th className="py-1 pr-2 text-right">Mão de obra</th>
                 <th className="py-1 pr-2 text-right">Total</th>
-                <th className="py-1 text-right">R$/ha</th>
+                <th className="py-1 text-right">{simboloDaEmpresa()}/ha</th>
               </tr>
             </thead>
             <tbody>

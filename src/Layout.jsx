@@ -67,6 +67,7 @@ import MenuDaContaSuspenso from "@/components/navigation/MenuDaContaSuspenso";
 import { esquecerLeiturasDaEmpresa, planoDaTrocaDeEmpresa, avisoDeTrocaEmOutraAba } from "@/lib/empresa/trocarEmpresa";
 import ErroDaTela from "@/components/common/ErroDaTela";
 import { idiomaAtual } from "@/lib/i18n";
+import { usarFormatoDaEmpresa } from "@/lib/regional/formato";
 
 const PRIMARY_PAGE = "MapaGeral";
 
@@ -261,6 +262,12 @@ function LayoutShell({ children, currentPageName }) {
     if (!empresaSelecionada || !empresas.length) return null;
     return empresas.find((e) => e.id === empresaSelecionada) || null;
   }, [empresaSelecionada, empresas]);
+
+  // D-PROD-711: a moeda e o formato de números e datas são da empresa aberta. Sem a lista na mão (carregando ou sem
+  // internet) ou com uma cópia antiga, sem o campo, vale o último formato guardado no aparelho.
+  useEffect(() => {
+    if (empresaAtual && "formato_regional" in empresaAtual) usarFormatoDaEmpresa(empresaAtual.formato_regional);
+  }, [empresaAtual]);
 
   // Selecionar a empresa quando não há nenhuma guardada, e trocar a guardada que sumiu da lista (excluída, ou o
   // clienteId gravado quando a lista veio vazia ou falhou), D-PROD-539. A troca só com a lista lida do servidor agora:

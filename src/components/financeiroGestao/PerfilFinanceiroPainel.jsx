@@ -3,6 +3,7 @@ import { Check, Loader2, X } from "lucide-react";
 import { B1CartaoCampos, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { AvisoGestao, CampoSelect, SecaoForm } from "@/components/gestao/GestaoFormParts";
 import { formatarMoeda } from "@/lib/dinheiroDecimal";
+import { sugestaoDoPais } from "@/lib/regional/paises";
 import { PERFIL_PADRAO, ROTULO_LOCALE, ROTULO_PAIS } from "@/services/operacaoFinanceiraService";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
@@ -67,7 +68,15 @@ export default function PerfilFinanceiroPainel({ catalogo, perfilAtual = null, p
             label="País"
             span={4}
             value={pais}
-            onChange={setPais}
+            onChange={(/** @type {string} */ p) => {
+              setPais(p);
+              // D-PROD-711: na primeira configuração o país sugere a moeda e o formato; os dois continuam livres.
+              const sugestao = novo ? sugestaoDoPais(p) : null;
+              if (sugestao) {
+                setMoeda(sugestao.moeda);
+                setLocale(sugestao.locale);
+              }
+            }}
             options={catalogo.paises.map((p) => ({ value: p, label: ROTULO_PAIS[/** @type {keyof typeof ROTULO_PAIS} */ (p)] ?? p }))}
           />
           <CampoSelect

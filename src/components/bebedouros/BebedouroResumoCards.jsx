@@ -1,5 +1,6 @@
 import React from "react";
 import { Droplets, AlertTriangle, Wrench, DollarSign } from "lucide-react";
+import { casasDaEmpresa, comSimbolo, numeroNaTela } from "@/lib/regional/formato";
 
 function CardMini({ label, value, IconComponent, color = "text-[color:var(--ds-texto)]" }) {
   return (
@@ -26,7 +27,7 @@ export default function BebedouroResumoCards({ bebedouros = [], historico = [], 
       <CardMini label="Ativos" value={ativos} IconComponent={Droplets} color="text-[color:var(--ds-acento-texto)]" />
       <CardMini label="Manutenção" value={manutencao} IconComponent={Wrench} color="text-[color:var(--ds-aviso-texto)]" />
       <CardMini label="Alertas" value={alertas.length} IconComponent={AlertTriangle} color="text-[color:var(--ds-erro)]" />
-      <CardMini label="Custos acumulados" value={`R$ ${custo.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`} IconComponent={DollarSign} color="text-[color:var(--ds-texto)]" />
+      <CardMini label="Custos acumulados" value={comSimbolo(numeroNaTela(custo, { minimumFractionDigits: casasDaEmpresa() }))} IconComponent={DollarSign} color="text-[color:var(--ds-texto)]" />
     </div>
   );
 }

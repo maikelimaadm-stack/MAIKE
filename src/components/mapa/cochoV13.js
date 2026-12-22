@@ -1,3 +1,5 @@
+import { diaEMesNaTela, numeroNaTela } from "../../lib/regional/formato.js";
+
 /*
  * Detalhe do COCHO v13 — contas puras das barras e réguas novas (só desenho; os números
  * continuam vindo do SSOT `calcularNivelCocho` e do cadastro do ponto). Testáveis sem tela.
@@ -7,7 +9,7 @@
 const positivo = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : typeof v === "string" && Number(v) > 0 ? Number(v) : null);
 
 /** kg/cab/dia com 3 casas ("0,075"). @param {number} v */
-const kg3 = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const kg3 = (v) => numeroNaTela(v, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 /** Dia (UTC) de "AAAA-MM-DD", ou null. @param {unknown} iso */
 const diaUTC = (iso) => {
@@ -18,7 +20,7 @@ const diaUTC = (iso) => {
 /** "dd/mm" de "AAAA-MM-DD". @param {unknown} iso */
 const ddmm = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ""));
-  return m ? `${m[3]}/${m[2]}` : "";
+  return m ? diaEMesNaTela(m[3], m[2]) : "";
 };
 
 /**

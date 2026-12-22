@@ -16395,4 +16395,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `valoresNaTelaD721` e `menusDoSistemaNoIpadD722`.
 
+## D-PROD-711 — Moedas, números, datas e medidas numa camada só (Internacionalização, PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (cliente e servidor), sem migração e sem CSS · **Base:** D-PROD-155, D-PROD-371, D-PROD-465, D-PROD-567, D-PROD-710
+
+- **Contexto:** só a tela de Lançamentos financeiros lia a moeda da empresa. As outras 35 escreviam `R$` e o formato brasileiro à mão, inclusive sobre valores de uma empresa em outra moeda: o número certo com o símbolo errado. Diagnóstico no [`I18N.md`](./I18N.md); relatório: [`MAIKE-I18N-02-FORMATOS-D711-REPORT.md`](./MAIKE-I18N-02-FORMATOS-D711-REPORT.md).
+- **Decisão:** (1) `src/lib/regional/formato.js` guarda o formato da **empresa aberta** e é por onde passam número, dinheiro, data e hora calculados; `dinheiroDecimal.js` e `diaCivil.js` seguem donos do valor exato e do dia civil, e sem `locale`, `moeda` ou `casas` usam o da empresa; (2) `GET /empresas` devolve `formato_regional` (`{ pais, moeda, locale }` ou `null`) para todo usuário, porque a rota do perfil é só de quem vê o financeiro; (3) sem perfil valem o Real e o formato brasileiro, com a **mesma saída de antes**; perfil incompleto vira o padrão inteiro, nunca metade; (4) o último formato diferente do padrão fica no aparelho (`mk-formato-empresa`) para abrir certo sem internet; (5) trocar para uma empresa de outro formato redesenha a árvore (`RaizDoIdioma`), entre empresas do mesmo formato nada se redesenha; (6) o que se digita segue o formato da empresa (`digitadoComVirgula`, `soDecimal`, campo de data); no Brasil os leitores não mudam; (7) palavras do calendário são do idioma da pessoa, a ordem da data e o primeiro dia da semana são do país da empresa; (8) o idioma nunca muda um número.
+- **Catálogo:** entram BOB, MXN, CAD e AUD, e Bolívia, México, Canadá e Austrália, com nome do documento, divisão, código postal, telefone e fusos. Nenhuma regra fiscal estrangeira: os nomes são só rótulo.
+- **Medidas:** `src/lib/regional/medidas.js` converte área, peso, volume, distância, velocidade, produtividade e temperatura com fator exato. O gravado continua métrico. Não existe litro ↔ quilo nem peso de saca (são do produto), e a UA continua 450 kg. As telas ainda mostram métrico: a troca vai com a tradução dos rótulos (D-PROD-712), para não mostrar acre onde se digita hectare.
+- **Correções junto:** dias contados errado na mudança de horário (bebedouro, período do cocho e rateio por lote: 13 ou 15 no lugar de 14; o Brasil não muda); compra de gado e conta a pagar em moeda sem centavo ou com três casas (`casas_moeda`); o MAK IA dizia "arroba = 15 kg" e as telas usam 30 kg de peso vivo.
+- **Fora:** as telas de compra e de estoque com `R$` escrito no JSX (esperam a frente Visual); mensagens do servidor e cartões do MAK IA, ainda em Real; migrações (documento do parceiro, placa por país, custo de máquina com três casas). Os custos que o Brasil mostra com duas casas continuam com duas.
+- **Travas:** os tetos de `gate:formatos-regionais` caem de 313, 87, 20 e 206 para 102, 29, 18 e 6.
+- **Alternativa recusada:** guardar a moeda em cada lote e movimento. A moeda não muda depois do primeiro lançamento (D-PROD-155), então a da empresa já diz a do valor.
+- **R14/R15/R16:** igual no site, Android e iPhone, com o seletor de data do iPhone na mesma ordem. Nenhuma peça nova. No iPhone, só com build novo.
+- **Reversão:** reverter o commit. Nada gravado muda; a chave no aparelho fica sem uso.
+- **Testes:** smoke `regionalD711` (novo) e backend `regionalD711` (novo): Brasil comparado com a conta antiga, e uma fazenda fictícia no Brasil, Paraguai, Argentina, Estados Unidos e Austrália.
+
 <!-- Próxima decisão: D-PROD-657 -->

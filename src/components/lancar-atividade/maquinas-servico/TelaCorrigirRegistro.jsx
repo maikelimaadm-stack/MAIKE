@@ -7,6 +7,7 @@ import { CampoNumero, LinhaDaChave } from "@/components/lancar-atividade/TelasDo
 import { CampoTexto, rodapeDeGravar } from "./pecas";
 import { ehDosInsumos, motivoDeEnvio, motivoSemMarca } from "@/domain/atividades/tipoDoRegistroDaMaquina";
 import { TEXTO_SEM_FUNCIONARIO, TIPOS_DE_MANUTENCAO, TITULO_DO_REGISTRO, numeroDe, textosDoMedidorDaMaquina, tipoDoRegistro } from "./regrasDoServico";
+import { decimalNoCampo, digitadoComVirgula, simboloDaEmpresa } from "@/lib/regional/formato";
 
 /**
  * @typedef {{ campo: string, rotulo: string, tipo: "numero" | "texto" | "hora" | "pessoa" | "implemento" | "tipoManutencao" }} CampoDaCorrecao
@@ -17,7 +18,7 @@ const TEXTOS_EM_MAIUSCULAS = new Set(["motivo", "descricao", "motivo_parada", "m
 
 /** "1.250,5" → "1250.5" (o decimal do servidor); vazio → `null`. @param {string} texto */
 const decimal = (texto) => {
-  const t = String(texto ?? "").trim();
+  const t = digitadoComVirgula(String(texto ?? "").trim());
   if (!t) return null;
   return t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
 };
@@ -25,7 +26,7 @@ const decimal = (texto) => {
 /** O decimal gravado ("1250.0000") no formato do campo ("1250"; "12,5"). @param {unknown} v */
 const noCampo = (v) => {
   const n = numeroDe(typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : v);
-  return n === null ? "" : String(n).replace(".", ",");
+  return n === null ? "" : decimalNoCampo(n);
 };
 
 /**
@@ -71,7 +72,7 @@ export const camposDaCorrecao = (tipo, medidor, temMedidor, registro) => {
         { campo: "descricao", rotulo: "O que foi feito", tipo: "texto" },
         { campo: "horas_parada", rotulo: "Horas parada", tipo: "numero" },
         // Sem "ver custos" o servidor não manda o custo: o campo fica fora (não se apaga o que não se vê).
-        ...(registro && "custo" in registro ? /** @type {CampoDaCorrecao[]} */ ([{ campo: "custo", rotulo: "Custo em R$", tipo: "numero" }]) : []),
+        ...(registro && "custo" in registro ? /** @type {CampoDaCorrecao[]} */ ([{ campo: "custo", rotulo: `Custo em ${simboloDaEmpresa()}`, tipo: "numero" }]) : []),
       ];
     case "calda":
       return [{ campo: "volume_l", rotulo: "Volume do tanque (L)", tipo: "numero" }];

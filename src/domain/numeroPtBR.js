@@ -7,6 +7,7 @@
  *
  * Módulo puro: sem React, sem provider, sem `window`.
  */
+import { digitadoComVirgula } from "../lib/regional/formato.js";
 
 /**
  * Converte texto em número, aceitando vírgula **ou** ponto como separador
@@ -21,7 +22,8 @@
  * - texto sem número → `null`, nunca `NaN`: `NaN` atravessa comparação e
  *   `JSON.stringify` sem reclamar e vira `null` no servidor de qualquer jeito,
  *   só que mais tarde e sem explicação;
- * - número já numérico passa direto.
+ * - número já numérico passa direto;
+ * - empresa com ponto decimal (D-PROD-711): `'1,234.5'` → `1234.5` e `'1,234'` → `1234`.
  *
  * @param {unknown} valor
  * @returns {number|null}
@@ -30,7 +32,7 @@ export const parseDecimalPtBR = (valor) => {
   if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null;
   if (valor === null || valor === undefined) return null;
 
-  const texto = String(valor).trim();
+  const texto = digitadoComVirgula(String(valor).trim());
   if (!texto) return null;
 
   const temVirgula = texto.includes(',');

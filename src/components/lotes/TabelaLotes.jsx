@@ -4,6 +4,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import campoEngine from "@/services/campoEngine";
 import { ehLoteDerivadoDeManejo, entradaHistoricaDoLote } from "@/domain/lotes/saldoLote";
+import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
 
 /** Nome das cores do identificador (as mesmas do formulário), para a amostra da coluna Cor. */
 const NOMES_DAS_CORES = Object.freeze({
@@ -76,7 +77,7 @@ const LISTAS_DO_ASSISTENTE = Object.freeze({
 });
 
 /** Número no formato que o filtro numérico da grade lê ("327,5"). @param {number} n */
-const numeroDaGrade = (n) => String(n).replace(".", ",");
+const numeroDaGrade = (n) => decimalNoCampo(n);
 
 /** @param {number|undefined} min @param {number|undefined} max */
 const faixaDaGrade = (min, max) => {
@@ -171,17 +172,14 @@ const formatTotalValue = (valor, coluna) => {
       tipo.includes("currency") ||
       ["peso", "valor", "valor_por_cabeca", "valor_frete"].includes(coluna.id));
 
-  return Number(valor).toLocaleString(
-    "pt-BR",
-    isDecimal
+  return numeroNaTela(Number(valor), isDecimal
       ? {
           minimumFractionDigits: decimalPlaces,
           maximumFractionDigits: decimalPlaces,
         }
       : {
           maximumFractionDigits: 0,
-        },
-  );
+        });
 };
 
 /**
@@ -305,7 +303,7 @@ export default function TabelaLotes({
         return ehLoteDerivadoDeManejo(lote) ? (
           <span title="Gerado por manejo: as cabeças já existiam no lote de origem">—</span>
         ) : (
-          entradaHistoricaDoLote(lote).toLocaleString("pt-BR", { maximumFractionDigits: 0 })
+          numeroNaTela(entradaHistoricaDoLote(lote), { maximumFractionDigits: 0 })
         );
       }
       const coluna = colunasDisponiveis.find((item) => item.id === colunaId);

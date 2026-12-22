@@ -57,6 +57,7 @@ import {
   diaBr,
   textosDoMedidor,
 } from "@/components/lancar-atividade/regrasDaTela";
+import { decimalNoCampo } from "@/lib/regional/formato";
 
 /**
  * D-PROD-540 — "Lançar atividade" no desenho aprovado: tela cheia (no computador, diálogo), com o cartão fixo do
@@ -193,7 +194,7 @@ const maquinasIniciais = (apontamento) => {
       operador_nome: String(g.operador_nome || ""),
       servico_tipo_id: String(g.servico_tipo_id || ""),
       servico_nome: String(g.servico_nome || ""),
-      area_feita: g.area_feita !== null && g.area_feita !== undefined && g.area_feita !== "" ? String(g.area_feita).replace(".", ",") : "",
+      area_feita: g.area_feita !== null && g.area_feita !== undefined && g.area_feita !== "" ? decimalNoCampo(g.area_feita) : "",
     };
   });
 };

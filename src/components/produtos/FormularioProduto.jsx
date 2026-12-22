@@ -14,6 +14,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { notifyWarning } from "@/lib/maikeNotify";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
 
 export const FORMULARIO_PRODUTO_ID = "formulario-produto-base1";
 
@@ -77,7 +78,7 @@ const CAMPOS_MASCARADOS = ["estoque_minimo"];
 const textoDecimalParaCampo = (valor) => {
   if (valor === null || valor === undefined || String(valor).trim() === "") return "";
   const n = Number(String(valor).trim().replace(",", "."));
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /** A quantidade padrão é válida quando vazia (sem padrão) ou um número maior que zero. @param {unknown} valor */
@@ -341,7 +342,7 @@ export default function FormularioProduto({
                   <input
                     type="text"
                     readOnly
-                    value={`${Number(initialData?.estoque_atual ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${rotuloEstoqueAtual}`}
+                    value={`${numeroNaTela(Number(initialData?.estoque_atual ?? 0), { maximumFractionDigits: 4 })} ${rotuloEstoqueAtual}`}
                     className={`${B1_FIELD_CTL_CLS} text-right tabular-nums`}
                     data-testid="produto-estoque-atual"
                   />

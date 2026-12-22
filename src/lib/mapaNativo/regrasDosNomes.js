@@ -9,6 +9,7 @@
  *
  * O zoom aqui é o do mapa do Google (o do MapLibre + 1).
  */
+import { numeroNaTela } from "../regional/formato.js";
 
 /**
  * Faixas de tamanho do pasto (ha), do maior para o menor: `nomeAPartirDe` é o zoom em que o nome inteiro (com os
@@ -85,7 +86,7 @@ export function nomeNoMapa(nome) {
 export function textoDaArea(hectares) {
   const ha = Number(hectares);
   if (!Number.isFinite(ha) || ha <= HECTARES_MINIMOS) return null;
-  const valor = ha > HECTARES_SEM_DECIMAL ? Math.round(ha).toLocaleString("pt-BR") : ha.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const valor = ha > HECTARES_SEM_DECIMAL ? numeroNaTela(Math.round(ha)) : numeroNaTela(ha, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `${valor} ha`;
 }
 

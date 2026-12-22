@@ -12,12 +12,13 @@ import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { comSaldoSemExcluidos } from "@/lib/estoqueSaldoSemExcluidos";
 import { textoDaUnidadeDigitada } from "@/lib/unidadeLancamentoRegras";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 function formatObsKgPtBR(obs) {
   if (!obs) return "";
   return obs.replace(/([\d]+)\.([\d]+)\s*kg/g, (match, intPart, decPart) => {
     const num = parseFloat(`${intPart}.${decPart}`);
-    return num.toLocaleString("pt-BR", { minimumFractionDigits: decPart.length, maximumFractionDigits: decPart.length }) + " kg";
+    return numeroNaTela(num, { minimumFractionDigits: decPart.length, maximumFractionDigits: decPart.length }) + " kg";
   });
 }
 
@@ -92,7 +93,7 @@ export function movimentacoesDoHistoricoDeposito(movimentacoes, { empresaId, loc
 }
 
 /** @param {any} valor */
-const moeda = (valor) => (valor != null ? Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "-");
+const moeda = (valor) => (valor != null ? dinheiroNaTela(Number(valor)) : "-");
 
 /**
  * Histórico do depósito (movimentações do local de estoque, pela regra de

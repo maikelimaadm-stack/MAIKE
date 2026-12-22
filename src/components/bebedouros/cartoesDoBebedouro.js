@@ -1,5 +1,6 @@
 import { ClipboardList, Droplet, Droplets, Eye, FlaskConical, Sparkles, TestTube, TriangleAlert, Wrench } from "lucide-react";
 import { VAZIO, rotuloDoDia } from "@/components/mapa/detalhes-lote/historicoDoPasto";
+import { casasDaEmpresa, comSimbolo, dataNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 /*
  * Lançamentos do bebedouro na tela. O resumo do detalhe (os últimos, pela data
@@ -13,7 +14,7 @@ import { VAZIO, rotuloDoDia } from "@/components/mapa/detalhes-lote/historicoDoP
 
 /** @param {unknown} value @param {number} [digits] */
 export const formatDecimal = (value, digits = 2) =>
-  Number(value || 0).toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  numeroNaTela(Number(value || 0), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** @param {unknown} valor */
 export const temTexto = (valor) => valor != null && String(valor).trim() !== "";
@@ -29,7 +30,7 @@ export const textoOuVazio = (valor) => (temTexto(valor) && String(valor).trim() 
 export const numeroValido = (valor) => temTexto(valor) && Number.isFinite(Number(valor));
 
 /** @param {unknown} valor */
-export const fmtMoeda = (valor) => `R$ ${formatDecimal(valor)}`;
+export const fmtMoeda = (valor) => comSimbolo(formatDecimal(valor, casasDaEmpresa()));
 
 /**
  * Quantidade ou escore como foram gravados: número em pt-BR (até 2 casas);
@@ -37,7 +38,7 @@ export const fmtMoeda = (valor) => `R$ ${formatDecimal(valor)}`;
  * @param {unknown} valor
  */
 export const fmtNumeroLivre = (valor) =>
-  numeroValido(valor) ? Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : String(valor).trim();
+  numeroValido(valor) ? numeroNaTela(Number(valor), { maximumFractionDigits: 2 }) : String(valor).trim();
 
 /**
  * Ícone da linha do tempo por tipo de lançamento (BEBEDOURO_HISTORICO_TIPOS).
@@ -74,9 +75,9 @@ export function diaDoLancamento(valor) {
   const dia = String(valor ?? "").trim().split("T")[0];
   if (!dia) return "Sem data";
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia);
-  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  if (m) return juntarData(m[3], m[2], m[1]);
   const data = new Date(String(valor));
-  return Number.isNaN(data.getTime()) ? dia : data.toLocaleDateString("pt-BR");
+  return Number.isNaN(data.getTime()) ? dia : dataNaTela(data);
 }
 
 /**

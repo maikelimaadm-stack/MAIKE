@@ -23,6 +23,7 @@
 import { isValidLatLng } from "./coords.js";
 import { areaHectares, validatePolygonForSave } from "./medidas.js";
 import { anelSeAutoIntersecta } from "./topologia.js";
+import { numeroNaTela } from "../regional/formato.js";
 
 export const LIMITES_ARQUIVO = Object.freeze({
   /** Tamanho máximo do arquivo lido no navegador. */
@@ -159,7 +160,7 @@ const avisoDeDivergencia = (informadaHa, calculadaHa) => {
   if (typeof informadaHa !== "number" || !Number.isFinite(informadaHa) || informadaHa <= 0) return null;
   const diff = Math.abs(informadaHa - calculadaHa);
   if (diff <= TOLERANCIA_DIVERGENCIA.absolutaHa || diff / calculadaHa <= TOLERANCIA_DIVERGENCIA.relativa) return null;
-  const fmt = (n) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = (n) => numeroNaTela(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `O arquivo informa ${fmt(informadaHa)} ha; o cálculo geodésico do contorno dá ${fmt(calculadaHa)} ha (vale o cálculo).`;
 };
 

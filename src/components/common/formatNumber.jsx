@@ -1,3 +1,5 @@
+import { numeroNaTela } from '@/lib/regional/formato';
+
 /**
  * Formata número no padrão brasileiro (vírgula decimal, ponto milhar)
  * @param {number} value - Valor numérico
@@ -11,12 +13,12 @@ export function fmtNum(value, decimals) {
   // Se decimais não definido, detectar automaticamente
   if (decimals === undefined) {
     // Se é inteiro, sem decimais
-    if (Number.isInteger(num)) return num.toLocaleString('pt-BR');
+    if (Number.isInteger(num)) return numeroNaTela(num);
     // Se tem decimais, usar 2
-    return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return numeroNaTela(num, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   
-  return num.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return numeroNaTela(num, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 /**
@@ -25,8 +27,8 @@ export function fmtNum(value, decimals) {
 export function fmtHa(value) {
   if (value === null || value === undefined || isNaN(value)) return '-';
   const num = Number(value);
-  if (Number.isInteger(num)) return num.toLocaleString('pt-BR') + ' ha';
-  return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ha';
+  if (Number.isInteger(num)) return numeroNaTela(num) + ' ha';
+  return numeroNaTela(num, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ha';
 }
 
 /**
@@ -35,6 +37,6 @@ export function fmtHa(value) {
 export function fmtKg(value) {
   if (value === null || value === undefined || isNaN(value)) return '-';
   const num = Number(value);
-  if (Number.isInteger(num)) return num.toLocaleString('pt-BR') + ' kg';
-  return num.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg';
+  if (Number.isInteger(num)) return numeroNaTela(num) + ' kg';
+  return numeroNaTela(num, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg';
 }

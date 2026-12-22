@@ -17,6 +17,7 @@ import { FILTROS_DO_HISTORICO, FILTRO_PADRAO, filtroValido, rotuloDoFiltro } fro
 import { useHistoricoDoPasto } from "./useHistoricoDoPasto";
 import "@/styles/mk-dp-historico.css";
 import "@/styles/mk-dp-tl-acoes.css";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 /*
  * Aba Histórico do pasto (Detalhes do Lote v12, D-PROD-218 — número definitivo
@@ -191,7 +192,7 @@ export function comAcaoDeCancelarCocho(dias, { aoCancelar, doServidor = true, au
 const formatarDataHora = (iso) => {
   const d = new Date(iso || "");
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return dataHoraNaTela(d, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
 /**

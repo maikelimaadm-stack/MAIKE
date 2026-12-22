@@ -13,6 +13,7 @@ import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 import { periodoDoAtalho } from "@/lib/periodoDosAtalhos";
 import { B1DatePicker } from "./MgDatePicker";
+import { diaEMesNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ArrowUpDown = ICONE_DA_ACAO.ordenar.web;
@@ -77,7 +78,7 @@ export const TEXTO_PERIODO_INVERTIDO = "A data final do período é anterior à 
 const diaCurto = (dia) => {
   const m = String(dia || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return "";
-  return Number(m[1]) === new Date().getFullYear() ? `${m[3]}/${m[2]}` : `${m[3]}/${m[2]}/${m[1]}`;
+  return Number(m[1]) === new Date().getFullYear() ? diaEMesNaTela(m[3], m[2]) : juntarData(m[3], m[2], m[1]);
 };
 
 /**
@@ -197,7 +198,7 @@ const isoDeBr = (v) => {
 /** @param {string} v aaaa-mm-dd → dd/mm/aaaa */
 const brDeIso = (v) => {
   const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+  return m ? juntarData(m[3], m[2], m[1]) : "";
 };
 /** @param {string} v dd/mm/aaaa → número ordenável */
 const ordemDeData = (v) => {
@@ -419,7 +420,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
   if (visiveis.length > LIMITE_OPCOES) {
     const qtdMarcados = marcadosSet ? visiveis.filter((v) => marcadosSet.has(v)).length : 0;
     const limite = Math.max(LIMITE_OPCOES, qtdMarcados);
-    maisOpcoes = `Mostrando ${limite} de ${visiveis.length.toLocaleString("pt-BR")} — digite para encontrar`;
+    maisOpcoes = `Mostrando ${limite} de ${numeroNaTela(visiveis.length)} — digite para encontrar`;
     visiveis = visiveis.slice(0, limite);
   }
 
@@ -598,7 +599,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
             key={v || "∅"}
             rotulo={txt(v)}
             on={Boolean(rasc.valores?.includes(v))}
-            conta={(contagem.get(v) || 0).toLocaleString("pt-BR")}
+            conta={numeroNaTela(contagem.get(v) || 0)}
             cor={ehCor && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : ""}
             onClick={() => alternar(v)}
           />

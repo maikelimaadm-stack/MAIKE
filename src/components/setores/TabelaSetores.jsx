@@ -3,6 +3,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 export const SETORES_COLUNAS = [
   { id: "sigla", label: "Sigla", default: true, sortable: true, width: 100 },
@@ -30,9 +31,9 @@ export function getSetorFieldValue(item, colunaId) {
   if (colunaId === "responsavel") return item.responsavel || "";
   if (colunaId === "cidade")
     return item.cidade && item.estado ? `${item.cidade}/${item.estado}` : item.cidade || item.estado || "";
-  if (colunaId === "area_total") return item.area_total ? String(Number(item.area_total).toLocaleString("pt-BR")) : "";
+  if (colunaId === "area_total") return item.area_total ? String(numeroNaTela(Number(item.area_total))) : "";
   if (colunaId === "capacidade_animais")
-    return item.capacidade_animais ? String(Number(item.capacidade_animais).toLocaleString("pt-BR")) : "";
+    return item.capacidade_animais ? String(numeroNaTela(Number(item.capacidade_animais))) : "";
   if (colunaId === "telefone") return item.telefone || "";
   if (colunaId === "ativo") return getCadastroAtivoFieldValue(item, "ativo");
   return "";

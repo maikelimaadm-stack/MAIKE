@@ -9,6 +9,7 @@
  *
  * Nada aqui conhece React, rede ou storage.
  */
+import { digitadoComVirgula } from "@/lib/regional/formato";
 
 export const TIPOS_USO = Object.freeze(["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"]);
 export const APROVEITAMENTO = Object.freeze(["Alta", "Média", "Baixa"]);
@@ -54,7 +55,7 @@ const TOLERANCIA_HA = 0.005;
 export const lerHectares = (valor) => {
   if (valor === null || valor === undefined) return null;
   if (typeof valor === "number") return Number.isFinite(valor) ? valor : NaN;
-  const texto = String(valor).trim();
+  const texto = digitadoComVirgula(String(valor).trim());
   if (texto === "") return null;
   const normal = texto.includes(",") ? texto.replace(/\./g, "").replace(",", ".") : texto;
   const n = Number(normal);

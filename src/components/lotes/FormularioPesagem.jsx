@@ -9,6 +9,7 @@ import { notifyWarning } from "@/lib/maikeNotify";
 import { agruparPorCategoria, minDataDosLotes, CartaoSimples, LinhaItem, LinhaChave, Resumo } from "@/components/lotes/LancLotePadrao";
 import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 import { B1CaixaDeObservacao } from "@/components/cadastro/base1/B1Linha";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -116,7 +117,7 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
           </LinhaItem>
         ))}
         {ganhoMedio !== null && (
-          <Resumo rotulo="Ganho médio" testId="pes-resumo">{ganhoMedio >= 0 ? "+" : ""}{(Math.round(ganhoMedio * 10) / 10).toLocaleString("pt-BR")} kg</Resumo>
+          <Resumo rotulo="Ganho médio" testId="pes-resumo">{ganhoMedio >= 0 ? "+" : ""}{numeroNaTela(Math.round(ganhoMedio * 10) / 10)} kg</Resumo>
         )}
       </CartaoSimples>
 

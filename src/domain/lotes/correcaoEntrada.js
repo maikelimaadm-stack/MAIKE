@@ -6,6 +6,7 @@
  * (lote, evento, partida, peso e posição). O navegador só calcula O QUE mudou
  * em relação à entrada lida; a elegibilidade é sempre do servidor.
  */
+import { digitadoComVirgula } from "@/lib/regional/formato";
 
 export const ESTADOS_CORRECAO = Object.freeze({
   CONSULTANDO: 'consultando',
@@ -46,7 +47,7 @@ const vazio = (v) => v === undefined || v === null || (typeof v === 'string' && 
 const texto = (v) => (vazio(v) ? null : String(v).trim());
 const numero = (v) => {
   if (vazio(v)) return null;
-  const n = Number(String(v).replace(',', '.'));
+  const n = Number(digitadoComVirgula(String(v)).replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 };
 const dia = (v) => (vazio(v) ? null : String(v).slice(0, 10));
@@ -75,7 +76,7 @@ export const inteiroPositivoDigitado = (v) => {
 export const pesoDigitado = (v) => {
   if (vazio(v)) return null;
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : NaN;
-  const t = String(v).trim();
+  const t = digitadoComVirgula(String(v).trim());
   if (!/^\d+([.,]\d+)?$/.test(t)) return NaN;
   return Number(t.replace(',', '.'));
 };

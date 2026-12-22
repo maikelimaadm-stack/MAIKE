@@ -1,4 +1,5 @@
 import { mensagemValidacaoSegura } from './validationUserMessage.js';
+import { dataNaTela, horaNaTela } from '../../lib/regional/formato.js';
 
 /**
  * Erro estável da fronteira de dados (P1.1, D-PROD-18).
@@ -471,7 +472,7 @@ const mensagemDoConflitoDeVersao = (erro) => {
   const nome = typeof d.alterado_por_nome === 'string' && d.alterado_por_nome.trim() ? d.alterado_por_nome.trim() : null;
   const instante = typeof d.alterado_em === 'string' && !Number.isNaN(Date.parse(d.alterado_em)) ? new Date(d.alterado_em) : null;
   const quando = instante
-    ? ` em ${instante.toLocaleDateString('pt-BR')} ${instante.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+    ? ` em ${dataNaTela(instante)} ${horaNaTela(instante, { hour: '2-digit', minute: '2-digit' })}`
     : '';
   const quem = nome ? ` por ${nome}` : ' por outra pessoa';
   return `${rotulo} foi alterado${quem}${quando}, depois que você o abriu. Abra de novo, confira e refaça a alteração. Nada foi gravado.`;

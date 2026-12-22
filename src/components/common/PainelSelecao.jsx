@@ -3,6 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Check, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { focoFicaOndeEsta } from "@/components/cadastro/base1/janelaUnica";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Teto de opções desenhadas — listas de cadastro podem ter milhares. */
 const LIMITE = 200;
@@ -245,7 +246,7 @@ export default function PainelSelecao({
           </div>
           {filtrados.length > LIMITE ? (
             <div className="mk-sel-mais">
-              Mostrando {LIMITE} de {filtrados.length.toLocaleString("pt-BR")} · refine a pesquisa
+              Mostrando {LIMITE} de {numeroNaTela(filtrados.length)} · refine a pesquisa
             </div>
           ) : null}
           {onCriarNovo && (!pesquisavel || semCaixaBusca) ? (

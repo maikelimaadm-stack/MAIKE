@@ -39,6 +39,7 @@ import {
 } from "@/domain/lotes/historicoMovimentacoes";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { linhasParaContar } from "@/domain/suplementacao/passagensDoCocho";
+import { casasDaEmpresa, comSimbolo, dataHoraNaTela, dataNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 // `ui/card` é forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Card = CardUi;
@@ -81,8 +82,8 @@ const formatDateOnly = (value) => {
   if (!raw) return '-';
   const datePart = raw.includes('T') ? raw.split('T')[0] : raw;
   const [year, month, day] = datePart.split('-');
-  if (!year || !month || !day) return new Date(value).toLocaleDateString('pt-BR');
-  return `${day}/${month}/${year}`;
+  if (!year || !month || !day) return dataNaTela(new Date(value));
+  return juntarData(day, month, year);
 };
 
 const formatHistoricoObservacoes = (item) => {
@@ -92,9 +93,9 @@ const formatHistoricoObservacoes = (item) => {
   if (motivo === 'Junção de Lotes') {
     const snapshot = getJuncaoLotesSnapshot(observacoes);
     if (snapshot?.length) {
-      const origens = snapshot.map((lote) => `${lote.nome}(${Number(lote.quantidade_cabecas || 0).toLocaleString('pt-BR')})`).join(' + ');
+      const origens = snapshot.map((lote) => `${lote.nome}(${numeroNaTela(Number(lote.quantidade_cabecas || 0))})`).join(' + ');
       const total = snapshot.reduce((sum, lote) => sum + Number(lote.quantidade_cabecas || 0), 0);
-      return `[JUNCAO_LOTES] ${origens} => ${item.lote}(${total.toLocaleString('pt-BR')})`;
+      return `[JUNCAO_LOTES] ${origens} => ${item.lote}(${numeroNaTela(total)})`;
     }
   }
 
@@ -102,7 +103,7 @@ const formatHistoricoObservacoes = (item) => {
     const number = Number(match);
     return Number.isNaN(number)
       ? match
-      : number.toLocaleString('pt-BR', { minimumFractionDigits: match.split('.')[1]?.length || 0, maximumFractionDigits: match.split('.')[1]?.length || 0 });
+      : numeroNaTela(number, { minimumFractionDigits: match.split('.')[1]?.length || 0, maximumFractionDigits: match.split('.')[1]?.length || 0 });
   });
 };
 
@@ -135,7 +136,7 @@ export const motivoSemExclusao = (mov) => {
 const formatDateTime = (iso) => {
   const d = new Date(iso || '');
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return dataHoraNaTela(d, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
 /** "Ocorrência" do card: o dia do fato, ou a ausência dita com todas as letras. */
@@ -317,7 +318,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       tipo: 'Medicamento',
       tipo_exibicao: 'Medicamento',
       quantidade: item.quantidade_animais,
-      observacoes: `${item.produto_nome || 'Medicamento'} • ${item.quantidade_aplicada || 0} ${item.unidade_medida || ''} por animal • Custo total R$ ${(item.custo_total || 0).toFixed(2)}`,
+      observacoes: `${item.produto_nome || 'Medicamento'} • ${item.quantidade_aplicada || 0} ${item.unidade_medida || ''} por animal • Custo total ${comSimbolo((item.custo_total || 0).toFixed(casasDaEmpresa()))}`,
       canEdit: false,
     }));
 

@@ -22,6 +22,7 @@ import { consumoEsperadoGrupoDia } from "../suplementacao/consumoPVUtils";
 import { normalizeText } from "../suplementacao/estoqueSuplementacaoUtils";
 import { calcularNivelCocho, calcularNivelDeposito, consumoDiarioDosRebanhos } from "@/domain/suplementacao/nivelSuplementacao";
 import { diasEntre, ehDiaValido, hojeNoFuso } from "@/lib/diaCivil";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /**
  * O dia civil (AAAA-MM-DD) da data do lançamento, pelos números do texto (sem fuso). Sem dia válido → null.
@@ -111,7 +112,7 @@ const buildEventoCobertura = (evento, fallbackConsumoDiario, hoje) => {
 };
 
 /** Dias com até 1 casa, em pt-BR ("2", "0,8"). @param {number} dias */
-const formatarDias = (dias) => dias.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+const formatarDias = (dias) => numeroNaTela(dias, { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 
 /**
  * @param {{ lotes?: any[], pontosSuplementacao?: any[], eventosSupl?: any[], estoqueLotes?: any[], produtos?: any[], hoje?: string }} entrada

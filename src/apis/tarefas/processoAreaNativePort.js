@@ -10,6 +10,7 @@ import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
 import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
 import { TIPO_ATIVIDADE } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { digitadoComVirgula } from '@/lib/regional/formato';
 
 const RESOURCE = 'ProcessoArea';
 const CAMINHO = '/processos-area';
@@ -28,7 +29,7 @@ const textoOuNulo = (valor) => {
 
 /** "2,5" ou 2.5 → "2.5" (o servidor aceita só texto decimal com ponto, até 4 casas). @param {unknown} valor */
 const decimalDeEnvio = (valor) => {
-  const texto = String(valor ?? '').trim();
+  const texto = digitadoComVirgula(String(valor ?? '').trim());
   return texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;
 };
 

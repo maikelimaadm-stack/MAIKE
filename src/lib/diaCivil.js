@@ -7,6 +7,8 @@
  * "hoje" é calculado com `Intl` no fuso IANA da EMPRESA (vem do perfil).
  */
 
+import { localeDaEmpresa, relogioDaPessoa } from './regional/formato.js';
+
 const RE_DIA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_DIA = 86400000;
 
@@ -49,6 +51,14 @@ export const diasEntre = (a, b) => {
 };
 
 /**
+ * Dias (com fração) entre dois `Date` pelo relógio do lugar. Na mudança de horário um dia tem 23 ou 25 horas, e dividir
+ * os milissegundos por 24 h dava um dia a menos ou a mais (D-PROD-711).
+ * @param {Date} de @param {Date} ate
+ */
+export const diasDeRelogio = (de, ate) =>
+  (ate.getTime() - de.getTime() - (ate.getTimezoneOffset() - de.getTimezoneOffset()) * 60000) / MS_DIA;
+
+/**
  * Hoje no fuso IANA informado (ex.: "America/Sao_Paulo"). Sem fuso (ou fuso
  * inválido) usa o relógio do navegador — a tela avisa que a empresa não tem fuso.
  * @param {string|null|undefined} fuso
@@ -74,7 +84,7 @@ export const hojeNoFuso = (fuso, agora = new Date()) => {
  * @param {unknown} dia
  * @param {string} [locale]
  */
-export const formatarDia = (dia, locale = 'pt-BR') => {
+export const formatarDia = (dia, locale = localeDaEmpresa()) => {
   const p = partesDoDia(dia);
   if (!p) return typeof dia === 'string' && dia ? dia : '—';
   try {
@@ -90,11 +100,11 @@ export const formatarDia = (dia, locale = 'pt-BR') => {
  * @param {string} [locale]
  * @param {string|null} [fuso]
  */
-export const formatarInstante = (iso, locale = 'pt-BR', fuso = null) => {
+export const formatarInstante = (iso, locale = localeDaEmpresa(), fuso = null) => {
   if (typeof iso !== 'string' || !iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  const opcoes = /** @type {Intl.DateTimeFormatOptions} */ ({ dateStyle: 'short', timeStyle: 'short', numberingSystem: 'latn' });
+  const opcoes = /** @type {Intl.DateTimeFormatOptions} */ ({ dateStyle: 'short', timeStyle: 'short', numberingSystem: 'latn', ...relogioDaPessoa() });
   try {
     return new Intl.DateTimeFormat(locale, { ...opcoes, timeZone: fuso || undefined }).format(d);
   } catch {

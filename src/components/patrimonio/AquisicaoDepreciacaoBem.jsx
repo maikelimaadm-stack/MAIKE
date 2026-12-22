@@ -14,6 +14,7 @@ import { listarOpcoesBem, simularDepreciacao } from "@/services/bemPatrimonialSe
 import { LIMITES_BEM, LOCALE_BEM, lerDecimal, parametrosDaPrevia, vidaEmMeses } from "@/components/patrimonio/bemFormulario";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 /** @typedef {import('./bemFormulario').EstadoBem} EstadoBem */
 /** @typedef {import('./bemFormulario').AquisicaoForm} AquisicaoForm */
 /** @typedef {import('./bemFormulario').DepreciacaoForm} DepreciacaoForm */
@@ -131,7 +132,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
       />
       <CampoNumero
         label="Valor de aquisição"
-        sufixo="R$"
+        sufixo={simboloDaEmpresa()}
         value={aq.valor_aquisicao}
         onChange={(v) => alterarAquisicao({ valor_aquisicao: v })}
         locale={LOCALE_BEM}
@@ -145,7 +146,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
       />
       <CampoNumero
         label="Custo de incorporação"
-        sufixo="R$"
+        sufixo={simboloDaEmpresa()}
         value={aq.custo_incorporacao}
         onChange={(v) => alterarAquisicao({ custo_incorporacao: v })}
         locale={LOCALE_BEM}
@@ -157,7 +158,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         ajuda="Frete, montagem, instalação…"
         testId="bem-custo-incorporacao"
       />
-      <ValorCalculado label="Custo do bem" valor={custoBase === null ? "—" : formatarMoeda(custoBase, { locale: LOCALE_BEM, moeda: "BRL" })} testId="bem-custo-base" />
+      <ValorCalculado label="Custo do bem" valor={custoBase === null ? "—" : formatarMoeda(custoBase)} testId="bem-custo-base" />
       <SeletorPaginadoGestao
         rotulo="Fornecedor"
         testId="bem-seletor-fornecedor"
@@ -232,7 +233,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
           {dp.residual_modo === "VALOR" ? (
             <CampoNumero
               label="Valor residual"
-              sufixo="R$"
+              sufixo={simboloDaEmpresa()}
               value={dp.valor_residual}
               onChange={(v) => alterarDepreciacao({ valor_residual: v })}
               locale={LOCALE_BEM}

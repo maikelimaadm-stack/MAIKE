@@ -17,7 +17,7 @@ import { comparar, lerNumeroLocal, paraTextoDeEdicao, somar } from '@/lib/dinhei
 import { MAX_PRODUTOS_POR_TANQUE, UNIDADES_ESTOQUE_TANQUE, campoAplicavel, capacidadesDaNatureza, ehMedidorContador, ehNatureza } from '@/lib/patrimonioDominio';
 import { lerInteiro, textoDoInteiro } from '@/components/patrimonio/PatrimonioFormParts';
 
-export const LOCALE_BEM = 'pt-BR';
+export const LOCALE_BEM = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 
 /** Limites dos campos decimais (mesmos patterns do servidor, A1). */
 export const LIMITES_BEM = Object.freeze({

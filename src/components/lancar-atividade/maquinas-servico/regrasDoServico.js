@@ -7,6 +7,7 @@
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { diaBr, numeroBr, textosDoMedidor } from "@/components/lancar-atividade/regrasDaTela";
 import { motivoSemMarca, tipoDoRegistroDaMaquina } from "@/domain/atividades/tipoDoRegistroDaMaquina";
+import { comSimbolo, numeroNaTela } from "@/lib/regional/formato";
 
 /** Número de um texto pt-BR ("2,5") ou de um número; sem número, `null`. @param {unknown} valor @returns {number|null} */
 export const numeroDe = (valor) => {
@@ -80,7 +81,7 @@ export const deslocamentoAberto = (registros) =>
 export const saidaDoDeslocamento = (registro, medidor) => {
   if (registro?.hora_inicio) return String(registro.hora_inicio);
   const leitura = numeroDe(registro?.horimetro_inicial);
-  return leitura !== null ? `${leitura.toLocaleString("pt-BR")}${medidor?.unidade ? ` ${medidor.unidade}` : ""}` : "—";
+  return leitura !== null ? `${numeroNaTela(leitura)}${medidor?.unidade ? ` ${medidor.unidade}` : ""}` : "—";
 };
 
 /**
@@ -89,7 +90,7 @@ export const saidaDoDeslocamento = (registro, medidor) => {
  */
 export const andouNoDeslocamento = (registro, medidor) => {
   const uso = usoDoDia(registro);
-  if (uso !== null) return `${uso.toLocaleString("pt-BR")}${medidor?.unidade ? ` ${medidor.unidade}` : ""}`;
+  if (uso !== null) return `${numeroNaTela(uso)}${medidor?.unidade ? ` ${medidor.unidade}` : ""}`;
   return registro?.hora_inicio && registro?.hora_fim ? tempoBr(minutosEntre(registro.hora_inicio, registro.hora_fim)) : null;
 };
 
@@ -259,7 +260,7 @@ export const linhasDoRegistroDeInsumo = (registro, op, produtos) => {
       ["Tipo", String(registro.tipo_manutencao || "—")],
       ["O que foi feito", String(registro.descricao || "—")],
       ["Horas parada", horas ? `${numeroBr(horas)} h` : "—"],
-      ["Custo", custo ? `R$ ${numeroBr(custo)}` : "—"],
+      ["Custo", custo ? comSimbolo(numeroBr(custo)) : "—"],
     ];
   }
   const resumo = resumoDoRegistro(registro, op);

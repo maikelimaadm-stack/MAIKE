@@ -1,5 +1,7 @@
 import React, { useRef, useState } from "react";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+import { diasAntesDoMes, mesEAno, mesesNaTela, semanaNaTela } from "@/lib/regional/calendario";
+import { juntarData } from "@/lib/regional/formato";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -22,7 +24,7 @@ const MESES = [
 const SEMANA = ["D", "S", "T", "Q", "Q", "S", "S"];
 const dois = (n) => String(n).padStart(2, "0");
 const isoDe = (d) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-const brDe = (d) => `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;
+const brDe = (d) => juntarData(dois(d.getDate()), dois(d.getMonth() + 1), d.getFullYear());
 const lerIso = (v) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(`${v.slice(0, 10)}T00:00:00`) : null);
 
 /**
@@ -56,7 +58,7 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, mi
     );
 
   const titulo =
-    nivel === "dia" ? `${MESES[mesAtual]} de ${ano}` : nivel === "mes" ? String(ano) : `${decada} – ${decada + 9}`;
+    nivel === "dia" ? mesEAno(MESES, mesAtual, ano) : nivel === "mes" ? String(ano) : `${decada} – ${decada + 9}`;
 
   const aoRodar = (e) => {
     roda.current += e.deltaY;
@@ -73,7 +75,7 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, mi
   };
 
   const primeiro = new Date(ano, mesAtual, 1);
-  const dias = Array.from({ length: 42 }, (_, i) => new Date(ano, mesAtual, 1 - primeiro.getDay() + i));
+  const dias = Array.from({ length: 42 }, (_, i) => new Date(ano, mesAtual, 1 - diasAntesDoMes(primeiro) + i));
   const mesmoDia = (a, b) => Boolean(a) && isoDe(a) === isoDe(b);
 
   return (
@@ -99,7 +101,7 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, mi
       </div>
       {nivel === "dia" ? (
         <div className="b1-cal-dias">
-          {SEMANA.map((l, i) => (
+          {semanaNaTela(SEMANA, "narrow").map((l, i) => (
             <span key={i} className="b1-cal-semana">{l}</span>
           ))}
           {dias.map((d) => {
@@ -125,14 +127,14 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, mi
       ) : null}
       {nivel === "mes" ? (
         <div className="b1-cal-grade">
-          {MESES.map((m, i) => {
+          {mesesNaTela(MESES).map((m, i) => {
             const marcado = Boolean(escolhido) && escolhido.getFullYear() === ano && escolhido.getMonth() === i;
             return (
               <button
                 type="button"
                 key={m}
                 className="b1-cal-celula"
-                aria-label={`${m} de ${ano}`}
+                aria-label={mesEAno(MESES, i, ano)}
                 aria-pressed={marcado}
                 data-hoje={!marcado && hoje.getFullYear() === ano && hoje.getMonth() === i ? "" : undefined}
                 onClick={() => {

@@ -7,6 +7,7 @@
  */
 
 import { formatarDia } from "@/lib/diaCivil";
+import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 export const SITUACAO_ABERTO = "ABERTO";
 export const SITUACAO_CONCLUIDO = "CONCLUIDO";
@@ -64,7 +65,7 @@ export const unidadeDaMedida = (medidoEm) => UNIDADES[String(medidoEm ?? "")] ??
 export const formatarNumero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
-  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "";
+  return Number.isFinite(n) ? numeroNaTela(n, { maximumFractionDigits: 2 }) : "";
 };
 
 /** "12 h", "20 ha"; sem número, "". @param {unknown} valor @param {unknown} medidoEm */
@@ -111,7 +112,7 @@ export const formatarHectares = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
   if (!Number.isFinite(n)) return "";
-  return `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ha`;
+  return `${numeroNaTela(n, { maximumFractionDigits: 2 })} ha`;
 };
 
 /** ATIVIDADES-F1 — "R$ 1.234,56"; sem valor (ou sem permissão de ver custo), "". @param {unknown} valor */
@@ -119,7 +120,7 @@ export const formatarReais = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
   if (!Number.isFinite(n)) return "";
-  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return dinheiroNaTela(n);
 };
 
 /** ATIVIDADES-F1 — o servidor só manda `custo` a quem tem `ver_custo` em Processos. @param {readonly any[]} processos */

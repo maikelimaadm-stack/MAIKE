@@ -24,6 +24,7 @@ import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
 import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
 import { TIPO_DIARIO_MAQUINA } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { digitadoComVirgula } from '@/lib/regional/formato';
 
 const RESOURCE = 'MaquinaDoServico';
 const MAQUINAS = '/processos-area/maquinas-servico';
@@ -41,7 +42,7 @@ const daFazenda = (caminho, empresaId) => `${caminho}?${new URLSearchParams({ em
  * @param {unknown} valor @returns {string|null}
  */
 export const decimalDeEnvio = (valor) => {
-  const texto = String(valor ?? '').trim();
+  const texto = digitadoComVirgula(String(valor ?? '').trim());
   if (!texto) return null;
   return texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;
 };

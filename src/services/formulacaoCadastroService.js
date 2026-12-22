@@ -14,6 +14,7 @@
 
 import { listFormulacoes, createFormulacao, updateFormulacao, deleteFormulacao } from '@/apis/formulacoes';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { digitadoComVirgula, numeroNaTela } from '@/lib/regional/formato';
 
 export const TIPOS_FORMULACAO = Object.freeze([
   Object.freeze({ valor: 'PRONTO', rotulo: 'Produto pronto' }),
@@ -37,7 +38,7 @@ export const rotuloDoTipo = (tipo) => TIPOS_FORMULACAO.find((t) => t.valor === t
  */
 export const lerDecimal = (texto, { casas, maximo }) => {
   if (typeof texto === 'number') return lerDecimal(String(texto), { casas, maximo });
-  const t = String(texto ?? '').trim();
+  const t = digitadoComVirgula(String(texto ?? '').trim());
   if (!t) return undefined;
   // Milhar pt-BR ("1.000", "1.250,5") é milhar, não decimal: "1.000" kg na batida é mil quilos.
   const normal = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(',', '.');
@@ -73,7 +74,7 @@ export const ehBaseEmGramas = (f) => f?.base_consumo === 'G_CAB_DIA';
 export const equivalenteEmKg = (texto) => {
   const g = lerGramas(texto);
   if (typeof g !== 'number') return '';
-  return `= ${(g / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg/cab/dia`;
+  return `= ${numeroNaTela(g / 1000, { maximumFractionDigits: 3 })} kg/cab/dia`;
 };
 /** D-PROD-206: faixa máxima de tolerância do farol de consumo (% do esperado), como no servidor. */
 export const FAIXA_MAXIMA = 100;
@@ -89,7 +90,7 @@ export const lerFaixa = (texto) => lerDecimal(texto, { casas: 2, maximo: FAIXA_M
  */
 export const formatarNumero = (valor, opcoes = {}) => {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return '';
-  return valor.toLocaleString('pt-BR', { minimumFractionDigits: opcoes.casasMin ?? 0, maximumFractionDigits: opcoes.casasMax ?? 4 });
+  return numeroNaTela(valor, { minimumFractionDigits: opcoes.casasMin ?? 0, maximumFractionDigits: opcoes.casasMax ?? 4 });
 };
 
 /**
@@ -144,7 +145,7 @@ export const validarFormulacao = (f) => {
   else if (!emGramas && pv === null) erros.percentual_pv_padrao = `De 0 a ${PV_MAXIMO}%, até 4 casas`;
   const gramas = lerGramas(f.consumo_objetivo_g_cab_dia);
   if (emGramas && gramas === undefined) erros.consumo_objetivo_g_cab_dia = 'Obrigatório';
-  else if (gramas === null) erros.consumo_objetivo_g_cab_dia = `Maior que 0, até ${G_MAXIMO.toLocaleString('pt-BR')} g, até 2 casas`;
+  else if (gramas === null) erros.consumo_objetivo_g_cab_dia = `Maior que 0, até ${numeroNaTela(G_MAXIMO)} g, até 2 casas`;
   const faixa = lerFaixa(f.faixa_tolerancia_percentual);
   if (faixa === null) erros.faixa_tolerancia_percentual = `De 0 a ${FAIXA_MAXIMA}%, até 2 casas`;
   // D-PROD-288: consumo mínimo e máximo (%PV), opcionais — saíram do cadastro do produto e ficam só aqui.
@@ -177,7 +178,7 @@ export const validarFormulacao = (f) => {
     if (!r.consome) return { categoria_manejo_id: r.categoria_manejo_id, consome: false, percentual_pv: null, g_cab_dia: null };
     if (emGramas) {
       const gRegra = lerGramas(r.g_cab_dia);
-      if (typeof gRegra !== 'number') erros[`regras.${n}.g_cab_dia`] = `g/cab/dia maior que 0, até ${G_MAXIMO.toLocaleString('pt-BR')}`;
+      if (typeof gRegra !== 'number') erros[`regras.${n}.g_cab_dia`] = `g/cab/dia maior que 0, até ${numeroNaTela(G_MAXIMO)}`;
       return { categoria_manejo_id: r.categoria_manejo_id, consome: true, percentual_pv: null, g_cab_dia: gRegra };
     }
     const pvRegra = lerPercentualPV(r.percentual_pv);

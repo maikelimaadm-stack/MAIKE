@@ -26,6 +26,7 @@ import { figuraDaPosicao, figuraDoGrupo, mapaDeCategorias } from '@/assets/icone
 import { categoriaDoGrupo, nomeDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
 import { KG_POR_UA, somarUa, uaDoGrupo } from '@/domain/pastagem/unidadeAnimal';
 import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, TEXTO_SEM_CAPIM, ehPasto, textoDaEstimativa } from '@/domain/pastagem/capacidadeDoPasto';
+import { juntarData, numeroNaTela } from '@/lib/regional/formato';
 
 export const VAZIO = '—';
 /** 1 UA = 450 kg de peso vivo, a única regra (D-PROD-465; ver unidadeAnimal.js). */
@@ -204,7 +205,7 @@ export function fmtNum(v, casas = 2) {
   if (n === null) return VAZIO;
   let r = Number(n.toFixed(casas));
   if (r === 0) r = 0; // evita "-0,00"
-  return r.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(r, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
 /** Inteiro pt-BR (arredonda). @param {unknown} v */
@@ -254,7 +255,7 @@ const somaDias = (s, n) => {
 export function fmtData(v) {
   const d = dataLocal(v);
   if (!d) return VAZIO;
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  return juntarData(String(d.getDate()).padStart(2, '0'), String(d.getMonth() + 1).padStart(2, '0'), d.getFullYear());
 }
 
 /** → 'dd/mm'. @param {unknown} v */

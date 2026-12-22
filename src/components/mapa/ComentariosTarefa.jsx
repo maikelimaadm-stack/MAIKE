@@ -12,6 +12,7 @@ import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { reduzirFoto } from "@/lib/imagens/reduzirFoto";
 import { LIMITE_DAS_FOTOS_NA_TAREFA, avisoDeFotosDemais, conferirFotoEscolhida, tamanhoNaTarefa } from "@/lib/imagens/fotosDaTarefa";
 import { mensagemDaRecusa } from "./AcoesTarefa";
+import { diaEMesNaTela, horaNaTela } from "@/lib/regional/formato";
 
 /*
  * D-PROD-398 (Fatia 3) — comentários da tarefa: texto, foto e áudio.
@@ -64,7 +65,7 @@ const quando = (valor) => {
   if (Number.isNaN(d.getTime())) return "";
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}/${mm} às ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `${diaEMesNaTela(dd, mm)} às ${horaNaTela(d, { hour: "2-digit", minute: "2-digit" })}`;
 };
 
 const useOnline = () => {

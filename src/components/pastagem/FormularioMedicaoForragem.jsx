@@ -11,13 +11,14 @@ import { refreshMapaCacheEntry, updateMapaCachedData } from "@/services/mapaCach
 import {
   ROTULO_SITUACAO, SITUACOES, calcularAmostra, lerLeituras, mediaDasLeituras, numeroPtBR, parametrosDoPasto, situacaoPelaAltura, toneladasNoPasto,
 } from "@/domain/pastagem/medicaoForragem";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Tom do aviso e bolinha por situação (o farol no mapa é a próxima etapa). */
 export const TOM_SITUACAO = Object.freeze({ RAPADO: "vermelho", DESCANSO: "ambar", PRONTO: "verde", PASSOU: "ambar" });
 export const BOLINHA_SITUACAO = Object.freeze({ RAPADO: "🔴", DESCANSO: "🟡", PRONTO: "🟢", PASSOU: "🟣" });
 
-const fmt = (v, casas = 1) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }));
-const fmtInt = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 }));
+const fmt = (v, casas = 1) => (v === null || v === undefined ? "—" : numeroNaTela(Number(v), { minimumFractionDigits: casas, maximumFractionDigits: casas }));
+const fmtInt = (v) => (v === null || v === undefined ? "—" : numeroNaTela(Number(v), { maximumFractionDigits: 0 }));
 
 /** Texto do número para o corpo (o servidor lê pt-BR); vazio → ausente. @param {string} t */
 const campoNumero = (t) => (String(t ?? "").trim() ? String(t).trim() : undefined);

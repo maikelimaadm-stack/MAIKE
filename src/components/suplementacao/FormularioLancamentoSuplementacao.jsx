@@ -65,6 +65,7 @@ import {
 } from "@/domain/suplementacao/lancamentoDoisPassos";
 import PassoEncontrouCocho, { ContadorDias, PASSO1_INICIAL } from "./PassoEncontrouCocho";
 import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
+import { dataNaTela, decimalNoCampo, juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 /** D-PROD-268 — 409 LANCAMENTO_DESATUALIZADO do comando de lançamento. */
 export const MENSAGEM_LANCAMENTO_DESATUALIZADO = "O cocho mudou (um lançamento foi excluído ou registrado em outra tela). Confira e salve de novo.";
@@ -131,7 +132,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
   };
   const formatDateBR = (value) => {
     const data = parseDateLocal(value);
-    return data ? data.toLocaleDateString("pt-BR") : "-";
+    return data ? dataNaTela(data) : "-";
   };
   const queryClient = useQueryClient();
   const [progresso, setProgresso] = useState({ show: false, atual: 0, total: 0, mensagem: "" });
@@ -502,7 +503,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
   const margem = sugestao ? sugestao.margem : margemDaSugestao({ sobraMedidaKg: camposPasso1 ? sobraMedidaKg : null });
   const quantidadeTexto = unidadeDigitada
     ? `${String(formData.quantidade_digitada ?? "").trim()} ${unidadeDigitada}`
-    : `${quantidadeKg.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} kg`;
+    : `${numeroNaTela(quantidadeKg, { maximumFractionDigits: 4 })} kg`;
   const diferenteDaSugerida = !sugestao || Math.abs(quantidadeKg - sugestao.sugeridoKg) > 1e-4;
   const resumoQuantidade =
     (ehHoje || atrasado) && camposPasso1 && quantidadeKg > 0 && diferenteDaSugerida
@@ -1079,7 +1080,7 @@ function passo1DoEvento(edicao) {
   const ev = edicao?.payload?.evento;
   if (!ev) return { ...PASSO1_INICIAL };
   // A vírgula decimal do campo (o domínio lê pt-BR: "12.5" seria 125).
-  const campo = (/** @type {unknown} */ v) => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
+  const campo = (/** @type {unknown} */ v) => (v === null || v === undefined || v === "" ? "" : decimalNoCampo(v));
   const naoMedida = ev.sobra_medida_kg == null && edicao?.payload?.fechamento?.sobraInformada === false;
   const medida = ev.sobra_medida_kg ?? (naoMedida ? null : ev.sobra_kg);
   const descartada = Number(ev.sobra_descartada_kg || 0);
@@ -1096,7 +1097,7 @@ function passo1DoEvento(edicao) {
 }
 
 /** kg com até 2 casas, vírgula decimal. @param {number} v */
-const kgCurto = (v) => Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const kgCurto = (v) => numeroNaTela(Number(v || 0), { maximumFractionDigits: 2 });
 
 /**
  * O que foi informado no passo 1, numa linha (o botão de voltar a ele):
@@ -1136,7 +1137,7 @@ const textoDaSugestao = (s) =>
 export function quantidadeNaUnidade(produto, unidade, kg) {
   const k = Number(kg);
   if (!Number.isFinite(k) || !(k > 0)) return "";
-  const noCampo = (/** @type {number} */ n) => Number(n.toFixed(4)).toLocaleString("pt-BR", { maximumFractionDigits: 4, useGrouping: false });
+  const noCampo = (/** @type {number} */ n) => numeroNaTela(Number(n.toFixed(4)), { maximumFractionDigits: 4, useGrouping: false });
   if (!unidade) return noCampo(k);
   const c = conversoesOferecidas(produto, "venda").find((x) => x.sigla === unidade);
   const fator = Number(c?.fator);
@@ -1209,7 +1210,7 @@ export const pesoVivoDeQuemConsome = (porLote) => {
 };
 
 const diaDe = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
-const brDe = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+const brDe = (dia) => juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4));
 
 /**
  * D-PROD-201 — datas do lançamento. O abastecimento não pode ser ANTERIOR ao

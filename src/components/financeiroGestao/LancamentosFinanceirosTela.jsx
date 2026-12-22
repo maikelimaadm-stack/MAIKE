@@ -370,6 +370,8 @@ export default function LancamentosFinanceirosTela() {
     mutationFn: (v) => salvarPerfilFinanceiro(v.empresaId, v.dados),
     onSuccess: (_r, v) => {
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "perfil", v.empresaId] });
+      // D-PROD-711: a moeda e o formato valem em todas as telas, e chegam nelas pela lista de empresas.
+      queryClient.invalidateQueries({ queryKey: ["empresas"] });
       if (!daEmpresaAtual(v)) return avisarEmpresaAnterior();
       setDialogo((d) => (d?.tipo === "perfil" ? null : d));
       notifySuccess("Sucesso", "Perfil financeiro salvo");
