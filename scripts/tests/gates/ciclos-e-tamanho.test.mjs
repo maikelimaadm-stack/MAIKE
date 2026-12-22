@@ -1,4 +1,4 @@
-// D-PROD-704 — gate:ciclos e gate:tamanho-do-app.
+// D-PROD-704 — gate:ciclos, gate:backend-alcance e gate:tamanho-do-app.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -38,6 +38,34 @@ describe('gate:ciclos (D-PROD-704)', () => {
     const resolvido = rodar(dir);
     assert.equal(resolvido.status, 1);
     assert.match(resolvido.stderr, /CICLO-RESOLVIDO/);
+  }));
+});
+
+describe('gate:backend-alcance (D-PROD-704)', () => {
+  const rodar = (dir) => runGate('gate-backend-alcance.mjs', { cwd: dir, env: { BACKEND_ALCANCE_ROOT: dir } });
+  const config = (fora) => ({ entradas: ['backend/src/server.js', 'api/fastify.js'], fora });
+
+  test('segue import, reexport e import() das duas entradas; o solto reprova; com motivo passa; a lista não pode sobrar', () => emPasta((dir) => {
+    writeFile(dir, 'backend/src/server.js', "import './app.js';\n");
+    writeFile(dir, 'backend/src/app.js', "export { a } from './a.js';\nexport const b = () => import('./tardio.js');\n");
+    writeFile(dir, 'backend/src/a.js', 'export const a = 1;\n');
+    writeFile(dir, 'backend/src/tardio.js', 'export const t = 1;\n');
+    writeFile(dir, 'backend/src/soNaHospedagem.js', 'export const h = 1;\n');
+    writeFile(dir, 'api/fastify.js', "import '../backend/src/soNaHospedagem.js';\n");
+    writeFile(dir, 'config/backend-fora-do-servidor.json', config([]));
+    assert.equal(rodar(dir).status, 0, rodar(dir).stderr);
+    // Só um arquivo solto o importa: continua sem uso.
+    writeFile(dir, 'backend/src/solto.js', "import './a.js';\n");
+    const solto = rodar(dir);
+    assert.equal(solto.status, 1);
+    assert.match(solto.stderr, /SEM-USO\] backend\/src\/solto\.js/);
+    writeFile(dir, 'config/backend-fora-do-servidor.json', config([{ motivo: 'ferramenta', arquivos: ['backend/src/solto.js'] }]));
+    assert.equal(rodar(dir).status, 0);
+    writeFile(dir, 'config/backend-fora-do-servidor.json', config([{ motivo: '', arquivos: ['backend/src/solto.js', 'backend/src/a.js'] }]));
+    const sobra = rodar(dir);
+    assert.equal(sobra.status, 1);
+    assert.match(sobra.stderr, /SEM-MOTIVO/);
+    assert.match(sobra.stderr, /SOBRANDO\] backend\/src\/a\.js/);
   }));
 });
 

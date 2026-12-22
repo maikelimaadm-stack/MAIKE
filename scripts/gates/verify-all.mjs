@@ -60,6 +60,8 @@ const ETAPAS = [
   ['formatos-regionais', npm('gate:formatos-regionais')],
   // D-PROD-704: nenhum import em roda além dos que já existiam.
   ['ciclos', npm('gate:ciclos')],
+  // D-PROD-704: nenhum arquivo do backend sem uso (o par de source-closure, que só olha src/).
+  ['backend-alcance', npm('gate:backend-alcance')],
   // G4: regras CSS exatamente repetidas só podem diminuir.
   ['css-repetido', npm('gate:css-repetido')],
   // D-PROD-690: a contagem de !important só pode diminuir.

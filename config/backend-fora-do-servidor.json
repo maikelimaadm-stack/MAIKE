@@ -1,0 +1,39 @@
+{
+  "//": "gate:backend-alcance (D-PROD-704): arquivos de backend/src que o servidor não carrega, cada um com o motivo. Lista exata: arquivo novo fora do alcance reprova, e o que passou a ser usado ou saiu tem de sair daqui.",
+  "entradas": ["backend/src/server.js", "api/fastify.js"],
+  "fora": [
+    {
+      "motivo": "ferramenta do repositório: monta o conhecimento do produto (conhecimento.gerado.js, que o servidor lê) pelo script descoberta-sistema",
+      "arquivos": ["backend/src/conhecimentoProduto/fluxosNegocio.js", "backend/src/conhecimentoProduto/montarConhecimento.js"]
+    },
+    {
+      "motivo": "ferramenta do repositório: a descoberta do sistema, usada pelo script e pelo gate descoberta-sistema",
+      "arquivos": [
+        "backend/src/descobertaSistema/classificacao.js",
+        "backend/src/descobertaSistema/coletaFontes.js",
+        "backend/src/descobertaSistema/comparacao.js",
+        "backend/src/descobertaSistema/inventario.js",
+        "backend/src/descobertaSistema/resumo.js",
+        "backend/src/descobertaSistema/verificacoes.js"
+      ]
+    },
+    {
+      "motivo": "ledger pecuário antigo, nunca ligado ao servidor: só os testes e a auditoria scripts/ops/auditarLedgerPecuarioLib.mjs (contrato e erros) usam. Remover é decisão do proprietário",
+      "arquivos": [
+        "backend/src/modules/estoquePecuarioLedger/ledgerPecuarioComandoService.js",
+        "backend/src/modules/estoquePecuarioLedger/ledgerPecuarioContrato.js",
+        "backend/src/modules/estoquePecuarioLedger/ledgerPecuarioDdl.js",
+        "backend/src/modules/estoquePecuarioLedger/ledgerPecuarioErros.js",
+        "backend/src/modules/estoquePecuarioLedger/ledgerPecuarioRepositorioPg.js"
+      ]
+    },
+    {
+      "motivo": "cópia de paridade da conta da perda do cocho da tela (D-PROD-443); o teste de paridade compara as duas",
+      "arquivos": ["backend/src/modules/suplementacaoEventos/perdasDoCocho.js"]
+    },
+    {
+      "motivo": "só tipos (o TypeScript o inclui pela configuração, sem import)",
+      "arquivos": ["backend/src/types/fastify.d.ts"]
+    }
+  ]
+}
