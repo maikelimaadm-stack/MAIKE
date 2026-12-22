@@ -81,7 +81,7 @@ export const criar = async (contexto, entrada) => {
 export const criarEmLote = async (contexto, registros) => {
   const auth = exigirAuthContext(contexto?.auth);
   if (!Array.isArray(registros) || registros.length === 0) {
-    throw new AppError('VALIDATION_FAILED', 'lista vazia');
+    throw new AppError('REQUEST_VALIDATION_FAILED', 'lista vazia');
   }
   for (const entrada of registros) rejeitarReservadosDaSuplementacao(entrada);
   const criados = await emTransacao(TRANSACAO_CURTA, async (tx) => {

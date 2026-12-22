@@ -16508,6 +16508,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** backend `diagnosticoIntegridade`, `diagnosticoIntegridadeCenarios`, `integridadeFazenda` e `manutencaoMedidor` (novos), `r2eR3IntegridadeFatos`, `entradaAnimaisCompraFinanceiro`; smoke `manutencaoBemTelas`, `categoriaManejoCurvaGanho`, `categoriaManejoCriacaoOnline`.
 
+## D-PROD-704 — Qualidade: sorteio nas contas, varredura das rotas, fluxos inteiros e travas novas (Engenharia, PR 4)
+
+**Data:** 2026-12-22 · **Tipo:** testes e travas da CI, com três correções no servidor; sem migração e sem tela · **Base:** D-PROD-137, D-PROD-314, D-PROD-672, D-PROD-701, D-PROD-702
+
+- **Contexto:** os testes cobriam cada etapa com exemplos escolhidos à mão; faltava provar a regra para qualquer valor, conferir a rota nova sem alguém lembrar dela e percorrer compra e rebanho do começo ao fim. Lista, tempos e como repetir uma falha: [`MAIKE-ENGENHARIA-04-QUALIDADE-D704-REPORT.md`](./MAIKE-ENGENHARIA-04-QUALIDADE-D704-REPORT.md).
+- **Decisão, testes:** (1) contas de dinheiro, estoque e rebanho, e sequências de estoque pela API, com sorteio por semente própria e sem biblioteca nova; a falha diz `SEMENTE=<n> CASOS=1`; (2) toda rota registrada é chamada sem sessão (401) e com ids de outro cliente (nenhum dado, nenhuma mudança, nenhum 5xx); rota pública só com motivo na lista; (3) compra completa e rebanho num fluxo só, com o diagnóstico da D-PROD-702 limpo a cada passo; (4) `schema.prisma` e migrations descrevem o mesmo banco.
+- **Decisão, travas:** `gate:ciclos` (import em roda), `gate:backend-alcance` (arquivo do servidor sem uso) e `gate:tamanho-do-app` (o que o aparelho baixa). Limite que precisa subir sobe na mesma PR, com o motivo. O total de JavaScript já nasce com os idiomas da D-PROD-712, que só carregam em inglês ou espanhol.
+- **Correções achadas pelos testes:** cancelar transferência de produto com lote podia ser recusado, porque o recálculo refazia o custo com 4 casas em vez de 8; cinco "não encontrado" fora do catálogo respondiam 500 e a fila do aparelho repetia sem fim: agora 404.
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. Nada de tela; não precisa de build novo.
+- **Reversão:** reverter o commit; nada gravado muda.
+
 ## D-PROD-725 — Ajustes do visual: tabelas legíveis no escuro, entrada ligada curta no celular e toque de 44px no tablet
 
 **Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-462, D-PROD-564, D-PROD-583, D-PROD-693, D-PROD-724

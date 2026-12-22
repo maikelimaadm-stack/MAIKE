@@ -670,6 +670,12 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   PONTO_SUPLEMENTACAO_NOT_FOUND: { http: 404, meaning: 'id não identifica ponto de suplementação (cocho/depósito) deste tenant' },
   PONTO_SUPLEMENTACAO_COM_HISTORICO: { http: 409, meaning: 'cocho/depósito com leituras, eventos de suplementação, movimentações ou saldo de estoque não é excluído; nada foi apagado' },
   BEBEDOUROHISTORICO_NOT_FOUND: { http: 404, meaning: 'id não identifica lançamento de bebedouro deste tenant' },
+  // D-PROD-704: os cinco já eram lançados, mas fora do catálogo viravam 500, e a fila do aparelho repetia para sempre.
+  BEBEDOUROSANIDADE_NOT_FOUND: { http: 404, meaning: 'id não identifica sanidade de bebedouro deste tenant' },
+  BEBEDOUROALERTA_NOT_FOUND: { http: 404, meaning: 'id não identifica alerta de bebedouro deste tenant' },
+  APLICACAOMEDICAMENTO_NOT_FOUND: { http: 404, meaning: 'id não identifica aplicação de medicamento deste tenant' },
+  EVENTOSANITARIO_NOT_FOUND: { http: 404, meaning: 'id não identifica evento sanitário deste tenant' },
+  MANEJOTECNICOREBANHO_NOT_FOUND: { http: 404, meaning: 'id não identifica manejo técnico do rebanho deste tenant' },
   BEBEDOUROHISTORICO_SOMENTE_ULTIMO: {
     http: 409,
     meaning: 'só o lançamento mais recente do bebedouro pode ser excluído (há lançamento posterior); nada foi apagado',
