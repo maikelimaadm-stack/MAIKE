@@ -22,17 +22,12 @@
     content: "";
   }
 
-  /* o "…" da coluna e a caixa de marcar: 44px de largura e a altura da linha, para não pegar o toque da linha vizinha */
+  /* o "…" da coluna: 44px de largura e a altura do cabeçalho, para não pegar o toque da primeira linha.
+     A caixa de marcar tem a regra dela em mk-listas-padrao.css. */
   .mg-grid .th-menu:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::after {
     position: absolute;
     inset: -8px -12px;
     content: "";
-  }
-
-  :is(.cadastro-b1, body.b1-tela) .mg-check .mg-check__input:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
-    inset: -8px -13px;
-    width: auto;
-    height: auto;
   }
 
   /* o espaço: 14px entre botões de 30px dá 44px de centro a centro */

@@ -114,10 +114,44 @@ for (const { nome, rota, texto } of TELAS.filter(({ nome }) => nome === 'produto
       await page.goto(rota);
       await esperarTela(page, page.getByText(texto));
       await expect.poll(() => toqueCurto(page, BARRA), { message: `barra em ${width}×${height}`, timeout: 5000 }).toEqual([]);
-      await expect.poll(() => toqueCurto(page, '.mg-summary .mg-summary__footer-actions > .tb-btn'), { message: `rodapé em ${width}×${height}`, timeout: 5000 }).toEqual([]);
     }
   });
 }
+
+for (const [aparelho, width, height] of /** @type {[string, number, number][]} */ ([['celular', 390, 844], ['tablet', 820, 1180]])) {
+  test(`caixa de marcar no ${aparelho}: o toque nela e em volta marca a linha`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/produtos');
+    await esperarTela(page, page.getByText('Diesel S10'));
+    const erros = await page.evaluate(() => {
+      const caixas = [...document.querySelectorAll('.mg-check')].filter((c) => c.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && c.getBoundingClientRect().width > 0);
+      return caixas.flatMap((c) => {
+        const r = c.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const pontos = { centro: [x, y], direita: [x + 15, y], acima: [x, y - 15], abaixo: [x, y + 15] };
+        return Object.entries(pontos).filter(([, [px, py]]) => document.elementFromPoint(px, py) !== c.querySelector('.mg-check__input')).map(([lado]) => lado);
+      });
+    });
+    expect(erros).toEqual([]);
+    if (aparelho === 'tablet') {
+      const linha = page.getByRole('row').filter({ hasText: 'Diesel S10' }).first();
+      await linha.locator('.mg-check').tap();
+      await expect(linha.locator('.mg-check__input')).toBeChecked();
+    }
+  });
+}
+
+test('registro aberto no tablet: os botões de passar de um registro a outro têm área de toque de 44px', async ({ page }) => {
+  await page.goto('/lancamentosfinanceiros');
+  await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
+  await page.getByRole('row').filter({ hasText: 'FRIGORÍFICO CENTRAL' }).first().dblclick();
+  await expect(page.getByTestId('cadastro-record-nav').filter({ visible: true }).first()).toBeVisible();
+  for (const [width, height] of [[820, 1180], [1180, 820]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => toqueCurto(page, '.mg-summary .b1-reg-nav .tb-btn'), { message: `rodapé em ${width}×${height}`, timeout: 5000 }).toEqual([]);
+  }
+});
 
 test('novo movimento no tablet: os botões da tabela de produtos têm área de toque de 44px', async ({ page }) => {
   await page.goto('/estoque');

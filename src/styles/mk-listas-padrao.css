@@ -748,13 +748,14 @@ header.mk-topnav-header:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
   background: var(--ds-acento-sobre) !important;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
 
-  /* no celular a caixa continua do mesmo tamanho, mas o toque pega 44px em volta dela */
+  /* no celular e no tablet a caixa continua do mesmo tamanho, mas o toque pega 44px em volta dela. As medidas são
+     escritas: uma caixa de marcar não estica só com o `inset` (D-PROD-725) */
   :is(.cadastro-b1, body.b1-tela) .mg-check .mg-check__input:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
-    inset: -13px;
-    width: auto;
-    height: auto;
+    inset: calc((100% - 44px) / 2) auto auto calc((100% - 44px) / 2);
+    width: 44px;
+    height: 44px;
   }
 }
 
