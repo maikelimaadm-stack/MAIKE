@@ -9,6 +9,7 @@ import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmp
 import { prisma } from './gestaoP3Cenario.mjs';
 import { definirFabricaClienteOpenAI } from '../src/modules/assistente/provedores/openaiResponses.js';
 import { definirDeposito, depositoEmMemoria, depositoSupabase } from '../src/modules/assistente/documentos/armazenamentoDocumentos.js';
+import { removerDocumentosVencidos } from '../src/modules/assistente/documentos/documentosService.js';
 import { TAMANHO_MAXIMO, formatoDoArquivo } from '../src/modules/assistente/documentos/formatoDoArquivo.js';
 
 let app;
@@ -227,4 +228,22 @@ test('a leitura entra na conversa como dado, sem fechar o bloco, e só a de quem
   assert.equal(fala.match(/<\/documento_da_pessoa>/g).length, 1);
   assert.ok(!pedidos[0].instructions.includes('4512'), 'nada do papel vai nas instruções');
   assert.equal((await chamar(y, 'POST', '/assistente/perguntar', { empresa_id: y.e.id, pergunta: 'lança', documentos: [id] })).statusCode, 404);
+});
+
+describe('prazo', () => {
+  test('o vencido sai do depósito e do banco; falhou, fica para a próxima; desligado, não mexe', async () => {
+    const x = await montar();
+    const venceu = (await enviar(x, JPEG('vence'))).json();
+    const fica = (await enviar(x, JPEG('fica'))).json();
+    await prisma().documentoAssistente.update({ where: { id: venceu.id }, data: { expira_em: new Date(Date.now() - 1000) } });
+    const existe = async (id) => Boolean(await prisma().documentoAssistente.findUnique({ where: { id } }));
+    assert.deepEqual(await removerDocumentosVencidos({ env: {} }), { removidos: 0, falhas: 0 });
+    assert.equal(await existe(venceu.id), true);
+    definirDeposito({ ...depositoEmMemoria(), remover: async () => { throw new Error('fora do ar'); } });
+    assert.deepEqual(await removerDocumentosVencidos(), { removidos: 0, falhas: 1 });
+    assert.equal(await existe(venceu.id), true);
+    definirDeposito(depositoEmMemoria());
+    assert.deepEqual(await removerDocumentosVencidos(), { removidos: 1, falhas: 0 });
+    assert.deepEqual([await existe(venceu.id), await existe(fica.id)], [false, true]);
+  });
 });

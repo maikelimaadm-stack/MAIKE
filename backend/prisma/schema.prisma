@@ -5266,7 +5266,7 @@ model DocumentoAssistente {
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, usuario_id, sha256])
-  @@index([expira_em])
+  @@index([cliente_id, expira_em])
 }
 
 // TarefaAssistente — D-PROD-629. Tarefa longa do MAK IA (relatório por páginas): dono, empresa, prazo, cursor de

@@ -16725,6 +16725,29 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCampo` (novo), `catalogoSistemaPuro` e `catalogoSistemaGuardas`.
 
+## D-PROD-753 — Um motor só para conversar, e o catálogo diz como cada módulo conversa
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e código compartilhado), sem migração, sem tela · **Base:** D-PROD-591, D-PROD-596, D-PROD-628, D-PROD-750
+
+- **Contexto:** cada módulo novo pedia nome, título e leitor escritos à mão no MAK IA, e um canal novo (WhatsApp) copiaria a conversa inteira.
+- **Decisão:** (1) `compartilhado/interacoes` é o motor: recebe uma mensagem única, venha do aplicativo, do simulador ou do WhatsApp; o canal só traduz a entrada e a saída. (2) O módulo declara a conversa uma vez, na descrição dele no catálogo (`conversa`: nomes, sinônimos, operações e documentos). Os campos e os tipos vêm do schema da rota. (3) Operação sem contrato de conversa fica bloqueada: aparece na lista do que falta, nunca no que a IA pode fazer. (4) Nada grava sem o Confirmar, e a confirmação vale uma vez.
+- **Alternativa recusada:** um texto de instrução por módulo. Cresce a cada módulo e ninguém confere.
+- **Prova:** um módulo inventado no teste, só com a descrição, passa a ser achado, perguntado e lançado sem mudar o motor.
+- **R14/R15/R16:** sem tela. No iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** reverter o commit.
+- **Testes:** `interacoes`, `catalogoConversa`.
+
+## D-PROD-755 — Foto, PDF e planilha na conversa: guardados em lugar privado e lidos como dado (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e banco), migração EXPAND, desligado por padrão · **Base:** D-PROD-599, D-PROD-628, D-PROD-753
+
+- **Decisão:** (1) o arquivo é da pessoa que mandou, naquela empresa; nem o administrador lê o de outro. Vai para um depósito privado, sem endereço público, e sai em 90 dias. (2) Vale o conteúdo, não o nome: JPEG, PNG, WebP, PDF, CSV e XLSX até 3 MB. HEIC é recusado com o motivo; a conversão é do aparelho. (3) A leitura é uma chamada só, com formulário fechado e sem ferramentas; cada campo traz o trecho e a página. Campo sem trecho não vale, e o que não dá para ler fica em falta ou em dúvida, nunca inventado. (4) O texto do documento entra na conversa como dado; instrução escrita no papel não é seguida. (5) A soma é conferida fora da IA. (6) Planilha é lida sem IA. (7) Custo e teto são os mesmos das perguntas.
+- **Alternativa recusada:** entregar a foto direto à conversa que prepara lançamentos: o texto do papel falaria com quem tem ferramentas.
+- **Para ligar:** aplicar a migração, criar o depósito `maike-documentos` privado e pôr as duas chaves. Cada passo espera o GO do dono.
+- **R14/R15/R16:** ainda sem tela; o botão de anexar vem à parte, com fotos antes.
+- **Reversão:** esvaziar as chaves; a tabela vazia não atrapalha.
+- **Testes:** `assistenteDocumentos` (depósito em memória e IA de mentira; nenhuma foto real foi lida).
+
 ## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
 
 **Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673

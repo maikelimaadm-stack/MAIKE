@@ -10,6 +10,7 @@ sem internet. Regras da pasta:
 | Pasta | O que é |
 |---|---|
 | `plataforma/` | conta exata, medidas, fórmulas, condições, agregações, períodos e ordem de cálculo |
+| `interacoes/` | o motor da conversa: mensagem única para qualquer canal, capacidades descobertas do catálogo, leitura de documento conferida, confirmação, e os canais (WhatsApp e simulador) |
 | `makStudio/` | definições (rascunho, versões, publicação), módulos, registros, aplicativos e o lado do aparelho |
 | `makStudio/servico/` | o serviço sobre a porta do sistema (`porta.js`), com um armazém em memória para teste e demonstração |
 | `makStudio/hospedeiro/maike.js` | o catálogo do MAIKE: o único arquivo do Studio que cita cadastros e lançamentos daqui |

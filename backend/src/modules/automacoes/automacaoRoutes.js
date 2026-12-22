@@ -26,6 +26,7 @@ import { entregarTodasPendentes } from '../assistente/assistenteCotacoes.js';
 import { listarAvisos, rodarRegrasDaPlataforma } from '../../plataforma/porta/index.js';
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, rodarAutomacoes } from './automacaoService.js';
 import { concluirOrganizacoesVencidas } from '../conta/contaService.js';
+import { removerDocumentosVencidos } from '../assistente/documentos/documentosService.js';
 import { removerVencidos } from '../lixeira/lixeiraService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -140,6 +141,12 @@ export const registrarAutomacaoRoutes = async (app) => {
       if (Date.now() - inicio < 50_000) lixeira = await removerVencidos({ requestId: request.contexto.requestId });
     } catch (erro) {
       request.log.warn({ err: erro }, 'remoção dos vencidos da lixeira não rodou');
+    }
+    // D-PROD-755: os documentos da conversa que passaram do prazo (só com MAK_IA_DOCUMENTOS_ENABLED).
+    try {
+      if (Date.now() - inicio < 50_000) await removerDocumentosVencidos();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'remoção dos documentos vencidos da conversa não rodou');
     }
     let base = realtime.encerradas ? { ...automacoes, realtime } : automacoes;
     if (regras && Object.values(regras).some(Boolean)) base = { ...base, regras };

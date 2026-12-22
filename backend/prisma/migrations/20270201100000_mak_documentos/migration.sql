@@ -31,7 +31,7 @@ CREATE TABLE "DocumentoAssistente" (
 );
 
 -- CreateIndex
-CREATE INDEX "DocumentoAssistente_expira_em_idx" ON "DocumentoAssistente"("expira_em");
+CREATE INDEX "DocumentoAssistente_cliente_id_expira_em_idx" ON "DocumentoAssistente"("cliente_id", "expira_em");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "DocumentoAssistente_cliente_id_id_key" ON "DocumentoAssistente"("cliente_id", "id");
