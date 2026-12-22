@@ -13,6 +13,7 @@ import {
   dedupeConsecutive,
 } from "./coords.js";
 import { numeroNaTela } from "../regional/formato.js";
+import { t } from "../i18n/estado.js";
 
 const M2_POR_HA = 10000;
 /** Área mínima aceitável no editor (m²) — evita polígono degenerado/colinear. */
@@ -87,11 +88,11 @@ export function validatePolygonForSave(points) {
   /** @type {import('./coords.js').LatLng[]} */
   const ring = stripClosingVertex(parseVertices(points));
   if (!isValidPolygonRing(ring)) {
-    return { ok: false, reason: "Polígono inválido: precisa de pelo menos 3 vértices distintos." };
+    return { ok: false, reason: t("common.poligonoInvalidoPrecisaDePeloMenos3", "Polígono inválido: precisa de pelo menos 3 vértices distintos.") };
   }
   const m2 = areaMetrosQuadrados(ring);
   if (!(m2 > AREA_MINIMA_M2)) {
-    return { ok: false, reason: "Área inválida (vértices colineares ou degenerados).", areaM2: m2 };
+    return { ok: false, reason: t("common.areaInvalidaVerticesColinearesOuDegenerados", "Área inválida (vértices colineares ou degenerados)."), areaM2: m2 };
   }
   return { ok: true, areaM2: m2 };
 }
@@ -105,11 +106,11 @@ export function validateLineForSave(points) {
   /** @type {import('./coords.js').LatLng[]} */
   const cleaned = dedupeConsecutive(points);
   if (cleaned.length < 2) {
-    return { ok: false, reason: "Linha inválida: precisa de pelo menos 2 pontos distintos." };
+    return { ok: false, reason: t("common.linhaInvalidaPrecisaDePeloMenos2", "Linha inválida: precisa de pelo menos 2 pontos distintos.") };
   }
   const meters = comprimentoMetros(cleaned);
   if (!(meters > 0)) {
-    return { ok: false, reason: "Comprimento da linha é zero.", meters };
+    return { ok: false, reason: t("common.comprimentoDaLinhaEZero", "Comprimento da linha é zero."), meters };
   }
   return { ok: true, meters, cleaned };
 }

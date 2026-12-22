@@ -37,6 +37,7 @@ import {
   excluirDaFilaDeEntidades,
 } from '@/lib/offline/offlineEntityRuntime';
 import { numeroNaTela } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
 /**
  * D-PROD-328 — a FILA ÚNICA. Antes, a janela "Sincronização" mostrava só a fila do motor (cochos, depósitos) e os
@@ -63,10 +64,10 @@ import { numeroNaTela } from '@/lib/regional/formato';
 const PREFIXO_CADASTRO = 'cadastro:';
 const PREFIXO_FOTO = 'foto:';
 const PREFIXO_TAREFA_ANTIGA = 'tarefa-antiga:';
-const OPERACAO = { create: 'Cadastro', update: 'Alteração', delete: 'Exclusão' };
+const OPERACAO = { get create() { return t("sync.cadastro", "Cadastro"); }, get update() { return t("sync.alteracao", "Alteração"); }, get delete() { return t("inventory.exclusao", "Exclusão"); } };
 /** "CategoriaManejo" → "categoria manejo". */
 const nomeDaEntidade = (nome) =>
-  String(nome || 'registro')
+  String(nome || t("sync.registro", "registro"))
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase();
 /** @param {string} id @param {string} prefixo */
@@ -99,11 +100,11 @@ export const detalhesDoConteudo = (dados) => {
         continue;
       }
       if (Array.isArray(v)) {
-        if (v.length && k === 'fotos') linhas.push({ rotulo: 'Fotos', valor: String(v.length) });
+        if (v.length && k === 'fotos') linhas.push({ rotulo: t("common.fotos", "Fotos"), valor: String(v.length) });
         continue;
       }
       if (v === null || v === undefined || v === '') continue;
-      if (typeof v === 'boolean') linhas.push({ rotulo: `${prefixo}${rotuloDoCampo(k)}`, valor: v ? 'Sim' : 'Não' });
+      if (typeof v === 'boolean') linhas.push({ rotulo: `${prefixo}${rotuloDoCampo(k)}`, valor: v ? t("common.sim", "Sim") : t("common.nao", "Não") });
       else if (typeof v === 'number' || (typeof v === 'string' && v.length <= 120 && !v.startsWith('data:'))) {
         linhas.push({ rotulo: `${prefixo}${rotuloDoCampo(k)}`, valor: String(v) });
       }
@@ -153,9 +154,9 @@ export const lerFilaDeEnvio = async () => {
       ultimaTentativaEm: i.ultimo_erro?.em ?? null,
       podeTentar: true,
       avisoAoExcluir: baixaFeita
-        ? `A baixa de ${baixaFeita.quantidade} kg no estoque JÁ FOI FEITA e não será desfeita: depois, ajuste o estoque. Prefira "Tentar de novo".`
+        ? t("sync.aBaixaDeKgNoEstoqueJa", "A baixa de {{quantidade}} kg no estoque JÁ FOI FEITA e não será desfeita: depois, ajuste o estoque. Prefira \"Tentar de novo\".", { quantidade: baixaFeita.quantidade })
         : confirmando
-          ? 'Ele já foi enviado uma vez e o sistema não respondeu: pode já ter chegado. Se chegou, continua lá — confira depois.'
+          ? t("sync.eleJaFoiEnviadoUmaVezE", "Ele já foi enviado uma vez e o sistema não respondeu: pode já ter chegado. Se chegou, continua lá — confira depois.")
           : null,
       detalhes: detalhesDoConteudo(i.payload),
       confirmando,
@@ -169,14 +170,14 @@ export const lerFilaDeEnvio = async () => {
       id: `${PREFIXO_CADASTRO}${c.id}`,
       origem: 'cadastro',
       tipo: 'cadastro',
-      rotulo: `${OPERACAO[c.operacao] ?? 'Registro'} de ${nomeDaEntidade(c.entidade)}${nome ? `: ${nome}` : ''}`,
+      rotulo: t("sync.de", "{{OPERACAO}} de {{entidade}}{{valor}}", { OPERACAO: OPERACAO[c.operacao] ?? t("common.registro", "Registro"), entidade: nomeDaEntidade(c.entidade), valor: nome ? `: ${nome}` : '' }),
       estado: c.situacao === 'aguardando' ? 'aguardando' : 'atencao',
       motivo: c.motivo,
       criado_em: c.criado_em ?? SEM_DATA,
       tentativas: c.tentativas,
       ultimaTentativaEm: c.ultimaTentativaEm,
       podeTentar: c.situacao !== 'retido',
-      avisoAoExcluir: c.operacao === 'create' ? 'O registro some do celular, junto com as alterações feitas nele depois.' : null,
+      avisoAoExcluir: c.operacao === 'create' ? t("sync.oRegistroSomeDoCelularJuntoCom", "O registro some do celular, junto com as alterações feitas nele depois.") : null,
       detalhes: detalhesDoConteudo(c.dados),
       confirmando: false,
       progresso: {},
@@ -197,40 +198,40 @@ export const lerFilaDeEnvio = async () => {
       id: `${PREFIXO_FOTO}${tarefaId}`,
       origem: 'foto',
       tipo: 'foto',
-      rotulo: lista.length === 1 ? 'Foto de tarefa' : `${lista.length} fotos de tarefa`,
+      rotulo: lista.length === 1 ? t("sync.fotoDeTarefa", "Foto de tarefa") : t("sync.fotosDeTarefa", "{{nLista}} fotos de tarefa", { nLista: lista.length }),
       estado: atencao ? 'atencao' : esperando ? 'esperando' : 'aguardando',
-      motivo: comErro?.motivo ?? (esperando ? 'Espera a tarefa chegar ao sistema.' : null),
+      motivo: comErro?.motivo ?? (esperando ? t("sync.esperaATarefaChegarAoSistema", "Espera a tarefa chegar ao sistema.") : null),
       criado_em: lista.map((f) => f.criado_em).filter(Boolean).sort()[0] ?? SEM_DATA,
       tentativas: Math.max(...lista.map((f) => f.tentativas)),
       ultimaTentativaEm: comErro?.ultimaTentativaEm ?? null,
       podeTentar: true,
-      avisoAoExcluir: 'As fotos saem do celular e não vão para a tarefa.',
+      avisoAoExcluir: t("sync.asFotosSaemDoCelularENao", "As fotos saem do celular e não vão para a tarefa."),
       detalhes: [
-        { rotulo: 'Fotos', valor: String(lista.length) },
-        { rotulo: 'Tamanho', valor: `${numeroNaTela(kb)} KB` },
+        { rotulo: t("common.fotos", "Fotos"), valor: String(lista.length) },
+        { rotulo: t("sync.tamanho", "Tamanho"), valor: `${numeroNaTela(kb)} KB` },
       ],
       confirmando: false,
       progresso: {},
       ultimo_erro: comErro ? { mensagem: comErro.motivo ?? '' } : null,
     });
   }
-  for (const t of tarefasAntigas) {
+  for (const tt of tarefasAntigas) {
     itens.push({
-      id: `${PREFIXO_TAREFA_ANTIGA}${t.chave}`,
+      id: `${PREFIXO_TAREFA_ANTIGA}${tt.chave}`,
       origem: 'tarefa-antiga',
       tipo: 'tarefa',
-      rotulo: `${t.operacao === 'update' ? 'Alteração da tarefa' : 'Tarefa'}: ${t.titulo}`,
-      estado: t.situacao,
-      motivo: t.motivo,
-      criado_em: t.criado_em ?? SEM_DATA,
-      tentativas: t.tentativas,
-      ultimaTentativaEm: t.ultimaTentativaEm,
+      rotulo: `${tt.operacao === 'update' ? t("sync.alteracaoDaTarefa", "Alteração da tarefa") : t("activities.tarefa3", "Tarefa")}: ${tt.titulo}`,
+      estado: tt.situacao,
+      motivo: tt.motivo,
+      criado_em: tt.criado_em ?? SEM_DATA,
+      tentativas: tt.tentativas,
+      ultimaTentativaEm: tt.ultimaTentativaEm,
       podeTentar: true,
-      avisoAoExcluir: t.fotos ? `A tarefa e as ${t.fotos} foto(s) dela saem do celular.` : 'A tarefa sai do celular.',
-      detalhes: detalhesDoConteudo(t.dados),
+      avisoAoExcluir: tt.fotos ? t("sync.aTarefaEAsFotoSDela", "A tarefa e as {{fotos}} foto(s) dela saem do celular.", { fotos: tt.fotos }) : t("sync.aTarefaSaiDoCelular", "A tarefa sai do celular."),
+      detalhes: detalhesDoConteudo(tt.dados),
       confirmando: false,
       progresso: {},
-      ultimo_erro: t.motivo ? { mensagem: t.motivo } : null,
+      ultimo_erro: tt.motivo ? { mensagem: tt.motivo } : null,
     });
   }
   // Primeiro o que precisa da pessoa; depois, do mais antigo para o mais novo.
@@ -321,4 +322,4 @@ export const ligarEnvioDaSessao = (sessao) => {
 export const nutricaoAguardandoEnvio = async (empresaId) =>
   (await registrosAguardandoDoTipo(TIPO_LANCAMENTO_COCHO))
     .filter((r) => !empresaId || /** @type {any} */ (r.payload)?.evento?.empresa_id === empresaId)
-    .map((r) => ({ id: r.operationId, rotulo: 'Nutrição aguardando envio' }));
+    .map((r) => ({ id: r.operationId, rotulo: t("sync.nutricaoAguardandoEnvio", "Nutrição aguardando envio") }));

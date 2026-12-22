@@ -12,6 +12,7 @@ import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusa
 import { mensagemRecalculoDaExclusao } from "@/lib/gestaoErros";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -46,8 +47,6 @@ import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
  *   div.mk-dp-hist__excluir[data-estado-cancelamento] > div > button + p (motivo de estar desligado)
  */
 
-/** D-PROD-298: sem internet, a exclusão fica no aparelho e sobe quando a internet voltar. */
-export const TEXTO_SEM_CONEXAO_TRANSFERENCIA = "Sem internet: a exclusão fica no celular e vai ao sistema quando a internet voltar.";
 export const MOTIVO_MINIMO_TRANSFERENCIA = 3;
 export const MOTIVO_MAXIMO_TRANSFERENCIA = 500;
 
@@ -135,11 +134,9 @@ const RECUSAS_DEFINITIVAS = new Set([
 /** Respostas do ensaio que tornam a ação obsoleta no cartão: ao fechar, relê o histórico. */
 const ENSAIO_OBSOLETO = new Set(["original_ja_estornado", "original_nao_ativo"]);
 const CODIGOS_NAO_ENCONTRADO = new Set(["MOVIMENTACAO_ESTOQUE_NOT_FOUND", "EMPRESA_NOT_FOUND", "PRODUTO_NOT_FOUND"]);
+/** O texto em português (referência); na tela sai pelo `t()`. */
 export const TEXTO_PERMISSAO_REVOGADA_REENVIO =
   "Você não tem mais permissão para excluir transferências. A exclusão enviada antes pode ter sido concluída: confira o histórico do depósito.";
-
-const MENSAGEM_PADRAO = "Não foi possível excluir a transferência. Nada foi alterado.";
-const MENSAGEM_LOTES = "Esta transferência não pode ser excluída com segurança porque os lotes dela mudaram fora do controle do estoque. Nada foi alterado.";
 
 /** Mensagem em português por código/`reason` da recusa do servidor. */
 export const mensagemDaRecusaTransferencia = (codigo, detalhes) => {
@@ -150,42 +147,42 @@ export const mensagemDaRecusaTransferencia = (codigo, detalhes) => {
   if (codigo === "TRANSFERENCIA_CANCELAMENTO_BLOQUEADO") {
     switch (d.reason) {
       case "movimento_posterior": {
-        const lado = d.lado === "origem" ? "de origem" : "de destino";
+        const lado = d.lado === "origem" ? t("inventory.deOrigem", "de origem") : t("inventory.deDestino", "de destino");
         const numero = d.movimento_numero ? ` (nº ${d.movimento_numero})` : "";
-        return `Esta transferência não pode ser excluída porque o produto já teve outro movimento no depósito ${lado}${numero} depois dela. Para corrigir, lance uma transferência de volta. Nada foi alterado.`;
+        return t("inventory.estaTransferenciaNaoPodeSerExcluidaPorque7", "Esta transferência não pode ser excluída porque o produto já teve outro movimento no depósito {{lado}}{{numero}} depois dela. Para corrigir, lance uma transferência de volta. Nada foi alterado.", { lado, numero });
       }
       case "camada_consumida":
       case "saldo_local_divergente":
-        return "Esta transferência não pode ser excluída porque o estoque recebido já foi usado. Nada foi alterado.";
+        return t("inventory.estaTransferenciaNaoPodeSerExcluidaPorque6", "Esta transferência não pode ser excluída porque o estoque recebido já foi usado. Nada foi alterado.");
       case "fatias_ausentes":
       case "par_incoerente":
-        return "Esta transferência não pode ser excluída porque é antiga, sem rastreio de lotes. Nada foi alterado.";
+        return t("inventory.estaTransferenciaNaoPodeSerExcluidaPorque5", "Esta transferência não pode ser excluída porque é antiga, sem rastreio de lotes. Nada foi alterado.");
       case "original_ja_estornado":
-        return "Esta transferência já foi excluída.";
+        return t("inventory.estaTransferenciaJaFoiExcluida", "Esta transferência já foi excluída.");
       case "original_nao_ativo":
-        return "Esta transferência não pode ser excluída porque não está ativa. Nada foi alterado.";
+        return t("inventory.estaTransferenciaNaoPodeSerExcluidaPorque4", "Esta transferência não pode ser excluída porque não está ativa. Nada foi alterado.");
       case "nao_e_transferencia":
-        return "Este registro não é uma transferência entre depósitos. Nada foi alterado.";
+        return t("inventory.esteRegistroNaoEUmaTransferenciaEntre", "Este registro não é uma transferência entre depósitos. Nada foi alterado.");
       case "linhagem_divergente":
       case "camada_divergente":
       case "lote_indisponivel_para_devolucao":
       case "devolucao_excede_entrada":
-        return MENSAGEM_LOTES;
+        return t("inventory.estaTransferenciaNaoPodeSerExcluidaCom", "Esta transferência não pode ser excluída com segurança porque os lotes dela mudaram fora do controle do estoque. Nada foi alterado.");
       default:
-        return MENSAGEM_PADRAO;
+        return t("inventory.naoFoiPossivelExcluirATransferenciaNada", "Não foi possível excluir a transferência. Nada foi alterado.");
     }
   }
   if (codigo === "ESTOQUE_LOCAL_INVALIDO") {
     return d.reason === "local_inativo"
-      ? "Esta transferência não pode ser excluída porque o depósito de origem está inativo e não pode receber o estoque de volta. Reative-o, exclua e desative de novo. Nada foi alterado."
-      : "Esta transferência não pode ser excluída porque um dos depósitos dela não existe mais. Nada foi alterado.";
+      ? t("inventory.estaTransferenciaNaoPodeSerExcluidaPorque3", "Esta transferência não pode ser excluída porque o depósito de origem está inativo e não pode receber o estoque de volta. Reative-o, exclua e desative de novo. Nada foi alterado.")
+      : t("inventory.estaTransferenciaNaoPodeSerExcluidaPorque2", "Esta transferência não pode ser excluída porque um dos depósitos dela não existe mais. Nada foi alterado.");
   }
-  if (codigo === "OPERACAO_VALORES_INVALIDOS") return "Esta transferência não pode ser excluída porque a devolução passaria do limite de estoque do depósito de origem. Nada foi alterado.";
-  if (codigo === "ACAO_NAO_PERMITIDA") return "Você não tem permissão para excluir transferências entre depósitos.";
-  if (codigo === "MOVIMENTACAO_ESTOQUE_NOT_FOUND" || codigo === "EMPRESA_NOT_FOUND" || codigo === "PRODUTO_NOT_FOUND") return "Transferência não encontrada nesta fazenda. Nada foi alterado.";
-  if (codigo === "IDEMPOTENCY_CONFLICT") return "Esta exclusão já foi enviada com outro motivo. Feche e abra de novo para recomeçar.";
-  if (codigo === "REQUEST_VALIDATION_FAILED") return `Informe o motivo da exclusão (${MOTIVO_MINIMO_TRANSFERENCIA} a ${MOTIVO_MAXIMO_TRANSFERENCIA} caracteres).`;
-  return MENSAGEM_PADRAO;
+  if (codigo === "OPERACAO_VALORES_INVALIDOS") return t("inventory.estaTransferenciaNaoPodeSerExcluidaPorque", "Esta transferência não pode ser excluída porque a devolução passaria do limite de estoque do depósito de origem. Nada foi alterado.");
+  if (codigo === "ACAO_NAO_PERMITIDA") return t("inventory.voceNaoTemPermissaoParaExcluirTransferencias", "Você não tem permissão para excluir transferências entre depósitos.");
+  if (codigo === "MOVIMENTACAO_ESTOQUE_NOT_FOUND" || codigo === "EMPRESA_NOT_FOUND" || codigo === "PRODUTO_NOT_FOUND") return t("inventory.transferenciaNaoEncontradaNestaFazendaNadaFoi", "Transferência não encontrada nesta fazenda. Nada foi alterado.");
+  if (codigo === "IDEMPOTENCY_CONFLICT") return t("inventory.estaExclusaoJaFoiEnviadaComOutro", "Esta exclusão já foi enviada com outro motivo. Feche e abra de novo para recomeçar.");
+  if (codigo === "REQUEST_VALIDATION_FAILED") return t("inventory.informeOMotivoDaExclusaoACaracteres", "Informe o motivo da exclusão ({{MOTIVO_MINIMO_TRANSFERENCIA}} a {{MOTIVO_MAXIMO_TRANSFERENCIA}} caracteres).", { MOTIVO_MINIMO_TRANSFERENCIA, MOTIVO_MAXIMO_TRANSFERENCIA });
+  return t("inventory.naoFoiPossivelExcluirATransferenciaNada", "Não foi possível excluir a transferência. Nada foi alterado.");
 };
 
 const fmtKg = (v) => {
@@ -260,23 +257,23 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
   // D-PROD-298: sem internet, confirma e guarda a exclusão (o servidor confere tudo quando ela subir).
   const excluirSemInternet = async () => {
     const ok = await pedirConfirmacaoSemInternet({
-      titulo: "Excluir transferência sem internet?",
+      titulo: t("inventory.excluirTransferenciaSemInternet", "Excluir transferência sem internet?"),
       descricao:
-        "A exclusão fica guardada neste celular e vai ao sistema quando a internet voltar. Lá, o produto volta ao local de origem. Se o sistema recusar, ela aparece em \"Sincronização\".",
-      textoConfirmar: "Excluir",
+        t("inventory.aExclusaoFicaGuardadaNesteCelularE", "A exclusão fica guardada neste celular e vai ao sistema quando a internet voltar. Lá, o produto volta ao local de origem. Se o sistema recusar, ela aparece em \"Sincronização\"."),
+      textoConfirmar: t("common.excluir", "Excluir"),
       perigo: true,
     });
     if (!ok) return;
     const p = lerPendenteTransferencia(escopo, id);
     try {
-      await cancelarTransferenciaSemInternet({ movimento, empresaId, motivo: p?.motivo || MOTIVO_EXCLUSAO_MAPA, operationId: p?.operation_id || novaChave() });
+      await cancelarTransferenciaSemInternet({ movimento, empresaId, motivo: p?.motivo || "Excluído pelo histórico do mapa", operationId: p?.operation_id || novaChave() });
       limparPendente(escopo, id);
       setCancelada(true);
-      toast.success("Transferência excluída.");
+      toast.success(t("inventory.transferenciaExcluida", "Transferência excluída."));
       await recarregarAposCancelarTransferencia(queryClient, empresaId);
       onCancelado?.();
     } catch (erro) {
-      toast.error(/** @type {any} */ (erro)?.message || "Não foi possível excluir agora.");
+      toast.error(/** @type {any} */ (erro)?.message || t("inventory.naoFoiPossivelExcluirAgora", "Não foi possível excluir agora."));
     }
   };
 
@@ -362,17 +359,17 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
     gravarPendente(escopo, id, { operation_id: chave, motivo: texto });
     try {
       const r = await cancelarTransferenciaEntreDepositos({ movimentacaoId: id, empresaId, motivo: texto, operationId: chave });
-      await concluir(r.replay ? "Transferência excluída (confirmado pelo servidor)." : "Transferência excluída.");
+      await concluir(r.replay ? t("inventory.transferenciaExcluidaConfirmadoPeloServidor", "Transferência excluída (confirmado pelo servidor).") : t("inventory.transferenciaExcluida", "Transferência excluída."));
     } catch (erro) {
       const codigo = codigoDoServidor(erro);
       const detalhes = detalhesDoServidor(erro);
       if (codigo === "TRANSFERENCIA_CANCELAMENTO_BLOQUEADO" && detalhes.reason === "original_ja_estornado") {
         // Já excluída (por esta ou outra tela): relê e o cartão sai do histórico.
-        await concluir("Esta transferência já estava excluída.");
+        await concluir(t("inventory.estaTransferenciaJaEstavaExcluida", "Esta transferência já estava excluída."));
       } else if (codigo === "ACAO_NAO_PERMITIDA" && desconhecido) {
         // Reenvio de resultado desconhecido negado: o envio anterior pode ter sido concluído antes da revogação.
         // Não conclusivo: a pendência (mesma chave, mesmo motivo) fica; ao fechar, relê o histórico (mostra o que houve).
-        setRecusa(TEXTO_PERMISSAO_REVOGADA_REENVIO);
+        setRecusa(t("inventory.voceNaoTemMaisPermissaoParaExcluir", "Você não tem mais permissão para excluir transferências. A exclusão enviada antes pode ter sido concluída: confira o histórico do depósito."));
         recarregarAoFecharRef.current = true;
       } else if (codigo && RECUSAS_DEFINITIVAS.has(codigo)) {
         limparPendente(escopo, id);
@@ -393,9 +390,9 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
   const estado = cancelada
     ? { habilitado: false, motivo: null }
     : !online
-    ? { habilitado: true, motivo: TEXTO_SEM_CONEXAO_TRANSFERENCIA }
+    ? { habilitado: true, motivo: t("inventory.semInternetAExclusaoFicaNoCelular", "Sem internet: a exclusão fica no celular e vai ao sistema quando a internet voltar.") }
     : pendente
-      ? { habilitado: true, motivo: "Exclusão anterior sem confirmação do servidor: abra para reenviar a mesma operação." }
+      ? { habilitado: true, motivo: t("inventory.exclusaoAnteriorSemConfirmacaoDoServidorAbra", "Exclusão anterior sem confirmação do servidor: abra para reenviar a mesma operação.") }
       : { habilitado: true, motivo: null };
   const idMotivo = `motivo-cancelar-transferencia-${id}`;
   const efeitos = e?.efeitos ?? null;
@@ -415,7 +412,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
     >
       {semGatilho ? null : cancelada ? (
         <p role="status" className="max-w-full text-xs leading-snug text-[var(--ds-texto-2)]">
-          Transferência excluída.
+          {t("inventory.transferenciaExcluida", "Transferência excluída.")}
         </p>
       ) : (
       <div>
@@ -432,7 +429,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
             if (estado.habilitado) abrir();
           }}
         >
-          Excluir transferência
+          {t("inventory.excluirTransferencia", "Excluir transferência")}
         </Button>
         {estado.motivo ? (
           <p id={idMotivo} className="max-w-full text-xs leading-snug text-[var(--ds-texto-2)]">
@@ -447,13 +444,11 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
         aberto={aberto}
         onFechar={() => fechar(false)}
         podeFechar={!enviando}
-        titulo="Excluir transferência"
+        titulo={t("inventory.excluirTransferencia", "Excluir transferência")}
         descricao={
           <>
-            {movimento?.produto_nome || "Produto"} · {fmtKg(quantidade)} {unidade} · {origemNome} → {destinoNome}
-            {movimento?.numero_movimentacao ? ` · nº ${movimento.numero_movimentacao}` : ""}. Ao excluir, o produto volta ao depósito de origem e
-            sai do de destino, e a transferência sai do histórico do depósito. Se o produto teve outros movimentos depois dela nesses depósitos,
-            o custo médio deles é recalculado.
+            {movimento?.produto_nome || t("inventory.produto", "Produto")} · {fmtKg(quantidade)} {unidade} · {origemNome} → {destinoNome}
+            {movimento?.numero_movimentacao ? tn("inventory.nAoExcluirOProdutoVoltaAo", " · nº {{numero_movimentacao}}. Ao excluir, o produto volta ao depósito de origem e sai do de destino, e a transferência sai do histórico do depósito. Se o produto teve outros movimentos depois dela nesses depósitos, o custo médio deles é recalculado.", { numero_movimentacao: movimento.numero_movimentacao }) : t("inventory.aoExcluirOProdutoVoltaAoDeposito", ". Ao excluir, o produto volta ao depósito de origem e sai do de destino, e a transferência sai do histórico do depósito. Se o produto teve outros movimentos depois dela nesses depósitos, o custo médio deles é recalculado.")}
           </>
         }
         contentProps={{
@@ -472,14 +467,14 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
               <BotaoVoltar onClick={() => fechar(false)} disabled={enviando} />
               <span className="flex-1" aria-hidden />
               <button type="button" className="tb-btn tb-btn-red min-h-11" disabled={!podeEnviar} onClick={confirmar}>
-                {enviando ? "Excluindo..." : desconhecido ? "Tentar de novo" : "Excluir transferência"}
+                {enviando ? t("inventory.excluindo2", "Excluindo...") : desconhecido ? t("inventory.tentarDeNovo", "Tentar de novo") : t("inventory.excluirTransferencia", "Excluir transferência")}
               </button>
             </>
           ) : null
         }
       >
-        {!online ? <div role="alert" className="text-sm text-[var(--ds-aviso-texto)]">{TEXTO_SEM_CONEXAO_TRANSFERENCIA}</div> : null}
-        {online && conferindo ? <div role="status" className="text-sm text-[var(--ds-texto-2)]">Conferindo no servidor...</div> : null}
+        {!online ? <div role="alert" className="text-sm text-[var(--ds-aviso-texto)]">{t("inventory.semInternetAExclusaoFicaNoCelular", "Sem internet: a exclusão fica no celular e vai ao sistema quando a internet voltar.")}</div> : null}
+        {online && conferindo ? <div role="status" className="text-sm text-[var(--ds-texto-2)]">{t("inventory.conferindoNoServidor", "Conferindo no servidor...")}</div> : null}
         {semPermissaoNoServidor ? (
           <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
             {mensagemDaRecusaTransferencia("ACAO_NAO_PERMITIDA")}
@@ -492,9 +487,9 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
         ) : null}
         {elegibilidade.isError && !semPermissaoNoServidor && !naoEncontradaNoServidor && !desconhecido ? (
           <div role="alert" className="flex items-center justify-between gap-2 text-sm text-[var(--ds-erro)]">
-            <span>Não foi possível conferir agora.</span>
+            <span>{t("inventory.naoFoiPossivelConferirAgora", "Não foi possível conferir agora.")}</span>
             <button type="button" className="tb-btn min-h-11" disabled={conferindo} onClick={() => elegibilidade.refetch()}>
-              Conferir de novo
+              {t("inventory.conferirDeNovo", "Conferir de novo")}
             </button>
           </div>
         ) : null}
@@ -507,10 +502,10 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
         {(elegivelAgora || desconhecido) ? (
           <div className="space-y-2">
             <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] px-2 py-1.5 text-xs text-[var(--ds-texto)]">
-              <div className="font-semibold">Efeito ao excluir</div>
-              <div>{`${origemNome}: +${fmtKg(quantidade)} ${unidade} (volta ao depósito de origem)`}</div>
-              <div>{`${destinoNome}: −${fmtKg(quantidade)} ${unidade} (sai do depósito de destino)`}</div>
-              {valor ? <div>{`Valor devolvido à origem: ${valor}`}</div> : null}
+              <div className="font-semibold">{t("inventory.efeitoAoExcluir", "Efeito ao excluir")}</div>
+              <div>{t("inventory.voltaAoDepositoDeOrigem", "{{origemNome}}: +{{quantidade}} {{unidade}} (volta ao depósito de origem)", { origemNome, quantidade: fmtKg(quantidade), unidade })}</div>
+              <div>{t("inventory.saiDoDepositoDeDestino", "{{destinoNome}}: −{{quantidade}} {{unidade}} (sai do depósito de destino)", { destinoNome, quantidade: fmtKg(quantidade), unidade })}</div>
+              {valor ? <div>{t("inventory.valorDevolvidoAOrigem", "Valor devolvido à origem: {{valor}}", { valor })}</div> : null}
             </div>
             {elegivelAgora && efeitos?.recalculo ? (
               <div className="grid grid-cols-12">
@@ -519,7 +514,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
             ) : null}
             {desconhecido ? (
               <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
-                Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
+                {t("inventory.semConfirmacaoDoServidorAExclusaoPode", "Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.")}
               </div>
             ) : null}
             {recusa ? (

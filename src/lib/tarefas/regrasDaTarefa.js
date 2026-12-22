@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * D-PROD-398 — regras da tarefa no aparelho (funções puras, sem React e sem rede).
  *
@@ -29,12 +30,12 @@ export const ACOES_TAREFA = Object.freeze(['iniciar', 'pausar', 'retomar', 'conc
  *   campo: 'motivo'|'observacao'|null, obrigatorio: boolean}>>>}
  */
 const REGRAS = Object.freeze({
-  iniciar: Object.freeze({ de: [STATUS_TAREFA.PENDENTE], para: STATUS_TAREFA.EM_ANDAMENTO, rotulo: 'Iniciar', evento: 'Início', campo: null, obrigatorio: false }),
-  pausar: Object.freeze({ de: [STATUS_TAREFA.EM_ANDAMENTO], para: STATUS_TAREFA.PAUSADA, rotulo: 'Pausar', evento: 'Pausa', campo: 'motivo', obrigatorio: false }),
-  retomar: Object.freeze({ de: [STATUS_TAREFA.PAUSADA], para: STATUS_TAREFA.EM_ANDAMENTO, rotulo: 'Retomar', evento: 'Retomada', campo: null, obrigatorio: false }),
-  concluir: Object.freeze({ de: [STATUS_TAREFA.EM_ANDAMENTO, STATUS_TAREFA.PAUSADA], para: STATUS_TAREFA.CONCLUIDA, rotulo: 'Concluir', evento: 'Conclusão', campo: 'observacao', obrigatorio: true }),
-  reabrir: Object.freeze({ de: [STATUS_TAREFA.CONCLUIDA], para: STATUS_TAREFA.EM_ANDAMENTO, rotulo: 'Reabrir', evento: 'Reabertura', campo: 'motivo', obrigatorio: true }),
-  cancelar: Object.freeze({ de: [STATUS_TAREFA.PENDENTE, STATUS_TAREFA.EM_ANDAMENTO, STATUS_TAREFA.PAUSADA], para: STATUS_TAREFA.CANCELADA, rotulo: 'Cancelar', evento: 'Cancelamento', campo: 'motivo', obrigatorio: true }),
+  iniciar: Object.freeze({ de: [STATUS_TAREFA.PENDENTE], para: STATUS_TAREFA.EM_ANDAMENTO, get rotulo() { return t("activities.iniciar2", "Iniciar"); }, evento: 'Início', campo: null, obrigatorio: false }),
+  pausar: Object.freeze({ de: [STATUS_TAREFA.EM_ANDAMENTO], para: STATUS_TAREFA.PAUSADA, get rotulo() { return t("activities.pausar", "Pausar"); }, evento: 'Pausa', campo: 'motivo', obrigatorio: false }),
+  retomar: Object.freeze({ de: [STATUS_TAREFA.PAUSADA], para: STATUS_TAREFA.EM_ANDAMENTO, get rotulo() { return t("activities.retomar", "Retomar"); }, evento: 'Retomada', campo: null, obrigatorio: false }),
+  concluir: Object.freeze({ de: [STATUS_TAREFA.EM_ANDAMENTO, STATUS_TAREFA.PAUSADA], para: STATUS_TAREFA.CONCLUIDA, get rotulo() { return t("common.concluir", "Concluir"); }, evento: 'Conclusão', campo: 'observacao', obrigatorio: true }),
+  reabrir: Object.freeze({ de: [STATUS_TAREFA.CONCLUIDA], para: STATUS_TAREFA.EM_ANDAMENTO, get rotulo() { return t("activities.reabrir", "Reabrir"); }, evento: 'Reabertura', campo: 'motivo', obrigatorio: true }),
+  cancelar: Object.freeze({ de: [STATUS_TAREFA.PENDENTE, STATUS_TAREFA.EM_ANDAMENTO, STATUS_TAREFA.PAUSADA], para: STATUS_TAREFA.CANCELADA, get rotulo() { return t("common.cancelar", "Cancelar"); }, evento: 'Cancelamento', campo: 'motivo', obrigatorio: true }),
 });
 
 /** Ações de cada estado, na ordem de importância (a primeira é o botão principal). */
@@ -220,7 +221,7 @@ export const tempoTrabalhadoSegundos = (tarefa, agoraMs = Date.now()) => {
  */
 export const formatarDuracao = (segundos) => {
   const s = Number(segundos);
-  if (!Number.isFinite(s) || s < 60) return 'menos de 1 min';
+  if (!Number.isFinite(s) || s < 60) return t("activities.menosDe1Min", "menos de 1 min");
   const minutosTotais = Math.floor(s / 60);
   const horas = Math.floor(minutosTotais / 60);
   const minutos = minutosTotais % 60;
@@ -265,5 +266,5 @@ export const textoDoPrazo = (tarefa) => {
   const dia = diaIso(tarefa?.data_prevista);
   if (!dia) return '';
   const [, m, d] = dia.split('-');
-  return horaPrevistaValida(tarefa?.hora_prevista) ? `${d}/${m} às ${tarefa?.hora_prevista}` : `${d}/${m}`;
+  return horaPrevistaValida(tarefa?.hora_prevista) ? t("activities.as2", "{{d}}/{{m}} às {{hora_prevista}}", { d, m, hora_prevista: String(tarefa?.hora_prevista) }) : `${d}/${m}`;
 };

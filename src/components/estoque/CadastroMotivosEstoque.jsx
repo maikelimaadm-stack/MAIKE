@@ -7,6 +7,7 @@ import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
 import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t } from "@/lib/i18n";
 const IconeEditar = iconeDaAcao("editar");
 
 /**
@@ -45,7 +46,7 @@ export default function CadastroMotivosEstoque({ titulo, explicacao, chave, list
       await acao();
       await queryClient.invalidateQueries({ queryKey: [...chave] });
     } catch (falha) {
-      setErro(mensagemErro(falha, "Não foi possível salvar o motivo."));
+      setErro(mensagemErro(falha, t("inventory.naoFoiPossivelSalvarOMotivo", "Não foi possível salvar o motivo.")));
     } finally {
       setOcupado(false);
     }
@@ -71,27 +72,27 @@ export default function CadastroMotivosEstoque({ titulo, explicacao, chave, list
                   onChange={(ev) => setEditando({ id: m.id, nome: ev.target.value })}
                   maxLength={80}
                   className="mg-input min-w-0 flex-1 normal-case"
-                  aria-label="Novo nome do motivo"
+                  aria-label={t("inventory.novoNomeDoMotivo", "Novo nome do motivo")}
                   data-testid="motivo-editar-nome"
                 />
                 <button type="button" className="tb-btn tb-btn-green" disabled={ocupado} onClick={() => executar(async () => { await editar(m.id, { nome: editando.nome }); setEditando(null); })} data-testid="motivo-salvar-nome">
-                  Salvar
+                  {t("common.salvar", "Salvar")}
                 </button>
-                <button type="button" className="tb-btn" disabled={ocupado} onClick={() => setEditando(null)}>Cancelar</button>
+                <button type="button" className="tb-btn" disabled={ocupado} onClick={() => setEditando(null)}>{t("common.cancelar", "Cancelar")}</button>
               </>
             ) : (
               <>
                 <span className={`min-w-0 flex-1 ${m.ativo ? "" : "line-through opacity-60"}`}>{m.nome}</span>
-                {m.padrao ? <span className="text-[11px] text-[var(--ds-texto-2)]">padrão</span> : null}
+                {m.padrao ? <span className="text-[11px] text-[var(--ds-texto-2)]">{t("inventory.padrao", "padrão")}</span> : null}
                 {!m.padrao ? (
                   <B1MenuAcoesDaLinha
-                    rotulo={`Ações de ${m.nome}`}
+                    rotulo={t("inventory.acoesDe", "Ações de {{nome}}", { nome: m.nome })}
                     titulo={m.nome}
                     testId={`motivo-${m.id}-acoes`}
                     grupos={[
                       [
-                        { key: "renomear", label: "Renomear", icon: IconeEditar ? <IconeEditar size={16} /> : undefined, disabled: ocupado, onSelect: () => setEditando({ id: m.id, nome: m.nome }) },
-                        { key: "ativo", label: m.ativo ? "Desativar" : "Reativar", danger: m.ativo, disabled: ocupado, onSelect: () => void executar(() => editar(m.id, { ativo: !m.ativo })) },
+                        { key: "renomear", label: t("inventory.renomear", "Renomear"), icon: IconeEditar ? <IconeEditar size={16} /> : undefined, disabled: ocupado, onSelect: () => setEditando({ id: m.id, nome: m.nome }) },
+                        { key: "ativo", label: m.ativo ? t("inventory.desativar", "Desativar") : t("inventory.reativar", "Reativar"), danger: m.ativo, disabled: ocupado, onSelect: () => void executar(() => editar(m.id, { ativo: !m.ativo })) },
                       ],
                     ]}
                   />
@@ -101,7 +102,7 @@ export default function CadastroMotivosEstoque({ titulo, explicacao, chave, list
           </li>
         ))}
       </ul>
-      <CampoTexto label="Novo motivo" value={novo} onChange={setNovo} maxLength={80} span={9} keepCase />
+      <CampoTexto label={t("inventory.novoMotivo", "Novo motivo")} value={novo} onChange={setNovo} maxLength={80} span={9} keepCase />
       <div className="col-span-12 flex items-end md:col-span-3">
         <button
           type="button"
@@ -110,7 +111,7 @@ export default function CadastroMotivosEstoque({ titulo, explicacao, chave, list
           onClick={() => executar(async () => { await criar(novo.trim()); setNovo(""); })}
           data-testid="motivo-incluir"
         >
-          <Plus size={14} aria-hidden /> Incluir
+          <Plus size={14} aria-hidden /> {t("inventory.incluir", "Incluir")}
         </button>
       </div>
       {erro ? (

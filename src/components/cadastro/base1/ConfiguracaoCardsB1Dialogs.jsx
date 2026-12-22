@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { RadioRow } from "./Base1Ui";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
@@ -13,10 +14,10 @@ const X = ICONE_DA_ACAO.fechar.web;
 const Marcado = ICONE_DO_CONTROLE.marcado.web;
 
 const PER_ROW = [
-  { n: 1, hint: "Até 5 campos por linha no card" },
-  { n: 2, hint: "Até 2 campos por linha no card" },
-  { n: 3, hint: "1 campo por linha no card" },
-  { n: 4, hint: "1 campo por linha no card" },
+  { n: 1, get hint() { return t("settings.ate5CamposPorLinhaNoCard", "Até 5 campos por linha no card"); } },
+  { n: 2, get hint() { return t("settings.ate2CamposPorLinhaNoCard", "Até 2 campos por linha no card"); } },
+  { n: 3, get hint() { return t("settings.n1CampoPorLinhaNoCard", "1 campo por linha no card"); } },
+  { n: 4, get hint() { return t("settings.n1CampoPorLinhaNoCard", "1 campo por linha no card"); } },
 ];
 const MAX_CARD_FIELDS = 10;
 
@@ -38,12 +39,12 @@ function CardsB1DialogShell({ open, onFechar, titulo, children, onAplicar, testI
   if (celular) {
     return (
       <MobileSheet open onClose={onFechar} label={titulo} title={titulo} className="mk-config-sheet" headerAction={
-        <button type="button" className="mk-sheet__new" aria-label="Aplicar" title="Aplicar" onClick={onAplicar}><Check aria-hidden /></button>
+        <button type="button" className="mk-sheet__new" aria-label={t("common.aplicar", "Aplicar")} title={t("common.aplicar", "Aplicar")} onClick={onAplicar}><Check aria-hidden /></button>
       }>
         <div className="cadastro-b1 mk-config-body" data-testid={testId}>
           {children}
           {onRestaurarRascunho ? (
-            <button type="button" className="mk-config-restore" onClick={onRestaurarRascunho}><RotateCcw aria-hidden />Restaurar padrão</button>
+            <button type="button" className="mk-config-restore" onClick={onRestaurarRascunho}><RotateCcw aria-hidden />{t("settings.restaurarPadrao", "Restaurar padrão")}</button>
           ) : null}
         </div>
       </MobileSheet>
@@ -61,8 +62,8 @@ function CardsB1DialogShell({ open, onFechar, titulo, children, onAplicar, testI
               <button
                 type="button"
                 className="tb-btn tb-btn-icon tb-btn-sm"
-                aria-label="Restaurar padrão"
-                title="Restaurar padrão"
+                aria-label={t("settings.restaurarPadrao", "Restaurar padrão")}
+                title={t("settings.restaurarPadrao", "Restaurar padrão")}
                 onClick={onRestaurarRascunho}
               >
                 <RotateCcw className="h-4 w-4" />
@@ -71,8 +72,8 @@ function CardsB1DialogShell({ open, onFechar, titulo, children, onAplicar, testI
             <button
               type="button"
               className="tb-btn tb-btn-icon tb-btn-sm"
-              aria-label="Fechar"
-              title="Fechar"
+              aria-label={t("common.fechar", "Fechar")}
+              title={t("common.fechar", "Fechar")}
               onClick={onFechar}
             >
               <X size={14} />
@@ -93,8 +94,8 @@ const dialogFooter = (onOk) => (
     <button
       type="button"
       className="tb-btn tb-btn-icon tb-btn-green"
-      aria-label="Pronto"
-      title="Pronto"
+      aria-label={t("settings.pronto", "Pronto")}
+      title={t("settings.pronto", "Pronto")}
       onClick={onOk}
     >
       <Check className="h-4 w-4" />
@@ -145,12 +146,12 @@ export function ConfiguracaoLayoutCardsB1Dialog({ open, onFechar, value, onAplic
     <CardsB1DialogShell
       open={open}
       onFechar={onFechar}
-      titulo="Layout dos cartões"
+      titulo={t("common.layoutDosCartoes", "Layout dos cartões")}
       testId="b1-cards-layout-dialog"
       onRestaurarRascunho={restaurarRascunho}
       onAplicar={salvar}
     >
-      <div role="radiogroup" aria-label="Cards por linha" className="mk-config-options mk-cfg-grupo min-h-0 overflow-auto">
+      <div role="radiogroup" aria-label={t("settings.cardsPorLinha2", "Cards por linha")} className="mk-config-options mk-cfg-grupo min-h-0 overflow-auto">
         {PER_ROW.map((o) => (
           <RadioRow
             key={o.n}
@@ -159,7 +160,7 @@ export function ConfiguracaoLayoutCardsB1Dialog({ open, onFechar, value, onAplic
               setAplicarPadrao(false);
               setDraft(/** @type {1|2|3|4} */ (o.n));
             }}
-            title={`${o.n} card${o.n > 1 ? "s" : ""} por linha`}
+            title={(o.n > 1 ? t("settings.cardsPorLinha", "{{n}} cards por linha", { n: o.n }) : t("settings.cardPorLinha", "{{n}} card por linha", { n: o.n }))}
             hint={o.hint}
           />
         ))}
@@ -206,7 +207,7 @@ function LinhaDeCampo({ campo, marcado, desativado, aoMarcar }) {
       onClick={() => aoMarcar(campo.id, !marcado)}
     >
       <span className="mk-cfg-linha__nome">{campo.label}</span>
-      {desativado ? <span className="mk-cfg-linha__aviso">{`Máximo ${MAX_CARD_FIELDS}`}</span> : null}
+      {desativado ? <span className="mk-cfg-linha__aviso">{t("settings.maximo", "Máximo {{MAX_CARD_FIELDS}}", { MAX_CARD_FIELDS })}</span> : null}
       <span className="mk-cfg-linha__marca" aria-hidden="true">
         {marcado ? <Marcado /> : null}
       </span>
@@ -284,24 +285,24 @@ export function ConfiguracaoCamposCardsB1Dialog({
     <CardsB1DialogShell
       open={open}
       onFechar={onFechar}
-      titulo={celular ? "Campos da lista" : "Campos dos cartões"}
+      titulo={celular ? t("common.camposDaLista", "Campos da lista") : t("common.camposDosCartoes", "Campos dos cartões")}
       testId="b1-cards-fields-dialog"
       onRestaurarRascunho={restaurarRascunho}
       onAplicar={salvar}
     >
       <div className="mk-cfg-grupos">
         <SecaoDeCampos
-          titulo={`${celular ? "Na lista" : "No cartão"} (${draft.length} de ${Math.min(columns.length, MAX_CARD_FIELDS)})`}
-          aviso={draft.length >= MAX_CARD_FIELDS ? "Máximo atingido" : ""}
-          vazio="Nenhum campo escolhido"
+          titulo={(celular ? t("settings.naListaDe", "Na lista ({{nDraft}} de {{nColumns}})", { nDraft: draft.length, nColumns: Math.min(columns.length, MAX_CARD_FIELDS) }) : t("settings.noCartaoDe", "No cartão ({{nDraft}} de {{nColumns}})", { nDraft: draft.length, nColumns: Math.min(columns.length, MAX_CARD_FIELDS) }))}
+          aviso={draft.length >= MAX_CARD_FIELDS ? t("settings.maximoAtingido", "Máximo atingido") : ""}
+          vazio={t("settings.nenhumCampoEscolhido", "Nenhum campo escolhido")}
           campos={noCartao}
           marcados
           bloqueado={false}
           aoMarcar={marcar}
         />
         <SecaoDeCampos
-          titulo="Outros campos"
-          vazio="Todos os campos já estão escolhidos"
+          titulo={t("settings.outrosCampos", "Outros campos")}
+          vazio={t("settings.todosOsCamposJaEstaoEscolhidos", "Todos os campos já estão escolhidos")}
           campos={outros}
           marcados={false}
           bloqueado={draft.length >= MAX_CARD_FIELDS}

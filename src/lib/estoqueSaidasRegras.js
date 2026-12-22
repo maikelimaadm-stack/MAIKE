@@ -18,10 +18,11 @@ import { LIMITES_ENTRADA, LOCALE_ENTRADA, paraCampo, produtoDaLinhaGravada, unid
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
 import { mensagemDoDocumentoLigado } from '@/lib/vinculoEstoqueRegras';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
+import { t } from '@/lib/i18n';
 
 export const MAX_ITENS_SAIDA = 50;
 const TAMANHO_DOCUMENTO = 64;
-export const ROTULO_STATUS_SAIDA = Object.freeze({ CONFIRMADA: 'Confirmada', EXCLUIDA: 'Excluída' });
+export const ROTULO_STATUS_SAIDA = Object.freeze({ get CONFIRMADA() { return t("inventory.confirmada", "Confirmada"); }, get EXCLUIDA() { return t("inventory.excluida", "Excluída"); } });
 
 let sequenciaDeLinha = 0;
 /** Uma linha de produto vazia da saída (a `chave` é só da tela, para o React). */
@@ -57,22 +58,22 @@ const ehZeroCanonico = (/** @type {string} */ v) => /^0(\.0*)?$/.test(v);
 export const validarFormularioSaida = (form, hoje) => {
   /** @type {Record<string, string>} */
   const erros = {};
-  if (!form.motivo?.id) erros.motivo = 'Escolha o motivo da saída.';
-  if (!form.data_saida) erros.data_saida = 'Informe a data.';
-  else if (form.data_saida > hoje) erros.data_saida = 'A data não pode ser posterior a hoje.';
+  if (!form.motivo?.id) erros.motivo = t("inventory.escolhaOMotivoDaSaida", "Escolha o motivo da saída.");
+  if (!form.data_saida) erros.data_saida = t("inventory.informeAData", "Informe a data.");
+  else if (form.data_saida > hoje) erros.data_saida = t("inventory.aDataNaoPodeSerPosteriorA", "A data não pode ser posterior a hoje.");
   const itens = Array.isArray(form.itens) ? form.itens : [];
-  if (!itens.length) erros.itens = 'Inclua ao menos um produto.';
-  if (itens.length > MAX_ITENS_SAIDA) erros.itens = `No máximo ${MAX_ITENS_SAIDA} produtos por saída.`;
-  if (tamanho(form.documento_numero) > TAMANHO_DOCUMENTO) erros.documento_numero = `No máximo ${TAMANHO_DOCUMENTO} caracteres.`;
+  if (!itens.length) erros.itens = t("inventory.incluaAoMenosUmProduto", "Inclua ao menos um produto.");
+  if (itens.length > MAX_ITENS_SAIDA) erros.itens = t("inventory.noMaximoProdutosPorSaida", "No máximo {{MAX_ITENS_SAIDA}} produtos por saída.", { MAX_ITENS_SAIDA });
+  if (tamanho(form.documento_numero) > TAMANHO_DOCUMENTO) erros.documento_numero = t("inventory.noMaximoCaracteres3", "No máximo {{TAMANHO_DOCUMENTO}} caracteres.", { TAMANHO_DOCUMENTO });
   // D-PROD-574: o mesmo produto no mesmo depósito pode repetir em outra linha (outro lote ou outra quantidade).
   itens.forEach((/** @type {any} */ l, i) => {
     const p = `itens.${i}.`;
-    if (!l.produto?.id) erros[`${p}produto`] = 'Escolha o produto.';
-    if (!l.deposito?.id) erros[`${p}deposito`] = 'Escolha o depósito.';
-    if (!l.unidade) erros[`${p}unidade`] = 'Escolha a unidade.';
+    if (!l.produto?.id) erros[`${p}produto`] = t("inventory.escolhaOProduto2", "Escolha o produto.");
+    if (!l.deposito?.id) erros[`${p}deposito`] = t("inventory.escolhaODeposito", "Escolha o depósito.");
+    if (!l.unidade) erros[`${p}unidade`] = t("inventory.escolhaAUnidade", "Escolha a unidade.");
     const quantidade = lerDecimal(l.quantidade);
-    if (!quantidade.ok) erros[`${p}quantidade`] = quantidade.motivo === 'vazio' ? 'Informe a quantidade.' : 'Quantidade inválida (até 4 casas decimais).';
-    else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = 'A quantidade deve ser maior que zero.';
+    if (!quantidade.ok) erros[`${p}quantidade`] = quantidade.motivo === 'vazio' ? t("inventory.informeAQuantidade", "Informe a quantidade.") : t("inventory.quantidadeInvalidaAte4CasasDecimais", "Quantidade inválida (até 4 casas decimais).");
+    else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = t("inventory.aQuantidadeDeveSerMaiorQueZero", "A quantidade deve ser maior que zero.");
     // D-PROD-282: produto com lote — a escolha tem de fechar. D-PROD-550: o lote vencido entra sem confirmação.
     if (l.produto?.controla_lote && l.erroLote) erros[`${p}lotes`] = l.erroLote;
   });
@@ -148,30 +149,28 @@ export const quantidadeDaLinhaSaida = (item) => formatarQtd(item?.quantidade_est
 export const saidaDoMovimento = (m) => {
   if (m?.documento?.tipo === 'SAIDA_ESTOQUE' && m.documento.id) return { id: String(m.documento.id), numero: String(m.documento.numero ?? ''), rotulo: String(m.documento.rotulo ?? '') };
   if (m?.origem_sistema === 'saida_estoque' && typeof m.lancamento_origem_id === 'string' && m.lancamento_origem_id) {
-    return { id: m.lancamento_origem_id, numero: '', rotulo: 'Saída manual' };
+    return { id: m.lancamento_origem_id, numero: '', rotulo: t("inventory.saidaManual", "Saída manual") };
   }
   return null;
 };
 
 // ─── mensagens ──────────────────────────────────────────────────────────────
 
-const NADA = 'Nada foi gravado.';
-
 /** Recusas de campo da saída (`details.reason`). */
 const INVALIDA = /** @type {Record<string, string>} */ ({
-  motivo_inexistente: 'O motivo não existe mais. Escolha outro.',
-  motivo_inativo: 'O motivo está inativo. Escolha outro ou reative-o em "Motivos".',
-  produto_inexistente: 'O produto não existe nesta fazenda.',
-  produto_inativo: 'O produto está inativo.',
-  unidade_incompativel: 'A unidade escolhida não combina com o estoque do produto.',
-  peso_por_saco_ausente: 'O produto não tem o peso do saco cadastrado: informe em quilos.',
-  par_duplicado: 'O mesmo produto aparece duas vezes no mesmo depósito: some as quantidades.',
-  quantidade_zero: 'A quantidade deve ser maior que zero.',
-  data_futura: 'A data da saída é posterior a hoje na fazenda.',
-  centro_custo_inexistente: 'O centro de custo não existe nesta fazenda.',
-  centro_custo_inativo: 'O centro de custo está inativo.',
-  centro_resultado_inexistente: 'O centro de resultado não existe nesta fazenda.',
-  centro_resultado_inativo: 'O centro de resultado está inativo.',
+  get motivo_inexistente() { return t("inventory.oMotivoNaoExisteMaisEscolhaOutro", "O motivo não existe mais. Escolha outro."); },
+  get motivo_inativo() { return t("inventory.oMotivoEstaInativoEscolhaOutroOu", "O motivo está inativo. Escolha outro ou reative-o em \"Motivos\"."); },
+  get produto_inexistente() { return t("inventory.oProdutoNaoExisteNestaFazenda", "O produto não existe nesta fazenda."); },
+  get produto_inativo() { return t("inventory.oProdutoEstaInativo", "O produto está inativo."); },
+  get unidade_incompativel() { return t("inventory.aUnidadeEscolhidaNaoCombinaComO", "A unidade escolhida não combina com o estoque do produto."); },
+  get peso_por_saco_ausente() { return t("inventory.oProdutoNaoTemOPesoDo", "O produto não tem o peso do saco cadastrado: informe em quilos."); },
+  get par_duplicado() { return t("inventory.oMesmoProdutoApareceDuasVezesNo2", "O mesmo produto aparece duas vezes no mesmo depósito: some as quantidades."); },
+  get quantidade_zero() { return t("inventory.aQuantidadeDeveSerMaiorQueZero", "A quantidade deve ser maior que zero."); },
+  get data_futura() { return t("inventory.aDataDaSaidaEPosteriorA", "A data da saída é posterior a hoje na fazenda."); },
+  get centro_custo_inexistente() { return t("inventory.oCentroDeCustoNaoExisteNesta", "O centro de custo não existe nesta fazenda."); },
+  get centro_custo_inativo() { return t("inventory.oCentroDeCustoEstaInativo", "O centro de custo está inativo."); },
+  get centro_resultado_inexistente() { return t("inventory.oCentroDeResultadoNaoExisteNesta", "O centro de resultado não existe nesta fazenda."); },
+  get centro_resultado_inativo() { return t("inventory.oCentroDeResultadoEstaInativo", "O centro de resultado está inativo."); },
 });
 
 /**
@@ -184,7 +183,11 @@ const naLinha = (details, itens) => {
   const l = itens[indice];
   const nomes = [l?.produto?.rotulo, l?.deposito?.rotulo].filter(Boolean);
   const unidade = l?.produto ? unidadeEstoqueDe(l.produto) : undefined;
-  return { linha: `linha ${indice + 1}${nomes.length === 2 ? ` (${nomes[0]} em ${nomes[1]})` : nomes.length ? ` (${nomes[0]})` : ''}`, unidade };
+  const n = indice + 1;
+  const linha = nomes.length === 2
+    ? t("inventory.linhaComProdutoEDeposito", "linha {{n}} ({{produto}} em {{deposito}})", { n, produto: nomes[0], deposito: nomes[1] })
+    : nomes.length ? t("inventory.linhaComNome", "linha {{n}} ({{nome}})", { n, nome: nomes[0] }) : t("inventory.linhaN", "linha {{n}}", { n });
+  return { linha, unidade };
 };
 
 /**
@@ -199,46 +202,48 @@ export const mensagemErroSaida = (erro, padrao, itens = []) => {
   const onde = naLinha(details, itens);
   switch (code) {
     case 'SAIDA_ESTOQUE_NOT_FOUND':
-      return 'Saída não encontrada nesta fazenda. A lista será atualizada.';
+      return t("inventory.saidaNaoEncontradaNestaFazendaALista", "Saída não encontrada nesta fazenda. A lista será atualizada.");
     case 'SAIDA_ESTOQUE_INVALIDA':
-      if (reason === 'nada_a_alterar') return 'Nada mudou na observação.';
-      return `${INVALIDA[String(reason)] ?? `A saída foi recusada (${field ?? 'dados inválidos'}).`}${onde.linha ? ` Na ${onde.linha}.` : ''} ${NADA}`;
+      if (reason === 'nada_a_alterar') return t("inventory.nadaMudouNaObservacao", "Nada mudou na observação.");
+      return (onde.linha ? t("inventory.naNadaFoiGravado", "{{INVALIDA}} Na {{linha}}. Nada foi gravado.", { INVALIDA: INVALIDA[String(reason)] ?? t("inventory.aSaidaFoiRecusada", "A saída foi recusada ({{field}}).", { field: field ?? t("inventory.dadosInvalidos", "dados inválidos") }), linha: onde.linha }) : t("inventory.nadaFoiGravado2", "{{INVALIDA}} Nada foi gravado.", { INVALIDA: INVALIDA[String(reason)] ?? t("inventory.aSaidaFoiRecusada", "A saída foi recusada ({{field}}).", { field: field ?? t("inventory.dadosInvalidos", "dados inválidos") }) }));
     case 'ESTOQUE_SALDO_INSUFICIENTE': {
       const disponivel = details.disponivel ?? details.estoque_atual;
       const valores = disponivel != null
-        ? `: disponível ${formatarQtd(String(disponivel), onde.unidade ?? 'KG')}${details.solicitado != null ? `, pedido ${formatarQtd(String(details.solicitado), onde.unidade ?? 'KG')}` : ''}`
+        ? details.solicitado != null
+          ? t("inventory.disponivelEPedido", ": disponível {{disponivel}}, pedido {{pedido}}", { disponivel: formatarQtd(String(disponivel), onde.unidade ?? 'KG'), pedido: formatarQtd(String(details.solicitado), onde.unidade ?? 'KG') })
+          : t("inventory.soDisponivel", ": disponível {{disponivel}}", { disponivel: formatarQtd(String(disponivel), onde.unidade ?? 'KG') })
         : '';
-      return `Não há saldo suficiente ${onde.linha ? `na ${onde.linha}` : 'no depósito'}${valores}. ${NADA}`;
+      return (onde.linha ? t("inventory.naoHaSaldoSuficienteNaNadaFoi", "Não há saldo suficiente na {{linha}}{{valores}}. Nada foi gravado.", { linha: onde.linha, valores }) : t("inventory.naoHaSaldoSuficienteNoDepositoNada", "Não há saldo suficiente no depósito{{valores}}. Nada foi gravado.", { valores }));
     }
     // D-PROD-724: a saída ligada a uma venda e o documento repetido (D-PROD-671).
     case 'SAIDA_ESTOQUE_VINCULADA':
-      return `${mensagemDoDocumentoLigado(reason, details, 'saída')} Nada foi alterado.`;
+      return t("inventory.nadaFoiAlterado", "{{reason}} Nada foi alterado.", { reason: mensagemDoDocumentoLigado(reason, details, t("inventory.saidaMinusculo", "saída")) });
     case 'SAIDA_ESTOQUE_DOCUMENTO_CONFLITANTE':
-      return `Este documento já está ${details.lancamento_numero ? `em um lançamento de venda com produtos (nº ${details.lancamento_numero}): a mercadoria sai por ele, não por saída manual` : details.saida_numero ? `na saída nº ${details.saida_numero}` : 'em outra saída confirmada'}. ${NADA}`;
+      return t("inventory.esteDocumentoJaEstaNadaFoiGravado", "Este documento já está {{valor}}. Nada foi gravado.", { valor: details.lancamento_numero ? t("inventory.emUmLancamentoDeVendaComProdutos", "em um lançamento de venda com produtos (nº {{lancamento_numero}}): a mercadoria sai por ele, não por saída manual", { lancamento_numero: details.lancamento_numero }) : details.saida_numero ? t("inventory.naSaidaN", "na saída nº {{saida_numero}}", { saida_numero: details.saida_numero }) : t("inventory.emOutraSaidaConfirmada", "em outra saída confirmada") });
     case 'SAIDA_ESTOQUE_MOVIMENTO_POSTERIOR':
-      return 'O produto já teve outro movimento neste depósito depois desta saída: ela não pode ser excluída. Para corrigir, lance uma entrada. Nada foi alterado.';
+      return t("inventory.oProdutoJaTeveOutroMovimentoNeste", "O produto já teve outro movimento neste depósito depois desta saída: ela não pode ser excluída. Para corrigir, lance uma entrada. Nada foi alterado.");
     case 'SAIDA_ESTOQUE_STATUS_INVALIDO':
-      return 'Esta saída já foi excluída. Nada foi alterado.';
+      return t("inventory.estaSaidaJaFoiExcluidaNadaFoi", "Esta saída já foi excluída. Nada foi alterado.");
     case 'SAIDA_ESTOQUE_VERSAO_CONFLITO':
-      return 'A saída mudou desde que foi aberta. Feche e abra de novo. Nada foi alterado.';
+      return t("inventory.aSaidaMudouDesdeQueFoiAberta2", "A saída mudou desde que foi aberta. Feche e abra de novo. Nada foi alterado.");
     case 'SAIDA_ESTOQUE_EDICAO_FISICA_NAO_SUPORTADA':
-      return 'Só a observação se edita. Para mudar o resto, exclua a saída e lance outra.';
+      return t("inventory.soAObservacaoSeEditaParaMudar3", "Só a observação se edita. Para mudar o resto, exclua a saída e lance outra.");
     case 'MOTIVO_SAIDA_DUPLICADO':
-      return `Já existe um motivo de saída com este nome. ${NADA}`;
+      return t("inventory.jaExisteUmMotivoDeSaidaCom", "Já existe um motivo de saída com este nome. Nada foi gravado.");
     case 'MOTIVO_SAIDA_NOT_FOUND':
-      return 'Motivo não encontrado. A lista será atualizada.';
+      return t("inventory.motivoNaoEncontradoAListaSeraAtualizada", "Motivo não encontrado. A lista será atualizada.");
     case 'REQUEST_VALIDATION_FAILED':
-      if (reason === 'nada_a_alterar') return 'Nada mudou no motivo.';
+      if (reason === 'nada_a_alterar') return t("inventory.nadaMudouNoMotivo", "Nada mudou no motivo.");
       return getApiErrorMessage(erro, padrao);
     case 'OPERACAO_VALORES_INVALIDOS':
-      if (reason === 'valor_excede_limite_estoque') return `A quantidade passa do limite do estoque. ${NADA}`;
-      return `Quantidade inválida. ${NADA}`;
+      if (reason === 'valor_excede_limite_estoque') return t("inventory.aQuantidadePassaDoLimiteDoEstoque", "A quantidade passa do limite do estoque. Nada foi gravado.");
+      return t("inventory.quantidadeInvalidaNadaFoiGravado", "Quantidade inválida. Nada foi gravado.");
     case 'ESTOQUE_LOCAL_INVALIDO':
-      return `O depósito não existe mais ou está inativo. ${NADA}`;
+      return t("inventory.oDepositoNaoExisteMaisOuEsta", "O depósito não existe mais ou está inativo. Nada foi gravado.");
     case 'EMPRESA_FUSO_NAO_CONFIGURADO':
-      return `O fuso horário da fazenda não está configurado (Empresa). ${NADA}`;
+      return t("inventory.oFusoHorarioDaFazendaNaoEsta", "O fuso horário da fazenda não está configurado (Empresa). Nada foi gravado.");
     case 'IDEMPOTENCY_CONFLICT':
-      return `Esta operação já foi enviada com outro conteúdo. Feche a janela e abra de novo. ${NADA}`;
+      return t("inventory.estaOperacaoJaFoiEnviadaComOutro", "Esta operação já foi enviada com outro conteúdo. Feche a janela e abra de novo. Nada foi gravado.");
     default:
       return getApiErrorMessage(erro, padrao);
   }
@@ -254,24 +259,24 @@ export const mensagemErroEdicaoSaida = (erro, padrao, itens = [], vigentes = [])
   const { code, reason, details } = lerErroGestao(erro);
   switch (code) {
     case 'SAIDA_ESTOQUE_MOVIMENTO_POSTERIOR': {
-      if (reason === 'fatias_ausentes') return 'Não dá para editar: não foi possível saber de quais lotes esta saída baixou. Os lançamentos não foram refeitos. Nada foi alterado.';
+      if (reason === 'fatias_ausentes') return t("inventory.naoDaParaEditarNaoFoiPossivel", "Não dá para editar: não foi possível saber de quais lotes esta saída baixou. Os lançamentos não foram refeitos. Nada foi alterado.");
       const ordem = Number.isInteger(details.item_ordem) ? details.item_ordem : null;
       const linha = vigentes.find((i) => (details.produto_id && i?.produto_id === details.produto_id && (!details.local_estoque_id || i?.local_estoque_id === details.local_estoque_id)))
         ?? (ordem != null ? (vigentes.find((i) => i?.ordem === ordem) ?? vigentes[ordem - 1]) : null);
-      const produto = linha?.produto_nome ? `o produto ${linha.produto_nome}` : 'o produto';
-      const deposito = linha?.local_estoque_nome ? `no depósito ${linha.local_estoque_nome}` : 'no depósito';
-      const numero = details.movimento_numero != null && details.movimento_numero !== '' ? ` (movimento nº ${details.movimento_numero})` : '';
-      return `Não dá para editar: ${produto} teve outro movimento ${deposito} depois desta saída${numero}. Para corrigir, lance uma entrada. Nada foi alterado.`;
+      const produto = linha?.produto_nome ? t("inventory.oProdutoNome", "o produto {{produto}}", { produto: linha.produto_nome }) : t("inventory.oProduto", "o produto");
+      const deposito = linha?.local_estoque_nome ? t("inventory.noDepositoNome", "no depósito {{deposito}}", { deposito: linha.local_estoque_nome }) : t("inventory.noDeposito", "no depósito");
+      const numero = details.movimento_numero != null && details.movimento_numero !== '' ? t("inventory.movimentoNumero", " (movimento nº {{numero}})", { numero: details.movimento_numero }) : '';
+      return t("inventory.naoDaParaEditarTeveOutroMovimento", "Não dá para editar: {{produto}} teve outro movimento {{deposito}} depois desta saída{{numero}}. Para corrigir, lance uma entrada. Nada foi alterado.", { produto, deposito, numero });
     }
     case 'SAIDA_ESTOQUE_INVALIDA':
-      if (reason === 'nada_a_alterar') return 'Nada mudou na saída: altere algum campo antes de salvar.';
+      if (reason === 'nada_a_alterar') return t("inventory.nadaMudouNaSaidaAltereAlgumCampo", "Nada mudou na saída: altere algum campo antes de salvar.");
       return mensagemErroSaida(erro, padrao, itens);
     case 'SAIDA_ESTOQUE_STATUS_INVALIDO':
-      return 'Esta saída não pode mais ser editada (já foi excluída). Nada foi alterado.';
+      return t("inventory.estaSaidaNaoPodeMaisSerEditada", "Esta saída não pode mais ser editada (já foi excluída). Nada foi alterado.");
     case 'SAIDA_ESTOQUE_VERSAO_CONFLITO':
-      return 'A saída mudou desde que foi aberta (outra edição ou exclusão). Feche e abra de novo. Nada foi alterado.';
+      return t("inventory.aSaidaMudouDesdeQueFoiAberta", "A saída mudou desde que foi aberta (outra edição ou exclusão). Feche e abra de novo. Nada foi alterado.");
     case 'IDEMPOTENCY_CONFLICT':
-      return 'Esta edição já foi enviada com outro conteúdo. Feche a janela e abra de novo. Nada foi alterado.';
+      return t("inventory.estaEdicaoJaFoiEnviadaComOutro", "Esta edição já foi enviada com outro conteúdo. Feche a janela e abra de novo. Nada foi alterado.");
     default:
       return mensagemErroSaida(erro, padrao, itens);
   }

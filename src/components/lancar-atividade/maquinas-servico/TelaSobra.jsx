@@ -4,6 +4,7 @@ import { CardData, Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
 import { rodapeDeGravar } from "./pecas";
 import { litrosBr, numeroDe } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 /**
  * "Sobrou no tanque" (artefato: Lve): a data e os litros que ficaram no tanque do implemento (de 1 até a capacidade).
@@ -28,15 +29,15 @@ export default function TelaSobra({ capacidade, sub, hoje, enviando, erro, onVol
   };
 
   return (
-    <CascaDetalhe titulo="Sobrou no tanque" sub={sub} onVoltar={onVoltar} chaveTela="sobra" anim="empurrar" rodape={rodapeDeGravar({ rotulo: "Anotar a sobra", enviando, onClick: gravar })} data-testid="atividade-tela-sobra">
+    <CascaDetalhe titulo={t("machinery.sobrouNoTanque", "Sobrou no tanque")} sub={sub} onVoltar={onVoltar} chaveTela="sobra" anim="empurrar" rodape={rodapeDeGravar({ rotulo: t("machinery.anotarASobra", "Anotar a sobra"), enviando, onClick: gravar })} data-testid="atividade-tela-sobra">
       <div className="mk-atp mk-atp--form">
-        <CardData rotulo="Data" value={data} max={hoje || undefined} onChange={setData} />
-        <Cartao titulo="Sobra">
-          <CampoNumero rotulo="Litros no tanque" valor={litros} onMudar={setLitros} erro={invalido} testId="sobra-litros" />
+        <CardData rotulo={t("machinery.data", "Data")} value={data} max={hoje || undefined} onChange={setData} />
+        <Cartao titulo={t("machinery.sobra", "Sobra")}>
+          <CampoNumero rotulo={t("machinery.litrosNoTanque", "Litros no tanque")} valor={litros} onMudar={setLitros} erro={invalido} testId="sobra-litros" />
           {invalido ? (
-            <Nota alerta>{capacidade ? `Informe de 1 a ${litrosBr(capacidade)}.` : "Informe os litros."}</Nota>
+            <Nota alerta>{capacidade ? t("machinery.informeDe1A", "Informe de 1 a {{capacidade}}.", { capacidade: litrosBr(capacidade) }) : t("machinery.informeOsLitros", "Informe os litros.")}</Nota>
           ) : (
-            <Nota>A sobra fica no implemento. No próximo serviço com ele, o sistema pergunta se vai usar.</Nota>
+            <Nota>{t("machinery.aSobraFicaNoImplementoNoProximo", "A sobra fica no implemento. No próximo serviço com ele, o sistema pergunta se vai usar.")}</Nota>
           )}
         </Cartao>
         {erro ? <Nota alerta>{erro}</Nota> : null}

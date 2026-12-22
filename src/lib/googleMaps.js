@@ -34,6 +34,7 @@
  */
 
 import { getGoogleMapsApiKey, isGoogleMapsConfigured } from '@/config/runtimeConfig';
+import { t } from '@/lib/i18n';
 
 export const GOOGLE_MAPS_LIBRARIES = 'geometry';
 export const GOOGLE_MAPS_REQUIRED_LIBRARIES = Object.freeze(['geometry']);
@@ -54,17 +55,12 @@ const MESSAGES = {
   // Vale para desenvolvimento e para produção: `VITE_*` é variável de **build**,
   // então configurá-la não basta — é preciso gerar uma versão nova. Citar só
   // `.env.local` mandava o operador de produção para o lugar errado (P1.2-R1).
-  [MAPS_ERROR_CODES.CONFIG_MISSING]:
-    'Google Maps não configurado neste ambiente. Defina VITE_GOOGLE_MAPS_API_KEY onde a aplicação é construída — .env.local em desenvolvimento, variável de build no serviço de deploy — e gere uma nova versão da aplicação.',
-  [MAPS_ERROR_CODES.SCRIPT_FAILED]: 'Falha ao carregar o Google Maps.',
-  [MAPS_ERROR_CODES.SCRIPT_TIMEOUT]: 'Tempo esgotado ao carregar o Google Maps.',
-  [MAPS_ERROR_CODES.SDK_INCOMPLETE]:
-    'Google Maps carregou sem as capacidades necessárias (mapa e geometria).',
-  [MAPS_ERROR_CODES.ENV_UNAVAILABLE]: 'Google Maps indisponível: ambiente sem DOM.',
+  get [MAPS_ERROR_CODES.CONFIG_MISSING]() { return t("common.googleMapsNaoConfiguradoNesteAmbienteDefina", "Google Maps não configurado neste ambiente. Defina VITE_GOOGLE_MAPS_API_KEY onde a aplicação é construída — .env.local em desenvolvimento, variável de build no serviço de deploy — e gere uma nova versão da aplicação."); },
+  get [MAPS_ERROR_CODES.SCRIPT_FAILED]() { return t("common.falhaAoCarregarOGoogleMaps", "Falha ao carregar o Google Maps."); },
+  get [MAPS_ERROR_CODES.SCRIPT_TIMEOUT]() { return t("common.tempoEsgotadoAoCarregarOGoogleMaps", "Tempo esgotado ao carregar o Google Maps."); },
+  get [MAPS_ERROR_CODES.SDK_INCOMPLETE]() { return t("common.googleMapsCarregouSemAsCapacidadesNecessarias", "Google Maps carregou sem as capacidades necessárias (mapa e geometria)."); },
+  get [MAPS_ERROR_CODES.ENV_UNAVAILABLE]() { return t("common.googleMapsIndisponivelAmbienteSemDom", "Google Maps indisponível: ambiente sem DOM."); },
 };
-
-/** Mantido para compatibilidade com os consumidores já existentes. */
-export const GOOGLE_MAPS_MISSING_KEY_MESSAGE = MESSAGES[MAPS_ERROR_CODES.CONFIG_MISSING];
 
 /** Erro padronizado, com `code` estável para o consumidor tratar. */
 export class GoogleMapsError extends Error {

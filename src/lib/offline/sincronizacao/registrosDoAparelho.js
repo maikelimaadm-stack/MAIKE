@@ -6,6 +6,7 @@
  * sem internet, ainda não o traz. A lista do servidor nunca é alterada nem regravada aqui.
  */
 import { alterarNaFila, descartarDaFila, enviarOuGuardar, registroNaFila, registrosDoAparelhoDoTipo } from './motorDeSincronizacao.js';
+import { t } from '@/lib/i18n';
 
 const PREFIXO = 'aguardando:';
 
@@ -50,7 +51,7 @@ export const comOsDoAparelho = async (tipo, doServidor, { paraTela, doResultado 
 /** Tira da fila o registro que só existe neste aparelho. @param {string} id */
 export const excluirDoAparelho = async (id) => {
   if (await descartarDaFila(String(id).slice(PREFIXO.length))) return;
-  throw new Error('Este lançamento já está sendo enviado. Espere a sincronização terminar para excluir.');
+  throw new Error(t("sync.esteLancamentoJaEstaSendoEnviadoEspere2", "Este lançamento já está sendo enviado. Espere a sincronização terminar para excluir."));
 };
 
 /** Completa um registro que ainda não subiu (ex.: a chegada do deslocamento). @param {string} id @param {(payload: any) => any} mudar */
@@ -58,5 +59,5 @@ export const alterarNoAparelho = async (id, mudar) => {
   const codigo = String(id).slice(PREFIXO.length);
   const registro = await registroNaFila(codigo);
   if (registro && (await alterarNaFila(codigo, mudar(registro.payload)))) return { _aguardando: true };
-  throw new Error('Este lançamento já está sendo enviado. Espere a sincronização terminar.');
+  throw new Error(t("sync.esteLancamentoJaEstaSendoEnviadoEspere", "Este lançamento já está sendo enviado. Espere a sincronização terminar."));
 };

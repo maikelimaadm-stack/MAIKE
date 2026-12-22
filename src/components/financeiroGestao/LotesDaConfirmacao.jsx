@@ -2,6 +2,7 @@ import React from "react";
 import CampoLotes from "@/components/estoque/CampoLotes";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 const CTL = "h-10 w-full min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-[14px] outline-none focus:border-[var(--ds-acento)]";
 
@@ -33,14 +34,14 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
   const compra = direcao === "PAGAR";
   return (
     <section className="space-y-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3 text-[13px]" data-testid="confirmacao-lotes">
-      <p className="font-semibold">{compra ? "Lote da compra" : "Lote da venda"}</p>
+      <p className="font-semibold">{compra ? t("livestock.loteDaCompra", "Lote da compra") : t("livestock.loteDaVenda", "Lote da venda")}</p>
       {aviso ? <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="confirmacao-lotes-aviso">{aviso}</p> : null}
       {comLote.map((e) => {
         const n = e.item_ordem;
         const s = estado?.[n] ?? {};
         const titulo = (
           <p className="text-[12px] text-[var(--ds-texto-2)]">
-            Item {n} · {e.produto_nome || "Produto"} · {quantidade(e.kg)} em {e.local_nome || "depósito"}
+            {tn("livestock.itemEm", "Item {{n}} · {{produto_nome}} · {{kg}} em {{local_nome}}", { n, produto_nome: e.produto_nome || t("livestock.produto", "Produto"), kg: quantidade(e.kg), local_nome: e.local_nome || t("livestock.deposito", "depósito") })}
           </p>
         );
         if (compra) {
@@ -49,7 +50,7 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
               {titulo}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className="min-w-0 text-[12px]">
-                  Lote do fabricante *
+                  {t("livestock.loteDoFabricante", "Lote do fabricante *")}
                   <input
                     type="text"
                     className={CTL}
@@ -57,23 +58,23 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
                     maxLength={64}
                     disabled={desabilitado}
                     onChange={(ev) => onMudar(n, { lote: ev.target.value })}
-                    aria-label={`Lote do fabricante do item ${n}`}
+                    aria-label={t("livestock.loteDoFabricanteDoItem", "Lote do fabricante do item {{n}}", { n })}
                     data-testid={`confirmacao-lote-${n}-lote`}
                   />
                 </label>
                 <label className="min-w-0 text-[12px]">
-                  Validade{e.controla_validade ? " *" : ""}
+                  {tn("livestock.validade2", "Validade{{valor}}", { valor: e.controla_validade ? " *" : "" })}
                   <B1DatePicker
                     className={CTL}
                     value={s.validade ?? ""}
                     disabled={desabilitado}
                     onChange={(iso) => onMudar(n, { validade: iso })}
-                    aria-label={`Validade do item ${n}`}
+                    aria-label={t("livestock.validadeDoItem", "Validade do item {{n}}", { n })}
                     data-testid={`confirmacao-lote-${n}-validade`}
                   />
                   {hoje && s.validade && s.validade < hoje ? (
                     <span className="mt-1 block text-[var(--ds-aviso-texto)]" role="status" data-testid={`confirmacao-lote-${n}-validade-vencida`}>
-                      Esta validade já passou.
+                      {t("livestock.estaValidadeJaPassou", "Esta validade já passou.")}
                     </span>
                   ) : null}
                 </label>

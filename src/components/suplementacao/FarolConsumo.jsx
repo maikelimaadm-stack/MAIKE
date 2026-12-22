@@ -2,6 +2,7 @@ import React from "react";
 import { FAROL_CONSUMO } from "@/domain/suplementacao/fechamentoConsumo";
 import { LinhaHistorico } from "@/components/lotes/CartaoHistorico";
 import { dinheiroNaTela, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * D-PROD-206 — exibição do fechamento do consumo: o farol (sempre com o texto,
@@ -16,10 +17,10 @@ import { dinheiroNaTela, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/f
 
 /** Por que o peso médio do período é aproximado; exportado para o detalhe do cocho v12 (D-PROD-220). */
 export const MOTIVO_PESO = Object.freeze({
-  sem_data: "sem data do lançamento",
-  sem_lotes: "sem os lotes do período",
-  sem_curva: "lote sem curva de ganho gravada",
-  sem_peso: "lote sem peso próprio",
+  get sem_data() { return t("livestock.semDataDoLancamento", "sem data do lançamento"); },
+  get sem_lotes() { return t("livestock.semOsLotesDoPeriodo", "sem os lotes do período"); },
+  get sem_curva() { return t("livestock.loteSemCurvaDeGanhoGravada", "lote sem curva de ganho gravada"); },
+  get sem_peso() { return t("livestock.loteSemPesoProprio", "lote sem peso próprio"); },
 });
 
 const COR_SELO = Object.freeze({
@@ -31,8 +32,8 @@ const COR_SELO = Object.freeze({
 
 /** Por que o farol ficou sem referência; exportado para o detalhe do cocho v12 (D-PROD-220). */
 export const MOTIVO_SEM_REFERENCIA = Object.freeze({
-  sem_esperado: "sem consumo esperado (formulação ou peso)",
-  cocho_compartilhado: "cocho compartilhado",
+  get sem_esperado() { return t("livestock.semConsumoEsperadoFormulacaoOuPeso", "sem consumo esperado (formulação ou peso)"); },
+  get cocho_compartilhado() { return t("livestock.cochoCompartilhado", "cocho compartilhado"); },
 });
 
 /** @param {number|null|undefined} v @param {number} casas */
@@ -118,50 +119,50 @@ export function ResumoFechamentoConsumo({ resumo, previa = false, desenho = "cai
     <div className="space-y-1" data-testid={previa ? "fechamento-consumo-previa" : "fechamento-consumo"}>
       <div className="flex flex-wrap items-center gap-1">
         <FarolConsumoSelo farol={resumo.farol_consumo} motivo={resumo.farol_consumo_motivo} faixa={resumo.faixa_tolerancia_aplicada} />
-        {relacaoPct !== null && <span className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{fmt(relacaoPct, 0)}% do esperado</span>}
+        {relacaoPct !== null && <span className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{tn("livestock.doEsperado", "{{relacaoPct}}% do esperado", { relacaoPct: fmt(relacaoPct, 0) })}</span>}
         {resumo.sobra_informada === false && (
-          <span className="text-[length:var(--ds-t-mini)] font-semibold text-[color:var(--ds-aviso-texto)]" data-testid="fechamento-aproximado">Aproximado — sobra não informada</span>
+          <span className="text-[length:var(--ds-t-mini)] font-semibold text-[color:var(--ds-aviso-texto)]" data-testid="fechamento-aproximado">{t("livestock.aproximadoSobraNaoInformada", "Aproximado — sobra não informada")}</span>
         )}
       </div>
       <DesenhoCtx.Provider value={desenho}>
         <Grade className={GRADE_DO_DESENHO[desenho] || GRADE_DO_DESENHO.caixas} data-desenho={desenho}>
           {emGramas ? (
             <>
-              <Celula label="g/cab/dia real × meta" value={gReal ? `${gReal} g × ${gMeta ? `${gMeta} g` : "-"}` : "-"} />
-              <Celula label="%PV real (informação)" value={pvReal ? `${pvReal}%` : "-"} />
+              <Celula label={t("livestock.gCabDiaRealMeta", "g/cab/dia real × meta")} value={gReal ? `${gReal} g × ${gMeta ? `${gMeta} g` : "-"}` : "-"} />
+              <Celula label={t("livestock.pvRealInformacao", "%PV real (informação)")} value={pvReal ? `${pvReal}%` : "-"} />
             </>
           ) : (
             <>
-              <Celula label="Consumo g/cab/dia" value={gReal ? `${gReal} g` : "-"} />
-              <Celula label="%PV real × esperado" value={pvReal ? `${pvReal}% × ${pvEsperado ?? "-"}${pvEsperado ? "%" : ""}` : "-"} />
+              <Celula label={t("livestock.consumoGCabDia", "Consumo g/cab/dia")} value={gReal ? `${gReal} g` : "-"} />
+              <Celula label={t("livestock.pvRealEsperado", "%PV real × esperado")} value={pvReal ? `${pvReal}% × ${pvEsperado ?? "-"}${pvEsperado ? "%" : ""}` : "-"} />
             </>
           )}
           {typeof resumo.peso_medio_periodo_kg === "number" && (
             <Celula
-              label="Peso médio do período"
+              label={t("livestock.pesoMedioDoPeriodo", "Peso médio do período")}
               value={
                 <span data-testid="peso-medio-periodo">
                   {fmt(resumo.peso_medio_periodo_kg, 0)} kg
                   {resumo.peso_medio_periodo_aproximado ? (
                     <span className="ml-1 font-normal text-[color:var(--ds-aviso-texto)]" title={MOTIVO_PESO[resumo.peso_medio_periodo_motivo] ?? ""}>
-                      (aproximado{MOTIVO_PESO[resumo.peso_medio_periodo_motivo] ? `: ${MOTIVO_PESO[resumo.peso_medio_periodo_motivo]}` : ""})
+                      {tn("livestock.aproximado2", "(aproximado{{valor}})", { valor: MOTIVO_PESO[resumo.peso_medio_periodo_motivo] ? `: ${MOTIVO_PESO[resumo.peso_medio_periodo_motivo]}` : "" })}
                     </span>
                   ) : null}
                 </span>
               }
             />
           )}
-          <Celula label={`Custo ${simboloDaEmpresa()}/cab/dia`} value={reais(resumo.custo_cab_dia) ?? "Sem custo"} />
+          <Celula label={t("livestock.custoCabDia", "Custo {{valor}}/cab/dia", { valor: simboloDaEmpresa() })} value={reais(resumo.custo_cab_dia) ?? t("inventory.semCusto", "Sem custo")} />
           <Celula
-            label="Custo do período"
-            value={reais(resumo.custo_total_periodo) ? `${reais(resumo.custo_total_periodo)} · ${reais(resumo.custo_unitario_kg)}/kg` : "Sem custo"}
+            label={t("livestock.custoDoPeriodo", "Custo do período")}
+            value={reais(resumo.custo_total_periodo) ? `${reais(resumo.custo_total_periodo)} · ${reais(resumo.custo_unitario_kg)}/kg` : t("inventory.semCusto", "Sem custo")}
           />
         </Grade>
       </DesenhoCtx.Provider>
       {typeof resumo.sobra_herdada_kg === "number" && resumo.sobra_herdada_kg > 0 && typeof resumo.custo_sobra_herdada_kg === "number" && (
         <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]" data-testid="custo-sobra-herdada">
-          Sobra antiga primeiro: {fmt(resumo.sobra_herdada_kg, 2)} kg a {reais(resumo.custo_sobra_herdada_kg)}/kg
-          {resumo.custo_sobra_aproximado ? <span className="ml-1 font-semibold text-[color:var(--ds-aviso-texto)]">(custo da sobra aproximado)</span> : null}
+          {tn("livestock.sobraAntigaPrimeiroKgAKg", "Sobra antiga primeiro: {{sobra_herdada_kg}} kg a {{custo_sobra_herdada_kg}}/kg", { sobra_herdada_kg: fmt(resumo.sobra_herdada_kg, 2), custo_sobra_herdada_kg: reais(resumo.custo_sobra_herdada_kg) })}
+          {resumo.custo_sobra_aproximado ? <span className="ml-1 font-semibold text-[color:var(--ds-aviso-texto)]">{t("livestock.custoDaSobraAproximado2", "(custo da sobra aproximado)")}</span> : null}
         </div>
       )}
     </div>

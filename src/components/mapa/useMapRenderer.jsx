@@ -71,6 +71,8 @@ import {
   ligarInteracaoPontos,
   registrarImagensPontos,
 } from "@/lib/maplibre/pontosNoMapa.js";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /**
  * Renderizador incremental do Mapa Geral sobre MapLibre (D-PROD-65).
@@ -776,7 +778,7 @@ export default function useMapRenderer(mapInstanceRef) {
     // Sem callback, o popup de antes (nome e tipo).
     g.onClick = (p, item) => {
       if (typeof onClickPonto === "function") onClickPonto(p);
-      else abrirPopup(item.lngLat, p.nome, p.tipo);
+      else abrirPopup(item.lngLat, p.nome, mostrarGravado(p.tipo));
     };
     const itens = itensDosPontos({ pontos, show, iconesConfig, pixelRatio: pixelRatioRef.current });
     return sincronizarGrupo("pontos", itens);
@@ -802,7 +804,7 @@ export default function useMapRenderer(mapInstanceRef) {
         const linha = linhasByIdRef.current.get(String(f?.properties?.id ?? f?.id));
         if (!linha) return;
         if (linhaCliqueRef.current?.(linha) === true) return;
-        abrirPopup([e.lngLat.lng, e.lngLat.lat], linha.nome, linha.tipo);
+        abrirPopup([e.lngLat.lng, e.lngLat.lat], linha.nome, mostrarGravado(linha.tipo));
       };
       map.on("click", MG_LAYER_IDS.LINHAS, onClick);
       linhasHandlersRef.current = { off: () => map.off("click", MG_LAYER_IDS.LINHAS, onClick) };
@@ -957,7 +959,7 @@ export default function useMapRenderer(mapInstanceRef) {
               estado: `${pos.lat},${pos.lng}`,
               criar: () => {
                 const el = document.createElement("div");
-                el.title = "Sua localização";
+                el.title = t("maps.suaLocalizacao", "Sua localização");
                 el.style.cssText = "width:24px;height:24px;border-radius:9999px;background:#4285F4;border:3px solid #fff;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.4);pointer-events:none;";
                 const marker = new maplibregl.Marker({ element: el, anchor: "center" });
                 marker.getElement().style.zIndex = "10000";

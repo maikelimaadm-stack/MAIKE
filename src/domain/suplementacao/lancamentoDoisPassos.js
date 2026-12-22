@@ -26,17 +26,18 @@ import { parseDecimalPtBR } from '@/domain/numeroPtBR';
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
 import { daPara, ORIGEM_SUGESTAO, volteAte } from '@/domain/suplementacao/contasDoCocho';
 import { diaEMesNaTela, juntarData, numeroNaTela } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
 /** Destino da sobra encontrada no cocho. */
 export const DESTINO_SOBRA = Object.freeze({ MANTER: 'MANTER', DESCARTE: 'DESCARTE', DEVOLVER: 'DEVOLVER' });
 /** Motivos do descarte (os mesmos do servidor, fatia 1). */
 export const MOTIVOS_DESCARTE = Object.freeze(['MOLHADO', 'EMPEDRADO', 'SUJO', 'MOFADO']);
 /** Rótulo de cada motivo do descarte. */
-export const ROTULO_MOTIVO_DESCARTE = Object.freeze({ MOLHADO: 'Molhado', EMPEDRADO: 'Empedrado', SUJO: 'Sujo', MOFADO: 'Mofado' });
+export const ROTULO_MOTIVO_DESCARTE = Object.freeze({ get MOLHADO() { return t("livestock.molhado", "Molhado"); }, get EMPEDRADO() { return t("livestock.empedrado", "Empedrado"); }, get SUJO() { return t("livestock.sujo", "Sujo"); }, get MOFADO() { return t("livestock.mofado", "Mofado"); } });
 /** "O cocho precisa de" (os mesmos do servidor, fatia 1). */
 export const COCHO_PRECISA = Object.freeze(['NADA', 'LIMPAR', 'CONSERTAR']);
 /** Rótulo de cada opção de "O cocho precisa de". */
-export const ROTULO_COCHO_PRECISA = Object.freeze({ NADA: 'Nada', LIMPAR: 'Limpar', CONSERTAR: 'Consertar' });
+export const ROTULO_COCHO_PRECISA = Object.freeze({ get NADA() { return t("livestock.nada", "Nada"); }, get LIMPAR() { return t("common.limpar", "Limpar"); }, get CONSERTAR() { return t("livestock.consertar", "Consertar"); } });
 /** Máximo do contador "Acabou há quantos dias?". */
 export const VAZIO_DIAS_MAX = 60;
 /** Mínimo do contador "Volto ao cocho em quantos dias?". */
@@ -99,10 +100,10 @@ export function validarPasso1(p) {
   /** @param {CampoPasso1} campo @param {string} erro @returns {ResultadoPasso1} */
   const recusa = (campo, erro) => ({ ok: false, campo, erro });
 
-  if (texto(sobraKg) === '') return recusa('sobraKg', 'Informe a sobra no cocho (kg).');
+  if (texto(sobraKg) === '') return recusa('sobraKg', t("livestock.informeASobraNoCochoKg", "Informe a sobra no cocho (kg)."));
   const sobraLida = parseDecimalPtBR(sobraKg);
-  if (sobraLida === null) return recusa('sobraKg', 'Sobra inválida: use só números (ex.: 12,5).');
-  if (sobraLida < 0) return recusa('sobraKg', 'A sobra não pode ser negativa.');
+  if (sobraLida === null) return recusa('sobraKg', t("livestock.sobraInvalidaUseSoNumerosEx12", "Sobra inválida: use só números (ex.: 12,5)."));
+  if (sobraLida < 0) return recusa('sobraKg', t("livestock.aSobraNaoPodeSerNegativa", "A sobra não pode ser negativa."));
   const medida = arred(sobraLida, 4);
 
   const precisa = /** @type {CochoPrecisa} */ (
@@ -113,7 +114,7 @@ export function validarPasso1(p) {
     const vazioTexto = texto(vazioDias);
     const vazio = vazioTexto === '' ? 0 : num(vazioTexto);
     if (vazio === null || !Number.isInteger(vazio) || vazio < 0 || vazio > VAZIO_DIAS_MAX) {
-      return recusa('vazioDias', `Acabou há quantos dias? Use um número inteiro de 0 a ${VAZIO_DIAS_MAX}.`);
+      return recusa('vazioDias', t("livestock.acabouHaQuantosDiasUseUmNumero", "Acabou há quantos dias? Use um número inteiro de 0 a {{VAZIO_DIAS_MAX}}.", { VAZIO_DIAS_MAX }));
     }
     return {
       ok: true,
@@ -130,7 +131,7 @@ export function validarPasso1(p) {
   }
 
   if (destino !== DESTINO_SOBRA.MANTER && destino !== DESTINO_SOBRA.DESCARTE && destino !== DESTINO_SOBRA.DEVOLVER) {
-    return recusa('destino', 'Escolha o destino da sobra.');
+    return recusa('destino', t("livestock.escolhaODestinoDaSobra", "Escolha o destino da sobra."));
   }
 
   let descartada = 0;
@@ -141,13 +142,13 @@ export function validarPasso1(p) {
     const nome = destino === DESTINO_SOBRA.DESCARTE ? 'descartada' : 'devolvida';
     const qtdLida = parseDecimalPtBR(quantidadeDestinoKg);
     const qtd = qtdLida === null ? null : arred(qtdLida, 4);
-    if (qtd === null || !(qtd > 0)) return recusa('quantidadeDestinoKg', `Informe a quantidade ${nome} (kg).`);
+    if (qtd === null || !(qtd > 0)) return recusa('quantidadeDestinoKg', t("livestock.informeAQuantidadeKg", "Informe a quantidade {{nome}} (kg).", { nome }));
     if (qtd > medida) {
-      return recusa('quantidadeDestinoKg', `A quantidade ${nome} não pode passar da sobra (${kgTexto(medida)} kg).`);
+      return recusa('quantidadeDestinoKg', t("livestock.aQuantidadeNaoPodePassarDaSobra", "A quantidade {{nome}} não pode passar da sobra ({{medida}} kg).", { nome, medida: kgTexto(medida) }));
     }
     if (destino === DESTINO_SOBRA.DESCARTE) {
       if (typeof motivoDescarte !== 'string' || !MOTIVOS_DESCARTE.includes(motivoDescarte)) {
-        return recusa('motivoDescarte', 'Escolha o motivo do descarte.');
+        return recusa('motivoDescarte', t("livestock.escolhaOMotivoDoDescarte", "Escolha o motivo do descarte."));
       }
       motivo = /** @type {MotivoDescarte} */ (motivoDescarte);
       descartada = qtd;
@@ -300,7 +301,7 @@ export function situacaoDaData(p) {
  * @returns {string}
  */
 export function avisoAtrasado(data) {
-  return `Lançamento atrasado (${diaMesAno(data)}): sem sugestão.`;
+  return t("livestock.lancamentoAtrasadoSemSugestao", "Lançamento atrasado ({{data}}): sem sugestão.", { data: diaMesAno(data) });
 }
 
 /**
@@ -315,7 +316,7 @@ export function textoOrigemDaSugestao(sugestao) {
   const origem =
     sugestao.origem === 'historico_dos_grupos' ? ORIGEM_SUGESTAO.historico_dos_grupos : ORIGEM_SUGESTAO.esperado_da_formulacao;
   const margem = num(sugestao.margem) ?? 0;
-  return margem > 0 ? `${origem} · faltou sal: +${Math.round(margem * 100)}%` : origem;
+  return margem > 0 ? t("livestock.faltouSal", "{{origem}} · faltou sal: +{{margem}}%", { origem, margem: Math.round(margem * 100) }) : origem;
 }
 
 /**
@@ -345,7 +346,7 @@ export function resumoDaQuantidade(p) {
   const dias = /** @type {number} */ (daPara({ ritmoKgDia: ritmo, ficaKg: fica, quantidadeKg: qtd, margem }));
   const volta = volteAte(dia, dias);
   const qtdTexto = texto(quantidadeTexto) || `${kgTexto(qtd)} kg`;
-  const resumoTexto = `Com ${qtdTexto} dá para ${plural(dias, 'dia', 'dias')} · volte até ${diaMes(volta)}`;
+  const resumoTexto = t("livestock.comDaParaVolteAte", "Com {{qtdTexto}} dá para {{dias}} · volte até {{volta}}", { qtdTexto, dias: plural(dias, 'dia', 'dias'), volta: diaMes(volta) });
 
   const temHoje = ehDiaValido(hoje);
   const h = String(hoje);
@@ -358,7 +359,7 @@ export function resumoDaQuantidade(p) {
   }
   const jaPassou = temHoje && volta < h;
   const textoPassou = jaPassou
-    ? `deveria ter voltado em ${diaMes(volta)} (há ${plural(/** @type {number} */ (diasEntre(volta, h)), 'dia', 'dias')})`
+    ? t("livestock.deveriaTerVoltadoEmHa", "deveria ter voltado em {{volta}} (há {{volta2}})", { volta: diaMes(volta), volta2: plural(/** @type {number} */ (diasEntre(volta, h)), 'dia', 'dias') })
     : null;
 
   return { daParaDias: dias, volteAte: volta, texto: resumoTexto, restamHojeKg, textoRestam, jaPassou, textoPassou };

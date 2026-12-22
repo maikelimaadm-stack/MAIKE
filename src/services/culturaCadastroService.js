@@ -10,13 +10,14 @@
 
 import { listCulturas, createCultura, incluirListaReferenciaCulturas, updateCultura, deleteCultura } from '@/apis/culturas';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { t } from '@/lib/i18n';
 
 /** Tipos aceitos pelo servidor, com o rótulo exibido. */
 export const TIPOS_CULTURA = Object.freeze([
-  Object.freeze({ value: 'PASTAGEM', label: 'PASTAGEM' }),
-  Object.freeze({ value: 'CAPINEIRA', label: 'CAPINEIRA' }),
-  Object.freeze({ value: 'LAVOURA', label: 'LAVOURA' }),
-  Object.freeze({ value: 'SILAGEM', label: 'SILAGEM' }),
+  Object.freeze({ value: 'PASTAGEM', get label() { return t("common.pastagem", "PASTAGEM"); } }),
+  Object.freeze({ value: 'CAPINEIRA', get label() { return t("common.capineira", "CAPINEIRA"); } }),
+  Object.freeze({ value: 'LAVOURA', get label() { return t("common.lavoura", "LAVOURA"); } }),
+  Object.freeze({ value: 'SILAGEM', get label() { return t("common.silagem", "SILAGEM"); } }),
 ]);
 
 // D-PROD-223: as leituras puras das alturas e dos dias de descanso moram no domínio

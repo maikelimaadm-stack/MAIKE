@@ -3,10 +3,36 @@
  * O nome vem da tela (`{ um, varios }`) ou, sem ele, da pesquisa da barra ("Buscar lotes…" → lote/lotes).
  */
 import { numeroNaTela } from "../../../lib/regional/formato.js";
+import { idiomaAtual, t } from "@/lib/i18n";
+import { oQueSeBusca } from "@/lib/i18n/frases";
+import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 
 /** @typedef {{ um: string, varios: string }} NomesDaContagem */
 
-const PADRAO = Object.freeze({ um: "registro", varios: "registros" });
+const PADRAO = Object.freeze({
+  get um() { return t("common.registroMinusculo", "registro"); },
+  get varios() { return t("common.registrosMinusculo", "registros"); },
+});
+
+/** Em inglês a palavra que varia é a última: "gain curves" → "gain curve". @param {string} frase */
+function nomesEmIngles(frase) {
+  const um = /ies$/.test(frase) ? frase.replace(/ies$/, "y") : /(?:ss|x|ch|sh)es$/.test(frase) ? frase.replace(/es$/, "") : frase.replace(/s$/, "");
+  if (um !== frase) return { um, varios: frase };
+  return { um: frase, varios: /[^aeiou]y$/.test(frase) ? frase.replace(/y$/, "ies") : /(?:s|x|ch|sh)$/.test(frase) ? `${frase}es` : `${frase}s` };
+}
+
+/** "ubicaciones" → "ubicación"; "sectores" → "sector"; "lotes" → "lote". @param {string} p */
+const singularEmEspanhol = (p) => (/iones$/.test(p) ? p.replace(/iones$/, "ión") : /[aeiouáéíóú][lrnd]es$/.test(p) ? p.replace(/es$/, "") : p.replace(/s$/, ""));
+/** @param {string} s */
+const pluralEmEspanhol = (s) => (/ión$/.test(s) ? s.replace(/ión$/, "iones") : /[aeiouáéó]$/.test(s) ? `${s}s` : `${s}es`);
+
+/** Em espanhol variam as palavras até o primeiro "de": "socios comerciales" → "socio comercial". @param {string} frase */
+function nomesEmEspanhol(frase) {
+  const palavras = frase.split(" ");
+  const ate = palavras.findIndex((p) => /^(?:de|del|por|en|o)$/.test(p));
+  const varia = (/** @type {(p: string) => string} */ fn) => palavras.map((p, i) => (ate === -1 || i < ate ? fn(p) : p)).join(" ");
+  return /s$/.test(palavras[0]) ? { um: varia(singularEmEspanhol), varios: frase } : { um: frase, varios: varia(pluralEmEspanhol) };
+}
 
 /** @param {string} p plural de uma palavra */
 function singularDe(p) {
@@ -34,6 +60,11 @@ function pluralDe(s) {
  */
 export function nomesDaContagem(placeholder, nomes) {
   if (nomes?.um && nomes?.varios) return { um: nomes.um, varios: nomes.varios };
+  if (idiomaAtual() !== IDIOMA_PADRAO) {
+    const busca = oQueSeBusca(placeholder).toLowerCase();
+    if (!/^\p{L}[\p{L}\s-]*$/u.test(busca) || /^(?:by|por|en) /.test(busca)) return PADRAO;
+    return idiomaAtual() === "en-US" ? nomesEmIngles(busca) : nomesEmEspanhol(busca);
+  }
   const m = String(placeholder || "").match(/^\s*(?:buscar|pesquisar)\s+([a-zà-ú][a-zà-ú\s]*?)\s*(?:…|\.\.\.)?\s*$/i);
   if (!m) return PADRAO;
   const [primeira, ...resto] = m[1].toLowerCase().split(/\s+/);
@@ -51,11 +82,11 @@ const fmt = (n) => numeroNaTela(Number(n || 0));
  */
 export function textoDoTotal({ mostrados, totais, nomes }) {
   if (mostrados === totais) return `${fmt(totais)} ${totais === 1 ? nomes.um : nomes.varios}`;
-  return `${fmt(mostrados)} de ${fmt(totais)} ${nomes.varios}`;
+  return t("settings.de", "{{mostrados}} de {{totais}} {{varios}}", { mostrados: fmt(mostrados), totais: fmt(totais), varios: nomes.varios });
 }
 
 /** @param {number} n @returns {string} "" quando nada está marcado */
 export function textoDaSelecao(n) {
   if (!n) return "";
-  return `${fmt(n)} selecionado${n === 1 ? "" : "s"}`;
+  return t("settings.selecionados", { one: "{{n}} selecionado", other: "{{n}} selecionados" }, { count: n, n: fmt(n) });
 }

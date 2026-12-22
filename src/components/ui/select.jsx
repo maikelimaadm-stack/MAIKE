@@ -7,6 +7,7 @@ import { Check, ChevronDown, ChevronUp, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCelular } from "@/components/common/MobileSheet"
 import { textoDoNo, useListaDoSistema } from "@/lib/nativo/listaDoSistema"
+import { t } from "@/lib/i18n"
 
 /**
  * O que a raiz conta ao gatilho e à lista no celular (D-PROD-494).
@@ -39,14 +40,14 @@ function itensDoSelect(filhos, dentro = false, lista = []) {
  */
 function tituloDoCampo(el) {
   const limpo = (/** @type {string | null | undefined} */ t) => String(t || "").replace(/\s*\*\s*$/, "").trim()
-  if (!el) return "Selecione"
+  if (!el) return t("common.selecione", "Selecione")
   const ligado = el.id ? Array.from(el.ownerDocument.querySelectorAll("label")).find((l) => l.htmlFor === el.id) : null
   return (
     limpo(el.getAttribute("aria-label")) ||
     limpo(ligado?.textContent) ||
     limpo(el.closest(".mg-field, [data-b1-linha]")?.querySelector("label")?.textContent) ||
     limpo(el.parentElement?.querySelector("label")?.textContent) ||
-    "Selecione"
+    t("common.selecione", "Selecione")
   )
 }
 
@@ -192,7 +193,7 @@ const SelectContent = React.forwardRef(
       {/* Celular (D-PROD-494): a folha sobe inteira, então leva o cabeçalho das outras folhas — ✕ e o nome do campo. */}
       {noCelular?.celular ? (
         <div className="mk-select__cab mk-sheet__head">
-          <button type="button" className="mk-sheet__close" aria-label="Fechar" title="Fechar" onClick={noCelular.fechar}>
+          <button type="button" className="mk-sheet__close" aria-label={t("common.fechar", "Fechar")} title={t("common.fechar", "Fechar")} onClick={noCelular.fechar}>
             <X size={20} aria-hidden />
           </button>
           <span className="mk-sheet__title">{noCelular.titulo}</span>

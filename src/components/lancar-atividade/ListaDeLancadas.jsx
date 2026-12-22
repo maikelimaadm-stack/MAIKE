@@ -19,6 +19,7 @@ import {
   rotuloDaQuantidadeFeita,
   temPasto,
 } from "@/components/lancar-atividade/regrasDaTela";
+import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
@@ -44,19 +45,19 @@ const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
 export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false, filtros = FILTROS_LANCADAS, onLancar = null, falhou = false, onTentarDeNovo = null }) {
   const meses = lancadasPorMes(filtrarLancadas(itens, filtro));
   /** "12 lançamentos · 60 ha" do mês. @param {{ ha: number, itens: any[] }} m */
-  const totalDoMes = (m) => [m.ha > 0 ? `${numeroBr(m.ha)} ha` : null, `${m.itens.length} ${m.itens.length === 1 ? "lançamento" : "lançamentos"}`].filter(Boolean).join(" · ");
+  const totalDoMes = (m) => [m.ha > 0 ? `${numeroBr(m.ha)} ha` : null, t("activities.nLancamentos", { one: "{{count}} lançamento", other: "{{count}} lançamentos" }, { count: m.itens.length })].filter(Boolean).join(" · ");
   return (
     <div className="mk-ati__lista" data-testid="atividade-lancadas">
-      <div className="mk-mv__setores mk-lt__chips mk-ati__filtro" role="radiogroup" aria-label="Filtro das lançadas">
+      <div className="mk-mv__setores mk-lt__chips mk-ati__filtro" role="radiogroup" aria-label={t("activities.filtroDasLancadas", "Filtro das lançadas")}>
         {filtros.map((f) => (
           <button key={f.valor} type="button" role="radio" aria-checked={filtro === f.valor} className={`mk-mv__setor${filtro === f.valor ? " is-on" : ""}`} onClick={() => onFiltro(f.valor)}>
             {f.rotulo}
           </button>
         ))}
       </div>
-      {carregando ? <Nota>Lendo os lançamentos…</Nota> : null}
-      {falhou ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={onTentarDeNovo} /> : null}
-      {!carregando && !falhou && !meses.length ? <p className="mk-ati__vazio">Nada lançado ainda.</p> : null}
+      {carregando ? <Nota>{t("activities.lendoOsLancamentos", "Lendo os lançamentos…")}</Nota> : null}
+      {falhou ? <ErroDeLeitura texto={t("activities.naoDeuParaLerAsAtividadesConfira", "Não deu para ler as atividades. Confira a internet.")} onTentarDeNovo={onTentarDeNovo} /> : null}
+      {!carregando && !falhou && !meses.length ? <p className="mk-ati__vazio">{t("activities.nadaLancadoAinda", "Nada lançado ainda.")}</p> : null}
       {meses.map((m) => (
         <section key={m.chave} className="mk-mv__card" aria-label={m.titulo} data-testid="atividade-mes">
           <div className="mk-ati__mes">
@@ -84,14 +85,14 @@ export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comP
           ))}
         </section>
       ))}
-      {onLancar ? <LancLoteAdicionar onClick={onLancar} testId="atividade-lista-lancar">Lançar atividade</LancLoteAdicionar> : null}
+      {onLancar ? <LancLoteAdicionar onClick={onLancar} testId="atividade-lista-lancar">{t("activities.lancarAtividade", "Lançar atividade")}</LancLoteAdicionar> : null}
     </div>
   );
 }
 
 /** "UREIA · 15 SC = 750 kg" (com a unidade convertida) ou "UREIA · 750 kg". @param {any} p */
 const textoDoProduto = (p) => {
-  const nome = String(p?.produto_nome || "Produto").toUpperCase();
+  const nome = String(p?.produto_nome || t("activities.produto", "Produto")).toUpperCase();
   const est = Number(p?.quantidade_estoque);
   const q = Number(p?.quantidade);
   const unEst = String(p?.unidade_estoque || "").toUpperCase() === "KG" ? "kg" : String(p?.unidade_estoque || "");
@@ -120,15 +121,15 @@ export const textoDaMaquinaDaLancada = (m) => {
  */
 export function DetalheDaLancada({ item, erro = null }) {
   const linhas = [
-    { rotulo: "Origem", valor: origemDaLancada(item) },
-    temPasto(item) ? { rotulo: "Pasto", valor: String(item.area_nome || "—").toUpperCase() } : { rotulo: "Centro de custo", valor: String(item.centro_custo_nome || "—").toUpperCase() },
-    { rotulo: "Data", valor: diaBr(item.data) || "—" },
-    { rotulo: "Operador responsável", valor: String(item.operador_nome || item.usuario_nome || "—").toUpperCase() },
-    { rotulo: rotuloDaQuantidadeFeita(item, temPasto(item)), valor: Number(item.quantidade) > 0 ? quantidadeDaLancada(item) : "Não informada" },
-    { rotulo: "Produtos", valor: (item.produtos ?? []).map(textoDoProduto).join("\n") || "Nenhum" },
-    { rotulo: "Máquinas", valor: (item.maquinas ?? []).map(textoDaMaquinaDaLancada).join("\n") || "Nenhuma" },
-    { rotulo: "Mão de obra", valor: (item.mao_de_obra ?? []).map(textoDaPessoa).join("\n") || "Ninguém" },
-    ...(item.observacao ? [{ rotulo: "Observação", valor: String(item.observacao) }] : []),
+    { rotulo: t("activities.origem", "Origem"), valor: origemDaLancada(item) },
+    temPasto(item) ? { rotulo: t("activities.pasto", "Pasto"), valor: String(item.area_nome || "—").toUpperCase() } : { rotulo: t("activities.centroDeCusto", "Centro de custo"), valor: String(item.centro_custo_nome || "—").toUpperCase() },
+    { rotulo: t("activities.data", "Data"), valor: diaBr(item.data) || "—" },
+    { rotulo: t("activities.operadorResponsavel", "Operador responsável"), valor: String(item.operador_nome || item.usuario_nome || "—").toUpperCase() },
+    { rotulo: rotuloDaQuantidadeFeita(item, temPasto(item)), valor: Number(item.quantidade) > 0 ? quantidadeDaLancada(item) : t("activities.naoInformada", "Não informada") },
+    { rotulo: t("activities.produtos", "Produtos"), valor: (item.produtos ?? []).map(textoDoProduto).join("\n") || t("activities.nenhum2", "Nenhum") },
+    { rotulo: t("activities.maquinas", "Máquinas"), valor: (item.maquinas ?? []).map(textoDaMaquinaDaLancada).join("\n") || t("machinery.nenhuma", "Nenhuma") },
+    { rotulo: t("activities.maoDeObra", "Mão de obra"), valor: (item.mao_de_obra ?? []).map(textoDaPessoa).join("\n") || t("activities.ninguem2", "Ninguém") },
+    ...(item.observacao ? [{ rotulo: t("activities.observacao", "Observação"), valor: String(item.observacao) }] : []),
   ];
   return (
     <>
@@ -142,7 +143,7 @@ export function DetalheDaLancada({ item, erro = null }) {
           ))}
         </dl>
       </Cartao>
-      <Nota>Excluir tira o lançamento das telas e das contas, e o estoque volta ao que era.</Nota>
+      <Nota>{t("activities.excluirTiraOLancamentoDasTelasE", "Excluir tira o lançamento das telas e das contas, e o estoque volta ao que era.")}</Nota>
       {erro ? <LancLoteAviso tom="vermelho" role="alert">{erro}</LancLoteAviso> : null}
     </>
   );

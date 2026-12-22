@@ -19,6 +19,7 @@ import { alterarNoAparelho, avisarGuardado, comOsDoAparelho, excluirDoAparelho, 
 import { TIPO_DIARIO_MAQUINA } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { MENSAGEM_DO_REGISTRO } from "./regrasDoServico";
 import { digitadoComVirgula } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export { comoLista };
 
@@ -66,14 +67,14 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (dados) => escalarMaquina(dados),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Máquina colocada no serviço.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.maquinaColocadaNoServico", "Máquina colocada no serviço."));
     },
   });
   const editar = useMutation({
     /** @param {{ id: string, dados: Record<string, any> }} vars */
     mutationFn: (vars) => editarMaquinaDoServico(vars.id, vars.dados),
     onSuccess: reler,
-    onError: (err) => notifyError("Não foi possível gravar", getApiErrorMessage(err, "Tente de novo.")),
+    onError: (err) => notifyError(t("machinery.naoFoiPossivelGravar", "Não foi possível gravar"), getApiErrorMessage(err, t("machinery.tenteDeNovo", "Tente de novo."))),
   });
   const lancarDia = useMutation({
     /** @param {Record<string, any>} dados */
@@ -82,7 +83,7 @@ export function useMaquinasDoServico(fazenda) {
     onSuccess: (resposta, dados) => {
       reler();
       if (avisarGuardado(resposta)) return;
-      notifySuccess("Sucesso", MENSAGEM_DO_REGISTRO[/** @type {keyof typeof MENSAGEM_DO_REGISTRO} */ (dados?.tipo)] || "Dia da máquina gravado.");
+      notifySuccess(t("common.sucesso", "Sucesso"), MENSAGEM_DO_REGISTRO[/** @type {keyof typeof MENSAGEM_DO_REGISTRO} */ (dados?.tipo)] || t("machinery.diaDaMaquinaGravado", "Dia da máquina gravado."));
     },
   });
   const fecharDesloc = useMutation({
@@ -91,7 +92,7 @@ export function useMaquinasDoServico(fazenda) {
     onSuccess: (/** @type {any} */ resposta) => {
       reler();
       if (avisarGuardado(resposta)) return;
-      notifySuccess("Sucesso", "Deslocamento fechado.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.deslocamentoFechado", "Deslocamento fechado."));
     },
   });
   const concluir = useMutation({
@@ -99,7 +100,7 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (dados) => concluirServico(dados),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Serviço concluído.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.servicoConcluido", "Serviço concluído."));
     },
   });
 
@@ -108,7 +109,7 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (vars) => corrigirRegistroDoDiario(vars.id, vars.campos, { operationId: `corrigir-${novoOperationIdDoDiario()}`, confirmarSalto: vars.confirmarSalto }),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Registro corrigido.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.registroCorrigido", "Registro corrigido."));
     },
   });
   const excluirRegistro = useMutation({
@@ -116,7 +117,7 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (id) => (soNoAparelho(id) ? excluirDoAparelho(id) : excluirRegistroDoDiario(id)),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Registro excluído.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.registroExcluido", "Registro excluído."));
     },
   });
 

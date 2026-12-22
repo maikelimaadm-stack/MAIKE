@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { diasAntesDoMes, mesEAno, mesesNaTela, semanaNaTela } from "@/lib/regional/calendario";
 import { juntarData } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -85,16 +86,16 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, mi
           type="button"
           className="b1-cal-titulo"
           disabled={nivel === "ano"}
-          aria-label={nivel === "dia" ? "Ver os meses" : nivel === "mes" ? "Ver os anos" : "Anos"}
+          aria-label={nivel === "dia" ? t("common.verOsMeses", "Ver os meses") : nivel === "mes" ? t("common.verOsAnos", "Ver os anos") : t("common.anos", "Anos")}
           onClick={() => setNivel(nivel === "dia" ? "mes" : "ano")}
         >
           {titulo}
         </button>
         <span className="b1-cal-setas">
-          <button type="button" className="b1-cal-seta" aria-label="Anterior" onClick={() => andar(-1)}>
+          <button type="button" className="b1-cal-seta" aria-label={t("common.anterior", "Anterior")} onClick={() => andar(-1)}>
             <ChevronUp aria-hidden />
           </button>
-          <button type="button" className="b1-cal-seta" aria-label="Próximo" onClick={() => andar(1)}>
+          <button type="button" className="b1-cal-seta" aria-label={t("common.proximo", "Próximo")} onClick={() => andar(1)}>
             <ChevronDown aria-hidden />
           </button>
         </span>
@@ -175,10 +176,10 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, mi
       ) : null}
       <div className="b1-cal-rodape">
         <button type="button" className="b1-cal-link" disabled={!pode(isoDe(hoje))} onClick={() => escolher(isoDe(hoje))}>
-          Hoje
+          {t("common.hoje", "Hoje")}
         </button>
         <button type="button" className="b1-cal-link" onClick={() => escolher("")}>
-          Limpar
+          {t("common.limpar", "Limpar")}
         </button>
       </div>
     </div>

@@ -15,6 +15,7 @@
 
 import { datasPrevistasDasEtapas, diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
 import { decimalNoCampo } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Horas por dia que uma máquina pode rodar sem aviso (a leitura anterior conta os dias). */
 export const HORAS_POR_DIA_LIMITE = 24;
@@ -106,12 +107,12 @@ export const pendentesDoPasto = (grupos, areaId) => {
 export const avisoDoHorimetro = ({ inicial, final, dataAnterior = null, data = null }) => {
   if (inicial === null || final === null || !Number.isFinite(inicial) || !Number.isFinite(final)) return null;
   if (final <= inicial) {
-    return `A leitura final (${numeroBr(final)}) não é maior que a inicial (${numeroBr(inicial)}). Confira o horímetro.`;
+    return t("activities.aLeituraFinalNaoEMaiorQue", "A leitura final ({{final}}) não é maior que a inicial ({{inicial}}). Confira o horímetro.", { final: numeroBr(final), inicial: numeroBr(inicial) });
   }
   const dias = dataAnterior && data ? diasEntre(dataAnterior, data) : null;
   const uso = arredondar4(final - inicial);
   if (dias !== null && dias > 0 && uso > HORAS_POR_DIA_LIMITE * dias) {
-    return `Uso de ${numeroBr(uso)} em ${dias} ${dias === 1 ? "dia" : "dias"}: mais de ${HORAS_POR_DIA_LIMITE} h por dia desde a última leitura. Confira o horímetro.`;
+    return t("activities.usoDeEmDiasMaisDeH", { one: "Uso de {{uso}} em {{count}} dia: mais de {{HORAS_POR_DIA_LIMITE}} h por dia desde a última leitura. Confira o horímetro.", other: "Uso de {{uso}} em {{count}} dias: mais de {{HORAS_POR_DIA_LIMITE}} h por dia desde a última leitura. Confira o horímetro." }, { count: dias, uso: numeroBr(uso), HORAS_POR_DIA_LIMITE });
   }
   return null;
 };
@@ -136,7 +137,7 @@ export const avisosDeEstoque = (linhas, saldos) => {
     if (saldo === undefined || saldo === null || !Number.isFinite(Number(saldo))) continue;
     if (quantidade > Number(saldo) + 1e-9) {
       avisos.push(
-        `Falta estoque de ${String(l.produto_nome || "produto").toUpperCase()} em ${String(l.local_nome || "depósito").toUpperCase()}: o saldo é ${numeroBr(Number(saldo))} e o lançamento usa ${numeroBr(quantidade)}.`,
+        t("activities.faltaEstoqueDeEmOSaldoE", "Falta estoque de {{produto_nome}} em {{local_nome}}: o saldo é {{saldo}} e o lançamento usa {{quantidade}}.", { produto_nome: String(l.produto_nome || t("activities.produtoMinusculo", "produto")).toUpperCase(), local_nome: String(l.local_nome || t("activities.depositoMinusculo", "depósito")).toUpperCase(), saldo: numeroBr(Number(saldo)), quantidade: numeroBr(quantidade) }),
       );
     }
   }

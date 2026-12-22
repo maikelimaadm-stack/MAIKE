@@ -56,6 +56,8 @@ import { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { B1LinhaAcao } from "@/components/cadastro/base1/B1Linha";
 import { useCelular } from "@/components/common/MobileSheet";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -69,10 +71,24 @@ const FL = LancField;
  * lançamento). Os valores desses campos continuam indo como estavam (padrão 3 e 10 dias no cocho novo; o que já
  * estava gravado no cocho editado), então nada muda no que o mapa calcula.
  */
-const MSG_LIGACAO_PENDENTE = "A ligação deste ponto com o cocho/depósito ainda está carregando. Aguarde um instante e salve de novo (se continuar, recarregue a página). Nada foi alterado.";
-const MSG_LIGACAO_AMBIGUA = "Há mais de um cocho/depósito com o mesmo nome deste ponto nesta fazenda e não foi possível saber qual é o dele. Nada foi alterado.";
-const MSG_TROCA_COM_HISTORICO = "Não é possível trocar o tipo deste ponto: o cocho/depósito dele tem histórico (leituras, lançamentos ou estoque). Nada foi alterado.";
-
+/** `value` é o que se grava; `label`, o que se lê. */
+const TIPOS_BEBEDOURO = [
+  { value: "Caixa d’água", get label() { return t("inventory.caixaDAgua", "Caixa d’água"); } },
+  { value: "Bebedouro australiano", get label() { return t("inventory.bebedouroAustraliano", "Bebedouro australiano"); } },
+  { value: "Concreto", get label() { return t("inventory.concreto", "Concreto"); } },
+  { value: "Tambor", get label() { return t("inventory.tambor", "Tambor"); } },
+  { value: "Natural", get label() { return t("livestock.natural", "Natural"); } },
+  { value: "Outro", get label() { return t("finance.outro", "Outro"); } },
+];
+const ORIGENS_AGUA = [
+  { value: "Poço", get label() { return t("inventory.poco", "Poço"); } },
+  { value: "Água encanada", get label() { return t("inventory.aguaEncanada", "Água encanada"); } },
+  { value: "Mina", get label() { return t("inventory.minaDeAgua", "Mina"); } },
+  { value: "Rio", get label() { return t("maps.rio", "Rio"); } },
+  { value: "Represa", get label() { return t("inventory.represa", "Represa"); } },
+  { value: "Rede", get label() { return t("inventory.redeDeAgua", "Rede"); } },
+  { value: "Outro", get label() { return t("finance.outro", "Outro"); } },
+];
 
 export function ProdutoSuplementacaoSelect({ value, onChange }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
@@ -89,7 +105,7 @@ export function ProdutoSuplementacaoSelect({ value, onChange }) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent">
-        <SelectValue placeholder="Selecione o produto" />
+        <SelectValue placeholder={t("inventory.selecioneOProduto", "Selecione o produto")} />
       </SelectTrigger>
       <SelectContent>
         {produtos.map((produto) =>
@@ -294,11 +310,11 @@ export default function FormularioPonto({
     }
     const deposito = depositosDisponiveis.find((ponto) => ponto.id === id);
     if (!deposito) {
-      toast.error("Este depósito não está na lista de depósitos ativos.");
+      toast.error(t("inventory.esteDepositoNaoEstaNaListaDe", "Este depósito não está na lista de depósitos ativos."));
       return;
     }
     setFormData((prev) => ({ ...prev, deposito_origem_id: deposito.id }));
-    toast.success(deposito.nome_ponto ? `Depósito ${deposito.nome_ponto} escolhido` : "Depósito escolhido");
+    toast.success(deposito.nome_ponto ? t("inventory.depositoEscolhido2", "Depósito {{nome_ponto}} escolhido", { nome_ponto: deposito.nome_ponto }) : t("inventory.depositoEscolhido", "Depósito escolhido"));
     escolhaNoMapa?.pedir(null);
     // só o toque novo conta (as listas relidas não repetem a escolha)
   }, [toqueDoMapa]);
@@ -313,7 +329,7 @@ export default function FormularioPonto({
     else if (tipo === "areas") setMostrarSelecaoAreasMapa(true);
     else setMostrarSelecaoDepositoMapa(true);
   };
-  const rotuloSelecionar = (/** @type {"areas" | "deposito"} */ tipo) => (escolhaNoMapa?.ativa === tipo ? "Concluir escolha" : "Selecionar no mapa");
+  const rotuloSelecionar = (/** @type {"areas" | "deposito"} */ tipo) => (escolhaNoMapa?.ativa === tipo ? t("inventory.concluirEscolha", "Concluir escolha") : t("inventory.selecionarNoMapa", "Selecionar no mapa"));
 
   useEffect(() => {
     // Só sincroniza setor com área quando não está editando um item existente
@@ -376,9 +392,9 @@ export default function FormularioPonto({
         // D-PROD-405: o ponto NOVO grava pela mesma regra do lote (ponto, bebedouro ou cocho/depósito, e o desfazer
         // do ponto se o resto falha).
         const passos = {
-          ponto: { atual: 1, mensagem: "Criando ponto de referência..." },
-          bebedouro: { atual: 2, mensagem: "Configurando bebedouro..." },
-          suplementacao: { atual: 2, mensagem: data.tipo_categoria === "DEPOSITO" ? "Configurando depósito..." : "Configurando cocho..." },
+          ponto: { atual: 1, mensagem: t("inventory.criandoPontoDeReferencia", "Criando ponto de referência...") },
+          bebedouro: { atual: 2, mensagem: t("inventory.configurandoBebedouro", "Configurando bebedouro...") },
+          suplementacao: { atual: 2, mensagem: data.tipo_categoria === "DEPOSITO" ? t("inventory.configurandoDeposito", "Configurando depósito...") : t("inventory.configurandoCocho", "Configurando cocho...") },
         };
         return gravarPontoNovo(
           data,
@@ -393,8 +409,8 @@ export default function FormularioPonto({
       const coordenadasPonto = coordenadasGPS || coordenadas;
 
       // ── Ponto que já existe: conferências antes de gravar qualquer coisa ──
-      if (ligacaoSuplementacao.pendente) throw new Error(MSG_LIGACAO_PENDENTE);
-      if (ligacaoSuplementacao.ambiguo) throw new Error(MSG_LIGACAO_AMBIGUA);
+      if (ligacaoSuplementacao.pendente) throw new Error(t("inventory.aLigacaoDestePontoComOCocho", "A ligação deste ponto com o cocho/depósito ainda está carregando. Aguarde um instante e salve de novo (se continuar, recarregue a página). Nada foi alterado."));
+      if (ligacaoSuplementacao.ambiguo) throw new Error(t("inventory.haMaisDeUmCochoDepositoCom", "Há mais de um cocho/depósito com o mesmo nome deste ponto nesta fazenda e não foi possível saber qual é o dele. Nada foi alterado."));
       // Trocar o tipo (cocho ↔ depósito, ou deixar de ser cocho/depósito) remove o
       // registro antigo — nunca o reaproveita com outra categoria. Com histórico, bloqueia.
       const suplementacaoAntiga = pontoSuplementacaoExistente;
@@ -404,7 +420,7 @@ export default function FormularioPonto({
         try {
           await verificarRemocaoSuplementacao(suplementacaoAntiga);
         } catch (erro) {
-          if (erro?.code === "MAPA_DELETE_BLOCKED") throw new Error(MSG_TROCA_COM_HISTORICO);
+          if (erro?.code === "MAPA_DELETE_BLOCKED") throw new Error(t("inventory.naoEPossivelTrocarOTipoDeste", "Não é possível trocar o tipo deste ponto: o cocho/depósito dele tem histórico (leituras, lançamentos ou estoque). Nada foi alterado."));
           throw erro;
         }
       }
@@ -412,7 +428,7 @@ export default function FormularioPonto({
       // D-PROD-316: a versão do cocho/depósito que a pessoa abriu; o servidor só grava se ele ainda está nela.
       let versaoDoPonto = suplementacaoParaAtualizar?.updated_date ?? null;
 
-      setProgresso({ show: true, atual: 1, total: 3, mensagem: "Atualizando ponto de referência..." });
+      setProgresso({ show: true, atual: 1, total: 3, mensagem: t("inventory.atualizandoPontoDeReferencia", "Atualizando ponto de referência...") });
 
       // `numero_ponto` do ponto de referência é do servidor (sequência do tenant).
       const payloadPonto = {
@@ -452,13 +468,13 @@ export default function FormularioPonto({
       }
 
       if (removerSuplementacaoAntiga) {
-        setProgresso({ show: true, atual: 2, total: 3, mensagem: "Removendo o cocho/depósito anterior..." });
+        setProgresso({ show: true, atual: 2, total: 3, mensagem: t("inventory.removendoOCochoDepositoAnterior", "Removendo o cocho/depósito anterior...") });
         await removerPontoSuplementacao(suplementacaoAntiga.id);
       }
 
       if (!novaCategoria) return pontoReferencia;
 
-      setProgresso({ show: true, atual: 2, total: 3, mensagem: novaCategoria === "DEPOSITO" ? "Configurando depósito..." : "Configurando cocho..." });
+      setProgresso({ show: true, atual: 2, total: 3, mensagem: novaCategoria === "DEPOSITO" ? t("inventory.configurandoDeposito", "Configurando depósito...") : t("inventory.configurandoCocho", "Configurando cocho...") });
 
       const pontosSuplementacaoEmpresa = await listarTodosPontosSuplementacao();
       const pontosAtivosEmpresa = pontosSuplementacaoEmpresa.filter((ponto) => ponto.empresa_id === empresaSelecionadaId && ponto.status === "Ativo");
@@ -542,7 +558,7 @@ export default function FormularioPonto({
       await criarPontoSuplementacao(localNovo ? { ...payloadSuplementacao, local_estoque: localNovo } : payloadSuplementacao);
 
       if (novaCategoria === "DEPOSITO") {
-        setProgresso({ show: true, atual: 3, total: 3, mensagem: "Atualizando cochos vinculados..." });
+        setProgresso({ show: true, atual: 3, total: 3, mensagem: t("inventory.atualizandoCochosVinculados", "Atualizando cochos vinculados...") });
         const cochosRelacionados = pontosAtivosEmpresa.filter((ponto) => ponto.deposito_origem_id === registroSuplementacao.id);
         for (const cocho of cochosRelacionados) {
           await atualizarPontoSuplementacao(cocho.id, { deposito_origem_nome: data.nome });
@@ -555,13 +571,13 @@ export default function FormularioPonto({
       setProgresso({ show: false, atual: 0, total: 0, mensagem: "" });
       invalidarCachesDoMapa(queryClient, CHAVES_DOS_PONTOS_GRAVADOS);
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
-      toast.success(item ? "Ponto atualizado com sucesso." : "Ponto cadastrado com sucesso.");
+      toast.success(item ? t("inventory.pontoAtualizadoComSucesso", "Ponto atualizado com sucesso.") : t("inventory.pontoCadastradoComSucesso", "Ponto cadastrado com sucesso."));
       onSave();
     },
     onError: (error) => {
       setProgresso({ show: false, atual: 0, total: 0, mensagem: "" });
       // D-PROD-316: o conflito de versão diz quem alterou e quando (a mensagem vem dos detalhes do servidor).
-      toast.error(getApiErrorMessage(error, error?.message || "Erro ao salvar o ponto."));
+      toast.error(getApiErrorMessage(error, error?.message || t("inventory.erroAoSalvarOPonto", "Erro ao salvar o ponto.")));
     }
   });
 
@@ -623,37 +639,37 @@ export default function FormularioPonto({
       <div className={registro ? "w-full" : "bg-card text-card-foreground rounded-[var(--ds-r-campo)] border shadow-[var(--ds-s1)] border-[var(--ds-borda)]"}>
         {registro ? null : (
         <div className="flex flex-col space-y-1.5 p-6 bg-[var(--ds-superficie-2)] border-b py-1 px-1">
-          <div className="text-sm font-semibold text-[var(--ds-texto)]">{item ? 'Editar Ponto' : 'Novo Ponto'}</div>
+          <div className="text-sm font-semibold text-[var(--ds-texto)]">{item ? t("inventory.editarPonto", "Editar Ponto") : t("inventory.novoPonto2", "Novo Ponto")}</div>
         </div>
         )}
         <div className={registro ? "" : "p-1"}>
           <form id={formId} onSubmit={handleSubmit} className="mk-mapa-form mk-mapa-form--ponto space-y-3" data-testid="b1-form-ponto" data-densidade={registro ? DENSIDADE_BASE1 : undefined}>
           <fieldset disabled={readOnly} className="contents">
         <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <FL label="Nome do ponto" required><Input value={formData.nome} onChange={(e) => setFormData((prev) => ({ ...prev, nome: e.target.value }))} className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" required /></FL>
-          <FL label="Sigla"><Input value={formData.sigla} onChange={(e) => setFormData((prev) => ({ ...prev, sigla: e.target.value }))} className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" maxLength={10} /></FL>
+          <FL label={t("inventory.nomeDoPonto", "Nome do ponto")} required><Input value={formData.nome} onChange={(e) => setFormData((prev) => ({ ...prev, nome: e.target.value }))} className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" required /></FL>
+          <FL label={t("inventory.sigla", "Sigla")}><Input value={formData.sigla} onChange={(e) => setFormData((prev) => ({ ...prev, sigla: e.target.value }))} className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" maxLength={10} /></FL>
         </div>
-        <FL label="Tipo do ponto" required>
+        <FL label={t("inventory.tipoDoPonto", "Tipo do ponto")} required>
           <Select value={tipoSelecionado} onValueChange={(value) => {const opcao = tiposPonto.find((tipo) => tipo.valor === value);if (opcao) setFormData((prev) => ({ ...prev, configuracao_icone_id: opcao.iconeId, tipo: opcao.categoria }));}}>
-            <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o tipo do ponto" /></SelectTrigger>
-            <SelectContent>{tiposPonto.map((opcao) => <SelectItem key={opcao.valor} value={opcao.valor}>{opcao.categoria}</SelectItem>)}</SelectContent>
+            <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("inventory.selecioneOTipoDoPonto", "Selecione o tipo do ponto")} /></SelectTrigger>
+            <SelectContent>{tiposPonto.map((opcao) => <SelectItem key={opcao.valor} value={opcao.valor}>{mostrarGravado(opcao.categoria)}</SelectItem>)}</SelectContent>
           </Select>
         </FL>
 
         {ehCocho &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className={celular ? "b1l-secao b1l-secao--dentro" : "text-xs font-semibold text-[var(--ds-texto)]"}>Dados do Cocho</div>
+            <div className={celular ? "b1l-secao b1l-secao--dentro" : "text-xs font-semibold text-[var(--ds-texto)]"}>{t("inventory.dadosDoCocho", "Dados do Cocho")}</div>
 
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
-              <FL label="Setor" required>
+              <FL label={t("inventory.setor", "Setor")} required>
                 <Select value={formData.setor_id || '__none__'} onValueChange={(value) => {
                   setSelecionouSetorManualmente(true);
                   setSelecionouAreasManualmente(true);
                   setFormData((prev) => ({ ...prev, setor_id: value === '__none__' ? '' : value, area_vinculada_id: '', area_vinculada_ids: [] }));
                 }}>
-                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o setor" /></SelectTrigger>
+                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("inventory.selecioneOSetor", "Selecione o setor")} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">Selecione</SelectItem>
+                    <SelectItem value="__none__">{t("common.selecione", "Selecione")}</SelectItem>
                     {setores.map((setor) => <SelectItem key={setor.id} value={setor.id}>{setor.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -661,23 +677,23 @@ export default function FormularioPonto({
               {celular ? (
                 // MODELO BASE1 DO CELULAR: marcar vários é a linha de escolha com caixas; "Selecionar no mapa" é a linha de ação.
                 <>
-                  <FL label="Pastos do cocho" required>
+                  <FL label={t("inventory.pastosDoCocho2", "Pastos do cocho")} required>
                     <B1MultiSelecao
-                      rotulo="Pastos do cocho"
-                      opcoes={areasDoSetor.map((area) => ({ value: area.id, label: area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ""}`.trim() }))}
+                      rotulo={t("inventory.pastosDoCocho2", "Pastos do cocho")}
+                      opcoes={areasDoSetor.map((area) => ({ value: area.id, label: area.nome || area.area_vinculada_nome || t("inventory.area2", "ÁREA {{numero}}", { numero: area.numero_area || "" }).trim() }))}
                       valor={Array.isArray(formData.area_vinculada_ids) ? formData.area_vinculada_ids : []}
                       onChange={(proximos) => {
                         setSelecionouAreasManualmente(true);
                         setFormData((prev) => ({ ...prev, area_vinculada_ids: proximos, area_vinculada_id: proximos[0] || "" }));
                       }}
-                      placeholder="Escolher"
+                      placeholder={t("common.escolher", "Escolher")}
                     />
                   </FL>
                   <B1LinhaAcao rotulo={rotuloSelecionar("areas")} aoTocar={() => selecionarNoMapa("areas")} semIcone testId="ponto-selecionar-pastos" />
                 </>
               ) : (
                 <div className="space-y-1 lg:col-span-2">
-                  <Label className="text-xs">Pastos do cocho *</Label>
+                  <Label className="text-xs">{t("inventory.pastosDoCocho", "Pastos do cocho *")}</Label>
                   <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
                     <div className="flex items-center justify-end gap-2 flex-wrap">
                       <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
@@ -685,8 +701,8 @@ export default function FormularioPonto({
                     <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
                       {areasDoSetor.map((area) => {
                           const checked = formData.area_vinculada_ids?.includes(area.id);
-                          const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
-                          const descricaoMapa = [area.numero_area ? `MAPA ${area.numero_area}` : null, area.setor_nome || null].filter(Boolean).join(" • ");
+                          const nomeArea = area.nome || area.area_vinculada_nome || t("inventory.area2", "ÁREA {{numero}}", { numero: area.numero_area || "" }).trim();
+                          const descricaoMapa = [area.numero_area ? t("inventory.mapa", "MAPA {{numero}}", { numero: area.numero_area }) : null, area.setor_nome || null].filter(Boolean).join(" • ");
                           return (
                             <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
                             <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
@@ -705,11 +721,11 @@ export default function FormularioPonto({
               {celular ? (
                 // MODELO BASE1 DO CELULAR: o depósito é uma linha de escolha; "Selecionar no mapa" é a linha de ação.
                 <>
-                  <FL label="Depósito de onde sai o produto" required>
+                  <FL label={t("inventory.depositoDeOndeSaiOProduto2", "Depósito de onde sai o produto")} required>
                   <Select value={formData.deposito_origem_id || "__none__"} onValueChange={(value) => setFormData((prev) => ({ ...prev, deposito_origem_id: value === "__none__" ? "" : value }))}>
-                    <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o depósito" /></SelectTrigger>
+                    <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("inventory.selecioneODeposito", "Selecione o depósito")} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__">{depositosDisponiveis.length ? "Selecione o depósito" : "Nenhum depósito cadastrado"}</SelectItem>
+                      <SelectItem value="__none__">{depositosDisponiveis.length ? t("inventory.selecioneODeposito", "Selecione o depósito") : t("inventory.nenhumDepositoCadastrado", "Nenhum depósito cadastrado")}</SelectItem>
                       {depositosDisponiveis.map((deposito) => <SelectItem key={deposito.id} value={deposito.id}>{deposito.nome_ponto}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -719,14 +735,14 @@ export default function FormularioPonto({
               ) : (
                 <div className="space-y-1 lg:col-span-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <Label className="text-xs">Depósito de onde sai o produto *</Label>
+                    <Label className="text-xs">{t("inventory.depositoDeOndeSaiOProduto", "Depósito de onde sai o produto *")}</Label>
                     <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-deposito" onClick={() => selecionarNoMapa("deposito")}>{rotuloSelecionar("deposito")}</Button>
                   </div>
                   <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
                     <Select value={formData.deposito_origem_id || "__none__"} onValueChange={(value) => setFormData((prev) => ({ ...prev, deposito_origem_id: value === "__none__" ? "" : value }))}>
-                      <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o depósito" /></SelectTrigger>
+                      <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("inventory.selecioneODeposito", "Selecione o depósito")} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">{depositosDisponiveis.length ? "Selecione o depósito" : "Nenhum depósito cadastrado"}</SelectItem>
+                        <SelectItem value="__none__">{depositosDisponiveis.length ? t("inventory.selecioneODeposito", "Selecione o depósito") : t("inventory.nenhumDepositoCadastrado", "Nenhum depósito cadastrado")}</SelectItem>
                         {depositosDisponiveis.map((deposito) => <SelectItem key={deposito.id} value={deposito.id}>{deposito.nome_ponto}</SelectItem>)}
                       </SelectContent>
                     </Select>
@@ -734,21 +750,21 @@ export default function FormularioPonto({
 
                 </div>
               )}
-              <FL label="Produto padrão">
+              <FL label={t("inventory.produtoPadrao", "Produto padrão")}>
                 <ProdutoSuplementacaoSelect value={formData.produto_padrao} onChange={(value) => setFormData((prev) => ({ ...prev, produto_padrao: value }))} />
               </FL>
-              <FL label="Limite do cocho (kg)" required>
+              <FL label={t("inventory.limiteDoCochoKg", "Limite do cocho (kg)")} required>
                 <Input type="number" step="0.01" value={formData.capacidade_cocho_kg} onChange={(e) => setFormData((prev) => ({ ...prev, capacidade_cocho_kg: e.target.value }))} className="h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent" />
               </FL>
-              <FL label="Metragem do cocho (m)" required>
+              <FL label={t("inventory.metragemDoCochoM", "Metragem do cocho (m)")} required>
                 <Input type="number" step="0.01" value={formData.metragem_cocho_m} onChange={(e) => setFormData((prev) => ({ ...prev, metragem_cocho_m: e.target.value }))} className="h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent" />
               </FL>
-              <FL label="Cobertura" required>
+              <FL label={t("inventory.cobertura", "Cobertura")} required>
                 <Select value={formData.cobertura_cocho} onValueChange={(value) => setFormData((prev) => ({ ...prev, cobertura_cocho: value }))}>
-                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("common.selecione", "Selecione")} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Coberto">Coberto</SelectItem>
-                    <SelectItem value="Não Coberto">Não Coberto</SelectItem>
+                    <SelectItem value="Coberto">{t("inventory.coberto", "Coberto")}</SelectItem>
+                    <SelectItem value="Não Coberto">{t("inventory.naoCoberto", "Não Coberto")}</SelectItem>
                   </SelectContent>
                 </Select>
               </FL>
@@ -759,17 +775,17 @@ export default function FormularioPonto({
 
         {ehBebedouro &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className={celular ? "b1l-secao b1l-secao--dentro" : "text-xs font-semibold text-[var(--ds-texto)]"}>Dados do Bebedouro</div>
+            <div className={celular ? "b1l-secao b1l-secao--dentro" : "text-xs font-semibold text-[var(--ds-texto)]"}>{t("inventory.dadosDoBebedouro", "Dados do Bebedouro")}</div>
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
-              <FL label="Setor" required>
+              <FL label={t("inventory.setor", "Setor")} required>
                 <Select value={formData.setor_id || '__none__'} onValueChange={(value) => {
                   setSelecionouSetorManualmente(true);
                   setSelecionouAreasManualmente(true);
                   setFormData((prev) => ({ ...prev, setor_id: value === '__none__' ? '' : value, area_vinculada_id: '', area_vinculada_ids: [] }));
                 }}>
-                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o setor" /></SelectTrigger>
+                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("inventory.selecioneOSetor", "Selecione o setor")} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">Selecione</SelectItem>
+                    <SelectItem value="__none__">{t("common.selecione", "Selecione")}</SelectItem>
                     {setores.map((setor) => <SelectItem key={setor.id} value={setor.id}>{setor.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -777,23 +793,23 @@ export default function FormularioPonto({
               {celular ? (
                 // MODELO BASE1 DO CELULAR: marcar vários é a linha de escolha com caixas; "Selecionar no mapa" é a linha de ação.
                 <>
-                  <FL label="Pastos do bebedouro" required>
+                  <FL label={t("inventory.pastosDoBebedouro2", "Pastos do bebedouro")} required>
                     <B1MultiSelecao
-                      rotulo="Pastos do bebedouro"
-                      opcoes={areasDoSetor.map((area) => ({ value: area.id, label: area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ""}`.trim() }))}
+                      rotulo={t("inventory.pastosDoBebedouro2", "Pastos do bebedouro")}
+                      opcoes={areasDoSetor.map((area) => ({ value: area.id, label: area.nome || area.area_vinculada_nome || t("inventory.area2", "ÁREA {{numero}}", { numero: area.numero_area || "" }).trim() }))}
                       valor={Array.isArray(formData.area_vinculada_ids) ? formData.area_vinculada_ids : []}
                       onChange={(proximos) => {
                         setSelecionouAreasManualmente(true);
                         setFormData((prev) => ({ ...prev, area_vinculada_ids: proximos, area_vinculada_id: proximos[0] || "" }));
                       }}
-                      placeholder="Escolher"
+                      placeholder={t("common.escolher", "Escolher")}
                     />
                   </FL>
                   <B1LinhaAcao rotulo={rotuloSelecionar("areas")} aoTocar={() => selecionarNoMapa("areas")} semIcone testId="ponto-selecionar-pastos" />
                 </>
               ) : (
                 <div className="space-y-1 lg:col-span-2">
-                  <Label className="text-xs">Pastos do bebedouro *</Label>
+                  <Label className="text-xs">{t("inventory.pastosDoBebedouro", "Pastos do bebedouro *")}</Label>
                   <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
                     <div className="flex items-center justify-end gap-2 flex-wrap">
                       <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
@@ -801,7 +817,7 @@ export default function FormularioPonto({
                     <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
                       {areasDoSetor.map((area) => {
                         const checked = formData.area_vinculada_ids?.includes(area.id);
-                        const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
+                        const nomeArea = area.nome || area.area_vinculada_nome || t("inventory.area2", "ÁREA {{numero}}", { numero: area.numero_area || "" }).trim();
                         return (
                           <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
                             <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
@@ -813,29 +829,29 @@ export default function FormularioPonto({
                   </div>
                 </div>
               )}
-              <FL label="Tipo do bebedouro" required>
+              <FL label={t("inventory.tipoDoBebedouro", "Tipo do bebedouro")} required>
                 <Select value={formData.tipo_bebedouro} onValueChange={(value) => setFormData((prev) => ({ ...prev, tipo_bebedouro: value }))}>
-                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("common.selecione", "Selecione")} /></SelectTrigger>
                   <SelectContent>
-                    {["Caixa d’água", "Bebedouro australiano", "Concreto", "Tambor", "Natural", "Outro"].map((tipo) => <SelectItem key={tipo} value={tipo}>{tipo}</SelectItem>)}
+                    {TIPOS_BEBEDOURO.map((tipo) => <SelectItem key={tipo.value} value={tipo.value}>{tipo.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
-              <FL label="Capacidade de água (litros)" required>
+              <FL label={t("inventory.capacidadeDeAguaLitros", "Capacidade de água (litros)")} required>
                 <Input type="number" step="0.01" value={formData.capacidade_agua_litros} onChange={(e) => setFormData((prev) => ({ ...prev, capacidade_agua_litros: e.target.value }))} className="h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent" />
               </FL>
-              <FL label="Origem / tipo de água">
+              <FL label={t("inventory.origemTipoDeAgua", "Origem / tipo de água")}>
                 <Select value={formData.origem_agua} onValueChange={(value) => setFormData((prev) => ({ ...prev, origem_agua: value }))}>
-                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("common.selecione", "Selecione")} /></SelectTrigger>
                   <SelectContent>
-                    {["Poço", "Água encanada", "Mina", "Rio", "Represa", "Rede", "Outro"].map((origem) => <SelectItem key={origem} value={origem}>{origem}</SelectItem>)}
+                    {ORIGENS_AGUA.map((origem) => <SelectItem key={origem.value} value={origem.value}>{origem.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
-              <FL label="Rotina de limpeza (dias)">
+              <FL label={t("inventory.rotinaDeLimpezaDias", "Rotina de limpeza (dias)")}>
                 <Input type="number" value={formData.dias_limpeza_personalizado} onChange={(e) => setFormData((prev) => ({ ...prev, dias_limpeza_personalizado: e.target.value }))} className="h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent" />
               </FL>
-              <FL label="Rotina de inspeção (dias)">
+              <FL label={t("inventory.rotinaDeInspecaoDias", "Rotina de inspeção (dias)")}>
                 <Input type="number" value={formData.dias_inspecao_personalizado} onChange={(e) => setFormData((prev) => ({ ...prev, dias_inspecao_personalizado: e.target.value }))} className="h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent" />
               </FL>
             </div>
@@ -844,21 +860,21 @@ export default function FormularioPonto({
 
         {ehDeposito &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className="text-xs font-semibold text-[var(--ds-texto)]">Depósito de Suplementação</div>
+            <div className="text-xs font-semibold text-[var(--ds-texto)]">{t("inventory.depositoDeSuplementacao", "Depósito de Suplementação")}</div>
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
-              <FL label="Setor" required>
+              <FL label={t("inventory.setor", "Setor")} required>
                 <Select value={formData.setor_id || '__none__'} onValueChange={(value) => setFormData((prev) => ({ ...prev, setor_id: value === '__none__' ? '' : value }))}>
-                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o setor" /></SelectTrigger>
+                  <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder={t("inventory.selecioneOSetor", "Selecione o setor")} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">Selecione</SelectItem>
+                    <SelectItem value="__none__">{t("common.selecione", "Selecione")}</SelectItem>
                     {setores.map((setor) => <SelectItem key={setor.id} value={setor.id}>{setor.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
-              <FL label="Limite do depósito (kg)" required>
+              <FL label={t("inventory.limiteDoDepositoKg", "Limite do depósito (kg)")} required>
                 <Input type="number" step="0.01" value={formData.capacidade_cocho_kg} onChange={(e) => setFormData((prev) => ({ ...prev, capacidade_cocho_kg: e.target.value }))} className="h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent" />
               </FL>
-              <FL label="Estoque mínimo (kg)" required>
+              <FL label={t("inventory.estoqueMinimoKg", "Estoque mínimo (kg)")} required>
                 <Input type="number" step="0.01" value={formData.estoque_minimo_kg} onChange={(e) => setFormData((prev) => ({ ...prev, estoque_minimo_kg: e.target.value }))} className="h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent" />
               </FL>
             </div>
@@ -870,11 +886,11 @@ export default function FormularioPonto({
         <div className="cadastro-b1 flex justify-end gap-1 pt-1 border-t">
           <button type="button" className="tb-btn tb-btn-gray" onClick={onCancel} disabled={progresso.show}>
             <X className="h-4 w-4" aria-hidden />
-            Cancelar
+            {t("common.cancelar", "Cancelar")}
           </button>
           <button type="submit" className="tb-btn tb-btn-green" disabled={progresso.show}>
             <Check className="h-4 w-4" aria-hidden />
-            {progresso.show ? "Salvando..." : onBatchUpdate ? "Confirmar ponto no lote" : item ? "Salvar alterações" : "Salvar ponto"}
+            {progresso.show ? t("inventory.salvando", "Salvando...") : onBatchUpdate ? t("inventory.confirmarPontoNoLote", "Confirmar ponto no lote") : item ? t("inventory.salvarAlteracoes", "Salvar alterações") : t("inventory.salvarPonto", "Salvar ponto")}
           </button>
         </div>
         )}
@@ -884,7 +900,7 @@ export default function FormularioPonto({
 
       <Dialog open={progresso.show} onOpenChange={() => {}}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Salvando...</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t("inventory.salvando", "Salvando...")}</DialogTitle></DialogHeader>
           <div className="space-y-2">
             <p className="text-xs text-[var(--ds-texto-2)]">{progresso.mensagem}</p>
             <Progress value={progresso.total ? progresso.atual / progresso.total * 100 : 0} className="w-full h-1.5" />

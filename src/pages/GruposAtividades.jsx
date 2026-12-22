@@ -18,6 +18,7 @@ import TabelaGruposAtividades, {
 } from "@/components/grupos-atividades/TabelaGruposAtividades";
 import { listarGrupos, criarGrupo, atualizarGrupo, excluirGrupos } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
+import { t } from "@/lib/i18n";
 
 export default function GruposAtividades() {
   const queryClient = useQueryClient();
@@ -36,13 +37,13 @@ export default function GruposAtividades() {
     exportColumns: GRUPOS_ATIVIDADES_COLUNAS,
     getExportFieldValue: getGrupoAtividadeFieldValue,
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome_grupo || "Grupo" : "Novo grupo de atividades",
+      item?.id ? item.nome_grupo || t("activities.grupo", "Grupo") : t("activities.novoGrupoDeAtividades", "Novo grupo de atividades"),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ g) =>
       [g.nome_grupo, g.descricao, g.observacoes].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ g) => ({
       id: String(g.id),
-      label: g.nome_grupo || "Grupo",
+      label: g.nome_grupo || t("activities.grupo", "Grupo"),
       secondary: g.descricao || undefined,
     }),
     matchRowId: (/** @type {any} */ g, id) => String(g.id) === String(id),
@@ -67,10 +68,10 @@ export default function GruposAtividades() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Grupo cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.grupoCadastrado", "Grupo cadastrado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o grupo.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOGrupo", "Não foi possível salvar o grupo."))),
   });
 
   const updateMutation = useMutation({
@@ -86,10 +87,10 @@ export default function GruposAtividades() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Grupo atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.grupoAtualizado", "Grupo atualizado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o grupo.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOGrupo", "Não foi possível salvar o grupo."))),
   });
 
   const deleteMutation = useMutation({
@@ -106,19 +107,19 @@ export default function GruposAtividades() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Grupo excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("activities.grupoExcluido", "Grupo excluído") });
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueados.length === 1
-            ? "1 grupo não pôde ser excluído: existem registros vinculados."
-            : `${bloqueados.length} grupos não puderam ser excluídos: existem registros vinculados.`,
+            ? t("activities.n1GrupoNaoPodeSerExcluidoExistem", "1 grupo não pôde ser excluído: existem registros vinculados.")
+            : t("activities.gruposNaoPuderamSerExcluidosExistemRegistros", "{{nBloqueados}} grupos não puderam ser excluídos: existem registros vinculados.", { nBloqueados: bloqueados.length }),
         );
       }
     },
     onError: (err) =>
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (data) => {
@@ -140,7 +141,7 @@ export default function GruposAtividades() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os grupos. Verifique sua conexão e tente novamente.",
+        t("activities.naoFoiPossivelCarregarOsGruposVerifique", "Não foi possível carregar os grupos. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -149,16 +150,16 @@ export default function GruposAtividades() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Grupos de atividades"
-      searchPlaceholder="Buscar grupos…"
+      workspaceTitle={t("activities.gruposDeAtividades", "Grupos de atividades")}
+      searchPlaceholder={t("activities.buscarGrupos", "Buscar grupos…")}
       formId={FORMULARIO_GRUPO_ATIVIDADE_ID}
       columnsForCardsToolbar={GRUPOS_ATIVIDADES_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir este grupo?",
-        descriptionMany: (n) => `Deseja realmente excluir ${n} grupos selecionados?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("activities.desejaRealmenteExcluirEsteGrupo", "Deseja realmente excluir este grupo?"),
+        descriptionMany: (n) => t("activities.desejaRealmenteExcluirGruposSelecionados", "Deseja realmente excluir {{n}} grupos selecionados?", { n }),
       }}
       recordForm={
         <FormularioGrupoAtividade

@@ -45,6 +45,7 @@ import {
   totalDeCabecas,
 } from '@/domain/inicio/resumoInicio';
 import { numeroNaTela } from '@/lib/regional/formato';
+import { t, tn } from '@/lib/i18n';
 
 const STALE = 60_000;
 const STALE_DA_SERIE = 5 * STALE;
@@ -152,7 +153,7 @@ function LinhaDoRebanho({ pontos }) {
           viewBox={`0 0 ${largura} ${altura}`}
           preserveAspectRatio="none"
           role="img"
-          aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
+          aria-label={t("common.cabecasNosUltimos30DiasDePara", "Cabeças nos últimos 30 dias: de {{total}} para {{total2}}", { total: inteiro(pontos[0].total), total2: inteiro(pontos[pontos.length - 1].total) })}>
           {[0, altura / 2, altura].map((y) => (
             <line key={y} x1="0" x2={largura} y1={y} y2={y} className="mk-inicio__eixo" vectorEffect="non-scaling-stroke" />
           ))}
@@ -165,7 +166,7 @@ function LinhaDoRebanho({ pontos }) {
             style={{ left: `${xMarcado}%`, transform: `translateX(${xMarcado < 25 ? '0' : xMarcado > 75 ? '-100%' : '-50%'})` }}
             data-testid="inicio-serie-dica"
             aria-hidden>
-            <b>{inteiro(pontos[indice].total)}</b> cabeças · {nomeDoDia(pontos[indice])}
+            <b>{inteiro(pontos[indice].total)}</b> {tn("common.cabecas2", "cabeças · {{pontos}}", { pontos: nomeDoDia(pontos[indice]) })}
           </div>
         ) : null}
       </div>
@@ -209,9 +210,9 @@ export default function Inicio() {
   // D-PROD-558: sem internet (a leitura fica parada) ou com erro, e sem cópia guardada, o cartão diz que não leu —
   // nunca "0 cabeças" ou "Nenhum pasto" como se fosse dado real.
   const semLeitura = (q) => ligado && q.data === undefined && (q.isError || q.fetchStatus === 'paused');
-  const SEM_LEITURA = 'Sem conexão: não foi possível ler agora.';
+  const SEM_LEITURA = t("common.semConexaoNaoFoiPossivelLerAgora", "Sem conexão: não foi possível ler agora.");
   /** O que o número do alto diz quando não há o que mostrar. */
-  const avisoDe = (q) => (carregando(q) ? 'Carregando…' : semLeitura(q) ? 'Sem conexão' : null);
+  const avisoDe = (q) => (carregando(q) ? t("common.carregando", "Carregando…") : semLeitura(q) ? t("common.semConexao", "Sem conexão") : null);
 
   // —— Rebanho ——
   const total = totalDeCabecas(itens);
@@ -242,15 +243,15 @@ export default function Inicio() {
       <div className="mk-inicio__pagina">
         {/* no celular o nome da tela já está no topo do app */}
         <div className="mk-inicio__titulo">
-          <h1>Início</h1>
+          <h1>{t("common.inicio", "Início")}</h1>
           <p>{diaPorExtenso()}</p>
         </div>
 
-        <section className="mk-inicio__kpis" aria-label="Resumo" data-numeros={estoqueSemAcesso ? 3 : 4}>
+        <section className="mk-inicio__kpis" aria-label={t("common.resumo", "Resumo")} data-numeros={estoqueSemAcesso ? 3 : 4}>
           <Numero
-            rotulo="Rebanho"
+            rotulo={t("common.rebanho", "Rebanho")}
             valor={inteiro(total)}
-            unidade={total === 1 ? 'cabeça' : 'cabeças'}
+            unidade={total === 1 ? t("common.cabeca", "cabeça") : t("common.cabecas", "cabeças")}
             aviso={avisoDe(posicoes)}
             testId="inicio-kpi-rebanho"
             nota={
@@ -261,60 +262,60 @@ export default function Inicio() {
                       {variacao > 0 ? '+' : '−'}
                       {inteiro(Math.abs(variacao))}
                     </em>
-                    {`${periodoDaVariacao(pontos) ?? ' no mês'} · `}
+                    {`${periodoDaVariacao(pontos) ?? t("common.noMes", " no mês")} · `}
                   </>
                 ) : null}
-                {grupos === 1 ? '1 lote' : `${inteiro(grupos)} lotes`}
+                {grupos === 1 ? t("common.n1Lote", "1 lote") : t("common.lotes2", "{{grupos}} lotes", { grupos: inteiro(grupos) })}
               </>
             }
           />
           <Numero
-            rotulo="Ganho médio"
+            rotulo={t("common.ganhoMedio", "Ganho médio")}
             valor={gmdMedio != null ? numeroNaTela(gmdMedio, { maximumFractionDigits: 2 }) : '–'}
-            unidade={gmdMedio != null ? 'kg/dia' : ''}
+            unidade={gmdMedio != null ? t("common.kgDia", "kg/dia") : ''}
             aviso={avisoDe(posicoes)}
             testId="inicio-kpi-gmd"
-            nota={gmdMedio != null ? 'GMD de todo o rebanho' : 'Sem projeção de peso'}
+            nota={gmdMedio != null ? t("common.gmdDeTodoORebanho", "GMD de todo o rebanho") : t("common.semProjecaoDePeso", "Sem projeção de peso")}
           />
           {!estoqueSemAcesso ? (
             <Numero
-              rotulo="Estoque"
+              rotulo={t("common.estoque", "Estoque")}
               valor={valorEstoque?.valor}
               unidade={valorEstoque?.unidade}
-              aviso={resumoEstoque ? null : (avisoDe(estoque) ?? 'Carregando…')}
+              aviso={resumoEstoque ? null : (avisoDe(estoque) ?? t("common.carregando", "Carregando…"))}
               testId="inicio-kpi-estoque"
               nota={
-                resumoEstoque?.produtosComSaldo === 1 ? '1 produto com saldo' : `${inteiro(resumoEstoque?.produtosComSaldo ?? 0)} produtos com saldo`
+                resumoEstoque?.produtosComSaldo === 1 ? t("common.n1ProdutoComSaldo", "1 produto com saldo") : t("common.produtosComSaldo", "{{n}} produtos com saldo", { n: inteiro(resumoEstoque?.produtosComSaldo ?? 0) })
               }
             />
           ) : null}
           <Numero
-            rotulo="Tarefas de hoje"
+            rotulo={t("common.tarefasDeHoje", "Tarefas de hoje")}
             valor={inteiro(hoje?.deHoje ?? 0)}
-            aviso={avisoDe(tarefas) ?? (hoje ? null : 'Não foi possível ler')}
+            aviso={avisoDe(tarefas) ?? (hoje ? null : t("common.naoFoiPossivelLer", "Não foi possível ler"))}
             testId="inicio-kpi-tarefas"
             nota={
               hoje?.atrasadas ? (
-                <em className="is-desce">{hoje.atrasadas === 1 ? '1 atrasada' : `${inteiro(hoje.atrasadas)} atrasadas`}</em>
+                <em className="is-desce">{hoje.atrasadas === 1 ? t("common.n1Atrasada", "1 atrasada") : t("common.atrasadas", "{{atrasadas}} atrasadas", { atrasadas: inteiro(hoje.atrasadas) })}</em>
               ) : (
-                'Nenhuma atrasada'
+                t("common.nenhumaAtrasada", "Nenhuma atrasada")
               )
             }
           />
         </section>
 
         <div className="mk-inicio__grade">
-          <Cartao titulo="Cabeças no rebanho" legenda="últimos 30 dias" testId="inicio-rebanho" largo="dois">
+          <Cartao titulo={t("common.cabecasNoRebanho", "Cabeças no rebanho")} legenda={t("common.ultimos30Dias", "últimos 30 dias")} testId="inicio-rebanho" largo="dois">
             {pontos.length >= 2 ? (
               <LinhaDoRebanho pontos={pontos} />
             ) : (
-              <Vazio>{carregando(serie) ? 'Carregando…' : semLeitura(serie) ? SEM_LEITURA : 'Ainda não há leituras para o gráfico.'}</Vazio>
+              <Vazio>{carregando(serie) ? t("common.carregando", "Carregando…") : semLeitura(serie) ? SEM_LEITURA : t("common.aindaNaoHaLeiturasParaOGrafico", "Ainda não há leituras para o gráfico.")}</Vazio>
             )}
           </Cartao>
 
           <Cartao
-            titulo="Hoje"
-            legenda={hoje && hoje.atrasadas ? (hoje.atrasadas === 1 ? '1 atrasada' : `${inteiro(hoje.atrasadas)} atrasadas`) : null}
+            titulo={t("common.hoje", "Hoje")}
+            legenda={hoje && hoje.atrasadas ? (hoje.atrasadas === 1 ? t("common.n1Atrasada", "1 atrasada") : t("common.atrasadas", "{{atrasadas}} atrasadas", { atrasadas: inteiro(hoje.atrasadas) })) : null}
             testId="inicio-hoje">
             {hoje && hoje.lista.length ? (
               <ul className="mk-inicio__lista mk-inicio__lista--topo mk-inicio__lista--hoje">
@@ -326,21 +327,21 @@ export default function Inicio() {
                 ))}
               </ul>
             ) : (
-              <Vazio>{carregando(tarefas) ? 'Carregando…' : semLeitura(tarefas) ? SEM_LEITURA : 'Nenhuma tarefa para hoje.'}</Vazio>
+              <Vazio>{carregando(tarefas) ? t("common.carregando", "Carregando…") : semLeitura(tarefas) ? SEM_LEITURA : t("common.nenhumaTarefaParaHoje", "Nenhuma tarefa para hoje.")}</Vazio>
             )}
           </Cartao>
 
-          <Cartao titulo="Rebanho por categoria" legenda="cabeças" testId="inicio-categorias">
+          <Cartao titulo={t("common.rebanhoPorCategoria", "Rebanho por categoria")} legenda={t("common.cabecas", "cabeças")} testId="inicio-categorias">
             {categorias.length ? (
               <Barras linhas={categorias.map((c) => ({ nome: c.nome, valor: c.cabecas }))} formatar={inteiro} />
             ) : (
-              <Vazio>{carregando(posicoes) ? 'Carregando…' : semLeitura(posicoes) ? SEM_LEITURA : 'Nenhum animal no rebanho.'}</Vazio>
+              <Vazio>{carregando(posicoes) ? t("common.carregando", "Carregando…") : semLeitura(posicoes) ? SEM_LEITURA : t("common.nenhumAnimalNoRebanho", "Nenhum animal no rebanho.")}</Vazio>
             )}
           </Cartao>
 
           <Cartao
-            titulo="Ocupação dos pastos"
-            legenda={ocupacao ? (ocupacao.total === 1 ? '1 pasto' : `${inteiro(ocupacao.total)} pastos`) : null}
+            titulo={t("common.ocupacaoDosPastos", "Ocupação dos pastos")}
+            legenda={ocupacao ? (ocupacao.total === 1 ? t("common.n1Pasto", "1 pasto") : t("common.pastos", "{{total}} pastos", { total: inteiro(ocupacao.total) })) : null}
             testId="inicio-pastos">
             {ocupacao && ocupacao.total > 0 ? (
               <>
@@ -361,7 +362,7 @@ export default function Inicio() {
                   ))}
                 </ul>
                 {ocupacao.maisCarregados.length ? (
-                  <ul className="mk-inicio__lista" aria-label="Pastos mais carregados">
+                  <ul className="mk-inicio__lista" aria-label={t("common.pastosMaisCarregados", "Pastos mais carregados")}>
                     {ocupacao.maisCarregados.map((a) => (
                       <li key={a.id}>
                         <span>{a.nome}</span>
@@ -375,12 +376,12 @@ export default function Inicio() {
                 ) : null}
               </>
             ) : (
-              <Vazio>{carregando(areas) ? 'Carregando…' : semLeitura(areas) ? SEM_LEITURA : 'Nenhum pasto cadastrado.'}</Vazio>
+              <Vazio>{carregando(areas) ? t("common.carregando", "Carregando…") : semLeitura(areas) ? SEM_LEITURA : t("common.nenhumPastoCadastrado", "Nenhum pasto cadastrado.")}</Vazio>
             )}
           </Cartao>
 
           {!estoqueSemAcesso ? (
-            <Cartao titulo="Estoque" legenda="valor por categoria" testId="inicio-estoque">
+            <Cartao titulo={t("common.estoque", "Estoque")} legenda={t("common.valorPorCategoria", "valor por categoria")} testId="inicio-estoque">
               {resumoEstoque ? (
                 <>
                   {resumoEstoque.porValor.length ? (
@@ -391,17 +392,17 @@ export default function Inicio() {
                       larguraValor="76px"
                     />
                   ) : (
-                    <Vazio>Nenhum produto com valor em estoque.</Vazio>
+                    <Vazio>{t("common.nenhumProdutoComValorEmEstoque", "Nenhum produto com valor em estoque.")}</Vazio>
                   )}
                   {resumoEstoque.alertas.length ? (
-                    <ul className="mk-inicio__lista" aria-label="Produtos zerados ou abaixo do mínimo">
+                    <ul className="mk-inicio__lista" aria-label={t("common.produtosZeradosOuAbaixoDoMinimo", "Produtos zerados ou abaixo do mínimo")}>
                       {resumoEstoque.alertas.map((a) => (
                         <li key={a.nome}>
                           <span>{a.nome}</span>
                           <span className={a.situacao === 'zerado' ? 'is-perigo' : 'is-aviso'}>
                             {a.situacao === 'zerado'
-                              ? 'zerado'
-                              : `abaixo do mínimo · ${numeroNaTela(a.saldo, { maximumFractionDigits: 2 })}${a.unidade ? ` ${a.unidade}` : ''}`}
+                              ? t("common.zerado", "zerado")
+                              : t("common.abaixoDoMinimo", "abaixo do mínimo · {{saldo}}{{valor}}", { saldo: numeroNaTela(a.saldo, { maximumFractionDigits: 2 }), valor: a.unidade ? ` ${a.unidade}` : '' })}
                           </span>
                         </li>
                       ))}
@@ -409,18 +410,18 @@ export default function Inicio() {
                   ) : null}
                   <div className="mk-inicio__pe">
                     <Button asChild variant="outline" size="sm">
-                      <Link to={createPageUrl('Estoque')}>Ver estoque</Link>
+                      <Link to={createPageUrl('Estoque')}>{t("common.verEstoque", "Ver estoque")}</Link>
                     </Button>
                   </div>
                 </>
               ) : (
-                <Vazio>Carregando…</Vazio>
+                <Vazio>{t("common.carregando", "Carregando…")}</Vazio>
               )}
             </Cartao>
           ) : null}
 
           {pesos.length ? (
-            <Cartao titulo="Peso projetado" legenda="hoje × objetivo" testId="inicio-peso" largo="todo">
+            <Cartao titulo={t("common.pesoProjetado", "Peso projetado")} legenda={t("common.hojeObjetivo", "hoje × objetivo")} testId="inicio-peso" largo="todo">
               <ul className="mk-inicio__pesos">
                 {pesos.map((p) => {
                   const escala = Math.max(p.pesoKg, p.objetivoKg || 0) * 1.1;
@@ -433,7 +434,7 @@ export default function Inicio() {
                         {p.objetivoKg ? <u style={{ left: `${(p.objetivoKg / escala) * 100}%` }} /> : null}
                       </span>
                       <small>
-                        {p.objetivoKg ? `objetivo ${inteiro(p.objetivoKg)} kg${p.data ? ` · ${diaCurto(p.data)}` : ''}` : 'sem objetivo'}
+                        {p.objetivoKg ? t("common.objetivoKg", "objetivo {{objetivoKg}} kg{{valor}}", { objetivoKg: inteiro(p.objetivoKg), valor: p.data ? ` · ${diaCurto(p.data)}` : '' }) : t("common.semObjetivo", "sem objetivo")}
                       </small>
                     </li>
                   );

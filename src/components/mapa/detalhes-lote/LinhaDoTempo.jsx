@@ -13,6 +13,7 @@ import IconeLancarSuplementacao from "../IconeLancarSuplementacao";
 import { TextoDeslizante } from "./blocos";
 import "@/styles/mk-dp-historico.css";
 import "@/styles/mk-dp-tl-acoes.css";
+import { t, textoEmPortugues } from "@/lib/i18n";
 
 /*
  * Linha do tempo do Detalhes do Lote v12 (aba Histórico, D-PROD-218): trilho
@@ -66,7 +67,7 @@ const ROTULOS_DE_TEXTO = /^(descrição|observaç(ão|ões)|detalhe|motivo)$/i;
  * @param {string} rotulo
  * @param {React.ReactNode} valor
  */
-const textoLongo = (rotulo, valor) => ROTULOS_DE_TEXTO.test(String(rotulo ?? "").trim()) || (typeof valor === "string" && valor.length > 28);
+const textoLongo = (rotulo, valor) => ROTULOS_DE_TEXTO.test(textoEmPortugues(rotulo).trim()) || (typeof valor === "string" && valor.length > 28);
 
 /**
  * Cartão curto do histórico do pasto (v13): tira das linhas o que sobe para o cabeçalho — o
@@ -83,12 +84,12 @@ export function resumoDoCartao(cartao) {
   const usadas = new Set();
   /** @param {string} rotulo */
   const achar = (rotulo) => {
-    const i = linhas.findIndex((l, k) => !usadas.has(k) && l?.rotulo === rotulo);
+    const i = linhas.findIndex((l, k) => !usadas.has(k) && textoEmPortugues(l?.rotulo) === rotulo);
     return i >= 0 ? { i, valor: linhas[i].valor } : null;
   };
   /** Só texto/número com conteúdo sobe para o cabeçalho ("—" fica como linha). @param {any} v */
   const temValor = (v) => (typeof v === "string" || typeof v === "number") && String(v).trim() !== "" && String(v).trim() !== "—";
-  const titulo = String(cartao?.titulo ?? "");
+  const titulo = textoEmPortugues(cartao?.titulo);
 
   // Cartão que já traz o subtítulo e o destaque prontos (cocho, v13): usa os dele e
   // não procura nas linhas. Os demais cartões seguem a regra de baixo, sem mudança.
@@ -108,7 +109,7 @@ export function resumoDoCartao(cartao) {
   if (cartao?.icone === "pesagem") {
     const peso = achar("Peso médio (kg)");
     if (peso && temValor(peso.valor)) {
-      destaque = { texto: `${peso.valor} kg`, tom: "neutro", rotulo: `Peso médio: ${peso.valor} kg` };
+      destaque = { texto: `${peso.valor} kg`, tom: "neutro", rotulo: t("livestock.pesoMedioKg3", "Peso médio: {{valor}} kg", { valor: peso.valor }) };
       usadas.add(peso.i);
     }
   } else if (cartao?.icone !== "suplementacao") {
@@ -118,9 +119,9 @@ export function resumoDoCartao(cartao) {
       const saida = cartao?.icone === "movimentacao" && /·\s*saída$/i.test(titulo);
       const sinal = entrada ? "+" : saida ? "−" : "";
       destaque = {
-        texto: `${sinal}${qtd.valor} cab`,
+        texto: t("livestock.cab4", "{{sinal}}{{valor}} cab", { sinal, valor: qtd.valor }),
         tom: entrada ? "entrada" : saida ? "saida" : "neutro",
-        rotulo: `${entrada ? "Entraram" : saida ? "Saíram" : "Quantidade:"} ${qtd.valor} cabeças`,
+        rotulo: t("livestock.cabecas3", "{{valor}} {{valor2}} cabeças", { valor: entrada ? t("livestock.entraram", "Entraram") : saida ? t("livestock.sairam", "Saíram") : t("livestock.quantidade2", "Quantidade:"), valor2: qtd.valor }),
       };
       usadas.add(qtd.i);
     }
@@ -143,7 +144,7 @@ export function resumoDoCartao(cartao) {
  * esquerda, quantidade em destaque à direita, "De → Até" numa linha; o resto continua em
  * linhas rótulo/valor. Sem `compacto` o cartão é o de sempre (cocho, depósito, bebedouro, tarefa).
  */
-export default function LinhaDoTempo({ dias, rotulo = "Registros do pasto", textoAutomatico = false, compacto = false }) {
+export default function LinhaDoTempo({ dias, rotulo = t("livestock.registrosDoPasto", "Registros do pasto"), textoAutomatico = false, compacto = false }) {
   const lista = Array.isArray(dias) ? dias : [];
   return (
     <ol className={compacto ? "mk-dp-tl mk-dp-tl--curto" : "mk-dp-tl"} aria-label={rotulo}>
@@ -168,7 +169,7 @@ export default function LinhaDoTempo({ dias, rotulo = "Registros do pasto", text
                         <strong className="mk-dp-tl__titulo">{textoAutomatico ? <TextoDeslizante>{c.titulo}</TextoDeslizante> : c.titulo}</strong>
                         {r.lote != null ? (
                           <span className="mk-dp-tl__lote">
-                            <span className="mk-dp-tl__sr">Lote: </span>
+                            <span className="mk-dp-tl__sr">{t("livestock.lote4", "Lote:")} </span>
                             {textoAutomatico ? <TextoDeslizante>{r.lote}</TextoDeslizante> : r.lote}
                           </span>
                         ) : null}
@@ -183,11 +184,11 @@ export default function LinhaDoTempo({ dias, rotulo = "Registros do pasto", text
                     {r.rota ? (
                       <div className="mk-dp-tl__rota">
                         <span className="mk-dp-tl__ponta">
-                          <span className="mk-dp-tl__rotulo">De</span> <b>{r.rota.de}</b>
+                          <span className="mk-dp-tl__rotulo">{t("common.de", "De")}</span> <b>{r.rota.de}</b>
                         </span>
                         <span className="mk-dp-tl__seta" aria-hidden="true">→</span>
                         <span className="mk-dp-tl__ponta mk-dp-tl__ponta--fim">
-                          <span className="mk-dp-tl__rotulo">Até</span> <b>{r.rota.ate}</b>
+                          <span className="mk-dp-tl__rotulo">{t("common.ate", "Até")}</span> <b>{r.rota.ate}</b>
                         </span>
                       </div>
                     ) : null}

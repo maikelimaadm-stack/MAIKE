@@ -5,14 +5,7 @@ import { formatDecimal } from "../suplementacao/formatters";
 import { MENSAGENS_NIVEL, descreverUsoDoLimite, formatarKgNivel } from "@/domain/suplementacao/nivelSuplementacao";
 import "@/styles/mk-dp-deposito.css";
 import "@/styles/mk-dp-deposito-v13.css";
-
-const ROTULO_NIVEL = "Nível do depósito";
-const ROTULO_OCUPACAO_LIMITE = "Ocupação do limite operacional";
-const ROTULO_ESTOQUE_MINIMO = "Estoque mínimo";
-const AVISO_PRODUTOS_EM_LITROS = "Produtos em litros ficam fora do saldo em kg e do percentual.";
-/** D-PROD-371: produto com estoque noutra unidade (SC, UN...) também fica fora, até o cocho contar pelo peso dela. */
-const AVISO_PRODUTOS_FORA_DO_KG = "Produtos com estoque em outra unidade (não kg) ficam fora do saldo em kg e do percentual.";
-const ORIENTACAO_SEM_MINIMO = "Configure o estoque mínimo no cadastro do ponto para o mapa avisar a reposição.";
+import { t } from "@/lib/i18n";
 
 /**
  * Distância mínima (em % da largura da régua) entre o centro do rótulo do saldo e o do mínimo
@@ -97,7 +90,7 @@ export default function DepositoNivel({ nivel, saldoSacos = null, necessidadeSac
   return (
     <section aria-labelledby={idTitulo} className="mk-dp-dep13">
       <h3 id={idTitulo} className="mk-dp-deposito__oculto">
-        {ROTULO_NIVEL}
+        {t("inventory.nivelDoDeposito", "Nível do depósito")}
       </h3>
       <div className="mk-dp-cartao mk-dp-dep13__cartao">
         <div data-testid="nivel-do-deposito" className="mk-dp-dep13__topo">
@@ -114,9 +107,9 @@ export default function DepositoNivel({ nivel, saldoSacos = null, necessidadeSac
             )}
           </span>
           <div className="mk-dp-dep13__saldo">
-            <span className="mk-dp-dep13__rot">Saldo atual</span>
+            <span className="mk-dp-dep13__rot">{t("inventory.saldoAtual", "Saldo atual")}</span>
             <strong className="mk-dp-dep13__grande">{formatarKgNivel(nivel.saldoKg)}</strong>
-            {saldoSacos != null ? <small className="mk-dp-dep13__sub">{`${formatDecimal(saldoSacos)} sacos`}</small> : null}
+            {saldoSacos != null ? <small className="mk-dp-dep13__sub">{t("inventory.sacos", "{{saldoSacos}} sacos", { saldoSacos: formatDecimal(saldoSacos) })}</small> : null}
             {linhasSemLimite.map((linha, i) => (
               <small key={i} className="mk-dp-dep13__linha">
                 {linha}
@@ -134,8 +127,8 @@ export default function DepositoNivel({ nivel, saldoSacos = null, necessidadeSac
       </div>
 
       {nivel.mensagemUnidade ? <Aviso>{nivel.mensagemUnidade}</Aviso> : null}
-      {nivel.lotesEmLitrosIgnorados > 0 ? <Aviso tom="neutro">{AVISO_PRODUTOS_EM_LITROS}</Aviso> : null}
-      {nivel.lotesForaDoKgIgnorados > 0 ? <Aviso tom="neutro">{AVISO_PRODUTOS_FORA_DO_KG}</Aviso> : null}
+      {nivel.lotesEmLitrosIgnorados > 0 ? <Aviso tom="neutro">{t("inventory.produtosEmLitrosFicamForaDoSaldo", "Produtos em litros ficam fora do saldo em kg e do percentual.")}</Aviso> : null}
+      {nivel.lotesForaDoKgIgnorados > 0 ? <Aviso tom="neutro">{t("inventory.produtosComEstoqueEmOutraUnidadeNao", "Produtos com estoque em outra unidade (não kg) ficam fora do saldo em kg e do percentual.")}</Aviso> : null}
     </section>
   );
 }
@@ -156,7 +149,7 @@ function ReguaDeposito({ nivel, uso }) {
   const papel = comMedidor
     ? {
         role: "meter",
-        "aria-label": ROTULO_OCUPACAO_LIMITE,
+        "aria-label": t("inventory.ocupacaoDoLimiteOperacional", "Ocupação do limite operacional"),
         "aria-valuemin": 0,
         "aria-valuemax": Math.max(100, arred(percentual)),
         "aria-valuenow": arred(percentual),
@@ -164,7 +157,7 @@ function ReguaDeposito({ nivel, uso }) {
       }
     : {
         role: "img",
-        "aria-label": `Saldo de ${saldoTxt}${minimoTxt ? `, mínimo de ${minimoTxt}` : ""}; limite operacional não configurado.`,
+        "aria-label": (minimoTxt ? t("inventory.saldoDeMinimoDeLimiteOperacionalNao", "Saldo de {{saldoTxt}}, mínimo de {{minimoTxt}}; limite operacional não configurado.", { saldoTxt, minimoTxt }) : t("inventory.saldoDeLimiteOperacionalNaoConfigurado", "Saldo de {{saldoTxt}}; limite operacional não configurado.", { saldoTxt })),
       };
   const rotuloSaldo = (
     <span className="mk-dp-dep13__marca-rot mk-dp-dep13__marca-rot--saldo" data-ancora={ancora(r.posSaldo)} style={{ left: `${r.posSaldo}%` }}>
@@ -173,7 +166,7 @@ function ReguaDeposito({ nivel, uso }) {
   );
   const rotuloMinimo = r.posMinimo != null && minimoTxt ? (
     <span className="mk-dp-dep13__marca-rot mk-dp-dep13__marca-rot--minimo" data-ancora={ancora(r.posMinimo)} style={{ left: `${r.posMinimo}%` }}>
-      {`mínimo ${minimoTxt}`}
+      {t("inventory.minimo", "mínimo {{minimoTxt}}", { minimoTxt })}
     </span>
   ) : null;
   return (
@@ -198,7 +191,7 @@ function ReguaDeposito({ nivel, uso }) {
         {!r.saldoAcima ? rotuloSaldo : null}
         {r.temLimite ? (
           <span className="mk-dp-dep13__marca-rot mk-dp-dep13__marca-rot--limite" data-ancora="fim" style={{ left: "100%" }}>
-            {`limite ${formatarKgNivel(/** @type {number} */ (nivel.limiteOperacionalKg))}`}
+            {t("inventory.limite", "limite {{limiteOperacionalKg}}", { limiteOperacionalKg: formatarKgNivel(/** @type {number} */ (nivel.limiteOperacionalKg)) })}
           </span>
         ) : null}
       </div>
@@ -215,13 +208,13 @@ function ReguaDeposito({ nivel, uso }) {
 function CaixaNecessidade({ nivel, necessidadeSacos }) {
   const semLimite = nivel.limiteOperacionalKg == null;
   const excesso = nivel.excessoKg != null && nivel.excessoKg > 0;
-  let sub = "até o limite";
-  if (semLimite) sub = "sem limite operacional";
-  else if (excesso) sub = `${formatarKgNivel(/** @type {number} */ (nivel.excessoKg))} acima do limite`;
-  else if (necessidadeSacos != null && necessidadeSacos > 0) sub = `${formatDecimal(necessidadeSacos)} sacos · até o limite`;
+  let sub = t("inventory.ateOLimite", "até o limite");
+  if (semLimite) sub = t("inventory.semLimiteOperacional", "sem limite operacional");
+  else if (excesso) sub = t("inventory.acimaDoLimite", "{{excessoKg}} acima do limite", { excessoKg: formatarKgNivel(/** @type {number} */ (nivel.excessoKg)) });
+  else if (necessidadeSacos != null && necessidadeSacos > 0) sub = t("inventory.sacosAteOLimite", "{{necessidadeSacos}} sacos · até o limite", { necessidadeSacos: formatDecimal(necessidadeSacos) });
   return (
     <div className="mk-dp-dep13__caixa" data-caixa="necessidade">
-      <span className="mk-dp-dep13__rot">Necessidade de reposição</span>
+      <span className="mk-dp-dep13__rot">{t("inventory.necessidadeDeReposicao", "Necessidade de reposição")}</span>
       <strong className="mk-dp-dep13__val">{semLimite ? "—" : formatarKgNivel(nivel.necessidadeReposicaoKg)}</strong>
       <small className={excesso ? "mk-dp-dep13__sub mk-dp-dep13__sub--excesso" : "mk-dp-dep13__sub"}>{sub}</small>
     </div>
@@ -244,25 +237,25 @@ function CaixaMinimo({ nivel }) {
   /** @type {{ rotulo: string, valor: string, sub: React.ReactNode, tom: string }} */
   let c;
   if (estado === "acima") {
-    c = { rotulo: "Acima do mínimo", valor: formatarKgNivel(/** @type {number} */ (margem)), sub: `mínimo de ${formatarKgNivel(/** @type {number} */ (minimo))}`, tom: "ok" };
+    c = { rotulo: t("inventory.acimaDoMinimo", "Acima do mínimo"), valor: formatarKgNivel(/** @type {number} */ (margem)), sub: t("inventory.minimoDe", "mínimo de {{minimo}}", { minimo: formatarKgNivel(/** @type {number} */ (minimo)) }), tom: "ok" };
   } else if (estado === "no_minimo") {
-    c = { rotulo: "No mínimo", valor: formatarKgNivel(/** @type {number} */ (minimo)), sub: "Reposição recomendada.", tom: "atencao" };
+    c = { rotulo: t("inventory.noMinimo", "No mínimo"), valor: formatarKgNivel(/** @type {number} */ (minimo)), sub: t("inventory.reposicaoRecomendada", "Reposição recomendada."), tom: "atencao" };
   } else if (estado === "abaixo") {
     c = {
-      rotulo: "Abaixo do mínimo",
+      rotulo: t("inventory.abaixoDoMinimo", "Abaixo do mínimo"),
       valor: formatarKgNivel(-(/** @type {number} */ (margem))),
-      sub: `mínimo de ${formatarKgNivel(/** @type {number} */ (minimo))} · Reposição recomendada.`,
+      sub: t("inventory.minimoDeReposicaoRecomendada", "mínimo de {{minimo}} · Reposição recomendada.", { minimo: formatarKgNivel(/** @type {number} */ (minimo)) }),
       tom: "perigo",
     };
   } else {
-    c = { rotulo: ROTULO_ESTOQUE_MINIMO, valor: "—", sub: nivel.mensagemMinimo || MENSAGENS_NIVEL.minimoNaoConfigurado, tom: "neutro" };
+    c = { rotulo: t("maps.estoqueMinimo", "Estoque mínimo"), valor: "—", sub: nivel.mensagemMinimo || MENSAGENS_NIVEL.minimoNaoConfigurado, tom: "neutro" };
   }
   return (
-    <div className="mk-dp-dep13__caixa" role="group" aria-label={ROTULO_ESTOQUE_MINIMO} data-estado-minimo={estado} data-tom={c.tom}>
+    <div className="mk-dp-dep13__caixa" role="group" aria-label={t("maps.estoqueMinimo", "Estoque mínimo")} data-estado-minimo={estado} data-tom={c.tom}>
       <span className="mk-dp-dep13__rot">{c.rotulo}</span>
       <strong className="mk-dp-dep13__val">{c.valor}</strong>
       <small className="mk-dp-dep13__sub">{c.sub}</small>
-      {estado === "nao_configurado" ? <small className="mk-dp-dep13__sub">{ORIENTACAO_SEM_MINIMO}</small> : null}
+      {estado === "nao_configurado" ? <small className="mk-dp-dep13__sub">{t("inventory.configureOEstoqueMinimoNoCadastroDo", "Configure o estoque mínimo no cadastro do ponto para o mapa avisar a reposição.")}</small> : null}
     </div>
   );
 }

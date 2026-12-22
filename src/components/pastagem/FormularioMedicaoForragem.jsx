@@ -12,6 +12,7 @@ import {
   ROTULO_SITUACAO, SITUACOES, calcularAmostra, lerLeituras, mediaDasLeituras, numeroPtBR, parametrosDoPasto, situacaoPelaAltura, toneladasNoPasto,
 } from "@/domain/pastagem/medicaoForragem";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /** Tom do aviso e bolinha por situação (o farol no mapa é a próxima etapa). */
 export const TOM_SITUACAO = Object.freeze({ RAPADO: "vermelho", DESCANSO: "ambar", PRONTO: "verde", PASSOU: "ambar" });
@@ -65,7 +66,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
   const adicionarLeitura = ({ manterFoco = false } = {}) => {
     const pendente = lerLeituras(form.novaLeitura);
     if (pendente.invalidas.length) {
-      notifyWarning("Atenção", `Leitura inválida: ${pendente.invalidas.slice(0, 3).join(", ")} (de 0 a 500 cm).`);
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.leituraInvalidaDe0A500Cm", "Leitura inválida: {{invalidas}} (de 0 a 500 cm).", { invalidas: pendente.invalidas.slice(0, 3).join(", ") }));
       return;
     }
     if (pendente.valores.length) setForm((f) => ({ ...f, leituras: [...f.leituras, ...pendente.valores], novaLeitura: "" }));
@@ -90,24 +91,24 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
     e?.preventDefault?.();
     if (salvando) return;
     if (!form.data_medicao || (hoje && form.data_medicao > hoje)) {
-      notifyWarning("Atenção", "A data da medição não pode ser depois de hoje.");
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.aDataDaMedicaoNaoPodeSer", "A data da medição não pode ser depois de hoje."));
       return;
     }
     if (regua) {
       if (leituras.invalidas.length) {
-        notifyWarning("Atenção", `Leitura inválida: ${leituras.invalidas.slice(0, 3).join(", ")} (de 0 a 500 cm).`);
+        notifyWarning(t("common.atencao", "Atenção"), t("livestock.leituraInvalidaDe0A500Cm", "Leitura inválida: {{invalidas}} (de 0 a 500 cm).", { invalidas: leituras.invalidas.slice(0, 3).join(", ") }));
         return;
       }
       if (!leituras.valores.length) {
-        notifyWarning("Atenção", "Informe as leituras da régua (cm): digite cada uma e toque em +.");
+        notifyWarning(t("common.atencao", "Atenção"), t("livestock.informeAsLeiturasDaReguaCmDigite", "Informe as leituras da régua (cm): digite cada uma e toque em +."));
         return;
       }
       if (temAmostra && (!(numeroPtBR(form.quadro_m2) > 0) || !(numeroPtBR(form.peso_verde_g) > 0))) {
-        notifyWarning("Atenção", "Na amostra de corte, informe o tamanho do quadrado e o peso verde.");
+        notifyWarning(t("common.atencao", "Atenção"), t("livestock.naAmostraDeCorteInformeOTamanho", "Na amostra de corte, informe o tamanho do quadrado e o peso verde."));
         return;
       }
     } else if (!form.situacao) {
-      notifyWarning("Atenção", "Escolha a situação do pasto.");
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.escolhaASituacaoDoPasto", "Escolha a situação do pasto."));
       return;
     }
     setSalvando(true);
@@ -143,10 +144,10 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
       if (typeof navigator === "undefined" || navigator.onLine !== false) {
         refreshMapaCacheEntry("medicoesForragem", area.empresa_id, { force: true }).catch(() => {});
       }
-      notifySuccess("Medição registrada", registro._isOffline ? "Sem conexão: a medição vai ao servidor quando a rede voltar." : undefined);
+      notifySuccess(t("livestock.medicaoRegistrada", "Medição registrada"), registro._isOffline ? t("livestock.semConexaoAMedicaoVaiAoServidor", "Sem conexão: a medição vai ao servidor quando a rede voltar.") : undefined);
       onSaved?.(registro);
     } catch (erro) {
-      notifyError("Erro ao registrar a medição", getApiErrorMessage(erro));
+      notifyError(t("livestock.erroAoRegistrarAMedicao", "Erro ao registrar a medição"), getApiErrorMessage(erro));
     } finally {
       setSalvando(false);
     }
@@ -157,35 +158,35 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
       <Cartao>
       <Nota testId="medicao-cabecalho">
-        <b>{area?.nome || "Pasto"}</b>
+        <b>{area?.nome || t("livestock.pasto3", "Pasto")}</b>
         {area?.tamanho_hectares ? <> · {fmt(area.tamanho_hectares, 1)} ha</> : null}
-        {cultura ? <>{" · Cultura "}<b>{[cultura.codigo, cultura.nome].filter(Boolean).join(" · ")}</b></> : <> · sem cultura no cadastro da área</>}
+        {cultura ? <>{t("livestock.cultura", " · Cultura ")}<b>{[cultura.codigo, cultura.nome].filter(Boolean).join(" · ")}</b></> : <> {t("livestock.semCulturaNoCadastroDaArea", "· sem cultura no cadastro da área")}</>}
         {entrada !== null && saida !== null ? (
           <span data-testid="medicao-alturas">
-            {" — entrada "}{fmt(entrada)}{" cm · saída "}{fmt(saida)}{" cm"}
-            {alturasDoPasto ? <> <b>(do pasto)</b></> : null}
+            {t("livestock.entrada3", " — entrada ")}{fmt(entrada)}{t("livestock.cmSaida", " cm · saída ")}{fmt(saida)}{" cm"}
+            {alturasDoPasto ? <> <b>{t("livestock.doPasto2", "(do pasto)")}</b></> : null}
           </span>
-        ) : cultura || alturasDoPasto ? <> — sem alturas no cadastro</> : null}
+        ) : cultura || alturasDoPasto ? <> {t("livestock.semAlturasNoCadastro", "— sem alturas no cadastro")}</> : null}
       </Nota>
-      <LancField label="Data da Medição" required>
+      <LancField label={t("livestock.dataDaMedicao", "Data da Medição")} required>
         <B1DatePicker value={form.data_medicao} max={hoje || undefined} onChange={muda("data_medicao")} className={LL_CTL} required />
       </LancField>
       <LancLoteSegmento
-        rotulo="Como foi avaliado" required name="metodo"
-        opcoes={[{ value: "REGUA", label: "Régua" }, { value: "OLHO", label: "No olho" }]}
+        rotulo={t("livestock.comoFoiAvaliado", "Como foi avaliado")} required name="metodo"
+        opcoes={[{ value: "REGUA", label: t("livestock.regua", "Régua") }, { value: "OLHO", label: t("livestock.noOlho", "No olho") }]}
         valor={form.metodo} onChange={muda("metodo")}
       />
       </Cartao>
 
       {regua ? (
         <>
-          <Cartao titulo="Altura do capim (cm)">
-          <Nota>Leituras da régua, uma de cada vez.</Nota>
+          <Cartao titulo={t("livestock.alturaDoCapimCm", "Altura do capim (cm)")}>
+          <Nota>{t("livestock.leiturasDaReguaUmaDeCadaVez", "Leituras da régua, uma de cada vez.")}</Nota>
           <div className="flex items-stretch gap-2">
-            <LancField label={`Leitura (cm)${form.leituras.length ? ` · ${form.leituras.length + 1}ª` : ""}`} required className="flex-1">
+            <LancField label={t("livestock.leituraCm", "Leitura (cm){{valor}}", { valor: form.leituras.length ? ` · ${form.leituras.length + 1}ª` : "" })} required className="flex-1">
               <Input
                 ref={campoLeitura}
-                value={form.novaLeitura} inputMode="decimal" enterKeyHint="next" placeholder="Ex.: 24,5"
+                value={form.novaLeitura} inputMode="decimal" enterKeyHint="next" placeholder={t("livestock.ex245", "Ex.: 24,5")}
                 onChange={(e) => muda("novaLeitura")(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionarLeitura({ manterFoco: true }); } }}
                 onBlur={() => adicionarLeitura()}
@@ -197,7 +198,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => adicionarLeitura({ manterFoco: true })}
               className="ds-botao ds-botao--icone ds-botao--principal shrink-0 self-center w-14 rounded-xl bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)] text-2xl font-semibold leading-none active:opacity-80"
-              aria-label="Adicionar leitura" data-testid="medicao-adicionar-leitura"
+              aria-label={t("livestock.adicionarLeitura", "Adicionar leitura")} data-testid="medicao-adicionar-leitura"
             >+</button>
           </div>
           {form.leituras.length ? (
@@ -205,7 +206,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               {form.leituras.map((v, i) => (
                 <span key={`${i}-${v}`} className="inline-flex items-center gap-1 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] pl-2.5 pr-1 py-1 text-xs font-medium text-[var(--ds-texto)]">
                   {fmt(v)}
-                  <button type="button" onClick={() => removerLeitura(i)} className="relative w-5 h-5 rounded-full text-[var(--ds-texto-2)] before:absolute before:-inset-3 before:content-['']" aria-label={`Remover a leitura ${fmt(v)} cm`}>×</button>
+                  <button type="button" onClick={() => removerLeitura(i)} className="relative w-5 h-5 rounded-full text-[var(--ds-texto-2)] before:absolute before:-inset-3 before:content-['']" aria-label={t("livestock.removerALeituraCm", "Remover a leitura {{v}} cm", { v: fmt(v) })}>×</button>
                 </span>
               ))}
             </div>
@@ -213,36 +214,36 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
           {media !== null ? (
             <LancLoteAviso tom={situacaoRegua ? TOM_SITUACAO[situacaoRegua] : "neutro"} data-testid="medicao-media">
               {situacaoRegua ? `${BOLINHA_SITUACAO[situacaoRegua]} ` : null}
-              <b>Média {fmt(media)} cm</b> ({leituras.valores.length} {leituras.valores.length === 1 ? "leitura" : "leituras"})
-              {situacaoRegua ? <> — <b>{ROTULO_SITUACAO[situacaoRegua]}</b>{situacaoRegua === "DESCANSO" && entrada !== null ? `. Fica pronto a partir de ${fmt(entrada)} cm.` : "."}</> : ". Sem as alturas do pasto ou da cultura, só a média."}
-              {leituras.invalidas.length ? <> Ignorada(s): {leituras.invalidas.join(", ")}.</> : null}
+              <b>{tn("livestock.mediaCm", "Média {{media}} cm", { media: fmt(media) })}</b> ({leituras.valores.length} {leituras.valores.length === 1 ? t("livestock.leitura2", "leitura") : t("livestock.leituras2", "leituras")})
+              {situacaoRegua ? <> — <b>{ROTULO_SITUACAO[situacaoRegua]}</b>{situacaoRegua === "DESCANSO" && entrada !== null ? t("livestock.ficaProntoAPartirDeCm", ". Fica pronto a partir de {{entrada}} cm.", { entrada: fmt(entrada) }) : "."}</> : t("livestock.semAsAlturasDoPastoOuDa", ". Sem as alturas do pasto ou da cultura, só a média.")}
+              {leituras.invalidas.length ? <> {tn("livestock.ignoradaS", "Ignorada(s): {{invalidas}}.", { invalidas: leituras.invalidas.join(", ") })}</> : null}
               {kgMsPorCm ? (
                 <span className="block" data-testid="medicao-massa-regua">
-                  ≈ <b>{fmtInt(media * kgMsPorCm)} kg MS/ha</b> pela régua ({fmt(kgMsPorCm)} kg MS/ha por cm).
+                  ≈ <b>{tn("livestock.kgMsHa", "{{media}} kg MS/ha", { media: fmtInt(media * kgMsPorCm) })}</b> {tn("livestock.pelaReguaKgMsHaPorCm", "pela régua ({{kgMsPorCm}} kg MS/ha por cm).", { kgMsPorCm: fmt(kgMsPorCm) })}
                 </span>
               ) : null}
             </LancLoteAviso>
           ) : null}
           </Cartao>
 
-          <Cartao titulo="Amostra de corte (opcional)">
-          <Nota>Para a matéria verde e a matéria seca.</Nota>
+          <Cartao titulo={t("livestock.amostraDeCorteOpcional", "Amostra de corte (opcional)")}>
+          <Nota>{t("livestock.paraAMateriaVerdeEAMateria", "Para a matéria verde e a matéria seca.")}</Nota>
           <LancLoteGrade>
-            <LancField label="Tamanho do quadrado (m²)"><Input value={form.quadro_m2} inputMode="decimal" onChange={(e) => muda("quadro_m2")(e.target.value)} className={LL_CTL} data-testid="medicao-quadro" /></LancField>
-            <LancField label="Quantas amostras"><Input value={form.qtd_amostras} inputMode="numeric" onChange={(e) => muda("qtd_amostras")(e.target.value.replace(/\D/g, ""))} className={LL_CTL} /></LancField>
-            <LancField label="Peso verde médio da amostra (g)"><Input value={form.peso_verde_g} inputMode="decimal" onChange={(e) => muda("peso_verde_g")(e.target.value)} className={LL_CTL} data-testid="medicao-peso-verde" /></LancField>
-            <LancField label="Peso seco médio da amostra (g)"><Input value={form.peso_seco_g} inputMode="decimal" onChange={(e) => muda("peso_seco_g")(e.target.value)} className={LL_CTL} data-testid="medicao-peso-seco" /></LancField>
+            <LancField label={t("livestock.tamanhoDoQuadradoM", "Tamanho do quadrado (m²)")}><Input value={form.quadro_m2} inputMode="decimal" onChange={(e) => muda("quadro_m2")(e.target.value)} className={LL_CTL} data-testid="medicao-quadro" /></LancField>
+            <LancField label={t("livestock.quantasAmostras", "Quantas amostras")}><Input value={form.qtd_amostras} inputMode="numeric" onChange={(e) => muda("qtd_amostras")(e.target.value.replace(/\D/g, ""))} className={LL_CTL} /></LancField>
+            <LancField label={t("livestock.pesoVerdeMedioDaAmostraG", "Peso verde médio da amostra (g)")}><Input value={form.peso_verde_g} inputMode="decimal" onChange={(e) => muda("peso_verde_g")(e.target.value)} className={LL_CTL} data-testid="medicao-peso-verde" /></LancField>
+            <LancField label={t("livestock.pesoSecoMedioDaAmostraG", "Peso seco médio da amostra (g)")}><Input value={form.peso_seco_g} inputMode="decimal" onChange={(e) => muda("peso_seco_g")(e.target.value)} className={LL_CTL} data-testid="medicao-peso-seco" /></LancField>
             {!String(form.peso_seco_g).trim() ? (
-              <LancField label="Matéria seca (%) · se veio do laboratório"><Input value={form.materia_seca_pct} inputMode="decimal" onChange={(e) => muda("materia_seca_pct")(e.target.value)} className={LL_CTL} data-testid="medicao-ms-pct" /></LancField>
+              <LancField label={t("livestock.materiaSecaSeVeioDoLaboratorio", "Matéria seca (%) · se veio do laboratório")}><Input value={form.materia_seca_pct} inputMode="decimal" onChange={(e) => muda("materia_seca_pct")(e.target.value)} className={LL_CTL} data-testid="medicao-ms-pct" /></LancField>
             ) : null}
           </LancLoteGrade>
           {contas.massa_verde_kg_ha !== null ? (
             <div className="mk-ll__aviso mk-ll__aviso--verde" style={{ display: "grid", gap: 6 }} data-testid="medicao-amostra">
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
                 {[
-                  ["Matéria verde (bruta)", fmtInt(contas.massa_verde_kg_ha), "kg/ha"],
-                  ["Matéria seca", fmt(contas.materia_seca_pct), "%"],
-                  ["Massa seca", fmtInt(contas.massa_seca_kg_ha), "kg MS/ha"],
+                  [t("livestock.materiaVerdeBruta", "Matéria verde (bruta)"), fmtInt(contas.massa_verde_kg_ha), "kg/ha"],
+                  [t("livestock.materiaSeca", "Matéria seca"), fmt(contas.materia_seca_pct), "%"],
+                  [t("livestock.massaSeca", "Massa seca"), fmtInt(contas.massa_seca_kg_ha), "kg MS/ha"],
                 ].map(([r, v, u]) => (
                   <div key={r}>
                     <div style={{ fontSize: 11, color: "var(--ds-texto-2)" }}>{r}</div>
@@ -250,8 +251,8 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
                   </div>
                 ))}
               </div>
-              {toneladas !== null ? <div style={{ fontSize: 12 }}>No pasto inteiro ({fmt(area.tamanho_hectares, 1)} ha): <b>{fmt(toneladas)} t de matéria seca</b>.</div> : null}
-              {contas.materia_seca_pct === null ? <div style={{ fontSize: 12 }}>Sem o peso seco (ou a % do laboratório), só a matéria verde.</div> : null}
+              {toneladas !== null ? <div style={{ fontSize: 12 }}>{tn("livestock.noPastoInteiroHa", "No pasto inteiro ({{tamanho_hectares}} ha):", { tamanho_hectares: fmt(area.tamanho_hectares, 1) })} <b>{tn("livestock.tDeMateriaSeca", "{{toneladas}} t de matéria seca", { toneladas: fmt(toneladas) })}</b>.</div> : null}
+              {contas.materia_seca_pct === null ? <div style={{ fontSize: 12 }}>{t("livestock.semOPesoSecoOuADo", "Sem o peso seco (ou a % do laboratório), só a matéria verde.")}</div> : null}
             </div>
           ) : null}
           </Cartao>
@@ -259,20 +260,20 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
       ) : (
         <Cartao>
           <LancLoteSegmento
-            rotulo="Situação do pasto" required name="situacao"
-            opcoes={SITUACOES.map((s) => ({ value: s, label: s === "DESCANSO" ? "Descanso" : ROTULO_SITUACAO[s] }))}
+            rotulo={t("livestock.situacaoDoPasto", "Situação do pasto")} required name="situacao"
+            opcoes={SITUACOES.map((s) => ({ value: s, label: s === "DESCANSO" ? t("livestock.descanso", "Descanso") : ROTULO_SITUACAO[s] }))}
             valor={form.situacao} onChange={muda("situacao")}
           />
           {form.situacao ? (
             <LancLoteAviso tom={TOM_SITUACAO[form.situacao]} data-testid="medicao-olho">
-              {BOLINHA_SITUACAO[form.situacao]} <b>{ROTULO_SITUACAO[form.situacao]}</b> — avaliado no olho, sem número.
+              {BOLINHA_SITUACAO[form.situacao]} <b>{ROTULO_SITUACAO[form.situacao]}</b> {t("livestock.avaliadoNoOlhoSemNumero", "— avaliado no olho, sem número.")}
             </LancLoteAviso>
           ) : null}
         </Cartao>
       )}
 
       <Cartao>
-      <LancField label="Observação">
+      <LancField label={t("livestock.observacao", "Observação")}>
         <textarea
           value={form.observacoes} maxLength={2000} rows={2}
           onChange={(e) => muda("observacoes")(e.target.value)}
@@ -280,7 +281,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
         />
       </LancField>
       </Cartao>
-      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={salvando} textoAcao="Salvar Medição" textoEnviando="Salvando..." enviando={salvando} />
+      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={salvando} textoAcao={t("livestock.salvarMedicao", "Salvar Medição")} textoEnviando={t("livestock.salvando", "Salvando...")} enviando={salvando} />
     </LancLoteForm>
   );
 }

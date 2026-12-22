@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { MobileSheetPortalCtx } from "@/components/common/MobileSheet";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const X = ICONE_DA_ACAO.fechar.web;
@@ -95,7 +96,7 @@ export default function B1Janela({
                 <DialogPrimitive.Title className="mdl-t">{titulo}</DialogPrimitive.Title>
                 {acoesDoTitulo}
                 <span style={{ flexGrow: 1 }} />
-                <button type="button" className="tb-btn tb-btn-icon tb-btn-sm" aria-label="Fechar" title="Fechar" onClick={fechar} disabled={!podeFechar}>
+                <button type="button" className="tb-btn tb-btn-icon tb-btn-sm" aria-label={t("common.fechar", "Fechar")} title={t("common.fechar", "Fechar")} onClick={fechar} disabled={!podeFechar}>
                   <X className="h-4 w-4" aria-hidden />
                 </button>
               </div>

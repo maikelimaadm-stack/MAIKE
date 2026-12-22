@@ -16,6 +16,7 @@
  */
 import { sincronizarTudo } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
 import { baixarDadosParaOffline, baixarSoOQueMudou, estaSemInternet } from '@/services/dadosOfflineService';
+import { t } from '@/lib/i18n';
 
 export const EVENTO_PROGRESSO_DA_SINCRONIA = 'maike:progresso-da-sincronia';
 
@@ -115,10 +116,10 @@ export const sincronizarNosDoisSentidos = ({ empresaId, aoAvancar, modo = 'tudo'
   if (esconder) clearTimeout(esconder);
   emCurso = (async () => {
     if (estado.ativo) emitir({ ativo: false, fase: null, titulo: '' });
-    emitir({ ativo: true, visivel: mostrar, fase: 'enviando', percentual: 2, titulo: 'Enviando o que foi feito no celular' });
+    emitir({ ativo: true, visivel: mostrar, fase: 'enviando', percentual: 2, titulo: t("sync.enviandoOQueFoiFeitoNoCelular", "Enviando o que foi feito no celular") });
     // D-PROD-337: a internet voltou (ou o app abriu): o que esperava por falta de rede tenta já.
     await sincronizarTudo({ jaEmVoltaDaRede: true }).catch(() => undefined);
-    emitir({ percentual: FAIXAS_DA_SINCRONIA.envio[1], titulo: 'Baixando os dados do sistema' });
+    emitir({ percentual: FAIXAS_DA_SINCRONIA.envio[1], titulo: t("sync.baixandoOsDadosDoSistema", "Baixando os dados do sistema") });
     /** @type {{ok: boolean, falhas: number, em: number|null}} */
     let r = { ok: false, falhas: 0, em: null };
     try {
@@ -128,7 +129,7 @@ export const sincronizarNosDoisSentidos = ({ empresaId, aoAvancar, modo = 'tudo'
           : await baixarDadosParaOffline({
               empresaId,
               aoAvancar: (p) => {
-                emitir({ fase: 'baixando', titulo: `Baixando: ${p.titulo}`, percentual: percentualDaSincronia(p.etapa, p.feitas, p.total) });
+                emitir({ fase: 'baixando', titulo: t("sync.baixando", "Baixando: {{titulo}}", { titulo: p.titulo }), percentual: percentualDaSincronia(p.etapa, p.feitas, p.total) });
                 aoAvancar?.({ titulo: p.titulo, feitas: p.feitas, total: p.total });
               },
             });
@@ -141,10 +142,10 @@ export const sincronizarNosDoisSentidos = ({ empresaId, aoAvancar, modo = 'tudo'
       const restantes = await quantosFicaramNoCelular();
       const completo = r.ok && restantes === 0;
       const titulo = completo
-        ? 'Tudo sincronizado'
+        ? t("sync.tudoSincronizado", "Tudo sincronizado")
         : restantes > 0
-          ? `${restantes} ${restantes === 1 ? 'registro ficou' : 'registros ficaram'} no celular`
-          : 'Sincronizado em parte';
+          ? t("sync.registrosFicaramNoCelular", { one: "{{count}} registro ficou no celular", other: "{{count}} registros ficaram no celular" }, { count: restantes })
+          : t("sync.sincronizadoEmParte", "Sincronizado em parte");
       emitir({ fase: completo ? 'pronto' : 'incompleto', percentual: 100, titulo });
       esconder = setTimeout(() => {
         esconder = null;

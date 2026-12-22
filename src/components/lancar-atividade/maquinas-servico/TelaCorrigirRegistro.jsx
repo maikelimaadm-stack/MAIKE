@@ -8,6 +8,7 @@ import { CampoTexto, rodapeDeGravar } from "./pecas";
 import { ehDosInsumos, motivoDeEnvio, motivoSemMarca } from "@/domain/atividades/tipoDoRegistroDaMaquina";
 import { TEXTO_SEM_FUNCIONARIO, TIPOS_DE_MANUTENCAO, TITULO_DO_REGISTRO, numeroDe, textosDoMedidorDaMaquina, tipoDoRegistro } from "./regrasDoServico";
 import { decimalNoCampo, digitadoComVirgula, simboloDaEmpresa } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * @typedef {{ campo: string, rotulo: string, tipo: "numero" | "texto" | "hora" | "pessoa" | "implemento" | "tipoManutencao" }} CampoDaCorrecao
@@ -40,15 +41,15 @@ export const camposDaCorrecao = (tipo, medidor, temMedidor, registro) => {
   switch (tipo) {
     case "dia":
       return [
-        { campo: "operador_id", rotulo: "Operador", tipo: "pessoa" },
+        { campo: "operador_id", rotulo: t("machinery.operador", "Operador"), tipo: "pessoa" },
         { campo: "horimetro_inicial", rotulo: medidor.inicial, tipo: "numero" },
         { campo: "horimetro_final", rotulo: medidor.final, tipo: "numero" },
-        { campo: "area_feita", rotulo: "Área feita (ha)", tipo: "numero" },
+        { campo: "area_feita", rotulo: t("machinery.areaFeitaHa", "Área feita (ha)"), tipo: "numero" },
       ];
     case "deslocamento":
       return [
-        { campo: "hora_inicio", rotulo: "Saída (hora)", tipo: "hora" },
-        { campo: "hora_fim", rotulo: "Chegada (hora)", tipo: "hora" },
+        { campo: "hora_inicio", rotulo: t("machinery.saidaHora", "Saída (hora)"), tipo: "hora" },
+        { campo: "hora_fim", rotulo: t("machinery.chegadaHora", "Chegada (hora)"), tipo: "hora" },
         ...(temMedidor
           ? /** @type {CampoDaCorrecao[]} */ ([
               { campo: "horimetro_inicial", rotulo: medidor.inicial, tipo: "numero" },
@@ -58,36 +59,36 @@ export const camposDaCorrecao = (tipo, medidor, temMedidor, registro) => {
       ];
     case "troca_implemento":
       return [
-        { campo: "implemento_bem_id", rotulo: "Implemento novo", tipo: "implemento" },
-        { campo: "motivo_troca_implemento", rotulo: "Motivo", tipo: "texto" },
+        { campo: "implemento_bem_id", rotulo: t("machinery.implementoNovo", "Implemento novo"), tipo: "implemento" },
+        { campo: "motivo_troca_implemento", rotulo: t("machinery.motivo", "Motivo"), tipo: "texto" },
       ];
     case "abastecimento":
       return [
-        { campo: "litros", rotulo: "Litros", tipo: "numero" },
-        { campo: "leitura", rotulo: "Leitura do medidor", tipo: "numero" },
+        { campo: "litros", rotulo: t("machinery.litros", "Litros"), tipo: "numero" },
+        { campo: "leitura", rotulo: t("machinery.leituraDoMedidor", "Leitura do medidor"), tipo: "numero" },
       ];
     case "manutencao":
       return [
-        { campo: "tipo_manutencao", rotulo: "Tipo", tipo: "tipoManutencao" },
-        { campo: "descricao", rotulo: "O que foi feito", tipo: "texto" },
-        { campo: "horas_parada", rotulo: "Horas parada", tipo: "numero" },
+        { campo: "tipo_manutencao", rotulo: t("machinery.tipo", "Tipo"), tipo: "tipoManutencao" },
+        { campo: "descricao", rotulo: t("machinery.oQueFoiFeito", "O que foi feito"), tipo: "texto" },
+        { campo: "horas_parada", rotulo: t("machinery.horasParada", "Horas parada"), tipo: "numero" },
         // Sem "ver custos" o servidor não manda o custo: o campo fica fora (não se apaga o que não se vê).
-        ...(registro && "custo" in registro ? /** @type {CampoDaCorrecao[]} */ ([{ campo: "custo", rotulo: `Custo em ${simboloDaEmpresa()}`, tipo: "numero" }]) : []),
+        ...(registro && "custo" in registro ? /** @type {CampoDaCorrecao[]} */ ([{ campo: "custo", rotulo: t("machinery.custoEm", "Custo em {{valor}}", { valor: simboloDaEmpresa() }), tipo: "numero" }]) : []),
       ];
     case "calda":
-      return [{ campo: "volume_l", rotulo: "Volume do tanque (L)", tipo: "numero" }];
+      return [{ campo: "volume_l", rotulo: t("machinery.volumeDoTanqueL", "Volume do tanque (L)"), tipo: "numero" }];
     case "carga":
       return [];
     case "descarte":
     case "perda":
       return [
-        { campo: "litros", rotulo: "Litros", tipo: "numero" },
-        { campo: "motivo", rotulo: "Motivo", tipo: "texto" },
+        { campo: "litros", rotulo: t("machinery.litros", "Litros"), tipo: "numero" },
+        { campo: "motivo", rotulo: t("machinery.motivo", "Motivo"), tipo: "texto" },
       ];
     case "sobra":
     case "uso_sobra":
     case "transferencia":
-      return [{ campo: "litros", rotulo: "Litros", tipo: "numero" }];
+      return [{ campo: "litros", rotulo: t("machinery.litros", "Litros"), tipo: "numero" }];
     default:
       return [];
   }
@@ -171,55 +172,55 @@ export default function TelaCorrigirRegistro({ registro, op, cadastro, sub, hoje
   const [form, setForm] = useState(original);
   const [aviso, setAviso] = useState(/** @type {string|null} */ (null));
   const mudarCampo = (/** @type {string} */ campo, /** @type {string} */ valor) => setForm((f) => ({ ...f, campos: { ...f.campos, [campo]: valor } }));
-  const titulo = TITULO_DO_REGISTRO[/** @type {keyof typeof TITULO_DO_REGISTRO} */ (tipo)] || "Dia da máquina";
+  const titulo = TITULO_DO_REGISTRO[/** @type {keyof typeof TITULO_DO_REGISTRO} */ (tipo)] || t("machinery.diaDaMaquina", "Dia da máquina");
 
   const gravar = () => {
-    if (!form.data) return setAviso("Informe a data.");
-    if (tipo === "dia" && form.parou && !form.motivo_parada.trim()) return setAviso("Diga o que aconteceu na parada.");
+    if (!form.data) return setAviso(t("machinery.informeAData", "Informe a data."));
+    if (tipo === "dia" && form.parou && !form.motivo_parada.trim()) return setAviso(t("machinery.digaOQueAconteceuNaParada", "Diga o que aconteceu na parada."));
     const inicial = numeroDe(form.campos.horimetro_inicial);
     const final = numeroDe(form.campos.horimetro_final);
-    if (inicial !== null && final !== null && final < inicial) return setAviso("A leitura final tem que ser maior que a inicial.");
+    if (inicial !== null && final !== null && final < inicial) return setAviso(t("machinery.aLeituraFinalTemQueSerMaior", "A leitura final tem que ser maior que a inicial."));
     const mudancas = mudancasDaCorrecao(original, form, campos, op.pessoas, tipo);
-    if (!Object.keys(mudancas).length) return setAviso("Nada mudou.");
+    if (!Object.keys(mudancas).length) return setAviso(t("machinery.nadaMudou", "Nada mudou."));
     setAviso(null);
     return onGravar(mudancas);
   };
 
   return (
     <CascaDetalhe
-      titulo={`Corrigir: ${titulo.toLowerCase()}`}
+      titulo={t("machinery.corrigir", "Corrigir: {{titulo}}", { titulo: titulo.toLowerCase() })}
       sub={sub}
       onVoltar={onVoltar}
       chaveTela={`corrigir-${registro.id}`}
       anim="empurrar"
-      rodape={rodapeDeGravar({ rotulo: "Gravar", enviando, onClick: gravar })}
+      rodape={rodapeDeGravar({ rotulo: t("machinery.gravar", "Gravar"), enviando, onClick: gravar })}
       data-testid="atividade-tela-corrigir-registro"
     >
       <div className="mk-atp mk-atp--form">
-        <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => setForm((f) => ({ ...f, data: v }))} />
+        <CardData rotulo={t("machinery.data", "Data")} value={form.data} max={hoje || undefined} onChange={(v) => setForm((f) => ({ ...f, data: v }))} />
         {campos.length ? (
           <Cartao titulo={titulo}>
             {campos.map((c) => {
               const valor = form.campos[c.campo] ?? "";
               const testId = `corrigir-${c.campo}`;
-              if (c.tipo === "numero") return <CampoNumero key={c.campo} rotulo={c.rotulo} valor={valor} onMudar={(v) => mudarCampo(c.campo, v)} placeholder="Opcional" testId={testId} />;
+              if (c.tipo === "numero") return <CampoNumero key={c.campo} rotulo={c.rotulo} valor={valor} onMudar={(v) => mudarCampo(c.campo, v)} placeholder={t("machinery.opcional", "Opcional")} testId={testId} />;
               if (c.tipo === "pessoa")
                 return (
-                  <CampoEscolha key={c.campo} rotulo={c.rotulo} obrigatorio valor={valor} opcoes={op.pessoas} onEscolher={(v) => mudarCampo(c.campo, v)} vazio="Escolher" testId={testId} textoVazio={TEXTO_SEM_FUNCIONARIO} />
+                  <CampoEscolha key={c.campo} rotulo={c.rotulo} obrigatorio valor={valor} opcoes={op.pessoas} onEscolher={(v) => mudarCampo(c.campo, v)} vazio={t("common.escolher", "Escolher")} testId={testId} textoVazio={t("machinery.nenhumFuncionarioNestaFazendaCadastreEmParceiros", "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário.")} />
                 );
-              if (c.tipo === "implemento") return <CampoEscolha key={c.campo} rotulo={c.rotulo} valor={valor} opcoes={op.implementos} onEscolher={(v) => mudarCampo(c.campo, v)} vazio="Escolher" testId={testId} />;
+              if (c.tipo === "implemento") return <CampoEscolha key={c.campo} rotulo={c.rotulo} valor={valor} opcoes={op.implementos} onEscolher={(v) => mudarCampo(c.campo, v)} vazio={t("common.escolher", "Escolher")} testId={testId} />;
               if (c.tipo === "tipoManutencao")
-                return <CampoEscolha key={c.campo} rotulo={c.rotulo} valor={valor} opcoes={[...TIPOS_DE_MANUTENCAO]} onEscolher={(v) => mudarCampo(c.campo, v)} vazio="Escolher" testId={testId} semPesquisa />;
+                return <CampoEscolha key={c.campo} rotulo={c.rotulo} valor={valor} opcoes={[...TIPOS_DE_MANUTENCAO]} onEscolher={(v) => mudarCampo(c.campo, v)} vazio={t("common.escolher", "Escolher")} testId={testId} semPesquisa />;
               return <CampoTexto key={c.campo} rotulo={c.rotulo} valor={valor} onMudar={(v) => mudarCampo(c.campo, v)} testId={testId} obrigatorio={false} tipo={c.tipo === "hora" ? "time" : "text"} />;
             })}
           </Cartao>
         ) : null}
         {form.produtos.length ? (
-          <Cartao titulo="Produtos">
+          <Cartao titulo={t("machinery.produtos", "Produtos")}>
             {form.produtos.map((p, i) => (
               <CampoNumero
                 key={`${p.produto_id}-${i}`}
-                rotulo={`${String(p.produto_nome || "Produto").toUpperCase()}${p.unidade ? ` (${p.unidade.toLowerCase()})` : ""}`}
+                rotulo={`${String(p.produto_nome || t("machinery.produto", "Produto")).toUpperCase()}${p.unidade ? ` (${p.unidade.toLowerCase()})` : ""}`}
                 valor={p.quantidade}
                 onMudar={(v) => setForm((f) => ({ ...f, produtos: f.produtos.map((x, k) => (k === i ? { ...x, quantidade: v } : x)) }))}
                 testId="corrigir-produto-quantidade"
@@ -228,15 +229,15 @@ export default function TelaCorrigirRegistro({ registro, op, cadastro, sub, hoje
           </Cartao>
         ) : null}
         {tipo === "dia" ? (
-          <Cartao titulo="Parada ou problema">
-            <LinhaDaChave nome="Parou ou deu problema">
-              <ToggleSwitch checked={form.parou} onChange={(v) => setForm((f) => ({ ...f, parou: Boolean(v) }))} ariaLabel="Parou ou deu problema" />
+          <Cartao titulo={t("common.paradaOuProblema", "Parada ou problema")}>
+            <LinhaDaChave nome={t("machinery.parouOuDeuProblema", "Parou ou deu problema")}>
+              <ToggleSwitch checked={form.parou} onChange={(v) => setForm((f) => ({ ...f, parou: Boolean(v) }))} ariaLabel={t("machinery.parouOuDeuProblema", "Parou ou deu problema")} />
             </LinhaDaChave>
-            {form.parou ? <CampoTexto rotulo="O que aconteceu" valor={form.motivo_parada} onMudar={(v) => setForm((f) => ({ ...f, motivo_parada: v }))} testId="corrigir-motivo-parada" /> : null}
+            {form.parou ? <CampoTexto rotulo={t("machinery.oQueAconteceu", "O que aconteceu")} valor={form.motivo_parada} onMudar={(v) => setForm((f) => ({ ...f, motivo_parada: v }))} testId="corrigir-motivo-parada" /> : null}
           </Cartao>
         ) : null}
         <CardObservacoes value={form.observacao} onChange={(v) => setForm((f) => ({ ...f, observacao: v }))} />
-        <Nota>O registro é corrigido no lugar, sem estorno no diário. O que saiu do estoque é ajustado sozinho.</Nota>
+        <Nota>{t("machinery.oRegistroECorrigidoNoLugarSem", "O registro é corrigido no lugar, sem estorno no diário. O que saiu do estoque é ajustado sozinho.")}</Nota>
         {aviso ? <Nota alerta>{aviso}</Nota> : null}
         {erro ? <Nota alerta>{erro}</Nota> : null}
       </div>

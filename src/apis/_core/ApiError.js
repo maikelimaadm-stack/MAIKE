@@ -1,5 +1,6 @@
 import { mensagemValidacaoSegura } from './validationUserMessage.js';
 import { dataNaTela, horaNaTela } from '../../lib/regional/formato.js';
+import { t } from '@/lib/i18n';
 
 /**
  * Erro estável da fronteira de dados (P1.1, D-PROD-18).
@@ -255,34 +256,34 @@ export const API_ERROR_CODES = Object.freeze({
 
 /** Mensagem pública por código. Nunca inclui dado do provider. */
 const MENSAGENS = Object.freeze({
-  [API_ERROR_CODES.OPERATION_FAILED]: 'Não foi possível concluir a operação.',
-  [API_ERROR_CODES.INVALID_ARGUMENT]: 'Dados inválidos para a operação.',
-  [API_ERROR_CODES.PROVIDER_UNAVAILABLE]: 'Serviço de dados indisponível no momento.',
-  [API_ERROR_CODES.EMPRESA_NAME_CONFLICT]: 'Já existe uma empresa cadastrada com este nome.',
-  [API_ERROR_CODES.MAPA_DELETE_BLOCKED]: 'Não é possível excluir: existem registros vinculados.',
-  [API_ERROR_CODES.MAPA_PARTIAL_OPERATION]: 'A operação foi concluída apenas em parte. Confira os dados antes de repetir.',
-  [API_ERROR_CODES.LOTE_DELETE_BLOCKED]: 'Não é possível excluir o lote: existem registros vinculados.',
-  [API_ERROR_CODES.LOTE_EXCLUIDO]: 'Este lote foi excluído do cadastro e não recebe novos registros.',
-  [API_ERROR_CODES.LOTE_UPDATE_BLOCKED]: 'Não é possível editar o lote: ele já tem movimentação, manejo ou registro depois da entrada.',
-  [API_ERROR_CODES.LOTE_NATIVE_FIELD_PROTECTED]: 'Esta lista é nativa do sistema e não pode ser excluída.',
-  [API_ERROR_CODES.LOTE_FIELD_HAS_DATA]: 'Este campo já possui dados em lotes cadastrados e não pode ser excluído com segurança.',
-  [API_ERROR_CODES.LOTE_OPTION_SOURCE_UNSUPPORTED]: 'Este cadastro não está disponível como fonte de opções.',
-  [API_ERROR_CODES.CATEGORIA_HAS_CHILDREN]: 'Não é possível excluir: existem subcategorias vinculadas.',
-  [API_ERROR_CODES.CATEGORIA_PARTIAL_DELETE]: 'Parte das categorias não pôde ser excluída. Confira a lista antes de repetir.',
-  [API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED]: 'Não é possível excluir a categoria de manejo: existem registros vinculados.',
-  [API_ERROR_CODES.ANEXO_ENTITY_UNSUPPORTED]: 'Anexos não estão disponíveis para este cadastro.',
-  [API_ERROR_CODES.PRODUTO_NAME_CONFLICT]: 'Já existe um produto cadastrado com este nome nesta empresa.',
-  [API_ERROR_CODES.PRODUTO_DELETE_BLOCKED]: 'Não é possível excluir o produto: existem registros vinculados.',
-  [API_ERROR_CODES.MARCA_NAME_CONFLICT]: 'Já existe uma marca cadastrada com este nome nesta empresa.',
-  [API_ERROR_CODES.UNIDADE_MEDIDA_DELETE_BLOCKED]: 'Não é possível excluir a unidade de medida: existem registros vinculados.',
-  [API_ERROR_CODES.LOCAL_ESTOQUE_DELETE_BLOCKED]: 'Não é possível excluir o local de estoque: existem registros vinculados.',
-  [API_ERROR_CODES.LOCAL_ESTOQUE_PARTIAL_OPERATION]: 'A operação foi concluída apenas em parte. Confira os dados antes de repetir.',
-  [API_ERROR_CODES.GRUPO_ATIVIDADE_DELETE_BLOCKED]: 'Não é possível excluir o grupo de atividades: existem registros vinculados.',
-  [API_ERROR_CODES.TIPO_TAREFA_DELETE_BLOCKED]: 'Não é possível excluir o tipo de tarefa: existem registros vinculados.',
-  [API_ERROR_CODES.PERMISSAO_SELF_DELETE_BLOCKED]: 'Você não pode remover as suas próprias permissões.',
-  [API_ERROR_CODES.OFFLINE_ENTITY_UNSUPPORTED]: 'Há registros offline de um cadastro que o aplicativo não sabe sincronizar.',
-  [API_ERROR_CODES.OFFLINE_DELETE_FORBIDDEN]: 'Exclusão só com conexão: nada foi enviado nem guardado para depois.',
-  [API_ERROR_CODES.OFFLINE_DELETE_QUARANTINED]: 'Há exclusão feita sem conexão por versão anterior do aplicativo, retida por segurança: ela não foi enviada.',
+  get [API_ERROR_CODES.OPERATION_FAILED]() { return t("common.naoFoiPossivelConcluirAOperacao", "Não foi possível concluir a operação."); },
+  get [API_ERROR_CODES.INVALID_ARGUMENT]() { return t("errors.dadosInvalidosParaAOperacao", "Dados inválidos para a operação."); },
+  get [API_ERROR_CODES.PROVIDER_UNAVAILABLE]() { return t("errors.servicoDeDadosIndisponivelNoMomento", "Serviço de dados indisponível no momento."); },
+  get [API_ERROR_CODES.EMPRESA_NAME_CONFLICT]() { return t("errors.jaExisteUmaEmpresaCadastradaComEste", "Já existe uma empresa cadastrada com este nome."); },
+  get [API_ERROR_CODES.MAPA_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirExistemRegistrosVinculados", "Não é possível excluir: existem registros vinculados."); },
+  get [API_ERROR_CODES.MAPA_PARTIAL_OPERATION]() { return t("errors.aOperacaoFoiConcluidaApenasEmParte", "A operação foi concluída apenas em parte. Confira os dados antes de repetir."); },
+  get [API_ERROR_CODES.LOTE_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirOLoteExistem", "Não é possível excluir o lote: existem registros vinculados."); },
+  get [API_ERROR_CODES.LOTE_EXCLUIDO]() { return t("errors.esteLoteFoiExcluidoDoCadastroE", "Este lote foi excluído do cadastro e não recebe novos registros."); },
+  get [API_ERROR_CODES.LOTE_UPDATE_BLOCKED]() { return t("errors.naoEPossivelEditarOLoteEle", "Não é possível editar o lote: ele já tem movimentação, manejo ou registro depois da entrada."); },
+  get [API_ERROR_CODES.LOTE_NATIVE_FIELD_PROTECTED]() { return t("errors.estaListaENativaDoSistemaE", "Esta lista é nativa do sistema e não pode ser excluída."); },
+  get [API_ERROR_CODES.LOTE_FIELD_HAS_DATA]() { return t("errors.esteCampoJaPossuiDadosEmLotes", "Este campo já possui dados em lotes cadastrados e não pode ser excluído com segurança."); },
+  get [API_ERROR_CODES.LOTE_OPTION_SOURCE_UNSUPPORTED]() { return t("errors.esteCadastroNaoEstaDisponivelComoFonte", "Este cadastro não está disponível como fonte de opções."); },
+  get [API_ERROR_CODES.CATEGORIA_HAS_CHILDREN]() { return t("errors.naoEPossivelExcluirExistemSubcategoriasVinculadas", "Não é possível excluir: existem subcategorias vinculadas."); },
+  get [API_ERROR_CODES.CATEGORIA_PARTIAL_DELETE]() { return t("errors.parteDasCategoriasNaoPodeSerExcluida", "Parte das categorias não pôde ser excluída. Confira a lista antes de repetir."); },
+  get [API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirACategoriaDe", "Não é possível excluir a categoria de manejo: existem registros vinculados."); },
+  get [API_ERROR_CODES.ANEXO_ENTITY_UNSUPPORTED]() { return t("errors.anexosNaoEstaoDisponiveisParaEsteCadastro", "Anexos não estão disponíveis para este cadastro."); },
+  get [API_ERROR_CODES.PRODUTO_NAME_CONFLICT]() { return t("errors.jaExisteUmProdutoCadastradoComEste", "Já existe um produto cadastrado com este nome nesta empresa."); },
+  get [API_ERROR_CODES.PRODUTO_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirOProdutoExistem", "Não é possível excluir o produto: existem registros vinculados."); },
+  get [API_ERROR_CODES.MARCA_NAME_CONFLICT]() { return t("errors.jaExisteUmaMarcaCadastradaComEste", "Já existe uma marca cadastrada com este nome nesta empresa."); },
+  get [API_ERROR_CODES.UNIDADE_MEDIDA_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirAUnidadeDe", "Não é possível excluir a unidade de medida: existem registros vinculados."); },
+  get [API_ERROR_CODES.LOCAL_ESTOQUE_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirOLocalDe", "Não é possível excluir o local de estoque: existem registros vinculados."); },
+  get [API_ERROR_CODES.LOCAL_ESTOQUE_PARTIAL_OPERATION]() { return t("errors.aOperacaoFoiConcluidaApenasEmParte", "A operação foi concluída apenas em parte. Confira os dados antes de repetir."); },
+  get [API_ERROR_CODES.GRUPO_ATIVIDADE_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirOGrupoDe", "Não é possível excluir o grupo de atividades: existem registros vinculados."); },
+  get [API_ERROR_CODES.TIPO_TAREFA_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirOTipoDe", "Não é possível excluir o tipo de tarefa: existem registros vinculados."); },
+  get [API_ERROR_CODES.PERMISSAO_SELF_DELETE_BLOCKED]() { return t("errors.voceNaoPodeRemoverAsSuasProprias", "Você não pode remover as suas próprias permissões."); },
+  get [API_ERROR_CODES.OFFLINE_ENTITY_UNSUPPORTED]() { return t("errors.haRegistrosOfflineDeUmCadastroQue", "Há registros offline de um cadastro que o aplicativo não sabe sincronizar."); },
+  get [API_ERROR_CODES.OFFLINE_DELETE_FORBIDDEN]() { return t("errors.exclusaoSoComConexaoNadaFoiEnviado", "Exclusão só com conexão: nada foi enviado nem guardado para depois."); },
+  get [API_ERROR_CODES.OFFLINE_DELETE_QUARANTINED]() { return t("errors.haExclusaoFeitaSemConexaoPorVersao", "Há exclusão feita sem conexão por versão anterior do aplicativo, retida por segurança: ela não foi enviada."); },
 
   // P4.0 — mensagens públicas dos códigos do contrato.
   //
@@ -291,149 +292,108 @@ const MENSAGENS = Object.freeze({
   // de servidor costuma carregar caminho, id interno ou fragmento de query, e
   // exibi-la seria vazar detalhe de implementação com aparência de texto
   // confiável. O `code` é o contrato; o texto é nosso.
-  [API_ERROR_CODES.TENANT_CONTEXT_REQUIRED]: 'Sua sessão expirou. Entre novamente para continuar.',
-  [API_ERROR_CODES.TENANT_SCOPE_VIOLATION]: 'Você não tem acesso a este registro.',
-  [API_ERROR_CODES.SEQUENCE_SCOPE_INVALID]: 'Não foi possível gerar o número deste cadastro.',
-  [API_ERROR_CODES.SEQUENCE_CONFLICT]: 'Não foi possível reservar o número. Tente novamente.',
-  [API_ERROR_CODES.ATTACHMENT_INVALID]: 'Arquivo inválido: verifique o tipo, o tamanho e o nome.',
-  [API_ERROR_CODES.ATTACHMENT_OWNER_INVALID]: 'O registro deste anexo não foi encontrado.',
-  [API_ERROR_CODES.AUDIT_WRITE_FAILED]: 'Não foi possível registrar a operação com segurança. Nada foi salvo.',
-  [API_ERROR_CODES.CONCURRENCY_CONFLICT]: 'Este registro foi alterado por outra pessoa. Recarregue e tente novamente.',
-  [API_ERROR_CODES.AUTH_INVALID_CREDENTIALS]: 'Usuário ou senha inválidos.',
+  get [API_ERROR_CODES.TENANT_CONTEXT_REQUIRED]() { return t("errors.suaSessaoExpirouEntreNovamenteParaContinuar", "Sua sessão expirou. Entre novamente para continuar."); },
+  get [API_ERROR_CODES.TENANT_SCOPE_VIOLATION]() { return t("errors.voceNaoTemAcessoAEsteRegistro", "Você não tem acesso a este registro."); },
+  get [API_ERROR_CODES.SEQUENCE_SCOPE_INVALID]() { return t("errors.naoFoiPossivelGerarONumeroDeste", "Não foi possível gerar o número deste cadastro."); },
+  get [API_ERROR_CODES.SEQUENCE_CONFLICT]() { return t("errors.naoFoiPossivelReservarONumeroTente", "Não foi possível reservar o número. Tente novamente."); },
+  get [API_ERROR_CODES.ATTACHMENT_INVALID]() { return t("errors.arquivoInvalidoVerifiqueOTipoOTamanho", "Arquivo inválido: verifique o tipo, o tamanho e o nome."); },
+  get [API_ERROR_CODES.ATTACHMENT_OWNER_INVALID]() { return t("errors.oRegistroDesteAnexoNaoFoiEncontrado", "O registro deste anexo não foi encontrado."); },
+  get [API_ERROR_CODES.AUDIT_WRITE_FAILED]() { return t("errors.naoFoiPossivelRegistrarAOperacaoCom", "Não foi possível registrar a operação com segurança. Nada foi salvo."); },
+  get [API_ERROR_CODES.CONCURRENCY_CONFLICT]() { return t("errors.esteRegistroFoiAlteradoPorOutraPessoa3", "Este registro foi alterado por outra pessoa. Recarregue e tente novamente."); },
+  get [API_ERROR_CODES.AUTH_INVALID_CREDENTIALS]() { return t("errors.usuarioOuSenhaInvalidos", "Usuário ou senha inválidos."); },
 
   // P4.1 — Setor nativo.
-  [API_ERROR_CODES.SETOR_NOT_FOUND]: 'Este setor não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.SETOR_DELETE_UNAVAILABLE]:
-    'A exclusão de setores está indisponível enquanto o cadastro é migrado. Nenhum dado foi alterado.',
-  [API_ERROR_CODES.MARCA_NOT_FOUND]: 'Esta marca não foi encontrada. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.UNIDADE_MEDIDA_NOT_FOUND]:
-    'Esta unidade de medida não foi encontrada. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.UNIDADE_MEDIDA_SIGLA_CONFLICT]: 'Já existe uma unidade cadastrada com esta sigla.',
-  [API_ERROR_CODES.GRUPO_ATIVIDADE_NOT_FOUND]:
-    'Este grupo de atividades não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.GRUPO_ATIVIDADE_NAME_CONFLICT]: 'Já existe um grupo cadastrado com este nome.',
-  [API_ERROR_CODES.TIPO_TAREFA_NOT_FOUND]:
-    'Este tipo de tarefa não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.TIPO_TAREFA_NAME_CONFLICT]: 'Já existe um tipo cadastrado com este nome neste grupo.',
-  [API_ERROR_CODES.TIPO_ATIVIDADE_NOT_FOUND]:
-    'Este tipo de atividade não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT]:
-    'Já existe um tipo de atividade com este nome neste grupo.',
-  [API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED]:
-    'Este tipo de atividade está em uso (tipo de tarefa ou modelo de processo) e não pode ser excluído. Inative-o em vez de excluir.',
-  [API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO]: 'O tipo de atividade foi recusado. Nada foi gravado.',
-  [API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND]:
-    'Este modelo de processo não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT]: 'Já existe modelo de processo com este nome.',
-  [API_ERROR_CODES.MODELO_PROCESSO_INVALIDO]: 'O modelo de processo foi recusado. Confira as etapas. Nada foi gravado.',
-  [API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED]:
-    'Este modelo de processo já foi aplicado em área e não pode ser excluído. Inative-o em vez de excluir.',
-  [API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND]:
-    'Este planejamento não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.PROCESSO_AREA_INVALIDO]: 'O planejamento foi recusado. Confira o modelo e as áreas. Nada foi gravado.',
-  [API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO]:
-    'Uma das áreas já tem planejamento aberto. Cancele ou exclua o planejamento antes. Nada foi gravado.',
-  [API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED]:
-    'Esta área tem planejamento e não pode ser excluída. Exclua o planejamento antes.',
-  [API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED]:
-    'Este planejamento tem lançamento e não pode ser excluído. Exclua os lançamentos ou cancele o planejamento.',
-  [API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND]:
-    'Este lançamento não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.ATIVIDADE_NOT_FOUND]:
-    'Esta atividade não foi encontrada nesta fazenda. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.PLANEJAMENTO_NOT_FOUND]:
-    'Esta reforma não foi encontrada nesta fazenda. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.ATIVIDADE_APONTAMENTO_NOT_FOUND]:
-    'Este apontamento não foi encontrado nesta atividade. Atualize os apontamentos e tente novamente.',
-  [API_ERROR_CODES.ATIVIDADE_AREA_NOT_FOUND]: 'Esta área não está mais nesta atividade. Atualize a atividade e tente de novo.',
-  [API_ERROR_CODES.ATIVIDADE_AREA_COM_LANCAMENTOS]:
-    'Esta área já tem lançamento e não pode sair da atividade (nada com custo é apagado). Conclua a área. Nada foi apagado.',
-  [API_ERROR_CODES.ATIVIDADE_SERVICO_PARADO]:
-    'Este serviço está parado há mais de 30 dias. Diga se o lançamento é continuação dele ou um serviço novo. Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_REFERENCIA_INVALIDA]:
-    'Um dos cadastros escolhidos (tipo, área, máquina, tarefa ou operador) não pode ser usado: não existe, está inativo, é de outra fazenda ou o grupo do tipo está inativo. Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_EXIGIDA_PELO_TIPO]:
-    'O tipo de atividade exige um dado que não foi informado (área, safra, máquina ou, para concluir, produção nos apontamentos). Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_DATA_INVALIDA]:
-    'A data foi recusada: ela não pode ser futura, anterior ao início da atividade nem inexistente, e o fim previsto não pode ser antes do início. Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_STATUS_INVALIDO]:
-    'Esta ação não é permitida no status atual: só a atividade aberta aceita edição, conclusão, cancelamento e apontamentos, e só a concluída é reaberta. Nada foi alterado.',
-  [API_ERROR_CODES.REGISTRO_VERSAO_CONFLITO]:
-    'Este registro foi alterado por outra pessoa depois que você o abriu. Abra de novo, confira e refaça a alteração. Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_VERSAO_CONFLITO]:
-    'Este registro foi alterado por outra pessoa desde que você o abriu. Recarregue e tente de novo. Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_MOTIVO_INVALIDO]:
-    'Informe o motivo com pelo menos 3 e no máximo 500 caracteres. Nada foi alterado.',
-  [API_ERROR_CODES.ATIVIDADE_VINCULADA]:
-    'Não é possível excluir: há atividades ou apontamentos de atividade vinculados a este cadastro. Inative-o em vez de excluir. Nada foi apagado.',
-  [API_ERROR_CODES.ATIVIDADE_LINHA_NOT_FOUND]:
-    'Esta linha não foi encontrada neste apontamento. Os apontamentos serão relidos. Nada foi alterado.',
-  [API_ERROR_CODES.ATIVIDADE_LINHA_INVALIDA]:
-    'A linha de produto ou de máquina foi recusada: confira o produto, o local, a quantidade, a máquina, o implemento e as leituras. Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_SALTO_MEDIDOR]:
-    'O uso da máquina passa do teto de salto do medidor: informe a justificativa (3 a 500 caracteres) e envie de novo. Nada foi gravado.',
-  [API_ERROR_CODES.ATIVIDADE_ESTORNO_BLOQUEADO]:
-    'A exclusão do produto não é segura agora (o lote de origem já foi consumido, transferido ou mudou). Nada foi alterado.',
-  [API_ERROR_CODES.ATIVIDADE_DATA_COM_LINHAS]:
-    'A data do apontamento não muda com linha de produto ou de máquina confirmada: cancele o apontamento e lance de novo. Nada foi gravado.',
-  [API_ERROR_CODES.CULTURA_NOT_FOUND]: 'Esta cultura não foi encontrada. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.CULTURA_NAME_CONFLICT]: 'Já existe uma cultura com este nome nesta fazenda.',
-  [API_ERROR_CODES.CULTURA_CODIGO_CONFLICT]: 'Já existe uma cultura com este código nesta fazenda.',
-  [API_ERROR_CODES.CULTURA_EM_USO]: 'Esta cultura está ligada a áreas do mapa. Troque a cultura dessas áreas ou inative a cultura.',
-  [API_ERROR_CODES.ESTACAO_NOT_FOUND]: 'Esta estação não foi encontrada. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.ESTACAO_NAME_CONFLICT]: 'Já existe uma estação com este nome nesta fazenda.',
-  [API_ERROR_CODES.ESTACAO_PERIODO_SOBREPOSTO]:
-    'O período se sobrepõe a outra estação ativa desta fazenda. Ajuste as datas ou inative a outra estação.',
-  [API_ERROR_CODES.SERVICO_NOT_FOUND]: 'Este serviço não foi encontrado nesta fazenda. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.SERVICO_REFERENCIA_INVALIDA]:
-    'A unidade de medida ou o centro de custo escolhido não está disponível (inativo ou de outra fazenda). Escolha outro.',
-  [API_ERROR_CODES.CURVA_GANHO_NOT_FOUND]: 'Esta curva de ganho não foi encontrada. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.CURVA_GANHO_NAME_CONFLICT]: 'Já existe uma curva de ganho com este nome nesta fazenda.',
-  [API_ERROR_CODES.CURVA_GANHO_EM_USO]:
-    'Esta curva está ligada a categoria(s) de manejo e não pode ser excluída.',
-  [API_ERROR_CODES.FORMULACAO_NOT_FOUND]: 'Esta formulação não foi encontrada. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.FORMULACAO_NAME_CONFLICT]: 'Já existe uma formulação com este nome nesta fazenda.',
-  [API_ERROR_CODES.FORMULACAO_EM_USO]:
-    'Esta formulação já foi usada em lançamento(s) de suplementação e não pode ser excluída. Inative-a.',
-  [API_ERROR_CODES.LEITURA_COCHO_NOT_FOUND]: 'Esta leitura de cocho não foi encontrada. Atualize o mapa e tente novamente.',
-  [API_ERROR_CODES.MEDICAO_FORRAGEM_NOT_FOUND]: 'Esta medição de forragem não foi encontrada. Atualize o mapa e tente novamente.',
-  [API_ERROR_CODES.ASSISTENTE_NAO_CONFIGURADO]: 'O assistente ainda não está configurado. Falta cadastrar a chave da API no servidor.',
-  [API_ERROR_CODES.ASSISTENTE_INDISPONIVEL]: 'O assistente não respondeu agora. Tente de novo em instantes.',
-  [API_ERROR_CODES.ASSISTENTE_LIMITE_DIARIO]: 'Você chegou ao limite de perguntas ao assistente por hoje. Tente de novo amanhã.',
-  [API_ERROR_CODES.ASSISTENTE_TETO_MENSAL]: 'O assistente chegou ao limite de uso da conta neste mês. Fale com o administrador.',
-  [API_ERROR_CODES.ASSISTENTE_VOZ_NAO_CONFIGURADA]: 'A voz natural do assistente não está configurada. A resposta é lida com a voz do aparelho.',
-  [API_ERROR_CODES.ASSISTENTE_VOZ_INDISPONIVEL]: 'A voz natural do assistente não respondeu agora. A resposta é lida com a voz do aparelho.',
-  [API_ERROR_CODES.ETIQUETA_NAO_ENCONTRADA]: 'Esta etiqueta não abre nada para você nesta empresa.',
-  [API_ERROR_CODES.AUTOMACAO_NOT_FOUND]: 'Esta automação não foi encontrada. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.CONHECIMENTO_NOT_FOUND]: 'Este documento não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.MEMORIA_NOT_FOUND]: 'Esta anotação não foi encontrada. Atualize a lista e tente novamente.',
+  get [API_ERROR_CODES.SETOR_NOT_FOUND]() { return t("errors.esteSetorNaoFoiEncontradoAtualizeA", "Este setor não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.SETOR_DELETE_UNAVAILABLE]() { return t("errors.aExclusaoDeSetoresEstaIndisponivelEnquanto", "A exclusão de setores está indisponível enquanto o cadastro é migrado. Nenhum dado foi alterado."); },
+  get [API_ERROR_CODES.MARCA_NOT_FOUND]() { return t("errors.estaMarcaNaoFoiEncontradaAtualizeA", "Esta marca não foi encontrada. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.UNIDADE_MEDIDA_NOT_FOUND]() { return t("errors.estaUnidadeDeMedidaNaoFoiEncontrada", "Esta unidade de medida não foi encontrada. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.UNIDADE_MEDIDA_SIGLA_CONFLICT]() { return t("errors.jaExisteUmaUnidadeCadastradaComEsta", "Já existe uma unidade cadastrada com esta sigla."); },
+  get [API_ERROR_CODES.GRUPO_ATIVIDADE_NOT_FOUND]() { return t("errors.esteGrupoDeAtividadesNaoFoiEncontrado", "Este grupo de atividades não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.GRUPO_ATIVIDADE_NAME_CONFLICT]() { return t("errors.jaExisteUmGrupoCadastradoComEste", "Já existe um grupo cadastrado com este nome."); },
+  get [API_ERROR_CODES.TIPO_TAREFA_NOT_FOUND]() { return t("errors.esteTipoDeTarefaNaoFoiEncontrado", "Este tipo de tarefa não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.TIPO_TAREFA_NAME_CONFLICT]() { return t("errors.jaExisteUmTipoCadastradoComEste", "Já existe um tipo cadastrado com este nome neste grupo."); },
+  get [API_ERROR_CODES.TIPO_ATIVIDADE_NOT_FOUND]() { return t("errors.esteTipoDeAtividadeNaoFoiEncontrado", "Este tipo de atividade não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT]() { return t("errors.jaExisteUmTipoDeAtividadeCom", "Já existe um tipo de atividade com este nome neste grupo."); },
+  get [API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED]() { return t("errors.esteTipoDeAtividadeEstaEmUso", "Este tipo de atividade está em uso (tipo de tarefa ou modelo de processo) e não pode ser excluído. Inative-o em vez de excluir."); },
+  get [API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO]() { return t("errors.oTipoDeAtividadeFoiRecusadoNada", "O tipo de atividade foi recusado. Nada foi gravado."); },
+  get [API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND]() { return t("errors.esteModeloDeProcessoNaoFoiEncontrado", "Este modelo de processo não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT]() { return t("errors.jaExisteModeloDeProcessoComEste", "Já existe modelo de processo com este nome."); },
+  get [API_ERROR_CODES.MODELO_PROCESSO_INVALIDO]() { return t("errors.oModeloDeProcessoFoiRecusadoConfira", "O modelo de processo foi recusado. Confira as etapas. Nada foi gravado."); },
+  get [API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED]() { return t("errors.esteModeloDeProcessoJaFoiAplicado", "Este modelo de processo já foi aplicado em área e não pode ser excluído. Inative-o em vez de excluir."); },
+  get [API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND]() { return t("errors.estePlanejamentoNaoFoiEncontradoAtualizeA", "Este planejamento não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.PROCESSO_AREA_INVALIDO]() { return t("errors.oPlanejamentoFoiRecusadoConfiraOModelo", "O planejamento foi recusado. Confira o modelo e as áreas. Nada foi gravado."); },
+  get [API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO]() { return t("errors.umaDasAreasJaTemPlanejamentoAberto", "Uma das áreas já tem planejamento aberto. Cancele ou exclua o planejamento antes. Nada foi gravado."); },
+  get [API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED]() { return t("errors.estaAreaTemPlanejamentoENaoPode", "Esta área tem planejamento e não pode ser excluída. Exclua o planejamento antes."); },
+  get [API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED]() { return t("errors.estePlanejamentoTemLancamentoENaoPode", "Este planejamento tem lançamento e não pode ser excluído. Exclua os lançamentos ou cancele o planejamento."); },
+  get [API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND]() { return t("errors.esteLancamentoNaoFoiEncontradoAtualizeA", "Este lançamento não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.ATIVIDADE_NOT_FOUND]() { return t("errors.estaAtividadeNaoFoiEncontradaNestaFazenda", "Esta atividade não foi encontrada nesta fazenda. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.PLANEJAMENTO_NOT_FOUND]() { return t("errors.estaReformaNaoFoiEncontradaNestaFazenda", "Esta reforma não foi encontrada nesta fazenda. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.ATIVIDADE_APONTAMENTO_NOT_FOUND]() { return t("errors.esteApontamentoNaoFoiEncontradoNestaAtividade", "Este apontamento não foi encontrado nesta atividade. Atualize os apontamentos e tente novamente."); },
+  get [API_ERROR_CODES.ATIVIDADE_AREA_NOT_FOUND]() { return t("errors.estaAreaNaoEstaMaisNestaAtividade", "Esta área não está mais nesta atividade. Atualize a atividade e tente de novo."); },
+  get [API_ERROR_CODES.ATIVIDADE_AREA_COM_LANCAMENTOS]() { return t("errors.estaAreaJaTemLancamentoENao", "Esta área já tem lançamento e não pode sair da atividade (nada com custo é apagado). Conclua a área. Nada foi apagado."); },
+  get [API_ERROR_CODES.ATIVIDADE_SERVICO_PARADO]() { return t("errors.esteServicoEstaParadoHaMaisDe", "Este serviço está parado há mais de 30 dias. Diga se o lançamento é continuação dele ou um serviço novo. Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_REFERENCIA_INVALIDA]() { return t("errors.umDosCadastrosEscolhidosTipoAreaMaquina", "Um dos cadastros escolhidos (tipo, área, máquina, tarefa ou operador) não pode ser usado: não existe, está inativo, é de outra fazenda ou o grupo do tipo está inativo. Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_EXIGIDA_PELO_TIPO]() { return t("errors.oTipoDeAtividadeExigeUmDado", "O tipo de atividade exige um dado que não foi informado (área, safra, máquina ou, para concluir, produção nos apontamentos). Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_DATA_INVALIDA]() { return t("errors.aDataFoiRecusadaElaNaoPode", "A data foi recusada: ela não pode ser futura, anterior ao início da atividade nem inexistente, e o fim previsto não pode ser antes do início. Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_STATUS_INVALIDO]() { return t("errors.estaAcaoNaoEPermitidaNoStatus", "Esta ação não é permitida no status atual: só a atividade aberta aceita edição, conclusão, cancelamento e apontamentos, e só a concluída é reaberta. Nada foi alterado."); },
+  get [API_ERROR_CODES.REGISTRO_VERSAO_CONFLITO]() { return t("errors.esteRegistroFoiAlteradoPorOutraPessoa2", "Este registro foi alterado por outra pessoa depois que você o abriu. Abra de novo, confira e refaça a alteração. Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_VERSAO_CONFLITO]() { return t("errors.esteRegistroFoiAlteradoPorOutraPessoa", "Este registro foi alterado por outra pessoa desde que você o abriu. Recarregue e tente de novo. Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_MOTIVO_INVALIDO]() { return t("errors.informeOMotivoComPeloMenos3", "Informe o motivo com pelo menos 3 e no máximo 500 caracteres. Nada foi alterado."); },
+  get [API_ERROR_CODES.ATIVIDADE_VINCULADA]() { return t("errors.naoEPossivelExcluirHaAtividadesOu", "Não é possível excluir: há atividades ou apontamentos de atividade vinculados a este cadastro. Inative-o em vez de excluir. Nada foi apagado."); },
+  get [API_ERROR_CODES.ATIVIDADE_LINHA_NOT_FOUND]() { return t("errors.estaLinhaNaoFoiEncontradaNesteApontamento", "Esta linha não foi encontrada neste apontamento. Os apontamentos serão relidos. Nada foi alterado."); },
+  get [API_ERROR_CODES.ATIVIDADE_LINHA_INVALIDA]() { return t("errors.aLinhaDeProdutoOuDeMaquina", "A linha de produto ou de máquina foi recusada: confira o produto, o local, a quantidade, a máquina, o implemento e as leituras. Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_SALTO_MEDIDOR]() { return t("errors.oUsoDaMaquinaPassaDoTeto", "O uso da máquina passa do teto de salto do medidor: informe a justificativa (3 a 500 caracteres) e envie de novo. Nada foi gravado."); },
+  get [API_ERROR_CODES.ATIVIDADE_ESTORNO_BLOQUEADO]() { return t("errors.aExclusaoDoProdutoNaoESegura", "A exclusão do produto não é segura agora (o lote de origem já foi consumido, transferido ou mudou). Nada foi alterado."); },
+  get [API_ERROR_CODES.ATIVIDADE_DATA_COM_LINHAS]() { return t("errors.aDataDoApontamentoNaoMudaCom", "A data do apontamento não muda com linha de produto ou de máquina confirmada: cancele o apontamento e lance de novo. Nada foi gravado."); },
+  get [API_ERROR_CODES.CULTURA_NOT_FOUND]() { return t("errors.estaCulturaNaoFoiEncontradaAtualizeA", "Esta cultura não foi encontrada. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.CULTURA_NAME_CONFLICT]() { return t("errors.jaExisteUmaCulturaComEsteNome", "Já existe uma cultura com este nome nesta fazenda."); },
+  get [API_ERROR_CODES.CULTURA_CODIGO_CONFLICT]() { return t("errors.jaExisteUmaCulturaComEsteCodigo", "Já existe uma cultura com este código nesta fazenda."); },
+  get [API_ERROR_CODES.CULTURA_EM_USO]() { return t("errors.estaCulturaEstaLigadaAAreasDo", "Esta cultura está ligada a áreas do mapa. Troque a cultura dessas áreas ou inative a cultura."); },
+  get [API_ERROR_CODES.ESTACAO_NOT_FOUND]() { return t("errors.estaEstacaoNaoFoiEncontradaAtualizeA", "Esta estação não foi encontrada. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.ESTACAO_NAME_CONFLICT]() { return t("errors.jaExisteUmaEstacaoComEsteNome", "Já existe uma estação com este nome nesta fazenda."); },
+  get [API_ERROR_CODES.ESTACAO_PERIODO_SOBREPOSTO]() { return t("errors.oPeriodoSeSobrepoeAOutraEstacao", "O período se sobrepõe a outra estação ativa desta fazenda. Ajuste as datas ou inative a outra estação."); },
+  get [API_ERROR_CODES.SERVICO_NOT_FOUND]() { return t("errors.esteServicoNaoFoiEncontradoNestaFazenda", "Este serviço não foi encontrado nesta fazenda. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.SERVICO_REFERENCIA_INVALIDA]() { return t("errors.aUnidadeDeMedidaOuOCentro", "A unidade de medida ou o centro de custo escolhido não está disponível (inativo ou de outra fazenda). Escolha outro."); },
+  get [API_ERROR_CODES.CURVA_GANHO_NOT_FOUND]() { return t("errors.estaCurvaDeGanhoNaoFoiEncontrada", "Esta curva de ganho não foi encontrada. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.CURVA_GANHO_NAME_CONFLICT]() { return t("errors.jaExisteUmaCurvaDeGanhoCom", "Já existe uma curva de ganho com este nome nesta fazenda."); },
+  get [API_ERROR_CODES.CURVA_GANHO_EM_USO]() { return t("common.estaCurvaEstaLigadaACategoriaS", "Esta curva está ligada a categoria(s) de manejo e não pode ser excluída."); },
+  get [API_ERROR_CODES.FORMULACAO_NOT_FOUND]() { return t("errors.estaFormulacaoNaoFoiEncontradaAtualizeA", "Esta formulação não foi encontrada. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.FORMULACAO_NAME_CONFLICT]() { return t("errors.jaExisteUmaFormulacaoComEsteNome", "Já existe uma formulação com este nome nesta fazenda."); },
+  get [API_ERROR_CODES.FORMULACAO_EM_USO]() { return t("errors.estaFormulacaoJaFoiUsadaEmLancamento", "Esta formulação já foi usada em lançamento(s) de suplementação e não pode ser excluída. Inative-a."); },
+  get [API_ERROR_CODES.LEITURA_COCHO_NOT_FOUND]() { return t("errors.estaLeituraDeCochoNaoFoiEncontrada", "Esta leitura de cocho não foi encontrada. Atualize o mapa e tente novamente."); },
+  get [API_ERROR_CODES.MEDICAO_FORRAGEM_NOT_FOUND]() { return t("errors.estaMedicaoDeForragemNaoFoiEncontrada", "Esta medição de forragem não foi encontrada. Atualize o mapa e tente novamente."); },
+  get [API_ERROR_CODES.ASSISTENTE_NAO_CONFIGURADO]() { return t("errors.oAssistenteAindaNaoEstaConfiguradoFalta", "O assistente ainda não está configurado. Falta cadastrar a chave da API no servidor."); },
+  get [API_ERROR_CODES.ASSISTENTE_INDISPONIVEL]() { return t("errors.oAssistenteNaoRespondeuAgoraTenteDe", "O assistente não respondeu agora. Tente de novo em instantes."); },
+  get [API_ERROR_CODES.ASSISTENTE_LIMITE_DIARIO]() { return t("errors.voceChegouAoLimiteDePerguntasAo", "Você chegou ao limite de perguntas ao assistente por hoje. Tente de novo amanhã."); },
+  get [API_ERROR_CODES.ASSISTENTE_TETO_MENSAL]() { return t("errors.oAssistenteChegouAoLimiteDeUso", "O assistente chegou ao limite de uso da conta neste mês. Fale com o administrador."); },
+  get [API_ERROR_CODES.ASSISTENTE_VOZ_NAO_CONFIGURADA]() { return t("errors.aVozNaturalDoAssistenteNaoEsta", "A voz natural do assistente não está configurada. A resposta é lida com a voz do aparelho."); },
+  get [API_ERROR_CODES.ASSISTENTE_VOZ_INDISPONIVEL]() { return t("errors.aVozNaturalDoAssistenteNaoRespondeu", "A voz natural do assistente não respondeu agora. A resposta é lida com a voz do aparelho."); },
+  get [API_ERROR_CODES.ETIQUETA_NAO_ENCONTRADA]() { return t("errors.estaEtiquetaNaoAbreNadaParaVoce", "Esta etiqueta não abre nada para você nesta empresa."); },
+  get [API_ERROR_CODES.AUTOMACAO_NOT_FOUND]() { return t("errors.estaAutomacaoNaoFoiEncontradaAtualizeA", "Esta automação não foi encontrada. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.CONHECIMENTO_NOT_FOUND]() { return t("errors.esteDocumentoNaoFoiEncontradoAtualizeA", "Este documento não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.MEMORIA_NOT_FOUND]() { return t("errors.estaAnotacaoNaoFoiEncontradaAtualizeA", "Esta anotação não foi encontrada. Atualize a lista e tente novamente."); },
 
-  [API_ERROR_CODES.USUARIO_NOT_FOUND]: 'Este usuário não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.USUARIO_LOGIN_DUPLICADO]: 'Já existe um usuário com este login neste cliente.',
-  [API_ERROR_CODES.USUARIO_SELF_DEACTIVATE]: 'Você não pode desativar a sua própria conta.',
-  [API_ERROR_CODES.ACAO_NAO_PERMITIDA]:
-    'Você não tem permissão para esta ação. Nada foi gravado. Peça ao administrador da fazenda para liberar em Usuários.',
-  [API_ERROR_CODES.TENANT_ADMIN_REQUIRED]:
-    'Somente o administrador da fazenda pode fazer isso. Peça ao administrador da sua fazenda.',
-  [API_ERROR_CODES.USUARIO_SENHA_ATUAL_INVALIDA]: 'Para trocar a sua senha, informe a senha atual correta.',
-  [API_ERROR_CODES.USUARIO_INATIVO]: 'Esta conta está desativada.',
-  [API_ERROR_CODES.CONTA_CONFIRMACAO_INVALIDA]: 'Digite EXCLUIR para confirmar. Nada foi alterado.',
-  [API_ERROR_CODES.CONTA_ORGANIZACAO_NOME_INVALIDO]: 'O nome digitado não confere com o nome da organização. Nada foi alterado.',
-  [API_ERROR_CODES.CONTA_ULTIMO_ADMINISTRADOR]:
-    'Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização.',
-  [API_ERROR_CODES.CONTA_APENAS_DONO]: 'Só o dono da organização pode fazer isso. Nada foi alterado.',
+  get [API_ERROR_CODES.USUARIO_NOT_FOUND]() { return t("errors.esteUsuarioNaoFoiEncontradoAtualizeA", "Este usuário não foi encontrado. Atualize a lista e tente novamente."); },
+  get [API_ERROR_CODES.USUARIO_LOGIN_DUPLICADO]() { return t("errors.jaExisteUmUsuarioComEsteLogin", "Já existe um usuário com este login neste cliente."); },
+  get [API_ERROR_CODES.USUARIO_SELF_DEACTIVATE]() { return t("errors.voceNaoPodeDesativarASuaPropria", "Você não pode desativar a sua própria conta."); },
+  get [API_ERROR_CODES.ACAO_NAO_PERMITIDA]() { return t("errors.voceNaoTemPermissaoParaEstaAcao", "Você não tem permissão para esta ação. Nada foi gravado. Peça ao administrador da fazenda para liberar em Usuários."); },
+  get [API_ERROR_CODES.TENANT_ADMIN_REQUIRED]() { return t("errors.somenteOAdministradorDaFazendaPodeFazer", "Somente o administrador da fazenda pode fazer isso. Peça ao administrador da sua fazenda."); },
+  get [API_ERROR_CODES.USUARIO_SENHA_ATUAL_INVALIDA]() { return t("errors.paraTrocarASuaSenhaInformeA", "Para trocar a sua senha, informe a senha atual correta."); },
+  get [API_ERROR_CODES.USUARIO_INATIVO]() { return t("errors.estaContaEstaDesativada", "Esta conta está desativada."); },
+  get [API_ERROR_CODES.CONTA_CONFIRMACAO_INVALIDA]() { return t("errors.digiteExcluirParaConfirmarNadaFoiAlterado", "Digite EXCLUIR para confirmar. Nada foi alterado."); },
+  get [API_ERROR_CODES.CONTA_ORGANIZACAO_NOME_INVALIDO]() { return t("errors.oNomeDigitadoNaoConfereComO", "O nome digitado não confere com o nome da organização. Nada foi alterado."); },
+  get [API_ERROR_CODES.CONTA_ULTIMO_ADMINISTRADOR]() { return t("errors.voceEOUnicoAdministradorDestaOrganizacao", "Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização."); },
+  get [API_ERROR_CODES.CONTA_APENAS_DONO]() { return t("errors.soODonoDaOrganizacaoPodeFazer", "Só o dono da organização pode fazer isso. Nada foi alterado."); },
   // Mesmo texto do servidor (`MENSAGEM_DONO_NAO_EXCLUI_CONTA`).
-  [API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI]:
-    'Você é o dono da organização. Transfira a propriedade para outro usuário ou exclua a organização antes de excluir sua conta.',
-  [API_ERROR_CODES.CONTA_DESTINO_INVALIDO]: 'Escolha outro usuário ativo da organização para receber a propriedade. Nada foi alterado.',
-  [API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO]: 'Esta organização foi excluída pelo dono da organização e não pode ser reativada.',
-  [API_ERROR_CODES.AREA_IMPORT_VALIDATION_FAILED]: 'Há áreas com pendência. Nenhuma área foi gravada.',
-  [API_ERROR_CODES.AREA_IMPORT_LIMIT_EXCEEDED]: 'Importação acima do limite. Divida o arquivo em partes menores.',
-  [API_ERROR_CODES.IDEMPOTENCY_CONFLICT]: 'Esta confirmação já foi usada com outro conteúdo. Confira a lista de áreas.',
-  [API_ERROR_CODES.IDEMPOTENCY_IN_PROGRESS]: 'A importação ainda está sendo processada. Aguarde e confira a lista de áreas.',
-  [API_ERROR_CODES.EMPRESA_NOT_FOUND]: 'Empresa não encontrada. Selecione a empresa novamente.',
-  [API_ERROR_CODES.EMPRESA_COM_VINCULOS]:
-    'Não é possível excluir a empresa: existem registros vinculados a ela (setores, áreas, lotes, produtos, tarefas…). Nada foi apagado.',
+  get [API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI]() { return t("errors.voceEODonoDaOrganizacaoTransfira", "Você é o dono da organização. Transfira a propriedade para outro usuário ou exclua a organização antes de excluir sua conta."); },
+  get [API_ERROR_CODES.CONTA_DESTINO_INVALIDO]() { return t("errors.escolhaOutroUsuarioAtivoDaOrganizacaoPara", "Escolha outro usuário ativo da organização para receber a propriedade. Nada foi alterado."); },
+  get [API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO]() { return t("errors.estaOrganizacaoFoiExcluidaPeloDonoDa", "Esta organização foi excluída pelo dono da organização e não pode ser reativada."); },
+  get [API_ERROR_CODES.AREA_IMPORT_VALIDATION_FAILED]() { return t("errors.haAreasComPendenciaNenhumaAreaFoi", "Há áreas com pendência. Nenhuma área foi gravada."); },
+  get [API_ERROR_CODES.AREA_IMPORT_LIMIT_EXCEEDED]() { return t("errors.importacaoAcimaDoLimiteDividaOArquivo", "Importação acima do limite. Divida o arquivo em partes menores."); },
+  get [API_ERROR_CODES.IDEMPOTENCY_CONFLICT]() { return t("errors.estaConfirmacaoJaFoiUsadaComOutro", "Esta confirmação já foi usada com outro conteúdo. Confira a lista de áreas."); },
+  get [API_ERROR_CODES.IDEMPOTENCY_IN_PROGRESS]() { return t("errors.aImportacaoAindaEstaSendoProcessadaAguarde", "A importação ainda está sendo processada. Aguarde e confira a lista de áreas."); },
+  get [API_ERROR_CODES.EMPRESA_NOT_FOUND]() { return t("errors.empresaNaoEncontradaSelecioneAEmpresaNovamente", "Empresa não encontrada. Selecione a empresa novamente."); },
+  get [API_ERROR_CODES.EMPRESA_COM_VINCULOS]() { return t("errors.naoEPossivelExcluirAEmpresaExistem", "Não é possível excluir a empresa: existem registros vinculados a ela (setores, áreas, lotes, produtos, tarefas…). Nada foi apagado."); },
 });
 
 /**
@@ -443,19 +403,19 @@ const MENSAGENS = Object.freeze({
  */
 const MENSAGENS_TIPO_ATIVIDADE_INVALIDO = Object.freeze({
   dias_carencia: Object.freeze({
-    obrigatorio: 'Com carência, informe os dias (de 1 a 365). Nada foi gravado.',
-    fora_da_faixa: 'Os dias de carência vão de 1 a 365. Nada foi gravado.',
+    get obrigatorio() { return t("errors.comCarenciaInformeOsDiasDe1", "Com carência, informe os dias (de 1 a 365). Nada foi gravado."); },
+    get fora_da_faixa() { return t("errors.osDiasDeCarenciaVaoDe1", "Os dias de carência vão de 1 a 365. Nada foi gravado."); },
   }),
   grupo_atividade_id: Object.freeze({
-    inativo: 'O grupo está inativo: escolha um grupo ativo. Nada foi gravado.',
+    get inativo() { return t("errors.oGrupoEstaInativoEscolhaUmGrupo", "O grupo está inativo: escolha um grupo ativo. Nada foi gravado."); },
   }),
   tipo_atividade_id: Object.freeze({
-    inativo: 'O tipo de atividade está inativo: escolha um tipo de atividade ativo. Nada foi gravado.',
+    get inativo() { return t("errors.oTipoDeAtividadeEstaInativoEscolha", "O tipo de atividade está inativo: escolha um tipo de atividade ativo. Nada foi gravado."); },
   }),
 });
 
 /** D-PROD-316: o nome do registro na mensagem do conflito de versão, pela entidade. */
-const ROTULO_DA_ENTIDADE = Object.freeze({ Lote: 'Este lote', PontoSuplementacao: 'Este cocho' });
+const ROTULO_DA_ENTIDADE = Object.freeze({ get Lote() { return t("errors.esteLote", "Este lote"); }, get PontoSuplementacao() { return t("errors.esteCocho", "Este cocho"); } });
 
 /**
  * D-PROD-316 — conflito de versão com quem alterou e quando ("Este lote foi alterado por Maria em 12/11/2026 14:30 …").
@@ -468,14 +428,14 @@ const mensagemDoConflitoDeVersao = (erro) => {
   const d = /** @type {Record<string, unknown>} */ (erro.details ?? {});
   const rotulo = typeof d.entidade === 'string' && Object.prototype.hasOwnProperty.call(ROTULO_DA_ENTIDADE, d.entidade)
     ? ROTULO_DA_ENTIDADE[/** @type {keyof typeof ROTULO_DA_ENTIDADE} */ (d.entidade)]
-    : 'Este registro';
+    : t("errors.esteRegistro", "Este registro");
   const nome = typeof d.alterado_por_nome === 'string' && d.alterado_por_nome.trim() ? d.alterado_por_nome.trim() : null;
   const instante = typeof d.alterado_em === 'string' && !Number.isNaN(Date.parse(d.alterado_em)) ? new Date(d.alterado_em) : null;
   const quando = instante
     ? ` em ${dataNaTela(instante)} ${horaNaTela(instante, { hour: '2-digit', minute: '2-digit' })}`
     : '';
   const quem = nome ? ` por ${nome}` : ' por outra pessoa';
-  return `${rotulo} foi alterado${quem}${quando}, depois que você o abriu. Abra de novo, confira e refaça a alteração. Nada foi gravado.`;
+  return t("errors.foiAlteradoDepoisQueVoceOAbriu", "{{rotulo}} foi alterado{{quem}}{{quando}}, depois que você o abriu. Abra de novo, confira e refaça a alteração. Nada foi gravado.", { rotulo, quem, quando });
 };
 
 /**
@@ -513,7 +473,7 @@ const fraseDoServidor = (erro) => {
   const corpo = frase.replace(/[;.,]?\s*nada foi gravado\.?$/i, '').replace(/[;.,\s]+$/, '');
   if (!corpo) return null;
   const comMaiuscula = corpo.charAt(0).toUpperCase() + corpo.slice(1);
-  return nadaGravado ? `${comMaiuscula}. Nada foi gravado.` : `${comMaiuscula}.`;
+  return nadaGravado ? t("errors.nadaFoiGravado2", "{{comMaiuscula}}. Nada foi gravado.", { comMaiuscula }) : `${comMaiuscula}.`;
 };
 
 /**
@@ -529,10 +489,10 @@ const mensagemDoModeloProcessoInvalido = (erro) => {
   const codigo = API_ERROR_CODES.MODELO_PROCESSO_INVALIDO;
   if (erro.code !== codigo) return null;
   const doServidor = fraseDoServidor(erro);
-  if (doServidor) return /nada foi gravado/i.test(doServidor) ? doServidor : `${doServidor} Nada foi gravado.`;
+  if (doServidor) return /nada foi gravado/i.test(doServidor) ? doServidor : t("errors.nadaFoiGravado", "{{doServidor}} Nada foi gravado.", { doServidor });
   const etapa = Number(/** @type {any} */ (erro.details ?? {}).etapa);
   if (Number.isInteger(etapa) && etapa > 0) {
-    return `A etapa ${etapa} foi recusada: confira o tipo de atividade e os dias. Nada foi gravado.`;
+    return t("errors.aEtapaFoiRecusadaConfiraOTipo", "A etapa {{etapa}} foi recusada: confira o tipo de atividade e os dias. Nada foi gravado.", { etapa });
   }
   return MENSAGENS[codigo];
 };
@@ -646,7 +606,7 @@ export const isApiError = (erro) => erro instanceof ApiError;
  * @returns {string}
  */
 export const getApiErrorMessage = (erro, fallback = MENSAGEM_PADRAO) => {
-  const seguro = typeof fallback === 'string' && fallback.trim() ? fallback.trim() : MENSAGEM_PADRAO;
+  const seguro = typeof fallback === 'string' && fallback.trim() ? fallback.trim() : t("common.naoFoiPossivelConcluirAOperacao", "Não foi possível concluir a operação.");
   if (isApiError(erro)) {
     if (erro.code === API_ERROR_CODES.INVALID_ARGUMENT && erro.details) {
       const especifica = mensagemValidacaoSegura(erro.details);

@@ -7,6 +7,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import { ehLoteDeMatriz } from "@/domain/lotes/manejoRebanho";
 import { agruparPorCategoria, minDataDosLotes, CardData, CardObservacoes, positivo, CartaoSimples } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -38,14 +39,14 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
     e.preventDefault();
     if (saving) return;
     const erroData = conferirDataDoManejo(data, hoje);
-    if (erroData) { notifyWarning("Atenção", erroData); return; }
+    if (erroData) { notifyWarning(t("common.atencao", "Atenção"), erroData); return; }
     if (minData && data < minData) {
-      notifyWarning("Atenção", "A data do nascimento não pode ser anterior à entrada das matrizes neste pasto");
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.aDataDoNascimentoNaoPodeSer", "A data do nascimento não pode ser anterior à entrada das matrizes neste pasto"));
       return;
     }
     const qtd = Number(quantidade);
     if (!sexo || !grupoMae || !(qtd > 0) || !Number.isInteger(qtd)) {
-      notifyWarning("Atenção", "Escolha o sexo e a categoria da mãe e informe a quantidade inteira maior que zero");
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.escolhaOSexoEACategoriaDa", "Escolha o sexo e a categoria da mãe e informe a quantidade inteira maior que zero"));
       return;
     }
     setSaving(true);
@@ -62,36 +63,36 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data do Nascimento" value={data} onChange={setData} min={minData} max={hoje} />
+      <CardData rotulo={t("livestock.dataDoNascimento", "Data do Nascimento")} value={data} onChange={setData} min={minData} max={hoje} />
       <CartaoSimples>
-        <FL label="Sexo" required>
+        <FL label={t("livestock.sexo", "Sexo")} required>
           <B1Select value={sexo} onChange={(e) => setSexo(e.target.value)} className={LL_CTL}>
-            <option value="Macho">Macho</option>
-            <option value="Fêmea">Fêmea</option>
+            <option value="Macho">{t("livestock.macho", "Macho")}</option>
+            <option value="Fêmea">{t("livestock.femea", "Fêmea")}</option>
           </B1Select>
         </FL>
         {maes.length > 0
           ? (
-            <FL label="Categoria da mãe" required>
+            <FL label={t("livestock.categoriaDaMae", "Categoria da mãe")} required>
               <B1Select value={mae} onChange={(e) => setMae(e.target.value)} className={LL_CTL}>
                 {maes.map((g) => <option key={g.chave} value={g.chave}>{g.nome}</option>)}
               </B1Select>
             </FL>
           )
-          : <p className="mk-lt__aviso">Nenhum lote de matriz (vaca ou novilha) neste pasto.</p>}
+          : <p className="mk-lt__aviso">{t("livestock.nenhumLoteDeMatrizVacaOuNovilha", "Nenhum lote de matriz (vaca ou novilha) neste pasto.")}</p>}
       </CartaoSimples>
-      <CartaoSimples titulo="Filhotes nascidos">
+      <CartaoSimples titulo={t("livestock.filhotesNascidos", "Filhotes nascidos")}>
         <div className="mk-lt__par">
-          <FL label="Quantidade" required>
+          <FL label={t("livestock.quantidade", "Quantidade")} required>
             <Input type="number" inputMode="numeric" min="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} className={LL_CTL} placeholder="0" />
           </FL>
-          <FL label="Peso médio (kg)">
-            <Input type="number" inputMode="decimal" step="0.1" value={peso} onChange={(e) => setPeso(e.target.value)} className={LL_CTL} placeholder="Opcional" />
+          <FL label={t("livestock.pesoMedioKg", "Peso médio (kg)")}>
+            <Input type="number" inputMode="decimal" step="0.1" value={peso} onChange={(e) => setPeso(e.target.value)} className={LL_CTL} placeholder={t("livestock.opcional", "Opcional")} />
           </FL>
         </div>
       </CartaoSimples>
       <CardObservacoes value={observacoes} onChange={setObservacoes} />
-      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao="Registrar Nascimentos" textoEnviando="Salvando..." enviando={saving} />
+      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao={t("livestock.registrarNascimentos", "Registrar Nascimentos")} textoEnviando={t("livestock.salvando", "Salvando...")} enviando={saving} />
     </LancLoteForm>
   );
 }

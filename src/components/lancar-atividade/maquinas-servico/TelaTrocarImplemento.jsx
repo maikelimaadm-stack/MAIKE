@@ -7,6 +7,7 @@ import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { Dado } from "@/components/lancar-atividade/TelasDosItens";
 import { CampoTexto, ResumoDoServico } from "./pecas";
 import { nomesDaMaquina } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 /** O valor do campo enquanto nenhum implemento foi escolhido ("NENHUM" é uma escolha: id ""). */
 const NADA_ESCOLHIDO = "__nenhum_escolhido";
@@ -46,22 +47,22 @@ export default function TelaTrocarImplemento({ item, op, sub, hoje, enviando, er
 
   return (
     <CascaDetalhe
-      titulo="Trocar implemento"
+      titulo={t("common.trocarImplemento", "Trocar implemento")}
       sub={sub}
       onVoltar={onVoltar}
       chaveTela={`troca-${item.id}`}
       anim="empurrar"
-      rodape={<RodapeBotoes itens={[{ chave: "gravar", rotulo: enviando ? "Gravando…" : "Trocar", tom: "verde", desabilitado: enviando, onClick: gravar }]} />}
+      rodape={<RodapeBotoes itens={[{ chave: "gravar", rotulo: enviando ? t("machinery.gravando", "Gravando…") : t("machinery.trocar", "Trocar"), tom: "verde", desabilitado: enviando, onClick: gravar }]} />}
       data-testid="atividade-tela-trocar-implemento"
     >
       <div className="mk-atp mk-atp--form">
         <ResumoDoServico>
-          <Dado rotulo="Implemento de agora">{imp ? textoDeLinha(imp) : "Nenhum"}</Dado>
+          <Dado rotulo={t("machinery.implementoDeAgora", "Implemento de agora")}>{imp ? textoDeLinha(imp) : t("machinery.nenhum", "Nenhum")}</Dado>
         </ResumoDoServico>
-        <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => setForm((f) => ({ ...f, data: v }))} />
-        <Cartao titulo="Troca">
+        <CardData rotulo={t("machinery.data", "Data")} value={form.data} max={hoje || undefined} onChange={(v) => setForm((f) => ({ ...f, data: v }))} />
+        <Cartao titulo={t("machinery.troca", "Troca")}>
           <CampoEscolha
-            rotulo="Implemento novo"
+            rotulo={t("machinery.implementoNovo", "Implemento novo")}
             obrigatorio
             valor={form.implemento_bem_id ?? NADA_ESCOLHIDO}
             opcoes={outros}
@@ -69,13 +70,13 @@ export default function TelaTrocarImplemento({ item, op, sub, hoje, enviando, er
               setForm((f) => ({ ...f, implemento_bem_id: v }));
               limparErro("implemento");
             }}
-            vazio="Escolher o implemento"
+            vazio={t("machinery.escolherOImplemento", "Escolher o implemento")}
             erro={erros.includes("implemento")}
             testId="troca-implemento"
-            dica="Pesquisar implemento…"
+            dica={t("machinery.pesquisarImplemento", "Pesquisar implemento…")}
           />
           <CampoTexto
-            rotulo="Motivo"
+            rotulo={t("machinery.motivo", "Motivo")}
             valor={form.motivo}
             onMudar={(v) => {
               setForm((f) => ({ ...f, motivo: v }));
@@ -83,7 +84,7 @@ export default function TelaTrocarImplemento({ item, op, sub, hoje, enviando, er
             }}
             erro={erros.includes("motivo")}
             testId="troca-motivo"
-            placeholder="Ex.: quebrou o bico"
+            placeholder={t("machinery.exQuebrouOBico", "Ex.: quebrou o bico")}
           />
         </Cartao>
         {erro ? <Nota alerta>{erro}</Nota> : null}

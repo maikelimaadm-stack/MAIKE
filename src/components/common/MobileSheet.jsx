@@ -6,6 +6,7 @@ import { movimentoBase1Ligado } from "@/components/cadastro/base1/movimentoBase1
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { campoEmFoco, escolherDetente, useAbrirGrandeAoFocar } from "@/components/common/folhaDetentes";
 import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
+import { t } from "@/lib/i18n";
 
 /** Altura média ao abrir (cartão flutuante); a grande vai até perto do topo. */
 const FRACAO_MEDIA = 0.62;
@@ -262,7 +263,7 @@ export default function MobileSheet({
      *  flutuante ↔ borda a borda) anima junto e não mexe no layout (D-PROD-102). */
     const animarAte = (alvo, depois) => {
       folha.classList.remove("is-dragging");
-      folha.style.transition = `${CURVA}, clip-path 0.34s cubic-bezier(0.32, 0.72, 0, 1)`;
+      folha.style.transition = t("common.clipPath034sCubicBezier0", "{{CURVA}}, clip-path 0.34s cubic-bezier(0.32, 0.72, 0, 1)", { CURVA });
       folha.style.transform = `translate3d(0, ${alvo}px, 0)`;
       let feito = false;
       const tirar = () => {
@@ -386,7 +387,7 @@ export default function MobileSheet({
           className="mk-sheet__handle"
           role="button"
           tabIndex={0}
-          aria-label={grande ? "Reduzir painel" : "Expandir painel"}
+          aria-label={grande ? t("common.reduzirPainel", "Reduzir painel") : t("common.expandirPainel", "Expandir painel")}
           onClick={() => setGrande((v) => !v)}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
@@ -406,7 +407,7 @@ export default function MobileSheet({
           <div className="mk-sheet__head mk-sheet__head--concluir">
             <span className="mk-sheet__title">{title || label}</span>
             <button type="button" className="mk-sheet__concluido" onClick={() => fecharAnimado()} data-testid="folha-concluido">
-              Concluído
+              {t("common.concluido", "Concluído")}
             </button>
           </div>
         ) : (
@@ -414,7 +415,7 @@ export default function MobileSheet({
           {headerStart ? (
             <span className="mk-sheet__start">{headerStart}</span>
           ) : (
-            <button type="button" className="mk-sheet__close" onClick={() => fecharAnimado()} aria-label="Fechar" title="Fechar">
+            <button type="button" className="mk-sheet__close" onClick={() => fecharAnimado()} aria-label={t("common.fechar", "Fechar")} title={t("common.fechar", "Fechar")}>
               <X size={20} aria-hidden />
             </button>
           )}

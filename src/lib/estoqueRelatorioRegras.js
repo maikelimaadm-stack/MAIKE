@@ -3,6 +3,7 @@
  * a porcentagem do resumo e o texto dos filtros. Os números chegam do servidor como texto decimal com ponto ("1234.5000").
  */
 import { casasDaEmpresa, dataNaTela, dinheiroNaTela, horaNaTela, numeroNaTela } from "./regional/formato.js";
+import { t } from "./i18n/estado.js";
 
 /** @param {unknown} texto */
 const numero = (texto) => {
@@ -20,10 +21,10 @@ export const formatarValor = (texto) => numeroNaTela(numero(texto), { minimumFra
 export const formatarReais = (texto) => dinheiroNaTela(numero(texto));
 
 /** "1 produto" / "4 produtos". @param {number} n */
-export const textoProdutos = (n) => `${n} ${n === 1 ? 'produto' : 'produtos'}`;
+export const textoProdutos = (n) => t("inventory.contagemDeProdutos", { one: "{{count}} produto", other: "{{count}} produtos" }, { count: n });
 
 /** "1 categoria" / "5 categorias". @param {number} n */
-export const textoCategorias = (n) => `${n} ${n === 1 ? 'categoria' : 'categorias'}`;
+export const textoCategorias = (n) => t("inventory.contagemDeCategorias", { one: "{{count}} categoria", other: "{{count}} categorias" }, { count: n });
 
 /** Data e hora no fuso do aparelho ("30/11/2026 às 10:42"); sem data válida, vazio. @param {string|null|undefined} iso */
 export const formatarDataHora = (iso) => {
@@ -31,7 +32,7 @@ export const formatarDataHora = (iso) => {
   if (!d || Number.isNaN(d.getTime())) return '';
   const dia = dataNaTela(d);
   const hora = horaNaTela(d, { hour: '2-digit', minute: '2-digit' });
-  return `${dia} às ${hora}`;
+  return t("inventory.dataAsHora", "{{dia}} às {{hora}}", { dia, hora });
 };
 
 /** Só a data ("30/11/2026"). @param {string|null|undefined} iso */
@@ -47,20 +48,20 @@ export const formatarData = (iso) => {
  * @param {{ nome?: string|null, apelido?: string|null, endereco?: string|null, cidade?: string|null, estado?: string|null } | null | undefined} empresa
  */
 export const cabecalhoDaEmpresa = (empresa) => {
-  const t = (/** @type {unknown} */ v) => String(v ?? '').trim();
-  const nome = t(empresa?.nome);
-  const apelido = t(empresa?.apelido);
-  const cidadeUf = [t(empresa?.cidade), t(empresa?.estado)].filter(Boolean).join('-');
-  const endereco = [t(empresa?.endereco), cidadeUf].filter(Boolean).join(', ');
-  const titulo = (nome || apelido || 'Empresa').toUpperCase();
+  const limpo = (/** @type {unknown} */ v) => String(v ?? '').trim();
+  const nome = limpo(empresa?.nome);
+  const apelido = limpo(empresa?.apelido);
+  const cidadeUf = [limpo(empresa?.cidade), limpo(empresa?.estado)].filter(Boolean).join('-');
+  const endereco = [limpo(empresa?.endereco), cidadeUf].filter(Boolean).join(', ');
+  const titulo = (nome || apelido || t("inventory.empresa", "Empresa")).toUpperCase();
   const fazenda = nome && apelido && apelido.toUpperCase() !== titulo ? apelido : '';
   return { titulo, fazenda, endereco };
 };
 
 /** Parte do total em porcentagem, com uma casa ("48,6%"); total zero → "0,0%". @param {unknown} valor @param {unknown} total */
 export const formatarPercentual = (valor, total) => {
-  const t = numero(total);
-  const p = t > 0 ? (numero(valor) / t) * 100 : 0;
+  const soma = numero(total);
+  const p = soma > 0 ? (numero(valor) / soma) * 100 : 0;
   return `${numeroNaTela(p, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 };
 
@@ -70,7 +71,7 @@ export const formatarPercentual = (valor, total) => {
  */
 export const textoDosFiltros = (filtros) =>
   [
-    filtros?.deposito ? `Depósito: ${filtros.deposito}` : '',
-    filtros?.busca ? `Busca: ${filtros.busca}` : '',
-    filtros?.somente_com_saldo === false ? 'Com e sem saldo' : '',
+    filtros?.deposito ? t("inventory.filtroDeposito", "Depósito: {{deposito}}", { deposito: filtros.deposito }) : '',
+    filtros?.busca ? t("inventory.filtroBusca", "Busca: {{busca}}", { busca: filtros.busca }) : '',
+    filtros?.somente_com_saldo === false ? t("inventory.comESemSaldo", "Com e sem saldo") : '',
   ].filter(Boolean).join(' · ');

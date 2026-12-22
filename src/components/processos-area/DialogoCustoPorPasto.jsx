@@ -3,6 +3,7 @@ import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { useCelular } from "@/components/common/MobileSheet";
 import { custoPorPasto, formatarHectares, formatarReais } from "@/components/processos-area/opcoesProcessoArea";
 import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * ATIVIDADES-F1 — o custo por pasto: a soma dos processos de cada área (todos, inclusive concluídos e cancelados), com
@@ -21,18 +22,18 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
     <B1Janela
       aberto={aberto}
       onFechar={onFechar}
-      titulo="Custo por pasto"
-      descricao="Soma de todos os planejamentos de cada área: produtos gastos, máquinas e mão de obra."
+      titulo={t("activities.custoPorPasto", "Custo por pasto")}
+      descricao={t("activities.somaDeTodosOsPlanejamentosDeCada", "Soma de todos os planejamentos de cada área: produtos gastos, máquinas e mão de obra.")}
       testId="dialogo-custo-por-pasto"
       rodape={
         <button type="button" className="tb-btn" onClick={onFechar}>
-          Fechar
+          {t("common.fechar", "Fechar")}
         </button>
       }
     >
       {linhas.length === 0 ? (
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="custo-por-pasto-vazio">
-          Nenhum planejamento com custo.
+          {t("activities.nenhumPlanejamentoComCusto", "Nenhum planejamento com custo.")}
         </p>
       ) : (
         <div className="min-w-0 overflow-x-auto">
@@ -49,7 +50,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
                         {[l.area_tamanho_ha ? formatarHectares(l.area_tamanho_ha) : null, `${l.processos} ${l.processos === 1 ? "planejamento" : "planejamentos"}`].filter(Boolean).join(" · ")}
                       </span>
                       <span className="ds-linha__detalhe tabular-nums">
-                        Produtos {formatarReais(l.produtos)} · Máquinas {formatarReais(l.maquinas)} · Mão de obra {formatarReais(l.mao_de_obra)}
+                        {tn("activities.produtosMaquinasMaoDeObra", "Produtos {{produtos}} · Máquinas {{maquinas}} · Mão de obra {{mao_de_obra}}", { produtos: formatarReais(l.produtos), maquinas: formatarReais(l.maquinas), mao_de_obra: formatarReais(l.mao_de_obra) })}
                       </span>
                     </span>
                     <span className="ds-linha__valor">
@@ -64,12 +65,12 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
           <table className="w-full text-[12px]">
             <thead>
               <tr className="text-left text-[var(--mg-text-2,#475569)]">
-                <th className="py-1 pr-2">Área</th>
-                <th className="py-1 pr-2 text-right">Planejamentos</th>
-                <th className="py-1 pr-2 text-right">Produtos</th>
-                <th className="py-1 pr-2 text-right">Máquinas</th>
-                <th className="py-1 pr-2 text-right">Mão de obra</th>
-                <th className="py-1 pr-2 text-right">Total</th>
+                <th className="py-1 pr-2">{t("activities.area", "Área")}</th>
+                <th className="py-1 pr-2 text-right">{t("activities.planejamentos", "Planejamentos")}</th>
+                <th className="py-1 pr-2 text-right">{t("activities.produtos", "Produtos")}</th>
+                <th className="py-1 pr-2 text-right">{t("activities.maquinas", "Máquinas")}</th>
+                <th className="py-1 pr-2 text-right">{t("activities.maoDeObra", "Mão de obra")}</th>
+                <th className="py-1 pr-2 text-right">{t("activities.total", "Total")}</th>
                 <th className="py-1 text-right">{simboloDaEmpresa()}/ha</th>
               </tr>
             </thead>
@@ -99,7 +100,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
           )}
           {linhas.some((l) => l.linhas_sem_custo > 0) ? (
             <p className="mt-2 text-[11px] text-[var(--ds-aviso-texto)]" data-testid="custo-por-pasto-aviso">
-              Há lançamentos com máquina, pessoa ou produto sem custo cadastrado; eles não entram na soma.
+              {t("activities.haLancamentosComMaquinaPessoaOuProduto", "Há lançamentos com máquina, pessoa ou produto sem custo cadastrado; eles não entram na soma.")}
             </p>
           ) : null}
         </div>

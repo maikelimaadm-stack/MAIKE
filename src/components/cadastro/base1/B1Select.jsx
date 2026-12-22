@@ -5,6 +5,7 @@ import PainelSelecao from "@/components/common/PainelSelecao";
 import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 import B1Escolha from "@/components/cadastro/base1/B1Escolha";
 import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -91,7 +92,7 @@ export default function B1Select(props) {
   const rotulo =
     (aberto && botao.current?.closest(".mg-field, [data-b1-linha]")?.querySelector("label")?.textContent?.replace(/\s*\*\s*$/, "").trim()) ||
     props["aria-label"] ||
-    "Selecione";
+    t("common.selecione", "Selecione");
   const escolher = (v) => {
     setAberto(false);
     onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } }));
@@ -103,8 +104,8 @@ export default function B1Select(props) {
     aceitaVazio && !vazio && !disabled ? (
       <button
         type="button"
-        aria-label="Limpar"
-        title="Limpar"
+        data-limpar="campo" aria-label={t("common.limpar", "Limpar")}
+        title={t("common.limpar", "Limpar")}
         onClick={(e) => {
           e.stopPropagation();
           escolher("");
@@ -143,7 +144,7 @@ export default function B1Select(props) {
         buscaExterna={busca}
         onBuscaChange={setBusca}
         semCaixaBusca
-        rotulo={props["aria-label"] || "opções"}
+        rotulo={props["aria-label"] || t("common.opcoes", "opções")}
         className={maiusculas ? "b1-maiusculas" : undefined}
         controleRef={controlePainel}
       >
@@ -197,7 +198,7 @@ export default function B1Select(props) {
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder={!vazio ? String(atual.label) : ""}
-              aria-label={`Pesquisar ${rotulo}`}
+              aria-label={t("common.pesquisar", "Pesquisar {{rotulo}}", { rotulo })}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => {
                 if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter") {
@@ -214,8 +215,8 @@ export default function B1Select(props) {
           {aberto && busca && !disabled ? (
             <button
               type="button"
-              aria-label="Limpar pesquisa"
-              title="Limpar pesquisa"
+              data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")}
+              title={t("common.limparPesquisa", "Limpar pesquisa")}
               onClick={(e) => {
                 e.stopPropagation();
                 setBusca("");
@@ -257,7 +258,7 @@ export default function B1Select(props) {
         valor={marcado}
         opcoes={reais.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled }))}
         onEscolher={escolher}
-        textoVazio="Nenhuma opção"
+        textoVazio={t("common.nenhumaOpcao", "Nenhuma opção")}
         // Campo opcional com valor: "Limpar seleção" dentro do menu e da lista. Se a opção vazia tem nome próprio
         // ("Sem vínculo"), ela já está na lista e é por ela que se limpa.
         aoLimpar={aceitaVazio && !vazio && !disabled && !reais.some((o) => o.value === "") ? () => escolher("") : null}

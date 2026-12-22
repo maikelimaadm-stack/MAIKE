@@ -8,6 +8,7 @@ import { BOTAO_TOQUE, formatarHectares } from "@/components/processos-area/opcoe
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { digitadoComVirgula, numeroNaTela, soDecimal } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * Produtos previstos de uma etapa do planejamento (produto + dose por ha). O modelo de processo é só a atividade: os
@@ -107,7 +108,7 @@ export function EditorProdutosPrevistos({
   onChange,
   produtosDaFazenda = [],
   hectares = null,
-  rotuloTotal = "Total previsto",
+  rotuloTotal = t("inventory.totalPrevisto", "Total previsto"),
   enviando = false,
   invalidos = [],
   prefixo,
@@ -120,7 +121,7 @@ export function EditorProdutosPrevistos({
     <div className="min-w-0" data-testid={testId}>
       {linhas.length === 0 ? (
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`${testId}-vazio`}>
-          Nenhum produto previsto.
+          {t("inventory.nenhumProdutoPrevisto", "Nenhum produto previsto.")}
         </p>
       ) : (
         <div className="space-y-2">
@@ -140,12 +141,12 @@ export function EditorProdutosPrevistos({
                 data-testid={`${testId}-${k}`}
               >
                 <B1Field
-                  label="Produto"
+                  label={t("inventory.produto", "Produto")}
                   required
                   span={12}
                   hasValue={Boolean(l.produto_id)}
                   disabled={enviando}
-                  error={invalidos.includes(`${prefixo}.${k}.produto`) ? "Escolha o produto (uma vez só)" : undefined}
+                  error={invalidos.includes(`${prefixo}.${k}.produto`) ? t("activities.escolhaOProdutoUmaVezSo", "Escolha o produto (uma vez só)") : undefined}
                 >
                   <B1Select
                     value={l.produto_id}
@@ -154,12 +155,12 @@ export function EditorProdutosPrevistos({
                       mudar(k, { produto_id: e.target.value, produto_nome: p?.nome || "", unidade: unidadeInicialDoProduto(p) });
                     }}
                     className={B1_FIELD_CTL_CLS}
-                    aria-label={`Produto previsto ${k + 1}`}
+                    aria-label={t("inventory.produtoPrevisto", "Produto previsto {{k}}", { k: k + 1 })}
                     pesquisa="sempre"
                     maiusculas
                     disabled={enviando}
                   >
-                    <option value="">Selecione</option>
+                    <option value="">{t("common.selecione", "Selecione")}</option>
                     {opcoes.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
@@ -167,12 +168,12 @@ export function EditorProdutosPrevistos({
                     ))}
                   </B1Select>
                 </B1Field>
-                <B1Field label="Unidade" required span={12} hasValue={Boolean(unidade)} disabled={enviando || !opcao || unidades.length <= 1}>
+                <B1Field label={t("common.unidade", "Unidade")} required span={12} hasValue={Boolean(unidade)} disabled={enviando || !opcao || unidades.length <= 1}>
                   <B1Select
                     value={unidade}
                     onChange={(e) => mudar(k, { unidade: e.target.value, dose: trocarUnidade(l.dose, opcao, unidade, e.target.value) })}
                     className={B1_FIELD_CTL_CLS}
-                    aria-label={`Unidade do produto previsto ${k + 1}`}
+                    aria-label={t("inventory.unidadeDoProdutoPrevisto", "Unidade do produto previsto {{k}}", { k: k + 1 })}
                     disabled={enviando || !opcao || unidades.length <= 1}
                     data-testid={`${testId}-${k}-unidade`}
                   >
@@ -184,12 +185,12 @@ export function EditorProdutosPrevistos({
                   </B1Select>
                 </B1Field>
                 <B1Field
-                  label={`Dose (${unidade}/ha)`}
+                  label={t("inventory.doseHa", "Dose ({{unidade}}/ha)", { unidade })}
                   required
                   span={5}
                   hasValue={Boolean(l.dose)}
                   disabled={enviando}
-                  error={invalidos.includes(`${prefixo}.${k}.dose`) ? "Maior que zero, até 4 casas" : undefined}
+                  error={invalidos.includes(`${prefixo}.${k}.dose`) ? t("activities.maiorQueZeroAte4Casas", "Maior que zero, até 4 casas") : undefined}
                 >
                   <input
                     type="text"
@@ -199,7 +200,7 @@ export function EditorProdutosPrevistos({
                     className={CTL_NUMERO}
                     disabled={enviando}
                     autoComplete="off"
-                    aria-label={`Dose do produto previsto ${k + 1} (${unidade}/ha)`}
+                    aria-label={t("inventory.doseDoProdutoPrevistoHa", "Dose do produto previsto {{k}} ({{unidade}}/ha)", { k: k + 1, unidade })}
                     data-testid={`${testId}-${k}-dose`}
                   />
                 </B1Field>
@@ -213,8 +214,8 @@ export function EditorProdutosPrevistos({
                   <button
                     type="button"
                     className="ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--ds-erro-borda)] text-[var(--ds-erro)] hover:bg-[var(--ds-erro-fundo)] max-lg:h-11 max-lg:w-11"
-                    aria-label={`Tirar o produto previsto ${k + 1}`}
-                    title="Tirar produto"
+                    aria-label={t("inventory.tirarOProdutoPrevisto", "Tirar o produto previsto {{k}}", { k: k + 1 })}
+                    title={t("inventory.tirarProduto", "Tirar produto")}
                     disabled={enviando}
                     onClick={() => onChange(linhas.filter((_, j) => j !== k))}
                     data-testid={`${testId}-${k}-tirar`}
@@ -228,7 +229,7 @@ export function EditorProdutosPrevistos({
         </div>
       )}
       <B1BotaoDeApoio
-        rotulo="Adicionar produto"
+        rotulo={t("inventory.adicionarProduto", "Adicionar produto")}
         onClick={() => onChange([...linhas, { chave: novaChave(), produto_id: "", produto_nome: "", unidade: "KG", dose: "" }])}
         comMais
         disabled={enviando || linhas.length >= PRODUTOS_PREVISTOS_MAX}
@@ -241,7 +242,7 @@ export function EditorProdutosPrevistos({
             onClick={() => onChange([...linhas, { chave: novaChave(), produto_id: "", produto_nome: "", unidade: "KG", dose: "" }])}
             data-testid={`${testId}-adicionar`}
           >
-            <Plus size={16} aria-hidden /> Adicionar produto
+            <Plus size={16} aria-hidden /> {t("inventory.adicionarProduto", "Adicionar produto")}
           </button>
         }
       />
@@ -280,12 +281,11 @@ export function DialogoProdutosPrevistos({ aberto, processo, etapa, produtosDaFa
       aberto={aberto}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo="Produtos previstos"
+      titulo={t("inventory.produtosPrevistos", "Produtos previstos")}
       descricao={
         <>
           {nomeDaEtapa(etapa)} · {processo?.area_nome || "—"}
-          {Number.isFinite(hectares) && hectares > 0 ? <> · {formatarHectares(hectares)} trabalhados</> : null}. O total
-          previsto é a dose × a área trabalhada. Os lançamentos já feitos não mudam.
+          {tn("inventory.oTotalPrevistoEADoseA", "{{valor}}. O total previsto é a dose × a área trabalhada. Os lançamentos já feitos não mudam.", { valor: Number.isFinite(hectares) && hectares > 0 ? <> {tn("inventory.trabalhados", "· {{hectares}} trabalhados", { hectares: formatarHectares(hectares) })}</> : null })}
         </>
       }
       testId="dialogo-produtos-previstos"
@@ -293,7 +293,7 @@ export function DialogoProdutosPrevistos({ aberto, processo, etapa, produtosDaFa
       rodape={
         <>
           <button type="button" className={BOTAO} onClick={onFechar} disabled={enviando}>
-            Cancelar
+            {t("common.cancelar", "Cancelar")}
           </button>
           <button
             type="button"
@@ -303,7 +303,7 @@ export function DialogoProdutosPrevistos({ aberto, processo, etapa, produtosDaFa
             data-testid="produtos-previstos-gravar"
           >
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Gravando…" : "Gravar"}
+            {enviando ? t("inventory.gravando", "Gravando…") : t("inventory.gravar", "Gravar")}
           </button>
         </>
       }
@@ -317,7 +317,7 @@ export function DialogoProdutosPrevistos({ aberto, processo, etapa, produtosDaFa
           confirmar();
         }}
       >
-        <section className="col-span-12 min-w-0" aria-label="Produtos previstos">
+        <section className="col-span-12 min-w-0" aria-label={t("inventory.produtosPrevistos", "Produtos previstos")}>
           <EditorProdutosPrevistos
             linhas={linhas}
             onChange={(novas) => {

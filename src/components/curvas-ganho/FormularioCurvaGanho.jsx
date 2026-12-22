@@ -18,6 +18,7 @@ import {
 } from "@/services/curvaGanhoCadastroService";
 import { useCelular } from "@/components/common/MobileSheet";
 import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_CURVA_GANHO_ID = "formulario-curva-ganho-base1";
 
@@ -43,8 +44,8 @@ const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-
 /** Ajuda embaixo de cada mês: o ganho do mês em kg, com os dias reais do mês. */
 const ajudaDoMes = (/** @type {string} */ texto, /** @type {number} */ dias) => {
   const n = lerGmd(texto);
-  if (n === null) return "kg/dia";
-  return `≈ ${formatarKg(ganhoNoMes(n, dias))} kg no mês`;
+  if (n === null) return t("livestock.kgPorDia", "kg/dia");
+  return t("livestock.kgNoMes", "≈ {{kg}} kg no mês", { kg: formatarKg(ganhoNoMes(n, dias)) });
 };
 
 /**
@@ -122,8 +123,8 @@ export default function FormularioCurvaGanho({
     if (faltando.length || gmdInvalidos.length) {
       setInvalidFields([...faltando, ...gmdInvalidos]);
       notifyWarning(
-        "Atenção",
-        `Preencha o nome e o GMD dos 12 meses em kg/dia, de ${formatarGmd(GMD_MINIMO)} a ${formatarGmd(GMD_MAXIMO)}, com até 3 casas.`,
+        t("common.atencao", "Atenção"),
+        t("livestock.preenchaONomeEOGmdDos", "Preencha o nome e o GMD dos 12 meses em kg/dia, de {{GMD_MINIMO}} a {{GMD_MAXIMO}}, com até 3 casas.", { GMD_MINIMO: formatarGmd(GMD_MINIMO), GMD_MAXIMO: formatarGmd(GMD_MAXIMO) }),
       );
       return;
     }
@@ -146,19 +147,19 @@ export default function FormularioCurvaGanho({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={12}
         hasValue={Boolean(formData.nome?.trim())}
         locked={readOnly}
         disabled={readOnly || isSubmitting}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Ex.: Recria a pasto"
+          placeholder={t("livestock.exRecriaAPasto", "Ex.: Recria a pasto")}
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -168,7 +169,7 @@ export default function FormularioCurvaGanho({
       <section className="col-span-12" aria-labelledby="curva-gmd-titulo" data-testid="curva-meses">
         {/* No celular: título de grupo do modelo e os 12 meses em duas colunas de linhas (`data-b1-colunas`). */}
         <p id="curva-gmd-titulo" className={celular ? "b1l-secao b1l-secao--dentro" : "mb-2 text-[13px] font-medium text-[var(--ds-texto)]"}>
-          GMD por mês (kg/dia)
+          {t("livestock.gmdPorMesKgDia", "GMD por mês (kg/dia)")}
         </p>
         <div className="grid grid-cols-12 gap-3" data-b1-colunas="2">
           {MESES.map((mes, i) => {
@@ -184,7 +185,7 @@ export default function FormularioCurvaGanho({
                 hasValue={Boolean(String(dados[campo] ?? "").trim())}
                 locked={readOnly}
                 disabled={readOnly || isSubmitting}
-                error={invalidFields.includes(campo) ? "Inválido" : undefined}
+                error={invalidFields.includes(campo) ? t("inventory.invalido", "Inválido") : undefined}
                 dica={
                   // No celular a unidade já está no título do grupo: a nota só aparece quando há conta para mostrar.
                   readOnly || (celular && !valido) ? undefined : (
@@ -195,11 +196,11 @@ export default function FormularioCurvaGanho({
                           type="button"
                           onClick={() => repetirNosSeguintes(i)}
                           className="font-medium text-[var(--ds-acento-texto)] underline-offset-2 hover:underline focus-visible:underline"
-                          title={`Repetir o GMD de ${mes.nome} até Dezembro`}
-                          aria-label={`Repetir o GMD de ${mes.nome} nos meses seguintes`}
+                          title={t("livestock.repetirOGmdDeAteDezembro", "Repetir o GMD de {{nome}} até Dezembro", { nome: mes.nome })}
+                          aria-label={t("livestock.repetirOGmdDeNosMesesSeguintes", "Repetir o GMD de {{nome}} nos meses seguintes", { nome: mes.nome })}
                           data-testid={`repetir-${campo}`}
                         >
-                          repetir →
+                          {t("livestock.repetir", "repetir →")}
                         </button>
                       ) : null}
                     </p>
@@ -216,7 +217,7 @@ export default function FormularioCurvaGanho({
                   autoComplete="off"
                   maxLength={8}
                   readOnly={readOnly}
-                  aria-label={`GMD de ${mes.nome} (kg/dia)`}
+                  aria-label={t("livestock.gmdDeKgDia", "GMD de {{nome}} (kg/dia)", { nome: mes.nome })}
                   data-testid={`curva-${campo}`}
                 />
               </B1Field>
@@ -226,21 +227,21 @@ export default function FormularioCurvaGanho({
         <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-6" data-testid="curva-resumo">
           {celular ? (
             <>
-              <B1LinhaValor rotulo="Ganho estimado no ano" valor={resumo ? `${formatarKg(resumo.ganhoAno)} kg` : "–"} testId="curva-ganho-ano" />
-              <B1LinhaValor rotulo="Média por dia" valor={resumo ? `${formatarGmd(resumo.mediaDia)} kg/dia` : "–"} testId="curva-media-dia" />
+              <B1LinhaValor rotulo={t("livestock.ganhoEstimadoNoAno", "Ganho estimado no ano")} valor={resumo ? `${formatarKg(resumo.ganhoAno)} kg` : "–"} testId="curva-ganho-ano" />
+              <B1LinhaValor rotulo={t("livestock.mediaPorDia", "Média por dia")} valor={resumo ? `${formatarGmd(resumo.mediaDia)} kg/dia` : "–"} testId="curva-media-dia" />
             </>
           ) : (
             <dl className="flex gap-6 text-[13px] text-[var(--ds-texto)]">
               <div>
-                <dt className="text-[11px] text-[var(--ds-texto-2)]">Ganho estimado no ano</dt>
+                <dt className="text-[11px] text-[var(--ds-texto-2)]">{t("livestock.ganhoEstimadoNoAno", "Ganho estimado no ano")}</dt>
                 <dd className="font-medium tabular-nums" data-testid="curva-ganho-ano">
                   {resumo ? `${formatarKg(resumo.ganhoAno)} kg` : "–"}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-[var(--ds-texto-2)]">Média por dia</dt>
+                <dt className="text-[11px] text-[var(--ds-texto-2)]">{t("livestock.mediaPorDia", "Média por dia")}</dt>
                 <dd className="font-medium tabular-nums" data-testid="curva-media-dia">
-                  {resumo ? `${formatarGmd(resumo.mediaDia)} kg/dia` : "–"}
+                  {resumo ? t("livestock.kgDia", "{{mediaDia}} kg/dia", { mediaDia: formatarGmd(resumo.mediaDia) }) : "–"}
                 </dd>
               </div>
             </dl>
@@ -250,16 +251,16 @@ export default function FormularioCurvaGanho({
       </section>
 
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={4}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (/** @type {boolean} */ v) => handleChange("ativo", v)}
         disabled={readOnly || isSubmitting}
-        ariaLabel="Curva ativa"
+        ariaLabel={t("livestock.curvaAtiva", "Curva ativa")}
       />
 
       <B1Field
-        label="Observações"
+        label={t("common.observacoes", "Observações")}
         span={12}
         hasValue={Boolean(formData.observacoes?.trim())}
         locked={readOnly}
@@ -268,7 +269,7 @@ export default function FormularioCurvaGanho({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="Observações da curva"
+          placeholder={t("livestock.observacoesDaCurva", "Observações da curva")}
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
@@ -280,7 +281,7 @@ export default function FormularioCurvaGanho({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -289,7 +290,7 @@ export default function FormularioCurvaGanho({
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Curva de Ganho" : "Nova Curva de Ganho"}>
+    <CadastroFormShell embedded={embedded} title={isEditing ? t("livestock.editarCurvaDeGanho", "Editar Curva de Ganho") : t("livestock.novaCurvaDeGanho", "Nova Curva de Ganho")}>
       {formBody}
     </CadastroFormShell>
   );

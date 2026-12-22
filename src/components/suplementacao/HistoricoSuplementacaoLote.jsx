@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { EVENTO_TEMA } from "@/lib/tema";
+import { t, tn } from "@/lib/i18n";
 
 // D-PROD-555: o gráfico com as cores do sistema (linha, texto e texto secundário), relidas quando o tema muda.
 // O SVG recebe a cor já resolvida; sem o token, vale a cor do texto em volta.
-const RESERVA_CORES = { linha: "currentColor", texto: "currentColor", texto2: "currentColor", texto3: "currentColor" };
+const RESERVA_CORES = { linha: "currentColor", get texto() { return t("livestock.currentcolor", "currentColor"); }, texto2: "currentColor", texto3: "currentColor" };
 function lerCoresDoGrafico() {
   if (typeof window === "undefined" || !window.getComputedStyle) return RESERVA_CORES;
   const css = window.getComputedStyle(document.documentElement);
@@ -87,45 +88,45 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
         <h3 className="mk-hist__secao-titulo">{loteNome}</h3>
         <div className="mk-hist__periodo">
           <LancLoteSegmento
-            rotulo="Período"
+            rotulo={t("livestock.periodo", "Período")}
             valor={periodoMeses}
             onChange={setPeriodoMeses}
             opcoes={[
-              { value: "1", label: "1 mês" },
-              { value: "3", label: "3 meses" },
-              { value: "6", label: "6 meses" },
-              { value: "12", label: "1 ano" },
+              { value: "1", label: t("livestock.n1Mes", "1 mês") },
+              { value: "3", label: t("livestock.n3Meses", "3 meses") },
+              { value: "6", label: t("livestock.n6Meses", "6 meses") },
+              { value: "12", label: t("livestock.n1Ano", "1 ano") },
             ]}
           />
         </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Lançamentos</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{resumo.lancamentos}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Períodos fechados</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{resumo.periodosValidos}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Média kg/cab/dia</div><div className="text-xl font-bold text-[color:var(--ds-texto)]">{formatConsumoKgCabDia(resumo.consumoMedioKgCabDia)}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Média g/cab/dia</div><div className="text-xl font-bold text-[color:var(--ds-texto)]">{formatConsumoGramasCabDia(resumo.consumoMedioKgCabDia)} g</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">{t("livestock.lancamentos", "Lançamentos")}</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{resumo.lancamentos}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">{t("livestock.periodosFechados", "Períodos fechados")}</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{resumo.periodosValidos}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">{t("livestock.mediaKgCabDia2", "Média kg/cab/dia")}</div><div className="text-xl font-bold text-[color:var(--ds-texto)]">{formatConsumoKgCabDia(resumo.consumoMedioKgCabDia)}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">{t("livestock.mediaGCabDia", "Média g/cab/dia")}</div><div className="text-xl font-bold text-[color:var(--ds-texto)]">{formatConsumoGramasCabDia(resumo.consumoMedioKgCabDia)} g</div></div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
-        <div className="mk-hist__kpi lg:col-span-2"><div className="text-xs text-[color:var(--ds-texto-2)]">Consumo total do período</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(resumo.consumoTotalKg, 1)} kg</div><div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">Último lançamento: {resumo.ultimoLancamento ? formatDateBR(resumo.ultimoLancamento.data_lancamento) : '-'}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Último produto</div><div className="text-sm font-bold text-[color:var(--ds-texto)] break-words">{resumo.ultimoLancamento?.produto || '-'}</div></div>
+        <div className="mk-hist__kpi lg:col-span-2"><div className="text-xs text-[color:var(--ds-texto-2)]">{t("livestock.consumoTotalDoPeriodo", "Consumo total do período")}</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(resumo.consumoTotalKg, 1)} kg</div><div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{tn("livestock.ultimoLancamento", "Último lançamento: {{valor}}", { valor: resumo.ultimoLancamento ? formatDateBR(resumo.ultimoLancamento.data_lancamento) : '-' })}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">{t("livestock.ultimoProduto", "Último produto")}</div><div className="text-sm font-bold text-[color:var(--ds-texto)] break-words">{resumo.ultimoLancamento?.produto || '-'}</div></div>
       </div>
 
       {historicoFiltrado.length > 0 && (
         <>
           <section className="mk-ll__item">
-            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">Consumo Real vs. Esperado</div></header>
+            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">{t("livestock.consumoRealVsEsperado", "Consumo Real vs. Esperado")}</div></header>
             <div>
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={dadosGraficoComEsperado}>
                   <CartesianGrid strokeDasharray="3 3" stroke={cores.linha} />
                   <XAxis dataKey="data" tick={{ fontSize: 11, fill: cores.texto2 }} />
-                  <YAxis tick={{ fontSize: 11, fill: cores.texto2 }} label={{ value: 'kg/cab/dia', angle: -90, position: 'insideLeft', fontSize: 11 }} />
-                  <Tooltip contentStyle={DICA_GRAFICO} formatter={(value, name) => [`${Number(value).toFixed(3)} kg/cab/dia`, name]} />
+                  <YAxis tick={{ fontSize: 11, fill: cores.texto2 }} label={{ value: t("livestock.kgCabDia", "kg/cab/dia"), angle: -90, position: 'insideLeft', fontSize: 11 }} />
+                  <Tooltip contentStyle={DICA_GRAFICO} formatter={(value, name) => [`${Number(value).toFixed(3)} ${t("livestock.kgCabDia", "kg/cab/dia")}`, name]} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Line type="monotone" dataKey="consumo" stroke={cores.texto} strokeWidth={2} name="Consumo Real" />
-                  <Line type="monotone" dataKey="esperado" stroke={cores.texto3} strokeWidth={2} strokeDasharray="5 5" name="Esperado (%PV)" connectNulls={false} />
+                  <Line type="monotone" dataKey="consumo" stroke={cores.texto} strokeWidth={2} name={t("livestock.consumoReal2", "Consumo Real")} />
+                  <Line type="monotone" dataKey="esperado" stroke={cores.texto3} strokeWidth={2} strokeDasharray="5 5" name={t("livestock.esperadoPv", "Esperado (%PV)")} connectNulls={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -133,37 +134,37 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             <section className="mk-ll__item">
-            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">Consumo total por mês</div></header>
+            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">{t("livestock.consumoTotalPorMes", "Consumo total por mês")}</div></header>
             <div>
                 <ResponsiveContainer width="100%" height={250}>
                   <BarChart data={dadosGraficoMensal}>
                     <CartesianGrid strokeDasharray="3 3" stroke={cores.linha} />
                     <XAxis dataKey="mes" tick={{ fontSize: 11, fill: cores.texto2 }} />
                     <YAxis tick={{ fontSize: 11, fill: cores.texto2 }} label={{ value: 'kg', angle: -90, position: 'insideLeft', fontSize: 11 }} />
-                    <Tooltip contentStyle={DICA_GRAFICO} formatter={(value) => [`${formatQuantidadeTecnica(value, 1)} kg`, 'Total']} />
+                    <Tooltip contentStyle={DICA_GRAFICO} formatter={(value) => [`${formatQuantidadeTecnica(value, 1)} kg`, t("livestock.total", "Total")]} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar dataKey="totalKg" fill={cores.texto2} name="Consumo Total (kg)" />
+                    <Bar dataKey="totalKg" fill={cores.texto2} name={t("livestock.consumoTotalKg", "Consumo Total (kg)")} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
           </section>
 
             <section className="mk-ll__item">
-            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">Produtos mais usados</div></header>
+            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">{t("livestock.produtosMaisUsados", "Produtos mais usados")}</div></header>
             <div>
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {resumo.consumoPorProduto.length === 0 ? (
-                    <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">Sem períodos fechados.</div>
+                    <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">{t("livestock.semPeriodosFechados", "Sem períodos fechados.")}</div>
                   ) : resumo.consumoPorProduto.map((item) => (
                     <div key={item.produto} className="border border-[color:var(--ds-linha)] rounded-[var(--ds-r-card)] p-2 bg-[var(--ds-superficie)]">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-[color:var(--ds-texto)] break-words">{item.produto}</div>
-                          <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{item.lancamentos} lançamento(s)</div>
+                          <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{tn("livestock.lancamentoS", "{{lancamentos}} lançamento(s)", { lancamentos: item.lancamentos })}</div>
                         </div>
                         <Badge variant="outline" className="text-xs">{formatQuantidadeTecnica(item.totalKg, 1)} kg</Badge>
                       </div>
-                      <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)] mt-1">Média: {formatConsumoKgCabDia(item.mediaKgCabDia)} kg/cab/dia</div>
+                      <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)] mt-1">{tn("livestock.mediaKgCabDia", "Média: {{mediaKgCabDia}} kg/cab/dia", { mediaKgCabDia: formatConsumoKgCabDia(item.mediaKgCabDia) })}</div>
                     </div>
                   ))}
                 </div>
@@ -174,12 +175,12 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
       )}
 
       <section className="mk-ll__item">
-            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">Detalhamento dos lançamentos</div></header>
+            <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">{t("livestock.detalhamentoDosLancamentos", "Detalhamento dos lançamentos")}</div></header>
             <div>
           {isLoading ? (
-            <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">Carregando...</div>
+            <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">{t("common.carregando2", "Carregando...")}</div>
           ) : historicoFiltrado.length === 0 ? (
-            <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">Nenhum lançamento encontrado</div>
+            <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">{t("livestock.nenhumLancamentoEncontrado2", "Nenhum lançamento encontrado")}</div>
           ) : (
             <div className="mk-hist__lista">
               {historicoFiltrado.map((item) => {
@@ -202,34 +203,34 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
                           <DesvioIndicador real={consumoReal} esperado={consumoEsperado} />
                         )}
                         <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
-                          {periodoFechado ? 'Fechado' : 'Em aberto'}
+                          {periodoFechado ? t("livestock.fechado", "Fechado") : t("livestock.emAberto", "Em aberto")}
                         </Badge>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 text-[length:var(--ds-t-mini)]">
                       <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
-                        <div className="text-[color:var(--ds-texto-2)]">Cabeças</div>
+                        <div className="text-[color:var(--ds-texto-2)]">{t("livestock.cabecas", "Cabeças")}</div>
                         <div className="font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(item.cabecas_na_area || 0, 0)}</div>
                       </div>
                       <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
-                        <div className="text-[color:var(--ds-texto-2)]">Dias</div>
+                        <div className="text-[color:var(--ds-texto-2)]">{t("common.dias", "Dias")}</div>
                         <div className="font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(item.dias_periodo || 0, 0)}</div>
                       </div>
                       <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
-                        <div className="text-[color:var(--ds-texto-2)]">Peso médio</div>
+                        <div className="text-[color:var(--ds-texto-2)]">{t("livestock.pesoMedio3", "Peso médio")}</div>
                         <div className="font-bold text-[color:var(--ds-texto)]">{pesoMedio > 0 ? `${formatQuantidadeTecnica(pesoMedio, 0)} kg` : '-'}</div>
                       </div>
                       <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
-                        <div className="text-[color:var(--ds-texto-2)]">Realizado</div>
+                        <div className="text-[color:var(--ds-texto-2)]">{t("livestock.realizado", "Realizado")}</div>
                         <div className="font-bold text-[color:var(--ds-texto)]">{periodoFechado ? `${formatConsumoKgCabDia(consumoReal)} kg` : '-'}</div>
                       </div>
                       <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
-                        <div className="text-[color:var(--ds-texto-2)]">Esperado (%PV)</div>
+                        <div className="text-[color:var(--ds-texto-2)]">{t("livestock.esperadoPv", "Esperado (%PV)")}</div>
                         <div className="font-bold text-[color:var(--ds-texto)]">{consumoEsperado > 0 ? `${consumoEsperado.toFixed(3)} kg` : '-'}</div>
                       </div>
                       <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
-                        <div className="text-[color:var(--ds-texto-2)]">Total lote</div>
+                        <div className="text-[color:var(--ds-texto-2)]">{t("livestock.totalLote", "Total lote")}</div>
                         <div className="font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(item.consumo_total_lote_periodo_kg || 0, 1)} kg</div>
                       </div>
                     </div>

@@ -20,7 +20,7 @@ import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
-import { ROTULO_FOTO_GUARDADA } from "@/components/tarefas/FotosTarefaGaleria";
+import { rotuloDaFotoGuardada } from "@/components/tarefas/FotosTarefaGaleria";
 import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
 import { excluirFotoGuardada } from "@/services/fotosDeTarefaAguardandoService";
 import { reduzirFoto } from "@/lib/imagens/reduzirFoto";
@@ -36,6 +36,8 @@ import { B1BotaoDeApoio, B1Conteudo, B1TextoDeApoio } from "@/components/cadastr
 import B1LinhaFoto from "@/components/cadastro/base1/B1LinhaFoto";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { useCelular } from "@/components/common/MobileSheet";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 // D-PROD-320: lançamento simples — só o título é obrigatório. Sem tipo, o servidor usa "SEM TIPO" (o
 // administrador troca depois); o grupo vem do tipo; status, datas e quem pediu ficam com o servidor e com os
@@ -345,7 +347,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
       url: g.url,
       tipo: "guardada",
       remover: async () => {
-        if (await confirmarExclusao("Excluir esta foto? Ela ainda não foi enviada e sai do celular.")) await excluirFotoGuardada(g.chave);
+        if (await confirmarExclusao(t("inventory.excluirEstaFotoElaAindaNaoFoi", "Excluir esta foto? Ela ainda não foi enviada e sai do celular."))) await excluirFotoGuardada(g.chave);
       },
     })),
     ...previewUrls.map((url, i) => ({ chave: `nova-${i}-${url}`, url, tipo: "nova", remover: () => removeNewImage(i) })),
@@ -368,7 +370,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
 
     if (Object.keys(nextErrors).length === 0) return true;
 
-    toast.error("PREENCHA OS CAMPOS OBRIGATÓRIOS.");
+    toast.error(t("inventory.preenchaOsCamposObrigatorios2", "PREENCHA OS CAMPOS OBRIGATÓRIOS."));
     const firstField = Object.keys(nextErrors)[0];
     const element = document.querySelector(`[data-field="${firstField}"]`);
     element?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -405,7 +407,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   const adicionarResponsavel = (usuarioId) => {
     if (!usuarioId) return;
     if ((formData.responsaveis || []).length >= MAX_RESPONSAVEIS_TAREFA) {
-      toast.error(`A tarefa pode ter até ${MAX_RESPONSAVEIS_TAREFA} responsáveis.`);
+      toast.error(t("inventory.aTarefaPodeTerAteResponsaveis", "A tarefa pode ter até {{MAX_RESPONSAVEIS_TAREFA}} responsáveis.", { MAX_RESPONSAVEIS_TAREFA }));
       return;
     }
     const usuario = usuariosOrdenados.find((item) => item.id === usuarioId);
@@ -441,7 +443,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   /** O nome que aparece no chip: o da lista de contas, ou o que a tarefa trouxe. @param {{ usuario_id: string, nome: string }} r */
   const nomeDoResponsavel = (r) => {
     const usuario = usuariosOrdenados.find((item) => item.id === r.usuario_id) || usuariosSistema.find((item) => item.id === r.usuario_id);
-    return (usuario ? nomeDoUsuario(usuario) : "") || r.nome || "Sem nome";
+    return (usuario ? nomeDoUsuario(usuario) : "") || r.nome || t("activities.semNome", "Sem nome");
   };
 
   const handleSubmit = (e) => {
@@ -492,41 +494,41 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   // D-PROD-324: toda foto abre em tela cheia ao tocar; o ✕ fica sempre visível. As mesmas miniaturas no computador e no celular.
   const miniaturasDaTarefa = miniaturas.map((m, idx) => (
               <div key={m.chave} className={`relative w-16 h-16 rounded-[var(--ds-r-campo)] overflow-hidden border ${m.tipo === "nova" ? "border-2 border-[var(--ds-acento)]" : m.tipo === "guardada" ? "border-2 border-[var(--ds-aviso)]" : "border-[var(--ds-borda)]"}`} data-mk-miniatura={m.tipo}>
-                <button type="button" onClick={() => setFotoAberta(idx)} aria-label={`Abrir foto ${idx + 1}`} className="w-full h-full">
+                <button type="button" onClick={() => setFotoAberta(idx)} aria-label={t("inventory.abrirFoto", "Abrir foto {{idx}}", { idx: idx + 1 })} className="w-full h-full">
                   <img src={m.url} alt="" className="w-full h-full object-cover" />
                 </button>
-                <button type="button" onClick={m.remover} aria-label={`Remover foto ${idx + 1}`} className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center">
+                <button type="button" onClick={m.remover} aria-label={t("inventory.removerFoto", "Remover foto {{idx}}", { idx: idx + 1 })} className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center">
                   <X className="w-3 h-3" />
                 </button>
-                {m.tipo === "nova" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)] text-xs font-semibold text-center leading-tight py-0.5">NOVA</div> : null}
-                {m.tipo === "guardada" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)] text-xs font-semibold text-center leading-tight py-0.5">{ROTULO_FOTO_GUARDADA.toUpperCase()}</div> : null}
+                {m.tipo === "nova" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)] text-xs font-semibold text-center leading-tight py-0.5">{t("inventory.nova", "NOVA")}</div> : null}
+                {m.tipo === "guardada" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)] text-xs font-semibold text-center leading-tight py-0.5">{rotuloDaFotoGuardada().toUpperCase()}</div> : null}
               </div>
             ));
 
   return (
     <LancLoteForm onSubmit={handleSubmit} className="overflow-x-hidden" style={{ touchAction: 'pan-y pinch-zoom' }}>
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos agrupados em cartões brancos com título. */}
-      <Cartao titulo="Tarefa" testId="tarefa-cartao-tarefa">
-            <FL label="Título da tarefa" required error={errors.titulo} dataField="titulo">
-              <Input value={formData.titulo} onChange={(e) => { setErrors((prev) => ({ ...prev, titulo: false })); setFormData((prev) => ({ ...prev, titulo: e.target.value })); }} placeholder="Ex: Cerca quebrada na divisa" className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} />
+      <Cartao titulo={t("inventory.tarefa", "Tarefa")} testId="tarefa-cartao-tarefa">
+            <FL label={t("inventory.tituloDaTarefa", "Título da tarefa")} required error={errors.titulo} dataField="titulo">
+              <Input value={formData.titulo} onChange={(e) => { setErrors((prev) => ({ ...prev, titulo: false })); setFormData((prev) => ({ ...prev, titulo: e.target.value })); }} placeholder={t("inventory.exCercaQuebradaNaDivisa", "Ex: Cerca quebrada na divisa")} className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} />
             </FL>
-        <FL label="Tipo de tarefa (opcional)" dataField="tipo_tarefa_id">
+        <FL label={t("inventory.tipoDeTarefaOpcional", "Tipo de tarefa (opcional)")} dataField="tipo_tarefa_id">
           <B1Select value={formData.tipo_tarefa_id ?? ""} onChange={(e) => handleTipoTarefaChange(e.target.value)} className={LL_CTL}>{tiposTarefaOrdenados.map((tipo) => <option key={tipo.id} value={tipo.id}>{(tipo.nome_tipo || "").toUpperCase()}</option>)}
           </B1Select>
         </FL>
 
-          <FL label="Descrição / observações">
-            <Textarea value={formData.descricao} onChange={(e) => setFormData((prev) => ({ ...prev, descricao: e.target.value }))} placeholder="O que precisa ser feito, detalhes…" className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} rows={3} />
+          <FL label={t("inventory.descricaoObservacoes", "Descrição / observações")}>
+            <Textarea value={formData.descricao} onChange={(e) => setFormData((prev) => ({ ...prev, descricao: e.target.value }))} placeholder={t("inventory.oQuePrecisaSerFeitoDetalhes", "O que precisa ser feito, detalhes…")} className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} rows={3} />
           </FL>
       </Cartao>
 
-      <Cartao titulo="Local" testId="tarefa-cartao-local">
+      <Cartao titulo={t("inventory.local", "Local")} testId="tarefa-cartao-local">
         {/* D-PROD-451: setor e pasto num campo só, com a mesma folha do lançamento de lotes (pesquisa, setor em
             botões, pastos do setor). Aberta num pasto ou num lote, mostra os dois com o cadeado. */}
         <EscolhaPasto
-          rotulo="Local / pasto"
+          rotulo={t("inventory.localPasto", "Local / pasto")}
           obrigatorio={false}
-          vazio="Escolha o setor e o pasto"
+          vazio={t("inventory.escolhaOSetorEOPasto", "Escolha o setor e o pasto")}
           setores={setores}
           areas={areas}
           setorInicial={setorSelecionadoId}
@@ -537,28 +539,28 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           onLimpar={() => setFormData((prev) => ({ ...prev, area_id: "", area_nome: "" }))}
         />
         {formData.coordenadas
-          ? <Nota><MapPin className="inline w-3.5 h-3.5 align-[-2px]" aria-hidden /> Ponto no mapa: {formData.coordenadas.lat.toFixed(6)}, {formData.coordenadas.lng.toFixed(6)}</Nota>
-          : <Nota>Marque o ponto exato no mapa para facilitar a execução.</Nota>}
+          ? <Nota><MapPin className="inline w-3.5 h-3.5 align-[-2px]" aria-hidden /> {tn("inventory.pontoNoMapa", "Ponto no mapa: {{lat}}, {{lng}}", { lat: formData.coordenadas.lat.toFixed(6), lng: formData.coordenadas.lng.toFixed(6) })}</Nota>
+          : <Nota>{t("inventory.marqueOPontoExatoNoMapaPara", "Marque o ponto exato no mapa para facilitar a execução.")}</Nota>}
         <div>
             <B1BotaoDeApoio
-              rotulo={formData.coordenadas ? "Alterar ponto no mapa" : "Marcar ponto no mapa"} onClick={() => { if (onRequestSelectLocation) { onRequestSelectLocation(rascunhoParaOMapa()); return; } setShowLocationPicker(true); }}
+              rotulo={formData.coordenadas ? t("inventory.alterarPontoNoMapa", "Alterar ponto no mapa") : t("inventory.marcarPontoNoMapa", "Marcar ponto no mapa")} onClick={() => { if (onRequestSelectLocation) { onRequestSelectLocation(rascunhoParaOMapa()); return; } setShowLocationPicker(true); }}
               noComputador={
                 <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (onRequestSelectLocation) { onRequestSelectLocation(rascunhoParaOMapa()); return; } setShowLocationPicker(true); }}>
                   <Crosshair className="w-3.5 h-3.5" />
-                  {formData.coordenadas ? "Alterar ponto no mapa" : "Marcar ponto no mapa"}
+                  {formData.coordenadas ? t("inventory.alterarPontoNoMapa", "Alterar ponto no mapa") : t("inventory.marcarPontoNoMapa", "Marcar ponto no mapa")}
                 </Button>
               }
             />
         </div>
       </Cartao>
 
-      <Cartao titulo="Responsáveis e prazo" testId="tarefa-cartao-prazo">
+      <Cartao titulo={t("inventory.responsaveisEPrazo", "Responsáveis e prazo")} testId="tarefa-cartao-prazo">
         {/* D-PROD-398: vários responsáveis — cada escolha entra como um nome com ✕ (abaixo); até 10. */}
-        <FL label={formData.responsaveis?.length ? `Responsáveis (${formData.responsaveis.length})` : "Responsáveis"} dataField="responsavel_id">
+        <FL label={formData.responsaveis?.length ? t("inventory.responsaveis2", "Responsáveis ({{nResponsaveis}})", { nResponsaveis: formData.responsaveis.length }) : t("inventory.responsaveis", "Responsáveis")} dataField="responsavel_id">
           {celular ? (
             // Celular (modelo de linhas): o campo de marcar vários do motor — o valor mostra os nomes; a lista marca e desmarca.
             <B1MultiSelecao
-              rotulo="Responsáveis"
+              rotulo={t("inventory.responsaveis", "Responsáveis")}
               opcoes={[
                 ...usuariosOrdenados.map((item) => ({ value: item.id, label: nomeDoUsuario(item) })),
                 ...(formData.responsaveis || []).filter((r) => !usuariosOrdenados.some((item) => item.id === r.usuario_id)).map((r) => ({ value: r.usuario_id, label: nomeDoResponsavel(r) })),
@@ -568,17 +570,17 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
               maximo={MAX_RESPONSAVEIS_TAREFA}
             />
           ) : (
-            <B1Select value="" onChange={(e) => adicionarResponsavel(e.target.value)} disabled={(formData.responsaveis?.length || 0) >= MAX_RESPONSAVEIS_TAREFA} className={LL_CTL} aria-label="Adicionar responsável">{usuariosOrdenados.filter((item) => !(formData.responsaveis || []).some((r) => r.usuario_id === item.id)).map((item) => <option key={item.id} value={item.id}>{nomeDoUsuario(item).toUpperCase()}</option>)}
+            <B1Select value="" onChange={(e) => adicionarResponsavel(e.target.value)} disabled={(formData.responsaveis?.length || 0) >= MAX_RESPONSAVEIS_TAREFA} className={LL_CTL} aria-label={t("inventory.adicionarResponsavel", "Adicionar responsável")}>{usuariosOrdenados.filter((item) => !(formData.responsaveis || []).some((r) => r.usuario_id === item.id)).map((item) => <option key={item.id} value={item.id}>{nomeDoUsuario(item).toUpperCase()}</option>)}
             </B1Select>
           )}
         </FL>
 
         {formData.responsaveis?.length && !celular ?
-          <div className="flex flex-wrap gap-1.5" data-mk-responsaveis="" aria-label="Responsáveis escolhidos">
+          <div className="flex flex-wrap gap-1.5" data-mk-responsaveis="" aria-label={t("inventory.responsaveisEscolhidos", "Responsáveis escolhidos")}>
             {formData.responsaveis.map((r) => (
               <span key={r.usuario_id} className="inline-flex items-center gap-1 rounded-full bg-[var(--ds-superficie-3)] pl-3 pr-1 py-1 text-xs font-medium text-[var(--ds-texto)] uppercase">
                 {nomeDoResponsavel(r)}
-                <button type="button" onClick={() => removerResponsavel(r.usuario_id)} aria-label={`Tirar ${nomeDoResponsavel(r)} dos responsáveis`} className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--ds-superficie)] text-[var(--ds-texto-2)]">
+                <button type="button" onClick={() => removerResponsavel(r.usuario_id)} aria-label={t("inventory.tirarDosResponsaveis", "Tirar {{r}} dos responsáveis", { r: nomeDoResponsavel(r) })} className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--ds-superficie)] text-[var(--ds-texto-2)]">
                   <X className="w-3.5 h-3.5" />
                 </button>
               </span>
@@ -587,20 +589,20 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
         }
 
         <div className="mk-ll__grade">
-        <FL label="Prioridade">
+        <FL label={t("inventory.prioridade", "Prioridade")}>
           <B1Select value={formData.prioridade ?? ""} onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, prioridade: value })); }} className={LL_CTL}>
-              {PRIORIDADES_TAREFA.map((prioridade) => <option key={prioridade} value={prioridade}>{prioridade.toUpperCase()}</option>)}
+              {PRIORIDADES_TAREFA.map((prioridade) => <option key={prioridade} value={prioridade}>{mostrarGravado(prioridade, "prioridade").toUpperCase()}</option>)}
           </B1Select>
         </FL>
 
-        <FL label="Prazo previsto">
+        <FL label={t("inventory.prazoPrevisto", "Prazo previsto")}>
           <B1DatePicker value={formData.data_prevista} onChange={(valor) => setFormData((prev) => ({ ...prev, data_prevista: valor, hora_prevista: valor ? prev.hora_prevista : "" }))} className={LL_CTL} />
         </FL>
 
         {/* D-PROD-398: a hora do prazo (opcional) só aparece com a data. */}
         {formData.data_prevista ?
-          <FL label="Hora do prazo (opcional)" dataField="hora_prevista">
-            <B1HoraPicker value={formData.hora_prevista || ""} onChange={(valor) => setFormData((prev) => ({ ...prev, hora_prevista: horaValida(valor) }))} className={LL_CTL} aria-label="Hora do prazo" />
+          <FL label={t("inventory.horaDoPrazoOpcional", "Hora do prazo (opcional)")} dataField="hora_prevista">
+            <B1HoraPicker value={formData.hora_prevista || ""} onChange={(valor) => setFormData((prev) => ({ ...prev, hora_prevista: horaValida(valor) }))} className={LL_CTL} aria-label={t("inventory.horaDoPrazo", "Hora do prazo")} />
           </FL> : null
         }
         </div>
@@ -608,15 +610,15 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
 
         {/* Seção de fotos */}
         {/* Celular: o nome "Fotos" é o da linha (o cartão vai sem título) e o aviso de sem internet fica embaixo do nome. */}
-        <Cartao titulo={celular ? undefined : "Fotos"} testId="tarefa-cartao-fotos"
-          acao={isOffline && !celular ? <span className="flex items-center gap-1 text-xs text-[var(--ds-aviso-texto)]"><WifiOff className="w-3 h-3" />Offline — fotos salvas localmente</span> : null}>
+        <Cartao titulo={celular ? undefined : t("common.fotos", "Fotos")} testId="tarefa-cartao-fotos"
+          acao={isOffline && !celular ? <span className="flex items-center gap-1 text-xs text-[var(--ds-aviso-texto)]"><WifiOff className="w-3 h-3" />{t("inventory.offlineFotosSalvasLocalmente", "Offline — fotos salvas localmente")}</span> : null}>
           {/* D-PROD-324: toda foto abre em tela cheia ao tocar; o ✕ fica sempre visível (no celular não há "passar o
               mouse"); editando, as fotos tiradas sem internet e guardadas no celular aparecem com "Aguardando envio". */}
           {celular ? (
             <>
               {/* Celular (modelo de linhas): a linha de foto do modelo ("Fotos" + "Adicionar", que pergunta câmera ou
                   galeria) e, embaixo dela, as miniaturas como conteúdo do cartão. */}
-              <B1LinhaFoto rotulo="Fotos" detalhe={isOffline ? "Offline — fotos salvas localmente" : null} aoEscolher={handleImageSelect} testId="tarefa-foto" />
+              <B1LinhaFoto rotulo={t("common.fotos", "Fotos")} detalhe={isOffline ? t("inventory.offlineFotosSalvasLocalmente", "Offline — fotos salvas localmente") : null} aoEscolher={handleImageSelect} testId="tarefa-foto" />
               {miniaturas.length ? <B1Conteudo className="flex flex-wrap gap-2">{miniaturasDaTarefa}</B1Conteudo> : null}
             </>
           ) : (
@@ -626,29 +628,29 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
                 escolher uma já tirada (galeria). */}
             <label className="w-16 h-16 rounded-[var(--ds-r-campo)] border-2 border-dashed border-[var(--ds-borda-forte)] flex flex-col items-center justify-center cursor-pointer hover:border-[var(--ds-acento)] hover:bg-[var(--ds-superficie-2)] transition-colors" data-mk-foto-camera="">
               <Camera className="w-5 h-5 text-[var(--ds-texto-3)]" />
-              <span className="text-xs text-[var(--ds-texto-2)] mt-0.5">Tirar foto</span>
-              <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Tirar foto com a câmera" onChange={handleImageSelect} />
+              <span className="text-xs text-[var(--ds-texto-2)] mt-0.5">{t("inventory.tirarFoto", "Tirar foto")}</span>
+              <input type="file" accept="image/*" capture="environment" className="hidden" aria-label={t("common.tirarFotoComACamera", "Tirar foto com a câmera")} onChange={handleImageSelect} />
             </label>
             <label className="w-16 h-16 rounded-[var(--ds-r-campo)] border-2 border-dashed border-[var(--ds-borda-forte)] flex flex-col items-center justify-center cursor-pointer hover:border-[var(--ds-acento)] hover:bg-[var(--ds-superficie-2)] transition-colors" data-mk-foto-galeria="">
               <ImagePlus className="w-5 h-5 text-[var(--ds-texto-3)]" />
-              <span className="text-xs text-[var(--ds-texto-2)] mt-0.5">Galeria</span>
-              <input type="file" accept="image/*" multiple className="hidden" aria-label="Escolher fotos da galeria" onChange={handleImageSelect} />
+              <span className="text-xs text-[var(--ds-texto-2)] mt-0.5">{t("inventory.galeria", "Galeria")}</span>
+              <input type="file" accept="image/*" multiple className="hidden" aria-label={t("common.escolherFotosDaGaleria", "Escolher fotos da galeria")} onChange={handleImageSelect} />
             </label>
           </div>
           )}
           <VisualizadorDeFotos
             fotos={miniaturas.map((m) => m.url)}
-            legendas={miniaturas.map((m) => (m.tipo === "guardada" ? ROTULO_FOTO_GUARDADA : m.tipo === "nova" ? "Nova (sobe ao salvar)" : null))}
+            legendas={miniaturas.map((m) => (m.tipo === "guardada" ? rotuloDaFotoGuardada() : m.tipo === "nova" ? t("inventory.novaSobeAoSalvar", "Nova (sobe ao salvar)") : null))}
             indice={fotoAberta}
             onMudar={setFotoAberta}
             onFechar={() => setFotoAberta(null)}
           />
           {pendingImageFiles.length > 0 && (
-            <B1TextoDeApoio classeNoComputador="text-xs text-[var(--ds-acento-texto)] pl-1">{pendingImageFiles.length} foto(s) nova(s) {isOffline ? '— serão enviadas ao sincronizar' : '— serão enviadas ao salvar'}</B1TextoDeApoio>
+            <B1TextoDeApoio classeNoComputador="text-xs text-[var(--ds-acento-texto)] pl-1">{isOffline ? tn("inventory.fotoSNovaSSeraoEnviadasAo", "{{nPendingImageFiles}} foto(s) nova(s) — serão enviadas ao sincronizar", { nPendingImageFiles: pendingImageFiles.length }) : tn("inventory.fotoSNovaSSeraoEnviadasAo2", "{{nPendingImageFiles}} foto(s) nova(s) — serão enviadas ao salvar", { nPendingImageFiles: pendingImageFiles.length })}</B1TextoDeApoio>
           )}
         </Cartao>
 
-        <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={isSubmitting || externalSubmitting} textoAcao={tarefa ? "Atualizar" : "Salvar"} textoEnviando="Salvando..." enviando={isSubmitting || externalSubmitting} />
+        <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={isSubmitting || externalSubmitting} textoAcao={tarefa ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")} textoEnviando={t("inventory.salvando", "Salvando...")} enviando={isSubmitting || externalSubmitting} />
 
       {!onRequestSelectLocation &&
       <TaskLocationPickerDialog

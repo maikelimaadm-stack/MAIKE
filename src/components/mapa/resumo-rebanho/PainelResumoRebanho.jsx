@@ -4,6 +4,7 @@ import { resumoDoRebanho, TODAS_FAZENDAS, DIAS_HORIZONTE } from "@/domain/rebanh
 import { TEXTO_UA } from "@/domain/pastagem/unidadeAnimal";
 import "@/styles/mk-detalhes-lote.css";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /*
  * D-PROD-213 — Resumo do Rebanho (Mapa Geral). Casca IGUAL à do Detalhes do
@@ -15,8 +16,8 @@ import { numeroNaTela } from "@/lib/regional/formato";
  */
 
 const ABAS = [
-  { id: "rebanho", rotulo: "Rebanho" },
-  { id: "pastos", rotulo: "Pastos" },
+  { id: "rebanho", get rotulo() { return t("common.rebanho", "Rebanho"); } },
+  { id: "pastos", get rotulo() { return t("livestock.pastos", "Pastos"); } },
 ];
 
 /** @param {number|null|undefined} v @param {number} [casas] */
@@ -74,14 +75,14 @@ function Painel({ posicoes, areas, categoriasManejo = [], hoje, abaInicial = "re
     /** @type {HTMLElement | null} */ (document.getElementById(`${idBase}-aba-${ids[novo]}`))?.focus();
   };
 
-  const opcoesFazenda = [{ id: TODAS_FAZENDAS, rotulo: "Todas" }, ...resumo.fazendas];
+  const opcoesFazenda = [{ id: TODAS_FAZENDAS, rotulo: t("livestock.todas", "Todas") }, ...resumo.fazendas];
 
   return (
     <div className="mk-dl mk-dl8" data-modo={ui.modo} translate="no">
       <div className="mk-dl8__menu">
         <div
           role="tablist"
-          aria-label="Seções"
+          aria-label={t("livestock.secoes", "Seções")}
           className="mk-dl8__abas"
           style={{ gridTemplateColumns: `repeat(${ABAS.length}, max-content)` }}
           onKeyDown={aoTeclar}
@@ -115,9 +116,9 @@ function Painel({ posicoes, areas, categoriasManejo = [], hoje, abaInicial = "re
             ) : null}
             {aba === "rebanho" ? <AbaRebanho resumo={resumo} /> : <AbaPastos resumo={resumo} />}
             <p style={{ margin: "2px 2px 0", fontSize: "var(--ds-t-mini)", lineHeight: 1.4, color: COR.meta }}>
-              Peso de hoje e de {DIAS_HORIZONTE} dias projetados pela curva de ganho. O ganho real aparece depois da segunda pesagem.
+              {tn("livestock.pesoDeHojeEDeDiasProjetados", "Peso de hoje e de {{DIAS_HORIZONTE}} dias projetados pela curva de ganho. O ganho real aparece depois da segunda pesagem.", { DIAS_HORIZONTE })}
               {resumo.cabecasSemProjecao > 0
-                ? ` ${num(resumo.cabecasSemProjecao)} ${resumo.cabecasSemProjecao === 1 ? "cabeça sem projeção usa" : "cabeças sem projeção usam"} o peso gravado.`
+                ? t("livestock.cabecasSemProjecaoUsamOPesoGravado", { one: " {{cabecasSemProjecao}} cabeça sem projeção usa o peso gravado.", other: " {{cabecasSemProjecao}} cabeças sem projeção usam o peso gravado." }, { count: resumo.cabecasSemProjecao, cabecasSemProjecao: num(resumo.cabecasSemProjecao) })
                 : ""}
             </p>
           </div>
@@ -137,7 +138,7 @@ function SeletorFazenda({ opcoes, valor, aoMudar }) {
   return (
     <div
       role="group"
-      aria-label="Fazenda"
+      aria-label={t("livestock.fazenda", "Fazenda")}
       style={{
         display: "inline-flex", alignSelf: "flex-start", maxWidth: "100%", overflowX: "auto", gap: 2, padding: 3, height: 36,
         borderRadius: 999, background: "#fff", boxShadow: ui.sombraBtn, boxSizing: "border-box",
@@ -172,13 +173,13 @@ function AbaRebanho({ resumo }) {
   const celular = ui.celular;
   const ganho = resumo.arrobasGanho90;
   const cartoes = [
-    { rotulo: "Cabeças", valor: num(resumo.cabecas), sub: `${resumo.categorias.length} categorias · ${resumo.pastos.length} pastos` },
-    { rotulo: "Peso médio", valor: `${num(resumo.pesoMedioHoje)} kg`, sub: "Projetado hoje" },
-    { rotulo: "Arrobas", valor: `${num(resumo.arrobasHoje)} @`, sub: "Peso vivo ÷ 30" },
+    { rotulo: t("livestock.cabecas", "Cabeças"), valor: num(resumo.cabecas), sub: t("livestock.categoriasPastos", "{{nCategorias}} categorias · {{nPastos}} pastos", { nCategorias: resumo.categorias.length, nPastos: resumo.pastos.length }) },
+    { rotulo: t("livestock.pesoMedio3", "Peso médio"), valor: `${num(resumo.pesoMedioHoje)} kg`, sub: t("livestock.projetadoHoje", "Projetado hoje") },
+    { rotulo: t("livestock.arrobas", "Arrobas"), valor: `${num(resumo.arrobasHoje)} @`, sub: t("livestock.pesoVivo30", "Peso vivo ÷ 30") },
     {
-      rotulo: `Em ${DIAS_HORIZONTE} dias`,
+      rotulo: t("livestock.emDias", "Em {{DIAS_HORIZONTE}} dias", { DIAS_HORIZONTE }),
       valor: ganho === null ? "—" : `${ganho >= 0 ? "+" : ""}${num(ganho)} @`,
-      sub: `Peso médio ${num(resumo.pesoMedio90)} kg`,
+      sub: t("livestock.pesoMedioKg4", "Peso médio {{pesoMedio90}} kg", { pesoMedio90: num(resumo.pesoMedio90) }),
       cor: COR.linha,
     },
   ];
@@ -198,16 +199,16 @@ function AbaRebanho({ resumo }) {
 
       <CartaoDl gap={0} padding="4px 10px">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0 4px" }}>
-          <PilulaTitulo>{`Por categoria · ${resumo.categorias.length}`}</PilulaTitulo>
+          <PilulaTitulo>{t("livestock.porCategoria", "Por categoria · {{nCategorias}}", { nCategorias: resumo.categorias.length })}</PilulaTitulo>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: colunas, gap: 8, padding: "4px 0", ...EYEBROW }}>
-          <span>Categoria</span>
-          <span style={{ textAlign: "right" }}>Cabeças</span>
-          <span style={{ textAlign: "right" }}>Peso hoje</span>
-          <span style={{ textAlign: "right" }}>{`Em ${DIAS_HORIZONTE} dias`}</span>
+          <span>{t("common.categoria", "Categoria")}</span>
+          <span style={{ textAlign: "right" }}>{t("livestock.cabecas", "Cabeças")}</span>
+          <span style={{ textAlign: "right" }}>{t("livestock.pesoHoje", "Peso hoje")}</span>
+          <span style={{ textAlign: "right" }}>{t("livestock.emDias", "Em {{DIAS_HORIZONTE}} dias", { DIAS_HORIZONTE })}</span>
         </div>
         {resumo.categorias.length === 0 ? (
-          <div style={{ padding: "8px 0", fontSize: 11, color: COR.meta }}>Nenhum animal no mapa.</div>
+          <div style={{ padding: "8px 0", fontSize: 11, color: COR.meta }}>{t("livestock.nenhumAnimalNoMapa", "Nenhum animal no mapa.")}</div>
         ) : null}
         {resumo.categorias.map((c) => (
           <div
@@ -228,13 +229,13 @@ function AbaRebanho({ resumo }) {
       {Array.isArray(resumo.lotes) && resumo.lotes.some((l) => Boolean(l.id)) ? (
         <CartaoDl gap={0} padding="4px 10px">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0 4px" }}>
-            <PilulaTitulo>{`Por lote · ${resumo.lotes.length}`}</PilulaTitulo>
+            <PilulaTitulo>{t("livestock.porLote", "Por lote · {{nLotes}}", { nLotes: resumo.lotes.length })}</PilulaTitulo>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: colunas, gap: 8, padding: "4px 0", ...EYEBROW }}>
-            <span>Lote</span>
-            <span style={{ textAlign: "right" }}>Cabeças</span>
-            <span style={{ textAlign: "right" }}>Peso hoje</span>
-            <span style={{ textAlign: "right" }}>{`Em ${DIAS_HORIZONTE} dias`}</span>
+            <span>{t("livestock.lote", "Lote")}</span>
+            <span style={{ textAlign: "right" }}>{t("livestock.cabecas", "Cabeças")}</span>
+            <span style={{ textAlign: "right" }}>{t("livestock.pesoHoje", "Peso hoje")}</span>
+            <span style={{ textAlign: "right" }}>{t("livestock.emDias", "Em {{DIAS_HORIZONTE}} dias", { DIAS_HORIZONTE })}</span>
           </div>
           {resumo.lotes.map((l) => (
             <div
@@ -266,11 +267,11 @@ function AbaPastos({ resumo }) {
   return (
     <CartaoDl gap={0} padding="4px 10px">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0 4px" }}>
-        <PilulaTitulo>{`Pastos · ${resumo.pastos.length}`}</PilulaTitulo>
-        <span style={{ fontSize: "var(--ds-t-mini)", fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{`Lotação em UA/ha · ${TEXTO_UA}`}</span>
+        <PilulaTitulo>{t("livestock.pastos2", "Pastos · {{nPastos}}", { nPastos: resumo.pastos.length })}</PilulaTitulo>
+        <span style={{ fontSize: "var(--ds-t-mini)", fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{t("livestock.lotacaoEmUaHa", "Lotação em UA/ha · {{TEXTO_UA}}", { TEXTO_UA })}</span>
       </div>
       {resumo.pastos.length === 0 ? (
-        <div style={{ padding: "8px 0", fontSize: 11, color: COR.meta }}>Nenhum animal no mapa.</div>
+        <div style={{ padding: "8px 0", fontSize: 11, color: COR.meta }}>{t("livestock.nenhumAnimalNoMapa", "Nenhum animal no mapa.")}</div>
       ) : null}
       {resumo.pastos.map((p) => (
         <div
@@ -283,7 +284,7 @@ function AbaPastos({ resumo }) {
           <span style={{ minWidth: 0 }}>
             <span style={{ ...umaLinha, fontSize: 11, fontWeight: 700, lineHeight: 1.25, color: COR.titulo }}>{p.nome}</span>
             <span style={{ ...umaLinha, fontSize: "var(--ds-t-mini)", fontWeight: 600, lineHeight: 1.3, color: COR.meta }}>
-              {`${num(p.cabecas)} cab · peso ${num(p.pesoHoje)} kg${p.fazenda ? ` · ${p.fazenda}` : ""}`}
+              {t("livestock.cabPesoKg", "{{cabecas}} cab · peso {{pesoHoje}} kg{{valor}}", { cabecas: num(p.cabecas), pesoHoje: num(p.pesoHoje), valor: p.fazenda ? ` · ${p.fazenda}` : "" })}
             </span>
           </span>
           <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>

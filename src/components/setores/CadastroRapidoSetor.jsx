@@ -5,6 +5,7 @@ import FormularioSetor, { FORMULARIO_SETOR_ID } from "@/components/setores/Formu
 import { criarSetor } from "@/services/setorService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 /**
  * "Novo setor" aberto pelo + do campo Setor (ex.: formulário do Lote).
@@ -24,18 +25,18 @@ export default function CadastroRapidoSetor({ open, onClose, empresaId, nomeInic
         queryClient.invalidateQueries({ queryKey: ["setores-por-area"] }),
         queryClient.invalidateQueries({ queryKey: ["areas-por-setor"] }),
       ]);
-      notifySuccess("Sucesso", "Setor cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("maps.setorCadastrado", "Setor cadastrado"));
       onCreated(criado);
       onClose();
     } catch (err) {
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o setor."));
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.naoFoiPossivelSalvarOSetor", "Não foi possível salvar o setor.")));
     } finally {
       setSalvando(false);
     }
   };
 
   return (
-    <CadastroRapidoSheet open={open} onClose={onClose} title="Novo setor" formId={FORMULARIO_SETOR_ID} saving={salvando}>
+    <CadastroRapidoSheet open={open} onClose={onClose} title={t("maps.novoSetor", "Novo setor")} formId={FORMULARIO_SETOR_ID} saving={salvando}>
       {open ? (
         <FormularioSetor
           variant="embedded"

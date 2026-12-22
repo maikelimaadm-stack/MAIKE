@@ -10,6 +10,7 @@ import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { travarRolagemNumSentido } from "@/lib/nativo/rolagemNumSentido";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { useCelular } from "@/components/common/MobileSheet";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const MoreHorizontal = ICONE_DA_ACAO.maisOpcoes.web;
@@ -117,7 +118,7 @@ export default function Base1Grid({
   filteredKeys,
   autoFitKeys,
   rowKey,
-  emptyText = "Nenhum registro encontrado",
+  emptyText = t("common.nenhumRegistroEncontrado", "Nenhum registro encontrado"),
   scrollToId = null,
   footer,
   referenceHeaders = false,
@@ -125,7 +126,7 @@ export default function Base1Grid({
   selecaoSticky = true,
   colunaSelecao = true,
   renderAcoesDaLinha = undefined,
-  rotuloAcoesDaLinha = "Ações",
+  rotuloAcoesDaLinha = t("common.acoes", "Ações"),
   renderDetalheDaLinha = undefined,
 }) {
   const portalSkin = usePortalComprasSkin();
@@ -358,11 +359,11 @@ export default function Base1Grid({
           >
             {comAcoes ? (
               <div className="b1-selacoes">
-                <MgCheck aria-label="Selecionar linha" boxStyle={CAIXA_DA_GRADE} checked={on} onChange={() => onToggle(id)} />
+                <MgCheck aria-label={t("common.selecionarLinha", "Selecionar linha")} boxStyle={CAIXA_DA_GRADE} checked={on} onChange={() => onToggle(id)} />
                 {renderAcoesDaLinha(r)}
               </div>
             ) : (
-              <MgCheck aria-label="Selecionar linha" boxStyle={CAIXA_DA_GRADE} checked={on} onChange={() => onToggle(id)} />
+              <MgCheck aria-label={t("common.selecionarLinha", "Selecionar linha")} boxStyle={CAIXA_DA_GRADE} checked={on} onChange={() => onToggle(id)} />
             )}
           </td>
         ) : null}
@@ -409,7 +410,7 @@ export default function Base1Grid({
                 {comAcoes ? (
                   <div className="b1-selacoes">
                     <MgCheck
-                      aria-label="Selecionar todos"
+                      aria-label={t("common.selecionarTodos", "Selecionar todos")}
                       boxStyle={CAIXA_DA_GRADE}
                       checked={allOn}
                       indeterminate={someOn}
@@ -419,7 +420,7 @@ export default function Base1Grid({
                   </div>
                 ) : (
                   <MgCheck
-                    aria-label="Selecionar todos"
+                    aria-label={t("common.selecionarTodos", "Selecionar todos")}
                     boxStyle={CAIXA_DA_GRADE}
                     checked={allOn}
                     indeterminate={someOn}
@@ -435,22 +436,22 @@ export default function Base1Grid({
               const filterOn = Boolean(filteredKeys?.has(c.key));
               const temIcones = filterOn || fitOn || isAnchor;
               const rotuloFreeze = isAnchor
-                ? "Descongelar colunas"
+                ? t("common.descongelarColunas", "Descongelar colunas")
                 : isFrozen
-                  ? "Congelar até esta coluna"
-                  : "Congelar coluna";
+                  ? t("common.congelarAteEstaColuna", "Congelar até esta coluna")
+                  : t("common.congelarColuna", "Congelar coluna");
               const itens = [
                 ...(onFilter
-                  ? [{ key: "filter", label: abrirFiltroDireto ? "Filtrar" : "Abrir filtro avançado", icon: <Filter className="h-4 w-4" /> }]
+                  ? [{ key: "filter", label: abrirFiltroDireto ? t("common.filtrar", "Filtrar") : t("common.abrirFiltroAvancado", "Abrir filtro avançado"), icon: <Filter className="h-4 w-4" /> }]
                   : []),
                 ...(onFilter && filterOn && onClearFilter
-                  ? [{ key: "clear-filter", label: "Limpar filtro", icon: <FilterX className="h-4 w-4" /> }]
+                  ? [{ key: "clear-filter", label: t("common.limparFiltro", "Limpar filtro"), icon: <FilterX className="h-4 w-4" /> }]
                   : []),
                 ...(onAutoFit
                   ? [
                       {
                         key: "fit",
-                        label: fitOn ? "Desativar auto ajustar" : "Auto ajustar coluna",
+                        label: fitOn ? t("common.desativarAutoAjustar", "Desativar auto ajustar") : t("common.autoAjustarColuna", "Auto ajustar coluna"),
                         icon: <Scaling className="h-4 w-4" />,
                       },
                     ]
@@ -465,7 +466,7 @@ export default function Base1Grid({
                     ]
                   : []),
                 ...(onHide && columns.length > 1
-                  ? [{ key: "hide", label: "Ocultar coluna", icon: <EyeOff className="h-4 w-4" /> }]
+                  ? [{ key: "hide", label: t("common.ocultarColuna", "Ocultar coluna"), icon: <EyeOff className="h-4 w-4" /> }]
                   : []),
               ].filter((it) => !abrirFiltroDireto || it.key === "filter" || it.key === "clear-filter");
               /** @type {import("@/lib/nativo/topoNativoIos").ItemDeMenu[]} */
@@ -522,8 +523,8 @@ export default function Base1Grid({
                           <button
                             type="button"
                             className="th-estado-btn is-filter"
-                            title="Limpar filtro desta coluna"
-                            aria-label={`Limpar filtro de ${c.label}`}
+                            title={t("common.limparFiltroDestaColuna", "Limpar filtro desta coluna")}
+                            aria-label={t("common.limparFiltroDe", "Limpar filtro de {{label}}", { label: c.label })}
                             onClick={(e) => {
                               e.stopPropagation();
                               onClearFilter?.(c.key);
@@ -536,8 +537,8 @@ export default function Base1Grid({
                           <button
                             type="button"
                             className="th-estado-btn"
-                            title="Desativar auto ajustar"
-                            aria-label={`Desativar auto ajustar de ${c.label}`}
+                            title={t("common.desativarAutoAjustar", "Desativar auto ajustar")}
+                            aria-label={t("common.desativarAutoAjustarDe", "Desativar auto ajustar de {{label}}", { label: c.label })}
                             onClick={(e) => {
                               e.stopPropagation();
                               onAutoFit?.(c.key);
@@ -550,8 +551,8 @@ export default function Base1Grid({
                           <button
                             type="button"
                             className="th-estado-btn"
-                            title="Descongelar colunas"
-                            aria-label="Descongelar colunas"
+                            title={t("common.descongelarColunas", "Descongelar colunas")}
+                            aria-label={t("common.descongelarColunas", "Descongelar colunas")}
                             onClick={(e) => {
                               e.stopPropagation();
                               onFreeze?.(0);
@@ -571,7 +572,7 @@ export default function Base1Grid({
                           aoEscolher: (id) => escolherNoMenu(id, c, i, fitOn, isAnchor),
                           iconeDe: (id) => itens.find((it) => it.key === id)?.icon ?? null,
                         }}
-                        rotulo={abrirFiltroDireto ? `Abrir filtro da coluna ${c.label}` : `Abrir menu da coluna ${c.label}`}
+                        rotulo={abrirFiltroDireto ? t("common.abrirFiltroDaColuna", "Abrir filtro da coluna {{label}}", { label: c.label }) : t("common.abrirMenuDaColuna", "Abrir menu da coluna {{label}}", { label: c.label })}
                         titulo={c.label}
                         alinhar="start"
                         className={cn("th-menu", filterOn && "is-on")}
@@ -583,8 +584,8 @@ export default function Base1Grid({
                   </div>
                   <span
                     role="separator"
-                    aria-label={`Redimensionar ${c.label}`}
-                    title="Arraste para redimensionar · duplo clique para ajustar à largura"
+                    aria-label={t("common.redimensionar", "Redimensionar {{label}}", { label: c.label })}
+                    title={t("common.arrasteParaRedimensionarDuploCliqueParaAjustar", "Arraste para redimensionar · duplo clique para ajustar à largura")}
                     onMouseDown={(e) => startResize(e, c)}
                     onDoubleClick={(e) => {
                       e.preventDefault();
@@ -602,7 +603,7 @@ export default function Base1Grid({
           {loading && rows.length === 0 ? (
             <tr>
               <td colSpan={Math.max(1, colSpanVazio)} className="!h-24">
-                <div className="mg-empty-state" role="status" aria-live="polite">Carregando…</div>
+                <div className="mg-empty-state" role="status" aria-live="polite">{t("common.carregando", "Carregando…")}</div>
               </td>
             </tr>
           ) : null}

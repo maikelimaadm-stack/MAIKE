@@ -9,6 +9,7 @@ import {
   deveFecharFiltroPorFora,
   haCamadaAninhadaDoFiltroAberta,
 } from "./cadastroColunaFiltroCamada";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
@@ -154,7 +155,7 @@ export default function CadastroColunaFiltro({
       <MobileSheet
         open
         onClose={() => fechar.current()}
-        label={`Filtrar coluna ${rotulo}`}
+        label={t("common.filtrarColuna", "Filtrar coluna {{rotulo}}", { rotulo })}
         title={rotulo}
         aside={contaDaFolha}
         className="mk-base1-sheet"
@@ -163,7 +164,7 @@ export default function CadastroColunaFiltro({
         headerStart={
           atual ? (
             <button type="button" className="mk-sheet__limpar" onClick={() => onAplicar(null)}>
-              Limpar
+              {t("common.limpar", "Limpar")}
             </button>
           ) : null
         }
@@ -171,8 +172,8 @@ export default function CadastroColunaFiltro({
           <button
             type="button"
             className="mk-sheet__new mk-btn-ok"
-            aria-label="Aplicar"
-            title="Aplicar"
+            aria-label={t("common.aplicar", "Aplicar")}
+            title={t("common.aplicar", "Aplicar")}
             onClick={() => controleDaFolha.current?.aplicar()}
           >
             <Check aria-hidden />
@@ -189,7 +190,7 @@ export default function CadastroColunaFiltro({
       ref={janela}
       className="mk-sel-pop b1-lista-pop b1-fr-pop b1-col-pop"
       role="dialog"
-      aria-label={`Filtrar coluna ${rotulo}`}
+      aria-label={t("common.filtrarColuna", "Filtrar coluna {{rotulo}}", { rotulo })}
       style={pos}
     >
       {corpo(false)}

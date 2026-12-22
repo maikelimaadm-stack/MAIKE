@@ -11,9 +11,10 @@ import { render, screen, within, fireEvent, act, cleanup } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import React from 'react';
+import { semTraducao } from './helpers/semTraducao';
 
 const codigo = (rel) =>
-  readFileSync(rel, 'utf8')
+  semTraducao(readFileSync(rel, 'utf8'))
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
@@ -97,7 +98,7 @@ describe('MSH — barra inferior e cabeçalho', () => {
 
   it('MSH7 — voltar: registro → lista, tela → telas do módulo dela', () => {
     const fonte = layout();
-    expect(fonte).toMatch(/label: 'Voltar para a lista'/);
+    expect(fonte).toMatch(/label: ["']Voltar para a lista["']/);
     expect(fonte).toMatch(/abrirModulos\(moduloDaPagina\)/);
   });
 });
@@ -109,7 +110,7 @@ describe('MSH — chrome Base1', () => {
     const fonte = chrome();
     for (const nome of ['Editar', 'Duplicar']) expect(fonte).toContain(`aria-label="${nome}"`);
     expect(fonte).toMatch(/aria-label=\{createLabel\}/);
-    expect(fonte).toMatch(/Excluir \(\$\{selectedCount\}\)/);
+    expect(fonte).toMatch(/Excluir \(\{\{selectedCount\}\}\)/);
     // nenhum texto solto dentro dos botões de ação
     expect(fonte).not.toMatch(/<\/svg>\s*Editar|aria-hidden \/>\s*\n\s*Editar\s*\n/);
   });

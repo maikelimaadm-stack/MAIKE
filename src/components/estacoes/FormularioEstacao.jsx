@@ -8,6 +8,7 @@ import { CampoDia } from "@/components/financeiroGestao/CamposLancamento";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { ehDiaValido } from "@/lib/diaCivil";
 import { TIPOS_ESTACAO, rotuloTipoEstacao } from "@/services/estacaoCadastroService";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_ESTACAO_ID = "formulario-estacao-base1";
 
@@ -92,7 +93,7 @@ export default function FormularioEstacao({
   };
 
   /** @param {string} campo */
-  const erroDe = (campo) => (invalidFields.includes(campo) ? "Obrigatório" : undefined);
+  const erroDe = (campo) => (invalidFields.includes(campo) ? t("inventory.obrigatorio", "Obrigatório") : undefined);
 
   /** @param {React.FormEvent<HTMLFormElement>} e */
   const handleSubmit = (e) => {
@@ -105,19 +106,19 @@ export default function FormularioEstacao({
     if (!ehDiaValido(formData.data_fim)) missing.push("data_fim");
     if (missing.length) {
       setInvalidFields(missing);
-      notifyWarning("Atenção", "Preencha os campos obrigatórios: Nome, Situação do capim, Data de início e Data de fim.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatoriosNomeSituacaoDo", "Preencha os campos obrigatórios: Nome, Situação do capim, Data de início e Data de fim."));
       return;
     }
     const anosForaDaFaixa = ["data_inicio", "data_fim"].filter((campo) => anoForaDaFaixa(formData[campo]));
     if (anosForaDaFaixa.length) {
       setInvalidFields(anosForaDaFaixa);
-      notifyWarning("Atenção", `As datas precisam estar entre os anos ${ANO_MINIMO} e ${ANO_MAXIMO}.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.asDatasPrecisamEstarEntreOsAnos", "As datas precisam estar entre os anos {{ANO_MINIMO}} e {{ANO_MAXIMO}}.", { ANO_MINIMO, ANO_MAXIMO }));
       return;
     }
     // Texto AAAA-MM-DD compara na ordem do calendário.
     if (formData.data_fim < formData.data_inicio) {
       setInvalidFields(["data_fim"]);
-      notifyWarning("Atenção", "A data de fim não pode ser anterior à data de início.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.aDataDeFimNaoPodeSer", "A data de fim não pode ser anterior à data de início."));
       return;
     }
     const observacoes = String(formData.observacoes || "").trim().toUpperCase();
@@ -141,7 +142,7 @@ export default function FormularioEstacao({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={6}
         hasValue={Boolean(formData.nome?.trim())}
@@ -153,7 +154,7 @@ export default function FormularioEstacao({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Ex.: Verde 08/12/2026"
+          placeholder={t("inventory.exVerde08122026", "Ex.: Verde 08/12/2026")}
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -161,7 +162,7 @@ export default function FormularioEstacao({
       </B1Field>
 
       <B1Field
-        label="Situação do capim"
+        label={t("common.situacaoDoCapim", "Situação do capim")}
         required
         span={6}
         hasValue={Boolean(formData.tipo)}
@@ -178,9 +179,9 @@ export default function FormularioEstacao({
               handleChange("tipo", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
-            aria-label="Situação do capim"
+            aria-label={t("common.situacaoDoCapim", "Situação do capim")}
           >
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {TIPOS_ESTACAO.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -191,7 +192,7 @@ export default function FormularioEstacao({
       </B1Field>
 
       <CampoDia
-        label="Data de início"
+        label={t("inventory.dataDeInicio", "Data de início")}
         required
         span={4}
         value={formData.data_inicio}
@@ -203,7 +204,7 @@ export default function FormularioEstacao({
       />
 
       <CampoDia
-        label="Data de fim"
+        label={t("inventory.dataDeFim", "Data de fim")}
         required
         span={4}
         value={formData.data_fim}
@@ -215,16 +216,16 @@ export default function FormularioEstacao({
       />
 
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={4}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (/** @type {boolean} */ v) => handleChange("ativo", v)}
         disabled={readOnly || isSubmitting}
-        ariaLabel="Estação ativa"
+        ariaLabel={t("inventory.estacaoAtiva", "Estação ativa")}
       />
 
       <B1Field
-        label="Observações"
+        label={t("common.observacoes", "Observações")}
         span={12}
         hasValue={Boolean(formData.observacoes?.trim())}
         locked={readOnly}
@@ -233,7 +234,7 @@ export default function FormularioEstacao({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="Observações da estação"
+          placeholder={t("inventory.observacoesDaEstacao", "Observações da estação")}
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
@@ -245,7 +246,7 @@ export default function FormularioEstacao({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -254,7 +255,7 @@ export default function FormularioEstacao({
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Estação" : "Nova Estação"}>
+    <CadastroFormShell embedded={embedded} title={isEditing ? t("inventory.editarEstacao", "Editar Estação") : t("inventory.novaEstacao", "Nova Estação")}>
       {formBody}
     </CadastroFormShell>
   );

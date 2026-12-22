@@ -10,13 +10,15 @@ import { Cartao, LinhaCategoria, Nota } from "@/components/lotes/LancLotePadrao"
 import SimNao from "@/components/common/SimNao";
 import {
   NOME_LOTE_MAX,
-  SEM_LOTE_ROTULO,
+  rotuloSemLote,
   calcularPreviaLoteOperacional,
   categoriasDoLoteNoEscopo,
   loteDaPosicao,
 } from "@/domain/rebanho/loteOperacional";
 import { dataOperacional } from "@/domain/lotes/manejoRebanho";
 import { getTodayLocalDate } from "@/components/utils/pecuariaUtils";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 const FL = LancField;
 const Input = /** @type {any} */ (InputBase);
@@ -192,7 +194,7 @@ export default function RenomearLoteForm({
   };
 
   const ehRenomeacaoIntegral = previa.modoExecucao === "renomeacao_integral";
-  const acaoRotulo = loteSelecionado?.semLote ? "Atribuir lote" : "Renomear lote";
+  const acaoRotulo = loteSelecionado?.semLote ? t("livestock.atribuirLote", "Atribuir lote") : t("livestock.renomearLote", "Renomear lote");
   const precisaConfirmarExistente = previa.conflitoLoteExistente && !confirmarExistente;
   const podeEnviar = Boolean(online && previa.valido && !precisaConfirmarExistente && !enviando && (ehRenomeacaoIntegral || data));
 
@@ -200,23 +202,23 @@ export default function RenomearLoteForm({
     e?.preventDefault?.();
     if (enviandoRef.current) return;
     if (!online) {
-      setErro("Sem internet: a alteração de lote exige conexão com o servidor. Nada foi gravado.");
+      setErro(t("livestock.semInternetAAlteracaoDeLoteExige2", "Sem internet: a alteração de lote exige conexão com o servidor. Nada foi gravado."));
       return;
     }
     if (!loteSelecionado) {
-      setErro("Nenhuma posição ativa disponível neste pasto.");
+      setErro(t("livestock.nenhumaPosicaoAtivaDisponivelNestePasto", "Nenhuma posição ativa disponível neste pasto."));
       return;
     }
     if (!previa.valido) {
-      setErro(previa.motivoErro || "Confira os dados informados.");
+      setErro(previa.motivoErro || t("livestock.confiraOsDadosInformados", "Confira os dados informados."));
       return;
     }
     if (previa.conflitoLoteExistente && !confirmarExistente) {
-      setErro(`Já existe o lote "${previa.loteExistente?.nome}". Marque a confirmação para atribuir os animais ao lote existente ou informe outro nome.`);
+      setErro(t("livestock.jaExisteOLoteMarqueAConfirmacao", "Já existe o lote \"{{nome}}\". Marque a confirmação para atribuir os animais ao lote existente ou informe outro nome.", { nome: previa.loteExistente?.nome }));
       return;
     }
     if (!ehRenomeacaoIntegral && !data) {
-      setErro("Informe a data da operação.");
+      setErro(t("livestock.informeADataDaOperacao", "Informe a data da operação."));
       return;
     }
 
@@ -249,7 +251,7 @@ export default function RenomearLoteForm({
     try {
       await onSubmit(corpo);
     } catch (falha) {
-      const msg = /** @type {any} */ (falha)?.mensagemTela || getApiErrorMessage(falha, "Não foi possível registrar a alteração do lote.");
+      const msg = /** @type {any} */ (falha)?.mensagemTela || getApiErrorMessage(falha, t("livestock.naoFoiPossivelRegistrarAAlteracaoDo", "Não foi possível registrar a alteração do lote."));
       setErro(msg);
     } finally {
       enviandoRef.current = false;
@@ -260,9 +262,9 @@ export default function RenomearLoteForm({
   if (!lotesNoContexto.length) {
     return (
       <LancLoteForm onSubmit={(e) => e.preventDefault()}>
-        <Cartao titulo="Lote">
+        <Cartao titulo={t("livestock.lote", "Lote")}>
           <Nota data-testid="renomear-lote-vazio">
-            Não há posições sincronizadas com cabeças neste pasto para alterar o lote.
+            {t("livestock.naoHaPosicoesSincronizadasComCabecasNeste", "Não há posições sincronizadas com cabeças neste pasto para alterar o lote.")}
           </Nota>
         </Cartao>
         <LancLoteRodape onCancelar={onCancel} textoAcao={acaoRotulo} enviando={false} disabled />
@@ -275,14 +277,14 @@ export default function RenomearLoteForm({
       {!online ? (
         <Nota alerta>
           <span data-testid="renomear-lote-aviso-offline">
-            Sem internet: a alteração de lote exige conexão com o servidor para manter saldos e histórico consistentes. Nada será gravado offline.
+            {t("livestock.semInternetAAlteracaoDeLoteExige", "Sem internet: a alteração de lote exige conexão com o servidor para manter saldos e histórico consistentes. Nada será gravado offline.")}
           </span>
         </Nota>
       ) : null}
 
-      <Cartao titulo="Lote" testId="renomear-lote-cartao-origem">
+      <Cartao titulo={t("livestock.lote", "Lote")} testId="renomear-lote-cartao-origem">
         {lotesNoContexto.length > 1 ? (
-          <FL label="Lote atual" required>
+          <FL label={t("livestock.loteAtual", "Lote atual")} required>
             <B1Select
               value={loteSelecionado?.chave ?? SEM_LOTE_VALOR}
               onChange={(e) => {
@@ -293,27 +295,27 @@ export default function RenomearLoteForm({
                 setConfirmarExistente(false);
               }}
               className={LL_CTL}
-              aria-label="Lote atual"
+              aria-label={t("livestock.loteAtual", "Lote atual")}
             >
               {lotesNoContexto.map((l) => (
                 <option key={l.chave} value={l.chave}>
-                  {`${l.nome} · ${l.cabecas} cab`}
+                  {`${l.nome} · ${t("livestock.cabecasCurto", "{{n}} cab", { n: l.cabecas })}`}
                 </option>
               ))}
             </B1Select>
           </FL>
         ) : (
-          <FL label="Lote atual">
+          <FL label={t("livestock.loteAtual", "Lote atual")}>
             <Input
-              value={`${loteSelecionado?.nome ?? SEM_LOTE_ROTULO} (${loteSelecionado?.cabecas ?? 0} cab neste pasto)`}
+              value={t("livestock.loteCabNestePasto", "{{lote}} ({{n}} cab neste pasto)", { lote: loteSelecionado?.nome ?? rotuloSemLote(), n: loteSelecionado?.cabecas ?? 0 })}
               readOnly
               className={LL_CTL}
-              aria-label="Lote atual"
+              aria-label={t("livestock.loteAtual", "Lote atual")}
             />
           </FL>
         )}
 
-        <FL label="Novo nome do lote" required>
+        <FL label={t("livestock.novoNomeDoLote", "Novo nome do lote")} required>
           <Input
             value={novoNome}
             onChange={(e) => {
@@ -323,9 +325,9 @@ export default function RenomearLoteForm({
             }}
             list={datalistId}
             maxLength={NOME_LOTE_MAX}
-            placeholder="Ex.: LOTE 15"
+            placeholder={t("livestock.exLote15", "Ex.: LOTE 15")}
             className={LL_CTL}
-            aria-label="Novo nome do lote"
+            aria-label={t("livestock.novoNomeDoLote", "Novo nome do lote")}
           />
           <datalist id={datalistId}>
             {catalogoLotes
@@ -337,8 +339,8 @@ export default function RenomearLoteForm({
         </FL>
 
         {catalogoLotes.filter((l) => l.id !== loteSelecionado?.id).length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1" aria-label="Lotes existentes na fazenda">
-            <span className="text-[11px] text-[var(--ds-texto-2)]">Lotes da fazenda:</span>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1" aria-label={t("livestock.lotesExistentesNaFazenda", "Lotes existentes na fazenda")}>
+            <span className="text-[11px] text-[var(--ds-texto-2)]">{t("livestock.lotesDaFazenda", "Lotes da fazenda:")}</span>
             {catalogoLotes
               .filter((l) => l.id !== loteSelecionado?.id)
               .slice(0, 6)
@@ -360,12 +362,12 @@ export default function RenomearLoteForm({
         ) : null}
       </Cartao>
 
-      <Cartao titulo="Aplicar em" testId="renomear-lote-cartao-escopo">
+      <Cartao titulo={t("livestock.aplicarEm", "Aplicar em")} testId="renomear-lote-cartao-escopo">
         <LancLoteSegmento
-          rotulo="Aplicar em"
+          rotulo={t("livestock.aplicarEm", "Aplicar em")}
           opcoes={[
-            { value: TODAS, label: "Todas as categorias" },
-            { value: SELECIONADAS, label: "Categorias selecionadas" },
+            { value: TODAS, label: t("livestock.todasAsCategorias", "Todas as categorias") },
+            { value: SELECIONADAS, label: t("livestock.categoriasSelecionadas", "Categorias selecionadas") },
           ]}
           valor={modoCategorias}
           onChange={(v) => {
@@ -376,17 +378,17 @@ export default function RenomearLoteForm({
         />
 
         <Nota data-testid="renomear-lote-escopo">
-          Escopo:{" "}
+          {tn("livestock.escopo", "Escopo:{{valor}}", { valor: " " })}
           <strong>
             {escopoAtual === "fazenda"
-              ? `Toda a fazenda (${previa.areasAfetadas.length} pastos)`
-              : `Pasto ${areaNome || "atual"}`}
+              ? t("livestock.todaAFazendaPastos", "Toda a fazenda ({{nAreasAfetadas}} pastos)", { nAreasAfetadas: previa.areasAfetadas.length })
+              : t("livestock.pasto2", "Pasto {{areaNome}}", { areaNome: areaNome || t("livestock.atual", "atual") })}
           </strong>{" "}
-          · Somente animais de <strong>{loteSelecionado?.nome ?? SEM_LOTE_ROTULO}</strong>.
+          {t("livestock.somenteAnimaisDe", "· Somente animais de")} <strong>{loteSelecionado?.nome ?? rotuloSemLote()}</strong>.
         </Nota>
 
         {modoCategorias === SELECIONADAS ? (
-          <div className="space-y-1.5" role="group" aria-label="Categorias selecionadas">
+          <div className="space-y-1.5" role="group" aria-label={t("livestock.categoriasSelecionadas", "Categorias selecionadas")}>
             {/* D-PROD-494: a lista de marcar vários usa a linha de categoria dos lançamentos de lote (LinhaCategoria). */}
             {categoriasDisponiveis.map((cat) => (
               <LinhaCategoria
@@ -409,10 +411,9 @@ export default function RenomearLoteForm({
         {outrosPastosCount > 0 && loteSelecionado?.id ? (
           <div className="rounded-lg border border-[var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-2.5 text-xs text-[var(--ds-texto)]">
             <p className="mb-1.5">
-              <strong>{loteSelecionado.nome}</strong> também possui{" "}
-              <strong>{cabecasEmOutrosPastos} cab</strong> em outros{" "}
-              <strong>{outrosPastosCount}</strong> {outrosPastosCount === 1 ? "pasto" : "pastos"} da fazenda.
-              Por padrão, somente o pasto atual é alterado.
+              <strong>{loteSelecionado.nome}</strong> {tn("livestock.tambemPossui", "também possui{{valor}}", { valor: " " })}
+              <strong>{cabecasEmOutrosPastos} cab</strong> {tn("livestock.emOutros", "em outros{{valor}}", { valor: " " })}
+              <strong>{outrosPastosCount}</strong> {tn("livestock.pastosDaFazendaPorPadraoSomenteO", { one: "pasto da fazenda. Por padrão, somente o pasto atual é alterado.", other: "pastos da fazenda. Por padrão, somente o pasto atual é alterado." }, { count: outrosPastosCount })}
             </p>
             {modoCategorias === TODAS ? (
               <label className="mk-simnao flex cursor-pointer items-start gap-2">
@@ -422,12 +423,12 @@ export default function RenomearLoteForm({
                     resetarIntencao();
                     setEscopoGlobal(v);
                   }}
-                  ariaLabel="Aplicar em toda a fazenda"
+                  ariaLabel={t("livestock.aplicarEmTodaAFazenda", "Aplicar em toda a fazenda")}
                   className="mt-0.5 accent-[var(--ds-acento)]"
                 />
                 <span>
-                  Aplicar em <strong>toda a fazenda</strong> (renomear todas as{" "}
-                  {previa.totalCabecasOrigemFazenda} cab de {loteSelecionado.nome} em todos os pastos).
+                  {t("livestock.aplicarEm", "Aplicar em")} <strong>{t("livestock.todaAFazenda", "toda a fazenda")}</strong> {tn("livestock.renomearTodasAs", "(renomear todas as{{valor}}", { valor: " " })}
+                  {tn("livestock.cabDeEmTodosOsPastos", "{{totalCabecasOrigemFazenda}} cab de {{nome}} em todos os pastos).", { totalCabecasOrigemFazenda: previa.totalCabecasOrigemFazenda, nome: loteSelecionado.nome })}
                 </span>
               </label>
             ) : null}
@@ -435,7 +436,7 @@ export default function RenomearLoteForm({
         ) : null}
 
         {!ehRenomeacaoIntegral ? (
-          <FL label="Data" required>
+          <FL label={t("livestock.data", "Data")} required>
             <B1DatePicker
               value={data}
               max={getTodayLocalDate()}
@@ -444,12 +445,12 @@ export default function RenomearLoteForm({
                 setData(v);
               }}
               className={LL_CTL}
-              aria-label="Data"
+              aria-label={t("livestock.data", "Data")}
             />
           </FL>
         ) : null}
 
-        <FL label="Observações">
+        <FL label={t("common.observacoes", "Observações")}>
           <Textarea
             value={observacoes}
             onChange={(e) => {
@@ -458,37 +459,36 @@ export default function RenomearLoteForm({
             }}
             rows={2}
             maxLength={4000}
-            placeholder="Opcional"
+            placeholder={t("livestock.opcional", "Opcional")}
             className={LL_CTL}
-            aria-label="Observações"
+            aria-label={t("common.observacoes", "Observações")}
           />
         </FL>
       </Cartao>
 
-      <Cartao titulo="Prévia da alteração" testId="renomear-lote-cartao-previa">
+      <Cartao titulo={t("livestock.previaDaAlteracao", "Prévia da alteração")} testId="renomear-lote-cartao-previa">
         <div className="space-y-1.5 text-xs text-[var(--ds-texto)]" data-testid="renomear-lote-previa">
           <p>
-            <strong>Ação:</strong>{" "}
+            <strong>{t("livestock.acao", "Ação:")}</strong>{" "}
             {previa.modoExecucao === "renomeacao_integral"
-              ? `Renomeação integral de "${loteSelecionado?.nome}" para "${previa.nomeNormalizado || "—"}" (mantém a identidade interna estável, sem mover cabeças).`
+              ? t("livestock.renomeacaoIntegralDeParaMantemAIdentidade", "Renomeação integral de \"{{nome}}\" para \"{{nomeNormalizado}}\" (mantém a identidade interna estável, sem mover cabeças).", { nome: loteSelecionado?.nome, nomeNormalizado: previa.nomeNormalizado || "—" })
               : previa.modoExecucao === "atribuicao"
-                ? `Atribuição de ${previa.totalCabecas} cab (${SEM_LOTE_ROTULO}) ao novo lote "${previa.nomeNormalizado || "—"}".`
+                ? t("livestock.atribuicaoDeCabAoNovoLote", "Atribuição de {{totalCabecas}} cab ({{SEM_LOTE_ROTULO}}) ao novo lote \"{{nomeNormalizado}}\".", { totalCabecas: previa.totalCabecas, SEM_LOTE_ROTULO: rotuloSemLote(), nomeNormalizado: previa.nomeNormalizado || "—" })
                 : previa.modoExecucao === "atribuicao_lote_existente"
-                  ? `Atribuição de ${previa.totalCabecas} cab ao lote existente "${previa.loteExistente?.nome || previa.nomeNormalizado || "—"}" (preserva categorias, identificadores e origens).`
-                  : `Reatribuição de ${previa.totalCabecas} cab de "${loteSelecionado?.nome}" para "${previa.nomeNormalizado || "—"}" (${loteSelecionado?.nome} mantém ${previa.restantesNaOrigem} cab).`}
+                  ? t("livestock.atribuicaoDeCabAoLoteExistentePreserva", "Atribuição de {{totalCabecas}} cab ao lote existente \"{{nome}}\" (preserva categorias, identificadores e origens).", { totalCabecas: previa.totalCabecas, nome: previa.loteExistente?.nome || previa.nomeNormalizado || "—" })
+                  : t("livestock.reatribuicaoDeCabDeParaMantemCab", "Reatribuição de {{totalCabecas}} cab de \"{{nome}}\" para \"{{nomeNormalizado}}\" ({{nome}} mantém {{restantesNaOrigem}} cab).", { totalCabecas: previa.totalCabecas, nome: loteSelecionado?.nome, nomeNormalizado: previa.nomeNormalizado || "—", restantesNaOrigem: previa.restantesNaOrigem })}
           </p>
           <p>
-            <strong>Afetados:</strong> {previa.totalCabecas} cab ·{" "}
-            {previa.categoriasAfetadas.length ? previa.categoriasAfetadas.join(", ") : "nenhuma categoria"}
+            <strong>{t("livestock.afetados", "Afetados:")}</strong> {t("livestock.cabecasCurto", "{{n}} cab", { n: previa.totalCabecas })} ·{" "}
+            {previa.categoriasAfetadas.length ? previa.categoriasAfetadas.map((c) => mostrarGravado(c, "categoria")).join(", ") : t("livestock.nenhumaCategoria", "nenhuma categoria")}
           </p>
         </div>
 
         {previa.conflitoLoteExistente && previa.loteExistente ? (
           <div className="mt-2 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100" data-testid="renomear-lote-conflito">
             <p>
-              Já existe o lote <strong>{previa.loteExistente.nome}</strong> nesta fazenda
-              {typeof previa.loteExistente.cabecas_ativas === "number" ? ` (${previa.loteExistente.cabecas_ativas} cab ativas)` : ""}.
-              Não há fusão silenciosa: confirme abaixo se deseja atribuir estes animais ao lote existente ou escolha outro nome.
+              {t("livestock.jaExisteOLote", "Já existe o lote")} <strong>{previa.loteExistente.nome}</strong> {t("livestock.nestaFazenda", "nesta fazenda")}
+              {typeof previa.loteExistente.cabecas_ativas === "number" ? tn("livestock.cabAtivasNaoHaFusaoSilenciosaConfirme", " ({{cabecas_ativas}} cab ativas). Não há fusão silenciosa: confirme abaixo se deseja atribuir estes animais ao lote existente ou escolha outro nome.", { cabecas_ativas: previa.loteExistente.cabecas_ativas }) : t("livestock.naoHaFusaoSilenciosaConfirmeAbaixoSe", ". Não há fusão silenciosa: confirme abaixo se deseja atribuir estes animais ao lote existente ou escolha outro nome.")}
             </p>
             <label className="mk-simnao flex cursor-pointer items-start gap-2 font-medium">
               <SimNao
@@ -497,10 +497,10 @@ export default function RenomearLoteForm({
                   resetarIntencao();
                   setConfirmarExistente(v);
                 }}
-                ariaLabel="Confirmar atribuição ao lote existente"
+                ariaLabel={t("livestock.confirmarAtribuicaoAoLoteExistente", "Confirmar atribuição ao lote existente")}
                 className="mt-0.5 accent-[var(--ds-acento)]"
               />
-              <span>Confirmo atribuir estes animais ao lote existente {previa.loteExistente.nome}.</span>
+              <span>{tn("livestock.confirmoAtribuirEstesAnimaisAoLoteExistente", "Confirmo atribuir estes animais ao lote existente {{nome}}.", { nome: previa.loteExistente.nome })}</span>
             </label>
           </div>
         ) : null}
@@ -516,7 +516,7 @@ export default function RenomearLoteForm({
         onCancelar={onCancel}
         cancelarDesabilitado={enviando}
         textoAcao={acaoRotulo}
-        textoEnviando="Registrando..."
+        textoEnviando={t("livestock.registrando2", "Registrando...")}
         enviando={enviando}
         disabled={!podeEnviar}
       />

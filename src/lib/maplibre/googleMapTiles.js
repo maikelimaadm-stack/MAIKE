@@ -17,6 +17,7 @@
  * - Atribuição: "Google Maps" + `copyright` do endpoint de viewport.
  */
 import { getGoogleMapsApiKey } from "@/config/runtimeConfig";
+import { t } from "@/lib/i18n";
 
 export const MAP_TILES_ORIGIN = "https://tile.googleapis.com";
 export const SAT_SOURCE_ID = "maike-basemap-satelite";
@@ -79,16 +80,16 @@ export function mapTilesConfigurado() {
  * @returns {{ codigo: string, mensagem: string }}
  */
 export function classificarFalhaMapTiles(status) {
-  if (status === 400) return { codigo: "MAP_TILES_BAD_REQUEST", mensagem: "Satélite indisponível: requisição recusada pelo provedor (400)." };
+  if (status === 400) return { codigo: "MAP_TILES_BAD_REQUEST", mensagem: t("maps.sateliteIndisponivelRequisicaoRecusadaPeloProvedor400", "Satélite indisponível: requisição recusada pelo provedor (400).") };
   if (status === 401 || status === 403)
     return {
       codigo: "MAP_TILES_FORBIDDEN",
       mensagem:
-        "Satélite indisponível: a chave não tem acesso à Map Tiles API (habilite a API e confira as restrições da chave).",
+        t("maps.sateliteIndisponivelAChaveNaoTemAcesso", "Satélite indisponível: a chave não tem acesso à Map Tiles API (habilite a API e confira as restrições da chave)."),
     };
-  if (status === 429) return { codigo: "MAP_TILES_QUOTA", mensagem: "Satélite indisponível: cota do provedor excedida (429). Tente mais tarde." };
-  if (status != null && status >= 500) return { codigo: "MAP_TILES_UPSTREAM", mensagem: "Satélite indisponível: falha no provedor de imagens." };
-  return { codigo: "MAP_TILES_NETWORK", mensagem: "Satélite indisponível: sem conexão com o provedor de imagens." };
+  if (status === 429) return { codigo: "MAP_TILES_QUOTA", mensagem: t("maps.sateliteIndisponivelCotaDoProvedorExcedida429", "Satélite indisponível: cota do provedor excedida (429). Tente mais tarde.") };
+  if (status != null && status >= 500) return { codigo: "MAP_TILES_UPSTREAM", mensagem: t("maps.sateliteIndisponivelFalhaNoProvedorDeImagens", "Satélite indisponível: falha no provedor de imagens.") };
+  return { codigo: "MAP_TILES_NETWORK", mensagem: t("maps.sateliteIndisponivelSemConexaoComOProvedor", "Satélite indisponível: sem conexão com o provedor de imagens.") };
 }
 
 /**
@@ -111,7 +112,7 @@ export async function obterSessaoMapTiles(opts = {}) {
   const agora = opts.agora || Date.now;
   const key = chaveMapTiles();
   if (!key) {
-    return { ok: false, codigo: "MAP_TILES_SEM_CHAVE", status: null, mensagem: "Satélite não configurado: defina VITE_GOOGLE_MAPS_API_KEY com acesso à Map Tiles API." };
+    return { ok: false, codigo: "MAP_TILES_SEM_CHAVE", status: null, mensagem: t("maps.sateliteNaoConfiguradoDefinaViteGoogleMaps", "Satélite não configurado: defina VITE_GOOGLE_MAPS_API_KEY com acesso à Map Tiles API.") };
   }
   const cacheKey = `${mapType}|${key}`;
   if (!sessoes.has(cacheKey)) {

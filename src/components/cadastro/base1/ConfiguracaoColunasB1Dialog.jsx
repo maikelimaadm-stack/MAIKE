@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
+import { t, tn } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
@@ -36,7 +37,7 @@ const X = ICONE_DA_ACAO.fechar.web;
 export default function ConfiguracaoColunasB1Dialog({
   open,
   onFechar,
-  titulo = "Colunas da tabela",
+  titulo = t("common.colunasDaTabela", "Colunas da tabela"),
   colunas,
   ocultas,
   onAplicar,
@@ -184,10 +185,10 @@ export default function ConfiguracaoColunasB1Dialog({
         onClose={onFechar}
         label={titulo}
         title={titulo}
-        aside={<>{usadas.length} de {todas.length} visíveis<span className="block">{termo ? "Limpe a pesquisa para reordenar" : "Segure a linha e arraste para reordenar"}</span></>}
+        aside={<>{tn("settings.deVisiveis", "{{nUsadas}} de {{nTodas}} visíveis", { nUsadas: usadas.length, nTodas: todas.length })}<span className="block">{termo ? t("settings.limpeAPesquisaParaReordenar", "Limpe a pesquisa para reordenar") : t("settings.segureALinhaEArrasteParaReordenar", "Segure a linha e arraste para reordenar")}</span></>}
         className="mk-colcfg mk-config-sheet"
         headerAction={
-          <button type="button" className="mk-sheet__new" aria-label="Aplicar" title="Aplicar" onClick={salvar}>
+          <button type="button" className="mk-sheet__new" aria-label={t("common.aplicar", "Aplicar")} title={t("common.aplicar", "Aplicar")} onClick={salvar}>
             <Check size={22} aria-hidden />
           </button>
         }
@@ -196,14 +197,14 @@ export default function ConfiguracaoColunasB1Dialog({
           <span className="mk-pill__icon" aria-hidden>
             <Search size={14} />
           </span>
-          <input value={qa} onChange={(e) => setQa(e.target.value)} placeholder="Pesquisar coluna…" aria-label="Pesquisar coluna" />
+          <input value={qa} onChange={(e) => setQa(e.target.value)} placeholder={t("settings.pesquisarColuna2", "Pesquisar coluna…")} aria-label={t("settings.pesquisarColuna", "Pesquisar coluna")} />
           {qa ? (
-            <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setQa("")}>
+            <button type="button" className="mk-pill__clear" data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")} onClick={() => setQa("")}>
               <X size={14} />
             </button>
           ) : null}
         </div>
-        <DragDropContext dragHandleUsageInstructions="Pressione Espaço para levantar a coluna, use as setas para mover e Espaço para soltar. Escape cancela o arraste." onDragEnd={({ source, destination }) => {
+        <DragDropContext dragHandleUsageInstructions={t("settings.pressioneEspacoParaLevantarAColuna", "Pressione Espaço para levantar a coluna, use as setas para mover e Espaço para soltar. Escape cancela o arraste.")} onDragEnd={({ source, destination }) => {
           if (termo || !destination || source.index === destination.index) return;
           setAplicarPadrao(false);
           setDraftOrdem((ordem) => {
@@ -214,15 +215,15 @@ export default function ConfiguracaoColunasB1Dialog({
           });
         }}>
           <Droppable droppableId={dragListId}>
-            {(drop) => <div ref={drop.innerRef} {...drop.droppableProps} className="mgs__lista mk-colcfg__lista" role="list" aria-label="Colunas">
-          {!vistas.length ? <div className="mgs__vazio">Nenhuma coluna encontrada</div> : null}
+            {(drop) => <div ref={drop.innerRef} {...drop.droppableProps} className="mgs__lista mk-colcfg__lista" role="list" aria-label={t("common.colunas", "Colunas")}>
+          {!vistas.length ? <div className="mgs__vazio">{t("settings.nenhumaColunaEncontrada", "Nenhuma coluna encontrada")}</div> : null}
           {vistas.map((c, index) => {
             const visivel = !draftOcultas.has(c.id);
             const travada = visivel && usadas.length <= 1;
             const i = draftOrdem.indexOf(c.id);
             return (
               <Draggable key={c.id} draggableId={c.id} index={index} isDragDisabled={Boolean(termo)}>
-                {(drag, snapshot) => <div ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps} role="listitem" aria-roledescription={termo ? undefined : "Coluna reordenável"} aria-label={termo ? undefined : `Arrastar coluna ${c.label}`} data-no-sheet-drag={termo ? undefined : ""} className={cn("mgs__op mk-colcfg__row", !termo && "is-draggable", snapshot.isDragging && "is-reordering")} data-coluna={c.id}>
+                {(drag, snapshot) => <div ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps} role="listitem" aria-roledescription={termo ? undefined : t("settings.colunaReordenavel", "Coluna reordenável")} aria-label={termo ? undefined : t("settings.arrastarColuna", "Arrastar coluna {{label}}", { label: c.label })} data-no-sheet-drag={termo ? undefined : ""} className={cn("mgs__op mk-colcfg__row", !termo && "is-draggable", snapshot.isDragging && "is-reordering")} data-coluna={c.id}>
                 {!termo ? (
                   <span className="mk-colcfg__drag-handle" aria-hidden="true">
                     <GripVertical size={16} aria-hidden />
@@ -231,12 +232,12 @@ export default function ConfiguracaoColunasB1Dialog({
                 <span className={cn("mk-colcfg__nome", !visivel && "is-off")}>{c.label}</span>
                 {!termo ? (
                   <span className="mk-colcfg__ordem">
-                    <button type="button" aria-label={`Subir ${c.label}`} disabled={i <= 0} onClick={() => subirDescer(c.id, -1)}>
+                    <button type="button" aria-label={t("settings.subir", "Subir {{label}}", { label: c.label })} disabled={i <= 0} onClick={() => subirDescer(c.id, -1)}>
                       <ChevronUp size={18} aria-hidden />
                     </button>
                     <button
                       type="button"
-                      aria-label={`Descer ${c.label}`}
+                      aria-label={t("settings.descer", "Descer {{label}}", { label: c.label })}
                       disabled={i >= draftOrdem.length - 1}
                       onClick={() => subirDescer(c.id, 1)}
                     >
@@ -244,8 +245,8 @@ export default function ConfiguracaoColunasB1Dialog({
                     </button>
                   </span>
                 ) : null}
-                <span title={travada ? "Ao menos uma coluna fica na tabela" : undefined}>
-                  <ToggleSwitch checked={visivel} disabled={travada} ariaLabel={`Mostrar ${c.label}`} onChange={() => alternar(c.id, visivel)} />
+                <span title={travada ? t("settings.aoMenosUmaColunaFicaNaTabela", "Ao menos uma coluna fica na tabela") : undefined}>
+                  <ToggleSwitch checked={visivel} disabled={travada} ariaLabel={t("settings.mostrar", "Mostrar {{label}}", { label: c.label })} onChange={() => alternar(c.id, visivel)} />
                 </span>
               </div>}
               </Draggable>
@@ -256,7 +257,7 @@ export default function ConfiguracaoColunasB1Dialog({
           </Droppable>
         </DragDropContext>
         <button type="button" className="mk-colcfg__restaurar" onClick={restaurarRascunho}>
-          <RotateCcw size={16} aria-hidden /> Restaurar padrão
+          <RotateCcw size={16} aria-hidden /> {t("settings.restaurarPadrao", "Restaurar padrão")}
         </button>
       </MobileSheet>
     );
@@ -294,10 +295,10 @@ export default function ConfiguracaoColunasB1Dialog({
               )}
               title={
                 travada
-                  ? "Ao menos uma coluna fica na tabela"
+                  ? t("settings.aoMenosUmaColunaFicaNaTabela", "Ao menos uma coluna fica na tabela")
                   : on
-                    ? "Clique para selecionar · duplo clique para ocultar · arraste para reordenar"
-                    : "Clique para selecionar · duplo clique para usar · arraste para a tabela"
+                    ? t("settings.cliqueParaSelecionarDuploCliqueParaOcultar", "Clique para selecionar · duplo clique para ocultar · arraste para reordenar")
+                    : t("settings.cliqueParaSelecionarDuploCliqueParaUsar", "Clique para selecionar · duplo clique para usar · arraste para a tabela")
               }
               onDragStart={(e) => {
                 e.dataTransfer.setData("text/plain", c.id);
@@ -352,11 +353,11 @@ export default function ConfiguracaoColunasB1Dialog({
       <input
         value={valor}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Procurar coluna"
+        placeholder={t("settings.procurarColuna", "Procurar coluna")}
         aria-label={rotulo}
       />
       {valor ? (
-        <button type="button" className="xlim" aria-label="Limpar busca" onClick={() => onChange("")}>
+        <button type="button" className="xlim" aria-label={t("common.limparBusca", "Limpar busca")} onClick={() => onChange("")}>
           <X size={12} />
         </button>
       ) : (
@@ -375,8 +376,8 @@ export default function ConfiguracaoColunasB1Dialog({
             <button
               type="button"
               className="tb-btn tb-btn-icon tb-btn-sm"
-              aria-label="Restaurar padrão"
-              title="Restaurar padrão"
+              aria-label={t("settings.restaurarPadrao", "Restaurar padrão")}
+              title={t("settings.restaurarPadrao", "Restaurar padrão")}
               onClick={restaurarRascunho}
             >
               <RotateCcw className="h-4 w-4" />
@@ -384,8 +385,8 @@ export default function ConfiguracaoColunasB1Dialog({
             <button
               type="button"
               className="tb-btn tb-btn-icon tb-btn-sm"
-              aria-label="Fechar"
-              title="Fechar"
+              aria-label={t("common.fechar", "Fechar")}
+              title={t("common.fechar", "Fechar")}
               onClick={onFechar}
             >
               <X className="h-4 w-4" />
@@ -394,22 +395,22 @@ export default function ConfiguracaoColunasB1Dialog({
           <div className="mdl-b">
             <div className="dcol">
               <div className="dbox">
-                {busca(qa, setQa, "Procurar em disponíveis")}
+                {busca(qa, setQa, t("settings.procurarEmDisponiveis", "Procurar em disponíveis"))}
                 <span className="dbox-h">
-                  Disponíveis
+                  {t("settings.disponiveis", "Disponíveis")}
                   <span className="bd t-plain">{livres.length}</span>
                 </span>
-                {lista(livres, false, qa, qa ? "Nenhuma coluna com esse texto." : "Todas as colunas estão na tabela.")}
+                {lista(livres, false, qa, qa ? t("settings.nenhumaColunaComEsseTexto", "Nenhuma coluna com esse texto.") : t("settings.todasAsColunasEstaoNaTabela", "Todas as colunas estão na tabela."))}
               </div>
-              <div className="dmid" aria-label="Mover colunas">
-                <button type="button" className="dmid-btn" title="Usar todas" aria-label="Usar todas" onClick={usarTodas}>
+              <div className="dmid" aria-label={t("settings.moverColunas", "Mover colunas")}>
+                <button type="button" className="dmid-btn" title={t("settings.usarTodas", "Usar todas")} aria-label={t("settings.usarTodas", "Usar todas")} onClick={usarTodas}>
                   <ChevronsRight />
                 </button>
                 <button
                   type="button"
                   className="dmid-btn"
-                  title="Usar coluna selecionada"
-                  aria-label="Usar coluna selecionada"
+                  title={t("settings.usarColunaSelecionada", "Usar coluna selecionada")}
+                  aria-label={t("settings.usarColunaSelecionada", "Usar coluna selecionada")}
                   onClick={usarSel}
                 >
                   <ChevronRight />
@@ -417,8 +418,8 @@ export default function ConfiguracaoColunasB1Dialog({
                 <button
                   type="button"
                   className="dmid-btn"
-                  title="Remover coluna selecionada"
-                  aria-label="Remover coluna selecionada"
+                  title={t("settings.removerColunaSelecionada", "Remover coluna selecionada")}
+                  aria-label={t("settings.removerColunaSelecionada", "Remover coluna selecionada")}
                   onClick={removerSel}
                 >
                   <ChevronLeft />
@@ -426,20 +427,20 @@ export default function ConfiguracaoColunasB1Dialog({
                 <button
                   type="button"
                   className="dmid-btn"
-                  title="Remover todas (mantém a primeira)"
-                  aria-label="Remover todas (mantém a primeira)"
+                  title={t("settings.removerTodasMantemAPrimeira", "Remover todas (mantém a primeira)")}
+                  aria-label={t("settings.removerTodasMantemAPrimeira", "Remover todas (mantém a primeira)")}
                   onClick={removerTodas}
                 >
                   <ChevronsLeft />
                 </button>
               </div>
               <div className="dbox">
-                {busca(qu, setQu, "Procurar na tabela")}
+                {busca(qu, setQu, t("settings.procurarNaTabela", "Procurar na tabela"))}
                 <span className="dbox-h">
-                  Na tabela
+                  {t("settings.naTabela", "Na tabela")}
                   <span className="bd t-positive">{usadas.length}</span>
                 </span>
-                {lista(usadas, true, qu, "Nenhuma coluna com esse texto.")}
+                {lista(usadas, true, qu, t("settings.nenhumaColunaComEsseTexto", "Nenhuma coluna com esse texto."))}
               </div>
             </div>
           </div>
@@ -448,8 +449,8 @@ export default function ConfiguracaoColunasB1Dialog({
             <button
               type="button"
               className="tb-btn tb-btn-icon tb-btn-green"
-              aria-label="Pronto"
-              title="Pronto"
+              aria-label={t("settings.pronto", "Pronto")}
+              title={t("settings.pronto", "Pronto")}
               onClick={salvar}
             >
               <Check className="h-4 w-4" />

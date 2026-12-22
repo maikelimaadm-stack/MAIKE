@@ -1,5 +1,6 @@
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { dataNaTela, dataPorExtenso, diaEMesNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * Animal-dia da linha: cabeças × dias do período; a linha de um ciclo com passagens (D-PROD-440, `passagem_chave`)
@@ -37,7 +38,7 @@ export function calcularResumoHistorico(registros = []) {
   const ultimoLancamento = ordenados[0] || null;
 
   const consumoPorProduto = Object.values(validos.reduce((acc, item) => {
-    const produto = item.produto || "Sem produto";
+    const produto = item.produto || t("livestock.semProduto", "Sem produto");
     if (!acc[produto]) {
       acc[produto] = {
         produto,

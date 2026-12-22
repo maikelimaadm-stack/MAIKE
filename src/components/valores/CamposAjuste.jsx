@@ -2,6 +2,7 @@ import React from "react";
 import CampoEscolhaCurta from "@/components/estoque/CampoEscolhaCurta";
 import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
 import { AJUSTE_EM_PERCENTUAL, AJUSTE_EM_VALOR, LIMITES_DO_PERCENTUAL } from "@/lib/ajusteDigitado";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-721 — um desconto ou um acréscimo: a escolha "em valor ou em percentual" (menu suspenso padrão; nativo no
@@ -14,12 +15,12 @@ export default function CamposAjuste({ rotulo, ajuste, onMudar, locale, limites,
   return (
     <>
       <CampoEscolhaCurta
-        label={`${rotulo} em`}
+        label={t("finance.em2", "{{rotulo}} em", { rotulo })}
         value={percentual ? AJUSTE_EM_PERCENTUAL : AJUSTE_EM_VALOR}
         onChange={(tipo) => (tipo === ajuste?.tipo ? undefined : onMudar({ tipo, texto: "" }))}
         options={[
-          { value: AJUSTE_EM_VALOR, label: "Valor" },
-          { value: AJUSTE_EM_PERCENTUAL, label: "Percentual" },
+          { value: AJUSTE_EM_VALOR, label: t("finance.valor", "Valor") },
+          { value: AJUSTE_EM_PERCENTUAL, label: t("finance.percentual", "Percentual") },
         ]}
         readOnly={readOnly}
         span={span}

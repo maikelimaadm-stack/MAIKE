@@ -23,6 +23,7 @@ import FormularioUnidadeMedida, {
   FORMULARIO_UNIDADE_MEDIDA_ID,
 } from "@/components/unidades-medida/FormularioUnidadeMedida";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
+import { t } from "@/lib/i18n";
 
 const UNIDADES_STORAGE_KEY = "colunas_unidades_medida";
 
@@ -48,17 +49,17 @@ export default function UnidadesMedida() {
     offlineEntity: "UnidadeMedida",
     fetchPage: fetchUnidadesPage,
     duplicateLabelField: "descricao",
-    searchPlaceholder: "Buscar unidades…",
+    searchPlaceholder: t("common.buscarUnidades", "Buscar unidades…"),
     exportFileName: "unidades-medida.csv",
     exportColumns: UNIDADES_COLUNAS,
     getExportFieldValue: getUnidadeFieldValue,
     getRecordTitle: (item) =>
-      item?.id ? item.descricao || item.sigla || "Unidade" : "Nova unidade de medida",
+      item?.id ? item.descricao || item.sigla || t("common.unidade", "Unidade") : t("common.novaUnidadeDeMedida", "Nova unidade de medida"),
     getRecordCode: (item) => (item?.sigla ? String(item.sigla) : undefined),
     getSearchHaystack: (u) => [u.sigla, u.descricao, u.numero_unidade].filter(Boolean).join(" "),
     mapSearchSuggestion: (u) => ({
       id: String(u.id),
-      label: u.descricao || u.sigla || "Unidade",
+      label: u.descricao || u.sigla || t("common.unidade", "Unidade"),
       secondary: u.sigla ? u.sigla : u.numero_unidade ? `Nº ${u.numero_unidade}` : undefined,
     }),
     matchRowId: (u, id) => String(u.id) === String(id),
@@ -91,10 +92,10 @@ export default function UnidadesMedida() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Unidade cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("common.unidadeCadastrada", "Unidade cadastrada"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a unidade.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelSalvarAUnidade", "Não foi possível salvar a unidade."))),
   });
 
   const updateMutation = useMutation({
@@ -110,10 +111,10 @@ export default function UnidadesMedida() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Unidade atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("common.unidadeAtualizada", "Unidade atualizada"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a unidade.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelSalvarAUnidade", "Não foi possível salvar a unidade."))),
   });
 
   const deleteMutation = useMutation({
@@ -130,19 +131,19 @@ export default function UnidadesMedida() {
         controller.recordHelpers.closeForm();
       }
       if (excluidas.length) {
-        notifyExclusoesEmpilhadas(excluidas.length, { singular: "Unidade excluída" });
+        notifyExclusoesEmpilhadas(excluidas.length, { singular: t("common.unidadeExcluida", "Unidade excluída") });
       }
       if (bloqueadas.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueadas.length === 1
-            ? "1 unidade não pôde ser excluída: existem registros vinculados."
-            : `${bloqueadas.length} unidades não puderam ser excluídas: existem registros vinculados.`,
+            ? t("common.n1UnidadeNaoPodeSerExcluidaExistem", "1 unidade não pôde ser excluída: existem registros vinculados.")
+            : t("common.unidadesNaoPuderamSerExcluidasExistemRegistros", "{{nBloqueadas}} unidades não puderam ser excluídas: existem registros vinculados.", { nBloqueadas: bloqueadas.length }),
         );
       }
     },
     onError: (err) =>
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (data) => {
@@ -165,24 +166,24 @@ export default function UnidadesMedida() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as unidades. Verifique sua conexão e tente novamente.",
+        t("common.naoFoiPossivelCarregarAsUnidadesVerifique", "Não foi possível carregar as unidades. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Unidades de medida"
-      searchPlaceholder="Buscar unidades…"
+      workspaceTitle={t("common.unidadesDeMedida", "Unidades de medida")}
+      searchPlaceholder={t("common.buscarUnidades", "Buscar unidades…")}
       formId={FORMULARIO_UNIDADE_MEDIDA_ID}
       columnsForCardsToolbar={UNIDADES_COLUNAS}
       controller={{ ...controller, saving }}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja excluir esta unidade?",
-        descriptionMany: (n) => `Deseja excluir ${n} unidades selecionadas?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("common.desejaExcluirEstaUnidade", "Deseja excluir esta unidade?"),
+        descriptionMany: (n) => t("common.desejaExcluirUnidadesSelecionadas", "Deseja excluir {{n}} unidades selecionadas?", { n }),
       }}
       recordForm={
         <FormularioUnidadeMedida

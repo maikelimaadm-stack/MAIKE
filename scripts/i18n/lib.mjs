@@ -15,7 +15,7 @@ export const DOMINIOS = Object.freeze([
 export const IDIOMAS_TRADUZIDOS = Object.freeze(['en-US', 'es-419']);
 export const PASTA_CATALOGOS = 'src/lib/i18n/catalogos';
 /** Onde `t` mora; o arquivo só é lido se importar daqui. */
-const RE_IMPORTA_T = /import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*["'](?:@\/lib\/i18n|(?:\.\.?\/)+(?:lib\/)?i18n(?:\/index(?:\.js)?)?)["']/;
+const RE_IMPORTA_T = /import\s*\{[^}]*\btn?\b[^}]*\}\s*from\s*["'](?:@\/lib\/i18n|(?:\.\.?\/)+(?:lib\/)?i18n(?:\/(?:index|estado)(?:\.js)?)?|\.\/(?:index|estado)(?:\.js)?)["']/;
 
 /** @param {string} dir @param {string[]} [acc] */
 export function arquivosDeCodigo(dir, acc = []) {
@@ -48,7 +48,7 @@ export function chamadasDoArquivo(codigo, nome) {
   /** @param {ts.Node} no @param {boolean} noTopo */
   const visitar = (no, noTopo) => {
     const dentro = noTopo && !(ts.isFunctionLike(no) || ts.isClassLike(no));
-    if (ts.isCallExpression(no) && ts.isIdentifier(no.expression) && no.expression.text === 't') {
+    if (ts.isCallExpression(no) && ts.isIdentifier(no.expression) && (no.expression.text === 't' || no.expression.text === 'tn')) {
       const linha = arvore.getLineAndCharacterOfPosition(no.getStart()).line + 1;
       const chave = literal(no.arguments[0]);
       const padrao = no.arguments[1];
@@ -98,7 +98,7 @@ export function extrairCatalogo(raiz, declarados = {}) {
   };
   for (const abs of arquivosDeCodigo(join(raiz, 'src'))) {
     const rel = relative(raiz, abs).replaceAll('\\', '/');
-    if (rel.startsWith('src/lib/i18n/')) continue;
+    if (rel.startsWith(`${PASTA_CATALOGOS}/`) || rel === 'src/lib/i18n/index.js') continue;
     const { chamadas, falhas: f } = chamadasDoArquivo(readFileSync(abs, 'utf8'), rel);
     for (const x of f) falhas.push(`${rel}:${x.linha}: ${x.motivo}`);
     for (const c of chamadas) for (const [sufixo, texto] of Object.entries(c.textos)) registrar(c.chave + sufixo, texto, `${rel}:${c.linha}`);

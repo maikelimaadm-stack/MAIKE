@@ -5,51 +5,53 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import campoEngine from "@/services/campoEngine";
 import { ehLoteDerivadoDeManejo, entradaHistoricaDoLote } from "@/domain/lotes/saldoLote";
 import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado, mostrarListaGravada } from "@/lib/i18n/gravados";
 
 /** Nome das cores do identificador (as mesmas do formulário), para a amostra da coluna Cor. */
 const NOMES_DAS_CORES = Object.freeze({
-  "#f8f9fa": "Branco",
-  "#d8dee2": "Cinza claro",
-  "#2c303e": "Preto",
-  "#0d67ad": "Azul escuro",
-  "#61aad9": "Azul celeste",
-  "#efcb19": "Amarelo",
-  "#92ca25": "Verde claro",
-  "#f5a01b": "Laranja",
-  "#966fe1": "Roxo",
+  get "#f8f9fa"() { return t("common.branco", "Branco"); },
+  get "#d8dee2"() { return t("common.cinzaClaro", "Cinza claro"); },
+  get "#2c303e"() { return t("common.preto", "Preto"); },
+  get "#0d67ad"() { return t("common.azulEscuro", "Azul escuro"); },
+  get "#61aad9"() { return t("common.azulCeleste", "Azul celeste"); },
+  get "#efcb19"() { return t("common.amarelo", "Amarelo"); },
+  get "#92ca25"() { return t("common.verdeClaro", "Verde claro"); },
+  get "#f5a01b"() { return t("common.laranja", "Laranja"); },
+  get "#966fe1"() { return t("common.roxo", "Roxo"); },
 });
 
 export const COLUNAS_DISPONIVEIS = [
-  { id: "codigo", label: "Nº da entrada", default: true, sortable: true, align: "left", width: 100 },
+  { id: "codigo", get label() { return t("livestock.nDaEntrada", "Nº da entrada"); }, default: true, sortable: true, align: "left", width: 100 },
   // Etapa 2 (pasto × categoria): ninguém digita nome de lote; a coluna mostra o RÓTULO automático da entrada
   // ("Compra · Faz. Boa Vista · 10/08/2026"). O id "nome" é o do layout salvo.
-  { id: "nome", label: "Entrada", default: true, sortable: true, align: "left", width: 240 },
-  { id: "identificador", label: "Identificador", default: true, sortable: true, align: "left", width: 180 },
-  { id: "sigla", label: "Sigla", default: true, sortable: true, align: "left", width: 90 },
-  { id: "cor", label: "Cor", default: true, sortable: true, align: "left", width: 130, cellKind: /** @type {'cor'} */ ("cor"), statusField: "identificador_cor", corNomes: NOMES_DAS_CORES },
+  { id: "nome", get label() { return t("livestock.entrada", "Entrada"); }, default: true, sortable: true, align: "left", width: 240 },
+  { id: "identificador", get label() { return t("livestock.identificador", "Identificador"); }, default: true, sortable: true, align: "left", width: 180 },
+  { id: "sigla", get label() { return t("livestock.sigla", "Sigla"); }, default: true, sortable: true, align: "left", width: 90 },
+  { id: "cor", get label() { return t("livestock.cor", "Cor"); }, default: true, sortable: true, align: "left", width: 130, cellKind: /** @type {'cor'} */ ("cor"), statusField: "identificador_cor", corNomes: NOMES_DAS_CORES },
   // Cadastro = lançamento da entrada (D-PROD-85): a quantidade lançada, que
   // nenhuma movimentação/saída do mapa altera. O id "cabecas" é o do layout salvo.
-  { id: "cabecas", label: "Qtd. entrada", default: true, sortable: true, align: "right", width: 110, filterKind: /** @type {"num"} */ ("num") },
-  { id: "categoria", label: "Categoria", default: true, sortable: true, align: "left", width: 160 },
+  { id: "cabecas", get label() { return t("livestock.qtdEntrada2", "Qtd. entrada"); }, default: true, sortable: true, align: "right", width: 110, filterKind: /** @type {"num"} */ ("num") },
+  { id: "categoria", get label() { return t("common.categoria", "Categoria"); }, default: true, sortable: true, align: "left", width: 160 },
   // D-PROD-435: "Categoria" já mostra a do cadastro; esta só aparece se a pessoa ligar.
-  { id: "categoria_manejo", label: "Categoria Manejo", default: false, sortable: true, align: "left", width: 180 },
-  { id: "sexo", label: "Sexo", default: true, sortable: true, align: "left", width: 100 },
-  { id: "peso", label: "Peso Médio", default: true, sortable: true, align: "right", width: 120, filterKind: /** @type {"num"} */ ("num") },
-  { id: "setor", label: "Setor", default: true, sortable: true, align: "left", width: 160 },
-  { id: "area", label: "Área Entrada", default: true, sortable: true, align: "left", width: 160 },
-  { id: "sistema_produtivo", label: "Sistema Reprodutivo", default: true, sortable: true, align: "left", width: 180 },
-  { id: "motivo", label: "Motivo", default: true, sortable: true, align: "left", width: 140 },
-  { id: "data", label: "Data Entrada", default: true, sortable: true, align: "left", width: 120 },
-  { id: "valor", label: "Valor Total", default: true, sortable: true, align: "right", width: 140 },
-  { id: "fornecedor", label: "Fornecedor", default: true, sortable: true, align: "left", width: 160 },
-  { id: "origem", label: "Origem", default: true, sortable: true, align: "left", width: 140 },
-  { id: "nota_fiscal", label: "Nota Fiscal", default: true, sortable: true, align: "left", width: 130 },
-  { id: "numero_gta", label: "GTA", default: true, sortable: true, align: "left", width: 120 },
-  { id: "cidade_origem", label: "Cidade Origem", default: true, sortable: true, align: "left", width: 150 },
-  { id: "estado_origem", label: "UF Origem", default: true, sortable: true, align: "left", width: 90 },
-  { id: "valor_por_cabeca", label: "Valor/Cabeça", default: true, sortable: true, align: "right", width: 140 },
-  { id: "valor_frete", label: "Valor Frete", default: true, sortable: true, align: "right", width: 130 },
-  { id: "observacoes", label: "Observações", default: true, sortable: false, align: "left", width: 220 },
+  { id: "categoria_manejo", get label() { return t("livestock.categoriaManejo", "Categoria Manejo"); }, default: false, sortable: true, align: "left", width: 180 },
+  { id: "sexo", get label() { return t("livestock.sexo", "Sexo"); }, default: true, sortable: true, align: "left", width: 100 },
+  { id: "peso", get label() { return t("livestock.pesoMedio2", "Peso Médio"); }, default: true, sortable: true, align: "right", width: 120, filterKind: /** @type {"num"} */ ("num") },
+  { id: "setor", get label() { return t("livestock.setor", "Setor"); }, default: true, sortable: true, align: "left", width: 160 },
+  { id: "area", get label() { return t("livestock.areaEntrada", "Área Entrada"); }, default: true, sortable: true, align: "left", width: 160 },
+  { id: "sistema_produtivo", get label() { return t("livestock.sistemaReprodutivo", "Sistema Reprodutivo"); }, default: true, sortable: true, align: "left", width: 180 },
+  { id: "motivo", get label() { return t("livestock.motivo", "Motivo"); }, default: true, sortable: true, align: "left", width: 140 },
+  { id: "data", get label() { return t("livestock.dataEntrada", "Data Entrada"); }, default: true, sortable: true, align: "left", width: 120 },
+  { id: "valor", get label() { return t("livestock.valorTotal2", "Valor Total"); }, default: true, sortable: true, align: "right", width: 140 },
+  { id: "fornecedor", get label() { return t("livestock.fornecedor", "Fornecedor"); }, default: true, sortable: true, align: "left", width: 160 },
+  { id: "origem", get label() { return t("livestock.origem2", "Origem"); }, default: true, sortable: true, align: "left", width: 140 },
+  { id: "nota_fiscal", get label() { return t("livestock.notaFiscal", "Nota Fiscal"); }, default: true, sortable: true, align: "left", width: 130 },
+  { id: "numero_gta", get label() { return t("livestock.gta", "GTA"); }, default: true, sortable: true, align: "left", width: 120 },
+  { id: "cidade_origem", get label() { return t("livestock.cidadeOrigem", "Cidade Origem"); }, default: true, sortable: true, align: "left", width: 150 },
+  { id: "estado_origem", get label() { return t("livestock.ufOrigem", "UF Origem"); }, default: true, sortable: true, align: "left", width: 90 },
+  { id: "valor_por_cabeca", get label() { return t("livestock.valorCabeca", "Valor/Cabeça"); }, default: true, sortable: true, align: "right", width: 140 },
+  { id: "valor_frete", get label() { return t("livestock.valorFrete", "Valor Frete"); }, default: true, sortable: true, align: "right", width: 130 },
+  { id: "observacoes", get label() { return t("common.observacoes", "Observações"); }, default: true, sortable: false, align: "left", width: 220 },
 ];
 
 /** Soma no rodapé: a quantidade lançada na entrada (cada cabeça entra uma vez). */
@@ -93,16 +95,16 @@ const FILTROS_RAPIDOS = ["categoria_manejo", "sexo", "setor"];
 
 /** "Ordenar" da faixa em palavras (D-PROD-164). */
 const ORDENS_DA_FAIXA = Object.freeze([
-  { key: "nome", dir: /** @type {'asc'} */ ("asc"), label: "Entrada (A → Z)" },
-  { key: "nome", dir: /** @type {'desc'} */ ("desc"), label: "Entrada (Z → A)" },
-  { key: "codigo", dir: /** @type {'asc'} */ ("asc"), label: "Nº da entrada (menor primeiro)" },
-  { key: "codigo", dir: /** @type {'desc'} */ ("desc"), label: "Nº da entrada (maior primeiro)" },
-  { key: "cabecas", dir: /** @type {'desc'} */ ("desc"), label: "Mais cabeças primeiro" },
-  { key: "cabecas", dir: /** @type {'asc'} */ ("asc"), label: "Menos cabeças primeiro" },
-  { key: "data", dir: /** @type {'desc'} */ ("desc"), label: "Entrada mais recente" },
-  { key: "data", dir: /** @type {'asc'} */ ("asc"), label: "Entrada mais antiga" },
-  { key: "peso", dir: /** @type {'desc'} */ ("desc"), label: "Mais pesados primeiro" },
-  { key: "peso", dir: /** @type {'asc'} */ ("asc"), label: "Mais leves primeiro" },
+  { key: "nome", dir: /** @type {'asc'} */ ("asc"), get label() { return t("livestock.entradaAZ", "Entrada (A → Z)"); } },
+  { key: "nome", dir: /** @type {'desc'} */ ("desc"), get label() { return t("livestock.entradaZA", "Entrada (Z → A)"); } },
+  { key: "codigo", dir: /** @type {'asc'} */ ("asc"), get label() { return t("livestock.nDaEntradaMenorPrimeiro", "Nº da entrada (menor primeiro)"); } },
+  { key: "codigo", dir: /** @type {'desc'} */ ("desc"), get label() { return t("livestock.nDaEntradaMaiorPrimeiro", "Nº da entrada (maior primeiro)"); } },
+  { key: "cabecas", dir: /** @type {'desc'} */ ("desc"), get label() { return t("livestock.maisCabecasPrimeiro", "Mais cabeças primeiro"); } },
+  { key: "cabecas", dir: /** @type {'asc'} */ ("asc"), get label() { return t("livestock.menosCabecasPrimeiro", "Menos cabeças primeiro"); } },
+  { key: "data", dir: /** @type {'desc'} */ ("desc"), get label() { return t("livestock.entradaMaisRecente", "Entrada mais recente"); } },
+  { key: "data", dir: /** @type {'asc'} */ ("asc"), get label() { return t("livestock.entradaMaisAntiga", "Entrada mais antiga"); } },
+  { key: "peso", dir: /** @type {'desc'} */ ("desc"), get label() { return t("livestock.maisPesadosPrimeiro", "Mais pesados primeiro"); } },
+  { key: "peso", dir: /** @type {'asc'} */ ("asc"), get label() { return t("livestock.maisLevesPrimeiro", "Mais leves primeiro"); } },
 ]);
 
 /** Ordem dos campos em "+ Filtro" (D-PROD-164): primeiro os de escolha, depois o resto. */
@@ -301,13 +303,16 @@ export default function TabelaLotes({
       if (colunaId === "cabecas") {
         // Lote gerado por manejo não é entrada (não aparece na lista do Cadastro).
         return ehLoteDerivadoDeManejo(lote) ? (
-          <span title="Gerado por manejo: as cabeças já existiam no lote de origem">—</span>
+          <span title={t("livestock.geradoPorManejoAsCabecasJaExistiam", "Gerado por manejo: as cabeças já existiam no lote de origem")}>—</span>
         ) : (
           numeroNaTela(entradaHistoricaDoLote(lote), { maximumFractionDigits: 0 })
         );
       }
       const coluna = colunasDisponiveis.find((item) => item.id === colunaId);
-      return campoEngine.getValorCampo(lote, coluna || { id: colunaId }, {});
+      const valor = campoEngine.getValorCampo(lote, coluna || { id: colunaId }, {});
+      // O filtro, a ordem e o CSV seguem com o valor gravado; só a célula muda de idioma.
+      if (colunaId === "categoria") return mostrarGravado(valor, "categoria");
+      return colunaId === "sexo" || colunaId === "motivo" || colunaId === "sistema_produtivo" ? mostrarListaGravada(valor) : valor;
     },
     [colunasDisponiveis],
   );
@@ -335,7 +340,7 @@ export default function TabelaLotes({
             {agregacoes[coluna.id] !== undefined
               ? formatTotalValue(agregacoes[coluna.id], coluna)
               : index === 0
-                ? "Totais"
+                ? t("livestock.totais", "Totais")
                 : ""}
           </td>
         ))}
@@ -360,7 +365,7 @@ export default function TabelaLotes({
       const buildTotalRow = (cols, totals) =>
         Object.keys(totals).length > 0
           ? cols.map((coluna, index) => {
-              if (index === 0) return "Totais";
+              if (index === 0) return t("livestock.totais", "Totais");
               return totals[coluna.id] !== undefined ? formatTotalValue(totals[coluna.id], coluna) : "";
             })
           : null;
@@ -440,7 +445,7 @@ export default function TabelaLotes({
         getFieldValue={getFieldValue}
         renderCell={renderCell}
         defaultSortKey="nome"
-        emptyText="Nenhum lote encontrado"
+        emptyText={t("livestock.nenhumLoteEncontrado", "Nenhum lote encontrado")}
         isLoading={isLoading}
         onOpen={onEdit}
         showConfigColunas={showConfigColunas}

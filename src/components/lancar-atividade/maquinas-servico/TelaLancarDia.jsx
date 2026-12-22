@@ -8,6 +8,7 @@ import { CampoNumero, LinhaDaChave } from "@/components/lancar-atividade/TelasDo
 import { numeroBr, numeroNoCampo } from "@/components/lancar-atividade/regrasDaTela";
 import { CampoTexto } from "./pecas";
 import { numeroDe, textosDoMedidorDaMaquina, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * "Lançar o dia" da máquina do serviço (artefato: Wve): a data, o operador, o medidor (opcional: a leitura inicial
@@ -64,76 +65,76 @@ export default function TelaLancarDia({ item, ultimoFinal, falta, op, cadastro, 
 
   return (
     <CascaDetalhe
-      titulo="Lançar o dia"
+      titulo={t("common.lancarODia", "Lançar o dia")}
       sub={sub}
       onVoltar={onVoltar}
       chaveTela={`lancar-dia-${item.id}`}
       anim="empurrar"
-      rodape={<RodapeBotoes itens={[{ chave: "gravar", rotulo: enviando ? "Gravando…" : "Gravar o dia", tom: "verde", desabilitado: enviando, onClick: gravar }]} />}
+      rodape={<RodapeBotoes itens={[{ chave: "gravar", rotulo: enviando ? t("machinery.gravando", "Gravando…") : t("machinery.gravarODia", "Gravar o dia"), tom: "verde", desabilitado: enviando, onClick: gravar }]} />}
       data-testid="atividade-tela-lancar-dia"
     >
       <div className="mk-atp mk-atp--form mk-atp--dia">
-        <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
-        <Cartao titulo="Operador">
+        <CardData rotulo={t("machinery.data", "Data")} value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
+        <Cartao titulo={t("machinery.operador", "Operador")}>
           <CampoEscolha
-            rotulo="Operador"
+            rotulo={t("machinery.operador", "Operador")}
             obrigatorio
             valor={form.operador_id}
             opcoes={op.pessoas}
             onEscolher={(v) => mudar({ operador_id: v, operador_nome: op.pessoas.find((p) => p.id === v)?.rotulo || "" })}
-            vazio="Escolher quem operou"
+            vazio={t("machinery.escolherQuemOperou", "Escolher quem operou")}
             erro={erros.includes("operador_id")}
             testId="dia-operador"
-            textoVazio={TEXTO_SEM_FUNCIONARIO}
-            dica="Pesquisar pessoa…"
+            textoVazio={t("machinery.nenhumFuncionarioNestaFazendaCadastreEmParceiros", "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário.")}
+            dica={t("machinery.pesquisarPessoa", "Pesquisar pessoa…")}
           />
         </Cartao>
         <Cartao
           titulo={
             <>
-              {medidor.cartao} <span className="mk-ati-sa__opcional">opcional</span>
+              {medidor.cartao} <span className="mk-ati-sa__opcional">{t("machinery.opcional2", "opcional")}</span>
             </>
           }
         >
           <CampoNumero rotulo={medidor.inicial} valor={form.horimetro_inicial} onMudar={(v) => mudar({ horimetro_inicial: v })} testId="dia-inicial" />
           <CampoNumero
             rotulo={medidor.final}
-            placeholder="Opcional"
+            placeholder={t("machinery.opcional", "Opcional")}
             valor={form.horimetro_final}
             onMudar={(v) => mudar({ horimetro_final: v })}
             erro={erros.includes("horimetro_final")}
             testId="dia-final"
           />
           {erros.includes("horimetro_final") ? (
-            <Nota alerta>A leitura final tem que ser maior que a inicial.</Nota>
+            <Nota alerta>{t("machinery.aLeituraFinalTemQueSerMaior", "A leitura final tem que ser maior que a inicial.")}</Nota>
           ) : uso !== null ? (
             <Nota>
               {numeroBr(Math.round(uso * 10) / 10)} {medidor.unidade} · {medidor.uso.toLowerCase()}
             </Nota>
           ) : (
-            <Nota>Sem a leitura final, o dia grava sem {medidor.unidade === "h" ? "horas" : medidor.unidade} (ex.: a máquina quebrou).</Nota>
+            <Nota>{tn("machinery.semALeituraFinalODiaGrava", "Sem a leitura final, o dia grava sem {{valor}} (ex.: a máquina quebrou).", { valor: medidor.unidade === "h" ? t("machinery.horas", "horas") : medidor.unidade })}</Nota>
           )}
         </Cartao>
-        <Cartao titulo="Área feita hoje">
-          <CampoNumero rotulo="Área feita (ha)" placeholder="0" valor={form.area_feita} onMudar={(v) => mudar({ area_feita: v })} erro={erros.includes("area_feita")} testId="dia-area" />
+        <Cartao titulo={t("machinery.areaFeitaHoje", "Área feita hoje")}>
+          <CampoNumero rotulo={t("machinery.areaFeitaHa", "Área feita (ha)")} placeholder="0" valor={form.area_feita} onMudar={(v) => mudar({ area_feita: v })} erro={erros.includes("area_feita")} testId="dia-area" />
           {erros.includes("area_feita") ? (
-            <Nota alerta>Informe a área feita, ou marque que parou.</Nota>
+            <Nota alerta>{t("machinery.informeAAreaFeitaOuMarqueQue", "Informe a área feita, ou marque que parou.")}</Nota>
           ) : falta !== null ? (
-            <Nota>Faltam {numeroBr(falta)} ha do pasto neste serviço.</Nota>
+            <Nota>{tn("machinery.faltamHaDoPastoNesteServico", "Faltam {{falta}} ha do pasto neste serviço.", { falta: numeroBr(falta) })}</Nota>
           ) : null}
         </Cartao>
-        <Cartao titulo="Parada ou problema">
-          <LinhaDaChave nome="Parou ou deu problema" nota="Quebra, chuva, falta de produto…">
-            <ToggleSwitch checked={form.parou} onChange={(v) => mudar({ parou: Boolean(v) })} ariaLabel="Parou ou deu problema" />
+        <Cartao titulo={t("common.paradaOuProblema", "Parada ou problema")}>
+          <LinhaDaChave nome={t("machinery.parouOuDeuProblema", "Parou ou deu problema")} nota={t("machinery.quebraChuvaFaltaDeProduto", "Quebra, chuva, falta de produto…")}>
+            <ToggleSwitch checked={form.parou} onChange={(v) => mudar({ parou: Boolean(v) })} ariaLabel={t("machinery.parouOuDeuProblema", "Parou ou deu problema")} />
           </LinhaDaChave>
           {form.parou ? (
             <CampoTexto
-              rotulo="O que aconteceu"
+              rotulo={t("machinery.oQueAconteceu", "O que aconteceu")}
               valor={form.motivo_parada}
               onMudar={(v) => mudar({ motivo_parada: v })}
               erro={erros.includes("motivo_parada")}
               testId="dia-motivo-parada"
-              placeholder="Ex.: quebrou a mangueira"
+              placeholder={t("machinery.exQuebrouAMangueira", "Ex.: quebrou a mangueira")}
             />
           ) : null}
         </Cartao>

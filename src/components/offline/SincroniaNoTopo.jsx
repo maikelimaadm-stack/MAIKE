@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { EVENTO_PROGRESSO_DA_SINCRONIA, lerProgressoDaSincronia } from '@/services/sincronizacaoCompletaService';
 import '@/styles/mk-sincronia.css';
+import { t } from '@/lib/i18n';
 
 /**
  * D-PROD-526 — a sincronização aparece NO TOPO, em qualquer tela (troca o cartão do meio da tela da D-PROD-329):
@@ -38,7 +39,7 @@ export function SubtituloDoTopo({ children = null }) {
   return (
     <span className="mk-topo-sinc__texto" data-testid="topo-sincronizando">
       <Loader2 size={12} className="animate-spin" aria-hidden />
-      <span>{`Sincronizando · ${p.percentual}%`}</span>
+      <span>{t("sync.sincronizando2", "Sincronizando · {{percentual}}%", { percentual: p.percentual })}</span>
     </span>
   );
 }
@@ -51,7 +52,7 @@ export function LinhaDaSincronia() {
     <span
       className="mk-topo-sinc__linha"
       role="progressbar"
-      aria-label="Sincronizando"
+      aria-label={t("common.sincronizando", "Sincronizando")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={p.percentual}

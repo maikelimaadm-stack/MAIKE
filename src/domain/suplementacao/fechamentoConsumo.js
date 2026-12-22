@@ -59,6 +59,7 @@
 
 import { ganhoNoPeriodo } from '@/domain/rebanho/ganhoPelaCurva';
 import { somarDias } from '@/lib/diaCivil';
+import { t } from '@/lib/i18n';
 
 /** Faixa de tolerância padrão do farol de consumo, em % do esperado. */
 export const FAIXA_TOLERANCIA_PADRAO = 15;
@@ -67,10 +68,10 @@ export const FAIXA_TOLERANCIA_PADRAO = 15;
 
 /** Rótulo, cor e símbolo de cada farol (o texto sempre acompanha a cor). */
 export const FAROL_CONSUMO = Object.freeze({
-  abaixo: Object.freeze({ rotulo: 'Abaixo', cor: 'vermelho', simbolo: '🔴' }),
-  dentro: Object.freeze({ rotulo: 'Dentro', cor: 'verde', simbolo: '🟢' }),
-  acima: Object.freeze({ rotulo: 'Acima', cor: 'azul', simbolo: '🔵' }),
-  sem_referencia: Object.freeze({ rotulo: 'Sem referência', cor: 'neutro', simbolo: '⚪' }),
+  abaixo: Object.freeze({ get rotulo() { return t("livestock.abaixo", "Abaixo"); }, cor: 'vermelho', simbolo: '🔴' }),
+  dentro: Object.freeze({ get rotulo() { return t("livestock.dentro", "Dentro"); }, cor: 'verde', simbolo: '🟢' }),
+  acima: Object.freeze({ get rotulo() { return t("livestock.acima", "Acima"); }, cor: 'azul', simbolo: '🔵' }),
+  sem_referencia: Object.freeze({ get rotulo() { return t("livestock.semReferencia", "Sem referência"); }, cor: 'neutro', simbolo: '⚪' }),
 });
 
 /** Campos que o fechamento grava no evento (e a reabertura limpa). */

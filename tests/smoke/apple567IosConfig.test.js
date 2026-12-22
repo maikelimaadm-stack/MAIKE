@@ -12,9 +12,10 @@ const estado = vi.hoisted(() => ({ plataforma: "web" }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { getPlatform: () => estado.plataforma } }));
 
 import { filtroDoSeletorDeArquivo } from "@/lib/nativo/seletorDeArquivoIos";
+import { semTraducao } from "./helpers/semTraducao";
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 
 /** O valor de uma chave do Info.plist (string ou lista de strings). @param {string} xml @param {string} chave */
 const valor = (xml, chave) => {

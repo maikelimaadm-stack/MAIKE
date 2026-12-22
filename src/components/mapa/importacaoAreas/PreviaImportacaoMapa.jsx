@@ -3,6 +3,7 @@ import { createEditorMap, maplibregl, setSourceData } from "@/lib/maplibre/lifec
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { toGeoJsonPolygon } from "@/lib/geografia";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
+import { t, tn } from "@/lib/i18n";
 
 const SOURCE = "importacao-areas";
 const FILL = "importacao-areas-fill";
@@ -67,7 +68,7 @@ export default function PreviaImportacaoMapa({ linhas, foco, onFocar }) {
     try {
       criado = createEditorMap(containerRef.current);
     } catch (e) {
-      setErro(mensagemFalhaMapa(e, "Não foi possível abrir a prévia do mapa."));
+      setErro(mensagemFalhaMapa(e, t("maps.naoFoiPossivelAbrirAPreviaDo", "Não foi possível abrir a prévia do mapa.")));
       return undefined;
     }
     const { map, dispose } = criado;
@@ -127,7 +128,7 @@ export default function PreviaImportacaoMapa({ linhas, foco, onFocar }) {
   if (erro) {
     return (
       <div className="h-full min-h-[180px] flex items-center justify-center rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-xs text-[var(--ds-aviso-texto)]">
-        {erro} A conferência pela tabela continua disponível.
+        {tn("maps.aConferenciaPelaTabelaContinuaDisponivel", "{{erro}} A conferência pela tabela continua disponível.", { erro })}
       </div>
     );
   }

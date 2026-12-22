@@ -30,6 +30,7 @@ import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t, tn } from "@/lib/i18n";
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheEntrada = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "entrada", empresaId, id];
 
@@ -137,7 +138,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
 
   const salvarEdicao = async () => {
     if (enviando || !d) return;
-    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(`Informe o motivo da edição (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).`);
+    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(t("inventory.informeOMotivoDaEdicaoAoMenos", "Informe o motivo da edição (ao menos {{MOTIVO_ACAO_MINIMO}} caracteres).", { MOTIVO_ACAO_MINIMO }));
     setEnviando(true);
     setErro(null);
     try {
@@ -148,7 +149,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
       await atualizar();
       setModo("ver");
     } catch (falha) {
-      setErro(mensagemErroEntrada(falha, "Não foi possível salvar a edição."));
+      setErro(mensagemErroEntrada(falha, t("inventory.naoFoiPossivelSalvarAEdicao", "Não foi possível salvar a edição.")));
     } finally {
       setEnviando(false);
     }
@@ -166,8 +167,8 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
     if (enviando || !d) return;
     const achados = validarDespesas(despesas);
     setErrosDespesas(achados);
-    if (Object.keys(achados).length) return setErro("Confira as despesas marcadas.");
-    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(`Informe o motivo da mudança (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).`);
+    if (Object.keys(achados).length) return setErro(t("inventory.confiraAsDespesasMarcadas", "Confira as despesas marcadas."));
+    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(t("inventory.informeOMotivoDaMudancaAoMenos", "Informe o motivo da mudança (ao menos {{MOTIVO_ACAO_MINIMO}} caracteres).", { MOTIVO_ACAO_MINIMO }));
     const corpo = corpoDasDespesas(despesas);
     const conteudo = JSON.stringify([d.id, d.versao, motivo.trim(), corpo]);
     if (!operacao.current || operacao.current.conteudo !== conteudo) operacao.current = { conteudo, id: chaveDeOperacao("desp") };
@@ -179,7 +180,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
       setModo("ver");
     } catch (falha) {
       const { reason } = lerErroGestao(falha);
-      setErro(reason === "nada_a_alterar" ? "Nada mudou nas despesas." : mensagemErroEntrada(falha, "Não foi possível salvar as despesas."));
+      setErro(reason === "nada_a_alterar" ? t("inventory.nadaMudouNasDespesas", "Nada mudou nas despesas.") : mensagemErroEntrada(falha, t("inventory.naoFoiPossivelSalvarAsDespesas", "Não foi possível salvar as despesas.")));
     } finally {
       setEnviando(false);
     }
@@ -187,7 +188,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
 
   const confirmarExclusao = async () => {
     if (enviando || !d) return;
-    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(`Informe o motivo da exclusão (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).`);
+    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(t("inventory.informeOMotivoDaExclusaoAoMenos", "Informe o motivo da exclusão (ao menos {{MOTIVO_ACAO_MINIMO}} caracteres).", { MOTIVO_ACAO_MINIMO }));
     const conteudo = `${d.id}|${d.versao}|${motivo.trim()}`;
     if (!operacao.current || operacao.current.conteudo !== conteudo) operacao.current = { conteudo, id: chaveDeOperacao() };
     setEnviando(true);
@@ -197,7 +198,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
       await atualizar();
       setModo("ver");
     } catch (falha) {
-      setErro(mensagemErroEntrada(falha, "Não foi possível excluir a entrada."));
+      setErro(mensagemErroEntrada(falha, t("inventory.naoFoiPossivelExcluirAEntrada", "Não foi possível excluir a entrada.")));
     } finally {
       setEnviando(false);
     }
@@ -210,7 +211,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
         <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="entrada-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarEdicao} disabled={enviando} data-testid="entrada-salvar-edicao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-          {enviando ? "Salvando…" : "Salvar"}
+          {enviando ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
         </button>
       </>
     );
@@ -220,7 +221,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
         <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="entrada-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarDespesas} disabled={enviando} data-testid="entrada-salvar-despesas">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-          {enviando ? "Salvando…" : "Salvar despesas"}
+          {enviando ? t("common.salvando", "Salvando…") : t("inventory.salvarDespesas", "Salvar despesas")}
         </button>
       </>
     );
@@ -230,24 +231,24 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
         <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="entrada-voltar" />
         <button type="button" className="tb-btn tb-btn-red" onClick={confirmarExclusao} disabled={enviando} data-testid="entrada-confirmar-exclusao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-          {enviando ? "Excluindo…" : "Excluir entrada"}
+          {enviando ? t("inventory.excluindo", "Excluindo…") : t("inventory.excluirEntrada", "Excluir entrada")}
         </button>
       </>
     );
   } else if (podeLancar && confirmada) {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={abrirEdicao} data-testid="entrada-editar">Editar observação</button>
+        <button type="button" className="tb-btn" onClick={abrirEdicao} data-testid="entrada-editar">{t("inventory.editarObservacao", "Editar observação")}</button>
         {onEditar ? (
-          <button type="button" className="tb-btn" onClick={() => onEditar(d)} data-testid="entrada-editar-completo">Editar</button>
+          <button type="button" className="tb-btn" onClick={() => onEditar(d)} data-testid="entrada-editar-completo">{t("common.editar", "Editar")}</button>
         ) : null}
         {onDuplicar ? (
-          <button type="button" className="tb-btn" onClick={() => onDuplicar(d)} data-testid="entrada-duplicar">Duplicar</button>
+          <button type="button" className="tb-btn" onClick={() => onDuplicar(d)} data-testid="entrada-duplicar">{t("common.duplicar", "Duplicar")}</button>
         ) : null}
         {d?.motivo !== MOTIVO_IMPLANTACAO ? (
-          <button type="button" className="tb-btn" onClick={abrirDespesas} data-testid="entrada-despesas">Despesas</button>
+          <button type="button" className="tb-btn" onClick={abrirDespesas} data-testid="entrada-despesas">{t("inventory.despesas", "Despesas")}</button>
         ) : null}
-        <button type="button" className="tb-btn tb-btn-red" onClick={() => { setMotivo(""); setErro(null); setModo("excluir"); }} data-testid="entrada-excluir">Excluir entrada</button>
+        <button type="button" className="tb-btn tb-btn-red" onClick={() => { setMotivo(""); setErro(null); setModo("excluir"); }} data-testid="entrada-excluir">{t("inventory.excluirEntrada", "Excluir entrada")}</button>
       </>
     );
   }
@@ -257,7 +258,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
       aberto={Boolean(entrada)}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo={e ? `Entrada nº ${e.numero}` : "Entrada"}
+      titulo={e ? t("inventory.entradaN", "Entrada nº {{numero}}", { numero: e.numero }) : t("inventory.entrada", "Entrada")}
       testId="janela-entrada-estoque"
       className={celular ? "b1-janela--tela-cheia" : ""}
       contentProps={{ className: celular ? "b1-janela__camada--tela-cheia" : "" }}
@@ -265,43 +266,43 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
     >
       {e ? (
         <div className="min-w-0" data-testid="entrada-detalhe">
-          <Grupo titulo="Entrada">
-            <Linha rotulo="Data" valor={formatarDia(e.data_entrada)} testId="entrada-detalhe-data" />
-            <Linha rotulo="Motivo" valor={rotuloDoMotivo(e)} testId="entrada-detalhe-motivo" />
-            <Linha rotulo="Situação" valor={ROTULO_STATUS_ENTRADA[/** @type {'CONFIRMADA'|'EXCLUIDA'} */ (e.status)] ?? e.status} testId="entrada-detalhe-situacao" />
-            <Linha rotulo="Fornecedor" valor={e.fornecedor_nome} testId="entrada-detalhe-fornecedor" />
-            <Linha rotulo="Documento" valor={e.documento_numero} />
-            <Linha rotulo="Financeiro" valor={textoDoLancamentoLigado(e.lancamento_financeiro)} testId="entrada-detalhe-financeiro" />
-            <Linha rotulo="Centro de resultado" valor={e.centro_resultado_nome} testId="entrada-detalhe-centro-resultado" />
-            <Linha rotulo="Centro de custo" valor={e.centro_custo_nome} testId="entrada-detalhe-centro-custo" />
-            <Linha rotulo="Valor total" valor={valorTotalDaEntrada(e)} testId="entrada-detalhe-valor-total" />
+          <Grupo titulo={t("inventory.entrada", "Entrada")}>
+            <Linha rotulo={t("inventory.data", "Data")} valor={formatarDia(e.data_entrada)} testId="entrada-detalhe-data" />
+            <Linha rotulo={t("inventory.motivo", "Motivo")} valor={rotuloDoMotivo(e)} testId="entrada-detalhe-motivo" />
+            <Linha rotulo={t("common.situacao", "Situação")} valor={ROTULO_STATUS_ENTRADA[/** @type {'CONFIRMADA'|'EXCLUIDA'} */ (e.status)] ?? e.status} testId="entrada-detalhe-situacao" />
+            <Linha rotulo={t("inventory.fornecedor", "Fornecedor")} valor={e.fornecedor_nome} testId="entrada-detalhe-fornecedor" />
+            <Linha rotulo={t("inventory.documento", "Documento")} valor={e.documento_numero} />
+            <Linha rotulo={t("inventory.financeiro", "Financeiro")} valor={textoDoLancamentoLigado(e.lancamento_financeiro)} testId="entrada-detalhe-financeiro" />
+            <Linha rotulo={t("inventory.centroDeResultado", "Centro de resultado")} valor={e.centro_resultado_nome} testId="entrada-detalhe-centro-resultado" />
+            <Linha rotulo={t("inventory.centroDeCusto", "Centro de custo")} valor={e.centro_custo_nome} testId="entrada-detalhe-centro-custo" />
+            <Linha rotulo={t("inventory.valorTotal", "Valor total")} valor={valorTotalDaEntrada(e)} testId="entrada-detalhe-valor-total" />
             {temAjustes || (Array.isArray(e.despesas) && e.despesas.length) ? (
-              <Linha rotulo="Custo total" valor={e.resumo_valores?.custo_total_aquisicao ? formatarReais(e.resumo_valores.custo_total_aquisicao) : ""} testId="entrada-detalhe-custo-total" />
+              <Linha rotulo={t("inventory.custoTotal", "Custo total")} valor={e.resumo_valores?.custo_total_aquisicao ? formatarReais(e.resumo_valores.custo_total_aquisicao) : ""} testId="entrada-detalhe-custo-total" />
             ) : null}
-            <Linha rotulo="Observação" valor={e.observacao} testId="entrada-detalhe-observacao" />
+            <Linha rotulo={t("inventory.observacao", "Observação")} valor={e.observacao} testId="entrada-detalhe-observacao" />
           </Grupo>
 
-          <Grupo titulo={itens.length > 1 ? "Produtos" : "Produto"}>
+          <Grupo titulo={itens.length > 1 ? t("inventory.produtos", "Produtos") : t("inventory.produto", "Produto")}>
             {itens.map((/** @type {any} */ i) => (
               <React.Fragment key={i.id}>
-                <Linha rotulo={i.produto_nome ?? "Produto"} valor={`${formatarQtd(i.quantidade_estoque, i.unidade_estoque)} em ${i.local_estoque_nome ?? "—"}`} testId="entrada-detalhe-item" />
-                {i.unidade === "SACO" ? <Linha rotulo="Informado em" valor={`${formatarQtd(i.quantidade, "KG").replace(/ kg$/, "")} sacos de ${formatarQtd(i.fator_kg, "KG")}`} /> : null}
-                <Linha rotulo="Custo" valor={i.custo_zero ? "Custo zero" : `${formatarCustoUnitario(i.custo_kg)} por ${custoPorUnidadeDeEstoque(i.unidade_estoque)}`} testId="entrada-detalhe-custo" />
-                <Linha rotulo="Valor" valor={i.custo_zero ? "" : formatarReais(i.valor_total)} />
+                <Linha rotulo={i.produto_nome ?? t("inventory.produto", "Produto")} valor={t("inventory.quantidadeEmLocal", "{{quantidade}} em {{local}}", { quantidade: formatarQtd(i.quantidade_estoque, i.unidade_estoque), local: i.local_estoque_nome ?? "—" })} testId="entrada-detalhe-item" />
+                {i.unidade === "SACO" ? <Linha rotulo={t("inventory.informadoEm", "Informado em")} valor={t("inventory.sacosDe", "{{quantidade}} sacos de {{peso}}", { quantidade: formatarQtd(i.quantidade, "KG").replace(/ kg$/, ""), peso: formatarQtd(i.fator_kg, "KG") })} /> : null}
+                <Linha rotulo={t("inventory.custo", "Custo")} valor={i.custo_zero ? t("inventory.custoZero", "Custo zero") : t("inventory.custoPorUnidade", "{{custo}} por {{unidade}}", { custo: formatarCustoUnitario(i.custo_kg), unidade: custoPorUnidadeDeEstoque(i.unidade_estoque) })} testId="entrada-detalhe-custo" />
+                <Linha rotulo={t("inventory.valor3", "Valor")} valor={i.custo_zero ? "" : formatarReais(i.valor_total)} />
                 {/* D-PROD-721: o desconto e o acréscimo (da linha + a parte do geral) e o líquido, só quando há. */}
-                <Linha rotulo="Desconto" valor={temValor(i.valor_desconto) ? formatarReais(i.valor_desconto) : ""} testId="entrada-detalhe-desconto" />
-                <Linha rotulo="Acréscimo" valor={temValor(i.valor_acrescimo) ? formatarReais(i.valor_acrescimo) : ""} testId="entrada-detalhe-acrescimo" />
-                <Linha rotulo="Valor líquido" valor={temValor(i.valor_desconto) || temValor(i.valor_acrescimo) ? formatarReais(i.valor_liquido) : ""} testId="entrada-detalhe-liquido" />
+                <Linha rotulo={t("inventory.desconto", "Desconto")} valor={temValor(i.valor_desconto) ? formatarReais(i.valor_desconto) : ""} testId="entrada-detalhe-desconto" />
+                <Linha rotulo={t("inventory.acrescimo", "Acréscimo")} valor={temValor(i.valor_acrescimo) ? formatarReais(i.valor_acrescimo) : ""} testId="entrada-detalhe-acrescimo" />
+                <Linha rotulo={t("inventory.valorLiquido", "Valor líquido")} valor={temValor(i.valor_desconto) || temValor(i.valor_acrescimo) ? formatarReais(i.valor_liquido) : ""} testId="entrada-detalhe-liquido" />
                 {/* D-PROD-580: a parte das despesas que entrou no custo desta linha. */}
-                <Linha rotulo="Parte das despesas" valor={i.custo_despesas && /[1-9]/.test(String(i.custo_despesas)) ? formatarReais(i.custo_despesas) : ""} testId="entrada-detalhe-parte-despesas" />
-                <Linha rotulo="Lote" valor={i.lote_fabricante} testId="entrada-detalhe-lote" />
-                <Linha rotulo="Validade" valor={formatarValidade(i.data_validade)} testId="entrada-detalhe-validade" />
+                <Linha rotulo={t("inventory.parteDasDespesas", "Parte das despesas")} valor={i.custo_despesas && /[1-9]/.test(String(i.custo_despesas)) ? formatarReais(i.custo_despesas) : ""} testId="entrada-detalhe-parte-despesas" />
+                <Linha rotulo={t("inventory.lote", "Lote")} valor={i.lote_fabricante} testId="entrada-detalhe-lote" />
+                <Linha rotulo={t("inventory.validade", "Validade")} valor={formatarValidade(i.data_validade)} testId="entrada-detalhe-validade" />
               </React.Fragment>
             ))}
           </Grupo>
 
           {Array.isArray(e.despesas) && e.despesas.length ? (
-            <Grupo titulo="Despesas">
+            <Grupo titulo={t("inventory.despesas", "Despesas")}>
               {e.despesas.map((/** @type {any} */ x, /** @type {number} */ k) => (
                 <React.Fragment key={`${k}-${x.tipo}`}>
                   <Linha
@@ -310,26 +311,26 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
                     testId="entrada-detalhe-despesa"
                   />
                   {x.fornecedor_nome || x.documento_numero ? (
-                    <Linha rotulo="Fatura" valor={[x.fornecedor_nome, x.documento_numero ? `doc. ${x.documento_numero}` : null].filter(Boolean).join(" · ")} />
+                    <Linha rotulo={t("inventory.fatura", "Fatura")} valor={[x.fornecedor_nome, x.documento_numero ? `doc. ${x.documento_numero}` : null].filter(Boolean).join(" · ")} />
                   ) : null}
                 </React.Fragment>
               ))}
-              <Linha rotulo="Total das despesas" valor={formatarReais(totalDasDespesasGravadas(e))} testId="entrada-detalhe-despesas-total" />
+              <Linha rotulo={t("inventory.totalDasDespesas", "Total das despesas")} valor={formatarReais(totalDasDespesasGravadas(e))} testId="entrada-detalhe-despesas-total" />
             </Grupo>
           ) : null}
 
           {anteriores.length ? (
             <details className="mt-2 min-w-0" data-testid="entrada-versoes-anteriores">
-              <summary className="cursor-pointer text-[13px] font-semibold text-[var(--ds-texto-2)]">Versões anteriores ({anteriores.length})</summary>
+              <summary className="cursor-pointer text-[13px] font-semibold text-[var(--ds-texto-2)]">{tn("inventory.versoesAnteriores", "Versões anteriores ({{nAnteriores}})", { nAnteriores: anteriores.length })}</summary>
               {anteriores.map((v) => (
                 <div key={v.revisao} className="min-w-0" data-testid={`entrada-versao-${v.revisao}`}>
-                  <p className="mt-2 text-[12px] font-semibold text-[var(--ds-texto-2)]">Versão {v.revisao}</p>
+                  <p className="mt-2 text-[12px] font-semibold text-[var(--ds-texto-2)]">{tn("inventory.versao", "Versão {{revisao}}", { revisao: v.revisao })}</p>
                   <dl className="min-w-0">
                     {v.itens.map((/** @type {any} */ i) => (
                       <Linha
                         key={i.id}
-                        rotulo={i.produto_nome ?? "Produto"}
-                        valor={`${formatarQtd(i.quantidade_estoque, i.unidade_estoque)} em ${i.local_estoque_nome ?? "—"} · ${i.custo_zero ? "custo zero" : formatarReais(i.valor_total)}`}
+                        rotulo={i.produto_nome ?? t("inventory.produto", "Produto")}
+                        valor={`${t("inventory.quantidadeEmLocal", "{{quantidade}} em {{local}}", { quantidade: formatarQtd(i.quantidade_estoque, i.unidade_estoque), local: i.local_estoque_nome ?? "—" })} · ${i.custo_zero ? t("inventory.custoZeroMinusculo", "custo zero") : formatarReais(i.valor_total)}`}
                       />
                     ))}
                   </dl>
@@ -340,13 +341,13 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
 
           {consulta.isError ? (
             <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="entrada-detalhe-erro">
-              {getApiErrorMessage(consulta.error, "Não foi possível abrir o detalhe da entrada.")}{" "}
-              <button type="button" className="underline" onClick={() => consulta.refetch()}>Tentar novamente</button>
+              {getApiErrorMessage(consulta.error, t("inventory.naoFoiPossivelAbrirODetalheDa", "Não foi possível abrir o detalhe da entrada."))}{" "}
+              <button type="button" className="underline" onClick={() => consulta.refetch()}>{t("common.tentarNovamente", "Tentar novamente")}</button>
             </p>
           ) : null}
 
           {d && d.eventos?.length ? (
-            <Grupo titulo="Histórico">
+            <Grupo titulo={t("common.historico", "Histórico")}>
               {d.eventos.map((/** @type {any} */ v) => (
                 <Linha key={v.id} rotulo={`${rotuloDoEventoEstoque(v)} · ${formatarInstante(v.criado_em)}`} valor={v.motivo} />
               ))}
@@ -355,32 +356,32 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
 
           {modo === "editar" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="entrada-form-edicao">
-              <SecaoForm titulo="Editar observação" />
-              <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="entrada-edicao-observacao" />
-              <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="entrada-edicao-motivo" />
-              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, o fornecedor, o documento, os centros ou os produtos, use “Editar”.</B1TextoDeApoio>
+              <SecaoForm titulo={t("inventory.editarObservacao", "Editar observação")} />
+              <AreaTexto label={t("inventory.observacao", "Observação")} value={observacao} onChange={setObservacao} testId="entrada-edicao-observacao" />
+              <AreaTexto label={t("inventory.motivoDaEdicao", "Motivo da edição")} value={motivo} onChange={setMotivo} required testId="entrada-edicao-motivo" />
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">{t("inventory.aquiSoMudaAObservacaoParaMudar", "Aqui só muda a observação. Para mudar o motivo, a data, o fornecedor, o documento, os centros ou os produtos, use “Editar”.")}</B1TextoDeApoio>
             </div>
           ) : null}
 
           {modo === "despesas" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="entrada-form-despesas">
-              <SecaoForm titulo="Despesas da entrada" />
+              <SecaoForm titulo={t("inventory.despesasDaEntrada", "Despesas da entrada")} />
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px]">
-                Use quando a fatura do frete, do seguro ou do imposto chega depois. A lista abaixo substitui a anterior; o custo dos produtos e de tudo que veio depois é refeito.
+                {t("inventory.useQuandoAFaturaDoFreteDo", "Use quando a fatura do frete, do seguro ou do imposto chega depois. A lista abaixo substitui a anterior; o custo dos produtos e de tudo que veio depois é refeito.")}
               </B1TextoDeApoio>
               <CamposDespesasEntrada empresaId={empresaId} linhas={despesas} onMudar={setDespesas} erros={errosDespesas} prefixo="entrada-fatura" />
-              <AreaTexto label="Motivo da mudança" value={motivo} onChange={setMotivo} required testId="entrada-despesas-motivo" />
+              <AreaTexto label={t("inventory.motivoDaMudanca", "Motivo da mudança")} value={motivo} onChange={setMotivo} required testId="entrada-despesas-motivo" />
             </div>
           ) : null}
 
           {modo === "excluir" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="entrada-form-exclusao">
-              <SecaoForm titulo="Excluir entrada" />
+              <SecaoForm titulo={t("inventory.excluirEntrada", "Excluir entrada")} />
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px]">
-                A entrada some das listas (fica guardada como excluída) e o estoque dela sai do depósito. Se o produto teve outros movimentos depois dela, o custo médio deles é recalculado; se o saldo ficaria negativo em algum ponto, a exclusão é recusada.
+                {t("inventory.aEntradaSomeDasListasFicaGuardada", "A entrada some das listas (fica guardada como excluída) e o estoque dela sai do depósito. Se o produto teve outros movimentos depois dela, o custo médio deles é recalculado; se o saldo ficaria negativo em algum ponto, a exclusão é recusada.")}
               </B1TextoDeApoio>
               <PreviaRecalculoExclusao empresaId={empresaId} movimentoIds={itens.map((/** @type {any} */ i) => i.movimentacao_estoque_id)} />
-              <AreaTexto label="Motivo da exclusão" value={motivo} onChange={setMotivo} required testId="entrada-exclusao-motivo" />
+              <AreaTexto label={t("inventory.motivoDaExclusao", "Motivo da exclusão")} value={motivo} onChange={setMotivo} required testId="entrada-exclusao-motivo" />
             </div>
           ) : null}
 

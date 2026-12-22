@@ -15,12 +15,13 @@
  * fazenda edita.
  */
 import { diasEntre, ehDiaValido, formatarDia, somarDias } from '@/lib/diaCivil';
+import { t } from '@/lib/i18n';
 
 /** As 3 situações, na ordem da tela. */
 export const SITUACOES_CAPIM = Object.freeze(['AGUAS', 'TRANSICAO', 'SECA']);
 /** @typedef {'AGUAS'|'TRANSICAO'|'SECA'} Situacao */
 /** O nome que a fazenda vê. */
-export const ROTULO_SITUACAO_CAPIM = Object.freeze({ AGUAS: 'Verde', TRANSICAO: 'Mais ou menos', SECA: 'Seco' });
+export const ROTULO_SITUACAO_CAPIM = Object.freeze({ get AGUAS() { return t("livestock.verde", "Verde"); }, get TRANSICAO() { return t("livestock.maisOuMenos", "Mais ou menos"); }, get SECA() { return t("livestock.seco", "Seco"); } });
 /** A coluna da cultura com o crescimento de cada situação. */
 export const COLUNA_DA_SITUACAO = Object.freeze({ AGUAS: 'crescimento_aguas', TRANSICAO: 'crescimento_transicao', SECA: 'crescimento_seca' });
 /** Passou disso sem mudar nem confirmar, o app pergunta se a situação continua. */

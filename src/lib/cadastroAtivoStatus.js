@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * SSOT textual/semântico para coluna booleana `ativo` em cadastros Base1.
  * Política legada: ausência ou valor !== false → ativo.
@@ -10,7 +11,7 @@ export function isCadastroAtivo(value) {
 
 /** @param {unknown} value */
 export function cadastroAtivoLabel(value) {
-  return isCadastroAtivo(value) ? "Ativo" : "Inativo";
+  return isCadastroAtivo(value) ? t("common.ativo", "Ativo") : t("common.inativo", "Inativo");
 }
 
 /** @param {object | null | undefined} item @param {string} [fieldId='ativo'] */

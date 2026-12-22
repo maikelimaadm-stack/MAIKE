@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
+import { semTraducao } from "./helpers/semTraducao";
 
 const serviceMock = {
   listarLotes: vi.fn(),
@@ -86,7 +87,7 @@ describe("CadastroLotes — rollout MotorBase1", () => {
   it("importa controller/screen e lista lotes da empresa", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const code = fs.readFileSync(path.join(process.cwd(), "src/pages/CadastroLotes.jsx"), "utf8");
+    const code = semTraducao(fs.readFileSync(path.join(process.cwd(), "src/pages/CadastroLotes.jsx"), "utf8"));
     expect(code).toMatch(/useCadastroBase1FullListController/);
     expect(code).toMatch(/CadastroBase1Screen/);
     // Etapa 2 (pasto × categoria): a tela chama "Entrada de animais" (a rota continua /CadastroLotes).

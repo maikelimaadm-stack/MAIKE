@@ -2,6 +2,8 @@ import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { rotuloFaixaIdade } from "@/domain/lotes/categoriaOficialDerivada";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /**
  * Chave das preferências de colunas. Mudou para `_v2` na D-PROD-195: uma
@@ -11,26 +13,26 @@ import { numeroNaTela } from "@/lib/regional/formato";
 export const CATEGORIAS_MANEJO_STORAGE_KEY = "colunas_largura_categorias_manejo_v3";
 
 export const CATEGORIAS_MANEJO_COLUNAS = [
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 180 },
-  { id: "sigla", label: "Sigla", default: true, sortable: true, width: 100 },
-  { id: "sexo", label: "Sexo", default: true, sortable: true, width: 100 },
-  { id: "idade", label: "Faixa Idade", default: true, sortable: true, width: 140 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 180 },
+  { id: "sigla", get label() { return t("livestock.sigla", "Sigla"); }, default: true, sortable: true, width: 100 },
+  { id: "sexo", get label() { return t("livestock.sexo", "Sexo"); }, default: true, sortable: true, width: 100 },
+  { id: "idade", get label() { return t("livestock.faixaIdade", "Faixa Idade"); }, default: true, sortable: true, width: 140 },
   // D-PROD-195: nome da curva de ganho da fazenda ligada à categoria (grade e CSV).
-  { id: "curva_ganho", label: "Curva de ganho", default: true, sortable: true, width: 180 },
+  { id: "curva_ganho", get label() { return t("livestock.curvaDeGanho", "Curva de ganho"); }, default: true, sortable: true, width: 180 },
   // D-PROD-198: chave `_v3` para a preferência salva não esconder a coluna nova.
-  { id: "peso_objetivo", label: "Peso objetivo (kg)", default: true, sortable: true, align: "right", width: 140 },
-  { id: "especie", label: "Espécie", default: false, sortable: true, width: 120 },
+  { id: "peso_objetivo", get label() { return t("livestock.pesoObjetivoKg", "Peso objetivo (kg)"); }, default: true, sortable: true, align: "right", width: 140 },
+  { id: "especie", get label() { return t("livestock.especie", "Espécie"); }, default: false, sortable: true, width: 120 },
 ];
 
 export function getCategoriaManejoFieldValue(item, colunaId) {
   if (colunaId === "nome") return item.nome || "";
   if (colunaId === "sigla") return item.sigla || "";
-  if (colunaId === "sexo") return item.sexo || "";
+  if (colunaId === "sexo") return mostrarGravado(item.sexo) || "";
   // Rótulo da faixa fixa ("25 a 36 meses"); par legado fora da lista → "X a Y meses". Grade e CSV.
   if (colunaId === "idade") return rotuloFaixaIdade(item);
   if (colunaId === "curva_ganho") return item.curva_ganho_nome || "";
   if (colunaId === "peso_objetivo") return item.peso_objetivo_kg === null || item.peso_objetivo_kg === undefined ? "" : numeroNaTela(Number(item.peso_objetivo_kg), { maximumFractionDigits: 2 });
-  if (colunaId === "especie") return item.especie || "";
+  if (colunaId === "especie") return mostrarGravado(item.especie) || "";
   return "";
 }
 
@@ -59,7 +61,7 @@ export default function TabelaCategoriasManejo(props) {
       renderCell={(item, colId) => getCategoriaManejoFieldValue(item, colId) || "–"}
       defaultSortKey="nome"
       compararParaOrdenar={compararCategoriasManejo}
-      emptyText="Nenhuma categoria encontrada"
+      emptyText={t("livestock.nenhumaCategoriaEncontrada", "Nenhuma categoria encontrada")}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

@@ -5,6 +5,7 @@ import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } f
 import { chaveDeOperacao } from "@/lib/estoqueEntradasRegras";
 import { excluirTransferenciaGrupo } from "@/services/estoqueEntradasService";
 import { quantidadeComDigitada } from "@/lib/estoqueConsultaRegras";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * D-PROD-421 — "Excluir" da transferência de VÁRIOS produtos (o documento inteiro): todos os produtos voltam ao
@@ -25,12 +26,12 @@ export default function JanelaExcluirTransferenciaGrupo({ documento, empresaId, 
     setRecusa(null);
     try {
       await excluirTransferenciaGrupo({ grupoId: String(documento.transferencia_grupo_id), empresaId, motivo: "Excluída em Estoque → Movimentos", operationId: chave.current });
-      toast.success("Transferência excluída.");
+      toast.success(t("inventory.transferenciaExcluida", "Transferência excluída."));
       onExcluido();
       onFechar();
     } catch (erro) {
       const codigo = codigoDoServidor(erro);
-      setRecusa(codigo ? mensagemDaRecusaTransferencia(codigo, detalhesDoServidor(erro)) : "Não foi possível excluir agora. Verifique a conexão e tente de novo.");
+      setRecusa(codigo ? mensagemDaRecusaTransferencia(codigo, detalhesDoServidor(erro)) : t("inventory.naoFoiPossivelExcluirAgoraVerifique", "Não foi possível excluir agora. Verifique a conexão e tente de novo."));
     } finally {
       setEnviando(false);
     }
@@ -40,21 +41,20 @@ export default function JanelaExcluirTransferenciaGrupo({ documento, empresaId, 
       aberto
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo={`Excluir transferência nº ${documento?.numero ?? ""}`}
+      titulo={t("inventory.excluirTransferenciaN", "Excluir transferência nº {{numero}}", { numero: documento?.numero ?? "" })}
       testId="janela-excluir-transferencia-grupo"
       descricao={
         <>
-          {itens.length} {itens.length === 1 ? "produto" : "produtos"} · {documento?.local_origem ?? "origem"} → {documento?.local_destino ?? "destino"}. Ao excluir, todos
-          os produtos voltam ao depósito de origem. Se um deles não puder voltar, nada é excluído.
+          {tn("inventory.produtosAoExcluirTodosOsProdutosVoltam", { one: "{{count}} produto · {{local_origem}} → {{local_destino}}. Ao excluir, todos os produtos voltam ao depósito de origem. Se um deles não puder voltar, nada é excluído.", other: "{{count}} produtos · {{local_origem}} → {{local_destino}}. Ao excluir, todos os produtos voltam ao depósito de origem. Se um deles não puder voltar, nada é excluído." }, { count: itens.length, local_origem: documento?.local_origem ?? t("inventory.origem", "origem"), local_destino: documento?.local_destino ?? t("inventory.destino", "destino") })}
         </>
       }
       rodape={
         <>
           <button type="button" className="tb-btn min-h-11" onClick={onFechar} disabled={enviando}>
-            Cancelar
+            {t("common.cancelar", "Cancelar")}
           </button>
           <button type="button" className="tb-btn tb-btn-red min-h-11" onClick={() => void excluir()} disabled={enviando} data-testid="transferencia-grupo-confirmar">
-            {enviando ? "Excluindo..." : "Excluir transferência"}
+            {enviando ? t("inventory.excluindo2", "Excluindo...") : t("inventory.excluirTransferencia", "Excluir transferência")}
           </button>
         </>
       }

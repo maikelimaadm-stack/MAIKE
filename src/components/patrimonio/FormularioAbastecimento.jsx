@@ -40,6 +40,7 @@ import { lerNumeroLocal } from "@/lib/dinheiroDecimal";
 import { SEM_PRODUTO, chaveLocais, useOpcoesDoAbastecimento } from "@/hooks/useOpcoesDoAbastecimento";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_ABASTECIMENTO_ID = "formulario-abastecimento";
 
@@ -49,7 +50,7 @@ export { chaveProdutosDoBem, chaveLocais };
 /** Até este número de Produtos (resposta completa) a escolha é por botões; acima, seletor com busca. */
 export const MAXIMO_PRODUTOS_EM_BOTOES = 6;
 
-const ROTULO_NATUREZA_CURTO = /** @type {Record<string, string>} */ ({ MAQUINA: "Máquina", VEICULO: "Veículo", EQUIPAMENTO: "Equipamento" });
+const ROTULO_NATUREZA_CURTO = /** @type {Record<string, string>} */ ({ get MAQUINA() { return t("inventory.maquina", "Máquina"); }, get VEICULO() { return t("inventory.veiculo", "Veículo"); }, get EQUIPAMENTO() { return t("inventory.equipamento", "Equipamento"); } });
 
 /**
  * Texto de cada motivo de "nenhum Produto" do servidor (`resumo.motivo_sem_opcao`,
@@ -57,13 +58,11 @@ const ROTULO_NATUREZA_CURTO = /** @type {Record<string, string>} */ ({ MAQUINA: 
  */
 export const TEXTO_SEM_PRODUTO = Object.freeze(
   /** @type {Record<string, string>} */ ({
-    bem_inativo: "Este bem está inativo: reative-o no cadastro de Bens para abastecer.",
-    sem_tanque_ativo: "Este bem não tem tanque ativo. Cadastre ou reative um tanque no cadastro do bem.",
-    tanque_sem_produto: "Os tanques deste bem não têm Produto aceito. Marque os Produtos aceitos em Bens Patrimoniais › Operação › Tanques.",
-    produto_unidade_incompativel:
-      "O Produto aceito não tem estoque em litros (L), quilos (KG) nem sacos (SACO): o abastecimento não é possível. Aceite no tanque outro Produto em Bens Patrimoniais › Operação › Tanques.",
-    produto_inativo_ou_outra_fazenda:
-      "Os Produtos aceitos pelos tanques deste bem estão inativos ou são de outra fazenda. Ajuste os Produtos aceitos em Bens Patrimoniais › Operação › Tanques.",
+    get bem_inativo() { return t("inventory.esteBemEstaInativoReativeONo", "Este bem está inativo: reative-o no cadastro de Bens para abastecer."); },
+    get sem_tanque_ativo() { return t("inventory.esteBemNaoTemTanqueAtivoCadastre", "Este bem não tem tanque ativo. Cadastre ou reative um tanque no cadastro do bem."); },
+    get tanque_sem_produto() { return t("inventory.osTanquesDesteBemNaoTemProduto", "Os tanques deste bem não têm Produto aceito. Marque os Produtos aceitos em Bens Patrimoniais › Operação › Tanques."); },
+    get produto_unidade_incompativel() { return t("inventory.oProdutoAceitoNaoTemEstoqueEm", "O Produto aceito não tem estoque em litros (L), quilos (KG) nem sacos (SACO): o abastecimento não é possível. Aceite no tanque outro Produto em Bens Patrimoniais › Operação › Tanques."); },
+    get produto_inativo_ou_outra_fazenda() { return t("inventory.osProdutosAceitosPelosTanquesDesteBem", "Os Produtos aceitos pelos tanques deste bem estão inativos ou são de outra fazenda. Ajuste os Produtos aceitos em Bens Patrimoniais › Operação › Tanques."); },
   }),
 );
 
@@ -189,9 +188,9 @@ export default function FormularioAbastecimento({
       escolhaProduto = (
         <div className="col-span-12">
           <AvisoGestao testId="abastecimento-produtos-erro">
-            {mensagemErroAbastecimento(produtosQuery.error, "Não foi possível ler os Produtos deste bem.")}{" "}
+            {mensagemErroAbastecimento(produtosQuery.error, t("inventory.naoFoiPossivelLerOsProdutosDeste", "Não foi possível ler os Produtos deste bem."))}{" "}
             <button type="button" className="underline" onClick={() => produtosQuery.refetch()}>
-              Tentar novamente
+              {t("common.tentarNovamente", "Tentar novamente")}
             </button>
           </AvisoGestao>
         </div>
@@ -199,7 +198,7 @@ export default function FormularioAbastecimento({
     } else if (!respostaDoBem) {
       escolhaProduto = (
         <p role="status" className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="abastecimento-produtos-carregando">
-          Carregando os Produtos deste bem…
+          {t("inventory.carregandoOsProdutosDesteBem", "Carregando os Produtos deste bem…")}
         </p>
       );
     } else if (semProduto) {
@@ -212,11 +211,11 @@ export default function FormularioAbastecimento({
               <>
                 {" "}
                 <a href={createPageUrl("BensPatrimoniais")} className="font-semibold underline" data-testid="abastecimento-abrir-bens">
-                  Abrir Bens Patrimoniais
+                  {t("inventory.abrirBensPatrimoniais", "Abrir Bens Patrimoniais")}
                 </a>
               </>
             ) : (
-              " Peça a quem cuida do cadastro de Bens Patrimoniais."
+              t("inventory.pecaAQuemCuidaDoCadastroDe", " Peça a quem cuida do cadastro de Bens Patrimoniais.")
             )}
           </AvisoGestao>
         </div>
@@ -224,7 +223,7 @@ export default function FormularioAbastecimento({
     } else if (modoBotoes) {
       escolhaProduto = (
         <EscolhaSegmentada
-          rotulo="Produto"
+          rotulo={t("inventory.produto", "Produto")}
           testId="abastecimento-produto"
           value={produtoId ?? ""}
           onChange={(v) => {
@@ -237,7 +236,7 @@ export default function FormularioAbastecimento({
     } else {
       escolhaProduto = (
         <SeletorPaginadoGestao
-          rotulo="Produto"
+          rotulo={t("inventory.produto", "Produto")}
           testId="abastecimento-produto"
           chave={["patrimonio", "abastecimento", "produtos-do-bem", empresaId, bemId]}
           buscar={({ q, cursor, limit }) => listarProdutosDoBem(empresaId, bemId, { q, cursor, limit })}
@@ -246,7 +245,7 @@ export default function FormularioAbastecimento({
           rotuloDaOpcao={(o) => String(o?.produto?.nome ?? "")}
           detalheDaOpcao={(o) => rotuloDaUnidade(o?.produto?.unidade_principal_estoque) || null}
           obrigatorio
-          textoVazio="— Escolha o Produto —"
+          textoVazio={t("inventory.escolhaOProduto3", "— Escolha o Produto —")}
           span={12}
           maiusculas={false}
         />
@@ -255,12 +254,12 @@ export default function FormularioAbastecimento({
   }
 
   return (
-    <CadastroFormShell embedded title="Novo abastecimento">
+    <CadastroFormShell embedded title={t("inventory.novoAbastecimento", "Novo abastecimento")}>
       <div className="mg-b1-record-form">
         <form id={FORMULARIO_ABASTECIMENTO_ID} onSubmit={enviar} className="b1 mg-b1-form-grid mk-gf__cartoes w-full min-h-0" noValidate data-testid="abastecimento-form" data-densidade={DENSIDADE_BASE1}>
-          <CartaoForm titulo="Máquina e Produto" testId="abastecimento-cartao-maquina">
+          <CartaoForm titulo={t("inventory.maquinaEProduto", "Máquina e Produto")} testId="abastecimento-cartao-maquina">
             <SeletorPaginadoGestao
-              rotulo="Máquina/Veículo"
+              rotulo={t("inventory.maquinaVeiculo", "Máquina/Veículo")}
               testId="abastecimento-bem"
               chave={["patrimonio", "abastecimento", "bens", empresaId]}
               buscar={({ q, cursor, limit }) => listarOpcoesAbastecimento("bens", empresaId, { q, cursor, limit, uso: "formulario" })}
@@ -275,13 +274,13 @@ export default function FormularioAbastecimento({
               detalheDaOpcao={(o) => ROTULO_NATUREZA_CURTO[String(o?.natureza ?? "")] ?? null}
               obrigatorio
               erro={erros.bem}
-              textoVazio="— Escolha a máquina ou veículo —"
+              textoVazio={t("inventory.escolhaAMaquinaOuVeiculo", "— Escolha a máquina ou veículo —")}
               span={12}
               maiusculas={false}
             />
             {indisponivel && !produto ? (
               <p role="alert" className="col-span-12 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="abastecimento-produto-indisponivel">
-                O Produto escolhido deixou de estar disponível para este bem. Escolha de novo.
+                {t("inventory.oProdutoEscolhidoDeixouDeEstarDisponivel", "O Produto escolhido deixou de estar disponível para este bem. Escolha de novo.")}
               </p>
             ) : null}
             {escolhaProduto}
@@ -289,7 +288,7 @@ export default function FormularioAbastecimento({
             {produto && tanquesDoProduto.length > 1 ? (
               <>
                 <EscolhaSegmentada
-                  rotulo="Qual tanque será abastecido?"
+                  rotulo={t("inventory.qualTanqueSeraAbastecido", "Qual tanque será abastecido?")}
                   testId="abastecimento-tanque"
                   value={String(form.tanque_id ?? "")}
                   onChange={(v) => mudar({ tanque_id: v }, ["tanque_id", "quantidade"])}
@@ -299,7 +298,7 @@ export default function FormularioAbastecimento({
               </>
             ) : null}
             <EscolhaSegmentada
-              rotulo="Origem"
+              rotulo={t("inventory.origem2", "Origem")}
               testId="abastecimento-origem"
               value={externo ? ORIGEM_EXTERNO : ORIGEM_ESTOQUE}
               onChange={(v) =>
@@ -314,41 +313,41 @@ export default function FormularioAbastecimento({
             />
             {externo ? (
               <B1TextoDeApoio classeNoComputador="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]" data-testid="abastecimento-externo-nota">
-                Posto externo: o combustível não sai do estoque da fazenda. Informe o valor total da nota do posto.
+                {t("inventory.postoExternoOCombustivelNaoSaiDo", "Posto externo: o combustível não sai do estoque da fazenda. Informe o valor total da nota do posto.")}
               </B1TextoDeApoio>
             ) : null}
             {produtoId && !externo ? (
               locaisQuery.isError ? (
                 <div className="col-span-12">
                   <AvisoGestao testId="abastecimento-locais-erro">
-                    {mensagemErroAbastecimento(locaisQuery.error, "Não foi possível ler o saldo. A confirmação confere de novo.")}{" "}
+                    {mensagemErroAbastecimento(locaisQuery.error, t("inventory.naoFoiPossivelLerOSaldoA", "Não foi possível ler o saldo. A confirmação confere de novo."))}{" "}
                     <button type="button" className="underline" onClick={() => locaisQuery.refetch()}>
-                      Tentar novamente
+                      {t("common.tentarNovamente", "Tentar novamente")}
                     </button>
                   </AvisoGestao>
                 </div>
               ) : locaisQuery.isLoading ? (
                 <p role="status" className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
-                  Conferindo o saldo deste Produto…
+                  {t("inventory.conferindoOSaldoDesteProduto", "Conferindo o saldo deste Produto…")}
                 </p>
               ) : !locais.length ? (
                 <div className="col-span-12">
-                  <AvisoGestao testId="abastecimento-sem-saldo">Sem saldo deste Produto nesta fazenda.</AvisoGestao>
+                  <AvisoGestao testId="abastecimento-sem-saldo">{t("inventory.semSaldoDesteProdutoNestaFazenda", "Sem saldo deste Produto nesta fazenda.")}</AvisoGestao>
                 </div>
               ) : locais.length === 1 ? (
                 <>
                   <B1TextoDeApoio classeNoComputador="col-span-12 min-w-0 break-words text-[13px]" data-testid="abastecimento-local-auto">
-                    Sai do estoque: <span className="font-semibold">{String(localEscolhido?.local_nome ?? locais[0].local_nome ?? "")}</span>
+                    {t("inventory.saiDoEstoque", "Sai do estoque:")} <span className="font-semibold">{String(localEscolhido?.local_nome ?? locais[0].local_nome ?? "")}</span>
                   </B1TextoDeApoio>
                   <ErroDoCampo texto={erros.local_estoque_id} />
                 </>
               ) : (
                 <CampoSelect
-                  label="De qual local do estoque?"
+                  label={t("inventory.deQualLocalDoEstoque", "De qual local do estoque?")}
                   value={form.local_estoque_id ?? ""}
                   onChange={(v) => mudar({ local_estoque_id: v || null }, ["local_estoque_id"])}
                   options={locais.map((l) => ({ value: String(l.local_estoque_id), label: String(l.local_nome ?? "") }))}
-                  placeholder="— Escolha o local —"
+                  placeholder={t("inventory.escolhaOLocal", "— Escolha o local —")}
                   required
                   span={12}
                   error={erros.local_estoque_id}
@@ -357,9 +356,9 @@ export default function FormularioAbastecimento({
             ) : null}
           </CartaoForm>
 
-          <CartaoForm titulo="Abastecimento" testId="abastecimento-cartao-abastecimento">
+          <CartaoForm titulo={t("common.abastecimento", "Abastecimento")} testId="abastecimento-cartao-abastecimento">
             <CampoDia
-              label="Data do abastecimento"
+              label={t("inventory.dataDoAbastecimento", "Data do abastecimento")}
               value={form.data_operacional}
               onChange={(v) => mudar({ data_operacional: v }, ["data_operacional"])}
               max={hoje}
@@ -369,7 +368,7 @@ export default function FormularioAbastecimento({
               testId="abastecimento-data"
             />
             <CampoNumero
-              label={unidadeProduto ? `Quantidade abastecida (${rotuloDaUnidade(unidadeProduto)})` : "Quantidade abastecida"}
+              label={unidadeProduto ? t("inventory.quantidadeAbastecida2", "Quantidade abastecida ({{unidadeProduto}})", { unidadeProduto: rotuloDaUnidade(unidadeProduto) }) : t("inventory.quantidadeAbastecida", "Quantidade abastecida")}
               value={form.quantidade}
               onChange={(v) => mudar({ quantidade: v }, ["quantidade"])}
               locale={LOCALE_ABASTECIMENTO}
@@ -386,7 +385,7 @@ export default function FormularioAbastecimento({
             ) : null}
             {externo ? (
               <CampoNumero
-                label={`Valor total da nota (${simboloDaEmpresa()})`}
+                label={t("inventory.valorTotalDaNota", "Valor total da nota ({{valor}})", { valor: simboloDaEmpresa() })}
                 value={form.custo_total ?? ""}
                 onChange={(v) => mudar({ custo_total: v }, ["custo_total"])}
                 locale={LOCALE_ABASTECIMENTO}
@@ -401,7 +400,7 @@ export default function FormularioAbastecimento({
             {contador ? (
               <>
                 <CampoNumero
-                  label={ROTULO_LEITURA[tipoMedidor] ?? "Leitura do medidor"}
+                  label={ROTULO_LEITURA[tipoMedidor] ?? t("inventory.leituraDoMedidor", "Leitura do medidor")}
                   sufixo={unidade}
                   value={form.medidor_leitura}
                   onChange={(v) => {
@@ -418,9 +417,7 @@ export default function FormularioAbastecimento({
                 />
                 <div className="col-span-12 min-w-0 self-center break-words text-[12px] text-[var(--ds-texto-2)] md:col-span-6" data-testid="abastecimento-ultima-leitura">
                   {leituraVigente?.leitura
-                    ? `Última leitura: ${formatarLeitura(leituraVigente.leitura)} ${unidade} em ${formatarDiaAbastecimento(leituraVigente.data)}${
-                        leituraVigente.origem === "CADASTRO" ? " (cadastro do bem)" : leituraVigente.numero ? ` (abastecimento nº ${leituraVigente.numero})` : ""
-                      }`
+                    ? t("inventory.ultimaLeituraEm", "Última leitura: {{leitura}} {{unidade}} em {{data}}{{valor}}", { leitura: formatarLeitura(leituraVigente.leitura), unidade, data: formatarDiaAbastecimento(leituraVigente.data), valor: leituraVigente.origem === "CADASTRO" ? t("inventory.cadastroDoBem", " (cadastro do bem)") : leituraVigente.numero ? t("inventory.abastecimentoN", " (abastecimento nº {{numero}})", { numero: leituraVigente.numero }) : "" })
                     : null}
                 </div>
               </>
@@ -448,23 +445,23 @@ export default function FormularioAbastecimento({
               </>
             ) : null}
             <EscolhaSegmentada
-              rotulo="Completou o tanque?"
+              rotulo={t("inventory.completouOTanque", "Completou o tanque?")}
               testId="abastecimento-tanque-cheio"
               value={form.tanque_cheio === true ? "sim" : "nao"}
               onChange={(v) => mudar({ tanque_cheio: v === "sim" }, [])}
               opcoes={[
-                { value: "sim", label: "Sim" },
-                { value: "nao", label: "Não" },
+                { value: "sim", label: t("common.sim", "Sim") },
+                { value: "nao", label: t("common.nao", "Não") },
               ]}
             />
             <B1TextoDeApoio classeNoComputador="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
-              Responda Sim só se encheu o tanque até o limite: o consumo (km/L, L/h, km/kg ou kg/h) é calculado entre dois abastecimentos com tanque cheio.
+              {t("inventory.respondaSimSoSeEncheuOTanque", "Responda Sim só se encheu o tanque até o limite: o consumo (km/L, L/h, km/kg ou kg/h) é calculado entre dois abastecimentos com tanque cheio.")}
             </B1TextoDeApoio>
           </CartaoForm>
           <CartaoForm testId="abastecimento-cartao-detalhes">
             <div className="col-span-12 min-w-0">
               <B1BotaoDeApoio
-                rotulo={mostrarDetalhes ? "Menos detalhes" : "Mais detalhes"} onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))} testId="abastecimento-mais-detalhes"
+                rotulo={mostrarDetalhes ? t("inventory.menosDetalhes", "Menos detalhes") : t("inventory.maisDetalhes2", "Mais detalhes")} onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))} testId="abastecimento-mais-detalhes"
                 noComputador={
                   <button
                     type="button"
@@ -473,17 +470,17 @@ export default function FormularioAbastecimento({
                     onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))}
                     data-testid="abastecimento-mais-detalhes"
                   >
-                    {mostrarDetalhes ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Mais detalhes
+                    {tn("inventory.maisDetalhes", "{{valor}} Mais detalhes", { valor: mostrarDetalhes ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden /> })}
                   </button>
                 }
               />
             </div>
             {mostrarDetalhes ? (
               <>
-                <CampoTextoLongo label="Observação" value={form.observacao} onChange={(v) => mudar({ observacao: v }, ["observacao"])} maxLength={500} />
+                <CampoTextoLongo label={t("inventory.observacao", "Observação")} value={form.observacao} onChange={(v) => mudar({ observacao: v }, ["observacao"])} maxLength={500} />
                 <ErroDoCampo texto={erros.observacao} />
                 <CampoTexto
-                  label={externo ? "Número da nota ou cupom" : "Referência externa"}
+                  label={externo ? t("inventory.numeroDaNotaOuCupom", "Número da nota ou cupom") : t("inventory.referenciaExterna", "Referência externa")}
                   value={form.referencia_externa}
                   onChange={(v) => mudar({ referencia_externa: v }, ["referencia_externa"])}
                   maxLength={64}
@@ -496,17 +493,17 @@ export default function FormularioAbastecimento({
           </CartaoForm>
           {situacaoPrevia === "invalidada" ? (
             <p role="status" className="col-span-12 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="abastecimento-previa-invalidada">
-              Os dados mudaram desde a revisão: revise de novo antes de confirmar.
+              {t("inventory.osDadosMudaramDesdeARevisaoRevise", "Os dados mudaram desde a revisão: revise de novo antes de confirmar.")}
             </p>
           ) : null}
           {botoesNoRodape ? null : (
             <div className="col-span-12 flex flex-wrap gap-2 pt-1">
               <button type="submit" className={BOTAO_PRIMARIO} disabled={previando} data-testid="abastecimento-previa">
-                <Eye size={16} aria-hidden /> {previando ? "Calculando…" : "Revisar abastecimento"}
+                <Eye size={16} aria-hidden /> {previando ? t("inventory.calculando", "Calculando…") : t("inventory.revisarAbastecimento", "Revisar abastecimento")}
               </button>
               {situacaoPrevia === "valida" ? (
                 <button type="button" className={BOTAO_SECUNDARIO} onClick={onReabrirPrevia} data-testid="abastecimento-reabrir-previa">
-                  Voltar à revisão
+                  {t("inventory.voltarARevisao", "Voltar à revisão")}
                 </button>
               ) : null}
             </div>

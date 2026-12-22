@@ -1,5 +1,6 @@
 import React from "react";
 import { Loader2 } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 /**
  * Tela de carregamento com a marca MAK Gestão (D-PROD-109). `logoUrl` só substitui a logo padrão.
@@ -22,7 +23,7 @@ export default function SplashScreen({ visible, logoUrl }) {
         </div>
         <div className="flex items-center gap-2 text-[var(--ds-acento-texto)]">
           <Loader2 className="w-5 h-5 animate-spin" />
-          <span className="text-sm">Carregando...</span>
+          <span className="text-sm">{t("common.carregando2", "Carregando...")}</span>
         </div>
       </div>
     </div>

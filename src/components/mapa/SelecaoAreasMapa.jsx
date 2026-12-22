@@ -36,40 +36,66 @@ import FolhaDeMenu from "@/components/common/FolhaDeMenu";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { B1Apoio, B1LinhaEscolha, B1LinhaTexto, B1LinhasGrupo, B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { t, tn } from "@/lib/i18n";
 
 // R17: o ✓ do topo da folha vem da biblioteca única.
 const Concluir = ICONE_DA_ACAO.salvar.web;
 
 const CORES_DISPONIVEIS = [
-  { nome: "Branco", cor: "#f8f9fa" },
-  { nome: "Cinza claro", cor: "#d8dee2" },
-  { nome: "Preto", cor: "#2c303e" },
-  { nome: "Azul escuro", cor: "#0d67ad" },
-  { nome: "Azul celeste", cor: "#61aad9" },
-  { nome: "Amarelo", cor: "#efcb19" },
-  { nome: "Verde claro", cor: "#92ca25" },
-  { nome: "Laranja", cor: "#f5a01b" },
-  { nome: "Roxo", cor: "#966fe1" },
+  { get nome() { return t("common.branco", "Branco"); }, cor: "#f8f9fa" },
+  { get nome() { return t("common.cinzaClaro", "Cinza claro"); }, cor: "#d8dee2" },
+  { get nome() { return t("common.preto", "Preto"); }, cor: "#2c303e" },
+  { get nome() { return t("common.azulEscuro", "Azul escuro"); }, cor: "#0d67ad" },
+  { get nome() { return t("common.azulCeleste", "Azul celeste"); }, cor: "#61aad9" },
+  { get nome() { return t("common.amarelo", "Amarelo"); }, cor: "#efcb19" },
+  { get nome() { return t("common.verdeClaro", "Verde claro"); }, cor: "#92ca25" },
+  { get nome() { return t("common.laranja", "Laranja"); }, cor: "#f5a01b" },
+  { get nome() { return t("common.roxo", "Roxo"); }, cor: "#966fe1" },
 ];
 
-const TIPOS_USO = ["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"];
+/** `value` é o que se grava; `label`, o que se lê. */
+const TIPOS_USO = [
+  { value: "Pastagem", get label() { return t("maps.pastagem", "Pastagem"); } },
+  { value: "Agricultura", get label() { return t("maps.agricultura", "Agricultura"); } },
+  { value: "Reserva", get label() { return t("maps.reservaDeArea", "Reserva"); } },
+  { value: "APP", label: "APP" },
+  { value: "Infraestrutura", get label() { return t("maps.infraestrutura", "Infraestrutura"); } },
+];
 /** As ações em lote, na ordem do menu (o da página e o do sistema no iPhone usam esta lista). */
 const ACOES_EM_LOTE = [
-  { id: "aproveitamento", rotulo: "Definir Aproveitamento", Icone: CheckSquare },
-  { id: "uso", rotulo: "Definir Tipo de Uso", Icone: Flag },
-  { id: "cultura", rotulo: "Definir Tipo de Cultura", Icone: Flag },
-  { id: "cor", rotulo: "Definir Cor", Icone: Palette },
-  { id: "renumerar", rotulo: "Reatribuir Códigos", Icone: Layers },
+  { id: "aproveitamento", get rotulo() { return t("maps.definirAproveitamento", "Definir Aproveitamento"); }, Icone: CheckSquare },
+  { id: "uso", get rotulo() { return t("maps.definirTipoDeUso", "Definir Tipo de Uso"); }, Icone: Flag },
+  { id: "cultura", get rotulo() { return t("maps.definirTipoDeCultura", "Definir Tipo de Cultura"); }, Icone: Flag },
+  { id: "cor", get rotulo() { return t("maps.definirCor", "Definir Cor"); }, Icone: Palette },
+  { id: "renumerar", get rotulo() { return t("maps.reatribuirCodigos", "Reatribuir Códigos"); }, Icone: Layers },
 ];
-const APROVEITAMENTO = ["Alta", "Média", "Baixa"];
+const APROVEITAMENTO = [
+  { value: "Alta", get label() { return t("maps.altaAproveitamento", "Alta"); } },
+  { value: "Média", get label() { return t("maps.mediaAproveitamento", "Média"); } },
+  { value: "Baixa", get label() { return t("maps.baixaAproveitamento", "Baixa"); } },
+];
 const TIPOS_CULTURAS = [
-  "Brachiaria", "Mombaça", "Tanzânia", "Tifton", "Piatã", "Marandu", "Panicum", "Elefante",
-  "Milho", "Soja", "Sorgo", "Arroz", "Trigo", "Cevada", "Cana-de-açúcar", "Algodão",
-  "Feijão", "Girassol", "Aveia", "Café", "Eucalipto", "Floresta", "Outros",
+  // Capim: nome da espécie ou da cultivar, igual em todos os idiomas.
+  ...["Brachiaria", "Mombaça", "Tanzânia", "Tifton", "Piatã", "Marandu", "Panicum", "Elefante"].map((v) => ({ value: v, label: v })),
+  { value: "Milho", get label() { return t("maps.milho", "Milho"); } },
+  { value: "Soja", get label() { return t("maps.soja", "Soja"); } },
+  { value: "Sorgo", get label() { return t("maps.sorgo", "Sorgo"); } },
+  { value: "Arroz", get label() { return t("maps.arroz", "Arroz"); } },
+  { value: "Trigo", get label() { return t("maps.trigo", "Trigo"); } },
+  { value: "Cevada", get label() { return t("maps.cevada", "Cevada"); } },
+  { value: "Cana-de-açúcar", get label() { return t("maps.canaDeAcucar", "Cana-de-açúcar"); } },
+  { value: "Algodão", get label() { return t("maps.algodao", "Algodão"); } },
+  { value: "Feijão", get label() { return t("maps.feijao", "Feijão"); } },
+  { value: "Girassol", get label() { return t("maps.girassol", "Girassol"); } },
+  { value: "Aveia", get label() { return t("maps.aveia", "Aveia"); } },
+  { value: "Café", get label() { return t("maps.cafe", "Café"); } },
+  { value: "Eucalipto", get label() { return t("maps.eucalipto", "Eucalipto"); } },
+  { value: "Floresta", get label() { return t("maps.floresta", "Floresta"); } },
+  { value: "Outros", get label() { return t("common.outros", "Outros"); } },
 ];
 /** No celular (modelo Base1): o título da folha, o nome do campo e as opções de cada ação em lote. */
-const TITULO_DA_ACAO = { aproveitamento: "Definir Aproveitamento", uso: "Definir Tipo de Uso", cultura: "Definir Tipo de Cultura", cor: "Definir Cor no Mapa", renumerar: "Reatribuir Códigos" };
-const ROTULO_DO_CAMPO = { aproveitamento: "Aproveitamento", uso: "Tipo de Uso", cultura: "Tipo de Cultura", cor: "Cor" };
+const TITULO_DA_ACAO = { get aproveitamento() { return t("maps.definirAproveitamento", "Definir Aproveitamento"); }, get uso() { return t("maps.definirTipoDeUso", "Definir Tipo de Uso"); }, get cultura() { return t("maps.definirTipoDeCultura", "Definir Tipo de Cultura"); }, get cor() { return t("maps.definirCorNoMapa", "Definir Cor no Mapa"); }, get renumerar() { return t("maps.reatribuirCodigos", "Reatribuir Códigos"); } };
+const ROTULO_DO_CAMPO = { get aproveitamento() { return t("maps.aproveitamento", "Aproveitamento"); }, get uso() { return t("maps.tipoDeUso", "Tipo de Uso"); }, get cultura() { return t("maps.tipoDeCultura", "Tipo de Cultura"); }, get cor() { return t("maps.cor", "Cor"); } };
 const OPCOES_DA_ACAO = { aproveitamento: APROVEITAMENTO, uso: TIPOS_USO, cultura: TIPOS_CULTURAS };
 
 /**
@@ -212,7 +238,7 @@ export default function SelecaoAreasMapa({
         });
       } catch (err) {
         if (mountedRef.current) {
-          setMapError(mensagemFalhaMapa(err, "Falha ao criar o mapa."));
+          setMapError(mensagemFalhaMapa(err, t("maps.falhaAoCriarOMapa", "Falha ao criar o mapa.")));
         }
         return;
       }
@@ -232,7 +258,7 @@ export default function SelecaoAreasMapa({
           setMapReady(true);
         } catch (err) {
           if (mountedRef.current) {
-            setMapError(err?.message || "Falha ao preparar camadas");
+            setMapError(err?.message || t("maps.falhaAoPrepararCamadas", "Falha ao preparar camadas"));
           }
         }
       };
@@ -243,7 +269,7 @@ export default function SelecaoAreasMapa({
         if (created?.erroContornado?.()) return;
         const msg = e?.error?.message || e?.message || "Erro de estilo/tiles";
         if (/style|tile|fetch|network|xhr|401|403|404/i.test(String(msg))) {
-          setMapError("Falha ao carregar o estilo ou tiles do mapa. Tente novamente.");
+          setMapError(t("maps.falhaAoCarregarOEstiloOuTiles", "Falha ao carregar o estilo ou tiles do mapa. Tente novamente."));
         }
       };
 
@@ -273,10 +299,10 @@ export default function SelecaoAreasMapa({
       };
     };
 
-    const t = window.setTimeout(boot, 0);
+    const tt = window.setTimeout(boot, 0);
     return () => {
       cancelled = true;
-      window.clearTimeout(t);
+      window.clearTimeout(tt);
       disposeMap();
     };
   }, [mapEpoch, disposeMap, mapLibrePronta]);
@@ -339,7 +365,7 @@ export default function SelecaoAreasMapa({
       const el = document.createElement("div");
       el.className =
         "pointer-events-none whitespace-nowrap text-xs font-bold uppercase tracking-[0.02em] text-white";
-      el.textContent = String(f.properties?.nome || "ÁREA");
+      el.textContent = String(f.properties?.nome || t("maps.area2", "ÁREA"));
       const marker = new maplibregl.Marker({ element: el, anchor: "center" })
         .setLngLat([lng, lat])
         .addTo(map);
@@ -394,7 +420,7 @@ export default function SelecaoAreasMapa({
     if (batchBusy) return;
     const ids = Array.from(selecionadosRef.current);
     if (ids.length === 0) {
-      toast.error("Selecione áreas no mapa");
+      toast.error(t("maps.selecioneAreasNoMapa", "Selecione áreas no mapa"));
       return;
     }
 
@@ -423,7 +449,7 @@ export default function SelecaoAreasMapa({
         }
       } else if (batchType === "cor") {
         if (!batchValue) {
-          toast.error("Selecione uma cor");
+          toast.error(t("maps.selecioneUmaCor", "Selecione uma cor"));
           return;
         }
         for (const id of ids) {
@@ -443,13 +469,13 @@ export default function SelecaoAreasMapa({
 
       if (summary.allOk && avisoIgnoradas) {
         // Parte da seleção não aceitava a alteração: aplica no resto e mantém a seleção.
-        toast.success(`Atualizado (${summary.ok})`);
+        toast.success(t("maps.atualizado", "Atualizado ({{ok}})", { ok: summary.ok }));
         toast.error(avisoIgnoradas);
         setBatchType(null);
         setBatchValue("");
         invalidateAreas();
       } else if (summary.allOk) {
-        toast.success(`Atualizado (${summary.ok})`);
+        toast.success(t("maps.atualizado", "Atualizado ({{ok}})", { ok: summary.ok }));
         setBatchType(null);
         setBatchValue("");
         selecionadosRef.current.clear();
@@ -458,14 +484,14 @@ export default function SelecaoAreasMapa({
         invalidateAreas();
       } else if (summary.partial) {
         toast.error(
-          `Atualização parcial: ${summary.ok} ok, ${summary.fail} falharam. Seleção preservada.`
+          t("maps.atualizacaoParcialOkFalharamSelecaoPreservada", "Atualização parcial: {{ok}} ok, {{fail}} falharam. Seleção preservada.", { ok: summary.ok, fail: summary.fail })
         );
         invalidateAreas();
       } else {
-        toast.error("Falha ao aplicar alterações");
+        toast.error(t("maps.falhaAoAplicarAlteracoes", "Falha ao aplicar alterações"));
       }
     } catch {
-      toast.error("Falha ao aplicar alterações");
+      toast.error(t("maps.falhaAoAplicarAlteracoes", "Falha ao aplicar alterações"));
     } finally {
       setBatchBusy(false);
     }
@@ -477,13 +503,13 @@ export default function SelecaoAreasMapa({
     const start = Number.parseInt(startNumber || "1", 10);
     const planned = planRenumeracao(areasRef.current, ids, start);
     if (planned.ok !== true) {
-      toast.error(planned.reason || "Renumeração inválida");
+      toast.error(planned.reason || t("maps.renumeracaoInvalida", "Renumeração inválida"));
       return;
     }
     const plan = planned.plan;
     // A renumeração é só online (não tem fila offline): avisa antes de tentar.
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      toast.error("Reatribuir códigos precisa de conexão com a internet. Tente de novo quando estiver online.");
+      toast.error(t("maps.reatribuirCodigosPrecisaDeConexaoComA", "Reatribuir códigos precisa de conexão com a internet. Tente de novo quando estiver online."));
       return;
     }
 
@@ -492,7 +518,7 @@ export default function SelecaoAreasMapa({
       // Uma operação só, atômica no servidor (POST /areas-pastagem/renumerar): troca 1↔2
       // entre áreas da seleção funciona, e uma recusa não deixa códigos pela metade.
       await renumerarAreas(plan);
-      toast.success("Códigos reatribuídos");
+      toast.success(t("maps.codigosReatribuidos", "Códigos reatribuídos"));
       setBatchType(null);
       setStartNumber("");
       selecionadosRef.current.clear();
@@ -500,7 +526,7 @@ export default function SelecaoAreasMapa({
       setSelectionTick((n) => n + 1);
       invalidateAreas();
     } catch (erro) {
-      toast.error(`${mensagemErroRenumeracao(erro)} Seleção preservada.`);
+      toast.error(t("maps.selecaoPreservada", "{{erro}} Seleção preservada.", { erro: mensagemErroRenumeracao(erro) }));
       invalidateAreas();
     } finally {
       setBatchBusy(false);
@@ -511,7 +537,7 @@ export default function SelecaoAreasMapa({
     if (confirmedRef.current) return;
     const ids = Array.from(selecionadosRef.current);
     if (ids.length === 0) {
-      toast.error("Selecione áreas no mapa");
+      toast.error(t("maps.selecioneAreasNoMapa", "Selecione áreas no mapa"));
       return;
     }
     confirmedRef.current = true;
@@ -532,17 +558,17 @@ export default function SelecaoAreasMapa({
 
       {!mapReady && !mapError && (
         <div className="absolute inset-0 flex items-center justify-center bg-white/70 z-10 pointer-events-none">
-          <span className="text-sm font-semibold text-[var(--ds-texto-2)]">Carregando mapa…</span>
+          <span className="text-sm font-semibold text-[var(--ds-texto-2)]">{t("maps.carregandoMapa", "Carregando mapa…")}</span>
         </div>
       )}
 
       {mapError && (
         <div className="absolute inset-x-4 top-1/3 z-30 mx-auto max-w-md space-y-2 rounded-[var(--ds-r-painel)] bg-[var(--ds-superficie)] p-4 shadow-[var(--ds-s2)]">
-          <p className="text-sm font-semibold text-[var(--ds-texto)]">Mapa indisponível</p>
+          <p className="text-sm font-semibold text-[var(--ds-texto)]">{t("maps.mapaIndisponivel", "Mapa indisponível")}</p>
           <p className="text-xs text-[var(--ds-texto-2)]">{mapError}</p>
           {satNote ? <p className="text-xs text-[var(--ds-texto-3)]">{satNote}</p> : null}
           <Button type="button" onClick={retryMap} className="w-full">
-            Tentar novamente
+            {t("common.tentarNovamente", "Tentar novamente")}
           </Button>
         </div>
       )}
@@ -551,7 +577,7 @@ export default function SelecaoAreasMapa({
         onClick={onClose}
         variant="secondary"
         size="icon"
-        aria-label="Fechar"
+        aria-label={t("common.fechar", "Fechar")}
         className="ds-botao--mapa inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground absolute top-1 left-1 z-20 rounded-full bg-[var(--ds-superficie)] shadow-[var(--ds-s-flutuante)] hover:bg-[var(--ds-superficie-2)]"
       >
         <X className="w-5 h-5 text-[var(--ds-texto)]" />
@@ -559,11 +585,11 @@ export default function SelecaoAreasMapa({
 
       {selectionMode ? (
         <div className="absolute top-4 right-4 z-20 rounded-[var(--ds-r-campo)] bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-3 py-2 text-xs text-[var(--ds-texto)] shadow-[var(--ds-s-flutuante)] max-w-[min(90vw,18rem)]">
-          Clique nas áreas do mapa para vincular ao cocho
-          {selectedCount > 0 ? ` · ${selectedCount} selecionada(s)` : ""}
+          {t("maps.cliqueNasAreasDoMapaParaVincular", "Clique nas áreas do mapa para vincular ao cocho")}
+          {selectedCount > 0 ? t("maps.selecionadaS", " · {{selectedCount}} selecionada(s)", { selectedCount }) : ""}
           {satNote ? (
             <div className="mt-1 text-xs text-[var(--ds-texto-3)]">
-              Basemap: ruas (OpenFreeMap). Legado usava satélite.
+              {t("maps.basemapRuasOpenfreemapLegadoUsavaSatelite", "Basemap: ruas (OpenFreeMap). Legado usava satélite.")}
             </div>
           ) : null}
         </div>
@@ -573,7 +599,7 @@ export default function SelecaoAreasMapa({
           <DropdownMenu open={menuDeAcoes && !celular} onOpenChange={setMenuDeAcoes}>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="ds-botao--mapa bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none">
-                <Layers className="w-3.5 h-3.5 mr-2" /> Ações em Lote
+                <Layers className="w-3.5 h-3.5 mr-2" /> {t("maps.acoesEmLote", "Ações em Lote")}
                 {selectedCount > 0 ? ` (${selectedCount})` : ""}
               </Button>
             </DropdownMenuTrigger>
@@ -590,7 +616,7 @@ export default function SelecaoAreasMapa({
           <FolhaDeMenu
             aberta={celular && menuDeAcoes}
             aoFechar={() => setMenuDeAcoes(false)}
-            titulo="Ações em Lote"
+            titulo={t("maps.acoesEmLote", "Ações em Lote")}
             itens={ACOES_EM_LOTE.map((a) => ({ id: a.id, titulo: a.rotulo }))}
             iconeDe={(id) => {
               const Icone = ACOES_EM_LOTE.find((a) => a.id === id)?.Icone;
@@ -601,7 +627,7 @@ export default function SelecaoAreasMapa({
           />
           {satNote ? (
             <div className="rounded-[var(--ds-r-campo)] bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-2 py-1 text-xs text-[var(--ds-texto-3)] shadow-[var(--ds-s-flutuante)] max-w-[14rem] text-right">
-              Ruas (OpenFreeMap). {satNote}
+              {tn("maps.ruasOpenfreemap", "Ruas (OpenFreeMap). {{satNote}}", { satNote })}
             </div>
           ) : null}
         </div>
@@ -610,14 +636,14 @@ export default function SelecaoAreasMapa({
       {selectionMode && (
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
           <Button type="button" variant="outline" size="sm" className="ds-botao--mapa bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none" onClick={onClose}>
-            Cancelar
+            {t("common.cancelar", "Cancelar")}
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={handleConfirmSelection}
           >
-            Usar áreas selecionadas
+            {t("maps.usarAreasSelecionadas", "Usar áreas selecionadas")}
           </Button>
         </div>
       )}
@@ -631,14 +657,14 @@ export default function SelecaoAreasMapa({
             setBatchType(null);
             setBatchValue("");
           }}
-          label={TITULO_DA_ACAO[batchType] || "Ações em Lote"}
-          title={TITULO_DA_ACAO[batchType] || "Ações em Lote"}
+          label={TITULO_DA_ACAO[batchType] || t("maps.acoesEmLote", "Ações em Lote")}
+          title={TITULO_DA_ACAO[batchType] || t("maps.acoesEmLote", "Ações em Lote")}
           headerAction={
             <button
               type="button"
               className="mk-sheet__new mk-sheet__new--salvar"
-              aria-label="Aplicar"
-              title="Aplicar"
+              aria-label={t("common.aplicar", "Aplicar")}
+              title={t("common.aplicar", "Aplicar")}
               data-testid="acao-em-lote-aplicar"
               disabled={batchBusy || (batchType === "cor" && !batchValue) || (batchType === "renumerar" && !startNumber)}
               onClick={batchType === "renumerar" ? aplicarRenumeracao : aplicarLote}
@@ -653,7 +679,7 @@ export default function SelecaoAreasMapa({
                 <B1LinhaEscolha
                   rotulo={ROTULO_DO_CAMPO[batchType]}
                   valor={batchValue}
-                  opcoes={(batchType === "cor" ? CORES_DISPONIVEIS.map((c) => ({ id: c.cor, rotulo: c.nome })) : (OPCOES_DA_ACAO[batchType] || []).map((v) => ({ id: v, rotulo: v })))}
+                  opcoes={(batchType === "cor" ? CORES_DISPONIVEIS.map((c) => ({ id: c.cor, rotulo: c.nome })) : (OPCOES_DA_ACAO[batchType] || []).map((v) => ({ id: v.value, rotulo: v.label })))}
                   onEscolher={setBatchValue}
                   obrigatorio
                   testId={`acao-em-lote-${batchType}`}
@@ -664,7 +690,7 @@ export default function SelecaoAreasMapa({
               <>
                 <B1LinhasGrupo>
                   <B1LinhaTexto
-                    rotulo="Iniciar numeração a partir de"
+                    rotulo={t("maps.iniciarNumeracaoAPartirDe", "Iniciar numeração a partir de")}
                     modo="numeric"
                     valor={startNumber}
                     onMudar={(v) => setStartNumber(v.replace(/[^0-9]/g, ""))}
@@ -672,8 +698,7 @@ export default function SelecaoAreasMapa({
                   />
                 </B1LinhasGrupo>
                 <B1Apoio>
-                  As áreas selecionadas serão ordenadas por Nome (A→Z) e receberão códigos sequenciais.
-                  Conflitos com códigos existentes abortam sem aplicar.
+                  {t("maps.asAreasSelecionadasSeraoOrdenadasPorNome", "As áreas selecionadas serão ordenadas por Nome (A→Z) e receberão códigos sequenciais. Conflitos com códigos existentes abortam sem aplicar.")}
                 </B1Apoio>
               </>
             ) : null}
@@ -692,103 +717,103 @@ export default function SelecaoAreasMapa({
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>
-              {batchType === "aproveitamento" && "Definir Aproveitamento"}
-              {batchType === "uso" && "Definir Tipo de Uso"}
-              {batchType === "cultura" && "Definir Tipo de Cultura"}
-              {batchType === "cor" && "Definir Cor no Mapa"}
-              {batchType === "renumerar" && "Reatribuir Códigos"}
+              {batchType === "aproveitamento" && t("maps.definirAproveitamento", "Definir Aproveitamento")}
+              {batchType === "uso" && t("maps.definirTipoDeUso", "Definir Tipo de Uso")}
+              {batchType === "cultura" && t("maps.definirTipoDeCultura", "Definir Tipo de Cultura")}
+              {batchType === "cor" && t("maps.definirCorNoMapa", "Definir Cor no Mapa")}
+              {batchType === "renumerar" && t("maps.reatribuirCodigos", "Reatribuir Códigos")}
             </DialogTitle>
           </DialogHeader>
           {batchType === "aproveitamento" && (
             <div className="space-y-2">
-              <Label className="block">Aproveitamento</Label>
+              <Label className="block">{t("maps.aproveitamento", "Aproveitamento")}</Label>
               <Select value={batchValue} onValueChange={setBatchValue}>
                 <SelectTrigger className="min-w-0">
-                  <SelectValue placeholder="Selecione" />
+                  <SelectValue placeholder={t("common.selecione", "Selecione")} />
                 </SelectTrigger>
                 <SelectContent>
                   {APROVEITAMENTO.map((v) => (
-                    <SelectItem key={v} value={v} className="cursor-pointer">
-                      {v}
+                    <SelectItem key={v.value} value={v.value} className="cursor-pointer">
+                      {v.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" size="sm" className="shrink-0" onClick={() => setBatchType(null)}>
-                  Cancelar
+                  {t("common.cancelar", "Cancelar")}
                 </Button>
                 <Button
                   size="sm"
                   onClick={aplicarLote}
                   disabled={batchBusy}
                 >
-                  Aplicar
+                  {t("common.aplicar", "Aplicar")}
                 </Button>
               </div>
             </div>
           )}
           {batchType === "uso" && (
             <div className="space-y-2">
-              <Label className="block">Tipo de Uso</Label>
+              <Label className="block">{t("maps.tipoDeUso", "Tipo de Uso")}</Label>
               <Select value={batchValue} onValueChange={setBatchValue}>
                 <SelectTrigger className="min-w-0">
-                  <SelectValue placeholder="Selecione" />
+                  <SelectValue placeholder={t("common.selecione", "Selecione")} />
                 </SelectTrigger>
                 <SelectContent>
                   {TIPOS_USO.map((v) => (
-                    <SelectItem key={v} value={v} className="cursor-pointer">
-                      {v}
+                    <SelectItem key={v.value} value={v.value} className="cursor-pointer">
+                      {v.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" size="sm" className="shrink-0" onClick={() => setBatchType(null)}>
-                  Cancelar
+                  {t("common.cancelar", "Cancelar")}
                 </Button>
                 <Button
                   size="sm"
                   onClick={aplicarLote}
                   disabled={batchBusy}
                 >
-                  Aplicar
+                  {t("common.aplicar", "Aplicar")}
                 </Button>
               </div>
             </div>
           )}
           {batchType === "cultura" && (
             <div className="space-y-2">
-              <Label className="block">Tipo de Cultura</Label>
+              <Label className="block">{t("maps.tipoDeCultura", "Tipo de Cultura")}</Label>
               <Select value={batchValue} onValueChange={setBatchValue}>
                 <SelectTrigger className="min-w-0">
-                  <SelectValue placeholder="Selecione" />
+                  <SelectValue placeholder={t("common.selecione", "Selecione")} />
                 </SelectTrigger>
                 <SelectContent>
                   {TIPOS_CULTURAS.map((v) => (
-                    <SelectItem key={v} value={v} className="cursor-pointer">
-                      {v}
+                    <SelectItem key={v.value} value={v.value} className="cursor-pointer">
+                      {v.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" size="sm" className="shrink-0" onClick={() => setBatchType(null)}>
-                  Cancelar
+                  {t("common.cancelar", "Cancelar")}
                 </Button>
                 <Button
                   size="sm"
                   onClick={aplicarLote}
                   disabled={batchBusy}
                 >
-                  Aplicar
+                  {t("common.aplicar", "Aplicar")}
                 </Button>
               </div>
             </div>
           )}
           {batchType === "cor" && (
             <div className="space-y-3">
-              <Label className="block">Cor</Label>
+              <Label className="block">{t("maps.cor", "Cor")}</Label>
               <div className="grid grid-cols-5 gap-2">
                 {CORES_DISPONIVEIS.map((c) => (
                   <button
@@ -804,40 +829,39 @@ export default function SelecaoAreasMapa({
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" size="sm" className="shrink-0" onClick={() => setBatchType(null)}>
-                  Cancelar
+                  {t("common.cancelar", "Cancelar")}
                 </Button>
                 <Button
                   size="sm"
                   onClick={aplicarLote}
                   disabled={!batchValue || batchBusy}
                 >
-                  Aplicar
+                  {t("common.aplicar", "Aplicar")}
                 </Button>
               </div>
             </div>
           )}
           {batchType === "renumerar" && (
             <div className="space-y-2">
-              <Label className="block">Iniciar numeração a partir de</Label>
+              <Label className="block">{t("maps.iniciarNumeracaoAPartirDe", "Iniciar numeração a partir de")}</Label>
               <Input
                 value={startNumber}
                 onChange={(e) => setStartNumber(e.target.value.replace(/[^0-9]/g, ""))}
                 placeholder="1"
               />
               <p className="text-xs text-[var(--ds-texto-3)]">
-                As áreas selecionadas serão ordenadas por Nome (A→Z) e receberão códigos sequenciais.
-                Conflitos com códigos existentes abortam sem aplicar.
+                {t("maps.asAreasSelecionadasSeraoOrdenadasPorNome", "As áreas selecionadas serão ordenadas por Nome (A→Z) e receberão códigos sequenciais. Conflitos com códigos existentes abortam sem aplicar.")}
               </p>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" size="sm" className="shrink-0" onClick={() => setBatchType(null)}>
-                  Cancelar
+                  {t("common.cancelar", "Cancelar")}
                 </Button>
                 <Button
                   size="sm"
                   onClick={aplicarRenumeracao}
                   disabled={!startNumber || batchBusy}
                 >
-                  Aplicar
+                  {t("common.aplicar", "Aplicar")}
                 </Button>
               </div>
             </div>

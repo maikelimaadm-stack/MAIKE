@@ -6,16 +6,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, EyeOff, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import ConditionalVisibilityEditor from "./ConditionalVisibilityEditor.jsx";
 import TopNoticeDialog from "@/components/common/TopNoticeDialog";
+import { t } from "@/lib/i18n";
 
 const SYSTEM_PANEL_IDS = ["principal", "geral", "compra", "identificacao", "observacoes", "campos_personalizados"];
 const FIXED_PANEL_IDS = ["principal"];
 // Etapa 3D (D-PROD-415): o número da entrada é `numero_entrada` (era `numero_lote`).
 const FIXED_VISIBLE_FIELD_IDS = ["status", "numero_lote", "numero_entrada"];
 const AGGREGATION_OPTIONS = [
-{ value: "sum", label: "Soma" },
-{ value: "avg", label: "Média" },
-{ value: "max", label: "Maior" },
-{ value: "min", label: "Menor" }];
+{ value: "sum", get label() { return t("navigation.soma", "Soma"); } },
+{ value: "avg", get label() { return t("navigation.media", "Média"); } },
+{ value: "max", get label() { return t("navigation.maior", "Maior"); } },
+{ value: "min", get label() { return t("navigation.menor", "Menor"); } }];
 
 
 const iconButtonClass = "h-7 w-7 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] hover:bg-[var(--ds-superficie-2)] text-[var(--ds-texto)] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-40 disabled:bg-[var(--ds-superficie)]";
@@ -139,11 +140,11 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
     const ids = selectedPanelFieldIds.length ? selectedPanelFieldIds : selectedPanelField ? [selectedPanelField] : [];
     if (!ids.length || !activePanel) return;
     if (ids.some((id) => FIXED_VISIBLE_FIELD_IDS.includes(id))) {
-      showRequiredPopup("Código e Ativo não podem ser removidos do layout.");
+      showRequiredPopup(t("navigation.codigoEAtivoNaoPodemSerRemovidos", "Código e Ativo não podem ser removidos do layout."));
       return;
     }
     const requiredMoved = fields.some((field) => ids.includes(field.id) && (field.required || draftRequiredFieldIds.includes(field.id)));
-    if (requiredMoved) showRequiredPopup("Campo obrigatório movido para disponíveis. Ele precisa voltar para o layout antes de salvar.");
+    if (requiredMoved) showRequiredPopup(t("navigation.campoObrigatorioMovidoParaDisponiveisElePrecisa", "Campo obrigatório movido para disponíveis. Ele precisa voltar para o layout antes de salvar."));
     setDraftLayout((prev) => ({ ...prev, [activePanel.id]: (prev[activePanel.id] || []).filter((id) => !ids.includes(id)) }));
     setDraftHiddenFieldIds((prev) => prev.filter((id) => !ids.includes(id)));
     setDraftLockedFieldIds((prev) => prev.filter((id) => !ids.includes(id)));
@@ -154,9 +155,9 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
   const removeAllFields = () => {
     if (!activePanel || panelFieldIds.length === 0) return;
     const ids = [...panelFieldIds].filter((id) => !FIXED_VISIBLE_FIELD_IDS.includes(id));
-    if (ids.length !== panelFieldIds.length) showRequiredPopup("Código e Ativo permaneceram no layout porque são fixos.");
+    if (ids.length !== panelFieldIds.length) showRequiredPopup(t("navigation.codigoEAtivoPermaneceramNoLayoutPorque", "Código e Ativo permaneceram no layout porque são fixos."));
     const requiredMoved = fields.some((field) => ids.includes(field.id) && (field.required || draftRequiredFieldIds.includes(field.id)));
-    if (requiredMoved) showRequiredPopup("Campos obrigatórios movidos para disponíveis. Eles precisam voltar para o layout antes de salvar.");
+    if (requiredMoved) showRequiredPopup(t("navigation.camposObrigatoriosMovidosParaDisponiveisElesPrecisam", "Campos obrigatórios movidos para disponíveis. Eles precisam voltar para o layout antes de salvar."));
     setDraftLayout((prev) => ({ ...prev, [activePanel.id]: (prev[activePanel.id] || []).filter((id) => FIXED_VISIBLE_FIELD_IDS.includes(id)) }));
     setDraftHiddenFieldIds((prev) => prev.filter((id) => !ids.includes(id)));
     setDraftLockedFieldIds((prev) => prev.filter((id) => !ids.includes(id)));
@@ -167,7 +168,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
   const createPanel = () => {
     const id = `painel_${Date.now()}`;
     const nextNumber = draftPanels.filter((panel) => !SYSTEM_PANEL_IDS.includes(panel.id)).length + 1;
-    const nextPanel = { id, label: `Painel Personalizado ${nextNumber}` };
+    const nextPanel = { id, label: t("navigation.painelPersonalizado", "Painel Personalizado {{nextNumber}}", { nextNumber }) };
     setDraftPanels((prev) => [...prev, nextPanel]);
     setDraftLayout((prev) => ({ ...prev, [id]: [] }));
     setActivePanelId(id);
@@ -185,7 +186,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
       return next;
     });
     const requiredMoved = fields.some((field) => fieldIds.includes(field.id) && (field.required || draftRequiredFieldIds.includes(field.id)));
-    if (requiredMoved) showRequiredPopup("Campos obrigatórios ficaram disponíveis. Eles precisam voltar para o layout antes de salvar.");
+    if (requiredMoved) showRequiredPopup(t("navigation.camposObrigatoriosFicaramDisponiveisElesPrecisamVoltar", "Campos obrigatórios ficaram disponíveis. Eles precisam voltar para o layout antes de salvar."));
     setDraftHiddenFieldIds((prev) => prev.filter((id) => !fieldIds.includes(id)));
     setDraftLockedFieldIds((prev) => prev.filter((id) => !fieldIds.includes(id)));
     setActivePanelId(draftPanels.find((panel) => panel.id !== activePanel.id)?.id || "");
@@ -229,12 +230,12 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
     if (!draggedFieldId || !activePanel) return;
     const ids = selectedPanelFieldIds.includes(draggedFieldId) ? selectedPanelFieldIds : [draggedFieldId];
     if (ids.some((id) => FIXED_VISIBLE_FIELD_IDS.includes(id))) {
-      showRequiredPopup("Código e Ativo não podem ser removidos do layout.");
+      showRequiredPopup(t("navigation.codigoEAtivoNaoPodemSerRemovidos", "Código e Ativo não podem ser removidos do layout."));
       setDraggedFieldId(null);
       return;
     }
     const requiredMoved = fields.some((field) => ids.includes(field.id) && (field.required || draftRequiredFieldIds.includes(field.id)));
-    if (requiredMoved) showRequiredPopup("Campo obrigatório movido para disponíveis. Ele precisa voltar para o layout antes de salvar.");
+    if (requiredMoved) showRequiredPopup(t("navigation.campoObrigatorioMovidoParaDisponiveisElePrecisa", "Campo obrigatório movido para disponíveis. Ele precisa voltar para o layout antes de salvar."));
     setDraftLayout((prev) => ({ ...prev, [activePanel.id]: (prev[activePanel.id] || []).filter((id) => !ids.includes(id)) }));
     setDraftHiddenFieldIds((prev) => prev.filter((id) => !ids.includes(id)));
     setDraftLockedFieldIds((prev) => prev.filter((id) => !ids.includes(id)));
@@ -299,7 +300,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
     const usedIds = new Set(Object.values(draftLayout || {}).flat());
     const missingRequiredFields = fields.filter((field) => (field.required || draftRequiredFieldIds.includes(field.id)) && !usedIds.has(field.id));
     if (missingRequiredFields.length > 0) {
-      showRequiredPopup(`Existem campos obrigatórios nos disponíveis: ${missingRequiredFields.map((field) => field.label).join(", ")}. Volte eles para o layout antes de salvar.`);
+      showRequiredPopup(t("navigation.existemCamposObrigatoriosNosDisponiveisVolteEles", "Existem campos obrigatórios nos disponíveis: {{missingRequiredFields}}. Volte eles para o layout antes de salvar.", { missingRequiredFields: missingRequiredFields.map((field) => field.label).join(", ") }));
       return;
     }
 
@@ -374,7 +375,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
       {isCustomField(field) && <CustomMarker />}
       <div className="min-w-0">
         <div className="text-xs font-semibold truncate">{field.label}</div>
-        <div className="text-[10px] text-[var(--ds-texto-2)] truncate">Disponível</div>
+        <div className="text-[10px] text-[var(--ds-texto-2)] truncate">{t("navigation.disponivel", "Disponível")}</div>
       </div>
       {required && <span className="text-[10px] font-bold text-red-600 leading-none">*</span>}
     </button>;
@@ -426,18 +427,18 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
 
   const content =
   <div className="w-full h-full overflow-hidden flex flex-col bg-[var(--ds-superficie)]">
-      {!inline && <DialogHeader className="sr-only"><DialogTitle>Configuração de layout do formulário</DialogTitle></DialogHeader>}
+      {!inline && <DialogHeader className="sr-only"><DialogTitle>{t("navigation.configuracaoDeLayoutDoFormulario", "Configuração de layout do formulário")}</DialogTitle></DialogHeader>}
 
       <div className="border-[var(--ds-borda)] bg-[var(--ds-superficie)] min-h-0 flex flex-col overflow-hidden flex-1 border-b">
         <div className="h-10 flex items-center gap-1 px-2 whitespace-nowrap bg-[var(--ds-superficie)] border-b border-[var(--ds-linha)] overflow-hidden">
-          <Button type="button" variant="outline" size="icon" onClick={() => onOpenChange(false)} className={iconButtonClass} title="Voltar"><ChevronLeft className="w-3.5 h-3.5" /></Button>
-          {!isEditing && <Button type="button" variant="outline" size="icon" onClick={() => setIsEditing(true)} className={iconButtonClass} title="Editar layout"><Pencil className="w-3.5 h-3.5" /></Button>}
-          {isEditing && <Button type="button" variant="outline" size="icon" onClick={createPanel} className={greenButtonClass} title="Novo painel"><Plus className="w-4 h-4" /></Button>}
-          {isEditing && <Button type="button" variant="outline" size="icon" disabled={!activePanel || activePanelIsSystem || activePanelIsFixed} onClick={deletePanel} className={iconButtonClass} title="Excluir painel"><Trash2 className="w-3.5 h-3.5" /></Button>}
-          {isEditing && <Button type="button" variant="outline" size="icon" onClick={handleSave} className={confirmIconButtonClass} title="Salvar alterações"><Check className="w-4 h-4" /></Button>}
-          {isEditing && <Button type="button" variant="outline" size="icon" onClick={discardChanges} className={cancelIconButtonClass} title="Descartar"><X className="w-3.5 h-3.5" /></Button>}
+          <Button type="button" variant="outline" size="icon" onClick={() => onOpenChange(false)} className={iconButtonClass} title={t("common.voltar", "Voltar")}><ChevronLeft className="w-3.5 h-3.5" /></Button>
+          {!isEditing && <Button type="button" variant="outline" size="icon" onClick={() => setIsEditing(true)} className={iconButtonClass} title={t("navigation.editarLayout", "Editar layout")}><Pencil className="w-3.5 h-3.5" /></Button>}
+          {isEditing && <Button type="button" variant="outline" size="icon" onClick={createPanel} className={greenButtonClass} title={t("navigation.novoPainel", "Novo painel")}><Plus className="w-4 h-4" /></Button>}
+          {isEditing && <Button type="button" variant="outline" size="icon" disabled={!activePanel || activePanelIsSystem || activePanelIsFixed} onClick={deletePanel} className={iconButtonClass} title={t("navigation.excluirPainel", "Excluir painel")}><Trash2 className="w-3.5 h-3.5" /></Button>}
+          {isEditing && <Button type="button" variant="outline" size="icon" onClick={handleSave} className={confirmIconButtonClass} title={t("navigation.salvarAlteracoes", "Salvar alterações")}><Check className="w-4 h-4" /></Button>}
+          {isEditing && <Button type="button" variant="outline" size="icon" onClick={discardChanges} className={cancelIconButtonClass} title={t("navigation.descartar", "Descartar")}><X className="w-3.5 h-3.5" /></Button>}
           <div className="ml-auto flex items-center gap-1">
-            {isEditing && <Button type="button" variant="outline" size="icon" onClick={restoreDefault} className={iconButtonClass} title="Restaurar padrão"><RotateCcw className="w-3.5 h-3.5" /></Button>}
+            {isEditing && <Button type="button" variant="outline" size="icon" onClick={restoreDefault} className={iconButtonClass} title={t("navigation.restaurarPadrao", "Restaurar padrão")}><RotateCcw className="w-3.5 h-3.5" /></Button>}
           </div>
         </div>
 
@@ -446,27 +447,27 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
           className="border-r border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 overflow-hidden flex flex-col">
 
           
-            <div className="text-sm font-semibold text-[var(--ds-texto)] mb-2">Campos disponíveis</div>
+            <div className="text-sm font-semibold text-[var(--ds-texto)] mb-2">{t("navigation.camposDisponiveis", "Campos disponíveis")}</div>
             <div className="relative mb-3">
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Procurar campo" className="rounded-[var(--ds-r-campo)] text-xs pr-7 pl-3 h-8" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("common.procurarCampo", "Procurar campo")} className="rounded-[var(--ds-r-campo)] text-xs pr-7 pl-3 h-8" />
               <Search className="w-3.5 h-3.5 text-[var(--ds-texto-2)] absolute right-2.5 top-2.5" />
             </div>
             <div className="flex-1 overflow-auto space-y-1 pr-1" onDragOver={(event) => event.preventDefault()} onDrop={dropFieldToAvailable}>
-              {availableFields.length === 0 ? <div className="text-xs text-[var(--ds-texto-3)] py-4 text-center">Solte aqui para remover do painel.</div> : availableFields.map(renderAvailableField)}
+              {availableFields.length === 0 ? <div className="text-xs text-[var(--ds-texto-3)] py-4 text-center">{t("navigation.solteAquiParaRemoverDoPainel", "Solte aqui para remover do painel.")}</div> : availableFields.map(renderAvailableField)}
             </div>
           </aside>
 
           <section className="border-r border-[var(--ds-borda)] bg-[var(--ds-superficie-suave)] flex flex-col items-center justify-center gap-1.5">
-            <Button type="button" variant="outline" size="icon" disabled={!isEditing || panelFieldIds.length === 0} onClick={removeAllFields} className={iconButtonClass} title="Mover todos para disponíveis"><ChevronsLeft className="w-3.5 h-3.5" /></Button>
-            <Button type="button" variant="outline" size="icon" disabled={!isEditing || selectedPanelFieldIds.length === 0} onClick={removeField} className={iconButtonClass} title="Mover selecionados para disponíveis"><ChevronLeft className="w-3.5 h-3.5" /></Button>
-            <Button type="button" variant="outline" size="icon" disabled={!isEditing || selectedAvailableIds.length === 0} onClick={addField} className={iconButtonClass} title="Adicionar selecionados ao painel"><ChevronRight className="w-3.5 h-3.5" /></Button>
-            <Button type="button" variant="outline" size="icon" disabled={!isEditing || availableFields.length === 0} onClick={addAllFields} className={iconButtonClass} title="Mover todos para o painel"><ChevronsRight className="w-3.5 h-3.5" /></Button>
+            <Button type="button" variant="outline" size="icon" disabled={!isEditing || panelFieldIds.length === 0} onClick={removeAllFields} className={iconButtonClass} title={t("navigation.moverTodosParaDisponiveis", "Mover todos para disponíveis")}><ChevronsLeft className="w-3.5 h-3.5" /></Button>
+            <Button type="button" variant="outline" size="icon" disabled={!isEditing || selectedPanelFieldIds.length === 0} onClick={removeField} className={iconButtonClass} title={t("navigation.moverSelecionadosParaDisponiveis", "Mover selecionados para disponíveis")}><ChevronLeft className="w-3.5 h-3.5" /></Button>
+            <Button type="button" variant="outline" size="icon" disabled={!isEditing || selectedAvailableIds.length === 0} onClick={addField} className={iconButtonClass} title={t("navigation.adicionarSelecionadosAoPainel", "Adicionar selecionados ao painel")}><ChevronRight className="w-3.5 h-3.5" /></Button>
+            <Button type="button" variant="outline" size="icon" disabled={!isEditing || availableFields.length === 0} onClick={addAllFields} className={iconButtonClass} title={t("navigation.moverTodosParaOPainel", "Mover todos para o painel")}><ChevronsRight className="w-3.5 h-3.5" /></Button>
           </section>
 
           <main className="min-w-0 overflow-hidden flex flex-col bg-[var(--ds-superficie)]">
             <div className="relative h-9 bg-[var(--ds-superficie)] flex items-end gap-0 before:absolute before:left-0 before:right-0 before:bottom-0 before:h-px before:bg-[var(--ds-borda)]">
-              <button type="button" onClick={() => scrollPanels(-1)} className={`${tabNavButtonClass} border-r border-[var(--ds-borda)]`} title="Painéis anteriores"><ChevronLeft className="w-3.5 h-3.5" /></button>
-              <button type="button" onClick={() => scrollPanels(1)} className={tabNavButtonClass} title="Próximos painéis"><ChevronRight className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => scrollPanels(-1)} className={`${tabNavButtonClass} border-r border-[var(--ds-borda)]`} title={t("navigation.paineisAnteriores", "Painéis anteriores")}><ChevronLeft className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => scrollPanels(1)} className={tabNavButtonClass} title={t("navigation.proximosPaineis", "Próximos painéis")}><ChevronRight className="w-3.5 h-3.5" /></button>
               <div ref={panelsScrollRef} className="flex min-w-0 flex-1 items-end gap-0 overflow-x-auto overflow-y-hidden px-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                 {draftPanels.map((panel) => {
                 const isActive = activePanel?.id === panel.id;
@@ -510,21 +511,21 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
 
             <div className="flex-1 overflow-auto p-3">
               <div className="flex flex-wrap content-start gap-2 min-h-[160px]" onDragOver={(event) => event.preventDefault()} onDrop={dropAvailableFieldToPanel}>
-                {panelFields.length === 0 ? <div className="text-xs text-[var(--ds-texto-3)] p-4">Painel vazio. Se for painel do sistema, ele será ocultado ao salvar.</div> : panelFields.map(renderPanelField)}
+                {panelFields.length === 0 ? <div className="text-xs text-[var(--ds-texto-3)] p-4">{t("navigation.painelVazioSeForPainelDoSistema", "Painel vazio. Se for painel do sistema, ele será ocultado ao salvar.")}</div> : panelFields.map(renderPanelField)}
               </div>
             </div>
 
             <div className="border-t flex items-center h-10 border-[var(--ds-borda)] bg-[var(--ds-superficie-suave)] gap-3 py-2 px-2">
               <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
-                <span>Oculto:</span>
+                <span>{t("navigation.oculto", "Oculto:")}</span>
                 <GreenCheck checked={!!selectedField && draftHiddenFieldIds.includes(selectedField.id)} disabled={!selectedField || !isEditing || selectedField.required || draftRequiredFieldIds.includes(selectedField.id) || FIXED_VISIBLE_FIELD_IDS.includes(selectedField.id)} onChange={(checked) => toggleListValue(setDraftHiddenFieldIds, selectedField?.id, checked)} />
               </label>
               <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
-                <span>Bloqueado:</span>
+                <span>{t("navigation.bloqueado", "Bloqueado:")}</span>
                 <GreenCheck checked={!!selectedField && draftLockedFieldIds.includes(selectedField.id)} disabled={!selectedField || !isEditing || selectedField.required || draftRequiredFieldIds.includes(selectedField.id)} onChange={(checked) => toggleListValue(setDraftLockedFieldIds, selectedField?.id, checked)} />
               </label>
               <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
-                <span>Obrigatório:</span>
+                <span>{t("navigation.obrigatorio", "Obrigatório:")}</span>
                 <GreenCheck checked={!!selectedField && (selectedField.required || draftRequiredFieldIds.includes(selectedField.id))} disabled={!selectedField || selectedField?.required || !isEditing} onChange={(checked) => {
                 if (checked) {
                   setDraftHiddenFieldIds((prev) => prev.filter((id) => id !== selectedField?.id));
@@ -534,7 +535,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
               }} />
               </label>
               <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
-                <span>Totalizar:</span>
+                <span>{t("navigation.totalizar", "Totalizar:")}</span>
                 <GreenCheck checked={!!selectedField && !!draftAggregationConfig[selectedField.id]?.enabled} disabled={!selectedField || !selectedField?.totalizable || !isEditing} onChange={(checked) => setAggregationEnabled(selectedField?.id, checked)} />
               </label>
               <ConditionalVisibilityEditor selectedField={selectedField} fields={fields} visibilityRules={draftVisibilityRules} onChange={setVisibilityRule} disabled={!isEditing} />
@@ -556,7 +557,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
         open={requiredPopup.open}
         onOpenChange={(nextOpen) => setRequiredPopup((prev) => ({ ...prev, open: nextOpen }))}
         badge="AVISO"
-        title="Atenção"
+        title={t("common.atencao", "Atenção")}
         description={requiredPopup.message}
         type="warning"
         confirmText={null}

@@ -62,10 +62,10 @@ export function diagnosticoDoAparelho({ tela = null, modulo = null, versao = nul
  * @returns {string}
  */
 export function emailDoProblema({ titulo, descricao, diagnostico = [] }) {
-  const assunto = `[${NOME_PRODUTO}] Problema: ${texto(titulo) || "sem título"}`;
+  const assunto = t("common.assuntoDoProblema", "[{{produto}}] Problema: {{titulo}}", { produto: NOME_PRODUTO, titulo: texto(titulo) || t("activities.semTitulo", "sem título") });
   const linhas = [String(descricao || "").trim()];
   if (diagnostico.length) {
-    linhas.push("", "Diagnóstico (revisado por quem enviou):", ...diagnostico.map((d) => `- ${d.rotulo}: ${d.valor}`));
+    linhas.push("", t("common.diagnosticoRevisadoPorQuemEnviou", "Diagnóstico (revisado por quem enviou):"), ...diagnostico.map((d) => `- ${d.rotulo}: ${d.valor}`));
   }
   return `mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join("\n"))}`;
 }

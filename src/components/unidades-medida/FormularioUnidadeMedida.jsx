@@ -4,6 +4,7 @@ import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_UNIDADE_MEDIDA_ID = "formulario-unidade-medida-base1";
 
@@ -37,7 +38,7 @@ export default function FormularioUnidadeMedida({
     if (!form.descricao?.trim()) missing.push("descricao");
     if (missing.length) {
       setInvalidFields(missing);
-      notifyWarning("Atenção", "Preencha os campos obrigatórios: Sigla e Descrição.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatoriosSiglaEDescricao", "Preencha os campos obrigatórios: Sigla e Descrição."));
       return;
     }
     onSubmit({
@@ -57,56 +58,56 @@ export default function FormularioUnidadeMedida({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Sigla"
+        label={t("inventory.sigla", "Sigla")}
         required
         span={4}
         hasValue={Boolean(form.sigla?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("sigla") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("sigla") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={form.sigla}
           onChange={(e) => handleChange("sigla", e.target.value)}
-          placeholder="Ex.: KG"
+          placeholder={t("inventory.exKg", "Ex.: KG")}
           className={`${B1_FIELD_CTL_CLS} uppercase font-mono placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Descrição"
+        label={t("inventory.descricao", "Descrição")}
         required
         span={8}
         hasValue={Boolean(form.descricao?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("descricao") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("descricao") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={form.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="Ex.: Quilograma"
+          placeholder={t("inventory.exQuilograma", "Ex.: Quilograma")}
           className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={6}
         checked={form.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={readOnly}
-        ariaLabel="Unidade ativa"
+        ariaLabel={t("inventory.unidadeAtiva", "Unidade ativa")}
       />
       {!toolbarActions ? (
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -117,7 +118,7 @@ export default function FormularioUnidadeMedida({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={isExistingRecord ? "Editar unidade" : "Nova unidade de medida"}
+      title={isExistingRecord ? t("inventory.editarUnidade", "Editar unidade") : t("common.novaUnidadeDeMedida", "Nova unidade de medida")}
     >
       <div className={embedded ? "mg-b1-record-form" : undefined}>{formBody}</div>
     </CadastroFormShell>

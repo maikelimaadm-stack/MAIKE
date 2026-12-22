@@ -9,6 +9,7 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { registrarErroDoApp } from '@/lib/app/errosDoApp';
+import { t } from '@/lib/i18n';
 
 /**
  * @typedef {{ children?: React.ReactNode, chave?: string, aoVoltarAoInicio?: () => void }} PropsDaFronteira
@@ -56,14 +57,14 @@ export class FronteiraDeErroDaTela extends React.Component {
     if (!this.state.erro) return this.props.children ?? null;
     return (
       <div role="alert" data-testid="erro-da-tela" className="mx-auto max-w-md p-6 text-center text-foreground">
-        <p className="text-base font-semibold">Algo deu errado nesta tela</p>
-        <p className="mt-2 text-sm text-muted-foreground">Tente de novo. Se continuar, volte ao início e abra a tela outra vez.</p>
+        <p className="text-base font-semibold">{t("errors.algoDeuErradoNestaTela", "Algo deu errado nesta tela")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("errors.tenteDeNovoSeContinuarVolteAo", "Tente de novo. Se continuar, volte ao início e abra a tela outra vez.")}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button variant="outline" onClick={this.voltarAoInicio} data-testid="erro-da-tela-inicio">
-            Voltar ao início
+            {t("common.voltarAoInicio", "Voltar ao início")}
           </Button>
           <Button onClick={this.tentarDeNovo} data-testid="erro-da-tela-tentar">
-            Tentar de novo
+            {t("errors.tentarDeNovo", "Tentar de novo")}
           </Button>
         </div>
       </div>

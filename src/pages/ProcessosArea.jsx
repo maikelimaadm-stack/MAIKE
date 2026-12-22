@@ -55,6 +55,7 @@ import {
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
+import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "processos-area";
 /** A lista inteira da fazenda serve à lista filtrada, aos filtros e às áreas com processo aberto: lida uma vez. */
@@ -62,13 +63,13 @@ const FRESCOR_DA_LISTA_MS = 15000;
 
 /** ATIVIDADES-D — o que cada ação da etapa diz quando dá certo e quando falha sem frase do servidor. */
 const TEXTOS_DA_ACAO = Object.freeze({
-  lancar: { ok: "Lançamento gravado", falha: "Não foi possível gravar o lançamento." },
-  editar: { ok: "Lançamento atualizado", falha: "Não foi possível gravar o lançamento." },
-  excluir: { ok: "Lançamento excluído", falha: "Não foi possível excluir o lançamento." },
-  pular: { ok: "Etapa pulada", falha: "Não foi possível pular a etapa." },
-  desfazer: { ok: "Pulo desfeito", falha: "Não foi possível desfazer o pulo." },
-  reabrir: { ok: "Etapa reaberta", falha: "Não foi possível reabrir a etapa." },
-  produtos: { ok: "Produtos previstos gravados", falha: "Não foi possível gravar os produtos previstos." },
+  lancar: { get ok() { return t("activities.lancamentoGravado2", "Lançamento gravado"); }, get falha() { return t("activities.naoFoiPossivelGravarOLancamento", "Não foi possível gravar o lançamento."); } },
+  editar: { get ok() { return t("activities.lancamentoAtualizado", "Lançamento atualizado"); }, get falha() { return t("activities.naoFoiPossivelGravarOLancamento", "Não foi possível gravar o lançamento."); } },
+  excluir: { get ok() { return t("activities.lancamentoExcluido2", "Lançamento excluído"); }, get falha() { return t("activities.naoFoiPossivelExcluirOLancamento", "Não foi possível excluir o lançamento."); } },
+  pular: { get ok() { return t("activities.etapaPulada", "Etapa pulada"); }, get falha() { return t("activities.naoFoiPossivelPularAEtapa", "Não foi possível pular a etapa."); } },
+  desfazer: { get ok() { return t("activities.puloDesfeito", "Pulo desfeito"); }, get falha() { return t("activities.naoFoiPossivelDesfazerOPulo", "Não foi possível desfazer o pulo."); } },
+  reabrir: { get ok() { return t("activities.etapaReaberta", "Etapa reaberta"); }, get falha() { return t("activities.naoFoiPossivelReabrirAEtapa", "Não foi possível reabrir a etapa."); } },
+  produtos: { get ok() { return t("activities.produtosPrevistosGravados", "Produtos previstos gravados"); }, get falha() { return t("activities.naoFoiPossivelGravarOsProdutosPrevistos", "Não foi possível gravar os produtos previstos."); } },
 });
 
 /** As ações da etapa que só pedem um sim: confirmadas na caixa do sistema (R16), sem janela da página. */
@@ -82,18 +83,18 @@ const CONFIRMACAO_SIMPLES = Object.freeze(["reabrir", "desfazer", "excluir"]);
 const textosDaConfirmacao = ({ tipo, etapa, apontamento }) => {
   const nome = `etapa ${etapa?.ordem ?? ""} · ${etapa?.tipo_atividade_nome ?? ""}`.trim();
   if (tipo === "reabrir") {
-    return { titulo: "Reabrir etapa", texto: `Reabrir a ${nome}? Ela volta a aceitar lançamento; os lançamentos feitos ficam.`, rotulo: "Reabrir etapa", perigo: false };
+    return { titulo: t("activities.reabrirEtapa", "Reabrir etapa"), texto: t("activities.reabrirAElaVoltaAAceitarLancamento", "Reabrir a {{nome}}? Ela volta a aceitar lançamento; os lançamentos feitos ficam.", { nome }), rotulo: t("activities.reabrirEtapa", "Reabrir etapa"), perigo: false };
   }
   if (tipo === "desfazer") {
-    return { titulo: "Desfazer pulo", texto: `Desfazer o pulo da ${nome}? Ela volta a ficar pendente.`, rotulo: "Desfazer pulo", perigo: false };
+    return { titulo: t("activities.desfazerPulo", "Desfazer pulo"), texto: t("activities.desfazerOPuloDaElaVoltaA", "Desfazer o pulo da {{nome}}? Ela volta a ficar pendente.", { nome }), rotulo: t("activities.desfazerPulo", "Desfazer pulo"), perigo: false };
   }
   const resumo = resumoDoApontamento(apontamento, etapa);
   return {
-    titulo: "Excluir lançamento",
+    titulo: t("activities.excluirLancamento", "Excluir lançamento"),
     texto: (apontamento?.produtos ?? []).length
-      ? `Excluir o lançamento ${resumo} da ${nome}? Os produtos gastos voltam para o estoque. Não dá para desfazer.`
-      : `Excluir o lançamento ${resumo} da ${nome}? Não dá para desfazer.`,
-    rotulo: "Excluir lançamento",
+      ? t("activities.excluirOLancamentoDaOsProdutosGastos", "Excluir o lançamento {{resumo}} da {{nome}}? Os produtos gastos voltam para o estoque. Não dá para desfazer.", { resumo, nome })
+      : t("activities.excluirOLancamentoDaNaoDaPara", "Excluir o lançamento {{resumo}} da {{nome}}? Não dá para desfazer.", { resumo, nome }),
+    rotulo: t("activities.excluirLancamento", "Excluir lançamento"),
     perigo: true,
   };
 };
@@ -183,13 +184,13 @@ export default function ProcessosArea() {
     exportColumns: colunas,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getProcessoAreaFieldValue(item, colId),
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? [item.area_nome, item.modelo_processo_nome].filter(Boolean).join(" · ") || "Planejamento" : "Novo planejamento",
+      item?.id ? [item.area_nome, item.modelo_processo_nome].filter(Boolean).join(" · ") || t("activities.planejamento", "Planejamento") : t("activities.novoPlanejamento", "Novo planejamento"),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ p) =>
       [p.area_nome, p.setor_nome, p.modelo_processo_nome, p.observacao].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ p) => ({
       id: String(p.id),
-      label: p.area_nome || "Planejamento",
+      label: p.area_nome || t("activities.planejamento", "Planejamento"),
       secondary: p.modelo_processo_nome || undefined,
     }),
     matchRowId: (/** @type {any} */ p, /** @type {string} */ id) => String(p.id) === String(id),
@@ -234,7 +235,7 @@ export default function ProcessosArea() {
   /** @param {string|null|undefined} id */
   const daEmpresaAtual = (id) => Boolean(id) && id === empresaAtual.current;
   const avisarEmpresaAnterior = () =>
-    notifyInfo("Gravação concluída", "A gravação feita na fazenda anterior foi concluída.");
+    notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("common.aGravacaoFeitaNaFazendaAnteriorFoi", "A gravação feita na fazenda anterior foi concluída."));
   const invalidar = () => queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
 
   /** Mostra o processo gravado no registro (só leitura). @param {any} processo */
@@ -259,9 +260,9 @@ export default function ProcessosArea() {
       const lista = Array.isArray(criados) ? criados : [];
       if (lista.length === 1 && lista[0]?.id) abrirGravado(lista[0]);
       else controller.recordHelpers.closeForm();
-      notifySuccess("Sucesso", lista.length > 1 ? `${lista.length} planejamentos criados` : "Planejamento criado");
+      notifySuccess(t("common.sucesso", "Sucesso"), lista.length > 1 ? t("activities.planejamentosCriados", "{{nLista}} planejamentos criados", { nLista: lista.length }) : t("activities.planejamentoCriado", "Planejamento criado"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o planejamento.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOPlanejamento", "Não foi possível salvar o planejamento."))),
   });
 
   const updateMutation = useMutation({
@@ -281,9 +282,9 @@ export default function ProcessosArea() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Planejamento atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.planejamentoAtualizado", "Planejamento atualizado"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o planejamento.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOPlanejamento", "Não foi possível salvar o planejamento."))),
   });
 
   const cancelMutation = useMutation({
@@ -303,9 +304,9 @@ export default function ProcessosArea() {
         });
         controller.recordHelpers.bumpFormEpoch?.();
       }
-      notifySuccess("Sucesso", "Planejamento cancelado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.planejamentoCancelado", "Planejamento cancelado"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível cancelar o planejamento.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelCancelarOPlanejamento", "Não foi possível cancelar o planejamento."))),
   });
 
   const deleteMutation = useMutation({
@@ -324,28 +325,28 @@ export default function ProcessosArea() {
         }
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Planejamento excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("activities.planejamentoExcluido", "Planejamento excluído") });
       }
       const comLancamento = bloqueados.filter((b) => b.code === API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED).length;
       if (comLancamento) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           comLancamento === 1
             ? new ApiError(API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED).message
-            : `${comLancamento} planejamentos têm lançamento e não podem ser excluídos. Exclua os lançamentos ou cancele os planejamentos.`,
+            : t("activities.planejamentosTemLancamentoENaoPodemSer", "{{comLancamento}} planejamentos têm lançamento e não podem ser excluídos. Exclua os lançamentos ou cancele os planejamentos.", { comLancamento }),
         );
       }
       if (bloqueados.length > comLancamento) {
         const outros = bloqueados.length - comLancamento;
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           outros === 1
-            ? "1 planejamento não pôde ser excluído. Atualize a lista e tente de novo."
-            : `${outros} planejamentos não puderam ser excluídos. Atualize a lista e tente de novo.`,
+            ? t("activities.n1PlanejamentoNaoPodeSerExcluidoAtualize", "1 planejamento não pôde ser excluído. Atualize a lista e tente de novo.")
+            : t("activities.planejamentosNaoPuderamSerExcluidosAtualizeA", "{{outros}} planejamentos não puderam ser excluídos. Atualize a lista e tente de novo.", { outros }),
         );
       }
     },
-    onError: (err) => notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+    onError: (err) => notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   /**
@@ -393,7 +394,7 @@ export default function ProcessosArea() {
       }
       substituirProcesso(atualizado);
       setDialogoEtapa(null);
-      notifySuccess("Sucesso", TEXTOS_DA_ACAO[vars.tipo].ok);
+      notifySuccess(t("common.sucesso", "Sucesso"), TEXTOS_DA_ACAO[vars.tipo].ok);
     },
     // A recusa do servidor ("etapa 3: a soma em ha passa da área trabalhada…") aparece na janela, como ele disse. A
     // confirmação simples (reabrir, desfazer o pulo, excluir) é a caixa do sistema: a recusa vem num aviso.
@@ -445,12 +446,12 @@ export default function ProcessosArea() {
 
   submitRef.current = (/** @type {any} */ data) => {
     if (!empresaId) {
-      notifyWarning("Atenção", "Selecione uma fazenda antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("common.selecioneUmaFazendaAntesDeGravar", "Selecione uma fazenda antes de gravar."));
       return;
     }
     if (controller.editingItem?.id) {
       if (/** @type {any} */ (controller.editingItem).situacao !== SITUACAO_ABERTO) {
-        notifyWarning("Atenção", "Só o planejamento aberto pode ser editado.");
+        notifyWarning(t("common.atencao", "Atenção"), t("activities.soOPlanejamentoAbertoPodeSerEditado", "Só o planejamento aberto pode ser editado."));
         return;
       }
       updateMutation.mutate({ id: controller.editingItem.id, data, empresaId });
@@ -475,7 +476,7 @@ export default function ProcessosArea() {
   /** Editar só o processo ABERTO (o concluído e o cancelado não são editados). */
   const editarSelecionado = () => {
     if (alvo && !alvoAberto) {
-      notifyWarning("Atenção", "Só o planejamento aberto pode ser editado.");
+      notifyWarning(t("common.atencao", "Atenção"), t("activities.soOPlanejamentoAbertoPodeSerEditado", "Só o planejamento aberto pode ser editado."));
       return false;
     }
     return controller.handleEditSelected();
@@ -493,7 +494,7 @@ export default function ProcessosArea() {
   if (podeCriar && etapaProximaDoAlvo?.pode?.lancar && !controller.isEditing) {
     acoesDoMenu.push({
       key: "lancar-proxima-etapa",
-      label: `Lançar ${etapaProximaDoAlvo.tipo_atividade_nome || "próxima etapa"}`,
+      label: t("activities.lancar2", "Lançar {{tipo_atividade_nome}}", { tipo_atividade_nome: etapaProximaDoAlvo.tipo_atividade_nome || t("activities.proximaEtapa", "próxima etapa") }),
       disabled: etapaMutation.isPending,
       onSelect: () => abrirDialogoEtapa({ tipo: "lancar", processo: alvo, etapa: etapaProximaDoAlvo }),
     });
@@ -501,7 +502,7 @@ export default function ProcessosArea() {
   if (podeEditar && alvoAberto && !controller.isEditing) {
     acoesDoMenu.push({
       key: "cancelar-processo",
-      label: "Cancelar planejamento",
+      label: t("activities.cancelarPlanejamento", "Cancelar planejamento"),
       disabled: cancelMutation.isPending,
       onSelect: () => setCancelando(alvo),
     });
@@ -509,7 +510,7 @@ export default function ProcessosArea() {
 
   // ATIVIDADES-F1 — a soma por área de todos os processos (inclusive concluídos e cancelados).
   if (mostrarCusto) {
-    acoesDoMenu.push({ key: "custo-por-pasto", label: "Custo por pasto", onSelect: () => setVendoCustoPorPasto(true) });
+    acoesDoMenu.push({ key: "custo-por-pasto", label: t("activities.custoPorPasto", "Custo por pasto"), onSelect: () => setVendoCustoPorPasto(true) });
   }
 
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -518,14 +519,14 @@ export default function ProcessosArea() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os planejamentos. Verifique sua conexão e tente novamente.",
+        t("activities.naoFoiPossivelCarregarOsPlanejamentosVerifique", "Não foi possível carregar os planejamentos. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
 
   const aviso = empresaId ? null : (
     <AvisoGestao testId="processos-area-sem-fazenda">
-      Selecione uma fazenda no topo da tela para ver e criar planejamentos.
+      {t("activities.selecioneUmaFazendaNoTopoDaTela2", "Selecione uma fazenda no topo da tela para ver e criar planejamentos.")}
     </AvisoGestao>
   );
 
@@ -533,8 +534,8 @@ export default function ProcessosArea() {
   const filtrosDaTela = [
     {
       id: "situacao",
-      rotulo: "Situação",
-      nome: "Filtrar por situação",
+      rotulo: t("common.situacao", "Situação"),
+      nome: t("activities.filtrarPorSituacao", "Filtrar por situação"),
       opcoes: [...SITUACAO_FILTRO_OPCOES],
       valor: situacao,
       padrao: SITUACAO_FILTRO_PADRAO,
@@ -543,9 +544,9 @@ export default function ProcessosArea() {
     },
     {
       id: "modelo",
-      rotulo: "Modelo",
-      nome: "Filtrar por modelo",
-      opcoes: opcoesDoFiltro(todos, "modelo_processo_id", "modelo_processo_nome", "Todos os modelos"),
+      rotulo: t("activities.modelo", "Modelo"),
+      nome: t("activities.filtrarPorModelo", "Filtrar por modelo"),
+      opcoes: opcoesDoFiltro(todos, "modelo_processo_id", "modelo_processo_nome", t("activities.todosOsModelos", "Todos os modelos")),
       valor: modeloFiltro,
       padrao: FILTRO_TODOS,
       onChange: setModeloFiltro,
@@ -553,9 +554,9 @@ export default function ProcessosArea() {
     },
     {
       id: "setor",
-      rotulo: "Setor",
-      nome: "Filtrar por setor",
-      opcoes: opcoesDoFiltro(todos, "setor_id", "setor_nome", "Todos os setores"),
+      rotulo: t("activities.setor", "Setor"),
+      nome: t("activities.filtrarPorSetor", "Filtrar por setor"),
+      opcoes: opcoesDoFiltro(todos, "setor_id", "setor_nome", t("activities.todosOsSetores", "Todos os setores")),
       valor: setorFiltro,
       padrao: FILTRO_TODOS,
       onChange: setSetorFiltro,
@@ -563,8 +564,8 @@ export default function ProcessosArea() {
     },
     {
       id: "atraso",
-      rotulo: "Atraso",
-      nome: "Filtrar por atraso",
+      rotulo: t("activities.atraso", "Atraso"),
+      nome: t("activities.filtrarPorAtraso", "Filtrar por atraso"),
       opcoes: [...ATRASO_FILTRO_OPCOES],
       valor: atrasoFiltro,
       padrao: FILTRO_TODOS,
@@ -648,8 +649,8 @@ export default function ProcessosArea() {
   return (
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
-        workspaceTitle="Planejamento"
-        searchPlaceholder="Buscar planejamentos…"
+        workspaceTitle={t("activities.planejamento", "Planejamento")}
+        searchPlaceholder={t("activities.buscarPlanejamentos", "Buscar planejamentos…")}
         formId={FORMULARIO_PROCESSO_AREA_ID}
         columnsForCardsToolbar={colunas}
         controller={screenController}
@@ -662,10 +663,10 @@ export default function ProcessosArea() {
         showDelete={podeExcluir}
         additionalMoreActions={acoesDoMenu.length ? acoesDoMenu : null}
         deleteDialog={{
-          title: "Confirmar exclusão",
-          descriptionOne: "Deseja realmente excluir este planejamento? As etapas saem junto.",
+          title: t("common.confirmarExclusao", "Confirmar exclusão"),
+          descriptionOne: t("activities.desejaRealmenteExcluirEstePlanejamentoAsEtapas", "Deseja realmente excluir este planejamento? As etapas saem junto."),
           descriptionMany: (/** @type {number} */ n) =>
-            `Deseja realmente excluir ${n} planejamentos selecionados? As etapas saem junto.`,
+            t("activities.desejaRealmenteExcluirPlanejamentosSelecionadosAsEtapas", "Deseja realmente excluir {{n}} planejamentos selecionados? As etapas saem junto.", { n }),
         }}
         recordForm={
           <FormularioProcessoArea
@@ -692,7 +693,7 @@ export default function ProcessosArea() {
             processos={controller.visibleRows}
             colunas={colunas}
             storageKey={chaveDasColunas(mostrarCusto)}
-            emptyText={empresaId ? "Nenhum planejamento encontrado" : "Selecione uma fazenda"}
+            emptyText={empresaId ? t("activities.nenhumPlanejamentoEncontrado", "Nenhum planejamento encontrado") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
             onEdit={controller.handleEdit}
             onDelete={controller.handleRequestDelete}
             isLoading={controller.isLoading}

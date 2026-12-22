@@ -49,6 +49,7 @@ import {
   offlineStorageDisponivel,
 } from '@/lib/offline/offlineEntityRuntime';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'Setor';
 const CAMINHO = '/setores';
@@ -72,7 +73,7 @@ export const montarCaminhoListagemPagina = (filtros = {}) => {
   if (typeof filtros.q === 'string' && filtros.q.trim()) params.set('q', filtros.q.trim());
   if (filtros.ativo === true || filtros.ativo === false) params.set('ativo', String(filtros.ativo));
   const qs = params.toString();
-  return qs ? `${CAMINHO}/page?${qs}` : `${CAMINHO}/page`;
+  return qs ? t("maps.page", "{{CAMINHO}}/page?{{qs}}", { CAMINHO, qs }) : `${CAMINHO}/page`;
 };
 
 /**

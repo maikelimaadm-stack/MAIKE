@@ -36,6 +36,7 @@ import { diasEntre, ehDiaValido, formatarDia, somarDias } from '@/lib/diaCivil';
 import { KG_MS_POR_UA_DIA } from './unidadeAnimal';
 import { DIAS_CRESCIMENTO, DIAS_PAR_MAXIMO, DIAS_PAR_MINIMO, PESO_DA_PARTIDA_DIAS, hectaresDoPasto } from './crescimentoDaFazenda';
 import { ROTULO_SITUACAO_CAPIM, SITUACOES_CAPIM, crescimentoDaSituacao, crescimentoNoDia, marcacaoAtual, picoDaCultura } from './situacaoDoCapim';
+import { t } from '@/lib/i18n';
 
 /** Aproveitamento do que o capim cresce (eficiência de pastejo da Embrapa: 45% a 55%). */
 export const EFICIENCIA_PASTEJO = 0.5;
@@ -161,16 +162,16 @@ export const capimDePastejo = (capim) => {
  * @param {any} capim @param {import('./situacaoDoCapim').Situacao} situacao
  * @returns {EstimativaDoCapim}
  */
-export const estimativaDoCapim = (capim, situacao) => ({ rotulo: String(capim?.nome ?? '').trim() || 'o capim', situacao });
+export const estimativaDoCapim = (capim, situacao) => ({ rotulo: String(capim?.nome ?? '').trim() || t("livestock.oCapim", "o capim"), situacao });
 
 /**
  * D-PROD-490 — a estimativa em texto curto, para a tela: "estimativa pelo cadastro de BRAQUIÁRIA MARANDU, capim verde".
  * @param {EstimativaDoCapim|null|undefined} e
  */
 export const textoDaEstimativa = (e) => {
-  if (!e) return 'estimativa pelo capim';
+  if (!e) return t("livestock.estimativaPeloCapim", "estimativa pelo capim");
   const rotulo = ROTULO_SITUACAO_CAPIM[e.situacao];
-  return rotulo ? `estimativa pelo cadastro de ${e.rotulo}, capim ${rotulo.toLowerCase()}` : `estimativa pelo cadastro de ${e.rotulo}`;
+  return rotulo ? t("livestock.estimativaPeloCadastroCapim", "estimativa pelo cadastro de {{nome}}, capim {{situacao}}", { nome: e.rotulo, situacao: rotulo.toLowerCase() }) : t("livestock.estimativaPeloCadastro", "estimativa pelo cadastro de {{nome}}", { nome: e.rotulo });
 };
 
 /**
@@ -293,6 +294,8 @@ export const capacidadesDaFazenda = ({ areas, culturas = [], medidos = [], medic
  * capim cresceu no descanso).
  */
 export const TEXTO_SEM_CAPACIDADE = `Sem medição: meça na saída do gado e de novo na próxima entrada (de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois), ou digite a capacidade no cadastro do pasto.`;
+/** `TEXTO_SEM_CAPACIDADE` no idioma da tela. */
+export const textoSemCapacidade = () => t("livestock.semMedicaoMecaNaSaidaDoGado", "Sem medição: meça na saída do gado e de novo na próxima entrada (de {{minimo}} a {{maximo}} dias depois), ou digite a capacidade no cadastro do pasto.", { minimo: DIAS_PAR_MINIMO, maximo: DIAS_PAR_MAXIMO });
 /** D-PROD-475: pasto sem capim no cadastro não tem estimativa nem par de medições. */
 export const TEXTO_SEM_CAPIM = 'Sem capim no cadastro do pasto: escolha o capim para ver a estimativa, ou digite a capacidade.';
 /** D-PROD-490: sem a situação do capim marcada, a estimativa não sai. */
@@ -320,23 +323,23 @@ export const TEXTO_SEM_NUMERO = 'Falta o crescimento do capim no cadastro da cul
 export const faltaParaCapacidade = ({ areaId, medicoes = [], hoje, semCapim = false, semSituacao = false, semNumero = false }) => {
   const { medicoes: n, ultima: ultimaOuNada } = medicoesDoPasto({ areaId, medicoes, hoje });
   const ultima = ultimaOuNada ?? '';
-  if (semCapim) return { texto: TEXTO_SEM_CAPIM, medicoes: n, ultima: n ? ultima : null, motivo: 'SEM_CAPIM' };
-  if (!n) return { texto: TEXTO_SEM_CAPACIDADE, medicoes: 0, ultima: null, motivo: 'SEM_MEDICAO' };
-  const antes = semSituacao ? `${TEXTO_SEM_SITUACAO} ` : semNumero ? `${TEXTO_SEM_NUMERO} ` : '';
+  if (semCapim) return { texto: t("livestock.semCapimNoCadastroDoPastoEscolha", "Sem capim no cadastro do pasto: escolha o capim para ver a estimativa, ou digite a capacidade."), medicoes: n, ultima: n ? ultima : null, motivo: 'SEM_CAPIM' };
+  if (!n) return { texto: textoSemCapacidade(), medicoes: 0, ultima: null, motivo: 'SEM_MEDICAO' };
+  const antes = semSituacao ? t("livestock.marqueNoMapaSeOCapimEsta", "Marque no mapa se o capim está verde, mais ou menos ou seco para ver a estimativa. ") : semNumero ? t("livestock.faltaOCrescimentoDoCapimNoCadastro", "Falta o crescimento do capim no cadastro da cultura: preencha ou use \"Incluir lista de referência\" em Culturas para ver a estimativa. ") : '';
   /** @type {MotivoDaFalta|null} */
   const daEstimativa = semSituacao ? 'SEM_SITUACAO' : semNumero ? 'SEM_NUMERO' : null;
   const de = somarDias(ultima, DIAS_PAR_MINIMO);
   const ate = somarDias(ultima, DIAS_PAR_MAXIMO);
   if (hoje > ate) {
     return {
-      texto: `${antes}A última medição (${formatarDia(ultima)}) passou de ${DIAS_PAR_MAXIMO} dias: meça na próxima saída ou entrada do gado e de novo de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois, para o app saber quanto o capim cresce.`,
+      texto: t("livestock.aUltimaMedicaoPassouDeDiasMeca", "{{antes}}A última medição ({{ultima}}) passou de {{DIAS_PAR_MAXIMO}} dias: meça na próxima saída ou entrada do gado e de novo de {{DIAS_PAR_MINIMO}} a {{DIAS_PAR_MAXIMO}} dias depois, para o app saber quanto o capim cresce.", { antes, ultima: formatarDia(ultima), DIAS_PAR_MAXIMO, DIAS_PAR_MINIMO }),
       medicoes: n,
       ultima,
       motivo: daEstimativa ?? 'MEDIR_DE_NOVO',
     };
   }
   return {
-    texto: `${antes}Meça na próxima entrada do gado (de ${formatarDia(de)} a ${formatarDia(ate)}): aí o app sabe quanto o capim cresceu no descanso.`,
+    texto: t("livestock.mecaNaProximaEntradaDoGadoDe", "{{antes}}Meça na próxima entrada do gado (de {{de}} a {{ate}}): aí o app sabe quanto o capim cresceu no descanso.", { antes, de: formatarDia(de), ate: formatarDia(ate) }),
     medicoes: n,
     ultima,
     motivo: daEstimativa ?? 'PROXIMA_ENTRADA',

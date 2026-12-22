@@ -4,6 +4,7 @@
  * endereço, pelo país da empresa ou pelo aparelho.
  */
 import { PAISES } from './paises.js';
+import { t } from '@/lib/i18n';
 
 /** Minutos do fuso em relação ao UTC num instante. @param {string} fuso @param {Date} quando */
 const minutosDoUtc = (fuso, quando) => {
@@ -18,7 +19,7 @@ const minutosDoUtc = (fuso, quando) => {
 /** "UTC−5", "UTC+9:30". @param {number} minutos */
 const textoDoUtc = (minutos) => {
   const m = Math.abs(minutos);
-  return `UTC${minutos < 0 ? '−' : '+'}${Math.floor(m / 60)}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''}`;
+  return t("common.utc", "UTC{{valor}}{{m}}{{valor2}}", { valor: minutos < 0 ? '−' : '+', m: Math.floor(m / 60), valor2: m % 60 ? `:${String(m % 60).padStart(2, '0')}` : '' });
 };
 
 /** A hora do fuso em janeiro e em julho; diferentes onde há horário de verão ("UTC−6 / UTC−5"). @param {string} fuso @param {number} ano */

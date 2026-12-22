@@ -6,6 +6,7 @@ import { CampoNumero, Dado } from "@/components/lancar-atividade/TelasDosItens";
 import { numeroNoCampo } from "@/components/lancar-atividade/regrasDaTela";
 import { CampoTexto, ResumoDoServico, rodapeDeGravar } from "./pecas";
 import { DESTINOS_DA_SOBRA, litrosBr, numeroDe } from "./regrasDoServico";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * "Destino da sobra" (artefato: qve): o que fazer com a calda que está no tanque — passar para outro implemento,
@@ -46,46 +47,46 @@ export default function TelaDestinoDaSobra({ saldo, impId, op, sub, hoje, envian
   };
 
   return (
-    <CascaDetalhe titulo="Destino da sobra" sub={sub} onVoltar={onVoltar} chaveTela="destino" anim="empurrar" rodape={rodapeDeGravar({ rotulo: "Confirmar", enviando, onClick: gravar })} data-testid="atividade-tela-destino">
+    <CascaDetalhe titulo={t("machinery.destinoDaSobra", "Destino da sobra")} sub={sub} onVoltar={onVoltar} chaveTela="destino" anim="empurrar" rodape={rodapeDeGravar({ rotulo: t("common.confirmar", "Confirmar"), enviando, onClick: gravar })} data-testid="atividade-tela-destino">
       <div className="mk-atp mk-atp--form">
         <ResumoDoServico>
-          <Dado rotulo="No tanque">{litrosBr(saldo)}</Dado>
+          <Dado rotulo={t("machinery.noTanque", "No tanque")}>{litrosBr(saldo)}</Dado>
         </ResumoDoServico>
-        <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
-        <Cartao titulo="Para onde vai">
+        <CardData rotulo={t("machinery.data", "Data")} value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
+        <Cartao titulo={t("machinery.paraOndeVai", "Para onde vai")}>
           <CampoEscolha
-            rotulo="Destino"
+            rotulo={t("machinery.destino", "Destino")}
             obrigatorio
             valor={form.tipo}
             opcoes={[...DESTINOS_DA_SOBRA]}
             onEscolher={(v) => mudar({ tipo: v })}
-            vazio="Escolher o destino"
+            vazio={t("machinery.escolherODestino", "Escolher o destino")}
             erro={erros.includes("tipo")}
             testId="destino-tipo"
             semPesquisa
           />
           {form.tipo === "transferencia" ? (
             <CampoEscolha
-              rotulo="Implemento"
+              rotulo={t("machinery.implemento", "Implemento")}
               obrigatorio
               valor={form.destino_implemento_id}
               opcoes={implementos}
               onEscolher={(v) => mudar({ destino_implemento_id: v })}
-              vazio="Escolher o implemento"
+              vazio={t("machinery.escolherOImplemento", "Escolher o implemento")}
               erro={erros.includes("destino")}
               testId="destino-implemento"
             />
           ) : null}
-          <CampoNumero rotulo="Litros" valor={form.litros} onMudar={(v) => mudar({ litros: v })} erro={erros.includes("litros")} testId="destino-litros" />
-          {erros.includes("litros") ? <Nota alerta>De 1 a {litrosBr(saldo)}.</Nota> : null}
+          <CampoNumero rotulo={t("machinery.litros", "Litros")} valor={form.litros} onMudar={(v) => mudar({ litros: v })} erro={erros.includes("litros")} testId="destino-litros" />
+          {erros.includes("litros") ? <Nota alerta>{tn("machinery.de1A", "De 1 a {{saldo}}.", { saldo: litrosBr(saldo) })}</Nota> : null}
           {pedeMotivo ? (
             <CampoTexto
-              rotulo="Motivo"
+              rotulo={t("machinery.motivo", "Motivo")}
               valor={form.motivo}
               onMudar={(v) => mudar({ motivo: v })}
               erro={erros.includes("motivo")}
               testId="destino-motivo"
-              placeholder="Ex.: implemento quebrou e a calda estragou"
+              placeholder={t("machinery.exImplementoQuebrouEACaldaEstragou", "Ex.: implemento quebrou e a calda estragou")}
             />
           ) : null}
         </Cartao>

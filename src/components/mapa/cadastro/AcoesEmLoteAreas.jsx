@@ -8,8 +8,9 @@ import { atualizarArea, renumerarAreas } from "@/services/mapaService";
 import { mensagemErroRenumeracao } from "@/domain/areas/mensagemErroRenumeracao";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { buildColorBatchPayload, planRenumeracao } from "@/lib/maplibre/selecaoAreasMapa";
+import { t } from "@/lib/i18n";
 
-const TITULOS = { setor: "Definir setor", cor: "Definir cor no mapa", renumerar: "Reatribuir códigos" };
+const TITULOS = { get setor() { return t("livestock.definirSetor", "Definir setor"); }, get cor() { return t("livestock.definirCorNoMapa", "Definir cor no mapa"); }, get renumerar() { return t("livestock.reatribuirCodigos", "Reatribuir códigos"); } };
 
 const navegadorOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -37,12 +38,12 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
 
   const aplicar = async () => {
     if (!areas.length) {
-      toast.error("Selecione ao menos uma área!");
+      toast.error(t("livestock.selecioneAoMenosUmaArea", "Selecione ao menos uma área!"));
       return;
     }
     if (acao === "renumerar" && navegadorOffline()) {
       // A renumeração é só online (não tem fila offline): avisa antes de tentar.
-      toast.error("Reatribuir códigos precisa de conexão com a internet. Tente de novo quando estiver online.");
+      toast.error(t("livestock.reatribuirCodigosPrecisaDeConexaoComA", "Reatribuir códigos precisa de conexão com a internet. Tente de novo quando estiver online."));
       return;
     }
     setAplicando(true);
@@ -52,7 +53,7 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
       if (acao === "setor") {
         const setor = setores.find((s) => s.id === setorId);
         if (!setor) {
-          toast.error("Selecione um setor válido");
+          toast.error(t("livestock.selecioneUmSetorValido", "Selecione um setor válido"));
           return;
         }
         gravacoes = areas.map((a) => () => atualizarArea(a.id, { setor_id: setor.id, setor_nome: setor.nome }));
@@ -61,7 +62,7 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
       } else if (acao === "renumerar") {
         const primeiro = parseInt(inicio || "1", 10);
         if (Number.isNaN(primeiro)) {
-          toast.error("Informe um número inicial válido");
+          toast.error(t("livestock.informeUmNumeroInicialValido", "Informe um número inicial válido"));
           return;
         }
         // A colisão é com as áreas FORA da seleção: a lista inteira, com as selecionadas por cima (mais novas).
@@ -69,7 +70,7 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
         for (const a of areas) porId.set(String(a.id), a);
         const planejado = planRenumeracao([...porId.values()], areas.map((a) => String(a.id)), primeiro);
         if (planejado.ok !== true) {
-          toast.error(planejado.reason || "Renumeração inválida");
+          toast.error(planejado.reason || t("livestock.renumeracaoInvalida", "Renumeração inválida"));
           return;
         }
         // Uma operação só, atômica no servidor (POST /areas-pastagem/renumerar): troca 1↔2
@@ -80,7 +81,7 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
           toast.error(mensagemErroRenumeracao(erro));
           return;
         }
-        toast.success("Códigos reatribuídos");
+        toast.success(t("livestock.codigosReatribuidos", "Códigos reatribuídos"));
         onAplicado();
         return;
       }
@@ -88,17 +89,17 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
       const falhas = resultados.filter((r) => r.status === "rejected").length;
       const certas = resultados.length - falhas;
       if (!falhas) {
-        toast.success("Atualizado com sucesso");
+        toast.success(t("livestock.atualizadoComSucesso", "Atualizado com sucesso"));
         onAplicado();
       } else if (certas) {
         // Parte foi gravada: a lista precisa mostrar o que mudou.
-        toast.error(`Atualização parcial: ${certas} ${certas === 1 ? "área atualizada" : "áreas atualizadas"}, ${falhas} com falha.`);
+        toast.error(t("livestock.atualizacaoParcialAreasAtualizadasComFalha", { one: "Atualização parcial: {{count}} área atualizada, {{falhas}} com falha.", other: "Atualização parcial: {{count}} áreas atualizadas, {{falhas}} com falha." }, { count: certas, falhas }));
         onAplicado();
       } else {
-        toast.error("Falha ao aplicar alterações");
+        toast.error(t("livestock.falhaAoAplicarAlteracoes", "Falha ao aplicar alterações"));
       }
     } catch {
-      toast.error("Falha ao aplicar alterações");
+      toast.error(t("livestock.falhaAoAplicarAlteracoes", "Falha ao aplicar alterações"));
     } finally {
       setAplicando(false);
     }
@@ -112,17 +113,17 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
       onFechar={onFechar}
       podeFechar={!aplicando}
       titulo={acao ? TITULOS[acao] : ""}
-      descricao={`${areas.length} ${areas.length === 1 ? "área selecionada" : "áreas selecionadas"}.`}
+      descricao={t("maps.areasSelecionadas", { one: "{{count}} área selecionada.", other: "{{count}} áreas selecionadas." }, { count: areas.length })}
       testId="areas-acao-em-lote"
       rodape={
         <>
           <button type="button" className="tb-btn" onClick={onFechar} disabled={aplicando}>
             <X className="h-4 w-4" aria-hidden />
-            Cancelar
+            {t("common.cancelar", "Cancelar")}
           </button>
           <button type="button" className="tb-btn tb-btn-green" onClick={aplicar} disabled={desabilitado}>
             <Check className="h-4 w-4" aria-hidden />
-            Aplicar
+            {t("common.aplicar", "Aplicar")}
           </button>
         </>
       }
@@ -136,9 +137,9 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
         }}
       >
         {acao === "setor" ? (
-          <B1Field label="Setor" required span={12} hasValue={Boolean(setorId)}>
+          <B1Field label={t("livestock.setor", "Setor")} required span={12} hasValue={Boolean(setorId)}>
             <B1Select
-              aria-label="Setor"
+              aria-label={t("livestock.setor", "Setor")}
               value={setorId}
               onChange={(e) => setSetorId(e.target.value)}
               className={B1_FIELD_CTL_CLS}
@@ -154,7 +155,7 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
           </B1Field>
         ) : null}
         {acao === "cor" ? (
-          <div className="col-span-12 grid grid-cols-5 gap-2" role="radiogroup" aria-label="Cor no mapa">
+          <div className="col-span-12 grid grid-cols-5 gap-2" role="radiogroup" aria-label={t("livestock.corNoMapa", "Cor no mapa")}>
             {CORES_DISPONIVEIS.map((c) => (
               <button
                 key={c.cor}
@@ -171,7 +172,7 @@ export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores
           </div>
         ) : null}
         {acao === "renumerar" ? (
-          <B1Field label="Número inicial" required span={12} hasValue={Boolean(inicio)}>
+          <B1Field label={t("livestock.numeroInicial", "Número inicial")} required span={12} hasValue={Boolean(inicio)}>
             <input
               type="text"
               inputMode="numeric"

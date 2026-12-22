@@ -10,6 +10,7 @@
  * Guia: docs/engineering/MODELO-LINHAS-BASE1.md.
  */
 import { CONSULTAS_DE_TELA, LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR } from "@/lib/tela/faixas";
+import { t } from "@/lib/i18n";
 
 /** Medidas (px, salvo onde diz). */
 export const MEDIDAS_DO_MODELO = Object.freeze({
@@ -90,12 +91,12 @@ export const RECORTE_DA_SETA = "7.8 4.8 8.4 14.4";
  * O que aparece no campo VAZIO. Nada de exemplo comprido dentro do campo ("Ex.: Sal mineral…"): sempre uma destas.
  */
 export const VAZIO_DO_MODELO = Object.freeze({
-  digitar: "Digitar",
-  escolher: "Selecionar",
+  get digitar() { return t("common.digitar", "Digitar"); },
+  get escolher() { return t("common.selecionar2", "Selecionar"); },
   decimal: "0,00",
-  adicionar: "Adicionar",
+  get adicionar() { return t("common.adicionar", "Adicionar"); },
   semValor: "—",
-  nadaAchado: "Nenhum resultado",
+  get nadaAchado() { return t("common.nenhumResultado", "Nenhum resultado"); },
 });
 
 /**
@@ -104,11 +105,11 @@ export const VAZIO_DO_MODELO = Object.freeze({
  * `recolher` / `expandir`: à direita do nome das Observações. `tirarFoto` / `daGaleria`: de onde vem a foto.
  */
 export const ACOES_DO_MODELO = Object.freeze({
-  limpar: "Limpar seleção",
-  recolher: "Recolher",
-  expandir: "Expandir",
-  tirarFoto: "Tirar foto",
-  daGaleria: "Escolher da galeria",
+  get limpar() { return t("common.limparSelecao", "Limpar seleção"); },
+  get recolher() { return t("common.recolher", "Recolher"); },
+  get expandir() { return t("common.expandir", "Expandir"); },
+  get tirarFoto() { return t("inventory.tirarFoto", "Tirar foto"); },
+  get daGaleria() { return t("common.escolherDaGaleria", "Escolher da galeria"); },
 });
 
 /**

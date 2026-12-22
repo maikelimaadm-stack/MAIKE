@@ -8,6 +8,8 @@
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import { normalizarPrioridadeTarefa } from '@/lib/tarefas/prioridade';
 import { somarUa } from '@/domain/pastagem/unidadeAnimal';
+import { t } from '@/lib/i18n';
+import { mostrarGravado } from '@/lib/i18n/gravados';
 
 const TRANSFERENCIA = 'Transferência de Área';
 const DIA_MS = 86400000;
@@ -121,6 +123,15 @@ export const tipoDoPontoNoFiltro = (ponto, origem) => {
   return tipo ? tipo.charAt(0).toUpperCase() + tipo.slice(1).toLowerCase() : 'Outro';
 };
 
+/** O tipo do ponto como aparece no filtro; tipo sem tradução fica como foi gravado. @param {string} tipo */
+const rotuloDoTipoDePonto = (tipo) => {
+  if (tipo === TIPO_PONTO_COCHO) return t("livestock.cocho", "Cocho");
+  if (tipo === TIPO_PONTO_DEPOSITO) return t("inventory.deposito", "Depósito");
+  if (tipo === 'Bebedouro') return t("maps.bebedouro", "Bebedouro");
+  if (tipo === 'Outro') return t("livestock.outro", "Outro");
+  return mostrarGravado(tipo);
+};
+
 /**
  * Opções do filtro "Tipo de ponto": cocho e depósito primeiro, depois os tipos dos pontos de referência, sem repetir.
  * @param {any[]} pontosReferencia já sem os cochos e depósitos
@@ -130,7 +141,7 @@ export const opcoesDeTipoDePonto = (pontosReferencia) => {
   const outros = [...new Set((pontosReferencia || []).map((p) => tipoDoPontoNoFiltro(p, 'referencia')))]
     .filter((t) => t !== TIPO_PONTO_COCHO && t !== TIPO_PONTO_DEPOSITO)
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  return [TIPO_PONTO_COCHO, TIPO_PONTO_DEPOSITO, ...outros].map((t) => ({ value: t, label: t }));
+  return [TIPO_PONTO_COCHO, TIPO_PONTO_DEPOSITO, ...outros].map((tipo) => ({ value: tipo, label: rotuloDoTipoDePonto(tipo) }));
 };
 
 /**
@@ -250,9 +261,9 @@ export const responsaveisDasTarefas = (tarefas) => {
     }
   }
   const lista = [...rotulos]
-    .map(([valor, nome]) => ({ valor, rotulo: nome || 'Responsável sem nome' }))
+    .map(([valor, nome]) => ({ valor, rotulo: nome || t("maps.responsavelSemNome", "Responsável sem nome") }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR') || a.valor.localeCompare(b.valor));
-  if (semResponsavel) lista.push({ valor: SEM_RESPONSAVEL, rotulo: 'Sem responsável' });
+  if (semResponsavel) lista.push({ valor: SEM_RESPONSAVEL, rotulo: t("maps.semResponsavel", "Sem responsável") });
   return lista;
 };
 

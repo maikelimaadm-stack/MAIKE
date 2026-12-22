@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { t } from "@/lib/i18n";
 
 const ALWAYS = "__always__";
 const EMPTY = "__empty__";
@@ -51,13 +52,13 @@ export default function ConditionalVisibilityEditor({ selectedField, fields = []
 
   return (
     <div className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
-      <span>Exibir se:</span>
+      <span>{t("common.exibirSe", "Exibir se:")}</span>
       <Select value={sourceValue} onValueChange={setSource} disabled={!selectedId || disabled}>
         <SelectTrigger className="h-7 w-40 rounded-[var(--ds-r-campo)] text-xs bg-[var(--ds-superficie)]">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALWAYS} className="text-xs">Sempre</SelectItem>
+          <SelectItem value={ALWAYS} className="text-xs">{t("common.sempre", "Sempre")}</SelectItem>
           {conditionFields.map((field) => (
             <SelectItem key={getFieldValueKey(field)} value={getFieldValueKey(field)} className="text-xs">
               {field.label}

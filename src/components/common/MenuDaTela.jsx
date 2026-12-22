@@ -2,6 +2,7 @@ import React from "react";
 import { Zap } from "lucide-react";
 import { ICONE_DO_SIMBOLO, secoesDoMenu } from "@/components/common/FolhaDeMenu";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-491 — o botão "⋯" do cabeçalho do celular, com o menu da tela aberta (hoje, o das listas).
@@ -42,8 +43,8 @@ export { ICONE_DO_SIMBOLO, secoesDoMenu };
 export default function MenuDaTela({
   menu,
   className = "mk-ferr__btn",
-  rotulo = "Mais opções",
-  titulo = "Mais opções",
+  rotulo = t("common.maisOpcoes", "Mais opções"),
+  titulo = t("common.maisOpcoes", "Mais opções"),
   icone = null,
   testId = "menu-da-tela",
 }) {

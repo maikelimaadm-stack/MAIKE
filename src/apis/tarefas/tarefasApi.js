@@ -31,6 +31,7 @@ import {
   rotuloDaAcao,
   transicaoPermitida,
 } from '@/lib/tarefas/regrasDaTarefa';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'Tarefa';
 const isId = (valor) => typeof valor === 'string' && valor.trim().length > 0;
@@ -459,10 +460,10 @@ export const mensagemDoErroDaTarefa = (erro) => {
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
   const codigo = /** @type {any} */ (erro)?.code;
-  if (codigo === API_ERROR_CODES.PROVIDER_UNAVAILABLE) return 'Sem internet agora. Tente de novo quando tiver sinal.';
-  if (isApiError(erro)) return getApiErrorMessage(erro, 'Não deu certo. Tente de novo.');
+  if (codigo === API_ERROR_CODES.PROVIDER_UNAVAILABLE) return t("activities.semInternetAgoraTenteDeNovoQuando", "Sem internet agora. Tente de novo quando tiver sinal.");
+  if (isApiError(erro)) return getApiErrorMessage(erro, t("activities.naoDeuCertoTenteDeNovo", "Não deu certo. Tente de novo."));
   const texto = /** @type {any} */ (erro)?.message;
-  return typeof texto === 'string' && texto.trim() ? texto.trim() : 'Não deu certo. Tente de novo.';
+  return typeof texto === 'string' && texto.trim() ? texto.trim() : t("activities.naoDeuCertoTenteDeNovo", "Não deu certo. Tente de novo.");
 };
 
 /** @param {unknown} v */
@@ -499,7 +500,7 @@ export const executarAcaoTarefa = async (tarefa, dados) => {
   if (!transicaoPermitida(status, acao)) {
     throw erroDaTarefa(
       'TAREFA_TRANSICAO_INVALIDA',
-      `não dá para ${rotuloDaAcao(acao).toLowerCase()} uma tarefa ${String(status || 'sem situação').toLowerCase()}`,
+      t("activities.naoDaParaUmaTarefa", "não dá para {{acao}} uma tarefa {{status}}", { acao: rotuloDaAcao(acao).toLowerCase(), status: String(status || 'sem situação').toLowerCase() }),
       contexto.operation
     );
   }
@@ -526,7 +527,7 @@ export const executarAcaoTarefa = async (tarefa, dados) => {
   };
   const r = await enviarOuGuardar(TIPO_ACAO_TAREFA, payload, {
     empresaId: tarefa.empresa_id ?? null,
-    rotulo: `Tarefa ${payload.titulo || 'sem título'}: ${rotuloDaAcao(acao)}`,
+    rotulo: t("activities.tarefa2", "Tarefa {{titulo}}: {{acao}}", { titulo: payload.titulo || t("activities.semTitulo", "sem título"), acao: rotuloDaAcao(acao) }),
   });
   if (r.estado === 'enviado' && isObjeto(r.resultado)) {
     return { estado: 'enviado', tarefa: /** @type {Record<string, any>} */ (r.resultado), operationId: r.operationId };
@@ -649,17 +650,17 @@ export const comentarTarefa = async (tarefa, dados) => {
       mime: textoOuNull(a.mime) ?? (eBlob(a.arquivo) ? textoOuNull(a.arquivo.type) : null),
     }));
   if (!texto && anexos.length === 0) {
-    throw erroDaTarefa('TAREFA_COMENTARIO_VAZIO', 'escreva o comentário ou mande uma foto ou um áudio', contexto.operation);
+    throw erroDaTarefa('TAREFA_COMENTARIO_VAZIO', t("activities.escrevaOComentarioOuMandeUmaFoto", "escreva o comentário ou mande uma foto ou um áudio"), contexto.operation);
   }
   if (anexos.length > LIMITES_DO_COMENTARIO.anexos) {
-    throw erroDaTarefa('TAREFA_ANEXO_LIMITE', `o comentário pode ter até ${LIMITES_DO_COMENTARIO.anexos} anexos`, contexto.operation);
+    throw erroDaTarefa('TAREFA_ANEXO_LIMITE', t("activities.oComentarioPodeTerAteAnexos", "o comentário pode ter até {{anexos}} anexos", { anexos: LIMITES_DO_COMENTARIO.anexos }), contexto.operation);
   }
   for (const a of anexos.filter((x) => x.tipo === 'audio')) {
     if ((a.duracao_segundos ?? 0) > LIMITES_DO_COMENTARIO.audioSegundos) {
-      throw erroDaTarefa('TAREFA_ANEXO_LIMITE', 'o áudio passa de 3 minutos; grave um mais curto', contexto.operation);
+      throw erroDaTarefa('TAREFA_ANEXO_LIMITE', t("activities.oAudioPassaDe3MinutosGrave", "o áudio passa de 3 minutos; grave um mais curto"), contexto.operation);
     }
     if ((a.tamanho_bytes ?? 0) > LIMITES_DO_COMENTARIO.audioBytes) {
-      throw erroDaTarefa('TAREFA_ANEXO_LIMITE', 'o áudio passa de 2 MB; grave um mais curto', contexto.operation);
+      throw erroDaTarefa('TAREFA_ANEXO_LIMITE', t("activities.oAudioPassaDe2MbGrave", "o áudio passa de 2 MB; grave um mais curto"), contexto.operation);
     }
   }
   const payload = {
@@ -676,7 +677,7 @@ export const comentarTarefa = async (tarefa, dados) => {
   };
   const r = await enviarOuGuardar(TIPO_COMENTARIO_TAREFA, payload, {
     empresaId: tarefa.empresa_id ?? null,
-    rotulo: `Tarefa ${payload.titulo || 'sem título'}: comentário`,
+    rotulo: t("activities.tarefaComentario2", "Tarefa {{titulo}}: comentário", { titulo: payload.titulo || t("activities.semTitulo", "sem título") }),
   });
   if (r.estado === 'enviado' && isObjeto(r.resultado)) {
     return { estado: 'enviado', comentario: /** @type {Comentario} */ (r.resultado), operationId: r.operationId };

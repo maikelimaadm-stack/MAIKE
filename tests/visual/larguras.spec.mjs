@@ -55,6 +55,24 @@ for (const { nome, rota, texto } of TELAS) {
   });
 }
 
+// D-PROD-712: inglês e espanhol têm textos mais longos. As mesmas telas, no aparelho menor, no tablet e no monitor.
+for (const { idioma, textos } of [
+  { idioma: 'en-US', textos: { inicio: 'Herd by category', configuracoes: 'Appearance' } },
+  { idioma: 'es-419', textos: { inicio: 'Rodeo por categoría', configuracoes: 'Apariencia' } },
+]) {
+  for (const { nome, rota, texto } of TELAS) {
+    test(`${nome} cabe em ${idioma}`, async ({ page }) => {
+      await page.addInitScript((id) => {
+        localStorage.setItem('mk-regional', JSON.stringify({ v: 1, ultima: 'cli-1:u1', pessoas: { 'cli-1:u1': { idioma: id } } }));
+      }, idioma);
+      await page.goto(rota);
+      await esperarTela(page, page.getByText(textos[nome] ?? texto));
+      await expect(page.locator('html')).toHaveAttribute('lang', idioma);
+      await conferirTamanhos(page, [[320, 568], [390, 844], [820, 1180], [1024, 768], [1366, 768]]);
+    });
+  }
+}
+
 /** Abre o lançamento financeiro novo. */
 const novoLancamento = async (/** @type {import('@playwright/test').Page} */ page) => {
   await page.goto('/lancamentosfinanceiros');

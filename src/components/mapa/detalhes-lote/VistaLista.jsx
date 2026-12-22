@@ -1,11 +1,12 @@
 import React from "react";
 import DicaTocavel from "@/components/common/DicaTocavel";
 import { TituloBloco } from "@/components/mapa/detalhes-lote/blocos";
-import { TONS, VAZIO, colunasPorChave, fmtInt, ordenarLotes } from "@/components/mapa/detalhes-lote/catalogo";
+import { TONS, VAZIO, colunasPorChave, fmtInt, ordenarLotes, rotuloDaSecao } from "@/components/mapa/detalhes-lote/catalogo";
 import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { useColunasLote } from "@/components/mapa/detalhes-lote/preferencias";
 import { useOrdemLista } from "@/components/mapa/detalhes-lote/useEstadoLotes";
 import "@/styles/mk-dp-lotes.css";
+import { t } from "@/lib/i18n";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').ModeloDetalhes} ModeloDetalhes */
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').CampoDef} CampoDef */
@@ -40,7 +41,7 @@ export function VistaLista() {
   /** @type {Array<{ rotulo: string, span: number }>} */
   const grupos = [];
   cols.forEach((c, i) => {
-    if (i === 0 || abreSecao(cols, i)) grupos.push({ rotulo: c.secao, span: 1 });
+    if (i === 0 || abreSecao(cols, i)) grupos.push({ rotulo: rotuloDaSecao(c.secao), span: 1 });
     else grupos[grupos.length - 1].span += 1;
   });
 
@@ -51,19 +52,19 @@ export function VistaLista() {
   const [rolo, setRolo] = React.useState(/** @type {HTMLDivElement | null} */ (null));
   const rolaParaOLado = useRolagemLateral(rolo, `${trilhas}|${lotes.length}`);
   const n = m.lotes.length;
-  const titulo = `${fmtInt(n)} ${n === 1 ? "lote" : "lotes"} · ${m.resumo.cab} cab`;
+  const titulo = t("livestock.lotesCab", { one: "{{n}} lote · {{cab}} cab", other: "{{n}} lotes · {{cab}} cab" }, { count: n, n: fmtInt(n), cab: m.resumo.cab });
 
   return (
     <>
-      <TituloBloco link="Configurar tabela" onLink={() => empurrar({ tipo: "configurarTabela" })}>
+      <TituloBloco link={t("livestock.configurarTabela", "Configurar tabela")} onLink={() => empurrar({ tipo: "configurarTabela" })}>
         {titulo}
       </TituloBloco>
       <div className={cls("mk-dp-tabela", compacta && "mk-dp-tabela--compacta")}>
         <div className="mk-dp-tabela__rolo" ref={setRolo}>
-          <div className="mk-dp-tabela__in" role="table" aria-label="Lotes do pasto" style={{ gridTemplateColumns: trilhas }}>
+          <div className="mk-dp-tabela__in" role="table" aria-label={t("livestock.lotesDoPasto", "Lotes do pasto")} style={{ gridTemplateColumns: trilhas }}>
             <div role="row" className="mk-dp-tabela__linha">
               <div role="columnheader" className="mk-dp-tabela__g mk-dp-fixo">
-                Lote
+                {t("livestock.lote", "Lote")}
               </div>
               {grupos.map((g, i) => (
                 <div
@@ -78,7 +79,7 @@ export function VistaLista() {
               ))}
             </div>
             <div role="row" className="mk-dp-tabela__linha">
-              <CabecalhoColuna chave="nome" rotulo="Nome" ordem={ordem} onOrdenar={ordenarPor} className="mk-dp-fixo" />
+              <CabecalhoColuna chave="nome" rotulo={t("common.nome", "Nome")} ordem={ordem} onOrdenar={ordenarPor} className="mk-dp-fixo" />
               {cols.map((c, i) => (
                 <CabecalhoColuna
                   key={c.chave}
@@ -96,7 +97,7 @@ export function VistaLista() {
             ))}
             <div role="row" className="mk-dp-tabela__linha">
               <div role="rowheader" className="mk-dp-tabela__tot mk-dp-fixo">
-                Total da área
+                {t("livestock.totalDaArea", "Total da área")}
               </div>
               {cols.map((c, i) => (
                 <div key={c.chave} role="cell" className={cls("mk-dp-tabela__tot", abreSecao(cols, i) && "mk-dp-sep")}>
@@ -107,7 +108,7 @@ export function VistaLista() {
           </div>
         </div>
       </div>
-      {rolaParaOLado ? <p className="mk-dp-tabela__dica">Arraste para o lado para ver as outras colunas →</p> : null}
+      {rolaParaOLado ? <p className="mk-dp-tabela__dica">{t("livestock.arrasteParaOLadoParaVerAs", "Arraste para o lado para ver as outras colunas →")}</p> : null}
     </>
   );
 }
@@ -201,7 +202,7 @@ function LinhaDaTabela({ lote, cols, onAbrir, zebra = false }) {
             {/* D-PROD-435: o nome do grupo já é a categoria; embaixo, só o que falta. */}
             <small>{String(lote.nome).startsWith(lote.categoria) && lote.sexo !== VAZIO ? lote.sexo : lote.sub}</small>
             {lote.grupo?.avisoIdentificador ? <small className="mk-dp-aviso-ident" data-testid="aviso-identificador">{lote.grupo.avisoIdentificador}</small> : null}
-            {lote.aguardandoEnvio ? <small className="mk-dp-aviso-ident" data-testid="aviso-aguardando-envio">aguardando envio</small> : null}
+            {lote.aguardandoEnvio ? <small className="mk-dp-aviso-ident" data-testid="aviso-aguardando-envio">{t("livestock.aguardandoEnvio2", "aguardando envio")}</small> : null}
           </span>
         </button>
       </div>

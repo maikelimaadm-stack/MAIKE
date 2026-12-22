@@ -9,6 +9,7 @@
  */
 
 import { confirmarNativo, confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
+import { t } from "@/lib/i18n";
 
 /** @type {null | ((pedido: PedidoConfirmacao) => Promise<boolean>)} */
 let mostrar = null;
@@ -43,10 +44,10 @@ export function confirmar(pedido) {
 
 /** Pedido de exclusão (botão vermelho "Excluir"). @param {string} descricao @param {Partial<PedidoConfirmacao>} [extra] */
 export function confirmarExclusao(descricao, extra = {}) {
-  return confirmar({ titulo: "Confirme a exclusão", descricao, textoConfirmar: "Excluir", perigo: true, ...extra });
+  return confirmar({ titulo: t("common.confirmeAExclusao", "Confirme a exclusão"), descricao, textoConfirmar: t("common.excluir", "Excluir"), perigo: true, ...extra });
 }
 
 /** Aviso com um botão só ("Entendi"). @param {string} titulo @param {string} descricao */
 export function avisar(titulo, descricao) {
-  return confirmar({ titulo, descricao, textoConfirmar: "Entendi", soInformar: true }).then(() => undefined);
+  return confirmar({ titulo, descricao, textoConfirmar: t("common.entendi", "Entendi"), soInformar: true }).then(() => undefined);
 }

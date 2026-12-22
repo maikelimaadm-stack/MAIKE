@@ -2,6 +2,7 @@ import React from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Info, X, Check } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 const iconButtonClass = "rounded-none border-0 bg-white hover:bg-[#FAFCFE] text-slate-700 shadow-none h-7 w-7";
 
@@ -9,7 +10,7 @@ export default function TopNoticeDialog({
   open,
   onOpenChange,
   badge = "AVISO",
-  title = "Aviso",
+  title = t("common.aviso", "Aviso"),
   description = "",
   type = "warning",
   confirmText,
@@ -59,7 +60,7 @@ export default function TopNoticeDialog({
                 <Check className="w-4 h-4" />
               </Button>
             ) : null}
-            <Button type="button" onClick={() => onOpenChange?.(false)} title="Fechar" className={`ds-botao--secundario ds-botao--icone ${iconButtonClass}`}>
+            <Button type="button" onClick={() => onOpenChange?.(false)} title={t("common.fechar", "Fechar")} className={`ds-botao--secundario ds-botao--icone ${iconButtonClass}`}>
               <X className="w-4 h-4" />
             </Button>
           </div>

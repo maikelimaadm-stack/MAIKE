@@ -18,6 +18,7 @@ import { useHistoricoDoPasto } from "./useHistoricoDoPasto";
 import "@/styles/mk-dp-historico.css";
 import "@/styles/mk-dp-tl-acoes.css";
 import { dataHoraNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /*
  * Aba Histórico do pasto (Detalhes do Lote v12, D-PROD-218 — número definitivo
@@ -50,16 +51,6 @@ import { dataHoraNaTela } from "@/lib/regional/formato";
 /** Filtro "Mostrar": global na sessão (vale para todos os pastos; volta ao padrão ao recarregar a página). */
 let filtroDaSessao = FILTRO_PADRAO;
 
-const NOTA = "Registros de todas as movimentações, pesagens e manejos que passaram por este pasto.";
-const VAZIO_DO_FILTRO = "Nenhum registro deste tipo neste pasto.";
-// Histórico da Área (clique no contorno, D-PROD-220): a área pode ser reserva, curral…
-const NOTA_DA_AREA = "Registros de todas as movimentações, pesagens e manejos que passaram por esta área.";
-const VAZIO_DA_AREA = "Nenhum registro deste tipo nesta área.";
-const SEM_COPIA_NO_APARELHO = "Este aparelho ainda não tem movimentações salvas para consulta sem conexão.";
-// Página lida sem nada para mostrar (por exemplo, só registros excluídos), mas o servidor
-// tem mais páginas: não afirma que o pasto/área não tem histórico.
-const VAZIO_COM_MAIS_PAGINAS = "Nenhum registro nesta parte do histórico. Carregue mais para ver os mais antigos.";
-
 /**
  * Quantos OUTROS pastos o movimento toca além deste (origem/destino do registro
  * e das linhas). Sem ids gravados, 0: o aviso não afirma o que não sabe.
@@ -88,10 +79,10 @@ export function outrosPastosDoMovimento(mov, areaId) {
 export const textoDoAlcance = (cartoes, outrosPastos = 0) => {
   const base =
     cartoes > 1
-      ? `Exclui o registro inteiro: os ${cartoes} cartões deste registro saem juntos, com todos os lotes dele.`
-      : "Exclui o registro inteiro, com todos os lotes dele, não só este cartão.";
+      ? t("livestock.excluiORegistroInteiroOsCartoesDeste", "Exclui o registro inteiro: os {{cartoes}} cartões deste registro saem juntos, com todos os lotes dele.", { cartoes })
+      : t("livestock.excluiORegistroInteiroComTodosOs", "Exclui o registro inteiro, com todos os lotes dele, não só este cartão.");
   if (outrosPastos <= 0) return base;
-  return `${base} ${outrosPastos === 1 ? "Desfaz também o que ele mudou no outro pasto do registro." : "Desfaz também o que ele mudou nos outros pastos do registro."}`;
+  return `${base} ${outrosPastos === 1 ? t("livestock.desfazTambemOQueEleMudouNo", "Desfaz também o que ele mudou no outro pasto do registro.") : t("livestock.desfazTambemOQueEleMudouNos", "Desfaz também o que ele mudou nos outros pastos do registro.")}`;
 };
 
 /**
@@ -205,12 +196,10 @@ function AvisoOffline({ aviso }) {
   return (
     <div role="status" className="mk-dp-hist__aviso">
       <Aviso tom="atencao">
-        {aviso.falha ? `Não foi possível consultar o servidor (${aviso.falha}). ` : "Sem conexão. "}
-        <strong>Histórico offline parcial</strong>: {n} movimentaç{n === 1 ? "ão salva" : "ões salvas"} neste aparelho
-        {quando ? `, atualizado em ${quando}` : ", sem data de atualização"}; cópia parcial ordenada pelas datas disponíveis no
-        aparelho (data da ocorrência gravada e hora de cadastro), que pode diferir da ordem do servidor; podem estar desatualizadas
-        {aviso.limiteAtingido ? ` e limitadas às ${LIMITE_CACHE_MOVIMENTACOES} mais recentes da conta` : ""}. A lista será atualizada
-        quando a conexão voltar.
+        {aviso.falha ? t("livestock.naoFoiPossivelConsultarOServidor", "Não foi possível consultar o servidor ({{falha}}). ", { falha: aviso.falha }) : t("livestock.semConexao", "Sem conexão. ")}
+        <strong>{t("livestock.historicoOfflineParcial", "Histórico offline parcial")}</strong>{tn("livestock.movimentacoesSalvasNesteAparelho", { one: ": {{count}} movimentação salva neste aparelho", other: ": {{count}} movimentações salvas neste aparelho" }, { count: n })}
+        {quando ? tn("livestock.atualizadoEmCopiaParcialOrdenadaPelasDatas", ", atualizado em {{quando}}; cópia parcial ordenada pelas datas disponíveis no aparelho (data da ocorrência gravada e hora de cadastro), que pode diferir da ordem do servidor; podem estar desatualizadas", { quando }) : t("livestock.semDataDeAtualizacaoCopiaParcialOrdenada", ", sem data de atualização; cópia parcial ordenada pelas datas disponíveis no aparelho (data da ocorrência gravada e hora de cadastro), que pode diferir da ordem do servidor; podem estar desatualizadas")}
+        {aviso.limiteAtingido ? tn("livestock.eLimitadasAsMaisRecentesDaConta2", " e limitadas às {{LIMITE_CACHE_MOVIMENTACOES}} mais recentes da conta. A lista será atualizada quando a conexão voltar.", { LIMITE_CACHE_MOVIMENTACOES }) : t("livestock.aListaSeraAtualizadaQuandoAConexao", ". A lista será atualizada quando a conexão voltar.")}
       </Aviso>
     </div>
   );
@@ -259,7 +248,7 @@ export default function AbaHistorico() {
   // no resto, a folha da página na altura grande.
   const noSistema = useListaDoSistema({
     aberta: celular && aberta,
-    titulo: "Mostrar",
+    titulo: t("livestock.mostrar", "Mostrar"),
     opcoes: FILTROS_DO_HISTORICO.map((f) => ({ id: f.valor, rotulo: f.rotulo })),
     marcados: [filtro],
     aoEscolher: escolher,
@@ -291,7 +280,7 @@ export default function AbaHistorico() {
       ref={botao}
       aria-haspopup="listbox"
       aria-expanded={aberta}
-      aria-label={`Mostrar: ${rotulo}`}
+      aria-label={t("livestock.mostrar2", "Mostrar: {{rotulo}}", { rotulo })}
       onClick={() => setAberta((v) => !v)}
       onKeyDown={(e) => {
         if (celular) return;
@@ -313,26 +302,26 @@ export default function AbaHistorico() {
   if (h.carregando) {
     conteudo = (
       <div role="status" className="mk-dp-hist__estado">
-        Carregando histórico...
+        {t("livestock.carregandoHistorico", "Carregando histórico...")}
       </div>
     );
   } else if (h.erro) {
     conteudo = (
       <div role="alert" className="mk-dp-hist__estado">
-        <p>Não foi possível carregar o histórico.</p>
-        <p className="mk-dp-hist__detalhe">{getApiErrorMessage(h.erro, "Tente novamente em instantes.")}</p>
+        <p>{t("livestock.naoFoiPossivelCarregarOHistorico", "Não foi possível carregar o histórico.")}</p>
+        <p className="mk-dp-hist__detalhe">{getApiErrorMessage(h.erro, t("livestock.tenteNovamenteEmInstantes", "Tente novamente em instantes."))}</p>
         <button type="button" className="mk-dp-hist__botao" onClick={h.tentarDeNovo}>
-          Tentar novamente
+          {t("common.tentarNovamente", "Tentar novamente")}
         </button>
       </div>
     );
   } else if (dias.length) {
-    conteudo = <LinhaDoTempo compacto textoAutomatico dias={dias} rotulo={daArea ? "Registros da área" : undefined} />;
+    conteudo = <LinhaDoTempo compacto textoAutomatico dias={dias} rotulo={daArea ? t("livestock.registrosDaArea", "Registros da área") : undefined} />;
   } else {
     const haMaisParaLer = h.haMaisPaginas && filtro !== "sup";
     conteudo = (
       <Vazio icone={History}>
-        {semCopiaNoAparelho ? SEM_COPIA_NO_APARELHO : haMaisParaLer ? VAZIO_COM_MAIS_PAGINAS : daArea ? VAZIO_DA_AREA : VAZIO_DO_FILTRO}
+        {semCopiaNoAparelho ? t("livestock.esteAparelhoAindaNaoTemMovimentacoesSalvas", "Este aparelho ainda não tem movimentações salvas para consulta sem conexão.") : haMaisParaLer ? t("livestock.nenhumRegistroNestaParteDoHistoricoCarregue", "Nenhum registro nesta parte do histórico. Carregue mais para ver os mais antigos.") : daArea ? t("livestock.nenhumRegistroDesteTipoNestaArea", "Nenhum registro deste tipo nesta área.") : t("livestock.nenhumRegistroDesteTipoNestePasto", "Nenhum registro deste tipo neste pasto.")}
       </Vazio>
     );
   }
@@ -354,7 +343,7 @@ export default function AbaHistorico() {
             valor={filtro}
             onEscolher={escolher}
             pesquisavel={false}
-            rotulo="Mostrar"
+            rotulo={t("livestock.mostrar", "Mostrar")}
             controleRef={controle}
           >
             {gatilho}
@@ -366,25 +355,25 @@ export default function AbaHistorico() {
       {mostrarMais ? (
         <div className="mk-dp-hist__mais">
           <button type="button" className="mk-dp-hist__botao" disabled={h.carregandoMais} onClick={h.carregarMais}>
-            {h.carregandoMais ? "Carregando..." : "Carregar mais"}
+            {h.carregandoMais ? t("common.carregando2", "Carregando...") : t("livestock.carregarMais", "Carregar mais")}
           </button>
           <p className="mk-dp-hist__contagem">
-            {h.total !== null ? `Movimentações: ${h.carregadas} de ${h.total}` : `Movimentações: ${h.carregadas}`}
+            {h.total !== null ? t("livestock.movimentacoesDe2", "Movimentações: {{carregadas}} de {{total}}", { carregadas: h.carregadas, total: h.total }) : t("livestock.movimentacoes", "Movimentações: {{carregadas}}", { carregadas: h.carregadas })}
             {h.adiados > 0
-              ? ` · ${h.adiados} registro${h.adiados === 1 ? "" : "s"} mais antigo${h.adiados === 1 ? "" : "s"} aparece${h.adiados === 1 ? "" : "m"} ao carregar mais`
+              ? t("livestock.registrosMaisAntigosAparecemAoCarregarMais2", { one: " · {{count}} registro mais antigo aparece ao carregar mais", other: " · {{count}} registros mais antigos aparecem ao carregar mais" }, { count: h.adiados })
               : ""}
           </p>
           {h.erroAoCarregarMais ? (
             <p role="alert" className="mk-dp-hist__erro">
-              Não foi possível carregar a próxima página. {getApiErrorMessage(h.erroAoCarregarMais, "")}
+              {tn("livestock.naoFoiPossivelCarregarAProximaPagina2", "Não foi possível carregar a próxima página. {{erroAoCarregarMais}}", { erroAoCarregarMais: getApiErrorMessage(h.erroAoCarregarMais, "") })}
             </p>
           ) : null}
         </div>
       ) : null}
-      <Nota>{daArea ? NOTA_DA_AREA : NOTA}</Nota>
+      <Nota>{daArea ? t("livestock.registrosDeTodasAsMovimentacoesPesagensE2", "Registros de todas as movimentações, pesagens e manejos que passaram por esta área.") : t("livestock.registrosDeTodasAsMovimentacoesPesagensE", "Registros de todas as movimentações, pesagens e manejos que passaram por este pasto.")}</Nota>
       {celular && aberta && !noSistema ? (
-        <MobileSheet open initialLarge onClose={() => setAberta(false)} label="Mostrar" title="Mostrar">
-          <div className="mgs__lista" role="listbox" aria-label="Mostrar">
+        <MobileSheet open initialLarge onClose={() => setAberta(false)} label={t("livestock.mostrar", "Mostrar")} title={t("livestock.mostrar", "Mostrar")}>
+          <div className="mgs__lista" role="listbox" aria-label={t("livestock.mostrar", "Mostrar")}>
             {FILTROS_DO_HISTORICO.map((f) => {
               const on = f.valor === filtro;
               return (

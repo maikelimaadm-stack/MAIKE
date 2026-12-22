@@ -4,6 +4,7 @@ import { CardData, CardObservacoes, Cartao, Nota } from "@/components/lotes/Lanc
 import { BotaoDeTexto, CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
 import { CampoTexto, rodapeDeGravar } from "@/components/lancar-atividade/maquinas-servico/pecas";
 import { faltasDoPlano, formDoPlano, medidorDoBem } from "./regrasDaManutencao";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-644 — o PLANO DE PREVENTIVA do bem (novo ou alterar): o nome, o intervalo pelo medidor (na unidade do cadastro
@@ -29,23 +30,23 @@ export default function TelaPlanoManutencao({ plano = null, bem, hoje, sub = "",
 
   return (
     <CascaDetalhe
-      titulo={plano ? "Plano de preventiva" : "Novo plano de preventiva"}
+      titulo={plano ? t("machinery.planoDePreventiva", "Plano de preventiva") : t("machinery.novoPlanoDePreventiva", "Novo plano de preventiva")}
       sub={sub}
       onVoltar={onVoltar}
       chaveTela={`plano-${plano?.id || "novo"}`}
       anim="empurrar"
-      rodape={rodapeDeGravar({ rotulo: "Gravar", enviando, onClick: gravar })}
+      rodape={rodapeDeGravar({ rotulo: t("machinery.gravar", "Gravar"), enviando, onClick: gravar })}
       data-testid="tela-plano-manutencao"
     >
       <div className="mk-atp mk-atp--form">
-        <Cartao titulo="Plano">
-          <CampoTexto rotulo="Nome" valor={form.nome} onMudar={(v) => mudar({ nome: v })} erro={faltas.includes("nome")} testId="plano-nome" placeholder="Ex.: troca de óleo do motor" />
+        <Cartao titulo={t("machinery.plano", "Plano")}>
+          <CampoTexto rotulo={t("common.nome", "Nome")} valor={form.nome} onMudar={(v) => mudar({ nome: v })} erro={faltas.includes("nome")} testId="plano-nome" placeholder={t("machinery.exTrocaDeOleoDoMotor", "Ex.: troca de óleo do motor")} />
         </Cartao>
-        <Cartao titulo="Fazer a cada">
+        <Cartao titulo={t("machinery.fazerACada", "Fazer a cada")}>
           {medidor ? (
             <CampoNumero
-              rotulo={`Intervalo (${medidor.unidade})`}
-              placeholder="Ex.: 250"
+              rotulo={t("machinery.intervalo", "Intervalo ({{unidade}})", { unidade: medidor.unidade })}
+              placeholder={t("machinery.ex250", "Ex.: 250")}
               valor={form.intervalo_medidor}
               onMudar={(v) => mudar({ intervalo_medidor: v })}
               erro={faltas.includes("intervalo_medidor") || faltas.includes("intervalo")}
@@ -53,30 +54,30 @@ export default function TelaPlanoManutencao({ plano = null, bem, hoje, sub = "",
             />
           ) : null}
           <CampoNumero
-            rotulo="Intervalo (dias)"
-            placeholder="Ex.: 180"
+            rotulo={t("machinery.intervaloDias", "Intervalo (dias)")}
+            placeholder={t("machinery.ex180", "Ex.: 180")}
             valor={form.intervalo_dias}
             onMudar={(v) => mudar({ intervalo_dias: v.replace(/\D/g, "") })}
             erro={faltas.includes("intervalo_dias") || faltas.includes("intervalo")}
             testId="plano-intervalo-dias"
           />
           {faltas.includes("intervalo") ? (
-            <Nota alerta>{medidor ? `Informe o intervalo em ${medidor.unidade}, em dias, ou os dois.` : "Informe o intervalo em dias."}</Nota>
+            <Nota alerta>{medidor ? t("machinery.informeOIntervaloEmEmDiasOu", "Informe o intervalo em {{unidade}}, em dias, ou os dois.", { unidade: medidor.unidade }) : t("machinery.informeOIntervaloEmDias", "Informe o intervalo em dias.")}</Nota>
           ) : (
-            <Nota>{medidor ? "Com os dois, vence o que chegar primeiro." : "Este bem não tem medidor no cadastro: o plano é só por dias."}</Nota>
+            <Nota>{medidor ? t("machinery.comOsDoisVenceOQueChegar", "Com os dois, vence o que chegar primeiro.") : t("machinery.esteBemNaoTemMedidorNoCadastro2", "Este bem não tem medidor no cadastro: o plano é só por dias.")}</Nota>
           )}
         </Cartao>
-        <CardData rotulo="Última vez feito em" value={form.ultima_data} max={hoje || undefined} onChange={(v) => mudar({ ultima_data: v })}>
+        <CardData rotulo={t("machinery.ultimaVezFeitoEm", "Última vez feito em")} value={form.ultima_data} max={hoje || undefined} onChange={(v) => mudar({ ultima_data: v })}>
           {medidor ? (
-            <CampoNumero rotulo={`Leitura na última vez (${medidor.unidade})`} placeholder="Opcional" valor={form.ultima_leitura} onMudar={(v) => mudar({ ultima_leitura: v })} testId="plano-ultima-leitura" />
+            <CampoNumero rotulo={t("machinery.leituraNaUltimaVez", "Leitura na última vez ({{unidade}})", { unidade: medidor.unidade })} placeholder={t("machinery.opcional", "Opcional")} valor={form.ultima_leitura} onMudar={(v) => mudar({ ultima_leitura: v })} testId="plano-ultima-leitura" />
           ) : null}
-          <Nota>A conta do próximo parte daqui. A preventiva que cumpre o plano atualiza sozinha.</Nota>
+          <Nota>{t("machinery.aContaDoProximoParteDaquiA", "A conta do próximo parte daqui. A preventiva que cumpre o plano atualiza sozinha.")}</Nota>
         </CardData>
         <CardObservacoes value={form.observacao} onChange={(v) => mudar({ observacao: v })} />
         {erro ? <Nota alerta>{erro}</Nota> : null}
         {onExcluir ? (
           <BotaoDeTexto classeNoComputador="mk-atp__link" tom="erro" onClick={onExcluir} testId="plano-excluir">
-            Excluir o plano
+            {t("machinery.excluirOPlano", "Excluir o plano")}
           </BotaoDeTexto>
         ) : null}
       </div>

@@ -19,6 +19,7 @@ import {
   tipoServeParaModelo,
 } from "@/components/modelos-processo/opcoesModeloProcesso";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_MODELO_PROCESSO_ID = "formulario-modelo-processo-base1";
 
@@ -151,18 +152,18 @@ export default function FormularioModeloProcesso({
     if (readOnly) return;
     if (!formData.nome?.trim()) {
       setInvalidFields(["nome"]);
-      notifyWarning("Atenção", "Preencha o campo obrigatório: Nome.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorioNome", "Preencha o campo obrigatório: Nome."));
       return;
     }
     if (formData.etapas.length === 0) {
       setInvalidFields(["etapas"]);
-      notifyWarning("Atenção", "Inclua pelo menos uma etapa.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.incluaPeloMenosUmaEtapa", "Inclua pelo menos uma etapa."));
       return;
     }
     const semTipo = formData.etapas.findIndex((etapa) => !etapa.tipo_atividade_id);
     if (semTipo >= 0) {
       setInvalidFields([`etapas.${semTipo}.tipo_atividade_id`]);
-      notifyWarning("Atenção", `Escolha o tipo de atividade da etapa ${semTipo + 1}.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.escolhaOTipoDeAtividadeDaEtapa", "Escolha o tipo de atividade da etapa {{semTipo}}.", { semTipo: semTipo + 1 }));
       return;
     }
     onSubmit({
@@ -196,10 +197,10 @@ export default function FormularioModeloProcesso({
   const opcoesDaEtapa = (etapa) => {
     const opcoes = tiposQueServem.map((t) => ({ value: String(t.id), label: String(t.nome || "").toUpperCase() }));
     if (etapa.tipo_atividade_id && !opcoes.some((o) => o.value === String(etapa.tipo_atividade_id))) {
-      const problema = problemaDaEtapa(etapa) || "fora da lista";
+      const problema = problemaDaEtapa(etapa) || t("activities.foraDaLista", "fora da lista");
       opcoes.unshift({
         value: String(etapa.tipo_atividade_id),
-        label: `${nomeDoTipo(etapa) || "TIPO DE ATIVIDADE"} (${problema.toUpperCase()} — TROQUE)`,
+        label: t("inventory.troque", "{{etapa}} ({{problema}} — TROQUE)", { etapa: nomeDoTipo(etapa) || t("inventory.tipoDeAtividade2", "TIPO DE ATIVIDADE"), problema: problema.toUpperCase() }),
       });
     }
     return opcoes;
@@ -215,25 +216,25 @@ export default function FormularioModeloProcesso({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={6}
         hasValue={Boolean(formData.nome?.trim())}
         locked={readOnly}
         disabled={travado}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("finance.obrigatorio2", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Nome do modelo de processo"
+          placeholder={t("inventory.nomeDoModeloDeProcesso", "Nome do modelo de processo")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
 
-      <B1Field label="Vale para" span={6} hasValue locked={readOnly} disabled={travado}>
+      <B1Field label={t("inventory.valePara", "Vale para")} span={6} hasValue locked={readOnly} disabled={travado}>
         {readOnly ? (
           <input type="text" readOnly value={rotuloValePara(formData.vale_para)} className={B1_FIELD_CTL_CLS} />
         ) : (
@@ -241,7 +242,7 @@ export default function FormularioModeloProcesso({
             value={formData.vale_para}
             onChange={(e) => handleChange("vale_para", e.target.value)}
             className={B1_FIELD_CTL_CLS}
-            aria-label="Vale para"
+            aria-label={t("inventory.valePara", "Vale para")}
           >
             {VALE_PARA_OPCOES.map((o) => (
               <option key={o.value} value={o.value}>
@@ -253,7 +254,7 @@ export default function FormularioModeloProcesso({
       </B1Field>
 
       <B1Field
-        label="Descrição"
+        label={t("inventory.descricao", "Descrição")}
         span={12}
         hasValue={Boolean(formData.descricao?.trim())}
         locked={readOnly}
@@ -262,7 +263,7 @@ export default function FormularioModeloProcesso({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="Descrição do modelo de processo"
+          placeholder={t("inventory.descricaoDoModeloDeProcesso", "Descrição do modelo de processo")}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -270,25 +271,25 @@ export default function FormularioModeloProcesso({
       </B1Field>
 
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={6}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={travado}
-        ariaLabel="Modelo de processo ativo"
+        ariaLabel={t("inventory.modeloDeProcessoAtivo", "Modelo de processo ativo")}
       />
 
-      <B1TituloGrupo titulo="Etapas" secao />
+      <B1TituloGrupo titulo={t("inventory.etapas", "Etapas")} secao />
 
-      <section className="col-span-12" aria-label="Etapas do modelo" data-testid="modelo-processo-etapas">
+      <section className="col-span-12" aria-label={t("inventory.etapasDoModelo", "Etapas do modelo")} data-testid="modelo-processo-etapas">
         {invalidFields.includes("etapas") ? (
           <p className="mg-b1-field-msg" role="alert" data-testid="modelo-processo-etapas-erro">
-            Inclua pelo menos uma etapa.
+            {t("inventory.incluaPeloMenosUmaEtapa", "Inclua pelo menos uma etapa.")}
           </p>
         ) : null}
         {formData.etapas.length === 0 ? (
           <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="modelo-processo-sem-etapas">
-            Nenhuma etapa. Toque em &quot;Incluir etapa&quot;.
+            {t("inventory.nenhumaEtapaToqueEmIncluirEtapa", "Nenhuma etapa. Toque em \"Incluir etapa\".")}
           </p>
         ) : (
           <div className="space-y-2">
@@ -298,7 +299,7 @@ export default function FormularioModeloProcesso({
               const dias = primeira ? 0 : limitarDias(etapa.dias_apos_anterior);
               const problema = problemaDaEtapa(etapa);
               const erroTipo = invalidFields.includes(`etapas.${n}.tipo_atividade_id`)
-                ? "Escolha o tipo de atividade"
+                ? t("inventory.escolhaOTipoDeAtividade", "Escolha o tipo de atividade")
                 : problema
                   ? `Tipo ${problema}: troque`
                   : undefined;
@@ -310,12 +311,12 @@ export default function FormularioModeloProcesso({
                 >
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">
-                      <span data-testid={`modelo-processo-etapa-${n}-numero`}>Etapa {numero}</span>
+                      <span data-testid={`modelo-processo-etapa-${n}-numero`}>{tn("inventory.etapa", "Etapa {{numero}}", { numero })}</span>
                       <span className="mx-2 font-normal" aria-hidden>
                         ·
                       </span>
                       <span className="tabular-nums" data-testid={`modelo-processo-etapa-${n}-dia`}>
-                        Dia {diasPrevistos[n]}
+                        {tn("inventory.dia", "Dia {{diasPrevistos}}", { diasPrevistos: diasPrevistos[n] })}
                       </span>
                     </p>
                     {!readOnly ? (
@@ -325,8 +326,8 @@ export default function FormularioModeloProcesso({
                             <button
                               type="button"
                               className={BOTAO_ICONE}
-                              aria-label={`Subir etapa ${numero}`}
-                              title="Subir"
+                              aria-label={t("inventory.subirEtapa", "Subir etapa {{numero}}", { numero })}
+                              title={t("common.subir", "Subir")}
                               disabled={travado || primeira}
                               onClick={() => moverEtapa(n, -1)}
                             >
@@ -335,8 +336,8 @@ export default function FormularioModeloProcesso({
                             <button
                               type="button"
                               className={BOTAO_ICONE}
-                              aria-label={`Descer etapa ${numero}`}
-                              title="Descer"
+                              aria-label={t("inventory.descerEtapa", "Descer etapa {{numero}}", { numero })}
+                              title={t("inventory.descer", "Descer")}
                               disabled={travado || n === formData.etapas.length - 1}
                               onClick={() => moverEtapa(n, 1)}
                             >
@@ -347,8 +348,8 @@ export default function FormularioModeloProcesso({
                         <button
                           type="button"
                           className={BOTAO_REMOVER}
-                          aria-label={`Remover etapa ${numero}`}
-                          title={`Remover etapa ${numero}`}
+                          aria-label={t("inventory.removerEtapa", "Remover etapa {{numero}}", { numero })}
+                          title={t("inventory.removerEtapa", "Remover etapa {{numero}}", { numero })}
                           disabled={travado}
                           onClick={() => removerEtapa(n)}
                         >
@@ -359,7 +360,7 @@ export default function FormularioModeloProcesso({
                   </div>
                   <div className="grid grid-cols-12 gap-3 items-start">
                     <B1Field
-                      label="Tipo de atividade"
+                      label={t("inventory.tipoDeAtividade", "Tipo de atividade")}
                       required
                       span={8}
                       hasValue={Boolean(etapa.tipo_atividade_id)}
@@ -373,7 +374,7 @@ export default function FormularioModeloProcesso({
                           readOnly
                           value={problema ? `${nomeDoTipo(etapa)} (${problema.toUpperCase()} — TROQUE)` : nomeDoTipo(etapa)}
                           className={B1_FIELD_CTL_CLS}
-                          aria-label={`Tipo de atividade da etapa ${numero}`}
+                          aria-label={t("inventory.tipoDeAtividadeDaEtapa", "Tipo de atividade da etapa {{numero}}", { numero })}
                         />
                       ) : (
                         <B1Select
@@ -383,11 +384,11 @@ export default function FormularioModeloProcesso({
                             mudarEtapa(n, { tipo_atividade_id: e.target.value, tipo_atividade_nome: tipo?.nome || "" });
                           }}
                           className={B1_FIELD_CTL_CLS}
-                          aria-label={`Tipo de atividade da etapa ${numero}`}
+                          aria-label={t("inventory.tipoDeAtividadeDaEtapa", "Tipo de atividade da etapa {{numero}}", { numero })}
                           pesquisa="sempre"
                           maiusculas
                         >
-                          <option value="">Selecione</option>
+                          <option value="">{t("common.selecione", "Selecione")}</option>
                           {opcoesDaEtapa(etapa).map((o) => (
                             <option key={o.value} value={o.value}>
                               {o.label}
@@ -397,7 +398,7 @@ export default function FormularioModeloProcesso({
                       )}
                     </B1Field>
                     <B1Field
-                      label="Dias depois da anterior"
+                      label={t("inventory.diasDepoisDaAnterior", "Dias depois da anterior")}
                       span={4}
                       controlId={`${FORMULARIO_MODELO_PROCESSO_ID}-dias-${etapa.chave}`}
                       hasValue
@@ -405,7 +406,7 @@ export default function FormularioModeloProcesso({
                       disabled={travado || primeira}
                       dica={
                         primeira ? (
-                          <p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">a etapa 1 começa no dia 0</p>
+                          <p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">{t("inventory.aEtapa1ComecaNoDia0", "a etapa 1 começa no dia 0")}</p>
                         ) : null
                       }
                     >
@@ -414,8 +415,8 @@ export default function FormularioModeloProcesso({
                           <button
                             type="button"
                             className={BOTAO_ICONE}
-                            aria-label={`Diminuir dias da etapa ${numero}`}
-                            title="Diminuir"
+                            aria-label={t("inventory.diminuirDiasDaEtapa", "Diminuir dias da etapa {{numero}}", { numero })}
+                            title={t("inventory.diminuir", "Diminuir")}
                             disabled={travado || primeira || dias <= DIAS_APOS_ANTERIOR_MIN}
                             onClick={() => mudarEtapa(n, { dias_apos_anterior: String(dias - 1) })}
                           >
@@ -436,15 +437,15 @@ export default function FormularioModeloProcesso({
                           className={CTL_NUMERO}
                           readOnly={readOnly}
                           disabled={travado || primeira}
-                          aria-label={`Dias depois da anterior, etapa ${numero}`}
+                          aria-label={t("inventory.diasDepoisDaAnteriorEtapa", "Dias depois da anterior, etapa {{numero}}", { numero })}
                           data-testid={`modelo-processo-etapa-${n}-dias`}
                         />
                         {readOnly ? null : (
                           <button
                             type="button"
                             className={BOTAO_ICONE}
-                            aria-label={`Aumentar dias da etapa ${numero}`}
-                            title="Aumentar"
+                            aria-label={t("inventory.aumentarDiasDaEtapa", "Aumentar dias da etapa {{numero}}", { numero })}
+                            title={t("inventory.aumentar", "Aumentar")}
                             disabled={travado || primeira || dias >= DIAS_APOS_ANTERIOR_MAX}
                             onClick={() => mudarEtapa(n, { dias_apos_anterior: String(dias + 1) })}
                           >
@@ -454,7 +455,7 @@ export default function FormularioModeloProcesso({
                       </div>
                     </B1Field>
                     <B1Field
-                      label="Observação"
+                      label={t("inventory.observacao", "Observação")}
                       span={12}
                       hasValue={Boolean(etapa.observacao?.trim())}
                       locked={readOnly}
@@ -464,11 +465,11 @@ export default function FormularioModeloProcesso({
                         type="text"
                         value={etapa.observacao}
                         onChange={(e) => mudarEtapa(n, { observacao: e.target.value.toUpperCase() })}
-                        placeholder="Observação da etapa"
+                        placeholder={t("inventory.observacaoDaEtapa2", "Observação da etapa")}
                         maxLength={500}
                         className={`${B1_FIELD_CTL_CLS} uppercase`}
                         readOnly={readOnly}
-                        aria-label={`Observação da etapa ${numero}`}
+                        aria-label={t("inventory.observacaoDaEtapa", "Observação da etapa {{numero}}", { numero })}
                       />
                     </B1Field>
                   </div>
@@ -479,14 +480,14 @@ export default function FormularioModeloProcesso({
         )}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[13px] text-[#3D3D3A]">
-            Duração prevista:{" "}
+            {tn("inventory.duracaoPrevista", "Duração prevista:{{valor}}", { valor: " " })}
             <span className="font-medium tabular-nums" data-testid="modelo-processo-duracao">
               {textoDosDias(duracao)}
             </span>
           </p>
           {readOnly ? null : (
             <B1BotaoDeApoio
-              rotulo="Incluir etapa" onClick={incluirEtapa} comMais disabled={travado} testId="modelo-processo-etapa-incluir"
+              rotulo={t("inventory.incluirEtapa", "Incluir etapa")} onClick={incluirEtapa} comMais disabled={travado} testId="modelo-processo-etapa-incluir"
               noComputador={
                 <button
                   type="button"
@@ -495,7 +496,7 @@ export default function FormularioModeloProcesso({
                   disabled={travado}
                   data-testid="modelo-processo-etapa-incluir"
                 >
-                  <Plus aria-hidden className="h-3.5 w-3.5" /> Incluir etapa
+                  <Plus aria-hidden className="h-3.5 w-3.5" /> {t("inventory.incluirEtapa", "Incluir etapa")}
                 </button>
               }
             />
@@ -507,7 +508,7 @@ export default function FormularioModeloProcesso({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -516,7 +517,7 @@ export default function FormularioModeloProcesso({
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Modelo de Processo" : "Novo Modelo de Processo"}>
+    <CadastroFormShell embedded={embedded} title={isEditing ? t("inventory.editarModeloDeProcesso", "Editar Modelo de Processo") : t("inventory.novoModeloDeProcesso", "Novo Modelo de Processo")}>
       {formBody}
     </CadastroFormShell>
   );

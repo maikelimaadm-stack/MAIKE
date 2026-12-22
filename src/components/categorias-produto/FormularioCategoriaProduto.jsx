@@ -5,6 +5,7 @@ import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
 import B1Select from "@/components/cadastro/base1/B1Select";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_CATEGORIA_ID = "formulario-categoria-produto-base1";
 
@@ -67,7 +68,7 @@ export default function FormularioCategoriaProduto({
   const validateForm = () => {
     if (!formData.nome?.trim()) {
       setInvalidFields(["nome"]);
-      notifyWarning("Atenção", "Preencha o campo obrigatório: Nome.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorioNome", "Preencha o campo obrigatório: Nome."));
       return false;
     }
     return true;
@@ -113,26 +114,26 @@ export default function FormularioCategoriaProduto({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={6}
         hasValue={Boolean(formData.nome?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Nome da categoria"
+          placeholder={t("inventory.nomeDaCategoria", "Nome da categoria")}
           className={B1_FIELD_CTL_CLS}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Categoria pai"
+        label={t("inventory.categoriaPai", "Categoria pai")}
         span={6}
         hasValue={Boolean(formData.categoria_pai_id)}
         locked={readOnly}
@@ -157,7 +158,7 @@ export default function FormularioCategoriaProduto({
             }
             className={paiSelectClass}
           >
-            <option value={SELECT_EMPTY}>Nenhuma (raiz / principal)</option>
+            <option value={SELECT_EMPTY}>{t("inventory.nenhumaRaizPrincipal", "Nenhuma (raiz / principal)")}</option>
             {categoriasPaiDisponiveis.map((c) => (
               <option key={c.id} value={c.id}>
                 {(c.nome || "").toUpperCase()}
@@ -167,7 +168,7 @@ export default function FormularioCategoriaProduto({
         )}
       </B1Field>
       <B1Field
-        label="Descrição"
+        label={t("inventory.descricao", "Descrição")}
         span={12}
         multiline
         hasValue={Boolean(formData.descricao?.trim())}
@@ -177,25 +178,25 @@ export default function FormularioCategoriaProduto({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="Descrição opcional..."
+          placeholder={t("inventory.descricaoOpcional", "Descrição opcional...")}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[4rem]`}
           rows={2}
           readOnly={readOnly}
         />
       </B1Field>
       <B1ChaveRow
-        label="Categoria ativa"
+        label={t("inventory.categoriaAtiva", "Categoria ativa")}
         span={4}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={readOnly}
-        ariaLabel="Categoria ativa"
+        ariaLabel={t("inventory.categoriaAtiva", "Categoria ativa")}
       />
       {!toolbarActions ? (
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={initialData?.id ? "Atualizar" : "Salvar"}
+            submitLabel={initialData?.id ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>

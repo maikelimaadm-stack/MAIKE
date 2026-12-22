@@ -13,11 +13,12 @@ import {
   listOpcoesPaiNaturezaFinanceira,
 } from '@/apis/naturezas-financeiras';
 import { camposAlterados, exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'NaturezaFinanceira';
 
 export const TIPOS_NATUREZA = Object.freeze(['DESPESA', 'RECEITA']);
-export const ROTULO_TIPO_NATUREZA = Object.freeze({ DESPESA: 'Despesa', RECEITA: 'Receita' });
+export const ROTULO_TIPO_NATUREZA = Object.freeze({ get DESPESA() { return t("finance.despesa", "Despesa"); }, get RECEITA() { return t("finance.receita", "Receita"); } });
 
 /** Campos editáveis (sem `tipo`: imutável). */
 const CAMPOS_EDICAO = Object.freeze(['nome', 'descricao', 'pai_id', 'ativo']);

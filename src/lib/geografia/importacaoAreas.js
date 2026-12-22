@@ -24,6 +24,7 @@ import { isValidLatLng } from "./coords.js";
 import { areaHectares, validatePolygonForSave } from "./medidas.js";
 import { anelSeAutoIntersecta } from "./topologia.js";
 import { numeroNaTela } from "../regional/formato.js";
+import { t } from "../i18n/estado.js";
 
 export const LIMITES_ARQUIVO = Object.freeze({
   /** Tamanho máximo do arquivo lido no navegador. */
@@ -78,20 +79,20 @@ export function detectarFormato(nomeArquivo, texto) {
   const pareceJson = texto.startsWith("{") || texto.startsWith("[");
   if (nomeArquivo) {
     const ext = extensaoDe(nomeArquivo);
-    if (ext === ".kmz") return { erro: "Arquivo KMZ é compactado. Extraia o .kml de dentro dele e envie o .kml." };
+    if (ext === ".kmz") return { erro: t("maps.arquivoKmzECompactadoExtraiaOKml", "Arquivo KMZ é compactado. Extraia o .kml de dentro dele e envie o .kml.") };
     if (!EXTENSOES_ACEITAS.includes(ext)) {
-      return { erro: "Formato não aceito. Envie um arquivo .kml, .geojson ou .json com GeoJSON." };
+      return { erro: t("maps.formatoNaoAceitoEnvieUmArquivoKml", "Formato não aceito. Envie um arquivo .kml, .geojson ou .json com GeoJSON.") };
     }
     if (ext === ".kml") {
-      return pareceXml ? { formato: "kml" } : { erro: "O arquivo tem extensão .kml, mas o conteúdo não é XML/KML." };
+      return pareceXml ? { formato: "kml" } : { erro: t("maps.oArquivoTemExtensaoKmlMasO", "O arquivo tem extensão .kml, mas o conteúdo não é XML/KML.") };
     }
     return pareceJson
       ? { formato: "geojson" }
-      : { erro: `O arquivo tem extensão ${ext}, mas o conteúdo não é JSON.` };
+      : { erro: t("maps.oArquivoTemExtensaoMasOConteudo", "O arquivo tem extensão {{ext}}, mas o conteúdo não é JSON.", { ext }) };
   }
   if (pareceXml) return { formato: "kml" };
   if (pareceJson) return { formato: "geojson" };
-  return { erro: "Conteúdo não reconhecido. Cole um KML ou um GeoJSON." };
+  return { erro: t("maps.conteudoNaoReconhecidoColeUmKmlOu", "Conteúdo não reconhecido. Cole um KML ou um GeoJSON.") };
 }
 
 /**
@@ -113,8 +114,8 @@ export function normalizarAnel(brutos) {
       return {
         ok: false,
         motivo: foraDaFaixa
-          ? `Vértice ${i + 1} fora de latitude/longitude WGS84 (o arquivo está em outra projeção?).`
-          : `Vértice ${i + 1} com coordenada inválida.`,
+          ? t("maps.verticeForaDeLatitudeLongitudeWgs84O", "Vértice {{i}} fora de latitude/longitude WGS84 (o arquivo está em outra projeção?).", { i: i + 1 })
+          : t("maps.verticeComCoordenadaInvalida", "Vértice {{i}} com coordenada inválida.", { i: i + 1 }),
       };
     }
   }
@@ -141,17 +142,17 @@ export function normalizarAnel(brutos) {
       repetidos += 1;
     }
   }
-  if (repetidos > 0) avisos.push(`${repetidos} vértice(s) repetido(s) em sequência desconsiderado(s).`);
+  if (repetidos > 0) avisos.push(t("maps.verticeSRepetidoSEmSequenciaDesconsiderado", "{{repetidos}} vértice(s) repetido(s) em sequência desconsiderado(s).", { repetidos }));
   if (vertices.length > LIMITES_ARQUIVO.maxVerticesPorArea) {
-    return { ok: false, motivo: `Contorno com mais de ${LIMITES_ARQUIVO.maxVerticesPorArea} vértices.` };
+    return { ok: false, motivo: t("maps.contornoComMaisDeVertices", "Contorno com mais de {{maxVerticesPorArea}} vértices.", { maxVerticesPorArea: LIMITES_ARQUIVO.maxVerticesPorArea }) };
   }
   // Contorno que se cruza é importado como está, com aviso (D-PROD-90 R2):
   // é o desenho do arquivo, e o proprietário decidiu não travar por isso.
   if (anelSeAutoIntersecta(vertices)) {
-    avisos.push("O contorno se cruza ou passa duas vezes pelo mesmo ponto; será importado como está no arquivo.");
+    avisos.push(t("maps.oContornoSeCruzaOuPassaDuas", "O contorno se cruza ou passa duas vezes pelo mesmo ponto; será importado como está no arquivo."));
   }
   const check = validatePolygonForSave(vertices);
-  if (!check.ok) return { ok: false, motivo: check.reason || "Contorno inválido." };
+  if (!check.ok) return { ok: false, motivo: check.reason || t("maps.contornoInvalido", "Contorno inválido.") };
   return { ok: true, vertices, hectares: areaHectares(vertices), avisos };
 }
 
@@ -161,7 +162,7 @@ const avisoDeDivergencia = (informadaHa, calculadaHa) => {
   const diff = Math.abs(informadaHa - calculadaHa);
   if (diff <= TOLERANCIA_DIVERGENCIA.absolutaHa || diff / calculadaHa <= TOLERANCIA_DIVERGENCIA.relativa) return null;
   const fmt = (n) => numeroNaTela(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `O arquivo informa ${fmt(informadaHa)} ha; o cálculo geodésico do contorno dá ${fmt(calculadaHa)} ha (vale o cálculo).`;
+  return t("maps.oArquivoInformaHaOCalculoGeodesico", "O arquivo informa {{informadaHa}} ha; o cálculo geodésico do contorno dá {{calculadaHa}} ha (vale o cálculo).", { informadaHa: fmt(informadaHa), calculadaHa: fmt(calculadaHa) });
 };
 
 const primeiroTexto = (props, chaves, max) => {
@@ -231,27 +232,27 @@ const GEOMETRIAS_GEOJSON = new Set([
 /** @param {unknown} json */
 function itensDoGeoJson(json) {
   if (!json || typeof json !== "object" || Array.isArray(json)) {
-    return { erro: "O JSON não é GeoJSON: esperado um objeto com \"type\"." };
+    return { erro: t("maps.oJsonNaoEGeojsonEsperadoUm", "O JSON não é GeoJSON: esperado um objeto com \"type\".") };
   }
   const obj = /** @type {Record<string, any>} */ (json);
   const crsNome = obj.crs?.properties?.name;
   if (obj.crs && (typeof crsNome !== "string" || !CRS_WGS84.has(crsNome))) {
-    return { erro: "Sistema de coordenadas (CRS) não suportado. Exporte o arquivo em WGS84 (EPSG:4326)." };
+    return { erro: t("maps.sistemaDeCoordenadasCrsNaoSuportadoExporte", "Sistema de coordenadas (CRS) não suportado. Exporte o arquivo em WGS84 (EPSG:4326).") };
   }
   /** @type {any[]} */
   let features;
   if (obj.type === "FeatureCollection") {
-    if (!Array.isArray(obj.features)) return { erro: "FeatureCollection sem lista \"features\"." };
+    if (!Array.isArray(obj.features)) return { erro: t("maps.featurecollectionSemListaFeatures", "FeatureCollection sem lista \"features\".") };
     features = obj.features;
   } else if (obj.type === "Feature") {
     features = [obj];
   } else if (GEOMETRIAS_GEOJSON.has(obj.type)) {
     features = [{ type: "Feature", geometry: obj, properties: {} }];
   } else {
-    return { erro: "O JSON não é GeoJSON válido (\"type\" ausente ou desconhecido)." };
+    return { erro: t("maps.oJsonNaoEGeojsonValidoType", "O JSON não é GeoJSON válido (\"type\" ausente ou desconhecido).") };
   }
   if (features.length > LIMITES_ARQUIVO.maxElementos) {
-    return { erro: `O arquivo tem ${features.length} elementos; o máximo é ${LIMITES_ARQUIVO.maxElementos}. Divida o arquivo.` };
+    return { erro: t("maps.oArquivoTemElementosOMaximoE2", "O arquivo tem {{nFeatures}} elementos; o máximo é {{maxElementos}}. Divida o arquivo.", { nFeatures: features.length, maxElementos: LIMITES_ARQUIVO.maxElementos }) };
   }
 
   const itens = features.map((feature, i) => {
@@ -265,9 +266,9 @@ function itensDoGeoJson(json) {
       siglaNoArquivo: primeiroTexto(props, CHAVES_SIGLA, 10),
       tipoGeometria: "",
     };
-    if (!feature || feature.type !== "Feature") return { ...base, situacao: "invalido", motivo: "Elemento não é um Feature GeoJSON." };
+    if (!feature || feature.type !== "Feature") return { ...base, situacao: "invalido", motivo: t("maps.elementoNaoEUmFeatureGeojson", "Elemento não é um Feature GeoJSON.") };
     const g = feature.geometry;
-    if (!g || typeof g !== "object") return { ...base, situacao: "invalido", motivo: "Elemento sem geometria." };
+    if (!g || typeof g !== "object") return { ...base, situacao: "invalido", motivo: t("maps.elementoSemGeometria", "Elemento sem geometria.") };
     base.tipoGeometria = String(g.type ?? "");
     const areaInformadaHa = primeiroNumero(props, CHAVES_AREA_HA);
 
@@ -276,13 +277,13 @@ function itensDoGeoJson(json) {
       case "MultiPoint":
       case "LineString":
       case "MultiLineString":
-        return { ...base, situacao: "ignorado", motivo: "Ignorado: não é área (ponto ou linha)." };
+        return { ...base, situacao: "ignorado", motivo: t("maps.ignoradoNaoEAreaPontoOuLinha", "Ignorado: não é área (ponto ou linha).") };
       case "Polygon": {
         if (!Array.isArray(g.coordinates) || !Array.isArray(g.coordinates[0])) {
-          return { ...base, situacao: "invalido", motivo: "Polygon sem coordenadas." };
+          return { ...base, situacao: "invalido", motivo: t("maps.polygonSemCoordenadas", "Polygon sem coordenadas.") };
         }
         if (g.coordinates.length > 1) {
-          return { ...base, situacao: "invalido", motivo: "Polígono com buraco interno: o cadastro não representa buracos." };
+          return { ...base, situacao: "invalido", motivo: t("maps.poligonoComBuracoInternoOCadastroNao", "Polígono com buraco interno: o cadastro não representa buracos.") };
         }
         return itemDeArea(base, g.coordinates[0].map(posicaoGeoJson), { areaInformadaHa });
       }
@@ -292,22 +293,22 @@ function itensDoGeoJson(json) {
           return {
             ...base,
             situacao: "invalido",
-            motivo: `MultiPolygon com ${partes.length} partes: o cadastro grava uma parte por área. Separe as partes no arquivo.`,
+            motivo: t("maps.multipolygonComPartesOCadastroGravaUma", "MultiPolygon com {{nPartes}} partes: o cadastro grava uma parte por área. Separe as partes no arquivo.", { nPartes: partes.length }),
           };
         }
         const aneis = Array.isArray(partes[0]) ? partes[0] : [];
         if (aneis.length !== 1) {
-          return { ...base, situacao: "invalido", motivo: "Polígono com buraco interno: o cadastro não representa buracos." };
+          return { ...base, situacao: "invalido", motivo: t("maps.poligonoComBuracoInternoOCadastroNao", "Polígono com buraco interno: o cadastro não representa buracos.") };
         }
         return itemDeArea(base, aneis[0].map(posicaoGeoJson), {
           areaInformadaHa,
-          avisos: ["MultiPolygon de uma única parte, lido como polígono simples (sem perda)."],
+          avisos: [t("maps.multipolygonDeUmaUnicaParte", "MultiPolygon de uma única parte, lido como polígono simples (sem perda).")],
         });
       }
       case "GeometryCollection":
-        return { ...base, situacao: "invalido", motivo: "GeometryCollection não é suportado: separe os elementos." };
+        return { ...base, situacao: "invalido", motivo: t("maps.geometrycollectionNaoESuportadoSepareOsElementos", "GeometryCollection não é suportado: separe os elementos.") };
       default:
-        return { ...base, situacao: "invalido", motivo: "Tipo de geometria desconhecido." };
+        return { ...base, situacao: "invalido", motivo: t("maps.tipoDeGeometriaDesconhecido", "Tipo de geometria desconhecido.") };
     }
   });
   return { itens };
@@ -410,24 +411,24 @@ const coordenadasKml = (texto) => {
 /** @param {string} texto */
 function itensDoKml(texto) {
   if (/<!DOCTYPE|<!ENTITY/i.test(texto)) {
-    return { erro: "KML recusado: declarações DOCTYPE/ENTITY não são aceitas por segurança." };
+    return { erro: t("maps.kmlRecusadoDeclaracoesDoctypeEntityNaoSao", "KML recusado: declarações DOCTYPE/ENTITY não são aceitas por segurança.") };
   }
-  if (typeof DOMParser === "undefined") return { erro: "Leitura de KML indisponível neste navegador." };
+  if (typeof DOMParser === "undefined") return { erro: t("maps.leituraDeKmlIndisponivelNesteNavegador", "Leitura de KML indisponível neste navegador.") };
   const doc = new DOMParser().parseFromString(texto, "application/xml");
   if (doc.getElementsByTagName("parsererror").length > 0) {
-    return { erro: "KML malformado: o XML não pôde ser lido." };
+    return { erro: t("maps.kmlMalformadoOXmlNaoPodeSer", "KML malformado: o XML não pôde ser lido.") };
   }
   const raiz = doc.documentElement;
-  if (!raiz || raiz.localName !== "kml") return { erro: "O XML não é um KML (elemento raiz <kml> ausente)." };
+  if (!raiz || raiz.localName !== "kml") return { erro: t("maps.oXmlNaoEUmKmlElemento", "O XML não é um KML (elemento raiz <kml> ausente).") };
 
   const placemarks = descendentes(raiz, "Placemark");
   if (placemarks.length > LIMITES_ARQUIVO.maxElementos) {
-    return { erro: `O arquivo tem ${placemarks.length} elementos; o máximo é ${LIMITES_ARQUIVO.maxElementos}. Divida o arquivo.` };
+    return { erro: t("maps.oArquivoTemElementosOMaximoE", "O arquivo tem {{nPlacemarks}} elementos; o máximo é {{maxElementos}}. Divida o arquivo.", { nPlacemarks: placemarks.length, maxElementos: LIMITES_ARQUIVO.maxElementos }) };
   }
   /** @type {string[]} */
   const avisosDoArquivo = [];
   if (descendentes(raiz, "NetworkLink").length > 0) {
-    avisosDoArquivo.push("O arquivo cita conteúdo remoto (NetworkLink); ele não foi baixado nem importado.");
+    avisosDoArquivo.push(t("maps.oArquivoCitaConteudoRemotoNetworklinkEle", "O arquivo cita conteúdo remoto (NetworkLink); ele não foi baixado nem importado."));
   }
 
   const itens = placemarks.map((pm, i) => {
@@ -448,29 +449,29 @@ function itensDoKml(texto) {
     if (poligonos.length === 0) {
       if (naoAreas.length > 0) {
         base.tipoGeometria = naoAreas[0].localName;
-        return { ...base, situacao: "ignorado", motivo: "Ignorado: não é área (ponto ou linha)." };
+        return { ...base, situacao: "ignorado", motivo: t("maps.ignoradoNaoEAreaPontoOuLinha", "Ignorado: não é área (ponto ou linha).") };
       }
-      return { ...base, situacao: "invalido", motivo: "Placemark sem geometria." };
+      return { ...base, situacao: "invalido", motivo: t("maps.placemarkSemGeometria", "Placemark sem geometria.") };
     }
     base.tipoGeometria = poligonos.length > 1 ? "MultiGeometry" : "Polygon";
     if (poligonos.length > 1) {
       return {
         ...base,
         situacao: "invalido",
-        motivo: `MultiGeometry com ${poligonos.length} polígonos: o cadastro grava um polígono por área. Separe em Placemarks.`,
+        motivo: t("maps.multigeometryComPoligonosOCadastroGravaUm", "MultiGeometry com {{nPoligonos}} polígonos: o cadastro grava um polígono por área. Separe em Placemarks.", { nPoligonos: poligonos.length }),
       };
     }
     const poligono = poligonos[0];
     if (descendentes(poligono, "innerBoundaryIs").length > 0) {
-      return { ...base, situacao: "invalido", motivo: "Polígono com buraco interno: o cadastro não representa buracos." };
+      return { ...base, situacao: "invalido", motivo: t("maps.poligonoComBuracoInternoOCadastroNao", "Polígono com buraco interno: o cadastro não representa buracos.") };
     }
     const externo = descendentes(poligono, "outerBoundaryIs")[0];
     const coordEl = externo ? descendentes(externo, "coordinates")[0] : null;
     const vertices = coordEl ? coordenadasKml(coordEl.textContent) : null;
-    if (!vertices) return { ...base, situacao: "invalido", motivo: "Coordenadas do polígono ausentes ou malformadas." };
+    if (!vertices) return { ...base, situacao: "invalido", motivo: t("maps.coordenadasDoPoligonoAusentesOuMalformadas", "Coordenadas do polígono ausentes ou malformadas.") };
     /** @type {string[]} */
     const avisos = [];
-    if (naoAreas.length > 0) avisos.push("Elementos que não são área no mesmo Placemark foram ignorados.");
+    if (naoAreas.length > 0) avisos.push(t("maps.elementosQueNaoSaoAreaNoMesmo", "Elementos que não são área no mesmo Placemark foram ignorados."));
     return itemDeArea(base, vertices, { avisos });
   });
   return { itens, avisosDoArquivo };
@@ -487,10 +488,10 @@ function itensDoKml(texto) {
  */
 export function lerArquivoDeAreas({ nomeArquivo, texto, tamanhoBytes }) {
   if ((tamanhoBytes ?? texto.length) > LIMITES_ARQUIVO.maxBytes) {
-    return { ok: false, erro: `Arquivo maior que ${LIMITES_ARQUIVO.maxBytes / 1024 / 1024} MB. Divida o arquivo.` };
+    return { ok: false, erro: t("maps.arquivoMaiorQueMbDividaOArquivo", "Arquivo maior que {{maxBytes}} MB. Divida o arquivo.", { maxBytes: LIMITES_ARQUIVO.maxBytes / 1024 / 1024 }) };
   }
   const limpo = String(texto ?? "").replace(/^\uFEFF/, "").split("\u0000").join("").trim();
-  if (!limpo) return { ok: false, erro: "Arquivo vazio." };
+  if (!limpo) return { ok: false, erro: t("maps.arquivoVazio", "Arquivo vazio.") };
   const deteccao = detectarFormato(nomeArquivo, limpo);
   if ("erro" in deteccao) return { ok: false, erro: deteccao.erro };
 
@@ -503,7 +504,7 @@ export function lerArquivoDeAreas({ nomeArquivo, texto, tamanhoBytes }) {
     try {
       json = JSON.parse(limpo);
     } catch {
-      return { ok: false, erro: "JSON inválido: o arquivo não pôde ser lido." };
+      return { ok: false, erro: t("maps.jsonInvalidoOArquivoNaoPodeSer", "JSON inválido: o arquivo não pôde ser lido.") };
     }
     lido = itensDoGeoJson(json);
   }
@@ -516,6 +517,6 @@ export function lerArquivoDeAreas({ nomeArquivo, texto, tamanhoBytes }) {
     ignorados: itens.filter((i) => i.situacao === "ignorado").length,
     invalidos: itens.filter((i) => i.situacao === "invalido").length,
   };
-  if (contagem.elementos === 0) return { ok: false, erro: "O arquivo não tem nenhum elemento (Placemark/Feature)." };
+  if (contagem.elementos === 0) return { ok: false, erro: t("maps.oArquivoNaoTemNenhumElementoPlacemark", "O arquivo não tem nenhum elemento (Placemark/Feature).") };
   return { ok: true, formato: deteccao.formato, itens, avisosDoArquivo: lido.avisosDoArquivo ?? [], contagem };
 }

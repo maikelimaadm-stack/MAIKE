@@ -345,7 +345,7 @@
   font-size: 13px;
 }
 .mk-dp .mk-dp-hist .mk-dp-filtro > span { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
-.mk-dp .mk-dp-hist .mk-dp-filtro > span::before { content: "Mostrar"; color: var(--ds-texto-2); font-size: 12px; font-weight: 400; }
+.mk-dp .mk-dp-hist .mk-dp-filtro > span::before { content: var(--mk-txt-mostrar, "Mostrar"); color: var(--ds-texto-2); font-size: 12px; font-weight: 400; }
 .mk-dp .mk-dp-hist__valor { min-width: 0; overflow: hidden; color: var(--ds-texto); font-weight: 600; text-overflow: ellipsis; }
 
 .mk-dp .mk-dp-tl__sr {

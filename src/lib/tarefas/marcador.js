@@ -1,21 +1,23 @@
 import { diasEntre, hojeNoFuso } from '../diaCivil.js';
 import { urlIconeTarefa } from '../../assets/icones/tarefas.js';
 import { normalizarPrioridadeTarefa } from './prioridade.js';
+import { t } from '@/lib/i18n';
+import { mostrarGravado } from '@/lib/i18n/gravados';
 
 /** Dias são civis, no mesmo "hoje" da fazenda usado pelo mapa (inclusive na virada do dia).
  * @param {{ status?: string, data_prevista?: string | null }} tarefa @param {string | null} [hoje]
  */
 export function indicadorTarefa(tarefa, hoje = hojeNoFuso(null)) {
   const status = tarefa.status || 'Pendente';
-  if (status === 'Concluída') return { texto: '✓', cor: '#16a34a', descricao: 'Concluída' };
-  if (status === 'Cancelada') return { texto: '×', cor: '#64748b', descricao: 'Cancelada' };
+  if (status === 'Concluída') return { texto: '✓', cor: '#16a34a', descricao: t("activities.concluida", "Concluída") };
+  if (status === 'Cancelada') return { texto: '×', cor: '#64748b', descricao: t("activities.cancelada", "Cancelada") };
   const prazo = String(tarefa.data_prevista || '').slice(0, 10);
   const dias = diasEntre(hoje || '', prazo);
   const andamento = status === 'Em Andamento';
-  const situacao = andamento ? 'Em andamento' : 'Pendente';
+  const situacao = andamento ? t("activities.emAndamento", "Em andamento") : t("common.pendente", "Pendente");
   const cor = dias !== null && dias < 0 ? '#ef4444' : andamento ? '#0ea5e9' : '#64748b';
   const texto = dias === null ? (andamento ? '▶' : '…') : Math.abs(dias) > 99 ? '99+' : `${Math.abs(dias)}d`;
-  const descricaoPrazo = dias === null ? 'sem prazo definido' : dias < 0 ? `${Math.abs(dias)} dia(s) de atraso` : dias === 0 ? 'vence hoje' : `faltam ${dias} dia(s)`;
+  const descricaoPrazo = dias === null ? t("activities.semPrazoDefinido", "sem prazo definido") : dias < 0 ? t("activities.diaSDeAtraso", "{{dias}} dia(s) de atraso", { dias: Math.abs(dias) }) : dias === 0 ? t("activities.venceHoje", "vence hoje") : t("activities.faltamDiaS", "faltam {{dias}} dia(s)", { dias });
   return { texto, cor, descricao: `${situacao}, ${descricaoPrazo}` };
 }
 
@@ -26,7 +28,7 @@ export function indicadorTarefa(tarefa, hoje = hojeNoFuso(null)) {
  * @param {string | null} [hoje]
  */
 export function tituloDoMarcadorTarefa(tarefa, hoje) {
-  return `${tarefa.titulo || 'Tarefa'} — prioridade ${normalizarPrioridadeTarefa(tarefa.prioridade)} — ${indicadorTarefa(tarefa, hoje).descricao}`;
+  return t("activities.prioridade2", "{{titulo}} — prioridade {{prioridade}} — {{descricao}}", { titulo: tarefa.titulo || t("activities.tarefa3", "Tarefa"), prioridade: mostrarGravado(normalizarPrioridadeTarefa(tarefa.prioridade), "prioridade"), descricao: indicadorTarefa(tarefa, hoje).descricao });
 }
 
 /** Complemento DOM: não grava status, não depende da rede e não altera o ícone cadastrado.

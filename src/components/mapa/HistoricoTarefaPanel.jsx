@@ -7,15 +7,13 @@ import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import { toast } from "sonner";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { horaNaTela, dataNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
-const SO_O_ULTIMO = "Somente o último histórico pode ser excluído.";
-const SEM_CONEXAO = "Sem conexão: a exclusão só é feita com internet.";
-export const AGUARDANDO_ENVIO = "Aguardando envio";
-/** A ação que o servidor recusou ao subir: fica na janela Sincronização esperando a pessoa decidir. */
-export const PRECISA_ATENCAO = "Precisa de atenção";
+const aguardandoEnvio = () => t("activities.aguardandoEnvio", "Aguardando envio");
 
-/** O selo da ação ainda no celular. @param {any} item */
-export const situacaoNaFila = (item) => (item?._atencao ? PRECISA_ATENCAO : AGUARDANDO_ENVIO);
+/** O selo da ação ainda no celular. A que o servidor recusou ao subir fica na janela Sincronização esperando a pessoa decidir. @param {any} item */
+export const situacaoNaFila = (item) => (item?._atencao ? t("activities.precisaDeAtencao", "Precisa de atenção") : aguardandoEnvio());
 
 /**
  * D-PROD-398 (Fatia 3): o nome do evento que cada ação grava no histórico (os nomes do servidor), para mostrar as
@@ -30,6 +28,30 @@ export const EVENTO_DA_ACAO = Object.freeze({
   cancelar: "Cancelamento",
 });
 
+/** O evento gravado (os nomes do servidor) no idioma da tela. */
+const ROTULO_DO_EVENTO = Object.freeze(/** @type {Record<string, string>} */ ({
+  get "Criação"() { return t("activities.criacao", "Criação"); },
+  get "Edição"() { return t("inventory.edicao", "Edição"); },
+  get "Mudança de Local"() { return t("activities.mudancaDeLocal", "Mudança de Local"); },
+  get "Mudança de Status"() { return t("activities.mudancaDeStatus", "Mudança de Status"); },
+  get "Registro"() { return t("common.registro", "Registro"); },
+  get "Conclusão"() { return t("activities.conclusao", "Conclusão"); },
+  get "Cancelamento"() { return t("activities.cancelamento", "Cancelamento"); },
+  get "Comentário"() { return t("activities.comentario", "Comentário"); },
+  get "Início"() { return t("activities.inicioDaTarefa", "Início"); },
+  get "Pausa"() { return t("activities.pausa", "Pausa"); },
+  get "Retomada"() { return t("activities.retomada", "Retomada"); },
+  get "Reabertura"() { return t("activities.reabertura", "Reabertura"); },
+  get "Responsável incluído"() { return t("activities.responsavelIncluido", "Responsável incluído"); },
+  get "Responsável removido"() { return t("activities.responsavelRemovido", "Responsável removido"); },
+  get "Prazo alterado"() { return t("activities.prazoAlterado", "Prazo alterado"); },
+  get "Anexo"() { return t("activities.anexo", "Anexo"); },
+  get "Anexo removido"() { return t("activities.anexoRemovido", "Anexo removido"); },
+  get "Ação"() { return t("activities.acao2", "Ação"); },
+}));
+/** Evento fora da lista aparece como veio. @param {string} evento */
+export const rotuloDoEvento = (evento) => ROTULO_DO_EVENTO[evento] ?? evento;
+
 /**
  * As ações da fila (`acoesAguardandoDaTarefa`) no formato de um evento do histórico, marcadas `_aguardando` (e
  * `_isOffline`, que já tira o "Excluir"; `_atencao` quando o servidor recusou ao subir). A mais nova primeiro.
@@ -43,7 +65,7 @@ export function eventosAguardando(acoes, tarefaId, autorNome = null) {
       id: `fila-${a?.operationId ?? i}`,
       tarefa_id: tarefaId,
       evento: EVENTO_DA_ACAO[/** @type {keyof typeof EVENTO_DA_ACAO} */ (a?.acao)] || a?.evento || "Ação",
-      descricao: String(a?.motivo || a?.observacao || "").trim() || AGUARDANDO_ENVIO,
+      descricao: String(a?.motivo || a?.observacao || "").trim() || aguardandoEnvio(),
       data_evento: a?.data_evento || a?.criado_em || null,
       autor_nome: autorNome || null,
       _isOffline: true,
@@ -110,9 +132,9 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
   const semLista = carregando || (erro && historico.length === 0);
   const contagem = semLista ? null : historico.length;
   // D-PROD-118: no diálogo padrão o título (com a contagem) vai para o cabeçalho.
-  const noDialogo = useTituloDoHistorico("Histórico da Tarefa", contagem);
+  const noDialogo = useTituloDoHistorico(t("activities.historicoDaTarefa2", "Histórico da Tarefa{{valor}}", { valor: "" }), contagem);
   // Fora do diálogo (sem cabeçalho para o título), o título fica na barra.
-  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[var(--ds-texto)]">{`Histórico da Tarefa${contagem != null ? ` (${contagem})` : ""}`}</h3>;
+  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[var(--ds-texto)]">{t("activities.historicoDaTarefa2", "Histórico da Tarefa{{valor}}", { valor: contagem != null ? ` (${contagem})` : "" })}</h3>;
 
   /**
    * Tira o evento excluído da lista do detalhe e do cache do mapa e relê o
@@ -143,23 +165,23 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
 
   const handleDelete = async (item, index) => {
     if (!podeExcluir) return;
-    if (index !== 0) return toast.error("Exclua primeiro o último histórico.");
-    if (semRede()) return toast.error(SEM_CONEXAO);
-    if (!(await confirmarExclusao("Excluir este histórico da tarefa?"))) return;
+    if (index !== 0) return toast.error(t("activities.excluaPrimeiroOUltimoHistorico", "Exclua primeiro o último histórico."));
+    if (semRede()) return toast.error(t("activities.semConexaoAExclusaoSoEFeita", "Sem conexão: a exclusão só é feita com internet."));
+    if (!(await confirmarExclusao(t("activities.excluirEsteHistoricoDaTarefa", "Excluir este histórico da tarefa?")))) return;
     // A rede pode cair com a confirmação aberta: sem conferir de novo, a porta
     // enfileiraria o DELETE (exclusão definitiva é só online).
-    if (semRede()) return toast.error(SEM_CONEXAO);
+    if (semRede()) return toast.error(t("activities.semConexaoAExclusaoSoEFeita", "Sem conexão: a exclusão só é feita com internet."));
 
     setDeletingId(item.id);
     try {
       await excluirHistorico(item.id);
-      toast.success("Histórico excluído.");
+      toast.success(t("activities.historicoExcluido", "Histórico excluído."));
       // D-PROD-419 (complemento): avisa o detalhe da tarefa (ele revê a recusa "tem execução" que tinha guardado).
       onEventoExcluido?.(item);
       // A exclusão já valeu: falha ao reler não vira "não foi possível excluir".
       await aposExcluir(item.id).catch(() => {});
     } catch (error) {
-      toast.error(error?.message || "Não foi possível excluir o histórico.");
+      toast.error(error?.message || t("activities.naoFoiPossivelExcluirOHistorico", "Não foi possível excluir o histórico."));
     } finally {
       setDeletingId(null);
     }
@@ -170,7 +192,7 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
     return <MolduraHistorico barra={barra} estado={<EstadoHistorico tipo="erro" erro={causaDoErro} onTentarDeNovo={onTentarDeNovo} />} />;
   }
   const naFila = Array.isArray(aguardando) ? aguardando : [];
-  if (historico.length === 0 && naFila.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico>Nenhum histórico encontrado.</EstadoHistorico>} />;
+  if (historico.length === 0 && naFila.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico>{t("activities.nenhumHistoricoEncontrado", "Nenhum histórico encontrado.")}</EstadoHistorico>} />;
 
   return (
     <MolduraHistorico barra={barra}>
@@ -188,10 +210,10 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
             }
             titulo={tarefaTitulo}
           >
-            <LinhaHistorico rotulo="Evento">{item.evento || "-"}</LinhaHistorico>
-            {autorDo(item) ? <LinhaHistorico rotulo="Por">{autorDo(item)}</LinhaHistorico> : null}
-            <LinhaHistorico rotulo="Descrição">{item.descricao || "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Hora">{formatHoraBR(quando) || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("activities.evento", "Evento")}>{rotuloDoEvento(item.evento) || "-"}</LinhaHistorico>
+            {autorDo(item) ? <LinhaHistorico rotulo={t("activities.por", "Por")}>{autorDo(item)}</LinhaHistorico> : null}
+            <LinhaHistorico rotulo={t("activities.descricao", "Descrição")}>{item.descricao || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("activities.hora", "Hora")}>{formatHoraBR(quando) || "-"}</LinhaHistorico>
           </CartaoHistorico>
         );
       })}
@@ -203,9 +225,9 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
             selos={
               <>
                 <SeloHistorico tom="data">{formatDateBR(quando)}</SeloHistorico>
-                {item.status ? <SeloHistorico>{item.status}</SeloHistorico> : null}
+                {item.status ? <SeloHistorico>{mostrarGravado(item.status)}</SeloHistorico> : null}
                 {/* D-PROD-387: feito sem internet, ainda no celular */}
-                {item._isOffline ? <SeloHistorico>{AGUARDANDO_ENVIO}</SeloHistorico> : null}
+                {item._isOffline ? <SeloHistorico>{aguardandoEnvio()}</SeloHistorico> : null}
               </>
             }
             titulo={tarefaTitulo}
@@ -216,21 +238,21 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
                   // Fora da heurística de texto do Layout: a regra é a do servidor (D-PROD-266).
                   data-permissao-explicita=""
                   disabled={index !== 0 || !online || deletingId != null || Boolean(item._isOffline)}
-                  title={item._isOffline ? "Este evento ainda está no celular, esperando internet." : !online ? SEM_CONEXAO : index !== 0 ? SO_O_ULTIMO : undefined}
+                  title={item._isOffline ? t("activities.esteEventoAindaEstaNoCelularEsperando", "Este evento ainda está no celular, esperando internet.") : !online ? t("activities.semConexaoAExclusaoSoEFeita", "Sem conexão: a exclusão só é feita com internet.") : index !== 0 ? t("activities.somenteOUltimoHistoricoPodeSerExcluido", "Somente o último histórico pode ser excluído.") : undefined}
                   onClick={() => handleDelete(item, index)}
                 >
-                  Excluir
+                  {t("common.excluir", "Excluir")}
                 </AcaoHistorico>
               ) : null
             }
           >
-            <LinhaHistorico rotulo="Evento">{item.evento || "-"}</LinhaHistorico>
-            {autorDo(item) ? <LinhaHistorico rotulo="Por">{autorDo(item)}</LinhaHistorico> : null}
-            <LinhaHistorico rotulo="Responsável">{item.responsavel || "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Descrição">{item.descricao || "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Hora">{formatHoraBR(quando) || "-"}</LinhaHistorico>
-            {podeExcluir && index !== 0 && <div className="text-xs text-[var(--ds-texto-3)]">{SO_O_ULTIMO}</div>}
-            {podeExcluir && index === 0 && !online && <div className="text-xs text-[var(--ds-texto-3)]">{SEM_CONEXAO}</div>}
+            <LinhaHistorico rotulo={t("activities.evento", "Evento")}>{rotuloDoEvento(item.evento) || "-"}</LinhaHistorico>
+            {autorDo(item) ? <LinhaHistorico rotulo={t("activities.por", "Por")}>{autorDo(item)}</LinhaHistorico> : null}
+            <LinhaHistorico rotulo={t("activities.responsavel", "Responsável")}>{item.responsavel || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("activities.descricao", "Descrição")}>{item.descricao || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("activities.hora", "Hora")}>{formatHoraBR(quando) || "-"}</LinhaHistorico>
+            {podeExcluir && index !== 0 && <div className="text-xs text-[var(--ds-texto-3)]">{t("activities.somenteOUltimoHistoricoPodeSerExcluido", "Somente o último histórico pode ser excluído.")}</div>}
+            {podeExcluir && index === 0 && !online && <div className="text-xs text-[var(--ds-texto-3)]">{t("activities.semConexaoAExclusaoSoEFeita", "Sem conexão: a exclusão só é feita com internet.")}</div>}
           </CartaoHistorico>
         );
       })}

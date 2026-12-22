@@ -6,6 +6,7 @@ import { ChevronRight, Folder, Search, X } from "lucide-react";
 import { ICONE_DO_MODULO } from "@/lib/icones/iconesDoSistema";
 import { createPageUrl } from "@/utils";
 import { flattenMenuPages, gruposDeTelas } from "@/lib/menuConfig";
+import { t } from "@/lib/i18n";
 
 /**
  * Ícone de cada módulo (id do `menuConfig`), da biblioteca única (`@/lib/icones/iconesDoSistema`, D-PROD-565). O mesmo
@@ -94,7 +95,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
           {page.title}
           {sub ? <span className="mk-mods__row-sub">{sub}</span> : null}
         </span>
-        {aberta ? <span className="mk-mods__open">Aberta</span> : null}
+        {aberta ? <span className="mk-mods__open">{t("navigation.aberta", "Aberta")}</span> : null}
         <span className="mk-mods__chev" aria-hidden>
           <ChevronRight size={15} />
         </span>
@@ -103,7 +104,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
   };
 
   return (
-    <div ref={raizRef} className="mk-mods md:hidden" role="dialog" aria-label="Módulos">
+    <div ref={raizRef} className="mk-mods md:hidden" role="dialog" aria-label={t("common.modulos", "Módulos")}>
       <div className="mk-mods__inner">
         <div className="mk-pill" role="search">
           <span className="mk-pill__icon" aria-hidden>
@@ -117,11 +118,11 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
             onChange={(event) => setBusca(event.target.value)}
             onFocus={prenderTela}
             onBlur={liberarTela}
-            placeholder="Buscar tela"
-            aria-label="Buscar tela"
+            placeholder={t("navigation.buscarTela", "Buscar tela")}
+            aria-label={t("navigation.buscarTela", "Buscar tela")}
           />
           {busca ? (
-            <button type="button" className="mk-pill__clear" aria-label="Limpar busca" onClick={() => setBusca("")}>
+            <button type="button" className="mk-pill__clear" aria-label={t("common.limparBusca", "Limpar busca")} onClick={() => setBusca("")}>
               <X size={16} />
             </button>
           ) : null}
@@ -130,7 +131,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
         {termo ? (
           <div className="mk-mods__list">
             {resultados.map((page) => linhaTela(page, page.moduleTitle))}
-            {!resultados.length ? <div className="mk-mods__empty">Nenhuma tela encontrada.</div> : null}
+            {!resultados.length ? <div className="mk-mods__empty">{t("navigation.nenhumaTelaEncontrada", "Nenhuma tela encontrada.")}</div> : null}
           </div>
         ) : modulo ? (
           <>
@@ -139,7 +140,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
                 {React.createElement(iconeDoModulo(modulo.id), { size: 19 })}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="mk-mods__head-eyebrow">Módulo</div>
+                <div className="mk-mods__head-eyebrow">{t("navigation.modulo", "Módulo")}</div>
                 <div className="mk-mods__head-name">{modulo.title}</div>
               </div>
               <span className="mk-mods__count">{contarTelas(modulo.pages.length)}</span>
@@ -172,7 +173,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
                 );
               })}
             </div>
-            <div className="mk-mods__hint">Toque no módulo para ver as telas dele.</div>
+            <div className="mk-mods__hint">{t("navigation.toqueNoModuloParaVerAsTelas", "Toque no módulo para ver as telas dele.")}</div>
           </>
         )}
       </div>

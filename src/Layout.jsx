@@ -55,7 +55,7 @@ import PermissionAlertDialog from "@/components/common/PermissionAlertDialog";
 import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
 import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
-import { ACTION_LABELS, canAccessModule, canAccessPage, canPerformAction, detectPermissionAction, normalizePermissionRecord } from "@/lib/permissions";
+import { ACTION_LABELS, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
 import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
@@ -66,7 +66,7 @@ import { acaoDaEscolha, montarMenuDaConta, rotuloDaVersao } from "@/lib/conta/me
 import MenuDaContaSuspenso from "@/components/navigation/MenuDaContaSuspenso";
 import { esquecerLeiturasDaEmpresa, planoDaTrocaDeEmpresa, avisoDeTrocaEmOutraAba } from "@/lib/empresa/trocarEmpresa";
 import ErroDaTela from "@/components/common/ErroDaTela";
-import { idiomaAtual } from "@/lib/i18n";
+import { idiomaAtual, t, textoEmPortugues } from "@/lib/i18n";
 import { usarFormatoDaEmpresa } from "@/lib/regional/formato";
 
 const PRIMARY_PAGE = "MapaGeral";
@@ -79,16 +79,16 @@ const PRIMARY_PAGE = "MapaGeral";
 const PAGINA_INICIO = "Inicio";
 // D-PROD-562: telas que não estão no menu (abrem pelo botão do usuário) com o próprio nome no topo, e não "Mapa Geral".
 const TELAS_FORA_DO_MENU = /** @type {Record<string, { title: string, moduleTitle: string }>} */ ({
-  MinhaConta: { title: "Minha conta", moduleTitle: "Conta" },
-  Configuracoes: { title: "Configurações", moduleTitle: "Conta" },
+  MinhaConta: { get title() { return t("common.minhaConta", "Minha conta"); }, get moduleTitle() { return t("navigation.conta", "Conta"); } },
+  Configuracoes: { get title() { return t("navigation.configuracoes", "Configurações"); }, get moduleTitle() { return t("navigation.conta", "Conta"); } },
 });
 // D-PROD-565: os ícones das abas vêm da biblioteca única (`ICONE_DA_ABA`), os mesmos da barra do sistema no iPhone.
 const FIXED_MOBILE_NAV_ITEMS = [
-{ id: "inicio", url: PAGINA_INICIO, label: "Início", full: "Início", Icon: ICONE_DA_ABA.inicio.web },
-{ id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: ICONE_DA_ABA["pec-mapa-geral"].web },
-{ id: "__modulos", url: null, label: "Módulos", full: "Módulos", Icon: ICONE_DA_ABA.__modulos.web },
-{ id: "pec-lotes", url: "CadastroLotes", label: "Entradas", full: "Entrada de animais", Icon: ICONE_DA_ABA["pec-lotes"].web },
-{ id: "pec-bebedouros", url: "Bebedouros", label: "Bebedouros", full: "Bebedouros", Icon: ICONE_DA_ABA["pec-bebedouros"].web }];
+{ id: "inicio", url: PAGINA_INICIO, get label() { return t("common.inicio", "Início"); }, get full() { return t("common.inicio", "Início"); }, Icon: ICONE_DA_ABA.inicio.web },
+{ id: "pec-mapa-geral", url: "MapaGeral", get label() { return t("common.mapa", "Mapa"); }, get full() { return t("navigation.mapaGeral", "Mapa Geral"); }, Icon: ICONE_DA_ABA["pec-mapa-geral"].web },
+{ id: "__modulos", url: null, get label() { return t("common.modulos", "Módulos"); }, get full() { return t("common.modulos", "Módulos"); }, Icon: ICONE_DA_ABA.__modulos.web },
+{ id: "pec-lotes", url: "CadastroLotes", get label() { return t("navigation.entradas", "Entradas"); }, get full() { return t("navigation.entradaDeAnimais", "Entrada de animais"); }, Icon: ICONE_DA_ABA["pec-lotes"].web },
+{ id: "pec-bebedouros", url: "Bebedouros", get label() { return t("navigation.bebedouros", "Bebedouros"); }, get full() { return t("navigation.bebedouros", "Bebedouros"); }, Icon: ICONE_DA_ABA["pec-bebedouros"].web }];
 
 
 
@@ -193,7 +193,6 @@ function LayoutShell({ children, currentPageName }) {
   // Prevenir tradução automática do navegador
   React.useEffect(() => {
     document.documentElement.setAttribute('translate', 'no');
-    document.documentElement.setAttribute('lang', 'pt-BR');
   }, []);
 
   const menuItems = DEFAULT_MENU;
@@ -410,13 +409,13 @@ function LayoutShell({ children, currentPageName }) {
     try {
       // D-PROD-350: confere a fila na hora (com internet, tenta enviar antes, no máximo alguns segundos) e só então
       // avisa o que ficou. A pessoa sabe que está enviando: sem retorno, parecia travado.
-      if (naoEnviados > 0 && navigator.onLine !== false) notifyInfo("Enviando registros antes de sair…");
+      if (naoEnviados > 0 && navigator.onLine !== false) notifyInfo(t("navigation.enviandoRegistrosAntesDeSair", "Enviando registros antes de sair…"));
       const ficam = naoEnviados > 0 ? await pendentesAoSair() : 0;
       if (ficam > 0) {
         const ok = await confirmar({
-          titulo: "Há registros não enviados",
+          titulo: t("navigation.haRegistrosNaoEnviados", "Há registros não enviados"),
           descricao: avisoDeSairComPendencias(ficam),
-          textoConfirmar: "Sair mesmo assim",
+          textoConfirmar: t("navigation.sairMesmoAssim", "Sair mesmo assim"),
           perigo: true,
         });
         if (!ok) return;
@@ -518,8 +517,8 @@ function LayoutShell({ children, currentPageName }) {
     if (!firstAllowedPage) return;
 
     openPermissionDialog(
-      "Tela bloqueada",
-      "Você não tem permissão para visualizar esta tela.",
+      t("navigation.telaBloqueada", "Tela bloqueada"),
+      t("navigation.voceNaoTemPermissaoParaVisualizarEsta", "Você não tem permissão para visualizar esta tela."),
       createPageUrl(firstAllowedPage?.url || PRIMARY_PAGE)
     );
   }, [currentMenuPage, normalizedPermissions, podeVerEstaTela, firstAllowedPage, permissoesCarregadas, location.pathname]);
@@ -541,7 +540,7 @@ function LayoutShell({ children, currentPageName }) {
       if (interactive.closest("[data-permissao-explicita]")) return;
 
       const label = interactive.textContent || interactive.getAttribute("aria-label") || interactive.getAttribute("title") || "";
-      const action = detectPermissionAction(label, idiomaAtual());
+      const action = acaoDoRotulo(label, idiomaAtual());
       if (!action) return;
       if (canPerformAction(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return;
 
@@ -551,17 +550,17 @@ function LayoutShell({ children, currentPageName }) {
         event.stopImmediatePropagation();
       }
 
-      openPermissionDialog("Ação bloqueada", `Você não tem permissão para ${ACTION_LABELS[action]} nesta tela.`);
+      openPermissionDialog(t("navigation.acaoBloqueada", "Ação bloqueada"), t("navigation.voceNaoTemPermissaoParaNestaTela", "Você não tem permissão para {{ACTION_LABELS}} nesta tela.", { ACTION_LABELS: ACTION_LABELS[action] }));
     };
 
     // D-PROD-567: a escolha no menu "⋯" da barra do sistema (iPhone) não é um clique na página: a mesma conferência,
     // pelo título do item.
     const guardaDoTopo = (/** @type {string} */ rotulo, /** @type {HTMLElement | null} */ botao) => {
       if (botao?.closest?.("[data-permissao-explicita]")) return true;
-      const action = detectPermissionAction(rotulo || "", idiomaAtual());
+      const action = acaoDoRotulo(rotulo, idiomaAtual());
       if (!action) return true;
       if (canPerformAction(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return true;
-      openPermissionDialog("Ação bloqueada", `Você não tem permissão para ${ACTION_LABELS[action]} nesta tela.`);
+      openPermissionDialog(t("navigation.acaoBloqueada", "Ação bloqueada"), t("navigation.voceNaoTemPermissaoParaNestaTela", "Você não tem permissão para {{ACTION_LABELS}} nesta tela.", { ACTION_LABELS: ACTION_LABELS[action] }));
       return false;
     };
     const desfazerGuardaDoTopo = definirGuardaDoMenuDoTopo(guardaDoTopo);
@@ -626,10 +625,10 @@ function LayoutShell({ children, currentPageName }) {
     telaPedidaPelosModulos.current = null;
   }, [location.key, location.pathname]);
 
-  let mobileTitle = telaNoTopo?.title || (naInicio ? 'Início' : 'Mapa Geral');
+  let mobileTitle = telaNoTopo?.title || (naInicio ? t("common.inicio", "Início") : t("navigation.mapaGeral", "Mapa Geral"));
   let mobileSubtitle = empresaNome;
   if (mobileMenuOpen) {
-    mobileTitle = moduloAberto?.title || 'Módulos';
+    mobileTitle = moduloAberto?.title || t("common.modulos", "Módulos");
     mobileSubtitle = empresaNome;
   } else if (mobileRecord?.editing) {
     mobileTitle = mobileRecord.title || mobileTitle;
@@ -644,17 +643,17 @@ function LayoutShell({ children, currentPageName }) {
   let mobileBack = null;
   if (mobileMenuOpen && mobileModuloId) {
     // D-PROD-565: o nome começa com "Voltar" para o iPhone desenhar o voltar do sistema (só a seta, à esquerda).
-    mobileBack = { label: 'Voltar para todos os módulos', run: () => setMobileModuloId(null) };
+    mobileBack = { label: t("navigation.voltarParaTodosOsModulos", "Voltar para todos os módulos"), run: () => setMobileModuloId(null) };
   } else if (mobileMenuOpen) {
     mobileBack = null;
   } else if (mobileRecord) {
-    mobileBack = { label: 'Voltar para a lista', run: () => mobileRecord.onBack?.() };
+    mobileBack = { label: t("navigation.voltarParaALista", "Voltar para a lista"), run: () => mobileRecord.onBack?.() };
   } else if (!isRoot) {
     // D-PROD-548: a tela aberta pelos Módulos volta para as telas do módulo; a aberta de outro lugar (menu do
     // usuário, outra tela, uma aba) volta para a tela de onde veio. Sem tela anterior no app, vai para os Módulos.
     const chave = location.key;
     mobileBack = {
-      label: 'Voltar',
+      label: t("common.voltar", "Voltar"),
       run: () => {
         if (telasAbertasPelosModulos.current.has(chave) || semTelaAnteriorNoApp(chave)) abrirModulos(moduloDaPagina);
         else navigate(-1);
@@ -687,7 +686,7 @@ function LayoutShell({ children, currentPageName }) {
       return;
     }
     if (!allowedMobilePageUrls.has(page.url)) {
-      openPermissionDialog("Tela bloqueada", "Você não tem permissão para visualizar esta tela.");
+      openPermissionDialog(t("navigation.telaBloqueada", "Tela bloqueada"), t("navigation.voceNaoTemPermissaoParaVisualizarEsta", "Você não tem permissão para visualizar esta tela."));
       return;
     }
     const destino = createPageUrl(page.url);
@@ -762,7 +761,7 @@ function LayoutShell({ children, currentPageName }) {
   // dos celulares, a folha da página, inteira.
   const empresaNoSistema = useListaDoSistema({
     aberta: celular && empresaSheetOpen,
-    titulo: "Trocar empresa",
+    titulo: t("common.trocarEmpresa", "Trocar empresa"),
     opcoes: empresas.map((empresa) => ({
       id: String(empresa.id),
       rotulo: empresa.apelido || empresa.nome || "",
@@ -800,8 +799,8 @@ function LayoutShell({ children, currentPageName }) {
     size="sm"
     className="ds-botao--icone h-11 gap-2 px-1.5"
     data-topo-simbolo={sfDaAcao("conta")}
-    aria-label="Conta"
-    title="Conta"
+    aria-label={t("navigation.conta", "Conta")}
+    title={t("navigation.conta", "Conta")}
     aria-haspopup="dialog"
     aria-expanded={contaAberta}
     data-testid="botao-da-conta"
@@ -822,23 +821,18 @@ function LayoutShell({ children, currentPageName }) {
     grupos={itensDaConta}
     aoEscolher={escolherNaConta}
     inicial={inicialDoUsuario}
-    tituloDoBotao={user?.full_name || "Conta"}
+    tituloDoBotao={user?.full_name || t("navigation.conta", "Conta")}
     versao={textoDaVersao}
     alerta={filaEnvio.atencao > 0} />;
 
   return (
     <div className={`mk-shell-raiz h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[var(--ds-bg)] safe-area-top flex flex-col`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
-      <style>{`
-        html, body { overscroll-behavior: none; }
-        button, [role="button"], a { -webkit-user-select: none; user-select: none; }
-        .safe-area-top { padding-top: env(safe-area-inset-top); }
-        .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }
-      `}</style>
+      <style>{t("navigation.htmlBodyOverscrollBehaviorNoneButtonRole", "\n        html, body { overscroll-behavior: none; }\n        button, [role=\"button\"], a { -webkit-user-select: none; user-select: none; }\n        .safe-area-top { padding-top: env(safe-area-inset-top); }\n        .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }\n      ")}</style>
       <header className={`mk-topnav-header bg-white flex-none relative z-30 ${mobileHeaderBorder ? "border-b border-slate-200" : "border-b border-slate-200 max-md:border-b-0"}`}>
         {mobileRecord?.editing ?
         // Registro em edição/novo: cabeçalho como as folhas — ✕ descartar, título, ✓ salvar (D-PROD-95).
         <div className="mk-mhdr mk-mhdr--edit md:hidden" ref={topoRef} aria-hidden={topoDoSistema ? true : undefined} data-topo-nativo={topoDoSistema ? "" : undefined}>
-            <button type="button" className="mk-mhdr__round" onClick={() => mobileRecord.onBack?.()} aria-label="Descartar" title="Descartar">
+            <button type="button" className="mk-mhdr__round" onClick={() => mobileRecord.onBack?.()} aria-label={t("navigation.descartar", "Descartar")} title={t("navigation.descartar", "Descartar")}>
               <X size={20} aria-hidden />
             </button>
             <div className="mk-mhdr__center">
@@ -865,8 +859,8 @@ function LayoutShell({ children, currentPageName }) {
             className="mk-mhdr__round mk-mhdr__round--salvar"
             data-permissao-explicita={mobileRecord.permissaoExplicita ? "" : undefined}
             disabled={mobileRecord.saving}
-            aria-label={mobileRecord.saving ? "Salvando…" : "Salvar"}
-            title="Salvar">
+            aria-label={mobileRecord.saving ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
+            title={t("common.salvar", "Salvar")}>
                 {mobileRecord.saving ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Check size={22} aria-hidden />}
               </button> :
           <span className="mk-mhdr__round-gap" aria-hidden />}
@@ -883,7 +877,7 @@ function LayoutShell({ children, currentPageName }) {
             className="mk-mhdr__main"
             data-topo-toque={!mobileRecord?.editing && empresas.length > 0 ? "" : undefined}
             onClick={() => !mobileRecord?.editing && empresas.length > 0 && setEmpresaSheetOpen(true)}
-            aria-label={mobileRecord?.editing ? mobileTitle : "Trocar empresa"}>
+            aria-label={mobileRecord?.editing ? mobileTitle : t("common.trocarEmpresa", "Trocar empresa")}>
             <span className="mk-mhdr__title">{mobileTitle}</span>
             <span className="mk-mhdr__sub">
               {/* D-PROD-526: enquanto sincroniza, o subtítulo vira "Sincronizando · 62%". */}
@@ -911,7 +905,7 @@ function LayoutShell({ children, currentPageName }) {
           <>
               <span className="mk-topo__divisor" aria-hidden="true">/</span>
               {naInicio ?
-            <span className="mk-topo__tela" data-testid="topo-tela">Início</span> :
+            <span className="mk-topo__tela" data-testid="topo-tela">{t("common.inicio", "Início")}</span> :
             <h1 className="mk-topo__tela" data-testid="topo-tela">{telaNoTopo?.title}</h1>}
             </> :
           null}
@@ -933,7 +927,7 @@ function LayoutShell({ children, currentPageName }) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm">
               <Search className="w-4 h-4 text-emerald-600" />
-              Buscar telas
+              {t("navigation.buscarTelas", "Buscar telas")}
             </DialogTitle>
           </DialogHeader>
 
@@ -942,7 +936,7 @@ function LayoutShell({ children, currentPageName }) {
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Digite para buscar paginas..."
+              placeholder={t("navigation.digiteParaBuscarPaginas", "Digite para buscar paginas...")}
               className="ds-busca pl-10 h-10 text-[13px]"
               autoFocus />
 
@@ -962,7 +956,7 @@ function LayoutShell({ children, currentPageName }) {
             {Object.keys(pagesByCategory).length === 0 ?
             <div className="text-center py-12 text-slate-500">
                 <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">Nenhuma pagina encontrada</p>
+                <p className="text-sm">{t("navigation.nenhumaPaginaEncontrada", "Nenhuma pagina encontrada")}</p>
               </div> :
 
             <div className="space-y-4">
@@ -1018,8 +1012,8 @@ function LayoutShell({ children, currentPageName }) {
           {paginaLiberada ? <ErroDaTela>{children}</ErroDaTela> : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">
               {firstAllowedPage ?
-            "Você não tem permissão para visualizar esta tela." :
-            "Sua conta ainda não tem telas liberadas. Peça ao administrador da fazenda para configurar suas permissões em Usuários."}
+            t("navigation.voceNaoTemPermissaoParaVisualizarEsta", "Você não tem permissão para visualizar esta tela.") :
+            t("navigation.suaContaAindaNaoTemTelasLiberadas", "Sua conta ainda não tem telas liberadas. Peça ao administrador da fazenda para configurar suas permissões em Usuários.")}
             </div> :
           null}
           {mobileMenuOpen ?
@@ -1043,10 +1037,10 @@ function LayoutShell({ children, currentPageName }) {
       <FolhaDeMenu
         aberta={contaAberta}
         aoFechar={() => setContaAberta(false)}
-        titulo="Conta"
+        titulo={t("navigation.conta", "Conta")}
         itens={itensDaConta}
         aoEscolher={escolherNaConta}
-        pesquisa="Pesquisar na conta"
+        pesquisa={t("navigation.pesquisarNaConta", "Pesquisar na conta")}
         testId="folha-da-conta"
         rodape={textoDaVersao ?
         <div className="mk-fm__nota" data-testid="versao-do-app-celular">
@@ -1054,8 +1048,8 @@ function LayoutShell({ children, currentPageName }) {
           </div> :
         null}
       />
-      <MobileSheet open={empresaSheetOpen && !empresaNoSistema} onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
-        <p className="mk-co__desc">A troca fecha o registro aberto e mostra os registros da empresa escolhida. O que está na fila continua indo para a empresa em que foi feito.</p>
+      <MobileSheet open={empresaSheetOpen && !empresaNoSistema} onClose={() => setEmpresaSheetOpen(false)} label={t("common.trocarEmpresa", "Trocar empresa")} title={t("common.trocarEmpresa", "Trocar empresa")}>
+        <p className="mk-co__desc">{t("navigation.aTrocaFechaORegistroAbertoE", "A troca fecha o registro aberto e mostra os registros da empresa escolhida. O que está na fila continua indo para a empresa em que foi feito.")}</p>
         <div className="mk-co__list">
           {empresas.map((empresa) => {
             const ativa = empresa.id === empresaSelecionada;
@@ -1086,7 +1080,7 @@ function LayoutShell({ children, currentPageName }) {
       {mostrarNavInferior ?
       <nav
         ref={navInferiorRef}
-        aria-label="Navegação inferior"
+        aria-label={t("navigation.navegacaoInferior", "Navegação inferior")}
         aria-hidden={barraDoSistema ? true : undefined}
         className={`fixed bottom-0 inset-x-0 md:hidden z-[45] mk-tabbar${barraDoSistema ? " mk-tabbar--nativa" : ""}`}>
           {abasDaBarra.map((page) => {
@@ -1128,7 +1122,7 @@ function LayoutShell({ children, currentPageName }) {
             key={page.id}
             type="button"
             aria-label={page.full}
-            onClick={() => openPermissionDialog("Tela bloqueada", "Você não tem permissão para visualizar esta tela.")}
+            onClick={() => openPermissionDialog(t("navigation.telaBloqueada", "Tela bloqueada"), t("navigation.voceNaoTemPermissaoParaVisualizarEsta", "Você não tem permissão para visualizar esta tela."))}
             className="mk-tabbar__item is-locked">
                 <Icon size={18} aria-hidden />
                 <span>{page.label}</span>

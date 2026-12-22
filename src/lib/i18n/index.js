@@ -14,12 +14,15 @@
  *   mostrar.
  */
 
-import { useSyncExternalStore } from "react";
+import { Fragment, createElement, useSyncExternalStore } from "react";
 import { IDIOMA_PADRAO } from "./idiomas";
-import { traduzir } from "./motor";
+import { assumirIdioma, idiomaAtual, t } from "./estado";
+import { textosDoCss } from "./textosDoCss";
 import { acompanharPreferenciasRegionais, lerPreferenciasRegionais, salvarPreferenciaRegional } from "@/lib/regional/preferencias";
 
 /** @typedef {import("./motor").Catalogo} Catalogo */
+
+export { chavesSemTraducao, idiomaAtual, t, textoEmPortugues } from "./estado";
 
 /** Cada idioma é um pedaço próprio do pacote. @type {Record<string, () => Promise<{ default: Catalogo }>>} */
 const CARREGADORES = {
@@ -27,33 +30,38 @@ const CARREGADORES = {
   "es-419": () => import("./catalogos/es-419.js"),
 };
 
-/** @type {{ idioma: string, catalogo: Catalogo|null }} */
-let estado = { idioma: IDIOMA_PADRAO, catalogo: null };
 /** @type {Map<string, Catalogo>} */
 const carregados = new Map();
 /** @type {Set<() => void>} */
 const ouvintes = new Set();
-/** Chaves pedidas e não encontradas nesta abertura (para conferência e testes). @type {Set<string>} */
-export const chavesSemTraducao = new Set();
-
 /**
- * @param {string} chave "dominio.chave", sempre literal (o `gate:i18n` lê o código)
- * @param {import("./motor").TextoPadrao} padrao o texto em português do Brasil
- * @param {import("./motor").Variaveis} [vars]
- * @returns {string}
+ * A frase do JSX com valores no meio. Valor simples (texto, número) sai como texto; peça (`<strong>`, ícone) fica no lugar
+ * que a tradução der a ela.
+ * @param {string} chave @param {import("./motor").TextoPadrao} padrao
+ * @param {Record<string, React.ReactNode> & { count?: number }} vars
+ * @returns {React.ReactNode}
  */
-export const t = (chave, padrao, vars) =>
-  traduzir(estado.idioma, estado.catalogo, chave, padrao, vars, (c) => chavesSemTraducao.add(`${estado.idioma}:${c}`));
-
-/** O idioma que está na tela. */
-export const idiomaAtual = () => estado.idioma;
+export function tn(chave, padrao, vars) {
+  // Só com valor simples, a frase inteira passa pelo `t()`: é por ela que `textoEmPortugues` acha o rótulo de um botão.
+  if (!Object.values(vars).some((v) => v !== null && typeof v === "object")) {
+    t(chave, padrao, /** @type {import("./motor").Variaveis} */ (Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === "boolean" ? "" : v]))));
+  }
+  // Cada valor continua sendo um pedaço próprio, como no JSX que a frase substituiu: o navegador desenha as letras igual.
+  const pecas = Object.entries(vars).filter(([k]) => k !== "count");
+  const marca = (/** @type {string} */ k) => `\u0000${k}\u0000`;
+  const texto = t(chave, padrao, /** @type {import("./motor").Variaveis} */ ({ ...vars, ...Object.fromEntries(pecas.map(([k]) => [k, marca(k)])) }));
+  return createElement(Fragment, null, ...texto.split("\u0000").map((parte, i) => (i % 2 ? vars[parte] : parte)));
+}
 
 /** @param {string} idioma @param {Catalogo|null} catalogo */
 function assumir(idioma, catalogo) {
-  if (estado.idioma === idioma && estado.catalogo === catalogo) return;
-  estado = { idioma, catalogo };
+  if (!assumirIdioma(idioma, catalogo)) return;
   try {
     document.documentElement.setAttribute("lang", idioma);
+    for (const [variavel, texto] of Object.entries(textosDoCss())) {
+      if (catalogo) document.documentElement.style.setProperty(variavel, JSON.stringify(texto));
+      else document.documentElement.style.removeProperty(variavel);
+    }
   } catch {
     /* sem documento */
   }
@@ -110,11 +118,11 @@ export function iniciarIdioma() {
     ligado = true;
     acompanharPreferenciasRegionais(() => {
       const { idioma } = lerPreferenciasRegionais();
-      if (idioma !== estado.idioma) void aplicarIdioma(idioma);
+      if (idioma !== idiomaAtual()) void aplicarIdioma(idioma);
     });
   }
   const { idioma } = lerPreferenciasRegionais();
-  return idioma === estado.idioma ? null : aplicarIdioma(idioma);
+  return idioma === idiomaAtual() ? null : aplicarIdioma(idioma);
 }
 
 /** @param {() => void} fn */

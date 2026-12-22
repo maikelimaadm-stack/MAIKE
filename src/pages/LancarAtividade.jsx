@@ -13,6 +13,7 @@ import ListaDeLancadas from "@/components/lancar-atividade/ListaDeLancadas";
 import { TelaDaLancada } from "@/components/lancar-atividade/AtividadesNoPasto";
 import NovaAtividade from "@/components/lancar-atividade/NovaAtividade";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * D-PROD-540 — "Atividades" (menu Manejo), no desenho aprovado: as Lançadas de todos os pastos (filtro Todas /
@@ -35,13 +36,13 @@ export default function LancarAtividade() {
   const [edicao, setEdicao] = useState(/** @type {any} */ (null));
   const [novaAberta, setNovaAberta] = useState(false);
   const itens = useMemo(() => historicoDeLancamentos(dados.processos, dados.avulsos), [dados.processos, dados.avulsos]);
-  usePublishAcaoDoTopo(fazenda && permissoes.lancar ? { rotulo: "Nova atividade", acao: "novo", aoTocar: () => setNovaAberta(true) } : null);
+  usePublishAcaoDoTopo(fazenda && permissoes.lancar ? { rotulo: t("activities.novaAtividade", "Nova atividade"), acao: "novo", aoTocar: () => setNovaAberta(true) } : null);
   const IconeNovo = iconeDaAcao("novo");
 
   if (!fazenda) {
     return (
       <div className="p-4 text-[14px]" data-testid="lancar-atividade-sem-fazenda">
-        Escolha uma fazenda para lançar atividades.
+        {t("activities.escolhaUmaFazendaParaLancarAtividades", "Escolha uma fazenda para lançar atividades.")}
       </div>
     );
   }
@@ -49,10 +50,10 @@ export default function LancarAtividade() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3" data-testid="lancar-atividade">
       <div className="flex items-center justify-between gap-2 max-md:hidden">
-        <h1 className="text-[18px] font-bold">Atividades</h1>
+        <h1 className="text-[18px] font-bold">{t("activities.atividades", "Atividades")}</h1>
         {permissoes.lancar ? (
           <button type="button" className={`tb-btn tb-btn-green ${BOTAO_TOQUE}`} onClick={() => setNovaAberta(true)} data-testid="lancar-atividade-nova">
-            {IconeNovo ? <IconeNovo size={16} aria-hidden /> : null} Nova
+            {tn("activities.nova", "{{valor}} Nova", { valor: IconeNovo ? <IconeNovo size={16} aria-hidden /> : null })}
           </button>
         ) : null}
       </div>
@@ -60,7 +61,7 @@ export default function LancarAtividade() {
         <ListaDeLancadas itens={itens} filtro={filtro} onFiltro={setFiltro} onAbrir={setLancada} comPasto carregando={dados.carregandoProcessos} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} onLancar={permissoes.lancar ? () => setNovaAberta(true) : null} />
       </div>
 
-      <LancLoteDialogo open={Boolean(lancada)} onOpenChange={(v) => (v ? null : setLancada(null))} titulo="Lançamento" largo somenteLeitura popupDesde="tablet">
+      <LancLoteDialogo open={Boolean(lancada)} onOpenChange={(v) => (v ? null : setLancada(null))} titulo={t("activities.lancamento", "Lançamento")} largo somenteLeitura popupDesde="tablet">
         {lancada ? (
           <TelaDaLancada
             item={lancada}
@@ -75,7 +76,7 @@ export default function LancarAtividade() {
         ) : null}
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={novaAberta} onOpenChange={setNovaAberta} titulo="Nova atividade" largo somenteLeitura popupDesde="tablet">
+      <LancLoteDialogo open={novaAberta} onOpenChange={setNovaAberta} titulo={t("activities.novaAtividade", "Nova atividade")} largo somenteLeitura popupDesde="tablet">
         {novaAberta ? <NovaAtividade dados={dados} fazenda={fazenda} onFechar={() => setNovaAberta(false)} /> : null}
       </LancLoteDialogo>
 

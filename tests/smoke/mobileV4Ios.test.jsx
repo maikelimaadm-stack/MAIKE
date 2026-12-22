@@ -9,9 +9,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import React from 'react';
+import { semTraducao } from './helpers/semTraducao';
 
 const codigo = (rel) =>
-  readFileSync(rel, 'utf8')
+  semTraducao(readFileSync(rel, 'utf8'))
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 

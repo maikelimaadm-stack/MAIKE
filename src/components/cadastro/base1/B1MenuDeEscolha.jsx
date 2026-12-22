@@ -2,6 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { abrirMenuDoSistema, menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
+import { t } from "@/lib/i18n";
 
 const Check = ICONE_DO_CONTROLE.marcado.web;
 const Search = ICONE_DA_ACAO.buscar.web;
@@ -43,7 +44,7 @@ export async function abrirMenuDeEscolhaNoSistema(botao, { titulo, opcoes, valor
   const resposta = await abrirMenuDoSistema(botao, {
     titulo,
     opcoes: [
-      ...(comPesquisa ? [{ id: ID_PESQUISAR, titulo: "Pesquisar", simbolo: ICONE_DA_ACAO.buscar.sf }] : []),
+      ...(comPesquisa ? [{ id: ID_PESQUISAR, titulo: t("common.pesquisar2", "Pesquisar"), simbolo: ICONE_DA_ACAO.buscar.sf }] : []),
       ...(limpar ? [{ id: ID_LIMPAR, titulo: limpar, simbolo: ICONE_DO_CONTROLE.limparCampo.sf }] : []),
       ...opcoes.map((o) => ({ id: o.id, titulo: textoDeLinha(o.rotulo), marcado: o.id === valor })),
     ],
@@ -69,7 +70,7 @@ const posicaoDoMenu = (r, itens, comPesquisa) => {
  *   onEscolher: (id: string) => void, onPesquisar: () => void, onFechar: () => void, textoVazio?: string, testId?: string,
  *   limpar?: string|null, onLimpar?: () => void }} props
  */
-export default function B1MenuDeEscolha({ aberto, ancora, rotulo, valor, opcoes, comPesquisa = false, onEscolher, onPesquisar, onFechar, textoVazio = "Nada para escolher", testId, limpar = null, onLimpar = undefined }) {
+export default function B1MenuDeEscolha({ aberto, ancora, rotulo, valor, opcoes, comPesquisa = false, onEscolher, onPesquisar, onFechar, textoVazio = t("common.nadaParaEscolher", "Nada para escolher"), testId, limpar = null, onLimpar = undefined }) {
   const [pos, setPos] = React.useState(/** @type {React.CSSProperties|null} */ (null));
   // O menu abre FORA da linha (na janela onde a linha está, ou no corpo da página): assim o cartão não o corta e o
   // desenho da linha não chega nele.
@@ -130,7 +131,7 @@ export default function B1MenuDeEscolha({ aberto, ancora, rotulo, valor, opcoes,
         {comPesquisa ? (
           <button type="button" className="b1l-menu__busca" onClick={() => { voltarFoco(); onPesquisar(); }} data-testid={testId ? `${testId}-busca` : undefined}>
             <Search size={17} aria-hidden />
-            <span>Pesquisar</span>
+            <span>{t("common.pesquisar2", "Pesquisar")}</span>
           </button>
         ) : null}
         {limpar ? (

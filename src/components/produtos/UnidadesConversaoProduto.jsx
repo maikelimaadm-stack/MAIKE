@@ -6,6 +6,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-288 — seção "Conversão de unidades" do cadastro do produto: a lista de unidades de conversão da unidade de estoque.
@@ -57,16 +58,16 @@ export const errosDasConversoes = (linhas, unidadeEstoque) => {
   (linhas ?? []).forEach((l, i) => {
     const sigla = String(l?.sigla ?? "").trim().toUpperCase();
     if (!sigla && !String(l?.fator ?? "").trim()) return; // linha vazia: ignorada no envio
-    if (!sigla) erros[`${i}.sigla`] = "Informe a unidade";
-    else if (sigla.length > 8) erros[`${i}.sigla`] = "No máximo 8 caracteres";
-    else if (sigla === unidadeEstoque) erros[`${i}.sigla`] = `Não pode ser a unidade de estoque (${unidadeEstoque})`;
-    else if (cruzaKgL(sigla, unidadeEstoque)) erros[`${i}.sigla`] = "Conversão entre KG e L não é permitida";
-    else if (vistas.has(sigla)) erros[`${i}.sigla`] = "Unidade repetida";
+    if (!sigla) erros[`${i}.sigla`] = t("inventory.informeAUnidade", "Informe a unidade");
+    else if (sigla.length > 8) erros[`${i}.sigla`] = t("inventory.noMaximo8Caracteres", "No máximo 8 caracteres");
+    else if (sigla === unidadeEstoque) erros[`${i}.sigla`] = t("inventory.naoPodeSerAUnidadeDeEstoque", "Não pode ser a unidade de estoque ({{unidadeEstoque}})", { unidadeEstoque });
+    else if (cruzaKgL(sigla, unidadeEstoque)) erros[`${i}.sigla`] = t("inventory.conversaoEntreKgELNaoE", "Conversão entre KG e L não é permitida");
+    else if (vistas.has(sigla)) erros[`${i}.sigla`] = t("inventory.unidadeRepetida", "Unidade repetida");
     vistas.add(sigla);
     const fator = lerFator(l?.fator);
-    if (!fator) erros[`${i}.fator`] = "Fator maior que zero";
-    else if (l.operacao === "DIVIDE" && fator > FATOR_DIVIDE_MAXIMO) erros[`${i}.fator`] = `No "divide", até ${numeroNaTela(FATOR_DIVIDE_MAXIMO)}`;
-    if (l?.uso_compra === false && l?.uso_venda === false) erros[`${i}.uso`] = "Marque compra ou saída";
+    if (!fator) erros[`${i}.fator`] = t("inventory.fatorMaiorQueZero", "Fator maior que zero");
+    else if (l.operacao === "DIVIDE" && fator > FATOR_DIVIDE_MAXIMO) erros[`${i}.fator`] = t("inventory.noDivideAte", "No \"divide\", até {{maximo}}", { maximo: numeroNaTela(FATOR_DIVIDE_MAXIMO) });
+    if (l?.uso_compra === false && l?.uso_venda === false) erros[`${i}.uso`] = t("inventory.marqueCompraOuSaida", "Marque compra ou saída");
   });
   return erros;
 };
@@ -80,13 +81,12 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
   const mudar = (i, patch) => onChange(linhas.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const bloqueado = readOnly || disabled;
   return (
-    <section className="col-span-12 min-w-0" data-testid="produto-unidades-conversao" aria-label="Conversão de unidades">
+    <section className="col-span-12 min-w-0" data-testid="produto-unidades-conversao" aria-label={t("inventory.conversaoDeUnidades", "Conversão de unidades")}>
       <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]">
-        Saldo e custo ficam sempre em <strong>{unidadeEstoque}</strong>. Aqui você cadastra as outras unidades usadas nos lançamentos, por
-        exemplo SACO que multiplica 25 (1 SACO = 25 KG) num produto em KG, ou KG que divide 25 (1 KG = 0,04 SC) num produto em SC.
+        {t("inventory.saldoECustoFicamSempreEm", "Saldo e custo ficam sempre em")} <strong>{unidadeEstoque}</strong>{t("inventory.aquiVoceCadastraAsOutrasUnidadesUsadas", ". Aqui você cadastra as outras unidades usadas nos lançamentos, por exemplo SACO que multiplica 25 (1 SACO = 25 KG) num produto em KG, ou KG que divide 25 (1 KG = 0,04 SC) num produto em SC.")}
       </p>
       {linhas.length === 0 ? (
-        <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]" data-testid="produto-unidades-vazio">Nenhuma unidade de conversão.</p>
+        <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]" data-testid="produto-unidades-vazio">{t("inventory.nenhumaUnidadeDeConversao", "Nenhuma unidade de conversão.")}</p>
       ) : null}
       <ul className="flex flex-col gap-3">
         {linhas.map((l, i) => {
@@ -95,34 +95,34 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
           return (
             <li key={l.id ?? `nova-${i}`} className="rounded-[10px] border border-[var(--mg-border,#e2e8f0)] p-3" data-testid={`produto-unidade-${i}`}>
               <div className="mg-b1-form-grid w-full min-w-0">
-                <B1Field label="Unidade" span={3} required hasValue={Boolean(l.sigla)} locked={readOnly} disabled={disabled} error={e("sigla")}>
+                <B1Field label={t("common.unidade", "Unidade")} span={3} required hasValue={Boolean(l.sigla)} locked={readOnly} disabled={disabled} error={e("sigla")}>
                   <input
                     type="text"
                     value={l.sigla}
                     maxLength={8}
                     onChange={(ev) => mudar(i, { sigla: ev.target.value.toUpperCase() })}
-                    placeholder="Saco"
+                    placeholder={t("inventory.saco", "Saco")}
                     className={`${B1_FIELD_CTL_CLS} uppercase`}
                     readOnly={bloqueado}
                     aria-invalid={Boolean(e("sigla"))}
-                    aria-label={`Unidade ${i + 1}`}
+                    aria-label={t("inventory.unidade", "Unidade {{i}}", { i: i + 1 })}
                     data-testid={`produto-unidade-${i}-sigla`}
                   />
                 </B1Field>
-                <B1Field label="Conta" span={3} hasValue locked={readOnly} disabled={disabled}>
+                <B1Field label={t("inventory.conta", "Conta")} span={3} hasValue locked={readOnly} disabled={disabled}>
                   <B1Select
                     value={l.operacao}
                     onChange={(ev) => mudar(i, { operacao: ev.target.value })}
                     className={B1_FIELD_CTL_CLS}
                     disabled={bloqueado}
-                    aria-label={`Multiplica ou divide (unidade ${i + 1})`}
+                    aria-label={t("inventory.multiplicaOuDivideUnidade", "Multiplica ou divide (unidade {{i}})", { i: i + 1 })}
                     data-testid={`produto-unidade-${i}-operacao`}
                   >
-                    <option value="MULTIPLICA">Multiplica</option>
-                    <option value="DIVIDE">Divide</option>
+                    <option value="MULTIPLICA">{t("inventory.multiplica", "Multiplica")}</option>
+                    <option value="DIVIDE">{t("inventory.divide", "Divide")}</option>
                   </B1Select>
                 </B1Field>
-                <B1Field label="Fator" span={2} required hasValue={Boolean(String(l.fator ?? "").trim())} locked={readOnly} disabled={disabled} error={e("fator")} fieldClassName="b1-campo--num">
+                <B1Field label={t("inventory.fator2", "Fator")} span={2} required hasValue={Boolean(String(l.fator ?? "").trim())} locked={readOnly} disabled={disabled} error={e("fator")} fieldClassName="b1-campo--num">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -132,26 +132,26 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
                     className={`${B1_FIELD_CTL_CLS} text-right tabular-nums`}
                     readOnly={bloqueado}
                     aria-invalid={Boolean(e("fator"))}
-                    aria-label={`Fator ${i + 1}`}
+                    aria-label={t("inventory.fator", "Fator {{i}}", { i: i + 1 })}
                     data-testid={`produto-unidade-${i}-fator`}
                   />
                 </B1Field>
                 <B1ChaveRow
-                  label="Compra"
+                  label={t("inventory.compra", "Compra")}
                   span={2}
                   checked={l.uso_compra !== false}
                   onChange={bloqueado ? undefined : (v) => mudar(i, { uso_compra: v })}
                   disabled={bloqueado}
-                  ariaLabel={`Usar a unidade ${i + 1} na compra`}
+                  ariaLabel={t("inventory.usarAUnidadeNaCompra", "Usar a unidade {{i}} na compra", { i: i + 1 })}
                   dataField={`produto-unidade-${i}-compra`}
                 />
                 <B1ChaveRow
-                  label="Saída"
+                  label={t("inventory.saida", "Saída")}
                   span={2}
                   checked={l.uso_venda !== false}
                   onChange={bloqueado ? undefined : (v) => mudar(i, { uso_venda: v })}
                   disabled={bloqueado}
-                  ariaLabel={`Usar a unidade ${i + 1} na saída`}
+                  ariaLabel={t("inventory.usarAUnidadeNaSaida", "Usar a unidade {{i}} na saída", { i: i + 1 })}
                   dataField={`produto-unidade-${i}-saida`}
                 />
               </div>
@@ -159,11 +159,11 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="min-w-0 text-[13px] font-semibold text-[var(--mg-text,#0f172a)]" role="status" data-testid={`produto-unidade-${i}-previa`}>
                   {previa || "—"}
-                  {l.ativa === false ? <span className="ml-2 font-normal text-[var(--ds-aviso-texto)]">(desativada: já usada em lançamento)</span> : null}
+                  {l.ativa === false ? <span className="ml-2 font-normal text-[var(--ds-aviso-texto)]">{t("inventory.desativadaJaUsadaEmLancamento", "(desativada: já usada em lançamento)")}</span> : null}
                 </p>
                 {!bloqueado ? (
-                  <button type="button" className="tb-btn" onClick={() => onChange(linhas.filter((_, k) => k !== i))} aria-label={`Remover a unidade ${i + 1}`} data-testid={`produto-unidade-${i}-remover`}>
-                    <Trash2 size={14} aria-hidden /> Remover
+                  <button type="button" className="tb-btn" onClick={() => onChange(linhas.filter((_, k) => k !== i))} aria-label={t("inventory.removerAUnidade", "Remover a unidade {{i}}", { i: i + 1 })} data-testid={`produto-unidade-${i}-remover`}>
+                    <Trash2 size={14} aria-hidden /> {t("common.remover", "Remover")}
                   </button>
                 ) : null}
               </div>
@@ -173,10 +173,10 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
       </ul>
       {!bloqueado ? (
         <B1BotaoDeApoio
-          rotulo="Adicionar unidade" onClick={() => onChange([...linhas, novaLinha()])} comMais testId="produto-unidade-adicionar"
+          rotulo={t("inventory.adicionarUnidade", "Adicionar unidade")} onClick={() => onChange([...linhas, novaLinha()])} comMais testId="produto-unidade-adicionar"
           noComputador={
             <button type="button" className="tb-btn mt-2" onClick={() => onChange([...linhas, novaLinha()])} data-testid="produto-unidade-adicionar">
-              <Plus size={14} aria-hidden /> Adicionar unidade
+              <Plus size={14} aria-hidden /> {t("inventory.adicionarUnidade", "Adicionar unidade")}
             </button>
           }
         />

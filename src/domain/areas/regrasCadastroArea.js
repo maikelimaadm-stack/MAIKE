@@ -10,6 +10,7 @@
  * Nada aqui conhece React, rede ou storage.
  */
 import { digitadoComVirgula } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const TIPOS_USO = Object.freeze(["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"]);
 export const APROVEITAMENTO = Object.freeze(["Alta", "Média", "Baixa"]);
@@ -22,15 +23,15 @@ export const TIPOS_INFRAESTRUTURA = Object.freeze([
   "Curral", "Oficina", "Casa", "Barracão", "Galpão", "Depósito", "Embarcador", "Brete", "Outro",
 ]);
 export const CORES_DISPONIVEIS = Object.freeze([
-  { nome: "Branco", cor: "#f8f9fa" },
-  { nome: "Cinza claro", cor: "#d8dee2" },
-  { nome: "Preto", cor: "#2c303e" },
-  { nome: "Azul escuro", cor: "#0d67ad" },
-  { nome: "Azul celeste", cor: "#61aad9" },
-  { nome: "Amarelo", cor: "#efcb19" },
-  { nome: "Verde claro", cor: "#92ca25" },
-  { nome: "Laranja", cor: "#f5a01b" },
-  { nome: "Roxo", cor: "#966fe1" },
+  { get nome() { return t("maps.branco", "Branco"); }, cor: "#f8f9fa" },
+  { get nome() { return t("maps.cinzaClaro", "Cinza claro"); }, cor: "#d8dee2" },
+  { get nome() { return t("maps.preto", "Preto"); }, cor: "#2c303e" },
+  { get nome() { return t("maps.azulEscuro", "Azul escuro"); }, cor: "#0d67ad" },
+  { get nome() { return t("maps.azulCeleste", "Azul celeste"); }, cor: "#61aad9" },
+  { get nome() { return t("maps.amarelo", "Amarelo"); }, cor: "#efcb19" },
+  { get nome() { return t("maps.verdeClaro", "Verde claro"); }, cor: "#92ca25" },
+  { get nome() { return t("maps.laranja", "Laranja"); }, cor: "#f5a01b" },
+  { get nome() { return t("maps.roxo", "Roxo"); }, cor: "#966fe1" },
 ]);
 export const MAX_NOME = 255;
 export const MAX_SIGLA = 10;
@@ -99,46 +100,46 @@ export const pendenciasDaArea = (campos) => {
   const tipo = String(campos.tipo_pastagem ?? "").trim();
 
   const nome = String(campos.nome ?? "").replace(/\s+/g, " ").trim();
-  if (!nome) pend.push({ campo: "nome", mensagem: "Informe o nome." });
-  else if (nome.length > MAX_NOME) pend.push({ campo: "nome", mensagem: `Nome com mais de ${MAX_NOME} caracteres.` });
+  if (!nome) pend.push({ campo: "nome", mensagem: t("maps.informeONome", "Informe o nome.") });
+  else if (nome.length > MAX_NOME) pend.push({ campo: "nome", mensagem: t("maps.nomeComMaisDeCaracteres", "Nome com mais de {{MAX_NOME}} caracteres.", { MAX_NOME }) });
   if (String(campos.sigla ?? "").trim().length > MAX_SIGLA) {
-    pend.push({ campo: "sigla", mensagem: `Sigla com mais de ${MAX_SIGLA} caracteres.` });
+    pend.push({ campo: "sigla", mensagem: t("maps.siglaComMaisDeCaracteres", "Sigla com mais de {{MAX_SIGLA}} caracteres.", { MAX_SIGLA }) });
   }
-  if (!String(campos.setor_id ?? "").trim()) pend.push({ campo: "setor_id", mensagem: "Escolha o setor." });
+  if (!String(campos.setor_id ?? "").trim()) pend.push({ campo: "setor_id", mensagem: t("maps.escolhaOSetor", "Escolha o setor.") });
   if (!uso) {
-    pend.push({ campo: "tipo_cultura", mensagem: "Escolha o tipo de uso." });
+    pend.push({ campo: "tipo_cultura", mensagem: t("maps.escolhaOTipoDeUso", "Escolha o tipo de uso.") });
     return pend;
   }
   if (!TIPOS_USO.includes(uso)) {
-    pend.push({ campo: "tipo_cultura", mensagem: "Tipo de uso desconhecido." });
+    pend.push({ campo: "tipo_cultura", mensagem: t("maps.tipoDeUsoDesconhecido", "Tipo de uso desconhecido.") });
     return pend;
   }
 
   if (uso === "Infraestrutura") {
-    if (!tipo) pend.push({ campo: "tipo_infraestrutura", mensagem: "Escolha o tipo de infraestrutura." });
+    if (!tipo) pend.push({ campo: "tipo_infraestrutura", mensagem: t("maps.escolhaOTipoDeInfraestrutura", "Escolha o tipo de infraestrutura.") });
     else if (!TIPOS_INFRAESTRUTURA.includes(tipo)) {
-      pend.push({ campo: "tipo_infraestrutura", mensagem: "Tipo de infraestrutura desconhecido." });
+      pend.push({ campo: "tipo_infraestrutura", mensagem: t("maps.tipoDeInfraestruturaDesconhecido", "Tipo de infraestrutura desconhecido.") });
     }
     return pend;
   }
 
-  if (usoExploraArea(uso) && !tipo) pend.push({ campo: "tipo_pastagem", mensagem: "Escolha o tipo de cultura." });
-  if (tipo && !campos.cultura_id && !TIPOS_CULTURAS.includes(tipo)) pend.push({ campo: "tipo_pastagem", mensagem: "Tipo de cultura desconhecido." });
+  if (usoExploraArea(uso) && !tipo) pend.push({ campo: "tipo_pastagem", mensagem: t("maps.escolhaOTipoDeCultura", "Escolha o tipo de cultura.") });
+  if (tipo && !campos.cultura_id && !TIPOS_CULTURAS.includes(tipo)) pend.push({ campo: "tipo_pastagem", mensagem: t("maps.tipoDeCulturaDesconhecido", "Tipo de cultura desconhecido.") });
 
   const pastejada = lerHectares(campos.area_pastejada);
   if (pastejada === null) {
     pend.push({
       campo: "area_pastejada",
       mensagem: usoDePreservacao(uso)
-        ? "Informe a área pastejada ou arável (use 0 se não houver)."
-        : "Informe a área pastejada ou arável.",
+        ? t("maps.informeAAreaPastejadaOuAravelUse", "Informe a área pastejada ou arável (use 0 se não houver).")
+        : t("maps.informeAAreaPastejadaOuAravel", "Informe a área pastejada ou arável."),
     });
   } else if (Number.isNaN(pastejada)) {
-    pend.push({ campo: "area_pastejada", mensagem: "Área pastejada inválida." });
+    pend.push({ campo: "area_pastejada", mensagem: t("maps.areaPastejadaInvalida", "Área pastejada inválida.") });
   } else if (pastejada < 0) {
-    pend.push({ campo: "area_pastejada", mensagem: "Área pastejada não pode ser negativa." });
+    pend.push({ campo: "area_pastejada", mensagem: t("maps.areaPastejadaNaoPodeSerNegativa", "Área pastejada não pode ser negativa.") });
   } else if (typeof campos.total_ha === "number" && pastejada > campos.total_ha + TOLERANCIA_HA) {
-    pend.push({ campo: "area_pastejada", mensagem: "Área pastejada maior que a área total." });
+    pend.push({ campo: "area_pastejada", mensagem: t("maps.areaPastejadaMaiorQueAAreaTotal", "Área pastejada maior que a área total.") });
   }
   return pend;
 };

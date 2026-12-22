@@ -30,6 +30,7 @@ import {
   listarArquivos,
   novoCaminhoDeArquivo,
 } from './arquivosDoAparelho.js';
+import { t } from '@/lib/i18n';
 
 /** Quantas chaves vão juntas num comando. */
 const LOTE = 100;
@@ -468,7 +469,7 @@ export const acrescentarNaLoja = (banco, loja, pares) => {
       }
       if (maior > 0) await ajustarSequencia(ex, banco, loja, maior);
     },
-    { nome: `cópia de ${banco}/${loja}` },
+    { nome: t("common.copiaDe", "cópia de {{banco}}/{{loja}}", { banco, loja }) },
   );
 };
 

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { DialogoAcao } from "@/components/financeiroGestao/DialogosLancamento";
 import EscolhaDocumentoEstoque from "@/components/financeiroGestao/EscolhaDocumentoEstoque";
 import { conferirDocumento, nomeDoDocumento } from "@/lib/vinculoEstoqueRegras";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-724 — "Ligar ao estoque": o lançamento confirmado só no financeiro recebe a entrada (compra) ou a saída
@@ -17,9 +18,9 @@ export default function DialogoLigarEstoque({ empresaId, registro, contexto, onF
     <DialogoAcao
       aberto
       testId="dialogo-ligar-estoque"
-      titulo="Ligar ao estoque"
-      descricao={`Escolha a ${nome} por onde a mercadoria ${registro?.direcao === "RECEBER" ? "saiu" : "chegou"}. Os títulos e o estoque não mudam.`}
-      rotuloBotao="Ligar ao estoque"
+      titulo={t("inventory.ligarAoEstoque", "Ligar ao estoque")}
+      descricao={(registro?.direcao === "RECEBER" ? t("inventory.escolhaAPorOndeAMercadoriaSaiu", "Escolha a {{nome}} por onde a mercadoria saiu. Os títulos e o estoque não mudam.", { nome }) : t("inventory.escolhaAPorOndeAMercadoriaChegou", "Escolha a {{nome}} por onde a mercadoria chegou. Os títulos e o estoque não mudam.", { nome }))}
+      rotuloBotao={t("inventory.ligarAoEstoque", "Ligar ao estoque")}
       comMotivo={false}
       perigo={false}
       contexto={contexto}

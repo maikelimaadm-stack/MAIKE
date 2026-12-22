@@ -5,24 +5,25 @@ import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { duracaoPrevista } from "@/domain/atividades/diasPrevistosModeloProcesso";
 import { rotuloValePara, textoDosDias } from "@/components/modelos-processo/opcoesModeloProcesso";
 import { dataHoraNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const MODELOS_PROCESSO_COLUNAS = [
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 260 },
-  { id: "vale_para", label: "Vale para", default: true, sortable: true, width: 120 },
-  { id: "quantidade_etapas", label: "Etapas", default: true, sortable: true, width: 100, align: "right" },
-  { id: "duracao_prevista", label: "Duração prevista", default: true, sortable: true, width: 150, align: "right" },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 260 },
+  { id: "vale_para", get label() { return t("activities.valePara", "Vale para"); }, default: true, sortable: true, width: 120 },
+  { id: "quantidade_etapas", get label() { return t("activities.etapas", "Etapas"); }, default: true, sortable: true, width: 100, align: "right" },
+  { id: "duracao_prevista", get label() { return t("activities.duracaoPrevista", "Duração prevista"); }, default: true, sortable: true, width: 150, align: "right" },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     width: 100,
     align: "center",
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "descricao", label: "Descrição", default: false, sortable: true, width: 260 },
-  { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
-  { id: "updated_date", label: "Atualizado em", default: false, sortable: true, width: 170 },
+  { id: "descricao", get label() { return t("activities.descricao", "Descrição"); }, default: false, sortable: true, width: 260 },
+  { id: "created_date", get label() { return t("common.criadoEm", "Criado em"); }, default: false, sortable: true, width: 170 },
+  { id: "updated_date", get label() { return t("common.atualizadoEm", "Atualizado em"); }, default: false, sortable: true, width: 170 },
 ];
 
 const formatarDataHora = (data) => {
@@ -60,7 +61,7 @@ export default function TabelaModelosProcesso({ modelosProcesso = [], ...props }
       getFieldValue={getModeloProcessoFieldValue}
       renderCell={(item, colId) => getModeloProcessoFieldValue(item, colId) || "–"}
       defaultSortKey="nome"
-      emptyText="Nenhum modelo de processo encontrado"
+      emptyText={t("activities.nenhumModeloDeProcessoEncontrado", "Nenhum modelo de processo encontrado")}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

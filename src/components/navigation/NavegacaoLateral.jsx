@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { iconeDoModulo } from "@/components/navigation/MobileModulesView";
 import { useMenuDoBotao } from "@/components/navigation/useMenuDoBotao";
+import { t } from "@/lib/i18n";
 
 /** O menu suspenso do ui não declara as props (como no `Layout`, D-PROD-294). */
 /** @type {React.ComponentType<any>} */ const Conteudo = DropdownMenuContent;
@@ -179,27 +180,27 @@ export default function NavegacaoLateral({
   return (
     <aside className={`mk-ml hidden md:flex${recolhido ? " mk-ml--recolhido" : ""}`} data-testid="menu-lateral" data-recolhido={recolhido ? "true" : "false"}>
       <div className="mk-ml__topo">
-        <button type="button" className="mk-ml__item" onClick={aoBuscar} title="Buscar telas" aria-label="Buscar telas" data-testid="menu-lateral-buscar">
+        <button type="button" className="mk-ml__item" onClick={aoBuscar} title={t("navigation.buscarTelas", "Buscar telas")} aria-label={t("navigation.buscarTelas", "Buscar telas")} data-testid="menu-lateral-buscar">
           <Search aria-hidden="true" />
-          <span>Buscar telas</span>
+          <span>{t("navigation.buscarTelas", "Buscar telas")}</span>
         </button>
       </div>
 
-      <nav aria-label="Menu lateral" className="mk-ml__nav">
+      <nav aria-label={t("navigation.menuLateral", "Menu lateral")} className="mk-ml__nav">
         <Link
           to={urlInicio}
           onClick={(event) => aoClicarMenu(event, urlInicio)}
           className="mk-ml__item"
           data-active={naInicio ? "true" : undefined}
           aria-current={naInicio ? "page" : undefined}
-          title="Início"
+          title={t("common.inicio", "Início")}
         >
           <House aria-hidden="true" />
-          <span>Início</span>
+          <span>{t("common.inicio", "Início")}</span>
         </Link>
 
         <div className="mk-ml__rotulo" aria-hidden={recolhido ? "true" : undefined}>
-          Módulos
+          {t("common.modulos", "Módulos")}
         </div>
         <ul className="mk-ml__modulos">
           {modulos.map((modulo) => {
@@ -251,8 +252,8 @@ export default function NavegacaoLateral({
           type="button"
           className="mk-ml__recolher"
           onClick={aoRecolher}
-          title={recolhido ? "Expandir menu lateral" : "Recolher menu lateral"}
-          aria-label={recolhido ? "Expandir menu lateral" : "Recolher menu lateral"}
+          title={recolhido ? t("navigation.expandirMenuLateral", "Expandir menu lateral") : t("navigation.recolherMenuLateral", "Recolher menu lateral")}
+          aria-label={recolhido ? t("navigation.expandirMenuLateral", "Expandir menu lateral") : t("navigation.recolherMenuLateral", "Recolher menu lateral")}
           aria-pressed={recolhido}
           data-testid="menu-lateral-recolher"
         >

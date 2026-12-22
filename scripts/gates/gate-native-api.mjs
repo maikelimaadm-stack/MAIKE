@@ -332,9 +332,10 @@ const verificarCatalogoDeErros = () => {
   }
 
   // Código catalogado sem mensagem pública cairia no texto padrão, e o
-  // vocabulário perderia o sentido de existir.
+  // vocabulário perderia o sentido de existir. A mensagem é uma propriedade ou,
+  // desde a D-PROD-712, um getter que a escreve no idioma da tela.
   const semMensagem = esperados.filter(
-    (nome) => !new RegExp(`API_ERROR_CODES\\.${nome}\\]\\s*:`).test(codigo)
+    (nome) => !new RegExp(`API_ERROR_CODES\\.${nome}\\]\\s*(?::|\\(\\)\\s*\\{\\s*return t\\()`).test(codigo)
   );
   if (semMensagem.length) {
     registrar(

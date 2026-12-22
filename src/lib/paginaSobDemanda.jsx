@@ -1,8 +1,16 @@
 import React, { Suspense, lazy } from 'react';
 import { avisarArquivoNaoVeio } from '@/lib/app/arquivoNaoVeio';
+import { t } from '@/lib/i18n';
 
 /** Já tentou recarregar a página por causa de um pedaço que não carregou (uma vez por sessão). */
 const CHAVE_RECARGA = 'maike_recarga_por_tela';
+
+/** Uma peça, e não um texto pronto: o idioma é lido ao desenhar. */
+const CarregandoPagina = () => (
+  <div className="flex h-full min-h-[40vh] w-full items-center justify-center text-sm text-slate-400" role="status">
+    {t("common.carregando", "Carregando…")}
+  </div>
+);
 
 /**
  * D-PROD-304 — tela carregada só quando aberta (`React.lazy`), já com o
@@ -17,11 +25,7 @@ const CHAVE_RECARGA = 'maike_recarga_por_tela';
  */
 export const paginaSobDemanda = (carregar) =>
   componenteSobDemanda(carregar, {
-    fallback: (
-      <div className="flex h-full min-h-[40vh] w-full items-center justify-center text-sm text-slate-400" role="status">
-        Carregando…
-      </div>
-    ),
+    fallback: <CarregandoPagina />,
   });
 
 /**

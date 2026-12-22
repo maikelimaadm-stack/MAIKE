@@ -12,6 +12,7 @@ import {
   OPCOES_VISUALIZACAO_REBANHO,
   normalizarVisualizacaoRebanho,
 } from "@/domain/rebanho/loteOperacional";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * Configurações Gerais — escopo P0.1 + MAIKE-REBANHO-LOTES-01.
@@ -60,7 +61,7 @@ export default function ConfiguracoesGerais() {
 
   const salvarVisualizacaoMutation = useMutation({
     mutationFn: async (/** @type {string} */ modo) => {
-      if (!empresaAtual?.id) throw new Error('Selecione uma fazenda antes de salvar.');
+      if (!empresaAtual?.id) throw new Error(t("settings.selecioneUmaFazendaAntesDeSalvar", "Selecione uma fazenda antes de salvar."));
       return configurarVisualizacaoRebanhoEmpresa(String(empresaAtual.id), { visualizacao_rebanho: modo });
     },
     onSuccess: (atualizada) => {
@@ -72,12 +73,12 @@ export default function ConfiguracoesGerais() {
       );
       void queryClient.invalidateQueries({ queryKey: ['empresas'] });
       const rotulo = OPCOES_VISUALIZACAO_REBANHO.find((o) => o.valor === modoSalvo)?.rotulo ?? modoSalvo;
-      toast.success(`Organização do rebanho salva: ${rotulo}.`);
+      toast.success(t("settings.organizacaoDoRebanhoSalva", "Organização do rebanho salva: {{rotulo}}.", { rotulo }));
     },
     onError: (erro) => {
       const msg = /** @type {any} */ (erro)?.details?.offline
-        ? 'Sem internet: conecte-se para salvar a visualização do rebanho da fazenda.'
-        : getApiErrorMessage(erro, 'Não foi possível salvar a visualização do rebanho.');
+        ? t("settings.semInternetConecteSeParaSalvarA", "Sem internet: conecte-se para salvar a visualização do rebanho da fazenda.")
+        : getApiErrorMessage(erro, t("settings.naoFoiPossivelSalvarAVisualizacaoDo", "Não foi possível salvar a visualização do rebanho."));
       toast.error(msg);
     },
   });
@@ -85,7 +86,7 @@ export default function ConfiguracoesGerais() {
   // D-PROD-539: enquanto o usuário não chega, nada de "Acesso restrito" piscando para o administrador.
   if (usuarioCarregando) {
     return (
-      <CadastroWorkspace mode="list" title="Configurações Gerais" subtitle="Carregando…">
+      <CadastroWorkspace mode="list" title={t("settings.configuracoesGerais", "Configurações Gerais")} subtitle={t("common.carregando", "Carregando…")}>
         {null}
       </CadastroWorkspace>
     );
@@ -95,18 +96,18 @@ export default function ConfiguracoesGerais() {
     return (
       <CadastroWorkspace
         mode="list"
-        title="Configurações Gerais"
-        subtitle="Acesso restrito a administradores."
+        title={t("settings.configuracoesGerais", "Configurações Gerais")}
+        subtitle={t("settings.acessoRestritoAAdministradores", "Acesso restrito a administradores.")}
       >
         {/* D-PROD-555: aviso numa linha da lista agrupada, nas cores do tema (sem caixa âmbar). */}
         <div className="mk-fm mx-auto w-full max-w-2xl">
-          <section className="mk-fm__secao" aria-label="Acesso restrito">
+          <section className="mk-fm__secao" aria-label={t("settings.acessoRestrito", "Acesso restrito")}>
             <div className="mk-fm__grupo">
               <div className="mk-fm__linha" style={{ cursor: "default" }}>
                 <span className="mk-fm__icone" aria-hidden="true"><Lock /></span>
                 <span className="mk-fm__textos">
-                  <span className="mk-fm__nome">Acesso restrito</span>
-                  <span className="mk-fm__sub">As configurações do sistema são exibidas apenas para administrador.</span>
+                  <span className="mk-fm__nome">{t("settings.acessoRestrito", "Acesso restrito")}</span>
+                  <span className="mk-fm__sub">{t("settings.asConfiguracoesDoSistemaSaoExibidasApenas", "As configurações do sistema são exibidas apenas para administrador.")}</span>
                 </span>
               </div>
             </div>
@@ -119,29 +120,28 @@ export default function ConfiguracoesGerais() {
   return (
     <CadastroWorkspace
       mode="list"
-      title="Configurações Gerais"
-      subtitle="Ícones e parâmetros do Mapa Geral."
+      title={t("settings.configuracoesGerais", "Configurações Gerais")}
+      subtitle={t("settings.iconesEParametrosDoMapaGeral", "Ícones e parâmetros do Mapa Geral.")}
     >
       {/* D-PROD-555: a tela é uma lista de ajustes em grupos (cartão arredondado, linhas finas), nas cores do tema. */}
       <div className="mk-fm mx-auto h-full w-full max-w-2xl overflow-y-auto">
         <section
           className="mk-fm__secao"
-          aria-label="Organização do rebanho no mapa"
+          aria-label={t("settings.organizacaoDoRebanhoNoMapa", "Organização do rebanho no mapa")}
           data-testid="config-visualizacao-rebanho"
         >
-          <div className="mk-fm__titulo">Organização do rebanho no mapa</div>
+          <div className="mk-fm__titulo">{t("settings.organizacaoDoRebanhoNoMapa", "Organização do rebanho no mapa")}</div>
           <div className="mk-fm__grupo p-3 space-y-2">
             <p className="text-xs text-[var(--ds-texto-fraco)]">
-              Define como os animais de cada pasto são agrupados na consulta do mapa
-              {empresaAtual?.apelido || empresaAtual?.nome ? ` (${empresaAtual.apelido || empresaAtual.nome})` : ""}.
-              Altera somente a apresentação visual, sem mudar saldos ou registros.
+              {t("settings.defineComoOsAnimaisDeCadaPasto", "Define como os animais de cada pasto são agrupados na consulta do mapa")}
+              {tn("settings.alteraSomenteAApresentacaoVisualSemMudar", "{{valor}}. Altera somente a apresentação visual, sem mudar saldos ou registros.", { valor: empresaAtual?.apelido || empresaAtual?.nome ? ` (${empresaAtual.apelido || empresaAtual.nome})` : "" })}
             </p>
             {!online ? (
               <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100" data-testid="config-visualizacao-offline">
-                Sem internet: a visualização atual sincronizada continua valendo para consulta; conecte-se para alterar.
+                {t("settings.semInternetAVisualizacaoAtualSincronizadaContinua", "Sem internet: a visualização atual sincronizada continua valendo para consulta; conecte-se para alterar.")}
               </p>
             ) : null}
-            <div className="grid gap-2 md:grid-cols-3" role="radiogroup" aria-label="Organização do rebanho no mapa">
+            <div className="grid gap-2 md:grid-cols-3" role="radiogroup" aria-label={t("settings.organizacaoDoRebanhoNoMapa", "Organização do rebanho no mapa")}>
               {OPCOES_VISUALIZACAO_REBANHO.map((opcao) => {
                 const selecionada = visualizacaoAtual === opcao.valor;
                 const desabilitada = !online || !empresaAtual?.id || salvarVisualizacaoMutation.isPending;
@@ -166,7 +166,7 @@ export default function ConfiguracoesGerais() {
                       <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{opcao.rotulo}</span>
                       {opcao.valor === "por_lote" ? (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
-                          Padrão
+                          {t("settings.padrao", "Padrão")}
                         </span>
                       ) : null}
                     </div>
@@ -182,27 +182,27 @@ export default function ConfiguracoesGerais() {
 
       <GerenciadorIcones />
 
-      <section className="mk-fm__secao" aria-label="Regras de Ícones Mistos">
-        <div className="mk-fm__titulo">Regras de Ícones Mistos</div>
+      <section className="mk-fm__secao" aria-label={t("settings.regrasDeIconesMistos", "Regras de Ícones Mistos")}>
+        <div className="mk-fm__titulo">{t("settings.regrasDeIconesMistos", "Regras de Ícones Mistos")}</div>
         <div className="mk-fm__grupo">
           <div className="mk-fm__linha" style={{ cursor: "default", alignItems: "flex-start" }}>
             <span className="mk-fm__icone" aria-hidden="true"><Info /></span>
             <div className="mk-fm__textos">
-              <span className="mk-fm__nome">Como funciona</span>
+              <span className="mk-fm__nome">{t("settings.comoFunciona", "Como funciona")}</span>
             <div className="mk-fm__sub mt-1 space-y-1">
-              <p>Quando há múltiplos lotes de categorias diferentes na mesma área, o sistema agrupa e mostra o total de cabeças.</p>
-              <p>O ícone <strong>MISTO</strong> sai pronto do próprio sistema, pelo sexo e pela faixa de idade da Categoria de Manejo de cada lote.</p>
-              <p>Não é preciso cadastrar nada no gerenciador acima: o ícone do lote não é mais cadastrado lá.</p>
+              <p>{t("settings.quandoHaMultiplosLotesDeCategoriasDiferentes", "Quando há múltiplos lotes de categorias diferentes na mesma área, o sistema agrupa e mostra o total de cabeças.")}</p>
+              <p>{t("settings.oIcone", "O ícone")} <strong>{t("settings.misto", "MISTO")}</strong> {t("settings.saiProntoDoProprioSistemaPeloSexo", "sai pronto do próprio sistema, pelo sexo e pela faixa de idade da Categoria de Manejo de cada lote.")}</p>
+              <p>{t("settings.naoEPrecisoCadastrarNadaNoGerenciador", "Não é preciso cadastrar nada no gerenciador acima: o ícone do lote não é mais cadastrado lá.")}</p>
             </div>
             </div>
           </div>
           <div className="mk-fm__linha" style={{ cursor: "default", alignItems: "flex-start" }}>
             <span className="mk-fm__icone" aria-hidden="true"><Layers /></span>
             <div className="mk-fm__textos">
-              <span className="mk-fm__nome">Exemplo de uso</span>
+              <span className="mk-fm__nome">{t("settings.exemploDeUso", "Exemplo de uso")}</span>
               <div className="mk-fm__sub mt-1 space-y-1">
-                <p>Área com 50 Bezerros + 30 Vacas = mostra 80 cabeças com ícone MISTO.</p>
-                <p>Área com apenas 100 Bois = mostra 100 cabeças com o ícone específico de Boi.</p>
+                <p>{t("settings.areaCom50Bezerros30VacasMostra", "Área com 50 Bezerros + 30 Vacas = mostra 80 cabeças com ícone MISTO.")}</p>
+                <p>{t("settings.areaComApenas100BoisMostra100", "Área com apenas 100 Bois = mostra 100 cabeças com o ícone específico de Boi.")}</p>
               </div>
             </div>
           </div>

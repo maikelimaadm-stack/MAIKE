@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Contratos verificáveis de cada família. `atributos` são os atributos data-ds esperados no elemento
  * (ou no seu descendente, quando `dentro` é true); `validarContrato(elemento)` devolve {ok, falhas}.
@@ -15,7 +16,7 @@ const contrato = (id, familia, nome, dono, contrato, cobertura, atributos = {}, 
     if (!elemento) return { ok: false, falhas: ['elemento ausente'] };
     for (const [k, v] of Object.entries(atributos)) {
       const alvo = elemento.matches(`[${k}="${v}"]`) ? elemento : elemento.querySelector(`[${k}="${v}"]`);
-      if (!alvo) falhas.push(`${k}="${v}" ausente`);
+      if (!alvo) falhas.push(t("common.ausente", "{{k}}=\"{{v}}\" ausente", { k, v }));
     }
     for (const seletor of estrutura) {
       if (!elemento.matches(seletor) && !elemento.querySelector(seletor)) falhas.push(`estrutura "${seletor}" ausente`);

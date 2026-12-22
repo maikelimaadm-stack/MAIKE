@@ -12,6 +12,7 @@ import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { UNIDADE_DO_MEDIDOR, ehMedidorContador } from "@/lib/patrimonioDominio";
 import { diasEntre, somarDias } from "@/lib/diaCivil";
 import { decimalNoCampo, dinheiroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Número de um texto ("2,5" ou "2.5") ou número; sem número, `null`. @param {unknown} valor @returns {number|null} */
 export const numeroDoTexto = (valor) => {
@@ -46,26 +47,26 @@ export const comUnidade = (valor, unidade) => {
 
 /** Os tipos da manutenção (o valor é o que o servidor grava). */
 export const TIPOS_DA_MANUTENCAO = Object.freeze([
-  { id: "CORRETIVA", rotulo: "CORRETIVA", detalhe: "Quebrou e foi consertada" },
-  { id: "PREVENTIVA", rotulo: "PREVENTIVA", detalhe: "Revisão, troca de óleo, graxa…" },
+  { id: "CORRETIVA", get rotulo() { return t("machinery.corretiva", "CORRETIVA"); }, get detalhe() { return t("machinery.quebrouEFoiConsertada", "Quebrou e foi consertada"); } },
+  { id: "PREVENTIVA", get rotulo() { return t("machinery.preventiva", "PREVENTIVA"); }, get detalhe() { return t("machinery.revisaoTrocaDeOleoGraxa", "Revisão, troca de óleo, graxa…"); } },
 ]);
 
 /** "Corretiva" / "Preventiva". @param {unknown} tipo */
-export const rotuloDoTipo = (tipo) => (String(tipo || "").toUpperCase() === "PREVENTIVA" ? "Preventiva" : "Corretiva");
+export const rotuloDoTipo = (tipo) => (String(tipo || "").toUpperCase() === "PREVENTIVA" ? t("machinery.preventiva2", "Preventiva") : t("machinery.corretiva2", "Corretiva"));
 
 /** A situação da manutenção em texto. @param {unknown} situacao */
-export const rotuloDaSituacao = (situacao) => (situacao === "CONCLUIDA" ? "Concluída" : "Aberta");
+export const rotuloDaSituacao = (situacao) => (situacao === "CONCLUIDA" ? t("machinery.concluida", "Concluída") : t("machinery.aberta", "Aberta"));
 
 /** A situação do plano: o texto e o tom da pílula. */
 export const SITUACAO_DO_PLANO = Object.freeze({
-  VENCIDO: { rotulo: "Vencido", tom: "atencao" },
-  PROXIMO: { rotulo: "Próximo", tom: "atencao" },
-  EM_DIA: { rotulo: "Em dia", tom: "ok" },
+  VENCIDO: { get rotulo() { return t("common.vencido", "Vencido"); }, tom: "atencao" },
+  PROXIMO: { get rotulo() { return t("common.proximo", "Próximo"); }, tom: "atencao" },
+  EM_DIA: { get rotulo() { return t("machinery.emDia", "Em dia"); }, tom: "ok" },
 });
 
 /** @param {unknown} situacao @returns {{ rotulo: string, tom: "ok"|"atencao"|"neutro" }} */
 export const situacaoDoPlano = (situacao) =>
-  /** @type {any} */ (SITUACAO_DO_PLANO)[String(situacao || "")] || { rotulo: "Sem data", tom: "neutro" };
+  /** @type {any} */ (SITUACAO_DO_PLANO)[String(situacao || "")] || { rotulo: t("machinery.semData", "Sem data"), tom: "neutro" };
 
 /** "Próximo": falta até 10% do intervalo (a mesma fração do servidor, `planoManutencaoService`). */
 const FRACAO_PERTO = 0.1;
@@ -119,7 +120,7 @@ export const fraseDoPlano = (plano, unidade) => {
   const un = plano?.medidor_unidade || unidade || "";
   const intervalo = [
     numeroDoTexto(plano?.intervalo_medidor) !== null ? `${numeroBr(numeroDoTexto(plano.intervalo_medidor))} ${un}`.trim() : "",
-    plano?.intervalo_dias ? `${plano.intervalo_dias} dias` : "",
+    plano?.intervalo_dias ? t("machinery.nDias", "{{n}} dias", { n: plano.intervalo_dias }) : "",
   ]
     .filter(Boolean)
     .join(" ou ");
@@ -152,11 +153,11 @@ export const bemDasTelas = (bem) => ({
 
 /** As opções do filtro de período do histórico. */
 export const PERIODOS = Object.freeze([
-  { id: "30", rotulo: "ÚLTIMOS 30 DIAS" },
-  { id: "90", rotulo: "ÚLTIMOS 90 DIAS" },
-  { id: "ano", rotulo: "ESTE ANO" },
-  { id: "12m", rotulo: "ÚLTIMOS 12 MESES" },
-  { id: "tudo", rotulo: "TUDO" },
+  { id: "30", get rotulo() { return t("machinery.ultimos30Dias", "ÚLTIMOS 30 DIAS"); } },
+  { id: "90", get rotulo() { return t("machinery.ultimos90Dias", "ÚLTIMOS 90 DIAS"); } },
+  { id: "ano", get rotulo() { return t("machinery.esteAno", "ESTE ANO"); } },
+  { id: "12m", get rotulo() { return t("machinery.ultimos12Meses", "ÚLTIMOS 12 MESES"); } },
+  { id: "tudo", get rotulo() { return t("machinery.tudo", "TUDO"); } },
 ]);
 
 /** AAAA-MM-DD menos `dias`. @param {string} hoje @param {number} dias */
@@ -322,8 +323,8 @@ export const faltasDoPlano = (form, temMedidor) => {
 
 /** A mensagem do erro do servidor, com o texto de cada recusa conhecida. */
 export const MENSAGEM_DA_RECUSA = Object.freeze({
-  manutencao_indisponivel: "A manutenção ainda não está liberada neste servidor.",
-  conclusao_pelo_concluir: "Para terminar a manutenção aberta, use \"Concluir\".",
-  plano_so_preventiva: "Só a manutenção preventiva cumpre um plano.",
-  oficina_inativa: "A oficina escolhida está inativa.",
+  get manutencao_indisponivel() { return t("machinery.aManutencaoAindaNaoEstaLiberadaNeste", "A manutenção ainda não está liberada neste servidor."); },
+  get conclusao_pelo_concluir() { return t("machinery.paraTerminarAManutencaoAbertaUseConcluir", "Para terminar a manutenção aberta, use \"Concluir\"."); },
+  get plano_so_preventiva() { return t("machinery.soAManutencaoPreventivaCumpreUmPlano", "Só a manutenção preventiva cumpre um plano."); },
+  get oficina_inativa() { return t("machinery.aOficinaEscolhidaEstaInativa", "A oficina escolhida está inativa."); },
 });

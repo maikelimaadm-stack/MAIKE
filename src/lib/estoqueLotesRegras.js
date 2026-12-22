@@ -7,6 +7,7 @@
 // nos testes de contrato da tela) importam este módulo direto pelo Node, sem o alias `@/`.
 import { dividirArredondar, lerNumeroLocal, multiplicarArredondar } from './dinheiroDecimal.js';
 import { diaEMesNaTela, juntarData, sinalDecimal } from './regional/formato.js';
+import { t } from './i18n/estado.js';
 
 /** Locale e limites das quantidades de lote: os mesmos da Entrada (`estoqueEntradasRegras`: pt-BR, 10 inteiros e 4 casas). */
 const LOCALE_ENTRADA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
@@ -43,9 +44,9 @@ export const diaMes = (dia) => (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? diaEMes
 /** Texto do aviso do lote (vencido ou vencendo em até 30 dias); vazio sem aviso. @param {any} lote */
 export const avisoDoLote = (lote) => {
   if (!lote?.data_validade) return '';
-  if (lote.vencido) return `Lote vencido em ${diaMes(lote.data_validade)}`;
+  if (lote.vencido) return t("livestock.loteVencidoEm", "Lote vencido em {{data_validade}}", { data_validade: diaMes(lote.data_validade) });
   if (Number.isInteger(lote.vence_em_dias) && lote.vence_em_dias <= DIAS_AVISO_VENCIMENTO) {
-    return lote.vence_em_dias === 0 ? 'Vence hoje' : `Vence em ${lote.vence_em_dias} dia${lote.vence_em_dias === 1 ? '' : 's'}`;
+    return lote.vence_em_dias === 0 ? t("livestock.venceHoje", "Vence hoje") : t("livestock.venceEmDias", { one: "Vence em {{count}} dia", other: "Vence em {{count}} dias" }, { count: lote.vence_em_dias });
   }
   return '';
 };
@@ -96,16 +97,16 @@ export const quantidadeDeEstoque = (linha) => {
  */
 export const erroDaEscolha = (escolha, total, lotes) => {
   if (!(total > 0)) return '';
-  if (!Array.isArray(escolha)) return sugestaoFefo(lotes, total).suficiente ? '' : 'Saldo dos lotes insuficiente neste depósito.';
+  if (!Array.isArray(escolha)) return sugestaoFefo(lotes, total).suficiente ? '' : t("livestock.saldoDosLotesInsuficienteNesteDeposito", "Saldo dos lotes insuficiente neste depósito.");
   let soma = 0;
   for (const f of escolha) {
     const r = lerNumeroLocal(f.quantidade, LOCALE_ENTRADA, LIMITES_ENTRADA);
-    if (!r.ok) return 'Quantidade de lote inválida.';
+    if (!r.ok) return t("livestock.quantidadeDeLoteInvalida", "Quantidade de lote inválida.");
     const l = (lotes ?? []).find((x) => x.id === f.id);
-    if (l && num(r.valor) > num(l.quantidade_disponivel)) return `O lote ${l.lote_fabricante ?? ''} não tem essa quantidade.`;
+    if (l && num(r.valor) > num(l.quantidade_disponivel)) return t("livestock.oLoteNaoTemEssaQuantidade", "O lote {{lote_fabricante}} não tem essa quantidade.", { lote_fabricante: l.lote_fabricante ?? '' });
     soma = q4(soma + num(r.valor));
   }
-  return soma === q4(total) ? '' : 'A soma dos lotes tem de ser a quantidade da linha.';
+  return soma === q4(total) ? '' : t("livestock.aSomaDosLotesTemDeSer", "A soma dos lotes tem de ser a quantidade da linha.");
 };
 
 /**
@@ -186,9 +187,9 @@ export const lotesDaConfirmacao = (direcao, efeitos, estado) => {
     if (direcao === 'PAGAR') {
       const lote = String(s.lote ?? '').trim();
       const validade = String(s.validade ?? '');
-      if (!lote) pendencias.push(`Item ${n}: informe o lote do fabricante.`);
-      else if (lote.length > 64) pendencias.push(`Item ${n}: o lote tem no máximo 64 caracteres.`);
-      else if (e.controla_validade && !validade) pendencias.push(`Item ${n}: informe a validade.`);
+      if (!lote) pendencias.push(t("livestock.itemInformeOLoteDoFabricante", "Item {{n}}: informe o lote do fabricante.", { n }));
+      else if (lote.length > 64) pendencias.push(t("livestock.itemOLoteTemNoMaximo64", "Item {{n}}: o lote tem no máximo 64 caracteres.", { n }));
+      else if (e.controla_validade && !validade) pendencias.push(t("livestock.itemInformeAValidade", "Item {{n}}: informe a validade.", { n }));
       else lotesPorItem.push({ item_ordem: n, lote_fabricante: lote, ...(validade ? { data_validade: validade } : {}) });
       continue;
     }
@@ -217,6 +218,6 @@ const diaMesAno = (dia) => (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? juntarData(
 export const mensagemDeLoteVencido = (avisos) => {
   const vencidos = (Array.isArray(avisos) ? avisos : []).filter((a) => a?.tipo === 'lote_vencido');
   if (!vencidos.length) return '';
-  const partes = vencidos.map((a) => `${a.lote ?? 'sem lote'} (venceu em ${diaMesAno(a.validade)})`);
-  return `Saiu de lote vencido: ${partes.join(', ')}.`;
+  const partes = vencidos.map((a) => t("livestock.venceuEm", "{{lote}} (venceu em {{validade}})", { lote: a.lote ?? t("livestock.semLote2", "sem lote"), validade: diaMesAno(a.validade) }));
+  return t("livestock.saiuDeLoteVencido", "Saiu de lote vencido: {{partes}}.", { partes: partes.join(', ') });
 };

@@ -180,7 +180,7 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
 /* ícones do campo: discretos; "limpar" só aparece ao passar o mouse ou com foco; leitura não mostra seta nem calendário */
 .cadastro-b1 form[data-densidade] .mk-ac-chev{width:16px;height:16px;color:var(--ds-texto-3);transition:color .15s ease}
 .cadastro-b1 form[data-densidade] .mg-field:focus-within .mk-ac-chev{color:var(--mkq-52514e, #52514e)}
-@media (hover: hover) and (pointer: fine){.cadastro-b1 form[data-densidade] .mg-field button[aria-label="Limpar"]{opacity:0;transition:opacity .15s ease}.cadastro-b1 form[data-densidade] .mg-field:is(:hover, :focus-within) button[aria-label="Limpar"]{opacity:1}}
+@media (hover: hover) and (pointer: fine){.cadastro-b1 form[data-densidade] .mg-field button:is([aria-label="Limpar"], [data-limpar="campo"]){opacity:0;transition:opacity .15s ease}.cadastro-b1 form[data-densidade] .mg-field:is(:hover, :focus-within) button:is([aria-label="Limpar"], [data-limpar="campo"]){opacity:1}}
 .cadastro-b1 form[data-densidade] .mg-field--disabled .mk-ac-chev{display:none}
 .cadastro-b1 form[data-densidade] .mg-field--disabled .mg-field__control input:not(#mk-padrao){background-image:none !important;cursor:default}
 /* chave (Ativo) em caixa, na mesma linha de base dos campos */

@@ -9,9 +9,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { semTraducao } from './helpers/semTraducao';
 
 const RAIZ = path.resolve(__dirname, '../..');
-const ler = (caminho) => readFileSync(path.join(RAIZ, caminho), 'utf8');
+const ler = (caminho) => semTraducao(readFileSync(path.join(RAIZ, caminho), 'utf8'));
 
 describe('16 — topo nativo acompanha o tamanho de texto do sistema', () => {
   const swift = ler('ios/App/App/TopoNativo.swift');

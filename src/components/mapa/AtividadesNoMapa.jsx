@@ -9,6 +9,7 @@ import { listarAvulsos, listarProcessosArea, listarTiposAtividade } from "@/serv
 import { listarMaquinasDoServico, listarServicosConcluidos } from "@/services/maquinasServicoService";
 import { RAIZ_ATIVIDADES, comoLista } from "@/components/lancar-atividade/chavesDasAtividades";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const IconeDaLista = ICONE_DA_ACAO.listaDeAtividades.web;
@@ -87,10 +88,10 @@ export const textoDoPastoNaAba = (porPasto) => (/** @type {any} */ area) => text
 /** A legenda pequena das três cores. */
 export function LegendaDasAtividades() {
   return (
-    <div className="mk-ati-sa-legenda" role="note" aria-label="Legenda das atividades" data-testid="mapa-atividades-legenda">
-      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-recente" aria-hidden />Até 30 dias</span>
-      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-media" aria-hidden />31 a 90 dias</span>
-      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-antiga" aria-hidden />Mais de 90 dias ou sem registro</span>
+    <div className="mk-ati-sa-legenda" role="note" aria-label={t("activities.legendaDasAtividades", "Legenda das atividades")} data-testid="mapa-atividades-legenda">
+      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-recente" aria-hidden />{t("activities.ate30Dias", "Até 30 dias")}</span>
+      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-media" aria-hidden />{t("activities.n31A90Dias", "31 a 90 dias")}</span>
+      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-antiga" aria-hidden />{t("activities.maisDe90DiasOuSemRegistro", "Mais de 90 dias ou sem registro")}</span>
     </div>
   );
 }
@@ -106,10 +107,10 @@ export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
   return (
     <div
       className="mk-mapa-resumo mk-mapa-card"
-      aria-label="Resumo das atividades"
+      aria-label={t("activities.resumoDasAtividades", "Resumo das atividades")}
       role="button"
       tabIndex={0}
-      title="Abrir Atividades da fazenda"
+      title={t("activities.abrirAtividadesDaFazenda", "Abrir Atividades da fazenda")}
       data-mk-resumo-rebanho=""
       data-mk-resumo-atividades=""
       data-testid="mapa-atividades-lista"
@@ -125,21 +126,21 @@ export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
         <>
           <div className="mk-mapa-resumo__item" data-testid="mapa-atividades-resumo-andamento">
             <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numero(resumo.emAndamento)}</span>
-            <span className="mk-mapa-resumo__rot">em andamento</span>
+            <span className="mk-mapa-resumo__rot">{t("activities.emAndamento2", "em andamento")}</span>
           </div>
           <div className="mk-mapa-resumo__item" data-testid="mapa-atividades-resumo-feitas">
             <span className="mk-mapa-resumo__num">{numero(resumo.feitas)}</span>
-            <span className="mk-mapa-resumo__rot">{resumo.feitas === 1 ? "feita" : "feitas"}</span>
+            <span className="mk-mapa-resumo__rot">{resumo.feitas === 1 ? t("activities.feita", "feita") : t("activities.feitas", "feitas")}</span>
           </div>
           <div className="mk-mapa-resumo__item" data-testid="mapa-atividades-resumo-sem">
             <span className="mk-mapa-resumo__num">{numero(resumo.semAtividade)}</span>
-            <span className="mk-mapa-resumo__rot">sem atividade</span>
+            <span className="mk-mapa-resumo__rot">{t("activities.semAtividade", "sem atividade")}</span>
           </div>
         </>
       ) : (
         <div className="mk-mapa-resumo__item">
           <IconeDaLista size={15} aria-hidden />
-          <span className="mk-mapa-resumo__rot">Atividades da fazenda</span>
+          <span className="mk-mapa-resumo__rot">{t("activities.atividadesDaFazenda", "Atividades da fazenda")}</span>
         </div>
       )}
       <span className="mk-mapa-resumo__abrir" aria-hidden="true">
@@ -152,7 +153,7 @@ export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
 /** O "+" verde da aba (no espaço `acimaDaPilha`). @param {{ onClick: () => void }} props */
 export function BotaoNovaAtividade({ onClick }) {
   return (
-    <button type="button" className="mk-mapa-novo-ponto" aria-label="Lançar atividade" title="Lançar atividade" data-mk-novo-ponto="" data-testid="mapa-atividades-nova" onClick={onClick}>
+    <button type="button" className="mk-mapa-novo-ponto" aria-label={t("activities.lancarAtividade", "Lançar atividade")} title={t("activities.lancarAtividade", "Lançar atividade")} data-mk-novo-ponto="" data-testid="mapa-atividades-nova" onClick={onClick}>
       <IconeNovo size={30} strokeWidth={2.6} aria-hidden />
     </button>
   );

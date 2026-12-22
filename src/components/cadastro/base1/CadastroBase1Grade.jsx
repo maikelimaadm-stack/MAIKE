@@ -26,6 +26,7 @@ import {
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { composeCadastroBase1RenderCell, papeisDasColunasBase1, textoDoTipoDeCelulaBase1 } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { digitadoComVirgula } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ArrowDownAZ = ICONE_DA_ACAO.ordenarAZ.web;
@@ -108,7 +109,7 @@ export default function CadastroBase1Grade({
   renderCell,
   defaultSortKey,
   defaultSortDir = "asc",
-  emptyText = "Nenhum registro encontrado",
+  emptyText = t("common.nenhumRegistroEncontrado", "Nenhum registro encontrado"),
   isLoading,
   onOpen,
   showConfigColunas,
@@ -602,7 +603,7 @@ export default function CadastroBase1Grade({
         }}
       >
         <PopoverTrigger asChild>
-          <span className="sr-only">Filtro {colLabel}</span>
+          <span className="sr-only">{tn("common.filtro", "Filtro {{colLabel}}", { colLabel })}</span>
         </PopoverTrigger>
         <PopoverContent
           align="end"
@@ -620,7 +621,7 @@ export default function CadastroBase1Grade({
                 setMenuFiltroAberto(null);
               }}
             >
-              <ArrowDownAZ aria-hidden /> Menor para Maior
+              <ArrowDownAZ aria-hidden /> {t("common.menorParaMaior", "Menor para Maior")}
             </button>
             <button
               type="button"
@@ -630,7 +631,7 @@ export default function CadastroBase1Grade({
                 setMenuFiltroAberto(null);
               }}
             >
-              <ArrowUpZA aria-hidden /> Maior para Menor
+              <ArrowUpZA aria-hidden /> {t("common.maiorParaMenor", "Maior para Menor")}
             </button>
             <button
               type="button"
@@ -641,7 +642,7 @@ export default function CadastroBase1Grade({
                 setMenuFiltroAberto(null);
               }}
             >
-              <X aria-hidden /> Limpar Filtro
+              <X aria-hidden /> {t("common.limparFiltro2", "Limpar Filtro")}
             </button>
           </div>
           <div className="mg-b1-col-filter-body">
@@ -649,9 +650,9 @@ export default function CadastroBase1Grade({
               type="text"
               value={buscaFiltroMenu}
               onChange={(e) => setBuscaFiltroMenu(e.target.value)}
-              placeholder="Pesquisar"
+              placeholder={t("common.pesquisar2", "Pesquisar")}
               className="mg-field h-8 w-full text-xs uppercase"
-              aria-label={`Pesquisar valores de ${colLabel}`}
+              aria-label={t("common.pesquisarValoresDe", "Pesquisar valores de {{colLabel}}", { colLabel })}
             />
             <div className="mg-b1-col-filter-list">
               <label className="mg-b1-col-filter-row mg-b1-col-filter-row--header">
@@ -668,7 +669,7 @@ export default function CadastroBase1Grade({
                     })
                   }
                 />
-                <span>(Selecionar Tudo)</span>
+                <span>{t("common.selecionarTudo", "(Selecionar Tudo)")}</span>
               </label>
               {filtered.map((opt) => (
                 <label key={String(opt)} className="mg-b1-col-filter-row">
@@ -692,7 +693,7 @@ export default function CadastroBase1Grade({
                 onClick={() => setMenuFiltroAberto(null)}
               >
                 <X className="h-4 w-4" aria-hidden />
-                Cancelar
+                {t("common.cancelar", "Cancelar")}
               </button>
               <button
                 type="button"
@@ -703,7 +704,7 @@ export default function CadastroBase1Grade({
                 }}
               >
                 <Check className="h-4 w-4" aria-hidden />
-                OK
+                {t("common.ok", "OK")}
               </button>
             </div>
           </div>
@@ -835,7 +836,7 @@ export default function CadastroBase1Grade({
         <ConfiguracaoColunasB1Dialog
           open={showConfigColunas}
           onFechar={() => setShowConfigColunas(false)}
-          titulo="Colunas da tabela"
+          titulo={t("common.colunasDaTabela", "Colunas da tabela")}
           colunas={colunasParaDialogo}
           ocultas={ocultasSet}
           onAplicar={(visiveis, ordemCompleta) => {

@@ -1,5 +1,6 @@
 import React from "react";
 import { cadastroAtivoLabel, isCadastroAtivo, readCadastroAtivoValue } from "@/lib/cadastroAtivoStatus";
+import { t } from "@/lib/i18n";
 
 /** @typedef {'ativo-badge' | 'cor' | 'situacao'} CadastroBase1CellKind */
 
@@ -31,8 +32,8 @@ function PontoDaSituacao({ ativo, rotulo }) {
 
 /** @param {unknown} valor */
 const textoDaSituacao = (valor) => {
-  const t = String(valor ?? "").trim();
-  return t || "Ativo";
+  const tt = String(valor ?? "").trim();
+  return tt || t("common.ativo", "Ativo");
 };
 /** @param {unknown} valor */
 const situacaoAtiva = (valor) => textoDaSituacao(valor).toLowerCase() !== "inativo";

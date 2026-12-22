@@ -45,6 +45,7 @@ import {
   previaDoAbastecimento,
 } from '@/services/abastecimentoService';
 import { avisarGuardado } from '@/services/lancamentosNoAparelhoService';
+import { t } from '@/lib/i18n';
 
 /** Raiz das consultas da tela Abastecimentos (lista, detalhe, opções do formulário e a lista do lançamento). */
 export const QUERY_RAIZ_ABASTECIMENTOS = 'patrimonio-abastecimentos';
@@ -95,26 +96,26 @@ export const avisarAbastecimentoGravado = (queryClient, registro, emp) => {
  * @param {any} registro @param {'confirmar'|'cancelar'} tipo
  */
 const notificarComando = (registro, tipo) => {
-  const repetido = registro?.replay === true ? ' (envio repetido: nada foi duplicado)' : '';
+  const repetido = registro?.replay === true ? ` ${t("machinery.envioRepetidoNadaDuplicado", "(envio repetido: nada foi duplicado)")}` : '';
   const quantidade = formatarQuantidade(registro?.quantidade, registro?.unidade);
   const numero = `Abastecimento nº ${registro?.numero ?? ''}`;
   if (ehExterno(registro)) {
-    if (tipo === 'confirmar') notifySuccess('Abastecimento confirmado', `${numero} confirmado: ${quantidade} no posto externo, sem baixa do estoque.${repetido}`);
-    else notifySuccess('Abastecimento cancelado', `${numero} cancelado: deixa de contar no consumo e nos custos.${repetido}`);
+    if (tipo === 'confirmar') notifySuccess(t("machinery.abastecimentoConfirmado", "Abastecimento confirmado"), t("machinery.confirmadoNoPostoExternoSemBaixaDo", "{{numero}} confirmado: {{quantidade}} no posto externo, sem baixa do estoque.{{repetido}}", { numero, quantidade, repetido }));
+    else notifySuccess(t("machinery.abastecimentoCancelado", "Abastecimento cancelado"), t("machinery.canceladoDeixaDeContarNoConsumoE", "{{numero}} cancelado: deixa de contar no consumo e nos custos.{{repetido}}", { numero, repetido }));
     return;
   }
-  if (tipo === 'confirmar') notifySuccess('Abastecimento confirmado', `${numero} confirmado: ${quantidade} baixados do estoque.${repetido}`);
-  else notifySuccess('Abastecimento cancelado', `${numero} cancelado: ${quantidade} devolvidos aos lotes de origem.${repetido}`);
+  if (tipo === 'confirmar') notifySuccess(t("machinery.abastecimentoConfirmado", "Abastecimento confirmado"), t("machinery.confirmadoBaixadosDoEstoque", "{{numero}} confirmado: {{quantidade}} baixados do estoque.{{repetido}}", { numero, quantidade, repetido }));
+  else notifySuccess(t("machinery.abastecimentoCancelado", "Abastecimento cancelado"), t("machinery.canceladoDevolvidosAosLotesDeOrigem", "{{numero}} cancelado: {{quantidade}} devolvidos aos lotes de origem.{{repetido}}", { numero, quantidade, repetido }));
 };
 
 const semSinal = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 const perguntarSeGuarda = () =>
   confirmar({
-    titulo: 'Sem resposta do servidor',
-    descricao: 'Guardar este abastecimento no aparelho? Ele sobe quando a internet voltar, e o saldo do estoque é conferido nessa hora.',
-    textoConfirmar: 'Guardar',
-    textoCancelar: 'Voltar',
+    titulo: t("machinery.semRespostaDoServidor", "Sem resposta do servidor"),
+    descricao: t("machinery.guardarEsteAbastecimentoNoAparelhoEleSobe", "Guardar este abastecimento no aparelho? Ele sobe quando a internet voltar, e o saldo do estoque é conferido nessa hora."),
+    textoConfirmar: t("machinery.guardar", "Guardar"),
+    textoCancelar: t("common.voltar", "Voltar"),
   });
 
 /**
@@ -235,7 +236,7 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
     });
     setErros(v.erros);
     if (Object.keys(v.erros).length) {
-      notifyWarning('Atenção', 'Revise os campos destacados.');
+      notifyWarning(t("common.atencao", "Atenção"), t("machinery.reviseOsCamposDestacados", "Revise os campos destacados."));
       return null;
     }
     previandoRef.current = true;
@@ -274,11 +275,11 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
       // O servidor não respondeu à revisão. Ela não grava nada, então guardar agora não duplica. Sem sinal nenhum (caiu no
       // meio), guarda direto; sinal fraco, pergunta.
       if (!guardando && classificarFalhaDeEnvio(erro) === 'rede' && daEmpresaAtual(emp) && (semSinal() || (await perguntarSeGuarda()))) {
-        await guardarSemRevisao(emp, snapshot).catch((e) => notifyWarning('Atenção', mensagemErroAbastecimento(e, 'Não foi possível guardar no aparelho. Nada foi gravado.')));
+        await guardarSemRevisao(emp, snapshot).catch((e) => notifyWarning(t("common.atencao", "Atenção"), mensagemErroAbastecimento(e, t("machinery.naoFoiPossivelGuardarNoAparelhoNada", "Não foi possível guardar no aparelho. Nada foi gravado."))));
         return null;
       }
       reagirAoErro(erro, emp);
-      notifyWarning('Atenção', mensagemErroAbastecimento(erro, 'Não foi possível calcular a revisão. Nada foi gravado.'));
+      notifyWarning(t("common.atencao", "Atenção"), mensagemErroAbastecimento(erro, t("machinery.naoFoiPossivelCalcularARevisaoNada", "Não foi possível calcular a revisão. Nada foi gravado.")));
       return null;
     } finally {
       previandoRef.current = false;
@@ -296,7 +297,7 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
       concluirComando(registro, emp, 'confirmar');
       // D-PROD-282: o servidor nunca recusa lote vencido; quando o abastecimento saiu de um, avisa.
       const alertaVencido = mensagemDeLoteVencido(/** @type {any} */ (registro)?.avisos);
-      if (alertaVencido) notifyWarning('Lote vencido', alertaVencido);
+      if (alertaVencido) notifyWarning(t("machinery.loteVencido", "Lote vencido"), alertaVencido);
     } catch (erro) {
       reagirAoErro(erro, emp);
       throw erro;
@@ -306,26 +307,26 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
   /** "Consultar" depois do resultado incerto: procura o abastecimento pela chave pendente. */
   const consultarConfirmacao = async () => {
     const emp = previa?.empresaId ?? empresaId;
-    if (!emp) return 'Selecione a fazenda.';
+    if (!emp) return t("machinery.selecioneAFazenda", "Selecione a fazenda.");
     const pendencia = pendenciaDoAbastecimento(escopo, ACAO_CONFIRMAR, emp, ALVO_NOVO_ABASTECIMENTO);
-    if (!pendencia) return 'Não há envio pendente deste abastecimento: confira a lista.';
+    if (!pendencia) return t("machinery.naoHaEnvioPendenteDesteAbastecimentoConfira", "Não há envio pendente deste abastecimento: confira a lista.");
     try {
       const pagina = await listarAbastecimentosPagina(emp, { operationId: pendencia.operation_id, limit: 1 });
       const achado = pagina.items?.[0];
-      if (!achado?.id) return 'O envio não foi gravado. Você pode repetir o mesmo envio.';
+      if (!achado?.id) return t("machinery.oEnvioNaoFoiGravadoVocePode", "O envio não foi gravado. Você pode repetir o mesmo envio.");
       // A pendência só sai DEPOIS do detalhe: se ele falhar, repetir manda a MESMA chave (replay), nunca um 2º abastecimento.
       let registro;
       try {
         registro = await detalharAbastecimento(emp, String(achado.id));
       } catch {
         const numero = achado.numero ? ` nº ${achado.numero}` : '';
-        return `O abastecimento${numero} foi gravado, mas não foi possível abri-lo agora. Consulte de novo ou abra pela lista; repetir o mesmo envio não grava outro.`;
+        return t("machinery.oAbastecimentoFoiGravadoMasNaoFoi", "O abastecimento{{numero}} foi gravado, mas não foi possível abri-lo agora. Consulte de novo ou abra pela lista; repetir o mesmo envio não grava outro.", { numero });
       }
       limparPendenciaDoAbastecimento(escopo, ACAO_CONFIRMAR, emp, ALVO_NOVO_ABASTECIMENTO);
       concluirComando(registro, emp, 'confirmar');
       return null;
     } catch (erro) {
-      return mensagemErroAbastecimento(erro, 'Não foi possível consultar agora. Tente de novo.');
+      return mensagemErroAbastecimento(erro, t("machinery.naoFoiPossivelConsultarAgoraTenteDe", "Não foi possível consultar agora. Tente de novo."));
     }
   };
 
@@ -350,12 +351,12 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
     if (!registro || !emp) return null;
     try {
       const atual = /** @type {any} */ (await detalharAbastecimento(emp, String(registro.id)));
-      if (atual?.status !== 'CANCELADO') return 'O cancelamento não foi gravado. Você pode repetir o mesmo envio.';
+      if (atual?.status !== 'CANCELADO') return t("machinery.oCancelamentoNaoFoiGravadoVocePode", "O cancelamento não foi gravado. Você pode repetir o mesmo envio.");
       limparPendenciaDoAbastecimento(escopo, ACAO_CANCELAR, emp, String(registro.id));
       concluirComando(atual, emp, 'cancelar');
       return null;
     } catch (erro) {
-      return mensagemErroAbastecimento(erro, 'Não foi possível consultar agora. Tente de novo.');
+      return mensagemErroAbastecimento(erro, t("machinery.naoFoiPossivelConsultarAgoraTenteDe", "Não foi possível consultar agora. Tente de novo."));
     }
   };
 

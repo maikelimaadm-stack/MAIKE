@@ -6,6 +6,7 @@
  * celular e sobem quando qualquer pessoa da mesma conta entrar com internet (o dono da fila é a conta, não a pessoa).
  */
 import { enviarAgora, lerFilaDeEnvio } from '@/services/sincronizacaoService';
+import { t } from '@/lib/i18n';
 
 /**
  * Quanto esperar o envio antes de perguntar (o sinal pode estar fraco). Curto de propósito: passado o prazo, a pessoa
@@ -38,6 +39,4 @@ export const pendentesAoSair = async ({ esperaMs = ESPERA_DO_ENVIO_AO_SAIR_MS } 
 
 /** O aviso de quando ainda há registros. @param {number} n */
 export const avisoDeSairComPendencias = (n) =>
-  `${n === 1 ? '1 registro feito neste celular ainda não chegou' : `${n} registros feitos neste celular ainda não chegaram`} ao sistema. ` +
-  `Ele${n === 1 ? ' fica guardado' : 's ficam guardados'} aqui e ${n === 1 ? 'sobe' : 'sobem'} quando alguém desta fazenda entrar com internet. ` +
-  'Se puder, conecte-se à internet e espere enviar antes de sair.';
+  t("sync.registrosFeitosNesteCelularAindaNaoChegaram", { one: "{{count}} registro feito neste celular ainda não chegou ao sistema. Ele fica guardado aqui e sobe quando alguém desta fazenda entrar com internet. Se puder, conecte-se à internet e espere enviar antes de sair.", other: "{{count}} registros feitos neste celular ainda não chegaram ao sistema. Eles ficam guardados aqui e sobem quando alguém desta fazenda entrar com internet. Se puder, conecte-se à internet e espere enviar antes de sair." }, { count: n });

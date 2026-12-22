@@ -23,6 +23,7 @@
  * bytes). Gravar de volta um registro com ele mantém o MESMO arquivo, sem ler nem escrever os bytes de novo.
  */
 import { eBlob, etiqueta } from '../arquivos/conteudoBinario.js';
+import { t } from '@/lib/i18n';
 
 const MARCAS = new Set(['__arquivo__', '__data__', '__numero__', '__indefinido__', '__bigint__', '__mapa__', '__conjunto__', '__objeto__']);
 /** Alguma marca no texto? (Sem nenhuma, o `JSON.parse` já é o registro.) */
@@ -218,7 +219,7 @@ export const serializar = (valor, opcoes) => {
   } catch (erro) {
     if (/** @type {any} */ (erro)?.name === 'DataCloneError') throw erro;
     // Circular: o JSON recusa (TypeError) ou, com objeto embrulhado no caminho, a pilha estoura (RangeError).
-    if (erro instanceof TypeError || erro instanceof RangeError) throw recusa('referência circular');
+    if (erro instanceof TypeError || erro instanceof RangeError) throw recusa(t("common.referenciaCircular", "referência circular"));
     throw erro;
   }
   return { json, novos, mantidos: [...mantidos] };

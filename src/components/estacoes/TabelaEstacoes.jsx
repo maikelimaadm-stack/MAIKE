@@ -5,29 +5,30 @@ import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { diasEntre, ehDiaValido, formatarDia } from "@/lib/diaCivil";
 import { rotuloTipoEstacao } from "@/services/estacaoCadastroService";
 import { dataHoraNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const ESTACOES_STORAGE_KEY = "colunas_largura_estacoes";
 
 export const ESTACOES_COLUNAS = [
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
-  { id: "tipo", label: "Situação do capim", default: true, sortable: true, width: 160 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 220 },
+  { id: "tipo", get label() { return t("common.situacaoDoCapim", "Situação do capim"); }, default: true, sortable: true, width: 160 },
   // D-PROD-490: a marcação que vale hoje (a situação do capim que a conta usa).
-  { id: "agora", label: "Agora", default: true, sortable: false, width: 90, align: "center" },
-  { id: "data_inicio", label: "Início", default: true, sortable: true, width: 120 },
-  { id: "data_fim", label: "Fim", default: true, sortable: true, width: 120 },
-  { id: "duracao_dias", label: "Dias", default: true, sortable: true, width: 90, align: "right" },
-  { id: "observacoes", label: "Observações", default: false, sortable: true, width: 260 },
+  { id: "agora", get label() { return t("common.agora", "Agora"); }, default: true, sortable: false, width: 90, align: "center" },
+  { id: "data_inicio", get label() { return t("activities.inicioDaTarefa", "Início"); }, default: true, sortable: true, width: 120 },
+  { id: "data_fim", get label() { return t("common.fim", "Fim"); }, default: true, sortable: true, width: 120 },
+  { id: "duracao_dias", get label() { return t("common.dias", "Dias"); }, default: true, sortable: true, width: 90, align: "right" },
+  { id: "observacoes", get label() { return t("common.observacoes", "Observações"); }, default: false, sortable: true, width: 260 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     width: 100,
     align: "center",
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
-  { id: "updated_date", label: "Atualizado em", default: false, sortable: true, width: 170 },
+  { id: "created_date", get label() { return t("common.criadoEm", "Criado em"); }, default: false, sortable: true, width: 170 },
+  { id: "updated_date", get label() { return t("common.atualizadoEm", "Atualizado em"); }, default: false, sortable: true, width: 170 },
 ];
 
 /** @param {string | null | undefined} data */
@@ -99,7 +100,7 @@ export const compararEstacoesParaOrdenar = (a, b, colId) => {
 };
 
 /** @param {{ rows?: any[], emptyText?: string, [prop: string]: any }} props */
-export default function TabelaEstacoes({ rows = [], emptyText = "Nenhuma estação encontrada", ...props }) {
+export default function TabelaEstacoes({ rows = [], emptyText = t("common.nenhumaEstacaoEncontrada", "Nenhuma estação encontrada"), ...props }) {
   /** @type {any} */
   const Grade = CadastroBase1Grade;
 

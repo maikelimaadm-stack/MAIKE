@@ -19,6 +19,7 @@ import {
   listarPlanosDoBem,
   novoOperationIdDaManutencao,
 } from "@/services/manutencaoBemService";
+import { t } from "@/lib/i18n";
 
 /** A raiz das consultas da manutenção e do histórico de um bem (dentro da raiz das atividades: invalidam juntas). */
 export const RAIZ_DO_BEM = [RAIZ_ATIVIDADES, "bem"];
@@ -93,18 +94,18 @@ export function useManutencaoDoBem(fazenda, bemId, bemNome = null, hoje = null) 
   const comAviso = (texto) => (/** @type {any} */ resposta) => {
     reler();
     if (avisarGuardado(resposta)) return;
-    notifySuccess("Sucesso", texto);
+    notifySuccess(t("common.sucesso", "Sucesso"), texto);
   };
 
   const lancar = useMutation({
     /** @param {Record<string, any>} dados */
     mutationFn: (dados) => lancarManutencaoDoBem({ ...dados, empresa_id: fazenda, bem_id: bemId, tela: { ...dados.tela, bem_nome: bemNome }, operation_id: dados.operation_id || novoOperationIdDaManutencao() }),
-    onSuccess: comAviso("Manutenção lançada."),
+    onSuccess: comAviso(t("machinery.manutencaoLancada", "Manutenção lançada.")),
   });
   const corrigir = useMutation({
     /** @param {{ id: string, campos: Record<string, any> }} vars os campos que mudaram (`corpoDaCorrecaoDaManutencao`) */
     mutationFn: (vars) => corrigirManutencaoDoBem(vars.id, vars.campos, novoOperationIdDaManutencao()),
-    onSuccess: comAviso("Manutenção corrigida."),
+    onSuccess: comAviso(t("machinery.manutencaoCorrigida", "Manutenção corrigida.")),
     // D-PROD-702: outra pessoa corrigiu no meio; relê para a próxima tentativa partir do que está gravado.
     onError: (/** @type {any} */ e) => {
       if (e?.code === "REGISTRO_VERSAO_CONFLITO") reler();
@@ -113,28 +114,28 @@ export function useManutencaoDoBem(fazenda, bemId, bemNome = null, hoje = null) 
   const concluir = useMutation({
     /** @param {{ id: string, dados: Record<string, any> }} vars */
     mutationFn: (vars) => concluirManutencaoDoBem(vars.id, vars.dados),
-    onSuccess: comAviso("Manutenção concluída."),
+    onSuccess: comAviso(t("machinery.manutencaoConcluida", "Manutenção concluída.")),
   });
   const excluir = useMutation({
     /** @param {string} id */
     mutationFn: (id) => (soNoAparelho(id) ? excluirDoAparelho(id) : excluirManutencaoDoBem(id)),
     // A que só existia neste aparelho nunca tirou peça do estoque.
-    onSuccess: (resposta, id) => comAviso(soNoAparelho(id) ? "Manutenção excluída deste aparelho." : "Manutenção excluída. As peças voltaram ao estoque.")(resposta),
+    onSuccess: (resposta, id) => comAviso(soNoAparelho(id) ? t("machinery.manutencaoExcluidaDesteAparelho", "Manutenção excluída deste aparelho.") : t("machinery.manutencaoExcluidaAsPecasVoltaramAoEstoque", "Manutenção excluída. As peças voltaram ao estoque."))(resposta),
   });
   const criarPlano = useMutation({
     /** @param {Record<string, any>} dados */
     mutationFn: (dados) => criarPlanoDoBem({ ...dados, empresa_id: fazenda, bem_id: bemId }),
-    onSuccess: comAviso("Plano de preventiva criado."),
+    onSuccess: comAviso(t("machinery.planoDePreventivaCriado", "Plano de preventiva criado.")),
   });
   const alterarPlano = useMutation({
     /** @param {{ id: string, dados: Record<string, any> }} vars */
     mutationFn: (vars) => alterarPlanoDoBem(vars.id, vars.dados),
-    onSuccess: comAviso("Plano de preventiva alterado."),
+    onSuccess: comAviso(t("machinery.planoDePreventivaAlterado", "Plano de preventiva alterado.")),
   });
   const excluirPlano = useMutation({
     /** @param {string} id */
     mutationFn: (id) => excluirPlanoDoBem(id),
-    onSuccess: comAviso("Plano de preventiva excluído."),
+    onSuccess: comAviso(t("machinery.planoDePreventivaExcluido", "Plano de preventiva excluído.")),
   });
 
   return {

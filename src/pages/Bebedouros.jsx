@@ -20,14 +20,16 @@ import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionServ
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 const COLUNAS = [
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 180 },
-  { id: "pastos", label: "Pastos atendidos", default: true, sortable: true, width: 220 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 120 },
-  { id: "origem_agua", label: "Origem da água", default: true, sortable: true, width: 140 },
-  { id: "capacidade", label: "Capacidade", default: true, sortable: true, align: "right", width: 120 },
-  { id: "status", label: "Status", default: true, sortable: true, align: "center", width: 110 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 180 },
+  { id: "pastos", get label() { return t("livestock.pastosAtendidos", "Pastos atendidos"); }, default: true, sortable: true, width: 220 },
+  { id: "tipo", get label() { return t("livestock.tipo", "Tipo"); }, default: true, sortable: true, width: 120 },
+  { id: "origem_agua", get label() { return t("livestock.origemDaAgua", "Origem da água"); }, default: true, sortable: true, width: 140 },
+  { id: "capacidade", get label() { return t("livestock.capacidade", "Capacidade"); }, default: true, sortable: true, align: "right", width: 120 },
+  { id: "status", get label() { return t("livestock.status", "Status"); }, default: true, sortable: true, align: "center", width: 110 },
 ];
 
 export default function Bebedouros() {
@@ -158,8 +160,8 @@ export default function Bebedouros() {
   const getFieldValue = (item, colId) => {
     if (colId === "nome") return item.nome || "";
     if (colId === "pastos") return getPastosAtendidos(item);
-    if (colId === "tipo") return item.tipo || "";
-    if (colId === "origem_agua") return item.origem_agua || "";
+    if (colId === "tipo") return mostrarGravado(item.tipo) || "";
+    if (colId === "origem_agua") return mostrarGravado(item.origem_agua) || "";
     if (colId === "capacidade") return item.capacidade_litros ? String(item.capacidade_litros) : "";
     if (colId === "status") {
       const h = historicoPorBebedouro.get(item.id) || [];
@@ -173,8 +175,8 @@ export default function Bebedouros() {
   const renderCell = (item, colId) => {
     if (colId === "nome") return <span className="uppercase">{item.nome || "–"}</span>;
     if (colId === "pastos") return getPastosAtendidos(item);
-    if (colId === "tipo") return <span className="uppercase">{item.tipo || "–"}</span>;
-    if (colId === "origem_agua") return item.origem_agua || "–";
+    if (colId === "tipo") return <span className="uppercase">{mostrarGravado(item.tipo) || "–"}</span>;
+    if (colId === "origem_agua") return mostrarGravado(item.origem_agua) || "–";
     if (colId === "capacidade") {
       return item.capacidade_litros
         ? `${numeroNaTela(Number(item.capacidade_litros))} L`
@@ -191,12 +193,12 @@ export default function Bebedouros() {
 
   const mapaLink = (
     <Link to={createPageUrl("MapaCadastro")} className="tb-btn tb-btn-gray inline-flex items-center gap-1 no-underline">
-      Cadastrar no mapa
+      {t("livestock.cadastrarNoMapa", "Cadastrar no mapa")}
     </Link>
   );
   // D-PROD-491: no celular o mesmo atalho vai para o menu "⋯" do cabeçalho.
   const navigate = useNavigate();
-  const mapaNoMenu = [{ key: "cadastrar-no-mapa", label: "Cadastrar no mapa", simbolo: "map", onSelect: () => navigate(createPageUrl("MapaCadastro")) }];
+  const mapaNoMenu = [{ key: "cadastrar-no-mapa", label: t("livestock.cadastrarNoMapa", "Cadastrar no mapa"), simbolo: "map", onSelect: () => navigate(createPageUrl("MapaCadastro")) }];
 
   const recordNavRows = useMemo(() => {
     const q = chrome.appliedSearch.trim().toLowerCase();
@@ -221,7 +223,7 @@ export default function Bebedouros() {
   );
 
   return (
-    <CadastroWorkspace mode="list" title="Bebedouros" {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
+    <CadastroWorkspace mode="list" title={t("livestock.bebedouros", "Bebedouros")} {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
       <CadastroListaChrome
         {...BASE1_LISTA_INTEGRADA_VISUAL.chrome}
         recordMode={inRecord}
@@ -229,7 +231,7 @@ export default function Bebedouros() {
         recordHeader={
           inRecord && detalhe ? (
             <CadastroRecordHeader
-              title={detalhe.nome || "Bebedouro"}
+              title={detalhe.nome || t("livestock.bebedouro", "Bebedouro")}
               code={detalhe.codigo_interno || undefined}
               index={recordIndex}
               total={recordNavRows.length}
@@ -261,7 +263,7 @@ export default function Bebedouros() {
         onSearchChange={chrome.setSearchInput}
         onSearchApply={chrome.applySearch}
         searchActive={chrome.searchActive}
-        searchPlaceholder="Buscar bebedouros…"
+        searchPlaceholder={t("livestock.buscarBebedouros", "Buscar bebedouros…")}
         onClearFilters={chrome.clearFilters}
         filtersActive={chrome.filtersActive}
         viewMode={inRecord ? "record" : chrome.viewMode}
@@ -283,7 +285,7 @@ export default function Bebedouros() {
                 getFieldValue={getFieldValue}
                 renderCell={renderCell}
                 defaultSortKey="nome"
-                emptyText="Nenhum bebedouro encontrado"
+                emptyText={t("livestock.nenhumBebedouroEncontrado", "Nenhum bebedouro encontrado")}
                 onOpen={(item) => openRecord(item)}
                 searchQuery={chrome.appliedSearch}
                 resetFiltersKey={chrome.resetFiltersKey}

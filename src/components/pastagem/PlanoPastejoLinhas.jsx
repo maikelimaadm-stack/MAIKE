@@ -2,23 +2,24 @@ import React from "react";
 import { formatarDia } from "@/lib/diaCivil";
 import { ROTULO_SITUACAO_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 import { DIAS_MEDICAO_PLANO, DIAS_PASTEJO_MAXIMO } from "@/domain/pastagem/planejamentoPastejo";
-import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, textoDaEstimativa } from "@/domain/pastagem/capacidadeDoPasto";
+import { EFICIENCIA_PASTEJO, textoDaEstimativa, textoSemCapacidade } from "@/domain/pastagem/capacidadeDoPasto";
 import { Linha } from "@/components/mapa/detalhes-lote/blocos";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 const fmtInt = (/** @type {number} */ v) => numeroNaTela(Number(v), { maximumFractionDigits: 0 });
 const fmtDec = (/** @type {number} */ v, casas = 1) =>
   numeroNaTela(Number(v), { minimumFractionDigits: casas, maximumFractionDigits: casas });
-const diasTexto = (/** @type {number} */ n) => `${n} ${n === 1 ? "dia" : "dias"}`;
-const ORIGEM_PARAMETRO = Object.freeze({ PASTO: "do pasto", CULTURA: "da cultura" });
+const diasTexto = (/** @type {number} */ n) => t("livestock.dias2", { one: "{{count}} dia", other: "{{count}} dias" }, { count: n });
+const ORIGEM_PARAMETRO = Object.freeze({ get PASTO() { return t("livestock.doPasto3", "do pasto"); }, get CULTURA() { return t("livestock.daCultura", "da cultura"); } });
 
 /** O que falta para calcular os dias de pastejo, em uma frase. */
 export const ROTULO_PENDENCIA_PLANO = Object.freeze({
-  SEM_AREA: "Informe a área do pasto (ha) para calcular os dias de pastejo.",
-  SEM_MEDICAO: `Meça o pasto pela régua (medição de até ${DIAS_MEDICAO_PLANO} dias) para calcular os dias de pastejo.`,
-  SEM_SAIDA: "Informe a altura de saída do pasto ou da cultura para calcular a sobra alvo.",
-  SEM_GADO: "Pasto sem gado agora.",
-  SEM_UA: "Os lotes do pasto não têm peso: sem como calcular a UA (1 UA = 450 kg).",
+  get SEM_AREA() { return t("livestock.informeAAreaDoPastoHaPara", "Informe a área do pasto (ha) para calcular os dias de pastejo."); },
+  get SEM_MEDICAO() { return t("livestock.mecaOPastoPelaReguaMedicaoDe", "Meça o pasto pela régua (medição de até {{dias}} dias) para calcular os dias de pastejo.", { dias: DIAS_MEDICAO_PLANO }); },
+  get SEM_SAIDA() { return t("livestock.informeAAlturaDeSaidaDoPasto", "Informe a altura de saída do pasto ou da cultura para calcular a sobra alvo."); },
+  get SEM_GADO() { return t("livestock.pastoSemGadoAgora", "Pasto sem gado agora."); },
+  get SEM_UA() { return t("livestock.osLotesDoPastoNaoTemPeso", "Os lotes do pasto não têm peso: sem como calcular a UA (1 UA = 450 kg)."); },
 });
 
 /** De onde vem a densidade da régua. @param {any} densidade */
@@ -26,18 +27,18 @@ export const textoOrigemDensidade = (densidade) => {
   if (!densidade) return "";
   if (densidade.origem === "CALIBRADA") {
     const n = densidade.amostras;
-    const amostras = `${n} ${n === 1 ? "amostra" : "amostras"} de corte da fazenda`;
+    const amostras = t("livestock.amostrasDeCorteDaFazenda", { one: "{{count}} amostra de corte da fazenda", other: "{{count}} amostras de corte da fazenda" }, { count: n });
     // D-PROD-470 / D-PROD-490: a calibração é da época (capim seco ou capim verde, pela situação marcada); sem amostra
     // da época, a da outra, com o aviso.
     if (densidade.fora_da_epoca) {
-      const outra = densidade.epoca === "SECA" ? "com o capim verde" : "com o capim seco";
-      const desta = densidade.epoca === "SECA" ? "com o capim seco" : "com o capim verde";
-      return `ajustada com ${amostras} ${outra}: corte 1 amostra ${desta}`;
+      return densidade.epoca === "SECA"
+        ? t("livestock.ajustadaComComOCapimVerdeCorte", "ajustada com {{amostras}} com o capim verde: corte 1 amostra com o capim seco", { amostras })
+        : t("livestock.ajustadaComComOCapimSecoCorte", "ajustada com {{amostras}} com o capim seco: corte 1 amostra com o capim verde", { amostras });
     }
-    if (densidade.epoca) return `ajustada com ${amostras} ${densidade.epoca === "SECA" ? "com o capim seco" : "com o capim verde"}`;
-    return `ajustada com ${amostras}`;
+    if (densidade.epoca) return densidade.epoca === "SECA" ? t("livestock.ajustadaComComOCapimSeco", "ajustada com {{amostras}} com o capim seco", { amostras }) : t("livestock.ajustadaComComOCapimVerde", "ajustada com {{amostras}} com o capim verde", { amostras });
+    return t("livestock.ajustadaCom", "ajustada com {{amostras}}", { amostras });
   }
-  return densidade.origem === "CULTURA" ? "da cultura" : "sugestão pela espécie";
+  return densidade.origem === "CULTURA" ? t("livestock.daCultura", "da cultura") : t("livestock.sugestaoPelaEspecie", "sugestão pela espécie");
 };
 
 /**
@@ -48,20 +49,20 @@ export const textoOrigemCrescimento = (crescimento) => {
   if (!crescimento) return "";
   // D-PROD-470: o do pasto: o número do cadastro para a situação × o rendimento medido nele.
   if (crescimento.origem === "PASTO") {
-    return `deste pasto: rende ${fmtInt(crescimento.rendimento * 100)}% dos ${fmtInt(crescimento.partida)} do cadastro da cultura`;
+    return t("livestock.destePastoRendeDosDoCadastroDa", "deste pasto: rende {{rendimento}}% dos {{partida}} do cadastro da cultura", { rendimento: fmtInt(crescimento.rendimento * 100), partida: fmtInt(crescimento.partida) });
   }
   if (crescimento.origem === "MEDIDO") {
     const d = crescimento.dias_medidos;
-    const medido = `medido na fazenda: ${fmtInt(crescimento.da_fazenda)} kg em ${d} ${d === 1 ? "dia" : "dias"} de medições`;
-    return crescimento.partida === null || crescimento.partida === undefined ? medido : `${medido}, junto com o ${fmtInt(crescimento.partida)} do cadastro da cultura`;
+    const medido = t("livestock.medidoNaFazendaKgEmDiasDe", { one: "medido na fazenda: {{kg}} kg em {{count}} dia de medições", other: "medido na fazenda: {{kg}} kg em {{count}} dias de medições" }, { count: d, kg: fmtInt(crescimento.da_fazenda) });
+    return crescimento.partida === null || crescimento.partida === undefined ? medido : t("livestock.juntoComODoCadastroDaCultura", "{{medido}}, junto com o {{partida}} do cadastro da cultura", { medido, partida: fmtInt(crescimento.partida) });
   }
-  return "do cadastro da cultura (ainda sem medições seguidas para ajustar)";
+  return t("livestock.doCadastroDaCulturaAindaSemMedicoes", "do cadastro da cultura (ainda sem medições seguidas para ajustar)");
 };
 
 /** D-PROD-490: "capim verde" / "capim mais ou menos" / "capim seco"; "" sem situação. @param {unknown} situacao */
 const textoDoCapim = (situacao) => {
   const rotulo = ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)];
-  return rotulo ? `capim ${rotulo.toLowerCase()}` : "";
+  return rotulo ? t("livestock.capim", "capim {{situacao}}", { situacao: rotulo.toLowerCase() }) : "";
 };
 
 /**
@@ -73,28 +74,28 @@ export const textoCapacidade = (plano) => {
   const cap = plano?.capacidade;
   if (!cap) return "";
   const partes = [];
-  const conta = `${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`;
+  const conta = t("livestock.kgMsHaDiaDeAproveitamento10", "{{crescimentoKgHaDia}} kg MS/ha/dia × {{EFICIENCIA_PASTEJO}}% de aproveitamento ÷ 10 kg por UA", { crescimentoKgHaDia: fmtDec(cap.crescimentoKgHaDia), EFICIENCIA_PASTEJO: Math.round(EFICIENCIA_PASTEJO * 100) });
   const capim = textoDoCapim(cap.situacao);
   if (cap.origem === "MEDIDO") {
     const n = cap.pares;
-    const pares = `${n} ${n === 1 ? "par" : "pares"} de medições em ${diasTexto(cap.dias)}`;
+    const pares = t("livestock.paresDeMedicoesEm", { one: "{{count}} par de medições em {{dias}}", other: "{{count}} pares de medições em {{dias}}" }, { count: n, dias: diasTexto(cap.dias) });
     // D-PROD-470 / D-PROD-490: o rendimento do pasto (medido × esperado nos mesmos dias) e o crescimento de hoje. Sem
     // situação marcada ou sem o número no cadastro, o que o pasto cresceu.
     partes.push(
       cap.rendimento !== null && cap.rendimento !== undefined
-        ? `medida: rende ${fmtInt(cap.rendimento * 100)}% do esperado para o capim (cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia onde o esperado era ${fmtDec(cap.esperadoKgHaDia ?? 0)}, ${pares})`
-        : `medida: o capim cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia neste pasto (${pares})`,
-      capim ? `com o ${capim}: ${conta}` : conta,
+        ? t("livestock.medidaRendeDoEsperadoParaOCapim", "medida: rende {{rendimento}}% do esperado para o capim (cresceu {{medido}} kg/dia onde o esperado era {{esperado}}, {{pares}})", { rendimento: fmtInt(cap.rendimento * 100), medido: fmtDec(cap.medidoKgHaDia ?? 0), esperado: fmtDec(cap.esperadoKgHaDia ?? 0), pares })
+        : t("livestock.medidaOCapimCresceuKgDiaNeste", "medida: o capim cresceu {{medido}} kg/dia neste pasto ({{pares}})", { medido: fmtDec(cap.medidoKgHaDia ?? 0), pares }),
+      capim ? t("livestock.comO", "com o {{capim}}: {{conta}}", { capim, conta }) : conta,
     );
   } else if (cap.origem === "ESTIMADA") {
     // D-PROD-475 / D-PROD-490: sem o crescimento medido no pasto, o número do cadastro da cultura para a situação.
-    partes.push(`${textoDaEstimativa(cap.estimativa)}, ainda sem o crescimento medido neste pasto`, conta);
+    partes.push(t("livestock.aindaSemOCrescimentoMedidoNestePasto", "{{estimativa}}, ainda sem o crescimento medido neste pasto", { estimativa: textoDaEstimativa(cap.estimativa) }), conta);
   } else {
-    partes.push("cadastrada no pasto (ainda sem crescimento medido nele)");
+    partes.push(t("livestock.cadastradaNoPastoAindaSemCrescimentoMedido", "cadastrada no pasto (ainda sem crescimento medido nele)"));
   }
-  partes.push(`${fmtDec(cap.ua)} UA no pasto`);
-  if (plano.pctCapacidade !== null && plano.pctCapacidade !== undefined) partes.push(`${fmtInt(plano.pctCapacidade)}% ocupada`);
-  if (cap.origem === "MEDIDO" && cap.digitada !== null) partes.push(`cadastrada: ${fmtDec(cap.digitada)} UA`);
+  partes.push(t("livestock.uaNoPasto", "{{ua}} UA no pasto", { ua: fmtDec(cap.ua) }));
+  if (plano.pctCapacidade !== null && plano.pctCapacidade !== undefined) partes.push(t("livestock.ocupada", "{{pct}}% ocupada", { pct: fmtInt(plano.pctCapacidade) }));
+  if (cap.origem === "MEDIDO" && cap.digitada !== null) partes.push(t("livestock.cadastradaUa", "cadastrada: {{ua}} UA", { ua: fmtDec(cap.digitada) }));
   return partes.join(" · ");
 };
 
@@ -102,12 +103,12 @@ export const textoCapacidade = (plano) => {
 const valorCapacidade = (cap) => (cap.uaHa !== null && cap.uaHa !== undefined ? `${fmtDec(cap.uaHa, 2)} UA/ha` : `${fmtDec(cap.ua)} UA`);
 
 /** D-PROD-490: a capacidade em cada situação do capim. */
-const ROTULO_CAPACIDADE_SITUACAO = Object.freeze({ AGUAS: "Com o capim verde", TRANSICAO: "Com o capim mais ou menos", SECA: "Com o capim seco" });
+const ROTULO_CAPACIDADE_SITUACAO = Object.freeze({ get AGUAS() { return t("livestock.comOCapimVerde", "Com o capim verde"); }, get TRANSICAO() { return t("livestock.comOCapimMaisOuMenos", "Com o capim mais ou menos"); }, get SECA() { return t("livestock.comOCapimSeco", "Com o capim seco"); } });
 
 /** "12 dias" / "300+ dias"; null sem cálculo. @param {any} plano */
 export const textoDiasPastejo = (plano) => {
   if (!plano?.dias) return null;
-  return plano.dias.limitado ? `${DIAS_PASTEJO_MAXIMO}+ dias` : diasTexto(plano.dias.dias);
+  return plano.dias.limitado ? t("livestock.dias", "{{DIAS_PASTEJO_MAXIMO}}+ dias", { DIAS_PASTEJO_MAXIMO }) : diasTexto(plano.dias.dias);
 };
 
 /** Saída prevista (dd/mm/aaaa), ou null. @param {any} plano */
@@ -132,33 +133,33 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.massaHoje !== null && plano.massaMedida ? (
         <Linha
           data-testid="plano-massa-hoje"
-          rotulo="Massa de forragem hoje"
+          rotulo={t("livestock.massaDeForragemHoje", "Massa de forragem hoje")}
           sub={
             plano.diaMedicao === hoje
-              ? `medida hoje (${plano.massaMedida.origem === "AMOSTRA" ? "amostra de corte" : "régua"})`
-              : `medida em ${formatarDia(plano.diaMedicao)} (${plano.massaMedida.origem === "AMOSTRA" ? "amostra de corte" : "régua"}) e projetada até hoje${plano.gadoDiaADia ? " com o gado de cada dia" : ""}`
+              ? (plano.massaMedida.origem === "AMOSTRA" ? t("livestock.medidaHojeAmostraDeCorte", "medida hoje (amostra de corte)") : t("livestock.medidaHojeRegua", "medida hoje (régua)"))
+              : t("livestock.medidaEmEProjetadaAteHoje", "medida em {{diaMedicao}} ({{valor}}) e projetada até hoje{{valor2}}", { diaMedicao: formatarDia(plano.diaMedicao), valor: plano.massaMedida.origem === "AMOSTRA" ? t("livestock.amostraDeCorte", "amostra de corte") : t("livestock.regua2", "régua"), valor2: plano.gadoDiaADia ? t("livestock.comOGadoDeCadaDia", " com o gado de cada dia") : "" })
           }
           valor={`${fmtInt(plano.massaHoje)} kg MS/ha`}
         />
       ) : null}
       <Linha
         data-testid="plano-densidade"
-        rotulo="Régua → massa"
+        rotulo={t("livestock.reguaMassa", "Régua → massa")}
         sub={textoOrigemDensidade(plano.densidade)}
-        valor={`${fmtDec(plano.densidade.kg_ms_por_cm)} kg MS/ha por cm`}
+        valor={t("livestock.kgMsHaPorCm", "{{n}} kg MS/ha por cm", { n: fmtDec(plano.densidade.kg_ms_por_cm) })}
       />
       {plano.sobra ? (
         <Linha
           data-testid="plano-sobra"
-          rotulo="Sobra alvo"
-          sub={`saída ${fmtDec(plano.sobra.altura_cm)} cm (${ORIGEM_PARAMETRO[/** @type {"PASTO"|"CULTURA"} */ (plano.sobra.origem)] ?? ""})`}
+          rotulo={t("livestock.sobraAlvo", "Sobra alvo")}
+          sub={t("livestock.saidaCm", "saída {{altura_cm}} cm ({{ORIGEM_PARAMETRO}})", { altura_cm: fmtDec(plano.sobra.altura_cm), ORIGEM_PARAMETRO: ORIGEM_PARAMETRO[/** @type {"PASTO"|"CULTURA"} */ (plano.sobra.origem)] ?? "" })}
           valor={`${fmtInt(plano.sobra.kg_ms_ha)} kg MS/ha`}
         />
       ) : null}
       {plano.crescimento ? (
         <Linha
           data-testid="plano-crescimento"
-          rotulo={capimHoje ? `Crescimento esperado (${capimHoje})` : "Crescimento esperado"}
+          rotulo={capimHoje ? t("livestock.crescimentoEsperado2", "Crescimento esperado ({{capimHoje}})", { capimHoje }) : t("livestock.crescimentoEsperado", "Crescimento esperado")}
           sub={textoOrigemCrescimento(plano.crescimento)}
           valor={`${fmtInt(plano.crescimento.kg_ms_ha_dia)} kg MS/ha/dia`}
         />
@@ -166,16 +167,16 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.capacidade ? (
         <Linha
           data-testid="plano-capacidade"
-          rotulo={plano.capacidade.origem === "ESTIMADA" ? "Capacidade estimada" : "Capacidade do pasto"}
+          rotulo={plano.capacidade.origem === "ESTIMADA" ? t("livestock.capacidadeEstimada", "Capacidade estimada") : t("livestock.capacidadeDoPasto", "Capacidade do pasto")}
           sub={textoCapacidade(plano)}
           valor={valorCapacidade(plano.capacidade)}
         />
       ) : plano.pasto ? (
-        <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={plano.faltaCapacidade?.texto || TEXTO_SEM_CAPACIDADE} valor="—" />
+        <Linha data-testid="plano-capacidade" rotulo={t("livestock.capacidadeDoPasto", "Capacidade do pasto")} sub={plano.faltaCapacidade?.texto || textoSemCapacidade()} valor="—" />
       ) : null}
       {/* D-PROD-475: com a estimada, o que medir para ajustar ao pasto (a próxima entrada do gado). */}
       {plano.capacidade?.origem === "ESTIMADA" && plano.faltaCapacidade?.texto ? (
-        <Linha data-testid="plano-ajustar" rotulo="Ajustar ao seu pasto" sub={plano.faltaCapacidade.texto} />
+        <Linha data-testid="plano-ajustar" rotulo={t("livestock.ajustarAoSeuPasto", "Ajustar ao seu pasto")} sub={plano.faltaCapacidade.texto} />
       ) : null}
       {/* D-PROD-490: quantos UA cabem em cada situação do capim (o número do cadastro × o rendimento do pasto). */}
       {(plano.capacidade?.situacoes ?? []).map((/** @type {any} */ e) => (
@@ -183,26 +184,26 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
           key={e.situacao}
           data-testid={`plano-situacao-${e.situacao}`}
           rotulo={ROTULO_CAPACIDADE_SITUACAO[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (e.situacao)]}
-          sub={`${fmtDec(e.uaHa, 2)} UA/ha${e.situacao === plano.capacidade?.situacao ? " · a de hoje" : ""}`}
+          sub={`${t("livestock.nUaHa", "{{n}} UA/ha", { n: fmtDec(e.uaHa, 2) })}${e.situacao === plano.capacidade?.situacao ? ` · ${t("livestock.aDeHoje", "a de hoje")}` : ""}`}
           valor={`${fmtDec(e.ua)} UA`}
         />
       ))}
       {plano.ua !== null && plano.uaHa !== null ? (
         <Linha
           data-testid="plano-lotacao"
-          rotulo="Lotação"
-          sub={`${fmtDec(plano.ua)} UA · comem ${fmtInt(plano.consumoKgHaDia ?? 0)} kg MS/ha/dia`}
+          rotulo={t("livestock.lotacao", "Lotação")}
+          sub={t("livestock.uaComemKgMsHaDia", "{{ua}} UA · comem {{consumoKgHaDia}} kg MS/ha/dia", { ua: fmtDec(plano.ua), consumoKgHaDia: fmtInt(plano.consumoKgHaDia ?? 0) })}
           valor={`${fmtDec(plano.uaHa, 2)} UA/ha`}
         />
       ) : null}
       {plano.dias ? (
         <Linha
           data-testid="plano-dias"
-          rotulo="Dias de pastejo (restam)"
+          rotulo={t("livestock.diasDePastejoRestam", "Dias de pastejo (restam)")}
           sub={
             plano.dias.limitado
-              ? "o pasto cresce mais do que o gado come"
-              : `saída prevista ${textoSaidaPrevista(plano)}${capimHoje ? ` · conta o crescimento do ${capimHoje}` : ""}`
+              ? t("livestock.oPastoCresceMaisDoQueO", "o pasto cresce mais do que o gado come")
+              : (capimHoje ? t("livestock.saidaPrevistaContaOCrescimentoDo", "saída prevista {{plano}} · conta o crescimento do {{capimHoje}}", { plano: textoSaidaPrevista(plano), capimHoje }) : t("livestock.saidaPrevista2", "saída prevista {{plano}}", { plano: textoSaidaPrevista(plano) }))
           }
           valor={textoDiasPastejo(plano)}
         />
@@ -210,12 +211,12 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.pendencia === "SEM_GADO" && plano.disponivelKg !== null ? (
         <Linha
           data-testid="plano-disponivel"
-          rotulo="Forragem disponível"
-          sub={`${fmtInt(plano.disponivelKgHa ?? 0)} kg MS/ha acima da sobra · ${fmtInt(plano.diariasUa ?? 0)} diárias de UA`}
+          rotulo={t("livestock.forragemDisponivel", "Forragem disponível")}
+          sub={t("livestock.kgMsHaAcimaDaSobraDiarias", "{{disponivelKgHa}} kg MS/ha acima da sobra · {{diariasUa}} diárias de UA", { disponivelKgHa: fmtInt(plano.disponivelKgHa ?? 0), diariasUa: fmtInt(plano.diariasUa ?? 0) })}
           valor={`${fmtInt(plano.disponivelKg)} kg MS`}
         />
       ) : null}
-      {pendenciaTexto ? <Linha data-testid="plano-pendencia" rotulo="Dias de pastejo (restam)" sub={pendenciaTexto} /> : null}
+      {pendenciaTexto ? <Linha data-testid="plano-pendencia" rotulo={t("livestock.diasDePastejoRestam", "Dias de pastejo (restam)")} sub={pendenciaTexto} /> : null}
     </div>
   );
 }

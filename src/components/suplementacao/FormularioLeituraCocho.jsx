@@ -23,8 +23,9 @@ import {
   validarLeitura,
 } from "@/domain/suplementacao/leituraComoAjuste";
 import { diaEMesNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
-const OPCOES_COCHO_PRECISA = COCHO_PRECISA.map((v) => ({ value: v, label: ROTULO_COCHO_PRECISA[v] }));
+const OPCOES_COCHO_PRECISA = COCHO_PRECISA.map((v) => ({ value: v, get label() { return ROTULO_COCHO_PRECISA[v]; } }));
 
 /** @param {unknown} v */
 const diaDe = (v) => String(v ?? "").slice(0, 10);
@@ -181,7 +182,7 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
     if (!recusa.ok) {
       const { campo, mensagem } = /** @type {{ campo: string, mensagem: string }} */ (recusa);
       setErroCampo(campo);
-      notifyWarning("Atenção", mensagem);
+      notifyWarning(t("common.atencao", "Atenção"), mensagem);
       return;
     }
     setSalvando(true);
@@ -201,7 +202,7 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
       };
       // D-PROD-296: pelo motor de sincronização — sem internet fica no aparelho
       // ("aguardando envio") e sobe sozinha depois, sem duplicar.
-      const { leitura, aguardandoEnvio } = await registrarLeituraCocho(corpo, { rotulo: `Leitura · ${ponto.nome_ponto ?? "cocho"}` });
+      const { leitura, aguardandoEnvio } = await registrarLeituraCocho(corpo, { rotulo: t("livestock.leitura3", "Leitura · {{nome_ponto}}", { nome_ponto: ponto.nome_ponto ?? t("livestock.cocho2", "cocho") }) });
       /** @type {Record<string, any>} */
       const registro = { ...corpo, ...(leitura || {}) };
       await updateMapaCachedData("leiturasCocho", ponto.empresa_id, (itens) => [registro, ...(itens || []).filter((i) => i.id !== registro.id)]);
@@ -213,10 +214,10 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
           window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: ["eventosSuplementacao", "suplementacaoLote"] } }));
         }
       }
-      notifySuccess("Leitura registrada");
+      notifySuccess(t("livestock.leituraRegistrada", "Leitura registrada"));
       onSaved?.(registro);
     } catch (erro) {
-      notifyError("Erro ao registrar a leitura", getApiErrorMessage(erro));
+      notifyError(t("livestock.erroAoRegistrarALeitura", "Erro ao registrar a leitura"), getApiErrorMessage(erro));
     } finally {
       setSalvando(false);
     }
@@ -228,7 +229,7 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
     <LancLoteForm onSubmit={enviar} data-testid="form-leitura-cocho">
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos. */}
       <Cartao testId="leitura-cartao-sobra">
-      <LancField label="Data da Leitura" required error={erroCampo === "data_leitura"}>
+      <LancField label={t("livestock.dataDaLeitura", "Data da Leitura")} required error={erroCampo === "data_leitura"}>
         <B1DatePicker
           value={form.data_leitura}
           max={hoje || undefined}
@@ -238,11 +239,11 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
         />
       </LancField>
       <div className="flex min-w-0 flex-col gap-1">
-        <LancField label="Como está a sobra (kg)" required error={erroCampo === "sobra_estimada_kg"}>
+        <LancField label={t("livestock.comoEstaASobraKg", "Como está a sobra (kg)")} required error={erroCampo === "sobra_estimada_kg"}>
           <Input
             type="text"
             inputMode="decimal"
-            aria-label="Como está a sobra (kg)"
+            aria-label={t("livestock.comoEstaASobraKg", "Como está a sobra (kg)")}
             value={form.sobra}
             onChange={(e) => muda("sobra")(e.target.value)}
             className={LL_CTL}
@@ -251,18 +252,18 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
           />
         </LancField>
         {esperado.esperadoKg !== null ? (
-          <Nota data-testid="leitura-esperado">esperado ~{kg1(esperado.esperadoKg)} kg</Nota>
+          <Nota data-testid="leitura-esperado">{tn("livestock.esperadoKg", "esperado ~{{esperadoKg}} kg", { esperadoKg: kg1(esperado.esperadoKg) })}</Nota>
         ) : null}
       </div>
       {avaliacao.daParaDias !== null && avaliacao.volteAte ? (
         <Nota data-testid="leitura-da-para">
-          Dá para {avaliacao.daParaDias} {avaliacao.daParaDias === 1 ? "dia" : "dias"} · volte até {diaMes(avaliacao.volteAte)}
+          {tn("livestock.daParaDiasVolteAte", { one: "Dá para {{count}} dia · volte até {{volteAte}}", other: "Dá para {{count}} dias · volte até {{volteAte}}" }, { count: avaliacao.daParaDias, volteAte: diaMes(avaliacao.volteAte) })}
         </Nota>
       ) : null}
       {avaliacao.motivoObrigatorio ? (
-        <LancField label="Motivo da diferença" required error={erroCampo === "motivo_desvio"}>
+        <LancField label={t("livestock.motivoDaDiferenca", "Motivo da diferença")} required error={erroCampo === "motivo_desvio"}>
           <B1Select value={motivo} onChange={(e) => muda("motivo")(e.target.value)} className={LL_CTL} data-testid="leitura-motivo">
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {avaliacao.motivos.map((m) => (
               <option key={m} value={m}>{ROTULO_MOTIVO[m] ?? m}</option>
             ))}
@@ -271,10 +272,10 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
       ) : null}
       </Cartao>
       <Cartao>
-        <LancLoteSegmento rotulo="O cocho precisa de" name="cocho_precisa" opcoes={OPCOES_COCHO_PRECISA} valor={form.cocho_precisa} onChange={muda("cocho_precisa")} />
+        <LancLoteSegmento rotulo={t("livestock.oCochoPrecisaDe", "O cocho precisa de")} name="cocho_precisa" opcoes={OPCOES_COCHO_PRECISA} valor={form.cocho_precisa} onChange={muda("cocho_precisa")} />
       </Cartao>
       <Cartao>
-      <LancField label="Observação">
+      <LancField label={t("livestock.observacao", "Observação")}>
         <textarea
           value={form.observacoes}
           maxLength={2000}
@@ -283,9 +284,9 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
           className="w-full resize-y bg-transparent px-2 py-1 text-xs outline-none"
         />
       </LancField>
-      <Nota>A leitura não mexe no estoque: só registra o que se viu no cocho.</Nota>
+      <Nota>{t("livestock.aLeituraNaoMexeNoEstoqueSo", "A leitura não mexe no estoque: só registra o que se viu no cocho.")}</Nota>
       </Cartao>
-      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={salvando} textoAcao="Registrar Leitura" textoEnviando="Salvando..." enviando={salvando} />
+      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={salvando} textoAcao={t("livestock.registrarLeitura", "Registrar Leitura")} textoEnviando={t("livestock.salvando", "Salvando...")} enviando={salvando} />
     </LancLoteForm>
   );
 }

@@ -25,41 +25,46 @@ import {
   ROTULO_STATUS,
   ROTULO_STATUS_TITULO,
 } from "@/services/operacaoFinanceiraService";
+import { t, tn } from "@/lib/i18n";
 
 const temValor = (/** @type {unknown} */ v) => /[1-9]/.test(String(v ?? ""));
 
 const ACOES_HISTORICO = /** @type {Record<string, string>} */ ({
-  "operacao_financeira.criar": "Rascunho criado",
-  "operacao_financeira.editar": "Rascunho alterado",
-  "operacao_financeira.substituir": "Rascunho alterado",
-  "operacao_financeira.confirmar": "Lançamento confirmado",
-  "operacao_financeira.cancelar": "Lançamento cancelado",
-  "operacao_financeira.descartar": "Rascunho descartado",
-  "titulo_financeiro.liquidar": "Baixa registrada",
-  "liquidacao_financeira.registrar": "Baixa registrada",
-  "liquidacao_financeira.estornar": "Baixa estornada",
+  get "operacao_financeira.criar"() { return t("finance.rascunhoCriado", "Rascunho criado"); },
+  get "operacao_financeira.editar"() { return t("finance.rascunhoAlterado", "Rascunho alterado"); },
+  get "operacao_financeira.substituir"() { return t("finance.rascunhoAlterado", "Rascunho alterado"); },
+  get "operacao_financeira.confirmar"() { return t("finance.lancamentoConfirmado", "Lançamento confirmado"); },
+  get "operacao_financeira.cancelar"() { return t("finance.lancamentoCancelado", "Lançamento cancelado"); },
+  get "operacao_financeira.descartar"() { return t("finance.rascunhoDescartado", "Rascunho descartado"); },
+  get "titulo_financeiro.liquidar"() { return t("finance.baixaRegistrada", "Baixa registrada"); },
+  get "liquidacao_financeira.registrar"() { return t("finance.baixaRegistrada", "Baixa registrada"); },
+  get "liquidacao_financeira.estornar"() { return t("finance.baixaEstornada", "Baixa estornada"); },
   // D-PROD-158
-  "operacao_financeira.retificar": "Lançamento corrigido",
-  "operacao_financeira.excluir": "Lançamento excluído",
+  get "operacao_financeira.retificar"() { return t("finance.lancamentoCorrigido", "Lançamento corrigido"); },
+  get "operacao_financeira.excluir"() { return t("livestock.lancamentoExcluido", "Lançamento excluído"); },
   // D-PROD-724 (D-PROD-673 e 674)
-  "operacao_financeira.vincular_estoque": "Ligado ao Estoque",
-  "operacao_financeira.desvincular_estoque": "Desligado do Estoque",
+  get "operacao_financeira.vincular_estoque"() { return t("finance.ligadoAoEstoque", "Ligado ao Estoque"); },
+  get "operacao_financeira.desvincular_estoque"() { return t("finance.desligadoDoEstoque", "Desligado do Estoque"); },
 });
 
-/** Rótulo do selo de situação do registro (D-PROD-158: excluído e substituído têm selo próprio). */
-export const ROTULO_SITUACAO_REGISTRO = /** @type {Record<string, string>} */ ({
-  ...ROTULO_STATUS,
-  EXCLUIDO: "Excluído",
-  SUBSTITUIDO: "Substituído",
-  VENCIDO: "Vencido",
+/**
+ * Rótulo do selo de situação do registro (D-PROD-158: excluído e substituído têm selo próprio).
+ * @type {Record<string, string>}
+ */
+export const ROTULO_SITUACAO_REGISTRO = /** @type {any} */ ({
+  // O protótipo mantém os rótulos lidos na hora, no idioma da tela.
+  __proto__: ROTULO_STATUS,
+  get EXCLUIDO() { return t("finance.excluido", "Excluído"); },
+  get SUBSTITUIDO() { return t("finance.substituido", "Substituído"); },
+  get VENCIDO() { return t("common.vencido", "Vencido"); },
 });
 
 /** Tipo/modo de um evento de revisão. @param {any} e @param {boolean} [semEstoque] o lançamento é ligado ao Estoque ou só financeiro */
 const rotuloDoEvento = (e, semEstoque = false) => {
-  if (e?.tipo === "EXCLUSAO") return "Exclusão";
-  if (e?.modo === "SUBSTITUICAO") return semEstoque ? "Correção com substituição (estoque mantido)" : "Correção com substituição (estoque refeito)";
-  if (e?.modo === "NO_LUGAR") return "Correção no lugar (estoque mantido)";
-  return "Correção";
+  if (e?.tipo === "EXCLUSAO") return t("finance.exclusao", "Exclusão");
+  if (e?.modo === "SUBSTITUICAO") return semEstoque ? t("finance.correcaoComSubstituicaoEstoqueMantido", "Correção com substituição (estoque mantido)") : t("finance.correcaoComSubstituicaoEstoqueRefeito", "Correção com substituição (estoque refeito)");
+  if (e?.modo === "NO_LUGAR") return t("finance.correcaoNoLugarEstoqueMantido", "Correção no lugar (estoque mantido)");
+  return t("finance.correcao", "Correção");
 };
 
 const COR_STATUS = /** @type {Record<string, string>} */ ({
@@ -176,7 +181,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
   const comMercadoria = efeito !== null;
   const mexeu = mexeuNoEstoque(d);
   const ligado = documentoLigado(d);
-  const desfeito = mexeu ? "Os títulos foram cancelados e os efeitos no estoque, desfeitos." : "Os títulos foram cancelados. O estoque não mudou.";
+  const desfeito = mexeu ? t("finance.osTitulosForamCanceladosEOsEfeitos", "Os títulos foram cancelados e os efeitos no estoque, desfeitos.") : t("finance.osTitulosForamCanceladosOEstoqueNao", "Os títulos foram cancelados. O estoque não mudou.");
   const venda = d.resultado_venda && typeof d.resultado_venda === "object" ? d.resultado_venda : null;
   const eventos = Array.isArray(d.eventos) ? d.eventos.slice(0, 50) : [];
   const exclusao = d.exclusao && typeof d.exclusao === "object" ? d.exclusao : null;
@@ -191,7 +196,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
     ) : null;
 
   return (
-    <CadastroFormShell embedded title="Consulta do lançamento">
+    <CadastroFormShell embedded title={t("finance.consultaDoLancamento", "Consulta do lançamento")}>
       <div className="mg-b1-record-form" data-testid="consulta-lancamento">
         <div className="b1 mg-b1-form-grid w-full min-h-0">
           <div className="col-span-12 flex flex-wrap items-center gap-2">
@@ -209,9 +214,9 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                     onClick={onExcluir}
                     disabled={ocupado}
                     data-testid="botao-excluir-lancamento"
-                    title="Lançado por engano: cancela os títulos, desfaz o que ele fez no estoque e tira o lançamento da lista operacional (fica no filtro Excluídos)"
+                    title={t("finance.lancadoPorEnganoCancelaOsTitulosDesfaz", "Lançado por engano: cancela os títulos, desfaz o que ele fez no estoque e tira o lançamento da lista operacional (fica no filtro Excluídos)")}
                   >
-                    <Trash2 size={16} aria-hidden /> Excluir lançamento
+                    <Trash2 size={16} aria-hidden /> {t("finance.excluirLancamento", "Excluir lançamento")}
                   </button>
                 ) : null}
                 {acoes.cancelar ? (
@@ -221,9 +226,9 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                     onClick={onCancelar}
                     disabled={ocupado}
                     data-testid="botao-cancelar-lancamento"
-                    title={algumaBaixaAtiva ? "Há baixas registradas: estorne-as antes de cancelar" : undefined}
+                    title={algumaBaixaAtiva ? t("finance.haBaixasRegistradasEstorneAsAntesDe", "Há baixas registradas: estorne-as antes de cancelar") : undefined}
                   >
-                    <Ban size={16} aria-hidden /> Cancelar lançamento
+                    <Ban size={16} aria-hidden /> {t("finance.cancelarLancamento", "Cancelar lançamento")}
                   </button>
                 ) : null}
               </div>
@@ -233,11 +238,11 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             <div className="col-span-12 min-w-0">
               <AvisoGestao testId="aviso-excluido">
                 <p className="break-words">
-                  Excluído em {formatarInstante(exclusao?.em ?? d.excluido_em, locale, fuso)} por {quem(exclusao?.por ?? d.cancelado_por)}. Motivo:{" "}
+                  {tn("finance.excluidoEmPorMotivo", "Excluído em {{em}} por {{por}}. Motivo:{{valor}}", { em: formatarInstante(exclusao?.em ?? d.excluido_em, locale, fuso), por: quem(exclusao?.por ?? d.cancelado_por), valor: " " })}
                   {exclusao?.motivo || d.motivo_cancelamento || "—"}.
                 </p>
                 <p className="mt-1 break-words">
-                  Lançamento lançado por engano. {desfeito} Ele não aparece na lista operacional — só no filtro “Excluídos”.
+                  {tn("finance.lancamentoLancadoPorEnganoEleNaoAparece", "Lançamento lançado por engano. {{desfeito}} Ele não aparece na lista operacional — só no filtro “Excluídos”.", { desfeito })}
                 </p>
               </AvisoGestao>
             </div>
@@ -245,16 +250,16 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             <div className="col-span-12 min-w-0">
               <AvisoGestao testId="aviso-substituido">
                 <p className="break-words">
-                  Versão anterior, substituída por correção em {formatarInstante(d.retificado_em, locale, fuso)}
-                  {substituidoPor?.numero != null ? `: o lançamento atual é o nº ${substituidoPor.numero}` : ""}. {desfeito}
+                  {tn("finance.versaoAnteriorSubstituidaPorCorrecaoEm", "Versão anterior, substituída por correção em {{retificado_em}}", { retificado_em: formatarInstante(d.retificado_em, locale, fuso) })}
+                  {substituidoPor?.numero != null ? t("finance.oLancamentoAtualEON", ": o lançamento atual é o nº {{numero}}", { numero: substituidoPor.numero }) : ""}. {desfeito}
                 </p>
-                {linkVersao(substituidoPor?.id, "Ver lançamento atual", "link-lancamento-atual")}
+                {linkVersao(substituidoPor?.id, t("finance.verLancamentoAtual", "Ver lançamento atual"), "link-lancamento-atual")}
               </AvisoGestao>
             </div>
           ) : d.status === "CANCELADO" ? (
             <div className="col-span-12">
               <AvisoGestao testId="aviso-cancelado">
-                Cancelado em {formatarInstante(d.cancelado_em, locale, fuso)} por {quem(d.cancelado_por)}. Motivo: {d.motivo_cancelamento || "—"}. {desfeito}
+                {tn("finance.canceladoEmPorMotivo", "Cancelado em {{cancelado_em}} por {{cancelado_por}}. Motivo: {{motivo_cancelamento}}. {{desfeito}}", { cancelado_em: formatarInstante(d.cancelado_em, locale, fuso), cancelado_por: quem(d.cancelado_por), motivo_cancelamento: d.motivo_cancelamento || "—", desfeito })}
               </AvisoGestao>
             </div>
           ) : null}
@@ -262,34 +267,34 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             <div className="col-span-12 min-w-0">
               <AvisoGestao tone="blue" testId="aviso-substitui">
                 <p className="break-words">
-                  Este lançamento é a versão {d.versao ?? "—"}, corrigida: substitui a versão anterior{substitui.numero != null ? ` (nº ${substitui.numero})` : ""}
-                  {mexeu || !comMercadoria ? ", cujos efeitos foram desfeitos." : "."}
+                  {substitui.numero != null ? tn("finance.esteLancamentoEAVersaoCorrigidaSubstitui", "Este lançamento é a versão {{versao}}, corrigida: substitui a versão anterior (nº {{numero}})", { versao: d.versao ?? "—", numero: substitui.numero }) : tn("finance.esteLancamentoEAVersaoCorrigidaSubstitui2", "Este lançamento é a versão {{versao}}, corrigida: substitui a versão anterior", { versao: d.versao ?? "—" })}
+                  {mexeu || !comMercadoria ? t("finance.cujosEfeitosForamDesfeitos", ", cujos efeitos foram desfeitos.") : "."}
                 </p>
-                {linkVersao(substitui.id, "Ver versão anterior", "link-versao-anterior")}
+                {linkVersao(substitui.id, t("finance.verVersaoAnterior", "Ver versão anterior"), "link-versao-anterior")}
               </AvisoGestao>
             </div>
           ) : null}
 
-          <SecaoForm titulo="Dados gerais" />
+          <SecaoForm titulo={t("finance.dadosGerais", "Dados gerais")} />
           <div className="col-span-12 grid grid-cols-12 gap-3">
-            <Dado rotulo="Parceiro" span="col-span-12 md:col-span-6">
+            <Dado rotulo={t("finance.parceiro", "Parceiro")} span="col-span-12 md:col-span-6">
               <span className="uppercase">{d.parceiro_nome || "—"}</span>
             </Dado>
-            <Dado rotulo="Emissão">{formatarDia(d.data_emissao, locale)}</Dado>
-            <Dado rotulo={pagar ? "Recebimento físico" : "Entrega física"}>{d.data_operacional ? formatarDia(d.data_operacional, locale) : "—"}</Dado>
-            <Dado rotulo="Nº do documento">{d.documento_referencia || "—"}</Dado>
-            <Dado rotulo="Forma preferida">{d.metodo_preferido ? ROTULO_METODO[/** @type {keyof typeof ROTULO_METODO} */ (d.metodo_preferido)] ?? d.metodo_preferido : "—"}</Dado>
-            <Dado rotulo="Confirmado">{d.confirmado_em ? `${formatarInstante(d.confirmado_em, locale, fuso)} · ${quem(d.confirmado_por)}` : "—"}</Dado>
-            <Dado rotulo="Moeda">{c.moeda}</Dado>
-            <Dado rotulo="Histórico (descrição)" span="col-span-12">
+            <Dado rotulo={t("finance.emissao", "Emissão")}>{formatarDia(d.data_emissao, locale)}</Dado>
+            <Dado rotulo={pagar ? t("finance.recebimentoFisico", "Recebimento físico") : t("finance.entregaFisica", "Entrega física")}>{d.data_operacional ? formatarDia(d.data_operacional, locale) : "—"}</Dado>
+            <Dado rotulo={t("finance.nDoDocumento", "Nº do documento")}>{d.documento_referencia || "—"}</Dado>
+            <Dado rotulo={t("finance.formaPreferida", "Forma preferida")}>{d.metodo_preferido ? ROTULO_METODO[/** @type {keyof typeof ROTULO_METODO} */ (d.metodo_preferido)] ?? d.metodo_preferido : "—"}</Dado>
+            <Dado rotulo={t("finance.confirmado", "Confirmado")}>{d.confirmado_em ? `${formatarInstante(d.confirmado_em, locale, fuso)} · ${quem(d.confirmado_por)}` : "—"}</Dado>
+            <Dado rotulo={t("finance.moeda", "Moeda")}>{c.moeda}</Dado>
+            <Dado rotulo={t("finance.historicoDescricao", "Histórico (descrição)")} span="col-span-12">
               {d.descricao || "—"}
             </Dado>
-            <Dado rotulo="Valor bruto">{dinheiro(d.valor_bruto)}</Dado>
-            <Dado rotulo="Desconto">{dinheiro(d.valor_desconto)}</Dado>
-            <Dado rotulo="Acréscimo">{dinheiro(d.valor_acrescimo)}</Dado>
-            {temValor(d.valor_despesas_documento) ? <Dado rotulo="Despesas neste lançamento">{dinheiro(d.valor_despesas_documento)}</Dado> : null}
-            {temValor(d.valor_despesas_externas) ? <Dado rotulo="Despesas à parte">{dinheiro(d.valor_despesas_externas)}</Dado> : null}
-            <Dado rotulo="Total">
+            <Dado rotulo={t("finance.valorBruto", "Valor bruto")}>{dinheiro(d.valor_bruto)}</Dado>
+            <Dado rotulo={t("finance.desconto", "Desconto")}>{dinheiro(d.valor_desconto)}</Dado>
+            <Dado rotulo={t("finance.acrescimo", "Acréscimo")}>{dinheiro(d.valor_acrescimo)}</Dado>
+            {temValor(d.valor_despesas_documento) ? <Dado rotulo={t("finance.despesasNesteLancamento", "Despesas neste lançamento")}>{dinheiro(d.valor_despesas_documento)}</Dado> : null}
+            {temValor(d.valor_despesas_externas) ? <Dado rotulo={t("finance.despesasAParte", "Despesas à parte")}>{dinheiro(d.valor_despesas_externas)}</Dado> : null}
+            <Dado rotulo={t("finance.total", "Total")}>
               <span data-testid="consulta-total" className="font-semibold">
                 {dinheiro(d.valor_total)}
               </span>
@@ -299,23 +304,23 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
           {/* D-PROD-724: a ligação com o Estoque (só no confirmado; ligar e desligar não mudam títulos nem estoque). */}
           {confirmado && comMercadoria ? (
             <>
-              <SecaoForm titulo="Estoque" />
+              <SecaoForm titulo={t("common.estoque", "Estoque")} />
               <div className="col-span-12 flex min-w-0 flex-wrap items-center gap-3" data-testid="consulta-estoque">
                 <p className="min-w-0 flex-1 basis-60 break-words text-[13px]" data-testid="consulta-estoque-texto">
                   {efeito === EFEITO_VINCULADO
-                    ? `A mercadoria ${pagar ? "entrou" : "saiu"} pela ${ligado || `${nomeDoDocumento(d.direcao)} do Estoque`}.`
+                    ? (pagar ? t("finance.aMercadoriaEntrouPela", "A mercadoria entrou pela {{ligado}}.", { ligado: ligado || t("finance.doEstoque", "{{direcao}} do Estoque", { direcao: nomeDoDocumento(d.direcao) }) }) : t("finance.aMercadoriaSaiuPela", "A mercadoria saiu pela {{ligado}}.", { ligado: ligado || t("finance.doEstoque", "{{direcao}} do Estoque", { direcao: nomeDoDocumento(d.direcao) }) }))
                     : efeito === EFEITO_NENHUM
-                      ? `Só no financeiro: este lançamento não ${pagar ? "deu entrada" : "deu saída"} no estoque.`
-                      : `Este lançamento ${pagar ? "deu entrada" : "deu saída"} no estoque.`}
+                      ? (pagar ? t("finance.soNoFinanceiroEsteLancamentoNaoDeu", "Só no financeiro: este lançamento não deu entrada no estoque.") : t("finance.soNoFinanceiroEsteLancamentoNaoDeu2", "Só no financeiro: este lançamento não deu saída no estoque."))
+                      : (pagar ? t("finance.esteLancamentoDeuEntradaNoEstoque", "Este lançamento deu entrada no estoque.") : t("finance.esteLancamentoDeuSaidaNoEstoque", "Este lançamento deu saída no estoque."))}
                 </p>
                 {efeito === EFEITO_NENHUM && acoes.ligarEstoque && onLigarEstoque ? (
                   <button type="button" className={`${BOTAO} ds-botao--principal border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)] hover:bg-[color-mix(in_srgb,var(--ds-acento)_20%,transparent)]`} onClick={onLigarEstoque} disabled={ocupado} data-testid="botao-ligar-estoque">
-                    <Link2 size={16} aria-hidden /> Ligar ao estoque
+                    <Link2 size={16} aria-hidden /> {t("finance.ligarAoEstoque", "Ligar ao estoque")}
                   </button>
                 ) : null}
                 {efeito === EFEITO_VINCULADO && acoes.ligarEstoque && onDesligarEstoque ? (
                   <button type="button" className={`${BOTAO} ds-botao--secundario border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]`} onClick={onDesligarEstoque} disabled={ocupado} data-testid="botao-desligar-estoque">
-                    <Unlink size={16} aria-hidden /> Desligar do estoque
+                    <Unlink size={16} aria-hidden /> {t("finance.desligarDoEstoque", "Desligar do estoque")}
                   </button>
                 ) : null}
               </div>
@@ -325,11 +330,11 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
           {/* D-PROD-724: o resultado da venda (D-PROD-675), só leitura: a receita das mercadorias menos o custo delas. */}
           {venda ? (
             <>
-              <SecaoForm titulo="Resultado da venda" />
+              <SecaoForm titulo={t("finance.resultadoDaVenda", "Resultado da venda")} />
               <div className="col-span-12 grid grid-cols-12 gap-3" data-testid="consulta-resultado-venda">
-                <Dado rotulo="Receita das mercadorias" span="col-span-6 md:col-span-4">{dinheiro(venda.receita_mercadorias)}</Dado>
-                <Dado rotulo="Custo das mercadorias" span="col-span-6 md:col-span-4">{dinheiro(venda.custo_mercadorias)}</Dado>
-                <Dado rotulo="Resultado" span="col-span-12 md:col-span-4">
+                <Dado rotulo={t("finance.receitaDasMercadorias", "Receita das mercadorias")} span="col-span-6 md:col-span-4">{dinheiro(venda.receita_mercadorias)}</Dado>
+                <Dado rotulo={t("finance.custoDasMercadorias", "Custo das mercadorias")} span="col-span-6 md:col-span-4">{dinheiro(venda.custo_mercadorias)}</Dado>
+                <Dado rotulo={t("finance.resultado", "Resultado")} span="col-span-12 md:col-span-4">
                   <span data-testid="consulta-resultado-venda-valor" className={`font-semibold ${String(venda.resultado ?? "").startsWith("-") ? "text-[var(--ds-erro)]" : ""}`}>{dinheiro(venda.resultado)}</span>
                 </Dado>
               </div>
@@ -338,22 +343,22 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
 
           {itens.length ? (
             <>
-              <SecaoForm titulo={mexeu ? "Itens e efeitos no estoque" : "Itens"} />
+              <SecaoForm titulo={mexeu ? t("finance.itensEEfeitosNoEstoque", "Itens e efeitos no estoque") : t("finance.itens", "Itens")} />
               {itens.map((/** @type {any} */ i) => (
                 <div key={i.id ?? i.ordem} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-item-${i.ordem}`}>
                   <div className="grid grid-cols-12 gap-3">
-                    <Dado rotulo={`Item ${i.ordem}`} span="col-span-12 md:col-span-4">
-                      <span className="uppercase">{i.tipo_item === "SERVICO" ? i.descricao || "Serviço" : i.produto_nome || "—"}</span>
+                    <Dado rotulo={t("finance.item", "Item {{ordem}}", { ordem: i.ordem })} span="col-span-12 md:col-span-4">
+                      <span className="uppercase">{i.tipo_item === "SERVICO" ? i.descricao || t("finance.servico", "Serviço") : i.produto_nome || "—"}</span>
                     </Dado>
-                    <Dado rotulo="Local">{i.local_estoque_nome || "—"}</Dado>
-                    <Dado rotulo="Quantidade">
+                    <Dado rotulo={t("finance.local", "Local")}>{i.local_estoque_nome || "—"}</Dado>
+                    <Dado rotulo={t("finance.quantidade", "Quantidade")}>
                       {formatarNumero(i.quantidade, { locale, casasMax: 4 })} {i.unidade}
                       {/* D-PROD-162: o "(… kg)" é só do SACO (o mesmo de antes para KG/SACO/UN); item em L não o ganha. */}
                       {i.quantidade_estoque && i.unidade === "SACO" ? ` (${formatarNumero(i.quantidade_estoque, { locale, casasMax: 4 })} kg)` : ""}
                     </Dado>
-                    <Dado rotulo="Valor unitário">{formatarNumero(i.valor_unitario, { locale, casasMin: c.casas, casasMax: 6 })}</Dado>
-                    {i.lote_fabricante ? <Dado rotulo="Lote">{i.lote_fabricante}</Dado> : null}
-                    {i.data_validade ? <Dado rotulo="Validade">{formatarDia(i.data_validade, locale)}</Dado> : null}
+                    <Dado rotulo={t("finance.valorUnitario", "Valor unitário")}>{formatarNumero(i.valor_unitario, { locale, casasMin: c.casas, casasMax: 6 })}</Dado>
+                    {i.lote_fabricante ? <Dado rotulo={t("finance.lote", "Lote")}>{i.lote_fabricante}</Dado> : null}
+                    {i.data_validade ? <Dado rotulo={t("finance.validade", "Validade")}>{formatarDia(i.data_validade, locale)}</Dado> : null}
                     {/* Custo de aquisição líquido: subtotal, desconto/acréscimo rateados, líquido e, na compra, o custo do lote. */}
                     <div className="col-span-12 min-w-0">
                       <ValoresRateadosDoItem item={i} c={c} prefixo={`consulta-item-${i.ordem}`} />
@@ -364,13 +369,13 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                       </div>
                     ) : null}
                     {i.tipo_item === "MERCADORIA" && efeito === EFEITO_GERA ? (
-                      <Dado rotulo="Efeito no estoque" span="col-span-12">
+                      <Dado rotulo={t("finance.efeitoNoEstoque", "Efeito no estoque")} span="col-span-12">
                         <span className="text-[12px] font-normal">
                           {/* D-PROD-645: sem ids internos nem "FIFO": o que aconteceu no estoque e, na venda, os lotes usados. */}
-                          {i.movimentacao_estoque_id ? `${pagar ? "Entrada" : "Saída"} registrada no estoque` : "Sem movimento no estoque"}
-                          {i.movimentacao_estorno_id ? " · excluída do estoque" : ""}
+                          {i.movimentacao_estoque_id ? (pagar ? t("finance.entradaRegistradaNoEstoque", "Entrada registrada no estoque") : t("finance.saidaRegistradaNoEstoque", "Saída registrada no estoque")) : t("finance.semMovimentoNoEstoque", "Sem movimento no estoque")}
+                          {i.movimentacao_estorno_id ? t("finance.excluidaDoEstoque", " · excluída do estoque") : ""}
                           {Array.isArray(i.consumos) && i.consumos.length
-                            ? ` · ${i.consumos.length === 1 ? "lote usado" : "lotes usados"}: ${i.consumos
+                            ? ` · ${i.consumos.length === 1 ? t("finance.loteUsado", "lote usado") : t("finance.lotesUsados", "lotes usados")}: ${i.consumos
                                 .map((/** @type {any} */ k) => `${formatarNumero(k.quantidade, { locale, casasMax: 4 })} ${unidadeDoEstoque(i)} a ${formatarNumero(k.custo_unitario, { locale, casasMin: 2, casasMax: 8 })}/${unidadeDoEstoque(i)}`)
                                 .join("; ")}`
                             : ""}
@@ -394,16 +399,16 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
           {/* D-PROD-721: as despesas de aquisição da compra (entram no custo da mercadoria). */}
           {Array.isArray(d.despesas) && d.despesas.length ? (
             <>
-              <SecaoForm titulo="Despesas da compra" />
+              <SecaoForm titulo={t("finance.despesasDaCompra", "Despesas da compra")} />
               {d.despesas.map((/** @type {any} */ x, /** @type {number} */ k) => (
                 <div key={x.ordem ?? k} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-despesa-${k + 1}`}>
                   <div className="grid grid-cols-12 gap-3">
                     <Dado rotulo={rotuloDoTipoDespesa(x.tipo)} span="col-span-12 md:col-span-4">{x.descricao || "—"}</Dado>
-                    <Dado rotulo="Valor">{dinheiro(x.valor)}</Dado>
-                    <Dado rotulo="Rateio">{x.criterio === "QUANTIDADE" ? "Pela quantidade" : "Pelo valor"}</Dado>
-                    <Dado rotulo="Cobrada">{COBRANCAS_DESPESA.find((o) => o.value === x.cobranca)?.label ?? "—"}</Dado>
+                    <Dado rotulo={t("finance.valor", "Valor")}>{dinheiro(x.valor)}</Dado>
+                    <Dado rotulo={t("finance.rateio", "Rateio")}>{x.criterio === "QUANTIDADE" ? t("finance.pelaQuantidade", "Pela quantidade") : t("finance.peloValor", "Pelo valor")}</Dado>
+                    <Dado rotulo={t("finance.cobrada", "Cobrada")}>{COBRANCAS_DESPESA.find((o) => o.value === x.cobranca)?.label ?? "—"}</Dado>
                     {x.fornecedor_nome || x.documento_numero ? (
-                      <Dado rotulo="Fatura" span="col-span-12">{[x.fornecedor_nome, x.documento_numero ? `doc. ${x.documento_numero}` : null].filter(Boolean).join(" · ")}</Dado>
+                      <Dado rotulo={t("finance.fatura", "Fatura")} span="col-span-12">{[x.fornecedor_nome, x.documento_numero ? `doc. ${x.documento_numero}` : null].filter(Boolean).join(" · ")}</Dado>
                     ) : null}
                   </div>
                 </div>
@@ -411,7 +416,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             </>
           ) : null}
 
-          <SecaoForm titulo={porItem ? "Rateio por item — resumo consolidado" : "Rateio"} />
+          <SecaoForm titulo={porItem ? t("finance.rateioPorItemResumoConsolidado", "Rateio por item — resumo consolidado") : t("finance.rateio", "Rateio")} />
           {porItem ? (
             <div className="col-span-12 min-w-0">
               <ResumoConsolidado linhas={consolidadoDoDetalhe(d, c.casas)} valorTotal={d.valor_total} c={c} testId="consulta-rateio-consolidado" />
@@ -420,12 +425,12 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
           {(porItem ? [] : rateios).map((/** @type {any} */ r) => (
             <div key={r.ordem} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-rateio-${r.ordem}`}>
               <div className="grid grid-cols-12 gap-3">
-                <Dado rotulo={`Natureza ${r.ordem}`} span="col-span-12 md:col-span-6 xl:col-span-4">
+                <Dado rotulo={t("finance.natureza", "Natureza {{ordem}}", { ordem: r.ordem })} span="col-span-12 md:col-span-6 xl:col-span-4">
                   <span className="uppercase">{r.natureza_nome || "—"}</span>
                 </Dado>
-                <Dado rotulo="Centro de custo" span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_custo_nome || "—"}</Dado>
-                <Dado rotulo="Centro de resultado" span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_resultado_nome || "—"}</Dado>
-                <Dado rotulo="Valor" span="col-span-6 md:col-span-3 xl:col-span-2">
+                <Dado rotulo={t("finance.centroDeCusto", "Centro de custo")} span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_custo_nome || "—"}</Dado>
+                <Dado rotulo={t("finance.centroDeResultado", "Centro de resultado")} span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_resultado_nome || "—"}</Dado>
+                <Dado rotulo={t("finance.valor", "Valor")} span="col-span-6 md:col-span-3 xl:col-span-2">
                   {dinheiro(r.valor)}
                 </Dado>
                 <Dado rotulo="%" span="col-span-6 md:col-span-3 xl:col-span-2">
@@ -439,39 +444,39 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             </div>
           ))}
 
-          <SecaoForm titulo={pagar ? "Títulos a pagar" : "Títulos a receber"} />
+          <SecaoForm titulo={pagar ? t("finance.titulosAPagar", "Títulos a pagar") : t("finance.titulosAReceber", "Títulos a receber")} />
           {confirmado ? (
             <div className="col-span-12">
               <AvisoGestao tone="blue" testId="aviso-sem-conciliacao">
-                Baixa = registro gerencial manual do pagamento/recebimento. Não há conciliação bancária: “quitado” não significa confirmado pelo banco.
+                {t("finance.baixaRegistroGerencialManualDoPagamentoRecebimento", "Baixa = registro gerencial manual do pagamento/recebimento. Não há conciliação bancária: “quitado” não significa confirmado pelo banco.")}
               </AvisoGestao>
             </div>
           ) : null}
-          {titulos.map((/** @type {any} */ t) => {
-            const liquidavel = confirmado && (t.status === "ABERTO" || t.status === "PARCIAL");
+          {titulos.map((/** @type {any} */ tt) => {
+            const liquidavel = confirmado && (tt.status === "ABERTO" || tt.status === "PARCIAL");
             return (
-              <div key={t.id} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`titulo-${t.numero_parcela}`}>
+              <div key={tt.id} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`titulo-${tt.numero_parcela}`}>
                 <div className="grid grid-cols-12 items-start gap-3">
-                  <Dado rotulo="Parcela" span="col-span-6 md:col-span-2">
-                    {t.numero_parcela}/{t.total_parcelas}
+                  <Dado rotulo={t("finance.parcela", "Parcela")} span="col-span-6 md:col-span-2">
+                    {tt.numero_parcela}/{tt.total_parcelas}
                   </Dado>
-                  <Dado rotulo="Vencimento" span="col-span-6 md:col-span-2">
-                    {formatarDia(t.vencimento, locale)}
+                  <Dado rotulo={t("finance.vencimento", "Vencimento")} span="col-span-6 md:col-span-2">
+                    {formatarDia(tt.vencimento, locale)}
                   </Dado>
-                  <Dado rotulo="Valor" span="col-span-6 md:col-span-2">
-                    {dinheiro(t.valor)}
+                  <Dado rotulo={t("finance.valor", "Valor")} span="col-span-6 md:col-span-2">
+                    {dinheiro(tt.valor)}
                   </Dado>
-                  <Dado rotulo={pagar ? "Pago" : "Recebido"} span="col-span-6 md:col-span-2">
-                    {dinheiro(t.valor_liquidado)}
+                  <Dado rotulo={pagar ? t("finance.pago", "Pago") : t("finance.recebido", "Recebido")} span="col-span-6 md:col-span-2">
+                    {dinheiro(tt.valor_liquidado)}
                   </Dado>
-                  <Dado rotulo="Saldo" span="col-span-6 md:col-span-2">
-                    <span data-testid={`titulo-${t.numero_parcela}-saldo`}>{dinheiro(t.saldo)}</span>
+                  <Dado rotulo={t("finance.saldo", "Saldo")} span="col-span-6 md:col-span-2">
+                    <span data-testid={`titulo-${tt.numero_parcela}-saldo`}>{dinheiro(tt.saldo)}</span>
                   </Dado>
-                  <Dado rotulo="Situação" span="col-span-6 md:col-span-2">
-                    {tituloVencido(t, hoje) ? (
-                      <Selo status="VENCIDO" rotulo="Vencido" testId={`titulo-${t.numero_parcela}-status`} />
+                  <Dado rotulo={t("common.situacao", "Situação")} span="col-span-6 md:col-span-2">
+                    {tituloVencido(tt, hoje) ? (
+                      <Selo status="VENCIDO" rotulo={t("common.vencido", "Vencido")} testId={`titulo-${tt.numero_parcela}-status`} />
                     ) : (
-                      <Selo status={t.status} rotulo={ROTULO_STATUS_TITULO[/** @type {keyof typeof ROTULO_STATUS_TITULO} */ (t.status)] ?? t.status} testId={`titulo-${t.numero_parcela}-status`} />
+                      <Selo status={tt.status} rotulo={ROTULO_STATUS_TITULO[/** @type {keyof typeof ROTULO_STATUS_TITULO} */ (tt.status)] ?? tt.status} testId={`titulo-${tt.numero_parcela}-status`} />
                     )}
                   </Dado>
                   {liquidavel && acoes.liquidar ? (
@@ -479,17 +484,17 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                       <button
                         type="button"
                         className={`${BOTAO} ds-botao--principal border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)] hover:bg-[color-mix(in_srgb,var(--ds-acento)_20%,transparent)]`}
-                        onClick={() => onLiquidar(t)}
+                        onClick={() => onLiquidar(tt)}
                         disabled={ocupado}
-                        data-testid={`botao-liquidar-${t.numero_parcela}`}
+                        data-testid={`botao-liquidar-${tt.numero_parcela}`}
                       >
-                        <HandCoins size={16} aria-hidden /> {pagar ? "Registrar pagamento" : "Registrar recebimento"}
+                        <HandCoins size={16} aria-hidden /> {pagar ? t("finance.registrarPagamento", "Registrar pagamento") : t("finance.registrarRecebimento", "Registrar recebimento")}
                       </button>
                     </div>
                   ) : null}
-                  {(t.liquidacoes ?? []).length ? (
-                    <ul className="col-span-12 space-y-1.5" aria-label={`Baixas da parcela ${t.numero_parcela}`}>
-                      {(t.liquidacoes ?? []).map((/** @type {any} */ l) =>
+                  {(tt.liquidacoes ?? []).length ? (
+                    <ul className="col-span-12 space-y-1.5" aria-label={t("finance.baixasDaParcela", "Baixas da parcela {{numero_parcela}}", { numero_parcela: tt.numero_parcela })}>
+                      {(tt.liquidacoes ?? []).map((/** @type {any} */ l) =>
                         ehLinhaDeEstorno(l) ? (
                           <li
                             key={l.id}
@@ -497,9 +502,9 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                             className="flex flex-wrap items-center gap-2 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[12px] text-[var(--ds-aviso-texto)]"
                           >
                             <Undo2 size={14} aria-hidden />
-                            <span className="font-medium">Estorno de {dinheiro(l.valor)}</span>
-                            <span>em {formatarDia(l.data, locale)}</span>
-                            {l.motivo ? <span className="break-words">· motivo: {l.motivo}</span> : null}
+                            <span className="font-medium">{tn("finance.estornoDe", "Estorno de {{valor}}", { valor: dinheiro(l.valor) })}</span>
+                            <span>{tn("finance.em", "em {{data}}", { data: formatarDia(l.data, locale) })}</span>
+                            {l.motivo ? <span className="break-words">{tn("finance.motivo2", "· motivo: {{motivo}}", { motivo: l.motivo })}</span> : null}
                             <span>· {quem(l.registrado_por)}</span>
                           </li>
                         ) : (
@@ -509,21 +514,21 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                             className={`flex flex-wrap items-center gap-2 rounded-[var(--ds-r-card)] border px-2 py-1.5 text-[12px] ${l.estornada ? "border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] text-[var(--ds-texto-3)]" : "border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)]"}`}
                           >
                             <span className={l.estornada ? "line-through" : "font-medium"}>{dinheiro(l.valor)}</span>
-                            <span>em {formatarDia(l.data, locale)}</span>
+                            <span>{tn("finance.em", "em {{data}}", { data: formatarDia(l.data, locale) })}</span>
                             <span>· {ROTULO_METODO[/** @type {keyof typeof ROTULO_METODO} */ (l.metodo)] ?? l.metodo ?? "—"}</span>
-                            {l.referencia ? <span>· ref. {l.referencia}</span> : null}
+                            {l.referencia ? <span>{tn("finance.ref", "· ref. {{referencia}}", { referencia: l.referencia })}</span> : null}
                             {l.observacao ? <span className="break-words">· {l.observacao}</span> : null}
                             <span>· {quem(l.registrado_por)}</span>
-                            {l.estornada ? <Selo status="CANCELADO" rotulo="Estornada" testId={`liquidacao-${l.id}-estornada`} /> : null}
+                            {l.estornada ? <Selo status="CANCELADO" rotulo={t("finance.estornada", "Estornada")} testId={`liquidacao-${l.id}-estornada`} /> : null}
                             {!l.estornada && confirmado && acoes.estornar ? (
                               <button
                                 type="button"
                                 className={`${BOTAO} ds-botao--secundario ml-auto border-[var(--ds-aviso-borda)] bg-[var(--ds-superficie)] text-[var(--ds-aviso-texto)] hover:bg-[var(--ds-aviso-fundo)]`}
-                                onClick={() => onEstornar(l, t)}
+                                onClick={() => onEstornar(l, tt)}
                                 disabled={ocupado}
                                 data-testid={`botao-estornar-${l.id}`}
                               >
-                                <Undo2 size={14} aria-hidden /> Estornar baixa
+                                <Undo2 size={14} aria-hidden /> {t("finance.estornarBaixa", "Estornar baixa")}
                               </button>
                             ) : null}
                           </li>
@@ -538,7 +543,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
 
           {eventos.length ? (
             <>
-              <SecaoForm titulo="Histórico de revisões e exclusão" />
+              <SecaoForm titulo={t("finance.historicoDeRevisoesEExclusao", "Histórico de revisões e exclusão")} />
               <ul className="col-span-12 min-w-0 space-y-2" data-testid="historico-revisoes">
                 {eventos.map((/** @type {any} */ e, /** @type {number} */ k) => (
                   <li
@@ -547,16 +552,16 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                     data-testid={`evento-revisao-${k}`}
                   >
                     <p className="break-words font-semibold">
-                      {rotuloDoEvento(e, comMercadoria && !mexeu)} · versão {e.versao_anterior ?? "—"} → {e.versao_nova ?? "—"}
+                      {tn("finance.versao", "{{e}} · versão {{versao_anterior}} → {{versao_nova}}", { e: rotuloDoEvento(e, comMercadoria && !mexeu), versao_anterior: e.versao_anterior ?? "—", versao_nova: e.versao_nova ?? "—" })}
                     </p>
                     <p className="break-words">
-                      {formatarInstante(e.em, locale, fuso)} · {quem(e.por)} · lançamento nº {e.numero_original ?? d.numero ?? "—"}
+                      {tn("finance.lancamentoN", "{{em}} · {{por}} · lançamento nº {{numero_original}}", { em: formatarInstante(e.em, locale, fuso), por: quem(e.por), numero_original: e.numero_original ?? d.numero ?? "—" })}
                     </p>
-                    <p className="break-words">Motivo: {e.motivo || "—"}</p>
+                    <p className="break-words">{tn("finance.motivo", "Motivo: {{motivo}}", { motivo: e.motivo || "—" })}</p>
                     {e.modo === "SUBSTITUICAO" ? (
                       <div className="flex min-w-0 flex-wrap gap-2">
-                        {linkVersao(e.operacao_id, "Ver versão anterior", `evento-revisao-${k}-anterior`)}
-                        {linkVersao(e.operacao_nova_id, "Ver versão corrigida", `evento-revisao-${k}-corrigida`)}
+                        {linkVersao(e.operacao_id, t("finance.verVersaoAnterior", "Ver versão anterior"), `evento-revisao-${k}-anterior`)}
+                        {linkVersao(e.operacao_nova_id, t("finance.verVersaoCorrigida", "Ver versão corrigida"), `evento-revisao-${k}-corrigida`)}
                       </div>
                     ) : null}
                   </li>
@@ -565,18 +570,18 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             </>
           ) : null}
 
-          <SecaoForm titulo="Histórico de alterações" />
+          <SecaoForm titulo={t("finance.historicoDeAlteracoes", "Histórico de alterações")} />
           <ul className="col-span-12 space-y-1 text-[12px]" data-testid="historico-lancamento">
             {historico.length ? (
               historico.map((/** @type {any} */ h, /** @type {number} */ k) => (
                 <li key={`${h.acao}-${h.em}-${k}`} className="flex flex-wrap gap-2">
                   <span className="font-medium">{ACOES_HISTORICO[h.acao] ?? h.acao}</span>
                   <span>{formatarInstante(h.em, locale, fuso)}</span>
-                  <span className="text-[var(--ds-texto-2)]">{h.usuario_login || "sistema"}</span>
+                  <span className="text-[var(--ds-texto-2)]">{h.usuario_login || t("finance.sistema", "sistema")}</span>
                 </li>
               ))
             ) : (
-              <li className="text-[var(--ds-texto-2)]">Sem registros.</li>
+              <li className="text-[var(--ds-texto-2)]">{t("finance.semRegistros", "Sem registros.")}</li>
             )}
           </ul>
         </div>

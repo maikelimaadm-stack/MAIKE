@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  MENSAGEM_WEBGL_DESLIGADO,
+  mensagemWebglDesligado,
   ehFalhaDeWebGL,
   mensagemFalhaMapa,
   navegadorTemWebGL,
@@ -23,7 +23,7 @@ describe("falhaWebGL", () => {
     const erro = new Error(ERRO_REAL);
     expect(ehFalhaDeWebGL(erro)).toBe(true);
     const msg = mensagemFalhaMapa(erro);
-    expect(msg).toBe(MENSAGEM_WEBGL_DESLIGADO);
+    expect(msg).toBe(mensagemWebglDesligado());
     expect(msg).not.toMatch(/[{}]|GL_VENDOR|0xffff/);
     expect(msg).toMatch(/aceleração gráfica/);
     expect(msg).toMatch(/chrome:\/\/settings\/system/);

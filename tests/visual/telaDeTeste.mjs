@@ -60,7 +60,7 @@ export const esperarTela = async (/** @type {import('@playwright/test').Page} */
   await expect(conteudo.filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   // A abertura não sai da página: fica transparente por cima dela (SplashScreen.jsx).
   await page.waitForFunction(() => {
-    const abertura = [...document.querySelectorAll('span')].find((el) => el.textContent === 'Carregando...')?.closest('.fixed');
+    const abertura = [...document.querySelectorAll('span')].find((el) => ['Carregando...', 'Loading...', 'Cargando...'].includes(el.textContent ?? ''))?.closest('.fixed');
     return !abertura || getComputedStyle(abertura).opacity === '0';
   }, undefined, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);

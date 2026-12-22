@@ -20,6 +20,7 @@ import {
 } from "@/lib/estoqueDespesasRegras";
 import { listarFornecedoresDaEntrada } from "@/services/estoqueEntradasService";
 import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 const IconeNovo = iconeDaAcao("novo");
 const IconeExcluir = iconeDaAcao("excluir");
@@ -49,7 +50,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
   return (
     <>
       <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
-        Frete, seguro, imposto ou descarga entram no custo dos produtos, divididos pelo valor ou pela quantidade de cada um.
+        {t("inventory.freteSeguroImpostoOuDescargaEntramNo", "Frete, seguro, imposto ou descarga entram no custo dos produtos, divididos pelo valor ou pela quantidade de cada um.")}
       </B1TextoDeApoio>
       {linhas.length ? (
         <ul className={celular ? "col-span-12 min-w-0" : "col-span-12 min-w-0 divide-y divide-[var(--ds-linha)] rounded-[var(--ds-r-campo)] bg-[var(--ds-bg)] px-3"} data-testid={`${prefixo}-despesas`}>
@@ -58,16 +59,16 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
             return (
               <li key={d.chave} className={celular ? "min-w-0" : "min-w-0 py-2.5"} data-testid={`${prefixo}-despesa-${i}`}>
                 <B1TituloInterno
-                  titulo={`Despesa ${i + 1}`}
-                  acao={readOnly ? null : { rotulo: "Tirar", tom: "erro", onClick: () => onMudar(linhas.filter((_, j) => j !== i)), ariaLabel: `Tirar a despesa ${i + 1}`, testId: `${prefixo}-despesa-${i}-remover` }}
+                  titulo={t("inventory.despesa", "Despesa {{i}}", { i: i + 1 })}
+                  acao={readOnly ? null : { rotulo: t("inventory.tirar", "Tirar"), tom: "erro", onClick: () => onMudar(linhas.filter((_, j) => j !== i)), ariaLabel: t("inventory.tirarADespesa", "Tirar a despesa {{i}}", { i: i + 1 }), testId: `${prefixo}-despesa-${i}-remover` }}
                   noComputador={
                     <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold">Despesa {i + 1}</span>
+                      <span className="text-[13px] font-semibold">{tn("inventory.despesa", "Despesa {{i}}", { i: i + 1 })}</span>
                       {readOnly ? null : <button
                         type="button"
                         className="tb-btn tb-btn-icon"
                         onClick={() => onMudar(linhas.filter((_, j) => j !== i))}
-                        aria-label={`Tirar a despesa ${i + 1}`}
+                        aria-label={t("inventory.tirarADespesa", "Tirar a despesa {{i}}", { i: i + 1 })}
                         data-testid={`${prefixo}-despesa-${i}-remover`}
                       >
                         {IconeExcluir ? <IconeExcluir size={16} aria-hidden /> : null}
@@ -76,9 +77,9 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                   }
                 />
                 <div className={celular ? "min-w-0" : "b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2"}>
-                  <CampoEscolhaCurta label="Tipo" value={d.tipo} onChange={(v) => mudar(i, { tipo: v })} options={[...TIPOS_DESPESA]} readOnly={readOnly} required error={erros[`${p}tipo`]} span={4} />
+                  <CampoEscolhaCurta label={t("inventory.tipo", "Tipo")} value={d.tipo} onChange={(v) => mudar(i, { tipo: v })} options={[...TIPOS_DESPESA]} readOnly={readOnly} required error={erros[`${p}tipo`]} span={4} />
                   <CampoNumero
-                    label={`Valor (${financeiro?.simbolo ?? simboloDaEmpresa()})`}
+                    label={t("inventory.valor", "Valor ({{simbolo}})", { simbolo: financeiro?.simbolo ?? simboloDaEmpresa() })}
                     value={d.valor}
                     onChange={(v) => mudar(i, { valor: v })}
                     locale={financeiro?.locale ?? LOCALE_DESPESA}
@@ -90,12 +91,12 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                     span={4}
                     testId={`${prefixo}-despesa-${i}-valor`}
                   />
-                  <CampoEscolhaCurta label="Rateio" value={d.criterio} onChange={(v) => mudar(i, { criterio: v })} options={[...CRITERIOS_DESPESA]} readOnly={readOnly} required error={erros[`${p}criterio`]} span={4} />
+                  <CampoEscolhaCurta label={t("inventory.rateio", "Rateio")} value={d.criterio} onChange={(v) => mudar(i, { criterio: v })} options={[...CRITERIOS_DESPESA]} readOnly={readOnly} required error={erros[`${p}criterio`]} span={4} />
                   {financeiro || escolheCobranca ? (
-                    <CampoEscolhaCurta label="Cobrada" value={d.cobranca ?? COBRANCA_NESTE_DOCUMENTO} onChange={(v) => mudar(i, { cobranca: v })} options={[...COBRANCAS_DESPESA]} readOnly={readOnly} required span={4} />
+                    <CampoEscolhaCurta label={t("inventory.cobrada", "Cobrada")} value={d.cobranca ?? COBRANCA_NESTE_DOCUMENTO} onChange={(v) => mudar(i, { cobranca: v })} options={[...COBRANCAS_DESPESA]} readOnly={readOnly} required span={4} />
                   ) : null}
                   <CampoTexto
-                    label="Descrição"
+                    label={t("inventory.descricao", "Descrição")}
                     value={d.descricao}
                     onChange={(v) => mudar(i, { descricao: v })}
                     maxLength={120}
@@ -107,7 +108,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                     testId={`${prefixo}-despesa-${i}-descricao`}
                   />
                   <SeletorPaginadoGestao
-                    rotulo="Fornecedor da despesa"
+                    rotulo={t("inventory.fornecedorDaDespesa", "Fornecedor da despesa")}
                     testId={`${prefixo}-despesa-${i}-fornecedor`}
                     chave={financeiro ? ["parceiros", empresaId, "PAGAR"] : ["estoque", "entrada-fornecedores", empresaId]}
                     buscar={financeiro ? financeiro.buscarFornecedor : ({ q, cursor, limit }) => listarFornecedoresDaEntrada(empresaId, { q, cursor, limit })}
@@ -118,7 +119,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                     span={8}
                   />
                   <CampoTexto
-                    label="Documento"
+                    label={t("inventory.documento", "Documento")}
                     value={d.documento_numero}
                     onChange={(v) => mudar(i, { documento_numero: v })}
                     maxLength={64}
@@ -136,7 +137,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
       ) : null}
       {erros.despesas ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.despesas}</B1TextoDeApoio> : null}
       {readOnly ? null : <B1BotaoDeApoio
-        rotulo="Adicionar despesa"
+        rotulo={t("inventory.adicionarDespesa2", "Adicionar despesa")}
         comMais
         disabled={linhas.length >= MAX_DESPESAS}
         onClick={() => onMudar([...linhas, despesaNova()])}
@@ -150,13 +151,13 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
               onClick={() => onMudar([...linhas, despesaNova()])}
               data-testid={`${prefixo}-adicionar-despesa`}
             >
-              {IconeNovo ? <IconeNovo size={14} aria-hidden /> : null} Adicionar despesa
+              {tn("inventory.adicionarDespesa", "{{valor}} Adicionar despesa", { valor: IconeNovo ? <IconeNovo size={14} aria-hidden /> : null })}
             </button>
           </div>
         }
       />}
       {linhas.length ? (
-        <ValorCalculado label="Total das despesas" valor={total ? (financeiro ? financeiro.formatar(total) : formatarReais(total)) : "—"} span={12} testId={`${prefixo}-despesas-total`} />
+        <ValorCalculado label={t("inventory.totalDasDespesas", "Total das despesas")} valor={total ? (financeiro ? financeiro.formatar(total) : formatarReais(total)) : "—"} span={12} testId={`${prefixo}-despesas-total`} />
       ) : null}
     </>
   );

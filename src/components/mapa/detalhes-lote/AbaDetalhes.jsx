@@ -8,6 +8,7 @@ import { CORES_UA_HA } from "@/components/mapa/MapaFiltrosAvancados";
 import { ROTULO_PENDENCIA_PLANO, textoDiasPastejo, textoSaidaPrevista } from "@/components/pastagem/PlanoPastejoLinhas";
 import "@/styles/mk-dp-detalhes-v13.css";
 import { decimalNoCampo, digitadoComVirgula, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').ModeloDetalhes} ModeloDetalhes */
 
@@ -47,7 +48,7 @@ export const posicaoNaRegua = (valor) => (valor === null ? null : Math.max(0, Ma
 export function ReguaUaHa({ texto, faixa }) {
   const pos = posicaoNaRegua(numeroDe(texto));
   const descricao = pos === null
-    ? `UA/ha sem valor${faixa.rotulo !== VAZIO ? ` — ${faixa.rotulo}` : ""}`
+    ? `${t("livestock.uaHaSemValor", "UA/ha sem valor")}${faixa.rotulo !== VAZIO ? ` — ${faixa.rotulo}` : ""}`
     : `UA/ha ${texto} — ${faixa.rotuloLongo !== VAZIO ? faixa.rotuloLongo : "faixa desconhecida"}`;
   return (
     <div className="mk-dp-d13-regua" role="img" aria-label={descricao} data-posicao={pos === null ? undefined : pos.toFixed(1)}>
@@ -96,17 +97,17 @@ export function AbaDetalhes() {
       <Cartao
         icone={IconeCulturaForragem}
         titulo={area.campos.pastagem.texto}
-        sub="Pastagem"
+        sub={t("livestock.pastagem", "Pastagem")}
         chip={<Chip tom={area.cab > 0 ? "ok" : "neutro"} className="mk-dp-d13-status">{status.texto}</Chip>}
         className="mk-dp-area-resumo mk-dp-d13-area"
       >
         <Grade className="mk-dp-d13-grade mk-dp-d13-grade--3">
-          <Celula textoAutomatico rotulo="Área (ha)" valor={area.campos.hectares.texto} />
-          <Celula textoAutomatico rotulo="Área pastejada (ha)" valor={area.campos.haPastejada.texto} />
+          <Celula textoAutomatico rotulo={t("livestock.areaHa", "Área (ha)")} valor={area.campos.hectares.texto} />
+          <Celula textoAutomatico rotulo={t("livestock.areaPastejadaHa", "Área pastejada (ha)")} valor={area.campos.haPastejada.texto} />
           <Celula textoAutomatico rotulo={area.campos.dias.rotulo} valor={area.campos.dias.texto} />
         </Grade>
       </Cartao>
-      <SecaoDetalhe titulo="Lotação" className="mk-dp-area-organizada__lotacao">
+      <SecaoDetalhe titulo={t("livestock.lotacao", "Lotação")} className="mk-dp-area-organizada__lotacao">
         <Cartao className="mk-dp-area-lotacao mk-dp-d13-lotacao">
           <div className="mk-dp-d13-uaha">
             <span className="mk-dp-d13-uaha__rot">UA/ha</span>
@@ -139,12 +140,12 @@ export function AbaDetalhes() {
       </SecaoDetalhe>
       {plano?.massaMedida && plano.massaHoje !== null ? (
         // MAIKE-UA-FORRAGEM: massa de hoje, dias de pastejo e saída prevista (o mesmo cálculo do painel de Forragem).
-        <SecaoDetalhe titulo="Pastejo" className="mk-dp-area-organizada__pastejo">
+        <SecaoDetalhe titulo={t("livestock.pastejo", "Pastejo")} className="mk-dp-area-organizada__pastejo">
           <Cartao className="mk-dp-d13-pastejo" data-testid="detalhes-pastejo">
             <Grade className="mk-dp-d13-grade mk-dp-d13-grade--3">
-              <Celula textoAutomatico rotulo="Massa hoje (kg MS/ha)" valor={numeroNaTela(plano.massaHoje)} />
-              <Celula textoAutomatico rotulo="Dias de pastejo (restam)" valor={textoDiasPastejo(plano) ?? VAZIO} />
-              <Celula textoAutomatico rotulo="Saída prevista" valor={textoSaidaPrevista(plano) ?? VAZIO} />
+              <Celula textoAutomatico rotulo={t("livestock.massaHojeKgMsHa", "Massa hoje (kg MS/ha)")} valor={numeroNaTela(plano.massaHoje)} />
+              <Celula textoAutomatico rotulo={t("livestock.diasDePastejoRestam", "Dias de pastejo (restam)")} valor={textoDiasPastejo(plano) ?? VAZIO} />
+              <Celula textoAutomatico rotulo={t("livestock.saidaPrevista", "Saída prevista")} valor={textoSaidaPrevista(plano) ?? VAZIO} />
             </Grade>
             {!plano.dias && plano.pendencia && plano.pendencia !== "SEM_GADO" ? (
               <p className="mk-dp-d13-pastejo__nota" data-testid="detalhes-pastejo-pendencia">
@@ -159,7 +160,7 @@ export function AbaDetalhes() {
           {a.frase}
         </Aviso>
       ))}
-      {area.categorias.length ? null : <Vazio icone={Beef}>Nenhum lote neste pasto agora.</Vazio>}
+      {area.categorias.length ? null : <Vazio icone={Beef}>{t("livestock.nenhumLoteNestePastoAgora", "Nenhum lote neste pasto agora.")}</Vazio>}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { normalizeText } from "../suplementacao/estoqueSuplementacaoUtils";
 import { calcularNivelCocho, calcularNivelDeposito, consumoDiarioDosRebanhos } from "@/domain/suplementacao/nivelSuplementacao";
 import { diasEntre, ehDiaValido, hojeNoFuso } from "@/lib/diaCivil";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * O dia civil (AAAA-MM-DD) da data do lançamento, pelos números do texto (sem fuso). Sem dia válido → null.
@@ -155,12 +156,12 @@ export function buildMapaAlertasSuplementacao({
         alertas.push({
           tipo: "suplementacao_pendente",
           severidade: semCocho || semHistorico ? "critico" : "alerta",
-          titulo: semCocho ? "Área sem cocho vinculado" : semHistorico ? "Sem histórico de suplementação" : "Reposição de suplementação pendente",
+          titulo: semCocho ? t("livestock.areaSemCochoVinculado", "Área sem cocho vinculado") : semHistorico ? t("livestock.semHistoricoDeSuplementacao", "Sem histórico de suplementação") : t("livestock.reposicaoDeSuplementacaoPendente", "Reposição de suplementação pendente"),
           descricao: semCocho
-            ? "O lote está em uma área sem cocho cadastrado."
+            ? t("livestock.oLoteEstaEmUmaAreaSem", "O lote está em uma área sem cocho cadastrado.")
             : semHistorico
-              ? "O lote precisa de suplementação e ainda não possui lançamento registrado."
-              : `A cobertura estimada acabou há ${Math.max(0, diffDays(ultimoEvento?.data_lancamento, hoje) - Math.floor(cobertura?.diasCobertura || 0))} dia(s).`,
+              ? t("livestock.oLotePrecisaDeSuplementacaoEAinda", "O lote precisa de suplementação e ainda não possui lançamento registrado.")
+              : t("livestock.aCoberturaEstimadaAcabouHaDiaS", "A cobertura estimada acabou há {{data_lancamento}} dia(s).", { data_lancamento: Math.max(0, diffDays(ultimoEvento?.data_lancamento, hoje) - Math.floor(cobertura?.diasCobertura || 0)) }),
           diasSemLancamento: ultimoEvento ? diffDays(ultimoEvento.data_lancamento, hoje) : null,
           diasCoberturaRestante: cobertura?.diasRestantes ?? 0,
         });
@@ -203,7 +204,7 @@ export function buildMapaAlertasSuplementacao({
     const alertas = [...alertasNivel];
 
     if (diasCobertura != null && diasCobertura <= 2) {
-      alertas.push({ tipo: "deposito_cobertura_baixa", severidade: diasCobertura <= 1 ? "critico" : "alerta", titulo: "Baixa cobertura do depósito", descricao: `Saldo cobre cerca de ${formatarDias(diasCobertura)} dia(s).` });
+      alertas.push({ tipo: "deposito_cobertura_baixa", severidade: diasCobertura <= 1 ? "critico" : "alerta", titulo: t("livestock.baixaCoberturaDoDeposito", "Baixa cobertura do depósito"), descricao: t("livestock.saldoCobreCercaDeDiaS", "Saldo cobre cerca de {{diasCobertura}} dia(s).", { diasCobertura: formatarDias(diasCobertura) }) });
     }
 
     alertasPonto.set(deposito.id, { saldoAtual, estoqueMinimo, consumoDiario, diasCobertura, alertas: [...alertas, ...alertasExcesso], isDeposito: true, nivel });

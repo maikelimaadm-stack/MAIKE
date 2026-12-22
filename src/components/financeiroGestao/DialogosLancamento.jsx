@@ -20,6 +20,7 @@ import EscolhaDocumentoEstoque from "@/components/financeiroGestao/EscolhaDocume
 import { EFEITO_GERA, EFEITO_VINCULADO, conferirDocumento, documentoDoBloqueio, efeitoNoEstoque, explicacaoDoEfeito, nomeDoDocumento, opcoesDoEfeito } from "@/lib/vinculoEstoqueRegras";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t, tn } from "@/lib/i18n";
 /**
  * As janelas do Financeiro (D-PROD-568): a janela padrão do motor (`B1Janela`) — no computador, a de 680px; no
  * celular, a tela cheia, que sobe acima do teclado como as janelas de lançamento (a caixa centrada ficava atrás dele).
@@ -86,13 +87,13 @@ function useEnvioUnico(enviar, c, aoConcluir, mensagemDoErro = null) {
         const { code } = lerErroGestao(erro);
         const tituloMotivos =
           code === "OPERACAO_RETIFICACAO_BLOQUEADA"
-            ? "A correção foi recusada pelo servidor:"
+            ? t("finance.aCorrecaoFoiRecusadaPeloServidor", "A correção foi recusada pelo servidor:")
             : code === "OPERACAO_EXCLUSAO_BLOQUEADA"
-              ? "A exclusão foi recusada pelo servidor:"
-              : "O servidor recusou:";
+              ? t("finance.aExclusaoFoiRecusadaPeloServidor", "A exclusão foi recusada pelo servidor:")
+              : t("finance.oServidorRecusou", "O servidor recusou:");
         const mensagem = mensagemDoErro
           ? mensagemDoErro(erro)
-          : mensagemErroGestao(erro, "Não foi possível concluir. Nada foi gravado.", { ...c, comandoIdempotente: true });
+          : mensagemErroGestao(erro, t("finance.naoFoiPossivelConcluirNadaFoiGravado", "Não foi possível concluir. Nada foi gravado."), { ...c, comandoIdempotente: true });
         setEstado({ fase: "erro", mensagem, motivos, tituloMotivos });
       }
     } finally {
@@ -108,15 +109,14 @@ function AvisoDoEnvio({ estado, onConsultar = null }) {
     return (
       <div role="alert" data-testid="resultado-incerto" className="rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]">
         <p className="flex items-center gap-1.5 font-semibold">
-          <AlertTriangle size={16} aria-hidden /> Resultado incerto — consulte antes de repetir
+          <AlertTriangle size={16} aria-hidden /> {t("finance.resultadoIncertoConsulteAntesDeRepetir", "Resultado incerto — consulte antes de repetir")}
         </p>
         <p className="mt-1">
-          Não recebemos a resposta do servidor: a ação PODE ter sido gravada. Consulte o lançamento. Se repetir, o MESMO envio é reaproveitado e não é
-          duplicado.
+          {t("finance.naoRecebemosARespostaDoServidorA", "Não recebemos a resposta do servidor: a ação PODE ter sido gravada. Consulte o lançamento. Se repetir, o MESMO envio é reaproveitado e não é duplicado.")}
         </p>
         {onConsultar ? (
           <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={onConsultar} data-testid="botao-consultar-resultado">
-            Consultar lançamento
+            {t("finance.consultarLancamento", "Consultar lançamento")}
           </button>
         ) : null}
       </div>
@@ -135,7 +135,7 @@ function AvisoDoEnvio({ estado, onConsultar = null }) {
               </li>
             ))}
           </ul>
-          <p className="mt-1">Nada foi alterado.</p>
+          <p className="mt-1">{t("finance.nadaFoiAlterado", "Nada foi alterado.")}</p>
         </div>
       );
     }
@@ -217,7 +217,7 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
   const valorTitulos = resumo.valor_titulos ?? plano.valor_total ?? registro?.valor_total;
   const aVista = registro?.condicao === "AVISTA";
   const enviando = estado.fase === "enviando";
-  const erroBaixa = baixa ? (!metodo ? "Escolha a forma" : !ehDiaValido(dataBaixa) ? "Informe a data" : dataBaixa > hoje ? "A data não pode ser futura" : null) : null;
+  const erroBaixa = baixa ? (!metodo ? t("finance.escolhaAForma", "Escolha a forma") : !ehDiaValido(dataBaixa) ? t("finance.informeAData", "Informe a data") : dataBaixa > hoje ? t("finance.aDataNaoPodeSerFutura", "A data não pode ser futura") : null) : null;
   const pagar = registro?.direcao === "PAGAR";
   // D-PROD-282 em todas as telas: produto com lote — lote e validade na compra, escolha do lote na venda. O servidor só
   // recebe o lote na confirmação (`lotes_por_item`); sem pendência de lote, o botão confirma.
@@ -234,7 +234,7 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
   const itensDoPlano = (registro?.conteudo === "COM_PRODUTOS" && Array.isArray(plano.itens) ? plano.itens : []).map((/** @type {any} */ i) =>
     Array.isArray(i?.rateios) ? i : { ...i, rateios: itensDoRascunho.find((/** @type {any} */ r) => r?.ordem === i?.ordem)?.rateios ?? [] },
   );
-  const nomes = new Map(itensDoRascunho.map((/** @type {any} */ i) => [i.ordem, i.tipo_item === "SERVICO" ? i.descricao || "Serviço" : i.produto_nome || ""]));
+  const nomes = new Map(itensDoRascunho.map((/** @type {any} */ i) => [i.ordem, i.tipo_item === "SERVICO" ? i.descricao || t("finance.servico", "Serviço") : i.produto_nome || ""]));
   const escopoRateio = plano.rateio_escopo ?? registro?.rateio_escopo ?? "GERAL";
   const consolidado = Array.isArray(plano.rateio_consolidado) ? plano.rateio_consolidado : Array.isArray(registro?.rateio_consolidado) ? registro.rateio_consolidado : null;
   const residuos = itensDoPlano.map((/** @type {any} */ i) => i?.residuo_custo).filter((/** @type {unknown} */ r) => typeof r === "string" && /^-?\d+(?:\.\d+)?$/.test(r));
@@ -260,7 +260,7 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
       }
     >
       {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-      {enviando ? "Confirmando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : "Confirmar lançamento"}
+      {enviando ? t("finance.confirmando", "Confirmando…") : estado.fase === "incerto" ? t("finance.repetirOMesmoEnvio", "Repetir o mesmo envio") : t("finance.confirmarLancamento", "Confirmar lançamento")}
     </button>
   );
 
@@ -269,18 +269,18 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
       aberto={aberto}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo={`Confirmar lançamento ${registro?.numero ? `nº ${registro.numero}` : ""}`.trim()}
+      titulo={registro?.numero ? t("finance.confirmarLancamentoN", "Confirmar lançamento nº {{numero}}", { numero: registro.numero }) : t("finance.confirmarLancamento", "Confirmar lançamento")}
       descricao={
       semPlano ? (
-        "Este lançamento ainda não pode ser confirmado: nada será criado enquanto houver a pendência abaixo."
+        t("finance.esteLancamentoAindaNaoPodeSerConfirmado", "Este lançamento ainda não pode ser confirmado: nada será criado enquanto houver a pendência abaixo.")
       ) : !mexeNoEstoque ? (
         <>
-          Isto criará {nParcelas} {nParcelas === 1 ? "parcela" : "parcelas"} e registrará {formatarMoeda(valorTitulos, c)} em títulos {pagar ? "a pagar" : "a receber"}. O estoque não muda.
+          {tn("finance.istoCriaraERegistraraEmTitulosO", "Isto criará {{nParcelas}} {{valor}} e registrará {{valorTitulos}} em títulos {{valor2}}. O estoque não muda.", { nParcelas, valor: nParcelas === 1 ? t("finance.parcela2", "parcela") : t("finance.parcelas", "parcelas"), valorTitulos: formatarMoeda(valorTitulos, c), valor2: pagar ? t("finance.aPagar", "a pagar") : t("finance.aReceber", "a receber") })}
         </>
       ) : (
         <>
-          Isto criará {nParcelas} {nParcelas === 1 ? "parcela" : "parcelas"}, movimentará {nEstoque} {nEstoque === 1 ? "item" : "itens"} no estoque e registrará{" "}
-          {formatarMoeda(valorTitulos, c)} em títulos {pagar ? "a pagar" : "a receber"}.
+          {tn("finance.istoCriaraMovimentaraNoEstoqueERegistrara", "Isto criará {{nParcelas}} {{valor}}, movimentará {{nEstoque}} {{valor2}} no estoque e registrará{{valor3}}", { nParcelas, valor: nParcelas === 1 ? t("finance.parcela2", "parcela") : t("finance.parcelas", "parcelas"), nEstoque, valor2: nEstoque === 1 ? t("finance.item2", "item") : t("finance.itens2", "itens"), valor3: " " })}
+          {pagar ? tn("finance.emTitulosAPagar", "{{valorTitulos}} em títulos a pagar.", { valorTitulos: formatarMoeda(valorTitulos, c) }) : tn("finance.emTitulosAReceber", "{{valorTitulos}} em títulos a receber.", { valorTitulos: formatarMoeda(valorTitulos, c) })}
         </>
       )
       }
@@ -299,7 +299,7 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
           {/* Uma coluna só: na janela, a grade de quatro cortava os nomes. */}
           <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 [--b1-colunas:1]">
             <EscolhaSegmentada
-              rotulo="Estoque"
+              rotulo={t("common.estoque", "Estoque")}
               segmentado
               testId="confirmacao-estoque-efeito"
               value={efeito}
@@ -315,11 +315,11 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
             <EscolhaDocumentoEstoque empresaId={registro?.empresa_id ?? null} registro={registro} value={documento} onChange={(o) => void escolherEstoque(EFEITO_VINCULADO, o)} locale={c.locale} desabilitado={enviando} testId="confirmacao-documento-estoque" />
           ) : null}
           {prevendo === "sim" ? (
-            <p role="status" className="text-[12px] text-[var(--ds-texto-2)]" data-testid="confirmacao-prevendo">Refazendo a prévia…</p>
+            <p role="status" className="text-[12px] text-[var(--ds-texto-2)]" data-testid="confirmacao-prevendo">{t("finance.refazendoAPrevia", "Refazendo a prévia…")}</p>
           ) : prevendo === "falhou" ? (
             <p role="alert" className="text-[12px] text-[var(--ds-erro)]" data-testid="confirmacao-previa-falhou">
-              Não foi possível refazer a prévia.{" "}
-              <button type="button" className="underline" onClick={() => void escolherEstoque(efeito, documento)}>Tentar novamente</button>
+              {tn("finance.naoFoiPossivelRefazerAPrevia", "Não foi possível refazer a prévia.{{valor}}", { valor: " " })}
+              <button type="button" className="underline" onClick={() => void escolherEstoque(efeito, documento)}>{t("common.tentarNovamente", "Tentar novamente")}</button>
             </p>
           ) : null}
         </div>
@@ -345,7 +345,7 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
       ) : null}
       {bloqueios.length ? (
         <div role="alert" data-testid="previa-bloqueios" className="rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
-          <p className="font-semibold">Não dá para confirmar agora:</p>
+          <p className="font-semibold">{t("finance.naoDaParaConfirmarAgora", "Não dá para confirmar agora:")}</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {bloqueios.map((/** @type {any} */ b, /** @type {number} */ k) => (
               <li key={k}>{mensagemDoBloqueio(b, c)}</li>
@@ -353,7 +353,7 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
           </ul>
           {documentoApontado ? (
             <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={() => void escolherEstoque(EFEITO_VINCULADO, documentoApontado)} data-testid="confirmacao-ligar-apontado">
-              Ligar à {nomeDoDocumento(registro?.direcao)} nº {documentoApontado.numero}
+              {tn("finance.ligarAN", "Ligar à {{direcao}} nº {{numero}}", { direcao: nomeDoDocumento(registro?.direcao), numero: documentoApontado.numero })}
             </button>
           ) : null}
         </div>
@@ -375,15 +375,15 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
           <label className="mk-simnao flex items-start gap-2">
             <SimNao className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]" style={{ width: 20, height: 20 }} checked={baixa} disabled={!fusoConfigurado || enviando} onChange={setBaixa} testId="baixa-no-ato" />
             <span>
-              {pagar ? "Registrar o pagamento agora" : "Registrar o recebimento agora"} (baixa do valor total — registro gerencial, sem conciliação bancária)
-              {!fusoConfigurado ? <span className="block text-[12px] text-[var(--ds-aviso-texto)]">Exige o fuso horário da empresa configurado.</span> : null}
+              {tn("finance.baixaDoValorTotalSemConciliacao", "{{oQue}} (baixa do valor total — registro gerencial, sem conciliação bancária)", { oQue: pagar ? t("finance.registrarOPagamentoAgora", "Registrar o pagamento agora") : t("finance.registrarORecebimentoAgora", "Registrar o recebimento agora") })}
+              {!fusoConfigurado ? <span className="block text-[12px] text-[var(--ds-aviso-texto)]">{t("finance.exigeOFusoHorarioDaEmpresaConfigurado", "Exige o fuso horário da empresa configurado.")}</span> : null}
             </span>
           </label>
           {baixa ? (
             <div className="b1 mg-b1-form-grid mt-2">
-              <EscolhaSegmentada rotulo="Forma da baixa" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
-              <CampoDia label="Data da baixa" required span={6} value={dataBaixa} max={hoje} onChange={setDataBaixa} testId="baixa-no-ato-data" />
-              <CampoTexto label="Referência" span={6} keepCase value={referencia} maxLength={120} onChange={setReferencia} testId="baixa-no-ato-referencia" />
+              <EscolhaSegmentada rotulo={t("finance.formaDaBaixa", "Forma da baixa")} value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
+              <CampoDia label={t("finance.dataDaBaixa", "Data da baixa")} required span={6} value={dataBaixa} max={hoje} onChange={setDataBaixa} testId="baixa-no-ato-data" />
+              <CampoTexto label={t("finance.referencia", "Referência")} span={6} keepCase value={referencia} maxLength={120} onChange={setReferencia} testId="baixa-no-ato-referencia" />
               {erroBaixa ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroBaixa}</B1TextoDeApoio> : null}
             </div>
           ) : null}
@@ -414,27 +414,25 @@ export function DialogoEscopoPorItem({ aberto, proporcional, onProporcional, onE
     <B1Janela
       aberto={aberto}
       onFechar={onCancelar}
-      titulo="Rateio por item"
+      titulo={t("finance.rateioPorItem", "Rateio por item")}
       descricao={
         <>
-          Como começar a classificação de cada item? O rateio geral continua guardado enquanto o rascunho não for salvo: se voltar para “Geral” antes de
-          salvar, ele volta como está. Ao salvar por item, o rateio geral deixa de existir no documento.
+          {t("finance.comoComecarAClassificacaoDeCadaItem", "Como começar a classificação de cada item? O rateio geral continua guardado enquanto o rascunho não for salvo: se voltar para “Geral” antes de salvar, ele volta como está. Ao salvar por item, o rateio geral deixa de existir no documento.")}
         </>
       }
       testId="dialogo-escopo-por-item"
       {...propsDaJanela(celular)}
       rodape={
         <button type="button" className={BOTAO_SECUNDARIO} onClick={onCancelar} data-testid="escopo-por-item-cancelar">
-          Continuar no rateio geral
+          {t("finance.continuarNoRateioGeral", "Continuar no rateio geral")}
         </button>
       }
     >
       <div className="space-y-2 text-[13px]">
       <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
-        <p className="font-semibold">Usar a classificação geral (proporcional)</p>
+        <p className="font-semibold">{t("finance.usarAClassificacaoGeralProporcional", "Usar a classificação geral (proporcional)")}</p>
         <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">
-          Cada item recebe as mesmas naturezas e centros do rateio geral, nas mesmas proporções, sobre o valor líquido do item (o arredondamento vai pelos
-          maiores restos, ao centavo).
+          {t("finance.cadaItemRecebeAsMesmasNaturezasE", "Cada item recebe as mesmas naturezas e centros do rateio geral, nas mesmas proporções, sobre o valor líquido do item (o arredondamento vai pelos maiores restos, ao centavo).")}
         </p>
         {!proporcional.possivel && proporcional.motivo ? (
           <p className="mt-1 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="escopo-por-item-motivo">
@@ -442,14 +440,14 @@ export function DialogoEscopoPorItem({ aberto, proporcional, onProporcional, onE
           </p>
         ) : null}
         <button type="button" className={`${BOTAO_PRIMARIO} mt-2`} disabled={!proporcional.possivel} onClick={onProporcional} data-testid="escopo-por-item-proporcional">
-          Usar a classificação geral
+          {t("finance.usarAClassificacaoGeral", "Usar a classificação geral")}
         </button>
       </div>
       <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
-        <p className="font-semibold">Começar em branco</p>
-        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">Cada item começa com uma linha vazia para você escolher a natureza e os centros.</p>
+        <p className="font-semibold">{t("finance.comecarEmBranco", "Começar em branco")}</p>
+        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">{t("finance.cadaItemComecaComUmaLinhaVazia", "Cada item começa com uma linha vazia para você escolher a natureza e os centros.")}</p>
         <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={onEmBranco} data-testid="escopo-por-item-branco">
-          Começar em branco
+          {t("finance.comecarEmBranco", "Começar em branco")}
         </button>
       </div>
       </div>
@@ -488,9 +486,9 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
   const lido = lerNumeroLocal(valor, locale, { casas, inteiros: LIMITES.DINHEIRO.inteiros });
   let erroValor = null;
   if (!lido.ok) erroValor = mensagemNumero(lido.motivo, casas);
-  else if (!ehPositivo(lido.valor)) erroValor = "Precisa ser maior que zero";
-  else if (titulo?.saldo && comparar(lido.valor, String(titulo.saldo)) > 0) erroValor = `Maior que o saldo (${formatarMoeda(String(titulo.saldo), c)})`;
-  const erroData = !ehDiaValido(data) ? "Informe a data" : data > hoje ? "A data não pode ser futura" : null;
+  else if (!ehPositivo(lido.valor)) erroValor = t("finance.precisaSerMaiorQueZero", "Precisa ser maior que zero");
+  else if (titulo?.saldo && comparar(lido.valor, String(titulo.saldo)) > 0) erroValor = t("finance.maiorQueOSaldo", "Maior que o saldo ({{saldo}})", { saldo: formatarMoeda(String(titulo.saldo), c) });
+  const erroData = !ehDiaValido(data) ? t("finance.informeAData", "Informe a data") : data > hoje ? t("finance.aDataNaoPodeSerFutura", "A data não pode ser futura") : null;
   const enviando = estado.fase === "enviando";
   const invalido = Boolean(erroValor || erroData || !metodo || !fusoConfigurado);
 
@@ -499,8 +497,8 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
       aberto={aberto}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo={pagar ? "Registrar pagamento" : "Registrar recebimento"}
-      descricao={`Parcela ${titulo?.numero_parcela}/${titulo?.total_parcelas}, vencimento ${formatarDia(titulo?.vencimento, locale)} — saldo ${formatarMoeda(titulo?.saldo, c)}.`}
+      titulo={pagar ? t("finance.registrarPagamento", "Registrar pagamento") : t("finance.registrarRecebimento", "Registrar recebimento")}
+      descricao={t("finance.parcelaVencimentoSaldo", "Parcela {{numero_parcela}}/{{total_parcelas}}, vencimento {{vencimento}} — saldo {{saldo}}.", { numero_parcela: titulo?.numero_parcela, total_parcelas: titulo?.total_parcelas, vencimento: formatarDia(titulo?.vencimento, locale), saldo: formatarMoeda(titulo?.saldo, c) })}
       testId="dialogo-liquidacao"
       {...propsDaJanela(celular)}
       rodape={
@@ -522,22 +520,22 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
             }
           >
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Registrando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : pagar ? "Registrar pagamento" : "Registrar recebimento"}
+            {enviando ? t("finance.registrando", "Registrando…") : estado.fase === "incerto" ? t("finance.repetirOMesmoEnvio", "Repetir o mesmo envio") : pagar ? t("finance.registrarPagamento", "Registrar pagamento") : t("finance.registrarRecebimento", "Registrar recebimento")}
           </button>
         </>
       }
     >
       <p className="rounded-[var(--ds-r-card)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-2 text-[12px] text-[var(--ds-info)]" data-testid="aviso-liquidacao-gerencial">
-        Registro gerencial: não há conciliação bancária. Isto não confirma o pagamento no banco.
+        {t("finance.registroGerencialNaoHaConciliacaoBancariaIsto", "Registro gerencial: não há conciliação bancária. Isto não confirma o pagamento no banco.")}
       </p>
       {!fusoConfigurado ? (
         <p role="alert" className="rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]">
-          A empresa não tem fuso horário configurado: o registro de baixa exige o fuso (Administração › Empresa).
+          {t("finance.aEmpresaNaoTemFusoHorarioConfigurado", "A empresa não tem fuso horário configurado: o registro de baixa exige o fuso (Administração › Empresa).")}
         </p>
       ) : null}
       <div className="b1 mg-b1-form-grid">
         <CampoNumero
-          label="Valor"
+          label={t("finance.valor", "Valor")}
           sufixo={c.moeda}
           required
           span={6}
@@ -549,10 +547,10 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
           error={erroValor}
           testId="liquidacao-valor"
         />
-        <CampoDia label="Data" required span={6} value={data} max={hoje} onChange={setData} error={erroData} testId="liquidacao-data" />
-        <EscolhaSegmentada rotulo="Forma da baixa" testId="liquidacao-metodo" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
-        <CampoTexto label="Referência" span={6} keepCase value={referencia} maxLength={120} onChange={setReferencia} testId="liquidacao-referencia" />
-        <CampoTextoLongo label="Observação" value={observacao} maxLength={500} onChange={setObservacao} />
+        <CampoDia label={t("finance.data", "Data")} required span={6} value={data} max={hoje} onChange={setData} error={erroData} testId="liquidacao-data" />
+        <EscolhaSegmentada rotulo={t("finance.formaDaBaixa", "Forma da baixa")} testId="liquidacao-metodo" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
+        <CampoTexto label={t("finance.referencia", "Referência")} span={6} keepCase value={referencia} maxLength={120} onChange={setReferencia} testId="liquidacao-referencia" />
+        <CampoTextoLongo label={t("finance.observacao", "Observação")} value={observacao} maxLength={500} onChange={setObservacao} />
       </div>
       <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
     </B1Janela>
@@ -611,8 +609,8 @@ export function DialogoAcao({
   icone = null,
   iconeBotao = null,
   mensagemDoErro = null,
-  rotuloEnviando = "Enviando…",
-  rotuloMotivo = "Motivo",
+  rotuloEnviando = t("finance.enviando", "Enviando…"),
+  rotuloMotivo = t("finance.motivo3", "Motivo"),
   bloqueio = "",
 }) {
   const celular = useCelular();
@@ -652,7 +650,7 @@ export function DialogoAcao({
             onClick={() => disparar(motivo.trim())}
           >
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : iconeBotao}
-            {enviando ? rotuloEnviando : estado.fase === "incerto" ? "Repetir o mesmo envio" : rotuloBotao}
+            {enviando ? rotuloEnviando : estado.fase === "incerto" ? t("finance.repetirOMesmoEnvio", "Repetir o mesmo envio") : rotuloBotao}
           </button>
         </>
       }
@@ -660,7 +658,7 @@ export function DialogoAcao({
       {conteudo ? <div className="min-w-0 text-[13px]">{conteudo}</div> : null}
       {comMotivo ? (
         <label className="b1-janela__rotulo">
-          {rotuloMotivo} (obrigatório)
+          {tn("finance.obrigatorio", "{{rotuloMotivo}} (obrigatório)", { rotuloMotivo })}
           <textarea
             className="b1-janela__ctl"
             value={motivo}
@@ -706,6 +704,6 @@ export function avisarBloqueio({ titulo, descricao, motivos, contexto = {}, roda
   const lista = Array.isArray(motivos) ? motivos : [];
   const linhas = lista.length
     ? lista.map((m) => `• ${mensagemDoMotivo(m, contexto)}`)
-    : ["• O servidor não liberou esta ação agora. Recarregue o lançamento e tente de novo."];
+    : [`• ${t("finance.oServidorNaoLiberouEstaAcao", "O servidor não liberou esta ação agora. Recarregue o lançamento e tente de novo.")}`];
   return avisar(titulo, [descricao, linhas.join("\n"), rodape].filter(Boolean).join("\n\n"));
 }

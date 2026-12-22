@@ -26,6 +26,7 @@ import {
   textoAtribuicaoGoogle,
   urlViewportMapTiles,
 } from "./googleMapTiles.js";
+import { t } from "@/lib/i18n";
 
 /** Prefixos das fontes de negócio (camadas do produto, nunca do estilo-base). */
 export const PREFIXOS_FONTES_NEGOCIO = Object.freeze(["m1-", "maike-", "mg-", "selecao-", "task-", "gps-"]);
@@ -326,10 +327,10 @@ export function createBasemapController(map, opts = {}) {
         // Sem internet e nada guardado aqui: mantém a camada (o que estiver no
         // aparelho aparece ao mover o mapa), sem dar erro.
         if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-        falhar("Satélite indisponível: as imagens não chegaram a tempo (rede ou provedor).");
+        falhar(t("maps.sateliteIndisponivelImagensNaoChegaram", "Satélite indisponível: as imagens não chegaram a tempo (rede ou provedor)."));
       }, opts.timeoutProvaMs ?? 15000);
     } catch (err) {
-      falhar(err instanceof Error && err.message ? `Satélite indisponível: ${err.message}` : "Satélite indisponível.");
+      falhar(err instanceof Error && err.message ? t("maps.sateliteIndisponivelPor", "Satélite indisponível: {{motivo}}", { motivo: err.message }) : t("maps.sateliteIndisponivel", "Satélite indisponível."));
     }
   };
 
@@ -381,10 +382,10 @@ export function createBasemapController(map, opts = {}) {
         if (disposed || meu !== pedido || prova.ok > 0) return;
         // Sem internet: mantém a camada; as imagens ainda no cache aparecem.
         if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-        falhar("Satélite indisponível: as imagens não chegaram a tempo (rede ou provedor).");
+        falhar(t("maps.sateliteIndisponivelImagensNaoChegaram", "Satélite indisponível: as imagens não chegaram a tempo (rede ou provedor)."));
       }, opts.timeoutProvaMs ?? 15000);
     } catch (err) {
-      falhar(err instanceof Error && err.message ? `Satélite indisponível: ${err.message}` : "Satélite indisponível.");
+      falhar(err instanceof Error && err.message ? t("maps.sateliteIndisponivelPor", "Satélite indisponível: {{motivo}}", { motivo: err.message }) : t("maps.sateliteIndisponivel", "Satélite indisponível."));
     }
   };
 
@@ -405,7 +406,7 @@ export function createBasemapController(map, opts = {}) {
     try {
       map.setStyle(/** @type {string} */ (sat.styleUrl));
     } catch {
-      falhar("Satélite indisponível: estilo licenciado não carregou.");
+      falhar(t("maps.sateliteIndisponivelEstiloNaoCarregou", "Satélite indisponível: estilo licenciado não carregou."));
     }
   };
 
@@ -433,7 +434,7 @@ export function createBasemapController(map, opts = {}) {
         basemapId: BASEMAP_IDS.RUAS,
         status: "erro",
         provedor: "indisponivel",
-        mensagem: "Satélite não configurado: defina VITE_GOOGLE_MAPS_API_KEY com acesso à Map Tiles API.",
+        mensagem: t("maps.sateliteNaoConfiguradoDefinaViteGoogleMaps", "Satélite não configurado: defina VITE_GOOGLE_MAPS_API_KEY com acesso à Map Tiles API."),
         atribuicao: null,
       });
       return;

@@ -6,8 +6,9 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { semTraducao } from "./helpers/semTraducao";
 
-const ler = (p) => readFileSync(p, "utf8");
+const ler = (p) => semTraducao(readFileSync(p, "utf8"), p.endsWith("MapaGeral.jsx") ? "'" : undefined);
 
 describe("Tarefas do Mapa no padrão (D-PROD-118)", () => {
   it("formulário da tarefa: sem cartão com cabeçalho próprio, listas do cadastro e ação no ✓ do cabeçalho", () => {

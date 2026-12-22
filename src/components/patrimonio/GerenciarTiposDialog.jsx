@@ -21,6 +21,7 @@ import {
   excluirCatalogo,
   listarCatalogoPagina,
 } from "@/services/patrimonioCatalogoService";
+import { t } from "@/lib/i18n";
 
 /** Raiz das consultas da lista de tipos (o cadastro rápido e a gravação invalidam por ela). */
 export const QUERY_CATALOGO = "patrimonio-catalogo";
@@ -32,10 +33,7 @@ const ESPERA_BUSCA_MS = 300;
 const FORM_TIPO_ID = "formulario-tipo-gerenciar";
 const RECURSO = RECURSOS_CATALOGO.TIPOS;
 
-const OPCOES_TIPO_DE_BEM = [{ value: "TODAS", label: "Todos os tipos de bem" }, ...NATUREZAS_PATRIMONIO.map((n) => ({ value: n, label: ROTULO_NATUREZA[n] }))];
-
-const MENSAGEM_VERSAO =
-  "Este tipo foi alterado por outra pessoa enquanto você editava. A lista foi recarregada com a versão atual: confira e refaça a alteração. Nada foi gravado.";
+const OPCOES_TIPO_DE_BEM = [{ value: "TODAS", get label() { return t("machinery.todosOsTiposDeBem", "Todos os tipos de bem"); } }, ...NATUREZAS_PATRIMONIO.map((n) => ({ value: n, get label() { return ROTULO_NATUREZA[n]; } }))];
 
 /** @param {string} valor @param {number} ms */
 function useValorAtrasado(valor, ms) {
@@ -57,8 +55,8 @@ const naturezaDoTipo = (r) => {
 const textoDosBens = (r) => {
   const n = r?.bens_em_uso;
   if (!Number.isInteger(n) || n < 0) return null;
-  if (n === 0) return "Nenhum bem";
-  return n === 1 ? "1 bem" : `${n} bens`;
+  if (n === 0) return t("machinery.nenhumBem", "Nenhum bem");
+  return n === 1 ? "1 bem" : t("machinery.bens", "{{n}} bens", { n });
 };
 
 /**
@@ -166,14 +164,14 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
     if (ehConflitoDeVersaoPatrimonio(erro)) {
       invalidar();
       setRenomeando(null);
-      notifyWarning("Atenção", MENSAGEM_VERSAO);
+      notifyWarning(t("common.atencao", "Atenção"), t("machinery.esteTipoFoiAlteradoPorOutraPessoa", "Este tipo foi alterado por outra pessoa enquanto você editava. A lista foi recarregada com a versão atual: confira e refaça a alteração. Nada foi gravado."));
       return;
     }
     if (ehNaoEncontradoPatrimonio(erro)) {
       invalidar();
       setRenomeando(null);
     }
-    notifyWarning("Atenção", mensagemErroPatrimonio(erro, fallback));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(erro, fallback));
   };
 
   /** @param {{ natureza: string, nome: string }} dados */
@@ -182,11 +180,11 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
     setSalvando(true);
     try {
       await criarCatalogo(RECURSO, dados);
-      notifySuccess("Sucesso", "Tipo criado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.tipoCriado", "Tipo criado"));
       invalidar({ bens: false });
       setNovo(false);
     } catch (erro) {
-      tratarErro(erro, "Não foi possível criar o tipo.");
+      tratarErro(erro, t("machinery.naoFoiPossivelCriarOTipo", "Não foi possível criar o tipo."));
     } finally {
       setSalvando(false);
     }
@@ -197,12 +195,12 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
     if (salvando || !renomeando) return;
     const nome = renomeando.nome.trim();
     if (!nome) {
-      setErroRenomear("Informe o nome.");
+      setErroRenomear(t("machinery.informeONome", "Informe o nome."));
       return;
     }
     const salto = lerDecimal(renomeando.salto, LIMITES_BEM.MEDIDA);
     if (!salto.ok) {
-      setErroRenomear("Teto de salto: zero ou mais, até 4 casas decimais.");
+      setErroRenomear(t("machinery.tetoDeSaltoZeroOuMaisAte", "Teto de salto: zero ou mais, até 4 casas decimais."));
       return;
     }
     const saltoGravado = typeof registro.salto_maximo_medidor === "string" ? registro.salto_maximo_medidor : null;
@@ -210,13 +208,13 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
     setSalvando(true);
     try {
       const { alterado } = await atualizarCatalogo(RECURSO, registro, saltoMudou ? { nome, salto_maximo_medidor: salto.valor } : { nome });
-      if (!alterado) notifySuccess("Sem alterações", "Nada foi alterado.");
-      else notifySuccess("Sucesso", nome !== String(registro.nome ?? "") ? "Tipo renomeado" : "Tipo atualizado");
+      if (!alterado) notifySuccess(t("machinery.semAlteracoes", "Sem alterações"), t("machinery.nadaFoiAlterado", "Nada foi alterado."));
+      else notifySuccess(t("common.sucesso", "Sucesso"), nome !== String(registro.nome ?? "") ? t("machinery.tipoRenomeado", "Tipo renomeado") : t("machinery.tipoAtualizado", "Tipo atualizado"));
       invalidar();
       setRenomeando(null);
       setErroRenomear(null);
     } catch (erro) {
-      tratarErro(erro, "Não foi possível renomear o tipo.");
+      tratarErro(erro, t("machinery.naoFoiPossivelRenomearOTipo", "Não foi possível renomear o tipo."));
     } finally {
       setSalvando(false);
     }
@@ -226,9 +224,9 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
   const excluir = async (registro) => {
     if (salvando || !Number.isInteger(registro?.versao)) return;
     const ok = await confirmar({
-      titulo: "Excluir tipo",
-      descricao: `Excluir o tipo "${registro.nome || "tipo"}"? Ele sai da lista de vez. Só é possível quando nenhum bem (ativo ou inativo) usa o tipo.`,
-      textoConfirmar: "Excluir",
+      titulo: t("machinery.excluirTipo", "Excluir tipo"),
+      descricao: t("machinery.excluirOTipoEleSaiDaLista", "Excluir o tipo \"{{nome}}\"? Ele sai da lista de vez. Só é possível quando nenhum bem (ativo ou inativo) usa o tipo.", { nome: registro.nome || t("machinery.tipo2", "tipo") }),
+      textoConfirmar: t("common.excluir", "Excluir"),
       perigo: true,
     });
     if (!ok) return;
@@ -239,16 +237,16 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
         const { [String(registro.id)]: _removido, ...resto } = atual;
         return resto;
       });
-      notifySuccess("Sucesso", "Tipo excluído");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.tipoExcluido", "Tipo excluído"));
       invalidar();
     } catch (erro) {
       if (lerErroGestao(erro).code === "PATRIMONIO_TIPO_EM_USO") {
-        const mensagem = mensagemErroPatrimonio(erro, "Este tipo está em uso por bens.");
+        const mensagem = mensagemErroPatrimonio(erro, t("machinery.esteTipoEstaEmUsoPorBens", "Este tipo está em uso por bens."));
         setEmUso((atual) => ({ ...atual, [String(registro.id)]: mensagem }));
-        notifyWarning("Atenção", mensagem);
+        notifyWarning(t("common.atencao", "Atenção"), mensagem);
         return;
       }
-      tratarErro(erro, "Não foi possível excluir o tipo.");
+      tratarErro(erro, t("machinery.naoFoiPossivelExcluirOTipo", "Não foi possível excluir o tipo."));
     } finally {
       setSalvando(false);
     }
@@ -260,10 +258,10 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
     setSalvando(true);
     try {
       await alterarSituacaoCatalogo(RECURSO, registro, true);
-      notifySuccess("Sucesso", "Tipo reativado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.tipoReativado", "Tipo reativado"));
       invalidar();
     } catch (erro) {
-      tratarErro(erro, "Não foi possível reativar o tipo.");
+      tratarErro(erro, t("machinery.naoFoiPossivelReativarOTipo", "Não foi possível reativar o tipo."));
     } finally {
       setSalvando(false);
     }
@@ -273,11 +271,10 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
     <B1Janela
       aberto={aberto}
       onFechar={onFechar}
-      titulo="Gerenciar tipos"
+      titulo={t("machinery.gerenciarTipos", "Gerenciar tipos")}
       descricao={
         <>
-          Os tipos valem para todas as fazendas da conta. Cada tipo pertence a um Tipo de bem (benfeitoria, máquina, veículo, implemento, equipamento ou
-          outro). Só dá para excluir um tipo que nenhum bem usa: troque antes o tipo desses bens.
+          {t("machinery.osTiposValemParaTodasAsFazendas", "Os tipos valem para todas as fazendas da conta. Cada tipo pertence a um Tipo de bem (benfeitoria, máquina, veículo, implemento, equipamento ou outro). Só dá para excluir um tipo que nenhum bem usa: troque antes o tipo desses bens.")}
         </>
       }
       podeFechar={!salvando}
@@ -303,11 +300,11 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
             <div className="b1-gerenciar__novo-acoes">
               <button type="button" className="tb-btn tb-btn-gray" onClick={() => setNovo(false)} disabled={salvando}>
                 <X className="h-4 w-4" aria-hidden />
-                Descartar
+                {t("machinery.descartar2", "Descartar")}
               </button>
               <button type="submit" form={FORM_TIPO_ID} className="tb-btn tb-btn-green" disabled={salvando} data-testid="gerenciar-salvar">
                 <Check className="h-4 w-4" aria-hidden />
-                {salvando ? "Salvando…" : "Criar tipo"}
+                {salvando ? t("common.salvando", "Salvando…") : t("machinery.criarTipo", "Criar tipo")}
               </button>
             </div>
           </div>
@@ -318,23 +315,23 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
             <Search size={14} aria-hidden />
             <input
               type="search"
-              aria-label="Buscar tipos"
-              placeholder="Buscar por nome…"
+              aria-label={t("machinery.buscarTipos", "Buscar tipos")}
+              placeholder={t("machinery.buscarPorNome", "Buscar por nome…")}
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               autoComplete="off"
               maxLength={120}
             />
             {busca ? (
-              <button type="button" className="xlim" aria-label="Limpar busca" onClick={() => setBusca("")}>
+              <button type="button" className="xlim" aria-label={t("common.limparBusca", "Limpar busca")} onClick={() => setBusca("")}>
                 <X size={13} aria-hidden />
               </button>
             ) : null}
           </label>
-          <FiltroOpcoes rotulo="Filtrar por tipo de bem" value={natureza} onChange={setNatureza} opcoes={OPCOES_TIPO_DE_BEM} />
+          <FiltroOpcoes rotulo={t("machinery.filtrarPorTipoDeBem", "Filtrar por tipo de bem")} value={natureza} onChange={setNatureza} opcoes={OPCOES_TIPO_DE_BEM} />
           {acoes.criarCatalogo && !novo ? (
             <button type="button" className="tb-btn tb-btn-green b1-gerenciar__novo-btn" onClick={() => setNovo(true)} data-testid="gerenciar-novo">
-              <Plus className="h-4 w-4" aria-hidden /> Novo tipo
+              <Plus className="h-4 w-4" aria-hidden /> {t("machinery.novoTipo", "Novo tipo")}
             </button>
           ) : null}
         </div>
@@ -342,21 +339,21 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
         <div className="b1-gerenciar__rolagem">
           {lista.isLoading ? (
             <p role="status" className="b1-gerenciar__estado">
-              Carregando…
+              {t("common.carregando", "Carregando…")}
             </p>
           ) : lista.isError ? (
             <div role="alert" className="b1-gerenciar__estado b1-gerenciar__estado--erro">
-              {mensagemErroPatrimonio(lista.error, "Não foi possível carregar os tipos.")}{" "}
+              {mensagemErroPatrimonio(lista.error, t("machinery.naoFoiPossivelCarregarOsTipos", "Não foi possível carregar os tipos."))}{" "}
               <button type="button" className="underline" onClick={() => lista.refetch()}>
-                Tentar novamente
+                {t("common.tentarNovamente", "Tentar novamente")}
               </button>
             </div>
           ) : !itens.length ? (
             <p className="b1-gerenciar__estado" data-testid="gerenciar-vazio">
-              Nenhum tipo encontrado.
+              {t("machinery.nenhumTipoEncontrado", "Nenhum tipo encontrado.")}
             </p>
           ) : (
-            <ul className="b1-gerenciar__lista" data-testid="gerenciar-lista-tipos" aria-label="Tipos">
+            <ul className="b1-gerenciar__lista" data-testid="gerenciar-lista-tipos" aria-label={t("machinery.tipos", "Tipos")}>
               {itens.map((r) => {
                 const id = String(r.id);
                 const nome = String(r.nome ?? "");
@@ -380,7 +377,7 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
                       >
                         <input
                           type="text"
-                          aria-label={`Novo nome do tipo ${nome}`}
+                          aria-label={t("machinery.novoNomeDoTipo", "Novo nome do tipo {{nome}}", { nome })}
                           value={renomeando.nome}
                           onChange={(e) => {
                             const valor = e.target.value;
@@ -393,7 +390,7 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
                         />
                         {comTeto ? (
                           <CampoNumero
-                            label="Teto de salto do medidor"
+                            label={t("machinery.tetoDeSaltoDoMedidor", "Teto de salto do medidor")}
                             value={renomeando.salto}
                             onChange={(v) => {
                               setRenomeando((atual) => ({ id, nome: atual?.nome ?? nome, salto: v }));
@@ -407,10 +404,10 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
                         ) : null}
                         <span className="b1-gerenciar__acoes">
                           <button type="submit" className="tb-btn tb-btn-green" disabled={salvando}>
-                            {salvando ? "Salvando…" : "Salvar"}
+                            {salvando ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
                           </button>
                           <button type="button" className="tb-btn" onClick={cancelarRenomear} disabled={salvando}>
-                            Cancelar
+                            {t("common.cancelar", "Cancelar")}
                           </button>
                         </span>
                         {erroRenomear ? (
@@ -424,10 +421,10 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
                         <p className="b1-gerenciar__nome">{nome || "–"}</p>
                         <p className="b1-gerenciar__dados" data-testid={`gerenciar-tipos-${id}-dados`}>
                           {[
-                            n ? ROTULO_NATUREZA[n] : "Tipo de bem não informado",
+                            n ? ROTULO_NATUREZA[n] : t("machinery.tipoDeBemNaoInformado", "Tipo de bem não informado"),
                             bens,
-                            teto ? `Teto de salto: ${formatarNumero(teto, { locale: LOCALE_BEM, casasMin: 0, casasMax: 4 })}` : null,
-                            inativo ? "Inativo" : null,
+                            teto ? t("machinery.tetoDeSalto", "Teto de salto: {{teto}}", { teto: formatarNumero(teto, { locale: LOCALE_BEM, casasMin: 0, casasMax: 4 }) }) : null,
+                            inativo ? t("common.inativo", "Inativo") : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -445,19 +442,19 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
                               setErroRenomear(null);
                             }}
                             disabled={salvando}
-                            aria-label={`Renomear ${nome || "tipo"}`}
+                            aria-label={t("machinery.renomear2", "Renomear {{nome}}", { nome: nome || t("machinery.tipo2", "tipo") })}
                           >
-                            Renomear
+                            {t("machinery.renomear", "Renomear")}
                           </button>
                         ) : null}
                         {acoes.inativarCatalogo && inativo && comVersao ? (
-                          <button type="button" className="tb-btn" onClick={() => reativar(r)} disabled={salvando} aria-label={`Reativar ${nome || "tipo"}`}>
-                            Reativar
+                          <button type="button" className="tb-btn" onClick={() => reativar(r)} disabled={salvando} aria-label={t("machinery.reativar2", "Reativar {{nome}}", { nome: nome || t("machinery.tipo2", "tipo") })}>
+                            {t("machinery.reativar", "Reativar")}
                           </button>
                         ) : null}
                         {acoes.excluirCatalogo && comVersao ? (
-                          <button type="button" className="tb-btn tb-btn-red" onClick={() => excluir(r)} disabled={salvando} aria-label={`Excluir ${nome || "tipo"}`}>
-                            Excluir
+                          <button type="button" className="tb-btn tb-btn-red" onClick={() => excluir(r)} disabled={salvando} aria-label={t("machinery.excluir", "Excluir {{nome}}", { nome: nome || t("machinery.tipo2", "tipo") })}>
+                            {t("common.excluir", "Excluir")}
                           </button>
                         ) : null}
                       </span>
@@ -474,7 +471,7 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
           )}
           {lista.hasNextPage ? (
             <button type="button" className="tb-btn tb-btn-gray b1-gerenciar__mais" onClick={() => lista.fetchNextPage()} disabled={lista.isFetchingNextPage}>
-              {lista.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
+              {lista.isFetchingNextPage ? t("common.carregando", "Carregando…") : t("machinery.carregarMais", "Carregar mais")}
             </button>
           ) : null}
         </div>

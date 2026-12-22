@@ -26,6 +26,7 @@ import {
 import { executarPassosDaSituacao } from "@/services/situacaoCapimService";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { B1Apoio, B1LinhaAcao, B1LinhaAviso, B1LinhaEscolha, B1LinhasGrupo, B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
+import { t } from "@/lib/i18n";
 
 /** @type {React.ComponentType<any>} */ const Dialog = DialogUi;
 /** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
@@ -82,25 +83,25 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
    */
   const aplicar = async (passos, mensagem) => {
     if (!passos.length) {
-      notifySuccess("Situação do capim", mensagem);
+      notifySuccess(t("common.situacaoDoCapim", "Situação do capim"), mensagem);
       setAberto(false);
       return;
     }
     if (faltaPermissaoNosPassos(passos, pode)) {
-      notifyWarning("Sem permissão", "Para marcar a situação do capim, é preciso poder gravar em Estações.");
+      notifyWarning(t("maps.semPermissao", "Sem permissão"), t("maps.paraMarcarASituacaoDoCapimE", "Para marcar a situação do capim, é preciso poder gravar em Estações."));
       return;
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      notifyWarning("Sem internet", "Para marcar a situação do capim, conecte o aparelho à internet.");
+      notifyWarning(t("common.semInternet", "Sem internet"), t("maps.paraMarcarASituacaoDoCapimConecte", "Para marcar a situação do capim, conecte o aparelho à internet."));
       return;
     }
     setGravando(true);
     try {
       await executarPassosDaSituacao(passos, { empresaId, estacoes });
-      notifySuccess("Situação do capim", mensagem);
+      notifySuccess(t("common.situacaoDoCapim", "Situação do capim"), mensagem);
       setAberto(false);
     } catch (erro) {
-      notifyWarning("Atenção", getApiErrorMessage(erro, "Não foi possível marcar a situação do capim."));
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(erro, t("maps.naoFoiPossivelMarcarASituacaoDo", "Não foi possível marcar a situação do capim.")));
     } finally {
       setGravando(false);
       // A lista do mapa e a tela de Estações voltam ao servidor (também depois de um erro: a cópia podia estar velha).
@@ -112,7 +113,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
   const marcar = (situacao) =>
     aplicar(passosParaMarcar({ estacoes, situacao, hoje }), `Capim marcado como ${rotuloDe(situacao).toLowerCase()}.`);
   const confirmar = () =>
-    aplicar(passosParaConfirmar({ estacoes, hoje }), `O capim continua ${rotuloAtual.toLowerCase()}.`);
+    aplicar(passosParaConfirmar({ estacoes, hoje }), t("maps.oCapimContinua", "O capim continua {{situacao}}.", { situacao: rotuloAtual.toLowerCase() }));
   /** @param {string} situacao */
   const semPermissaoPara = (situacao) => faltaPermissaoNosPassos(passosParaMarcar({ estacoes, situacao, hoje }), pode);
   const semPermissaoConfirmar = faltaPermissaoNosPassos(passosParaConfirmar({ estacoes, hoje }), pode);
@@ -128,7 +129,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
         className={`w-full flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-t border-[var(--ds-linha)] text-left ${
           resumo.lembrar ? "bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]" : "text-[var(--ds-texto)]"
         }`}
-        title="Marcar a situação do capim (verde, mais ou menos ou seco)"
+        title={t("maps.marcarASituacaoDoCapimVerdeMais", "Marcar a situação do capim (verde, mais ou menos ou seco)")}
         onClick={() => setAberto(true)}
       >
         <span
@@ -137,8 +138,8 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
           style={{ backgroundColor: COR_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (resumo.situacao)] ?? "#94a3b8" }}
         />
         <span className="leading-tight">
-          {resumo.situacao ? `Capim ${rotuloAtual.toLowerCase()}` : "Marcar situação do capim"}
-          {pedeConfirmacao ? " · confirme" : ""}
+          {resumo.situacao ? t("maps.capim", "Capim {{rotuloAtual}}", { rotuloAtual: rotuloAtual.toLowerCase() }) : t("maps.marcarSituacaoDoCapim", "Marcar situação do capim")}
+          {pedeConfirmacao ? t("maps.confirme", " · confirme") : ""}
         </span>
       </button>
 
@@ -146,15 +147,14 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
         // MODELO BASE1 DO CELULAR (D-PROD-593): a folha do celular com as peças do modelo. A situação é a linha de
         // escolha (nunca botões lado a lado); escolher marca na hora, como o toque no botão de antes. "Continua" e o
         // histórico são linhas de ação.
-        <MobileSheet open={aberto} onClose={() => (gravando ? null : setAberto(false))} label="Situação do capim" title="Situação do capim">
+        <MobileSheet open={aberto} onClose={() => (gravando ? null : setAberto(false))} label={t("common.situacaoDoCapim", "Situação do capim")} title={t("common.situacaoDoCapim", "Situação do capim")}>
           <B1LinhasTela data-testid="situacao-capim-janela">
             <B1Apoio>
-              Como está o capim da fazenda hoje? A capacidade dos pastos usa o crescimento do cadastro da cultura para a
-              situação marcada, até você marcar outra.
+              {t("maps.comoEstaOCapimDaFazendaHoje", "Como está o capim da fazenda hoje? A capacidade dos pastos usa o crescimento do cadastro da cultura para a situação marcada, até você marcar outra.")}
             </B1Apoio>
-            <B1LinhasGrupo titulo="Capim da fazenda">
+            <B1LinhasGrupo titulo={t("maps.capimDaFazenda", "Capim da fazenda")}>
               <B1LinhaEscolha
-                rotulo="Situação"
+                rotulo={t("common.situacao", "Situação")}
                 valor={resumo.situacao ?? ""}
                 opcoes={SITUACOES_CAPIM.map((s) => ({ id: s, rotulo: rotuloDe(s), desativada: semPermissaoPara(s) }))}
                 onEscolher={(s) => {
@@ -166,10 +166,10 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
                 testId="situacao-capim-escolha"
               />
               {resumo.situacao ? (
-                <B1LinhaAcao rotulo={`Continua ${rotuloAtual.toLowerCase()}`} aoTocar={confirmar} desabilitado={gravando || semPermissaoConfirmar} semIcone testId="situacao-capim-continua" />
+                <B1LinhaAcao rotulo={t("maps.continua", "Continua {{rotuloAtual}}", { rotuloAtual: rotuloAtual.toLowerCase() })} aoTocar={confirmar} desabilitado={gravando || semPermissaoConfirmar} semIcone testId="situacao-capim-continua" />
               ) : null}
               <B1LinhaAcao
-                rotulo="Ver o histórico em Estações"
+                rotulo={t("maps.verOHistoricoEmEstacoes", "Ver o histórico em Estações")}
                 aoTocar={() => {
                   setAberto(false);
                   navegar(createPageUrl("Estacoes"));
@@ -180,16 +180,14 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
             </B1LinhasGrupo>
             <B1Apoio testId="situacao-capim-atual">
               {resumo.situacao
-                ? `Marcado: ${rotuloAtual.toLowerCase()} desde ${formatarDia(resumo.desde)}${
-                  resumo.confirmadaAte && resumo.confirmadaAte !== resumo.desde ? `, confirmado em ${formatarDia(resumo.confirmadaAte)}` : ""
-                }.`
-                : "Nenhuma situação marcada ainda: sem ela, a capacidade estimada não aparece."}
+                ? (resumo.confirmadaAte && resumo.confirmadaAte !== resumo.desde ? t("maps.marcadoDesdeConfirmadoEm", "Marcado: {{rotuloAtual}} desde {{desde}}, confirmado em {{confirmadaAte}}.", { rotuloAtual: rotuloAtual.toLowerCase(), desde: formatarDia(resumo.desde), confirmadaAte: formatarDia(resumo.confirmadaAte) }) : t("maps.marcadoDesde", "Marcado: {{rotuloAtual}} desde {{desde}}.", { rotuloAtual: rotuloAtual.toLowerCase(), desde: formatarDia(resumo.desde) }))
+                : t("maps.nenhumaSituacaoMarcadaAindaSemElaA", "Nenhuma situação marcada ainda: sem ela, a capacidade estimada não aparece.")}
             </B1Apoio>
             {pedeConfirmacao ? (
-              <B1LinhaAviso>{`Faz ${resumo.dias} dias sem confirmar (o app pergunta a cada ${DIAS_LEMBRETE_SITUACAO}). O capim continua ${rotuloAtual.toLowerCase()}?`}</B1LinhaAviso>
+              <B1LinhaAviso>{t("maps.fazDiasSemConfirmarOAppPergunta", "Faz {{dias}} dias sem confirmar (o app pergunta a cada {{DIAS_LEMBRETE_SITUACAO}}). O capim continua {{rotuloAtual}}?", { dias: resumo.dias, DIAS_LEMBRETE_SITUACAO, rotuloAtual: rotuloAtual.toLowerCase() })}</B1LinhaAviso>
             ) : null}
             {algumaSemPermissao ? (
-              <B1Apoio testId="situacao-capim-sem-permissao">Você só pode ver a situação: marcar ou confirmar precisa da permissão de gravar em Estações.</B1Apoio>
+              <B1Apoio testId="situacao-capim-sem-permissao">{t("maps.voceSoPodeVerASituacaoMarcar", "Você só pode ver a situação: marcar ou confirmar precisa da permissão de gravar em Estações.")}</B1Apoio>
             ) : null}
           </B1LinhasTela>
         </MobileSheet>
@@ -197,33 +195,30 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
       <Dialog open={aberto} onOpenChange={(/** @type {boolean} */ v) => (gravando ? null : setAberto(v))}>
         <DialogContent data-testid="situacao-capim-janela" className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Situação do capim</DialogTitle>
+            <DialogTitle>{t("common.situacaoDoCapim", "Situação do capim")}</DialogTitle>
             <DialogDescription>
-              Como está o capim da fazenda hoje? A capacidade dos pastos usa o crescimento do cadastro da cultura para a
-              situação marcada, até você marcar outra.
+              {t("maps.comoEstaOCapimDaFazendaHoje", "Como está o capim da fazenda hoje? A capacidade dos pastos usa o crescimento do cadastro da cultura para a situação marcada, até você marcar outra.")}
             </DialogDescription>
           </DialogHeader>
 
           <p className="text-sm text-[var(--ds-texto-2)]" data-testid="situacao-capim-atual">
             {resumo.situacao
-              ? `Marcado: ${rotuloAtual.toLowerCase()} desde ${formatarDia(resumo.desde)}${
-                resumo.confirmadaAte && resumo.confirmadaAte !== resumo.desde ? `, confirmado em ${formatarDia(resumo.confirmadaAte)}` : ""
-              }.`
-              : "Nenhuma situação marcada ainda: sem ela, a capacidade estimada não aparece."}
+              ? (resumo.confirmadaAte && resumo.confirmadaAte !== resumo.desde ? t("maps.marcadoDesdeConfirmadoEm", "Marcado: {{rotuloAtual}} desde {{desde}}, confirmado em {{confirmadaAte}}.", { rotuloAtual: rotuloAtual.toLowerCase(), desde: formatarDia(resumo.desde), confirmadaAte: formatarDia(resumo.confirmadaAte) }) : t("maps.marcadoDesde", "Marcado: {{rotuloAtual}} desde {{desde}}.", { rotuloAtual: rotuloAtual.toLowerCase(), desde: formatarDia(resumo.desde) }))
+              : t("maps.nenhumaSituacaoMarcadaAindaSemElaA", "Nenhuma situação marcada ainda: sem ela, a capacidade estimada não aparece.")}
           </p>
           {pedeConfirmacao ? (
             <p className="text-sm text-[var(--ds-aviso-texto)] bg-[var(--ds-aviso-fundo)] rounded-[var(--ds-r-campo)] px-3 py-2" data-testid="situacao-capim-lembrete">
-              {`Faz ${resumo.dias} dias sem confirmar (o app pergunta a cada ${DIAS_LEMBRETE_SITUACAO}). O capim continua ${rotuloAtual.toLowerCase()}?`}
+              {t("maps.fazDiasSemConfirmarOAppPergunta", "Faz {{dias}} dias sem confirmar (o app pergunta a cada {{DIAS_LEMBRETE_SITUACAO}}). O capim continua {{rotuloAtual}}?", { dias: resumo.dias, DIAS_LEMBRETE_SITUACAO, rotuloAtual: rotuloAtual.toLowerCase() })}
             </p>
           ) : null}
 
           {algumaSemPermissao ? (
             <p className="text-sm text-[var(--ds-texto-2)]" data-testid="situacao-capim-sem-permissao">
-              Você só pode ver a situação: marcar ou confirmar precisa da permissão de gravar em Estações.
+              {t("maps.voceSoPodeVerASituacaoMarcar", "Você só pode ver a situação: marcar ou confirmar precisa da permissão de gravar em Estações.")}
             </p>
           ) : null}
 
-          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Situação do capim">
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("common.situacaoDoCapim", "Situação do capim")}>
             {SITUACOES_CAPIM.map((s) => {
               const escolhida = resumo.situacao === s;
               const cor = COR_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (s)];
@@ -252,7 +247,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
               onClick={confirmar}
               className="tb-btn tb-btn-gray w-full justify-center disabled:opacity-60"
             >
-              {`Continua ${rotuloAtual.toLowerCase()}`}
+              {t("maps.continua", "Continua {{rotuloAtual}}", { rotuloAtual: rotuloAtual.toLowerCase() })}
             </button>
           ) : null}
 
@@ -262,7 +257,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
             data-testid="situacao-capim-historico"
             onClick={() => setAberto(false)}
           >
-            Ver o histórico em Estações
+            {t("maps.verOHistoricoEmEstacoes", "Ver o histórico em Estações")}
           </Link>
         </DialogContent>
       </Dialog>

@@ -12,6 +12,7 @@ import { conversoesOferecidas, rotuloDoEstoque, unidadeDeEstoqueDoProduto } from
 import { depositosDoProduto as depositosDaRegra, idsComRegistro } from "@/lib/depositosDoProduto";
 import { mesesNaTela } from "@/lib/regional/calendario";
 import { decimalNoCampo, diaEMesNaTela, juntarData, numeroNaTela, sinalDecimal } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Número com até 4 casas, sem ruído de ponto flutuante. @param {number} n */
 export const q4 = (n) => Math.round(n * 10000) / 10000;
@@ -59,10 +60,10 @@ export const mesCurto = (dia) => mesesNaTela(MESES_CURTOS, "short")[Number(Strin
 export const fraseDaEtapa = (item, hoje) => {
   const prevista = item?.data_prevista || null;
   const dias = prevista && hoje ? diasEntre(prevista, hoje) : null;
-  let texto = "Sem data prevista";
-  if (dias !== null && dias > 0) texto = `Atrasada ${dias} ${dias === 1 ? "dia" : "dias"}`;
-  else if (dias === 0) texto = "Prevista para hoje";
-  else if (prevista) texto = `Prevista para ${diaMesBr(prevista)}`;
+  let texto = t("activities.semDataPrevista", "Sem data prevista");
+  if (dias !== null && dias > 0) texto = t("activities.atrasadaDias", { one: "Atrasada {{count}} dia", other: "Atrasada {{count}} dias" }, { count: dias });
+  else if (dias === 0) texto = t("activities.previstaParaHoje", "Prevista para hoje");
+  else if (prevista) texto = t("activities.previstaPara", "Prevista para {{prevista}}", { prevista: diaMesBr(prevista) });
   const falta = Number(item?.etapa?.falta_ha);
   if (item?.etapa?.medido_em === "HA" && Number.isFinite(falta) && falta > 0) texto += ` · falta ${numeroBr(falta)} ha`;
   return { texto, atrasada: dias !== null && dias > 0 };
@@ -79,7 +80,7 @@ export const fraseDoTipo = (tipo) => {
   const descricao = String(tipo?.descricao || "").split(/\r?\n/)[0].trim();
   if (descricao) return descricao.length > 60 ? `${descricao.slice(0, 57).trimEnd()}…` : descricao;
   if (tipo?.grupo_atividade_nome) return String(tipo.grupo_atividade_nome);
-  return tipo?.medido_em === "HA" ? "Lançada em hectares" : "Lançar no pasto";
+  return tipo?.medido_em === "HA" ? t("activities.lancadaEmHectares", "Lançada em hectares") : t("activities.lancarNoPasto", "Lançar no pasto");
 };
 
 /** Os tipos ativos em ordem alfabética (pt-BR). @param {any[]} tipos */
@@ -90,16 +91,16 @@ export const tiposEmOrdem = (tipos) =>
 
 /** D-PROD-561: o filtro da lista de todos os pastos (menu Manejo e Mapa Geral): onde foi feita. */
 export const FILTROS_LANCADAS = Object.freeze([
-  { valor: "todas", rotulo: "Todas" },
-  { valor: "com_areas", rotulo: "Com áreas" },
-  { valor: "sem_areas", rotulo: "Sem áreas" },
+  { valor: "todas", get rotulo() { return t("activities.todas", "Todas"); } },
+  { valor: "com_areas", get rotulo() { return t("activities.comAreas", "Com áreas"); } },
+  { valor: "sem_areas", get rotulo() { return t("activities.semAreas", "Sem áreas"); } },
 ]);
 
 /** D-PROD-540: o filtro da lista de UM pasto (todas têm pasto): de onde veio. */
 export const FILTROS_ORIGEM = Object.freeze([
-  { valor: "todas", rotulo: "Todas" },
-  { valor: "planejamento", rotulo: "Planejado" },
-  { valor: "avulsa", rotulo: "Sem planejamento" },
+  { valor: "todas", get rotulo() { return t("activities.todas", "Todas"); } },
+  { valor: "planejamento", get rotulo() { return t("activities.planejado", "Planejado"); } },
+  { valor: "avulsa", get rotulo() { return t("activities.semPlanejamento", "Sem planejamento"); } },
 ]);
 
 /** Filtra a lista (de `historicoDeLancamentos`) pela origem: todas, do planejamento ou sem planejamento. @param {any[]} itens @param {string} filtro */
@@ -120,7 +121,7 @@ export const filtrarLancadas = (itens, filtro) => {
 };
 
 /** A etiqueta da linha: o pasto ou o centro de custo. @param {any} item */
-export const etiquetaDaLancada = (item) => (temPasto(item) ? String(item?.area_nome || "Pasto").toUpperCase() : String(item?.centro_custo_nome || "Sem áreas").toUpperCase());
+export const etiquetaDaLancada = (item) => (temPasto(item) ? String(item?.area_nome || t("activities.pasto", "Pasto")).toUpperCase() : String(item?.centro_custo_nome || t("activities.semAreas", "Sem áreas")).toUpperCase());
 
 /**
  * As lançadas por mês (o mais novo primeiro), com o total de hectares do mês.
@@ -134,7 +135,7 @@ export const lancadasPorMes = (itens) => {
     const chave = String(i?.data || "").slice(0, 7) || "sem-data";
     if (!grupos.has(chave)) {
       const mes = Number(chave.slice(5, 7));
-      grupos.set(chave, { chave, titulo: mes ? `${mesesNaTela(MESES)[mes - 1]} ${chave.slice(0, 4)}` : "SEM DATA", ha: 0, itens: [] });
+      grupos.set(chave, { chave, titulo: mes ? `${mesesNaTela(MESES)[mes - 1]} ${chave.slice(0, 4)}` : t("activities.semData", "SEM DATA"), ha: 0, itens: [] });
     }
     const g = /** @type {{ chave: string, titulo: string, ha: number, itens: any[] }} */ (grupos.get(chave));
     g.itens.push(i);
@@ -145,7 +146,7 @@ export const lancadasPorMes = (itens) => {
 
 /** "Planejado · Etapa 2" / "Sem planejamento". @param {any} item */
 export const origemDaLancada = (item) =>
-  item?._aguardando ? "Aguardando envio" : (item?.origem === "planejamento" ? ["Planejado", item?.etapa?.ordem ? `Etapa ${item.etapa.ordem}` : ""].filter(Boolean).join(" · ") : "Sem planejamento");
+  item?._aguardando ? t("activities.aguardandoEnvio", "Aguardando envio") : (item?.origem === "planejamento" ? [t("activities.planejado", "Planejado"), item?.etapa?.ordem ? t("inventory.etapa", "Etapa {{numero}}", { numero: item.etapa.ordem }) : ""].filter(Boolean).join(" · ") : t("activities.semPlanejamento", "Sem planejamento"));
 
 /** "12,5 ha" (medida em ha) / "12,5" (outra medida ou sem medida) / "—". D-PROD-568: "ha" só quando é em ha. @param {any} item */
 export const quantidadeDaLancada = (item) => {
@@ -155,7 +156,7 @@ export const quantidadeDaLancada = (item) => {
 };
 
 /** "Área feita" só com pasto e medida em ha; senão "Quantidade feita" (D-PROD-568). @param {any} item @param {boolean} comPasto */
-export const rotuloDaQuantidadeFeita = (item, comPasto) => (comPasto && item?.medido_em === "HA" ? "Área feita" : "Quantidade feita");
+export const rotuloDaQuantidadeFeita = (item, comPasto) => (comPasto && item?.medido_em === "HA" ? t("activities.areaFeita", "Área feita") : t("activities.quantidadeFeita", "Quantidade feita"));
 
 // ─── produto: depósito, saldo e unidade ──────────────────────────────────────
 
@@ -214,8 +215,8 @@ export const barraDoSaldo = (saldo, usa, un) => {
   const falta = gasto > saldo + 1e-9;
   const pct = saldo > 0 ? Math.min(100, Math.round((gasto / saldo) * 100)) : gasto > 0 ? 100 : 0;
   const texto = falta
-    ? `Saldo ${numeroBr(saldo)} ${un} · faltam ${numeroBr(q4(gasto - saldo))} ${un}`
-    : `Saldo ${numeroBr(saldo)} ${un} · fica ${numeroBr(q4(saldo - gasto))} ${un}`;
+    ? t("activities.saldoFaltam", "Saldo {{saldo}} {{un}} · faltam {{gasto}} {{un}}", { saldo: numeroBr(saldo), un, gasto: numeroBr(q4(gasto - saldo)) })
+    : t("activities.saldoFica", "Saldo {{saldo}} {{un}} · fica {{saldo2}} {{un}}", { saldo: numeroBr(saldo), un, saldo2: numeroBr(q4(saldo - gasto)) });
   return { tom: falta ? "vermelho" : pct > 80 ? "amarelo" : "verde", pct, texto };
 };
 
@@ -294,7 +295,7 @@ export const unidadeDoEstoque = (produto) => rotuloDoEstoque(produto);
 export const contaDosLotes = ({ lotes, total, escolha }) => {
   const lista = Array.isArray(lotes) ? lotes : [];
   const alvo = Number.isFinite(Number(total)) && Number(total) > 0 ? q4(Number(total)) : 0;
-  const nome = (/** @type {any} */ l) => String(l?.lote_fabricante || "Sem número");
+  const nome = (/** @type {any} */ l) => String(l?.lote_fabricante || t("activities.semNumero", "Sem número"));
   /** @type {Array<{ id: string, nome: string, validade: string|null, vencido: boolean, quantidade: number }>} */
   const fatias = [];
   let soma = 0;
@@ -310,7 +311,7 @@ export const contaDosLotes = ({ lotes, total, escolha }) => {
       resta = q4(resta - q);
       soma = q4(soma + q);
     }
-    if (alvo > 0 && resta > 1e-9) erro = "Saldo dos lotes insuficiente neste depósito.";
+    if (alvo > 0 && resta > 1e-9) erro = t("activities.saldoDosLotesInsuficienteNesteDeposito", "Saldo dos lotes insuficiente neste depósito.");
     return { manual: false, fatias, soma, erro };
   }
   for (const f of escolha) {
@@ -319,9 +320,9 @@ export const contaDosLotes = ({ lotes, total, escolha }) => {
     const l = lista.find((x) => String(x.id) === String(f.id));
     fatias.push({ id: String(f.id), nome: nome(l), validade: l?.data_validade || null, vencido: Boolean(l?.vencido), quantidade: q4(q) });
     soma = q4(soma + q);
-    if (l && q > Number(l.quantidade_disponivel) + 1e-9 && !erro) erro = `O lote ${nome(l)} não tem essa quantidade.`;
+    if (l && q > Number(l.quantidade_disponivel) + 1e-9 && !erro) erro = t("activities.oLoteNaoTemEssaQuantidade", "O lote {{l}} não tem essa quantidade.", { l: nome(l) });
   }
-  if (!erro && alvo > 0 && Math.abs(soma - alvo) > 1e-9) erro = "A soma dos lotes tem de ser a quantidade da linha.";
+  if (!erro && alvo > 0 && Math.abs(soma - alvo) > 1e-9) erro = t("activities.aSomaDosLotesTemDeSer", "A soma dos lotes tem de ser a quantidade da linha.");
   return { manual: true, fatias, soma, erro };
 };
 
@@ -348,11 +349,10 @@ export const subDoProduto = ({ deposito, quantidade, unidade, produto, faltaSald
   const estoque = unidadeDeEstoqueDoProduto(produto);
   const convertida = Boolean(unidade && unidade !== estoque);
   const qtd = temQ ? `${numeroBr(q)} ${convertida ? unidade : rotuloDoEstoque(produto)}` : "";
-  const faltam = [!deposito ? "o depósito" : null, !temQ ? "a quantidade" : null].filter(Boolean);
-  if (faltam.length) return { texto: `Falta ${faltam.join(" e ")}`, tom: marcado ? "erro" : "falta", quantidade: qtd };
+  if (!deposito || !temQ) return { texto: deposito ? t("activities.faltaAQuantidade", "Falta a quantidade") : temQ ? t("activities.faltaODeposito", "Falta o depósito") : t("activities.faltaODepositoEAQuantidade", "Falta o depósito e a quantidade"), tom: marcado ? "erro" : "falta", quantidade: qtd };
   const partes = [deposito];
   if (convertida) partes.push(`= ${numeroBr(emEstoque(quantidade, produto, unidade))} ${rotuloDoEstoque(produto)}`);
-  if (faltaSaldo) partes.push("saldo não dá");
+  if (faltaSaldo) partes.push(t("activities.saldoNaoDa", "saldo não dá"));
   return { texto: partes.join(" · "), tom: faltaSaldo || marcado ? "erro" : "", quantidade: qtd };
 };
 
@@ -388,16 +388,16 @@ export const contaDaDose = (linha, produto, ha) => {
  * @returns {{ cartao: string, lendo: string, inicial: string, final: string, uso: string, sem: string, unidade: string }}
  */
 export const textosDoMedidor = (tipo, unidade = null) => {
-  const t = String(tipo || "").toUpperCase();
+  const tt = String(tipo || "").toUpperCase();
   const u = String(unidade || "").toLowerCase();
-  if (t === "ODOMETRO" || (!t && u === "km")) {
+  if (tt === "ODOMETRO" || (!tt && u === "km")) {
     const un = unidade || "km";
-    return { cartao: "Odômetro", lendo: "Lendo o odômetro…", inicial: `Leitura inicial (${un})`, final: `Leitura final (${un})`, uso: "Km rodados", sem: "Sem leitura", unidade: un };
+    return { cartao: t("activities.odometro", "Odômetro"), lendo: t("activities.lendoOOdometro", "Lendo o odômetro…"), inicial: t("activities.leituraInicial", "Leitura inicial ({{un}})", { un }), final: t("activities.leituraFinal", "Leitura final ({{un}})", { un }), uso: t("activities.kmRodados", "Km rodados"), sem: t("machinery.semLeitura", "Sem leitura"), unidade: un };
   }
-  if (t === "CICLOS" || (!t && u === "ciclos")) {
+  if (tt === "CICLOS" || (!tt && u === "ciclos")) {
     const un = unidade || "ciclos";
-    return { cartao: "Contador", lendo: "Lendo o contador…", inicial: `Leitura inicial (${un})`, final: `Leitura final (${un})`, uso: "Ciclos", sem: "Sem leitura", unidade: un };
+    return { cartao: t("activities.contador", "Contador"), lendo: t("activities.lendoOContador", "Lendo o contador…"), inicial: t("activities.leituraInicial", "Leitura inicial ({{un}})", { un }), final: t("activities.leituraFinal", "Leitura final ({{un}})", { un }), uso: t("machinery.ciclos2", "Ciclos"), sem: t("machinery.semLeitura", "Sem leitura"), unidade: un };
   }
   const un = unidade || "h";
-  return { cartao: "Horímetro", lendo: "Lendo o horímetro…", inicial: `Hora inicial (${un})`, final: `Hora final (${un})`, uso: "Horas trabalhadas", sem: "Sem horas", unidade: un };
+  return { cartao: t("activities.horimetro", "Horímetro"), lendo: t("activities.lendoOHorimetro", "Lendo o horímetro…"), inicial: t("activities.horaInicial", "Hora inicial ({{un}})", { un }), final: t("activities.horaFinal", "Hora final ({{un}})", { un }), uso: t("activities.horasTrabalhadas", "Horas trabalhadas"), sem: t("activities.semHoras", "Sem horas"), unidade: un };
 };

@@ -34,6 +34,8 @@ import { aplicarNomesDeLotesOperacionais, loteDaPosicao, normalizarVisualizacaoR
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /**
  * Contrato do dono (D-PROD-107): `Lote` é só o cadastro de ENTRADA. O navegador
@@ -43,9 +45,6 @@ import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
  * (D-PROD-413): toda fazenda está no ledger; sem posição na tela (nada a manejar),
  * o manejo é recusado aqui, sem requisição.
  */
-/** D-PROD-429: a ação que só existe com o grupo já no servidor. */
-const AVISO_GRUPO_SO_NO_APARELHO = 'Este grupo nasceu de um manejo feito sem internet e ainda espera envio: editar a informação dele fica para depois do envio.';
-
 const recusarManejoSemLedger = () => {
   toast.error(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO);
 };
@@ -207,7 +206,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     refetchOnWindowFocus: true
   });
 
-  const areaAtual = areas.find((a) => a.id === lotesDoPasto[0]?.area_atual_id) || { nome: lotesDoPasto[0]?.area_atual_nome || 'Desconhecida' };
+  const areaAtual = areas.find((a) => a.id === lotesDoPasto[0]?.area_atual_id) || { nome: lotesDoPasto[0]?.area_atual_nome || t("livestock.desconhecida", "Desconhecida") };
 
   // Buscar todos os lotes ativos na mesma área (para métricas da área)
   const { data: todosLotesNaArea = [], isLoading: loadingLotesArea } = useQuery({
@@ -360,7 +359,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         const dadosLedger = /** @type {any} */ (formData);
         const { corpo, faltando } = corpoTransferenciaLedger({ empresaId: empresaSelecionadaId, areaDestinoId: dadosLedger.area_entrada_id, data: dadosLedger.data_movimentacao, posicoes: lotes, formData: dadosLedger });
         if (faltando.length || !corpo.itens.length) {
-          throw Object.assign(new Error('ledger'), { mensagemTela: `Quantidade maior que as posições desta área (${faltando.map((f) => `${f.categoria}: faltam ${f.faltam}`).join(', ') || 'nada a mover'}). Nada foi gravado.` });
+          throw Object.assign(new Error('ledger'), { mensagemTela: t("livestock.quantidadeMaiorQueAsPosicoesDestaArea", "Quantidade maior que as posições desta área ({{faltando}}). Nada foi gravado.", { faltando: faltando.map((f) => `${mostrarGravado(f.categoria, "categoria")}: faltam ${f.faltam}`).join(', ') || t("livestock.nadaAMover", "nada a mover") }) });
         }
         // Uma chave idempotente por abertura do diálogo: reenvio do MESMO conteúdo
         // (duplo toque, mesmo depois de o servidor responder) vira replay, nunca 2ª transferência.
@@ -372,7 +371,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         const origens = [...new Set(lotes.filter((l) => corpo.itens.some((i) => i.posicao_id === l.id)).map((l) => l.area_atual_id).filter(Boolean))];
         const nomeOrigem = lotes.find((l) => l.area_atual_id === origens[0])?.area_atual_nome || 'pasto';
         const totalMovido = corpo.itens.reduce((s, i) => s + Number(i.quantidade || 0), 0);
-        const rotulo = `Transferência · ${totalMovido} cab · ${nomeOrigem} → ${areaEntrada?.nome || 'pasto'}`;
+        const rotulo = t("livestock.transferenciaCab", "Transferência · {{totalMovido}} cab · {{nomeOrigem}} → {{nome}}", { totalMovido, nomeOrigem, nome: areaEntrada?.nome || t("livestock.pasto", "pasto") });
         let envio;
         try {
           envio = await registrarComandoDoRebanho('transferencia', corpo, {
@@ -394,9 +393,9 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     onSuccess: async () => {
       if (transferenciaGuardada.current) {
         transferenciaGuardada.current = false;
-        toast.info(mensagemDeGuardadoNoAparelho('Transferência'));
+        toast.info(mensagemDeGuardadoNoAparelho(t("finance.transferencia", "Transferência")));
       } else {
-        toast.success('Gado movido com sucesso!');
+        toast.success(t("livestock.gadoMovidoComSucesso", "Gado movido com sucesso!"));
       }
       setAreaDestinoPreSelecionada(null);
       setShowMovimentacao(false);
@@ -407,7 +406,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     onError: (error) => {
       console.error('❌ Erro:', error);
       const codigo = codigoDoErro(error);
-      toast.error(/** @type {any} */ (error)?.mensagemTela || (codigo && MENSAGENS_MANEJO_REBANHO[codigo]) || '❌ Erro ao mover gado');
+      toast.error(/** @type {any} */ (error)?.mensagemTela || (codigo && MENSAGENS_MANEJO_REBANHO[codigo]) || t("livestock.erroAoMoverGado", "❌ Erro ao mover gado"));
     }
   });
 
@@ -447,15 +446,17 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     if (baixaEmAndamento.current) return;
     baixaEmAndamento.current = true;
     setEnviandoBaixa(true);
+    // `tipo` é o valor do comando; o que se lê é o rótulo.
+    const rotulo = tipo === 'Morte' ? t("livestock.morte", "Morte") : t("maps.abate", "Abate");
     try {
       const corpo = corpoBaixa({ tipo, empresaId: empresaSelecionadaId, areaId: areaDoManejo(), data, observacoes: formData.observacoes, linhas: formData.linhas, loteIds: formData.lote_ids?.length ? formData.lote_ids : lotes.map((l) => l.id) });
       const total = (corpo.linhas || []).reduce((s, l) => s + Number(l.quantidade || 0), 0);
       const envio = await registrarComandoDoRebanho('baixa', corpo, {
         empresaId: empresaSelecionadaId,
-        tela: { rotulo: `${tipo} · ${total} cab · ${nomeDoPastoDoManejo()}`, area_nome: nomeDoPastoDoManejo() },
+        tela: { rotulo: `${rotulo} · ${total} cab · ${nomeDoPastoDoManejo()}`, area_nome: nomeDoPastoDoManejo() },
       });
       if (envio.aguardandoEnvio) {
-        toast.info(mensagemDeGuardadoNoAparelho(tipo));
+        toast.info(mensagemDeGuardadoNoAparelho(rotulo));
         fechar(false);
         onClose();
         void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
@@ -465,8 +466,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       const distribuicao = (resposta?.movimentacao?.baixa?.lotes || []).map((l) => `${l.nome}: ${l.quantidade}`).join(', ');
       toast.success(
         resposta?.replay
-          ? `${tipo}: o servidor já tinha este registro (nada duplicado)`
-          : `${tipo} registrado: ${resposta?.movimentacao?.quantidade_animais ?? ''} cab${distribuicao ? ` (${distribuicao})` : ''}`
+          ? t("livestock.oServidorJaTinhaEsteRegistroNada2", "{{tipo}}: o servidor já tinha este registro (nada duplicado)", { tipo: rotulo })
+          : t("livestock.registradoCab", "{{tipo}} registrado: {{quantidade_animais}} cab{{valor}}", { tipo: rotulo, quantidade_animais: resposta?.movimentacao?.quantidade_animais ?? '', valor: distribuicao ? ` (${distribuicao})` : '' })
       );
       fechar(false);
       onClose();
@@ -506,7 +507,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       });
       const resposta = /** @type {any} */ (envio.resposta);
       if (envio.aguardandoEnvio) toast.info(mensagemDeGuardadoNoAparelho(rotulo));
-      else toast.success(resposta?.replay ? `${rotulo}: o servidor já tinha este registro (nada duplicado)` : `${rotulo} registrado`);
+      else toast.success(resposta?.replay ? t("livestock.oServidorJaTinhaEsteRegistroNada", "{{rotulo}}: o servidor já tinha este registro (nada duplicado)", { rotulo }) : t("livestock.registrado", "{{rotulo}} registrado", { rotulo }));
       fechar(false);
       onClose();
       void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
@@ -537,13 +538,13 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       const envio = await registrarComandoDoRebanho('identificador', corpo, {
         empresaId: empresaSelecionadaId,
         tela: {
-          rotulo: `Identificador · ${corpo.quantidade} cab · ${grupo?.nome || nomeDoPastoDoManejo()}`,
+          rotulo: t("livestock.identificadorCab", "Identificador · {{quantidade}} cab · {{nome}}", { quantidade: corpo.quantidade, nome: grupo?.nome || nomeDoPastoDoManejo() }),
           areas: grupo?.area_atual_id ? [grupo.area_atual_id] : [],
         },
       });
       const resposta = /** @type {any} */ (envio.resposta);
-      if (envio.aguardandoEnvio) toast.info(mensagemDeGuardadoNoAparelho('Identificador'));
-      else toast.success(resposta?.replay ? 'Identificador: o servidor já tinha este registro (nada duplicado)' : 'Identificador registrado');
+      if (envio.aguardandoEnvio) toast.info(mensagemDeGuardadoNoAparelho(t("livestock.identificador", "Identificador")));
+      else toast.success(resposta?.replay ? t("livestock.identificadorOServidorJaTinhaEsteRegistro", "Identificador: o servidor já tinha este registro (nada duplicado)") : t("livestock.identificadorRegistrado", "Identificador registrado"));
       setShowIdentificador(false);
       onClose();
       void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
@@ -558,7 +559,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   };
 
   const handleNascimento = (formData) =>
-    executarManejoRebanho(corpoNascimento({ empresaId: empresaSelecionadaId, areaId: areaDoManejo(), formData }), 'Nascimento', setShowNascimento);
+    executarManejoRebanho(corpoNascimento({ empresaId: empresaSelecionadaId, areaId: areaDoManejo(), formData }), t("livestock.nascimento", "Nascimento"), setShowNascimento);
 
   const handleAbate = (formData) => executarBaixa('Abate', formData, formData.data_abate, setShowAbate);
 
@@ -572,34 +573,34 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           ? formData.lotes_selecionados
           : lotes.map((l) => l.id),
       }),
-      'Mudança de categoria',
+      t("livestock.mudancaDeCategoria2", "Mudança de categoria"),
       setShowMudancaCategoria
     );
 
   // D-PROD-508: ação simples "Renomear lote" / "Atribuir lote" (online-only, atômica, idempotente).
   const usaLoteOperacional = gruposPastoCategoria.length > 0;
   const todosSemLote = usaLoteOperacional && gruposPastoCategoria.every((g) => loteDaPosicao(g).semLote);
-  const tituloAcaoLote = todosSemLote ? 'Atribuir lote' : 'Renomear lote';
+  const tituloAcaoLote = todosSemLote ? t("livestock.atribuirLote", "Atribuir lote") : t("livestock.renomearLote", "Renomear lote");
 
   const enviarLoteOperacional = async (corpo) => {
     if (!modoLedger) return recusarManejoSemLedger();
     try {
       const resposta = /** @type {any} */ (await registrarLoteOperacional(corpo));
       if (resposta?.replay) {
-        toast.success('Lote atualizado: o servidor já tinha este registro (nada duplicado).');
+        toast.success(t("livestock.loteAtualizadoOServidorJaTinhaEste", "Lote atualizado: o servidor já tinha este registro (nada duplicado)."));
       } else if (resposta?.modo_execucao === 'renomeacao_integral') {
-        toast.success(`Lote renomeado para ${resposta?.lote_operacional?.nome || corpo.novo_nome}.`);
+        toast.success(t("livestock.loteRenomeadoPara", "Lote renomeado para {{nome}}.", { nome: resposta?.lote_operacional?.nome || corpo.novo_nome }));
       } else if (resposta?.modo_execucao === 'atribuicao') {
-        toast.success(`Animais atribuídos ao lote ${resposta?.lote_operacional?.nome || corpo.novo_nome}.`);
+        toast.success(t("livestock.animaisAtribuidosAoLote", "Animais atribuídos ao lote {{nome}}.", { nome: resposta?.lote_operacional?.nome || corpo.novo_nome }));
       } else {
-        toast.success(`Animais reatribuídos ao lote ${resposta?.lote_operacional?.nome || corpo.novo_nome}.`);
+        toast.success(t("livestock.animaisReatribuidosAoLote", "Animais reatribuídos ao lote {{nome}}.", { nome: resposta?.lote_operacional?.nome || corpo.novo_nome }));
       }
       setShowRenomear(false);
       onClose();
       void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
     } catch (erro) {
       const msg = erro?.details?.offline
-        ? 'Sem internet: a alteração de lote exige conexão com o servidor. Nada foi gravado.'
+        ? t("livestock.semInternetAAlteracaoDeLoteExige2", "Sem internet: a alteração de lote exige conexão com o servidor. Nada foi gravado.")
         : mensagemDaTransferenciaLedger(erro);
       toast.error(msg);
       if (codigoDoErro(erro) === 'REBANHO_SELECAO_DESATUALIZADA' || codigoDoErro(erro) === 'REBANHO_POSICAO_MIGRADA') {
@@ -614,10 +615,10 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     const lotesParaPesar = lotes;
     const corpo = corpoPesagem({ empresaId: empresaSelecionadaId, areaId: lotesParaPesar[0]?.area_atual_id, lotes: lotesParaPesar, formData });
     if (!corpo.linhas.length) {
-      toast.error('Nenhum lote com peso válido para registrar.');
+      toast.error(t("livestock.nenhumLoteComPesoValidoParaRegistrar", "Nenhum lote com peso válido para registrar."));
       return;
     }
-    await executarManejoRebanho(corpo, 'Pesagem', setShowPesagem);
+    await executarManejoRebanho(corpo, t("livestock.pesagem", "Pesagem"), setShowPesagem);
   };
 
   // D-PROD-430: a janela de mover (sozinha com `apenasMovimentacao`).
@@ -627,7 +628,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           setShowMovimentacao(open);
           if (!open) setAreaDestinoPreSelecionada(null);
           if (!open && apenasMovimentacao) onClose?.();
-        }} titulo="Mover Lotes" largo>
+        }} titulo={t("livestock.moverLotes", "Mover Lotes")} largo>
           <FormularioMovimentacaoLote
               lotesOriginais={lotes}
               areaOrigem={areaAtual}
@@ -653,7 +654,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         <div className="mk-dp__corpo mk-dp__corpo--cards">
           <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-4 flex items-center gap-3">
             <div className="animate-spin w-5 h-5 border-2 border-[var(--ds-acento)] border-t-transparent rounded-full" />
-            <span className="text-xs font-medium text-[var(--ds-texto)]">Carregando detalhes do lote...</span>
+            <span className="text-xs font-medium text-[var(--ds-texto)]">{t("livestock.carregandoDetalhesDoLote", "Carregando detalhes do lote...")}</span>
           </div>
         </div>
       </div>
@@ -670,7 +671,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           // D-PROD-429: um grupo que só existe no aparelho (nasceu de um manejo feito sem internet) ainda não tem
           // posição no servidor: editar a informação dele fica para depois do envio.
           if (lotes.length === 1 && lotes[0]?._grupoNovoNoAparelho) {
-            toast.info(AVISO_GRUPO_SO_NO_APARELHO);
+            toast.info(t("livestock.esteGrupoNasceuDeUmManejoFeito", "Este grupo nasceu de um manejo feito sem internet e ainda espera envio: editar a informação dele fica para depois do envio."));
             return;
           }
           if (lotes.length === 1) {
@@ -681,23 +682,23 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           setShowRenomear(true);
         };
         const manejos = [
-          permissions.registrar_abate !== false && { nome: 'Saída', Icone: IconeSaida, onClick: () => abrirManejo(setShowAbate) },
-          permissions.mover_lotes !== false && { nome: 'Mover', Icone: IconeMoverAnimais, onClick: () => abrirManejo(setShowMovimentacao) },
-          permissions.mudar_categoria_lotes !== false && { nome: 'Mudar Categoria', Icone: IconeMudarCategoria, onClick: () => abrirManejo(setShowMudancaCategoria) },
-          permissions.registrar_nascimento !== false && { nome: 'Nascimento', Icone: IconeNascimento, onClick: () => abrirManejo(setShowNascimento) },
-          permissions.registrar_morte !== false && { nome: 'Morte', Icone: IconeMorte, onClick: () => abrirManejo(setShowMorte) },
-          permissions.pesar_lotes !== false && { nome: 'Pesar', Icone: IconePesar, onClick: () => abrirManejo(setShowPesagem) },
+          permissions.registrar_abate !== false && { nome: t("livestock.saida", "Saída"), Icone: IconeSaida, onClick: () => abrirManejo(setShowAbate) },
+          permissions.mover_lotes !== false && { nome: t("livestock.mover2", "Mover"), Icone: IconeMoverAnimais, onClick: () => abrirManejo(setShowMovimentacao) },
+          permissions.mudar_categoria_lotes !== false && { nome: t("livestock.mudarCategoria", "Mudar Categoria"), Icone: IconeMudarCategoria, onClick: () => abrirManejo(setShowMudancaCategoria) },
+          permissions.registrar_nascimento !== false && { nome: t("livestock.nascimento", "Nascimento"), Icone: IconeNascimento, onClick: () => abrirManejo(setShowNascimento) },
+          permissions.registrar_morte !== false && { nome: t("livestock.morte", "Morte"), Icone: IconeMorte, onClick: () => abrirManejo(setShowMorte) },
+          permissions.pesar_lotes !== false && { nome: t("livestock.pesar", "Pesar"), Icone: IconePesar, onClick: () => abrirManejo(setShowPesagem) },
           permissions.renomear_lotes !== false && (usaLoteOperacional
             ? { nome: tituloAcaoLote, Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowRenomear) }
-            : { nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear }),
+            : { nome: t("livestock.editarInformacao", "Editar Informação"), Icone: IconeEditarInformacao, onClick: abrirRenomear }),
           // Etapa 4: nos grupos do modelo pasto × categoria.
-          permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeIdentificador, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
+          permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: t("livestock.identificador", "Identificador"), Icone: IconeIdentificador, onClick: () => abrirManejo(setShowIdentificador), frase: t("livestock.marcarOuTirarAMarca", "Marcar ou tirar a marca") },
         ].filter(Boolean);
         const historicos = [
-          permissions.visualizar_historico_movimentacoes_lote !== false && { nome: 'Movimentação', rotulo: 'Histórico de Movimentação', Icone: IconeHistoricoMovimentacao, onClick: () => setShowHistorico(true) },
-          permissions.visualizar_historico_suplementacao_lote !== false && { nome: 'Suplementação', rotulo: 'Histórico de Suplementação', Icone: IconeHistoricoSuplementacao, onClick: () => setShowHistoricoSupl(true) },
+          permissions.visualizar_historico_movimentacoes_lote !== false && { nome: t("livestock.movimentacao", "Movimentação"), rotulo: t("livestock.historicoDeMovimentacao", "Histórico de Movimentação"), Icone: IconeHistoricoMovimentacao, onClick: () => setShowHistorico(true) },
+          permissions.visualizar_historico_suplementacao_lote !== false && { nome: t("livestock.suplementacao", "Suplementação"), rotulo: t("livestock.historicoDeSuplementacao", "Histórico de Suplementação"), Icone: IconeHistoricoSuplementacao, onClick: () => setShowHistoricoSupl(true) },
         ].filter(Boolean);
-        return <AcoesDoLote grupos={[{ titulo: 'Manejos', itens: manejos }, { titulo: 'Históricos', itens: historicos }]} />;
+        return <AcoesDoLote grupos={[{ titulo: t("livestock.manejos", "Manejos"), itens: manejos }, { titulo: t("livestock.historicos", "Históricos"), itens: historicos }]} />;
       })();
 
   // A raiz do conteúdo é o `.mk-dp` da casca (filho direto do `.mk-ll` do
@@ -717,7 +718,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
 
       {dialogoMover}
 
-      <LancLoteDialogo open={showMorte} onOpenChange={setShowMorte} titulo="Registrar Morte">
+      <LancLoteDialogo open={showMorte} onOpenChange={setShowMorte} titulo={t("livestock.registrarMorte", "Registrar Morte")}>
           {showMorte &&
             <FormularioMorte
               lote={lotes}
@@ -728,7 +729,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showNascimento} onOpenChange={setShowNascimento} titulo="Registrar Nascimento">
+      <LancLoteDialogo open={showNascimento} onOpenChange={setShowNascimento} titulo={t("livestock.registrarNascimento", "Registrar Nascimento")}>
           {showNascimento &&
             <FormularioNascimento
               lote={lotes}
@@ -738,7 +739,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showAbate} onOpenChange={setShowAbate} titulo="Registrar Saída">
+      <LancLoteDialogo open={showAbate} onOpenChange={setShowAbate} titulo={t("livestock.registrarSaida", "Registrar Saída")}>
           {showAbate &&
             <FormularioAbate
               lote={lotes}
@@ -749,14 +750,14 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showMudancaCategoria} onOpenChange={setShowMudancaCategoria} titulo="Mudança de Categoria">
+      <LancLoteDialogo open={showMudancaCategoria} onOpenChange={setShowMudancaCategoria} titulo={t("livestock.mudancaDeCategoria", "Mudança de Categoria")}>
           <FormularioMudancaCategoria
               lote={lotes}
               onSubmit={handleMudancaCategoria}
               onCancel={() => setShowMudancaCategoria(false)} />
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showPesagem} onOpenChange={setShowPesagem} titulo="Registrar Pesagem">
+      <LancLoteDialogo open={showPesagem} onOpenChange={setShowPesagem} titulo={t("livestock.registrarPesagem", "Registrar Pesagem")}>
           {showPesagem &&
             <FormularioPesagem
               lote={lotes}
@@ -766,11 +767,11 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo="Histórico de Movimentação" largo somenteLeitura>
+      <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo={t("livestock.historicoDeMovimentacao", "Histórico de Movimentação")} largo somenteLeitura>
           <HistoricoMovimentacoes lotes={lotes} areaId={areaAtual?.id} />
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showHistoricoSupl} onOpenChange={setShowHistoricoSupl} titulo="Histórico de Suplementação" largo somenteLeitura>
+      <LancLoteDialogo open={showHistoricoSupl} onOpenChange={setShowHistoricoSupl} titulo={t("livestock.historicoDeSuplementacao", "Histórico de Suplementação")} largo somenteLeitura>
           {lotes.map((lote, i) =>
             <div key={lote.id} className={i > 0 ? "mk-hist__separador" : undefined}>
               <HistoricoSuplementacaoLote loteId={lote.id} loteNome={lote.nome} />
@@ -778,7 +779,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           )}
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showIdentificador} onOpenChange={setShowIdentificador} titulo="Identificador">
+      <LancLoteDialogo open={showIdentificador} onOpenChange={setShowIdentificador} titulo={t("livestock.identificador", "Identificador")}>
           {showIdentificador &&
             <IdentificadorGrupoForm
               grupos={gruposPastoCategoria}
@@ -789,7 +790,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       </LancLoteDialogo>
 
       {/* D-PROD-508: Renomear / Atribuir lote operacional (ou fallback legado em posições antigas) */}
-      <LancLoteDialogo open={showRenomear} onOpenChange={setShowRenomear} titulo={usaLoteOperacional ? tituloAcaoLote : "Editar Informação"}>
+      <LancLoteDialogo open={showRenomear} onOpenChange={setShowRenomear} titulo={usaLoteOperacional ? tituloAcaoLote : t("livestock.editarInformacao", "Editar Informação")}>
           {usaLoteOperacional ? (
             showRenomear ? (
               <RenomearLoteForm
@@ -805,7 +806,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             ) : null
           ) : !loteParaRenomear && lotes.length > 1 ?
             <div className="mk-ll">
-              <p className="mk-ll__texto">Selecione o grupo desta área para editar:</p>
+              <p className="mk-ll__texto">{t("livestock.selecioneOGrupoDestaAreaParaEditar", "Selecione o grupo desta área para editar:")}</p>
               {lotes.filter((l) => !l._grupoNovoNoAparelho).map((l) =>
               <button type="button" key={l.id} className="mk-ll__opcao" onClick={() => {
                 setLoteParaRenomear(l);
