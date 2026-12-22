@@ -19,6 +19,7 @@
 import { randomUUID } from 'node:crypto';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { anotarFazendaConferida } from '../../shared/request/fazendaDaRequisicao.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { buscarRegistro as buscarEmpresa } from '../empresas/empresaRepository.js';
@@ -108,6 +109,7 @@ const exigirEmpresaDoTenant = async (tx, clienteId, empresaId) => {
   if (!empresa) {
     throw new AppError('EMPRESA_NOT_FOUND', 'Empresa não encontrada neste tenant');
   }
+  anotarFazendaConferida(empresa.id);
   return empresa;
 };
 

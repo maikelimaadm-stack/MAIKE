@@ -19,6 +19,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { travarEscopo } from '../gestao/gestaoComum.js';
+import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 
 export const ENTIDADE_CARTAO = 'AssistenteCartao';
 export const ACOES_CARTAO = Object.freeze({
@@ -84,6 +85,8 @@ const registro = (quem, opId, acao, dados) => ({
   dados_anteriores: null,
   dados_novos: dados,
   request_id: String(quem.requestId ?? 'assistente').slice(0, 64),
+  origem: ORIGENS.IA,
+  operacao_id: opId, // o mesmo operation_id do lançamento: a trilha liga o cartão ao que ele gravou
 });
 
 /**

@@ -48,6 +48,10 @@ declare module 'fastify' {
      * tenant nem autorização.
      */
     aparelhoId: string | null;
+    /** D-PROD-703: de onde veio (`ORIGENS`). Só o servidor marca; nunca lida da requisição. */
+    origem: string;
+    /** D-PROD-703: o `operation_id` do comando, ou `null`. Só rastreabilidade. */
+    operacaoId: string | null;
     /** Nulo até a rota exigir autenticação. */
     auth: AuthContext | null;
     /**

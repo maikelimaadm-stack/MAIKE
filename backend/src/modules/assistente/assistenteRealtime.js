@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto';
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { exigirEmpresaDoTenant, travarEscopo } from '../gestao/gestaoComum.js';
 import { conferirLimites, registrarUso, usoVazio } from './assistenteCusto.js';
 import { HOST_OPENAI } from './provedores/openaiResponses.js';
@@ -116,6 +117,7 @@ const linha = (clienteId, usuarioId, id, acao, dados, requestId) => ({
   dados_anteriores: null,
   dados_novos: dados,
   request_id: String(requestId ?? 'assistente-realtime').slice(0, 64),
+  origem: ORIGENS.IA,
 });
 
 /** @param {any} db @param {string} clienteId */

@@ -20,6 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { exigirEmpresaDoTenant, travarEscopo } from '../gestao/gestaoComum.js';
 
 export const ENTIDADE_COTACAO = 'AssistenteCotacao';
@@ -78,6 +79,7 @@ const linha = (clienteId, usuarioId, entidade, id, acao, dados) => ({
   dados_anteriores: null,
   dados_novos: dados,
   request_id: 'assistente-cotacao',
+  origem: ORIGENS.IA,
 });
 
 const SELECIONA = { acao: true, usuario_id: true, dados_novos: true, createdAt: true, id: true };

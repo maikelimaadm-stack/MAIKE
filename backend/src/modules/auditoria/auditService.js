@@ -17,6 +17,8 @@
 import { auditWriteFailed } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { inserirAuditLog, inserirAuditLogsEmLote, listarAuditLogs } from './auditRepository.js';
+import { metadadosDaTrilha } from './metadadosDaTrilha.js';
+import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { numerarCriacoesAuditadas } from '../idGlobal/idGlobalService.js';
 
 /**
@@ -109,7 +111,7 @@ export const sanitizarPayload = (valor, profundidade = 0) => {
  * reserva o ID Global e grava o `RegistroGlobal`, no MESMO `tx`. Sem `tx`, numa
  * transação própria. Qualquer outro evento segue exatamente como antes.
  *
- * @param {{requestId: string, aparelhoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{requestId: string, aparelhoId?: string|null, origem?: string, operacaoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{acao: string, entidade: string, entidadeId?: string|null,
  *          dadosAnteriores?: unknown, dadosNovos?: unknown}} evento
  * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
@@ -127,6 +129,7 @@ export const registrarEvento = async (contexto, evento, tx) => {
       evento.dadosAnteriores === undefined ? null : sanitizarPayload(evento.dadosAnteriores),
     dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos),
     request_id: contexto.requestId,
+    ...metadadosDaTrilha(contexto, evento),
   };
 
   let gravado;
@@ -147,7 +150,7 @@ export const registrarEvento = async (contexto, evento, tx) => {
  * As criações de lançamento do lote ganham o ID Global no mesmo `tx` (números
  * consecutivos, na ordem do lote).
  *
- * @param {{requestId: string, aparelhoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{requestId: string, aparelhoId?: string|null, origem?: string, operacaoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{acao: string, entidade: string, entidadeId?: string|null, dadosAnteriores?: unknown, dadosNovos?: unknown}[]} eventos
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  */
@@ -163,6 +166,7 @@ export const registrarEventosEmLote = async (contexto, eventos, tx) => {
     dados_anteriores: evento.dadosAnteriores === undefined ? null : sanitizarPayload(evento.dadosAnteriores),
     dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos),
     request_id: contexto.requestId,
+    ...metadadosDaTrilha(contexto, evento),
   }));
   let gravados;
   try {
@@ -180,7 +184,9 @@ export const registrarEventosEmLote = async (contexto, eventos, tx) => {
  * `usuario_id` fica nulo, e o contrato admite isso **somente** aqui. O
  * `cliente_id` continua obrigatório: log sem tenant não é auditável.
  *
- * @param {{requestId: string}} contexto
+ * D-PROD-703: a origem é a do contexto (automação, administração…) ou, sem ela, `sistema`.
+ *
+ * @param {{requestId: string, aparelhoId?: string|null, origem?: string, operacaoId?: string|null}} contexto
  * @param {string} clienteId
  * @param {{acao: string, entidade: string, entidadeId?: string|null, dadosNovos?: unknown}} evento
  * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
@@ -199,6 +205,7 @@ export const registrarEventoDeSistema = async (contexto, clienteId, evento, tx) 
     dados_anteriores: null,
     dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos),
     request_id: contexto.requestId,
+    ...metadadosDaTrilha({ ...contexto, origem: contexto.origem ?? ORIGENS.SISTEMA }, evento),
   };
 
   try {
