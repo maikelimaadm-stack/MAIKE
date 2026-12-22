@@ -234,6 +234,17 @@ export const montarRelatorio = (doc, { linhas, anteriores = null }, { existe, ho
     if (c.acumulado === undefined) { todos.forEach((p) => contas.get(c.id)?.(p)); continue; }
     acumular(c.id, c.acumulado, naTela.map((p) => p.l));
     if (anteriores) acumular(c.id, c.acumulado, naTela.map((p) => /** @type {any} */ (p.antes).l));
+    // O subtotal mostra até onde se chegou no fim do bloco dele.
+    for (const { pares: dele, subtotal } of blocos) {
+      for (const qual of /** @type {const} */ (['l', 'antes'])) {
+        const no = (/** @type {Par} */ p) => (qual === 'l' ? p.l : p.antes?.l);
+        const alvo = subtotal && no(subtotal);
+        if (!alvo) continue;
+        const doBloco = /** @type {LinhaPronta[]} */ (dele.map(no));
+        const ate = doBloco.filter((l) => l.valores[c.id] !== null).pop() ?? doBloco[doBloco.length - 1];
+        guardar(alvo, c.id, { valor: ate.valores[c.id], motivo: ate.motivos[c.id], moeda: ate.unidades[c.id] });
+      }
+    }
     // Somando tudo chega-se ao total: é sobre ele que sai "quanto por cento até aqui".
     for (const l of [geral.l, geral.antes?.l]) if (l) guardar(l, c.id, { valor: l.valores[c.acumulado] ?? null, motivo: l.motivos[c.acumulado], moeda: l.unidades[c.acumulado] });
   }

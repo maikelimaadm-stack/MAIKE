@@ -142,6 +142,19 @@ describe('a conta', () => {
     assert.deepEqual([so3.linhas.length, so3.cortadas, so3.linhas[4].valores.s], [5, 1, '6.0000'], 'o subtotal continua sendo de tudo');
   });
 
+  test('acumulado no subtotal: até onde se chegou no fim do bloco, com o que se calcula sobre ele, nos dois períodos', () => {
+    const d = doc({ comparar: 'periodo_anterior', grupos: [{ campo: 'direcao' }, { campo: 'parceiro' }], subtotais: true, colunas: [{ id: 's', conta: 'soma', campo: 'valor' }, { id: 'ac', acumulado: 's' }, { id: 'pc', nome: 'Até aqui', percentual: 'ac' }, { id: 'an', anterior: 'ac' }, { id: 'va', variacao: 'ac' }] });
+    const receber = { direcao: 'RECEBER' };
+    const r = montar(d, [t('A', '1'), t('B', '4'), t('A', '5', receber)], [t('A', '2'), t('A', '2', receber)]);
+    assert.deepEqual(r.linhas.map((l) => [l.tipo, l.valores.ac, l.valores.pc, l.valores.an, l.valores.va]), [
+      ['linha', '1.0000', '10.0', '2.0000', '-50.0'], ['linha', '5.0000', '50.0', '2.0000', '150.0'], ['subtotal', '5.0000', '50.0', '2.0000', '150.0'],
+      ['linha', '10.0000', '100.0', '4.0000', '150.0'], ['subtotal', '10.0000', '100.0', '4.0000', '150.0'],
+    ]);
+    assert.deepEqual([r.linhas[2].unidades.ac, r.total.valores.ac], ['BRL', '10.0000']);
+    const misto = montar(d, [t('A', '1'), t('B', '4', { moeda: 'USD' })], []);
+    assert.deepEqual([misto.linhas[2].valores.ac, misto.linhas[2].motivos.ac], [null, 'MOEDAS_MISTURADAS']);
+  });
+
   test('comparação: antes, variação, grupo que sumiu e grupo novo', () => {
     const d = doc({ comparar: 'periodo_anterior', grupos: [{ campo: 'parceiro' }], colunas: [{ id: 's', conta: 'soma', campo: 'valor' }, { id: 'a', anterior: 's' }, { id: 'v', variacao: 's' }] });
     const r = montar(d, [t('A', '15'), t('N', '3')], [t('A', '10'), t('Z', '4')]);
