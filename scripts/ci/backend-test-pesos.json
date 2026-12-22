@@ -238,6 +238,8 @@
     "planejamentoProdutos.test.mjs": 4968,
     "pos99HotfixCadastrosNativo.test.mjs": 2307,
     "posicaoEditarInformacao.test.mjs": 19064,
+    "plataformaImportador.test.mjs": 9800,
+    "plataformaImportadorLeitura.test.mjs": 500,
     "processoAreaCadastro.test.mjs": 6747,
     "produtoPrevistoUnidade.test.mjs": 259,
     "produtoUnidadeLitros.test.mjs": 4746,

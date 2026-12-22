@@ -165,6 +165,7 @@ export default function Marcas() {
 
   return (
     <CadastroBase1Screen
+      vinculos="Marca"
       workspaceTitle={t("inventory.marcas", "Marcas")}
       searchPlaceholder={t("inventory.buscarMarcas", "Buscar marcas…")}
       formId={FORMULARIO_MARCA_ID}

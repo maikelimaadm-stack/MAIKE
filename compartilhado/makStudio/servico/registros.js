@@ -11,7 +11,7 @@ import { LIMITES, iguais } from '../constantes.js';
 import { prepararConsulta } from '../consulta.js';
 import { campoDe, camposVivos, politicaOffline } from '../definicao.js';
 import { EVENTOS_DO_STUDIO } from '../fonte.js';
-import { assinaturaDoIndice, buscaDoRegistro, indiceDoRegistro, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
+import { assinaturaDoIndice, buscaDoRegistro, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
 import { PERMISSAO_DA_ACAO, SITUACOES_DA_ACAO } from '../tela.js';
 import { tipoDe, vazio } from '../tipos.js';
 import { recebe } from './definicoes.js';
@@ -166,7 +166,7 @@ export const criarServicoDeRegistros = (porta) => {
       if (!antes || antes.excluido_em || antes.definicao_id !== d.id || antes.empresa_id !== c.empresa_id || antes.ambiente !== c.ambiente) naoAchei('o registro');
       const r = /** @type {LinhaDoRegistro} */ (antes);
       if (!SITUACOES_DA_ACAO[c.acao].includes(r.situacao)) throw new RecusaDoStudio('situacao_nao_permite', 'a situação do registro não permite esta ação', { situacao: r.situacao }, 'conflito');
-      if (c.versao_registro !== r.versao) throw new RecusaDoStudio('registro_desatualizado', 'este registro foi mudado por outra pessoa', { atual: paraFora(def, r, grupos), versao: r.versao }, 'conflito');
+      if (c.versao_registro !== r.versao) throw new RecusaDoStudio('registro_desatualizado', 'este registro foi mudado por outra pessoa', { atual: paraFora(atual.documento, r, grupos), versao: r.versao }, 'conflito');
     }
     if (['confirmar', 'aprovar', 'recusar', 'cancelar'].includes(c.acao) && def.fluxo?.confirmacao !== true) throw new RecusaDoStudio('sem_confirmacao', 'este módulo não tem confirmação');
 
@@ -178,6 +178,9 @@ export const criarServicoDeRegistros = (porta) => {
     let pedeAprovacao = false;
 
     if (mexeNosValores) {
+      // Citar uma versão antiga não abre um campo que a de hoje restringe.
+      const negados = feita.numero === atual.numero ? [] : mudancasSemPermissao(atual.documento, c.valores ?? {}, valores, grupos);
+      if (negados.length) throw new RecusaDoStudio('registro_invalido', negados[0].mensagem, { erros: negados });
       const { valores: entrada, copias, avisos: dosCadastros } = await lerVinculos(def, c.valores ?? {}, valores, acesso, a, c.empresa_id, c.ambiente);
       // A hora do registro é a do aparelho quando ela veio: feito sem internet ontem, a data padrão é ontem.
       const ctx = { grupos, anteriores: antes ? valores : null, hoje: acesso.hoje(c.empresa_id, quando), agora: quando, usuario: acesso.usuario, copias };

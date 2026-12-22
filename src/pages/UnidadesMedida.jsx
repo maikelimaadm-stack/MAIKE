@@ -173,6 +173,7 @@ export default function UnidadesMedida() {
 
   return (
     <CadastroBase1Screen
+      vinculos="UnidadeMedida"
       workspaceTitle={t("common.unidadesDeMedida", "Unidades de medida")}
       searchPlaceholder={t("common.buscarUnidades", "Buscar unidades…")}
       formId={FORMULARIO_UNIDADE_MEDIDA_ID}

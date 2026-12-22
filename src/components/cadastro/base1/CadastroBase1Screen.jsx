@@ -11,11 +11,13 @@ import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBas
 import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { caixaDoSistemaNoIphone, confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
+import { useAcaoVinculos, useRegistroPedido } from "@/hooks/useVinculosDaTela";
 import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
 const X = ICONE_DA_ACAO.fechar.web;
+const SEM_TIPOS = Object.freeze(/** @type {string[]} */ ([]));
 
 /**
  * Composição compartilhada Motor Base1 — workspace + chrome + registro.
@@ -53,9 +55,14 @@ const X = ICONE_DA_ACAO.fechar.web;
  *   resumoExtra?: React.ReactNode,
  *   recordMigalha?: boolean,
  *   recordSubtitulo?: { texto: string, semInternet?: boolean },
+ *   vinculos?: string | ((linha: any) => { entidade: string, id: string, nome?: string | null } | null),
+ *   registroPorTipo?: readonly string[],
  * }} props `onCreate` (opt-in, D-PROD-267): o que o botão de criar faz; padrão, o formulário do registro novo
  *   (`controller.openNew`). `contagemNomes`, `resumoExtra`, `recordMigalha` e `recordSubtitulo` (opt-in, D-PROD-744) vão
  *   para o `CadastroListaChrome`.
+ *   `vinculos` (D-PROD-771): o tipo do registro no servidor, e a ação Vínculos aparece com um marcado; onde a linha não é
+ *   o próprio registro (movimentos), a função que diz qual é. `registroPorTipo`: os tipos que a janela Vínculos abre aqui
+ *   (padrão, o próprio `vinculos`).
  */
 export default function CadastroBase1Screen({
   workspaceTitle,
@@ -89,6 +96,8 @@ export default function CadastroBase1Screen({
   resumoExtra = null,
   recordMigalha = false,
   recordSubtitulo = undefined,
+  vinculos = undefined,
+  registroPorTipo = undefined,
 }) {
   const [impressao, setImpressao] = useState(/** @type {any} */ (null));
   const fimDaImpressao = useCallback(() => setImpressao(null), []);
@@ -144,6 +153,9 @@ export default function CadastroBase1Screen({
       viva = false;
     };
   }, [c.deleteState.open, noIphone]);
+
+  const acaoVinculos = useAcaoVinculos(c, vinculos);
+  useRegistroPedido(c, registroPorTipo ?? (typeof vinculos === "string" ? [vinculos] : SEM_TIPOS), vinculos);
 
   return (
     <>
@@ -222,6 +234,7 @@ export default function CadastroBase1Screen({
           onNew={showCreate ? onCreate ?? c.openNew : undefined}
           onEdit={showEdit ? c.handleEditSelected : undefined}
           onDuplicate={showDuplicate ? c.handleDuplicateSelected : undefined}
+          onVinculos={acaoVinculos}
           onDelete={showDelete ? c.handleDeleteSelected : undefined}
           onExportCsv={podeImprimirEExportar() ? onExportCsv ?? c.exportCsv : undefined}
           onPrint={podeImprimirEExportar() ? onPrint ?? handlePrintPadrao : undefined}

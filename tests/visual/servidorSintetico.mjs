@@ -99,6 +99,37 @@ const CONTAS = [
 
 const SALDOS_DO_REBANHO = { '2026-10-17': 70, '2026-10-22': 81, '2026-10-27': 81, '2026-11-01': 80, '2026-11-06': 80, '2026-11-11': 81, '2026-11-16': 81 };
 
+// D-PROD-771: o que usa o Glifosato (a janela Vínculos).
+const movimento = (n, tipo, data, detalhe, quantidade) => ({
+  id: `mv${n}`, tipo_registro: 'MovimentacaoEstoque', empresa_id: EMPRESA, titulo: 'Glifosato', numero: String(n), data, detalhe, quantidade, unidade: 'L', local: 'Depósito sede', tipo, situacao: 'Ativa', excluido: false,
+});
+const compra = (id, numero, data, parceiro, valor, situacao) => ({
+  id, tipo_registro: 'OperacaoFinanceira', empresa_id: EMPRESA, titulo: parceiro, numero, data, valor, moeda: 'BRL', situacao, tipo: 'PAGAR', tipo_detalhado: 'COM_PRODUTOS', excluido: false,
+});
+const VINCULOS_DO_GLIFOSATO = {
+  entidade: 'Produto', id: 'p-glifosato', nome: 'Glifosato', rotulo: 'Produto', pode_excluir: false, so_inativa: false, total: 12, total_que_prende: 12, motivos: [{ codigo: 'movimentacoes_estoque', mensagem: null }],
+  grupos: [
+    {
+      chave: 'movimentacoes_estoque', rotulo: 'Movimentações de estoque', tipo_registro: 'MovimentacaoEstoque', total: 8, prende: true, detalhes: true, proximo_cursor: 'c1',
+      itens: [
+        movimento(15, 'Saída', '2026-11-14', 'Aplicação no pasto', '40'), movimento(14, 'Saída', '2026-11-12', 'Aplicação no pasto', '40'), movimento(12, 'Saída', '2026-11-05', 'Aplicação no pasto', '25.5'),
+        movimento(9, 'Saída', '2026-10-28', 'Perda', '5'), movimento(7, 'Entrada', '2026-10-20', 'Agropecuária Boa Vista', '200'),
+      ],
+    },
+    {
+      chave: 'lancamentos_financeiros', rotulo: 'Lançamentos financeiros', tipo_registro: 'OperacaoFinanceira', total: 3, prende: true, detalhes: true, proximo_cursor: null,
+      itens: [
+        compra('of101', '101', '2026-11-08', 'Agropecuária Boa Vista', '1250.00', 'CONFIRMADO'), compra('of96', '96', '2026-10-02', 'Agropecuária Boa Vista', '620.00', 'CONFIRMADO'),
+        compra('of88', '88', '2026-09-11', 'Cooperativa Mista', '310.00', 'RASCUNHO'),
+      ],
+    },
+    {
+      chave: 'planejamentos', rotulo: 'Planejamentos', tipo_registro: 'ProcessoArea', total: 1, prende: true, detalhes: true, proximo_cursor: null,
+      itens: [{ id: 'pl1', tipo_registro: 'ProcessoArea', empresa_id: EMPRESA, titulo: 'Dessecação', detalhe: 'Pasto sede', data: '2027-01-20', situacao: 'ABERTO', excluido: false }],
+    },
+  ],
+};
+
 const pagina = (items) => ({ items, next_cursor: null, has_more: false, total: items.length, limit: 100 });
 
 /** @type {Record<string, (query: URLSearchParams) => unknown>} */
@@ -117,6 +148,7 @@ const LEITURAS = {
   '/lotes': () => LOTES,
   '/produtos': () => PRODUTOS,
   '/produtos/page': () => pagina(PRODUTOS),
+  '/vinculos/Produto/p-glifosato': () => VINCULOS_DO_GLIFOSATO,
   '/lancamentos-tarefa': () => TAREFAS,
   '/usuarios/page': () => pagina(CONTAS),
   '/estoque/relatorio/estoque-atual': () => RELATORIO_DO_ESTOQUE,

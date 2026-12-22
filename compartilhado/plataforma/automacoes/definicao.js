@@ -13,7 +13,10 @@
  *
  * Não há ação que grave sozinha nem que mande para fora do sistema.
  */
-import { TIPOS_PERIODO, agregacoesDoTipo, resolverPeriodo, validarCondicao, validarFormula } from '../index.js';
+import { agregacoesDoTipo, validarCondicao, validarFormula } from '../index.js';
+import { camposDoMotor, conferirLeitura, doMapa, limitaData } from '../leitura.js';
+
+export { camposDoMotor, doMapa };
 
 export const FORMATO_AUTOMACAO = 1;
 export const TIPO_AUTOMACAO = 'automacao';
@@ -42,18 +45,11 @@ const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
  */
 
 const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-/** Item próprio de um mapa. @template T @param {Record<string, T>|undefined} mapa @param {any} id @returns {T|null} */
-export const doMapa = (mapa, id) => (typeof id === 'string' && mapa && Object.hasOwn(mapa, id) ? mapa[id] : null);
-
 /** @param {string} [nome] */
 export const automacaoVazia = (nome = '') => ({ formato: FORMATO_AUTOMACAO, tipo: TIPO_AUTOMACAO, nome, descricao: '', quando: null, olhar: null, se: null, entao: [], repetir: 'quando_comecar' });
 
 /** Os campos citados num texto (`{saldo}`). @param {unknown} texto @returns {string[]} */
 export const marcasDoTexto = (texto) => [...new Set([...String(texto ?? '').matchAll(MARCA)].map((m) => m[1]))];
-
-const doMotor = (/** @type {CampoVisto} */ c) => Object.fromEntries(['tipo', 'casas', 'grandeza', 'unidade', 'opcoes', 'unidade_de'].flatMap((k) => (/** @type {any} */ (c)[k] === undefined || /** @type {any} */ (c)[k] === null ? [] : [[k, /** @type {any} */ (c)[k]]])));
-/** @param {readonly CampoVisto[]} campos @returns {import('../campos.js').Campos} */
-export const camposDoMotor = (campos) => /** @type {any} */ (Object.fromEntries(campos.map((c) => [c.id, doMotor(c)])));
 
 /** A conta de um grupo como fórmula sobre a lista `linhas`. @param {any} c */
 export const formulaDaConta = (c) => (c.conta === 'contagem' ? { agregar: 'contagem', tabela: 'linhas' } : { agregar: c.conta, tabela: 'linhas', valor: { campo: c.campo } });
@@ -111,9 +107,6 @@ export const camposDaFonteUsados = (doc, existe, acao) => {
   return [...usados].filter((c) => f.campos.some((x) => x.id === c)).sort();
 };
 
-/** A condição limita o campo da data (para um fato sem período não varrer a vida toda)? @param {any} no @param {string} campo @returns {boolean} */
-const limitaData = (no, campo) => (Array.isArray(no?.e) ? no.e.some((/** @type {any} */ x) => limitaData(x, campo)) : no?.campo === campo && ['igual', 'maior', 'maior_igual', 'menor', 'menor_igual', 'entre'].includes(no?.op));
-
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
@@ -164,16 +157,7 @@ export const conferirAutomacao = (doc, { existe }) => {
     const indicador = doMapa(existe.indicadores, olhar.indicador);
     so(olhar, olhar.fonte !== undefined ? ['fonte', 'periodo', 'recorte', 'so_do_fato', 'agrupar'] : ['indicador', 'periodo', 'recorte'], 'olhar');
     if (olhar.fonte !== undefined ? !fonte : !indicador) falta('dados_desconhecidos', 'olhar', `estes dados não existem ou você não pode ver: ${olhar.fonte ?? olhar.indicador}`);
-    if (olhar.periodo !== undefined) {
-      if (!TIPOS_PERIODO.includes(olhar.periodo?.tipo)) barra('formato', 'olhar.periodo', 'período desconhecido');
-      else try { resolverPeriodo(olhar.periodo, '2026-01-15'); } catch (e) { barra('formato', 'olhar.periodo', /** @type {Error} */ (e).message); }
-      if ((fonte && !fonte.data) || (indicador && !indicador.com_periodo)) falta('periodo', 'olhar.periodo', 'estes dados são a situação de agora: não têm período');
-    }
-    if (olhar.recorte !== undefined) {
-      const aceitos = fonte ? fonte.campos.filter((c) => c.cadastro).map((c) => c.id) : indicador?.recortes ?? [];
-      if (!ehObjeto(olhar.recorte) || Object.values(olhar.recorte).some((v) => typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(v))) barra('formato', 'olhar.recorte', 'o recorte é o código de um cadastro');
-      else for (const k of Object.keys(olhar.recorte)) if ((fonte || indicador) && !aceitos.includes(k)) falta('recorte', `olhar.recorte.${k}`, `não dá para recortar por ${k}`);
-    }
+    conferirLeitura(olhar, { fonte, indicador, caminho: 'olhar.' }, { barra, falta });
     if (olhar.so_do_fato !== undefined && typeof olhar.so_do_fato !== 'boolean') barra('formato', 'olhar.so_do_fato', 'verdadeiro ou falso');
     if (olhar.so_do_fato === true) {
       if (quando?.tipo !== 'fato') falta('so_do_fato', 'olhar.so_do_fato', 'olhar só o registro do fato pede um gatilho de fato');

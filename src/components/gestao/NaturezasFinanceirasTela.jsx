@@ -254,6 +254,7 @@ export default function NaturezasFinanceirasTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        vinculos="NaturezaFinanceira"
         workspaceTitle={t("finance.naturezasFinanceiras", "Naturezas Financeiras")}
         searchPlaceholder={t("finance.buscarNaturezas", "Buscar naturezas…")}
         formId={FORMULARIO_NATUREZA_ID}

@@ -160,6 +160,7 @@ export default function TiposAtividade() {
 
   return (
     <CadastroBase1Screen
+      vinculos="TipoAtividade"
       workspaceTitle={t("activities.tiposDeAtividade", "Tipos de atividade")}
       searchPlaceholder={t("activities.buscarTiposDeAtividade", "Buscar tipos de atividade…")}
       formId={FORMULARIO_TIPO_ATIVIDADE_ID}

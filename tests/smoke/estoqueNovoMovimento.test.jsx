@@ -1394,7 +1394,7 @@ describe('D-PROD-382 — Editar, Duplicar e Excluir no ⚡ da linha de Movimento
 
   it('entrada do estoque: o ⚡ tem Ver detalhes, Editar, Duplicar e Excluir; movimento de outra origem só tem Ver detalhes', async () => {
     await abrirMovimentos();
-    expect(itensDoMenu(await abrirAcoes('108'))).toEqual(['Ver detalhes', 'Editar', 'Duplicar', 'Excluir']);
+    expect(itensDoMenu(await abrirAcoes('108'))).toEqual(['Ver detalhes', 'Editar', 'Duplicar', 'Vínculos', 'Excluir']);
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
     cleanup();
     await abrirMovimentos();
@@ -1455,7 +1455,7 @@ describe('D-PROD-382 — Editar, Duplicar e Excluir no ⚡ da linha de Movimento
   it('saída manual: Editar, Duplicar e Excluir com a ação `saida`; Duplicar lança uma saída nova', async () => {
     sessao.permissao = permissaoCom({ saida: true });
     await abrirMovimentos();
-    expect(itensDoMenu(await abrirAcoes('106'))).toEqual(['Ver detalhes', 'Editar', 'Duplicar', 'Excluir']);
+    expect(itensDoMenu(await abrirAcoes('106'))).toEqual(['Ver detalhes', 'Editar', 'Duplicar', 'Vínculos', 'Excluir']);
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Duplicar' }));
     const tela = await screen.findByTestId('tela-novo-movimento-estoque');
     expect(screen.getAllByText('Novo movimento (cópia da saída nº 3)').length).toBeGreaterThan(0);
@@ -1473,7 +1473,7 @@ describe('D-PROD-382 — Editar, Duplicar e Excluir no ⚡ da linha de Movimento
   it('ajuste: só Excluir (sem edição); abre o ajuste já pedindo o motivo', async () => {
     sessao.permissao = permissaoCom({ ajuste: true });
     await abrirMovimentos();
-    expect(itensDoMenu(await abrirAcoes('107'))).toEqual(['Ver detalhes', 'Excluir']);
+    expect(itensDoMenu(await abrirAcoes('107'))).toEqual(['Ver detalhes', 'Vínculos', 'Excluir']);
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Excluir' }));
     const janela = await screen.findByTestId('janela-ajuste-estoque');
     expect(await within(janela).findByTestId('ajuste-exclusao-motivo')).toBeTruthy();

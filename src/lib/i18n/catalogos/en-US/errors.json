@@ -47,6 +47,7 @@
   "estaFormulacaoJaFoiUsadaEmLancamento": "This formulation has already been used in supplementation entry(ies) and cannot be deleted. Deactivate it.",
   "estaFormulacaoNaoFoiEncontradaAtualizeA": "This formulation was not found. Refresh the list and try again.",
   "estaLeituraDeCochoNaoFoiEncontrada": "This feed bunk reading was not found. Refresh the map and try again.",
+  "estaLeituraReajustouUmCicloFechado": "This reading cannot be deleted: it adjusted a feed bunk cycle that has already closed. Nothing was deleted.",
   "estaLinhaNaoFoiEncontradaNesteApontamento": "This line was not found in this work log. The work logs will be reloaded. Nothing was changed.",
   "estaListaENativaDoSistemaE": "This list is built into the system and cannot be deleted.",
   "estaMarcaNaoFoiEncontradaAtualizeA": "This brand was not found. Refresh the list and try again.",

@@ -137,6 +137,26 @@ export const prepararRegistro = (def, entrada, ctx) => {
   return { ok: r.erros.length === 0, valores, erros: r.erros, avisos, pendencias: r.pendencias, ocultos: r.ocultos, pedeAprovacao, soNoServidor };
 };
 
+/**
+ * O que a pessoa mandou em campo que `def` não a deixa editar. Serve à versão de HOJE quando o pedido cita uma antiga: a
+ * restrição criada depois vale para ele também. Mandar o que já estava gravado, ou nada num registro novo, não é mudar.
+ * @param {Record<string, any>} def @param {Record<string, any>} entrada @param {Record<string, any>} antes @param {import('./acesso.js').GruposDaPessoa} grupos @returns {Falha[]}
+ */
+export const mudancasSemPermissao = (def, entrada, antes, grupos) => {
+  const mudou = (/** @type {any} */ v, /** @type {any} */ era) => v !== undefined && !(vazio(v) && vazio(era)) && !iguais(v, era ?? null);
+  /** @param {Record<string, any>} c @param {Record<string, any>} onde @returns {Falha} */
+  const falha = (c, onde) => ({ campo: c.id, ...onde, codigo: 'sem_permissao_campo', mensagem: `${c.rotulo ?? c.id} não pode ser alterado por você` });
+  return camposVivos(def).flatMap((c) => {
+    if (!mudou(entrada[c.id], antes[c.id])) return [];
+    if (!podeEditarCampo(c, grupos)) return [falha(c, {})];
+    const presos = c.tipo === 'subtabela' ? (c.campos ?? []).filter((/** @type {any} */ f) => !podeEditarCampo(f, grupos)) : [];
+    if (!presos.length) return [];
+    const linhas = (/** @type {any} */ v) => (Array.isArray(v) ? v.filter(ehObjeto) : []);
+    const eram = new Map(linhas(antes[c.id]).map((l) => [l.linha_id, l.valores]));
+    return linhas(entrada[c.id]).flatMap((l) => presos.filter((/** @type {any} */ f) => mudou(l.valores?.[f.id], eram.get(l.linha_id)?.[f.id])).map((/** @type {any} */ f) => falha(f, { campo: c.id, linha: l.linha_id, item: f.id })));
+  });
+};
+
 /** O valor em texto simples, para título e busca. @param {Record<string, any>} campo @param {any} valor */
 export const textoDoValor = (campo, valor) => {
   if (vazio(valor)) return '';

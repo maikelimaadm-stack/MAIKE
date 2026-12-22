@@ -73,6 +73,7 @@ const DA_SESSAO = (r) => !r.url.startsWith('/admin-maike') && !r.url.startsWith(
 const exemplo = (schema) => {
   if (!schema || typeof schema !== 'object') return 'VARREDURA';
   if (schema.const !== undefined) return schema.const;
+  if (schema.examples) return schema.examples[0];
   if (schema.enum) return schema.enum.find((v) => v !== null);
   const opcoes = schema.anyOf ?? schema.oneOf;
   if (opcoes) return exemplo(opcoes.find((o) => o.type !== 'null') ?? opcoes[0]);

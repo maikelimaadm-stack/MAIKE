@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import MovimentosEstoque from "@/components/estoque/MovimentosEstoque";
 import ReposicaoEstoque from "@/components/estoque/ReposicaoEstoque";
 import ReservasEstoque from "@/components/estoque/ReservasEstoque";
 import SaldoEstoque from "@/components/estoque/SaldoEstoque";
 import { useAcoesTelaEstoque, useEmpresaRealSelecionadaId } from "@/hooks/useEstoqueSessao";
+import { usePedidoDeRegistro } from "@/hooks/useVinculosDaTela";
+import { TIPOS_DO_MOVIMENTO } from "@/lib/vinculos/vinculosDaLinha";
 import { t } from "@/lib/i18n";
 
 /**
@@ -49,6 +51,14 @@ function EstoqueDaFazenda({ empresaId, podeLancar, podeSaida, podeAjuste }) {
     if (proxima === "movimentos") setAlvo(null);
     setAba(proxima);
   };
+
+  // D-PROD-771: o movimento tocado na janela Vínculos abre na aba dele.
+  const pedido = usePedidoDeRegistro(TIPOS_DO_MOVIMENTO);
+  useEffect(() => {
+    if (!pedido) return;
+    setAlvo(null);
+    setAba("movimentos");
+  }, [pedido]);
 
   if (aba === "reposicao") return <ReposicaoEstoque key={`repo-${empresaId}`} empresaId={empresaId} aba={aba} onAba={trocarAba} podeAjuste={podeAjuste} />;
   if (aba === "reservas") return <ReservasEstoque key={`res-${empresaId}`} empresaId={empresaId} aba={aba} onAba={trocarAba} />;
