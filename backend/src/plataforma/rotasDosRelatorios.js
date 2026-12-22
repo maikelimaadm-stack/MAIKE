@@ -12,7 +12,7 @@
  * Dividir com outras pessoas é publicar como definição, com as rotas das definições.
  */
 import { ErroPlataforma, TIPOS_COMPARACAO, TIPOS_PERIODO } from '../../../compartilhado/plataforma/index.js';
-import { ALTERACOES_DO_RELATORIO, conferirRelatorio, resumirRelatorio, vocabularioDoRelatorio } from '../../../compartilhado/plataforma/relatorios/index.js';
+import { ALTERACOES_DO_RELATORIO, conferirRelatorio, relatorioVazio, resumirRelatorio, vocabularioDoRelatorio } from '../../../compartilhado/plataforma/relatorios/index.js';
 import { FORMATOS, exportarRelatorio } from './relatorios/exportar.js';
 import { gerarRelatorio, prepararRelatorio } from './relatorios/gerar.js';
 
@@ -24,7 +24,7 @@ const LINHAS_POR_PAGINA = 100;
 const LINHAS_MAXIMAS = 500;
 /** Documento maior que isto não é um relatório. */
 const CORPO = 64 * 1024;
-const DOCUMENTO = { type: 'object', additionalProperties: true };
+const DOCUMENTO = { type: 'object', additionalProperties: true, examples: [relatorioVazio('Exemplo')] };
 const QUAL = {
   empresa_id: ID, id: ID, ambiente: { type: 'string', enum: ['real', 'teste'] }, salvo: ID, documento: DOCUMENTO,
   ajustes: objeto({
