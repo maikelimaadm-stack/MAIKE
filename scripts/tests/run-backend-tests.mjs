@@ -29,6 +29,9 @@
  * É apropriado: o banco descartável não tem pooler, é local ao job, e some com
  * ele. Nenhuma produção é tocada.
  *
+ * Uso local (D-PROD-704): `npm run test:backend -- estoque gestaoP3` roda só os arquivos cujo nome contém um dos trechos.
+ * Trecho sem arquivo é erro: nada de verde sem ter rodado. A CI não usa argumento e roda tudo, por shard.
+ *
  * Sem `DATABASE_URL` o runner **falha**, em vez de pular em silêncio. Suíte que
  * se auto-desliga quando falta configuração é pior que suíte ausente: ela
  * reporta verde sem ter verificado nada.
@@ -215,6 +218,14 @@ if (process.env.TEST_BACKEND_SHARD) {
   }
   if (selecionados.length === 0) falhar(`shard ${process.env.TEST_BACKEND_SHARD} ficou vazio`);
   console.log(`test:backend — shard ${process.env.TEST_BACKEND_SHARD}: ${selecionados.length} de ${todos.length} arquivo(s)`);
+}
+
+const trechos = process.argv.slice(2);
+if (trechos.length) {
+  if (process.env.TEST_BACKEND_SHARD) falhar('use os trechos de nome OU TEST_BACKEND_SHARD, não os dois');
+  const semArquivo = trechos.filter((t) => !todos.some((nome) => nome.toLowerCase().includes(t.toLowerCase())));
+  if (semArquivo.length) falhar(`nenhum arquivo de ${DIR} tem no nome: ${semArquivo.join(', ')}`);
+  selecionados = todos.filter((nome) => trechos.some((t) => nome.toLowerCase().includes(t.toLowerCase())));
 }
 
 const arquivos = selecionados.map((nome) => join(DIR, nome));

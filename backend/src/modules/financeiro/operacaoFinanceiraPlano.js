@@ -732,7 +732,7 @@ export const resumoDeValores = (a) => {
  * SEM_PRODUTOS não tem linhas: o geral é o valor informado.
  */
 /** @param {any} doc @param {any[]} itens @param {number} casas @param {Map<string, any>} [produtos] (D-PROD-371: a sigla de estoque nas mensagens) */
-const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
+export const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
   if (!itens.length) {
     return { itens: [], desconto_geral: dec(doc.valor_desconto), acrescimo_geral: dec(doc.valor_acrescimo), despesas_documento: ZERO, despesas_externas: ZERO, despesas: [] };
   }
