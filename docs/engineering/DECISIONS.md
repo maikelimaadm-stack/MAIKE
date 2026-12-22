@@ -16992,6 +16992,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit. Nenhum registro muda.
 - **Testes:** `makStudioPaginaD743` (o caminho em branco inteiro), `makStudioUsoD744` (vindo do Testar), `makStudioConversa`.
 
+## D-PROD-747 — MAK Studio: contas, condições, partes do formulário e ligações montadas pela tela
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem mudança no servidor · **Base:** D-PROD-742, D-PROD-743, D-PROD-746
+
+- **Contexto:** conta, condição e partes do formulário só nasciam pela conversa ou de um modelo. Maike pediu "conexão com outras coisas" e disse que o Studio "ainda está bem cru".
+- **Decisão, conta:** o tipo Campo calculado entra na janela do campo. A pessoa escolhe valores e sinais; cada sinal age sobre tudo o que veio antes, e a tela mostra a conta em palavras, com parêntese quando muda o resultado. A medida (dinheiro, volume…) sai do motor da Plataforma, que recusa somar medidas diferentes. O campo que já depende da conta não é oferecido.
+- **Decisão, condição:** "Aparece: só quando…" monta `visivel_se` com uma comparação. Conta ou condição que a tela não sabe montar fica como está e é dita em palavras.
+- **Decisão, partes:** nova parte, renomear, subir, descer e juntar com a vizinha. Juntar nunca tira campo.
+- **Decisão, ligações:** um cartão mostra a que cadastros e módulos o módulo está ligado. Cada ligação é um campo de escolha; dela se traz um dado que se preenche sozinho (placa, medidor, unidade, hectares).
+- **Nada novo no motor:** `montagem.js` só traduz a escolha para as alterações da lista fechada (M3), e a conferência é a de sempre. Nenhum texto é executado.
+- **Fica de fora:** condição com mais de uma comparação, lista de itens e total dos itens pela tela.
+- **R14/R15/R16:** a mesma tela no site, iPhone e Android; no aplicativo vale depois da próxima versão da loja.
+- **Reversão:** reverter o commit. O que foi montado continua valendo, porque o formato é o mesmo.
+- **Testes:** `makStudioMontagem` e o caminho inteiro em `makStudioPaginaD743`.
+
 ## D-PROD-772 — Cadastro usado só em lançamento excluído pode ser excluído; as linhas mortas vão com ele para a lixeira
 
 **Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-730, D-PROD-770, D-PROD-287, D-PROD-760
