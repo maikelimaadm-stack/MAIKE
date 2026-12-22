@@ -59,6 +59,7 @@ const noCelular = () => {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   logoutMock.mockReset();
   Object.values(rede).forEach((f) => f.mockReset());
   fila.pendentes.mockReset().mockResolvedValue(0);
@@ -75,7 +76,7 @@ describe("dono: Excluir conta não fica liberado", () => {
   it("computador: aviso com o motivo, campos e botão desativados", async () => {
     rede.situacao.mockResolvedValue(DONO);
     montar();
-    fireEvent.click(await screen.findByTestId("secao-excluir"));
+    fireEvent.click(await screen.findByRole("tab", { name: /Excluir minha conta/ }));
     expect((await screen.findByTestId("aviso-dono")).textContent).toMatch(/o dono exclui a organização/);
     expect(screen.queryByTestId("aviso-ultimo-admin")).toBeNull();
     expect(screen.getByTestId("marcar-excluir-conta")).toBeDisabled();
@@ -103,7 +104,7 @@ describe("fila de envio antes de excluir", () => {
   const prepararConta = async () => {
     rede.situacao.mockResolvedValue(USUARIO);
     montar();
-    fireEvent.click(await screen.findByTestId("secao-excluir"));
+    fireEvent.click(await screen.findByRole("tab", { name: /Excluir minha conta/ }));
     fireEvent.click(await screen.findByTestId("marcar-excluir-conta"));
     fireEvent.change(screen.getByTestId("campo-confirmar-conta"), { target: { value: "EXCLUIR" } });
   };
@@ -135,7 +136,7 @@ describe("fila de envio antes de excluir", () => {
     rede.org.mockResolvedValue({ organizacao_excluida: true });
     rede.situacao.mockResolvedValue(DONO);
     montar();
-    fireEvent.click(await screen.findByTestId("secao-excluir"));
+    fireEvent.click(await screen.findByRole("tab", { name: /Organização/ }));
     fireEvent.click(await screen.findByTestId("marcar-excluir-organizacao"));
     fireEvent.change(screen.getByTestId("campo-nome-organizacao"), { target: { value: "Fazenda Boa" } });
     fireEvent.click(screen.getByTestId("confirmar-excluir-organizacao"));
@@ -149,7 +150,7 @@ describe("único administrador: caminho real, sem suporte", () => {
   it("o aviso da tela e a mensagem do servidor não mandam pedir ao suporte", async () => {
     rede.situacao.mockResolvedValue({ ...USUARIO, administrador_fazenda: true, ultimo_administrador: true });
     montar();
-    fireEvent.click(await screen.findByTestId("secao-excluir"));
+    fireEvent.click(await screen.findByRole("tab", { name: /Excluir minha conta/ }));
     const aviso = await screen.findByTestId("aviso-ultimo-admin");
     expect(aviso.textContent).toMatch(/peça ao dono da organização/);
     expect(aviso.textContent).not.toMatch(/suporte/);

@@ -18,7 +18,7 @@ vi.mock('@/lib/nativo/menuDoSistema', async (original) => ({
 import SeletorDeEmpresa from '@/components/navigation/SeletorDeEmpresa';
 import MenuDaContaSuspenso from '@/components/navigation/MenuDaContaSuspenso';
 import NavegacaoLateral from '@/components/navigation/NavegacaoLateral';
-import { montarMenuDaConta } from '@/lib/conta/menuDaConta';
+import { menuDaContaNoComputador, montarMenuDaConta } from '@/lib/conta/menuDaConta';
 import { DEFAULT_MENU } from '@/lib/menuConfig';
 
 const EMPRESAS = [{ id: 'e1', nome: 'Retiro' }, { id: 'e2', nome: 'Fazenda Boa Vista' }];
@@ -42,21 +42,16 @@ describe('D-PROD-722 — no iPad, os menus do topo e do menu lateral são os do 
     expect(screen.queryByTestId('topo-empresas')).toBeNull();
   });
 
-  it('conta: Tema abre as opções num segundo menu do sistema e a escolha chega como sempre', async () => {
+  it('conta: os itens da pessoa no menu do sistema, com o Sair no fim (D-PROD-729)', async () => {
     const aoEscolher = vi.fn();
-    sistema.respostas = [{ id: 'tema' }, { id: 'tema:escuro' }];
-    const grupos = montarMenuDaConta({ nome: 'Dono', email: 'dono@fazenda', empresas: EMPRESAS, empresaSelecionada: 'e1', empresaNome: 'Retiro', temaPreferencia: 'claro' });
+    sistema.respostas = [{ id: 'ajuda-e-suporte' }];
+    const grupos = menuDaContaNoComputador(montarMenuDaConta({ nome: 'Dono', email: 'dono@fazenda', empresas: EMPRESAS, empresaSelecionada: 'e1', empresaNome: 'Retiro', temaPreferencia: 'claro' }));
     render(<MenuDaContaSuspenso grupos={grupos} aoEscolher={aoEscolher} inicial="D" tituloDoBotao="Dono" versao={null} />);
     await abrir(screen.getByTestId('menu-do-usuario'));
-    await waitFor(() => expect(aoEscolher).toHaveBeenCalledWith('tema:escuro'));
-    expect(aoEscolher).toHaveBeenCalledTimes(1);
-    const titulos = sistema.pedidos[0].opcoes.map((/** @type {any} */ o) => o.titulo);
-    expect(titulos[0]).toBe('Minha conta');
-    expect(titulos).toContain('Tema: Claro');
-    expect(titulos).toContain('Trocar empresa: Retiro');
+    await waitFor(() => expect(aoEscolher).toHaveBeenCalledWith('ajuda-e-suporte'));
+    expect(sistema.pedidos).toHaveLength(1);
+    expect(sistema.pedidos[0].opcoes.map((/** @type {any} */ o) => o.titulo)).toEqual(['Minha conta', 'Configurações', 'Ajuda e suporte', 'Sair']);
     expect(sistema.pedidos[0].opcoes.at(-1)).toMatchObject({ id: 'sair', destrutivo: true });
-    expect(sistema.pedidos[1].opcoes.some((/** @type {any} */ o) => o.grupo)).toBe(false);
-    expect(sistema.pedidos[1].opcoes.find((/** @type {any} */ o) => o.marcado)?.id).toBe('tema:claro');
   });
 
   it('módulo recolhido: a tela escolhida abre pela mesma trava dos links', async () => {

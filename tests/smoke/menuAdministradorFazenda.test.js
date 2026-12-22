@@ -20,7 +20,7 @@ const codigoDe = (rel) =>
     .replace(/^\s*\/\/.*$/gm, '');
 
 describe('ADM — menu administrativo pelo papel do servidor', () => {
-  it('ADM-01 Usuários, Permissões e Configurações Gerais são só do administrador', () => {
+  it('ADM-01 Usuários, Permissões e Mapa e ícones são só do administrador', () => {
     const adm = DEFAULT_MENU.find((m) => m.id === 'administracao').submenu.map((p) => p.id);
     for (const id of ['adm-usuarios', 'adm-permissoes', 'adm-configuracoes']) {
       expect(adm).toContain(id);
