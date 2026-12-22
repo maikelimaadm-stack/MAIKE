@@ -95,6 +95,18 @@ describe('conversa simulada', () => {
     expect(x.mesa.pecas[1].documento).toMatchObject({ funcionamento: 'offline', itens: [{ modulo: 'modelo:principal' }] });
   });
 
+  it('tudo numa frase só: o modelo pelo nome, o campo a mais e a aprovação, que não vira campo', () => {
+    let x = falar(nova(), ['Crie um aplicativo offline de saída de madeira com motorista, comprador e aprovação acima de 20 mil reais']);
+    expect(x.respostas[0]).toMatchObject({ modelo: 'saida-de-madeira', perguntas: [], nao_da: [] });
+    expect(campo(x, 'Comprador')).toMatchObject({ tipo: 'vinculo', alvo: 'parceiro' });
+    expect(rotulos(x).filter((r) => r === 'Motorista' || /aprova/i.test(r))).toEqual(['Motorista']);
+    expect(modulo(x).fluxo.aprovacao).toEqual({ quando: { campo: 'c_total', op: 'maior', valor: '20000' } });
+    // Sem modelo, o limite precisa de um valor em dinheiro: pergunta, e não cria um campo com esse nome.
+    x = falar(nova(), ['Crie um módulo de visitas com nome e aprovação acima de 5 mil']);
+    expect(rotulos(x)).toEqual(['Nome']);
+    expect(x.respostas[0].perguntas).toEqual(['Esse limite vale para qual campo?']);
+  });
+
   it('não publica, não inventa e diz o que ainda não dá', () => {
     const c = nova();
     const inicio = falar(c, ['Crie um checklist de máquinas']);

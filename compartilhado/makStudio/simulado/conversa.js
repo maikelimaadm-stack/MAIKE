@@ -9,6 +9,7 @@
 
 import { CATALOGO_VAZIO } from '../catalogo.js';
 import { CONSTRUTOR_DO_APLICATIVO, CONSTRUTOR_DO_MODULO } from '../construtor.js';
+import { camposVivos } from '../definicao.js';
 import { modulosDasPecas, pecasDoModelo, permissoesQuePede } from '../modelos.js';
 import { achatar } from './palavras.js';
 import { camposNovos, lerCriacao, lerFrase, lerResposta, partirFrases } from './interprete.js';
@@ -89,24 +90,37 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
     return { ...nova, ultimo: lido.ultimo ?? nova.ultimo, espera: lido.espera ?? null };
   };
 
+  /**
+   * O que veio depois do "com": campos, e no meio deles "aprovação acima de 10 mil", que não é campo. O que o modelo já tem não
+   * se repete. @param {Mesa} mesa @param {string[]} ditos @param {Resposta} r @returns {Mesa}
+   */
+  const comPedidos = (mesa, ditos, r) => {
+    const regra = (/** @type {string} */ d) => /\b(aprovacao|confirmacao)\b/.test(achatar(d));
+    const tem = new Set(camposVivos(/** @type {any} */ (daMesa(mesa)).def).map((c) => achatar(c.rotulo)));
+    const campos = ditos.filter((d) => !regra(d) && !(mesa.modelo && tem.has(achatar(d))));
+    let nova = campos.length ? aplicar(mesa, camposNovos(/** @type {any} */ (daMesa(mesa)), campos), r) : mesa;
+    for (const d of ditos.filter(regra)) { const { espera } = nova; nova = aplicar(nova, lerFrase(/** @type {any} */ (daMesa(nova)), `peça ${d}`), r); nova = { ...nova, espera: nova.espera ?? espera }; }
+    return nova;
+  };
+
   /** @param {NonNullable<ReturnType<typeof lerCriacao>>} pedido @param {string} frase @param {Resposta} r @returns {Mesa} */
   const comecar = (pedido, frase, r) => {
-    // Pediu os próprios campos: vale o que ela pediu, não o modelo.
-    const modelo = pedido.campos.length ? null : modeloDito(frase);
+    // Pediu os próprios campos: vale o que ela pediu, não o modelo. A não ser que o chame pelo nome: aí os campos entram nele.
+    const modelo = pedido.campos.length ? modelos.find((m) => achatar(m.nome) === achatar(pedido.nome)) ?? null : modeloDito(frase);
     if (modelo) {
       r.modelo = modelo.id;
       r.entendi.push(`Usei o modelo pronto ${modelo.nome}. ${modelo.descricao.replace(/\.$/, '')}`);
       const pecas = pecasDoModelo(modelo);
       const mesa = mesaNova({ pecas, modelo: modelo.id });
       const lida = daMesa(mesa);
-      return pedido.offline && lida ? aplicar(mesa, lerFrase(lida, 'funcione sem internet'), r) : mesa;
+      return comPedidos(pedido.offline && lida ? aplicar(mesa, lerFrase(lida, 'funcione sem internet'), r) : mesa, pedido.campos, r);
     }
     const nome = pedido.nome || 'Módulo novo';
     r.entendi.push(`Criei o ${pedido.aplicativo ? 'aplicativo' : 'módulo'} "${nome}"`);
     const app = { ...appDoModulo(nome, 'modelo:principal'), ...(pedido.offline ? { funcionamento: 'offline' } : {}) };
     const mesa = mesaNova({ pecas: [{ chave: 'principal', documento: CONSTRUTOR_DO_MODULO.vazia(nome) }, ...(pedido.aplicativo ? [{ chave: 'aplicativo', documento: app }] : [])] });
     if (!pedido.campos.length) { r.perguntas.push('Que informações cada registro deve ter? Por exemplo: data, responsável, quantidade e foto.'); return { ...mesa, espera: { tipo: 'campos' } }; }
-    return aplicar(mesa, camposNovos(/** @type {any} */ (daMesa(mesa)), pedido.campos), r);
+    return comPedidos(mesa, pedido.campos, r);
   };
 
   /** @param {Mesa} mesa @param {Resposta} r */
