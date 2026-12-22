@@ -1,0 +1,8 @@
+/** Relatórios: a definição, as alterações aceitas, a conta, a exportação e o construtor. Código puro. */
+export { FORMATO_RELATORIO, LIMITES_RELATORIO, TIPO_RELATORIO, camposUsados, colunasDoRelatorio, conferirRelatorio, paraQuemAbre, relatorioVazio } from './definicao.js';
+export { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
+export { montarRelatorio } from './montar.js';
+export { tabelaDoRelatorio } from './tabela.js';
+export { escreverCsv, semFormula } from './csv.js';
+export { partesDoXlsx } from './xlsx.js';
+export { TIPO_DE_DEFINICAO_RELATORIO, compararRelatorios, criarConstrutorDoRelatorio, resumirRelatorio, vocabularioDoRelatorio } from './construtor.js';

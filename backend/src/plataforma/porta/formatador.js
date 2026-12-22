@@ -31,9 +31,11 @@ export const criarFormatador = ({ locale, moeda, fuso }) => {
   };
 };
 
-/** O formatador da fazenda. @param {{ tx: any, empresaId: string, clienteId: string }} f @param {string} moeda */
-export const formatadorDaFazenda = async ({ tx, empresaId, clienteId }, moeda) => {
-  const e = await tx.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { fuso_horario: true, perfilFinanceiro: { select: { locale: true } } } });
+/** Idioma, fuso e nome da fazenda. @param {{ tx: any, empresaId: string, clienteId: string }} f @returns {Promise<{ locale: string, fuso: string, nome: string }>} */
+export const regionalDaFazenda = async ({ tx, empresaId, clienteId }) => {
+  const e = await tx.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { fuso_horario: true, apelido: true, perfilFinanceiro: { select: { locale: true } } } });
   const locale = e?.perfilFinanceiro?.locale;
-  return criarFormatador({ locale: localeSuportado(locale) ? locale : LOCALES[0], moeda, fuso: normalizarFusoIana(e?.fuso_horario) || 'UTC' });
+  return { locale: localeSuportado(locale) ? locale : LOCALES[0], fuso: normalizarFusoIana(e?.fuso_horario) || 'UTC', nome: e?.apelido ?? '' };
 };
+/** O formatador da fazenda. @param {{ tx: any, empresaId: string, clienteId: string }} f @param {string} moeda */
+export const formatadorDaFazenda = async (f, moeda) => criarFormatador({ ...await regionalDaFazenda(f), moeda });

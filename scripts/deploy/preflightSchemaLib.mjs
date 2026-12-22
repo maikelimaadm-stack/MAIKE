@@ -263,10 +263,12 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['PreferenciaDeAviso', 'desligadas'],
   ['AutomacaoExecucao', 'resultado'],
   ['PropostaAutomacao', 'situacao'],
-  // D-PROD-733 (importador de planilhas): sem a migration `importador`, `/plataforma/importacoes` responde 500.
+  // D-PROD-733 (importador de planilhas): sem a migration `relatorios_e_importador`, `/plataforma/importacoes` e
+  // `/plataforma/relatorios` respondem 500.
   ['Importacao', 'simulacao_digest'],
   ['ImportacaoLinha', 'recibo'],
   ['ModeloDeImportacao', 'documento'],
+  ['RelatorioSalvo', 'documento'],
   // D-PROD-592 (base de conhecimento do MAK IA): sem a migration `20261228100000_mak_conhecimento`, `/conhecimento`,
   // `/assistente/memoria` e a pergunta ao assistente respondem 500.
   ['DocumentoConhecimento', 'versao'],

@@ -1,0 +1,63 @@
+/**
+ * Relatório — a lista fechada de alterações sobre o rascunho: o único caminho de mudança, para a tela e para a conversa.
+ * Cada operação só escreve a parte que ela nomeia; quem diz se ficou certo é a conferência.
+ */
+import { copia, criarAplicar, ehObjeto, recusar } from '../alteracoes.js';
+
+const colunasDe = (/** @type {any} */ d) => (Array.isArray(d.colunas) ? d.colunas : []);
+const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => { d.ordenar = (d.ordenar ?? []).filter((/** @type {any} */ o) => !ids.includes(o?.coluna)); };
+
+/** @type {Readonly<Record<string, (d: any, a: any) => void>>} */
+export const OPERACOES_DO_RELATORIO = Object.freeze({
+  escolher_dados: (d, a) => {
+    if (d.fonte !== a.fonte) Object.assign(d, { se: null, recorte: {}, grupos: [], colunas: [], ordenar: [], subtotais: false });
+    d.fonte = a.fonte;
+  },
+  definir_periodo: (d, a) => { d.periodo = a.periodo ?? null; d.comparar = a.comparar ?? null; },
+  recortar: (d, a) => { d.recorte = a.recorte ?? {}; },
+  definir_condicao: (d, a) => { d.se = a.condicao ?? null; },
+  agrupar: (d, a) => { d.grupos = a.grupos ?? []; if (d.grupos.length < 2) d.subtotais = false; },
+  definir_colunas: (d, a) => {
+    if (!Array.isArray(a.colunas)) recusar('faltam as colunas');
+    const ficam = new Set(a.colunas.map((/** @type {any} */ c) => c?.id));
+    semColuna(d, colunasDe(d).map((/** @type {any} */ c) => c.id).filter((/** @type {string} */ id) => !ficam.has(id)));
+    d.colunas = a.colunas;
+  },
+  coluna: (d, a) => {
+    if (!ehObjeto(a.coluna)) recusar('faltam os dados da coluna');
+    const outras = colunasDe(d);
+    const i = outras.findIndex((/** @type {any} */ c) => c.id === a.coluna.id);
+    const resto = i < 0 ? outras : outras.filter((/** @type {any} */ c) => c.id !== a.coluna.id);
+    const antes = a.antes_de === undefined ? -1 : resto.findIndex((/** @type {any} */ c) => c.id === a.antes_de);
+    if (a.antes_de !== undefined && antes < 0) recusar(`a coluna não existe: ${a.antes_de}`);
+    const onde = antes >= 0 ? antes : i >= 0 ? i : resto.length;
+    d.colunas = [...resto.slice(0, onde), copia(a.coluna), ...resto.slice(onde)];
+  },
+  remover_coluna: (d, a) => {
+    if (!colunasDe(d).some((/** @type {any} */ c) => c.id === a.id)) recusar(`a coluna não existe: ${a.id}`);
+    d.colunas = colunasDe(d).filter((/** @type {any} */ c) => c.id !== a.id);
+    semColuna(d, [a.id]);
+  },
+  ordenar: (d, a) => { d.ordenar = a.por ?? []; },
+  mostrar: (d, a) => { for (const k of ['totais', 'subtotais', 'limite']) if (a[k] !== undefined) d[k] = a[k]; },
+  escolher_indicadores: (d, a) => { d.indicadores = a.ids ?? []; },
+});
+
+/** As alterações explicadas para quem monta (tela ou IA). */
+export const ALTERACOES_DO_RELATORIO = Object.freeze([
+  { op: 'definir_dados', descricao: 'Muda nome e descrição', exemplo: { dados: { nome: 'Gastos por fornecedor', descricao: 'O que foi pago no mês' } } },
+  { op: 'escolher_dados', descricao: 'Escolhe a lista de dados. Trocar de lista apaga filtro, grupos, colunas e ordem', exemplo: { fonte: 'financeiro.titulos' } },
+  { op: 'definir_periodo', descricao: 'O período (nulo tira) e, se quiser, com que período comparar: periodo_anterior ou mesmo_periodo_ano_anterior', exemplo: { periodo: { tipo: 'mes_ate_hoje' }, comparar: 'periodo_anterior' } },
+  { op: 'recortar', descricao: 'Só os registros de um cadastro (o id dele)', exemplo: { recorte: { bem_id: 'id-do-bem' } } },
+  { op: 'definir_condicao', descricao: 'O filtro: regras { campo, op, valor } em grupos e, ou, nao; nulo tira', exemplo: { condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } } },
+  { op: 'agrupar', descricao: 'Uma linha por grupo; data aceita por dia, mes ou ano. Lista vazia volta a uma linha por registro', exemplo: { grupos: [{ campo: 'parceiro' }, { campo: 'vencimento', por: 'mes' }] } },
+  { op: 'definir_colunas', descricao: 'Troca todas as colunas, na ordem. Na lista: { id, campo, total? } ou { id, nome, formula, total? }. No agrupado: { id, conta, campo?, peso? } (soma, media, media_ponderada, contagem, contagem_distinta, minimo, maximo), { id, nome, formula } entre as colunas de antes, e { id, percentual | acumulado | anterior | variacao: id de uma coluna de antes }', exemplo: { colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }, { id: 'parte', nome: '% do total', percentual: 'total' }] } },
+  { op: 'coluna', descricao: 'Cria ou troca uma coluna, no mesmo lugar ou antes de outra', exemplo: { coluna: { id: 'quantos', nome: 'Títulos', conta: 'contagem' }, antes_de: 'total' } },
+  { op: 'remover_coluna', descricao: 'Tira uma coluna', exemplo: { id: 'parte' } },
+  { op: 'ordenar', descricao: 'A ordem das linhas: coluna ou campo de grupo, cresce ou decresce', exemplo: { por: [{ coluna: 'total', sentido: 'decresce' }] } },
+  { op: 'mostrar', descricao: 'Total no fim, subtotal do primeiro grupo e só as primeiras linhas (nulo = todas; o total continua sendo de tudo)', exemplo: { totais: true, subtotais: false, limite: 20 } },
+  { op: 'escolher_indicadores', descricao: 'Até 6 indicadores oficiais no alto, no mesmo período', exemplo: { ids: ['estoque.valor'] } },
+]);
+
+/** Tudo ou nada, numa cópia. */
+export const aplicarNoRelatorio = criarAplicar(OPERACOES_DO_RELATORIO);

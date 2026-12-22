@@ -1,0 +1,66 @@
+/**
+ * Relatório — a tabela para sair do sistema: cabeçalho e células, iguais no CSV e na planilha. Número segue número exato (em
+ * texto canônico), data segue data; o que muda por formato fica em `csv.js` e `xlsx.js`.
+ */
+import { ehNumerico } from '../index.js';
+import { grandezaDoCampo } from '../campos.js';
+import { unidadeCanonica } from '../grandezas.js';
+
+/** @typedef {{ t: 'n', v: string, casas: number } | { t: 'd', v: string } | { t: 's', v: string } | null} Celula */
+/** @typedef {{ cabecalho: string[], linhas: Array<{ destaque: boolean, celulas: Celula[] }> }} Tabela */
+
+const MISTURADO = Object.freeze(/** @type {Record<string, string>} */ ({ UNIDADES_MISTURADAS: 'unidades diferentes', MOEDAS_MISTURADAS: 'moedas diferentes' }));
+/** Sem os zeros que sobram, mas nunca com menos casas que `minimo`. @param {string} v @param {number} minimo */
+const enxuto = (v, minimo) => {
+  const [inteira, fracao = ''] = v.split('.');
+  const f = fracao.replace(/0+$/, '').padEnd(Math.min(minimo, fracao.length), '0');
+  return f ? `${inteira}.${f}` : inteira;
+};
+const casasDe = (/** @type {string} */ v) => v.split('.')[1]?.length ?? 0;
+/** @param {string} v */
+const texto = (v) => /** @type {Celula} */ ({ t: 's', v });
+
+/**
+ * @param {import('./montar.js').RelatorioPronto} pronto
+ * @param {{ casasDaMoeda: (moeda: string|null) => number, moeda: string, instante: (v: string) => string }} o  `moeda`: a da fazenda, para valor sem moeda própria; `instante`: escreve data com hora
+ * @returns {Tabela}
+ */
+export const tabelaDoRelatorio = ({ colunas, linhas, total }, { casasDaMoeda, moeda, instante }) => {
+  const todas = total ? [...linhas, total] : linhas;
+  // A unidade vai no título quando é uma só; quando muda de linha para linha, ganha uma coluna ao lado.
+  const partes = colunas.map((c) => {
+    const numero = ehNumerico(c.tipo);
+    const g = numero ? grandezaDoCampo(/** @type {any} */ (c)) : {};
+    const dinheiro = Boolean(g.dinheiro);
+    const fixa = !numero || dinheiro || c.unidade_de ? null : c.unidade ?? (unidadeCanonica(g) || null);
+    const vistas = new Set(numero ? todas.map((l) => l.unidades[c.id]).filter(Boolean) : []);
+    const naTela = c.unidade_de && colunas.some((x) => x.id === c.unidade_de);
+    const uma = fixa ?? (vistas.size === 1 ? [...vistas][0] : dinheiro && !vistas.size ? moeda : null);
+    // Dinheiro por hectare, por quilo…: a moeda entra no lugar dela na unidade.
+    const porExtenso = (/** @type {string} */ u) => (dinheiro ? unidadeCanonica(g).replace('moeda', u) : u);
+    const minimo = (/** @type {import('./montar.js').LinhaPronta} */ l) => (dinheiro && Object.keys(g).length === 1 ? casasDaMoeda(l.unidades[c.id] ?? moeda) : 0);
+    const valor = (/** @type {import('./montar.js').LinhaPronta} */ l) => enxuto(String(l.valores[c.id]), minimo(l));
+    // Uma coluna, um número de casas: o da linha que precisa de mais.
+    const casas = numero ? todas.reduce((m, l) => ((l.valores[c.id] ?? null) === null ? m : Math.max(m, casasDe(valor(l)))), 0) : 0;
+    return { c, porExtenso, valor, casas, titulo: uma && !naTela ? `${c.nome} (${porExtenso(uma)})` : c.nome, ao_lado: vistas.size > 1 && !naTela };
+  });
+  const celula = (/** @type {typeof partes[number]} */ { c, valor, casas }, /** @type {import('./montar.js').LinhaPronta} */ l) => {
+    const v = l.valores[c.id] ?? null;
+    if (v === null) return MISTURADO[l.motivos[c.id]] ? texto(MISTURADO[l.motivos[c.id]]) : null;
+    if (ehNumerico(c.tipo)) return /** @type {Celula} */ ({ t: 'n', v: valor(l), casas });
+    if (c.tipo === 'data' && String(v).length === 10) return /** @type {Celula} */ ({ t: 'd', v });
+    if (c.tipo === 'data') return texto(String(v).split('-').reverse().join('/'));
+    if (c.tipo === 'booleano') return texto(v ? 'sim' : 'não');
+    return texto(c.tipo === 'instante' ? instante(v) : String(v));
+  };
+  const NOME = { linha: null, subtotal: 'Subtotal', total: 'Total' };
+  return {
+    cabecalho: partes.flatMap((p) => (p.ao_lado ? [p.titulo, `${p.c.nome}: unidade`] : [p.titulo])),
+    linhas: todas.map((l) => {
+      const celulas = partes.flatMap((p) => (p.ao_lado ? [celula(p, l), l.unidades[p.c.id] ? texto(p.porExtenso(l.unidades[p.c.id])) : null] : [celula(p, l)]));
+      const rotulo = NOME[l.tipo];
+      if (rotulo) { const vaga = celulas.indexOf(null); if (vaga >= 0) celulas[vaga] = texto(rotulo); }
+      return { destaque: l.tipo !== 'linha', celulas };
+    }),
+  };
+};

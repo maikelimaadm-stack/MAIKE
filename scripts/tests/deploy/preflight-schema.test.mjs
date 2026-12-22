@@ -193,6 +193,7 @@ const COLUNAS_OK = [
   { table_name: 'Importacao', column_name: 'simulacao_digest' },
   { table_name: 'ImportacaoLinha', column_name: 'recibo' },
   { table_name: 'ModeloDeImportacao', column_name: 'documento' },
+  { table_name: 'RelatorioSalvo', column_name: 'documento' },
   // D-PROD-592: a base de conhecimento do MAK IA e as anotações do assistente.
   { table_name: 'DocumentoConhecimento', column_name: 'versao' },
   { table_name: 'MemoriaAssistente', column_name: 'usuario_id' },

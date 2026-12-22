@@ -57,6 +57,7 @@ const ORDEM_DE_LIMPEZA = [
   'importacaoLinha',
   'importacao',
   'modeloDeImportacao',
+  'relatorioSalvo',
   // D-PROD-592: base de conhecimento e anotações do MAK IA (apontam só para o Cliente).
   'documentoConhecimento',
   'memoriaAssistente',

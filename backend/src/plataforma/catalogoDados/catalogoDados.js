@@ -41,6 +41,15 @@ export const camposPermitidos = (fonte, permite) => {
   return fonte.campos.filter((c) => vistos.has(c.id) || (c.conta && alguma(c.exige, permite) && citadosPor(c.conta).every((x) => vistos.has(x))));
 };
 
+/**
+ * Tirar do sistema pede mais que ver: a ação "exportar" na mesma tela de onde o dado vem (a da fonte e a de cada campo).
+ * @param {Fonte} fonte @param {Iterable<string>} campos @param {Permite} permite
+ */
+export const podeExportar = (fonte, campos, permite) => {
+  const dessas = (/** @type {Exigencia[]|undefined} */ exige) => alguma(exige, ([tela, acao]) => permite([tela, acao]) && permite([tela, 'exportar']));
+  return dessas(fonte.exige) && [...campos].every((id) => dessas(fonte.campos.find((c) => c.id === id)?.exige));
+};
+
 /** O campo como o motor o conhece. @param {CampoDaFonte} c */
 export const campoDoMotor = (c) => ({
   tipo: c.tipo, ...(c.casas === undefined ? {} : { casas: c.casas }), ...(c.grandeza === undefined ? {} : { grandeza: c.grandeza }), ...(c.unidade ? { unidade: c.unidade } : {}),

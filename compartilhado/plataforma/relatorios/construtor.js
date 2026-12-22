@@ -1,0 +1,60 @@
+/**
+ * Relatório — o que a conversa e a tela precisam para montar um: as sete funções do construtor (alteracoes, vazia, aplicar,
+ * conferir, vocabulario, resumir, simular). Sem sessão nem banco: quem liga ao sistema entrega o que existe.
+ */
+import { AGREGACOES, TIPOS_COMPARACAO, TIPOS_PERIODO, agregacoesDoTipo } from '../index.js';
+import { doMapa } from '../leitura.js';
+import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
+import { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
+import { DERIVADAS, LIMITES_RELATORIO, PARTES_DA_DATA, TIPO_RELATORIO, TOTAIS_DA_LISTA, colunasDoRelatorio, conferirRelatorio, relatorioVazio } from './definicao.js';
+
+/** @typedef {import('./definicao.js').OQueExiste} OQueExiste */
+
+const POR = Object.freeze(/** @type {Record<string, string>} */ ({ dia: 'por dia', mes: 'por mês', ano: 'por ano' }));
+
+/** As linhas que a pessoa lê, sem código técnico. @param {any} d @param {OQueExiste} nomes @returns {Array<{ rotulo: string, valor: string }>} */
+export const resumirRelatorio = (d, nomes) => {
+  const fonte = doMapa(nomes.fontes, d.fonte);
+  const colunas = colunasDoRelatorio(d, nomes);
+  const nome = (/** @type {string} */ id) => colunas.find((c) => c.id === id)?.nome ?? id;
+  const grupos = (d.grupos ?? []).map((/** @type {any} */ g) => [fonte?.campos.find((c) => c.id === g.campo)?.nome ?? g.campo, POR[g.por]].filter(Boolean).join(' '));
+  const recorte = Object.keys(d.recorte ?? {}).map((k) => fonte?.campos.find((c) => c.id === k)?.nome ?? k);
+  return [
+    { rotulo: 'Nome', valor: String(d.nome ?? '') },
+    { rotulo: 'Dados', valor: [fonte?.nome ?? d.fonte ?? 'ainda não escolhidos', periodoEmPalavras(d.periodo)].filter(Boolean).join(', ') },
+    ...(d.comparar ? [{ rotulo: 'Compara com', valor: d.comparar === 'periodo_anterior' ? 'o período anterior' : 'o mesmo período do ano anterior' }] : []),
+    ...(recorte.length ? [{ rotulo: 'Só de', valor: lista(recorte) }] : []),
+    ...(d.se ? [{ rotulo: 'Filtro', valor: condicaoEmPalavras(d.se, fonte?.campos ?? []) }] : []),
+    ...(grupos.length ? [{ rotulo: 'Agrupa por', valor: `${lista(grupos)}${d.subtotais ? ', com subtotal' : ''}` }] : []),
+    { rotulo: 'Colunas', valor: lista(colunas.filter((c) => !c.grupo).map((c) => c.nome)) || 'nenhuma ainda' },
+    ...(d.ordenar?.length ? [{ rotulo: 'Ordem', valor: lista(d.ordenar.map((/** @type {any} */ o) => `${nome(o.coluna)}, ${o.sentido === 'decresce' ? 'do maior para o menor' : 'do menor para o maior'}`)) }] : []),
+    ...(d.limite ? [{ rotulo: 'Mostra', valor: `só as ${d.limite} primeiras linhas; o total é de tudo` }] : []),
+    ...(d.indicadores?.length ? [{ rotulo: 'No alto', valor: lista(d.indicadores.map((/** @type {string} */ id) => doMapa(nomes.indicadores, id)?.nome ?? id)) }] : []),
+  ];
+};
+
+/** O que esta pessoa pode citar. @param {{ existe: OQueExiste }} contexto */
+export const vocabularioDoRelatorio = ({ existe }) => ({
+  dados: dadosParaMontar(existe).map((f) => ({ ...f, pede_periodo: existe.fontes[f.id].natureza === 'fato' })),
+  indicadores: indicadoresParaMontar(existe),
+  operadores: operadoresParaMontar(),
+  contas: Object.fromEntries(['texto', 'inteiro', 'decimal', 'data'].map((t) => [t, agregacoesDoTipo(t)])),
+  todas_as_contas: AGREGACOES, colunas_de_outra: DERIVADAS, totais_da_lista: TOTAIS_DA_LISTA,
+  periodos: TIPOS_PERIODO, comparacoes: TIPOS_COMPARACAO, partes_da_data: PARTES_DA_DATA, limites: LIMITES_RELATORIO,
+});
+
+/** @param {{ nomes: () => OQueExiste, simular?: (doc: any, contexto: any) => any }} ligacao  `nomes`: tudo que existe, só para escrever o resumo */
+export const criarConstrutorDoRelatorio = ({ nomes, simular }) => Object.freeze({
+  tipo: TIPO_RELATORIO, nome: 'Relatório', alteracoes: ALTERACOES_DO_RELATORIO,
+  vazia: relatorioVazio, aplicar: aplicarNoRelatorio, conferir: conferirRelatorio, vocabulario: vocabularioDoRelatorio,
+  resumir: (/** @type {any} */ d) => resumirRelatorio(d, nomes()), ...(simular ? { simular } : {}),
+});
+
+export const compararRelatorios = criarComparar({
+  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores',
+});
+
+/** O tipo para o ciclo comum das definições. */
+export const TIPO_DE_DEFINICAO_RELATORIO = Object.freeze({
+  id: TIPO_RELATORIO, nome: 'Relatório', vazia: relatorioVazio, conferir: conferirRelatorio, operacoes: OPERACOES_DO_RELATORIO, comparar: compararRelatorios,
+});

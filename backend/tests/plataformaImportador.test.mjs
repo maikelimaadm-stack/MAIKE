@@ -477,7 +477,7 @@ describe('permissão, isolamento e limites', () => {
       assert.equal((await ok(gravar(i.id, i.simulacao.digest))).gravadas, 1);
       for (let n = 0; n < 2; n += 1) await ok(chamar('POST', `${base}/modelos`, { empresa_id: s.e1.id, importacao_id: i.id, nome: 'Mesmo nome' }));
       assert.equal(await prisma().modeloDeImportacao.count(), 1);
-    }, { exigirRls: ['Importacao', 'ImportacaoLinha', 'ModeloDeImportacao'] });
+    }, { exigirRls: ['Importacao', 'ImportacaoLinha', 'ModeloDeImportacao', 'RelatorioSalvo'] });
   });
 
   test('sem o fuso da fazenda, o cadastro que não confere data segue', async () => {

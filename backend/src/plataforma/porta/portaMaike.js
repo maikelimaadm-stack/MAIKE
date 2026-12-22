@@ -20,7 +20,9 @@ import { agendador, rodaNoDia } from './agendador.js';
 import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
 import { existePara } from './existePara.js';
-import { formatadorDaFazenda } from './formatador.js';
+import { criarFormatador, regionalDaFazenda, formatadorDaFazenda } from './formatador.js';
+import { relatoriosNoBanco } from './relatorios.js';
+import { fazerZip } from './fazerZip.js';
 import { studioLigadoPara } from './studioLigado.js';
 import { ORIGEM_FATOS, oQueVe, veOrigem } from './visibilidade.js';
 import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
@@ -108,6 +110,12 @@ export const portaMaike = Object.freeze({
   existeParaPublicar: async (pessoa) => ({ ...existePara(oQueExiste(), pessoa), pessoas: await pessoasAtivas(pessoa.clienteId) }),
   /** @param {any} f @param {string} moeda */
   formatador: (f, moeda) => formatadorDaFazenda(f, moeda),
+  /** Idioma, fuso e nome da fazenda, com quem escreve um valor nesse formato. @param {any} f @param {string} moeda */
+  regional: async (f, moeda) => { const r = await regionalDaFazenda(f); return { ...r, formatar: criarFormatador({ ...r, moeda }) }; },
+  /** Os relatórios publicados e os que a pessoa guardou. */
+  relatorios: relatoriosNoBanco,
+  /** Junta e comprime as partes de um arquivo. */
+  fazerZip,
   periodo: resolverPeriodo,
   rodaNoDia,
   agendador,

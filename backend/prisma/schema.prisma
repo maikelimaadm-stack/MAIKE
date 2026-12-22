@@ -161,6 +161,7 @@ model Cliente {
   importacoes                  Importacao[] // D-PROD-733
   linhasDeImportacao           ImportacaoLinha[]
   modelosDeImportacao          ModeloDeImportacao[]
+  relatoriosSalvos             RelatorioSalvo[]
   documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   conversasAssistente          ConversaAssistente[] // D-PROD-623
@@ -5157,6 +5158,22 @@ model ModeloDeImportacao {
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, destino, nome])
+}
+
+/// Relatório que a pessoa guardou só para ela. Para dividir com outras, publica-se como definição.
+model RelatorioSalvo {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  usuario_id String   @db.VarChar(64)
+  nome       String   @db.VarChar(120)
+  documento  Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, usuario_id, nome])
 }
 
 // DocumentoConhecimento — D-PROD-592. Base de conhecimento da fazenda (POP, nota, manual) que o MAK IA consulta.

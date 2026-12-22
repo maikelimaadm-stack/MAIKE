@@ -1,9 +1,10 @@
--- MAIKE-IMPORTADOR — importador de planilhas: a importação, as linhas dela e a correspondência guardada com nome.
+-- MAIKE-RELATORIOS-E-IMPORTADOR — importador de planilhas (a importação, as linhas dela e a correspondência guardada com
+-- nome) e o relatório que a pessoa guarda só para ela.
 -- O número da decisão fica FORA deste arquivo de propósito: renumerar a decisão nunca muda o checksum.
 --
--- Só cria: três tabelas novas. Nenhuma tabela, linha ou coluna que existe muda.
+-- Só cria: quatro tabelas novas. Nenhuma tabela, linha ou coluna que existe muda.
 --
--- Reversão operacional (não executada em produção): DROP das três tabelas novas, das linhas para a importação.
+-- Reversão operacional (não executada em produção): DROP das quatro tabelas novas, das linhas para a importação.
 
 -- CreateTable
 CREATE TABLE "Importacao" (
@@ -73,6 +74,19 @@ CREATE TABLE "ModeloDeImportacao" (
     CONSTRAINT "ModeloDeImportacao_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "RelatorioSalvo" (
+    "id" TEXT NOT NULL,
+    "cliente_id" VARCHAR(64) NOT NULL,
+    "usuario_id" VARCHAR(64) NOT NULL,
+    "nome" VARCHAR(120) NOT NULL,
+    "documento" JSONB NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "RelatorioSalvo_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE INDEX "Importacao_cliente_id_empresa_id_createdAt_idx" ON "Importacao"("cliente_id", "empresa_id", "createdAt");
 
@@ -97,6 +111,12 @@ CREATE UNIQUE INDEX "ModeloDeImportacao_cliente_id_id_key" ON "ModeloDeImportaca
 -- CreateIndex
 CREATE UNIQUE INDEX "ModeloDeImportacao_cliente_id_destino_nome_key" ON "ModeloDeImportacao"("cliente_id", "destino", "nome");
 
+-- CreateIndex
+CREATE UNIQUE INDEX "RelatorioSalvo_cliente_id_id_key" ON "RelatorioSalvo"("cliente_id", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "RelatorioSalvo_cliente_id_usuario_id_nome_key" ON "RelatorioSalvo"("cliente_id", "usuario_id", "nome");
+
 -- AddForeignKey
 ALTER TABLE "Importacao" ADD CONSTRAINT "Importacao_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
@@ -109,6 +129,8 @@ ALTER TABLE "ImportacaoLinha" ADD CONSTRAINT "ImportacaoLinha_importacao_fkey" F
 -- AddForeignKey
 ALTER TABLE "ModeloDeImportacao" ADD CONSTRAINT "ModeloDeImportacao_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- AddForeignKey
+ALTER TABLE "RelatorioSalvo" ADD CONSTRAINT "RelatorioSalvo_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- Uma gravação por vez: o que se procura antes de dar a vez.
 CREATE INDEX "Importacao_gravando_idx" ON "Importacao"("cliente_id", "empresa_id", "destino") WHERE "gravando_ate" IS NOT NULL;
@@ -127,7 +149,7 @@ DO $$
 DECLARE
   tbl text;
   pol_name constant text := 'maike_backend_all';
-  tabelas constant text[] := ARRAY['Importacao', 'ImportacaoLinha', 'ModeloDeImportacao'];
+  tabelas constant text[] := ARRAY['Importacao', 'ImportacaoLinha', 'ModeloDeImportacao', 'RelatorioSalvo'];
 BEGIN
   FOREACH tbl IN ARRAY tabelas
   LOOP
