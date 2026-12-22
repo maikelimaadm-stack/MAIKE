@@ -1,39 +1,31 @@
 /**
- * Service de Abastecimentos (Patrimônio e Frota P1-02, D-PROD-159; revisto
- * pela D-PROD-162, SIMPLIFICA-01).
+ * Service de Abastecimentos (Patrimônio e Frota P1-02, D-PROD-159; o lançamento único é da D-PROD-760).
  *
- * Abastecimento CONFIRMADO de um bem da EMPRESA: o Produto vem dos "Produtos
- * aceitos" do tanque e a baixa física FIFO do estoque é EXATAMENTE a
- * quantidade digitada, na unidade de estoque do Produto (L ou KG; D-PROD-169: SACO em kg), sem fator
- * nem conversão. Nenhum lançamento financeiro é criado. Sem rascunho: a tela
- * pede a PRÉVIA (sem escrita) com o formulário e só então confirma.
+ * A baixa física FIFO do estoque é EXATAMENTE a quantidade digitada, na unidade de estoque do Produto (L ou KG;
+ * D-PROD-169: SACO em kg), sem fator nem conversão. Nenhum lançamento financeiro é criado.
  *
- * Retentativa segura (C7): confirmar e cancelar levam um `operation_id`
- * guardado por (escopo, ação, empresa, alvo) até a resposta DEFINITIVA, pelo
- * MESMO mecanismo da Central (`enviarComPendencia`, sem alterá-la), com escopo
- * próprio `abastecimento:<cliente>:<login>` e perguntas com textos de
- * abastecimento. Sem resposta (rede, prazo, 5xx) = resultado incerto: repetir
+ * Lançar vai pela fila de envio (D-PROD-691): com sinal grava na hora; sem sinal, ou sem resposta, sobe depois com o
+ * MESMO código. Corrigir e cancelar só com internet; cancelar guarda o `operation_id` até a resposta DEFINITIVA, pelo
+ * MESMO mecanismo da Central (`enviarComPendencia`), com escopo próprio `abastecimento:<cliente>:<login>`: repetir
  * reaproveita a chave e o servidor devolve o gravado (replay), nunca duplica.
  *
- * Decimais (quantidade, leitura, custo) são TEXTO canônico do servidor: nada
- * aqui faz aritmética de ponto flutuante.
+ * Decimais (quantidade, leitura, custo) são TEXTO canônico do servidor: nada aqui faz aritmética de ponto flutuante.
  */
 
 import {
   listAbastecimentosPage,
   getAbastecimento,
-  previaAbastecimento,
-  confirmarAbastecimento as confirmarAbastecimentoApi,
-  guardarAbastecimento as guardarAbastecimentoApi,
+  lancarAbastecimento as lancarAbastecimentoApi,
+  corrigirAbastecimento as corrigirAbastecimentoApi,
   cancelarAbastecimento as cancelarAbastecimentoApi,
   listOpcoesAbastecimento,
   getConsumoAbastecimento,
 } from '@/apis/patrimonio';
 import { confirmar } from '@/lib/maikeConfirmar';
-import { montarCorpoCancelamento, montarCorpoConfirmacao, montarCorpoPrevia, rotuloDoBem } from '@/lib/abastecimentoRegras';
+import { montarCorpoCancelamento, rotuloDoBem } from '@/lib/abastecimentoRegras';
 import { TIPO_ABASTECIMENTO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { comOsDoAparelho } from './lancamentosNoAparelhoService.js';
-import { enviarComPendencia, lerPendenciaLancamento, limparPendenciaLancamento } from './operacaoFinanceiraService.js';
+import { enviarComPendencia, limparPendenciaLancamento } from './operacaoFinanceiraService.js';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 import { t } from '@/lib/i18n';
 
@@ -45,10 +37,8 @@ export const POR_PAGINA_ABASTECIMENTOS = 100;
 /** `AGUARDANDO` só existe neste aparelho (D-PROD-691): o servidor ainda não recebeu. */
 export const ROTULO_STATUS_ABASTECIMENTO = Object.freeze({ get CONFIRMADO() { return t("machinery.confirmado", "Confirmado"); }, get CANCELADO() { return t("machinery.cancelado2", "Cancelado"); }, get AGUARDANDO() { return t("machinery.aguardandoEnvio", "Aguardando envio"); } });
 
-/** Ações com pendência de `operation_id` (alvo: 'novo' ou o id do abastecimento). */
-export const ACAO_CONFIRMAR = 'criar';
+/** Ação com pendência de `operation_id` (alvo: o id do abastecimento). */
 export const ACAO_CANCELAR = 'cancelar';
-const ALVO_NOVO = 'novo';
 
 /** Escopo da pendência: separado da Central (`<cliente>:<login>` → `abastecimento:<cliente>:<login>`). @param {string} escopo */
 const escopoDaPendencia = (escopo) => `abastecimento:${escopo}`;
@@ -198,31 +188,6 @@ export const listarOpcoesAbastecimento = async (recurso, empresaId, opts = {}) =
 };
 
 /**
- * Produtos que o operador escolhe para o bem (A16, D-PROD-160 revista pela
- * D-PROD-162): cada item é um PRODUTO aceito (ativo) por algum tanque ativo do
- * bem, ativo, da fazenda e em L, KG ou SACO, com os tanques que o aceitam; `resumo`
- * é do conjunto inteiro (motivo quando não há opção). Sem empresa ou sem bem:
- * vazio, nada é lido.
- * @param {string|null} empresaId @param {string|null} bemId
- * @param {{ q?: string, cursor?: string|null, limit?: number }} [opts]
- * @returns {Promise<{ bem: any, itens: any[], has_more: boolean, next_cursor: string|null, resumo: any }>}
- */
-export const listarProdutosDoBem = async (empresaId, bemId, opts = {}) => {
-  if (!empresaId || !bemId) return { bem: null, itens: [], has_more: false, next_cursor: null, resumo: null };
-  // Sem internet a cópia guardada é a do formulário: a lista inteira (100), sem busca.
-  if (semInternet() && (opts.q || opts.limit !== 100)) {
-    return buscarNaCopia(await listarProdutosDoBem(empresaId, bemId, { limit: 100 }), opts.q, (i) => String(i?.produto?.nome ?? ''));
-  }
-  return listOpcoesAbastecimento('produtos-do-bem', {
-    empresa_id: empresaId,
-    bem_id: bemId,
-    q: textoOuIndefinido(opts.q),
-    cursor: textoOuIndefinido(opts.cursor),
-    limit: opts.limit,
-  });
-};
-
-/**
  * Consumo do bem pelo método do tanque cheio (km/L, L/h, km/kg ou kg/h: a
  * métrica vem em cada intervalo, pela unidade do Produto).
  * @param {string|null} empresaId @param {string} bemId @param {{ tanqueId?: string|null, limit?: number }} [opts]
@@ -235,51 +200,33 @@ export const consumoDoBem = async (empresaId, bemId, opts = {}) =>
     limit: opts.limit,
   });
 
-// ─── Prévia, confirmação e cancelamento ─────────────────────────────────
+// ─── Lançamento único (D-PROD-760) ──────────────────────────────────────
+
+/** Tudo o que o lançamento escolhe: máquinas, responsáveis, atividades abertas, setores, áreas e combustíveis. @param {string|null} empresaId @returns {Promise<any>} */
+export const opcoesDoLancamento = (empresaId) => listOpcoesAbastecimento('formulario', { empresa_id: exigirEmpresa(empresaId, 'opcoesDoLancamento', RESOURCE) });
+
+/** A última leitura do medidor da máquina. @param {string|null} empresaId @param {string} bemId @returns {Promise<any>} */
+export const ultimaLeituraDoBem = (empresaId, bemId) => listOpcoesAbastecimento('medidor', { empresa_id: exigirEmpresa(empresaId, 'ultimaLeituraDoBem', RESOURCE), bem_id: bemId });
 
 /**
- * Prévia SEM escrita do formulário: `{plano, bloqueios}`.
- * @param {string|null} empresaId @param {any} form
+ * Lança agora ou, sem sinal, guarda no aparelho (`{_aguardando: true}`).
+ * @param {Record<string, any>} corpo @param {{ bem: any, produto: any, unidade: string|null, responsavel: any }} tela o que as listas mostram enquanto espera
  */
-export const previaDoAbastecimento = async (empresaId, form) =>
-  previaAbastecimento(montarCorpoPrevia(exigirEmpresa(empresaId, 'previaDoAbastecimento', RESOURCE), form));
+export const lancarAbastecimento = (corpo, { bem, produto, unidade, responsavel }) =>
+  lancarAbastecimentoApi(corpo, { bem, bem_nome: rotuloDoBem(bem) || null, produto: produto ? { id: produto.id, nome: produto.nome } : null, unidade, responsavel_nome: responsavel?.nome ?? null });
 
-/**
- * D-PROD-691 — sem sinal não há revisão (saldo e lotes são do servidor): guarda o que foi digitado para subir depois.
- * Devolve `{_aguardando: true}` ou, se o sinal voltou no meio, o abastecimento gravado.
- * @param {string|null} empresaId @param {any} form
- */
-export const guardarAbastecimentoNoAparelho = async (empresaId, form) =>
-  guardarAbastecimentoApi(montarCorpoPrevia(exigirEmpresa(empresaId, 'guardarAbastecimentoNoAparelho', RESOURCE), form), {
-    bem: form?.bem ?? null,
-    bem_nome: rotuloDoBem(form?.bem) || form?.bem?.rotulo || null,
-    produto: form?.produto ? { id: form.produto.id, nome: form.produto.nome ?? form.produto.rotulo ?? null } : null,
-    unidade: form?.produto?.unidade_principal_estoque ?? null,
-  });
+/** O código de cada correção, o mesmo enquanto o conteúdo e a versão forem os mesmos: repetir sem resposta não corrige duas vezes. @type {Map<string, string>} */
+const codigosDeCorrecao = new Map();
 
-/**
- * Confirma o abastecimento que a prévia mostrou (o MESMO corpo da prévia; o
- * servidor relê tudo sob as travas). `operation_id` persistente por pendência.
- * D-PROD-211: o corpo leva `origem`/`custo_total` no posto externo (sem local).
- * @param {string|null} empresaId @param {any} form @param {any} plano
- * @param {{ escopo: string, storage?: Storage|null, retentativa?: boolean,
- *   confirmarDescarte?: (m: string) => boolean | Promise<boolean>, confirmarNovoEnvio?: (m: string) => boolean | Promise<boolean> }} c
- */
-export const confirmarAbastecimento = async (empresaId, form, plano, c) => {
-  const empresa = exigirEmpresa(empresaId, 'confirmarAbastecimento', RESOURCE);
-  const corpo = montarCorpoConfirmacao(empresa, form, plano);
-  return enviarComPendencia({
-    escopo: escopoDaPendencia(c.escopo),
-    acao: ACAO_CONFIRMAR,
-    empresaId: empresa,
-    alvo: ALVO_NOVO,
-    conteudo: corpo,
-    enviar: (operationId) => confirmarAbastecimentoApi({ ...corpo, operation_id: operationId }),
-    storage: storageDaPendencia(c.storage),
-    retentativa: c.retentativa,
-    confirmarDescarte: c.confirmarDescarte ?? perguntarDescarte,
-    confirmarNovoEnvio: c.confirmarNovoEnvio ?? perguntarNovoEnvio,
-  });
+/** @param {string|null} empresaId @param {any} registro o detalhe lido (`id`, `versao`) @param {Record<string, any>} mudancas */
+export const corrigirAbastecimento = async (empresaId, registro, mudancas) => {
+  const corpo = { empresa_id: exigirEmpresa(empresaId, 'corrigirAbastecimento', RESOURCE), versao: registro.versao, ...mudancas };
+  const chave = JSON.stringify([registro.id, corpo]);
+  const operationId = codigosDeCorrecao.get(chave) ?? `corrigir-${crypto.randomUUID()}`;
+  codigosDeCorrecao.set(chave, operationId);
+  const r = await corrigirAbastecimentoApi(String(registro.id), { ...corpo, operation_id: operationId });
+  codigosDeCorrecao.delete(chave);
+  return r;
 };
 
 /**
@@ -306,15 +253,6 @@ export const cancelarAbastecimento = async (empresaId, registro, c) => {
   });
 };
 
-/**
- * Pendência (envio sem resposta) desta ação: `{operation_id, conteudo}` ou null.
- * @param {string} escopo @param {string} acao @param {string} empresaId @param {string} alvo @param {Storage|null} [storage]
- */
-export const pendenciaDoAbastecimento = (escopo, acao, empresaId, alvo, storage) =>
-  lerPendenciaLancamento(escopoDaPendencia(escopo), acao, empresaId, alvo, storageDaPendencia(storage));
-
 /** @param {string} escopo @param {string} acao @param {string} empresaId @param {string} alvo @param {Storage|null} [storage] */
 export const limparPendenciaDoAbastecimento = (escopo, acao, empresaId, alvo, storage) =>
   limparPendenciaLancamento(escopoDaPendencia(escopo), acao, empresaId, alvo, storageDaPendencia(storage));
-
-export const ALVO_NOVO_ABASTECIMENTO = ALVO_NOVO;

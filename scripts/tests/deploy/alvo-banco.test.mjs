@@ -142,7 +142,9 @@ test('AB-05 runner: conferência reprovada → NÃO migra; aprovada → migra; r
       { migration_name: '20270107100000_custos_maquina_quatro_casas', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
       // D-PROD-703: a trigésima primeira CONTRACT (permissões da trilha, colunas e índices, aditiva), B43 em migrations.test.mjs.
       { migration_name: '20270107110000_rastreabilidade_e_indices', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
-      // D-PROD-731: as automações com condição.
+      // D-PROD-760: a trigésima segunda CONTRACT (o abastecimento único, aditiva), B44 em migrations.test.mjs.
+      { migration_name: '20270109100000_abastecimento_unico', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
+      // D-PROD-731: a trigésima terceira CONTRACT (as automações com condição, aditiva), B45 em migrations.test.mjs.
       { migration_name: '20270125100000_automacoes_com_condicao', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
     ],
     log: () => {},

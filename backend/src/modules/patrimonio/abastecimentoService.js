@@ -36,8 +36,14 @@
  *    (o do bem) gravados na confirmação. D-PROD-383: o vínculo com a atividade (`apontamento_id`/`atividade_id`) e a
  *    cascata do cancelamento da atividade saíram com as atividades.
  *
+ * D-PROD-760 (abastecimento único): o mesmo registro serve ao menu Abastecimentos e ao mapa. O corpo sem `tanque_id` é o
+ *   lançamento novo (`abastecimentoVinculos.js`: tanque achado pelo servidor ou nenhum, atividade, responsável, setor e
+ *   área opcionais); o diário da máquina grava aqui pelo MESMO comando (`confirmarNaTransacao`); a correção no próprio
+ *   registro está em `abastecimentoCorrecao.js`. A versão anterior de um registro corrigido (`versao_de_id`) nunca sai
+ *   em lista, detalhe ou soma.
+ *
  * ORDEM DAS TRAVAS:
- *   recibo → Empresa FOR SHARE (o "hoje") → Bem FOR UPDATE → (ESTOQUE) LocalEstoque FOR KEY SHARE → Produto
+ *   recibo → (com atividade) MaquinaServico → Empresa FOR SHARE (o "hoje") → Bem FOR UPDATE → (ESTOQUE) LocalEstoque FOR KEY SHARE → Produto
  *   (`travarProdutosEstoque`; no EXTERNO só `FOR SHARE` da linha, sem a trava de estoque) → lotes → movimento →
  *   sequências → auditoria.
  * O cancelamento direto: Empresa FOR SHARE → Bem FOR UPDATE → AbastecimentoBem FOR UPDATE → Produto → lotes →
@@ -66,6 +72,8 @@ import {
   ENTIDADE, ORIGEM_ESTOQUE, ORIGEM_EXTERNO, STATUS_CANCELADO, STATUS_CONFIRMADO, TIPO_CANCELAR, TIPO_CONFIRMAR, erroDoBloqueio, fingerprintDaConfirmacao,
   fingerprintDoCancelamento, normalizarCancelamento, normalizarConfirmacao, normalizarPrevia, paraAuditoria, planejarAbastecimento,
 } from './abastecimentoPlano.js';
+import { abastecimentoParecido, acharTanque, resolverVinculos, tanqueEscolhido, travarMaquinasServico } from './abastecimentoVinculos.js';
+import { servicoConcluidoEm } from '../processosArea/servicoComum.js';
 import { atualizarComVersao, comoData, diaDe, diaDoCorpo, listarKeyset, termoDeBusca, versaoConflito } from './patrimonioComum.js';
 import { UNIDADES_ABASTECIMENTO, UNIDADE_DO_MEDIDOR, unidadeEfetivaDoEstoque } from './patrimonioDominio.js';
 
@@ -97,7 +105,7 @@ const MENSAGENS_BLOQUEIO_CANCELAMENTO = Object.freeze({
   camada_divergente: 'um lote consumido por este abastecimento é de outro produto, outra fazenda ou outro local: o estorno exato não é seguro; nada foi alterado',
 });
 /** @param {keyof typeof MENSAGENS_BLOQUEIO_CANCELAMENTO} reason @param {Record<string, unknown>} [extra] */
-const cancelamentoBloqueado = (reason, extra = {}) =>
+export const cancelamentoBloqueado = (reason, extra = {}) =>
   new AppError('ABASTECIMENTO_CANCELAMENTO_BLOQUEADO', MENSAGENS_BLOQUEIO_CANCELAMENTO[reason], { details: { field: 'abastecimento', reason, ...extra } });
 
 
@@ -157,6 +165,21 @@ const movimentoPublico = (m) =>
 /** D-PROD-211 — o centro de custo snapshot (lista e detalhe). D-PROD-383: o vínculo com a atividade saiu. */
 const INCLUIR_VINCULO = Object.freeze({
   centroCusto: { select: { id: true, nome: true } },
+  // D-PROD-760: o nome da atividade e se ela ainda está em vigor (a excluída não aparece no abastecimento).
+  maquinaServico: { select: { tipo_atividade_nome: true, servico: { select: { excluido_em: true } } } },
+});
+
+/** D-PROD-760: a máquina sem tanque cadastrado (os apps de antes leem `tanque.identificador` sem conferir). */
+const SEM_TANQUE = Object.freeze({ id: null, identificador: '—' });
+
+/** D-PROD-760 — a atividade, quem abasteceu, o setor e a área. @param {any} r */
+const vinculosPublicos = (r) => ({
+  atividade: r.servico_id && r.maquinaServico && !r.maquinaServico.servico?.excluido_em
+    ? { maquina_servico_id: r.maquina_servico_id, servico_id: r.servico_id, nome: r.maquinaServico.tipo_atividade_nome }
+    : null,
+  responsavel: r.responsavel_id ? { id: r.responsavel_id, nome: r.responsavel_nome } : null,
+  setor: r.setor_id ? { id: r.setor_id, nome: r.setor_nome } : null,
+  area: r.area_id ? { id: r.area_id, nome: r.area_nome } : null,
 });
 
 const INCLUIR_RESUMO = Object.freeze({
@@ -191,7 +214,7 @@ const comoAbastecimentoResumo = (r) => ({
   versao: r.versao,
   data_operacional: diaDe(r.data_operacional),
   bem: { id: r.bem.id, numero: r.bem.numero, codigo_frota: r.bem.codigo_frota ?? null, nome: r.bem.nome },
-  tanque: { id: r.tanque.id, identificador: r.tanque.identificador },
+  tanque: r.tanque ? { id: r.tanque.id, identificador: r.tanque.identificador } : SEM_TANQUE,
   produto: { id: r.produto.id, nome: r.produto.nome_produto },
   local_estoque: localPublico(r.localEstoque),
   quantidade: t4(r.quantidade),
@@ -201,6 +224,7 @@ const comoAbastecimentoResumo = (r) => ({
   medidor: { tipo: r.medidor_tipo, unidade: r.medidor_unidade ?? null, leitura: t4(r.medidor_leitura) },
   referencia_externa: r.referencia_externa ?? null,
   ...camposDaFatia5(r),
+  ...vinculosPublicos(r),
   created_date: iso(r.createdAt),
   updated_date: iso(r.updatedAt),
 });
@@ -223,7 +247,7 @@ const INCLUIR_DETALHE = Object.freeze({
  * @param {any} db @param {string} cli @param {string} empresaId @param {string} id
  */
 export const carregarDetalhe = async (db, cli, empresaId, id) => {
-  const r = await db.abastecimentoBem.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id }, include: INCLUIR_DETALHE });
+  const r = await db.abastecimentoBem.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id, versao_de_id: null }, include: INCLUIR_DETALHE });
   if (!r) throw naoEncontrado();
   const consumo = await consumoDoAbastecimento(db, cli, r);
   let efeito = null;
@@ -242,7 +266,7 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     versao: r.versao,
     data_operacional: diaDe(r.data_operacional),
     bem: { id: r.bem.id, numero: r.bem.numero, codigo_frota: r.bem.codigo_frota ?? null, nome: r.bem.nome },
-    tanque: { id: r.tanque.id, identificador: r.tanque.identificador, capacidade_litros: t4(r.tanque.capacidade_litros) },
+    tanque: r.tanque ? { id: r.tanque.id, identificador: r.tanque.identificador, capacidade_litros: t4(r.tanque.capacidade_litros) } : { ...SEM_TANQUE, capacidade_litros: null },
     produto: { id: r.produto.id, nome: r.produto.nome_produto, unidade_principal_estoque: r.produto.unidade_principal_estoque },
     local_estoque: localPublico(r.localEstoque),
     quantidade: t4(r.quantidade),
@@ -274,6 +298,7 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
         : null,
     criado_por: usuarioPublico(r.criadoPor),
     ...camposDaFatia5(r),
+    ...vinculosPublicos(r),
     consumo,
     efeito_cancelamento_medidor: efeito,
     created_date: iso(r.createdAt),
@@ -281,37 +306,44 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
   };
 };
 
+/** O dia anterior (AAAA-MM-DD). @param {string} dia */
+const diaAnterior = (dia) => new Date(comoData(dia).getTime() - 86_400_000).toISOString().slice(0, 10);
+
 // ─── estado (o MESMO na prévia e na confirmação) ────────────────────────────
 
 /**
  * Lê tudo o que o plano precisa. Na confirmação, chamada DEPOIS das travas
  * (as leituras valem até o commit); na prévia, sem trava nenhuma.
+ * D-PROD-760: sem `tanque_id`, acha o tanque, lê a série por dia e procura o abastecimento parecido.
  * @param {any} tx @param {string} cli @param {string} empresaId @param {any} entrada @param {{hoje: string, fuso: string}} tempo
+ * @param {{ id: string, tanque_id: string|null }|null} [corrigido] o registro que está sendo corrigido (sai da conta)
  */
-const carregarEstado = async (tx, cli, empresaId, entrada, { hoje, fuso }) => {
+export const carregarEstado = async (tx, cli, empresaId, entrada, { hoje, fuso }, corrigido = null) => {
   const bem = await tx.bemPatrimonial.findFirst({
     where: { cliente_id: cli, empresa_id: empresaId, id: entrada.bem_id },
     select: {
       id: true, empresa_id: true, numero: true, codigo_frota: true, nome: true, natureza: true, ativo: true, medidor_tipo: true, medidor_unidade: true, medidor_leitura_atual: true,
-      medidor_data_leitura: true, centroCusto: { select: { id: true, nome: true } },
+      medidor_data_leitura: true, centroCusto: { select: { id: true, nome: true } }, tipo: { select: { salto_maximo_medidor: true } },
     },
   });
   if (!bem) throw bemNaoEncontrado();
-  const tanque = await tx.tanqueBem.findFirst({
-    where: { cliente_id: cli, id: entrada.tanque_id, bem_id: bem.id },
-    select: { id: true, bem_id: true, identificador: true, capacidade_litros: true, ativo: true, produtos: { select: { produto_id: true, ativo: true } } },
-  });
+  const unico = !entrada.tanque_id;
+  const { tanque, aceitar } = unico
+    ? await acharTanque(tx, cli, bem.id, entrada.produto_id, corrigido?.tanque_id ?? null)
+    : { tanque: await tanqueEscolhido(tx, cli, bem.id, entrada.tanque_id), aceitar: false };
   // D-PROD-211: o EXTERNO não tem local nem lotes (nenhum efeito de estoque).
   const local = entrada.origem === ORIGEM_EXTERNO
     ? null
     : await tx.localEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: entrada.local_estoque_id } }, select: { id: true, nome: true, ativo: true } });
   const produto = await tx.produto.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: entrada.produto_id } } });
   const lotes = produto && local ? await lotesFifo(tx, cli, empresaId, produto.id, local.id) : [];
-  const vizinhos = ehContador(bem.medidor_tipo)
-    ? await pontosVizinhos(tx, cli, bem.id, /** @type {string} */ (bem.medidor_tipo), entrada.data_operacional)
-    : { anterior: null, posterior: null };
+  const tipoMedidor = /** @type {string} */ (bem.medidor_tipo);
+  const fora = { excetoAbastecimento: corrigido?.id ?? null };
+  const vizinhos = ehContador(tipoMedidor) ? await pontosVizinhos(tx, cli, bem.id, tipoMedidor, entrada.data_operacional, fora) : { anterior: null, posterior: null };
+  const vespera = unico && ehContador(tipoMedidor) ? (await pontosVizinhos(tx, cli, bem.id, tipoMedidor, diaAnterior(entrada.data_operacional), fora)).anterior : null;
+  const repetido = unico && dec(entrada.quantidade).gt(0) ? await abastecimentoParecido(tx, cli, empresaId, entrada, corrigido?.id ?? null) : null;
   const vinculo = carregarVinculo(bem);
-  return { hoje, fuso, bem, tanque, local, produto, lotes, vinculo, medidor: { cadastro: pontoDoCadastro(bem), ...vizinhos } };
+  return { hoje, fuso, bem, tanque, aceitar, repetido, local, produto, lotes, vinculo, medidor: { cadastro: pontoDoCadastro(bem), ...vizinhos, vespera, saltoMaximo: bem.tipo?.salto_maximo_medidor ?? null } };
 };
 
 /**
@@ -336,7 +368,7 @@ export const listar = async (contexto, query = {}) => {
   const ate = diaDoCorpo(query.data_ate, 'data_ate') ?? null;
   if (de && ate && de > ate) throw invalido('o período está invertido: data_de é posterior a data_ate', { field: 'data_ate', reason: 'periodo_invertido' });
   /** @type {Record<string, any>} */
-  const where = { cliente_id: cli, empresa_id: empresaId };
+  const where = { cliente_id: cli, empresa_id: empresaId, versao_de_id: null };
   for (const campo of ['bem_id', 'tanque_id', 'produto_id', 'status', 'operation_id', 'origem']) {
     if (typeof query[campo] === 'string' && query[campo]) where[campo] = query[campo];
   }
@@ -399,7 +431,9 @@ export const previa = async (contexto, corpo) => {
     if (!fuso) throw semFuso(empresaId);
     const hoje = diaNoFuso(agoraDoServidor(), fuso);
     const estado = await carregarEstado(tx, cli, empresaId, entrada, { hoje, fuso });
-    return planejarAbastecimento(entrada, estado);
+    const r = planejarAbastecimento(entrada, estado);
+    const { responsavel_id, responsavel_nome, setor_id, setor_nome, area_id, area_nome, maquina_servico_id, servico_id } = await resolverVinculos(tx, cli, empresaId, entrada);
+    return { ...r, plano: { ...r.plano, vinculos: { responsavel_id, responsavel_nome, setor_id, setor_nome, area_id, area_nome, maquina_servico_id, servico_id } } };
   });
 };
 
@@ -429,11 +463,118 @@ const chaveDoAbastecimento = (cli, operationId) => ({
   conferir: (tx) => tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, operation_id: operationId }, select: { id: true } }),
 });
 
+/** O aceite do produto no tanque que ainda não tinha nenhum (D-PROD-760), sob a trava do bem. */
+export const aceitarNoTanque = (/** @type {any} */ tx, /** @type {string} */ cli, /** @type {string} */ tanqueId, /** @type {string} */ produtoId) =>
+  tx.tanqueBemProduto.create({ data: { cliente_id: cli, tanque_id: tanqueId, produto_id: produtoId }, select: { id: true } });
+
+/** As linhas de fatia (lote, quantidade, custo) de uma saída. @param {string} cli @param {string} empresaId @param {string} id @param {any} saida */
+export const fatiasDaSaida = (cli, empresaId, id, saida) =>
+  saida.fatias.map((/** @type {any} */ f, /** @type {number} */ i) => ({
+    cliente_id: cli,
+    empresa_id: empresaId,
+    abastecimento_id: id,
+    estoque_lote_nota_id: f.lote_id,
+    ordem: i + 1,
+    quantidade: paraBanco(f.quantidade, CASAS_QUANTIDADE),
+    custo_unitario: paraBanco(f.custo_unitario, CASAS_CUSTO),
+  }));
+
+/**
+ * A saída do combustível pelo motor (a mesma na confirmação e na correção), sob as travas de quem chama.
+ * @param {any} tx @param {any} contexto
+ * @param {{ empresaId: string, id: string, entrada: any, estado: any, quantidade: import('decimal.js').Decimal }} p
+ */
+export const sairDoEstoque = async (tx, contexto, { empresaId, id, entrada, estado, quantidade }) => {
+  const saida = await aplicarSaida(tx, contexto, {
+    empresaId,
+    produto: estado.produto,
+    local: { id: estado.local.id, nome: estado.local.nome },
+    quantidadeKg: quantidade, // D-PROD-162: na unidade de estoque do Produto (L ou KG), sem conversão
+    dia: entrada.data_operacional,
+    documento: { numero: entrada.referencia_externa, data: entrada.data_operacional },
+    origem: { sistema: ORIGEM_ABASTECIMENTO, operacaoId: id, tipoDetalhado: TIPO_DETALHADO_SAIDA, motivo: MOTIVO_SAIDA },
+    numeroMovimento: numeroMovimentoProvisorio(),
+    contextoErro: { field: 'quantidade' },
+    lotes: entrada.lotes ?? null, // D-PROD-282 em todas as telas: a escolha (sem ela, FEFO)
+  }); // R9 lotes (CAS) + R10 movimento
+  if (!somar(saida.fatias.map((f) => f.quantidade)).eq(quantidade)) throw new Error('abastecimento: fatias FIFO não somam a quantidade abastecida');
+  return saida;
+};
+
+/**
+ * A confirmação dentro da transação de quem chama (A4 e, desde a D-PROD-760, o diário da máquina e a volta da lixeira):
+ * trava, relê, planeja, baixa o estoque e grava. Sem recibo: a idempotência é de quem chama.
+ * @param {any} tx @param {any} contexto @param {any} entrada `normalizarConfirmacao`
+ * @param {import('../processosArea/dadosParaLixeira.js').Restauracao|null} [restauracao]
+ * @returns {Promise<Record<string, any>>} o detalhe do abastecimento gravado
+ */
+export const confirmarNaTransacao = async (tx, contexto, entrada, restauracao = null) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const empresaId = await exigirEmpresaDoTenant(tx, cli, entrada.empresa_id);
+  await travarMaquinasServico(tx, cli, [entrada.maquina_servico_id]); // D-PROD-760: antes da Empresa, como no diário
+  const tempo = await hojeDaEmpresa(tx, cli, empresaId); // R2 Empresa FOR SHARE
+  const bemTravado = /** @type {any[]} */ (
+    await tx.$queryRaw`SELECT id FROM "BemPatrimonial" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ${entrada.bem_id} FOR UPDATE`
+  ); // R3
+  if (!bemTravado.length) throw bemNaoEncontrado();
+  const doEstoque = entrada.origem === ORIGEM_ESTOQUE;
+  // D-PROD-162: sem R5/R6 (vínculo e tipo de combustível saíram). O aceite do tanque só
+  // muda pelo PATCH do bem, que também toma o FOR UPDATE do Bem (R3) acima.
+  if (doEstoque) {
+    await tx.$queryRaw`SELECT id FROM "LocalEstoque" WHERE cliente_id = ${cli} AND id = ${entrada.local_estoque_id} FOR KEY SHARE`; // R7
+    await travarProdutosEstoque(tx, cli, empresaId, [entrada.produto_id]); // R8
+  } else {
+    // D-PROD-211: EXTERNO sem trava de estoque; a linha do Produto FOR SHARE segura unidade e fazenda até o commit.
+    await tx.$queryRaw`SELECT id FROM "Produto" WHERE cliente_id = ${cli} AND id = ${entrada.produto_id} FOR SHARE`; // R8'
+  }
+  const estado = await carregarEstado(tx, cli, empresaId, entrada, tempo);
+  const { plano, bloqueios } = planejarAbastecimento(entrada, estado);
+  if (bloqueios.length) throw erroDoBloqueio(bloqueios[0]);
+  const vinculos = await resolverVinculos(tx, cli, empresaId, entrada);
+  if (estado.aceitar) await aceitarNoTanque(tx, cli, estado.tanque.id, estado.produto.id);
+  const quantidade = dec(plano.quantidade);
+  const id = randomUUID();
+  const numeroEVinculo = {
+    centro_custo_id: plano.centro_custo?.id ?? null,
+    medidor_leitura_anterior: plano.medidor_leitura_anterior,
+    medidor_delta: plano.medidor_delta,
+    intervalo_confiavel: plano.intervalo_confiavel,
+    ...vinculos,
+  };
+  if (!doEstoque) {
+    const linha = await gravarAbastecimento(tx, cli, empresaId, entrada, estado, plano, auth, {
+      id, origem: ORIGEM_EXTERNO, local_estoque_id: null, movimentacao_estoque_id: null,
+      custo_total: /** @type {string} */ (plano.custo_total), custo_unitario: /** @type {string} */ (plano.custo_unitario), ...numeroEVinculo,
+    });
+    await registrarEvento(contexto, { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(linha, []) }, tx); // R13
+    await restauracao?.aoGravar(tx, id);
+    return carregarDetalhe(tx, cli, empresaId, id);
+  }
+  const saida = await sairDoEstoque(tx, contexto, { empresaId, id, entrada, estado, quantidade });
+  const linha = await gravarAbastecimento(tx, cli, empresaId, entrada, estado, plano, auth, {
+    id, origem: ORIGEM_ESTOQUE, local_estoque_id: estado.local.id, movimentacao_estoque_id: saida.movimento.id,
+    custo_total: paraBanco(saida.valor_total, CASAS_CUSTO), custo_unitario: paraBanco(saida.valor_unitario, CASAS_CUSTO), ...numeroEVinculo,
+  }); // R12a + R11
+  const fatias = fatiasDaSaida(cli, empresaId, id, saida);
+  await tx.abastecimentoBemConsumoLote.createMany({ data: fatias });
+  await numerarMovimentos(tx, cli, [saida.movimento.id]); // R12b
+  await registrarEvento(
+    contexto,
+    { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(linha, fatias) },
+    tx
+  ); // R13
+  // D-PROD-282: lote vencido consumido (pelo FEFO ou escolhido) — aviso na resposta, nunca recusa.
+  await restauracao?.aoGravar(tx, id);
+  return { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(saida.avisos?.length ? { avisos: saida.avisos } : {}) };
+};
+
 /**
  * @param {any} contexto @param {Record<string, any>} corpo
+ * @param {import('../processosArea/dadosParaLixeira.js').Restauracao|null} [restauracao] a volta da lixeira (D-PROD-760)
  * @returns {Promise<{ status: number, body: Record<string, unknown> }>}
  */
-export const confirmar = async (contexto, corpo) => {
+export const confirmar = async (contexto, corpo, restauracao = null) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const entrada = normalizarConfirmacao(corpo);
@@ -455,76 +596,7 @@ export const confirmar = async (contexto, corpo) => {
             // esta conferência, virava CONCURRENCY_CONFLICT, que o cliente repete com a mesma chave para sempre.
             // A unique fica como última rede, e o mapa abaixo confere a mesma chave depois do rollback.
             if (await chave.conferir(tx)) throw chave.erro();
-            const empresaId = await exigirEmpresaDoTenant(tx, cli, entrada.empresa_id);
-            const tempo = await hojeDaEmpresa(tx, cli, empresaId); // R2 Empresa FOR SHARE
-            const bemTravado = /** @type {any[]} */ (
-              await tx.$queryRaw`SELECT id FROM "BemPatrimonial" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ${entrada.bem_id} FOR UPDATE`
-            ); // R3
-            if (!bemTravado.length) throw bemNaoEncontrado();
-            const doEstoque = entrada.origem === ORIGEM_ESTOQUE;
-            // D-PROD-162: sem R5/R6 (vínculo e tipo de combustível saíram). O aceite do tanque só
-            // muda pelo PATCH do bem, que também toma o FOR UPDATE do Bem (R3) acima.
-            if (doEstoque) {
-              await tx.$queryRaw`SELECT id FROM "LocalEstoque" WHERE cliente_id = ${cli} AND id = ${entrada.local_estoque_id} FOR KEY SHARE`; // R7
-              await travarProdutosEstoque(tx, cli, empresaId, [entrada.produto_id]); // R8
-            } else {
-              // D-PROD-211: EXTERNO sem trava de estoque; a linha do Produto FOR SHARE segura unidade e fazenda até o commit.
-              await tx.$queryRaw`SELECT id FROM "Produto" WHERE cliente_id = ${cli} AND id = ${entrada.produto_id} FOR SHARE`; // R8'
-            }
-            const estado = await carregarEstado(tx, cli, empresaId, entrada, tempo);
-            const { plano, bloqueios } = planejarAbastecimento(entrada, estado);
-            if (bloqueios.length) throw erroDoBloqueio(bloqueios[0]);
-            const quantidade = dec(plano.quantidade);
-            const id = randomUUID();
-            const numeroEVinculo = {
-              centro_custo_id: plano.centro_custo?.id ?? null,
-              medidor_leitura_anterior: plano.medidor_leitura_anterior,
-              medidor_delta: plano.medidor_delta,
-              intervalo_confiavel: plano.intervalo_confiavel,
-            };
-            if (!doEstoque) {
-              const linha = await gravarAbastecimento(tx, cli, empresaId, entrada, estado, plano, auth, {
-                id, origem: ORIGEM_EXTERNO, local_estoque_id: null, movimentacao_estoque_id: null,
-                custo_total: /** @type {string} */ (plano.custo_total), custo_unitario: /** @type {string} */ (plano.custo_unitario), ...numeroEVinculo,
-              });
-              await registrarEvento(contexto, { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(linha, []) }, tx); // R13
-              return { httpStatus: 201, body: await carregarDetalhe(tx, cli, empresaId, id) };
-            }
-            const saida = await aplicarSaida(tx, contexto, {
-              empresaId,
-              produto: estado.produto,
-              local: { id: estado.local.id, nome: estado.local.nome },
-              quantidadeKg: quantidade, // D-PROD-162: na unidade de estoque do Produto (L ou KG), sem conversão
-              dia: entrada.data_operacional,
-              documento: { numero: entrada.referencia_externa, data: entrada.data_operacional },
-              origem: { sistema: ORIGEM_ABASTECIMENTO, operacaoId: id, tipoDetalhado: TIPO_DETALHADO_SAIDA, motivo: MOTIVO_SAIDA },
-              numeroMovimento: numeroMovimentoProvisorio(),
-              contextoErro: { field: 'quantidade' },
-              lotes: entrada.lotes ?? null, // D-PROD-282 em todas as telas: a escolha (sem ela, FEFO)
-            }); // R9 lotes (CAS) + R10 movimento
-            if (!somar(saida.fatias.map((f) => f.quantidade)).eq(quantidade)) throw new Error('abastecimento: fatias FIFO não somam a quantidade abastecida');
-            const linha = await gravarAbastecimento(tx, cli, empresaId, entrada, estado, plano, auth, {
-              id, origem: ORIGEM_ESTOQUE, local_estoque_id: estado.local.id, movimentacao_estoque_id: saida.movimento.id,
-              custo_total: paraBanco(saida.valor_total, CASAS_CUSTO), custo_unitario: paraBanco(saida.valor_unitario, CASAS_CUSTO), ...numeroEVinculo,
-            }); // R12a + R11
-            const fatias = saida.fatias.map((f, i) => ({
-              cliente_id: cli,
-              empresa_id: empresaId,
-              abastecimento_id: id,
-              estoque_lote_nota_id: f.lote_id,
-              ordem: i + 1,
-              quantidade: paraBanco(f.quantidade, CASAS_QUANTIDADE),
-              custo_unitario: paraBanco(f.custo_unitario, CASAS_CUSTO),
-            }));
-            await tx.abastecimentoBemConsumoLote.createMany({ data: fatias });
-            await numerarMovimentos(tx, cli, [saida.movimento.id]); // R12b
-            await registrarEvento(
-              contexto,
-              { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(linha, fatias) },
-              tx
-            ); // R13
-            // D-PROD-282: lote vencido consumido (pelo FEFO ou escolhido) — aviso na resposta, nunca recusa.
-            return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(saida.avisos?.length ? { avisos: saida.avisos } : {}) } };
+            return { httpStatus: 201, body: await confirmarNaTransacao(tx, contexto, entrada, restauracao) };
           },
         }),
       { operation_id: chave }
@@ -553,7 +625,7 @@ const gravarAbastecimento = async (tx, cli, empresaId, entrada, estado, plano, a
     numero,
     status: STATUS_CONFIRMADO,
     bem_id: estado.bem.id,
-    tanque_id: estado.tanque.id,
+    tanque_id: estado.tanque?.id ?? null,
     produto_id: estado.produto.id,
     data_operacional: comoData(entrada.data_operacional),
     quantidade: dec(plano.quantidade).toFixed(CASAS_QUANTIDADE),
@@ -562,7 +634,7 @@ const gravarAbastecimento = async (tx, cli, empresaId, entrada, estado, plano, a
     medidor_tipo: tipoMedidor,
     medidor_unidade: contador ? UNIDADE_DO_MEDIDOR[/** @type {'HORIMETRO'} */ (tipoMedidor)] : null,
     medidor_leitura: contador ? entrada.medidor_leitura : null,
-    medidor_origem: contador ? 'ABASTECIMENTO' : null,
+    medidor_origem: contador && entrada.medidor_leitura !== null ? 'ABASTECIMENTO' : null,
     observacao: entrada.observacao,
     referencia_externa: entrada.referencia_externa,
     operation_id: entrada.operation_id,
@@ -592,26 +664,14 @@ const traduzirErroDoEstorno = (erro) => {
 };
 
 /**
- * Cancela UM abastecimento já TRAVADO por quem chama (Bem FOR UPDATE →
- * AbastecimentoBem FOR UPDATE), CONFIRMADO e com a `versao` conferida: é o
- * ÚNICO caminho do cancelamento — o direto (A5). ESTOQUE: Produto (`travarProdutosEstoque`) → estorno
- * atividade (D-PROD-211). ESTOQUE: Produto (`travarProdutosEstoque`) → estorno
- * exato fatia a fatia pelo motor (`estornarSaida`: lotes → movimentos), no dia
- * `hoje` da fazenda. EXTERNO: só o status (não há movimento nem lote). Depois:
- * CAS pela `versao`, numeração do estorno e o evento de auditoria
- * (`abastecimento_bem.cancelar`, com `extraAuditoria` — a cascata diz de onde veio).
+ * Devolve ao estoque a saída de um abastecimento já TRAVADO, fatia a fatia, com o recálculo do que veio depois (o
+ * cancelamento e, desde a D-PROD-760, a correção). EXTERNO: nada a devolver.
  * @param {any} tx @param {any} contexto
- * @param {{ cli: string, empresaId: string, antes: any, hoje: string, motivo: string, usuarioId: string|null, extraAuditoria?: Record<string, unknown> }} pedido
- * @returns {Promise<{ leituraAntes: any, leituraDepois: any }>}
+ * @param {{ cli: string, empresaId: string, antes: any, hoje: string, motivo: string }} pedido
+ * @returns {Promise<{ estornoId: string|null, fatias: any[] }>}
  */
-const cancelarAbastecimentoTravado = async (tx, contexto, { cli, empresaId, antes, hoje, motivo, usuarioId, extraAuditoria = {} }) => {
+export const devolverSaida = async (tx, contexto, { cli, empresaId, antes, hoje, motivo }) => {
   const id = antes.id;
-  const bem = await tx.bemPatrimonial.findFirst({
-    where: { cliente_id: cli, id: antes.bem_id },
-    select: { id: true, medidor_tipo: true, medidor_leitura_atual: true, medidor_data_leitura: true },
-  });
-  const cadastro = pontoDoCadastro(bem);
-  const leituraAntes = leituraVigente(cadastro, await pisoOperacional(tx, cli, antes.bem_id, bem?.medidor_tipo ?? null));
   /** @type {any[]} */
   let fatias = [];
   /** @type {string|null} */
@@ -666,10 +726,34 @@ const cancelarAbastecimentoTravado = async (tx, contexto, { cli, empresaId, ante
     if (planos.length) {
       await aplicarExclusaoComRecalculo(tx, contexto, planos, {
         empresaId, origem: ORIGEM_ABASTECIMENTO, estornos: new Map([[orig.id, estornoId]]),
-        motivo: [...`Cancelamento do abastecimento ${antes.numero}: ${motivo}`].slice(0, 255).join(''),
+        motivo: [...motivo].slice(0, 255).join(''),
       });
     }
   }
+  return { estornoId, fatias };
+};
+
+/**
+ * Cancela UM abastecimento já TRAVADO por quem chama (Bem FOR UPDATE →
+ * AbastecimentoBem FOR UPDATE), CONFIRMADO e com a `versao` conferida: é o
+ * ÚNICO caminho do cancelamento — o direto (A5). ESTOQUE: Produto (`travarProdutosEstoque`) → estorno
+ * exato fatia a fatia pelo motor (`estornarSaida`: lotes → movimentos), no dia
+ * `hoje` da fazenda. EXTERNO: só o status (não há movimento nem lote). Depois:
+ * CAS pela `versao`, numeração do estorno e o evento de auditoria
+ * (`abastecimento_bem.cancelar`, com `extraAuditoria` — a cascata diz de onde veio).
+ * @param {any} tx @param {any} contexto
+ * @param {{ cli: string, empresaId: string, antes: any, hoje: string, motivo: string, usuarioId: string|null, extraAuditoria?: Record<string, unknown> }} pedido
+ * @returns {Promise<{ leituraAntes: any, leituraDepois: any }>}
+ */
+export const cancelarAbastecimentoTravado = async (tx, contexto, { cli, empresaId, antes, hoje, motivo, usuarioId, extraAuditoria = {} }) => {
+  const id = antes.id;
+  const bem = await tx.bemPatrimonial.findFirst({
+    where: { cliente_id: cli, id: antes.bem_id },
+    select: { id: true, medidor_tipo: true, medidor_leitura_atual: true, medidor_data_leitura: true },
+  });
+  const cadastro = pontoDoCadastro(bem);
+  const leituraAntes = leituraVigente(cadastro, await pisoOperacional(tx, cli, antes.bem_id, bem?.medidor_tipo ?? null));
+  const { estornoId, fatias } = await devolverSaida(tx, contexto, { cli, empresaId, antes, hoje, motivo: `Cancelamento do abastecimento ${antes.numero}: ${motivo}` });
   await atualizarComVersao(tx.abastecimentoBem, {
     clienteId: cli,
     id,
@@ -699,6 +783,20 @@ const cancelarAbastecimentoTravado = async (tx, contexto, { cli, empresaId, ante
   return { leituraAntes, leituraDepois };
 };
 
+const MENSAGEM_CONCLUIDA = 'a atividade deste abastecimento já foi concluída: ele não pode mais ser corrigido nem cancelado; nada foi alterado';
+/**
+ * D-PROD-760 — trava a máquina da atividade do registro (antes da Empresa) e recusa quando a atividade já foi concluída:
+ * o custo dela está fechado.
+ * @param {any} tx @param {string} cli @param {string} id @param {string|null} [outra] a atividade nova, na correção
+ */
+export const travarAtividadeDoRegistro = async (tx, cli, id, outra = null) => {
+  const r = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, id }, select: { maquina_servico_id: true, servico_id: true } });
+  await travarMaquinasServico(tx, cli, [r?.maquina_servico_id, outra]);
+  if (r?.servico_id && (await servicoConcluidoEm(tx, cli, r.servico_id))) {
+    throw new AppError('ABASTECIMENTO_CORRECAO_BLOQUEADA', MENSAGEM_CONCLUIDA, { details: { field: 'id', reason: 'atividade_concluida' } });
+  }
+};
+
 /**
  * @param {any} contexto @param {string} id @param {Record<string, any>} corpo
  */
@@ -720,9 +818,10 @@ export const cancelar = async (contexto, id, corpo) => {
           fingerprint,
           executar: async () => {
             const empresaId = await exigirEmpresaDoTenant(tx, cli, entrada.empresa_id);
+            await travarAtividadeDoRegistro(tx, cli, id); // D-PROD-760
             const { hoje } = await hojeDaEmpresa(tx, cli, empresaId); // R2 (dia do estorno)
             const base = await tx.abastecimentoBem.findFirst({
-              where: { cliente_id: cli, empresa_id: empresaId, id }, select: { bem_id: true, produto_id: true },
+              where: { cliente_id: cli, empresa_id: empresaId, id, versao_de_id: null }, select: { bem_id: true, produto_id: true },
             });
             if (!base) throw naoEncontrado();
             const bemTravado = /** @type {any[]} */ (

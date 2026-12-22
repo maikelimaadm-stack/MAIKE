@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import "@/styles/atividades-sem-areas.css";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
@@ -9,6 +9,7 @@ import { LancLoteAdicionar } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { numeroBr, q4 } from "@/components/lancar-atividade/regrasDaTela";
+import { setorDaArea, setorEmUso, setoresDasAreas } from "@/domain/pastagem/setoresDasAreas";
 import { t, tn } from "@/lib/i18n";
 
 /** O servidor aceita de 2 a 20 pastos num lançamento em lote (D-PROD-560). */
@@ -35,8 +36,6 @@ const OPCOES_ONDE = Object.freeze([
   { id: ONDE_COM_AREAS, get rotulo() { return t("activities.comAreas", "Com áreas"); } },
   { id: ONDE_SEM_AREAS, get rotulo() { return t("activities.semAreas", "Sem áreas"); } },
 ]);
-
-const SEM_SETOR = "__sem_setor__";
 
 /** O tamanho do pasto (ha) ou null. @param {any} area */
 export const haDoPasto = (area) => (Number(area?.tamanho_hectares) > 0 ? Number(area.tamanho_hectares) : null);
@@ -157,34 +156,24 @@ export default function OndeFoiFeita({
   );
 }
 
-/** "SETOR · 12 ha" (o detalhe da linha na lista do sistema; a pesquisa do sistema acha pelo setor). @param {any} a */
-export const detalheDoPasto = (a) => {
-  const setor = a?.setor_id ? String(a.setor_nome || t("activities.setor", "Setor")).toUpperCase() : t("activities.semSetor", "Sem setor");
-  return haDoPasto(a) !== null ? `${setor} · ${numeroBr(haDoPasto(a))} ha` : setor;
-};
-
 /**
- * A folha dos pastos: pesquisa (sem ligar para acento), o setor em botões (Todos e cada setor) e os pastos com a
- * caixa de marcar. Cada toque marca ou desmarca; "Pronto" fecha. No iPhone (app), no celular, é a lista do sistema
- * que marca vários, com o setor e o tamanho no detalhe da linha (D-PROD-568).
+ * A folha dos pastos (D-PROD-761: primeiro o setor, depois os pastos dele): o setor em botões, a pesquisa (sem ligar
+ * para acento) e os pastos do setor com a caixa de marcar. Cada toque marca ou desmarca; trocar o setor não tira o que
+ * já foi marcado; "Pronto" fecha. No iPhone (app), no celular, são as listas do sistema: a dos setores e, escolhido um,
+ * a dos pastos dele, que marca vários (D-PROD-568).
  * @param {{ areas: any[], marcados: string[], onMarcados: (ids: string[]) => void, onFechar: () => void }} props
  */
 function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
   const [busca, setBusca] = useState("");
-  const [setor, setSetor] = useState("");
+  const [escolhido, setEscolhido] = useState("");
   const ativas = areas.filter((a) => a && a.ativo !== false);
-  /** @type {{ id: string, nome: string }[]} */
-  const setores = [];
-  for (const a of ativas) {
-    const id = a.setor_id ? String(a.setor_id) : SEM_SETOR;
-    if (!setores.some((s) => s.id === id)) setores.push({ id, nome: id === SEM_SETOR ? t("activities.semSetor", "Sem setor") : String(a.setor_nome || t("activities.setor", "Setor")).toUpperCase() });
-  }
-  setores.sort((x, y) => (x.id === SEM_SETOR ? 1 : y.id === SEM_SETOR ? -1 : x.nome.localeCompare(y.nome, "pt-BR", { numeric: true })));
+  const setores = setoresDasAreas(ativas, t("activities.semSetor", "Sem setor"));
+  const setor = setorEmUso(setores, escolhido);
   const termo = busca.trim();
-  const lista = ativas
-    .filter((a) => !setor || (a.setor_id ? String(a.setor_id) : SEM_SETOR) === setor)
-    .filter((a) => achaNaPesquisa(a.nome, termo))
+  const doSetor = ativas
+    .filter((a) => setor && setorDaArea(a) === setor)
     .sort((x, y) => String(x.nome || "").localeCompare(String(y.nome || ""), "pt-BR", { numeric: true }));
+  const lista = doSetor.filter((a) => achaNaPesquisa(a.nome, termo));
   const marcado = (/** @type {any} */ a) => marcados.some((id) => String(id) === String(a.id));
   const noLimite = marcados.length >= PASTOS_POR_VEZ_MAX;
   const alternar = (/** @type {any} */ a) => {
@@ -192,50 +181,69 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
     else if (!noLimite) onMarcados([...marcados, String(a.id)]);
   };
   const celular = useCelular();
-  const noSistema = useListaDoSistema({
-    aberta: celular,
-    titulo: t("activities.pastos", "Pastos"),
+  // A lista dos setores fechou com a escolha feita: a dos pastos abre em seguida, a folha não fecha.
+  const escolheu = useRef(false);
+  const setoresNoSistema = useListaDoSistema({
+    aberta: celular && setores.length > 1 && !setor,
+    titulo: t("activities.setor", "Setor"),
+    opcoes: setores.map((s) => ({ id: s.id, rotulo: s.nome, detalhe: t("activities.quantosPastos", { one: "{{count}} pasto", other: "{{count}} pastos" }, { count: s.quantas }) })),
+    aoEscolher: (id) => {
+      escolheu.current = true;
+      setEscolhido(id);
+    },
+    aoFechar: () => {
+      if (!escolheu.current) onFechar();
+    },
+  });
+  const idsDoSetor = new Set(doSetor.map((a) => String(a.id)));
+  const pastosNoSistema = useListaDoSistema({
+    aberta: celular && (setores.length <= 1 || Boolean(setor)),
+    titulo: setores.length > 1 ? setores.find((s) => s.id === setor)?.nome : t("activities.pastos", "Pastos"),
     multipla: true,
     dica: t("activities.pesquisarPasto2", "Pesquisar pasto…"),
     vazio: t("activities.nenhumPasto", "Nenhum pasto"),
-    opcoes: [...ativas]
-      .sort((x, y) => String(x.nome || "").localeCompare(String(y.nome || ""), "pt-BR", { numeric: true }))
-      .map((a) => ({ id: String(a.id), rotulo: String(a.nome || "").toUpperCase(), detalhe: detalheDoPasto(a), desativada: noLimite && !marcado(a) })),
-    marcados: marcados.map(String),
+    opcoes: doSetor.map((a) => ({ id: String(a.id), rotulo: String(a.nome || "").toUpperCase(), detalhe: haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : null, desativada: noLimite && !marcado(a) })),
+    marcados: marcados.map(String).filter((id) => idsDoSetor.has(id)),
     rodape: noLimite ? t("activities.daParaEscolherAtePastosDeUma", "Dá para escolher até {{PASTOS_POR_VEZ_MAX}} pastos de uma vez.", { PASTOS_POR_VEZ_MAX }) : undefined,
-    aoMarcar: (ids) => onMarcados(ids.slice(0, PASTOS_POR_VEZ_MAX)),
+    // O sistema só conhece os pastos deste setor: os marcados nos outros continuam.
+    aoMarcar: (ids) => onMarcados([...marcados.map(String).filter((id) => !idsDoSetor.has(id)), ...ids].slice(0, PASTOS_POR_VEZ_MAX)),
     aoFechar: onFechar,
   });
-  if (noSistema) return null;
+  if (setoresNoSistema || pastosNoSistema) return null;
   return (
     <MobileSheet open onClose={onFechar} label={t("activities.pastos", "Pastos")} title={t("activities.pastos", "Pastos")}>
       <B1FolhaDeLista>
-        <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo={t("activities.pasto2", "pasto")} />
         {setores.length > 1 ? (
           <>
             <div className="b1l-secao">{t("activities.setor", "Setor")}</div>
             <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label={t("activities.setor", "Setor")}>
-              <button type="button" role="radio" aria-checked={!setor} className={`mk-mv__setor${!setor ? " is-on" : ""}`} onClick={() => setSetor("")}>{t("common.todos", "Todos")}</button>
               {setores.map((s) => (
-                <button key={s.id} type="button" role="radio" aria-checked={s.id === setor} className={`mk-mv__setor${s.id === setor ? " is-on" : ""}`} onClick={() => setSetor(s.id)}>{s.nome}</button>
+                <button key={s.id} type="button" role="radio" aria-checked={s.id === setor} className={`mk-mv__setor${s.id === setor ? " is-on" : ""}`} onClick={() => setEscolhido(s.id)}>{s.nome}</button>
               ))}
             </div>
           </>
         ) : null}
-        {noLimite ? <Nota testId="atividade-pastos-limite">{tn("activities.daParaEscolherAtePastosDeUma", "Dá para escolher até {{PASTOS_POR_VEZ_MAX}} pastos de uma vez.", { PASTOS_POR_VEZ_MAX })}</Nota> : null}
-        <B1OpcoesDaLista rotulo={t("activities.pastos", "Pastos")} varias vazio={termo ? t("common.nenhumResultado", "Nenhum resultado") : t("activities.nenhumPasto", "Nenhum pasto")} testId="atividade-pastos-lista">
-          {lista.map((a) => (
-            <B1OpcaoDaLista
-              key={a.id}
-              caixa
-              rotulo={String(a.nome || "")}
-              detalhe={haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : null}
-              marcada={marcado(a)}
-              desativada={noLimite && !marcado(a)}
-              onClick={() => alternar(a)}
-            />
-          ))}
-        </B1OpcoesDaLista>
+        {setores.length > 1 && !setor ? (
+          <Nota testId="atividade-pastos-escolha-setor">{t("activities.escolhaOSetorParaVerOsPastos", "Escolha o setor para ver os pastos.")}</Nota>
+        ) : (
+          <>
+            <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo={t("activities.pasto2", "pasto")} />
+            {noLimite ? <Nota testId="atividade-pastos-limite">{tn("activities.daParaEscolherAtePastosDeUma", "Dá para escolher até {{PASTOS_POR_VEZ_MAX}} pastos de uma vez.", { PASTOS_POR_VEZ_MAX })}</Nota> : null}
+            <B1OpcoesDaLista rotulo={t("activities.pastos", "Pastos")} varias vazio={termo ? t("common.nenhumResultado", "Nenhum resultado") : t("activities.nenhumPasto", "Nenhum pasto")} testId="atividade-pastos-lista">
+              {lista.map((a) => (
+                <B1OpcaoDaLista
+                  key={a.id}
+                  caixa
+                  rotulo={String(a.nome || "")}
+                  detalhe={haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : null}
+                  marcada={marcado(a)}
+                  desativada={noLimite && !marcado(a)}
+                  onClick={() => alternar(a)}
+                />
+              ))}
+            </B1OpcoesDaLista>
+          </>
+        )}
       </B1FolhaDeLista>
       <div className="mk-ati-sa__pronto">
         <button type="button" className="ds-botao ds-botao--principal" onClick={onFechar} data-testid="atividade-pastos-pronto">

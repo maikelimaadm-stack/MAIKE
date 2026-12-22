@@ -37,7 +37,7 @@ const X = ICONE_DA_ACAO.fechar.web;
 /** Referência estável para listas vazias — evita ciclo de reconciliação de seleção. */
 const EMPTY_ROWS = [];
 
-/** @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string }>} defs */
+/** @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string; acao?: boolean }>} defs */
 export function colunasBase1(defs) {
   return defs.filter((c) => c.id !== "selecao" && c.id !== "acoes");
 }
@@ -47,7 +47,7 @@ export function colunasBase1(defs) {
  *
  * @param {object} props
  * @param {object[]} props.rows
- * @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string }>} props.columns
+ * @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string; acao?: boolean }>} props.columns
  * @param {string} props.storageKey prefixo localStorage (ordem/visíveis/largura)
  * @param {string} props.droppableId id dnd colunas
  * @param {(item: object, colId: string) => string} props.getFieldValue
@@ -97,6 +97,8 @@ export function colunasBase1(defs) {
  *   abaixo da linha na grade (ver `Base1Grid`).
  * @param {(row: object, anterior: object|null) => import('react').ReactNode} [props.cardsSeparador] opt-in (D-PROD-394): faixa
  *   de grupo antes do card (ver `Base1Cards`).
+ * @param {(row: object) => string | null} [props.cardsNota] opt-in (D-PROD-735): aviso curto embaixo da linha do celular
+ *   (ver `Base1Cards`).
  * @param {(row: object) => import('react').ReactNode} [props.cardsBody] opt-in (D-PROD-267): o corpo inteiro do card,
  *   desenhado pela tela (o card mantém seleção, abrir e ⚡)
  */
@@ -144,6 +146,7 @@ export default function CadastroBase1Grade({
   cardsSubtitle = undefined,
   cardsBody = undefined,
   cardsSeparador = undefined,
+  cardsNota = undefined,
   renderDetalheDaLinha = undefined,
 }) {
   // Dentro da lista integrada (chrome com portalComprasSkin) a grade herda os
@@ -346,6 +349,8 @@ export default function CadastroBase1Grade({
     [dataCols, renderCell],
   );
 
+  // A coluna que só tem o botão da linha (D-PROD-735) não é dado: fica fora dos filtros.
+  const colunasDeDado = useMemo(() => (dataCols.some((c) => c.acao) ? dataCols.filter((c) => !c.acao) : dataCols), [dataCols]);
   const papeis = useMemo(
     () => papeisDasColunasBase1(dataCols, cardsTitleColId, cardsCodeColId),
     [dataCols, cardsTitleColId, cardsCodeColId],
@@ -368,6 +373,7 @@ export default function CadastroBase1Grade({
         papel: c.id === papeis.titleCol?.id ? "titulo" : c.id === papeis.codeCol?.id ? "codigo" : undefined,
         label: c.label,
         sortable: c.sortable !== false,
+        acao: c.acao === true,
         align: c.align,
         // D-PROD-532: número à direita na tabela padrão, como nos cartões (alinhada à direita ou filtro de número).
         numero: c.align === "right" || c.filterKind === "num",
@@ -442,7 +448,7 @@ export default function CadastroBase1Grade({
 
   const faixaDeFiltrosRapidos = referenceHeaders ? (
     <FiltrosRapidos
-      columns={dataCols}
+      columns={colunasDeDado}
       rows={rows}
       rowsFor={linhasDoFiltro}
       getFieldValue={getFieldValue}
@@ -471,7 +477,7 @@ export default function CadastroBase1Grade({
   const painelFiltroPorCampo =
     referenceHeaders && filtroPorCampo?.aberto ? (
       <FiltroPorCampo
-        colunas={colunasOrdenadas}
+        colunas={colunasOrdenadas.filter((c) => !c.acao)}
         filtros={headerFilters}
         ancora={filtroPorCampo.ancora}
         onEscolher={(colunaId) => {
@@ -769,6 +775,7 @@ export default function CadastroBase1Grade({
           subtitle={cardsSubtitle}
           corpo={cardsBody}
           separador={cardsSeparador}
+          nota={cardsNota}
         />
         {referenceHeaders
           ? dataCols.map((c) => renderReferenceFilter(c.id))

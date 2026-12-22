@@ -72,7 +72,7 @@ describe("Planejamento — produtos previstos no Novo", () => {
     expect(screen.queryByTestId("processo-area-etapa-1-previstos-adicionar")).toBeNull();
     expect(screen.queryByTestId("processo-area-etapa-1-previstos-novo")).toBeNull();
 
-    marcarArea("PASTO 1 · RETIRO");
+    marcarArea("PASTO 1");
     fireEvent.change(screen.getByTestId("processo-area-data-inicio"), { target: { value: "2027-01-05" } });
     fireEvent.click(screen.getByTestId("processo-area-etapa-0-previstos-adicionar"));
     escolher("Produto previsto 1", "UREIA");
@@ -95,8 +95,8 @@ describe("Planejamento — produtos previstos no Novo", () => {
     const onSubmit = vi.fn();
     render(<FormularioProcessoArea modelos={[MODELO]} areas={AREAS} processos={[]} isEditing onSubmit={onSubmit} produtosDaFazenda={PRODUTOS} />);
     escolher(/^Modelo/, "REFORMA");
-    marcarArea("PASTO 1 · RETIRO");
-    marcarArea("PASTO 2 · RETIRO");
+    marcarArea("PASTO 1");
+    marcarArea("PASTO 2");
     fireEvent.change(screen.getByTestId("processo-area-data-inicio"), { target: { value: "2027-01-05" } });
     expect(screen.getByTestId("processo-area-previstos-aviso").textContent).toMatch(/cada área escolhida/);
     fireEvent.click(screen.getByTestId("processo-area-etapa-0-previstos-adicionar"));

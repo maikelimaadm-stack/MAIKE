@@ -162,6 +162,16 @@
     overflow-wrap: anywhere;
   }
 
+  /* o aviso curto embaixo do detalhe, por inteiro (D-PROD-735) */
+  :where(.ds-linha__nota):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    color: var(--ds-texto-2);
+    font-size: var(--ds-t-corpo);
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: var(--ds-tracking);
+    overflow-wrap: anywhere;
+  }
+
   /* A célula que a tela desenha dentro do detalhe (a etiqueta de situação): fica na linha do texto, no meio dela. */
   :where(.ds-linha__desenho > *):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     vertical-align: middle;

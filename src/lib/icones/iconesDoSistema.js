@@ -20,6 +20,7 @@ import {
   Fuel,
   NotebookPen,
   Route,
+  Undo2,
   Wrench,
   Banknote,
   CircleUser,
@@ -191,6 +192,8 @@ export const ICONE_DA_ACAO = Object.freeze({
   autoAjustarColuna: { get rotulo() { return t("common.autoAjustarAColuna", "Auto ajustar a coluna"); }, web: Scaling, sf: "arrow.up.left.and.arrow.down.right" },
   congelarColunas: { get rotulo() { return t("common.congelarColunas", "Congelar colunas"); }, web: PanelLeft, sf: "sidebar.left" },
   restaurarPadrao: { get rotulo() { return t("common.restaurarOPadrao", "Restaurar o padrão"); }, web: RotateCcw, sf: "arrow.counterclockwise" },
+  // D-PROD-735: trazer de volta o que foi excluído (a lixeira).
+  restaurar: { get rotulo() { return t("common.restaurar", "Restaurar"); }, web: Undo2, sf: "arrow.uturn.backward" },
   acoesRapidas: { get rotulo() { return t("common.acoesRapidasDaLinha", "Ações rápidas da linha"); }, web: Zap, sf: "bolt" },
   recolherPainel: { get rotulo() { return t("common.recolherOPainel", "Recolher o painel"); }, web: ArrowLeftToLine, sf: "arrow.left.to.line" },
   abrirPainel: { get rotulo() { return t("common.abrirOPainel", "Abrir o painel"); }, web: ArrowRightFromLine, sf: "arrow.right.to.line" },

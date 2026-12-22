@@ -22,6 +22,9 @@
  * registro. D-PROD-383: o vínculo com a atividade (`apontamento_id`, `atividade_id`, filtros e campos) saiu, como no
  * servidor.
  */
+/* D-PROD-760: `opcoes/formulario`, `opcoes/medidor`, o corpo sem `tanque_id` (o servidor acha o tanque; sem nenhum, grava
+ * sem ele) com atividade, responsável, setor e área, `sem_leitura`, as recusas que viram pergunta (`e.saltoAcimaDe`,
+ * repetido no mesmo dia) e o PATCH que corrige no próprio registro. */
 import { comparar, deUnidades, ehPositivo, multiplicarArredondar, naEscala, paraUnidades, somar, subtrair } from '../../../src/lib/dinheiroDecimal.js';
 import { hojeNoFuso } from '../../../src/lib/diaCivil.js';
 
@@ -93,6 +96,13 @@ export const criarEstadoAbastecimentos = () => {
       { id: 'lote-G', produto: 'p2', local: 'l2', dia: '2026-06-02', disponivel: '500.0000', custo: '6.0000' },
       { id: 'lote-E', produto: 'p3', local: 'l2', dia: '2026-06-02', disponivel: '300.0000', custo: '4.0000' },
     ],
+    /** D-PROD-760: quem abastece, o mapa e as máquinas com atividade aberta. */
+    responsaveis: [{ id: 'f1', nome: 'ANA LIMA' }, { id: 'f2', nome: 'BRUNO DIAS' }],
+    setores: [{ id: 's1', nome: 'RETIRO NORTE' }, { id: 's2', nome: 'RETIRO SUL' }],
+    areas: [{ id: 'a1', nome: 'PASTO 12 A', setor_id: 's1' }, { id: 'a2', nome: 'PASTO 02 C', setor_id: 's1' }, { id: 'a3', nome: 'PASTO 07', setor_id: 's2' }],
+    atividades: [{ maquina_servico_id: 'ms1', servico_id: 'sv1', bem_id: 'b1', nome: 'ROÇADA', inicio: '2026-06-01', setor_id: 's1', setor_nome: 'RETIRO NORTE', area_id: 'a1', area_nome: 'PASTO 12 A', operador_id: 'f1', operador_nome: 'ANA LIMA' }],
+    /** Uso do medidor acima do qual o servidor pede a confirmação da leitura. */
+    saltoAcimaDe: /** @type {string|null} */ (null),
     abastecimentos: [],
     /** D-PROD-211: centro de custo de cada bem (`BemPatrimonial.centro_custo_id`). */
     centroDoBem: /** @type {Record<string, { id: string, nome: string }>} */ ({ b1: { id: 'cc-frota', nome: 'Frota' } }),
@@ -175,8 +185,8 @@ const planejar = (e, c) => {
   // B2
   if (!bem.ativo) b('ABASTECIMENTO_BEM_INELEGIVEL', 'bem_id', 'bem_inativo');
   // B3
-  if (!tanque) b('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inexistente');
-  else if (tanque.ativo === false) b('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inativo');
+  if (!tanque && !c.novo) b('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inexistente');
+  else if (tanque?.ativo === false) b('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inativo');
   // B4
   let produtoValido = false;
   if (!produto) b('ABASTECIMENTO_PRODUTO_INVALIDO', 'produto_id', 'inexistente');
@@ -205,7 +215,7 @@ const planejar = (e, c) => {
   let anterior = null;
   let posterior = null;
   if (!contador(tipoMedidor) && r !== null) b('MEDIDOR_LEITURA_INVALIDA', 'medidor_leitura', 'sem_medidor');
-  else if (contador(tipoMedidor) && r === null) b('MEDIDOR_LEITURA_INVALIDA', 'medidor_leitura', 'obrigatoria');
+  else if (contador(tipoMedidor) && r === null) !c.sem_leitura && b('MEDIDOR_LEITURA_INVALIDA', 'medidor_leitura', 'obrigatoria');
   else if (contador(tipoMedidor)) {
     const ps = pontos(e, bem.id);
     anterior = ps.filter((p) => p.data <= c.data_operacional).reduce((m, p) => (!m || comparar(p.leitura, m.leitura) > 0 ? p : m), null);
@@ -214,6 +224,8 @@ const planejar = (e, c) => {
       b('MEDIDOR_LEITURA_REGRESSIVA', 'medidor_leitura', 'leitura_regressiva', { leitura_referencia: anterior.leitura, data_referencia: anterior.data, origem_referencia: anterior.origem, abastecimento_id: anterior.abastecimento_id });
     } else if (posterior && comparar(r, posterior.leitura) > 0) {
       b('MEDIDOR_LEITURA_ACIMA_POSTERIOR', 'medidor_leitura', 'leitura_acima_posterior', { leitura_posterior: posterior.leitura, data_posterior: posterior.data, origem_posterior: posterior.origem, abastecimento_id: posterior.abastecimento_id });
+    } else if (c.novo && e.saltoAcimaDe && anterior && !c.confirmar_salto && comparar(subtrair(n4(r), n4(anterior.leitura), 4), e.saltoAcimaDe) > 0) {
+      b('MEDIDOR_LEITURA_INVALIDA', 'medidor_leitura', 'salto_grande', { uso: subtrair(n4(r), n4(anterior.leitura), 4) });
     }
   }
   // B10 — FIFO com a quantidade digitada
@@ -407,6 +419,12 @@ const consumoDoAbastecimento = (e, a) => {
 /** Leitura operacional vigente (cadastro + confirmados), opcionalmente sem um abastecimento. */
 const leituraVigente = (e, bemId, excetoId = null) => vigente(pontos(e, bemId).filter((p) => !excetoId || p.abastecimento_id !== excetoId));
 
+const achar = (lista, id) => (id ? (lista.find((x) => x.id === id) ?? null) : null);
+const atividadeDe = (e, id) => {
+  const a = e.atividades.find((x) => x.maquina_servico_id === id);
+  return a ? { maquina_servico_id: a.maquina_servico_id, servico_id: a.servico_id, nome: a.nome, area_id: a.area_id } : null;
+};
+
 export const detalheDe = (e, a) => {
   const bem = bemPorId(e, a.bem_id);
   const produto = produtoPorId(e, a.produto_id);
@@ -425,6 +443,10 @@ export const detalheDe = (e, a) => {
     data_operacional: a.data_operacional,
     bem: { id: bem.id, numero: bem.numero, codigo_frota: bem.codigo_frota, nome: bem.nome },
     tanque: { id: a.tanque_id, identificador: a.tanque_identificador, capacidade_litros: a.tanque_capacidade },
+    responsavel: achar(e.responsaveis, a.responsavel_id),
+    atividade: atividadeDe(e, a.maquina_servico_id),
+    setor: achar(e.setores, a.setor_id),
+    area: achar(e.areas, a.area_id),
     produto: { id: produto.id, nome: produto.nome, unidade_principal_estoque: produto.unidade_principal_estoque },
     local_estoque: a.origem === 'EXTERNO' ? null : { id: a.local_estoque_id, nome: e.locais[a.local_estoque_id] },
     origem: a.origem ?? 'ESTOQUE',
@@ -470,6 +492,11 @@ const CORPO_BASE = [
   // D-PROD-211 (opcionais).
   'origem', 'custo_total',
 ];
+/** D-PROD-760: o corpo do lançamento único. */
+const CORPO_LANCAMENTO = [
+  'empresa_id', 'bem_id', 'produto_id', 'local_estoque_id', 'data_operacional', 'quantidade', 'medidor_leitura', 'tanque_cheio', 'observacao', 'lotes',
+  'maquina_servico_id', 'responsavel_id', 'setor_id', 'area_id', 'sem_leitura', 'confirmar_salto', 'confirmar_repetido',
+];
 const RE_CUSTO_EXTERNO = /^\d{1,10}(\.\d{1,2})?$/;
 /** As regras da origem no corpo (D-PROD-211): EXTERNO sem local e com o valor da nota; ESTOQUE sem valor. */
 const validarOrigem = (body) => {
@@ -502,6 +529,9 @@ const validarCorpo = (body, permitidas, obrigatorias) => {
 /** Fingerprint canônico v2 (decimais normalizados; textos aparados). */
 const fingerprint = (body) => JSON.stringify(Object.keys(body).filter((k) => k !== 'operation_id').sort().map((k) => [k, k === 'quantidade' || k === 'medidor_leitura' ? (body[k] == null ? null : n4(body[k])) : body[k]]));
 
+/** O tanque é o que aceita o produto; sem nenhum, grava sem ele. */
+const doLancamento = (e, body) => ({ ...body, novo: true, tanque_id: (e.tanques[body.bem_id] ?? []).find((t) => t.ativo !== false && (t.produtos ?? []).includes(body.produto_id))?.id ?? null });
+
 const empresaOk = (v) => v === EMPRESA;
 
 /**
@@ -515,8 +545,26 @@ export const rotearAbastecimentos = async (e, { method, path, query, body }) => 
   // ─── Opções ───
   if (method === 'GET' && path.startsWith('/patrimonio-abastecimentos-opcoes/')) {
     const recurso = path.split('/')[2];
-    if (!['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem'].includes(recurso)) return undefined;
+    if (!['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem', 'formulario', 'medidor'].includes(recurso)) return undefined;
     if (!empresaOk(query.get('empresa_id'))) return erro(404, 'EMPRESA_NOT_FOUND', { field: 'empresa_id' });
+    if (recurso === 'formulario') {
+      return {
+        status: 200,
+        body: {
+          maquinas: e.bens.filter((b) => b.ativo).map((b) => ({ id: b.id, numero: b.numero, codigo_frota: b.codigo_frota, nome: b.nome, natureza: b.natureza, medidor: b.medidor })),
+          responsaveis: e.responsaveis, atividades: e.atividades, setores: e.setores, areas: e.areas,
+          combustiveis: e.produtos.filter((p) => motivoDoProduto(p) === null).sort(porNomeEId).map((p) => ({
+            id: p.id, nome: p.nome, unidade: unidadeEfetiva(p.unidade_principal_estoque), controla_lote: p.controla_lote === true,
+            // Só os depósitos com registro do produto, mesmo com saldo zero.
+            depositos: [...new Set(e.lotes.filter((l) => l.produto === p.id).map((l) => l.local))].map((id) => ({ id, nome: e.locais[id], disponivel: somar(e.lotes.filter((l) => l.produto === p.id && l.local === id).map((l) => l.disponivel), 4) })),
+          })),
+        },
+      };
+    }
+    if (recurso === 'medidor') {
+      const v = leituraVigente(e, query.get('bem_id'));
+      return { status: 200, body: { leitura: v?.leitura ?? null, data: v?.data ?? null } };
+    }
     if (recurso === 'bens') {
       const formulario = (query.get('uso') || 'formulario') === 'formulario';
       const lista = e.bens.filter((b) => !formulario || (b.ativo && (e.tanques[b.id] ?? []).some((t) => t.ativo !== false)));
@@ -625,7 +673,11 @@ export const rotearAbastecimentos = async (e, { method, path, query, body }) => 
   // ─── Confirmação ───
   if (method === 'POST' && path === '/patrimonio-abastecimentos') {
     if (e.atraso) await e.atraso;
-    const v = validarCorpo(body, [...CORPO_BASE, 'operation_id'], [...OBRIG_PREVIA, 'tanque_cheio', 'operation_id']) ?? validarOrigem(body);
+    // D-PROD-760: sem `tanque_id` é o lançamento único.
+    const novo = !('tanque_id' in body);
+    const v = novo
+      ? validarCorpo(body, [...CORPO_LANCAMENTO, 'operation_id'], [...OBRIG_PREVIA.filter((k) => k !== 'tanque_id'), 'local_estoque_id', 'tanque_cheio', 'operation_id'])
+      : (validarCorpo(body, [...CORPO_BASE, 'operation_id'], [...OBRIG_PREVIA, 'tanque_cheio', 'operation_id']) ?? validarOrigem(body));
     if (v) return v;
     if (!RE_OP.test(body.operation_id)) return erro(400, 'REQUEST_VALIDATION_FAILED', { field: 'operation_id', reason: 'formato' });
     if (!RE_QUANTIDADE.test(body.quantidade)) return erro(400, 'REQUEST_VALIDATION_FAILED', { field: 'quantidade', reason: 'formato' });
@@ -642,8 +694,10 @@ export const rotearAbastecimentos = async (e, { method, path, query, body }) => 
       return r;
     }
     if (!bemPorId(e, body.bem_id)) return erro(404, 'BEM_PATRIMONIAL_NAO_ENCONTRADO', { field: 'bem_id', reason: 'bem_inexistente' });
-    const p = planejar(e, body);
+    const p = planejar(e, novo ? doLancamento(e, body) : body);
     if (p.bloqueios.length) return erroDoBloqueio(p.bloqueios[0]);
+    const parecido = novo && !body.confirmar_repetido && e.abastecimentos.find((a) => a.status === 'CONFIRMADO' && a.bem_id === body.bem_id && a.produto_id === body.produto_id && a.data_operacional === body.data_operacional && a.quantidade === p.quantidade);
+    if (parecido) return erro(422, 'ABASTECIMENTO_REPETIDO', { field: 'quantidade', reason: 'abastecimento_parecido', details: { abastecimento_id: parecido.id, numero: parecido.numero, quantidade: parecido.quantidade, unidade: parecido.unidade } });
     e.seq += 1;
     e.numero += 1;
     e.movimento += 1;
@@ -661,11 +715,12 @@ export const rotearAbastecimentos = async (e, { method, path, query, body }) => 
     const contadorBem = contador(p.bem.medidor.tipo);
     const registro = {
       id, seq: e.seq, numero: String(e.numero), status: 'CONFIRMADO', versao: 1, operation_id: body.operation_id,
-      bem_id: body.bem_id, tanque_id: body.tanque_id, tanque_identificador: p.tanque.identificador, tanque_capacidade: p.tanque.capacidade_litros,
+      bem_id: body.bem_id, tanque_id: p.tanque?.id ?? null, tanque_identificador: p.tanque?.identificador ?? null, tanque_capacidade: p.tanque?.capacidade_litros ?? null,
+      responsavel_id: body.responsavel_id ?? null, maquina_servico_id: body.maquina_servico_id ?? null, setor_id: body.setor_id ?? null, area_id: body.area_id ?? null,
       produto_id: body.produto_id, local_estoque_id: body.local_estoque_id,
       data_operacional: body.data_operacional, quantidade: p.quantidade, unidade: p.unidade,
       custo_total: custo, custo_unitario: unit, tanque_cheio: body.tanque_cheio === true,
-      medidor_tipo: p.bem.medidor.tipo, medidor_unidade: contadorBem ? p.bem.medidor.unidade : null, medidor_leitura: contadorBem ? n4(body.medidor_leitura) : null,
+      medidor_tipo: p.bem.medidor.tipo, medidor_unidade: contadorBem ? p.bem.medidor.unidade : null, medidor_leitura: contadorBem && body.medidor_leitura ? n4(body.medidor_leitura) : null,
       observacao: body.observacao ?? null, referencia_externa: body.referencia_externa ?? null,
       origem: p.externo ? 'EXTERNO' : 'ESTOQUE',
       centro_custo: e.centroDoBem[body.bem_id] ?? null,
@@ -687,6 +742,46 @@ export const rotearAbastecimentos = async (e, { method, path, query, body }) => 
       return { status: 504, body: { message: 'gateway timeout' } };
     }
     return { status: 201, body: { ...detalheDe(e, registro), replay: false } };
+  }
+
+  // ─── Correção no próprio registro (D-PROD-760) ───
+  if (method === 'PATCH' && mDetalhe) {
+    const { versao, operation_id: op, empresa_id: emp, ...mudancas } = body;
+    const v = validarCorpo(body, [...CORPO_LANCAMENTO, 'versao', 'operation_id'], ['empresa_id', 'versao', 'operation_id']);
+    if (v) return v;
+    const recibo = e.recibos.get(`corrigir:${op}`);
+    if (recibo) return { status: 200, body: { ...recibo, replay: true } };
+    if (e.proxima && e.proxima !== 'gravar-e-perder') {
+      const r = e.proxima;
+      e.proxima = null;
+      return r;
+    }
+    const a = e.abastecimentos.find((x) => x.id === mDetalhe[1]);
+    if (!a || !empresaOk(emp)) return erro(404, 'ABASTECIMENTO_NAO_ENCONTRADO');
+    if (a.versao !== versao) return erro(409, 'PATRIMONIO_VERSAO_CONFLITO', { details: { versao_atual: a.versao, versao_informada: versao } });
+    // Só o que o teste corrige: os campos soltos e a quantidade (o saldo volta e sai de novo pelos lotes).
+    if ('quantidade' in mudancas) {
+      const nova = n4(mudancas.quantidade);
+      for (const f of a.fatias) {
+        const lote = e.lotes.find((l) => l.id === f.lote_id);
+        lote.disponivel = somar([lote.disponivel, f.quantidade], 4);
+      }
+      const r = consumirFifo(lotesFifo(e, a.produto_id, a.local_estoque_id), nova);
+      for (const f of r.fatias) {
+        const lote = e.lotes.find((l) => l.id === f.lote_id);
+        lote.disponivel = subtrair(lote.disponivel, f.quantidade, 4);
+      }
+      Object.assign(a, { quantidade: nova, fatias: r.fatias, custo_total: somar(r.fatias.map((x) => x.valor), 4) });
+    }
+    for (const k of ['data_operacional', 'observacao', 'tanque_cheio', 'responsavel_id', 'maquina_servico_id', 'setor_id', 'area_id']) if (k in mudancas) a[k] = mudancas[k];
+    a.versao += 1;
+    const corpo = detalheDe(e, a);
+    e.recibos.set(`corrigir:${op}`, corpo);
+    if (e.proxima === 'gravar-e-perder') {
+      e.proxima = null;
+      return { status: 504, body: { message: 'gateway timeout' } };
+    }
+    return { status: 200, body: { ...corpo, replay: false } };
   }
 
   // ─── Cancelamento ───
@@ -754,8 +849,9 @@ export const semearAbastecimento = async (e, corpo) => {
     method: 'POST',
     path: '/patrimonio-abastecimentos',
     query: new URLSearchParams(),
+    // Sem `tanque_id` no corpo é o lançamento único (D-PROD-760), que não tem referência externa.
     body: {
-      empresa_id: EMPRESA, medidor_leitura: null, observacao: null, referencia_externa: null, tanque_cheio: false,
+      empresa_id: EMPRESA, medidor_leitura: null, observacao: null, ...('tanque_id' in corpo ? { referencia_externa: null } : {}), tanque_cheio: false,
       operation_id: `semente-${e.seqOp}-xxxxxxxx`, ...corpo,
     },
   });

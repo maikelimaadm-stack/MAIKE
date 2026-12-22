@@ -91,18 +91,18 @@ export const listar = async (contexto, filtro = {}) => {
   const pedidas = filtro.tipo ? entidades.filter((e) => e === filtro.tipo) : entidades;
   const busca = typeof filtro.busca === 'string' ? filtro.busca.trim() : '';
   const db = getPrismaClient();
+  const where = {
+    cliente_id: auth.clienteId,
+    entidade: { in: pedidas },
+    ...(restaurados ? { situacao: 'RESTAURADO' } : { situacao: 'NA_LIXEIRA', expira_em: { gt: agora } }),
+    AND: [
+      // Cadastro sem fazenda (da organização inteira) aparece em qualquer uma.
+      ...(filtro.empresa_id ? [{ OR: [{ empresa_id: filtro.empresa_id }, { empresa_id: null }] }] : []),
+      ...(busca ? [{ nome: { contains: busca, mode: /** @type {const} */ ('insensitive') } }] : []),
+    ],
+  };
   const linhas = await db.itemLixeira.findMany({
-    where: {
-      cliente_id: auth.clienteId,
-      entidade: { in: pedidas },
-      ...(restaurados ? { situacao: 'RESTAURADO' } : { situacao: 'NA_LIXEIRA', expira_em: { gt: agora } }),
-      AND: [
-        // Cadastro sem fazenda (da organização inteira) aparece em qualquer uma.
-        ...(filtro.empresa_id ? [{ OR: [{ empresa_id: filtro.empresa_id }, { empresa_id: null }] }] : []),
-        ...(busca ? [{ nome: { contains: busca, mode: /** @type {const} */ ('insensitive') } }] : []),
-        ...(cursor ? [{ OR: [{ [campo]: { lt: cursor.createdAt } }, { [campo]: cursor.createdAt, id: { lt: cursor.id } }] }] : []),
-      ],
-    },
+    where: cursor ? { ...where, AND: [...where.AND, { OR: [{ [campo]: { lt: cursor.createdAt } }, { [campo]: cursor.createdAt, id: { lt: cursor.id } }] }] } : where,
     orderBy: [{ [campo]: 'desc' }, { id: 'desc' }],
     take: limite + 1,
     select: SELECAO,
@@ -113,6 +113,8 @@ export const listar = async (contexto, filtro = {}) => {
   return {
     itens: pagina.map((i) => comoPublico(i, nomes, agora)),
     proximo_cursor: linhas.length > limite && ultimo ? codificarCursor({ createdAt: ultimo[campo], id: ultimo.id }) : null,
+    // Só na primeira página, que é a que a tela usa para "9 itens na lixeira".
+    total: cursor ? null : linhas.length > limite ? await db.itemLixeira.count({ where }) : pagina.length,
     dias: DIAS_NA_LIXEIRA,
     tipos: entidades.map((e) => ({ tipo: e, nome: TIPOS_DA_LIXEIRA[e].rotulo })),
   };
@@ -252,6 +254,12 @@ export const restaurar = async (contexto, id) => {
 export const remocaoLigada = (env = process.env) => String(env.LIXEIRA_REMOCAO_LIGADA ?? '').trim().toLowerCase() === 'true';
 
 /**
+ * Folga entre o fim do prazo e a remoção: a restauração aceita no último instante termina (e marca o item) antes de a
+ * remoção olhar para ele. Sem ela, o lançamento refeito poderia existir com o item dado como removido.
+ */
+export const FOLGA_DA_REMOCAO_MS = 60 * 60_000;
+
+/**
  * Remove de vez a cópia do que venceu (todas as organizações), em lotes. Fica só o registro de que existiu, quem excluiu
  * e quando saiu; o nome e os dados somem. Documento de estoque, financeiro e rebanho continua no histórico do módulo.
  * @param {any} contexto @param {{ agora?: Date, limite?: number, env?: Record<string, string|undefined> }} [p]
@@ -259,8 +267,9 @@ export const remocaoLigada = (env = process.env) => String(env.LIXEIRA_REMOCAO_L
 export const removerVencidos = async (contexto, { agora = new Date(), limite = 200, env = process.env } = {}) => {
   if (!remocaoLigada(env)) return { ligada: false, removidos: 0 };
   const db = getPrismaClient();
+  const venceuAte = new Date(agora.getTime() - FOLGA_DA_REMOCAO_MS);
   const vencidos = await db.itemLixeira.findMany({
-    where: { situacao: 'NA_LIXEIRA', expira_em: { lte: agora } }, orderBy: [{ expira_em: 'asc' }, { id: 'asc' }], take: limite,
+    where: { situacao: 'NA_LIXEIRA', expira_em: { lte: venceuAte } }, orderBy: [{ expira_em: 'asc' }, { id: 'asc' }], take: limite,
     select: { id: true, cliente_id: true, entidade: true, registro_id: true },
   });
   let removidos = 0;
@@ -268,7 +277,7 @@ export const removerVencidos = async (contexto, { agora = new Date(), limite = 2
     removidos += await db.$transaction(async (tx) => {
       // A mesma condição de novo: uma restauração que chegou antes ganha.
       const { count } = await tx.itemLixeira.updateMany({
-        where: { cliente_id: v.cliente_id, id: v.id, situacao: 'NA_LIXEIRA', expira_em: { lte: agora } },
+        where: { cliente_id: v.cliente_id, id: v.id, situacao: 'NA_LIXEIRA', expira_em: { lte: venceuAte } },
         data: { situacao: 'REMOVIDO', removido_em: agora, nome: tipoDaLixeira(v.entidade)?.rotulo ?? v.entidade, dados: Prisma.DbNull, ligacoes: Prisma.DbNull },
       });
       if (count) await registrarEventoDeSistema(contexto, v.cliente_id, { acao: 'lixeira.remover', entidade: tipoDaLixeira(v.entidade)?.trilha ?? v.entidade, entidadeId: v.registro_id, dadosNovos: { lixeira_id: v.id } }, tx);

@@ -26,7 +26,7 @@ describe('instruções de módulo (D-PROD-620, D-PROD-621)', () => {
     assert.match(INSTRUCAO_FINANCEIRO, /financeiro\.criar grava só o RASCUNHO/);
     assert.doesNotMatch(PROMPT_SISTEMA, /financeiro\.criar grava só o RASCUNHO/);
     assert.match(INSTRUCAO_ESTOQUE, /Nunca dê entrada duas vezes/);
-    assert.match(INSTRUCAO_ABASTECIMENTO, /tanque da máquina/);
+    assert.match(INSTRUCAO_ABASTECIMENTO, /abastecimento\.opcoes_formulario\.consultar/);
     assert.match(PROMPT_SISTEMA, /siga a instrução do módulo/);
   });
 
