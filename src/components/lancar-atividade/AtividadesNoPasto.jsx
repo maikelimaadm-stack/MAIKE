@@ -887,14 +887,13 @@ function ServicoEmAndamento({
     return (
       <TelaAbastecimento
         item={maquina}
-        op={op}
-        produtos={dados.produtos ?? []}
-        depositos={dados.depositos ?? []}
+        fazenda={fazenda}
         sub={subDaMaquina}
         hoje={hoje}
-        enviando={servico.lancarDia.isPending}
-        erro={erro}
-        onGravar={gravarEVoltar}
+        onGravado={() => {
+          servico.reler();
+          voltarParaMaquina();
+        }}
         onVoltar={voltarParaMaquina}
       />
     );

@@ -212,7 +212,7 @@ describe('API-2 — opções do bem: Produtos que o tanque aceita', () => {
 describe('API-3 — abastecimento em quantidade da unidade do Produto', () => {
   it('RECURSOS_OPCOES_ABASTECIMENTO sem tipos nem produtos-por-tipo; todos pedem a empresa', async () => {
     const { api } = await carregar();
-    expect([...api.RECURSOS_OPCOES_ABASTECIMENTO]).toEqual(['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem']);
+    expect([...api.RECURSOS_OPCOES_ABASTECIMENTO]).toEqual(['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem', 'formulario', 'medidor']);
     for (const recurso of ['tipos', 'produtos']) await expect(api.listOpcoesAbastecimento(recurso, { empresa_id: 'emp-1' }), recurso).rejects.toBeTruthy();
     await expect(api.listOpcoesAbastecimento('bens', {})).rejects.toBeTruthy();
     expect(backend.chamadas).toEqual([]);

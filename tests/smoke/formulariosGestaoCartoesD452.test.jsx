@@ -25,7 +25,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 
 const TELAS = [
-  "src/components/patrimonio/FormularioAbastecimento.jsx",
+  "src/components/patrimonio/LancamentoAbastecimento.jsx",
   "src/components/estoque/TelaNovoMovimentoEstoque.jsx",
   "src/components/estoque/CamposAjusteEstoque.jsx",
   "src/components/financeiroGestao/FormularioLancamento.jsx",
@@ -45,7 +45,7 @@ describe("C1 — as telas que dependem de outro cadastro usam os cartões", () =
 
   it("os títulos dos cartões de cada tela", () => {
     const titulos = (/** @type {string} */ f) => [...ler(f).matchAll(/<CartaoForm titulo="([^"]+)"/g)].map((m) => m[1]);
-    expect(titulos("src/components/patrimonio/FormularioAbastecimento.jsx")).toEqual(["Máquina e Produto", "Abastecimento"]);
+    expect(titulos("src/components/patrimonio/LancamentoAbastecimento.jsx")).toEqual(["Máquina e atividade", "Abastecimento"]);
     expect(titulos("src/components/estoque/TelaNovoMovimentoEstoque.jsx")).toEqual(["Entrada", "Produtos", "Despesas", "Totais", "Saída", "Produtos", "Transferência", "Produtos", "Edição"]);
     expect(titulos("src/components/estoque/CamposAjusteEstoque.jsx")).toEqual(["Ajuste de inventário", "Contagem"]);
     expect(titulos("src/components/financeiroGestao/FormularioLancamento.jsx")).toEqual(["Parceiro e documento", "Forma e histórico", "Mercadoria", "Despesas"]);

@@ -1,6 +1,6 @@
 # MAIKE — Abastecimento único: runbook de release (D-PROD-760)
 
-> **Estado: `SCHEMA_APPLIED_PROD: NÃO`**. Preparada e ensaiada só em PostgreSQL 16 local.
+> **Estado: `SCHEMA_APPLIED_PROD: SIM`** (2026-12-22, por volta das 16:58 UTC). Ensaiada antes em PostgreSQL 16 local.
 
 Molde: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md) (D-PROD-730).
 
@@ -228,3 +228,4 @@ como estão, só com o identificador do banco local no lugar do de produção:
 | Data | O quê |
 |---|---|
 | 2026-12-22 | Preparada e ensaiada só em PostgreSQL 16 local. Nada aplicado em produção |
+| 2026-12-22 | Aplicada em produção numa transação só, por volta das 16:58 UTC, antes do merge do servidor. Conferido depois: 127 migrations aplicadas (126 antes), nenhuma com falha, checksum igual ao pinado, 9 colunas, 8 restrições e 6 índices no lugar, 0 abastecimentos antes e depois |
