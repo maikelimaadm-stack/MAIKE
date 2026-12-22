@@ -1,0 +1,120 @@
+/**
+ * O que o importador precisa do MAIKE: as operações de cadastro, as listas e o que já existe, a conferência e o ensaio na
+ * rota real, a gravação de uma linha e as tabelas da importação.
+ */
+import { createHash } from 'node:crypto';
+
+import { emEnsaioDesfeito, getPrismaClient } from '../../database/prismaClient.js';
+import { formatoDaRota } from '../../modules/assistente/assistenteEnsaio.js';
+import { cnpjValido, cpfValido } from '../../modules/fornecedores/fornecedorDominio.js';
+import { montarDestinos } from '../importador/contratoDestino.js';
+import { diaDaEmpresa } from './acesso.js';
+import { DESTINOS } from './destinos/index.js';
+import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido } from './executorDeOperacoes.js';
+import { emOrdem } from './gravacao.js';
+import { importacoesNoBanco } from './importacoesNoBanco.js';
+import { PROPONIVEIS } from './propostas.js';
+import { abrirZip } from './zipSeguro.js';
+
+const DOCUMENTOS = Object.freeze([{ id: 'cpf', digitos: 11, valido: cpfValido }, { id: 'cnpj', digitos: 14, valido: cnpjValido }]);
+const OPERACOES = new Map(PROPONIVEIS.map((op) => [op.id, op]));
+/** Um ensaio segura a numeração do cadastro enquanto roda: curto, e um de cada vez. */
+const ENSAIO = Object.freeze({ maxWait: 2000, timeout: 6000 });
+
+/** O que a rota diria deste campo, em palavras. @param {any} e */
+const emPalavras = (e) => {
+  const campo = e.keyword === 'required' ? e.params?.missingProperty : e.keyword === 'additionalProperties' ? e.params?.additionalProperty : String(e.instancePath ?? '').split('/').filter((/** @type {string} */ p) => p && !/^\d+$/.test(p)).join('.');
+  const frases = { required: 'é obrigatório', maxLength: `passa de ${e.params?.limit} caracteres`, minLength: 'está vazio', pattern: 'o valor não está no formato aceito', enum: 'o valor não é um dos aceitos', type: 'o valor não é do tipo aceito', additionalProperties: 'este dado não é aceito', maximum: `o maior valor é ${e.params?.limit}`, minimum: `o menor valor é ${e.params?.limit}` };
+  return { campo: campo || null, mensagem: Object.hasOwn(frases, e.keyword) ? frases[/** @type {keyof typeof frases} */ (e.keyword)] : 'o valor não é aceito' };
+};
+
+/** O corpo como a rota recebe, com o recibo que a linha guarda desde que foi lida. @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} p */
+const pedidoDaLinha = (op, { corpo, recibo, empresaId }) => {
+  const { url, pedido } = montarPedido(op, { corpo, empresaId, origem: 'importacao' });
+  return { url, pedido: { ...pedido, [campoDoRecibo(op)]: recibo } };
+};
+
+/** @type {ReadonlyMap<string, import('../importador/contratoDestino.js').Destino>|null} */
+let destinos = null;
+
+export const portaDoImportador = Object.freeze({
+  /** Os destinos que existem, conferidos no primeiro uso. */
+  destinos: () => { destinos ??= montarDestinos(/** @type {any} */ (DESTINOS), OPERACOES); return destinos; },
+  /** @param {import('../importador/contratoDestino.js').Destino} d */
+  operacao: (d) => OPERACOES.get(d.operacao),
+  abrirZip,
+  /** Do base64 aos bytes; `null` se não for base64. @param {string} base64 @returns {Uint8Array|null} */
+  bytes: (base64) => { const b = Buffer.from(base64, 'base64'); return b.toString('base64').replace(/=+$/, '') === base64.replace(/=+$/, '') ? b : null; },
+  /** @param {Uint8Array} b */
+  digestDoArquivo: (b) => createHash('sha256').update(b).digest('hex'),
+  /** Conteúdo igual, impressão igual, em qualquer ordem de chave. @param {any} v */
+  digest: (v) => createHash('sha256').update(JSON.stringify(emOrdem(v))).digest('hex'),
+  documentos: DOCUMENTOS,
+
+  /**
+   * O que a conferência usa: as listas do cadastro, a moeda e o dia da fazenda.
+   * @param {any} contexto @param {{ clienteId: string }} pessoa @param {string} empresaId @param {import('../importador/contratoDestino.js').Destino} d
+   */
+  contexto: async (contexto, { clienteId }, empresaId, d) => {
+    const db = getPrismaClient();
+    await d.preparar?.(contexto);
+    const empresa = await db.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { id: true, fuso_horario: true, perfilFinanceiro: { select: { moeda: true } } } });
+    return {
+      listas: await d.listas(db, { clienteId, empresaId }), documentos: DOCUMENTOS, moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL',
+      // Só quem confere data precisa do fuso da fazenda; sem ele, os outros cadastros seguem.
+      get hoje() { return diaDaEmpresa(/** @type {any} */ (empresa)); },
+    };
+  },
+  /**
+   * O que já existe na fazenda, por chave, sem contar o que esta mesma importação gravou.
+   * @param {{ clienteId: string }} pessoa @param {string} empresaId @param {import('../importador/contratoDestino.js').Destino} d @param {ReadonlySet<string>} [desta]
+   */
+  existentes: async ({ clienteId }, empresaId, d, desta = new Set()) => {
+    const m = await d.existentes(getPrismaClient(), { clienteId, empresaId });
+    if (desta.size) for (const [k, l] of m) { const fora = l.filter((x) => !desta.has(x.id)); if (fora.length) m.set(k, fora); else m.delete(k); }
+    return m;
+  },
+
+  /**
+   * A conferência de campos da própria rota (tamanhos, formatos e campos aceitos), sem chamá-la: serve para todas as linhas.
+   * @param {import('fastify').FastifyRequest} request @param {any} op @param {string} empresaId
+   * @returns {(corpo: Record<string, any>) => Array<{ campo: string|null, mensagem: string }>}
+   */
+  validadorDaRota: (request, op, empresaId) => {
+    const schema = formatoDaRota(op.rota.metodo, op.rota.url)?.body;
+    if (!schema) return () => [];
+    const validar = /** @type {any} */ (request.compileValidationSchema(schema));
+    return (corpo) => {
+      const { pedido } = pedidoDaLinha(op, { corpo, recibo: '00000000-0000-4000-8000-000000000000', empresaId });
+      return validar(structuredClone(pedido)) ? [] : (validar.errors ?? []).slice(0, 5).map(emPalavras);
+    };
+  },
+
+  /**
+   * Roda a gravação de verdade desta linha, com a sessão da pessoa, e desfaz. `null`: o ensaio em si não rodou.
+   * @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
+   * @returns {Promise<{ status: number, mensagem: string|null, campo: string|null }|null>}
+   */
+  ensaiar: async (op, linha, escreverRota) => {
+    const { url, pedido } = pedidoDaLinha(op, linha);
+    try {
+      const r = await emEnsaioDesfeito(() => escreverRota(op.rota.metodo, url, pedido), ENSAIO);
+      if (r.statusCode >= 500) return null;
+      const c = r.statusCode >= 400 ? corpoDaResposta(r) : null;
+      return { status: r.statusCode, mensagem: c ? String(c.message ?? 'o cadastro recusou esta linha').replace(/; nada foi gravado$/, '') : null, campo: c?.details?.field ?? null };
+    } catch {
+      return null;
+    }
+  },
+
+  /** Grava uma linha pela rota real. Queda no meio volta como 500: não dá para saber se gravou, e o recibo resolve. @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota @returns {Promise<any>} */
+  gravarLinha: async (op, linha, escreverRota) => {
+    const { url, pedido } = pedidoDaLinha(op, linha);
+    try {
+      return await executarPedido(op, { url, corpo: pedido }, escreverRota);
+    } catch {
+      return { lancado: false, status: 500, mensagem: 'o sistema não respondeu', code: null };
+    }
+  },
+  banco: importacoesNoBanco,
+});

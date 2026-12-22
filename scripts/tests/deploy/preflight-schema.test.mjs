@@ -182,6 +182,17 @@ const COLUNAS_OK = [
   // D-PROD-591: as automações do MAK IA e os avisos que elas deixam.
   { table_name: 'Automacao', column_name: 'cursor_eventos' },
   { table_name: 'AvisoInterno', column_name: 'chave' },
+  // D-PROD-731 — automações por regra e central de avisos.
+  { table_name: 'Automacao', column_name: 'definicao_id' },
+  { table_name: 'AvisoInterno', column_name: 'situacoes' },
+  { table_name: 'AvisoDaPessoa', column_name: 'lido_em' },
+  { table_name: 'PreferenciaDeAviso', column_name: 'desligadas' },
+  { table_name: 'AutomacaoExecucao', column_name: 'resultado' },
+  { table_name: 'PropostaAutomacao', column_name: 'situacao' },
+  // D-PROD-733 — importador de planilhas.
+  { table_name: 'Importacao', column_name: 'simulacao_digest' },
+  { table_name: 'ImportacaoLinha', column_name: 'recibo' },
+  { table_name: 'ModeloDeImportacao', column_name: 'documento' },
   // D-PROD-592: a base de conhecimento do MAK IA e as anotações do assistente.
   { table_name: 'DocumentoConhecimento', column_name: 'versao' },
   { table_name: 'MemoriaAssistente', column_name: 'usuario_id' },

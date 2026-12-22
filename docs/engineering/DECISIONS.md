@@ -16624,6 +16624,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; as tabelas e colunas novas podem ficar.
 - **Testes:** `plataformaAutomacoesMotor`, `plataformaAutomacoes`, `plataformaDados`.
 
+## D-PROD-733 — Importador de planilhas: ler, sugerir, simular e gravar pela rota do cadastro
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-308, D-PROD-600, D-PROD-607, D-PROD-730, D-PROD-750
+
+- **Autorização:** o mesmo pedido da D-PROD-730. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md`](./MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md).
+- **Decisão, gravação:** o importador **não grava cadastro**. Cada linha vai pela rota real da operação, com a sessão de quem confirmou, e com as regras, a permissão, a numeração e a trilha dela. Nada de inserir direto na tabela.
+- **Decisão, ordem:** ler → a pessoa confirma a correspondência → simular → a pessoa confirma a simulação → gravar em pedaços. Só se grava com a impressão da última simulação; mudar a correspondência ou simular de novo invalida a anterior.
+- **Decisão, repetição:** o recibo de cada linha nasce quando ela é lida e é o id do registro novo. Repetir, cair no meio ou perder a resposta não duplica. Uma importação por vez grava em cada cadastro da fazenda, e a repetição é conferida de novo na hora. Linha igual nunca entra; a de nome parecido só entra se a pessoa mandar. Atualizar cadastro que já existe está fora.
+- **Decisão, dúvida:** "05/04/2026" e "1.234" têm duas leituras. A coluna inteira decide; se ela não decidir, a pessoa escolhe. Categoria, marca, unidade ou tipo que não existe é erro da linha, nunca cadastro criado sozinho.
+- **Decisão, arquivo:** XLSX e CSV, 3 MB, 5.000 linhas, 60 colunas. Aberto só na memória, com teto no que descompacta; fórmula e macro nunca rodam; declaração de documento, senha e caminho para fora são recusados. O arquivo não é guardado, só as linhas lidas.
+- **Decisão, leitor próprio:** o XLSX é lido por um leitor pequeno em `compartilhado/`, para servir também ao aparelho sem internet, e só o descompactador fica na porta.
+- **Alternativas recusadas:** inserir em bloco na tabela (mais rápido, mas seria uma segunda regra de cadastro); um pacote de planilhas (dependência nova que lê muito mais do que se precisa); tudo ou nada numa transação só (5.000 cadastros não cabem no tempo de uma chamada, e uma linha ruim derrubaria as outras).
+- **Só contrato, não disponível:** estoque inicial, contagem, lotes, animais, financeiro, pastos e atividades. O envio para eles é recusado com o motivo.
+- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
+- **Reversão:** reverter o commit; as três tabelas podem ficar. O que já foi cadastrado fica como qualquer cadastro.
+- **Testes:** `plataformaImportadorLeitura` (arquivos, inclusive maliciosos, e regras puras) e `plataformaImportador` (rotas reais).
+
 ## D-PROD-750 — Uma porta só para executar uma operação do sistema (módulo único, passo 3)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migração, sem mudança para quem usa · **Base:** D-PROD-586, D-PROD-596, D-PROD-600, D-PROD-607, D-PROD-628
