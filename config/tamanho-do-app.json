@@ -1,0 +1,10 @@
+{
+  "medido_em": "2026-12-22",
+  "limites_kb_gzip": {
+    "js_inicial": 375,
+    "css_inicial": 142,
+    "maior_pedaco_js": 293,
+    "js_total": 2136,
+    "css_total": 166
+  }
+}
