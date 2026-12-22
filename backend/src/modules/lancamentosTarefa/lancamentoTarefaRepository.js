@@ -165,11 +165,3 @@ export const propagarSetorNome = async (tx, clienteId, { setorId, nomeAntigo, no
     where: { cliente_id: clienteId, setor_nome: nomeAntigo, area: { is: { cliente_id: clienteId, setor_id: setorId } } },
     data: { setor_nome: nomeNovo },
   });
-
-/** @param {import('@prisma/client').Prisma.TransactionClient} tx */
-export const contarPorTipoTarefa = async (tx, clienteId, tipoId) =>
-  tx.lancamentoTarefa.count({ where: { cliente_id: clienteId, tipo_tarefa_id: tipoId } });
-
-/** @param {import('@prisma/client').Prisma.TransactionClient} tx */
-export const contarPorGrupoAtividade = async (tx, clienteId, grupoId) =>
-  tx.lancamentoTarefa.count({ where: { cliente_id: clienteId, grupo_atividade_id: grupoId } });

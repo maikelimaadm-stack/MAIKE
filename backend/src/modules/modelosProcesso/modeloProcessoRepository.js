@@ -104,10 +104,6 @@ export const substituirEtapas = async (tx, clienteId, modeloId, etapas) => {
 export const excluirModeloProcessoPorId = async (tx, clienteId, id) =>
   tx.modeloProcesso.delete({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: { id: true } });
 
-/** Quantas etapas de modelo usam este tipo de atividade. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} tipoAtividadeId */
-export const contarEtapasComTipoAtividade = async (tx, clienteId, tipoAtividadeId) =>
-  tx.modeloProcessoEtapa.count({ where: { cliente_id: clienteId, tipo_atividade_id: tipoAtividadeId } });
-
 /** O nome novo do tipo de atividade vai para o cache das etapas. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} tipoAtividadeId @param {string} nome */
 export const propagarNomeTipoAtividadeNasEtapas = async (tx, clienteId, tipoAtividadeId, nome) =>
   tx.modeloProcessoEtapa.updateMany({

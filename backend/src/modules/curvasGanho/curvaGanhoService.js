@@ -37,6 +37,7 @@ import {
 } from './curvaGanhoRepository.js';
 import { GMD_MINIMO, GMD_MAXIMO, MESES, CAMPOS_GMD } from './curvaGanhoCampos.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 const ENTIDADE = 'CadCurvaGanho';
 export { GMD_MINIMO, GMD_MAXIMO, MESES, CAMPOS_GMD };
@@ -256,8 +257,8 @@ export const excluir = async (contexto, id, consulta) => {
     const anterior = await buscarCurva(auth.clienteId, empresaId, id, tx);
     if (!anterior) throw curvaGanhoNotFound();
 
-    const categorias = await contarCategoriasDaCurva(tx, auth.clienteId, empresaId, id);
-    if (categorias > 0) throw curvaGanhoEmUso(categorias);
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'CadCurvaGanho', anterior); // D-PROD-770
+    if (preso) throw curvaGanhoEmUso(preso.quantidade);
 
     await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirCurvaPorId(tx, auth.clienteId, id);
