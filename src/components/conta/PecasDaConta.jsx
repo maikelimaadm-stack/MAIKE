@@ -125,9 +125,10 @@ export function CampoDeTexto({ celular, rotulo, nomeAcessivel = rotulo, exemplo 
   );
 }
 
-/** @param {{ celular: boolean, rotulo: string, children: React.ReactNode }} props */
-export function CampoDeEscolha({ celular, rotulo, children }) {
-  if (celular) return <>{children}</>;
+/** `rotuloNoCelular`: o nome à esquerda do valor, quando o título do bloco não diz o que se escolhe.
+ * @param {{ celular: boolean, rotulo: string, children: React.ReactNode, rotuloNoCelular?: boolean }} props */
+export function CampoDeEscolha({ celular, rotulo, children, rotuloNoCelular = false }) {
+  if (celular) return rotuloNoCelular ? <div className="mk-conta__escolha"><span className="mk-conta__texto" aria-hidden>{rotulo}</span>{children}</div> : <>{children}</>;
   return <B1Field label={rotulo} span={4} hasValue>{children}</B1Field>;
 }
 

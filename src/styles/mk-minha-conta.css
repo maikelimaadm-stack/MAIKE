@@ -135,6 +135,18 @@
   box-shadow: none !important;
 }
 
+/* Celular: o nome do campo à esquerda e o valor à direita, na mesma linha. */
+.mk-conta__escolha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mk-conta__escolha > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
 /* D-PROD-759 — WhatsApp: o campo ou o texto à esquerda e a ação dele à direita; no celular, um embaixo do outro. */
 .mk-conta__lado {
   display: flex;
@@ -155,6 +167,10 @@
   .mk-conta__lado > .mk-conta__lado-campo {
     flex: 0 1 65%;
     min-width: 0;
+  }
+
+  .mk-conta__lado > p.mk-conta__lado-campo {
+    flex: 1 1 auto;
   }
 }
 

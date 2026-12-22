@@ -64,7 +64,7 @@ export default function WhatsappDaConta({ whatsapp, celular }) {
               {celular ? <p className="mk-conta__rotulo">{t("settings.whatsappAvisosTitulo", "Avisos do sistema neste número")}</p> : null}
               <div className="mk-conta__lado">
                 <div className="mk-conta__lado-campo">
-                  <CampoDeEscolha celular={celular} rotulo={t("settings.whatsappReceber", "Receber")}>
+                  <CampoDeEscolha celular={celular} rotuloNoCelular rotulo={t("settings.whatsappReceber", "Receber")}>
                     <B1Select
                       value={v.avisos}
                       onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => whatsapp.escolherAvisos(v.id, /** @type {any} */ (e.target.value))}

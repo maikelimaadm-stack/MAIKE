@@ -87,8 +87,8 @@ const situacaoNaTela = (/** @type {import('@/hooks/useAnexosDoAssistente').Anexo
 export function BandejaDeAnexos({ itens, aviso, esperando, aoRemover }) {
   if (!itens.length && !aviso) return null;
   return (
-    <div className="border-t border-[color:var(--ds-linha)] px-3 pt-3" data-testid="assistente-anexos">
-      <ul className="max-h-40 space-y-2 overflow-y-auto" aria-label={t('common.anexos', 'Anexos')}>
+    <div className="border-t border-[color:var(--ds-linha)] px-3 py-3" data-testid="assistente-anexos">
+      <ul className={`space-y-2${itens.length > 2 ? ' max-h-40 overflow-y-auto' : ''}`} aria-label={t('common.anexos', 'Anexos')}>
         {itens.map((a) => (
           <li key={a.chave} data-situacao={a.situacao} data-testid="assistente-anexo" className="flex items-center gap-2.5 rounded-xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] p-1.5">
             <Quadrado forma={a.forma} />
