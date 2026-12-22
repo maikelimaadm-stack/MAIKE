@@ -44,7 +44,8 @@ test('mapa: ponto comum', async ({ page }) => {
   const janela = page.getByRole('dialog').filter({ hasText: 'PORTEIRA GRANDE' });
   // A figura do ponto entra no mapa um instante depois dos pastos: antes dela, o toque abre o pasto. Fecha e toca de novo.
   await expect(async () => {
-    if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+    const fechar = page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true });
+    if (await fechar.count()) await fechar.first().click({ timeout: 1500 });
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 1500 });
     await mapa.click();
     await expect(janela).toBeVisible({ timeout: 1500 });
