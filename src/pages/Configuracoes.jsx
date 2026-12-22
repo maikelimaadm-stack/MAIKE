@@ -32,10 +32,10 @@ import { notifyWarning } from "@/lib/maikeNotify";
 
 /**
  * D-PROD-650 — Configurações (Sistema, etapa 3): um lugar só para os ajustes que já existem, em categorias
- * (`src/lib/configuracoes/categorias.js`). Nada é recriado: as linhas levam à Minha conta, à Sincronização, às
- * Configurações Gerais, ao cadastro da Empresa e às páginas públicas; o tema troca aqui mesmo, como no menu da conta.
- * `?categoria=<id>` abre a tela já na categoria. Mesma lista em grupos (`mk-fm`) de Minha conta e Configurações
- * Gerais, no computador, no celular e no app (R14/R15/R16, sem peça nova).
+ * (`src/lib/configuracoes/categorias.js`). Nada é recriado: as linhas levam à Sincronização e às páginas
+ * públicas; o tema e o idioma trocam aqui mesmo. O que é da empresa fica no módulo Administração (D-PROD-729).
+ * `?categoria=<id>` abre a tela já na categoria. Mesma lista em grupos (`mk-fm`) de Minha conta e Mapa e
+ * ícones, no computador, no celular e no app (R14/R15/R16, sem peça nova).
  */
 export default function Configuracoes() {
   const navigate = useNavigate();
@@ -141,7 +141,7 @@ export default function Configuracoes() {
   };
 
   return (
-    <CadastroWorkspace mode="list" title={t("settings.configuracoes", "Configurações")} subtitle={t("settings.contaAparenciaSincronizacaoFazendaEAjuda", "Conta, aparência, sincronização, fazenda e ajuda.")}>
+    <CadastroWorkspace mode="list" title={t("settings.configuracoes", "Configurações")} subtitle={t("settings.aparenciaIdiomaSincronizacaoEAjuda", "Aparência, idioma, sincronização e ajuda.")}>
       <div ref={raiz} className="mk-fm mx-auto h-full w-full max-w-2xl overflow-y-auto" data-testid="configuracoes">
         {visiveis.map(({ categoria, linhas }) => {
           const Icone = iconeDaAcao(/** @type {any} */ (categoria.acao));

@@ -397,7 +397,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
-    const presos = await vinculosQuePrendem(tx, auth.clienteId, 'CategoriaManejo', existente); // D-PROD-740
+    const presos = await vinculosQuePrendem(tx, auth.clienteId, 'CategoriaManejo', existente); // D-PROD-770
     const quantos = (/** @type {string} */ chave) => presos.find((p) => p.chave === chave)?.quantidade ?? 0;
     const usos = { grupos: quantos('animais_no_pasto'), entradas: quantos('entradas_animais'), formulacoes: quantos('formulacoes') };
     if (presos.length) throw categoriaDeleteBlocked(mensagemDaCategoriaEmUso(usos), { details: usos });

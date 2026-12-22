@@ -211,7 +211,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarLocal(auth.clienteId, id, tx);
     if (!anterior) throw localEstoqueNotFound();
 
-    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'LocalEstoque', anterior); // D-PROD-740
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'LocalEstoque', anterior); // D-PROD-770
     if (preso) throw localEstoqueDeleteBlocked(LOCAL_PRESO_POR[preso.chave] ?? preso.chave, { details: { id } });
 
     // D-PROD-578: o ponto de reposição dos produtos neste depósito é do cadastro: sai junto.

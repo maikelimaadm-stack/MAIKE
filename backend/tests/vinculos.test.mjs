@@ -1,5 +1,5 @@
 /**
- * D-PROD-740 — a janela Vínculos por HTTP, contra PostgreSQL real.
+ * D-PROD-770 — a janela Vínculos por HTTP, contra PostgreSQL real.
  *
  *  VI1 a janela e a exclusão dizem a mesma coisa: se mostra que prende, o DELETE recusa com 409; se não mostra, exclui.
  *  VI2 os casos que hoje excluíam em uso (marca, categoria, unidade) e os que recusavam sem explicação.

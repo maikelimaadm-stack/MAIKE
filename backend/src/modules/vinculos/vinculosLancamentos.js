@@ -1,5 +1,5 @@
 /**
- * D-PROD-740 — por que um LANÇAMENTO não pode ser excluído.
+ * D-PROD-770 — por que um LANÇAMENTO não pode ser excluído.
  *
  * O cadastro é preso por quem o cita (`vinculosTipos.js`). O lançamento é preso pelo que aconteceu depois dele, e quem sabe
  * disso é o comando que exclui. Aqui não há segunda regra: roda-se a exclusão DE VERDADE numa transação que sempre volta

@@ -62,7 +62,7 @@ export const numeroEmUso = async (tx, clienteId, numeroPonto) =>
  * @returns {Promise<string[]>}
  */
 export const motivosHistoricoPonto = async (tx, clienteId, ponto) =>
-  (await vinculosQuePrendem(tx, clienteId, 'PontoSuplementacao', ponto)).map((v) => v.chave); // D-PROD-740
+  (await vinculosQuePrendem(tx, clienteId, 'PontoSuplementacao', ponto)).map((v) => v.chave); // D-PROD-770
 
 /** Cochos que apontam para o depósito `depositoId`. */
 export const listarCochosDoDeposito = async (tx, clienteId, depositoId) =>

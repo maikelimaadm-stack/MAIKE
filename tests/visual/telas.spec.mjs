@@ -243,3 +243,40 @@ test.describe('sem sessão', () => {
     await expect(page).toHaveScreenshot('entrada.png');
   });
 });
+
+// D-PROD-729: o módulo Administração em grupos e, no tablet e no computador, o menu do nome aberto por cima.
+test('menu do administrador', async ({ page }) => {
+  await page.goto('/usuarios');
+  await esperarTela(page, page.getByText('JOÃO DO CAMPO'));
+  const conta = page.getByTestId('menu-do-usuario').filter({ visible: true });
+  if (await conta.count()) {
+    await conta.click();
+    await expect(page.getByTestId('menu-do-usuario-conteudo')).toBeVisible();
+  } else {
+    await page.getByRole('button', { name: /^Voltar/ }).filter({ visible: true }).first().click();
+    await expect(page.getByText('Mapa e ícones').filter({ visible: true }).first()).toBeVisible();
+  }
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('menu-administrador.png');
+});
+
+// D-PROD-729: a Minha conta nas guias dos cadastros (computador); no tablet, seções; no celular, a lista de sempre.
+test('minha conta', async ({ page }) => {
+  await page.goto('/minhaconta');
+  await esperarTela(page, page.getByTestId('funcao-na-conta'));
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('minha-conta.png');
+  const organizacao = page.getByRole('tab', { name: /Organização/ });
+  if (!(await organizacao.count())) return;
+  await organizacao.click();
+  await expect(page.getByTestId('confirmar-excluir-organizacao')).toBeVisible();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('minha-conta-organizacao.png');
+  await page.getByRole('tab', { name: /Excluir minha conta/ }).click();
+  await expect(page.getByTestId('confirmar-excluir-conta')).toBeVisible();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('minha-conta-excluir.png');
+});

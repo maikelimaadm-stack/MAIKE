@@ -250,7 +250,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarMarca(auth.clienteId, id, tx);
     if (!anterior) throw marcaNotFound();
-    // D-PROD-740: a marca usada em produto da fazenda não sai (o produto guarda o nome dela).
+    // D-PROD-770: a marca usada em produto da fazenda não sai (o produto guarda o nome dela).
     const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Marca', anterior);
     if (preso) throw new AppError('MARCA_DELETE_BLOCKED', 'não é possível excluir marca usada em produtos; troque a marca dos produtos ou inative-a', { details: { id, vinculo: 'produtos', quantidade: preso.quantidade } });
 

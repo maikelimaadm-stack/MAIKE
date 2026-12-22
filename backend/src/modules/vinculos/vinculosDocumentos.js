@@ -1,5 +1,5 @@
 /**
- * D-PROD-740 — como cada tipo de registro aparece na lista de Vínculos.
+ * D-PROD-770 — como cada tipo de registro aparece na lista de Vínculos.
  *
  * Um tipo por entrada, usado por todos os cadastros que ele prende. `chave` é o nome estável que o app traduz e `rotulo`
  * é o texto padrão. `modelo` é o delegado do Prisma. `ver` diz quem vê os detalhes: sem a permissão, a pessoa recebe só a

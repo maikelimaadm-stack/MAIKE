@@ -736,7 +736,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarProduto(auth.clienteId, id, tx);
     if (!anterior) throw produtoNotFound();
 
-    // D-PROD-740: a regra única dos vínculos (a mesma da janela Vínculos). Sempre 409 com o porquê, nunca o 403 da FK.
+    // D-PROD-770: a regra única dos vínculos (a mesma da janela Vínculos). Sempre 409 com o porquê, nunca o 403 da FK.
     const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Produto', anterior);
     if (preso) throw produtoPreso(id, preso);
 

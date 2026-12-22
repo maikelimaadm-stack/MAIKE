@@ -1,5 +1,5 @@
 /**
- * D-PROD-740 — a regra única dos vínculos contra o catálogo do PostgreSQL real.
+ * D-PROD-770 — a regra única dos vínculos contra o catálogo do PostgreSQL real.
  *
  *  VR1 toda chave estrangeira que aponta para um cadastro da regra está coberta por uma fonte ou sai junto com ele: tabela
  *      nova que esqueça a regra reprova aqui, antes de virar recusa sem explicação para a pessoa.

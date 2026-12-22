@@ -74,6 +74,7 @@ import { registrarPontoSuplementacaoRoutes } from './modules/pontosSuplementacao
 import { registrarEstoqueLoteNotaRoutes } from './modules/estoqueLotesNota/estoqueLoteNotaRoutes.js';
 import { registrarMovimentacaoEstoqueRoutes } from './modules/movimentacoesEstoque/movimentacaoEstoqueRoutes.js';
 import { registrarDiagnosticoIntegridadeRoutes } from './modules/diagnosticoIntegridade/diagnosticoIntegridadeRoutes.js';
+import { registrarPlataformaRoutes } from './plataforma/porta/index.js';
 import { registrarEstoqueFisicoRoutes } from './modules/estoqueFisico/estoqueFisicoRoutes.js';
 import { registrarEstoqueConsultaRoutes } from './modules/estoqueConsulta/estoqueConsultaRoutes.js';
 import { registrarEstoqueRecalculoRoutes } from './modules/estoqueRecalculo/estoqueRecalculoRoutes.js';
@@ -290,7 +291,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarAssistenteRoutes);
   await app.register(registrarEtiquetaRoutes); // D-PROD-590: o que uma etiqueta QR/NFC abre
   await app.register(registrarLixeiraRoutes); // D-PROD-730: lixeira de 30 dias
-  await app.register(registrarVinculosRoutes); // D-PROD-740: o que prende um registro
+  await app.register(registrarVinculosRoutes); // D-PROD-770: o que prende um registro
   await app.register(registrarAutomacaoRoutes); // D-PROD-591: automações e avisos internos do MAK IA
   await app.register(registrarConhecimentoRoutes); // D-PROD-592: base de conhecimento e anotações do MAK IA
   await app.register(registrarLoteRoutes);
@@ -325,6 +326,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarMovimentacaoEstoqueRoutes);
   await app.register(registrarEstoqueFisicoRoutes); // D-PROD-161: reconciliação somente leitura
   await app.register(registrarDiagnosticoIntegridadeRoutes); // D-PROD-702: integridade dos dados, somente leitura
+  await app.register(registrarPlataformaRoutes); // D-PROD-734: fontes de dados e indicadores, somente leitura
   await app.register(registrarEstoqueConsultaRoutes); // D-PROD-255: saldo e movimentos (kardex), somente leitura
   await app.register(registrarEstoqueRecalculoRoutes); // D-PROD-273 (fatia 3): prévia da exclusão com recálculo, somente leitura
   await app.register(registrarEntradaEstoqueRoutes); // D-PROD-257: entradas manuais documentadas e saldo de implantação

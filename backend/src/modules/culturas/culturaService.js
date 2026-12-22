@@ -531,7 +531,7 @@ export const excluir = async (contexto, id, consulta) => {
     const anterior = await buscarCultura(auth.clienteId, empresaId, id, tx);
     if (!anterior) throw culturaNotFound();
 
-    // D-PROD-740: área ou medição de forragem com a cultura (regra única dos vínculos).
+    // D-PROD-770: área ou medição de forragem com a cultura (regra única dos vínculos).
     const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Cultura', anterior);
     if (preso?.chave === 'areas') throw culturaEmUso(undefined, { details: { field: 'id', reason: 'ligada_a_areas', areas: preso.quantidade } });
     if (preso) throw culturaEmUso('a cultura tem medição de forragem e não pode ser excluída; inative-a', { details: { field: 'id', reason: 'com_medicao_forragem', medicoes: preso.quantidade } });

@@ -1,4 +1,4 @@
-/** D-PROD-740 — rota da janela Vínculos: o que prende um registro. Só leitura. */
+/** D-PROD-770 — rota da janela Vínculos: o que prende um registro. Só leitura. */
 
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { listarVinculos } from './vinculosService.js';

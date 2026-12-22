@@ -620,7 +620,7 @@ export const excluir = async (contexto, id) => {
     await travarLancamento(tx, auth.clienteId, id);
     const anterior = await buscarLancamento(auth.clienteId, id, tx);
     if (!anterior) throw attachmentOwnerInvalid();
-    if ((await vinculosQuePrendem(tx, auth.clienteId, 'LancamentoTarefa', anterior)).length) throw tarefaComExecucao(); // D-PROD-740
+    if ((await vinculosQuePrendem(tx, auth.clienteId, 'LancamentoTarefa', anterior)).length) throw tarefaComExecucao(); // D-PROD-770
 
     const [comentarios, anexos] = await Promise.all([
       tx.comentarioTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),

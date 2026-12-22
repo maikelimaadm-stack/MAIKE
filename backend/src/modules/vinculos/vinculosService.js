@@ -1,5 +1,5 @@
 /**
- * D-PROD-740 — a janela Vínculos: o que prende um registro (ou onde ele é usado).
+ * D-PROD-770 — a janela Vínculos: o que prende um registro (ou onde ele é usado).
  *
  * `GET /vinculos/:entidade/:id` devolve os grupos com o total e a primeira página de cada um; com `grupo`, só aquele, a
  * partir do `cursor`. Vê quem pode ver a tela do próprio registro; o grupo de outro módulo que a pessoa não pode ver traz só a

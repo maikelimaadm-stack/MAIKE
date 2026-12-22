@@ -257,7 +257,7 @@ export const excluir = async (contexto, id, consulta) => {
     const anterior = await buscarCurva(auth.clienteId, empresaId, id, tx);
     if (!anterior) throw curvaGanhoNotFound();
 
-    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'CadCurvaGanho', anterior); // D-PROD-740
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'CadCurvaGanho', anterior); // D-PROD-770
     if (preso) throw curvaGanhoEmUso(preso.quantidade);
 
     await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });

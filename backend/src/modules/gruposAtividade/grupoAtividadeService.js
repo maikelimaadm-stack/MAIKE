@@ -202,7 +202,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarGrupo(auth.clienteId, id, tx);
     if (!anterior) throw grupoAtividadeNotFound();
 
-    // D-PROD-740: tipos de tarefa, tipos de atividade e tarefas (regra única dos vínculos).
+    // D-PROD-770: tipos de tarefa, tipos de atividade e tarefas (regra única dos vínculos).
     const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'GrupoAtividade', anterior);
     if (preso) throw grupoAtividadeDeleteBlocked(GRUPO_PRESO_POR[preso.chave]);
 

@@ -244,7 +244,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarUnidade(auth.clienteId, id, tx);
     if (!anterior) throw unidadeMedidaNotFound();
-    // D-PROD-740: a mesma recusa que só a tela fazia (produto, movimentação ou manejo com a sigla).
+    // D-PROD-770: a mesma recusa que só a tela fazia (produto, movimentação ou manejo com a sigla).
     const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'UnidadeMedida', anterior);
     if (preso) throw new AppError('UNIDADE_MEDIDA_DELETE_BLOCKED', 'não é possível excluir unidade de medida em uso; inative-a', { details: { id, vinculo: UNIDADE_PRESA_POR[preso.chave], quantidade: preso.quantidade } });
 

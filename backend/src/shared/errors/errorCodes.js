@@ -293,7 +293,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // D-PROD-200 — também a FK da Atividade (unidade de produção herdada do tipo).
   UNIDADE_MEDIDA_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'unidade de medida usada em produtos, movimentações de estoque ou manejos técnicos (details.vinculo, details.quantidade; D-PROD-740); inative em vez de excluir; nada foi apagado',
+    meaning: 'unidade de medida usada em produtos, movimentações de estoque ou manejos técnicos (details.vinculo, details.quantidade; D-PROD-770); inative em vez de excluir; nada foi apagado',
   },
   GRUPO_ATIVIDADE_NOT_FOUND: {
     http: 404,
@@ -643,7 +643,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   CATEGORIA_PAI_NOT_FOUND: { http: 404, meaning: 'categoria pai não pertence a este tenant' },
   CATEGORIA_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'categoria de produto com subcategorias ou usada em produtos (D-PROD-740: details.vinculo, details.quantidade), ou categoria de manejo com animais ou formulação (details.grupos/entradas/formulacoes); não pode ser excluída',
+    meaning: 'categoria de produto com subcategorias ou usada em produtos (D-PROD-770: details.vinculo, details.quantidade), ou categoria de manejo com animais ou formulação (details.grupos/entradas/formulacoes); não pode ser excluída',
   },
   LOCAL_ESTOQUE_NOT_FOUND: {
     http: 404,
@@ -973,6 +973,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   // MAIKE-ID-GLOBAL — leitura do número do lançamento (por número ou por entidade + id).
   REGISTRO_GLOBAL_NOT_FOUND: { http: 404, meaning: 'número ou lançamento sem ID Global neste tenant' },
+  // D-PROD-734 — plataforma (indicadores, automações, relatórios, importador e Studio): o motivo vai em details.motivo.
+  PLATAFORMA_NAO_ENCONTRADO: { http: 404, meaning: 'definição, versão ou registro da plataforma não existe para esta pessoa' },
+  PLATAFORMA_CONFLITO: { http: 409, meaning: 'a definição ou o registro da plataforma mudou, ou a situação não permite a ação (details.motivo); nada foi gravado' },
   INTERNAL_ERROR: { http: 500, meaning: 'erro não previsto' },
   // Segurança HTTP: bloqueio de robôs/scrapers por User-Agent e limite de taxa.
   ROBOT_BLOCKED: { http: 403, meaning: 'User-Agent de robô de IA ou scraper; a API é de uso interno do app' },

@@ -210,7 +210,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarModeloProcesso(auth.clienteId, id, tx);
     if (!anterior) throw modeloProcessoNotFound();
-    if ((await vinculosQuePrendem(tx, auth.clienteId, 'ModeloProcesso', anterior)).length) throw modeloProcessoDeleteBlocked(); // D-PROD-740
+    if ((await vinculosQuePrendem(tx, auth.clienteId, 'ModeloProcesso', anterior)).length) throw modeloProcessoDeleteBlocked(); // D-PROD-770
     await guardarNaLixeira(contexto, tx, { entidade: 'ModeloProcesso', id });
     await excluirModeloProcessoPorId(tx, auth.clienteId, id);
     await registrarEvento(

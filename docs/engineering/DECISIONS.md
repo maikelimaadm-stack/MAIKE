@@ -16597,6 +16597,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `inicioD504` (I9); visual `inicio` e `inicio-monitor`; `larguras.spec` mede a sobra dos lados de 1180 a 2560px.
 
+## D-PROD-729 — Menu do administrador: a empresa num lugar só, o menu do nome com o que é da pessoa e a Administração em grupos
+
+**Data:** 2026-12-22 · **Tipo:** visual e organização do menu e da Minha conta, sem migração e sem servidor · **Base:** D-PROD-564, D-PROD-649 (decisão aberta do seletor de empresa), D-PROD-650, D-PROD-652, D-PROD-720, D-PROD-722
+
+- **Contexto:** o proprietário apontou que o menu do administrador no computador fugia do padrão, misturava assuntos e trocava a empresa em dois lugares. Ele aprovou a proposta com a imagem de antes e depois. Relatório: [`MAIKE-VISUAL-MENU-ADMINISTRADOR-D729-REPORT.md`](./MAIKE-VISUAL-MENU-ADMINISTRADOR-D729-REPORT.md).
+- **Decisão:** (1) no computador e no tablet a empresa se troca só no topo; (2) o menu do nome traz Minha conta, Configurações, Ajuda e suporte e Sair (`menuDaContaNoComputador`, tirado do mesmo descritor do celular); "Ajuda e suporte" abre Configurações nessa categoria; (3) Administração em dois grupos: Cadastros (Empresas; Mapa e ícones) e Acesso (Usuários; Permissões); "Empresa" passa a "Empresas" e "Configurações Gerais" a "Mapa e ícones", no menu e no título da tela; (4) Configurações deixa de repetir Minha conta, Fazenda e Administração.
+- **Minha conta (computador e tablet):** o proprietário achou a tela misturada e aprovou a imagem com três guias, nas peças dos cadastros (`CadastroWorkspace`, `Base1PanelTabs`, `B1Field`): "Dados e senha" (dados, senha e outros aparelhos), "Organização" (dono, transferir e excluir a organização) e "Excluir minha conta". A exclusão da organização sai de perto da exclusão da conta. Confirmações, permissões e chamadas ao servidor iguais; transferir deixa de ser botão vermelho. No tablet as guias são seções empilhadas. A lista e as telas do celular não mudam.
+- **Quem alcança o quê:** nenhum papel perde acesso. As quatro telas estão no módulo Administração com a mesma regra de permissão, e a Minha conta, no menu do nome (computador) e na folha da Conta (celular). `sistemaIntegradoD680` confere os seis papéis.
+- **Preservado:** ids, urls e permissões das telas; a folha da Conta do celular, com Trocar empresa e Tema em menus suspensos, como o proprietário pediu em 2026-12-11.
+- **Custo:** no computador, trocar o tema e abrir Privacidade, Termos ou Suporte pede um clique a mais.
+- **R14/R15:** os grupos e nomes novos e a tela Configurações valem no site, no Android e no iPhone. **R16:** no iPad o menu do nome continua o do sistema, agora sem segundo nível (`useMenuDoBotao` perdeu esse caminho, sem uso). Nenhuma peça nativa nova; chega ao app no próximo build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** `menuDaContaD649`, `menuLateralContaD564`, `menusDoSistemaNoIpadD722`, `configuracoesD650`, `sistemaIntegradoD680`, `contaDoCelularD495`, `temaDesignSystemD462`; `minhaContaTelasD564`, `minhaContaExcluirD512`, `senhaSegurancaD534`, `apple567ContaMinhaConta`; visual `menu-administrador` e `minha-conta*` (novos).
+
 ## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703
@@ -16611,11 +16625,35 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit e, se quiser, apagar a tabela (perde o que estiver na lixeira; nada mais). Runbook, §5.
 - **Testes:** `lixeiraCopia`, `lixeira`, `lixeiraEstoque`, `lixeiraFinanceiro`, `lixeiraMaquinas`, `lixeiraRebanho` (novos). O LX8 reprova arquivo que apaga registro sem guardar, e o `lixeiraCopia` compara a lista de tabelas filhas com o banco.
 
-## D-PROD-740 — Vínculos: o servidor diz o que prende um registro, pela mesma regra que recusa a exclusão
+## D-PROD-734 — Plataforma: base comum, catálogo de dados, indicadores e a porta (PR 1)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e código compartilhado), sem migração e sem tela · **Base:** D-PROD-595, D-PROD-701, D-PROD-704
+
+- **Autorização:** o proprietário pediu em 21/12 automações, relatórios, indicadores, importador e Studio, e em 22/12 que virem um módulo só, que um dia possa ser usado separado. É exceção, só para esse módulo, ao que D-PROD-01, D-PROD-03 e D-PROD-155 deixavam fora do produto (relatórios genéricos, low-code, relatórios financeiros). O resto dessas decisões continua. Relatório: [`MAIKE-PLATAFORMA-01-BASE-D734-REPORT.md`](./MAIKE-PLATAFORMA-01-BASE-D734-REPORT.md).
+- **Decisão, motor:** condições, fórmulas, agregações e períodos ficam em `compartilhado/plataforma/`, código puro que roda igual no servidor e no aparelho. Fórmula é árvore de dados, nunca texto executado. O campo diz a medida e a unidade: unidades diferentes não se somam nem se comparam sem conversão escrita; linhas de unidades ou moedas misturadas ficam sem total, com o motivo, e número que tem a unidade noutra coluna só se junta com quem usa a mesma. Sem dado ou com divisão por zero, o valor é vazio, nunca zero.
+- **Decisão, dados:** cada fonte é uma declaração (o que é, quem pode ver, de onde vem cada campo), separada do leitor. Quem não tem a permissão da tela não vê a fonte nem o campo. Telefone, e-mail e documento de pessoa não entram. A leitura é sempre de um cliente e de uma fazenda, numa transação em que o banco recusa gravar, com limite de tempo e de linhas; passou do limite, recusa em vez de somar pela metade.
+- **Decisão, porta:** só `backend/src/plataforma/porta/` importa o resto do MAIKE (sessão, permissão, recibo, histórico, numeração, cadastros, banco). O `gate:fronteira-plataforma` cobra. Módulo criado no Studio usa uma linha própria de permissão (`studio:<id>`), avaliada pela mesma regra das telas.
+- **Decisão, indicadores** (escolhas do Claude, delegadas pelo proprietário em 21/12: "vocês decidem as perguntas"):
+
+| Indicador | Conta |
+|---|---|
+| UA por hectare | peso do gado nas pastagens ativas ÷ 450 kg ÷ área pastejada delas (sem ela, o tamanho do pasto); pela área total é informação à parte |
+| Litros por hora e km por litro | entre tanques cheios, com as horas contadas uma vez por máquina; se nenhuma teve dois cheios, pelas leituras dos abastecimentos, marcado como estimado. Tanque que gasta menos de um décimo do principal é de aditivo e não entra |
+| Mortalidade | mortes ÷ rebanho médio diário, 12 meses por padrão |
+| Natalidade | nascidos ÷ média de vacas (fêmeas com mais de 24 meses); sem vacas pela categoria, fica sem valor. Novilha que pariu não está no divisor |
+| Disponibilidade | (horas possíveis − paradas) ÷ possíveis, só de máquinas e veículos ativos, com 8 h por dia ajustáveis |
+
+- **Fora:** custo por hectare, custo por arroba e margens. Dependem do custo das atividades e de naturezas financeiras classificadas; hoje o número sairia errado.
+- **Alternativa recusada:** SQL ou expressão escrita pela pessoa. Abre porta para ler outro cliente e não roda no aparelho.
+- **R14/R15/R16:** nenhuma tela, cor ou texto muda; nada a instalar nos aparelhos.
+- **Reversão:** reverter o commit; nada é gravado.
+- **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD734` e `fronteira-plataforma`.
+
+## D-PROD-770 — Vínculos: o servidor diz o que prende um registro, pela mesma regra que recusa a exclusão
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor e mensagens), sem migração, sem CSS e sem tela nova · **Base:** D-PROD-137, D-PROD-207, D-PROD-392, D-PROD-607, D-PROD-702, D-PROD-703, D-PROD-730
 
-- **Contexto:** o registro já usado não pode ser excluído, e a tela dizia só um motivo, às vezes nenhum ("vínculo inválido para este tenant"). O proprietário pediu a ação Vínculos em tudo que trava na exclusão. Relatório: [`MAIKE-VINCULOS-D740-REPORT.md`](./MAIKE-VINCULOS-D740-REPORT.md).
+- **Contexto:** o registro já usado não pode ser excluído, e a tela dizia só um motivo, às vezes nenhum ("vínculo inválido para este tenant"). O proprietário pediu a ação Vínculos em tudo que trava na exclusão. Relatório: [`MAIKE-VINCULOS-D770-REPORT.md`](./MAIKE-VINCULOS-D770-REPORT.md).
 - **Decisão:** (1) um registro só diz o que prende cada cadastro (`vinculosTipos.js`). A exclusão pergunta a ele dentro da própria transação (`vinculosQuePrendem`) e a janela lista a partir dele: a recusa e a janela não têm como discordar. (2) Nos lançamentos, quem responde é o próprio comando de excluir, ensaiado e desfeito (`emEnsaioDesfeito`), sem copiar as regras do estoque e do financeiro. (3) `GET /vinculos/:entidade/:id` devolve os grupos com o total e os primeiros registros; `grupo` + `cursor` traz o resto. (4) Vê quem vê a tela do registro; o que é de um módulo que a pessoa não vê aparece só como quantidade.
 - **O que passa a recusar (aprovado pelo proprietário em 22/12):** marca e categoria de produto usadas em produto, e unidade de medida usada também quando o pedido não vem da tela.
 - **O que passa a explicar:** produto em formulação ou modelo, tipo de atividade em planejamento ou atividade, cultura com medição de forragem, parceiro que é operador, oficina ou fornecedor de despesa, bem com diário ou manutenção. O banco já recusava; agora é 409 com o motivo, não 403.

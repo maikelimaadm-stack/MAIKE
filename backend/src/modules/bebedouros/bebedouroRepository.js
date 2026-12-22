@@ -43,7 +43,7 @@ export const excluirRegistroPorId = async (tx, clienteId, id) =>
  * @returns {Promise<string[]>}
  */
 export const motivosHistoricoBebedouro = async (tx, clienteId, id) =>
-  (await vinculosQuePrendem(tx, clienteId, 'Bebedouro', { id })).map((v) => v.chave); // D-PROD-740
+  (await vinculosQuePrendem(tx, clienteId, 'Bebedouro', { id })).map((v) => v.chave); // D-PROD-770
 
 /** Bebedouros ligados ao ponto de referência (o único vínculo é o id). */
 export const listarPorPontoReferencia = async (tx, clienteId, pontoReferenciaId) =>

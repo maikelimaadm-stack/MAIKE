@@ -1,5 +1,5 @@
 /**
- * D-PROD-740 — a conferência dos vínculos, a mesma para recusar a exclusão e para listar.
+ * D-PROD-770 — a conferência dos vínculos, a mesma para recusar a exclusão e para listar.
  *
  * Este arquivo não importa nenhum módulo do negócio: quem exclui chama `vinculosQuePrendem` DENTRO da própria transação,
  * depois de travar o cadastro, e decide o erro que devolve.

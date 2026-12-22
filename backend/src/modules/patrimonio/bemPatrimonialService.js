@@ -697,7 +697,7 @@ export const excluir = async (contexto, id, query = {}) => {
     if (!travado.length) throw naoEncontrado();
     const antes = await buscar(tx, cli, empresaId, id);
     exigirVersao(antes, versao);
-    // D-PROD-740: abastecimento, atividade, diário, manutenção e plano (regra única dos vínculos), também os já excluídos.
+    // D-PROD-770: abastecimento, atividade, diário, manutenção e plano (regra única dos vínculos), também os já excluídos.
     const presos = Object.fromEntries((await vinculosQuePrendem(tx, cli, 'BemPatrimonial', antes)).map((p) => [p.chave, p.quantidade]));
     const { abastecimentos = 0, atividades: processos = 0, ...outros } = presos;
     if (Object.keys(presos).length) throw bemEmUso({ abastecimentos, processos, ...outros });

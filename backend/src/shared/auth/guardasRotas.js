@@ -394,7 +394,7 @@ export const GUARDAS = Object.freeze({
   automacoes: { admin: SO_ADMIN },
   // D-PROD-703 — linha do tempo de um registro: quem vê a tela dele.
   linhaDoTempo: { ver: linhaDoTempoVer },
-  // D-PROD-740 — o que prende um registro: quem vê a tela dele.
+  // D-PROD-770 — o que prende um registro: quem vê a tela dele.
   vinculos: {
     ver: nomearGuarda(autorizar((req, aut) => {
       const entidade = /** @type {any} */ (req.params)?.entidade;

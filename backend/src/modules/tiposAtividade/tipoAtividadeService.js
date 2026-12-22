@@ -213,7 +213,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarTipoAtividade(auth.clienteId, id, tx);
     if (!anterior) throw tipoAtividadeNotFound();
-    // D-PROD-740: tipo de tarefa, modelo, planejamento e atividade (regra única dos vínculos).
+    // D-PROD-770: tipo de tarefa, modelo, planejamento e atividade (regra única dos vínculos).
     const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'TipoAtividade', anterior);
     if (preso?.chave === 'tipos_tarefa') throw tipoAtividadeDeleteBlocked();
     if (preso?.chave === 'modelos_planejamento') throw tipoAtividadeUsadoEmModeloProcesso();

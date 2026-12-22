@@ -205,7 +205,7 @@ export const excluir = async (contexto, id) => {
       tx.bemPatrimonial.count({ where: { cliente_id: auth.clienteId, OR: [{ proprietario_parceiro_id: id }, { fornecedor_parceiro_id: id }] } }),
       tx.apontamentoAtividadeMaoObra.count({ where: { cliente_id: auth.clienteId, parceiro_id: id } }),
     ]);
-    // D-PROD-740: a regra única decide (cobre também operador de máquina, oficina e despesa); as contagens acima são do contrato.
+    // D-PROD-770: a regra única decide (cobre também operador de máquina, oficina e despesa); as contagens acima são do contrato.
     if ((await vinculosQuePrendem(tx, auth.clienteId, 'Fornecedor', existente)).length) {
       throw new AppError('PARCEIRO_EM_USO', 'fornecedor com histórico não pode ser excluído; inative-o na tela Parceiros', {
         details: { lotes, notas, movimentacoes, operacoes_financeiras: operacoesFinanceiras, titulos, bens, processos },

@@ -1,0 +1,163 @@
+/**
+ * Catálogo de dados — leitura de uma fonte. SOMENTE LEITURA, sempre de um cliente e de uma fazenda.
+ *
+ * O banco traz igual ou A MAIS (cliente, fazenda, filtro fixo da fonte, período, recorte por id e o que a condição tiver
+ * de data e número); quem decide linha a linha é o motor de condições, a mesma regra do aparelho e da simulação.
+ * Passou do teto de linhas → recusa com o motivo; nunca um total pela metade.
+ */
+import { ErroPlataforma, compilarCondicao, compilarFormula, ehNumerico, somarDias } from '../../../../compartilhado/plataforma/index.js';
+import { camposDoMotor, citadosPor } from './catalogoDados.js';
+
+export const LIMITE_LINHAS = 50_000;
+const PAGINA = 2_000;
+
+/** @typedef {import('./contratoFonte.js').Fonte} Fonte @typedef {import('./contratoFonte.js').CampoDaFonte} CampoDaFonte */
+
+const meiaNoite = (dia) => new Date(`${dia}T00:00:00.000Z`);
+
+/** Valor do banco → texto canônico (o motor lê texto, nunca ponto flutuante). @param {CampoDaFonte} campo @param {any} v */
+export const valorDoBanco = (campo, v) => {
+  if (v === null || v === undefined) return null;
+  if (campo.converte) return Object.hasOwn(campo.converte.valores, v) ? campo.converte.valores[v] : campo.converte.outros;
+  switch (campo.tipo) {
+    case 'decimal': return typeof v.toFixed === 'function' && typeof v !== 'number' ? v.toFixed() : String(v);
+    case 'inteiro': return String(v);
+    case 'data': return v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
+    case 'instante': return v instanceof Date ? v.toISOString() : String(v);
+    default: return v;
+  }
+};
+
+const PELO_BANCO = Object.freeze({ igual: 'equals', maior: 'gt', menor: 'lt', maior_igual: 'gte', menor_igual: 'lte' });
+
+/** `a.b.c` + filtro → `{ a: { b: { c: filtro } } }` (relação para um registro). */
+const aninhar = (caminho, filtro) => caminho.split('.').reduceRight((x, parte, i, todas) => ({ [parte]: i === todas.length - 1 ? x : { is: x } }), filtro);
+
+/**
+ * O que da condição o banco já pode cortar: regras de número e data com constante ou "hoje", e de opção e sim/não com
+ * constante, ligadas por "e". O resto (texto, "ou", "nao", comparação entre campos) fica para o motor.
+ */
+const cortesDoBanco = (condicao, campos, hoje) => {
+  if (!condicao) return [];
+  if (Array.isArray(condicao.e)) return condicao.e.flatMap((c) => cortesDoBanco(c, campos, hoje));
+  const campo = typeof condicao.campo === 'string' ? campos.get(condicao.campo) : null;
+  if (!campo?.caminho) return [];
+  const { valor } = condicao;
+  if (campo.tipo === 'booleano') return condicao.op === 'igual' && typeof valor === 'boolean' ? [aninhar(campo.caminho, { equals: valor })] : [];
+  if (campo.tipo === 'opcao' && !campo.converte) {
+    const lista = condicao.op === 'igual' ? [valor] : condicao.op === 'em' ? valor : null;
+    // O motor não diferencia maiúscula: o banco também não, senão cortaria a mais.
+    return Array.isArray(lista) && lista.every((v) => typeof v === 'string') ? [aninhar(campo.caminho, { in: lista, mode: 'insensitive' })] : [];
+  }
+  if (!(campo.tipo === 'data' || ehNumerico(campo.tipo))) return [];
+  const constante = (v) => {
+    if (v && typeof v === 'object') return v.hoje === true && hoje ? somarDias(hoje, v.dias ?? 0) : null;
+    return typeof v === 'string' || Number.isInteger(v) ? String(v) : null;
+  };
+  // A coluna de data pode guardar hora: compara por dia inteiro.
+  const regra = (op, v) => {
+    if (campo.tipo !== 'data') return { [PELO_BANCO[op]]: campo.tipo === 'inteiro' ? Number(v) : v };
+    const dia = meiaNoite(v);
+    const seguinte = meiaNoite(somarDias(v, 1));
+    return { igual: { gte: dia, lt: seguinte }, maior: { gte: seguinte }, menor: { lt: dia }, maior_igual: { gte: dia }, menor_igual: { lt: seguinte } }[op];
+  };
+  if (condicao.op === 'entre' && Array.isArray(valor)) return ['maior_igual', 'menor_igual'].flatMap((op, i) => cortesDoBanco({ campo: condicao.campo, op, valor: valor[i] }, campos, hoje));
+  const v = Object.hasOwn(PELO_BANCO, condicao.op) ? constante(valor) : null;
+  // Inteiro com casas ou fora da faixa segura: o motor decide sozinho.
+  if (v === null || (campo.tipo === 'inteiro' && !(/^-?\d{1,9}(\.0+)?$/.test(v)))) return [];
+  return [aninhar(campo.caminho, regra(condicao.op, v))];
+};
+
+/**
+ * Lê as linhas de uma fonte.
+ * @param {Fonte} fonte
+ * @param {{
+ *   tx: any, clienteId: string, empresaId: string, campos: Iterable<string>, periodo?: { de: string|null, ate: string }|null,
+ *   recorte?: Record<string, string>, condicao?: any, hoje?: string, limite?: number,
+ * }} pedido  `periodo.de` nulo = desde o começo
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = LIMITE_LINHAS }) => {
+  if (!clienteId || !empresaId) throw new ErroPlataforma('ESCOPO_AUSENTE', 'leitura sem cliente ou fazenda');
+  const todos = new Map(fonte.campos.map((c) => [c.id, c]));
+  const exigir = (id) => {
+    const c = todos.get(id);
+    if (!c) throw new ErroPlataforma('CAMPO_DESCONHECIDO', `campo desconhecido em ${fonte.id}: ${id}`);
+    return c;
+  };
+  if (periodo && !fonte.data) throw new ErroPlataforma('PERIODO_INVALIDO', `${fonte.id} não tem período`);
+  for (const id of Object.keys(recorte)) if (!exigir(id).cadastro) throw new ErroPlataforma('CAMPO_DESCONHECIDO', `${fonte.id} não recorta por ${id}`);
+
+  // O que ler: o pedido, mais o que as contas, as unidades, as buscas e a condição usam.
+  const ler = new Set();
+  const incluir = (id) => {
+    if (ler.has(id)) return;
+    const c = exigir(id);
+    ler.add(id);
+    if (c.unidade_de) incluir(c.unidade_de);
+    if (c.busca) incluir(c.busca.por);
+    if (c.conta) citadosPor(c.conta).forEach(incluir);
+  };
+  for (const id of [...campos, ...citadosPor(condicao), ...Object.keys(recorte), ...(fonte.data ? [fonte.data] : [])]) incluir(id);
+  const lidos = [...ler].map(exigir);
+  const doMotor = camposDoMotor(fonte.campos);
+  // Conta inteira, sem arredondar linha a linha: `casas` é de quem mostra, e o total bate com o da tela oficial.
+  const contas = lidos.filter((c) => c.conta).map((c) => ({ id: c.id, calcular: compilarFormula(c.conta, { campos: doMotor }, { hoje }) }));
+  const serve = condicao ? compilarCondicao(condicao, { campos: doMotor }, { hoje }) : () => true;
+
+  /** @type {Array<Record<string, any>>} */
+  const linhas = [];
+  let vistas = 0;
+  const receber = (linha) => {
+    vistas += 1;
+    if (vistas > limite) throw new ErroPlataforma('CONSULTA_GRANDE_DEMAIS', `mais de ${limite} registros em "${fonte.nome}"; use um período menor`);
+    for (const c of contas) linha[c.id] = c.calcular(linha).valor;
+    if (serve(linha)) linhas.push(linha);
+  };
+
+  if (fonte.ler) {
+    const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, limite: limite + 1 });
+    for (const r of brutas) receber(Object.fromEntries(lidos.filter((c) => !c.conta).map((c) => [c.id, valorDoBanco(c, r[c.id])])));
+    return linhas;
+  }
+
+  const select = { id: true };
+  const pedirColuna = (caminho) => {
+    const partes = caminho.split('.');
+    let nivel = /** @type {any} */ (select);
+    for (const p of partes.slice(0, -1)) nivel = (nivel[p] ??= { select: {} }).select;
+    nivel[partes[partes.length - 1]] = true;
+  };
+  const deColuna = lidos.filter((c) => c.caminho).map((c) => ({ campo: c, partes: /** @type {string} */ (c.caminho).split('.') }));
+  deColuna.forEach(({ campo }) => { pedirColuna(campo.caminho); if (campo.senao) pedirColuna(campo.senao); });
+  const naLinha = (r, partes) => partes.reduce((o, p) => o?.[p], r);
+  const deBusca = lidos.filter((c) => c.busca).map((c) => ({ campo: c, ...(/** @type {NonNullable<CampoDaFonte['busca']>} */ (c.busca)), achados: new Map() }));
+
+  const colunaDoPeriodo = fonte.data ? /** @type {string} */ (exigir(fonte.data).caminho) : '';
+  const where = {
+    AND: [
+      { cliente_id: clienteId, empresa_id: empresaId },
+      ...(fonte.filtro_base ? [structuredClone(fonte.filtro_base)] : []),
+      ...(periodo ? [aninhar(colunaDoPeriodo, { ...(periodo.de ? { gte: meiaNoite(periodo.de) } : {}), lt: meiaNoite(somarDias(periodo.ate, 1)) })] : []),
+      ...Object.entries(recorte).map(([id, v]) => ({ [/** @type {string} */ (exigir(id).caminho)]: v })),
+      ...cortesDoBanco(condicao, todos, hoje),
+    ],
+  };
+  const tabela = (modelo) => tx[`${modelo[0].toLowerCase()}${modelo.slice(1)}`];
+
+  for (let depois = null; ;) {
+    const pagina = await tabela(fonte.modelo).findMany({ where, select, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}) });
+    const prontas = pagina.map((r) => Object.fromEntries(deColuna.map(({ campo, partes }) => [campo.id, valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])));
+    for (const b of deBusca) {
+      const faltam = [...new Set(prontas.map((l) => l[b.por]).filter((id) => id && !b.achados.has(id)))];
+      if (faltam.length) {
+        const achados = await tabela(b.modelo).findMany({ where: { cliente_id: clienteId, id: { in: faltam } }, select: { id: true, [b.caminho]: true } });
+        achados.forEach((a) => b.achados.set(a.id, valorDoBanco(b.campo, a[b.caminho])));
+      }
+      for (const l of prontas) l[b.campo.id] = b.achados.get(l[b.por]) ?? null;
+    }
+    prontas.forEach(receber);
+    if (pagina.length < PAGINA) return linhas;
+    depois = pagina[pagina.length - 1].id;
+  }
+};

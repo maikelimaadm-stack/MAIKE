@@ -719,7 +719,7 @@ export const excluir = async (contexto, id) => {
     await travarProcessoArea(tx, auth.clienteId, id);
     const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
     if (!anterior) throw processoAreaNotFound();
-    if ((await vinculosQuePrendem(tx, auth.clienteId, 'ProcessoArea', anterior)).length) throw processoAreaDeleteBlocked(); // D-PROD-740
+    if ((await vinculosQuePrendem(tx, auth.clienteId, 'ProcessoArea', anterior)).length) throw processoAreaDeleteBlocked(); // D-PROD-770
     await guardarNaLixeira(contexto, tx, { entidade: 'ProcessoArea', id });
     await excluirProcessoAreaPorId(tx, auth.clienteId, id);
     await registrarEvento(

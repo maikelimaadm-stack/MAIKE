@@ -231,7 +231,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarCategoria(auth.clienteId, id, tx);
     if (!anterior) throw categoriaNotFound();
 
-    // D-PROD-740: subcategoria ou produto que usa a categoria (regra única dos vínculos).
+    // D-PROD-770: subcategoria ou produto que usa a categoria (regra única dos vínculos).
     const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Categoria', anterior);
     if (preso?.chave === 'subcategorias') throw categoriaDeleteBlocked();
     if (preso) throw categoriaDeleteBlocked('não é possível excluir categoria usada em produtos; troque a categoria dos produtos ou inative-a', { details: { id, vinculo: 'produtos', quantidade: preso.quantidade } });

@@ -557,7 +557,7 @@ export const excluir = async (contexto, id, consulta) => {
     const anterior = await buscarFormulacao(auth.clienteId, empresaId, id, tx);
     if (!anterior) throw formulacaoNotFound();
 
-    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Formulacao', anterior); // D-PROD-740
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Formulacao', anterior); // D-PROD-770
     if (preso) throw formulacaoEmUso(preso.quantidade);
 
     await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });

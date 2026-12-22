@@ -1,5 +1,5 @@
 /**
- * D-PROD-740 — a regra ÚNICA dos vínculos: o que prende cada cadastro.
+ * D-PROD-770 — a regra ÚNICA dos vínculos: o que prende cada cadastro.
  *
  * É a mesma lista que recusa a exclusão (`vinculosQuePrendem`, dentro da transação que exclui) e que alimenta a janela
  * Vínculos (`GET /vinculos/:entidade/:id`). Vínculo novo entra AQUI e vale nas duas pontas. `vinculosRegra.test.mjs`

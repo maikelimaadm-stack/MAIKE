@@ -55,7 +55,7 @@ export const API_ERROR_CODES = Object.freeze({
   PRODUTO_NAME_CONFLICT: 'PRODUTO_NAME_CONFLICT',
   PRODUTO_DELETE_BLOCKED: 'PRODUTO_DELETE_BLOCKED',
   MARCA_NAME_CONFLICT: 'MARCA_NAME_CONFLICT',
-  // D-PROD-740 — marca ou categoria de produto usada em produtos: o servidor recusa a exclusão.
+  // D-PROD-770 — marca ou categoria de produto usada em produtos: o servidor recusa a exclusão.
   MARCA_DELETE_BLOCKED: 'MARCA_DELETE_BLOCKED',
   CATEGORIA_DELETE_BLOCKED: 'CATEGORIA_DELETE_BLOCKED',
   UNIDADE_MEDIDA_DELETE_BLOCKED: 'UNIDADE_MEDIDA_DELETE_BLOCKED',

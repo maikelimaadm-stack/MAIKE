@@ -355,7 +355,7 @@ export const excluir = async (contexto, id, query = {}) => {
     const antes = await buscar(tx, cli, id);
     if (!antes) throw naoEncontrado();
     exigirVersao(antes, versao);
-    const [preso] = await vinculosQuePrendem(tx, cli, 'TipoPatrimonial', antes); // D-PROD-740
+    const [preso] = await vinculosQuePrendem(tx, cli, 'TipoPatrimonial', antes); // D-PROD-770
     if (preso) throw tipoEmUso(preso.quantidade);
     try {
       await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });

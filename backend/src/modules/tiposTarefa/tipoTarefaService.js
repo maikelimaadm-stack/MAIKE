@@ -249,7 +249,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarTipo(auth.clienteId, id, tx);
     if (!anterior) throw tipoTarefaNotFound();
 
-    const presos = await vinculosQuePrendem(tx, auth.clienteId, 'TipoTarefa', anterior); // D-PROD-740
+    const presos = await vinculosQuePrendem(tx, auth.clienteId, 'TipoTarefa', anterior); // D-PROD-770
     if (presos.length) {
       throw grupoAtividadeDeleteBlocked('não é possível excluir tipo com lançamentos de tarefa vinculados');
     }

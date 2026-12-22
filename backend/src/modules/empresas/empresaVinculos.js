@@ -1,4 +1,4 @@
-/** O que pertence a uma fazenda: recusa a exclusão dela (EMP-01) e alimenta a janela Vínculos (D-PROD-740). */
+/** O que pertence a uma fazenda: recusa a exclusão dela (EMP-01) e alimenta a janela Vínculos (D-PROD-770). */
 
 import { Prisma } from '@prisma/client';
 
