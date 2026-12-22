@@ -2,6 +2,7 @@
 import { automacoesDoStudio as porta } from '@/apis/mak-automacoes';
 import { linhasDasAutomacoes } from '@/domain/makAutomacoes/lista';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
+import { publicarParaTodos } from './publicarDefinicao';
 
 /** @typedef {{ definicao: any, publicacao: { ok: boolean, igual: boolean, problemas: any[], mudancas: any[] }, versoes: any[] }} AutomacaoAberta */
 
@@ -29,19 +30,9 @@ export const guardarAutomacao = async ({ operacao, empresaId, id, versao, docume
   return (await (id ? porta.trocar({ ...comum, id, versao: /** @type {number} */ (versao) }) : porta.criar(comum))).definicao;
 };
 
-/**
- * Publica o que está guardado e deixa ligada ou desligada nesta fazenda. Cada passo que já foi feito não se repete: tentar
- * de novo depois de uma queda continua de onde parou.
- * @param {{ id: string, empresaId: string, ligar: boolean }} p @returns {Promise<any>} o andamento na fazenda
- */
+/** Publica o que está guardado e deixa ligada ou desligada nesta fazenda. @param {{ id: string, empresaId: string, ligar: boolean }} p @returns {Promise<any>} o andamento na fazenda */
 export const publicarAutomacao = async ({ id, empresaId, ligar }) => {
-  const operacao = novoIdDoAparelho();
-  const { definicao: aberta, publicacao } = await porta.abrir(id);
-  let d = aberta;
-  const passo = (/** @type {'teste'|'todos'} */ para) => porta.publicar({ operation_id: `${operacao}.${para}`, empresa_id: empresaId, id, versao: d.versao, para });
-  if (d.versao_teste === null || !publicacao.igual) d = (await passo('teste')).definicao;
-  if (d.versao_real !== d.versao_teste) d = (await passo('todos')).definicao;
-  else if (d.situacao !== 'publicado') d = (await porta.mudarSituacao({ operation_id: `${operacao}.volta`, empresa_id: empresaId, id, versao: d.versao, situacao: 'publicado' })).definicao;
+  await publicarParaTodos(porta, { id, empresaId });
   return ligarAutomacao({ id, empresaId, ativo: ligar });
 };
 /** @param {{ id: string, empresaId: string, ativo: boolean }} p */

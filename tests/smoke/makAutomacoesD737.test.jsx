@@ -126,7 +126,7 @@ describe('montar', () => {
     expect(screen.queryByTestId('automacao-janela-publicar')).toBeNull();
     await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saldo do estoque por lote');
     await digitar(screen.getByTestId('automacao-nome'), 'Saldo alto');
-    await clicar(screen.getByTestId('automacao-mais-condicao'));
+    await clicar(screen.getByTestId('automacao-condicao-mais'));
     await escolherOpcao(screen.getByRole('combobox', { name: /Campo/ }), 'Saldo');
     await escolherOpcao(screen.getByRole('combobox', { name: /Comparação/ }), 'maior que');
     await digitar(within(screen.getByTestId('automacao-condicao')).getByRole('textbox'), '10,5');

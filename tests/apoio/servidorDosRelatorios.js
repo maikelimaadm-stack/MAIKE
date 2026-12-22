@@ -1,0 +1,121 @@
+/**
+ * O servidor dos relatórios para os testes da tela (D-PROD-738): as definições pelo serviço REAL, a conferência e a conta do
+ * relatório REAIS; os guardados, as linhas da fazenda e os indicadores são inventados. O caminho contra o banco está em
+ * `plataformaRelatorios.test.mjs`.
+ */
+import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
+import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
+import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
+import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
+import EXISTE from './montadorDasAutomacoes.js';
+
+const HTTP = { invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: [403, 'ACAO_NAO_PERMITIDA'], nao_encontrado: [404, 'PLATAFORMA_NAO_ENCONTRADO'], conflito: [409, 'PLATAFORMA_CONFLITO'] };
+const EU = /** @type {any} */ ({ clienteId: 'cli-1', usuario: { id: 'u1', rotulo: 'Dono' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true, acoesDoModulo: () => [], gruposDoModulo: () => null });
+
+/** Abastecimentos: [máquina, litros, custo, custo no período anterior]. */
+const MAQUINAS = [['TRATOR TP-02', '1240', '7564', '6750'], ['CAMINHÃO 01', '980', '5978', '6405'], ['PÁ CARREGADEIRA', '760', '4636', '4270'], ['TRATOR TP-05', '540', '3294', '3660'], ['CAMINHONETE', '310', '1891', '1830']];
+const abastecimentos = (/** @type {number} */ custo) => MAQUINAS.map((m, i) => ({ data: `2026-11-${String(i + 2).padStart(2, '0')}`, bem: m[0], tipo_bem: 'MAQUINA', combustivel: 'DIESEL S10', quantidade: m[1], unidade: 'L', custo: m[custo] }));
+const titulos = () => [['CASA AGROPECUÁRIA', '12400.5'], ['POSTO SANTA RITA', '7850'], ['ENERGIA RURAL', '2310.4'], ['OFICINA CENTRAL', '1980']].map(([parceiro, saldo], i) => ({ vencimento: `2026-11-${17 + i}`, parceiro, descricao: `PARCELA ${i + 1}`, direcao: 'PAGAR', situacao: 'ABERTO', saldo, valor: saldo }));
+const LINHAS = /** @type {Record<string, { agora: () => any[], antes?: () => any[] }>} */ ({ 'patrimonio.abastecimentos': { agora: () => abastecimentos(2), antes: () => abastecimentos(3) }, 'financeiro.titulos': { agora: titulos } });
+const PERIODO = { de: '2026-11-01', ate: '2026-11-16' };
+const ANTERIOR = { de: '2026-10-01', ate: '2026-10-16' };
+/** [id, valor, antes, variação, moeda, unidade, casas]. */
+const VALORES = /** @type {Record<string, any[]>} */ ({
+  'patrimonio.custo_combustivel': ['23363', '22915', '2', 'BRL', null, 2], 'patrimonio.litros_por_hora': ['9.4', '9.8', '-4.1', null, 'L/h', 2], 'patrimonio.km_por_litro': ['3.6', '3.5', '2.9', null, 'km/L', 2], 'patrimonio.disponibilidade': ['93.5', '91', '2.7', null, '%', 1],
+  'financeiro.pago': ['148200', '156000', '-5', 'BRL', null, 2], 'financeiro.recebido': ['212500', '200000', '6.3', 'BRL', null, 2], 'rebanho.mortalidade': ['0.4', '0.5', '-20', null, '%', 1], 'rebanho.nascimentos': ['38', '31', '22.6', null, 'cab', 0],
+  'rebanho.ua': ['1096.4', null, null, null, 'UA', 2], 'rebanho.peso_medio': ['384.2', null, null, null, 'kg', 1], 'pastos.ua_por_hectare': ['1.9', null, null, null, 'UA/ha', 2], 'pastos.ua_por_hectare_total': ['1.4', null, null, null, 'UA/ha', 2],
+  'rebanho.mortes': ['5', '6', '-16.7', null, 'cab', 0], 'rebanho.media': ['1271', '1240', '2.5', null, 'cab', 1], 'rebanho.matrizes_media': ['412', '405', '1.7', null, 'cab', 1], 'rebanho.natalidade': ['9.2', '7.7', '19.5', null, null, 2],
+  'estoque.vencidos': ['2', null, null, null, null, 0], 'cadastros.abaixo_do_minimo': ['4', null, null, null, null, 0], 'tarefas.vencidas': ['3', null, null, null, null, 0], 'atividades.area_trabalhada': ['186.5', '142', '31.3', null, 'ha', 2],
+  'financeiro.a_pagar': ['48120.9', null, null, 'BRL', null, 2], 'financeiro.a_pagar_vencido': ['3040', null, null, 'BRL', null, 2], 'financeiro.a_pagar_no_periodo': ['24540.9', '31200', '-21.3', 'BRL', null, 2],
+  'financeiro.a_receber': ['96300', null, null, 'BRL', null, 2], 'financeiro.a_receber_vencido': ['0', null, null, 'BRL', null, 2], 'financeiro.a_receber_no_periodo': ['58000', '61500', '-5.7', 'BRL', null, 2], 'patrimonio.horas_paradas': ['14.5', '22', '-34.1', null, 'h', 1],
+  'rebanho.cabecas': ['1284', null, null, null, 'cab', 0], 'estoque.valor': ['386910', null, null, 'BRL', null, 2],
+});
+
+/** @param {{ agora?: string, pode?: any, descricoes?: Record<string, string> }} [o] */
+export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z', pode = { ver: true, montar: true, publicar: true } } = {}) => {
+  const armazem = criarArmazemEmMemoria();
+  const existe = /** @type {any} */ (EXISTE);
+  let n = 0;
+  const defs = criarServicoDeDefinicoes(/** @type {any} */ ({
+    catalogo: CATALOGO_DO_MAIKE, ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_RELATORIO]), agora: () => agora, novoId: () => `rel_${(n += 1)}`,
+    transacao: (/** @type {any} */ _q, /** @type {any} */ fazer) => armazem.transacao(EU, (/** @type {any} */ a, /** @type {any} */ acesso) => fazer({ ...a, contexto: async () => ({ existe }) }, acesso)),
+  }));
+  /** @type {Map<string, any>} */ const meus = new Map();
+  /** @type {string[]} */ const gravacoes = [];
+  /** @type {any[]} */ const pedidos = [];
+  const cartao = (/** @type {any} */ d) => { const r = conferirRelatorio(d, { existe }); return { nome: d.nome, descricao: d.descricao, fonte: d.fonte, periodo: d.periodo, comparar: d.comparar, abre: r.ok, motivo: r.ok ? null : r.problemas[0].mensagem, escondidas: 0 }; };
+  const recusar = (/** @type {string} */ m) => { throw new RecusaDoStudio('relatorio_invalido', m, {}, 'invalido'); };
+  const indicador = (/** @type {string} */ id, /** @type {string|null} */ comparar) => {
+    const [valor = null, antes = null, variacao = null, moeda = null, unidade = null, casas = 0] = VALORES[id] ?? [];
+    const comPeriodo = existe.indicadores[id]?.com_periodo !== false;
+    return { id, nome: existe.indicadores[id]?.nome ?? id, situacao: valor === null ? 'SEM_VALOR' : 'OK', valor, casas, unidade, moeda, periodo: comPeriodo ? PERIODO : null, comparacao: comparar && comPeriodo ? { periodo: ANTERIOR, valor: antes, variacao_percentual: variacao } : null, avisos: [] };
+  };
+  const gerar = (/** @type {any} */ { documento, ajustes = {}, pagina = 1, por_pagina = 100 }) => {
+    pedidos.push({ documento, ajustes, pagina, por_pagina });
+    const doc = { ...documento, ...('periodo' in ajustes ? { periodo: ajustes.periodo } : {}), ...('comparar' in ajustes ? { comparar: ajustes.comparar } : {}) };
+    const r = conferirRelatorio(doc, { existe });
+    if (!r.ok) recusar(r.problemas[0].mensagem);
+    const de = LINHAS[doc.fonte];
+    const linhas = de?.agora() ?? [];
+    const pronto = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
+    return {
+      id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas: 0, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? PERIODO : null, comparacao: doc.comparar ? ANTERIOR : null,
+      indicadores: doc.indicadores.map((/** @type {string} */ id) => indicador(id, doc.comparar)), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
+    };
+  };
+  const listar = async () => {
+    const montados = [];
+    for (const d of await defs.listar(EU)) if (d.situacao !== 'arquivado') montados.push({ id: d.id, situacao: d.situacao, versao: d.versao, versao_teste: d.versao_teste, versao_real: d.versao_real, alterado_em: agora, ...cartao((await defs.abrir(EU, d.id)).definicao.rascunho) });
+    return { publicados: montados.filter((d) => d.situacao === 'publicado' && d.versao_real !== null).map((d) => ({ ...d, ambiente: 'real', versao: d.versao_real })), meus: [...meus.values()].map((m) => ({ id: m.id, alterado_em: agora, ...cartao(m.documento) })), montados };
+  };
+  const guardar = async (/** @type {string|null} */ id, /** @type {any} */ documento) => {
+    if ([...meus.values()].some((m) => m.id !== id && m.documento.nome === documento.nome)) throw new RecusaDoStudio('nome_repetido', `você já tem um relatório chamado "${documento.nome}"`, {}, 'conflito');
+    const qual = id ?? `meu_${(n += 1)}`;
+    meus.set(qual, { id: qual, documento });
+    return { id: qual, nome: documento.nome, documento };
+  };
+  const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.` });
+
+  /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
+  const rotas = [
+    ['GET', /^\/plataforma\/relatorios$/, listar],
+    ['GET', /^\/plataforma\/relatorios\/montador$/, async () => ({ existe: { fontes: existe.fontes, indicadores: existe.indicadores }, pode })],
+    ['POST', /^\/plataforma\/relatorios\/gerar$/, async (_id, c) => gerar(c)],
+    ['GET', /^\/plataforma\/relatorios\/meus\/([^/]+)$/, async (id) => meus.get(id)],
+    ['POST', /^\/plataforma\/relatorios\/meus$/, (_id, c) => guardar(null, c.documento)],
+    ['PUT', /^\/plataforma\/relatorios\/meus\/([^/]+)$/, (id, c) => guardar(id, c.documento)],
+    ['DELETE', /^\/plataforma\/relatorios\/meus\/([^/]+)$/, async (id) => { meus.delete(id); return null; }],
+    ['GET', /^\/plataforma\/indicadores$/, async () => ({ indicadores: Object.keys(existe.indicadores).map((id) => ({ id, ...definicaoDe(id) })) })],
+    ['GET', /^\/plataforma\/indicadores\/valores$/, async (_id, _c, q) => ({ indicadores: String(q.get('ids')).split(',').map((id) => indicador(id, q.get('comparar'))) })],
+    ['GET', /^\/studio\/definicoes\/(rel_[^/]+)$/, (id) => defs.abrir(EU, id)],
+    ['POST', /^\/studio\/definicoes$/, (_id, c) => defs.criar(EU, c)],
+    ['PUT', /^\/studio\/definicoes\/(rel_[^/]+)\/rascunho$/, (id, c) => defs.trocarRascunho(EU, { ...c, id })],
+    ['POST', /^\/studio\/definicoes\/(rel_[^/]+)\/publicar$/, (id, c) => defs.publicar(EU, { ...c, id })],
+    ['PUT', /^\/studio\/definicoes\/(rel_[^/]+)\/situacao$/, (id, c) => defs.mudarSituacao(EU, { ...c, id })],
+  ];
+  /** @param {{ method: string, path: string, body?: any, query?: any, url?: string }} req `path` sem `/api/native` @returns {Promise<{ status: number, body: any }|null>} */
+  const responder = async ({ method, path, body, query }) => {
+    if (method === 'POST' && path === '/studio/definicoes' && body?.documento?.tipo !== 'relatorio') return null;
+    for (const [metodo, caminho, fazer] of rotas) {
+      const m = metodo === method ? caminho.exec(path) : null;
+      if (!m) continue;
+      if (method !== 'GET' && !path.endsWith('/gerar')) gravacoes.push(`${method} ${path}`);
+      try { const r = await fazer(m[1], body, new URLSearchParams(query ?? {})); return r === null ? { status: 204, body: null } : { status: 200, body: JSON.parse(JSON.stringify(r)) }; } catch (e) {
+        const recusa = e instanceof RecusaDoStudio ? e : e instanceof ErroPlataforma ? { especie: 'invalido', message: e.message, codigo: e.codigo, detalhes: {} } : null;
+        if (!recusa) throw e;
+        const [status, code] = HTTP[/** @type {keyof typeof HTTP} */ (recusa.especie)];
+        return { status: Number(status), body: { code, message: recusa.message, details: { ...recusa.detalhes, motivo: recusa.codigo }, request_id: 'req_teste' } };
+      }
+    }
+    return null;
+  };
+  /** @param {any} documento @param {'rascunho'|'todos'|'so_eu'} [onde] @returns {Promise<string>} a chave na tela */
+  const semear = async (documento, onde = 'rascunho') => {
+    if (onde === 'so_eu') return `g:${(await guardar(null, documento)).id}`;
+    const { definicao: { id } } = /** @type {any} */ (await defs.criar(EU, { operation_id: `semente-${(n += 1)}`, documento }));
+    for (const para of onde === 'todos' ? ['teste', 'todos'] : []) await defs.publicar(EU, /** @type {any} */ ({ operation_id: `semente-${(n += 1)}`, id, versao: (await defs.abrir(EU, id)).definicao.versao, para }));
+    return `d:${id}`;
+  };
+  return { responder, semear, gravacoes, pedidos, meus, defs, EU, existe };
+};

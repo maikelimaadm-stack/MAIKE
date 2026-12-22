@@ -204,7 +204,7 @@ const escrito = (tipo, v) => {
   if (tipo === 'data') return diaNaTela(v) || v;
   return tipo === 'decimal' || tipo === 'inteiro' ? decimalNoCampo(v) : v;
 };
-const comValoresEscritos = (/** @type {any} */ no, /** @type {readonly CampoVisto[]} */ campos) => {
+export const comValoresEscritos = (/** @type {any} */ no, /** @type {readonly CampoVisto[]} */ campos) => {
   if (!no || typeof no !== 'object') return no;
   for (const g of ['e', 'ou']) if (Array.isArray(no[g])) return { [g]: no[g].map((/** @type {any} */ x) => comValoresEscritos(x, campos)) };
   if (no.nao) return { nao: comValoresEscritos(no.nao, campos) };

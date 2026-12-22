@@ -17067,6 +17067,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 3. **Baixar um arquivo passa pela porta única do aplicativo.** `nativeRequest` ganha `arquivo`: a resposta volta em bytes, e a recusa continua lida como nas outras rotas.
 4. **Guardar só para si e publicar para todos continuam caminhos separados**: o primeiro é `RelatorioSalvo`, o segundo é uma definição com versões. Publicar um guardado cria a definição e não apaga o guardado.
 
+**Parte 2, as telas** (merge só depois do ok do proprietário nas fotos).
+
+5. **Uma parte só, "Relatórios", com Relatórios | Indicadores dentro.** Aberto, o relatório tem Ver, Montar e Versões; o rascunho tem Ver e Montar.
+6. **A mesma mesa das automações.** Condições, versões, publicar e a parte aberta no endereço são peças comuns (`src/components/makStudio/`), usadas pelas duas telas.
+7. **O relatório novo abre com colunas que dizem algo.** Códigos internos nunca são oferecidos; origem, documento, número e parecidos existem para incluir, mas não abrem o relatório.
+8. **Quem decide a cor da variação é o sentido do indicador**: gasto que sobe fica vermelho, área trabalhada que sobe fica verde; sem sentido definido, fica neutro.
+9. **No iPhone e no celular**, etapas em listas agrupadas e linhas em cartões de duas alturas; no computador, a tabela de sempre.
+10. **O limite do total de JavaScript sobe de 2.700 para 2.840 KB** (medido: 2.708, com a folga de 5% de sempre). As telas são baixadas só quando alguém abre a parte; o que entra antes da primeira tela não mudou (375 de 383).
+
 Sem migração.
 
 <!-- Próxima decisão: D-PROD-657 -->
