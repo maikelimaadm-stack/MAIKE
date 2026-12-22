@@ -5,7 +5,7 @@ import {
   excluirMarcas,
   listarMarcasPagina,
 } from "@/services/marcaService";
-import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { API_ERROR_CODES, ApiError, getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   notifyError,
@@ -125,9 +125,11 @@ export default function Marcas() {
       if (falhas.length) {
         notifyError(
           t("common.atencao", "Atenção"),
-          falhas.length === 1
-            ? t("inventory.n1MarcaNaoPodeSerExcluida", "1 marca não pôde ser excluída.")
-            : t("inventory.marcasNaoPuderamSerExcluidas", "{{nFalhas}} marcas não puderam ser excluídas.", { nFalhas: falhas.length }),
+          falhas.every((f) => f.code === API_ERROR_CODES.MARCA_DELETE_BLOCKED)
+            ? getApiErrorMessage(new ApiError(API_ERROR_CODES.MARCA_DELETE_BLOCKED))
+            : falhas.length === 1
+              ? t("inventory.n1MarcaNaoPodeSerExcluida", "1 marca não pôde ser excluída.")
+              : t("inventory.marcasNaoPuderamSerExcluidas", "{{nFalhas}} marcas não puderam ser excluídas.", { nFalhas: falhas.length }),
         );
       }
     },

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Gate: a fronteira do módulo único (D-PROD-730). Fórmulas, automações, relatórios e Studio têm de rodar fora do MAIKE
+ * Gate: a fronteira do módulo único (D-PROD-734). Fórmulas, automações, relatórios e Studio têm de rodar fora do MAIKE
  * trocando só a porta. Por isso:
  *  - `compartilhado/` não importa nada de fora dela, nem pacote;
  *  - em `backend/src/plataforma/`, só `porta/` importa o resto do servidor ou um pacote; o resto recebe a porta por

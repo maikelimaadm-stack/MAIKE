@@ -1,5 +1,5 @@
 /**
- * Quanto o rebanho da fazenda mudou em cada dia, por categoria (D-PROD-730). SOMENTE LEITURA do livro: a soma sai pronta
+ * Quanto o rebanho da fazenda mudou em cada dia, por categoria (D-PROD-734). SOMENTE LEITURA do livro: a soma sai pronta
  * do banco e a transferência entre pastos se anula no próprio dia.
  */
 import { Prisma } from '@prisma/client';

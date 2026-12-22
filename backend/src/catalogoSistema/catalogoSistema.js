@@ -22,6 +22,10 @@ import { MODULO_FINANCEIRO } from './modulos/financeiro.js';
 import { MODULO_REBANHO } from './modulos/rebanho.js';
 import { MODULO_AUTOMACOES } from './modulos/automacoes.js';
 import { MODULO_CADASTROS } from './modulos/cadastros.js';
+import { MODULO_ATIVIDADES } from './modulos/atividades.js';
+import { MODULO_MAQUINAS } from './modulos/maquinas.js';
+import { MODULO_MANUTENCAO } from './modulos/manutencao.js';
+import { MODULO_BEBEDOUROS } from './modulos/bebedouros.js';
 import { MODULO_STUDIO } from './modulos/studio.js';
 import { studioLigado } from '../plataforma/porta/studioLigado.js';
 
@@ -80,6 +84,7 @@ export const montarCatalogo = (modulos) => {
 /** Os módulos declarados. Para entrar no catálogo, um módulo novo é acrescentado aqui (e ganha os testes de contrato). */
 export const MODULOS_DECLARADOS = Object.freeze([
   MODULO_ESTOQUE, MODULO_ABASTECIMENTO, MODULO_FINANCEIRO, MODULO_REBANHO, MODULO_AUTOMACOES, MODULO_CADASTROS,
+  MODULO_ATIVIDADES, MODULO_MAQUINAS, MODULO_MANUTENCAO, MODULO_BEBEDOUROS,
   // D-PROD-740: desligado no servidor, o Studio não existe para o assistente.
   ...(studioLigado() ? [MODULO_STUDIO] : []),
 ]);

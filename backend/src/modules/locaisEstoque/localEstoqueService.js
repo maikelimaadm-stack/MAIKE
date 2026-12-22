@@ -15,7 +15,6 @@ import {
   inserirLocal,
   atualizarLocalPorId,
   excluirLocalPorId,
-  motivoBloqueioExclusaoLocal,
 } from './localEstoqueRepository.js';
 import {
   decodificarCursor,
@@ -24,6 +23,7 @@ import {
 } from '../../shared/pagination/keysetCursor.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const ENTIDADE_SEQUENCIA = 'LocalEstoque';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -194,6 +194,14 @@ export const atualizar = async (contexto, id, entrada) => {
   });
 };
 
+/** grupo da regra de vínculos → `details.motivo` da recusa (nomes do contrato) */
+const LOCAL_PRESO_POR = Object.freeze(/** @type {Record<string, string>} */ ({
+  produtos: 'produtos_vinculados',
+  movimentacoes_estoque: 'movimentacoes_vinculadas',
+  saldo_estoque: 'saldo_em_estoque',
+  lancamentos_financeiros: 'lancamentos_financeiros_vinculados',
+}));
+
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -203,10 +211,8 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarLocal(auth.clienteId, id, tx);
     if (!anterior) throw localEstoqueNotFound();
 
-    const motivo = await motivoBloqueioExclusaoLocal(tx, auth.clienteId, id, anterior.nome);
-    if (motivo) {
-      throw localEstoqueDeleteBlocked(motivo, { details: { id } });
-    }
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'LocalEstoque', anterior); // D-PROD-770
+    if (preso) throw localEstoqueDeleteBlocked(LOCAL_PRESO_POR[preso.chave] ?? preso.chave, { details: { id } });
 
     // D-PROD-578: o ponto de reposição dos produtos neste depósito é do cadastro: sai junto.
     await guardarNaLixeira(contexto, tx, { entidade: 'LocalEstoque', id });

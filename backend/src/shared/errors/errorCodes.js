@@ -272,6 +272,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   LIXEIRA_RESTAURE_ANTES: { http: 409, meaning: 'o registro usa outro que também está na lixeira (details.item_id): restaure aquele antes; nada foi gravado' },
   LIXEIRA_NOME_EM_USO: { http: 409, meaning: 'outro registro já usa o mesmo nome, número ou código; nada foi gravado' },
   LIXEIRA_SEM_VOLTA: { http: 409, meaning: 'este registro não pode voltar (a mensagem diz o porquê); nada foi gravado' },
+  VINCULOS_REGISTRO_NOT_FOUND: { http: 404, meaning: 'id não identifica registro deste tipo neste tenant (janela Vínculos)' },
+  MARCA_DELETE_BLOCKED: { http: 409, meaning: 'marca usada em produtos da fazenda (details.vinculo, details.quantidade): troque a marca deles ou inative; nada foi apagado' },
   MARCA_NOT_FOUND: { http: 404, meaning: 'id não identifica marca deste tenant' },
   MARCA_NAME_CONFLICT: {
     http: 409,
@@ -291,7 +293,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // D-PROD-200 — também a FK da Atividade (unidade de produção herdada do tipo).
   UNIDADE_MEDIDA_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'unidade de medida usada como unidade de produção padrão de um tipo de atividade, como unidade de produção de uma atividade ou como unidade de um serviço (details.vinculo: tipo_atividade | atividade | servico); inative em vez de excluir; nada foi apagado',
+    meaning: 'unidade de medida usada em produtos, movimentações de estoque ou manejos técnicos (details.vinculo, details.quantidade; D-PROD-770); inative em vez de excluir; nada foi apagado',
   },
   GRUPO_ATIVIDADE_NOT_FOUND: {
     http: 404,
@@ -528,7 +530,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // D-PROD-216 — a Área aponta para a cultura (FK RESTRICT).
   CULTURA_EM_USO: {
     http: 409,
-    meaning: 'a cultura está ligada a áreas desta fazenda e não pode ser excluída (details.areas: quantas)',
+    meaning: 'a cultura está ligada a áreas desta fazenda (details.areas: quantas) ou tem medição de forragem (details.medicoes) e não pode ser excluída',
   },
   // D-PROD-207 — cadastro de Serviço da fazenda (Fatia 4 do Lançamento de Atividades).
   // D-PROD-208: o código 404 do cadastro de Funcionário saiu com ele (o funcionário é papel do parceiro).
@@ -641,7 +643,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   CATEGORIA_PAI_NOT_FOUND: { http: 404, meaning: 'categoria pai não pertence a este tenant' },
   CATEGORIA_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'categoria de produto com subcategorias, ou categoria de manejo com animais ou formulação (details.grupos/entradas/formulacoes); não pode ser excluída',
+    meaning: 'categoria de produto com subcategorias ou usada em produtos (D-PROD-770: details.vinculo, details.quantidade), ou categoria de manejo com animais ou formulação (details.grupos/entradas/formulacoes); não pode ser excluída',
   },
   LOCAL_ESTOQUE_NOT_FOUND: {
     http: 404,
@@ -971,7 +973,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   // MAIKE-ID-GLOBAL — leitura do número do lançamento (por número ou por entidade + id).
   REGISTRO_GLOBAL_NOT_FOUND: { http: 404, meaning: 'número ou lançamento sem ID Global neste tenant' },
-  // D-PROD-730 — plataforma (indicadores, automações, relatórios, importador e Studio): o motivo vai em details.motivo.
+  // D-PROD-734 — plataforma (indicadores, automações, relatórios, importador e Studio): o motivo vai em details.motivo.
   PLATAFORMA_NAO_ENCONTRADO: { http: 404, meaning: 'definição, versão ou registro da plataforma não existe para esta pessoa' },
   PLATAFORMA_CONFLITO: { http: 409, meaning: 'a definição ou o registro da plataforma mudou, ou a situação não permite a ação (details.motivo); nada foi gravado' },
   INTERNAL_ERROR: { http: 500, meaning: 'erro não previsto' },

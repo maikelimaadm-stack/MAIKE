@@ -167,19 +167,6 @@ export const travarFormulacao = async (tx, clienteId, empresaId, id) => {
 };
 
 /**
- * Quantos lançamentos de suplementação (documento JSON `SuplementacaoEvento.dados`)
- * da MESMA fazenda citam a formulação em `dados->>'formulacao_id'`.
- * @param {import('@prisma/client').Prisma.TransactionClient | import('@prisma/client').PrismaClient} cliente
- * @param {string} clienteId @param {string} empresaId @param {string} id
- */
-export const contarLancamentosDaFormulacao = async (cliente, clienteId, empresaId, id) => {
-  const [linha] = /** @type {Array<{ n: bigint | number }>} */ (
-    await cliente.$queryRaw`SELECT count(*) AS n FROM "SuplementacaoEvento" WHERE cliente_id = ${clienteId} AND empresa_id = ${empresaId} AND dados->>'formulacao_id' = ${id}`
-  );
-  return Number(linha?.n ?? 0);
-};
-
-/**
  * Exclusão física; ingredientes e regras saem junto (FK ON DELETE CASCADE).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId @param {string} id

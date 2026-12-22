@@ -21,6 +21,16 @@ for (const { nome, rota, texto } of TELAS) {
   });
 }
 
+// D-PROD-728: no monitor largo o Início muda para quatro colunas e ocupa a tela toda.
+test('início no monitor', async ({ page }) => {
+  test.skip(!test.info().project.name.startsWith('computador'), 'só no computador');
+  await page.setViewportSize({ width: 1920, height: 950 });
+  await page.goto('/inicio');
+  await esperarTela(page, page.getByText('Rebanho por categoria'));
+  await semRolagemLateral(page);
+  await expect(page).toHaveScreenshot('inicio-monitor.png');
+});
+
 test('mapa', async ({ page }) => {
   await page.goto('/mapageral');
   await esperarTela(page, page.locator('canvas.maplibregl-canvas'));
@@ -131,7 +141,9 @@ test('compra com produtos no financeiro', async ({ page }) => {
     await page.getByRole('combobox', { name: 'Conteúdo' }).click();
     await page.getByRole('menuitemradio', { name: 'Com produtos' }).click();
   }
+  // No celular a guia só passa de "Valores" a "Itens" depois da escolha: espera ela (ou o campo, no computador) aparecer.
   const aba = page.getByRole('tab', { name: /Itens/ });
+  await expect(aba.or(page.getByTestId('item-0-quantidade')).first()).toBeVisible();
   if (await aba.count()) await aba.click();
   await page.getByTestId('item-0-quantidade').fill('100');
   await page.getByTestId('item-0-subtotal').fill('1100');
@@ -232,4 +244,41 @@ test.describe('sem sessão', () => {
     await semRolagemLateral(page);
     await expect(page).toHaveScreenshot('entrada.png');
   });
+});
+
+// D-PROD-729: o módulo Administração em grupos e, no tablet e no computador, o menu do nome aberto por cima.
+test('menu do administrador', async ({ page }) => {
+  await page.goto('/usuarios');
+  await esperarTela(page, page.getByText('JOÃO DO CAMPO'));
+  const conta = page.getByTestId('menu-do-usuario').filter({ visible: true });
+  if (await conta.count()) {
+    await conta.click();
+    await expect(page.getByTestId('menu-do-usuario-conteudo')).toBeVisible();
+  } else {
+    await page.getByRole('button', { name: /^Voltar/ }).filter({ visible: true }).first().click();
+    await expect(page.getByText('Mapa e ícones').filter({ visible: true }).first()).toBeVisible();
+  }
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('menu-administrador.png');
+});
+
+// D-PROD-729: a Minha conta nas guias dos cadastros (computador); no tablet, seções; no celular, a lista de sempre.
+test('minha conta', async ({ page }) => {
+  await page.goto('/minhaconta');
+  await esperarTela(page, page.getByTestId('funcao-na-conta'));
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('minha-conta.png');
+  const organizacao = page.getByRole('tab', { name: /Organização/ });
+  if (!(await organizacao.count())) return;
+  await organizacao.click();
+  await expect(page.getByTestId('confirmar-excluir-organizacao')).toBeVisible();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('minha-conta-organizacao.png');
+  await page.getByRole('tab', { name: /Excluir minha conta/ }).click();
+  await expect(page.getByTestId('confirmar-excluir-conta')).toBeVisible();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('minha-conta-excluir.png');
 });

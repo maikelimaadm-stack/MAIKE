@@ -10,7 +10,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { categoriasVisiveis } from '@/lib/configuracoes/categorias';
 import { montarMenuDaConta } from '@/lib/conta/menuDaConta';
-import { ehAdministrador } from '@/services/sessionService';
+import { PAGINAS_SO_ADMINISTRADOR, getMenuModules } from '@/lib/menuConfig';
+import { canAccessPage } from '@/lib/permissions';
+import { ehAdministrador, permissaoEfetiva } from '@/services/sessionService';
 import { planoDaTrocaDeEmpresa } from '@/lib/empresa/trocarEmpresa';
 import { estadoDaSincronizacao } from '@/lib/offline/estadoDaSincronizacao';
 import { podeApagarCopias } from '@/lib/offline/apagarCopiasDoAparelho';
@@ -38,12 +40,16 @@ afterEach(() => {
 
 describe('D-PROD-680 — matriz de papéis nas Configurações', () => {
   for (const [papel, usuario] of Object.entries(PAPEIS)) {
-    it(`${papel}: pessoais para todos; administração e fazenda só para dono e administrador`, () => {
-      const ids = categoriasDo(usuario);
-      for (const pessoal of ['conta', 'aparencia', 'sincronizacao', 'ajuda']) expect(ids).toContain(pessoal);
-      const veAdministracao = SO_ADMINISTRACAO.has(papel);
-      expect(ids.includes('administracao')).toBe(veAdministracao);
-      expect(ids.includes('fazenda')).toBe(veAdministracao);
+    it(`${papel}: Configurações traz só o que é da pessoa; a Administração do menu, só para dono e administrador`, () => {
+      expect(categoriasDo(usuario)).toEqual(['aparencia', 'regiao', 'sincronizacao', 'ajuda']);
+      // D-PROD-729: o que saiu de Configurações continua no módulo Administração, com a mesma regra de quem vê.
+      const permissao = permissaoEfetiva({ login: papel, ...usuario }, { user_email: papel, is_admin: usuario.is_admin });
+      const modulo = getMenuModules().find((m) => m.id === 'administracao');
+      const vistas = modulo.pages
+        .filter((tela) => (!PAGINAS_SO_ADMINISTRADOR.includes(tela.id) || ehAdministrador(usuario)) && canAccessPage(permissao, tela.id, 'administracao'))
+        .map((tela) => tela.url);
+      if (SO_ADMINISTRACAO.has(papel)) expect(vistas).toEqual(['Empresa', 'ConfiguracoesGerais', 'Usuarios', 'Permissoes']);
+      else expect(vistas).toEqual(papel === 'acessoTotal' ? ['Empresa'] : []);
     });
   }
 

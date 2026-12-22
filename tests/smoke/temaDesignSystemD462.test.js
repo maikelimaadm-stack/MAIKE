@@ -123,10 +123,11 @@ describe("T3: index.html sem piscar", () => {
 
 describe("T4: seletor no menu do usuário", () => {
   const layout = ler("src/Layout.jsx");
-  it("Sistema / Claro / Escuro no userMenu", () => {
-    // D-PROD-649: o menu do avatar sai do descritor único (mesmas opções no celular e no computador).
+  it("Sistema / Claro / Escuro na folha da Conta e em Configurações", () => {
+    // D-PROD-729: a folha do celular traz o tema; no computador ele fica em Configurações › Aparência, com as mesmas opções.
     const menuDaConta = ler("src/lib/conta/menuDaConta.js");
-    expect(layout).toMatch(/<MenuDaContaSuspenso\s+grupos=\{itensDaConta\}/);
+    expect(layout).toMatch(/itens=\{itensDaConta\}/);
+    expect(ler("src/lib/configuracoes/categorias.js")).toContain("...OPCOES_DO_TEMA.map(");
     expect(menuDaConta).toContain('testId: "seletor-tema"');
     expect(menuDaConta).toContain("OPCOES_DO_TEMA");
     expect(menuDaConta).toMatch(/valor: "sistema", [^\n]*"Sistema"[\s\S]*valor: "claro", [^\n]*"Claro"[\s\S]*valor: "escuro", [^\n]*"Escuro"/);

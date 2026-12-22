@@ -12,7 +12,8 @@ const MS_DIA = 86_400_000;
 /** @param {unknown} dia */
 export const ehDia = (dia) => {
   const m = RE_DIA.exec(typeof dia === 'string' ? dia : '');
-  if (!m || m[1] === '0000') return false;
+  // Ano digitado pela metade (0027) não é uma data.
+  if (!m || Number(m[1]) < 1000) return false;
   const t = new Date(`${dia}T00:00:00Z`);
   return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === dia;
 };
@@ -25,7 +26,7 @@ const emMs = (dia) => Date.parse(`${exigirDia(dia)}T00:00:00Z`);
 /** @param {string} dia @param {number} n */
 export const somarDias = (dia, n) => {
   const t = new Date(emMs(dia) + n * MS_DIA);
-  if (Number.isNaN(t.getTime()) || t.getUTCFullYear() < 1 || t.getUTCFullYear() > 9999) throw new ErroPlataforma('DATA_INVALIDA', 'data fora do intervalo');
+  if (Number.isNaN(t.getTime()) || t.getUTCFullYear() < 1000 || t.getUTCFullYear() > 9999) throw new ErroPlataforma('DATA_INVALIDA', 'data fora do intervalo');
   return t.toISOString().slice(0, 10);
 };
 /** Dias de `a` até `b` (b − a). @param {string} a @param {string} b */

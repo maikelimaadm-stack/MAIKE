@@ -61,7 +61,8 @@ const AO_MESMO_TEMPO = 12;
 const nomeDa = (r) => `${r.metodo} ${r.url}`;
 /** Parâmetro que não é id: valor fixo, para o pedido chegar a quem confere o dono. */
 const NAO_SAO_ID = Object.freeze({ ambiente: 'real', visao: 'v1' });
-const comId = (url, id) => url.replace(/:([A-Za-z_]+)(\([^)]*\))?/g, (_t, nome) => NAO_SAO_ID[nome] ?? encodeURIComponent(id));
+/** O tipo do registro no endereço (`/vinculos/:entidade/:id`) é o da tabela de onde veio o id. */
+const comId = (url, id, modelo = id) => url.replace(/:entidade\b/, () => encodeURIComponent(modelo)).replace(/:([A-Za-z_]+)(\([^)]*\))?/g, (_t, nome) => NAO_SAO_ID[nome] ?? encodeURIComponent(id));
 const DA_SESSAO = (r) => !r.url.startsWith('/admin-maike') && !r.url.startsWith('/catalogo-global/admin');
 
 /**
@@ -160,7 +161,7 @@ describe('D-PROD-704 — o id de outro cliente não abre nada', () => {
     for (const t of TABELAS.filter((x) => x.id)) {
       const linhas = await prisma().$queryRawUnsafe(`SELECT id::text AS id FROM "${t.tabela}" WHERE cliente_id = $1`, outro.c);
       linhas.forEach((l) => alheios.add(l.id));
-      if (linhas.length) amostra.push({ tabela: t.tabela, id: linhas[0].id });
+      if (linhas.length) amostra.push({ tabela: t.tabela, modelo: t.modelo, id: linhas[0].id });
     }
     assert.ok(amostra.length >= 40, `o outro cliente só tem ${amostra.length} tabelas preenchidas`);
     const antes = await impressao(outro.c);
@@ -182,8 +183,8 @@ describe('D-PROD-704 — o id de outro cliente não abre nada', () => {
       if (achado || /ALHEI[AO]/.test(x.body)) vazamentos.push(linha());
     };
     for (const r of comParametro) {
-      const chamadas = amostra.flatMap(({ tabela, id }) => {
-        const url = comId(r.url, id);
+      const chamadas = amostra.flatMap(({ tabela, modelo, id }) => {
+        const url = comId(r.url, id, modelo);
         return (r.metodo === 'GET' || r.metodo === 'DELETE'
           ? [{ url }, { url: `${url}?empresa_id=${eu.e1.id}` }, ...(r.consulta?.required?.includes('modulo_id') ? [{ url: `${url}?${new URLSearchParams({ ...exemplo(r.consulta), empresa_id: eu.e1.id, modulo_id: id })}` }] : [])]
           : [{ url, payload: { empresa_id: eu.e1.id, versao: 1, operation_id: `op-${randomUUID()}`, motivo: 'varredura' } }, { url, payload: { ...exemplo(r.corpo), ...(r.corpo?.properties?.empresa_id ? { empresa_id: eu.e1.id } : {}) } }]

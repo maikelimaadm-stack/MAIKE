@@ -166,11 +166,12 @@ describe('assistente religado no catálogo (D-PROD-589)', () => {
     const pedidos = roteiro([usar('catalogo_do_sistema', {}), usar('eventos_recentes', { limite: 5 }), final('ok')]);
     assert.equal((await perguntar(x)).statusCode, 200);
     const cat = JSON.parse(resultado(pedidos[1]).content);
-    assert.deepEqual(cat.modulos.map((m) => m.id).sort(), ['abastecimento', 'automacoes', 'cadastros', 'estoque', 'financeiro', 'rebanho']);
-    assert.ok(cat.modulos.find((m) => m.id === 'rebanho').operacoes.some((o) => o.id === 'rebanho.pesagem.confirmar' && o.pelo_chat === 'preparar_lancamento'));
-    assert.ok(cat.modulos.find((m) => m.id === 'financeiro').operacoes.some((o) => o.id === 'financeiro.criar' && o.pelo_chat === 'preparar_lancamento'));
-    assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.saldo.consultar' && o.pelo_chat === 'consultar'));
-    assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.entrada.confirmar' && o.pelo_chat === 'preparar_lancamento'));
+    assert.deepEqual(cat.modulos.map((m) => m.id).sort(), ['abastecimento', 'atividades', 'automacoes', 'bebedouros', 'cadastros', 'estoque', 'financeiro', 'manutencao', 'maquinas', 'rebanho']);
+    assert.ok(cat.modulos.find((m) => m.id === 'rebanho').preparar_lancamento['rebanho.pesagem.confirmar']);
+    assert.ok(cat.modulos.find((m) => m.id === 'financeiro').preparar_lancamento['financeiro.criar']);
+    assert.ok(cat.modulos.find((m) => m.id === 'estoque').consultar['estoque.saldo.consultar']);
+    assert.ok(cat.modulos.find((m) => m.id === 'estoque').preparar_lancamento['estoque.entrada.confirmar']);
+    assert.ok(resultado(pedidos[1]).content.length < 13000, 'o catálogo inteiro cabe com folga no teto do resultado (15.000)');
     const ev = JSON.parse(resultado(pedidos[2]).content);
     assert.deepEqual(ev.eventos.map((e) => e.tipo), ['estoque.entrada_confirmada'], 'só a da empresa do chat');
 

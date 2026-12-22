@@ -25,7 +25,7 @@
  *    valor, com o motivo `UNIDADES_MISTURADAS` ou `MOEDAS_MISTURADAS`;
  *  - limite de tamanho e de profundidade: definição grande demais é recusada antes de qualquer conta.
  */
-import { ErroPlataforma, juntar } from './erros.js';
+import { ErroPlataforma, emTexto, juntar } from './erros.js';
 import {
   CEM, absoluto, arredondar, comparar, dividir, ehDecimalCanonico, ehZero, escreverDecimal, lerDecimal, multiplicar, negar, somar, subtrair,
 } from './decimal.js';
@@ -58,6 +58,7 @@ const CASAS_MAXIMAS = 12;
 /** `?unidade` → `?tabela.unidade`. */
 const naTabela = (/** @type {import('./grandezas.js').Grandeza|null} */ g, /** @type {string} */ tabela) => g && Object.fromEntries(Object.entries(g).map(([k, e]) => [k.startsWith('?') ? `?${tabela}.${k.slice(1)}` : k, e]));
 const semMarcas = (/** @type {import('./grandezas.js').Grandeza|null} */ g) => Object.fromEntries(Object.entries(g ?? {}).filter(([k]) => !k.startsWith('?')));
+const soMarcas = (/** @type {import('./grandezas.js').Grandeza|null} */ g) => Object.fromEntries(Object.entries(g ?? {}).filter(([k]) => k.startsWith('?')).map(([k, n]) => [k.slice(1), n]));
 
 /** Confere uma árvore e devolve tipo, grandeza, dependências e problemas. @param {any} arvore @param {ContextoFormula} contexto */
 const analisar = (arvore, contexto, caminhoBase = '') => {
@@ -112,7 +113,7 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
       case 'campo': {
         if (!so('campo')) return null;
         const c = acharCampo(escopo.campos, no.campo);
-        if (!c) return erro('CAMPO_DESCONHECIDO', juntar(caminho, 'campo'), `campo desconhecido: ${no.campo}`);
+        if (!c) return erro('CAMPO_DESCONHECIDO', juntar(caminho, 'campo'), `campo desconhecido: ${emTexto(no.campo)}`);
         if (!escopo.tabela) deps.add(no.campo);
         if (c.tipo === 'tabela') return erro('TIPO_INCOMPATIVEL', caminho, 'uma lista de linhas precisa de uma agregação (soma, contagem…)');
         return { tipo: c.tipo, grandeza: grandezaNaConta(c) };
@@ -120,14 +121,14 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
       case 'parametro': {
         if (!so('parametro')) return null;
         const c = acharCampo(parametros, no.parametro);
-        if (!c || c.tipo === 'tabela') return erro('PARAMETRO_DESCONHECIDO', juntar(caminho, 'parametro'), `parâmetro desconhecido: ${no.parametro}`);
+        if (!c || c.tipo === 'tabela') return erro('PARAMETRO_DESCONHECIDO', juntar(caminho, 'parametro'), `parâmetro desconhecido: ${emTexto(no.parametro)}`);
         return { tipo: c.tipo, grandeza: grandezaDoCampo(c) };
       }
       case 'indicador': {
         if (!so('indicador')) return null;
         if (escopo.tabela) return erro('FORMULA_INVALIDA', caminho, 'indicador não entra na conta de cada linha');
         const i = typeof no.indicador === 'string' && indicadores && Object.hasOwn(indicadores, no.indicador) ? indicadores[no.indicador] : null;
-        if (!i) return erro('INDICADOR_DESCONHECIDO', juntar(caminho, 'indicador'), `indicador desconhecido: ${no.indicador}`);
+        if (!i) return erro('INDICADOR_DESCONHECIDO', juntar(caminho, 'indicador'), `indicador desconhecido: ${emTexto(no.indicador)}`);
         deps.add(`${PREFIXO_INDICADOR}${no.indicador}`);
         return { tipo: i.tipo ?? 'decimal', grandeza: lerGrandeza(i.grandeza) };
       }
@@ -139,10 +140,10 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
       }
       case 'agregar': {
         if (!so('agregar', 'tabela', 'valor', 'peso', 'onde')) return null;
-        if (!AGREGACOES.includes(no.agregar)) return erro('AGREGACAO_DESCONHECIDA', juntar(caminho, 'agregar'), `agregação desconhecida: ${no.agregar}`);
+        if (!AGREGACOES.includes(no.agregar)) return erro('AGREGACAO_DESCONHECIDA', juntar(caminho, 'agregar'), `agregação desconhecida: ${emTexto(no.agregar)}`);
         if (escopo.tabela) return erro('FORMULA_INVALIDA', caminho, 'agregação dentro de agregação não é aceita');
         const t = acharCampo(campos, no.tabela);
-        if (!t || t.tipo !== 'tabela') return erro('CAMPO_DESCONHECIDO', juntar(caminho, 'tabela'), `lista desconhecida: ${no.tabela}`);
+        if (!t || t.tipo !== 'tabela') return erro('CAMPO_DESCONHECIDO', juntar(caminho, 'tabela'), `lista desconhecida: ${emTexto(no.tabela)}`);
         deps.add(no.tabela);
         const esc = { campos: t.campos ?? {}, tabela: no.tabela };
         if (no.onde !== undefined) condicao(no.onde, juntar(caminho, 'onde'), esc);
@@ -162,14 +163,15 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
         const a = { ...(/** @type {Analise} */ (v)), grandeza: naTabela(/** @type {Analise} */ (v).grandeza, no.tabela) };
         const ordem = no.agregar === 'minimo' || no.agregar === 'maximo';
         if (!ehNumerico(a.tipo) && !(ordem && (a.tipo === 'data' || a.tipo === 'instante'))) return erro('TIPO_INCOMPATIVEL', juntar(caminho, 'valor'), `"${no.agregar}" não serve para ${a.tipo}`);
-        return a;
+        // A média de inteiros tem casas: 1, 2 e 2 dá 1,67.
+        return no.agregar === 'media' || ponderada ? { ...a, tipo: 'decimal' } : a;
       }
       default: break;
     }
 
     // Operações.
     const faixa = typeof no.op === 'string' && Object.hasOwn(OPERACOES, no.op) ? OPERACOES[/** @type {keyof typeof OPERACOES} */ (no.op)] : null;
-    if (!faixa) return erro('OPERACAO_DESCONHECIDA', juntar(caminho, 'op'), `operação desconhecida: ${no.op}`);
+    if (!faixa) return erro('OPERACAO_DESCONHECIDA', juntar(caminho, 'op'), `operação desconhecida: ${emTexto(no.op)}`);
     if (!so('op', 'args', ...(no.op === 'arredondar' ? ['casas'] : []), ...(no.op === 'converter' ? ['para'] : []), ...(no.op === 'em_unidade' ? ['grandeza', 'unidade'] : []), ...(no.op === 'se' ? ['condicao'] : []))) return null;
     if (!Array.isArray(no.args) || no.args.length < faixa[0] || no.args.length > faixa[1]) {
       return erro('FORMULA_INVALIDA', juntar(caminho, 'args'), `"${no.op}" leva ${faixa[0] === faixa[1] ? faixa[0] : `de ${faixa[0]} a ${faixa[1]}`} parte(s)`);
@@ -212,12 +214,13 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
 /**
  * Confere uma fórmula contra os campos (e indicadores) que ela pode citar. Não calcula nada.
  * @param {any} arvore @param {ContextoFormula} contexto
- * @returns {{ ok: boolean, tipo: string|null, grandeza: any, dependencias: string[], erros: import('./erros.js').Problema[] }}
+ * `marcas`: as colunas de unidade de que o resultado depende, com o expoente (`{ unidade: 1 }` = na unidade da linha).
+ * @returns {{ ok: boolean, tipo: string|null, grandeza: any, marcas: Record<string, number>, dependencias: string[], erros: import('./erros.js').Problema[] }}
  */
 export const validarFormula = (arvore, contexto) => {
   const { analise, erros, dependencias } = analisar(arvore, contexto);
   const ok = !erros.length && Boolean(analise);
-  return { ok, tipo: ok ? /** @type {Analise} */ (analise).tipo : null, grandeza: ok ? semMarcas(/** @type {Analise} */ (analise).grandeza) : null, dependencias, erros };
+  return { ok, tipo: ok ? /** @type {Analise} */ (analise).tipo : null, grandeza: ok ? semMarcas(/** @type {Analise} */ (analise).grandeza) : null, marcas: ok ? soMarcas(/** @type {Analise} */ (analise).grandeza) : {}, dependencias, erros };
 };
 
 /** Sinal interno de "sem valor": sobe até um `se_vazio` ou até o resultado. */
