@@ -39,9 +39,9 @@ export const exigirQueAbra = (porta, { ok, problemas }) => {
 };
 
 /**
- * @param {{ porta: any, pessoa: any, empresaId: string, documento: any, ajustes?: Record<string, any>, para_exportar?: boolean }} p
+ * @param {{ porta: any, pessoa: any, empresaId: string, documento: any, ajustes?: Record<string, any>, para_exportar?: boolean, com_regional?: boolean }} p  `com_regional`: traz também quem escreve os valores no idioma da fazenda
  */
-export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajustes, para_exportar = false }) => {
+export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajustes, para_exportar = false, com_regional = para_exportar }) => {
   const preparado = prepararRelatorio(porta, pessoa, documento, ajustes);
   exigirQueAbra(porta, preparado);
   const { existe, escondidas } = preparado;
@@ -67,7 +67,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
       ...f, catalogo, indicadores, clienteId: pessoa.clienteId, permite: pessoa.permite, casasDaMoeda: porta.casasDaMoeda,
       ids: doc.indicadores, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, recorte: doc.recorte ?? {}, parametros: {},
     })).indicadores : [];
-    return { hoje: f.hoje, moeda: f.moeda, periodo, comparacao, linhas, anteriores, indicadores: oficiais, ...(para_exportar ? { regional: await porta.regional(f, f.moeda) } : {}) };
+    return { hoje: f.hoje, moeda: f.moeda, periodo, comparacao, linhas, anteriores, indicadores: oficiais, ...(com_regional ? { regional: await porta.regional(f, f.moeda) } : {}) };
   });
   // A conta fica fora da transação: não segura a conexão do banco enquanto calcula.
   const { linhas, anteriores, ...resto } = lido;

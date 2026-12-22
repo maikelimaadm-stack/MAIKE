@@ -94,6 +94,15 @@ describe('gerar', () => {
     assert.deepEqual(r.indicadores, daRota.indicadores);
   });
 
+  test('para a conversa: quantas linhas, as primeiras e o total, no idioma da fazenda', async () => {
+    const documento = { ...LISTA, grupos: [{ campo: 'vencimento', por: 'mes' }], ordenar: [], colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }] };
+    const r = await ok(chamar('POST', '/plataforma/relatorios/simular', { empresa_id: s.e1.id, documento }));
+    const { total } = await ok(gerar(LISTA));
+    const emReais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(total.valores.valor));
+    assert.deepEqual([r.linhas[1].valor, r.linhas[2].valor, r.avisos], [`07/2027, Total ${emReais}`, `Total ${emReais}`, []]);
+    assert.match(r.linhas[0].valor, /^1 linha, de \d+ registros$/);
+  });
+
   test('erro diz onde; consulta escrita à mão não existe', async () => {
     const r = await recusa(gerar({ ...TITULOS, colunas: [{ id: 'x', conta: 'soma', campo: 'senha_hash' }] }), 400, 'relatorio_nao_abre');
     assert.equal(r.error?.details?.problemas?.[0]?.caminho ?? r.details.problemas[0].caminho, 'colunas[0].campo');

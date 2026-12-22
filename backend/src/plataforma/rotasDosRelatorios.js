@@ -4,6 +4,7 @@
  *  GET    /plataforma/relatorios               os publicados que ela pode abrir e os que ela guardou
  *  GET    /plataforma/relatorios/vocabulario   o que dá para usar num relatório
  *  POST   /plataforma/relatorios/gerar         as linhas, por página, com subtotais, total e indicadores
+ *  POST   /plataforma/relatorios/simular       o que ele mostraria, em poucas linhas, para a conversa
  *  POST   /plataforma/relatorios/exportar      o arquivo CSV ou XLSX, com todas as linhas
  *  POST   /plataforma/relatorios/meus          guarda um só para ela
  *  GET|PUT|DELETE /plataforma/relatorios/meus/:id
@@ -15,6 +16,7 @@ import { ErroPlataforma, TIPOS_COMPARACAO, TIPOS_PERIODO } from '../../../compar
 import { ALTERACOES_DO_RELATORIO, conferirRelatorio, relatorioVazio, resumirRelatorio, vocabularioDoRelatorio } from '../../../compartilhado/plataforma/relatorios/index.js';
 import { FORMATOS, exportarRelatorio } from './relatorios/exportar.js';
 import { gerarRelatorio, prepararRelatorio } from './relatorios/gerar.js';
+import { simularRelatorio } from './relatorios/simular.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const DIA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
@@ -91,6 +93,12 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
     const { id, versao, documento } = await achar(pessoa, empresaId, qual);
     const { linhas, ...r } = await comRecusa(() => gerarRelatorio({ porta, pessoa, empresaId, documento, ajustes }));
     return { id, versao, ...r, linhas: linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: linhas.length, paginas: Math.max(1, Math.ceil(linhas.length / por_pagina)) };
+  });
+
+  app.post('/plataforma/relatorios/simular', { ...comSessao, bodyLimit: CORPO, schema: { body: objeto({ empresa_id: ID, documento: DOCUMENTO }) } }, async (request) => {
+    const { empresa_id: empresa, documento } = /** @type {any} */ (request.body);
+    const { pessoa, empresaId } = await entrar(request, empresa);
+    return comRecusa(() => simularRelatorio({ porta, pessoa, empresaId, documento }));
   });
 
   app.post('/plataforma/relatorios/exportar', {

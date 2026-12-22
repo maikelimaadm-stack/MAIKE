@@ -19,6 +19,7 @@ Pelas rotas do topo de `backend/src/plataforma/rotasDosRelatorios.js`, sobre as 
 | Comparação | Com o período anterior ou o mesmo período do ano anterior. O grupo que sumiu aparece com zero |
 | No alto | Até seis indicadores oficiais, no mesmo período |
 | Saída | Páginas de até 500 linhas; arquivo CSV ou XLSX com todas |
+| Prévia para a conversa | Quantas linhas, as três primeiras e o total, no idioma da fazenda |
 | Guardar | Até 100 relatórios só da pessoa. Dividir com outras é publicar como definição, com teste, versões e fazendas |
 
 | Peça | Onde |
