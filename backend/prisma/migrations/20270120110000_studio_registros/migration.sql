@@ -9,8 +9,8 @@
 --     `texto` compara byte a byte (já vem sem acento e minúsculo). Quatro índices parciais, um por coluna de valor.
 --   - tabela nova "RegistroStudioEfeito": o pedido de integração, hoje só simulado; "chave" impede repetir.
 --   - tabela nova "RegistroStudioArquivo": a foto do registro, até 700 KB.
---   - uniques e índices tenant-first. FKs: RESTRICT para o Cliente e para a definição; as três filhas saem com o registro
---     (CASCADE), sempre com o cliente junto. CHECKs: ambiente, situação, números positivos, documentos no formato certo e
+--   - uniques e índices tenant-first. FKs: RESTRICT para o Cliente, a empresa e a definição; as três filhas saem com o registro
+--     (CASCADE), sempre com o cliente junto, e o índice também com a empresa. CHECKs: ambiente, situação, números positivos, documentos no formato certo e
 --     tamanho da foto. RLS como as tabelas novas.
 -- Nenhum DROP, RENAME, ALTER COLUMN ou DML; nenhuma linha existente muda.
 --
@@ -110,6 +110,9 @@ CREATE INDEX "RegistroStudio_criado_idx" ON "RegistroStudio"("cliente_id", "defi
 CREATE UNIQUE INDEX "RegistroStudio_cliente_id_id_key" ON "RegistroStudio"("cliente_id", "id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "RegistroStudio_cliente_id_empresa_id_id_key" ON "RegistroStudio"("cliente_id", "empresa_id", "id");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "RegistroStudio_numero_key" ON "RegistroStudio"("cliente_id", "definicao_id", "empresa_id", "ambiente", "numero");
 
 -- CreateIndex
@@ -131,13 +134,16 @@ CREATE UNIQUE INDEX "RegistroStudioArquivo_cliente_id_id_key" ON "RegistroStudio
 ALTER TABLE "RegistroStudio" ADD CONSTRAINT "RegistroStudio_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "RegistroStudio" ADD CONSTRAINT "RegistroStudio_cliente_id_empresa_id_fkey" FOREIGN KEY ("cliente_id", "empresa_id") REFERENCES "Empresa"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "RegistroStudio" ADD CONSTRAINT "RegistroStudio_cliente_id_definicao_id_fkey" FOREIGN KEY ("cliente_id", "definicao_id") REFERENCES "Definicao"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "RegistroStudioIndice" ADD CONSTRAINT "RegistroStudioIndice_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "RegistroStudioIndice" ADD CONSTRAINT "RegistroStudioIndice_cliente_id_registro_id_fkey" FOREIGN KEY ("cliente_id", "registro_id") REFERENCES "RegistroStudio"("cliente_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "RegistroStudioIndice" ADD CONSTRAINT "RegistroStudioIndice_cliente_id_empresa_id_registro_id_fkey" FOREIGN KEY ("cliente_id", "empresa_id", "registro_id") REFERENCES "RegistroStudio"("cliente_id", "empresa_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "RegistroStudioEfeito" ADD CONSTRAINT "RegistroStudioEfeito_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

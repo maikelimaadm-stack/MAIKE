@@ -350,7 +350,13 @@ test('o banco recusa o que o serviço não deixaria passar, e as quatro tabelas 
   await assert.rejects(muda({ ambiente: 'outro' }));
   await assert.rejects(muda({ valores: [] }));
   await assert.rejects(prisma().registroStudioEfeito.create({ data: { cliente_id: A.c, registro_id: r.id, chave: 'x', integracao_id: 'i', tipo: 't', modo: 'real', estado: 'simulado', pedido: {}, criado_em: new Date() } }));
-  await assert.rejects(prisma().registroStudioIndice.create({ data: { cliente_id: B.c, registro_id: r.id, campo_id: 'c', ordem: 0, definicao_id: madeira.id, empresa_id: 'e', ambiente: 'real', sequencia: 1, texto: 'x' } }), 'índice de um cliente não aponta para o registro de outro');
+  const indice = (/** @type {any} */ o) => prisma().registroStudioIndice.create({ data: { cliente_id: A.c, registro_id: r.id, campo_id: 'c', ordem: 0, definicao_id: madeira.id, empresa_id: A.empresa.id, ambiente: 'real', sequencia: 1, texto: 'x', ...o } });
+  await assert.rejects(indice({ cliente_id: B.c }), 'índice de um cliente não aponta para o registro de outro');
+  await assert.rejects(indice({ empresa_id: B.empresa.id }), 'nem para o de outra fazenda');
+  await assert.rejects(muda({ empresa_id: B.empresa.id }), 'registro não fica numa fazenda que não é do cliente');
+  const apagar = await chamar(A.admin, 'DELETE', `/empresas/${A.empresa.id}`);
+  assert.equal(apagar.status, 409, 'fazenda com registro não se apaga');
+  assert.ok(apagar.corpo.details.vinculos.some((/** @type {any} */ v) => v.entidade === 'RegistroStudio'));
   await assert.rejects(prisma().definicao.delete({ where: { id: madeira.id } }), 'definição com registro não se apaga');
   const [rls] = await prisma().$queryRaw`SELECT count(*)::int AS n, bool_and(relrowsecurity) AS ligado FROM pg_class WHERE relkind = 'r' AND relname LIKE 'RegistroStudio%'`;
   assert.deepEqual(rls, { n: 4, ligado: true });

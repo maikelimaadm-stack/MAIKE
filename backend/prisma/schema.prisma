@@ -2387,6 +2387,7 @@ model Empresa {
   manutencoesBem        ManutencaoBem[]
   manutencoesBemItem    ManutencaoBemItem[]
   planosManutencaoBem   PlanoManutencaoBem[]
+  registrosStudio RegistroStudio[] // D-PROD-741
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_empresa])
@@ -5074,12 +5075,14 @@ model RegistroStudio {
   updatedAt      DateTime  @updatedAt
 
   cliente   Cliente                 @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa   Empresa                 @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   definicao Definicao               @relation(fields: [cliente_id, definicao_id], references: [cliente_id, id], onDelete: Restrict)
   indice    RegistroStudioIndice[]
   efeitos   RegistroStudioEfeito[]
   arquivos  RegistroStudioArquivo[]
 
   @@unique([cliente_id, id])
+  @@unique([cliente_id, empresa_id, id])
   @@unique([cliente_id, definicao_id, empresa_id, ambiente, numero], map: "RegistroStudio_numero_key")
   @@index([cliente_id, definicao_id, empresa_id, ambiente, alterado_em, id], map: "RegistroStudio_alterado_idx")
   @@index([cliente_id, definicao_id, empresa_id, ambiente, criado_em, numero], map: "RegistroStudio_criado_idx")
@@ -5107,7 +5110,7 @@ model RegistroStudioIndice {
   updatedAt    DateTime  @updatedAt
 
   cliente  Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  registro RegistroStudio @relation(fields: [cliente_id, registro_id], references: [cliente_id, id], onDelete: Cascade)
+  registro RegistroStudio @relation(fields: [cliente_id, empresa_id, registro_id], references: [cliente_id, empresa_id, id], onDelete: Cascade)
 
   @@index([cliente_id, registro_id])
 }
