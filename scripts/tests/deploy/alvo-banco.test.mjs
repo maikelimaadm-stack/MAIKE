@@ -138,6 +138,8 @@ test('AB-05 runner: conferência reprovada → NÃO migra; aprovada → migra; r
       { migration_name: '20261223100000_estoque_linhas_repetidas', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
       // D-PROD-608: a vigésima nona CONTRACT (as máquinas do serviço, aditiva), B41 em migrations.test.mjs.
       { migration_name: '20261229100000_maquinas_do_servico', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
+      // D-PROD-703: a trigésima CONTRACT (permissões da trilha, colunas e índices, aditiva), B42 em migrations.test.mjs.
+      { migration_name: '20270107100000_rastreabilidade_e_indices', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
     ],
     log: () => {},
     erro: () => {},
