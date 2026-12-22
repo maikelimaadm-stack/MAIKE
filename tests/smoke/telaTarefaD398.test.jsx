@@ -396,7 +396,7 @@ describe("TT-05 quem pode", () => {
     montar();
     await esperarEventos();
     expect(barra()).toBeTruthy();
-    expect(within(screen.getByRole("group", { name: "Ações da tarefa" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Excluir"]);
+    expect(within(screen.getByRole("group", { name: "Ações da tarefa" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Vínculos", "Excluir"]);
     expect(screen.getByRole("textbox", { name: "Escreva um comentário" })).toBeTruthy();
   });
 

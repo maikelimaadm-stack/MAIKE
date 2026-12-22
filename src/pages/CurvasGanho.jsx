@@ -213,6 +213,7 @@ export default function CurvasGanho() {
 
   return (
     <CadastroBase1Screen
+      vinculos="CadCurvaGanho"
       workspaceTitle={t("livestock.curvasDeGanho", "Curvas de Ganho")}
       searchPlaceholder={t("livestock.buscarCurvasDeGanho", "Buscar curvas de ganho…")}
       formId={FORMULARIO_CURVA_GANHO_ID}

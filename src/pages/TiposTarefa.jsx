@@ -167,6 +167,7 @@ export default function TiposTarefa() {
 
   return (
     <CadastroBase1Screen
+      vinculos="TipoTarefa"
       workspaceTitle={t("activities.tiposDeTarefa", "Tipos de tarefa")}
       searchPlaceholder={t("activities.buscarTipos", "Buscar tipos…")}
       formId={FORMULARIO_TIPO_TAREFA_ID}

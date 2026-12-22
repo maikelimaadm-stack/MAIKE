@@ -124,7 +124,7 @@ describe("E4 — tocar num pasto e editar a forma no mapa", () => {
     montar({ itemTocado: { tipo: "area", item: AREA } });
     const folha = screen.getByTestId("editor-acoes");
     expect(folha.textContent).toContain("PASTO 01");
-    expect([...folha.querySelectorAll(".mk-editor-mapa__bloco")].map((b) => b.textContent)).toEqual(["Editar detalhes", "Editar forma", "Excluir"]);
+    expect([...folha.querySelectorAll(".mk-editor-mapa__bloco")].map((b) => b.textContent)).toEqual(["Editar detalhes", "Editar forma", "Vínculos", "Excluir"]);
     fireEvent.click(screen.getByText("Editar detalhes"));
     expect(recebidos.area.item).toBe(AREA);
   });
@@ -301,7 +301,7 @@ describe("E8 — pontos e linhas que já existem", () => {
 
   it("ponto: Mover leva a mira até ele e Fixar abre os dados dele com o lugar novo", () => {
     const { mapa } = montar({ itemTocado: { tipo: "ponto", item: PONTO } });
-    expect([...screen.getByTestId("editor-acoes").querySelectorAll(".mk-editor-mapa__bloco")].map((b) => b.textContent)).toEqual(["Editar detalhes", "Mover", "Excluir"]);
+    expect([...screen.getByTestId("editor-acoes").querySelectorAll(".mk-editor-mapa__bloco")].map((b) => b.textContent)).toEqual(["Editar detalhes", "Mover", "Vínculos", "Excluir"]);
     fireEvent.click(screen.getByText("Mover"));
     expect(mapa.centrar).toHaveBeenLastCalledWith(-15.005, -46.995);
     act(() => mapa.parar(-15.006, -46.996));
@@ -514,7 +514,7 @@ describe("E10 — revisão da lógica do editor", () => {
     expect([...screen.getByTestId("editor-acoes").querySelectorAll(".mk-editor-mapa__bloco")].map((b) => b.textContent)).toEqual(["Editar detalhes", "Editar forma"]);
     a.unmount();
     const b = montar({ pode: { novo: false, editar: false, excluir: true }, itemTocado: { tipo: "ponto", item: PONTO } });
-    expect([...screen.getByTestId("editor-acoes").querySelectorAll(".mk-editor-mapa__bloco")].map((x) => x.textContent)).toEqual(["Excluir"]);
+    expect([...screen.getByTestId("editor-acoes").querySelectorAll(".mk-editor-mapa__bloco")].map((x) => x.textContent)).toEqual(["Vínculos", "Excluir"]);
     b.unmount();
     const onLimparItemTocado = vi.fn();
     montar({ pode: { novo: true, editar: false, excluir: false }, itemTocado: { tipo: "area", item: AREA }, onLimparItemTocado });

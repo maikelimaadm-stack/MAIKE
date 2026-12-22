@@ -453,6 +453,7 @@ export default function BensPatrimoniaisTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        vinculos="BemPatrimonial"
         workspaceTitle={t("machinery.bensPatrimoniais", "Bens Patrimoniais")}
         searchPlaceholder={t("machinery.buscarBens", "Buscar bens…")}
         formId={FORMULARIO_BEM_ID}

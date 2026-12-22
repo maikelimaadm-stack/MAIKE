@@ -229,6 +229,7 @@ export default function Formulacoes() {
 
   return (
     <CadastroBase1Screen
+      vinculos="Formulacao"
       workspaceTitle={t("inventory.formulacoes", "Formulações")}
       searchPlaceholder={t("inventory.buscarFormulacoes", "Buscar formulações…")}
       formId={FORMULARIO_FORMULACAO_ID}

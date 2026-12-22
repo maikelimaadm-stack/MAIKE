@@ -167,6 +167,7 @@ export default function CadastroSetores() {
 
   return (
     <CadastroBase1Screen
+      vinculos="Setor"
       workspaceTitle={t("maps.setoresFazendas", "Setores / fazendas")}
       searchPlaceholder={t("maps.buscarSetores", "Buscar setores…")}
       formId={FORMULARIO_SETOR_ID}

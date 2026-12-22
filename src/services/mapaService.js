@@ -283,6 +283,21 @@ export const excluirPontoComCascata = async (pontoId, empresaId, pontoConhecido 
   };
 };
 
+/**
+ * O ponto com o cocho/depósito e o bebedouro ligados a ele agora, pela mesma regra da exclusão (D-PROD-771: a janela
+ * Vínculos é deles). @param {any} ponto @param {string|null} empresaId
+ */
+export const pontoComLigacoes = async (ponto, empresaId) => {
+  const empresa = ponto?.empresa_id ?? empresaId ?? null;
+  const [todosPontos, todosSupl, todosBebedouros] = await Promise.all([listPontos(), listPontosSuplementacao(), listBebedouros()]);
+  const ativos = todosSupl.filter((item) => item.empresa_id === empresa && item.status === 'Ativo');
+  return {
+    ...ponto,
+    detalhe_suplementacao: resolverSuplementacaoDoPonto({ ...ponto, empresa_id: empresa }, ativos, { outrosPontos: todosPontos }).registro,
+    detalhe_bebedouro: bebedourosDoPonto({ id: ponto?.id }, todosBebedouros).find((b) => b.ativo !== false) ?? null,
+  };
+};
+
 // ── Troca de tipo e desfazer criação (formulário e cadastro em lote) ─────
 
 /**

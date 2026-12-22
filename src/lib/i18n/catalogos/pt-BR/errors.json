@@ -47,6 +47,7 @@
   "estaFormulacaoJaFoiUsadaEmLancamento": "Esta formulação já foi usada em lançamento(s) de suplementação e não pode ser excluída. Inative-a.",
   "estaFormulacaoNaoFoiEncontradaAtualizeA": "Esta formulação não foi encontrada. Atualize a lista e tente novamente.",
   "estaLeituraDeCochoNaoFoiEncontrada": "Esta leitura de cocho não foi encontrada. Atualize o mapa e tente novamente.",
+  "estaLeituraReajustouUmCicloFechado": "Esta leitura não pode ser excluída: ela reajustou um ciclo do cocho que já fechou. Nada foi apagado.",
   "estaLinhaNaoFoiEncontradaNesteApontamento": "Esta linha não foi encontrada neste apontamento. Os apontamentos serão relidos. Nada foi alterado.",
   "estaListaENativaDoSistemaE": "Esta lista é nativa do sistema e não pode ser excluída.",
   "estaMarcaNaoFoiEncontradaAtualizeA": "Esta marca não foi encontrada. Atualize a lista e tente novamente.",

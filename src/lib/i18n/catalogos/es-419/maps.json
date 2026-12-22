@@ -538,6 +538,7 @@
   "pontoDeReferencia": "Punto de referencia",
   "pontoDeSuplementacao": "Punto de suplementación",
   "pontoExcluido": "¡Punto eliminado!",
+  "pontoSemVinculos": "Nada impide eliminar este punto.",
   "pontos": "Puntos",
   "pontos2": "puntos",
   "pontosDeAlerta": "Puntos de alerta ({{nPontosComAlerta}})",

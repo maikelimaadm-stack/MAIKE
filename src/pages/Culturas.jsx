@@ -294,6 +294,7 @@ export default function Culturas() {
 
   return (
     <CadastroBase1Screen
+      vinculos="Cultura"
       workspaceTitle={t("activities.culturas", "Culturas")}
       searchPlaceholder={t("activities.buscarCulturas", "Buscar culturas…")}
       formId={FORMULARIO_CULTURA_ID}

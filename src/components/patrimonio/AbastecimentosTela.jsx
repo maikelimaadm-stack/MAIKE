@@ -25,6 +25,9 @@ import { detalharAbastecimento, listarAbastecimentosPagina, listarOpcoesAbasteci
 import { excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 import { t, tn } from "@/lib/i18n";
 
+/** D-PROD-771: abastecimento não se exclui (sem a ação Vínculos), mas a janela Vínculos dos outros registros o abre aqui. */
+const ABERTO_PELOS_VINCULOS = Object.freeze(["AbastecimentoBem"]);
+
 const OPCOES_SITUACAO = [
   { value: "TODOS", get label() { return t("machinery.todasAsSituacoes", "Todas as situações"); } },
   { value: "CONFIRMADO", get label() { return t("machinery.confirmados", "Confirmados"); } },
@@ -347,6 +350,7 @@ export default function AbastecimentosTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        registroPorTipo={ABERTO_PELOS_VINCULOS}
         workspaceTitle={t("machinery.abastecimentos", "Abastecimentos")}
         searchPlaceholder={t("machinery.buscarNOuReferencia", "Buscar nº ou referência…")}
         createLabel={t("machinery.novoAbastecimento", "Novo abastecimento")}

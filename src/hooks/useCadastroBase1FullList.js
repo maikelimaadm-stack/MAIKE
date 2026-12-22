@@ -27,6 +27,7 @@ export function useCadastroBase1FullList({ queryKey, enabled = true, fetchAll })
     limit,
     queryKey,
     isLoading: query.isLoading,
+    isPending: query.isPending,
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,
