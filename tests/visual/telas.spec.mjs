@@ -41,7 +41,8 @@ test('mapa', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await semRolagemLateral(page);
   // O mapa é desenhado pela placa de vídeo simulada: aceita uma folga pequena nas bordas dos pastos.
-  await expect(page).toHaveScreenshot('mapa.png', { maxDiffPixelRatio: 0.01 });
+  // A figura do ponto entra um instante depois dos pastos (como em "mapa: ponto comum"): a foto espera por ela.
+  await expect(() => expect(page).toHaveScreenshot('mapa.png', { maxDiffPixelRatio: 0.01 })).toPass({ timeout: 20_000 });
 });
 
 // D-PROD-726: o detalhe do ponto comum. O mapa abre com a porteira no meio: é ali que o toque cai.
