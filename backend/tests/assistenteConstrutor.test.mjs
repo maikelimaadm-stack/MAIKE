@@ -19,12 +19,12 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, limparBanco, encerrar } from './helpers.mjs';
 import { montarTenant, prisma } from './gestaoP3Cenario.mjs';
-import { definirFabricaClienteAssistente } from '../src/modules/assistente/assistenteService.js';
+import { definirFabricaClienteAssistente, instrucoesDoPedido, tipoDoPedido } from '../src/modules/assistente/assistenteService.js';
 import { definirFabricaClienteOpenAI } from '../src/modules/assistente/provedores/openaiResponses.js';
 import { LINHAS_NO_CARTAO, aplicadorDe, caberNoCartao, ligarConstrutor, montarConstrutores, mudancasDoResumo, problemasDoConstrutor } from '../src/modules/assistente/construtor/contratoConstrutor.js';
 import { AVISOS_DEMAIS_POR_DIA, CONSTRUTOR_AUTOMACAO, DIAS_SIMULADOS } from '../src/modules/assistente/construtor/construtorAutomacao.js';
 import { CONSTRUTORES, construtorLigado, pedidoDeConstrucao } from '../src/modules/assistente/construtor/construtores.js';
-import { NOMES_CONSTRUTOR, criarExecutorConstrutor } from '../src/modules/assistente/construtor/assistenteConstrutor.js';
+import { INSTRUCAO_CONSTRUIR, NOMES_CONSTRUTOR, criarExecutorConstrutor } from '../src/modules/assistente/construtor/assistenteConstrutor.js';
 import { FONTES } from '../src/centralEventos/centralEventos.js';
 import { EXECUTAVEIS, buscarExecutavel, campoDoRecibo, ensaiarPedido, executarPedido, montarPedido, pedidoConfere } from '../src/plataforma/porta/executorDeOperacoes.js';
 
@@ -229,6 +229,16 @@ describe('criar automação pela conversa (D-PROD-751)', () => {
   beforeEach(async () => {
     await limparBanco();
     x = await montarTenant(app);
+  });
+
+  test('quem decide construir é o servidor: mandar no corpo não abre as ferramentas', async () => {
+    const pergunta = 'me avise quando entrar coisa no estoque';
+    assert.equal(tipoDoPedido({ pergunta, construir: true }), 'lancamento');
+    assert.equal(instrucoesDoPedido({ pergunta, construir: true }).at(-1), INSTRUCAO_CONSTRUIR);
+    assert.ok(!instrucoesDoPedido({ pergunta }).includes(INSTRUCAO_CONSTRUIR));
+    const pedidos = roteiro(final('Certo.'));
+    await chamar('POST', '/assistente/perguntar', x.token, { empresa_id: x.e1.id, pergunta, construir: true });
+    assert.ok(pedidos.every((p) => !nomes(p).some((n) => NOMES_CONSTRUTOR.includes(n))));
   });
 
   test('desligado, fora do piloto ou em outro assunto: nada muda para a IA', async () => {
