@@ -18,6 +18,7 @@ import {
   textoDoFeito,
 } from "@/components/processos-area/opcoesProcessoArea";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t, tn } from "@/lib/i18n";
 
 /** Botão pequeno do motor (`tb-btn`), 44px no toque. */
@@ -112,8 +113,12 @@ export function ResumoDoCusto({ custo }) {
 const ACAO_DO_MENU = Object.freeze({
   lancar: ICONE_DA_ACAO.novo,
   editar: ICONE_DA_ACAO.editar,
+  vinculos: ICONE_DA_ACAO.vinculos,
   excluir: ICONE_DA_ACAO.excluir,
 });
+/** D-PROD-771: o que prende a atividade lançada na etapa. @param {any} etapa @param {any} a */
+const vinculosDoApontamento = (etapa, a) => abrirVinculos({ entidade: "ApontamentoAtividade", id: String(a.id), nome: etapa?.tipo_atividade_nome ?? null });
+
 /** @param {string} id */
 const iconeDoMenu = (id) => {
   const Icone = ACAO_DO_MENU[/** @type {keyof typeof ACAO_DO_MENU} */ (id)]?.web;
@@ -230,6 +235,7 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
               /** @type {{ id: string, titulo: string, destrutivo?: boolean, rodar: () => void }[]} */
               const doLancamento = [];
               if (podeEditar) doLancamento.push({ id: "editar", titulo: t("common.editar", "Editar"), rodar: () => acoes?.onEditarApontamento?.(etapa, a) });
+              if (podeExcluir && a?.id) doLancamento.push({ id: "vinculos", titulo: t("common.vinculos", "Vínculos"), rodar: () => vinculosDoApontamento(etapa, a) });
               if (podeExcluir) doLancamento.push({ id: "excluir", titulo: t("common.excluir", "Excluir"), destrutivo: true, rodar: () => acoes?.onExcluirApontamento?.(etapa, a) });
               return (
                 <div key={a?.id ?? k} className="ds-linha !pl-8" data-testid={`processo-etapa-celular-${n}-apontamento-${k}`}>
@@ -541,6 +547,11 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                           data-testid={`processo-etapa-${n}-apontamento-${k}-editar`}
                                         >
                                           {t("common.editar", "Editar")}
+                                        </button>
+                                      ) : null}
+                                      {podeExcluir && a?.id ? (
+                                        <button type="button" className={BOTAO_LINHA} disabled={ocupado} onClick={() => vinculosDoApontamento(etapa, a)} data-testid={`processo-etapa-${n}-apontamento-${k}-vinculos`}>
+                                          {t("common.vinculos", "Vínculos")}
                                         </button>
                                       ) : null}
                                       {podeExcluir ? (

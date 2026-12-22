@@ -204,6 +204,7 @@ export const API_ERROR_CODES = Object.freeze({
   FORMULACAO_EM_USO: 'FORMULACAO_EM_USO',
   // D-PROD-205 — Leitura de cocho.
   LEITURA_COCHO_NOT_FOUND: 'LEITURA_COCHO_NOT_FOUND',
+  LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO: 'LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO',
   // D-PROD-219 — Medição de Forragem.
   MEDICAO_FORRAGEM_NOT_FOUND: 'MEDICAO_FORRAGEM_NOT_FOUND',
   // D-PROD-230 — Assistente só de leitura.
@@ -373,6 +374,7 @@ const MENSAGENS = Object.freeze({
   get [API_ERROR_CODES.FORMULACAO_NAME_CONFLICT]() { return t("errors.jaExisteUmaFormulacaoComEsteNome", "Já existe uma formulação com este nome nesta fazenda."); },
   get [API_ERROR_CODES.FORMULACAO_EM_USO]() { return t("errors.estaFormulacaoJaFoiUsadaEmLancamento", "Esta formulação já foi usada em lançamento(s) de suplementação e não pode ser excluída. Inative-a."); },
   get [API_ERROR_CODES.LEITURA_COCHO_NOT_FOUND]() { return t("errors.estaLeituraDeCochoNaoFoiEncontrada", "Esta leitura de cocho não foi encontrada. Atualize o mapa e tente novamente."); },
+  get [API_ERROR_CODES.LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO]() { return t("errors.estaLeituraReajustouUmCicloFechado", "Esta leitura não pode ser excluída: ela reajustou um ciclo do cocho que já fechou. Nada foi apagado."); },
   get [API_ERROR_CODES.MEDICAO_FORRAGEM_NOT_FOUND]() { return t("errors.estaMedicaoDeForragemNaoFoiEncontrada", "Esta medição de forragem não foi encontrada. Atualize o mapa e tente novamente."); },
   get [API_ERROR_CODES.ASSISTENTE_NAO_CONFIGURADO]() { return t("errors.oAssistenteAindaNaoEstaConfiguradoFalta", "O assistente ainda não está configurado. Falta cadastrar a chave da API no servidor."); },
   get [API_ERROR_CODES.ASSISTENTE_INDISPONIVEL]() { return t("errors.oAssistenteNaoRespondeuAgoraTenteDe", "O assistente não respondeu agora. Tente de novo em instantes."); },

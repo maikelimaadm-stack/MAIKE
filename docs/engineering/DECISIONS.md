@@ -16712,4 +16712,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
 
+## D-PROD-771 — A ação Vínculos nas telas: o que usa o registro, e por isso ele não pode ser excluído
+
+**Data:** 2026-12-22 · **Tipo:** visual (web, Android e iPhone), sem servidor, sem migração · **Base:** D-PROD-770, D-PROD-503, D-PROD-564, D-PROD-568
+
+- **Contexto:** o servidor já diz o que prende cada registro (D-PROD-770), mas quem tentava excluir só via a recusa. Pedido de Maike, com a imagem aprovada em 22/12/2026.
+- **Decisão:** (1) Uma janela só, `JanelaVinculos`, montada uma vez no aplicativo e aberta por `abrirVinculos({ entidade, id })` de qualquer tela. (2) O motor Base1 ganha a propriedade `vinculos`: com um registro marcado, a barra do computador mostra o botão "Vínculos" entre Duplicar e Excluir, e no celular ele entra no menu e no botão redondo. (3) Todos os cadastros, o Cadastro do Mapa, o editor do mapa, os documentos do estoque, o financeiro, as tarefas, as atividades e os tipos de bem têm a ação. (4) Tocar numa linha que tem tela própria, na fazenda aberta, abre o registro.
+- **Regras:** nenhuma regra de exclusão muda; a janela só lê. O texto diz "por isso não pode ser excluído" só quando algo prende de verdade. "Deixe inativo" aparece só onde a tela tem o inativo. Grupo de módulo sem acesso mostra só a quantidade.
+- **Onde a linha não é o próprio registro:** o ponto do mapa mostra os vínculos do cocho, depósito ou bebedouro ligado a ele; o movimento do estoque, os da entrada, saída ou ajuste de onde veio.
+- **Fora:** linha do mapa, usuário e estação (nada os prende). O abastecimento aparece na lista sem abrir, até a tela nova dele entrar.
+- **Sem internet:** a janela avisa que precisa de conexão; o resto da tela segue igual.
+- **R14/R15/R16:** a mesma janela no site e no aplicativo, tela cheia no celular; no iPhone o menu é o do sistema, com o símbolo `link`. Chega ao aplicativo no próximo build.
+- **Reversão:** reverter o commit.
+- **Testes:** `vinculosD771` (textos, janela, botão, registro aberto e todas as telas) e as imagens `vinculos-acao` e `vinculos-janela`.
+
 <!-- Próxima decisão: D-PROD-657 -->

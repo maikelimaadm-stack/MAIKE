@@ -21,6 +21,7 @@ import {
   excluirCatalogo,
   listarCatalogoPagina,
 } from "@/services/patrimonioCatalogoService";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t } from "@/lib/i18n";
 
 /** Raiz das consultas da lista de tipos (o cadastro rápido e a gravação invalidam por ela). */
@@ -450,6 +451,11 @@ export default function GerenciarTiposDialog({ aberto, onFechar, acoes }) {
                         {acoes.inativarCatalogo && inativo && comVersao ? (
                           <button type="button" className="tb-btn" onClick={() => reativar(r)} disabled={salvando} aria-label={t("machinery.reativar2", "Reativar {{nome}}", { nome: nome || t("machinery.tipo2", "tipo") })}>
                             {t("machinery.reativar", "Reativar")}
+                          </button>
+                        ) : null}
+                        {acoes.excluirCatalogo ? (
+                          <button type="button" className="tb-btn" onClick={() => abrirVinculos({ entidade: "TipoPatrimonial", id: String(id), nome })} disabled={salvando} data-testid={`gerenciar-tipo-vinculos-${id}`}>
+                            {t("common.vinculos", "Vínculos")}
                           </button>
                         ) : null}
                         {acoes.excluirCatalogo && comVersao ? (

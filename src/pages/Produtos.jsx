@@ -370,6 +370,7 @@ export default function Produtos() {
   return (
     <>
       <CadastroBase1Screen
+        vinculos="Produto"
         workspaceTitle={t("inventory.produtos", "Produtos")}
         searchPlaceholder={t("inventory.buscarProdutos", "Buscar produtos…")}
         formId={FORMULARIO_PRODUTO_ID}

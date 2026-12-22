@@ -57,6 +57,7 @@ import {
 import { DadoDoResumo, ResumoDoServico } from "@/components/lancar-atividade/maquinas-servico/pecas";
 import { ManutencaoDoBem, TelaHistoricoDaMaquina, bemDasTelas } from "@/components/manutencao-bem";
 import { casasDaEmpresa, comSimbolo } from "@/lib/regional/formato";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t, tn } from "@/lib/i18n";
 
 // R17: os ícones de ação, de controle e das atividades vêm da biblioteca única.
@@ -1115,6 +1116,16 @@ export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEdita
         setErro(null);
         dados.excluir.mutate(item, { onSuccess: onVoltar, onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))) });
       },
+    });
+  }
+  // D-PROD-771: o que prende a atividade (só a que já está no servidor).
+  if (permissoes.excluir && item?.id && !item._aguardando) {
+    botoes.push({
+      chave: "vinculos",
+      rotulo: t("common.vinculos", "Vínculos"),
+      tom: "branco",
+      desabilitado: excluindo,
+      onClick: () => abrirVinculos({ entidade: "ApontamentoAtividade", id: String(item.id), nome: item?.tipo_nome ?? null }),
     });
   }
   // D-PROD-691: o que espera envio só se exclui; para mudar, exclui e lança de novo.

@@ -21,6 +21,27 @@ for (const { nome, rota, texto } of TELAS) {
   });
 }
 
+// D-PROD-771: a ação Vínculos do produto marcado (na barra do computador; no celular, no botão redondo) e a janela dela.
+test('vínculos do produto', async ({ page }) => {
+  await page.goto('/produtos');
+  await esperarTela(page, page.getByText('Glifosato'));
+  const cartao = page.getByRole('button', { name: 'Selecionar Glifosato' }).or(page.getByRole('checkbox', { name: 'Selecionar Glifosato' })).filter({ visible: true });
+  if (await cartao.count()) await cartao.first().click();
+  else await page.getByRole('row').filter({ hasText: 'Glifosato' }).first().getByLabel('Selecionar linha').click();
+  const redondo = page.locator('.mk-dial__fab').filter({ visible: true });
+  if (await redondo.count()) await redondo.click();
+  const acao = page.getByRole('button', { name: 'Vínculos' }).filter({ visible: true }).first();
+  await expect(acao).toBeEnabled();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('vinculos-acao.png');
+  await acao.click();
+  await expect(page.getByTestId('vinculos-resumo')).toContainText('12 registros usam este produto');
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('vinculos-janela.png');
+});
+
 // D-PROD-728: no monitor largo o Início muda para quatro colunas e ocupa a tela toda.
 test('início no monitor', async ({ page }) => {
   test.skip(!test.info().project.name.startsWith('computador'), 'só no computador');

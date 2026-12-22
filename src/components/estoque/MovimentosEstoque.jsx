@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
@@ -42,6 +42,9 @@ import { detalharSaidaEstoque } from "@/services/estoqueSaidasService";
 import { listarDepositosDoFiltro, listarDocumentosEstoque, listarMovimentosEstoque, listarProdutosDoFiltro } from "@/services/estoqueConsultaService";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { mensagensDosAvisos } from "@/lib/vinculoEstoqueRegras";
+import { usePedidoDeRegistro } from "@/hooks/useVinculosDaTela";
+import { TIPOS_DO_MOVIMENTO, vinculosDoMovimento } from "@/lib/vinculos/vinculosDaLinha";
+import { abrirVinculos, registroAtendido } from "@/lib/vinculos/vinculosBus";
 import { t } from "@/lib/i18n";
 
 const NO_OP = () => {};
@@ -290,6 +293,18 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     return setAberto({ ...linha, id: String(linha.movimento_id || linha.id) });
   };
 
+  // D-PROD-771: o movimento tocado na janela Vínculos abre no detalhe dele, sem depender dos filtros da lista.
+  const pedidoDosVinculos = usePedidoDeRegistro(TIPOS_DO_MOVIMENTO);
+  useEffect(() => {
+    if (!pedidoDosVinculos) return;
+    const doc = { id: pedidoDosVinculos.id, numero: pedidoDosVinculos.numero ?? "" };
+    if (pedidoDosVinculos.tipo === "EntradaEstoque") setEntradaAberta(doc);
+    else if (pedidoDosVinculos.tipo === "SaidaEstoque") setSaidaAberta(doc);
+    else if (pedidoDosVinculos.tipo === "AjusteEstoque") setAjusteAberto(doc);
+    else setAberto(doc);
+    registroAtendido(pedidoDosVinculos);
+  }, [pedidoDosVinculos]);
+
   /** O ⚡ da linha (grade e cards). @param {any} linha */
   const renderAcoesDaLinha = (linha) => {
     const doc = documentoDaLinha(linha);
@@ -302,6 +317,8 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         if (podeAcao(doc, "editar")) acoes.push({ key: "editar", label: t("common.editar", "Editar"), onSelect: () => void abrirDocumento(doc, "editar", numero, linha) });
         if (podeAcao(doc, "duplicar")) acoes.push({ key: "duplicar", label: t("common.duplicar", "Duplicar"), onSelect: () => void abrirDocumento(doc, "duplicar", numero, linha) });
       }
+      const alvo = vinculosDoMovimento(linha);
+      if (alvo) acoes.push({ key: "vinculos", label: t("common.vinculos", "Vínculos"), onSelect: () => abrirVinculos(alvo) });
       if (podeAcao(doc, "excluir")) acoes.push({ key: "excluir", label: t("common.excluir", "Excluir"), danger: true, onSelect: () => void abrirDocumento(doc, "excluir", numero, linha) });
     }
     return (
@@ -436,6 +453,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        vinculos={vinculosDoMovimento}
         workspaceTitle={t("common.estoque", "Estoque")}
         searchPlaceholder={t("inventory.buscarMovimentos", "Buscar movimentos…")}
         createLabel={t("inventory.novoMovimento", "Novo movimento")}

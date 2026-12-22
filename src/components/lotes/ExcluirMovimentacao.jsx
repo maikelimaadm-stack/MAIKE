@@ -20,6 +20,7 @@ import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { nutricaoAguardandoEnvio } from "@/services/sincronizacaoService";
 import SimNao from "@/components/common/SimNao";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t, tn } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
 
@@ -638,6 +639,9 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
           {e && !e.elegivel && !desconhecido && (
             <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
               {(e.codigo && e.codigo in MENSAGENS_RECUSA ? mensagemDeRecusa(e.codigo, e.detalhes) : null) || motivoDoServidorNoMapa(e.motivo) || t("livestock.exclusaoIndisponivel", "Exclusão indisponível.")}
+              <button type="button" className="tb-btn mt-2 block" onClick={() => abrirVinculos({ entidade: "MovimentacaoMapa", id: String(movimento.id) })} data-testid="movimentacao-vinculos">
+                {t("common.vinculos", "Vínculos")}
+              </button>
             </div>
           )}
           {(e?.elegivel || desconhecido) && (
