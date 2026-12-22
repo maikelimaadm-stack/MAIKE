@@ -1,5 +1,5 @@
 /**
- * Rotas da plataforma (D-PROD-730) — SOMENTE LEITURA.
+ * Rotas da plataforma (D-PROD-734) — SOMENTE LEITURA.
  *
  *  GET /plataforma/fontes                 o que a pessoa pode ler: fontes, campos, operadores e agregações
  *  GET /plataforma/indicadores            os indicadores que ela pode ver, com a definição por extenso

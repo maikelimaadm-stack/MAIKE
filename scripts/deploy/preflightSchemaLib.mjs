@@ -317,6 +317,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // migration vai à produção ANTES do merge.
   ['AuditLog', 'aparelho_id'],
   ['PlanoManutencaoBem', 'base_data'],
+  // D-PROD-730 (lixeira): toda exclusão guarda o item na lixeira na mesma transação; sem a migration `20270108100000_lixeira`,
+  // qualquer exclusão responde 500. A migration vai à produção ANTES do merge.
+  ['ItemLixeira', 'expira_em'],
 ]);
 
 /**

@@ -18,6 +18,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { CASAS_QUANTIDADE, dec } from '../financeiro/decimalFinanceiro.js';
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_REPOSICAO = 'ProdutoReposicaoLocal';
 /** Teto da quantidade: cabe em DECIMAL(14,4). */
@@ -178,6 +179,11 @@ export const excluirReposicao = async (contexto, id, query = {}) => {
     const empresaId = await exigirEmpresaDoTenant(tx, cli, query.empresa_id);
     const anterior = await tx.produtoReposicaoLocal.findUnique({ where: { cliente_id_id: { cliente_id: cli, id } } });
     if (!anterior || anterior.empresa_id !== empresaId) throw naoEncontrado();
+    const [produto, local] = await Promise.all([
+      tx.produto.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: anterior.produto_id } }, select: { nome_produto: true } }),
+      tx.localEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: anterior.local_estoque_id } }, select: { nome: true } }),
+    ]);
+    await guardarNaLixeira(contexto, tx, { entidade: 'ProdutoReposicaoLocal', id, nome: [produto?.nome_produto, local?.nome].filter(Boolean).join(' · ') });
     await tx.produtoReposicaoLocal.delete({ where: { id: anterior.id } });
     await registrarEvento(contexto, {
       acao: 'reposicao_local.excluir',

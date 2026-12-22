@@ -41,6 +41,7 @@ import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { TIPO_ALTERAR, TIPO_CRIAR, TIPO_EXCLUIR } from './automacaoTipos.js';
 import { buscarOperacao, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { ATRASO_PADRAO_SEGUNDOS, FONTES, codificarCursor, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const GATILHOS = Object.freeze(['evento', 'agenda']);
 export const ACOES = Object.freeze({
@@ -223,6 +224,10 @@ export const excluirAutomacao = async (contexto, id, corpo = {}) => {
   return prisma.$transaction(async (tx) => comRecibo(tx, auth.clienteId, operationKey, TIPO_EXCLUIR, { id, empresa_id: empresaPedida ?? null }, async () => {
     const atual = await tx.automacao.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
     if (!atual || atual.acao === REGRA || (empresaPedida != null && atual.empresa_id !== empresaPedida)) throw naoEncontrada();
+    const avisos = await tx.avisoInterno.findMany({ where: { cliente_id: auth.clienteId, automacao_id: id }, select: { id: true } });
+    await guardarNaLixeira(contexto, tx, {
+      entidade: ENTIDADE, id, ligacoes: avisos.length ? [{ tabela: 'AvisoInterno', ids: avisos.map((a) => a.id), de: { automacao_id: null }, para: { automacao_id: id } }] : [],
+    });
     await tx.avisoInterno.updateMany({ where: { cliente_id: auth.clienteId, automacao_id: id }, data: { automacao_id: null } });
     await tx.automacao.delete({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
     await registrarEvento(contexto, { acao: 'automacao.excluir', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: publico(atual) }, tx);
@@ -303,7 +308,7 @@ export const rodarAutomacoes = async (opcoes = {}) => {
   const prazo = Date.now() + (opcoes.tempo_ms ?? 40_000);
   const agora = await agoraDoBanco(prisma);
   const devidas = await prisma.automacao.findMany({
-    where: { ativo: true, acao: { not: REGRA }, OR: [{ gatilho: 'evento' }, { gatilho: 'agenda', proxima_em: { lte: agora } }] },
+    where: { ativo: true, acao: { not: REGRA }, cliente: { ativo: true }, OR: [{ gatilho: 'evento' }, { gatilho: 'agenda', proxima_em: { lte: agora } }] },
     orderBy: [{ ultima_em: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
     take: limite,
     select: { id: true, cliente_id: true },

@@ -33,6 +33,8 @@ import { bancoTemManutencao, exigirManutencaoNoBanco, manutencaoInvalida } from 
 import { carregarBemDaManutencao, dataPura, informado, paraData, reprogramarPlano, textoDecimal, textoOuNulo } from './planoManutencaoService.js';
 import { baixarLinhas, devolverLinhas, devolverNaExclusao, exigirNadaDepois } from './saidaEstoqueRegistro.js';
 import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { linhasParaRefazer, nomeNaLixeira } from '../processosArea/dadosParaLixeira.js';
 import { VALOR_ATE_4_CASAS, exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
 
 export const TIPO_MANUTENCAO_LANCAR = 'manutencao_bem_lancar';
@@ -381,8 +383,9 @@ export const listarManutencoes = async (contexto, filtros) => {
  * Lançar a manutenção do bem. Idempotente por `operation_id`.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {Record<string, any>} entrada
+ * @param {import('../processosArea/dadosParaLixeira.js').Restauracao|null} [restauracao] D-PROD-730: a volta da lixeira
  */
-export const criarManutencao = async (contexto, entrada) => {
+export const criarManutencao = async (contexto, entrada, restauracao = null) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   await exigirManutencaoNoBanco(getPrismaClient());
@@ -437,6 +440,7 @@ export const criarManutencao = async (contexto, entrada) => {
       const movimentos = await lancarItens(tx, contexto, cli, { empresaId, manutencaoId: id, bemNome: bem.nome, dia: String(entrada.data), novas, preparo });
       await numerarMovimentos(tx, cli, movimentos);
     }
+    await restauracao?.aoGravar(tx, id);
     await reprogramarPlano(tx, cli, informado(entrada.plano_id) ? String(entrada.plano_id) : null);
     const criada = await buscarManutencao(tx, cli, id);
     await registrarEvento(contexto, { acao: 'create', entidade: 'ManutencaoBem', entidadeId: id, dadosNovos: { bem_id: bem.id, ...retrato(criada) } }, tx);
@@ -630,6 +634,33 @@ export const excluirManutencao = async (contexto, id) => {
     const m = await buscarManutencao(tx, cli, id);
     if (!m || m.excluido_em) throw manutencaoNaoEncontrada();
     const vigentes = m.itens ?? [];
+    const { linhas, saidas } = await linhasParaRefazer(tx, cli, vigentes);
+    await guardarNaLixeira(contexto, tx, {
+      entidade: 'ManutencaoBem',
+      id: m.id,
+      nome: nomeNaLixeira([m.descricao.slice(0, 120), m.bem?.nome], m.data),
+      empresaId: m.empresa_id,
+      dados: {
+        corpo: {
+          empresa_id: m.empresa_id,
+          bem_id: m.bem_id,
+          maquina_servico_id: m.maquina_servico_id,
+          tipo: m.tipo,
+          descricao: m.descricao,
+          data: dataPura(m.data),
+          data_conclusao: dataPura(m.data_conclusao),
+          leitura: textoDecimal(m.leitura),
+          oficina_id: m.oficina_id,
+          valor_mao_de_obra: textoDinheiro(m.valor_mao_de_obra),
+          valor_terceiro: textoDinheiro(m.valor_terceiro),
+          horas_parada: textoDecimal(m.horas_parada),
+          plano_id: m.plano_id,
+          observacao: m.observacao,
+          itens: linhas,
+        },
+        original: { usuario_id: m.usuario_id, createdAt: m.createdAt, medidor_tipo: m.medidor_tipo, medidor_unidade: m.medidor_unidade, saidas },
+      },
+    });
     let recalculo = null;
     if (vigentes.length) {
       const { hoje } = await hojeDaEmpresa(tx, cli, m.empresa_id);

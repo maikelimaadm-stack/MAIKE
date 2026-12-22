@@ -16586,11 +16586,25 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
-## D-PROD-730 — Plataforma: base comum, catálogo de dados, indicadores e a porta (PR 1)
+## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703
+
+- **Contexto:** toda exclusão era definitiva: o cadastro saía da tabela e o lançamento era desfeito sem caminho de volta. O proprietário pediu uma lixeira, com 30 dias, que valha também para a organização e não para o usuário. Relatório: [`MAIKE-LIXEIRA-D730-REPORT.md`](./MAIKE-LIXEIRA-D730-REPORT.md); aplicação: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md).
+- **Decisão:** (1) uma tabela só, `ItemLixeira`, com a cópia do que saiu. **O registro continua saindo da tabela dele**, e o documento de estoque, financeiro e rebanho continua estornado como hoje: saldo, lista, relatório, busca e MAK IA não precisam filtrar nada. (2) A cópia entra na mesma transação da exclusão, por uma função só (`guardarNaLixeira`), e o tipo precisa estar no registro fechado (`lixeiraTipos.js`). (3) Três jeitos de voltar: `COPIA` (cadastros, tarefas, mapa, rebanho: volta igual, com o mesmo id), `REFAZER` (estoque, financeiro, atividade, máquina: lançado de novo pelos comandos que já existem, com número novo, os mesmos lotes ou recusa) e `SEM_VOLTA` (ajuste de contagem). (4) Vê e restaura quem pode excluir aquele tipo naquela fazenda. (5) A trilha registra quem excluiu e quem restaurou. (6) Organização: com `guardar_30_dias`, o acesso fecha na hora, os outros usuários perdem os dados pessoais na hora, e só o dono pode voltar atrás em 30 dias; sem o campo, é como hoje. (7) Usuário não vai para a lixeira.
+- **Remoção definitiva:** pronta e testada, **desligada** (`LIXEIRA_REMOCAO_LIGADA`). Só o proprietário manda ligar. A exclusão da organização vencida termina sempre: é o prazo que o dono escolheu.
+- **Alternativa recusada:** marcar `excluido_em` em cada tabela. Pediria coluna em dezenas de tabelas e um filtro em cada consulta; uma esquecida poria o excluído de volta no saldo.
+- **Preservado:** as regras de quem pode excluir e quando; edição e substituição não vão para a lixeira; cancelamento continua visível no módulo; os textos de Privacidade e de exclusão da conta continuam verdadeiros, porque o aplicativo de hoje não manda `guardar_30_dias`.
+- **R10:** `cliente_id` em toda consulta, unique e índices com ele na frente, RLS ligado. A volta confere as chaves no mesmo cliente antes de gravar.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. A tela vem em outra PR, depois do Base1. Sem build.
+- **Reversão:** reverter o commit e, se quiser, apagar a tabela (perde o que estiver na lixeira; nada mais). Runbook, §5.
+- **Testes:** `lixeiraCopia`, `lixeira`, `lixeiraEstoque`, `lixeiraFinanceiro`, `lixeiraMaquinas`, `lixeiraRebanho` (novos). O LX8 reprova arquivo que apaga registro sem guardar, e o `lixeiraCopia` compara a lista de tabelas filhas com o banco.
+
+## D-PROD-734 — Plataforma: base comum, catálogo de dados, indicadores e a porta (PR 1)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor e código compartilhado), sem migração e sem tela · **Base:** D-PROD-595, D-PROD-701, D-PROD-704
 
-- **Autorização:** o proprietário pediu em 21/12 automações, relatórios, indicadores, importador e Studio, e em 22/12 que virem um módulo só, que um dia possa ser usado separado. É exceção, só para esse módulo, ao que D-PROD-01, D-PROD-03 e D-PROD-155 deixavam fora do produto (relatórios genéricos, low-code, relatórios financeiros). O resto dessas decisões continua. Relatório: [`MAIKE-PLATAFORMA-01-BASE-D730-REPORT.md`](./MAIKE-PLATAFORMA-01-BASE-D730-REPORT.md).
+- **Autorização:** o proprietário pediu em 21/12 automações, relatórios, indicadores, importador e Studio, e em 22/12 que virem um módulo só, que um dia possa ser usado separado. É exceção, só para esse módulo, ao que D-PROD-01, D-PROD-03 e D-PROD-155 deixavam fora do produto (relatórios genéricos, low-code, relatórios financeiros). O resto dessas decisões continua. Relatório: [`MAIKE-PLATAFORMA-01-BASE-D734-REPORT.md`](./MAIKE-PLATAFORMA-01-BASE-D734-REPORT.md).
 - **Decisão, motor:** condições, fórmulas, agregações e períodos ficam em `compartilhado/plataforma/`, código puro que roda igual no servidor e no aparelho. Fórmula é árvore de dados, nunca texto executado. O campo diz a medida e a unidade: unidades diferentes não se somam nem se comparam sem conversão escrita; linhas de unidades ou moedas misturadas ficam sem total, com o motivo, e número que tem a unidade noutra coluna só se junta com quem usa a mesma. Sem dado ou com divisão por zero, o valor é vazio, nunca zero.
 - **Decisão, dados:** cada fonte é uma declaração (o que é, quem pode ver, de onde vem cada campo), separada do leitor. Quem não tem a permissão da tela não vê a fonte nem o campo. Telefone, e-mail e documento de pessoa não entram. A leitura é sempre de um cliente e de uma fazenda, numa transação em que o banco recusa gravar, com limite de tempo e de linhas; passou do limite, recusa em vez de somar pela metade.
 - **Decisão, porta:** só `backend/src/plataforma/porta/` importa o resto do MAIKE (sessão, permissão, recibo, histórico, numeração, cadastros, banco). O `gate:fronteira-plataforma` cobra. Módulo criado no Studio usa uma linha própria de permissão (`studio:<id>`), avaliada pela mesma regra das telas.
@@ -16608,13 +16622,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Alternativa recusada:** SQL ou expressão escrita pela pessoa. Abre porta para ler outro cliente e não roda no aparelho.
 - **R14/R15/R16:** nenhuma tela, cor ou texto muda; nada a instalar nos aparelhos.
 - **Reversão:** reverter o commit; nada é gravado.
-- **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD730` e `fronteira-plataforma`.
+- **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD734` e `fronteira-plataforma`.
+
 
 ## D-PROD-731 — Automações por regra com condição, propostas e central de avisos (PR 2)
 
-**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-591, D-PROD-730, D-PROD-750
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-591, D-PROD-734, D-PROD-750
 
-- **Autorização:** o mesmo pedido da D-PROD-730. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md`](./MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md).
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md`](./MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md).
 - **Decisão, regra:** a automação é um documento de dados (quando, o que olhar, condição, o que fazer), guardado e publicado como qualquer definição do módulo. A linha de `Automacao` guarda só o andamento em cada fazenda. Nasce desligada.
 - **Decisão, o que ela faz:** avisar dentro do sistema ou deixar um lançamento pronto. **Automação não grava lançamento.** A proposta só vira lançamento pela rota real, com a sessão, a permissão e o recibo de quem confirmou. Só operação que cria pode ser proposta; mudar, cancelar, excluir e criar automação ficam de fora.
 - **Decisão, permissão:** roda com a permissão de quem publicou, relida na hora. Aviso e proposta guardam de que dados vieram e que campos citam, e quem não vê algum deles não vê o aviso nem a proposta.
@@ -16626,7 +16641,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 ## D-PROD-740 — MAK Studio: a base de definições (rascunho, versões e publicação)
 
-**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (2 tabelas novas), sem tela · **Base:** D-PROD-730, D-PROD-03
+**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (2 tabelas novas), sem tela · **Base:** D-PROD-734, D-PROD-03
 
 - **Contexto:** o MAK Studio cria módulos e aplicativos sem programar. A definição é um documento declarativo, com campos, regras e telas de uma lista fechada; nada dela vira código, SQL ou tabela nova.
 - **Decisão:** (1) o núcleo e o serviço moram em `compartilhado/makStudio/`, sem importar nada do MAIKE, e falam com o sistema por uma porta (`backend/src/plataforma/porta/studio.js`); (2) `Definicao` guarda o rascunho e o que está publicado; `DefinicaoVersao` guarda cada documento publicado, com número e sha256, e o servidor nunca o altera; (3) `tipo` é conferido no serviço, sem lista no banco, para relatório, automação e indicador usarem a mesma base sem migração; (4) publicar para teste cria a versão, e publicar para todos só promove a que já está em teste; (5) toda gravação leva `operation_id` e a `versao` que a pessoa viu; o recibo não guarda o documento.

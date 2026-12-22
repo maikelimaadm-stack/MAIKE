@@ -152,6 +152,7 @@ model Cliente {
   entradasEstoqueDespesas      EntradaEstoqueDespesa[] // D-PROD-576
   produtosReposicaoLocal       ProdutoReposicaoLocal[] // D-PROD-578
   automacoes                   Automacao[] // D-PROD-591
+  itensLixeira                 ItemLixeira[] // D-PROD-730
   avisosInternos               AvisoInterno[] // D-PROD-591
   execucoesDeAutomacao         AutomacaoExecucao[] // D-PROD-731
   propostasDeAutomacao         PropostaAutomacao[]
@@ -4850,6 +4851,42 @@ model AjusteEstoqueEvento {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id, ajuste_id, createdAt], map: "AjusteEstoqueEvento_ajuste_idx")
+}
+
+/// D-PROD-730 — lixeira: o que foi excluído, por 30 dias (`expira_em`). `modo`: COPIA (as linhas inteiras em `dados`, por
+/// tabela; restaurar as grava de volta com o mesmo id), REFAZER (o documento continua no banco, excluído com estorno;
+/// restaurar lança outro igual pelo comando do módulo) ou SEM_VOLTA (só aparece, com o porquê). `situacao`: NA_LIXEIRA,
+/// RESTAURADO ou REMOVIDO; fora de NA_LIXEIRA, `dados` e `ligacoes` ficam nulos. Quem fez vai só pelo id.
+model ItemLixeira {
+  id                 String    @id @default(cuid())
+  cliente_id         String    @db.VarChar(64)
+  /// Nulo no cadastro do cliente inteiro (vale para todas as fazendas).
+  empresa_id         String?   @db.VarChar(64)
+  /// Nome da entidade na trilha (`AuditLog.entidade`); lista fechada em `modules/lixeira/lixeiraTipos.js`.
+  entidade           String    @db.VarChar(64)
+  registro_id        String    @db.VarChar(64)
+  nome               String    @db.VarChar(255)
+  modo               String    @db.VarChar(16)
+  situacao           String    @default("NA_LIXEIRA") @db.VarChar(16)
+  dados              Json?
+  /// O que a exclusão mudou em volta (ex.: os cochos que perderam o depósito), para religar ao restaurar.
+  ligacoes           Json?
+  excluido_em        DateTime  @default(now())
+  excluido_por_id    String?   @db.VarChar(64)
+  expira_em          DateTime
+  restaurado_em      DateTime?
+  restaurado_por_id  String?   @db.VarChar(64)
+  /// REFAZER: o documento novo.
+  restaurado_como_id String?   @db.VarChar(64)
+  removido_em        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, situacao, excluido_em, id])
+  @@index([cliente_id, entidade, registro_id])
 }
 
 // Automacao — D-PROD-591 (MAK IA etapa 5). Regra que roda com o chat fechado: lê os fatos da central de eventos

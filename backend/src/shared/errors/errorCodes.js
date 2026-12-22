@@ -267,6 +267,11 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 409,
     meaning: 'a empresa tem registros vinculados (details.vinculos) e não pode ser excluída; nada foi apagado',
   },
+  // D-PROD-730 — lixeira de 30 dias.
+  LIXEIRA_ITEM_NOT_FOUND: { http: 404, meaning: 'o item não existe neste tenant, já venceu ou já foi removido da lixeira' },
+  LIXEIRA_RESTAURE_ANTES: { http: 409, meaning: 'o registro usa outro que também está na lixeira (details.item_id): restaure aquele antes; nada foi gravado' },
+  LIXEIRA_NOME_EM_USO: { http: 409, meaning: 'outro registro já usa o mesmo nome, número ou código; nada foi gravado' },
+  LIXEIRA_SEM_VOLTA: { http: 409, meaning: 'este registro não pode voltar (a mensagem diz o porquê); nada foi gravado' },
   MARCA_NOT_FOUND: { http: 404, meaning: 'id não identifica marca deste tenant' },
   MARCA_NAME_CONFLICT: {
     http: 409,
@@ -935,6 +940,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   CONTA_ULTIMO_ADMINISTRADOR: { http: 409, meaning: 'único administrador ativo da organização não exclui a própria conta: transferir a administração ou excluir a organização' },
   CONTA_APENAS_DONO: { http: 403, meaning: 'só o dono da organização pode excluí-la ou transferir a propriedade; nada foi alterado' },
   CONTA_DONO_NAO_EXCLUI: { http: 409, meaning: 'o dono da organização não exclui a própria conta: transferir a propriedade ou excluir a organização' },
+  // D-PROD-730 — a organização excluída com 30 dias para voltar.
+  ORGANIZACAO_NA_LIXEIRA: { http: 403, meaning: 'login e senha do dono conferem, mas a organização foi excluída e ainda pode voltar (details.pode_voltar_ate): só restaurar' },
+  ORGANIZACAO_SEM_VOLTA: { http: 404, meaning: 'não há organização excluída que este login possa restaurar, ou o prazo acabou' },
   CONTA_DESTINO_INVALIDO: { http: 400, meaning: 'destino da transferência de propriedade inválido (a própria conta, inativa ou excluída); nada foi alterado' },
   ADMIN_CLIENTE_EXCLUIDO: { http: 409, meaning: 'organização excluída pelo dono da organização não pode ser reativada pelo MAIKE Admin' },
   USUARIO_SENHA_ATUAL_INVALIDA: { http: 403, meaning: 'senha atual ausente ou incorreta para trocar a própria senha' },
@@ -963,7 +971,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   // MAIKE-ID-GLOBAL — leitura do número do lançamento (por número ou por entidade + id).
   REGISTRO_GLOBAL_NOT_FOUND: { http: 404, meaning: 'número ou lançamento sem ID Global neste tenant' },
-  // D-PROD-730 — plataforma (indicadores, automações, relatórios, importador e Studio): o motivo vai em details.motivo.
+  // D-PROD-734 — plataforma (indicadores, automações, relatórios, importador e Studio): o motivo vai em details.motivo.
   PLATAFORMA_NAO_ENCONTRADO: { http: 404, meaning: 'definição, versão ou registro da plataforma não existe para esta pessoa' },
   PLATAFORMA_CONFLITO: { http: 409, meaning: 'a definição ou o registro da plataforma mudou, ou a situação não permite a ação (details.motivo); nada foi gravado' },
   INTERNAL_ERROR: { http: 500, meaning: 'erro não previsto' },

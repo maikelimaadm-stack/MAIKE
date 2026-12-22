@@ -23,6 +23,7 @@ import {
   montarEnvelopeKeyset,
 } from '../../shared/pagination/keysetCursor.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'LocalEstoque';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -208,6 +209,7 @@ export const excluir = async (contexto, id) => {
     }
 
     // D-PROD-578: o ponto de reposição dos produtos neste depósito é do cadastro: sai junto.
+    await guardarNaLixeira(contexto, tx, { entidade: 'LocalEstoque', id });
     await tx.produtoReposicaoLocal.deleteMany({ where: { cliente_id: auth.clienteId, local_estoque_id: id } });
     await excluirLocalPorId(tx, auth.clienteId, id);
     await registrarEvento(

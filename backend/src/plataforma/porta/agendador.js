@@ -119,7 +119,7 @@ export const agendador = Object.freeze({
 
   /** @param {Date} agora @param {number} limite */
   devidas: (agora, limite) => getPrismaClient().automacao.findMany({
-    where: { acao: 'regra', ativo: true, proxima_em: { lte: agora } }, orderBy: [{ ultima_em: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }], take: limite, select: LINHA,
+    where: { acao: 'regra', ativo: true, cliente: { ativo: true }, proxima_em: { lte: agora } }, orderBy: [{ ultima_em: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }], take: limite, select: LINHA,
   }),
 
   /** O cursor logo depois de um fato. @param {{ id: string, ocorrido_em: string }} fato */

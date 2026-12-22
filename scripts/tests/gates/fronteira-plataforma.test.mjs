@@ -1,4 +1,4 @@
-// D-PROD-730 — gate:fronteira-plataforma.
+// D-PROD-734 — gate:fronteira-plataforma.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanup, makeTempDir, runGate, writeFile } from './helpers.mjs';
@@ -10,7 +10,7 @@ const emPasta = (corpo) => {
 };
 const rodar = (dir) => runGate('gate-fronteira-plataforma.mjs', { cwd: dir, env: { FRONTEIRA_ROOT: dir } });
 
-describe('gate:fronteira-plataforma (D-PROD-730)', () => {
+describe('gate:fronteira-plataforma (D-PROD-734)', () => {
   test('dentro da fronteira passa; a porta importa o que precisar', () => emPasta((dir) => {
     writeFile(dir, 'compartilhado/plataforma/index.js', "export * from './decimal.js';\n// import x from 'react';\n");
     writeFile(dir, 'compartilhado/plataforma/decimal.js', 'export const a = 1;\n');

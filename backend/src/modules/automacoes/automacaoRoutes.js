@@ -25,6 +25,8 @@ import { encerrarSessoesVencidas } from '../assistente/assistenteRealtime.js';
 import { entregarTodasPendentes } from '../assistente/assistenteCotacoes.js';
 import { listarAvisos, rodarRegrasDaPlataforma } from '../../plataforma/porta/index.js';
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, rodarAutomacoes } from './automacaoService.js';
+import { concluirOrganizacoesVencidas } from '../conta/contaService.js';
+import { removerVencidos } from '../lixeira/lixeiraService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const CAMPOS = {
@@ -123,9 +125,26 @@ export const registrarAutomacaoRoutes = async (app) => {
     } catch (erro) {
       request.log.warn({ err: erro }, 'envios de cotação não rodaram');
     }
+    // D-PROD-730: a conta do dono da organização excluída há 30 dias.
+    try {
+      if (Date.now() - inicio < 50_000) {
+        const { falhas } = await concluirOrganizacoesVencidas({ requestId: request.contexto.requestId });
+        for (const f of falhas) request.log.warn({ err: f.erro, cliente_id: f.cliente_id }, 'fim do prazo de uma organização excluída falhou; tenta de novo na próxima rodada');
+      }
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'fim do prazo das organizações excluídas não rodou');
+    }
+    // D-PROD-730: a remoção definitiva do que venceu na lixeira (só com LIXEIRA_REMOCAO_LIGADA).
+    let lixeira = { ligada: false, removidos: 0 };
+    try {
+      if (Date.now() - inicio < 50_000) lixeira = await removerVencidos({ requestId: request.contexto.requestId });
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'remoção dos vencidos da lixeira não rodou');
+    }
     let base = realtime.encerradas ? { ...automacoes, realtime } : automacoes;
     if (regras && Object.values(regras).some(Boolean)) base = { ...base, regras };
     if (cotacoes.tentados) base = { ...base, cotacoes };
+    if (lixeira.ligada) base = { ...base, lixeira };
     return tarefas.ligadas ? { ...base, tarefas } : base;
   };
   app.get('/automacoes/rodar', rodar);
