@@ -529,41 +529,63 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
             width: max(call.getDouble("largura") ?? 1, 1),
             height: max(call.getDouble("altura") ?? 1, 1)
         )
+        guard !opcoes.isEmpty else {
+            call.reject("Sem opções.")
+            return
+        }
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, let dono = self.bridge?.viewController, let web = self.bridge?.webView else {
+            guard let self = self else {
                 call.reject("O pop-up do sistema não está disponível.")
                 return
             }
-            // D-PROD-571: a página já desistiu deste pop-up (saiu da tela antes dele abrir).
-            if self.menuFechadoAntes == sessao {
-                self.menuFechadoAntes = nil
-                call.resolve(["cancelou": true, "sessao": sessao])
-                return
-            }
-            guard !opcoes.isEmpty else {
-                call.reject("Sem opções.")
-                return
-            }
-            guard dono.presentedViewController == nil else {
-                call.reject("Já há uma janela do sistema aberta.")
-                return
-            }
-            let menu = MenuDoBotao(opcoes: opcoes, titulo: titulo)
-            menu.aoTerminar = { [weak self, weak menu] id in
-                if let self = self, self.menu === menu {
-                    self.menu = nil
-                    self.sessaoDoMenu = nil
-                }
-                if let id = id {
-                    call.resolve(["id": id, "sessao": sessao])
-                } else {
-                    call.resolve(["cancelou": true, "sessao": sessao])
-                }
-            }
-            self.menu = menu
-            self.sessaoDoMenu = sessao
-            MenuDoBotao.abrir(menu, de: dono, em: web, alvo: alvo, estilo: self.casa?.estilo ?? .unspecified)
+            self.apresentarMenu(opcoes, titulo: titulo, alvo: alvo, sessao: sessao, call: call, tentativa: 0)
         }
+    }
+
+    @MainActor
+    private func apresentarMenu(_ opcoes: [OpcaoDoMenu], titulo: String, alvo: CGRect, sessao: String, call: CAPPluginCall, tentativa: Int) {
+        guard let dono = bridge?.viewController, let web = bridge?.webView else {
+            call.reject("O pop-up do sistema não está disponível.")
+            return
+        }
+        // D-PROD-571: a página já desistiu deste pop-up (saiu da tela antes dele abrir).
+        if menuFechadoAntes == sessao {
+            menuFechadoAntes = nil
+            call.resolve(["cancelou": true, "sessao": sessao])
+            return
+        }
+        if let aberta = dono.presentedViewController {
+            // D-PROD-723: um menu que abre outro (Tema, Trocar empresa) pede o segundo com o primeiro ainda fechando:
+            // espera um instante, como a lista. Outra janela aberta: a página abre o dela.
+            if aberta.isBeingDismissed, tentativa < 4 {
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                    guard let self = self else {
+                        call.resolve(["cancelou": true, "sessao": sessao])
+                        return
+                    }
+                    self.apresentarMenu(opcoes, titulo: titulo, alvo: alvo, sessao: sessao, call: call, tentativa: tentativa + 1)
+                }
+                return
+            }
+            call.reject("Já há uma janela do sistema aberta.")
+            return
+        }
+        let menu = MenuDoBotao(opcoes: opcoes, titulo: titulo)
+        menu.aoTerminar = { [weak self, weak menu] id in
+            if let self = self, self.menu === menu {
+                self.menu = nil
+                self.sessaoDoMenu = nil
+            }
+            if let id = id {
+                call.resolve(["id": id, "sessao": sessao])
+            } else {
+                call.resolve(["cancelou": true, "sessao": sessao])
+            }
+        }
+        self.menu = menu
+        self.sessaoDoMenu = sessao
+        MenuDoBotao.abrir(menu, de: dono, em: web, alvo: alvo, estilo: casa?.estilo ?? .unspecified)
     }
 
     /// D-PROD-571 — fecha o pop-up desta abertura sem escolha (a página saiu da tela). `{ sessao }`; o pop-up de

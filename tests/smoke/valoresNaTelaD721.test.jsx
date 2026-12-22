@@ -67,6 +67,17 @@ describe('entrada do Estoque', () => {
     expect([l.total, l.custo]).toEqual(['70', '7']);
   });
 
+  it('D-PROD-723: total apagado ou inválido não salva o unitário de antes', () => {
+    const base = comValor(comValor(linha(), 'quantidade', '2'), 'custo', '50');
+    const invalido = comValor(base, 'total', '100,12345');
+    expect(invalido.custo).toBe('');
+    expect(validarFormularioEntrada(entrada([invalido]), HOJE).erros).toEqual({ 'itens.0.total': 'Valor inválido (até 4 casas decimais).' });
+    expect(Object.keys(validarFormularioEntrada(entrada([comValor(base, 'total', '')]), HOJE).erros)).toEqual(['itens.0.custo']);
+    const certo = comValor(invalido, 'total', '120');
+    expect(certo.custo).toBe('60');
+    expect(validarFormularioEntrada(entrada([certo]), HOJE).ok).toBe(true);
+  });
+
   it('a prévia junta desconto da linha, geral e frete; o corpo leva os ajustes', () => {
     const a = comAjuste(comValor(comValor(linha(), 'quantidade', '100'), 'custo', '10'), 'desconto', PCT('10'));
     const b = comValor(comValor(linha(), 'quantidade', '100'), 'custo', '21');
@@ -122,6 +133,19 @@ describe('lançamento financeiro', () => {
     i = comValorDoItem(i, 'valor_unitario', '3', CTX);
     expect([i.valor_total, i.origem_valor]).toEqual(['', 'unitario']);
     expect(comValorDoItem(i, 'valor_total', '24,00', CTX, '24,00')).toBe(i); // só saiu do campo
+  });
+
+  it('D-PROD-723: total apagado ou inválido não salva o unitário de antes', () => {
+    const base = item({ quantidade: '2', valor_unitario: '50' });
+    const invalido = comValorDoItem(base, 'valor_total', '100,123', CTX, '100,00');
+    expect(invalido.valor_unitario).toBe('');
+    const r = calcularResumo(compra([invalido]), CTX);
+    expect(r.erros['itens.0.valor_total']).toMatch(/2 casas/);
+    expect(r.erros).not.toHaveProperty('itens.0.valor_unitario');
+    expect(r.itens[0].subtotal).toBeNull();
+    expect(calcularResumo(compra([comValorDoItem(base, 'valor_total', '', CTX, '100,00')]), CTX).erros['itens.0.valor_unitario']).toBe('Obrigatório');
+    const certo = comValorDoItem(invalido, 'valor_total', '120', CTX);
+    expect(calcularResumo(compra([certo]), CTX).erros).toEqual({});
   });
 
   it('desconto da linha, geral em percentual e frete: total, parcelas e corpo', () => {

@@ -368,6 +368,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
           limites={LIMITES_TOTAL}
           casasMin={2}
           readOnly={linha.custo_zero}
+          error={e("total")}
           span={4}
           testId={`entrada-linha-${indice}-total`}
         />

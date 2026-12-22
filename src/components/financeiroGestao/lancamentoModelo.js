@@ -619,7 +619,9 @@ export const comValorDoItem = (item, campo, texto, { locale, casas }, mostrado =
   if (novo.origem_valor !== 'total') return { ...novo, valor_total: '' };
   const q = ler('quantidade', novo.quantidade);
   const total = ler('valor_total', novo.valor_total);
-  if (q.ok && total.ok && ehPositivo(q.valor)) novo.valor_unitario = paraTextoDeEdicao(dividirArredondar(total.valor, q.valor, LIMITES.PRECO.casas), locale, { casasMin: 0, casasMax: LIMITES.PRECO.casas });
+  // D-PROD-723: sem um total que valha, o unitário de antes não fica: ele seria gravado com o total errado na tela.
+  if (!total.ok) novo.valor_unitario = '';
+  else if (q.ok && ehPositivo(q.valor)) novo.valor_unitario = paraTextoDeEdicao(dividirArredondar(total.valor, q.valor, LIMITES.PRECO.casas), locale, { casasMin: 0, casasMax: LIMITES.PRECO.casas });
   return novo;
 };
 
@@ -930,7 +932,10 @@ export const calcularResumo = (form, ctx) => {
     /** @type {Record<string, string>} */
     const e = {};
     if (q.erro) e.quantidade = q.erro;
-    if (vu.erro) e.valor_unitario = vu.erro;
+    // D-PROD-723: o total digitado que não vale é apontado no próprio campo (vazio, falta o unitário, como sempre).
+    const totalDigitado = item.origem_valor === 'total' ? lerCampo(item.valor_total, locale, DIN) : null;
+    if (totalDigitado?.erro) e.valor_total = totalDigitado.erro;
+    else if (vu.erro) e.valor_unitario = vu.erro;
     let subtotal = null;
     let kg = null;
     if (q.valor && vu.valor && !q.erro && !vu.erro) {

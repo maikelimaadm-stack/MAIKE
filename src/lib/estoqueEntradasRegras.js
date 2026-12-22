@@ -216,8 +216,8 @@ const mesmoNumero = (/** @type {any} */ a, /** @type {any} */ b) => {
 /**
  * D-PROD-721 — a linha guarda qual valor a pessoa digitou (`origem_valor`: 'unitario' ou 'total') e só o OUTRO é
  * recalculado: total = quantidade × unitário (2 casas); unitário = total ÷ quantidade (8 casas, D-PROD-552). Mudar a
- * quantidade preserva o que foi digitado. Reescrever o mesmo número (sair do campo) não recalcula nada. Sem um dos
- * dois, o outro fica como está.
+ * quantidade preserva o que foi digitado. Reescrever o mesmo número (sair do campo) não recalcula nada. Sem
+ * quantidade, o outro fica como está; com o total apagado ou inválido, o unitário fica vazio (D-PROD-723).
  * @param {any} linha @param {'quantidade'|'custo'|'total'} campo @param {string} valor
  */
 export const comValor = (linha, campo, valor) => {
@@ -228,7 +228,9 @@ export const comValor = (linha, campo, valor) => {
   const q = lerDecimal(nova.quantidade);
   if (nova.origem_valor === 'total') {
     const t = lerTotal(nova.total);
-    if (q.ok && t.ok && !ehZeroCanonico(q.valor)) nova.custo = paraCampo(dividirArredondar(t.valor, q.valor, LIMITES_CUSTO.casas));
+    // D-PROD-723: sem um total que valha, o unitário de antes não fica: ele seria gravado com o total errado na tela.
+    if (!t.ok) nova.custo = '';
+    else if (q.ok && !ehZeroCanonico(q.valor)) nova.custo = paraCampo(dividirArredondar(t.valor, q.valor, LIMITES_CUSTO.casas));
     return nova;
   }
   const c = lerCusto(nova.custo);
@@ -291,7 +293,9 @@ export const validarFormularioEntrada = (form, hoje) => {
     else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = 'A quantidade deve ser maior que zero.';
     if (!l.custo_zero) {
       const custo = lerCusto(l.custo);
-      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Informe o valor unitário ou marque "Sem custo".' : 'Valor inválido (até 8 casas decimais).';
+      const digitado = l.origem_valor === 'total' ? lerTotal(l.total) : null;
+      if (digitado && !digitado.ok && digitado.motivo !== 'vazio') erros[`${p}total`] = `Valor inválido (até ${LIMITES_TOTAL.casas} casas decimais).`;
+      else if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Informe o valor unitário ou marque "Sem custo".' : 'Valor inválido (até 8 casas decimais).';
       else if (ehZeroCanonico(custo.valor)) {
         // D-PROD-551: total digitado > 0 que dá unitário 0,0000 (quantidade grande) não é "valor zero".
         const total = lerTotal(l.total);
