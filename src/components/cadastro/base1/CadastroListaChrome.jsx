@@ -25,6 +25,7 @@ import { trocaJanela } from "./janelaUnica";
 import { cn } from "@/lib/utils";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Plus = ICONE_DA_ACAO.novo.web;
@@ -188,9 +189,9 @@ export default function CadastroListaChrome({
 }) {
   const celular = useCelular();
   // Abaixo do desktop os cards se alinham sozinhos — sem "Layout dos cards".
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(CONSULTAS_DE_TELA.computador);
   // < 768px o cabeçalho do app tem ✕, ações e ✓ da edição: a barra some inteira.
-  const shellDoCelular = useMediaQuery("(max-width: 767px)");
+  const shellDoCelular = useMediaQuery(CONSULTAS_DE_TELA.celular);
   const oneSelected = selectedCount === 1;
   const anySelected = selectedCount > 0;
   const [showChips, setShowChips] = useState(true);

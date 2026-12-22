@@ -9,18 +9,10 @@
  * e no Android o comportamento segue a variável. Se o Capacitor não puder ser lido,
  * a falha cai no comportamento atual (variável de build), sem quebrar a tela.
  */
-import { Capacitor } from '@capacitor/core';
+import { ehIos } from '@/lib/nativo/plataforma';
 import { isAssistenteLigado } from '@/config/runtimeConfig';
 
-const plataformaEhIos = () => {
-  try {
-    return Capacitor.getPlatform() === 'ios';
-  } catch {
-    return false;
-  }
-};
-
 export const assistenteLigado = () => {
-  if (plataformaEhIos()) return false;
+  if (ehIos()) return false;
   return isAssistenteLigado();
 };

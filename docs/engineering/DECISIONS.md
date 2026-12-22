@@ -16165,6 +16165,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
 
+## D-PROD-693 — Larguras de tela num lugar só e telas conferidas em cada tamanho (Pilar 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração e teste (nenhuma tela muda), sem migração e sem CSS · **Base:** D-PROD-450, D-PROD-445, D-PROD-654, D-PROD-656, D-PROD-690
+
+- **Contexto:** a D-PROD-654 criou as faixas de tela e a D-PROD-656 guardou o digitado ao girar o tablet. Faltava: dezenove consultas de largura ainda escritas à mão em dez arquivos, a pergunta "em que aparelho roda" repetida em cinco, girar o **celular** (390 → 844 px cruza dois cortes) nunca conferido, e nenhum teste das telas fora de 390, 820 e 1366 px.
+- **Girar não perde o digitado:** a suíte de telas inteira foi rodada girando a tela, ida e volta, no fim de cada teste (390 ↔ 844, 820 ↔ 1180 e 1180 ↔ 820): em 2.178 testes (213 começando no celular) nenhum formulário perdeu valor; em 24 só fechou o que estava aberto por cima (menu, lista, filtro). Por isso nenhum formulário foi mexido. É um ambiente sem navegador de verdade: por isso o teste de girar da decisão 3.
+- **Decisão:** (1) `CONSULTAS_DE_TELA` (`src/lib/tela/faixas.js`) ganha `pecasDeCelular` (639 px, o corte das peças do Base1 e do CSS delas) e `ateOTablet`, e é o único lugar com largura escrita (`larguraUnicaD693`); as larguras são as de antes; (2) `src/lib/nativo/plataforma.js` é o único lugar de `ehAppNativo`, `ehIos` e `ehAndroid`, e o `gate:paridade-app-site` também reconhece `ehAndroid`; (3) `tests/visual/larguras.spec.mjs` abre as telas num navegador em 17 tamanhos, sem imagem, e reprova rolagem lateral, controle fora do alcance, digitado perdido ao girar e Salvar escondido com o celular deitado.
+- **Conferido e mantido:** os cinco arquivos que lidam com o teclado resolvem coisas diferentes (altura da tela, raiz empurrada, página presa na pesquisa, barra acima do teclado, altura do menu); juntar não tiraria código e arriscaria o que já funciona no aparelho. O zoom da página segue travado (D-PROD-450).
+- **Fora, por mudar o desenho:** levar as peças de 639 para 767 px e aumentar os alvos de toque no tablet ficam com a frente Visual.
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `larguraUnicaD693` (novo); visual `larguras` (novo, 10).
+
 ## D-PROD-692 — Prazo máximo de uso sem internet e preventiva completa sem internet (Campo, fase 2)
 
 **Data:** 2026-12-22 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-294, D-PROD-350, D-PROD-401, D-PROD-643, D-PROD-644, D-PROD-691

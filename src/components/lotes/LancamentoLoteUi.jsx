@@ -13,6 +13,7 @@ const ChevronsUpDown = ICONE_DO_CONTROLE.escolher.web;
 import { CLASSE_PAINEL_FOLHA, CLASSE_PAINEL_LADO, usePainelDoMapa } from "@/lib/painelDoMapa";
 import B1Linha, { B1LinhaAcao } from "@/components/cadastro/base1/B1Linha";
 import { ICONE_DO_STATUS as ICONE_DO_STATUS_B1 } from "@/lib/icones/iconesDoSistema";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 /*
  * Peças comuns dos lançamentos de lote do Mapa Geral (Morte, Abate,
@@ -94,7 +95,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
     const ativo = document.activeElement;
     focoAnterior.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
   }, [open]);
-  const popup = useMediaQuery(popupDesde === "tablet" ? "(min-width: 768px)" : "(min-width: 1024px)");
+  const popup = useMediaQuery(popupDesde === "tablet" ? CONSULTAS_DE_TELA.daCascaDeComputador : CONSULTAS_DE_TELA.computador);
   const folhaConsulta = useCelular() && folhaMobile;
   // D-PROD-565: no celular e no tablet todo lançamento abre em tela cheia (como os Detalhes da Área), não mais na folha
   // de baixo até a metade; o painel do mapa fica só no computador.

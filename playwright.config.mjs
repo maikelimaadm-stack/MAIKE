@@ -13,6 +13,9 @@ const celular = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, 
 const tablet = { ...devices['Pixel 7'], viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1 };
 const computador = { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 };
 
+/** Confere medidas, sem imagem de referência (D-PROD-693): roda uma vez só, no projeto dela. */
+const SEM_IMAGEM = '**/larguras.spec.mjs';
+
 export default defineConfig({
   testDir: 'tests/visual',
   testMatch: '**/*.spec.mjs',
@@ -39,11 +42,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'celular-claro', use: celular },
-    { name: 'celular-escuro', use: celular, metadata: { tema: 'escuro' } },
-    { name: 'tablet-claro', use: tablet, testIgnore: '**/componentes.spec.mjs' },
-    { name: 'computador-claro', use: computador },
-    { name: 'computador-escuro', use: computador, metadata: { tema: 'escuro' } },
+    { name: 'celular-claro', use: celular, testIgnore: SEM_IMAGEM },
+    { name: 'celular-escuro', use: celular, metadata: { tema: 'escuro' }, testIgnore: SEM_IMAGEM },
+    { name: 'tablet-claro', use: tablet, testIgnore: ['**/componentes.spec.mjs', SEM_IMAGEM] },
+    { name: 'larguras', use: tablet, testMatch: SEM_IMAGEM },
+    { name: 'computador-claro', use: computador, testIgnore: SEM_IMAGEM },
+    { name: 'computador-escuro', use: computador, metadata: { tema: 'escuro' }, testIgnore: SEM_IMAGEM },
   ],
   webServer: {
     // O laboratório de componentes só entra no build com as duas variáveis (scripts/vite/designLabBuild.mjs).

@@ -8,6 +8,7 @@ Toda PR que mexe em tela, componente ou CSS compara as telas com as imagens de `
 - **Componentes** (`tests/visual/componentes.spec.mjs`): cada quadro do Design Lab, mais o campo com erro, a janela, o menu e o menu da conta abertos.
 - **Tamanhos e temas** (`playwright.config.mjs`): celular 390×844 e computador 1366×768, no claro e no escuro; tablet 820×1180 no claro, só telas.
 - As telas também não podem ter rolagem lateral nem erro de JavaScript.
+- **Larguras** (`tests/visual/larguras.spec.mjs`, sem imagem): as telas em 17 tamanhos, dos dois lados de cada corte do sistema e com o celular deitado. Nenhum controle pode ficar fora do alcance, e girar o aparelho no meio de um lançamento não pode perder o digitado nem esconder o Salvar.
 
 Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a hora é parada e nada sai para a internet.
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 /** Largura da borda esquerda onde o gesto começa (como no iOS). */
 const BORDA = 28;
@@ -33,7 +34,7 @@ export default function useDeslizarParaVoltar({ ativo, onVoltar, alvoRef }) {
     /** @type {null | { x0: number, y0: number, dx: number, decidido: boolean, arrastando: boolean }} */
     let g = null;
 
-    const celular = () => window.matchMedia?.("(max-width: 767px)").matches;
+    const celular = () => window.matchMedia?.(CONSULTAS_DE_TELA.celular).matches;
     const alvo = () => alvoRef.current;
     // D-PROD-524: um voltar por vez (o segundo arrasto, durante a animação, voltava de novo).
     let voltando = false;
@@ -129,7 +130,7 @@ export function useDeslizarParaFechar() {
     if (typeof window === "undefined") return undefined;
     /** @type {null | { x0: number, y0: number, dx: number, decidido: boolean, arrastando: boolean, janela: HTMLElement, mover: HTMLElement }} */
     let g = null;
-    const celular = () => window.matchMedia?.("(max-width: 767px)").matches;
+    const celular = () => window.matchMedia?.(CONSULTAS_DE_TELA.celular).matches;
 
     const janelaDeCima = () => {
       const abertas = /** @type {HTMLElement[]} */ (Array.from(document.querySelectorAll(".mk-sheet-root, [role='dialog'][data-state='open']")));
