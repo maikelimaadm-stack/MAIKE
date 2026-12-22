@@ -301,7 +301,13 @@ const limparFrase = (f) => { const s = f.trim(); const m = /^(?:(?:por favor|tam
 export const lerResposta = (mesa, espera, texto) => {
   const comeca = /^(?:adicion|inclu|coloqu|tir|retir|remov|cri|quero|mud|renome|publi|desativ|avis|nao)\w*\b/.test(achatar(texto.trim()));
   if (!espera || comeca) return null;
-  if (espera.tipo === 'campos') return camposNovos(mesa, partirLista(texto.replace(RESPOSTA, '')));
+  if (espera.tipo === 'campos') {
+    // Repetir o que já está lá não é erro: só o que falta entra.
+    const tem = new Set(camposVivos(mesa.def).map((x) => achatar(x.rotulo)));
+    const ditos = partirLista(texto.replace(RESPOSTA, ''));
+    const faltam = ditos.filter((d) => !tem.has(achatar(limpar(d))));
+    return ditos.length && !faltam.length ? { passos: [], perguntas: ['Esses já estão no formulário. O que mais cada registro deve ter?'], naoDa: [], espera } : camposNovos(mesa, faltam);
+  }
   const c = campoDe(mesa.def, espera.campo);
   return c ? opcoesNovas(mesa, c, partirLista(texto.replace(RESPOSTA, ''))) : null;
 };
@@ -310,21 +316,34 @@ const RESPOSTA = /^\s*(?:s[ãa]o|as op[çc][õo]es s[ãa]o|pode ser|ser[ãa]o)\s
 /** Lê uma frase sobre o que está na mesa. */
 export const lerFrase = lerUma;
 
-const CRIAR = /^(?:cri|quer|mont|faz|fac|precis|gostaria)\w*\s+(?:de\s+|fazer\s+|criar\s+)?(?:um|uma)?\s*(?:novo\s+|nova\s+)?(modulo|aplicativo|app|formulario|cadastro|controle|tela|checklist)\b\s*(.*)$/;
+const OQUE = String.raw`(modulo|aplicativo|app|formulario|cadastro|controle|registro|lancamento|tela|checklist)`;
+/** "Me crie um…", "quero lançar…", "preciso controlar…" ou só "controle de…", que é como as pessoas pedem. */
+const CRIAR = [
+  new RegExp(String.raw`^(?:me\s+)?(?:cri|quer|mont|faz|fac|precis|gostaria)\w*\s+(?:para mim\s+|pra mim\s+)?(?:de\s+|fazer\s+|criar\s+)*(?:um|uma|o|a)?\s*(?:novo\s+|nova\s+)?${OQUE}\b\s*(.*)$`),
+  /^(?:me\s+)?(?:quer|precis|gostaria)\w*\s+(?:de\s+)?(lancar|controlar|registrar|anotar)\b\s*(.*)$/,
+  /^(controle|registro|lancamento|cadastro|checklist)\s+(d[eoa]s?\s+.*)$/,
+];
+/** O que sobra no começo do nome depois de "controle de", "lançamento de"… */
+const SOBRA = /^(?:(?:de|do|da|dos|das|para|pra|o|a|os|as)\s+|(?:registrar|controlar|lancar|anotar)\s+|(?:controle|registro|lancamento|cadastro)s?\s+d[eoa]s?\s+)+/;
 /**
  * A frase pede uma coisa nova? Devolve o nome e os campos ditos.
- * @param {string} frase @returns {{ aplicativo: boolean, nome: string, campos: string[], offline: boolean }|null}
+ * @param {string} frase @returns {{ aplicativo: boolean, nome: string, campos: string[], offline: boolean, noMapa: boolean }|null}
  */
 export const lerCriacao = (frase) => {
-  const m = new RegExp(CRIAR.source, 'd').exec(achatar(frase));
-  if (!m) return null;
+  const chata = achatar(frase);
+  const m = CRIAR.reduce((/** @type {RegExpExecArray|null} */ achou, r) => achou ?? new RegExp(r.source, 'd').exec(chata), null);
+  // "Quero lançar 50 litros de diesel" é um lançamento, não um módulo.
+  if (!m || /^\d/.test(m[2].trim())) return null;
   const onde = /** @type {any} */ (m).indices;
   const que = achatar(m[1]);
   let resto = frase.slice(...onde[2]);
   const offline = /\b(offline|sem internet|sem sinal)\b/.test(achatar(resto));
   resto = resto.replace(/\s*,?\s*(?:que\s+funcione\s+)?\b(?:offline|sem internet|sem sinal)\b/iu, '');
+  const noMapa = /\bn[oa]\s+(?:meu\s+|nosso\s+)?mapa\b/.test(achatar(resto));
+  resto = resto.replace(/\s*,?\s*\bn[oa]\s+(?:meu\s+|nosso\s+)?mapa\b/iu, '').replace(/\s+(?:pra|para)\s+(?:mim|n[óo]s|gente|a\s+gente)\b/iu, '');
   const corte = /\s*(?:[:,]|\b(?:com|que tenha|contendo)\b)\s*(?:os\s+campos\s*:?|campos\s*:?)?\s*/iu.exec(resto);
-  const titulo = (corte ? resto.slice(0, corte.index) : resto).replace(/^\s*(?:de|do|da|para|pra)\s+/iu, '').replace(/^(?:registrar|controlar|controle\s+d[eoa]s?|registro\s+d[eoa]s?)\s+/iu, '');
+  const inteiro = (corte ? resto.slice(0, corte.index) : resto).trim();
+  const titulo = inteiro.slice(SOBRA.exec(achatar(inteiro))?.[0].length ?? 0);
   const campos = corte ? partirLista(resto.slice(corte.index + corte[0].length)) : [];
-  return { aplicativo: ['aplicativo', 'app'].includes(que), nome: rotulo(que === 'checklist' ? `Checklist ${resto.slice(0, corte?.index)}` : titulo), campos, offline };
+  return { aplicativo: ['aplicativo', 'app'].includes(que), nome: rotulo(que === 'checklist' ? `Checklist ${inteiro}` : titulo), campos, offline, noMapa };
 };

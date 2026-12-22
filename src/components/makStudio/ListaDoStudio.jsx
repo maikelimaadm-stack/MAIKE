@@ -16,8 +16,8 @@ const nada = () => {};
 /** O botão que abriu: o "+ Novo" do computador ou o "+" do celular. */
 const botaoNovo = () => document.querySelector(".mg-act-novo, .mk-dial__fab, .mk-sheet__new");
 
-/** Os módulos e aplicativos criados. @param {{ abrir: (linha: LinhaDoStudio) => void, comecar: (como: "conversa"|"modelo"|"branco") => void }} props */
-export default function ListaDoStudio({ abrir, comecar }) {
+/** Os módulos e aplicativos criados. @param {{ abrir: (linha: LinhaDoStudio) => void, comecar: (como: "conversa"|"modelo"|"branco") => void, barra?: React.ReactNode }} props */
+export default function ListaDoStudio({ abrir, comecar, barra = null }) {
   const cliente = useQueryClient();
   const chat = useChatDaTela();
   const [menu, setMenu] = useState(false);
@@ -56,6 +56,7 @@ export default function ListaDoStudio({ abrir, comecar }) {
         workspaceTitle="MAK Studio"
         searchPlaceholder={buscar}
         formId="mak-studio"
+        listBanner={barra}
         columnsForCardsToolbar={STUDIO_COLUNAS}
         controller={{ ...c, saving: false, handleEdit: abrir, handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
         listErrorMessage={fraseDaRecusa(c.listaQueryError, t("studio.naoDeuParaCarregar", "Não foi possível carregar os módulos. Confira a internet e tente de novo."))}

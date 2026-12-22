@@ -12,8 +12,9 @@ const Aprovar = ICONE_DA_ACAO.aprovar.web;
 const Atencao = ICONE_DO_STATUS.erro.web;
 const Testar = ICONE_DA_ACAO.testar.web;
 /** Na versão em teste, o que se lança não é de verdade: isso fica à vista na lista e no registro, em qualquer tamanho de tela. */
-export const AvisoDeTeste = () => (
-  <p className="mk-uso__nota mk-uso__teste" role="note" data-testid="uso-em-teste"><Testar className="h-4 w-4" aria-hidden /> <span>{t("studio.emTesteNota", "Em teste: o que você lançar aqui não entra nos registros de verdade.")}</span></p>
+/** @param {{ acao?: React.ReactNode }} props `acao`: o que dá para fazer dali */
+export const AvisoDeTeste = ({ acao = null }) => (
+  <p className="mk-uso__nota mk-uso__teste" role="note" data-testid="uso-em-teste"><Testar className="h-4 w-4" aria-hidden /> <span>{t("studio.emTesteNota", "Em teste: o que você lançar aqui não entra nos registros de verdade.")}</span>{acao}</p>
 );
 const SEM_ACOES = /** @type {string[]} */ ([]);
 

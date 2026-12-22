@@ -16976,6 +16976,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Desligar:** esvaziar a chave na Vercel e publicar de novo. Nada é apagado.
 - **Testes:** `makStudioDefinicoes` (administrador fora da lista não vê o módulo no catálogo) e `assistenteConhecimentoProduto`.
 
+## D-PROD-746 — MAK Studio: depois de criar, a tela diz onde o módulo está e leva a lançar; moldura para as outras partes
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-743, D-PROD-744, D-PROD-742
+
+- **Contexto:** no primeiro uso real, Maike criou um módulo em branco e escreveu "Ele também não cria". O módulo estava salvo, como rascunho; ele tocou em Publicar, e a tela recusou com "o rascunho mudou desde o último teste", num módulo que nunca tinha ido para teste. Nada dizia que estava criado nem o passo seguinte.
+- **Decisão, faixa do próximo passo:** com o módulo salvo, uma faixa diz onde ele está (rascunho, em teste, publicado) e traz o botão que anda: Testar e lançar, Lançar em teste, Abrir e lançar. Desativado, arquivado ou com mudança por guardar, não aparece.
+- **Decisão, Testar leva a lançar:** depois de pôr em teste, abre o módulo com um lançamento novo (`&teste=1&lancar=1`, uma vez só). O aviso de teste ganha "Voltar ao MAK Studio".
+- **Decisão, Publicar sem teste não recusa:** oferece o teste. A regra do servidor não muda: para todos só vai versão testada.
+- **Decisão, em branco:** abre em Campos.
+- **Decisão, conversa simulada:** entende "Me crie um controle de…", "quero lançar…" e "controle de…"; sem os campos ditos, começa com data, responsável e observações, e pergunta o resto. Pedido de mostrar no mapa é dito que ainda não dá.
+- **Decisão, moldura:** `partesDoStudio.js` lista as partes do Studio; cada uma é uma tela em arquivos próprios, baixada ao abrir (`?parte=<id>`). Com uma só, a faixa de partes não aparece.
+- **R14/R15/R16:** a mesma tela no site, iPhone e Android; no aplicativo vale depois da próxima versão da loja.
+- **Reversão:** reverter o commit. Nenhum registro muda.
+- **Testes:** `makStudioPaginaD743` (o caminho em branco inteiro), `makStudioUsoD744` (vindo do Testar), `makStudioConversa`.
+
 ## D-PROD-772 — Cadastro usado só em lançamento excluído pode ser excluído; as linhas mortas vão com ele para a lixeira
 
 **Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-730, D-PROD-770, D-PROD-287, D-PROD-760

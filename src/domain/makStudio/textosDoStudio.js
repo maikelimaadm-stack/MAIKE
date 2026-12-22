@@ -152,6 +152,6 @@ export const cartaoDaProposta = ({ modulo, aplicativo, base, falta }) => {
   if (falta.length) linha(t('studio.faltaParaPublicar', 'Falta para publicar'), falta.slice(0, 3).join('; '));
   return cartaoDaTela({
     titulo: String((modulo ?? aplicativo)?.nome ?? ''), resumo: t('studio.ficaComoRascunho', 'Fica como rascunho até você tocar em Publicar.'), linhas,
-    chamada: t('studio.confiraEConfirme', 'Confira e confirme para salvar o rascunho.'), feito: t('studio.rascunhoSalvo', 'Rascunho salvo'),
+    chamada: t('studio.confiraEConfirme', 'Confira e confirme para salvar o rascunho.'), feito: t('studio.salvoFaltaTestar', 'Salvo como rascunho. Falta testar para lançar'),
   });
 };
