@@ -19,7 +19,7 @@ const uniao = (partes) => Prisma.join(partes, '\n  UNION ALL ');
 export const TABELAS_SEM_FK_DE_FAZENDA = Object.freeze([
   'AnexoTarefa', 'AplicacaoMedicamento', 'AreaPastagem', 'Automacao', 'AutomacaoExecucao', 'AvisoInterno', 'Bebedouro',
   'BebedouroAlerta', 'BebedouroHistorico', 'BebedouroSanidade', 'CADANIMAIS', 'ComentarioTarefa',
-  'ConfiguracaoIcone', 'ConversaAssistente', 'DocumentoConhecimento', 'EstoqueLoteNota', 'EventoSanitario',
+  'ConfiguracaoIcone', 'ConversaAssistente', 'DocumentoAssistente', 'DocumentoConhecimento', 'EstoqueLoteNota', 'EventoSanitario',
   'Fornecedor', 'HistoricoLancamentoTarefa', 'Importacao', 'LancamentoTarefa', 'LinhaGeografica', 'ManejoTecnicoRebanho',
   'Marca', 'MovimentacaoEstoque', 'MovimentacaoMapa', 'MovimentacaoPecuaria', 'PontoReferencia',
   'PontoSuplementacao', 'Produto', 'ProdutoReposicaoLocal', 'PropostaAutomacao', 'Setor', 'SuplementacaoEvento',

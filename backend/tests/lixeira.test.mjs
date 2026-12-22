@@ -519,6 +519,7 @@ describe('LX8 — nenhuma exclusão fica de fora sem querer', () => {
   const FORA = Object.freeze({
     'modules/adminMaike/adminService.js': 'códigos de recuperação do administrador do produto',
     'modules/assistente/assistenteConversa.js': 'conversa com o assistente: é da pessoa',
+    'modules/assistente/documentos/documentosService.js': 'documento mandado para a conversa: é da pessoa, com prazo',
     'modules/bebedouros/bebedouroRepository.js': 'só o DELETE; quem guarda é o serviço',
     'modules/catalogoGlobal/catalogoGlobalService.js': 'catálogo do produto, sem organização',
     'modules/conta/contaRepository.js': 'permissão da conta que saiu',
