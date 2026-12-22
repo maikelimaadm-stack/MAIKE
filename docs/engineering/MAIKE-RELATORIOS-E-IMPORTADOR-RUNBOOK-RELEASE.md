@@ -1,6 +1,6 @@
 # MAIKE — Relatórios e importador: runbook de release (D-PROD-732 e D-PROD-733)
 
-> **Estado: `SCHEMA_APPLIED_PROD: NÃO`.** Só com a liberação escrita do proprietário.
+> **Estado: `SCHEMA_APPLIED_PROD: SIM`** (2026-12-22, com a liberação do proprietário). O §3 não se aplica outra vez: a guarda recusa.
 
 Molde: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md) (D-PROD-730).
 
@@ -19,7 +19,7 @@ RLS ligado, política só para `maike_vercel`, sem acesso de `anon` e `authentic
 
 **Ordem com o merge:** aplicar **antes**: o preflight do deploy exige as quatro tabelas. O código que já está no ar as ignora.
 
-**Ordem com a do MAK Studio (registros):** ela entra antes desta e não depende dela, nem esta dela. A guarda aceita o histórico com ela (129 concluídas) ou sem ela (128), e recusa se já houver migração de data posterior. Se qualquer outra entrar antes, refazer as contagens.
+**Ordem com a do MAK Studio (registros):** uma não depende da outra. Esta entrou primeiro; a do Studio precisa de data posterior. A guarda aceita o histórico com ela (129 concluídas) ou sem ela (128), e recusa se já houver migração de data posterior. Se qualquer outra entrar antes, refazer as contagens.
 
 ## 1. Trava e duração
 
@@ -295,3 +295,4 @@ O registro em `_prisma_migrations` fica, e uma migração nova formaliza a volta
 | Data | O quê |
 |---|---|
 | 2026-12-22 | Preparada e ensaiada só em PostgreSQL 16 local. Nada aplicado em produção |
+| 2026-12-22 | Aplicada em produção pelo §3, depois da liberação do proprietário. Conferida: 129 concluídas, 0 com falha, checksum igual, 4 tabelas vazias, RLS ligado, sem acesso de `anon` e `authenticated`; colunas, regras, índices e políticas iguais aos de um banco local |
