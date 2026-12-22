@@ -384,7 +384,7 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
     // D-PROD-202: + BemPatrimonial.custo_uso_unitario e TipoPatrimonial.salto_maximo_medidor (anuláveis), aplicadas depois.
     // D-PROD-211: + as 7 colunas de AbastecimentoBem, aplicadas depois; D-PROD-383: − atividade_id e apontamento_id, por último.
     // D-PROD-760: + as 9 colunas do abastecimento único.
-    assert.deepEqual(e.colunas, { AbastecimentoBem: 31 + 7 - 2 + 9, AbastecimentoBemConsumoLote: 10, BemPatrimonial: 55 + 4, FamiliaPatrimonial: 12, TanqueBem: 9, TanqueBemProduto: 7, TipoPatrimonial: 12 + 4 }); // D-PROD-279: + as 4 do produto do implemento no tipo; D-PROD-297: + as 4 no bem
+    assert.deepEqual(e.colunas, { AbastecimentoBem: 31 + 7 - 2 + 9, AbastecimentoBemConsumoLote: 10, BemPatrimonial: 55 + 4 + 1, FamiliaPatrimonial: 12, TanqueBem: 9, TanqueBemProduto: 7, TipoPatrimonial: 12 + 4 }); // D-PROD-279: + as 4 do produto do implemento no tipo; D-PROD-297: + as 4 no bem; D-PROD-748: + os campos a mais no bem
 
     assert.deepEqual(await fingerprintV2(db), fpAntes, 'as 75 tabelas que ficam não mudaram (fora os 2 CHECKs alargados)');
     const k = await checksOperacaoItem(db);

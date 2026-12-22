@@ -388,6 +388,8 @@ linhas AS (
      AND NOT (t.t = 'MovimentacaoEstoque' AND a.attname::text IN ('unidade_lancamento', 'quantidade_lancamento', 'fator_lancamento'))
      -- D-PROD-323 (posterior, sobe no GREEN): a quantidade padrão por implemento cheio do produto.
      AND NOT (t.t = 'Produto' AND a.attname::text IN ('quantidade_padrao', 'quantidade_padrao_unidade'))
+     -- D-PROD-748 (posterior, sobe no GREEN): os campos a mais nos cadastros.
+     AND NOT (t.t IN ('Produto', 'Fornecedor', 'Setor', 'LocalEstoque') AND a.attname::text = 'extras')
      -- D-PROD-392 (posterior, sobe no GREEN): o prazo com hora, o tempo trabalhado e o autor do histórico das tarefas.
      AND NOT (t.t = 'LancamentoTarefa' AND a.attname::text IN ('hora_prevista', 'trabalhado_segundos', 'em_andamento_desde'))
      AND NOT (t.t = 'HistoricoLancamentoTarefa' AND a.attname::text IN ('autor_id', 'autor_nome'))
@@ -567,7 +569,8 @@ export const historico = async (db) =>
 // D-PROD-310: as 3 colunas da unidade de conversão no movimento de estoque (EXPAND posterior), também.
 // D-PROD-323: a quantidade padrão por implemento cheio e a sua unidade no Produto (EXPAND posterior), também.
 export const COLUNAS_POSTERIORES_NO_RETRATO = Object.freeze({
-  Produto: Object.freeze(['carencia_dias', 'quantidade_padrao', 'quantidade_padrao_unidade']),
+  // D-PROD-748: os campos a mais do produto (EXPAND posterior), também.
+  Produto: Object.freeze(['carencia_dias', 'quantidade_padrao', 'quantidade_padrao_unidade', 'extras']),
   MovimentacaoEstoque: Object.freeze(['unidade_lancamento', 'quantidade_lancamento', 'fator_lancamento']),
   // D-PROD-672: os valores da aquisição no documento financeiro e na linha (EXPAND posterior), também.
   // D-PROD-671: o efeito no estoque do lançamento (EXPAND posterior; nulo nos documentos anteriores), também.
