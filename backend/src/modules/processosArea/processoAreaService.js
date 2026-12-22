@@ -103,7 +103,7 @@ const centavos = (n) => /** @type {number} */ (arredF(/** @type {any} */ (fracao
 /**
  * ATIVIDADES-F1 — o custo somado de um conjunto de linhas, separado em produto, máquina e mão de obra. Linha sem
  * custo (valor da saída ausente, ou custo do cadastro vazio no dia) não soma e é contada em `linhas_sem_custo`.
- * @param {{produtos: number, maquinas: number, mao_de_obra: number, linhas_sem_custo: number}[]} partes
+ * @param {{produtos: number|import('../../shared/fracaoExata.js').Fracao, maquinas: number|import('../../shared/fracaoExata.js').Fracao, mao_de_obra: number|import('../../shared/fracaoExata.js').Fracao, linhas_sem_custo: number}[]} partes
  */
 export const somarCustos = (partes) => {
   // D-PROD-679: as somas em fração exata (0,1 + 0,2 = 0,3, sem resíduo).
