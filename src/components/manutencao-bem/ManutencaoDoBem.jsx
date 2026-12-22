@@ -13,7 +13,7 @@ import { RAIZ_DO_BEM, useManutencaoDoBem } from "./useManutencaoDoBem";
 import { MENSAGEM_DA_RECUSA, dadosDaManutencao, formDaManutencao, nomesDaManutencao } from "./regrasDaManutencao";
 
 /**
- * @typedef {{ nome: "lista" } | { nome: "lancar" } | { nome: "detalhe", id: string } | { nome: "corrigir", id: string } | { nome: "concluir", id: string } | { nome: "plano", id: string|null }} TelaDaManutencao
+ * @typedef {{ nome: "lista" } | { nome: "lancar" } | { nome: "detalhe", id: string } | { nome: "corrigir", id: string, versao?: string } | { nome: "concluir", id: string } | { nome: "plano", id: string|null }} TelaDaManutencao
  */
 
 /**
@@ -143,7 +143,8 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
             return;
           }
           dados.corrigir.mutate(
-            { id: String(registro.id), campos },
+            // D-PROD-702: a versão de quando a tela abriu; se outra pessoa corrigiu no meio, o servidor recusa e avisa.
+            { id: String(registro.id), campos: tela.versao ? { ...campos, versao_esperada: tela.versao } : campos },
             { onSuccess: () => ir({ nome: "detalhe", id: String(registro.id) }), onError: (e) => setErro(mensagemDoErro(e, "Não foi possível corrigir a manutenção.")) },
           );
         }}
@@ -180,7 +181,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         sub={subDaTela}
         excluindo={dados.excluir.isPending}
         onVoltar={() => ir({ nome: "lista" })}
-        onCorrigir={() => ir({ nome: "corrigir", id: String(registro.id) })}
+        onCorrigir={() => ir({ nome: "corrigir", id: String(registro.id), versao: registro.updatedAt })}
         onConcluir={() => ir({ nome: "concluir", id: String(registro.id) })}
         onExcluir={async () => {
           const ok = await confirmarExclusao(registro._aguardando ? "Ela ainda não subiu: sai só deste aparelho." : "As peças voltam ao estoque. A manutenção sai do histórico da máquina.", { titulo: "Excluir a manutenção?", textoConfirmar: "Excluir" });

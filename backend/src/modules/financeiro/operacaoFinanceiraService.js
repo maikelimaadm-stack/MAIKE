@@ -3179,6 +3179,19 @@ const levarProcedencia = async (tx, contexto, { op, doc, refs, mercadorias }) =>
 };
 
 /**
+ * D-PROD-702 (INT-08): a compra de animais guarda a conta a pagar que ela criou (`CADANIMAIS.operacao_financeira_id`).
+ * Na SUBSTITUIÇÃO a conta antiga vira CANCELADO e quem vale é a nova: o vínculo passa junto, na mesma transação; sem
+ * isso a entrada ficava como se não tivesse conta (editava o valor e excluía com a conta nova aberta na Central).
+ * @param {any} tx @param {string} cli @param {string} deId @param {string} paraId
+ * @returns {Promise<string[]>} os ids das entradas que passaram à conta nova
+ */
+const levarEntradaDeAnimais = async (tx, cli, deId, paraId) => {
+  const linhas = await tx.$queryRaw`UPDATE "CADANIMAIS" SET operacao_financeira_id = ${paraId}, "updatedAt" = (now() AT TIME ZONE 'UTC')
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${deId} RETURNING id`;
+  return linhas.map((/** @type {{ id: string }} */ l) => l.id);
+};
+
+/**
  * POST /operacoes-financeiras/:id/retificar (§4). Uma transação (TX_EFEITO) e
  * idempotência por `operation_id` (fingerprint canônico do corpo):
  *  1. trava o cabeçalho; CONFIRMADO vigente; `versao` do corpo;
@@ -3363,6 +3376,7 @@ export const retificar = async (contexto, id, corpo) => {
             await ligarDocumentoDoEstoque(tx, cli, ligado, novo.id);
             avisosDoVinculo = await avisosDeQuantidade(tx, cli, ligado, novasMercadorias);
           }
+          const entradasDeAnimais = await levarEntradaDeAnimais(tx, cli, id, novo.id); // D-PROD-702 (INT-08)
           const lotesUsados = comLotesDaLinha(lotesPorItem, itensNovos);
           const { movimentos, lotes, avisos, comEfeito } = await aplicarEfeitosDoPlano(tx, contexto, {
             cli, empresaId, operacaoId: novo.id, direcao: novo.direcao, dia: doc.data_operacional, plano: planoFisico, itens: itensNovos, refs,
@@ -3377,7 +3391,8 @@ export const retificar = async (contexto, id, corpo) => {
           }, tx);
           await registrarEvento(contexto, {
             acao: 'operacao_financeira.retificar', entidade: ENTIDADE, entidadeId: novo.id,
-            dadosNovos: auditoriaDoc(novo, { ...contagens(plano), modo, operacao_anterior_id: id, operacao_atual_id: novo.id, movimentos_estoque: movimentos, lotes_estoque: lotes }),
+            dadosNovos: auditoriaDoc(novo, { ...contagens(plano), modo, operacao_anterior_id: id, operacao_atual_id: novo.id, movimentos_estoque: movimentos, lotes_estoque: lotes,
+              ...(entradasDeAnimais.length ? { entradas_animais: entradasDeAnimais } : {}) }),
           }, tx);
           await numerarMovimentos(tx, cli, [...estornos, ...movimentos]);
           const retificacao = { modo, operacao_anterior_id: id, operacao_atual_id: novo.id };

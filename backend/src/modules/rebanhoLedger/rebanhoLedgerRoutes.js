@@ -5,7 +5,7 @@
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
-import { listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, totaisNasDatas, transferir, verificarLedger } from './rebanhoLedgerService.js';
+import { LIMITE_MAXIMO_DA_VERIFICACAO, listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, totaisNasDatas, transferir, verificarLedger } from './rebanhoLedgerService.js';
 import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
 import { executarComandoIdentificador } from './rebanhoLedgerIdentificador.js';
@@ -169,9 +169,15 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     return cabecasNoPeriodo(request.contexto, /** @type {any} */ (request.query));
   });
-  app.get('/rebanho/verificacao', { onRequest: [app.autenticar], schema: EMPRESA_QUERY() }, async (request) => {
+  // D-PROD-702: lê a fazenda inteira e nenhuma tela usa: só o administrador.
+  app.get('/rebanho/verificacao', {
+    onRequest: [app.autenticar],
+    preHandler: [GUARDAS.rebanhoVerificacao.ver],
+    schema: EMPRESA_QUERY({ limite: { type: 'integer', minimum: 1, maximum: LIMITE_MAXIMO_DA_VERIFICACAO } }),
+  }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return verificarLedger(request.contexto, /** @type {any} */ (request.query));
+    const { limite, ...filtros } = /** @type {any} */ (request.query);
+    return verificarLedger(request.contexto, filtros, limite === undefined ? {} : { limite });
   });
   app.patch('/rebanho/posicoes/:id/informacoes', { onRequest: [app.autenticar], preHandler: [porMapa('renomear_lotes')], schema: INFORMACAO_POSICAO_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);

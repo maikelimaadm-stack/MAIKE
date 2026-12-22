@@ -296,6 +296,18 @@ export const garantirEmpresaDeTeste = async (prisma, clienteId, empresaId) => {
 };
 
 /**
+ * D-PROD-702 (INT-04): o `empresa_id` do corpo tem de ser uma fazenda do cliente. Cria a fazenda do teste e devolve o
+ * id: o pedido, ou um só deste cliente quando outro cliente do mesmo teste já ficou com ele (o id é único no banco).
+ * @param {any} prisma @param {string} clienteId @param {string} idPreferido @returns {Promise<string>}
+ */
+export const criarFazendaDeTeste = async (prisma, clienteId, idPreferido) => {
+  const dona = await prisma.empresa.findUnique({ where: { id: idPreferido }, select: { cliente_id: true } });
+  const id = dona && dona.cliente_id !== clienteId ? `${idPreferido}-${clienteId}` : idPreferido;
+  await garantirEmpresaDeTeste(prisma, clienteId, id);
+  return id;
+};
+
+/**
  * Etapa 3C (D-PROD-413): toda entrada de animais entra no ledger, que exige o pasto (área de entrada) e a data. Cria
  * (uma vez por fazenda) um setor e um pasto de teste (e o fuso, se faltar) e devolve os campos que o corpo da entrada leva.
  * @param {any} prisma @param {string} clienteId @param {string} empresaId @param {{ data?: string }} [opcoes]

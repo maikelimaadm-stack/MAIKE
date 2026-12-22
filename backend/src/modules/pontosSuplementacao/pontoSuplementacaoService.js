@@ -24,6 +24,8 @@ import {
 } from './pontoSuplementacaoRepository.js';
 import { inserirLocal } from '../locaisEstoque/localEstoqueRepository.js';
 import { comoLocalPublico, ENTIDADE_SEQUENCIA as ENTIDADE_SEQUENCIA_LOCAL } from '../locaisEstoque/localEstoqueService.js';
+import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
+import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoSuplementacao';
 
@@ -155,6 +157,8 @@ const criarNaTransacao = async (contexto, auth, entrada, idDoAparelho) => {
   const criado = await prisma.$transaction(async (tx) => {
     /** @type {Record<string, unknown>} */
     const dados = { ...exigirSomenteColunasGravaveis('PontoSuplementacao', colunas), cliente_id: auth.clienteId };
+    await exigirEmpresaDoCadastro(tx, auth.clienteId, dados.empresa_id);
+    await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'area_vinculada_id' });
     if (local) {
       if (String(dados.categoria_ponto ?? '').toUpperCase() !== 'DEPOSITO' || dados.local_estoque_id) {
         throw new AppError('REQUEST_VALIDATION_FAILED', 'local_estoque só acompanha um DEPÓSITO novo sem local_estoque_id', {
@@ -202,7 +206,10 @@ export const atualizar = async (contexto, id, entrada) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
     await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'PontoSuplementacao', registro: existente, versaoEsperada, rotulo: String(existente.categoria_ponto ?? '').toUpperCase() === 'DEPOSITO' ? 'O depósito' : 'O cocho', pedido: resto });
-    const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, exigirSomenteColunasGravaveis('PontoSuplementacao', resto));
+    const dados = exigirSomenteColunasGravaveis('PontoSuplementacao', resto);
+    await exigirEmpresaSeMudou(tx, auth.clienteId, dados.empresa_id, existente.empresa_id);
+    await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'area_vinculada_id', existente });
+    const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, dados);
     await registrarEvento(
       contexto,
       {

@@ -636,7 +636,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   CATEGORIA_PAI_NOT_FOUND: { http: 404, meaning: 'categoria pai não pertence a este tenant' },
   CATEGORIA_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'categoria possui subcategorias vinculadas',
+    meaning: 'categoria de produto com subcategorias, ou categoria de manejo com animais ou formulação (details.grupos/entradas/formulacoes); não pode ser excluída',
   },
   LOCAL_ESTOQUE_NOT_FOUND: {
     http: 404,

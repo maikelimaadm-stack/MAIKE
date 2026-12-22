@@ -37,6 +37,7 @@ import {
   MOTIVO_ORIGEM_NASCIMENTO,
   SELECAO,
 } from './loteRepository.js';
+import { deOutraFazenda, invalido } from '../gestao/gestaoComum.js';
 
 export const ENTIDADE_SEQUENCIA = 'Lote';
 
@@ -225,14 +226,21 @@ export const camposDe = (entrada) => {
 };
 
 /**
+ * D-PROD-702: setor de outra fazenda do mesmo cliente → 400 `setor_de_outra_fazenda`. O setor que a entrada já tem
+ * (`setorAtualId`) segue aceito, porque o app reenvia o cadastro inteiro na edição.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string | null | undefined} setorId
+ * @param {string} empresaId a fazenda da entrada
+ * @param {string | null} [setorAtualId]
  */
-const resolverSetor = async (tx, clienteId, setorId) => {
+const resolverSetor = async (tx, clienteId, setorId, empresaId, setorAtualId = null) => {
   if (!setorId) return { setor_id: null, setor_nome: null };
   const setor = await buscarSetor(clienteId, setorId, tx);
   if (!setor) throw setorNotFound();
+  if (setorId !== setorAtualId && deOutraFazenda(setor.empresa_id, empresaId, clienteId)) {
+    throw invalido('o setor é de outra fazenda', { field: 'setor_id', reason: 'setor_de_outra_fazenda' });
+  }
   return { setor_id: setorId, setor_nome: setor.nome };
 };
 
@@ -542,7 +550,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
     // Antes de gravar qualquer coisa: empresa → área → cocho, a ordem dos outros manejos (senão, deadlock com eles).
     await travarAreaDaEntradaNoLedger(tx, auth.clienteId, empresaId, areaEntradaId);
 
-    const setor = await resolverSetor(tx, auth.clienteId, setorId);
+    const setor = await resolverSetor(tx, auth.clienteId, setorId, empresaId);
     const areaEntrada = await resolverArea(tx, auth.clienteId, areaEntradaId);
     const loteOpResolvido = await resolverOuCriarLoteOperacionalNaTransacao(tx, contexto, {
       clienteId: auth.clienteId,
@@ -720,7 +728,7 @@ export const atualizar = async (contexto, id, corpo) => {
         patch.setor_id === undefined || patch.setor_id === null
           ? null
           : String(patch.setor_id);
-      const setor = await resolverSetor(tx, auth.clienteId, setorId);
+      const setor = await resolverSetor(tx, auth.clienteId, setorId, String(anterior.empresa_id), anterior.setor_id ?? null);
       patch.setor_id = setor.setor_id;
       patch.setor_nome = setor.setor_nome;
     }

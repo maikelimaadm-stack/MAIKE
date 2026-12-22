@@ -561,6 +561,8 @@ const CODIGOS_COM_FRASE_DO_SERVIDOR = Object.freeze([
   // ATIVIDADES-D — a frase diz QUAL etapa e quanto falta ("etapa 3: a soma em ha passa da área trabalhada …").
   API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED,
   API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND,
+  // D-PROD-702 — a frase diz o que usa a categoria de manejo e manda inativar.
+  API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED,
 ]);
 
 /**

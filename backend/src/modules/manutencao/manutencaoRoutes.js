@@ -23,6 +23,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoqueRegras.js';
 import { concluirManutencao, corrigirManutencao, criarManutencao, excluirManutencao, listarManutencoes } from './manutencaoBemService.js';
 import { alterarPlano, criarPlano, desativarPlano, listarPlanos } from './planoManutencaoService.js';
+import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
 const ID_OU_NULO = Object.freeze({ anyOf: [ID_TEXTO, { type: 'null' }] });
@@ -123,7 +124,8 @@ const CORRIGIR_SCHEMA = {
     type: 'object',
     additionalProperties: false,
     minProperties: 1,
-    properties: { operation_id: { type: 'string', pattern: PADRAO_OPERATION_ID.source }, ...CAMPOS_EDITAVEIS },
+    // D-PROD-702: a versão que a pessoa viu (`updatedAt`); sem ela (app antigo), corrige como antes.
+    properties: { operation_id: { type: 'string', pattern: PADRAO_OPERATION_ID.source }, versao_esperada: SCHEMA_VERSAO_ESPERADA, ...CAMPOS_EDITAVEIS },
   },
 };
 

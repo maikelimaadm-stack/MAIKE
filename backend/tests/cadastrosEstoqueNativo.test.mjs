@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -31,6 +31,7 @@ const EMPRESA = 'empresa-legada-1';
 const tenantAutenticado = async () => {
   const { credenciais, cliente } = await criarTenant({ papelTenant: 'administrador' }); // R2: o preparo usa rotas legadas só do administrador real
   const { corpo } = await autenticarNoApp(app, credenciais);
+  await criarFazendaDeTeste(getPrismaClient(), cliente.id, EMPRESA);
   return { token: corpo.token, clienteId: cliente.id };
 };
 

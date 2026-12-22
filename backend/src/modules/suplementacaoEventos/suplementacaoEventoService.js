@@ -8,6 +8,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { criarComIdDoAparelho, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { exigirEmpresaDosDocumentos } from '../../shared/jsonDocument/empresaDoDocumento.js';
 import { exigirSomenteCamposPermitidos, movimentoExigeCancelamento } from '../../shared/operacional/protecaoOperacional.js';
 import { CAMPOS_PATCH_PERMITIDOS, CAMPO_FECHADO_POR_EVENTO, CAMPO_FECHADO_POR_TIPO, exigirTiposDoFechamento } from './camposFechamentoEvento.js';
 import { normalizarSobraDoLancamento } from './camposSobraLancamento.js';
@@ -98,6 +99,7 @@ export const criar = async (contexto, entradaBruta) => {
 const criarNaTransacao = async (contexto, auth, entrada, idDoAparelho) => {
   const criado = await emTransacao(TRANSACAO_CURTA, async (tx) => {
     const dados = montarDocumento(auth.clienteId, entrada);
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, [dados]);
     const ponto = textoOuNulo(dados.dados.ponto_suplementacao_id);
     if (ponto) await travarCocho(tx, auth.clienteId, dados.empresa_id, ponto);
     const registro = await inserirRegistro(tx, idDoAparelho ? { ...dados, id: idDoAparelho } : dados);
@@ -122,8 +124,9 @@ export const criarEmLote = async (contexto, registros) => {
   const prisma = getPrismaClient();
   const criados = await prisma.$transaction(async (tx) => {
     const saida = [];
-    for (const entrada of normalizados) {
-      const dados = montarDocumento(auth.clienteId, entrada);
+    const documentos = normalizados.map((entrada) => montarDocumento(auth.clienteId, entrada));
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, documentos);
+    for (const dados of documentos) {
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }

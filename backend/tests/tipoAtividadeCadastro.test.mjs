@@ -18,7 +18,8 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { getPrismaClient } from '../src/database/prismaClient.js';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -230,6 +231,7 @@ describe('ATIVIDADES-A — "Gera atividade" no Tipo de tarefa', () => {
 
   test('as tarefas abrem, salvam e concluem como antes (com o tipo que gera e com o que não gera)', async () => {
     const t = await tenant();
+    await criarFazendaDeTeste(getPrismaClient(), t.clienteId, 'emp-1');
     const g = await t.grupo('Manutenção');
     const rocada = (await t.req('POST', '/tipos-atividade', { nome: 'Roçada', grupo_atividade_id: g.id })).json();
     const gera = (await t.req('POST', '/tipos-tarefa', { nome_tipo: 'Roçar pasto', grupo_atividade_id: g.id, tipo_atividade_id: rocada.id })).json();

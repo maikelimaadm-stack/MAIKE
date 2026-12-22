@@ -13,7 +13,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { numerarLancamentosAntigos, sqlCompleto } from '../../scripts/ops/idGlobalNumerarAntigosLib.mjs';
 
@@ -107,6 +107,7 @@ describe('D-PROD-528 — numerar os lançamentos antigos', () => {
 
   test('NA-03 continua depois do que já tem número; o lançamento novo pega o seguinte', async () => {
     const { cliente, credenciais } = await criarTenant();
+    await criarFazendaDeTeste(prisma(), cliente.id, 'emp-1');
     const { corpo } = await autenticarNoApp(app, credenciais);
     const criar = () =>
       app.inject({

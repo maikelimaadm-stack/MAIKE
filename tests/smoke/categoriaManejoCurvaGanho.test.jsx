@@ -331,6 +331,30 @@ describe("(d) grade: coluna Curva de ganho e chave _v2", () => {
   });
 });
 
+describe("(d2) excluir a categoria em uso (D-PROD-702)", () => {
+  it("CMC-10b — a tela mostra a frase do servidor (antes a recusa sumia sem aviso)", async () => {
+    const { ApiError, API_ERROR_CODES } = await import("@/apis/_core/ApiError");
+    nativeRequest.mockImplementation(async (url, opcoes) => {
+      if (opcoes?.method === "DELETE") {
+        throw new ApiError(API_ERROR_CODES.OPERATION_FAILED, {
+          cause: { code: "CATEGORIA_DELETE_BLOCKED", message: "não é possível excluir a categoria de manejo: há animais lançados com ela; inative-a" },
+        });
+      }
+      if (String(url).startsWith("/categorias-manejo-opcoes")) return CURVAS;
+      if (String(url).startsWith("/categorias-manejo")) return [{ ...registro({ id: "cg-1", nome: "CURVA PADRÃO" }), empresa_id: "emp-1", nome: "BOI MAGRO" }];
+      return [];
+    });
+    const { default: CategoriasManejo } = await import("@/pages/CategoriasManejo");
+    wrap(<CategoriasManejo />);
+    const linha = (await screen.findByText("BOI MAGRO")).closest("tr");
+    fireEvent.click(within(linha).getByRole("checkbox"));
+    fireEvent.click(await screen.findByRole("button", { name: /Excluir/ }));
+    const dialogo = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Excluir/ }));
+    await waitFor(() => expect(notify.notifyError).toHaveBeenCalledWith("Atenção", "Não é possível excluir a categoria de manejo: há animais lançados com ela; inative-a."));
+  });
+});
+
 describe("(e) cadastro rápido do lote", () => {
   it("CMC-11 — fechado não lê curvas; aberto lista as da fazenda e cria com a curva escolhida", async () => {
     const { default: CadastroRapido } = await import("@/components/categorias-manejo/CadastroRapidoCategoriaManejo");

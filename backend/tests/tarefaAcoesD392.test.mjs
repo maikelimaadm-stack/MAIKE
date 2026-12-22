@@ -22,7 +22,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { tempoTrabalhadoDosEventos } from '../src/modules/lancamentosTarefa/tempoTrabalhadoTarefa.js';
 
@@ -51,6 +51,7 @@ const req = (method, url, token, payload) =>
 /** Fazenda nova com a conta de acesso total (quem gerencia as tarefas). */
 const fazenda = async () => {
   const t = await criarTenant();
+  await criarFazendaDeTeste(prisma(), t.cliente.id, 'emp-1');
   const { corpo } = await autenticarNoApp(app, t.credenciais);
   assert.ok(corpo.token, 'login');
   return { clienteId: t.cliente.id, token: corpo.token, usuario: t.usuario };

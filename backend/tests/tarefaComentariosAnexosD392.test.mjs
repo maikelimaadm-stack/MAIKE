@@ -16,7 +16,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -46,9 +46,10 @@ const ok = (r, rotulo = '') => assert.ok(r.statusCode >= 200 && r.statusCode < 3
 /** Fazenda nova com a conta de acesso total (quem gerencia as tarefas). */
 const fazenda = async () => {
   const t = await criarTenant();
+  const empresaId = await criarFazendaDeTeste(prisma(), t.cliente.id, 'emp-1');
   const { corpo } = await autenticarNoApp(app, t.credenciais);
   assert.ok(corpo.token, 'login');
-  return { clienteId: t.cliente.id, token: corpo.token, usuario: t.usuario, senha: t.credenciais.senha };
+  return { clienteId: t.cliente.id, empresaId, token: corpo.token, usuario: t.usuario, senha: t.credenciais.senha };
 };
 
 /** Pessoa da mesma fazenda SEM permissão nenhuma de tela (só entra). */
@@ -311,7 +312,7 @@ describe('D-PROD-392 — excluir anexo e contagens', () => {
     const f = await fazenda();
     const outra = await fazenda();
     const t = await criarTarefa(f.token);
-    const tOutra = await criarTarefa(outra.token);
+    const tOutra = await criarTarefa(outra.token, { empresa_id: outra.empresaId });
     const desde = new Date(Date.now() - 1000).toISOString();
 
     const c = await comentar(f.token, t.id, { texto: 'Novo comentário', anexos: [audio({ nome: 'no-comentario.m4a' })] });

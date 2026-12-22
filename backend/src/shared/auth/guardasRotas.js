@@ -212,6 +212,8 @@ export const GUARDAS = Object.freeze({
   },
   // D-PROD-161 (Estoque P0): reconciliação somente leitura do estoque físico; sem tela no produto atual.
   estoqueFisico: { reconciliar: SO_ADMIN },
+  // D-PROD-702: diagnóstico de integridade (somente leitura) de todos os módulos do cliente.
+  diagnosticoIntegridade: { ver: SO_ADMIN },
   // D-PROD-255 (Estoque E1/E2, P1-04): consultas de saldo e de movimentos pela tela `sup-estoque` (visualizar).
   // D-PROD-257: `entrada` (ação extra da mesma tela) cria, edita a observação e exclui a entrada. `ajuste` segue reservada.
   // D-PROD-264: `saida` (saída manual e motivos de saída); `formulario` = seletores comuns da entrada e da saída.
@@ -344,6 +346,8 @@ export const GUARDAS = Object.freeze({
     manejar: porMapa((request) => chaveMapaDoTipo(request?.body?.tipo)),
     baixar: porMapa((request) => chaveMapaDoTipo(request?.body?.tipo)),
   },
+  // D-PROD-702 — a verificação do rebanho lê a fazenda inteira e não tem tela.
+  rebanhoVerificacao: { ver: SO_ADMIN },
   lancarAtividade: { ver: porTela(T.LANCAR_ATIVIDADE, 'visualizar'), criar: porTela(T.LANCAR_ATIVIDADE, 'novo'), editar: porTela(T.LANCAR_ATIVIDADE, 'editar'), excluir: porTela(T.LANCAR_ATIVIDADE, 'excluir') },
   // D-PROD-644 — manutenção do bem e plano de preventiva: a tela de Bens do Patrimônio OU a de Lançar atividade (a
   // manutenção também é lançada de dentro de um serviço), com a mesma ação de cada uma.
