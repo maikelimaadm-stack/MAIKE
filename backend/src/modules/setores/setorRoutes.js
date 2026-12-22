@@ -35,6 +35,7 @@
  * naturalmente se alguém repassasse o objeto inteiro da tela.
  */
 
+import { CORPO_DOS_EXTRAS, comExtras } from '../../plataforma/porta/camposExtras.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
@@ -86,7 +87,7 @@ const CRIAR_SCHEMA = {
     required: ['empresa_id', 'nome', 'tipo'],
     additionalProperties: false,
     // D-PROD-355: o id gerado no aparelho (repetir a criação devolve o mesmo setor).
-    properties: { ...CAMPOS, id: SCHEMA_ID_DO_APARELHO },
+    properties: { ...CAMPOS, ...CORPO_DOS_EXTRAS, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 
@@ -128,7 +129,7 @@ const ATUALIZAR_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { ...CAMPOS_EDITAVEIS },
+    properties: { ...CAMPOS_EDITAVEIS, ...CORPO_DOS_EXTRAS },
   },
 };
 
@@ -151,7 +152,7 @@ const corpoValidado = (corpo) => /** @type {Record<string, unknown>} */ (corpo);
 export const registrarSetorRoutes = async (app) => {
   app.get('/setores', { onRequest: [app.autenticar] }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return listar(request.contexto);
+    return comExtras(request.contexto, 'setor', await listar(request.contexto));
   });
 
   app.get(
@@ -159,19 +160,19 @@ export const registrarSetorRoutes = async (app) => {
     { onRequest: [app.autenticar], schema: LISTAR_PAGINA_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
-      return listarPagina(request.contexto, /** @type {Record<string, unknown>} */ (request.query ?? {}));
+      return comExtras(request.contexto, 'setor', await listarPagina(request.contexto, /** @type {Record<string, unknown>} */ (request.query ?? {})));
     },
   );
 
   app.post('/setores', { onRequest: [app.autenticar], preHandler: [GUARDAS.setor.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
-    const setor = await criar(request.contexto, corpoValidado(request.body));
+    const setor = await comExtras(request.contexto, 'setor', await criar(request.contexto, corpoValidado(request.body)));
     return reply.status(201).send(setor);
   });
 
   app.patch('/setores/:id', { onRequest: [app.autenticar], preHandler: [GUARDAS.setor.editar], schema: ATUALIZAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
-    return atualizar(request.contexto, id, corpoValidado(request.body));
+    return comExtras(request.contexto, 'setor', await atualizar(request.contexto, id, corpoValidado(request.body)));
   });
 };

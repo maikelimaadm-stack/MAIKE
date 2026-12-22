@@ -34,6 +34,7 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
       const reais = Object.values(e.registros).filter((x) => x.definicao_id === d.id && x.ambiente === 'real' && !x.excluido_em);
       return { id: d.id, rascunho: d.rascunho, alterado_em: '1970-01-01T00:00:00.000Z', registros: [...new Set(reais.map((x) => x.empresa_id))].map((empresa_id) => ({ empresa_id, quantos: reais.filter((x) => x.empresa_id === empresa_id).length })) };
     })),
+    idDaChave: (chave) => `x_${chave.replace(/[^a-z0-9]+/g, '_')}`,
     criarDefinicao: async (d) => { e.definicoes[d.id] = copia(d); },
     alterarDefinicao: async (id, versao, dados) => { if (e.definicoes[id]?.versao !== versao) return false; Object.assign(e.definicoes[id], copia(dados)); return true; },
     lerVersoes: async (quais) => copia(e.versoes.filter((/** @type {any} */ v) => quais.some((q) => q.definicao_id === v.definicao_id && q.numero === v.numero))),

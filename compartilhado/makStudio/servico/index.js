@@ -2,4 +2,5 @@
 export { RecusaDoStudio } from './porta.js';
 export { OPERACOES_DA_DEFINICAO, criarServicoDeDefinicoes, recebe } from './definicoes.js';
 export { ENTIDADE_DO_REGISTRO, criarServicoDeRegistros } from './registros.js';
+export { abrirExtensao, lerExtras, prepararExtras, valeEm } from './extras.js';
 export { criarArmazemEmMemoria } from './armazemEmMemoria.js';

@@ -48,6 +48,7 @@ import {
 } from './produtoRepository.js';
 import { listarConversoesPublicas, normalizarConversoes, sincronizarConversoes, unidadeEstoqueEfetiva } from './produtoUnidadesConversao.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
@@ -543,6 +544,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
       throw produtoNomeConflito();
     }
 
+    const extras = await extrasParaGravar(tx, contexto, 'produto', entrada, { empresa_id: empresaId });
     const numero = await reservarNumero(tx, {
       clienteId: auth.clienteId,
       entidade: ENTIDADE_SEQUENCIA,
@@ -552,6 +554,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
     const registro = await inserirProduto(tx, {
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
+      ...extras.dados,
       cliente_id: auth.clienteId,
       numero_produto: String(numero),
       // D-PROD-288: código interno automático, igual ao número do cadastro.
@@ -567,7 +570,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
     const publico = comoProdutoPublico(comConversoes);
     await registrarEvento(
       contexto,
-      { acao: 'create', entidade: 'Produto', entidadeId: registro.id, dadosNovos: publico },
+      { acao: 'create', entidade: 'Produto', entidadeId: registro.id, dadosNovos: { ...publico, ...extras.depois } },
       tx
     );
     return publico;
@@ -676,8 +679,10 @@ export const atualizar = async (contexto, id, entrada) => {
       }
     }
 
-    const atualizado = Object.keys(campos).length
-      ? await atualizarProdutoPorId(tx, auth.clienteId, id, campos)
+    const extras = await extrasParaGravar(tx, contexto, 'produto', entrada, { id, empresa_id: String(campos.empresa_id ?? anterior.empresa_id) });
+    const dados = { ...campos, ...extras.dados };
+    const atualizado = Object.keys(dados).length
+      ? await atualizarProdutoPorId(tx, auth.clienteId, id, dados)
       : anterior;
     // D-PROD-288: a lista de unidades de conversão, quando vem, substitui a vigente (com a linha do produto travada).
     const registro = entrada?.unidades_conversao === undefined ? atualizado
@@ -690,8 +695,8 @@ export const atualizar = async (contexto, id, entrada) => {
         acao: 'update',
         entidade: 'Produto',
         entidadeId: id,
-        dadosAnteriores: comoProdutoPublico(anterior),
-        dadosNovos: publico,
+        dadosAnteriores: { ...comoProdutoPublico(anterior), ...extras.antes },
+        dadosNovos: { ...publico, ...extras.depois },
       },
       tx
     );

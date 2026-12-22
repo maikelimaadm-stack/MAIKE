@@ -31,6 +31,7 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { decodificarCursor, normalizarLimite, montarEnvelopeKeyset, clausulaKeysetDesc } from '../../shared/pagination/keysetCursor.js';
 import {
@@ -221,11 +222,12 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
     const empresaId = await exigirEmpresaDoTenant(tx, auth.clienteId, entrada.empresa_id);
     await exigirDocumentoLivre(tx, auth.clienteId, empresaId, 'cpf', dados.cpf);
     await exigirDocumentoLivre(tx, auth.clienteId, empresaId, 'cnpj', dados.cnpj);
+    const extras = await extrasParaGravar(tx, contexto, 'parceiro', entrada, { empresa_id: empresaId });
     const numero = await reservarNumero(tx, { clienteId: auth.clienteId, entidade: ENTIDADE_SEQUENCIA, escopoTipo: ESCOPO_TENANT });
     const registro = await tx.fornecedor.create({
-      data: /** @type {any} */ ({ ...dados, ...(idDoAparelho ? { id: idDoAparelho } : {}), cliente_id: auth.clienteId, empresa_id: empresaId, numero_cadastro: String(numero), tipos: papeis }),
+      data: /** @type {any} */ ({ ...dados, ...extras.dados, ...(idDoAparelho ? { id: idDoAparelho } : {}), cliente_id: auth.clienteId, empresa_id: empresaId, numero_cadastro: String(numero), tipos: papeis }),
     });
-    await registrarEvento(contexto, { acao: 'create', entidade: 'Fornecedor', entidadeId: registro.id, dadosNovos: { ...comoAuditoriaFornecedor(registro), via: 'parceiros' } }, tx);
+    await registrarEvento(contexto, { acao: 'create', entidade: 'Fornecedor', entidadeId: registro.id, dadosNovos: { ...comoAuditoriaFornecedor(registro), ...extras.depois, via: 'parceiros' } }, tx);
     return comoParceiroPublico(registro);
   });
 };
@@ -252,11 +254,13 @@ export const atualizar = async (contexto, id, entrada) => {
     for (const campo of ['funcionario_tipo', 'funcionario_cargo']) {
       if (dados[campo] !== undefined && dados[campo] === (antes[campo] ?? null)) delete dados[campo];
     }
+    const extras = await extrasParaGravar(tx, contexto, 'parceiro', entrada, { id, empresa_id: empresaId });
+    Object.assign(dados, extras.dados);
     if (!Object.keys(dados).length) return comoParceiroPublico(antes);
     const depois = await tx.fornecedor.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } }, data: dados });
     await registrarEvento(
       contexto,
-      { acao: 'update', entidade: 'Fornecedor', entidadeId: id, dadosAnteriores: comoAuditoriaFornecedor(antes), dadosNovos: { ...comoAuditoriaFornecedor(depois), via: 'parceiros', campos_alterados: camposAlterados(antes, depois) } },
+      { acao: 'update', entidade: 'Fornecedor', entidadeId: id, dadosAnteriores: comoAuditoriaFornecedor(antes), dadosNovos: { ...comoAuditoriaFornecedor(depois), ...extras.depois, via: 'parceiros', campos_alterados: [...camposAlterados(antes, depois), ...Object.keys(extras.depois)] } },
       tx
     );
     return comoParceiroPublico(depois);

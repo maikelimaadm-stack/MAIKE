@@ -35,6 +35,8 @@ export const criarArmazemDoBanco = (g, o) => {
         registros: contas.filter((/** @type {any} */ c) => c.definicao_id === l.id).map((/** @type {any} */ c) => ({ empresa_id: c.empresa_id, quantos: c._count._all })),
       }));
     },
+    // O id é único no banco inteiro: a chave leva o cliente.
+    idDaChave: (chave) => `x${o.sha256(`${cliente_id}|${chave}`).slice(0, 40)}`,
     criarDefinicao: async (d, autor) => { await tx.definicao.create({ data: { ...d, cliente_id, criado_por: autor, alterado_por: autor } }); },
     alterarDefinicao: async (id, esperada, dados, autor) => (await tx.definicao.updateMany({ where: { cliente_id, id, versao: esperada }, data: { ...dados, alterado_por: autor } })).count === 1,
     lerVersoes: async (quais) => (quais.length ? (await tx.definicaoVersao.findMany({ where: { cliente_id, OR: quais }, select: { ...DA_VERSAO, documento: true } })).map(versao) : []),

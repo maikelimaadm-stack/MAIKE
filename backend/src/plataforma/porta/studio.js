@@ -5,9 +5,6 @@
  * `MAK_STUDIO_LIGADO_PARA`: ids das pessoas que podem usar, separados por vírgula, ou `*` para todas. Vazia (o normal),
  * o Studio não existe para ninguém, nem aparece no catálogo do assistente.
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { Prisma } from '@prisma/client';
-
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../../../compartilhado/makStudio/index.js';
 import { TIPO_DE_DEFINICAO_AUTOMACAO } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { TIPO_DE_DEFINICAO_RELATORIO } from '../../../../compartilhado/plataforma/relatorios/index.js';
@@ -20,12 +17,9 @@ import { registrarRotasDoStudio } from '../studio/rotas.js';
 import { acessoDoStudio, temTabelasDoStudio } from './acessoStudio.js';
 import { fontesDoStudio } from './leiturasStudio.js';
 import { listarCadastro } from './listaCadastros.js';
+import { PECAS, novoId } from './pecasStudio.js';
 import { portaMaike } from './portaMaike.js';
 import { studioLigadoPara } from './studioLigado.js';
-
-const novoId = () => `d${randomUUID().replace(/-/g, '')}`;
-/** O que o armazém precisa e que não é do Studio. */
-const PECAS = Object.freeze({ novoId, sha256: (/** @type {string} */ texto) => createHash('sha256').update(texto, 'utf8').digest('hex'), sql: Prisma.sql, juntar: Prisma.join });
 
 /** @param {any} tx */
 const exigirTabela = async (tx) => {

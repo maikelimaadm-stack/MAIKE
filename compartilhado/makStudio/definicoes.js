@@ -6,9 +6,10 @@
  * sem escrever outro. Nenhum tipo se registra sozinho: quem monta o sistema passa a lista, em código revisado.
  */
 
-import { OPERACOES_COMUNS, OPERACOES_DO_APLICATIVO, OPERACOES_DO_MODULO, aplicarNaDefinicao } from './alteracoes.js';
+import { OPERACOES_COMUNS, OPERACOES_DA_EXTENSAO, OPERACOES_DO_APLICATIVO, OPERACOES_DO_MODULO, aplicarNaDefinicao } from './alteracoes.js';
 import { aplicativoVazio, conferirAplicativo } from './aplicativo.js';
 import { conferirModulo, moduloVazio } from './definicao.js';
+import { TIPO_EXTENSAO, chaveDaExtensao, compararExtensoes, conferirExtensao, extensaoVazia } from './extensao.js';
 import { compararVersoes, impedemPublicar } from './versoes.js';
 
 /**
@@ -17,14 +18,16 @@ import { compararVersoes, impedemPublicar } from './versoes.js';
  *   id: string, nome: string, vazia?: (nome: string) => any,
  *   conferir: (documento: any, contexto: any) => Conferencia,
  *   operacoes: Readonly<Record<string, import('./alteracoes.js').Operacao>>,
- *   comparar?: (antes: any, depois: any) => import('./versoes.js').Mudanca[],
- * }} TipoDeDefinicao `comparar`: padrão, a comparação do núcleo; `vazia`: de onde nasce quem é criado só por alterações.
+ *   comparar?: (antes: any, depois: any) => import('./versoes.js').Mudanca[], chave?: (documento: any) => string|null,
+ * }} TipoDeDefinicao `comparar`: padrão, a comparação do núcleo; `vazia`: de onde nasce quem é criado só por alterações;
+ *   `chave`: para o tipo de que só existe uma definição por chave (uma extensão por cadastro).
  */
 
 /** @type {readonly TipoDeDefinicao[]} */
 export const TIPOS_DO_STUDIO = Object.freeze([
   Object.freeze({ id: 'modulo', nome: 'Módulo', vazia: moduloVazio, conferir: conferirModulo, operacoes: OPERACOES_DO_MODULO }),
   Object.freeze({ id: 'aplicativo', nome: 'Aplicativo', vazia: aplicativoVazio, conferir: conferirAplicativo, operacoes: OPERACOES_DO_APLICATIVO }),
+  Object.freeze({ id: TIPO_EXTENSAO, nome: 'Campos de um cadastro', vazia: extensaoVazia, conferir: conferirExtensao, comparar: compararExtensoes, operacoes: OPERACOES_DA_EXTENSAO, chave: chaveDaExtensao }),
 ]);
 
 /** @type {import('./definicao.js').Problema} */
@@ -43,6 +46,8 @@ export const criarCicloDeDefinicoes = (tipos = TIPOS_DO_STUDIO) => {
     comparar,
     /** Documento em branco do tipo, ou `null` se ele não nasce em branco. @param {string} tipo @param {string} nome */
     vazia: (tipo, nome) => mapa.get(tipo)?.vazia?.(nome) ?? null,
+    /** O que o faz único no cliente, ou `null`. @param {any} documento */
+    chave: (documento) => mapa.get(documento?.tipo)?.chave?.(documento) ?? null,
     /** @param {any} definicao @param {any[]} alteracoes @param {{ publicados?: Iterable<string> }} [o] */
     alterar: (definicao, alteracoes, o = {}) => aplicarNaDefinicao(definicao, alteracoes, { ...o, operacoes: { ...OPERACOES_COMUNS, ...(mapa.get(definicao?.tipo)?.operacoes ?? {}) } }),
     /**
