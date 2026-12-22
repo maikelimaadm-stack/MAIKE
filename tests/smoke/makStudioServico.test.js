@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
+import { mudancasSemPermissao } from '../../compartilhado/makStudio/registro.js';
 import { criarArmazemEmMemoria, criarServicoDeDefinicoes, criarServicoDeRegistros } from '../../compartilhado/makStudio/servico/index.js';
 import { checklist, comRecibo, saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
 
@@ -160,6 +161,43 @@ describe('registros', () => {
     expect(await recusa(regs.executar(operador, comando(d, { acao: 'confirmar', versao_registro: 1 })))).toBe('falta_revisar');
     expect(await recusa(regs.listar(operador, { ...onde, filtros: [{ campo: 'c_total', op: 'maior_igual', valor: '1' }] }))).toBe('filtro_invalido');
     expect(await recusa(regs.executar(dono, comando(d, { acao: 'criar', registro_id: 'r2', valores: { ...valores, c_veiculo: { id: 'inventado' } } })))).toBe('registro_invalido');
+  });
+  it('restringir um campo vale também para quem cita a versão antiga', async () => {
+    const livre = saidaDeMadeira();
+    for (const c of livre.campos) if (c.grupo_acesso) delete c.grupo_acesso;
+    livre.campos.push({ id: 'c_pecas', tipo: 'subtabela', rotulo: 'Peças', campos: [{ id: 'i_nome', tipo: 'texto_curto', rotulo: 'Peça' }, { id: 'i_custo', tipo: 'monetario', rotulo: 'Custo' }] });
+    const restrito = structuredClone(livre);
+    for (const c of restrito.campos) if (['c_preco', 'c_total'].includes(c.id)) c.grupo_acesso = 'g_valores';
+    let d = await publicar(livre);
+    const pecas = [{ linha_id: 'l1', valores: { i_nome: 'Corrente', i_custo: '10' } }];
+    await regs.executar(dono, comando(d, { acao: 'criar', valores: { ...valores, c_pecas: pecas } }));
+    d = (await defs.trocarRascunho(dono, { id: d.id, versao: d.versao, documento: restrito })).definicao;
+    d = (await defs.publicar(dono, { id: d.id, versao: d.versao, para: 'teste' })).definicao;
+    d = (await defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: null, testadores: ['u2'] })).definicao;
+    const erroDe = (c) => regs.executar(operador, c).then(() => null, (e) => e);
+    for (const versao_definicao of [1, 2]) {
+      const semPermissao = { codigo: 'registro_invalido', detalhes: { erros: [{ campo: 'c_preco', codigo: 'sem_permissao_campo' }] } };
+      expect(await erroDe(comando(d, { acao: 'alterar', versao_definicao, versao_registro: 1, valores: { c_preco: '1' } }))).toMatchObject(semPermissao);
+      expect(await erroDe(comando(d, { acao: 'confirmar', versao_definicao, versao_registro: 1, valores: { c_preco: null } }))).toMatchObject(semPermissao);
+      expect(await erroDe(comando(d, { acao: 'criar', versao_definicao, registro_id: `n${versao_definicao}`, valores }))).toMatchObject(semPermissao);
+    }
+    // O conflito devolve o registro como a versão de hoje o mostra, e não com o que a antiga mostrava.
+    const conflito = await erroDe(comando(d, { acao: 'alterar', versao_definicao: 1, versao_registro: 9, valores: { c_destino: 'x' } }));
+    expect(conflito.codigo).toBe('registro_desatualizado');
+    expect(conflito.detalhes.atual.valores).not.toHaveProperty('c_preco');
+    // O que não é restrito continua entrando pela versão antiga, e quem tem o grupo também.
+    expect((await regs.executar(operador, comando(d, { acao: 'alterar', versao_definicao: 1, versao_registro: 1, valores: { c_destino: 'Usina' } }))).registro.valores).toMatchObject({ c_destino: 'Usina' });
+    const comGrupo = acesso({ usuario: { id: 'u2', rotulo: 'Beto' }, gruposDoModulo: () => ({ g_valores: 'editar' }) });
+    expect((await regs.executar(comGrupo, comando(d, { acao: 'alterar', versao_definicao: 1, versao_registro: 2, valores: { c_preco: '2' } }))).registro.valores.c_preco).toBe('2');
+  });
+  it('num item de lista, a restrição de hoje também vale', () => {
+    const def = { campos: [{ id: 'c_pecas', tipo: 'subtabela', rotulo: 'Peças', campos: [{ id: 'i_nome', tipo: 'texto_curto', rotulo: 'Peça' }, { id: 'i_custo', tipo: 'monetario', rotulo: 'Custo', grupo_acesso: 'g' }] }] };
+    const antes = { c_pecas: [{ linha_id: 'l1', valores: { i_nome: 'Corrente', i_custo: '10' } }] };
+    const com = (i_custo, linha_id = 'l1') => mudancasSemPermissao(def, { c_pecas: [{ linha_id, valores: { i_nome: 'Outra', i_custo } }] }, antes, {});
+    expect(com('10')).toEqual([]);
+    expect(com('11')).toMatchObject([{ campo: 'c_pecas', linha: 'l1', item: 'i_custo', codigo: 'sem_permissao_campo' }]);
+    expect(com('5', 'l2')).toMatchObject([{ linha: 'l2', item: 'i_custo' }]);
+    expect(com(undefined, 'l2')).toEqual([]);
   });
   it('lista com filtro, ordem numérica, busca e páginas; falha no meio não deixa rastro', async () => {
     const d = await publicar(saidaDeMadeira());

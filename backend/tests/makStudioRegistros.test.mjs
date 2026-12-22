@@ -345,6 +345,24 @@ test('versão nova: o registro feito na antiga entra marcado para revisar, e os 
   assert.equal((await chamar(soMonta.token, 'POST', `/studio/definicoes/${d.id}/indice`, {})).status, 403);
 });
 
+test('campo restrito na versão de hoje não se altera citando a versão antiga', async () => {
+  const livre = saidaDeMadeira();
+  livre.integracoes = [];
+  for (const c of livre.campos) delete c.grupo_acesso;
+  let d = await publicado(A, livre);
+  const r = (await enviar(A.admin, comando(A, d, { acao: 'criar', valores: valores() }))).corpo.registro;
+  const restrito = structuredClone(livre);
+  for (const c of restrito.campos) if (['c_preco', 'c_total'].includes(c.id)) c.grupo_acesso = 'g_valores';
+  d = certo(await chamar(A.admin, 'PUT', `/studio/definicoes/${d.id}/rascunho`, { operation_id: op(), versao: d.versao, documento: restrito })).definicao;
+  d = certo(await publicar(A.admin, d)).definicao;
+  d = certo(await publicar(A.admin, d, 'todos')).definicao;
+  const p = await A.pessoa([linha(`studio:${d.id}`, ['visualizar', 'editar'])]);
+  const mudar = (versao_definicao, v) => enviar(p.token, comando(A, d, { acao: 'alterar', versao_definicao, registro_id: r.id, versao_registro: r.versao, valores: v }));
+  for (const versao of [1, 2]) recusou(await mudar(versao, { c_preco: '1' }), 400, 'registro_invalido');
+  assert.equal((await mudar(1, { c_destino: 'Usina' })).status, 200, 'o que não é restrito continua entrando');
+  assert.equal(certo(await chamar(A.admin, 'GET', `/studio/registros/${r.id}?${consulta(A, d)}`)).registro.valores.c_preco, r.valores.c_preco);
+});
+
 test('o banco recusa o que o serviço não deixaria passar, e as quatro tabelas têm a trava de linha', async () => {
   const r = await novo(A, madeira);
   const muda = (data) => prisma().registroStudio.update({ where: { id: r.id }, data });
