@@ -46,7 +46,7 @@
   height: 32px;
   padding: 0 16px;
   border-radius: 8px;
-  color: #475569;
+  color: var(--mkq-fixa-475569, #475569);
   font-size: 13px;
   font-weight: 500;
 }
@@ -83,11 +83,11 @@
   height: 17px;
 }
 .mk-dp.mk-dp .mk-dp-pilula:active:not(:disabled) {
-  background: #e2e8f0;
+  background: var(--mkq-fixa-e2e8f0, #e2e8f0);
 }
 @media (hover: hover) {
   .mk-dp.mk-dp .mk-dp-pilula:hover:not(:disabled) {
-    background: #e2e8f0;
+    background: var(--mkq-fixa-e2e8f0, #e2e8f0);
   }
 }
 /* Principal: "Manejos" (marcado pela casca) e "Lançar" da Suplementação (pelo ícone próprio). */

@@ -55,6 +55,8 @@
 @import "./styles/base1-modelo-linhas.css";
 @import "./styles/atividades-artefato.css";
 @import "./styles/ds-menu-suspenso.css";
+/* D-PROD-725: no tablet, o toque pega 44px em volta dos botões pequenos, sem mudar o desenho. */
+@import "./styles/mk-toque-tablet.css";
 @import "./styles/ds-legado.css";
 
 @tailwind base;

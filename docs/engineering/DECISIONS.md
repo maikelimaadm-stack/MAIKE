@@ -16447,4 +16447,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; os lançamentos já ligados continuam certos no servidor.
 - **Testes:** `vinculoEstoqueD724` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-saida-conta`, `financeiro-ligar-estoque`, `financeiro-venda` e `estoque-entrada`.
 
+## D-PROD-725 — Ajustes do visual: tabelas legíveis no escuro, entrada ligada curta no celular e toque de 44px no tablet
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-462, D-PROD-564, D-PROD-583, D-PROD-693, D-PROD-724
+
+- **Contexto:** três sobras das telas novas. (1) No escuro, o cabeçalho da tabela de produtos do Novo movimento ficava quase ilegível: a cor do texto era fixa e só o fundo mudava com o tema; o mesmo acontecia em outras telas. (2) No celular, a entrada escolhida em "Ligar ao estoque" ocupava cinco linhas. (3) No tablet, os botões de 24 a 30px das listas e tabelas eram pequenos para o dedo (sobra do pilar 2).
+- **Decisão:** (1) as cores fixas de texto escuro e os fundos claros com texto do tema passam pela ponte `--mkq-*` (`ds-legado.css`), com o valor de sempre no claro e um próprio no escuro; (2) no celular o campo mostra só "Entrada nº 7" e a data, o fornecedor e a quantidade vêm no texto de apoio embaixo; (3) `mk-toque-tablet.css`: um `::after` invisível leva o toque a 44px em volta dos botões da barra da lista, do rodapé, dos filtros, da tabela de produtos, do menu lateral e da sincronização, e o espaço entre eles cresce para as áreas não se cobrirem. O "…" da coluna e a caixa de marcar têm 44px de largura e a altura da linha, para não pegar a linha vizinha.
+- **Preservado:** nenhum botão foi trocado nem mudou de tamanho; com o mouse nada muda; no claro as cores são as mesmas; no computador e no tablet o campo da entrada continua com o detalhe na mesma linha.
+- **R14/R15:** site, Android e iPhone/iPad iguais (é a mesma folha de estilo). **R16:** nenhuma peça nativa nova; chega ao app no próximo build.
+- **Reversão:** reverter o commit.
+- **Testes:** `temaEscuroLegivelD725` (novo: reprova texto escuro fixo sobre fundo do tema), `vinculoEstoqueD724`, `larguras.spec` (mede a área de toque no navegador) e as imagens.
+
 <!-- Próxima decisão: D-PROD-657 -->

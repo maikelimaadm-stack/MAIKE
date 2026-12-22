@@ -171,7 +171,7 @@
 
 .mk-dp .mk-dp-tl__row > dd {
   min-width: 0;
-  color: #1f2328;
+  color: var(--mkq-1f2328, #1f2328);
   font-weight: 600;
   overflow-wrap: anywhere;
   /* Equilibrada: "L-2026-020" / "· L-2026-021" em vez de partir o código do lote no hífen. */

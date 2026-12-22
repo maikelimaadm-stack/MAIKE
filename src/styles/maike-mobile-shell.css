@@ -1545,7 +1545,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   border: 1px solid transparent;
   border-radius: 999px;
   background: var(--mk-sup-fundo, var(--ds-superficie-suave));
-  color: #52514e;
+  color: var(--mkq-52514e, #52514e);
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;

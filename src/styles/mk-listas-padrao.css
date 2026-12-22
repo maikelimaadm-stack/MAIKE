@@ -513,7 +513,7 @@ header.mk-topnav-header:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
   .b1-tabela-barra .view-seg:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 2px !important;
+    gap: var(--mk-seg-espaco, 2px) !important;
     padding: 2px !important;
     box-sizing: border-box !important;
   }
@@ -586,7 +586,7 @@ header.mk-topnav-header:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
 
 :is(.cadastro-b1, body.b1-tela) .mg-shell:has(.mg-grid-wrap) > .mg-summary:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
   margin-top: 0 !important;
-  min-height: 30px !important;
+  min-height: var(--mk-rodape-altura, 30px) !important;
   padding: 4px 12px !important;
   border: 0 !important;
   border-top: 1px solid var(--ds-v10-borda-th) !important;

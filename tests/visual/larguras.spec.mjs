@@ -83,6 +83,51 @@ for (const { nome, empe, deitado } of [
   });
 }
 
+/**
+ * D-PROD-725 — os botões pequenos das barras, do rodapé e da tabela de produtos: o toque pega 44px em volta de cada um
+ * (o centro mais 20px para cada lado ainda cai nele), mesmo com o desenho de 24 a 30px.
+ */
+const toqueCurto = (/** @type {import('@playwright/test').Page} */ page, /** @type {string} */ onde) =>
+  page.evaluate((seletor) => {
+    const botoes = [...document.querySelectorAll(seletor)].filter(
+      (b) => !b.closest('[inert], [aria-hidden="true"]') && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(b).pointerEvents !== 'none' && b.getBoundingClientRect().width >= 20,
+    );
+    if (!botoes.length) return ['nenhum botão à vista'];
+    return botoes.flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const dx = Math.max(20, r.width / 2 - 2);
+      const lados = { esquerda: [x - dx, y], direita: [x + dx, y], acima: [x, y - 20], abaixo: [x, y + 20] };
+      return Object.entries(lados)
+        .filter(([, [px, py]]) => document.elementFromPoint(px, py)?.closest('button') !== b)
+        .map(([lado]) => `${b.getAttribute('aria-label') || b.textContent?.trim()}: ${lado}`);
+    });
+  }, onde);
+
+const BARRA = '.b1-tabela-barra :is(.tb-btn, .b1-mais__btn, .view-seg button)';
+
+for (const { nome, rota, texto } of TELAS.filter(({ nome }) => nome === 'produtos' || nome === 'lancamentos')) {
+  test(`${nome} no tablet: os botões da lista têm área de toque de 44px`, async ({ page }) => {
+    for (const [width, height] of [[820, 1180], [1180, 820]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(rota);
+      await esperarTela(page, page.getByText(texto));
+      await expect.poll(() => toqueCurto(page, BARRA), { message: `barra em ${width}×${height}`, timeout: 5000 }).toEqual([]);
+      await expect.poll(() => toqueCurto(page, '.mg-summary .mg-summary__footer-actions > .tb-btn'), { message: `rodapé em ${width}×${height}`, timeout: 5000 }).toEqual([]);
+    }
+  });
+}
+
+test('novo movimento no tablet: os botões da tabela de produtos têm área de toque de 44px', async ({ page }) => {
+  await page.goto('/estoque');
+  await esperarTela(page, page.getByTestId('estoque-aba-movimentos'));
+  await page.getByTestId('estoque-aba-movimentos').click();
+  await page.getByRole('button', { name: /Novo movimento/ }).filter({ visible: true }).first().click();
+  await page.locator('.b1-grade__barra').scrollIntoViewIfNeeded();
+  await expect.poll(() => toqueCurto(page, '.b1-grade__btn'), { timeout: 5000 }).toEqual([]);
+});
+
 test.describe('no monitor', () => {
   test.use({ hasTouch: false, isMobile: false });
   for (const { nome, rota, texto } of TELAS) {

@@ -833,7 +833,7 @@
   max-width: 100%;
   padding: 2px 9px;
   border-radius: 999px;
-  background: #e6f7fc;
+  background: var(--mkq-e6f7fc, #e6f7fc);
   color: var(--mkq-374151, var(--ds-texto-forte));
   font-size: 11px;
   font-weight: 700;
