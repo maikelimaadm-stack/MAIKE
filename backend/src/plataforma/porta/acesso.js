@@ -8,6 +8,8 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { TELAS, acaoNaoPermitida, acessoTotal, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
+import { tiposPermitidos } from '../../centralEventos/centralEventos.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 
 /** @typedef {{ modulo: string, tela: string }} AlvoDePermissao */
@@ -35,7 +37,13 @@ export const lerPessoa = async (contexto, tx) => {
 const montar = (clienteId, usuarioId, autorizacao) => {
   const permite = (/** @type {[string, string]} */ [tela, acao]) => Object.hasOwn(TELAS, tela) && telaPermite(autorizacao, TELAS[/** @type {keyof typeof TELAS} */ (tela)], acao);
   return {
-    clienteId, usuarioId, permite,
+    clienteId, usuarioId, permite, ativo: autorizacao.ativo === true, administrador: autorizacao.ativo === true && /** @type {any} */ (autorizacao).adminReal === true,
+    /** Os tipos de fato que a pessoa pode acompanhar. */
+    fatos: () => tiposPermitidos(autorizacao),
+    /** A pessoa pode fazer esta operação do catálogo? @param {any} operacao */
+    podeFazer: (operacao) => operacaoPermitida(autorizacao, operacao),
+    /** Os módulos em que ela lê alguma coisa. */
+    modulos: () => CATALOGO.modulos.filter((/** @type {any} */ m) => m.operacoes.some((/** @type {any} */ op) => op.tipo === 'leitura' && operacaoPermitida(autorizacao, op))).map((/** @type {any} */ m) => m.id),
     /** @param {[string, string]} exigencia */
     exigir: ([tela, acao]) => { if (!permite([tela, acao])) throw acaoNaoPermitida({ tela: TELAS[/** @type {keyof typeof TELAS} */ (tela)]?.tela ?? tela, acao }); },
     /** Das ações possíveis, as que a pessoa tem numa linha de permissão qualquer (tela do sistema ou módulo criado). @param {AlvoDePermissao} alvo @param {readonly string[]} possiveis */

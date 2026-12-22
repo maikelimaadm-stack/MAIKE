@@ -39,7 +39,7 @@ export const recortesDo = (i, catalogo) => {
 };
 
 /** A pessoa vê tudo que a conta usa? */
-const permitido = (i, { indicadores, catalogo, permite }) => i.ordem.every((id) => {
+export const indicadorPermitido = (i, { indicadores, catalogo, permite }) => i.ordem.every((id) => {
   const parte = indicadores.get(id);
   return Object.entries(camposPorTabela(parte)).every(([nome, usados]) => {
     const vistos = camposPermitidos(catalogo.get(parte.tabelas[nome].fonte), permite);
@@ -48,7 +48,7 @@ const permitido = (i, { indicadores, catalogo, permite }) => i.ordem.every((id) 
 });
 
 /** A lista para a tela e para a IA: o que é, como se calcula, e por onde se recorta. */
-export const listarIndicadores = ({ indicadores, catalogo, permite }) => [...indicadores.values()].filter((i) => permitido(i, { indicadores, catalogo, permite })).map((i) => ({
+export const listarIndicadores = ({ indicadores, catalogo, permite }) => [...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite })).map((i) => ({
   id: i.id, modulo: i.modulo, nome: i.nome, descricao: i.descricao, versao: i.versao, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || null), casas: i.casas,
   periodo_padrao: i.periodo?.padrao ?? null, recortes: recortesDo(i, catalogo),
   parametros: Object.entries(i.parametros ?? {}).map(([id, p]) => ({ id, nome: p.nome, padrao: p.padrao, minimo: p.minimo, maximo: p.maximo })),
@@ -129,7 +129,7 @@ export const calcularIndicadores = async (p) => {
   for (const id of p.ids) {
     const i = /** @type {IndicadorPronto} */ (indicadores.get(id));
     const base = { id, nome: i.nome, versao: i.versao };
-    if (!permitido(i, p)) { itens.push({ ...base, situacao: 'SEM_PERMISSAO', valor: null }); continue; }
+    if (!indicadorPermitido(i, p)) { itens.push({ ...base, situacao: 'SEM_PERMISSAO', valor: null }); continue; }
     const aceitos = recortesDo(i, catalogo).map((r) => r.campo);
     for (const campo of Object.keys(recorte)) if (!aceitos.includes(campo)) throw new ErroPlataforma('RECORTE_NAO_ACEITO', `"${i.nome}" não pode ser recortado por ${campo}`, campo);
 

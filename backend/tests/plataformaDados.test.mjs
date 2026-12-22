@@ -106,9 +106,9 @@ const naFazenda = (fn, x = s, empresa = x.e1.id) => portaMaike.emLeitura({ clien
 const fonte = (id) => portaMaike.oQueExiste().catalogo.get(id);
 
 describe('leitura das fontes', () => {
-  test('as 18 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
+  test('as 20 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
     const { catalogo } = portaMaike.oQueExiste();
-    assert.equal(catalogo.size, 18);
+    assert.equal(catalogo.size, 20);
     const vazias = [];
     for (const f of catalogo.values()) {
       const campos = f.campos.map((c) => c.id);
@@ -301,7 +301,7 @@ describe('consumo por máquina', () => {
 describe('permissão, isolamento e recusas', () => {
   test('cada pessoa vê só as fontes, os campos e os indicadores das telas dela', async () => {
     const ver = async (token) => (await ok(req('GET', '/plataforma/fontes', token))).fontes;
-    assert.equal((await ver(s.token)).length, 18);
+    assert.equal((await ver(s.token)).length, 20);
     assert.deepEqual((await ver(s.leitor.token)).map((f) => f.id), ['patrimonio.abastecimentos', 'patrimonio.consumo', 'patrimonio.consumo_por_maquina']);
     assert.ok(!JSON.stringify(await ver(s.token)).includes('caminho'), 'o caminho no banco não sai');
     const { indicadores } = await valores({ ids: 'patrimonio.litros_por_hora,financeiro.a_pagar,estoque.valor' }, s.leitor.token);

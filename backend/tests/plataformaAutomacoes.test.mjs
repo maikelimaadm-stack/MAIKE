@@ -1,0 +1,518 @@
+/**
+ * D-PROD-731 — automações por regra, propostas e central de avisos, contra PostgreSQL real e pelas rotas reais.
+ * As definições publicadas entram por um leitor de teste: a base de definições é do MAK Studio.
+ */
+import { test, describe, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
+import { codificarCursor } from '../src/centralEventos/centralEventos.js';
+import { esperaDepoisDaFalha, AVISOS_POR_DIA, FALHAS_ATE_PARAR } from '../src/plataforma/automacoes/rodar.js';
+import { emSilencio } from '../src/plataforma/avisos/centralDeAvisos.js';
+import { proximaVez } from '../src/plataforma/porta/agendador.js';
+import { PROPONIVEIS } from '../src/plataforma/porta/propostas.js';
+import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
+import { usarRegras } from '../src/plataforma/porta/regrasPublicadas.js';
+import { rodarRegrasDaPlataforma } from '../src/plataforma/porta/index.js';
+import { criarApp, encerrar, limparBanco } from './helpers.mjs';
+import { corpoAbastecimento, montarAbastecimento, prisma } from './patrimonioP1AbastecimentoCenario.mjs';
+
+const recibo = () => `op-${randomUUID()}`;
+let app;
+let s;
+/** As regras publicadas no teste. @type {Map<string, any>} */
+const publicadas = new Map();
+const ligadoAntes = process.env.MAK_STUDIO_LIGADO_PARA;
+
+const chamar = async (method, url, token, payload) => {
+  const r = await app.inject({ method, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload ? { payload } : {}) });
+  return { status: r.statusCode, corpo: r.body ? r.json() : null };
+};
+const rodar = async () => rodarRegrasDaPlataforma();
+const montar = (...alteracoes) => { const r = aplicarNaAutomacao(automacaoVazia('Regra'), alteracoes); assert.ok(r.ok, JSON.stringify(r)); return r.definicao; };
+/** Publica e, se pedido, liga: devolve a linha do andamento na fazenda. */
+const publicar = async (doc, { autor, ligar = true, empresas = [s.e1.id], versao = 1, id = `def-${randomUUID().slice(0, 8)}` } = {}) => {
+  publicadas.set(id, { id, cliente_id: s.c, versao, empresas, autor_id: autor ?? s.usuario.id, doc });
+  await portaMaike.agendador.sincronizar();
+  const linha = await prisma().automacao.findFirst({ where: { cliente_id: s.c, definicao_id: id, empresa_id: s.e1.id } });
+  if (ligar) await prisma().automacao.update({ where: { id: linha.id }, data: { ativo: true, proxima_em: new Date(0) } });
+  return { id, linha, ver: () => prisma().automacao.findUnique({ where: { id: linha.id } }), devida: () => prisma().automacao.update({ where: { id: linha.id }, data: { proxima_em: new Date(0) } }) };
+};
+const avisosDe = (automacaoId) => prisma().avisoInterno.findMany({ where: { automacao_id: automacaoId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+/** Joga os fatos para trás, para passar do atraso de segurança da central, e o cursor da regra para antes deles. */
+const envelhecer = async (linhaId) => {
+  await prisma().auditLog.updateMany({ where: { cliente_id: s.c }, data: { createdAt: new Date(Date.now() - 5 * 60_000) } });
+  if (linhaId) await prisma().automacao.update({ where: { id: linhaId }, data: { cursor_eventos: codificarCursor({ t: new Date(Date.now() - 10 * 60_000).toISOString(), i: '~' }) } });
+};
+const pessoaCom = async (permissoes_telas, extra = {}) => {
+  const login = `p-${randomUUID().slice(0, 8)}`;
+  const u = await prisma().usuario.create({ data: { cliente_id: s.c, nome: `Pessoa ${login}`, login, senha_hash: 'x' } });
+  await prisma().permissao.create({ data: { cliente_id: s.c, user_email: login, user_nome: u.nome, permissoes_telas, modulos_permitidos: ['suporte-mapa'], ...extra } });
+  return { u, ctx: { requestId: `req-${randomUUID()}`, aparelhoId: null, auth: { clienteId: s.c, usuarioId: u.id, login } } };
+};
+const AVISO = { categoria: 'estoque', prioridade: 'normal' };
+const SALDO_POR_PRODUTO = [
+  { op: 'olhar_dados', fonte: 'estoque.camadas' },
+  { op: 'agrupar', campos: ['produto_id', 'produto', 'unidade'], contas: [{ id: 'total', nome: 'Saldo', conta: 'soma', campo: 'quantidade' }] },
+];
+const saldoAbaixo = (limite, extra = []) => montar(
+  { op: 'no_horario', hora: 7 }, ...SALDO_POR_PRODUTO, { op: 'definir_condicao', condicao: { campo: 'total', op: 'menor', valor: String(limite) } },
+  { op: 'avisar', aviso: { ...AVISO, titulo: 'Saldo baixo', texto: '{produto}: {total}' } }, ...extra,
+);
+/** Muda o saldo do diesel direto no lote: o teste é da regra, não do estoque. */
+const saldoDoDiesel = async (quantidade) => {
+  await prisma().estoqueLoteNota.updateMany({ where: { cliente_id: s.c, produto_id: s.diesel.id }, data: { quantidade_disponivel: '0' } });
+  const l = await prisma().estoqueLoteNota.findFirst({ where: { cliente_id: s.c, produto_id: s.diesel.id }, orderBy: { id: 'asc' } });
+  await prisma().estoqueLoteNota.update({ where: { id: l.id }, data: { quantidade_disponivel: quantidade } });
+};
+
+before(async () => {
+  usarRegras({
+    publicadas: async () => [...publicadas.values()].filter((r) => !r.fora).map((r) => ({ id: r.id, cliente_id: r.cliente_id, versao: r.versao, empresas: r.empresas, autor_id: r.autor_id })),
+    documento: async (_db, clienteId, id, versao) => { const r = publicadas.get(id); return r?.cliente_id === clienteId && r.versao === versao ? r.doc : null; },
+  });
+  app = await criarApp();
+  await app.ready();
+  await limparBanco();
+  s = await montarAbastecimento(app);
+  s.usuario = s.adm.usuario;
+  let medidor = 1550;
+  s.abastecer = async ({ quantidade }) => {
+    medidor += 10;
+    await s.lote(s.e1, s.diesel, s.local, { quantidade, custo: '5', dia: '2027-06-01' });
+    const r = await chamar('POST', '/patrimonio-abastecimentos', s.token, corpoAbastecimento(s, { quantidade, medidor_leitura: String(medidor) }));
+    assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  };
+  process.env.MAK_STUDIO_LIGADO_PARA = '*';
+});
+after(async () => {
+  usarRegras(null);
+  if (ligadoAntes === undefined) delete process.env.MAK_STUDIO_LIGADO_PARA; else process.env.MAK_STUDIO_LIGADO_PARA = ligadoAntes;
+  await limparBanco();
+  await app.close();
+  await encerrar();
+});
+beforeEach(async () => {
+  publicadas.clear();
+  for (const t of ['avisoDaPessoa', 'preferenciaDeAviso', 'automacaoExecucao', 'propostaAutomacao', 'avisoInterno', 'automacao']) await prisma()[t].deleteMany();
+});
+
+describe('sem banco', () => {
+  test('próxima vez: a hora no fuso da fazenda, só nos dias escolhidos', () => {
+    const agora = new Date('2027-06-15T15:20:00Z'); // terça, 11:20 em Cuiabá
+    assert.equal(proximaVez({ tipo: 'horario', hora: 7 }, agora, 'America/Cuiaba').toISOString(), '2027-06-16T11:00:00.000Z');
+    assert.equal(proximaVez({ tipo: 'horario', hora: 13, dias: [2] }, agora, 'America/Cuiaba').toISOString(), '2027-06-15T17:00:00.000Z');
+    assert.equal(proximaVez({ tipo: 'horario', hora: 7, dias: [1] }, agora, 'America/Cuiaba').toISOString(), '2027-06-21T11:00:00.000Z');
+    // Domingo às 23h em Cuiabá já é segunda em UTC: vale o dia da fazenda.
+    assert.equal(proximaVez({ tipo: 'horario', hora: 23, dias: [7] }, agora, 'America/Cuiaba').toISOString(), '2027-06-21T03:00:00.000Z');
+    assert.equal(proximaVez({ tipo: 'fato' }, agora, 'America/Cuiaba'), agora);
+  });
+  test('espera cresce até seis horas; silêncio que vira a noite', () => {
+    assert.deepEqual([1, 2, 3, 7, 20].map(esperaDepoisDaFalha), [5, 10, 20, 320, 360]);
+    const p = { silencio_de: 22, silencio_ate: 6 };
+    assert.deepEqual([21, 22, 23, 0, 5, 6].map((h) => emSilencio(p, h)), [false, true, true, true, true, false]);
+    assert.equal(emSilencio({ silencio_de: 12, silencio_ate: 14 }, 14), false);
+    assert.equal(emSilencio(null, 3), false);
+  });
+  test('só dá para propor criar: nada que mude, cancele ou exclua o que existe, nem automação', () => {
+    assert.ok(PROPONIVEIS.length > 3);
+    for (const op of PROPONIVEIS) assert.ok(op.rota.metodo === 'POST' && !op.rota.url.includes(':id') && !op.id.startsWith('automacoes.'), op.id);
+  });
+});
+
+describe('regras publicadas', () => {
+  test('nasce desligada em cada fazenda; versão nova troca a regra; fora do ar, para', async () => {
+    const r = await publicar(saldoAbaixo(10), { ligar: false, empresas: null });
+    const linhas = await prisma().automacao.findMany({ where: { definicao_id: r.id } });
+    assert.deepEqual(linhas.map((l) => l.empresa_id).sort(), [s.e1.id, s.e2.id].sort());
+    assert.ok(linhas.every((l) => !l.ativo));
+    assert.deepEqual(await rodar(), { rodadas: 0, avisos: 0, propostas: 0, erros: 0, puladas: 0, paradas: 0 });
+
+    await prisma().automacao.update({ where: { id: r.linha.id }, data: { ativo: true, situacoes: ['x'], falhas: 3 } });
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 2, doc: { ...saldoAbaixo(20), nome: 'Nome novo' } });
+    await portaMaike.agendador.sincronizar();
+    const nova = await r.ver();
+    assert.deepEqual([nova.definicao_versao, nova.nome, nova.ativo, nova.situacoes, nova.falhas], [2, 'Nome novo', true, [], 0]);
+
+    publicadas.set(r.id, { ...publicadas.get(r.id), fora: true });
+    await portaMaike.agendador.sincronizar();
+    assert.equal((await r.ver()).ativo, false);
+  });
+
+  test('duas sincronizações ao mesmo tempo não criam a regra duas vezes', async () => {
+    const r = await publicar(saldoAbaixo(10), { ligar: false });
+    await prisma().automacao.deleteMany();
+    await Promise.allSettled([1, 2, 3].map(() => portaMaike.agendador.sincronizar()));
+    assert.equal(await prisma().automacao.count({ where: { definicao_id: r.id } }), 1);
+  });
+});
+
+describe('rodada', () => {
+  test('avisa quando a situação começa, cala enquanto dura, resolve quando acaba e avisa se voltar', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10, [{ op: 'definir_condicao', condicao: { e: [{ campo: 'total', op: 'menor', valor: '10' }, { campo: 'produto_id', op: 'igual', valor: s.diesel.id }] } }]));
+    assert.equal((await rodar()).avisos, 1);
+    const [a] = await avisosDe(r.linha.id);
+    assert.equal(a.titulo, 'Saldo baixo');
+    assert.equal(a.texto, 'Diesel S10 (L): 5 L');
+    assert.deepEqual([a.modulo, a.fonte, a.categoria, a.resolvido_em], ['estoque', 'estoque.camadas', 'estoque', null]);
+    assert.deepEqual(a.campos, ['produto', 'produto_id', 'quantidade', 'unidade']);
+
+    await r.devida();
+    assert.deepEqual([(await rodar()).avisos, (await avisosDe(r.linha.id)).length], [0, 1], 'continua baixo: não repete');
+    await saldoDoDiesel('50');
+    await r.devida();
+    await rodar();
+    assert.ok((await avisosDe(r.linha.id))[0].resolvido_em, 'o saldo voltou: resolvido sozinho');
+    await saldoDoDiesel('4');
+    await r.devida();
+    assert.equal((await rodar()).avisos, 1, 'baixou de novo: avisa de novo');
+    assert.equal((await avisosDe(r.linha.id)).length, 2);
+    const linha = await r.ver();
+    assert.ok(linha.proxima_em > new Date(), 'marca a próxima hora');
+    assert.equal(await prisma().automacaoExecucao.count({ where: { automacao_id: r.linha.id, resultado: 'AGIU' } }), 2);
+    assert.ok(!JSON.stringify(linha.situacoes).includes('Diesel'), 'o andamento não guarda o dado');
+  });
+
+  test('todo dia: lembra uma vez por dia', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10, [{ op: 'repetir', como: 'todo_dia' }]));
+    await rodar();
+    await r.devida();
+    await rodar();
+    assert.equal((await avisosDe(r.linha.id)).length, 1);
+    await prisma().automacao.update({ where: { id: r.linha.id }, data: { situacoes: ['de-ontem'], proxima_em: new Date(0) } });
+    await rodar();
+    assert.equal((await avisosDe(r.linha.id)).length, 2);
+  });
+
+  test('por fato: só os fatos novos, um aviso com o resumo, e nunca duas vezes', async () => {
+    const r = await publicar(montar({ op: 'quando_acontecer', fatos: ['abastecimento.confirmado'] }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Abasteceram', texto: '{fatos}', categoria: 'maquinas' } }));
+    await s.abastecer({ quantidade: '10' });
+    assert.equal((await rodar()).avisos, 0, 'fato de agora espera o atraso de segurança');
+    await envelhecer(r.linha.id);
+    await r.devida();
+    assert.equal((await rodar()).avisos, 1);
+    await rodar();
+    await rodar();
+    const avisos = await avisosDe(r.linha.id);
+    assert.equal(avisos.length, 1);
+    assert.match(avisos[0].texto, /: 1$/);
+  });
+
+  test('só o registro do fato: a condição olha o abastecimento que o fato criou', async () => {
+    const regra = (minimo) => montar(
+      { op: 'quando_acontecer', fatos: ['abastecimento.confirmado'] }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', so_do_fato: true },
+      { op: 'definir_condicao', condicao: { campo: 'quantidade', op: 'maior', valor: String(minimo) } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Abastecimento grande em {bem}', texto: '{quantidade}', juntar: false } },
+    );
+    const grande = await publicar(regra(25));
+    const maior = await publicar(regra(9999));
+    await s.abastecer({ quantidade: '10' });
+    await s.abastecer({ quantidade: '30' });
+    await envelhecer(grande.linha.id);
+    await envelhecer(maior.linha.id);
+    await rodar();
+    const avisos = await avisosDe(grande.linha.id);
+    assert.deepEqual(avisos.map((a) => a.texto), ['30 L']);
+    assert.equal(avisos[0].registro_tipo, 'AbastecimentoBem');
+    assert.ok(avisos[0].registro_id);
+    assert.equal((await avisosDe(maior.linha.id)).length, 0);
+  });
+
+  test('indicador: compara o valor e avisa uma vez enquanto passar', async () => {
+    const r = await publicar(montar({ op: 'no_horario', hora: 6 }, { op: 'olhar_indicador', indicador: 'estoque.valor' }, { op: 'definir_condicao', condicao: { campo: 'valor', op: 'maior', valor: '1' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Estoque alto', texto: '{valor}' } }));
+    await rodar();
+    await r.devida();
+    await rodar();
+    const avisos = await avisosDe(r.linha.id);
+    assert.equal(avisos.length, 1);
+    assert.match(avisos[0].texto, /^R\$\s?[\d.]+,\d{2}$/, avisos[0].texto);
+    assert.equal(avisos[0].fonte, 'indicador:estoque.valor');
+  });
+
+  test('roda com a permissão de quem publicou, relida: perdeu a permissão, falha, espera e para com aviso', async () => {
+    const { u } = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
+    const r = await publicar(saldoAbaixo(10_000_000), { autor: u.id });
+    const primeira = await rodar();
+    const texto = (await r.ver()).ultimo_erro;
+    assert.equal(primeira.avisos, 1, texto);
+    await prisma().permissao.updateMany({ where: { cliente_id: s.c, user_email: u.login }, data: { permissoes_telas: [] } });
+    await r.devida();
+    assert.equal((await rodar()).erros, 1);
+    let linha = await r.ver();
+    assert.equal(linha.falhas, 1);
+    assert.match(linha.ultimo_erro, /não existem ou você não pode ver/);
+    assert.ok(linha.proxima_em > new Date(Date.now() + 3 * 60_000), 'não tenta de novo em seguida');
+    for (let i = 1; i < FALHAS_ATE_PARAR; i += 1) { await r.devida(); await rodar(); }
+    linha = await r.ver();
+    assert.deepEqual([linha.falhas, linha.ativo], [FALHAS_ATE_PARAR, false]);
+    const [aviso] = await prisma().avisoInterno.findMany({ where: { automacao_id: r.linha.id, categoria: 'sistema' } });
+    assert.match(aviso.titulo, /parou/);
+    assert.deepEqual(aviso.destinatarios, [u.id]);
+    await r.devida();
+    assert.equal((await rodar()).erros, 0, 'parada não tenta mais');
+  });
+
+  test('uma regra com erro não segura as outras, e a falha não deixa nada pela metade', async () => {
+    const ruim = await publicar({ ...saldoAbaixo(10_000_000), se: { campo: 'nao_ha', op: 'menor', valor: '1' } });
+    const boa = await publicar(saldoAbaixo(10_000_000));
+    const r = await rodar();
+    assert.deepEqual([r.erros, r.avisos], [1, 1]);
+    assert.equal((await avisosDe(ruim.linha.id)).length, 0);
+    assert.equal((await avisosDe(boa.linha.id)).length, 1);
+  });
+
+  test('duas passadas ao mesmo tempo avisam uma vez', async () => {
+    const r = await publicar(saldoAbaixo(10_000_000));
+    await Promise.all([rodar(), rodar(), rodar()]);
+    assert.equal((await avisosDe(r.linha.id)).length, 1);
+    assert.equal((await r.ver()).falhas, 0);
+  });
+
+  test('teto de avisos por dia: avisa uma vez que passou e segura o resto', async () => {
+    const r = await publicar(saldoAbaixo(10_000_000));
+    await prisma().avisoInterno.createMany({ data: Array.from({ length: AVISOS_POR_DIA }, (_, i) => ({ cliente_id: s.c, empresa_id: s.e1.id, automacao_id: r.linha.id, modulo: 'estoque', titulo: 't', texto: 't', chave: `cheio-${i}` })) });
+    assert.equal((await rodar()).avisos, 0);
+    await prisma().automacao.update({ where: { id: r.linha.id }, data: { situacoes: [], proxima_em: new Date(0) } });
+    await rodar();
+    const avisos = await avisosDe(r.linha.id);
+    assert.equal(avisos.length, AVISOS_POR_DIA + 1);
+    assert.equal(avisos.filter((a) => a.categoria === 'sistema').length, 1);
+  });
+
+  test('a passada do agendador e a tela antiga: a regra roda junto e não aparece como automação simples', async () => {
+    const antes = process.env.AUTOMACOES_SEGREDO;
+    process.env.AUTOMACOES_SEGREDO = 'segredo-do-agendador-de-teste-1234';
+    try {
+      const r = await publicar(saldoAbaixo(10_000_000));
+      const resposta = await chamar('POST', '/automacoes/rodar', process.env.AUTOMACOES_SEGREDO);
+      assert.equal(resposta.status, 200);
+      assert.equal(resposta.corpo.regras.avisos, 1);
+      assert.deepEqual((await chamar('GET', `/automacoes?empresa_id=${s.e1.id}`, s.token)).corpo.items, []);
+      const mudar = await chamar('PATCH', `/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e1.id, operation_id: recibo(), nome: 'x' });
+      assert.equal(mudar.corpo.code, 'AUTOMACAO_NOT_FOUND');
+    } finally { if (antes === undefined) delete process.env.AUTOMACOES_SEGREDO; else process.env.AUTOMACOES_SEGREDO = antes; }
+  });
+});
+
+describe('propostas', () => {
+  const PRODUTO_NOVO = () => montar(
+    { op: 'no_horario', hora: 7 }, ...SALDO_POR_PRODUTO, { op: 'definir_condicao', condicao: { campo: 'produto_id', op: 'igual', valor: s.diesel.id } },
+    { op: 'propor', proposta: { titulo: 'Manutenção por causa de {produto}', operacao: 'manutencao.confirmar', corpo: { bem_id: s.trator.id, tipo: 'CORRETIVA', descricao: { texto: 'Olhar o tanque: {total}' }, data: { hoje: true } } } },
+  );
+
+  test('fica pronta sem gravar nada; confirmada, grava uma vez pela rota real', async () => {
+    const r = await publicar(PRODUTO_NOVO());
+    const antes = await prisma().manutencaoBem.count();
+    const rodada = await rodar();
+    assert.deepEqual([rodada.propostas, rodada.avisos], [1, 1], (await r.ver()).ultimo_erro);
+    assert.equal(await prisma().manutencaoBem.count(), antes, 'a automação não lança');
+    const { corpo: { propostas } } = await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token);
+    assert.equal(propostas.length, 1);
+    assert.match(propostas[0].titulo, /Diesel/);
+    assert.ok(!('operation_id' in propostas[0].corpo) && !('empresa_id' in propostas[0].corpo));
+    const url = `/plataforma/propostas/${propostas[0].id}/confirmar`;
+    const [a, b] = await Promise.all([1, 2].map(() => chamar('POST', url, s.token, { empresa_id: s.e1.id })));
+    const certa = [a, b].find((x) => x.status === 200);
+    assert.equal(certa?.corpo.confirmada, true, JSON.stringify([a, b]));
+    assert.equal(await prisma().manutencaoBem.count(), antes + 1);
+    assert.equal((await chamar('POST', url, s.token, { empresa_id: s.e1.id })).corpo.details.motivo, 'proposta_decidida');
+    assert.ok((await avisosDe(r.linha.id))[0].resolvido_em, 'sem proposta pendente, o aviso fica resolvido');
+    const trilha = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, entidade: 'ManutencaoBem' }, orderBy: { createdAt: 'desc' } });
+    assert.equal(trilha.origem, 'automacao');
+    assert.equal(trilha.usuario_id, s.usuario.id, 'quem confirmou responde pelo lançamento');
+  });
+
+  test('a rota recusou: nada gravado, continua pendente com o motivo; recusar encerra', async () => {
+    const doc = PRODUTO_NOVO();
+    doc.entao[0].corpo.data = '2099-01-01';
+    await publicar(doc);
+    await rodar();
+    const { id } = await prisma().propostaAutomacao.findFirst();
+    const r = await chamar('POST', `/plataforma/propostas/${id}/confirmar`, s.token, { empresa_id: s.e1.id });
+    assert.equal(r.status, 200, JSON.stringify(r.corpo));
+    assert.equal(r.corpo.confirmada, false);
+    assert.ok(r.corpo.motivo);
+    assert.equal((await prisma().propostaAutomacao.findUnique({ where: { id } })).situacao, 'PENDENTE');
+    assert.equal((await chamar('POST', `/plataforma/propostas/${id}/recusar`, s.token, { empresa_id: s.e1.id })).status, 200);
+    assert.equal((await chamar('POST', `/plataforma/propostas/${id}/recusar`, s.token, { empresa_id: s.e1.id })).status, 409);
+  });
+
+  test('vencida não confirma; outra fazenda e quem não pode fazer a operação não a encontram', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const { id } = await prisma().propostaAutomacao.findFirst();
+    assert.equal((await chamar('POST', `/plataforma/propostas/${id}/confirmar`, s.token, { empresa_id: s.e2.id })).status, 404);
+    const { ctx } = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
+    const pessoa = await portaMaike.pessoa(ctx);
+    assert.deepEqual(await portaMaike.propostas.listar(pessoa, s.e1.id), []);
+    await assert.rejects(portaMaike.propostas.confirmar(ctx, pessoa, s.e1.id, id, async () => { throw new Error('não pode chegar aqui'); }), (e) => e.code === 'PLATAFORMA_NAO_ENCONTRADO');
+    await prisma().propostaAutomacao.update({ where: { id }, data: { vence_em: new Date(Date.now() - 1000) } });
+    assert.equal((await chamar('POST', `/plataforma/propostas/${id}/confirmar`, s.token, { empresa_id: s.e1.id })).status, 409);
+    await portaMaike.agendador.sincronizar();
+    assert.equal((await prisma().propostaAutomacao.findUnique({ where: { id } })).situacao, 'VENCIDA');
+  });
+
+  test('quem publicou não pode fazer a operação: a regra nem propõe', async () => {
+    const { u } = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
+    const r = await publicar(PRODUTO_NOVO(), { autor: u.id });
+    assert.equal((await rodar()).erros, 1);
+    assert.match((await r.ver()).ultimo_erro, /não pode fazer/);
+    assert.equal(await prisma().propostaAutomacao.count(), 0);
+  });
+});
+
+describe('central de avisos', () => {
+  const aviso = (extra = {}) => prisma().avisoInterno.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, modulo: 'estoque', titulo: 'Aviso', texto: 'x', chave: randomUUID(), fonte: 'estoque.camadas', campos: ['produto'], ...extra } });
+  const listar = async (q = '') => (await chamar('GET', `/plataforma/avisos?empresa_id=${s.e1.id}${q}`, s.token)).corpo;
+
+  test('ler, arquivar, adiar e voltar; a contagem de novos acompanha', async () => {
+    const [a, b] = [await aviso(), await aviso({ prioridade: 'critica' })];
+    assert.deepEqual([(await listar()).novos, (await listar()).criticos], [2, 1]);
+    const marcar = (ids, acao, ate) => chamar('POST', '/plataforma/avisos/marcar', s.token, { empresa_id: s.e1.id, ids, acao, ...(ate ? { ate } : {}) });
+    assert.equal((await marcar([a.id, a.id, 'nao-existe'], 'ler')).corpo.marcados, 1);
+    assert.deepEqual((await listar('&mostrar=novos')).itens.map((x) => x.id), [b.id]);
+    await marcar([a.id], 'arquivar');
+    assert.deepEqual((await listar()).itens.map((x) => x.id), [b.id]);
+    assert.deepEqual((await listar('&mostrar=arquivados')).itens.map((x) => x.id), [a.id]);
+    await marcar([a.id], 'restaurar');
+    assert.equal((await marcar([b.id], 'adiar')).status, 400, 'adiar pede a data');
+    assert.equal((await marcar([b.id], 'adiar', new Date(Date.now() + 200 * 86_400_000).toISOString())).status, 400);
+    assert.equal((await marcar([b.id], 'adiar', new Date(Date.now() + 86_400_000).toISOString())).status, 200);
+    assert.deepEqual([(await listar()).itens.map((x) => x.id), (await listar()).novos], [[a.id], 0]);
+    await prisma().avisoDaPessoa.updateMany({ where: { aviso_id: b.id }, data: { adiado_ate: new Date(Date.now() - 1000), lido_em: new Date(Date.now() - 5000) } });
+    assert.equal((await listar()).novos, 1, 'o adiado volta como novo');
+  });
+
+  test('cada um vê só o que é para ele e o que pode ver; o mesmo vale para o sino do chat', async () => {
+    const { u, ctx } = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
+    const doEstoque = await aviso();
+    const doFinanceiro = await aviso({ modulo: 'financeiro', fonte: 'financeiro.titulos', campos: ['saldo'] });
+    const campoFechado = await aviso({ fonte: 'patrimonio.manutencoes', campos: ['mao_de_obra'] });
+    const deOutro = await aviso({ destinatarios: [s.usuario.id] });
+    const dele = await aviso({ destinatarios: [u.id] });
+    const fonteSumiu = await aviso({ fonte: 'nao.existe', campos: [] });
+    const { listarAvisos } = await import('../src/plataforma/porta/index.js');
+    const vistos = async (c) => new Set((await listarAvisos(c, { empresa_id: s.e1.id })).items.map((x) => x.id));
+    assert.deepEqual(await vistos(ctx), new Set([doEstoque.id, dele.id]));
+    const doAdmin = await vistos({ requestId: 'r', auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } });
+    assert.deepEqual(doAdmin, new Set([doEstoque.id, doFinanceiro.id, campoFechado.id, deOutro.id]));
+    assert.ok(!doAdmin.has(fonteSumiu.id), 'dado que não existe mais não aparece para ninguém');
+    // Marcar aviso que não vê não vale.
+    const { criarCentralDeAvisos } = await import('../src/plataforma/avisos/centralDeAvisos.js');
+    assert.deepEqual(await criarCentralDeAvisos(portaMaike).marcar(ctx, { empresa_id: s.e1.id, ids: [doFinanceiro.id, deOutro.id], acao: 'arquivar' }), { marcados: 0 });
+  });
+
+  test('outro cliente não vê nem marca, e não usa a fazenda daqui', async () => {
+    const a = await aviso();
+    const outro = await montarAbastecimento(app);
+    assert.equal((await chamar('GET', `/plataforma/avisos?empresa_id=${s.e1.id}`, outro.token)).status, 404);
+    const r = await chamar('POST', '/plataforma/avisos/marcar', outro.token, { empresa_id: outro.e1.id, ids: [a.id], acao: 'ler' });
+    assert.equal(r.corpo.marcados, 0);
+  });
+
+  test('categoria desligada some, menos o crítico; silêncio; preferência inválida', async () => {
+    const [normal, critico] = [await aviso({ categoria: 'estoque' }), await aviso({ categoria: 'estoque', prioridade: 'critica' })];
+    const guardar = (p) => chamar('PUT', '/plataforma/avisos/preferencias', s.token, p);
+    assert.equal((await guardar({ desligadas: ['estoque'], silencio_de: null, silencio_ate: null })).status, 200);
+    const r = await listar();
+    assert.deepEqual([r.itens.map((x) => x.id), r.novos], [[critico.id], 1]);
+    assert.ok(normal.id);
+    assert.equal((await guardar({ desligadas: ['inventada'], silencio_de: null, silencio_ate: null })).status, 400);
+    assert.equal((await guardar({ desligadas: [], silencio_de: 22, silencio_ate: null })).status, 400);
+    assert.equal((await guardar({ desligadas: [], silencio_de: 22, silencio_ate: 6 })).status, 200);
+    assert.deepEqual((await chamar('GET', '/plataforma/avisos/preferencias', s.token)).corpo.silencio_de, 22);
+  });
+
+  test('páginas sem repetir nem pular, mesmo com aviso do mesmo instante', async () => {
+    const createdAt = new Date();
+    const ids = [];
+    for (let i = 0; i < 7; i += 1) ids.push((await aviso({ createdAt })).id);
+    const vistos = [];
+    let depois = '';
+    do {
+      const r = await listar(`&limite=3${depois}`);
+      vistos.push(...r.itens.map((x) => x.id));
+      depois = r.proximo ? `&depois=${encodeURIComponent(r.proximo)}` : '';
+    } while (depois);
+    assert.deepEqual([...vistos].sort(), [...ids].sort());
+    assert.equal((await chamar('GET', `/plataforma/avisos?empresa_id=${s.e1.id}&depois=lixo`, s.token)).status, 400);
+  });
+});
+
+describe('montar e acompanhar', () => {
+  test('desligado, ninguém entra; ligado, só o administrador', async () => {
+    process.env.MAK_STUDIO_LIGADO_PARA = '';
+    assert.equal((await chamar('GET', `/plataforma/automacoes?empresa_id=${s.e1.id}`, s.token)).status, 403);
+    assert.equal((await chamar('GET', `/plataforma/avisos?empresa_id=${s.e1.id}`, s.token)).status, 200, 'os avisos são de todos');
+    process.env.MAK_STUDIO_LIGADO_PARA = `outro, ${s.usuario.id}`;
+    assert.equal((await chamar('GET', `/plataforma/automacoes?empresa_id=${s.e1.id}`, s.token)).status, 200);
+    process.env.MAK_STUDIO_LIGADO_PARA = '*';
+  });
+
+  test('ligar e desligar com recibo; religar começa do agora; histórico', async () => {
+    const r = await publicar(saldoAbaixo(10_000_000), { ligar: false });
+    const op = recibo();
+    const ligar = (ativo, operation_id = recibo()) => chamar('PATCH', `/plataforma/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e1.id, operation_id, ativo });
+    assert.equal((await ligar(true, op)).corpo.ativo, true);
+    assert.equal((await ligar(true, op)).status, 200, 'repetir o mesmo pedido');
+    assert.equal((await ligar(false, op)).status, 409, 'o mesmo recibo com outro pedido');
+    assert.ok((await r.ver()).proxima_em > new Date(), 'liga e espera a hora');
+    await r.devida();
+    await rodar();
+    const { corpo } = await chamar('GET', `/plataforma/automacoes?empresa_id=${s.e1.id}`, s.token);
+    assert.equal(corpo.automacoes[0].ativo, true);
+    assert.equal(corpo.automacoes[0].resumo.find((l) => l.rotulo === 'Se').valor, 'Saldo menor que 10000000');
+    const h = await chamar('GET', `/plataforma/automacoes/${r.linha.id}/historico?empresa_id=${s.e1.id}`, s.token);
+    assert.deepEqual(h.corpo.rodadas.map((x) => [x.resultado, x.avisos, x.versao]), [['AGIU', 1, 1]]);
+    await ligar(false);
+    await ligar(true);
+    assert.deepEqual((await r.ver()).situacoes, []);
+    assert.equal((await chamar('PATCH', `/plataforma/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e2.id, operation_id: recibo(), ativo: false })).status, 404);
+  });
+
+  test('simular diz o que encontraria e quantas vezes teria avisado, sem gravar nada', async () => {
+    const simular = async (documento) => (await chamar('POST', '/plataforma/automacoes/simular', s.token, { empresa_id: s.e1.id, documento })).corpo;
+    const agora = await simular(saldoAbaixo(10_000_000));
+    assert.equal(agora.ok, true, JSON.stringify(agora));
+    assert.ok(agora.simulacao.agora.total > 0);
+    assert.match(agora.simulacao.agora.exemplos[0], /: [\d.,]+ (L|KG)$/);
+    await s.abastecer({ quantidade: '12' });
+    await s.abastecer({ quantidade: '40' });
+    await envelhecer();
+    const doFato = await simular(montar(
+      { op: 'quando_acontecer', fatos: ['abastecimento.confirmado'] }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', so_do_fato: true },
+      { op: 'definir_condicao', condicao: { campo: 'quantidade', op: 'entre', valor: ['39', '41'] } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Grande', texto: '{bem}: {quantidade}', juntar: false } },
+    ));
+    assert.equal(doFato.simulacao.historico.avisos, 1, JSON.stringify(doFato));
+    assert.ok(doFato.simulacao.historico.fatos >= 2);
+    const comPassado = await simular(montar(
+      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'hoje' } }, { op: 'definir_condicao', condicao: { campo: 'quantidade', op: 'maior', valor: '0' } },
+      { op: 'avisar', aviso: { ...AVISO, titulo: 'Abastecimentos do dia', texto: '{bem}: {quantidade}' } },
+    ));
+    assert.equal(typeof comPassado.simulacao.historico.avisos, 'number');
+    const errada = await simular({ ...saldoAbaixo(1), se: { campo: 'nao_ha', op: 'igual', valor: '1' } });
+    assert.deepEqual([errada.ok, errada.simulacao], [false, null]);
+    assert.deepEqual([await prisma().automacao.count(), await prisma().avisoInterno.count()], [0, 0]);
+  });
+
+  test('as fontes de reposição e de preventiva existem para a regra; o vocabulário vem conferível', async () => {
+    const { corpo } = await chamar('GET', '/plataforma/automacoes/vocabulario', s.token);
+    for (const f of ['estoque.reposicao', 'patrimonio.preventivas']) assert.ok(corpo.dados.some((d) => d.id === f && !d.so_agrupada), f);
+    assert.ok(corpo.operacoes.some((o) => o.id === 'manutencao.confirmar' && o.campos.includes('bem_id*')));
+    const existe = portaMaike.existePara();
+    const repor = montar({ op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'estoque.reposicao' }, { op: 'definir_condicao', condicao: { campo: 'pede_reposicao', op: 'igual', valor: true } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Repor', texto: '{produto} em {local}: {saldo}, repor {repor}' } });
+    assert.deepEqual(conferirAutomacao(repor, { existe }).problemas, []);
+    await prisma().produtoReposicaoLocal.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, produto_id: s.diesel.id, local_estoque_id: s.local.id, ponto_reposicao: '9000000', estoque_maximo: '9500000' } });
+    const r = await publicar(repor);
+    await rodar();
+    const [a] = await avisosDe(r.linha.id);
+    assert.match(a?.texto ?? (await r.ver()).ultimo_erro, /^Diesel S10 \(L\) em Tanque/);
+    const preventiva = montar({ op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.preventivas' }, { op: 'definir_condicao', condicao: { campo: 'situacao', op: 'em', valor: ['VENCIDO', 'PROXIMO'] } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Preventivas', texto: '{plano} de {bem}' } });
+    await prisma().planoManutencaoBem.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, bem_id: s.trator.id, nome: 'Troca de óleo', intervalo_dias: 30, ultima_data: new Date('2027-01-01T00:00:00Z'), usuario_id: s.usuario.id, usuario_nome: 'x' } });
+    const p = await publicar(preventiva);
+    await rodar();
+    assert.match((await avisosDe(p.linha.id))[0]?.texto ?? (await p.ver()).ultimo_erro, /^Troca de óleo de /);
+  });
+});

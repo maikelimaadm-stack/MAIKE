@@ -17,12 +17,12 @@ const uniao = (partes) => Prisma.join(partes, '\n  UNION ALL ');
 
 /** Tabelas em que nenhuma FK obrigatória cobre `empresa_id` (nas demais o banco garante a fazenda). */
 export const TABELAS_SEM_FK_DE_FAZENDA = Object.freeze([
-  'AnexoTarefa', 'AplicacaoMedicamento', 'AreaPastagem', 'Automacao', 'AvisoInterno', 'Bebedouro',
+  'AnexoTarefa', 'AplicacaoMedicamento', 'AreaPastagem', 'Automacao', 'AutomacaoExecucao', 'AvisoInterno', 'Bebedouro',
   'BebedouroAlerta', 'BebedouroHistorico', 'BebedouroSanidade', 'CADANIMAIS', 'ComentarioTarefa',
   'ConfiguracaoIcone', 'ConversaAssistente', 'DocumentoConhecimento', 'EstoqueLoteNota', 'EventoSanitario',
   'Fornecedor', 'HistoricoLancamentoTarefa', 'LancamentoTarefa', 'LinhaGeografica', 'ManejoTecnicoRebanho',
   'Marca', 'MovimentacaoEstoque', 'MovimentacaoMapa', 'MovimentacaoPecuaria', 'PontoReferencia',
-  'PontoSuplementacao', 'Produto', 'ProdutoReposicaoLocal', 'Setor', 'SuplementacaoEvento',
+  'PontoSuplementacao', 'Produto', 'ProdutoReposicaoLocal', 'PropostaAutomacao', 'Setor', 'SuplementacaoEvento',
   'SuplementacaoLote', 'TarefaAssistente',
 ]);
 
@@ -54,6 +54,8 @@ export const LIGACOES_SO_PELO_CLIENTE = Object.freeze([
   ['ApontamentoAtividadeProduto', 'produto_id', 'Produto'],
   ['ApontamentoAtividade', 'operador_id', 'Fornecedor', 'excluido_em'],
   ['AreaPastagem', 'setor_id', 'Setor'],
+  ['AutomacaoExecucao', 'automacao_id', 'Automacao'],
+  ['AvisoDaPessoa', 'aviso_id', 'AvisoInterno'],
   ['AvisoInterno', 'automacao_id', 'Automacao'],
   ['BemPatrimonial', 'area_id', 'AreaPastagem'],
   ['BemPatrimonial', 'fornecedor_parceiro_id', 'Fornecedor'],
@@ -95,6 +97,7 @@ export const LIGACOES_SO_PELO_CLIENTE = Object.freeze([
   ['OperacaoFinanceiraItem', 'movimentacao_estorno_id', 'MovimentacaoEstoque'],
   ['OperacaoFinanceiraItem', 'produto_id', 'Produto'],
   ['OperacaoFinanceira', 'parceiro_id', 'Fornecedor'],
+  ['PropostaAutomacao', 'automacao_id', 'Automacao'],
   ['ProdutoReposicaoLocal', 'produto_id', 'Produto'],
   ['SaidaEstoqueItem', 'movimentacao_estorno_id', 'MovimentacaoEstoque'],
   ['SaidaEstoqueItem', 'produto_id', 'Produto'],

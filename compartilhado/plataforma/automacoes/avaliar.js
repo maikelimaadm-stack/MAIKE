@@ -1,0 +1,117 @@
+/**
+ * Automação — a conta: das linhas lidas às situações encontradas, aos textos dos avisos e às propostas. Pura, para a
+ * simulação, o servidor e os testes darem a mesma resposta.
+ */
+import { ErroPlataforma, compilarCondicao, compilarFormula, somarDias } from '../index.js';
+import { camposDaRegra, camposDoMotor, doMapa, formulaDaConta, marcasDoTexto } from './definicao.js';
+
+/** @typedef {{ chave: string, valores: Record<string, any>, registro_id: string|null }} Situacao */
+/** @typedef {import('./definicao.js').CampoVisto} CampoVisto @typedef {import('./definicao.js').OQueExiste} OQueExiste */
+/** @typedef {(campo: CampoVisto, valor: any, linha: Record<string, any>) => string} Formatar  escreve um valor para a pessoa ler */
+
+/** Linhas de um aviso juntado; o resto vira "e mais N". */
+export const LINHAS_POR_AVISO = 10;
+/** Avisos ou propostas separados numa rodada; o que passar vira um aviso só. */
+export const SEPARADOS_POR_RODADA = 20;
+
+/** Quem mistura unidades não tem resposta: calar aqui seria deixar de avisar sem ninguém saber. */
+const MISTURADAS = new Set(['UNIDADES_MISTURADAS', 'MOEDAS_MISTURADAS']);
+
+/**
+ * As situações em que a condição vale.
+ * @param {any} doc  definição conferida @param {Array<Record<string, any>>} linhas  `_id` = o registro @param {{ existe: OQueExiste, hoje: string }} o
+ * @returns {Situacao[]}
+ */
+export const encontrar = (doc, linhas, { existe, hoje }) => {
+  const campos = camposDaRegra(doc, existe);
+  const serve = doc.se ? compilarCondicao(doc.se, { campos: camposDoMotor(campos) }, { hoje }) : () => true;
+  const { olhar } = doc;
+  if (olhar?.agrupar) {
+    const fonte = /** @type {import('./definicao.js').FonteVista} */ (doMapa(existe.fontes, olhar.fonte));
+    const contexto = { campos: { linhas: { tipo: 'tabela', campos: camposDoMotor(fonte.campos) } } };
+    const contas = olhar.agrupar.contas.map((/** @type {any} */ c) => ({ id: c.id, calcular: compilarFormula(formulaDaConta(c), contexto, { casas: campos.find((x) => x.id === c.id)?.casas ?? 0 }) }));
+    /** @type {Map<string, any[]>} */
+    const grupos = new Map();
+    if (!olhar.agrupar.campos.length) grupos.set('[]', []);
+    for (const l of linhas) {
+      const chave = JSON.stringify(olhar.agrupar.campos.map((/** @type {string} */ c) => l[c] ?? null));
+      const g = grupos.get(chave);
+      if (g) g.push(l); else grupos.set(chave, [l]);
+    }
+    return [...grupos].flatMap(([chave, doGrupo]) => {
+      const valores = Object.fromEntries(olhar.agrupar.campos.map((/** @type {string} */ c) => [c, doGrupo[0]?.[c] ?? null]));
+      for (const c of contas) {
+        const r = c.calcular({ linhas: doGrupo });
+        if (MISTURADAS.has(r.motivo)) throw new ErroPlataforma(r.motivo, 'um grupo junta unidades ou moedas diferentes: agrupe também pela unidade');
+        valores[c.id] = r.valor;
+      }
+      return serve(valores) ? [{ chave, valores, registro_id: null }] : [];
+    });
+  }
+  const daChave = olhar?.fonte ? doMapa(existe.fontes, olhar.fonte)?.chave : null;
+  return linhas.filter((l) => serve(l)).map((l) => ({
+    chave: l._id ?? JSON.stringify((daChave ?? []).map((c) => l[c] ?? null)), registro_id: l._id ?? null,
+    valores: Object.fromEntries(campos.map((c) => [c.id, l[c.id] ?? null])),
+  }));
+};
+
+/** Valor vazio num texto. */
+const SEM_VALOR = '(vazio)';
+/** Troca `{campo}` pelo valor escrito para a pessoa. @param {string} texto @param {Record<string, any>} valores @param {readonly CampoVisto[]} campos @param {Formatar} formatar */
+export const escrever = (texto, valores, campos, formatar) => String(texto ?? '').replace(/\{([a-z][a-z0-9_]*)\}/g, (tudo, id) => {
+  const c = campos.find((x) => x.id === id);
+  if (!c) return tudo;
+  return valores[id] === null || valores[id] === undefined || valores[id] === '' ? SEM_VALOR : formatar(c, valores[id], valores);
+});
+
+const guardar = (/** @type {readonly CampoVisto[]} */ campos, /** @type {string[]} */ citados) => {
+  const ids = new Set(citados.flatMap((id) => { const c = campos.find((x) => x.id === id); return c ? [id, ...(c.unidade_de ? [c.unidade_de] : [])] : []; }));
+  return campos.filter((c) => ids.has(c.id));
+};
+
+/**
+ * Os avisos de uma ação, para as situações novas. `dados` leva os valores crus dos campos citados, para o aparelho
+ * escrever no formato de quem lê; `texto` é o mesmo aviso já escrito.
+ * @param {any} acao @param {Situacao[]} situacoes @param {{ campos: readonly CampoVisto[], formatar: Formatar }} o
+ */
+export const montarAvisos = (acao, situacoes, { campos, formatar }) => {
+  if (!situacoes.length) return [];
+  const usados = guardar(campos, [...marcasDoTexto(acao.titulo), ...marcasDoTexto(acao.texto)]);
+  const descricao = Object.fromEntries(usados.map((c) => [c.id, camposDoMotor([c])[c.id]]));
+  const crus = (/** @type {Situacao} */ s) => Object.fromEntries(usados.map((c) => [c.id, s.valores[c.id] ?? null]));
+  const um = (/** @type {Situacao[]} */ lista, /** @type {boolean} */ junto) => {
+    const vistas = lista.slice(0, LINHAS_POR_AVISO);
+    const linhas = [...new Set(vistas.map((s) => escrever(acao.texto, s.valores, campos, formatar)))].filter(Boolean);
+    const sobra = lista.length - vistas.length;
+    return {
+      titulo: junto ? acao.titulo.replace(/\{[a-z0-9_]+\}/g, '…') : escrever(acao.titulo, lista[0].valores, campos, formatar),
+      texto: [...linhas, ...(sobra > 0 ? [`e mais ${sobra}`] : [])].join('\n'),
+      categoria: acao.categoria, prioridade: acao.prioridade, situacoes: lista.map((s) => s.chave), registro_id: lista.length === 1 ? lista[0].registro_id : null,
+      dados: { titulo: acao.titulo, texto: acao.texto ?? '', campos: descricao, linhas: vistas.map(crus), total: lista.length },
+    };
+  };
+  if (acao.juntar) return [um(situacoes, true)];
+  const separados = situacoes.slice(0, SEPARADOS_POR_RODADA).map((s) => um([s], false));
+  const resto = situacoes.slice(SEPARADOS_POR_RODADA);
+  return resto.length ? [...separados, um(resto, true)] : separados;
+};
+
+/** Os campos da proposta com os valores da situação. @param {any} v @param {Situacao} s @param {{ campos: readonly CampoVisto[], formatar: Formatar, hoje: string }} o @returns {any} */
+export const preencher = (v, s, o) => {
+  if (Array.isArray(v)) return v.map((x) => preencher(x, s, o));
+  if (!v || typeof v !== 'object') return v;
+  if (typeof v.campo === 'string' && Object.keys(v).length === 1) return s.valores[v.campo] ?? null;
+  if (typeof v.texto === 'string' && Object.keys(v).length === 1) return escrever(v.texto, s.valores, o.campos, o.formatar);
+  if (v.hoje === true) return somarDias(o.hoje, v.dias ?? 0);
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, preencher(x, s, o)]));
+};
+
+/**
+ * O que é novo desde a rodada anterior, e o que já acabou.
+ * @param {Situacao[]} achadas @param {readonly string[]} antes  chaves que já estavam valendo
+ */
+export const oQueMudou = (achadas, antes) => {
+  const valendo = new Set(antes);
+  const agora = new Set(achadas.map((s) => s.chave));
+  return { novas: achadas.filter((s) => !valendo.has(s.chave)), acabaram: [...valendo].filter((c) => !agora.has(c)), agora: [...agora] };
+};

@@ -8,12 +8,21 @@ import { Prisma } from '@prisma/client';
 import { CATALOGO, ACOES_CONHECIDAS } from '../../catalogoSistema/catalogoSistema.js';
 import { ACOES_PROCESSOS_EXTRAS, TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { getPrismaClient } from '../../database/prismaClient.js';
 import { emTransacao, instrucaoCancelada } from '../../shared/prisma/transacaoConcorrente.js';
 import { casasDaMoeda } from '../../modules/financeiro/financeiroCatalogo.js';
 import { exigirEmpresaDoTenant } from '../../modules/gestao/gestaoComum.js';
 import { montarCatalogoDeDados } from '../catalogoDados/catalogoDados.js';
 import { montarIndicadores } from '../indicadores/contratoIndicador.js';
+import { resolverPeriodo } from '../../../../compartilhado/plataforma/index.js';
 import { diaDaEmpresa, lerAcesso, lerPessoa } from './acesso.js';
+import { agendador, rodaNoDia } from './agendador.js';
+import { regrasDaFazenda } from './regrasDaFazenda.js';
+import { criarAvisosNoBanco } from './avisos.js';
+import { existePara } from './existePara.js';
+import { formatadorDaFazenda } from './formatador.js';
+import { studioLigado } from './studioLigado.js';
+import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
 import { FONTES_CADASTROS } from './fontes/cadastros.js';
 import { FONTES_CAMPO } from './fontes/campo.js';
 import { FONTES_ESTOQUE } from './fontes/estoque.js';
@@ -58,7 +67,7 @@ export const portaMaike = Object.freeze({
   /**
    * Uma fotografia só de leitura da fazenda: o banco recusa qualquer gravação dentro dela.
    * @template T @param {{ clienteId: string }} pessoa @param {unknown} empresaPedida
-   * @param {(f: { tx: any, empresaId: string, hoje: string, moeda: string }) => Promise<T>} fn @returns {Promise<T>}
+   * @param {(f: { tx: any, clienteId: string, empresaId: string, hoje: string, moeda: string }) => Promise<T>} fn @returns {Promise<T>}
    */
   emLeitura: async (pessoa, empresaPedida, fn) => {
     try {
@@ -70,7 +79,7 @@ export const portaMaike = Object.freeze({
           where: { cliente_id_id: { cliente_id: pessoa.clienteId, id: empresaId } }, select: { id: true, fuso_horario: true, perfilFinanceiro: { select: { moeda: true } } },
         });
         const hoje = diaDaEmpresa(/** @type {any} */ (empresa));
-        return fn({ tx, empresaId, hoje, moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL' });
+        return fn({ tx, clienteId: pessoa.clienteId, empresaId, hoje, moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL' });
       });
     } catch (erro) {
       // P2028: passou do tempo da leitura inteira. Não é disputa com outra gravação, e repetir igual daria no mesmo.
@@ -79,6 +88,29 @@ export const portaMaike = Object.freeze({
       throw erro;
     }
   },
+
+  /** A fazenda pedida é deste cliente. @param {{ clienteId: string }} pessoa @param {string} empresaId */
+  empresa: (pessoa, empresaId) => exigirEmpresaDoTenant(getPrismaClient(), pessoa.clienteId, empresaId),
+  /** O que esta pessoa pode citar numa regra: fontes, fatos, indicadores e operações. Sem pessoa, tudo (só para escrever nomes). @param {any} [pessoa] */
+  existePara: (pessoa) => existePara(oQueExiste(), pessoa),
+  /** @param {any} f @param {string} moeda */
+  formatador: (f, moeda) => formatadorDaFazenda(f, moeda),
+  periodo: resolverPeriodo,
+  rodaNoDia,
+  agendador,
+  regras: regrasDaFazenda,
+  avisos: criarAvisosNoBanco({ oQueExiste }),
+  propostas: Object.freeze({ listar: listarPropostas, confirmar: confirmarProposta, recusar: recusarProposta }),
+  /**
+   * Uma rota real do próprio servidor, com a sessão de quem está na requisição (autenticação, guarda, schema, recibo).
+   * @param {import('fastify').FastifyRequest} request @returns {import('./executorDeOperacoes.js').EscreverRota}
+   */
+  escreverRotaDe: (request) => async (metodo, url, corpo) => {
+    const r = await request.server.inject({ method: metodo, url, payload: corpo, headers: { authorization: String(request.headers.authorization ?? ''), 'x-request-id': request.contexto.requestId } });
+    return { statusCode: r.statusCode, body: r.body };
+  },
+  /** O módulo está ligado para esta pessoa? */
+  ligado: studioLigado,
 
   casasDaMoeda: (/** @type {string|null} */ moeda) => casasDaMoeda(moeda) ?? 2,
 
