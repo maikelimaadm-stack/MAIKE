@@ -1,4 +1,4 @@
-# Plataforma, PR 1 — base comum, dados, indicadores e porta (D-PROD-730)
+# Plataforma, PR 1 — base comum, dados, indicadores e porta (D-PROD-734)
 
 - **Tarefa:** módulo único (MAK Studio, automações, relatórios, indicadores, importador e MAK IA), passo 1
 - **Branch:** `claude/plataforma-01-base`

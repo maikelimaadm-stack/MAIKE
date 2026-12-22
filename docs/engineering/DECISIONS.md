@@ -16586,11 +16586,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
-## D-PROD-730 — Plataforma: base comum, catálogo de dados, indicadores e a porta (PR 1)
+## D-PROD-734 — Plataforma: base comum, catálogo de dados, indicadores e a porta (PR 1)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor e código compartilhado), sem migração e sem tela · **Base:** D-PROD-595, D-PROD-701, D-PROD-704
 
-- **Autorização:** o proprietário pediu em 21/12 automações, relatórios, indicadores, importador e Studio, e em 22/12 que virem um módulo só, que um dia possa ser usado separado. É exceção, só para esse módulo, ao que D-PROD-01, D-PROD-03 e D-PROD-155 deixavam fora do produto (relatórios genéricos, low-code, relatórios financeiros). O resto dessas decisões continua. Relatório: [`MAIKE-PLATAFORMA-01-BASE-D730-REPORT.md`](./MAIKE-PLATAFORMA-01-BASE-D730-REPORT.md).
+- **Autorização:** o proprietário pediu em 21/12 automações, relatórios, indicadores, importador e Studio, e em 22/12 que virem um módulo só, que um dia possa ser usado separado. É exceção, só para esse módulo, ao que D-PROD-01, D-PROD-03 e D-PROD-155 deixavam fora do produto (relatórios genéricos, low-code, relatórios financeiros). O resto dessas decisões continua. Relatório: [`MAIKE-PLATAFORMA-01-BASE-D734-REPORT.md`](./MAIKE-PLATAFORMA-01-BASE-D734-REPORT.md).
 - **Decisão, motor:** condições, fórmulas, agregações e períodos ficam em `compartilhado/plataforma/`, código puro que roda igual no servidor e no aparelho. Fórmula é árvore de dados, nunca texto executado. O campo diz a medida e a unidade: unidades diferentes não se somam nem se comparam sem conversão escrita; linhas de unidades ou moedas misturadas ficam sem total, com o motivo, e número que tem a unidade noutra coluna só se junta com quem usa a mesma. Sem dado ou com divisão por zero, o valor é vazio, nunca zero.
 - **Decisão, dados:** cada fonte é uma declaração (o que é, quem pode ver, de onde vem cada campo), separada do leitor. Quem não tem a permissão da tela não vê a fonte nem o campo. Telefone, e-mail e documento de pessoa não entram. A leitura é sempre de um cliente e de uma fazenda, numa transação em que o banco recusa gravar, com limite de tempo e de linhas; passou do limite, recusa em vez de somar pela metade.
 - **Decisão, porta:** só `backend/src/plataforma/porta/` importa o resto do MAIKE (sessão, permissão, recibo, histórico, numeração, cadastros, banco). O `gate:fronteira-plataforma` cobra. Módulo criado no Studio usa uma linha própria de permissão (`studio:<id>`), avaliada pela mesma regra das telas.
@@ -16608,6 +16608,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Alternativa recusada:** SQL ou expressão escrita pela pessoa. Abre porta para ler outro cliente e não roda no aparelho.
 - **R14/R15/R16:** nenhuma tela, cor ou texto muda; nada a instalar nos aparelhos.
 - **Reversão:** reverter o commit; nada é gravado.
-- **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD730` e `fronteira-plataforma`.
+- **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD734` e `fronteira-plataforma`.
 
 <!-- Próxima decisão: D-PROD-657 -->

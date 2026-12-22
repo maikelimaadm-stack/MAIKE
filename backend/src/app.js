@@ -322,7 +322,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarMovimentacaoEstoqueRoutes);
   await app.register(registrarEstoqueFisicoRoutes); // D-PROD-161: reconciliação somente leitura
   await app.register(registrarDiagnosticoIntegridadeRoutes); // D-PROD-702: integridade dos dados, somente leitura
-  await app.register(registrarPlataformaRoutes); // D-PROD-730: fontes de dados e indicadores, somente leitura
+  await app.register(registrarPlataformaRoutes); // D-PROD-734: fontes de dados e indicadores, somente leitura
   await app.register(registrarEstoqueConsultaRoutes); // D-PROD-255: saldo e movimentos (kardex), somente leitura
   await app.register(registrarEstoqueRecalculoRoutes); // D-PROD-273 (fatia 3): prévia da exclusão com recálculo, somente leitura
   await app.register(registrarEntradaEstoqueRoutes); // D-PROD-257: entradas manuais documentadas e saldo de implantação

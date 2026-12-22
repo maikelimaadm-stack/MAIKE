@@ -1,6 +1,6 @@
 /**
  * Os indicadores oficiais do MAIKE. As definições ambíguas (UA por hectare, litros por hora, mortalidade, natalidade,
- * disponibilidade) seguem as escolhas registradas em DECISIONS.md, D-PROD-730. Custo por hectare, custo por arroba e
+ * disponibilidade) seguem as escolhas registradas em DECISIONS.md, D-PROD-734. Custo por hectare, custo por arroba e
  * margens ainda não entram: dependem dos custos por atividade e da natureza classificada em custo direto ou fixo.
  */
 /** @typedef {import('../indicadores/contratoIndicador.js').Indicador} Indicador */
