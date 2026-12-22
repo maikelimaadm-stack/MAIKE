@@ -2,13 +2,7 @@
  * Automação — a lista fechada de alterações sobre o rascunho: o único caminho de mudança, para a tela e para a conversa.
  * Cada operação só escreve a parte que ela nomeia; quem diz se ficou certo é a conferência.
  */
-import { ErroPlataforma } from '../erros.js';
-
-const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-const copia = (/** @type {any} */ v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-/** @param {string} mensagem @returns {never} */
-const recusar = (mensagem) => { throw new ErroPlataforma('ALTERACAO_INVALIDA', mensagem); };
-const LIMITE = 200;
+import { copia, criarAplicar, ehObjeto, queVieram, recusar } from '../alteracoes.js';
 
 /** O id da ação nasce sozinho quando não vem. @param {any[]} acoes @param {string} base */
 const novoId = (acoes, base) => { for (let n = 1; ; n += 1) if (!acoes.some((a) => a.id === `${base}_${n}`)) return `${base}_${n}`; };
@@ -21,9 +15,6 @@ const porAcao = (/** @type {any} */ d, /** @type {any} */ dados, /** @type {'avi
   if (nova.id === null || nova.id === undefined) nova.id = novoId(acoes, tipo);
   d.entao = i < 0 ? [...acoes, nova] : acoes.map((/** @type {any} */ a, /** @type {number} */ n) => (n === i ? nova : a));
 };
-/** Opcionais: só entram quando vieram. @param {any} a @param {string[]} chaves */
-const queVieram = (a, chaves) => Object.fromEntries(chaves.filter((k) => a[k] !== undefined && a[k] !== null).map((k) => [k, copia(a[k])]));
-
 /** @type {Readonly<Record<string, (d: any, a: any) => void>>} */
 export const OPERACOES_DA_AUTOMACAO = Object.freeze({
   quando_acontecer: (d, a) => { d.quando = { tipo: 'fato', fatos: copia(a.fatos ?? []) }; },
@@ -52,15 +43,6 @@ export const OPERACOES_DA_AUTOMACAO = Object.freeze({
   repetir: (d, a) => { d.repetir = a.como; },
 });
 
-/** O que toda definição aceita (o ciclo das definições tem a dele; esta é para quem usa a automação sozinha). */
-const definirDados = (/** @type {any} */ d, /** @type {any} */ a) => {
-  if (!ehObjeto(a.dados)) recusar('faltam os dados');
-  for (const [k, v] of Object.entries(a.dados)) {
-    if (!['nome', 'descricao', 'icone', 'categoria'].includes(k)) recusar(`"${k}" não muda por aqui`);
-    if (v === null && k !== 'nome') delete d[k]; else d[k] = copia(v);
-  }
-};
-
 /** As alterações explicadas para quem monta (tela ou IA). */
 export const ALTERACOES_DA_AUTOMACAO = Object.freeze([
   { op: 'definir_dados', descricao: 'Muda nome e descrição', exemplo: { dados: { nome: 'Contas que vencem', descricao: 'Avisa três dias antes' } } },
@@ -77,22 +59,4 @@ export const ALTERACOES_DA_AUTOMACAO = Object.freeze([
   { op: 'repetir', descricao: 'quando_comecar: avisa uma vez enquanto a situação durar; todo_dia: lembra todo dia', exemplo: { como: 'todo_dia' } },
 ]);
 
-/**
- * Tudo ou nada, numa cópia.
- * @param {any} definicao @param {any[]} alteracoes
- * @returns {{ ok: true, definicao: any } | { ok: false, problemas: Array<{ indice: number, codigo: string, caminho: string, mensagem: string }> }}
- */
-export const aplicarNaAutomacao = (definicao, alteracoes) => {
-  const nao = (/** @type {number} */ indice, /** @type {string} */ codigo, /** @type {string} */ mensagem) => ({ ok: /** @type {const} */ (false), problemas: [{ indice, codigo, caminho: `alteracoes[${indice}]`, mensagem }] });
-  if (!Array.isArray(alteracoes) || !alteracoes.length || alteracoes.length > LIMITE) return nao(0, 'formato', `envie de 1 a ${LIMITE} alterações`);
-  const nova = copia(definicao);
-  const operacoes = { definir_dados: definirDados, ...OPERACOES_DA_AUTOMACAO };
-  for (const [i, original] of alteracoes.entries()) {
-    if (!ehObjeto(original) || !Object.hasOwn(operacoes, String(original.op))) return nao(i, 'operacao_desconhecida', `use uma de: ${Object.keys(operacoes).join(', ')}`);
-    try { operacoes[/** @type {keyof typeof operacoes} */ (original.op)](nova, copia(original)); } catch (e) {
-      if (!(e instanceof ErroPlataforma)) throw e;
-      return nao(i, e.codigo.toLowerCase(), e.message);
-    }
-  }
-  return { ok: true, definicao: nova };
-};
+export const aplicarNaAutomacao = criarAplicar(OPERACOES_DA_AUTOMACAO);

@@ -11,7 +11,7 @@
 import {
   ErroPlataforma, VERSAO_MOTOR, avaliarFormula, compilarFormula, diasEntre, periodoDeComparacao, resolverPeriodo, unidadeCanonica,
 } from '../../../../compartilhado/plataforma/index.js';
-import { camposPermitidos, citadosPor } from '../catalogoDados/catalogoDados.js';
+import { camposPermitidos, citadosPor, podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { contextoDoIndicador } from './contratoIndicador.js';
 
@@ -45,6 +45,12 @@ export const indicadorPermitido = (i, { indicadores, catalogo, permite }) => i.o
     const vistos = camposPermitidos(catalogo.get(parte.tabelas[nome].fonte), permite);
     return vistos !== null && [...usados].every((c) => vistos.some((v) => v.id === c));
   });
+});
+
+/** Pode levar para fora do sistema tudo que a conta usa? @param {string} id @param {{ indicadores: ReadonlyMap<string, any>, catalogo: ReadonlyMap<string, any>, permite: any }} o */
+export const indicadorExportavel = (id, { indicadores, catalogo, permite }) => indicadores.get(id).ordem.every((/** @type {string} */ parte) => {
+  const i = indicadores.get(parte);
+  return Object.entries(camposPorTabela(i)).every(([nome, usados]) => podeExportar(catalogo.get(i.tabelas[nome].fonte), usados, permite));
 });
 
 /** A lista para a tela e para a IA: o que é, como se calcula, e por onde se recorta. */

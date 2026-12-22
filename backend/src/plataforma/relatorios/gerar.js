@@ -1,0 +1,79 @@
+/**
+ * Relatório — do banco à tela. Só leitura, numa fotografia só da fazenda, com a permissão de quem ABRE relida a cada vez: o
+ * relatório que outra pessoa montou nunca mostra mais do que esta pode ver.
+ */
+import { periodoDeComparacao } from '../../../../compartilhado/plataforma/index.js';
+import { camposUsados, conferirRelatorio, montarRelatorio, paraQuemAbre } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { podeExportar } from '../catalogoDados/catalogoDados.js';
+import { lerFonte } from '../catalogoDados/leitorFonte.js';
+import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
+
+/** O que quem abre pode trocar na hora, sem mudar o relatório guardado. */
+export const AJUSTES = Object.freeze(['periodo', 'comparar', 'recorte']);
+const PROBLEMAS_NA_RESPOSTA = 20;
+/**
+ * Quanto trabalho cabe num pedido: registros × (colunas × 10 + partes das fórmulas). A conta não cede a vez no servidor: perto
+ * de 5 segundos no pior caso medido, e acima disso é recusado antes de começar.
+ */
+export const TRABALHO_MAXIMO = 22_000_000;
+const PESO_DA_COLUNA = 10;
+const partesDe = (/** @type {any} */ no) => (no && typeof no === 'object' ? 1 + Object.values(no).reduce((n, x) => n + partesDe(x), 0) : 0);
+/** @param {any} doc @param {number} registros */
+export const trabalhoDe = (doc, registros) => registros * doc.colunas.reduce((/** @type {number} */ n, /** @type {any} */ c) => n + PESO_DA_COLUNA + partesDe(c.formula), PESO_DA_COLUNA);
+
+/** O documento como esta pessoa pode abrir, ou os problemas. @param {any} porta @param {any} pessoa @param {any} documento @param {Record<string, any>} [ajustes] */
+export const prepararRelatorio = (porta, pessoa, documento, ajustes = {}) => {
+  const existe = porta.existePara(pessoa);
+  const pedido = { ...documento, ...Object.fromEntries(AJUSTES.filter((k) => ajustes[k] !== undefined).map((k) => [k, ajustes[k]])) };
+  const primeira = conferirRelatorio(pedido, { existe });
+  // Sem a forma certa, nem se tenta tirar o que ela não vê.
+  if (!primeira.guardavel || primeira.ok) return { existe, doc: pedido, escondidas: 0, ...primeira };
+  const { doc, escondidas } = paraQuemAbre(pedido, existe);
+  return { existe, doc, escondidas, ...conferirRelatorio(doc, { existe }) };
+};
+/** @param {any} porta @param {ReturnType<typeof prepararRelatorio>} p */
+export const exigirQueAbra = (porta, { ok, problemas }) => {
+  if (ok) return;
+  const p = problemas.find((x) => x.impede === 'rascunho') ?? problemas[0];
+  throw porta.recusa('RELATORIO_NAO_ABRE', p.mensagem, p.caminho || null, { ...(p.caminho === 'fonte' && p.codigo === 'dados_desconhecidos' ? { especie: 'proibido' } : {}), detalhes: { problemas: problemas.slice(0, PROBLEMAS_NA_RESPOSTA) } });
+};
+
+/**
+ * @param {{ porta: any, pessoa: any, empresaId: string, documento: any, ajustes?: Record<string, any>, para_exportar?: boolean, com_regional?: boolean }} p  `com_regional`: traz também quem escreve os valores no idioma da fazenda
+ */
+export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajustes, para_exportar = false, com_regional = para_exportar }) => {
+  const preparado = prepararRelatorio(porta, pessoa, documento, ajustes);
+  exigirQueAbra(porta, preparado);
+  const { existe, escondidas } = preparado;
+  let { doc } = preparado;
+  const { catalogo, indicadores } = porta.oQueExiste();
+  const fonte = catalogo.get(doc.fonte);
+  const campos = camposUsados(doc, (id) => existe.fontes[doc.fonte].campos.find((/** @type {any} */ c) => c.id === id));
+  let indicadoresFora = 0;
+  if (para_exportar) {
+    if (!podeExportar(fonte, campos, pessoa.permite)) throw porta.recusa('SEM_PERMISSAO', `você pode ver, mas não exportar, "${fonte.nome}"`, null, { especie: 'proibido' });
+    const saem = doc.indicadores.filter((/** @type {string} */ id) => indicadorExportavel(id, { indicadores, catalogo, permite: pessoa.permite }));
+    indicadoresFora = doc.indicadores.length - saem.length;
+    doc = { ...doc, indicadores: saem };
+  }
+
+  const lido = await porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
+    const periodo = doc.periodo ? porta.periodo(doc.periodo, f.hoje) : null;
+    const comparacao = periodo && doc.comparar ? periodoDeComparacao(periodo, doc.comparar) : null;
+    const ler = (/** @type {any} */ per) => lerFonte(fonte, { tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
+    const linhas = await ler(periodo);
+    const anteriores = comparacao ? await ler(comparacao) : null;
+    const oficiais = doc.indicadores.length ? (await calcularIndicadores({
+      ...f, catalogo, indicadores, clienteId: pessoa.clienteId, permite: pessoa.permite, casasDaMoeda: porta.casasDaMoeda,
+      ids: doc.indicadores, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, recorte: doc.recorte ?? {}, parametros: {},
+    })).indicadores : [];
+    return { hoje: f.hoje, moeda: f.moeda, periodo, comparacao, linhas, anteriores, indicadores: oficiais, ...(com_regional ? { regional: await porta.regional(f, f.moeda) } : {}) };
+  });
+  // A conta fica fora da transação: não segura a conexão do banco enquanto calcula.
+  const { linhas, anteriores, ...resto } = lido;
+  if (trabalhoDe(doc, linhas.length + (anteriores?.length ?? 0)) > TRABALHO_MAXIMO) throw porta.recusa('RELATORIO_PESADO', `são ${linhas.length} registros para ${doc.colunas.length} colunas; use um período menor, um filtro ou menos colunas`, 'periodo');
+  return {
+    nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje }),
+    ...(para_exportar ? { doc, indicadores_fora: indicadoresFora } : {}),
+  };
+};

@@ -74,7 +74,8 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
     fatos = lote;
     achadas = situacoes;
   }
-  achadas = achadas.map((s) => ({ ...s, marca: g.resumo(s.chave) }));
+  const marcar = (/** @type {any[]} */ lista) => lista.map((s) => ({ ...s, marca: g.resumo(s.chave) }));
+  achadas = marcar(achadas);
   const origemDe = (/** @type {any} */ acao, /** @type {any} */ s) => g.resumo(`${acao.id}|${s.chave}`);
   if (!doFato) {
     await g.resolver(achadas.map((s) => s.marca));
@@ -86,8 +87,8 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   const antes = doFato ? {} : linha.situacoes;
   const modulo = existe.fontes[doc.olhar?.fonte]?.modulo ?? existe.indicadores[doc.olhar?.indicador]?.modulo;
   const fonte = doc.olhar ? doc.olhar.fonte ?? `indicador:${doc.olhar.indicador}` : null;
-  const plano = doc.entao.flatMap((/** @type {any} */ acao) => {
-    const faltam = oQueFalta(acao, doc.repetir, achadas, antes, dia);
+  const planejar = (/** @type {any[]} */ quais) => doc.entao.flatMap((/** @type {any} */ acao) => {
+    const faltam = oQueFalta(acao, doc.repetir, quais, antes, dia);
     if (!faltam.length) return [];
     const usados = camposDaFonteUsados(doc, existe, acao);
     if (acao.tipo === 'avisar') {
@@ -119,10 +120,20 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
     }];
   });
 
+  let plano = planejar(achadas);
   const jaHoje = plano.length ? await g.avisosDesde(new Date(agora.getTime() - DIA_MS)) : 0;
   const critico = (/** @type {any} */ p) => p.aviso.prioridade === 'critica';
   const avisarDoTeto = () => g.avisar({ modulo: 'automacoes', fonte: null, campos: [], titulo: linha.nome, texto: `Passou de ${AVISOS_POR_DIA} avisos em um dia. Os outros saem quando o número baixar; aperte a condição ou junte num aviso só.`, categoria: 'sistema', prioridade: 'normal', destinatarios: [linha.criado_por], situacoes: [], dados: null, chave: `limite|${dia}` });
-  if (doFato && jaHoje && jaHoje + plano.length > AVISOS_POR_DIA && !plano.some(critico)) {
+  // Regra de fato: só os primeiros fatos que cabem no que resta do dia; os outros são da próxima. Um fato sozinho que
+  // passa do teto sai num dia ainda vazio, para a regra não ficar presa nele.
+  const passa = () => doFato && jaHoje + plano.length > AVISOS_POR_DIA && !plano.some(critico);
+  while (passa() && jaHoje < AVISOS_POR_DIA && fatos.length > 1) {
+    fatos = fatos.slice(0, Math.ceil(fatos.length / 2));
+    cursor = porta.agendador.cursorDoFato(fatos[fatos.length - 1]);
+    achadas = marcar(leitura.dosFatos(fatos));
+    plano = planejar(achadas);
+  }
+  if (jaHoje && passa()) {
     await avisarDoTeto();
     await g.andar({ cursor_eventos: linha.cursor_eventos });
     return { nada: true, avisos: 0, propostas: 0 };

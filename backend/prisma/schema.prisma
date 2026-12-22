@@ -158,6 +158,10 @@ model Cliente {
   propostasDeAutomacao         PropostaAutomacao[]
   avisosDasPessoas             AvisoDaPessoa[]
   preferenciasDeAviso          PreferenciaDeAviso[]
+  importacoes                  Importacao[] // D-PROD-733
+  linhasDeImportacao           ImportacaoLinha[]
+  modelosDeImportacao          ModeloDeImportacao[]
+  relatoriosSalvos             RelatorioSalvo[]
   documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   conversasAssistente          ConversaAssistente[] // D-PROD-623
@@ -5101,6 +5105,111 @@ model PreferenciaDeAviso {
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, usuario_id])
+}
+
+/// D-PROD-733 — uma planilha enviada: o arquivo lido, a correspondência confirmada, a simulação e o andamento da gravação.
+/// O arquivo em si não é guardado; o conteúdo fica só nas linhas da importação.
+model Importacao {
+  id               String    @id @default(cuid())
+  cliente_id       String    @db.VarChar(64)
+  empresa_id       String    @db.VarChar(64)
+  destino          String    @db.VarChar(40)
+  operacao         String    @db.VarChar(80)
+  arquivo_nome     String    @db.VarChar(255)
+  arquivo_formato  String    @db.VarChar(8)
+  arquivo_bytes    Int
+  /// SHA-256 do arquivo: diz se é o mesmo enviado antes.
+  arquivo_digest   String    @db.VarChar(64)
+  /// As abas achadas: nome, se está oculta, quantas linhas e a linha do cabeçalho sugerida.
+  abas             Json
+  avisos           String[]  @default([])
+  /// LIDA, MAPEADA (correspondência confirmada), SIMULADA, GRAVANDO, CONCLUIDA ou CANCELADA.
+  situacao         String    @default("LIDA") @db.VarChar(16)
+  aba              Int?
+  cabecalho        Int?
+  correspondencia  Json?
+  /// O resumo da última simulação e a impressão dela: só se grava o que foi simulado e confirmado.
+  simulacao        Json?
+  simulacao_digest String?   @db.VarChar(64)
+  simulacoes       Int       @default(0)
+  simulada_em      DateTime?
+  criado_por       String    @db.VarChar(64)
+  confirmado_por   String?   @db.VarChar(64)
+  confirmado_em    DateTime?
+  /// Uma chamada por vez grava; se o servidor cair, a vez vence sozinha.
+  gravando_ate     DateTime?
+  concluida_em     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  cliente Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  linhas  ImportacaoLinha[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, empresa_id, createdAt])
+}
+
+/// D-PROD-733 — uma linha da planilha. `recibo` nasce com ela e nunca muda: é o que impede gravar duas vezes.
+model ImportacaoLinha {
+  id              String    @id @default(cuid())
+  cliente_id      String    @db.VarChar(64)
+  importacao_id   String    @db.VarChar(64)
+  aba             Int
+  /// O número da linha como a planilha mostra.
+  numero          Int
+  celulas         Json
+  /// LIDA, PRONTA, DUPLICADA, ERRO, PULADA, GRAVADA ou RECUSADA (a rota recusou na gravação).
+  situacao        String    @default("LIDA") @db.VarChar(12)
+  corpo           Json?
+  motivos         Json      @default("[]")
+  avisos          Json      @default("[]")
+  recibo          String    @db.VarChar(64)
+  registro_id     String?   @db.VarChar(64)
+  tentativas      Int       @default(0)
+  gravada_em      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  cliente    Cliente    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  importacao Importacao @relation(fields: [cliente_id, importacao_id], references: [cliente_id, id], onDelete: Restrict, map: "ImportacaoLinha_importacao_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, recibo])
+  @@unique([cliente_id, importacao_id, aba, numero])
+  @@index([cliente_id, importacao_id, situacao])
+}
+
+/// D-PROD-733 — a correspondência guardada com nome, pelo título das colunas, para a planilha que volta todo mês.
+model ModeloDeImportacao {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  destino    String   @db.VarChar(40)
+  nome       String   @db.VarChar(80)
+  documento  Json
+  criado_por String   @db.VarChar(64)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, destino, nome])
+}
+
+/// Relatório que a pessoa guardou só para ela. Para dividir com outras, publica-se como definição.
+model RelatorioSalvo {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  usuario_id String   @db.VarChar(64)
+  nome       String   @db.VarChar(120)
+  documento  Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, usuario_id, nome])
 }
 
 // DocumentoConhecimento — D-PROD-592. Base de conhecimento da fazenda (POP, nota, manual) que o MAK IA consulta.
