@@ -1,8 +1,8 @@
-# Abastecimento único — servidor (D-PROD-760)
+# Abastecimento único (D-PROD-760)
 
-**Tarefa:** Deixar o abastecimento igual ao lançamento do mapa · **Branch:** `claude/abastecimento-servidor` · **PR:** servidor (1 de 2)
+**Tarefa:** Deixar o abastecimento igual ao lançamento do mapa · **Branches:** `claude/abastecimento-servidor` (PR 1, servidor) e `claude/abastecimento-tela` (PR 2, tela)
 
-O abastecimento passa a ser um registro só, o do menu Abastecimentos (`AbastecimentoBem`), lançado pelo menu ou pelo mapa. Esta PR é só o servidor: sem tela e sem CSS. A migração `20270109100000_abastecimento_unico` só acrescenta campos e entra **antes** do merge ([runbook](./MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md)).
+O abastecimento passa a ser um registro só, o do menu Abastecimentos (`AbastecimentoBem`), lançado pelo menu ou pelo mapa. A PR 1 é só o servidor; a tela está na PR 2 ([abaixo](#a-tela-pr-2)). A migração `20270109100000_abastecimento_unico` só acrescenta campos e entra **antes** do merge ([runbook](./MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md)).
 
 ## Antes e depois
 
@@ -40,6 +40,18 @@ Consumo por máquina na tela e nos relatórios da Plataforma (sem tanque, por pr
 - Produto guardado em unidade que não é litro, quilo nem saco (tambor, por exemplo) continua recusado.
 - Abastecimento já gravado no diário antes desta versão continua lá e é lido como sempre. Em produção não havia nenhum em 2026-12-22.
 
-## O que falta
+## A tela (PR 2)
 
-A tela nova, em site, iPhone e Android, com as fotos para o ok do proprietário: PR 2.
+Um formulário só, `LancamentoAbastecimento`, o mesmo no menu Abastecimentos e na máquina da atividade no mapa. As regras puras estão em `lib/abastecimentoLancamento.js` e o fluxo em `hooks/useLancamentoAbastecimento.js`.
+
+1. **Máquina e atividade:** data, responsável, máquina, atividade, setor e área, nesta ordem. A máquina com uma atividade aberta traz a atividade; a atividade traz o setor, a área e quem está com a máquina, e trava o lugar. Sem atividade, primeiro o setor, depois as áreas dele. Setor e área não são obrigatórios. No mapa, a máquina, a atividade, o setor e a área já vêm escolhidos.
+2. **Abastecimento:** horímetro ou odômetro (com a última leitura embaixo), combustível, de onde saiu (só os depósitos com o produto, mesmo zerados), litros ou quilos, se completou o tanque e observação.
+3. **Grava direto.** A janela de revisão saiu. O que falta e o que o servidor recusa aparecem no campo. Medidor quebrado, leitura muito acima e abastecimento parecido viram pergunta.
+4. **Corrigir abastecimento** abre o mesmo formulário e manda só o que mudou, com a versão lida. Só com internet.
+5. **Sem internet** o lançamento fica no aparelho e sobe com o mesmo código. A baixa de dados busca as opções num pedido só, no lugar de um por máquina e um por produto.
+6. **Consulta:** mostra responsável, atividade, setor e área. Tanque, referência e centro de custo só aparecem no registro que os tem.
+7. **Campo de escolha com ✕** (todas as telas): o texto comprido corta antes do ✕, sem encostar.
+
+Saíram da tela: o formulário por etapas, a revisão e o posto externo. As funções do corpo antigo continuam em `lib/abastecimentoRegras.js` e na porta, porque os testes de contrato as usam para garantir o aplicativo já instalado.
+
+**Testes:** `abastecimentoLancamentoD760` (regras), `patrimonioAbastecimentos` (tela inteira), `abastecimentoSemInternetD691`, `estoqueLoteAbastecimento`, `depositoDoProdutoMaquinasServico` e `lancamentosSemInternetD691`.

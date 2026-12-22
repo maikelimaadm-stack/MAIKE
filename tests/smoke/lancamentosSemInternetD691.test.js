@@ -174,45 +174,44 @@ describe('D-PROD-691 — atividade, diário e manutenção', () => {
 });
 
 describe('D-PROD-691 — abastecimento', () => {
-  const form = {
-    bem: { id: 'bem-1', codigo_frota: 'TP-02', nome: 'Trator' }, tanque_id: 't1', produto: { id: 'p1', nome: 'DIESEL S10', unidade_principal_estoque: 'L', tanques: [{ id: 't1' }] },
-    local_estoque_id: 'd1', data_operacional: '2026-12-20', quantidade: '80', tanque_cheio: false,
+  const corpo = {
+    empresa_id: EMP, bem_id: 'bem-1', produto_id: 'p1', local_estoque_id: 'd1', data_operacional: '2026-12-20', quantidade: '80', medidor_leitura: null, tanque_cheio: false,
+    observacao: null, maquina_servico_id: 'ms1', responsavel_id: 'f1', setor_id: 's1', area_id: 'a1',
   };
+  const naTela = { bem: { id: 'bem-1', codigo_frota: 'TP-02', nome: 'Trator' }, produto: { id: 'p1', nome: 'DIESEL S10' }, unidade: 'L', responsavel: { id: 'f1', nome: 'ANA' } };
 
-  it('CSI-01 sem internet: guarda sem a revisão, aparece primeiro na lista e sobe com o corpo da confirmação', async () => {
+  it('CSI-01 sem internet: guarda, aparece primeiro na lista e sobe com o mesmo corpo, sem os nomes da tela', async () => {
     const s = servidor();
     const motor = await abrirApp();
     const svc = await import('@/services/abastecimentoService');
     s.leituras['/patrimonio-abastecimentos'] = { items: [{ id: 'ab-1', status: 'CONFIRMADO', numero: '7' }], limit: 100, has_more: false, next_cursor: null };
     await svc.listarAbastecimentosPagina(EMP, { limit: 100 });
     online = false;
-    expect(await svc.guardarAbastecimentoNoAparelho(EMP, form)).toEqual({ _aguardando: true });
+    expect(await svc.lancarAbastecimento(corpo, naTela)).toEqual({ _aguardando: true });
     const pagina = await svc.listarAbastecimentosPagina(EMP, { limit: 100 });
     expect(pagina.items.map((/** @type {any} */ i) => i.status)).toEqual(['AGUARDANDO', 'CONFIRMADO']);
     expect(pagina.items[0]).toMatchObject({ bem: { nome: 'Trator' }, produto: { nome: 'DIESEL S10' }, quantidade: '80', unidade: 'L' });
     online = true;
     await motor.sincronizar();
     expect(escritas(s)).toHaveLength(1);
-    expect(escritas(s)[0]).toMatchObject({ metodo: 'POST', caminho: '/patrimonio-abastecimentos', corpo: { empresa_id: EMP, bem_id: 'bem-1', quantidade: '80' } });
-    expect(escritas(s)[0].corpo.operation_id).toBeTruthy();
+    expect(escritas(s)[0]).toMatchObject({ metodo: 'POST', caminho: '/patrimonio-abastecimentos' });
+    const { operation_id: codigo, ...enviado } = escritas(s)[0].corpo;
+    expect(enviado).toEqual(corpo);
+    expect(codigo).toBeTruthy();
   });
 
-  it('CSI-02 a baixa de dados guarda o que o formulário lê de cada máquina e de cada produto', async () => {
+  it('CSI-02 a baixa de dados guarda, num pedido só, tudo o que o lançamento escolhe (D-PROD-760)', async () => {
     const s = servidor();
     await abrirApp();
-    s.leituras['/patrimonio-abastecimentos-opcoes/bens'] = { itens: [{ id: 'bem-1' }], has_more: false, next_cursor: null };
-    s.leituras['/patrimonio-abastecimentos-opcoes/produtos-do-bem'] = { bem: { id: 'bem-1' }, itens: [{ produto: { id: 'p1', nome: 'DIESEL' }, tanques: [] }], has_more: false, next_cursor: null };
-    s.leituras['/patrimonio-abastecimentos-opcoes/locais'] = { itens: [{ id: 'd1', nome: 'GALPÃO' }] };
+    s.leituras['/patrimonio-abastecimentos-opcoes/formulario'] = { maquinas: [{ id: 'bem-1', nome: 'Trator' }], responsaveis: [], atividades: [], setores: [], areas: [], combustiveis: [{ id: 'p1', nome: 'DIESEL', depositos: [{ id: 'd1', nome: 'GALPÃO' }] }] };
     const { baixarLeiturasDasTelas } = await import('@/apis/offline');
     await baixarLeiturasDasTelas(EMP);
     const svc = await import('@/services/abastecimentoService');
     online = false;
     s.fetch.mockClear();
-    const bens = /** @type {any} */ (await svc.listarOpcoesAbastecimento('bens', EMP, { limit: 50, uso: 'formulario' }));
-    expect(bens.itens.map((/** @type {any} */ b) => b.id)).toEqual(['bem-1']);
-    expect((await svc.listarProdutosDoBem(EMP, 'bem-1', { limit: 50, q: 'die' })).itens).toHaveLength(1);
-    expect((await svc.listarProdutosDoBem(EMP, 'bem-1', { limit: 50, q: 'arla' })).itens).toHaveLength(0);
-    expect((/** @type {any} */ (await svc.listarOpcoesAbastecimento('locais', EMP, { produtoId: 'p1' }))).itens[0].id).toBe('d1');
+    const opcoes = await svc.opcoesDoLancamento(EMP);
+    expect(opcoes.maquinas.map((/** @type {any} */ m) => m.id)).toEqual(['bem-1']);
+    expect(opcoes.combustiveis[0].depositos[0].id).toBe('d1');
   });
 });
 
