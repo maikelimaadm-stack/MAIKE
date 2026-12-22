@@ -145,6 +145,8 @@ export const registrarAuthRoutes = async (app) => {
     async (request, reply) => {
       const resultado = await concluirTrocaSenhaInicial(request.contexto.trocaSenha, request.body, {
         requestId: request.contexto.requestId,
+        origem: request.contexto.origem,
+        aparelhoId: request.contexto.aparelhoId,
       });
       return reply.header('Cache-Control', 'no-store').status(200).send(resultado);
     }
