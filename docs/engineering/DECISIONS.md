@@ -16586,6 +16586,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
+## D-PROD-729 — Menu do administrador: a empresa num lugar só, o menu do nome com o que é da pessoa e a Administração em grupos
+
+**Data:** 2026-12-22 · **Tipo:** visual e organização do menu e da Minha conta, sem migração e sem servidor · **Base:** D-PROD-564, D-PROD-649 (decisão aberta do seletor de empresa), D-PROD-650, D-PROD-652, D-PROD-720, D-PROD-722
+
+- **Contexto:** o proprietário apontou que o menu do administrador no computador fugia do padrão, misturava assuntos e trocava a empresa em dois lugares. Ele aprovou a proposta com a imagem de antes e depois. Relatório: [`MAIKE-VISUAL-MENU-ADMINISTRADOR-D729-REPORT.md`](./MAIKE-VISUAL-MENU-ADMINISTRADOR-D729-REPORT.md).
+- **Decisão:** (1) no computador e no tablet a empresa se troca só no topo; (2) o menu do nome traz Minha conta, Configurações, Ajuda e suporte e Sair (`menuDaContaNoComputador`, tirado do mesmo descritor do celular); "Ajuda e suporte" abre Configurações nessa categoria; (3) Administração em dois grupos: Cadastros (Empresas; Mapa e ícones) e Acesso (Usuários; Permissões); "Empresa" passa a "Empresas" e "Configurações Gerais" a "Mapa e ícones", no menu e no título da tela; (4) Configurações deixa de repetir Minha conta, Fazenda e Administração.
+- **Minha conta (computador e tablet):** o proprietário achou a tela misturada e aprovou a imagem com três guias, nas peças dos cadastros (`CadastroWorkspace`, `Base1PanelTabs`, `B1Field`): "Dados e senha" (dados, senha e outros aparelhos), "Organização" (dono, transferir e excluir a organização) e "Excluir minha conta". A exclusão da organização sai de perto da exclusão da conta. Confirmações, permissões e chamadas ao servidor iguais; transferir deixa de ser botão vermelho. No tablet as guias são seções empilhadas. A lista e as telas do celular não mudam.
+- **Quem alcança o quê:** nenhum papel perde acesso. As quatro telas estão no módulo Administração com a mesma regra de permissão, e a Minha conta, no menu do nome (computador) e na folha da Conta (celular). `sistemaIntegradoD680` confere os seis papéis.
+- **Preservado:** ids, urls e permissões das telas; a folha da Conta do celular, com Trocar empresa e Tema em menus suspensos, como o proprietário pediu em 2026-12-11.
+- **Custo:** no computador, trocar o tema e abrir Privacidade, Termos ou Suporte pede um clique a mais.
+- **R14/R15:** os grupos e nomes novos e a tela Configurações valem no site, no Android e no iPhone. **R16:** no iPad o menu do nome continua o do sistema, agora sem segundo nível (`useMenuDoBotao` perdeu esse caminho, sem uso). Nenhuma peça nativa nova; chega ao app no próximo build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** `menuDaContaD649`, `menuLateralContaD564`, `menusDoSistemaNoIpadD722`, `configuracoesD650`, `sistemaIntegradoD680`, `contaDoCelularD495`, `temaDesignSystemD462`; `minhaContaTelasD564`, `minhaContaExcluirD512`, `senhaSegurancaD534`, `apple567ContaMinhaConta`; visual `menu-administrador` e `minha-conta*` (novos).
+
 ## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703

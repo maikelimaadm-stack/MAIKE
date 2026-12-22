@@ -1,11 +1,11 @@
 /**
  * D-PROD-564 — as telas da Minha conta.
- *  - computador: duas colunas; à esquerda quem está na conta e as quatro seções, à direita a seção escolhida com os
- *    campos à vista (sem janela);
+ *  - computador (D-PROD-729): as guias das telas de cadastro: Dados e senha, Organização (só com dono) e Excluir minha
+ *    conta, com os campos à vista (sem janela);
  *  - celular: a lista; cada linha com seta abre a sua tela no lugar da lista e publica o topo (✕, título e, só na
  *    senha, o ✓ do formulário); o ✕ (onBack) volta para a lista; a lista não publica nada;
  *  - os botões de exclusão ficam desativados até a marcação e a palavra (ou o nome);
- *  - "Excluir conta" no lugar de "Excluir minha conta".
+ *  - o botão diz "Excluir conta"; "Excluir minha conta" é só o nome da guia do computador.
  * Página real; só a rede e o AuthContext são dublês.
  */
 import React from "react";
@@ -78,6 +78,7 @@ const abrirExcluirConta = async () => {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   midiaOriginal = window.matchMedia;
   logoutMock.mockReset();
   Object.values(rede).forEach((f) => f.mockReset());
@@ -87,52 +88,132 @@ afterEach(() => {
   window.matchMedia = midiaOriginal;
 });
 
-describe("D-PROD-564 computador: duas colunas com os campos à vista", () => {
-  it("à esquerda, quem está na conta e só as quatro seções; a seção escolhida mostra os campos sem janela", async () => {
+const guia = (/** @type {RegExp} */ nome) => screen.findByRole("tab", { name: nome });
+const nomesDasGuias = () => screen.getAllByRole("tab").map((g) => g.textContent);
+const painelDe = (/** @type {string} */ testId) => screen.getByTestId(testId).closest("[role='tabpanel']");
+
+describe("D-PROD-729 computador: três guias com os campos à vista", () => {
+  it("Dados e senha tem o que é da pessoa; Organização, tudo da organização; Excluir minha conta, só a conta", async () => {
     rede.situacao.mockResolvedValue(SITUACAO_DONO);
     montar();
-    await screen.findByTestId("secao-organizacao");
-    const menu = screen.getByRole("navigation", { name: "Seções da conta" });
-    expect(menu.textContent).toContain("Maria");
-    expect(menu.textContent).toContain("maria@exemplo.com");
-    expect([...menu.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Perfil", "Senha e segurança", "Organização", "Excluir"]);
+    await guia(/Organização/);
+    expect(nomesDasGuias()).toEqual(["1. Dados e senha", "2. Organização", "3. Excluir minha conta"]);
 
-    // Perfil (a primeira): nome, e-mail e função.
-    expect(screen.getByTestId("secao-perfil")).toHaveAttribute("aria-current", "page");
-    expect(screen.getByTestId("funcao-na-conta").textContent).toContain("Administrador");
+    // A primeira guia, aberta: os dados, a senha e os outros aparelhos. Nome e e-mail aparecem uma vez só.
+    expect(await guia(/Dados e senha/)).toHaveAttribute("aria-selected", "true");
+    const dados = painelDe("form-alterar-senha");
+    expect(dados).not.toHaveAttribute("hidden");
+    expect(screen.getByTestId("funcao-na-conta")).toHaveValue("Administrador");
+    expect(screen.getAllByDisplayValue("maria@exemplo.com")).toHaveLength(1);
+    for (const id of ["funcao-na-conta", "campo-senha-atual", "campo-senha-nova", "campo-senha-confirmacao", "confirmar-alterar-senha", "botao-sair-outros-aparelhos"]) {
+      expect(painelDe(id), id).toBe(dados);
+    }
 
-    fireEvent.click(screen.getByTestId("secao-senha"));
-    expect(screen.getByTestId("campo-senha-atual")).toBeTruthy();
-    expect(screen.getByTestId("campo-senha-nova")).toBeTruthy();
-    expect(screen.getByTestId("campo-senha-confirmacao")).toBeTruthy();
-    expect(screen.getByTestId("confirmar-alterar-senha")).toBeTruthy();
-    expect(screen.queryByTestId("funcao-na-conta")).toBeNull();
-
-    fireEvent.click(screen.getByTestId("secao-organizacao"));
-    expect(screen.getByTestId("bloco-dono")).toBeTruthy();
+    fireEvent.click(await guia(/Organização/));
+    const organizacao = painelDe("dono-organizacao");
+    expect(organizacao).not.toHaveAttribute("hidden");
+    expect(dados).toHaveAttribute("hidden");
     expect(screen.getByRole("combobox", { name: "Novo dono" })).toBeTruthy();
-    expect(screen.getByTestId("campo-nome-transferencia")).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId("secao-excluir"));
+    for (const id of ["campo-nome-transferencia", "botao-transferir-propriedade", "bloco-excluir-organizacao", "confirmar-excluir-organizacao"]) {
+      expect(painelDe(id), id).toBe(organizacao);
+    }
     expect(screen.getByTestId("bloco-excluir-organizacao").textContent).toContain("Esta ação não pode ser desfeita.");
-    expect(screen.getByTestId("bloco-excluir-conta").textContent).toContain("Usuário removido");
     expect(screen.getByTestId("bloco-excluir-organizacao").textContent).toContain("Os registros da organização não são apagados agora.");
+
+    fireEvent.click(await guia(/Excluir minha conta/));
+    const excluir = painelDe("confirmar-excluir-conta");
+    expect(excluir).not.toHaveAttribute("hidden");
+    expect(excluir).not.toBe(organizacao);
+    expect(excluir?.querySelector("[data-testid='bloco-excluir-organizacao']")).toBeNull();
+    expect(screen.getByTestId("bloco-excluir-conta").textContent).toContain("Usuário removido");
 
     // Sem janelas, sem linhas de abrir telas e sem publicar topo do celular.
     expect(document.querySelector("[role='dialog']")).toBeNull();
     expect(screen.queryByTestId("botao-alterar-senha")).toBeNull();
     expect(screen.getByTestId("topo")).toHaveAttribute("data-lista", "nao");
-
-    // O main do Layout não rola: a própria conta rola, para as confirmações de baixo não ficarem cortadas.
-    expect(screen.getByTestId("minha-conta").parentElement).toHaveClass("mk-conta-rolagem");
   });
 
-  it("sem dono, a seção Organização não aparece", async () => {
+  it("sem dono, a guia Organização não aparece", async () => {
     rede.situacao.mockResolvedValue(SITUACAO_SEM_DONO);
     montar();
-    await waitFor(() => expect(rede.situacao).toHaveBeenCalled());
-    const menu = screen.getByRole("navigation", { name: "Seções da conta" });
-    expect([...menu.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Perfil", "Senha e segurança", "Excluir"]);
+    await waitFor(() => expect(screen.getByTestId("funcao-na-conta")).toHaveValue("Usuário"));
+    expect(nomesDasGuias()).toEqual(["1. Dados e senha", "2. Excluir minha conta"]);
+  });
+
+  it("quem não é o dono vê só o nome dele em Organização: sem transferir e sem excluir", async () => {
+    rede.situacao.mockResolvedValue(SITUACAO_ADMIN);
+    montar();
+    fireEvent.click(await guia(/Organização/));
+    expect(screen.getByTestId("dono-organizacao")).toHaveValue("Carlos");
+    for (const id of ["voce-e-dono", "botao-transferir-propriedade", "confirmar-excluir-organizacao"]) expect(screen.queryByTestId(id), id).toBeNull();
+  });
+
+  it("cada botão chama só a ação dele, depois da confirmação", async () => {
+    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    rede.transf.mockResolvedValue({ dono: { id: "u-ana", nome: "Ana" } });
+    rede.org.mockResolvedValue({ organizacao_excluida: true });
+    rede.conta.mockResolvedValue({ excluida: true });
+    montar();
+    fireEvent.click(await guia(/Organização/));
+    const novoDono = screen.getByRole("combobox", { name: "Novo dono" });
+    novoDono.focus();
+    fireEvent.keyDown(novoDono, { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "Ana" }));
+    fireEvent.change(screen.getByTestId("campo-nome-transferencia"), { target: { value: "Sítio Boa" } });
+    // O Enter no campo não envia nada: só o botão, e depois a confirmação.
+    fireEvent.submit(/** @type {HTMLFormElement} */ (screen.getByTestId("campo-nome-transferencia").closest("form")));
+    fireEvent.click(screen.getByTestId("botao-transferir-propriedade"));
+    expect(rede.transf).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("confirmar-transferir-propriedade"));
+    await waitFor(() => expect(rede.transf).toHaveBeenCalledWith("u-ana", "Sítio Boa"));
+    expect(rede.org).not.toHaveBeenCalled();
+    expect(rede.conta).not.toHaveBeenCalled();
+    await screen.findByTestId("sucesso-transferencia");
+
+    fireEvent.click(screen.getByTestId("marcar-excluir-organizacao"));
+    fireEvent.change(screen.getByTestId("campo-nome-organizacao"), { target: { value: "Sítio Boa" } });
+    fireEvent.submit(screen.getByTestId("bloco-excluir-organizacao"));
+    expect(rede.org).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("confirmar-excluir-organizacao"));
+    await waitFor(() => expect(rede.org).toHaveBeenCalledWith("Sítio Boa"));
+    expect(rede.conta).not.toHaveBeenCalled();
+    expect(rede.transf).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    rede.org.mockClear();
+    rede.situacao.mockResolvedValue(SITUACAO_ADMIN);
+    montar();
+    fireEvent.click(await guia(/Excluir minha conta/));
+    await waitFor(() => expect(screen.getByTestId("dono-organizacao")).toHaveValue("Carlos"));
+    fireEvent.click(screen.getByTestId("marcar-excluir-conta"));
+    fireEvent.change(screen.getByTestId("campo-confirmar-conta"), { target: { value: "EXCLUIR" } });
+    fireEvent.click(screen.getByTestId("confirmar-excluir-conta"));
+    await waitFor(() => expect(rede.conta).toHaveBeenCalledWith("EXCLUIR"));
+    expect(rede.org).not.toHaveBeenCalled();
+  });
+
+  it("trocar de guia limpa o que ficou pela metade, inclusive a senha digitada", async () => {
+    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    montar();
+    fireEvent.change(await screen.findByTestId("campo-senha-atual"), { target: { value: "segredo-1" } });
+    fireEvent.click(await guia(/Organização/));
+    fireEvent.click(screen.getByTestId("marcar-excluir-organizacao"));
+    fireEvent.change(screen.getByTestId("campo-nome-organizacao"), { target: { value: "Sítio Boa" } });
+    expect(screen.getByTestId("confirmar-excluir-organizacao").disabled).toBe(false);
+    fireEvent.click(await guia(/Dados e senha/));
+    expect(screen.getByTestId("campo-senha-atual")).toHaveValue("");
+    fireEvent.click(await guia(/Organização/));
+    expect(screen.getByTestId("campo-nome-organizacao")).toHaveValue("");
+    expect(screen.getByTestId("confirmar-excluir-organizacao").disabled).toBe(true);
+  });
+
+  it("o dono, em Excluir minha conta, vai direto para a guia Organização", async () => {
+    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    montar();
+    await guia(/Organização/);
+    fireEvent.click(await guia(/Excluir minha conta/));
+    fireEvent.click(screen.getByTestId("ir-excluir-organizacao"));
+    expect(await guia(/Organização/)).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -152,7 +233,7 @@ describe("D-PROD-564 celular: a lista e uma tela para cada linha", () => {
     await screen.findByTestId("voce-e-dono");
     expect(screen.getByTestId("topo")).toHaveAttribute("data-lista", "nao");
     expect(screen.queryByTestId("topo-fechar")).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Seções da conta" })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
 
     for (const { linha, tela, titulo, form } of TELAS) {
       fireEvent.click(screen.getByTestId(linha));
@@ -230,12 +311,12 @@ describe("D-PROD-564 exclusões: desativadas até a marcação e a confirmação
   it("computador", async () => {
     rede.situacao.mockResolvedValue(SITUACAO_ADMIN);
     montar();
-    fireEvent.click(await screen.findByTestId("secao-excluir"));
+    fireEvent.click(await guia(/Excluir minha conta/));
     await conferirConta();
     cleanup();
     rede.situacao.mockResolvedValue(SITUACAO_DONO);
     montar();
-    fireEvent.click(await screen.findByTestId("secao-excluir"));
+    fireEvent.click(await guia(/Organização/));
     await conferirOrganizacao();
     expect(rede.conta).not.toHaveBeenCalled();
     expect(rede.org).not.toHaveBeenCalled();
@@ -258,12 +339,11 @@ describe("D-PROD-564 exclusões: desativadas até a marcação e a confirmação
 });
 
 describe("D-PROD-564 nome do botão", () => {
-  it("'Excluir conta' aparece e 'Excluir minha conta' não, nas duas larguras", async () => {
+  it("o botão diz 'Excluir conta' nas duas larguras; 'Excluir minha conta' é só o nome da guia do computador", async () => {
     rede.situacao.mockResolvedValue(SITUACAO_DONO);
     montar();
-    fireEvent.click(await screen.findByTestId("secao-excluir"));
+    fireEvent.click(await guia(/Excluir minha conta/));
     expect(screen.getByTestId("confirmar-excluir-conta").textContent).toBe("Excluir conta");
-    expect(document.body.textContent).not.toMatch(/Excluir minha conta/i);
     cleanup();
 
     noCelular();

@@ -1,15 +1,15 @@
 /* D-PROD-564 — Minha conta.
  *
- * Computador (768px ou mais): duas colunas. À esquerda, quem está na conta e as seções; à direita, a seção escolhida
- * com os campos à vista. Celular: a lista em grupos (as peças `mk-fm__*` de ds-navegacao.css) e cada tela no lugar
- * dela. Os blocos de dentro (formulários, confirmações e exclusões) são os mesmos nas duas larguras.
+ * Computador e tablet (768px ou mais, D-PROD-729): as peças das telas de cadastro (guias, painel e campos do Base1).
+ * Celular: a lista em grupos (as peças `mk-fm__*` de ds-navegacao.css) e cada tela no lugar dela. Os textos e as
+ * confirmações de dentro dos blocos são os mesmos nas duas larguras.
  *
  * Sem cor literal: só os tokens --ds-*. O botão desativado é sólido (cinza) também no computador, como no celular
  * (D-PROD-496), sem transparência.
  */
 
-/* A página fica dentro de um main sem rolagem (Layout): a própria conta rola, para as confirmações de exclusão
- * e os campos de baixo nunca ficarem cortados em telas mais baixas. */
+/* Celular: a página fica dentro de um main sem rolagem (Layout): a própria conta rola, para as confirmações de
+ * exclusão e os campos de baixo nunca ficarem cortados em telas mais baixas. */
 .mk-conta-rolagem {
   height: 100%;
   overflow-y: auto;
@@ -17,34 +17,27 @@
   padding-bottom: 32px;
 }
 
-.mk-conta-pc {
-  display: grid;
-  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 24px 32px;
+/* Computador: três guias, sem busca nem recolher; três campos por linha; os blocos um embaixo do outro. */
+.mk-conta-b1 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.mk-conta-pc__menu {
-  position: sticky;
-  top: 16px;
+@media (min-width: 1024px) {
+  .mk-conta-b1 {
+    --b1-colunas: 3;
+  }
 }
 
-.mk-conta-pc__painel {
-  min-width: 0;
-  max-width: 620px;
+.cadastro-b1 .mk-conta-b1 .b1-panel-sidebar__topo {
+  display: none;
 }
 
-.mk-conta-pc__titulo {
-  margin: 0;
-  padding: 0 4px;
-  color: var(--ds-texto);
-  font-size: var(--ds-t-tela);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.mk-conta-b1__blocos {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
 
 /* Um bloco com campos dentro do cartão do grupo. */
@@ -53,17 +46,6 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px 16px;
-}
-
-.mk-conta__subtitulo {
-  margin: 0;
-  color: var(--ds-texto);
-  font-size: var(--ds-t-secao);
-  font-weight: 650;
-}
-
-.mk-conta__subtitulo.is-perigo {
-  color: var(--ds-erro);
 }
 
 .mk-conta__rotulo {

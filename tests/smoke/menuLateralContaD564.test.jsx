@@ -9,8 +9,8 @@
  *   L3: no Layout, o menu lateral substitui o menu de cima (sem o olho) e mostra só o que as permissões liberam.
  *       A empresa e o nome da tela ficam no topo; a conta, no pé do menu lateral.
  *   C1: a folha da conta do celular não tem Configurações Gerais; Trocar empresa e Tema abrem menus suspensos.
- *   D1: o menu do avatar do computador: nome e e-mail, Minha conta, Trocar empresa (submenu com ✓), Sincronização,
- *       Tema e Ajuda (submenus), Sair em vermelho; sem Configurações Gerais.
+ *   D1: o menu do avatar do computador: nome e e-mail, Minha conta, Configurações, Ajuda e suporte e Sair em vermelho
+ *       (D-PROD-729); a empresa se troca só no topo.
  *   I1: ícones únicos nos módulos (D-PROD-565: telas só com texto); o nome no menu é o do componente da biblioteca.
  */
 import React from "react";
@@ -262,7 +262,7 @@ describe("D-PROD-564 — a conta", () => {
     expect(screen.getByTestId("folha-da-conta")).toBeTruthy();
   });
 
-  it("D1: o menu do avatar do computador tem os submenus Trocar empresa, Tema e Ajuda, e não Configurações Gerais", async () => {
+  it("D1: o menu do avatar do computador traz só o que é da pessoa, e a empresa se troca só no topo (D-PROD-729)", async () => {
     estado.largura = 1280;
     await montarLayout();
     const avatares = await screen.findAllByTestId("menu-do-usuario");
@@ -273,26 +273,12 @@ describe("D-PROD-564 — a conta", () => {
     const conteudo = await screen.findByTestId("menu-do-usuario-conteudo");
     expect(conteudo.textContent).toContain("Smoke Teste");
     expect(conteudo.textContent).toContain("smoke@fazenda");
-    expect(within(conteudo).queryByText(/Configurações Gerais/)).toBeNull();
-    expect(within(conteudo).getByRole("menuitem", { name: "Minha conta" })).toBeTruthy();
-    expect(within(conteudo).getByRole("menuitem", { name: /Sincronização/ })).toBeTruthy();
     const sair = within(conteudo).getByRole("menuitem", { name: "Sair" });
     expect(sair.className).toContain("text-red-600");
     const nomes = [...conteudo.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
-    // D-PROD-650: "Configurações" logo abaixo da Minha conta.
-    expect(nomes.slice(0, 6)).toEqual(["Minha conta", "Configurações", "Trocar empresa", "Sincronização", "TemaSistema", "Ajuda"]);
-    expect(nomes[nomes.length - 1]).toBe("Sair");
-
-    // Trocar empresa: submenu com ✓ na atual
-    const trocar = screen.getByTestId("conta-trocar-empresa");
-    expect(trocar.getAttribute("aria-haspopup")).toBe("menu");
-    await tecla(trocar, "ArrowRight");
-    const lista = await screen.findByTestId("submenu-empresas");
-    expect(within(lista).getByRole("menuitemcheckbox", { name: "Retiro" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(lista).getByRole("menuitemcheckbox", { name: "Fazenda Boa Vista" }).getAttribute("aria-checked")).toBe("false");
-
-    // Tema e Ajuda são submenus
-    for (const id of ["conta-tema", "conta-ajuda"]) expect(screen.getByTestId(id).getAttribute("aria-haspopup"), id).toBe("menu");
+    expect(nomes).toEqual(["Minha conta", "Configurações", "Ajuda e suporte", "Sair"]);
+    expect(conteudo.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    expect(screen.getAllByTestId("topo-empresa")).toHaveLength(1);
   });
 });
 
