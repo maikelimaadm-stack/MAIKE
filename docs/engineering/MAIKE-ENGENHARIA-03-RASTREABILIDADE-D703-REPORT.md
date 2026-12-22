@@ -96,4 +96,8 @@ Testes antigos que mudaram, porque fixavam o que a decisão troca:
 |---|---|
 | `adminReemitirSenhaS04P3` (RS-01) | a reemissão soma exatamente uma linha na trilha do cliente; o teste confere também que ela não tem ator nem segredo |
 | `excluirContaCopiasDoNome`, `senhaUsuariosD534`, `trocaSenhaInicialS04P2` | as contagens da trilha deixam de fora as linhas de entrada |
+| `setorNativo` e as fotos do banco em `gestaoP3Cenario.mjs`, `patrimonioP1AbastecimentoCenario.mjs` e `estoqueP1MCenario.mjs` | idem: provam o que as operações gravam, não quem entrou |
+| `sqlEditorPreservaMaike` (PM-06) | 125 linhas apagadas, não 124: o próprio teste entra no sistema antes |
 | `sessaoTenantRevalidada` (SR-02) | tira as linhas da conta antes de apagá-la, porque a de entrada a prende pela chave estrangeira |
+
+`estoqueP0ReconciliacaoR2` (RX1) mede o plano que o banco escolhe e depende do estado físico dele: num dos bancos de teste, já muito usado, falha igual na `main` e nesta branch; no outro, passa nas duas.
