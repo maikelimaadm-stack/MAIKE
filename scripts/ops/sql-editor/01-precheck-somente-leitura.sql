@@ -30,6 +30,8 @@ tenant(nome, ord) AS (
     -- D-PROD-608: as máquinas do serviço saem antes do apontamento, do movimento, do bem, do parceiro, do produto, do
     -- depósito e da Empresa, que elas referenciam (RESTRICT); filhas antes das mães (produto do diário, diário, máquina).
     'ManutencaoBemItem','ManutencaoBem','PlanoManutencaoBem',
+    -- D-PROD-760: o abastecimento (e as fatias FIFO dele) sai antes da máquina do serviço e do apontamento, que ele referencia.
+    'AbastecimentoBemConsumoLote','AbastecimentoBem',
     'DiarioMaquinaProduto','DiarioMaquina','MaquinaServico','ServicoConcluido',
     -- D-PROD-623: a conversa do assistente sai primeiro; referencia só o Cliente
     'ConversaAssistente',
@@ -41,7 +43,6 @@ tenant(nome, ord) AS (
     -- D-PROD-591: as automações e os avisos internos saem primeiro (o aviso antes da automação que ele referencia); referenciam só o Cliente
     'AvisoInterno','Automacao',
     'ApontamentoAtividadeMaquina','ApontamentoAtividadeMaoObra',
-    'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
     'TarefaResponsavel','AnexoTarefa','ComentarioTarefa',
     'HistoricoLancamentoTarefa','LancamentoTarefa','PesoRebanho','PartidaRebanho','EventoRebanho','PosicaoRebanho','RebanhoLedgerAtivacao',

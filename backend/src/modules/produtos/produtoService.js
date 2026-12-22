@@ -222,9 +222,10 @@ const camposDe = (entrada) => {
 /**
  * D-PROD-162 / D-PROD-169: unidades de estoque que um tanque do Patrimônio
  * aceita — qualquer unidade do cadastro (L, KG ou SACO; SACO abastece em kg).
+ * D-PROD-760: e as siglas do cadastro que querem dizer litro (LT, LITRO, LITROS).
  * Espelho de `UNIDADES_PRODUTO_TANQUE` (patrimonio/patrimonioDominio.js).
  */
-const UNIDADES_DO_TANQUE = Object.freeze(['L', 'KG', 'SACO']);
+const UNIDADES_DO_TANQUE = Object.freeze(['L', 'KG', 'SACO', 'LT', 'LITRO', 'LITROS']);
 
 /**
  * D-PROD-177 (Estoque P1-02, contrato §5 C1) e D-PROD-371 (emenda aprovada pelo proprietário): a unidade de estoque do

@@ -9,6 +9,8 @@
  *   atividade (`prepararEstoque` → `aplicarSaidaDoProcesso` → `numerarMovimentos`), com uma linha em
  *   `DiarioMaquinaProduto` por saída. O custo é da ATIVIDADE (`servico_id` da linha), não da máquina: o abastecimento do
  *   patrimônio não é usado aqui.
+ * - D-PROD-760: o tipo `abastecimento` grava o abastecimento único da máquina (`AbastecimentoBem`, o do menu
+ *   Abastecimentos) e a lista o mostra no formato do diário (`abastecimentoNoDiario.js`): uma baixa só.
  * - O POST é idempotente por `operation_id` (o recibo e a coluna única por cliente).
  * - A troca de implemento atualiza o implemento da máquina do serviço na mesma transação.
  * - O PATCH só fecha o deslocamento aberto (a hora de fim e/ou a leitura final do medidor).
@@ -39,6 +41,7 @@ import { carregarServico, dataPura, servicoConcluidoEm, validarBem, validarOpera
 import { ehContador, maiorPonto, menorPonto, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
 import { bancoTemManutencao } from '../manutencao/manutencaoBanco.js';
 import { diarioExcluido } from './diarioMaquinaExcluido.js';
+import { abastecimentosDoDiario, lancarNoDiario, porDataDecrescente } from './abastecimentoNoDiario.js';
 import { VALOR_ATE_4_CASAS, exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
 
 export const TIPO_DIARIO_LANCAR = 'diario_maquina_lancar';
@@ -232,7 +235,8 @@ export const listarDiario = async (contexto, filtros) => {
   const emVigor = await bancoTemManutencao(prisma);
   if (emVigor) where.excluido_em = null;
   const linhas = await prisma.diarioMaquina.findMany({ where, select: emVigor ? SELECAO_DIARIO_EM_VIGOR : SELECAO_DIARIO, orderBy: [{ data: 'desc' }, { createdAt: 'desc' }] });
-  return linhas.map(comoDiarioPublico);
+  const abastecimentos = await abastecimentosDoDiario(prisma, cli, empresaId, filtros);
+  return [...linhas.map(comoDiarioPublico), ...abastecimentos].sort(porDataDecrescente);
 };
 
 /**
@@ -440,6 +444,8 @@ export const lancarDiario = async (contexto, entrada, restauracao = null) => {
         : { inicial: decimalOuNulo(entrada.horimetro_inicial), final: decimalOuNulo(entrada.horimetro_final) },
       { confirmarSalto: entrada.confirmar_salto === true, campoFinal: leituraDoAbastecimento ? 'leitura' : 'horimetro_final' }
     );
+    // D-PROD-760: o abastecimento é um registro só, o do Patrimônio (a volta da lixeira refaz a linha como ela era).
+    if (tipo === 'abastecimento' && !restauracao) return lancarNoDiario(tx, contexto, cli, ms, entrada);
     const implementoId = informado(entrada.implemento_bem_id) ? String(entrada.implemento_bem_id) : null;
     if (implementoId) await validarBem(tx, cli, empresaId, implementoId, 'implemento', 'implemento_bem_id');
     if (tipo === 'troca_implemento' && implementoId === ms.implemento_bem_id && !restauracao) {
@@ -586,8 +592,10 @@ export const lancarDiario = async (contexto, entrada, restauracao = null) => {
     {
       operation_id: {
         erro: () => new AppError('CONCURRENCY_CONFLICT', MENSAGEM_CONFLITO_IDEMPOTENTE),
-        conferir: (tx) =>
-          tx.diarioMaquina.findFirst({ where: { cliente_id: auth.clienteId, operation_id: operationId }, select: { id: true } }),
+        conferir: async (tx) => {
+          const daChave = { where: { cliente_id: auth.clienteId, operation_id: operationId }, select: { id: true } };
+          return (await tx.diarioMaquina.findFirst(daChave)) ?? (await tx.abastecimentoBem.findFirst(daChave));
+        },
       },
     }
   );

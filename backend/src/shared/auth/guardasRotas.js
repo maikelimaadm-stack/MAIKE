@@ -337,7 +337,12 @@ export const GUARDAS = Object.freeze({
   // tela (não dependem da tela de bens nem da Central); saldos = criar. O fator kg/L saiu.
   patrimonioAbastecimentos: {
     ver: porTela(T.PATRIMONIO_ABASTECIMENTOS, 'visualizar'),
-    criar: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'novo'], [T.PATRIMONIO_ABASTECIMENTOS, 'salvar']),
+    // D-PROD-760 (abastecimento único): a mesma tela no menu e no mapa. Quem lança pelo mapa também lança e corrige
+    // aqui; em Abastecimentos, corrigir pede a ação de cancelar (por dentro, a saída antiga é devolvida).
+    detalhar: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'visualizar'], [T.LANCAR_ATIVIDADE, 'visualizar']),
+    criar: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'novo'], [T.PATRIMONIO_ABASTECIMENTOS, 'salvar'], [T.LANCAR_ATIVIDADE, 'novo']),
+    corrigir: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'cancelar'], [T.LANCAR_ATIVIDADE, 'editar']),
+    formulario: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'novo'], [T.PATRIMONIO_ABASTECIMENTOS, 'salvar'], [T.PATRIMONIO_ABASTECIMENTOS, 'cancelar'], [T.LANCAR_ATIVIDADE, 'novo'], [T.LANCAR_ATIVIDADE, 'editar']),
     cancelar: porTela(T.PATRIMONIO_ABASTECIMENTOS, 'cancelar'),
   },
   // Instalar o catálogo padrão: administrador real ou a concessão `is_admin`.

@@ -36,15 +36,15 @@ export const ehNatureza = (v) => typeof v === 'string' && NATUREZAS_PATRIMONIO.i
  * Unidades de estoque do Produto que um tanque aceita (D-PROD-169: qualquer
  * unidade de estoque do cadastro de Produtos — litros, quilos ou sacos).
  */
-export const UNIDADES_ESTOQUE_TANQUE = Object.freeze(['L', 'KG', 'SACO']);
+export const UNIDADES_ESTOQUE_TANQUE = Object.freeze(['L', 'KG', 'SACO', 'LT', 'LITRO', 'LITROS']);
 
 /**
  * Unidade EFETIVA do estoque (a do abastecimento, `AbastecimentoBem.unidade`):
- * `L` fica em litros; `KG` e `SACO` guardam o estoque em quilos.
+ * `L`, `LT`, `LITRO` e `LITROS` ficam em litros (D-PROD-760); `KG` e `SACO` guardam o estoque em quilos.
  */
-export const UNIDADE_EFETIVA_DO_ESTOQUE = Object.freeze({ L: 'L', KG: 'KG', SACO: 'KG' });
+export const UNIDADE_EFETIVA_DO_ESTOQUE = Object.freeze({ L: 'L', KG: 'KG', SACO: 'KG', LT: 'L', LITRO: 'L', LITROS: 'L' });
 
-/** `L` → `L`; `KG`/`SACO` → `KG`; outra (ou nada) → `null`. @param {unknown} u @returns {'L'|'KG'|null} */
+/** `L`/`LT`/`LITRO`/`LITROS` → `L`; `KG`/`SACO` → `KG`; outra (ou nada) → `null`. @param {unknown} u @returns {'L'|'KG'|null} */
 export const unidadeEfetivaDoEstoque = (u) =>
   typeof u === 'string' && Object.prototype.hasOwnProperty.call(UNIDADE_EFETIVA_DO_ESTOQUE, u)
     ? /** @type {'L'|'KG'} */ (/** @type {Record<string, string>} */ (UNIDADE_EFETIVA_DO_ESTOQUE)[u])
@@ -58,6 +58,9 @@ export const ROTULO_UNIDADE_ESTOQUE = Object.freeze({
   L: 'L',
   KG: 'kg',
   SACO: 'kg',
+  LT: 'L',
+  LITRO: 'L',
+  LITROS: 'L',
 });
 
 /** Selo do Produto aceito no tanque: a unidade de estoque e, no SACO, que o Produto é em sacos. */
@@ -65,6 +68,9 @@ export const SELO_UNIDADE_DO_PRODUTO = Object.freeze({
   L: 'L',
   KG: 'kg',
   SACO: 'kg · saco',
+  LT: 'L',
+  LITRO: 'L',
+  LITROS: 'L',
 });
 
 // ─── Medidor (máquinas, veículos, equipamentos) ──────────────────────────

@@ -176,7 +176,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   MEDIDOR_LEITURA_REGRESSIVA: { http: 422, meaning: 'a leitura atual informada é menor que a registrada; nada foi gravado' },
   MEDIDOR_DATA_REGRESSIVA: { http: 422, meaning: 'a data da leitura é anterior à da leitura registrada; nada foi gravado' },
   MEDIDOR_DATA_FUTURA: { http: 422, meaning: 'a data da leitura é posterior a hoje no fuso da fazenda; nada foi gravado' },
-  MEDIDOR_LEITURA_INVALIDA: { http: 422, meaning: 'leitura do medidor ausente quando obrigatória, informada sem contador, ou leitura atual diferente da inicial no cadastro (details.reason: obrigatoria | sem_medidor | atual_diferente_da_inicial); nada foi gravado' },
+  MEDIDOR_LEITURA_INVALIDA: { http: 422, meaning: 'leitura do medidor ausente quando obrigatória, informada sem contador, ou leitura atual diferente da inicial no cadastro (details.reason: obrigatoria | sem_medidor | salto_grande | atual_diferente_da_inicial); nada foi gravado' },
   TANQUE_IDENTIFICADOR_DUPLICADO: { http: 422, meaning: 'dois tanques do bem com o mesmo identificador (sem diferenciar maiúsculas); nada foi gravado' },
   TANQUE_CAPACIDADE_INVALIDA: { http: 422, meaning: 'capacidade do tanque zero, negativa ou acima do limite; nada foi gravado' },
   TANQUE_REMOCAO_NAO_PERMITIDA: { http: 422, meaning: 'tanque existente não é removido do bem: inative o tanque; nada foi gravado' },
@@ -240,6 +240,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ABASTECIMENTO_PRODUTO_NAO_ACEITO: { http: 422, meaning: 'o tanque escolhido não aceita este Produto (details.reason: nao_aceito_pelo_tanque); nada foi gravado' },
   ABASTECIMENTO_PRODUTO_UNIDADE_INCOMPATIVEL: { http: 422, meaning: 'o estoque do Produto não está em L, KG nem SACO (details.unidade); nada foi gravado' },
   ABASTECIMENTO_EXCEDE_CAPACIDADE: { http: 422, meaning: 'a quantidade em litros passa da capacidade nominal do tanque (details.capacidade_litros); só conferida para Produto em L; nada foi gravado' },
+  ABASTECIMENTO_REPETIDO: { http: 422, meaning: 'já há abastecimento desta máquina no mesmo dia, com o mesmo produto e quantidade parecida (details.abastecimento_id/numero/quantidade): confira e confirme com confirmar_repetido; nada foi gravado' },
+  ABASTECIMENTO_CORRECAO_BLOQUEADA: { http: 422, meaning: 'este abastecimento não se corrige no próprio registro (details.reason: posto_externo | atividade_concluida); nada foi alterado' },
+  ABASTECIMENTO_VINCULO_INVALIDO: { http: 422, meaning: 'a atividade, o setor ou a área do abastecimento não vale (details.reason: maquina_servico_inexistente | maquina_servico_de_outra_maquina | maquina_fora_do_servico | servico_concluido | data_antes_do_servico | setor_inexistente | area_inexistente | area_de_outro_setor | area_da_atividade | setor_da_atividade); nada foi gravado' },
   ABASTECIMENTO_DATA_FUTURA: { http: 422, meaning: 'data do abastecimento posterior a hoje no fuso da fazenda (details.hoje/fuso); nada foi gravado' },
   // D-PROD-268 — cancelamento do lançamento de cocho e da transferência entre depósitos.
   SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO: { http: 409, meaning: 'o lançamento de cocho não pode ser cancelado com segurança agora (details.reason); nada foi alterado' },
