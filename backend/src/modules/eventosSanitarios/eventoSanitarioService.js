@@ -16,7 +16,7 @@ import {
   atualizarRegistroPorId,
   excluirRegistroPorId,
 } from './eventoSanitarioRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'EventoSanitario';
 const erroNaoEncontrado = () => new AppError('EVENTOSANITARIO_NOT_FOUND', 'EventoSanitario não encontrado');

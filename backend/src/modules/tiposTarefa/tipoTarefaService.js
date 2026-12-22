@@ -26,7 +26,7 @@ import {
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { tipoAtividadeAtivoParaTarefa } from '../tiposAtividade/tipoAtividadeService.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;

@@ -52,7 +52,7 @@ import {
   nomeDuplicado, nomeIgual, paginacaoOpcoes, paginarPorNome, termoDeBusca, travarCatalogo,
 } from './patrimonioComum.js';
 import { NATUREZAS } from './patrimonioDominio.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE = 'TipoPatrimonial';
 

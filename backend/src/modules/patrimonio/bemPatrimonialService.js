@@ -51,7 +51,7 @@ import { garantirCatalogoPadrao } from './patrimonioCatalogoPadrao.js';
 import { produtoDoCorpo } from './tipoPatrimonialService.js';
 import { atualizarComVersao, comUnicosEstaveis, exigirVersao, lerAtivo, listarKeyset, termoDeBusca } from './patrimonioComum.js';
 import { CAPACIDADES_POR_NATUREZA, ROTULO_NATUREZA } from './patrimonioDominio.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE = 'BemPatrimonial';
 /** Ação de auditoria da correção do cadastro do medidor (A2). */

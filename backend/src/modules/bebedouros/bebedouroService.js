@@ -17,7 +17,7 @@ import {
 } from './bebedouroRepository.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const erroNaoEncontrado = () => new AppError('BEBEDOURO_NOT_FOUND', 'Bebedouro não encontrado');
 

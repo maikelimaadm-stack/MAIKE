@@ -26,7 +26,7 @@ import { inserirLocal } from '../locaisEstoque/localEstoqueRepository.js';
 import { comoLocalPublico, ENTIDADE_SEQUENCIA as ENTIDADE_SEQUENCIA_LOCAL } from '../locaisEstoque/localEstoqueService.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoSuplementacao';
 

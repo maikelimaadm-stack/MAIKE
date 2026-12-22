@@ -27,7 +27,7 @@ import {
 } from '../../shared/pagination/keysetCursor.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'UnidadeMedida';
 

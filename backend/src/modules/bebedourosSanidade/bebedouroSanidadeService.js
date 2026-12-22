@@ -14,7 +14,7 @@ import {
   atualizarRegistroPorId,
   excluirRegistroPorId,
 } from './bebedouroSanidadeRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'BebedouroSanidade';
 const erroNaoEncontrado = () => new AppError('BEBEDOUROSANIDADE_NOT_FOUND', 'BebedouroSanidade não encontrado');

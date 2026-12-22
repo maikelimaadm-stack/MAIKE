@@ -25,7 +25,7 @@ import {
 } from './tarefaComentarioRepository.js';
 import { autorDoContexto, exigirPermissaoNaTarefa, gravarHistoricoTx } from './tarefaComum.js';
 import { podeNaTarefa, tarefaSemPermissao } from './tarefaPermissoes.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const TIPO_OPERACAO_COMENTARIO = 'tarefa.comentario';
 export const TIPO_OPERACAO_ANEXO = 'tarefa.anexo';

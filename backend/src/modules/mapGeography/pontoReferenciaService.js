@@ -21,7 +21,7 @@ import {
 } from '../bebedouros/bebedouroRepository.js';
 import { erroBebedouroComHistorico, comoPublico as comoBebedouroPublico } from '../bebedouros/bebedouroService.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoReferencia';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;

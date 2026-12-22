@@ -26,7 +26,7 @@ import {
   contarUsosDaCategoria,
   excluirRegistroPorId,
 } from './categoriaManejoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 
 

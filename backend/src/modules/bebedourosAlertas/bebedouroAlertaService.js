@@ -14,7 +14,7 @@ import {
   atualizarRegistroPorId,
   excluirRegistroPorId,
 } from './bebedouroAlertaRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'BebedouroAlerta';
 const erroNaoEncontrado = () => new AppError('BEBEDOUROALERTA_NOT_FOUND', 'BebedouroAlerta não encontrado');

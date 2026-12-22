@@ -16,7 +16,7 @@ import {
   atualizarRegistroPorId,
   excluirRegistroPorId,
 } from './aplicacaoMedicamentoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'AplicacaoMedicamento';
 const erroNaoEncontrado = () => new AppError('APLICACAOMEDICAMENTO_NOT_FOUND', 'AplicacaoMedicamento não encontrado');

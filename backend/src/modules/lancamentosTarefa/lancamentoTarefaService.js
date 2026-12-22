@@ -66,7 +66,7 @@ import {
 import { tempoTrabalhadoDosEventos } from './tempoTrabalhadoTarefa.js';
 import { deOutraFazenda, exigirEmpresaDoCadastro, invalido } from '../gestao/gestaoComum.js';
 import { exigirPontoSuplementacaoDaFazenda } from '../gestao/ligacoesDaFazenda.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export { comoLancamentoPublico, comoHistoricoPublico, tempoTrabalhadoDosEventos };
 

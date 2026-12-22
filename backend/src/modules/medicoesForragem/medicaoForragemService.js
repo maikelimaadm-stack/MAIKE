@@ -36,7 +36,7 @@ import {
 } from './medicaoForragemRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { ocupacaoDiariaDosPastos, ocupacaoPorPasto } from '../rebanhoLedger/rebanhoLedgerOcupacaoPasto.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export { METODOS, SITUACOES };
 const ENTIDADE = 'MedicaoForragem';

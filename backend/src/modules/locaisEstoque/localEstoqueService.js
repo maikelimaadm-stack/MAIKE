@@ -23,7 +23,7 @@ import {
   montarEnvelopeKeyset,
 } from '../../shared/pagination/keysetCursor.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'LocalEstoque';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;

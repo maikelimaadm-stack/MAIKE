@@ -41,7 +41,7 @@ import {
 import { camposNovosPublicos, operadorPublico } from './operadorLancamento.js';
 import { andamentoDoProcesso } from './datasPrevistas.js';
 import { ZERO_F, arredF, divF, fracaoDe, somaF, somarF, vezesF } from '../../shared/fracaoExata.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
 /** No máximo 20 produtos previstos por etapa do planejamento. */

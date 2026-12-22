@@ -21,7 +21,7 @@ import {
   mascararCpf,
 } from './fornecedorDominio.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export { mascararCpf };
 

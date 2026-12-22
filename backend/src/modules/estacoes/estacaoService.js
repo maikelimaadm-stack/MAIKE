@@ -39,7 +39,7 @@ import {
   atualizarEstacaoPorId,
   excluirEstacaoPorId,
 } from './estacaoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const TIPOS_ESTACAO = Object.freeze(['AGUAS', 'TRANSICAO', 'SECA']);
 

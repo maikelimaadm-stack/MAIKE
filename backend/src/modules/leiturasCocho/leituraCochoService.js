@@ -69,7 +69,7 @@ import {
   inserirLeitura,
   excluirLeituraPorId,
 } from './leituraCochoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'LeituraCocho';
 export const ESCORES = Object.freeze(['VAZIO', 'ADEQUADO', 'CHEIO']);

@@ -1,14 +1,12 @@
 /**
  * D-PROD-730 — a lixeira: o que é excluído fica guardado por 30 dias e pode voltar.
  *
- * Cada serviço que exclui chama `guardarNaLixeira` DENTRO da própria transação, imediatamente antes de apagar: se a
- * exclusão falhar, nada fica na lixeira; se a cópia falhar, nada é apagado.
+ * Aqui ficam ver, restaurar e a remoção definitiva; quem exclui só conhece `lixeiraGuardar.js`.
  *
  * O item guarda só o ID de quem excluiu e de quem restaurou; o nome é lido na hora (quem saiu da organização aparece
  * como "Usuário removido", igual ao resto do sistema).
  */
 
-import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -19,42 +17,13 @@ import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento, registrarEventoDeSistema } from '../auditoria/auditService.js';
 import { decodificarCursor, codificarCursor } from '../../shared/pagination/keysetCursor.js';
 import { STATUS_EXCLUIDO } from '../../shared/idempotency/operacaoIdempotenteService.js';
-import { devolverCopia, religar, sqlDaCopia } from './lixeiraCopia.js';
-import { DIAS_NA_LIXEIRA, MODOS, TIPOS_DA_LIXEIRA, entidadesPermitidas, tipoDaLixeira } from './lixeiraTipos.js';
+import { devolverCopia, religar } from './lixeiraCopia.js';
+import { DIAS_NA_LIXEIRA, DIA_MS, MODOS, TIPOS_DA_LIXEIRA, entidadesPermitidas, tipoDaLixeira } from './lixeiraTipos.js';
 import { CONFERENCIAS, REFAZER } from './lixeiraRefazer.js';
 
 const TX = Object.freeze({ maxWait: 5000, timeout: 20000, lockTimeoutMs: 8000 });
-const DIA_MS = 24 * 60 * 60 * 1000;
 
 const naoEncontrado = () => new AppError('LIXEIRA_ITEM_NOT_FOUND', 'este item não está mais na lixeira');
-
-/**
- * Guarda na lixeira o registro que ESTA transação vai excluir. Chamar antes de apagar as linhas.
- *
- * @param {any} contexto
- * @param {import('@prisma/client').Prisma.TransactionClient} tx
- * @param {{ entidade: string, id: string, nome?: string|null, empresaId?: string|null, dados?: Record<string, unknown>|null,
- *   ligacoes?: import('./lixeiraCopia.js').Ligacao[] }} p
- *   `nome` e `empresaId`: só quando não saem das colunas da própria linha. `dados`: o que o REFAZER precisa além do
- *   documento que fica no banco.
- */
-export const guardarNaLixeira = async (contexto, tx, { entidade, id, nome = null, empresaId = null, dados = null, ligacoes = [] }) => {
-  const auth = exigirAuthContext(contexto?.auth);
-  const tipo = tipoDaLixeira(entidade);
-  if (!tipo) throw new Error(`entidade fora da lixeira: ${entidade}`);
-  const raiz = tipo.tabelas?.[0]?.tabela ?? null;
-  const copia = raiz ? sqlDaCopia(tipo.tabelas ?? [], auth.clienteId, id) : Prisma.sql`${dados ? JSON.stringify(dados) : null}::jsonb`;
-  const doRegistro = (/** @type {string} */ coluna) => (raiz ? Prisma.sql`NULLIF(btrim(c.d->${raiz}::text->0->>${coluna}::text), '')` : Prisma.sql`NULL::text`);
-  const nomes = [Prisma.sql`NULLIF(btrim(${nome}::text), '')`, ...(tipo.nome ?? []).map(doRegistro), Prisma.sql`${tipo.rotulo}::text`];
-  const agora = new Date();
-  const gravadas = await tx.$executeRaw`
-    INSERT INTO "ItemLixeira" ("id", "cliente_id", "empresa_id", "entidade", "registro_id", "nome", "modo", "dados", "ligacoes", "excluido_em", "excluido_por_id", "expira_em", "createdAt", "updatedAt")
-    SELECT ${randomUUID()}, ${auth.clienteId}, COALESCE(${empresaId}::text, ${doRegistro('empresa_id')}), ${entidade}, ${id}, left(COALESCE(${Prisma.join(nomes)}), 255), ${tipo.modo},
-           c.d, ${ligacoes.length ? JSON.stringify(ligacoes) : null}::jsonb, ${agora}, ${auth.usuarioId}, ${new Date(agora.getTime() + DIAS_NA_LIXEIRA * DIA_MS)}, ${agora}, ${agora}
-      FROM (SELECT ${copia} AS d) c
-     WHERE ${raiz ? Prisma.sql`jsonb_array_length(c.d->${raiz}::text) = 1` : Prisma.sql`true`}`;
-  if (gravadas !== 1) throw new Error(`nada a guardar na lixeira: ${entidade}`);
-};
 
 /** @param {any} contexto */
 const autorizacaoDaLixeira = async (contexto) => {
@@ -197,6 +166,19 @@ const concluir = async (contexto, tx, item, comoId) => {
   return gravado;
 };
 
+/**
+ * Para o tipo que devolve as próprias linhas (rebanho): trava o item e o conclui DENTRO da transação dele.
+ * `travar` devolve `null` se o item já não está na lixeira (outra restauração chegou antes).
+ */
+const AJUDA = Object.freeze({
+  /** @param {any} tx @param {string} clienteId @param {string} id */
+  travar: async (tx, clienteId, id) => {
+    const item = await travarItem(tx, clienteId, id);
+    return item?.situacao === 'NA_LIXEIRA' ? item : null;
+  },
+  concluir,
+});
+
 /** @param {any} contexto @param {any} item @param {{ avisos?: string[], repetido?: boolean }} [mais] */
 const resposta = async (contexto, item, { avisos = [], repetido = false } = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -231,7 +213,7 @@ export const restaurar = async (contexto, id) => {
 
   if (item.modo === MODOS.REFAZER) {
     // O comando do módulo abre a própria transação; a chave fixa do item faz a repetição devolver o mesmo lançamento.
-    const refeito = await REFAZER[item.entidade](contexto, item, `lixeira-${item.id}`);
+    const refeito = await REFAZER[item.entidade](contexto, item, `lixeira-${item.id}`, AJUDA);
     const final = await emTransacao(TX, async (tx) => {
       const atual = await travarItem(tx, auth.clienteId, id);
       return atual?.situacao === 'NA_LIXEIRA' ? concluir(contexto, tx, atual, refeito.id) : atual;

@@ -41,7 +41,7 @@ import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { TIPO_ALTERAR, TIPO_CRIAR, TIPO_EXCLUIR } from './automacaoTipos.js';
 import { CATALOGO, buscarOperacao, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { ATRASO_PADRAO_SEGUNDOS, FONTES, codificarCursor, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const GATILHOS = Object.freeze(['evento', 'agenda']);
 export const ACOES = Object.freeze({

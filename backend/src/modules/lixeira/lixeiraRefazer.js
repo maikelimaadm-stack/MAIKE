@@ -2,12 +2,18 @@
  * D-PROD-730 — o que cada tipo tem de próprio na volta.
  *
  * `REFAZER[entidade](contexto, item, chave)` lança de novo pelo comando do módulo e devolve `{ id, avisos }`. A `chave` é
- * o `operation_id` fixo do item: repetir devolve o mesmo lançamento.
+ * o `operation_id` fixo do item: repetir devolve o mesmo lançamento. Quem devolve as próprias linhas (sem comando pronto)
+ * usa `ajuda` para travar e concluir o item na própria transação.
  * `CONFERENCIAS[entidade](tx, clienteId, item)` recusa a volta que quebraria uma regra que o banco não conhece.
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { criar as criarLeitura } from '../leiturasCocho/leituraCochoService.js';
+import { REFAZER_ESTOQUE } from './refazer/estoque.js';
+import { REFAZER_FINANCEIRO } from './refazer/financeiro.js';
+import { REFAZER_MAQUINAS } from './refazer/maquinas.js';
+import { REFAZER_REBANHO } from './refazer/rebanho.js';
 
 /** A linha guardada no item (o documento que saiu do banco). @param {any} contexto @param {any} item @param {string} tabela */
 const linhaGuardada = async (contexto, item, tabela) => {
@@ -17,12 +23,15 @@ const linhaGuardada = async (contexto, item, tabela) => {
   return /** @type {any} */ (guardado?.dados)?.[tabela]?.[0] ?? null;
 };
 
-/** @type {Record<string, (contexto: any, item: any, chave: string) => Promise<{ id: string, avisos?: string[] }>>} */
+/**
+ * @typedef {{ travar: (tx: any, clienteId: string, id: string) => Promise<any|null>, concluir: (contexto: any, tx: any, item: any, comoId: string|null) => Promise<any> }} Ajuda
+ * @typedef {(contexto: any, item: any, chave: string, ajuda: Ajuda) => Promise<{ id: string|null, avisos?: string[] }>} Refazer
+ */
+/** @type {Record<string, Refazer>} */
 export const REFAZER = {
   LeituraCocho: async (contexto, item, chave) => {
-    const { criar } = await import('../leiturasCocho/leituraCochoService.js');
     const l = await linhaGuardada(contexto, item, 'LEITURACOCHO');
-    const criada = /** @type {any} */ (await criar(contexto, {
+    const criada = /** @type {any} */ (await criarLeitura(contexto, {
       operation_id: chave,
       empresa_id: l.empresa_id,
       ponto_suplementacao_id: l.ponto_suplementacao_id,
@@ -38,6 +47,10 @@ export const REFAZER = {
     }));
     return { id: criada.id };
   },
+  ...REFAZER_ESTOQUE,
+  ...REFAZER_FINANCEIRO,
+  ...REFAZER_MAQUINAS,
+  ...REFAZER_REBANHO,
 };
 
 /** @type {Record<string, (tx: any, clienteId: string, item: any) => Promise<void>>} */

@@ -30,7 +30,7 @@ import {
   excluirRegistroPorId,
   buscarLancamentoPosterior,
 } from './bebedouroHistoricoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'BebedouroHistorico';
 const TIPO_OPERACAO_CRIAR = 'bebedouro_historico_criar';

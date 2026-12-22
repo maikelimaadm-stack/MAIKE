@@ -26,7 +26,7 @@ import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const TIPOS = Object.freeze(['pop', 'nota', 'manual']);
 /** D-PROD-627 (P4): situação do documento. Só o publicado e dentro da validade aparece para quem lê e para o chat. */

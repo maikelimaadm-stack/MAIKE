@@ -27,7 +27,7 @@ import {
 } from './modeloProcessoRepository.js';
 import { diasPrevistosDasEtapas, duracaoPrevista } from './diasPrevistos.js';
 import { contarProcessosDoModelo } from '../processosArea/processoAreaRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const DIAS_APOS_ANTERIOR_MAX = 365;

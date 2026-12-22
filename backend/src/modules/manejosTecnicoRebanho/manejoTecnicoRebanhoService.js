@@ -16,7 +16,7 @@ import {
   atualizarRegistroPorId,
   excluirRegistroPorId,
 } from './manejoTecnicoRebanhoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'ManejoTecnicoRebanho';
 const erroNaoEncontrado = () => new AppError('MANEJOTECNICOREBANHO_NOT_FOUND', 'ManejoTecnicoRebanho não encontrado');

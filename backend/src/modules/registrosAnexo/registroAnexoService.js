@@ -6,7 +6,7 @@ import { carregarAutorizacao, acessoTotal, acaoNaoPermitida } from '../../shared
 import { montarRegistroDeAnexo } from '../anexos/attachmentValidation.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { buscar, excluir, inserir, listarPorFiltro } from './registroAnexoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const comoPublico = (registro) => ({
   id: registro.id,

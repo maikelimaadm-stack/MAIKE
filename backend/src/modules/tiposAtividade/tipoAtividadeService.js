@@ -27,7 +27,7 @@ import {
   contarTiposTarefaLigados,
   propagarNomeTipoAtividade,
 } from './tipoAtividadeRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const MEDIDO_EM = Object.freeze(['HA', 'HORA', 'METRO', 'UNIDADE']);

@@ -36,7 +36,7 @@ import {
   contarCategoriasDaCurva,
 } from './curvaGanhoRepository.js';
 import { GMD_MINIMO, GMD_MAXIMO, MESES, CAMPOS_GMD } from './curvaGanhoCampos.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'CadCurvaGanho';
 export { GMD_MINIMO, GMD_MAXIMO, MESES, CAMPOS_GMD };

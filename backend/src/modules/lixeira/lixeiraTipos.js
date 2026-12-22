@@ -17,9 +17,10 @@
  * `pode`: quem vê e restaura. É a permissão de excluir o mesmo registro (e, no REFAZER, a de lançar).
  */
 
-import { TELAS as T, acessoTotal, mapaPermite, telaPermite } from '../../shared/auth/autorizacaoTela.js';
+import { TELAS as T, acessoTotal, mapaPermite, podeExcluirMovimentacaoLote, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 
 export const DIAS_NA_LIXEIRA = 30;
+export const DIA_MS = 24 * 60 * 60 * 1000;
 export const MODOS = Object.freeze({ COPIA: 'COPIA', REFAZER: 'REFAZER', SEM_VOLTA: 'SEM_VOLTA' });
 
 /** @typedef {Awaited<ReturnType<typeof import('../../shared/auth/autorizacaoTela.js').carregarAutorizacao>>} Autorizacao */
@@ -33,6 +34,9 @@ export const MODOS = Object.freeze({ COPIA: 'COPIA', REFAZER: 'REFAZER', SEM_VOL
 
 /** @param {{ modulo: string, tela: string }} alvo @param {string} [acao] */
 const tela = (alvo, acao = 'excluir') => (/** @type {Autorizacao} */ aut) => telaPermite(aut, alvo, acao);
+/** @param {Array<(aut: Autorizacao) => boolean>} regras */
+const todas = (...regras) => (/** @type {Autorizacao} */ aut) => regras.every((r) => r(aut));
+const MANUTENCAO = Object.freeze([T.PATRIMONIO_BENS, T.LANCAR_ATIVIDADE]);
 /** @param {Autorizacao} aut */
 const soAdministrador = (aut) => aut.adminReal === true;
 /** @param {Autorizacao} aut */
@@ -103,6 +107,25 @@ export const TIPOS_DA_LIXEIRA = /** @type {Readonly<Record<string, TipoDaLixeira
   RegistroAnexo: copia('Anexo do lote', tela(T.LOTES), [{ tabela: 'RegistroAnexo' }], ['nome_original']),
   // O anexo que não é de lote só sai (e só volta) com acesso total; na trilha é a mesma entidade.
   RegistroAnexoGeral: copia('Anexo', acessoTotal, [{ tabela: 'RegistroAnexo' }], ['nome_original'], { trilha: 'RegistroAnexo' }),
+
+  // ── estoque, financeiro, máquinas e rebanho: refazer o efeito ────────────
+  EntradaEstoque: refazer('Entrada de estoque', tela(T.ESTOQUE, 'entrada')),
+  SaidaEstoque: refazer('Saída de estoque', tela(T.ESTOQUE, 'saida')),
+  // O ajuste grava a quantidade CONTADA naquele dia: repetir hoje a contagem de ontem deixaria o saldo errado.
+  AjusteEstoque: {
+    modo: MODOS.SEM_VOLTA, rotulo: 'Ajuste de estoque', pode: tela(T.ESTOQUE, 'ajuste'),
+    porque: 'A contagem de estoque vale para o dia em que foi feita. Faça uma nova contagem.',
+  },
+  OperacaoFinanceira: refazer('Lançamento financeiro', todas(tela(T.LANCAMENTOS_FINANCEIROS, 'cancelar'), tela(T.LANCAMENTOS_FINANCEIROS), tela(T.LANCAMENTOS_FINANCEIROS, 'confirmar'))),
+  // Voltam pelo comando de lançar, então pedem também a permissão de lançar.
+  ApontamentoAtividade: refazer('Atividade', (aut) =>
+    (telaPermite(aut, T.LANCAR_ATIVIDADE, 'excluir') && telaPermite(aut, T.LANCAR_ATIVIDADE, 'novo')) ||
+    (telaPermite(aut, T.PROCESSOS_AREA, 'excluir') && telaPermite(aut, T.PROCESSOS_AREA, 'novo'))),
+  DiarioMaquina: refazer('Diário de máquina', todas(tela(T.LANCAR_ATIVIDADE), tela(T.LANCAR_ATIVIDADE, 'novo'))),
+  ManutencaoBem: refazer('Manutenção', (aut) => MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir') && telaPermite(aut, t, 'novo'))),
+  PlanoManutencaoBem: refazer('Plano de manutenção', (aut) => MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir'))),
+  MovimentacaoMapa: refazer('Movimentação do rebanho', podeExcluirMovimentacaoLote),
+  Lote: refazer('Entrada de animais', todas(tela(T.LOTES), tela(T.LOTES, 'novo'))),
 
   // ── registros sem tela própria (só o administrador) ──────────────────────
   AplicacaoMedicamento: copia('Aplicação de medicamento', soAdministrador, [{ tabela: 'AplicacaoMedicamento' }], []),

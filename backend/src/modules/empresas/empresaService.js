@@ -21,7 +21,7 @@ import { erroNomeConflitoEmpresa, lancarSeP2002Empresa } from './empresaUniqueVi
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { VISUALIZACAO_REBANHO_PADRAO, normalizarVisualizacaoRebanho } from '../rebanhoLedger/loteOperacionalRegras.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const CAMPOS_GRAVAVEIS = Object.freeze([
   'apelido',

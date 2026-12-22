@@ -60,7 +60,7 @@ import {
   contarLancamentosDaFormulacao,
   excluirFormulacaoPorId,
 } from './formulacaoRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'Formulacao';
 export const TIPOS = Object.freeze(['PRONTO', 'BATELADA']);

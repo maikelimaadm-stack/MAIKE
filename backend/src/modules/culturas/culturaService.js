@@ -42,7 +42,7 @@ import {
   contarAreasDaCultura,
   propagarNomeDaCulturaNasAreas,
 } from './culturaRepository.js';
-import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const TIPOS_CULTURA = Object.freeze(['PASTAGEM', 'CAPINEIRA', 'LAVOURA', 'SILAGEM']);
 
