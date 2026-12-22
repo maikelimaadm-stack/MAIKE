@@ -65,7 +65,7 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-selecao.css` | selo, avatar, interruptor, caixa de seleção |
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
 | `ds-botoes-celular.css` | a família única dos botões no celular (só até 767px; no computador a folha não tem regra nenhuma) |
-| `mk-painel-telas.css` | as telas dentro do painel branco da casca (tablet e computador) |
+| `mk-painel-telas.css` | as telas dentro do painel cinza da casca (tablet e computador) |
 | `ds-lista-celular.css` | a lista de registros em linhas no celular (só até 767px; no computador a folha não tem regra nenhuma) |
 | `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular) |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
@@ -102,11 +102,11 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 
 ## O painel da tela (D-PROD-727)
 
-No tablet e no computador o conteúdo de toda tela, menos o Mapa Geral, mora no painel branco da casca (`.mk-painel`, em
-`Layout.jsx`): a rolagem é dentro dele, o título tem 22px em cima e os cartões de dentro têm **fio fino, nunca sombra**.
-Uma tela nova feita com `CadastroBase1Screen` ou `CadastroWorkspace` já nasce assim; não ponha fundo cinza nem sombra
-nela. O que muda dentro do painel está em `src/styles/mk-painel-telas.css`, quase só troca de token. No celular não há
-painel: os cartões brancos ficam direto no fundo cinza, sem sombra.
+No tablet e no computador o conteúdo de toda tela, menos o Mapa Geral, mora no painel da casca (`.mk-painel`, em
+`Layout.jsx`): fundo cinza suave (`--ds-painel`), a rolagem dentro dele e o título de 22px em cima. O branco é da tabela,
+dos cartões e dos campos. Uma tela nova feita com `CadastroBase1Screen` ou `CadastroWorkspace` já nasce assim; não ponha
+fundo na tela. `src/styles/mk-painel-telas.css` só cuida do fundo, da margem e do título: botão, filtro, tabela, rodapé e
+cartão têm um desenho só, o que o proprietário aprovou, e não mudam por estarem no painel. No celular não há painel.
 
 ## Vidro
 

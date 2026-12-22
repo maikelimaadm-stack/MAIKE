@@ -3,7 +3,7 @@
  * iguais.
  *
  * Topo e menu lateral não têm cartão, borda nem sombra: ficam sobre o fundo da página, e quem se destaca é o painel
- * branco do conteúdo (.mk-painel). Cada módulo é um grupo que abre e fecha; a tela aberta usa a seleção neutra do
+ * cinza do conteúdo (.mk-painel). Cada módulo é um grupo que abre e fecha; a tela aberta usa a seleção neutra do
  * sistema (fundo --ds-superficie-3, ícone no verde de texto). Recolhido, vira um trilho de ícones.
  */
 
@@ -21,12 +21,12 @@
     box-shadow: none !important;
   }
 
-  /* o conteúdo num painel branco, com a rolagem dentro dele (as telas já redesenhadas) */
+  /* o conteúdo num painel cinza suave, com a rolagem dentro dele (as telas estão em mk-painel-telas.css) */
   .mk-shell-raiz .mk-painel {
     margin: 0 8px 8px 0;
     border: 1px solid var(--ds-borda);
     border-radius: 16px;
-    background: var(--ds-superficie);
+    background: var(--ds-painel);
   }
 }
 

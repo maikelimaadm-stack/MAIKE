@@ -1,50 +1,31 @@
 /**
  * D-PROD-727 — o visual do Início em todas as telas, a partir do modelo Base1.
  *
- * O conteúdo da tela mora no painel branco da casca (`.mk-painel`, mk-menu-lateral.css): título grande em cima, filtros,
- * lista, registro e formulário dentro dele. Dentro do painel branco nada flutua: o que era sombra vira fio fino.
- * Vale para toda tela menos o Mapa Geral, que ocupa a tela inteira. No celular não há painel: os cartões brancos ficam
- * direto no fundo cinza, também sem sombra, como no Início.
+ * O conteúdo da tela mora no painel da casca (`.mk-painel`, mk-menu-lateral.css): fundo cinza suave (`--ds-painel`), o
+ * título grande em cima e, dentro dele, as peças de sempre. O branco fica para a tabela, os cartões e os campos.
+ * Vale para toda tela menos o Mapa Geral, que ocupa a tela inteira. No celular não há painel, só o fundo cinza.
  *
- * Quase tudo aqui é troca de TOKEN dentro do painel: as folhas do Base1 continuam donas das suas peças e só recebem
- * outro fio ou outra sombra. Janelas, menus e folhas abrem fora do painel e não mudam.
+ * Esta folha NÃO desenha botão, filtro, tabela, rodapé nem cartão: eles ficam como o proprietário aprovou.
  */
-.mk-painel {
-  --ds-v10-s-card: none;
-  --ds-v10-s-tabela-card: none;
-}
-
 @media (min-width: 768px) {
   .mk-painel {
-    --mk-painel-fio: 0 0 0 1px var(--ds-borda);
-    --mk-painel-lado: 18px;
-
-    /* o cartão branco sobre branco precisa do fio que o fundo cinza dispensava */
-    --ds-borda-cartao: var(--ds-borda);
-    --ds-v10-s-card: var(--mk-painel-fio);
-    --ds-v10-s-tabela-card: var(--mk-painel-fio);
-    --ds-v10-s-th: 0 1px 0 var(--ds-linha);
-    --mk-cartao-sombra: var(--mk-painel-fio);
-    --mk-cartao-fio: var(--mk-painel-fio);
-  }
-
-  .mk-painel .cadastro-b1:not(#mk-p#mk-p#mk-p#mk-p) {
-    --mk-cartao-sombra: var(--mk-painel-fio);
-    --mk-sup-sombra: none;
-    --mg-card-shadow: none;
-    --mg-page-bg: transparent;
+    /* o cinza mais claro dos títulos de grupo não tem contraste de leitura sobre o painel */
+    --ds-texto-suave: var(--ds-texto-2);
   }
 
   .mk-painel .cadastro-b1--full-page:not(#mk-p#mk-p#mk-p#mk-p) {
-    padding: 18px var(--mk-painel-lado) 14px;
+    padding: 14px 14px 12px;
   }
 
   /* o título da tela, do tamanho do título do Início */
   .mk-painel .cadastro-b1 > .b1-tb-titulo:not(#mk-p#mk-p#mk-p#mk-p),
   .mk-painel .mk-painel__titulo:not(#mk-p#mk-p#mk-p#mk-p) {
+    /* a letra dos títulos do cadastro vem deste token (base1-tipografia.css) */
+    --mk-font-title: 22px;
+
     display: block;
     margin: 0;
-    padding: 0 0 6px;
+    padding: 0 4px 6px;
     border: 0;
     overflow: hidden;
     color: var(--ds-texto);
@@ -56,58 +37,17 @@
     white-space: nowrap;
   }
 
-  /* a letra dos títulos do cadastro vem deste token (base1-tipografia.css) */
-  .mk-painel .mk-painel__titulo {
-    --mk-font-title: 22px;
-  }
-
   /* o cabeçalho das telas que não são lista (Configurações, Permissões): só o título, sem o cartão em volta */
   .mk-painel .mk-painel__cab:not(#mk-p#mk-p#mk-p#mk-p) {
-    padding: 6px 4px;
+    padding: 4px 0;
     border: 0;
     background: transparent;
     box-shadow: none;
   }
 
-  /* pílulas dos filtros e a seta que as recolhe: só o fio */
-  .mk-painel .b1-fr {
-    --mk-btn-sombra: none;
-    --ds-s1: none;
-  }
-
-  /* o nome do que está aberto, dentro do cartão do formulário */
-  .mk-painel .mg-b1-form-header:not(#mk-p#mk-p#mk-p#mk-p) {
-    padding: 2px 0 10px;
-    border-bottom-color: var(--ds-linha);
-    background: transparent;
-  }
-
-  /* um fio só: o grupo de campos dentro do cartão da aba ou da seção não ganha outro contorno */
-  .mk-painel :is(.b1-aba-cartao, .b1-secao__cartao) {
-    --mk-cartao-fio: none;
-  }
-
-  /* os grupos de campos começam na mesma linha do título */
-  .mk-painel .mk-gf__cartoes:not(#mk-p#mk-p#mk-p#mk-p) {
-    padding-right: 0;
-    padding-left: 0;
-    background: transparent;
-  }
-
-  /* o fio do cartão é desenhado por fora dele: um pixel de folga onde a lista corta o que passa da borda */
-  .mk-painel .mg-b1-cards-grid {
-    padding: 1px;
-  }
-
   /* em monitor largo a tabela aproveita tudo; o formulário para numa largura boa de ler */
   .mk-painel .mg-form-scroll > * {
     max-width: 1600px;
-  }
-}
-
-@media (min-width: 1180px) {
-  .mk-painel {
-    --mk-painel-lado: 24px;
   }
 }
 

@@ -1,6 +1,5 @@
 /**
- * D-PROD-727 — o visual do Início em todas as telas: o painel branco da casca, o fio no lugar da sombra e o corte único
- * do celular. O desenho em si é conferido por imagem (tests/visual).
+ * D-PROD-727 — o visual do Início em todas as telas: o painel cinza da casca, o título e o corte único do celular. O desenho em si é conferido por imagem (tests/visual).
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
@@ -16,12 +15,12 @@ describe("D-PROD-727 — o painel da tela", () => {
     expect(ler("src/Layout.jsx")).toContain('`${telaMapa ? "" : "mk-painel "}');
   });
 
-  it("dentro do painel o cartão tem fio e não sombra", () => {
-    for (const token of ["--ds-v10-s-card", "--ds-v10-s-tabela-card", "--mk-cartao-sombra", "--mk-cartao-fio"]) {
-      expect(PAINEL, token).toContain(`${token}: var(--mk-painel-fio)`);
-    }
-    expect(PAINEL).toContain("--mk-painel-fio: 0 0 0 1px var(--ds-borda)");
+  it("o painel é cinza e não mexe no desenho das peças", () => {
+    expect(ler("src/styles/mk-menu-lateral.css")).toMatch(/\.mk-painel \{[^}]*background: var\(--ds-painel\)/);
+    expect(ler("src/styles/ds-tokens.css").match(/--ds-painel:#/g)).toHaveLength(2); // claro e escuro
     expect(PAINEL).not.toMatch(/!important|#[0-9a-f]{6}\b/i);
+    // Botões, filtros, tabela, rodapé e cartões ficam como o proprietário aprovou.
+    expect(PAINEL).not.toMatch(/tb-btn|b1-fr|mg-grid|mg-summary|b1-tabela-barra|b1-card|--ds-v10|--mk-btn|--mk-cartao/);
   });
 
   it("lista e telas simples mostram o mesmo título", () => {

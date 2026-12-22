@@ -1,6 +1,6 @@
 /* D-PROD-504 — tela Início: uma faixa de números e os cartões com gráficos, sem ícones (ficam só na barra de abas).
-   Celular: cartões brancos sobre o fundo cinza. Tablet e computador: tudo dentro do painel branco da casca
-   (.mk-painel), separado por linhas finas, sem sombra. */
+   Celular: cartões brancos sobre o fundo cinza. Tablet e computador: cartões brancos dentro do painel cinza da
+   casca (.mk-painel), com linhas finas, sem sombra. */
 .mk-inicio {
   --mk-inicio-descanso: #8CC2F8;
   --mk-inicio-medio: var(--ds-acento);
@@ -22,7 +22,7 @@
   --mk-inicio-tinta: #94A3B8;
 }
 @media (min-width: 768px) {
-  .mk-inicio { background: var(--ds-superficie); }
+  .mk-inicio { background: var(--ds-painel); }
 }
 .mk-inicio__pagina {
   display: flex;
