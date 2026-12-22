@@ -265,6 +265,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
           value={totalMostrado}
           onChange={(v) => digitar("valor_total", v)}
           readOnly={readOnly}
+          error={erroDe(`${base}.valor_total`)}
           testId={`item-${indice}-subtotal`}
         />
         {totalDiferente ? (

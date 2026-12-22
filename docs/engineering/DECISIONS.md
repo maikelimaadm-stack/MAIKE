@@ -16326,4 +16326,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `menusDoSistemaNoIpadD722` (novo), `menuLateralContaD564`, `menuDaContaD649`, `menuNavFreeze`.
 
+## D-PROD-723 — Correções do visual: total inválido na compra e o segundo menu do iPad
+
+**Data:** 2026-12-22 · **Tipo:** correção, sem migração · **Base:** D-PROD-721, D-PROD-722, D-PROD-571
+
+- **Contexto:** a revisão das PRs 770 e 772 achou duas falhas. (1) No item da compra (Estoque e Financeiro), apagar o valor total ou digitar um total inválido guardava o valor unitário de antes, e a tela salvava um valor diferente do que mostrava. (2) No app do iPad, Tema e Trocar empresa pedem um segundo menu enquanto o primeiro ainda fecha; o aparelho recusava e a página abria o menu dela.
+- **Decisão:** (1) sem um total que valha, o unitário fica vazio e o lançamento não salva: o total inválido é apontado no próprio campo e o total apagado pede o unitário; (2) `abrirMenu` espera o pop-up anterior acabar de fechar (até 4 tentativas de 150 ms), como `abrirLista` já fazia, e confere a desistência da página a cada tentativa.
+- **R14/R15/R16:** a correção do total vale no site, no Android e no iPhone. A do menu é código do app do iPhone e do iPad: chega com o próximo build.
+- **Conferência:** o código do iPhone é compilado na PR; falta ver no iPad de verdade.
+- **Reversão:** reverter o commit.
+- **Testes:** `valoresNaTelaD721` e `menusDoSistemaNoIpadD722`.
+
 <!-- Próxima decisão: D-PROD-657 -->
