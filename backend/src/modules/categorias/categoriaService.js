@@ -22,6 +22,7 @@ import {
   propagarNomePaiParaFilhas,
 } from './categoriaRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const ENTIDADE_SEQUENCIA = 'Categoria';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -233,6 +234,7 @@ export const excluir = async (contexto, id) => {
     const filhas = await contarFilhas(tx, auth.clienteId, id);
     if (filhas > 0) throw categoriaDeleteBlocked();
 
+    await guardarNaLixeira(contexto, tx, { entidade: 'Categoria', id });
     await excluirCategoriaPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

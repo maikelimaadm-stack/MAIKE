@@ -21,6 +21,7 @@ import {
   mascararCpf,
 } from './fornecedorDominio.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export { mascararCpf };
 
@@ -208,6 +209,7 @@ export const excluir = async (contexto, id) => {
         details: { lotes, notas, movimentacoes, operacoes_financeiras: operacoesFinanceiras, titulos, bens, processos },
       });
     }
+    await guardarNaLixeira(contexto, tx, { entidade: 'Fornecedor', id });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

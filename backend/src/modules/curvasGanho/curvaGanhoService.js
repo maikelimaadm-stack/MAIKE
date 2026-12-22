@@ -36,6 +36,7 @@ import {
   contarCategoriasDaCurva,
 } from './curvaGanhoRepository.js';
 import { GMD_MINIMO, GMD_MAXIMO, MESES, CAMPOS_GMD } from './curvaGanhoCampos.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 const ENTIDADE = 'CadCurvaGanho';
 export { GMD_MINIMO, GMD_MAXIMO, MESES, CAMPOS_GMD };
@@ -258,6 +259,7 @@ export const excluir = async (contexto, id, consulta) => {
     const categorias = await contarCategoriasDaCurva(tx, auth.clienteId, empresaId, id);
     if (categorias > 0) throw curvaGanhoEmUso(categorias);
 
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirCurvaPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

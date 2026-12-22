@@ -21,6 +21,7 @@ import {
 } from '../bebedouros/bebedouroRepository.js';
 import { erroBebedouroComHistorico, comoPublico as comoBebedouroPublico } from '../bebedouros/bebedouroService.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoReferencia';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -213,8 +214,20 @@ export const excluir = async (contexto, id) => {
       else if (bebedouro.ativo === false) destino.push({ bebedouro, acao: 'desligar' });
       else throw erroBebedouroComHistorico(bebedouro.id, motivos);
     }
+    // Os que ficam saem do ponto antes; o que ainda está ligado a ele na hora da cópia é o que vai junto para a lixeira.
+    destino.sort((a, b) => Number(a.acao === 'excluir') - Number(b.acao === 'excluir'));
+    const desligados = destino.filter((d) => d.acao === 'desligar').map((d) => d.bebedouro.id);
+    let guardado = false;
+    const guardar = async () => {
+      if (guardado) return;
+      guardado = true;
+      await guardarNaLixeira(contexto, tx, {
+        entidade: 'PontoReferencia', id, ligacoes: desligados.length ? [{ tabela: 'Bebedouro', ids: desligados, de: { ponto_referencia_id: null }, para: { ponto_referencia_id: id } }] : [],
+      });
+    };
     for (const { bebedouro, acao } of destino) {
       if (acao === 'excluir') {
+        await guardar();
         await excluirBebedouroPorId(tx, auth.clienteId, bebedouro.id);
         await registrarEvento(
           contexto,
@@ -237,6 +250,7 @@ export const excluir = async (contexto, id) => {
       }
     }
 
+    await guardar();
     await excluirPontoPorId(tx, auth.clienteId, id);
     const publico = comoPontoPublico(anterior);
     await registrarEvento(

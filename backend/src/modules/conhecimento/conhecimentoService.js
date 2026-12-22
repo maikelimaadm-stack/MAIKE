@@ -26,6 +26,7 @@ import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const TIPOS = Object.freeze(['pop', 'nota', 'manual']);
 /** D-PROD-627 (P4): situação do documento. Só o publicado e dentro da validade aparece para quem lê e para o chat. */
@@ -284,6 +285,7 @@ export const excluirDocumento = async (contexto, id) => {
   return prisma.$transaction(async (tx) => {
     const atual = await tx.documentoConhecimento.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
     if (!atual) throw docNaoEncontrado();
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await tx.documentoConhecimento.delete({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
     await registrarEvento(contexto, { acao: 'conhecimento.excluir', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: resumo(atual) }, tx);
     return { id, excluido: true };

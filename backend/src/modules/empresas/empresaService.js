@@ -21,6 +21,7 @@ import { erroNomeConflitoEmpresa, lancarSeP2002Empresa } from './empresaUniqueVi
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { VISUALIZACAO_REBANHO_PADRAO, normalizarVisualizacaoRebanho } from '../rebanhoLedger/loteOperacionalRegras.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 const CAMPOS_GRAVAVEIS = Object.freeze([
   'apelido',
@@ -419,6 +420,7 @@ export const excluir = async (contexto, id) => {
     }
     // PR174-R5: a empresa nasce ativada no ledger; sem nenhum dependente (nem fato
     // do rebanho), a ativação vazia não é dado — sai junto.
+    await guardarNaLixeira(contexto, tx, { entidade: 'Empresa', id });
     await tx.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: auth.clienteId, empresa_id: id } });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(

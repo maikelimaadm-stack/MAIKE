@@ -42,6 +42,7 @@ import {
   contarAreasDaCultura,
   propagarNomeDaCulturaNasAreas,
 } from './culturaRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const TIPOS_CULTURA = Object.freeze(['PASTAGEM', 'CAPINEIRA', 'LAVOURA', 'SILAGEM']);
 
@@ -533,6 +534,7 @@ export const excluir = async (contexto, id, consulta) => {
     const areas = await contarAreasDaCultura(tx, auth.clienteId, empresaId, id);
     if (areas > 0) throw culturaEmUso(undefined, { details: { field: 'id', reason: 'ligada_a_areas', areas } });
 
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirCulturaPorId(tx, auth.clienteId, id);
     await registrarEvento(contexto, { acao: 'delete', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: comoCulturaPublica(anterior) }, tx);
   });

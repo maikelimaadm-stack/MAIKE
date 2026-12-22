@@ -26,6 +26,7 @@ import {
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { tipoAtividadeAtivoParaTarefa } from '../tiposAtividade/tipoAtividadeService.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -253,6 +254,7 @@ export const excluir = async (contexto, id) => {
       throw grupoAtividadeDeleteBlocked('não é possível excluir tipo com lançamentos de tarefa vinculados');
     }
 
+    await guardarNaLixeira(contexto, tx, { entidade: 'TipoTarefa', id });
     await excluirTipoPorId(tx, auth.clienteId, id);
 
     await registrarEvento(

@@ -17,6 +17,7 @@ import {
 } from './bebedouroRepository.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 const erroNaoEncontrado = () => new AppError('BEBEDOURO_NOT_FOUND', 'Bebedouro não encontrado');
 
@@ -138,6 +139,7 @@ export const excluir = async (contexto, id) => {
     if (!existente) throw erroNaoEncontrado();
     const motivos = await motivosHistoricoBebedouro(tx, auth.clienteId, id);
     if (motivos.length) throw erroBebedouroComHistorico(id, motivos);
+    await guardarNaLixeira(contexto, tx, { entidade: 'Bebedouro', id });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

@@ -267,6 +267,11 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 409,
     meaning: 'a empresa tem registros vinculados (details.vinculos) e não pode ser excluída; nada foi apagado',
   },
+  // D-PROD-730 — lixeira de 30 dias.
+  LIXEIRA_ITEM_NOT_FOUND: { http: 404, meaning: 'o item não existe neste tenant, já venceu ou já foi removido da lixeira' },
+  LIXEIRA_RESTAURE_ANTES: { http: 409, meaning: 'o registro usa outro que também está na lixeira (details.item_id): restaure aquele antes; nada foi gravado' },
+  LIXEIRA_NOME_EM_USO: { http: 409, meaning: 'outro registro já usa o mesmo nome, número ou código; nada foi gravado' },
+  LIXEIRA_SEM_VOLTA: { http: 409, meaning: 'este registro não pode voltar (a mensagem diz o porquê); nada foi gravado' },
   MARCA_NOT_FOUND: { http: 404, meaning: 'id não identifica marca deste tenant' },
   MARCA_NAME_CONFLICT: {
     http: 409,

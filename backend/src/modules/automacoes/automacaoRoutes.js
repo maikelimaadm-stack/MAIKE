@@ -24,6 +24,7 @@ import { rodarTarefas } from '../assistente/assistenteTarefas.js';
 import { encerrarSessoesVencidas } from '../assistente/assistenteRealtime.js';
 import { entregarTodasPendentes } from '../assistente/assistenteCotacoes.js';
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, listarAvisos, rodarAutomacoes } from './automacaoService.js';
+import { removerVencidos } from '../lixeira/lixeiraService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const CAMPOS = {
@@ -114,8 +115,16 @@ export const registrarAutomacaoRoutes = async (app) => {
     } catch (erro) {
       request.log.warn({ err: erro }, 'envios de cotação não rodaram');
     }
+    // D-PROD-730: a remoção definitiva do que venceu na lixeira (só com LIXEIRA_REMOCAO_LIGADA).
+    let lixeira = { ligada: false, removidos: 0 };
+    try {
+      if (Date.now() - inicio < 50_000) lixeira = await removerVencidos({ requestId: request.contexto.requestId });
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'remoção dos vencidos da lixeira não rodou');
+    }
     let base = realtime.encerradas ? { ...automacoes, realtime } : automacoes;
     if (cotacoes.tentados) base = { ...base, cotacoes };
+    if (lixeira.ligada) base = { ...base, lixeira };
     return tarefas.ligadas ? { ...base, tarefas } : base;
   };
   app.get('/automacoes/rodar', rodar);

@@ -14,6 +14,7 @@ import {
   atualizarRegistroPorId,
   excluirRegistroPorId,
 } from './bebedouroSanidadeRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 const ENTIDADE = 'BebedouroSanidade';
 const erroNaoEncontrado = () => new AppError('BEBEDOUROSANIDADE_NOT_FOUND', 'BebedouroSanidade não encontrado');
@@ -91,6 +92,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

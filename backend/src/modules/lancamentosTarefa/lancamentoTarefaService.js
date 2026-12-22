@@ -66,6 +66,7 @@ import {
 import { tempoTrabalhadoDosEventos } from './tempoTrabalhadoTarefa.js';
 import { deOutraFazenda, exigirEmpresaDoCadastro, invalido } from '../gestao/gestaoComum.js';
 import { exigirPontoSuplementacaoDaFazenda } from '../gestao/ligacoesDaFazenda.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export { comoLancamentoPublico, comoHistoricoPublico, tempoTrabalhadoDosEventos };
 
@@ -626,6 +627,7 @@ export const excluir = async (contexto, id) => {
       tx.comentarioTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),
       tx.anexoTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),
     ]);
+    await guardarNaLixeira(contexto, tx, { entidade: 'LancamentoTarefa', id });
     await excluirLancamentoPorId(tx, auth.clienteId, id);
 
     for (const a of anexos) await registrarEvento(contexto, { acao: 'delete', entidade: 'AnexoTarefa', entidadeId: a.id, dadosAnteriores: { id: a.id, tarefa_id: id } }, tx);
@@ -753,6 +755,7 @@ export const excluirHistorico = async (contexto, id) => {
     const anterior = await buscarHistorico(auth.clienteId, id, tx);
     if (!anterior) throw attachmentOwnerInvalid();
 
+    await guardarNaLixeira(contexto, tx, { entidade: 'HistoricoLancamentoTarefa', id });
     await excluirHistoricoPorId(tx, auth.clienteId, id);
 
     await registrarEvento(

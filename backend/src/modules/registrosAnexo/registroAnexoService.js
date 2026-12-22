@@ -6,6 +6,7 @@ import { carregarAutorizacao, acessoTotal, acaoNaoPermitida } from '../../shared
 import { montarRegistroDeAnexo } from '../anexos/attachmentValidation.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { buscar, excluir, inserir, listarPorFiltro } from './registroAnexoRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 const comoPublico = (registro) => ({
   id: registro.id,
@@ -88,6 +89,7 @@ export const excluirPorId = async (contexto, id) => {
     if (existente.entidade !== ENTIDADE_DA_TELA && !acessoTotal(await carregarAutorizacao(contexto, tx))) {
       throw acaoNaoPermitida({ anexo: existente.entidade, exige: ['acesso_total'] });
     }
+    await guardarNaLixeira(contexto, tx, { entidade: existente.entidade === ENTIDADE_DA_TELA ? 'RegistroAnexo' : 'RegistroAnexoGeral', id });
     await excluir(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

@@ -30,6 +30,7 @@ import {
   excluirRegistroPorId,
   buscarLancamentoPosterior,
 } from './bebedouroHistoricoRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 const ENTIDADE = 'BebedouroHistorico';
 const TIPO_OPERACAO_CRIAR = 'bebedouro_historico_criar';
@@ -171,6 +172,7 @@ export const excluir = async (contexto, id) => {
       const posterior = await buscarLancamentoPosterior(tx, auth.clienteId, existente, bebedouroId);
       if (posterior) throw erroSomenteUltimo(bebedouroId);
     }
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await tx.operacaoIdempotente.updateMany({
       where: { cliente_id: auth.clienteId, tipo_operacao: TIPO_OPERACAO_CRIAR, status: 'committed', response_json: { path: ['id'], equals: id } },

@@ -48,6 +48,7 @@ import {
 } from './produtoRepository.js';
 import { listarConversoesPublicas, normalizarConversoes, sincronizarConversoes, unidadeEstoqueEfetiva } from './produtoUnidadesConversao.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const ENTIDADE_SEQUENCIA = 'Produto';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -756,6 +757,7 @@ export const excluir = async (contexto, id) => {
     }
 
     // D-PROD-288: as conversões são do cadastro (o produto sem lançamento não tem histórico delas): saem junto.
+    await guardarNaLixeira(contexto, tx, { entidade: 'Produto', id });
     await tx.produtoUnidadeConversao.deleteMany({ where: { cliente_id: auth.clienteId, produto_id: id } });
     // D-PROD-578: o ponto de reposição por depósito também é do cadastro: sai junto.
     await tx.produtoReposicaoLocal.deleteMany({ where: { cliente_id: auth.clienteId, produto_id: id } });

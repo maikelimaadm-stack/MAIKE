@@ -39,6 +39,7 @@ import {
   atualizarEstacaoPorId,
   excluirEstacaoPorId,
 } from './estacaoRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const TIPOS_ESTACAO = Object.freeze(['AGUAS', 'TRANSICAO', 'SECA']);
 
@@ -317,6 +318,7 @@ export const excluir = async (contexto, id, consulta) => {
     const anterior = await buscarEstacao(auth.clienteId, empresaId, id, tx);
     if (!anterior) throw estacaoNotFound();
 
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirEstacaoPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

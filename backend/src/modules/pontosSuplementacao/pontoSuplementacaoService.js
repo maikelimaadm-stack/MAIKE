@@ -26,6 +26,7 @@ import { inserirLocal } from '../locaisEstoque/localEstoqueRepository.js';
 import { comoLocalPublico, ENTIDADE_SEQUENCIA as ENTIDADE_SEQUENCIA_LOCAL } from '../locaisEstoque/localEstoqueService.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoSuplementacao';
 
@@ -239,6 +240,14 @@ export const elegibilidadeExclusao = async (contexto, id) => {
   return { id, pode_excluir: motivos.length === 0, motivos };
 };
 
+/** O LocalEstoque ativo que a exclusão do depósito inativa (nenhum outro ponto o usa), ou `null`. */
+const localQueSaiComODeposito = async (tx, clienteId, ponto) => {
+  const localId = ponto.local_estoque_id;
+  if (!localId || (await outroPontoUsaLocal(tx, clienteId, localId, ponto.id))) return null;
+  const local = await tx.localEstoque.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: localId } } });
+  return local && local.ativo !== false ? local : null;
+};
+
 /**
  * Exclui o cocho/depósito, numa transação:
  *  - com histórico → 409 `PONTO_SUPLEMENTACAO_COM_HISTORICO`, nada apagado;
@@ -257,24 +266,35 @@ export const excluir = async (contexto, id) => {
     if (motivos.length) throw erroComHistorico(id, motivos);
 
     const ehDeposito = String(existente.categoria_ponto ?? '').toUpperCase() === 'DEPOSITO';
-    if (ehDeposito) {
-      for (const cocho of await listarCochosDoDeposito(tx, auth.clienteId, id)) {
-        const desvinculado = await atualizarRegistroPorId(tx, auth.clienteId, cocho.id, {
-          deposito_origem_id: null,
-          deposito_origem_nome: null,
-        });
-        await registrarEvento(
-          contexto,
-          {
-            acao: 'update',
-            entidade: 'PontoSuplementacao',
-            entidadeId: cocho.id,
-            dadosAnteriores: comoPublico(cocho),
-            dadosNovos: comoPublico(desvinculado),
-          },
-          tx
-        );
-      }
+    const cochos = ehDeposito ? await listarCochosDoDeposito(tx, auth.clienteId, id) : [];
+    const local = ehDeposito ? await localQueSaiComODeposito(tx, auth.clienteId, existente) : null;
+    await guardarNaLixeira(contexto, tx, {
+      entidade: 'PontoSuplementacao',
+      id,
+      ligacoes: [
+        ...cochos.map((c) => ({
+          tabela: /** @type {const} */ ('PontoSuplementacao'), ids: [c.id],
+          de: { deposito_origem_id: null, deposito_origem_nome: null }, para: { deposito_origem_id: id, deposito_origem_nome: c.deposito_origem_nome ?? null },
+        })),
+        ...(local ? [{ tabela: /** @type {const} */ ('LocalEstoque'), ids: [local.id], de: { ativo: false }, para: { ativo: true } }] : []),
+      ],
+    });
+    for (const cocho of cochos) {
+      const desvinculado = await atualizarRegistroPorId(tx, auth.clienteId, cocho.id, {
+        deposito_origem_id: null,
+        deposito_origem_nome: null,
+      });
+      await registrarEvento(
+        contexto,
+        {
+          acao: 'update',
+          entidade: 'PontoSuplementacao',
+          entidadeId: cocho.id,
+          dadosAnteriores: comoPublico(cocho),
+          dadosNovos: comoPublico(desvinculado),
+        },
+        tx
+      );
     }
 
     await excluirRegistroPorId(tx, auth.clienteId, id);
@@ -287,28 +307,19 @@ export const excluir = async (contexto, id) => {
     // D-PROD-137: DELETE de local de estoque é só da tela Locais. Aqui o local do
     // depósito (se nenhum outro ponto o usa) é só INATIVADO, na mesma transação;
     // quem tiver Locais "excluir" pode removê-lo depois.
-    const localId = ehDeposito ? existente.local_estoque_id : null;
-    if (localId && !(await outroPontoUsaLocal(tx, auth.clienteId, localId, id))) {
-      const local = await tx.localEstoque.findUnique({
-        where: { cliente_id_id: { cliente_id: auth.clienteId, id: localId } },
-      });
-      if (local && local.ativo !== false) {
-        await tx.localEstoque.update({
-          where: { cliente_id_id: { cliente_id: auth.clienteId, id: localId } },
-          data: { ativo: false },
-        });
-        await registrarEvento(
-          contexto,
-          {
-            acao: 'update',
-            entidade: 'LocalEstoque',
-            entidadeId: localId,
-            dadosAnteriores: { id: localId, nome: local.nome, ativo: true },
-            dadosNovos: { id: localId, nome: local.nome, ativo: false },
-          },
-          tx
-        );
-      }
+    if (local) {
+      await tx.localEstoque.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: local.id } }, data: { ativo: false } });
+      await registrarEvento(
+        contexto,
+        {
+          acao: 'update',
+          entidade: 'LocalEstoque',
+          entidadeId: local.id,
+          dadosAnteriores: { id: local.id, nome: local.nome, ativo: true },
+          dadosNovos: { id: local.id, nome: local.nome, ativo: false },
+        },
+        tx
+      );
     }
   });
 };

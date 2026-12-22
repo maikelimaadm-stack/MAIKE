@@ -52,6 +52,7 @@ import {
   nomeDuplicado, nomeIgual, paginacaoOpcoes, paginarPorNome, termoDeBusca, travarCatalogo,
 } from './patrimonioComum.js';
 import { NATUREZAS } from './patrimonioDominio.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraService.js';
 
 export const ENTIDADE = 'TipoPatrimonial';
 
@@ -356,6 +357,7 @@ export const excluir = async (contexto, id, query = {}) => {
     const bens = await tx.bemPatrimonial.count({ where: { cliente_id: cli, tipo_id: id } });
     if (bens > 0) throw tipoEmUso(bens);
     try {
+      await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
       await tx.tipoPatrimonial.delete({ where: { cliente_id_id: { cliente_id: cli, id } } });
     } catch (erro) {
       if (ehViolacaoDeFk(erro)) throw tipoEmUso(null);
