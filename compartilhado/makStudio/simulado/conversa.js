@@ -1,0 +1,143 @@
+/**
+ * Conversa SIMULADA do MAK Studio (D-PROD-742) — o caminho inteiro de criar por conversa, sem IA e sem chamada paga:
+ * a pessoa pede, vê a proposta com a prévia de dados fictícios, ajusta por conversa, desfaz, compara e, quando quiser, manda
+ * guardar o RASCUNHO. Publicar não existe aqui: é outro passo, só da pessoa.
+ *
+ * A conversa é um valor: cada fala devolve a mesa nova e a resposta, e a antiga continua valendo. Não lê nem grava nada; o
+ * que ela propõe passa pelas mesmas alterações, conferência e comparação da tela e do MAK IA.
+ */
+
+import { CATALOGO_VAZIO } from '../catalogo.js';
+import { CONSTRUTOR_DO_APLICATIVO, CONSTRUTOR_DO_MODULO } from '../construtor.js';
+import { modulosDasPecas, pecasDoModelo, permissoesQuePede } from '../modelos.js';
+import { achatar } from './palavras.js';
+import { camposNovos, lerCriacao, lerFrase, lerResposta, partirFrases } from './interprete.js';
+
+/** @typedef {import('../modelos.js').Peca} Peca @typedef {import('../modelos.js').Modelo} Modelo @typedef {import('./interprete.js').Espera} Espera */
+/** @typedef {{ pecas: Peca[], publicados: Record<string, string[]>, gravadas: Record<string, any>, ultimo: string|null, espera: Espera|null, antes: Mesa|null, modelo: string|null }} Mesa */
+/** @typedef {{ simulado: true, entendi: string[], perguntas: string[], nao_da: string[], modelo: string|null, proposta: ReturnType<typeof verProposta>|null }} Resposta */
+
+const AVISO = 'Conversa simulada: frases reconhecidas por regras escritas, sem inteligência artificial.';
+const construtorDe = (/** @type {any} */ doc) => (doc.tipo === 'aplicativo' ? CONSTRUTOR_DO_APLICATIVO : CONSTRUTOR_DO_MODULO);
+/** @param {Partial<Mesa>} [o] @returns {Mesa} */
+const mesaNova = (o = {}) => ({ pecas: [], publicados: {}, gravadas: {}, ultimo: null, espera: null, antes: null, modelo: null, ...o });
+
+/**
+ * @param {Mesa} mesa
+ * @param {{ catalogo: import('../catalogo.js').CatalogoDoHospedeiro, modulos: ReadonlyMap<string, { nome: string, publicado: boolean }>, hoje: string }} o
+ */
+const verProposta = (mesa, { catalogo, modulos, hoje }) => {
+  const todos = new Map([...modulos, ...modulosDasPecas(mesa.pecas)]);
+  return {
+    pecas: mesa.pecas.map((p) => {
+      const c = construtorDe(p.documento);
+      const { problemas } = c.conferir(p.documento, { catalogo, modulos: todos, ...(p.id ? { proprioId: p.id } : {}) });
+      return {
+        chave: p.chave, tipo: String(p.documento.tipo), nova: p.id === undefined, documento: p.documento, resumo: c.resumir(p.documento),
+        previa: problemas.some((x) => x.caminho.startsWith('campos')) ? [] : c.simular(p.documento, { hoje }),
+        mudancas: p.id === undefined ? [] : c.comparar(mesa.gravadas[p.chave], p.documento).map(({ nivel, mensagem }) => ({ nivel, mensagem })),
+        // O módulo do mesmo pedido é publicado antes do aplicativo: não é problema da proposta.
+        falta_para_publicar: problemas.filter((x) => x.codigo !== 'modulo_nao_publicado').map(({ mensagem, caminho }) => ({ mensagem, caminho })),
+      };
+    }),
+    permissoes: [...new Map(mesa.pecas.flatMap((p) => permissoesQuePede(p.documento, catalogo)).map((x) => [x.nome, x])).values()].map((x) => x.nome),
+    efeitos_simulados: mesa.pecas.flatMap((p) => (p.documento.integracoes ?? []).filter((/** @type {any} */ x) => x.ativa !== false).map((/** @type {any} */ x) => String(catalogo.integracoes[x.tipo]?.nome ?? x.tipo))),
+  };
+};
+
+/**
+ * @param {{ hoje: string, modelos?: readonly Modelo[], catalogo?: import('../catalogo.js').CatalogoDoHospedeiro, podeAbrir?: (tela: string|null) => boolean, modulos?: ReadonlyMap<string, { nome: string, publicado: boolean }> }} o
+ *   `podeAbrir`: a permissão de tela da pessoa; sem ela, a conversa não oferece cadastro nenhum
+ */
+export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_VAZIO, podeAbrir = () => false, modulos = new Map() }) => {
+  const vocabulario = CONSTRUTOR_DO_MODULO.vocabulario({ catalogo, modulos, podeAbrir });
+  const daMesa = (/** @type {Mesa} */ mesa) => {
+    const def = mesa.pecas.find((p) => p.documento.tipo === 'modulo')?.documento ?? null;
+    return def && { def, app: mesa.pecas.find((p) => p.documento.tipo === 'aplicativo')?.documento ?? null, ultimo: mesa.ultimo, vocabulario };
+  };
+  /** Modelo cujas palavras aparecem no pedido. @param {string} frase */
+  const modeloDito = (frase) => { const ditas = new Set(achatar(frase).split(/[^a-z0-9]+/)); return modelos.find((m) => m.palavras.some((p) => ditas.has(p))) ?? null; };
+
+  /** Aplica os passos, um a um: o que não passa na conferência não entra e é dito. @param {Mesa} mesa @param {import('./interprete.js').Lido} lido @param {Resposta} r @returns {Mesa} */
+  const aplicar = (mesa, lido, r) => {
+    let nova = mesa;
+    r.perguntas.push(...lido.perguntas);
+    r.nao_da.push(...lido.naoDa);
+    for (const passo of lido.passos) {
+      const i = nova.pecas.findIndex((p) => p.documento.tipo === passo.para);
+      const p = nova.pecas[i];
+      const c = construtorDe(p.documento);
+      const feito = c.aplicar(p.documento, passo.alteracoes, { publicados: nova.publicados[p.chave] ?? [] });
+      const problemas = feito.ok === true ? c.conferir(feito.definicao, { catalogo, modulos }).problemas.filter((x) => x.impede === 'rascunho') : feito.problemas;
+      if (feito.ok !== true || problemas.length) { r.nao_da.push(`${passo.entendi}: não deu, ${problemas[0].mensagem}.`); continue; }
+      const alteracoes = p.id === undefined ? p.alteracoes : [...(p.alteracoes ?? []), ...passo.alteracoes];
+      nova = { ...nova, pecas: nova.pecas.map((x, n) => (n === i ? { ...x, documento: feito.definicao, ...(alteracoes ? { alteracoes } : {}) } : x)) };
+      r.entendi.push(passo.entendi);
+    }
+    return { ...nova, ultimo: lido.ultimo ?? nova.ultimo, espera: lido.espera ?? null };
+  };
+
+  /** @param {NonNullable<ReturnType<typeof lerCriacao>>} pedido @param {string} frase @param {Resposta} r @returns {Mesa} */
+  const comecar = (pedido, frase, r) => {
+    // Pediu os próprios campos: vale o que ela pediu, não o modelo.
+    const modelo = pedido.campos.length ? null : modeloDito(frase);
+    if (modelo) {
+      r.modelo = modelo.id;
+      r.entendi.push(`Usar o modelo pronto "${modelo.nome}": ${modelo.descricao}`);
+      const pecas = pecasDoModelo(modelo);
+      const mesa = mesaNova({ pecas, modelo: modelo.id });
+      const lida = daMesa(mesa);
+      return pedido.offline && lida ? aplicar(mesa, lerFrase(lida, 'funcione sem internet'), r) : mesa;
+    }
+    const nome = pedido.nome || 'Módulo novo';
+    r.entendi.push(`Criar o ${pedido.aplicativo ? 'aplicativo' : 'módulo'} "${nome}"`);
+    const app = { ...CONSTRUTOR_DO_APLICATIVO.vazia(nome), itens: [{ id: 'a_principal', modulo: 'modelo:principal', rotulo: nome }], tela_inicial: 'a_principal', acoes_rapidas: [{ id: 'q_novo', item: 'a_principal', acao: 'novo' }], ...(pedido.offline ? { funcionamento: 'offline' } : {}) };
+    const mesa = mesaNova({ pecas: [{ chave: 'principal', documento: CONSTRUTOR_DO_MODULO.vazia(nome) }, ...(pedido.aplicativo ? [{ chave: 'aplicativo', documento: app }] : [])] });
+    if (!pedido.campos.length) { r.perguntas.push('Que informações cada registro deve ter? Por exemplo: data, responsável, quantidade e foto.'); return { ...mesa, espera: { tipo: 'campos' } }; }
+    return aplicar(mesa, camposNovos(/** @type {any} */ (daMesa(mesa)), pedido.campos), r);
+  };
+
+  /** @param {Mesa} mesa @param {Resposta} r */
+  const responder = (mesa, r) => ({ mesa, resposta: { ...r, proposta: mesa.pecas.length ? verProposta(mesa, { catalogo, modulos, hoje }) : null } });
+  /** @returns {Resposta} */
+  const vazia = () => ({ simulado: true, entendi: [], perguntas: [], nao_da: [], modelo: null, proposta: null });
+
+  return Object.freeze({
+    aviso: AVISO,
+    /** @returns {Mesa} */
+    mesa: () => mesaNova(),
+    /**
+     * Abre para mudar o que já existe. @param {Array<{ chave: string, id: string, versao: number, documento: any, publicados?: string[] }>} gravadas
+     *   `publicados`: os campos de qualquer versão já publicada, que só se aposentam
+     */
+    abrir: (gravadas) => mesaNova({
+      pecas: gravadas.map(({ chave, id, versao, documento }) => ({ chave, id, versao, documento, alteracoes: [] })),
+      publicados: Object.fromEntries(gravadas.map((g) => [g.chave, g.publicados ?? []])), gravadas: Object.fromEntries(gravadas.map((g) => [g.chave, g.documento])),
+    }),
+    /** Uma fala da pessoa. @param {Mesa} mesa @param {string} texto */
+    dizer: (mesa, texto) => {
+      const r = vazia();
+      if (/^\s*(desfa[cç]a|desfazer|volte atr[aá]s|cancele o [uú]ltimo)\b/iu.test(texto)) {
+        if (!mesa.antes) { r.nao_da.push('Não há o que desfazer.'); return responder(mesa, r); }
+        r.entendi.push('Desfazer a última mudança');
+        return responder(mesa.antes, r);
+      }
+      let nova = mesa;
+      const lida = daMesa(mesa);
+      const resposta = lida && lerResposta(lida, mesa.espera, texto);
+      if (resposta) nova = aplicar(mesa, resposta, r);
+      else for (const frase of partirFrases(texto)) {
+        const pedido = lerCriacao(frase);
+        const agora = daMesa(nova);
+        // "Crie uma tela de…" no meio de uma proposta que já existe seria outra coisa: uma por vez.
+        if (pedido && !agora) { nova = comecar(pedido, frase, r); continue; }
+        if (!agora) { r.perguntas.push('O que você quer criar? Por exemplo: "crie um módulo de entrega de ferramentas com data, responsável e foto".'); break; }
+        if (pedido) { r.nao_da.push('Já há uma proposta aberta. Guarde ou descarte esta antes de começar outra.'); continue; }
+        nova = aplicar(nova, lerFrase(agora, frase), r);
+      }
+      return responder(nova.pecas === mesa.pecas ? { ...nova, antes: mesa.antes } : { ...nova, antes: mesa.pecas.length ? mesa : null }, r);
+    },
+    /** O que mandar para o serviço quando a PESSOA apertar Guardar (`guardarPecas`): só rascunho, sem publicar. @param {Mesa} mesa @returns {Peca[]} */
+    paraGuardar: (mesa) => mesa.pecas.filter((p) => p.id === undefined || p.alteracoes?.length),
+  });
+};

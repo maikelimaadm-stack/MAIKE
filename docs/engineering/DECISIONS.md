@@ -16637,6 +16637,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar `MAK_STUDIO_LIGADO_PARA` desliga na hora; as tabelas podem ficar.
 - **Testes:** backend `makStudioRegistros`; smoke `makStudioNoCelular` (peças reais do aplicativo e rotas reais), `makStudioTela` e `makStudioSemInternet`.
 
+## D-PROD-742 — MAK Studio: modelos prontos e criação por conversa, simulada
+
+**Data:** 2026-12-22 · **Tipo:** código compartilhado, sem migração, sem rota e sem tela · **Base:** D-PROD-740, D-PROD-741
+
+- **Contexto:** o proprietário pediu dois aplicativos de demonstração (Saída de madeira e Checklist de máquinas), modelos reaproveitáveis e a criação conversando, sem chamada paga nesta etapa.
+- **Decisão, modelos:** um modelo é só dado, em `compartilhado/makStudio/hospedeiro/modelos/`: um ou mais módulos e o aplicativo que os junta (`modelo:<chave>` vira o id ao criar). Usar um modelo cria rascunhos pelo serviço de sempre (`guardarPecas`), que continua de onde parou se o envio cair. Depois disso não há ligação com o modelo: mudar o modelo não alcança quem já o usou. Só aparece o modelo que passa inteiro na conferência com o catálogo do sistema.
+- **Decisão, conversa:** `compartilhado/makStudio/simulado/` ocupa o lugar da IA com frases reconhecidas por regras escritas. Devolve alterações da lista fechada, passa pela mesma conferência, prévia e comparação, e nunca grava nem publica: quem guarda é a pessoa. O que não sabe, diz. Cadastro que a pessoa não pode abrir não é oferecido. Fica fora do `index.js`, para não ir junto com as telas; quando o MAK IA assumir (passo 7), a pasta sai e o resto fica.
+- **Ajuste no servidor:** a própria pessoa pode se pôr como responsável ou operador mesmo sem a permissão que mostra a lista de usuários.
+- **Alternativa recusada:** guardar os modelos no banco. Pediria migração e cópia por organização para um conteúdo que muda junto com o código.
+- **Reversão:** reverter o commit; nada gravado depende dele.
+- **Testes:** smoke `makStudioConversa` e `makStudioNoCelular` (os dois aplicativos, do pedido à versão nova, com o código real do aplicativo); backend `makStudioRegistros` (os dois modelos no banco).
+
 ## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703

@@ -57,7 +57,11 @@ export const criarServicoDeRegistros = (porta) => {
         if (alvo.startsWith('modulo:')) {
           const r = await a.lerRegistro(id);
           lidos.set(chave, r && r.definicao_id === alvo.slice(7) && r.empresa_id === empresaId && r.ambiente === ambiente && !r.excluido_em && acesso.acoesDoModulo(r.definicao_id).includes('visualizar') ? { id: r.id, rotulo: r.titulo, dados: {} } : null);
-        } else lidos.set(chave, await a.lerCadastro(alvo, id, empresaId, { so_nome: campo.so_nome === true }));
+        } else {
+          // A própria pessoa sempre pode se pôr como responsável, mesmo sem ver a lista de usuários.
+          const euMesmo = alvo === 'usuario' && id === acesso.usuario.id ? { id, rotulo: acesso.usuario.rotulo, dados: {} } : null;
+          lidos.set(chave, (await a.lerCadastro(alvo, id, empresaId, { so_nome: campo.so_nome === true })) ?? euMesmo);
+        }
       }
       return lidos.get(chave);
     };

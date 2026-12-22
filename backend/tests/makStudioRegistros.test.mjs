@@ -7,6 +7,8 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { MODELOS_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/modelos/index.js';
+import { guardarPecas, pecasDoModelo } from '../../compartilhado/makStudio/modelos.js';
 import { checklist, saidaDeMadeira } from '../../tests/apoio/definicoesDeTeste.js';
 import { problemasDaFonte } from '../src/plataforma/catalogoDados/contratoFonte.js';
 import { lerFonte } from '../src/plataforma/catalogoDados/leitorFonte.js';
@@ -401,3 +403,55 @@ describe('o módulo visto pelo resto da plataforma', () => {
     assert.deepEqual([(await fatos({}, semNada.u)).eventos, await fontesDoStudio(prisma(), contexto(semNada.u), A.empresa.id)], [[], []]);
   });
 });
+
+const BENS = linha('pat-bens-patrimoniais', ['visualizar'], { modulo_id: 'patrimonio' });
+const PARCEIROS = linha('ges-parceiros', ['visualizar'], { modulo_id: 'gestao-rural' });
+describe('os modelos prontos, no banco', () => {
+  const usar = async (id) => {
+    const servico = { criar: async (p) => ({ definicao: await criar(A.admin, p), problemas: [] }), alterar: async () => assert.fail('modelo só cria') };
+    const [modulo, aplicativo] = await guardarPecas(servico, { operation_id: op(), empresa_id: A.empresa.id, pecas: pecasDoModelo(MODELOS_DO_MAIKE.find((m) => m.id === id)) });
+    const d = certo(await publicar(A.admin, modulo.definicao)).definicao;
+    const app1 = certo(await publicar(A.admin, aplicativo.definicao)).definicao;
+    assert.equal(app1.rascunho.itens[0].modulo, d.id);
+    return d;
+  };
+  const testador = async (d, telas, extra = {}) => {
+    const p = await A.pessoa([linha(`studio:${d.id}`, ['visualizar', 'novo', 'editar', 'confirmar'], extra), ...telas]);
+    return { ...p, d: certo(await chamar(A.admin, 'PUT', `/studio/definicoes/${d.id}/acesso`, { operation_id: op(), versao: d.versao, empresas: null, testadores: [p.u.id] })).definicao };
+  };
+  const efeitos = async (d, id) => certo(await chamar(A.admin, 'GET', `/studio/registros/${id}?${consulta(A, d)}`)).efeitos;
+
+  test('Checklist: o operador sem acesso aos usuários se registra sozinho; problema vira pedido de manutenção simulado', async () => {
+    const { token, u, d } = await testador(await usar('checklist-de-maquinas'), [BENS]);
+    const itens = d.rascunho.campos.find((c) => c.id === 'c_itens').padrao.map((l, i) => ({ ...l, valores: { ...l.valores, i_ok: i !== 3, ...(i === 3 ? { i_problema: 'careca' } : {}) } }));
+    const envio = { c_maquina: { id: maquina.id, rotulo: 'x' }, c_operador: { id: u.id, rotulo: 'outro nome' }, c_horimetro: '1520.5', c_itens: itens, c_manutencao: 'Trocar o pneu' };
+    const r = await novoDe(d, envio, token);
+    assert.deepEqual([r.valores.c_problemas, r.valores.c_operador, r.valores.c_maquina.rotulo], ['1', { id: u.id, rotulo: u.nome }, 'Caminhão 12']);
+    const outro = await enviar(token, comando(A, d, { acao: 'criar', valores: { ...envio, c_operador: { id: A.usuario.id, rotulo: 'Dono' } } }));
+    recusou(outro, 400, 'registro_invalido');
+    certo(await agir(A, d, r, 'confirmar', {}, token));
+    const [e, ...mais] = await efeitos(d, r.id);
+    assert.deepEqual([e.tipo, e.modo, e.pedido.maquina.id, e.pedido.descricao, mais], ['manutencao.tarefa', 'simulado', maquina.id, 'Trocar o pneu', []]);
+  });
+
+  test('Saída de madeira: o funcionário lança sem ver valores; o financeiro só recebe um pedido simulado', async () => {
+    const d = await usar('saida-de-madeira');
+    const parceiro = await prisma().fornecedor.create({ data: { cliente_id: A.c, empresa_id: A.empresa.id, numero_cadastro: 'P1', tipo_pessoa: 'fisica', nome: 'João Motorista' } });
+    const lancamentos = await prisma().operacaoFinanceira.count();
+    const carga = { c_motorista: { id: parceiro.id, rotulo: '' }, c_veiculo: { id: maquina.id, rotulo: '' }, c_especie: 'o_pinus', c_quantidade: '12.345', c_destino: 'Serraria', c_posicao: { lat: -15.6, lng: -56.1 } };
+    const p = await testador(d, [BENS, PARCEIROS], { grupos: {} });
+    const doFuncionario = await novoDe(p.d, carga, p.token);
+    assert.deepEqual([Object.hasOwn(doFuncionario.valores, 'c_total'), doFuncionario.valores.c_placa, doFuncionario.valores.c_motorista.rotulo], [false, 'ABC1D23', 'João Motorista']);
+    const r = await novoDe(p.d, { ...carga, c_preco: '80' });
+    assert.equal(r.valores.c_total, '987.6');
+    certo(await agir(A, p.d, r, 'confirmar'));
+    assert.deepEqual((await efeitos(p.d, r.id)).map((e) => [e.tipo, e.modo, e.pedido.valor]), [['financeiro.receita', 'simulado', '987.6']]);
+    assert.equal(await prisma().operacaoFinanceira.count(), lancamentos, 'nenhum lançamento de verdade');
+    recusou(await publicar(A.admin, p.d, 'todos'), 400, 'integracao_so_simulada');
+  });
+});
+const novoDe = async (d, v, token = A.admin) => {
+  const r = await enviar(token, comando(A, d, { acao: 'criar', valores: v }));
+  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  return r.corpo.registro;
+};

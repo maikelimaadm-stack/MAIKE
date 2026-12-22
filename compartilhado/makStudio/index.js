@@ -16,3 +16,4 @@ export * from './aparelho.js';
 export * from './uso.js';
 export * from './fonte.js';
 export * from './construtor.js';
+export * from './modelos.js';

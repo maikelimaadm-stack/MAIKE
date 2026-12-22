@@ -91,3 +91,9 @@ export const textoEstavel = (v) => (Array.isArray(v) ? `[${v.map(textoEstavel).j
   : ehObjeto(v) ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${textoEstavel(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
 /** @param {any} a @param {any} b */
 export const iguais = (a, b) => textoEstavel(a) === textoEstavel(b);
+
+/** Trava um documento inteiro: modelo e exemplo se copiam, nunca se mudam. @template T @param {T} v @returns {T} */
+export const congelar = (v) => {
+  if (v !== null && typeof v === 'object') { Object.values(v).forEach(congelar); Object.freeze(v); }
+  return v;
+};

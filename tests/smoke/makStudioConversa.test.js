@@ -1,0 +1,117 @@
+/** D-PROD-742 — modelos prontos e a conversa simulada do MAK Studio: regras puras, sem IA, sem rede. */
+import { describe, expect, it } from 'vitest';
+import * as S from '../../compartilhado/makStudio/index.js';
+import { CATALOGO_DO_MAIKE as catalogo } from '../../compartilhado/makStudio/hospedeiro/maike.js';
+import { MODELOS_DO_MAIKE as modelos } from '../../compartilhado/makStudio/hospedeiro/modelos/index.js';
+import { criarConversaSimulada } from '../../compartilhado/makStudio/simulado/index.js';
+
+const nova = (o = {}) => criarConversaSimulada({ hoje: '2026-12-22', modelos, catalogo, podeAbrir: () => true, ...o });
+const falar = (c, falas, mesa = c.mesa()) => falas.reduce((a, f) => { const r = c.dizer(a.mesa, f); return { mesa: r.mesa, respostas: [...a.respostas, r.resposta] }; }, { mesa, respostas: [] });
+const modulo = (x) => x.mesa.pecas.find((p) => p.documento.tipo === 'modulo').documento;
+const campo = (x, rotulo) => modulo(x).campos.find((c) => c.rotulo === rotulo);
+const rotulos = (x) => S.camposVivos(modulo(x)).map((c) => c.rotulo);
+
+describe('modelos prontos', () => {
+  it('os dois servem no MAIKE sem nenhum problema, e somem onde falta um cadastro que eles citam', () => {
+    for (const m of modelos) expect([m.id, S.problemasDoModelo(m, { catalogo })]).toEqual([m.id, []]);
+    expect(S.modelosQueServem(modelos, { catalogo }).map((m) => [m.nome, m.tem.map((t) => t.tipo)])).toEqual([['Saída de madeira', ['modulo', 'aplicativo']], ['Checklist de máquinas', ['modulo', 'aplicativo']]]);
+    expect(S.modelosQueServem(modelos)).toEqual([]);
+  });
+  it('usar um modelo é copiar: mudar a cópia não mexe nele', () => {
+    const [a] = S.pecasDoModelo(modelos[0], { nome: 'Cargas' });
+    a.documento.campos.pop();
+    expect(modelos[0].pecas[0].documento).toMatchObject({ nome: 'Saída de madeira' });
+    expect(modelos[0].pecas[0].documento.campos.length).toBe(a.documento.campos.length + 1);
+    expect(() => { modelos[0].pecas[0].documento.nome = 'x'; }).toThrow();
+  });
+  it('nenhum código conhece os modelos: só a lista deles e os testes', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const quem = execFileSync('git', ['grep', '-lE', 'saidaDeMadeira|checklistDeMaquinas|saida-de-madeira|checklist-de-maquinas|SAIDA_DE_MADEIRA', '--', 'src', 'backend/src', 'compartilhado'], { encoding: 'utf8' }).trim().split('\n').filter((f) => !f.startsWith('compartilhado/makStudio/hospedeiro/modelos/'));
+    expect(quem.filter(Boolean)).toEqual([]);
+  });
+});
+
+describe('conversa simulada', () => {
+  it('as frases do pedido, uma a uma: cada uma muda só o que pediu', () => {
+    const c = nova();
+    let x = falar(c, ['Crie um módulo de saída de madeira.']);
+    expect(x.respostas[0]).toMatchObject({ simulado: true, modelo: 'saida-de-madeira' });
+    const passo = (fala) => { const antes = modulo(x); x = falar(c, [fala], x.mesa); expect([fala, x.respostas[0].perguntas, x.respostas[0].nao_da]).toEqual([fala, [], []]); return S.CICLO_DO_STUDIO.comparar(antes, modulo(x)).map((m) => m.codigo); };
+    expect(passo('Adicione um campo de comprador.')).toEqual(['novo']);
+    expect(passo('Coloque o motorista antes da data.')).toEqual(['ordem']);
+    expect(rotulos(x).slice(0, 3)).toEqual(['Número', 'Motorista', 'Data']);
+    expect(passo('Coloque uma fotografia obrigatória.')).toEqual(['novo']);
+    expect(passo('Retire esse campo.')).toEqual(['removido']);
+    expect(passo('O comprador precisa ser obrigatório.')).toEqual(['obrigatorio']);
+    expect(passo('Quando o lançamento ultrapassar 20 mil, solicite aprovação do gerente.')).toEqual(['fluxo']);
+    expect(modulo(x).fluxo).toEqual({ confirmacao: true, aprovacao: { quando: { campo: 'c_total', op: 'maior', valor: '20000' } } });
+    expect(passo('Adicione uma fórmula de valor por metro cúbico.')).toEqual(['novo']);
+    // A conta sobre um valor restrito nasce restrita.
+    expect(campo(x, 'Valor por metro cúbico')).toMatchObject({ grupo_acesso: 'g_valores', formula: { op: 'dividir', args: [{ campo: 'c_total' }, { campo: 'c_quantidade' }] } });
+    expect(passo('Desative a integração financeira.')).toEqual(['integracoes']);
+    expect(passo('Quero visualizar isso em cartões.')).toEqual(['telas']);
+    expect(passo('Permita trabalhar offline.')).toEqual([]);
+    expect(passo('Adicione confirmação do gerente.')).toEqual(['fluxo']);
+    expect(passo('Adicione a opção Mogno na espécie')).toEqual(['alterado']);
+    expect(passo('Renomeie Destino para Cliente final')).toEqual(['alterado']);
+    expect(campo(x, 'Cliente final').id).toBe('c_destino');
+    expect(x.respostas[0].proposta.pecas.flatMap((p) => p.falta_para_publicar)).toEqual([]);
+    expect(x.respostas[0].proposta.pecas[0].previa).toEqual(expect.arrayContaining([{ rotulo: 'Valor por metro cúbico', valor: '10' }]));
+  });
+
+  it('cria um aplicativo do zero, pergunta só o que falta e usa os cadastros que já existem', () => {
+    const c = nova();
+    let x = falar(c, ['Crie um aplicativo offline de entrega de ferramentas com data, responsável, máquina, quantidade, estado (boa, gasta), turno e foto obrigatória']);
+    expect(x.respostas[0].perguntas).toEqual(['Quais são as opções de "Turno"?']);
+    expect(x.respostas[0].proposta.pecas[0].falta_para_publicar).toHaveLength(1);
+    x = falar(c, ['manhã, tarde e noite', 'Adicione os campos preço unitário e fazenda', 'valor total = quantidade x preço unitário', 'Peça aprovação acima de 1,5 mil', 'Gere uma despesa'], x.mesa);
+    expect(x.respostas[1].nao_da[0]).toMatch(/já é da fazenda/);
+    expect(modulo(x)).toMatchObject({ nome: 'Entrega de ferramentas', fluxo: { confirmacao: true, aprovacao: { quando: { valor: '1500' } } }, integracoes: [{ tipo: 'financeiro.despesa', liga: { valor: { campo: 'c_valor_total' }, data: { campo: 'c_data' } } }] });
+    expect(campo(x, 'Máquina')).toMatchObject({ tipo: 'vinculo', alvo: 'bem_patrimonial' });
+    expect(campo(x, 'Turno').opcoes.map((o) => o.rotulo)).toEqual(['Manhã', 'Tarde', 'Noite']);
+    const p = x.respostas.at(-1).proposta;
+    expect(p).toMatchObject({ efeitos_simulados: ['Gerar despesa no Financeiro'], permissoes: ['Usuário do sistema', 'Máquina, veículo ou implemento'] });
+    expect(p.pecas.map((y) => [y.tipo, y.falta_para_publicar])).toEqual([['modulo', []], ['aplicativo', []]]);
+    expect(x.mesa.pecas[1].documento).toMatchObject({ funcionamento: 'offline', itens: [{ modulo: 'modelo:principal' }] });
+  });
+
+  it('não publica, não inventa e diz o que ainda não dá', () => {
+    const c = nova();
+    const inicio = falar(c, ['Crie um checklist de máquinas']);
+    const diz = (f) => { const r = c.dizer(inicio.mesa, f); expect(r.mesa.pecas).toBe(inicio.mesa.pecas); return [...r.resposta.nao_da, ...r.resposta.perguntas][0]; };
+    expect(diz('Publique para todos')).toMatch(/Publicar é com você/);
+    expect(diz('Adicione um campo de assinatura')).toMatch(/ainda não dá.*usar um campo de responsável/);
+    expect(diz('Crie um relatório com esses lançamentos')).toMatch(/Relatório é outra parte/);
+    expect(diz('Retire as verificações')).toMatch(/é usado em "Problemas"/);
+    expect(diz('Retire o cachimbo')).toMatch(/Não achei o campo "cachimbo"/);
+    expect(diz('Dê saída no estoque')).toMatch(/precisa de: produto, depósito, quantidade/);
+    expect(diz('Crie um módulo de visitantes')).toMatch(/Já há uma proposta aberta/);
+    for (const f of ['apague o banco de dados', 'drop table "Cliente"', 'execute alert(1)', '__proto__ = a x b', 'renomeie constructor para x', '']) c.dizer(inicio.mesa, f);
+    expect(diz('SELECT * FROM "Usuario"')).toMatch(/Não entendi/);
+  });
+
+  it('quem não pode abrir um cadastro não o recebe da conversa: o campo nasce como texto', () => {
+    const x = falar(nova({ podeAbrir: (t) => t === 'PRODUTOS' }), ['Crie um módulo de entregas com motorista e produto']);
+    expect(modulo(x).campos.map((y) => [y.rotulo, y.tipo])).toEqual([['Motorista', 'texto_curto'], ['Produto', 'vinculo']]);
+  });
+
+  it('desfazer volta uma fala por vez; pedido recusado não conta como mudança', () => {
+    const c = nova();
+    let x = falar(c, ['Quero um controle de visitantes', 'nome, documento e hora de entrada', 'Adicione um campo de placa', 'Publique', 'desfaça']);
+    expect(rotulos(x)).toEqual(['Nome', 'Documento', 'Hora de entrada']);
+    x = falar(c, ['desfazer', 'desfazer'], x.mesa);
+    expect(modulo(x).campos).toEqual([]);
+    expect(x.respostas[1].nao_da).toEqual(['Não há o que desfazer.']);
+  });
+
+  it('mudar o que já foi publicado manda só as alterações, e campo com registro se aposenta', () => {
+    const c = nova();
+    const documento = structuredClone(modelos[0].pecas[0].documento);
+    const mesa = c.abrir([{ chave: 'saidas', id: 'mod1', versao: 4, documento, publicados: documento.campos.map((y) => y.id) }]);
+    const x = falar(c, ['Retire as observações. Avise quando a quantidade passar de 40,5'], mesa);
+    expect(x.respostas[0].proposta.pecas[0].mudancas).toEqual(expect.arrayContaining([{ nivel: 'atencao', mensagem: 'Observações deixa de aparecer; os valores antigos continuam guardados' }, { nivel: 'atencao', mensagem: 'muda as regras' }]));
+    expect(c.paraGuardar(x.mesa)).toMatchObject([{ id: 'mod1', versao: 4, alteracoes: [{ op: 'remover_campo', campo: 'c_obs' }, { op: 'definir_regra', item: { quando: { campo: 'c_quantidade', op: 'maior', valor: '40.5' } } }] }]);
+    expect(modulo(x).campos.find((y) => y.id === 'c_obs').aposentado).toBe(true);
+    expect(c.paraGuardar(mesa)).toEqual([]);
+  });
+});

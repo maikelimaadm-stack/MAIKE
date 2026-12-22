@@ -10,6 +10,9 @@ import { errorHandler } from '../../backend/src/shared/errors/errorHandler.js';
 import { AppError } from '../../backend/src/shared/errors/AppError.js';
 import { registrarRotasDoStudio } from '../../backend/src/plataforma/studio/rotas.js';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
+import { MODELOS_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/modelos/index.js';
+import { guardarPecas, pecasDoModelo } from '../../compartilhado/makStudio/modelos.js';
+import { criarConversaSimulada } from '../../compartilhado/makStudio/simulado/index.js';
 import { criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { checklist, comRecibo, saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
 
@@ -21,6 +24,7 @@ const cadastros = {
     m1: { id: 'm1', rotulo: 'Caminhão 12', ativo: true, dados: { placa: 'ABC1D23' }, listas: { combustiveis: ['p1'] } },
     m2: { id: 'm2', rotulo: 'Trator Ágil', ativo: true, dados: { placa: '' }, listas: { combustiveis: ['p1', 'p2'] } },
   },
+  parceiro: { j1: { id: 'j1', rotulo: 'João Motorista', ativo: true, dados: {}, listas: {} }, s1: { id: 's1', rotulo: 'Serraria Boa', ativo: true, dados: {}, listas: {} } },
   produto: { p1: { id: 'p1', rotulo: 'Diesel S10', ativo: true, dados: {}, listas: {} }, p2: { id: 'p2', rotulo: 'Gasolina', ativo: true, dados: {}, listas: {} } },
 };
 let rede; let cairDepoisDeGravar; let chamadas; let relogio; let conta; let servidor; let defs; let pessoa; let armazem; let app; let fila; let uso; let motor; let quem;
@@ -229,5 +233,131 @@ describe('MAK Studio no celular', () => {
     expect(await uso.lista(m, quem, { filtros: [{ campo: 'c_itens', op: 'igual', valor: 'x' }] })).toMatchObject({ ok: false, codigo: 'filtro_invalido' });
     const servem = async (id) => (await uso.opcoes(m, quem, { campo_id: 'c_combustivel', valores: { c_maquina: { id } } })).itens.map((x) => x.id);
     expect([await servem('m1'), await servem('m2')]).toEqual([['p1'], ['p1', 'p2']]);
+  });
+});
+
+/**
+ * A demonstração pedida: os dois aplicativos, do pedido até o registro velho aberto na versão nova. O que é de verdade
+ * aqui: definição, rotas, cópia, fila, sincronização e versões. Simulado: a conversa (regras escritas) e o efeito nos
+ * outros módulos (o pedido é gravado; nada é lançado).
+ */
+describe('demonstração dos aplicativos', () => {
+  const pelaRede = async (method, url, payload) => {
+    const r = await servidor.inject({ method, url, payload });
+    if (r.statusCode >= 300) throw Object.assign(new Error(r.json().message ?? r.body), { status: r.statusCode });
+    return r.json();
+  };
+  const servico = { criar: (p) => pelaRede('POST', '/studio/definicoes', p), alterar: ({ id, ...p }) => pelaRede('PATCH', `/studio/definicoes/${id}`, p) };
+  const testar = async (d) => (await pelaRede('POST', `/studio/definicoes/${d.id}/publicar`, { operation_id: `publicar-${d.id}-${d.versao}`, versao: d.versao, para: 'teste' })).definicao;
+  const registroNoServidor = (d, id) => pelaRede('GET', `/studio/registros/${id}?modulo_id=${d.id}&empresa_id=e1&ambiente=teste`);
+  const conversar = (falas, mesa) => {
+    const c = criarConversaSimulada({ hoje: '2026-12-22', modelos: MODELOS_DO_MAIKE, catalogo: CATALOGO_DO_MAIKE, podeAbrir: () => true });
+    let m = mesa ? c.abrir(mesa) : c.mesa();
+    let resposta;
+    for (const f of falas) { ({ mesa: m, resposta } = c.dizer(m, f)); expect([f, resposta.perguntas, resposta.nao_da]).toEqual([f, [], []]); }
+    return { pecas: c.paraGuardar(m), resposta };
+  };
+  /** Entra pelo aplicativo, como a pessoa faria. */
+  const entrar = async () => {
+    const tudo = await uso.disponiveis(quem);
+    const aplicativo = tudo.find((x) => x.tipo === 'aplicativo');
+    quem = { ...quem, aplicativo };
+    return tudo.find((x) => x.id === aplicativo.documento.itens[0].modulo);
+  };
+
+  it('App 01, Saída de madeira: nasce da conversa, funciona sem sinal, sobe uma vez, pede aprovação e muda de versão sem perder o antigo', async () => {
+    const { pecas, resposta } = conversar(['Crie um aplicativo offline de saída de madeira', 'Adicione um campo de comprador', 'Coloque o comprador antes do destino']);
+    expect(resposta).toMatchObject({ simulado: true, modelo: null, proposta: { efeitos_simulados: ['Gerar receita no Financeiro'] } });
+    expect(resposta.proposta.pecas.flatMap((p) => p.falta_para_publicar)).toEqual([]);
+    const [modulo, aplicativo] = await guardarPecas(servico, { operation_id: 'app01-guardar', pecas });
+    expect((await pelaRede('GET', '/studio/definicoes')).definicoes.map((x) => x.situacao)).toEqual(['rascunho', 'rascunho']);
+    expect(await uso.disponiveis(quem)).toEqual([]);
+    const v1 = await testar(modulo.definicao);
+    await testar(aplicativo.definicao);
+
+    expect(await uso.preparar(quem)).toEqual({ total: 5, vieram: 5 });
+    rede = false;
+    await abrirApp();
+    let m = await entrar();
+    const [veiculo] = (await uso.opcoes(m, quem, { campo_id: 'c_veiculo' })).itens;
+    const [motorista, comprador] = (await uso.opcoes(m, quem, { campo_id: 'c_motorista' })).itens;
+    const { entrada, copias } = uso.escolher(m, 'c_veiculo', veiculo, {});
+    const foto = uso.novaFoto(new Blob([FOTO], { type: 'image/jpeg' }), 'carga.jpg');
+    const carga01 = { ...entrada, c_motorista: motorista, c_comprador: comprador, c_especie: 'o_teca', c_quantidade: '61.5', c_preco: '250.10', c_destino: 'Serraria', c_posicao: { lat: -15.6, lng: -56.1, precisao_m: 8 }, c_obs: 'estrada molhada' };
+    const criado = await salvar(m, { acao: 'criar', entrada: { ...carga01, c_foto: [foto.valor] }, copias, arquivos: [foto.arquivo] });
+    expect(criado).toMatchObject({ ok: true, estado: 'aguardando' });
+    await abrirApp();
+    m = await entrar();
+    expect((await uso.lista(m, quem)).registros).toMatchObject([{ id: criado.registro_id, numero: null, _estado: 'local', valores: { c_total: '15381.15', c_placa: 'ABC1D23', c_responsavel: { id: 'usr_1' } } }]);
+    rede = true;
+    cairDepoisDeGravar = true;
+    for (let i = 0; i < 3; i += 1) await sincronizar();
+    expect(noBanco()).toHaveLength(1);
+
+    const confirmado = await salvar(m, { acao: 'confirmar', registro: await uso.registro(m, quem, criado.registro_id) });
+    expect(confirmado).toMatchObject({ ok: true, registro: { numero: 1, situacao: 'aguardando_aprovacao' } });
+    expect((await registroNoServidor(v1, criado.registro_id)).efeitos).toEqual([]);
+    await salvar(m, { acao: 'aprovar', registro: await uso.registro(m, quem, criado.registro_id) });
+    expect(await registroNoServidor(v1, criado.registro_id)).toMatchObject({ registro: { situacao: 'confirmado', versao_criacao: 1 }, efeitos: [{ tipo: 'financeiro.receita', modo: 'simulado', estado: 'simulado', pedido: { valor: '15381.15', descricao: 'Venda de madeira' } }] });
+
+    // Versão 2, também pela conversa: o campo que saiu continua no registro antigo; o novo só é cobrado dali em diante.
+    const { pecas: ajuste, resposta: r2 } = conversar(['Adicione um campo de nota fiscal obrigatório', 'Retire as observações'], [{ chave: 'saidas', id: v1.id, versao: v1.versao, documento: v1.rascunho, publicados: v1.rascunho.campos.map((c) => c.id) }]);
+    expect(r2.proposta.pecas[0].mudancas.map((x) => x.nivel)).toEqual(expect.arrayContaining(['atencao']));
+    const [mudado] = await guardarPecas(servico, { operation_id: 'app01-ajustar', pecas: ajuste });
+    const v2 = await testar(mudado.definicao);
+    expect(v2).toMatchObject({ id: v1.id, versao_teste: 2 });
+    m = await entrar();
+    expect(m).toMatchObject({ versao: 2 });
+    expect((await uso.lista(m, quem)).registros).toMatchObject([{ id: criado.registro_id, numero: 1, versao_criacao: 1, valores: { c_destino: 'Serraria', c_obs: 'estrada molhada' } }]);
+    expect(await salvar(m, { acao: 'criar', entrada: { ...carga01, c_obs: undefined } })).toMatchObject({ ok: false, erros: [{ campo: 'c_nota_fiscal', codigo: 'obrigatorio' }] });
+    expect(await salvar(m, { acao: 'criar', entrada: { ...carga01, c_obs: undefined, c_nota_fiscal: '123' } })).toMatchObject({ ok: true, registro: { numero: 2, versao_criacao: 2 } });
+  });
+
+  it('App 02, Checklist de máquinas: sai do modelo, já vem com as verificações, e o problema vira pedido de manutenção; dá para escolher como funciona sem internet', async () => {
+    const [modulo, aplicativo] = await guardarPecas(servico, { operation_id: 'app02-guardar', pecas: pecasDoModelo(MODELOS_DO_MAIKE.find((x) => x.id === 'checklist-de-maquinas')) });
+    const d = await testar(modulo.definicao);
+    const app1 = await testar(aplicativo.definicao);
+    await uso.preparar(quem);
+    rede = false;
+    await abrirApp();
+    let m = await entrar();
+    const itens = m.documento.campos.find((c) => c.id === 'c_itens').padrao;
+    expect(itens).toHaveLength(8);
+    const maquina = { id: 'm2', rotulo: 'Trator Ágil' };
+    const verificado = itens.map((l) => ({ ...l, valores: { ...l.valores, i_ok: l.linha_id !== 'v_oleo' } }));
+    expect(await salvar(m, { acao: 'criar', entrada: { c_maquina: maquina, c_horimetro: '1520.5', c_itens: verificado } })).toMatchObject({ ok: false, erros: [{ campo: 'c_itens', linha: 'v_oleo', item: 'i_problema' }, { campo: 'c_manutencao' }] });
+    verificado[0].valores.i_problema = 'abaixo do mínimo';
+    const { registro_id: id } = await salvar(m, { acao: 'criar', entrada: { c_maquina: maquina, c_horimetro: '1520.5', c_itens: verificado, c_manutencao: 'Completar o óleo e procurar vazamento' } });
+    const certo = await salvar(m, { acao: 'criar', entrada: { c_maquina: { id: 'm1', rotulo: 'Caminhão 12' }, c_horimetro: '88', c_itens: itens.map((l) => ({ ...l, valores: { ...l.valores, i_ok: true } })) } });
+    await abrirApp();
+    m = await entrar();
+    expect((await uso.lista(m, quem)).registros.map((r) => r.valores.c_problemas).sort()).toEqual(['0', '1']);
+    rede = true;
+    await sincronizar();
+    await sincronizar();
+    expect(noBanco()).toHaveLength(2);
+    for (const x of [id, certo.registro_id]) expect(await salvar(m, { acao: 'confirmar', registro: await uso.registro(m, quem, x) })).toMatchObject({ ok: true, registro: { situacao: 'confirmado' } });
+    expect((await registroNoServidor(d, id)).efeitos).toMatchObject([{ tipo: 'manutencao.tarefa', modo: 'simulado', pedido: { maquina: { id: 'm2' }, descricao: 'Completar o óleo e procurar vazamento' } }]);
+    expect((await registroNoServidor(d, certo.registro_id)).efeitos).toEqual([]);
+
+    // A pessoa muda o aplicativo para só com internet: publica, o celular recebe, e sem sinal ele não deixa lançar.
+    const { pecas } = conversar(['Quero que funcione só com internet'], [
+      { chave: 'checklists', id: d.id, versao: d.versao, documento: d.rascunho }, { chave: 'aplicativo', id: app1.id, versao: app1.versao, documento: app1.rascunho },
+    ]);
+    const [mudado] = await guardarPecas(servico, { operation_id: 'app02-online', pecas });
+    await testar(mudado.definicao);
+    m = await entrar();
+    rede = false;
+    expect(await salvar(m, { acao: 'criar', entrada: { c_maquina: maquina, c_horimetro: '1', c_itens: itens } })).toMatchObject({ ok: false, codigo: 'sem_internet' });
+  });
+
+  it('guardar um modelo: se a internet cai entre o módulo e o aplicativo, repetir continua de onde parou', async () => {
+    const pecas = pecasDoModelo(MODELOS_DO_MAIKE[0], { nome: 'Cargas de teca' });
+    let quantas = 0;
+    const caindo = { ...servico, criar: async (p) => { quantas += 1; if (quantas === 2) throw new TypeError('Failed to fetch'); return servico.criar(p); } };
+    await expect(guardarPecas(caindo, { operation_id: 'modelo-caiu', pecas })).rejects.toThrow('Failed to fetch');
+    const feitas = await guardarPecas(servico, { operation_id: 'modelo-caiu', pecas });
+    expect((await pelaRede('GET', '/studio/definicoes')).definicoes.map((x) => [x.tipo, x.nome])).toEqual([['modulo', 'Cargas de teca'], ['aplicativo', 'Cargas de teca']]);
+    expect(feitas[1].definicao.rascunho.itens[0].modulo).toBe(feitas[0].definicao.id);
   });
 });

@@ -48,11 +48,11 @@ const DO_APLICATIVO = [
 
 /** Valor fictício, plausível e sempre igual, para mostrar o módulo funcionando sem dado de ninguém. @param {Record<string, any>} c @param {string} hoje @returns {any} */
 const exemploDoCampo = (c, hoje) => {
-  const casas = c.minimo ?? null;
+  const dez = (c.minimo === undefined || Number(c.minimo) <= 10) && (c.maximo === undefined || Number(c.maximo) >= 10);
   switch (tipoDe(c.tipo)?.base) {
     case 'texto': return c.tipo === 'email' ? 'exemplo@exemplo.com' : c.tipo === 'telefone' ? '65 99999-0000' : c.tipo === 'url' ? 'https://exemplo.com' : c.tipo === 'codigo' ? 'EX-001' : `${c.rotulo} (exemplo)`.slice(0, c.max_caracteres ?? 200);
     case 'texto_longo': return 'Texto de exemplo'.slice(0, c.max_caracteres ?? 200);
-    case 'numero': return casas ?? (c.maximo !== undefined && Number(c.maximo) < 10 ? String(c.maximo) : '10');
+    case 'numero': return dez ? '10' : String(c.minimo !== undefined && Number(c.minimo) > 10 ? c.minimo : c.maximo);
     case 'data': return c.minimo ?? c.maximo ?? hoje;
     case 'hora': return '08:00';
     case 'data_hora': return `${hoje}T12:00:00.000Z`;

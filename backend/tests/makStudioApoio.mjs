@@ -27,7 +27,7 @@ export const cenarioDoStudio = (app) => {
     const pessoa = async (linhas) => {
       const login = `p-${randomUUID().slice(0, 8)}`;
       const u = await prisma().usuario.create({ data: { cliente_id: c, nome: login, login, senha_hash } });
-      const r = await app.inject({ method: 'POST', url: '/permissoes', headers: { authorization: `Bearer ${admin}` }, payload: { user_email: login, user_nome: login, modulos_permitidos: ['mak-studio'], permissoes_telas: linhas } });
+      const r = await app.inject({ method: 'POST', url: '/permissoes', headers: { authorization: `Bearer ${admin}` }, payload: { user_email: login, user_nome: login, modulos_permitidos: [...new Set(['mak-studio', ...linhas.map((l) => l.modulo_id)])], permissoes_telas: linhas } });
       assert.ok(r.statusCode < 300, r.body);
       return { u, token: await entrar(login, t.credenciais.senha) };
     };
