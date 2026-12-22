@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { acaoDaEscolha, montarMenuDaConta, rotuloDaVersao } from "@/lib/conta/menuDaConta";
+import { acaoDaEscolha, menuDaContaNoComputador, montarMenuDaConta, rotuloDaVersao } from "@/lib/conta/menuDaConta";
 
 const base = {
   nome: "Smoke Teste",
@@ -45,9 +45,16 @@ describe("D-PROD-649 descritor do menu da conta", () => {
     expect(ids.some((id) => id.includes("excluir"))).toBe(false);
   });
 
+  it("D-PROD-729: no computador só o que é da pessoa; a empresa se troca no topo", () => {
+    const ids = menuDaContaNoComputador(montarMenuDaConta({ ...base, naoEnviados: 3 })).flatMap((g) => (g.filhos ?? []).map((f) => f.id));
+    expect(ids).toEqual(["minha-conta", "central-de-configuracoes", "ajuda-e-suporte", "sair"]);
+    expect(readFileSync("src/Layout.jsx", "utf8")).toContain("<SeletorDeEmpresa");
+  });
+
   it("cada escolha tem uma ação", () => {
     expect(acaoDaEscolha("minha-conta")).toEqual({ tipo: "minha-conta" });
     expect(acaoDaEscolha("central-de-configuracoes")).toEqual({ tipo: "configuracoes" });
+    expect(acaoDaEscolha("ajuda-e-suporte")).toEqual({ tipo: "configuracoes", valor: "ajuda" });
     expect(acaoDaEscolha("tema:escuro")).toEqual({ tipo: "tema", valor: "escuro" });
     expect(acaoDaEscolha("empresa:e2")).toEqual({ tipo: "empresa", valor: "e2" });
     expect(acaoDaEscolha("legal:termos")).toEqual({ tipo: "pagina", valor: "termos" });
@@ -63,7 +70,7 @@ describe("D-PROD-649 descritor do menu da conta", () => {
   it("celular e computador saem do mesmo descritor (R14)", () => {
     const layout = readFileSync("src/Layout.jsx", "utf8");
     expect(layout).toContain("const itensDaConta = montarMenuDaConta(");
-    expect(layout).toMatch(/<MenuDaContaSuspenso\s+grupos=\{itensDaConta\}/);
+    expect(layout).toMatch(/<MenuDaContaSuspenso\s+grupos=\{menuDaContaNoComputador\(itensDaConta\)\}/);
     expect(layout).toMatch(/itens=\{itensDaConta\}/);
   });
 });
