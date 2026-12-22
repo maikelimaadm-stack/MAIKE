@@ -58,9 +58,13 @@ const normalizarEntrada = (entrada) => {
  * `trocaSenhaPendente` (S04-P2): a senha conferiu, mas é a temporária do
  * primeiro acesso. Quem chama NÃO pode emitir a sessão normal nesse caso.
  *
+ * `aoRecusar` (D-PROD-703): recebe a conta quando ela existe e a senha não conferiu, para a trilha. O erro é o mesmo nos
+ * dois casos e não leva a conta.
+ * @param {{ aoRecusar?: (conta: { clienteId: string, usuarioId: string }) => void }} [opcoes]
+ *
  * @returns {Promise<{clienteId: string, usuarioId: string, login: string, nome: string, clienteSessaoEpoca: number, usuarioSessaoEpoca: number, trocaSenhaPendente: boolean}>}
  */
-export const autenticar = async (entrada) => {
+export const autenticar = async (entrada, opcoes = {}) => {
   const { login, senha } = normalizarEntrada(entrada);
 
   if (!login || !senha) {
@@ -74,6 +78,7 @@ export const autenticar = async (entrada) => {
   const senhaConfere = await bcrypt.compare(senha, hashParaComparar);
 
   if (!usuario || !senhaConfere) {
+    if (usuario) opcoes.aoRecusar?.({ clienteId: usuario.cliente_id, usuarioId: usuario.id });
     throw new AppError('AUTH_INVALID_CREDENTIALS', FALHA_DE_CREDENCIAL);
   }
 
