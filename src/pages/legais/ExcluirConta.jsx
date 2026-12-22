@@ -4,7 +4,8 @@
  *
  * Regras do produto (o que o servidor faz, `backend/src/modules/conta/contaService.js`): qualquer usuário exclui a
  * PRÓPRIA conta (mesmo sem nenhuma permissão no sistema) e os dados pessoais dela são apagados ou anonimizados na
- * hora; excluir a organização inteira é só do DONO da organização: ela fica inativa na hora e ninguém mais entra; os
+ * hora; excluir a organização inteira é só do DONO da organização: ela fica inativa na hora e ninguém mais entra; ele
+ * escolhe se pode voltar atrás em 30 dias (só a conta dele fica, bloqueada — D-PROD-735) ou se exclui sem volta; os
  * dados dela são apagados de vez a pedido do dono pelo suporte, em até 30 dias (D-PROD-567).
  */
 
@@ -63,7 +64,15 @@ const ExcluirConta = ({ autenticado }) => (
     <SecaoLegal id="organizacao" titulo="Quando a organização é excluída">
       <ul className="list-disc space-y-1.5 pl-5">
         <li>Na hora, a organização fica inativa, todos os acessos são encerrados e ninguém mais entra nela.</li>
-        <li>Na hora, os dados pessoais de todas as contas da organização são apagados ou anonimizados.</li>
+        <li>
+          O dono escolhe: <strong>guardar por 30 dias</strong>, e nesse prazo pode restaurar a organização entrando com o
+          seu login e a sua senha, ou <strong>excluir agora, sem volta</strong>.
+        </li>
+        <li>
+          Na hora, os dados pessoais das contas da organização são apagados ou anonimizados. Se a organização ficar
+          guardada, a conta do dono é a única mantida, bloqueada, só para ele poder restaurar; no fim dos 30 dias, os
+          dados pessoais dela também são apagados ou anonimizados. As contas dos outros usuários não voltam.
+        </li>
         <li>
           Para apagar definitivamente os dados da organização (rebanho, mapa, estoque, financeiro e outros), o dono da
           organização pede pelo canal de suporte, <EmailSuporte />. Os dados são apagados em até 30 dias.

@@ -193,7 +193,8 @@ muda. Antes, conferir: `SELECT entidade, count(*) FROM "ItemLixeira" WHERE situa
 ## 6. Ligar a remoção definitiva (só com o sim do proprietário)
 
 Desligada por padrão. Com `LIXEIRA_REMOCAO_LIGADA=true` na Vercel (Production), a rodada das automações passa a esvaziar a cópia dos
-itens vencidos. **Apaga dados de verdade.** Desligar é tirar a variável; o que já foi removido não volta.
+itens vencidos. **Apaga dados de verdade.** Desligar é tirar a variável; o que já foi removido não volta. O item só sai
+uma hora depois do fim do prazo (`FOLGA_DA_REMOCAO_MS`), para não cruzar com uma restauração do último instante.
 
 ## 7. Ensaio local
 

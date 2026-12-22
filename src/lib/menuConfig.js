@@ -1,4 +1,5 @@
 import { t } from "./i18n/estado.js";
+import { TELA_DA_LIXEIRA } from "./permissions.js";
 /**
  * menuConfig.js — SSOT de navegação do produto.
  *
@@ -100,6 +101,8 @@ export const DEFAULT_MENU = [
       { id: "adm-configuracoes", get title() { return t("navigation.mapaEIcones", "Mapa e ícones"); }, url: "ConfiguracoesGerais", get secao() { return t("sync.cadastros", "Cadastros"); } },
       { id: "adm-usuarios", get title() { return t("navigation.usuarios", "Usuários"); }, url: "Usuarios", get secao() { return t("navigation.acesso", "Acesso"); } },
       { id: "adm-permissoes", get title() { return t("navigation.permissoes", "Permissões"); }, url: "Permissoes", get secao() { return t("navigation.acesso", "Acesso"); } },
+      // D-PROD-735 — Lixeira: aparece para quem pode excluir alguma coisa (`TELA_DA_LIXEIRA`, sem permissão própria).
+      { id: TELA_DA_LIXEIRA, get title() { return t("navigation.lixeira", "Lixeira"); }, url: "Lixeira", get secao() { return t("navigation.excluidos", "Excluídos"); } },
     ],
   },
 ];
@@ -133,7 +136,11 @@ const MODULO_PERMISSAO_MAK_IA = Object.freeze({
 });
 
 /** Módulos da tela de Permissões: os do menu e as permissões sem tela (D-PROD-595). */
-export const getPermissionModules = (menuItems = DEFAULT_MENU) => [...getMenuModules(menuItems), MODULO_PERMISSAO_MAK_IA];
+export const getPermissionModules = (menuItems = DEFAULT_MENU) => [
+  // A lixeira segue a permissão de excluir de cada tela: não há o que marcar para ela (D-PROD-735).
+  ...getMenuModules(menuItems).map((modulo) => ({ ...modulo, pages: modulo.pages.filter((tela) => tela.id !== TELA_DA_LIXEIRA) })),
+  MODULO_PERMISSAO_MAK_IA,
+];
 
 /** @param {any[]} [menuItems] */
 export const flattenMenuPages = (menuItems = DEFAULT_MENU) => {
