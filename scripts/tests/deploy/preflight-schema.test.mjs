@@ -221,6 +221,14 @@ const COLUNAS_OK = [
   { table_name: 'PlanoManutencaoBem', column_name: 'base_data' },
   // D-PROD-730: a lixeira, que toda exclusão grava.
   { table_name: 'ItemLixeira', column_name: 'expira_em' },
+  // D-PROD-740: as definições do MAK Studio e as versões publicadas.
+  { table_name: 'Definicao', column_name: 'versao_real' },
+  { table_name: 'DefinicaoVersao', column_name: 'documento' },
+  // D-PROD-741: os registros do MAK Studio, com o índice, os efeitos e as fotos.
+  { table_name: 'RegistroStudio', column_name: 'valores' },
+  { table_name: 'RegistroStudioIndice', column_name: 'campo_id' },
+  { table_name: 'RegistroStudioEfeito', column_name: 'chave' },
+  { table_name: 'RegistroStudioArquivo', column_name: 'tamanho' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

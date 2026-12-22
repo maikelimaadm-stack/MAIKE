@@ -26,6 +26,11 @@ tenant(nome) AS (
     'TarefaAssistente',
     -- D-PROD-730: a lixeira sai junto com as primeiras; referencia só o Cliente, ninguém a referencia.
     'ItemLixeira',
+    -- D-PROD-741: os registros do MAK Studio saem primeiro; índice, efeitos e fotos (filhas) antes do registro, e ele antes
+    -- da Definicao, da Empresa e do Cliente, que ele referencia (RESTRICT).
+    'RegistroStudioIndice','RegistroStudioEfeito','RegistroStudioArquivo','RegistroStudio',
+    -- D-PROD-740: as definições do MAK Studio logo depois; a versão antes da definição, que ela referencia (RESTRICT).
+    'DefinicaoVersao','Definicao',
     -- D-PROD-592: as anotações do assistente e os documentos da base de conhecimento saem primeiro; referenciam só o Cliente
     'MemoriaAssistente','DocumentoConhecimento',
     -- D-PROD-591: as automações e os avisos internos saem primeiro (o aviso antes da automação que ele referencia); referenciam só o Cliente

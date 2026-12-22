@@ -312,6 +312,16 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // D-PROD-730 (lixeira): toda exclusão guarda o item na lixeira na mesma transação; sem a migration `20270108100000_lixeira`,
   // qualquer exclusão responde 500. A migration vai à produção ANTES do merge.
   ['ItemLixeira', 'expira_em'],
+  // D-PROD-740 e D-PROD-741 (MAK Studio): sem as migrations `20270120100000_studio_definicoes` e
+  // `20270120110000_studio_registros`, o código não responde 500 (pergunta pelas tabelas "DefinicaoVersao" e
+  // "RegistroStudioArquivo" com `to_regclass`): as operações do Studio recusam com `STUDIO_SEM_BANCO` e a lista de módulos
+  // criados volta vazia.
+  ['Definicao', 'versao_real'],
+  ['DefinicaoVersao', 'documento'],
+  ['RegistroStudio', 'valores'],
+  ['RegistroStudioIndice', 'campo_id'],
+  ['RegistroStudioEfeito', 'chave'],
+  ['RegistroStudioArquivo', 'tamanho'],
 ]);
 
 /**

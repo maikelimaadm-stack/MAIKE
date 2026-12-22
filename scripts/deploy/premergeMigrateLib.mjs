@@ -420,9 +420,22 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // RLS, 1 unique e 2 índices tenant-first, 3 CHECKs e FK RESTRICT para o Cliente. Nenhuma coluna em tabela antiga,
   // DROP, RENAME, ALTER COLUMN ou DML: nada é apagado nem reescrito.
   '20270108100000_lixeira': '36be6b906e88f2f3a4df86b417035841ed64465b0ad0d896314b96636b9ee7ec',
+  // D-PROD-740: EXPAND (aplicar só pela liberação do proprietário) — as definições do MAK Studio: tabelas novas "Definicao" e
+  // "DefinicaoVersao", com RLS, 2 uniques e 1 índice tenant-first, 4 CHECKs e 3 FKs RESTRICT (para o Cliente e, com o
+  // cliente junto, da versão para a definição). Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270120100000_studio_definicoes': 'be8d55d8c563c5251ce906cd4d1c4a422cb71fed7fdb8722902823e5a98f8deb',
+  // D-PROD-741: EXPAND (aplicar só pela liberação do proprietário) — os registros do MAK Studio: tabelas novas
+  // "RegistroStudio", "RegistroStudioIndice", "RegistroStudioEfeito" e "RegistroStudioArquivo", com RLS, 5 uniques e 9
+  // índices tenant-first (4 parciais), 5 CHECKs, 6 FKs RESTRICT (Cliente, Empresa e Definicao) e 3 CASCADE das filhas para
+  // o registro, sempre com o cliente junto. Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270120110000_studio_registros': '6654172b5e5fbe4483c3b2768462278fdc8c0aeb4a6217a92d7e7f5bff452ca3',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-741 (registros do MAK Studio): RLS/REVOKE das tabelas novas RegistroStudio, RegistroStudioIndice, RegistroStudioEfeito e RegistroStudioArquivo (mesmo corpo, lista nova).
+  '1b059c872627b4d8d26f7507fbcb4fdfd7c581bf76c7b3db735b08c772e17b4a',
+  // D-PROD-740 (definições do MAK Studio): RLS/REVOKE das tabelas novas Definicao e DefinicaoVersao (mesmo corpo, lista nova).
+  '9c042f0930e2d4db146e1f6789c7d2216651d81e75d3cf9ed4517e54a69ceb5e',
   // D-PROD-730 (lixeira): RLS/REVOKE da tabela nova ItemLixeira (mesmo corpo, lista nova).
   'eb4b2b808365b18dd0bd048378fcc3d13bb04530e36bdb1153e235c90b8c66e4',
   // D-PROD-672 (valores da compra na Central): RLS/REVOKE da tabela nova OperacaoFinanceiraDespesa (mesmo corpo, lista nova).
