@@ -26,7 +26,7 @@ jobs:
       - name: Juntar
         run: |
           mkdir -p saida
-          find tests/visual/referencias -path '*camposExtras*' -name '*.png' -exec cp --parents {} saida/ \;
+          find tests/visual/referencias -name 'campos-produtos-*.png' -exec cp --parents {} saida/ \;
           find tests/visual/.resultados -name 'test-failed-*.png' -exec cp --parents {} saida/ \; 2>/dev/null || true
           tail -c 20000 fotos.txt > saida/fotos.txt
       - uses: actions/upload-artifact@v4
