@@ -156,6 +156,18 @@ describe('ligar o número', () => {
     assert.match(texto((await conversar(x.sim.texto('oi')))[0]), /ainda não está ligado/);
     assert.equal(pedidos.length, 1);
   });
+  test('depois de trocar a senha, um código novo liga de novo; o mesmo número passa para outra conta', async () => {
+    const x = await cenario(); await ligar(x);
+    await prisma().usuario.update({ where: { id: x.adm.usuario.id }, data: { sessao_epoca: 3 } });
+    assert.match(texto((await conversar(x.sim.texto('oi')))[0]), /peça outro código/);
+    x.token = (await autenticarNoApp(app, x.adm.credenciais)).corpo.token;
+    await ligar(x);
+    roteiro([final('voltou')]);
+    assert.equal(texto((await conversar(x.sim.texto('oi')))[0]), 'voltou');
+    const y = await cenario();
+    await ligar({ ...y, sim: x.sim });
+    assert.deepEqual((await prisma().vinculoCanal.findMany({ where: { revogado_em: null } })).map((v) => v.usuario_id), [y.adm.usuario.id]);
+  });
   test('o telefone que mudou de dono não abre a conta do dono antigo', async () => {
     const x = await cenario(); await ligar(x);
     const telefone = (await prisma().vinculoCanal.findFirst()).telefone;

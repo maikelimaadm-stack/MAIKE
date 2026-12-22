@@ -84,7 +84,8 @@ export const receberAviso = async (aviso, { requestId = randomUUID(), log } = {}
   for (const m of mensagens) {
     if (m.conta !== config.conta || Date.now() - Date.parse(m.enviada_em) > JANELA_MS) continue;
     const v = await acharVinculo(m.canal, m.conta, m.remetente);
-    if (!v) {
+    // Código novo vale também para número já ligado: é assim que se volta depois de trocar a senha.
+    if (!v || (m.tipo === 'texto' && pareceCodigo(m.texto))) {
       try { await atenderEstranho(m, redeDoCanal(config), requestId); } catch (err) { log?.warn({ err }, 'whatsapp: resposta a número sem vínculo não saiu'); }
       continue;
     }

@@ -112,6 +112,9 @@ export const tentarVincular = async (m, requestId) => {
     if (!conta) return 'recusado';
     // O telefone passou para outra pessoa: o vínculo antigo fica só com o código dela.
     if (telefone) await tx.vinculoCanal.updateMany({ where: { canal: m.canal, conta: m.conta, telefone, usuario_canal: { not: null }, revogado_em: null }, data: { telefone: null } });
+    // O mesmo número já ligado, mesmo que a outra conta: quem está com ele na mão agora escolheu esta.
+    const mesma = [...(usuario_canal ? [{ usuario_canal }] : []), ...(telefone ? [{ telefone, usuario_canal: null }] : [])];
+    await tx.vinculoCanal.updateMany({ where: { canal: m.canal, conta: m.conta, revogado_em: null, OR: mesma }, data: { revogado_em: agora, revogado_por: 'troca' } });
     // Um número por pessoa: o novo tira o antigo.
     await tx.vinculoCanal.updateMany({ where: { cliente_id: c.cliente_id, usuario_id: c.usuario_id, canal: m.canal, conta: m.conta, revogado_em: null }, data: { revogado_em: agora, revogado_por: c.usuario_id } });
     const v = await tx.vinculoCanal.create({ data: { cliente_id: c.cliente_id, usuario_id: c.usuario_id, canal: m.canal, conta: m.conta, usuario_canal, telefone, epoca_cliente: c.epoca_cliente, epoca_usuario: c.epoca_usuario } });
