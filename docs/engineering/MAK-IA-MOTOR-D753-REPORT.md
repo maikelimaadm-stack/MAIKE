@@ -1,6 +1,6 @@
 # Motor do MAK IA: catálogo, documentos, WhatsApp simulado e nota fiscal
 
-**Fatia:** Entregas 1, 2 e 3 do motor · **Branch:** `claude/mak-ia-motor-03`, que contém a `01` e a `02` · **PR:** nenhuma ainda · **Decisões:** D-PROD-753, 754, 755, 756, 757 e 758
+**Fatia:** Entregas 1, 2 e 3 do motor e as telas · **Branches:** `claude/mak-ia-motor-03` (motor, contém a `01` e a `02`) e `claude/mak-ia-motor-04-telas` (telas, em cima da `03`) · **PR:** nenhuma ainda · **Decisões:** D-PROD-753 a 759
 
 Tudo desligado por chave. Nenhuma chamada paga, nenhuma mensagem real, nenhuma migração em produção.
 
@@ -18,6 +18,8 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 | WhatsApp: vínculo, fila, porta, envio, custos, simulador | `backend/src/modules/canais/` |
 | Quem é cada nome do papel; a conta copiada da entrada | `documentos/cadastrosDoDocumento.js`, `assistente/contaDaEntrada.js` |
 | Avisos pelo WhatsApp | `canais/avisosDoCanal.js`, chamado pelo agendador das automações |
+| Clipe da conversa: foto, PDF e planilha (branch `04`) | `src/components/assistente/AnexosDoAssistente.jsx`, `src/hooks/useAnexosDoAssistente.js` |
+| Guia WhatsApp em Minha conta (branch `04`) | `src/components/conta/WhatsappDaConta.jsx`, `src/hooks/useWhatsappDaConta.js` |
 | Banco (EXPAND) | `20270201100000_mak_documentos`, `20270202100000_mak_canais` |
 
 ## Rotas novas
@@ -25,6 +27,7 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 | Rota | Quem |
 |---|---|
 | `POST /assistente/documentos`, `POST /assistente/documentos/ler`, `GET` e `DELETE /assistente/documentos/:id` | a pessoa, no piloto de documentos |
+| `GET /assistente/documentos/estado` | a pessoa: diz se ela pode anexar e os limites |
 | `GET /conta/whatsapp`, `POST /conta/whatsapp/codigo`, `DELETE /conta/whatsapp/:id` | a pessoa, no piloto do WhatsApp; quem administra desliga o de qualquer um do cliente |
 | `PUT /conta/whatsapp/:id/avisos` | a própria pessoa: todos, só críticos ou nenhum |
 | `GET` e `POST /canais/whatsapp/aviso` | a Meta, com assinatura |
@@ -64,8 +67,10 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 - Texto da conversa em português; o motor já aceita outro dicionário.
 - Mensagem de até 1.000 letras, a mesma da conversa do app.
 - Leitura de documento e resposta cabem na função de 60 s; se ela cair, o que foi lido não é pago de novo.
-- Sem telas ainda: o botão de anexar e a guia WhatsApp em Minha conta vêm em PR visual, com fotos antes. Anexar sem internet vem junto, na fila que o app já tem.
-- A conversa do site mostra só os 3 últimos cartões de uma resposta (`AssistenteFlutuante.jsx`), e o servidor prepara até 12. Corrigir com as telas.
+- Telas (branch `04`): só aparecem para quem está no piloto. No iPhone a conversa segue desligada (D-PROD-230), então lá só existe a guia WhatsApp.
+- Arquivo anexado sem internet fica no aparelho, no cofre das fotos de tarefa, e não sobe sozinho: a leitura é paga, então quem manda é a pessoa, quando a internet voltar.
+- As telas foram vistas em navegador de teste com dados inventados. Câmera, seletor e guarda no aparelho não foram testados em iPhone nem Android de verdade.
+- A guia mostra o número para onde mandar o código só com `MAK_IA_WHATSAPP_NUMERO` preenchida.
 - `07-DO-NOT-DO.md` tem uma nota proposta sobre a nota fiscal; vale só com a aprovação do dono no merge.
 
 ## Para ligar, na ordem
