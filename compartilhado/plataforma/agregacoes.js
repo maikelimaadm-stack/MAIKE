@@ -5,7 +5,7 @@
  * "3 linhas sem custo". Nenhuma linha → soma 0 e contagem 0; todas vazias → sem valor.
  */
 import { ErroPlataforma } from './erros.js';
-import { ZERO, comparar, dividir, ehZero, lerDecimal, multiplicar, reduzir, somar } from './decimal.js';
+import { ZERO, arredondar, comparar, dividir, ehZero, lerDecimal, multiplicar, reduzir, somar } from './decimal.js';
 import { ehNumerico } from './campos.js';
 
 export const AGREGACOES = Object.freeze(['soma', 'media', 'media_ponderada', 'contagem', 'contagem_distinta', 'minimo', 'maximo']);
@@ -23,6 +23,10 @@ const chaveDe = (v) => {
   }
   return `${typeof v}:${typeof v === 'string' ? v.toLocaleLowerCase('pt-BR') : v}`;
 };
+
+/** Somar dízimas (custo ÷ quantidade de cada linha) faz o denominador crescer sem fim: passou daqui, fica com 30 casas. */
+const DENOMINADOR_LONGO = 10n ** 40n;
+const enxuto = (/** @type {import('./decimal.js').Fracao} */ x) => (x.d > DENOMINADOR_LONGO ? arredondar(x, 30) : x);
 
 /**
  * Acumulador de uma agregação. `juntar(valor, peso?)` recebe valores JÁ LIDOS (ver `lerValor`); `resultado()` devolve
@@ -47,8 +51,8 @@ export const criarAcumulador = (tipoAgregacao, tipoValor = 'decimal') => {
       if (valor === null || valor === undefined || (tipoAgregacao === 'media_ponderada' && (peso === null || peso === undefined))) { vazios += 1; return; }
       switch (tipoAgregacao) {
         case 'soma':
-        case 'media': total = somar(total, valor); break;
-        case 'media_ponderada': total = somar(total, multiplicar(valor, peso)); pesos = somar(pesos, peso); break;
+        case 'media': total = enxuto(somar(total, enxuto(valor))); break;
+        case 'media_ponderada': total = enxuto(somar(total, enxuto(multiplicar(valor, peso)))); pesos = enxuto(somar(pesos, enxuto(peso))); break;
         case 'contagem_distinta': distintos.add(chaveDe(valor)); break;
         case 'minimo': if (extremo === null || menor(valor, extremo)) extremo = valor; break;
         case 'maximo': if (extremo === null || menor(extremo, valor)) extremo = valor; break;

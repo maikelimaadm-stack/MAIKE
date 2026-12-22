@@ -12,7 +12,7 @@
  *   cadastro — lista de itens cadastrados.
  *
  * De onde vem o valor de um campo (um só):
- *   caminho — coluna do modelo, ou de uma relação para UM registro (`bem.nome`);
+ *   caminho — coluna do modelo, ou de uma relação para UM registro (`bem.nome`); `senao` é a segunda opção, quando vazia;
  *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação);
  *   conta   — fórmula sobre os outros campos da linha.
  * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios).
@@ -39,7 +39,7 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  * @typedef {[string, string]} Exigencia  tela e ação
  * @typedef {{
  *   id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, opcoes?: readonly string[], cadastro?: string,
- *   caminho?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
+ *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
  *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string,
  * }} CampoDaFonte
  * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: import('../../../../compartilhado/plataforma/periodos.js').Periodo|null, recorte: Record<string, string>, limite: number }} PedidoDeLeitura
@@ -119,6 +119,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
     if (calculada) { if (origens.some((k) => k !== 'conta')) erro(`${o}: fonte calculada não cita coluna do banco`); continue; }
     if (origens.length !== 1) { erro(`${o}: declare caminho, busca OU conta`); continue; }
     if (c.caminho) coluna(c, o, f.modelo, c.caminho);
+    if (c.senao) { if (!c.caminho || c.tipo !== 'texto') erro(`${o}: senao só em coluna de texto`); else coluna(c, o, f.modelo, c.senao); }
     if (c.busca) {
       const alvo = modelos.get(c.busca.modelo);
       if (c.busca.caminho.includes('.')) erro(`${o}: busca só em coluna direta`);

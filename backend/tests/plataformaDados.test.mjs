@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { avaliarCondicao, avaliarFormula } from '../../compartilhado/plataforma/index.js';
 import { lerFonte } from '../src/plataforma/catalogoDados/leitorFonte.js';
 import { camposDoMotor } from '../src/plataforma/catalogoDados/catalogoDados.js';
+import { lerConsumoPorMaquina } from '../src/plataforma/porta/consumoTanqueCheio.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { calcularIndicadores } from '../src/plataforma/indicadores/calcularIndicadores.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
@@ -105,9 +106,9 @@ const naFazenda = (fn, x = s, empresa = x.e1.id) => portaMaike.emLeitura({ clien
 const fonte = (id) => portaMaike.oQueExiste().catalogo.get(id);
 
 describe('leitura das fontes', () => {
-  test('as 16 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
+  test('as 18 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
     const { catalogo } = portaMaike.oQueExiste();
-    assert.equal(catalogo.size, 16);
+    assert.equal(catalogo.size, 18);
     const vazias = [];
     for (const f of catalogo.values()) {
       const campos = f.campos.map((c) => c.id);
@@ -130,6 +131,7 @@ describe('leitura das fontes', () => {
       { campo: 'data', op: 'menor_igual', valor: { hoje: true, dias: -7 } }, { campo: 'data', op: 'igual', valor: '2027-06-10' },
       { e: [{ campo: 'tipo', op: 'igual', valor: 'Saída' }, { campo: 'valor', op: 'menor', valor: '200.5' }] },
       { ou: [{ campo: 'quantidade', op: 'maior', valor: '40' }, { campo: 'produto', op: 'contem', valor: 'DIESEL' }] },
+      { campo: 'tipo', op: 'em', valor: ['Entrada', 'Saída'] },
       { nao: { campo: 'data', op: 'maior', valor: '2027-06-05' } }, { campo: 'fornecedor', op: 'diferente', valor: 'x' },
     ];
     for (const condicao of casos) {
@@ -191,7 +193,8 @@ describe('indicadores oficiais', () => {
       assert.deepEqual([i.valor, i.unidade, i.avisos], ['7.55', 'L/h', []]);
     }
     assert.equal((await um('patrimonio.litros_por_hora', { bem_id: s.caminhonete.id })).motivo, 'DIVISAO_POR_ZERO');
-    const estimado = await um('patrimonio.litros_por_hora', { periodo: 'intervalo', de: '2027-06-06', ate: '2027-06-08' });
+    const estimado = await um('patrimonio.litros_por_hora', { periodo: 'intervalo', de: '2027-06-05', ate: '2027-06-08' });
+    // O segundo tanque cheio só vem no dia 10: até o dia 8, 30 L em 5 h (os 20 L do primeiro são de antes da conta).
     assert.deepEqual([estimado.valor, estimado.avisos.map((a) => a.codigo)], ['6.00', ['ESTIMADO']]);
   });
 
@@ -199,6 +202,11 @@ describe('indicadores oficiais', () => {
     // (99 × 450 + 20 × 360,5) ÷ 450 = 115,0222 UA; 80 + 20 + 10 (pasto que o cenário já tem) = 110 ha pastejados; 130 no total.
     const { indicadores } = await valores({ ids: 'rebanho.cabecas,rebanho.ua,pastos.ua_por_hectare,pastos.ua_por_hectare_total' });
     assert.deepEqual(indicadores.map((i) => [i.valor, i.unidade]), [['121', 'cab'], ['115.02', 'UA'], ['1.05', 'UA/ha'], ['0.88', 'UA/ha']]);
+    // Gado em lavoura não está na área de pastagem: sai da conta por hectare, não do rebanho.
+    await prisma().areaPastagem.updateMany({ where: { cliente_id: s.c, empresa_id: s.e1.id, nome: 'Pasto B' }, data: { tipo_cultura: 'Agricultura' } });
+    const semB = await valores({ ids: 'rebanho.ua,pastos.ua_por_hectare' });
+    assert.deepEqual(semB.indicadores.map((i) => i.valor), ['115.02', '1.10']);
+    await prisma().areaPastagem.updateMany({ where: { cliente_id: s.c, empresa_id: s.e1.id, nome: 'Pasto B' }, data: { tipo_cultura: 'Pastagem' } });
     assert.deepEqual(indicadores[1].avisos, [{ codigo: 'VALORES_VAZIOS_IGNORADOS', tabela: 'grupos', quantidade: 1 }]);
   });
 
@@ -207,6 +215,9 @@ describe('indicadores oficiais', () => {
     const p = { periodo: 'intervalo', de: '2027-06-01', ate: '2027-06-10' };
     const { indicadores } = await valores({ ids: 'rebanho.media,rebanho.mortes,rebanho.mortalidade', ...p });
     assert.deepEqual(indicadores.map((i) => i.valor), ['119.5', '1', '0.84']);
+    // Transferência entre pastos e evento cancelado não mexem na média.
+    const porDia = await naFazenda((x) => lerFonte(fonte('rebanho.por_dia'), { ...x, campos: ['data', 'cabecas'], periodo: { de: null, ate: x.hoje } }));
+    assert.deepEqual(porDia.map((l) => [l.data, l.cabecas]), [['2027-01-01', '100'], ['2027-06-01', '20'], ['2027-06-06', '-1'], ['2027-06-11', '2']]);
     const ano = await um('rebanho.mortalidade');
     assert.deepEqual(ano.avisos, [{ codigo: 'PERIODO_COMECA_EM', desde: '2027-01-01' }]);
     assert.deepEqual(ano.periodo, { de: '2026-06-16', ate: '2027-06-15' });
@@ -234,6 +245,15 @@ describe('indicadores oficiais', () => {
     assert.equal((await um('patrimonio.disponibilidade')).valor, '97.5');
     assert.equal((await um('patrimonio.disponibilidade', { bem_id: s.trator.id, horas_por_dia: '10' })).valor, '96.0');
     assert.equal((await um('patrimonio.disponibilidade', { bem_id: s.trator.id, periodo: 'intervalo', de: '2027-06-09', ate: '2027-06-09', horas_por_dia: '1' })).valor, '0.0');
+    // Parada de bem que não é da frota conta nas horas paradas, mas não tira disponibilidade das máquinas.
+    const doGerador = await prisma().manutencaoBem.create({
+      data: {
+        cliente_id: s.c, empresa_id: s.e1.id, bem_id: s.gerador.id, tipo: 'CORRETIVA', descricao: 'motor', data: dia('2027-06-02'), situacao: 'ABERTA', horas_parada: '200', operation_id: randomUUID(), usuario_id: 'u', usuario_nome: 'U',
+      },
+    });
+    const r = await valores({ ids: 'patrimonio.horas_paradas,patrimonio.disponibilidade' });
+    assert.deepEqual(r.indicadores.map((i) => i.valor), ['206.0', '97.5']);
+    await prisma().manutencaoBem.delete({ where: { id: doGerador.id } });
     assert.equal((await valores({ ids: 'patrimonio.disponibilidade', horas_por_dia: '99' }, s.token, 400)).details.motivo, 'parametro_invalido');
   });
 
@@ -252,11 +272,37 @@ describe('indicadores oficiais', () => {
   });
 });
 
+describe('consumo por máquina', () => {
+  /** Janela de um tanque cheio, como o banco devolve. */
+  const cheio = (bem_id, tanque_id, de, ate, litros) => ({
+    id: randomUUID(), bem_id, tanque_id, data_operacional: dia('2027-06-10'), medidor_tipo: 'HORIMETRO', medidor_leitura: ate, unidade: 'L', acumulado_l: litros, acumulado_kg: '0',
+    ant_id: 'a', ant_tipo: 'HORIMETRO', ant_leitura: de, ant_acumulado_l: '0', ant_acumulado_kg: '0',
+  });
+  const lancado = (tanque_id, d, leitura, quantidade) => ({ bem_id: 'm', tanque_id, unidade: 'L', medidor_tipo: 'HORIMETRO', medidor_leitura: leitura, quantidade, data_operacional: dia(d) });
+  const ler = async (cheios, lancados = [], limite = 100) => (await lerConsumoPorMaquina({
+    tx: { $queryRaw: async () => cheios, abastecimentoBem: { findMany: async () => lancados }, bemPatrimonial: { findMany: async () => [] } },
+    clienteId: 'c', empresaId: 'e', periodo: { de: '2027-06-01', ate: '2027-06-30' }, recorte: {}, limite,
+  })).map((l) => [l.metodo, l.tanques, Number(l.quantidade), Number(l.uso)]);
+
+  test('dois tanques de diesel: o gasto soma, as horas contam uma vez; o aditivo fica de fora', async () => {
+    assert.deepEqual(await ler([cheio('m', 't1', '1000', '1010', '100'), cheio('m', 't2', '1000', '1010', '100')]), [['TANQUE_CHEIO', 2, 200, 10]]);
+    assert.deepEqual(await ler([cheio('m', 't1', '1000', '1010', '100'), cheio('m', 't2', '1000', '1005', '50')]), [['TANQUE_CHEIO', 2, 200, 10]], 'os dois gastam 10 L/h');
+    assert.deepEqual(await ler([cheio('m', 't1', '1000', '1010', '100'), cheio('m', 'arla', '1000', '1010', '5')]), [['TANQUE_CHEIO', 1, 100, 10]]);
+  });
+
+  test('estimado: só o que entrou depois da primeira leitura; um abastecimento só, ou medidor parado, não dá conta', async () => {
+    assert.deepEqual(await ler([], [lancado('t', '2027-06-01', '1500', '80'), lancado('t', '2027-06-05', '1540', '100'), lancado('t', '2027-06-05', '1540', '20')]), [['ESTIMADO', 1, 120, 40]]);
+    assert.deepEqual(await ler([], [lancado('t', '2027-06-01', '1500', '80')]), []);
+    assert.deepEqual(await ler([], [lancado('t', '2027-06-01', '1500', '80'), lancado('t', '2027-06-02', '1500', '80')]), []);
+    await assert.rejects(ler([], [lancado('t', '2027-06-01', '1', '1'), lancado('t', '2027-06-02', '2', '1')], 2), (e) => e.codigo === 'CONSULTA_GRANDE_DEMAIS');
+  });
+});
+
 describe('permissão, isolamento e recusas', () => {
   test('cada pessoa vê só as fontes, os campos e os indicadores das telas dela', async () => {
     const ver = async (token) => (await ok(req('GET', '/plataforma/fontes', token))).fontes;
-    assert.equal((await ver(s.token)).length, 16);
-    assert.deepEqual((await ver(s.leitor.token)).map((f) => f.id), ['patrimonio.abastecimentos', 'patrimonio.consumo']);
+    assert.equal((await ver(s.token)).length, 18);
+    assert.deepEqual((await ver(s.leitor.token)).map((f) => f.id), ['patrimonio.abastecimentos', 'patrimonio.consumo', 'patrimonio.consumo_por_maquina']);
     assert.ok(!JSON.stringify(await ver(s.token)).includes('caminho'), 'o caminho no banco não sai');
     const { indicadores } = await valores({ ids: 'patrimonio.litros_por_hora,financeiro.a_pagar,estoque.valor' }, s.leitor.token);
     assert.deepEqual(indicadores.map((i) => [i.situacao, i.valor]), [['OK', '7.55'], ['SEM_PERMISSAO', null], ['SEM_PERMISSAO', null]]);

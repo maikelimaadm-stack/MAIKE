@@ -73,7 +73,9 @@ export const portaMaike = Object.freeze({
         return fn({ tx, empresaId, hoje, moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL' });
       });
     } catch (erro) {
-      if (instrucaoCancelada(erro)) throw portaMaike.recusa('CONSULTA_GRANDE_DEMAIS', 'a consulta demorou demais; use um período menor', 'periodo');
+      // P2028: passou do tempo da leitura inteira. Não é disputa com outra gravação, e repetir igual daria no mesmo.
+      const demorou = instrucaoCancelada(erro) || (erro instanceof AppError && /** @type {any} */ (erro.cause)?.code === 'P2028');
+      if (demorou) throw portaMaike.recusa('CONSULTA_GRANDE_DEMAIS', 'a consulta demorou demais; use um período menor', 'periodo');
       throw erro;
     }
   },

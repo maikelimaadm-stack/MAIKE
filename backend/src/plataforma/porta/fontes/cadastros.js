@@ -1,7 +1,8 @@
 /** Fontes dos cadastros e do patrimônio. Documento, telefone, e-mail e endereço de pessoas não entram. */
-import { lerConsumo } from '../consumoTanqueCheio.js';
+import { lerConsumo, lerConsumoPorMaquina } from '../consumoTanqueCheio.js';
 import { UNIDADE_DO_ESTOQUE } from './estoque.js';
 
+const NATUREZAS_DE_BEM = Object.freeze(['BENFEITORIA', 'MAQUINA', 'VEICULO', 'IMPLEMENTO', 'EQUIPAMENTO', 'OUTRO']);
 const DE_PATRIMONIO = /** @type {Array<[string, string]>} */ ([['PATRIMONIO_BENS', 'visualizar']]);
 const VER_CUSTO = /** @type {Array<[string, string]>} */ ([['PROCESSOS_AREA', 'ver_custo']]);
 
@@ -45,7 +46,7 @@ export const FONTES_CADASTROS = [
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero' },
       { id: 'frota', nome: 'Frota', tipo: 'texto', caminho: 'codigo_frota' },
       { id: 'nome', nome: 'Bem', tipo: 'texto', caminho: 'nome' },
-      { id: 'natureza', nome: 'Natureza', tipo: 'opcao', opcoes: ['BENFEITORIA', 'MAQUINA', 'VEICULO', 'IMPLEMENTO', 'EQUIPAMENTO', 'OUTRO'], caminho: 'natureza' },
+      { id: 'natureza', nome: 'Natureza', tipo: 'opcao', opcoes: NATUREZAS_DE_BEM, caminho: 'natureza' },
       { id: 'tipo', nome: 'Tipo', tipo: 'texto', caminho: 'tipo.nome' },
       { id: 'marca', nome: 'Marca', tipo: 'texto', caminho: 'marca' },
       { id: 'modelo', nome: 'Modelo', tipo: 'texto', caminho: 'modelo' },
@@ -71,7 +72,7 @@ export const FONTES_CADASTROS = [
       { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade' },
       { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['L', 'KG'], caminho: 'unidade' },
       { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'custo_total' },
-      { id: 'uso', nome: 'Uso do medidor desde o abastecimento anterior', tipo: 'decimal', casas: 4, unidade_de: 'uso_unidade', caminho: 'medidor_delta' },
+      { id: 'uso', nome: 'Uso do medidor desde a leitura anterior', tipo: 'decimal', casas: 4, unidade_de: 'uso_unidade', caminho: 'medidor_delta' },
       { id: 'uso_unidade', nome: 'Unidade do medidor', tipo: 'texto', caminho: 'medidor_unidade' },
       { id: 'medidor', nome: 'Medidor', tipo: 'opcao', opcoes: ['HORIMETRO', 'ODOMETRO', 'CICLOS', 'SEM_MEDIDOR'], caminho: 'medidor_tipo' },
       { id: 'centro_custo', nome: 'Centro de custo', tipo: 'texto', caminho: 'centroCusto.nome' },
@@ -93,6 +94,23 @@ export const FONTES_CADASTROS = [
     ],
   },
   {
+    id: 'patrimonio.consumo_por_maquina', modulo: 'patrimonio', nome: 'Consumo de cada máquina no período', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Quanto cada máquina gastou e rodou no período. As horas contam uma vez só, mesmo com mais de um tanque. Sem dois tanques cheios, a conta é estimada pelas leituras dos abastecimentos.',
+    ler: lerConsumoPorMaquina, exige: [['PATRIMONIO_ABASTECIMENTOS', 'visualizar']],
+    campos: [
+      { id: 'data', nome: 'Último abastecimento da conta', tipo: 'data' },
+      { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial' },
+      { id: 'bem', nome: 'Máquina ou veículo', tipo: 'texto' },
+      { id: 'medida', nome: 'Medida', tipo: 'opcao', opcoes: ['LITROS_POR_HORA', 'KG_POR_HORA', 'KM_POR_LITRO', 'KM_POR_KG'] },
+      { id: 'metodo', nome: 'Como foi calculado', tipo: 'opcao', opcoes: ['TANQUE_CHEIO', 'ESTIMADO'] },
+      { id: 'tanques', nome: 'Tanques na conta', tipo: 'inteiro' },
+      { id: 'quantidade', nome: 'Combustível gasto', tipo: 'decimal', casas: 4, unidade_de: 'unidade' },
+      { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['L', 'KG'] },
+      { id: 'uso', nome: 'Horas ou quilômetros rodados', tipo: 'decimal', casas: 4, unidade_de: 'uso_unidade' },
+      { id: 'uso_unidade', nome: 'Unidade do uso', tipo: 'opcao', opcoes: ['h', 'km'] },
+    ],
+  },
+  {
     id: 'patrimonio.diario', modulo: 'patrimonio', nome: 'Diário das máquinas', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'O que foi lançado no diário das máquinas em serviço: horas, área feita, paradas e manutenções. Registro excluído não entra.',
     modelo: 'DiarioMaquina', exige: [['LANCAR_ATIVIDADE', 'visualizar']], filtro_base: { excluido_em: null },
@@ -101,6 +119,8 @@ export const FONTES_CADASTROS = [
       { id: 'tipo', nome: 'Registro', tipo: 'opcao', opcoes: ['dia', 'deslocamento', 'troca_implemento', 'parada', 'abastecimento', 'manutencao', 'insumos'], caminho: 'tipo' },
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'bem_id' },
       { id: 'bem', nome: 'Máquina', tipo: 'texto', busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'nome' } },
+      { id: 'natureza', nome: 'Natureza do bem', tipo: 'opcao', opcoes: NATUREZAS_DE_BEM, busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'natureza' } },
+      { id: 'bem_ativo', nome: 'Bem ativo', tipo: 'booleano', busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'ativo' } },
       { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
       { id: 'medidor_inicial', nome: 'Medidor no começo', tipo: 'decimal', casas: 4, caminho: 'horimetro_inicial' },
       { id: 'medidor_final', nome: 'Medidor no fim', tipo: 'decimal', casas: 4, caminho: 'horimetro_final' },
@@ -118,6 +138,8 @@ export const FONTES_CADASTROS = [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data' },
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'bem_id' },
       { id: 'bem', nome: 'Máquina ou bem', tipo: 'texto', caminho: 'bem.nome' },
+      { id: 'natureza', nome: 'Natureza do bem', tipo: 'opcao', opcoes: NATUREZAS_DE_BEM, caminho: 'bem.natureza' },
+      { id: 'bem_ativo', nome: 'Bem ativo', tipo: 'booleano', caminho: 'bem.ativo' },
       { id: 'tipo', nome: 'Tipo', tipo: 'opcao', opcoes: ['PREVENTIVA', 'CORRETIVA'], caminho: 'tipo' },
       { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['ABERTA', 'CONCLUIDA'], caminho: 'situacao' },
       { id: 'oficina', nome: 'Oficina', tipo: 'texto', caminho: 'oficina.nome' },

@@ -14,7 +14,7 @@
  */
 import { ErroPlataforma, juntar } from './erros.js';
 import { comparar } from './decimal.js';
-import { acharCampo, ehNumerico, ehVazio, grandezaDoCampo, lerDe, lerValor } from './campos.js';
+import { acharCampo, ehNumerico, ehVazio, grandezaNaConta, lerDe, lerValor } from './campos.js';
 import { mesmaGrandeza } from './grandezas.js';
 import { ehDia, somarDias } from './periodos.js';
 
@@ -70,7 +70,7 @@ export const validarCondicao = (arvore, { campos, expressoes, limites = {} }) =>
     if (!c) { erro('CAMPO_DESCONHECIDO', juntar(caminho, 'campo'), `campo desconhecido: ${no.campo}`); return null; }
     deps.add(no.campo);
     if (c.tipo === 'tabela') { erro('TIPO_INCOMPATIVEL', caminho, 'uma lista de linhas precisa de uma conta (soma, contagem…)'); return null; }
-    return { tipo: c.tipo, grandeza: grandezaDoCampo(c), opcoes: c.opcoes };
+    return { tipo: c.tipo, grandeza: grandezaNaConta(c), opcoes: c.opcoes };
   };
 
   const valorDe = (v, a, caminho) => {

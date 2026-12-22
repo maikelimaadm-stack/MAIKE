@@ -1,4 +1,6 @@
 /** Fontes do rebanho, dos pastos, das tarefas e das atividades. */
+import { lerRebanhoPorDia } from '../rebanhoPorDia.js';
+
 const MAPA = /** @type {Array<[string, string]>} */ ([['MAPA_GERAL', 'visualizar'], ['LOTES', 'visualizar']]);
 const PASTOS = /** @type {Array<[string, string]>} */ ([['MAPA_CADASTRO', 'visualizar'], ['MAPA_GERAL', 'visualizar']]);
 /** 1 UA = 450 kg de peso vivo: a regra única do sistema (`shared/pecuaria/unidadeAnimal.js`). */
@@ -13,6 +15,8 @@ export const FONTES_CAMPO = [
       { id: 'pasto_id', nome: 'Pasto (código interno)', tipo: 'texto', caminho: 'area_id' },
       { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area.nome' },
       { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'area.setor_nome' },
+      { id: 'uso', nome: 'Uso do pasto', tipo: 'texto', caminho: 'area.tipo_cultura' },
+      { id: 'pasto_ativo', nome: 'Pasto ativo', tipo: 'booleano', caminho: 'area.ativo' },
       { id: 'grupo', nome: 'Grupo', tipo: 'texto', caminho: 'nome' },
       { id: 'categoria', nome: 'Categoria', tipo: 'texto', caminho: 'categoria_manejo_nome' },
       { id: 'categoria_oficial', nome: 'Categoria oficial', tipo: 'texto', caminho: 'categoria' },
@@ -43,6 +47,16 @@ export const FONTES_CAMPO = [
       { id: 'categoria', nome: 'Categoria', tipo: 'texto', caminho: 'posicao.categoria_manejo_nome' },
       { id: 'categoria_oficial', nome: 'Categoria oficial', tipo: 'texto', caminho: 'posicao.categoria' },
       { id: 'cabecas', nome: 'Cabeças (+/−)', tipo: 'inteiro', grandeza: 'cabecas', caminho: 'delta' },
+    ],
+  },
+  {
+    id: 'rebanho.por_dia', modulo: 'rebanho', nome: 'Mudança do rebanho por dia', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Quantas cabeças entraram (+) ou saíram (−) da fazenda em cada dia, por categoria. Transferência entre pastos não aparece.',
+    ler: lerRebanhoPorDia, exige: MAPA,
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data' },
+      { id: 'categoria_oficial', nome: 'Categoria oficial', tipo: 'texto' },
+      { id: 'cabecas', nome: 'Cabeças (+/−)', tipo: 'inteiro', grandeza: 'cabecas' },
     ],
   },
   {
@@ -82,10 +96,10 @@ export const FONTES_CAMPO = [
     modelo: 'ApontamentoAtividade', exige: [['LANCAR_ATIVIDADE', 'visualizar']], filtro_base: { excluido_em: null },
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data' },
-      { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'tipo_atividade_nome' },
-      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area_nome' },
+      { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'tipo_atividade_nome', senao: 'etapa.tipo_atividade_nome' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area_nome', senao: 'etapa.processo.area_nome' },
       { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
-      { id: 'centro_custo', nome: 'Centro de custo', tipo: 'texto', caminho: 'centro_custo_nome' },
+      { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto', caminho: 'centro_custo_nome' },
       { id: 'quantidade', nome: 'Quantidade feita', tipo: 'decimal', casas: 4, unidade_de: 'medido_em', caminho: 'quantidade' },
       { id: 'medido_em', nome: 'Medido em', tipo: 'texto', caminho: 'medido_em' },
     ],

@@ -10,6 +10,7 @@
  *   { op: 'dividir', args: [a, b] }                     operação (ver OPERACOES)
  *   { op: 'arredondar', args: [a], casas: 2 }
  *   { op: 'converter', args: [a], para: 'h' }           a mesma medida em outra unidade (minuto → hora)
+ *   { op: 'em_unidade', args: [a], grandeza: 'volume' } quem escreve garante a unidade de um número que a tem noutra coluna
  *   { op: 'se', condicao: <condição>, args: [então, senão] }
  *   { agregar: 'soma', tabela: 'itens', valor: <conta da linha>, peso?: <conta>, onde?: <condição da linha> }
  *   { periodo: 'anterior', de: <conta> }                a mesma conta com os valores do período de comparação
@@ -18,7 +19,8 @@
  *  - conta exata (fração de inteiros); arredonda só em `arredondar` e na escrita do resultado, meio para cima;
  *  - valor vazio não vira zero: a conta inteira fica sem valor, com o motivo `VALOR_AUSENTE` (use `se_vazio` para dizer
  *    outra coisa); divisão por zero fica sem valor, com o motivo `DIVISAO_POR_ZERO`;
- *  - somar, subtrair e comparar grandezas diferentes reprova na validação (`UNIDADE_INCOMPATIVEL`);
+ *  - somar, subtrair e comparar grandezas diferentes reprova na validação (`UNIDADE_INCOMPATIVEL`), e também números que
+ *    têm a unidade em colunas diferentes;
  *  - agregar linhas de unidades diferentes (`unidade_de`: quilo com litro, real com dólar) não dá número: a conta fica sem
  *    valor, com o motivo `UNIDADES_MISTURADAS` ou `MOEDAS_MISTURADAS`;
  *  - limite de tamanho e de profundidade: definição grande demais é recusada antes de qualquer conta.
@@ -27,7 +29,7 @@ import { ErroPlataforma, juntar } from './erros.js';
 import {
   CEM, absoluto, arredondar, comparar, dividir, ehDecimalCanonico, ehZero, escreverDecimal, lerDecimal, multiplicar, negar, somar, subtrair,
 } from './decimal.js';
-import { acharCampo, ehNumerico, grandezaDoCampo, lerDe, lerValor } from './campos.js';
+import { acharCampo, ehNumerico, grandezaDoCampo, grandezaNaConta, lerDe, lerValor } from './campos.js';
 import { combinarGrandezas, converterGrandeza, lerGrandeza, mesmaGrandeza } from './grandezas.js';
 import { compilarCondicao, validarCondicao } from './condicoes.js';
 import { AGREGACOES, criarAcumulador } from './agregacoes.js';
@@ -41,7 +43,7 @@ export const PREFIXO_INDICADOR = 'indicador:';
 /** Operação → quantidade de argumentos [mínimo, máximo]. */
 export const OPERACOES = Object.freeze({
   somar: [2, 20], subtrair: [2, 2], multiplicar: [2, 20], dividir: [2, 2], percentual: [2, 2], variacao_percentual: [2, 2],
-  negativo: [1, 1], absoluto: [1, 1], arredondar: [1, 1], minimo: [2, 20], maximo: [2, 20], se: [2, 2], se_vazio: [2, 2], dias_entre: [2, 2], converter: [1, 1],
+  negativo: [1, 1], absoluto: [1, 1], arredondar: [1, 1], minimo: [2, 20], maximo: [2, 20], se: [2, 2], se_vazio: [2, 2], dias_entre: [2, 2], converter: [1, 1], em_unidade: [1, 1],
 });
 
 const ehObjeto = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -52,6 +54,10 @@ const CASAS_MAXIMAS = 12;
  * @typedef {{ tipo: string, grandeza: import('./grandezas.js').Grandeza|null }} Analise
  * @typedef {{ campos: Campos, parametros?: Campos, indicadores?: Record<string, { grandeza?: any, tipo?: string }>, limites?: Partial<typeof LIMITES_FORMULA> }} ContextoFormula
  */
+
+/** `?unidade` → `?tabela.unidade`. */
+const naTabela = (/** @type {import('./grandezas.js').Grandeza|null} */ g, /** @type {string} */ tabela) => g && Object.fromEntries(Object.entries(g).map(([k, e]) => [k.startsWith('?') ? `?${tabela}.${k.slice(1)}` : k, e]));
+const semMarcas = (/** @type {import('./grandezas.js').Grandeza|null} */ g) => Object.fromEntries(Object.entries(g ?? {}).filter(([k]) => !k.startsWith('?')));
 
 /** Confere uma árvore e devolve tipo, grandeza, dependências e problemas. @param {any} arvore @param {ContextoFormula} contexto */
 const analisar = (arvore, contexto, caminhoBase = '') => {
@@ -109,7 +115,7 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
         if (!c) return erro('CAMPO_DESCONHECIDO', juntar(caminho, 'campo'), `campo desconhecido: ${no.campo}`);
         if (!escopo.tabela) deps.add(no.campo);
         if (c.tipo === 'tabela') return erro('TIPO_INCOMPATIVEL', caminho, 'uma lista de linhas precisa de uma agregação (soma, contagem…)');
-        return { tipo: c.tipo, grandeza: grandezaDoCampo(c) };
+        return { tipo: c.tipo, grandeza: grandezaNaConta(c) };
       }
       case 'parametro': {
         if (!so('parametro')) return null;
@@ -152,7 +158,8 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
           if (!ehNumerico(p.tipo)) return erro('TIPO_INCOMPATIVEL', juntar(caminho, 'peso'), 'o peso deve ser número');
         }
         if (no.agregar === 'contagem' || no.agregar === 'contagem_distinta') return { tipo: 'inteiro', grandeza: {} };
-        const a = /** @type {Analise} */ (v);
+        // Fora da lista, a coluna de unidade passa a ter o nome da lista: quilo de uma não se junta com litro de outra.
+        const a = { ...(/** @type {Analise} */ (v)), grandeza: naTabela(/** @type {Analise} */ (v).grandeza, no.tabela) };
         const ordem = no.agregar === 'minimo' || no.agregar === 'maximo';
         if (!ehNumerico(a.tipo) && !(ordem && (a.tipo === 'data' || a.tipo === 'instante'))) return erro('TIPO_INCOMPATIVEL', juntar(caminho, 'valor'), `"${no.agregar}" não serve para ${a.tipo}`);
         return a;
@@ -163,7 +170,7 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
     // Operações.
     const faixa = typeof no.op === 'string' && Object.hasOwn(OPERACOES, no.op) ? OPERACOES[/** @type {keyof typeof OPERACOES} */ (no.op)] : null;
     if (!faixa) return erro('OPERACAO_DESCONHECIDA', juntar(caminho, 'op'), `operação desconhecida: ${no.op}`);
-    if (!so('op', 'args', ...(no.op === 'arredondar' ? ['casas'] : []), ...(no.op === 'converter' ? ['para'] : []), ...(no.op === 'se' ? ['condicao'] : []))) return null;
+    if (!so('op', 'args', ...(no.op === 'arredondar' ? ['casas'] : []), ...(no.op === 'converter' ? ['para'] : []), ...(no.op === 'em_unidade' ? ['grandeza', 'unidade'] : []), ...(no.op === 'se' ? ['condicao'] : []))) return null;
     if (!Array.isArray(no.args) || no.args.length < faixa[0] || no.args.length > faixa[1]) {
       return erro('FORMULA_INVALIDA', juntar(caminho, 'args'), `"${no.op}" leva ${faixa[0] === faixa[1] ? faixa[0] : `de ${faixa[0]} a ${faixa[1]}`} parte(s)`);
     }
@@ -187,6 +194,11 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
       const r = converterGrandeza(a.grandeza, no.para);
       return r ? { tipo: 'decimal', grandeza: r.grandeza } : erro('UNIDADE_INCOMPATIVEL', juntar(caminho, 'para'), `não dá para converter para "${no.para}"`);
     }
+    if (no.op === 'em_unidade') {
+      const [marca, ...outras] = Object.keys(a.grandeza ?? {});
+      if (!marca?.startsWith('?') || outras.length) return erro('UNIDADE_INCOMPATIVEL', caminho, '"em_unidade" só diz a unidade de um número que tem a unidade noutra coluna');
+      try { return { tipo, grandeza: lerGrandeza(no.grandeza, no.unidade) }; } catch (e) { return erro('GRANDEZA_DESCONHECIDA', juntar(caminho, 'grandeza'), /** @type {Error} */ (e).message); }
+    }
     if (no.op === 'multiplicar') return { tipo, grandeza: partes.map((p) => p.grandeza).reduce((x, y) => combinarGrandezas(x, y, 1)) };
     if (no.op === 'dividir') return { tipo, grandeza: combinarGrandezas(a.grandeza, b.grandeza, -1) };
     const g = iguais();
@@ -205,7 +217,7 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
 export const validarFormula = (arvore, contexto) => {
   const { analise, erros, dependencias } = analisar(arvore, contexto);
   const ok = !erros.length && Boolean(analise);
-  return { ok, tipo: ok ? /** @type {Analise} */ (analise).tipo : null, grandeza: ok ? /** @type {Analise} */ (analise).grandeza ?? {} : null, dependencias, erros };
+  return { ok, tipo: ok ? /** @type {Analise} */ (analise).tipo : null, grandeza: ok ? semMarcas(/** @type {Analise} */ (analise).grandeza) : null, dependencias, erros };
 };
 
 /** Sinal interno de "sem valor": sobe até um `se_vazio` ou até o resultado. */
@@ -276,10 +288,12 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       const tipo = no.valor === undefined ? 'booleano' : analisar(no.valor, { ...contexto, campos }).analise?.tipo ?? 'decimal';
       // Quem mede a linha em unidade própria (`unidade_de`): só se soma o que está na mesma.
       const medidos = COM_UNIDADE.has(no.agregar)
-        ? [...camposCitados(no.valor), ...camposCitados(no.peso)].filter((id) => campos[id]?.unidade_de)
-          .map((id) => ({ unidade: /** @type {string} */ (campos[id].unidade_de), dinheiro: Boolean(grandezaDoCampo(campos[id])?.dinheiro), vistas: new Set() }))
+        ? [...camposCitados(no.valor), ...camposCitados(no.peso)].filter((id) => campos[id]?.unidade_de && !grandezaDoCampo(campos[id]).dinheiro)
+          .map((id) => ({ unidade: /** @type {string} */ (campos[id].unidade_de), vistas: new Set() }))
         : [];
-      return (_registro, estado) => {
+      return (_registro, deFora) => {
+        // Contar títulos em real e em dólar é uma conta só; somar, não.
+        const estado = COM_UNIDADE.has(no.agregar) ? deFora : { ...deFora, moedas: new Set() };
         for (const m of medidos) m.vistas.clear();
         const linhas = lerDe(estado.valores, no.tabela);
         if (linhas === null || linhas === undefined) return AUSENTE;
@@ -292,9 +306,9 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
           const v1 = valor ? semVazio(valor(linha, estado)) : true;
           ac.juntar(v1, peso ? semVazio(peso(linha, estado)) : undefined);
           // Zero não tem unidade: saldo zerado em litro não atrapalha a soma em quilo.
-          if (medidos.length && v1 !== null && !(typeof v1 === 'object' && ehZero(v1))) for (const m of medidos) (m.dinheiro ? estado.moedas : m.vistas).add(lerDe(linha, m.unidade) ?? '');
+          if (medidos.length && v1 !== null && !(typeof v1 === 'object' && ehZero(v1))) for (const m of medidos) m.vistas.add(lerDe(linha, m.unidade) ?? '');
         }
-        if (estado.moedas.size > 1) return MOEDAS;
+        if (COM_UNIDADE.has(no.agregar) && estado.moedas.size > 1) return MOEDAS;
         if (medidos.some((m) => m.vistas.size > 1)) return UNIDADES;
         const r = ac.resultado();
         if (r.vazios && no.agregar !== 'contagem' && no.agregar !== 'contagem_distinta') estado.avisos.push({ codigo: 'VALORES_VAZIOS_IGNORADOS', tabela: no.tabela, quantidade: r.vazios });
@@ -308,8 +322,14 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
     }
     if (Object.hasOwn(no, 'valor')) { const x = lerDecimal(no.valor); return () => x; }
     if (Object.hasOwn(no, 'campo')) {
-      const { tipo } = escopo[no.campo];
-      return (registro) => lerValor(tipo, lerDe(registro, no.campo)) ?? AUSENTE;
+      const { tipo, unidade_de: moeda } = escopo[no.campo];
+      const ler = (registro) => lerValor(tipo, lerDe(registro, no.campo)) ?? AUSENTE;
+      if (!moeda || !grandezaDoCampo(escopo[no.campo]).dinheiro) return ler;
+      return (registro, estado) => {
+        const x = ler(registro);
+        if (x !== AUSENTE && !ehZero(/** @type {import('./decimal.js').Fracao} */ (x))) estado.moedas.add(lerDe(registro, moeda) ?? '');
+        return x;
+      };
     }
     if (Object.hasOwn(no, 'parametro')) {
       const { tipo } = /** @type {Campos} */ (contexto.parametros)[no.parametro];
@@ -346,6 +366,7 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       percentual: ([a, b]) => (ehZero(b) ? POR_ZERO : dividir(multiplicar(a, CEM), b)),
       // Quanto `a` (agora) mudou em relação a `b` (antes), sobre o módulo de `b`: de −10 para −5 é +50%.
       variacao_percentual: ([a, b]) => (ehZero(b) ? POR_ZERO : dividir(multiplicar(subtrair(a, b), CEM), absoluto(b))),
+      em_unidade: ([a]) => a,
       converter: ([a]) => multiplicar(a, /** @type {import('./decimal.js').Fracao} */ (fator)),
       negativo: ([a]) => negar(a),
       absoluto: ([a]) => absoluto(a),
@@ -379,6 +400,7 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       if (!(e instanceof SemValor)) throw e;
       r = e;
     }
+    if (moedas.size > 1) r = MOEDAS;
     const moeda = moedas.size === 1 ? [...moedas][0] || null : null;
     if (r instanceof SemValor) return { ok: true, valor: null, motivo: r.motivo, avisos, moeda };
     const valor = numerico ? escreverDecimal(r, opcoes.casas ?? null) : v.tipo === 'instante' ? new Date(r).toISOString() : r;

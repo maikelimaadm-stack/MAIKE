@@ -11,7 +11,7 @@ const par = (id) => ({ parametro: id });
 const op = (nome, ...args) => ({ op: nome, args });
 const soma = (tabela, valor, onde) => ({ agregar: 'soma', tabela, valor: typeof valor === 'string' ? campo(valor) : valor, ...(onde ? { onde } : {}) });
 /** Número cuja unidade a condição da tabela já garantiu (só litros, só hectares) → a medida. */
-const em = (grandeza, conta) => op('multiplicar', conta, n('1', grandeza));
+const em = (grandeza, conta) => ({ op: 'em_unidade', args: [conta], grandeza });
 const contar = (tabela, onde) => ({ agregar: 'contagem', tabela, ...(onde ? { onde } : {}) });
 const e = (...regras) => ({ e: regras });
 const r = (id, operador, valor) => (valor === undefined ? { campo: id, op: operador } : { campo: id, op: operador, valor });
@@ -26,6 +26,10 @@ const CABECAS_EM_MEDIA = op('dividir', soma('mov', op('multiplicar', campo('cabe
 })), par('dias'));
 /** Vaca (fêmea com mais de 24 meses) na categoria oficial: é o que o cadastro diz da matriz. */
 const MATRIZ = r('categoria_oficial', 'comeca_com', 'Vaca');
+
+const HORAS_PARADAS = op('somar', op('se_vazio', soma('manut', 'horas_parada'), n('0')), op('se_vazio', soma('diario', 'horas_parada'), n('0')));
+const DE_FROTA = r('natureza', 'em', ['MAQUINA', 'VEICULO']);
+const consumoDe = (medida, metodo) => ({ fonte: 'patrimonio.consumo_por_maquina', onde: e(r('medida', 'igual', medida), r('metodo', 'igual', metodo)) });
 
 /** @type {ReadonlyArray<Indicador>} */
 export const INDICADORES = [
@@ -47,14 +51,14 @@ export const INDICADORES = [
   },
   {
     id: 'pastos.ua_por_hectare', unidade: 'UA/ha', modulo: 'pastos', nome: 'UA por hectare pastejado', versao: 1, casas: 2,
-    descricao: 'Unidades animais ÷ área pastejada das áreas de pastagem ativas. Pasto sem área pastejada no cadastro conta pelo tamanho, como nas telas.',
-    tabelas: { grupos: { fonte: 'rebanho.grupos' }, areas: { fonte: 'pastos.areas', onde: e(r('ativo', 'igual', true), r('uso', 'igual', 'Pastagem')) } },
+    descricao: 'Unidades animais nas pastagens ativas ÷ área pastejada delas. Gado em curral ou em lavoura não entra. Pasto sem área pastejada no cadastro conta pelo tamanho, como nas telas.',
+    tabelas: { grupos: { fonte: 'rebanho.grupos', onde: e(r('pasto_ativo', 'igual', true), r('uso', 'igual', 'Pastagem')) }, areas: { fonte: 'pastos.areas', onde: e(r('ativo', 'igual', true), r('uso', 'igual', 'Pastagem')) } },
     formula: op('dividir', UA, soma('areas', { op: 'se', condicao: r('hectares_pastejados', 'maior', '0'), args: [campo('hectares_pastejados'), campo('hectares')] })),
   },
   {
     id: 'pastos.ua_por_hectare_total', unidade: 'UA/ha', modulo: 'pastos', nome: 'UA por hectare da área total', versao: 1, casas: 2,
-    descricao: 'Unidades animais ÷ tamanho das áreas de pastagem ativas. É informação à parte: a lotação oficial é a da área pastejada.',
-    tabelas: { grupos: { fonte: 'rebanho.grupos' }, areas: { fonte: 'pastos.areas', onde: e(r('ativo', 'igual', true), r('uso', 'igual', 'Pastagem')) } },
+    descricao: 'Unidades animais nas pastagens ativas ÷ tamanho delas. É informação à parte: a lotação oficial é a da área pastejada.',
+    tabelas: { grupos: { fonte: 'rebanho.grupos', onde: e(r('pasto_ativo', 'igual', true), r('uso', 'igual', 'Pastagem')) }, areas: { fonte: 'pastos.areas', onde: e(r('ativo', 'igual', true), r('uso', 'igual', 'Pastagem')) } },
     formula: op('dividir', UA, soma('areas', 'hectares')),
   },
   {
@@ -70,12 +74,12 @@ export const INDICADORES = [
   {
     id: 'rebanho.media', modulo: 'rebanho', nome: 'Rebanho médio', versao: 1, casas: 1, periodo: { padrao: ULTIMOS_12_MESES, ate_hoje: true },
     descricao: 'Média das cabeças no fim de cada dia do período. Se o rebanho começou a ser lançado depois do início, conta a partir do primeiro lançamento e avisa.',
-    tabelas: { mov: { fonte: 'rebanho.movimentos', ler: 'ate_o_fim' } }, comeca_em: 'mov', formula: CABECAS_EM_MEDIA,
+    tabelas: { mov: { fonte: 'rebanho.por_dia', ler: 'ate_o_fim' } }, comeca_em: 'mov', formula: CABECAS_EM_MEDIA,
   },
   {
     id: 'rebanho.matrizes_media', modulo: 'rebanho', nome: 'Matrizes em média', versao: 1, casas: 1, periodo: { padrao: ULTIMOS_12_MESES, ate_hoje: true },
     descricao: 'Média das vacas (fêmeas com mais de 24 meses pela categoria) no fim de cada dia do período.',
-    tabelas: { mov: { fonte: 'rebanho.movimentos', ler: 'ate_o_fim', onde: MATRIZ } }, comeca_em: 'mov', formula: CABECAS_EM_MEDIA,
+    tabelas: { mov: { fonte: 'rebanho.por_dia', ler: 'ate_o_fim', onde: MATRIZ } }, comeca_em: 'mov', formula: CABECAS_EM_MEDIA,
   },
   {
     id: 'rebanho.mortalidade', unidade: '%', modulo: 'rebanho', nome: 'Mortalidade (%)', versao: 1, casas: 2, periodo: { padrao: ULTIMOS_12_MESES, ate_hoje: true },
@@ -99,9 +103,9 @@ export const INDICADORES = [
     tabelas: { lotes: { fonte: 'estoque.camadas', onde: e(r('quantidade', 'maior', '0'), r('validade', 'menor', { hoje: true })) } }, formula: contar('lotes'),
   },
   {
-    id: 'cadastros.abaixo_do_minimo', modulo: 'cadastros', nome: 'Produtos no estoque mínimo', versao: 1, casas: 0,
-    descricao: 'Produtos ativos com estoque mínimo cadastrado e saldo igual ou menor que ele.',
-    tabelas: { produtos: { fonte: 'cadastros.produtos', onde: e(r('ativo', 'igual', true), r('minimo', 'maior', '0'), r('saldo', 'menor_igual', campo('minimo'))) } }, formula: contar('produtos'),
+    id: 'cadastros.abaixo_do_minimo', modulo: 'cadastros', nome: 'Produtos abaixo do estoque mínimo', versao: 1, casas: 0,
+    descricao: 'Produtos ativos com estoque mínimo cadastrado e saldo menor que ele, como na tela de Produtos.',
+    tabelas: { produtos: { fonte: 'cadastros.produtos', onde: e(r('ativo', 'igual', true), r('minimo', 'maior', '0'), r('saldo', 'menor', campo('minimo'))) } }, formula: contar('produtos'),
   },
   // ── Financeiro ──
   ...[['PAGAR', 'a_pagar', 'A pagar'], ['RECEBER', 'a_receber', 'A receber']].flatMap(([direcao, id, nome]) => /** @type {Indicador[]} */ ([
@@ -134,33 +138,34 @@ export const INDICADORES = [
   },
   {
     id: 'patrimonio.litros_por_hora', modulo: 'patrimonio', nome: 'Litros por hora', versao: 1, casas: 2, periodo: { padrao: { tipo: 'ultimos_dias', dias: 90 }, ate_hoje: true },
-    descricao: 'Litros ÷ horas entre tanques cheios que terminaram no período. Sem dois tanques cheios, litros ÷ horas dos abastecimentos com leitura, marcado como estimado.',
-    tabelas: {
-      cheios: { fonte: 'patrimonio.consumo', onde: r('medida', 'igual', 'LITROS_POR_HORA') },
-      abast: { fonte: 'patrimonio.abastecimentos', onde: e(r('medidor', 'igual', 'HORIMETRO'), r('unidade', 'igual', 'L'), r('uso', 'maior', '0')) },
-    },
+    descricao: 'Litros ÷ horas das máquinas entre tanques cheios que terminaram no período. Se nenhuma teve dois tanques cheios, a conta usa as leituras dos abastecimentos e sai marcada como estimada.',
+    tabelas: { cheios: consumoDe('LITROS_POR_HORA', 'TANQUE_CHEIO'), estimado: consumoDe('LITROS_POR_HORA', 'ESTIMADO') },
     formula: op('dividir', em('volume', soma('cheios', 'quantidade')), em('tempo', soma('cheios', 'uso'))),
-    alternativa: op('dividir', em('volume', soma('abast', 'quantidade')), em('tempo', soma('abast', 'uso'))),
+    alternativa: op('dividir', em('volume', soma('estimado', 'quantidade')), em('tempo', soma('estimado', 'uso'))),
   },
   {
     id: 'patrimonio.km_por_litro', modulo: 'patrimonio', nome: 'Quilômetros por litro', versao: 1, casas: 2, periodo: { padrao: { tipo: 'ultimos_dias', dias: 90 }, ate_hoje: true },
-    descricao: 'Quilômetros ÷ litros entre tanques cheios que terminaram no período.',
-    tabelas: { cheios: { fonte: 'patrimonio.consumo', onde: r('medida', 'igual', 'KM_POR_LITRO') } },
+    descricao: 'Quilômetros ÷ litros dos veículos entre tanques cheios que terminaram no período. Se nenhum teve dois tanques cheios, a conta usa as leituras dos abastecimentos e sai marcada como estimada.',
+    tabelas: { cheios: consumoDe('KM_POR_LITRO', 'TANQUE_CHEIO'), estimado: consumoDe('KM_POR_LITRO', 'ESTIMADO') },
     formula: op('dividir', em('distancia', soma('cheios', 'uso')), em('volume', soma('cheios', 'quantidade'))),
+    alternativa: op('dividir', em('distancia', soma('estimado', 'uso')), em('volume', soma('estimado', 'quantidade'))),
   },
   {
     id: 'patrimonio.horas_paradas', modulo: 'patrimonio', nome: 'Horas paradas em manutenção', versao: 1, casas: 1, periodo: { padrao: MES, ate_hoje: true },
     descricao: 'Horas paradas das manutenções lançadas no período, no cadastro do bem e no diário da máquina.',
     tabelas: { manut: { fonte: 'patrimonio.manutencoes' }, diario: { fonte: 'patrimonio.diario', onde: r('tipo', 'igual', 'manutencao') } },
-    formula: op('somar', op('se_vazio', soma('manut', 'horas_parada'), n('0')), op('se_vazio', soma('diario', 'horas_parada'), n('0'))),
+    formula: HORAS_PARADAS,
   },
   {
     id: 'patrimonio.disponibilidade', unidade: '%', modulo: 'patrimonio', nome: 'Disponibilidade das máquinas (%)', versao: 1, casas: 1, periodo: { padrao: MES, ate_hoje: true },
-    descricao: '(Horas possíveis − horas paradas) ÷ horas possíveis. Possíveis = máquinas e veículos ativos × dias do período × horas por dia (8, se nada for dito).',
-    tabelas: { bens: { fonte: 'patrimonio.bens', onde: e(r('ativo', 'igual', true), r('natureza', 'em', ['MAQUINA', 'VEICULO'])) } },
-    usa: ['patrimonio.horas_paradas'],
+    descricao: '(Horas possíveis − horas paradas em manutenção) ÷ horas possíveis. Possíveis = máquinas e veículos ativos × dias do período × horas por dia (8, se nada for dito).',
+    tabelas: {
+      bens: { fonte: 'patrimonio.bens', onde: e(r('ativo', 'igual', true), DE_FROTA) },
+      manut: { fonte: 'patrimonio.manutencoes', onde: e(r('bem_ativo', 'igual', true), DE_FROTA) },
+      diario: { fonte: 'patrimonio.diario', onde: e(r('tipo', 'igual', 'manutencao'), r('bem_ativo', 'igual', true), DE_FROTA) },
+    },
     parametros: { horas_por_dia: { nome: 'Horas por dia', tipo: 'decimal', casas: 1, grandeza: { tempo: 1, dias: -1 }, padrao: '8', minimo: '1', maximo: '24' } },
-    formula: op('maximo', n('0'), op('percentual', op('subtrair', op('multiplicar', contar('bens'), par('dias'), par('horas_por_dia')), { indicador: 'patrimonio.horas_paradas' }), op('multiplicar', contar('bens'), par('dias'), par('horas_por_dia')))),
+    formula: op('maximo', n('0'), op('percentual', op('subtrair', op('multiplicar', contar('bens'), par('dias'), par('horas_por_dia')), HORAS_PARADAS), op('multiplicar', contar('bens'), par('dias'), par('horas_por_dia')))),
   },
   // ── Tarefas e atividades ──
   {

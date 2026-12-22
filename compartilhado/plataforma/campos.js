@@ -25,6 +25,16 @@ export const acharCampo = (campos, id) => (typeof id === 'string' && campos && O
 
 /** @param {Campo} campo */
 export const grandezaDoCampo = (campo) => lerGrandeza(campo.grandeza, campo.unidade);
+/**
+ * A grandeza de um campo dentro de uma conta. Quem mede cada linha numa unidade própria (`unidade_de`) leva junto uma
+ * marca dela ("?unidade"): só se junta ou se compara com quem usa a MESMA coluna de unidade. Dinheiro não leva a marca:
+ * a moeda de cada valor é conferida na hora da conta.
+ * @param {Campo} campo @returns {import('./grandezas.js').Grandeza}
+ */
+export const grandezaNaConta = (campo) => {
+  const g = grandezaDoCampo(campo);
+  return campo.unidade_de && !g.dinheiro ? { ...g, [`?${campo.unidade_de}`]: 1 } : g;
+};
 
 /** Vazio: sem valor ou só espaços. @param {unknown} v */
 export const ehVazio = (v) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
