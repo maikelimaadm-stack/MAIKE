@@ -37,3 +37,8 @@ export const checklist = () => ({
     { id: 'c_minutos', tipo: 'totalizador', rotulo: 'Minutos gastos', casas: 0, total: { itens: 'c_itens', campo: 'i_minutos' } },
   ],
 });
+
+const GRAVAM = ['criar', 'alterar', 'trocarRascunho', 'publicar', 'mudarSituacao', 'definirAcesso'];
+let codigo = 0;
+/** Cada gravação do teste leva um código novo, como a tela faz; quem quer repetir manda o seu. */
+export const comRecibo = (servico) => Object.fromEntries(Object.entries(servico).map(([k, f]) => [k, GRAVAM.includes(k) ? (quem, p) => f(quem, { operation_id: `teste-${(codigo += 1)}`, ...p }) : f]));

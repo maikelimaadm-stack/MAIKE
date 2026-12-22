@@ -12,13 +12,16 @@
  *   podeNaEmpresa: (empresaId: string) => boolean,
  *   acoesDoModulo: (definicaoId: string) => readonly string[],
  *   gruposDoModulo: (definicaoId: string) => import('../acesso.js').GruposDaPessoa,
- * }} Acesso  relido do sistema a cada pedido, nunca do corpo
+ *   hoje: (empresaId: string, instante: string) => string,
+ * }} Acesso  relido do sistema DENTRO da transação de cada pedido, nunca do corpo
  *
  * @typedef {{
  *   id: string, tipo: string, nome: string, situacao: string, rascunho: any, versao: number,
  *   versao_teste: number|null, versao_real: number|null, acesso: { empresas: string[]|null, testadores: string[] },
- * }} LinhaDaDefinicao  `versao`: sobe a cada gravação do rascunho (trava de edição ao mesmo tempo)
+ * }} LinhaDaDefinicao  `versao`: sobe a cada gravação (trava de edição ao mesmo tempo)
+ * @typedef {Omit<LinhaDaDefinicao, 'rascunho'>} ResumoDaDefinicao
  * @typedef {{ definicao_id: string, numero: number, documento: any, criado_por: string, criado_em: string }} LinhaDaVersao
+ * @typedef {Omit<LinhaDaVersao, 'documento'>} ResumoDaVersao
  * @typedef {{
  *   id: string, empresa_id: string, definicao_id: string, ambiente: 'teste'|'real', numero: number, versao: number,
  *   versao_criacao: number, versao_atual: number, situacao: string, valores: Record<string, any>, titulo: string, busca: string,
@@ -27,27 +30,29 @@
  * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado', estado: 'simulado'|'desfeito', pedido: any, criado_em: string }} LinhaDoEfeito
  *
  * @typedef {{
- *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<LinhaDaDefinicao[]>,
- *   criarDefinicao: (d: LinhaDaDefinicao) => Promise<void>,
- *   alterarDefinicao: (id: string, versaoEsperada: number, dados: Partial<LinhaDaDefinicao>) => Promise<boolean>,
- *   lerVersao: (definicaoId: string, numero: number) => Promise<LinhaDaVersao|null>, listarVersoes: (definicaoId: string) => Promise<LinhaDaVersao[]>, criarVersao: (v: LinhaDaVersao) => Promise<void>,
+ *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<ResumoDaDefinicao[]>,
+ *   criarDefinicao: (d: LinhaDaDefinicao, autor: string) => Promise<void>,
+ *   alterarDefinicao: (id: string, versaoEsperada: number, dados: Partial<LinhaDaDefinicao>, autor: string) => Promise<boolean>,
+ *   lerVersoes: (quais: Array<{ definicao_id: string, numero: number }>) => Promise<LinhaDaVersao[]>, ultimaVersao: (definicaoId: string) => Promise<LinhaDaVersao|null>,
+ *   listarVersoes: (definicaoId: string) => Promise<ResumoDaVersao[]>, criarVersao: (v: LinhaDaVersao) => Promise<void>,
+ *   pessoasQueExistem: (ids: string[]) => Promise<string[]>,
  *   lerRegistro: (id: string) => Promise<LinhaDoRegistro|null>, criarRegistro: (r: LinhaDoRegistro) => Promise<void>,
  *   alterarRegistro: (id: string, versaoEsperada: number, dados: Partial<LinhaDoRegistro>) => Promise<boolean>,
  *   listarRegistros: (f: { definicao_id: string, ambiente: string, empresa_id: string, busca?: string, filtros?: any[], ordem?: any, limite: number, cursor?: string|null }) => Promise<{ registros: LinhaDoRegistro[], proximo: string|null }>,
  *   proximoNumero: (chave: string) => Promise<number>,
  *   efeitosDoRegistro: (id: string) => Promise<LinhaDoEfeito[]>, criarEfeito: (e: LinhaDoEfeito) => Promise<void>, desfazerEfeito: (chave: string) => Promise<void>,
  *   lerArquivo: (id: string) => Promise<{ id: string, registro_id: string, campo_id: string, mime: string, tamanho: number, conteudo: string }|null>, criarArquivo: (f: any) => Promise<void>,
- *   umaVezSo: (operationId: string, conteudo: any, fazer: () => Promise<any>) => Promise<{ repetido: boolean, resposta: any }>,
+ *   lerCadastro: (alvo: string, id: string, empresaId: string, o: { so_nome: boolean }) => Promise<{ id: string, rotulo: string, dados: Record<string, any>, listas?: Record<string, string[]> }|null>,
+ *   umaVezSo: (tipo: string, operationId: string, conteudo: any, fazer: () => Promise<any>) => Promise<{ repetido: boolean, resposta: any }>,
  *   anotar: (evento: { acao: string, entidade: string, id: string, antes?: any, depois?: any }) => Promise<void>,
- * }} Armazem  sempre preso a UM cliente e dentro de UMA transação
+ * }} Armazem  sempre preso a UM cliente e dentro de UMA transação. `lerCadastro` respeita a permissão da tela de origem; com `so_nome`, basta existir, e só volta o nome
  *
  * @typedef {{
  *   catalogo: import('../catalogo.js').CatalogoDoHospedeiro,
  *   ciclo?: ReturnType<typeof import('../definicoes.js').criarCicloDeDefinicoes>,
- *   agora: () => string, hoje: (empresaId: string, instante: string) => string, novoId: () => string,
- *   transacao: <T>(clienteId: string, fazer: (a: Armazem) => Promise<T>) => Promise<T>,
- *   lerCadastro: (acesso: Acesso, alvo: string, id: string, empresaId: string, o: { so_nome: boolean }) => Promise<{ id: string, rotulo: string, dados: Record<string, any>, listas?: Record<string, string[]> }|null>,
- * }} PortaDoSistema  `lerCadastro` respeita a permissão da tela de origem; com `so_nome`, basta existir, e só volta o nome
+ *   agora: () => string, novoId: () => string,
+ *   transacao: <T>(quem: any, fazer: (a: Armazem, acesso: Acesso) => Promise<T>) => Promise<T>,
+ * }} PortaDoSistema  `quem`: o que o sistema usa para saber quem pede (no MAIKE, a sessão); o serviço só repassa
  */
 
 /** Recusa do Studio: o sistema a traduz para o erro HTTP dele. */

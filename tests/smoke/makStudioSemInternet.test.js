@@ -8,12 +8,12 @@ import { API_ERROR_CODES, ApiError } from '@/apis/_core/ApiError';
 import { TIPO_DE_ENVIO, comOsDoAparelho, montarEnvio, tipoDeEnvioDoStudio } from '../../compartilhado/makStudio/index.js';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
 import { criarArmazemEmMemoria, criarServicoDeDefinicoes, criarServicoDeRegistros } from '../../compartilhado/makStudio/servico/index.js';
-import { saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
+import { comRecibo, saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
 
 const FOTO = `/9j/${'A'.repeat(396)}`;
 const pessoa = {
   clienteId: 'cli_1', usuario: { id: 'usr_1', rotulo: 'Ana' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true,
-  acoesDoModulo: () => ['visualizar', 'novo', 'editar', 'excluir', 'confirmar', 'cancelar', 'aprovar'], gruposDoModulo: () => null,
+  acoesDoModulo: () => ['visualizar', 'novo', 'editar', 'excluir', 'confirmar', 'cancelar', 'aprovar'], gruposDoModulo: () => null, hoje: (_e, i) => i.slice(0, 10),
 };
 let rede; let perderResposta; let relogio; let fila; let defs; let regs; let armazem; let envios;
 
@@ -35,8 +35,8 @@ const abrirApp = () => {
 beforeEach(() => {
   rede = true; perderResposta = false; envios = 0; relogio = Date.parse('2026-12-22T12:00:00Z'); fila = criarFilaEmMemoria(); armazem = criarArmazemEmMemoria();
   let n = 0;
-  const porta = { catalogo: CATALOGO_DO_MAIKE, agora: () => new Date(relogio).toISOString(), hoje: (_e, i) => i.slice(0, 10), novoId: () => `mod_${(n += 1)}`, transacao: armazem.transacao, lerCadastro: async () => null };
-  defs = criarServicoDeDefinicoes(porta); regs = criarServicoDeRegistros(porta);
+  const porta = { catalogo: CATALOGO_DO_MAIKE, agora: () => new Date(relogio).toISOString(), novoId: () => `mod_${(n += 1)}`, transacao: armazem.transacao };
+  defs = comRecibo(criarServicoDeDefinicoes(porta)); regs = criarServicoDeRegistros(porta);
   abrirApp();
 });
 const baixar = async () => (await defs.disponiveis(pessoa, { empresa_id: 'e1', ambiente: 'teste' }))[0];

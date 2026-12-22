@@ -4,17 +4,18 @@
  */
 
 import { decimal } from '../../plataforma/index.js';
-import { semAcento } from '../constantes.js';
+import { semAcento, textoEstavel } from '../constantes.js';
 import { RecusaDoStudio } from './porta.js';
 
-const copia = (/** @type {any} */ v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-/** Texto igual para conteúdo igual, em qualquer ordem de chave. @param {any} v @returns {string} */
-const estavel = (v) => (Array.isArray(v) ? `[${v.map(estavel).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${estavel(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
+/** Como o banco: o que se lê volta igual, mas com as chaves em outra ordem. */
+const copia = (/** @type {any} */ v) => (v === undefined ? undefined : JSON.parse(textoEstavel(v)));
+const sem = (/** @type {any} */ o, /** @type {string} */ chave) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== chave));
 
 const coluna = (/** @type {any} */ l) => l?.numero ?? l?.data ?? l?.vinculo ?? l?.texto ?? null;
 const compara = (/** @type {any} */ a, /** @type {any} */ b, /** @type {boolean} */ numero) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : numero ? decimal.comparar(decimal.lerDecimal(a), decimal.lerDecimal(b)) : a < b ? -1 : 1);
 
-export const criarArmazemEmMemoria = () => {
+/** @param {{ cadastros?: Record<string, Record<string, any>>, pessoas?: string[] }} [o] `cadastros`: alvo → id → cadastro; `pessoas`: ids que existem (sem a lista, qualquer um) */
+export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
   /** @type {Map<string, any>} */
   const clientes = new Map();
   let vez = Promise.resolve();
@@ -23,12 +24,15 @@ export const criarArmazemEmMemoria = () => {
   /** @param {any} e @returns {import('./porta.js').Armazem} */
   const armazem = (e) => ({
     lerDefinicao: async (id) => copia(e.definicoes[id] ?? null),
-    listarDefinicoes: async () => copia(Object.values(e.definicoes)),
+    listarDefinicoes: async () => copia(Object.values(e.definicoes).map((d) => sem(d, 'rascunho'))),
     criarDefinicao: async (d) => { e.definicoes[d.id] = copia(d); },
     alterarDefinicao: async (id, versao, dados) => { if (e.definicoes[id]?.versao !== versao) return false; Object.assign(e.definicoes[id], copia(dados)); return true; },
-    lerVersao: async (id, numero) => copia(e.versoes.find((/** @type {any} */ v) => v.definicao_id === id && v.numero === numero) ?? null),
-    listarVersoes: async (id) => copia(e.versoes.filter((/** @type {any} */ v) => v.definicao_id === id)),
+    lerVersoes: async (quais) => copia(e.versoes.filter((/** @type {any} */ v) => quais.some((q) => q.definicao_id === v.definicao_id && q.numero === v.numero))),
+    ultimaVersao: async (id) => copia(e.versoes.filter((/** @type {any} */ v) => v.definicao_id === id).sort((/** @type {any} */ x, /** @type {any} */ y) => y.numero - x.numero)[0] ?? null),
+    listarVersoes: async (id) => copia(e.versoes.filter((/** @type {any} */ v) => v.definicao_id === id).map((/** @type {any} */ v) => sem(v, 'documento')).reverse()),
     criarVersao: async (v) => { e.versoes.push(copia(v)); },
+    pessoasQueExistem: async (ids) => ids.filter((id) => !pessoas || pessoas.includes(id)),
+    lerCadastro: async (alvo, id) => copia(cadastros[alvo]?.[id] ?? null),
     lerRegistro: async (id) => copia(e.registros[id] ?? null),
     criarRegistro: async (r) => { e.registros[r.id] = copia(r); },
     alterarRegistro: async (id, versao, dados) => { if (e.registros[id]?.versao !== versao) return false; Object.assign(e.registros[id], copia(dados)); return true; },
@@ -56,26 +60,28 @@ export const criarArmazemEmMemoria = () => {
     desfazerEfeito: async (chave) => { const x = e.efeitos.find((/** @type {any} */ y) => y.chave === chave); if (x) x.estado = 'desfeito'; },
     lerArquivo: async (id) => copia(e.arquivos[id] ?? null),
     criarArquivo: async (f) => { e.arquivos[f.id] = copia(f); },
-    umaVezSo: async (operationId, conteudo, fazer) => {
-      const marca = estavel(conteudo);
-      const antes = e.operacoes[operationId];
+    umaVezSo: async (tipo, operationId, conteudo, fazer) => {
+      const marca = textoEstavel(conteudo);
+      const chave = `${tipo}:${operationId}`;
+      const antes = e.operacoes[chave];
       if (antes) {
         if (antes.marca !== marca) throw new RecusaDoStudio('operacao_repetida', 'este código já foi usado com outro conteúdo', {}, 'conflito');
         return { repetido: true, resposta: copia(antes.resposta) };
       }
       const resposta = await fazer();
-      e.operacoes[operationId] = { marca, resposta: copia(resposta) };
+      e.operacoes[chave] = { marca, resposta: copia(resposta) };
       return { repetido: false, resposta };
     },
     anotar: async (evento) => { e.trilha.push(copia(evento)); },
   });
 
   return Object.freeze({
-    /** @template T @param {string} clienteId @param {(a: import('./porta.js').Armazem) => Promise<T>} fazer @returns {Promise<T>} */
-    transacao: (clienteId, fazer) => {
+    /** `quem` é o próprio acesso, já pronto. @template T @param {import('./porta.js').Acesso} acesso @param {(a: import('./porta.js').Armazem, acesso: import('./porta.js').Acesso) => Promise<T>} fazer @returns {Promise<T>} */
+    transacao: (acesso, fazer) => {
+      const { clienteId } = acesso;
       const rodar = async () => {
         const rascunho = copia(clientes.get(clienteId) ?? novo());
-        const r = await fazer(armazem(rascunho));
+        const r = await fazer(armazem(rascunho), acesso);
         clientes.set(clienteId, rascunho);
         return r;
       };

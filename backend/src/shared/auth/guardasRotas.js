@@ -390,6 +390,8 @@ export const GUARDAS = Object.freeze({
   semTela: SO_ADMIN,
   // D-PROD-599 — automações do MAK IA: a regra fala pela empresa toda, só o administrador do tenant.
   automacoes: { admin: SO_ADMIN },
+  // D-PROD-740 — MAK Studio: as definições. O serviço confere de novo dentro da transação.
+  studio: { ver: porTela(T.MAK_STUDIO, 'visualizar'), configurar: porTela(T.MAK_STUDIO, 'configurar'), publicar: porTela(T.MAK_STUDIO, 'publicar') },
   // D-PROD-703 — linha do tempo de um registro: quem vê a tela dele.
   linhaDoTempo: { ver: linhaDoTempoVer },
 });

@@ -8,7 +8,7 @@
 
 import { ordenarDependencias } from '../plataforma/index.js';
 import { podeEditarCampo, podeVerCampo } from './acesso.js';
-import { ehObjeto, semAcento } from './constantes.js';
+import { ehObjeto, semAcento, iguais } from './constantes.js';
 import { camposVivos, dependenciasDosCampos } from './definicao.js';
 import { contaDoCampo, motorDe } from './motor.js';
 import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
@@ -19,7 +19,6 @@ import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCamp
  *   hoje: string, agora: string, horaAgora?: string, usuario?: { id: string, rotulo: string }|null, copias?: Record<string, any> }} ContextoDoRegistro
  */
 
-const igual = (/** @type {any} */ a, /** @type {any} */ b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** @param {Record<string, any>} campo @param {ContextoDoRegistro} ctx */
 const padraoDo = (campo, ctx) => {
@@ -58,15 +57,15 @@ const resolver = (campos, entrada, antes, ctx, o) => {
     const anterior = antes[c.id] ?? null;
     if (campoAutomatico(c)) { v[c.id] = c.tipo === 'numero_automatico' ? anterior : null; continue; }
     if (entrada[c.id] === undefined) { v[c.id] = o.novo ? padraoDo(c, ctx) : anterior; continue; }
-    if (igual(entrada[c.id], anterior) && !o.novo && c.tipo !== 'subtabela') { v[c.id] = anterior; continue; }
+    if (iguais(entrada[c.id], anterior) && !o.novo && c.tipo !== 'subtabela') { v[c.id] = anterior; continue; }
     if (!podeEditarCampo(c, grupos)) { erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você')); v[c.id] = anterior; continue; }
     const lido = lerValor(c, entrada[c.id]);
     if (!lido.ok) { erros.push(falha(c, String(lido.codigo), String(lido.mensagem))); v[c.id] = anterior; continue; }
-    if (c.somente_leitura === true && !c.copiado_de && !igual(lido.valor, o.novo ? padraoDo(c, ctx) : anterior)) { erros.push(falha(c, 'somente_leitura', 'não pode ser alterado')); v[c.id] = anterior; continue; }
+    if (c.somente_leitura === true && !c.copiado_de && !iguais(lido.valor, o.novo ? padraoDo(c, ctx) : anterior)) { erros.push(falha(c, 'somente_leitura', 'não pode ser alterado')); v[c.id] = anterior; continue; }
     v[c.id] = lido.valor;
   }
   for (const [id, valor] of Object.entries(entrada)) {
-    if (!porId.has(id) && !igual(valor, antes[id])) erros.push({ campo: o.onde?.campo ?? id, ...(o.onde ? { linha: o.onde.linha, item: id } : {}), codigo: 'campo_desconhecido', mensagem: `${id} não existe neste módulo` });
+    if (!porId.has(id) && !iguais(valor, antes[id])) erros.push({ campo: o.onde?.campo ?? id, ...(o.onde ? { linha: o.onde.linha, item: id } : {}), codigo: 'campo_desconhecido', mensagem: `${id} não existe neste módulo` });
   }
 
   // 2. Itens das listas, cada um com os próprios campos.

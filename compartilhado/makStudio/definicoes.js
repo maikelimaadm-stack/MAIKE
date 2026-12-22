@@ -7,24 +7,24 @@
  */
 
 import { OPERACOES_COMUNS, OPERACOES_DO_APLICATIVO, OPERACOES_DO_MODULO, aplicarNaDefinicao } from './alteracoes.js';
-import { conferirAplicativo } from './aplicativo.js';
-import { conferirModulo } from './definicao.js';
+import { aplicativoVazio, conferirAplicativo } from './aplicativo.js';
+import { conferirModulo, moduloVazio } from './definicao.js';
 import { compararVersoes, impedemPublicar } from './versoes.js';
 
 /**
  * @typedef {{ ok: boolean, guardavel: boolean, problemas: import('./definicao.js').Problema[] }} Conferencia
  * @typedef {{
- *   id: string, nome: string,
+ *   id: string, nome: string, vazia?: (nome: string) => any,
  *   conferir: (documento: any, contexto: any) => Conferencia,
  *   operacoes: Readonly<Record<string, import('./alteracoes.js').Operacao>>,
  *   comparar?: (antes: any, depois: any) => import('./versoes.js').Mudanca[],
- * }} TipoDeDefinicao `comparar`: padrão, a comparação do núcleo.
+ * }} TipoDeDefinicao `comparar`: padrão, a comparação do núcleo; `vazia`: de onde nasce quem é criado só por alterações.
  */
 
 /** @type {readonly TipoDeDefinicao[]} */
 export const TIPOS_DO_STUDIO = Object.freeze([
-  Object.freeze({ id: 'modulo', nome: 'Módulo', conferir: conferirModulo, operacoes: OPERACOES_DO_MODULO }),
-  Object.freeze({ id: 'aplicativo', nome: 'Aplicativo', conferir: conferirAplicativo, operacoes: OPERACOES_DO_APLICATIVO }),
+  Object.freeze({ id: 'modulo', nome: 'Módulo', vazia: moduloVazio, conferir: conferirModulo, operacoes: OPERACOES_DO_MODULO }),
+  Object.freeze({ id: 'aplicativo', nome: 'Aplicativo', vazia: aplicativoVazio, conferir: conferirAplicativo, operacoes: OPERACOES_DO_APLICATIVO }),
 ]);
 
 /** @type {import('./definicao.js').Problema} */
@@ -41,6 +41,8 @@ export const criarCicloDeDefinicoes = (tipos = TIPOS_DO_STUDIO) => {
     tipos: () => [...mapa.values()].map(({ id, nome, operacoes }) => ({ id, nome, operacoes: [...Object.keys(OPERACOES_COMUNS), ...Object.keys(operacoes)] })),
     conferir,
     comparar,
+    /** Documento em branco do tipo, ou `null` se ele não nasce em branco. @param {string} tipo @param {string} nome */
+    vazia: (tipo, nome) => mapa.get(tipo)?.vazia?.(nome) ?? null,
     /** @param {any} definicao @param {any[]} alteracoes @param {{ publicados?: Iterable<string> }} [o] */
     alterar: (definicao, alteracoes, o = {}) => aplicarNaDefinicao(definicao, alteracoes, { ...o, operacoes: { ...OPERACOES_COMUNS, ...(mapa.get(definicao?.tipo)?.operacoes ?? {}) } }),
     /**

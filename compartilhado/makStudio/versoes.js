@@ -6,11 +6,10 @@
  *  - `incompativel`: o que está gravado perderia o sentido. Não se publica: aposenta-se o campo e cria-se outro.
  */
 
+import { iguais } from './constantes.js';
 import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** @typedef {{ nivel: 'livre'|'atencao'|'incompativel', codigo: string, campo: string|null, mensagem: string, de?: any, para?: any }} Mudanca */
-
-const igual = (/** @type {any} */ a, /** @type {any} */ b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** @param {Record<string, any>} a @param {Record<string, any>} b @param {string} id @returns {Mudanca[]} */
 const compararCampo = (a, b, id) => {
@@ -26,18 +25,18 @@ const compararCampo = (a, b, id) => {
     if (ta?.base !== tb?.base || ta?.automatico !== tb?.automatico) { nota('incompativel', 'tipo', `${nome} muda de ${ta?.nome} para ${tb?.nome}: aposente este campo e crie outro`, a.tipo, b.tipo); return m; }
     nota('atencao', 'tipo', `${nome} muda de ${ta?.nome} para ${tb?.nome}`, a.tipo, b.tipo);
   }
-  if (!igual(a.alvo, b.alvo) || (a.multiplo === true && b.multiplo !== true) || (a.multiplo !== true && b.multiplo === true)) nota('incompativel', 'alvo', `${nome} passa a apontar para outro cadastro: aposente este campo e crie outro`, a.alvo, b.alvo);
-  if (!igual(grandezaDoCampo(a), grandezaDoCampo(b)) || unidadeDoCampo(a) !== unidadeDoCampo(b)) nota('incompativel', 'unidade', `${nome} muda de unidade: os números antigos mudariam de sentido`, unidadeDoCampo(a), unidadeDoCampo(b));
+  if (!iguais(a.alvo, b.alvo) || (a.multiplo === true && b.multiplo !== true) || (a.multiplo !== true && b.multiplo === true)) nota('incompativel', 'alvo', `${nome} passa a apontar para outro cadastro: aposente este campo e crie outro`, a.alvo, b.alvo);
+  if (!iguais(grandezaDoCampo(a), grandezaDoCampo(b)) || unidadeDoCampo(a) !== unidadeDoCampo(b)) nota('incompativel', 'unidade', `${nome} muda de unidade: os números antigos mudariam de sentido`, unidadeDoCampo(a), unidadeDoCampo(b));
   if (casasDoCampo(b) < casasDoCampo(a)) nota('atencao', 'casas', `${nome} aceita menos casas decimais`, casasDoCampo(a), casasDoCampo(b));
   const perdidas = (a.opcoes ?? []).filter((/** @type {any} */ o) => !(b.opcoes ?? []).some((/** @type {any} */ n) => n.id === o.id));
   if (perdidas.length) nota('incompativel', 'opcao_removida', `${nome} perde a opção ${perdidas.map((/** @type {any} */ o) => o.rotulo).join(', ')}: marque como inativa em vez de apagar`);
   const cobra = (/** @type {any} */ c) => c.obrigatorio === true || c.obrigatorio_se !== undefined;
   if (!cobra(a) && cobra(b)) nota('atencao', 'obrigatorio', `${nome} passa a ser obrigatório; registro antigo sem ele será cobrado ao editar`);
-  for (const k of ['minimo', 'maximo', 'max_caracteres']) if (!igual(a[k], b[k]) && b[k] !== undefined) nota('atencao', k, `${nome} muda de limite`, a[k], b[k]);
-  if (!igual(a.formula, b.formula) || !igual(a.total, b.total)) nota('atencao', 'conta', `${nome} muda a conta; registro antigo guarda o valor de quando foi gravado`);
-  if (!igual(a.grupo_acesso, b.grupo_acesso)) nota('atencao', 'acesso', `${nome} muda quem pode ver`, a.grupo_acesso, b.grupo_acesso);
+  for (const k of ['minimo', 'maximo', 'max_caracteres']) if (!iguais(a[k], b[k]) && b[k] !== undefined) nota('atencao', k, `${nome} muda de limite`, a[k], b[k]);
+  if (!iguais(a.formula, b.formula) || !iguais(a.total, b.total)) nota('atencao', 'conta', `${nome} muda a conta; registro antigo guarda o valor de quando foi gravado`);
+  if (!iguais(a.grupo_acesso, b.grupo_acesso)) nota('atencao', 'acesso', `${nome} muda quem pode ver`, a.grupo_acesso, b.grupo_acesso);
   if (a.tipo === 'subtabela' && b.tipo === 'subtabela') m.push(...compararListas(a.campos ?? [], b.campos ?? [], `${id}.`));
-  if (!m.length && !igual(a, b)) nota('livre', 'alterado', `${nome} muda só na aparência ou no preenchimento`);
+  if (!m.length && !iguais(a, b)) nota('livre', 'alterado', `${nome} muda só na aparência ou no preenchimento`);
   return m;
 };
 
@@ -71,9 +70,9 @@ export const compararVersoes = (antes, depois) => {
   const m = compararListas(antes.campos ?? [], depois.campos ?? [], '');
   const ordem = (/** @type {any} */ d) => (d.campos ?? []).filter((/** @type {any} */ c) => c.aposentado !== true).map((/** @type {any} */ c) => c.id);
   const comuns = ordem(depois).filter((/** @type {string} */ id) => ordem(antes).includes(id));
-  if (!igual(ordem(antes).filter((/** @type {string} */ id) => comuns.includes(id)), comuns)) m.push({ nivel: 'livre', codigo: 'ordem', campo: null, mensagem: 'muda a ordem dos campos' });
-  for (const [k, nome] of Object.entries(PARTES)) if (!igual(antes[k], depois[k])) m.push({ nivel: 'livre', codigo: k, campo: null, mensagem: `muda ${nome}`, ...(typeof depois[k] === 'string' ? { de: antes[k], para: depois[k] } : {}) });
-  for (const [k, nome] of Object.entries(PARTES_COM_EFEITO)) if (!igual(antes[k], depois[k])) m.push({ nivel: 'atencao', codigo: k, campo: null, mensagem: `muda ${nome}` });
+  if (!iguais(ordem(antes).filter((/** @type {string} */ id) => comuns.includes(id)), comuns)) m.push({ nivel: 'livre', codigo: 'ordem', campo: null, mensagem: 'muda a ordem dos campos' });
+  for (const [k, nome] of Object.entries(PARTES)) if (!iguais(antes[k], depois[k])) m.push({ nivel: 'livre', codigo: k, campo: null, mensagem: `muda ${nome}`, ...(typeof depois[k] === 'string' ? { de: antes[k], para: depois[k] } : {}) });
+  for (const [k, nome] of Object.entries(PARTES_COM_EFEITO)) if (!iguais(antes[k], depois[k])) m.push({ nivel: 'atencao', codigo: k, campo: null, mensagem: `muda ${nome}` });
   return m;
 };
 

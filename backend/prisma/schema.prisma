@@ -157,6 +157,8 @@ model Cliente {
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   conversasAssistente          ConversaAssistente[] // D-PROD-623
   tarefasAssistente            TarefaAssistente[] // D-PROD-629
+  definicoes                   Definicao[] // D-PROD-740
+  definicaoVersoes             DefinicaoVersao[] // D-PROD-740
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -4989,4 +4991,49 @@ model TarefaAssistente {
   @@unique([cliente_id, id])
   @@unique([cliente_id, chave])
   @@index([cliente_id, usuario_id, createdAt])
+}
+
+// Definicao — D-PROD-740. O que se cria sem programar no MAK Studio (módulo, aplicativo e os tipos das outras frentes):
+// `rascunho` é o documento em edição; `versao` sobe a cada gravação e é a trava de edição ao mesmo tempo; `versao_teste`
+// e `versao_real` apontam para o número publicado em cada ambiente. `tipo` é conferido no serviço, sem lista no banco:
+// tipo novo não pede migração. `acesso`: { empresas: ids ou nulo (todas), testadores: ids }.
+model Definicao {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  tipo         String   @db.VarChar(24)
+  nome         String   @db.VarChar(120)
+  situacao     String   @default("rascunho") @db.VarChar(16)
+  rascunho     Json
+  versao       Int      @default(1)
+  versao_teste Int?
+  versao_real  Int?
+  acesso       Json     @default("{}")
+  criado_por   String   @db.VarChar(64)
+  alterado_por String   @db.VarChar(64)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  versoes DefinicaoVersao[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, tipo, situacao])
+}
+
+// DefinicaoVersao — D-PROD-740. Documento publicado, com número. Nunca é alterado: registro feito numa versão antiga
+// continua sendo lido por ela. `sha256` é do texto do documento com as chaves em ordem.
+model DefinicaoVersao {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  definicao_id String   @db.VarChar(64)
+  numero       Int
+  documento    Json
+  sha256       String   @db.VarChar(64)
+  criado_por   String   @db.VarChar(64)
+  createdAt    DateTime @default(now())
+
+  cliente   Cliente   @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  definicao Definicao @relation(fields: [cliente_id, definicao_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, definicao_id, numero])
 }

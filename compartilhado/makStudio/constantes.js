@@ -34,6 +34,9 @@ export const LIMITES = Object.freeze({
   profundidadeDaRegra: 8,
   arquivosPorCampo: 6,
   bytesPorArquivo: 700 * 1024,
+  letrasDoDocumento: 400 * 1000,
+  versoesNaLista: 200,
+  testadores: 200,
 });
 
 /** Id técnico: nasce uma vez e nunca muda. O nome que a pessoa vê é outro campo. */
@@ -72,3 +75,12 @@ export const ehObjeto = (v) => v !== null && typeof v === 'object' && !Array.isA
 
 /** Texto sem caractere de controle (fora quebra de linha e tabulação). @param {string} v */
 export const textoLimpo = (v) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(v) && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(v);
+
+/**
+ * Texto igual para conteúdo igual, em qualquer ordem de chave: o banco guarda o JSON com as chaves reordenadas.
+ * @param {any} v @returns {string}
+ */
+export const textoEstavel = (v) => (Array.isArray(v) ? `[${v.map(textoEstavel).join(',')}]`
+  : ehObjeto(v) ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${textoEstavel(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
+/** @param {any} a @param {any} b */
+export const iguais = (a, b) => textoEstavel(a) === textoEstavel(b);

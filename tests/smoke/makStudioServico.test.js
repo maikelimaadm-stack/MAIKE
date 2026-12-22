@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
 import { criarArmazemEmMemoria, criarServicoDeDefinicoes, criarServicoDeRegistros } from '../../compartilhado/makStudio/servico/index.js';
-import { checklist, saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
+import { checklist, comRecibo, saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
 
 const TODAS = ['visualizar', 'novo', 'editar', 'excluir', 'confirmar', 'cancelar', 'aprovar'];
 const acesso = (o = {}) => ({
   clienteId: 'cli1', usuario: { id: 'u1', rotulo: 'Ana' }, construtor: ['visualizar', 'configurar', 'publicar'],
-  podeNaEmpresa: (e) => ['e1', 'e2'].includes(e), acoesDoModulo: () => TODAS, gruposDoModulo: () => null, ...o,
+  podeNaEmpresa: (e) => ['e1', 'e2'].includes(e), acoesDoModulo: () => TODAS, gruposDoModulo: () => null, hoje: (_e, i) => i.slice(0, 10), ...o,
 });
 const dono = acesso();
 const operador = acesso({ usuario: { id: 'u2', rotulo: 'Beto' }, construtor: [], acoesDoModulo: () => ['visualizar', 'novo', 'editar', 'confirmar'], gruposDoModulo: () => ({}) });
@@ -14,12 +14,11 @@ const maquinas = { m1: { id: 'm1', rotulo: 'Caminhão 12', dados: { placa: 'ABC1
 
 let armazem; let defs; let regs; let relogio; let n;
 beforeEach(() => {
-  armazem = criarArmazemEmMemoria(); relogio = '2026-12-22T12:00:00.000Z'; n = 0;
+  armazem = criarArmazemEmMemoria({ cadastros: { bem_patrimonial: maquinas }, pessoas: ['u1', 'u2'] }); relogio = '2026-12-22T12:00:00.000Z'; n = 0;
   const porta = {
-    catalogo: CATALOGO_DO_MAIKE, agora: () => relogio, hoje: (_e, i) => i.slice(0, 10), novoId: () => `id${(n += 1)}`, transacao: armazem.transacao,
-    lerCadastro: async (_a, alvo, id) => (alvo === 'bem_patrimonial' ? maquinas[id] ?? null : null),
+    catalogo: CATALOGO_DO_MAIKE, agora: () => relogio, novoId: () => `id${(n += 1)}`, transacao: armazem.transacao,
   };
-  defs = criarServicoDeDefinicoes(porta); regs = criarServicoDeRegistros(porta);
+  defs = comRecibo(criarServicoDeDefinicoes(porta)); regs = criarServicoDeRegistros(porta);
 });
 const recusa = (p) => p.then(() => 'passou', (e) => e.codigo);
 const publicar = async (documento) => {
@@ -44,11 +43,42 @@ describe('definições', () => {
   it('simular não guarda; duas pessoas ao mesmo tempo não se atropelam; sem permissão não mexe', async () => {
     const { definicao: d } = await defs.criar(dono, { documento: checklist() });
     const alteracoes = [{ op: 'adicionar_campo', campo: { tipo: 'foto', rotulo: 'Foto' } }];
-    expect(await defs.alterar(dono, { id: d.id, versao: 1, alteracoes, so_simular: true })).toMatchObject({ guardado: false, mudancas: [{ codigo: 'novo' }] });
+    expect(await defs.simular(dono, { id: d.id, alteracoes })).toMatchObject({ mudancas: [{ codigo: 'novo' }] });
     expect((await defs.alterar(dono, { id: d.id, versao: 1, alteracoes })).definicao.versao).toBe(2);
     expect(await recusa(defs.alterar(dono, { id: d.id, versao: 1, alteracoes }))).toBe('definicao_desatualizada');
     expect(await recusa(defs.alterar(operador, { id: d.id, versao: 2, alteracoes }))).toBe('sem_permissao');
     expect(await recusa(defs.trocarRascunho(acesso({ clienteId: 'cli2' }), { id: d.id, versao: 2, documento: checklist() }))).toBe('nao_encontrado');
+  });
+  it('repetir o envio não cria nem publica de novo; o mesmo código com outro conteúdo é recusado', async () => {
+    const pedido = { operation_id: 'x1', documento: checklist() };
+    const um = await defs.criar(dono, pedido);
+    expect(await defs.criar(dono, structuredClone(pedido))).toEqual({ ...um, repetido: true });
+    expect(await defs.listar(dono)).toHaveLength(1);
+    expect((await defs.listar(dono))[0]).not.toHaveProperty('rascunho');
+    expect(await recusa(defs.criar(dono, { ...pedido, documento: saidaDeMadeira() }))).toBe('operacao_repetida');
+    const publica = { operation_id: 'x2', id: um.definicao.id, versao: 1, para: 'teste' };
+    await defs.publicar(dono, publica);
+    expect(await defs.publicar(dono, publica)).toMatchObject({ repetido: true, numero: 1, definicao: { versao: 2 } });
+    expect(await recusa(defs.publicar(acesso({ construtor: ['visualizar'] }), publica))).toBe('sem_permissao');
+    expect(Object.values(armazem.ver('cli1').operacoes).map((o) => o.resposta)).toEqual([{ id: um.definicao.id, versao: 1 }, { id: um.definicao.id, versao: 2, numero: 1, mudancas: [] }]);
+  });
+  it('nasce em branco com alterações, ou de um documento com alterações por cima', async () => {
+    const alteracoes = [{ op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'Motorista' } }];
+    const a = await defs.criar(dono, { tipo: 'modulo', nome: 'Visitas', alteracoes });
+    expect(a.definicao).toMatchObject({ nome: 'Visitas', tipo: 'modulo', rascunho: { campos: [{ id: 'c_motorista' }] } });
+    expect((await defs.criar(dono, { documento: a.definicao.rascunho, alteracoes: [{ op: 'remover_campo', campo: 'c_motorista' }] })).definicao.rascunho.campos).toEqual([]);
+    expect(await recusa(defs.criar(dono, { tipo: 'nada', nome: 'x' }))).toBe('definicao_invalida');
+    expect(await recusa(defs.criar(dono, { tipo: 'modulo', nome: 'x', alteracoes: [{ op: 'apagar_tudo' }] }))).toBe('alteracao_recusada');
+    expect(await recusa(defs.criar(dono, { tipo: 'modulo', nome: 'x', alteracoes: [{ op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'a', padrao: 'a\u0000' } }] }))).toBe('definicao_invalida');
+  });
+  it('mostra o que mudou entre versões e só entrega a quem existe', async () => {
+    let d = await publicar(checklist());
+    d = (await defs.alterar(dono, { id: d.id, versao: d.versao, alteracoes: [{ op: 'adicionar_campo', campo: { tipo: 'inteiro', rotulo: 'Nota' } }] })).definicao;
+    expect(await defs.comparar(dono, { id: d.id, de: 1 })).toMatchObject({ mudancas: [{ codigo: 'novo', campo: 'c_nota' }] });
+    expect(await defs.abrir(dono, d.id)).toMatchObject({ publicacao: { ok: true }, versoes: [{ numero: 1, criado_por: 'u1' }] });
+    expect(await recusa(defs.comparar(dono, { id: d.id, de: 1, ate: 7 }))).toBe('nao_encontrado');
+    expect(await recusa(defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: ['e9'], testadores: [] }))).toBe('nao_encontrado');
+    expect(await recusa(defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: null, testadores: ['u9'] }))).toBe('nao_encontrado');
   });
   it('voltar a uma versão antiga aposenta o que nasceu depois', async () => {
     let d = await publicar(checklist());
