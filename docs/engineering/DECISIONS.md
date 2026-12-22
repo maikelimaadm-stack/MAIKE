@@ -16725,4 +16725,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCampo` (novo), `catalogoSistemaPuro` e `catalogoSistemaGuardas`.
 
+## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
+
+**Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673
+
+- **Contexto:** o cartão parava em 20 linhas sem avisar: numa nota de 25 itens, os últimos e as parcelas sumiam. E desconto, acréscimo, frete e outras despesas, lote, validade e o lançamento financeiro gerado junto eram gravados sem aparecer. A pessoa confirmava o que não via.
+- **Decisão:** (1) nada se corta: valor comprido vira mais linhas, e o que passa de 400 linhas é recusado com o pedido de dividir. (2) O que muda o valor vem antes dos itens. (3) O campo que nenhuma linha mostra sai no fim, pelo nome dele: campo novo numa rota aparece sem ninguém editar o cartão. (4) A IA continua recebendo só as 20 primeiras linhas, porque foi ela que escreveu o pedido.
+- **Alternativa recusada:** acrescentar só os campos que faltavam. O próximo campo novo voltaria a ser gravado calado.
+- **Aplicativo antigo:** ainda mostra só 20 linhas; por isso o dinheiro e o total de itens vêm primeiro.
+- **R14/R15/R16:** mesmo desenho do cartão, só com mais linhas. No iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** reverter o commit.
+- **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
+
 <!-- Próxima decisão: D-PROD-657 -->
