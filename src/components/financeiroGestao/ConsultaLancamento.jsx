@@ -234,9 +234,8 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             <h2 className="lf-registro__parceiro">{d.parceiro_nome || "—"}</h2>
             <div className="lf-registro__sub">
               <Selo status={situacao} rotulo={ROTULO_SITUACAO_REGISTRO[situacao] ?? d.status} testId="status-lancamento" />
-              <DirecaoLancamento direcao={d.direcao} />
-              <span>
-                · {ROTULO_CONTEUDO[/** @type {keyof typeof ROTULO_CONTEUDO} */ (d.conteudo)] ?? d.conteudo} · {ROTULO_CONDICAO[/** @type {keyof typeof ROTULO_CONDICAO} */ (d.condicao)] ?? d.condicao}
+              <span className="lf-registro__tipo">
+                <DirecaoLancamento direcao={d.direcao} /> · {ROTULO_CONTEUDO[/** @type {keyof typeof ROTULO_CONTEUDO} */ (d.conteudo)] ?? d.conteudo} · {ROTULO_CONDICAO[/** @type {keyof typeof ROTULO_CONDICAO} */ (d.condicao)] ?? d.condicao}
               </span>
             </div>
           </div>

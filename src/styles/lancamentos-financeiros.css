@@ -225,6 +225,33 @@
   font-weight: var(--ds-peso-rotulo);
 }
 
+/* a linha do celular em dois pares: o prazo usa a largura que sobra embaixo do valor */
+.lf-linha,
+.lf-linha__par {
+  display: flex;
+  min-width: 0;
+}
+
+.lf-linha {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lf-linha__par {
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lf-linha__par > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lf-linha__par > :last-child:not(:first-child) {
+  flex: 0 0 auto;
+}
+
 /* na linha do celular, só a cor muda: o tamanho e o lugar são os da lista do aparelho */
 .ds-lista .ds-linha .lf-vencida:not(#lf-a#lf-b#lf-c#lf-d#lf-e#lf-f) {
   color: var(--ds-erro);
@@ -279,10 +306,6 @@
   gap: 6px 8px;
   margin-top: 6px;
   color: var(--ds-texto-2);
-}
-
-.lf-registro__sub .lf-direcao + span {
-  margin-left: -4px;
 }
 
 .lf-registro__aviso {

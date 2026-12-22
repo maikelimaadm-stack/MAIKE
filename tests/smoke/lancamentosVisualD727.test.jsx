@@ -84,7 +84,10 @@ describe('o card', () => {
   it('celular: a linha da lista do sistema, com o ponto na cor da situação', () => {
     const c = card(vencida, { celular: true });
     expect(c.querySelector('.ds-linha__detalhe')).toHaveTextContent('Venceu 08/11/2026 · há 8 dias');
-    expect(c.querySelector('.ds-linha__valor')).toHaveTextContent(/R\$\s1\.250,00A pagar/);
+    // o valor em cima e a direção embaixo, cada um no par da sua linha: o prazo usa a largura que sobra
+    const [cima, baixo] = c.querySelectorAll('.lf-linha__par');
+    expect(cima).toHaveTextContent(/R\$\s1\.250,00$/);
+    expect(baixo).toHaveTextContent('Venceu 08/11/2026 · há 8 diasA pagar');
     expect([vencida, emDia, rascunho].map((i) => corDoPonto(i, HOJE))).toEqual(['var(--ds-erro)', 'var(--ds-acento)', 'var(--ds-texto-3)']);
   });
 });

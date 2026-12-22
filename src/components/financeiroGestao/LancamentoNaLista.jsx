@@ -90,15 +90,15 @@ export function CorpoDoCardLancamento({ item, locale, hoje = undefined, campos, 
       ...extras.map((x) => `${x.rotulo} ${x.valor}`),
     ].filter(Boolean);
     return (
-      <span className="ds-linha__conteudo">
-        <span className="ds-linha__texto">
+      <span className="lf-linha">
+        <span className="lf-linha__par">
           <span className="ds-linha__titulo">
             <span className="ds-linha__nome">{nome}</span>
           </span>
-          {detalhe.length ? <span className={`ds-linha__detalhe${vencido ? " lf-vencida" : ""}`} data-testid={`lancamento-detalhe-${item.id}`}>{detalhe.join(" · ")}</span> : null}
-        </span>
-        <span className="ds-linha__valor">
           {comValor ? <span className={`ds-linha__numero${aberto ? "" : " lf-suave"}`}>{valor}</span> : null}
+        </span>
+        <span className="lf-linha__par">
+          <span className={`ds-linha__detalhe${vencido ? " lf-vencida" : ""}`} data-testid={`lancamento-detalhe-${item.id}`}>{detalhe.join(" · ")}</span>
           {tem("direcao") ? <span className="ds-linha__rotulo"><DirecaoLancamento direcao={item.direcao} tamanho={12} /></span> : null}
         </span>
       </span>

@@ -42,7 +42,7 @@ const coluna = (id, width, padrao = true) => /** @type {any} */ (Object.definePr
 
 /** Computador: quem é, para onde vai o dinheiro, quando vence, a situação e, por último, quanto falta. */
 export const LANCAMENTOS_COLUNAS = [
-  coluna("numero", 60),
+  coluna("numero", 80),
   coluna("parceiro", 230),
   coluna("direcao", 104),
   coluna("proximo_vencimento", 196),
@@ -61,9 +61,9 @@ export const LANCAMENTOS_COLUNAS = [
  * @param {boolean} celular
  */
 export const colunasEstreitas = (celular) => [
-  coluna("parceiro", celular ? 136 : 196),
-  coluna("saldo_aberto", celular ? 96 : 112),
-  Object.defineProperty(coluna("proximo_vencimento", celular ? 98 : 110), "label", { get: () => t("finance.vencimento", "Vencimento"), enumerable: true }),
+  coluna("parceiro", celular ? 124 : 196),
+  coluna("saldo_aberto", celular ? 90 : 112),
+  Object.defineProperty(coluna("proximo_vencimento", celular ? 100 : 110), "label", { get: () => t("finance.vencimento", "Vencimento"), enumerable: true }),
   coluna("status", 118),
   coluna("valor_total", 104),
   coluna("numero", 60, false),
