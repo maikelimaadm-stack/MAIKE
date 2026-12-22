@@ -16,6 +16,8 @@ import { mensagemNumero } from "@/components/financeiroGestao/lancamentoModelo";
 import LotesDaConfirmacao from "@/components/financeiroGestao/LotesDaConfirmacao";
 import { lotesDaConfirmacao } from "@/lib/estoqueLotesRegras";
 import SimNao from "@/components/common/SimNao";
+import EscolhaDocumentoEstoque from "@/components/financeiroGestao/EscolhaDocumentoEstoque";
+import { EFEITO_GERA, EFEITO_VINCULADO, conferirDocumento, documentoDoBloqueio, efeitoNoEstoque, explicacaoDoEfeito, nomeDoDocumento, opcoesDoEfeito } from "@/lib/vinculoEstoqueRegras";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /**
@@ -53,7 +55,7 @@ const opcoesDeMetodo = (metodos) => metodos.map((m) => ({ value: m, label: ROTUL
  * definitiva NESTE diálogo ("Repetir o mesmo envio"): só ela reaproveita a
  * chave pendente sem perguntar (§8.7). Diálogo novo = envio novo.
  * @param {(arg: any, opcoes: { retentativa: boolean }) => Promise<unknown>} enviar
- * @param {{ locale: string, moeda: string, casas: number }} c
+ * @param {{ locale: string, moeda: string, casas: number, direcao?: string|null }} c
  * @param {(r: unknown) => void} [aoConcluir]
  * @param {((erro: unknown) => string) | null} [mensagemDoErro] a frase da recusa definitiva no lugar de
  *   `mensagemErroGestao` (o vocabulário da tela que abriu o diálogo). Sem ela, a frase de sempre.
@@ -159,14 +161,43 @@ function AvisoDoEnvio({ estado, onConsultar = null }) {
  *   fusoConfigurado: boolean,
  *   podeLiquidar: boolean,
  *   onFechar: () => void,
- *   onConfirmar: (p: { baixa_no_ato: { metodo: string, data: string, referencia?: string } | null, lotes_por_item?: Array<Record<string, unknown>> }, opcoes: { retentativa: boolean }) => Promise<unknown>,
+ *   onPrever?: ((estoque: { efeito: string, documentoId: string|null }) => Promise<{ plano: any, bloqueios: any[] }>) | null,
+ *   onConfirmar: (p: { baixa_no_ato: { metodo: string, data: string, referencia?: string } | null, lotes_por_item?: Array<Record<string, unknown>>, estoque?: { efeito: string, documentoId: string|null } }, opcoes: { retentativa: boolean }) => Promise<unknown>,
  *   onConsultar: () => void,
  * }} props
+ * D-PROD-724: com mercadoria, a pessoa escolhe o que acontece com o estoque: dar entrada (ou saída) agora, como sempre;
+ * ligar a um documento do Estoque que já existe; ou lançar só no financeiro. `onPrever` refaz a prévia para a escolha.
  */
-export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fusoConfigurado, podeLiquidar, onFechar, onConfirmar, onConsultar }) {
+export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, perfil, hoje, fusoConfigurado, podeLiquidar, onFechar, onPrever = null, onConfirmar, onConsultar }) {
   const celular = useCelular();
   const c = { locale: perfil.locale, moeda: registro?.moeda || perfil.moeda, casas: Number.isInteger(registro?.moeda_casas) ? registro.moeda_casas : perfil.moeda_casas };
-  const { estado, disparar } = useEnvioUnico(onConfirmar, c);
+  const { estado, disparar } = useEnvioUnico(onConfirmar, { ...c, direcao: registro?.direcao ?? null });
+  const comEscolha = Boolean(onPrever) && efeitoNoEstoque(registro) !== null;
+  const [efeito, setEfeito] = useState(EFEITO_GERA);
+  const [documento, setDocumento] = useState(/** @type {any} */ (null));
+  const [previa, setPrevia] = useState(previaInicial);
+  const [prevendo, setPrevendo] = useState(/** @type {'nao'|'sim'|'falhou'} */ ("nao"));
+  const seqPrevia = useRef(0);
+  /** Refaz a prévia da escolha; a resposta de uma escolha antiga é descartada. @param {string} novo @param {any} doc */
+  const escolherEstoque = async (novo, doc) => {
+    setEfeito(novo);
+    setDocumento(doc);
+    const seq = ++seqPrevia.current;
+    if (!onPrever || (novo === EFEITO_VINCULADO && !doc)) return setPrevendo("nao");
+    setPrevendo("sim");
+    try {
+      const nova = await onPrever({ efeito: novo, documentoId: novo === EFEITO_VINCULADO ? String(doc.id) : null });
+      if (seqPrevia.current !== seq) return undefined;
+      setPrevia(nova);
+      setPrevendo("nao");
+    } catch {
+      if (seqPrevia.current === seq) setPrevendo("falhou");
+    }
+    return undefined;
+  };
+  const mexeNoEstoque = efeito === EFEITO_GERA;
+  const faltaDocumento = efeito === EFEITO_VINCULADO && !documento;
+  const erroDocumento = efeito === EFEITO_VINCULADO ? conferirDocumento(registro, documento, c).erro : "";
   const [baixa, setBaixa] = useState(false);
   const metodos = perfil.metodos_permitidos ?? [];
   const [metodo, setMetodo] = useState(() => (metodos.includes(registro?.metodo_preferido) ? registro.metodo_preferido : metodos[0] ?? ""));
@@ -174,7 +205,9 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
   const [referencia, setReferencia] = useState("");
   const plano = previa?.plano ?? {};
   const resumo = plano.resumo ?? {};
-  const bloqueios = previa?.bloqueios ?? [];
+  // Sem o documento escolhido, a prévia na tela é a da escolha anterior: o que falta é escolher.
+  const bloqueios = faltaDocumento || prevendo === "sim" ? [] : previa?.bloqueios ?? [];
+  const documentoApontado = comEscolha && mexeNoEstoque ? documentoDoBloqueio(bloqueios) : null;
   // `plano: null` = o servidor recusou o PLANEJAMENTO (os bloqueios dizem por quê):
   // não há parcelas, estoque nem títulos a anunciar.
   const semPlano = previa != null && previa.plano == null && bloqueios.length > 0;
@@ -188,8 +221,10 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
   const pagar = registro?.direcao === "PAGAR";
   // D-PROD-282 em todas as telas: produto com lote — lote e validade na compra, escolha do lote na venda. O servidor só
   // recebe o lote na confirmação (`lotes_por_item`); sem pendência de lote, o botão confirma.
-  const [estadoLotes, setEstadoLotes] = useState(/** @type {Record<string, any>} */ ({}));
-  const efeitosDoLado = (pagar ? plano.efeitos_estoque?.entradas : plano.efeitos_estoque?.saidas) ?? [];
+  // D-PROD-724: na compra, os campos já vêm com o lote e a validade da linha do lançamento.
+  const [estadoLotes, setEstadoLotes] = useState(/** @type {() => Record<string, any>} */ (() =>
+    Object.fromEntries((Array.isArray(registro?.itens) ? registro.itens : []).filter((/** @type {any} */ i) => registro?.direcao === "PAGAR" && (i?.lote_fabricante || i?.data_validade)).map((/** @type {any} */ i) => [i.ordem, { lote: String(i.lote_fabricante ?? ""), validade: String(i.data_validade ?? "") }]))));
+  const efeitosDoLado = !mexeNoEstoque ? [] : (pagar ? plano.efeitos_estoque?.entradas : plano.efeitos_estoque?.saidas) ?? [];
   const conferenciaLotes = lotesDaConfirmacao(registro?.direcao, efeitosDoLado, estadoLotes);
   const mudarLote = (/** @type {number} */ n, /** @type {Record<string, unknown>} */ patch) =>
     setEstadoLotes((atual) => ({ ...atual, [n]: { ...(atual[n] ?? {}), ...patch } }));
@@ -214,12 +249,13 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
     <button
       type="button"
       className={BOTAO_PRIMARIO}
-      disabled={enviando || bloqueios.length > 0 || Boolean(erroBaixa) || Boolean(conferenciaLotes.pendencia)}
+      disabled={enviando || prevendo !== "nao" || faltaDocumento || Boolean(erroDocumento) || bloqueios.length > 0 || Boolean(erroBaixa) || Boolean(conferenciaLotes.pendencia)}
       data-testid="botao-confirmar-definitivo"
       onClick={() =>
         disparar({
           baixa_no_ato: baixa ? { metodo, data: dataBaixa, ...(referencia.trim() ? { referencia: referencia.trim() } : {}) } : null,
           ...(conferenciaLotes.lotes_por_item.length ? { lotes_por_item: conferenciaLotes.lotes_por_item } : {}),
+          ...(mexeNoEstoque ? {} : { estoque: { efeito, documentoId: efeito === EFEITO_VINCULADO ? String(documento.id) : null } }),
         })
       }
     >
@@ -237,6 +273,10 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
       descricao={
       semPlano ? (
         "Este lançamento ainda não pode ser confirmado: nada será criado enquanto houver a pendência abaixo."
+      ) : !mexeNoEstoque ? (
+        <>
+          Isto criará {nParcelas} {nParcelas === 1 ? "parcela" : "parcelas"} e registrará {formatarMoeda(valorTitulos, c)} em títulos {pagar ? "a pagar" : "a receber"}. O estoque não muda.
+        </>
       ) : (
         <>
           Isto criará {nParcelas} {nParcelas === 1 ? "parcela" : "parcelas"}, movimentará {nEstoque} {nEstoque === 1 ? "item" : "itens"} no estoque e registrará{" "}
@@ -254,6 +294,36 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
       </>
       }
     >
+      {comEscolha ? (
+        <div className="space-y-2" data-testid="confirmacao-estoque">
+          {/* Uma coluna só: na janela, a grade de quatro cortava os nomes. */}
+          <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 [--b1-colunas:1]">
+            <EscolhaSegmentada
+              rotulo="Estoque"
+              segmentado
+              testId="confirmacao-estoque-efeito"
+              value={efeito}
+              readOnly={enviando}
+              onChange={(v) => void escolherEstoque(v, v === EFEITO_VINCULADO ? documentoApontado : null)}
+              opcoes={opcoesDoEfeito(registro?.direcao)}
+            />
+            <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="confirmacao-estoque-explicacao">
+              {explicacaoDoEfeito(efeito, registro?.direcao)}
+            </B1TextoDeApoio>
+          </div>
+          {efeito === EFEITO_VINCULADO ? (
+            <EscolhaDocumentoEstoque empresaId={registro?.empresa_id ?? null} registro={registro} value={documento} onChange={(o) => void escolherEstoque(EFEITO_VINCULADO, o)} locale={c.locale} desabilitado={enviando} testId="confirmacao-documento-estoque" />
+          ) : null}
+          {prevendo === "sim" ? (
+            <p role="status" className="text-[12px] text-[var(--ds-texto-2)]" data-testid="confirmacao-prevendo">Refazendo a prévia…</p>
+          ) : prevendo === "falhou" ? (
+            <p role="alert" className="text-[12px] text-[var(--ds-erro)]" data-testid="confirmacao-previa-falhou">
+              Não foi possível refazer a prévia.{" "}
+              <button type="button" className="underline" onClick={() => void escolherEstoque(efeito, documento)}>Tentar novamente</button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {itensDoPlano.length ? (
         <RateioItensLancamento
           itens={itensDoPlano}
@@ -269,7 +339,7 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
         // Aviso é INFORMATIVO (os bloqueios vêm à parte, em `bloqueios`).
         <ul className="list-disc space-y-1 pl-5 text-[12px] text-[var(--ds-texto-2)]" data-testid="previa-avisos">
           {plano.avisos.map((/** @type {any} */ a, /** @type {number} */ k) => (
-            <li key={k}>{mensagemDoAvisoDoPlano(a, { ...c, direcao: registro?.direcao, residuoTotal, semEstoque: nEstoque === 0 })}</li>
+            <li key={k}>{mensagemDoAvisoDoPlano(a, { ...c, direcao: registro?.direcao, residuoTotal, semEstoque: !mexeNoEstoque || nEstoque === 0 })}</li>
           ))}
         </ul>
       ) : null}
@@ -281,6 +351,11 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
               <li key={k}>{mensagemDoBloqueio(b, c)}</li>
             ))}
           </ul>
+          {documentoApontado ? (
+            <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={() => void escolherEstoque(EFEITO_VINCULADO, documentoApontado)} data-testid="confirmacao-ligar-apontado">
+              Ligar à {nomeDoDocumento(registro?.direcao)} nº {documentoApontado.numero}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {!bloqueios.length ? (

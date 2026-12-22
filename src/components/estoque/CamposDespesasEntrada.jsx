@@ -19,6 +19,7 @@ import {
   totalDasDespesas,
 } from "@/lib/estoqueDespesasRegras";
 import { listarFornecedoresDaEntrada } from "@/services/estoqueEntradasService";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 const IconeNovo = iconeDaAcao("novo");
 const IconeExcluir = iconeDaAcao("excluir");
@@ -33,11 +34,12 @@ const opcaoSimples = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""
  * (opcionais: a fatura do frete pode ser de outro fornecedor). O servidor rateia entre os produtos e grava o custo.
  * D-PROD-721: o mesmo componente no lançamento financeiro (`financeiro`): o número no locale e nas casas da moeda, o
  * fornecedor pela lista do Financeiro e a escolha de onde a despesa é cobrada.
- * @param {{ empresaId: string|null, linhas: any[], onMudar: (linhas: any[]) => void, erros: Record<string, string>, prefixo?: string, readOnly?: boolean,
+ * D-PROD-724: na entrada que gera a conta a pagar (`escolheCobranca`), a mesma escolha aparece.
+ * @param {{ empresaId: string|null, linhas: any[], onMudar: (linhas: any[]) => void, erros: Record<string, string>, prefixo?: string, readOnly?: boolean, escolheCobranca?: boolean,
  *   financeiro?: null | { locale: string, simbolo: string, limites: { inteiros: number, casas: number }, formatar: (v: string) => string,
  *     buscarFornecedor: (a: { q?: string, cursor?: string|null, limit?: number }) => Promise<any> } }} props
  */
-export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erros, prefixo = "entrada", readOnly = false, financeiro = null }) {
+export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erros, prefixo = "entrada", readOnly = false, financeiro = null, escolheCobranca = false }) {
   const mudar = (/** @type {number} */ i, /** @type {Record<string, any>} */ mudanca) => onMudar(linhas.map((l, j) => (j === i ? { ...l, ...mudanca } : l)));
   const total = totalDasDespesas(linhas, financeiro ?? {});
   const despesaNova = () => (financeiro ? { ...linhaVaziaDespesa(), cobranca: COBRANCA_NESTE_DOCUMENTO } : linhaVaziaDespesa());
@@ -76,7 +78,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                 <div className={celular ? "min-w-0" : "b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2"}>
                   <CampoEscolhaCurta label="Tipo" value={d.tipo} onChange={(v) => mudar(i, { tipo: v })} options={[...TIPOS_DESPESA]} readOnly={readOnly} required error={erros[`${p}tipo`]} span={4} />
                   <CampoNumero
-                    label={`Valor (${financeiro?.simbolo ?? "R$"})`}
+                    label={`Valor (${financeiro?.simbolo ?? simboloDaEmpresa()})`}
                     value={d.valor}
                     onChange={(v) => mudar(i, { valor: v })}
                     locale={financeiro?.locale ?? LOCALE_DESPESA}
@@ -89,7 +91,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                     testId={`${prefixo}-despesa-${i}-valor`}
                   />
                   <CampoEscolhaCurta label="Rateio" value={d.criterio} onChange={(v) => mudar(i, { criterio: v })} options={[...CRITERIOS_DESPESA]} readOnly={readOnly} required error={erros[`${p}criterio`]} span={4} />
-                  {financeiro ? (
+                  {financeiro || escolheCobranca ? (
                     <CampoEscolhaCurta label="Cobrada" value={d.cobranca ?? COBRANCA_NESTE_DOCUMENTO} onChange={(v) => mudar(i, { cobranca: v })} options={[...COBRANCAS_DESPESA]} readOnly={readOnly} required span={4} />
                   ) : null}
                   <CampoTexto
@@ -98,7 +100,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                     onChange={(v) => mudar(i, { descricao: v })}
                     maxLength={120}
                     readOnly={readOnly}
-                    span={financeiro ? 8 : 12}
+                    span={financeiro || escolheCobranca ? 8 : 12}
                     required={d.tipo === "OUTRA"}
                     error={erros[`${p}descricao`]}
                     keepCase

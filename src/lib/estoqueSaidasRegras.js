@@ -16,9 +16,11 @@ import { lerNumeroLocal } from '@/lib/dinheiroDecimal';
 import { formatarQtd } from '@/lib/estoqueConsultaRegras';
 import { LIMITES_ENTRADA, LOCALE_ENTRADA, paraCampo, produtoDaLinhaGravada, unidadeEstoqueDe } from '@/lib/estoqueEntradasRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
+import { mensagemDoDocumentoLigado } from '@/lib/vinculoEstoqueRegras';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
 
 export const MAX_ITENS_SAIDA = 50;
+const TAMANHO_DOCUMENTO = 64;
 export const ROTULO_STATUS_SAIDA = Object.freeze({ CONFIRMADA: 'Confirmada', EXCLUIDA: 'Excluída' });
 
 let sequenciaDeLinha = 0;
@@ -38,6 +40,8 @@ export const formularioVazioSaida = (hoje) => ({
   centro_custo: /** @type {null | { id: string, rotulo: string }} */ (null),
   centro_resultado: /** @type {null | { id: string, rotulo: string }} */ (null),
   observacao: '',
+  // D-PROD-724: o número da nota (D-PROD-671), para ligar a venda e avisar documento parecido.
+  documento_numero: '',
   itens: [linhaVaziaSaida()],
 });
 
@@ -59,6 +63,7 @@ export const validarFormularioSaida = (form, hoje) => {
   const itens = Array.isArray(form.itens) ? form.itens : [];
   if (!itens.length) erros.itens = 'Inclua ao menos um produto.';
   if (itens.length > MAX_ITENS_SAIDA) erros.itens = `No máximo ${MAX_ITENS_SAIDA} produtos por saída.`;
+  if (tamanho(form.documento_numero) > TAMANHO_DOCUMENTO) erros.documento_numero = `No máximo ${TAMANHO_DOCUMENTO} caracteres.`;
   // D-PROD-574: o mesmo produto no mesmo depósito pode repetir em outra linha (outro lote ou outra quantidade).
   itens.forEach((/** @type {any} */ l, i) => {
     const p = `itens.${i}.`;
@@ -83,6 +88,7 @@ export const montarCorpoSaida = (empresaId, form, operationId) => ({
   centro_custo_id: form.centro_custo?.id ?? null,
   centro_resultado_id: form.centro_resultado?.id ?? null,
   observacao: tamanho(form.observacao) ? String(form.observacao).trim() : null,
+  documento_numero: tamanho(form.documento_numero) ? String(form.documento_numero).trim() : null,
   itens: form.itens.map((/** @type {any} */ l) => ({
     produto_id: l.produto.id,
     local_estoque_id: l.deposito.id,
@@ -117,6 +123,7 @@ export const formularioDaSaida = (s) => {
     centro_custo: opcaoOuNada(s?.centro_custo_id, s?.centro_custo_nome),
     centro_resultado: opcaoOuNada(s?.centro_resultado_id, s?.centro_resultado_nome),
     observacao: String(s?.observacao ?? ''),
+    documento_numero: String(s?.documento_numero ?? ''),
     itens: itens.length ? itens : [linhaVaziaSaida()],
   };
 };
@@ -203,6 +210,11 @@ export const mensagemErroSaida = (erro, padrao, itens = []) => {
         : '';
       return `Não há saldo suficiente ${onde.linha ? `na ${onde.linha}` : 'no depósito'}${valores}. ${NADA}`;
     }
+    // D-PROD-724: a saída ligada a uma venda e o documento repetido (D-PROD-671).
+    case 'SAIDA_ESTOQUE_VINCULADA':
+      return `${mensagemDoDocumentoLigado(reason, details, 'saída')} Nada foi alterado.`;
+    case 'SAIDA_ESTOQUE_DOCUMENTO_CONFLITANTE':
+      return `Este documento já está ${details.lancamento_numero ? `em um lançamento de venda com produtos (nº ${details.lancamento_numero}): a mercadoria sai por ele, não por saída manual` : details.saida_numero ? `na saída nº ${details.saida_numero}` : 'em outra saída confirmada'}. ${NADA}`;
     case 'SAIDA_ESTOQUE_MOVIMENTO_POSTERIOR':
       return 'O produto já teve outro movimento neste depósito depois desta saída: ela não pode ser excluída. Para corrigir, lance uma entrada. Nada foi alterado.';
     case 'SAIDA_ESTOQUE_STATUS_INVALIDO':

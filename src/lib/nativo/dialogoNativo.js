@@ -8,20 +8,13 @@
  *
  * No nativo, se o plugin falhar, resolve como cancelado (false/null): nunca cai na caixa do navegador.
  */
-import { Capacitor } from "@capacitor/core";
+import { ehAppNativo } from "./plataforma.js";
 import { Dialog } from "@capacitor/dialog";
 import { ehIos } from "./escolhaNativaIos.js";
 
 export const TITULO_PADRAO = "MAK Gestão";
 
-/** @returns {boolean} */
-export function ehAppNativo() {
-  try {
-    return Capacitor.isNativePlatform() === true;
-  } catch {
-    return false;
-  }
-}
+export { ehAppNativo };
 
 /**
  * @param {{ titulo?: string, mensagem: string, textoConfirmar?: string, textoCancelar?: string }} p

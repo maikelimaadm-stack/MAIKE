@@ -8,17 +8,23 @@
  *   tablet      768 a 1023 px
  *   computador  1024 px ou mais
  *
- * As peças do Base1 que ainda decidem em 639 px (`useCelular`) continuam como estão; migrar cada uma é trabalho de
- * tela, com teste de renderização na largura (plano da auditoria de organização do sistema).
+ * As peças do Base1 (linhas, folhas e cartões do celular) decidem em 639 px (`useCelular`): é o corte `pecasDeCelular`,
+ * o mesmo do CSS delas. Levar uma peça para a faixa do celular muda o desenho entre 640 e 767 px: é trabalho de visual.
+ *
+ * D-PROD-693: nenhum outro arquivo de `src` escreve largura de tela à mão numa consulta (`larguraUnicaD693.test.js`).
  * O toque é outra pergunta (`pointer: coarse`): um tablet pode ter mouse e um computador pode ter tela de toque.
  */
 
+/** Até onde as peças do Base1 usam o desenho de celular (`src/lib/base1/modeloMobile.js`). */
+export const LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR = 639;
 export const LARGURA_MAXIMA_DO_CELULAR = 767;
 export const LARGURA_MAXIMA_DO_TABLET = 1023;
 
 export const CONSULTAS_DE_TELA = Object.freeze({
+  pecasDeCelular: `(max-width: ${LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR}px)`,
   celular: `(max-width: ${LARGURA_MAXIMA_DO_CELULAR}px)`,
   tablet: `(min-width: ${LARGURA_MAXIMA_DO_CELULAR + 1}px) and (max-width: ${LARGURA_MAXIMA_DO_TABLET}px)`,
+  ateOTablet: `(max-width: ${LARGURA_MAXIMA_DO_TABLET}px)`,
   computador: `(min-width: ${LARGURA_MAXIMA_DO_TABLET + 1}px)`,
   daCascaDeComputador: `(min-width: ${LARGURA_MAXIMA_DO_CELULAR + 1}px)`,
   toque: "(pointer: coarse)",

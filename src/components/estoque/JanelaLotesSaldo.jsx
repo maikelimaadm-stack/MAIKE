@@ -5,8 +5,9 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
 import { formatarCustoUnitario, formatarQtd } from "@/lib/estoqueConsultaRegras";
 import { avisoDoLote } from "@/lib/estoqueLotesRegras";
+import { diaNaTela } from "@/lib/regional/formato";
 
-const dataBr = (/** @type {string|null} */ d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
+const dataBr = (/** @type {string|null} */ d) => (d ? diaNaTela(d) : "—");
 
 /**
  * D-PROD-282 — detalhe do saldo POR LOTE (produto que controla lote) num depósito: lote, validade, saldo, custo do lote

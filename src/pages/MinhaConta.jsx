@@ -23,6 +23,7 @@ import { alterarMinhaSenha, sairDosOutrosAparelhos } from "@/services/sessionSer
 import { resultadoIncerto } from "@/services/usuarioAdminService";
 import { pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 import "@/styles/mk-minha-conta.css";
 
 /** Valor do campo "Novo dono" enquanto ninguém foi escolhido (não é id de usuário). */
@@ -94,7 +95,7 @@ const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm
  */
 export default function MinhaConta() {
   const { user, logout } = useAuth();
-  const celular = useMediaQuery("(max-width: 767px)");
+  const celular = useMediaQuery(CONSULTAS_DE_TELA.celular);
   const { data: situacao, isLoading, isError, refetch } = useQuery(/** @type {import("@tanstack/react-query").UseQueryOptions<any>} */ ({
     queryKey: ["conta-situacao-exclusao"],
     queryFn: () => getSituacaoDaExclusao(),

@@ -1,5 +1,6 @@
 import React from "react";
 import { useMediaQuery } from "@/components/common/MobileSheet";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 /*
  * Contexto da casca do Detalhes do Lote v12 (`PainelPasto`, D-PROD-218).
@@ -98,7 +99,7 @@ export function useRodapeProprio(ativo) {
  * @returns {ModoPasto}
  */
 export function useModoPasto() {
-  const desktop = useMediaQuery("(min-width: 1024px)");
-  const tabletOuMais = useMediaQuery("(min-width: 768px)");
+  const desktop = useMediaQuery(CONSULTAS_DE_TELA.computador);
+  const tabletOuMais = useMediaQuery(CONSULTAS_DE_TELA.daCascaDeComputador);
   return desktop ? "desktop" : tabletOuMais ? "tablet" : "celular";
 }

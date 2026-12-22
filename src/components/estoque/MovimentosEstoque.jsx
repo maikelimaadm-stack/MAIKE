@@ -41,6 +41,7 @@ import { detalharEntradaEstoque } from "@/services/estoqueEntradasService";
 import { detalharSaidaEstoque } from "@/services/estoqueSaidasService";
 import { listarDepositosDoFiltro, listarDocumentosEstoque, listarMovimentosEstoque, listarProdutosDoFiltro } from "@/services/estoqueConsultaService";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
+import { mensagensDosAvisos } from "@/lib/vinculoEstoqueRegras";
 
 const NO_OP = () => {};
 
@@ -412,6 +413,14 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     setEditando(null);
     setCopiando(null);
     await invalidarEstoque(queryClient, empresaId);
+    // D-PROD-724: o que o servidor avisou ao gravar (documento parecido, quantidade diferente) e a conta gerada junto.
+    const documento = r?.entrada ?? r?.saida ?? null;
+    const gerado = documento?.lancamento_gerado ?? null;
+    if (gerado?.id) {
+      queryClient.invalidateQueries({ queryKey: ["lancamentos-financeiros-gestao"] });
+      toast.success(`Conta a ${r?.saida ? "receber" : "pagar"} nº ${gerado.numero ?? "—"} gerada.`);
+    }
+    for (const a of mensagensDosAvisos(documento?.avisos, { itens: documento?.itens })) toast.warning(a.titulo, { description: a.texto });
     // Edição: o detalhe reabre já com a versão nova (a resposta do PATCH é o detalhe completo).
     if (r?.editada && r.entrada?.id) queryClient.setQueryData(chaveDetalheEntrada(empresaId, String(r.entrada.id)), r.entrada);
     if (r?.editada && r.saida?.id) queryClient.setQueryData(chaveDetalheSaida(empresaId, String(r.saida.id)), r.saida);

@@ -32,6 +32,8 @@ import {
   previaOperacaoFinanceira,
   confirmarOperacaoFinanceira,
   cancelarOperacaoFinanceira,
+  vincularEstoqueOperacaoFinanceira,
+  desvincularEstoqueOperacaoFinanceira,
   getElegibilidadeOperacaoFinanceira,
   retificarOperacaoFinanceira,
   excluirOperacaoFinanceira,
@@ -158,8 +160,19 @@ export const obterLancamento = async (empresaId, id) => getOperacaoFinanceira(id
  */
 export const obterElegibilidade = async (empresaId, id) => getElegibilidadeOperacaoFinanceira(id, exigirEmpresa(empresaId, 'obterElegibilidade', RESOURCE));
 
-/** @param {string|null} empresaId @param {string} id */
-export const previaLancamento = async (empresaId, id) => previaOperacaoFinanceira(id, exigirEmpresa(empresaId, 'previaLancamento', RESOURCE));
+/**
+ * D-PROD-724 — o que a confirmação fará com o estoque, no formato do corpo: dar entrada/saída agora (nada vai: o de
+ * sempre), ligar a um documento que já existe, ou só no financeiro. Vale para a prévia e para a confirmação.
+ * @param {{ efeito: string, documentoId?: string|null }|null|undefined} estoque
+ */
+export const corpoDoEstoque = (estoque) => {
+  if (estoque?.efeito === 'NENHUM') return { efeito_estoque: 'NENHUM' };
+  if (estoque?.efeito === 'VINCULADO' && estoque.documentoId) return { vinculo_estoque_id: estoque.documentoId };
+  return {};
+};
+
+/** @param {string|null} empresaId @param {string} id @param {{ efeito: string, documentoId?: string|null }|null} [estoque] */
+export const previaLancamento = async (empresaId, id, estoque = null) => previaOperacaoFinanceira(id, exigirEmpresa(empresaId, 'previaLancamento', RESOURCE), corpoDoEstoque(estoque));
 
 /** @param {string|null} empresaId @param {string} id @param {number} versao */
 export const descartarRascunho = async (empresaId, id, versao) => deleteOperacaoFinanceira(id, exigirEmpresa(empresaId, 'descartarRascunho', RESOURCE), versao);
@@ -354,6 +367,9 @@ export const resolverPendenciaConsultada = (p) => {
   let mostrou = false;
   if (p.acao === 'confirmar') mostrou = typeof d.status === 'string' && d.status !== 'RASCUNHO';
   else if (p.acao === 'cancelar') mostrou = d.status === 'CANCELADO';
+  // D-PROD-724: ligou (ao documento pedido) ou desligou.
+  else if (p.acao === 'vincular') mostrou = d.efeito_estoque === 'VINCULADO' && pendencia.conteudo.includes(`"${d.vinculo_estoque?.id}"`);
+  else if (p.acao === 'desvincular') mostrou = d.efeito_estoque === 'NENHUM';
   else if (p.acao === 'excluir') mostrou = typeof d.excluido_em === 'string' && d.excluido_em.length > 0;
   else if (p.acao === 'retificar') {
     let enviada = null;
@@ -411,15 +427,15 @@ export const salvarRascunho = async (empresaId, p) => {
  * Confirma o rascunho (cria títulos e efeitos de estoque). `baixa_no_ato` só
  * para à vista e só com a permissão `liquidar`. D-PROD-282 em todas as telas:
  * `lotes_por_item` (lote e validade da compra, lotes escolhidos da venda) só vai
- * quando tem item; sem ele, o corpo é o de sempre.
+ * quando tem item; sem ele, o corpo é o de sempre. D-PROD-724: `estoque` (ligar a um documento ou só no financeiro).
  * @param {string|null} empresaId
  * @param {string} id
- * @param {{ versao: number, baixa_no_ato?: { metodo: string, data: string, referencia?: string } | null, lotes_por_item?: Array<Record<string, unknown>>|null, escopo: string, storage?: Storage|null, retentativa?: boolean }} p
+ * @param {{ versao: number, estoque?: { efeito: string, documentoId?: string|null }|null, baixa_no_ato?: { metodo: string, data: string, referencia?: string } | null, lotes_por_item?: Array<Record<string, unknown>>|null, escopo: string, storage?: Storage|null, retentativa?: boolean }} p
  */
 export const confirmarLancamento = async (empresaId, id, p) => {
   const empresa = exigirEmpresa(empresaId, 'confirmarLancamento', RESOURCE);
   /** @type {Record<string, unknown>} */
-  const conteudo = { versao: p.versao };
+  const conteudo = { versao: p.versao, ...corpoDoEstoque(p.estoque) };
   if (p.baixa_no_ato) conteudo.baixa_no_ato = p.baixa_no_ato;
   if (Array.isArray(p.lotes_por_item) && p.lotes_por_item.length) conteudo.lotes_por_item = p.lotes_por_item;
   return enviarComPendencia({
@@ -431,6 +447,30 @@ export const confirmarLancamento = async (empresaId, id, p) => {
     storage: p.storage,
     retentativa: p.retentativa,
     enviar: (operationId) => confirmarOperacaoFinanceira(id, { empresa_id: empresa, operation_id: operationId, ...conteudo }),
+  });
+};
+
+/**
+ * D-PROD-724 — liga o lançamento confirmado só no financeiro à entrada (compra) ou saída (venda) do Estoque que já
+ * existe, ou desfaz a ligação (`documentoId` nulo). Títulos e estoque não mudam nos dois casos.
+ * @param {string|null} empresaId @param {string} id
+ * @param {{ versao: number, documentoId: string|null, escopo: string, storage?: Storage|null, retentativa?: boolean }} p
+ */
+export const ligarLancamentoAoEstoque = async (empresaId, id, p) => {
+  const empresa = exigirEmpresa(empresaId, 'ligarLancamentoAoEstoque', RESOURCE);
+  const conteudo = { versao: p.versao, ...(p.documentoId ? { vinculo_estoque_id: p.documentoId } : {}) };
+  return enviarComPendencia({
+    escopo: p.escopo,
+    acao: p.documentoId ? 'vincular' : 'desvincular',
+    empresaId: empresa,
+    alvo: id,
+    conteudo,
+    storage: p.storage,
+    retentativa: p.retentativa,
+    enviar: (operationId) => {
+      const corpo = { empresa_id: empresa, operation_id: operationId, ...conteudo };
+      return p.documentoId ? vincularEstoqueOperacaoFinanceira(id, corpo) : desvincularEstoqueOperacaoFinanceira(id, corpo);
+    },
   });
 };
 

@@ -13,6 +13,7 @@ import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, dife
 import { TEXTO_PRODUTO_SEM_DEPOSITO, listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 /** @param {any} o */
 const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
@@ -162,7 +163,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
     return (
       <>
         <CampoNumero
-          label={`Custo da sobra (R$ por ${custoPorUnidadeDeEstoque(unidadeEstoque)})`}
+          label={`Custo da sobra (${simboloDaEmpresa()} por ${custoPorUnidadeDeEstoque(unidadeEstoque)})`}
           value={linha.custo}
           onChange={(v) => onMudar({ ...linha, custo: v })}
           locale={LOCALE_ENTRADA}

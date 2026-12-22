@@ -35,6 +35,8 @@ export const efeitosDaRetificacao = ({ mercadorias, anteriores, leituras }) => {
       const lote = (Array.isArray(lotes) ? lotes : []).find((/** @type {any} */ l) => String(l?.id) === String(anterior.estoque_lote_nota_id));
       if (lote) inicial[m.item_ordem] = { lote: String(lote.lote_fabricante ?? ""), validade: String(lote.data_validade ?? "") };
     }
+    // D-PROD-724: o lote e a validade da linha corrigida valem sobre os da versão anterior.
+    if (m.lote || m.validade) inicial[m.item_ordem] = { lote: String(m.lote ?? inicial[m.item_ordem]?.lote ?? ""), validade: String(m.validade ?? inicial[m.item_ordem]?.validade ?? "") };
     return { ...m, controla_lote: leitura?.controla_lote === true, controla_validade: leitura?.controla_validade === true, devolvidos };
   });
   return { efeitos, inicial };

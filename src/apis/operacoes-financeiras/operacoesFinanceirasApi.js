@@ -83,10 +83,10 @@ export const deleteOperacaoFinanceira = async (id, empresaId, versao) => {
  * (os `bloqueios` dizem por quê) e a tela não pode anunciar parcelas nem títulos.
  * @param {string} id @param {string} empresaId @returns {Promise<{ plano: any|null, bloqueios: any[] }>}
  */
-export const previaOperacaoFinanceira = async (id, empresaId) => {
+export const previaOperacaoFinanceira = async (id, empresaId, estoque = {}) => {
   const contexto = ctx('previaOperacaoFinanceira');
   assertArgument(isId(id) && isId(empresaId), 'id', contexto);
-  const bruto = /** @type {any} */ (await runProviderCall(() => operacoesNativas.previa(id, empresaId), contexto));
+  const bruto = /** @type {any} */ (await runProviderCall(() => operacoesNativas.previa(id, empresaId, estoque), contexto));
   return { plano: isObjeto(bruto?.plano) ? bruto.plano : null, bloqueios: Array.isArray(bruto?.bloqueios) ? bruto.bloqueios : [] };
 };
 
@@ -106,6 +106,24 @@ export const cancelarOperacaoFinanceira = async (id, corpo) => {
   exigirCorpoComEmpresa(corpo, 'cancelarOperacaoFinanceira');
   exigirOperationId(corpo, 'cancelarOperacaoFinanceira');
   return runProviderCall(() => operacoesNativas.cancelar(id, corpo), { ...contexto, details: { id } });
+};
+
+/** D-PROD-673 — liga o lançamento só financeiro ao documento do Estoque. @param {string} id @param {Record<string, unknown>} corpo */
+export const vincularEstoqueOperacaoFinanceira = async (id, corpo) => {
+  const contexto = ctx('vincularEstoqueOperacaoFinanceira');
+  assertArgument(isId(id), 'id', contexto);
+  exigirCorpoComEmpresa(corpo, 'vincularEstoqueOperacaoFinanceira');
+  exigirOperationId(corpo, 'vincularEstoqueOperacaoFinanceira');
+  return runProviderCall(() => operacoesNativas.vincularEstoque(id, corpo), { ...contexto, details: { id } });
+};
+
+/** D-PROD-674 — desfaz a ligação com o documento do Estoque. @param {string} id @param {Record<string, unknown>} corpo */
+export const desvincularEstoqueOperacaoFinanceira = async (id, corpo) => {
+  const contexto = ctx('desvincularEstoqueOperacaoFinanceira');
+  assertArgument(isId(id), 'id', contexto);
+  exigirCorpoComEmpresa(corpo, 'desvincularEstoqueOperacaoFinanceira');
+  exigirOperationId(corpo, 'desvincularEstoqueOperacaoFinanceira');
+  return runProviderCall(() => operacoesNativas.desvincularEstoque(id, corpo), { ...contexto, details: { id } });
 };
 
 // ─── D-PROD-158 — elegibilidade, correção (retificar) e exclusão lógica ──

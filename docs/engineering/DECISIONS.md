@@ -16165,6 +16165,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
 
+## D-PROD-693 — Larguras de tela num lugar só e telas conferidas em cada tamanho (Pilar 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração e teste (nenhuma tela muda), sem migração e sem CSS · **Base:** D-PROD-450, D-PROD-445, D-PROD-654, D-PROD-656, D-PROD-690
+
+- **Contexto:** a D-PROD-654 criou as faixas de tela e a D-PROD-656 guardou o digitado ao girar o tablet. Faltava: dezenove consultas de largura ainda escritas à mão em dez arquivos, a pergunta "em que aparelho roda" repetida em cinco, girar o **celular** (390 → 844 px cruza dois cortes) nunca conferido, e nenhum teste das telas fora de 390, 820 e 1366 px.
+- **Girar não perde o digitado:** a suíte de telas inteira foi rodada girando a tela, ida e volta, no fim de cada teste (390 ↔ 844, 820 ↔ 1180 e 1180 ↔ 820): em 2.178 testes (213 começando no celular) nenhum formulário perdeu valor; em 24 só fechou o que estava aberto por cima (menu, lista, filtro). Por isso nenhum formulário foi mexido. É um ambiente sem navegador de verdade: por isso o teste de girar da decisão 3.
+- **Decisão:** (1) `CONSULTAS_DE_TELA` (`src/lib/tela/faixas.js`) ganha `pecasDeCelular` (639 px, o corte das peças do Base1 e do CSS delas) e `ateOTablet`, e é o único lugar com largura escrita (`larguraUnicaD693`); as larguras são as de antes; (2) `src/lib/nativo/plataforma.js` é o único lugar de `ehAppNativo`, `ehIos` e `ehAndroid`, e o `gate:paridade-app-site` também reconhece `ehAndroid`; (3) `tests/visual/larguras.spec.mjs` abre as telas num navegador em 17 tamanhos, sem imagem, e reprova rolagem lateral, controle fora do alcance, digitado perdido ao girar e Salvar escondido com o celular deitado.
+- **Conferido e mantido:** os cinco arquivos que lidam com o teclado resolvem coisas diferentes (altura da tela, raiz empurrada, página presa na pesquisa, barra acima do teclado, altura do menu); juntar não tiraria código e arriscaria o que já funciona no aparelho. O zoom da página segue travado (D-PROD-450).
+- **Fora, por mudar o desenho:** levar as peças de 639 para 767 px e aumentar os alvos de toque no tablet ficam com a frente Visual.
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `larguraUnicaD693` (novo); visual `larguras` (novo, 10).
+
 ## D-PROD-692 — Prazo máximo de uso sem internet e preventiva completa sem internet (Campo, fase 2)
 
 **Data:** 2026-12-22 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-294, D-PROD-350, D-PROD-401, D-PROD-643, D-PROD-644, D-PROD-691
@@ -16418,6 +16431,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `valoresNaTelaD721` e `menusDoSistemaNoIpadD722`.
 
+## D-PROD-724 — Estoque × Financeiro, etapas 05 a 09: ligar compra e venda ao Estoque nas telas (Visual)
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem rota nova · **Base:** D-PROD-671, D-PROD-673 a 675, D-PROD-677, D-PROD-678, D-PROD-721, D-PROD-723
+
+- **Contexto:** o servidor já aceitava o lançamento só no financeiro, a ligação com a entrada ou a saída que já existe e a conta gerada pelo Estoque, mas nenhuma tela mostrava isso.
+- **Decisão, em Lançamentos financeiros:** (1) a confirmação com mercadoria pergunta o que acontece com o estoque: "Dar entrada agora" (como sempre, e o padrão), "Já entrou" (escolhe a entrada; na venda, a saída) ou "Só no financeiro"; a prévia é refeita a cada escolha; (2) quando o servidor recusa porque a nota já está numa entrada manual, a janela oferece ligar a ela; (3) no lançamento confirmado, a seção "Estoque" diz o que ele fez e tem "Ligar ao estoque" ou "Desligar do estoque"; (4) lote e validade ficam na linha da compra e a confirmação já vem com eles; na correção eles também mudam, e a tela diz o motivo quando o lote já foi usado (D-PROD-678); (5) a venda confirmada mostra receita, custo e resultado; (6) os avisos de documento parecido e de quantidade diferente aparecem e não bloqueiam.
+- **Decisão, em Estoque:** (1) a entrada e a saída novas têm "Gerar conta a pagar" ou "a receber", desligado por padrão e só para quem confirma lançamentos; (2) produto, quantidade, valor, desconto e despesa vêm do movimento e a pessoa informa só o que falta (vencimentos e natureza; na venda, também o cliente e o preço); (3) a conta é montada pelo mesmo modelo da Central (`contaDoEstoque.js` usa `lancamentoModelo`), sem segunda conta; (4) os dois são gravados juntos ou nenhum; (5) a saída ganha "Documento"; (6) o detalhe da entrada e da saída diz a conta ligada e a situação dela, sem valores.
+- **Dinheiro:** nas telas novas, a moeda e o formato são os do perfil financeiro da empresa, nunca "R$" fixo. Os campos antigos do Estoque ficam para a Internacionalização.
+- **Total apagado ou inválido:** a conta não sai e o movimento não é gravado (a regra da D-PROD-723 vale também aqui).
+- **Preservado:** os menus, os botões e os campos que já existiam. Nenhum menu novo.
+- **R14/R15:** iguais no site, no Android e no iPhone; no celular os campos são as linhas do modelo, com o menu do sistema.
+- **Listas dentro de janelas no celular:** a folha de lista aberta por um campo de `B1Janela` nasce dentro da janela (`MobileSheetPortalCtx`). Fora dela a lista aparecia e não recebia o toque. Vale para todas as janelas do motor; o Escape com a lista aberta fecha só a lista.
+- **R16:** nenhuma peça nativa nova. Chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit; os lançamentos já ligados continuam certos no servidor.
+- **Testes:** `vinculoEstoqueD724` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-saida-conta`, `financeiro-ligar-estoque`, `financeiro-venda` e `estoque-entrada`.
+
 ## D-PROD-711 — Moedas, números, datas e medidas numa camada só (Internacionalização, PR 2)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (cliente e servidor), sem migração e sem CSS · **Base:** D-PROD-155, D-PROD-371, D-PROD-465, D-PROD-567, D-PROD-710
@@ -16427,8 +16456,9 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Catálogo:** entram BOB, MXN, CAD e AUD, e Bolívia, México, Canadá e Austrália, com nome do documento, divisão, código postal, telefone e fusos. Nenhuma regra fiscal estrangeira: os nomes são só rótulo.
 - **Medidas:** `src/lib/regional/medidas.js` converte área, peso, volume, distância, velocidade, produtividade e temperatura com fator exato. O gravado continua métrico. Não existe litro ↔ quilo nem peso de saca (são do produto), e a UA continua 450 kg. A régua e as distâncias do desenho no mapa, que ninguém digita, já saem na medida do país ou na que a pessoa escolher. O resto das telas ainda mostra métrico: a troca vai com a tradução dos rótulos (D-PROD-712), para não mostrar acre onde se digita hectare.
 - **Correções junto:** dias contados errado na mudança de horário (bebedouro, período do cocho e rateio por lote: 13 ou 15 no lugar de 14; o Brasil não muda); compra de gado e conta a pagar em moeda sem centavo ou com três casas (`casas_moeda`); o MAK IA dizia "arroba = 15 kg" e as telas usam 30 kg de peso vivo.
-- **Fora:** as telas de compra e de estoque com `R$` escrito no JSX (esperam a frente Visual); mensagens do servidor e cartões do MAK IA, ainda em Real; migrações (documento do parceiro, placa por país, custo de máquina com três casas). Os custos que o Brasil mostra com duas casas continuam com duas.
-- **Travas:** os tetos de `gate:formatos-regionais` caem de 313, 87, 20 e 206 para 102, 29, 18 e 6.
+- **Estoque e compra:** os rótulos, a impressão do estoque atual, os lotes, os descontos e as contas da compra de gado seguem a moeda da empresa (as telas novas da D-PROD-724 já seguiam).
+- **Fora:** mensagens do servidor e cartões do MAK IA, ainda em Real; migrações (documento do parceiro, placa por país, custo de máquina com três casas). Os custos que o Brasil mostra com duas casas continuam com duas.
+- **Travas:** os tetos de `gate:formatos-regionais` caem de 313, 87, 20 e 206 para 96, 8, 18 e 2.
 - **Alternativa recusada:** guardar a moeda em cada lote e movimento. A moeda não muda depois do primeiro lançamento (D-PROD-155), então a da empresa já diz a do valor.
 - **R14/R15/R16:** igual no site, Android e iPhone, com o seletor de data do iPhone na mesma ordem. Nenhuma peça nova. No iPhone, só com build novo.
 - **Reversão:** reverter o commit. Nada gravado muda; a chave no aparelho fica sem uso.

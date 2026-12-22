@@ -1,5 +1,5 @@
 {
   "$comentario": "D-PROD-710 e 711: os lugares que PODEM escrever formato regional fixo e quantos usos ainda existem fora deles. O limite só desce; a folga pequena é para as frentes que já estavam abertas quando a trava entrou.",
   "camadas": ["src/lib/regional/", "src/lib/i18n/", "src/lib/dinheiroDecimal.js", "src/lib/diaCivil.js", "src/components/design-lab/"],
-  "limites": { "locale-fixo": 102, "moeda-fixa": 29, "fuso-fixo": 18, "formato-solto": 6 }
+  "limites": { "locale-fixo": 96, "moeda-fixa": 8, "fuso-fixo": 18, "formato-solto": 2 }
 }

@@ -7,9 +7,10 @@
  * o que decide é a largura da tela, não a plataforma.
  */
 import React from "react";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 /** Mesma largura do celular do `MobileSheet`. */
-export const CONSULTA_CELULAR = "(max-width: 639px)";
+export const CONSULTA_CELULAR = CONSULTAS_DE_TELA.pecasDeCelular;
 /** Alvos de digitação: não começam arraste e, focados, abrem a folha em "grande". */
 export const SELETOR_CAMPO = "input, textarea, select, [contenteditable='true']";
 /** Velocidade (px/ms) a partir da qual o gesto vale como "arremesso". */

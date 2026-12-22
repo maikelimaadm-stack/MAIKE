@@ -24,6 +24,7 @@ import { detalharEntradaEstoque, editarEntradaEstoque, excluirEntradaEstoque, la
 import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
 import { corpoDasDespesas, despesasDaEntrada, rotuloDoCriterio, rotuloDoTipoDespesa, totalDasDespesasGravadas, validarDespesas } from "@/lib/estoqueDespesasRegras";
 import { lerErroGestao } from "@/lib/gestaoErros";
+import { textoDoLancamentoLigado } from "@/lib/vinculoEstoqueRegras";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
@@ -270,6 +271,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
             <Linha rotulo="Situação" valor={ROTULO_STATUS_ENTRADA[/** @type {'CONFIRMADA'|'EXCLUIDA'} */ (e.status)] ?? e.status} testId="entrada-detalhe-situacao" />
             <Linha rotulo="Fornecedor" valor={e.fornecedor_nome} testId="entrada-detalhe-fornecedor" />
             <Linha rotulo="Documento" valor={e.documento_numero} />
+            <Linha rotulo="Financeiro" valor={textoDoLancamentoLigado(e.lancamento_financeiro)} testId="entrada-detalhe-financeiro" />
             <Linha rotulo="Centro de resultado" valor={e.centro_resultado_nome} testId="entrada-detalhe-centro-resultado" />
             <Linha rotulo="Centro de custo" valor={e.centro_custo_nome} testId="entrada-detalhe-centro-custo" />
             <Linha rotulo="Valor total" valor={valorTotalDaEntrada(e)} testId="entrada-detalhe-valor-total" />

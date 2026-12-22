@@ -20,6 +20,7 @@ import { ajusteEmBranco, ajusteParaCampo, lerAjusteDigitado } from './ajusteDigi
 import { corpoDasDespesas, despesasDaEntrada, ratearDespesasPrevia, validarDespesas } from './estoqueDespesasRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
+import { mensagemDoDocumentoLigado } from '@/lib/vinculoEstoqueRegras';
 import { comSimbolo, numeroNaTela } from '@/lib/regional/formato';
 
 export const LOCALE_ENTRADA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
@@ -734,7 +735,7 @@ export const mensagemErroEntrada = (erro, padrao) => {
   // D-PROD-273 (fatia 5): recusas da exclusão com recálculo (saldo negativo, contagem depois, inviável).
   const recalculo = mensagemRecusaRecalculo(erro);
   if (recalculo) return recalculo;
-  const { code, field, reason } = lerErroGestao(erro);
+  const { code, field, reason, details } = lerErroGestao(erro);
   switch (code) {
     case 'ENTRADA_ESTOQUE_NOT_FOUND':
       return 'Entrada não encontrada nesta fazenda. A lista será atualizada.';
@@ -759,6 +760,8 @@ export const mensagemErroEntrada = (erro, padrao) => {
         return `Este documento já está em um lançamento ${reason === 'documento_de_venda' ? 'de venda' : 'de compra'} com produtos: a mercadoria entra por ele, não por entrada manual. ${NADA}`;
       }
       return `Já existe uma entrada confirmada com este documento. ${NADA}`;
+    case 'ENTRADA_ESTOQUE_VINCULADA': // D-PROD-724
+      return `${mensagemDoDocumentoLigado(reason, details, 'entrada')} Nada foi alterado.`;
     case 'ENTRADA_ESTOQUE_EDICAO_FISICA_NAO_SUPORTADA':
       return 'Só a observação se edita. Para mudar o resto, exclua a entrada e lance outra.';
     case 'MOTIVO_ENTRADA_DUPLICADO':

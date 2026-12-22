@@ -14,6 +14,7 @@ import {
 } from "@/lib/estoqueRelatorioRegras";
 import "@/styles/estoque-relatorio.css";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 /** As colunas da folha, as mesmas em todas as categorias (por isso alinham). */
 const Colunas = () => (
@@ -78,8 +79,8 @@ export function FolhaEstoqueAtual({ r }) {
                   <th>Produto</th>
                   <th className="er-c">Un.</th>
                   <th className="er-n">Saldo</th>
-                  <th className="er-n">Custo médio (R$)</th>
-                  <th className="er-n">Valor (R$)</th>
+                  <th className="er-n">Custo médio ({simboloDaEmpresa()})</th>
+                  <th className="er-n">Valor ({simboloDaEmpresa()})</th>
                 </tr>
               </thead>
               <tbody>
@@ -114,7 +115,7 @@ export function FolhaEstoqueAtual({ r }) {
               <tr>
                 <th>Categoria</th>
                 <th className="er-n">Produtos</th>
-                <th className="er-n">Valor (R$)</th>
+                <th className="er-n">Valor ({simboloDaEmpresa()})</th>
                 <th className="er-n">% do total</th>
               </tr>
             </thead>

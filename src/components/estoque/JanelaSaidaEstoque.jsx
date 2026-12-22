@@ -8,6 +8,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { formatarCustoUnitario, formatarDia, formatarInstante, formatarQtd, formatarReais } from "@/lib/estoqueConsultaRegras";
 import { MOTIVO_ACAO_MINIMO, chaveDeOperacao, custoPorUnidadeDeEstoque, rotuloDoEventoEstoque } from "@/lib/estoqueEntradasRegras";
 import { ROTULO_STATUS_SAIDA, mensagemErroSaida, quantidadeDaLinhaSaida } from "@/lib/estoqueSaidasRegras";
+import { textoDoLancamentoLigado } from "@/lib/vinculoEstoqueRegras";
 import { detalharSaidaEstoque, editarSaidaEstoque, excluirSaidaEstoque } from "@/services/estoqueSaidasService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
@@ -207,6 +208,8 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
                 <Linha rotulo="Data" valor={formatarDia(d.data_saida)} testId="saida-detalhe-data" />
                 <Linha rotulo="Motivo" valor={d.motivo_nome} testId="saida-detalhe-motivo" />
                 <Linha rotulo="Situação" valor={ROTULO_STATUS_SAIDA[/** @type {'CONFIRMADA'|'EXCLUIDA'} */ (d.status)] ?? d.status} testId="saida-detalhe-situacao" />
+                <Linha rotulo="Documento" valor={d.documento_numero} testId="saida-detalhe-documento" />
+                <Linha rotulo="Financeiro" valor={textoDoLancamentoLigado(d.lancamento_financeiro)} testId="saida-detalhe-financeiro" />
                 <Linha rotulo="Centro de resultado" valor={d.centro_resultado_nome} testId="saida-detalhe-centro-resultado" />
                 <Linha rotulo="Centro de custo" valor={d.centro_custo_nome} testId="saida-detalhe-centro-custo" />
                 <Linha rotulo="Valor total (custo médio)" valor={formatarReais(d.valor_total)} testId="saida-detalhe-valor-total" />

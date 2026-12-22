@@ -1,9 +1,10 @@
 import React from "react";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
-import { useCelular } from "@/components/common/MobileSheet";
+import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { useLayoutFixo } from "@/hooks/useLayoutFixo";
 import { NavegacaoDoRegistro, temNavegacao, useNavegacaoDoRegistro } from "./registroNavBase1";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ArrowLeftToLine = ICONE_DA_ACAO.recolherPainel.web;
@@ -30,20 +31,7 @@ function CustomTabMarker() {
 
 /** Abaixo do desktop não há abas: cada painel vira uma seção empilhada (D-PROD-164). */
 function useEmpilhado() {
-  const consulta = "(max-width: 1023px)";
-  const ler = () =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? Boolean(window.matchMedia(consulta).matches)
-      : false;
-  const [empilhado, setEmpilhado] = React.useState(ler);
-  React.useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const mq = window.matchMedia(consulta);
-    const aplicar = () => setEmpilhado(Boolean(mq.matches));
-    aplicar();
-    mq.addEventListener?.("change", aplicar);
-    return () => mq.removeEventListener?.("change", aplicar);
-  }, []);
+  const empilhado = useMediaQuery(CONSULTAS_DE_TELA.ateOTablet);
   // D-PROD-656: no aparelho de toque, girar não troca abas por seções no meio do registro (remontaria os campos).
   return useLayoutFixo(empilhado, { soNoToque: true });
 }

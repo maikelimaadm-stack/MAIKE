@@ -107,11 +107,20 @@ const LEITURAS = {
   '/usuarios/page': () => pagina(CONTAS),
   '/estoque/relatorio/estoque-atual': () => RELATORIO_DO_ESTOQUE,
   '/estoque/motivos-entrada': () => ({ items: [{ id: 'mot-compra', nome: 'Compra', natureza: 'ENTRADA', ativo: true, padrao: true }] }),
+  // D-PROD-724: a saída que gera a conta a receber.
+  '/estoque/motivos-saida': () => ({ items: [{ id: 'ms-venda', nome: 'Venda', ativo: true }] }),
+  '/estoque/entradas/opcoes/produtos': () => ({ itens: [{ id: 'pr2', nome: 'Milho moído', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: null, locais_estoque_ids: ['lo2'] }], has_more: false, next_cursor: null }),
 };
 
 /** Um estado por página aberta, para um teste não ver o que o outro fez. */
 export const criarServidorSintetico = () => {
-  const lancamentos = criarEstadoLancamentos();
+  // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
+  const lancamentos = criarEstadoLancamentos({
+    entradasDoEstoque: [{
+      id: 'e7', numero: 7, status: 'CONFIRMADA', data_entrada: '2026-11-14', documento_numero: 'NF 77', fornecedor_id: 'pa1', fornecedor_nome: 'AGROPECUÁRIA BOA VISTA', operacao_financeira_id: null,
+      itens: [{ produto_id: 'pr2', produto_nome: 'MILHO MOÍDO', quantidade_estoque: '80.0000', unidade_estoque: 'KG' }],
+    }],
+  });
   const corpo = (extra) => ({
     empresa_id: EMPRESA, direcao: 'PAGAR', conteudo: 'SEM_PRODUTOS', condicao: 'AVISTA', parceiro_id: 'pa1', data_emissao: '2026-11-08', valor_bruto: '1250.00', rateio_modo: 'VALOR',
     rateios: [{ natureza_id: 'nd3', valor: '1250.00' }], parcelas: [{ vencimento: '2026-11-08', valor: '1250.00' }], ...extra,
@@ -126,6 +135,18 @@ export const criarServidorSintetico = () => {
     { confirmar: true },
   );
   semearDocumento(lancamentos, corpo({ parceiro_id: 'pa3', valor_bruto: '480.00', rateios: [{ natureza_id: 'nd2', valor: '480.00' }], parcelas: [{ vencimento: '2026-11-20', valor: '480.00' }] }));
+
+  const milho = (extra) => corpo({
+    conteudo: 'COM_PRODUTOS', valor_bruto: undefined, data_operacional: '2026-11-14', efeito_fisico_confirmado: true, data_emissao: '2026-11-14', rateio_escopo: 'GERAL',
+    itens: [{ tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo2', unidade: 'KG', quantidade: '100', valor_unitario: '2.5' }],
+    rateios: [{ natureza_id: 'nd1', valor: '250.00' }], parcelas: [{ vencimento: '2026-11-14', valor: '250.00' }], ...extra,
+  });
+  semearDocumento(lancamentos, milho({
+    documento_referencia: 'NF 77', itens: [{ tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo2', unidade: 'KG', quantidade: '100', valor_unitario: '2.6' }],
+    rateios: [{ natureza_id: 'nd1', valor: '260.00' }], parcelas: [{ vencimento: '2026-11-14', valor: '260.00' }],
+  }));
+  const venda = semearDocumento(lancamentos, milho({ direcao: 'RECEBER', parceiro_id: 'pa4', rateios: [{ natureza_id: 'nr1', valor: '250.00' }] }), { confirmar: true });
+  Object.assign(venda, { efeito_estoque: 'GERA', resultado_venda: { receita_mercadorias: '250.00', custo_mercadorias: '180.00', resultado: '70.00' } });
 
   /**
    * @param {{ method: string, path: string, query: URLSearchParams, body?: any }} req `path` sem `/api/native`

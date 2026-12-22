@@ -15,7 +15,7 @@
  *   matéria seca (%) = peso seco ÷ peso verde × 100 — ou digitada (laboratório);
  *   massa seca (kg MS/ha) = matéria verde × MS% ÷ 100.
  */
-import { digitadoComVirgula } from "@/lib/regional/formato";
+import { digitadoComVirgula } from "../../lib/regional/formato.js";
 
 export const METODOS = Object.freeze(['REGUA', 'OLHO']);
 export const SITUACOES = Object.freeze(['RAPADO', 'DESCANSO', 'PRONTO', 'PASSOU']);

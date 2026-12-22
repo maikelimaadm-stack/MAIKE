@@ -9,6 +9,7 @@
  * Tela de referência: "Adicionar máquina" (Atividades) e o cadastro rápido "Novo setor".
  * Guia: docs/engineering/MODELO-LINHAS-BASE1.md.
  */
+import { CONSULTAS_DE_TELA, LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR } from "@/lib/tela/faixas";
 
 /** Medidas (px, salvo onde diz). */
 export const MEDIDAS_DO_MODELO = Object.freeze({
@@ -114,8 +115,8 @@ export const ACOES_DO_MODELO = Object.freeze({
  * Até que largura a tela é "celular". É a MESMA consulta de `useCelular` (quem decide o desenho das peças) e do
  * CSS do modelo (`@media (max-width: 639px)`); o teste confere os três.
  */
-export const LARGURA_DO_CELULAR = 639;
-export const CONSULTA_DO_CELULAR = `(max-width: ${LARGURA_DO_CELULAR}px)`;
+export const LARGURA_DO_CELULAR = LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR;
+export const CONSULTA_DO_CELULAR = CONSULTAS_DE_TELA.pecasDeCelular;
 
 /**
  * Onde o CARTÃO do modelo já existe no motor. `.b1l-grupo` é o cartão do modelo (telas novas e peças comuns);

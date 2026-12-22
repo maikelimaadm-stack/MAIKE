@@ -87,9 +87,11 @@ function CaixaDoCampo({ caixaRef, botao, extra = null, ...doCampo }) {
  *   erro?: string,
  *   span?: number,
  *   maiusculas?: boolean,
+ *   comNumero?: boolean,
  *   onCriarNovo?: (busca: string) => void,
  *   rotuloCriarNovo?: string,
  * }} props `textoVazio` fica por compatibilidade: no desenho do motor o campo vazio não escreve nada.
+ * `comNumero` (D-PROD-724): `false` quando o rótulo já diz o número ("Entrada nº 7").
  * `textoSemOpcoes` (D-PROD-567): a frase da lista vazia sem busca (padrão "Nenhuma opção ativa disponível.").
  */
 export default function SeletorPaginadoGestao({
@@ -110,6 +112,7 @@ export default function SeletorPaginadoGestao({
   erro = undefined,
   span = 6,
   maiusculas = true,
+  comNumero = true,
   onCriarNovo = undefined,
   rotuloCriarNovo = "Cadastrar novo",
 }) {
@@ -242,7 +245,7 @@ export default function SeletorPaginadoGestao({
       >
         <span className={celular ? "mgs__label" : "mk-sel-op__txt"}>
           <span className={cn(celular ? "" : "mk-sel-op__label", caixa)}>
-            {o.numero != null ? <span className="mk-sel-op__cod mr-2">{String(o.numero)}</span> : null}
+            {comNumero && o.numero != null ? <span className="mk-sel-op__cod mr-2">{String(o.numero)}</span> : null}
             {rotuloDaOpcao(o)}
           </span>
           {detalhe ? <span className={celular ? "mgs__sec" : "mk-sel-op__sub"}>{detalhe}</span> : null}
@@ -272,7 +275,7 @@ export default function SeletorPaginadoGestao({
     titulo: rotulo,
     opcoes: opcoes.map((o) => ({
       id: String(o.id),
-      rotulo: `${o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
+      rotulo: `${comNumero && o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
       detalhe: detalheDaOpcao(o) || undefined,
     })),
     marcados: value?.id ? [String(value.id)] : [],
@@ -380,7 +383,7 @@ export default function SeletorPaginadoGestao({
           valor={value?.id ? String(value.id) : null}
           opcoes={opcoes.map((o) => ({
             id: String(o.id),
-            rotulo: `${o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
+            rotulo: `${comNumero && o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
             detalhe: detalheDaOpcao(o) || null,
           }))}
           onEscolher={(id) => {
