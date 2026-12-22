@@ -1,4 +1,6 @@
 /** Fontes do Estoque. Permissão: a consulta do Estoque (`sup-estoque`). */
+import { lerReposicao } from '../../../modules/estoqueConsulta/estoqueReposicao.js';
+
 const VER = /** @type {Array<[string, string]>} */ ([['ESTOQUE', 'visualizar']]);
 
 /** Só o que está valendo: sai o movimento excluído ('Estornada') e o lançamento interno que o desfez ('estorno_*'). */
@@ -50,6 +52,27 @@ export const FONTES_ESTOQUE = [
         id: 'valor', nome: 'Valor em estoque', tipo: 'decimal', casas: 4, grandeza: 'dinheiro',
         conta: { op: 'multiplicar', args: [{ campo: 'quantidade' }, { campo: 'custo_unitario' }] },
       },
+    ],
+  },
+  {
+    id: 'estoque.reposicao', modulo: 'estoque', nome: 'Ponto de reposição por depósito', versao: 1, natureza: 'retrato',
+    descricao: 'Os produtos com ponto de reposição, em cada depósito, com o saldo de agora e quanto falta repor.',
+    exige: VER, chave: ['produto_id', 'local_id'],
+    ler: async ({ tx, clienteId, empresaId, recorte, limite }) => (await lerReposicao(tx, { clienteId, empresaId, produtoId: recorte.produto_id, localId: recorte.local_id, limite })).map((l) => ({
+      produto_id: l.produto_id, produto: l.produto_nome, local_id: l.local_estoque_id, local: l.local_nome, unidade: UNIDADE_DO_ESTOQUE.valores[l.unidade] ?? UNIDADE_DO_ESTOQUE.outros,
+      saldo: l.saldo, ponto: l.ponto_reposicao, maximo: l.estoque_maximo, repor: l.repor, pede_reposicao: l.pede_reposicao,
+    })),
+    campos: [
+      { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto' },
+      { id: 'produto', nome: 'Produto', tipo: 'texto' },
+      { id: 'local_id', nome: 'Depósito (código interno)', tipo: 'texto', cadastro: 'local_estoque' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto' },
+      { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['KG', 'L'] },
+      { id: 'saldo', nome: 'Saldo', tipo: 'decimal', casas: 4, unidade_de: 'unidade' },
+      { id: 'ponto', nome: 'Ponto de reposição', tipo: 'decimal', casas: 4, unidade_de: 'unidade' },
+      { id: 'maximo', nome: 'Estoque máximo', tipo: 'decimal', casas: 4, unidade_de: 'unidade' },
+      { id: 'repor', nome: 'Quanto repor', tipo: 'decimal', casas: 4, unidade_de: 'unidade' },
+      { id: 'pede_reposicao', nome: 'Pede reposição', tipo: 'booleano' },
     ],
   },
 ];

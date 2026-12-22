@@ -23,7 +23,7 @@ import { CATALOGO, catalogoPermitido, operacaoPermitida } from '../../catalogoSi
 import { descreverTipos, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
 import { validarEntrada } from './assistenteFiltros.js';
 import { lerDocumento, listarDocumentos } from '../conhecimento/conhecimentoService.js';
-import { listarAvisos } from '../automacoes/automacaoService.js';
+import { listarAvisos } from '../../plataforma/porta/index.js';
 import { OPERACOES_LANCAVEIS } from './assistenteLancamentos.js';
 import { blocoDeConhecimento, buscarEntrada, conhecimentoPermitido, fluxosDoPedido, perguntaSobreOProduto, recuperar } from '../../conhecimentoProduto/conhecimentoProduto.js';
 

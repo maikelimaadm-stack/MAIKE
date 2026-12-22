@@ -62,6 +62,7 @@ export default function MakStudio() {
   atual.current = { mesa, secao };
   useEffect(() => registrarConversaDaTela({
     sugestoes,
+    nota: () => t("studio.conversaSimples", "Aqui eu ainda entendo só pedidos simples, parecidos com estes."),
     dizer: (frase) => {
       const m = atual.current.mesa;
       const r = m.dizer(frase, atual.current.secao || undefined);
@@ -70,7 +71,7 @@ export default function MakStudio() {
       const mudou = r.entendi.length > 0 && Boolean(modulo || aplicativo);
       const falta = (r.proposta?.pecas ?? []).flatMap((p) => p.falta_para_publicar.map((x) => x.mensagem));
       const frases = [...r.entendi, ...r.nao_da, ...r.perguntas].map((f) => (/[.?!]$/.test(f) ? f : `${f}.`));
-      return { resposta: frases.join(" ") || t("studio.naoEntendi", "Não entendi. Tente de outro jeito."), acoes: mudou ? [cartaoDaProposta({ modulo, aplicativo, base, falta })] : [] };
+      return { resposta: frases.join(" ") || t("studio.naoEntendi", "Não entendi. Por enquanto entendo só pedidos simples, como \"Adicione um campo de comprador\"."), acoes: mudou ? [cartaoDaProposta({ modulo, aplicativo, base, falta })] : [] };
     },
     confirmar: () => atual.current.mesa.guardar(),
     cancelar: () => atual.current.mesa.descartar(),

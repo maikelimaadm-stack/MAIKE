@@ -197,7 +197,7 @@ export const aplicarNaDefinicao = (definicao, alteracoes, o) => {
       // O tipo de outra frente recusa com o erro dela: basta ter `codigo`. Erro sem código é falha de programa e sobe.
       const { codigo, message, caminho } = /** @type {any} */ (e ?? {});
       if (typeof codigo !== 'string') throw e;
-      return { ok: false, problemas: [{ indice, codigo, mensagem: message, ...(caminho ? { caminho } : {}) }] };
+      return { ok: false, problemas: [{ indice, codigo: codigo.toLowerCase(), mensagem: message, ...(caminho ? { caminho } : {}) }] };
     }
   }
   if (nova.tipo === 'modulo' && nova.campos.length > LIMITES.campos * 2) return { ok: false, problemas: [{ indice: 0, codigo: 'limite', mensagem: 'campos demais' }] };

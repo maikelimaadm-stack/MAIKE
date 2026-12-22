@@ -97,7 +97,7 @@
   "naoDeuParaComparar": "No se pudo comparar",
   "naoDeuParaGuardar": "No se pudo guardar ahora. Revise la internet e intente de nuevo.",
   "naoDeuParaPublicar": "No se pudo publicar ahora. Revise la internet e intente de nuevo.",
-  "naoEntendi": "No entendí. Intente de otra forma.",
+  "naoEntendi": "No entendí. Por ahora solo entiendo pedidos simples, como \"Agregue un campo de comprador\".",
   "naoFoiParaTeste": "No pasó a prueba",
   "naoGuardado": "Hay cambios que todavía no se guardaron.",
   "naoGuardei": "No se guardó",
@@ -114,6 +114,7 @@
   "oQueFazer": "Qué hacer",
   "obrigatorio": "Obligatorio",
   "obrigatorioMinusculo": "obligatorio",
+  "ondeAparece": "Dónde aparece",
   "opcoesDaVersao": "Opciones de la versión {{numero}}",
   "opcoesDoCampo": "Opciones de {{campo}}",
   "opcoesUmaPorLinha": "Opciones, una por línea",
@@ -189,5 +190,6 @@
   "voltarNota": "El borrador de ahora se cambia por el de la versión {{numero}}. Lo publicado no cambia hasta que publique de nuevo.",
   "voltarPara": "¿Volver a la versión {{numero}}?",
   "voltarParaEsta": "Volver a esta",
-  "ondeAparece": "Dónde aparece"
+  "conversaSimples": "Por ahora aquí solo entiendo pedidos simples, parecidos a estos.",
+  "semTelaDeLancar": "La pantalla para registrar en él todavía no existe: por ahora, nadie puede registrar."
 }

@@ -16,6 +16,8 @@ export const ROTULO_DA_SITUACAO = {
   get desativado() { return t('studio.desativado', 'Desativado'); },
   get arquivado() { return t('studio.arquivado', 'Arquivado'); },
 };
+/** Some quando a tela de lançar existir. Até lá, quem publica precisa saber. */
+export const semTelaDeLancar = () => t('studio.semTelaDeLancar', 'A tela de lançar por ele ainda não existe: por enquanto, ninguém consegue lançar.');
 /** @type {Record<import('./listaDoStudio').LinhaDoStudio['tipo'], string>} */
 export const ROTULO_DO_TIPO = {
   get modulo() { return t('studio.modulo', 'Módulo'); },

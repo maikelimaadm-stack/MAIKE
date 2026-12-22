@@ -713,6 +713,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <p className="text-sm text-[color:var(--ds-texto-2)]">
                   {t("settings.escrevaSegureOMicrofoneParaMandarAudio", "Escreva, segure o microfone para mandar áudio ou toque em")} <AudioLines size={13} className="inline align-[-2px]" aria-hidden /> {t("settings.paraConversarExemplos", "para conversar. Exemplos:")}
                 </p>
+                {conversaDaTela()?.nota ? <p className="text-sm text-[color:var(--ds-texto-2)]" data-testid="assistente-nota-da-tela">{conversaDaTela()?.nota?.()}</p> : null}
                 {sugestoes().map((s) => (
                   <button key={s} type="button" onClick={() => enviar(s)} className="block w-full rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2 text-left text-sm text-[color:var(--ds-texto)] hover:bg-[color:var(--ds-superficie-2)]">
                     {s}

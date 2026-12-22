@@ -10,7 +10,7 @@ import SeloDaSituacao from "./SeloDaSituacao";
 import { Botao, Nota } from "./PecasDoStudio";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
-import { ROTULO_DA_SITUACAO, efeitosLigados } from "@/domain/makStudio/textosDoStudio";
+import { ROTULO_DA_SITUACAO, efeitosLigados, semTelaDeLancar } from "@/domain/makStudio/textosDoStudio";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess } from "@/lib/maikeNotify";
@@ -53,14 +53,14 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
       }
       const ok = await confirmar({
         titulo: t("studio.publicarPergunta", "Publicar {{nome}}?", { nome }), textoConfirmar: t("studio.publicar", "Publicar"),
-        descricao: t("studio.publicarNota", "A versão testada passa a valer para todas as pessoas que têm acesso a ele."),
+        descricao: `${t("studio.publicarNota", "A versão testada passa a valer para todas as pessoas que têm acesso a ele.")} ${semTelaDeLancar()}`,
       });
       if (!ok) return;
     }
     const r = await mesa.publicar(para);
     if (!r.ok) { await avisar(para === "todos" ? t("studio.naoPubliquei", "Não foi publicado") : t("studio.naoFoiParaTeste", "Não foi para teste"), r.mensagem ?? ""); return; }
     if (r.numero == null) notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
-    else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} publicada para todos", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} em teste", { numero: r.numero }));
+    else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} publicada para todos", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} em teste", { numero: r.numero }), semTelaDeLancar());
   };
   const guardar = async () => {
     const r = await mesa.guardar();

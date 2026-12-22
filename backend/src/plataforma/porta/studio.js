@@ -8,6 +8,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
+import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../../../compartilhado/makStudio/index.js';
+import { TIPO_DE_DEFINICAO_AUTOMACAO } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
@@ -44,12 +46,17 @@ export const portaDoStudio = Object.freeze({
   /** @type {import('../../../../compartilhado/makStudio/servico/porta.js').PortaDoSistema} */
   sistema: Object.freeze({
     catalogo: CATALOGO_DO_MAIKE,
+    ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO]),
     agora: () => new Date().toISOString(),
     novoId,
     transacao: (contexto, fazer) => portaMaike.emGravacao(contexto, async (g) => {
       await exigirTabela(g.tx);
       const listar = (/** @type {string} */ alvo, /** @type {string} */ empresaId, /** @type {any} */ o) => listarCadastro(g.tx, g.acesso, alvo, empresaId, o);
-      return fazer(criarArmazemDoBanco({ ...g, listarCadastro: listar }, PECAS), acessoDoStudio(g.acesso));
+      // O que uma automação pode citar é o que ESTA pessoa vê e faz: quem publica não passa da própria permissão.
+      /** @type {Promise<any>|null} */
+      let existe = null;
+      const contextoDaPessoa = async () => ({ existe: await (existe ??= portaMaike.existeParaPublicar(g.acesso)) });
+      return fazer({ ...criarArmazemDoBanco({ ...g, listarCadastro: listar }, PECAS), contexto: contextoDaPessoa }, acessoDoStudio(g.acesso));
     }),
   }),
 });

@@ -29,7 +29,8 @@ tenant(nome) AS (
     -- D-PROD-741: os registros do MAK Studio saem primeiro; índice, efeitos e fotos (filhas) antes do registro, e ele antes
     -- da Definicao, da Empresa e do Cliente, que ele referencia (RESTRICT).
     'RegistroStudioIndice','RegistroStudioEfeito','RegistroStudioArquivo','RegistroStudio',
-    -- D-PROD-740: as definições do MAK Studio logo depois; a versão antes da definição, que ela referencia (RESTRICT).
+    -- D-PROD-731: o que depende do aviso e da automação sai antes deles; D-PROD-740: a versão sai antes da definição.
+    'AvisoDaPessoa','PropostaAutomacao','AutomacaoExecucao','PreferenciaDeAviso',
     'DefinicaoVersao','Definicao',
     -- D-PROD-592: as anotações do assistente e os documentos da base de conhecimento saem primeiro; referenciam só o Cliente
     'MemoriaAssistente','DocumentoConhecimento',

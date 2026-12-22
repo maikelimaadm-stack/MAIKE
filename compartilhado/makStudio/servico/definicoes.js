@@ -45,7 +45,7 @@ export const criarServicoDeDefinicoes = (porta) => {
   const ler = async (a, id) => (await a.lerDefinicao(id)) ?? naoAchei('a definição');
   /** @param {Armazem} a @param {string} [proprioId] */
   const contexto = async (a, proprioId) => ({
-    catalogo: porta.catalogo, proprioId,
+    ...(await a.contexto?.()), catalogo: porta.catalogo, proprioId,
     modulos: new Map((await a.listarDefinicoes()).filter((d) => d.tipo === 'modulo').map((d) => [d.id, { nome: d.nome, publicado: d.situacao === 'publicado' }])),
   });
   /** @param {Armazem} a @param {Acesso} acesso @param {LinhaDaDefinicao} d @param {number} esperada @param {Partial<LinhaDaDefinicao>} dados @returns {Promise<Feito>} */

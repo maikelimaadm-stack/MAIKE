@@ -39,7 +39,7 @@ import { listarReposicao } from '../estoqueConsulta/estoqueReposicao.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { TIPO_ALTERAR, TIPO_CRIAR, TIPO_EXCLUIR } from './automacaoTipos.js';
-import { CATALOGO, buscarOperacao, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
+import { buscarOperacao, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { ATRASO_PADRAO_SEGUNDOS, FONTES, codificarCursor, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
@@ -51,6 +51,8 @@ export const ACOES = Object.freeze({
 export const MAX_AUTOMACOES_POR_EMPRESA = 30;
 export const FUSO_RESERVA = 'America/Sao_Paulo';
 const ENTIDADE = 'Automacao';
+/** D-PROD-731: linha de uma regra publicada (com condição). Quem cuida dela é a plataforma; aqui ela não aparece nem muda. */
+const REGRA = 'regra';
 const TAMANHO_ERRO = 500;
 
 const invalido = (campo, mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem, { details: { field: campo } });
@@ -156,7 +158,7 @@ export const listarAutomacoes = async (contexto, filtro) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   const empresaId = await exigirEmpresaDoTenant(prisma, auth.clienteId, filtro?.empresa_id);
-  const linhas = await prisma.automacao.findMany({ where: { cliente_id: auth.clienteId, empresa_id: empresaId }, orderBy: [{ nome: 'asc' }, { id: 'asc' }] });
+  const linhas = await prisma.automacao.findMany({ where: { cliente_id: auth.clienteId, empresa_id: empresaId, acao: { not: REGRA } }, orderBy: [{ nome: 'asc' }, { id: 'asc' }] });
   return { items: linhas.map(publico), acoes: Object.entries(ACOES).map(([id, a]) => ({ id, descricao: a.descricao })) };
 };
 
@@ -172,7 +174,7 @@ export const criarAutomacao = async (contexto, corpo) => {
   const a = normalizarAutomacao(resto);
   exigirPermissaoDoCriador(await carregarAutorizacao(contexto), a);
   return prisma.$transaction(async (tx) => comRecibo(tx, auth.clienteId, operationKey, TIPO_CRIAR, { empresa_id: empresaId, ...a }, async () => {
-    const total = await tx.automacao.count({ where: { cliente_id: auth.clienteId, empresa_id: empresaId } });
+    const total = await tx.automacao.count({ where: { cliente_id: auth.clienteId, empresa_id: empresaId, acao: { not: REGRA } } });
     if (total >= MAX_AUTOMACOES_POR_EMPRESA) throw invalido('empresa_id', `limite de ${MAX_AUTOMACOES_POR_EMPRESA} automações por empresa`);
     const agora = await agoraDoBanco(tx);
     const proxima = a.gatilho === 'agenda' ? proximaHora(agora, a.agenda_hora, await fusoDaEmpresa(tx, auth.clienteId, empresaId)) : agora;
@@ -192,7 +194,7 @@ export const alterarAutomacao = async (contexto, id, corpo) => {
   const { empresa_id: empresaPedida, operation_id: operationKey, ...mudancas } = corpo ?? {};
   return prisma.$transaction(async (tx) => comRecibo(tx, auth.clienteId, operationKey, TIPO_ALTERAR, { id, empresa_id: empresaPedida ?? null, ...mudancas }, async () => {
     const atual = await tx.automacao.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
-    if (!atual || (empresaPedida != null && atual.empresa_id !== empresaPedida)) throw naoEncontrada();
+    if (!atual || atual.acao === REGRA || (empresaPedida != null && atual.empresa_id !== empresaPedida)) throw naoEncontrada();
     const a = normalizarAutomacao(mudancas, atual);
     exigirPermissaoDoCriador(autorizacao, a);
     const agora = await agoraDoBanco(tx);
@@ -221,7 +223,7 @@ export const excluirAutomacao = async (contexto, id, corpo = {}) => {
   const { empresa_id: empresaPedida, operation_id: operationKey } = corpo ?? {};
   return prisma.$transaction(async (tx) => comRecibo(tx, auth.clienteId, operationKey, TIPO_EXCLUIR, { id, empresa_id: empresaPedida ?? null }, async () => {
     const atual = await tx.automacao.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
-    if (!atual || (empresaPedida != null && atual.empresa_id !== empresaPedida)) throw naoEncontrada();
+    if (!atual || atual.acao === REGRA || (empresaPedida != null && atual.empresa_id !== empresaPedida)) throw naoEncontrada();
     const avisos = await tx.avisoInterno.findMany({ where: { cliente_id: auth.clienteId, automacao_id: id }, select: { id: true } });
     await guardarNaLixeira(contexto, tx, {
       entidade: ENTIDADE, id, ligacoes: avisos.length ? [{ tabela: 'AvisoInterno', ids: avisos.map((a) => a.id), de: { automacao_id: null }, para: { automacao_id: id } }] : [],
@@ -231,29 +233,6 @@ export const excluirAutomacao = async (contexto, id, corpo = {}) => {
     await registrarEvento(contexto, { acao: 'automacao.excluir', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: publico(atual) }, tx);
     return { id, excluida: true };
   }));
-};
-
-// ── Avisos ───────────────────────────────────────────────────────────────────────────────────────────
-
-/**
- * Avisos da empresa que a pessoa pode ver: só dos módulos que ela lê pelo catálogo. Mais novos primeiro.
- * @param {any} contexto @param {{ empresa_id: string, limite?: number }} filtro
- */
-export const listarAvisos = async (contexto, filtro) => {
-  const auth = exigirAuthContext(contexto?.auth);
-  const prisma = getPrismaClient();
-  const empresaId = await exigirEmpresaDoTenant(prisma, auth.clienteId, filtro?.empresa_id);
-  const autorizacao = await carregarAutorizacao(contexto);
-  const modulos = CATALOGO.modulos.filter((m) => m.operacoes.some((op) => op.tipo === 'leitura' && operacaoPermitida(autorizacao, op))).map((m) => m.id);
-  if (!modulos.length) return { items: [] };
-  const limite = Math.min(Math.max(Number(filtro?.limite) || 50, 1), 100);
-  const linhas = await prisma.avisoInterno.findMany({
-    where: { cliente_id: auth.clienteId, empresa_id: empresaId, modulo: { in: modulos } },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: limite,
-    select: { id: true, modulo: true, titulo: true, texto: true, automacao_id: true, createdAt: true },
-  });
-  return { items: linhas.map((l) => ({ ...l, createdAt: l.createdAt.toISOString() })) };
 };
 
 // ── Execução (agendador) ─────────────────────────────────────────────────────────────────────────────
@@ -329,7 +308,7 @@ export const rodarAutomacoes = async (opcoes = {}) => {
   const prazo = Date.now() + (opcoes.tempo_ms ?? 40_000);
   const agora = await agoraDoBanco(prisma);
   const devidas = await prisma.automacao.findMany({
-    where: { ativo: true, cliente: { ativo: true }, OR: [{ gatilho: 'evento' }, { gatilho: 'agenda', proxima_em: { lte: agora } }] },
+    where: { ativo: true, acao: { not: REGRA }, cliente: { ativo: true }, OR: [{ gatilho: 'evento' }, { gatilho: 'agenda', proxima_em: { lte: agora } }] },
     orderBy: [{ ultima_em: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
     take: limite,
     select: { id: true, cliente_id: true },

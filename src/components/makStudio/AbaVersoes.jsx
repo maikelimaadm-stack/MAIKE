@@ -5,6 +5,7 @@ import SeloDaSituacao from "./SeloDaSituacao";
 import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
 import { compararVersoesDaPeca, fraseDaRecusa, mudarSituacaoDoConjunto, voltarParaVersao } from "@/services/makStudioService";
+import { semTelaDeLancar } from "@/domain/makStudio/textosDoStudio";
 import { dataHoraNaTela } from "@/lib/regional/formato";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
@@ -96,7 +97,8 @@ export default function AbaVersoes({ mesa, empresaId }) {
         </Cartao>
       ) : null}
       {versoes.length && definicao.situacao !== "arquivado" ? (
-        <Cartao titulo={t("studio.emUso", "Em uso")}>
+        <Cartao titulo={t("studio.emUso", "Em uso")} testId="studio-em-uso">
+          {definicao.situacao === "desativado" ? null : <Nota>{semTelaDeLancar()}</Nota>}
           <Linhas>
             <Linha
               nome={definicao.situacao === "desativado" ? t("studio.estaDesativado", "Está desativado") : t("studio.estaAtivo", "Está ativo")}

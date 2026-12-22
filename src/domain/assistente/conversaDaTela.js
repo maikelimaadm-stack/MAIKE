@@ -6,7 +6,7 @@
  *
  * @typedef {{ resposta: string, acoes?: any[] }} RespostaDaTela
  * @typedef {{ dizer: (frase: string) => RespostaDaTela|null, confirmar: () => Promise<{ lancado: boolean, mensagem?: string }>,
- *   cancelar: () => void, sugestoes: () => string[] }} ConversaDaTela
+ *   cancelar: () => void, sugestoes: () => string[], nota?: () => string }} ConversaDaTela  `nota`: o que a pessoa precisa saber antes da primeira frase
  */
 
 /** O vale de um cartão da tela: nunca vai ao servidor. */

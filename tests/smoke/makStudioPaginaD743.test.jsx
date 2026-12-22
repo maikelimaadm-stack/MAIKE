@@ -89,6 +89,8 @@ describe('criar pela conversa', () => {
   it('cancelar o cartão não grava nada', async () => {
     await abrirTela('/makstudio?novo=1');
     await clicar(await screen.findByTestId('assistente-botao'));
+    // Antes da primeira frase, a conversa diz o que ainda não sabe fazer.
+    expect(screen.getByTestId('assistente-nota-da-tela')).toHaveTextContent('ainda entendo só pedidos simples');
     await falar('Crie um checklist de máquinas');
     await screen.findByText('Fica como rascunho até você tocar em Publicar.');
     await clicar(screen.getByRole('button', { name: 'Cancelar' }));
@@ -159,6 +161,8 @@ describe('mudar na tela', () => {
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBe(1);
     await clicar(screen.getByRole('tab', { name: 'Versões' }));
     expect(await screen.findByTestId('studio-versoes')).toHaveTextContent('Versão 1');
+    // Publicado não quer dizer que já dá para usar: a tela diz.
+    expect(screen.getByTestId('studio-em-uso')).toHaveTextContent('A tela de lançar por ele ainda não existe');
   });
 
   it('as abas Regras, Aplicativo e Versões abrem com o que está guardado', async () => {

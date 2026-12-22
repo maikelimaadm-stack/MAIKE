@@ -203,7 +203,7 @@ describe('ciclo comum das definições', () => {
     expect(S.conferirDefinicao(v1).problemas).toMatchObject([{ codigo: 'tipo_invalido' }]);
     // A recusa da outra frente é o erro dela, com `codigo`; erro sem código é falha de programa e não se esconde.
     const outro = (erro) => S.criarCicloDeDefinicoes([{ ...relatorio, operacoes: { definir_fonte: () => { throw erro; } } }]).alterar(v1, [{ op: 'definir_fonte' }]);
-    expect(outro(Object.assign(new Error('a fonte não existe'), { codigo: 'FONTE', caminho: 'fonte' }))).toEqual({ ok: false, problemas: [{ indice: 0, codigo: 'FONTE', mensagem: 'a fonte não existe', caminho: 'fonte' }] });
+    expect(outro(Object.assign(new Error('a fonte não existe'), { codigo: 'FONTE', caminho: 'fonte' }))).toEqual({ ok: false, problemas: [{ indice: 0, codigo: 'fonte', mensagem: 'a fonte não existe', caminho: 'fonte' }] });
     expect(() => outro(new TypeError('x'))).toThrow(TypeError);
   });
 });
