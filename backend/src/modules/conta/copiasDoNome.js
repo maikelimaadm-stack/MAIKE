@@ -14,6 +14,7 @@
  * O operador (`operador_nome`, `operador.nome`) é o parceiro do cadastro de funcionários, não a conta: fica.
  */
 
+import { esquecerPessoaNosCanais } from '../canais/esquecerPessoa.js';
 import { Prisma } from '@prisma/client';
 
 import { bancoTemMaquinasServico } from '../processosArea/maquinasServicoBanco.js';
@@ -163,6 +164,7 @@ const trocarNosJsons = async (tx, clienteId, { tabela, colunas }, procurados) =>
 export const removerCopiasDoNome = async (tx, clienteId, pessoas) => {
   if (pessoas.length === 0) return;
   const ids = pessoas.map((p) => p.id);
+  await esquecerPessoaNosCanais(tx, clienteId, ids);
   const candidatos = [...new Set(pessoas.flatMap((p) => p.textos))];
   // O xará: o texto que outra conta ainda usa não identifica quem saiu.
   const emUso = await tx.usuario.findMany({

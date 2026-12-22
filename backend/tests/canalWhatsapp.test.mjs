@@ -12,6 +12,7 @@ import { definirFabricaClienteAssistente } from '../src/modules/assistente/assis
 import { definirDeposito, depositoEmMemoria } from '../src/modules/assistente/documentos/armazenamentoDocumentos.js';
 import { configDoCanal } from '../src/modules/canais/canaisConfig.js';
 import { enviarPendentes, esquecerEstranhos, limparCanais, tratarFila } from '../src/modules/canais/canalFila.js';
+import { esquecerPessoaNosCanais } from '../src/modules/canais/esquecerPessoa.js';
 import { ErroDaRede, MidiaRecusada, criarRedeSimulada, definirRede, redeDaMeta } from '../src/modules/canais/whatsappRede.js';
 import { criarSimulador } from '../../compartilhado/interacoes/canais/simulador.js';
 import { assinar } from '../src/plataforma/porta/assinaturaMeta.js';
@@ -372,6 +373,15 @@ describe('fila e envio', () => {
     const n = rede.saidas.length;
     await enviarPendentes({ ...configDoCanal(), modo: 'producao' });
     assert.equal(rede.saidas.length, n);
+  });
+  test('quem exclui a própria conta não deixa número, mensagem nem proposta', async () => {
+    const x = await cenario(); await ligar(x);
+    const y = await cenario(); await ligar(y);
+    roteiro(preparar(entrada(x)));
+    await conversar(x.sim.texto('lança 40 kg de ureia no galpão'));
+    await prisma().$transaction((tx) => esquecerPessoaNosCanais(tx, x.c, [x.adm.usuario.id]));
+    for (const t of ['vinculoCanal', 'codigoCanal', 'mensagemCanal', 'envioCanal', 'propostaCanal']) assert.equal(await prisma()[t].count({ where: { cliente_id: x.c } }), 0, t);
+    assert.equal(await prisma().vinculoCanal.count({ where: { cliente_id: y.c } }), 1);
   });
   test('o prazo de guarda limpa a fila, os envios e as propostas', async () => {
     const x = await cenario(); await ligar(x);
