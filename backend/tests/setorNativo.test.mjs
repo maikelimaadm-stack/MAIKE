@@ -655,7 +655,7 @@ describe('P4.1-R2 — default de tipo', () => {
     assert.equal(r.json().code, 'REQUEST_VALIDATION_FAILED');
 
     assert.equal(await prisma.setor.count(), 0);
-    assert.equal(await prisma.auditLog.count(), 0);
+    assert.equal(await prisma.auditLog.count({ where: { entidade: { not: 'SessaoUsuario' } } }), 0); // fora a linha do login (D-PROD-703)
     // A requisição recusada não pode ter consumido numeração: a sequência é
     // criada dentro da transação da criação, e a validação reprova antes dela.
     assert.equal(await prisma.entidadeCodigoSequencia.count(), 0);

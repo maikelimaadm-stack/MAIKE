@@ -6,6 +6,8 @@
  * - A base da próxima é a última leitura e a última data. Sem elas na criação, entram a leitura vigente do bem e a data
  *   de hoje na fazenda. A manutenção que cumpre o plano (`plano_id`) o reprograma: a base passa a ser a da manutenção
  *   mais recente do plano (`reprogramarPlano`).
+ * - D-PROD-703: a base que a PESSOA informou (na criação ou ao alterar o plano) fica guardada à parte (`base_leitura` e
+ *   `base_data`). Excluída a única manutenção do plano, ele volta a ela. Plano antigo, sem base guardada, fica como estava.
  * - A situação (GET) é calculada: a próxima leitura e a próxima data, e se está VENCIDO, PROXIMO (faltam 10% do
  *   intervalo ou menos) ou EM_DIA, pela leitura vigente do bem (cadastro, abastecimentos, máquinas dos lançamentos e
  *   leituras das manutenções).
@@ -149,6 +151,8 @@ const SELECAO_PLANO = Object.freeze({
   usuario_nome: true,
   createdAt: true,
   updatedAt: true,
+  base_leitura: true,
+  base_data: true,
   bem: { select: SELECAO_BEM },
 });
 
@@ -160,7 +164,8 @@ const comSituacao = async (db, cli, p, hoje) => comoPlanoPublico(p, situacaoDoPl
 
 /**
  * Reprograma o plano pela manutenção em vigor mais recente que o cumpre: a última data é a da conclusão (ou a da
- * manutenção) e a última leitura é a dela (sem leitura, fica a base que estava). Sem nenhuma, o plano fica como está.
+ * manutenção) e a última leitura é a dela (sem leitura, fica a base que estava). Sem nenhuma, o plano volta à base que a
+ * pessoa informou; plano antigo, sem base guardada, fica como está.
  * @param {any} tx @param {string} cli @param {string|null|undefined} planoId
  */
 export const reprogramarPlano = async (tx, cli, planoId) => {
@@ -172,11 +177,35 @@ export const reprogramarPlano = async (tx, cli, planoId) => {
     orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
     select: { data: true, data_conclusao: true, leitura: true },
   });
-  if (!m) return;
+  const chave = { cliente_id_id: { cliente_id: cli, id: planoId } };
+  if (!m) {
+    const p = await tx.planoManutencaoBem.findUnique({ where: chave, select: { base_leitura: true, base_data: true } });
+    if (!p?.base_data) return;
+    await tx.planoManutencaoBem.update({ where: chave, data: { ultima_leitura: p.base_leitura, ultima_data: p.base_data }, select: { id: true } });
+    return;
+  }
   /** @type {Record<string, any>} */
   const campos = { ultima_data: m.data_conclusao ?? m.data };
   if (m.leitura !== null) campos.ultima_leitura = m.leitura;
-  await tx.planoManutencaoBem.update({ where: { cliente_id_id: { cliente_id: cli, id: planoId } }, data: campos, select: { id: true } });
+  await tx.planoManutencaoBem.update({ where: chave, data: campos, select: { id: true } });
+};
+
+/**
+ * D-PROD-703 — a base a guardar quando a pessoa altera o plano. O formulário manda a última leitura e a última data mesmo
+ * sem mexer nelas, e elas podem ter vindo de uma manutenção: só o que MUDOU de valor vira base. Plano antigo (sem base)
+ * guarda as duas na primeira vez que a pessoa mudar uma delas. Pura.
+ * @param {Record<string, any>} antes o plano como estava @param {Record<string, any>} campos o que será gravado
+ * @returns {{ base_leitura?: any, base_data?: Date|null }}
+ */
+export const baseInformada = (antes, campos) => {
+  const mudouLeitura = campos.ultima_leitura !== undefined && textoDecimal(campos.ultima_leitura) !== textoDecimal(antes.ultima_leitura);
+  const mudouData = campos.ultima_data !== undefined && dataPura(campos.ultima_data) !== dataPura(antes.ultima_data);
+  if (!mudouLeitura && !mudouData) return {};
+  const semBase = !antes.base_data;
+  return {
+    ...(mudouLeitura || semBase ? { base_leitura: mudouLeitura ? campos.ultima_leitura : antes.ultima_leitura } : {}),
+    ...(mudouData || semBase ? { base_data: mudouData ? campos.ultima_data : antes.ultima_data } : {}),
+  };
 };
 
 /**
@@ -247,6 +276,8 @@ export const criarPlano = async (contexto, entrada) => {
         intervalo_dias: dias,
         ultima_leitura: ultimaLeitura,
         ultima_data: paraData(ultimaData),
+        base_leitura: ultimaLeitura,
+        base_data: paraData(ultimaData),
         observacao: textoOuNulo(entrada.observacao, 2000),
         ativo: true,
         usuario_id: auth.usuarioId,
@@ -291,6 +322,7 @@ export const alterarPlano = async (contexto, id, entrada) => {
       campos.ultima_leitura = informado(entrada.ultima_leitura) ? String(entrada.ultima_leitura) : null;
     }
     if (med && campos.ultima_leitura === undefined && p.ultima_leitura === null) campos.ultima_leitura = await leituraAtualDoBem(tx, cli, p.bem);
+    Object.assign(campos, baseInformada(p, campos));
     const salvo = await tx.planoManutencaoBem.update({ where: { cliente_id_id: { cliente_id: cli, id } }, data: campos, select: SELECAO_PLANO });
     await registrarEvento(contexto, { acao: 'update', entidade: 'PlanoManutencaoBem', entidadeId: id, dadosAnteriores: comoPlanoPublico(p), dadosNovos: comoPlanoPublico(salvo) }, tx);
     return comSituacao(tx, cli, salvo, hoje);

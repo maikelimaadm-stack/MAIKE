@@ -37,6 +37,7 @@ import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { listarReposicao } from '../estoqueConsulta/estoqueReposicao.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
+import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { TIPO_ALTERAR, TIPO_CRIAR, TIPO_EXCLUIR } from './automacaoTipos.js';
 import { CATALOGO, buscarOperacao, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { ATRASO_PADRAO_SEGUNDOS, FONTES, codificarCursor, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
@@ -270,7 +271,7 @@ const gravarAviso = async (tx, a, { modulo, titulo, texto, chave }) => {
 const executar = async (tx, a, agora) => {
   const usuario = await tx.usuario.findUnique({ where: { cliente_id_id: { cliente_id: a.cliente_id, id: a.criado_por } }, select: { id: true, login: true } });
   if (!usuario) throw new Error('quem criou a automação não existe mais');
-  const contexto = { auth: construirAuthContext({ cliente_id: a.cliente_id, usuario_id: usuario.id, login: usuario.login }) };
+  const contexto = { origem: ORIGENS.AUTOMACAO, auth: construirAuthContext({ cliente_id: a.cliente_id, usuario_id: usuario.id, login: usuario.login }) };
   const autorizacao = await carregarAutorizacao(contexto);
   if (!autorizacao.ativo) throw new Error('quem criou a automação está inativo');
 

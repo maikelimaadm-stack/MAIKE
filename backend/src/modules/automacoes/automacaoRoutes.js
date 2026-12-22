@@ -103,14 +103,14 @@ export const registrarAutomacaoRoutes = async (app) => {
     // D-PROD-631: corte das conversas ao vivo vencidas (ou de todas, com o Realtime desligado ou bloqueado).
     let realtime = { encerradas: 0 };
     try {
-      realtime = await encerrarSessoesVencidas();
+      realtime = await encerrarSessoesVencidas({ requestId: request.contexto.requestId });
     } catch (erro) {
       request.log.warn({ err: erro }, 'corte das conversas ao vivo não rodou');
     }
     // D-PROD-632: envios de cotação pendentes (canal voltou ou foi armado). Incertos ficam para revisão.
     let cotacoes = { tentados: 0 };
     try {
-      if (Date.now() - inicio < 50_000) cotacoes = await entregarTodasPendentes();
+      if (Date.now() - inicio < 50_000) cotacoes = await entregarTodasPendentes({ requestId: request.contexto.requestId });
     } catch (erro) {
       request.log.warn({ err: erro }, 'envios de cotação não rodaram');
     }

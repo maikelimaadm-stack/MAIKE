@@ -7,7 +7,8 @@
  *   node scripts/ops/limpar-demo-revisor.mjs --executar            # apaga (uma transação)
  *   node scripts/ops/limpar-demo-revisor.mjs --emitir-sql=arq.sql  # grava o SQL, sem conectar
  *
- * Banco: DATABASE_URL ou MIGRATION_DATABASE_URL. Nunca imprime a URL.
+ * Banco: DATABASE_URL ou MIGRATION_DATABASE_URL. Nunca imprime a URL. Para `--executar`, tem de ser a conexão do DONO das
+ * tabelas: o papel do servidor não apaga a trilha de auditoria (D-PROD-703).
  *
  * Segurança: só `DELETE ... WHERE cliente_id = <id do cliente demo>` e `DELETE FROM "Cliente" WHERE id = ... AND codigo = ...`.
  * Aborta se o nome do cliente não for o da demo. Documentação: docs/conta-demo-revisor.md
@@ -78,6 +79,9 @@ const principal = async () => {
     console.log('\n(dry-run: nada foi apagado; use --executar)');
     return;
   }
+
+  const [{ pode }] = await prisma.$queryRawUnsafe(`SELECT has_table_privilege('public."AuditLog"', 'DELETE') AS pode`);
+  if (!pode) falhar('esta conexão não pode apagar a trilha de auditoria: use a do dono das tabelas (a das migrations). Nada foi apagado.');
 
   // Passes com savepoint: tabela que ainda tem filha espera o passe seguinte (ciclos e auto-referências).
   await prisma.$transaction(

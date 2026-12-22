@@ -19,6 +19,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { travarEscopo } from '../gestao/gestaoComum.js';
+import { gravarNaTrilha } from './assistenteTrilha.js';
 
 export const ENTIDADE_CARTAO = 'AssistenteCartao';
 export const ACOES_CARTAO = Object.freeze({
@@ -74,17 +75,9 @@ const linhasDa = (tx, clienteId, opId) =>
  * @typedef {{ clienteId: string, usuarioId: string, requestId?: string }} QuemFaz
  */
 
-/** @param {QuemFaz} quem @param {string} opId @param {string} acao @param {any} dados */
-const registro = (quem, opId, acao, dados) => ({
-  cliente_id: quem.clienteId,
-  usuario_id: quem.usuarioId,
-  acao,
-  entidade: ENTIDADE_CARTAO,
-  entidade_id: opId,
-  dados_anteriores: null,
-  dados_novos: dados,
-  request_id: String(quem.requestId ?? 'assistente').slice(0, 64),
-});
+/** `operacaoId` é o mesmo `operation_id` do lançamento: a trilha liga o cartão ao que ele gravou. @param {QuemFaz} quem @param {string} opId @param {string} acao @param {any} dados @param {any} [tx] */
+const gravar = (quem, opId, acao, dados, tx) =>
+  gravarNaTrilha({ ...quem, requestId: String(quem.requestId ?? 'assistente').slice(0, 64), operacaoId: opId }, { entidade: ENTIDADE_CARTAO, id: opId, acao, dados }, tx);
 
 /**
  * A pessoa tocou em Confirmar: reserva o cartão para esta gravação, ou diz por que não.
@@ -100,7 +93,7 @@ export const reservarConfirmacao = async (quem, opId, sobre) => {
     await travarEscopo(tx, chaveDaTrava(quem.clienteId, opId));
     const atual = estadoDoCartao(await linhasDa(tx, quem.clienteId, opId));
     if (atual.estado === 'revogado' || atual.estado === 'executando' || atual.estado === 'lancado') return { ...atual, reservado: false };
-    await tx.auditLog.create({ data: registro(quem, opId, ACOES_CARTAO.confirmar, { empresa_id: sobre.empresaId, operacao: sobre.operacao, antes: atual.estado }) });
+    await gravar(quem, opId, ACOES_CARTAO.confirmar, { empresa_id: sobre.empresaId, operacao: sobre.operacao, antes: atual.estado }, tx);
     return { ...atual, reservado: true };
   });
 };
@@ -113,13 +106,10 @@ export const reservarConfirmacao = async (quem, opId, sobre) => {
  * @param {{ estado: 'lancado' | 'recusado' | 'incerto', status?: number, registro?: any }} fim
  */
 export const registrarResultado = async (quem, opId, fim) => {
-  const prisma = getPrismaClient();
-  await prisma.auditLog.create({
-    data: registro(quem, opId, ACOES_CARTAO.resultado, {
-      estado: fim.estado,
-      ...(fim.status ? { status: fim.status } : {}),
-      ...(fim.registro ? { registro: { id: fim.registro.id ?? null, numero: fim.registro.numero ?? null } } : {}),
-    }),
+  await gravar(quem, opId, ACOES_CARTAO.resultado, {
+    estado: fim.estado,
+    ...(fim.status ? { status: fim.status } : {}),
+    ...(fim.registro ? { registro: { id: fim.registro.id ?? null, numero: fim.registro.numero ?? null } } : {}),
   });
 };
 
@@ -142,7 +132,7 @@ export const revogarCartoes = async (quem, itens) => {
       await travarEscopo(tx, chaveDaTrava(quem.clienteId, item.opId));
       const atual = estadoDoCartao(await linhasDa(tx, quem.clienteId, item.opId));
       if (atual.estado !== 'livre' && atual.estado !== 'recusado') continue;
-      await tx.auditLog.create({ data: registro(quem, item.opId, ACOES_CARTAO.revogar, { motivo: item.motivo, ...(item.operacao ? { operacao: item.operacao } : {}) }) });
+      await gravar(quem, item.opId, ACOES_CARTAO.revogar, { motivo: item.motivo, ...(item.operacao ? { operacao: item.operacao } : {}) }, tx);
       feitos.push(item.opId);
     }
     return feitos;

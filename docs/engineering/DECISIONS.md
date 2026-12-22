@@ -16508,6 +16508,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** backend `diagnosticoIntegridade`, `diagnosticoIntegridadeCenarios`, `integridadeFazenda` e `manutencaoMedidor` (novos), `r2eR3IntegridadeFatos`, `entradaAnimaisCompraFinanceiro`; smoke `manutencaoBemTelas`, `categoriaManejoCurvaGanho`, `categoriaManejoCriacaoOnline`.
 
+## D-PROD-703 — Trilha: filtro único, entradas registradas, só o que mudou, linha do tempo e trilha só de acréscimo (Engenharia, PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** dados (servidor) com migração (CONTRACT `20270107110000_rastreabilidade_e_indices`), sem CSS e sem tela nova · **Base:** D-PROD-162, D-PROD-315, D-PROD-534, D-PROD-700, D-PROD-702
+
+- **Contexto:** a trilha guardava dois retratos inteiros por edição, tinha gravações por fora do serviço comum, não registrava entradas no sistema e não dizia a fazenda, a origem nem o aparelho. O papel do servidor podia apagá-la. Detalhes e medidas: [`MAIKE-ENGENHARIA-03-RASTREABILIDADE-D703-REPORT.md`](./MAIKE-ENGENHARIA-03-RASTREABILIDADE-D703-REPORT.md); aplicação e volta: [`MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md`](./MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md).
+- **Decisão, filtro único:** toda linha passa por `filtroDaTrilha.js`: segredo sai, documento e conta saem mascarados, imagem ou arquivo vira tamanho e impressão. O assistente (cartões, cotações, conversa ao vivo e extrato) grava pelo mesmo serviço.
+- **Decisão, entradas:** a entrada e a recusa em conta ativa ficam na trilha, com limite por conta e hora, sem senha, IP nem o texto digitado. Login que não existe não gera linha e a resposta não revela a diferença.
+- **Decisão, só o que mudou:** na edição de sete entidades, em lista fechada, a linha guarda só os campos que mudaram. Criação e exclusão continuam inteiras; as entidades cujo passado é refeito a partir do retrato ficam fora.
+- **Decisão, linha do tempo:** `GET /registros-globais/:entidade/:registroId/linha-do-tempo`, só leitura, com a permissão da tela que já mostra o registro e a prova de que ele é da fazenda pedida. Os valores só saem para quem tem acesso total.
+- **Decisão, administração:** a ação da administração do produto sobre um cliente aparece também na trilha dele, na mesma transação.
+- **Decisão, rótulos:** `AuditLog` ganha `empresa_id`, `origem` (`app`, `ia`, `automacao`, `administracao`, `sistema`), `operacao_id` e `aparelho_id`. Só o servidor marca a origem. São rótulos: não decidem cliente nem permissão.
+- **Decisão, só de acréscimo:** o papel do servidor perde `UPDATE`, `DELETE` e `TRUNCATE` nas quatro tabelas de trilha; resta alterar os dois retratos da `AuditLog`, que a exclusão de conta usa para tirar o nome da pessoa. Sem prazo de guarda.
+- **Decisão, plano de manutenção:** o plano guarda a base informada (`base_leitura`, `base_data`) e volta a ela quando a única manutenção é excluída.
+- **Decisão, índices:** cinco índices com `cliente_id` primeiro, medidos com e sem eles.
+- **Preservado:** nenhuma linha antiga foi apagada ou reescrita; plano e linha antigos seguem como eram.
+- **Ordem:** a migração entra antes do código. O código anterior funciona igual com ela aplicada.
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. Nenhuma peça nova.
+- **Reversão:** reverter o commit; a volta do banco está no runbook (§5).
+- **Testes:** backend `trilhaFiltroD703`, `trilhaEdicaoD703`, `trilhaSessaoD703`, `linhaDoTempoD703`, `rastreabilidadeTrilha`, `rastreabilidadeIndicesMigration`, `manutencaoBem`; deploy `migrations`, `premerge-migrate`, `alvo-banco`, `preflight-schema`.
+
 ## D-PROD-704 — Qualidade: sorteio nas contas, varredura das rotas, fluxos inteiros e travas novas (Engenharia, PR 4)
 
 **Data:** 2026-12-22 · **Tipo:** testes e travas da CI, com três correções no servidor; sem migração e sem tela · **Base:** D-PROD-137, D-PROD-314, D-PROD-672, D-PROD-701, D-PROD-702

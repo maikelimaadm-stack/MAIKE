@@ -107,6 +107,10 @@
         { "name": "dados_anteriores", "required": false, "type": "Json" },
         { "name": "dados_novos", "required": false, "type": "Json" },
         { "name": "request_id", "required": true, "type": "String", "notes": "correlation id da requisição" },
+        { "name": "empresa_id", "required": false, "type": "String", "notes": "fazenda do registro auditado; nulo quando não dá para saber" },
+        { "name": "origem", "required": false, "type": "String", "notes": "app, ia, automacao, administracao ou sistema; só o servidor marca, nunca vem da requisição" },
+        { "name": "operacao_id", "required": false, "type": "String", "notes": "operation_id do comando, quando há" },
+        { "name": "aparelho_id", "required": false, "type": "String", "notes": "aparelho que mandou; rastreabilidade, nunca autorização" },
         { "name": "createdAt", "required": true, "type": "DateTime" }
       ]
     },

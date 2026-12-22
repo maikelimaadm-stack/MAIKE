@@ -33,6 +33,7 @@ import { epocaDe, filtroEpoca, revogarSessoesUsuario } from '../../shared/auth/s
 import { gerarSenhaHash } from '../auth/authService.js';
 import { reautenticarAdmin, registrarEventoSeguranca } from './adminService.js';
 import { gerarSenhaTemporaria } from './adminClientesGestaoService.js';
+import { registrarNaTrilhaDoCliente } from './adminTrilhaDoCliente.js';
 
 export const ACAO_REEMITIR = 'usuario_senha_reemitir';
 
@@ -165,6 +166,10 @@ export const reemitirSenhaUsuario = async (clienteId, usuarioId, entrada, ctx) =
         },
         tx
       );
+      await registrarNaTrilhaDoCliente(tx, ctx, clienteId, {
+        acao: ACAO_REEMITIR, entidade: 'Usuario', entidadeId: usuarioId,
+        depois: { senha_redefinida: true, troca_senha_pendente: true, sessoes_revogadas: true },
+      });
       return depois;
     })
     .catch((erro) => {

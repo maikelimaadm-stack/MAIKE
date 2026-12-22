@@ -304,6 +304,11 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // D-PROD-673 (lote na linha do lançamento): sem a migration `20270106100000_financeiro_item_lote`, a Central (leitura,
   // rascunho e confirmação) responde 500. A migration vai à produção ANTES do merge.
   ['OperacaoFinanceiraItem', 'lote_fabricante'],
+  // D-PROD-703 (rastreabilidade): toda gravação auditada preenche as 4 colunas novas da AuditLog e o plano de manutenção
+  // guarda a base original; sem a migration `20270107110000_rastreabilidade_e_indices`, qualquer gravação responde 500. A
+  // migration vai à produção ANTES do merge.
+  ['AuditLog', 'aparelho_id'],
+  ['PlanoManutencaoBem', 'base_data'],
 ]);
 
 /**

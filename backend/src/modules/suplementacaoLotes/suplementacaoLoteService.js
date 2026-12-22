@@ -4,7 +4,7 @@
 import { exigirLotesDosDocumentos } from '../../shared/lotes/loteVivo.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { registrarEvento } from '../auditoria/auditService.js';
+import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
 import { exigirEmpresaDosDocumentos } from '../../shared/jsonDocument/empresaDoDocumento.js';
 import { conferirVersaoDoDocumento } from '../../shared/jsonDocument/versaoDoDocumento.js';
@@ -97,6 +97,12 @@ export const criarEmLote = async (contexto, registros) => {
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }
+    // D-PROD-703: como na criação unitária, cada linha tem o seu registro na trilha e, com ele, o ID Global.
+    await registrarEventosEmLote(
+      contexto,
+      saida.map((registro) => ({ acao: 'create', entidade: ENTIDADE, entidadeId: registro.id, dadosNovos: documentoComoPublico(registro) })),
+      tx
+    );
     return saida;
   }, {}, MENSAGEM_CONFLITO_SEM_CHAVE);
   return criados.map(documentoComoPublico);
