@@ -39,7 +39,6 @@ import {
   buscarHistorico,
   inserirHistorico,
   excluirHistoricoPorId,
-  contarEventosDaTarefa,
   ultimoEventoDaTarefa,
 } from './historicoLancamentoTarefaRepository.js';
 import {
@@ -56,7 +55,6 @@ import { gravarResponsaveisTx, responsaveisPedidos } from './tarefaResponsaveis.
 import {
   ESTADO,
   ESTADOS,
-  EVENTOS_DE_EXECUCAO,
   MOTIVO_CANCELAMENTO_APP_ANTIGO,
   OBSERVACAO_CONCLUSAO_APP_ANTIGO,
   acaoDoStatusAntigo,
@@ -67,6 +65,7 @@ import { tempoTrabalhadoDosEventos } from './tempoTrabalhadoTarefa.js';
 import { deOutraFazenda, exigirEmpresaDoCadastro, invalido } from '../gestao/gestaoComum.js';
 import { exigirPontoSuplementacaoDaFazenda } from '../gestao/ligacoesDaFazenda.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export { comoLancamentoPublico, comoHistoricoPublico, tempoTrabalhadoDosEventos };
 
@@ -621,7 +620,7 @@ export const excluir = async (contexto, id) => {
     await travarLancamento(tx, auth.clienteId, id);
     const anterior = await buscarLancamento(auth.clienteId, id, tx);
     if (!anterior) throw attachmentOwnerInvalid();
-    if ((await contarEventosDaTarefa(tx, auth.clienteId, id, EVENTOS_DE_EXECUCAO)) > 0) throw tarefaComExecucao();
+    if ((await vinculosQuePrendem(tx, auth.clienteId, 'LancamentoTarefa', anterior)).length) throw tarefaComExecucao(); // D-PROD-770
 
     const [comentarios, anexos] = await Promise.all([
       tx.comentarioTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),

@@ -14,19 +14,18 @@ import {
   listarGrupos,
   buscarGrupo,
   existeGrupoComNome,
-  contarTiposDoGrupo,
   inserirGrupo,
   atualizarGrupoPorId,
   excluirGrupoPorId,
   propagarNomeGrupoNosTipos,
 } from './grupoAtividadeRepository.js';
 import {
-  contarPorGrupoAtividade,
   propagarNomeGrupoAtividade,
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
-import { contarTiposAtividadeDoGrupo, propagarNomeGrupoNosTiposAtividade } from '../tiposAtividade/tipoAtividadeRepository.js';
+import { propagarNomeGrupoNosTiposAtividade } from '../tiposAtividade/tipoAtividadeRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -189,6 +188,12 @@ export const atualizar = async (contexto, id, entrada) => {
 };
 
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */
+/** grupo da regra de vínculos → a frase da recusa (tipo de tarefa: a frase padrão) */
+const GRUPO_PRESO_POR = Object.freeze(/** @type {Record<string, string|undefined>} */ ({
+  tipos_atividade: 'não é possível excluir grupo com tipos de atividade vinculados',
+  tarefas: 'não é possível excluir grupo com lançamentos de tarefa vinculados',
+}));
+
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -197,20 +202,9 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarGrupo(auth.clienteId, id, tx);
     if (!anterior) throw grupoAtividadeNotFound();
 
-    const tipos = await contarTiposDoGrupo(tx, auth.clienteId, id);
-    if (tipos > 0) {
-      throw grupoAtividadeDeleteBlocked();
-    }
-
-    // ATIVIDADES-A: o tipo de atividade também mora no grupo.
-    if ((await contarTiposAtividadeDoGrupo(tx, auth.clienteId, id)) > 0) {
-      throw grupoAtividadeDeleteBlocked('não é possível excluir grupo com tipos de atividade vinculados');
-    }
-
-    const lancamentos = await contarPorGrupoAtividade(tx, auth.clienteId, id);
-    if (lancamentos > 0) {
-      throw grupoAtividadeDeleteBlocked('não é possível excluir grupo com lançamentos de tarefa vinculados');
-    }
+    // D-PROD-770: tipos de tarefa, tipos de atividade e tarefas (regra única dos vínculos).
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'GrupoAtividade', anterior);
+    if (preso) throw grupoAtividadeDeleteBlocked(GRUPO_PRESO_POR[preso.chave]);
 
     await guardarNaLixeira(contexto, tx, { entidade: 'GrupoAtividade', id });
     await excluirGrupoPorId(tx, auth.clienteId, id);

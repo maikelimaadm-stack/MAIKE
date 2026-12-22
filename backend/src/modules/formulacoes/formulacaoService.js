@@ -57,10 +57,10 @@ import {
   inserirFormulacao,
   atualizarFormulacao,
   travarFormulacao,
-  contarLancamentosDaFormulacao,
   excluirFormulacaoPorId,
 } from './formulacaoRepository.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 const ENTIDADE = 'Formulacao';
 export const TIPOS = Object.freeze(['PRONTO', 'BATELADA']);
@@ -557,8 +557,8 @@ export const excluir = async (contexto, id, consulta) => {
     const anterior = await buscarFormulacao(auth.clienteId, empresaId, id, tx);
     if (!anterior) throw formulacaoNotFound();
 
-    const lancamentos = await contarLancamentosDaFormulacao(tx, auth.clienteId, empresaId, id);
-    if (lancamentos > 0) throw formulacaoEmUso(lancamentos);
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Formulacao', anterior); // D-PROD-770
+    if (preso) throw formulacaoEmUso(preso.quantidade);
 
     await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirFormulacaoPorId(tx, auth.clienteId, id);

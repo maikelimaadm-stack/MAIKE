@@ -58,12 +58,6 @@ export const existeGrupoComNome = async (clienteId, nomeNormalizado, ignorarId, 
   return Boolean(existente);
 };
 
-/** @param {import('@prisma/client').Prisma.TransactionClient} tx */
-export const contarTiposDoGrupo = async (tx, clienteId, grupoId) =>
-  tx.tipoTarefa.count({
-    where: { cliente_id: clienteId, grupo_atividade_id: grupoId },
-  });
-
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {object} dados */
 export const inserirGrupo = async (tx, dados) =>
   tx.grupoAtividade.create({ data: dados, select: SELECAO });
