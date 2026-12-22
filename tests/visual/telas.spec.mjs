@@ -204,6 +204,10 @@ test('compra confirmada ligada à entrada do estoque', async ({ page }) => {
   await escolher(page, 'confirmacao-documento-estoque', /Entrada nº 7/);
   await expect(page.getByTestId('confirmacao-documento-estoque-aviso')).toBeVisible();
   await expect(page.getByTestId('botao-confirmar-definitivo')).toBeEnabled();
+  // No tablet o formulário aparece atrás da janela, e o toque no Confirmar nem sempre o deixa na mesma altura: vai ao fim.
+  await page.getByTestId('botao-confirmar-lancamento').filter({ visible: true }).first().evaluate((botao) => {
+    for (let el = botao.parentElement; el; el = el.parentElement) if (el.scrollHeight > el.clientHeight) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+  });
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('financeiro-ligar-estoque.png');
