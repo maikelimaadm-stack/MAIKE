@@ -1,6 +1,6 @@
 /* D-PROD-504 — tela Início: uma faixa de números e os cartões com gráficos, sem ícones (ficam só na barra de abas).
-   Celular: cartões brancos sobre o fundo cinza. Tablet e computador: tudo dentro do painel branco da casca
-   (.mk-painel), separado por linhas finas, sem sombra. */
+   Em toda tela, cartões brancos sobre o fundo cinza da página, como nas outras telas. No tablet e no computador o
+   conteúdo usa a largura toda, com o mesmo respiro delas (D-PROD-728). */
 .mk-inicio {
   --mk-inicio-descanso: #8CC2F8;
   --mk-inicio-medio: var(--ds-acento);
@@ -21,22 +21,17 @@
   --mk-inicio-linha: #5AE67A;
   --mk-inicio-tinta: #94A3B8;
 }
-@media (min-width: 768px) {
-  .mk-inicio { background: var(--ds-superficie); }
-}
 .mk-inicio__pagina {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 1360px;
-  margin: 0 auto;
   padding: 12px 14px 88px; /* embaixo, o espaço do botão flutuante */
 }
 .mk-inicio__titulo { display: none; }
 @media (min-width: 768px) {
-  .mk-inicio__pagina { gap: 16px; padding: 24px 28px 88px; }
+  .mk-inicio__pagina { gap: 12px; padding: 8px 12px 88px; }
   .mk-inicio__titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-  .mk-inicio__titulo h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--ds-texto); }
+  .mk-inicio__titulo h1 { margin: 0; font-size: var(--ds-t-botao); font-weight: 600; color: var(--ds-texto); }
   .mk-inicio__titulo p { margin: 0; font-size: 13px; color: var(--ds-texto-2); white-space: nowrap; }
 }
 
@@ -58,21 +53,75 @@
 .mk-inicio__kpi-valor { margin: 4px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.25; color: var(--ds-texto); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mk-inicio__kpi-valor small { margin-left: 5px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--ds-texto-2); }
 @media (min-width: 768px) {
-  .mk-inicio__kpis { border-color: var(--ds-borda); border-radius: 16px; }
-  .mk-inicio__kpi { padding: 16px 20px; }
+  .mk-inicio__kpis { border-radius: 16px; box-shadow: var(--ds-s1); }
+  .mk-inicio__kpi { padding: 12px 18px; }
 }
 
 .mk-inicio__grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (min-width: 768px) {
-  .mk-inicio__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mk-inicio__cartao--dois { grid-column: span 2; }
-  .mk-inicio__cartao--todo { grid-column: 1 / -1; }
+  .mk-inicio__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .mk-inicio__cartao--serie, .mk-inicio__cartao--peso { grid-column: 1 / -1; }
 }
+/* D-PROD-728: no computador cada cartão tem o seu lugar, e a linha que sobra vai para o gráfico, não para um cartão
+   curto. `data-sem` diz quais cartões não estão na tela (sem permissão no estoque, sem projeção de peso). */
 @media (min-width: 1180px) {
   .mk-inicio__kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mk-inicio__kpis[data-numeros="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mk-inicio__kpis[data-numeros="3"] .mk-inicio__kpi:last-child { grid-column: auto; }
-  .mk-inicio__grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mk-inicio__cartao--serie, .mk-inicio__cartao--peso { grid-column: auto; }
+  .mk-inicio__cartao--serie { grid-area: serie; }
+  .mk-inicio__cartao--hoje { grid-area: hoje; }
+  .mk-inicio__cartao--categorias { grid-area: categorias; }
+  .mk-inicio__cartao--pastos { grid-area: pastos; }
+  .mk-inicio__cartao--estoque { grid-area: estoque; }
+  .mk-inicio__cartao--peso { grid-area: peso; }
+  .mk-inicio__grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr auto auto;
+    grid-template-areas: "serie serie hoje" "serie serie estoque" "categorias pastos estoque" "peso peso peso";
+  }
+  .mk-inicio__grade[data-sem="peso"] {
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "serie serie hoje" "serie serie estoque" "categorias pastos estoque";
+  }
+  .mk-inicio__grade[data-sem="estoque"] {
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "serie serie hoje" "serie serie pastos" "categorias peso pastos";
+  }
+  .mk-inicio__grade[data-sem="estoque peso"] {
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "serie serie hoje" "categorias pastos pastos";
+  }
+}
+/* notebook: o peso cabe embaixo das categorias, e nenhum cartão estica até a altura do vizinho */
+@media (min-width: 1340px) and (max-width: 1499px) {
+  .mk-inicio__grade {
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "serie serie hoje" "categorias pastos estoque" "peso pastos estoque";
+  }
+  .mk-inicio__grade[data-sem="peso"] {
+    grid-template-rows: auto auto;
+    grid-template-areas: "serie serie hoje" "categorias pastos estoque";
+  }
+}
+@media (min-width: 1500px) {
+  .mk-inicio__grade {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "serie serie hoje categorias" "serie serie pastos estoque" "peso peso pastos estoque";
+  }
+  .mk-inicio__grade[data-sem="peso"] {
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "serie serie hoje categorias" "serie serie pastos estoque";
+  }
+  .mk-inicio__grade[data-sem="estoque"] {
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "serie serie hoje categorias" "serie serie pastos pastos" "peso peso pastos pastos";
+  }
+  .mk-inicio__grade[data-sem="estoque peso"] {
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "serie serie hoje categorias" "serie serie pastos pastos";
+  }
 }
 .mk-inicio__cartao {
   display: flex;
@@ -84,7 +133,7 @@
   background: var(--ds-superficie);
 }
 @media (min-width: 768px) {
-  .mk-inicio__cartao { border-color: var(--ds-borda); border-radius: 16px; }
+  .mk-inicio__cartao { padding: 14px 18px; border-radius: 16px; box-shadow: var(--ds-s1); }
 }
 .mk-inicio__cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
 .mk-inicio__cab h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ds-texto); }
@@ -153,7 +202,7 @@
   .mk-inicio__pesos { gap: 18px 32px; }
 }
 @media (min-width: 1180px) {
-  .mk-inicio__pesos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mk-inicio__pesos { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
 .mk-inicio__pesos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 0 8px; font-size: 13.5px; }
 .mk-inicio__peso-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-texto); }
@@ -162,3 +211,15 @@
 .mk-inicio__medidor { grid-column: 1 / -1; position: relative; height: 8px; margin: 9px 0 8px; background: var(--mk-inicio-trilho); border-radius: 999px; }
 .mk-inicio__medidor i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--ds-acento); }
 .mk-inicio__medidor u { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ds-texto-2); border-radius: 999px; }
+
+@media (min-width: 1340px) and (max-width: 1499px) {
+  .mk-inicio__serie-fig { grid-template-rows: minmax(130px, 1fr) auto; }
+  .mk-inicio__grade:not([data-sem]) .mk-inicio__pesos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+
+/* Monitor largo: as linhas respiram um pouco mais, para a tela não terminar na metade */
+@media (min-width: 1800px) {
+  .mk-inicio__barras li { min-height: 40px; }
+  .mk-inicio__legenda { gap: 13px; }
+  .mk-inicio__lista li { min-height: 42px; }
+}
