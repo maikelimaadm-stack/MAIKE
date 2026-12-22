@@ -105,6 +105,7 @@ import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesSe
 import { confirmar } from "@/lib/maikeConfirmar";
 import { limparOperacaoPersistente, operacaoPersistente } from "@/lib/operacaoPendenteEstoque";
 import B1Linha, { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { casasDaEmpresa, juntarData, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
 
 export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
 
@@ -198,7 +199,7 @@ const COLUNAS_ENTRADA = [
 ];
 
 /** "2027-03-31" → "31/03/2027". @param {string} dia */
-const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? "")) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : String(dia ?? ""));
+const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? "")) ? juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4)) : String(dia ?? ""));
 
 /** O nome de cada campo da linha na lista "Item N: ..." da grade (D-PROD-583). */
 const NOME_DO_CAMPO_ENTRADA = { produto: "produto", deposito: "local de estoque", unidade: "unidade", quantidade: "quantidade", custo: "valor unitário", total: "total", lote: "lote", validade: "validade", desconto: "desconto", acrescimo: "acréscimo" };
@@ -347,12 +348,12 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
     case "custo":
       return (
         <CampoNumero
-          label={`Valor unitário (R$ por ${por})`}
+          label={`Valor unitário (${simboloDaEmpresa()} por ${por})`}
           value={linha.custo_zero ? "" : linha.custo}
           onChange={(v) => onMudar(comValor(linha, "custo", v))}
           locale={LOCALE_ENTRADA}
           limites={LIMITES_CUSTO}
-          casasMin={2}
+          casasMin={casasDaEmpresa()}
           readOnly={linha.custo_zero}
           required={!linha.custo_zero}
           error={e("custo")}
@@ -364,12 +365,12 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
       return (
         <>
         <CampoNumero
-          label="Valor total (R$)"
+          label={`Valor total (${simboloDaEmpresa()})`}
           value={linha.custo_zero ? "" : linha.total}
           onChange={(v) => onMudar(comValor(linha, "total", v))}
           locale={LOCALE_ENTRADA}
           limites={LIMITES_TOTAL}
-          casasMin={2}
+          casasMin={casasDaEmpresa()}
           readOnly={linha.custo_zero}
           error={e("total")}
           span={4}
@@ -418,8 +419,8 @@ function detalheDaEntrada({ linha, indice, erros, previa, onMudar }) {
       onMudar={(campo, ajuste) => onMudar(comAjuste(linha, campo, ajuste))}
       locale={LOCALE_ENTRADA}
       limites={LIMITES_AJUSTE_VALOR}
-      casasMin={2}
-      simbolo="R$"
+      casasMin={casasDaEmpresa()}
+      simbolo={simboloDaEmpresa()}
       erros={{ desconto: erros[`itens.${indice}.desconto`], acrescimo: erros[`itens.${indice}.acrescimo`] }}
       calculados={[
         { rotulo: "Valor líquido", valor: conta ? formatarReais(conta.liquido) : "—", testId: `entrada-linha-${indice}-liquido` },
@@ -451,8 +452,8 @@ function TotaisDaEntrada({ entrada, erros, previa, onMudar }) {
     r && temValor(r[campo]) ? { rotulo, valor: `${sinal}${formatarReais(r[campo])}`, testId } : null;
   return (
     <>
-      <CamposAjuste rotulo="Desconto geral" ajuste={ajusteDoCampo(entrada, "desconto_geral")} onMudar={mudar("desconto_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={2} simbolo="R$" erro={erros.desconto_geral} testId="entrada-desconto-geral" />
-      <CamposAjuste rotulo="Acréscimo geral" ajuste={ajusteDoCampo(entrada, "acrescimo_geral")} onMudar={mudar("acrescimo_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={2} simbolo="R$" erro={erros.acrescimo_geral} testId="entrada-acrescimo-geral" />
+      <CamposAjuste rotulo="Desconto geral" ajuste={ajusteDoCampo(entrada, "desconto_geral")} onMudar={mudar("desconto_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={casasDaEmpresa()} simbolo={simboloDaEmpresa()} erro={erros.desconto_geral} testId="entrada-desconto-geral" />
+      <CamposAjuste rotulo="Acréscimo geral" ajuste={ajusteDoCampo(entrada, "acrescimo_geral")} onMudar={mudar("acrescimo_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={casasDaEmpresa()} simbolo={simboloDaEmpresa()} erro={erros.acrescimo_geral} testId="entrada-acrescimo-geral" />
       <ResumoDeValores
         linhas={[
           { rotulo: "Soma dos produtos", valor: r ? formatarReais(r.subtotal_bruto) : "—", testId: "entrada-resumo-bruto" },
@@ -1285,7 +1286,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       ) : null}
                       {conta.unidade && conta.quantidade ? (
                         <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-conversao${sufixo}`}>
-                          = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
+                          = {numeroNaTela(Number(conta.quantidade), { maximumFractionDigits: 4 })} {estoque}
                         </B1TextoDeApoio>
                       ) : null}
                       {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque.

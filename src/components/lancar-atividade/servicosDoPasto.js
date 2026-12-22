@@ -5,6 +5,7 @@
  */
 
 import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Um dia em milissegundos. */
 const UM_DIA = 86400000;
@@ -35,7 +36,7 @@ export const porMedida = (medida) => POR_MEDIDA[/** @type {keyof typeof POR_MEDI
  * @param {unknown} n @param {number} [casas]
  */
 export const numeroComCasas = (n, casas = 0) =>
-  Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas || 2 });
+  numeroNaTela(Number(n || 0), { minimumFractionDigits: casas, maximumFractionDigits: casas || 2 });
 
 /** "pede produto, máquina, mão de obra" (o que o tipo pede no lançamento); sem nada, "". @param {any} tipo */
 export const oQueOTipoPede = (tipo) => {

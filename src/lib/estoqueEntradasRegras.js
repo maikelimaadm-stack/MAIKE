@@ -21,8 +21,9 @@ import { corpoDasDespesas, despesasDaEntrada, ratearDespesasPrevia, validarDespe
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
 import { mensagemDoDocumentoLigado } from '@/lib/vinculoEstoqueRegras';
+import { comSimbolo, numeroNaTela } from '@/lib/regional/formato';
 
-export const LOCALE_ENTRADA = 'pt-BR';
+export const LOCALE_ENTRADA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 export const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 export const LIMITES_TOTAL = Object.freeze({ inteiros: 14, casas: 4 });
 /** D-PROD-552: o valor unitário da entrada tem 8 casas (o tipo da coluna no servidor); a quantidade segue com 4. */
@@ -147,7 +148,7 @@ export const equivalenciaDaConversao = (c, estoque) => {
   const fator = Number(c?.fator);
   if (!Number.isFinite(fator) || fator <= 0) return '';
   const um = c.operacao === 'DIVIDE' ? 1 / fator : fator;
-  return `1 ${c.sigla} = ${um.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${estoque}`;
+  return `1 ${c.sigla} = ${numeroNaTela(um, { maximumFractionDigits: 6 })} ${estoque}`;
 };
 
 /**
@@ -176,7 +177,7 @@ export const equivalenciaDaLinha = (linha) => {
   if (!q.ok || !q.valor || !linha?.unidade || linha.unidade === estoque) return '';
   const total = emUnidadeDeEstoque(linha.produto, linha.unidade, q.valor);
   if (total == null) return '';
-  const fmt = (/** @type {string} */ v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+  const fmt = (/** @type {string} */ v) => numeroNaTela(Number(v), { maximumFractionDigits: 4 });
   return `${fmt(q.valor)} ${linha.unidade} = ${fmt(total)} ${rotuloEstoque(estoque)}`;
 };
 
@@ -301,7 +302,7 @@ export const validarFormularioEntrada = (form, hoje) => {
         // D-PROD-551: total digitado > 0 que dá unitário 0,0000 (quantidade grande) não é "valor zero".
         const total = lerTotal(l.total);
         erros[`${p}custo`] = total.ok && !ehZeroCanonico(total.valor)
-          ? 'O total dá menos de R$ 0,00000001 por unidade (o valor unitário é gravado com 8 casas): confira o total ou lance noutra unidade.'
+          ? `O total dá menos de ${comSimbolo(numeroNaTela(0.00000001, { maximumFractionDigits: 8 }))} por unidade (o valor unitário é gravado com 8 casas): confira o total ou lance noutra unidade.`
           : 'Valor zero só com "Sem custo" marcado.';
       }
     }

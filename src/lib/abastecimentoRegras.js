@@ -26,7 +26,7 @@ import { comparar, ehCanonico, ehPositivo, formatarMoeda, formatarNumero, lerNum
 import { ehDiaValido, formatarDia } from './diaCivil.js';
 import { corpoDaEscolha, pendenciaDoLote } from './estoqueLotesRegras.js';
 
-export const LOCALE_ABASTECIMENTO = 'pt-BR';
+export const LOCALE_ABASTECIMENTO = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 
 export const LIMITES_ABASTECIMENTO = Object.freeze({
   QUANTIDADE: Object.freeze({ inteiros: 10, casas: 4 }),
@@ -436,7 +436,7 @@ export const formatarQuantidadeCurta = (v, unidade) => {
 /** Leitura do medidor ("1550.5000" → "1.550,5"). @param {unknown} v */
 export const formatarLeitura = (v) => formatarNumero(v, { locale: LOCALE_ABASTECIMENTO, casasMin: 0, casasMax: 4 });
 /** Custo em reais (até 4 casas: "5.2768" → "R$ 5,2768"; "354.6000" → "R$ 354,60"). @param {unknown} v */
-export const formatarCusto = (v) => formatarMoeda(v, { locale: LOCALE_ABASTECIMENTO, moeda: 'BRL', casas: 2, casasMax: 4 });
+export const formatarCusto = (v) => formatarMoeda(v, { casasMax: 4 });
 /** @param {unknown} v */
 export const formatarDiaAbastecimento = (v) => formatarDia(v, LOCALE_ABASTECIMENTO);
 

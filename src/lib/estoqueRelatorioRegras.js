@@ -2,6 +2,7 @@
  * D-PROD-386/388 — regras puras do relatório "Estoque atual": números no padrão brasileiro, o cabeçalho da empresa,
  * a porcentagem do resumo e o texto dos filtros. Os números chegam do servidor como texto decimal com ponto ("1234.5000").
  */
+import { casasDaEmpresa, dataNaTela, dinheiroNaTela, horaNaTela, numeroNaTela } from "./regional/formato.js";
 
 /** @param {unknown} texto */
 const numero = (texto) => {
@@ -10,13 +11,13 @@ const numero = (texto) => {
 };
 
 /** Quantidade: até 4 casas, sem zeros à direita ("4.250", "6,5"). @param {unknown} texto */
-export const formatarSaldo = (texto) => numero(texto).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+export const formatarSaldo = (texto) => numeroNaTela(numero(texto), { maximumFractionDigits: 4 });
 
 /** Valor com 2 casas, sem o símbolo ("13.515,00"): o "(R$)" fica no título da coluna. @param {unknown} texto */
-export const formatarValor = (texto) => numero(texto).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const formatarValor = (texto) => numeroNaTela(numero(texto), { minimumFractionDigits: casasDaEmpresa(), maximumFractionDigits: casasDaEmpresa() });
 
 /** Valor com o símbolo ("R$ 13.515,00"), para subtotal e total. @param {unknown} texto */
-export const formatarReais = (texto) => numero(texto).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const formatarReais = (texto) => dinheiroNaTela(numero(texto));
 
 /** "1 produto" / "4 produtos". @param {number} n */
 export const textoProdutos = (n) => `${n} ${n === 1 ? 'produto' : 'produtos'}`;
@@ -28,15 +29,15 @@ export const textoCategorias = (n) => `${n} ${n === 1 ? 'categoria' : 'categoria
 export const formatarDataHora = (iso) => {
   const d = iso ? new Date(iso) : null;
   if (!d || Number.isNaN(d.getTime())) return '';
-  const dia = d.toLocaleDateString('pt-BR');
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const dia = dataNaTela(d);
+  const hora = horaNaTela(d, { hour: '2-digit', minute: '2-digit' });
   return `${dia} às ${hora}`;
 };
 
 /** Só a data ("30/11/2026"). @param {string|null|undefined} iso */
 export const formatarData = (iso) => {
   const d = iso ? new Date(iso) : null;
-  return !d || Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR');
+  return !d || Number.isNaN(d.getTime()) ? '' : dataNaTela(d);
 };
 
 /**
@@ -60,7 +61,7 @@ export const cabecalhoDaEmpresa = (empresa) => {
 export const formatarPercentual = (valor, total) => {
   const t = numero(total);
   const p = t > 0 ? (numero(valor) / t) * 100 : 0;
-  return `${p.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  return `${numeroNaTela(p, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 };
 
 /**

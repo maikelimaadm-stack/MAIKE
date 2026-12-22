@@ -17,6 +17,7 @@ import FilaDeEnvio from '@/components/offline/FilaDeEnvio';
 import { useFilaDeEnvio } from '@/hooks/useFilaDeEnvio';
 import { sincronizandoAgora, useProgressoDaSincronia } from '@/components/offline/SincroniaNoTopo';
 import '@/styles/mk-sincronia.css';
+import { dataHoraNaTela } from '@/lib/regional/formato';
 
 /** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
 
@@ -33,7 +34,7 @@ export const abrirDadosOffline = () => {
 
 const formatarQuando = (ms) =>
   ms
-    ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    ? dataHoraNaTela(new Date(ms), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : null;
 
 /**

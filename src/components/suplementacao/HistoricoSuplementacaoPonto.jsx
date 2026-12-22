@@ -9,12 +9,13 @@ import { CANCELAMENTO_COCHO_HABILITADO, MENSAGEM_ESTORNO_SUSPENSO } from "@/doma
 import CancelarLancamentoCocho from "./CancelarLancamentoCocho";
 import { projecaoDoCartaoDoNivel } from "@/domain/suplementacao/nivelSuplementacao";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 /** "2026-11-10" ou ISO → "10/11/2026" (dia civil gravado, sem fuso). @param {any} valor */
 const diaDoLancamento = (valor) => {
   if (!valor) return "-";
   const [ano, mes, dia] = String(valor).split("T")[0].split("-");
-  return `${dia}/${mes}/${ano}`;
+  return juntarData(dia, mes, ano);
 };
 
 /**
@@ -138,7 +139,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
         const consumoEsperadoCabDia = consumoEsperadoPV > 0 && cabecas > 0 ? consumoEsperadoPV / cabecas : 0;
         const areas = Array.isArray(evento.area_nomes) && evento.area_nomes.length > 0 ? evento.area_nomes.join(", ") : evento.area_nome || "-";
         const pesoMedio = evento.peso_medio_lotes_kg
-          ? `${Number(evento.peso_medio_lotes_kg).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`
+          ? `${numeroNaTela(Number(evento.peso_medio_lotes_kg), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`
           : "-";
 
         return (

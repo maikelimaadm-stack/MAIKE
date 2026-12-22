@@ -6,13 +6,14 @@ import { erroDaEscolha, sugestaoFefo, textoDaQuantidadeDoLote, usaLoteVencidoNaE
 import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/ApiError";
 import "@/styles/lancar-atividade.css";
 import { LinhaItem, Resumo, Nota } from "@/components/lotes/LancLotePadrao";
+import { decimalNoCampo, digitadoComVirgula, juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 /** AAAA-MM-DD → dd/mm/aaaa. @param {string} dia */
-const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : dia);
+const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}/.test(dia) ? juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4)) : dia);
 
 const fmt = (/** @type {unknown} */ v) => {
   const n = Number(v);
-  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "";
+  return Number.isFinite(n) ? numeroNaTela(n, { maximumFractionDigits: 4 }) : "";
 };
 
 /**
@@ -122,7 +123,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
     const outros = (escolha ?? []).filter((f) => f.id !== id);
     onMudar({ lotes: valor ? [...outros, { id, quantidade: valor }] : outros, confirmaVencido: false });
   };
-  const soma = (escolha ?? []).reduce((t, f) => t + (Number(String(f.quantidade).replace(",", ".")) || 0), 0);
+  const soma = (escolha ?? []).reduce((t, f) => t + (Number(digitadoComVirgula(String(f.quantidade)).replace(",", ".")) || 0), 0);
   // D-PROD-556: o desenho do lote das atividades (D-PROD-540). Automático = caixa cinza com uma linha por lote usado;
   // o vencido só com o nome em vermelho, sem aviso. "Escolher lotes" = uma linha por lote, "X de 🔒saldo" e "Usando".
   return (
@@ -133,7 +134,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
           type="button"
           className="mk-ati__link"
           disabled={desabilitado || (semLista && !manual)}
-          onClick={() => onMudar({ lotes: manual ? null : sugestao.fatias.map((f) => ({ id: f.id, quantidade: String(f.quantidade).replace(".", ",") })), confirmaVencido: false })}
+          onClick={() => onMudar({ lotes: manual ? null : sugestao.fatias.map((f) => ({ id: f.id, quantidade: decimalNoCampo(f.quantidade) })), confirmaVencido: false })}
           data-testid={`${testId}-alternar`}
         >
           {manual ? "Voltar para automático" : "Escolher lotes"}

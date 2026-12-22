@@ -28,6 +28,8 @@ import "@/styles/editor-no-mapa.css";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { CLASSE_PAINEL_EDITOR, CLASSE_PAINEL_ESCOLHENDO, usePainelDoMapa } from "@/lib/painelDoMapa";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { distanciaNaTela } from "@/lib/regional/medidas";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
 /** O que o Mapa Geral relê depois de cada gravação daqui: só o que mudou (e não as doze leituras do mapa). */
@@ -564,7 +566,7 @@ export default function EditorNoMapa({
       if (forma.tipo === "area") {
         const medidas = hectaresDepoisDaForma(forma.item, areaHectares(pontos));
         const gravada = await atualizarArea(forma.item.id, { ...versaoVista(forma.item), coordenadas, ...medidas });
-        toast.success(infraestrutura ? "Forma atualizada!" : `Forma do pasto atualizada: ${medidas.tamanho_hectares.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`);
+        toast.success(infraestrutura ? "Forma atualizada!" : `Forma do pasto atualizada: ${numeroNaTela(medidas.tamanho_hectares, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`);
         aposGravar("area", { ...forma.item, coordenadas, ...medidas, ...(gravada && typeof gravada === "object" ? gravada : {}) });
       } else {
         const comprimento_metros = comprimentoMetros(pontos);
@@ -606,13 +608,14 @@ export default function EditorNoMapa({
     // a régua mede só distância (metros); hectares só no desenho de área
     if (tipo === "area") {
       const ha = pontos.length >= 3 ? areaHectares(pontos) : 0;
-      lista.push({ rotulo: "Área", valor: `${ha.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` });
+      // D-PROD-711: a área segue em hectare, como o campo do cadastro logo depois; a distância, na medida de quem lê.
+      lista.push({ rotulo: "Área", valor: `${numeroNaTela(ha, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` });
     }
     if (tipo === "area") lista.push({ rotulo: "Perímetro", valor: metros(perimetroMetros(pontos)) });
     else {
       const m = comprimentoMetros(pontos);
       // passou de 1 km: o km e, embaixo, os metros
-      lista.unshift({ rotulo: tipo === "medir" ? "Distância" : "Comprimento", valor: metros(m), extra: m >= 1000 ? `${Math.round(m).toLocaleString("pt-BR")} m` : null });
+      lista.unshift({ rotulo: tipo === "medir" ? "Distância" : "Comprimento", valor: metros(m), extra: m >= 1000 ? distanciaNaTela(m, { soMenor: true }) : null });
     }
     return lista;
   }, [modo, forma, pontos]);
@@ -1200,7 +1203,7 @@ export default function EditorNoMapa({
 /** @param {number} m */
 function metros(m) {
   if (!(m > 0)) return "0 m";
-  return m >= 1000 ? `${(m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} km` : `${Math.round(m).toLocaleString("pt-BR")} m`;
+  return distanciaNaTela(m);
 }
 
 /**

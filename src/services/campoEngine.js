@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { entradaHistoricaDoLote } from "@/domain/lotes/saldoLote";
 import { rotuloDaEntrada } from "@/domain/rebanho/compraDaEntrada";
+import { casasDaEmpresa, comSimbolo, juntarData, numeroNaTela } from "@/lib/regional/formato";
 
 const FIXED_LOTE_FIELDS = {
   codigo: "numero_entrada",
@@ -140,7 +141,7 @@ const calcularFormula = (registro, campo) => {
 const formatDate = (value) => {
   if (!value) return "-";
   const [ano, mes, dia] = String(value).split("T")[0].split("-");
-  return ano && mes && dia ? `${dia}/${mes}/${ano}` : "-";
+  return ano && mes && dia ? juntarData(dia, mes, ano) : "-";
 };
 
 const resolveOptionLabel = (value, campo, relatedOptions = {}) => {
@@ -154,13 +155,13 @@ const formatValue = (value, campo, relatedOptions = {}) => {
   if (value === undefined || value === null || value === "") return "-";
   if (campo?.tipo === "select" || campo?.tipo === "relation" || getSourceKey(campo)) return resolveOptionLabel(value, campo, relatedOptions);
   if (campo?.tipo === "date" || campo?.id === "data") return formatDate(value);
-  if (campo?.id === "valor") return `R$ ${Number(value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
-  if (campo?.id === "peso") return `${Number(value).toLocaleString("pt-BR", { maximumFractionDigits: campo?.usar_decimal ? campo.decimal_places ?? 2 : 2 })} kg`;
+  if (campo?.id === "valor") return comSimbolo(numeroNaTela(Number(value), { minimumFractionDigits: casasDaEmpresa() }));
+  if (campo?.id === "peso") return `${numeroNaTela(Number(value), { maximumFractionDigits: campo?.usar_decimal ? campo.decimal_places ?? 2 : 2 })} kg`;
   if (campo?.tipo === "option_list") return Array.isArray(value) ? value.join(", ") : value;
   if (campo?.tipo === "number" && campo?.usar_mascara) return value;
   if (campo?.tipo === "calculado" || campo?.tipo === "number") {
     const places = Math.min(6, Math.max(0, Number(campo?.decimal_places ?? 2)));
-    return Number(value).toLocaleString("pt-BR", campo?.usar_decimal ? { minimumFractionDigits: places, maximumFractionDigits: places } : { maximumFractionDigits: 2 });
+    return numeroNaTela(Number(value), campo?.usar_decimal ? { minimumFractionDigits: places, maximumFractionDigits: places } : { maximumFractionDigits: 2 });
   }
   return value;
 };

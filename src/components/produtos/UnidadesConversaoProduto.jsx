@@ -5,6 +5,7 @@ import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
 
 /**
  * D-PROD-288 — seção "Conversão de unidades" do cadastro do produto: a lista de unidades de conversão da unidade de estoque.
@@ -24,7 +25,7 @@ export const linhasIniciaisConversao = (produto) =>
     id: c.id ?? null,
     sigla: String(c.sigla ?? ""),
     operacao: c.operacao === "DIVIDE" ? "DIVIDE" : "MULTIPLICA",
-    fator: c.fator == null ? "" : String(Number(c.fator)).replace(".", ","),
+    fator: c.fator == null ? "" : decimalNoCampo(Number(c.fator)),
     uso_compra: c.uso_compra !== false,
     uso_venda: c.uso_venda !== false,
     codigo_barras: c.codigo_barras ?? "",
@@ -45,7 +46,7 @@ export const previaDaConversao = (l, unidadeEstoque) => {
   const fator = lerFator(l?.fator);
   if (!sigla || !fator) return "";
   const um = l.operacao === "DIVIDE" ? 1 / fator : fator;
-  return `1 ${sigla} = ${um.toLocaleString("pt-BR", { maximumFractionDigits: 6 })} ${unidadeEstoque}`;
+  return `1 ${sigla} = ${numeroNaTela(um, { maximumFractionDigits: 6 })} ${unidadeEstoque}`;
 };
 
 /** Erros por linha: `{ "0.sigla": "...", ... }`. @param {any[]} linhas @param {string} unidadeEstoque */
@@ -64,7 +65,7 @@ export const errosDasConversoes = (linhas, unidadeEstoque) => {
     vistas.add(sigla);
     const fator = lerFator(l?.fator);
     if (!fator) erros[`${i}.fator`] = "Fator maior que zero";
-    else if (l.operacao === "DIVIDE" && fator > FATOR_DIVIDE_MAXIMO) erros[`${i}.fator`] = `No "divide", até ${FATOR_DIVIDE_MAXIMO.toLocaleString("pt-BR")}`;
+    else if (l.operacao === "DIVIDE" && fator > FATOR_DIVIDE_MAXIMO) erros[`${i}.fator`] = `No "divide", até ${numeroNaTela(FATOR_DIVIDE_MAXIMO)}`;
     if (l?.uso_compra === false && l?.uso_venda === false) erros[`${i}.uso`] = "Marque compra ou saída";
   });
   return erros;

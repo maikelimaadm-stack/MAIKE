@@ -14,6 +14,7 @@
  */
 
 import { datasPrevistasDasEtapas, diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { decimalNoCampo } from "@/lib/regional/formato";
 
 /** Horas por dia que uma máquina pode rodar sem aviso (a leitura anterior conta os dias). */
 export const HORAS_POR_DIA_LIMITE = 24;
@@ -116,7 +117,7 @@ export const avisoDoHorimetro = ({ inicial, final, dataAnterior = null, data = n
 };
 
 /** @param {number} n */
-const numeroBr = (n) => (Number.isFinite(n) ? String(arredondar4(n)).replace(".", ",") : "—");
+const numeroBr = (n) => (Number.isFinite(n) ? decimalNoCampo(arredondar4(n)) : "—");
 
 /**
  * Avisos de estoque ANTES de salvar: para cada insumo, a quantidade (já em unidade de estoque) contra o saldo do
@@ -212,7 +213,7 @@ export const montarRepeticao = (ultimo) => {
 };
 
 /** @param {unknown} n */
-const textoDeQuantidade = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined ? String(Number(n)).replace(".", ",") : "");
+const textoDeQuantidade = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined ? decimalNoCampo(Number(n)) : "");
 
 /**
  * O último lançamento da etapa (a lista já vem sem os excluídos, na ordem da data). Nulo se não há nenhum.

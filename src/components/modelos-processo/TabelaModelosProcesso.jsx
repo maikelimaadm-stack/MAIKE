@@ -4,6 +4,7 @@ import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBa
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { duracaoPrevista } from "@/domain/atividades/diasPrevistosModeloProcesso";
 import { rotuloValePara, textoDosDias } from "@/components/modelos-processo/opcoesModeloProcesso";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 export const MODELOS_PROCESSO_COLUNAS = [
   { id: "nome", label: "Nome", default: true, sortable: true, width: 260 },
@@ -26,7 +27,7 @@ export const MODELOS_PROCESSO_COLUNAS = [
 
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /** Quantas etapas (a do servidor; sem ela, a lista). @param {any} item */

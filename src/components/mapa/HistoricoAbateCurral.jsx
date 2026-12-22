@@ -6,14 +6,15 @@ import CartaoHistorico, { EstadoHistorico, LinhaHistorico, MolduraHistorico, Sel
 import { TituloBloco } from "@/components/mapa/detalhes-lote/blocos";
 import { ehMovimentoCancelado, tipoTemExclusao } from "@/domain/lotes/situacaoMovimento";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { dataNaTela, juntarData } from "@/lib/regional/formato";
 
 function formatDateOnly(value) {
   const raw = String(value || "");
   if (!raw) return "-";
   const datePart = raw.includes("T") ? raw.split("T")[0] : raw;
   const [year, month, day] = datePart.split("-");
-  if (!year || !month || !day) return new Date(value).toLocaleDateString("pt-BR");
-  return `${day}/${month}/${year}`;
+  if (!year || !month || !day) return dataNaTela(new Date(value));
+  return juntarData(day, month, year);
 }
 
 /**

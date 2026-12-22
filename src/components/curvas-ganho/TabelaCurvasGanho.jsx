@@ -3,6 +3,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { MESES, formatarGmd, formatarKg, gmdsDaCurva, resumoDaCurva } from "@/services/curvaGanhoCadastroService";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 /**
  * Chave das preferências de colunas. `_v2` desde a D-PROD-194: as colunas por
@@ -51,7 +52,7 @@ const numeroDaColuna = (item, colId) => {
 /** @param {string | null | undefined} data */
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /**

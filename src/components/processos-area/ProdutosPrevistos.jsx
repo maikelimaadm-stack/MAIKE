@@ -7,6 +7,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { BOTAO_TOQUE, formatarHectares } from "@/components/processos-area/opcoesProcessoArea";
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { digitadoComVirgula, numeroNaTela, soDecimal } from "@/lib/regional/formato";
 
 /**
  * Produtos previstos de uma etapa do planejamento (produto + dose por ha). O modelo de processo é só a atividade: os
@@ -33,11 +34,11 @@ const novaChave = () => {
 export const numeroPrevisto = (n) =>
   n === null || n === undefined || n === "" || !Number.isFinite(Number(n))
     ? ""
-    : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+    : numeroNaTela(Number(n), { maximumFractionDigits: 4 });
 
 /** "2,5" → 2.5; inválido ou ≤ 0, null. @param {unknown} texto */
 export const doseDoTexto = (texto) => {
-  const limpo = String(texto ?? "").trim();
+  const limpo = digitadoComVirgula(String(texto ?? "").trim());
   if (!PADRAO_DOSE.test(limpo)) return null;
   const n = Number(limpo.replace(",", "."));
   return n > 0 ? n : null;
@@ -194,7 +195,7 @@ export function EditorProdutosPrevistos({
                     type="text"
                     inputMode="decimal"
                     value={l.dose}
-                    onChange={(e) => mudar(k, { dose: e.target.value.replace(/[^\d,]/g, "") })}
+                    onChange={(e) => mudar(k, { dose: soDecimal(e.target.value) })}
                     className={CTL_NUMERO}
                     disabled={enviando}
                     autoComplete="off"

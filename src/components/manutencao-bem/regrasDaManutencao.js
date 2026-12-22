@@ -11,6 +11,7 @@ import { numeroBr, textosDoMedidor } from "@/components/lancar-atividade/regrasD
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { UNIDADE_DO_MEDIDOR, ehMedidorContador } from "@/lib/patrimonioDominio";
 import { diasEntre, somarDias } from "@/lib/diaCivil";
+import { decimalNoCampo, dinheiroNaTela } from "@/lib/regional/formato";
 
 /** Número de um texto ("2,5" ou "2.5") ou número; sem número, `null`. @param {unknown} valor @returns {number|null} */
 export const numeroDoTexto = (valor) => {
@@ -25,7 +26,7 @@ export const numeroDoTexto = (valor) => {
 /** O texto do servidor ("1250.0000") no formato do campo ("1250"; "12,5"). Sem número, "". @param {unknown} valor */
 export const textoNoCampo = (valor) => {
   const n = numeroDoTexto(valor);
-  return n === null ? "" : String(n).replace(".", ",");
+  return n === null ? "" : decimalNoCampo(n);
 };
 
 /** O valor em R$ veio (o servidor tira de quem não vê custos). @param {unknown} valor */
@@ -34,7 +35,7 @@ export const temValor = (valor) => valor !== undefined && valor !== null && valo
 /** "R$ 1.250,50"; sem valor, "". @param {unknown} valor */
 export const reais = (valor) => {
   const n = numeroDoTexto(valor);
-  return n === null ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return n === null ? "" : dinheiroNaTela(n);
 };
 
 /** "1.250 h"; sem número, "—". @param {unknown} valor @param {string|null|undefined} unidade */

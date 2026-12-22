@@ -10,6 +10,7 @@ import { BotaoTirarProduto, CampoTexto, rodapeDeGravar } from "@/components/lanc
 import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import { unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
 import { TIPOS_DA_MANUTENCAO, dadosDaManutencao, faltasDaManutencao, formDaManutencao, medidorDoBem, pecaVazia, temValor } from "./regrasDaManutencao";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 /**
  * D-PROD-644 — LANÇAR (ou CORRIGIR) a manutenção do bem: a data, o tipo (corretiva ou preventiva), o que foi feito, o
@@ -183,8 +184,8 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
           <CampoNumero rotulo="Horas parada" placeholder="Opcional" valor={form.horas_parada} onMudar={(v) => mudar({ horas_parada: v })} testId="manutencao-horas" />
           {mostraValores ? (
             <>
-              <CampoNumero rotulo="Mão de obra (R$)" placeholder="Opcional" valor={form.valor_mao_de_obra} onMudar={(v) => mudar({ valor_mao_de_obra: v })} testId="manutencao-mao-de-obra" />
-              <CampoNumero rotulo="Serviço de terceiro (R$)" placeholder="Opcional" valor={form.valor_terceiro} onMudar={(v) => mudar({ valor_terceiro: v })} testId="manutencao-terceiro" />
+              <CampoNumero rotulo={`Mão de obra (${simboloDaEmpresa()})`} placeholder="Opcional" valor={form.valor_mao_de_obra} onMudar={(v) => mudar({ valor_mao_de_obra: v })} testId="manutencao-mao-de-obra" />
+              <CampoNumero rotulo={`Serviço de terceiro (${simboloDaEmpresa()})`} placeholder="Opcional" valor={form.valor_terceiro} onMudar={(v) => mudar({ valor_terceiro: v })} testId="manutencao-terceiro" />
             </>
           ) : null}
         </Cartao>

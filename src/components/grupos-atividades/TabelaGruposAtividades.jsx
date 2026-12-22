@@ -2,6 +2,7 @@ import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 export const GRUPOS_ATIVIDADES_COLUNAS = [
   { id: "nome_grupo", label: "Nome", default: true, sortable: true, width: 220 },
@@ -22,7 +23,7 @@ export const GRUPOS_ATIVIDADES_COLUNAS = [
 
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 export function getGrupoAtividadeFieldValue(item, colunaId) {

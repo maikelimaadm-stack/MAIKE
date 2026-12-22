@@ -1,3 +1,5 @@
+import { casasDaEmpresa } from '../../lib/regional/formato.js';
+
 export const FORMAS_DE_PRECO = Object.freeze(['por_cabeca', 'por_arroba', 'por_kg', 'total']);
 export const DIVISOR_ARROBA_PADRAO = 30;
 
@@ -16,7 +18,8 @@ const arred = (v, casas) => (v === null ? null : Math.round(v * 10 ** casas) / 1
  * @param {{ linhas?: Array<{ cabecas: number, peso_medio_kg?: number|null, peso_origem_medio_kg?: number|null }>,
  *   cabecas?: number, peso_origem_total_kg?: number|null, peso_chegada_total_kg?: number|null,
  *   preco_forma?: string|null, preco_valor?: number|null, valor_frete?: number|null, valor_comissao?: number|null,
- *   valor_outras_despesas?: number|null, divisor_arroba?: number|null }} e
+ *   valor_outras_despesas?: number|null, divisor_arroba?: number|null, casas_moeda?: number }} e `casas_moeda`: as casas da
+ *   moeda da empresa nos totais (D-PROD-711: guarani não tem centavo, dinar tem três casas)
  */
 export function contasDaCompra(e) {
   const linhas = Array.isArray(e?.linhas) ? e.linhas : [];
@@ -37,6 +40,7 @@ export function contasDaCompra(e) {
   const quebraKg = pesoOrigem !== null && pesoChegada !== null ? pesoOrigem - pesoChegada : null;
   const quebraPct = quebraKg !== null && pesoOrigem > 0 ? (quebraKg / pesoOrigem) * 100 : null;
 
+  const casas = e?.casas_moeda ?? casasDaEmpresa();
   const divisor = num(e?.divisor_arroba) || DIVISOR_ARROBA_PADRAO;
   const pesoConta = pesoOrigem ?? pesoChegada;
   const arrobas = pesoConta !== null ? pesoConta / divisor : null;
@@ -64,9 +68,9 @@ export function contasDaCompra(e) {
     quebra_percentual: arred(quebraPct, 2),
     divisor_arroba: divisor,
     arrobas: arred(arrobas, 4),
-    preco_total: arred(precoTotal, 2),
-    despesas: arred(despesas, 2),
-    custo_total: arred(custoTotal, 2),
+    preco_total: arred(precoTotal, casas),
+    despesas: arred(despesas, casas),
+    custo_total: arred(custoTotal, casas),
     // sem e com despesas
     preco_por_cabeca: arred(por(precoTotal, cabecas), 4),
     preco_por_arroba: arred(por(precoTotal, arrobas), 4),

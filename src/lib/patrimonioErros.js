@@ -314,9 +314,9 @@ export const mensagemErroPatrimonio = (erro, fallback) => {
 // ─── Abastecimentos (D-PROD-159) ─────────────────────────────────────────
 
 /** Número canônico do servidor ("1550.5000") no formato do Brasil, sem float. @param {unknown} v @param {number} [casasMax] */
-const numeroBr = (v, casasMax = 4) => (typeof v === 'string' && v ? formatarNumero(v, { locale: 'pt-BR', casasMin: 0, casasMax }) : '?');
+const numeroBr = (v, casasMax = 4) => (typeof v === 'string' && v ? formatarNumero(v, { casasMin: 0, casasMax }) : '?');
 /** @param {unknown} v */
-const diaBr = (v) => (typeof v === 'string' && v ? formatarDia(v, 'pt-BR') : '?');
+const diaBr = (v) => (typeof v === 'string' && v ? formatarDia(v) : '?');
 
 /** Por que o estorno exato não é seguro agora (`ABASTECIMENTO_CANCELAMENTO_BLOQUEADO`). */
 const MOTIVO_CANCELAMENTO_BLOQUEADO = /** @type {Record<string, string>} */ ({

@@ -12,6 +12,7 @@ import {
   toOpenRingLngLat,
   dedupeConsecutive,
 } from "./coords.js";
+import { numeroNaTela } from "../regional/formato.js";
 
 const M2_POR_HA = 10000;
 /** Área mínima aceitável no editor (m²) — evita polígono degenerado/colinear. */
@@ -120,7 +121,7 @@ export function validateLineForSave(points) {
  */
 export function formatHectaresPt(ha) {
   if (!Number.isFinite(ha)) return "0,00";
-  return ha.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return numeroNaTela(ha, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /**
@@ -131,7 +132,7 @@ export function formatHectaresPt(ha) {
 export function formatDistanciaPt(meters) {
   if (!Number.isFinite(meters)) return "0 m";
   if (meters < 1000) {
-    return `${meters.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} m`;
+    return `${numeroNaTela(meters, { maximumFractionDigits: 0 })} m`;
   }
-  return `${(meters / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`;
+  return `${numeroNaTela(meters / 1000, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`;
 }

@@ -20,6 +20,7 @@ import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
 import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -39,7 +40,7 @@ export function avisoDoCochoNoDestino({ areaId, empresaId, pontos, eventos, hoje
   if (!cochos.length) return "Pasto destino sem cocho";
   const frases = cochos
     .filter((cocho) => cocho.nivel?.saldoTipo === "estimado" && Number.isFinite(Number(cocho.nivel?.saldoKg)))
-    .map((cocho) => `Cocho ${cocho.nome} com ~${Math.round(Number(cocho.nivel.saldoKg)).toLocaleString("pt-BR")} kg (estimado)`);
+    .map((cocho) => `Cocho ${cocho.nome} com ~${numeroNaTela(Math.round(Number(cocho.nivel.saldoKg)))} kg (estimado)`);
   return frases.length ? frases.join(" · ") : null;
 }
 

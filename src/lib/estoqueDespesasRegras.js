@@ -6,7 +6,7 @@
 
 import { deUnidades, lerNumeroLocal, paraUnidades, somar } from './dinheiroDecimal.js';
 
-export const LOCALE_DESPESA = 'pt-BR';
+export const LOCALE_DESPESA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 /** O mesmo teto do servidor (`MAX_DESPESAS`). */
 export const MAX_DESPESAS = 20;
 /** Valor com até 4 casas (o custo da entrada guarda 4 casas). */

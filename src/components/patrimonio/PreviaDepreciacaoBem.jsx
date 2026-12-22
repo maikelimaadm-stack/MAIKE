@@ -6,7 +6,7 @@ import { LOCALE_BEM } from "@/components/patrimonio/bemFormulario";
 export const ROTULO_PREVIA_DEPRECIACAO = "Prévia simulada — não é lançamento contábil";
 
 /** @param {unknown} v */
-const moeda = (v) => formatarMoeda(v, { locale: LOCALE_BEM, moeda: "BRL" });
+const moeda = (v) => formatarMoeda(v);
 
 /** "2026-11" → "11/2026". @param {unknown} c */
 const competencia = (c) => (typeof c === "string" && /^\d{4}-\d{2}$/.test(c) ? `${c.slice(5)}/${c.slice(0, 4)}` : "—");

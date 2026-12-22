@@ -14,6 +14,7 @@ import { confirmar as pedirConfirmacao } from "@/lib/maikeConfirmar";
 import { mensagemRecalculoDaExclusao } from "@/lib/gestaoErros";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -137,8 +138,8 @@ const limparPendente = (escopo, id) => {
   }
 };
 
-const kg = (v) => `${Number(v ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`;
-const reais = (v) => Number(v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const kg = (v) => `${numeroNaTela(Number(v ?? 0), { maximumFractionDigits: 2 })} kg`;
+const reais = (v) => dinheiroNaTela(Number(v ?? 0));
 const diaBR = (d) => String(d ?? "").slice(0, 10).split("-").reverse().join("/");
 
 /** Linhas do que a exclusão faz (vindas do ensaio do servidor). @param {any} efeitos */

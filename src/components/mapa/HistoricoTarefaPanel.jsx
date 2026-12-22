@@ -6,6 +6,7 @@ import { refreshMapaCacheEntry, updateMapaCachedData } from "@/services/mapaCach
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import { toast } from "sonner";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
+import { horaNaTela, dataNaTela } from "@/lib/regional/formato";
 
 const SO_O_ULTIMO = "Somente o último histórico pode ser excluído.";
 const SEM_CONEXAO = "Sem conexão: a exclusão só é feita com internet.";
@@ -59,14 +60,14 @@ const formatDateBR = (value) => {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString("pt-BR");
+  return dataNaTela(date);
 };
 
-const formatDateTimeBR = (value) => {
+const formatHoraBR = (value) => {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("pt-BR");
+  return horaNaTela(date);
 };
 
 /**
@@ -190,7 +191,7 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
             <LinhaHistorico rotulo="Evento">{item.evento || "-"}</LinhaHistorico>
             {autorDo(item) ? <LinhaHistorico rotulo="Por">{autorDo(item)}</LinhaHistorico> : null}
             <LinhaHistorico rotulo="Descrição">{item.descricao || "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Hora">{formatDateTimeBR(quando).split(", ")[1] || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo="Hora">{formatHoraBR(quando) || "-"}</LinhaHistorico>
           </CartaoHistorico>
         );
       })}
@@ -227,7 +228,7 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
             {autorDo(item) ? <LinhaHistorico rotulo="Por">{autorDo(item)}</LinhaHistorico> : null}
             <LinhaHistorico rotulo="Responsável">{item.responsavel || "-"}</LinhaHistorico>
             <LinhaHistorico rotulo="Descrição">{item.descricao || "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Hora">{formatDateTimeBR(quando).split(", ")[1] || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo="Hora">{formatHoraBR(quando) || "-"}</LinhaHistorico>
             {podeExcluir && index !== 0 && <div className="text-xs text-[var(--ds-texto-3)]">{SO_O_ULTIMO}</div>}
             {podeExcluir && index === 0 && !online && <div className="text-xs text-[var(--ds-texto-3)]">{SEM_CONEXAO}</div>}
           </CartaoHistorico>

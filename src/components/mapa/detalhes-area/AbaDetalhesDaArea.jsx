@@ -4,6 +4,7 @@ import { Cartao, Celula, Chip, Grade } from "@/components/mapa/detalhes-lote/blo
 
 import "@/styles/mk-dp-detalhes-v13.css";
 import "@/styles/mk-dp-area-v13.css";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /*
  * Aba Detalhes da área (D-PROD-254), no desenho do Detalhes do Lote v12: o cartão da área (nome, hectares, tipo,
@@ -18,7 +19,7 @@ const texto = (v) => (typeof v === "string" ? v.trim() : v == null ? "" : String
 /** Os hectares do cartão da área, com duas casas ("22,00"). @param {unknown} v */
 const ha2 = (v) => {
   const n = Number(v);
-  return Number.isFinite(n) && n > 0 ? n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+  return Number.isFinite(n) && n > 0 ? numeroNaTela(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
 };
 
 /** Pasto, talhão ou infraestrutura, pelo uso da área. @param {any} area */

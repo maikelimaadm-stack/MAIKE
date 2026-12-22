@@ -25,6 +25,7 @@
 import { parseDecimalPtBR } from '@/domain/numeroPtBR';
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
 import { daPara, ORIGEM_SUGESTAO, volteAte } from '@/domain/suplementacao/contasDoCocho';
+import { diaEMesNaTela, juntarData, numeroNaTela } from '@/lib/regional/formato';
 
 /** Destino da sobra encontrada no cocho. */
 export const DESTINO_SOBRA = Object.freeze({ MANTER: 'MANTER', DESCARTE: 'DESCARTE', DEVOLVER: 'DEVOLVER' });
@@ -70,13 +71,13 @@ const arred = (v, casas) => Number(v.toFixed(casas));
 const plural = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
 /** Número com 1 casa e vírgula decimal (ex.: "62,8"). @param {number} v */
 const umaCasa = (v) =>
-  new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1, numberingSystem: 'latn' }).format(v);
+  numeroNaTela(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Kg com até 4 casas e vírgula decimal (ex.: "12,5"). @param {number} v */
-const kgTexto = (v) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4, numberingSystem: 'latn' }).format(v);
+const kgTexto = (v) => numeroNaTela(v, { maximumFractionDigits: 4 });
 /** 'AAAA-MM-DD' → 'DD/MM'. @param {string} dia */
-const diaMes = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+const diaMes = (dia) => diaEMesNaTela(dia.slice(8, 10), dia.slice(5, 7));
 /** 'AAAA-MM-DD' → 'DD/MM/AAAA'; inválido → o texto como veio. @param {unknown} dia */
-const diaMesAno = (dia) => (ehDiaValido(dia) ? `${String(dia).slice(8, 10)}/${String(dia).slice(5, 7)}/${String(dia).slice(0, 4)}` : String(dia ?? ''));
+const diaMesAno = (dia) => (ehDiaValido(dia) ? juntarData(String(dia).slice(8, 10), String(dia).slice(5, 7), String(dia).slice(0, 4)) : String(dia ?? ''));
 /** @param {unknown} v */
 const texto = (v) => String(v ?? '').trim();
 

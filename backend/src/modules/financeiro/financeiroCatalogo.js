@@ -7,12 +7,14 @@
  * numeração latina no navegador (`numberingSystem: 'latn'`).
  */
 
+/** D-PROD-711: o mesmo catálogo está na tela em `src/lib/regional/paises.js`; o teste `regionalD711` confere os dois. */
+
 /** Moeda → casas decimais (escala de arredondamento ROUND_HALF_UP). */
-export const MOEDAS = Object.freeze({ BRL: 2, USD: 2, EUR: 2, ARS: 2, UYU: 2, PYG: 0, JPY: 0, KWD: 3 });
+export const MOEDAS = Object.freeze({ BRL: 2, USD: 2, EUR: 2, ARS: 2, UYU: 2, PYG: 0, JPY: 0, KWD: 3, BOB: 2, MXN: 2, CAD: 2, AUD: 2 });
 
-export const PAISES = Object.freeze(['BR', 'AR', 'PY', 'UY', 'US', 'PT', 'ES', 'JP', 'KW']);
+export const PAISES = Object.freeze(['BR', 'AR', 'PY', 'UY', 'US', 'PT', 'ES', 'JP', 'KW', 'BO', 'MX', 'CA', 'AU']);
 
-export const LOCALES = Object.freeze(['pt-BR', 'pt-PT', 'es-AR', 'es-PY', 'es-UY', 'es-ES', 'en-US', 'ja-JP']);
+export const LOCALES = Object.freeze(['pt-BR', 'pt-PT', 'es-AR', 'es-PY', 'es-UY', 'es-ES', 'en-US', 'ja-JP', 'es-BO', 'es-MX', 'en-CA', 'en-AU']);
 
 /** Todos os métodos de liquidação conhecidos (mesmo domínio do CHECK no banco). */
 export const METODOS = Object.freeze(['DINHEIRO', 'TRANSFERENCIA', 'CARTAO', 'PIX', 'OUTRO']);

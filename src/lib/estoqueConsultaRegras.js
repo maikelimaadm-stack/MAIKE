@@ -8,6 +8,7 @@
 import { formatarMoeda } from '@/lib/dinheiroDecimal';
 import { formatarQuantidadeCurta } from '@/lib/abastecimentoRegras';
 import { textoDaUnidadeDigitada } from '@/lib/unidadeLancamentoRegras';
+import { dataHoraNaTela, juntarData } from '@/lib/regional/formato';
 
 /** Origem do movimento (`origem_sistema` do motor) → rótulo da tela. */
 export const ROTULO_ORIGEM = Object.freeze(
@@ -96,7 +97,7 @@ export const rotuloSituacao = (m) => (m?.excluido === true || m?.status === "Est
 /** @param {string|null|undefined} dia AAAA-MM-DD → DD/MM/AAAA */
 export const formatarDia = (dia) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dia ?? ''));
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+  return m ? juntarData(m[3], m[2], m[1]) : '';
 };
 
 /** @param {string|null|undefined} iso instante ISO → DD/MM/AAAA HH:MM (fuso do navegador) */
@@ -104,7 +105,7 @@ export const formatarInstante = (iso) => {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return dataHoraNaTela(d, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
 /**
@@ -119,9 +120,9 @@ export const formatarQtd = (v, unidade) => {
 };
 
 /** Sem o centavo quebrado: R$ 1.234,56; custo com até 4 casas. @param {unknown} v */
-export const formatarReais = (v) => (typeof v === 'string' ? formatarMoeda(v, { casas: 2 }) : '');
+export const formatarReais = (v) => (typeof v === 'string' ? formatarMoeda(v) : '');
 /** @param {unknown} v */
-export const formatarCustoUnitario = (v) => (typeof v === 'string' ? formatarMoeda(v, { casas: 2, casasMax: 4 }) : '');
+export const formatarCustoUnitario = (v) => (typeof v === 'string' ? formatarMoeda(v, { casasMax: 4 }) : '');
 
 /** Quantidade do movimento com sinal: entrada "+", saída "−". @param {any} m */
 export const quantidadeComSinal = (m) => {

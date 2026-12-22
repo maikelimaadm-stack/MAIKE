@@ -3,6 +3,7 @@
  * meio de cada lado (onde entra um ponto novo na edição da forma). Tudo em px da tela, com a projeção da câmera.
  */
 import { EDITOR_VISUAL } from "@/lib/maplibre/estiloAreas.js";
+import { distanciaNaTela } from "@/lib/regional/medidas";
 
 /** O ímã gruda a menos disto (px) de um ponto ou de uma divisa. */
 export const IMA_TOLERANCIA_PX = 16;
@@ -83,7 +84,7 @@ export function pontosDoMeio(pontos, fechado) {
 
 /** @param {number} m metragem de um lado: sempre em metros inteiros (km só no total) */
 export function metrosDoLado(m) {
-  return `${Math.round(m > 0 ? m : 0).toLocaleString("pt-BR")} m`;
+  return distanciaNaTela(m, { soMenor: true });
 }
 
 /**

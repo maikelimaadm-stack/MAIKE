@@ -6,6 +6,7 @@ import IconeLotePreview from "./IconeLotePreview.jsx";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { useCelular } from "@/components/common/MobileSheet";
 import { B1Apoio, B1Linha, B1LinhaAcao, B1LinhaTexto, B1LinhaValor, B1LinhasGrupo, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 const SEXOS = Object.freeze([
   { id: "Macho", nome: "MACHO" },
@@ -20,7 +21,7 @@ const CELULA_LEITURA = "bg-[var(--ds-superficie-2)] cursor-default";
 const TITULO = "px-1 pb-2 text-[var(--ds-t-rotulo)] font-semibold text-[var(--ds-texto-2)]";
 
 /** @param {unknown} v */
-const fmt = (v) => (v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("pt-BR") : String(v));
+const fmt = (v) => (v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? numeroNaTela(v) : String(v));
 
 /**
  * As LINHAS da entrada de animais (rebanho por pasto × categoria, etapa 2): uma por categoria — categoria de

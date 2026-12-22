@@ -7,6 +7,7 @@ import { Cartao, Celula, Grade, Item, Kpis, ListaItens, TituloBloco, Vazio } fro
 import { numeroBR, percentualDoNivel, suplementacaoDoPasto } from "./suplementacaoDoPasto";
 import "@/styles/mk-dp-supl-v13.css";
 import AcoesCochoPasto from "./AcoesCochoPasto";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /*
  * Aba Suplementação do Detalhes do Lote v12 (D-PROD-218 — número definitivo
@@ -36,7 +37,7 @@ import AcoesCochoPasto from "./AcoesCochoPasto";
  * @param {{ regua: NonNullable<import("./suplementacaoDoPasto").NumerosDoCocho["regua"]> }} props
  */
 export function ReguaDoDesvio({ regua }) {
-  const faixa = regua.faixa.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const faixa = numeroNaTela(regua.faixa, { maximumFractionDigits: 2 });
   return (
     <div className="mk-dp-supl-regua" role="img" aria-label={regua.texto} data-dentro={regua.dentro ? "sim" : "nao"} data-preso={regua.preso ? "sim" : "nao"}>
       <div className="mk-dp-supl-regua__trilho" aria-hidden="true">

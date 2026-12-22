@@ -7,6 +7,7 @@ import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { CORES_UA_HA } from "@/components/mapa/MapaFiltrosAvancados";
 import { ROTULO_PENDENCIA_PLANO, textoDiasPastejo, textoSaidaPrevista } from "@/components/pastagem/PlanoPastejoLinhas";
 import "@/styles/mk-dp-detalhes-v13.css";
+import { decimalNoCampo, digitadoComVirgula, numeroNaTela } from "@/lib/regional/formato";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').ModeloDetalhes} ModeloDetalhes */
 
@@ -28,7 +29,7 @@ const MARCAS = LIMITES_UA_HA.slice(1, -1);
  */
 const numeroDe = (texto) => {
   if (!texto || texto === VAZIO) return null;
-  const n = Number(String(texto).replace(/\./g, "").replace(",", "."));
+  const n = Number(digitadoComVirgula(String(texto)).replace(/\./g, "").replace(",", "."));
   return Number.isFinite(n) ? n : null;
 };
 
@@ -58,7 +59,7 @@ export function ReguaUaHa({ texto, faixa }) {
       </div>
       <div className="mk-dp-d13-regua__marcas" aria-hidden="true">
         {MARCAS.map((m) => (
-          <span key={m} style={{ left: `${(m / ESCALA_UA_HA) * 100}%` }}>{String(m).replace(".", ",")}</span>
+          <span key={m} style={{ left: `${(m / ESCALA_UA_HA) * 100}%` }}>{decimalNoCampo(m)}</span>
         ))}
       </div>
       <div className="mk-dp-d13-regua__nomes" aria-hidden="true">
@@ -141,7 +142,7 @@ export function AbaDetalhes() {
         <SecaoDetalhe titulo="Pastejo" className="mk-dp-area-organizada__pastejo">
           <Cartao className="mk-dp-d13-pastejo" data-testid="detalhes-pastejo">
             <Grade className="mk-dp-d13-grade mk-dp-d13-grade--3">
-              <Celula textoAutomatico rotulo="Massa hoje (kg MS/ha)" valor={plano.massaHoje.toLocaleString("pt-BR")} />
+              <Celula textoAutomatico rotulo="Massa hoje (kg MS/ha)" valor={numeroNaTela(plano.massaHoje)} />
               <Celula textoAutomatico rotulo="Dias de pastejo (restam)" valor={textoDiasPastejo(plano) ?? VAZIO} />
               <Celula textoAutomatico rotulo="Saída prevista" valor={textoSaidaPrevista(plano) ?? VAZIO} />
             </Grade>

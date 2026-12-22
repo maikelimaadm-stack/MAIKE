@@ -29,6 +29,7 @@ import SimNao from "@/components/common/SimNao";
 import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, soDecimal } from "@/lib/regional/formato";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -39,7 +40,7 @@ const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 const textoDoNumero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /** Uma chave nova por linha (a lista muda de tamanho). */
@@ -54,7 +55,7 @@ const novaOperationId = () =>
   `processo-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
 /** Quantidade de estoque com até 4 casas, em texto pt-BR. @param {number} n */
-const textoDaQuantidade = (n) => (Number.isFinite(n) && n > 0 ? String(Math.round(n * 10000) / 10000).replace(".", ",") : "");
+const textoDaQuantidade = (n) => (Number.isFinite(n) && n > 0 ? decimalNoCampo(Math.round(n * 10000) / 10000) : "");
 
 /**
  * ATIVIDADES-E1 — as linhas de produto do formulário. Ao editar, as gravadas; ao lançar, as previstas na etapa, com a
@@ -464,7 +465,7 @@ export function DialogoLancarEtapa({
                           type="text"
                           inputMode="decimal"
                           value={quantidadeDaLinha(l)}
-                          onChange={(e) => mudarLinha(k, { quantidade: e.target.value.replace(/[^\d,]/g, ""), manual: true })}
+                          onChange={(e) => mudarLinha(k, { quantidade: soDecimal(e.target.value), manual: true })}
                           className={CTL_NUMERO}
                           disabled={enviando}
                           autoComplete="off"

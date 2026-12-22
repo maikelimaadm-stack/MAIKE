@@ -10,6 +10,7 @@
 
 import { listCurvasGanho, createCurvaGanho, updateCurvaGanho, deleteCurvaGanho } from '@/apis/curvas-ganho';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { digitadoComVirgula, numeroNaTela } from '@/lib/regional/formato';
 
 /** Mesma faixa e precisão do servidor (D-PROD-189/190). */
 export const GMD_MINIMO = -2;
@@ -80,7 +81,7 @@ export const gmdsDaCurva = (curva) => CAMPOS_GMD.map((c) => /** @type {number|un
  */
 export const formatarKg = (valor) => {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return '';
-  return (valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return numeroNaTela(valor || 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 };
 
 /**
@@ -90,7 +91,7 @@ export const formatarKg = (valor) => {
  * @returns {number|null}
  */
 export const lerGmd = (texto) => {
-  const t = String(texto ?? '').trim().replace(',', '.');
+  const t = digitadoComVirgula(String(texto ?? '').trim()).replace(',', '.');
   if (!/^-?\d+(\.\d{1,3})?$/.test(t)) return null;
   const n = Number(t);
   if (!Number.isFinite(n) || n < GMD_MINIMO || n > GMD_MAXIMO) return null;
@@ -105,7 +106,7 @@ export const lerGmd = (texto) => {
 export const formatarGmd = (valor, opcoes = {}) => {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return '';
   // `|| 0` troca o -0 (de um arredondamento negativo até zero) por 0: nunca "-0".
-  return (valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: opcoes.casasMin ?? 0, maximumFractionDigits: 3 });
+  return numeroNaTela(valor || 0, { minimumFractionDigits: opcoes.casasMin ?? 0, maximumFractionDigits: 3 });
 };
 
 /** @param {string} empresaId */

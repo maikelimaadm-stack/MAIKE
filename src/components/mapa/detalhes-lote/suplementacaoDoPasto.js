@@ -19,6 +19,7 @@ import { calcularNivelCocho } from "@/domain/suplementacao/nivelSuplementacao";
 import { FAROL_CONSUMO, cabecasQueConsomem, resumoDoFechamento } from "@/domain/suplementacao/fechamentoConsumo";
 import { COR_FAROL } from "@/domain/suplementacao/leituraCocho";
 import { normalizarTexto } from "@/domain/mapa/pontoCascata";
+import { diaEMesNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 /** @typedef {import("@/domain/suplementacao/nivelSuplementacao").NivelCocho} NivelCocho */
 /** @typedef {ReturnType<typeof resumoDoFechamento>} ResumoFechamento */
@@ -56,11 +57,11 @@ export function numeroBR(v, casas = 2) {
   if (n === null) return VAZIO;
   let r = Number(n.toFixed(casas));
   if (r === 0) r = 0;
-  return r.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(r, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
 /** Faixa de tolerância em pontos percentuais ("15", "12,5"). @param {number} faixa */
-const textoFaixa = (faixa) => faixa.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const textoFaixa = (faixa) => numeroNaTela(faixa, { maximumFractionDigits: 2 });
 
 /**
  * Áreas do ponto: `area_vinculada_ids` (lista) ou `area_vinculada_id` — a mesma
@@ -410,7 +411,7 @@ export function serieEsperadoReal(eventos, ponto) {
     pontos.push({
       chave: String(evento.id ?? `p-${i}`),
       dia,
-      rotulo: m ? `${m[3]}/${m[2]}` : VAZIO,
+      rotulo: m ? diaEMesNaTela(m[3], m[2]) : VAZIO,
       real,
       // Sem `ponto`: só o esperado do fechamento (o ideal do cadastro de hoje não é o daquele período).
       esperado: esperadoGramasCabDia({ resumo, fechado: evento, ponto: null }),

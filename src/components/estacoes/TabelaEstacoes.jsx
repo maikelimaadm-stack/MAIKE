@@ -4,6 +4,7 @@ import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBa
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { diasEntre, ehDiaValido, formatarDia } from "@/lib/diaCivil";
 import { rotuloTipoEstacao } from "@/services/estacaoCadastroService";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 export const ESTACOES_STORAGE_KEY = "colunas_largura_estacoes";
 
@@ -32,7 +33,7 @@ export const ESTACOES_COLUNAS = [
 /** @param {string | null | undefined} data */
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /**

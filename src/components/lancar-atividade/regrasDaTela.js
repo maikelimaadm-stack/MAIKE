@@ -10,6 +10,8 @@ import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
 import { conversoesOferecidas, rotuloDoEstoque, unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
 import { depositosDoProduto as depositosDaRegra, idsComRegistro } from "@/lib/depositosDoProduto";
+import { mesesNaTela } from "@/lib/regional/calendario";
+import { decimalNoCampo, diaEMesNaTela, juntarData, numeroNaTela, sinalDecimal } from "@/lib/regional/formato";
 
 /** Número com até 4 casas, sem ruído de ponto flutuante. @param {number} n */
 export const q4 = (n) => Math.round(n * 10000) / 10000;
@@ -18,32 +20,33 @@ export const q4 = (n) => Math.round(n * 10000) / 10000;
 export const numeroBr = (n) => {
   if (n === null || n === undefined || n === "") return "";
   const v = Number(n);
-  return Number.isFinite(v) ? v.toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "";
+  return Number.isFinite(v) ? numeroNaTela(v, { maximumFractionDigits: 4 }) : "";
 };
 
 /** "12,5" no formato do campo (vírgula, sem milhar). Sem número, "". @param {unknown} n */
 export const numeroNoCampo = (n) => {
   if (n === null || n === undefined || n === "") return "";
   const v = Number(n);
-  return Number.isFinite(v) ? String(q4(v)).replace(".", ",") : "";
+  return Number.isFinite(v) ? decimalNoCampo(q4(v)) : "";
 };
 
-/** Só dígitos e uma vírgula (o ponto vira vírgula). @param {string} v */
+/** Só dígitos e um sinal decimal, o da empresa (no Brasil o ponto vira vírgula). @param {string} v */
 export const soDecimal = (v) => {
-  const limpo = String(v ?? "").replace(/\./g, ",").replace(/[^\d,]/g, "");
-  const i = limpo.indexOf(",");
-  return i < 0 ? limpo : limpo.slice(0, i + 1) + limpo.slice(i + 1).replace(/,/g, "");
+  const sinal = sinalDecimal();
+  const limpo = String(v ?? "").replace(/[.,]/g, sinal).replace(/[^\d.,]/g, "");
+  const i = limpo.indexOf(sinal);
+  return i < 0 ? limpo : limpo.slice(0, i + 1) + limpo.slice(i + 1).split(sinal).join("");
 };
 
 /** AAAA-MM-DD → dd/mm. @param {string|null|undefined} dia */
-export const diaMesBr = (dia) => (dia && /^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : "");
+export const diaMesBr = (dia) => (dia && /^\d{4}-\d{2}-\d{2}/.test(dia) ? diaEMesNaTela(dia.slice(8, 10), dia.slice(5, 7)) : "");
 /** AAAA-MM-DD → dd/mm/aaaa. @param {string|null|undefined} dia */
-export const diaBr = (dia) => (dia && /^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : "");
+export const diaBr = (dia) => (dia && /^\d{4}-\d{2}-\d{2}/.test(dia) ? juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4)) : "");
 
 const MESES = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
 const MESES_CURTOS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 /** "DEZ" de "2026-12-05". @param {string} dia */
-export const mesCurto = (dia) => MESES_CURTOS[Number(String(dia).slice(5, 7)) - 1] || "";
+export const mesCurto = (dia) => mesesNaTela(MESES_CURTOS, "short")[Number(String(dia).slice(5, 7)) - 1] || "";
 
 // ─── os quadros do pasto ─────────────────────────────────────────────────────
 
@@ -131,7 +134,7 @@ export const lancadasPorMes = (itens) => {
     const chave = String(i?.data || "").slice(0, 7) || "sem-data";
     if (!grupos.has(chave)) {
       const mes = Number(chave.slice(5, 7));
-      grupos.set(chave, { chave, titulo: mes ? `${MESES[mes - 1]} ${chave.slice(0, 4)}` : "SEM DATA", ha: 0, itens: [] });
+      grupos.set(chave, { chave, titulo: mes ? `${mesesNaTela(MESES)[mes - 1]} ${chave.slice(0, 4)}` : "SEM DATA", ha: 0, itens: [] });
     }
     const g = /** @type {{ chave: string, titulo: string, ha: number, itens: any[] }} */ (grupos.get(chave));
     g.itens.push(i);

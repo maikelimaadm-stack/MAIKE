@@ -4,6 +4,7 @@
  * Centraliza toda lógica de conversão entre KG e SACOS.
  * O estoque interno SEMPRE opera em KG.
  */
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /**
  * Converte sacos para kg.
@@ -42,11 +43,11 @@ export function quantidadeParaKg(quantidade, unidade, pesoPorSaco) {
 export function formatQuantidadeComUnidade(kg, pesoPorSaco) {
   const kgNum = Number(kg || 0);
   const pesoSaco = Number(pesoPorSaco || 0);
-  const kgFormatado = kgNum.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const kgFormatado = numeroNaTela(kgNum, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   
   if (pesoSaco > 0) {
     const sacos = kgParaSacos(kgNum, pesoSaco);
-    const sacosFormatado = sacos.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const sacosFormatado = numeroNaTela(sacos, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     return `${kgFormatado} kg (${sacosFormatado} sacos)`;
   }
   return `${kgFormatado} kg`;

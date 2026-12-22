@@ -9,6 +9,7 @@ import B1MenuDeEscolha, { abrirMenuDeEscolhaNoSistema, textoDeLinha } from "@/co
 import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
 import { ACOES_DO_MODELO, VAZIO_DO_MODELO } from "@/lib/base1/modeloMobile";
 import { useLinhaDoModelo } from "@/lib/base1/contextoDaLinha";
+import { numeroNaTela } from "@/lib/regional/formato";
 // R17: os ícones vêm da biblioteca única.
 const Check = ICONE_DO_CONTROLE.marcado.web;
 const Search = ICONE_DA_ACAO.buscar.web;
@@ -192,7 +193,7 @@ export default function B1Escolha({ aberto, onFechar, ancora, titulo, valor, opc
             ) : (
               <div className="b1l-vazio">{carregando ? "Carregando…" : termo ? VAZIO_DO_MODELO.nadaAchado : textoVazio}</div>
             )}
-            {achadas.length > LIMITE ? <div className="b1l-nota">Mostrando {LIMITE} de {achadas.length.toLocaleString("pt-BR")} · refine a pesquisa</div> : null}
+            {achadas.length > LIMITE ? <div className="b1l-nota">Mostrando {LIMITE} de {numeroNaTela(achadas.length)} · refine a pesquisa</div> : null}
             {rodape}
           </div>
         </MobileSheet>

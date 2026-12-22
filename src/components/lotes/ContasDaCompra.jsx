@@ -1,10 +1,11 @@
 import React from "react";
+import { casasDaEmpresa, comSimbolo, numeroNaTela } from "@/lib/regional/formato";
 
 /** @param {number|null|undefined} v @param {number} casas */
 const num = (v, casas = 2) =>
-  v === null || v === undefined || !Number.isFinite(v) ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  v === null || v === undefined || !Number.isFinite(v) ? "—" : numeroNaTela(v, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 /** @param {number|null|undefined} v */
-const reais = (v) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : `R$ ${num(v, 2)}`);
+const reais = (v) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : comSimbolo(num(v, casasDaEmpresa())));
 
 /**
  * As contas da compra, na hora (rebanho por pasto × categoria, etapa 2): quebra de peso, preço total, custo total

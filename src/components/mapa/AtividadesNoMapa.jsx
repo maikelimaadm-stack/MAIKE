@@ -19,6 +19,7 @@ import AtividadesNoPasto, { TelaDaLancada } from "@/components/lancar-atividade/
 import NovaAtividade from "@/components/lancar-atividade/NovaAtividade";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import { nomesDaMaquina, opcoesDoServico, useMaquinasDoServico } from "@/components/lancar-atividade/maquinas-servico";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 // R17: os ícones vêm da biblioteca única.
 const Seta = ICONE_DO_CONTROLE.seguinte.web;
@@ -106,7 +107,7 @@ export function LegendaDasAtividades() {
  * @param {{ onAbrir: () => void, resumo?: { emAndamento: number, feitas: number, semAtividade: number } | null }} props
  */
 export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
-  const numero = (/** @type {number} */ n) => n.toLocaleString("pt-BR");
+  const numero = (/** @type {number} */ n) => numeroNaTela(n);
   return (
     <div
       className="mk-mapa-resumo mk-mapa-card"

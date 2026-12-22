@@ -11,6 +11,7 @@ import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import { mensagemRecalculoDaExclusao } from "@/lib/gestaoErros";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -189,11 +190,11 @@ export const mensagemDaRecusaTransferencia = (codigo, detalhes) => {
 
 const fmtKg = (v) => {
   const n = Number(v);
-  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : "—";
+  return Number.isFinite(n) ? numeroNaTela(n, { maximumFractionDigits: 3 }) : "—";
 };
 const fmtMoeda = (v) => {
   const n = Number(v);
-  return v === null || v === undefined || !Number.isFinite(n) ? null : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return v === null || v === undefined || !Number.isFinite(n) ? null : dinheiroNaTela(n);
 };
 
 /**

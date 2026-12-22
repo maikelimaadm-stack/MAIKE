@@ -24,6 +24,7 @@ import {
 } from "@/lib/cadastroBase1ColumnPrefs";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { composeCadastroBase1RenderCell, papeisDasColunasBase1, textoDoTipoDeCelulaBase1 } from "@/components/cadastro/base1/cadastroBase1CellKind";
+import { digitadoComVirgula } from "@/lib/regional/formato";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ArrowDownAZ = ICONE_DA_ACAO.ordenarAZ.web;
@@ -276,7 +277,7 @@ export default function CadastroBase1Grade({
     const numDeSort = (v) => {
       const t = String(v ?? "").trim();
       if (!/[0-9]/.test(t)) return null;
-      const n = Number(t.replace(/[^0-9,.-]/g, "").replace(/\./g, "").replace(",", "."));
+      const n = Number(digitadoComVirgula(t.replace(/[^0-9,.-]/g, "")).replace(/\./g, "").replace(",", "."));
       return Number.isNaN(n) ? null : n;
     };
     s.sort((a, b) => {

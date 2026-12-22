@@ -6,6 +6,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, Nota, positivo, CartaoSimples } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -131,7 +132,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
           );
         })}
         <Resumo rotulo="Saindo" testId="abate-resumo">{total} cab</Resumo>
-        {rendimento !== null && <Resumo rotulo="Rendimento" testId="abate-rendimento">{(Math.round(rendimento * 10) / 10).toLocaleString("pt-BR")}%</Resumo>}
+        {rendimento !== null && <Resumo rotulo="Rendimento" testId="abate-rendimento">{numeroNaTela(Math.round(rendimento * 10) / 10)}%</Resumo>}
       </CartaoSimples>
       <CardObservacoes value={observacoes} onChange={setObservacoes} />
       <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Saída" textoEnviando="Registrando…" enviando={enviando} />

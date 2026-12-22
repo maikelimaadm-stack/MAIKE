@@ -27,6 +27,7 @@ import { hojeNoFuso } from "@/lib/diaCivil";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /**
  * D-PROD-268 — `operation_id` PERSISTIDA por envio. Antes cada clique gerava chave nova:
@@ -331,7 +332,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
     ["Destino", localDestinoNome || "-"],
     [`Saldo (${produtoSelecionado ? rotuloDoEstoque(produtoSelecionado) : "kg"})`, formatQuantidadeTecnica(saldoDisponivel, 3)],
   ];
-  if (suportaSacos) resumo.push(["Saldo (sacas)", saldoEmSacos.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })]);
+  if (suportaSacos) resumo.push(["Saldo (sacas)", numeroNaTela(saldoEmSacos, { minimumFractionDigits: 2, maximumFractionDigits: 2 })]);
 
   return (
     <LancLoteForm onSubmit={handleSubmit} data-testid="form-transferencia-deposito">

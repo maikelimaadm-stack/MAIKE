@@ -4,6 +4,7 @@
  * descanso (inteiro de 1 a 365). Os mesmos tetos do servidor. Usados no cadastro
  * de Culturas e nos parâmetros próprios do pasto (Área).
  */
+import { digitadoComVirgula, numeroNaTela } from '../../lib/regional/formato.js';
 
 /** Mesmo teto do servidor (D-PROD-215). */
 export const ALTURA_MAXIMA_CM = 1000;
@@ -17,7 +18,7 @@ export const formatarAlturaCm = (valor) => {
   if (valor === null || valor === undefined || valor === '') return '';
   const n = Number(valor);
   if (!Number.isFinite(n)) return '';
-  return n.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  return numeroNaTela(n, { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 };
 
 /**
@@ -27,7 +28,7 @@ export const formatarAlturaCm = (valor) => {
  * @returns {number|null|undefined}
  */
 export const lerAlturaCm = (texto) => {
-  const t = String(texto ?? '').trim();
+  const t = digitadoComVirgula(String(texto ?? '').trim());
   if (!t) return null;
   if (!/^\d+([.,]\d)?$/.test(t)) return undefined;
   const n = Number(t.replace(',', '.'));
@@ -45,7 +46,7 @@ export const DIAS_DESCANSO_MAXIMO = 365;
  * @returns {number|null|undefined}
  */
 export const lerDiasDescanso = (texto) => {
-  const t = String(texto ?? '').trim();
+  const t = digitadoComVirgula(String(texto ?? '').trim());
   if (!t) return null;
   if (!/^\d+$/.test(t)) return undefined;
   const n = Number(t);

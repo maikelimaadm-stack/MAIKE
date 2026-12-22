@@ -19,6 +19,7 @@ import {
   totalDasDespesas,
 } from "@/lib/estoqueDespesasRegras";
 import { listarFornecedoresDaEntrada } from "@/services/estoqueEntradasService";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 const IconeNovo = iconeDaAcao("novo");
 const IconeExcluir = iconeDaAcao("excluir");
@@ -77,7 +78,7 @@ export default function CamposDespesasEntrada({ empresaId, linhas, onMudar, erro
                 <div className={celular ? "min-w-0" : "b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2"}>
                   <CampoEscolhaCurta label="Tipo" value={d.tipo} onChange={(v) => mudar(i, { tipo: v })} options={[...TIPOS_DESPESA]} readOnly={readOnly} required error={erros[`${p}tipo`]} span={4} />
                   <CampoNumero
-                    label={`Valor (${financeiro?.simbolo ?? "R$"})`}
+                    label={`Valor (${financeiro?.simbolo ?? simboloDaEmpresa()})`}
                     value={d.valor}
                     onChange={(v) => mudar(i, { valor: v })}
                     locale={financeiro?.locale ?? LOCALE_DESPESA}

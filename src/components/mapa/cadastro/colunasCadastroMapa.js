@@ -6,12 +6,13 @@
 
 import { resolverSuplementacaoDoPonto, bebedourosDoPonto, tipoEhBebedouro } from "@/domain/mapa/ligacaoPontoReferencia";
 import { textoDaCulturaDaArea } from "@/domain/areas/culturaDaArea";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** @param {unknown} valor @param {number} casas */
 const numeroBr = (valor, casas) => {
   const n = Number(valor);
   if (valor == null || valor === "" || !Number.isFinite(n)) return "";
-  return n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(n, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 };
 
 // ─── Áreas ──────────────────────────────────────────────────────────────────
