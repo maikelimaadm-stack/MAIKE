@@ -65,6 +65,7 @@ const LISTAR = {
       produto_id: ID,
       data_de: DIA,
       data_ate: DIA,
+      sem_lancamento: { type: 'boolean' }, // D-PROD-677: só o que pode ser ligado a um lançamento da Central
       q: { type: 'string', maxLength: 64 },
       limit: { type: 'integer', minimum: 1, maximum: LIMITE_MAXIMO, default: LIMITE_PADRAO },
       cursor: { type: 'string', minLength: 1, maxLength: 512 },
