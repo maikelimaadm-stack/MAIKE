@@ -154,10 +154,16 @@ model Cliente {
   automacoes                   Automacao[] // D-PROD-591
   itensLixeira                 ItemLixeira[] // D-PROD-730
   avisosInternos               AvisoInterno[] // D-PROD-591
+  execucoesDeAutomacao         AutomacaoExecucao[] // D-PROD-731
+  propostasDeAutomacao         PropostaAutomacao[]
+  avisosDasPessoas             AvisoDaPessoa[]
+  preferenciasDeAviso          PreferenciaDeAviso[]
   documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   conversasAssistente          ConversaAssistente[] // D-PROD-623
   tarefasAssistente            TarefaAssistente[] // D-PROD-629
+  definicoes                   Definicao[] // D-PROD-740
+  definicaoVersoes             DefinicaoVersao[] // D-PROD-740
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -4917,52 +4923,179 @@ model ItemLixeira {
 // Automacao — D-PROD-591 (MAK IA etapa 5). Regra que roda com o chat fechado: lê os fatos da central de eventos
 // (D-PROD-588) ou roda uma vez por dia, e grava avisos internos. Roda com a permissão de quem criou, relida a cada vez.
 model Automacao {
-  id             String    @id @default(cuid())
-  cliente_id     String    @db.VarChar(64)
-  empresa_id     String    @db.VarChar(64)
-  nome           String    @db.VarChar(120)
-  ativo          Boolean   @default(true)
-  gatilho        String    @db.VarChar(16)
-  eventos        String[]  @default([])
-  agenda_hora    Int?      @db.SmallInt
-  acao           String    @db.VarChar(32)
-  parametros     Json      @default("{}")
-  cursor_eventos String?   @db.VarChar(256)
-  proxima_em     DateTime?
-  ultima_em      DateTime?
-  ultimo_erro    String?   @db.VarChar(500)
-  criado_por     String    @db.VarChar(64)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  cliente_id       String    @db.VarChar(64)
+  empresa_id       String    @db.VarChar(64)
+  nome             String    @db.VarChar(120)
+  ativo            Boolean   @default(true)
+  gatilho          String    @db.VarChar(16)
+  eventos          String[]  @default([])
+  agenda_hora      Int?      @db.SmallInt
+  acao             String    @db.VarChar(32)
+  parametros       Json      @default("{}")
+  cursor_eventos   String?   @db.VarChar(256)
+  proxima_em       DateTime?
+  ultima_em        DateTime?
+  ultimo_erro      String?   @db.VarChar(500)
+  criado_por       String    @db.VarChar(64)
+  /// D-PROD-731 — regra com condição (`acao = regra`): a definição publicada e a versão que está rodando. Aqui fica só o
+  /// andamento; a regra é o documento da versão.
+  definicao_id     String?   @db.VarChar(64)
+  definicao_versao Int?
+  /// As situações valendo agora e o que cada ação já fez por elas: `{ situação: { ação: dia } }`. O que ficou acima do limite
+  /// não está marcado e sai na próxima rodada.
+  situacoes        Json      @default("{}")
+  /// Erros seguidos: espera cada vez mais entre as tentativas e para depois do limite.
+  falhas           Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  avisos  AvisoInterno[]
+  cliente   Cliente             @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  avisos    AvisoInterno[]
+  execucoes AutomacaoExecucao[]
+  propostas PropostaAutomacao[]
 
   @@unique([cliente_id, id])
+  @@unique([cliente_id, definicao_id, empresa_id])
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, ativo, proxima_em])
+}
+
+/// D-PROD-731 — histórico das automações: uma linha por rodada em que algo aconteceu (avisou, propôs, falhou ou voltou a
+/// funcionar). Rodada sem nada não grava. `versao` é a da regra que rodou.
+model AutomacaoExecucao {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  empresa_id   String   @db.VarChar(64)
+  automacao_id String   @db.VarChar(64)
+  versao       Int?
+  resultado    String   @db.VarChar(16)
+  fatos        Int      @default(0)
+  encontradas  Int      @default(0)
+  avisos       Int      @default(0)
+  propostas    Int      @default(0)
+  duracao_ms   Int      @default(0)
+  erro         String?  @db.VarChar(500)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente   Cliente   @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  automacao Automacao @relation(fields: [cliente_id, automacao_id], references: [cliente_id, id], onDelete: Restrict, map: "AutomacaoExecucao_automacao_fkey")
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, automacao_id, createdAt])
+}
+
+/// D-PROD-731 — um lançamento que uma automação deixou pronto. Só grava quando uma pessoa confirma, pela rota real e com a
+/// permissão dela. Só uma em aberto por situação (`origem`, índice parcial na migration).
+model PropostaAutomacao {
+  id           String    @id @default(cuid())
+  cliente_id   String    @db.VarChar(64)
+  empresa_id   String    @db.VarChar(64)
+  automacao_id String?   @db.VarChar(64)
+  versao       Int?
+  operacao     String    @db.VarChar(80)
+  titulo       String    @db.VarChar(160)
+  url          String    @db.VarChar(255)
+  corpo        Json
+  /// De que dados foi feita e que campos cita: quem não pode ver algum deles não vê a proposta.
+  fonte        String    @db.VarChar(80)
+  campos       String[]  @default([])
+  /// PENDENTE, CONFIRMANDO, CONFIRMADA, RECUSADA, VENCIDA (ninguém decidiu a tempo) ou ENCERRADA (a situação acabou).
+  situacao     String    @default("PENDENTE") @db.VarChar(16)
+  chave        String    @db.VarChar(200)
+  /// Resumo da ação e da situação que pediram a proposta.
+  origem       String    @db.VarChar(64)
+  vence_em     DateTime
+  decidida_por String?   @db.VarChar(64)
+  decidida_em  DateTime?
+  /// O que a rota respondeu: o registro gravado ou o motivo da recusa.
+  resultado    Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  cliente   Cliente    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  automacao Automacao? @relation(fields: [cliente_id, automacao_id], references: [cliente_id, id], onDelete: Restrict, map: "PropostaAutomacao_automacao_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, chave])
+  @@index([cliente_id, empresa_id, situacao, createdAt])
+  @@index([cliente_id, automacao_id])
 }
 
 // AvisoInterno — D-PROD-591. O que uma automação avisa, dentro do sistema (sem e-mail nem WhatsApp). `chave` evita
 // repetir o mesmo aviso; `modulo` diz quem pode ver (quem lê o módulo pelo catálogo).
 model AvisoInterno {
-  id           String   @id @default(cuid())
-  cliente_id   String   @db.VarChar(64)
-  empresa_id   String   @db.VarChar(64)
-  automacao_id String?  @db.VarChar(64)
-  modulo       String   @db.VarChar(40)
-  titulo       String   @db.VarChar(160)
-  texto        String   @db.VarChar(2000)
-  chave        String   @db.VarChar(200)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String    @id @default(cuid())
+  cliente_id    String    @db.VarChar(64)
+  empresa_id    String    @db.VarChar(64)
+  automacao_id  String?   @db.VarChar(64)
+  modulo        String    @db.VarChar(40)
+  titulo        String    @db.VarChar(160)
+  texto         String    @db.VarChar(2000)
+  chave         String    @db.VarChar(200)
+  /// D-PROD-731 — central de avisos. Aviso antigo fica com o padrão e aparece como antes.
+  categoria     String    @default("informacao") @db.VarChar(20)
+  prioridade    String    @default("normal") @db.VarChar(8)
+  /// De que dados veio e que campos cita: quem não pode ver algum deles não vê o aviso.
+  fonte         String?   @db.VarChar(80)
+  campos        String[]  @default([])
+  /// Ids de quem recebe; vazio = todos que podem ver.
+  destinatarios String[]  @default([])
+  /// Os valores crus, para cada aparelho escrever no formato de quem lê.
+  dados         Json?
+  /// As situações que o aviso cobre: quando todas acabam, ele fica resolvido sozinho.
+  situacoes     String[]  @default([])
+  registro_tipo String?   @db.VarChar(80)
+  registro_id   String?   @db.VarChar(64)
+  resolvido_em  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  cliente   Cliente    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  automacao Automacao? @relation(fields: [cliente_id, automacao_id], references: [cliente_id, id], onDelete: Restrict, map: "AvisoInterno_automacao_fkey")
+  cliente   Cliente         @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  automacao Automacao?      @relation(fields: [cliente_id, automacao_id], references: [cliente_id, id], onDelete: Restrict, map: "AvisoInterno_automacao_fkey")
+  pessoas   AvisoDaPessoa[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, chave])
   @@index([cliente_id, empresa_id, createdAt])
+}
+
+/// D-PROD-731 — o que cada pessoa fez com um aviso: leu, arquivou, adiou. Sem linha = novo para ela.
+model AvisoDaPessoa {
+  id           String    @id @default(cuid())
+  cliente_id   String    @db.VarChar(64)
+  aviso_id     String    @db.VarChar(64)
+  usuario_id   String    @db.VarChar(64)
+  lido_em      DateTime?
+  arquivado_em DateTime?
+  adiado_ate   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  cliente Cliente      @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  aviso   AvisoInterno @relation(fields: [cliente_id, aviso_id], references: [cliente_id, id], onDelete: Restrict, map: "AvisoDaPessoa_aviso_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, usuario_id, aviso_id])
+  @@index([cliente_id, aviso_id])
+}
+
+/// D-PROD-731 — como cada pessoa quer receber: categorias desligadas e horário de silêncio.
+model PreferenciaDeAviso {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  usuario_id   String   @db.VarChar(64)
+  desligadas   String[] @default([])
+  silencio_de  Int?     @db.SmallInt
+  silencio_ate Int?     @db.SmallInt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, usuario_id])
 }
 
 // DocumentoConhecimento — D-PROD-592. Base de conhecimento da fazenda (POP, nota, manual) que o MAK IA consulta.
@@ -5057,4 +5190,50 @@ model TarefaAssistente {
   @@unique([cliente_id, id])
   @@unique([cliente_id, chave])
   @@index([cliente_id, usuario_id, createdAt])
+}
+
+// Definicao — D-PROD-740. O que se cria sem programar no MAK Studio (módulo, aplicativo e os tipos das outras frentes):
+// `rascunho` é o documento em edição; `versao` sobe a cada gravação e é a trava de edição ao mesmo tempo; `versao_teste`
+// e `versao_real` apontam para o número publicado em cada ambiente. `tipo` é conferido no serviço, sem lista no banco:
+// tipo novo não pede migração. `acesso`: { empresas: ids ou nulo (todas), testadores: ids }.
+model Definicao {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  tipo         String   @db.VarChar(24)
+  nome         String   @db.VarChar(120)
+  situacao     String   @default("rascunho") @db.VarChar(16)
+  rascunho     Json
+  versao       Int      @default(1)
+  versao_teste Int?
+  versao_real  Int?
+  acesso       Json     @default("{}")
+  criado_por   String   @db.VarChar(64)
+  alterado_por String   @db.VarChar(64)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  versoes DefinicaoVersao[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, tipo, situacao])
+}
+
+// DefinicaoVersao — D-PROD-740. Documento publicado, com número. Nunca é alterado: registro feito numa versão antiga
+// continua sendo lido por ela. `sha256` é do texto do documento com as chaves em ordem.
+model DefinicaoVersao {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  definicao_id String   @db.VarChar(64)
+  numero       Int
+  documento    Json
+  sha256       String   @db.VarChar(64)
+  criado_por   String   @db.VarChar(64)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente   Cliente   @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  definicao Definicao @relation(fields: [cliente_id, definicao_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, definicao_id, numero])
 }

@@ -88,6 +88,10 @@ before(async () => {
       horas_parada: '6', valor_mao_de_obra: '150.5', operation_id: randomUUID(), usuario_id: 'u', usuario_nome: 'U',
     },
   });
+  for (const [x, bem] of [[s, s.trator], [outro, outro.trator]]) {
+    await prisma().produtoReposicaoLocal.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, produto_id: x.diesel.id, local_estoque_id: x.local.id, ponto_reposicao: '9000', estoque_maximo: '9500' } });
+    await prisma().planoManutencaoBem.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, bem_id: bem.id, nome: 'Troca de óleo', intervalo_dias: 30, ultima_data: dia('2027-01-01'), usuario_id: 'u', usuario_nome: 'U' } });
+  }
   const grupo = await prisma().grupoAtividade.create({ data: { cliente_id: s.c, nome_grupo: 'Geral' } });
   const tipo = await prisma().tipoTarefa.create({ data: { cliente_id: s.c, nome_tipo: 'Geral', grupo_atividade_id: grupo.id, grupo_atividade_nome: 'Geral' } });
   await prisma().lancamentoTarefa.createMany({
@@ -106,9 +110,9 @@ const naFazenda = (fn, x = s, empresa = x.e1.id) => portaMaike.emLeitura({ clien
 const fonte = (id) => portaMaike.oQueExiste().catalogo.get(id);
 
 describe('leitura das fontes', () => {
-  test('as 18 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
+  test('as 20 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
     const { catalogo } = portaMaike.oQueExiste();
-    assert.equal(catalogo.size, 18);
+    assert.equal(catalogo.size, 20);
     const vazias = [];
     for (const f of catalogo.values()) {
       const campos = f.campos.map((c) => c.id);
@@ -311,7 +315,7 @@ describe('consumo por máquina', () => {
 describe('permissão, isolamento e recusas', () => {
   test('cada pessoa vê só as fontes, os campos e os indicadores das telas dela', async () => {
     const ver = async (token) => (await ok(req('GET', '/plataforma/fontes', token))).fontes;
-    assert.equal((await ver(s.token)).length, 18);
+    assert.equal((await ver(s.token)).length, 20);
     assert.deepEqual((await ver(s.leitor.token)).map((f) => f.id), ['patrimonio.abastecimentos', 'patrimonio.consumo', 'patrimonio.consumo_por_maquina']);
     assert.ok(!JSON.stringify(await ver(s.token)).includes('caminho'), 'o caminho no banco não sai');
     const { indicadores } = await valores({ ids: 'patrimonio.litros_por_hora,financeiro.a_pagar,estoque.valor' }, s.leitor.token);

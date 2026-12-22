@@ -46,6 +46,11 @@ const ORDEM_DE_LIMPEZA = [
   // MAIKE-ID-GLOBAL — o número de cada lançamento (Restrict → Cliente e Usuario).
   'registroGlobal',
   // D-PROD-591: o aviso aponta para a automação (RESTRICT); os dois apontam para o Cliente.
+  // D-PROD-731: o que cada pessoa fez com o aviso, as preferências, as rodadas e as propostas.
+  'avisoDaPessoa',
+  'preferenciaDeAviso',
+  'automacaoExecucao',
+  'propostaAutomacao',
   'avisoInterno',
   'automacao',
   // D-PROD-592: base de conhecimento e anotações do MAK IA (apontam só para o Cliente).
@@ -54,6 +59,9 @@ const ORDEM_DE_LIMPEZA = [
   // D-PROD-623: a conversa do MAK IA guardada no servidor (aponta só para o Cliente).
   'conversaAssistente',
   'tarefaAssistente',
+  // D-PROD-740: a versão publicada aponta para a definição (RESTRICT); as duas apontam para o Cliente.
+  'definicaoVersao',
+  'definicao',
   'auditLog',
   'registroAnexo',
   // P5.5 — documentos JSON tenant-scoped (Restrict → Cliente).

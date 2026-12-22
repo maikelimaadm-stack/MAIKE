@@ -425,9 +425,17 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // deixam de ser obrigatórios, a observação vai a 2000 caracteres, 6 FKs RESTRICT e 6 índices não únicos pelo cliente.
   // Nada é apagado nem reescrito; nenhum DML.
   '20270109100000_abastecimento_unico': 'e8e4cb800a63077a0914beda3574f69463cfcde93d3652c4ea6007b6971bb6e1',
+  // D-PROD-731: CONTRACT aditiva (aplicar só pela liberação do proprietário) — as automações com condição: 14 colunas
+  // com padrão ou anuláveis e 3 CHECKs em "Automacao" e "AvisoInterno" (o da ação só alarga) e 6 tabelas novas: a base
+  // de definições (D-PROD-740) e as 4 das automações. Nenhuma linha muda; nada é apagado.
+  '20270125100000_automacoes_com_condicao': 'df867f4f9fede9dd2bd73c97076c074ad432099f493b8b65aa0e9eaacce6723a',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-740 (definições): RLS/REVOKE das tabelas novas Definicao e DefinicaoVersao (mesmo corpo, lista nova).
+  '9c042f0930e2d4db146e1f6789c7d2216651d81e75d3cf9ed4517e54a69ceb5e',
+  // D-PROD-731 (automações com condição): RLS/REVOKE das 4 tabelas novas (mesmo corpo, lista nova).
+  '74c447f00b5c6809fcc41f884ef6e551847ef39eb379475f8c343fdc71a41779',
   // D-PROD-730 (lixeira): RLS/REVOKE da tabela nova ItemLixeira (mesmo corpo, lista nova).
   'eb4b2b808365b18dd0bd048378fcc3d13bb04530e36bdb1153e235c90b8c66e4',
   // D-PROD-672 (valores da compra na Central): RLS/REVOKE da tabela nova OperacaoFinanceiraDespesa (mesmo corpo, lista nova).
@@ -559,7 +567,9 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * 7 colunas, as 3 FKs e o CHECK das máquinas do serviço em tabela antiga; no resto, as 4 tabelas novas e os índices) e
  * D-PROD-703 (formato de sempre, aditivo: o bloco pinado tira do papel do servidor UPDATE, DELETE e TRUNCATE nas 4 tabelas de
  * registro; sem `alter_antigas`; no resto, 5 índices não únicos e 6 colunas anuláveis).
- * São trinta.
+ * D-PROD-731 (formato de sempre, aditivo: as 14 colunas, os 3 CHECKs, o UNIQUE e o índice parcial das automações com
+ * condição em 2 tabelas antigas; no resto, as 6 tabelas novas).
+ * São trinta e três.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1397,6 +1407,42 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_setor_fkey" FOREIGN KEY ("cliente_id", "setor_id") REFERENCES "Setor"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_area_fkey" FOREIGN KEY ("cliente_id", "area_id") REFERENCES "AreaPastagem"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_versao_de_fkey" FOREIGN KEY ("cliente_id", "versao_de_id") REFERENCES "AbastecimentoBem"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+    ]),
+  }),
+  // D-PROD-731: as automações com condição. A mudança é ADITIVA: nenhuma linha muda de valor, nenhuma coluna ou tabela é
+  // removida, renomeada ou alterada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em tabela antiga, coluna
+  // obrigatória com padrão, CHECK e UNIQUE (como na D-PROD-608). Depois da guarda (hash pinado; confere que as 2 tabelas
+  // antigas existem, que as 14 colunas e as 6 tabelas novas não existem e que o CHECK da ação é o
+  // antigo, e trava as 2 em ACCESS EXCLUSIVE), EXATAMENTE as 20 instruções abaixo, nesta ordem (texto pinado): as 14
+  // colunas, uma por instrução; o CHECK da ação trocado pelo mesmo com 'regra' a mais; os 2 CHECKs novos; o UNIQUE de uma
+  // automação por definição e fazenda (coluna nova, nula nas linhas de hoje) e o índice parcial dos avisos em aberto. O
+  // resto, pela allowlist EXPAND: as 6 tabelas novas (a base de definições, D-PROD-740, vai junto) com índices, FKs, CHECKs e RLS.
+  '20270125100000_automacoes_com_condicao': Object.freeze({
+    decisao: 'D-PROD-731',
+    guarda_sha256: '07300812333a095edf5ddd92659888f157cacd5218c11c430de955ad1965cb41',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['Automacao', 'AvisoInterno']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "Automacao" ADD COLUMN "definicao_id" VARCHAR(64)',
+      'ALTER TABLE "Automacao" ADD COLUMN "definicao_versao" INTEGER',
+      'ALTER TABLE "Automacao" ADD COLUMN "falhas" INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE "Automacao" ADD COLUMN "situacoes" JSONB NOT NULL DEFAULT \'{}\'',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "campos" TEXT[] DEFAULT ARRAY[]::TEXT[]',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "categoria" VARCHAR(20) NOT NULL DEFAULT \'informacao\'',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "dados" JSONB',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "destinatarios" TEXT[] DEFAULT ARRAY[]::TEXT[]',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "fonte" VARCHAR(80)',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "prioridade" VARCHAR(8) NOT NULL DEFAULT \'normal\'',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "registro_id" VARCHAR(64)',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "registro_tipo" VARCHAR(80)',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "resolvido_em" TIMESTAMP(3)',
+      'ALTER TABLE "AvisoInterno" ADD COLUMN "situacoes" TEXT[] DEFAULT ARRAY[]::TEXT[]',
+      'ALTER TABLE "Automacao" DROP CONSTRAINT "Automacao_acao_check"',
+      'ALTER TABLE "Automacao" ADD CONSTRAINT "Automacao_acao_check" CHECK ("acao" IN (\'aviso_eventos\', \'aviso_reposicao\', \'regra\'))',
+      'ALTER TABLE "Automacao" ADD CONSTRAINT "Automacao_regra_check" CHECK (("acao" = \'regra\') = ("definicao_id" IS NOT NULL AND "definicao_versao" IS NOT NULL))',
+      'ALTER TABLE "AvisoInterno" ADD CONSTRAINT "AvisoInterno_prioridade_check" CHECK ("prioridade" IN (\'normal\', \'alta\', \'critica\'))',
+      'CREATE UNIQUE INDEX "Automacao_cliente_id_definicao_id_empresa_id_key" ON "Automacao"("cliente_id", "definicao_id", "empresa_id")',
+      'CREATE INDEX "AvisoInterno_em_aberto_idx" ON "AvisoInterno"("cliente_id", "automacao_id") WHERE "resolvido_em" IS NULL',
     ]),
   }),
 });

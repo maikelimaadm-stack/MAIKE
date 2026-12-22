@@ -69,6 +69,30 @@ const comoLinha = (/** @type {any} */ r) => {
 };
 
 /**
+ * Os pontos de reposição com o saldo, numa conexão já aberta (a plataforma lê dentro da transação dela).
+ * @param {any} db @param {{ clienteId: string, empresaId: string, produtoId?: string|null, localId?: string|null, limite?: number }} f
+ */
+export const lerReposicao = async (db, { clienteId, empresaId, produtoId = null, localId = null, limite = TETO_LISTA }) => {
+  const linhas = await db.$queryRaw(Prisma.sql`
+    SELECT r.id, r.produto_id, r.local_estoque_id, r.ponto_reposicao, r.estoque_maximo,
+           p.nome_produto AS produto_nome, p.unidade_principal_estoque AS unidade, l.nome AS local_nome,
+           (SELECT COALESCE(SUM(c.quantidade_disponivel), 0)
+              FROM "EstoqueLoteNota" c
+             WHERE c.cliente_id = r.cliente_id AND c.empresa_id = r.empresa_id
+               AND c.produto_id = r.produto_id AND c.local_estoque_id = r.local_estoque_id
+               AND c.status IN ('Disponivel', 'Esgotado')) AS saldo
+      FROM "ProdutoReposicaoLocal" r
+      JOIN "Produto" p ON p.cliente_id = r.cliente_id AND p.id = r.produto_id
+      JOIN "LocalEstoque" l ON l.cliente_id = r.cliente_id AND l.id = r.local_estoque_id
+     WHERE r.cliente_id = ${clienteId} AND r.empresa_id = ${empresaId}
+       ${produtoId ? Prisma.sql`AND r.produto_id = ${produtoId}` : Prisma.empty}
+       ${localId ? Prisma.sql`AND r.local_estoque_id = ${localId}` : Prisma.empty}
+     ORDER BY p.nome_produto, l.nome, r.id
+     LIMIT ${limite}`);
+  return /** @type {any[]} */ (linhas).map(comoLinha);
+};
+
+/**
  * Lista os pontos de reposição da fazenda, com o saldo de cada depósito. Os que pedem reposição vêm primeiro.
  * Filtros: `produto_id`, `local_estoque_id` e `so_pedindo=true`.
  * @param {any} contexto @param {Record<string, any>} [query]
@@ -80,23 +104,7 @@ export const listarReposicao = async (contexto, query = {}) => {
   const empresaId = await exigirEmpresaDoTenant(prisma, cli, query.empresa_id);
   const produtoId = query.produto_id || null;
   const localId = query.local_estoque_id || null;
-  const linhas = await prisma.$queryRaw(Prisma.sql`
-    SELECT r.id, r.produto_id, r.local_estoque_id, r.ponto_reposicao, r.estoque_maximo,
-           p.nome_produto AS produto_nome, p.unidade_principal_estoque AS unidade, l.nome AS local_nome,
-           (SELECT COALESCE(SUM(c.quantidade_disponivel), 0)
-              FROM "EstoqueLoteNota" c
-             WHERE c.cliente_id = r.cliente_id AND c.empresa_id = r.empresa_id
-               AND c.produto_id = r.produto_id AND c.local_estoque_id = r.local_estoque_id
-               AND c.status IN ('Disponivel', 'Esgotado')) AS saldo
-      FROM "ProdutoReposicaoLocal" r
-      JOIN "Produto" p ON p.cliente_id = r.cliente_id AND p.id = r.produto_id
-      JOIN "LocalEstoque" l ON l.cliente_id = r.cliente_id AND l.id = r.local_estoque_id
-     WHERE r.cliente_id = ${cli} AND r.empresa_id = ${empresaId}
-       ${produtoId ? Prisma.sql`AND r.produto_id = ${produtoId}` : Prisma.empty}
-       ${localId ? Prisma.sql`AND r.local_estoque_id = ${localId}` : Prisma.empty}
-     ORDER BY p.nome_produto, l.nome, r.id
-     LIMIT ${TETO_LISTA}`);
-  let items = /** @type {any[]} */ (linhas).map(comoLinha);
+  let items = await lerReposicao(prisma, { clienteId: cli, empresaId, produtoId, localId });
   if (query.so_pedindo === true || query.so_pedindo === 'true') items = items.filter((i) => i.pede_reposicao);
   items.sort((a, b) => Number(b.pede_reposicao) - Number(a.pede_reposicao));
   return { items, pedindo: items.filter((i) => i.pede_reposicao).length };

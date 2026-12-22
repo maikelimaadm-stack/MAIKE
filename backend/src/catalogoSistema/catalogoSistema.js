@@ -12,7 +12,7 @@
 
 import { GUARDAS } from '../shared/auth/guardasRotas.js';
 import {
-  ACOES, ACOES_ABASTECIMENTO_EXTRAS, ACOES_ESTOQUE_EXTRAS, ACOES_GRAVADORAS_MAPA, ACOES_LANCAMENTOS_FINANCEIROS, TELAS,
+  ACOES, ACOES_ABASTECIMENTO_EXTRAS, ACOES_ESTOQUE_EXTRAS, ACOES_GRAVADORAS_MAPA, ACOES_LANCAMENTOS_FINANCEIROS, ACOES_STUDIO_EXTRAS, TELAS,
   carregarAutorizacao, mapaPermite, telaPermite,
 } from '../shared/auth/autorizacaoTela.js';
 import { TELA_ADMIN, TELA_MAPA, TIPOS_QUE_GRAVAM, problemasDoModulo } from './contratoCatalogo.js';
@@ -26,10 +26,12 @@ import { MODULO_ATIVIDADES } from './modulos/atividades.js';
 import { MODULO_MAQUINAS } from './modulos/maquinas.js';
 import { MODULO_MANUTENCAO } from './modulos/manutencao.js';
 import { MODULO_BEBEDOUROS } from './modulos/bebedouros.js';
+import { MODULO_STUDIO } from './modulos/studio.js';
+import { studioLigado } from '../plataforma/porta/studioLigado.js';
 
 /** Ações que uma exigência pode citar: as comuns e as extras das telas já declaradas. */
 export const ACOES_CONHECIDAS = Object.freeze([...new Set([
-  ...ACOES, ...ACOES_ESTOQUE_EXTRAS, ...ACOES_ABASTECIMENTO_EXTRAS, ...ACOES_LANCAMENTOS_FINANCEIROS,
+  ...ACOES, ...ACOES_ESTOQUE_EXTRAS, ...ACOES_ABASTECIMENTO_EXTRAS, ...ACOES_LANCAMENTOS_FINANCEIROS, ...ACOES_STUDIO_EXTRAS,
 ])]);
 
 const REFERENCIAS = Object.freeze({ guardas: GUARDAS, telas: TELAS, acoes: ACOES_CONHECIDAS, mapa: ACOES_GRAVADORAS_MAPA });
@@ -83,6 +85,8 @@ export const montarCatalogo = (modulos) => {
 export const MODULOS_DECLARADOS = Object.freeze([
   MODULO_ESTOQUE, MODULO_ABASTECIMENTO, MODULO_FINANCEIRO, MODULO_REBANHO, MODULO_AUTOMACOES, MODULO_CADASTROS,
   MODULO_ATIVIDADES, MODULO_MAQUINAS, MODULO_MANUTENCAO, MODULO_BEBEDOUROS,
+  // D-PROD-740: desligado no servidor, o Studio não existe para o assistente.
+  ...(studioLigado() ? [MODULO_STUDIO] : []),
 ]);
 
 export const CATALOGO = montarCatalogo(/** @type {any} */ (MODULOS_DECLARADOS));

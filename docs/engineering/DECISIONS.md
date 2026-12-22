@@ -16712,6 +16712,34 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
 
+## D-PROD-731 — Automações por regra com condição, propostas e central de avisos (PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-591, D-PROD-734, D-PROD-750
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md`](./MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md).
+- **Decisão, regra:** a automação é um documento de dados (quando, o que olhar, condição, o que fazer), guardado e publicado como qualquer definição do módulo. A linha de `Automacao` guarda só o andamento em cada fazenda. Nasce desligada.
+- **Decisão, o que ela faz:** avisar dentro do sistema ou deixar um lançamento pronto. **Automação não grava lançamento.** A proposta só vira lançamento pela rota real, com a sessão, a permissão e o recibo de quem confirmou. Só operação que cria pode ser proposta; mudar, cancelar, excluir e criar automação ficam de fora.
+- **Decisão, permissão:** roda com a permissão de quem publicou, relida na hora. Aviso e proposta guardam de que dados vieram e que campos citam, e quem não vê algum deles não vê o aviso nem a proposta.
+- **Decisão, repetição:** a situação avisa quando começa e cala enquanto dura. Há uma proposta em aberto por situação, garantido por índice no banco. O que passa do limite do dia não é marcado e sai na próxima vez.
+- **Decisão, erro:** espera crescente e, na oitava falha seguida, desliga com aviso a quem publicou e aos administradores. O texto do banco ou do código não chega à pessoa; vai para o registro do servidor.
+- **Alternativa recusada:** deixar a automação lançar sozinha com valor baixo. Pede fluxo de autorização próprio, e o proprietário vedou ação financeira automática sem ele.
+- **Reversão:** reverter o commit; as tabelas e colunas novas podem ficar.
+- **Testes:** `plataformaAutomacoesMotor`, `plataformaAutomacoes`, `plataformaDados`.
+
+## D-PROD-740 — MAK Studio: a base de definições (rascunho, versões e publicação)
+
+**Data:** 2026-12-22 · **Tipo:** servidor, com 2 tabelas novas (na migração da D-PROD-731), sem tela · **Base:** D-PROD-734, D-PROD-03
+
+- **Contexto:** o MAK Studio cria módulos e aplicativos sem programar. A definição é um documento declarativo, com campos, regras e telas de uma lista fechada; nada dela vira código, SQL ou tabela nova.
+- **Decisão:** (1) o núcleo e o serviço moram em `compartilhado/makStudio/`, sem importar nada do MAIKE, e falam com o sistema por uma porta (`backend/src/plataforma/porta/studio.js`); (2) `Definicao` guarda o rascunho e o que está publicado; `DefinicaoVersao` guarda cada documento publicado, com número e sha256, e o servidor nunca o altera; (3) `tipo` é conferido no serviço, sem lista no banco, para relatório, automação e indicador usarem a mesma base sem migração; (4) publicar para teste cria a versão, e publicar para todos só promove a que já está em teste; (5) toda gravação leva `operation_id` e a `versao` que a pessoa viu; o recibo não guarda o documento.
+- **Acesso:** tela `mak-studio` (`visualizar`, `configurar`, `publicar`). Cada módulo criado tem a própria linha, `studio:<id>`, com `grupos: { <grupo>: 'ver' | 'editar' }` para campo restrito; quem não vê o campo recebe só o aviso de que ele existe.
+- **Assistente:** três operações no catálogo, iguais para todos os tipos: `studio.definicao.criar`, `.alterar` e `.publicar`. A IA propõe; quem confirma e publica é a pessoa.
+- **Desligado:** sem `MAK_STUDIO_LIGADO_PARA`, as rotas recusam e o catálogo do assistente não mostra o Studio. Com a chave e sem a tabela, a recusa diz que falta a atualização do banco.
+- **Alternativa recusada:** uma tabela nova por módulo criado. Pediria DDL a cada publicação, com o usuário do servidor dono de tabela.
+- **Fora desta PR:** registros, formulários, listas, uso no aparelho, aplicativos na tela e item de menu.
+- **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
+- **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
+
 ## D-PROD-735 — A tela da lixeira, a volta da organização e os 30 dias nos textos
 
 **Data:** 2026-12-22 · **Tipo:** visual e configuração (site, Android e iPhone; servidor com um campo a mais), sem migração · **Base:** D-PROD-730, D-PROD-512, D-PROD-567, D-PROD-729

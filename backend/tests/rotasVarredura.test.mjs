@@ -38,6 +38,7 @@ const rotas = [];
 /** @type {ReturnType<typeof acoes>} */
 let A;
 before(async () => {
+  process.env.MAK_STUDIO_LIGADO_PARA = '*'; // D-PROD-740: desligado, o Studio recusaria antes de olhar o id
   app = await construirApp({
     logger: false,
     aoRegistrarRota: (rota) => {
@@ -49,6 +50,7 @@ before(async () => {
   A = acoes(app);
 });
 after(async () => {
+  delete process.env.MAK_STUDIO_LIGADO_PARA;
   await app.close();
   await encerrar();
 });
@@ -128,6 +130,8 @@ const montarClienteCheio = async () => {
   const motivos = (await A.ok(A.req('GET', '/estoque/motivos-saida', s.token))).items;
   await criar('/estoque/saidas', { operation_id: opId(), motivo_id: motivos[0].id, data_saida: '2027-06-10', itens: [{ produto_id: e.sal.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade: '3' }] });
   await criar('/estoque/ajustes', { operation_id: opId(), itens: [{ produto_id: e.sal.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade_contada: '90' }] });
+  const { definicao } = await criar('/studio/definicoes', { operation_id: opId(), tipo: 'modulo', nome: 'MODULO ALHEIO', alteracoes: [{ op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'CAMPO ALHEIO' } }] });
+  await A.ok(A.req('POST', `/studio/definicoes/${definicao.id}/publicar`, s.token, { operation_id: opId(), versao: 1, para: 'teste' }));
   return s;
 };
 

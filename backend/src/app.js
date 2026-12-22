@@ -75,6 +75,7 @@ import { registrarEstoqueLoteNotaRoutes } from './modules/estoqueLotesNota/estoq
 import { registrarMovimentacaoEstoqueRoutes } from './modules/movimentacoesEstoque/movimentacaoEstoqueRoutes.js';
 import { registrarDiagnosticoIntegridadeRoutes } from './modules/diagnosticoIntegridade/diagnosticoIntegridadeRoutes.js';
 import { registrarPlataformaRoutes } from './plataforma/porta/index.js';
+import { registrarStudioRoutes } from './plataforma/porta/studio.js';
 import { registrarEstoqueFisicoRoutes } from './modules/estoqueFisico/estoqueFisicoRoutes.js';
 import { registrarEstoqueConsultaRoutes } from './modules/estoqueConsulta/estoqueConsultaRoutes.js';
 import { registrarEstoqueRecalculoRoutes } from './modules/estoqueRecalculo/estoqueRecalculoRoutes.js';
@@ -327,6 +328,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarEstoqueFisicoRoutes); // D-PROD-161: reconciliação somente leitura
   await app.register(registrarDiagnosticoIntegridadeRoutes); // D-PROD-702: integridade dos dados, somente leitura
   await app.register(registrarPlataformaRoutes); // D-PROD-734: fontes de dados e indicadores, somente leitura
+  await app.register(registrarStudioRoutes); // D-PROD-740: definições do MAK Studio; desligado sem MAK_STUDIO_LIGADO_PARA
   await app.register(registrarEstoqueConsultaRoutes); // D-PROD-255: saldo e movimentos (kardex), somente leitura
   await app.register(registrarEstoqueRecalculoRoutes); // D-PROD-273 (fatia 3): prévia da exclusão com recálculo, somente leitura
   await app.register(registrarEntradaEstoqueRoutes); // D-PROD-257: entradas manuais documentadas e saldo de implantação

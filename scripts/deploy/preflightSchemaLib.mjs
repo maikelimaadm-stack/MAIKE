@@ -255,6 +255,17 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // agendador respondem 500.
   ['Automacao', 'cursor_eventos'],
   ['AvisoInterno', 'chave'],
+  // D-PROD-731 (automações por regra e central de avisos): sem a migration `automacoes_com_condicao`, `/avisos`,
+  // `/plataforma/avisos` e o agendador respondem 500.
+  ['Automacao', 'definicao_id'],
+  ['AvisoInterno', 'situacoes'],
+  ['AvisoDaPessoa', 'lido_em'],
+  ['PreferenciaDeAviso', 'desligadas'],
+  ['AutomacaoExecucao', 'resultado'],
+  ['PropostaAutomacao', 'situacao'],
+  // D-PROD-740 (definições, na mesma migration): sem ela, criar e publicar uma regra respondem 500.
+  ['Definicao', 'situacao'],
+  ['DefinicaoVersao', 'documento'],
   // D-PROD-592 (base de conhecimento do MAK IA): sem a migration `20261228100000_mak_conhecimento`, `/conhecimento`,
   // `/assistente/memoria` e a pergunta ao assistente respondem 500.
   ['DocumentoConhecimento', 'versao'],

@@ -23,7 +23,8 @@ import { FONTES } from '../../centralEventos/centralEventos.js';
 import { rodarTarefas } from '../assistente/assistenteTarefas.js';
 import { encerrarSessoesVencidas } from '../assistente/assistenteRealtime.js';
 import { entregarTodasPendentes } from '../assistente/assistenteCotacoes.js';
-import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, listarAvisos, rodarAutomacoes } from './automacaoService.js';
+import { listarAvisos, rodarRegrasDaPlataforma } from '../../plataforma/porta/index.js';
+import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, rodarAutomacoes } from './automacaoService.js';
 import { concluirOrganizacoesVencidas } from '../conta/contaService.js';
 import { removerVencidos } from '../lixeira/lixeiraService.js';
 
@@ -92,6 +93,14 @@ export const registrarAutomacaoRoutes = async (app) => {
     if (!agendadorAutorizado(request.headers.authorization, segredoDoAgendador())) return reply.callNotFound();
     const inicio = Date.now();
     const automacoes = await rodarAutomacoes();
+    // D-PROD-731: as regras com condição, na mesma passada. Falhar aqui não derruba as outras.
+    let regras = null;
+    try {
+      const sobra = 45_000 - (Date.now() - inicio);
+      if (sobra > 0) regras = await rodarRegrasDaPlataforma({ tempo_ms: Math.min(sobra, 20_000), registrar: (err, regra) => request.log.warn({ err, automacao_id: regra.id }, 'uma automação por regra falhou') });
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'automações por regra não rodaram');
+    }
     // D-PROD-629 (P6): na mesma passada, as tarefas longas do MAK IA (só com MAK_IA_JOBS_ENABLED e a tabela).
     // Falhar aqui não derruba as automações.
     // A função tem 60 s: se as automações já gastaram 45 s, as tarefas ficam para a próxima passada.
@@ -133,6 +142,7 @@ export const registrarAutomacaoRoutes = async (app) => {
       request.log.warn({ err: erro }, 'remoção dos vencidos da lixeira não rodou');
     }
     let base = realtime.encerradas ? { ...automacoes, realtime } : automacoes;
+    if (regras && Object.values(regras).some(Boolean)) base = { ...base, regras };
     if (cotacoes.tentados) base = { ...base, cotacoes };
     if (lixeira.ligada) base = { ...base, lixeira };
     return tarefas.ligadas ? { ...base, tarefas } : base;
