@@ -72,6 +72,7 @@ import { registrarPontoSuplementacaoRoutes } from './modules/pontosSuplementacao
 import { registrarEstoqueLoteNotaRoutes } from './modules/estoqueLotesNota/estoqueLoteNotaRoutes.js';
 import { registrarMovimentacaoEstoqueRoutes } from './modules/movimentacoesEstoque/movimentacaoEstoqueRoutes.js';
 import { registrarDiagnosticoIntegridadeRoutes } from './modules/diagnosticoIntegridade/diagnosticoIntegridadeRoutes.js';
+import { registrarPlataformaRoutes } from './plataforma/porta/index.js';
 import { registrarEstoqueFisicoRoutes } from './modules/estoqueFisico/estoqueFisicoRoutes.js';
 import { registrarEstoqueConsultaRoutes } from './modules/estoqueConsulta/estoqueConsultaRoutes.js';
 import { registrarEstoqueRecalculoRoutes } from './modules/estoqueRecalculo/estoqueRecalculoRoutes.js';
@@ -91,6 +92,7 @@ import { registrarBebedouroSanidadeRoutes } from './modules/bebedourosSanidade/b
 import { registrarBebedouroAlertaRoutes } from './modules/bebedourosAlertas/bebedouroAlertaRoutes.js';
 import { registrarRegistroAnexoRoutes } from './modules/registrosAnexo/registroAnexoRoutes.js';
 import { registrarIdGlobalRoutes } from './modules/idGlobal/idGlobalRoutes.js';
+import { registrarLinhaDoTempoRoutes } from './modules/auditoria/linhaDoTempoRoutes.js';
 import { registrarArquivoUploadRoutes } from './modules/arquivos/arquivoUploadRoutes.js';
 import { registrarReferenciasRoutes } from './modules/referencias/referenciasRoutes.js';
 import { registrarCatalogoGlobalRoutes } from './modules/catalogoGlobal/catalogoGlobalRoutes.js';
@@ -320,6 +322,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarMovimentacaoEstoqueRoutes);
   await app.register(registrarEstoqueFisicoRoutes); // D-PROD-161: reconciliação somente leitura
   await app.register(registrarDiagnosticoIntegridadeRoutes); // D-PROD-702: integridade dos dados, somente leitura
+  await app.register(registrarPlataformaRoutes); // D-PROD-730: fontes de dados e indicadores, somente leitura
   await app.register(registrarEstoqueConsultaRoutes); // D-PROD-255: saldo e movimentos (kardex), somente leitura
   await app.register(registrarEstoqueRecalculoRoutes); // D-PROD-273 (fatia 3): prévia da exclusão com recálculo, somente leitura
   await app.register(registrarEntradaEstoqueRoutes); // D-PROD-257: entradas manuais documentadas e saldo de implantação
@@ -338,6 +341,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarBebedouroAlertaRoutes);
   await app.register(registrarRegistroAnexoRoutes);
   await app.register(registrarIdGlobalRoutes); // MAIKE-ID-GLOBAL: leitura do número de cada lançamento
+  await app.register(registrarLinhaDoTempoRoutes); // D-PROD-703: o que aconteceu com um registro, somente leitura
   await app.register(registrarArquivoUploadRoutes);
   await app.register(registrarReferenciasRoutes);
   await app.register(registrarCatalogoGlobalRoutes);

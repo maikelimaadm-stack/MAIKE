@@ -50,7 +50,10 @@ export const fotoAbastecimento = async (clienteIds) => {
   const ids = Array.isArray(clienteIds) ? clienteIds : [clienteIds];
   /** @type {Record<string, unknown>} */
   const out = {};
-  for (const m of FOTO) out[m] = await p[m].findMany({ where: { cliente_id: { in: ids } }, orderBy: { id: 'asc' } });
+  // D-PROD-703: entrar no sistema também deixa linha; a foto prova o que as operações gravaram, não quem entrou.
+  for (const m of FOTO) {
+    out[m] = await p[m].findMany({ where: { cliente_id: { in: ids }, ...(m === 'auditLog' ? { entidade: { not: 'SessaoUsuario' } } : {}) }, orderBy: { id: 'asc' } });
+  }
   out.produtos = await p.produto.findMany({
     where: { cliente_id: { in: ids } }, orderBy: { id: 'asc' }, select: { id: true, estoque_atual: true, empresa_id: true, ativo: true, unidade_principal_estoque: true },
   });

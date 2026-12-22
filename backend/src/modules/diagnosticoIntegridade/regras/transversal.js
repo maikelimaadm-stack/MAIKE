@@ -27,6 +27,12 @@ export const TABELAS_SEM_FK_DE_FAZENDA = Object.freeze([
 ]);
 
 /**
+ * Têm `empresa_id` e ficam FORA da TRV-001: na trilha de auditoria a fazenda é um retrato do que aconteceu (D-PROD-703), e
+ * a trilha continua depois que a fazenda é excluída. Apontar fazenda que não existe mais ali não é erro de vínculo.
+ */
+export const TABELAS_COM_FAZENDA_DE_RETRATO = Object.freeze(['AuditLog']);
+
+/**
  * FKs que exigem o mesmo cliente, mas não a mesma fazenda: [tabela, coluna, tabela apontada, condição de vigência].
  * @type {ReadonlyArray<readonly [string, string, string, string?]>}
  */

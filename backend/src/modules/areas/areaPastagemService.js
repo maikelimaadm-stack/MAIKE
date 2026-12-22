@@ -50,7 +50,7 @@
  */
 
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
+import { exigirVersaoEsperada, pedidoJaAplicado, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
@@ -525,7 +525,8 @@ export const atualizarNaTransacao = async (contexto, tx, id, entrada) => {
     anterior.cultura_id ?? null
   );
 
-  const registro = Object.keys(campos).length
+  // D-PROD-703: edição que não muda nada não toca a linha (a versão e o "alterado por" do conflito ficam certos).
+  const registro = Object.keys(campos).length && !pedidoJaAplicado(anterior, campos, { altura_entrada_cm: 1, altura_saida_cm: 1 })
     ? await atualizarAreaPorId(tx, auth.clienteId, id, campos)
     : anterior;
 

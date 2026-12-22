@@ -22,8 +22,9 @@
  *    emitido antes nunca mais vale, nem depois de reativar (novo login
  *    obrigatório). Reativar não mexe na época. Nada é apagado;
  *  - toda escrita registra `EventoSegurancaAdminMaike` (ator = proprietário,
- *    request id, alvo, antes/depois) na MESMA transação. Não usa `AuditLog`
- *    do tenant: lá o ator é um usuário da fazenda, e o proprietário não é um.
+ *    request id, alvo, antes/depois) na MESMA transação. Editar, suspender e
+ *    reativar aparecem também na `AuditLog` do cliente, como evento de sistema
+ *    sem identificar o proprietário (`adminTrilhaDoCliente.js`, D-PROD-703).
  */
 
 import { createHash, randomInt } from 'node:crypto';
@@ -34,6 +35,7 @@ import { alvoDaUnique } from '../../shared/prisma/transacaoConcorrente.js';
 import { gerarSenhaHash } from '../auth/authService.js';
 import { PAPEL_ADMIN_TENANT } from '../../shared/auth/exigirAdminTenant.js';
 import { registrarEventoSeguranca } from './adminService.js';
+import { registrarNaTrilhaDoCliente } from './adminTrilhaDoCliente.js';
 import { epocaDe, revogarSessoesCliente } from '../../shared/auth/sessaoEpoca.js';
 
 /** 3–64 caracteres, minúsculas/dígitos/hífen, sem hífen nas pontas. */
@@ -213,6 +215,12 @@ export const editarCliente = async (id, entrada, ctx) => {
         },
         tx
       );
+      if (novo.nome !== atual.nome || novo.codigo !== atual.codigo) {
+        await registrarNaTrilhaDoCliente(tx, ctx, id, {
+          acao: 'cliente_editar', entidade: 'Cliente', entidadeId: id,
+          antes: { nome: atual.nome, codigo: atual.codigo }, depois: { nome: novo.nome, codigo: novo.codigo },
+        });
+      }
       return novo;
     });
     return { cliente: comoCliente(cliente) };
@@ -274,6 +282,10 @@ export const alterarSituacaoCliente = async (id, entrada, ctx) => {
       },
       tx
     );
+    await registrarNaTrilhaDoCliente(tx, ctx, id, {
+      acao: ativo ? 'cliente_reativar' : 'cliente_suspender', entidade: 'Cliente', entidadeId: id,
+      antes: { ativo: atual.ativo }, depois: { ativo, ...(ativo ? {} : { sessoes_revogadas: true }) },
+    });
     return tx.cliente.findUnique({ where: { id }, select: SELECT_CLIENTE });
   });
   return { cliente: comoCliente(cliente) };

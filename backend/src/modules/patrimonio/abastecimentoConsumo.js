@@ -85,23 +85,30 @@ export const avaliarIntervalo = (linha) => {
 };
 
 /**
- * Janela dos tanques cheios do bem (opcionalmente de um tanque), com o cheio
- * anterior do MESMO tanque e os acumulados do tanque por unidade (L e KG).
- * @param {any} db @param {string} cli @param {string} empresaId @param {string} bemId
- * @param {{ tanqueId?: string|null, abastecimentoId?: string|null, limite?: number }} [opcoes]
+ * Janela dos tanques cheios do bem (opcionalmente de um tanque; sem bem, de toda
+ * a fazenda), com o cheio anterior do MESMO tanque e os acumulados do tanque por
+ * unidade (L e KG). O período corta só o resultado: a janela vê tudo antes dele.
+ * @param {any} db @param {string} cli @param {string} empresaId @param {string|null} bemId
+ * @param {{ tanqueId?: string|null, abastecimentoId?: string|null, de?: string|null, ate?: string|null, limite?: number }} [opcoes]
  */
-const janelaDosCheios = (db, cli, empresaId, bemId, { tanqueId = null, abastecimentoId = null, limite = 20 } = {}) => {
+const janelaDosCheios = (db, cli, empresaId, bemId, { tanqueId = null, abastecimentoId = null, de = null, ate = null, limite = 20 } = {}) => {
+  const filtroBem = bemId !== null ? Prisma.sql`AND a.bem_id = ${bemId}` : Prisma.empty;
   const filtroTanque = tanqueId ? Prisma.sql`AND a.tanque_id = ${tanqueId}` : Prisma.empty;
-  const filtroId = abastecimentoId ? Prisma.sql`WHERE c.id = ${abastecimentoId}` : Prisma.empty;
+  const doResultado = [
+    ...(abastecimentoId ? [Prisma.sql`c.id = ${abastecimentoId}`] : []),
+    ...(de ? [Prisma.sql`c.data_operacional >= ${de}::date`] : []),
+    ...(ate ? [Prisma.sql`c.data_operacional <= ${ate}::date`] : []),
+  ];
+  const filtroId = doResultado.length ? Prisma.sql`WHERE ${Prisma.join(doResultado, ' AND ')}` : Prisma.empty;
   return db.$queryRaw`
     WITH base AS (
-      SELECT a.id, a.numero, a.tanque_id, a.data_operacional, a.medidor_tipo, a.medidor_leitura, a.quantidade, a.unidade, a.tanque_cheio, a."createdAt",
+      SELECT a.id, a.numero, a.bem_id, a.tanque_id, a.data_operacional, a.medidor_tipo, a.medidor_leitura, a.quantidade, a.unidade, a.tanque_cheio, a."createdAt",
              SUM(CASE WHEN a.unidade = 'L' THEN a.quantidade ELSE 0 END)
                OVER (PARTITION BY a.tanque_id ORDER BY a.data_operacional, a.medidor_leitura NULLS FIRST, a."createdAt", a.id) AS acumulado_l,
              SUM(CASE WHEN a.unidade = 'KG' THEN a.quantidade ELSE 0 END)
                OVER (PARTITION BY a.tanque_id ORDER BY a.data_operacional, a.medidor_leitura NULLS FIRST, a."createdAt", a.id) AS acumulado_kg
       FROM "AbastecimentoBem" a
-      WHERE a.cliente_id = ${cli} AND a.empresa_id = ${empresaId} AND a.bem_id = ${bemId} AND a.status = 'CONFIRMADO' ${filtroTanque}
+      WHERE a.cliente_id = ${cli} AND a.empresa_id = ${empresaId} AND a.status = 'CONFIRMADO' ${filtroBem} ${filtroTanque}
     ), cheios AS (
       SELECT b.*, LAG(b.id) OVER w AS ant_id, LAG(b.data_operacional) OVER w AS ant_data, LAG(b.medidor_leitura) OVER w AS ant_leitura,
              LAG(b.medidor_tipo) OVER w AS ant_tipo, LAG(b.acumulado_l) OVER w AS ant_acumulado_l, LAG(b.acumulado_kg) OVER w AS ant_acumulado_kg
@@ -113,6 +120,17 @@ const janelaDosCheios = (db, cli, empresaId, bemId, { tanqueId = null, abastecim
     ${filtroId}
     ORDER BY c.data_operacional DESC, c.medidor_leitura DESC NULLS LAST, c."createdAt" DESC, c.id DESC
     LIMIT ${limite}`;
+};
+
+/**
+ * Os intervalos entre tanques cheios da FAZENDA que terminam no período, já avaliados (a mesma janela e a mesma conta
+ * da consulta por bem), com a situação de cada um; mais recentes primeiro, até `limite` linhas.
+ * @param {any} db @param {string} cli @param {string} empresaId
+ * @param {{ bemId?: string|null, de?: string|null, ate: string, limite: number }} opcoes
+ */
+export const intervalosDaFazenda = async (db, cli, empresaId, { bemId = null, de = null, ate, limite }) => {
+  const linhas = /** @type {any[]} */ (await janelaDosCheios(db, cli, empresaId, bemId, { de, ate, limite }));
+  return linhas.map((l) => ({ bem_id: l.bem_id, data: diaDe(l.data_operacional), ...avaliarIntervalo(l) }));
 };
 
 /**

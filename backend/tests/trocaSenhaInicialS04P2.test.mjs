@@ -214,7 +214,7 @@ describe('S04-P2 conclusão da troca', () => {
     const meio = await conta(f.usuario.id);
     assert.equal(meio.troca_senha_pendente, true);
     assert.equal(meio.sessao_epoca, null);
-    assert.equal(await prisma().auditLog.count({ where: { cliente_id: f.cliente.id } }), 0);
+    assert.equal(await prisma().auditLog.count({ where: { cliente_id: f.cliente.id, entidade: { not: 'SessaoUsuario' } } }), 0);
     const ok = await trocar(restrito, { senha_atual: f.credenciais.senha, nova_senha: NOVA });
     assert.equal(ok.statusCode, 200, ok.body);
   });
@@ -294,7 +294,7 @@ describe('S04-P2 conclusão da troca', () => {
     const depois = await conta(f.usuario.id);
     assert.equal(depois.sessao_epoca, 1);
     assert.equal(depois.troca_senha_pendente, false);
-    assert.equal(await prisma().auditLog.count({ where: { cliente_id: f.cliente.id } }), 1);
+    assert.equal(await prisma().auditLog.count({ where: { cliente_id: f.cliente.id, entidade: { not: 'SessaoUsuario' } } }), 1);
     assert.equal((await login({ login: f.credenciais.login, senha: vencedora })).statusCode, 200, 'vale a senha de quem venceu');
   });
 

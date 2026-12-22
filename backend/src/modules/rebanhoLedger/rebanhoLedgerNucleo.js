@@ -24,7 +24,7 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirDiaNaoFuturo, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { documentoComoPublico } from '../../shared/jsonDocument/jsonDocumentPublic.js';
-import { registrarEvento } from '../auditoria/auditService.js';
+import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditService.js';
 
 export const COMANDO_LEDGER = 'rebanho_ledger';
 export const TIPOS_EVENTO = Object.freeze({
@@ -444,10 +444,10 @@ export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaM
 
 export const auditarPosicoes = async (contexto, tx, clienteId, ids, antes) => {
   const depois = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: [...new Set(ids)] } } });
-  for (const p of depois) {
+  await registrarEventosEmLote(contexto, depois.map((p) => {
     const a = antes.get(p.id);
-    await registrarEvento(contexto, { acao: a ? 'update' : 'create', entidade: 'PosicaoRebanho', entidadeId: p.id, dadosAnteriores: a ? comoPosicaoPublica(a) : undefined, dadosNovos: comoPosicaoPublica(p) }, tx);
-  }
+    return { acao: a ? 'update' : 'create', entidade: 'PosicaoRebanho', entidadeId: p.id, dadosAnteriores: a ? comoPosicaoPublica(a) : undefined, dadosNovos: comoPosicaoPublica(p) };
+  }), tx);
   return new Map(depois.map((p) => [p.id, p]));
 };
 

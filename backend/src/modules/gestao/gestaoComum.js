@@ -4,6 +4,7 @@
  */
 
 import { AppError } from '../../shared/errors/AppError.js';
+import { anotarFazendaConferida } from '../../shared/request/fazendaDaRequisicao.js';
 
 /** Caractere de controle (inclui NUL, que o PostgreSQL recusa) ou marcação HTML. */
 const CONTROLE = /[\u0000-\u001F\u007F]/;
@@ -69,6 +70,7 @@ export const exigirEmpresaDoTenant = async (tx, clienteId, empresaId) => {
     select: { id: true },
   });
   if (!empresa) throw new AppError('EMPRESA_NOT_FOUND', 'empresa não encontrada neste tenant', { details: { field: 'empresa_id' } });
+  anotarFazendaConferida(empresa.id);
   return empresa.id;
 };
 

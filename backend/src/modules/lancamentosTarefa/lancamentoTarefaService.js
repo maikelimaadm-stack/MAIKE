@@ -562,7 +562,10 @@ export const atualizar = async (contexto, id, entrada) => {
       const { compat } = await gravarResponsaveisTx(contexto, tx, auth, atual, idsResponsaveis, { autor, historico: true });
       Object.assign(dados, compat);
     }
-    if (Object.keys(dados).length > 0) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
+    // D-PROD-703: edição que não muda nada não toca a linha (a versão da tarefa e o "alterado por" do conflito ficam certos).
+    // Com responsáveis no pedido a gravação sempre acontece: a lista deles mora em outra tabela e é a versão da tarefa que
+    // avisa os aparelhos.
+    if (Object.keys(dados).length > 0 && !(idsResponsaveis === null && pedidoJaAplicado(atual, dados))) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
 
     // D-PROD-392: mudou o prazo (data e/ou hora) → "Prazo alterado" (de X para Y).
     const prazoAntes = textoDoPrazo(anterior.data_prevista, anterior.hora_prevista);

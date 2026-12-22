@@ -58,6 +58,8 @@ export const DOCS_ACOPLADOS = Object.freeze([
   'docs/engineering/MAPLIBRE-M1-EDITOR-AREAS-REPORT.md',
   // backend/tests/funcionarioTipoTerceirizadoMigration.test.mjs (etapa test:backend): roda os blocos SQL do runbook como estão (D-PROD-209)
   'docs/engineering/MAIKE-FUNCIONARIO-TIPO-RUNBOOK-RELEASE.md',
+  // backend/tests/rastreabilidadeIndicesMigration.test.mjs (etapa test:backend): confere o SQL do runbook com a migration (D-PROD-703)
+  'docs/engineering/MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md',
 ]);
 
 /** Estados do GitHub aceitos no `docs_fast`. Removido e renomeado vão para o `full`. */

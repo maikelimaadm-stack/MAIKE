@@ -303,6 +303,12 @@ model Usuario {
 //
 // `dados_anteriores` e `dados_novos` nunca recebem senha, credencial, segredo
 // ou conteúdo binário — a filtragem vive em `auditService`.
+//
+// D-PROD-703 — só cresce: em produção o papel do servidor (`maike_vercel`) grava e
+// lê, mas não apaga linha nem altera coluna, exceto os dois retratos em JSON (a
+// exclusão de conta tira o nome da pessoa deles). Coluna nova que o servidor precise
+// ALTERAR exige GRANT próprio numa migration. Vale o mesmo, sem exceção de coluna,
+// para `registro_global`, `EventoSegurancaAdminMaike` e `AuditoriaCatalogoGlobal`.
 // ---------------------------------------------------------------------------
 model AuditLog {
   id               String   @id @default(cuid())
@@ -314,6 +320,16 @@ model AuditLog {
   dados_anteriores Json?
   dados_novos      Json?
   request_id       String   @db.VarChar(64)
+  // D-PROD-703 — de onde veio a ação. Tudo nulo nas linhas antigas e no que não der para saber. Rótulos: quem isola é
+  // `cliente_id`; sem FK em `empresa_id`, para a trilha continuar de pé quando a fazenda ou o registro some.
+  /// A fazenda do registro auditado (do próprio retrato gravado).
+  empresa_id       String?  @db.VarChar(64)
+  /// `app`, `ia`, `automacao`, `administracao` ou `sistema`. Só o servidor marca (`origemDaRequisicao.js`).
+  origem           String?  @db.VarChar(16)
+  /// O `operation_id` do comando, quando há: junta tudo o que a mesma operação gravou.
+  operacao_id      String?  @db.VarChar(128)
+  /// O aparelho que mandou (cabeçalho `x-maike-aparelho`), como em `registro_global`.
+  aparelho_id      String?  @db.VarChar(64)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -1219,6 +1235,10 @@ model PlanoManutencaoBem {
   intervalo_dias    Int?
   ultima_leitura    Decimal?  @db.Decimal(14, 4)
   ultima_data       DateTime? @db.Date
+  /// D-PROD-703 — a base que a pessoa informou (na criação ou ao alterar o plano). Vale de novo quando a única
+  /// manutenção que cumpriu o plano é excluída. `base_data` nula = plano antigo, sem base guardada.
+  base_leitura      Decimal?  @db.Decimal(14, 4)
+  base_data         DateTime? @db.Date
   observacao        String?   @db.VarChar(2000)
   ativo             Boolean   @default(true)
   usuario_id        String    @db.VarChar(64)
@@ -2804,6 +2824,8 @@ model MovimentacaoEstoque {
   // (P1-04, contrato §6.3): `WHERE cliente_id AND empresa_id AND (data_movimentacao, id) < cursor
   // ORDER BY data_movimentacao DESC, id DESC`. Tenant primeiro (R10), empresa obrigatória.
   @@index([cliente_id, empresa_id, data_movimentacao(sort: Desc), id(sort: Desc)], map: "MovimentacaoEstoque_keyset_empresa_idx")
+  // D-PROD-703: o índice parcial `MovimentacaoEstoque_estornos_idx` (cliente_id, empresa_id, movimento_pai_id; só com
+  // pai) fica só na migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice parcial).
 }
 
 // ---------------------------------------------------------------------------
@@ -2822,6 +2844,8 @@ model MovimentacaoMapa {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
+  /// D-PROD-703: a lista das movimentações mais recentes do cliente (`ORDER BY createdAt DESC, id DESC`).
+  @@index([cliente_id, createdAt, id])
 }
 
 model MovimentacaoPecuaria {
@@ -2853,6 +2877,8 @@ model SuplementacaoEvento {
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
   @@index([cliente_id, updatedAt, id])
+  // D-PROD-703: o índice `SuplementacaoEvento_ponto_idx` (cliente_id, dados->>'ponto_suplementacao_id') fica só na
+  // migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice de expressão).
 }
 
 model SuplementacaoLote {
@@ -2867,6 +2893,8 @@ model SuplementacaoLote {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
+  // D-PROD-703: o índice `SuplementacaoLote_evento_idx` (cliente_id, dados->>'suplementacao_evento_id') fica só na
+  // migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice de expressão).
 }
 
 model AplicacaoMedicamento {
@@ -3664,6 +3692,8 @@ model OperacaoFinanceira {
   @@index([cliente_id, empresa_id, createdAt, id])
   @@index([cliente_id, empresa_id, status, createdAt, id])
   @@index([cliente_id, parceiro_id])
+  // D-PROD-703: o índice parcial `OperacaoFinanceira_operacionais_idx` (cliente_id, empresa_id, createdAt, id; nem excluído
+  // nem retificado) fica só na migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice parcial).
 }
 
 /// Item do documento COM_PRODUTOS. MERCADORIA mexe no estoque (KG) pelo motor

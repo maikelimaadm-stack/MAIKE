@@ -1178,7 +1178,7 @@ export const editarInformacaoPastoCategoria = async (tx, contexto, posicaoId, pa
     acao: 'update',
     entidade: 'PosicaoRebanho',
     entidadeId: posicaoId,
-    dadosAnteriores: { ...publicaAntes, campos_alterados: Object.keys(mudancas) },
+    dadosAnteriores: publicaAntes,
     dadosNovos: { ...publicaDepois, comando: 'editar_informacao_posicao' },
   }, tx);
   return { alterados: Object.keys(mudancas), posicao: publicaDepois };

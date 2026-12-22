@@ -62,6 +62,8 @@ const ETAPAS = [
   ['ciclos', npm('gate:ciclos')],
   // D-PROD-704: nenhum arquivo do backend sem uso (o par de source-closure, que só olha src/).
   ['backend-alcance', npm('gate:backend-alcance')],
+  // D-PROD-730: o módulo de automações, relatórios e Studio só fala com o MAIKE pela porta.
+  ['fronteira-plataforma', npm('gate:fronteira-plataforma')],
   // G4: regras CSS exatamente repetidas só podem diminuir.
   ['css-repetido', npm('gate:css-repetido')],
   // D-PROD-690: a contagem de !important só pode diminuir.

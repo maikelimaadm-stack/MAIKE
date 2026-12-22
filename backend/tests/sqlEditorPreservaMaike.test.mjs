@@ -221,7 +221,7 @@ describe('04 limpeza preservando maike — falha fechada', () => {
 });
 
 describe('04 sucesso + 01/03 + API com a senha existente', () => {
-  test('PM-06 apaga 124, preserva id/hash/cliente, promove só o papel; 01 e 03 INICIALIZADO; login com a senha antiga', async () => {
+  test('PM-06 apaga as 124 e a do login, preserva id/hash/cliente, promove só o papel; 01 e 03 INICIALIZADO; login com a senha antiga', async () => {
     const t = await semearMaike();
     const p = prisma();
     await p.catalogoTipoEntidade.create({ data: { codigo: 'lote-teste-r5', nome: 'Lote' } });
@@ -234,7 +234,7 @@ describe('04 sucesso + 01/03 + API com a senha existente', () => {
     const r = psql(limpeza({ impressao: pre()[ITEM_IMPRESSAO].valor }));
     assert.equal(r.status, 0, r.stderr);
     const res = resultado(r);
-    assert.deepEqual([res.status, res.login, res.papel, res.apagadas], ['CONCLUIDO', 'maike', 'administrador', 124]);
+    assert.deepEqual([res.status, res.login, res.papel, res.apagadas], ['CONCLUIDO', 'maike', 'administrador', 125]);
     assert.doesNotMatch(r.stdout, /\$2[aby]\$/, 'nenhum hash na saída');
 
     const conta = await p.usuario.findUnique({ where: { id: t.usuario.id } });
@@ -251,7 +251,7 @@ describe('04 sucesso + 01/03 + API com a senha existente', () => {
     );
     const auditoria = await p.auditLog.findMany({ orderBy: { acao: 'asc' } });
     assert.deepEqual(auditoria.map((a) => a.acao), ['ops_inicializacao', 'papel_tenant']);
-    assert.equal(auditoria[0].dados_anteriores.linhas_apagadas, 124);
+    assert.equal(auditoria[0].dados_anteriores.linhas_apagadas, 125); // 124 semeadas + a entrada feita acima (D-PROD-703)
     assert.equal(auditoria[1].dados_anteriores.papel_tenant, 'usuario');
     assert.equal(JSON.stringify(auditoria).includes(conta.senha_hash), false, 'auditoria sem hash');
 

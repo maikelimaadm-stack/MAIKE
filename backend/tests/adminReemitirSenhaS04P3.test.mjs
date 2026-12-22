@@ -248,7 +248,12 @@ describe('S04-P3 reemissão — caminho feliz e ciclo completo', () => {
     for (const url of [`/admin-maike/clientes/${lab.cliente.id}`, `/admin-maike/clientes/${lab.cliente.id}/usuarios`]) {
       assert.equal((await enviar('GET', url, lab.dono.headers)).body.includes(corpo.senha_temporaria), false);
     }
-    assert.deepEqual(await assinatura(lab.usuario.id), sig, 'nada além da conta alvo mudou');
+    // D-PROD-703: a reemissão aparece uma vez na trilha do cliente, como evento de sistema e sem segredo; o resto não muda.
+    assert.deepEqual(await assinatura(lab.usuario.id), { ...sig, auditoriaFazenda: sig.auditoriaFazenda + 1 }, 'nada além da conta alvo mudou');
+    const naTrilha = await prisma().auditLog.findMany({ where: { cliente_id: lab.cliente.id, acao: 'administracao_maike.usuario_senha_reemitir' } });
+    assert.equal(naTrilha.length, 1);
+    assert.equal(naTrilha[0].usuario_id, null);
+    for (const segredo of [corpo.senha_temporaria, depois.senha_hash, lab.dono.admin.id, JUST]) assert.equal(JSON.stringify(naTrilha).includes(segredo), false);
   });
 
   test('RS-02 ciclo: senha antiga 401; nova só abre a etapa restrita; S04-P2 conclui; sessão antiga morre; login final normal', async () => {

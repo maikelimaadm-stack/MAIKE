@@ -5,7 +5,7 @@
  */
 export { ErroPlataforma } from './erros.js';
 export * as decimal from './decimal.js';
-export { GRANDEZAS, lerGrandeza, mesmaGrandeza, unidadeCanonica } from './grandezas.js';
+export { GRANDEZAS, UNIDADES, converterGrandeza, lerGrandeza, mesmaGrandeza, unidadeCanonica } from './grandezas.js';
 export { TIPOS, ehNumerico, ehVazio, lerValor } from './campos.js';
 export { LIMITES_CONDICAO, OPERADORES, avaliarCondicao, compilarCondicao, operadoresDoTipo, validarCondicao } from './condicoes.js';
 export { LIMITES_FORMULA, OPERACOES, PREFIXO_INDICADOR, VERSAO_MOTOR, avaliarFormula, compilarFormula, validarFormula } from './formulas.js';
