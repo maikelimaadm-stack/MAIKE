@@ -21,14 +21,14 @@ export const limitaData = (no, campo) => (Array.isArray(no?.e) ? no.e.some((/** 
  * @param {{ barra: Anotar, falta: Anotar }} anotar  `barra`: nem dá para guardar; `falta`: não dá para usar
  */
 export const conferirLeitura = ({ periodo, recorte }, { fonte, indicador, caminho = '' }, { barra, falta }) => {
-  if (periodo !== undefined && periodo !== null) {
+  if (periodo !== undefined) {
     if (!TIPOS_PERIODO.includes(periodo?.tipo)) barra('formato', `${caminho}periodo`, 'período desconhecido');
     else try { resolverPeriodo(periodo, '2026-01-15'); } catch (e) { barra('formato', `${caminho}periodo`, /** @type {Error} */ (e).message); }
     if ((fonte && !fonte.data) || (indicador && !indicador.com_periodo)) falta('periodo', `${caminho}periodo`, 'estes dados são a situação de agora: não têm período');
   }
-  if (recorte !== undefined && recorte !== null) {
+  if (recorte !== undefined) {
     const aceitos = fonte ? fonte.campos.filter((c) => c.cadastro).map((c) => c.id) : indicador?.recortes ?? [];
-    if (typeof recorte !== 'object' || Array.isArray(recorte) || Object.values(recorte).some((v) => typeof v !== 'string' || !RE_CODIGO.test(v))) barra('formato', `${caminho}recorte`, 'o recorte é o código de um cadastro');
+    if (!recorte || typeof recorte !== 'object' || Array.isArray(recorte) || Object.values(recorte).some((v) => typeof v !== 'string' || !RE_CODIGO.test(v))) barra('formato', `${caminho}recorte`, 'o recorte é o código de um cadastro');
     else for (const k of Object.keys(recorte)) if ((fonte || indicador) && !aceitos.includes(k)) falta('recorte', `${caminho}recorte.${k}`, `não dá para recortar por ${k}`);
   }
 };

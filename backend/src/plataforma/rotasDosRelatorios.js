@@ -6,7 +6,7 @@
  *  POST   /plataforma/relatorios/gerar         as linhas, por página, com subtotais, total e indicadores
  *  POST   /plataforma/relatorios/exportar      o arquivo CSV ou XLSX, com todas as linhas
  *  POST   /plataforma/relatorios/meus          guarda um só para ela
- *  PUT|DELETE /plataforma/relatorios/meus/:id
+ *  GET|PUT|DELETE /plataforma/relatorios/meus/:id
  *
  * O relatório vem de um de três lugares: `id` (publicado), `salvo` (guardado por ela) ou `documento` (o que está montando).
  * Dividir com outras pessoas é publicar como definição, com as rotas das definições.
@@ -64,7 +64,7 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
   /** O que a lista mostra de cada um. @param {any} pessoa @param {any} documento */
   const cartao = (pessoa, documento) => {
     const { doc, ok, problemas, escondidas } = prepararRelatorio(porta, pessoa, documento);
-    return { nome: doc.nome, descricao: doc.descricao ?? '', fonte: doc.fonte, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, abre: ok, motivo: ok ? null : problemas[0].mensagem, escondidas };
+    return { nome: String(doc.nome ?? ''), descricao: doc.descricao ?? '', fonte: doc.fonte ?? null, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, abre: ok, motivo: ok ? null : problemas[0].mensagem, escondidas };
   };
 
   app.get('/plataforma/relatorios', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {
@@ -75,7 +75,7 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
     const novas = testes.filter((/** @type {any} */ t) => !reais.some((/** @type {any} */ r) => r.id === t.id && r.versao === t.versao));
     return {
       publicados: [...reais, ...novas].filter((r) => r.abre),
-      meus: (await porta.relatorios.salvos.listar(pessoa)).map((/** @type {any} */ r) => ({ id: r.id, alterado_em: r.updatedAt.toISOString(), ...cartao(pessoa, r.documento), documento: r.documento })),
+      meus: (await porta.relatorios.salvos.listar(pessoa)).map((/** @type {any} */ r) => ({ id: r.id, alterado_em: r.updatedAt.toISOString(), ...cartao(pessoa, r.documento) })),
     };
   });
   app.get('/plataforma/relatorios/vocabulario', { ...comSessao, schema: { querystring: objeto({}) } }, async (request) => {
@@ -100,7 +100,7 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
     const { pessoa, empresaId } = await entrar(request, empresa);
     const { id, documento } = await achar(pessoa, empresaId, qual);
     const r = await comRecusa(() => gerarRelatorio({ porta, pessoa, empresaId, documento, ajustes, para_exportar: true }));
-    const { arquivo, tipo, conteudo } = exportarRelatorio({ porta, r, documento: prepararRelatorio(porta, pessoa, documento, ajustes).doc, formato });
+    const { arquivo, tipo, conteudo } = exportarRelatorio({ porta, r, existe: porta.existePara(pessoa), formato });
     await porta.relatorios.anotarExportacao(request.contexto, { id, nome: r.nome, formato, fonte: documento.fonte, linhas: r.linhas.length });
     return reply.header('content-type', tipo).header('content-disposition', `attachment; filename="${arquivo}"`).header('cache-control', 'no-store').send(conteudo);
   });
@@ -108,25 +108,34 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
   // ── Os guardados só para a pessoa ──
   /** @param {any} pessoa @param {any} documento */
   const conferirParaGuardar = (pessoa, documento) => {
-    const { guardavel, problemas } = conferirRelatorio(documento, { existe: porta.existePara(pessoa) });
+    const existe = porta.existePara(pessoa);
+    const { guardavel, problemas } = conferirRelatorio(documento, { existe });
     const grave = problemas.find((p) => p.impede === 'rascunho') ?? problemas.find((p) => p.caminho === 'nome');
     if (!guardavel || grave) throw porta.recusa('RELATORIO_INVALIDO', grave?.mensagem ?? 'relatório inválido', grave?.caminho || null);
     if (IMPOSSIVEL.test(JSON.stringify(documento))) throw porta.recusa('TEXTO_INVALIDO', 'há um caractere que não dá para guardar; apague e escreva de novo');
-    return { nome: documento.nome.trim(), documento: { ...documento, nome: documento.nome.trim() }, problemas };
+    return { nome: documento.nome.trim(), documento: { ...documento, nome: documento.nome.trim() }, sobre: { problemas, resumo: resumirRelatorio(documento, existe) } };
   };
-  const guardado = (/** @type {any} */ r, /** @type {any[]} */ problemas) => ({ id: r.id, nome: r.nome, documento: r.documento, alterado_em: r.updatedAt.toISOString(), pronto: !problemas.length, problemas, resumo: resumirRelatorio(r.documento, porta.existePara()) });
+  const guardado = (/** @type {any} */ r, /** @type {{ problemas: any[], resumo: any[] }} */ { problemas, resumo }) => ({ id: r.id, nome: r.nome, documento: r.documento, alterado_em: r.updatedAt.toISOString(), pronto: !problemas.length, problemas, resumo });
 
   app.post('/plataforma/relatorios/meus', { ...comSessao, bodyLimit: CORPO, schema: { body: objeto({ documento: DOCUMENTO }) } }, async (request, reply) => {
     const { pessoa } = await entrar(request);
-    const { problemas, ...p } = conferirParaGuardar(pessoa, /** @type {any} */ (request.body).documento);
-    return reply.status(201).send(guardado(await porta.relatorios.salvos.guardar(request.contexto, p), problemas));
+    const { sobre, ...p } = conferirParaGuardar(pessoa, /** @type {any} */ (request.body).documento);
+    return reply.status(201).send(guardado(await porta.relatorios.salvos.guardar(request.contexto, p), sobre));
+  });
+  app.get('/plataforma/relatorios/meus/:id', { ...comSessao, schema: { params: objeto({ id: ID }) } }, async (request) => {
+    const { pessoa } = await entrar(request);
+    const r = await porta.relatorios.salvos.abrir(pessoa, /** @type {any} */ (request.params).id);
+    if (!r) throw naoAchei();
+    const existe = porta.existePara(pessoa);
+    const { guardavel, problemas } = conferirRelatorio(r.documento, { existe });
+    return guardado(r, { problemas, resumo: guardavel ? resumirRelatorio(r.documento, existe) : [] });
   });
   app.put('/plataforma/relatorios/meus/:id', { ...comSessao, bodyLimit: CORPO, schema: { params: objeto({ id: ID }), body: objeto({ documento: DOCUMENTO }) } }, async (request) => {
     const { pessoa } = await entrar(request);
-    const { problemas, ...p } = conferirParaGuardar(pessoa, /** @type {any} */ (request.body).documento);
+    const { sobre, ...p } = conferirParaGuardar(pessoa, /** @type {any} */ (request.body).documento);
     const r = await porta.relatorios.salvos.guardar(request.contexto, { ...p, id: /** @type {any} */ (request.params).id });
     if (!r) throw naoAchei();
-    return guardado(r, problemas);
+    return guardado(r, sobre);
   });
   app.delete('/plataforma/relatorios/meus/:id', { ...comSessao, schema: { params: objeto({ id: ID }) } }, async (request, reply) => {
     await entrar(request);

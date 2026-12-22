@@ -6,7 +6,7 @@
  *   grupos:   [] = lista, uma linha por registro · [{ campo, por?: 'dia'|'mes'|'ano' }] = uma linha por grupo
  *   colunas:  na lista    { id, campo, nome?, total?: soma|media|minimo|maximo|contagem }  ·  { id, nome, formula, casas?, total? }
  *             no grupo    { id, nome, conta, campo?, peso? }             a conta das linhas do grupo
- *                         { id, nome, formula, casas? }                  conta entre as colunas de cima
+ *                         { id, nome, formula, casas? }                  conta entre as colunas de cima, qualquer uma
  *                         { id, nome, percentual: coluna }               parte do total
  *                         { id, nome, acumulado: coluna }                somando de cima para baixo, na ordem da tela
  *                         { id, nome, anterior: coluna } · { id, nome, variacao: coluna }     pedem `comparar`
@@ -29,12 +29,16 @@ export const LIMITES_RELATORIO = Object.freeze({ colunas: 40, grupos: 5, ordenar
 export const TOTAIS_DA_LISTA = Object.freeze(['soma', 'media', 'minimo', 'maximo', 'contagem']);
 /** Colunas que nascem de outra coluna. */
 export const DERIVADAS = Object.freeze(['percentual', 'acumulado', 'anterior', 'variacao']);
+/** Casas da média de um campo que não tem casas (cabeças, dias). */
+export const CASAS_DA_MEDIA = 2;
 const ESPECIES = Object.freeze(['campo', 'conta', 'formula', ...DERIVADAS]);
+const MOEDA = '__moeda';
+const NIVEIS = 40;
 const ID = /^[a-z][a-z0-9_]{0,39}$/;
 
 /**
  * @typedef {import('../automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('../automacoes/definicao.js').Problema} Problema
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, por?: string, grupo?: boolean }} ColunaPronta
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, por?: string, grupo?: boolean, campo?: string, total?: string, composta?: boolean }} ColunaPronta
  */
 const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const lista = (/** @type {any} */ v) => (Array.isArray(v) ? v : []);
@@ -47,6 +51,32 @@ export const especieDa = (c) => {
   const achadas = ESPECIES.filter((k) => c?.[k] !== undefined && !(k === 'campo' && c.conta !== undefined));
   return achadas.length === 1 ? achadas[0] : null;
 };
+const TEXTOS = Object.freeze(['nome', 'campo', 'peso', 'conta', 'total', ...DERIVADAS]);
+/** Tem a forma de uma coluna: id e uma coisa só, com texto onde é texto. O id não pode ser nome que o JavaScript já usa. @param {any} c */
+const bemFormada = (c) => ehObjeto(c) && especieDa(c) !== null && typeof c.id === 'string' && ID.test(c.id) && !(c.id in Object.prototype) && !c.id.endsWith(MOEDA)
+  && TEXTOS.every((k) => c[k] === undefined || typeof c[k] === 'string') && (c.formula === undefined || ehObjeto(c.formula));
+/** Os campos que uma fórmula ou condição cita. @param {any} no @param {Set<string>} [achados] @returns {Set<string>} */
+export const citados = (no, achados = new Set()) => {
+  if (no && typeof no === 'object') { if (typeof no.campo === 'string') achados.add(no.campo); Object.values(no).forEach((x) => citados(x, achados)); }
+  return achados;
+};
+/** As colunas que só se conhecem depois da ordem das linhas: o acumulado e o que sai dele. @param {any[]} colunas @returns {Set<string>} */
+export const depoisDaOrdem = (colunas) => {
+  /** @type {Set<string>} */
+  const r = new Set();
+  for (const c of colunas) if (c?.acumulado !== undefined || DERIVADAS.some((k) => r.has(c?.[k])) || (c?.formula !== undefined && [...citados(c.formula)].some((x) => r.has(x)))) r.add(c.id);
+  return r;
+};
+/** Só o que se soma tem parte do total e acumulado: média de médias não é nada. @param {any[]} colunas @param {string} id @returns {boolean} */
+const seSoma = (colunas, id) => {
+  const c = colunas.find((x) => x?.id === id);
+  if (c?.conta !== undefined) return c.conta === 'soma' || c.conta === 'contagem';
+  const de = c?.percentual ?? c?.acumulado ?? c?.anterior;
+  return de !== undefined ? seSoma(colunas.slice(0, colunas.indexOf(c)), de) : c?.formula !== undefined;
+};
+/** Fundo demais: nenhuma definição de gente chega perto, e quem desce sem limite derruba o servidor. @param {any} no @param {number} [resta] @returns {boolean} */
+const fundoDemais = (no, resta = NIVEIS) => Boolean(no) && typeof no === 'object' && (resta === 0 || Object.values(no).some((x) => fundoDemais(x, resta - 1)));
+
 /** Uma conta sobre a lista `linhas`. @param {string} conta @param {any} valor  fórmula da linha @param {any} [peso] */
 export const contaDasLinhas = (conta, valor, peso) => (conta === 'contagem' ? { agregar: 'contagem', tabela: 'linhas' } : { agregar: conta, tabela: 'linhas', valor, ...(conta === 'media_ponderada' ? { peso } : {}) });
 /** A conta de uma coluna de grupo. @param {any} c */
@@ -55,7 +85,7 @@ export const formulaDaColuna = (c) => contaDasLinhas(c.conta, { campo: c.campo }
 export const idDoGrupo = (g) => (g.por && g.por !== 'dia' ? `${g.campo}_${g.por}` : g.campo);
 
 /** Para uma conta entre colunas: a moeda de cada coluna de dinheiro vai em `<coluna>__moeda`, para real nunca se juntar com dólar. */
-export const comMoeda = (/** @type {string} */ id) => `${id}__moeda`;
+export const comMoeda = (/** @type {string} */ id) => `${id}${MOEDA}`;
 /** @param {ColunaPronta[]} colunas */
 export const camposDasColunas = (colunas) => camposDoMotor(colunas.filter((c) => !c.grupo).map((c) => (grandezaDoCampo(/** @type {any} */ (c)).dinheiro ? { ...c, unidade_de: comMoeda(c.id) } : c)));
 
@@ -83,24 +113,29 @@ export const colunasDoRelatorio = (doc, existe) => {
   /** @type {ColunaPronta[]} */
   const prontas = lista(doc.grupos).flatMap((g) => {
     const c = achar(g?.campo);
-    return c ? [{ id: idDoGrupo(g), nome: c.nome, grupo: true, .../** @type {any} */ (doCampo(c)), ...(g.por ? { por: g.por } : {}) }] : [];
+    return c ? [{ id: idDoGrupo(g), nome: c.nome, grupo: true, campo: c.id, .../** @type {any} */ (doCampo(c)), ...(g.por ? { por: g.por } : {}) }] : [];
   });
   const emGrupo = lista(doc.grupos).length > 0 || lista(doc.colunas).some((c) => c?.conta !== undefined);
   for (const c of lista(doc.colunas)) {
-    const especie = especieDa(c);
-    if (!especie) continue;
+    if (!bemFormada(c)) continue;
+    const especie = /** @type {string} */ (especieDa(c));
     const base = { id: c.id, nome: c.nome || tituloPadrao(c, especie, achar(c.campo)?.nome ?? prontas.find((x) => x.id === c[especie])?.nome) };
-    if (especie === 'campo') { const de = achar(c.campo); if (de) prontas.push({ ...base, .../** @type {any} */ (doCampo(de)) }); continue; }
+    if (especie === 'campo') { const de = achar(c.campo); if (de) prontas.push({ ...base, campo: de.id, .../** @type {any} */ (doCampo(de)), ...(c.total ? { total: c.total } : {}) }); continue; }
     if (especie === 'conta') {
       const de = achar(c.campo);
       const r = validarFormula(formulaDaColuna(c), { campos: { linhas: { tipo: 'tabela', campos: daFonte } } });
       if (!r.ok) continue;
-      prontas.push({ ...base, tipo: /** @type {string} */ (r.tipo), grandeza: r.grandeza, ...(r.tipo === 'decimal' ? { casas: de?.casas ?? 4 } : {}), ...(de?.unidade_de && !c.conta.startsWith('contagem') ? { unidade_de: de.unidade_de } : {}) });
+      prontas.push({ ...base, tipo: /** @type {string} */ (r.tipo), grandeza: r.grandeza, ...(r.tipo === 'decimal' ? { casas: de?.casas ?? CASAS_DA_MEDIA } : {}), ...(de?.unidade_de && !c.conta.startsWith('contagem') ? { unidade_de: de.unidade_de } : {}) });
       continue;
     }
     if (especie === 'formula') {
       const r = validarFormula(c.formula, { campos: emGrupo ? camposDasColunas(prontas) : daFonte });
-      if (r.ok) prontas.push({ ...base, tipo: /** @type {string} */ (r.tipo), grandeza: r.grandeza, ...(r.tipo === 'decimal' ? { casas: c.casas ?? 2 } : {}) });
+      if (!r.ok) continue;
+      // O dobro de um saldo continua em quilo ou litro, o da linha. Litro por hora misturado não tem nome: não se acumula.
+      const marcas = Object.entries(r.marcas);
+      const daLinha = marcas.length === 1 && marcas[0][1] === 1 && !Object.keys(r.grandeza ?? {}).length ? marcas[0][0] : null;
+      const casas = c.casas ?? (r.grandeza?.dinheiro ? 4 : 2);
+      prontas.push({ ...base, tipo: /** @type {string} */ (r.tipo), grandeza: r.grandeza, ...(r.tipo === 'decimal' ? { casas } : {}), ...(daLinha ? { unidade_de: daLinha } : {}), ...(marcas.length && !daLinha ? { composta: true } : {}), ...(c.total ? { total: c.total } : {}) });
       continue;
     }
     const de = prontas.find((x) => x.id === c[especie] && !x.grupo);
@@ -115,11 +150,10 @@ export const colunasDoRelatorio = (doc, existe) => {
 export const camposUsados = (doc, achar) => {
   /** @type {Set<string>} */
   const usados = new Set();
-  const andar = (/** @type {any} */ no) => { if (no && typeof no === 'object') { if (typeof no.campo === 'string') usados.add(no.campo); Object.values(no).forEach(andar); } };
   const emGrupo = agrupado(doc);
-  andar(doc.se);
+  citados(doc.se, usados);
   lista(doc.grupos).forEach((g) => usados.add(g.campo));
-  for (const c of lista(doc.colunas)) { if (c.campo) usados.add(c.campo); if (c.peso) usados.add(c.peso); if (c.formula && !emGrupo) andar(c.formula); }
+  for (const c of lista(doc.colunas)) { if (c.campo) usados.add(c.campo); if (c.peso) usados.add(c.peso); if (c.formula && !emGrupo) citados(c.formula, usados); }
   Object.keys(doc.recorte ?? {}).forEach((k) => usados.add(k));
   for (const id of [...usados]) { const u = achar(id)?.unidade_de; if (u) usados.add(u); }
   return [...usados].filter((id) => achar(id)).sort();
@@ -142,7 +176,9 @@ export const conferirRelatorio = (doc, { existe }) => {
   const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
 
   if (!ehObjeto(doc) || doc.tipo !== TIPO_RELATORIO || doc.formato !== FORMATO_RELATORIO) { barra('formato', '', 'não é um relatório deste formato'); return fim(); }
+  if (fundoDemais(doc)) { barra('limite', '', 'o relatório tem partes dentro de partes demais'); return fim(); }
   so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria'], '');
+  for (const k of ['icone', 'categoria']) if (doc[k] !== undefined && (typeof doc[k] !== 'string' || doc[k].length > lim.titulo)) barra('formato', k, `${k}: um texto de até ${lim.titulo} letras`);
   if (typeof doc.nome !== 'string') barra('formato', 'nome', 'o nome deve ser texto');
   else if (!doc.nome.trim()) falta('falta', 'nome', 'falta o nome');
   else if (doc.nome.length > lim.nome) barra('limite', 'nome', `o nome passa de ${lim.nome} letras`);
@@ -157,7 +193,7 @@ export const conferirRelatorio = (doc, { existe }) => {
   if (doc.fonte === null || doc.fonte === undefined) falta('falta', 'fonte', 'escolha a lista de dados');
   else if (typeof doc.fonte !== 'string') barra('formato', 'fonte', 'a lista de dados é um código');
   else if (!fonte) falta('dados_desconhecidos', 'fonte', `estes dados não existem ou você não pode ver: ${doc.fonte}`);
-  conferirLeitura(doc, { fonte }, { barra, falta });
+  conferirLeitura({ periodo: doc.periodo ?? undefined, recorte: doc.recorte ?? undefined }, { fonte }, { barra, falta });
   if (fonte?.natureza === 'fato' && !doc.periodo && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'periodo', `"${fonte.nome}" precisa de um período`);
   if (doc.comparar !== null && doc.comparar !== undefined) {
     if (!TIPOS_COMPARACAO.includes(doc.comparar)) barra('formato', 'comparar', `comparar com: ${TIPOS_COMPARACAO.join(' ou ')}`);
@@ -181,6 +217,7 @@ export const conferirRelatorio = (doc, { existe }) => {
     if (c.tipo === 'instante') falta('grupo', onde, `"${c.nome}" tem hora e minuto: agrupe por uma data`);
     if (g.por && c.tipo !== 'data') falta('grupo', `${onde}.por`, `"${c.nome}" não é uma data`);
     if (doc.comparar && c.tipo === 'data') falta('comparar', onde, 'agrupado por data não dá para comparar: os dias não são os mesmos');
+    if (c.unidade_de && !doc.grupos.some((/** @type {any} */ x) => x?.campo === c.unidade_de)) falta('unidade', onde, `agrupe também por "${achar(c.unidade_de)?.nome ?? c.unidade_de}": "${c.nome}" tem a unidade nesse campo`);
     const id = idDoGrupo(g);
     if (ids.has(id)) barra('repetido', onde, `grupo repetido: ${id}`);
     ids.add(id);
@@ -191,9 +228,9 @@ export const conferirRelatorio = (doc, { existe }) => {
   const daFonte = fonte ? camposDoMotor(fonte.campos) : {};
   doc.colunas.forEach((/** @type {any} */ c, /** @type {number} */ i) => {
     const onde = `colunas[${i}]`;
-    const especie = ehObjeto(c) ? especieDa(c) : null;
-    if (!especie || !ID.test(c.id ?? '')) { barra('formato', onde, 'a coluna leva id e uma coisa só: campo, conta, formula, percentual, acumulado, anterior ou variacao'); return; }
-    if (c.nome !== undefined && (typeof c.nome !== 'string' || c.nome.length > lim.titulo)) barra('limite', `${onde}.nome`, `o título da coluna passa de ${lim.titulo} letras`);
+    const especie = bemFormada(c) ? especieDa(c) : null;
+    if (!especie) { barra('formato', onde, 'a coluna leva id e uma coisa só: campo, conta, formula, percentual, acumulado, anterior ou variacao'); return; }
+    if (c.nome !== undefined && c.nome.length > lim.titulo) barra('limite', `${onde}.nome`, `o título da coluna passa de ${lim.titulo} letras`);
     if (c.casas !== undefined && (!Number.isInteger(c.casas) || c.casas < 0 || c.casas > lim.casas)) barra('formato', `${onde}.casas`, `de 0 a ${lim.casas} casas`);
     if (ids.has(c.id)) barra('repetido', `${onde}.id`, `coluna repetida: ${c.id}`);
     ids.add(c.id);
@@ -237,12 +274,17 @@ export const conferirRelatorio = (doc, { existe }) => {
     const de = colunasDoRelatorio({ ...doc, colunas: doc.colunas.slice(0, i) }, existe).find((x) => x.id === c[especie] && !x.grupo);
     if (fonte && !de) falta('campo_desconhecido', `${onde}.${especie}`, `a coluna precisa vir antes desta: ${c[especie]}`);
     else if (de && !ehNumerico(de.tipo)) falta('conta', `${onde}.${especie}`, `"${de.nome}" não é um número`);
+    if (de && (especie === 'percentual' || especie === 'acumulado')) {
+      if (!seSoma(doc.colunas.slice(0, i), c[especie])) falta('conta', `${onde}.${especie}`, `"${de.nome}" não se soma: ${especie === 'percentual' ? 'não tem parte do total' : 'não se acumula'}`);
+      if (de.composta) falta('unidade', `${onde}.${especie}`, `"${de.nome}" muda de unidade em cada linha`);
+    }
     if ((especie === 'anterior' || especie === 'variacao') && !doc.comparar) falta('comparar', onde, 'diga com que período comparar');
   });
+  const soDepois = depoisDaOrdem(doc.colunas.filter(bemFormada));
   doc.ordenar.forEach((/** @type {any} */ o, /** @type {number} */ i) => {
     if (!ehObjeto(o) || typeof o.coluna !== 'string' || !SENTIDOS.includes(o.sentido)) barra('formato', `ordenar[${i}]`, `a ordem é { coluna, sentido: ${SENTIDOS.join(' ou ')} }`);
     else if (fonte && !ids.has(o.coluna)) falta('campo_desconhecido', `ordenar[${i}]`, `não há a coluna ${o.coluna}`);
-    else if (doc.colunas.some((/** @type {any} */ c) => c?.id === o.coluna && c.acumulado !== undefined)) falta('ordenar', `ordenar[${i}]`, 'o acumulado depende da ordem: ordene por outra coluna');
+    else if (soDepois.has(o.coluna)) falta('ordenar', `ordenar[${i}]`, 'o acumulado depende da ordem: ordene por outra coluna');
   });
   if (doc.subtotais === true && doc.grupos.length < 2) falta('grupo', 'subtotais', 'subtotal pede dois grupos ou mais');
   doc.indicadores.forEach((/** @type {any} */ id, /** @type {number} */ i) => {
@@ -250,6 +292,7 @@ export const conferirRelatorio = (doc, { existe }) => {
     else {
       const achado = doMapa(existe.indicadores, id);
       if (!achado) falta('dados_desconhecidos', `indicadores[${i}]`, `este indicador não existe ou você não pode ver: ${id}`);
+      else if (achado.com_periodo && fonte?.data && !doc.periodo) falta('periodo', `indicadores[${i}]`, `diga o período do relatório: sem ele, "${achado.nome}" seria de outro período`);
       else for (const k of Object.keys(ehObjeto(doc.recorte) ? doc.recorte : {})) if (!achado.recortes.includes(k)) falta('recorte', `indicadores[${i}]`, `"${achado.nome}" não pode ser recortado por ${k}`);
     }
   });
@@ -261,7 +304,7 @@ export const conferirRelatorio = (doc, { existe }) => {
  * O relatório como esta pessoa pode abrir: sem as colunas que ela não vê (e as que dependem delas) e sem os indicadores que
  * não vê. O que filtra, agrupa ou escolhe as primeiras linhas por campo que ela não vê fica como está, e a conferência
  * recusa: tirar em silêncio mudaria o resultado.
- * @param {any} doc @param {OQueExiste} existe  o que a pessoa vê @returns {{ doc: any, escondidas: number }}
+ * @param {any} doc  com a forma certa (`guardavel`) @param {OQueExiste} existe  o que a pessoa vê @returns {{ doc: any, escondidas: number }}
  */
 export const paraQuemAbre = (doc, existe) => {
   const fonte = doMapa(existe.fontes, doc?.fonte);
@@ -269,7 +312,7 @@ export const paraQuemAbre = (doc, existe) => {
   const ve = (/** @type {any} */ id) => fonte.campos.some((c) => c.id === id);
   const emGrupo = agrupado(doc);
   const fora = new Set();
-  const cita = (/** @type {any} */ no, /** @type {(id: string) => boolean} */ ruim) => Boolean(no) && typeof no === 'object' && ((typeof no.campo === 'string' && ruim(no.campo)) || Object.values(no).some((x) => cita(x, ruim)));
+  const cita = (/** @type {any} */ no, /** @type {(id: string) => boolean} */ ruim) => [...citados(no)].some(ruim);
   const colunas = lista(doc.colunas).filter((c) => {
     const especie = especieDa(c);
     const some = (especie === 'campo' && !ve(c.campo)) || (especie === 'conta' && ((c.campo !== undefined && !ve(c.campo)) || (c.peso !== undefined && !ve(c.peso))))

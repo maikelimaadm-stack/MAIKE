@@ -47,7 +47,10 @@ export const camposPermitidos = (fonte, permite) => {
  */
 export const podeExportar = (fonte, campos, permite) => {
   const dessas = (/** @type {Exigencia[]|undefined} */ exige) => alguma(exige, ([tela, acao]) => permite([tela, acao]) && permite([tela, 'exportar']));
-  return dessas(fonte.exige) && [...campos].every((id) => dessas(fonte.campos.find((c) => c.id === id)?.exige));
+  const campo = (/** @type {string} */ id) => fonte.campos.find((c) => c.id === id);
+  // Campo calculado leva junto a exigência do que ele usa.
+  const sai = (/** @type {string} */ id) => dessas(campo(id)?.exige) && citadosPor(campo(id)?.conta).every(sai);
+  return dessas(fonte.exige) && [...campos].every(sai);
 };
 
 /** O campo como o motor o conhece. @param {CampoDaFonte} c */

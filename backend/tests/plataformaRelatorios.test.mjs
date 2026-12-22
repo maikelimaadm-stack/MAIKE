@@ -133,7 +133,7 @@ describe('guardados e publicados', () => {
   test('guardar, abrir, trocar e excluir; de outra pessoa ou outro cliente, 404', async () => {
     const colega = await pessoaCom({ [FINANCEIRO]: ['visualizar', 'exportar'] });
     const feito = await ok(meus({ ...TITULOS, nome: '  Julho  ' }), 201);
-    assert.deepEqual([feito.nome, feito.pronto, feito.resumo[1].valor], ['Julho', true, 'Contas a pagar e a receber, de 2027-07-01 a 2027-07-31']);
+    assert.deepEqual([feito.nome, feito.pronto, feito.resumo[1].valor], ['Julho', true, 'Contas a pagar e a receber, de 01/07/2027 a 31/07/2027']);
     const abrir = (token) => chamar('POST', '/plataforma/relatorios/gerar', { empresa_id: s.e1.id, salvo: feito.id }, token);
     assert.equal((await ok(abrir())).nome, 'Julho');
     const lista = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`));
@@ -188,6 +188,52 @@ describe('guardados e publicados', () => {
     assert.equal((await chamar('POST', '/plataforma/relatorios/gerar', { empresa_id: s.e2.id, id: d.id }, ve.token)).status, 200);
     const ruim = await definir('POST', '/studio/definicoes', { tipo: 'relatorio', nome: 'Torto', alteracoes: [{ op: 'escolher_dados', fonte: 'nada.disso' }] }, 201);
     assert.equal((await chamar('POST', `/studio/definicoes/${ruim.definicao.id}/publicar`, { operation_id: recibo(), versao: ruim.definicao.versao, para: 'teste' })).status, 400);
+  });
+});
+
+describe('a revisão independente, pelas rotas', () => {
+  test('3 e 9: documento fundo demais nem entra; um guardado estragado não derruba a lista; filtro pela metade guarda e responde', async () => {
+    let fundo = '1';
+    for (let i = 0; i < 3000; i += 1) fundo = [fundo];
+    const ruim = { ...LISTA, colunas: [{ id: 'f', nome: 'F', formula: { op: 'somar', args: fundo } }] };
+    await recusa(gerar(ruim), 400, 'relatorio_nao_abre');
+    await recusa(meus(ruim), 400, 'relatorio_invalido');
+    const p = await pessoaCom({ [FINANCEIRO]: ['visualizar'] });
+    const estragados = [{}, [], 'x', { ...LISTA, colunas: [null] }, { ...LISTA, grupos: 5 }];
+    await prisma().relatorioSalvo.createMany({ data: estragados.map((documento, i) => ({ cliente_id: s.c, usuario_id: p.id, nome: `E${i}`, documento })) });
+    const lista = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`, null, p.token));
+    assert.deepEqual(lista.meus.map((m) => m.abre), estragados.map(() => false));
+    for (const m of lista.meus) assert.equal((await chamar('GET', `/plataforma/relatorios/meus/${m.id}`, null, p.token)).status, 200);
+    const meio = await ok(meus({ ...LISTA, nome: 'Pela metade', se: { e: 5 } }, p.token), 201);
+    assert.deepEqual([meio.pronto, meio.resumo.find((l) => l.rotulo === 'Filtro').valor], [false, '(incompleta)']);
+    assert.deepEqual((await ok(chamar('GET', `/plataforma/relatorios/meus/${meio.id}`, null, p.token))).documento.nome, 'Pela metade');
+  });
+
+  test('8: tipo trocado em qualquer campo do corpo volta como recusa', async () => {
+    const T = { toString: 1 };
+    for (const c of [{ id: T, campo: 'valor' }, { id: 'x', campo: T }, { id: 'x', percentual: T }, { id: 'x', nome: 'x', formula: { op: T } }]) await recusa(gerar({ ...LISTA, colunas: [c], ordenar: [] }), 400, 'relatorio_nao_abre');
+    for (const se of [{ campo: T, op: 'igual', valor: '1' }, { campo: 'valor', op: T, valor: '1' }]) await recusa(gerar({ ...LISTA, se }), 400, 'relatorio_nao_abre');
+  });
+
+  test('14 e 16: o arquivo diz o período de cada indicador e quantos não saíram; o resumo não conta o nome do que ela não vê', async () => {
+    const p = await pessoaCom({ [FINANCEIRO]: ['visualizar', 'exportar'], 'sup-estoque': ['visualizar'] });
+    const documento = { ...LISTA, indicadores: ['financeiro.a_pagar_no_periodo', 'estoque.valor'] };
+    const r = await exportar({ documento, formato: 'xlsx' }, p.token);
+    assert.equal(r.statusCode, 200, r.body);
+    const texto = JSON.stringify(lerXlsx(abrirZip(r.rawPayload)).abas[1].linhas);
+    assert.match(texto, /, 01\/07\/2027 a 31\/07\/2027"/);
+    assert.match(texto, /1, por falta de permissão para exportar/);
+    assert.doesNotMatch(texto, /Valor em estoque/);
+    const guardado = await ok(meus({ ...relatorioVazio('Curioso'), fonte: 'patrimonio.manutencoes', colunas: [{ id: 'x', campo: 'mao_de_obra' }] }, p.token), 201);
+    assert.doesNotMatch(JSON.stringify(guardado.resumo), /Manuten|Mão/);
+  });
+
+  test('10: trabalho demais é recusado antes de começar', async () => {
+    const { trabalhoDe, TRABALHO_MAXIMO } = await import('../src/plataforma/relatorios/gerar.js');
+    const formula = (n) => (n ? { op: 'somar', args: [formula(n - 1), { campo: 'valor' }] } : { campo: 'valor' });
+    const pesado = { ...LISTA, colunas: Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, nome: 'x', formula: formula(9) })) };
+    assert.ok(trabalhoDe(pesado, 50_000) > TRABALHO_MAXIMO);
+    assert.ok(trabalhoDe({ ...LISTA, colunas: Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, campo: 'valor' })) }, 100_000) < TRABALHO_MAXIMO, 'o uso de gente cabe');
   });
 });
 

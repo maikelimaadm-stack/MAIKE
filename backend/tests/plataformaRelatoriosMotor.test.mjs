@@ -103,7 +103,7 @@ describe('a conta', () => {
   test('conta por linha, com total da conta', () => {
     const d = doc({ colunas: [{ id: 'falta', nome: 'Falta', formula: { op: 'subtrair', args: [{ campo: 'valor' }, { campo: 'pago' }] }, total: 'soma' }] });
     const r = montar(d, [t('A', '10', { pago: '2.5' }), t('B', '0.1', { pago: '0.3' }), t('C', '5', { pago: null })]);
-    assert.deepEqual([col(r, 'falta'), r.linhas[2].motivos, r.total.valores.falta], [['7.50', '-0.20', null], { falta: 'VALOR_AUSENTE' }, '7.30']);
+    assert.deepEqual([col(r, 'falta'), r.linhas[2].motivos, r.total.valores.falta], [['7.5000', '-0.2000', null], { falta: 'VALOR_AUSENTE' }, '7.3000']);
   });
 
   test('grupos: soma, média, ponderada, distinta, extremos, percentual, acumulado e conta entre colunas; o total sai das linhas', () => {
@@ -121,7 +121,7 @@ describe('a conta', () => {
       { parceiro: 'A', soma: '3.0000', media: '1.5000', pond: '30.0000', n: '2', dias: '2', ultimo: '2027-06-12', pct: '30.0', acc: '10.0000', por: '1.500' },
     ]);
     // Média do total: 10/3, não a média das médias (4,25). Dias diferentes: 2, não 3.
-    assert.deepEqual(r.total.valores, { soma: '10.0000', media: '3.3333', pond: '9.7000', n: '3', dias: '2', ultimo: '2027-06-12', pct: '100.0', por: '3.333' });
+    assert.deepEqual(r.total.valores, { soma: '10.0000', media: '3.3333', pond: '9.7000', n: '3', dias: '2', ultimo: '2027-06-12', pct: '100.0', acc: '10.0000', por: '3.333' });
     assert.deepEqual(r.colunas.map((c) => c.nome), ['Parceiro', 'Valor (soma)', 'Valor (média)', 'Pago (média ponderada)', 'Quantos', 'Vencimento (quantos diferentes)', 'Vencimento (maior)', 'Valor (soma) (% do total)', 'Valor (soma) (acumulado)', 'Por título']);
   });
 
@@ -174,6 +174,106 @@ describe('a conta', () => {
     const linhas = [Object.freeze(t('B', '1')), Object.freeze(t('A', '1'))];
     montar(d, Object.freeze(linhas));
     assert.equal(linhas[0].parceiro, 'B');
+  });
+});
+
+describe('a revisão independente', () => {
+  const g = (colunas, mais = {}) => doc({ grupos: [{ campo: 'parceiro' }], colunas, ...mais });
+  const S = { id: 's', nome: 'S', conta: 'soma', campo: 'valor' };
+  const c = (campo) => ({ campo });
+
+  test('1: a conta usa qualquer coluna de antes: anterior, variação, percentual e acumulado, no total também', () => {
+    const d = g([
+      S, { id: 'a', anterior: 's' }, { id: 'dif', nome: 'Diferença', formula: { op: 'subtrair', args: [c('s'), { op: 'se_vazio', args: [c('a'), { valor: '0' }] }] } }, { id: 'v', variacao: 's' }, { id: 'meia', nome: 'M', formula: { op: 'dividir', args: [c('v'), { valor: '2' }] } },
+      { id: 'p', percentual: 's' }, { id: 'pa', anterior: 'p' }, { id: 'pv', variacao: 'p' }, { id: 'ac', acumulado: 's' }, { id: 'abc', nome: 'Até aqui', percentual: 'ac' }, { id: 'resto', nome: 'R', formula: { op: 'subtrair', args: [{ valor: '100' }, c('abc')] } },
+    ], { comparar: 'periodo_anterior', ordenar: [{ coluna: 's', sentido: 'decresce' }] });
+    const r = montar(d, [t('A', '15'), t('B', '5')], [t('A', '10'), t('B', '30')]);
+    const ver = (id) => [...col(r, id), r.total.valores[id]].map((v) => (v === null ? null : Number(v)));
+    assert.deepEqual(['dif', 'v', 'meia', 'p', 'pa', 'pv', 'ac', 'abc', 'resto'].map(ver), [
+      [5, -25, -20], [50, -83.3, -50], [25, -41.67, -25], [75, 25, 100], [25, 75, 100], [200, -66.7, 0], [15, 20, 20], [75, 100, 100], [25, 0, 0],
+    ]);
+    assert.deepEqual(codigos({ ...d, ordenar: [{ coluna: 'resto', sentido: 'cresce' }] }), ['ordenar[0]:ordenar'], 'o que sai do acumulado também depende da ordem');
+  });
+
+  test('2: indicador de período sem período no relatório seria de outro período', () => {
+    const filtro = { campo: 'vencimento', op: 'entre', valor: ['2027-07-01', '2027-07-31'] };
+    assert.deepEqual(codigos(doc({ periodo: null, se: filtro, colunas: [{ id: 'v', campo: 'valor' }], indicadores: ['a.b'] })), ['indicadores[0]:periodo']);
+  });
+
+  test('3 e 8: fundo demais ou tipo trocado em qualquer parte é recusado, nunca derruba', () => {
+    let fundo = '1';
+    for (let i = 0; i < 5000; i += 1) fundo = [fundo];
+    for (const ruim of [doc({ colunas: [{ id: 'f', nome: 'F', formula: { op: 'somar', args: fundo } }] }), doc({ se: { e: fundo } })]) assert.deepEqual([conferirRelatorio(ruim, ctx).guardavel, codigos(ruim)], [false, [':limite']]);
+    const T = { toString: 1 };
+    const bom = g([S, { id: 'p', percentual: 's' }], { se: { campo: 'direcao', op: 'igual', valor: 'PAGAR' }, ordenar: [{ coluna: 's', sentido: 'cresce' }], indicadores: ['a.b'] });
+    const valores = [T, null, 5, true, 'x', [], [T], {}, { __proto__: null }];
+    const trocar = (no, caminho) => {
+      if (!no || typeof no !== 'object') return;
+      for (const k of Object.keys(no)) for (const v of valores) {
+        const novo = structuredClone(bom);
+        let alvo = novo;
+        for (const parte of caminho) alvo = alvo[parte];
+        alvo[k] = v;
+        const r = conferirRelatorio(novo, ctx);
+        if (r.guardavel) { resumirRelatorio(novo, existe); paraQuemAbre(novo, existe); }
+        if (r.ok) montarRelatorio(novo, { linhas: [t('A', '1')] }, { existe, hoje: HOJE });
+      }
+      for (const k of Object.keys(no)) trocar(no[k], [...caminho, k]);
+    };
+    trocar(bom, []);
+    for (const id of ['constructor', 's__moeda', ['a']]) assert.equal(conferirRelatorio(doc({ colunas: [{ id, campo: 'valor' }] }), ctx).guardavel, false);
+  });
+
+  test('4: média de inteiro tem casas, no grupo e no total da lista', () => {
+    const cab = { fontes: { x: { nome: 'X', modulo: 'm', natureza: 'retrato', data: null, campos: [{ id: 'n', nome: 'N', tipo: 'inteiro' }] } }, fatos: {}, indicadores: {}, operacoes: {} };
+    const fazer = (mais) => { const d = { ...relatorioVazio('x'), fonte: 'x', ...mais }; assert.deepEqual(codigos(d, { existe: cab }), []); return montarRelatorio(d, { linhas: ['1', '2', '2'].map((n) => ({ n })) }, { existe: cab, hoje: HOJE }); };
+    assert.deepEqual(fazer({ colunas: [{ id: 'm', conta: 'media', campo: 'n' }, { id: 'd', nome: 'D', formula: { op: 'multiplicar', args: [c('m'), { valor: '3' }] } }] }).linhas[0].valores, { m: '1.67', d: '5.00' });
+    const r = fazer({ colunas: [{ id: 'n', campo: 'n', total: 'media' }] });
+    assert.deepEqual([r.total.valores.n, r.linhas[0].valores.n], ['1.67', '1']);
+  });
+
+  test('5: a conta guarda a unidade da linha: o dobro do diesel não se acumula com o dobro do sal', () => {
+    const s = (produto, quantidade, unidade) => ({ dia: '2027-06-01', produto, quantidade, unidade, area: '2' });
+    const base = { fonte: 'saidas', grupos: [{ campo: 'produto' }, { campo: 'unidade' }] };
+    const Q = { id: 'q', conta: 'soma', campo: 'quantidade' };
+    const dobro = { id: 'd', nome: 'Dobro', formula: { op: 'multiplicar', args: [c('q'), { valor: '2' }] } };
+    const r = montar(doc({ ...base, colunas: [Q, dobro, { id: 'ac', acumulado: 'd' }] }), [s('Diesel', '5', 'L'), s('Sal', '100', 'KG')]);
+    assert.deepEqual([col(r, 'd'), r.linhas.map((l) => l.unidades.d), col(r, 'ac'), r.linhas[0].motivos.ac], [['10.00', '200.00'], ['L', 'KG'], [null, null], 'UNIDADES_MISTURADAS']);
+    const porArea = [Q, { id: 'ar', conta: 'soma', campo: 'area' }, { id: 'r', nome: 'Por área', formula: { op: 'dividir', args: [c('q'), c('ar')] } }];
+    assert.deepEqual([codigos(doc({ ...base, colunas: porArea })), codigos(doc({ ...base, colunas: [...porArea, { id: 'ac', acumulado: 'r' }] }))], [[], ['colunas[3].acumulado:unidade']]);
+  });
+
+  test('6: valor como grupo pede a moeda; valor sem unidade não ganha a dos outros; a coluna da moeda é reconhecida pelo campo', () => {
+    assert.deepEqual(codigos(doc({ grupos: [{ campo: 'valor' }], colunas: [{ id: 'n', conta: 'contagem' }] })), ['grupos[0]:unidade']);
+    const o = { casasDaMoeda: () => 2, moeda: 'BRL', instante: (v) => v, locale: 'pt-BR' };
+    const tabela = (d, linhas) => escreverCsv(tabelaDoRelatorio(montar(d, linhas), o), { locale: 'pt-BR' }).slice(1).split('\r\n').slice(0, -1);
+    const s = (quantidade, unidade) => ({ dia: '2027-06-01', produto: 'P', quantidade, unidade });
+    assert.deepEqual(tabela(doc({ fonte: 'saidas', colunas: [{ id: 'q', campo: 'quantidade' }] }), [s('10', null), s('5', 'L')]), ['Quantidade;Quantidade: unidade', '10;', '5;L']);
+    const falsa = doc({ colunas: [{ id: 'moeda', campo: 'parceiro' }, { id: 'v', campo: 'valor' }] });
+    assert.deepEqual(tabela(falsa, [t('A', '10'), t('A', '10', { moeda: 'USD' })]), ['Parceiro;Valor;Valor: unidade', 'A;10,00;BRL', 'A;10,00;USD']);
+    assert.deepEqual(tabela(doc({ colunas: [{ id: 'm', campo: 'moeda' }, { id: 'v', campo: 'valor' }] }), [t('A', '1'), t('A', '2', { moeda: 'USD' })]), ['Moeda;Valor', 'BRL;1,00', 'USD;2,00']);
+  });
+
+  test('7 e 18: o total diz quantos registros ficaram fora; contar uma coluna é contar as preenchidas', () => {
+    const d = doc({ colunas: [{ id: 'f', nome: 'Falta', formula: { op: 'subtrair', args: [c('valor'), c('pago')] }, total: 'soma' }, { id: 'v', campo: 'valor', total: 'contagem' }] });
+    const r = montar(d, [t('A', '10'), t('B', '1000', { pago: null }), t('C', null)]);
+    assert.deepEqual([r.total.valores, r.total.vazios], [{ f: '10.0000', v: '2' }, { f: 2 }]);
+    assert.deepEqual(montar(g([S]), [t('A', '1'), t('A', null)]).linhas[0].vazios, { s: 1 });
+  });
+
+  test('19, 20 e 23: percentual e acumulado só do que se soma; "as primeiras" não comparam moedas; maiúscula não separa grupo', () => {
+    const media = { id: 'm', conta: 'media', campo: 'valor' };
+    assert.deepEqual(codigos(g([media, { id: 'p', percentual: 'm' }, { id: 'a', acumulado: 'm' }])), ['colunas[1].percentual:conta', 'colunas[2].acumulado:conta']);
+    const maior = g([S], { ordenar: [{ coluna: 's', sentido: 'decresce' }], limite: 1 });
+    assert.throws(() => montar(maior, [t('A', '1000', { moeda: 'PYG' }), t('B', '900', { moeda: 'USD' })]), { codigo: 'ORDEM_MISTURADA' });
+    assert.equal(montar(maior, [t('A', '1000'), t('B', '900')]).cortadas, 1);
+    const r = montar(g([S, { id: 'q', conta: 'contagem_distinta', campo: 'parceiro' }]), [t('Sal', '1'), t('SAL', '2'), t('', '3'), t(null, '4')]);
+    assert.deepEqual(r.linhas.map((l) => [l.valores.parceiro, l.valores.s]), [['Sal', '3.0000'], [null, '7.0000']]);
+  });
+
+  test('9 e 12: o resumo não cai com filtro pela metade; lista trocada é recusada na alteração', () => {
+    assert.equal(resumirRelatorio(doc({ se: { e: 5 } }), existe).find((l) => l.rotulo === 'Filtro').valor, '(incompleta)');
+    for (const a of [{ op: 'definir_colunas', colunas: [null] }, { op: 'ordenar', por: 'x' }, { op: 'agrupar', grupos: 'x' }, { op: 'escolher_indicadores', ids: 'x' }]) assert.equal(aplicarNoRelatorio(doc(), [a]).ok, false, a.op);
   });
 });
 
@@ -242,13 +342,20 @@ describe('alterações e construtor', () => {
 });
 
 describe('os arquivos', () => {
-  const o = { casasDaMoeda: (m) => (m === 'JPY' ? 0 : 2), moeda: 'BRL', instante: (v) => v };
+  const o = { casasDaMoeda: (m) => (m === 'JPY' ? 0 : 2), moeda: 'BRL', instante: (v) => v, locale: 'pt-BR' };
   const lista = (linhas, colunas = [{ id: 'p', campo: 'parceiro' }, { id: 'd', campo: 'vencimento' }, { id: 'v', campo: 'valor', total: 'soma' }]) => tabelaDoRelatorio(montar(doc({ colunas }), linhas), o);
 
   test('CSV: idioma da fazenda, aspas, unidade no título e total', () => {
     const tabela = lista([t('A; "B"', '1234.5'), t('C', '0.0345')]);
     assert.equal(escreverCsv(tabela, { locale: 'pt-BR' }), '\ufeffParceiro;Vencimento;Valor (BRL)\r\n"A; ""B""";10/06/2027;1234,50\r\nC;10/06/2027;0,0345\r\nTotal;;1234,5345\r\n');
     assert.equal(escreverCsv(tabela, { locale: 'en-US' }).split('\r\n')[1], '"A; ""B""",06/10/2027,1234.50');
+  });
+
+  test('mês no jeito do idioma; contagem não finge ser dinheiro', () => {
+    const d = doc({ grupos: [{ campo: 'vencimento', por: 'mes' }], colunas: [{ id: 'n', conta: 'contagem' }] });
+    const em = (locale) => escreverCsv(tabelaDoRelatorio(montar(d, [t('A', '1')]), { ...o, locale }), { locale }).split('\r\n')[1].split(/[;,]/)[0];
+    assert.deepEqual([em('pt-BR'), em('ja-JP')], ['06/2027', '2027/06']);
+    assert.match(escreverCsv(lista([t('A', '1'), t('B', null)], [{ id: 'v', campo: 'valor', total: 'contagem' }]), { locale: 'pt-BR' }), /\r\n1 com valor\r\n$/);
   });
 
   test('duas moedas ganham a coluna da moeda, e o total diz por que não existe', () => {

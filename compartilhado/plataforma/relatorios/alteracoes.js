@@ -4,6 +4,8 @@
  */
 import { copia, criarAplicar, ehObjeto, recusar } from '../alteracoes.js';
 
+/** Uma lista de objetos, ou a recusa: o resto da lista de alterações conta com isso. @param {any} v @param {string} oque */
+const listaDe = (v, oque) => { if (!Array.isArray(v) || !v.every(ehObjeto)) recusar(`${oque}: envie uma lista`); return v; };
 const colunasDe = (/** @type {any} */ d) => (Array.isArray(d.colunas) ? d.colunas : []);
 const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => { d.ordenar = (d.ordenar ?? []).filter((/** @type {any} */ o) => !ids.includes(o?.coluna)); };
 
@@ -16,9 +18,9 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
   definir_periodo: (d, a) => { d.periodo = a.periodo ?? null; d.comparar = a.comparar ?? null; },
   recortar: (d, a) => { d.recorte = a.recorte ?? {}; },
   definir_condicao: (d, a) => { d.se = a.condicao ?? null; },
-  agrupar: (d, a) => { d.grupos = a.grupos ?? []; if (d.grupos.length < 2) d.subtotais = false; },
+  agrupar: (d, a) => { d.grupos = listaDe(a.grupos ?? [], 'grupos'); if (d.grupos.length < 2) d.subtotais = false; },
   definir_colunas: (d, a) => {
-    if (!Array.isArray(a.colunas)) recusar('faltam as colunas');
+    listaDe(a.colunas, 'colunas');
     const ficam = new Set(a.colunas.map((/** @type {any} */ c) => c?.id));
     semColuna(d, colunasDe(d).map((/** @type {any} */ c) => c.id).filter((/** @type {string} */ id) => !ficam.has(id)));
     d.colunas = a.colunas;
@@ -38,9 +40,9 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
     d.colunas = colunasDe(d).filter((/** @type {any} */ c) => c.id !== a.id);
     semColuna(d, [a.id]);
   },
-  ordenar: (d, a) => { d.ordenar = a.por ?? []; },
+  ordenar: (d, a) => { d.ordenar = listaDe(a.por ?? [], 'por'); },
   mostrar: (d, a) => { for (const k of ['totais', 'subtotais', 'limite']) if (a[k] !== undefined) d[k] = a[k]; },
-  escolher_indicadores: (d, a) => { d.indicadores = a.ids ?? []; },
+  escolher_indicadores: (d, a) => { if (!Array.isArray(a.ids ?? [])) recusar('ids: envie uma lista'); d.indicadores = a.ids ?? []; },
 });
 
 /** As alterações explicadas para quem monta (tela ou IA). */
