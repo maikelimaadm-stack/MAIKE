@@ -27,13 +27,14 @@ import { MODULO_MAQUINAS } from './modulos/maquinas.js';
 import { MODULO_MANUTENCAO } from './modulos/manutencao.js';
 import { MODULO_BEBEDOUROS } from './modulos/bebedouros.js';
 import { MODULO_STUDIO } from './modulos/studio.js';
-import { studioLigado } from '../plataforma/porta/studioLigado.js';
+import { studioLigado, studioLigadoPara } from '../plataforma/porta/studioLigado.js';
 
 /** Ações que uma exigência pode citar: as comuns e as extras das telas já declaradas. */
 export const ACOES_CONHECIDAS = Object.freeze([...new Set([
   ...ACOES, ...ACOES_ESTOQUE_EXTRAS, ...ACOES_ABASTECIMENTO_EXTRAS, ...ACOES_LANCAMENTOS_FINANCEIROS, ...ACOES_STUDIO_EXTRAS,
 ])]);
 
+const TELA_STUDIO = 'MAK_STUDIO';
 const REFERENCIAS = Object.freeze({ guardas: GUARDAS, telas: TELAS, acoes: ACOES_CONHECIDAS, mapa: ACOES_GRAVADORAS_MAPA });
 
 const congelar = (v) => {
@@ -101,11 +102,13 @@ export const operacaoGrava = (op) => TIPOS_QUE_GRAVAM.includes(op?.tipo);
 /**
  * A pessoa pode fazer esta operação? Pura: a mesma regra das guardas (`telaPermite`), basta UMA alternativa.
  * Fail-closed: autorização ausente, conta inativa ou operação desconhecida → não.
+ * D-PROD-745: o que é do MAK Studio só existe para quem o servidor ligou, como no menu e nas rotas.
  * @param {any} autorizacao  resultado de `carregarAutorizacao`
  * @param {any} operacao
  */
 export const operacaoPermitida = (autorizacao, operacao) =>
   Boolean(operacao?.permissao?.exige?.length) &&
+  (!operacao.permissao.exige.some(([tela]) => tela === TELA_STUDIO) || studioLigadoPara(autorizacao?.usuarioId)) &&
   operacao.permissao.exige.some(([tela, acao]) => (tela === TELA_MAPA
     ? mapaPermite(autorizacao, acao)
     : tela === TELA_ADMIN

@@ -89,7 +89,9 @@ const contextoDe = (empresa, extra = {}) => ({
 
 describe('conhecimento do produto — recorte por direitos (D-PROD-604)', () => {
   test('administrador vê tudo; quem só usa o chat não vê operação nenhuma; quem só vê o Estoque não vê gravação', () => {
-    assert.equal(conhecimentoPermitido(ADMIN).length, CONHECIMENTO_PRODUTO.entradas.length);
+    // D-PROD-745: a tela do MAK Studio só entra para quem o servidor ligou.
+    const fora = CONHECIMENTO_PRODUTO.entradas.filter((e) => !conhecimentoPermitido(ADMIN).some((v) => v.id === e.id)).map((e) => e.id);
+    assert.deepEqual(fora, ['tela:mak-studio']);
     const soChat = conhecimentoPermitido(SO_CHAT);
     assert.deepEqual(soChat.map((e) => e.id), ['tela:mak-ia-chat']);
     const ver = conhecimentoPermitido(SO_ESTOQUE_VER);

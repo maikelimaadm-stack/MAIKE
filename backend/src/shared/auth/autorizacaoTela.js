@@ -225,13 +225,14 @@ const lista = (v) => (Array.isArray(v) ? v : []);
  * Quem pede e o que tem, relido do banco (nunca do token, corpo ou navegador).
  * @param {{auth: import('./authContext.js').AuthContext}} contexto
  * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
- * @returns {Promise<{ ativo: boolean, adminReal: boolean, registro: any|null }>}
+ * @returns {Promise<{ usuarioId?: string, ativo: boolean, adminReal: boolean, registro: any|null }>}
  */
 export const carregarAutorizacao = async (contexto, tx) => {
   const auth = exigirAuthContext(contexto?.auth);
   const ator = await atorDoTenant(contexto, tx);
   if (!ator?.ativo) return { ativo: false, adminReal: false, registro: null };
-  if (ehAdminTenantAtivo(ator)) return { ativo: true, adminReal: true, registro: null };
+  const usuarioId = auth.usuarioId;
+  if (ehAdminTenantAtivo(ator)) return { usuarioId, ativo: true, adminReal: true, registro: null };
   const cliente = tx ?? getPrismaClient();
   const exata = await cliente.permissao.findUnique({
     where: { cliente_id_user_email: { cliente_id: auth.clienteId, user_email: auth.login } },
@@ -243,7 +244,7 @@ export const carregarAutorizacao = async (contexto, tx) => {
       where: { cliente_id: auth.clienteId, user_email: { equals: String(auth.login ?? '').trim(), mode: 'insensitive' } },
       orderBy: { id: 'asc' },
     }));
-  return { ativo: true, adminReal: false, registro };
+  return { usuarioId, ativo: true, adminReal: false, registro };
 };
 
 /** Avaliação pura (testável sem banco). */
