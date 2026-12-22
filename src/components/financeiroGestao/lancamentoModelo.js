@@ -648,7 +648,10 @@ export const comLotesNaLinha = (doc, lotesPorItem) => {
     ...doc,
     itens: doc.itens.map((/** @type {any} */ i, /** @type {number} */ k) => {
       const l = compra.find((x) => x.item_ordem === k + 1);
-      return l ? { ...i, lote_fabricante: l.lote_fabricante, ...(l.data_validade ? { data_validade: l.data_validade } : {}) } : i;
+      if (!l) return i;
+      // A validade apagada no diálogo sai também da linha: a de antes não pode ficar.
+      const { data_validade: _antes, ...linha } = i;
+      return { ...linha, lote_fabricante: l.lote_fabricante, ...(l.data_validade ? { data_validade: l.data_validade } : {}) };
     }),
   };
 };

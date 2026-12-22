@@ -11,6 +11,7 @@ import { Toaster } from 'sonner';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarEstadoLancamentos, PERFIL_BR, rotearLancamentos, semearDocumento } from './fixtures/lancamentosFakeCore.js';
 import { contaVazia, errosForaDoCartao, prepararConta } from '@/components/estoque/contaDoEstoque';
+import { comLotesNaLinha } from '@/components/financeiroGestao/lancamentoModelo';
 import { conferirDocumento, documentoDoBloqueio, mensagensDosAvisos, textoDoLancamentoLigado } from '@/lib/vinculoEstoqueRegras';
 import { comAjuste, comProduto, comValor, formularioVazioEntrada, linhaVaziaEntrada } from '@/lib/estoqueEntradasRegras';
 import { formularioVazioSaida, linhaVaziaSaida } from '@/lib/estoqueSaidasRegras';
@@ -105,6 +106,11 @@ describe('a conta gerada pelo Estoque é o documento da Central', () => {
 });
 
 describe('regras da ligação', () => {
+  it('a correção leva o lote do diálogo para a linha; a validade apagada sai dela', () => {
+    const doc = { direcao: 'PAGAR', itens: [{ produto_id: 'p1', lote_fabricante: 'A', data_validade: '2027-01-01' }, { produto_id: 'p2', data_validade: '2027-02-02' }] };
+    expect(comLotesNaLinha(doc, [{ item_ordem: 1, lote_fabricante: 'B' }]).itens).toEqual([{ produto_id: 'p1', lote_fabricante: 'B' }, doc.itens[1]]);
+    expect(comLotesNaLinha(doc, [{ item_ordem: 1, lote_fabricante: 'B', data_validade: '2028-03-03' }]).itens[0]).toEqual({ produto_id: 'p1', lote_fabricante: 'B', data_validade: '2028-03-03' });
+  });
   const registro = { direcao: 'PAGAR', parceiro_id: 'f1', itens: [{ tipo_item: 'MERCADORIA', produto_id: 'p1', produto_nome: 'Ureia', quantidade_estoque: '10.0000', produto_unidade_estoque: 'KG' }] };
   const documento = (extra) => ({ id: 'e1', numero: 7, fornecedor_id: 'f1', itens: [{ produto_id: 'p1', produto_nome: 'Ureia', quantidade_estoque: '10', unidade_estoque: 'KG' }], ...extra });
   it('confere antes de enviar: fornecedor e produto barram, quantidade só avisa', () => {
