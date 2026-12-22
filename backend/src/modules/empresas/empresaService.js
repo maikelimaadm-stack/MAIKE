@@ -348,11 +348,13 @@ export const configurarVisualizacaoRebanho = async (contexto, id, entrada) => {
  * metade). Só uns poucos têm FK para Empresa; os demais guardam `empresa_id`
  * solto e ficariam ÓRFÃOS — fora de toda tela, sem como reatribuir.
  * `RebanhoLedgerAtivacao` fica de fora: a empresa nasce ativada e a ativação
- * vazia sai junto (PR174-R5).
+ * vazia sai junto (PR174-R5). `AuditLog` também (D-PROD-703): a trilha não é dado
+ * da empresa, e a própria criação dela já deixa uma linha; a exclusão a mantém.
  */
+const FORA_DOS_VINCULOS = Object.freeze(['Empresa', 'RebanhoLedgerAtivacao', 'AuditLog']);
 const MODELOS_DA_EMPRESA = Object.freeze(
   Prisma.dmmf.datamodel.models
-    .filter((m) => m.name !== 'Empresa' && m.name !== 'RebanhoLedgerAtivacao')
+    .filter((m) => !FORA_DOS_VINCULOS.includes(m.name))
     .filter((m) => ['cliente_id', 'empresa_id'].every((c) => m.fields.some((f) => f.name === c && f.kind === 'scalar')))
     .map((m) => m.name)
     .sort()

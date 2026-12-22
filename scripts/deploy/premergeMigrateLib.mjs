@@ -408,6 +408,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // da Central: 2 colunas anuláveis sem DEFAULT em "OperacaoFinanceiraItem". Nenhuma tabela nova, índice, UNIQUE,
   // CHECK, FK, DROP, RENAME, ALTER COLUMN ou DML.
   '20270106100000_financeiro_item_lote': '4b00f6d8e9b2435954f17c0e33a58abaf419eb04dc8f31709fe59b675563666b',
+  // D-PROD-703: CONTRACT aditiva (aplicar só pela permissão do proprietário) — a trilha de auditoria só cresce (o papel do
+  // servidor perde UPDATE, DELETE e TRUNCATE em 4 tabelas de registro), 4 colunas anuláveis em "AuditLog", 2 em
+  // "PlanoManutencaoBem" e 5 índices não únicos, tenant primeiro (R10). Nada é apagado nem reescrito; nenhum DML.
+  '20270107110000_rastreabilidade_e_indices': 'bdd48cb01d1a965bb9790d099c55a2b666100bd983fe56765f9296b348c99f21',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -537,8 +541,10 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * D-PROD-552 (formato de sempre, sem DROP TABLE e sem resto: o custo do estoque com 8 casas) e D-PROD-560 (formato de
  * sempre, aditivo: o lançamento sem áreas e a máquina sem horas; no resto, só o índice) e D-PROD-574 (formato de sempre,
  * sem DROP TABLE e sem resto: os 2 DROP INDEX do par da entrada e da saída) e D-PROD-608 (formato de sempre, aditivo: as
- * 7 colunas, as 3 FKs e o CHECK das máquinas do serviço em tabela antiga; no resto, as 4 tabelas novas e os índices).
- * São vinte e nove.
+ * 7 colunas, as 3 FKs e o CHECK das máquinas do serviço em tabela antiga; no resto, as 4 tabelas novas e os índices) e
+ * D-PROD-703 (formato de sempre, aditivo: o bloco pinado tira do papel do servidor UPDATE, DELETE e TRUNCATE nas 4 tabelas de
+ * registro; sem `alter_antigas`; no resto, 5 índices não únicos e 6 colunas anuláveis).
+ * São trinta.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1314,6 +1320,18 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_cliente_id_servico_tipo_id_fkey" FOREIGN KEY ("cliente_id", "servico_tipo_id") REFERENCES "TipoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_area_feita_check" CHECK ("area_feita" IS NULL OR "area_feita" >= 0)',
     ]),
+  }),
+  // D-PROD-703: a trilha de auditoria só cresce. É ADITIVA para os dados: nenhuma linha muda, nenhuma coluna, tabela,
+  // índice ou constraint sai, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa REVOKE e GRANT (e continua
+  // recusando): aqui eles só existem dentro do bloco DO pinado, que é a 1ª instrução. O bloco só age se o papel
+  // `maike_vercel` existir e não for o dono da tabela, e só cita as 4 tabelas de registro. Sem DROP e sem
+  // `alter_antigas`: o resto (5 CREATE INDEX não únicos e 6 ADD COLUMN anuláveis, sem DEFAULT) passa pela allowlist EXPAND.
+  '20270107110000_rastreabilidade_e_indices': Object.freeze({
+    decisao: 'D-PROD-703',
+    guarda_sha256: 'e81a29868132879ccbc39ba9ea5b3d4b43243ad74b0279198ba0ba220e102d82',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['AuditLog', 'EventoSegurancaAdminMaike', 'AuditoriaCatalogoGlobal']),
+    alter_antigas: Object.freeze([]),
   }),
 });
 

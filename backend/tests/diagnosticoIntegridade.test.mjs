@@ -18,7 +18,8 @@ import { getPrismaClient } from '../src/database/prismaClient.js';
 import { CATALOGO, GRAVIDADES, MODULOS, listarRegras } from '../src/modules/diagnosticoIntegridade/catalogoRegras.js';
 import { emLeituraDoDiagnostico, executarDiagnostico } from '../src/modules/diagnosticoIntegridade/diagnosticoIntegridadeService.js';
 import {
-  LIGACOES_DE_OUTRA_REGRA, LIGACOES_SO_PELO_CLIENTE, REFERENCIAS_EM_TEXTO, REFERENCIAS_HISTORICAS, TABELAS_SEM_FK_DE_FAZENDA,
+  LIGACOES_DE_OUTRA_REGRA, LIGACOES_SO_PELO_CLIENTE, REFERENCIAS_EM_TEXTO, REFERENCIAS_HISTORICAS, TABELAS_COM_FAZENDA_DE_RETRATO,
+  TABELAS_SEM_FK_DE_FAZENDA,
 } from '../src/modules/diagnosticoIntegridade/regras/transversal.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -111,7 +112,7 @@ describe('R — regras em SQL', () => {
        WHERE c.relkind = 'r' AND EXISTS (SELECT 1 FROM pg_attribute b WHERE b.attrelid = c.oid AND b.attname = 'cliente_id')
          AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'f' AND a.attnum = ANY(k.conkey)
            AND NOT EXISTS (SELECT 1 FROM unnest(k.conkey) x(n) JOIN pg_attribute o ON o.attrelid = c.oid AND o.attnum = x.n WHERE NOT o.attnotnull))`;
-    assert.deepEqual(semFk.map((x) => x.t).sort(), [...TABELAS_SEM_FK_DE_FAZENDA].sort(), 'TABELAS_SEM_FK_DE_FAZENDA (TRV-001)');
+    assert.deepEqual(semFk.map((x) => x.t).sort(), [...TABELAS_SEM_FK_DE_FAZENDA, ...TABELAS_COM_FAZENDA_DE_RETRATO].sort(), 'TABELAS_SEM_FK_DE_FAZENDA (TRV-001)');
 
     const soCliente = await prisma().$queryRaw`SELECT c.relname::text AS t, r.relname::text AS alvo,
           (SELECT string_agg(a.attname, '+') FROM unnest(k.conkey) x(n) JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = x.n WHERE a.attname <> 'cliente_id') AS coluna

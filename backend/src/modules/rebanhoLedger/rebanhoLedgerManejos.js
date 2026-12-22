@@ -21,6 +21,7 @@
 
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { anotarFazendaConferida } from '../../shared/request/fazendaDaRequisicao.js';
 import { ativacaoTravadaDaEmpresa } from './rebanhoLedgerNucleo.js';
 import { baixaPastoCategoria, rebanhoPastoCategoria } from './rebanhoLedgerPastoCategoria.js';
 
@@ -31,7 +32,10 @@ import { baixaPastoCategoria, rebanhoPastoCategoria } from './rebanhoLedgerPasto
  */
 export const exigirEmpresaNoLedger = async (tx, clienteId, empresaId) => {
   const ativacao = await ativacaoTravadaDaEmpresa(tx, clienteId, empresaId);
-  if (ativacao) return ativacao;
+  if (ativacao) {
+    anotarFazendaConferida(empresaId); // D-PROD-703
+    return ativacao;
+  }
   throw new AppError('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa (nada foi gravado)', {
     details: { empresa_id: empresaId },
   });

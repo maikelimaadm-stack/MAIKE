@@ -75,9 +75,9 @@ const linhasDa = (tx, clienteId, opId) =>
  * @typedef {{ clienteId: string, usuarioId: string, requestId?: string }} QuemFaz
  */
 
-/** @param {QuemFaz} quem @param {string} opId @param {string} acao @param {any} dados @param {any} [tx] */
+/** `operacaoId` é o mesmo `operation_id` do lançamento: a trilha liga o cartão ao que ele gravou. @param {QuemFaz} quem @param {string} opId @param {string} acao @param {any} dados @param {any} [tx] */
 const gravar = (quem, opId, acao, dados, tx) =>
-  gravarNaTrilha({ ...quem, requestId: String(quem.requestId ?? 'assistente').slice(0, 64) }, { entidade: ENTIDADE_CARTAO, id: opId, acao, dados }, tx);
+  gravarNaTrilha({ ...quem, requestId: String(quem.requestId ?? 'assistente').slice(0, 64), operacaoId: opId }, { entidade: ENTIDADE_CARTAO, id: opId, acao, dados }, tx);
 
 /**
  * A pessoa tocou em Confirmar: reserva o cartão para esta gravação, ou diz por que não.

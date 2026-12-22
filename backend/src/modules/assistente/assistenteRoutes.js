@@ -10,6 +10,8 @@
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
+import { ORIGENS, comOrigem } from '../../shared/request/origemDaRequisicao.js';
+import { CABECALHO_APARELHO } from '../../shared/request/requestContext.js';
 import { perguntar } from './assistenteService.js';
 import { CONTEXTO_SCHEMA } from '../../conhecimentoProduto/contextoDaTela.js';
 import { confirmarLancamento, lerVale, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
@@ -90,7 +92,9 @@ const escreverRotaDe = (request) => async (metodo, url, corpo, opcoes = {}) => {
   if (!METODOS_DE_LANCAMENTO.includes(metodo)) throw new AppError('REQUEST_VALIDATION_FAILED', 'método de lançamento não permitido');
   const headers = cabecalhosDe(request);
   if (opcoes.ensaio) headers[CABECALHO_ENSAIO] = segredoDoEnsaio();
-  const r = await request.server.inject({ method: metodo, url, payload: corpo, headers });
+  // D-PROD-703: a trilha do lançamento diz que foi pelo MAK IA, e de qual aparelho.
+  if (request.contexto.aparelhoId) headers[CABECALHO_APARELHO] = request.contexto.aparelhoId;
+  const r = await comOrigem(ORIGENS.IA, () => request.server.inject({ method: metodo, url, payload: corpo, headers }));
   return { statusCode: r.statusCode, body: r.body };
 };
 

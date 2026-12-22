@@ -2,7 +2,7 @@
 
 **Tarefa:** Engenharia, PR 3 (rastreabilidade) · **Branch:** `claude/engenharia-03-rastreabilidade` · **PR:** (a preencher)
 
-Esta parte não tem migração, tela nova nem CSS. Nenhuma linha antiga da trilha foi apagada ou reescrita, e não há prazo de guarda. As colunas novas da `AuditLog` (fazenda, origem, operação, aparelho) e a trilha só de acréscimo são outra parte da mesma decisão.
+Sem tela nova nem CSS. Nenhuma linha antiga da trilha foi apagada ou reescrita, e não há prazo de guarda. As colunas novas da `AuditLog` (fazenda, origem, operação, aparelho), a trilha só de acréscimo, a base do plano de manutenção e os índices entram pela migração `20270107110000_rastreabilidade_e_indices`, descrita no [runbook](./MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md).
 
 ## O que passou a ser registrado
 
@@ -81,14 +81,13 @@ O primeiro manejo do grupo segue com 1.627. A criação também encolhe quando h
 
 ## O que ficou de fora
 
-- Colunas novas da `AuditLog` e trilha só de acréscimo: na parte com migração.
 - Tela da linha do tempo: a rota existe, nenhuma tela a usa ainda.
 - Prazo de guarda e limpeza de linhas antigas: não decidido.
 - Criação de cliente pela administração e execução das automações: seguem como estavam.
 
 ## Testes
 
-Novos: `trilhaFiltroD703`, `trilhaSessaoD703`, `trilhaEdicaoD703` e `linhaDoTempoD703`, mais um caso em `assistenteCartoesP5`. Contra a `main`, falham; aqui, passam.
+Novos: `trilhaFiltroD703`, `trilhaSessaoD703`, `trilhaEdicaoD703`, `linhaDoTempoD703`, `rastreabilidadeTrilha` e `rastreabilidadeIndicesMigration`, mais um caso em `assistenteCartoesP5`. Contra a `main`, falham; aqui, passam.
 
 Testes antigos que mudaram, porque fixavam o que a decisão troca:
 
