@@ -12,7 +12,7 @@ import { t } from "@/lib/i18n";
 export default function Ligacoes({ def, modulos, guardando, mudar, aoLigar }) {
   const ligacoes = ligacoesDe(def);
   return (
-    <Cartao titulo={t("studio.ligacoes", "Ligado a outros cadastros e módulos")} testId="studio-ligacoes" acao={<Botao comMais rotulo={t("studio.novaLigacao", "Nova ligação")} onClick={aoLigar} disabled={guardando} testId="studio-nova-ligacao" />}>
+    <Cartao titulo={t("studio.ligacoes", "Ligações")} testId="studio-ligacoes" acao={<Botao comMais rotulo={t("studio.novaLigacao", "Nova ligação")} onClick={aoLigar} disabled={guardando} testId="studio-nova-ligacao" />}>
       {ligacoes.length ? (
         <Linhas>
           {ligacoes.map((c) => {
