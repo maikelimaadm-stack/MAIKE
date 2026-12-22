@@ -65,14 +65,20 @@ export const PRODUTOS = [
   produto('p-vacina', 5, 'Vacina antiga', 'Medicamento', 'Medicamentos', 'Genérico', 'UN', 0, 0, { ativo: false }),
 ];
 
+// O mapa só mostra a tarefa aberta que tem lugar.
+const LUGAR_DA_TAREFA = { t1: [0.001, -0.0012], t2: [-0.003, -0.003], t3: [0.001, 0.0018] };
 const tarefa = (id, titulo, status, data, hora, prioridade) => ({
   ...comum, id, titulo, status, data_prevista: data, hora_prevista: hora, prioridade, area_id: 'a1', area_nome: 'PASTO SEDE', responsavel_nome: 'DONO', versao: 1,
+  coordenadas: { lat: base.lat + LUGAR_DA_TAREFA[id][0], lng: base.lng + LUGAR_DA_TAREFA[id][1] },
 });
 export const TAREFAS = [
   tarefa('t1', 'Repor sal no cocho da sede', 'Pendente', HOJE, '08:00', 'Alta'),
   tarefa('t2', 'Arrumar cerca do açude', 'Em Andamento', HOJE, '10:30', 'Média'),
   tarefa('t3', 'Limpar bebedouro', 'Pendente', '2026-11-12', '07:00', 'Urgente'),
 ];
+
+// D-PROD-726: um ponto comum e uma cerca, para o detalhe do ponto e o filtro de setor.
+export const PONTOS = [{ ...comum, id: 'pt1', numero_ponto: '1', nome: 'PORTEIRA GRANDE', sigla: 'PG', tipo: 'Porteira', cor: '#0066ff', coordenadas: { lat: base.lat + 0.0014, lng: base.lng - 0.0033 }, observacoes: 'Fica trancada à noite.' }];
 
 const item = (produto_id, nome, unidade, saldo, valor) => ({ produto_id, nome, unidade, saldo, valor });
 const RELATORIO_DO_ESTOQUE = {
@@ -103,6 +109,7 @@ const LEITURAS = {
       ? { totais: String(q.get('datas')).split(',').map((data) => ({ data, total: SALDOS_DO_REBANHO[data] ?? 81 })) }
       : { total: SALDOS_DO_REBANHO[q.get('data') ?? HOJE] ?? 81 },
   '/areas-pastagem': () => AREAS,
+  '/pontos-referencia': () => PONTOS,
   '/lotes': () => LOTES,
   '/produtos': () => PRODUTOS,
   '/produtos/page': () => pagina(PRODUTOS),

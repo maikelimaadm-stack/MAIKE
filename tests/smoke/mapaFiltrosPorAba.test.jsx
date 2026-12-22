@@ -3,7 +3,7 @@
  * cada aba com as suas coisas; o Setor é o filtro geral e aparece em todas.
  *
  * ABA-01 `painelDoFoco`: camadas e grupos de filtro de cada aba (o mesmo objeto a cada chamada)
- * ABA-02 `filtrarTarefasDoMapa`: situação, prioridade, responsável (e "sem responsável") e "só atrasadas"
+ * ABA-02 `filtrarTarefasDoMapa`: situação, prioridade, responsável (e "sem responsável") e prazo
  * ABA-03 `responsaveisDasTarefas`: em ordem, sem repetir, "Sem responsável" no fim
  * ABA-04 preferências: os filtros de tarefa são salvos e voltam (lista ou texto antigo)
  * ABA-05 painel na aba Tarefas: só os filtros de tarefa (com o setor); o "limpar" não mexe nos filtros de lote
@@ -129,17 +129,17 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
   it('ABA-05 aba Tarefas: só os filtros de tarefa; o "limpar" não mexe no filtro de lote', () => {
     const setStatus = vi.fn();
     const { setters, acao } = montarPainel({ foco: 'tarefas', filtroTarefaStatus: ['Pendente'], setFiltroTarefaStatus: setStatus, responsaveisTarefa: [{ valor: 'JOÃO', rotulo: 'JOÃO' }] });
-    expect(screen.getByText('Filtros de Tarefas')).toBeTruthy();
+    expect(screen.getByText('Filtros de tarefas')).toBeTruthy();
     for (const campo of ['Setor', 'Situação', 'Prioridade', 'Responsável', 'Prazo']) expect(screen.getByRole('combobox', { name: campo }), campo).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Tipo de Cultura' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Uso da área' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Categoria' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Lotes' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Cochos' })).toBeNull();
-    // D-PROD-642: o Setor é o filtro geral, no grupo "Filtros de Áreas", não mais dentro de "Filtros de Tarefas"
+    // D-PROD-642: o Setor é o filtro geral, no grupo "Filtros de áreas", não mais dentro de "Filtros de tarefas"
     const grupoTarefas = document.querySelector('[data-mk-filtros-tarefas]');
     expect(within(grupoTarefas).queryByRole('combobox', { name: 'Setor' })).toBeNull();
     expect(within(grupoTarefas).getByRole('combobox', { name: 'Situação' })).toBeTruthy();
-    expect(screen.getByText('Filtros de Áreas')).toBeTruthy();
+    expect(screen.getByText('Filtros de áreas')).toBeTruthy();
 
     // O filtro de lote ligado (BOI) não conta aqui; o de tarefa conta e o "limpar" só limpa os da aba.
     render(acao());
@@ -154,15 +154,15 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
 
   it('ABA-05b aba Pontos: Setor e tipo de ponto; só o filtro de lote ligado não acende o "limpar"', () => {
     const { acao } = montarPainel({ foco: 'pontos', tiposPonto: [{ value: 'Cocho', label: 'Cocho' }, { value: 'Depósito', label: 'Depósito' }, { value: 'Bebedouro', label: 'Bebedouro' }] });
-    expect(screen.queryByText('Filtros de Categorias de Manejo')).toBeNull();
-    expect(screen.queryByText('Filtros de Tarefas')).toBeNull();
+    expect(screen.queryByText('Filtros de lotes')).toBeNull();
+    expect(screen.queryByText('Filtros de tarefas')).toBeNull();
     expect(screen.getByRole('switch', { name: 'Cochos' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Depósitos' })).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Lotes' })).toBeNull();
-    expect(screen.getByText('Filtros de Áreas')).toBeTruthy();
+    expect(screen.getByText('Filtros de áreas')).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Setor' })).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Tipo de Cultura' })).toBeNull();
-    expect(screen.getByText('Filtros de Pontos')).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Uso da área' })).toBeNull();
+    expect(screen.getByText('Filtros de pontos')).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Tipo de ponto' })).toBeTruthy();
     render(acao());
     expect(screen.getByRole('button', { name: 'Limpar filtros' }).hasAttribute('disabled')).toBe(true);
@@ -184,9 +184,9 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
   it('ABA-05d aba Áreas: setor, uso da área, pastagem e ocupação; o "limpar" limpa os quatro', () => {
     const setOcupacao = vi.fn();
     const { setters, acao } = montarPainel({ foco: 'areas', filtroOcupacao: ['livre'], setFiltroOcupacao: setOcupacao });
-    for (const campo of ['Setor', 'Tipo de Cultura', 'Tipo de Pastagem', 'Ocupação']) expect(screen.getByRole('combobox', { name: campo }), campo).toBeTruthy();
-    expect(screen.queryByText('Filtros de Categorias de Manejo')).toBeNull();
-    expect(screen.queryByText('Filtros de Pontos')).toBeNull();
+    for (const campo of ['Setor', 'Uso da área', 'Tipo de pastagem', 'Ocupação']) expect(screen.getByRole('combobox', { name: campo }), campo).toBeTruthy();
+    expect(screen.queryByText('Filtros de lotes')).toBeNull();
+    expect(screen.queryByText('Filtros de pontos')).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Cochos' })).toBeNull();
     render(acao());
     const limpar = screen.getByRole('button', { name: 'Limpar filtros' });
@@ -202,10 +202,10 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
   it('ABA-05e aba Lotes: o Setor fica, cultura e pastagem saem; o Setor aparece em todas as abas', () => {
     const { setters, acao } = montarPainel({ foco: 'lotes', filtroSetor: ['s1'] });
     expect(screen.getByRole('combobox', { name: 'Setor' })).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Tipo de Cultura' })).toBeNull();
-    expect(screen.queryByRole('combobox', { name: 'Tipo de Pastagem' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Uso da área' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Tipo de pastagem' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Ocupação' })).toBeNull();
-    expect(screen.getByText('Filtros de Categorias de Manejo')).toBeTruthy();
+    expect(screen.getByText('Filtros de lotes')).toBeTruthy();
     render(acao());
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
     expect(setters.setFiltroSetor).toHaveBeenCalledWith('todos');
@@ -223,9 +223,9 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
 
   it('ABA-06 sem aba: tudo, como antes', () => {
     montarPainel({});
-    expect(screen.getByText('Filtros de Áreas')).toBeTruthy();
-    expect(screen.getByText('Filtros de Categorias de Manejo')).toBeTruthy();
-    expect(screen.queryByText('Filtros de Tarefas')).toBeNull();
+    expect(screen.getByText('Filtros de áreas')).toBeTruthy();
+    expect(screen.getByText('Filtros de lotes')).toBeTruthy();
+    expect(screen.queryByText('Filtros de tarefas')).toBeNull();
     expect(screen.getByRole('switch', { name: 'Tarefas' })).toBeTruthy();
   });
 

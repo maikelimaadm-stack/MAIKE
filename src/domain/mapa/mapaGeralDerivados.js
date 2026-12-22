@@ -10,6 +10,7 @@ import { normalizarPrioridadeTarefa } from '@/lib/tarefas/prioridade';
 import { somarUa } from '@/domain/pastagem/unidadeAnimal';
 import { t } from '@/lib/i18n';
 import { mostrarGravado } from '@/lib/i18n/gravados';
+import { areaDaPosicao, linhasNasAreas } from './setorPorPosicao';
 
 const TRANSFERENCIA = 'Transferência de Área';
 const DIA_MS = 86400000;
@@ -94,19 +95,30 @@ export const filtrarPontosSuplementacaoPorArea = (pontos, { filtroSetor, filtroA
  * D-PROD-642 — pontos de referência (e bebedouros) depois dos filtros de área: a mesma regra dos cochos. Ponto ligado
  * a pastos aparece se algum deles aparece; sem pasto ligado, com filtro de setor vale o setor do ponto (sem setor,
  * some); sem filtro de área, todos.
+ * D-PROD-726: o cadastro do ponto comum não guarda setor; sem ele, vale o setor da área onde o ponto está (`areas`).
  *
  * @param {any[]} pontos
- * @param {{ filtroSetor: any, filtroAreaAtivo: boolean, areaIdsFiltrados: Set<string> }} contexto
+ * @param {{ filtroSetor: any, filtroAreaAtivo: boolean, areaIdsFiltrados: Set<string>, areas?: any[] }} contexto
  */
-export const filtrarPontosReferenciaPorArea = (pontos, { filtroSetor, filtroAreaAtivo, areaIdsFiltrados }) => {
+export const filtrarPontosReferenciaPorArea = (pontos, { filtroSetor, filtroAreaAtivo, areaIdsFiltrados, areas = [] }) => {
   if (!filtroAreaAtivo) return pontos;
   const setorAtivo = !filtroSemRestricao(filtroSetor);
   return pontos.filter((ponto) => {
     const ids = areasDoPonto(ponto);
     if (ids.length) return ids.some((id) => areaIdsFiltrados.has(id));
-    return setorAtivo ? filtroInclui(filtroSetor, ponto?.setor_id) : true;
+    return setorAtivo ? filtroInclui(filtroSetor, ponto?.setor_id || areaDaPosicao(ponto?.coordenadas, areas)?.setor_id) : true;
   });
 };
+
+/**
+ * D-PROD-726 — linhas (cercas, rios, estradas) depois do filtro de setor: ficam as que passam por alguma área do setor
+ * ou encostam nela. Os outros filtros de área não escondem linha.
+ *
+ * @param {any[]} linhas
+ * @param {{ filtroSetor: any, areas: any[] }} contexto
+ */
+export const filtrarLinhasPorSetor = (linhas, { filtroSetor, areas }) =>
+  filtroSemRestricao(filtroSetor) ? linhas : linhasNasAreas(linhas, areas.filter((a) => filtroInclui(filtroSetor, a?.setor_id)));
 
 /** D-PROD-642 — tipo do ponto para o filtro da aba Pontos: "Cocho", "Depósito" ou o tipo do ponto de referência. */
 export const TIPO_PONTO_COCHO = 'Cocho';
@@ -124,7 +136,7 @@ export const tipoDoPontoNoFiltro = (ponto, origem) => {
 };
 
 /** O tipo do ponto como aparece no filtro; tipo sem tradução fica como foi gravado. @param {string} tipo */
-const rotuloDoTipoDePonto = (tipo) => {
+export const rotuloDoTipoDePonto = (tipo) => {
   if (tipo === TIPO_PONTO_COCHO) return t("livestock.cocho", "Cocho");
   if (tipo === TIPO_PONTO_DEPOSITO) return t("inventory.deposito", "Depósito");
   if (tipo === 'Bebedouro') return t("maps.bebedouro", "Bebedouro");
@@ -171,24 +183,37 @@ export const filtrarTarefasPorArea = (tarefas, { filtroSetor, filtroTipoCultura,
  * D-PROD-326 — filtros da aba Tarefas: situação (Pendente / Em Andamento), prioridade, responsável e prazo
  * ("atrasadas" = o dia do prazo já passou; vencer hoje ainda não é atraso). Sem restrição, nada sai.
  * D-PROD-536: o responsável vale para QUALQUER um dos responsáveis da tarefa (até 10), pelo id do usuário.
+ * D-PROD-726: "Minhas tarefas" é uma opção do responsável (a conta de quem usa, `usuarioId`) e "Vencem hoje", do prazo.
  *
  * @param {any[]} tarefas
- * @param {{ filtroTarefaStatus?: any, filtroTarefaPrioridade?: any, filtroTarefaResponsavel?: any, filtroTarefaPrazo?: any, hoje?: string | null }} filtros
+ * @param {{ filtroTarefaStatus?: any, filtroTarefaPrioridade?: any, filtroTarefaResponsavel?: any, filtroTarefaPrazo?: any, hoje?: string | null, usuarioId?: string | null }} filtros
  */
-export const filtrarTarefasDoMapa = (tarefas, { filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje = null }) => {
-  const soAtrasadas = filtroInclui(filtroTarefaPrazo, 'atrasadas') && !filtroSemRestricao(filtroTarefaPrazo);
-  if (filtroSemRestricao(filtroTarefaStatus) && filtroSemRestricao(filtroTarefaPrioridade) && filtroSemRestricao(filtroTarefaResponsavel) && !soAtrasadas) return tarefas;
+export const filtrarTarefasDoMapa = (tarefas, { filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje = null, usuarioId = null }) => {
+  if (filtroSemRestricao(filtroTarefaStatus) && filtroSemRestricao(filtroTarefaPrioridade) && filtroSemRestricao(filtroTarefaResponsavel) && filtroSemRestricao(filtroTarefaPrazo)) return tarefas;
+  const soMinhas = !filtroSemRestricao(filtroTarefaResponsavel) && filtroInclui(filtroTarefaResponsavel, MINHAS_TAREFAS);
   return tarefas.filter((t) => {
+    const responsaveis = valoresDeResponsavelDaTarefa(t);
     if (!filtroInclui(filtroTarefaStatus, String(t?.status || 'Pendente'))) return false;
     if (!filtroInclui(filtroTarefaPrioridade, normalizarPrioridadeTarefa(t?.prioridade || 'Média'))) return false;
-    if (!filtroSemRestricao(filtroTarefaResponsavel) && !valoresDeResponsavelDaTarefa(t).some((v) => filtroInclui(filtroTarefaResponsavel, v))) return false;
-    if (soAtrasadas) {
-      const prazo = String(t?.data_prevista ?? '').slice(0, 10);
-      if (!prazo || !hoje || !(prazo < hoje)) return false;
-    }
-    return true;
+    if (!filtroSemRestricao(filtroTarefaResponsavel) && !(soMinhas && usuarioId && responsaveis.includes(usuarioId)) &&
+      !responsaveis.some((v) => filtroInclui(filtroTarefaResponsavel, v))) return false;
+    return filtroInclui(filtroTarefaPrazo, prazoDaTarefa(t, hoje));
   });
 };
+
+/**
+ * O prazo da tarefa para o filtro e o resumo: 'atrasadas' (o dia já passou), 'hoje' (vence hoje) ou '' (depois ou sem prazo).
+ * @param {any} tarefa @param {string | null | undefined} hoje AAAA-MM-DD, no fuso da fazenda
+ * @returns {'atrasadas' | 'hoje' | ''}
+ */
+export const prazoDaTarefa = (tarefa, hoje) => {
+  const prazo = String(tarefa?.data_prevista ?? '').slice(0, 10);
+  if (!prazo || !hoje || prazo > hoje) return '';
+  return prazo === hoje ? 'hoje' : 'atrasadas';
+};
+
+/** Valor do filtro de responsável para as tarefas de quem está usando. */
+export const MINHAS_TAREFAS = '__minhas__';
 
 /** Valor do filtro de responsável para a tarefa sem responsável. */
 export const SEM_RESPONSAVEL = '__sem_responsavel__';

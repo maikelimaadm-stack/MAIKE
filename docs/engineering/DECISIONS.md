@@ -16542,4 +16542,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sistemaIntegradoD680` (novo, 23).
 
+## D-PROD-726 — Sobras do Mapa Geral: ponto comum, minhas tarefas, vencem hoje, setor nas linhas e nomes
+
+**Data:** 2026-12-22 · **Tipo:** visual e filtro na tela, sem migração · **Base:** D-PROD-326, D-PROD-536, D-PROD-642, D-PROD-646
+
+- **Contexto:** as cinco abas já tinham as próprias camadas, filtros e ações (D-PROD-642, D-PROD-646). Faltava: o toque no ponto que não é bebedouro não fazia nada; a aba Tarefas não separava as da pessoa nem as que vencem no dia; o filtro de setor deixava todas as linhas e escondia todos os pontos comuns; e os nomes mudavam de um painel para outro ("Tipo de Cultura", "Cultura", "Mapa de Áreas").
+- **Decisão:** (1) o ponto comum abre um detalhe só de leitura (`DetalhesPontoComum`), no desenho do bebedouro; editar continua no editor. (2) "Minhas tarefas" é uma opção do filtro Responsável e "Vencem hoje", do Prazo; sem campo novo. O cartão de baixo diz "3 tarefas · 2 hoje · 1 atrasada". (3) O setor da linha e do ponto comum sai da posição no mapa (`setorPorPosicao.js`): a área que contém o ponto, ou as áreas em que a linha entra ou encosta (15 m). A cerca de divisa vale para os dois lados; o que está longe de qualquer área sai com o filtro ligado. (4) Um nome para cada coisa, igual no celular e no computador: Uso da área, Camadas do mapa, Colorir áreas por, Filtros de lotes, Medir distância e área; o "+" diz o que edita em cada aba.
+- **Alternativa recusada:** gravar o setor na linha e no ponto. Pede migração e cadastro refeito, e a posição já responde; se um dia existir, o setor gravado manda (`ponto.setor_id` já é lido antes).
+- **Preservado:** nenhum botão entrou, saiu ou mudou de lugar; as preferências salvas continuam valendo; "Tipo de Cultura" segue no cadastro das áreas, onde é o nome do campo.
+- **R14/R15:** site, Android e iPhone iguais; textos em português, inglês e espanhol. **R16:** nenhuma peça nativa nova; chega ao app no próximo build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
+
 <!-- Próxima decisão: D-PROD-657 -->

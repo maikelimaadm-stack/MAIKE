@@ -229,6 +229,6 @@ describe('D-PROD-646 — painel de filtros da aba Atividades', () => {
       'Situação', 'Última atividade', 'Período', 'Grupo de atividade', 'Tipo de atividade', 'Operador', 'Máquina',
     ]);
     expect(screen.queryByText('Filtros de Atividades')).toBeNull();
-    expect(screen.queryByText('DEMARCAR ÁREAS POR'), 'sem o seletor de cor na aba').toBeNull();
+    expect(screen.queryByText('Colorir áreas por'), 'sem o seletor de cor na aba').toBeNull();
   });
 });

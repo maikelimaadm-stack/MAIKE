@@ -3,6 +3,7 @@
  * e tema (D-PROD-690). São poucas de propósito: quem protege o desenho das peças é `componentes.spec.mjs`, e uma troca
  * de visual não pode obrigar a revisar dezenas de imagens.
  */
+import { PONTOS } from './servidorSintetico.mjs';
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 const TELAS = [
@@ -30,6 +31,43 @@ test('mapa', async ({ page }) => {
   await semRolagemLateral(page);
   // O mapa é desenhado pela placa de vídeo simulada: aceita uma folga pequena nas bordas dos pastos.
   await expect(page).toHaveScreenshot('mapa.png', { maxDiffPixelRatio: 0.01 });
+});
+
+// D-PROD-726: o detalhe do ponto comum. O mapa abre com a porteira no meio: é ali que o toque cai.
+test('mapa: ponto comum', async ({ page }) => {
+  await page.addInitScript((lugar) => localStorage.setItem('mapa_geral_view_emp-1', JSON.stringify({ center: lugar, zoom: 16 })), PONTOS[0].coordenadas);
+  await page.goto('/mapageral');
+  const mapa = page.locator('canvas.maplibregl-canvas');
+  await esperarTela(page, mapa);
+  await expect(page.locator('.mk-mapa-resumo__num').filter({ visible: true }).filter({ hasText: '81' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const janela = page.getByRole('dialog').filter({ hasText: 'PORTEIRA GRANDE' });
+  // A figura do ponto entra no mapa um instante depois dos pastos: antes dela, o toque abre o pasto. Fecha e toca de novo.
+  await expect(async () => {
+    const fechar = page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true });
+    if (await fechar.count()) await fechar.first().click({ timeout: 1500 });
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 1500 });
+    await mapa.click();
+    await expect(janela).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
+  await expect(janela.getByText('PASTO SEDE')).toBeVisible();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mapa-ponto.png', { maxDiffPixelRatio: 0.01 });
+});
+
+// D-PROD-726: a aba Tarefas (3 tarefas, 2 hoje, 1 atrasada) com o painel de filtros aberto.
+test('mapa: filtros das tarefas', async ({ page }) => {
+  await page.goto('/mapageral');
+  await esperarTela(page, page.locator('canvas.maplibregl-canvas'));
+  await page.getByRole('toolbar', { name: 'Mapa' }).getByRole('button', { name: 'Tarefas' }).click();
+  await expect(page.getByRole('button', { name: 'Resumo das tarefas' })).toHaveText(/3\s*tarefas\s*2\s*hoje\s*1\s*atrasada/);
+  await page.getByRole('button', { name: 'Filtros', exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Filtros de tarefas').filter({ visible: true }).first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mapa-filtros-tarefas.png', { maxDiffPixelRatio: 0.01 });
 });
 
 test('formulário de lançamento', async ({ page }) => {
@@ -166,6 +204,10 @@ test('compra confirmada ligada à entrada do estoque', async ({ page }) => {
   await escolher(page, 'confirmacao-documento-estoque', /Entrada nº 7/);
   await expect(page.getByTestId('confirmacao-documento-estoque-aviso')).toBeVisible();
   await expect(page.getByTestId('botao-confirmar-definitivo')).toBeEnabled();
+  // No tablet o formulário aparece atrás da janela, e o toque no Confirmar nem sempre o deixa na mesma altura: vai ao fim.
+  await page.getByTestId('botao-confirmar-lancamento').filter({ visible: true }).first().evaluate((botao) => {
+    for (let el = botao.parentElement; el; el = el.parentElement) if (el.scrollHeight > el.clientHeight) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+  });
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('financeiro-ligar-estoque.png');

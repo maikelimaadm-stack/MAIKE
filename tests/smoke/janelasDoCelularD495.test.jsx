@@ -525,7 +525,7 @@ describe("J6 — filtros do Mapa Geral", () => {
         <Conteudo ativo={false} limpar={limpar} />
       </MapaFiltrosPainel>,
     );
-    const aberta = /** @type {HTMLElement} */ (folha("Filtro"));
+    const aberta = /** @type {HTMLElement} */ (folha("Filtros"));
     expect(aberta.getAttribute("data-detent")).toBe("large");
     expect(aberta.classList.contains("mk-map-filter-folha")).toBe(true);
     expect(aberta.classList.contains("mk-fm-folha")).toBe(true);
@@ -539,7 +539,7 @@ describe("J6 — filtros do Mapa Geral", () => {
         <Conteudo ativo limpar={limpar} />
       </MapaFiltrosPainel>,
     );
-    const botao = within(/** @type {HTMLElement} */ (folha("Filtro"))).getByRole("button", { name: "Limpar filtros" });
+    const botao = within(/** @type {HTMLElement} */ (folha("Filtros"))).getByRole("button", { name: "Limpar filtros" });
     expect(botao.classList.contains("mk-sheet__limpar")).toBe(true);
     expect(botao.textContent).toBe("Limpar");
     await clicar(botao);
@@ -547,7 +547,7 @@ describe("J6 — filtros do Mapa Geral", () => {
     // limpar não fecha: a pessoa vê os filtros voltarem
     expect(aoMudar).not.toHaveBeenCalled();
 
-    await clicar(within(/** @type {HTMLElement} */ (folha("Filtro"))).getByRole("button", { name: "Concluir" }));
+    await clicar(within(/** @type {HTMLElement} */ (folha("Filtros"))).getByRole("button", { name: "Concluir" }));
     expect(aoMudar).toHaveBeenCalledWith(false);
   });
 
@@ -560,7 +560,7 @@ describe("J6 — filtros do Mapa Geral", () => {
     );
     expect(document.querySelector(".mk-map-filter-host--left")).not.toBeNull();
     expect(folhas()).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Fechar filtro" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fechar filtros" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Limpar filtros" }).classList.contains("mk-sheet__limpar")).toBe(false);
   });
 
