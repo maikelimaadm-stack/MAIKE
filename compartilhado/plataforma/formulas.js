@@ -306,8 +306,15 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
         const semVazio = (x) => (x instanceof SemValor ? null : x);
         for (const linha of linhas) {
           if (onde && !onde(linha, estado)) continue;
-          const v1 = valor ? semVazio(valor(linha, estado)) : true;
-          ac.juntar(v1, peso ? semVazio(peso(linha, estado)) : undefined);
+          // Com peso, a linha sem valor ou sem peso fica fora da conta: a moeda e a unidade dela também.
+          const daLinha = peso ? { ...estado, moedas: new Set() } : estado;
+          const v1 = valor ? semVazio(valor(linha, daLinha)) : true;
+          const p1 = peso ? semVazio(peso(linha, daLinha)) : undefined;
+          ac.juntar(v1, p1);
+          if (peso) {
+            if (v1 === null || p1 === null) continue;
+            for (const m of daLinha.moedas) estado.moedas.add(m);
+          }
           // Zero não tem unidade: saldo zerado em litro não atrapalha a soma em quilo.
           if (medidos.length && v1 !== null && !(typeof v1 === 'object' && ehZero(v1))) for (const m of medidos) m.vistas.add(lerDe(linha, m.unidade) ?? '');
         }
