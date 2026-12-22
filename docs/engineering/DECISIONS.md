@@ -16889,6 +16889,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Sem internet:** usa a cópia e a fila que já existem. O que foi lançado aparece como "No aparelho" e sobe sozinho; confirmar, aprovar e cancelar esperam a internet.
 - **Foto e posição:** a foto é reduzida no aparelho e vai com o registro; a posição só é lida quando a pessoa toca.
 - **O que ainda não há, dito na tela:** só o administrador da fazenda usa (a permissão por módulo ainda não está na tela Permissões) e o aplicativo ainda não tem entrada própria.
+- **Tamanho do app:** o menu abre com o sistema, então o motor do Studio só é baixado quando a chave está ligada (sem isso, 32 KB a mais para todos antes da primeira tela). O pacote inicial fica em 370 KB; o limite do total sobe de 2620 para 2700 KB por causa das duas telas novas e dos seus textos em três idiomas, baixados sob demanda.
 - **R14/R15/R16:** iPhone e Android usam a mesma tela, com menu suspenso, folha, teclado e topo do sistema. Vale no aplicativo depois da próxima versão da loja.
 - **Reversão:** tirar a chave do servidor esconde o grupo e a tela; ou reverter o commit. Nenhum registro é apagado.
 - **Testes:** smoke `makStudioUsoD744` (da lista ao envio, com o serviço real) e `makStudioMenuUsoD744`; imagens em `tests/visual/makStudioUso.spec.mjs`.

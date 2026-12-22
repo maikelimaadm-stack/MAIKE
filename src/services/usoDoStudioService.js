@@ -9,9 +9,7 @@ export { usoDoStudio };
 /** @typedef {import('../../compartilhado/makStudio/uso.js').Disponivel} Disponivel */
 /** @typedef {import('../../compartilhado/makStudio/uso.js').Quem} Quem */
 
-export const CHAVE_DO_USO = 'mak-studio-uso';
-/** A chave da consulta dos módulos que a pessoa usa: a mesma no menu e na tela. @param {string|null} empresaId @param {string} [ambiente] */
-export const chaveDosModulos = (empresaId, ambiente = 'real') => [CHAVE_DO_USO, 'disponiveis', empresaId, ambiente];
+export { CHAVE_DO_USO } from '@/domain/makStudio/chaves';
 /** Só os módulos: o aplicativo junta módulos que já estão na lista. @param {{ empresa_id: string, ambiente: 'teste'|'real' }} onde @returns {Promise<Disponivel[]>} */
 export const listarModulosCriados = async (onde) => (await usoDoStudio.disponiveis(onde)).filter((d) => d.tipo === 'modulo');
 

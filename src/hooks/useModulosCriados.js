@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEmpresaSelecionadaId } from '@/hooks/useEmpresaSelecionadaId';
 import { getCachedUser } from '@/services/sessionService';
-import { chaveDosModulos, listarModulosCriados } from '@/services/usoDoStudioService';
+import { chaveDosModulos } from '@/domain/makStudio/chaves';
 
 /**
  * O `user` do AuthContext não traz `mak_studio` depois de recarregar a página: quem traz é o usuário da sessão, que o Layout lê
@@ -16,7 +16,8 @@ export function useModulosCriados({ ambiente = 'real', usuario = getCachedUser()
   const empresaId = useEmpresaSelecionadaId();
   return useQuery({
     queryKey: chaveDosModulos(empresaId, ambiente),
-    queryFn: () => listarModulosCriados({ empresa_id: /** @type {string} */ (empresaId), ambiente }),
+    // O motor do Studio só é baixado por quem o tem ligado: o Layout usa este hook e entra no pacote inicial.
+    queryFn: async () => (await import('@/services/usoDoStudioService')).listarModulosCriados({ empresa_id: /** @type {string} */ (empresaId), ambiente }),
     enabled: usuario?.mak_studio === true && Boolean(empresaId),
     staleTime: 60 * 1000,
   });
