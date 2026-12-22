@@ -34,15 +34,22 @@ const PELO_BANCO = Object.freeze({ igual: 'equals', maior: 'gt', menor: 'lt', ma
 const aninhar = (caminho, filtro) => caminho.split('.').reduceRight((x, parte, i, todas) => ({ [parte]: i === todas.length - 1 ? x : { is: x } }), filtro);
 
 /**
- * O que da condição o banco já pode cortar: só regras de número e data, com constante ou "hoje", ligadas por "e". O resto
- * (texto, "ou", "nao", comparação entre campos) fica para o motor.
+ * O que da condição o banco já pode cortar: regras de número e data com constante ou "hoje", e de opção e sim/não com
+ * constante, ligadas por "e". O resto (texto, "ou", "nao", comparação entre campos) fica para o motor.
  */
 const cortesDoBanco = (condicao, campos, hoje) => {
   if (!condicao) return [];
   if (Array.isArray(condicao.e)) return condicao.e.flatMap((c) => cortesDoBanco(c, campos, hoje));
   const campo = typeof condicao.campo === 'string' ? campos.get(condicao.campo) : null;
-  if (!campo?.caminho || !(campo.tipo === 'data' || ehNumerico(campo.tipo))) return [];
+  if (!campo?.caminho) return [];
   const { valor } = condicao;
+  if (campo.tipo === 'booleano') return condicao.op === 'igual' && typeof valor === 'boolean' ? [aninhar(campo.caminho, { equals: valor })] : [];
+  if (campo.tipo === 'opcao' && !campo.converte) {
+    const lista = condicao.op === 'igual' ? [valor] : condicao.op === 'em' ? valor : null;
+    // O motor não diferencia maiúscula: o banco também não, senão cortaria a mais.
+    return Array.isArray(lista) && lista.every((v) => typeof v === 'string') ? [aninhar(campo.caminho, { in: lista, mode: 'insensitive' })] : [];
+  }
+  if (!(campo.tipo === 'data' || ehNumerico(campo.tipo))) return [];
   const constante = (v) => {
     if (v && typeof v === 'object') return v.hoje === true && hoje ? somarDias(hoje, v.dias ?? 0) : null;
     return typeof v === 'string' || Number.isInteger(v) ? String(v) : null;
@@ -122,7 +129,8 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     nivel[partes[partes.length - 1]] = true;
   };
   const deColuna = lidos.filter((c) => c.caminho).map((c) => ({ campo: c, partes: /** @type {string} */ (c.caminho).split('.') }));
-  deColuna.forEach(({ campo }) => pedirColuna(campo.caminho));
+  deColuna.forEach(({ campo }) => { pedirColuna(campo.caminho); if (campo.senao) pedirColuna(campo.senao); });
+  const naLinha = (r, partes) => partes.reduce((o, p) => o?.[p], r);
   const deBusca = lidos.filter((c) => c.busca).map((c) => ({ campo: c, ...(/** @type {NonNullable<CampoDaFonte['busca']>} */ (c.busca)), achados: new Map() }));
 
   const colunaDoPeriodo = fonte.data ? /** @type {string} */ (exigir(fonte.data).caminho) : '';
@@ -139,7 +147,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
 
   for (let depois = null; ;) {
     const pagina = await tabela(fonte.modelo).findMany({ where, select, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}) });
-    const prontas = pagina.map((r) => Object.fromEntries(deColuna.map(({ campo, partes }) => [campo.id, valorDoBanco(campo, partes.reduce((o, p) => o?.[p], r))])));
+    const prontas = pagina.map((r) => Object.fromEntries(deColuna.map(({ campo, partes }) => [campo.id, valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])));
     for (const b of deBusca) {
       const faltam = [...new Set(prontas.map((l) => l[b.por]).filter((id) => id && !b.achados.has(id)))];
       if (faltam.length) {

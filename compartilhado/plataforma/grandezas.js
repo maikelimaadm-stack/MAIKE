@@ -102,6 +102,7 @@ export const converterGrandeza = (g, para) => {
   const chaves = Object.keys(g ?? {});
   if (chaves.length !== 1 || /** @type {Grandeza} */ (g)[chaves[0]] !== 1 || typeof para !== 'string') return null;
   const [nome, de] = chaves[0].split(':');
+  if (!Object.hasOwn(GRANDEZAS, nome)) return null;
   /** @returns {[bigint, bigint]|undefined} */
   const valor = (/** @type {string|undefined} */ u) => (u === undefined || u === GRANDEZAS[/** @type {keyof typeof GRANDEZAS} */ (nome)] ? [1n, 1n] : Object.hasOwn(UNIDADES[nome] ?? {}, u) ? UNIDADES[nome][u] : undefined);
   const alvo = Object.hasOwn(SINONIMOS, para) ? SINONIMOS[/** @type {keyof typeof SINONIMOS} */ (para)] : para;

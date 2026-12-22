@@ -88,6 +88,14 @@ describe('acesso da pessoa', () => {
   });
 });
 
+describe('leitura', () => {
+  test('passou do tempo: diz para usar um período menor, e não que outra pessoa mudou os dados', async () => {
+    const lenta = (code) => portaMaike.emLeitura({ clienteId: s.c }, s.e1.id, async () => { throw Object.assign(new Error('lento'), { code }); });
+    await assert.rejects(lenta('P2028'), (e) => { assert.deepEqual([e.code, e.details.motivo], ['REQUEST_VALIDATION_FAILED', 'consulta_grande_demais']); return true; });
+    await assert.rejects(lenta('P2034'), codigo('CONCURRENCY_CONFLICT'));
+  });
+});
+
 describe('gravação', () => {
   const TIPO = 'teste.porta';
   const gravar = (ctx, op, conteudo, fazer) => portaMaike.emGravacao(ctx, async (g) => g.umaVezSo(TIPO, op, conteudo, () => fazer(g)));

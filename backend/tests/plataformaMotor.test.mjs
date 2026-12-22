@@ -160,6 +160,39 @@ describe('fórmulas', () => {
     assert.equal(avaliarFormula({ op: 'se_vazio', args: [total('q'), { valor: '0' }] }, { itens: [{ q: '1', u: 'KG' }, { q: '2', u: 'L' }] }, { campos }).motivo, 'UNIDADES_MISTURADAS', 'trocar por zero esconderia o erro');
   });
 
+  test('número com a unidade noutra coluna só se junta com quem usa a mesma coluna; duas moedas nunca somam', () => {
+    const linha = { q: { tipo: 'decimal', unidade_de: 'u' }, minimo: { tipo: 'decimal', unidade_de: 'u' }, u: { tipo: 'texto' }, litros: { tipo: 'decimal', unidade_de: 'ul' }, ul: { tipo: 'texto' }, puro: { tipo: 'decimal' } };
+    const campos = { x: { tipo: 'tabela', campos: linha }, y: { tipo: 'tabela', campos: linha } };
+    const total = (tabela, campo = 'q') => ({ agregar: 'soma', tabela, valor: { campo } });
+    const recusa = (f, c = campos) => validarFormula(f, { campos: c }).erros[0]?.codigo;
+    assert.equal(recusa({ op: 'somar', args: [total('x'), total('y')] }), 'UNIDADE_INCOMPATIVEL', 'a soma de uma lista com a de outra');
+    assert.equal(recusa({ op: 'somar', args: [total('x'), total('x', 'minimo')] }), undefined, 'a mesma coluna de unidade');
+    assert.equal(recusa({ agregar: 'soma', tabela: 'x', valor: { op: 'somar', args: [{ campo: 'q' }, { campo: 'litros' }] } }), 'UNIDADE_INCOMPATIVEL');
+    assert.equal(validarCondicao({ campo: 'q', op: 'menor', valor: { campo: 'minimo' } }, { campos: linha }).ok, true);
+    assert.equal(validarCondicao({ campo: 'q', op: 'menor', valor: { campo: 'litros' } }, { campos: linha }).ok, false);
+    assert.equal(validarCondicao({ campo: 'q', op: 'menor', valor: { campo: 'puro' } }, { campos: linha }).ok, false);
+    const garantida = { op: 'em_unidade', args: [total('x')], grandeza: 'volume' };
+    assert.deepEqual(validarFormula(garantida, { campos }).grandeza, { volume: 1 });
+    assert.equal(recusa({ op: 'em_unidade', args: [{ campo: 'puro' }], grandeza: 'volume' }, linha), 'UNIDADE_INCOMPATIVEL');
+
+    const dinheiro = { a: { tipo: 'decimal', grandeza: 'dinheiro', unidade_de: 'ma' }, ma: { tipo: 'texto' }, b: { tipo: 'decimal', grandeza: 'dinheiro', unidade_de: 'mb' }, mb: { tipo: 'texto' } };
+    const soma = { op: 'somar', args: [{ campo: 'a' }, { campo: 'b' }] };
+    assert.equal(avaliarFormula(soma, { a: '1', ma: 'BRL', b: '2', mb: 'USD' }, { campos: dinheiro }).motivo, 'MOEDAS_MISTURADAS');
+    assert.equal(avaliarFormula(soma, { a: '1', ma: 'BRL', b: '0', mb: 'USD' }, { campos: dinheiro }).valor, '1');
+    const contar = { agregar: 'contagem', tabela: 't', valor: { campo: 'a' } };
+    assert.equal(avaliarFormula(contar, { t: [{ a: '1', ma: 'BRL' }, { a: '1', ma: 'USD' }] }, { campos: { t: { tipo: 'tabela', campos: dinheiro } } }).valor, '2', 'contar não soma moeda');
+  });
+
+  test('somar milhares de divisões não estoura, e poucas continuam exatas', () => {
+    const campos = { t: { tipo: 'tabela', campos: { a: { tipo: 'decimal' }, b: { tipo: 'decimal' } } } };
+    const conta = (agregar) => ({ agregar, tabela: 't', valor: { op: 'dividir', args: [{ campo: 'a' }, { campo: 'b' }] } });
+    assert.equal(avaliarFormula(conta('soma'), { t: ['3', '3', '3'].map((b) => ({ a: '1', b })) }, { campos }).valor, '1');
+    const muitas = Array.from({ length: 5000 }, (_, i) => ({ a: String(i + 1), b: String(2 * i + 7) }));
+    const esperado = muitas.reduce((t, l) => t.plus(new Dec(l.a).dividedBy(l.b)), new Dec(0));
+    assert.equal(avaliarFormula(conta('soma'), { t: muitas }, { campos, casas: 8 }).valor, esperado.toFixed(8));
+    assert.equal(avaliarFormula(conta('media'), { t: muitas }, { campos, casas: 8 }).valor, esperado.dividedBy(5000).toFixed(8));
+  });
+
   test('parâmetro que a pessoa ajusta', () => {
     const contexto = { campos: { dias: { tipo: 'inteiro', grandeza: 'dias' } }, parametros: { horas: { tipo: 'decimal', grandeza: { tempo: 1, dias: -1 } } } };
     const conta = { op: 'multiplicar', args: [{ campo: 'dias' }, { parametro: 'horas' }] };

@@ -130,7 +130,7 @@ const janelaDosCheios = (db, cli, empresaId, bemId, { tanqueId = null, abastecim
  */
 export const intervalosDaFazenda = async (db, cli, empresaId, { bemId = null, de = null, ate, limite }) => {
   const linhas = /** @type {any[]} */ (await janelaDosCheios(db, cli, empresaId, bemId, { de, ate, limite }));
-  return linhas.map((l) => ({ bem_id: l.bem_id, data: diaDe(l.data_operacional), ...avaliarIntervalo(l) }));
+  return linhas.map((l) => ({ bem_id: l.bem_id, tanque_id: l.tanque_id, data: diaDe(l.data_operacional), ...avaliarIntervalo(l) }));
 };
 
 /**

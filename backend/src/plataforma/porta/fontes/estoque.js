@@ -33,7 +33,7 @@ export const FONTES_ESTOQUE = [
   {
     id: 'estoque.camadas', modulo: 'estoque', nome: 'Saldo do estoque por lote', versao: 1, natureza: 'retrato',
     descricao: 'O que há agora em cada depósito, por produto e lote, com o custo de cada lote. É a mesma base do Saldo do Estoque.',
-    modelo: 'EstoqueLoteNota', exige: VER, filtro_base: { status: { in: ['Disponivel', 'Esgotado'] } },
+    modelo: 'EstoqueLoteNota', exige: VER, filtro_base: { status: { in: ['Disponivel', 'Esgotado'] }, quantidade_disponivel: { not: 0 } },
     campos: [
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
       { id: 'produto', nome: 'Produto', tipo: 'texto', caminho: 'produto_nome' },
