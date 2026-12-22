@@ -2,7 +2,8 @@
   "pastas": [
     "src",
     "backend/src",
-    "apps/admin/src"
+    "apps/admin/src",
+    "compartilhado"
   ],
   "ciclos": [
     [

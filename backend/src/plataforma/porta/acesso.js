@@ -1,0 +1,84 @@
+/**
+ * Quem pede e o que pode, relido do banco a cada pedido (nunca do corpo, do token ou do aparelho).
+ *
+ * Um módulo criado no próprio MAIKE não tem linha em `TELAS`: a permissão dele é uma linha própria de `permissoes_telas`
+ * (`studio:<id>`), avaliada pela MESMA regra das outras telas. Sem linha, sem acesso; administrador pode tudo.
+ */
+import { AppError } from '../../shared/errors/AppError.js';
+import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { TELAS, acaoNaoPermitida, acessoTotal, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
+import { getPrismaClient } from '../../database/prismaClient.js';
+import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
+
+/** @typedef {{ modulo: string, tela: string }} AlvoDePermissao */
+
+const semFuso = (/** @type {string} */ empresaId) => new AppError('EMPRESA_FUSO_NAO_CONFIGURADO', 'o fuso horário da fazenda não está configurado: o administrador precisa configurá-lo em Empresa → "Fuso horário da fazenda"', { details: { empresa_id: empresaId } });
+
+/**
+ * O dia da fazenda num instante. Sem fuso não existe dia confiável: recusa, como os manejos (D-PROD-122).
+ * @param {{ id: string, fuso_horario: string|null }} empresa @param {string|Date} [instante]
+ */
+export const diaDaEmpresa = (empresa, instante = agoraDoServidor()) => {
+  const fuso = normalizarFusoIana(empresa.fuso_horario);
+  if (!fuso) throw semFuso(empresa.id);
+  return diaNoFuso(new Date(instante), fuso);
+};
+
+/** Só o que uma leitura precisa: o cliente, a pessoa e `permite([tela, ação])`. @param {any} contexto @param {any} [tx] */
+export const lerPessoa = async (contexto, tx) => {
+  const { clienteId, usuarioId } = exigirAuthContext(contexto?.auth);
+  const autorizacao = await carregarAutorizacao(contexto, tx);
+  return montar(clienteId, usuarioId, autorizacao);
+};
+
+/** @param {string} clienteId @param {string} usuarioId @param {Awaited<ReturnType<typeof carregarAutorizacao>>} autorizacao */
+const montar = (clienteId, usuarioId, autorizacao) => {
+  const permite = (/** @type {[string, string]} */ [tela, acao]) => Object.hasOwn(TELAS, tela) && telaPermite(autorizacao, TELAS[/** @type {keyof typeof TELAS} */ (tela)], acao);
+  return {
+    clienteId, usuarioId, permite,
+    /** @param {[string, string]} exigencia */
+    exigir: ([tela, acao]) => { if (!permite([tela, acao])) throw acaoNaoPermitida({ tela: TELAS[/** @type {keyof typeof TELAS} */ (tela)]?.tela ?? tela, acao }); },
+    /** Das ações possíveis, as que a pessoa tem numa linha de permissão qualquer (tela do sistema ou módulo criado). @param {AlvoDePermissao} alvo @param {readonly string[]} possiveis */
+    acoesDe: (alvo, possiveis) => possiveis.filter((acao) => telaPermite(autorizacao, alvo, acao)),
+    /**
+     * Grupos de campos que a pessoa vê ou edita nessa linha: `null` = todos (administrador). Valor desconhecido não conta.
+     * @param {AlvoDePermissao} alvo @returns {Record<string, 'ver'|'editar'>|null}
+     */
+    gruposDe: (alvo) => {
+      if (acessoTotal(autorizacao)) return null;
+      if (!telaPermite(autorizacao, alvo, 'visualizar')) return {};
+      const linha = /** @type {any[]} */ (autorizacao.registro?.permissoes_telas ?? []).find((t) => t?.tela_id === alvo.tela);
+      const grupos = linha?.grupos && typeof linha.grupos === 'object' && !Array.isArray(linha.grupos) ? linha.grupos : {};
+      return Object.fromEntries(Object.entries(grupos).filter(([, v]) => v === 'ver' || v === 'editar'));
+    },
+  };
+};
+
+/**
+ * O acesso completo: a pessoa com o nome e as fazendas do cliente. Usuário inativo ou excluído não passa.
+ * @param {any} contexto @param {any} [tx]
+ */
+export const lerAcesso = async (contexto, tx) => {
+  const { clienteId, usuarioId } = exigirAuthContext(contexto?.auth);
+  const db = tx ?? getPrismaClient();
+  const autorizacao = await carregarAutorizacao(contexto, tx);
+  if (!autorizacao.ativo) throw acaoNaoPermitida({ motivo: 'usuario_inativo' });
+  const usuario = await db.usuario.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: usuarioId } }, select: { id: true, nome: true } });
+  const empresas = new Map((await db.empresa.findMany({
+    where: { cliente_id: clienteId }, select: { id: true, apelido: true, fuso_horario: true }, orderBy: { numero_empresa: 'asc' },
+  })).map((/** @type {any} */ e) => [e.id, e]));
+  const daEmpresa = (/** @type {string} */ id) => {
+    const e = empresas.get(id);
+    if (!e) throw new AppError('EMPRESA_NOT_FOUND', 'empresa não encontrada neste tenant', { details: { field: 'empresa_id' } });
+    return e;
+  };
+  return Object.freeze({
+    ...montar(clienteId, usuarioId, autorizacao),
+    usuario: Object.freeze({ id: usuario.id, rotulo: usuario.nome }),
+    empresas: Object.freeze([...empresas.values()].map((e) => Object.freeze({ id: e.id, rotulo: e.apelido }))),
+    podeNaEmpresa: (/** @type {string} */ id) => empresas.has(id),
+    /** @param {string} empresaId @param {string|Date} [instante] */
+    hoje: (empresaId, instante) => diaDaEmpresa(daEmpresa(empresaId), instante),
+  });
+};
+/** @typedef {Awaited<ReturnType<typeof lerPessoa>>} PessoaDaPorta @typedef {Awaited<ReturnType<typeof lerAcesso>>} AcessoDaPorta */
