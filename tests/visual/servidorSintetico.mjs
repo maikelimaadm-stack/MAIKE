@@ -65,8 +65,11 @@ export const PRODUTOS = [
   produto('p-vacina', 5, 'Vacina antiga', 'Medicamento', 'Medicamentos', 'Genérico', 'UN', 0, 0, { ativo: false }),
 ];
 
+// O mapa só mostra a tarefa aberta que tem lugar.
+const LUGAR_DA_TAREFA = { t1: [0.001, -0.0012], t2: [-0.003, -0.003], t3: [0.001, 0.0018] };
 const tarefa = (id, titulo, status, data, hora, prioridade) => ({
   ...comum, id, titulo, status, data_prevista: data, hora_prevista: hora, prioridade, area_id: 'a1', area_nome: 'PASTO SEDE', responsavel_nome: 'DONO', versao: 1,
+  coordenadas: { lat: base.lat + LUGAR_DA_TAREFA[id][0], lng: base.lng + LUGAR_DA_TAREFA[id][1] },
 });
 export const TAREFAS = [
   tarefa('t1', 'Repor sal no cocho da sede', 'Pendente', HOJE, '08:00', 'Alta'),

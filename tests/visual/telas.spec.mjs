@@ -42,8 +42,10 @@ test('mapa: ponto comum', async ({ page }) => {
   await expect(page.locator('.mk-mapa-resumo__num').filter({ visible: true }).filter({ hasText: '81' })).toBeVisible();
   await page.waitForLoadState('networkidle');
   const janela = page.getByRole('dialog').filter({ hasText: 'PORTEIRA GRANDE' });
-  // A figura do ponto entra no mapa um instante depois dos pastos.
+  // A figura do ponto entra no mapa um instante depois dos pastos: antes dela, o toque abre o pasto. Fecha e toca de novo.
   await expect(async () => {
+    if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 1500 });
     await mapa.click();
     await expect(janela).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 20_000 });
