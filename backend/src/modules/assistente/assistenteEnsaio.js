@@ -39,6 +39,9 @@ const GUARDAS_CONHECIDAS = (() => {
   return s;
 })();
 
+/** Uma guarda de fora de `GUARDAS` que também só lê e recusa: o ensaio pode rodá-la. @template {Function} T @param {T} guarda @returns {T} */
+export const guardaQueSoLe = (guarda) => { GUARDAS_CONHECIDAS.add(guarda); return guarda; };
+
 /** @param {string} metodo @param {string} url */
 export const formatoDaRota = (metodo, url) => FORMATOS.get(`${metodo.toUpperCase()} ${url}`) ?? null;
 

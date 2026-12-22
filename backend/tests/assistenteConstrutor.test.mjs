@@ -21,7 +21,7 @@ import { criarApp, limparBanco, encerrar } from './helpers.mjs';
 import { montarTenant, prisma } from './gestaoP3Cenario.mjs';
 import { definirFabricaClienteAssistente, instrucoesDoPedido, tipoDoPedido } from '../src/modules/assistente/assistenteService.js';
 import { definirFabricaClienteOpenAI } from '../src/modules/assistente/provedores/openaiResponses.js';
-import { LINHAS_NO_CARTAO, aplicadorDe, caberNoCartao, ligarConstrutor, montarConstrutores, mudancasDoResumo, problemasDoConstrutor } from '../src/modules/assistente/construtor/contratoConstrutor.js';
+import { aplicadorDe, ligarConstrutor, linhasDoConstrutor, montarConstrutores, mudancasDoResumo, problemasDoConstrutor } from '../src/modules/assistente/construtor/contratoConstrutor.js';
 import { AVISOS_DEMAIS_POR_DIA, CONSTRUTOR_AUTOMACAO, DIAS_SIMULADOS } from '../src/modules/assistente/construtor/construtorAutomacao.js';
 import { CONSTRUTORES, construtorLigado, pedidoDeConstrucao } from '../src/modules/assistente/construtor/construtores.js';
 import { INSTRUCAO_CONSTRUIR, NOMES_CONSTRUTOR, criarExecutorConstrutor } from '../src/modules/assistente/construtor/assistenteConstrutor.js';
@@ -193,21 +193,21 @@ describe('contrato do construtor (D-PROD-751, puro)', () => {
     assert.deepEqual(mudancasDoResumo([l('Nome', 'A')], [l('Nome', 'A')]), []);
   });
 
-  test('muita linha: o cartão diz quantas ficaram de fora e nunca esconde a simulação', () => {
-    const l = (n, r) => Array.from({ length: n }, (_, i) => ({ rotulo: `${r}${i}`, valor: 'x' }));
-    assert.equal(caberNoCartao(l(5, 'r'), l(3, 's')).length, 8);
-    const cheio = caberNoCartao(l(40, 'r'), l(3, 's'));
-    assert.equal(cheio.length, LINHAS_NO_CARTAO);
-    assert.deepEqual(cheio.slice(-4).map((x) => x.valor === 'x' ? x.rotulo : x.valor), ['26 itens', 's0', 's1', 's2']);
+  test('muita linha: o cartão mostra todas; nome e valor compridos continuam na linha de baixo (D-PROD-762)', () => {
+    const l = Array.from({ length: 60 }, (_, i) => ({ rotulo: `r${i}`, valor: 'x' }));
+    assert.deepEqual(linhasDoConstrutor(l), l);
+    const nome = 'Nome de campo que passa do que cabe na coluna da esquerda';
+    const partidas = linhasDoConstrutor([{ rotulo: nome, valor: 'opção '.repeat(60).trim() }]);
+    assert.ok(partidas.length > 1 && partidas[0].rotulo.length <= 40 && partidas[0].valor.startsWith(`${nome}: `));
   });
 
-  test('a peça pura de uma frente recebe só o contexto dela, nunca a sessão', () => {
+  test('a peça pura de uma frente recebe só o contexto dela, nunca a sessão', async () => {
     const vistos = [];
     const peca = { tipo: 'relatorio', nome: 'Relatório', alteracoes: [{ op: 'por_coluna', descricao: 'x', exemplo: { coluna: 'a' } }], vazia: () => ({}), aplicar: () => ({ ok: true, definicao: {} }), resumir: () => [], conferir: (_d, c) => (vistos.push(c), { problemas: [] }), vocabulario: (c) => (vistos.push(c), {}), simular: (_d, c) => (vistos.push(c), []) };
     const c = ligarConstrutor(peca, { descricao: 'Lê dados.', operacoes: null, contexto: ({ empresaId }) => ({ fazenda: empresaId }) });
     assert.deepEqual(problemasDoConstrutor(c), []);
     const ctx = { contexto: { auth: 'sessão' }, empresaId: 'e1', autorizacao: {} };
-    c.conferir({}, ctx); c.vocabulario(ctx); c.simular?.({}, ctx);
+    await c.conferir({}, ctx); await c.vocabulario(ctx); await c.simular?.({}, ctx);
     assert.deepEqual(vistos, [{ fazenda: 'e1' }, { fazenda: 'e1' }, { fazenda: 'e1' }]);
   });
 

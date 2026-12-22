@@ -37,7 +37,9 @@ const NUMERO = { type: 'integer', minimum: 1, maximum: 2147483647 };
 const DOCUMENTO = { type: 'object' };
 const ALTERACOES = { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object', required: ['op'], properties: { op: { type: 'string', maxLength: 40 } } } };
 const NASCER = { documento: DOCUMENTO, tipo: { type: 'string', minLength: 1, maxLength: 24 }, nome: { type: 'string', minLength: 1, maxLength: 80 }, alteracoes: ALTERACOES };
-const GRAVA = { operation_id: { type: 'string', minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$' }, empresa_id: ID };
+/** De que empresa a pessoa pede: a definição vale para o cliente, e o serviço confere que a empresa é dela (D-PROD-762). */
+const DE_ONDE = { empresa_id: ID };
+const GRAVA = { operation_id: { type: 'string', minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$' }, ...DE_ONDE };
 /** @param {string[]} required @param {Record<string, any>} properties */
 const objeto = (required, properties) => ({ type: 'object', required, additionalProperties: false, properties });
 const COM_ID = objeto(['id'], { id: ID });
@@ -74,9 +76,9 @@ export const registrarRotasDoStudio = async (app, porta) => {
     }
   };
 
-  app.get('/studio/definicoes', { ...ver, schema: { querystring: objeto([], {}) } }, responder(async (r) => ({ definicoes: await definicoes.listar(r.contexto) })));
-  app.get('/studio/definicoes/:id', { ...ver, schema: { params: COM_ID, querystring: objeto([], {}) } }, responder((r) => definicoes.abrir(r.contexto, r.params.id)));
-  app.get('/studio/definicoes/:id/comparar', { ...ver, schema: { params: COM_ID, querystring: objeto([], { de: NUMERO, ate: NUMERO }) } }, responder((r) => definicoes.comparar(r.contexto, { ...r.query, id: r.params.id })));
+  app.get('/studio/definicoes', { ...ver, schema: { querystring: objeto([], DE_ONDE) } }, responder(async (r) => ({ definicoes: await definicoes.listar(r.contexto, r.query) })));
+  app.get('/studio/definicoes/:id', { ...ver, schema: { params: COM_ID, querystring: objeto([], DE_ONDE) } }, responder((r) => definicoes.abrir(r.contexto, r.params.id, r.query)));
+  app.get('/studio/definicoes/:id/comparar', { ...ver, schema: { params: COM_ID, querystring: objeto([], { ...DE_ONDE, de: NUMERO, ate: NUMERO }) } }, responder((r) => definicoes.comparar(r.contexto, { ...r.query, id: r.params.id })));
   app.post('/studio/definicoes/simular', { ...configurar, schema: { body: objeto([], { id: ID, ...NASCER }) } }, responder((r) => definicoes.simular(r.contexto, r.body)));
 
   app.post('/studio/definicoes', { ...configurar, schema: { body: objeto(['operation_id'], { ...GRAVA, ...NASCER }) } }, responder(async (r, reply) => {

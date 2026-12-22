@@ -80,8 +80,8 @@ const PERMITIDAS = new Set(LEITURAS_OPENAI);
 /** O conjunto de nomes permitidos com a prévia ligada. */
 export const PERMITIDAS_COM_PREVIA = Object.freeze(new Set([...LEITURAS_OPENAI, ...PREVIAS_OPENAI]));
 
-/** D-PROD-751: com o construtor ligado para a pessoa e um pedido de criação, as mesmas mais as duas de propor (no fim). */
-export const FERRAMENTAS_OPENAI_COM_CONSTRUTOR = Object.freeze([...FERRAMENTAS_OPENAI_COM_PREVIA, ...definicoesDoConstrutor().map((d) => Object.freeze(paraFuncao(d)))]);
+/** D-PROD-751: para quem cria pela conversa, as mesmas mais as duas de propor (no fim), com o que ESTA pessoa pode criar. @param {import('../construtor/construtores.js').Construtores} construtores */
+export const ferramentasComConstrutor = (construtores) => [...FERRAMENTAS_OPENAI_COM_PREVIA, ...definicoesDoConstrutor(construtores).map(paraFuncao)];
 export const PERMITIDAS_COM_CONSTRUTOR = Object.freeze(new Set([...PERMITIDAS_COM_PREVIA, ...NOMES_CONSTRUTOR]));
 
 /**

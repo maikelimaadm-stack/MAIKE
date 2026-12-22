@@ -36,7 +36,7 @@ Tipo que ainda não tem onde gravar (`operacoes: null`) mostra a prévia e não 
 
 ## Limites conhecidos
 
-- O cartão da criação por conversa usa 18 linhas; o que não couber vira "E mais N itens", e a simulação sempre aparece.
+- O cartão da criação por conversa mostra tudo desde a D-PROD-762 (antes parava em 18 linhas).
 - Definição grande não cabe no vale (24 mil caracteres) e é recusada com o motivo. Módulo grande deve gravar rascunho por alterações, quando a rota do Studio existir.
 - A simulação lê até 1.000 fatos dos últimos 7 dias; acima disso diz "mais de".
 

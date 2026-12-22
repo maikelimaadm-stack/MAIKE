@@ -21,10 +21,11 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { CATALOGO, catalogoPermitido, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { descreverTipos, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
+import { formatoDaRota } from './assistenteEnsaio.js';
 import { validarEntrada } from './assistenteFiltros.js';
 import { lerDocumento, listarDocumentos } from '../conhecimento/conhecimentoService.js';
 import { listarAvisos } from '../../plataforma/porta/index.js';
-import { OPERACOES_LANCAVEIS } from './assistenteLancamentos.js';
+import { OPERACOES_LANCAVEIS, SO_PELO_CONSTRUTOR } from './assistenteLancamentos.js';
 import { blocoDeConhecimento, buscarEntrada, conhecimentoPermitido, fluxosDoPedido, perguntaSobreOProduto, recuperar } from '../../conhecimentoProduto/conhecimentoProduto.js';
 
 const LEITURAS = CATALOGO.operacoes.filter((op) => op.tipo === 'leitura' && op.rota.metodo === 'GET');
@@ -110,7 +111,7 @@ const porCaminho = (operacoes) => {
   /** @type {Record<string, Record<string, string>>} */
   const r = {};
   for (const op of operacoes) {
-    const caminho = OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : 'fora_do_chat';
+    const caminho = OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : SO_PELO_CONSTRUTOR.has(op.id) ? 'propor_construcao' : OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : 'fora_do_chat';
     (r[caminho] ??= {})[op.id] = op.descricao;
   }
   return r;
@@ -118,6 +119,15 @@ const porCaminho = (operacoes) => {
 
 const erro = (mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 const ID_SEGURO = /^[A-Za-z0-9_-]{1,64}$/;
+/** Os parâmetros que a rota aceita, lidos do schema dela; `null` = a rota não fecha a lista. @param {any} op @returns {string[] | null} */
+export const parametrosDaConsulta = (op) => {
+  const q = formatoDaRota(op.rota.metodo, op.rota.url)?.querystring;
+  return q?.additionalProperties === false ? Object.keys(q.properties ?? {}) : null;
+};
+const listaDeParametros = (/** @type {string[] | null} */ aceitos) => {
+  const l = (aceitos ?? []).filter((k) => k !== 'empresa_id');
+  return l.length ? `aceita: ${l.join(', ')}` : 'chame sem parâmetros';
+};
 /** O documento inteiro vai à IA até este tamanho (o resto do resultado também tem teto). */
 const MAX_TEXTO_DOCUMENTO = 20000;
 
@@ -138,7 +148,7 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
       return {
         modulos: catalogoPermitido(a).map((m) => ({ id: m.id, nome: m.nome, descricao: m.descricao, ...(m.conversa?.sinonimos?.['pt-BR'] ? { tambem: m.conversa.sinonimos['pt-BR'].join(', ') } : {}), ...porCaminho(m.operacoes) })),
         eventos: tiposPermitidos(a).map((f) => ({ tipo: f.tipo, descricao: f.descricao })),
-        observacao: 'Em consultar: use consultar_sistema. Em preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). Em fora_do_chat: ainda não dá pelo chat (diga isso, sem mandar abrir tela). A tela aberta não limita: qualquer módulo vale de qualquer tela.',
+        observacao: 'Em consultar: use consultar_sistema. Em preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). Em propor_construcao: use vocabulario_construcao e propor_construcao. Em fora_do_chat: ainda não dá pelo chat (diga isso, sem mandar abrir tela). A tela aberta não limita: qualquer módulo vale de qualquer tela.',
       };
     },
     consultar_sistema: async (/** @type {any} */ e) => {
@@ -161,7 +171,13 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
         if (!['string', 'number', 'boolean'].includes(typeof v)) throw erro(`valor inválido em ${k}`);
         query[k] = String(v);
       }
-      query.empresa_id = empresaId;
+      // D-PROD-762: rota fechada recusa o que não conhece, sem dizer o quê. A fazenda só vai a quem a aceita, e o parâmetro
+      // a mais volta com o nome dele e os que valem, em vez de "requisição inválida".
+      const aceitos = parametrosDaConsulta(op);
+      const sobra = aceitos ? Object.keys(query).filter((k) => k !== 'empresa_id' && !aceitos.includes(k)) : [];
+      if (sobra.length) throw erro(`esta consulta não aceita ${sobra.join(', ')}; ${listaDeParametros(aceitos)}`);
+      delete query.empresa_id;
+      if (!aceitos || aceitos.includes('empresa_id')) query.empresa_id = empresaId;
       const r = await chamarRota('GET', url, query);
       let corpo;
       try {
@@ -169,7 +185,7 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
       } catch {
         corpo = null;
       }
-      if (r.statusCode >= 400) throw erro(corpo?.message ? `a consulta recusou: ${corpo.message}` : `a consulta recusou (${r.statusCode})`);
+      if (r.statusCode >= 400) throw erro(corpo?.message ? `a consulta recusou: ${corpo.message}${corpo.details?.field ? ` (${corpo.details.field})` : ''}` : `a consulta recusou (${r.statusCode})`);
       return corpo;
     },
     eventos_recentes: async (/** @type {any} */ e) => {

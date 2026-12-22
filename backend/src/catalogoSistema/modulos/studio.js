@@ -34,8 +34,9 @@ export const MODULO_STUDIO = Object.freeze({
       rota: { metodo: 'PATCH', url: '/studio/definicoes/:id' }, permissao: perm('configurar', 'configurar'), recibo: recibo(OPERACOES_DA_DEFINICAO.alterar), auditoria: ['definicao.alterar'],
     },
     {
-      id: 'studio.definicao.publicar', tipo: 'edicao', descricao: 'Publica: para teste, cria uma versão nova; para todos, promove a versão que já está em teste.',
-      rota: { metodo: 'POST', url: '/studio/definicoes/:id/publicar' }, permissao: perm('publicar', 'publicar'), recibo: recibo(OPERACOES_DA_DEFINICAO.publicar), auditoria: ['definicao.publicar'],
+      id: 'studio.definicao.publicar', tipo: 'edicao', descricao: 'Libera para teste: cria uma versão nova, que só quem monta e quem testa recebe. Liberar para todos é na tela do MAK Studio.',
+      // D-PROD-762: pela conversa, só para teste. Para todos é decisão de quem abriu, testou e aperta na tela.
+      rota: { metodo: 'POST', url: '/studio/definicoes/:id/publicar' }, corpo_fixo: { para: 'teste' }, permissao: perm('publicar', 'publicar'), recibo: recibo(OPERACOES_DA_DEFINICAO.publicar), auditoria: ['definicao.publicar'],
     },
   ],
   eventos: [],
@@ -45,7 +46,7 @@ export const MODULO_STUDIO = Object.freeze({
     operacoes: {
       'studio.definicao.criar': { nomes: { 'pt-BR': 'Criar no MAK Studio', en: 'Create in MAK Studio' } },
       'studio.definicao.alterar': { nomes: { 'pt-BR': 'Alterar no MAK Studio', en: 'Change in MAK Studio' } },
-      'studio.definicao.publicar': { nomes: { 'pt-BR': 'Publicar no MAK Studio', en: 'Publish in MAK Studio' } },
+      'studio.definicao.publicar': { nomes: { 'pt-BR': 'Liberar para teste no MAK Studio', en: 'Release for testing in MAK Studio' } },
     },
   },
 });
