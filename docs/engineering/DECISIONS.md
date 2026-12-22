@@ -16611,4 +16611,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit e, se quiser, apagar a tabela (perde o que estiver na lixeira; nada mais). Runbook, §5.
 - **Testes:** `lixeiraCopia`, `lixeira`, `lixeiraEstoque`, `lixeiraFinanceiro`, `lixeiraMaquinas`, `lixeiraRebanho` (novos). O LX8 reprova arquivo que apaga registro sem guardar, e o `lixeiraCopia` compara a lista de tabelas filhas com o banco.
 
+## D-PROD-740 — Vínculos: o servidor diz o que prende um registro, pela mesma regra que recusa a exclusão
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e mensagens), sem migração, sem CSS e sem tela nova · **Base:** D-PROD-137, D-PROD-207, D-PROD-392, D-PROD-607, D-PROD-702, D-PROD-703, D-PROD-730
+
+- **Contexto:** o registro já usado não pode ser excluído, e a tela dizia só um motivo, às vezes nenhum ("vínculo inválido para este tenant"). O proprietário pediu a ação Vínculos em tudo que trava na exclusão. Relatório: [`MAIKE-VINCULOS-D740-REPORT.md`](./MAIKE-VINCULOS-D740-REPORT.md).
+- **Decisão:** (1) um registro só diz o que prende cada cadastro (`vinculosTipos.js`). A exclusão pergunta a ele dentro da própria transação (`vinculosQuePrendem`) e a janela lista a partir dele: a recusa e a janela não têm como discordar. (2) Nos lançamentos, quem responde é o próprio comando de excluir, ensaiado e desfeito (`emEnsaioDesfeito`), sem copiar as regras do estoque e do financeiro. (3) `GET /vinculos/:entidade/:id` devolve os grupos com o total e os primeiros registros; `grupo` + `cursor` traz o resto. (4) Vê quem vê a tela do registro; o que é de um módulo que a pessoa não vê aparece só como quantidade.
+- **O que passa a recusar (aprovado pelo proprietário em 22/12):** marca e categoria de produto usadas em produto, e unidade de medida usada também quando o pedido não vem da tela.
+- **O que passa a explicar:** produto em formulação ou modelo, tipo de atividade em planejamento ou atividade, cultura com medição de forragem, parceiro que é operador, oficina ou fornecedor de despesa, bem com diário ou manutenção. O banco já recusava; agora é 409 com o motivo, não 403.
+- **Preservado:** nenhuma outra regra de exclusão muda; códigos, frases e detalhes que as telas já leem são os mesmos. O que só a tela confere na área e na categoria de manejo continua só na tela, e a janela mostra. Parceiro, centros, natureza e setor, que a tela só inativa, mostram onde são usados.
+- **Alternativa recusada:** ler só as chaves do banco. Perderia os vínculos guardados por nome (marca, categoria, unidade) e dentro de documento (suplementação, manejo, bebedouro), e as regras de negócio do estoque.
+- **R10:** `cliente_id` em toda consulta. **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor; a ação nas telas vem em outra PR. Sem build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** `vinculosRegra` (novo: compara o registro com as chaves do PostgreSQL; tabela nova que aponte para um cadastro reprova até entrar) e `vinculos` (novo: a janela e a exclusão, lado a lado).
+
 <!-- Próxima decisão: D-PROD-657 -->

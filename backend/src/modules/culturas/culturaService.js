@@ -39,10 +39,10 @@ import {
   inserirCultura,
   atualizarCulturaPorId,
   excluirCulturaPorId,
-  contarAreasDaCultura,
   propagarNomeDaCulturaNasAreas,
 } from './culturaRepository.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const TIPOS_CULTURA = Object.freeze(['PASTAGEM', 'CAPINEIRA', 'LAVOURA', 'SILAGEM']);
 
@@ -531,8 +531,10 @@ export const excluir = async (contexto, id, consulta) => {
     const anterior = await buscarCultura(auth.clienteId, empresaId, id, tx);
     if (!anterior) throw culturaNotFound();
 
-    const areas = await contarAreasDaCultura(tx, auth.clienteId, empresaId, id);
-    if (areas > 0) throw culturaEmUso(undefined, { details: { field: 'id', reason: 'ligada_a_areas', areas } });
+    // D-PROD-740: área ou medição de forragem com a cultura (regra única dos vínculos).
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Cultura', anterior);
+    if (preso?.chave === 'areas') throw culturaEmUso(undefined, { details: { field: 'id', reason: 'ligada_a_areas', areas: preso.quantidade } });
+    if (preso) throw culturaEmUso('a cultura tem medição de forragem e não pode ser excluída; inative-a', { details: { field: 'id', reason: 'com_medicao_forragem', medicoes: preso.quantidade } });
 
     await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirCulturaPorId(tx, auth.clienteId, id);

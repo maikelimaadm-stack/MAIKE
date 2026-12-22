@@ -49,6 +49,7 @@ import {
 import { listarConversoesPublicas, normalizarConversoes, sincronizarConversoes, unidadeEstoqueEfetiva } from './produtoUnidadesConversao.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const ENTIDADE_SEQUENCIA = 'Produto';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -701,6 +702,26 @@ export const atualizar = async (contexto, id, entrada) => {
   }, {}, MENSAGEM_CONFLITO_SEM_CHAVE);
 };
 
+/** grupo da regra de vínculos → [nome no contrato da recusa, o que se diz do produto] */
+const PRODUTO_PRESO_POR = Object.freeze(/** @type {Record<string, [string, string]>} */ ({
+  lotes_estoque: ['lotes de estoque', 'com lotes de estoque; inative-o'],
+  lancamentos_financeiros: ['lançamentos financeiros', 'usado em lançamentos financeiros; inative-o'],
+  tanques: ['tanques do patrimônio', 'aceito em tanque de bem patrimonial; tire-o dos “Produtos aceitos” do tanque no cadastro de Bens ou inative-o'],
+  planejamentos: ['processos', 'previsto em planejamento; tire-o das etapas do planejamento ou inative-o'],
+  formulacoes: ['formulações', 'usado em formulação; tire-o da formulação ou inative-o'],
+  modelos_planejamento: ['modelos de planejamento', 'previsto em modelo de planejamento; inative-o'],
+  entradas_estoque: ['entradas de estoque', 'com entrada de estoque; inative-o'],
+  ajustes_estoque: ['ajustes de estoque', 'com ajuste de estoque; inative-o'],
+  abastecimentos: ['abastecimentos', 'com abastecimento; inative-o'],
+}));
+
+/** @param {string} id @param {{ chave: string, quantidade: number }} preso */
+const produtoPreso = (id, { chave, quantidade }) => {
+  if (chave === 'movimentacoes_estoque') return produtoDeleteBlocked(quantidade, { details: { id, vinculo: 'movimentações de estoque' } });
+  const [vinculo, porque] = PRODUTO_PRESO_POR[chave] ?? [chave, 'em uso; inative-o'];
+  return new AppError('PRODUTO_DELETE_BLOCKED', `não é possível excluir produto ${porque}`, { details: { id, vinculo, quantidade } });
+};
+
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -715,46 +736,9 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarProduto(auth.clienteId, id, tx);
     if (!anterior) throw produtoNotFound();
 
-    const quantidade = await contarMovimentacoesPorProduto(tx, auth.clienteId, id);
-    if (quantidade > 0) {
-      throw produtoDeleteBlocked(quantidade, { details: { id, vinculo: 'movimentações de estoque' } });
-    }
-    // D-PROD-161: lote (de qualquer situação) sem movimento — legado ou import —
-    // também segura o produto: a exclusão deixaria o lote órfão (sem FK).
-    const lotes = await contarLotesPorProduto(tx, auth.clienteId, id);
-    if (lotes > 0) {
-      throw new AppError('PRODUTO_DELETE_BLOCKED', 'não é possível excluir produto com lotes de estoque; inative-o', {
-        details: { id, vinculo: 'lotes de estoque', quantidade: lotes },
-      });
-    }
-    // D-PROD-155 (§8.5): item de lançamento financeiro (rascunho inclusive) segura
-    // o produto pela FK RESTRICT; 409 em vez do enganoso 403.
-    const itensFinanceiros = await tx.operacaoFinanceiraItem.count({ where: { cliente_id: auth.clienteId, produto_id: id } });
-    if (itensFinanceiros > 0) {
-      throw new AppError('PRODUTO_DELETE_BLOCKED', 'não é possível excluir produto usado em lançamentos financeiros; inative-o', {
-        details: { id, vinculo: 'lançamentos financeiros', quantidade: itensFinanceiros },
-      });
-    }
-    // D-PROD-162 (§4.6): as linhas de `TanqueBemProduto` que SOBRAM (ativas, ou
-    // inativas com histórico — o sync do bem apaga a retirada sem abastecimento)
-    // seguram o produto pela FK RESTRICT; 409, nunca 403. Com histórico há
-    // movimento, e a contagem de movimentos acima já bloqueou.
-    const aceites = await tx.tanqueBemProduto.count({ where: { cliente_id: auth.clienteId, produto_id: id } });
-    if (aceites > 0) {
-      throw new AppError('PRODUTO_DELETE_BLOCKED', 'não é possível excluir produto aceito em tanque de bem patrimonial; tire-o dos “Produtos aceitos” do tanque no cadastro de Bens ou inative-o', {
-        details: { id, vinculo: 'tanques do patrimônio', quantidade: aceites },
-      });
-    }
-
-    // ATIVIDADES-E1: produto previsto em etapa de processo segura o produto (FK RESTRICT); 409, nunca 403.
-    // A linha gasta num apontamento sempre tem movimento, e a contagem de movimentos acima já bloqueou.
-    // O modelo de processo é só a atividade: não tem produto, então não entra nesta conta.
-    const previstos = await tx.processoAreaEtapaProduto.count({ where: { cliente_id: auth.clienteId, produto_id: id } });
-    if (previstos > 0) {
-      throw new AppError('PRODUTO_DELETE_BLOCKED', 'não é possível excluir produto previsto em planejamento; tire-o das etapas do planejamento ou inative-o', {
-        details: { id, vinculo: 'processos', quantidade: previstos },
-      });
-    }
+    // D-PROD-740: a regra única dos vínculos (a mesma da janela Vínculos). Sempre 409 com o porquê, nunca o 403 da FK.
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Produto', anterior);
+    if (preso) throw produtoPreso(id, preso);
 
     // D-PROD-288: as conversões são do cadastro (o produto sem lançamento não tem histórico delas): saem junto.
     await guardarNaLixeira(contexto, tx, { entidade: 'Produto', id });

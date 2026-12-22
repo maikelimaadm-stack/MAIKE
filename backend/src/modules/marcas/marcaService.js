@@ -29,6 +29,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const ENTIDADE_SEQUENCIA = 'Marca';
 
@@ -249,6 +250,9 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarMarca(auth.clienteId, id, tx);
     if (!anterior) throw marcaNotFound();
+    // D-PROD-740: a marca usada em produto da fazenda não sai (o produto guarda o nome dela).
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Marca', anterior);
+    if (preso) throw new AppError('MARCA_DELETE_BLOCKED', 'não é possível excluir marca usada em produtos; troque a marca dos produtos ou inative-a', { details: { id, vinculo: 'produtos', quantidade: preso.quantidade } });
 
     await guardarNaLixeira(contexto, tx, { entidade: 'Marca', id });
     await excluirMarcaPorId(tx, auth.clienteId, id);

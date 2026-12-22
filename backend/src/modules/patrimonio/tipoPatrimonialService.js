@@ -53,6 +53,7 @@ import {
 } from './patrimonioComum.js';
 import { NATUREZAS } from './patrimonioDominio.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const ENTIDADE = 'TipoPatrimonial';
 
@@ -354,8 +355,8 @@ export const excluir = async (contexto, id, query = {}) => {
     const antes = await buscar(tx, cli, id);
     if (!antes) throw naoEncontrado();
     exigirVersao(antes, versao);
-    const bens = await tx.bemPatrimonial.count({ where: { cliente_id: cli, tipo_id: id } });
-    if (bens > 0) throw tipoEmUso(bens);
+    const [preso] = await vinculosQuePrendem(tx, cli, 'TipoPatrimonial', antes); // D-PROD-740
+    if (preso) throw tipoEmUso(preso.quantidade);
     try {
       await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
       await tx.tipoPatrimonial.delete({ where: { cliente_id_id: { cliente_id: cli, id } } });

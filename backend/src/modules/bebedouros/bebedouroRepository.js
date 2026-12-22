@@ -1,6 +1,7 @@
 /**
  * Repositório de Bebedouro (P5.4).
  */
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 
 export const listarRegistros = async (clienteId, filtros = {}) => {
@@ -41,13 +42,8 @@ export const excluirRegistroPorId = async (tx, clienteId, id) =>
  * @param {string} id
  * @returns {Promise<string[]>}
  */
-export const motivosHistoricoBebedouro = async (tx, clienteId, id) => {
-  const filtro = { cliente_id: clienteId, dados: { path: ['bebedouro_id'], equals: id } };
-  const motivos = [];
-  if (await tx.bebedouroHistorico.findFirst({ where: filtro, select: { id: true } })) motivos.push('historico');
-  if (await tx.bebedouroSanidade.findFirst({ where: filtro, select: { id: true } })) motivos.push('sanidade');
-  return motivos;
-};
+export const motivosHistoricoBebedouro = async (tx, clienteId, id) =>
+  (await vinculosQuePrendem(tx, clienteId, 'Bebedouro', { id })).map((v) => v.chave); // D-PROD-740
 
 /** Bebedouros ligados ao ponto de referência (o único vínculo é o id). */
 export const listarPorPontoReferencia = async (tx, clienteId, pontoReferenciaId) =>

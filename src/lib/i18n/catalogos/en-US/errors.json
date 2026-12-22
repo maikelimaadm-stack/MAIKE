@@ -38,7 +38,6 @@
   "estaConfirmacaoJaFoiUsadaComOutro": "This confirmation was already used with different content. Check the list of areas.",
   "estaContaEstaDesativada": "This account is deactivated.",
   "estaContaNaoTemAcessoAEste": "This account does not have access to this system. Ask the farm administrator for access.",
-  "estaCulturaEstaLigadaAAreasDo": "This crop is linked to areas on the map. Change the crop of those areas or deactivate the crop.",
   "estaCulturaNaoFoiEncontradaAtualizeA": "This crop was not found. Refresh the list and try again.",
   "estaCurvaDeGanhoNaoFoiEncontrada": "This gain curve was not found. Refresh the list and try again.",
   "estaEstacaoNaoFoiEncontradaAtualizeA": "This season was not found. Refresh the list and try again.",
@@ -74,7 +73,7 @@
   "esteServicoEstaParadoHaMaisDe": "This job has been stopped for more than 30 days. Say whether the entry continues it or is a new job. Nothing was saved.",
   "esteServicoNaoFoiEncontradoNestaFazenda": "This job was not found on this farm. Refresh the list and try again.",
   "esteSetorNaoFoiEncontradoAtualizeA": "This sector was not found. Refresh the list and try again.",
-  "esteTipoDeAtividadeEstaEmUso": "This activity type is in use (task type or process template) and cannot be deleted. Deactivate it instead of deleting it.",
+  "esteTipoDeAtividadeEstaEmUso": "This activity type is in use and cannot be deleted. Deactivate it instead of deleting it.",
   "esteTipoDeAtividadeNaoFoiEncontrado": "This activity type was not found. Refresh the list and try again.",
   "esteTipoDeTarefaNaoFoiEncontrado": "This task type was not found. Refresh the list and try again.",
   "esteUsuarioNaoFoiEncontradoAtualizeA": "This user was not found. Refresh the list and try again.",
@@ -168,5 +167,8 @@
   "voceNaoPodeDesativarASuaPropria": "You cannot deactivate your own account.",
   "voceNaoPodeRemoverAsSuasProprias": "You cannot remove your own permissions.",
   "voceNaoTemAcessoAEsteRegistro": "You do not have access to this record.",
-  "voceNaoTemPermissaoParaEstaAcao": "You do not have permission for this action. Nothing was saved. Ask the farm administrator to grant it in Users."
+  "voceNaoTemPermissaoParaEstaAcao": "You do not have permission for this action. Nothing was saved. Ask the farm administrator to grant it in Users.",
+  "naoEPossivelExcluirAMarcaHaProdutos": "The brand cannot be deleted: there are products with it. Change the brand of those products or deactivate the brand.",
+  "naoEPossivelExcluirACategoriaEmUso": "The category cannot be deleted: there are subcategories or products with it. Deactivate the category instead of deleting it.",
+  "estaCulturaEstaEmUso": "This crop is in use (areas on the map or forage measurements) and cannot be deleted. Deactivate it instead of deleting it."
 }

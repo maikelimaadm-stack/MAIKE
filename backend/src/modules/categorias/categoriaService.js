@@ -15,7 +15,6 @@ import { AppError } from '../../shared/errors/AppError.js';
 import {
   listarCategorias,
   buscarCategoria,
-  contarFilhas,
   inserirCategoria,
   atualizarCategoriaPorId,
   excluirCategoriaPorId,
@@ -23,6 +22,7 @@ import {
 } from './categoriaRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const ENTIDADE_SEQUENCIA = 'Categoria';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -231,8 +231,10 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarCategoria(auth.clienteId, id, tx);
     if (!anterior) throw categoriaNotFound();
 
-    const filhas = await contarFilhas(tx, auth.clienteId, id);
-    if (filhas > 0) throw categoriaDeleteBlocked();
+    // D-PROD-740: subcategoria ou produto que usa a categoria (regra única dos vínculos).
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'Categoria', anterior);
+    if (preso?.chave === 'subcategorias') throw categoriaDeleteBlocked();
+    if (preso) throw categoriaDeleteBlocked('não é possível excluir categoria usada em produtos; troque a categoria dos produtos ou inative-a', { details: { id, vinculo: 'produtos', quantidade: preso.quantidade } });
 
     await guardarNaLixeira(contexto, tx, { entidade: 'Categoria', id });
     await excluirCategoriaPorId(tx, auth.clienteId, id);

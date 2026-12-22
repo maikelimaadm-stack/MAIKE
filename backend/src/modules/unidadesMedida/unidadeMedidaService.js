@@ -28,6 +28,7 @@ import {
 import { AppError } from '../../shared/errors/AppError.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const ENTIDADE_SEQUENCIA = 'UnidadeMedida';
 
@@ -233,6 +234,9 @@ export const atualizar = async (contexto, id, entrada) => {
 };
 
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */
+/** grupo da regra de vínculos → nome na recusa (o mesmo que a tela já mostra) */
+const UNIDADE_PRESA_POR = Object.freeze(/** @type {Record<string, string>} */ ({ produtos: 'produtos', movimentacoes_estoque: 'movimentações de estoque', manejos_tecnicos: 'manejos técnicos' }));
+
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -240,6 +244,9 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarUnidade(auth.clienteId, id, tx);
     if (!anterior) throw unidadeMedidaNotFound();
+    // D-PROD-740: a mesma recusa que só a tela fazia (produto, movimentação ou manejo com a sigla).
+    const [preso] = await vinculosQuePrendem(tx, auth.clienteId, 'UnidadeMedida', anterior);
+    if (preso) throw new AppError('UNIDADE_MEDIDA_DELETE_BLOCKED', 'não é possível excluir unidade de medida em uso; inative-a', { details: { id, vinculo: UNIDADE_PRESA_POR[preso.chave], quantidade: preso.quantidade } });
 
     await guardarNaLixeira(contexto, tx, { entidade: 'UnidadeMedida', id });
     await excluirUnidadePorId(tx, auth.clienteId, id);

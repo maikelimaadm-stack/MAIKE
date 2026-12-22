@@ -34,11 +34,6 @@ export const buscarCategoria = async (clienteId, id, tx) => {
   });
 };
 
-export const contarFilhas = async (tx, clienteId, paiId) =>
-  tx.categoria.count({
-    where: { cliente_id: clienteId, categoria_pai_id: paiId },
-  });
-
 /** Atualiza o cache `categoria_pai_nome` das filhas diretas após rename do pai. */
 export const propagarNomePaiParaFilhas = async (tx, clienteId, paiId, novoNome) =>
   tx.categoria.updateMany({

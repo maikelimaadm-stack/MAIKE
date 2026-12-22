@@ -1,6 +1,7 @@
 /**
  * Repositório de PontoSuplementacao (P5.4).
  */
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 
 export const listarRegistros = async (clienteId, filtros = {}) => {
@@ -60,63 +61,8 @@ export const numeroEmUso = async (tx, clienteId, numeroPonto) =>
  * @param {{ id: string, local_estoque_id?: string|null, categoria_ponto?: string|null }} ponto
  * @returns {Promise<string[]>}
  */
-export const motivosHistoricoPonto = async (tx, clienteId, ponto) => {
-  const id = ponto.id;
-  const ehDeposito = String(ponto.categoria_ponto ?? '').toUpperCase() === 'DEPOSITO';
-  const local = ehDeposito && ponto.local_estoque_id ? ponto.local_estoque_id : null;
-  const existe = async (consulta) => Boolean(await consulta);
-  const sel = { select: { id: true } };
-
-  /** @type {Array<[string, () => Promise<unknown>]>} */
-  const verificacoes = [
-    ['leituras_cocho', () => tx.leituraCocho.findFirst({ where: { cliente_id: clienteId, ponto_suplementacao_id: id }, ...sel })],
-    [
-      'lancamentos_suplementacao',
-      () =>
-        tx.suplementacaoEvento.findFirst({
-          where: {
-            cliente_id: clienteId,
-            OR: [
-              { dados: { path: ['ponto_suplementacao_id'], equals: id } },
-              { dados: { path: ['deposito_id'], equals: id } },
-            ],
-          },
-          ...sel,
-        }),
-    ],
-    [
-      'movimentacoes_estoque',
-      () =>
-        tx.movimentacaoEstoque.findFirst({
-          where: {
-            cliente_id: clienteId,
-            OR: [
-              { ponto_suplementacao_id: id },
-              { deposito_id: id },
-              ...(local ? [{ local_estoque_origem: local }, { local_estoque_destino: local }] : []),
-            ],
-          },
-          ...sel,
-        }),
-    ],
-    ['lancamentos_tarefa', () => tx.lancamentoTarefa.findFirst({ where: { cliente_id: clienteId, ponto_suplementacao_id: id }, ...sel })],
-  ];
-  if (local) {
-    verificacoes.push(
-      ['saldo_estoque', () => tx.estoqueLoteNota.findFirst({ where: { cliente_id: clienteId, local_estoque_id: local }, ...sel })],
-      ['lancamentos_financeiros', () => tx.operacaoFinanceiraItem.findFirst({ where: { cliente_id: clienteId, local_estoque_id: local }, ...sel })],
-      // FK RESTRICT no local: abastecimento de bem também é histórico.
-      ['abastecimentos', () => tx.abastecimentoBem.findFirst({ where: { cliente_id: clienteId, local_estoque_id: local }, ...sel })]
-    );
-  }
-
-  /** @type {string[]} */
-  const motivos = [];
-  for (const [motivo, consultar] of verificacoes) {
-    if (await existe(consultar())) motivos.push(motivo);
-  }
-  return motivos;
-};
+export const motivosHistoricoPonto = async (tx, clienteId, ponto) =>
+  (await vinculosQuePrendem(tx, clienteId, 'PontoSuplementacao', ponto)).map((v) => v.chave); // D-PROD-740
 
 /** Cochos que apontam para o depósito `depositoId`. */
 export const listarCochosDoDeposito = async (tx, clienteId, depositoId) =>

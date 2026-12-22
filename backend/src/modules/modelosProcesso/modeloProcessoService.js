@@ -26,8 +26,8 @@ import {
   excluirModeloProcessoPorId,
 } from './modeloProcessoRepository.js';
 import { diasPrevistosDasEtapas, duracaoPrevista } from './diasPrevistos.js';
-import { contarProcessosDoModelo } from '../processosArea/processoAreaRepository.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const DIAS_APOS_ANTERIOR_MAX = 365;
@@ -210,7 +210,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarModeloProcesso(auth.clienteId, id, tx);
     if (!anterior) throw modeloProcessoNotFound();
-    if ((await contarProcessosDoModelo(tx, auth.clienteId, id)) > 0) throw modeloProcessoDeleteBlocked();
+    if ((await vinculosQuePrendem(tx, auth.clienteId, 'ModeloProcesso', anterior)).length) throw modeloProcessoDeleteBlocked(); // D-PROD-740
     await guardarNaLixeira(contexto, tx, { entidade: 'ModeloProcesso', id });
     await excluirModeloProcessoPorId(tx, auth.clienteId, id);
     await registrarEvento(

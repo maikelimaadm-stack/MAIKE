@@ -52,6 +52,7 @@ import { produtoDoCorpo } from './tipoPatrimonialService.js';
 import { atualizarComVersao, comUnicosEstaveis, exigirVersao, lerAtivo, listarKeyset, termoDeBusca } from './patrimonioComum.js';
 import { CAPACIDADES_POR_NATUREZA, ROTULO_NATUREZA } from './patrimonioDominio.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const ENTIDADE = 'BemPatrimonial';
 /** Ação de auditoria da correção do cadastro do medidor (A2). */
@@ -670,7 +671,7 @@ export const previaDepreciacao = async (contexto, entrada) => {
 /**
  * 409 `BEM_PATRIMONIAL_EM_USO`: o bem tem histórico (abastecimento, em qualquer situação — cancelado também é histórico
  * de estoque e custo; ATIVIDADES-E2: máquina ou implemento num apontamento de processo, mesmo excluído). Só inativar.
- * @param {{ abastecimentos: number, processos?: number }} uso
+ * @param {{ abastecimentos: number, processos?: number, diario_maquina?: number, manutencoes?: number, planos_manutencao?: number }} uso
  */
 const bemEmUso = (uso) =>
   new AppError('BEM_PATRIMONIAL_EM_USO', 'este bem já foi usado (abastecimento ou processo): não pode ser excluído, só inativado; nada foi apagado', {
@@ -696,10 +697,10 @@ export const excluir = async (contexto, id, query = {}) => {
     if (!travado.length) throw naoEncontrado();
     const antes = await buscar(tx, cli, empresaId, id);
     exigirVersao(antes, versao);
-    const abastecimentos = await tx.abastecimentoBem.count({ where: { cliente_id: cli, bem_id: id } });
-    // ATIVIDADES-E2: a linha de máquina nunca é apagada (tem custo), então qualquer uso segura o bem.
-    const processos = await tx.apontamentoAtividadeMaquina.count({ where: { cliente_id: cli, OR: [{ bem_id: id }, { implemento_bem_id: id }] } });
-    if (abastecimentos + processos > 0) throw bemEmUso({ abastecimentos, processos });
+    // D-PROD-740: abastecimento, atividade, diário, manutenção e plano (regra única dos vínculos), também os já excluídos.
+    const presos = Object.fromEntries((await vinculosQuePrendem(tx, cli, 'BemPatrimonial', antes)).map((p) => [p.chave, p.quantidade]));
+    const { abastecimentos = 0, atividades: processos = 0, ...outros } = presos;
+    if (Object.keys(presos).length) throw bemEmUso({ abastecimentos, processos, ...outros });
     try {
       await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
       const tanques = await tx.tanqueBem.findMany({ where: { cliente_id: cli, bem_id: id }, select: { id: true } });

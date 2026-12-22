@@ -85,10 +85,6 @@ export const excluirTipoAtividadePorId = async (tx, clienteId, id) =>
     select: SELECAO,
   });
 
-/** Quantos tipos de tarefa "geram" este tipo de atividade. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id */
-export const contarTiposTarefaLigados = async (tx, clienteId, id) =>
-  tx.tipoTarefa.count({ where: { cliente_id: clienteId, tipo_atividade_id: id } });
-
 /** O nome novo vai para o cache dos tipos de tarefa ligados. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id @param {string} nome */
 export const propagarNomeTipoAtividade = async (tx, clienteId, id, nome) =>
   tx.tipoTarefa.updateMany({
@@ -102,7 +98,3 @@ export const propagarNomeGrupoNosTiposAtividade = async (tx, clienteId, grupoId,
     where: { cliente_id: clienteId, grupo_atividade_id: grupoId },
     data: { grupo_atividade_nome: nomeGrupo },
   });
-
-/** Quantos tipos de atividade moram no grupo. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} grupoId */
-export const contarTiposAtividadeDoGrupo = async (tx, clienteId, grupoId) =>
-  tx.tipoAtividade.count({ where: { cliente_id: clienteId, grupo_atividade_id: grupoId } });
