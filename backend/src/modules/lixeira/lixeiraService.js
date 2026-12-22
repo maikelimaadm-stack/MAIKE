@@ -252,6 +252,12 @@ export const restaurar = async (contexto, id) => {
 export const remocaoLigada = (env = process.env) => String(env.LIXEIRA_REMOCAO_LIGADA ?? '').trim().toLowerCase() === 'true';
 
 /**
+ * Folga entre o fim do prazo e a remoção: a restauração aceita no último instante termina (e marca o item) antes de a
+ * remoção olhar para ele. Sem ela, o lançamento refeito poderia existir com o item dado como removido.
+ */
+export const FOLGA_DA_REMOCAO_MS = 60 * 60_000;
+
+/**
  * Remove de vez a cópia do que venceu (todas as organizações), em lotes. Fica só o registro de que existiu, quem excluiu
  * e quando saiu; o nome e os dados somem. Documento de estoque, financeiro e rebanho continua no histórico do módulo.
  * @param {any} contexto @param {{ agora?: Date, limite?: number, env?: Record<string, string|undefined> }} [p]
@@ -259,8 +265,9 @@ export const remocaoLigada = (env = process.env) => String(env.LIXEIRA_REMOCAO_L
 export const removerVencidos = async (contexto, { agora = new Date(), limite = 200, env = process.env } = {}) => {
   if (!remocaoLigada(env)) return { ligada: false, removidos: 0 };
   const db = getPrismaClient();
+  const venceuAte = new Date(agora.getTime() - FOLGA_DA_REMOCAO_MS);
   const vencidos = await db.itemLixeira.findMany({
-    where: { situacao: 'NA_LIXEIRA', expira_em: { lte: agora } }, orderBy: [{ expira_em: 'asc' }, { id: 'asc' }], take: limite,
+    where: { situacao: 'NA_LIXEIRA', expira_em: { lte: venceuAte } }, orderBy: [{ expira_em: 'asc' }, { id: 'asc' }], take: limite,
     select: { id: true, cliente_id: true, entidade: true, registro_id: true },
   });
   let removidos = 0;
@@ -268,7 +275,7 @@ export const removerVencidos = async (contexto, { agora = new Date(), limite = 2
     removidos += await db.$transaction(async (tx) => {
       // A mesma condição de novo: uma restauração que chegou antes ganha.
       const { count } = await tx.itemLixeira.updateMany({
-        where: { cliente_id: v.cliente_id, id: v.id, situacao: 'NA_LIXEIRA', expira_em: { lte: agora } },
+        where: { cliente_id: v.cliente_id, id: v.id, situacao: 'NA_LIXEIRA', expira_em: { lte: venceuAte } },
         data: { situacao: 'REMOVIDO', removido_em: agora, nome: tipoDaLixeira(v.entidade)?.rotulo ?? v.entidade, dados: Prisma.DbNull, ligacoes: Prisma.DbNull },
       });
       if (count) await registrarEventoDeSistema(contexto, v.cliente_id, { acao: 'lixeira.remover', entidade: tipoDaLixeira(v.entidade)?.trilha ?? v.entidade, entidadeId: v.registro_id, dadosNovos: { lixeira_id: v.id } }, tx);
