@@ -186,7 +186,7 @@ describe('D-PROD-704 — o id de outro cliente não abre nada', () => {
     assert.deepEqual(vazamentos, [], 'resposta com dado do outro cliente');
     assert.deepEqual(quebras, [], 'o id alheio é recusa, nunca falha do servidor');
     assert.deepEqual(await impressao(outro.c), antes, 'nenhuma linha do outro cliente mudou');
-// A rota cujo corpo o sorteio não acerta só prova a recusa de forma. Hoje são 22 de 189; a conta não pode crescer.
+    // A rota cujo corpo o sorteio não acerta só prova a recusa de forma. Hoje são 22 de 189; a conta não pode crescer.
     const soForma = comParametro.map(nomeDa).filter((n) => !alcancadas.has(n));
     assert.ok(soForma.length <= 22, `${soForma.length} rotas só responderam 400 (confira o \`exemplo\` do corpo): ${soForma.join(', ')}`);
   });
