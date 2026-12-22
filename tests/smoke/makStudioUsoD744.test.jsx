@@ -106,6 +106,7 @@ describe('lançar', () => {
     expect(screen.getByTestId('uso-aprovacao')).toHaveTextContent('Ao confirmar, fica esperando a aprovação de quem pode aprovar.');
     await enviar();
     await waitFor(() => expect(gravados()).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByTestId('uso-formulario')).toBeNull());
     const linha = await linhaDe('João Pereira');
     expect(linha).toHaveTextContent('R$ 10.625,00');
     // O total e a placa são contas do módulo: a tela não os manda.

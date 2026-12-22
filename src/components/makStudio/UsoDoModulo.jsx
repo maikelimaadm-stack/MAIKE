@@ -140,7 +140,8 @@ export default function UsoDoModulo({ modulo, quem }) {
     try {
       const r = /** @type {any} */ (await usoDoStudio.salvar(modulo, quem, pedido));
       if (!r.ok) { await avisar(naoFeito, comoFrase(r.mensagem)); return null; }
-      await recarregar();
+      // A ação seguinte sobre o mesmo registro parte da versão nova; um lançamento novo não precisa esperar a lista.
+      if (pedido.registro) await recarregar(); else void recarregar();
       if (r.estado === "aguardando") notifySuccess(nomes.feminino ? t("studio.guardadaNoAparelho", "Guardada no aparelho") : t("studio.guardadoNoAparelho", "Guardado no aparelho"), t("studio.sobeSozinho", "Sobe quando o sinal voltar."));
       else notifySuccess(feito);
       for (const a of r.avisos ?? []) notifyWarning(t("common.atencao", "Atenção"), comoFrase(a.mensagem ?? String(a)));
