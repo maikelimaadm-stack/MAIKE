@@ -17,6 +17,8 @@ export const HOST_OPENAI = 'https://api.openai.com/v1';
 export const MAX_SAIDA_TEXTO = 1200;
 /** Teto por rodada com ferramentas de leitura (texto + argumentos + margem de raciocínio). */
 export const MAX_SAIDA_LEITURA = 3000;
+/** D-PROD-762: um módulo inteiro (vinte campos com opções e regras) não cabe no teto da leitura, e resposta cortada não roda nada. */
+export const MAX_SAIDA_CONSTRUCAO = 8000;
 
 /** @type {(() => any) | null} */
 let fabricaDeTeste = null;

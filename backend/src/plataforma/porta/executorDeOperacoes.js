@@ -156,7 +156,7 @@ export const executarPedido = async (op, { url, corpo: pedido, complemento = '' 
     return { lancado: false, status: r.statusCode, mensagem: `${corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado'}${complemento}`, code: corpo?.code ?? null };
   }
   const registro = corpo && typeof corpo === 'object'
-    ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo)
+    ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo.definicao ?? corpo)
     : null;
   return {
     lancado: true,
