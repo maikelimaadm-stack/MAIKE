@@ -21,6 +21,16 @@ for (const { nome, rota, texto } of TELAS) {
   });
 }
 
+// D-PROD-728: no monitor largo o Início muda para quatro colunas e ocupa a tela toda.
+test('início no monitor', async ({ page }) => {
+  test.skip(!test.info().project.name.startsWith('computador'), 'só no computador');
+  await page.setViewportSize({ width: 1920, height: 950 });
+  await page.goto('/inicio');
+  await esperarTela(page, page.getByText('Rebanho por categoria'));
+  await semRolagemLateral(page);
+  await expect(page).toHaveScreenshot('inicio-monitor.png');
+});
+
 test('mapa', async ({ page }) => {
   await page.goto('/mapageral');
   await esperarTela(page, page.locator('canvas.maplibregl-canvas'));
