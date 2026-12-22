@@ -28,6 +28,7 @@ conceito ao desenho da web/Android (Lucide, o do shadcn) e ao símbolo do iPhone
 | Suporte do Mapa | `Boxes` | `shippingbox` | estoque e cadastros de apoio |
 | Gestão Rural | `Banknote` | `banknote` | é o financeiro |
 | Patrimônio e Frota | `Truck` | `truck.box` | máquinas e veículos |
+| Módulos criados | `Blocks` | `puzzlepiece.extension` | peças que a pessoa montou no MAK Studio |
 | Administração | `Settings` | `gearshape` | configurações |
 
 `sf: null` quer dizer que o iPhone não tem um símbolo que condiz. Nesse caso o app usa o desenho da página e nunca um

@@ -16824,4 +16824,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar a chave do servidor esconde a tela na hora; ou reverter o commit.
 - **Testes:** smoke `makStudioPaginaD743` (da lista à versão publicada, com o serviço real), `makStudioMenuD743`; imagens em `tests/visual/makStudio.spec.mjs`.
 
+## D-PROD-744 — MAK Studio: a tela de usar um módulo criado
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração (usa as rotas de D-PROD-741) · **Base:** D-PROD-741, D-PROD-743, D-PROD-564, D-PROD-565
+
+- **Contexto:** o módulo publicado não tinha onde ser usado. O proprietário aprovou a imagem da tela (lista e lançamento, no computador e no celular sem internet).
+- **Decisão, uma tela só:** a página `ModuloCriado` serve a todos os módulos; o endereço diz qual (`?m=<id>`; `&teste=1` usa a versão em teste, com registros separados). Colunas, filtros, guias, contas e avisos saem da definição publicada.
+- **Decisão, menu:** o grupo "Módulos criados" entra antes da Administração, com os módulos (não os aplicativos) que o servidor diz que a pessoa usa naquela fazenda. Sem a chave do servidor (`mak_studio`) ou sem módulo publicado, o menu é o de sempre e nada é perguntado. A chave vem do usuário da sessão lido pelo Layout: o do `AuthContext` a perde ao recarregar a página.
+- **Decisão, lista:** é o motor Base1 de sempre, com a contagem no nome do módulo ("5 saídas") e os totais que a definição pede. O total da tela não conta os cancelados.
+- **Decisão, lançamento:** os mesmos campos dos formulários do sistema, em guias no computador e numa folha só no celular. A conta e o que é copiado do cadastro aparecem na hora, mas quem vale é o servidor: a tela não os manda. Confirmar acima do limite deixa o registro esperando aprovação; recusar e cancelar pedem o motivo.
+- **Sem internet:** usa a cópia e a fila que já existem. O que foi lançado aparece como "No aparelho" e sobe sozinho; confirmar, aprovar e cancelar esperam a internet.
+- **Foto e posição:** a foto é reduzida no aparelho e vai com o registro; a posição só é lida quando a pessoa toca.
+- **O que ainda não há, dito na tela:** só o administrador da fazenda usa (a permissão por módulo ainda não está na tela Permissões) e o aplicativo ainda não tem entrada própria.
+- **R14/R15/R16:** iPhone e Android usam a mesma tela, com menu suspenso, folha, teclado e topo do sistema. Vale no aplicativo depois da próxima versão da loja.
+- **Reversão:** tirar a chave do servidor esconde o grupo e a tela; ou reverter o commit. Nenhum registro é apagado.
+- **Testes:** smoke `makStudioUsoD744` (da lista ao envio, com o serviço real) e `makStudioMenuUsoD744`; imagens em `tests/visual/makStudioUso.spec.mjs`.
+
 <!-- Próxima decisão: D-PROD-657 -->

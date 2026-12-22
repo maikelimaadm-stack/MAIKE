@@ -2,7 +2,7 @@ import React from "react";
 import { B1Switch } from "@/components/cadastro/base1/Base1Ui";
 import { CampoSelect } from "@/components/gestao/GestaoFormParts";
 import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
-import { ROTULO_DA_ACAO_OFFLINE, ROTULO_DA_PLATAFORMA, ROTULO_DO_FUNCIONAMENTO, semTelaDeLancar } from "@/domain/makStudio/textosDoStudio";
+import { ROTULO_DA_ACAO_OFFLINE, ROTULO_DA_PLATAFORMA, ROTULO_DO_FUNCIONAMENTO, semEntradaDoAplicativo } from "@/domain/makStudio/textosDoStudio";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { t } from "@/lib/i18n";
 import { PLATAFORMAS } from "../../../compartilhado/makStudio/aplicativo.js";
@@ -39,7 +39,7 @@ export default function AbaAplicativo({ mesa }) {
               span={12}
             />
           </div>
-          <Nota>{semTelaDeLancar()}</Nota>
+          <Nota>{semEntradaDoAplicativo()}</Nota>
         </Cartao>
         <Cartao titulo={t("studio.ondeAparece", "Onde aparece")} testId="studio-aplicativo">
           <Linhas>

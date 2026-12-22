@@ -79,7 +79,7 @@ describe('escopo do produto', () => {
     // (D-PROD-383); +1 Tipos de Atividade (ATIVIDADES-A: voltou com cadastro novo); +1 Modelos de Processo (ATIVIDADES-B);
     // +1 Processos (ATIVIDADES-C); +1 Início (D-PROD-504); +1 Minha conta (D-PROD-512); +1 Atividades (D-PROD-540);
     // +1 Configurações (D-PROD-650); +1 Lixeira (D-PROD-735); +1 MAK Studio (D-PROD-743).
-    expect(scope.allowedPages).toHaveLength(38);
+    expect(scope.allowedPages).toHaveLength(39);
   });
 
   it('D-PROD-208: a tela Funcionários saiu (o funcionário é papel do parceiro)', () => {

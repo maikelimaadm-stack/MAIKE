@@ -162,7 +162,7 @@ describe('mudar na tela', () => {
     await clicar(screen.getByRole('tab', { name: 'Versões' }));
     expect(await screen.findByTestId('studio-versoes')).toHaveTextContent('Versão 1');
     // Publicado não quer dizer que já dá para usar: a tela diz.
-    expect(screen.getByTestId('studio-em-uso')).toHaveTextContent('A tela de lançar por ele ainda não existe');
+    expect(screen.getByTestId('studio-em-uso')).toHaveTextContent('Por enquanto, só o administrador da fazenda usa');
   });
 
   it('as abas Regras, Aplicativo e Versões abrem com o que está guardado', async () => {

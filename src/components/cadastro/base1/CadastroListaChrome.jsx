@@ -125,6 +125,9 @@ const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar:
  * @param {boolean} [props.recordPermissaoExplicita] o ✓ do cabeçalho do celular já segue a regra do servidor (`data-permissao-explicita`)
  * @param {() => void} [props.onRecordBack] voltar do registro para a lista (botão voltar do celular)
  * @param {{ um: string, varios: string }} [props.contagemNomes] nome do registro no rodapé ("lote"/"lotes"); sem ele, sai da pesquisa da barra
+ * @param {import('react').ReactNode} [props.resumoExtra] D-PROD-744: o que entra à direita da contagem, no pé da lista do computador (ex.: totais)
+ * @param {boolean} [props.recordMigalha] D-PROD-744: o nome do registro entra no topo, depois do nome da tela, e é o título no celular
+ * @param {{ texto: string, semInternet?: boolean }} [props.recordSubtitulo] D-PROD-744: no lugar de "Novo"/"Edição"/"Visualização" no topo do celular
  * @param {boolean} [props.fieldFilterAvailable] botão Filtros → "Filtrar por campo" (grade Base1 com cabeçalhos de referência)
  */
 export default function CadastroListaChrome({
@@ -145,6 +148,9 @@ export default function CadastroListaChrome({
   searchActive = false,
   searchPlaceholder,
   contagemNomes = undefined,
+  resumoExtra = null,
+  recordMigalha = false,
+  recordSubtitulo = undefined,
   searchSuggestions = [],
   onSearchSuggestionPick,
   onConfigureColumns,
@@ -411,7 +417,9 @@ export default function CadastroListaChrome({
       ? {
           editing: Boolean(recordEditing),
           title: recordInfo?.title ?? "",
-          subtitle: [recordInfo?.code, recordEditing ? (recordInfo?.onGo ? t("inventory.edicao", "Edição") : t("common.novo", "Novo")) : t("common.visualizacao", "Visualização")]
+          ...(recordMigalha && recordInfo?.title ? { migalha: recordInfo.title } : {}),
+          semInternet: Boolean(recordSubtitulo?.semInternet),
+          subtitle: recordSubtitulo?.texto ?? [recordInfo?.code, recordEditing ? (recordInfo?.onGo ? t("inventory.edicao", "Edição") : t("common.novo", "Novo")) : t("common.visualizacao", "Visualização")]
             .filter(Boolean)
             .join(" • "),
           onBack: onRecordBack ?? (() => onViewModeChange?.("list")),
@@ -1013,6 +1021,7 @@ export default function CadastroListaChrome({
       ) : (
         <div className="mg-summary__counts" />
       )}
+      {resumoExtra && !recordMode ? <div className="b1-sum__extra">{resumoExtra}</div> : null}
       {loadingMore && celular ? <span className="mg-summary__loading">{t("common.carregando", "Carregando…")}</span> : null}
       {recordMode && temNavegacao(contextoNav.info) ? (
         <span className="mg-summary__footer-actions">

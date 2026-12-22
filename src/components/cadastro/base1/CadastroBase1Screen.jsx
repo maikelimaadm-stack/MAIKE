@@ -49,8 +49,13 @@ const X = ICONE_DA_ACAO.fechar.web;
  *   listBanner?: React.ReactNode,
  *   permissaoExplicita?: boolean,
  *   onCreate?: () => void,
+ *   contagemNomes?: { um: string, varios: string },
+ *   resumoExtra?: React.ReactNode,
+ *   recordMigalha?: boolean,
+ *   recordSubtitulo?: { texto: string, semInternet?: boolean },
  * }} props `onCreate` (opt-in, D-PROD-267): o que o botão de criar faz; padrão, o formulário do registro novo
- *   (`controller.openNew`).
+ *   (`controller.openNew`). `contagemNomes`, `resumoExtra`, `recordMigalha` e `recordSubtitulo` (opt-in, D-PROD-744) vão
+ *   para o `CadastroListaChrome`.
  */
 export default function CadastroBase1Screen({
   workspaceTitle,
@@ -80,6 +85,10 @@ export default function CadastroBase1Screen({
   listBanner = null,
   permissaoExplicita = false,
   onCreate = undefined,
+  contagemNomes = undefined,
+  resumoExtra = null,
+  recordMigalha = false,
+  recordSubtitulo = undefined,
 }) {
   const [impressao, setImpressao] = useState(/** @type {any} */ (null));
   const fimDaImpressao = useCallback(() => setImpressao(null), []);
@@ -204,6 +213,10 @@ export default function CadastroBase1Screen({
           onRecordBack={c.isEditing ? c.cancelForm : () => c.onViewModeChange("list")}
           attachDisabledReason={attachDisabledReason}
           selectedCount={c.chrome.selectedIds.length}
+          contagemNomes={contagemNomes}
+          resumoExtra={resumoExtra}
+          recordMigalha={recordMigalha}
+          recordSubtitulo={recordSubtitulo}
           {...c.chromeFooter}
           createLabel={createLabel}
           onNew={showCreate ? onCreate ?? c.openNew : undefined}

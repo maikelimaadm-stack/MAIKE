@@ -138,9 +138,38 @@ const semearStudio = async () => {
   return studio;
 };
 
-/** Um estado por página aberta, para um teste não ver o que o outro fez. @param {{ comStudio?: boolean }} [o] `comStudio`: a conta tem o MAK Studio ligado */
+/** D-PROD-744: a Saída de madeira publicada e em uso, com uma carga de cada situação. O módulo é sempre `mod_1`. */
+const semearUsoDoStudio = async () => {
+  const cadastro = (/** @type {string} */ id, /** @type {string} */ rotulo, /** @type {Record<string, any>} */ dados = {}) => [id, { id, rotulo, ativo: true, dados, listas: {} }];
+  const studio = criarServidorDoStudio({
+    agora: AGORA,
+    cadastros: {
+      parceiro: Object.fromEntries([cadastro('m1', 'João Pereira'), cadastro('m2', 'Carlos Souza'), cadastro('m3', 'Ana Lima')]),
+      bem_patrimonial: Object.fromEntries([cadastro('v1', 'Caminhão 01', { placa: 'ABC1D23' }), cadastro('v2', 'Caminhão 02', { placa: 'DEF4G56' }), cadastro('v3', 'Caminhão 03', { placa: 'GHI7J89' })]),
+      usuario: Object.fromEntries([cadastro('u1', 'DONO')]),
+    },
+  });
+  const [modulo] = await studio.semear({ pecas: studio.doModelo('saida-de-madeira'), ate: 'todos', alterado_em: '2026-11-03T12:00:00.000Z' });
+  await studio.semear({ pecas: studio.doModelo('checklist-de-maquinas'), ate: 'todos', alterado_em: '2026-11-03T12:00:00.000Z' });
+  const cargas = [
+    ['2026-11-11', 'm2', 'v1', 'o_eucalipto', '36.5', '250', 'Serraria Central', true], ['2026-11-12', 'm3', 'v3', 'o_pinus', '30', '180', 'Cerâmica Boa Vista', false],
+    ['2026-11-13', 'm1', 'v2', 'o_eucalipto', '38', '250', 'Serraria Central', true], ['2026-11-15', 'm2', 'v1', 'o_teca', '12', '780', 'Madeireira Sul', true],
+    ['2026-11-16', 'm1', 'v2', 'o_eucalipto', '42.5', '250', 'Serraria Central', true],
+  ];
+  for (const [i, [data, motorista, veiculo, especie, quantidade, preco, destino, confirmar]] of cargas.entries()) {
+    const onde = { modulo_id: modulo, versao_definicao: 1, empresa_id: 'emp-1', ambiente: 'real', registro_id: `00000000-0000-4000-8000-00000000000${i + 1}` };
+    const { registro } = await studio.registros.executar(studio.EU, /** @type {any} */ ({ ...onde, operation_id: `semente-uso-${i}`, acao: 'criar', valores: { c_data: data, c_responsavel: { id: 'u1', rotulo: 'DONO' }, c_motorista: { id: motorista }, c_veiculo: { id: veiculo }, c_especie: especie, c_quantidade: quantidade, c_preco: preco, c_destino: destino } }));
+    if (confirmar) await studio.registros.executar(studio.EU, /** @type {any} */ ({ ...onde, operation_id: `semente-uso-${i}-c`, acao: 'confirmar', versao_registro: registro.versao }));
+  }
+  return studio;
+};
+
+/**
+ * Um estado por página aberta, para um teste não ver o que o outro fez.
+ * @param {{ comStudio?: boolean | 'em-uso' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado
+ */
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
-  const studio = comStudio ? semearStudio() : null;
+  const studio = comStudio ? (comStudio === 'em-uso' ? semearUsoDoStudio() : semearStudio()) : null;
   // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
   const lancamentos = criarEstadoLancamentos({
     entradasDoEstoque: [{

@@ -1,0 +1,23 @@
+/**
+ * D-PROD-744 — os módulos criados no MAK Studio que esta pessoa usa nesta fazenda. Só pergunta quando o servidor ligou o
+ * Studio para a organização (`mak_studio` na sessão); sem internet, vale a lista guardada no aparelho.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { useEmpresaSelecionadaId } from '@/hooks/useEmpresaSelecionadaId';
+import { getCachedUser } from '@/services/sessionService';
+import { chaveDosModulos, listarModulosCriados } from '@/services/usoDoStudioService';
+
+/**
+ * O `user` do AuthContext não traz `mak_studio` depois de recarregar a página: quem traz é o usuário da sessão, que o Layout lê
+ * do servidor e guarda no aparelho antes de abrir qualquer tela.
+ * @param {{ ambiente?: 'real'|'teste', usuario?: any }} [opcoes]
+ */
+export function useModulosCriados({ ambiente = 'real', usuario = getCachedUser() } = {}) {
+  const empresaId = useEmpresaSelecionadaId();
+  return useQuery({
+    queryKey: chaveDosModulos(empresaId, ambiente),
+    queryFn: () => listarModulosCriados({ empresa_id: /** @type {string} */ (empresaId), ambiente }),
+    enabled: usuario?.mak_studio === true && Boolean(empresaId),
+    staleTime: 60 * 1000,
+  });
+}

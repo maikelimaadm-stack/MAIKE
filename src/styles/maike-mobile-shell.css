@@ -98,6 +98,11 @@
   white-space: nowrap;
 }
 
+/* D-PROD-744: o registro aberto sem internet diz isso no lugar da fazenda. */
+.mk-mhdr__sub > .mk-mhdr__sem-internet,
+.mk-mhdr__nuvem { color: var(--ds-info); }
+.mk-mhdr__nuvem { flex: none; }
+
 /* ── Área segura embaixo (D-PROD-466) ──────────────────────────────────────
    --mk-tabbar-fundo: a folga embaixo dos ícones da barra de baixo. No celular com barra de início (iPhone), a própria
    área segura já é a folga: a barra fica da altura das barras do sistema, em vez de somar mais 8px. Sem área segura

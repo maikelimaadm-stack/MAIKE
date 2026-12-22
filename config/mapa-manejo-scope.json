@@ -33,6 +33,7 @@
     "Usuarios",
     "Permissoes",
     "MakStudio",
+    "ModuloCriado",
     "Parceiros",
     "CentrosCusto",
     "CentrosResultado",
@@ -212,12 +213,5 @@
     "LancamentoTarefaForm",
     "TiposDocumento"
   ],
-  "orphanAllowlist": [
-    {
-      "path": "src/makStudio/porta/usoNoMaike.js",
-      "justification": "É o que as telas do MAK Studio chamam; elas vêm depois do novo visual. Testado com as peças reais do aplicativo em tests/smoke/makStudioNoCelular.test.js. A entrada sai quando a primeira tela o importar (o próprio gate cobra).",
-      "dynamicConsumer": "tests/smoke/makStudioNoCelular.test.js",
-      "decision": "D-PROD-741"
-    }
-  ]
+  "orphanAllowlist": []
 }

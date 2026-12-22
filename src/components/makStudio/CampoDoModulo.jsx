@@ -5,8 +5,8 @@ import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { B1Switch } from "@/components/cadastro/base1/Base1Ui";
-import { exemploDoLocale, lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
-import { valorNaTela } from "@/domain/makStudio/textosDoStudio";
+import { exemploDoLocale, formatarMoeda, lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
+import { ehDinheiro, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { t } from "@/lib/i18n";
 
 const CTL = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case");
@@ -20,8 +20,11 @@ const doExemplo = (/** @type {string} */ rotulo) => ({ id: EXEMPLO, rotulo: t("s
  * @param {{ campo: any, onChange: (v: any) => void } & Record<string, any>} props
  */
 function Numero({ campo, onChange, ...resto }) {
-  const deFora = campo.valor === null ? "" : /^-?\d+(\.\d+)?$/.test(String(campo.valor)) ? paraTextoDeEdicao(String(campo.valor), undefined, { casasMin: 0, casasMax: campo.casas }) : String(campo.valor);
+  const deFora = campo.valor === null ? "" : /^-?\d+(\.\d+)?$/.test(String(campo.valor)) ? paraTextoDeEdicao(String(campo.valor), undefined, { casasMin: campo.casas ?? 0, casasMax: campo.casas }) : String(campo.valor);
   const [digitado, setDigitado] = useState(/** @type {string|null} */ (null));
+  // Parado, o dinheiro mostra a moeda; ao tocar, vira o número para corrigir.
+  const [dentro, setDentro] = useState(false);
+  const parado = !dentro && ehDinheiro(campo) && /^\d+(\.\d+)?$/.test(String(campo.valor ?? "")) ? formatarMoeda(String(campo.valor), { casasMax: campo.casas }) : null;
   return (
     <input
       {...resto}
@@ -29,24 +32,28 @@ function Numero({ campo, onChange, ...resto }) {
       inputMode="decimal"
       autoComplete="off"
       className={`${CTL} tabular-nums`}
-      value={digitado ?? deFora}
+      value={digitado ?? parado ?? deFora}
       placeholder={exemploDoLocale(/** @type {any} */ (undefined), Math.min(campo.casas ?? 0, 2))}
       onChange={(e) => {
         setDigitado(e.target.value);
         const lido = lerNumeroLocal(e.target.value, undefined, { casas: campo.casas ?? 0, inteiros: 14 });
         onChange(lido.ok ? lido.valor : e.target.value.trim() || null);
       }}
-      onBlur={() => setDigitado(null)}
+      onFocus={() => setDentro(true)}
+      onBlur={() => { setDigitado(null); setDentro(false); }}
     />
   );
 }
 
 /**
- * Um campo da prévia, com as peças de sempre. Fotografia e posição só mostram o lugar delas: funcionam no módulo em uso.
- * @param {{ campo: any, novo?: boolean, onChange: (valor: any) => void }} props `campo`: o que `formularioDoRegistro` descreve
+ * Um campo de um módulo criado, com as peças de sempre. O que depende de estar em uso (cadastro, foto e posição) vem em
+ * `emUso`; na prévia, que não consulta nada, o cadastro é um exemplo e a foto e a posição só mostram o lugar delas.
+ * @param {{ campo: any, novo?: boolean, onChange: (valor: any) => void, emUso?: Record<string, (campo: any, onChange: (valor: any) => void) => React.ReactElement> }} props
+ *   `campo`: o que `formularioDoRegistro` descreve; `emUso`: por controle
  */
-export default function CampoDaPrevia({ campo, novo = false, onChange }) {
+export default function CampoDoModulo({ campo, novo = false, onChange, emUso = undefined }) {
   const { controle, valor, editavel, rotulo } = campo;
+  if (emUso?.[controle]) return emUso[controle](campo, onChange);
   const cheio = !(valor === null || valor === undefined || valor === "" || (Array.isArray(valor) && !valor.length));
   const soLer = !editavel || ["numero_automatico", "fotos", "posicao"].includes(controle);
   const comum = { "aria-label": rotulo, "data-testid": `previa-${campo.id}` };
@@ -65,7 +72,7 @@ export default function CampoDaPrevia({ campo, novo = false, onChange }) {
     if (controle === "numero_automatico") return texto(valor ? String(valor) : t("studio.automatico", "Automático"));
     if (controle === "fotos") return texto(t("studio.tirarOuEscolherFoto", "Tirar ou escolher foto"));
     if (controle === "posicao") return texto(t("studio.posicaoDoAparelho", "Posição do aparelho"));
-    if (soLer) return texto(valorNaTela(campo, valor));
+    if (soLer) return texto(valorNoRegistro(campo, valor));
     switch (controle) {
       case "texto_longo": return <textarea {...comum} rows={2} className={`${CTL} min-h-[2.5rem] resize-y`} value={valor ?? ""} maxLength={campo.max_caracteres ?? undefined} onChange={(e) => onChange(e.target.value)} />;
       case "numero": return <Numero {...comum} campo={campo} onChange={onChange} />;

@@ -16,8 +16,10 @@ export const ROTULO_DA_SITUACAO = {
   get desativado() { return t('studio.desativado', 'Desativado'); },
   get arquivado() { return t('studio.arquivado', 'Arquivado'); },
 };
-/** Some quando a tela de lançar existir. Até lá, quem publica precisa saber. */
-export const semTelaDeLancar = () => t('studio.semTelaDeLancar', 'A tela de lançar por ele ainda não existe: por enquanto, ninguém consegue lançar.');
+/** Some quando a tela de Permissões tiver uma linha para cada módulo criado. Até lá, quem publica precisa saber. */
+export const soOAdministrador = () => t('studio.soOAdministrador', 'Por enquanto, só o administrador da fazenda usa: liberar para outras pessoas em Permissões ainda não está pronto.');
+/** O aplicativo com entrada própria ainda não existe; o módulo dele, sim. */
+export const semEntradaDoAplicativo = () => t('studio.semEntradaDoAplicativo', 'O aplicativo ainda não tem uma entrada própria: por enquanto, cada módulo abre em Módulos criados, no menu.');
 /** @type {Record<import('./listaDoStudio').LinhaDoStudio['tipo'], string>} */
 export const ROTULO_DO_TIPO = {
   get modulo() { return t('studio.modulo', 'Módulo'); },

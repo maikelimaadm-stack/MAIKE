@@ -110,6 +110,10 @@ import {
   ClipboardList,
   History,
   Sprout,
+  Blocks,
+  Camera,
+  MapPin,
+  UserCheck,
 } from "lucide-react";
 import IconeGado from "@/lib/icones/IconeGado";
 import { t } from "@/lib/i18n";
@@ -123,6 +127,7 @@ export const ICONE_DO_MODULO = Object.freeze({
   "suporte-mapa": { get rotulo() { return t("common.suporteDoMapaEstoqueECadastrosDe", "Suporte do Mapa (estoque e cadastros de apoio)"); }, web: Boxes, sf: "shippingbox" },
   "gestao-rural": { get rotulo() { return t("common.gestaoRuralOFinanceiro", "Gestão Rural (o financeiro)"); }, web: Banknote, sf: "banknote" },
   patrimonio: { get rotulo() { return t("common.patrimonioEFrota", "Patrimônio e Frota"); }, web: Truck, sf: "truck.box" },
+  "modulos-criados": { get rotulo() { return t("navigation.modulosCriados", "Módulos criados"); }, web: Blocks, sf: "puzzlepiece.extension" },
   administracao: { get rotulo() { return t("common.administracao", "Administração"); }, web: Settings, sf: "gearshape" },
 });
 
@@ -213,6 +218,10 @@ export const ICONE_DA_ACAO = Object.freeze({
   publicar: { get rotulo() { return t("studio.publicar", "Publicar"); }, web: Upload, sf: "square.and.arrow.up" },
   criarPelaConversa: { get rotulo() { return t("studio.criarPelaConversa", "Criar pela conversa"); }, web: MessageCircle, sf: "bubble.left" },
   usarModelo: { get rotulo() { return t("studio.usarUmModeloPronto", "Usar um modelo pronto"); }, web: Copy, sf: "doc.on.doc" },
+  // D-PROD-744: usar um módulo criado — a foto, a posição do aparelho e quem aprova.
+  tirarFoto: { get rotulo() { return t("studio.tirarOuEscolherFoto", "Tirar ou escolher foto"); }, web: Camera, sf: "camera" },
+  marcarPosicao: { get rotulo() { return t("studio.marcarPosicao", "Marcar a posição"); }, web: MapPin, sf: "mappin" },
+  aprovar: { get rotulo() { return t("studio.aprovar", "Aprovar"); }, web: UserCheck, sf: "person.crop.circle.badge.checkmark" },
   atividadeLancada: { get rotulo() { return t("common.atividadeLancada", "Atividade lançada"); }, web: Sprout, sf: "leaf" },
 });
 

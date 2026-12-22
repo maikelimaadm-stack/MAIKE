@@ -331,6 +331,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/modulocriado/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ModuloCriado/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/centroscusto/",
       "destination": "/index.html"
     },
@@ -380,6 +388,14 @@
     },
     {
       "source": "/TiposTarefa/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/modulocriado",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ModuloCriado",
       "destination": "/index.html"
     },
     {

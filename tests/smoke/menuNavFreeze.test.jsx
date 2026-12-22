@@ -93,7 +93,8 @@ describe('NAV — Layout evita remount duplo e navegação duplicada', () => {
   it('dedupe de menu limpa intento após mudança de rota', () => {
     const layout = codigoDe('src/Layout.jsx');
     expect(layout).toMatch(/menuNavIntentRef\.current = null/);
-    expect(layout).toMatch(/\[location\.pathname\]/);
+    // D-PROD-744: dois módulos criados têm a mesma rota; o endereço no menu diz qual (é o pathname nas outras telas).
+    expect(layout).toMatch(/\[enderecoNoMenu\]/);
   });
 });
 

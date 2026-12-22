@@ -75,6 +75,7 @@ const TODAS_PAGINAS_SPA = [
   'Permissoes',
   // D-PROD-743: a tela de criar módulos.
   'MakStudio',
+  'ModuloCriado',
   'Parceiros',
   'CentrosCusto',
   'CentrosResultado',
@@ -166,14 +167,14 @@ describe('VERCEL-SPA — documento vs JSON', () => {
 });
 
 describe('VERCEL-SPA — matriz das páginas', () => {
-  it('a matriz tem as 38 páginas do manifesto, nem mais nem menos', () => {
+  it('a matriz tem as 39 páginas do manifesto, nem mais nem menos', () => {
     const scope = JSON.parse(readFileSync('config/mapa-manejo-scope.json', 'utf8'));
-    expect(TODAS_PAGINAS_SPA).toHaveLength(38);
+    expect(TODAS_PAGINAS_SPA).toHaveLength(39);
     expect([...TODAS_PAGINAS_SPA].sort()).toEqual([...scope.allowedPages].sort());
     // 2 rewrites da API nativa + 4 por página (minúsculas e PascalCase, com e sem barra final)
     // + 4 por rota manual pública (designlab, privacidade, termos, suporte, excluir-conta — páginas legais)
     // + 2 para /Excluir-Conta (cada palavra em maiúscula, com e sem barra final).
-    expect(rewrites).toHaveLength(2 + 4 * 38 + 4 * 5 + 2);
+    expect(rewrites).toHaveLength(2 + 4 * 39 + 4 * 5 + 2);
   });
 
   it('as páginas removidas (as quatro da D-PROD-162, o Apontamentos de Atividade, D-PROD-200, e Lançamento de Atividades e Serviços, D-PROD-383) não têm rewrite (nem no vercel.json)', () => {

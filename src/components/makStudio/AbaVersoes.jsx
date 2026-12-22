@@ -1,11 +1,15 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import SeloDaSituacao from "./SeloDaSituacao";
 import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
 import { compararVersoesDaPeca, fraseDaRecusa, mudarSituacaoDoConjunto, voltarParaVersao } from "@/services/makStudioService";
-import { semTelaDeLancar } from "@/domain/makStudio/textosDoStudio";
+import { soOAdministrador } from "@/domain/makStudio/textosDoStudio";
+import { CHAVE_DO_USO } from "@/services/usoDoStudioService";
+import { urlDoModuloCriado } from "@/lib/menuConfig";
+import { createPageUrl } from "@/utils";
 import { dataHoraNaTela } from "@/lib/regional/formato";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
@@ -18,6 +22,7 @@ const primeira = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slic
 /** O que está publicado, o que o rascunho muda e a volta a uma versão. @param {{ mesa: import("./useMesaDoStudio").MesaDoStudio, empresaId: string|null }} props */
 export default function AbaVersoes({ mesa, empresaId }) {
   const cliente = useQueryClient();
+  const navegar = useNavigate();
   const [vendo, setVendo] = useState(/** @type {{ numero: number, mudancas: any[] }|null} */ (null));
   const [ocupado, setOcupado] = useState(false);
   const conjunto = mesa.conjunto;
@@ -34,7 +39,7 @@ export default function AbaVersoes({ mesa, empresaId }) {
     } catch (e) {
       notifyWarning(t("studio.naoDeu", "Não deu para mudar"), fraseDaRecusa(e, t("studio.tenteDeNovo", "Confira a internet e tente de novo.")));
     } finally {
-      await cliente.invalidateQueries({ queryKey: [CHAVE_DO_STUDIO] });
+      await Promise.all([CHAVE_DO_STUDIO, CHAVE_DO_USO].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
       setOcupado(false);
     }
   };
@@ -97,8 +102,17 @@ export default function AbaVersoes({ mesa, empresaId }) {
         </Cartao>
       ) : null}
       {versoes.length && definicao.situacao !== "arquivado" ? (
-        <Cartao titulo={t("studio.emUso", "Em uso")} testId="studio-em-uso">
-          {definicao.situacao === "desativado" ? null : <Nota>{semTelaDeLancar()}</Nota>}
+        <Cartao
+          titulo={t("studio.emUso", "Em uso")}
+          testId="studio-em-uso"
+          acao={mesa.modulo && definicao.situacao !== "desativado" ? (
+            <div className="mk-studio__acoes">
+              {definicao.versao_teste !== null && definicao.versao_teste !== definicao.versao_real ? <Botao rotulo={t("studio.usarEmTeste", "Usar em teste")} onClick={() => navegar(`${createPageUrl(urlDoModuloCriado(definicao.id))}&teste=1`)} testId="studio-usar-teste" /> : null}
+              {definicao.versao_real !== null ? <Botao rotulo={t("studio.abrirModulo", "Abrir")} onClick={() => navegar(createPageUrl(urlDoModuloCriado(definicao.id)))} testId="studio-abrir-modulo" /> : null}
+            </div>
+          ) : null}
+        >
+          {definicao.situacao === "desativado" ? null : <Nota>{soOAdministrador()}</Nota>}
           <Linhas>
             <Linha
               nome={definicao.situacao === "desativado" ? t("studio.estaDesativado", "Está desativado") : t("studio.estaAtivo", "Está ativo")}
