@@ -38,6 +38,7 @@
   "estaConfirmacaoJaFoiUsadaComOutro": "This confirmation was already used with different content. Check the list of areas.",
   "estaContaEstaDesativada": "This account is deactivated.",
   "estaContaNaoTemAcessoAEste": "This account does not have access to this system. Ask the farm administrator for access.",
+  "estaCulturaEstaEmUso": "This crop is in use (areas on the map or forage measurements) and cannot be deleted. Deactivate it instead of deleting it.",
   "estaCulturaNaoFoiEncontradaAtualizeA": "This crop was not found. Refresh the list and try again.",
   "estaCurvaDeGanhoNaoFoiEncontrada": "This gain curve was not found. Refresh the list and try again.",
   "estaEstacaoNaoFoiEncontradaAtualizeA": "This season was not found. Refresh the list and try again.",
@@ -110,7 +111,9 @@
   "nadaFoiGravado2": "{{comMaiuscula}}. Nothing was saved.",
   "naoEPossivelEditarOLoteEle": "The lot cannot be edited: it already has movements, herd work or records after its entry.",
   "naoEPossivelExcluirACategoriaDe": "The herd work category cannot be deleted: there are linked records.",
+  "naoEPossivelExcluirACategoriaEmUso": "The category cannot be deleted: there are subcategories or products with it. Deactivate the category instead of deleting it.",
   "naoEPossivelExcluirAEmpresaExistem": "The company cannot be deleted: there are records linked to it (sectors, areas, lots, products, tasks…). Nothing was deleted.",
+  "naoEPossivelExcluirAMarcaHaProdutos": "The brand cannot be deleted: there are products with it. Change the brand of those products or deactivate the brand.",
   "naoEPossivelExcluirAUnidadeDe": "The unit of measure cannot be deleted: there are linked records.",
   "naoEPossivelExcluirExistemRegistrosVinculados": "Cannot delete: there are linked records.",
   "naoEPossivelExcluirExistemSubcategoriasVinculadas": "Cannot delete: there are linked subcategories.",
@@ -167,8 +170,5 @@
   "voceNaoPodeDesativarASuaPropria": "You cannot deactivate your own account.",
   "voceNaoPodeRemoverAsSuasProprias": "You cannot remove your own permissions.",
   "voceNaoTemAcessoAEsteRegistro": "You do not have access to this record.",
-  "voceNaoTemPermissaoParaEstaAcao": "You do not have permission for this action. Nothing was saved. Ask the farm administrator to grant it in Users.",
-  "naoEPossivelExcluirAMarcaHaProdutos": "The brand cannot be deleted: there are products with it. Change the brand of those products or deactivate the brand.",
-  "naoEPossivelExcluirACategoriaEmUso": "The category cannot be deleted: there are subcategories or products with it. Deactivate the category instead of deleting it.",
-  "estaCulturaEstaEmUso": "This crop is in use (areas on the map or forage measurements) and cannot be deleted. Deactivate it instead of deleting it."
+  "voceNaoTemPermissaoParaEstaAcao": "You do not have permission for this action. Nothing was saved. Ask the farm administrator to grant it in Users."
 }

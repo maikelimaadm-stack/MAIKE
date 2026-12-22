@@ -38,6 +38,7 @@
   "estaConfirmacaoJaFoiUsadaComOutro": "Esta confirmación ya se usó con otro contenido. Revise la lista de áreas.",
   "estaContaEstaDesativada": "Esta cuenta está desactivada.",
   "estaContaNaoTemAcessoAEste": "Esta cuenta no tiene acceso a este sistema. Pida acceso al administrador del establecimiento.",
+  "estaCulturaEstaEmUso": "Este cultivo está en uso (áreas del mapa o mediciones de forraje) y no se puede eliminar. Desactívelo en vez de eliminarlo.",
   "estaCulturaNaoFoiEncontradaAtualizeA": "No se encontró este cultivo. Actualice la lista e intente de nuevo.",
   "estaCurvaDeGanhoNaoFoiEncontrada": "No se encontró esta curva de ganancia. Actualice la lista e intente de nuevo.",
   "estaEstacaoNaoFoiEncontradaAtualizeA": "No se encontró esta temporada. Actualice la lista e intente de nuevo.",
@@ -110,7 +111,9 @@
   "nadaFoiGravado2": "{{comMaiuscula}}. No se guardó nada.",
   "naoEPossivelEditarOLoteEle": "No es posible editar el lote: ya tiene movimientos, manejo o registros después de la entrada.",
   "naoEPossivelExcluirACategoriaDe": "No es posible eliminar la categoría de manejo: existen registros vinculados.",
+  "naoEPossivelExcluirACategoriaEmUso": "No es posible eliminar la categoría: hay subcategorías o productos con ella. Desactive la categoría en vez de eliminarla.",
   "naoEPossivelExcluirAEmpresaExistem": "No es posible eliminar la empresa: existen registros vinculados a ella (sectores, áreas, lotes, productos, tareas…). No se eliminó nada.",
+  "naoEPossivelExcluirAMarcaHaProdutos": "No es posible eliminar la marca: hay productos con ella. Cambie la marca de esos productos o desactive la marca.",
   "naoEPossivelExcluirAUnidadeDe": "No es posible eliminar la unidad de medida: existen registros vinculados.",
   "naoEPossivelExcluirExistemRegistrosVinculados": "No es posible eliminar: existen registros vinculados.",
   "naoEPossivelExcluirExistemSubcategoriasVinculadas": "No es posible eliminar: existen subcategorías vinculadas.",
@@ -167,8 +170,5 @@
   "voceNaoPodeDesativarASuaPropria": "No puede desactivar su propia cuenta.",
   "voceNaoPodeRemoverAsSuasProprias": "No puede quitar sus propios permisos.",
   "voceNaoTemAcessoAEsteRegistro": "No tiene acceso a este registro.",
-  "voceNaoTemPermissaoParaEstaAcao": "No tiene permiso para esta acción. No se guardó nada. Pida al administrador del establecimiento que lo habilite en Usuarios.",
-  "naoEPossivelExcluirAMarcaHaProdutos": "No es posible eliminar la marca: hay productos con ella. Cambie la marca de esos productos o desactive la marca.",
-  "naoEPossivelExcluirACategoriaEmUso": "No es posible eliminar la categoría: hay subcategorías o productos con ella. Desactive la categoría en vez de eliminarla.",
-  "estaCulturaEstaEmUso": "Este cultivo está en uso (áreas del mapa o mediciones de forraje) y no se puede eliminar. Desactívelo en vez de eliminarlo."
+  "voceNaoTemPermissaoParaEstaAcao": "No tiene permiso para esta acción. No se guardó nada. Pida al administrador del establecimiento que lo habilite en Usuarios."
 }

@@ -36,6 +36,7 @@
   "entradaDeAnimais": "Animal entry",
   "entradas": "Stock in",
   "enviandoRegistrosAntesDeSair": "Sending records before signing out…",
+  "excluidos": "Deleted",
   "excluirPainel": "Delete panel",
   "existemCamposObrigatoriosNosDisponiveisVolteEles": "There are required fields among the available ones: {{missingRequiredFields}}. Move them back to the layout before saving.",
   "expandirMenuLateral": "Expand side menu",
@@ -46,6 +47,7 @@
   "htmlBodyOverscrollBehaviorNoneButtonRole": "\n        html, body { overscroll-behavior: none; }\n        button, [role=\"button\"], a { -webkit-user-select: none; user-select: none; }\n        .safe-area-top { padding-top: env(safe-area-inset-top); }\n        .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }\n      ",
   "lancamentosFinanceiros": "Financial entries",
   "lista": "List",
+  "lixeira": "Trash",
   "locaisDeEstoque": "Storage locations",
   "maior": "Highest",
   "manejo": "Herd work",
@@ -98,7 +100,5 @@
   "voceNaoTemPermissaoParaNestaTela": "You don't have permission to {{ACTION_LABELS}} on this screen.",
   "voceNaoTemPermissaoParaVisualizarEsta": "You don't have permission to view this screen.",
   "voltarParaALista": "Back to list",
-  "voltarParaTodosOsModulos": "Back to all modules",
-  "lixeira": "Trash",
-  "excluidos": "Deleted"
+  "voltarParaTodosOsModulos": "Back to all modules"
 }

@@ -38,6 +38,7 @@
   "estaConfirmacaoJaFoiUsadaComOutro": "Esta confirmação já foi usada com outro conteúdo. Confira a lista de áreas.",
   "estaContaEstaDesativada": "Esta conta está desativada.",
   "estaContaNaoTemAcessoAEste": "Esta conta não tem acesso a este sistema. Peça acesso ao administrador da fazenda.",
+  "estaCulturaEstaEmUso": "Esta cultura está em uso (áreas do mapa ou medições de forragem) e não pode ser excluída. Inative-a em vez de excluir.",
   "estaCulturaNaoFoiEncontradaAtualizeA": "Esta cultura não foi encontrada. Atualize a lista e tente novamente.",
   "estaCurvaDeGanhoNaoFoiEncontrada": "Esta curva de ganho não foi encontrada. Atualize a lista e tente novamente.",
   "estaEstacaoNaoFoiEncontradaAtualizeA": "Esta estação não foi encontrada. Atualize a lista e tente novamente.",
@@ -110,7 +111,9 @@
   "nadaFoiGravado2": "{{comMaiuscula}}. Nada foi gravado.",
   "naoEPossivelEditarOLoteEle": "Não é possível editar o lote: ele já tem movimentação, manejo ou registro depois da entrada.",
   "naoEPossivelExcluirACategoriaDe": "Não é possível excluir a categoria de manejo: existem registros vinculados.",
+  "naoEPossivelExcluirACategoriaEmUso": "Não é possível excluir a categoria: há subcategorias ou produtos com ela. Inative a categoria em vez de excluir.",
   "naoEPossivelExcluirAEmpresaExistem": "Não é possível excluir a empresa: existem registros vinculados a ela (setores, áreas, lotes, produtos, tarefas…). Nada foi apagado.",
+  "naoEPossivelExcluirAMarcaHaProdutos": "Não é possível excluir a marca: há produtos com ela. Troque a marca desses produtos ou inative a marca.",
   "naoEPossivelExcluirAUnidadeDe": "Não é possível excluir a unidade de medida: existem registros vinculados.",
   "naoEPossivelExcluirExistemRegistrosVinculados": "Não é possível excluir: existem registros vinculados.",
   "naoEPossivelExcluirExistemSubcategoriasVinculadas": "Não é possível excluir: existem subcategorias vinculadas.",
@@ -167,8 +170,5 @@
   "voceNaoPodeDesativarASuaPropria": "Você não pode desativar a sua própria conta.",
   "voceNaoPodeRemoverAsSuasProprias": "Você não pode remover as suas próprias permissões.",
   "voceNaoTemAcessoAEsteRegistro": "Você não tem acesso a este registro.",
-  "voceNaoTemPermissaoParaEstaAcao": "Você não tem permissão para esta ação. Nada foi gravado. Peça ao administrador da fazenda para liberar em Usuários.",
-  "naoEPossivelExcluirAMarcaHaProdutos": "Não é possível excluir a marca: há produtos com ela. Troque a marca desses produtos ou inative a marca.",
-  "naoEPossivelExcluirACategoriaEmUso": "Não é possível excluir a categoria: há subcategorias ou produtos com ela. Inative a categoria em vez de excluir.",
-  "estaCulturaEstaEmUso": "Esta cultura está em uso (áreas do mapa ou medições de forragem) e não pode ser excluída. Inative-a em vez de excluir."
+  "voceNaoTemPermissaoParaEstaAcao": "Você não tem permissão para esta ação. Nada foi gravado. Peça ao administrador da fazenda para liberar em Usuários."
 }

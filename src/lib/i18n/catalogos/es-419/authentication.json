@@ -36,11 +36,13 @@
   "novaIgualAoUsuario": "La nueva contraseña no puede ser igual al usuario.",
   "novaSenha": "Nueva contraseña",
   "novaSenhaMinimo": "La nueva contraseña debe tener al menos {{minimo}} caracteres.",
+  "organizacaoExcluidaPodeVoltar": "Esta organización fue eliminada y todavía puede volver, con todos los registros. Los demás usuarios se registran de nuevo.",
   "passouDoPrazoSemInternet": "Hace tiempo que este dispositivo no se comunica con el servidor. Conéctate a internet para entrar. Lo que está en Esperando envío sigue guardado aquí.",
   "pastosLotesManejosETarefasDaFazenda": "Potreros, lotes, manejos y tareas del campo en un solo lugar, en la computadora o el celular.",
   "peloMenosCaracteresDigiteANovaSenha": "Al menos {{SENHA_MINIMA}} caracteres. Escriba la nueva contraseña dos veces.",
   "privacidade": "Privacidad",
   "regrasDaSenha": "Al menos {{minimo}} caracteres, diferente de la contraseña temporal y del usuario.",
+  "restaurarOrganizacao": "Restaurar organización",
   "salvando": "Guardando…",
   "salvarNovaSenha": "Guardar nueva contraseña",
   "senha": "Contraseña",
@@ -57,7 +59,5 @@
   "usuario": "Usuario",
   "validando": "Validando…",
   "verifiqueSuaConexaoOuTenteNovamente": "Revisa tu conexión o inténtalo de nuevo.",
-  "voltarAoLogin": "Volver al ingreso",
-  "organizacaoExcluidaPodeVoltar": "Esta organización fue eliminada y todavía puede volver, con todos los registros. Los demás usuarios se registran de nuevo.",
-  "restaurarOrganizacao": "Restaurar organización"
+  "voltarAoLogin": "Volver al ingreso"
 }

@@ -36,6 +36,7 @@
   "entradaDeAnimais": "Entrada de animales",
   "entradas": "Entradas",
   "enviandoRegistrosAntesDeSair": "Enviando registros antes de salir…",
+  "excluidos": "Eliminados",
   "excluirPainel": "Eliminar panel",
   "existemCamposObrigatoriosNosDisponiveisVolteEles": "Hay campos obligatorios entre los disponibles: {{missingRequiredFields}}. Devuélvalos al diseño antes de guardar.",
   "expandirMenuLateral": "Expandir menú lateral",
@@ -46,6 +47,7 @@
   "htmlBodyOverscrollBehaviorNoneButtonRole": "\n        html, body { overscroll-behavior: none; }\n        button, [role=\"button\"], a { -webkit-user-select: none; user-select: none; }\n        .safe-area-top { padding-top: env(safe-area-inset-top); }\n        .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }\n      ",
   "lancamentosFinanceiros": "Registros financieros",
   "lista": "Lista",
+  "lixeira": "Papelera",
   "locaisDeEstoque": "Lugares de stock",
   "maior": "Mayor",
   "manejo": "Manejo",
@@ -98,7 +100,5 @@
   "voceNaoTemPermissaoParaNestaTela": "No tiene permiso para {{ACTION_LABELS}} en esta pantalla.",
   "voceNaoTemPermissaoParaVisualizarEsta": "No tiene permiso para ver esta pantalla.",
   "voltarParaALista": "Volver a la lista",
-  "voltarParaTodosOsModulos": "Volver a todos los módulos",
-  "lixeira": "Papelera",
-  "excluidos": "Eliminados"
+  "voltarParaTodosOsModulos": "Volver a todos los módulos"
 }
