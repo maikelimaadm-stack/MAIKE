@@ -147,7 +147,7 @@ const cenario = async () => {
 
 /** O registro inteiro do banco (com as linhas em vigor), sem o que tem de ser outro: ids, carimbos e movimentos. */
 const igual = (valor) =>
-  JSON.parse(JSON.stringify(valor, (chave, v) => (['id', 'updatedAt', 'operation_id', 'apontamento_atividade_id', 'diario_maquina_id', 'manutencao_id', 'numero_movimentacao', 'lancamento_origem_id'].includes(chave) || chave.startsWith('movimentacao_est') ? undefined : v)));
+  JSON.parse(JSON.stringify(valor, (chave, v) => (['id', 'updatedAt', 'operation_id', 'apontamento_atividade_id', 'diario_maquina_id', 'abastecimento_id', 'manutencao_id', 'numero_movimentacao', 'lancamento_origem_id'].includes(chave) || chave.startsWith('movimentacao_est') ? undefined : v)));
 const MOVIMENTO = { select: { data_movimentacao: true, quantidade: true, valor_total: true, lotes_consumidos: true, motivo_movimentacao: true } };
 const semCarimbo = (linhas) => linhas.map((l) => ({ ...l, createdAt: undefined }));
 const atividadeNoBanco = async (x, id) => {
@@ -157,7 +157,14 @@ const atividadeNoBanco = async (x, id) => {
   });
   return igual({ ...a, produtos: semCarimbo(a.produtos), maquinas: semCarimbo(a.maquinas), maoObra: semCarimbo(a.maoObra) });
 };
+/** D-PROD-760: o abastecimento do diário é o registro único (`AbastecimentoBem`). */
+const abastecimentoNoBanco = async (x, id) => {
+  const a = await prisma().abastecimentoBem.findUnique({ where: { cliente_id_id: { cliente_id: x.c, id } }, include: { consumos: { orderBy: { ordem: 'asc' } }, movimentacao: MOVIMENTO } });
+  return a && igual({ ...a, numero: undefined, versao: undefined, consumos: semCarimbo(a.consumos) });
+};
 const diarioNoBanco = async (x, id) => {
+  const a = await abastecimentoNoBanco(x, id);
+  if (a) return a;
   const d = await prisma().diarioMaquina.findUnique({ where: { cliente_id_id: { cliente_id: x.c, id } }, include: { produtos: { where: { excluido_em: null }, orderBy: { ordem: 'asc' }, include: { movimento: MOVIMENTO } } } });
   return igual({ ...d, produtos: semCarimbo(d.produtos) });
 };
@@ -430,14 +437,15 @@ describe('lixeira — diário da máquina e o serviço inteiro', () => {
       await excluir(x, d);
       assert.deepEqual(await saldos(), semNada, tipo);
       const [item] = await x.lixeira();
-      assert.deepEqual([item.tipo, item.registro_id, item.nome, item.empresa_id], ['DiarioMaquina', d.id, `${rotulo} · Trator 1 · ADUBAÇÃO · PASTO 3 · 10/06/2027`, x.e.id]);
+      assert.deepEqual([item.tipo, item.registro_id, item.nome, item.empresa_id], [tipo === 'abastecimento' ? 'AbastecimentoBem' : 'DiarioMaquina', d.id, `${rotulo} · Trator 1 · ADUBAÇÃO · PASTO 3 · 10/06/2027`, x.e.id]);
       const r = await x.ok(x.restaurar(item.id));
       assert.deepEqual(r.avisos, [], tipo);
       assert.deepEqual(await diarioNoBanco(x, r.item.restaurado_como_id), antes, tipo);
       assert.deepEqual(await saldos(), comEle, tipo);
       assert.equal((await prisma().maquinaServico.findUnique({ where: { id: m.id } })).implemento_bem_id, implemento, tipo);
       assert.equal((await x.ok(x.restaurar(item.id))).repetido, true);
-      assert.equal(await prisma().diarioMaquina.count({ where: { cliente_id: x.c, excluido_em: null } }), 1, tipo);
+      const emVigor = (await prisma().diarioMaquina.count({ where: { cliente_id: x.c, excluido_em: null } })) + (await prisma().abastecimentoBem.count({ where: { cliente_id: x.c, status: 'CONFIRMADO' } }));
+      assert.equal(emVigor, 1, tipo);
       // Sai de vez da conta para o próximo tipo.
       await excluir(x, { id: r.item.restaurado_como_id });
       await prisma().itemLixeira.deleteMany({ where: { cliente_id: x.c } });
@@ -488,7 +496,7 @@ describe('lixeira — diário da máquina e o serviço inteiro', () => {
     await excluir(x, d);
     await x.ok(x.req('DELETE', `${AVULSOS}/${s.id}`), 204);
     const itens = await x.lixeira();
-    assert.deepEqual(itens.map((i) => i.tipo), ['ApontamentoAtividade', 'DiarioMaquina'], 'a atividade é um item só');
+    assert.deepEqual(itens.map((i) => i.tipo), ['ApontamentoAtividade', 'AbastecimentoBem'], 'a atividade é um item só');
     assert.equal((await prisma().maquinaServico.findUnique({ where: { id: m.id } })).ativo, false);
 
     const cedo = await x.restaurar(itens[1].id);
@@ -501,8 +509,8 @@ describe('lixeira — diário da máquina e o serviço inteiro', () => {
     assert.deepEqual([ligada.servico_id, ligada.maquina_servico_id], [novo, m.id]);
 
     const volta = (await x.ok(x.restaurar(itens[1].id))).item.restaurado_como_id;
-    const diario = await prisma().diarioMaquina.findUnique({ where: { id: volta }, include: { produtos: true } });
-    assert.deepEqual([diario.servico_id, diario.maquina_servico_id, diario.produtos[0].servico_id, await x.saldo(x.diesel)], [novo, m.id, novo, 420]);
+    const abastecimento = await prisma().abastecimentoBem.findUnique({ where: { id: volta } });
+    assert.deepEqual([abastecimento.servico_id, abastecimento.maquina_servico_id, abastecimento.status, await x.saldo(x.diesel)], [novo, m.id, 'CONFIRMADO', 420]);
     await x.conferenciaLimpa();
   });
 

@@ -459,14 +459,15 @@ export const FLUXOS_NEGOCIO = Object.freeze([
     id: 'abastecimento.abastecer',
     modulo: 'abastecimento',
     passos: [
-      { operacao: 'abastecimento.opcoes_bens.consultar' },
-      { operacao: 'abastecimento.opcoes_tanques.consultar' },
-      { operacao: 'abastecimento.opcoes_produtos.consultar' },
-      { operacao: 'abastecimento.opcoes_locais.consultar' },
+      { operacao: 'abastecimento.opcoes_formulario.consultar' },
       { operacao: 'abastecimento.previa' },
       { operacao: 'abastecimento.confirmar' },
     ],
-    regras: [em('backend/src/modules/patrimonio/abastecimentoPlano.js', 'ESTOQUE_SALDO_INSUFICIENTE')],
+    regras: [
+      em('backend/src/modules/patrimonio/abastecimentoPlano.js', 'ESTOQUE_SALDO_INSUFICIENTE'),
+      em('backend/src/modules/processosArea/abastecimentoNoDiario.js', 'lancarNoDiario'),
+      em('backend/src/modules/patrimonio/abastecimentoVinculos.js', 'area_de_outro_setor'),
+    ],
     textos: {
       'pt-BR': {
         rotulo: 'Abastecer máquina ou veículo',
@@ -474,14 +475,15 @@ export const FLUXOS_NEGOCIO = Object.freeze([
         gatilhos: ['abastec', 'diesel', 'combustivel', 'gasolina'],
         descricao: 'Lançar o combustível que entrou numa máquina, baixando do depósito de onde saiu.',
         passos: [
-          'Achar a máquina ou o veículo.',
-          'Achar o tanque da máquina (precisa da máquina).',
-          'Achar o produto que a máquina recebe (precisa da máquina).',
-          'Achar o depósito de onde sai o produto (precisa do produto).',
+          'Achar a máquina, o combustível e o depósito de onde ele sai (uma consulta só; ela também traz quem abasteceu, a atividade, o setor e a área).',
           'Ver a prévia: saldo, quantidade e avisos, sem gravar.',
           'Confirmar o abastecimento.',
         ],
-        regras: ['O depósito precisa ter saldo do produto; sem saldo, nada é gravado.'],
+        regras: [
+          'O depósito precisa ter saldo do produto; sem saldo, nada é gravado.',
+          'É um registro só: o abastecimento lançado no mapa aparece no menu Abastecimentos, e o do menu com a atividade aparece no mapa.',
+          'Responsável, atividade, setor e área são opcionais; o setor é escolhido antes da área.',
+        ],
         cuidados: [],
       },
     },

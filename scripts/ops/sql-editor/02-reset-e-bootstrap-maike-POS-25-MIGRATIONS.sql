@@ -64,6 +64,8 @@ DECLARE
     -- D-PROD-608: as máquinas do serviço saem antes do apontamento, do movimento, do bem, do parceiro, do produto, do
     -- depósito e da Empresa, que elas referenciam (RESTRICT); filhas antes das mães (produto do diário, diário, máquina).
     'ManutencaoBemItem','ManutencaoBem','PlanoManutencaoBem',
+    -- D-PROD-760: o abastecimento (e as fatias FIFO dele) sai antes da máquina do serviço e do apontamento, que ele referencia.
+    'AbastecimentoBemConsumoLote','AbastecimentoBem',
     'DiarioMaquinaProduto','DiarioMaquina','MaquinaServico','ServicoConcluido',
     -- D-PROD-623: a conversa do assistente sai primeiro; referencia só o Cliente
     'ConversaAssistente',
@@ -75,7 +77,6 @@ DECLARE
     -- D-PROD-591: as automações e os avisos internos saem primeiro (o aviso antes da automação que ele referencia); referenciam só o Cliente
     'AvisoInterno','Automacao',
     'ApontamentoAtividadeMaquina','ApontamentoAtividadeMaoObra',
-    'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
     'TarefaResponsavel','AnexoTarefa','ComentarioTarefa',
     'HistoricoLancamentoTarefa','LancamentoTarefa','PesoRebanho','PartidaRebanho','EventoRebanho','PosicaoRebanho','RebanhoLedgerAtivacao',
@@ -217,7 +218,7 @@ BEGIN
         RAISE EXCEPTION 'MAIKE-02: a tabela preservada % tem linhas que podem referenciar o tenant; revise. Nada foi alterado.', r.filha;
       END IF;
     ELSIF r.filha = ANY (v_ordem) AND r.mae = ANY (v_ordem) THEN
-      IF r.filha = r.mae AND r.filha NOT IN ('Categoria', 'CentroCusto', 'CentroResultado', 'NaturezaFinanceira') THEN
+      IF r.filha = r.mae AND r.filha NOT IN ('Categoria', 'CentroCusto', 'CentroResultado', 'NaturezaFinanceira', 'AbastecimentoBem') THEN
         RAISE EXCEPTION 'MAIKE-02: auto-referência inesperada em %. Nada foi alterado.', r.filha;
       END IF;
       IF r.filha <> r.mae AND array_position(v_ordem, r.filha) > array_position(v_ordem, r.mae) THEN
@@ -286,6 +287,8 @@ BEGIN
   UPDATE "CentroResultado" SET pai_id = NULL WHERE cliente_id = ANY (v_ids) AND pai_id IS NOT NULL;
   -- D-PROD-153: árvore das naturezas financeiras (FK composta com pai_id anulável).
   UPDATE "NaturezaFinanceira" SET pai_id = NULL WHERE cliente_id = ANY (v_ids) AND pai_id IS NOT NULL;
+  -- D-PROD-760: a versão anterior de um abastecimento corrigido aponta para ele (FK composta com versao_de_id anulável).
+  UPDATE "AbastecimentoBem" SET versao_de_id = NULL WHERE cliente_id = ANY (v_ids) AND versao_de_id IS NOT NULL;
   FOREACH v_tab IN ARRAY c_tenant LOOP
     EXECUTE format('DELETE FROM public.%I WHERE cliente_id = ANY ($1)', v_tab) USING v_ids;
     GET DIAGNOSTICS v_n = ROW_COUNT;

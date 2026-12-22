@@ -13,6 +13,7 @@
  * - A troca de implemento corrigida atualiza a máquina do serviço só se ela ainda estiver com o implemento antigo; a
  *   exclusão não desfaz a troca (a máquina do serviço tem a própria tela).
  * - Antes da migration 20270103100000_manutencao_bem as duas rotas respondem 422 `manutencao_indisponivel`.
+ * - D-PROD-760: o abastecimento é o registro único da máquina (`abastecimentoNoDiario.js`): corrige-se e exclui-se lá.
  * - Travas: a máquina do serviço (FOR UPDATE) → o registro (FOR UPDATE) → Empresa (FOR SHARE, em hojeDaEmpresa) → o
  *   estoque (helpers da E1), a mesma ordem do lançamento.
  */
@@ -37,6 +38,7 @@ import { baixarLinhas, devolverLinhas, devolverNaExclusao, exigirNadaDepois } fr
 import { exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { linhasParaRefazer, nomeNaLixeira } from './dadosParaLixeira.js';
+import { corrigirNoDiario, ehAbastecimentoDoDiario, excluirNoDiario } from './abastecimentoNoDiario.js';
 
 export const TIPO_DIARIO_CORRIGIR = 'diario_maquina_corrigir';
 
@@ -175,6 +177,7 @@ export const corrigirDiario = async (contexto, id, entrada) => {
   if (mexeEstoque && !entrada.operation_id) throw processoAreaInvalido('operation_id_obrigatorio');
 
   const corpo = async (/** @type {any} */ tx) => {
+    if (await ehAbastecimentoDoDiario(tx, cli, id)) return corrigirNoDiario(tx, contexto, id, entrada);
     const { d, ms } = await travarELer(tx, cli, id);
     if (entrada.tipo !== undefined && entrada.tipo !== d.tipo) {
       throw maquinaServicoInvalido('tipo_nao_muda', 'o tipo do registro não muda na correção: exclua e lance de novo', { field: 'tipo' });
@@ -352,6 +355,7 @@ export const excluirDiario = async (contexto, id) => {
   await exigirMaquinasServicoNoBanco(prisma, 'id');
   await exigirManutencaoNoBanco(prisma, 'id');
   return emTransacao(TRANSACAO_LONGA, async (tx) => {
+    if (await ehAbastecimentoDoDiario(tx, cli, id)) return excluirNoDiario(tx, contexto, id);
     const { d, ms } = await travarELer(tx, cli, id);
     const vigentes = d.produtos ?? [];
     const { linhas, saidas } = await linhasParaRefazer(tx, cli, vigentes);
