@@ -15,10 +15,8 @@
 
 import { createRequire } from 'node:module';
 
-const requireDaqui = createRequire(import.meta.url);
-
 /** A fábrica que o Fastify usa por padrão, resolvida a partir DELE: a mesma versão, sem dependência nova. */
-const fabricaDoFastify = () => createRequire(requireDaqui.resolve('fastify'))('@fastify/ajv-compiler')();
+const fabricaDoFastify = () => createRequire(createRequire(import.meta.url).resolve('fastify'))('@fastify/ajv-compiler')();
 
 /**
  * A fábrica, ou `null` se o pacote não for achado onde o servidor roda (empacotamento diferente): o servidor então sobe
