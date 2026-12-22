@@ -220,6 +220,7 @@ export const ICONE_DA_ACAO = Object.freeze({
   testar: { get rotulo() { return t("studio.testar", "Testar"); }, web: FlaskConical, sf: "testtube.2" },
   publicar: { get rotulo() { return t("studio.publicar", "Publicar"); }, web: Upload, sf: "square.and.arrow.up" },
   criarPelaConversa: { get rotulo() { return t("studio.criarPelaConversa", "Criar pela conversa"); }, web: MessageCircle, sf: "bubble.left" },
+  camposNumCadastro: { get rotulo() { return t("studio.camposNumCadastro", "Campos num cadastro"); }, web: ListPlus, sf: "text.badge.plus" },
   usarModelo: { get rotulo() { return t("studio.usarUmModeloPronto", "Usar um modelo pronto"); }, web: Copy, sf: "doc.on.doc" },
   // D-PROD-744: usar um módulo criado — a foto, a posição do aparelho e quem aprova.
   tirarFoto: { get rotulo() { return t("studio.tirarOuEscolherFoto", "Tirar ou escolher foto"); }, web: Camera, sf: "camera" },

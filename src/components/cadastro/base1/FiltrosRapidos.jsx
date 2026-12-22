@@ -145,16 +145,17 @@ export function opcoesDeOrdenacao(colunas) {
 /**
  * Filtros que aparecem na faixa quando a tela não escolhe: a situação (ativo) e as
  * primeiras colunas com poucos valores distintos.
- * @param {Array<{ id: string; cellKind?: string }>} colunas
+ * @param {Array<{ id: string; cellKind?: string; filtroRapido?: boolean }>} colunas `filtroRapido`: entra sempre, além das automáticas (D-PROD-749)
  * @param {object[]} linhas
  * @param {(linha: object, id: string) => unknown} valorDe
  */
 export function filtrosRapidosAutomaticos(colunas, linhas, valorDe) {
   const escolhidos = colunas.filter((c) => c.cellKind === "ativo-badge" || c.cellKind === "situacao").map((c) => c.id);
-  if (!linhas.length) return escolhidos.slice(0, MAX_AUTOMATICOS);
+  const marcadas = colunas.filter((c) => c.filtroRapido).map((c) => c.id);
+  if (!linhas.length) return [...escolhidos.slice(0, MAX_AUTOMATICOS), ...marcadas];
   for (const c of colunas) {
     if (escolhidos.length >= MAX_AUTOMATICOS) break;
-    if (escolhidos.includes(c.id)) continue;
+    if (escolhidos.includes(c.id) || c.filtroRapido) continue;
     const distintos = new Set();
     for (const l of linhas) {
       distintos.add(String(valorDe(l, c.id) ?? ""));
@@ -162,7 +163,7 @@ export function filtrosRapidosAutomaticos(colunas, linhas, valorDe) {
     }
     if (distintos.size >= 2 && distintos.size <= 12 && distintos.size < linhas.length) escolhidos.push(c.id);
   }
-  return escolhidos;
+  return [...escolhidos, ...marcadas];
 }
 
 /** @param {string} chave */

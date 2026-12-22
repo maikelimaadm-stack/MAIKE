@@ -13,6 +13,7 @@
  *    uma escolha explícita de quem administra, e então só o nome aparece);
  *  - `dados`: o que se pode copiar do cadastro escolhido para outro campo do registro;
  *  - `listas`: listas que dependem do cadastro escolhido (ex.: os combustíveis que a máquina aceita).
+ *  - `nomes`: como o sistema já chama os campos dele; um campo novo não repete nenhum;
  *  - `extensivel`: aceita campos a mais, criados no Studio (D-PROD-748); o valor fica na coluna `extras` do cadastro.
  * @type {Readonly<Record<string, import('../catalogo.js').AlvoNativo>>}
  */
@@ -20,7 +21,10 @@ const ALVOS = Object.freeze({
   empresa: { nome: 'Fazenda ou empresa', tela: 'EMPRESA', porEmpresa: false, dados: {}, listas: {}, estado: 'funcional' },
   setor: { nome: 'Propriedade ou setor', tela: 'SETORES', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
   parceiro: { nome: 'Parceiro', tela: 'PARCEIROS', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
-  produto: { nome: 'Produto', tela: 'PRODUTOS', porEmpresa: true, dados: { unidade: { nome: 'Unidade de estoque', base: 'texto' } }, listas: {}, extensivel: true, estado: 'funcional' },
+  produto: {
+    nome: 'Produto', tela: 'PRODUTOS', porEmpresa: true, dados: { unidade: { nome: 'Unidade de estoque', base: 'texto' } }, listas: {}, extensivel: true, estado: 'funcional',
+    nomes: ['Nome do Produto', 'Tipo de Uso', 'Código Interno', 'Código de Barras', 'Categoria', 'Unidade de Medida', 'Marca', 'Descrição', 'Estoque Mínimo', 'Estoque Atual', 'Carência (dias)', 'Quantidade por implemento cheio', 'Unidade do implemento', 'Observações', 'Controla lote', 'Controla validade', 'Ativo', 'Conversão de unidades'],
+  },
   local_estoque: { nome: 'Depósito', tela: 'LOCAIS', porEmpresa: false, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
   bem_patrimonial: {
     nome: 'Máquina, veículo ou implemento', tela: 'PATRIMONIO_BENS', porEmpresa: true,

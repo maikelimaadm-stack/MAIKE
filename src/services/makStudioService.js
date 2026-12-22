@@ -8,7 +8,7 @@ import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
 import { guardarPecas } from '../../compartilhado/makStudio/modelos.js';
 
 /** @typedef {import('@/domain/makStudio/listaDoStudio').LinhaDoStudio} LinhaDoStudio */
-/** @typedef {{ chave: 'modulo'|'aplicativo', definicao: any, publicados: string[], publicacao: { ok: boolean, igual: boolean, problemas: any[], quebram: any[], mudancas: any[] }, versoes: any[] }} PecaAberta */
+/** @typedef {{ chave: 'modulo'|'aplicativo'|'extensao', definicao: any, publicados: string[], publicacao: { ok: boolean, igual: boolean, problemas: any[], quebram: any[], mudancas: any[] }, versoes: any[] }} PecaAberta */
 /** @typedef {{ linha: LinhaDoStudio, pecas: PecaAberta[] }} Conjunto */
 
 /** Tudo o que existe: as linhas da lista e os módulos que um campo pode citar. */
@@ -19,7 +19,7 @@ export const listarDoStudio = async () => {
 
 /** @param {LinhaDoStudio} linha @returns {Promise<Conjunto>} */
 export const abrirConjunto = async (linha) => {
-  const ids = /** @type {const} */ ([['modulo', linha.modulo_id], ['aplicativo', linha.aplicativo_id]]);
+  const ids = /** @type {const} */ ([['modulo', linha.modulo_id], ['aplicativo', linha.aplicativo_id], ['extensao', linha.tipo === 'extensao' ? linha.id : null]]);
   const pecas = await Promise.all(ids.flatMap(([chave, id]) => (id ? [definicoesDoStudio.abrir(id).then((r) => ({ chave, ...r }))] : [])));
   return { linha, pecas };
 };
@@ -29,6 +29,12 @@ export const abrirConjunto = async (linha) => {
  * @param {{ operacao: string, empresaId: string|null, pecas: any[] }} p @returns {Promise<Array<{ chave: string, definicao: any }>>}
  */
 export const guardarRascunho = ({ operacao, empresaId, pecas }) => guardarPecas(definicoesDoStudio, { operation_id: operacao, ...(empresaId ? { empresa_id: empresaId } : {}), pecas });
+
+const daEmpresa = (/** @type {string|null} */ empresaId) => (empresaId ? { empresa_id: empresaId } : {});
+/** Os campos de um cadastro nascem com o primeiro deles (D-PROD-749). @param {{ operacao: string, empresaId: string|null, documento: any }} p @returns {Promise<{ id: string }>} */
+export const criarExtensao = async ({ operacao, empresaId, documento }) => (await definicoesDoStudio.criar({ operation_id: operacao, ...daEmpresa(empresaId), documento })).definicao;
+/** @param {{ operacao: string, empresaId: string|null, id: string, versao: number, alteracoes: any[] }} p */
+export const guardarAlteracoes = ({ operacao, empresaId, ...p }) => definicoesDoStudio.alterar({ operation_id: operacao, ...daEmpresa(empresaId), ...p });
 
 /** O motivo da recusa do servidor. @param {unknown} erro @returns {string|null} */
 export const motivoDaRecusa = (erro) => { const m = /** @type {any} */ (erro)?.cause?.details?.motivo; return typeof m === 'string' ? m : null; };
@@ -73,6 +79,16 @@ export const publicarConjunto = async (conjunto, para, empresaId) => {
 
 /** O rascunho mudou desde a última versão de teste, ou nunca foi para teste? @param {Conjunto} conjunto */
 export const faltaTestar = (conjunto) => conjunto.pecas.some((p) => p.definicao.versao_teste === null || !p.publicacao.igual);
+
+/**
+ * Os campos de um cadastro vão direto para todos: o servidor pede a versão conferida antes, e aqui ela sai no mesmo toque.
+ * @param {LinhaDoStudio} linha @param {string|null} empresaId @returns {Promise<boolean>} mudou alguma coisa?
+ */
+export const publicarExtensao = async (linha, empresaId) => {
+  const antes = await publicarConjunto(await abrirConjunto(linha), 'teste', empresaId);
+  const depois = await publicarConjunto(await abrirConjunto(linha), 'todos', empresaId);
+  return antes.mudou || depois.mudou;
+};
 
 /** @param {PecaAberta} peca @param {number} versao @param {string|null} empresaId */
 export const voltarParaVersao = (peca, versao, empresaId) =>

@@ -57,6 +57,9 @@ const maiusculoOuIndefinido = (valor) => {
 const celula = (valor) =>
   typeof valor === 'string' && valor.includes(';') ? `"${valor}"` : valor;
 
+/** Texto livre pode ter quebra de linha, que abriria outra linha na planilha. @param {unknown} valor */
+const emUmaLinha = (valor) => String(valor ?? '').replace(/\s*\r?\n\s*/g, ' ');
+
 const linhaCsv = (valores) => valores.map(celula).join(';');
 
 /** BOM UTF-8 para o Excel abrir acentuação corretamente. */
@@ -65,9 +68,10 @@ export const BOM_UTF8 = '﻿';
 export const montarTemplateCsv = () =>
   [linhaCsv([...COLUNAS_IMPORTACAO]), linhaCsv([...LINHA_EXEMPLO])].join('\n');
 
-export const montarCsvDeProdutos = (produtos) =>
+/** @param {any[]} produtos @param {{ colunas: Array<{ id: string, label: string }>, valor: (item: any, id: string) => string }|null} [mais] os campos criados no MAK Studio, no fim */
+export const montarCsvDeProdutos = (produtos, mais = null) =>
   [
-    linhaCsv([...COLUNAS_EXPORTACAO]),
+    linhaCsv([...COLUNAS_EXPORTACAO, ...(mais?.colunas ?? []).map((c) => c.label)]),
     ...(Array.isArray(produtos) ? produtos : []).map((p) =>
       linhaCsv([
         p.nome_produto,
@@ -81,6 +85,7 @@ export const montarCsvDeProdutos = (produtos) =>
         p.estoque_atual || 0,
         p.estoque_minimo || 0,
         p.observacoes || '',
+        ...(mais?.colunas ?? []).map((c) => emUmaLinha(mais?.valor(p, c.id))),
       ])
     ),
   ].join('\n');

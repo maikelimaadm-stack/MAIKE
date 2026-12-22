@@ -12,10 +12,10 @@ import { campoAutomatico, catalogoDeTipos, tipoDe } from "../../../compartilhado
 /** Conta, total e lista de itens dependem de outros campos: nascem pela conversa ou de um modelo. */
 const PELA_CONVERSA = ["formula", "totalizador", "subtabela"];
 const TIPOS = catalogoDeTipos().filter((x) => x.estado === "funcional" && !PELA_CONVERSA.includes(String(x.id))).map((x) => ({ value: String(x.id), label: String(x.nome) }));
-/** O mesmo palpite da conversa: "Data" nasce data, "Quantidade" nasce número. @param {string} nome @param {Array<{ value: string }>} cadastros */
-const palpite = (nome, cadastros) => {
+/** O mesmo palpite da conversa: "Data" nasce data, "Quantidade" nasce número. @param {string} nome @param {Array<{ value: string }>} cadastros @param {readonly string[]} [aceitos] */
+const palpite = (nome, cadastros, aceitos) => {
   const { tipo, alvo, ...jeito } = comoNasce(nome);
-  const serve = TIPOS.some((x) => x.value === tipo) && (tipo !== "vinculo" || cadastros.some((c) => c.value === alvo));
+  const serve = TIPOS.some((x) => x.value === tipo) && (!aceitos || aceitos.includes(String(tipo))) && (tipo !== "vinculo" || cadastros.some((c) => c.value === alvo));
   return serve ? { tipo, alvo: alvo ?? "", jeito } : { tipo: "texto_curto", alvo: "", jeito: {} };
 };
 const linhas = (/** @type {string} */ s) => [...new Set(s.split("\n").map((x) => x.trim()).filter(Boolean))];
@@ -49,9 +49,9 @@ export const alteracoesDoCampo = (campo, f, secaoAtual) => {
 
 /**
  * @param {{ campo: Record<string, any>|null, secoes: Array<{ id: string, rotulo: string }>, secao?: string, modulos: ReadonlyMap<string, { nome: string, publicado: boolean }>,
- *   salvar: (alteracoes: any[]) => Promise<string|null>, aoFechar: () => void }} props
+ *   salvar: (alteracoes: any[]) => Promise<string|null>, aoFechar: () => void, aceitos?: readonly string[] }} props `aceitos`: os tipos que cabem aqui, quando não são todos
  */
-export default function JanelaDoCampo({ campo, secoes, secao = undefined, modulos, salvar, aoFechar }) {
+export default function JanelaDoCampo({ campo, secoes, secao = undefined, modulos, salvar, aoFechar, aceitos = undefined }) {
   const [f, setF] = useState(() => ({
     rotulo: campo?.rotulo ?? "", tipo: campo?.tipo ?? "texto_curto", alvo: campo?.alvo ?? "", obrigatorio: campo?.obrigatorio === true, ajuda: campo?.ajuda ?? "",
     opcoes: (campo?.opcoes ?? []).filter((/** @type {any} */ o) => o.inativa !== true).map((/** @type {any} */ o) => o.rotulo).join("\n"), secao: secao ?? (campo ? "" : secoes[0]?.id ?? ""), jeito: /** @type {Record<string, any>} */ ({}),
@@ -66,9 +66,10 @@ export default function JanelaDoCampo({ campo, secoes, secao = undefined, modulo
     ...Object.entries(CATALOGO_DO_MAIKE.alvos).filter(([, a]) => a.estado === "funcional").map(([value, a]) => ({ value, label: a.nome })),
     ...[...modulos].filter(([, m]) => m.publicado).map(([id, m]) => ({ value: `modulo:${id}`, label: m.nome })),
   ];
-  const tipos = campo && !TIPOS.some((x) => x.value === campo.tipo) ? [...TIPOS, { value: campo.tipo, label: tipoDe(campo.tipo)?.nome ?? campo.tipo }] : TIPOS;
+  const cabem = aceitos ? TIPOS.filter((x) => aceitos.includes(x.value)) : TIPOS;
+  const tipos = campo && !cabem.some((x) => x.value === campo.tipo) ? [...cabem, { value: campo.tipo, label: tipoDe(campo.tipo)?.nome ?? campo.tipo }] : cabem;
 
-  const porNome = (/** @type {string} */ v) => setF((x) => ({ ...x, rotulo: v, ...(escolheuTipo ? {} : palpite(v, cadastros)) }));
+  const porNome = (/** @type {string} */ v) => setF((x) => ({ ...x, rotulo: v, ...(escolheuTipo ? {} : palpite(v, cadastros, aceitos)) }));
   const porAlvo = (/** @type {string} */ v) => { setEscolheuTipo(true); setF((x) => ({ ...x, alvo: v, jeito: {} })); };
   const porTipo = (/** @type {string} */ v) => { setEscolheuTipo(true); setF((x) => ({ ...x, tipo: v, jeito: {} })); };
 

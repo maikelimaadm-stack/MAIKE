@@ -10,12 +10,12 @@ export { usoDoStudio };
 /** @typedef {import('../../compartilhado/makStudio/uso.js').Quem} Quem */
 
 export { CHAVE_DO_USO } from '@/domain/makStudio/chaves';
-/** Só os módulos: o aplicativo junta módulos que já estão na lista. @param {{ empresa_id: string, ambiente: 'teste'|'real' }} onde @returns {Promise<Disponivel[]>} */
-export const listarModulosCriados = async (onde) => {
+/** Tudo o que a pessoa usa: módulos, aplicativos e os campos a mais dos cadastros. @param {{ empresa_id: string, ambiente: 'teste'|'real' }} onde @returns {Promise<Disponivel[]>} */
+export const listarDisponiveis = async (onde) => {
   const todos = await usoDoStudio.disponiveis(onde);
   // Sem internet nem cópia não se sabe quais são: dizer "nenhum" esconderia o menu até recarregar a página.
-  if (!todos) throw new Error('sem a lista de módulos neste aparelho');
-  return todos.filter((d) => d.tipo === 'modulo');
+  if (!todos) throw new Error('sem a lista do que foi criado neste aparelho');
+  return todos;
 };
 
 /** Do tamanho de sempre ao menor que ainda se lê: a foto precisa caber num envio, que pode sair de um sinal fraco. */
