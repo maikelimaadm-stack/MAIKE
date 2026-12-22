@@ -125,6 +125,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
       </div>
       <div className="grid grid-cols-12 gap-3">
         <EscolhaSegmentada
+          largo
           rotulo={`Tipo do item ${indice + 1}`}
           value={item.tipo_item}
           readOnly={readOnly}

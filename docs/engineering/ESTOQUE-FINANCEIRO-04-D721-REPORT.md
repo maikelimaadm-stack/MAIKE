@@ -20,3 +20,10 @@
 ## Conferência
 - Testes novos das regras, da peça e das duas telas; o total da tela é conferido contra o servidor falso, que usa a mesma conta.
 - Imagens de referência novas: `estoque-entrada` e `financeiro-compra`, nos cinco tamanhos e temas.
+
+## O que a imagem do navegador mostrou (e foi corrigido aqui)
+- Tablet em pé: quatro campos por linha cortavam os valores. Os formulários passam a ter dois campos por linha entre 768 e 1023 px; no computador continuam quatro.
+- Tabela de produtos no escuro: botões brancos, títulos apagados e linhas claras. Agora usa só as cores do tema.
+- Linha marcada da tabela: o número ficava na borda de baixo, cortado. Agora fica no meio da linha e alinhado à direita, como o título da coluna.
+- Títulos de cartão e de grupo no escuro: a cor `--ds-texto-suave` era usada sem existir e caía num cinza fixo. Virou cor do tema.
+- Tipo do item no Financeiro: "Mercadoria (mexe no estoque)" passava por cima do campo Produto. Agora ocupa duas colunas.

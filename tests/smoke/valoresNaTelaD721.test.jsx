@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /** D-PROD-721 — desconto, acréscimo e despesas nas telas de compra: Estoque e Financeiro com a mesma conta e a mesma peça. */
 import React, { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -197,5 +198,23 @@ describe('lançamento financeiro', () => {
     expect(limpo.status).toBe(200);
     expect(limpo.body).toMatchObject({ valor_total: '600.00', despesas: [] });
     expect(limpo.body.itens[0].desconto).toBeNull();
+  });
+});
+
+describe('D-PROD-721 — o que a imagem do navegador mostrou', () => {
+  const css = (/** @type {string} */ nome) => readFileSync(`src/styles/${nome}`, 'utf8');
+  it('formulário: 2 colunas no tablet em pé e 4 no computador, para o valor caber inteiro', () => {
+    const s = css('base1-design-ajustes.css');
+    expect(s).toMatch(/@media \(min-width: 768px\) \{\s*\.cadastro-b1 \{ --b1-colunas: 2; \}/);
+    expect(s).toMatch(/@media \(min-width: 1024px\) \{\s*\.cadastro-b1 \{ --b1-colunas: 4; \}/);
+    expect(s).not.toContain('grid-template-columns: repeat(4, minmax(0, 1fr)) !important');
+  });
+  it('tabela de produtos: só cores do tema, para aparecer no escuro', () => {
+    const s = css('cadastro-base1.css');
+    const grade = s.slice(s.indexOf('.cadastro-b1 .b1-grade {'), s.indexOf('.cadastro-b1 .b1-grade__rodape b {'));
+    expect(grade.match(/#[0-9a-f]{6}/gi)).toEqual(['#22a85c']);
+  });
+  it('o título de grupo tem cor própria no claro e no escuro', () => {
+    expect(css('ds-tokens.css').match(/--ds-texto-suave:/g)).toHaveLength(2);
   });
 });

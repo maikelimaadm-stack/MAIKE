@@ -320,7 +320,7 @@ describe('LANC-2 — as quatro combinações geram o DOC canônico (string, sem 
     digitar('item-0-desconto', '100');
     await clicar(screen.getByTestId('lancamento-adicionar-despesa'));
     digitar('lancamento-despesa-0-valor', '60');
-    await escolherOpcao(screen.getByRole('combobox', { name: 'Desconto geral em' }), 'Percentual (%)');
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Desconto geral em' }), 'Percentual');
     digitar('valor-desconto', '10');
     expect(screen.getByTestId('resumo-desconto-geral')).toHaveTextContent(/100,00/);
     expect(screen.getByTestId('total-lancamento')).toHaveTextContent(/R\$\s960,00/);

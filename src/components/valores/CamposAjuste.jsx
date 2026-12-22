@@ -18,8 +18,8 @@ export default function CamposAjuste({ rotulo, ajuste, onMudar, locale, limites,
         value={percentual ? AJUSTE_EM_PERCENTUAL : AJUSTE_EM_VALOR}
         onChange={(tipo) => (tipo === ajuste?.tipo ? undefined : onMudar({ tipo, texto: "" }))}
         options={[
-          { value: AJUSTE_EM_VALOR, label: `Valor (${simbolo})` },
-          { value: AJUSTE_EM_PERCENTUAL, label: "Percentual (%)" },
+          { value: AJUSTE_EM_VALOR, label: "Valor" },
+          { value: AJUSTE_EM_PERCENTUAL, label: "Percentual" },
         ]}
         readOnly={readOnly}
         span={span}
