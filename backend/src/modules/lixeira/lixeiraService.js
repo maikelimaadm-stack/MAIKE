@@ -91,18 +91,18 @@ export const listar = async (contexto, filtro = {}) => {
   const pedidas = filtro.tipo ? entidades.filter((e) => e === filtro.tipo) : entidades;
   const busca = typeof filtro.busca === 'string' ? filtro.busca.trim() : '';
   const db = getPrismaClient();
+  const where = {
+    cliente_id: auth.clienteId,
+    entidade: { in: pedidas },
+    ...(restaurados ? { situacao: 'RESTAURADO' } : { situacao: 'NA_LIXEIRA', expira_em: { gt: agora } }),
+    AND: [
+      // Cadastro sem fazenda (da organização inteira) aparece em qualquer uma.
+      ...(filtro.empresa_id ? [{ OR: [{ empresa_id: filtro.empresa_id }, { empresa_id: null }] }] : []),
+      ...(busca ? [{ nome: { contains: busca, mode: /** @type {const} */ ('insensitive') } }] : []),
+    ],
+  };
   const linhas = await db.itemLixeira.findMany({
-    where: {
-      cliente_id: auth.clienteId,
-      entidade: { in: pedidas },
-      ...(restaurados ? { situacao: 'RESTAURADO' } : { situacao: 'NA_LIXEIRA', expira_em: { gt: agora } }),
-      AND: [
-        // Cadastro sem fazenda (da organização inteira) aparece em qualquer uma.
-        ...(filtro.empresa_id ? [{ OR: [{ empresa_id: filtro.empresa_id }, { empresa_id: null }] }] : []),
-        ...(busca ? [{ nome: { contains: busca, mode: /** @type {const} */ ('insensitive') } }] : []),
-        ...(cursor ? [{ OR: [{ [campo]: { lt: cursor.createdAt } }, { [campo]: cursor.createdAt, id: { lt: cursor.id } }] }] : []),
-      ],
-    },
+    where: cursor ? { ...where, AND: [...where.AND, { OR: [{ [campo]: { lt: cursor.createdAt } }, { [campo]: cursor.createdAt, id: { lt: cursor.id } }] }] } : where,
     orderBy: [{ [campo]: 'desc' }, { id: 'desc' }],
     take: limite + 1,
     select: SELECAO,
@@ -113,6 +113,8 @@ export const listar = async (contexto, filtro = {}) => {
   return {
     itens: pagina.map((i) => comoPublico(i, nomes, agora)),
     proximo_cursor: linhas.length > limite && ultimo ? codificarCursor({ createdAt: ultimo[campo], id: ultimo.id }) : null,
+    // Só na primeira página, que é a que a tela usa para "9 itens na lixeira".
+    total: cursor ? null : linhas.length > limite ? await db.itemLixeira.count({ where }) : pagina.length,
     dias: DIAS_NA_LIXEIRA,
     tipos: entidades.map((e) => ({ tipo: e, nome: TIPOS_DA_LIXEIRA[e].rotulo })),
   };

@@ -370,13 +370,18 @@ describe('LX4 — quem vê o quê', () => {
     assert.deepEqual(await nomes(`?empresa_id=${c.empresa.id}`), ['BRAHMAN', 'NELORE', 'ANGUS']);
     assert.deepEqual(await nomes('?busca=nel'), ['NELORE']);
     const vistos = [];
+    const totais = [];
     let cursor = '';
     do {
       const p = await ok(req('GET', `/lixeira?limite=3${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, c.token));
       vistos.push(...p.itens.map((i) => i.nome));
+      totais.push(p.total);
       cursor = p.proximo_cursor;
     } while (cursor);
     assert.deepEqual(vistos, ['SENEPOL', 'BRAHMAN', 'NELORE', 'ANGUS']);
+    // O total de tudo o que casa com o filtro vem só na primeira página.
+    assert.deepEqual(totais, [4, null]);
+    assert.equal((await ok(req('GET', '/lixeira?busca=nel', c.token))).total, 1);
     assert.equal((await req('GET', '/lixeira?cursor=torto', c.token)).statusCode, 400);
     assert.equal((await req('GET', '/lixeira?tipo=Usuario', c.token)).statusCode, 400);
   });

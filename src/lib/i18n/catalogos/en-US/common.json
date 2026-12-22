@@ -580,5 +580,7 @@
   "voltar": "Back",
   "voltarAoInicio": "Back to home",
   "voltarSetaAntiga": "Back (old arrow)",
-  "zerado": "at zero"
+  "zerado": "at zero",
+  "ontem": "Yesterday",
+  "restaurar": "Restore"
 }

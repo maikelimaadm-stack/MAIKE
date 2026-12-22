@@ -6,6 +6,7 @@
  * Estoque e Financeiro vêm dos servidores falsos que os testes já usam (`tests/smoke/fixtures`), sem cópia.
  */
 import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
+import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js';
 import { criarEstadoLancamentos, rotearLancamentos, semearDocumento } from '../smoke/fixtures/lancamentosFakeCore.js';
 
 /** A hora parada do teste: segunda-feira, 16/11/2026, 10h em Brasília. */
@@ -160,6 +161,9 @@ export const criarServidorSintetico = () => {
   const venda = semearDocumento(lancamentos, milho({ direcao: 'RECEBER', parceiro_id: 'pa4', rateios: [{ natureza_id: 'nr1', valor: '250.00' }] }), { confirmar: true });
   Object.assign(venda, { efeito_estoque: 'GERA', resultado_venda: { receita_mercadorias: '250.00', custo_mercadorias: '180.00', resultado: '70.00' } });
 
+  // D-PROD-735: a lixeira com os itens da imagem aprovada.
+  const naLixeira = itensDaLixeira();
+
   /**
    * @param {{ method: string, path: string, query: URLSearchParams, body?: any }} req `path` sem `/api/native`
    * @returns {Promise<{ status: number, body: unknown }>}
@@ -167,6 +171,8 @@ export const criarServidorSintetico = () => {
   return async (req) => {
     const fixa = req.method === 'GET' ? LEITURAS[req.path] : undefined;
     if (fixa) return { status: 200, body: fixa(req.query) };
+    const lixeira = rotearLixeira(naLixeira, req, { agora: AGORA });
+    if (lixeira) return lixeira;
     const estoque = await rotearEstoque(/** @type {any} */ (req));
     if (estoque) return estoque;
     const financeiro = await rotearLancamentos(lancamentos, /** @type {any} */ (req));

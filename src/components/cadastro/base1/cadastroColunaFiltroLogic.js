@@ -62,8 +62,9 @@ const numDe = (v) => {
   return v.trim() === "" || Number.isNaN(n) ? null : n;
 };
 
+/** O dia do valor; com a hora junto ("16/11/2026 09:12"), vale o dia. @param {string} v */
 const dataDe = (v) => {
-  const iso = lerDataDigitada(v);
+  const iso = lerDataDigitada(v.trim().split(" ")[0]);
   return iso ? Number(iso.replaceAll("-", "")) : null;
 };
 

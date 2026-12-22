@@ -6,6 +6,10 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import NativeLoginForm from '@/components/auth/NativeLoginForm';
+import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { restaurarOrganizacao } from '@/services/contaService';
+
+vi.mock('@/services/contaService', async (importOriginal) => ({ ...(await importOriginal()), restaurarOrganizacao: vi.fn() }));
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -68,5 +72,32 @@ describe('NativeLoginForm — tela nova', () => {
     expect(senha.getAttribute('type')).toBe('password');
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar senha' }));
     expect(senha.getAttribute('type')).toBe('text');
+  });
+
+  // D-PROD-735: a organização excluída que ainda está nos 30 dias.
+  it('LOG-07 o dono da organização na lixeira restaura e entra, sem digitar a senha de novo', async () => {
+    const entrar = vi.fn().mockRejectedValueOnce(new ApiError(API_ERROR_CODES.ORGANIZACAO_NA_LIXEIRA, {})).mockResolvedValue({ usuario: {} });
+    const onAutenticado = vi.fn();
+    vi.mocked(restaurarOrganizacao).mockResolvedValue({ organizacao_restaurada: true });
+    render(<NativeLoginForm entrar={entrar} onAutenticado={onAutenticado} />);
+    fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'dono' } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 's3nh4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restaurar organização' }));
+    await waitFor(() => expect(onAutenticado).toHaveBeenCalledTimes(1));
+    expect(restaurarOrganizacao).toHaveBeenCalledWith({ login: 'dono', senha: 's3nh4' });
+    expect(entrar).toHaveBeenLastCalledWith({ login: 'dono', senha: 's3nh4', lembrar: false });
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain('s3nh4');
+  });
+
+  it('LOG-08 mudar o usuário tira o "Restaurar organização"', async () => {
+    const entrar = vi.fn().mockRejectedValue(new ApiError(API_ERROR_CODES.ORGANIZACAO_NA_LIXEIRA, {}));
+    render(<NativeLoginForm entrar={entrar} onAutenticado={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'dono' } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 's3nh4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await screen.findByRole('button', { name: 'Restaurar organização' });
+    fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'outro' } });
+    expect(screen.queryByRole('button', { name: 'Restaurar organização' })).toBeNull();
   });
 });

@@ -57,5 +57,7 @@
   "usuario": "Username",
   "validando": "Validating…",
   "verifiqueSuaConexaoOuTenteNovamente": "Check your connection or try again.",
-  "voltarAoLogin": "Back to sign-in"
+  "voltarAoLogin": "Back to sign-in",
+  "organizacaoExcluidaPodeVoltar": "This organization was deleted and can still be restored, with all its records. The other users are added again.",
+  "restaurarOrganizacao": "Restore organization"
 }

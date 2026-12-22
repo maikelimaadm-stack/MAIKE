@@ -57,5 +57,7 @@
   "usuario": "Usuario",
   "validando": "Validando…",
   "verifiqueSuaConexaoOuTenteNovamente": "Revisa tu conexión o inténtalo de nuevo.",
-  "voltarAoLogin": "Volver al ingreso"
+  "voltarAoLogin": "Volver al ingreso",
+  "organizacaoExcluidaPodeVoltar": "Esta organización fue eliminada y todavía puede volver, con todos los registros. Los demás usuarios se registran de nuevo.",
+  "restaurarOrganizacao": "Restaurar organización"
 }

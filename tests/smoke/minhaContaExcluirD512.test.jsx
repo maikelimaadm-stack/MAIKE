@@ -185,7 +185,34 @@ describe("Minha conta (D-PROD-512)", () => {
     expect(confirmar.disabled).toBe(false);
     fireEvent.click(confirmar);
     await waitFor(() => expect(logoutMock).toHaveBeenCalledTimes(1));
-    expect(rede.org).toHaveBeenCalledWith("Fazenda Boa");
+    // D-PROD-735: sem mexer na escolha, a organização fica guardada por 30 dias.
+    expect(rede.org).toHaveBeenCalledWith("Fazenda Boa", { guardar30Dias: true });
+    expect(window.sessionStorage.getItem("maike_aviso_login")).toMatch(/restaurar, entre aqui em até 30 dias/);
+  });
+
+  it("organização sem volta: a escolha troca os avisos, desmarca o 'Entendo' e não promete a volta", async () => {
+    rede.situacao.mockResolvedValue(situacaoDono());
+    rede.org.mockResolvedValue({ organizacao_excluida: true });
+    montar();
+    await irPara("organizacao");
+    const bloco = await screen.findByTestId("bloco-excluir-organizacao");
+    expect(bloco.textContent).toContain("Por 30 dias, você pode restaurar a organização");
+    expect(bloco.textContent).not.toContain("não pode ser desfeita");
+    fireEvent.change(screen.getByTestId("campo-nome-organizacao"), { target: { value: "Fazenda Boa" } });
+    fireEvent.click(screen.getByTestId("marcar-excluir-organizacao"));
+    const escolha = screen.getByRole("combobox", { name: "Se precisar voltar atrás" });
+    escolha.focus();
+    fireEvent.keyDown(escolha, { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "Excluir agora, sem volta" }));
+    expect(bloco.textContent).toContain("Esta ação não pode ser desfeita.");
+    expect(bloco.textContent).not.toContain("você pode restaurar");
+    const confirmar = screen.getByTestId("confirmar-excluir-organizacao");
+    expect(confirmar.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("marcar-excluir-organizacao"));
+    fireEvent.click(confirmar);
+    await waitFor(() => expect(logoutMock).toHaveBeenCalledTimes(1));
+    expect(rede.org).toHaveBeenCalledWith("Fazenda Boa", { guardar30Dias: false });
+    expect(window.sessionStorage.getItem("maike_aviso_login")).not.toMatch(/30 dias/);
   });
 
   it("dono vê o dono, 'Você é o dono', transferir e excluir organização", async () => {
