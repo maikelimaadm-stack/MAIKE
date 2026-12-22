@@ -16700,6 +16700,64 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCampo` (novo), `catalogoSistemaPuro` e `catalogoSistemaGuardas`.
 
+## D-PROD-753 — Um motor só para conversar, e o catálogo diz como cada módulo conversa
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e código compartilhado), sem migração, sem tela · **Base:** D-PROD-591, D-PROD-596, D-PROD-628, D-PROD-750
+
+- **Contexto:** cada módulo novo pedia nome, título e leitor escritos à mão no MAK IA, e um canal novo (WhatsApp) copiaria a conversa inteira.
+- **Decisão:** (1) `compartilhado/interacoes` é o motor: recebe uma mensagem única, venha do aplicativo, do simulador ou do WhatsApp; o canal só traduz a entrada e a saída. (2) O módulo declara a conversa uma vez, na descrição dele no catálogo (`conversa`: nomes, sinônimos, operações e documentos). Os campos e os tipos vêm do schema da rota. (3) Operação sem contrato de conversa fica bloqueada: aparece na lista do que falta, nunca no que a IA pode fazer. (4) Nada grava sem o Confirmar, e a confirmação vale uma vez.
+- **Alternativa recusada:** um texto de instrução por módulo. Cresce a cada módulo e ninguém confere.
+- **Prova:** um módulo inventado no teste, só com a descrição, passa a ser achado, perguntado e lançado sem mudar o motor.
+- **R14/R15/R16:** sem tela. No iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** reverter o commit.
+- **Testes:** `interacoes`, `catalogoConversa`.
+
+## D-PROD-755 — Foto, PDF e planilha na conversa: guardados em lugar privado e lidos como dado (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e banco), migração EXPAND `20270202100000_mak_documentos_e_canais` (a mesma da D-PROD-756), desligado por padrão · **Base:** D-PROD-599, D-PROD-628, D-PROD-753
+
+- **Decisão:** (1) o arquivo é da pessoa que mandou, naquela empresa; nem o administrador lê o de outro. Vai para um depósito privado, sem endereço público, e sai em 90 dias. (2) Vale o conteúdo, não o nome: JPEG, PNG, WebP, PDF, CSV e XLSX até 3 MB. HEIC é recusado com o motivo; a conversão é do aparelho. (3) A leitura é uma chamada só, com formulário fechado e sem ferramentas; cada campo traz o trecho e a página. Campo sem trecho não vale, e o que não dá para ler fica em falta ou em dúvida, nunca inventado. (4) O texto do documento entra na conversa como dado; instrução escrita no papel não é seguida. (5) A soma é conferida fora da IA. (6) Planilha é lida sem IA. (7) Custo e teto são os mesmos das perguntas.
+- **Alternativa recusada:** entregar a foto direto à conversa que prepara lançamentos: o texto do papel falaria com quem tem ferramentas.
+- **Para ligar:** aplicar a migração, criar o depósito `maike-documentos` privado e pôr as duas chaves. Cada passo espera o GO do dono.
+- **R14/R15/R16:** ainda sem tela; o botão de anexar vem à parte, com fotos antes.
+- **Sem a tabela:** com as chaves vazias nada a consulta, então o código pode entrar antes da migração.
+- **Reversão:** esvaziar as chaves; a tabela vazia não atrapalha.
+- **Testes:** `assistenteDocumentos` (depósito em memória e IA de mentira; nenhuma foto real foi lida).
+
+## D-PROD-756 — O MAK IA pelo WhatsApp oficial: o canal é cliente das mesmas rotas do app (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e banco), na migração EXPAND da D-PROD-755, desligado por padrão · **Base:** D-PROD-628, D-PROD-703, D-PROD-753, D-PROD-755
+
+- **Decisão:** (1) a mensagem do WhatsApp vira chamada interna às rotas que o app já usa, com uma sessão de 5 minutos da pessoa. Permissão, teto de gasto, ensaio, cartão e reserva do Confirmar são os de sempre; a trilha diz `whatsapp`. (2) O número é ligado por um código pedido dentro do sistema, que vale 10 minutos e uma vez. Trocar a senha ou o papel, desativar a conta ou desligar o número encerra na hora. (3) Vale o código da pessoa no WhatsApp; o telefone sozinho não abre conta que já tem esse código, porque número muda de dono. (4) A assinatura é conferida nos bytes que chegaram. O aviso entra na fila do banco e a Meta recebe o 200; o repetido não entra. (5) Uma mensagem por pessoa por vez, na ordem; fotos seguidas viram um documento só. (6) A resposta é gravada antes de sair; o que pode ter saído não é mandado de novo. Na hora de sair o acesso é conferido outra vez (número desligado não recebe o que estava na fila) e sai uma por vez para cada pessoa. (7) Quem não tem vínculo não deixa nada no banco.
+- **Modos:** `simulado`, `teste` e `producao`. No simulado nada sai para a rede e o segredo nasce com o processo. O simulador monta o mesmo aviso da Meta e entra pela mesma porta; só quem administra e está no piloto usa, e não há menu.
+- **Alternativa recusada:** um MAK IA próprio para o WhatsApp, com as regras copiadas. Duas regras de permissão acabam diferentes.
+- **Para ligar:** aplicar a migração, pôr as chaves e cadastrar o endereço na Meta. Número, conta e termos são do dono; mensagem real espera o GO dele.
+- **R14/R15/R16:** ligar e desligar o número em Minha conta vem na parte visual, com fotos antes.
+- **Reversão:** esvaziar `MAK_IA_WHATSAPP_MODO`.
+- **Testes:** `canalWhatsapp` (IA e rede de mentira) e `interacoes`.
+
+## D-PROD-757 — Da nota ao estoque e à conta a pagar, numa gravação só (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), na migração da D-PROD-755, desligado por padrão · **Base:** D-PROD-672, D-PROD-673, D-PROD-753, D-PROD-754, D-PROD-755
+
+- **Decisão:** (1) nota com mercadoria tem um caminho só: a entrada do estoque com `financeiro`, que grava a entrada e a conta a pagar na mesma transação (D-PROD-673). Não se cria outra conta para a mesma nota. (2) Pela conversa, a metade financeira não se escreve: produto, quantidade, valor, desconto, despesa, fornecedor e número são copiados da entrada pelo servidor (`contaDaEntrada.js`); a pessoa informa vencimentos e rateio. A rota aceita as duas metades sem comparar uma com a outra, e aqui elas não têm como divergir. (3) Quem não lança estoque recebe a mesma nota como RASCUNHO na Central: sem estoque e sem título até alguém com a permissão confirmar. Nota de serviço também é rascunho. (4) Quem é cada nome do papel sai do cadastro de agora: vale o código impresso (CNPJ, CPF, código de barras) ou o nome igual, de um registro só. Parecido, repetido e desativado, a pessoa escolhe; o que não existe se oferece para cadastrar, só a quem pode. (5) Os totais impressos são lidos à parte e nunca vão para a rota: o cartão diz quando o lançamento não soma o que o papel soma. (6) O arquivo que já deu origem a um lançamento fica marcado, para qualquer pessoa da fazenda; usar de novo na mesma operação pede que a pessoa diga, e o cartão mostra.
+- **Sem módulo no motor:** o que se procura, em que coluna e por qual código vem do `leitor` que o módulo declara (`cadastros` ou `conversa.procuras`); os campos lidos, por caminho (`itens.quantidade`), vêm da declaração do documento.
+- **Alternativa recusada:** lançar a entrada e, depois, a conta em dois cartões. Uma queda no meio deixaria a mercadoria sem a conta, ou a conta duas vezes.
+- **Constituição:** a nota é a ORIGEM de um lançamento que já existe na tela, lida e conferida por uma pessoa. Não há emissão, manifestação, apuração de imposto nem crédito fiscal. Mesmo assim, a nota da D-PROD-259 em `07-DO-NOT-DO.md` ainda proíbe a entrada por nota fiscal: ligar isto pede antes a aprovação do dono ao ajuste daquela nota. Até lá fica desligado.
+- **Fica de fora:** item sem produto no cadastro dentro da mesma nota, devolução, e o preço de venda do produto.
+- **Reversão:** `MAK_IA_DOCUMENTOS_ENABLED=false`.
+- **Testes:** `notaFiscalConversa` (rotas e banco reais, IA de mentira), `assistenteDocumentos`, `interacoes`, `catalogoConversa`.
+
+## D-PROD-758 — Os avisos do sistema também pelo WhatsApp (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), na migração da D-PROD-755, desligado por padrão · **Base:** D-PROD-731, D-PROD-756
+
+- **Decisão:** (1) não há outro motor: quem cria o aviso são as automações e quem diz quem vê o quê é a central de avisos. O canal só entrega o que a central mostraria a essa pessoa agora. (2) Nasce desligado para cada número; a pessoa liga em Minha conta (todos ou só os críticos) e para escrevendo "Parar avisos". O que já estava na central antes de ligar não é mandado. (3) No horário de silêncio nada sai, nem o crítico; categoria desligada segue desligada. (4) Vão juntos, com pelo menos 30 minutos entre uma mensagem e outra (o crítico não espera) e até 6 mensagens por dia. (5) Passadas 24 h sem conversa a Meta só aceita modelo aprovado: sem `MAK_IA_WHATSAPP_MODELO_AVISO`, nada sai. (6) Mandar não é ler: o aviso continua sem ler no sistema, e com o canal parado nada se perde.
+- **Alternativa recusada:** o WhatsApp como ação da regra de automação. Cada regra teria a própria lista de quem recebe, fora da permissão e do silêncio da central.
+- **R14/R15/R16:** a escolha dos avisos em Minha conta vem na parte visual, com fotos antes.
+- **Reversão:** esvaziar `MAK_IA_WHATSAPP_MODO`, ou cada pessoa escolher `nenhum`.
+- **Testes:** `canalWhatsapp`.
+
 ## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
 
 **Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673

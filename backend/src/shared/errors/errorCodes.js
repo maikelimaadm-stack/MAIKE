@@ -71,6 +71,13 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   AUTH_INVALID_CREDENTIALS: { http: 401, meaning: 'credenciais inválidas' },
   REQUEST_VALIDATION_FAILED: { http: 400, meaning: 'corpo ou parâmetro fora do schema' },
   REQUEST_REJECTED: { http: 400, meaning: 'requisição recusada pelo framework' },
+  // D-PROD-755: documentos da conversa.
+  ASSISTENTE_DOCUMENTO_NOT_FOUND: { http: 404, meaning: 'id não identifica documento desta pessoa nesta empresa' },
+  ASSISTENTE_DOCUMENTO_EM_LEITURA: { http: 409, meaning: 'o documento já está sendo lido; nada foi cobrado de novo' },
+  // D-PROD-756: o número ligado ao MAK IA.
+  CANAL_DESLIGADO: { http: 404, meaning: 'o canal está desligado neste servidor; a rota não existe para quem está de fora' },
+  CANAL_ASSINATURA_INVALIDA: { http: 401, meaning: 'o aviso não veio assinado com o segredo do aplicativo' },
+  CANAL_VINCULO_NOT_FOUND: { http: 404, meaning: 'id não identifica número ligado que esta pessoa possa desligar' },
   // P4.1: o contrato tem um 404 — `ATTACHMENT_OWNER_INVALID` —, mas ele fala de
   // anexo; reaproveitá-lo para setor só para evitar um código novo tornaria o
   // vocabulário mentiroso. E `TENANT_SCOPE_VIOLATION` seria pior que impreciso:

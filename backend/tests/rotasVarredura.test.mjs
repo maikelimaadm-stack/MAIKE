@@ -25,6 +25,8 @@ const SEM_SESSAO = Object.freeze({
   'POST /conta/organizacao/restaurar': 'o dono da organização excluída não tem sessão: confere login e senha, como o login',
   'GET /automacoes/rodar': 'agendador: exige a chave própria; sem ela responde 404',
   'POST /automacoes/rodar': 'agendador: exige a chave própria; sem ela responde 404',
+  'GET /canais/whatsapp/aviso': 'aperto de mão da Meta: exige a senha própria; desligado responde 404',
+  'POST /canais/whatsapp/aviso': 'aviso da Meta: exige a assinatura do corpo; desligado responde 404',
   'GET /admin-maike/primeiro-acesso': 'administração do produto: diz só se o primeiro acesso está aberto',
   'POST /admin-maike/primeiro-acesso': 'administração do produto: fechado depois do primeiro administrador',
   'POST /admin-maike/auth/login': 'administração do produto: é por onde a sessão nasce',

@@ -538,6 +538,10 @@ describe('LX8 — nenhuma exclusão fica de fora sem querer', () => {
   const FORA = Object.freeze({
     'modules/adminMaike/adminService.js': 'códigos de recuperação do administrador do produto',
     'modules/assistente/assistenteConversa.js': 'conversa com o assistente: é da pessoa',
+    'modules/assistente/documentos/documentosService.js': 'documento mandado para a conversa: é da pessoa, com prazo',
+    'modules/canais/canalFila.js': 'fila e envios do WhatsApp, no fim do prazo de guarda',
+    'modules/canais/esquecerPessoa.js': 'o número e as mensagens de quem excluiu a própria conta',
+    'modules/canais/vinculoService.js': 'código do WhatsApp trocado por um novo',
     'modules/bebedouros/bebedouroRepository.js': 'só o DELETE; quem guarda é o serviço',
     'modules/catalogoGlobal/catalogoGlobalService.js': 'catálogo do produto, sem organização',
     'modules/conta/contaRepository.js': 'permissão da conta que saiu',

@@ -25,6 +25,8 @@ import { autorizarConector, importarExtrato, MAX_CONTEUDO } from './conectorExtr
 import { aprovarCotacao, criarCotacao, registrarConsentimento, registrarResposta, trocarCanal, verCotacao, CANAIS, MAX_FORNECEDORES, MAX_ITENS } from './assistenteCotacoes.js';
 import { abrirSessao, encerrarSessao, estadoRealtime, MAX_SDP } from './assistenteRealtime.js';
 import { MAX_AUDIO_BYTES, provedorDeVoz, sintetizarFalaOpenAI, transcreverAudio } from './assistenteVozOpenAI.js';
+import { MAX_ARQUIVOS_POR_LEITURA, estadoDocumentos, lerDocumentos, receberDocumento, removerDocumento, verDocumento } from './documentos/documentosService.js';
+import { TAMANHO_MAXIMO } from './documentos/formatoDoArquivo.js';
 import { emEnsaioDesfeito } from '../../database/prismaClient.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -45,6 +47,8 @@ const PERGUNTAR_SCHEMA = {
       por_voz: { type: 'boolean' },
       // D-PROD-604: o que a tela mostrava (pista para a pergunta, nunca gravada nem tratada como fato).
       contexto: structuredClone(CONTEXTO_SCHEMA),
+      // D-PROD-755: documentos já lidos que entram na pergunta, como dado.
+      documentos: { type: 'array', maxItems: MAX_ARQUIVOS_POR_LEITURA, items: ID },
       historico: {
         type: 'array',
         maxItems: MAX_HISTORICO,
@@ -94,7 +98,8 @@ const escreverRotaDe = (request) => async (metodo, url, corpo, opcoes = {}) => {
   if (opcoes.ensaio) headers[CABECALHO_ENSAIO] = segredoDoEnsaio();
   // D-PROD-703: a trilha do lançamento diz que foi pelo MAK IA, e de qual aparelho.
   if (request.contexto.aparelhoId) headers[CABECALHO_APARELHO] = request.contexto.aparelhoId;
-  const r = await comOrigem(ORIGENS.IA, () => request.server.inject({ method: metodo, url, payload: corpo, headers }));
+  const origem = request.contexto.origem === ORIGENS.WHATSAPP ? ORIGENS.WHATSAPP : ORIGENS.IA;
+  const r = await comOrigem(origem, () => request.server.inject({ method: metodo, url, payload: corpo, headers }));
   return { statusCode: r.statusCode, body: r.body };
 };
 
@@ -288,6 +293,11 @@ const TRANSCREVER_SCHEMA = {
   },
 };
 
+/** D-PROD-755: o arquivo em base64 (3 MB viram 4 MB de texto, abaixo do teto da Vercel). */
+const DOCUMENTO_ENVIAR = { body: { type: 'object', required: ['empresa_id', 'nome', 'conteudo'], additionalProperties: false, properties: { empresa_id: ID, nome: { type: 'string', minLength: 1, maxLength: 200 }, conteudo: { type: 'string', minLength: 4, maxLength: Math.ceil(TAMANHO_MAXIMO / 3) * 4 + 4 } } } };
+const DOCUMENTO_LER = { body: { type: 'object', required: ['empresa_id', 'documentos'], additionalProperties: false, properties: { empresa_id: ID, documentos: { type: 'array', minItems: 1, maxItems: MAX_ARQUIVOS_POR_LEITURA, items: ID }, operacao: { type: 'string', maxLength: 80, pattern: '^[a-z][a-z0-9_.]*$' }, de_novo: { type: 'boolean' } } } };
+const DOCUMENTO_UM = { params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } }, querystring: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } } };
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarAssistenteRoutes = async (app) => {
   // D-PROD-595: o chat é uma permissão (`mak-ia-chat`); sem ela, 403 antes de qualquer chamada à IA.
@@ -459,6 +469,14 @@ export const registrarAssistenteRoutes = async (app) => {
     reply.header('cache-control', 'no-store');
     return encerrarSessao(/** @type {any} */ (request.contexto), /** @type {any} */ (request.params).id, /** @type {any} */ (request.body)?.motivo ?? null);
   });
+
+  // D-PROD-755: documentos da conversa. Desligado sem a chave e o piloto (503); nunca grava lançamento.
+  const documento = (/** @type {any} */ schema, extra = {}) => ({ onRequest: [app.autenticar], preHandler: [usarChat], schema, ...extra });
+  app.post('/assistente/documentos', documento(DOCUMENTO_ENVIAR, { bodyLimit: 4_400_000 }), async (request) => receberDocumento(request.contexto, { .../** @type {any} */ (request.body), canal: request.contexto.origem === ORIGENS.WHATSAPP ? 'whatsapp' : 'chat' }));
+  app.post('/assistente/documentos/ler', documento(DOCUMENTO_LER), async (request) => lerDocumentos(request.contexto, /** @type {any} */ (request.body)));
+  app.get('/assistente/documentos/estado', documento({}), async (request, reply) => { reply.header('cache-control', 'no-store'); return estadoDocumentos(request.contexto); });
+  app.get('/assistente/documentos/:id', documento(DOCUMENTO_UM), async (request) => verDocumento(request.contexto, { id: /** @type {any} */ (request.params).id, empresa_id: /** @type {any} */ (request.query).empresa_id }));
+  app.delete('/assistente/documentos/:id', documento(DOCUMENTO_UM), async (request) => removerDocumento(request.contexto, { id: /** @type {any} */ (request.params).id, empresa_id: /** @type {any} */ (request.query).empresa_id }));
 
   /**
    * D-PROD-630 (P7): transcrição avulsa de um áudio curto. Desligada sem `MAK_IA_TRANSCRICAO=openai` (503

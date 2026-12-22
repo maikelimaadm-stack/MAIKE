@@ -165,6 +165,12 @@ model Cliente {
   documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   conversasAssistente          ConversaAssistente[] // D-PROD-623
+  documentosAssistente         DocumentoAssistente[] // D-PROD-755
+  vinculosCanal                VinculoCanal[] // D-PROD-756
+  codigosCanal                 CodigoCanal[]
+  mensagensCanal               MensagemCanal[]
+  enviosCanal                  EnvioCanal[]
+  propostasCanal               PropostaCanal[]
   tarefasAssistente            TarefaAssistente[] // D-PROD-629
   definicoes                   Definicao[] // D-PROD-740
   definicaoVersoes             DefinicaoVersao[] // D-PROD-740
@@ -339,7 +345,7 @@ model AuditLog {
   // `cliente_id`; sem FK em `empresa_id`, para a trilha continuar de pé quando a fazenda ou o registro some.
   /// A fazenda do registro auditado (do próprio retrato gravado).
   empresa_id       String?  @db.VarChar(64)
-  /// `app`, `ia`, `automacao`, `administracao` ou `sistema`. Só o servidor marca (`origemDaRequisicao.js`).
+  /// `app`, `ia`, `whatsapp`, `automacao`, `administracao` ou `sistema`. Só o servidor marca (`origemDaRequisicao.js`).
   origem           String?  @db.VarChar(16)
   /// O `operation_id` do comando, quando há: junta tudo o que a mesma operação gravou.
   operacao_id      String?  @db.VarChar(128)
@@ -5277,6 +5283,35 @@ model ConversaAssistente {
   @@unique([cliente_id, usuario_id, empresa_id])
 }
 
+// DocumentoAssistente — D-PROD-755. Documento mandado para a conversa (foto, PDF, planilha): o arquivo fica no depósito
+// privado (`caminho`); `leitura` é o que foi lido e conferido. Situação: recebido, lendo, lido, nao_lido (CHECK no banco).
+model DocumentoAssistente {
+  id         String    @id @default(cuid())
+  cliente_id String    @db.VarChar(64)
+  empresa_id String    @db.VarChar(64)
+  usuario_id String    @db.VarChar(64)
+  canal      String    @default("chat") @db.VarChar(16)
+  nome       String    @db.VarChar(200)
+  formato    String    @db.VarChar(16)
+  tamanho    Int
+  sha256     String    @db.VarChar(64)
+  caminho    String    @db.VarChar(300)
+  situacao   String    @default("recebido") @db.VarChar(16)
+  leitura    Json?
+  lido_em    DateTime?
+  /// D-PROD-757: os lançamentos que saíram deste papel (operação, número, quando).
+  usos       Json      @default("[]")
+  expira_em  DateTime
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, empresa_id, usuario_id, sha256])
+  @@index([cliente_id, expira_em])
+}
+
 // TarefaAssistente — D-PROD-629. Tarefa longa do MAK IA (relatório por páginas): dono, empresa, prazo, cursor de
 // retomada e reserva com prazo (`lease_ate`) de quem processa. `chave` evita a mesma tarefa duas vezes. Estados:
 // pendente, executando, concluida, cancelada, falhou, expirada (CHECK no banco).
@@ -5463,4 +5498,138 @@ model RegistroStudioArquivo {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, registro_id])
+}
+
+/// D-PROD-756 — o número (ou usuário) de um canal ligado a uma pessoa do sistema. Uma identidade só vale para uma pessoa por
+/// vez: os índices únicos parciais ("revogado_em" vazio) ficam na migration, porque o Prisma não os descreve.
+model VinculoCanal {
+  id            String    @id @default(cuid())
+  cliente_id    String    @db.VarChar(64)
+  usuario_id    String    @db.VarChar(64)
+  empresa_id    String?   @db.VarChar(64)
+  canal         String    @db.VarChar(16)
+  conta         String    @db.VarChar(128)
+  usuario_canal String?   @db.VarChar(200)
+  telefone      String?   @db.VarChar(32)
+  epoca_cliente Int
+  epoca_usuario Int
+  revogado_em   DateTime?
+  revogado_por  String?   @db.VarChar(64)
+  ultimo_uso_em DateTime?
+  /// D-PROD-758: quais avisos do sistema chegam neste número; quem liga é a pessoa.
+  avisos        String    @default("nenhum") @db.VarChar(16)
+  avisos_desde  DateTime?
+  avisos_olhado_em DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  mensagens MensagemCanal[]
+  envios    EnvioCanal[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, usuario_id])
+}
+
+/// D-PROD-756 — o código que a pessoa pede no sistema e manda pelo canal. Só o resumo do código fica aqui; vale uma vez.
+model CodigoCanal {
+  id         String    @id @default(cuid())
+  cliente_id String    @db.VarChar(64)
+  usuario_id String    @db.VarChar(64)
+  canal      String    @db.VarChar(16)
+  resumo     String    @db.VarChar(64)
+  epoca_cliente Int
+  epoca_usuario Int
+  expira_em  DateTime
+  usado_em   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, resumo])
+  @@index([cliente_id, usuario_id])
+}
+
+/// D-PROD-756 — a fila do que chegou de quem tem vínculo. O conteúdo sai da linha quando a mensagem termina; a linha fica
+/// por 30 dias, para o aviso repetido não ser tratado de novo.
+model MensagemCanal {
+  id            String    @id @default(cuid())
+  cliente_id    String    @db.VarChar(64)
+  vinculo_id    String    @db.VarChar(64)
+  canal         String    @db.VarChar(16)
+  conta         String    @db.VarChar(128)
+  id_externo    String    @db.VarChar(256)
+  tipo          String    @db.VarChar(16)
+  conteudo      Json?
+  situacao      String    @default("pendente") @db.VarChar(16)
+  tentativas    Int       @default(0)
+  enviada_em    DateTime
+  disponivel_em DateTime  @default(now())
+  pega_em       DateTime?
+  erro          String?   @db.VarChar(200)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  cliente Cliente      @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  vinculo VinculoCanal @relation(fields: [cliente_id, vinculo_id], references: [cliente_id, id], onDelete: Restrict, map: "MensagemCanal_vinculo_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, canal, conta, id_externo])
+  @@index([cliente_id, vinculo_id, createdAt])
+}
+
+/// D-PROD-756 — o que saiu para o canal, com a situação que ele devolve e se foi cobrado.
+model EnvioCanal {
+  id            String   @id @default(cuid())
+  cliente_id    String   @db.VarChar(64)
+  empresa_id    String?  @db.VarChar(64)
+  vinculo_id    String   @db.VarChar(64)
+  canal         String   @db.VarChar(16)
+  modo          String   @db.VarChar(16)
+  responde_a    String?  @db.VarChar(64)
+  ordem         Int      @default(0)
+  /// Os avisos da central que este envio leva; vazio = é resposta de conversa.
+  avisos        String[] @default([])
+  corpo         Json
+  situacao      String   @default("pendente") @db.VarChar(16)
+  id_externo    String?  @db.VarChar(256)
+  tentativas    Int      @default(0)
+  disponivel_em DateTime @default(now())
+  cobrada       Boolean?
+  categoria     String?  @db.VarChar(32)
+  erro          String?  @db.VarChar(200)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  cliente Cliente      @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  vinculo VinculoCanal @relation(fields: [cliente_id, vinculo_id], references: [cliente_id, id], onDelete: Restrict, map: "EnvioCanal_vinculo_fkey")
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, vinculo_id, createdAt])
+  @@index([cliente_id, id_externo])
+}
+
+/// D-PROD-756 — o que o MAK IA preparou pelo canal e espera o Confirmar. O corpo leva só os vales já assinados do cartão.
+model PropostaCanal {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  empresa_id String   @db.VarChar(64)
+  usuario_id String   @db.VarChar(64)
+  canal      String   @db.VarChar(16)
+  versao     Int      @default(1)
+  estado     String   @default("aberta") @db.VarChar(16)
+  operacao   String   @db.VarChar(80)
+  corpo      Json
+  linhas     Json
+  expira_em  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, usuario_id, canal, estado])
 }

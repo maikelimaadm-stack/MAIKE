@@ -80,13 +80,20 @@ const lista = (v) => (Array.isArray(v) ? v : []);
  *   escopo?: 'tenant',
  * }} OperacaoDeclarada
  * @typedef {{ cadastro: string, campo: string }} AlvoDeclarado
- * @typedef {{ id: string, entidade: string, descricao: string }} CadastroDeclarado
+ * @typedef {{ campo: string, modelo: string, nome: string, por_empresa: boolean, codigos?: string[], outros_nomes?: string[], ativo?: string, tambem?: string[], unidades?: boolean }} LeitorDeclarado D-PROD-753: como achar o nome de um item: o campo do corpo que leva o id, o modelo do banco e a coluna do nome. D-PROD-757, para achar pelo papel: as colunas de código impresso (CNPJ, código de barras), outros nomes, a coluna que diz se está ativo, outros campos que apontam o mesmo cadastro, e se o item tem unidades próprias
+ * @typedef {{ id: string, entidade: string, descricao: string, leitor?: LeitorDeclarado }} CadastroDeclarado
  * @typedef {{ id: string, descricao: string, entidade: string, origem: string }} EventoDeclarado
  * @typedef {{
  *   id: string, nome: string, versao: number, descricao: string,
  *   dados: DadoDeclarado[], cadastros?: CadastroDeclarado[], operacoes: OperacaoDeclarada[], eventos: EventoDeclarado[],
+ *   conversa?: any, // D-PROD-753: ver `compartilhado/interacoes/capacidades.js` (sem ela, o que grava fica fora da conversa)
  * }} ModuloDeclarado
  */
+
+const listaDeNomes = (/** @type {any} */ v) => v === undefined || (Array.isArray(v) && v.every((x) => PADRAO_CADASTRO.test(x)));
+/** @param {any} l */
+const leitorValido = (l) => typeof l?.campo === 'string' && /^[a-z][a-z0-9_]*_id$/.test(l.campo) && typeof l.modelo === 'string' && /^[a-z][A-Za-z]*$/.test(l.modelo) && PADRAO_CADASTRO.test(l.nome ?? '') && typeof l.por_empresa === 'boolean'
+  && [l.codigos, l.outros_nomes, l.tambem].every(listaDeNomes) && (l.ativo === undefined || PADRAO_CADASTRO.test(l.ativo)) && (l.unidades === undefined || l.unidades === true);
 
 /**
  * Problemas de uma declaração (lista vazia = válida).
@@ -116,6 +123,12 @@ export const problemasDoModulo = (modulo, { guardas, telas, acoes, mapa = [] }) 
     cadastrosVistos.add(c?.id);
     if (!entidades.has(c?.entidade)) erro(`cadastro ${c?.id} cita entidade não declarada: ${c?.entidade}`);
     if (!texto(c?.descricao)) erro(`cadastro ${c?.id} sem descrição`);
+    if (c?.leitor !== undefined && !leitorValido(c.leitor)) erro(`cadastro ${c?.id} com leitor inválido`);
+  }
+
+  for (const c of lista(modulo?.conversa?.procuras)) {
+    if (!PADRAO_CADASTRO.test(c?.id ?? '') || cadastrosVistos.has(c.id) || !entidades.has(c?.entidade) || !leitorValido(c?.leitor)) erro(`procura inválida ou repetida: ${c?.id}`);
+    cadastrosVistos.add(c?.id);
   }
 
   const operacoes = lista(modulo?.operacoes);

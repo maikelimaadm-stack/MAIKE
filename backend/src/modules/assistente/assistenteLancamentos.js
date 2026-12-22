@@ -18,14 +18,14 @@
  * financeiro e rebanho entraram assim; o ensaio agora roda também a guarda da rota (ela pode depender do corpo).
  */
 
-import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import { env } from '../../config/env.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
+import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { CAMPO_RECIBO } from '../../catalogoSistema/contratoCatalogo.js';
 import {
   EXECUTAVEIS, METODOS_EXECUTAVEIS, buscarExecutavel, campoDoRecibo, ensaiarPedido, executarPedido, montarPedido, operacaoDePrevia, pedidoConfere, rodarPrevia,
@@ -35,12 +35,18 @@ import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
 import { OPERACOES_CONFERIDAS, REFERENCIAS_REBANHO, conferirRebanho, pastosDoCorpo } from './assistenteRebanho.js';
+import { IDIOMA_DE_RESERVA, noIdioma } from '../../../../compartilhado/interacoes/capacidades.js';
+import { contaDoCorpo } from '../../../../compartilhado/interacoes/contas.js';
+import { comContaDaEntrada, formatoComConta, semRepetirAConta } from './contaDaEntrada.js';
+import { anotarUso, papeisDoLancamento } from './documentos/documentosService.js';
 import { MAX_LINHAS_DO_CARTAO, linhasQueFaltam, partirLinha } from './assistenteCartaoCompleto.js';
 import { mensagemDeRevogado, registrarResultado, reservarConfirmacao } from './assistenteCartoes.js';
 
 /** O chat grava pela porta comum do módulo único (D-PROD-750): mesmos métodos, mesmas operações. */
 export const METODOS_DE_LANCAMENTO = METODOS_EXECUTAVEIS;
-const LANCAVEIS = EXECUTAVEIS;
+/** O contrato de conversa de cada operação (D-PROD-753). Quem grava e não tem contrato existe no catálogo e não se lança pela conversa. */
+const CONVERSAS = new Map(CATALOGO.modulos.flatMap((m) => Object.entries(m.conversa?.operacoes ?? {})));
+const LANCAVEIS = EXECUTAVEIS.filter((op) => CONVERSAS.has(op.id));
 export const OPERACOES_LANCAVEIS = Object.freeze(LANCAVEIS.map((op) => op.id));
 
 /** O vale do cartão vale por este tempo. */
@@ -74,6 +80,7 @@ export const DEFINICOES_LANCAMENTO = Object.freeze([
         id: { type: 'string', maxLength: 64 },
         corpo: { type: 'object' },
         resumo: { type: 'string', minLength: 1, maxLength: 200 },
+        usar_documento_de_novo: { type: 'boolean', description: 'Só depois de a pessoa dizer, com as palavras dela, que quer lançar outra vez um documento já usado.' },
       },
     },
   },
@@ -103,7 +110,7 @@ const chave = () => {
 const mac = (texto) => createHmac('sha256', chave()).update(texto).digest('base64url');
 
 /**
- * @typedef {{ v: 1, c: string, u: string, e: string, op: string, url: string, corpo: Record<string, unknown>, n?: number, exp: number }} Vale
+ * @typedef {{ v: 1, c: string, u: string, e: string, op: string, url: string, corpo: Record<string, unknown>, n?: number, d?: string[], g?: string|null, exp: number }} Vale
  */
 
 /** @param {Omit<Vale, 'v'>} dados */
@@ -139,7 +146,12 @@ export const lerVale = (vale, auth, agora = Date.now()) => {
 
 // ─── cartão: nomes lidos do banco, no tenant ────────────────────────────────
 
-const MOEDA = (v) => `R$ ${String(v).replace('.', ',')}`;
+const REAL = (/** @type {any} */ v) => `R$ ${String(v).replace('.', ',')}`;
+/** Como a fazenda escreve dinheiro, só enquanto o cartão é escrito (escrever é síncrono: não há mistura entre pedidos). */
+let dinheiroAgora = REAL;
+/** @template T @param {(v: any) => string} dinheiro @param {() => T} fn @returns {T} */
+const comDinheiro = (dinheiro, fn) => { const antes = dinheiroAgora; dinheiroAgora = dinheiro; try { return fn(); } finally { dinheiroAgora = antes; } };
+const MOEDA = (/** @type {any} */ v) => dinheiroAgora(v);
 const NUM = (v) => String(v).replace('.', ',');
 const DATA = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v));
 /** Desconto ou acréscimo: `{ tipo, valor | percentual }` (D-PROD-672). @param {any} a */
@@ -148,44 +160,8 @@ const DESPESA = Object.freeze({ FRETE: 'frete', SEGURO: 'seguro', IMPOSTO: 'impo
 const CONDICAO = Object.freeze({ AVISTA: 'à vista', PRAZO: 'a prazo', PARCELADO: 'parcelado' });
 const UNIDADE = (u) => (u === 'KG' ? 'kg' : u === 'L' ? 'L' : String(u ?? '').toLowerCase());
 
-const TITULOS = Object.freeze({
-  'estoque.entrada.confirmar': 'Entrada no estoque',
-  'estoque.saida.confirmar': 'Saída do estoque',
-  'estoque.ajuste.confirmar': 'Ajuste de inventário',
-  'estoque.entrada.excluir': 'Excluir entrada do estoque',
-  'estoque.saida.excluir': 'Excluir saída do estoque',
-  'estoque.ajuste.excluir': 'Excluir ajuste de inventário',
-  'abastecimento.confirmar': 'Abastecimento',
-  'abastecimento.corrigir': 'Corrigir abastecimento',
-  'abastecimento.cancelar': 'Cancelar abastecimento',
-  'financeiro.criar': 'Lançamento financeiro (rascunho)',
-  'financeiro.confirmar': 'Confirmar lançamento financeiro',
-  'financeiro.cancelar': 'Cancelar lançamento financeiro',
-  'financeiro.liquidar': 'Baixa de título',
-  'financeiro.estornar_liquidacao': 'Estornar baixa de título',
-  'rebanho.transferencia.confirmar': 'Transferência de pasto',
-  'rebanho.pesagem.confirmar': 'Pesagem',
-  'rebanho.nascimento.confirmar': 'Nascimento',
-  'rebanho.mudanca_categoria.confirmar': 'Mudança de categoria',
-  'rebanho.morte.confirmar': 'Morte',
-  'rebanho.abate.confirmar': 'Abate',
-  'automacoes.criar': 'Nova automação',
-  'automacoes.alterar': 'Alterar automação',
-  'automacoes.excluir': 'Excluir automação',
-  'cadastros.produto.criar': 'Novo produto',
-  'cadastros.parceiro.criar': 'Nova pessoa ou empresa',
-  'cadastros.local_estoque.criar': 'Novo depósito',
-  'cadastros.pasto.criar': 'Novo pasto',
-  'cadastros.setor.criar': 'Novo setor',
-  'cadastros.lote.criar': 'Entrada de animais',
-  'cadastros.bem.criar': 'Nova máquina ou bem',
-  'cadastros.marca.criar': 'Nova marca',
-  'cadastros.categoria.criar': 'Nova categoria de produto',
-  'cadastros.leitura_cocho.confirmar': 'Leitura de cocho',
-  'cadastros.atividade.confirmar': 'Atividade no pasto',
-  'atividades.varios_pastos.confirmar': 'Atividade em vários pastos',
-  'manutencao.confirmar': 'Manutenção de máquina',
-});
+/** O nome da operação para a pessoa, declarado pelo próprio módulo na parte `conversa` (D-PROD-753). @param {string} id */
+const tituloDe = (id) => noIdioma(CONVERSAS.get(id)?.nomes, IDIOMA_DE_RESERVA);
 const PAPEL = Object.freeze({ prestador_servico: 'prestador de serviço', funcionario: 'funcionário' });
 
 /** Tipos de operação que pedem o cartão de alerta (desfazem algo já gravado). */
@@ -301,6 +277,14 @@ const LEITORES = {
   maquina_servico_id: { tipo: 'máquina do serviço', buscar: (p, c, e, l) => p.maquinaServico.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, tipo_atividade_nome: true, area_nome: true, operador_nome: true } }), rotulo: (r) => [r.tipo_atividade_nome, r.area_nome, r.operador_nome].filter(Boolean).join(' · ') },
   tipo_atividade_id: { tipo: 'tipo de atividade', buscar: (p, c, _e, l) => p.tipoAtividade.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
 };
+// D-PROD-753: módulo novo declara como se lê o nome do cadastro dele, sempre dentro deste tenant. Nunca troca um leitor daqui.
+for (const { leitor: l, descricao } of CATALOGO.cadastros) {
+  if (!l || Object.hasOwn(LEITORES, l.campo)) continue;
+  LEITORES[l.campo] = {
+    tipo: descricao, rotulo: (r) => String(r[l.nome]),
+    buscar: (p, c, e, ids) => p[l.modelo].findMany({ where: { cliente_id: c, ...(l.por_empresa ? { empresa_id: e } : {}), id: { in: ids } }, select: { id: true, [l.nome]: true } }),
+  };
+}
 /** Campos com outro nome que são lidos pelo mesmo leitor. */
 const SINONIMOS = Object.freeze({
   area_destino_id: 'area_id', area_origem_id: 'area_id', area_ids: 'area_id', lote_id: 'posicao_id', lotes_selecionados: 'posicao_id',
@@ -523,6 +507,36 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   return linhas;
 };
 
+/** Como o país da fazenda escreve a moeda dela. @param {string} clienteId @param {string} empresaId @returns {Promise<(v: any) => string>} */
+const dinheiroDaFazenda = async (clienteId, empresaId) => {
+  const p = await getPrismaClient().perfilFinanceiroEmpresa.findUnique({ where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } }, select: { moeda: true, locale: true } });
+  if (!p || p.moeda === 'BRL') return REAL;
+  const f = new Intl.NumberFormat(p.locale, { style: 'currency', currency: p.moeda, maximumFractionDigits: 8 });
+  return (v) => (/^-?\d+(\.\d+)?$/.test(String(v)) ? f.format(/** @type {any} */ (String(v))) : `${p.moeda} ${v}`);
+};
+
+/**
+ * D-PROD-757: o papel de onde o lançamento saiu e, se for o caso, o que não bate com ele. Vem no alto do cartão.
+ * @param {Awaited<ReturnType<typeof papeisDoLancamento>>} papeis @param {any} pedido
+ */
+const linhasDoPapel = (papeis, pedido) => {
+  const aviso = (/** @type {string} */ valor) => ({ rotulo: 'Atenção', valor });
+  let conta = null;
+  try { conta = contaDoCorpo(pedido, papeis?.papel, { casas: papeis?.casas }); } catch { conta = null; }
+  // A conta a pagar é copiada da entrada: o valor dela tem de estar escrito.
+  const aPagar = pedido.financeiro && conta?.calculado ? [{ rotulo: 'Conta a pagar', valor: MOEDA(conta.calculado) }] : [];
+  if (!papeis) return aPagar;
+  const difere = (/** @type {string} */ qual) => conta?.diferencas.find((d) => d.conta === qual);
+  const [total, parcelas] = [difere('total'), difere('parcelas')];
+  return [
+    ...(papeis.usado ? [aviso(`Este documento já foi usado em ${DATA(papeis.usado.em)}${papeis.usado.numero ? ` (nº ${papeis.usado.numero})` : ''}`)] : []),
+    ...(total ? [aviso(`O documento soma ${MOEDA(total.lido)} e este lançamento soma ${MOEDA(total.esperado)}`)] : []),
+    ...(parcelas ? [aviso(`As parcelas somam ${MOEDA(parcelas.lido)} e o documento, ${MOEDA(parcelas.esperado)}`)] : []),
+    { rotulo: papeis.nomes.length > 1 ? 'Arquivos' : 'Arquivo', valor: papeis.nomes.join(', ') },
+    ...aPagar,
+  ];
+};
+
 // ─── ferramentas ────────────────────────────────────────────────────────────
 
 /** Tira do formato o que o sistema põe sozinho. @param {any} schema @param {string[]} [fixos] campos do `corpo_fixo` */
@@ -557,10 +571,13 @@ export const reciboDoVale = (vale) => {
  * @param {string} empresaId empresa JÁ conferida no tenant (criarExecutor)
  * @param {EscreverRota | null | undefined} escreverRota
  * @param {EnsaiarRotas | null} [ensaiarRotas]
+ * @param {readonly string[]} [documentos] D-PROD-757: os papéis anexados à pergunta, de onde o lançamento saiu
  */
-export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensaiarRotas = null) => {
+export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensaiarRotas = null, documentos = []) => {
   /** Cartões já preparados nesta resposta, na ordem (D-PROD-607: o seguinte é conferido depois deles). @type {Array<{ metodo: string, url: string, opId: string, pedido: any, titulo: string }>} */
   const pendentes = [];
+  /** Um papel pode dar mais de um lançamento na MESMA resposta (um comprovante que paga dois títulos); depois dela, é repetição. */
+  const grupo = randomUUID();
   /** @type {Promise<any> | null} */
   let autorizacao = null;
   const aut = () => (autorizacao ??= carregarAutorizacao(contexto));
@@ -581,7 +598,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
         operacao: op.id,
         descricao: op.descricao,
         precisa_de_id: op.rota.url.includes(':id'),
-        corpo: semAutomaticos(f?.body, [...Object.keys(op.corpo_fixo ?? {}), op.recibo?.campo ?? CAMPO_RECIBO]),
+        corpo: semAutomaticos(formatoComConta(op.id, f?.body), [...Object.keys(op.corpo_fixo ?? {}), op.recibo?.campo ?? CAMPO_RECIBO]),
         ...(REFERENCIAS_REBANHO[/** @type {keyof typeof REFERENCIAS_REBANHO} */ (op.id)] ? { tambem_aceita: REFERENCIAS_REBANHO[/** @type {keyof typeof REFERENCIAS_REBANHO} */ (op.id)] } : {}),
         observacao: 'Siga o tipo de cada campo: onde o formato pede texto, decimais vão como texto ("12.5"); onde pede número, número. Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id, operation_id, o id do cadastro novo e os campos fixos da operação.',
       };
@@ -591,8 +608,15 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       const op = await operacaoDaPessoa(e.operacao);
       if (!escreverRota) throw erro('lançamento indisponível agora');
       if (!e.corpo || typeof e.corpo !== 'object' || Array.isArray(e.corpo)) throw erro('corpo tem de ser um objeto');
-      const { url, pedido } = montarPedido(op, { id: e.id, corpo: e.corpo, empresaId, foraDoPedido: CAMPOS_FORA_DO_CHAT });
-      const titulo = TITULOS[op.id] ?? op.descricao;
+      const montado = montarPedido(op, { id: e.id, corpo: e.corpo, empresaId, foraDoPedido: CAMPOS_FORA_DO_CHAT });
+      const { url } = montado;
+      const pedido = comContaDaEntrada(op.id, montado.pedido);
+      // D-PROD-757: o papel de onde isto saiu. O mesmo comprovante ou a mesma nota não vira dois lançamentos sem a pessoa dizer.
+      const papeis = await papeisDoLancamento(contexto.auth, empresaId, documentos, op.id);
+      if (papeis?.usado && e.usar_documento_de_novo !== true) {
+        return { preparado: false, ja_usado: papeis.usado, observacao: 'Este documento já deu origem a um lançamento igual a este. Diga quando foi e o número, e pergunte se é mesmo para lançar outra vez. Não prepare sem essa resposta.' };
+      }
+      const titulo = tituloDe(op.id) ?? op.descricao;
       // Ids que a IA citou têm de ser deste tenant (e o cartão mostra os nomes) ANTES de rodar qualquer rota.
       const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, pedido);
 
@@ -621,10 +645,11 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       const passo = pendentes.length + 1;
       const ordem = passo > 1 ? [{ rotulo: 'Ordem', valor: `Passo ${passo}: confirme depois do passo ${passo - 1} (${pendentes[pendentes.length - 1].titulo})` }] : [];
       const juntas = avisos.map((a) => ({ rotulo: 'No destino', valor: a }));
-      const linhas = [...ordem, ...(registro ? [registro] : []), ...(extra.linhas ?? linhasDoCartao(pedido, nomes, previa)), ...juntas];
+      const dinheiro = await dinheiroDaFazenda(contexto.auth.clienteId, empresaId);
+      const linhas = [...ordem, ...(registro ? [registro] : []), ...comDinheiro(dinheiro, () => linhasDoPapel(papeis, pedido)), ...(extra.linhas ?? comDinheiro(dinheiro, () => linhasDoCartao(semRepetirAConta(op.id, pedido), nomes, previa))), ...juntas];
       // Nunca se corta: o que não cabe num cartão não se confirma (D-PROD-754).
       if (linhas.length > MAX_LINHAS_DO_CARTAO) throw erro('ficou grande demais para um cartão só; divida em partes');
-      const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo: pedido, n: passo, exp: Date.now() + VALIDADE_VALE_MS });
+      const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo: pedido, n: passo, ...(papeis ? { d: papeis.ids, g: papeis.usado ? null : grupo } : {}), exp: Date.now() + VALIDADE_VALE_MS });
       if (vale.length > TAMANHO_MAXIMO_VALE) throw erro('ficou grande demais para um cartão só; divida em partes');
       pendentes.push({ metodo: op.rota.metodo, url, opId: op.id, pedido, titulo });
       const acao = { tipo: 'lancamento', operacao: op.id, titulo, resumo: String(e.resumo).slice(0, 200), linhas, vale, perigoso: TIPOS_PERIGOSOS.includes(op.tipo), passo };
@@ -660,7 +685,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       for (const a of pastos) if (travados.get(a)?.opId === e.operacao) travados.delete(a);
       return r;
     } catch (falha) {
-      for (const a of pastos) travados.set(a, { opId: e.operacao, titulo: TITULOS[e.operacao] ?? e.operacao });
+      for (const a of pastos) travados.set(a, { opId: e.operacao, titulo: tituloDe(e.operacao) ?? e.operacao });
       throw falha;
     }
   };
@@ -695,6 +720,12 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   if (!operacaoPermitida(await carregarAutorizacao(/** @type {any} */ (contexto)), op)) {
     throw new AppError('ACAO_NAO_PERMITIDA', 'você não tem mais permissão para este lançamento');
   }
+  // D-PROD-757: o mesmo papel virou lançamento por outro cartão depois que este foi preparado. `g` nulo = a pessoa já disse que é de novo.
+  if (vale.d?.length && vale.g) {
+    const papeis = await papeisDoLancamento(contexto.auth, vale.e, vale.d, op.id).catch(() => null);
+    const usado = papeis?.usado;
+    if (usado && !papeis?.usos.some((u) => u.grupo === vale.g)) return { lancado: false, status: 409, mensagem: `este documento já virou lançamento${usado.numero ? ` (nº ${usado.numero})` : ''} depois que este cartão foi preparado; nada foi gravado.`, code: 'ASSISTENTE_DOCUMENTO_JA_USADO' };
+  }
   const depois = typeof vale.n === 'number' && vale.n > 1 ? ` Este cartão é o passo ${vale.n}: confirme antes os anteriores, na ordem.` : '';
   // D-PROD-628: um efeito por operação lógica. A reserva (com trava no banco) recusa cartão revogado (corrigido,
   // cancelado, conversa nova), segura o segundo toque enquanto o primeiro grava e devolve o que já foi lançado sem
@@ -714,6 +745,7 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   }
   try {
     const fim = await gravarConfirmado(contexto, vale, op, escreverRota, depois);
+    if (fim.lancado && vale.d?.length) await anotarUso(contexto.auth, vale.e, vale.d, { operacao: op.id, grupo: vale.g, registro: fim.registro }).catch(() => {});
     await registrarResultado(quem, opId, fim.lancado ? { estado: 'lancado', status: fim.status, registro: fim.registro } : { estado: 'recusado', status: fim.status });
     return fim;
   } catch (falha) {

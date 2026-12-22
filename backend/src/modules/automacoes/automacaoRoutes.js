@@ -26,6 +26,9 @@ import { entregarTodasPendentes } from '../assistente/assistenteCotacoes.js';
 import { listarAvisos, rodarRegrasDaPlataforma } from '../../plataforma/porta/index.js';
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, rodarAutomacoes } from './automacaoService.js';
 import { concluirOrganizacoesVencidas } from '../conta/contaService.js';
+import { removerDocumentosVencidos } from '../assistente/documentos/documentosService.js';
+import { prepararAvisos } from '../canais/avisosDoCanal.js';
+import { limparCanais, tratarFila } from '../canais/canalFila.js';
 import { removerVencidos } from '../lixeira/lixeiraService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -140,6 +143,22 @@ export const registrarAutomacaoRoutes = async (app) => {
       if (Date.now() - inicio < 50_000) lixeira = await removerVencidos({ requestId: request.contexto.requestId });
     } catch (erro) {
       request.log.warn({ err: erro }, 'remoção dos vencidos da lixeira não rodou');
+    }
+    // D-PROD-756: o que ficou na fila do WhatsApp quando a função dele não terminou a tempo (só com o canal ligado).
+    try {
+      // D-PROD-758: os avisos que as automações acabaram de criar, para quem pediu por este canal. Saem com a fila.
+      if (Date.now() - inicio < 30_000) await prepararAvisos({ log: request.log });
+      const sobra = 55_000 - (Date.now() - inicio);
+      if (sobra > 25_000) await tratarFila(app, { prazoMs: sobra });
+      await limparCanais();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'fila do WhatsApp não rodou');
+    }
+    // D-PROD-755: os documentos da conversa que passaram do prazo (só com MAK_IA_DOCUMENTOS_ENABLED).
+    try {
+      if (Date.now() - inicio < 50_000) await removerDocumentosVencidos();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'remoção dos documentos vencidos da conversa não rodou');
     }
     let base = realtime.encerradas ? { ...automacoes, realtime } : automacoes;
     if (regras && Object.values(regras).some(Boolean)) base = { ...base, regras };

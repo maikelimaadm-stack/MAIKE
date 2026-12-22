@@ -49,6 +49,7 @@ import { registrarAssistenteRoutes } from './modules/assistente/assistenteRoutes
 import { registrarEnsaioDeLancamento } from './modules/assistente/assistenteEnsaio.js';
 import { registrarEtiquetaRoutes } from './modules/etiquetas/etiquetaRoutes.js';
 import { registrarAutomacaoRoutes } from './modules/automacoes/automacaoRoutes.js';
+import { registrarCanalRoutes } from './modules/canais/canalRoutes.js';
 import { registrarLixeiraRoutes } from './modules/lixeira/lixeiraRoutes.js';
 import { registrarVinculosRoutes } from './modules/vinculos/vinculosRoutes.js';
 import { registrarConhecimentoRoutes } from './modules/conhecimento/conhecimentoRoutes.js';
@@ -290,6 +291,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarMedicaoForragemRoutes);
   // D-PROD-230 — Assistente só de leitura (perguntas sobre os dados da fazenda; não grava nada).
   await app.register(registrarAssistenteRoutes);
+  await app.register(registrarCanalRoutes); // D-PROD-756: o MAK IA pelo WhatsApp; desligado sem MAK_IA_WHATSAPP_MODO
   await app.register(registrarEtiquetaRoutes); // D-PROD-590: o que uma etiqueta QR/NFC abre
   await app.register(registrarLixeiraRoutes); // D-PROD-730: lixeira de 30 dias
   await app.register(registrarVinculosRoutes); // D-PROD-770: o que prende um registro

@@ -28,6 +28,8 @@ tenant(nome) AS (
     'TarefaAssistente',
     -- D-PROD-730: a lixeira sai junto com as primeiras; referencia só o Cliente, ninguém a referencia.
     'ItemLixeira',
+    -- D-PROD-755 e D-PROD-756: a fila e os envios saem antes do vínculo que eles referenciam; o resto só referencia o Cliente.
+    'PropostaCanal','EnvioCanal','MensagemCanal','CodigoCanal','VinculoCanal','DocumentoAssistente',
     -- D-PROD-741: os registros do MAK Studio saem primeiro; índice, efeitos e fotos (filhas) antes do registro, e ele antes
     -- da Definicao, da Empresa e do Cliente, que ele referencia (RESTRICT).
     'RegistroStudioIndice','RegistroStudioEfeito','RegistroStudioArquivo','RegistroStudio',

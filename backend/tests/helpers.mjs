@@ -63,6 +63,8 @@ const ORDEM_DE_LIMPEZA = [
   'memoriaAssistente',
   // D-PROD-623: a conversa do MAK IA guardada no servidor (aponta só para o Cliente).
   'conversaAssistente',
+  'propostaCanal', 'envioCanal', 'mensagemCanal', 'codigoCanal', 'vinculoCanal',
+  'documentoAssistente',
   'tarefaAssistente',
   // D-PROD-741: o registro do módulo criado leva junto índice, efeitos e fotos (CASCADE) e aponta para a definição (RESTRICT).
   'registroStudio',
