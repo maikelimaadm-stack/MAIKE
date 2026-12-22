@@ -25,7 +25,7 @@ import { autorizarConector, importarExtrato, MAX_CONTEUDO } from './conectorExtr
 import { aprovarCotacao, criarCotacao, registrarConsentimento, registrarResposta, trocarCanal, verCotacao, CANAIS, MAX_FORNECEDORES, MAX_ITENS } from './assistenteCotacoes.js';
 import { abrirSessao, encerrarSessao, estadoRealtime, MAX_SDP } from './assistenteRealtime.js';
 import { MAX_AUDIO_BYTES, provedorDeVoz, sintetizarFalaOpenAI, transcreverAudio } from './assistenteVozOpenAI.js';
-import { MAX_ARQUIVOS_POR_LEITURA, lerDocumentos, receberDocumento, removerDocumento, verDocumento } from './documentos/documentosService.js';
+import { MAX_ARQUIVOS_POR_LEITURA, estadoDocumentos, lerDocumentos, receberDocumento, removerDocumento, verDocumento } from './documentos/documentosService.js';
 import { TAMANHO_MAXIMO } from './documentos/formatoDoArquivo.js';
 import { emEnsaioDesfeito } from '../../database/prismaClient.js';
 
@@ -474,6 +474,7 @@ export const registrarAssistenteRoutes = async (app) => {
   const documento = (/** @type {any} */ schema, extra = {}) => ({ onRequest: [app.autenticar], preHandler: [usarChat], schema, ...extra });
   app.post('/assistente/documentos', documento(DOCUMENTO_ENVIAR, { bodyLimit: 4_400_000 }), async (request) => receberDocumento(request.contexto, { .../** @type {any} */ (request.body), canal: request.contexto.origem === ORIGENS.WHATSAPP ? 'whatsapp' : 'chat' }));
   app.post('/assistente/documentos/ler', documento(DOCUMENTO_LER), async (request) => lerDocumentos(request.contexto, /** @type {any} */ (request.body)));
+  app.get('/assistente/documentos/estado', documento({}), async (request, reply) => { reply.header('cache-control', 'no-store'); return estadoDocumentos(request.contexto); });
   app.get('/assistente/documentos/:id', documento(DOCUMENTO_UM), async (request) => verDocumento(request.contexto, { id: /** @type {any} */ (request.params).id, empresa_id: /** @type {any} */ (request.query).empresa_id }));
   app.delete('/assistente/documentos/:id', documento(DOCUMENTO_UM), async (request) => removerDocumento(request.contexto, { id: /** @type {any} */ (request.params).id, empresa_id: /** @type {any} */ (request.query).empresa_id }));
 

@@ -42,7 +42,7 @@ export const pedirCodigo = async (contexto) => {
     await tx.codigoCanal.deleteMany({ where: { cliente_id: auth.clienteId, usuario_id: auth.usuarioId, canal: CANAL, usado_em: null } });
     await tx.codigoCanal.create({ data: { cliente_id: auth.clienteId, usuario_id: auth.usuarioId, canal: CANAL, resumo: resumoDe(codigo), epoca_cliente: epocaDe(u.cliente.sessao_epoca), epoca_usuario: epocaDe(u.sessao_epoca), expira_em } });
   });
-  return { codigo: `MAK-${codigo.slice(0, 4)}-${codigo.slice(4)}`, expira_em: expira_em.toISOString() };
+  return { codigo: `MAK-${codigo.slice(0, 4)}-${codigo.slice(4)}`, expira_em: expira_em.toISOString(), vale_segundos: MINUTOS_DO_CODIGO * 60 };
 };
 
 const publico = (/** @type {any} */ v) => ({ id: v.id, canal: v.canal, numero: escondido(v.telefone), ligado_em: v.createdAt.toISOString(), ultimo_uso_em: v.ultimo_uso_em?.toISOString() ?? null, empresa_id: v.empresa_id, avisos: v.avisos });
@@ -50,9 +50,10 @@ const publico = (/** @type {any} */ v) => ({ id: v.id, canal: v.canal, numero: e
 /** Os números ligados à própria pessoa. @param {any} contexto */
 export const meusVinculos = async (contexto) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const ligado = noPiloto(configDoCanal(), auth.usuarioId);
-  if (!ligado) return { ligado, vinculos: [] };
-  return { ligado, vinculos: (await getPrismaClient().vinculoCanal.findMany({ where: { cliente_id: auth.clienteId, usuario_id: auth.usuarioId, revogado_em: null }, orderBy: { createdAt: 'asc' } })).map(publico) };
+  const config = configDoCanal();
+  const ligado = noPiloto(config, auth.usuarioId);
+  if (!ligado) return { ligado, numero_do_canal: null, vinculos: [] };
+  return { ligado, numero_do_canal: config?.numero || null, vinculos: (await getPrismaClient().vinculoCanal.findMany({ where: { cliente_id: auth.clienteId, usuario_id: auth.usuarioId, revogado_em: null }, orderBy: { createdAt: 'asc' } })).map(publico) };
 };
 
 /** A pessoa desliga o próprio número; quem administra desliga o de qualquer um do mesmo cliente. @param {any} contexto @param {string} id */

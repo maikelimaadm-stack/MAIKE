@@ -98,8 +98,10 @@ describe('receber', () => {
     const piloto = process.env.MAK_IA_DOCUMENTOS_PILOTO;
     process.env.MAK_IA_DOCUMENTOS_PILOTO = '';
     assert.equal((await enviar(x, JPEG())).statusCode, 503, 'piloto vazio é ninguém');
+    assert.equal((await chamar(x, 'GET', '/assistente/documentos/estado')).json().disponivel, false, 'o botão de anexar não aparece');
     process.env.MAK_IA_DOCUMENTOS_PILOTO = piloto;
     assert.equal((await enviar(x, JPEG())).statusCode, 200);
+    assert.deepEqual((await chamar(x, 'GET', '/assistente/documentos/estado')).json(), { disponivel: true, max_arquivos: 8, max_bytes: TAMANHO_MAXIMO });
   });
   test('o mesmo arquivo não entra duas vezes, nem com dois toques juntos', async () => {
     const x = await montar();

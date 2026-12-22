@@ -121,12 +121,16 @@ describe('ligar o número', () => {
     assert.equal((await conversar(x.sim.texto('e agora?'))).length, 0, 'não responde sem parar a quem não tem vínculo');
     assert.equal(await prisma().mensagemCanal.count(), 0);
     assert.match(texto((await conversar(x.sim.texto('MAK-2222-3333')))[0]), /não vale mais/);
-    const { codigo, expira_em } = (await chamar('POST', '/conta/whatsapp/codigo', x.token)).json();
+    const { codigo, expira_em, vale_segundos } = (await chamar('POST', '/conta/whatsapp/codigo', x.token)).json();
+    assert.equal(vale_segundos, 600, 'a tela conta o tempo sem depender do relógio do aparelho');
     assert.match(codigo, /^MAK-[2-9A-Z]{4}-[2-9A-Z]{4}$/);
     assert.ok(Date.parse(expira_em) - Date.now() <= 600_000);
     assert.ok(!JSON.stringify(await prisma().codigoCanal.findMany()).includes(codigo.slice(4, 8)), 'o código não fica no banco');
     assert.match(texto((await conversar(x.sim.texto(codigo.toLowerCase().replaceAll('-', ' '))))[0]), /está ligado/);
-    const { vinculos } = (await chamar('GET', '/conta/whatsapp', x.token)).json();
+    process.env.MAK_IA_WHATSAPP_NUMERO = '+55 65 3333-0000';
+    const { vinculos, numero_do_canal } = (await chamar('GET', '/conta/whatsapp', x.token)).json();
+    delete process.env.MAK_IA_WHATSAPP_NUMERO;
+    assert.equal(numero_do_canal, '+55 65 3333-0000');
     assert.equal(vinculos.length, 1); assert.match(vinculos[0].numero, /^•••• \d{4}$/);
     const outro = criarSimulador({ conta: 'simulado', usuario: 'BR.outro', telefone: '5565911112222', inicio: Math.floor(Date.now() / 1000) });
     assert.match(texto((await conversar(outro.texto(codigo)))[0]), /não vale mais/, 'vale uma vez só');
@@ -139,7 +143,7 @@ describe('ligar o número', () => {
     assert.match(texto((await conversar(x.sim.texto(codigo)))[0]), /não vale mais/);
     process.env.MAK_IA_WHATSAPP_PILOTO = 'ninguem';
     assert.equal((await chamar('POST', '/conta/whatsapp/codigo', x.token)).statusCode, 503);
-    assert.deepEqual((await chamar('GET', '/conta/whatsapp', x.token)).json(), { ligado: false, vinculos: [] });
+    assert.deepEqual((await chamar('GET', '/conta/whatsapp', x.token)).json(), { ligado: false, numero_do_canal: null, vinculos: [] });
   });
   test('trocar a senha, desativar a conta ou desligar o número encerra na hora; outro cliente não desliga', async () => {
     const x = await cenario(); await ligar(x);

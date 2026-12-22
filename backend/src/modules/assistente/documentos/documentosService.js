@@ -43,6 +43,8 @@ const TOKENS_POR_ARQUIVO = 3500;
 
 export const documentosLigados = (/** @type {string|undefined} */ usuarioId, env = process.env) =>
   String(env.MAK_IA_DOCUMENTOS_ENABLED ?? '').trim().toLowerCase() === 'true' && Boolean(usuarioId) && String(env.MAK_IA_DOCUMENTOS_PILOTO ?? '').split(',').map((x) => x.trim()).filter(Boolean).includes(String(usuarioId));
+/** O botão de anexar só aparece para quem pode usar. @param {any} contexto */
+export const estadoDocumentos = (contexto) => ({ disponivel: documentosLigados(exigirAuthContext(contexto?.auth).usuarioId), max_arquivos: MAX_ARQUIVOS_POR_LEITURA, max_bytes: TAMANHO_MAXIMO });
 const exigirLigado = (/** @type {any} */ auth) => { if (!documentosLigados(auth.usuarioId)) throw new AppError('ASSISTENTE_NAO_CONFIGURADO', 'ler documentos pela conversa ainda não está ligado'); };
 const invalido = (/** @type {string} */ field, /** @type {string} */ m) => new AppError('REQUEST_VALIDATION_FAILED', m, { details: { field } });
 const publico = (/** @type {any} */ d) => ({ id: d.id, nome: d.nome, forma: FORMATOS[/** @type {keyof typeof FORMATOS} */ (d.formato)].forma, tamanho: d.tamanho, situacao: d.situacao, leitura: d.leitura ?? null, expira_em: d.expira_em.toISOString() });
