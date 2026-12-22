@@ -3,10 +3,6 @@
   "entradas": ["backend/src/server.js", "api/fastify.js"],
   "fora": [
     {
-      "motivo": "a assinatura dos avisos do WhatsApp, pronta e testada: a rota que a usa vem na entrega 2 do motor do MAK IA (D-PROD-753)",
-      "arquivos": ["backend/src/plataforma/porta/assinaturaMeta.js"]
-    },
-    {
       "motivo": "ferramenta do repositório: monta o conhecimento do produto (conhecimento.gerado.js, que o servidor lê) pelo script descoberta-sistema",
       "arquivos": ["backend/src/conhecimentoProduto/fluxosNegocio.js", "backend/src/conhecimentoProduto/montarConhecimento.js"]
     },

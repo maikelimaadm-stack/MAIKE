@@ -76,6 +76,9 @@ export const emPartes = (t, max) => {
 };
 const curto = (/** @type {string} */ t, /** @type {number} */ max) => (t.length <= max ? t : `${[...t].slice(0, max - 1).join('').slice(0, max - 1)}…`);
 
+/** O texto do MAK IA no jeito do WhatsApp: negrito de um asterisco, sem títulos nem tabelas de marcação. @param {string} t */
+export const escritaDoWhatsApp = (t) => t.replace(/^#{1,6}\s+(.+)$/gm, '*$1*').replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '*$1*').replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1: $2').replace(/`([^`\n]+)`/g, '$1');
+
 /**
  * A resposta do motor no formato da Meta, em ordem. O texto comprido vai inteiro, em mais de uma mensagem, e os botões só
  * no fim: ninguém confirma antes de receber tudo.

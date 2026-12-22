@@ -12,6 +12,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export const ORIGENS = Object.freeze({
   APP: 'app',
   IA: 'ia',
+  /** D-PROD-756: pelo MAK IA, numa conversa do WhatsApp. */
+  WHATSAPP: 'whatsapp',
   AUTOMACAO: 'automacao',
   ADMINISTRACAO: 'administracao',
   SISTEMA: 'sistema',

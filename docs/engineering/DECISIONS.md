@@ -16748,6 +16748,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** esvaziar as chaves; a tabela vazia não atrapalha.
 - **Testes:** `assistenteDocumentos` (depósito em memória e IA de mentira; nenhuma foto real foi lida).
 
+## D-PROD-756 — O MAK IA pelo WhatsApp oficial: o canal é cliente das mesmas rotas do app (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e banco), migração EXPAND, desligado por padrão · **Base:** D-PROD-628, D-PROD-703, D-PROD-753, D-PROD-755
+
+- **Decisão:** (1) a mensagem do WhatsApp vira chamada interna às rotas que o app já usa, com uma sessão de 5 minutos da pessoa. Permissão, teto de gasto, ensaio, cartão e reserva do Confirmar são os de sempre; a trilha diz `whatsapp`. (2) O número é ligado por um código pedido dentro do sistema, que vale 10 minutos e uma vez. Trocar a senha ou o papel, desativar a conta ou desligar o número encerra na hora. (3) Vale o código da pessoa no WhatsApp; o telefone sozinho não abre conta que já tem esse código, porque número muda de dono. (4) A assinatura é conferida nos bytes que chegaram. O aviso entra na fila do banco e a Meta recebe o 200; o repetido não entra. (5) Uma mensagem por pessoa por vez, na ordem; fotos seguidas viram um documento só. (6) A resposta é gravada antes de sair; o que pode ter saído não é mandado de novo. (7) Quem não tem vínculo não deixa nada no banco.
+- **Modos:** `simulado`, `teste` e `producao`. No simulado nada sai para a rede e o segredo nasce com o processo. O simulador monta o mesmo aviso da Meta e entra pela mesma porta; só quem administra e está no piloto usa, e não há menu.
+- **Alternativa recusada:** um MAK IA próprio para o WhatsApp, com as regras copiadas. Duas regras de permissão acabam diferentes.
+- **Para ligar:** aplicar a migração, pôr as chaves e cadastrar o endereço na Meta. Número, conta e termos são do dono; mensagem real espera o GO dele.
+- **R14/R15/R16:** ligar e desligar o número em Minha conta vem na parte visual, com fotos antes.
+- **Reversão:** esvaziar `MAK_IA_WHATSAPP_MODO`.
+- **Testes:** `canalWhatsapp` (IA e rede de mentira) e `interacoes`.
+
 ## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
 
 **Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673

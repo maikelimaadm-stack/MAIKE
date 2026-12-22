@@ -98,7 +98,8 @@ const escreverRotaDe = (request) => async (metodo, url, corpo, opcoes = {}) => {
   if (opcoes.ensaio) headers[CABECALHO_ENSAIO] = segredoDoEnsaio();
   // D-PROD-703: a trilha do lançamento diz que foi pelo MAK IA, e de qual aparelho.
   if (request.contexto.aparelhoId) headers[CABECALHO_APARELHO] = request.contexto.aparelhoId;
-  const r = await comOrigem(ORIGENS.IA, () => request.server.inject({ method: metodo, url, payload: corpo, headers }));
+  const origem = request.contexto.origem === ORIGENS.WHATSAPP ? ORIGENS.WHATSAPP : ORIGENS.IA;
+  const r = await comOrigem(origem, () => request.server.inject({ method: metodo, url, payload: corpo, headers }));
   return { statusCode: r.statusCode, body: r.body };
 };
 
@@ -471,7 +472,7 @@ export const registrarAssistenteRoutes = async (app) => {
 
   // D-PROD-755: documentos da conversa. Desligado sem a chave e o piloto (503); nunca grava lançamento.
   const documento = (/** @type {any} */ schema, extra = {}) => ({ onRequest: [app.autenticar], preHandler: [usarChat], schema, ...extra });
-  app.post('/assistente/documentos', documento(DOCUMENTO_ENVIAR, { bodyLimit: 4_400_000 }), async (request) => receberDocumento(request.contexto, /** @type {any} */ (request.body)));
+  app.post('/assistente/documentos', documento(DOCUMENTO_ENVIAR, { bodyLimit: 4_400_000 }), async (request) => receberDocumento(request.contexto, { .../** @type {any} */ (request.body), canal: request.contexto.origem === ORIGENS.WHATSAPP ? 'whatsapp' : 'chat' }));
   app.post('/assistente/documentos/ler', documento(DOCUMENTO_LER), async (request) => lerDocumentos(request.contexto, /** @type {any} */ (request.body)));
   app.get('/assistente/documentos/:id', documento(DOCUMENTO_UM), async (request) => verDocumento(request.contexto, { id: /** @type {any} */ (request.params).id, empresa_id: /** @type {any} */ (request.query).empresa_id }));
   app.delete('/assistente/documentos/:id', documento(DOCUMENTO_UM), async (request) => removerDocumento(request.contexto, { id: /** @type {any} */ (request.params).id, empresa_id: /** @type {any} */ (request.query).empresa_id }));

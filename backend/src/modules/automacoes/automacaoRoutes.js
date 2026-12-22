@@ -27,6 +27,7 @@ import { listarAvisos, rodarRegrasDaPlataforma } from '../../plataforma/porta/in
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, rodarAutomacoes } from './automacaoService.js';
 import { concluirOrganizacoesVencidas } from '../conta/contaService.js';
 import { removerDocumentosVencidos } from '../assistente/documentos/documentosService.js';
+import { limparCanais, tratarFila } from '../canais/canalFila.js';
 import { removerVencidos } from '../lixeira/lixeiraService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -141,6 +142,14 @@ export const registrarAutomacaoRoutes = async (app) => {
       if (Date.now() - inicio < 50_000) lixeira = await removerVencidos({ requestId: request.contexto.requestId });
     } catch (erro) {
       request.log.warn({ err: erro }, 'remoção dos vencidos da lixeira não rodou');
+    }
+    // D-PROD-756: o que ficou na fila do WhatsApp quando a função dele não terminou a tempo (só com o canal ligado).
+    try {
+      const sobra = 55_000 - (Date.now() - inicio);
+      if (sobra > 25_000) await tratarFila(app, { prazoMs: sobra });
+      await limparCanais();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'fila do WhatsApp não rodou');
     }
     // D-PROD-755: os documentos da conversa que passaram do prazo (só com MAK_IA_DOCUMENTOS_ENABLED).
     try {

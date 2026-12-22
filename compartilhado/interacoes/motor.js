@@ -29,10 +29,10 @@ const EMPRESA = /^mak:empresa:([A-Za-z0-9_-]{1,64})$/;
  * @property {(vinculoId: string) => Promise<Acesso|null>} lerAcesso conta ativa, sessão válida, empresas de agora; `null` = encerrado
  * @property {(vinculoId: string, empresaId: string) => Promise<void>} trocarEmpresa também derruba a proposta aberta
  * @property {(a: Acesso) => Promise<Capacidade[]>} capacidades só as que a pessoa pode, agora
- * @property {(p: { mensagem: Mensagem, acesso: Acesso, capacidades: Capacidade[], pendente: Proposta|null }) => Promise<{ texto?: string, proposta?: { operacao: string, corpo: any, linhas: string[] } }>} conversar
- * @property {(p: Omit<Proposta, 'id'|'versao'|'estado'>, pendente: Proposta|null) => Promise<Proposta>} guardarProposta derruba a pendente e devolve a nova
+ * @property {(p: { mensagem: Mensagem, acesso: Acesso, capacidades: Capacidade[], pendente: Proposta|null }) => Promise<{ texto?: string, proposta?: { operacao: string, corpo: any, linhas: string[], titulo?: string } }>} conversar
+ * @property {(p: Omit<Proposta, 'id'|'versao'|'estado'>, pendente: Proposta|null) => Promise<Proposta>} guardarProposta derruba a que está sendo corrigida e devolve a nova; pedidos diferentes podem esperar juntos
  * @property {(id: string) => Promise<Proposta|null>} lerProposta
- * @property {(pessoa: string, canal: string) => Promise<Proposta|null>} propostaPendente a aberta ou em correção, se houver
+ * @property {(pessoa: string, canal: string) => Promise<Proposta|null>} propostaPendente a aberta ou em correção; `null` se nenhuma ou mais de uma (aí só o botão diz qual)
  * @property {(p: Proposta, estado: Proposta['estado']) => Promise<boolean>} mudarEstado só muda se ninguém mudou antes
  * @property {(p: Proposta, a: Acesso) => Promise<{ situacao: 'feita'|'recusada'|'incerta', texto?: string, motivo?: string }>} executar
  * @property {(m: Mensagem, r: Resposta) => Promise<void>} responder
@@ -60,7 +60,8 @@ export const criarMotor = (porta) => {
       await porta.trocarEmpresa(vinculo.id, empresa.id);
       return { texto: diz('empresa_escolhida', { empresa: empresa.nome }) };
     }
-    if (!acesso.empresa || !acesso.empresas.some((e) => e.id === acesso.empresa)) {
+    const querTrocar = m.tipo === 'texto' && acesso.empresas.length > 1 && chaveDoTexto(m.texto) === chaveDoTexto(diz('trocar_empresa'));
+    if (querTrocar || !acesso.empresa || !acesso.empresas.some((e) => e.id === acesso.empresa)) {
       return acesso.empresas.length ? { texto: diz('escolha_empresa'), escolhas: acesso.empresas.map((e) => ({ codigo: `mak:empresa:${e.id}`, titulo: e.nome })) } : { texto: diz('sem_permissao') };
     }
     if (m.tipo === 'nao_suportada') return { texto: diz('nao_suportada') };
@@ -81,7 +82,7 @@ export const criarMotor = (porta) => {
     const p = await porta.guardarProposta({ pessoa: acesso.pessoa, empresa: acesso.empresa, canal: m.canal, operacao, corpo, linhas, expira_em: new Date(Date.parse(porta.agora()) + VALIDADE_MINUTOS * 60_000).toISOString() }, guardada);
     // A empresa vai escrita: na conversa não há tela mostrando em qual delas a pessoa está.
     const nome = acesso.empresas.find((e) => e.id === acesso.empresa)?.nome ?? '';
-    return { texto: [diz('confira'), `${c.nome} (${nome})`, ...linhas].join('\n'), escolhas: ACOES.map((a) => ({ codigo: codigoDoBotao(a, p), titulo: diz(a) })) };
+    return { texto: [diz('confira'), `${r.proposta.titulo ?? c.nome} (${nome})`, ...linhas].join('\n'), escolhas: ACOES.map((a) => ({ codigo: codigoDoBotao(a, p), titulo: diz(a) })) };
   };
 
   /** @param {string} codigo @param {Mensagem} m @param {Acesso} acesso @param {(c: string, d?: Record<string, string>) => string} diz @returns {Promise<Resposta>} */

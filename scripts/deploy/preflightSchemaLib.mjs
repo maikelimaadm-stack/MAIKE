@@ -328,6 +328,12 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['ItemLixeira', 'expira_em'],
   // D-PROD-755: os documentos da conversa. Desligados por chave, mas o esquema tem de estar de pé antes de ligar.
   ['DocumentoAssistente', 'caminho'],
+  // D-PROD-756: a conversa pelo WhatsApp. Desligada por chave; as tabelas têm de estar de pé antes de ligar.
+  ['VinculoCanal', 'epoca_usuario'],
+  ['CodigoCanal', 'resumo'],
+  ['MensagemCanal', 'conteudo'],
+  ['EnvioCanal', 'situacao'],
+  ['PropostaCanal', 'corpo'],
 ]);
 
 /**
