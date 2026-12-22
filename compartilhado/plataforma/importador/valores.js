@@ -1,0 +1,258 @@
+/**
+ * Importador — do que está escrito na célula para o valor do campo.
+ *
+ * "05/04/2026" e "1.234" têm duas leituras. Quem decide é a coluna inteira (`formatoDaColuna`): um "25/04" ou um "1,5"
+ * em qualquer linha resolve para todas; sem nenhum, a pessoa escolhe. Aqui nunca se adivinha.
+ */
+import { arredondar, comparar, escreverDecimal, lerDecimal } from '../decimal.js';
+import { ehDia } from '../periodos.js';
+import { ERROS_DE_CELULA, chaveDoTexto, textoDaCelula } from './celulas.js';
+
+/** @typedef {import('./celulas.js').Celula} Celula */
+/** Um documento de pessoa ou empresa que o destino conhece. @typedef {{ id: string, digitos: number, valido: (v: string) => boolean }} Documento */
+
+export const TIPOS_DE_CAMPO = Object.freeze(['texto', 'codigo', 'inteiro', 'decimal', 'dinheiro', 'data', 'booleano', 'documento', 'email', 'opcao']);
+export const FORMATOS_DE_DATA = Object.freeze(['dma', 'mda']);
+export const FORMATOS_DE_NUMERO = Object.freeze(['virgula', 'ponto']);
+
+const SIMBOLOS = Object.freeze({
+  BRL: ['r$'], USD: ['us$', 'u$s', '$'], EUR: ['€'], PYG: ['₲', 'gs', 'gs.'], ARS: ['$', 'ar$'], UYU: ['$', '$u'], BOB: ['bs', 'bs.'], MXN: ['$', 'mx$'],
+  CAD: ['$', 'c$', 'ca$'], AUD: ['$', 'a$', 'au$'], JPY: ['¥', '￥'], KWD: ['kd'], GBP: ['£'],
+});
+const MESES = Object.freeze({
+  jan: 1, ene: 1, fev: 2, feb: 2, mar: 3, abr: 4, apr: 4, mai: 5, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, set: 9, sep: 9, sept: 9, out: 10, oct: 10, nov: 11, dez: 12, dic: 12, dec: 12,
+});
+
+// ── Número ──
+
+/** Separa o símbolo de moeda do número. @param {string} t @returns {{ corpo: string, simbolo: string|null, negativo: boolean }} */
+const partesDoNumero = (t) => {
+  let corpo = t.trim().replace(/−/g, '-');
+  let negativo = false;
+  const parenteses = /^\((.*)\)$/.exec(corpo);
+  if (parenteses) { negativo = true; corpo = parenteses[1].trim(); }
+  if (corpo.startsWith('-')) { negativo = !negativo; corpo = corpo.slice(1).trim(); }
+  const m = /^([^\d.,\s-]{1,3}[.$]?)?\s*(-?)\s*(\d[\d.,'’ ]*?|[.,]\d+)\s*([^\d.,\s]{1,3}\.?)?$/u.exec(corpo);
+  if (!m || (m[1] && m[4])) return { corpo: '', simbolo: null, negativo };
+  return { corpo: m[3].replace(/(\d)[ '’](?=\d{3}(?!\d))/g, '$1'), simbolo: (m[1] ?? m[4] ?? '').toLowerCase() || null, negativo: m[2] ? !negativo : negativo };
+};
+
+/** O que um texto conta sobre a escrita dos números da coluna. @param {string} t @returns {'virgula'|'ponto'|'tanto_faz'|'ambiguo'|null} */
+export const pistaDoNumero = (t) => {
+  const { corpo } = partesDoNumero(t);
+  if (!corpo) return null;
+  if (/^\d+$/.test(corpo)) return 'tanto_faz';
+  if (!/^[\d.,]+$/.test(corpo)) return null;
+  const v = corpo.lastIndexOf(',');
+  const p = corpo.lastIndexOf('.');
+  const da = (/** @type {'virgula'|'ponto'} */ f) => (numeroNoFormato(corpo, f) ? f : null);
+  if (v >= 0 && p >= 0) return da(v > p ? 'virgula' : 'ponto');
+  const sinal = v >= 0 ? ',' : '.';
+  const decimal = v >= 0 ? 'virgula' : 'ponto';
+  if (corpo.split(sinal).length > 2) return da(decimal === 'virgula' ? 'ponto' : 'virgula');
+  return /^[1-9]\d{0,2}[.,]\d{3}$/.test(corpo) ? 'ambiguo' : da(decimal);
+};
+
+/** @param {string} corpo @param {string} formato @returns {string|null} texto canônico */
+const numeroNoFormato = (corpo, formato) => {
+  const [decimal, milhar] = formato === 'virgula' ? [',', '\\.'] : ['\\.', ','];
+  if (!new RegExp(`^(\\d{1,3}(${milhar}\\d{3})+|\\d*)(${decimal}\\d+)?$`).test(corpo)) return null;
+  const limpo = corpo.replace(new RegExp(milhar, 'g'), '').replace(',', '.');
+  const [inteira, fracao = ''] = limpo.split('.');
+  if (inteira.length > 30 || fracao.length > 20) return null;
+  return `${inteira.replace(/^0+(?=\d)/, '') || '0'}${fracao ? `.${fracao}` : ''}`;
+};
+
+// ── Data ──
+
+/** @param {number} a @param {number} m @param {number} d */
+const dia = (a, m, d) => { const t = `${String(a).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; return ehDia(t) ? t : null; };
+/** @param {string} a */
+const ano = (a) => (a.length > 2 ? Number(a) : Number(a) + (Number(a) < 50 ? 2000 : 1900));
+
+/**
+ * As leituras possíveis de um texto de data. Ano com dois algarismos: até 49 é 2000, daí para cima é 1900.
+ * @param {string} t @returns {{ unica?: string, dma?: string|null, mda?: string|null }|null}
+ */
+const leiturasDaData = (t) => {
+  const s = t.trim().toLowerCase().replace(/[t ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*(z|[ap]\.?m\.?|[+-]\d{2}:?\d{2})?$/, '').trim();
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+  if (m) { const d = dia(Number(m[1]), Number(m[2]), Number(m[3])); return d ? { unica: d } : null; }
+  m = /^(\d{1,2})[-/. ]+(?:de )?([a-zç]{3,10})\.?[-/. ]+(?:de )?(\d{4}|\d{2})$/.exec(s);
+  if (m) {
+    const nome = m[2];
+    const mes = Object.hasOwn(MESES, nome) ? MESES[/** @type {keyof typeof MESES} */ (nome)] : MESES[/** @type {keyof typeof MESES} */ (nome.slice(0, 3))];
+    const d = mes ? dia(ano(m[3]), mes, Number(m[1])) : null;
+    return d ? { unica: d } : null;
+  }
+  m = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4}|\d{2})$/.exec(s);
+  if (!m) return null;
+  const dma = dia(ano(m[4]), Number(m[3]), Number(m[1]));
+  const mda = dia(ano(m[4]), Number(m[1]), Number(m[3]));
+  if (!dma && !mda) return null;
+  return dma === mda ? { unica: /** @type {string} */ (dma) } : { dma, mda };
+};
+
+/** @param {string} t @returns {'dma'|'mda'|'tanto_faz'|'ambiguo'|null} */
+export const pistaDaData = (t) => {
+  const l = leiturasDaData(t);
+  if (!l) return null;
+  return l.unica ? 'tanto_faz' : l.dma && l.mda ? 'ambiguo' : l.dma ? 'dma' : 'mda';
+};
+
+/**
+ * O formato que a coluna inteira mostra. `ambiguo`: há valores com duas leituras e nenhum que decida; `misturado`: há
+ * prova dos dois lados. Nos dois casos a pessoa escolhe, e a linha que não couber na escolha vira erro.
+ * @param {ReadonlyArray<Celula|undefined>} celulas @param {(t: string) => string|null} pista
+ * @returns {{ situacao: 'certo'|'ambiguo'|'misturado'|'tanto_faz', formato: string|null, lidos: number, exemplo: string|null }}
+ */
+export const formatoDaColuna = (celulas, pista) => {
+  /** @type {Record<string, number>} */
+  const provas = {};
+  let duvidas = 0;
+  let lidos = 0;
+  let exemplo = null;
+  for (const c of celulas) {
+    const p = typeof c === 'string' ? pista(c) : null;
+    if (!p) continue;
+    lidos += 1;
+    if (p === 'ambiguo') { duvidas += 1; exemplo ??= /** @type {string} */ (c); } else if (p !== 'tanto_faz') provas[p] = (provas[p] ?? 0) + 1;
+  }
+  const lados = Object.keys(provas);
+  if (lados.length > 1) return { situacao: 'misturado', formato: null, lidos, exemplo };
+  if (lados.length) return { situacao: 'certo', formato: lados[0], lidos, exemplo: null };
+  return { situacao: duvidas ? 'ambiguo' : 'tanto_faz', formato: null, lidos, exemplo };
+};
+
+// ── A conversão ──
+
+const SIM = new Set(['sim', 's', 'si', 'yes', 'y', 'true', 'verdadeiro', 'v', '1', 'x', 'ativo', 'ativa', 'active', 'activo']);
+const NAO = new Set(['nao', 'n', 'no', 'false', 'falso', 'f', '0', 'inativo', 'inativa', 'inactive', 'inactivo']);
+/** @param {string} codigo @param {string} mensagem */
+const erro = (codigo, mensagem) => ({ erro: { codigo, mensagem } });
+const soDigitos = (/** @type {string} */ t) => t.replace(/\D/g, '');
+
+/**
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, minimo?: string, maximo?: string, maximo_de_letras?: number, documentos?: readonly string[], varios?: boolean }} CampoDoDestino
+ * @typedef {{ documentos?: readonly Documento[], moeda?: string, listas?: Record<string, ListaDeNomes> }} ContextoDaConversao
+ * @typedef {{ valor?: any, aviso?: string, erro?: { codigo: string, mensagem: string } }} Convertido
+ */
+
+/** @param {CampoDoDestino} campo @param {Celula} c @param {string|null} formato @param {ContextoDaConversao} contexto @returns {Convertido} */
+const lerNumeroDoCampo = (campo, c, formato, contexto) => {
+  const inteiro = campo.tipo === 'inteiro';
+  /** @type {string|null} */
+  let canonico = null;
+  if (c && typeof c === 'object' && 'n' in c) canonico = c.n;
+  else if (typeof c === 'string') {
+    const { corpo, simbolo, negativo } = partesDoNumero(c);
+    if (!corpo) return erro('NUMERO_INVALIDO', 'não é um número');
+    if (simbolo) {
+      const moeda = contexto.moeda ?? '';
+      const aceitos = Object.hasOwn(SIMBOLOS, moeda) ? SIMBOLOS[/** @type {keyof typeof SIMBOLOS} */ (moeda)] : [];
+      if (campo.tipo !== 'dinheiro') return erro('NUMERO_INVALIDO', 'há um texto junto do número');
+      if (![...aceitos, moeda.toLowerCase()].includes(simbolo)) return erro('MOEDA_DIFERENTE', `o valor não está na moeda da fazenda (${moeda})`);
+    }
+    const pista = pistaDoNumero(corpo);
+    if (pista === 'ambiguo' && !formato) return erro('FORMATO_AMBIGUO', 'diga se a vírgula desta coluna separa as casas ou o milhar');
+    canonico = numeroNoFormato(corpo, formato ?? (pista === 'ponto' ? 'ponto' : 'virgula'));
+    if (canonico === null) return erro('NUMERO_INVALIDO', 'o número não está no formato escolhido para a coluna');
+    if (negativo) canonico = `-${canonico}`;
+  }
+  if (canonico === null) return erro('NUMERO_INVALIDO', 'não é um número');
+  let valor;
+  try { valor = lerDecimal(canonico); } catch { return erro('NUMERO_INVALIDO', 'o número é grande demais'); }
+  const casas = inteiro ? 0 : campo.casas ?? 4;
+  const redondo = arredondar(valor, casas);
+  const mudou = comparar(redondo, valor) !== 0;
+  if (mudou && inteiro) return erro('NUMERO_INVALIDO', 'precisa ser um número inteiro');
+  if (campo.minimo !== undefined && comparar(redondo, lerDecimal(campo.minimo)) < 0) return erro('FORA_DA_FAIXA', `o menor valor aceito é ${campo.minimo}`);
+  if (campo.maximo !== undefined && comparar(redondo, lerDecimal(campo.maximo)) > 0) return erro('FORA_DA_FAIXA', `o maior valor aceito é ${campo.maximo}`);
+  return { valor: escreverDecimal(redondo), ...(mudou ? { aviso: `arredondado para ${casas} casas` } : {}) };
+};
+
+/** Documento: os zeros que a planilha come à esquerda voltam, e só valem se o dígito verificador fechar. @param {CampoDoDestino} campo @param {string} texto @param {ContextoDaConversao} contexto @returns {Convertido} */
+const lerDocumento = (campo, texto, contexto) => {
+  if (/[a-z]/i.test(texto)) return erro('DOCUMENTO_INVALIDO', 'o documento tem letras');
+  const d = soDigitos(texto);
+  const aceitos = (contexto.documentos ?? []).filter((x) => !campo.documentos || campo.documentos.includes(x.id));
+  const nomes = aceitos.map((x) => x.id.toUpperCase()).join(' ou ');
+  for (const x of aceitos) if (d.length === x.digitos) return x.valido(d) ? { valor: { documento: x.id, numero: d } } : erro('DOCUMENTO_INVALIDO', `o dígito verificador do ${x.id.toUpperCase()} não confere`);
+  const achados = d.length >= 6 ? aceitos.filter((x) => d.length < x.digitos && x.digitos - d.length <= 3 && x.valido(d.padStart(x.digitos, '0'))) : [];
+  if (achados.length === 1) return { valor: { documento: achados[0].id, numero: d.padStart(achados[0].digitos, '0') }, aviso: 'os zeros do começo do documento foram recolocados' };
+  return erro('DOCUMENTO_INVALIDO', `não é um ${nomes} completo`);
+};
+
+/** @param {CampoDoDestino} campo @param {string} texto @param {ContextoDaConversao} contexto @returns {Convertido} */
+const lerOpcao = (campo, texto, contexto) => {
+  const lista = contexto.listas?.[campo.id];
+  const partes = campo.varios ? texto.split(/[,;/|+\n]| e /).map((p) => p.trim()).filter(Boolean) : [texto];
+  /** @type {any[]} */
+  const valores = [];
+  for (const p of partes) {
+    const v = lista?.achar(p);
+    if (v === undefined) return erro('NAO_CADASTRADO', campo.varios && partes.length > 1 ? 'um dos nomes não está no cadastro' : 'não está no cadastro');
+    if (v === REPETIDO) return erro('NOME_REPETIDO', 'há mais de um cadastro com este nome');
+    if (!valores.includes(v)) valores.push(v);
+  }
+  return { valor: campo.varios ? valores : valores[0] };
+};
+
+/**
+ * O valor do campo, um erro com o motivo, ou `{ valor: null }` quando a célula está vazia. O motivo nunca repete o que
+ * está escrito na célula: ele vai para telas e relatórios, e a célula pode ser um documento.
+ * @param {CampoDoDestino} campo @param {Celula|undefined} c @param {string|null} formato @param {ContextoDaConversao} contexto @returns {Convertido}
+ */
+export const converter = (campo, c, formato, contexto) => {
+  if (c === null || c === undefined) return { valor: null };
+  if (typeof c === 'object' && 'e' in c) return erro('CELULA_COM_ERRO', ERROS_DE_CELULA[/** @type {keyof typeof ERROS_DE_CELULA} */ (c.e)] ?? 'não dá para ler a célula');
+  const texto = textoDaCelula(c);
+  switch (campo.tipo) {
+    case 'inteiro':
+    case 'decimal':
+    case 'dinheiro': return lerNumeroDoCampo(campo, c, formato, contexto);
+    case 'data': {
+      if (typeof c === 'object') return 'd' in c && ehDia(c.d.slice(0, 10)) ? { valor: c.d.slice(0, 10) } : erro('DATA_INVALIDA', 'não é uma data');
+      const l = leiturasDaData(c);
+      if (!l) return erro('DATA_INVALIDA', 'não é uma data que exista');
+      if (l.unica) return { valor: l.unica };
+      if (!formato && l.dma && l.mda) return erro('FORMATO_AMBIGUO', 'diga se a data desta coluna começa pelo dia ou pelo mês');
+      const v = formato ? l[/** @type {'dma'|'mda'} */ (formato)] : l.dma ?? l.mda;
+      return v ? { valor: v } : erro('DATA_INVALIDA', 'a data não está no formato escolhido para a coluna');
+    }
+    case 'booleano': {
+      if (typeof c === 'object' && 'b' in c) return { valor: c.b };
+      const k = chaveDoTexto(texto);
+      return SIM.has(k) ? { valor: true } : NAO.has(k) ? { valor: false } : erro('SIM_OU_NAO', 'escreva Sim ou Não');
+    }
+    case 'documento': return lerDocumento(campo, texto, contexto);
+    case 'opcao': return lerOpcao(campo, texto, contexto);
+    case 'email': return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto) ? { valor: texto } : erro('EMAIL_INVALIDO', 'o e-mail está incompleto');
+    default: {
+      if (campo.tipo === 'codigo' && typeof c === 'object' && 'd' in c) return erro('CODIGO_CORTADO', 'a planilha trocou o código por uma data; formate a coluna como texto');
+      if (campo.tipo === 'codigo' && /^\d+([.,]\d+)?e\+\d+$/i.test(texto)) return erro('CODIGO_CORTADO', 'a planilha trocou o código por um número abreviado e perdeu algarismos; formate a coluna como texto');
+      if (campo.maximo_de_letras && [...texto].length > campo.maximo_de_letras) return erro('TEXTO_GRANDE', `passa de ${campo.maximo_de_letras} caracteres`);
+      return { valor: texto };
+    }
+  }
+};
+
+// ── Listas: o nome escrito na planilha → o cadastro ──
+
+export const REPETIDO = Symbol('repetido');
+/** @typedef {{ achar: (texto: string) => any, opcoes: string[] }} ListaDeNomes */
+/**
+ * Acha pelo nome, sem ligar para acento, caixa e pontuação. O nome exato ganha do parecido; dois cadastros com o mesmo
+ * nome não se escolhem sozinhos.
+ * @param {ReadonlyArray<{ valor: any, nomes: readonly (string|null|undefined)[] }>} itens @returns {ListaDeNomes}
+ */
+export const listaDeNomes = (itens) => {
+  /** @type {Map<string, any>[]} */
+  const [exatos, soltos] = [new Map(), new Map()];
+  const por = (/** @type {Map<string, any>} */ m, /** @type {string} */ k, /** @type {any} */ v) => { if (k) m.set(k, m.has(k) && m.get(k) !== v ? REPETIDO : v); };
+  for (const { valor, nomes } of itens) for (const n of nomes) if (n) { por(exatos, n.trim().toUpperCase(), valor); por(soltos, chaveDoTexto(n), valor); }
+  return {
+    achar: (texto) => { const e = exatos.get(texto.trim().toUpperCase()); return e !== undefined && e !== REPETIDO ? e : soltos.get(chaveDoTexto(texto)) ?? e; },
+    opcoes: itens.map((i) => i.nomes.find(Boolean) ?? '').filter(Boolean),
+  };
+};

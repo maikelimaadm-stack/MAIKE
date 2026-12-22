@@ -53,6 +53,10 @@ const ORDEM_DE_LIMPEZA = [
   'propostaAutomacao',
   'avisoInterno',
   'automacao',
+  // D-PROD-733: as linhas apontam para a importação (RESTRICT); os três apontam para o Cliente.
+  'importacaoLinha',
+  'importacao',
+  'modeloDeImportacao',
   // D-PROD-592: base de conhecimento e anotações do MAK IA (apontam só para o Cliente).
   'documentoConhecimento',
   'memoriaAssistente',

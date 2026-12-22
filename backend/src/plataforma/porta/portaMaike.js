@@ -29,6 +29,7 @@ import { FONTES_CAMPO } from './fontes/campo.js';
 import { FONTES_ESTOQUE } from './fontes/estoque.js';
 import { FONTES_FINANCEIRO } from './fontes/financeiro.js';
 import { emGravacao } from './gravacao.js';
+import { portaDoImportador } from './importador.js';
 import { INDICADORES } from './indicadores.js';
 
 /** O que o contrato das fontes pode citar no MAIKE. */
@@ -121,6 +122,8 @@ export const portaMaike = Object.freeze({
     const r = await request.server.inject({ method: metodo, url, payload: corpo, headers: { authorization: String(request.headers.authorization ?? ''), 'x-request-id': request.contexto.requestId } });
     return { statusCode: r.statusCode, body: r.body };
   },
+  /** O importador de planilhas: destinos, arquivo, conferência, ensaio, gravação de uma linha e as tabelas dele. */
+  importador: portaDoImportador,
   /** O módulo está ligado para esta pessoa? */
   ligado: studioLigadoPara,
 

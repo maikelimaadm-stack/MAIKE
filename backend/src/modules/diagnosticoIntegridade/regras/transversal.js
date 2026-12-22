@@ -20,7 +20,7 @@ export const TABELAS_SEM_FK_DE_FAZENDA = Object.freeze([
   'AnexoTarefa', 'AplicacaoMedicamento', 'AreaPastagem', 'Automacao', 'AutomacaoExecucao', 'AvisoInterno', 'Bebedouro',
   'BebedouroAlerta', 'BebedouroHistorico', 'BebedouroSanidade', 'CADANIMAIS', 'ComentarioTarefa',
   'ConfiguracaoIcone', 'ConversaAssistente', 'DocumentoConhecimento', 'EstoqueLoteNota', 'EventoSanitario',
-  'Fornecedor', 'HistoricoLancamentoTarefa', 'LancamentoTarefa', 'LinhaGeografica', 'ManejoTecnicoRebanho',
+  'Fornecedor', 'HistoricoLancamentoTarefa', 'Importacao', 'LancamentoTarefa', 'LinhaGeografica', 'ManejoTecnicoRebanho',
   'Marca', 'MovimentacaoEstoque', 'MovimentacaoMapa', 'MovimentacaoPecuaria', 'PontoReferencia',
   'PontoSuplementacao', 'Produto', 'ProdutoReposicaoLocal', 'PropostaAutomacao', 'Setor', 'SuplementacaoEvento',
   'SuplementacaoLote', 'TarefaAssistente',

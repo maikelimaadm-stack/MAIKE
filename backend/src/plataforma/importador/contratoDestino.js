@@ -1,0 +1,49 @@
+/**
+ * O contrato de um DESTINO do importador: o que dá para importar e por qual operação do sistema isso é gravado.
+ *
+ * Um destino declara os campos (com os nomes que as planilhas costumam usar), de onde vêm as listas, o que conta como
+ * repetição e como a linha vira o corpo da operação. Ele nunca grava: quem grava é a rota real da operação, com a sessão de
+ * quem confirmou. Vale para operação em que cada linha é um registro novo; a que junta várias linhas num documento só
+ * (entrada de estoque, lançamento com itens) ainda não cabe, e por isso está em `DESTINOS_PREPARADOS`.
+ *
+ * @typedef {import('../../../../compartilhado/plataforma/importador/conferir.js').DestinoDaConferencia & import('../../../../compartilhado/plataforma/importador/reconhecer.js').DestinoVisto & {
+ *   operacao: string,
+ *   listas: (db: any, onde: { clienteId: string, empresaId: string }) => Promise<Record<string, import('../../../../compartilhado/plataforma/importador/valores.js').ListaDeNomes>>,
+ *   existentes: (db: any, onde: { clienteId: string, empresaId: string }) => Promise<Map<string, Array<{ id: string, rotulo: string, distingue?: string|null }>>>,
+ *   preparar?: (contexto: any) => Promise<void>,
+ * }} Destino
+ */
+import { TIPOS_DE_CAMPO, chaveDoTexto } from '../../../../compartilhado/plataforma/importador/index.js';
+
+const ID = /^[a-z][a-z0-9_]{1,39}$/;
+
+/**
+ * Confere e monta o mapa dos destinos. Destino torto derruba a subida, nunca a importação de alguém.
+ * @param {readonly Destino[]} destinos @param {ReadonlyMap<string, any>} operacoes as que criam registro novo, por id
+ * @returns {ReadonlyMap<string, Destino>}
+ */
+export const montarDestinos = (destinos, operacoes) => {
+  const mapa = new Map();
+  for (const d of destinos) {
+    const falha = (/** @type {string} */ m) => { throw new Error(`importador: destino "${d.id}": ${m}`); };
+    if (!ID.test(d.id) || mapa.has(d.id)) falha('id inválido ou repetido');
+    if (!operacoes.has(d.operacao)) falha(`a operação ${d.operacao} não existe ou não cria registro novo`);
+    const ids = new Set();
+    for (const c of d.campos) {
+      if (!ID.test(c.id) || ids.has(c.id)) falha(`campo inválido ou repetido: ${c.id}`);
+      if (!TIPOS_DE_CAMPO.includes(c.tipo)) falha(`tipo desconhecido em ${c.id}: ${c.tipo}`);
+      if (!chaveDoTexto(c.nome)) falha(`campo sem nome: ${c.id}`);
+      ids.add(c.id);
+    }
+    for (const g of d.um_destes ?? []) if (!g.campos.every((c) => ids.has(c))) falha('grupo com campo que não existe');
+    for (const f of /** @type {const} */ (['listas', 'existentes', 'montar', 'chaves'])) if (typeof d[f] !== 'function') falha(`falta ${f}`);
+    mapa.set(d.id, d);
+  }
+  return mapa;
+};
+
+/** Como a tela vê o destino: os campos, sem as funções. @param {Destino} d */
+export const destinoPublico = (d) => ({
+  id: d.id, nome: d.nome, operacao: d.operacao,
+  campos: d.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, obrigatorio: c.obrigatorio === true, varios: c.varios === true })),
+});
