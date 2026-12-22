@@ -323,7 +323,8 @@ export const criar = async (contexto, corpo) => {
           // D-PROD-673: a venda gerada já ligada (VINCULADO: títulos sim, estoque não — a saída já baixou).
           const lancamento = financeiro ? await lancarLigadoAoEstoqueNaTransacao(tx, contexto, { empresaId, lado: 'saida', documentoEstoqueId: id, financeiro }) : null;
           const avisos = await avisosDoDocumento(tx, cli, empresaId, saida.documento_numero, id);
-          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: lancamento } : {}), ...(avisos.length ? { avisos } : {}) } };
+          const todosAvisos = [...avisos, ...(lancamento?.avisos ?? [])]; // D-PROD-674: + o aviso de quantidade do lançamento gerado
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: { id: lancamento.id, numero: lancamento.numero } } : {}), ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }` (o molde do `criar` das Entradas). Nenhuma unique

@@ -641,7 +641,8 @@ export const criar = async (contexto, corpo) => {
           const lancamento = financeiro ? await lancarLigadoAoEstoqueNaTransacao(tx, contexto, { empresaId, lado: 'entrada', documentoEstoqueId: id, financeiro }) : null;
           // D-PROD-671 (J10): documento parecido já lançado → AVISO na resposta (gravou; não bloqueia).
           const avisos = avisoDeSemelhantes(await documentosSemelhantes(tx, cli, empresaId, { lado: 'ENTRADA', documento: entrada.documento_numero, ignorar: id, parceiroId: entrada.fornecedor_id ?? null }));
-          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: lancamento } : {}), ...(avisos.length ? { avisos } : {}) } };
+          const todosAvisos = [...avisos, ...(lancamento?.avisos ?? [])]; // D-PROD-674: + o aviso de quantidade do lançamento gerado
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: { id: lancamento.id, numero: lancamento.numero } } : {}), ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }`. Nenhuma unique gravada aqui tem `operation_id`:

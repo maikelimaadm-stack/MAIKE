@@ -396,3 +396,29 @@ describe('I9 — concorrência no vínculo', () => {
     assert.equal(ligados, 1);
   });
 });
+
+describe('I10 — revisão do PR (só financeiro com a entrada já lançada; aviso de quantidade ao gerar)', () => {
+  test('a entrada manual do documento já existe: o só financeiro confirma (sem duplicar estoque); o que mexe no estoque continua recusado', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg: '10', custo: '2', documento: 'NF-1000' })), 201);
+    const doc = docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '2' }], { documento_referencia: 'NF-1000' });
+    const gera = await A.confirmarReq(s.token, await A.criar(s.token, doc), e.id);
+    assert.equal(gera.statusCode, 409, gera.body);
+    assert.equal(motivo(gera), 'documento_de_entrada_manual');
+    const so = await A.confirmar(s.token, await A.criar(s.token, doc), e.id, { efeito_estoque: 'NENHUM' });
+    assert.equal(so.efeito_estoque, 'NENHUM');
+    assert.equal(await estoque(e.sal), '10.0000');
+  });
+
+  test('gerar a pagar com quantidade diferente da entrada: grava e avisa na resposta da entrada', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    const documento = semEmpresa(docCom(e, s.local, [{ produto: e.sal, quantidade: '8', valor_unitario: '2' }]));
+    const r = await A.ok(A.req('POST', '/estoque/entradas', s.token, { ...corpoEntrada(s, m, { produto: e.sal, kg: '10', custo: '2' }), financeiro: { documento } }), 201);
+    assert.ok(r.lancamento_gerado?.id);
+    assert.deepEqual(r.avisos?.map((a) => a.codigo), ['quantidade_diferente_do_estoque']);
+  });
+});

@@ -1983,7 +1983,8 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
     });
     if (dup) throw documentoDuplicado({ operacao_id: dup.id, numero: dup.numero });
     // D-PROD-671: o plano COMPLETO (com mercadoria, mesmo ligado) e na direção; o documento ligado não conflita.
-    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, planoCompleto, op.parceiro_id, op.direcao, vinculo?.id ?? null);
+    // D-PROD-673 (revisão): o só financeiro não mexe no estoque (nada a duplicar): a guarda física vê o plano sem efeitos.
+    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, soNoFinanceiro ? plano : planoCompleto, op.parceiro_id, op.direcao, vinculo?.id ?? null);
   }
   // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
   const { movimentos, lotes, comEfeito, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
@@ -2091,16 +2092,16 @@ export const confirmar = async (contexto, id, corpo) => {
  * Estoque grava "só estoque"). Nunca abre transação.
  * @param {any} tx @param {any} contexto
  * @param {{ empresaId: string, lado: 'entrada'|'saida', documentoEstoqueId: string, financeiro: { documento: any, baixa_no_ato?: any } }} a
- * @returns {Promise<{ id: string, numero: string }>}
+ * @returns {Promise<{ id: string, numero: string, avisos: any[] }>}
  */
 export const lancarLigadoAoEstoqueNaTransacao = async (tx, contexto, { empresaId, lado, documentoEstoqueId, financeiro }) => {
   await exigirTela(contexto, TELAS.LANCAMENTOS_FINANCEIROS, 'confirmar', tx);
   const direcao = lado === 'entrada' ? 'PAGAR' : 'RECEBER';
   const { op } = await criarRascunhoNaTransacao(tx, contexto, { ...financeiro.documento, direcao, empresa_id: empresaId });
-  await confirmarNaTransacao(tx, contexto, op.id, {
+  const { avisos } = await confirmarNaTransacao(tx, contexto, op.id, {
     empresa_id: empresaId, versao: op.versao, vinculo_estoque_id: documentoEstoqueId, ...(financeiro.baixa_no_ato ? { baixa_no_ato: financeiro.baixa_no_ato } : {}),
   });
-  return { id: op.id, numero: op.numero };
+  return { id: op.id, numero: op.numero, avisos }; // D-PROD-674 (revisão): o aviso de quantidade chega a quem gerou
 };
 
 // ─── ligar depois (D-PROD-673) ──────────────────────────────────────────────
@@ -3200,7 +3201,9 @@ export const retificar = async (contexto, id, corpo) => {
           const eleg = await avaliarElegibilidade(tx, cli, empresaId, op, { aut: await carregarAutorizacao(contexto, tx), mercadorias });
           if (!eleg.editar.permitido) throw retificacaoBloqueada(eleg.editar.motivos);
           await exigirDocumentoUnico(tx, cli, empresaId, doc, id);
-          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia, plano, doc.parceiro_id, doc.direcao, docLigado?.id ?? null);
+          // D-PROD-674 (revisão): o só financeiro continua sem estoque — a guarda física vê o plano sem efeitos.
+          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia,
+            soNoFinanceiro ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano, doc.parceiro_id, doc.direcao, docLigado?.id ?? null);
           const snapshot = await montarSnapshot(tx, cli, empresaId, op);
           // D-PROD-674: sem estoque, sempre a substituição só financeira (as linhas antigas não têm movimento a manter).
           const modo = !semEstoqueAntes && assinaturaFisica(op.direcao, diaDe(op.data_operacional), itens) === assinaturaFisica(doc.direcao, doc.data_operacional, plano.itens)
