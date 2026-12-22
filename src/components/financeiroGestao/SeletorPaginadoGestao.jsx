@@ -15,6 +15,7 @@ import { mensagemErroGestao } from "@/lib/gestaoErros";
 import { cn } from "@/lib/utils";
 import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
 import { ACOES_DO_MODELO } from "@/lib/base1/modeloMobile";
+import { t } from "@/lib/i18n";
 
 const ESPERA_BUSCA_MS = 300;
 const POR_PAGINA = 50;
@@ -87,9 +88,11 @@ function CaixaDoCampo({ caixaRef, botao, extra = null, ...doCampo }) {
  *   erro?: string,
  *   span?: number,
  *   maiusculas?: boolean,
+ *   comNumero?: boolean,
  *   onCriarNovo?: (busca: string) => void,
  *   rotuloCriarNovo?: string,
  * }} props `textoVazio` fica por compatibilidade: no desenho do motor o campo vazio não escreve nada.
+ * `comNumero` (D-PROD-724): `false` quando o rótulo já diz o número ("Entrada nº 7").
  * `textoSemOpcoes` (D-PROD-567): a frase da lista vazia sem busca (padrão "Nenhuma opção ativa disponível.").
  */
 export default function SeletorPaginadoGestao({
@@ -106,12 +109,13 @@ export default function SeletorPaginadoGestao({
   obrigatorio = false,
   permitirLimpar = false,
   textoVazio = "",
-  textoSemOpcoes = "Nenhuma opção ativa disponível.",
+  textoSemOpcoes = t("finance.nenhumaOpcaoAtivaDisponivel", "Nenhuma opção ativa disponível."),
   erro = undefined,
   span = 6,
   maiusculas = true,
+  comNumero = true,
   onCriarNovo = undefined,
-  rotuloCriarNovo = "Cadastrar novo",
+  rotuloCriarNovo = t("common.cadastrarNovo", "Cadastrar novo"),
 }) {
   const celular = useCelular();
   const [aberto, setAberto] = useState(false);
@@ -197,11 +201,11 @@ export default function SeletorPaginadoGestao({
 
   const estados = (
     <>
-      {consulta.isLoading ? <div className="mk-sel-vazio">Carregando…</div> : null}
+      {consulta.isLoading ? <div className="mk-sel-vazio">{t("common.carregando", "Carregando…")}</div> : null}
       {consulta.isError ? (
         <div role="alert" className="mk-sel-vazio b1-seletor-erro">
           <p>
-            {temPaginas ? "Lista incompleta: não foi possível carregar mais opções." : "Não foi possível carregar as opções."} {mensagemErroGestao(consulta.error, "")}
+            {temPaginas ? t("finance.listaIncompletaNaoFoiPossivelCarregarMais", "Lista incompleta: não foi possível carregar mais opções.") : t("finance.naoFoiPossivelCarregarAsOpcoes", "Não foi possível carregar as opções.")} {mensagemErroGestao(consulta.error, "")}
           </p>
           <button
             type="button"
@@ -209,17 +213,17 @@ export default function SeletorPaginadoGestao({
             onClick={() => (temPaginas ? consulta.fetchNextPage() : consulta.refetch())}
             disabled={consulta.isFetching}
           >
-            {consulta.isFetching ? "Carregando…" : "Tentar novamente"}
+            {consulta.isFetching ? t("common.carregando", "Carregando…") : t("common.tentarNovamente", "Tentar novamente")}
           </button>
         </div>
       ) : null}
       {!consulta.isLoading && !consulta.isError && opcoes.length === 0 ? (
-        <div className="mk-sel-vazio">{q ? "Nenhum resultado" : textoSemOpcoes}</div>
+        <div className="mk-sel-vazio">{q ? t("common.nenhumResultado", "Nenhum resultado") : textoSemOpcoes}</div>
       ) : null}
       {consulta.hasNextPage && !consulta.isError ? (
         <div className="mk-sel-mais">
           <button type="button" onClick={() => consulta.fetchNextPage()} disabled={consulta.isFetchingNextPage}>
-            {consulta.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
+            {consulta.isFetchingNextPage ? t("common.carregando", "Carregando…") : t("finance.carregarMais", "Carregar mais")}
           </button>
         </div>
       ) : null}
@@ -242,7 +246,7 @@ export default function SeletorPaginadoGestao({
       >
         <span className={celular ? "mgs__label" : "mk-sel-op__txt"}>
           <span className={cn(celular ? "" : "mk-sel-op__label", caixa)}>
-            {o.numero != null ? <span className="mk-sel-op__cod mr-2">{String(o.numero)}</span> : null}
+            {comNumero && o.numero != null ? <span className="mk-sel-op__cod mr-2">{String(o.numero)}</span> : null}
             {rotuloDaOpcao(o)}
           </span>
           {detalhe ? <span className={celular ? "mgs__sec" : "mk-sel-op__sub"}>{detalhe}</span> : null}
@@ -253,7 +257,7 @@ export default function SeletorPaginadoGestao({
   };
 
   const lista = (
-    <div id={idLista} role="listbox" aria-label={`Opções de ${rotulo.toLowerCase()}`} className={celular ? "mgs__lista" : "mk-sel-lista b1-lista"}>
+    <div id={idLista} role="listbox" aria-label={t("finance.opcoesDe", "Opções de {{rotulo}}", { rotulo: rotulo.toLowerCase() })} className={celular ? "mgs__lista" : "mk-sel-lista b1-lista"}>
       {opcoes.map(linha)}
     </div>
   );
@@ -272,15 +276,15 @@ export default function SeletorPaginadoGestao({
     titulo: rotulo,
     opcoes: opcoes.map((o) => ({
       id: String(o.id),
-      rotulo: `${o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
+      rotulo: `${comNumero && o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
       detalhe: detalheDaOpcao(o) || undefined,
     })),
     marcados: value?.id ? [String(value.id)] : [],
     remota: true,
     carregando: consulta.isLoading || consulta.isFetchingNextPage,
     temMais: Boolean(consulta.hasNextPage),
-    vazio: q ? "Nenhum resultado" : textoSemOpcoes,
-    acao: onCriarNovo ? "Novo" : undefined,
+    vazio: q ? t("common.nenhumResultado", "Nenhum resultado") : textoSemOpcoes,
+    acao: onCriarNovo ? t("common.novo", "Novo") : undefined,
     ...(podeLimparNaLista ? { limpar: ACOES_DO_MODELO.limpar } : {}),
     aoLimpar: () => escolher(null),
     maiusculas,
@@ -349,8 +353,8 @@ export default function SeletorPaginadoGestao({
             permitirLimpar && value && !bloqueado ? (
               <button
                 type="button"
-                aria-label="Limpar"
-                title="Limpar"
+                data-limpar="campo" aria-label={t("common.limpar", "Limpar")}
+                title={t("common.limpar", "Limpar")}
                 onClick={(e) => {
                   e.stopPropagation();
                   escolher(null);
@@ -380,7 +384,7 @@ export default function SeletorPaginadoGestao({
           valor={value?.id ? String(value.id) : null}
           opcoes={opcoes.map((o) => ({
             id: String(o.id),
-            rotulo: `${o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
+            rotulo: `${comNumero && o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
             detalhe: detalheDaOpcao(o) || null,
           }))}
           onEscolher={(id) => {
@@ -389,7 +393,7 @@ export default function SeletorPaginadoGestao({
           }}
           onBusca={setBusca}
           carregando={consulta.isLoading}
-          textoVazio={q ? "Nenhum resultado" : textoSemOpcoes}
+          textoVazio={q ? t("common.nenhumResultado", "Nenhum resultado") : textoSemOpcoes}
           acao={onCriarNovo ? { rotulo: rotuloCriarNovo, onAcao: (t) => onCriarNovo?.(t.trim()) } : undefined}
           rodape={opcoes.length || consulta.isError ? estados : null}
           testId={testId}
@@ -446,13 +450,13 @@ export default function SeletorPaginadoGestao({
               className="b1-pq__in"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder="Pesquisar…"
-              aria-label={`Buscar ${rotulo.toLowerCase()}`}
+              placeholder={t("common.pesquisar4", "Pesquisar…")}
+              aria-label={t("finance.buscar2", "Buscar {{rotulo}}", { rotulo: rotulo.toLowerCase() })}
               autoComplete="off"
               maxLength={120}
             />
             {busca ? (
-              <button type="button" className="mk-sel-busca__limpar b1-pq__btn" aria-label="Limpar pesquisa" title="Limpar pesquisa" onClick={() => setBusca("")}>
+              <button type="button" className="mk-sel-busca__limpar b1-pq__btn" data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")} title={t("common.limparPesquisa", "Limpar pesquisa")} onClick={() => setBusca("")}>
                 <X size={14} aria-hidden />
               </button>
             ) : null}

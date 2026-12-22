@@ -203,6 +203,19 @@ const COLUNAS_OK = [
   { table_name: 'PlanoManutencaoBem', column_name: 'intervalo_medidor' },
   { table_name: 'DiarioMaquina', column_name: 'excluido_em' },
   { table_name: 'DiarioMaquinaProduto', column_name: 'movimentacao_estorno_id' },
+  // D-PROD-672: desconto e acréscimo na entrada do Estoque.
+  { table_name: 'EntradaEstoqueItem', column_name: 'valor_desconto' },
+  { table_name: 'EntradaEstoque', column_name: 'valor_desconto_geral' },
+  // D-PROD-672: valores da compra na Central (despesas de aquisição e ajustes da linha).
+  { table_name: 'OperacaoFinanceiraDespesa', column_name: 'cobranca' },
+  { table_name: 'OperacaoFinanceira', column_name: 'valor_despesas_externas' },
+  { table_name: 'OperacaoFinanceiraItem', column_name: 'valor_despesas_externas' },
+  // D-PROD-671: vínculos Estoque × Financeiro.
+  { table_name: 'OperacaoFinanceira', column_name: 'efeito_estoque' },
+  { table_name: 'EntradaEstoque', column_name: 'operacao_financeira_id' },
+  { table_name: 'SaidaEstoque', column_name: 'documento_numero' },
+  // D-PROD-673: lote e validade na linha do lançamento.
+  { table_name: 'OperacaoFinanceiraItem', column_name: 'lote_fabricante' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

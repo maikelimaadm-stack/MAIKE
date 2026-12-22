@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { naOrdemDaLista } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { naOrdemDaLista, todasCasam } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { useCadastroListaChromeState } from "@/hooks/useCadastroListaChromeState";
 import { useCadastroCardsPrefs } from "@/hooks/useCadastroCardsPrefs";
 import { useCadastroBase1FullList } from "@/hooks/useCadastroBase1FullList";
@@ -158,7 +158,8 @@ export function useCadastroBase1HierarchicalController(config) {
       .map((row) => config.mapSearchSuggestion(row));
   }, [lista.items, chrome.searchInput, config]);
 
-  const matchesSearch = useCallback(
+  // D-PROD-701: sem busca a função é sempre a mesma (`config` nasce a cada desenho e a grade refaria tudo à toa).
+  const casaComABusca = useCallback(
     (item) => {
       if (searchPickId) return config.matchRowId(item, searchPickId);
       const q = chrome.appliedSearch.trim().toLowerCase();
@@ -167,6 +168,7 @@ export function useCadastroBase1HierarchicalController(config) {
     },
     [searchPickId, chrome.appliedSearch, config],
   );
+  const matchesSearch = searchPickId || chrome.appliedSearch.trim() ? casaComABusca : todasCasam;
 
   const handleEdit = useCallback(
     (item) => {

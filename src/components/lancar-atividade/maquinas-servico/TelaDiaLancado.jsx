@@ -16,6 +16,7 @@ import {
   tipoDoRegistro,
   usoDoDia,
 } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 /**
  * O detalhe de um registro do diário da máquina (artefato: Zve), só leitura: o dia (data, operador, área, medidor,
@@ -36,7 +37,7 @@ export default function TelaDiaLancado({ dia, op, cadastro, produtos, sub, onVol
   const tipo = tipoDoRegistro(dia);
   const medidor = textosDoMedidorDaMaquina(cadastro);
   const linhas = resumoDoRegistro(dia, op) ? linhasDoRegistroDeInsumo(dia, op, produtos) : linhasDoDia(dia, tipo, op, medidor);
-  const titulo = TITULO_DO_REGISTRO[/** @type {keyof typeof TITULO_DO_REGISTRO} */ (tipo)] || "Dia da máquina";
+  const titulo = TITULO_DO_REGISTRO[/** @type {keyof typeof TITULO_DO_REGISTRO} */ (tipo)] || t("machinery.diaDaMaquina", "Dia da máquina");
   return (
     <CascaDetalhe
       titulo={titulo}
@@ -44,7 +45,7 @@ export default function TelaDiaLancado({ dia, op, cadastro, produtos, sub, onVol
       onVoltar={onVoltar}
       chaveTela={`dia-${dia.id}`}
       anim="empurrar"
-      rodape={onCorrigir ? <RodapeBotoes itens={[{ chave: "corrigir", rotulo: "Corrigir", tom: "verde", desabilitado: excluindo, onClick: onCorrigir }]} /> : null}
+      rodape={onCorrigir ? <RodapeBotoes itens={[{ chave: "corrigir", rotulo: t("machinery.corrigir2", "Corrigir"), tom: "verde", desabilitado: excluindo, onClick: onCorrigir }]} /> : null}
       data-testid="atividade-tela-dia"
     >
       <div className="mk-atp">
@@ -57,7 +58,7 @@ export default function TelaDiaLancado({ dia, op, cadastro, produtos, sub, onVol
         </ResumoDoServico>
         {onExcluir ? (
           <BotaoDeTexto classeNoComputador="mk-atp__link" tom="erro" onClick={onExcluir} disabled={excluindo} testId="dia-excluir">
-            Excluir o registro
+            {t("machinery.excluirORegistro", "Excluir o registro")}
           </BotaoDeTexto>
         ) : null}
       </div>
@@ -75,11 +76,11 @@ function linhasDoDia(dia, tipo, op, medidor) {
   const operador = String(dia.operador_nome || "—").toUpperCase();
   if (tipo === "deslocamento") {
     return [
-      ["Data", data],
-      ["Operador", operador],
-      ["Saída", dia.hora_inicio || "—"],
-      ["Chegada", dia.hora_fim || (numeroDe(dia.horimetro_final) === null ? "Ainda em deslocamento" : "—")],
-      ["Tempo", dia.hora_fim && dia.hora_inicio ? tempoBr(minutosEntre(dia.hora_inicio, dia.hora_fim)) : "—"],
+      [t("machinery.data", "Data"), data],
+      [t("machinery.operador", "Operador"), operador],
+      [t("machinery.saida", "Saída"), dia.hora_inicio || "—"],
+      [t("machinery.chegada", "Chegada"), dia.hora_fim || (numeroDe(dia.horimetro_final) === null ? t("machinery.aindaEmDeslocamento", "Ainda em deslocamento") : "—")],
+      [t("machinery.tempo", "Tempo"), dia.hora_fim && dia.hora_inicio ? tempoBr(minutosEntre(dia.hora_inicio, dia.hora_fim)) : "—"],
       // D-PROD-643: a leitura do medidor do cadastro na saída e na chegada.
       ...(numeroDe(dia.horimetro_inicial) !== null
         ? /** @type {Array<[string, string]>} */ ([
@@ -92,23 +93,23 @@ function linhasDoDia(dia, tipo, op, medidor) {
     ];
   }
   if (tipo === "troca_implemento") {
-    const novo = dia.implemento_bem_id ? op.implementos.find((i) => i.id === String(dia.implemento_bem_id))?.rotulo || "" : "Nenhum";
+    const novo = dia.implemento_bem_id ? op.implementos.find((i) => i.id === String(dia.implemento_bem_id))?.rotulo || "" : t("machinery.nenhum", "Nenhum");
     return [
-      ["Data", data],
-      ["Operador", operador],
-      ["Implemento novo", novo],
-      ["Motivo", String(dia.motivo_troca_implemento || "—")],
+      [t("machinery.data", "Data"), data],
+      [t("machinery.operador", "Operador"), operador],
+      [t("machinery.implementoNovo", "Implemento novo"), novo],
+      [t("machinery.motivo", "Motivo"), String(dia.motivo_troca_implemento || "—")],
     ];
   }
   const uso = usoDoDia(dia);
   const final = numeroDe(dia.horimetro_final);
   const area = areaFeita(dia);
   return [
-    ["Data", data],
-    ["Operador", operador],
-    ["Área feita", area ? `${numeroBr(area)} ha` : "—"],
-    [medidor.cartao, final !== null ? `${numeroBr(numeroDe(dia.horimetro_inicial))} → ${numeroBr(final)}${uso !== null ? ` (${numeroBr(uso)} ${medidor.unidade})` : ""}` : "Não lançado"],
-    ["Parada ou problema", dia.parou ? String(dia.motivo_parada || "Sim") : "Não"],
-    ...(dia.observacao ? /** @type {Array<[string, string]>} */ ([["Observação", String(dia.observacao)]]) : []),
+    [t("machinery.data", "Data"), data],
+    [t("machinery.operador", "Operador"), operador],
+    [t("activities.areaFeita", "Área feita"), area ? `${numeroBr(area)} ha` : "—"],
+    [medidor.cartao, final !== null ? `${numeroBr(numeroDe(dia.horimetro_inicial))} → ${numeroBr(final)}${uso !== null ? ` (${numeroBr(uso)} ${medidor.unidade})` : ""}` : t("machinery.naoLancado", "Não lançado")],
+    [t("common.paradaOuProblema", "Parada ou problema"), dia.parou ? String(dia.motivo_parada || t("common.sim", "Sim")) : t("common.nao", "Não")],
+    ...(dia.observacao ? /** @type {Array<[string, string]>} */ ([[t("machinery.observacao", "Observação"), String(dia.observacao)]]) : []),
   ];
 }

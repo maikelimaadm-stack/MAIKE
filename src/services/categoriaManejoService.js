@@ -13,6 +13,7 @@ import { listLotes, listMovimentacoesPecuarias, listSuplementacaoLotes } from '@
 import { listManejosTecnicos } from '@/apis/rebanho';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { assertExclusaoPermitida } from './deleteGuardService';
+import { digitadoComVirgula } from '@/lib/regional/formato';
 
 /** @param {any[]} items @param {string} empresaId @returns {any[]} */
 const daEmpresa = (items, empresaId) => items.filter((item) => item.empresa_id === empresaId);
@@ -81,9 +82,10 @@ export const normalizarCategoriaManejo = (formData, { empresaId, edicao = false 
 /**
  * D-PROD-198: número digitado em pt-BR. "1.200" e "1.200,5" são milhar (1200 e
  * 1200,5), não 1,2; "450,5" e "450.5" são decimais. NaN quando não é número.
- * @param {string} t texto já sem espaços nas pontas
+ * @param {string} digitado texto já sem espaços nas pontas
  */
-export const numeroPtBr = (t) => {
+export const numeroPtBr = (digitado) => {
+  const t = digitadoComVirgula(digitado);
   if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
   if (!/^\d+([.,]\d+)?$/.test(t)) return NaN;
   return Number(t.replace(',', '.'));

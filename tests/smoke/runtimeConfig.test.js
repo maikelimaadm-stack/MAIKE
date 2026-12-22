@@ -140,17 +140,17 @@ describe('ENV — variáveis de build com referência estática', () => {
 
 describe('ENV7/ENV8 — mensagem pública de configuração ausente', () => {
   it('ENV7 — orienta desenvolvimento e produção, não só .env.local', async () => {
-    const { GOOGLE_MAPS_MISSING_KEY_MESSAGE } = await import('@/lib/googleMaps');
-    expect(GOOGLE_MAPS_MISSING_KEY_MESSAGE).toContain('VITE_GOOGLE_MAPS_API_KEY');
-    expect(GOOGLE_MAPS_MISSING_KEY_MESSAGE).toMatch(/nova versão|build|constru/i);
-    expect(GOOGLE_MAPS_MISSING_KEY_MESSAGE).not.toMatch(/^Google Maps não configurado: defina .* no arquivo \.env\.local \(ver \.env\.example\)\.$/);
+    const { MAPS_ERROR_CODES, GoogleMapsError } = await import('@/lib/googleMaps');
+    const mensagem = new GoogleMapsError(MAPS_ERROR_CODES.CONFIG_MISSING).message;
+    expect(mensagem).toContain('VITE_GOOGLE_MAPS_API_KEY');
+    expect(mensagem).toMatch(/nova versão|build|constru/i);
+    expect(mensagem).not.toMatch(/^Google Maps não configurado: defina .* no arquivo \.env\.local \(ver \.env\.example\)\.$/);
   });
 
   it('ENV8 — a mensagem não contém valor de chave nem dado interno', async () => {
-    const { GOOGLE_MAPS_MISSING_KEY_MESSAGE, MAPS_ERROR_CODES, GoogleMapsError } =
-      await import('@/lib/googleMaps');
+    const { MAPS_ERROR_CODES, GoogleMapsError } = await import('@/lib/googleMaps');
     const erro = new GoogleMapsError(MAPS_ERROR_CODES.CONFIG_MISSING);
-    for (const texto of [GOOGLE_MAPS_MISSING_KEY_MESSAGE, erro.message]) {
+    for (const texto of [String(erro), erro.message]) {
       expect(texto).not.toMatch(/AIza/);
       expect(texto).not.toMatch(/Bearer|token|senha|password/i);
       expect(texto).not.toMatch(/https?:\/\//);

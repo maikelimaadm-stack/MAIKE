@@ -13,9 +13,10 @@ import { lerErroGestao } from "@/lib/gestaoErros";
 import { LIMITES_ENTRADA, LOCALE_ENTRADA } from "@/lib/estoqueEntradasRegras";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { gravarReposicaoEstoque } from "@/services/estoqueConsultaService";
-import { TEXTO_PRODUTO_SEM_DEPOSITO, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
+import { textoProdutoSemDeposito, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t } from "@/lib/i18n";
 /** Número gravado ("12.5000") → texto do campo ("12,5"). @param {unknown} v */
 const paraCampo = (v) => {
   if (v === null || v === undefined || v === "") return "";
@@ -33,10 +34,10 @@ const opcaoSimples = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? o.
 /** @param {unknown} erro */
 const mensagemDoErro = (erro) => {
   const { code, reason } = lerErroGestao(erro);
-  if (reason === "deposito_sem_o_produto") return "Este depósito não tem registro deste produto. Escolha um depósito da lista.";
-  if (reason === "maximo_menor_ou_igual_ao_ponto") return "O estoque máximo precisa ser maior que o ponto de reposição.";
-  if (code === "REPOSICAO_NOT_FOUND") return "Este ponto de reposição não existe mais. A lista será atualizada.";
-  return getApiErrorMessage(erro, "Não foi possível salvar o ponto de reposição.");
+  if (reason === "deposito_sem_o_produto") return t("inventory.esteDepositoNaoTemRegistroDesteProduto", "Este depósito não tem registro deste produto. Escolha um depósito da lista.");
+  if (reason === "maximo_menor_ou_igual_ao_ponto") return t("inventory.oEstoqueMaximoPrecisaSerMaiorQue", "O estoque máximo precisa ser maior que o ponto de reposição.");
+  if (code === "REPOSICAO_NOT_FOUND") return t("inventory.estePontoDeReposicaoNaoExisteMais", "Este ponto de reposição não existe mais. A lista será atualizada.");
+  return getApiErrorMessage(erro, t("inventory.naoFoiPossivelSalvarOPontoDe", "Não foi possível salvar o ponto de reposição."));
 };
 
 /**
@@ -70,13 +71,13 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
     if (enviando || !empresaId) return;
     /** @type {Record<string, string>} */
     const achados = {};
-    if (!produto?.id) achados.produto = "Escolha o produto.";
-    if (!deposito?.id) achados.deposito = "Escolha o depósito.";
+    if (!produto?.id) achados.produto = t("inventory.escolhaOProduto2", "Escolha o produto.");
+    if (!deposito?.id) achados.deposito = t("inventory.escolhaODeposito", "Escolha o depósito.");
     const p = ler(ponto);
-    if (!p.ok) achados.ponto = p.motivo === "vazio" ? "Informe o ponto de reposição." : "Quantidade inválida (até 4 casas decimais).";
+    if (!p.ok) achados.ponto = p.motivo === "vazio" ? t("inventory.informeOPontoDeReposicao", "Informe o ponto de reposição.") : t("inventory.quantidadeInvalidaAte4CasasDecimais", "Quantidade inválida (até 4 casas decimais).");
     const m = maximo.trim() ? ler(maximo) : null;
-    if (m && !m.ok) achados.maximo = "Quantidade inválida (até 4 casas decimais).";
-    else if (m && p.ok && comparar(/** @type {any} */ (m).valor, /** @type {any} */ (p).valor) <= 0) achados.maximo = "O máximo precisa ser maior que o ponto.";
+    if (m && !m.ok) achados.maximo = t("inventory.quantidadeInvalidaAte4CasasDecimais", "Quantidade inválida (até 4 casas decimais).");
+    else if (m && p.ok && comparar(/** @type {any} */ (m).valor, /** @type {any} */ (p).valor) <= 0) achados.maximo = t("inventory.oMaximoPrecisaSerMaiorQueO", "O máximo precisa ser maior que o ponto.");
     setErros(achados);
     if (Object.keys(achados).length) return;
     setEnviando(true);
@@ -97,7 +98,7 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
       <BotaoVoltar onClick={onFechar} disabled={enviando} testId="reposicao-voltar" />
       <button type="button" className="tb-btn tb-btn-green" onClick={salvar} disabled={enviando} data-testid="reposicao-salvar">
         {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-        {enviando ? "Salvando…" : "Salvar"}
+        {enviando ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
       </button>
     </>
   );
@@ -107,7 +108,7 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
       aberto={Boolean(alvo)}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo={linha ? `Ponto de reposição — ${linha.produto_nome}` : "Novo ponto de reposição"}
+      titulo={linha ? t("inventory.pontoDeReposicao2", "Ponto de reposição — {{produto_nome}}", { produto_nome: linha.produto_nome }) : t("inventory.novoPontoDeReposicao", "Novo ponto de reposição")}
       testId="janela-ponto-reposicao"
       className={celular ? "b1-janela--tela-cheia" : ""}
       contentProps={{ className: celular ? "b1-janela__camada--tela-cheia" : "" }}
@@ -115,7 +116,7 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
     >
       <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2" data-testid="reposicao-form">
         <SeletorPaginadoGestao
-          rotulo="Produto"
+          rotulo={t("inventory.produto", "Produto")}
           testId="reposicao-produto"
           chave={["estoque", "entrada-produtos", empresaId]}
           buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
@@ -132,11 +133,11 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
           readOnly={Boolean(linha)}
         />
         <SeletorPaginadoGestao
-          rotulo="Depósito"
+          rotulo={t("inventory.deposito", "Depósito")}
           testId="reposicao-deposito"
           chave={["estoque", "saida-depositos", produto?.id ?? "", (produto?.locais_estoque_ids ?? []).join(",")]}
           buscar={({ q, cursor, limit }) => listarDepositosDaSaida(produto, { q, cursor, limit, empresaId })}
-          textoSemOpcoes={produto ? TEXTO_PRODUTO_SEM_DEPOSITO : "Escolha o produto primeiro."}
+          textoSemOpcoes={produto ? textoProdutoSemDeposito() : t("inventory.escolhaOProdutoPrimeiro", "Escolha o produto primeiro.")}
           value={deposito}
           onChange={(o) => setDeposito(opcaoSimples(o))}
           obrigatorio
@@ -145,7 +146,7 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
           readOnly={Boolean(linha)}
         />
         <CampoNumero
-          label={`Ponto de reposição${linha?.unidade ? ` (${linha.unidade})` : ""}`}
+          label={t("inventory.pontoDeReposicao", "Ponto de reposição{{valor}}", { valor: linha?.unidade ? ` (${linha.unidade})` : "" })}
           value={ponto}
           onChange={setPonto}
           locale={LOCALE_ENTRADA}
@@ -156,7 +157,7 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
           testId="reposicao-ponto"
         />
         <CampoNumero
-          label={`Estoque máximo${linha?.unidade ? ` (${linha.unidade})` : ""}`}
+          label={t("inventory.estoqueMaximo", "Estoque máximo{{valor}}", { valor: linha?.unidade ? ` (${linha.unidade})` : "" })}
           value={maximo}
           onChange={setMaximo}
           locale={LOCALE_ENTRADA}
@@ -166,7 +167,7 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
           testId="reposicao-maximo"
         />
         <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
-          Quando o saldo do depósito chega ao ponto, o produto aparece pedindo reposição, com quanto repor até o máximo (sem máximo, até o ponto).
+          {t("inventory.quandoOSaldoDoDepositoChegaAo", "Quando o saldo do depósito chega ao ponto, o produto aparece pedindo reposição, com quanto repor até o máximo (sem máximo, até o ponto).")}
         </B1TextoDeApoio>
         {erro ? (
           <div className="col-span-12" role="alert" data-testid="reposicao-erro">

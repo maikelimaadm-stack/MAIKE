@@ -1,8 +1,9 @@
+import { t, textoEmPortugues } from "@/lib/i18n";
 /** Evento do aviso "Não é possível excluir" — mostrado pelo MaikeAvisosHost (D-PROD-121). */
 export const EVENTO_EXCLUSAO_BLOQUEADA = "maike:exclusao-bloqueada";
 
 export function shouldShowDeleteDialog(message) {
-  const text = String(message || "").toLowerCase();
+  const text = textoEmPortugues(message).toLowerCase();
   return (
     text.includes("não é possível excluir") ||
     text.includes("registros vinculados") ||
@@ -14,13 +15,13 @@ export function shouldShowDeleteDialog(message) {
   );
 }
 
-export function emitDeleteDialog(message, title = "Não é possível excluir") {
+export function emitDeleteDialog(message, title = t("common.naoEPossivelExcluir", "Não é possível excluir")) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent(EVENTO_EXCLUSAO_BLOQUEADA, {
       detail: {
         title,
-        description: String(message || "Não foi possível concluir a exclusão."),
+        description: String(message || t("common.naoFoiPossivelConcluirAExclusao", "Não foi possível concluir a exclusão.")),
       },
     })
   );

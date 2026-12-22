@@ -10,7 +10,6 @@ import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
 import { bebedouroPort, consultarElegibilidadeExclusaoBebedouroNativa } from './bebedouroNativePort.js';
 import {
   listBebedouroHistoricoNativo,
-  createBebedouroHistoricoNativo,
   deleteBebedouroHistoricoNativo,
 } from '@/apis/bebedouros-historico';
 import { listBebedouroSanidadeNativo, createBebedouroSanidadeNativo } from '@/apis/bebedouros-sanidade';
@@ -47,12 +46,6 @@ export const updateBebedouro = async (id, dados) => {
 
 export const listHistorico = async (ordenacao = HISTORICO_DEFAULT_ORDER) =>
   comoLista(await runProviderCall(() => listBebedouroHistoricoNativo(ordenacao), ctx('listHistorico')));
-
-export const createHistorico = async (dados) => {
-  const contexto = ctx('createHistorico');
-  assertArgument(isObjeto(dados), 'dados', contexto);
-  return runProviderCall(() => createBebedouroHistoricoNativo(dados), contexto);
-};
 
 export const deleteHistorico = async (id) => {
   const contexto = ctx('deleteHistorico');

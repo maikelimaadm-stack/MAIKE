@@ -7,6 +7,8 @@
  */
 
 import { formatarDia } from "@/lib/diaCivil";
+import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const SITUACAO_ABERTO = "ABERTO";
 export const SITUACAO_CONCLUIDO = "CONCLUIDO";
@@ -15,24 +17,24 @@ export const SITUACAO_TODAS = "TODAS";
 /** Filtro de situação da lista: abre em "Aberto". */
 export const SITUACAO_FILTRO_PADRAO = SITUACAO_ABERTO;
 export const SITUACAO_FILTRO_OPCOES = Object.freeze([
-  { value: SITUACAO_ABERTO, label: "Aberto" },
-  { value: SITUACAO_CONCLUIDO, label: "Concluído" },
-  { value: SITUACAO_CANCELADO, label: "Cancelado" },
-  { value: SITUACAO_TODAS, label: "Todas" },
+  { value: SITUACAO_ABERTO, get label() { return t("activities.aberto", "Aberto"); } },
+  { value: SITUACAO_CONCLUIDO, get label() { return t("common.concluido", "Concluído"); } },
+  { value: SITUACAO_CANCELADO, get label() { return t("activities.cancelado", "Cancelado"); } },
+  { value: SITUACAO_TODAS, get label() { return t("activities.todas", "Todas"); } },
 ]);
 /** Filtros de Modelo e Setor: "Todos" não filtra. */
 export const FILTRO_TODOS = "TODOS";
 /** ATIVIDADES-D — filtro de atraso: "Todos" ou só os processos com etapa atrasada (`atraso_dias` > 0). */
 export const FILTRO_SO_ATRASADOS = "ATRASADOS";
 export const ATRASO_FILTRO_OPCOES = Object.freeze([
-  { value: FILTRO_TODOS, label: "Todos" },
-  { value: FILTRO_SO_ATRASADOS, label: "Só atrasados" },
+  { value: FILTRO_TODOS, get label() { return t("common.todos", "Todos"); } },
+  { value: FILTRO_SO_ATRASADOS, get label() { return t("activities.soAtrasados", "Só atrasados"); } },
 ]);
 
 const ROTULOS_SITUACAO = /** @type {Record<string, string>} */ ({
-  [SITUACAO_ABERTO]: "Aberto",
-  [SITUACAO_CONCLUIDO]: "Concluído",
-  [SITUACAO_CANCELADO]: "Cancelado",
+  get [SITUACAO_ABERTO]() { return t("activities.aberto", "Aberto"); },
+  get [SITUACAO_CONCLUIDO]() { return t("common.concluido", "Concluído"); },
+  get [SITUACAO_CANCELADO]() { return t("activities.cancelado", "Cancelado"); },
 });
 
 /** @param {unknown} situacao */
@@ -46,10 +48,10 @@ export const ETAPA_FEITA = "FEITA";
 export const ETAPA_PULADA = "PULADA";
 
 const ROTULOS_ETAPA = /** @type {Record<string, string>} */ ({
-  [ETAPA_PENDENTE]: "Pendente",
-  [ETAPA_EM_ANDAMENTO]: "Em andamento",
-  [ETAPA_FEITA]: "Feita",
-  [ETAPA_PULADA]: "Pulada",
+  get [ETAPA_PENDENTE]() { return t("common.pendente", "Pendente"); },
+  get [ETAPA_EM_ANDAMENTO]() { return t("activities.emAndamento", "Em andamento"); },
+  get [ETAPA_FEITA]() { return t("activities.feita2", "Feita"); },
+  get [ETAPA_PULADA]() { return t("activities.pulada", "Pulada"); },
 });
 
 /** @param {unknown} situacao */
@@ -64,7 +66,7 @@ export const unidadeDaMedida = (medidoEm) => UNIDADES[String(medidoEm ?? "")] ??
 export const formatarNumero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
-  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "";
+  return Number.isFinite(n) ? numeroNaTela(n, { maximumFractionDigits: 2 }) : "";
 };
 
 /** "12 h", "20 ha"; sem número, "". @param {unknown} valor @param {unknown} medidoEm */
@@ -94,7 +96,7 @@ export const textoDoFeito = (etapa, areaTrabalhadaHa) => {
 export const textoDoAtraso = (dias) => {
   const n = Number(dias);
   if (!Number.isFinite(n) || n <= 0) return "";
-  return n === 1 ? "1 dia" : `${n} dias`;
+  return n === 1 ? t("activities.n1Dia", "1 dia") : t("activities.dias", "{{n}} dias", { n });
 };
 
 /**
@@ -111,7 +113,7 @@ export const formatarHectares = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
   if (!Number.isFinite(n)) return "";
-  return `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ha`;
+  return `${numeroNaTela(n, { maximumFractionDigits: 2 })} ha`;
 };
 
 /** ATIVIDADES-F1 — "R$ 1.234,56"; sem valor (ou sem permissão de ver custo), "". @param {unknown} valor */
@@ -119,7 +121,7 @@ export const formatarReais = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
   if (!Number.isFinite(n)) return "";
-  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return dinheiroNaTela(n);
 };
 
 /** ATIVIDADES-F1 — o servidor só manda `custo` a quem tem `ver_custo` em Processos. @param {readonly any[]} processos */
@@ -131,7 +133,7 @@ export const textoDaProximaEtapa = (item) => {
   const proxima = item?.proxima_etapa;
   if (!proxima?.tipo_atividade_nome) return "";
   const data = formatarData(proxima.data_prevista);
-  return data ? `${proxima.tipo_atividade_nome} em ${data}` : String(proxima.tipo_atividade_nome);
+  return data ? t("activities.em2", "{{tipo_atividade_nome}} em {{data}}", { tipo_atividade_nome: proxima.tipo_atividade_nome, data }) : String(proxima.tipo_atividade_nome);
 };
 
 /** @param {unknown} valor */

@@ -13,80 +13,90 @@
  * Despesas: frete, comissão e outras. Custo total = preço + despesas.
  */
 
+import { ZERO_F, arredF as arred, comoNumeroF as comoNumero, divF, fr, fracaoDe, menosF, positivoF as positivo, somaF, vezesF } from '../../shared/fracaoExata.js';
+
 export const FORMAS_DE_PRECO = Object.freeze(['por_cabeca', 'por_arroba', 'por_kg', 'total']);
 export const DIVISOR_ARROBA_PADRAO = 30;
+/** As casas da moeda quando a empresa não diz (Real). */
+const CASAS_PADRAO = 2;
 
 /** Tipos da entrada (o `tipo` que já existe no cadastro). Nascimento continua sendo manejo. */
 export const TIPOS_DE_ENTRADA = Object.freeze(['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Inventário', 'Outros']);
 
-const num = (v) => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
-const arred = (v, casas) => (v === null ? null : Math.round(v * 10 ** casas) / 10 ** casas);
+/**
+ * D-PROD-679: a conta é EXATA (`fracaoExata`), sem ponto flutuante, e arredonda uma vez só, no fim, meio para cima
+ * (longe do zero), como o motor financeiro. Antes, `Math.round(v × 10^casas)` em `Number` errava o meio: 1,005 dava
+ * 1,00 (o certo é 1,01) e 2,5 × 0,41 dava 1,02 (o certo é 1,03). Vale para as contas novas; a edição que não muda a
+ * compra não recalcula (`loteService.atualizar`).
+ */
+/** @typedef {import('../../shared/fracaoExata.js').Fracao} Fracao */
 
 /**
  * As contas da compra.
  * @param {{ linhas?: Array<{ cabecas: number, peso_medio_kg?: number|null, peso_origem_medio_kg?: number|null }>,
  *   cabecas?: number, peso_origem_total_kg?: number|null, peso_chegada_total_kg?: number|null,
  *   preco_forma?: string|null, preco_valor?: number|null, valor_frete?: number|null, valor_comissao?: number|null,
- *   valor_outras_despesas?: number|null, divisor_arroba?: number|null }} e
+ *   valor_outras_despesas?: number|null, divisor_arroba?: number|null, casas_moeda?: number }} e `casas_moeda`: as casas da
+ *   moeda da empresa nos totais (D-PROD-711: guarani não tem centavo, dinar tem três casas)
  */
 export function contasDaCompra(e) {
   const linhas = Array.isArray(e?.linhas) ? e.linhas : [];
-  const cabecas = linhas.length ? linhas.reduce((s, l) => s + (num(l.cabecas) || 0), 0) : num(e?.cabecas) || 0;
+  /** @param {unknown} v */
+  const ouZero = (v) => fracaoDe(v) ?? ZERO_F;
+  const cabecasF = linhas.length ? linhas.reduce((s, l) => somaF(s, ouZero(l.cabecas)), ZERO_F) : ouZero(e?.cabecas);
   // peso total: o informado no cabeçalho ou a soma das linhas (peso médio × cabeças)
+  /** @param {string} campo @returns {Fracao|null} */
   const somaLinhas = (campo) => {
     if (!linhas.length) return null;
-    let total = 0;
+    let total = ZERO_F;
     for (const l of linhas) {
-      const p = num(l[campo]);
+      const p = fracaoDe(l[campo]);
       if (p === null) return null;
-      total += p * (num(l.cabecas) || 0);
+      total = somaF(total, vezesF(p, ouZero(l.cabecas)));
     }
     return total;
   };
-  const pesoOrigem = num(e?.peso_origem_total_kg) ?? somaLinhas('peso_origem_medio_kg');
-  const pesoChegada = num(e?.peso_chegada_total_kg) ?? somaLinhas('peso_medio_kg');
-  const quebraKg = pesoOrigem !== null && pesoChegada !== null ? pesoOrigem - pesoChegada : null;
-  const quebraPct = quebraKg !== null && pesoOrigem > 0 ? (quebraKg / pesoOrigem) * 100 : null;
+  const pesoOrigem = fracaoDe(e?.peso_origem_total_kg) ?? somaLinhas('peso_origem_medio_kg');
+  const pesoChegada = fracaoDe(e?.peso_chegada_total_kg) ?? somaLinhas('peso_medio_kg');
+  const quebraKg = pesoOrigem !== null && pesoChegada !== null ? menosF(pesoOrigem, pesoChegada) : null;
+  const quebraPct = quebraKg !== null && positivo(pesoOrigem) ? vezesF(/** @type {Fracao} */ (divF(quebraKg, /** @type {Fracao} */ (pesoOrigem))), fr(100n)) : null;
 
-  const divisor = num(e?.divisor_arroba) || DIVISOR_ARROBA_PADRAO;
+  const casas = e?.casas_moeda ?? CASAS_PADRAO;
+  const divisorInformado = fracaoDe(e?.divisor_arroba);
+  const divisorF = divisorInformado !== null && divisorInformado.n !== 0n ? divisorInformado : fr(BigInt(DIVISOR_ARROBA_PADRAO));
   const pesoConta = pesoOrigem ?? pesoChegada;
-  const arrobas = pesoConta !== null ? pesoConta / divisor : null;
+  const arrobas = pesoConta !== null ? divF(pesoConta, divisorF) : null;
 
   const forma = FORMAS_DE_PRECO.includes(String(e?.preco_forma)) ? String(e.preco_forma) : null;
-  const valor = num(e?.preco_valor);
+  const valor = fracaoDe(e?.preco_valor);
+  /** @type {Fracao|null} */
   let precoTotal = null;
   if (forma && valor !== null) {
     if (forma === 'total') precoTotal = valor;
-    else if (forma === 'por_cabeca') precoTotal = valor * cabecas;
-    else if (forma === 'por_kg') precoTotal = pesoConta !== null ? valor * pesoConta : null;
-    else if (forma === 'por_arroba') precoTotal = arrobas !== null ? valor * arrobas : null;
+    else if (forma === 'por_cabeca') precoTotal = vezesF(valor, cabecasF);
+    else if (forma === 'por_kg') precoTotal = pesoConta !== null ? vezesF(valor, pesoConta) : null;
+    else if (forma === 'por_arroba') precoTotal = arrobas !== null ? vezesF(valor, arrobas) : null;
   }
-  const frete = num(e?.valor_frete) || 0;
-  const comissao = num(e?.valor_comissao) || 0;
-  const outras = num(e?.valor_outras_despesas) || 0;
-  const despesas = frete + comissao + outras;
-  const custoTotal = precoTotal !== null ? precoTotal + despesas : null;
-  const por = (total, base) => (total !== null && base !== null && base > 0 ? total / base : null);
+  const despesas = [e?.valor_frete, e?.valor_comissao, e?.valor_outras_despesas].reduce((s, v) => somaF(s, ouZero(v)), ZERO_F);
+  const custoTotal = precoTotal !== null ? somaF(precoTotal, despesas) : null;
+  /** @param {Fracao|null} total @param {Fracao|null} base */
+  const por = (total, base) => (total !== null && positivo(base) ? divF(total, /** @type {Fracao} */ (base)) : null);
   return {
-    cabecas,
+    cabecas: comoNumero(cabecasF),
     peso_origem_total_kg: arred(pesoOrigem, 4),
     peso_chegada_total_kg: arred(pesoChegada, 4),
     quebra_kg: arred(quebraKg, 4),
     quebra_percentual: arred(quebraPct, 2),
-    divisor_arroba: divisor,
+    divisor_arroba: comoNumero(divisorF),
     arrobas: arred(arrobas, 4),
-    preco_total: arred(precoTotal, 2),
-    despesas: arred(despesas, 2),
-    custo_total: arred(custoTotal, 2),
+    preco_total: arred(precoTotal, casas),
+    despesas: arred(despesas, casas),
+    custo_total: arred(custoTotal, casas),
     // sem e com despesas
-    preco_por_cabeca: arred(por(precoTotal, cabecas), 4),
+    preco_por_cabeca: arred(por(precoTotal, cabecasF), 4),
     preco_por_arroba: arred(por(precoTotal, arrobas), 4),
     preco_por_kg: arred(por(precoTotal, pesoConta), 4),
-    custo_por_cabeca: arred(por(custoTotal, cabecas), 4),
+    custo_por_cabeca: arred(por(custoTotal, cabecasF), 4),
     custo_por_arroba: arred(por(custoTotal, arrobas), 4),
     custo_por_kg: arred(por(custoTotal, pesoConta), 4),
   };

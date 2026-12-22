@@ -19,6 +19,8 @@ import { CAMPOS_DO_CAPIM, CAPINS, capimDaCultura, capimPorId, preencherComCapim 
 import { COLUNA_DA_SITUACAO, ROTULO_SITUACAO_CAPIM, SITUACOES_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 
 import { B1TextoDeApoio, B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, digitadoComVirgula } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 export const FORMULARIO_CULTURA_ID = "formulario-cultura-base1";
 
 const SELECT_EMPTY = "__VAZIO__";
@@ -72,7 +74,7 @@ const textoOuNulo = (v) => {
 const textoDecimal = (v) => {
   if (v === null || v === undefined || v === "") return "";
   const n = Number(v);
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /**
@@ -80,7 +82,7 @@ const textoDecimal = (v) => {
  * @param {unknown} texto @param {{ maximo: number, zero: boolean }} faixa
  */
 export const lerDecimalForragem = (texto, { maximo, zero }) => {
-  const t = String(texto ?? "").trim();
+  const t = digitadoComVirgula(String(texto ?? "").trim());
   if (t === "") return null;
   if (!/^\d+([.,]\d)?$/.test(t)) return undefined;
   const n = Number(t.replace(",", "."));
@@ -93,13 +95,13 @@ const TIPOS_COM_CAPIM = ["", "PASTAGEM", "CAPINEIRA"];
 
 /** D-PROD-490: o capim em cada situação, com a mesma palavra da marcação no mapa. */
 const ROTULO_CAMPO_SITUACAO = Object.freeze({
-  AGUAS: `Capim ${ROTULO_SITUACAO_CAPIM.AGUAS.toLowerCase()}`,
-  TRANSICAO: `Capim ${ROTULO_SITUACAO_CAPIM.TRANSICAO.toLowerCase()}`,
-  SECA: `Capim ${ROTULO_SITUACAO_CAPIM.SECA.toLowerCase()}`,
+  get AGUAS() { return t("activities.capimNaSituacao", "Capim {{situacao}}", { situacao: ROTULO_SITUACAO_CAPIM.AGUAS.toLowerCase() }); },
+  get TRANSICAO() { return t("activities.capimNaSituacao", "Capim {{situacao}}", { situacao: ROTULO_SITUACAO_CAPIM.TRANSICAO.toLowerCase() }); },
+  get SECA() { return t("activities.capimNaSituacao", "Capim {{situacao}}", { situacao: ROTULO_SITUACAO_CAPIM.SECA.toLowerCase() }); },
 });
 
 /** 145 → "145"; 54.5 → "54,5". @param {number} n */
-const numeroPt = (n) => String(n).replace(".", ",");
+const numeroPt = (n) => decimalNoCampo(n);
 
 /**
  * Formulário do Cadastro de Culturas (D-PROD-215).
@@ -177,7 +179,7 @@ export default function FormularioCultura({
   };
 
   /** @param {string} campo @param {string} [texto] */
-  const erroDe = (campo, texto = "Obrigatório") => (invalidFields.includes(campo) ? texto : undefined);
+  const erroDe = (campo, texto = t("inventory.obrigatorio", "Obrigatório")) => (invalidFields.includes(campo) ? texto : undefined);
 
   /** @param {React.FormEvent<HTMLFormElement>} e */
   const handleSubmit = (e) => {
@@ -190,17 +192,17 @@ export default function FormularioCultura({
     if (missing.length) {
       setInvalidFields(missing);
       notifyWarning(
-        "Atenção",
+        t("common.atencao", "Atenção"),
         isExistingRecord
-          ? "Preencha os campos obrigatórios: Código, Nome e Tipo."
-          : "Preencha os campos obrigatórios: Nome e Tipo.",
+          ? t("inventory.preenchaOsCamposObrigatoriosCodigoNomeE", "Preencha os campos obrigatórios: Código, Nome e Tipo.")
+          : t("inventory.preenchaOsCamposObrigatoriosNomeETipo", "Preencha os campos obrigatórios: Nome e Tipo."),
       );
       return;
     }
     const codigo = String(formData.codigo || "").trim().toUpperCase();
     if (codigo && !CODIGO_VALIDO.test(codigo)) {
       setInvalidFields(["codigo"]);
-      notifyWarning("Atenção", "O código aceita só letras, números, ponto e hífen.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.oCodigoAceitaSoLetrasNumerosPonto", "O código aceita só letras, números, ponto e hífen."));
       return;
     }
     const entrada = lerAlturaCm(formData.altura_entrada_cm);
@@ -211,24 +213,24 @@ export default function FormularioCultura({
     ];
     if (alturasInvalidas.length) {
       setInvalidFields(alturasInvalidas);
-      notifyWarning("Atenção", `A altura é em cm, maior que 0 e até ${ALTURA_MAXIMA_CM}, com no máximo 1 casa decimal.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.aAlturaEEmCmMaiorQue", "A altura é em cm, maior que 0 e até {{ALTURA_MAXIMA_CM}}, com no máximo 1 casa decimal.", { ALTURA_MAXIMA_CM }));
       return;
     }
     const diasDescanso = lerDiasDescanso(formData.dias_descanso);
     if (diasDescanso === undefined) {
       setInvalidFields(["dias_descanso"]);
-      notifyWarning("Atenção", `Os dias de descanso são um número inteiro de 1 a ${DIAS_DESCANSO_MAXIMO}.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.osDiasDeDescansoSaoUmNumero", "Os dias de descanso são um número inteiro de 1 a {{DIAS_DESCANSO_MAXIMO}}.", { DIAS_DESCANSO_MAXIMO }));
       return;
     }
     if (entrada != null && saida != null && saida >= entrada) {
       setInvalidFields(["altura_saida_cm"]);
-      notifyWarning("Atenção", "A altura de saída precisa ser menor que a altura de entrada.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.aAlturaDeSaidaPrecisaSerMenor", "A altura de saída precisa ser menor que a altura de entrada."));
       return;
     }
     const kgMsPorCm = lerDecimalForragem(formData.kg_ms_por_cm, { maximo: KG_MS_POR_CM_MAXIMO, zero: false });
     if (kgMsPorCm === undefined) {
       setInvalidFields(["kg_ms_por_cm"]);
-      notifyWarning("Atenção", `A densidade é em kg MS/ha por cm, maior que 0 e até ${KG_MS_POR_CM_MAXIMO}, com no máximo 1 casa decimal.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.aDensidadeEEmKgMsHa", "A densidade é em kg MS/ha por cm, maior que 0 e até {{KG_MS_POR_CM_MAXIMO}}, com no máximo 1 casa decimal.", { KG_MS_POR_CM_MAXIMO }));
       return;
     }
     const crescimento = {
@@ -239,7 +241,7 @@ export default function FormularioCultura({
     const crescimentoInvalido = Object.entries(crescimento).flatMap(([campo, v]) => (v === undefined ? [campo] : []));
     if (crescimentoInvalido.length) {
       setInvalidFields(crescimentoInvalido);
-      notifyWarning("Atenção", `O crescimento é em kg MS/ha por dia, de 0 a ${CRESCIMENTO_MAXIMO}, com no máximo 1 casa decimal.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.oCrescimentoEEmKgMsHa", "O crescimento é em kg MS/ha por dia, de 0 a {{CRESCIMENTO_MAXIMO}}, com no máximo 1 casa decimal.", { CRESCIMENTO_MAXIMO }));
       return;
     }
     onSubmit({
@@ -272,8 +274,8 @@ export default function FormularioCultura({
     ? { AGUAS: capimDosNumeros.verde, TRANSICAO: capimDosNumeros.medio, SECA: capimDosNumeros.seco }
     : {};
   const textoNumeros = capimDosNumeros
-    ? `Pré-cadastro de ${capimDosNumeros.rotulo}: ${numeroPt(capimDosNumeros.verde)} com o capim verde, ${numeroPt(capimDosNumeros.medio)} mais ou menos e ${numeroPt(capimDosNumeros.seco)} seco. Edite para calibrar com a sua fazenda; as medições do pasto também ajustam.`
-    : "Quanto o capim cresce em cada situação que a fazenda marca no mapa (verde, mais ou menos ou seco). Sem o número, a capacidade estimada não sai nessa situação.";
+    ? t("inventory.preCadastroDeComOCapimVerde", "Pré-cadastro de {{rotulo}}: {{verde}} com o capim verde, {{medio}} mais ou menos e {{seco}} seco. Edite para calibrar com a sua fazenda; as medições do pasto também ajustam.", { rotulo: capimDosNumeros.rotulo, verde: numeroPt(capimDosNumeros.verde), medio: numeroPt(capimDosNumeros.medio), seco: numeroPt(capimDosNumeros.seco) })
+    : t("inventory.quantoOCapimCresceEmCadaSituacao", "Quanto o capim cresce em cada situação que a fazenda marca no mapa (verde, mais ou menos ou seco). Sem o número, a capacidade estimada não sai nessa situação.");
 
   const formBody = (
     <form
@@ -286,15 +288,15 @@ export default function FormularioCultura({
     >
       {mostraCapim ? (
         <B1Field
-          label="Capim"
+          label={t("inventory.capim", "Capim")}
           span={12}
           hasValue={Boolean(capimEscolhido)}
           locked={readOnly}
           disabled={travado}
-          dica="Escolha o capim: nome, alturas da régua e descanso vêm da Embrapa. Não está na lista? Deixe em branco e digite."
+          dica={t("inventory.escolhaOCapimNomeAlturasDaRegua", "Escolha o capim: nome, alturas da régua e descanso vêm da Embrapa. Não está na lista? Deixe em branco e digite.")}
         >
           {readOnly ? (
-            <input type="text" readOnly value={capimEscolhido?.rotulo ?? ""} className={B1_FIELD_CTL_CLS} aria-label="Capim" />
+            <input type="text" readOnly value={capimEscolhido?.rotulo ?? ""} className={B1_FIELD_CTL_CLS} aria-label={t("inventory.capim", "Capim")} />
           ) : (
             <B1Select
               value={capimId || SELECT_EMPTY}
@@ -302,10 +304,10 @@ export default function FormularioCultura({
                 escolherCapim(e.target.value === SELECT_EMPTY ? "" : e.target.value)
               }
               className={B1_FIELD_CTL_CLS}
-              aria-label="Capim"
+              aria-label={t("inventory.capim", "Capim")}
               data-testid="cultura-capim"
             >
-              <option value={SELECT_EMPTY}>Não está na lista</option>
+              <option value={SELECT_EMPTY}>{t("inventory.naoEstaNaLista", "Não está na lista")}</option>
               {CAPINS.map((c) => (
                 <option key={c.id} value={c.id}>
                   {`${c.rotulo} — ${c.familia}`}
@@ -317,21 +319,21 @@ export default function FormularioCultura({
       ) : null}
 
       <B1Field
-        label="Código"
+        label={t("inventory.codigo", "Código")}
         required={isExistingRecord}
         span={2}
         hasValue={Boolean(formData.codigo?.trim())}
         locked={readOnly}
         disabled={travado}
-        error={erroDe("codigo", "Informe o código")}
-        dica={isExistingRecord ? undefined : "Vazio: o sistema usa o próximo número."}
+        error={erroDe("codigo", t("inventory.informeOCodigo", "Informe o código"))}
+        dica={isExistingRecord ? undefined : t("inventory.vazioOSistemaUsaOProximoNumero", "Vazio: o sistema usa o próximo número.")}
       >
         <input
           type="text"
-          aria-label="Código da cultura"
+          aria-label={t("inventory.codigoDaCultura", "Código da cultura")}
           value={formData.codigo}
           onChange={(e) => handleChange("codigo", e.target.value)}
-          placeholder={isExistingRecord ? "" : "Automático"}
+          placeholder={isExistingRecord ? "" : t("inventory.automatico", "Automático")}
           maxLength={16}
           className={`${B1_FIELD_CTL_CLS} uppercase tabular-nums`}
           readOnly={readOnly}
@@ -339,7 +341,7 @@ export default function FormularioCultura({
       </B1Field>
 
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={6}
         hasValue={Boolean(formData.nome?.trim())}
@@ -349,10 +351,10 @@ export default function FormularioCultura({
       >
         <input
           type="text"
-          aria-label="Nome da cultura"
+          aria-label={t("inventory.nomeDaCultura", "Nome da cultura")}
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Ex.: Brachiaria brizantha cv. Marandu"
+          placeholder={t("inventory.exBrachiariaBrizanthaCvMarandu", "Ex.: Brachiaria brizantha cv. Marandu")}
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -360,7 +362,7 @@ export default function FormularioCultura({
       </B1Field>
 
       <B1Field
-        label="Tipo"
+        label={t("inventory.tipo", "Tipo")}
         required
         span={4}
         hasValue={Boolean(formData.tipo)}
@@ -377,9 +379,9 @@ export default function FormularioCultura({
               handleChange("tipo", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
-            aria-label="Tipo da cultura"
+            aria-label={t("inventory.tipoDaCultura", "Tipo da cultura")}
           >
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {TIPOS_CULTURA.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -389,26 +391,26 @@ export default function FormularioCultura({
         )}
       </B1Field>
 
-      <B1Field label="Espécie" span={6} hasValue={Boolean(formData.especie?.trim())} locked={readOnly} disabled={travado}>
+      <B1Field label={t("inventory.especie", "Espécie")} span={6} hasValue={Boolean(formData.especie?.trim())} locked={readOnly} disabled={travado}>
         <input
           type="text"
-          aria-label="Espécie"
+          aria-label={t("inventory.especie", "Espécie")}
           value={formData.especie}
           onChange={(e) => handleChange("especie", e.target.value)}
-          placeholder="Ex.: Urochloa brizantha"
+          placeholder={t("inventory.exUrochloaBrizantha", "Ex.: Urochloa brizantha")}
           maxLength={120}
           className={B1_FIELD_CTL_CLS}
           readOnly={readOnly}
         />
       </B1Field>
 
-      <B1Field label="Cultivar" span={6} hasValue={Boolean(formData.cultivar?.trim())} locked={readOnly} disabled={travado}>
+      <B1Field label={t("inventory.cultivar", "Cultivar")} span={6} hasValue={Boolean(formData.cultivar?.trim())} locked={readOnly} disabled={travado}>
         <input
           type="text"
-          aria-label="Cultivar"
+          aria-label={t("inventory.cultivar", "Cultivar")}
           value={formData.cultivar}
           onChange={(e) => handleChange("cultivar", e.target.value)}
-          placeholder="Ex.: Marandu"
+          placeholder={t("inventory.exMarandu", "Ex.: Marandu")}
           maxLength={120}
           className={B1_FIELD_CTL_CLS}
           readOnly={readOnly}
@@ -416,21 +418,21 @@ export default function FormularioCultura({
       </B1Field>
 
       <B1Field
-        label="Altura de entrada (cm)"
+        label={t("inventory.alturaDeEntradaCm", "Altura de entrada (cm)")}
         span={3}
         hasValue={String(formData.altura_entrada_cm ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
-        error={erroDe("altura_entrada_cm", "Altura inválida")}
-        dica="Altura do pasto para os animais entrarem."
+        error={erroDe("altura_entrada_cm", t("inventory.alturaInvalida", "Altura inválida"))}
+        dica={t("inventory.alturaDoPastoParaOsAnimaisEntrarem", "Altura do pasto para os animais entrarem.")}
       >
         <input
           type="text"
           inputMode="decimal"
-          aria-label="Altura de entrada (cm)"
+          aria-label={t("inventory.alturaDeEntradaCm", "Altura de entrada (cm)")}
           value={formData.altura_entrada_cm}
           onChange={(e) => handleChange("altura_entrada_cm", e.target.value)}
-          placeholder="Ex.: 25"
+          placeholder={t("inventory.ex25", "Ex.: 25")}
           maxLength={8}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
@@ -438,21 +440,21 @@ export default function FormularioCultura({
       </B1Field>
 
       <B1Field
-        label="Altura de saída (cm)"
+        label={t("inventory.alturaDeSaidaCm", "Altura de saída (cm)")}
         span={3}
         hasValue={String(formData.altura_saida_cm ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
-        error={erroDe("altura_saida_cm", "Menor que a entrada")}
-        dica="Altura do resíduo para os animais saírem."
+        error={erroDe("altura_saida_cm", t("inventory.menorQueAEntrada", "Menor que a entrada"))}
+        dica={t("inventory.alturaDoResiduoParaOsAnimaisSairem", "Altura do resíduo para os animais saírem.")}
       >
         <input
           type="text"
           inputMode="decimal"
-          aria-label="Altura de saída (cm)"
+          aria-label={t("inventory.alturaDeSaidaCm", "Altura de saída (cm)")}
           value={formData.altura_saida_cm}
           onChange={(e) => handleChange("altura_saida_cm", e.target.value)}
-          placeholder="Ex.: 15"
+          placeholder={t("inventory.ex15", "Ex.: 15")}
           maxLength={8}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
@@ -460,21 +462,21 @@ export default function FormularioCultura({
       </B1Field>
 
       <B1Field
-        label="Dias de descanso"
+        label={t("inventory.diasDeDescanso", "Dias de descanso")}
         span={3}
         hasValue={String(formData.dias_descanso ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
-        error={erroDe("dias_descanso", `De 1 a ${DIAS_DESCANSO_MAXIMO}`)}
-        dica="Descanso normal do pasto depois da saída dos animais. Sem medição recente, o mapa estima a forragem por ele."
+        error={erroDe("dias_descanso", t("inventory.de1A", "De 1 a {{DIAS_DESCANSO_MAXIMO}}", { DIAS_DESCANSO_MAXIMO }))}
+        dica={t("inventory.descansoNormalDoPastoDepoisDaSaida", "Descanso normal do pasto depois da saída dos animais. Sem medição recente, o mapa estima a forragem por ele.")}
       >
         <input
           type="text"
           inputMode="numeric"
-          aria-label="Dias de descanso"
+          aria-label={t("inventory.diasDeDescanso", "Dias de descanso")}
           value={formData.dias_descanso}
           onChange={(e) => handleChange("dias_descanso", e.target.value)}
-          placeholder="Ex.: 30"
+          placeholder={t("inventory.ex30", "Ex.: 30")}
           maxLength={3}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
@@ -482,19 +484,19 @@ export default function FormularioCultura({
       </B1Field>
 
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={3}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (/** @type {boolean} */ v) => handleChange("ativo", v)}
         disabled={travado}
-        ariaLabel="Cultura ativa"
+        ariaLabel={t("inventory.culturaAtiva", "Cultura ativa")}
       />
 
       {/* D-PROD-490: o crescimento em cada situação do capim e a densidade da régua, sempre à vista. */}
       <div className="col-span-12 min-w-0" data-testid="cultura-numeros">
         <B1TituloInterno
-          titulo="Crescimento do capim (kg MS/ha por dia)"
-          noComputador={<p className="text-[11px] font-semibold text-[var(--ds-texto-2)]">Crescimento do capim (kg MS/ha por dia)</p>}
+          titulo={t("inventory.crescimentoDoCapimKgMsHaPor", "Crescimento do capim (kg MS/ha por dia)")}
+          noComputador={<p className="text-[11px] font-semibold text-[var(--ds-texto-2)]">{t("inventory.crescimentoDoCapimKgMsHaPor", "Crescimento do capim (kg MS/ha por dia)")}</p>}
         />
         <B1TextoDeApoio classeNoComputador="text-[10px] text-[var(--ds-texto-2)] mt-0.5" data-testid="cultura-numeros-texto">
           {textoNumeros}
@@ -515,17 +517,17 @@ export default function FormularioCultura({
             hasValue={String(formData[campo] ?? "").trim() !== ""}
             locked={readOnly}
             disabled={travado}
-            error={erroDe(campo, "De 0 a 500")}
-            dica={`Quanto o capim cresce por dia (kg MS/ha) quando a fazenda marca o capim como ${ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)].toLowerCase()}.`}
+            error={erroDe(campo, t("inventory.de0A500", "De 0 a 500"))}
+            dica={t("inventory.quantoOCapimCrescePorDiaKg", "Quanto o capim cresce por dia (kg MS/ha) quando a fazenda marca o capim como {{ROTULO_SITUACAO_CAPIM}}.", { ROTULO_SITUACAO_CAPIM: ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)].toLowerCase() })}
           >
             <input
               type="text"
               inputMode="decimal"
-              aria-label={`${rotulo} (kg MS/ha por dia)`}
+              aria-label={t("inventory.kgMsHaPorDia", "{{rotulo}} (kg MS/ha por dia)", { rotulo })}
               data-testid={`cultura-crescimento-${situacao}`}
               value={formData[campo]}
               onChange={(e) => handleChange(campo, e.target.value)}
-              placeholder={exemplo === undefined ? "" : `EX.: ${numeroPt(exemplo)}`}
+              placeholder={exemplo === undefined ? "" : t("inventory.ex", "EX.: {{exemplo}}", { exemplo: numeroPt(exemplo) })}
               maxLength={6}
               className={`${B1_FIELD_CTL_CLS} tabular-nums`}
               readOnly={readOnly}
@@ -535,22 +537,22 @@ export default function FormularioCultura({
       })}
 
       <B1Field
-        label="Densidade (kg MS/ha por cm)"
+        label={t("inventory.densidadeKgMsHaPorCm", "Densidade (kg MS/ha por cm)")}
         span={3}
         hasValue={String(formData.kg_ms_por_cm ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
-        error={erroDe("kg_ms_por_cm", "Densidade inválida")}
-        dica={`Quanto cada cm da régua vale em matéria seca. Vazio: ${numeroPt(sugestao.densidade)} (${sugestao.rotulo}). As amostras de corte ajustam esse número.`}
+        error={erroDe("kg_ms_por_cm", t("inventory.densidadeInvalida", "Densidade inválida"))}
+        dica={t("inventory.quantoCadaCmDaReguaValeEm", "Quanto cada cm da régua vale em matéria seca. Vazio: {{densidade}} ({{rotulo}}). As amostras de corte ajustam esse número.", { densidade: numeroPt(sugestao.densidade), rotulo: sugestao.rotulo })}
       >
         <input
           type="text"
           inputMode="decimal"
-          aria-label="Densidade (kg MS/ha por cm)"
+          aria-label={t("inventory.densidadeKgMsHaPorCm", "Densidade (kg MS/ha por cm)")}
           data-testid="cultura-kg-ms-por-cm"
           value={formData.kg_ms_por_cm}
           onChange={(e) => handleChange("kg_ms_por_cm", e.target.value)}
-          placeholder={`SUGESTÃO: ${numeroPt(sugestao.densidade)}`}
+          placeholder={t("inventory.sugestao", "SUGESTÃO: {{densidade}}", { densidade: numeroPt(sugestao.densidade) })}
           maxLength={8}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
@@ -558,17 +560,17 @@ export default function FormularioCultura({
       </B1Field>
 
       <B1Field
-        label="Observações"
+        label={t("common.observacoes", "Observações")}
         span={12}
         hasValue={Boolean(formData.observacoes?.trim())}
         locked={readOnly}
         disabled={travado}
       >
         <textarea
-          aria-label="Observações"
+          aria-label={t("common.observacoes", "Observações")}
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="Observações da cultura"
+          placeholder={t("inventory.observacoesDaCultura", "Observações da cultura")}
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} min-h-[3rem] resize-y`}
           rows={2}
@@ -580,7 +582,7 @@ export default function FormularioCultura({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -589,7 +591,7 @@ export default function FormularioCultura({
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Cultura" : "Nova Cultura"}>
+    <CadastroFormShell embedded={embedded} title={isEditing ? t("inventory.editarCultura", "Editar Cultura") : t("inventory.novaCultura", "Nova Cultura")}>
       {formBody}
     </CadastroFormShell>
   );

@@ -18,6 +18,7 @@
   --ds-texto:#1C1C1E;            /* texto principal */
   --ds-texto-botao:var(--ds-texto);
   --ds-texto-2:#606067;          /* texto secundário, placeholder e ícone neutro */
+  --ds-texto-suave:#6B6B70;      /* título de cartão e de grupo */
   --ds-texto-3:var(--ds-texto-2);
   /* —— fase 7: tons dos CSS antigos que não tinham par (varredura de cores fixas) —— */
   --ds-texto-forte:var(--ds-texto);
@@ -125,7 +126,7 @@
   --ds-bg:#000000; --ds-superficie:#1C1C1E; --ds-superficie-2:#2C2C2E; --ds-superficie-3:#3A3A3C;
   --ds-borda:#38383A; --ds-controle:#909098; --ds-campo:var(--ds-superficie-2);
   --ds-borda-hover:var(--ds-controle); --ds-borda-forte:var(--ds-controle); --ds-borda-cartao:#2C2C2E; --ds-linha:var(--ds-borda);
-  --ds-texto:#FFFFFF; --ds-texto-botao:var(--ds-texto); --ds-texto-2:#AEAEB2; --ds-texto-3:var(--ds-texto-2);
+  --ds-texto:#FFFFFF; --ds-texto-botao:var(--ds-texto); --ds-texto-2:#AEAEB2; --ds-texto-3:var(--ds-texto-2); --ds-texto-suave:var(--ds-texto-2);
   --ds-texto-forte:var(--ds-texto); --ds-superficie-suave:var(--ds-superficie);
   --ds-aviso-fundo:var(--ds-superficie-2); --ds-aviso-texto:var(--ds-aviso); --ds-aviso-borda:var(--ds-borda); --ds-realce:transparent;
   --ds-info-fundo:var(--ds-superficie-2); --ds-info-borda:var(--ds-borda);

@@ -4,6 +4,7 @@ import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_GRUPO_ATIVIDADE_ID = "formulario-grupo-atividade-base1";
 
@@ -41,7 +42,7 @@ export default function FormularioGrupoAtividade({
     if (readOnly) return;
     if (!formData.nome_grupo?.trim()) {
       setInvalidFields(["nome_grupo"]);
-      notifyWarning("Atenção", "Preencha o campo obrigatório: Nome do Grupo.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorioNomeDoGrupo", "Preencha o campo obrigatório: Nome do Grupo."));
       return;
     }
     onSubmit({
@@ -62,19 +63,19 @@ export default function FormularioGrupoAtividade({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome do Grupo"
+        label={t("inventory.nomeDoGrupo2", "Nome do Grupo")}
         required
         span={6}
         hasValue={Boolean(formData.nome_grupo?.trim())}
         locked={readOnly}
         disabled={readOnly || isSubmitting}
-        error={invalidFields.includes("nome_grupo") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome_grupo") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.nome_grupo}
           onChange={(e) => handleChange("nome_grupo", e.target.value)}
-          placeholder="Nome do grupo"
+          placeholder={t("inventory.nomeDoGrupo", "Nome do grupo")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
           data-field="nome_grupo"
@@ -82,16 +83,16 @@ export default function FormularioGrupoAtividade({
       </B1Field>
 
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={6}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={readOnly || isSubmitting}
-        ariaLabel="Grupo ativo"
+        ariaLabel={t("inventory.grupoAtivo", "Grupo ativo")}
       />
 
       <B1Field
-        label="Descrição"
+        label={t("inventory.descricao", "Descrição")}
         span={6}
         hasValue={Boolean(formData.descricao?.trim())}
         locked={readOnly}
@@ -100,7 +101,7 @@ export default function FormularioGrupoAtividade({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="Descrição do grupo"
+          placeholder={t("inventory.descricaoDoGrupo", "Descrição do grupo")}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -108,7 +109,7 @@ export default function FormularioGrupoAtividade({
       </B1Field>
 
       <B1Field
-        label="Observações"
+        label={t("common.observacoes", "Observações")}
         span={6}
         hasValue={Boolean(formData.observacoes?.trim())}
         locked={readOnly}
@@ -117,7 +118,7 @@ export default function FormularioGrupoAtividade({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="Observações gerais..."
+          placeholder={t("inventory.observacoesGerais2", "Observações gerais...")}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -128,7 +129,7 @@ export default function FormularioGrupoAtividade({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -139,7 +140,7 @@ export default function FormularioGrupoAtividade({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={isEditing ? "Editar Grupo de Atividades" : "Novo Grupo de Atividades"}
+      title={isEditing ? t("inventory.editarGrupoDeAtividades", "Editar Grupo de Atividades") : t("inventory.novoGrupoDeAtividades", "Novo Grupo de Atividades")}
     >
       {formBody}
     </CadastroFormShell>

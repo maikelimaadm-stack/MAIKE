@@ -160,7 +160,7 @@ describe("M1 — Filtros do mapa no celular", () => {
     const raiz = screen.getByTestId("mapa-filtros-modelo");
     const grupos = [...raiz.querySelectorAll(".b1l-grupo")];
     expect(grupos.length).toBeGreaterThan(1);
-    expect(raiz.textContent).toContain("Mostrar no mapa");
+    expect(raiz.textContent).toContain("Camadas do mapa");
     // liga/desliga: a chave do modelo dentro da linha, no cartão
     const chaves = within(raiz).getAllByRole("switch");
     expect(chaves.length).toBe(8);
@@ -176,7 +176,7 @@ describe("M1 — Filtros do mapa no celular", () => {
       expect(c.closest("[data-b1-linha]")).not.toBeNull();
     }
     // o peso é a linha de texto do modelo (a unidade vai para o fim da linha)
-    const peso = within(raiz).getByLabelText("Peso Mínimo");
+    const peso = within(raiz).getByLabelText("Peso mínimo");
     expect(peso.closest("[data-b1-linha]")?.textContent).toContain("kg");
     // nada do desenho de antes no celular
     expect(raiz.querySelector(".mk-map-filter-fields, .mk-map-layer-list, .mk-chave-linha, .mk-mapa-menu")).toBeNull();

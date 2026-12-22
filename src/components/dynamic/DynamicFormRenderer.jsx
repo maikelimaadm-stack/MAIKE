@@ -10,6 +10,7 @@ import {
   CADASTRO_INPUT_CLS,
   CADASTRO_TEXTAREA_CLS,
 } from "@/components/cadastro/base1/cadastroBase1Form";
+import { t } from "@/lib/i18n";
 
 function DefaultControl({ field, value, onChange, readOnly, useBase1 = false }) {
   if (field.type === "textarea") {
@@ -31,7 +32,7 @@ function DefaultControl({ field, value, onChange, readOnly, useBase1 = false }) 
         items={field.options || []}
         value={value || ""}
         onChange={(nextValue) => onChange(field.name, nextValue || "")}
-        placeholder={field.placeholder || "Buscar…"}
+        placeholder={field.placeholder || t("common.buscar", "Buscar…")}
         displayField={field.displayField || "nome"}
         searchFields={field.searchFields || [field.displayField || "nome"]}
         disabled={readOnly || field.readOnly}
@@ -293,7 +294,7 @@ export default function DynamicFormRenderer({
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
         {visibleFields.length === 0 ? (
-          <div className="col-span-full text-xs text-[var(--ds-texto-2)] py-2">Nenhum campo configurado para este painel.</div>
+          <div className="col-span-full text-xs text-[var(--ds-texto-2)] py-2">{t("common.nenhumCampoConfiguradoParaEstePainel", "Nenhum campo configurado para este painel.")}</div>
         ) : (
           visibleFields.map((field) => renderField(field))
         )}
@@ -315,7 +316,7 @@ export default function DynamicFormRenderer({
     return (
       <div className="b1-grupo">
         <div className="b1 mg-b1-form-grid w-full min-h-0 col-span-12">
-          <div className="col-span-full text-xs text-[var(--ds-texto-2)] py-2">Nenhum campo configurado para este painel.</div>
+          <div className="col-span-full text-xs text-[var(--ds-texto-2)] py-2">{t("common.nenhumCampoConfiguradoParaEstePainel", "Nenhum campo configurado para este painel.")}</div>
         </div>
       </div>
     );

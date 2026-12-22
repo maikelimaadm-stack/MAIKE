@@ -13,6 +13,7 @@ import { cancelarLancamentoCochoNativo, elegibilidadeCancelamentoCochoNativo } f
 import { enviarOuGuardar, registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { TIPO_CANCELAMENTO_LANCAMENTO_COCHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { getMapaCachedData } from '@/services/mapaCacheService';
+import { t } from '@/lib/i18n';
 
 /** @param {string} operation */
 const exigirConexao = (operation) => {
@@ -20,7 +21,7 @@ const exigirConexao = (operation) => {
     throw new ApiError(API_ERROR_CODES.INVALID_ARGUMENT, {
       operation,
       resource: 'SuplementacaoCancelamento',
-      details: { motivo: 'offline_comando_composto', mensagem: 'A exclusão do lançamento só é feita com conexão.' },
+      details: { motivo: 'offline_comando_composto', mensagem: t("livestock.aExclusaoDoLancamentoSoEFeita", "A exclusão do lançamento só é feita com conexão.") },
     });
   }
 };
@@ -56,7 +57,7 @@ registrarTipoDeEnvio({
   versao: 1,
   offline: true,
   recursos: (p) => [`cocho:${p?.ponto_suplementacao_id ?? ''}`, ...(p?.estorno?.local_id ? [`estoque:${p.estorno.local_id}`] : [])],
-  rotulo: (p) => `Excluir lançamento · ${p?.ponto_nome ?? 'cocho'}`,
+  rotulo: (p) => t("livestock.excluirLancamento2", "Excluir lançamento · {{ponto_nome}}", { ponto_nome: p?.ponto_nome ?? t("livestock.cocho2", "cocho") }),
   atualiza: ['eventosSuplementacao', 'suplementacaoLote', 'movimentacaoEstoque', 'estoqueLotes'],
   enviar: async (p, { operationId }) => {
     try {

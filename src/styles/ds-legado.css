@@ -178,6 +178,29 @@ html[data-tema="escuro"] body.b1-tela:not(#mk-padrao):not(#mk-a):not(#mk-b) {
   --mkq-f1f4f6: var(--ds-superficie-2);
   --mkq-fafcfe: var(--ds-superficie-suave);
   --mkq-rgb-15-23-42: 0, 0, 0;
+  /* D-PROD-725 — cores que os CSS antigos escreviam direto e ficavam escuras sobre o fundo escuro (o cabeçalho das
+     tabelas, os menus, as etiquetas das atividades). No claro vale a cor de sempre, que está na reserva do var(). */
+  --mkq-52514e: var(--ds-texto-2);
+  --mkq-4f6278: var(--ds-texto-2);
+  --mkq-57534e: var(--ds-texto-2);
+  --mkq-1f2328: var(--ds-texto);
+  --mkq-fixa-141413: var(--ds-texto);
+  --mkq-fixa-1f2937: var(--ds-texto);
+  --mkq-fixa-475569: var(--ds-texto-2);
+  --mkq-fixa-6b7280: var(--ds-texto-2);
+  --mkq-0a7a8f: var(--ds-acento-texto);
+  --mkq-0e7490: var(--ds-acento-texto);
+  --mkq-155e6c: var(--ds-texto);
+  --mkq-7a4100: var(--ds-aviso);
+  --mkq-b25e00: var(--ds-aviso);
+  --mkq-1f7a37: var(--ds-acento-texto);
+  --mkq-c4271c: var(--ds-erro);
+  --mkq-b7e6f3: var(--ds-borda);
+  --mkq-bfe7ef: var(--ds-borda);
+  --mkq-e3f6fc: var(--ds-superficie-3);
+  --mkq-e6f7fc: var(--ds-superficie-3);
+  --mkq-e7f6f9: var(--ds-superficie-3);
+  --mkq-fixa-e2e8f0: var(--ds-superficie-3);
   --mkq-tw-slate-50: var(--ds-tw-50);
   --mkq-tw-slate-100: var(--ds-tw-100);
   --mkq-tw-slate-200: var(--ds-tw-200);

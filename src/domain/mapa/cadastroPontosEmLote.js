@@ -19,6 +19,7 @@ import { parseVertices } from "@/lib/geografia/coords.js";
 import { comprimentoMetros } from "@/lib/geografia/medidas.js";
 import { categoriaSuplementacaoDoTipo, normalizarLigacao, tipoEhBebedouro } from "./ligacaoPontoReferencia";
 import { montarPayloadBebedouro, montarPayloadSuplementacao } from "./payloadsPontoMapa";
+import { t } from "@/lib/i18n";
 
 // O pedido do "Cadastrar em lote" pelo endereço do Mapa Geral (`MapaGeral?editor=pontos-lote`) mora com os outros
 // pedidos do Cadastro do Mapa ao editor, em `pedidoDoEditor` (D-PROD-408).
@@ -132,18 +133,18 @@ const vazio = (v) => v === null || v === undefined || String(v).trim() === "";
 export function conferirPonto(f, { temLugar = true } = {}) {
   const { ehCocho, ehDeposito, ehBebedouro } = tipoDe(f?.tipo);
   const areas = Array.isArray(f?.area_vinculada_ids) ? f.area_vinculada_ids : [];
-  if (vazio(f?.nome) || vazio(f?.tipo)) return "Preencha o nome e o tipo do ponto.";
-  if (!temLugar) return "Coordenadas não informadas.";
-  if ((ehCocho || ehDeposito || ehBebedouro) && vazio(f?.setor_id)) return "Selecione o setor do ponto.";
-  if (ehCocho && !areas.length) return "Selecione pelo menos uma área do cocho.";
-  if (ehBebedouro && !areas.length) return "Selecione pelo menos um pasto do bebedouro.";
-  if (ehBebedouro && vazio(f?.capacidade_agua_litros)) return "Informe a capacidade de água do bebedouro.";
-  if (ehCocho && vazio(f?.deposito_origem_id)) return "Selecione o depósito vinculado ao cocho.";
-  if (ehCocho && vazio(f?.capacidade_cocho_kg)) return "Informe o limite do cocho em kg.";
-  if (ehCocho && vazio(f?.metragem_cocho_m)) return "Informe a metragem do cocho.";
-  if (ehCocho && vazio(f?.cobertura_cocho)) return "Selecione se o cocho é coberto ou não coberto.";
-  if (ehDeposito && vazio(f?.capacidade_cocho_kg)) return "Informe o limite do depósito em kg.";
-  if (ehDeposito && vazio(f?.estoque_minimo_kg)) return "Informe o estoque mínimo do depósito em kg.";
+  if (vazio(f?.nome) || vazio(f?.tipo)) return t("livestock.preenchaONomeEOTipoDo", "Preencha o nome e o tipo do ponto.");
+  if (!temLugar) return t("livestock.coordenadasNaoInformadas", "Coordenadas não informadas.");
+  if ((ehCocho || ehDeposito || ehBebedouro) && vazio(f?.setor_id)) return t("livestock.selecioneOSetorDoPonto", "Selecione o setor do ponto.");
+  if (ehCocho && !areas.length) return t("livestock.selecionePeloMenosUmaAreaDoCocho", "Selecione pelo menos uma área do cocho.");
+  if (ehBebedouro && !areas.length) return t("livestock.selecionePeloMenosUmPastoDoBebedouro", "Selecione pelo menos um pasto do bebedouro.");
+  if (ehBebedouro && vazio(f?.capacidade_agua_litros)) return t("livestock.informeACapacidadeDeAguaDoBebedouro", "Informe a capacidade de água do bebedouro.");
+  if (ehCocho && vazio(f?.deposito_origem_id)) return t("livestock.selecioneODepositoVinculadoAoCocho", "Selecione o depósito vinculado ao cocho.");
+  if (ehCocho && vazio(f?.capacidade_cocho_kg)) return t("livestock.informeOLimiteDoCochoEmKg", "Informe o limite do cocho em kg.");
+  if (ehCocho && vazio(f?.metragem_cocho_m)) return t("livestock.informeAMetragemDoCocho", "Informe a metragem do cocho.");
+  if (ehCocho && vazio(f?.cobertura_cocho)) return t("livestock.selecioneSeOCochoECobertoOu", "Selecione se o cocho é coberto ou não coberto.");
+  if (ehDeposito && vazio(f?.capacidade_cocho_kg)) return t("livestock.informeOLimiteDoDepositoEmKg", "Informe o limite do depósito em kg.");
+  if (ehDeposito && vazio(f?.estoque_minimo_kg)) return t("livestock.informeOEstoqueMinimoDoDepositoEm", "Informe o estoque mínimo do depósito em kg.");
   return null;
 }
 
@@ -305,7 +306,7 @@ export function conferirLote(itens) {
   const pendencias = [];
   (itens || []).forEach((item, i) => {
     const motivo = conferirPonto(item, { temLugar: Boolean(item?.coordenadas && Number.isFinite(item.coordenadas.lat) && Number.isFinite(item.coordenadas.lng)) });
-    if (motivo) pendencias.push({ tempId: item.tempId, numero: i + 1, nome: item.nome || `Ponto ${i + 1}`, motivo });
+    if (motivo) pendencias.push({ tempId: item.tempId, numero: i + 1, nome: item.nome || t("livestock.ponto", "Ponto {{i}}", { i: i + 1 }), motivo });
   });
   return { ok: (itens || []).length > 0 && pendencias.length === 0, pendencias };
 }
@@ -364,9 +365,9 @@ export function montarGravacao(f, { empresaId, areas = [], setores = [], iconesC
  */
 export function mensagemDaFalha(erro, { nome = "", desfeito, salvosAntes = 0 }) {
   const motivo = /** @type {any} */ (erro)?.message ? `${/** @type {any} */ (erro).message} ` : "";
-  const quem = nome ? `O ponto "${nome}"` : "O ponto";
-  const salvos = salvosAntes > 0 ? ` ${salvosAntes === 1 ? "O ponto anterior do lote foi salvo" : `Os ${salvosAntes} pontos anteriores do lote foram salvos`} e saiu da lista.` : "";
+  const quem = nome ? t("livestock.oPonto2", "O ponto \"{{nome}}\"", { nome }) : "O ponto";
+  const salvos = salvosAntes > 0 ? t("livestock.osPontosAnterioresDoLoteForamSalvos", { one: " O ponto anterior do lote foi salvo e saiu da lista.", other: " Os {{count}} pontos anteriores do lote foram salvos e saiu da lista." }, { count: salvosAntes }) : "";
   return desfeito
-    ? `${motivo}${quem} não foi cadastrado.${salvos}`
-    : `${motivo}O cadastro ${nome ? `do ponto "${nome}"` : "do ponto"} ficou incompleto; confira a lista de pontos antes de tentar de novo.${salvos}`;
+    ? t("livestock.naoFoiCadastrado", "{{motivo}}{{quem}} não foi cadastrado.{{salvos}}", { motivo, quem, salvos })
+    : (nome ? t("livestock.oCadastroDoPontoFicouIncompletoConfira", "{{motivo}}O cadastro do ponto \"{{nome}}\" ficou incompleto; confira a lista de pontos antes de tentar de novo.{{salvos}}", { motivo, nome, salvos }) : t("livestock.oCadastroDoPontoFicouIncompletoConfira2", "{{motivo}}O cadastro do ponto ficou incompleto; confira a lista de pontos antes de tentar de novo.{{salvos}}", { motivo, salvos }));
 }

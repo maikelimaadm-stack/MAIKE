@@ -1,0 +1,9 @@
+{
+  "concluido": "Completado",
+  "emAndamento": "En curso",
+  "emergencial": "De emergencia",
+  "prioridadeAlta": "Alta",
+  "prioridadeBaixa": "Baja",
+  "prioridadeMedia": "Media",
+  "prioridadeUrgente": "Urgente"
+}

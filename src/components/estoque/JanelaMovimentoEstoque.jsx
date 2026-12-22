@@ -21,6 +21,7 @@ import { saidaDoMovimento } from "@/lib/estoqueSaidasRegras";
 import { ajusteDoMovimento } from "@/lib/estoqueAjustesRegras";
 import { createPageUrl } from "@/utils";
 import { textoDaUnidadeDigitada } from "@/lib/unidadeLancamentoRegras";
+import { t } from "@/lib/i18n";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheMovimento = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "movimento", empresaId, id];
@@ -89,39 +90,39 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
     <B1Janela
       aberto={Boolean(movimento)}
       onFechar={onFechar}
-      titulo={m ? `Movimento nº ${m.numero}` : "Movimento"}
+      titulo={m ? t("inventory.movimentoN", "Movimento nº {{numero}}", { numero: m.numero }) : t("inventory.movimento", "Movimento")}
       testId="janela-movimento-estoque"
       className={celular ? "b1-janela--tela-cheia" : ""}
       contentProps={{ className: celular ? "b1-janela__camada--tela-cheia" : "" }}
     >
       {m ? (
         <div className="min-w-0" data-testid="movimento-detalhe">
-          <Grupo titulo="Movimento">
-            <Linha rotulo="Data" valor={formatarDia(m.data)} testId="movimento-data" />
-            <Linha rotulo="Tipo" valor={rotuloDoMovimento(m)} testId="movimento-tipo" />
-            <Linha rotulo="Produto" valor={m.produto_nome} />
-            <Linha rotulo="Código" valor={m.produto_codigo || null} testId="movimento-codigo" />
-            <Linha rotulo="Categoria" valor={m.produto_categoria || null} testId="movimento-categoria" />
-            <Linha rotulo="Quantidade" valor={quantidadeComSinal(m)} testId="movimento-quantidade" />
-            <Linha rotulo="Digitado como" valor={textoDaUnidadeDigitada(m) || null} testId="movimento-digitado" />
-            <Linha rotulo="Depósito" valor={depositoDoMovimento(m)} />
-            <Linha rotulo="Origem" valor={ROTULO_ORIGEM[m.origem_sistema] !== rotuloDoMovimento(m) ? (ROTULO_ORIGEM[m.origem_sistema] ?? m.origem_sistema) : null} />
-            <Linha rotulo="Situação" valor={rotuloSituacao(m)} testId="movimento-situacao" />
+          <Grupo titulo={t("inventory.movimento", "Movimento")}>
+            <Linha rotulo={t("inventory.data", "Data")} valor={formatarDia(m.data)} testId="movimento-data" />
+            <Linha rotulo={t("inventory.tipo", "Tipo")} valor={rotuloDoMovimento(m)} testId="movimento-tipo" />
+            <Linha rotulo={t("inventory.produto", "Produto")} valor={m.produto_nome} />
+            <Linha rotulo={t("inventory.codigo", "Código")} valor={m.produto_codigo || null} testId="movimento-codigo" />
+            <Linha rotulo={t("common.categoria", "Categoria")} valor={m.produto_categoria || null} testId="movimento-categoria" />
+            <Linha rotulo={t("inventory.quantidade", "Quantidade")} valor={quantidadeComSinal(m)} testId="movimento-quantidade" />
+            <Linha rotulo={t("inventory.digitadoComo", "Digitado como")} valor={textoDaUnidadeDigitada(m) || null} testId="movimento-digitado" />
+            <Linha rotulo={t("inventory.deposito", "Depósito")} valor={depositoDoMovimento(m)} />
+            <Linha rotulo={t("inventory.origem2", "Origem")} valor={ROTULO_ORIGEM[m.origem_sistema] !== rotuloDoMovimento(m) ? (ROTULO_ORIGEM[m.origem_sistema] ?? m.origem_sistema) : null} />
+            <Linha rotulo={t("common.situacao", "Situação")} valor={rotuloSituacao(m)} testId="movimento-situacao" />
           </Grupo>
 
-          <Grupo titulo="Saldo e custo">
-            <Linha rotulo="Saldo antes" valor={m.saldo_antes ? formatarQtd(m.saldo_antes, unidade) : ""} testId="movimento-saldo-antes" />
-            <Linha rotulo="Saldo depois" valor={m.saldo_depois ? formatarQtd(m.saldo_depois, unidade) : ""} testId="movimento-saldo-depois" />
-            <Linha rotulo="Custo unitário" valor={m.valor_unitario ? formatarCustoUnitario(m.valor_unitario) : ""} testId="movimento-custo" />
-            <Linha rotulo="Valor" valor={m.valor_total ? formatarReais(m.valor_total) : ""} testId="movimento-valor" />
+          <Grupo titulo={t("inventory.saldoECusto", "Saldo e custo")}>
+            <Linha rotulo={t("inventory.saldoAntes", "Saldo antes")} valor={m.saldo_antes ? formatarQtd(m.saldo_antes, unidade) : ""} testId="movimento-saldo-antes" />
+            <Linha rotulo={t("inventory.saldoDepois", "Saldo depois")} valor={m.saldo_depois ? formatarQtd(m.saldo_depois, unidade) : ""} testId="movimento-saldo-depois" />
+            <Linha rotulo={t("inventory.custoUnitario", "Custo unitário")} valor={m.valor_unitario ? formatarCustoUnitario(m.valor_unitario) : ""} testId="movimento-custo" />
+            <Linha rotulo={t("inventory.valor3", "Valor")} valor={m.valor_total ? formatarReais(m.valor_total) : ""} testId="movimento-valor" />
           </Grupo>
 
           {consulta.isError ? (
             <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="movimento-erro">
-              {getApiErrorMessage(consulta.error, "Não foi possível abrir o detalhe do movimento.")}
+              {getApiErrorMessage(consulta.error, t("inventory.naoFoiPossivelAbrirODetalheDo2", "Não foi possível abrir o detalhe do movimento."))}
               {" "}
               <button type="button" className="underline" onClick={() => consulta.refetch()}>
-                Tentar novamente
+                {t("common.tentarNovamente", "Tentar novamente")}
               </button>
             </p>
           ) : null}
@@ -129,18 +130,18 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
           {d ? (
             <>
               {d.documento || saida || ajuste || d.numero_documento || d.fornecedor_nome || d.motivo || d.observacoes || d.responsavel || Object.values(vinculos).some(Boolean) ? (
-                <Grupo titulo="Origem do movimento">
+                <Grupo titulo={t("inventory.origemDoMovimento", "Origem do movimento")}>
                   <Linha
-                    rotulo="Documento"
+                    rotulo={t("inventory.documento", "Documento")}
                     testId="movimento-documento"
                     valor={
                       ajuste && onAbrirAjuste ? (
                         <button type="button" className="underline" onClick={() => onAbrirAjuste(ajuste)} data-testid="movimento-abrir-ajuste">
-                          {ajuste.rotulo || (ajuste.numero ? `Ajuste de inventário nº ${ajuste.numero}` : "Ajuste de inventário")}
+                          {ajuste.rotulo || (ajuste.numero ? t("inventory.ajusteDeInventarioN", "Ajuste de inventário nº {{numero}}", { numero: ajuste.numero }) : t("inventory.ajusteDeInventario", "Ajuste de inventário"))}
                         </button>
                       ) : saida && onAbrirSaida ? (
                         <button type="button" className="underline" onClick={() => onAbrirSaida(saida)} data-testid="movimento-abrir-saida">
-                          {saida.rotulo || (saida.numero ? `Saída nº ${saida.numero}` : "Saída manual")}
+                          {saida.rotulo || (saida.numero ? t("inventory.saidaN", "Saída nº {{numero}}", { numero: saida.numero }) : t("inventory.saidaManual", "Saída manual"))}
                         </button>
                       ) : d.documento?.tipo === "ENTRADA_ESTOQUE" && onAbrirEntrada ? (
                         <button type="button" className="underline" onClick={() => onAbrirEntrada(d.documento)} data-testid="movimento-abrir-entrada">
@@ -155,25 +156,25 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
                       ) : null
                     }
                   />
-                  <Linha rotulo="Nota" valor={[d.tipo_documento, d.numero_documento].filter(Boolean).join(" ")} />
-                  <Linha rotulo="Fornecedor" valor={d.fornecedor_nome} />
-                  <Linha rotulo="Área" valor={vinculos.area} />
-                  <Linha rotulo="Lote" valor={vinculos.lote} />
-                  <Linha rotulo="Máquina" valor={vinculos.maquina} />
-                  <Linha rotulo="Centro de custo" valor={vinculos.centro_custo} />
-                  <Linha rotulo="Motivo" valor={d.motivo} />
-                  <Linha rotulo="Observações" valor={d.observacoes} />
-                  <Linha rotulo="Responsável" valor={d.responsavel} />
+                  <Linha rotulo={t("inventory.nota", "Nota")} valor={[d.tipo_documento, d.numero_documento].filter(Boolean).join(" ")} />
+                  <Linha rotulo={t("inventory.fornecedor", "Fornecedor")} valor={d.fornecedor_nome} />
+                  <Linha rotulo={t("inventory.area", "Área")} valor={vinculos.area} />
+                  <Linha rotulo={t("inventory.lote", "Lote")} valor={vinculos.lote} />
+                  <Linha rotulo={t("inventory.maquina", "Máquina")} valor={vinculos.maquina} />
+                  <Linha rotulo={t("inventory.centroDeCusto", "Centro de custo")} valor={vinculos.centro_custo} />
+                  <Linha rotulo={t("inventory.motivo", "Motivo")} valor={d.motivo} />
+                  <Linha rotulo={t("common.observacoes", "Observações")} valor={d.observacoes} />
+                  <Linha rotulo={t("inventory.responsavel", "Responsável")} valor={d.responsavel} />
                 </Grupo>
               ) : null}
 
               {camadas.length ? (
-                <Grupo titulo="Camadas consumidas">
+                <Grupo titulo={t("inventory.camadasConsumidas", "Camadas consumidas")}>
                   {camadas.map((/** @type {any} */ c, /** @type {number} */ i) => (
                     <Linha
                       key={`${c.lote_id ?? "lote"}-${i}`}
                       testId={`movimento-camada-${i}`}
-                      rotulo={[c.numero_documento ? `Nota ${c.numero_documento}` : "Camada", c.fornecedor_nome, c.data_documento ? formatarDia(c.data_documento) : null].filter(Boolean).join(" · ")}
+                      rotulo={[c.numero_documento ? t("inventory.notaN", "Nota {{numero}}", { numero: c.numero_documento }) : t("inventory.camada", "Camada"), c.fornecedor_nome, c.data_documento ? formatarDia(c.data_documento) : null].filter(Boolean).join(" · ")}
                       valor={`${formatarQtd(c.quantidade, c.unidade)} × ${formatarCustoUnitario(c.custo_unitario)}`}
                     />
                   ))}
@@ -182,25 +183,25 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
 
               {/* D-PROD-581: excluir é excluir — o registro interno que desfaz o saldo não aparece como "estorno". */}
               {ehDesfazimento(d.filho) ? (
-                <Grupo titulo="Exclusão">
-                  <Linha rotulo="Excluído em" valor={formatarDia(d.filho.data)} testId="movimento-excluido-em" />
+                <Grupo titulo={t("inventory.exclusao", "Exclusão")}>
+                  <Linha rotulo={t("inventory.excluidoEm", "Excluído em")} valor={formatarDia(d.filho.data)} testId="movimento-excluido-em" />
                 </Grupo>
               ) : null}
               {ehDesfazimento(d) && d.pai ? (
-                <Grupo titulo="Exclusão">
-                  <Linha rotulo="Movimento excluído" valor={textoDoParente(d.pai)} testId="movimento-pai" />
+                <Grupo titulo={t("inventory.exclusao", "Exclusão")}>
+                  <Linha rotulo={t("inventory.movimentoExcluido", "Movimento excluído")} valor={textoDoParente(d.pai)} testId="movimento-pai" />
                 </Grupo>
               ) : null}
               {d.origem_sistema === "deposito" && !ehDesfazimento(d) && (parPelaTransferencia(d.pai) || parPelaTransferencia(d.filho)) ? (
-                <Grupo titulo="Transferência">
-                  <Linha rotulo="Movimento par" valor={textoDoParente(parPelaTransferencia(d.filho) ?? parPelaTransferencia(d.pai))} testId="movimento-filho" />
+                <Grupo titulo={t("inventory.transferencia", "Transferência")}>
+                  <Linha rotulo={t("inventory.movimentoPar", "Movimento par")} valor={textoDoParente(parPelaTransferencia(d.filho) ?? parPelaTransferencia(d.pai))} testId="movimento-filho" />
                 </Grupo>
               ) : null}
 
             </>
           ) : consulta.isLoading ? (
             <p role="status" className="mt-2 text-[13px] text-[var(--ds-texto-2)]" data-testid="movimento-carregando">
-              Carregando detalhe…
+              {t("inventory.carregandoDetalhe", "Carregando detalhe…")}
             </p>
           ) : null}
         </div>

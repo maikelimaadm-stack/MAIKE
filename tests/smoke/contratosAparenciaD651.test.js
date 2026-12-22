@@ -28,12 +28,13 @@ describe("D-PROD-651 contratos de aparência", () => {
 
   it("'sistema' resolve pelo aparelho; escolha manual vence", () => {
     const base = lerPreferenciasDeAparencia();
-    expect(resolverContratos(base, { contrasteAlto: true, menosMovimento: true, online: false })).toEqual({
+    expect(resolverContratos(base, { contrasteAlto: true, menosMovimento: true, online: false, largura: 390 })).toEqual({
       "data-densidade-app": "padrao",
       "data-tamanho-texto": "padrao",
       "data-contraste": "alto",
       "data-movimento": "reduzido",
       "data-conexao": "offline",
+      "data-faixa": "celular",
     });
     expect(resolverContratos({ ...base, contraste: "padrao", movimento: "normal" }, { contrasteAlto: true, menosMovimento: true, online: true })).toMatchObject({
       "data-contraste": "padrao",

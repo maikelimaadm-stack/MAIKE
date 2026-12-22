@@ -8,6 +8,7 @@ import { Dado } from "@/components/lancar-atividade/TelasDosItens";
 import { CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
 import { CampoTexto, ResumoDoServico } from "./pecas";
 import { horaAgora, minutosEntre, numeroDe, saidaDoDeslocamento, tempoBr, textosDoMedidorDaMaquina, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 /**
  * O deslocamento da máquina do serviço (artefato: Qve), um registro próprio do diário: "Abrir deslocamento" (data,
@@ -61,47 +62,47 @@ export default function TelaDeslocamento({ item, aberto, op, cadastro = null, su
 
   return (
     <CascaDetalhe
-      titulo={fechar ? "Fechar deslocamento" : "Abrir deslocamento"}
+      titulo={fechar ? t("machinery.fecharDeslocamento", "Fechar deslocamento") : t("machinery.abrirDeslocamento", "Abrir deslocamento")}
       sub={sub}
       onVoltar={onVoltar}
       chaveTela={`desloc-${item.id}`}
       anim="empurrar"
-      rodape={<RodapeBotoes itens={[{ chave: "gravar", rotulo: enviando ? "Gravando…" : fechar ? "Fechar" : "Abrir", tom: "verde", desabilitado: enviando, onClick: gravar }]} />}
+      rodape={<RodapeBotoes itens={[{ chave: "gravar", rotulo: enviando ? t("machinery.gravando", "Gravando…") : fechar ? t("common.fechar", "Fechar") : t("machinery.abrir", "Abrir"), tom: "verde", desabilitado: enviando, onClick: gravar }]} />}
       data-testid="atividade-tela-deslocamento"
     >
       <div className="mk-atp mk-atp--form">
         {fechar ? (
           <ResumoDoServico>
-            <Dado rotulo="Saiu em">
+            <Dado rotulo={t("machinery.saiuEm2", "Saiu em")}>
               {diaBr(aberto.data)}
-              {aberto.hora_inicio ? ` às ${aberto.hora_inicio}` : ""}
+              {aberto.hora_inicio ? t("machinery.as", " às {{hora_inicio}}", { hora_inicio: aberto.hora_inicio }) : ""}
             </Dado>
-            {comMedidor && saida !== null ? <Dado rotulo={`${medidor.cartao} na saída`}>{saidaDoDeslocamento({ horimetro_inicial: aberto.horimetro_inicial }, medidor)}</Dado> : null}
-            {aberto.hora_inicio && form.hora ? <Dado rotulo="Tempo">{tempoBr(minutosEntre(aberto.hora_inicio, form.hora))}</Dado> : null}
+            {comMedidor && saida !== null ? <Dado rotulo={t("machinery.naSaida2", "{{cartao}} na saída", { cartao: medidor.cartao })}>{saidaDoDeslocamento({ horimetro_inicial: aberto.horimetro_inicial }, medidor)}</Dado> : null}
+            {aberto.hora_inicio && form.hora ? <Dado rotulo={t("machinery.tempo", "Tempo")}>{tempoBr(minutosEntre(aberto.hora_inicio, form.hora))}</Dado> : null}
           </ResumoDoServico>
         ) : (
           <>
-            <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
-            <Cartao titulo="Operador">
+            <CardData rotulo={t("machinery.data", "Data")} value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
+            <Cartao titulo={t("machinery.operador", "Operador")}>
               <CampoEscolha
-                rotulo="Operador"
+                rotulo={t("machinery.operador", "Operador")}
                 obrigatorio
                 valor={form.operador_id}
                 opcoes={op.pessoas}
                 onEscolher={(v) => mudar({ operador_id: v, operador_nome: op.pessoas.find((p) => p.id === v)?.rotulo || "" })}
-                vazio="Escolher quem vai"
+                vazio={t("machinery.escolherQuemVai", "Escolher quem vai")}
                 erro={erros.includes("operador_id")}
                 testId="desloc-operador"
-                textoVazio={TEXTO_SEM_FUNCIONARIO}
-                dica="Pesquisar pessoa…"
+                textoVazio={t("machinery.nenhumFuncionarioNestaFazendaCadastreEmParceiros", "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário.")}
+                dica={t("machinery.pesquisarPessoa", "Pesquisar pessoa…")}
               />
             </Cartao>
           </>
         )}
-        <Cartao titulo={fechar ? "Chegada" : "Saída"}>
+        <Cartao titulo={fechar ? t("machinery.chegada", "Chegada") : t("machinery.saida", "Saída")}>
           {comMedidor ? (
             <CampoNumero
-              rotulo={`${medidor.cartao} na ${fechar ? "chegada" : "saída"} (${medidor.unidade})`}
+              rotulo={(fechar ? t("machinery.naChegada", "{{cartao}} na chegada ({{unidade}})", { cartao: medidor.cartao, unidade: medidor.unidade }) : t("machinery.naSaida", "{{cartao}} na saída ({{unidade}})", { cartao: medidor.cartao, unidade: medidor.unidade }))}
               valor={form.leitura}
               onMudar={(v) => mudar({ leitura: v })}
               erro={erros.includes("leitura")}
@@ -109,17 +110,21 @@ export default function TelaDeslocamento({ item, aberto, op, cadastro = null, su
             />
           ) : null}
           {comMedidor && erros.includes("leitura") ? (
-            <Nota alerta>{fechar && saida !== null && leitura !== null && leitura < saida ? "A leitura da chegada não pode ser menor que a da saída." : `Informe a leitura do ${medidor.cartao.toLowerCase()}.`}</Nota>
+            <Nota alerta>{fechar && saida !== null && leitura !== null && leitura < saida ? t("machinery.aLeituraDaChegadaNaoPodeSer", "A leitura da chegada não pode ser menor que a da saída.") : t("machinery.informeALeituraDo", "Informe a leitura do {{cartao}}.", { cartao: medidor.cartao.toLowerCase() })}</Nota>
           ) : null}
           <CampoTexto
-            rotulo={`${fechar ? "Hora de chegada" : "Hora de saída"}${comMedidor ? " (opcional)" : ""}`}
+            rotulo={
+              fechar
+                ? comMedidor ? t("machinery.horaDeChegadaOpcional", "Hora de chegada (opcional)") : t("machinery.horaDeChegada", "Hora de chegada")
+                : comMedidor ? t("machinery.horaDeSaidaOpcional", "Hora de saída (opcional)") : t("machinery.horaDeSaida", "Hora de saída")
+            }
             tipo="time"
             valor={form.hora}
             onMudar={(v) => mudar({ hora: v })}
             erro={erros.includes("hora")}
             testId="desloc-hora"
           />
-          <Nota>{fechar ? "O deslocamento entra no custo deste serviço." : "Fica aberto até você fechar na chegada."}</Nota>
+          <Nota>{fechar ? t("machinery.oDeslocamentoEntraNoCustoDesteServico", "O deslocamento entra no custo deste serviço.") : t("machinery.ficaAbertoAteVoceFecharNaChegada", "Fica aberto até você fechar na chegada.")}</Nota>
         </Cartao>
         {erro ? <Nota alerta>{erro}</Nota> : null}
       </div>

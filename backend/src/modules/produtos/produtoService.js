@@ -47,6 +47,7 @@ import {
   contarLotesPorProduto,
 } from './produtoRepository.js';
 import { listarConversoesPublicas, normalizarConversoes, sincronizarConversoes, unidadeEstoqueEfetiva } from './produtoUnidadesConversao.js';
+import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 
 export const ENTIDADE_SEQUENCIA = 'Produto';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -533,7 +534,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
     : normalizarConversoes(entrada.unidades_conversao, { unidade_principal_estoque: campos.unidade_principal_estoque ?? 'KG' });
 
   const criado = await prisma.$transaction(async (tx) => {
-    const empresaId = String(campos.empresa_id);
+    const empresaId = await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
     const nome = String(campos.nome_produto);
     if (await existeProdutoComNome(auth.clienteId, empresaId, nome, undefined, tx)) {
       throw produtoNomeConflito();
@@ -651,6 +652,7 @@ export const atualizar = async (contexto, id, entrada) => {
       anterior = await buscarProduto(auth.clienteId, id, tx);
       if (!anterior) throw produtoNotFound();
     }
+    await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
     if (campos.empresa_id !== undefined && campos.empresa_id !== anterior.empresa_id) {
       const tanques = await tanquesQueAceitam(tx, auth.clienteId, id);
       if (tanques.length > 0) {

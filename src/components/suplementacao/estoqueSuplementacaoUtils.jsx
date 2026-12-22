@@ -14,6 +14,7 @@
  */
 
 import { normalizeText, parseNumber } from "../utils/pecuariaUtils";
+import { t } from "@/lib/i18n";
 
 // Re-exportar para manter compatibilidade com imports existentes
 export { normalizeText, parseNumber };
@@ -97,7 +98,7 @@ export function calcularRateioFIFO({ lotesNota, produtoId, localEstoqueId, quant
   if (lotesSemDataValida.length > 0) {
     return {
       sucesso: false,
-      erro: "Existem lotes de estoque sem data válida para aplicar o FIFO com segurança.",
+      erro: t("livestock.existemLotesDeEstoqueSemDataValida", "Existem lotes de estoque sem data válida para aplicar o FIFO com segurança."),
       rateio: [],
       custoMedioPonderado: 0,
     };
@@ -113,13 +114,13 @@ export function calcularRateioFIFO({ lotesNota, produtoId, localEstoqueId, quant
   const saldoTotal = lotesOrdenados.reduce((total, lote) => total + disponivelDoLote(lote), 0);
 
   if (quantidadeSolicitada <= 0) {
-    return { sucesso: false, erro: "Informe uma quantidade válida.", rateio: [], custoMedioPonderado: 0 };
+    return { sucesso: false, erro: t("livestock.informeUmaQuantidadeValida", "Informe uma quantidade válida."), rateio: [], custoMedioPonderado: 0 };
   }
 
   if (quantidadeSolicitada > saldoTotal) {
     return {
       sucesso: false,
-      erro: `Saldo insuficiente neste local. Disponível: ${saldoTotal.toFixed(2)}.`,
+      erro: t("livestock.saldoInsuficienteNesteLocalDisponivel", "Saldo insuficiente neste local. Disponível: {{saldoTotal}}.", { saldoTotal: saldoTotal.toFixed(2) }),
       rateio: [],
       custoMedioPonderado: 0,
     };
@@ -197,7 +198,7 @@ export function validarBaixaFIFO({ lotesNota, produto, localEstoqueId, quantidad
     return {
       ok: false,
       motivo: "divergencia_de_estoque",
-      mensagem: `Divergência de estoque detectada. Lotes: ${conferencia.saldoLotes.toFixed(3)} / Produto: ${conferencia.saldoCadastro.toFixed(3)}.`,
+      mensagem: t("livestock.divergenciaDeEstoqueDetectadaLotesProduto", "Divergência de estoque detectada. Lotes: {{saldoLotes}} / Produto: {{saldoCadastro}}.", { saldoLotes: conferencia.saldoLotes.toFixed(3), saldoCadastro: conferencia.saldoCadastro.toFixed(3) }),
     };
   }
 
@@ -205,7 +206,7 @@ export function validarBaixaFIFO({ lotesNota, produto, localEstoqueId, quantidad
     return {
       ok: false,
       motivo: "saldo_negativo",
-      mensagem: "Não é permitido saldo negativo no local de origem.",
+      mensagem: t("livestock.naoEPermitidoSaldoNegativoNoLocal", "Não é permitido saldo negativo no local de origem."),
     };
   }
 

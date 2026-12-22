@@ -4,6 +4,7 @@ import { useCelular } from '@/components/common/MobileSheet';
 import B1MultiSelecao from '@/components/cadastro/base1/B1MultiSelecao';
 import { filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import { ICONE_DO_CONTROLE } from '@/lib/icones/iconesDoSistema';
+import { t } from '@/lib/i18n';
 
 // R17: o ícone vem da biblioteca única (o mesmo desenho de antes).
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -33,7 +34,7 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
   const padrao = opcoes[0];
   const todas = filtroSemRestricao(value);
   const selecionados = todas ? [] : Array.isArray(value) ? value : [value];
-  const texto = todas ? padrao?.label : selecionados.length > 1 ? `${selecionados.length} selecionados` : opcoes.find(o => o.value === selecionados[0])?.label;
+  const texto = todas ? padrao?.label : selecionados.length > 1 ? t("maps.selecionados", "{{nSelecionados}} selecionados", { nSelecionados: selecionados.length }) : opcoes.find(o => o.value === selecionados[0])?.label;
   const marcar = (valor) => {
     const novos = selecionados.includes(valor) ? selecionados.filter(v => v !== valor) : [...selecionados, valor];
     onChange({ target: { value: novos.length ? novos : padrao.value } });
@@ -71,7 +72,7 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
     </PopoverTrigger>
     <Portal><PopoverContent align="end" sideOffset={5} collisionPadding={8} className="mk-map-multi-popup" aria-label={rotulo}>
       {/* D-PROD-555: sem título cinza no pop-up (o rótulo já está no campo e no aria-label). */}
-      {pesquisavel && <input type="search" aria-label={`Pesquisar ${rotulo}`} placeholder="Procurar opção..." value={busca} onChange={e => setBusca(e.target.value)} />}
+      {pesquisavel && <input type="search" aria-label={t("common.pesquisar", "Pesquisar {{rotulo}}", { rotulo })} placeholder={t("maps.procurarOpcao", "Procurar opção...")} value={busca} onChange={e => setBusca(e.target.value)} />}
       {linhas}
     </PopoverContent></Portal>
   </Popover>;

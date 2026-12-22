@@ -8,6 +8,8 @@
  *  - a foto HEIC (Samsung "alta eficiência", foto vinda do iPhone) ou sem tipo era recusada pelo servidor sem
  *    explicação.
  */
+import { numeroNaTela } from '../regional/formato.js';
+import { t } from '@/lib/i18n';
 
 /** Tipos que o servidor aceita como foto. */
 export const TIPOS_DE_FOTO_ACEITOS = Object.freeze(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -24,7 +26,7 @@ export const MAIOR_FOTO_ACEITA = 40 * 1024 * 1024;
 export const tamanhoNaTarefa = (bytes) => Math.ceil((Number(bytes) || 0) / 3) * 4 + 40;
 
 /** @param {number} bytes */
-export const emMegas = (bytes) => `${(Math.max(0, bytes) / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+export const emMegas = (bytes) => `${numeroNaTela(Math.max(0, bytes) / (1024 * 1024), { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 
 /**
  * A foto pode entrar na tarefa? Arquivo sem tipo, com extensão conhecida, ganha o tipo (o celular às vezes não diz).
@@ -38,7 +40,7 @@ export const conferirFotoEscolhida = (arquivo) => {
   if (tipo === 'image/heic' || tipo === 'image/heif' || extensao === 'heic' || extensao === 'heif') {
     return {
       ok: false,
-      motivo: `"${nome}" está no formato HEIC, que o sistema não aceita. Na câmera do celular, escolha o formato JPEG ("Mais compatível") e tire a foto de novo.`,
+      motivo: t("activities.estaNoFormatoHeicQueOSistema", "\"{{nome}}\" está no formato HEIC, que o sistema não aceita. Na câmera do celular, escolha o formato JPEG (\"Mais compatível\") e tire a foto de novo.", { nome }),
     };
   }
   let final = arquivo;
@@ -47,10 +49,10 @@ export const conferirFotoEscolhida = (arquivo) => {
     final = new File([arquivo], nome, { type: tipo });
   }
   if (!TIPOS_DE_FOTO_ACEITOS.includes(tipo)) {
-    return { ok: false, motivo: `"${nome}" não é uma foto que o sistema aceita (use JPEG, PNG ou WebP).` };
+    return { ok: false, motivo: t("activities.naoEUmaFotoQueOSistema", "\"{{nome}}\" não é uma foto que o sistema aceita (use JPEG, PNG ou WebP).", { nome }) };
   }
   if (Number(arquivo?.size) > MAIOR_FOTO_ACEITA) {
-    return { ok: false, motivo: `"${nome}" é grande demais (${emMegas(arquivo.size)}). Escolha uma foto menor.` };
+    return { ok: false, motivo: t("activities.eGrandeDemaisEscolhaUmaFotoMenor", "\"{{nome}}\" é grande demais ({{size}}). Escolha uma foto menor.", { nome, size: emMegas(arquivo.size) }) };
   }
   return { ok: true, arquivo: final };
 };
@@ -71,4 +73,4 @@ export const fotosCabemNaTarefa = ({ salvas = [], guardadas = [], novas = [] }) 
 
 /** O aviso de quando as fotos não cabem. @param {number} total */
 export const avisoDeFotosDemais = (total) =>
-  `As fotos passam do tamanho que a tarefa aceita (${emMegas(total)} de ${emMegas(LIMITE_DAS_FOTOS_NA_TAREFA)}). Tire alguma foto desta tarefa ou registre o resto em outra tarefa.`;
+  t("activities.asFotosPassamDoTamanhoQueA", "As fotos passam do tamanho que a tarefa aceita ({{total}} de {{LIMITE_DAS_FOTOS_NA_TAREFA}}). Tire alguma foto desta tarefa ou registre o resto em outra tarefa.", { total: emMegas(total), LIMITE_DAS_FOTOS_NA_TAREFA: emMegas(LIMITE_DAS_FOTOS_NA_TAREFA) });

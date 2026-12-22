@@ -14,11 +14,11 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { notifyWarning } from "@/lib/maikeNotify";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 export const FORMULARIO_PRODUTO_ID = "formulario-produto-base1";
-
-/** D-PROD-161: texto fixo; o formulário não tem campo de estoque atual. */
-export const AVISO_ESTOQUE_CADASTRO = "Estoque é alterado em Entradas/Movimentações, não no Cadastro de Produtos";
 
 const TIPOS_USO = [
   "Administrativo",
@@ -77,7 +77,7 @@ const CAMPOS_MASCARADOS = ["estoque_minimo"];
 const textoDecimalParaCampo = (valor) => {
   if (valor === null || valor === undefined || String(valor).trim() === "") return "";
   const n = Number(String(valor).trim().replace(",", "."));
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /** A quantidade padrão é válida quando vazia (sem padrão) ou um número maior que zero. @param {unknown} valor */
@@ -107,10 +107,10 @@ const valoresIniciaisMascarados = (dados) => {
  * @param {unknown} texto
  */
 const erroDaCarencia = (texto) => {
-  const t = String(texto ?? "").trim();
-  if (!t) return "";
-  if (!/^\d+$/.test(t)) return "Informe os dias em número inteiro.";
-  return Number(t) > 365 ? "No máximo 365 dias." : "";
+  const tt = String(texto ?? "").trim();
+  if (!tt) return "";
+  if (!/^\d+$/.test(tt)) return t("inventory.informeOsDiasEmNumeroInteiro", "Informe os dias em número inteiro.");
+  return Number(tt) > 365 ? t("inventory.noMaximo365Dias", "No máximo 365 dias.") : "";
 };
 
 export default function FormularioProduto({
@@ -275,7 +275,7 @@ export default function FormularioProduto({
 
     if (missingFields.length > 0) {
       setInvalidFields(missingFields);
-      notifyWarning("Atenção", "Preencha os campos obrigatórios.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios."));
       if (missingFields[0] === "nome_produto") scrollToField(nomeProdutoRef.current);
       if (missingFields[0] === "unidades_conversao") setAbaAtiva("unidades");
       return;
@@ -290,9 +290,9 @@ export default function FormularioProduto({
   const [abaAtiva, setAbaAtiva] = useState("principal");
   const abasProduto = useMemo(
     () => [
-      { id: "principal", label: "Principal" },
-      { id: "estoque", label: "Estoque" },
-      { id: "unidades", label: "Conversão de unidades" },
+      { id: "principal", label: t("inventory.principal", "Principal") },
+      { id: "estoque", label: t("common.estoque", "Estoque") },
+      { id: "unidades", label: t("inventory.conversaoDeUnidades", "Conversão de unidades") },
     ],
     [],
   );
@@ -332,16 +332,16 @@ export default function FormularioProduto({
               <div className="mg-b1-form-grid w-full min-h-0">
                 {estoqueEmOutraUnidade ? (
                   <B1TextoDeApoio classeNoComputador="col-span-12 rounded px-2 py-1 text-[11px] text-[var(--ds-aviso-texto)] bg-[var(--ds-aviso-fundo)]" role="status" data-testid="aviso-estoque-outra-unidade">
-                    O estoque deste produto está em {unidadeEstoque}. Trocar a Unidade de Medida troca a unidade de estoque, o que só é possível sem estoque, lotes, movimentos ou lançamentos.
+                    {tn("inventory.oEstoqueDesteProdutoEstaEmTrocar", "O estoque deste produto está em {{unidadeEstoque}}. Trocar a Unidade de Medida troca a unidade de estoque, o que só é possível sem estoque, lotes, movimentos ou lançamentos.", { unidadeEstoque })}
                   </B1TextoDeApoio>
                 ) : null}
 
                 {/* D-PROD-161/284: o estoque atual é só leitura (cache do motor físico), na unidade de estoque. */}
-                <B1Field label="Estoque atual" span={6} hasValue locked disabled>
+                <B1Field label={t("inventory.estoqueAtual", "Estoque atual")} span={6} hasValue locked disabled>
                   <input
                     type="text"
                     readOnly
-                    value={`${Number(initialData?.estoque_atual ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${rotuloEstoqueAtual}`}
+                    value={`${numeroNaTela(Number(initialData?.estoque_atual ?? 0), { maximumFractionDigits: 4 })} ${rotuloEstoqueAtual}`}
                     className={`${B1_FIELD_CTL_CLS} text-right tabular-nums`}
                     data-testid="produto-estoque-atual"
                   />
@@ -349,20 +349,20 @@ export default function FormularioProduto({
 
                 {/* D-PROD-274: a carência da bula (dias sem gado no pasto depois da aplicação), para o "Pasto liberado em". */}
                 <B1Field
-                  label="Carência (dias)"
+                  label={t("inventory.carenciaDias", "Carência (dias)")}
                   span={6}
                   hasValue={Boolean(String(formData.carencia_dias ?? "").trim())}
                   locked={readOnly}
                   disabled={locked}
                   error={invalidFields.includes("carencia_dias") ? erroDaCarencia(formData.carencia_dias) || undefined : undefined}
-                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">da bula: dias sem gado no pasto depois de aplicar</p>}
+                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">{t("inventory.daBulaDiasSemGadoNoPasto", "da bula: dias sem gado no pasto depois de aplicar")}</p>}
                 >
                   <input
                     type="text"
                     inputMode="numeric"
                     value={formData.carencia_dias ?? ""}
                     onChange={(e) => handleChange("carencia_dias", e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
-                    placeholder="Ex.: 21"
+                    placeholder={t("inventory.ex21", "Ex.: 21")}
                     className={`${B1_FIELD_CTL_CLS} text-right tabular-nums`}
                     readOnly={readOnly}
                     data-testid="produto-carencia-dias"
@@ -372,28 +372,28 @@ export default function FormularioProduto({
 
                 {/* Diário da máquina (Fase 3): quanto do produto vai em cada implemento cheio (ex.: 4 L em 2.000 L). Opcional. */}
                 <B1Field
-                  label="Quantidade por implemento cheio"
+                  label={t("inventory.quantidadePorImplementoCheio", "Quantidade por implemento cheio")}
                   span={4}
                   hasValue={Boolean(String(formData.quantidade_padrao ?? "").trim())}
                   locked={readOnly}
                   disabled={locked}
                   fieldClassName="b1-campo--num"
-                  error={invalidFields.includes("quantidade_padrao") ? "Informe um número maior que zero, ou deixe vazio." : undefined}
-                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">opcional: o diário da máquina preenche a mistura com este valor</p>}
+                  error={invalidFields.includes("quantidade_padrao") ? t("inventory.informeUmNumeroMaiorQueZeroOu", "Informe um número maior que zero, ou deixe vazio.") : undefined}
+                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">{t("inventory.opcionalODiarioDaMaquinaPreencheA", "opcional: o diário da máquina preenche a mistura com este valor")}</p>}
                 >
                   <input
                     type="text"
                     inputMode="decimal"
                     value={formData.quantidade_padrao ?? ""}
                     onChange={(e) => handleChange("quantidade_padrao", e.target.value.slice(0, 12))}
-                    placeholder="Ex.: 4"
+                    placeholder={t("inventory.ex4", "Ex.: 4")}
                     className={`${B1_FIELD_CTL_CLS} text-right tabular-nums`}
                     readOnly={readOnly}
                     data-testid="produto-quantidade-padrao"
                     aria-invalid={invalidFields.includes("quantidade_padrao")}
                   />
                 </B1Field>
-                <B1Field label="Unidade do implemento" span={2} hasValue locked={readOnly} disabled={locked}>
+                <B1Field label={t("inventory.unidadeDoImplemento", "Unidade do implemento")} span={2} hasValue locked={readOnly} disabled={locked}>
                   {readOnly ? (
                     <input
                       type="text"
@@ -407,7 +407,7 @@ export default function FormularioProduto({
                       value={formData.quantidade_padrao_unidade === "L" ? "L" : "KG"}
                       onChange={(e) => handleChange("quantidade_padrao_unidade", e.target.value)}
                       className={B1_FIELD_CTL_CLS}
-                      aria-label="Unidade da quantidade por implemento cheio"
+                      aria-label={t("inventory.unidadeDaQuantidadePorImplementoCheio", "Unidade da quantidade por implemento cheio")}
                       data-testid="produto-quantidade-padrao-unidade"
                     >
                       <option value="L">L</option>
@@ -416,7 +416,7 @@ export default function FormularioProduto({
                   )}
                 </B1Field>
 
-                <B1Field label="Observações" span={12} hasValue={Boolean(formData.observacoes?.trim())} locked={readOnly} disabled={locked}>
+                <B1Field label={t("common.observacoes", "Observações")} span={12} hasValue={Boolean(formData.observacoes?.trim())} locked={readOnly} disabled={locked}>
                   <textarea
                     value={formData.observacoes}
                     onChange={(e) => handleChange("observacoes", e.target.value)}
@@ -428,7 +428,7 @@ export default function FormularioProduto({
 
                 {/* D-PROD-282: lote e validade. Trocar só com saldo zero (o servidor recusa com a mensagem). */}
                 <B1ChaveRow
-                  label="Controla lote"
+                  label={t("inventory.controlaLote", "Controla lote")}
                   span={6}
                   checked={formData.controla_lote === true}
                   onChange={readOnly ? undefined : (v) => {
@@ -436,23 +436,23 @@ export default function FormularioProduto({
                     if (!v) handleChange("controla_validade", false);
                   }}
                   disabled={readOnly || isSubmitting}
-                  ariaLabel="Controla lote"
+                  ariaLabel={t("inventory.controlaLote", "Controla lote")}
                 />
                 <B1ChaveRow
-                  label="Controla validade"
+                  label={t("inventory.controlaValidade", "Controla validade")}
                   span={6}
                   checked={formData.controla_validade === true}
                   onChange={readOnly || formData.controla_lote !== true ? undefined : (v) => handleChange("controla_validade", v)}
                   disabled={readOnly || isSubmitting || formData.controla_lote !== true}
-                  ariaLabel="Controla validade"
+                  ariaLabel={t("inventory.controlaValidade", "Controla validade")}
                 />
                 <B1ChaveRow
-                  label="Ativo"
+                  label={t("common.ativo", "Ativo")}
                   span={6}
                   checked={formData.ativo}
                   onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
                   disabled={readOnly || isSubmitting}
-                  ariaLabel="Produto ativo"
+                  ariaLabel={t("inventory.produtoAtivo", "Produto ativo")}
                 />
               </div>
             );
@@ -461,20 +461,20 @@ export default function FormularioProduto({
           return (
             <div className="mg-b1-form-grid w-full min-h-0">
       <B1Field
-        label="Nome do Produto"
+        label={t("inventory.nomeDoProduto", "Nome do Produto")}
         required
         span={6}
         hasValue={Boolean(formData.nome_produto?.trim())}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("nome_produto") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome_produto") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           ref={nomeProdutoRef}
           type="text"
           value={formData.nome_produto}
           onChange={(e) => handleChange("nome_produto", e.target.value)}
-          placeholder="Ex.: Sal mineral"
+          placeholder={t("inventory.exSalMineral", "Ex.: Sal mineral")}
           className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
@@ -482,19 +482,19 @@ export default function FormularioProduto({
         />
       </B1Field>
 
-      <B1Field label="Tipo de Uso" span={3} hasValue={Boolean(formData.tipo_uso)} locked={readOnly} disabled={locked}>
+      <B1Field label={t("inventory.tipoDeUso2", "Tipo de Uso")} span={3} hasValue={Boolean(formData.tipo_uso)} locked={readOnly} disabled={locked}>
         {readOnly ? (
-          <input type="text" readOnly value={formData.tipo_uso || "—"} className={B1_FIELD_CTL_CLS} />
+          <input type="text" readOnly value={mostrarGravado(formData.tipo_uso) || "—"} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
             value={formData.tipo_uso || ""}
             onChange={(e) => handleChange("tipo_uso", e.target.value)}
             className={B1_FIELD_CTL_CLS}
           >
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {TIPOS_USO.map((t) => (
               <option key={t} value={t}>
-                {t.toUpperCase()}
+                {mostrarGravado(t).toUpperCase()}
               </option>
             ))}
           </B1Select>
@@ -502,18 +502,18 @@ export default function FormularioProduto({
       </B1Field>
 
       {/* D-PROD-288: código interno automático, igual ao número do cadastro; só leitura. */}
-      <B1Field label="Código Interno" span={3} hasValue locked disabled>
+      <B1Field label={t("inventory.codigoInterno", "Código Interno")} span={3} hasValue locked disabled>
         <input
           type="text"
           readOnly
           value={initialData?.codigo_interno || initialData?.numero_produto || ""}
-          placeholder="Automático"
+          placeholder={t("inventory.automatico", "Automático")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           data-testid="produto-codigo-interno"
         />
       </B1Field>
 
-      <B1Field label="Código de Barras" span={3} hasValue={Boolean(formData.codigo_barras?.trim())} locked={readOnly} disabled={locked}>
+      <B1Field label={t("inventory.codigoDeBarras", "Código de Barras")} span={3} hasValue={Boolean(formData.codigo_barras?.trim())} locked={readOnly} disabled={locked}>
         <input
           type="text"
           value={formData.codigo_barras}
@@ -525,19 +525,19 @@ export default function FormularioProduto({
       </B1Field>
 
       <B1Field
-        label="Categoria"
+        label={t("common.categoria", "Categoria")}
         required
         span={3}
         hasValue={Boolean(formData.categoria?.trim())}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("categoria") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("categoria") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <AutocompleteGenerico
           items={categoriasItems}
           value={findItemId(categoriasItems, formData.categoria)}
           onChange={(id) => handleChange("categoria", id || "")}
-          placeholder="Pesquisar categoria"
+          placeholder={t("inventory.pesquisarCategoria", "Pesquisar categoria")}
           displayField="nome"
           searchFields={["nome", "nome_busca"]}
           className="w-full"
@@ -548,20 +548,20 @@ export default function FormularioProduto({
       </B1Field>
 
       <B1Field
-        label="Unidade de Medida"
+        label={t("inventory.unidadeDeMedida", "Unidade de Medida")}
         required
         span={3}
         hasValue={Boolean(formData.unidade_medida?.trim())}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("unidade_medida") ? "Obrigatório" : undefined}
-        dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">é a unidade do estoque: saldo e custo ficam nela</p>}
+        error={invalidFields.includes("unidade_medida") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
+        dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">{t("inventory.eAUnidadeDoEstoqueSaldoE", "é a unidade do estoque: saldo e custo ficam nela")}</p>}
       >
         <AutocompleteGenerico
           items={unidadesItems}
           value={findItemId(unidadesItems, formData.unidade_medida)}
           onChange={(id) => handleChange("unidade_medida", id || "")}
-          placeholder="Pesquisar unidade"
+          placeholder={t("inventory.pesquisarUnidade", "Pesquisar unidade")}
           displayField="nome"
           searchFields={["sigla", "descricao", "nome"]}
           renderItem={(u) => (
@@ -577,12 +577,12 @@ export default function FormularioProduto({
       </B1Field>
 
 
-      <B1Field label="Marca" span={3} hasValue={Boolean(formData.marca?.trim())} locked={readOnly} disabled={locked}>
+      <B1Field label={t("inventory.marca", "Marca")} span={3} hasValue={Boolean(formData.marca?.trim())} locked={readOnly} disabled={locked}>
         <AutocompleteGenerico
           items={marcasItems}
           value={findItemId(marcasItems, formData.marca)}
           onChange={(id) => handleChange("marca", id || "")}
-          placeholder="Pesquisar marca"
+          placeholder={t("inventory.pesquisarMarca", "Pesquisar marca")}
           displayField="nome"
           searchFields={["nome"]}
           className="w-full"
@@ -594,7 +594,7 @@ export default function FormularioProduto({
 
 
 
-      <B1Field label="Estoque Mínimo" span={6} hasValue={estoqueMinNum > 0} locked={readOnly} disabled={locked}>
+      <B1Field label={t("inventory.estoqueMinimo", "Estoque Mínimo")} span={6} hasValue={estoqueMinNum > 0} locked={readOnly} disabled={locked}>
         <input
           type="text"
           inputMode="decimal"
@@ -608,10 +608,10 @@ export default function FormularioProduto({
 
       {/* D-PROD-161: o cadastro não lança estoque; o saldo é do motor físico. */}
       <B1TextoDeApoio role="note" data-testid="aviso-estoque-cadastro" classeNoComputador="col-span-12 rounded px-2 py-1 text-xs text-[var(--ds-texto-2)] bg-[var(--ds-superficie-2)]">
-        {AVISO_ESTOQUE_CADASTRO}
+        {t("inventory.estoqueEAlteradoEmEntradasMovimentacoesNao", "Estoque é alterado em Entradas/Movimentações, não no Cadastro de Produtos")}
       </B1TextoDeApoio>
 
-      <B1Field label="Descrição" span={12} hasValue={Boolean(formData.descricao?.trim())} locked={readOnly} disabled={locked}>
+      <B1Field label={t("inventory.descricao", "Descrição")} span={12} hasValue={Boolean(formData.descricao?.trim())} locked={readOnly} disabled={locked}>
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
@@ -623,7 +623,7 @@ export default function FormularioProduto({
 
       {formData.tipo_uso === "Nutrição Animal" ? (
         <p role="note" className="col-span-12 rounded px-2 py-1 text-xs text-[var(--ds-texto-2)] bg-[var(--ds-superficie-2)]" data-testid="aviso-consumo-formulacao">
-          O consumo (%PV padrão, mínimo e máximo) fica na Formulação do produto, não no cadastro.
+          {t("inventory.oConsumoPvPadraoMinimoEMaximo", "O consumo (%PV padrão, mínimo e máximo) fica na Formulação do produto, não no cadastro.")}
         </p>
       ) : null}
             </div>
@@ -634,7 +634,7 @@ export default function FormularioProduto({
       {!toolbarActions ? (
         <CadastroFormActions
           onCancel={onCancel}
-          submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+          submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
           isSubmitting={isSubmitting}
         />
       ) : null}
@@ -642,7 +642,7 @@ export default function FormularioProduto({
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Produto" : "Novo Produto"}>
+    <CadastroFormShell embedded={embedded} title={isEditing ? t("inventory.editarProduto", "Editar Produto") : t("inventory.novoProduto", "Novo Produto")}>
       {formBody}
     </CadastroFormShell>
   );

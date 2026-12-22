@@ -1,8 +1,11 @@
 import React from "react";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
-import { useCelular } from "@/components/common/MobileSheet";
+import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
+import { useLayoutFixo } from "@/hooks/useLayoutFixo";
 import { NavegacaoDoRegistro, temNavegacao, useNavegacaoDoRegistro } from "./registroNavBase1";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ArrowLeftToLine = ICONE_DA_ACAO.recolherPainel.web;
@@ -29,21 +32,9 @@ function CustomTabMarker() {
 
 /** Abaixo do desktop não há abas: cada painel vira uma seção empilhada (D-PROD-164). */
 function useEmpilhado() {
-  const consulta = "(max-width: 1023px)";
-  const ler = () =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? Boolean(window.matchMedia(consulta).matches)
-      : false;
-  const [empilhado, setEmpilhado] = React.useState(ler);
-  React.useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const mq = window.matchMedia(consulta);
-    const aplicar = () => setEmpilhado(Boolean(mq.matches));
-    aplicar();
-    mq.addEventListener?.("change", aplicar);
-    return () => mq.removeEventListener?.("change", aplicar);
-  }, []);
-  return empilhado;
+  const empilhado = useMediaQuery(CONSULTAS_DE_TELA.ateOTablet);
+  // D-PROD-656: no aparelho de toque, girar não troca abas por seções no meio do registro (remontaria os campos).
+  return useLayoutFixo(empilhado, { soNoToque: true });
 }
 
 function usePrefersReducedMotion() {
@@ -246,7 +237,7 @@ export default function Base1PanelTabs({
       >
         {!sidebar && isCustom ? <CustomTabMarker /> : null}
         <span>{tab.label}</span>
-        {pendentes[tab.id] ? <span className="b1-aba-dot" title="Campos pendentes" aria-hidden="true" /> : null}
+        {pendentes[tab.id] ? <span className="b1-aba-dot" title={t("common.camposPendentes", "Campos pendentes")} aria-hidden="true" /> : null}
       </button>
     );
   };
@@ -350,7 +341,7 @@ export default function Base1PanelTabs({
         className,
       )}
     >
-      <aside className="b1-panel-sidebar" aria-label="Guias do formulário">
+      <aside className="b1-panel-sidebar" aria-label={t("common.guiasDoFormulario", "Guias do formulário")}>
         <div className="b1-panel-sidebar__topo">
           {!sidebarRecolhida ? (
             <label className="b1-panel-sidebar__busca">
@@ -359,8 +350,8 @@ export default function Base1PanelTabs({
                 type="search"
                 value={buscaGuia}
                 onChange={(e) => setBuscaGuia(e.target.value)}
-                placeholder="Buscar guia"
-                aria-label="Buscar guia"
+                placeholder={t("common.buscarGuia", "Buscar guia")}
+                aria-label={t("common.buscarGuia", "Buscar guia")}
               />
             </label>
           ) : null}
@@ -368,15 +359,15 @@ export default function Base1PanelTabs({
             type="button"
             className="b1-panel-sidebar__toggle"
             onClick={() => setSidebarRecolhida((v) => !v)}
-            title={sidebarRecolhida ? "Expandir guias" : "Recolher guias"}
-            aria-label={sidebarRecolhida ? "Expandir guias" : "Recolher guias"}
+            title={sidebarRecolhida ? t("common.expandirGuias", "Expandir guias") : t("common.recolherGuias", "Recolher guias")}
+            aria-label={sidebarRecolhida ? t("common.expandirGuias", "Expandir guias") : t("common.recolherGuias", "Recolher guias")}
           >
             {sidebarRecolhida ? <ArrowRightFromLine className="w-4 h-4" /> : <ArrowLeftToLine className="w-4 h-4" />}
           </button>
         </div>
         {!sidebarRecolhida ? (
           <div className="b1-panel-list" role="tablist" aria-orientation="vertical">
-            {tabButtons.length ? tabButtons : <span className="b1-panel-list__vazio">Nenhuma guia</span>}
+            {tabButtons.length ? tabButtons : <span className="b1-panel-list__vazio">{t("common.nenhumaGuia", "Nenhuma guia")}</span>}
           </div>
         ) : null}
       </aside>

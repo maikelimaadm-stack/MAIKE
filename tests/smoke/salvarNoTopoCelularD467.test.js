@@ -9,9 +9,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { semTraducao } from "./helpers/semTraducao";
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 const layout = ler("src/Layout.jsx");
 
 /** Trecho do cabeçalho de edição do celular (do ✕ até o fim do ✓). */

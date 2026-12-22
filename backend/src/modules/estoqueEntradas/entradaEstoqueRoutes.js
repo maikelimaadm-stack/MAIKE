@@ -25,6 +25,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { opcoesCentros, opcoesParceiros } from '../financeiro/operacaoFinanceiraOpcoesService.js';
+import { FINANCEIRO_LIGADO_AO_ESTOQUE, recusarCoercaoFinanceira } from '../financeiro/operacaoFinanceiraRoutes.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { criar, detalhar, editar, excluir, listar, opcoesLocais, opcoesProdutos, reavaliarDespesas } from './entradaEstoqueService.js';
 import { CRITERIOS_RATEIO, MAX_DESPESAS, MAX_ITENS, NATUREZAS, PADRAO_CUSTO, PADRAO_DECIMAL, PADRAO_OPERATION_ID, TIPOS_DESPESA, recusarCoercaoEntrada } from './entradaEstoqueRegras.js';
@@ -37,6 +38,17 @@ const DECIMAL = { type: 'string', pattern: PADRAO_DECIMAL.source };
 /** D-PROD-552: o custo unitário com até 8 casas. */
 const CUSTO = { type: 'string', pattern: PADRAO_CUSTO.source };
 const OPERATION_ID = { type: 'string', pattern: PADRAO_OPERATION_ID.source };
+/**
+ * D-PROD-672 — desconto ou acréscimo (da linha ou geral): em valor (`valor`, até 4 casas) ou em percentual (`percentual`,
+ * 0 a 100, até 6 casas); nulo = nenhum. O formato fino (casas, teto do percentual) é conferido pelo serviço (400).
+ */
+const AJUSTE = {
+  anyOf: [
+    { type: 'null' },
+    { type: 'object', required: ['tipo', 'valor'], additionalProperties: false, properties: { tipo: { type: 'string', const: 'VALOR' }, valor: { type: 'string', maxLength: 24 } } },
+    { type: 'object', required: ['tipo', 'percentual'], additionalProperties: false, properties: { tipo: { type: 'string', const: 'PERCENTUAL' }, percentual: { type: 'string', maxLength: 24 } } },
+  ],
+};
 const PARAMS = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } };
 const EMPRESA = { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } };
 
@@ -53,6 +65,7 @@ const LISTAR = {
       produto_id: ID,
       data_de: DIA,
       data_ate: DIA,
+      sem_lancamento: { type: 'boolean' }, // D-PROD-677: só o que pode ser ligado a um lançamento da Central
       q: { type: 'string', maxLength: 64 },
       limit: { type: 'integer', minimum: 1, maximum: LIMITE_MAXIMO, default: LIMITE_PADRAO },
       cursor: { type: 'string', minLength: 1, maxLength: 512 },
@@ -67,6 +80,7 @@ const ITEM = {
   properties: {
     produto_id: ID, local_estoque_id: ID, unidade: { type: 'string', minLength: 1, maxLength: 8 }, quantidade: DECIMAL, custo_unitario: CUSTO, custo_zero: { type: 'boolean' },
     lote_fabricante: TEXTO_NULO(64), data_validade: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+    desconto: AJUSTE, acrescimo: AJUSTE, // D-PROD-672
   },
 };
 /** D-PROD-576: uma despesa da entrada (rateada entre as linhas por valor ou por quantidade). */
@@ -91,6 +105,8 @@ const CRIAR = {
       centro_custo_id: { anyOf: [ID, { type: 'null' }] }, centro_resultado_id: { anyOf: [ID, { type: 'null' }] }, observacao: TEXTO_NULO(500),
       itens: { type: 'array', minItems: 1, maxItems: MAX_ITENS, items: ITEM },
       despesas: DESPESAS,
+      desconto_geral: AJUSTE, acrescimo_geral: AJUSTE, // D-PROD-672
+      financeiro: FINANCEIRO_LIGADO_AO_ESTOQUE, // D-PROD-673: "Gerar conta a pagar" (o lançamento nasce ligado)
     },
   },
 };
@@ -175,6 +191,7 @@ export const registrarEntradaEstoqueRoutes = async (app) => {
   const autenticado = { onRequest: [app.autenticar] };
   app.addHook('preValidation', async (request) => {
     recusarCoercaoEntrada(request.body);
+    recusarCoercaoFinanceira(/** @type {any} */ (request.body)?.financeiro?.documento); // D-PROD-673
   });
 
   app.get('/estoque/entradas', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) => listar(ctx(request), consulta(request)));

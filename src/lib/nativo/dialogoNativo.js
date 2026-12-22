@@ -8,20 +8,14 @@
  *
  * No nativo, se o plugin falhar, resolve como cancelado (false/null): nunca cai na caixa do navegador.
  */
-import { Capacitor } from "@capacitor/core";
+import { ehAppNativo } from "./plataforma.js";
 import { Dialog } from "@capacitor/dialog";
 import { ehIos } from "./escolhaNativaIos.js";
+import { t } from "@/lib/i18n";
 
 export const TITULO_PADRAO = "MAK Gestão";
 
-/** @returns {boolean} */
-export function ehAppNativo() {
-  try {
-    return Capacitor.isNativePlatform() === true;
-  } catch {
-    return false;
-  }
-}
+export { ehAppNativo };
 
 /**
  * @param {{ titulo?: string, mensagem: string, textoConfirmar?: string, textoCancelar?: string }} p
@@ -34,7 +28,7 @@ export async function confirmarNativo({ titulo, mensagem, textoConfirmar, textoC
         title: titulo || TITULO_PADRAO,
         message: String(mensagem ?? ""),
         okButtonTitle: textoConfirmar || "OK",
-        cancelButtonTitle: textoCancelar || "Cancelar",
+        cancelButtonTitle: textoCancelar || t("common.cancelar", "Cancelar"),
       });
       return r?.value === true;
     } catch {
@@ -72,7 +66,7 @@ export async function perguntarNativo({ titulo, mensagem, valorInicial } = /** @
         title: titulo || TITULO_PADRAO,
         message: String(mensagem ?? ""),
         okButtonTitle: "OK",
-        cancelButtonTitle: "Cancelar",
+        cancelButtonTitle: t("common.cancelar", "Cancelar"),
         inputText: valorInicial ?? "",
       });
       return r?.cancelled ? null : (r?.value ?? "");
@@ -111,10 +105,10 @@ export function confirmarNoIphone(pedido) {
 /** @param {{ titulo?: string, descricao: string, textoConfirmar?: string, textoCancelar?: string, perigo?: boolean, soInformar?: boolean }} pedido */
 async function caixaDoIphone(pedido) {
   // Os mesmos textos padrão da janela da página (`MaikeAvisosHost`).
-  const titulo = pedido.titulo || (pedido.perigo ? "Confirme a exclusão" : "Confirmação");
+  const titulo = pedido.titulo || (pedido.perigo ? t("common.confirmeAExclusao", "Confirme a exclusão") : t("common.confirmacao", "Confirmação"));
   const mensagem = String(pedido.descricao ?? "");
-  const textoConfirmar = pedido.textoConfirmar || (pedido.perigo ? "Excluir" : "Confirmar");
-  const textoCancelar = pedido.textoCancelar || "Cancelar";
+  const textoConfirmar = pedido.textoConfirmar || (pedido.perigo ? t("common.excluir", "Excluir") : t("common.confirmar", "Confirmar"));
+  const textoCancelar = pedido.textoCancelar || t("common.cancelar", "Cancelar");
   const soInformar = pedido.soInformar === true;
   try {
     // Carregado só no iPhone: a ponte do plugin do app (fora dele, nada é registrado).

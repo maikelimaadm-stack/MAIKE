@@ -81,6 +81,7 @@ import {
   propagarSetorDaAreaParaTarefas,
   buscarCulturaDoTenant,
 } from './areaPastagemRepository.js';
+import { deOutraFazenda, exigirEmpresaDoCadastro, invalido } from '../gestao/gestaoComum.js';
 
 /** Nome da sequência. Literal, para não depender de nome de model do Prisma. */
 export const ENTIDADE_SEQUENCIA = 'AreaPastagem';
@@ -88,10 +89,8 @@ export const ENTIDADE_SEQUENCIA = 'AreaPastagem';
 /**
  * Escopo da numeração de `numero_area`.
  *
- * `tenant`, pelo mesmo motivo de `Setor`: numerar por empresa exigiria ancorar
- * a sequência num `empresa_id` que o backend não consegue validar enquanto
- * `Empresa` não for nativa (P6). Sequência ancorada em string arbitrária é
- * sequência criada sob demanda por quem chamar a API.
+ * `tenant`, pelo mesmo motivo de `Setor`: os números já dados são únicos no
+ * tenant. A fazenda do corpo é conferida à parte (D-PROD-702).
  */
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
 
@@ -283,15 +282,21 @@ const camposDe = (entrada) => {
  * Lê o setor do tenant ou falha com 404.
  *
  * A leitura acontece dentro da transação de quem chama — e é dela que sai o
- * `setor_nome` gravado.
+ * `setor_nome` gravado. D-PROD-702: setor de outra fazenda do mesmo cliente → 400 `setor_de_outra_fazenda`; o setor
+ * que a área já tem (`setorAtualId`) segue aceito, porque o app reenvia o cadastro inteiro na edição.
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string} setorId
+ * @param {unknown} empresaId a fazenda da área
+ * @param {string | null} [setorAtualId]
  */
-const exigirSetorDoTenant = async (tx, clienteId, setorId) => {
+const exigirSetorDoTenant = async (tx, clienteId, setorId, empresaId, setorAtualId = null) => {
   const setor = await buscarSetor(clienteId, setorId, tx);
   if (!setor) throw setorNotFound('setor vinculado não encontrado');
+  if (setor.id !== setorAtualId && deOutraFazenda(setor.empresa_id, empresaId, clienteId)) {
+    throw invalido('o setor é de outra fazenda', { field: 'setor_id', reason: 'setor_de_outra_fazenda' });
+  }
   return setor;
 };
 
@@ -378,12 +383,13 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
   return prisma.$transaction(async (tx) => {
     const campos = camposDe(entrada);
     exigirAlturasCoerentes(campos.altura_entrada_cm, campos.altura_saida_cm);
-    const setor = await exigirSetorDoTenant(tx, auth.clienteId, String(campos.setor_id ?? ''));
+    const empresaId = await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
+    const setor = await exigirSetorDoTenant(tx, auth.clienteId, String(campos.setor_id ?? ''), empresaId);
     await aplicarCultura(
       tx,
       auth.clienteId,
       campos,
-      { empresa_id: String(campos.empresa_id ?? ''), tipo_cultura: String(campos.tipo_cultura ?? 'Pastagem'), cultura_id: null },
+      { empresa_id: empresaId, tipo_cultura: String(campos.tipo_cultura ?? 'Pastagem'), cultura_id: null },
       null
     );
 
@@ -503,7 +509,7 @@ export const atualizarNaTransacao = async (contexto, tx, id, entrada) => {
   );
 
   if (Object.prototype.hasOwnProperty.call(campos, 'setor_id')) {
-    const setor = await exigirSetorDoTenant(tx, auth.clienteId, String(campos.setor_id ?? ''));
+    const setor = await exigirSetorDoTenant(tx, auth.clienteId, String(campos.setor_id ?? ''), anterior.empresa_id, anterior.setor_id);
     campos.setor_nome = setor.nome;
   }
 

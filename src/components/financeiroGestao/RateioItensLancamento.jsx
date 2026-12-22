@@ -1,6 +1,7 @@
 import React from "react";
 import { comparar, formatarMoeda, formatarNumero, somar } from "@/lib/dinheiroDecimal";
 import { escopoDoRateio } from "@/lib/rateioPorItem";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * Custo de aquisição líquido (D-PROD-155, rodada 4): por item, Subtotal,
@@ -24,6 +25,12 @@ const somaOuNada = (valores, casas) => {
   } catch {
     return null;
   }
+};
+
+/** @param {unknown} v */
+const temValorPositivo = (v) => {
+  const x = lido(v);
+  return x !== null && comparar(x, "0") > 0;
 };
 
 /** O item veio com o rateio do cabeçalho (servidor da rodada 4)? @param {any} item */
@@ -67,29 +74,35 @@ export function ValoresRateadosDoItem({ item, c, prefixo }) {
   const comRateio = temRateioDoItem(item);
   return (
     <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3" data-testid={`${prefixo}-grade`}>
-      <Celula rotulo="Subtotal" testId={`${prefixo}-subtotal`}>
+      <Celula rotulo={t("finance.subtotal", "Subtotal")} testId={`${prefixo}-subtotal`}>
         {dinheiro(item?.valor_total)}
       </Celula>
       {comRateio ? (
         <>
-          <Celula rotulo="Desconto rateado" testId={`${prefixo}-desconto`}>
+          <Celula rotulo={t("finance.descontoRateado", "Desconto rateado")} testId={`${prefixo}-desconto`}>
             {dinheiro(item.valor_desconto_rateado)}
           </Celula>
-          <Celula rotulo="Acréscimo rateado" testId={`${prefixo}-acrescimo`}>
+          <Celula rotulo={t("finance.acrescimoRateado", "Acréscimo rateado")} testId={`${prefixo}-acrescimo`}>
             {dinheiro(item.valor_acrescimo_rateado)}
           </Celula>
-          <Celula rotulo="Líquido" testId={`${prefixo}-liquido`} destaque>
+          <Celula rotulo={t("finance.liquido", "Líquido")} testId={`${prefixo}-liquido`} destaque>
             {dinheiro(item.valor_liquido)}
           </Celula>
         </>
       ) : null}
+      {/* D-PROD-721: as despesas da compra só aparecem quando há (as deste lançamento já estão no acréscimo). */}
+      {temValorPositivo(item?.valor_despesas_externas) ? (
+        <Celula rotulo={t("finance.despesasAParte", "Despesas à parte")} testId={`${prefixo}-despesas-externas`}>
+          {dinheiro(item.valor_despesas_externas)}
+        </Celula>
+      ) : null}
       {custo !== null ? (
-        <Celula rotulo={`Custo/${porUnidade} (líquido)`} testId={`${prefixo}-custo-kg`}>
+        <Celula rotulo={(temValorPositivo(item?.valor_despesas_externas) ? t("finance.custoComDespesas", "Custo/{{porUnidade}} (com despesas)", { porUnidade }) : t("finance.custoLiquido", "Custo/{{porUnidade}} (líquido)", { porUnidade }))} testId={`${prefixo}-custo-kg`}>
           {formatarMoeda(custo, { ...c, casasMax: 8 })}/{porUnidade}
         </Celula>
       ) : null}
       {residuo !== null ? (
-        <Celula rotulo="Diferença de arredondamento do custo" testId={`${prefixo}-residuo`}>
+        <Celula rotulo={t("finance.diferencaDeArredondamentoDoCusto", "Diferença de arredondamento do custo")} testId={`${prefixo}-residuo`}>
           {formatarMoeda(residuo, { ...c, casasMax: 8 })}
         </Celula>
       ) : null}
@@ -110,25 +123,25 @@ export function TotaisRateioItens({ itens, valorTotal, c, testId }) {
   const dinheiro = (/** @type {string|null} */ v) => (v === null ? "—" : formatarMoeda(v, c));
   return (
     <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2" data-testid={testId}>
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Totais dos itens</p>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{t("finance.totaisDosItens", "Totais dos itens")}</p>
       <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
-        <Celula rotulo="Subtotal" testId={`${testId}-subtotal`}>
+        <Celula rotulo={t("finance.subtotal", "Subtotal")} testId={`${testId}-subtotal`}>
           {dinheiro(soma("valor_total"))}
         </Celula>
-        <Celula rotulo="Desconto rateado" testId={`${testId}-desconto`}>
+        <Celula rotulo={t("finance.descontoRateado", "Desconto rateado")} testId={`${testId}-desconto`}>
           {dinheiro(soma("valor_desconto_rateado"))}
         </Celula>
-        <Celula rotulo="Acréscimo rateado" testId={`${testId}-acrescimo`}>
+        <Celula rotulo={t("finance.acrescimoRateado", "Acréscimo rateado")} testId={`${testId}-acrescimo`}>
           {dinheiro(soma("valor_acrescimo_rateado"))}
         </Celula>
-        <Celula rotulo="Líquido" testId={`${testId}-liquido`} destaque>
+        <Celula rotulo={t("finance.liquido", "Líquido")} testId={`${testId}-liquido`} destaque>
           {dinheiro(liquido)}
         </Celula>
       </div>
       <p className={`mt-1 break-words text-[12px] ${confere ? "text-[var(--ds-acento-texto)]" : "font-semibold text-[var(--ds-erro)]"}`} role={confere ? undefined : "alert"}>
         {confere
-          ? `Σ líquido confere com o total do documento (${formatarMoeda(/** @type {string} */ (total), c)}).`
-          : `Σ líquido NÃO confere com o total do documento (${total === null ? "—" : formatarMoeda(total, c)}). Recarregue antes de confirmar.`}
+          ? t("finance.liquidoConfereComOTotalDoDocumento", "Σ líquido confere com o total do documento ({{total}}).", { total: formatarMoeda(/** @type {string} */ (total), c) })
+          : t("finance.liquidoNaoConfereComOTotalDo", "Σ líquido NÃO confere com o total do documento ({{valor}}). Recarregue antes de confirmar.", { valor: total === null ? "—" : formatarMoeda(total, c) })}
       </p>
     </div>
   );
@@ -145,13 +158,11 @@ export function NotaResiduoCusto({ testId, comLitros = false }) {
     <p className="min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]" data-testid={testId}>
       {comLitros ? (
         <>
-          Diferença de arredondamento do custo = líquido − quantidade × custo unitário. O custo unitário do estoque tem 8 casas: essa diferença fica fora
-          do custo do lote e o título continua com o valor total.
+          {t("finance.diferencaDeArredondamentoDoCustoLiquidoQuantidade", "Diferença de arredondamento do custo = líquido − quantidade × custo unitário. O custo unitário do estoque tem 8 casas: essa diferença fica fora do custo do lote e o título continua com o valor total.")}
         </>
       ) : (
         <>
-          Diferença de arredondamento do custo = líquido − kg × custo/kg. O custo por kg do estoque tem 8 casas: essa diferença fica fora do custo
-          do lote e o título continua com o valor total.
+          {t("finance.diferencaDeArredondamentoDoCustoLiquidoKg", "Diferença de arredondamento do custo = líquido − kg × custo/kg. O custo por kg do estoque tem 8 casas: essa diferença fica fora do custo do lote e o título continua com o valor total.")}
         </>
       )}
     </p>
@@ -206,16 +217,16 @@ function LinhaClassificacao({ l, nomes, c, rotuloPct, testId }) {
   const pct = percentualCurto(l?.percentual, c.locale);
   return (
     <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 sm:grid-cols-4" data-testid={testId}>
-      <Celula rotulo="Natureza" testId={`${testId}-natureza`} destaque>
+      <Celula rotulo={t("finance.natureza2", "Natureza")} testId={`${testId}-natureza`} destaque>
         <span className="uppercase">{r.natureza}</span>
       </Celula>
-      <Celula rotulo="Centro de custo">
+      <Celula rotulo={t("finance.centroDeCusto", "Centro de custo")}>
         <span className="uppercase">{r.centroCusto}</span>
       </Celula>
-      <Celula rotulo="Centro de resultado">
+      <Celula rotulo={t("finance.centroDeResultado", "Centro de resultado")}>
         <span className="uppercase">{r.centroResultado}</span>
       </Celula>
-      <Celula rotulo={`Valor (${rotuloPct})`} testId={`${testId}-valor`}>
+      <Celula rotulo={t("finance.valor2", "Valor ({{rotuloPct}})", { rotuloPct })} testId={`${testId}-valor`}>
         {formatarMoeda(lido(l?.valor) ?? "", c)}
         {pct ? ` · ${pct}` : ""}
       </Celula>
@@ -232,11 +243,11 @@ export function ClassificacaoDoItem({ linhas, nomes = undefined, c, testId }) {
   const ordenadas = [...(Array.isArray(linhas) ? linhas : [])].sort((a, b) => (a?.ordem ?? 0) - (b?.ordem ?? 0));
   return (
     <div className="min-w-0 space-y-1" data-testid={testId}>
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ds-texto-3)]">Classificação do item (% do líquido)</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ds-texto-3)]">{t("finance.classificacaoDoItemDoLiquido", "Classificação do item (% do líquido)")}</p>
       {ordenadas.length ? (
-        ordenadas.map((l, k) => <LinhaClassificacao key={l?.ordem ?? k} l={l} nomes={nomes} c={c} rotuloPct="% do item" testId={`${testId}-linha-${l?.ordem ?? k + 1}`} />)
+        ordenadas.map((l, k) => <LinhaClassificacao key={l?.ordem ?? k} l={l} nomes={nomes} c={c} rotuloPct={t("finance.porCentoDoItem", "% do item")} testId={`${testId}-linha-${l?.ordem ?? k + 1}`} />)
       ) : (
-        <p className="text-[12px] text-[var(--ds-texto-2)]">Sem classificação.</p>
+        <p className="text-[12px] text-[var(--ds-texto-2)]">{t("finance.semClassificacao", "Sem classificação.")}</p>
       )}
     </div>
   );
@@ -254,14 +265,14 @@ export function ResumoConsolidado({ linhas, valorTotal, nomes = undefined, c, te
   const confere = soma !== null && total !== null && comparar(soma, total) === 0;
   return (
     <div className="min-w-0 space-y-1 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2" data-testid={testId}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Resumo consolidado por natureza e centros</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{t("finance.resumoConsolidadoPorNaturezaECentros", "Resumo consolidado por natureza e centros")}</p>
       {lista.map((l, k) => (
-        <LinhaClassificacao key={k} l={l} nomes={nomes} c={c} rotuloPct="% do total" testId={`${testId}-linha-${k + 1}`} />
+        <LinhaClassificacao key={k} l={l} nomes={nomes} c={c} rotuloPct={t("finance.porCentoDoTotal", "% do total")} testId={`${testId}-linha-${k + 1}`} />
       ))}
       <p className={`break-words text-[12px] ${confere ? "text-[var(--ds-acento-texto)]" : "font-semibold text-[var(--ds-erro)]"}`} role={confere ? undefined : "alert"} data-testid={`${testId}-conferencia`}>
         {confere
-          ? `Σ consolidado confere com o total do documento (${formatarMoeda(/** @type {string} */ (total), c)}): cada valor aparece uma vez só.`
-          : `Σ consolidado NÃO confere com o total do documento (${total === null ? "—" : formatarMoeda(total, c)}). Recarregue antes de confirmar.`}
+          ? t("finance.consolidadoConfereComOTotalDoDocumento", "Σ consolidado confere com o total do documento ({{total}}): cada valor aparece uma vez só.", { total: formatarMoeda(/** @type {string} */ (total), c) })
+          : t("finance.consolidadoNaoConfereComOTotalDo", "Σ consolidado NÃO confere com o total do documento ({{valor}}). Recarregue antes de confirmar.", { valor: total === null ? "—" : formatarMoeda(total, c) })}
       </p>
     </div>
   );
@@ -279,12 +290,12 @@ export default function RateioItensLancamento({ itens, nomes, valorTotal, c, tes
   const comResiduo = ordenados.some((i) => lido(i?.residuo_custo) !== null);
   const porItem = escopoDoRateio(escopo) === "POR_ITEM";
   return (
-    <section className="min-w-0 space-y-2" data-testid={testId} aria-label={porItem ? "Valor líquido e classificação por item" : "Rateio do desconto e do acréscimo por item"}>
-      <p className="text-[12px] font-semibold text-[var(--ds-texto)]">{porItem ? "Líquido e classificação por item" : "Desconto e acréscimo por item"}</p>
+    <section className="min-w-0 space-y-2" data-testid={testId} aria-label={porItem ? t("finance.valorLiquidoEClassificacaoPorItem", "Valor líquido e classificação por item") : t("finance.rateioDoDescontoEDoAcrescimoPor", "Rateio do desconto e do acréscimo por item")}>
+      <p className="text-[12px] font-semibold text-[var(--ds-texto)]">{porItem ? t("finance.liquidoEClassificacaoPorItem", "Líquido e classificação por item") : t("finance.descontoEAcrescimoPorItem", "Desconto e acréscimo por item")}</p>
       {ordenados.map((item) => (
         <div key={item.ordem} className="min-w-0 space-y-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2" data-testid={`${testId}-item-${item.ordem}`}>
           <p className="mb-1 break-words text-[12px] font-semibold uppercase text-[var(--ds-texto)]">
-            Item {item.ordem}
+            {tn("finance.item", "Item {{ordem}}", { ordem: item.ordem })}
             {nomes.get(item.ordem) ? ` · ${nomes.get(item.ordem)}` : ""}
           </p>
           <ValoresRateadosDoItem item={item} c={c} prefixo={`${testId}-item-${item.ordem}`} />

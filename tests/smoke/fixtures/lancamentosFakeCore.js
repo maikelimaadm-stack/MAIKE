@@ -92,6 +92,11 @@ export const criarEstadoLancamentos = (opts = {}) => ({
   idem: new Map(),
   /** @type {Record<string, any>} falhas injetáveis por rota: { confirmar: 'rede'|{status,body}, ... } */
   falhas: {},
+  /** D-PROD-673: entradas e saídas do Estoque que podem ser ligadas (o formato da lista do servidor). */
+  entradasDoEstoque: /** @type {any[]} */ (opts.entradasDoEstoque ?? []),
+  saidasDoEstoque: /** @type {any[]} */ (opts.saidasDoEstoque ?? []),
+  /** Avisos que o confirmar e o ligar devolvem (documento parecido, quantidade diferente). */
+  avisosDoVinculo: /** @type {any[]|null} */ (null),
   /** Bloqueios da próxima prévia. */
   bloqueiosPrevia: /** @type {any[]} */ ([]),
   /** Como o servidor quando o PLANEJAMENTO recusa (`plano: null` + bloqueios). */
@@ -120,6 +125,40 @@ export const criarEstadoLancamentos = (opts = {}) => ({
   /** Promessa que segura a resposta do GET de detalhe (troca de empresa no meio do Duplicar). */
   segurarDetalhe: /** @type {Promise<void>|null} */ (null),
 });
+
+/**
+ * D-PROD-670 — a trava dos ajustes na edição, como o servidor (`travaAjustesEdicao.js`): PUT e retificação são
+ * substituição completa; o corpo SEM a chave de um campo que o documento gravado tem com valor (percentual do
+ * documento, despesas, desconto/acréscimo da linha, por ordem) → 422 `OPERACAO_VALORES_INVALIDOS` reason
+ * `ajustes_ausentes_na_edicao`. A chave explícita (null ou [] para tirar) passa; documento sem esses campos: nada muda.
+ * Linha gravada sem correspondente no corpo: recusa, salvo se alguma linha do corpo traz a mesma chave.
+ * @param {any} doc  documento gravado @param {Record<string, any>} corpo  o corpo cru
+ */
+const ajusteAusenteNaEdicao = (doc, corpo) => {
+  const tem = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+  const documento = [
+    ...(doc.desconto_percentual ? ['desconto_percentual'] : []),
+    ...(doc.acrescimo_percentual ? ['acrescimo_percentual'] : []),
+    ...((doc.despesas ?? []).length ? ['despesas'] : []),
+  ];
+  for (const field of documento) if (!tem(corpo, field)) return { field };
+  const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
+  for (const [indice, i] of [...(doc.itens ?? [])].sort((a, b) => a.ordem - b.ordem).entries()) {
+    for (const field of ['desconto', 'acrescimo']) {
+      if (!i[field]) continue;
+      if (indice < itens.length ? !tem(itens[indice], field) : !itens.some((x) => tem(x, field))) return { field, indice };
+    }
+  }
+  return null;
+};
+/** D-PROD-670: a resposta da trava (null quando nada falta). @param {any} doc @param {Record<string, any>} corpo */
+const recusaDosAjustes = (doc, corpo) => {
+  const falta = ajusteAusenteNaEdicao(doc, corpo);
+  if (!falta) return null;
+  const reason = 'ajustes_ausentes_na_edicao';
+  const linha = falta.indice === undefined ? {} : { colecao: 'itens', indice: falta.indice };
+  return erro(422, 'OPERACAO_VALORES_INVALIDOS', { field: falta.field, reason, details: { field: falta.field, reason, ...linha } });
+};
 
 /** Recusa do servidor dentro de `montarDoc` (vira a resposta do POST/PUT). */
 class RecusaDoServidor extends Error {
@@ -264,27 +303,45 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
   const itens = (corpo.itens ?? []).map((i, k) => {
     const prod = [...PRODUTOS, ...estado.produtosExtras].find((p) => p.id === i.produto_id);
     const local = LOCAIS.find((l) => l.id === i.local_estoque_id);
-    const fator = i.unidade === 'SACO' ? pesoGravado.get(i.produto_id) ?? prod?.peso_por_saco_kg ?? '1' : i.unidade === 'KG' ? '1' : null;
+    // D-PROD-672: item em L (produto em litros) tem fator 1, como o servidor (a unidade de estoque entra no rateio das despesas).
+    const fator = i.unidade === 'SACO' ? pesoGravado.get(i.produto_id) ?? prod?.peso_por_saco_kg ?? '1' : i.unidade === 'KG' || i.unidade === 'L' ? '1' : null;
     return {
       id: `${base.id ?? 'novo'}-i${k + 1}`, ordem: k + 1, tipo_item: i.tipo_item, produto_id: i.produto_id ?? null, produto_nome: prod?.nome ?? null,
       descricao: i.descricao ?? null, local_estoque_id: i.local_estoque_id ?? null, local_estoque_nome: local?.nome ?? null, unidade: i.unidade,
       quantidade: naEscala(i.quantidade, 4), fator_kg: fator ? naEscala(fator, 4) : null,
       quantidade_estoque: i.tipo_item === 'MERCADORIA' && fator ? multiplicarArredondar(i.quantidade, fator, 4) : null,
       valor_unitario: naEscala(i.valor_unitario, 6), valor_total: multiplicarArredondar(i.quantidade, i.valor_unitario, casas),
+      // D-PROD-672: ajustes da linha como o corpo os mandou; a unidade de estoque para o rateio por quantidade.
+      desconto: i.desconto ?? null, acrescimo: i.acrescimo ?? null, unidade_estoque: i.tipo_item === 'MERCADORIA' ? (i.unidade === 'L' ? 'L' : 'kg') : null,
+      // D-PROD-673: lote e validade da linha da compra.
+      ...(i.lote_fabricante ? { lote_fabricante: i.lote_fabricante } : {}), ...(i.data_validade ? { data_validade: i.data_validade } : {}),
       movimentacao_estoque_id: null, estoque_lote_nota_id: null, movimentacao_estorno_id: null, consumos: [],
     };
   });
   const bruto = corpo.conteudo === 'COM_PRODUTOS' ? somar(itens.map((i) => i.valor_total), casas) : naEscala(corpo.valor_bruto, casas);
-  const desconto = naEscala(corpo.valor_desconto ?? '0', casas);
-  const acrescimo = naEscala(corpo.valor_acrescimo ?? '0', casas);
-  const total = somar([subtrair(bruto, desconto, casas), acrescimo], casas);
-  // Custo de aquisição líquido (rodada 4): a MESMA política do `planejarOperacao`.
-  const rateio = corpo.conteudo === 'COM_PRODUTOS' ? ratearCabecalho({ direcao: corpo.direcao, casas, valor_desconto: desconto, valor_acrescimo: acrescimo, itens }) : null;
+  const descontoGeralInformado = naEscala(corpo.valor_desconto ?? '0', casas);
+  const acrescimoGeralInformado = naEscala(corpo.valor_acrescimo ?? '0', casas);
+  // D-PROD-672: despesa só na compra com mercadoria (como `exigirDespesasDaCompra`).
+  const despesas = Array.isArray(corpo.despesas) ? corpo.despesas : [];
+  if (despesas.length && (corpo.direcao !== 'PAGAR' || !itens.some((i) => i.tipo_item === 'MERCADORIA'))) {
+    throw new RecusaDoServidor(erro(422, 'OPERACAO_VALORES_INVALIDOS', { field: 'despesas', reason: 'despesas_so_compra_com_mercadoria', details: { field: 'despesas', reason: 'despesas_so_compra_com_mercadoria', direcao: corpo.direcao } }));
+  }
+  // Custo de aquisição líquido (rodada 4; D-PROD-672): a MESMA política do `planejarOperacao`.
+  const rateio = corpo.conteudo === 'COM_PRODUTOS'
+    ? ratearCabecalho({
+      direcao: corpo.direcao, casas, valor_desconto: descontoGeralInformado, valor_acrescimo: acrescimoGeralInformado,
+      desconto_percentual: corpo.desconto_percentual ?? null, acrescimo_percentual: corpo.acrescimo_percentual ?? null, despesas, itens,
+    })
+    : null;
   if (rateio?.erro) {
     const { field, reason, details } = rateio.erro;
     throw new RecusaDoServidor(erro(422, 'OPERACAO_VALORES_INVALIDOS', { field, reason, details: { field, reason, ...details } }));
   }
   itens.forEach((i, k) => Object.assign(i, rateio?.itens[k] ?? {}, { rateios: [] }));
+  // COM_PRODUTOS: desconto e acréscimo do cabeçalho = soma das linhas; o total = Σ líquidos (D-PROD-672).
+  const desconto = rateio ? somar(itens.map((i) => i.valor_desconto_rateado), casas) : descontoGeralInformado;
+  const acrescimo = rateio ? somar(itens.map((i) => i.valor_acrescimo_rateado), casas) : acrescimoGeralInformado;
+  const total = somar([subtrair(bruto, desconto, casas), acrescimo], casas);
   if (escopo === 'POR_ITEM') ratearPorItem(corpo, itens, casas);
   const rateiosCorpo = escopo === 'POR_ITEM' ? [] : corpo.rateios ?? [];
   const valoresPct = corpo.rateio_modo === 'PERCENTUAL' ? ratearPercentual(total, rateiosCorpo.map((r) => r.percentual), casas).valores : [];
@@ -310,6 +367,20 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
     descricao: corpo.descricao ?? null, documento_referencia: corpo.documento_referencia ?? null, data_emissao: corpo.data_emissao,
     data_operacional: corpo.data_operacional ?? null, moeda: estado.perfil?.moeda ?? 'BRL', moeda_casas: casas,
     valor_bruto: bruto, valor_desconto: desconto, valor_acrescimo: acrescimo, valor_total: total, rateio_modo: corpo.rateio_modo, rateio_escopo: escopo,
+    // D-PROD-672: geral informado/apurado, despesas e resumo dos valores (como o detalhe do servidor).
+    desconto_tipo: corpo.desconto_percentual && comparar(corpo.desconto_percentual, '0') > 0 ? 'PERCENTUAL' : 'VALOR',
+    desconto_percentual: corpo.desconto_percentual && comparar(corpo.desconto_percentual, '0') > 0 ? naEscala(corpo.desconto_percentual, 6) : null,
+    acrescimo_tipo: corpo.acrescimo_percentual && comparar(corpo.acrescimo_percentual, '0') > 0 ? 'PERCENTUAL' : 'VALOR',
+    acrescimo_percentual: corpo.acrescimo_percentual && comparar(corpo.acrescimo_percentual, '0') > 0 ? naEscala(corpo.acrescimo_percentual, 6) : null,
+    valor_desconto_geral: rateio ? rateio.resumo.desconto_geral : descontoGeralInformado,
+    valor_acrescimo_geral: rateio ? rateio.resumo.acrescimo_geral : acrescimoGeralInformado,
+    valor_despesas_documento: rateio ? rateio.resumo.despesas_documento : naEscala('0', casas),
+    valor_despesas_externas: rateio ? rateio.resumo.despesas_externas : naEscala('0', casas),
+    despesas: despesas.map((d, k) => ({
+      ordem: k + 1, tipo: d.tipo, descricao: d.descricao ?? null, valor: naEscala(d.valor, casas), criterio: d.criterio, cobranca: d.cobranca,
+      fornecedor_id: d.fornecedor_id ?? null, fornecedor_nome: null, documento_numero: d.documento_numero ?? null,
+    })),
+    resumo_valores: rateio ? rateio.resumo : null,
     metodo_preferido: corpo.metodo_preferido ?? null, criado_por: usuario, confirmado_por: null, confirmado_em: null, cancelado_por: null,
     cancelado_em: null, motivo_cancelamento: null, created_date: base.created_date ?? TS, updated_date: TS,
     itens, rateios, titulos, historico: [...(base.historico ?? []), { acao: base.id ? 'operacao_financeira.editar' : 'operacao_financeira.criar', em: TS, usuario_login: 'dono' }],
@@ -374,6 +445,12 @@ const detalhe = (doc, extra = {}, estado = null) => {
   copia.rateio_consolidado = copia.rateio_consolidado ?? [];
   const revisao = estado ? camposDeRevisao(estado, doc) : { excluido_em: doc.excluido_em ?? null, retificado_em: doc.retificado_em ?? null };
   return { ...copia, ...revisao, ...extra };
+};
+
+/** D-PROD-671: a entrada (compra) ou a saída (venda) do Estoque, no formato do `vinculo_estoque` do detalhe. */
+const documentoDoEstoque = (estado, doc, id) => {
+  const d = (doc.direcao === 'RECEBER' ? estado.saidasDoEstoque : estado.entradasDoEstoque).find((x) => x.id === id);
+  return d ? { tipo: doc.direcao === 'RECEBER' ? 'saida' : 'entrada', id: d.id, numero: d.numero } : null;
 };
 
 const resumoLista = (d) => {
@@ -483,6 +560,10 @@ const assinaturaFisica = (doc) => JSON.stringify({
   itens: doc.itens.filter((i) => i.tipo_item === 'MERCADORIA').sort((a, b) => a.ordem - b.ordem).map((i) => [
     i.ordem, i.tipo_item, i.produto_id, i.local_estoque_id, i.unidade, naEscala(i.quantidade, 4), naEscala(i.quantidade_estoque, 4), naEscala(i.fator_kg ?? '0', 4),
     doc.direcao === 'PAGAR' ? naEscala(i.valor_liquido, 4) : null,
+    // D-PROD-672: despesas cobradas fora do documento também são custo do lote.
+    doc.direcao === 'PAGAR' ? naEscala(i.valor_despesas_externas ?? '0', 4) : null,
+    // D-PROD-678: outro lote ou outra validade na compra também é físico.
+    ...(doc.direcao === 'PAGAR' ? [i.lote_fabricante ?? null, i.data_validade ?? null] : []),
   ]),
 });
 
@@ -576,6 +657,15 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
     if (recurso === 'centros-resultado') return { status: 200, body: pagina(filtrarQ(CENTROS_RESULTADO, query), query) };
     if (recurso === 'saldos') return { status: 200, body: { itens: SALDOS[query.get('produto_id')] ?? [] } };
   }
+  // D-PROD-677: a lista de documentos do Estoque para ligar (só os que ainda não têm lançamento).
+  if ((path === '/estoque/entradas' || path === '/estoque/saidas') && method === 'GET') {
+    const q = (query.get('q') || '').toLowerCase();
+    const items = (path === '/estoque/saidas' ? estado.saidasDoEstoque : estado.entradasDoEstoque)
+      .filter((d) => query.get('sem_lancamento') !== 'true' || !d.operacao_financeira_id)
+      .filter((d) => !query.get('produto_id') || d.itens.some((i) => i.produto_id === query.get('produto_id')))
+      .filter((d) => !q || `${d.numero} ${d.documento_numero ?? ''}`.toLowerCase().includes(q));
+    return { status: 200, body: { items, next_cursor: null, has_more: false, total: items.length, limit: Number(query.get('limit') || 20) } };
+  }
   if (path === '/operacoes-financeiras' && method === 'GET') {
     const q = (query.get('q') || '').toLowerCase();
     const situacao = query.get('situacao') || 'OPERACIONAIS';
@@ -611,7 +701,7 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
     if (f?.gravarAntes) return { rede: true };
     return r;
   }
-  let m = path.match(/^\/operacoes-financeiras\/([^/]+)(?:\/(previa|confirmar|cancelar|elegibilidade|retificar|excluir))?$/);
+  let m = path.match(/^\/operacoes-financeiras\/([^/]+)(?:\/(previa|confirmar|cancelar|elegibilidade|retificar|excluir|vincular-estoque|desvincular-estoque))?$/);
   if (m) {
     const doc = estado.documentos.find((d) => d.id === m[1]);
     if (!doc) return erro(404, 'OPERACAO_FINANCEIRA_NOT_FOUND');
@@ -638,6 +728,8 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
         if (doc.status === 'RASCUNHO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
         if (doc.status !== 'CONFIRMADO' || doc.excluido_em || doc.retificado_em) return bloqueio('OPERACAO_RETIFICACAO_BLOQUEADA', [documentoHistorico(estado, doc)]);
         if (versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
+        const travaAjustes = recusaDosAjustes(doc, corpo); // D-PROD-670
+        if (travaAjustes) return travaAjustes;
         // Normalização e plano ANTES da elegibilidade (mesma ordem do servidor):
         // a declaração física vale nos DOIS modos (o normalizador exige com mercadoria).
         const novo = ouRecusa(() => montarDoc(estado, corpo, { id: doc.id, numero: doc.numero, versao: doc.versao + 1, created_date: doc.created_date, historico: doc.historico }, { pesoGravado: pesoGravadoDe(doc) }));
@@ -720,6 +812,8 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
       if (doc.status !== 'RASCUNHO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
       if (body.versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
       const { versao: _v, ...corpo } = body;
+      const travaAjustes = recusaDosAjustes(doc, corpo); // D-PROD-670
+      if (travaAjustes) return travaAjustes;
       const r = ouRecusa(() => montarDoc(estado, corpo, { id: doc.id, numero: doc.numero, versao: doc.versao + 1, created_date: doc.created_date, historico: doc.historico }));
       if (r.recusa) return r.recusa;
       Object.assign(doc, r.ok);
@@ -732,7 +826,10 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
       return { status: 204 };
     }
     if (acao === 'previa' && method === 'POST') {
-      const bloqueios = estado.bloqueiosPrevia;
+      // D-PROD-677: ligado a um documento ou só no financeiro, a prévia não tem efeito no estoque nem os bloqueios dele.
+      const semEstoque = Boolean(body?.vinculo_estoque_id) || body?.efeito_estoque === 'NENHUM';
+      if (body?.vinculo_estoque_id && body?.efeito_estoque === 'NENHUM') return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: 'so_financeiro_com_vinculo' });
+      const bloqueios = semEstoque ? [] : estado.bloqueiosPrevia;
       if (estado.planoNuloNaPrevia) return { status: 200, body: { plano: null, bloqueios } };
       const estoque = doc.itens.filter((i) => i.tipo_item === 'MERCADORIA').length;
       // Mesmo formato do `planejarOperacao` real (o front usa `resumo`; o resto é contrato).
@@ -746,26 +843,32 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
         controla_lote: i.controla_lote === true, controla_validade: i.controla_validade === true,
       });
       const entrada = (i) => ({ ...base(i), custo_kg: i.custo_kg ?? null });
+      const temGeral = ehPositivo(doc.valor_desconto_geral ?? doc.valor_desconto) || ehPositivo(doc.valor_acrescimo_geral ?? doc.valor_acrescimo);
       const saida = (i) => ({ ...base(i), disponivel: null, custo_total: null, fatias: [] });
       const comRateio = doc.conteudo === 'COM_PRODUTOS' && doc.itens.length > 0;
       const residuos = doc.itens.map((i) => i.residuo_custo).filter((r) => r != null);
       const plano = {
         moeda: doc.moeda, moeda_casas: doc.moeda_casas, valor_bruto: doc.valor_bruto, valor_desconto: doc.valor_desconto, valor_acrescimo: doc.valor_acrescimo, valor_total: doc.valor_total,
         rateio_escopo: doc.rateio_escopo ?? 'GERAL',
-        itens: doc.itens.map(({ ordem, tipo_item, produto_id, local_estoque_id, unidade, quantidade, valor_unitario, valor_total, fator_kg, quantidade_estoque, valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, custo_kg, residuo_custo, rateios: linhas }) => ({
+        resumo_valores: doc.resumo_valores ?? null,
+        itens: doc.itens.map(({ ordem, tipo_item, produto_id, local_estoque_id, unidade, quantidade, valor_unitario, valor_total, fator_kg, quantidade_estoque, valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, custo_kg, residuo_custo, rateios: linhas, ...novos }) => ({
           ordem, tipo_item, produto_id, local_estoque_id, unidade, quantidade, valor_unitario, valor_total, fator_kg, quantidade_estoque,
           valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, custo_kg: custo_kg ?? null, residuo_custo: residuo_custo ?? null,
+          // D-PROD-672: ajustes da linha, despesas rateadas e custo total.
+          desconto: novos.desconto ?? null, acrescimo: novos.acrescimo ?? null, valor_desconto_item: novos.valor_desconto_item ?? null,
+          valor_acrescimo_item: novos.valor_acrescimo_item ?? null, valor_despesas_documento: novos.valor_despesas_documento ?? null,
+          valor_despesas_externas: novos.valor_despesas_externas ?? null, custo_total: novos.custo_total ?? null,
           rateios: (linhas ?? []).map((l) => ({ ...l })),
         })),
         rateios: doc.rateios.map(({ ordem, natureza_id, centro_custo_id, centro_resultado_id, valor, percentual }) => ({ ordem, natureza_id, centro_custo_id, centro_resultado_id, valor, percentual })),
         rateio_consolidado: (doc.rateio_consolidado ?? []).map((l) => ({ ...l })),
         parcelas: doc.titulos.map((t) => ({ numero_parcela: t.numero_parcela, total_parcelas: t.total_parcelas, vencimento: t.vencimento, valor: t.valor })),
-        efeitos_estoque: { entradas: doc.direcao === 'PAGAR' ? mercadorias.map(entrada) : [], saidas: doc.direcao === 'RECEBER' ? mercadorias.map(saida) : [] },
-        resumo: { parcelas_n: doc.titulos.length, itens_estoque_n: estoque, valor_titulos: doc.valor_total, moeda: doc.moeda },
+        efeitos_estoque: semEstoque ? { entradas: [], saidas: [] } : { entradas: doc.direcao === 'PAGAR' ? mercadorias.map(entrada) : [], saidas: doc.direcao === 'RECEBER' ? mercadorias.map(saida) : [] },
+        resumo: { parcelas_n: doc.titulos.length, itens_estoque_n: semEstoque ? 0 : estoque, valor_titulos: doc.valor_total, moeda: doc.moeda },
         // Como `planejarOperacao` real (rodada 4), só informativos: rateio do cabeçalho
         // num COM_PRODUTOS com desconto ou acréscimo; resíduo de custo ≠ 0 em alguma linha.
         avisos: [
-          ...(comRateio && (ehPositivo(doc.valor_desconto) || ehPositivo(doc.valor_acrescimo))
+          ...(comRateio && temGeral
             ? [{
                 codigo: 'desconto_acrescimo_rateados',
                 mensagem: !mercadorias.length
@@ -775,6 +878,8 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
                   : 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal (receita líquida por item); a saída do estoque continua com o custo FIFO dos lotes',
               }]
             : []),
+          // D-PROD-672: despesas de aquisição rateadas entre as mercadorias e somadas ao custo.
+          ...((doc.despesas ?? []).length ? [{ codigo: 'despesas_no_custo', mensagem: 'as despesas de aquisição foram rateadas entre as mercadorias e entram no custo do lote' }] : []),
           ...(residuos.some((r) => comparar(r, '0') !== 0)
             ? [{ codigo: 'residuo_custo_estoque', mensagem: 'diferença de arredondamento do custo por kg fora do custo FIFO', residuo_total: somarResiduos(residuos) }]
             : []),
@@ -789,12 +894,16 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
       const r = idempotente(estado, 'confirmar', body, () => {
         if (doc.status !== 'RASCUNHO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
         if (body.versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
+        const ligado = body.vinculo_estoque_id ? documentoDoEstoque(estado, doc, body.vinculo_estoque_id) : null;
+        if (body.vinculo_estoque_id && !ligado) return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: 'documento_inexistente' });
+        const gera = !ligado && body.efeito_estoque !== 'NENHUM';
+        if (doc.itens.some((i) => i.tipo_item === 'MERCADORIA')) Object.assign(doc, { efeito_estoque: ligado ? 'VINCULADO' : gera ? 'GERA' : 'NENHUM', vinculo_estoque: ligado });
         doc.status = 'CONFIRMADO';
         doc.confirmado_por = usuario;
         doc.confirmado_em = TS;
         doc.titulos.forEach((t) => { t.status = 'ABERTO'; });
         doc.itens.forEach((i, k) => {
-          if (i.tipo_item !== 'MERCADORIA') return;
+          if (i.tipo_item !== 'MERCADORIA' || !gera) return;
           i.movimentacao_estoque_id = `mov-${doc.id}-${k + 1}`;
           if (doc.direcao === 'PAGAR') i.estoque_lote_nota_id = `lote-${doc.id}-${k + 1}`;
           else i.consumos = [{ estoque_lote_nota_id: 'lote-antigo-1', quantidade: i.quantidade_estoque, custo_unitario: '2.5000' }];
@@ -806,10 +915,28 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
         }
         doc.versao += 1;
         doc.historico.push({ acao: 'operacao_financeira.confirmar', em: TS, usuario_login: 'dono' });
-        return { status: 200, body: detalhe(doc, { replay: false }, estado) };
+        return { status: 200, body: detalhe(doc, { replay: false, ...(estado.avisosDoVinculo ? { avisos: estado.avisosDoVinculo } : {}) }, estado) };
       });
       // `gravarAntes` + `resposta`: gravou, mas o cliente recebe outra coisa (ex.: 504
       // da Vercel quando o prazo da função estoura depois do COMMIT).
+      if (f?.gravarAntes) return f.resposta ?? { rede: true };
+      return r;
+    }
+    // D-PROD-673/674: ligar e desligar o lançamento confirmado, sem mudar títulos nem estoque.
+    if ((acao === 'vincular-estoque' || acao === 'desvincular-estoque') && method === 'POST') {
+      const f = falha(estado, acao);
+      if (f && !f.gravarAntes) return f.resposta ?? { rede: true };
+      const r = idempotente(estado, acao, body, () => {
+        if (doc.status !== 'CONFIRMADO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
+        if (body.versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
+        const ligar = acao === 'vincular-estoque';
+        if (doc.efeito_estoque !== (ligar ? 'NENHUM' : 'VINCULADO')) return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: ligar ? 'nao_e_so_financeiro' : 'nao_vinculado' });
+        const ligado = ligar ? documentoDoEstoque(estado, doc, body.vinculo_estoque_id) : null;
+        if (ligar && !ligado) return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: 'documento_inexistente' });
+        Object.assign(doc, { efeito_estoque: ligar ? 'VINCULADO' : 'NENHUM', vinculo_estoque: ligado, versao: doc.versao + 1 });
+        doc.historico.push({ acao: `operacao_financeira.${ligar ? 'vincular' : 'desvincular'}_estoque`, em: TS, usuario_login: 'dono' });
+        return { status: 200, body: detalhe(doc, { replay: false, ...(ligar && estado.avisosDoVinculo ? { avisos: estado.avisosDoVinculo } : {}) }, estado) };
+      });
       if (f?.gravarAntes) return f.resposta ?? { rede: true };
       return r;
     }

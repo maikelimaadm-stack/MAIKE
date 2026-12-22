@@ -55,8 +55,17 @@ const ETAPAS = [
   ['sem-referencias-externas', npm('gate:sem-referencias-externas')],
   // R14 (D-PROD-445): o que vale no app vale no site; só o que é do aparelho pergunta pela plataforma.
   ['paridade-app-site', npm('gate:paridade-app-site')],
+  // D-PROD-710: catálogos de idioma completos e formatação regional só na camada própria.
+  ['i18n', npm('gate:i18n')],
+  ['formatos-regionais', npm('gate:formatos-regionais')],
+  // D-PROD-704: nenhum import em roda além dos que já existiam.
+  ['ciclos', npm('gate:ciclos')],
+  // D-PROD-704: nenhum arquivo do backend sem uso (o par de source-closure, que só olha src/).
+  ['backend-alcance', npm('gate:backend-alcance')],
   // G4: regras CSS exatamente repetidas só podem diminuir.
   ['css-repetido', npm('gate:css-repetido')],
+  // D-PROD-690: a contagem de !important só pode diminuir.
+  ['css-importante', npm('gate:css-importante')],
   ['base44', npm('gate:base44')],
   ['modelobase1-pecuario', npm('gate:modelobase1-pecuario')],
   ['motorbase1-independence', npm('gate:motorbase1-independence')],
@@ -87,6 +96,8 @@ const ETAPAS = [
   // mudado. Foi exatamente o que aconteceu na primeira versão da P3, quando o
   // workflow passou a definir `NODE_ENV: test` no nível do job.
   ['build', npm('build', { NODE_ENV: 'production' })],
+  // D-PROD-704: precisa do build pronto.
+  ['tamanho-do-app', npm('gate:tamanho-do-app')],
   // Build separado do MAIKE Admin (D-PROD-70); o gate de isolamento roda de novo
   // para inspecionar os dois bundles recém-gerados.
   ['build:admin', npm('build:admin', { NODE_ENV: 'production' })],

@@ -73,6 +73,43 @@ export const exigirEmpresaDoTenant = async (tx, clienteId, empresaId) => {
 };
 
 /**
+ * A fazenda de um cadastro ou documento de campo (D-PROD-702). Como `exigirEmpresaDoTenant`, com uma exceção: enquanto o
+ * cliente não tem NENHUMA fazenda cadastrada, o app grava com o id do próprio cliente (`empresaParaGravar`, no
+ * `useEmpresaSelecionadaId`), e esse id segue aceito. Com a primeira fazenda cadastrada, só vale fazenda de verdade.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {string} clienteId
+ * @param {unknown} empresaId
+ */
+export const exigirEmpresaDoCadastro = async (tx, clienteId, empresaId) => {
+  if (empresaId === clienteId && !(await tx.empresa.findFirst({ where: { cliente_id: clienteId }, select: { id: true } }))) return clienteId;
+  return exigirEmpresaDoTenant(tx, clienteId, empresaId);
+};
+
+/**
+ * Edição (D-PROD-702): a fazenda só é conferida quando o corpo a troca. O registro antigo cuja fazenda já não existe
+ * continua editável nos outros campos (o app reenvia o cadastro inteiro, com a mesma fazenda).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {string} clienteId
+ * @param {unknown} nova `undefined` = o corpo não trouxe a fazenda
+ * @param {unknown} atual a gravada
+ */
+export const exigirEmpresaSeMudou = async (tx, clienteId, nova, atual) => {
+  if (nova === undefined || nova === atual) return;
+  await exigirEmpresaDoCadastro(tx, clienteId, nova);
+};
+
+/**
+ * O registro ligado (setor, pasto, grupo) é de OUTRA fazenda do mesmo cliente (D-PROD-702)? Sem fazenda de verdade de
+ * um dos lados (vazia, ou o próprio cliente, que o app antigo gravava antes de existir o cadastro de fazendas), não
+ * há como dizer, e a ligação segue aceita.
+ * @param {unknown} empresaDoLigado @param {unknown} empresaDoRegistro @param {string} clienteId
+ */
+export const deOutraFazenda = (empresaDoLigado, empresaDoRegistro, clienteId) => {
+  const real = (/** @type {unknown} */ v) => typeof v === 'string' && v !== '' && v !== clienteId;
+  return real(empresaDoLigado) && real(empresaDoRegistro) && empresaDoLigado !== empresaDoRegistro;
+};
+
+/**
  * Serializa escritas de um escopo (tenant + empresa + assunto) até o fim da
  * transação: evita ciclo por dois movimentos simultâneos na mesma árvore e
  * duplicata de documento em corrida. Chave nunca contém PII em claro no log

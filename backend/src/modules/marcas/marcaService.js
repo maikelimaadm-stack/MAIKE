@@ -27,6 +27,7 @@ import {
 } from '../../shared/pagination/keysetCursor.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 
 export const ENTIDADE_SEQUENCIA = 'Marca';
 
@@ -160,7 +161,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const campos = camposDe(entrada);
 
   const criada = await prisma.$transaction(async (tx) => {
-    const empresaId = String(campos.empresa_id);
+    const empresaId = await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
     const nome = String(campos.nome);
     if (await existeMarcaComNome(auth.clienteId, empresaId, nome, undefined, tx)) {
       throw marcaNomeConflito();
@@ -208,6 +209,7 @@ export const atualizar = async (contexto, id, entrada) => {
     if (!anterior) throw marcaNotFound();
 
     const campos = camposDe(entrada);
+    await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
     if (campos.nome && campos.nome !== anterior.nome) {
       const empresa = String(campos.empresa_id ?? anterior.empresa_id);
       const nome = String(campos.nome);

@@ -19,6 +19,7 @@ export {
   getAbastecimento,
   previaAbastecimento,
   confirmarAbastecimento,
+  guardarAbastecimento,
   cancelarAbastecimento,
   listOpcoesAbastecimento,
   getConsumoAbastecimento,

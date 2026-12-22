@@ -29,6 +29,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { agoraDoServidor, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { emTransacao, instrucaoCancelada } from '../../shared/prisma/transacaoConcorrente.js';
 import {
   COMANDO_LEDGER,
   MODELO_PASTO_CATEGORIA,
@@ -55,6 +56,7 @@ import {
   registrarEntradaPastoCategoria,
 } from './rebanhoLedgerPastoCategoria.js';
 import { listarPosicoesPastoCategoria } from './rebanhoLedgerLeituraModeloNovo.js';
+import { travarCochosDasAreas } from '../suplementacaoEventos/passagensCocho.js';
 
 export { COMANDO_LEDGER, ativacaoDaEmpresa, dataOperacionalValida, diaDe } from './rebanhoLedgerNucleo.js';
 export { definirFalhaInjetadaLedger } from './rebanhoLedgerNucleo.js';
@@ -111,6 +113,18 @@ export const travarAreasDoLoteNoLedger = async (tx, clienteId, loteId) => {
   if (!lote || !ativacao) return;
   // As posições da entrada são os grupos com partidas desta origem.
   await travarAreas(tx, clienteId, lote.empresa_id, (await posicoesDaOrigem(tx, clienteId, loteId)).map((p) => p.area_id));
+};
+
+/**
+ * Cadastro da entrada: trava empresa → área → cocho ANTES da primeira gravação, a mesma ordem dos outros manejos.
+ * Sem isto o cadastro gravava a entrada, pegava a numeração (uma linha por organização, segurada até o fim da
+ * transação) e só então pedia a área: um manejo com a área na mão e esperando a numeração fechava o ciclo (40P01).
+ * Empresa sem ativação: nada a travar aqui (`registrarEntrada` recusa a entrada inteira).
+ */
+export const travarAreaDaEntradaNoLedger = async (tx, clienteId, empresaId, areaId) => {
+  if (!areaId || !(await ativacaoTravadaDaEmpresa(tx, clienteId, empresaId))) return;
+  await travarAreas(tx, clienteId, empresaId, [areaId]);
+  await travarCochosDasAreas(tx, clienteId, [areaId]);
 };
 
 // ─── Entrada (cadastro de lote numa empresa ativada) ───────────────────────
@@ -425,14 +439,81 @@ export const saldosNaData = async (contexto, { empresa_id: empresaId, data, area
   return { data, posicoes: comSaldo, areas: Object.values(porArea), total: comSaldo.reduce((t, l) => t + l.saldo, 0) };
 };
 
+/** Máximo de datas num pedido de totais. */
+export const MAX_DATAS_DOS_TOTAIS = 31;
+
+/**
+ * O total de cabeças da fazenda (ou de uma área) no fim de cada dia pedido, na ordem do pedido, numa consulta só. É o
+ * `total` de `saldosNaData`, sem posições nem peso: o gráfico do Início pedia um dia por vez para usar só ele.
+ * @param {any} contexto
+ * @param {{ empresa_id: string, datas: string, area_id?: string }} filtros `datas`: dias AAAA-MM-DD separados por vírgula
+ */
+export const totaisNasDatas = async (contexto, { empresa_id: empresaId, datas, area_id: areaId }) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const dias = String(datas ?? '').split(',');
+  if (dias.length > MAX_DATAS_DOS_TOTAIS) throw invalido(`peça no máximo ${MAX_DATAS_DOS_TOTAIS} datas`, { field: 'datas' });
+  if (dias.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || !dataOperacionalValida(d))) {
+    throw invalido('datas deve ter dias AAAA-MM-DD de calendário real, separados por vírgula', { field: 'datas' });
+  }
+  if (new Set(dias).size !== dias.length) throw invalido('a mesma data foi pedida mais de uma vez', { field: 'datas' });
+  const prisma = getPrismaClient();
+  if (!(await ativacaoParaLeitura(prisma, auth.clienteId, empresaId))) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
+  const linhas = /** @type {Array<{dia: string, total: number}>} */ (
+    await prisma.$queryRaw`
+      WITH movimento AS MATERIALIZED (
+        SELECT x.data_operacional, SUM(x.delta) AS delta
+          FROM "PartidaRebanho" x
+          JOIN "PosicaoRebanho" p ON p.cliente_id = x.cliente_id AND p.id = x.posicao_id
+         WHERE x.cliente_id = ${auth.clienteId} AND x.ativa AND p.empresa_id = ${empresaId}
+           ${areaId ? Prisma.sql`AND p.area_id = ${areaId}` : Prisma.empty}
+         GROUP BY x.data_operacional
+      )
+      SELECT d.dia, (SELECT COALESCE(SUM(m.delta), 0) FROM movimento m WHERE m.data_operacional <= d.dia::date)::int AS total
+        FROM unnest(${dias}::text[]) AS d(dia)`
+  );
+  const porDia = new Map(linhas.map((l) => [l.dia, l.total]));
+  return { totais: dias.map((data) => ({ data, total: porDia.get(data) ?? 0 })) };
+};
+
+/** Pré-condições violadas listadas por padrão, e o máximo que um pedido pode querer. */
+export const LIMITE_DA_VERIFICACAO = 100;
+export const LIMITE_MAXIMO_DA_VERIFICACAO = 500;
+const LEITURA_DA_VERIFICACAO = Object.freeze({ maxWait: 2000, timeout: 20000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
+const INSTRUCAO_MAXIMA_MS = 15000;
+const VERIFICACAO_SEM_PRAZO = 'a verificação do rebanho não terminou no prazo; tente de novo num horário de menos uso; nada foi gravado';
+
+/**
+ * Transação só de leitura (o PostgreSQL recusa qualquer escrita nela) com tempo máximo por instrução.
+ * @template T @param {(tx: any) => Promise<T>} fn @returns {Promise<T>}
+ */
+const lerComPrazo = async (fn) => {
+  try {
+    return await emTransacao(LEITURA_DA_VERIFICACAO, async (tx) => {
+      await tx.$queryRaw`SET TRANSACTION READ ONLY`;
+      await tx.$queryRaw`SELECT set_config('statement_timeout', ${`${INSTRUCAO_MAXIMA_MS}ms`}, true)`;
+      return fn(tx);
+    }, {}, VERIFICACAO_SEM_PRAZO);
+  } catch (erro) {
+    if (instrucaoCancelada(erro)) throw new AppError('CONCURRENCY_CONFLICT', VERIFICACAO_SEM_PRAZO, { cause: erro });
+    throw erro;
+  }
+};
+
 /**
  * Reconciliação read-only: projeção × partidas, fins de dia negativos, peso
  * projetado × última observação, e conservação (entradas + nascimentos −
  * mortes/abates = saldo total) e pré-condições de fatos sem delta (R3).
+ *
+ * D-PROD-702: roda numa transação só leitura com tempo máximo por instrução (a fazenda grande demais responde 409, sem
+ * prender o banco). Quem já tem a sua transação de leitura a passa em `tx`. `limite` é o teto das pré-condições
+ * listadas; `limite` itens na resposta = pode haver mais.
+ * @param {any} contexto @param {{ empresa_id: string }} filtros
+ * @param {{ tx?: any, limite?: number }} [opcoes]
  */
-export const verificarLedger = async (contexto, { empresa_id: empresaId }) => {
+export const verificarLedger = async (contexto, { empresa_id: empresaId }, { tx, limite = LIMITE_DA_VERIFICACAO } = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const prisma = getPrismaClient();
+  if (!tx) return lerComPrazo((leitura) => verificarLedger(contexto, { empresa_id: empresaId }, { tx: leitura, limite }));
+  const prisma = tx;
   const divergentes = /** @type {Array<{posicao_id: string, projecao: number, ledger: number}>} */ (
     await prisma.$queryRaw`
       SELECT p.id AS posicao_id, p.quantidade_cabecas AS projecao, COALESCE(SUM(x.delta) FILTER (WHERE x.ativa), 0)::int AS ledger
@@ -465,7 +546,7 @@ export const verificarLedger = async (contexto, { empresa_id: empresaId }) => {
   // posições antigas, cujas partidas foram para os grupos). Modelo antigo com saldo → 409 (`ativacaoParaLeitura`).
   await ativacaoParaLeitura(prisma, auth.clienteId, empresaId);
   // PR174-R3: fatos sem delta (pesagem/nascimento) cuja pré-condição não vale mais na data deles.
-  const precondicoesVioladas = await violacoesDePrecondicao(prisma, auth.clienteId, { empresaId, limite: 100 });
+  const precondicoesVioladas = await violacoesDePrecondicao(prisma, auth.clienteId, { empresaId, limite });
   const conserva = !!conservacao && conservacao.internos === 0 && conservacao.entradas + conservacao.nascimentos + conservacao.saidas === conservacao.saldo;
   // Etapa 3B-1 (D-PROD-410): QUALQUER partida ativa sem origem quebra a integridade (a 3B-2 torna a coluna NOT NULL),
   // e nenhuma origem pode ter fim de dia negativo.

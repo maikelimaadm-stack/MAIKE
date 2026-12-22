@@ -18,7 +18,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 import { comPapelNaoDono } from './papelNaoDono.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { registrarEvento, registrarEventosEmLote } from '../src/modules/auditoria/auditService.js';
@@ -43,9 +43,13 @@ beforeEach(async () => {
 
 const prisma = () => /** @type {any} */ (getPrismaClient());
 
+/** Fazenda (de verdade) da conta de cada token: dois clientes no mesmo teste não dividem o id. @type {Map<string, string>} */
+const fazendaDe = new Map();
+
 const tenantAutenticado = async () => {
   const { cliente, usuario, credenciais } = await criarTenant();
   const { corpo } = await autenticarNoApp(app, credenciais);
+  fazendaDe.set(corpo.token, await criarFazendaDeTeste(prisma(), cliente.id, 'emp-1'));
   return { token: corpo.token, clienteId: cliente.id, usuarioId: usuario.id };
 };
 
@@ -57,7 +61,7 @@ const criarTarefa = async (/** @type {string} */ token, { id, headers = {} } = /
     method: 'POST',
     url: '/lancamentos-tarefa',
     headers: auth(token, headers),
-    payload: { empresa_id: 'emp-1', titulo: 'Tarefa numerada', data_pedido: '2026-10-27', ...(id ? { id } : {}) },
+    payload: { empresa_id: fazendaDe.get(token), titulo: 'Tarefa numerada', data_pedido: '2026-10-27', ...(id ? { id } : {}) },
   });
 
 const numerosDo = async (/** @type {string} */ clienteId) =>

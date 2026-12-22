@@ -14,6 +14,7 @@
  * Nada aqui conhece React, rede ou storage.
  */
 import { TIPOS_CULTURAS, TIPOS_USO, pendenciasDaArea } from "./regrasCadastroArea";
+import { t } from "@/lib/i18n";
 
 /** Campos da regra que o lote de uso/cultura pode quebrar. */
 const CAMPOS_DO_LOTE = new Set(["tipo_cultura", "tipo_pastagem", "tipo_infraestrutura"]);
@@ -30,7 +31,7 @@ export function planejarLoteUsoCultura({ areas, ids, tipo, valor }) {
   const campo = tipo === "uso" ? "tipo_cultura" : "tipo_pastagem";
   const valido = tipo === "uso" ? TIPOS_USO.includes(valor) : TIPOS_CULTURAS.includes(valor);
   if (!valido) {
-    return { erro: tipo === "uso" ? "Escolha um tipo de uso válido." : "Escolha um tipo de cultura válido.", aplicar: [], ignoradas: [] };
+    return { erro: tipo === "uso" ? t("livestock.escolhaUmTipoDeUsoValido", "Escolha um tipo de uso válido.") : t("livestock.escolhaUmTipoDeCulturaValido", "Escolha um tipo de cultura válido."), aplicar: [], ignoradas: [] };
   }
 
   /** @type {Array<{ id: string, dados: Record<string, string> }>} */
@@ -42,18 +43,18 @@ export function planejarLoteUsoCultura({ areas, ids, tipo, valor }) {
     const id = String(idCru);
     const area = (areas || []).find((a) => String(a?.id) === id);
     if (!area) {
-      ignoradas.push({ id, nome: "", motivo: "Área não encontrada." });
+      ignoradas.push({ id, nome: "", motivo: t("livestock.areaNaoEncontrada", "Área não encontrada.") });
       continue;
     }
     const nome = String(area.nome || "").trim();
     if (tipo === "cultura" && area.tipo_cultura === "Infraestrutura") {
-      ignoradas.push({ id, nome, motivo: "Área de infraestrutura não tem tipo de cultura." });
+      ignoradas.push({ id, nome, motivo: t("livestock.areaDeInfraestruturaNaoTemTipoDe", "Área de infraestrutura não tem tipo de cultura.") });
       continue;
     }
     // D-PROD-216: a área ligada a uma cultura do cadastro guarda o nome dela em `tipo_pastagem` (o servidor ignora o
     // texto enviado); a troca é feita no registro da área, escolhendo outra cultura.
     if (tipo === "cultura" && area.cultura_id) {
-      ignoradas.push({ id, nome, motivo: "Área ligada a uma cultura do cadastro: troque a cultura no registro da área." });
+      ignoradas.push({ id, nome, motivo: t("livestock.areaLigadaAUmaCulturaDoCadastro", "Área ligada a uma cultura do cadastro: troque a cultura no registro da área.") });
       continue;
     }
     const pendencia = pendenciasDaArea({
@@ -76,7 +77,7 @@ export function planejarLoteUsoCultura({ areas, ids, tipo, valor }) {
     const motivo = ignoradas[0].motivo;
     const todasIguais = ignoradas.every((i) => i.motivo === motivo);
     return {
-      erro: todasIguais ? motivo : "Nenhuma área selecionada aceita essa alteração. Edite cada área no cadastro.",
+      erro: todasIguais ? motivo : t("livestock.nenhumaAreaSelecionadaAceitaEssaAlteracaoEdite", "Nenhuma área selecionada aceita essa alteração. Edite cada área no cadastro."),
       aplicar,
       ignoradas,
     };
@@ -87,19 +88,19 @@ export function planejarLoteUsoCultura({ areas, ids, tipo, valor }) {
 /** Mensagem curta em português para a área deixada de fora. */
 function motivoDoLote(area, tipo, valor, mensagem) {
   if (tipo === "uso" && valor === "Infraestrutura" && area.tipo_cultura !== "Infraestrutura") {
-    return "Para virar infraestrutura, edite a área e escolha o tipo de infraestrutura.";
+    return t("livestock.paraVirarInfraestruturaEditeAAreaE", "Para virar infraestrutura, edite a área e escolha o tipo de infraestrutura.");
   }
   if (tipo === "uso" && area.tipo_cultura === "Infraestrutura") {
-    return "Área de infraestrutura: edite a área para trocar o uso e escolher a cultura.";
+    return t("livestock.areaDeInfraestruturaEditeAAreaPara", "Área de infraestrutura: edite a área para trocar o uso e escolher a cultura.");
   }
   if (tipo === "cultura" && !TIPOS_USO.includes(String(area.tipo_cultura ?? "").trim())) {
-    return "Área sem tipo de uso válido: edite a área no cadastro.";
+    return t("livestock.areaSemTipoDeUsoValidoEdite", "Área sem tipo de uso válido: edite a área no cadastro.");
   }
   if (tipo === "uso" && /desconhecid/i.test(mensagem)) {
-    return "Tipo de cultura da área não é reconhecido: edite a área para escolher a cultura.";
+    return t("livestock.tipoDeCulturaDaAreaNaoE", "Tipo de cultura da área não é reconhecido: edite a área para escolher a cultura.");
   }
   if (tipo === "uso" && /cultura/i.test(mensagem)) {
-    return "Área sem tipo de cultura: edite a área para escolher a cultura.";
+    return t("livestock.areaSemTipoDeCulturaEditeA", "Área sem tipo de cultura: edite a área para escolher a cultura.");
   }
   return mensagem;
 }
@@ -113,5 +114,5 @@ export function textoDasIgnoradas(ignoradas) {
   const nomes = ignoradas.map((i) => i.nome).filter(Boolean);
   const lista = nomes.slice(0, 3).join(", ") + (nomes.length > 3 ? "…" : "");
   const n = ignoradas.length;
-  return `${n} ${n === 1 ? "área ficou" : "áreas ficaram"} de fora${lista ? ` (${lista})` : ""}: ${ignoradas[0].motivo}`;
+  return t("livestock.areasFicaramDeFora", { one: "{{count}} área ficou de fora{{valor}}: {{motivo}}", other: "{{count}} áreas ficaram de fora{{valor}}: {{motivo}}" }, { count: n, valor: lista ? ` (${lista})` : "", motivo: ignoradas[0].motivo });
 }

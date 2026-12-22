@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Abas do Mapa Geral (D-PROD-218, D-PROD-326, D-PROD-561, D-PROD-642): os segmentos da barra do topo escolhem o que o
  * mapa mostra e o que dá para fazer nele. Esta é a FONTE ÚNICA das regras de cada aba — camadas, filtros, cores,
@@ -23,11 +24,11 @@ export const FOCO_PADRAO = 'lotes';
 
 /** Segmentos da barra do topo, na ordem da tela. */
 export const FOCOS_MAPA = Object.freeze([
-  Object.freeze({ id: /** @type {FocoMapa} */ ('lotes'), rotulo: 'Lotes' }),
-  Object.freeze({ id: /** @type {FocoMapa} */ ('areas'), rotulo: 'Áreas' }),
-  Object.freeze({ id: /** @type {FocoMapa} */ ('pontos'), rotulo: 'Pontos' }),
-  Object.freeze({ id: /** @type {FocoMapa} */ ('tarefas'), rotulo: 'Tarefas' }),
-  Object.freeze({ id: /** @type {FocoMapa} */ ('atividades'), rotulo: 'Atividades' }),
+  Object.freeze({ id: /** @type {FocoMapa} */ ('lotes'), get rotulo() { return t("maps.lotes", "Lotes"); } }),
+  Object.freeze({ id: /** @type {FocoMapa} */ ('areas'), get rotulo() { return t("maps.areas", "Áreas"); } }),
+  Object.freeze({ id: /** @type {FocoMapa} */ ('pontos'), get rotulo() { return t("maps.pontos", "Pontos"); } }),
+  Object.freeze({ id: /** @type {FocoMapa} */ ('tarefas'), get rotulo() { return t("maps.tarefas", "Tarefas"); } }),
+  Object.freeze({ id: /** @type {FocoMapa} */ ('atividades'), get rotulo() { return t("maps.atividades", "Atividades"); } }),
 ]);
 
 const IDS = Object.freeze(['lotes', 'areas', 'pontos', 'tarefas', 'atividades']);

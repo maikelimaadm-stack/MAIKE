@@ -5,26 +5,29 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { useCelular } from "@/components/common/MobileSheet";
 import { estoqueAbaixoDoMinimo, formatarEstoqueDoProduto, unidadeDeEstoqueDoProduto } from "@/lib/produtoEstoqueExibicao";
+import { casasDaEmpresa, comSimbolo, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 export const PRODUTOS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 70 },
-  { id: "nome", label: "Nome do Produto", default: true, sortable: true, width: 260 },
-  { id: "tipo_uso", label: "Tipo de Uso", default: true, sortable: true, width: 130 },
-  { id: "codigo", label: "Código Interno", default: true, sortable: true, width: 120 },
-  { id: "categoria", label: "Categoria", default: true, sortable: true, width: 140 },
-  { id: "marca", label: "Marca", default: true, sortable: true, width: 140 },
-  { id: "unidade", label: "Unidade", default: true, sortable: true, width: 80 },
+  { id: "nome", get label() { return t("inventory.nomeDoProduto", "Nome do Produto"); }, default: true, sortable: true, width: 260 },
+  { id: "tipo_uso", get label() { return t("inventory.tipoDeUso2", "Tipo de Uso"); }, default: true, sortable: true, width: 130 },
+  { id: "codigo", get label() { return t("inventory.codigoInterno", "Código Interno"); }, default: true, sortable: true, width: 120 },
+  { id: "categoria", get label() { return t("common.categoria", "Categoria"); }, default: true, sortable: true, width: 140 },
+  { id: "marca", get label() { return t("inventory.marca", "Marca"); }, default: true, sortable: true, width: 140 },
+  { id: "unidade", get label() { return t("common.unidade", "Unidade"); }, default: true, sortable: true, width: 80 },
   // D-PROD-567: os preços saíram do cadastro (D-PROD-288) e o servidor não os grava mais: fora da lista por padrão.
-  { id: "preco_custo", label: "Preço Custo", default: false, sortable: true, align: "right", width: 110 },
-  { id: "preco_venda", label: "Preço Venda", default: false, sortable: true, align: "right", width: 110 },
-  { id: "estoque", label: "Estoque Atual", default: true, sortable: true, align: "right", width: 110 },
-  { id: "estoque_min", label: "Estoque Mínimo", default: false, sortable: true, align: "right", width: 110 },
-  { id: "barras", label: "Cód. Barras", default: false, sortable: true, width: 140 },
-  { id: "local", label: "Local Estoque", default: false, sortable: true, width: 140 },
-  { id: "tipo_consumo", label: "Tipo Consumo", default: false, sortable: true, width: 120 },
+  { id: "preco_custo", get label() { return t("inventory.precoCusto", "Preço Custo"); }, default: false, sortable: true, align: "right", width: 110 },
+  { id: "preco_venda", get label() { return t("inventory.precoVenda", "Preço Venda"); }, default: false, sortable: true, align: "right", width: 110 },
+  { id: "estoque", get label() { return t("inventory.estoqueAtual2", "Estoque Atual"); }, default: true, sortable: true, align: "right", width: 110 },
+  { id: "estoque_min", get label() { return t("inventory.estoqueMinimo", "Estoque Mínimo"); }, default: false, sortable: true, align: "right", width: 110 },
+  { id: "barras", get label() { return t("inventory.codBarras", "Cód. Barras"); }, default: false, sortable: true, width: 140 },
+  { id: "local", get label() { return t("inventory.localEstoque", "Local Estoque"); }, default: false, sortable: true, width: 140 },
+  { id: "tipo_consumo", get label() { return t("inventory.tipoConsumo", "Tipo Consumo"); }, default: false, sortable: true, width: 120 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     align: "center",
@@ -33,15 +36,13 @@ export const PRODUTOS_COLUNAS = [
   },
 ];
 
-const formatarNumero = (numero) => {
-  if (numero === null || numero === undefined || numero === "") return "0,00";
-  return Number(numero).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-};
+const formatarNumero = (numero, casas = 2) => numeroNaTela(Number(Number(numero || 0).toFixed(casas)), { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const formatarPreco = (preco) => comSimbolo(formatarNumero(preco, casasDaEmpresa()));
 
 export function getProdutoFieldValue(item, colunaId) {
   if (colunaId === "numero") return item.numero_produto || "";
   if (colunaId === "nome") return item.nome_produto || "";
-  if (colunaId === "tipo_uso") return item.tipo_uso || "";
+  if (colunaId === "tipo_uso") return mostrarGravado(item.tipo_uso) || "";
   if (colunaId === "codigo") return item.codigo_interno || "";
   if (colunaId === "categoria") return item.categoria || "";
   if (colunaId === "marca") return item.marca || "";
@@ -67,13 +68,13 @@ function renderCell(produto, colunaId) {
         {produto.nome_produto || "–"}
       </span>
     );
-  if (colunaId === "tipo_uso") return produto.tipo_uso || "–";
+  if (colunaId === "tipo_uso") return mostrarGravado(produto.tipo_uso) || "–";
   if (colunaId === "codigo") return produto.codigo_interno || "–";
   if (colunaId === "categoria") return produto.categoria || "–";
   if (colunaId === "marca") return produto.marca || "–";
   if (colunaId === "unidade") return produto.unidade_medida || "–";
-  if (colunaId === "preco_custo") return `R$ ${formatarNumero(produto.preco_custo || 0)}`;
-  if (colunaId === "preco_venda") return `R$ ${formatarNumero(produto.preco_venda || 0)}`;
+  if (colunaId === "preco_custo") return formatarPreco(produto.preco_custo);
+  if (colunaId === "preco_venda") return formatarPreco(produto.preco_venda);
   if (colunaId === "estoque")
     return (
       <span className={estoqueAbaixoMinimo ? "text-red-600 font-semibold" : "font-semibold"}>
@@ -117,9 +118,9 @@ function ProdutoLinhaCelular(item) {
       <span className="ds-linha__texto">
         <span className="ds-linha__titulo">
           <span className={`ds-linha__nome${item.ativo === false ? " is-inativo" : ""}`}>{nome}</span>
-          {status === "zerado" ? <span className="mk-pcard__tag mk-pcard__tag--zerado">Zerado</span> : null}
-          {status === "baixo" ? <span className="mk-pcard__tag mk-pcard__tag--baixo">Estoque baixo</span> : null}
-          {item.ativo === false ? <span className="mk-pcard__tag">Inativo</span> : null}
+          {status === "zerado" ? <span className="mk-pcard__tag mk-pcard__tag--zerado">{t("inventory.zerado", "Zerado")}</span> : null}
+          {status === "baixo" ? <span className="mk-pcard__tag mk-pcard__tag--baixo">{t("inventory.estoqueBaixo", "Estoque baixo")}</span> : null}
+          {item.ativo === false ? <span className="mk-pcard__tag">{t("common.inativo", "Inativo")}</span> : null}
         </span>
         {partes.length ? <span className="ds-linha__detalhe">{partes.join(" · ")}</span> : null}
       </span>
@@ -128,7 +129,7 @@ function ProdutoLinhaCelular(item) {
           {formatarEstoqueDoProduto(item.estoque_atual)}
           {unidade ? <small>{unidade}</small> : null}
         </span>
-        <span className="ds-linha__rotulo">Estoque</span>
+        <span className="ds-linha__rotulo">{t("common.estoque", "Estoque")}</span>
       </span>
     </div>
   );
@@ -145,7 +146,7 @@ export default function TabelaProdutos(props) {
       getFieldValue={getProdutoFieldValue}
       renderCell={renderCell}
       defaultSortKey="nome"
-      emptyText="Nenhum produto encontrado"
+      emptyText={t("inventory.nenhumProdutoEncontrado", "Nenhum produto encontrado")}
       isLoading={props.isLoading}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}

@@ -21,11 +21,12 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { ContadorDias } from "@/components/suplementacao/PassoEncontrouCocho";
+import { semTraducao } from "./helpers/semTraducao";
 
 afterEach(() => cleanup());
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 
 const DEPENDENTES = [
   "src/components/mapa/FormularioTarefaMapa.jsx",

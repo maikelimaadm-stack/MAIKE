@@ -1,10 +1,11 @@
 import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
+import { t } from "@/lib/i18n";
 
 export const CONTAS_ACESSO_COLUNAS = [
-  { id: "login", label: "Login", default: true, sortable: true, width: 180 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
-  { id: "status", label: "Status", default: true, sortable: true, align: "center", width: 100 },
+  { id: "login", get label() { return t("settings.login", "Login"); }, default: true, sortable: true, width: 180 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 220 },
+  { id: "status", get label() { return t("settings.status", "Status"); }, default: true, sortable: true, align: "center", width: 100 },
 ];
 
 /**
@@ -14,7 +15,7 @@ export const CONTAS_ACESSO_COLUNAS = [
 export function getContaAcessoFieldValue(conta, colId) {
   if (colId === "login") return conta.login || conta.email || "";
   if (colId === "nome") return conta.nome || conta.full_name || "";
-  if (colId === "status") return conta.ativo === false ? "Inativa" : "Ativa";
+  if (colId === "status") return conta.ativo === false ? t("settings.inativa", "Inativa") : t("settings.ativa", "Ativa");
   return "";
 }
 
@@ -29,9 +30,9 @@ function renderCell(conta, colId) {
   if (colId === "nome") return conta.nome || conta.full_name || "—";
   if (colId === "status") {
     return conta.ativo === false ? (
-      <span className="ds-selo ds-selo--neutro">Inativa</span>
+      <span className="ds-selo ds-selo--neutro">{t("settings.inativa", "Inativa")}</span>
     ) : (
-      <span className="ds-selo ds-selo--ok">Ativa</span>
+      <span className="ds-selo ds-selo--ok">{t("settings.ativa", "Ativa")}</span>
     );
   }
   return "—";
@@ -69,7 +70,7 @@ export default function TabelaContasAcesso({
       getFieldValue={getContaAcessoFieldValue}
       renderCell={renderCell}
       defaultSortKey="login"
-      emptyText="Nenhuma conta encontrada."
+      emptyText={t("settings.nenhumaContaEncontrada", "Nenhuma conta encontrada.")}
       isLoading={isLoading}
       onOpen={(conta) => {
         const login = (conta.login || conta.email || "").toLowerCase();

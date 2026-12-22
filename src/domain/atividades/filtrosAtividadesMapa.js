@@ -17,6 +17,7 @@
 import { filtroInclui, filtroSemRestricao } from "@/lib/mapaFiltroSelecao";
 import { faixaDaAtividade, ultimaAtividadePorPasto } from "@/domain/atividades/ultimaAtividadePorPasto";
 import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { t } from "@/lib/i18n";
 
 /** O grupo de um tipo sem grupo cadastrado (o mesmo "Outras" da escolha do serviço no pasto). */
 export const SEM_GRUPO = "__sem_grupo__";
@@ -30,25 +31,25 @@ export const SITUACOES_DO_PASTO = Object.freeze(/** @type {SituacaoDoPasto[]} */
 
 /** Opções do filtro "Situação". */
 export const OPCOES_SITUACAO = Object.freeze([
-  Object.freeze({ value: "em_andamento", label: "Em andamento" }),
-  Object.freeze({ value: "feita", label: "Feita" }),
-  Object.freeze({ value: "sem_atividade", label: "Sem atividade" }),
+  Object.freeze({ value: "em_andamento", get label() { return t("activities.emAndamento", "Em andamento"); } }),
+  Object.freeze({ value: "feita", get label() { return t("activities.feita2", "Feita"); } }),
+  Object.freeze({ value: "sem_atividade", get label() { return t("activities.semAtividade2", "Sem atividade"); } }),
 ]);
 
 /** Opções do filtro "Última atividade" (com ou sem atividade e os dias desde a última, nas faixas das cores). */
 export const OPCOES_ULTIMA = Object.freeze([
-  Object.freeze({ value: "recente", label: "Até 30 dias" }),
-  Object.freeze({ value: "media", label: "31 a 90 dias" }),
-  Object.freeze({ value: "antiga", label: "Mais de 90 dias" }),
-  Object.freeze({ value: "sem", label: "Sem atividade" }),
+  Object.freeze({ value: "recente", get label() { return t("activities.ate30Dias", "Até 30 dias"); } }),
+  Object.freeze({ value: "media", get label() { return t("activities.n31A90Dias", "31 a 90 dias"); } }),
+  Object.freeze({ value: "antiga", get label() { return t("activities.maisDe90Dias", "Mais de 90 dias"); } }),
+  Object.freeze({ value: "sem", get label() { return t("activities.semAtividade2", "Sem atividade"); } }),
 ]);
 
 /** Opções do filtro "Período" (dias para trás, contando hoje). Com mais de um marcado, vale o maior. */
 export const OPCOES_PERIODO = Object.freeze([
-  Object.freeze({ value: "7", label: "Últimos 7 dias" }),
-  Object.freeze({ value: "30", label: "Últimos 30 dias" }),
-  Object.freeze({ value: "90", label: "Últimos 90 dias" }),
-  Object.freeze({ value: "365", label: "Últimos 12 meses" }),
+  Object.freeze({ value: "7", get label() { return t("activities.ultimos7Dias", "Últimos 7 dias"); } }),
+  Object.freeze({ value: "30", get label() { return t("activities.ultimos30Dias", "Últimos 30 dias"); } }),
+  Object.freeze({ value: "90", get label() { return t("activities.ultimos90Dias", "Últimos 90 dias"); } }),
+  Object.freeze({ value: "365", get label() { return t("activities.ultimos12Meses", "Últimos 12 meses"); } }),
 ]);
 
 /**
@@ -293,7 +294,7 @@ export const opcoesDosFiltrosDeAtividade = ({ tipos = [], lancamentos = [], serv
   const notaOperador = (/** @type {unknown} */ id, /** @type {unknown} */ nome) => {
     const chave = chaveDoOperador(id, nome);
     if (chave === SEM_OPERADOR) return;
-    if (!operadores.has(chave) || !operadores.get(chave)) operadores.set(chave, texto(nome).toUpperCase() || "Operador");
+    if (!operadores.has(chave) || !operadores.get(chave)) operadores.set(chave, texto(nome).toUpperCase() || t("maps.operador", "Operador"));
   };
   for (const t of Array.isArray(tipos) ? tipos : []) notaTipo(t?.id, t?.nome);
   for (const i of Array.isArray(lancamentos) ? lancamentos : []) {
@@ -302,18 +303,18 @@ export const opcoesDosFiltrosDeAtividade = ({ tipos = [], lancamentos = [], serv
     notaOperador(i?.operador_id, i?.operador_nome);
     for (const m of Array.isArray(i?.maquinas) ? i.maquinas : []) {
       if (texto(m?.operador_id) || texto(m?.operador_nome)) notaOperador(m?.operador_id, m?.operador_nome);
-      if (texto(m?.bem_id) && !maquinas.has(texto(m.bem_id))) maquinas.set(texto(m.bem_id), texto(m?.bem_nome).toUpperCase() || "Máquina");
+      if (texto(m?.bem_id) && !maquinas.has(texto(m.bem_id))) maquinas.set(texto(m.bem_id), texto(m?.bem_nome).toUpperCase() || t("maps.maquina", "Máquina"));
     }
   }
   for (const m of Array.isArray(servicos) ? servicos : []) {
     notaTipo(m?.tipo_atividade_id, m?.tipo_atividade_nome);
     notaOperador(m?.operador_id, m?.operador_nome);
-    if (texto(m?.bem_id) && !maquinas.has(texto(m.bem_id))) maquinas.set(texto(m.bem_id), texto(m?.bem_nome).toUpperCase() || "Máquina");
+    if (texto(m?.bem_id) && !maquinas.has(texto(m.bem_id))) maquinas.set(texto(m.bem_id), texto(m?.bem_nome).toUpperCase() || t("maps.maquina", "Máquina"));
   }
   return {
-    grupos: [...opcoesEmOrdem(grupos), ...(semGrupo ? [{ value: SEM_GRUPO, label: "Outras" }] : [])],
+    grupos: [...opcoesEmOrdem(grupos), ...(semGrupo ? [{ value: SEM_GRUPO, label: t("common.outras", "Outras") }] : [])],
     tipos: opcoesEmOrdem(tiposOp),
-    operadores: [...opcoesEmOrdem(operadores), ...(semOperador ? [{ value: SEM_OPERADOR, label: "Sem operador" }] : [])],
+    operadores: [...opcoesEmOrdem(operadores), ...(semOperador ? [{ value: SEM_OPERADOR, label: t("activities.semOperador", "Sem operador") }] : [])],
     maquinas: opcoesEmOrdem(maquinas),
   };
 };

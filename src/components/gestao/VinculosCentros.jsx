@@ -10,6 +10,7 @@ import { notifyInfo, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { mensagemErroGestao } from "@/lib/gestaoErros";
 import B1Field, { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
+import { t } from "@/lib/i18n";
 
 const rotuloCentro = (c) => `${c.numero != null ? `${c.numero} · ` : ""}${c.nome}`;
 
@@ -72,10 +73,10 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
       await queryClient.invalidateQueries({ queryKey: chaveVinculosCusto(v.empresaId, v.centroCustoId) });
       setEditando(false);
       setConfirmarVazio(false);
-      if (r && typeof r === "object" && /** @type {any} */ (r).alterado === false) notifyInfo("Sem alterações", "Os vínculos já estavam assim.");
-      else notifySuccess("Sucesso", "Vínculos atualizados");
+      if (r && typeof r === "object" && /** @type {any} */ (r).alterado === false) notifyInfo(t("finance.semAlteracoes", "Sem alterações"), t("finance.osVinculosJaEstavamAssim", "Os vínculos já estavam assim."));
+      else notifySuccess(t("common.sucesso", "Sucesso"), t("finance.vinculosAtualizados", "Vínculos atualizados"));
     },
-    onError: (err) => notifyWarning("Atenção", mensagemErroGestao(err, "Não foi possível salvar os vínculos.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), mensagemErroGestao(err, t("finance.naoFoiPossivelSalvarOsVinculos", "Não foi possível salvar os vínculos."))),
     onSettled: () => {
       enviando.current = false;
     },
@@ -110,21 +111,21 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
   };
 
   return (
-    <section className="cadastro-b1 mg-card mt-2 p-3" aria-label="Centros de Resultado vinculados" data-testid="vinculos-centro-custo">
+    <section className="cadastro-b1 mg-card mt-2 p-3" aria-label={t("finance.centrosDeResultadoVinculados", "Centros de Resultado vinculados")} data-testid="vinculos-centro-custo">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Centros de Resultado vinculados</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{t("finance.centrosDeResultadoVinculados", "Centros de Resultado vinculados")}</h3>
         {podeEditar && !editando ? (
           <button type="button" className="tb-btn tb-btn-gray" disabled={!conjuntoReal} onClick={abrirEdicao}>
-            Alterar vínculos
+            {t("finance.alterarVinculos", "Alterar vínculos")}
           </button>
         ) : null}
       </div>
-      {vinculados.isLoading ? <p className="text-xs">Carregando vínculos…</p> : null}
+      {vinculados.isLoading ? <p className="text-xs">{t("finance.carregandoVinculos", "Carregando vínculos…")}</p> : null}
       {vinculados.isError ? (
         <div className="flex flex-wrap items-center gap-2" role="alert">
-          <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(vinculados.error, "Não foi possível carregar os vínculos.")}</p>
+          <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(vinculados.error, t("finance.naoFoiPossivelCarregarOsVinculos", "Não foi possível carregar os vínculos."))}</p>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => vinculados.refetch()}>
-            Tentar novamente
+            {t("common.tentarNovamente", "Tentar novamente")}
           </button>
         </div>
       ) : null}
@@ -135,31 +136,31 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
               {atuais.map((c) => (
                 <li key={c.id} className="rounded-full border border-[var(--ds-borda)] px-2.5 py-0.5 text-xs uppercase">
                   {rotuloCentro(c)}
-                  {c.ativo === false ? " (inativo)" : ""}
+                  {c.ativo === false ? t("finance.inativo", " (inativo)") : ""}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-[var(--ds-texto-2)]">Nenhum centro de resultado vinculado.</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">{t("finance.nenhumCentroDeResultadoVinculado", "Nenhum centro de resultado vinculado.")}</p>
           )
         ) : null
       ) : (
         <div>
-          {opcoes.isLoading ? <p className="text-xs">Carregando opções…</p> : null}
+          {opcoes.isLoading ? <p className="text-xs">{t("finance.carregandoOpcoes", "Carregando opções…")}</p> : null}
           {opcoes.isError ? (
             <div className="flex flex-wrap items-center gap-2" role="alert">
-              <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(opcoes.error, "Não foi possível carregar as opções.")}</p>
+              <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(opcoes.error, t("finance.naoFoiPossivelCarregarAsOpcoes", "Não foi possível carregar as opções."))}</p>
               <button type="button" className="tb-btn tb-btn-gray" onClick={() => opcoes.refetch()}>
-                Tentar novamente
+                {t("common.tentarNovamente", "Tentar novamente")}
               </button>
             </div>
           ) : null}
           {/* Marcar vários (D-PROD-168): a mesma lista do Sistema Produtivo, com a caixa de marcar à direita.
               Fica fora do formulário do registro: a grade com a densidade do motor dá ao campo o mesmo desenho dos outros. */}
           <form data-densidade={DENSIDADE_BASE1} className="b1 mg-b1-form-grid b1-form-embutido" onSubmit={(e) => e.preventDefault()}>
-            <B1Field label="Centros de resultado" span={12} hasValue={selecionados.length > 0} disabled={salvar.isPending}>
+            <B1Field label={t("finance.centrosDeResultado2", "Centros de resultado")} span={12} hasValue={selecionados.length > 0} disabled={salvar.isPending}>
               <B1MultiSelecao
-                rotulo="Centros de resultado"
+                rotulo={t("finance.centrosDeResultado2", "Centros de resultado")}
                 opcoes={lista.map((c) => ({ value: c.id, label: `${rotuloCentro(c)}${c.ativo === false ? " (inativo)" : ""}` }))}
                 valor={selecionados}
                 onChange={definirSelecionados}
@@ -167,18 +168,18 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
               />
             </B1Field>
           </form>
-          {opcoes.isSuccess && !lista.length ? <span className="text-xs">Nenhum centro de resultado ativo.</span> : null}
+          {opcoes.isSuccess && !lista.length ? <span className="text-xs">{t("finance.nenhumCentroDeResultadoAtivo", "Nenhum centro de resultado ativo.")}</span> : null}
           {confirmarVazio ? (
             <p className="mt-2 text-xs text-[var(--ds-aviso-texto)]" role="alert" data-testid="vinculos-confirmar-vazio">
-              Nenhum centro selecionado: salvar vai REMOVER todos os vínculos deste centro de custo. Clique em “Confirmar remoção” para seguir.
+              {t("finance.nenhumCentroSelecionadoSalvarVaiRemoverTodos", "Nenhum centro selecionado: salvar vai REMOVER todos os vínculos deste centro de custo. Clique em “Confirmar remoção” para seguir.")}
             </p>
           ) : null}
           <div className="mt-2 flex gap-2">
             <button type="button" className="tb-btn tb-btn-gray" disabled={salvar.isPending} onClick={cancelar}>
-              Cancelar
+              {t("common.cancelar", "Cancelar")}
             </button>
             <button type="button" className="tb-btn tb-btn-green" disabled={!podeSalvar} onClick={enviar}>
-              {salvar.isPending ? "Salvando…" : confirmarVazio ? "Confirmar remoção" : "Salvar vínculos"}
+              {salvar.isPending ? t("common.salvando", "Salvando…") : confirmarVazio ? t("finance.confirmarRemocao", "Confirmar remoção") : t("finance.salvarVinculos", "Salvar vínculos")}
             </button>
           </div>
         </div>
@@ -200,22 +201,22 @@ export function VinculosCentroResultado({ empresaId, centroResultadoId }) {
   });
   const itens = /** @type {any[]} */ (q.data ?? []);
   return (
-    <section className="cadastro-b1 mg-card mt-2 p-3" aria-label="Centros de Custo vinculados" data-testid="vinculos-centro-resultado">
-      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Centros de Custo vinculados (somente leitura)</h3>
-      {q.isLoading ? <p className="text-xs">Carregando vínculos…</p> : null}
-      {q.isError ? <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(q.error, "Não foi possível carregar os vínculos.")}</p> : null}
+    <section className="cadastro-b1 mg-card mt-2 p-3" aria-label={t("finance.centrosDeCustoVinculados", "Centros de Custo vinculados")} data-testid="vinculos-centro-resultado">
+      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{t("finance.centrosDeCustoVinculadosSomenteLeitura", "Centros de Custo vinculados (somente leitura)")}</h3>
+      {q.isLoading ? <p className="text-xs">{t("finance.carregandoVinculos", "Carregando vínculos…")}</p> : null}
+      {q.isError ? <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(q.error, t("finance.naoFoiPossivelCarregarOsVinculos", "Não foi possível carregar os vínculos."))}</p> : null}
       {!q.isLoading && !q.isError ? (
         itens.length ? (
           <ul className="flex flex-wrap gap-1.5">
             {itens.map((c) => (
               <li key={c.id} className="rounded-full border border-[var(--ds-borda)] px-2.5 py-0.5 text-xs uppercase">
                 {rotuloCentro(c)}
-                {c.ativo === false ? " (inativo)" : ""}
+                {c.ativo === false ? t("finance.inativo", " (inativo)") : ""}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-[var(--ds-texto-2)]">Nenhum centro de custo vinculado. O vínculo é feito na tela Centros de Custo.</p>
+          <p className="text-xs text-[var(--ds-texto-2)]">{t("finance.nenhumCentroDeCustoVinculadoOVinculo", "Nenhum centro de custo vinculado. O vínculo é feito na tela Centros de Custo.")}</p>
         )
       ) : null}
     </section>

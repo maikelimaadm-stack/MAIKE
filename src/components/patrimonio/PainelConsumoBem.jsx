@@ -6,6 +6,7 @@ import { mensagemErroAbastecimento } from "@/lib/patrimonioErros";
 import { UNIDADE_MEDIDOR, formatarDiaAbastecimento, formatarLeitura, formatarQuantidade, rotuloDoBem } from "@/lib/abastecimentoRegras";
 import { MOTIVO_CONSUMO } from "@/components/patrimonio/ConsultaAbastecimento";
 import { BOTAO_SECUNDARIO } from "@/components/patrimonio/DialogosAbastecimento";
+import { t } from "@/lib/i18n";
 
 /** Chave do consumo do bem (prefixo da tela: confirmar/cancelar invalida). @param {string|null} empresaId @param {string|null} bemId */
 export const chaveConsumoBem = (empresaId, bemId) => ["patrimonio-abastecimentos", "consumo", empresaId, bemId];
@@ -33,29 +34,29 @@ export default function PainelConsumoBem({ aberto, empresaId, bem, onFechar }) {
   const unidadeIntervalo = UNIDADE_MEDIDOR[String(dados?.bem?.medidor_tipo ?? "")] ?? "";
 
   let corpo;
-  if (consulta.isLoading) corpo = <p role="status">Carregando consumo…</p>;
+  if (consulta.isLoading) corpo = <p role="status">{t("machinery.carregandoConsumo", "Carregando consumo…")}</p>;
   else if (consulta.isError) {
     corpo = (
       <div role="alert" className="text-[var(--ds-erro)]">
-        <p>{mensagemErroAbastecimento(consulta.error, "Não foi possível ler o consumo do bem.")}</p>
+        <p>{mensagemErroAbastecimento(consulta.error, t("machinery.naoFoiPossivelLerOConsumoDo", "Não foi possível ler o consumo do bem."))}</p>
         <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={() => consulta.refetch()}>
-          Tentar novamente
+          {t("common.tentarNovamente", "Tentar novamente")}
         </button>
       </div>
     );
-  } else if (naoAplica) corpo = <p data-testid="consumo-nao-aplica">Consumo não se aplica a este medidor.</p>;
-  else if (!intervalos.length) corpo = <p data-testid="consumo-vazio">Dados insuficientes: ainda não há abastecimentos com tanque cheio neste bem.</p>;
+  } else if (naoAplica) corpo = <p data-testid="consumo-nao-aplica">{t("machinery.consumoNaoSeAplicaAEsteMedidor", "Consumo não se aplica a este medidor.")}</p>;
+  else if (!intervalos.length) corpo = <p data-testid="consumo-vazio">{t("machinery.dadosInsuficientesAindaNaoHaAbastecimentosCom", "Dados insuficientes: ainda não há abastecimentos com tanque cheio neste bem.")}</p>;
   else {
     corpo = (
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full text-[12px]" data-testid="consumo-intervalos">
           <thead>
             <tr className="text-left text-[var(--ds-texto-2)]">
-              <th className="py-1 pr-2">Tanque</th>
-              <th className="py-1 pr-2">De → até</th>
-              <th className="py-1 pr-2 text-right">Intervalo</th>
-              <th className="py-1 pr-2 text-right">Quantidade</th>
-              <th className="py-1 text-right">Consumo</th>
+              <th className="py-1 pr-2">{t("machinery.tanque", "Tanque")}</th>
+              <th className="py-1 pr-2">{t("machinery.deAte", "De → até")}</th>
+              <th className="py-1 pr-2 text-right">{t("machinery.intervalo2", "Intervalo")}</th>
+              <th className="py-1 pr-2 text-right">{t("machinery.quantidade2", "Quantidade")}</th>
+              <th className="py-1 text-right">{t("machinery.consumo2", "Consumo")}</th>
             </tr>
           </thead>
           <tbody>
@@ -74,7 +75,7 @@ export default function PainelConsumoBem({ aberto, empresaId, bem, onFechar }) {
                     </span>
                   ) : (
                     <span className="text-[var(--ds-texto-2)]" title={MOTIVO_CONSUMO[String(it.motivo ?? "")] ?? undefined}>
-                      dados insuficientes
+                      {t("machinery.dadosInsuficientes2", "dados insuficientes")}
                     </span>
                   )}
                 </td>
@@ -90,8 +91,8 @@ export default function PainelConsumoBem({ aberto, empresaId, bem, onFechar }) {
     <B1Janela
       aberto={aberto}
       onFechar={onFechar}
-      titulo={`Consumo de ${rotuloDoBem(dados?.bem ?? bem) || "bem"}`}
-      descricao="Entre dois abastecimentos confirmados com tanque cheio no mesmo tanque."
+      titulo={t("machinery.consumoDe", "Consumo de {{bem}}", { bem: rotuloDoBem(dados?.bem ?? bem) || t("machinery.bem2", "bem") })}
+      descricao={t("machinery.entreDoisAbastecimentosConfirmadosComTanqueCheio", "Entre dois abastecimentos confirmados com tanque cheio no mesmo tanque.")}
       testId="painel-consumo-bem"
       contentProps={{ "data-permissao-explicita": "" }}
     >

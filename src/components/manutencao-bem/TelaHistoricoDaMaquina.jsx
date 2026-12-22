@@ -11,6 +11,7 @@ import { linhaDoDiario } from "@/components/lancar-atividade/maquinas-servico/Te
 import { LinhaDaLista, Pilula, TituloDaSecao } from "./pecasDaManutencao";
 import { useHistoricoDaMaquina } from "./useManutencaoDoBem";
 import { PERIODOS, comUnidade, medidorDoBem, datasDoPeriodo, numeroDoTexto, reais, rotuloDaSituacao, rotuloDoTipo, temValor } from "./regrasDaManutencao";
+import { t, tn } from "@/lib/i18n";
 
 /** Quantas linhas cada lista mostra antes do "Ver todos". */
 const LINHAS_POR_LISTA = 10;
@@ -40,7 +41,7 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
   const resumo = dados?.resumo ?? null;
   const medidor = medidorDoBem(bem);
   const unidade = resumo?.unidade || bem?.medidor_unidade || medidor?.unidade || "";
-  const titulo = nome || String(bem?.nome || "Máquina").toUpperCase();
+  const titulo = nome || String(bem?.nome || t("machinery.maquina", "Máquina")).toUpperCase();
 
   /** As linhas da lista: as 10 primeiras e "Ver todos" (`chave` lembra quais listas estão abertas). @param {string} chave @param {any[]} lista */
   const visiveis = (chave, lista) => (abertas.has(chave) ? lista : lista.slice(0, LINHAS_POR_LISTA));
@@ -48,13 +49,13 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
   const verTodos = (chave, lista) =>
     lista.length > LINHAS_POR_LISTA && !abertas.has(chave) ? (
       <button type="button" className="mk-atp__link" onClick={() => setAbertas((s) => new Set([...s, chave]))} data-testid={`historico-${chave}-todos`}>
-        Ver todos ({lista.length})
+        {tn("machinery.verTodos", "Ver todos ({{nLista}})", { nLista: lista.length })}
       </button>
     ) : null;
 
   let corpo;
-  if (consulta.isLoading) corpo = <Nota>Lendo o histórico…</Nota>;
-  else if (consulta.isError) corpo = <Nota alerta>{getApiErrorMessage(consulta.error, "Não foi possível ler o histórico da máquina.")}</Nota>;
+  if (consulta.isLoading) corpo = <Nota>{t("machinery.lendoOHistorico", "Lendo o histórico…")}</Nota>;
+  else if (consulta.isError) corpo = <Nota alerta>{getApiErrorMessage(consulta.error, t("machinery.naoFoiPossivelLerOHistoricoDa", "Não foi possível ler o histórico da máquina."))}</Nota>;
   else if (dados) {
     const servicos = /** @type {any[]} */ (dados.servicos ?? []);
     const diario = /** @type {any[]} */ (dados.diario ?? []);
@@ -68,44 +69,44 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
     const custoManutencao = temValor(manut.custo) ? reais(manut.custo) : null;
     const custoDepreciacao = temValor(resumo?.depreciacao?.custo) ? reais(resumo.depreciacao.custo) : null;
     const custoTotal = temValor(resumo?.custo) ? reais(resumo.custo) : null;
-    const custoUnitario = temValor(resumo?.custo_unitario) ? `${reais(resumo.custo_unitario)}${unidade ? ` por ${unidade}` : ""}` : null;
+    const custoUnitario = temValor(resumo?.custo_unitario) ? (unidade ? t("inventory.custoPorUnidade", "{{custo}} por {{unidade}}", { custo: reais(resumo.custo_unitario), unidade: unidade }) : reais(resumo.custo_unitario)) : null;
     const litrosPorUnidade = numeroDoTexto(comb.litros_por_unidade);
     corpo = (
       <>
         <ResumoDoServico testId="historico-resumo">
-          <Dado rotulo={medidor ? `${medidor.cartao} atual` : "Medidor"}>
-            {!medidor ? "Sem medidor no cadastro" : leituraAtual ? `${comUnidade(leituraAtual.leitura, unidade)}${leituraAtual.data ? ` em ${diaBr(String(leituraAtual.data).slice(0, 10))}` : ""}` : "Sem leitura"}
+          <Dado rotulo={medidor ? t("machinery.atual", "{{cartao}} atual", { cartao: medidor.cartao }) : t("machinery.medidor", "Medidor")}>
+            {!medidor ? t("machinery.semMedidorNoCadastro", "Sem medidor no cadastro") : leituraAtual ? (leituraAtual.data ? t("machinery.leituraEmData", "{{leitura}} em {{data}}", { leitura: comUnidade(leituraAtual.leitura, unidade), data: diaBr(String(leituraAtual.data).slice(0, 10)) }) : comUnidade(leituraAtual.leitura, unidade)) : t("machinery.semLeitura", "Sem leitura")}
           </Dado>
           {medidor ? <Dado rotulo={medidor.uso}>{comUnidade(resumo?.uso, unidade)}</Dado> : null}
-          <Dado rotulo="Combustível">
+          <Dado rotulo={t("machinery.combustivel", "Combustível")}>
             {`${numeroBr(Math.round((numeroDoTexto(comb.litros) || 0) * 10) / 10)} L`}
             {litrosPorUnidade !== null && unidade ? ` · ${numeroBr(Math.round(litrosPorUnidade * 100) / 100)} L/${unidade}` : ""}
           </Dado>
-          <Dado rotulo="Manutenções">
+          <Dado rotulo={t("machinery.manutencoes", "Manutenções")}>
             {`${manut.registros ?? 0}`}
-            {numeroDoTexto(manut.horas_parada) ? ` · ${numeroBr(numeroDoTexto(manut.horas_parada))} h parada` : ""}
+            {numeroDoTexto(manut.horas_parada) ? t("machinery.hParada", " · {{horas_parada}} h parada", { horas_parada: numeroBr(numeroDoTexto(manut.horas_parada)) }) : ""}
           </Dado>
-          <Dado rotulo="Paradas no diário">{String(resumo?.paradas?.registros ?? 0)}</Dado>
+          <Dado rotulo={t("machinery.paradasNoDiario", "Paradas no diário")}>{String(resumo?.paradas?.registros ?? 0)}</Dado>
         </ResumoDoServico>
         {custoTotal !== null ? (
           <ResumoDoServico testId="historico-custos">
-            {custoCombustivel !== null ? <Dado rotulo="Custo do combustível">{custoCombustivel}</Dado> : null}
-            {custoManutencao !== null ? <Dado rotulo="Custo das manutenções">{custoManutencao}</Dado> : null}
-            {custoDepreciacao !== null ? <Dado rotulo={`Depreciação (${resumo?.depreciacao?.meses ?? 0} meses)`}>{custoDepreciacao}</Dado> : null}
-            <Dado rotulo="Custo total">{custoTotal}</Dado>
-            {custoUnitario !== null ? <Dado rotulo={unidade ? `Custo por ${unidade}` : "Custo por unidade"}>{custoUnitario}</Dado> : null}
+            {custoCombustivel !== null ? <Dado rotulo={t("machinery.custoDoCombustivel", "Custo do combustível")}>{custoCombustivel}</Dado> : null}
+            {custoManutencao !== null ? <Dado rotulo={t("machinery.custoDasManutencoes", "Custo das manutenções")}>{custoManutencao}</Dado> : null}
+            {custoDepreciacao !== null ? <Dado rotulo={t("machinery.depreciacaoMeses", "Depreciação ({{meses}} meses)", { meses: resumo?.depreciacao?.meses ?? 0 })}>{custoDepreciacao}</Dado> : null}
+            <Dado rotulo={t("machinery.custoTotal", "Custo total")}>{custoTotal}</Dado>
+            {custoUnitario !== null ? <Dado rotulo={unidade ? t("machinery.custoPor", "Custo por {{unidade}}", { unidade }) : t("machinery.custoPorUnidade", "Custo por unidade")}>{custoUnitario}</Dado> : null}
           </ResumoDoServico>
         ) : null}
 
-        <TituloDaSecao>Serviços</TituloDaSecao>
+        <TituloDaSecao>{t("machinery.servicos", "Serviços")}</TituloDaSecao>
         {servicos.length ? (
           <div className="mk-atp__lista" data-testid="historico-servicos">
             {visiveis("servicos", servicos).map((s) => (
               <LinhaDaLista
                 key={s.id}
-                titulo={String(s.tipo_atividade_nome || "Serviço").toUpperCase()}
-                pilula={s.ativo === false ? <Pilula tom="neutro">{s.servico_concluido_em ? "Concluído" : "Saiu"}</Pilula> : <Pilula tom="ok">No serviço</Pilula>}
-                texto={[s.area_nome ? String(s.area_nome).toUpperCase() : "Sem áreas", s.operador_nome ? String(s.operador_nome).toUpperCase() : "", `entrou ${diaDoIso(s.entrou_em)}`, s.saiu_em ? `saiu ${diaDoIso(s.saiu_em)}` : ""]
+                titulo={String(s.tipo_atividade_nome || t("activities.servico", "Serviço")).toUpperCase()}
+                pilula={s.ativo === false ? <Pilula tom="neutro">{s.servico_concluido_em ? t("common.concluido", "Concluído") : t("machinery.saiu", "Saiu")}</Pilula> : <Pilula tom="ok">{t("machinery.noServico", "No serviço")}</Pilula>}
+                texto={[s.area_nome ? String(s.area_nome).toUpperCase() : t("activities.semAreas", "Sem áreas"), s.operador_nome ? String(s.operador_nome).toUpperCase() : "", t("machinery.entrou", "entrou {{dia}}", { dia: diaDoIso(s.entrou_em) }), s.saiu_em ? t("machinery.saiu2", "saiu {{dia}}", { dia: diaDoIso(s.saiu_em) }) : ""]
                   .filter(Boolean)
                   .join(" · ")}
                 testId="historico-servico"
@@ -113,11 +114,11 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
             ))}
           </div>
         ) : (
-          <TextoVazio>Nenhum serviço no período.</TextoVazio>
+          <TextoVazio>{t("machinery.nenhumServicoNoPeriodo", "Nenhum serviço no período.")}</TextoVazio>
         )}
         {verTodos("servicos", servicos)}
 
-        <TituloDaSecao>Diário</TituloDaSecao>
+        <TituloDaSecao>{t("machinery.diario", "Diário")}</TituloDaSecao>
         {diario.length ? (
           <div className="mk-atp__lista" data-testid="historico-diario">
             {visiveis("diario", diario).map((d) => {
@@ -126,7 +127,7 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
               return (
                 <LinhaDaLista
                   key={d.id}
-                  titulo={`${diaBr(d.data)} · ${TITULO_DO_REGISTRO[/** @type {keyof typeof TITULO_DO_REGISTRO} */ (tipo)] || "Dia da máquina"}`}
+                  titulo={`${diaBr(d.data)} · ${TITULO_DO_REGISTRO[/** @type {keyof typeof TITULO_DO_REGISTRO} */ (tipo)] || t("machinery.diaDaMaquina", "Dia da máquina")}`}
                   texto={texto || "—"}
                   valor={valor}
                   testId="historico-dia"
@@ -135,29 +136,29 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
             })}
           </div>
         ) : (
-          <TextoVazio>Nada no diário no período.</TextoVazio>
+          <TextoVazio>{t("machinery.nadaNoDiarioNoPeriodo", "Nada no diário no período.")}</TextoVazio>
         )}
         {verTodos("diario", diario)}
 
-        <TituloDaSecao>Abastecimentos</TituloDaSecao>
+        <TituloDaSecao>{t("machinery.abastecimentos", "Abastecimentos")}</TituloDaSecao>
         {abastecimentos.length ? (
           <div className="mk-atp__lista" data-testid="historico-abastecimentos">
             {visiveis("abastecimentos", abastecimentos).map((a) => (
               <LinhaDaLista
                 key={a.id}
-                titulo={`${diaBr(a.data)} · ${String(a.produto_nome || "Combustível").toUpperCase()}`}
-                texto={[numeroDoTexto(a.leitura) !== null ? `Leitura ${comUnidade(a.leitura, unidade)}` : "", temValor(a.custo) ? reais(a.custo) : ""].filter(Boolean).join(" · ") || null}
+                titulo={`${diaBr(a.data)} · ${String(a.produto_nome || t("machinery.combustivel", "Combustível")).toUpperCase()}`}
+                texto={[numeroDoTexto(a.leitura) !== null ? t("machinery.leitura2", "Leitura {{leitura}}", { leitura: comUnidade(a.leitura, unidade) }) : "", temValor(a.custo) ? reais(a.custo) : ""].filter(Boolean).join(" · ") || null}
                 valor={`${numeroBr(numeroDoTexto(a.quantidade))} ${String(a.unidade || "L")}`}
                 testId="historico-abastecimento"
               />
             ))}
           </div>
         ) : (
-          <TextoVazio>Nenhum abastecimento no período.</TextoVazio>
+          <TextoVazio>{t("machinery.nenhumAbastecimentoNoPeriodo", "Nenhum abastecimento no período.")}</TextoVazio>
         )}
         {verTodos("abastecimentos", abastecimentos)}
 
-        <TituloDaSecao>Manutenções</TituloDaSecao>
+        <TituloDaSecao>{t("machinery.manutencoes", "Manutenções")}</TituloDaSecao>
         {manutencoes.length ? (
           <div className="mk-atp__lista" data-testid="historico-manutencoes">
             {visiveis("manutencoes", manutencoes).map((m) => (
@@ -167,8 +168,8 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
                 pilula={<Pilula tom={m.situacao === "CONCLUIDA" ? "ok" : "atencao"}>{rotuloDaSituacao(m.situacao)}</Pilula>}
                 texto={[
                   String(m.descricao || ""),
-                  m.itens?.length ? `${m.itens.length} peça${m.itens.length === 1 ? "" : "s"}` : "",
-                  numeroDoTexto(m.horas_parada) ? `${numeroBr(numeroDoTexto(m.horas_parada))} h parada` : "",
+                  m.itens?.length ? t("machinery.pecas2", { one: "{{count}} peça", other: "{{count}} peças" }, { count: m.itens.length }) : "",
+                  numeroDoTexto(m.horas_parada) ? t("machinery.hParada2", "{{horas}} h parada", { horas: numeroBr(numeroDoTexto(m.horas_parada)) }) : "",
                   m.oficina_nome ? String(m.oficina_nome).toUpperCase() : "",
                 ]
                   .filter(Boolean)
@@ -179,13 +180,13 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
             ))}
           </div>
         ) : (
-          <TextoVazio>Nenhuma manutenção no período.</TextoVazio>
+          <TextoVazio>{t("machinery.nenhumaManutencaoNoPeriodo", "Nenhuma manutenção no período.")}</TextoVazio>
         )}
         {verTodos("manutencoes", manutencoes)}
 
         {lancamentos.length ? (
           <>
-            <TituloDaSecao>Lançamentos de atividade</TituloDaSecao>
+            <TituloDaSecao>{t("machinery.lancamentosDeAtividade", "Lançamentos de atividade")}</TituloDaSecao>
             <div className="mk-atp__lista" data-testid="historico-lancamentos">
               {visiveis("lancamentos", lancamentos).map((l) => (
                 <LinhaDaLista
@@ -205,10 +206,10 @@ export default function TelaHistoricoDaMaquina({ bemId, nome = "", fazenda, hoje
   }
 
   return (
-    <CascaDetalhe titulo={titulo} sub={sub || "Histórico da máquina"} onVoltar={onVoltar} chaveTela={`historico-${bemId}`} anim="empurrar" data-testid="tela-historico-maquina">
+    <CascaDetalhe titulo={titulo} sub={sub || t("machinery.historicoDaMaquina", "Histórico da máquina")} onVoltar={onVoltar} chaveTela={`historico-${bemId}`} anim="empurrar" data-testid="tela-historico-maquina">
       <div className="mk-atp">
         <Cartao>
-          <CampoEscolha rotulo="Período" valor={periodo} opcoes={[...PERIODOS]} onEscolher={setPeriodo} testId="historico-periodo" semPesquisa />
+          <CampoEscolha rotulo={t("machinery.periodo", "Período")} valor={periodo} opcoes={[...PERIODOS]} onEscolher={setPeriodo} testId="historico-periodo" semPesquisa />
         </Cartao>
         {corpo}
       </div>

@@ -176,7 +176,7 @@ jobs:
     # antes de qualquer teste rodar.
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:16.13-alpine
+        image: mirror.gcr.io/library/postgres:17.11-alpine
         env:
           POSTGRES_USER: maike_ci
           POSTGRES_PASSWORD: maike_ci

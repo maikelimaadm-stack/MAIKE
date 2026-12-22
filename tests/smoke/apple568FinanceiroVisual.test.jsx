@@ -24,8 +24,9 @@ import { CENTROS_COLUNAS } from '@/components/gestao/TabelaCentros';
 import { BENS_COLUNAS } from '@/components/patrimonio/TabelaBens';
 import { PARCEIROS_COLUNAS, PARCEIROS_STORAGE_KEY } from '@/components/gestao/TabelaParceiros';
 import { Selo } from '@/components/financeiroGestao/ConsultaLancamento';
+import { semTraducao } from './helpers/semTraducao';
 
-const ler = (arquivo) => readFileSync(arquivo, 'utf8');
+const ler = (arquivo) => semTraducao(readFileSync(arquivo, 'utf8'));
 
 afterEach(() => {
   cleanup();

@@ -20,6 +20,9 @@ import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
 import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -36,10 +39,10 @@ export function avisoDoCochoNoDestino({ areaId, empresaId, pontos, eventos, hoje
   const ativos = pontos.filter((ponto) => ponto?.empresa_id === empresaId && ponto?.status !== "Inativo");
   const daEmpresa = (Array.isArray(eventos) ? eventos : []).filter((evento) => evento?.empresa_id === empresaId);
   const cochos = cochosDoPasto({ pontos: ativos, eventos: daEmpresa, hoje, areaId });
-  if (!cochos.length) return "Pasto destino sem cocho";
+  if (!cochos.length) return t("livestock.pastoDestinoSemCocho", "Pasto destino sem cocho");
   const frases = cochos
     .filter((cocho) => cocho.nivel?.saldoTipo === "estimado" && Number.isFinite(Number(cocho.nivel?.saldoKg)))
-    .map((cocho) => `Cocho ${cocho.nome} com ~${Math.round(Number(cocho.nivel.saldoKg)).toLocaleString("pt-BR")} kg (estimado)`);
+    .map((cocho) => t("livestock.cochoComKgEstimado", "Cocho {{nome}} com ~{{saldoKg}} kg (estimado)", { nome: cocho.nome, saldoKg: numeroNaTela(Math.round(Number(cocho.nivel.saldoKg))) }));
   return frases.length ? frases.join(" · ") : null;
 }
 
@@ -228,35 +231,35 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
     const erroData = conferirDataDoManejo(formData.data_movimentacao, hoje);
     if (erroData) {
-      notifyWarning("Atenção", erroData);
+      notifyWarning(t("common.atencao", "Atenção"), erroData);
       return;
     }
 
     if (!formData.area_saida_id) {
-      notifyWarning("Atenção", 'Selecione a área de saída');
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.selecioneAAreaDeSaida", "Selecione a área de saída"));
       return;
     }
 
     if (!formData.area_entrada_id) {
-      notifyWarning("Atenção", 'Selecione a área de entrada');
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.selecioneAAreaDeEntrada", "Selecione a área de entrada"));
       return;
     }
 
     if (formData.mover_todos === 'nao') {
       if (movimentacoesEfetivas(formData).length === 0) {
-        notifyWarning("Atenção", 'Marque pelo menos uma categoria');
+        notifyWarning(t("common.atencao", "Atenção"), t("livestock.marquePeloMenosUmaCategoria", "Marque pelo menos uma categoria"));
         return;
       }
 
       const temQuantidadeInvalida = movimentacoesEfetivas(formData).some((m) => !m.quantidade || m.quantidade <= 0);
       if (temQuantidadeInvalida) {
-        notifyWarning("Atenção", 'Todas as movimentações devem ter quantidade maior que zero');
+        notifyWarning(t("common.atencao", "Atenção"), t("livestock.todasAsMovimentacoesDevemTerQuantidadeMaior", "Todas as movimentações devem ter quantidade maior que zero"));
         return;
       }
 
       const categoriasExcedidas = Object.entries(totaisSolicitadosPorCategoria).filter(([categoria, total]) => total > (categoriasPorLote[categoria]?.quantidade_total || 0));
       if (categoriasExcedidas.length > 0) {
-        notifyWarning("Atenção", 'A soma movimentada por categoria excede o total disponível em um ou mais grupos.');
+        notifyWarning(t("common.atencao", "Atenção"), t("livestock.aSomaMovimentadaPorCategoriaExcedeO", "A soma movimentada por categoria excede o total disponível em um ou mais grupos."));
         return;
       }
     }
@@ -282,19 +285,19 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               modelo — cartão `.b1l-grupo`, título em cima e a linha única. */}
           {celular ? (
             <>
-              <B1LinhasGrupo titulo="Trajeto" testId="mov-rota">
+              <B1LinhasGrupo titulo={t("livestock.trajeto", "Trajeto")} testId="mov-rota">
                 {origemFixa ? (
-                  <B1Linha travado rotulo="Saindo de" testId="mov-saida-fixa" aria-readonly="true" valor={`${setorSaidaInfo?.nome ? `${textoDeLinha(setorSaidaInfo.nome)} · ` : ""}${areaSaidaInfo ? textoDeLinha(areaSaidaInfo.nome) : "pasto atual do lote"}`} />
+                  <B1Linha travado rotulo={t("livestock.saindoDe", "Saindo de")} testId="mov-saida-fixa" aria-readonly="true" valor={`${setorSaidaInfo?.nome ? `${textoDeLinha(setorSaidaInfo.nome)} · ` : ""}${areaSaidaInfo ? textoDeLinha(areaSaidaInfo.nome) : t("livestock.pastoAtualDoLote", "pasto atual do lote")}`} />
                 ) : (
                   <>
-              <FL label="Setor de saída" required>
+              <FL label={t("livestock.setorDeSaida", "Setor de saída")} required>
                 <B1Select value={formData.setor_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_saida_id: v === '__none__' ? '' : v, area_saida_id: '' }); }} className={LL_CTL}>
                     {setores.map((setor) =>
                     <option key={setor.id} value={setor.id}>{setor.nome}</option>
                     )}
                 </B1Select>
               </FL>
-              <FL label="Área e módulo de saída" required>
+              <FL label={t("livestock.areaEModuloDeSaida", "Área e módulo de saída")} required>
                 <B1Select value={formData.area_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, area_saida_id: v === '__none__' ? '' : v }); }} disabled={!formData.setor_saida_id} className={LL_CTL}>
                     {areasSaida.map((area) =>
                     <option key={area.id} value={area.id}>
@@ -313,23 +316,23 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                 onChange={(area) => setFormData((prev) => ({ ...prev, area_entrada_id: area.id, setor_entrada_id: area.setor_id || '' }))} />
               </B1LinhasGrupo>
               <B1LinhasGrupo>
-              <FL label="Data da Movimentação" required>
+              <FL label={t("livestock.dataDaMovimentacao", "Data da Movimentação")} required>
                 <B1DatePicker value={formData.data_movimentacao} min={minDataDosLotes(lotesOriginais)} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
               </FL>
-                <B1Linha rotulo="Mover todos?" obrigatorio tipo="chave">
-                  <ToggleSwitch ariaLabel="Mover todos?" checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
+                <B1Linha rotulo={t("livestock.moverTodos", "Mover todos?")} obrigatorio tipo="chave">
+                  <ToggleSwitch ariaLabel={t("livestock.moverTodos", "Mover todos?")} checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
                 </B1Linha>
               </B1LinhasGrupo>
-              <B1LinhasGrupo titulo="Categorias" testId="mov-categorias">
+              <B1LinhasGrupo titulo={t("livestock.categorias", "Categorias")} testId="mov-categorias">
                 {formData.movimentacoes.map((mov, index) =>
                   formData.mover_todos === "sim" ? (
-                    <B1Linha key={mov.categoria} tipo="item" testId="mov-categoria" rotulo={typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria} valor={`${mov.quantidade_maxima} cab`} cinza />
+                    <B1Linha key={mov.categoria} tipo="item" testId="mov-categoria" rotulo={typeof mov.categoria === "string" ? textoDeLinha(mostrarGravado(mov.categoria, "categoria")) : mov.categoria} valor={t("livestock.cabecasCurto", "{{n}} cab", { n: mov.quantidade_maxima })} cinza />
                   ) : (
                     <LinhaCategoria
                       key={mov.categoria}
                       testId="mov-categoria"
                       verbo="Mover"
-                      categoria={mov.categoria}
+                      categoria={mostrarGravado(mov.categoria, "categoria")}
                       total={mov.quantidade_maxima}
                       marcada={mov.selecionada !== false}
                       onMarcar={(sim) => handleMovimentacaoChange(index, "selecionada", sim)}
@@ -338,13 +341,13 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                     />
                   ),
                 )}
-                <Resumo rotulo="Movendo" testId="mov-resumo">{totalMovendo} de {totalDisponivel} cab</Resumo>
+                <Resumo rotulo={t("livestock.movendo", "Movendo")} testId="mov-resumo">{tn("livestock.deCab", "{{totalMovendo}} de {{totalDisponivel}} cab", { totalMovendo, totalDisponivel })}</Resumo>
               </B1LinhasGrupo>
             </>
           ) : (
             <>
           {/* D-PROD-432: cards brancos — Trajeto (saindo → entrando), data + "Mover todos?", Categorias. */}
-          <CartaoSimples titulo="Trajeto" data-testid="mov-rota">
+          <CartaoSimples titulo={t("livestock.trajeto", "Trajeto")} data-testid="mov-rota">
             <div className="mk-mv__rota">
             <div className="mk-mv__trilho" aria-hidden>
               <span className="mk-mv__ponto" />
@@ -356,21 +359,21 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
             <div className="mk-mv__locais">
               {origemFixa ?
               <div data-testid="mov-saida-fixa" className="mk-mv__campo mk-mv__campo--travado" aria-readonly="true">
-                  <span className="mk-mv__rotulo"><Lock size={12} aria-label="bloqueado" />Saindo de</span>
+                  <span className="mk-mv__rotulo"><Lock size={12} aria-label={t("livestock.bloqueado", "bloqueado")} />{t("livestock.saindoDe", "Saindo de")}</span>
                   <span className="mk-mv__valor">
                     {setorSaidaInfo?.nome ? `${setorSaidaInfo.nome} · ` : ""}
-                    <b>{areaSaidaInfo ? areaSaidaInfo.nome : "pasto atual do lote"}</b>
+                    <b>{areaSaidaInfo ? areaSaidaInfo.nome : t("livestock.pastoAtualDoLote", "pasto atual do lote")}</b>
                   </span>
                 </div> :
               <>
-              <FL label="Setor de saída" required>
+              <FL label={t("livestock.setorDeSaida", "Setor de saída")} required>
                 <B1Select value={formData.setor_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_saida_id: v === '__none__' ? '' : v, area_saida_id: '' }); }} className={LL_CTL}>
                     {setores.map((setor) =>
                     <option key={setor.id} value={setor.id}>{setor.nome}</option>
                     )}
                 </B1Select>
               </FL>
-              <FL label="Área e módulo de saída" required>
+              <FL label={t("livestock.areaEModuloDeSaida", "Área e módulo de saída")} required>
                 <B1Select value={formData.area_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, area_saida_id: v === '__none__' ? '' : v }); }} disabled={!formData.setor_saida_id} className={LL_CTL}>
                     {areasSaida.map((area) =>
                     <option key={area.id} value={area.id}>
@@ -393,17 +396,17 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
           <CartaoSimples className="mk-mv__card--linha">
             <div className="mk-mv__data">
-              <FL label="Data da Movimentação" required>
+              <FL label={t("livestock.dataDaMovimentacao", "Data da Movimentação")} required>
                 <B1DatePicker value={formData.data_movimentacao} min={minDataDosLotes(lotesOriginais)} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
               </FL>
             </div>
             <label className="mk-mv__todos">
-              <span>Mover todos? <span className="req">*</span></span>
-              <ToggleSwitch ariaLabel="Mover todos?" checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
+              <span>{t("livestock.moverTodos", "Mover todos?")} <span className="req">*</span></span>
+              <ToggleSwitch ariaLabel={t("livestock.moverTodos", "Mover todos?")} checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
             </label>
           </CartaoSimples>
 
-          <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="mov-categorias">
+          <CartaoSimples titulo={t("livestock.categorias", "Categorias")} className="mk-mv__cats" data-testid="mov-categorias">
             {formData.movimentacoes.map((mov, index) => {
               const todos = formData.mover_todos === 'sim';
               const marcada = mov.selecionada !== false;
@@ -412,12 +415,12 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                   {/* D-PROD-568 (item 9): com a caixa, ela e o nome são um alvo de toque só, de 44 pt. */}
                   {todos ?
                   <span className="mk-mv__cat-txt">
-                      <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria}</span>
+                      <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mostrarGravado(mov.categoria, "categoria")) : mov.categoria}</span>
                     </span> :
                   <label className="mk-mv__cat-toque">
-                      <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
+                      <input type="checkbox" className="mk-mv__check" aria-label={t("livestock.mover", "Mover {{categoria}}", { categoria: mostrarGravado(mov.categoria, "categoria") })} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
                       <span className="mk-mv__cat-txt">
-                        <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria}</span>
+                        <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mostrarGravado(mov.categoria, "categoria")) : mov.categoria}</span>
                         {!marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
                       </span>
                     </label>
@@ -425,21 +428,21 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                   {todos && <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span>}
                   {!todos && marcada &&
                   <span className="mk-mv__qtd">
-                      <input type="number" inputMode="numeric" min="1" max={mov.quantidade_maxima} aria-label={`Quantidade de ${mov.categoria}`} className="mk-mv__qtd-ed" value={mov.quantidade}
+                      <input type="number" inputMode="numeric" min="1" max={mov.quantidade_maxima} aria-label={t("livestock.quantidadeDe", "Quantidade de {{categoria}}", { categoria: mostrarGravado(mov.categoria, "categoria") })} className="mk-mv__qtd-ed" value={mov.quantidade}
                         onChange={(e) => { const v = quantidadeDeCabecasDigitada(e.target.value, mov.quantidade_maxima); if (v !== null) handleMovimentacaoChange(index, 'quantidade', v); }} />
-                      <span className="mk-mv__de">de</span>
-                      <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${mov.quantidade_maxima}`}><Lock size={12} aria-hidden />{mov.quantidade_maxima}</span>
+                      <span className="mk-mv__de">{t("livestock.de2", "de")}</span>
+                      <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={t("livestock.total3", "total {{quantidade_maxima}}", { quantidade_maxima: mov.quantidade_maxima })}><Lock size={12} aria-hidden />{mov.quantidade_maxima}</span>
                     </span>
                   }
                 </div>);
             })}
-            <div className="mk-mv__resumo" data-testid="mov-resumo"><span>Movendo</span><strong>{totalMovendo} de {totalDisponivel} cab</strong></div>
+            <div className="mk-mv__resumo" data-testid="mov-resumo"><span>{t("livestock.movendo", "Movendo")}</span><strong>{tn("livestock.deCab", "{{totalMovendo}} de {{totalDisponivel}} cab", { totalMovendo, totalDisponivel })}</strong></div>
           </CartaoSimples>
 
             </>
           )}
 
-          <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={loading} textoAcao="Confirmar Movimentação" textoEnviando="Movimentando..." enviando={loading} />
+          <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={loading} textoAcao={t("livestock.confirmarMovimentacao", "Confirmar Movimentação")} textoEnviando={t("livestock.movimentando", "Movimentando...")} enviando={loading} />
     </LancLoteForm>
     </>);
 

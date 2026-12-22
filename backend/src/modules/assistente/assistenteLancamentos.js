@@ -450,7 +450,8 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
 
 /** Tira do formato o que o sistema põe sozinho. @param {any} schema @param {string[]} [fixos] campos do `corpo_fixo` */
 /** Campos que a rota ainda aceita só vazios (o vínculo do abastecimento com a atividade saiu, D-PROD-383): o chat não vê nem manda. */
-export const CAMPOS_FORA_DO_CHAT = Object.freeze(['apontamento_id']);
+// D-PROD-671: o vínculo com uma entrada/saída do Estoque não vem pelo chat (sem leitor de documento do Estoque no tenant); pelo chat a confirmação gera o estoque como antes.
+export const CAMPOS_FORA_DO_CHAT = Object.freeze(['apontamento_id', 'vinculo_estoque_id']);
 
 const semAutomaticos = (schema, fixos = []) => {
   if (!schema || typeof schema !== 'object') return schema ?? null;

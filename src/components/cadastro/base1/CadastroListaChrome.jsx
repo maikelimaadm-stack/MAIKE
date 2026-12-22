@@ -25,6 +25,8 @@ import { trocaJanela } from "./janelaUnica";
 import { cn } from "@/lib/utils";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Plus = ICONE_DA_ACAO.novo.web;
@@ -135,7 +137,7 @@ export default function CadastroListaChrome({
   onEdit,
   onDelete,
   onDuplicate,
-  createLabel = "Novo",
+  createLabel = t("common.novo", "Novo"),
   searchValue = "",
   onSearchChange,
   onSearchApply,
@@ -159,7 +161,7 @@ export default function CadastroListaChrome({
   extraToolbarNoFlutuante = undefined,
   createText = undefined,
   additionalMoreActions = null,
-  exportCsvLabel = "Exportar (CSV)",
+  exportCsvLabel = t("common.exportarCsv", "Exportar (CSV)"),
   onExportCsv,
   onPrint,
   pageSize = 100,
@@ -188,9 +190,9 @@ export default function CadastroListaChrome({
 }) {
   const celular = useCelular();
   // Abaixo do desktop os cards se alinham sozinhos — sem "Layout dos cards".
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(CONSULTAS_DE_TELA.computador);
   // < 768px o cabeçalho do app tem ✕, ações e ✓ da edição: a barra some inteira.
-  const shellDoCelular = useMediaQuery("(max-width: 767px)");
+  const shellDoCelular = useMediaQuery(CONSULTAS_DE_TELA.celular);
   const oneSelected = selectedCount === 1;
   const anySelected = selectedCount > 0;
   const [showChips, setShowChips] = useState(true);
@@ -204,10 +206,10 @@ export default function CadastroListaChrome({
   // tirar pois já tem no botão de mais"): no celular elas ficam no botão flutuante, ao lado de "Novo" (como no
   // registro em leitura), e no menu "Mais opções" (⚡), na seção dos marcados.
   const acoesDaSelecao = /** @type {Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>} */ ([
-    onEdit && oneSelected ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit } : null,
-    onDuplicate && oneSelected ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate } : null,
+    onEdit && oneSelected ? { key: "editar", label: t("common.editar", "Editar"), icon: <Pencil />, onSelect: onEdit } : null,
+    onDuplicate && oneSelected ? { key: "duplicar", label: t("common.duplicar", "Duplicar"), icon: <Copy />, onSelect: onDuplicate } : null,
     ...(extraToolbarNoFlutuante ?? []),
-    onDelete && anySelected ? { key: "excluir", label: "Excluir", icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
+    onDelete && anySelected ? { key: "excluir", label: t("common.excluir", "Excluir"), icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
   ].filter(Boolean));
   // Lugar da faixa de filtros rápidos (a grade desenha nela por portal — D-PROD-164).
   const [filtrosRapidosSlot, setFiltrosRapidosSlot] = useState(/** @type {HTMLElement | null} */ (null));
@@ -252,7 +254,7 @@ export default function CadastroListaChrome({
 
   const cardsToolsInMenu = Boolean(cardsToolbar);
   const attachTitle =
-    attachDisabledReason ?? (oneSelected ? "Anexos" : "Selecione um registro");
+    attachDisabledReason ?? (oneSelected ? t("common.anexos", "Anexos") : t("common.selecioneUmRegistro", "Selecione um registro"));
   const showAttachControl = Boolean(onAttach);
 
   const extraMenuItems = useMemo(
@@ -275,7 +277,7 @@ export default function CadastroListaChrome({
     () => [
       {
         key: "attach-info",
-        label: "Anexos",
+        label: t("common.anexos", "Anexos"),
         icon: <Paperclip className="h-4 w-4" />,
         disabled: true,
         title: attachTitle,
@@ -284,13 +286,13 @@ export default function CadastroListaChrome({
       ...extraMenuItems,
       {
         key: "clear-filters",
-        label: "Limpar filtros",
+        label: t("common.limparFiltros", "Limpar filtros"),
         icon: <FilterX className="h-4 w-4" />,
         hidden: !celular || !onClearFilters || !filtersActive || recordMode,
       },
       {
         key: "clear-search",
-        label: "Limpar pesquisa",
+        label: t("common.limparPesquisa", "Limpar pesquisa"),
         icon: <SearchX className="h-4 w-4" />,
         hidden: !celular || !onSearchChange || !(searchCommittedValue || searchActive) || recordMode,
       },
@@ -302,23 +304,23 @@ export default function CadastroListaChrome({
         // D-PROD-567: o app do aparelho não baixa arquivo nem imprime; só no site.
         hidden: !podeImprimirEExportar(),
       },
-      { key: "print", label: "Imprimir", icon: <Printer className="h-4 w-4" />, disabled: !onPrint, hidden: !podeImprimirEExportar() },
+      { key: "print", label: t("common.imprimir", "Imprimir"), icon: <Printer className="h-4 w-4" />, disabled: !onPrint, hidden: !podeImprimirEExportar() },
       {
         key: "cfg",
-        label: "Configurar colunas",
+        label: t("common.configurarColunas", "Configurar colunas"),
         icon: <Columns3 className="h-4 w-4" />,
         disabled: !onConfigureColumns || viewMode !== "table",
       },
       {
         key: "cards-layout",
-        label: "Layout dos cartões",
+        label: t("common.layoutDosCartoes", "Layout dos cartões"),
         icon: <LayoutGrid className="h-4 w-4" />,
         disabled: !cardsToolsInMenu || viewMode !== "cards",
         hidden: !desktop,
       },
       {
         key: "card-fields",
-        label: "Campos dos cartões",
+        label: t("common.camposDosCartoes", "Campos dos cartões"),
         icon: <ListChecks className="h-4 w-4" />,
         disabled: !cardsToolsInMenu || viewMode !== "cards",
       },
@@ -409,7 +411,7 @@ export default function CadastroListaChrome({
       ? {
           editing: Boolean(recordEditing),
           title: recordInfo?.title ?? "",
-          subtitle: [recordInfo?.code, recordEditing ? (recordInfo?.onGo ? "Edição" : "Novo") : "Visualização"]
+          subtitle: [recordInfo?.code, recordEditing ? (recordInfo?.onGo ? t("inventory.edicao", "Edição") : t("common.novo", "Novo")) : t("common.visualizacao", "Visualização")]
             .filter(Boolean)
             .join(" • "),
           onBack: onRecordBack ?? (() => onViewModeChange?.("list")),
@@ -444,7 +446,7 @@ export default function CadastroListaChrome({
       ) : null}
       <MenuSuspenso
         menu={menuDoComputador}
-        rotulo="Mais opções"
+        rotulo={t("common.maisOpcoes", "Mais opções")}
         className="tb-btn tb-btn-icon"
         classeDoMenu={cn("mg-mais-opcoes", skinAtivo && "b1-portal-compras")}
         botaoProps={{ "data-ds-interaction": "button" }}
@@ -492,7 +494,7 @@ export default function CadastroListaChrome({
               ? []
               : acoesDaSelecao.map((a) => ({
                   key: a.key,
-                  label: a.key === "excluir" && selectedCount > 1 ? `Excluir (${selectedCount})` : a.label,
+                  label: a.key === "excluir" && selectedCount > 1 ? t("common.excluir2", "Excluir ({{selectedCount}})", { selectedCount }) : a.label,
                   destrutivo: a.tone === "red",
                   simbolo: SIMBOLO_DA_SELECAO[/** @type {keyof typeof SIMBOLO_DA_SELECAO} */ (a.key)],
                 })),
@@ -519,7 +521,7 @@ export default function CadastroListaChrome({
   const cicloDeVer = mobileV2 && formasDeVer
     ? /** @type {Array<'cards'|'table'|'record'>} */ (["cards", "table", "record"]).filter((f) => formasDeVer[f])
     : [];
-  const NOME_DA_FORMA = { cards: "Lista", table: "Tabela", record: "Registro" };
+  const NOME_DA_FORMA = { cards: t("navigation.lista", "Lista"), table: t("common.tabela", "Tabela"), record: t("common.registro", "Registro") };
   const IconeDaForma = formaAtual === "record" ? FileText : formaAtual === "cards" ? List : Table2;
   const proximaForma = cicloDeVer.length > 1
     ? cicloDeVer[(cicloDeVer.indexOf(/** @type {any} */ (formaAtual)) + 1) % cicloDeVer.length]
@@ -602,8 +604,8 @@ export default function CadastroListaChrome({
         />
       ) : (
         <IconBtn
-          aria-label="Abrir pesquisa"
-          title="Pesquisar"
+          aria-label={t("common.abrirPesquisa", "Abrir pesquisa")}
+          title={t("common.pesquisar2", "Pesquisar")}
           className={searchActive || searchCommittedValue ? "is-filter-on" : undefined}
           onClick={() => setSearchExpanded(true)}
         >
@@ -629,8 +631,8 @@ export default function CadastroListaChrome({
           <button
             type="button"
             className={cn("mk-dial__extra", buscaAplicada && "is-filter-on")}
-            aria-label="Pesquisar"
-            title="Pesquisar"
+            aria-label={t("common.pesquisar2", "Pesquisar")}
+            title={t("common.pesquisar2", "Pesquisar")}
             aria-expanded={buscaAberta}
             data-testid="busca-da-tela"
             onClick={abrirBusca}
@@ -642,8 +644,8 @@ export default function CadastroListaChrome({
           <button
             type="button"
             className="mk-dial__extra"
-            aria-label={`Visualização: ${NOME_DA_FORMA[/** @type {'cards'|'table'|'record'} */ (formaAtual)] ?? "Tabela"}. Tocar troca para ${NOME_DA_FORMA[proximaForma]}`}
-            title={`Ver como ${NOME_DA_FORMA[proximaForma]}`}
+            aria-label={t("common.visualizacaoTocarTrocaPara", "Visualização: {{NOME_DA_FORMA}}. Tocar troca para {{NOME_DA_FORMA2}}", { NOME_DA_FORMA: NOME_DA_FORMA[/** @type {'cards'|'table'|'record'} */ (formaAtual)] ?? t("common.tabela", "Tabela"), NOME_DA_FORMA2: NOME_DA_FORMA[proximaForma] })}
+            title={t("common.verComo", "Ver como {{NOME_DA_FORMA}}", { NOME_DA_FORMA: NOME_DA_FORMA[proximaForma] })}
             data-forma={formaAtual}
             data-testid="troca-de-visualizacao"
             onClick={trocarVisualizacao}
@@ -662,7 +664,7 @@ export default function CadastroListaChrome({
       {searchRow}
       {showAttachControl && !(recordMode && recordEditing) ? (
         <IconBtn
-          aria-label="Anexos"
+          aria-label={t("common.anexos", "Anexos")}
           title={attachTitle}
           disabled={!oneSelected || !onAttach}
           onClick={() => onAttach?.()}
@@ -712,8 +714,8 @@ export default function CadastroListaChrome({
                   onClick={onEdit}
                   disabled={!oneSelected}
                   tabIndex={showListPrimaryToolbar && oneSelected ? undefined : -1}
-                  aria-label="Editar"
-                  title="Editar"
+                  aria-label={t("common.editar", "Editar")}
+                  title={t("common.editar", "Editar")}
                   className={cn("mg-act-ic mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
@@ -726,8 +728,8 @@ export default function CadastroListaChrome({
                   onClick={onDuplicate}
                   disabled={!oneSelected}
                   tabIndex={showListPrimaryToolbar && oneSelected ? undefined : -1}
-                  aria-label="Duplicar"
-                  title="Duplicar"
+                  aria-label={t("common.duplicar", "Duplicar")}
+                  title={t("common.duplicar", "Duplicar")}
                   className={cn("mg-act-ic mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden />
@@ -739,8 +741,8 @@ export default function CadastroListaChrome({
                   tone="red"
                   onClick={onDelete}
                   tabIndex={showListPrimaryToolbar && anySelected ? undefined : -1}
-                  aria-label={selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir"}
-                  title={selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir"}
+                  aria-label={selectedCount > 1 ? t("common.excluir2", "Excluir ({{selectedCount}})", { selectedCount }) : t("common.excluir", "Excluir")}
+                  title={selectedCount > 1 ? t("common.excluir2", "Excluir ({{selectedCount}})", { selectedCount }) : t("common.excluir", "Excluir")}
                   className="mg-act-ic mg-toolbar__action--wide"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
@@ -776,7 +778,7 @@ export default function CadastroListaChrome({
         {acoesPrincipaisDaLista}
         {showAttachControl && recordMode && recordEditing ? (
           <IconBtn
-            aria-label="Anexos"
+            aria-label={t("common.anexos", "Anexos")}
             title={attachTitle}
             disabled={!oneSelected || !onAttach}
             onClick={() => onAttach?.()}
@@ -811,8 +813,8 @@ export default function CadastroListaChrome({
           {/* No celular o funil é a entrada das pílulas (folha "Filtros"); no computador e no tablet fica o "+ Filtro" da faixa */}
           {celular && fieldFilterAvailable && !recordMode ? (
             <IconBtn
-              aria-label="Filtros"
-              title="Filtros"
+              aria-label={t("common.filtros", "Filtros")}
+              title={t("common.filtros", "Filtros")}
               className={cn("mg-filtros-btn", filtersActive && "is-filter-on")}
               onClick={(event) => pedirFiltroPorCampo(event.currentTarget.getBoundingClientRect())}
               data-testid="b1-field-filter"
@@ -823,8 +825,8 @@ export default function CadastroListaChrome({
           {onClearFilters && !celular ? (
             <FluidSlot open={filtersActive}>
               <IconBtn
-                aria-label="Limpar filtros"
-                title="Limpar filtros"
+                aria-label={t("common.limparFiltros", "Limpar filtros")}
+                title={t("common.limparFiltros", "Limpar filtros")}
                 className="is-filter-active"
                 onClick={onClearFilters}
                 tabIndex={filtersActive ? undefined : -1}
@@ -837,7 +839,7 @@ export default function CadastroListaChrome({
           {!barraTabelaAtiva && !celular ? searchRow : null}
           {!barraTabelaAtiva && showAttachControl && !(recordMode && recordEditing) ? (
             <IconBtn
-              aria-label="Anexos"
+              aria-label={t("common.anexos", "Anexos")}
               title={attachTitle}
               disabled={!oneSelected || !onAttach}
               onClick={() => onAttach?.()}
@@ -865,8 +867,8 @@ export default function CadastroListaChrome({
           {!secondaryToolsLocked && onClearFilters ? (
             <FluidSlot open={filtersActive}>
               <IconBtn
-                aria-label="Limpar filtros"
-                title="Limpar filtros"
+                aria-label={t("common.limparFiltros", "Limpar filtros")}
+                title={t("common.limparFiltros", "Limpar filtros")}
                 className="is-filter-active"
                 onClick={onClearFilters}
                 tabIndex={filtersActive ? undefined : -1}
@@ -878,7 +880,7 @@ export default function CadastroListaChrome({
           ) : null}
           {showAttachControl && !(recordMode && recordEditing) ? (
             <IconBtn
-              aria-label="Anexos"
+              aria-label={t("common.anexos", "Anexos")}
               title={attachTitle}
               disabled={!oneSelected || !onAttach}
               onClick={() => onAttach?.()}
@@ -920,15 +922,15 @@ export default function CadastroListaChrome({
       <IconBtn
         size="sm"
         aria-expanded={showChips}
-        aria-label={showChips ? "Recolher faixa de filtros" : "Mostrar faixa de filtros"}
-        title={showChips ? "Recolher faixa de filtros" : "Mostrar faixa de filtros"}
+        aria-label={showChips ? t("common.recolherFaixaDeFiltros", "Recolher faixa de filtros") : t("common.mostrarFaixaDeFiltros", "Mostrar faixa de filtros")}
+        title={showChips ? t("common.recolherFaixaDeFiltros", "Recolher faixa de filtros") : t("common.mostrarFaixaDeFiltros", "Mostrar faixa de filtros")}
         active={showChips}
         onClick={() => setShowChips((v) => !v)}
       >
         {showChips ? <ListX className="h-4 w-4" /> : <ListPlus className="h-4 w-4" />}
       </IconBtn>
       <div className="mg-pills-rail__content" aria-hidden={!showChips}>
-        <IconBtn size="sm" aria-label="Rolar filtros para a esquerda" onClick={() => scrollStrip(-240)}>
+        <IconBtn size="sm" aria-label={t("common.rolarFiltrosParaAEsquerda", "Rolar filtros para a esquerda")} onClick={() => scrollStrip(-240)}>
           <ChevronLeft className="h-4 w-4" />
         </IconBtn>
         <div
@@ -940,19 +942,19 @@ export default function CadastroListaChrome({
             <span className="mg-pills-rail__hint">
               {filterRailHint ??
                 (cardsModeAvailable
-                  ? "Filtros no menu ⋮ da grade; modo cards no alternador à direita."
-                  : "Filtros por coluna na grade (menu ⋮ no cabeçalho).")}
+                  ? t("common.filtrosNoMenuDaGradeModoCards", "Filtros no menu ⋮ da grade; modo cards no alternador à direita.")
+                  : t("common.filtrosPorColunaNaGradeMenuNo", "Filtros por coluna na grade (menu ⋮ no cabeçalho)."))}
             </span>
           ) : null}
         </div>
-        <IconBtn size="sm" aria-label="Rolar filtros para a direita" onClick={() => scrollStrip(240)}>
+        <IconBtn size="sm" aria-label={t("common.rolarFiltrosParaADireita", "Rolar filtros para a direita")} onClick={() => scrollStrip(240)}>
           <ChevronRight className="h-4 w-4" />
         </IconBtn>
         {onClearFilters ? (
           <IconBtn
             size="sm"
-            aria-label="Limpar todos os filtros"
-            title="Limpar todos os filtros"
+            aria-label={t("common.limparTodosOsFiltros", "Limpar todos os filtros")}
+            title={t("common.limparTodosOsFiltros", "Limpar todos os filtros")}
             disabled={!filtersActive}
             className={filtersActive ? "is-filter-active" : undefined}
             onClick={onClearFilters}
@@ -969,20 +971,20 @@ export default function CadastroListaChrome({
   const pagerIndex = recordInfo?.index ?? 0;
   const pagerTotal = recordInfo?.total ?? 0;
   const recordPager = showRecordPager ? (
-    <nav className="mg-rec-pager no-print" aria-label="Navegação entre registros">
-      <button type="button" className="mg-rec-pager__btn" aria-label="Primeiro registro" title="Primeiro registro" disabled={pagerIndex <= 0} onClick={() => recordInfo.onGo(0)}>
+    <nav className="mg-rec-pager no-print" aria-label={t("common.navegacaoEntreRegistros", "Navegação entre registros")}>
+      <button type="button" className="mg-rec-pager__btn" aria-label={t("common.primeiroRegistro", "Primeiro registro")} title={t("common.primeiroRegistro", "Primeiro registro")} disabled={pagerIndex <= 0} onClick={() => recordInfo.onGo(0)}>
         <ChevronsLeft size={18} aria-hidden />
       </button>
-      <button type="button" className="mg-rec-pager__btn" aria-label="Registro anterior" title="Registro anterior" disabled={pagerIndex <= 0} onClick={() => recordInfo.onGo(pagerIndex - 1)}>
+      <button type="button" className="mg-rec-pager__btn" aria-label={t("common.registroAnterior", "Registro anterior")} title={t("common.registroAnterior", "Registro anterior")} disabled={pagerIndex <= 0} onClick={() => recordInfo.onGo(pagerIndex - 1)}>
         <ChevronLeft size={20} aria-hidden />
       </button>
       <span className="mg-rec-pager__pos">
         {pagerIndex + 1}/{pagerTotal}
       </span>
-      <button type="button" className="mg-rec-pager__btn" aria-label="Próximo registro" title="Próximo registro" disabled={pagerIndex >= pagerTotal - 1} onClick={() => recordInfo.onGo(pagerIndex + 1)}>
+      <button type="button" className="mg-rec-pager__btn" aria-label={t("common.proximoRegistro", "Próximo registro")} title={t("common.proximoRegistro", "Próximo registro")} disabled={pagerIndex >= pagerTotal - 1} onClick={() => recordInfo.onGo(pagerIndex + 1)}>
         <ChevronRight size={20} aria-hidden />
       </button>
-      <button type="button" className="mg-rec-pager__btn" aria-label="Último registro" title="Último registro" disabled={pagerIndex >= pagerTotal - 1} onClick={() => recordInfo.onGo(pagerTotal - 1)}>
+      <button type="button" className="mg-rec-pager__btn" aria-label={t("common.ultimoRegistro", "Último registro")} title={t("common.ultimoRegistro", "Último registro")} disabled={pagerIndex >= pagerTotal - 1} onClick={() => recordInfo.onGo(pagerTotal - 1)}>
         <ChevronsRight size={18} aria-hidden />
       </button>
     </nav>
@@ -1011,7 +1013,7 @@ export default function CadastroListaChrome({
       ) : (
         <div className="mg-summary__counts" />
       )}
-      {loadingMore && celular ? <span className="mg-summary__loading">Carregando…</span> : null}
+      {loadingMore && celular ? <span className="mg-summary__loading">{t("common.carregando", "Carregando…")}</span> : null}
       {recordMode && temNavegacao(contextoNav.info) ? (
         <span className="mg-summary__footer-actions">
           <NavegacaoDoRegistro info={contextoNav.info} />
@@ -1020,7 +1022,7 @@ export default function CadastroListaChrome({
         <span className="mg-summary__footer-actions">
           {onPageSizeChange ? (
             <MgSelect
-              ariaLabel="Quantidade de registros por carregamento"
+              ariaLabel={t("common.quantidadeDeRegistrosPorCarregamento", "Quantidade de registros por carregamento")}
               className="mg-pill-select"
               wrapClassName="mg-pill-select-wrap"
               contentClassName="mg-pill-select-panel min-w-[var(--radix-popover-trigger-width)]"
@@ -1032,8 +1034,8 @@ export default function CadastroListaChrome({
           ) : null}
           {onLoadMore ? (
             <IconBtn
-              aria-label="Carregar mais registros"
-              title="Carregar mais registros"
+              aria-label={t("common.carregarMaisRegistros", "Carregar mais registros")}
+              title={t("common.carregarMaisRegistros", "Carregar mais registros")}
               disabled={!hasMore || loadingMore}
               onClick={onLoadMore}
             >
@@ -1111,7 +1113,7 @@ export default function CadastroListaChrome({
           acoes={[
             ...acoesDaSelecao.filter((a) => a.key === "excluir").map((a) => ({
               ...a,
-              label: selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir",
+              label: selectedCount > 1 ? t("common.excluir2", "Excluir ({{selectedCount}})", { selectedCount }) : t("common.excluir", "Excluir"),
             })),
             ...acoesDaSelecao.filter((a) => a.key !== "excluir" && a.key !== "editar"),
             ...acoesDaSelecao.filter((a) => a.key === "editar"),

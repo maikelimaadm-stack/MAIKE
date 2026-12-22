@@ -8,6 +8,10 @@
 
 import { somarUa } from '@/domain/pastagem/unidadeAnimal';
 import { diasEntre } from '@/lib/diaCivil';
+import { comSimbolo, dataPorExtenso, numeroNaTela } from '@/lib/regional/formato';
+import { idiomaAtual, t } from '@/lib/i18n';
+import { IDIOMA_PADRAO } from '@/lib/i18n/idiomas';
+import { mostrarGravado } from '@/lib/i18n/gravados';
 
 const num = (/** @type {unknown} */ v) => {
   const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
@@ -18,7 +22,7 @@ const ordemPt = (/** @type {string} */ a, /** @type {string} */ b) => a.localeCo
 
 /** Nome da categoria de um grupo do rebanho (a de manejo; sem ela, a do cadastro). */
 export const categoriaDoGrupo = (/** @type {any} */ item) =>
-  String(item?.categoria_manejo_nome || item?.categoria || '').trim() || 'Sem categoria';
+  String(item?.categoria_manejo_nome || mostrarGravado(item?.categoria, 'categoria') || '').trim() || t("common.semCategoria", "Sem categoria");
 
 /**
  * Cabeças por categoria, da maior para a menor. Passando de `limite`, o resto vira "Outras".
@@ -40,7 +44,7 @@ export const rebanhoPorCategoria = (itens, limite = 6) => {
     .sort((a, b) => b.cabecas - a.cabecas || ordemPt(a.nome, b.nome));
   if (lista.length <= limite) return lista;
   const resto = lista.slice(limite - 1).reduce((t, c) => t + c.cabecas, 0);
-  return [...lista.slice(0, limite - 1), { nome: 'Outras', cabecas: resto }];
+  return [...lista.slice(0, limite - 1), { nome: t("common.outras", "Outras"), cabecas: resto }];
 };
 
 /** @param {any[]} itens */
@@ -66,13 +70,38 @@ export const diaIsoAtras = (/** @type {number} */ dias, agora = new Date()) => {
 export const datasDaSerie = (agora = new Date()) => [30, 25, 20, 15, 10, 5, 0].map((d) => diaIsoAtras(d, agora));
 
 /**
+ * A régua do gráfico do rebanho: três marcas em números redondos (1.200 · 1.230 · 1.260) que cobrem todas as
+ * leituras. O passo é 1, 2, 3 ou 5 vezes uma potência de 10, e nunca menor que 1% do rebanho, para uma cabeça a mais
+ * não parecer um salto. Sem variação, a linha fica perto do meio.
+ * @param {number[]} valores
+ * @returns {{ min: number, max: number, marcas: number[] } | null} marcas de cima para baixo
+ */
+export const escalaDaSerie = (valores) => {
+  const validos = (Array.isArray(valores) ? valores : []).filter((v) => Number.isFinite(v));
+  if (!validos.length) return null;
+  const menor = Math.min(...validos);
+  const maior = Math.max(...validos);
+  const passoMinimo = Math.max(1, maior * 0.01, (maior - menor) / 2);
+  for (let potencia = 1; ; potencia *= 10) {
+    for (const fator of [1, 2, 3, 5]) {
+      const passo = fator * potencia;
+      if (passo < passoMinimo) continue;
+      let base = Math.floor(menor / passo) * passo;
+      if (maior === menor) base = Math.max(0, base - passo);
+      if (base + passo * 2 >= maior) return { min: base, max: base + passo * 2, marcas: [base + passo * 2, base + passo, base] };
+    }
+  }
+};
+
+/**
  * A linha do rebanho: os pontos (data, total) viram coordenadas do desenho.
  * D-PROD-567 (item 5): o X é pela DATA (`diasEntre`), não pela posição na lista: uma leitura que falhou deixa o
  * espaço dela, em vez de juntar os vizinhos e esticar o tempo. Sem datas válidas, volta ao espaço igual.
  * @param {{ data: string, total: number }[]} pontos
- * @param {{ largura: number, altura: number }} caixa
+ * @param {{ largura: number, altura: number, escala?: { min: number, max: number } | null }} caixa com `escala`, a linha
+ *   usa a régua (`escalaDaSerie`); sem ela, ocupa a altura toda com 15% de folga.
  */
-export const caminhoDaSerie = (pontos, { largura, altura }) => {
+export const caminhoDaSerie = (pontos, { largura, altura, escala = null }) => {
   const validos = (Array.isArray(pontos) ? pontos : []).filter((p) => Number.isFinite(p?.total));
   if (validos.length < 2) return null;
   const vao = diasEntre(validos[0].data, validos[validos.length - 1].data);
@@ -85,15 +114,15 @@ export const caminhoDaSerie = (pontos, { largura, altura }) => {
     max += 1;
   }
   const folga = (max - min) * 0.15;
-  min -= folga;
-  max += folga;
+  min = escala ? escala.min : min - folga;
+  max = escala ? escala.max : max + folga;
   const passo = largura / (validos.length - 1);
   const coords = validos.map((p, i) => ({
     x: Number((pelaData ? (/** @type {number} */ (diasEntre(validos[0].data, p.data)) / /** @type {number} */ (vao)) * largura : i * passo).toFixed(1)),
     y: Number((altura - ((p.total - min) / (max - min)) * altura).toFixed(1)),
   }));
   const linha = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x} ${c.y}`).join(' ');
-  return { linha, area: `${linha} L${largura} ${altura} L0 ${altura} Z`, ultimo: coords[coords.length - 1], coords };
+  return { linha, ultimo: coords[coords.length - 1], coords };
 };
 
 /**
@@ -102,7 +131,7 @@ export const caminhoDaSerie = (pontos, { largura, altura }) => {
  * @param {{ data: string }|undefined} ultimo
  * @param {string} hoje AAAA-MM-DD
  */
-export const rotuloDoUltimoPonto = (ultimo, hoje) => (ultimo?.data && ultimo.data === hoje ? 'hoje' : diaCurto(ultimo?.data ?? null));
+export const rotuloDoUltimoPonto = (ultimo, hoje) => (ultimo?.data && ultimo.data === hoje ? t("livestock.hoje", "hoje") : diaCurto(ultimo?.data ?? null));
 
 /**
  * D-PROD-567 (item 5): o intervalo real da variação do rebanho — " no mês" quando vai de 30 dias atrás até hoje;
@@ -114,16 +143,16 @@ export const periodoDaVariacao = (pontos) => {
   if (!Array.isArray(pontos) || pontos.length < 2) return null;
   const dias = diasEntre(pontos[0].data, pontos[pontos.length - 1].data);
   if (dias == null) return null;
-  if (dias >= 30) return ' no mês';
-  return dias === 1 ? ' em 1 dia' : ` em ${dias} dias`;
+  if (dias >= 30) return t("common.noMes", " no mês");
+  return t("common.emDias", { one: " em {{count}} dia", other: " em {{count}} dias" }, { count: dias });
 };
 
 /** As quatro faixas do pasto, na ordem da barra, com o nome que a pessoa lê. */
 export const FAIXAS_DE_OCUPACAO = Object.freeze([
-  { status: 'Disponível', nome: 'Em descanso', cor: 'var(--mk-inicio-descanso)' },
-  { status: 'Médio', nome: 'Médio', cor: 'var(--mk-inicio-medio)' },
-  { status: 'Alto', nome: 'Alto', cor: 'var(--mk-inicio-alto)' },
-  { status: 'Sobrepastoreado', nome: 'Acima da capacidade', cor: 'var(--mk-inicio-acima)' },
+  { status: 'Disponível', get nome() { return t("common.emDescanso", "Em descanso"); }, cor: 'var(--mk-inicio-descanso)' },
+  { status: 'Médio', get nome() { return t("common.ocupacaoMedia", "Médio"); }, cor: 'var(--mk-inicio-medio)' },
+  { status: 'Alto', get nome() { return t("common.ocupacaoAlta", "Alto"); }, cor: 'var(--mk-inicio-alto)' },
+  { status: 'Sobrepastoreado', get nome() { return t("common.acimaDaCapacidade", "Acima da capacidade"); }, cor: 'var(--mk-inicio-acima)' },
 ]);
 
 /**
@@ -159,7 +188,7 @@ export const ocupacaoDosPastos = (areas, empresaId, grupos = []) => {
       const { ua, medidos } = somarUa(porArea.get(a.id) || []);
       return {
         id: a.id,
-        nome: String(a.nome || a.nome_area || 'Pasto'),
+        nome: String(a.nome || a.nome_area || t("livestock.pasto3", "Pasto")),
         carga: capacidade > 0 && medidos > 0 ? ua / capacidade : null,
         uaPorHa: hectares > 0 && medidos > 0 ? ua / hectares : null,
       };
@@ -178,7 +207,7 @@ export const ocupacaoDosPastos = (areas, empresaId, grupos = []) => {
  */
 export const resumoDoEstoque = (relatorio, produtos, empresaId, limite = 5) => {
   const categorias = (Array.isArray(relatorio?.categorias) ? relatorio.categorias : [])
-    .map((c) => ({ nome: String(c.categoria || 'Sem categoria'), valor: num(c.valor), produtos: num(c.produtos) }))
+    .map((c) => ({ nome: String(c.categoria || t("common.semCategoria", "Sem categoria")), valor: num(c.valor), produtos: num(c.produtos) }))
     .filter((c) => c.valor > 0)
     .sort((a, b) => b.valor - a.valor || ordemPt(a.nome, b.nome));
   const porValor =
@@ -186,7 +215,7 @@ export const resumoDoEstoque = (relatorio, produtos, empresaId, limite = 5) => {
       ? categorias
       : [
           ...categorias.slice(0, limite - 1),
-          { nome: 'Outros', valor: categorias.slice(limite - 1).reduce((t, c) => t + c.valor, 0), produtos: 0 },
+          { nome: t("common.outros", "Outros"), valor: categorias.slice(limite - 1).reduce((t, c) => t + c.valor, 0), produtos: 0 },
         ];
   /** @type {Map<string, { nome: string, unidade: string, saldo: number }>} */
   const saldoPorProduto = new Map();
@@ -204,7 +233,7 @@ export const resumoDoEstoque = (relatorio, produtos, empresaId, limite = 5) => {
     if (minimo <= 0) continue;
     const s = saldoPorProduto.get(p.id);
     const saldo = s ? s.saldo : 0;
-    const nome = s?.nome || String(p.nome_produto || p.nome || 'Produto');
+    const nome = s?.nome || String(p.nome_produto || p.nome || t("inventory.produto", "Produto"));
     const unidade = s?.unidade || '';
     if (saldo <= 0) alertas.push({ nome, situacao: 'zerado', saldo: 0, unidade });
     else if (saldo < minimo) alertas.push({ nome, situacao: 'abaixo', saldo, unidade });
@@ -308,19 +337,29 @@ export const tarefasDeHoje = (tarefas, empresaId, hoje, estaAtrasada, limite = 4
 };
 
 /** "1.248" */
-export const inteiro = (/** @type {number} */ n) => Math.round(n).toLocaleString('pt-BR');
+export const inteiro = (/** @type {number} */ n) => numeroNaTela(Math.round(n));
 
 /** "R$ 37,1 mil" / "R$ 912" / "R$ 1,2 mi" */
 export const reaisCurto = (/** @type {number} */ v) => {
-  if (Math.abs(v) >= 1e6) return `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`;
-  if (Math.abs(v) >= 1e3) return `R$ ${(v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
-  return `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+  if (Math.abs(v) >= 1e6) return comSimbolo(`${numeroNaTela(v / 1e6, { maximumFractionDigits: 1 })} mi`);
+  if (Math.abs(v) >= 1e3) return comSimbolo(`${numeroNaTela(v / 1e3, { maximumFractionDigits: 1 })} mil`);
+  return comSimbolo(numeroNaTela(Math.round(v)));
 };
+
+/** "R$ 86,4 mil" → { valor: "R$ 86,4", unidade: "mil" }: no número grande do resumo, a unidade vai pequena ao lado. */
+export const partesDoValor = (/** @type {number} */ v) => {
+  const m = /^(.*\d) (mil|mi)$/.exec(reaisCurto(v));
+  return m ? { valor: m[1], unidade: m[2] } : { valor: reaisCurto(v), unidade: '' };
+};
+
+/** "segunda-feira, 21 de dezembro" */
+export const diaPorExtenso = (agora = new Date()) =>
+  dataPorExtenso(agora, { weekday: 'long', day: 'numeric', month: 'long' });
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 /** "2026-02-12" → "12 de fev" */
 export const diaCurto = (/** @type {string|null} */ iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   if (!m) return '';
-  return `${Number(m[3])} de ${MESES[Number(m[2]) - 1]}`;
+  return idiomaAtual() === IDIOMA_PADRAO ? `${Number(m[3])} de ${MESES[Number(m[2]) - 1]}` : dataPorExtenso(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { day: 'numeric', month: 'short' });
 };

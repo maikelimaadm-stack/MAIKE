@@ -23,10 +23,11 @@ import { FOCOS_MAPA } from "@/lib/mapaFoco";
 import { useCelular } from "@/components/common/MobileSheet";
 import { B1LinhaEscolha, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
 import "@/styles/mapa-controles-v13.css";
+import { t } from "@/lib/i18n";
 
 const CAMADAS = [
-  { id: "roadmap", label: "Mapa" },
-  { id: "satellite", label: "Satélite" },
+  { id: "roadmap", get label() { return t("common.mapa", "Mapa"); } },
+  { id: "satellite", get label() { return t("maps.satelite", "Satélite"); } },
 ];
 
 /** Setas, Home e End passam de um botão da barra para outro (`role="toolbar"`). */
@@ -97,11 +98,11 @@ export default function MapaControlesMobile({
 
   // Sem o painel de Visualização: só o tipo de mapa. No celular, a linha de escolha do modelo Base1 (D-PROD-593).
   const conteudoCamadas = painel || (celular ? (
-                  <B1LinhasGrupo titulo="Mapa">
-                    <B1LinhaEscolha rotulo="Tipo de mapa" valor={mapType} opcoes={CAMADAS.map((c) => ({ id: c.id, rotulo: c.label }))} onEscolher={setMapType} obrigatorio semPesquisa />
+                  <B1LinhasGrupo titulo={t("common.mapa", "Mapa")}>
+                    <B1LinhaEscolha rotulo={t("maps.tipoDeMapa", "Tipo de mapa")} valor={mapType} opcoes={CAMADAS.map((c) => ({ id: c.id, rotulo: c.label }))} onEscolher={setMapType} obrigatorio semPesquisa />
                   </B1LinhasGrupo>
                 ) : (
-                  <div className="mk-mapa-camadas__opcoes" role="group" aria-label="Tipo de mapa">
+                  <div className="mk-mapa-camadas__opcoes" role="group" aria-label={t("maps.tipoDeMapa", "Tipo de mapa")}>
                     {CAMADAS.map((c) => (
                       <button
                         key={c.id}
@@ -124,10 +125,10 @@ export default function MapaControlesMobile({
       <div
         className={`mk-mapa-barra${showFiltrosButton ? "" : " mk-mapa-barra--sem-cfg"}${segmentos.length >= 4 ? " mk-mapa-barra--4" : ""}${segmentos.length >= 5 ? " mk-mapa-barra--5" : ""}`}
         role="toolbar"
-        aria-label="Mapa"
+        aria-label={t("common.mapa", "Mapa")}
         onKeyDown={andarNaBarra}>
         {showFiltrosButton ? (
-          <button type="button" className="mk-mapa-barra__cfg" onClick={onOpenFiltros} aria-label="Filtros" title="Filtros">
+          <button type="button" className="mk-mapa-barra__cfg" onClick={onOpenFiltros} aria-label={t("common.filtros", "Filtros")} title={t("common.filtros", "Filtros")}>
             <Filter size={19} aria-hidden />
           </button>
         ) : null}
@@ -148,8 +149,8 @@ export default function MapaControlesMobile({
             onClick={() => setCamadasAberto((v) => !v)}
             aria-expanded={camadasAberto}
             aria-haspopup="true"
-            aria-label={`Visualização do mapa: ${camadaAtual.label}`}
-            title="Visualização">
+            aria-label={t("maps.visualizacaoDoMapa", "Visualização do mapa: {{label}}", { label: camadaAtual.label })}
+            title={t("common.visualizacao", "Visualização")}>
             <Map size={19} aria-hidden />
           </button>
         ) : null}
@@ -165,14 +166,14 @@ export default function MapaControlesMobile({
               className={`mk13-btn${dragEnabled ? " is-on" : ""}`}
               onClick={onToggleDrag}
               aria-pressed={dragEnabled}
-              aria-label={dragEnabled ? "Arrasto ativo" : "Ativar arrasto"}
-              title={dragEnabled ? "Mover lotes: ligado" : "Mover lotes"}>
+              aria-label={dragEnabled ? t("maps.arrastoAtivo", "Arrasto ativo") : t("maps.ativarArrasto", "Ativar arrasto")}
+              title={dragEnabled ? t("maps.moverLotesLigado", "Mover lotes: ligado") : t("maps.moverLotes", "Mover lotes")}>
               <Move size={19} aria-hidden />
             </button>
           </div>
         ) : null}
       </div>
-      <MapaFiltrosPainel open={camadasAberto} onOpenChange={setCamadasAberto} side="right" titulo="Visualização" fecharLabel="Fechar visualização">
+      <MapaFiltrosPainel open={camadasAberto} onOpenChange={setCamadasAberto} side="right" titulo={t("common.visualizacao", "Visualização")} fecharLabel={t("maps.fecharVisualizacao", "Fechar visualização")}>
         {conteudoCamadas}
       </MapaFiltrosPainel>
     </>
@@ -204,8 +205,8 @@ export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentraliza
           onClick={onVisualizacao}
           aria-expanded={visualizacaoAberta}
           aria-haspopup="dialog"
-          aria-label="Visualização"
-          title="Visualização: tipo de mapa e camadas"
+          aria-label={t("common.visualizacao", "Visualização")}
+          title={t("common.visualizacao", "Visualização")}
           data-topo-simbolo={ICONE_DA_ACAO.visualizacao.sf}
           data-testid="mapa-visualizacao">
           <IconeVisualizacao size={22} aria-hidden />
@@ -228,8 +229,8 @@ export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentraliza
         className={`mk13-btn${ligada ? " is-on" : ""}`}
         onClick={onAlternar}
         aria-pressed={ligada}
-        aria-label="Minha localização"
-        title={ligada ? "Minha localização: ligada" : "Ligar minha localização"}>
+        aria-label={t("maps.minhaLocalizacao", "Minha localização")}
+        title={ligada ? t("maps.minhaLocalizacaoLigada", "Minha localização: ligada") : t("maps.ligarMinhaLocalizacao", "Ligar minha localização")}>
         <Navigation size={22} aria-hidden />
       </button> : null}
       {mostrarLocalizacao && ligada ? (

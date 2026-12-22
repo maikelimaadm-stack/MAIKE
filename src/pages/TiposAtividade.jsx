@@ -23,6 +23,7 @@ import {
   excluirTiposAtividade,
 } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
+import { t } from "@/lib/i18n";
 
 /** ATIVIDADES-A — cadastro de Tipos de atividade (o "Gera atividade" do tipo de tarefa aponta para eles). */
 export default function TiposAtividade() {
@@ -48,14 +49,14 @@ export default function TiposAtividade() {
     exportColumns: TIPOS_ATIVIDADE_COLUNAS,
     getExportFieldValue: (item, colId) => getTipoAtividadeFieldValue(item, colId, grupos),
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome || "Tipo de atividade" : "Novo tipo de atividade",
+      item?.id ? item.nome || t("activities.tipoDeAtividade", "Tipo de atividade") : t("activities.novoTipoDeAtividade", "Novo tipo de atividade"),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ t) =>
       [t.nome, t.grupo_atividade_nome, t.descricao].filter(Boolean).join(" "),
-    mapSearchSuggestion: (/** @type {any} */ t) => ({
-      id: String(t.id),
-      label: t.nome || "Tipo de atividade",
-      secondary: t.grupo_atividade_nome || undefined,
+    mapSearchSuggestion: (/** @type {any} */ tt) => ({
+      id: String(tt.id),
+      label: tt.nome || t("activities.tipoDeAtividade", "Tipo de atividade"),
+      secondary: tt.grupo_atividade_nome || undefined,
     }),
     matchRowId: (/** @type {any} */ t, id) => String(t.id) === String(id),
     getRowId: (/** @type {any} */ t) => String(t.id),
@@ -79,10 +80,10 @@ export default function TiposAtividade() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Tipo de atividade cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.tipoDeAtividadeCadastrado", "Tipo de atividade cadastrado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o tipo de atividade.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOTipoDe", "Não foi possível salvar o tipo de atividade."))),
   });
 
   const updateMutation = useMutation({
@@ -100,10 +101,10 @@ export default function TiposAtividade() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Tipo de atividade atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.tipoDeAtividadeAtualizado", "Tipo de atividade atualizado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o tipo de atividade.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOTipoDe", "Não foi possível salvar o tipo de atividade."))),
   });
 
   const deleteMutation = useMutation({
@@ -120,19 +121,19 @@ export default function TiposAtividade() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Tipo de atividade excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("activities.tipoDeAtividadeExcluido", "Tipo de atividade excluído") });
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueados.length === 1
-            ? "1 tipo de atividade não pôde ser excluído: está em uso (tipo de tarefa ou modelo de processo). Inative-o em vez de excluir."
-            : `${bloqueados.length} tipos de atividade não puderam ser excluídos: estão em uso (tipo de tarefa ou modelo de processo). Inative-os em vez de excluir.`,
+            ? t("activities.n1TipoDeAtividadeNaoPodeSer", "1 tipo de atividade não pôde ser excluído: está em uso (tipo de tarefa ou modelo de processo). Inative-o em vez de excluir.")
+            : t("activities.tiposDeAtividadeNaoPuderamSerExcluidos", "{{nBloqueados}} tipos de atividade não puderam ser excluídos: estão em uso (tipo de tarefa ou modelo de processo). Inative-os em vez de excluir.", { nBloqueados: bloqueados.length }),
         );
       }
     },
     onError: (err) =>
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (data) => {
@@ -150,7 +151,7 @@ export default function TiposAtividade() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os tipos de atividade. Verifique sua conexão e tente novamente.",
+        t("activities.naoFoiPossivelCarregarOsTiposDe", "Não foi possível carregar os tipos de atividade. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -159,16 +160,16 @@ export default function TiposAtividade() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Tipos de atividade"
-      searchPlaceholder="Buscar tipos de atividade…"
+      workspaceTitle={t("activities.tiposDeAtividade", "Tipos de atividade")}
+      searchPlaceholder={t("activities.buscarTiposDeAtividade", "Buscar tipos de atividade…")}
       formId={FORMULARIO_TIPO_ATIVIDADE_ID}
       columnsForCardsToolbar={TIPOS_ATIVIDADE_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir este tipo de atividade?",
-        descriptionMany: (n) => `Deseja realmente excluir ${n} tipos de atividade selecionados?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("activities.desejaRealmenteExcluirEsteTipoDeAtividade", "Deseja realmente excluir este tipo de atividade?"),
+        descriptionMany: (n) => t("activities.desejaRealmenteExcluirTiposDeAtividadeSelecionados", "Deseja realmente excluir {{n}} tipos de atividade selecionados?", { n }),
       }}
       recordForm={
         <FormularioTipoAtividade

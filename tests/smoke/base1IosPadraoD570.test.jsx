@@ -20,8 +20,9 @@ import {
 } from "@/lib/icones/iconesDoSistema";
 import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import { CampoTexto } from "@/components/gestao/GestaoFormParts";
+import { semTraducao } from "./helpers/semTraducao";
 
-const ler = (/** @type {string} */ p) => readFileSync(join(process.cwd(), p), "utf8");
+const ler = (/** @type {string} */ p) => semTraducao(readFileSync(join(process.cwd(), p), "utf8"));
 const PASTA_BASE1 = "src/components/cadastro/base1";
 
 afterEach(() => cleanup());

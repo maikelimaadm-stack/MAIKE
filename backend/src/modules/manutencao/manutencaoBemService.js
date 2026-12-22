@@ -13,7 +13,7 @@
  * - O POST é idempotente por `operation_id` (o recibo e a coluna única por cliente); o PATCH que troca as peças também.
  * - A manutenção que cumpre um plano (`plano_id`, só a preventiva) reprograma o plano.
  * - Travas: a própria manutenção (FOR UPDATE, na correção, na conclusão e na exclusão) → Empresa (FOR SHARE, em
- *   hojeDaEmpresa) → o estoque (helpers da E1).
+ *   hojeDaEmpresa) → o bem (FOR UPDATE, com leitura do medidor; D-PROD-702) → o estoque (helpers da E1).
  */
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -28,17 +28,18 @@ import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { buscarNomeDoUsuario } from '../processosArea/processoAreaRepository.js';
 import { linhasPedidas, prepararEstoque } from '../processosArea/apontamentoAtividadeService.js';
-import { ehContador } from '../patrimonio/abastecimentoMedidor.js';
+import { ehContador, maiorPonto, menorPonto, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
 import { bancoTemManutencao, exigirManutencaoNoBanco, manutencaoInvalida } from './manutencaoBanco.js';
 import { carregarBemDaManutencao, dataPura, informado, paraData, reprogramarPlano, textoDecimal, textoOuNulo } from './planoManutencaoService.js';
 import { baixarLinhas, devolverLinhas, devolverNaExclusao, exigirNadaDepois } from './saidaEstoqueRegistro.js';
+import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
+import { VALOR_ATE_4_CASAS, exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
 
 export const TIPO_MANUTENCAO_LANCAR = 'manutencao_bem_lancar';
 export const TIPO_MANUTENCAO_CORRIGIR = 'manutencao_bem_corrigir';
 export const TIPOS_MANUTENCAO = Object.freeze(['PREVENTIVA', 'CORRETIVA']);
 export const SITUACOES_MANUTENCAO = Object.freeze(['ABERTA', 'CONCLUIDA']);
 const CASAS_VALOR = 2;
-const VALOR_2_CASAS = /^\d{1,12}(\.\d{1,2})?$/;
 const CAMPOS_VALOR = Object.freeze(['valor_mao_de_obra', 'valor_terceiro']);
 
 /** A manutenção de outro tenant, excluída ou inexistente é "não encontrada" (sem oráculo). */
@@ -117,8 +118,8 @@ export const comoManutencaoPublica = (m) => {
   }));
   const somar = (/** @type {Array<string|null>} */ valores) => valores.reduce((t, v) => (v === null ? t : t.plus(new Dec(v))), new Dec(0));
   const custoPecas = somar(itens.map((/** @type {any} */ i) => i.custo));
-  const maoDeObra = textoDecimal(m.valor_mao_de_obra, CASAS_VALOR);
-  const terceiro = textoDecimal(m.valor_terceiro, CASAS_VALOR);
+  const maoDeObra = textoDinheiro(m.valor_mao_de_obra); // D-PROD-679
+  const terceiro = textoDinheiro(m.valor_terceiro);
   return {
     id: m.id,
     empresa_id: m.empresa_id,
@@ -149,7 +150,7 @@ export const comoManutencaoPublica = (m) => {
     updatedAt: m.updatedAt instanceof Date ? m.updatedAt.toISOString() : m.updatedAt,
     itens,
     custo_pecas: custoPecas.toFixed(CASAS_VALOR),
-    custo_total: somar([custoPecas.toFixed(CASAS_VALOR), maoDeObra, terceiro]).toFixed(CASAS_VALOR),
+    custo_total: textoDinheiro(somar([custoPecas.toFixed(CASAS_VALOR), maoDeObra, terceiro])),
   };
 };
 
@@ -183,8 +184,9 @@ const conferirCorpo = (e) => {
   if (!TIPOS_MANUTENCAO.includes(String(e.tipo))) throw manutencaoInvalida('tipo_invalido', `o tipo da manutenção deve ser ${TIPOS_MANUTENCAO.join(' ou ')}`, { field: 'tipo' });
   if (!textoOuNulo(e.descricao, 2000)) throw manutencaoInvalida('descricao_obrigatoria', 'diga o que foi feito na manutenção', { field: 'descricao' });
   for (const campo of CAMPOS_VALOR) {
-    if (informado(e[campo]) && !VALOR_2_CASAS.test(String(e[campo]))) {
-      throw manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo 2 casas decimais`, { field: campo });
+    // D-PROD-679: até 4 casas aqui; as casas da moeda da empresa são conferidas na transação (`exigirCasasDaMoeda`).
+    if (informado(e[campo]) && !VALOR_ATE_4_CASAS.test(String(e[campo]))) {
+      throw manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo 4 casas decimais`, { field: campo });
     }
   }
   if (informado(e.plano_id) && e.tipo !== 'PREVENTIVA') throw manutencaoInvalida('plano_so_preventiva', 'só a manutenção preventiva cumpre um plano', { field: 'plano_id' });
@@ -214,6 +216,47 @@ const medidorDaLeitura = (bem, leitura) => {
     throw manutencaoInvalida('bem_sem_medidor', 'a máquina não tem medidor no cadastro (horímetro, odômetro ou ciclos)', { field: 'leitura' });
   }
   return { leitura: String(leitura), medidor_tipo: bem.medidor_tipo, medidor_unidade: bem.medidor_unidade ?? null };
+};
+
+/**
+ * D-PROD-702 — a leitura da manutenção contra a série do medidor do bem: nem abaixo da maior de um dia anterior à data
+ * dela, nem acima da menor de um dia depois da conclusão (ou da data, sem conclusão). As do mesmo dia não barram, como
+ * no diário da máquina: não se sabe o que veio primeiro, e o lançamento feito sem internet chega fora de ordem. O bem
+ * fica travado (FOR UPDATE), como no abastecimento, para as leituras lidas valerem até o fim.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string} bemId
+ * @param {{ leitura: any, medidor_tipo: string|null }} medidor o que vai ser gravado
+ * @param {{ data: string, conclusao: string|null, manutencaoId?: string }} quando
+ */
+const conferirSerieDoMedidor = async (tx, cli, empresaId, bemId, medidor, { data, conclusao, manutencaoId }) => {
+  if (medidor.leitura === null || !medidor.medidor_tipo) return;
+  const tipo = medidor.medidor_tipo;
+  await tx.$queryRaw`SELECT id FROM "BemPatrimonial" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ${bemId} FOR UPDATE`;
+  const bem = await tx.bemPatrimonial.findFirst({ where: { cliente_id: cli, id: bemId }, select: { medidor_tipo: true, medidor_leitura_atual: true, medidor_data_leitura: true } });
+  // O cadastro só fala do medidor que o bem tem hoje.
+  const cadastro = bem?.medidor_tipo === tipo ? pontoDoCadastro(bem) : null;
+  const fim = conclusao ?? data;
+  const vespera = /** @type {string} */ (dataPura(new Date(paraData(data).getTime() - 86_400_000)));
+  const opcoes = { excetoManutencao: manutencaoId ? [manutencaoId] : [] };
+  const [antes, depois] = await Promise.all([pontosVizinhos(tx, cli, bemId, tipo, vespera, opcoes), pontosVizinhos(tx, cli, bemId, tipo, fim, opcoes)]);
+  const anterior = maiorPonto(cadastro && cadastro.data < data ? cadastro : null, antes.anterior);
+  const posterior = menorPonto(cadastro && cadastro.data > fim ? cadastro : null, depois.posterior);
+  const leitura = new Dec(medidor.leitura.toString());
+  if (anterior && leitura.lt(new Dec(anterior.leitura))) {
+    throw manutencaoInvalida('leitura_menor_que_anterior', `a leitura (${leitura.toFixed()}) é menor que a de ${anterior.data} (${new Dec(anterior.leitura).toFixed()}): confira o número`, {
+      field: 'leitura',
+      leitura_anterior: anterior.leitura,
+      data_anterior: anterior.data,
+      origem_anterior: anterior.origem,
+    });
+  }
+  if (posterior && leitura.gt(new Dec(posterior.leitura))) {
+    throw manutencaoInvalida('leitura_passa_posterior', `a leitura (${leitura.toFixed()}) passa da de ${posterior.data} (${new Dec(posterior.leitura).toFixed()}): confira o número`, {
+      field: 'leitura',
+      leitura_posterior: posterior.leitura,
+      data_posterior: posterior.data,
+      origem_posterior: posterior.origem,
+    });
+  }
 };
 
 /**
@@ -347,10 +390,13 @@ export const criarManutencao = async (contexto, entrada) => {
   const operationId = String(entrada.operation_id);
   const corpo = async (/** @type {any} */ tx) => {
     const empresaId = await exigirEmpresaDoTenant(tx, cli, entrada.empresa_id);
+    // D-PROD-679: mão de obra e terceiro nas casas da moeda da empresa.
+    await exigirCasasDaMoeda(tx, cli, empresaId, { valor_mao_de_obra: entrada.valor_mao_de_obra, valor_terceiro: entrada.valor_terceiro }, (campo, casas) => manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo ${casas} casas decimais na moeda da fazenda`, { field: campo, casas }));
     const bem = await carregarBemDaManutencao(tx, cli, empresaId, String(entrada.bem_id));
     const { hoje } = await hojeDaEmpresa(tx, cli, empresaId);
     conferirDatas(hoje, entrada);
     const medidor = medidorDaLeitura(bem, entrada.leitura);
+    await conferirSerieDoMedidor(tx, cli, empresaId, bem.id, medidor, { data: String(entrada.data), conclusao: informado(entrada.data_conclusao) ? String(entrada.data_conclusao) : null });
     await conferirOficinaEPlano(tx, cli, empresaId, bem.id, entrada);
     let servicoId = null;
     if (informado(entrada.maquina_servico_id)) {
@@ -412,13 +458,16 @@ export const criarManutencao = async (contexto, entrada) => {
 /**
  * Corrigir a manutenção: edita o PRÓPRIO registro (sem estorno visível). As peças (`itens`, a lista inteira) e a data
  * com peças refazem a saída por dentro: as em vigor são devolvidas e as novas entram, na mesma transação. O bem e a
- * máquina do serviço não mudam; a conclusão é pelo `concluir`.
+ * máquina do serviço não mudam; a conclusão é pelo `concluir`. D-PROD-702: com `versao_esperada`, a manutenção que outra
+ * pessoa alterou depois é recusada (409), em vez de valer a última.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {string} id @param {Record<string, any>} entrada
+ * @param {string} id @param {Record<string, any>} corpoPedido
  */
-export const corrigirManutencao = async (contexto, id, entrada) => {
+export const corrigirManutencao = async (contexto, id, corpoPedido) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
+  const { versaoEsperada, resto } = separarVersaoEsperada(corpoPedido);
+  const entrada = /** @type {Record<string, any>} */ (resto);
   await exigirManutencaoNoBanco(getPrismaClient(), 'id');
   const trocaItens = Array.isArray(entrada.itens);
   if (trocaItens && !entrada.operation_id) throw processoAreaInvalido('operation_id_obrigatorio');
@@ -426,6 +475,9 @@ export const corrigirManutencao = async (contexto, id, entrada) => {
     await travarManutencao(tx, cli, id);
     const m = await buscarManutencao(tx, cli, id);
     if (!m || m.excluido_em) throw manutencaoNaoEncontrada();
+    // As peças não são coluna: com elas, a repetição do mesmo pedido fica com o recibo do `operation_id`.
+    const pedido = trocaItens ? null : Object.fromEntries(Object.entries(entrada).filter(([k]) => k !== 'operation_id'));
+    await exigirVersaoEsperada(tx, { clienteId: cli, entidade: 'ManutencaoBem', registro: m, versaoEsperada, rotulo: 'A manutenção', pedido: pedido ?? undefined });
     const bem = await carregarBemDaManutencao(tx, cli, m.empresa_id, m.bem_id, { exigirAtivo: false });
     const campo = (/** @type {string} */ k, /** @type {any} */ atual) => (entrada[k] !== undefined ? entrada[k] : atual);
     const junto = {
@@ -435,8 +487,8 @@ export const corrigirManutencao = async (contexto, id, entrada) => {
       data_conclusao: campo('data_conclusao', dataPura(m.data_conclusao)),
       leitura: campo('leitura', textoDecimal(m.leitura)),
       oficina_id: campo('oficina_id', m.oficina_id),
-      valor_mao_de_obra: campo('valor_mao_de_obra', textoDecimal(m.valor_mao_de_obra, CASAS_VALOR)),
-      valor_terceiro: campo('valor_terceiro', textoDecimal(m.valor_terceiro, CASAS_VALOR)),
+      valor_mao_de_obra: campo('valor_mao_de_obra', textoDinheiro(m.valor_mao_de_obra)),
+      valor_terceiro: campo('valor_terceiro', textoDinheiro(m.valor_terceiro)),
       horas_parada: campo('horas_parada', textoDecimal(m.horas_parada)),
       plano_id: campo('plano_id', m.plano_id),
       observacao: campo('observacao', m.observacao),
@@ -448,6 +500,8 @@ export const corrigirManutencao = async (contexto, id, entrada) => {
       throw manutencaoInvalida('conclusao_obrigatoria', 'a manutenção concluída precisa da data de conclusão', { field: 'data_conclusao' });
     }
     conferirCorpo(junto);
+    // D-PROD-679: mão de obra e terceiro nas casas da moeda da empresa.
+    await exigirCasasDaMoeda(tx, cli, m.empresa_id, { valor_mao_de_obra: junto.valor_mao_de_obra, valor_terceiro: junto.valor_terceiro }, (campo, casas) => manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo ${casas} casas decimais na moeda da fazenda`, { field: campo, casas }));
     const { hoje } = await hojeDaEmpresa(tx, cli, m.empresa_id);
     conferirDatas(hoje, junto);
     // Sem leitura nova na correção, fica a foto gravada (tipo e unidade do medidor daquele dia), mesmo que o cadastro
@@ -455,6 +509,11 @@ export const corrigirManutencao = async (contexto, id, entrada) => {
     const medidor = entrada.leitura === undefined
       ? { leitura: m.leitura ?? null, medidor_tipo: m.medidor_tipo ?? null, medidor_unidade: m.medidor_unidade ?? null }
       : medidorDaLeitura(bem, junto.leitura);
+    // O app reenvia a manutenção inteira: a leitura só é conferida quando ela ou uma das datas muda.
+    const mudouALeitura = textoDecimal(medidor.leitura) !== textoDecimal(m.leitura) || medidor.medidor_tipo !== (m.medidor_tipo ?? null);
+    if (mudouALeitura || junto.data !== dataPura(m.data) || (junto.data_conclusao || null) !== dataPura(m.data_conclusao)) {
+      await conferirSerieDoMedidor(tx, cli, m.empresa_id, m.bem_id, medidor, { data: String(junto.data), conclusao: informado(junto.data_conclusao) ? String(junto.data_conclusao) : null, manutencaoId: m.id });
+    }
     await conferirOficinaEPlano(tx, cli, m.empresa_id, m.bem_id, junto);
 
     const vigentes = m.itens ?? [];
@@ -542,7 +601,9 @@ export const concluirManutencao = async (contexto, id, entrada) => {
     const campos = { situacao: 'CONCLUIDA', data_conclusao: paraData(conclusao) };
     if (entrada.leitura !== undefined) {
       const bem = await carregarBemDaManutencao(tx, cli, m.empresa_id, m.bem_id, { exigirAtivo: false });
-      Object.assign(campos, medidorDaLeitura(bem, entrada.leitura));
+      const medidor = medidorDaLeitura(bem, entrada.leitura);
+      await conferirSerieDoMedidor(tx, cli, m.empresa_id, m.bem_id, medidor, { data: /** @type {string} */ (dataPura(m.data)), conclusao, manutencaoId: m.id });
+      Object.assign(campos, medidor);
     }
     if (entrada.horas_parada !== undefined) campos.horas_parada = informado(entrada.horas_parada) ? String(entrada.horas_parada) : null;
     if (entrada.observacao !== undefined) campos.observacao = textoOuNulo(entrada.observacao, 2000);

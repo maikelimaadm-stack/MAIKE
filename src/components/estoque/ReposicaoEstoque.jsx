@@ -12,19 +12,20 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { formatarQtd, semAcento } from "@/lib/estoqueConsultaRegras";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { excluirReposicaoEstoque, listarDepositosDoFiltro, listarReposicaoEstoque } from "@/services/estoqueConsultaService";
+import { t, tn } from "@/lib/i18n";
 
 const OPCOES_SITUACAO = [
-  { value: "TODOS", label: "Todos os pontos" },
-  { value: "PEDINDO", label: "Pedindo reposição" },
+  { value: "TODOS", get label() { return t("inventory.todosOsPontos", "Todos os pontos"); } },
+  { value: "PEDINDO", get label() { return t("inventory.pedindoReposicao", "Pedindo reposição"); } },
 ];
 const NO_OP = () => {};
 const COLUNAS = [
-  { id: "produto_nome", label: "Produto" },
-  { id: "local_nome", label: "Depósito" },
-  { id: "saldo", label: "Saldo" },
-  { id: "ponto_reposicao", label: "Ponto" },
-  { id: "estoque_maximo", label: "Máximo" },
-  { id: "repor", label: "Repor" },
+  { id: "produto_nome", get label() { return t("inventory.produto", "Produto"); } },
+  { id: "local_nome", get label() { return t("inventory.deposito", "Depósito"); } },
+  { id: "saldo", get label() { return t("inventory.saldo", "Saldo"); } },
+  { id: "ponto_reposicao", get label() { return t("inventory.ponto2", "Ponto"); } },
+  { id: "estoque_maximo", get label() { return t("inventory.maximo", "Máximo"); } },
+  { id: "repor", get label() { return t("inventory.repor", "Repor"); } },
 ];
 /** @param {any} l @param {string} id */
 const valorDoCampo = (l, id) => (["saldo", "ponto_reposicao", "estoque_maximo", "repor"].includes(id) ? formatarQtd(l[id] ?? "", l.unidade) : String(l[id] ?? ""));
@@ -59,11 +60,11 @@ export default function ReposicaoEstoque({ empresaId, aba, onAba, podeAjuste }) 
     queryKey: ["estoque", "reposicao", empresaId, depositoId, situacao],
     fetchPage,
     duplicateLabelField: "produto_nome",
-    searchPlaceholder: "Buscar produto…",
+    searchPlaceholder: t("inventory.buscarProduto", "Buscar produto…"),
     exportFileName: "estoque-reposicao.csv",
     exportColumns: COLUNAS,
     getExportFieldValue: valorDoCampo,
-    getRecordTitle: (item) => String(item?.produto_nome ?? "Reposição"),
+    getRecordTitle: (item) => String(item?.produto_nome ?? t("inventory.reposicao", "Reposição")),
     getRecordCode: () => undefined,
     getSearchHaystack: (item) => `${item?.produto_nome ?? ""} ${item?.local_nome ?? ""}`,
     mapSearchSuggestion: (item) => ({ id: String(item.id), label: String(item.produto_nome ?? ""), secondary: String(item.local_nome ?? "") }),
@@ -76,9 +77,9 @@ export default function ReposicaoEstoque({ empresaId, aba, onAba, podeAjuste }) 
 
   const tirar = async (/** @type {any} */ linha) => {
     const ok = await confirmar({
-      titulo: "Tirar o ponto de reposição?",
-      descricao: `${linha.produto_nome} em ${linha.local_nome} deixa de pedir reposição. O estoque não muda.`,
-      textoConfirmar: "Tirar",
+      titulo: t("inventory.tirarOPontoDeReposicao", "Tirar o ponto de reposição?"),
+      descricao: t("inventory.emDeixaDePedirReposicaoOEstoque", "{{produto_nome}} em {{local_nome}} deixa de pedir reposição. O estoque não muda.", { produto_nome: linha.produto_nome, local_nome: linha.local_nome }),
+      textoConfirmar: t("inventory.tirar", "Tirar"),
       perigo: true,
     });
     if (!ok || !empresaId) return;
@@ -86,30 +87,30 @@ export default function ReposicaoEstoque({ empresaId, aba, onAba, podeAjuste }) 
       await excluirReposicaoEstoque(empresaId, String(linha.id));
       await queryClient.invalidateQueries({ queryKey: ["estoque", "reposicao"] });
     } catch (erro) {
-      toast.error(getApiErrorMessage(erro, "Não foi possível tirar o ponto de reposição."));
+      toast.error(getApiErrorMessage(erro, t("inventory.naoFoiPossivelTirarOPontoDe", "Não foi possível tirar o ponto de reposição.")));
     }
   };
 
   const filtrosDaTela = useMemo(
     () => [
-      { id: "deposito", rotulo: "Depósito", nome: "Filtrar por depósito", opcoes: opcoesDeDeposito(depositos), valor: depositoId, padrao: "", onChange: setDepositoId },
-      { id: "situacao", rotulo: "Situação", nome: "Filtrar pela situação", opcoes: OPCOES_SITUACAO, valor: situacao, padrao: "TODOS", onChange: setSituacao },
+      { id: "deposito", rotulo: t("inventory.deposito", "Depósito"), nome: t("inventory.filtrarPorDeposito", "Filtrar por depósito"), opcoes: opcoesDeDeposito(depositos), valor: depositoId, padrao: "", onChange: setDepositoId },
+      { id: "situacao", rotulo: t("common.situacao", "Situação"), nome: t("inventory.filtrarPelaSituacao", "Filtrar pela situação"), opcoes: OPCOES_SITUACAO, valor: situacao, padrao: "TODOS", onChange: setSituacao },
     ],
     [depositos, depositoId, situacao],
   );
 
   const linhas = (controller.visibleRows ?? []).filter((/** @type {any} */ l) => controller.matchesSearch(l));
   const listErrorMessage = useMemo(
-    () => getApiErrorMessage(controller.listaQueryError, "Não foi possível carregar os pontos de reposição. Verifique sua conexão e tente novamente."),
+    () => getApiErrorMessage(controller.listaQueryError, t("inventory.naoFoiPossivelCarregarOsPontosDe", "Não foi possível carregar os pontos de reposição. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
   const lista = (
     <div className="min-w-0 px-1 py-2 text-[13px]" data-testid="reposicao-lista">
-      {controller.isLoading ? <p>Carregando…</p> : null}
+      {controller.isLoading ? <p>{t("common.carregando", "Carregando…")}</p> : null}
       {!controller.isLoading && !linhas.length ? (
         <p className="text-[var(--ds-texto-2)]" data-testid="reposicao-vazia">
-          {empresaId ? (situacao === "PEDINDO" ? "Nenhum produto pedindo reposição." : "Nenhum ponto de reposição. Use “Novo ponto” para avisar quando um produto estiver acabando.") : "Selecione uma fazenda"}
+          {empresaId ? (situacao === "PEDINDO" ? t("inventory.nenhumProdutoPedindoReposicao", "Nenhum produto pedindo reposição.") : t("inventory.nenhumPontoDeReposicaoUseNovoPonto", "Nenhum ponto de reposição. Use “Novo ponto” para avisar quando um produto estiver acabando.")) : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
         </p>
       ) : null}
       <ul className={linhas.length ? "divide-y divide-[var(--ds-linha)] rounded-[var(--ds-r-campo)] bg-[var(--ds-bg)] px-3" : ""}>
@@ -129,24 +130,24 @@ export default function ReposicaoEstoque({ empresaId, aba, onAba, podeAjuste }) 
               <div className="flex flex-wrap justify-between gap-x-2 text-[12px] text-[var(--ds-texto-2)]">
                 <span>{l.local_nome}</span>
                 <span>
-                  Ponto {formatarQtd(l.ponto_reposicao, l.unidade)}
-                  {l.estoque_maximo ? ` · máx. ${formatarQtd(l.estoque_maximo, l.unidade)}` : ""}
+                  {tn("inventory.ponto", "Ponto {{ponto_reposicao}}", { ponto_reposicao: formatarQtd(l.ponto_reposicao, l.unidade) })}
+                  {l.estoque_maximo ? t("inventory.max", " · máx. {{estoque_maximo}}", { estoque_maximo: formatarQtd(l.estoque_maximo, l.unidade) }) : ""}
                 </span>
               </div>
               {l.pede_reposicao ? (
                 <p className="mt-1 text-[12px] font-semibold text-[var(--ds-aviso-texto)]" data-testid={`reposicao-pede-${l.id}`}>
-                  Pede reposição{/[1-9]/.test(String(l.repor ?? "")) ? `: repor ${formatarQtd(l.repor, l.unidade)}` : ""}
+                  {/[1-9]/.test(String(l.repor ?? "")) ? tn("inventory.pedeReposicaoRepor", "Pede reposição: repor {{repor}}", { repor: formatarQtd(l.repor, l.unidade) }) : t("inventory.pedeReposicao", "Pede reposição")}
                 </p>
               ) : null}
             </button>
             {podeAjuste ? (
               <B1MenuAcoesDaLinha
-                rotulo={`Ações do ponto de ${l.produto_nome} em ${l.local_nome}`}
+                rotulo={t("inventory.acoesDoPontoDeEm", "Ações do ponto de {{produto_nome}} em {{local_nome}}", { produto_nome: l.produto_nome, local_nome: l.local_nome })}
                 titulo={String(l.produto_nome ?? "")}
                 subtitulo={String(l.local_nome ?? "")}
                 grupos={[[
-                  { key: "editar", label: "Editar", onSelect: () => setJanela({ linha: l }) },
-                  { key: "tirar", label: "Tirar o ponto", onSelect: () => void tirar(l) },
+                  { key: "editar", label: t("common.editar", "Editar"), onSelect: () => setJanela({ linha: l }) },
+                  { key: "tirar", label: t("inventory.tirarOPonto", "Tirar o ponto"), onSelect: () => void tirar(l) },
                 ]]}
                 testId={`reposicao-acoes-${l.id}`}
               />
@@ -160,13 +161,13 @@ export default function ReposicaoEstoque({ empresaId, aba, onAba, podeAjuste }) 
   return (
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
-        workspaceTitle="Estoque"
-        searchPlaceholder="Buscar produto…"
+        workspaceTitle={t("common.estoque", "Estoque")}
+        searchPlaceholder={t("inventory.buscarProduto", "Buscar produto…")}
         columnsForCardsToolbar={COLUNAS}
         controller={{ ...controller, saving: false }}
         listErrorMessage={listErrorMessage}
         listBanner={<AbasEstoque aba={aba} onChange={onAba} />}
-        createLabel="Novo ponto"
+        createLabel={t("inventory.novoPonto", "Novo ponto")}
         showCreate={podeAjuste}
         onCreate={() => setJanela({ novo: true })}
         showEdit={false}

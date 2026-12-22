@@ -1,5 +1,6 @@
 import React from "react";
 import { Badge } from "@/components/ui/badge";
+import { t } from "@/lib/i18n";
 
 export default function BebedouroStatusBadge({ visual }) {
   const classes = {
@@ -8,5 +9,5 @@ export default function BebedouroStatusBadge({ visual }) {
     alto: "bg-[var(--ds-erro-fundo)] text-[color:var(--ds-erro)] border-[color:var(--ds-erro-borda)]"
   };
 
-  return <Badge variant="outline" className={`text-xs ${classes[visual?.nivel] || classes.baixo}`}>{visual?.label || "OK"}</Badge>;
+  return <Badge variant="outline" className={`text-xs ${classes[visual?.nivel] || classes.baixo}`}>{visual?.label || t("common.ok", "OK")}</Badge>;
 }

@@ -21,6 +21,7 @@
  */
 
 import { idsDeLotesDoMovimento, idsDeMatrizesDoMovimento } from './manejoRebanho.js';
+import { t } from '@/lib/i18n';
 
 export const ESCOPO_AREA = 'area';
 export const ESCOPO_LOTES = 'lotes';
@@ -208,6 +209,15 @@ export const fluxoNaArea = (mov, areaId) => {
   if (mov?.tipo === 'Nascimento') return 'Entrada';
   if (mov?.tipo === 'Morte' || mov?.tipo === 'Abate') return 'Saída';
   return 'Manejo';
+};
+
+/** O fluxo (`fluxoNaArea`) como aparece na tela. @param {string} fluxo */
+export const rotuloDoFluxo = (fluxo) => {
+  if (fluxo === 'Entrada') return t("livestock.entrada", "Entrada");
+  if (fluxo === 'Saída') return t("livestock.saida", "Saída");
+  if (fluxo === 'Transferência') return t("inventory.transferencia", "Transferência");
+  if (fluxo === 'Manejo') return t("navigation.manejo", "Manejo");
+  return fluxo;
 };
 
 /**

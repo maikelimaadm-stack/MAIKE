@@ -493,12 +493,13 @@ describe('RI2 — fluxos com rateio por item', () => {
     const estoqueAntes = [await estoqueAtual(e.sal), await estoqueAtual(e.milho)];
     const d = await A.criar(s.token, doc);
     assert.deepEqual([d.valor_total, d.rateio_escopo, d.rateios], ['440.05', 'POR_ITEM', []]);
-    assert.deepEqual(d.itens.map((i) => [i.valor_desconto_rateado, i.valor_acrescimo_rateado, i.valor_liquido]), [['6.67', '0.03', '293.36'], ['2.33', '0.01', '102.68'], ['1.00', '0.01', '44.01']]);
-    assert.deepEqual(valoresDoDetalhe(d), [['293.36'], ['61.61', '41.07'], ['30.81', '13.20']]);
+    // D-PROD-672: desconto e acréscimo do cabeçalho só entre as mercadorias (o serviço fica com o subtotal).
+    assert.deepEqual(d.itens.map((i) => [i.valor_desconto_rateado, i.valor_acrescimo_rateado, i.valor_liquido]), [['7.41', '0.04', '292.63'], ['2.59', '0.01', '102.42'], ['0.00', '0.00', '45.00']]);
+    assert.deepEqual(valoresDoDetalhe(d), [['292.63'], ['61.45', '40.97'], ['31.50', '13.50']]);
     assert.deepEqual(d.itens[1].rateios.map((r) => [r.natureza_nome, r.natureza_tipo, r.centro_custo_nome, r.percentual]), [['FRETE 1', 'DESPESA', 'REBANHO 1', '60.000000'], ['FRETE 1', 'DESPESA', 'LAVOURA 1', '40.000000']]);
     for (const i of d.itens) assert.equal(somaDe(i.rateios.map((r) => r.valor)), i.valor_liquido, 'Σ das linhas do item = líquido do item');
     // consolidado: INSUMOS|REBANHO aparece no item 1 e no item 3 → uma linha só, sem duplicar montante
-    const consolidado = [['INSUMOS 1', 'REBANHO 1', '306.56'], ['FRETE 1', 'REBANHO 1', '61.61'], ['FRETE 1', 'LAVOURA 1', '41.07'], ['ENERGIA 1', null, '30.81']];
+    const consolidado = [['INSUMOS 1', 'REBANHO 1', '306.13'], ['FRETE 1', 'REBANHO 1', '61.45'], ['FRETE 1', 'LAVOURA 1', '40.97'], ['ENERGIA 1', null, '31.50']];
     assert.deepEqual(d.rateio_consolidado.map((g) => [g.natureza_nome, g.centro_custo_nome, g.valor]), consolidado);
     assert.deepEqual(d.rateio_consolidado.map((g) => g.percentual), consolidado.map(([, , v]) => pct(v, '440.05')));
     assert.equal(somaDe(d.rateio_consolidado.map((g) => g.valor)), '440.05', 'Σ consolidado = valor_total');
@@ -513,9 +514,9 @@ describe('RI2 — fluxos com rateio por item', () => {
     assert.equal(await p.tituloFinanceiro.count({ where: { operacao_id: d.id } }), 2);
     const movimentos = await p.movimentacaoEstoque.findMany({ where: { lancamento_origem_id: d.id }, orderBy: { produto_nome: 'asc' } });
     assert.equal(movimentos.length, 2, '1 movimento por item físico (o serviço não mexe no estoque; o rateio não cria movimento)');
-    assert.deepEqual(movimentos.map((m) => [m.produto_id, m.quantidade.toFixed(4), m.valor_total.toFixed(4)]), [[e.milho.id, '50.0000', '102.6800'], [e.sal.id, '100.0000', '293.3600']]);
+    assert.deepEqual(movimentos.map((m) => [m.produto_id, m.quantidade.toFixed(4), m.valor_total.toFixed(4)]), [[e.milho.id, '50.0000', '102.4200'], [e.sal.id, '100.0000', '292.6300']]);
     const lotes = await p.estoqueLoteNota.findMany({ where: { id: { in: conf.itens.filter((i) => i.estoque_lote_nota_id).map((i) => i.estoque_lote_nota_id) } }, orderBy: { produto_nome: 'asc' } });
-    assert.deepEqual(lotes.map((l) => [l.custo_unitario.toFixed(4), l.quantidade_entrada.toFixed(4)]), [['2.0536', '50.0000'], ['2.9336', '100.0000']], 'custo do lote = líquido / kg (uma vez só)');
+    assert.deepEqual(lotes.map((l) => [l.custo_unitario.toFixed(4), l.quantidade_entrada.toFixed(4)]), [['2.0484', '50.0000'], ['2.9263', '100.0000']], 'custo do lote = líquido / kg (uma vez só)');
     assert.deepEqual([await estoqueAtual(e.sal), await estoqueAtual(e.milho)], [D(estoqueAntes[0]).plus(100).toFixed(4), D(estoqueAntes[1]).plus(50).toFixed(4)]);
     assert.equal(await p.operacaoFinanceiraRateio.count({ where: { operacao_id: d.id } }), 0);
     assert.equal(await p.operacaoFinanceiraItemRateio.count({ where: { operacao_id: d.id } }), 5);
@@ -800,13 +801,13 @@ describe('RI8 — cancelamento e imutabilidade', () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const p = prisma();
-    // desconto 0,30 sobre 30,00 + 10,00: 22,5 e 7,5 centavos, empate de restos → o centavo vai para o item 1.
+    // D-PROD-672: o desconto 0,30 do cabeçalho vai todo para a mercadoria (30,00 → 29,70); o serviço fica com 10,00.
     const doc = docItens(e, [
-      mercadoria(s, e.sal, '20', '1.50', [linha(e.desp, { centro_custo_id: e.cc.id, valor: '17.82' }), linha(e.desp, { centro_custo_id: e.cc2.id, valor: '11.95' })]),
-      servico('10.00', [linha(e.desp3, { valor: '9.93' })]),
+      mercadoria(s, e.sal, '20', '1.50', [linha(e.desp, { centro_custo_id: e.cc.id, valor: '17.82' }), linha(e.desp, { centro_custo_id: e.cc2.id, valor: '11.88' })]),
+      servico('10.00', [linha(e.desp3, { valor: '10.00' })]),
     ], { valor_desconto: '0.30' });
     const conf = await A.criarConfirmar(s.token, doc);
-    assert.deepEqual(conf.itens.map((i) => i.valor_liquido), ['29.77', '9.93']);
+    assert.deepEqual(conf.itens.map((i) => i.valor_liquido), ['29.70', '10.00']);
     const linhas = await linhasGravadas(conf.id);
     const antesPut = await foto(s.c);
     recusa(await put(s, conf, doc), 409, 'OPERACAO_STATUS_INVALIDO');

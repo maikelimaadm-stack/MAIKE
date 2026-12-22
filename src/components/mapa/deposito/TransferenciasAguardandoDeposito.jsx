@@ -9,8 +9,10 @@ import {
   transferenciaAguardandoPodeEditar,
   transferenciasAguardandoDoLocal,
 } from "@/services/suplementacaoEstoqueService";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
-const kg = (n) => `${Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`;
+const kg = (n) => `${numeroNaTela(Number(n || 0), { maximumFractionDigits: 3 })} kg`;
 
 /**
  * D-PROD-298 — as entradas e saídas deste depósito feitas sem internet que ainda não subiram,
@@ -34,7 +36,7 @@ export default function TransferenciasAguardandoDeposito({ deposito, produtos, o
 
   if (!itens.length) return null;
 
-  const nomeDoProduto = (id) => produtos?.find((p) => p.id === id)?.nome_produto || "Produto";
+  const nomeDoProduto = (id) => produtos?.find((p) => p.id === id)?.nome_produto || t("inventory.produto", "Produto");
 
   const atualizar = () => {
     queryClient.invalidateQueries({
@@ -48,44 +50,44 @@ export default function TransferenciasAguardandoDeposito({ deposito, produtos, o
       await transferenciaAguardandoPodeEditar(item.operationId);
       onEditar(item);
     } catch (erro) {
-      notifyError("Não dá para editar", /** @type {any} */ (erro)?.message);
+      notifyError(t("inventory.naoDaParaEditar", "Não dá para editar"), /** @type {any} */ (erro)?.message);
     }
   };
 
   const excluir = async (item) => {
     const ok = await confirmar({
-      titulo: "Excluir esta transferência?",
-      descricao: "Ela ainda não chegou ao sistema e sai só deste celular. Nada vai para o banco.",
-      textoConfirmar: "Excluir",
+      titulo: t("inventory.excluirEstaTransferencia", "Excluir esta transferência?"),
+      descricao: t("inventory.elaAindaNaoChegouAoSistemaE", "Ela ainda não chegou ao sistema e sai só deste celular. Nada vai para o banco."),
+      textoConfirmar: t("common.excluir", "Excluir"),
       perigo: true,
     });
     if (!ok) return;
     try {
       await descartarTransferenciaAguardando(item.operationId);
       atualizar();
-      notifySuccess("Transferência excluída");
+      notifySuccess(t("inventory.transferenciaExcluida2", "Transferência excluída"));
     } catch (erro) {
-      notifyError("Não foi possível excluir", /** @type {any} */ (erro)?.message);
+      notifyError(t("inventory.naoFoiPossivelExcluir", "Não foi possível excluir"), /** @type {any} */ (erro)?.message);
     }
   };
 
   return (
-    <SecaoDetalhe titulo="Aguardando envio" className="mk-dp-deposito__aguardando">
+    <SecaoDetalhe titulo={t("inventory.aguardandoEnvio", "Aguardando envio")} className="mk-dp-deposito__aguardando">
       <Cartao data-testid="transferencias-aguardando">
         {itens.map((item) => (
           <Linha
             key={item.operationId}
-            rotulo={`${item.direcao === "entrada" ? "Entrada" : "Saída"} · ${nomeDoProduto(item.produto_id)}`}
-            sub={`${kg(item.quantidade)} · ${item.direcao === "entrada" ? `de ${item.local_origem_nome || "outro local"}` : `para ${item.local_destino_nome || "outro local"}`}`}
+            rotulo={`${item.direcao === "entrada" ? t("inventory.entrada", "Entrada") : t("inventory.saida", "Saída")} · ${nomeDoProduto(item.produto_id)}`}
+            sub={`${kg(item.quantidade)} · ${item.direcao === "entrada" ? t("inventory.de3", "de {{local}}", { local: item.local_origem_nome || t("inventory.outroLocal", "outro local") }) : t("inventory.para", "para {{local}}", { local: item.local_destino_nome || t("inventory.outroLocal", "outro local") })}`}
             valor={
               item.confirmando ? (
-                <span className="mk-dp-c13-chip">confirmando envio</span>
+                <span className="mk-dp-c13-chip">{t("inventory.confirmandoEnvio", "confirmando envio")}</span>
               ) : item.atencao ? (
-                <span className="mk-dp-c13-chip">precisa de atenção</span>
+                <span className="mk-dp-c13-chip">{t("inventory.precisaDeAtencao", "precisa de atenção")}</span>
               ) : (
                 <>
-                  <Acao onClick={() => editar(item)} aria-label="Editar a transferência que aguarda envio">Editar</Acao>
-                  <Acao tom="perigo" onClick={() => excluir(item)} aria-label="Excluir a transferência que aguarda envio">Excluir</Acao>
+                  <Acao onClick={() => editar(item)} aria-label={t("inventory.editarATransferenciaQueAguardaEnvio", "Editar a transferência que aguarda envio")}>{t("common.editar", "Editar")}</Acao>
+                  <Acao tom="perigo" onClick={() => excluir(item)} aria-label={t("inventory.excluirATransferenciaQueAguardaEnvio", "Excluir a transferência que aguarda envio")}>{t("common.excluir", "Excluir")}</Acao>
                 </>
               )
             }

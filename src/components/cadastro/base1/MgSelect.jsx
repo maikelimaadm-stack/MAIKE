@@ -8,6 +8,7 @@ import PainelSelecao from "@/components/common/PainelSelecao";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
 import { textoDeLinha as textoDeLinhaB1 } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -35,8 +36,8 @@ function CmdPanel({
   onSearch,
   searchable = true,
   loading,
-  emptyText = "Nenhuma opção",
-  placeholder = "Pesquisar...",
+  emptyText = t("common.nenhumaOpcao", "Nenhuma opção"),
+  placeholder = t("common.pesquisar5", "Pesquisar..."),
   autoFocus = true,
   destaqueAoAbrir = 0,
 }) {
@@ -75,11 +76,11 @@ function CmdPanel({
           placeholder={placeholder}
           value={search}
           onChange={(e) => onSearch(e.target.value)}
-          aria-label="Pesquisar opção"
+          aria-label={t("common.pesquisarOpcao", "Pesquisar opção")}
         />
       ) : null}
       <div ref={listRef} className="cmd-panel-options flex flex-col" role="listbox">
-        {loading ? <div className="cmd-panel__empty">Carregando…</div> : null}
+        {loading ? <div className="cmd-panel__empty">{t("common.carregando", "Carregando…")}</div> : null}
         {!loading && options.length === 0 ? <div className="cmd-panel__empty">{emptyText}</div> : null}
         {options.map((o, i) => (
           <button
@@ -107,7 +108,7 @@ function CmdPanel({
 
 /** @type {import('react').ForwardRefRenderFunction<HTMLButtonElement, import('react').ComponentPropsWithoutRef<'button'> & { className?: string; placeholder?: string; empty?: boolean; onClear?: () => void; children?: React.ReactNode; disabled?: boolean; wrapClassName?: string }>} */
 const CmdDisplayRender = (
-  { className, placeholder = "Selecione", empty, onClear, children, disabled, wrapClassName, ...p },
+  { className, placeholder = t("common.selecione", "Selecione"), empty, onClear, children, disabled, wrapClassName, ...p },
   ref,
 ) => (
     <span className={cn("relative flex w-full min-w-0 items-center", wrapClassName)}>
@@ -124,7 +125,7 @@ const CmdDisplayRender = (
       {!empty && onClear && !disabled ? (
         <X
           className="cmd-clear"
-          aria-label="Limpar"
+          data-limpar="campo" aria-label={t("common.limpar", "Limpar")}
           role="button"
           onClick={(e) => {
             e.stopPropagation();
@@ -160,7 +161,7 @@ export function MgSelect({
   value,
   onChange,
   options,
-  placeholder = "Selecione",
+  placeholder = t("common.selecione", "Selecione"),
   disabled,
   allowEmpty,
   id,
@@ -217,11 +218,11 @@ export function MgSelect({
           aberto={open}
           onFechar={() => setOpen(false)}
           ancora={ancora}
-          titulo={rotulo || "Selecione"}
+          titulo={rotulo || t("common.selecione", "Selecione")}
           valor={cur ? cur.value : null}
           opcoes={options.map((o) => ({ id: o.value, rotulo: o.label, detalhe: o.code || null }))}
           onEscolher={(v) => onChange(v)}
-          textoVazio="Nenhum registro encontrado"
+          textoVazio={t("common.nenhumRegistroEncontrado", "Nenhum registro encontrado")}
           aoLimpar={allowEmpty && !disabled ? () => onChange("") : null}
         />
       </>

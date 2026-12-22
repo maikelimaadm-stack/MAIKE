@@ -9,6 +9,7 @@ import { criarCategoriaManejo } from "@/services/categoriaManejoService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { useOpcoesCurvaGanhoCategoria } from "@/hooks/useOpcoesCurvaGanhoCategoria";
+import { t } from "@/lib/i18n";
 
 /**
  * Formulário do cadastro rápido com as curvas da fazenda (D-PROD-195). Só monta
@@ -48,11 +49,11 @@ export default function CadastroRapidoCategoriaManejo({ open, onClose, empresaId
     try {
       const criada = await criarCategoriaManejo(dados, { empresaId });
       await queryClient.invalidateQueries({ queryKey: ["categorias-manejo"] });
-      notifySuccess("Sucesso", "Categoria cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("livestock.categoriaCadastrada", "Categoria cadastrada"));
       onCreated(criada);
       onClose();
     } catch (err) {
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível cadastrar a categoria."));
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("livestock.naoFoiPossivelCadastrarACategoria", "Não foi possível cadastrar a categoria.")));
     } finally {
       setSalvando(false);
     }
@@ -62,7 +63,7 @@ export default function CadastroRapidoCategoriaManejo({ open, onClose, empresaId
     <CadastroRapidoSheet
       open={open}
       onClose={onClose}
-      title="Nova categoria de manejo"
+      title={t("livestock.novaCategoriaDeManejo", "Nova categoria de manejo")}
       formId={FORMULARIO_CATEGORIA_MANEJO_ID}
       saving={salvando}
     >

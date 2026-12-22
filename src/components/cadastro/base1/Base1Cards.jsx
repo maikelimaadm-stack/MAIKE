@@ -8,6 +8,7 @@ import {
   ConfiguracaoCamposCardsB1Dialog,
   ConfiguracaoLayoutCardsB1Dialog,
 } from "./ConfiguracaoCardsB1Dialogs";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DO_CONTROLE.marcado.web;
@@ -105,7 +106,7 @@ export function Base1Cards({
   titleColId,
   codeColId,
   isInactive,
-  emptyText = "Nenhum registro encontrado",
+  emptyText = t("common.nenhumRegistroEncontrado", "Nenhum registro encontrado"),
   onClearFilters,
   renderAcoesDaLinha = undefined,
   avatar = undefined,
@@ -153,7 +154,7 @@ export function Base1Cards({
   if (loading && !rows.length) {
     return (
       <div className="cadastro-b1 mg-empty-state" role="status" aria-live="polite">
-        Carregando…
+        {t("common.carregando", "Carregando…")}
       </div>
     );
   }
@@ -163,7 +164,7 @@ export function Base1Cards({
         {emptyText}
         {onClearFilters ? (
           <button type="button" className="mk-vazio__limpar" onClick={onClearFilters}>
-            Limpar filtros
+            {t("common.limparFiltros", "Limpar filtros")}
           </button>
         ) : null}
       </div>
@@ -228,8 +229,8 @@ export function Base1Cards({
               {bloco.linhas.map((r) => {
                 const id = idOf(r);
                 const on = selected.has(id);
-                const t = titleCol ? text(titleCol, r) : "";
-                const nome = typeof t === "string" && t ? t : id;
+                const tt = titleCol ? text(titleCol, r) : "";
+                const nome = typeof tt === "string" && tt ? tt : id;
                 const code = codeCol ? text(codeCol, r) : "";
                 const sub = subtitle ? subtitle(r) : null;
                 /** @type {import('react').ReactNode[]} */
@@ -289,8 +290,8 @@ export function Base1Cards({
                     ) : (
                       <span className="ds-linha__texto">
                         <span className="ds-linha__titulo">
-                          <span className="ds-linha__nome">{t}</span>
-                          {isInactive?.(r) ? <span className="b1-tag-inativo">Inativo</span> : null}
+                          <span className="ds-linha__nome">{tt}</span>
+                          {isInactive?.(r) ? <span className="b1-tag-inativo">{t("common.inativo", "Inativo")}</span> : null}
                         </span>
                         {partes.length ? (
                           <span className="ds-linha__detalhe" data-testid="b1-linha-detalhe">
@@ -319,7 +320,7 @@ export function Base1Cards({
                       <button
                         type="button"
                         className="ds-linha__abrir"
-                        aria-label={`Abrir ${nome}`}
+                        aria-label={t("common.abrir", "Abrir {{nome}}", { nome })}
                         data-testid="b1-linha-abrir"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -351,7 +352,7 @@ export function Base1Cards({
         const id = idOf(r);
         const faixa = separador ? separador(r, indice > 0 ? rows[indice - 1] : null) : null;
         const on = selected.has(id);
-        const t = titleCol ? text(titleCol, r) : "";
+        const tt = titleCol ? text(titleCol, r) : "";
         const code = codeCol ? text(codeCol, r) : "";
         const selo = avatar ? avatar(r) : null;
         const sub = subtitle ? subtitle(r) : null;
@@ -385,7 +386,7 @@ export function Base1Cards({
             >
               {comAcoes ? renderAcoesDaLinha(r) : null}
               <MgCheck
-                aria-label={`Selecionar ${typeof t === "string" && t ? t : id}`}
+                aria-label={t("common.selecionar", "Selecionar {{valor}}", { valor: typeof tt === "string" && tt ? tt : id })}
                 checked={on}
                 onChange={() => {
                   marcarSelecaoPeloCard();
@@ -407,19 +408,19 @@ export function Base1Cards({
                 data-testid="b1-card-avatar"
                 aria-hidden={selo ? true : undefined}
               >
-                {selo ? selo.texto || "—" : initials(typeof t === "string" ? t : getFieldValue(r, titleCol?.id))}
+                {selo ? selo.texto || "—" : initials(typeof tt === "string" ? tt : getFieldValue(r, titleCol?.id))}
               </span>
               <span className="mg-b1-card__head">
-                <span className="mg-b1-card__title">{t}</span>
+                <span className="mg-b1-card__title">{tt}</span>
                 {sub != null && sub !== "" ? (
                   <span className="mg-b1-card__sub b1-card__sub" data-testid="b1-card-sub">
                     {sub}
-                    {isInactive?.(r) ? <span className="b1-tag-inativo">Inativo</span> : null}
+                    {isInactive?.(r) ? <span className="b1-tag-inativo">{t("common.inativo", "Inativo")}</span> : null}
                   </span>
                 ) : code || isInactive?.(r) ? (
                   <span className="mg-b1-card__sub b1-card__sub">
                     {code ? `${codeCol?.label ?? ""} ${code}`.trim() : null}
-                    {isInactive?.(r) ? <span className="b1-tag-inativo">Inativo</span> : null}
+                    {isInactive?.(r) ? <span className="b1-tag-inativo">{t("common.inativo", "Inativo")}</span> : null}
                   </span>
                 ) : null}
               </span>
@@ -482,8 +483,8 @@ export function Base1CardsToolbar({
         <>
           <IconBtn
             size="sm"
-            aria-label="Configurar layout dos cartões"
-            title="Configurar layout dos cartões"
+            aria-label={t("common.configurarLayoutDosCartoes", "Configurar layout dos cartões")}
+            title={t("common.configurarLayoutDosCartoes", "Configurar layout dos cartões")}
             active={layoutDialogOpen}
             onClick={() => setLayoutDialogOpen(true)}
           >
@@ -491,8 +492,8 @@ export function Base1CardsToolbar({
           </IconBtn>
           <IconBtn
             size="sm"
-            aria-label="Configurar campos dos cartões"
-            title="Configurar campos dos cartões"
+            aria-label={t("common.configurarCamposDosCartoes", "Configurar campos dos cartões")}
+            title={t("common.configurarCamposDosCartoes", "Configurar campos dos cartões")}
             active={fieldsDialogOpen}
             onClick={() => setFieldsDialogOpen(true)}
           >

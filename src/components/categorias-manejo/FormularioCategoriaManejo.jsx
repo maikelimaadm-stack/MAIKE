@@ -12,6 +12,9 @@ import {
   rotuloFaixaIdade,
   sexoOficial,
 } from "@/domain/lotes/categoriaOficialDerivada";
+import { decimalNoCampo } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 export const FORMULARIO_CATEGORIA_MANEJO_ID = "formulario-categoria-manejo-base1";
 
@@ -90,7 +93,7 @@ export const valorFaixaIdade = (formData) => {
 /** Rótulo da opção extra (desabilitada) que mostra o par legado: "De X a Y meses (fora da lista)". */
 export const rotuloFaixaForaDaLista = (formData) => {
   const rotulo = rotuloFaixaIdade(formData);
-  return `${/^\d/.test(rotulo) ? `De ${rotulo}` : rotulo} (fora da lista)`;
+  return (/^\d/.test(rotulo) ? t("livestock.deForaDaLista", "De {{rotulo}} (fora da lista)", { rotulo }) : t("livestock.foraDaLista", "{{rotulo}} (fora da lista)", { rotulo }));
 };
 
 /** 'MACHO'/'femea' gravados → 'Macho'/'Fêmea' (a grafia das opções); outro valor fica como está. */
@@ -127,7 +130,7 @@ export function buildFormInitialFromRecord(editando) {
     idade_minima_meses: editando.idade_minima_meses ?? "",
     idade_maxima_meses: editando.idade_maxima_meses ?? "",
     curva_ganho_id: editando.curva_ganho_id ?? "",
-    peso_objetivo_kg: editando.peso_objetivo_kg === null || editando.peso_objetivo_kg === undefined ? "" : String(editando.peso_objetivo_kg).replace(".", ","),
+    peso_objetivo_kg: editando.peso_objetivo_kg === null || editando.peso_objetivo_kg === undefined ? "" : decimalNoCampo(editando.peso_objetivo_kg),
     faixa_idade_alterada: false,
   };
 }
@@ -194,7 +197,7 @@ export default function FormularioCategoriaManejo({
     const missingFields = REQUIRED_FIELDS.filter((field) => faltando[field]);
     if (missingFields.length > 0 || faltando.peso_objetivo_kg) {
       setInvalidFields([...missingFields, ...(faltando.peso_objetivo_kg ? ["peso_objetivo_kg"] : [])]);
-      notifyWarning("Atenção", missingFields.length > 0 ? "Preencha os campos obrigatórios." : "Peso objetivo inválido: informe um peso maior que 0 e até 3.000 kg.");
+      notifyWarning(t("common.atencao", "Atenção"), missingFields.length > 0 ? t("livestock.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios.") : t("livestock.pesoObjetivoInvalidoInformeUmPesoMaior", "Peso objetivo inválido: informe um peso maior que 0 e até 3.000 kg."));
       return;
     }
     onSubmit(formData);
@@ -206,7 +209,7 @@ export default function FormularioCategoriaManejo({
   const duplicadas = readOnly ? [] : categoriasManejoDuplicadas(categoriasDaFazenda, { ...formData, id: initialData?.id });
   const avisoDuplicada =
     duplicadas.length > 0
-      ? `Já existe ${duplicadas.map((c) => c.nome).join(", ")} com o mesmo sexo e faixa. Na mudança de categoria e no nascimento vai ser preciso escolher entre elas; se for repetida, inative uma.`
+      ? t("livestock.jaExisteComOMesmoSexoE", "Já existe {{duplicadas}} com o mesmo sexo e faixa. Na mudança de categoria e no nascimento vai ser preciso escolher entre elas; se for repetida, inative uma.", { duplicadas: duplicadas.map((c) => c.nome).join(", ") })
       : undefined;
   const curvaValor = formData.curva_ganho_id ? String(formData.curva_ganho_id) : "";
   const opcoesCurva = opcoesCurvaGanho(curvasGanho, curvaGravada);
@@ -219,10 +222,10 @@ export default function FormularioCategoriaManejo({
     !semFazenda && !carregandoCurvas && !erroCurvas && !(Array.isArray(curvasGanho) && curvasGanho.some((c) => c && c.ativo !== false));
   const dicaCurva = (() => {
     if (readOnly) return undefined;
-    if (semFazenda) return DICA_SEM_FAZENDA;
-    if (erroCurvas) return "Não foi possível carregar as curvas de ganho.";
-    if (carregandoCurvas) return "Carregando curvas de ganho…";
-    return semCurvaAtiva ? DICA_SEM_CURVA : undefined;
+    if (semFazenda) return t("livestock.selecioneUmaFazendaNoTopoDaTela", "Selecione uma fazenda no topo da tela para escolher a curva de ganho.");
+    if (erroCurvas) return t("livestock.naoFoiPossivelCarregarAsCurvasDe", "Não foi possível carregar as curvas de ganho.");
+    if (carregandoCurvas) return t("livestock.carregandoCurvasDeGanho", "Carregando curvas de ganho…");
+    return semCurvaAtiva ? t("livestock.cadastreUmaCurvaEmManejoCurvasDe", "Cadastre uma curva em Manejo → Curvas de Ganho") : undefined;
   })();
 
   const formBody = (
@@ -235,26 +238,26 @@ export default function FormularioCategoriaManejo({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome da Categoria"
+        label={t("livestock.nomeDaCategoria2", "Nome da Categoria")}
         required
         span={4}
         hasValue={Boolean(formData.nome?.trim())}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.nome || ""}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Nome da categoria"
+          placeholder={t("livestock.nomeDaCategoria", "Nome da categoria")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
 
       <B1Field
-        label="Sigla"
+        label={t("livestock.sigla", "Sigla")}
         span={4}
         hasValue={Boolean(formData.sigla?.trim())}
         locked={readOnly}
@@ -264,7 +267,7 @@ export default function FormularioCategoriaManejo({
           type="text"
           value={formData.sigla || ""}
           onChange={(e) => handleChange("sigla", e.target.value)}
-          placeholder="Sigla"
+          placeholder={t("livestock.sigla", "Sigla")}
           maxLength={10}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -272,59 +275,59 @@ export default function FormularioCategoriaManejo({
       </B1Field>
 
       <B1Field
-        label="Espécie"
+        label={t("livestock.especie", "Espécie")}
         span={4}
         hasValue={Boolean(formData.especie)}
         locked={readOnly}
         disabled={locked}
       >
         {readOnly ? (
-          <input type="text" readOnly value={formData.especie || ""} className={B1_FIELD_CTL_CLS} />
+          <input type="text" readOnly value={mostrarGravado(formData.especie) || ""} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
             value={formData.especie || "Bovinos"}
             onChange={(e) => handleChange("especie", e.target.value)}
             className={B1_FIELD_CTL_CLS}
           >
-            <option value="Bovinos">Bovinos</option>
-            <option value="Ovinos">Ovinos</option>
-            <option value="Suínos">Suínos</option>
+            <option value="Bovinos">{t("livestock.bovinos", "Bovinos")}</option>
+            <option value="Ovinos">{t("livestock.ovinos", "Ovinos")}</option>
+            <option value="Suínos">{t("livestock.suinos", "Suínos")}</option>
           </B1Select>
         )}
       </B1Field>
 
       <B1Field
-        label="Sexo"
+        label={t("livestock.sexo", "Sexo")}
         required
         span={4}
         hasValue={Boolean(formData.sexo)}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("sexo") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("sexo") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         {readOnly ? (
-          <input type="text" readOnly value={formData.sexo || ""} className={B1_FIELD_CTL_CLS} />
+          <input type="text" readOnly value={mostrarGravado(formData.sexo) || ""} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
             value={formData.sexo || ""}
             onChange={(e) => handleChange("sexo", e.target.value === SELECT_EMPTY ? "" : e.target.value)}
             className={B1_FIELD_CTL_CLS}
           >
-            <option value="">Selecione</option>
-            <option value="Macho">Macho</option>
-            <option value="Fêmea">Fêmea</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
+            <option value="Macho">{t("livestock.macho", "Macho")}</option>
+            <option value="Fêmea">{t("livestock.femea", "Fêmea")}</option>
           </B1Select>
         )}
       </B1Field>
 
       <B1Field
-        label="Faixa de idade"
+        label={t("livestock.faixaDeIdade", "Faixa de idade")}
         required
         span={4}
         hasValue={faixaValor !== ""}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("faixa_idade") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("faixa_idade") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
         dica={avisoDuplicada}
       >
         {readOnly ? (
@@ -336,7 +339,7 @@ export default function FormularioCategoriaManejo({
             className={B1_FIELD_CTL_CLS}
           >
             {/* Obrigatório: o "SELECIONE" (valor vazio) é só o marcador, fora da lista. */}
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {FAIXAS_IDADE_CATEGORIA_MANEJO.map((faixa) => (
               <option key={valorDaFaixa(faixa)} value={valorDaFaixa(faixa)}>
                 {faixa.rotulo}
@@ -352,13 +355,13 @@ export default function FormularioCategoriaManejo({
       </B1Field>
 
       <B1Field
-        label="Curva de ganho"
+        label={t("livestock.curvaDeGanho", "Curva de ganho")}
         required
         span={4}
         hasValue={curvaValor !== ""}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("curva_ganho_id") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("curva_ganho_id") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
         dica={dicaCurva}
       >
         {readOnly ? (
@@ -371,7 +374,7 @@ export default function FormularioCategoriaManejo({
             data-testid="categoria-curva-ganho"
           >
             {/* D-PROD-195: obrigatória e da mesma fazenda; "SELECIONE" é só o marcador. */}
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {opcoesCurva.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -382,21 +385,21 @@ export default function FormularioCategoriaManejo({
       </B1Field>
 
       <B1Field
-        label="Peso objetivo (kg)"
+        label={t("livestock.pesoObjetivoKg", "Peso objetivo (kg)")}
         span={4}
         hasValue={String(formData.peso_objetivo_kg ?? "").trim() !== ""}
         locked={readOnly}
         disabled={locked}
-        error={invalidFields.includes("peso_objetivo_kg") ? "Informe um peso maior que 0 e até 3.000 kg" : undefined}
-        dica="Opcional. O lote mostra quando chega a este peso pela curva de ganho."
+        error={invalidFields.includes("peso_objetivo_kg") ? t("livestock.informeUmPesoMaiorQue0E", "Informe um peso maior que 0 e até 3.000 kg") : undefined}
+        dica={t("livestock.opcionalOLoteMostraQuandoChegaA", "Opcional. O lote mostra quando chega a este peso pela curva de ganho.")}
       >
         <input
           type="text"
           inputMode="decimal"
-          aria-label="Peso objetivo (kg)"
+          aria-label={t("livestock.pesoObjetivoKg", "Peso objetivo (kg)")}
           value={formData.peso_objetivo_kg ?? ""}
           onChange={(e) => handleChange("peso_objetivo_kg", e.target.value)}
-          placeholder="Ex.: 540"
+          placeholder={t("livestock.ex540", "Ex.: 540")}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
           data-testid="categoria-peso-objetivo"
@@ -407,7 +410,7 @@ export default function FormularioCategoriaManejo({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -418,7 +421,7 @@ export default function FormularioCategoriaManejo({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={isEditing ? "Editar Categoria de Manejo" : "Nova Categoria de Manejo"}
+      title={isEditing ? t("livestock.editarCategoriaDeManejo", "Editar Categoria de Manejo") : t("livestock.novaCategoriaDeManejo2", "Nova Categoria de Manejo")}
     >
       {formBody}
     </CadastroFormShell>

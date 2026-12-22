@@ -5,6 +5,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { semTraducao } from "./helpers/semTraducao";
 
 const serviceMock = {
   listEmpresas: vi.fn(),
@@ -70,7 +71,7 @@ afterEach(() => {
 describe("Empresa — rollout MotorBase1", () => {
   it("composição oficial e título Empresas", async () => {
     const fs = await import("node:fs");
-    const code = fs.readFileSync("src/pages/Empresa.jsx", "utf8");
+    const code = semTraducao(fs.readFileSync("src/pages/Empresa.jsx", "utf8"));
     expect(code).toMatch(/useCadastroBase1FullListController/);
     expect(code).toMatch(/CadastroBase1Screen/);
     expect(code).toMatch(/workspaceTitle="Empresas"/);

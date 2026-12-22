@@ -7,6 +7,7 @@
  *       aberto, com a tela marcada; as telas vêm em grupos ("Rotina", "Cadastros"); cada link passa por aoClicarMenu.
  *   L2: o botão do pé recolhe o menu num trilho de ícones (nome no title) e guarda a escolha em 'menu_oculto'.
  *   L3: no Layout, o menu lateral substitui o menu de cima (sem o olho) e mostra só o que as permissões liberam.
+ *       A empresa e o nome da tela ficam no topo; a conta, no pé do menu lateral.
  *   C1: a folha da conta do celular não tem Configurações Gerais; Trocar empresa e Tema abrem menus suspensos.
  *   D1: o menu do avatar do computador: nome e e-mail, Minha conta, Trocar empresa (submenu com ✓), Sincronização,
  *       Tema e Ajuda (submenus), Sair em vermelho; sem Configurações Gerais.
@@ -103,10 +104,6 @@ function montarMenu(props = {}) {
         urlInicio="/inicio"
         recolhido={false}
         aoRecolher={aoRecolher}
-        empresas={[{ id: "e1", apelido: "Retiro" }, { id: "e2", nome: "Fazenda Boa Vista" }]}
-        empresaSelecionada="e1"
-        empresaNome="Retiro"
-        aoTrocarEmpresa={() => {}}
         aoBuscar={aoBuscar}
         aoClicarMenu={aoClicarMenu}
         {...props}
@@ -215,8 +212,19 @@ describe("D-PROD-564 — menu lateral do computador", () => {
     // o administrador vê os seis módulos; a tela aberta (Entrada de animais) marcada
     await waitFor(() => expect(lateral.querySelectorAll("button.mk-ml__grupo")).toHaveLength(DEFAULT_MENU.length));
     expect(lateral.querySelector('[aria-current="page"]')?.textContent).toBe("Entrada de animais");
-    // a empresa no alto
-    expect(within(lateral).getByTestId("menu-lateral-empresa").textContent).toContain("Retiro");
+    // a empresa e a tela aberta no topo (um seletor só); a conta no pé do menu
+    const topo = screen.getByTestId("topo-computador");
+    expect(within(topo).getByTestId("topo-tela").textContent).toBe("Entrada de animais");
+    expect(within(lateral).queryByRole("button", { name: /Trocar empresa/ })).toBeNull();
+    const empresa = within(topo).getByTestId("topo-empresa");
+    expect(empresa.textContent).toBe("Retiro");
+    await tecla(empresa, "Enter");
+    const lista = await screen.findByTestId("topo-empresas");
+    expect(within(lista).getByRole("menuitemcheckbox", { name: "Retiro" }).getAttribute("aria-checked")).toBe("true");
+    await clicar(within(lista).getByRole("menuitemcheckbox", { name: "Fazenda Boa Vista" }));
+    await waitFor(() => expect(within(topo).getByTestId("topo-empresa").textContent).toBe("Fazenda Boa Vista"));
+    expect(localStorage.getItem("empresa_selecionada_id")).toBe("e2");
+    expect(lateral.querySelector(".mk-ml__pe [data-testid='menu-do-usuario']")).not.toBeNull();
     await clicar(screen.getByTestId("menu-lateral-recolher"));
     expect(localStorage.getItem("menu_oculto")).toBe("true");
     expect(lateral.getAttribute("data-recolhido")).toBe("true");
@@ -259,7 +267,8 @@ describe("D-PROD-564 — a conta", () => {
     await montarLayout();
     const avatares = await screen.findAllByTestId("menu-do-usuario");
     const avatar = avatares[avatares.length - 1];
-    expect(avatar.textContent).toBe("S");
+    expect(avatar.querySelector(".mk-avatar-conta")?.textContent).toBe("S");
+    expect(avatar.querySelector(".mk-ml__conta-nome")?.textContent).toBe("Smoke Teste");
     await tecla(avatar, "Enter");
     const conteudo = await screen.findByTestId("menu-do-usuario-conteudo");
     expect(conteudo.textContent).toContain("Smoke Teste");

@@ -8,9 +8,11 @@ import { baseDoCicloDoEvento } from "@/domain/suplementacao/nivelSuplementacao";
 import { resumoDoFechamento } from "@/domain/suplementacao/fechamentoConsumo";
 import { ResumoFechamentoConsumo } from "./FarolConsumo";
 import { LinhaHistorico } from "@/components/lotes/CartaoHistorico";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Dias com até 1 casa ("4", "6,7"). @param {number} dias */
-const formatarDias = (dias) => dias.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const formatarDias = (dias) => numeroNaTela(dias, { maximumFractionDigits: 1 });
 
 /**
  * @typedef {{ chave: string, rotulo: string, valor: string, desvio?: { real: number, esperado: number } | null }} CelulaMetrica
@@ -119,51 +121,51 @@ export function metricasDoEvento({
   /** @param {number} v */
   const fmtNum3 = (v) =>
   v > 0 ?
-  v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " kg" :
+  numeroNaTela(v, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " kg" :
   "-";
 
   /** @param {number|null} v */
   const fmtSacos = (v) =>
   v != null && v > 0 ?
-  v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) :
+  numeroNaTela(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) :
   "-";
 
   /** @type {SecaoMetrica[]} */
   const secoes = [
-    { chave: "fornecimento", titulo: "Fornecimento", celulas: [
-      { chave: "kg", rotulo: "Quantidade kg", valor: formatKg(fornecido) },
-      { chave: "sacos", rotulo: "Quantidade sacos", valor: fmtSacos(sacosCalc) },
-      { chave: "sobra", rotulo: "Sobra", valor: formatKg(sobra) },
+    { chave: "fornecimento", titulo: t("livestock.fornecimento", "Fornecimento"), celulas: [
+      { chave: "kg", rotulo: t("livestock.quantidadeKg2", "Quantidade kg"), valor: formatKg(fornecido) },
+      { chave: "sacos", rotulo: t("livestock.quantidadeSacos", "Quantidade sacos"), valor: fmtSacos(sacosCalc) },
+      { chave: "sobra", rotulo: t("livestock.sobra", "Sobra"), valor: formatKg(sobra) },
     ] },
-    { chave: "lote", titulo: "Dados do Lote", celulas: [
-      { chave: "cabecas", rotulo: "Qtd. Cabeças", valor: formatDecimal(cabecas, 0, true) },
-      { chave: "peso", rotulo: "Peso médio", valor: pesoMedio > 0 ? `${formatDecimal(pesoMedio, 0)} kg` : "-" },
+    { chave: "lote", titulo: t("livestock.dadosDoLote", "Dados do Lote"), celulas: [
+      { chave: "cabecas", rotulo: t("livestock.qtdCabecas", "Qtd. Cabeças"), valor: formatDecimal(cabecas, 0, true) },
+      { chave: "peso", rotulo: t("livestock.pesoMedio3", "Peso médio"), valor: pesoMedio > 0 ? `${formatDecimal(pesoMedio, 0)} kg` : "-" },
     ] },
-    { chave: "esperado", titulo: "Consumo Esperado", celulas: [
+    { chave: "esperado", titulo: t("livestock.consumoEsperado2", "Consumo Esperado"), celulas: [
       // D-PROD-210: na base g/cab/dia o esperado não é por %PV.
-      { chave: "lote", rotulo: evento.base_consumo === "G_CAB_DIA" ? "Esperado lote/dia (g/cab)" : "Consumo Lote PV/dia", valor: consumoEsperadoPV > 0 ? formatKg(consumoEsperadoPV) : "-" },
-      { chave: "cab", rotulo: "Esperado/cab/dia", valor: fmtNum3(consumoEsperadoCabDia) },
+      { chave: "lote", rotulo: evento.base_consumo === "G_CAB_DIA" ? t("livestock.esperadoLoteDiaGCab", "Esperado lote/dia (g/cab)") : t("livestock.consumoLotePvDia", "Consumo Lote PV/dia"), valor: consumoEsperadoPV > 0 ? formatKg(consumoEsperadoPV) : "-" },
+      { chave: "cab", rotulo: t("livestock.esperadoCabDia", "Esperado/cab/dia"), valor: fmtNum3(consumoEsperadoCabDia) },
     ] },
   ];
   // CONSUMO REAL - só quando período está fechado
   if (periodoFechado) {
-    secoes.push({ chave: "real", titulo: "Consumo Real", celulas: [
-      { chave: "realizado", rotulo: "Realizado cab/dia", valor: consumoCabDiaReal > 0 ? fmtNum3(consumoCabDiaReal) : "-" },
+    secoes.push({ chave: "real", titulo: t("livestock.consumoReal2", "Consumo Real"), celulas: [
+      { chave: "realizado", rotulo: t("livestock.realizadoCabDia", "Realizado cab/dia"), valor: consumoCabDiaReal > 0 ? fmtNum3(consumoCabDiaReal) : "-" },
       {
         chave: "desvio",
-        rotulo: "Desvio",
-        valor: desvioKg != null ? `${desvioKg > 0 ? "+" : ""}${desvioKg.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg` : "-",
+        rotulo: t("livestock.desvio", "Desvio"),
+        valor: desvioKg != null ? `${desvioKg > 0 ? "+" : ""}${numeroNaTela(desvioKg, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg` : "-",
         desvio: desvioKg != null ? { real: consumoCabDiaReal, esperado: consumoEsperadoCabDia } : null,
       },
     ] });
   }
   if (showProjecao) {
-    secoes.push({ chave: "projecao", titulo: "Projeção", celulas: [
-      { chave: "fechamento", rotulo: "Fechamento", valor: periodoFechado ? `${evento.dias_periodo} dia(s)` : "Em aberto" },
-      { chave: "duracao", rotulo: "Duração estimada", valor: duracaoCalc > 0 ? `${formatarDias(duracaoCalc)} dia(s)` : "-" },
+    secoes.push({ chave: "projecao", titulo: t("livestock.projecao", "Projeção"), celulas: [
+      { chave: "fechamento", rotulo: t("livestock.fechamento", "Fechamento"), valor: periodoFechado ? t("livestock.diaS", "{{dias}} dia(s)", { dias: evento.dias_periodo }) : t("livestock.emAberto", "Em aberto") },
+      { chave: "duracao", rotulo: t("livestock.duracaoEstimada", "Duração estimada"), valor: duracaoCalc > 0 ? t("livestock.diaS", "{{dias}} dia(s)", { dias: formatarDias(duracaoCalc) }) : "-" },
       periodoFechado ?
-      { chave: "diferenca", rotulo: "Diferença dia(s)", valor: diferencaDias != null ? `${diferencaDias > 0 ? "+" : ""}${formatarDias(diferencaDias)} dia(s)` : "-" } :
-      { chave: "reposicao", rotulo: "Próx. reposição", valor: proxReposicaoCalc || "-" },
+      { chave: "diferenca", rotulo: t("livestock.diferencaDiaS", "Diferença dia(s)"), valor: diferencaDias != null ? t("livestock.diaS", "{{dias}} dia(s)", { dias: `${diferencaDias > 0 ? "+" : ""}${formatarDias(diferencaDias)}` }) : "-" } :
+      { chave: "reposicao", rotulo: t("livestock.proxReposicao", "Próx. reposição"), valor: proxReposicaoCalc || "-" },
     ] });
   }
   return { periodoFechado, secoes };
@@ -206,7 +208,7 @@ export default function CardMetricaEvento(props) {
           {/* FECHAMENTO DO CONSUMO (D-PROD-206) - farol real × esperado, %PV e custo; só período fechado, depois do consumo real */}
           {secao.chave === "real" && fechamento ? (
             <div className="space-y-0.5">
-              <div className="text-[length:var(--ds-t-mini)] font-bold uppercase tracking-wider text-[color:var(--ds-texto-2)]">Fechamento do consumo</div>
+              <div className="text-[length:var(--ds-t-mini)] font-bold uppercase tracking-wider text-[color:var(--ds-texto-2)]">{t("livestock.fechamentoDoConsumo", "Fechamento do consumo")}</div>
               {/* Em linhas "Rótulo: valor", como o resto do cartão (sem caixa dentro de caixa, D-PROD-222). */}
               <ResumoFechamentoConsumo resumo={fechamento} desenho="linhas" />
             </div>

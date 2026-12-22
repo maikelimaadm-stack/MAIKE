@@ -119,6 +119,8 @@ export const CONSULTAS_DO_REBANHO = Object.freeze([
   "rebanho-area-suplementacao",
   "suplementacao-lote",
   "areas",
+  // D-PROD-701: o número e a linha do rebanho da tela Início.
+  "inicio",
 ]);
 
 const CANAL_ENTRE_ABAS = "maike-rebanho";
@@ -147,6 +149,9 @@ const abrirCanal = () => {
  * `jaBuscado`). Avisa as outras abas da MESMA sessão (BroadcastChannel, com o
  * `clienteId`) e dispara `atualizar-mapa` para os históricos e para o Mapa Geral
  * redesenhar.
+ *
+ * D-PROD-701: do cache do mapa, só as chaves do rebanho ficam velhas. Marcar todas fazia cada manejo reler também
+ * pontos, linhas, estoque, produtos e tarefas, que um manejo não muda.
  *
  * @param {import('@tanstack/react-query').QueryClient} queryClient
  * @param {string|null|undefined} empresaId
@@ -177,14 +182,16 @@ export async function aposEscritaNoRebanho(queryClient, empresaId, { propagar = 
     }
   }
   const prefixos = new Set(CONSULTAS_DO_REBANHO);
+  const chavesDoRebanho = new Set(CHAVES_DO_MAPA_DO_REBANHO);
   await queryClient.invalidateQueries({
-    predicate: (query) => Array.isArray(query.queryKey) && prefixos.has(query.queryKey[0]),
+    predicate: ({ queryKey }) =>
+      Array.isArray(queryKey) && prefixos.has(queryKey[0]) && (queryKey[0] !== "mapa-cache" || chavesDoRebanho.has(queryKey[1])),
   });
   try {
     // `jaBuscado` só quando TODAS as chaves vieram do servidor; senão o Mapa Geral
-    // força de novo (D-PROD-250).
+    // força de novo (D-PROD-250). `soEstas`: o Mapa Geral não mexe nas outras chaves (D-PROD-701).
     window.dispatchEvent(
-      new CustomEvent("atualizar-mapa", { detail: { cacheKeys: [...CHAVES_DO_MAPA_DO_REBANHO], jaBuscado: Boolean(empresaId) && falharam.length === 0 } })
+      new CustomEvent("atualizar-mapa", { detail: { cacheKeys: [...CHAVES_DO_MAPA_DO_REBANHO], jaBuscado: Boolean(empresaId) && falharam.length === 0, soEstas: true } })
     );
   } catch {
     /* sem window (teste/SSR) */

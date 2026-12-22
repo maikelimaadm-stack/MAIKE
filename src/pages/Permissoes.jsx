@@ -24,6 +24,7 @@ import { isUsuariosListagemRestrita } from "@/lib/usuariosListQuery";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { t } from "@/lib/i18n";
 
 export default function Permissoes() {
   const [showForm, setShowForm] = useState(false);
@@ -77,11 +78,11 @@ export default function Permissoes() {
   // D-PROD-539: sem a lista do servidor, `[]` faria a ficha abrir tudo bloqueado e o
   // "Salvar" criar uma segunda permissão em vez de atualizar a existente.
   const permissoesProntas = permissoesStatus === "success";
-  const AVISO_PERMISSOES_CARREGANDO = "Aguarde: as permissões ainda estão carregando.";
+  const AVISO_PERMISSOES_CARREGANDO = t("settings.aguardeAsPermissoesAindaEstaoCarregando", "Aguarde: as permissões ainda estão carregando.");
   const avisarPermissoesNaoProntas = () => {
     toast.error(
       permissoesStatus === "error"
-        ? "Não foi possível carregar as permissões. Toque em Tentar novamente."
+        ? t("settings.naoFoiPossivelCarregarAsPermissoesToque", "Não foi possível carregar as permissões. Toque em Tentar novamente.")
         : AVISO_PERMISSOES_CARREGANDO,
     );
   };
@@ -110,10 +111,10 @@ export default function Permissoes() {
       setShowForm(false);
       setEditingUsuario(null);
       chromePerm.exitRecordView();
-      toast.success("Permissões atualizadas!");
+      toast.success(t("settings.permissoesAtualizadas", "Permissões atualizadas!"));
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, "Não foi possível salvar as permissões."));
+      toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelSalvarAsPermissoes", "Não foi possível salvar as permissões.")));
     },
   });
 
@@ -124,14 +125,14 @@ export default function Permissoes() {
       queryClient.invalidateQueries({ queryKey: ["permissoes", sessaoKey] });
       queryClient.invalidateQueries({ queryKey: ["permissao-efetiva"] });
       avisarPermissoesAtualizadas();
-      if (removida) toast.success("Permissões removidas!");
+      if (removida) toast.success(t("settings.permissoesRemovidas", "Permissões removidas!"));
     },
     onError: (error) => {
       if (hasApiErrorCode(error, API_ERROR_CODES.PERMISSAO_SELF_DELETE_BLOCKED)) {
         toast.error(getApiErrorMessage(error));
         return;
       }
-      toast.error(getApiErrorMessage(error, "Não foi possível remover as permissões."));
+      toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelRemoverAsPermissoes", "Não foi possível remover as permissões.")));
     },
   });
 
@@ -178,11 +179,11 @@ export default function Permissoes() {
       return;
     }
     if (currentUser?.email === userEmail) {
-      toast.error("Você não pode remover suas próprias permissões.");
+      toast.error(t("settings.voceNaoPodeRemoverSuasPropriasPermissoes", "Você não pode remover suas próprias permissões."));
       return;
     }
 
-    if (await confirmarExclusao("Remover todas as permissões deste usuário?", { titulo: "Remover permissões", textoConfirmar: "Remover" })) {
+    if (await confirmarExclusao(t("settings.removerTodasAsPermissoesDesteUsuario", "Remover todas as permissões deste usuário?"), { titulo: t("settings.removerPermissoes", "Remover permissões"), textoConfirmar: t("common.remover", "Remover") })) {
       try {
         await deleteMutation.mutateAsync(userEmail);
       } catch {
@@ -231,13 +232,13 @@ export default function Permissoes() {
   };
 
   const permDetailTitle =
-    editingUsuario?.user_nome || editingUsuario?.full_name || getUserDisplayName(editingUsuario) || "Permissões";
+    editingUsuario?.user_nome || editingUsuario?.full_name || getUserDisplayName(editingUsuario) || t("settings.permissoes", "Permissões");
 
   const listErrorMessage =
     usuariosErro && !usuariosFetching
       ? getApiErrorMessage(
           usuariosQueryError,
-          "Não foi possível carregar a lista de usuários. Tente novamente em instantes.",
+          t("settings.naoFoiPossivelCarregarAListaDe", "Não foi possível carregar a lista de usuários. Tente novamente em instantes."),
         )
       : null;
 
@@ -245,12 +246,12 @@ export default function Permissoes() {
     permissoesStatus === "error" && !permissoesFetching
       ? getApiErrorMessage(
           permissoesQueryError,
-          "Não foi possível carregar as permissões. Tente novamente em instantes.",
+          t("settings.naoFoiPossivelCarregarAsPermissoesTente", "Não foi possível carregar as permissões. Tente novamente em instantes."),
         )
       : null;
 
   return (
-    <CadastroWorkspace mode="list" title="Permissões" {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
+    <CadastroWorkspace mode="list" title={t("settings.permissoes", "Permissões")} {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
       {!showForm ? (
         <div className="cadastro-b1 mg-card mb-2 rounded-2xl border border-[color:var(--ds-info-borda)] bg-[color:var(--ds-info-fundo)] px-4 py-3">
           <div className="flex gap-3">
@@ -264,12 +265,12 @@ export default function Permissoes() {
               </svg>
             </div>
             <div className="flex-1">
-              <h4 className="mb-1 text-[15px] font-semibold text-[color:var(--ds-texto)]">Como funciona</h4>
+              <h4 className="mb-1 text-[15px] font-semibold text-[color:var(--ds-texto)]">{t("settings.comoFunciona", "Como funciona")}</h4>
               <ul className="list-disc space-y-1 pl-4 text-[13px] text-[color:var(--ds-texto-2)]">
-                <li>Novos usuários começam com tudo bloqueado por padrão.</li>
-                <li>Libere primeiro os módulos do menu; depois tela por tela.</li>
-                <li>Escolha até 4 telas no menu inferior do mobile.</li>
-                <li>Contas de login nativo ficam em Administração › Usuários (sem vínculo automático login↔email).</li>
+                <li>{t("settings.novosUsuariosComecamComTudoBloqueadoPor", "Novos usuários começam com tudo bloqueado por padrão.")}</li>
+                <li>{t("settings.liberePrimeiroOsModulosDoMenuDepois", "Libere primeiro os módulos do menu; depois tela por tela.")}</li>
+                <li>{t("settings.escolhaAte4TelasNoMenuInferior", "Escolha até 4 telas no menu inferior do mobile.")}</li>
+                <li>{t("settings.contasDeLoginNativoFicamEmAdministracao", "Contas de login nativo ficam em Administração › Usuários (sem vínculo automático login↔email).")}</li>
               </ul>
             </div>
           </div>
@@ -280,7 +281,7 @@ export default function Permissoes() {
         <div className="cadastro-b1 mg-card mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-[color:var(--ds-aviso-borda)] bg-[color:var(--ds-aviso-fundo)] px-4 py-3 text-[13px] text-[color:var(--ds-aviso-texto)]">
           <span>{listErrorMessage}</span>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => refetchUsuarios()}>
-            Tentar novamente
+            {t("common.tentarNovamente", "Tentar novamente")}
           </button>
         </div>
       ) : null}
@@ -289,7 +290,7 @@ export default function Permissoes() {
         <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
           <span>{permissoesErrorMessage}</span>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => refetchPermissoes()}>
-            Tentar novamente
+            {t("common.tentarNovamente", "Tentar novamente")}
           </button>
         </div>
       ) : null}
@@ -322,7 +323,7 @@ export default function Permissoes() {
         }
         selectedCount={chromePerm.selectedIds.length}
         {...listBindingsPerm.listFooter.chromeFooter}
-        createLabel="Permissões"
+        createLabel={t("settings.permissoes", "Permissões")}
         onPrint={podeImprimirEExportar() ? () => window.print() : undefined}
         cardsModeAvailable
         cardsToolbar={listBindingsPerm.cardsToolbar}
@@ -341,12 +342,12 @@ export default function Permissoes() {
         onSearchChange={chromePerm.setSearchInput}
         onSearchApply={chromePerm.applySearch}
         searchActive={chromePerm.searchActive}
-        searchPlaceholder="Buscar usuários…"
+        searchPlaceholder={t("settings.buscarUsuarios", "Buscar usuários…")}
         onClearFilters={chromePerm.clearFilters}
         filtersActive={chromePerm.filtersActive}
         viewMode={showForm ? "record" : chromePerm.viewMode}
         onViewModeChange={onViewModePerm}
-        filterRailHint="Permissões de menu e telas (por email)."
+        filterRailHint={t("settings.permissoesDeMenuETelasPorEmail", "Permissões de menu e telas (por email).")}
       >
         {!showForm ? (
           <TabelaUsuarios

@@ -26,3 +26,26 @@ export const leiturasOfflineRegistradas = (empresaId) => {
     .filter((c) => empresa || !c.includes('{empresa}'))
     .map((c) => (empresa ? c.split('{empresa}').join(empresa) : c));
 };
+
+/** Teto de cadastros que cada porta percorre para achar as leituras de dentro (a baixa não pode virar centenas de pedidos). */
+export const LIMITE_DE_CADASTROS_POR_LEITURA = 60;
+
+/**
+ * D-PROD-691 — leituras que dependem do que outra leitura respondeu (ex.: os produtos que cada máquina aceita). A porta
+ * recebe `ler` (a resposta que acabou de vir) e devolve os caminhos.
+ * @typedef {(contexto: { empresaId: string, ler: (caminho: string) => Promise<any> }) => Promise<string[]>} LeituraDependente
+ * @type {Set<LeituraDependente>}
+ */
+const DEPENDENTES = new Set();
+
+/** @param {LeituraDependente} fn */
+export const registrarLeiturasDependentes = (fn) => {
+  DEPENDENTES.add(fn);
+};
+
+/** Os caminhos de dentro. Uma porta que falha não derruba as outras. @param {string|null} empresaId @param {(caminho: string) => Promise<any>} ler */
+export const leiturasDependentes = async (empresaId, ler) => {
+  if (!empresaId) return [];
+  const listas = await Promise.all([...DEPENDENTES].map((fn) => fn({ empresaId, ler }).catch(() => [])));
+  return [...new Set(listas.flat())];
+};

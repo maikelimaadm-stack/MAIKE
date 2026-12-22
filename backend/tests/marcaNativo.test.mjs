@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { escopoDaNumeracao, ENTIDADE_SEQUENCIA } from '../src/modules/marcas/marcaService.js';
 import { ESCOPO_TENANT } from '../src/modules/sequencias/entidadeCodigoService.js';
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -29,9 +29,13 @@ beforeEach(async () => {
 
 const EMPRESA = 'empresa-legada-1';
 
+/** Fazenda (de verdade) da conta de cada token: dois clientes no mesmo teste não dividem o id. @type {Map<string, string>} */
+const fazendaDe = new Map();
+
 const tenantAutenticado = async (opcoes) => {
-  const { credenciais } = await criarTenant(opcoes);
+  const { cliente, credenciais } = await criarTenant(opcoes);
   const { corpo } = await autenticarNoApp(app, credenciais);
+  fazendaDe.set(corpo.token, await criarFazendaDeTeste(getPrismaClient(), cliente.id, EMPRESA));
   return { token: corpo.token };
 };
 
@@ -48,7 +52,7 @@ const criarMarca = (token, extras) =>
     method: 'POST',
     url: '/marcas',
     headers: auth(token),
-    payload: corpoValido(extras),
+    payload: corpoValido({ empresa_id: fazendaDe.get(token), ...extras }),
   });
 
 describe('P4.4-Marcas — sessão e numeração', () => {
@@ -79,6 +83,7 @@ describe('P4.4-Marcas — tenant e unicidade', () => {
     const a = await tenantAutenticado();
     const b = await tenantAutenticado();
     const criada = await criarMarca(a.token);
+    assert.equal(criada.statusCode, 201, criada.body);
     const id = criada.json().id;
 
     const listaB = await app.inject({ method: 'GET', url: '/marcas', headers: auth(b.token) });

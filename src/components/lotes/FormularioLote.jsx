@@ -40,6 +40,9 @@ import LinhasDaEntrada from "./LinhasDaEntrada.jsx";
 import ContasDaCompra from "./ContasDaCompra.jsx";
 import { configuracaoDeTelaComNomesNovos } from "@/domain/rebanho/nomesDaEntrada";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { casasDaEmpresa, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 export const FORMULARIO_LOTE_ID = "formulario-lote-base1";
 
 const FL = ({ label, required, error, children, dataField, wide = false, compact = false, medium = false }) =>
@@ -53,7 +56,13 @@ const FL = ({ label, required, error, children, dataField, wide = false, compact
   </div>;
 
 
-const SISTEMAS = ["Cria", "Recria", "Engorda", "Ciclo Completo"];
+/** `value` é o que se grava; `label`, o que se lê. */
+const SISTEMAS = [
+  { value: "Cria", get label() { return t("livestock.cria", "Cria"); } },
+  { value: "Recria", get label() { return t("livestock.recria", "Recria"); } },
+  { value: "Engorda", get label() { return t("livestock.engorda", "Engorda"); } },
+  { value: "Ciclo Completo", get label() { return t("livestock.cicloCompleto", "Ciclo Completo"); } },
+];
 
 /**
  * Grupos de campos de cada painel (D-PROD-164): cada grupo tem a sua grade, como no design.
@@ -85,7 +94,7 @@ const CAMPOS_DA_LINHA = Object.freeze(["categoria_manejo_id", "sexo", "quantidad
 /** Etapa 2: os tipos de entrada que o servidor aceita (nascimento continua sendo manejo). */
 const MOTIVOS_ENTRADA = MOTIVOS_ENTRADA_CANONICOS;
 /** Etapa 2: rótulos da forma do preço. */
-const ROTULOS_FORMA_DE_PRECO = Object.freeze({ por_cabeca: "POR CABEÇA", por_arroba: "POR @", por_kg: "POR KG", total: "TOTAL" });
+const ROTULOS_FORMA_DE_PRECO = Object.freeze({ get por_cabeca() { return t("livestock.porCabeca", "POR CABEÇA"); }, get por_arroba() { return t("livestock.por", "POR @"); }, get por_kg() { return t("livestock.porKg", "POR KG"); }, get total() { return t("livestock.total2", "TOTAL"); } });
 /** Etapa 2: valores da compra digitados como texto (vírgula ou ponto) e enviados como número. */
 const CAMPOS_DE_VALOR_DA_COMPRA = Object.freeze(["preco_valor", "valor_frete", "valor_comissao", "valor_outras_despesas", "divisor_arroba"]);
 /** Etapa 2: atalho do identificador na chegada (animais em quarentena). */
@@ -110,15 +119,15 @@ const REQUIRED_FIELDS = [
 const REQUIRED_FIELDS_EDICAO = ["quantidade_cabecas", ...REQUIRED_FIELDS];
 
 const CORES_DISPONIVEIS = [
-{ nome: "Branco", cor: "#f8f9fa" },
-{ nome: "Cinza claro", cor: "#d8dee2" },
-{ nome: "Preto", cor: "#2c303e" },
-{ nome: "Azul escuro", cor: "#0d67ad" },
-{ nome: "Azul celeste", cor: "#61aad9" },
-{ nome: "Amarelo", cor: "#efcb19" },
-{ nome: "Verde claro", cor: "#92ca25" },
-{ nome: "Laranja", cor: "#f5a01b" },
-{ nome: "Roxo", cor: "#966fe1" }];
+{ get nome() { return t("common.branco", "Branco"); }, cor: "#f8f9fa" },
+{ get nome() { return t("common.cinzaClaro", "Cinza claro"); }, cor: "#d8dee2" },
+{ get nome() { return t("common.preto", "Preto"); }, cor: "#2c303e" },
+{ get nome() { return t("common.azulEscuro", "Azul escuro"); }, cor: "#0d67ad" },
+{ get nome() { return t("common.azulCeleste", "Azul celeste"); }, cor: "#61aad9" },
+{ get nome() { return t("common.amarelo", "Amarelo"); }, cor: "#efcb19" },
+{ get nome() { return t("common.verdeClaro", "Verde claro"); }, cor: "#92ca25" },
+{ get nome() { return t("common.laranja", "Laranja"); }, cor: "#f5a01b" },
+{ get nome() { return t("common.roxo", "Roxo"); }, cor: "#966fe1" }];
 
 
 /** Campos da entrada: só leitura na edição e fora do PATCH do cadastro (D-PROD-85). */
@@ -389,14 +398,14 @@ export default function FormularioLote({
   }, [categoriasManejo]);
 
   const opcoesSexo = useMemo(() => [
-  { id: "Macho", nome: "MACHO" },
-  { id: "Fêmea", nome: "FÊMEA" },
-  { id: "Misto", nome: "MISTO" }],
+  { id: "Macho", nome: t("livestock.macho2", "MACHO") },
+  { id: "Fêmea", nome: t("livestock.femea2", "FÊMEA") },
+  { id: "Misto", nome: t("livestock.misto", "MISTO") }],
   []);
 
   const opcoesMotivoEntrada = useMemo(
     () =>
-      MOTIVOS_ENTRADA.map((item) => ({ id: item, nome: item.toUpperCase() })).sort((a, b) =>
+      MOTIVOS_ENTRADA.map((item) => ({ id: item, nome: mostrarGravado(item).toUpperCase() })).sort((a, b) =>
         a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }),
       ),
     [],
@@ -435,7 +444,7 @@ export default function FormularioLote({
       onChange={(e) => handleChange(campo, e.target.value || "")}
       className={B1_FIELD_CTL_CLS}
     >
-      <option value="">Selecione...</option>
+      <option value="">{t("livestock.selecione", "Selecione...")}</option>
       {opcoes.map((o) => (
         <option key={o.id} value={o.id}>{o.nome}</option>
       ))}
@@ -544,7 +553,7 @@ export default function FormularioLote({
       const quantidade = parseFloat(field === "quantidade_cabecas" ? value : newData.quantidade_cabecas) || 0;
       const valorTotal = parseFloat(field === "valor_total_compra" ? value : newData.valor_total_compra) || 0;
       if (quantidade > 0 && valorTotal > 0) {
-        newData.valor_por_cabeca = (valorTotal / quantidade).toFixed(2);
+        newData.valor_por_cabeca = (valorTotal / quantidade).toFixed(casasDaEmpresa());
       }
     }
 
@@ -595,7 +604,7 @@ export default function FormularioLote({
     if (Object.keys(nextErrors).length === 0 && linhasComErro.length === 0) return true;
 
     if (dataFutura) {
-      setNoticeDialog({ open: true, title: "Data futura", description: "A data de entrada não pode ser depois de hoje na fazenda. Nada foi salvo." });
+      setNoticeDialog({ open: true, title: t("livestock.dataFutura", "Data futura"), description: t("livestock.aDataDeEntradaNaoPodeSer", "A data de entrada não pode ser depois de hoje na fazenda. Nada foi salvo.") });
       return false;
     }
 
@@ -606,8 +615,8 @@ export default function FormularioLote({
       campos.some((campo) => campo !== "categoria_manejo_id" && !isEmptyValue(linhas[indice]?.[campo])));
     setNoticeDialog(
       numerosDigitadosInvalidos.length || valoresInvalidos.length || linhaComNumeroErrado
-        ? { open: true, title: "Número inválido", description: "Cabeças devem ser um número inteiro positivo (sem casas decimais); pesos, valores e idade, números válidos. Nada foi salvo." }
-        : { open: true, title: "Campos obrigatórios", description: "Preencha os campos obrigatórios antes de salvar a entrada de animais (em cada linha: categoria de manejo e cabeças)." }
+        ? { open: true, title: t("livestock.numeroInvalido", "Número inválido"), description: t("livestock.cabecasDevemSerUmNumeroInteiroPositivo", "Cabeças devem ser um número inteiro positivo (sem casas decimais); pesos, valores e idade, números válidos. Nada foi salvo.") }
+        : { open: true, title: t("livestock.camposObrigatorios", "Campos obrigatórios"), description: t("livestock.preenchaOsCamposObrigatoriosAntesDeSalvar", "Preencha os campos obrigatórios antes de salvar a entrada de animais (em cada linha: categoria de manejo e cabeças).") }
     );
     const firstField = Object.keys(nextErrors)[0] ?? `linhas.${linhasComErro[0]?.indice ?? 0}`;
     const element = document.querySelector(`[data-field="${firstField}"]`);
@@ -689,15 +698,15 @@ export default function FormularioLote({
           setErrors((prev) => ({ ...prev, lote_operacional_nome: true }));
           setNoticeDialog({
             open: true,
-            title: "Sem internet",
-            description: "Para informar um lote operacional na entrada, conecte-se ao servidor (ou deixe o lote em branco para registrar como Sem lote offline).",
+            title: t("common.semInternet", "Sem internet"),
+            description: t("livestock.paraInformarUmLoteOperacionalNaEntrada", "Para informar um lote operacional na entrada, conecte-se ao servidor (ou deixe o lote em branco para registrar como Sem lote offline)."),
           });
           return;
         }
         const valLote = validarENormalizarNomeLote(loteDigitado);
         if (!valLote.ok) {
           setErrors((prev) => ({ ...prev, lote_operacional_nome: true }));
-          setNoticeDialog({ open: true, title: "Lote operacional inválido", description: valLote.mensagem || "Verifique o nome do lote informado." });
+          setNoticeDialog({ open: true, title: t("livestock.loteOperacionalInvalido", "Lote operacional inválido"), description: valLote.mensagem || t("livestock.verifiqueONomeDoLoteInformado", "Verifique o nome do lote informado.") });
           return;
         }
         dataToSave.lote_operacional_nome = valLote.nome;
@@ -741,7 +750,7 @@ export default function FormularioLote({
       if (Object.keys(campos).length) {
         if (!motivoCorrecao.trim()) {
           setErrors((prev) => ({ ...prev, motivo_correcao: true }));
-          setNoticeDialog({ open: true, title: "Motivo da correção", description: "Informe o motivo da correção da entrada antes de salvar." });
+          setNoticeDialog({ open: true, title: t("livestock.motivoDaCorrecao", "Motivo da correção"), description: t("livestock.informeOMotivoDaCorrecaoDaEntrada", "Informe o motivo da correção da entrada antes de salvar.") });
           return;
         }
         dataToSave.__correcaoEntrada = { campos, motivo: motivoCorrecao.trim() };
@@ -785,30 +794,30 @@ export default function FormularioLote({
   };
 
   const basePanels = [
-  { id: "principal", label: "Principal" },
-  { id: "geral", label: "Geral" },
-  { id: "compra", label: "Motivo" },
-  { id: "identificacao", label: "Identificação" },
-  { id: "observacoes", label: "Observações" }];
+  { id: "principal", label: t("livestock.principal", "Principal") },
+  { id: "geral", label: t("livestock.geral", "Geral") },
+  { id: "compra", label: t("livestock.motivo", "Motivo") },
+  { id: "identificacao", label: t("livestock.identificacao", "Identificação") },
+  { id: "observacoes", label: t("common.observacoes", "Observações") }];
 
 
   const dynamicFields = useMemo(() => [
   // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático e só de leitura.
-  { id: "rotulo", name: "rotulo", span: 12, spanLg: 5, label: "Entrada", type: "text", readOnly: true, wide: true, getValue: () => rotuloAtual, render: () => <Input value={rotuloAtual} readOnly aria-label="Rótulo da entrada (automático)" title="Rótulo automático: tipo · fornecedor ou cidade/UF · data" data-testid="rotulo-da-entrada" className="h-[22px] text-xs border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
-  { id: "numero_entrada", name: "numero_entrada", span: 4, spanLg: 2, label: "Nº da entrada", type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_entrada || (isReadOnly ? "" : "Automático"), render: () => <Input value={formData.numero_entrada || (isReadOnly ? "" : "Automático")} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
-  { id: "data_entrada", name: "data_entrada", span: 4, spanLg: 3, label: "Data de Entrada", type: "date", required: true, compact: true, errorKey: "data_entrada", max: hojeDaFazenda },
+  { id: "rotulo", name: "rotulo", span: 12, spanLg: 5, label: t("livestock.entrada", "Entrada"), type: "text", readOnly: true, wide: true, getValue: () => rotuloAtual, render: () => <Input value={rotuloAtual} readOnly aria-label={t("livestock.rotuloDaEntradaAutomatico", "Rótulo da entrada (automático)")} title={t("livestock.rotuloAutomaticoTipoFornecedorOuCidadeUf", "Rótulo automático: tipo · fornecedor ou cidade/UF · data")} data-testid="rotulo-da-entrada" className="h-[22px] text-xs border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
+  { id: "numero_entrada", name: "numero_entrada", span: 4, spanLg: 2, label: t("livestock.nDaEntrada", "Nº da entrada"), type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_entrada || (isReadOnly ? "" : t("inventory.automatico", "Automático")), render: () => <Input value={formData.numero_entrada || (isReadOnly ? "" : t("inventory.automatico", "Automático"))} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
+  { id: "data_entrada", name: "data_entrada", span: 4, spanLg: 3, label: t("livestock.dataDeEntrada2", "Data de Entrada"), type: "date", required: true, compact: true, errorKey: "data_entrada", max: hojeDaFazenda },
   // Em edição, setor e área de entrada são registro histórico: trocar o setor
   // apagaria a área de entrada (só leitura) e travaria o salvar.
-  { id: "setor_id", name: "setor_id", span: 6, spanLg: 6, label: "Setor", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "setor_id", options: setores, placeholder: "Buscar setor...", displayField: "nome", searchFields: ["nome", "numero_setor"], render: ({ value }) => <AutocompleteGenerico items={setores} value={value} disabled={quantidadesSomenteLeitura} readOnly={quantidadesSomenteLeitura || isReadOnly} onChange={(nextValue) => {if (isReadOnly || quantidadesSomenteLeitura) return;setIsDirty(true);setFormData((prev) => ({ ...prev, setor_id: nextValue || "", area_destino_id: "" }));setErrors((prev) => ({ ...prev, setor_id: false, area_destino_id: false }));}} onCreateNew={quantidadesSomenteLeitura || isReadOnly ? undefined : (nome) => setCadastroRapido({ tipo: "setor", nome })} createNewLabel="Novo setor" placeholder="Buscar setor..." displayField="nome" searchFields={["nome", "numero_setor"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" /> },
+  { id: "setor_id", name: "setor_id", span: 6, spanLg: 6, label: t("livestock.setor", "Setor"), type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "setor_id", options: setores, placeholder: t("livestock.buscarSetor", "Buscar setor..."), displayField: "nome", searchFields: ["nome", "numero_setor"], render: ({ value }) => <AutocompleteGenerico items={setores} value={value} disabled={quantidadesSomenteLeitura} readOnly={quantidadesSomenteLeitura || isReadOnly} onChange={(nextValue) => {if (isReadOnly || quantidadesSomenteLeitura) return;setIsDirty(true);setFormData((prev) => ({ ...prev, setor_id: nextValue || "", area_destino_id: "" }));setErrors((prev) => ({ ...prev, setor_id: false, area_destino_id: false }));}} onCreateNew={quantidadesSomenteLeitura || isReadOnly ? undefined : (nome) => setCadastroRapido({ tipo: "setor", nome })} createNewLabel={t("livestock.novoSetor", "Novo setor")} placeholder={t("livestock.buscarSetor", "Buscar setor...")} displayField="nome" searchFields={["nome", "numero_setor"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" /> },
   // Em edição, a área de entrada é registro histórico (o servidor não a aceita
   // em PATCH); a posição física muda só por manejo no mapa.
-  { id: "area_destino_id", name: "area_destino_id", span: 6, spanLg: 6, label: "Área de Entrada", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "area_destino_id", options: areasDoSetor, placeholder: formData.setor_id ? "Buscar área..." : "Selecione o setor primeiro", displayField: "nome", searchFields: ["nome", "numero_area"] },
+  { id: "area_destino_id", name: "area_destino_id", span: 6, spanLg: 6, label: t("livestock.areaDeEntrada", "Área de Entrada"), type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "area_destino_id", options: areasDoSetor, placeholder: formData.setor_id ? t("livestock.buscarArea", "Buscar área...") : t("livestock.selecioneOSetorPrimeiro", "Selecione o setor primeiro"), displayField: "nome", searchFields: ["nome", "numero_area"] },
   {
     id: "lote_operacional_nome",
     name: "lote_operacional_nome",
     span: 12,
     spanLg: 6,
-    label: "Lote operacional",
+    label: t("livestock.loteOperacional", "Lote operacional"),
     type: "text",
     readOnly: !shouldPersistEntrySnapshot,
     errorKey: "lote_operacional_nome",
@@ -818,8 +827,8 @@ export default function FormularioLote({
           type="text"
           list="entrada-lotes-operacionais-lista"
           maxLength={NOME_LOTE_MAX}
-          aria-label="Lote operacional"
-          placeholder={shouldPersistEntrySnapshot ? "Opcional (vazio = Sem lote)" : "Sem lote"}
+          aria-label={t("livestock.loteOperacional", "Lote operacional")}
+          placeholder={shouldPersistEntrySnapshot ? t("livestock.opcionalVazioSemLote", "Opcional (vazio = Sem lote)") : t("livestock.semLote", "Sem lote")}
           value={value ?? ""}
           onChange={(e) => handleChange("lote_operacional_nome", e.target.value)}
           readOnly={isReadOnly || !shouldPersistEntrySnapshot}
@@ -839,46 +848,46 @@ export default function FormularioLote({
         name: "quantidade_cabecas",
         span: 4,
         spanLg: 6,
-        label: "Cabeças",
+        label: t("livestock.cabecas", "Cabeças"),
         type: "text",
         readOnly: true,
         render: () => (
           <div className="mg-input flex h-full w-full min-w-0 items-end bg-transparent tabular-nums" data-testid="lote-quantidades">
-            <span className="truncate" title="Cabeças lançadas na entrada. Movimentações e saídas do mapa não mudam este número.">
-              Qtd. entrada: {ehLoteDerivadoDeManejo(initialData) ? "— (gerado por manejo, não é entrada)" : entradaHistoricaDoLote(initialData).toLocaleString("pt-BR")}
+            <span className="truncate" title={t("livestock.cabecasLancadasNaEntradaMovimentacoesESaidas", "Cabeças lançadas na entrada. Movimentações e saídas do mapa não mudam este número.")}>
+              {tn("livestock.qtdEntrada", "Qtd. entrada: {{valor}}", { valor: ehLoteDerivadoDeManejo(initialData) ? t("livestock.geradoPorManejoNaoEEntrada", "— (gerado por manejo, não é entrada)") : numeroNaTela(entradaHistoricaDoLote(initialData)) })}
             </span>
           </div>
         ),
       }
     // R3: texto com teclado numérico — o que foi digitado fica no campo e é
     // validado (inteiro positivo), nunca truncado nem trocado por vazio.
-    : { id: "quantidade_cabecas", name: "quantidade_cabecas", span: 4, spanLg: 6, label: "Qtd. Cabeças (entrada)", type: "number", required: true, compact: true, errorKey: "quantidade_cabecas", totalizable: true, render: ({ value }) => <input type="text" inputMode="numeric" aria-label="Qtd. Cabeças (entrada)" aria-invalid={Boolean(/** @type {any} */ (errors).quantidade_cabecas)} value={value ?? ""} onChange={(e) => handleChange("quantidade_cabecas", e.target.value)} readOnly={isReadOnly} className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums" /> },
-  { id: "categoria_manejo_id", name: "categoria_manejo_id", dica: useBase1Visual ? <IconeLotePreview categoria={categoriasManejo.find((item) => item.id === formData.categoria_manejo_id) ?? null} /> : undefined, span: 12, spanLg: 6, label: "Categoria de Manejo", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "categoria_manejo_id", options: categoriasManejo, placeholder: "Buscar categoria...", displayField: "nome", searchFields: ["nome", "sigla", "sexo", "especie"], render: ({ value }) => <AutocompleteGenerico items={categoriasManejo} value={value} disabled={quantidadesSomenteLeitura} readOnly={quantidadesSomenteLeitura || isReadOnly} onChange={(nextValue) => handleChange("categoria_manejo_id", nextValue)} onCreateNew={quantidadesSomenteLeitura || isReadOnly ? undefined : (nome) => setCadastroRapido({ tipo: "categoria", nome })} createNewLabel="Nova categoria de manejo" placeholder="Buscar categoria..." displayField="nome" searchFields={["nome", "sigla", "sexo", "especie"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="text-xs font-medium text-[var(--ds-texto)]">{(item.nome || "").toUpperCase()}</div>} /> },
-  { id: "sexo", name: "sexo", span: 6, spanLg: 3, label: "Sexo", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "sexo", options: opcoesSexo, placeholder: "Buscar sexo...", displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("sexo", "Sexo", opcoesSexo, quantidadesSomenteLeitura) },
-  { id: "peso_medio_kg", name: "peso_medio_kg", span: 8, spanLg: 6, label: quantidadesSomenteLeitura ? "Peso Médio na Entrada (kg)" : "Peso Médio (kg)", type: "number", required: true, readOnly: quantidadesSomenteLeitura, compact: true, errorKey: "peso_medio_kg", totalizable: true , render: ({ value }) => <input type="text" inputMode="decimal" aria-label="Peso Médio (kg)" aria-invalid={Boolean(/** @type {any} */ (errors).peso_medio_kg)} value={value ?? ""} onChange={(e) => handleChange("peso_medio_kg", e.target.value)} readOnly={isReadOnly || quantidadesSomenteLeitura} className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums" /> },
-  { id: "sistema_produtivo", name: "sistema_produtivo", span: 6, spanLg: 3, label: "Sistema Produtivo", type: "multiselect", required: true, errorKey: "sistema_produtivo", render: () => <B1MultiSelecao rotulo="Sistema Produtivo" placeholder="Selecione..." opcoes={SISTEMAS} valor={parseSistemasProdutivos(formData.sistema_produtivo)} onChange={(proximos) => handleChange("sistema_produtivo", proximos)} disabled={isReadOnly} /> },
-  { id: "tipo", name: "tipo", span: 6, spanLg: 4, label: "Tipo de entrada", type: "select", optionsMode: "native", options: opcoesMotivoEntrada, placeholder: "Buscar motivo...", displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("tipo", "Tipo de entrada", opcoesMotivoEntrada) },
-  { id: "fornecedor_id", name: "fornecedor_id", span: 6, spanLg: 8, label: "Fornecedor", type: "autocomplete", required: isMotivoEntrada("COMPRA"), errorKey: "fornecedor_id", options: fornecedoresOpcoes, placeholder: "Buscar fornecedor...", displayField: "nome", searchFields: ["nome", "cpf", "cnpj", "cidade", "estado"], defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "cidade_origem", name: "cidade_origem", span: 8, spanLg: 4, label: "Cidade Origem", type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "cidade_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "estado_origem", name: "estado_origem", span: 4, spanLg: 2, label: "Estado Origem", type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "estado_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "nota_fiscal", name: "nota_fiscal", span: 6, spanLg: 3, label: "Nota Fiscal", type: "text", required: false, compact: true, errorKey: "nota_fiscal", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "chave_nfe", name: "chave_nfe", span: 12, spanLg: 12, label: "Chave NF-e", type: "text", required: false, errorKey: "chave_nfe", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "numero_gta", name: "numero_gta", span: 6, spanLg: 3, label: "Nº GTA", type: "text", required: false, compact: true, errorKey: "numero_gta", uppercase: true, dica: (values) => (String(values.tipo || "").trim().toUpperCase() === "COMPRA" && !String(values.numero_gta || "").trim() ? <span role="note" data-testid="aviso-sem-gta" className="text-[var(--ds-t-mini)] text-[var(--ds-aviso-texto)]">Sem GTA: confira a guia de trânsito dos animais.</span> : undefined), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_total_compra", name: "valor_total_compra", span: 4, spanLg: 3, label: "Valor Total (R$)", type: "number", readOnly: true, compact: true, errorKey: "valor_total_compra", totalizable: true, getValue: (v) => (contas.preco_total ?? v.valor_total_compra ?? ""), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_por_cabeca", name: "valor_por_cabeca", span: 4, spanLg: 3, label: "Valor p/ Cabeça (R$)", type: "number", compact: true, errorKey: "valor_por_cabeca", readOnly: true, totalizable: true, getValue: (v) => (contas.preco_por_cabeca ?? v.valor_por_cabeca ?? ""), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_frete", name: "valor_frete", span: 4, spanLg: 3, label: "Frete (R$)", type: "number", compact: true, errorKey: "valor_frete", totalizable: true, render: campoDeValor("valor_frete", "Frete (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+    : { id: "quantidade_cabecas", name: "quantidade_cabecas", span: 4, spanLg: 6, label: t("livestock.qtdCabecasEntrada", "Qtd. Cabeças (entrada)"), type: "number", required: true, compact: true, errorKey: "quantidade_cabecas", totalizable: true, render: ({ value }) => <input type="text" inputMode="numeric" aria-label={t("livestock.qtdCabecasEntrada", "Qtd. Cabeças (entrada)")} aria-invalid={Boolean(/** @type {any} */ (errors).quantidade_cabecas)} value={value ?? ""} onChange={(e) => handleChange("quantidade_cabecas", e.target.value)} readOnly={isReadOnly} className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums" /> },
+  { id: "categoria_manejo_id", name: "categoria_manejo_id", dica: useBase1Visual ? <IconeLotePreview categoria={categoriasManejo.find((item) => item.id === formData.categoria_manejo_id) ?? null} /> : undefined, span: 12, spanLg: 6, label: t("livestock.categoriaDeManejo2", "Categoria de Manejo"), type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "categoria_manejo_id", options: categoriasManejo, placeholder: t("livestock.buscarCategoria", "Buscar categoria..."), displayField: "nome", searchFields: ["nome", "sigla", "sexo", "especie"], render: ({ value }) => <AutocompleteGenerico items={categoriasManejo} value={value} disabled={quantidadesSomenteLeitura} readOnly={quantidadesSomenteLeitura || isReadOnly} onChange={(nextValue) => handleChange("categoria_manejo_id", nextValue)} onCreateNew={quantidadesSomenteLeitura || isReadOnly ? undefined : (nome) => setCadastroRapido({ tipo: "categoria", nome })} createNewLabel={t("livestock.novaCategoriaDeManejo", "Nova categoria de manejo")} placeholder={t("livestock.buscarCategoria", "Buscar categoria...")} displayField="nome" searchFields={["nome", "sigla", "sexo", "especie"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="text-xs font-medium text-[var(--ds-texto)]">{(item.nome || "").toUpperCase()}</div>} /> },
+  { id: "sexo", name: "sexo", span: 6, spanLg: 3, label: t("livestock.sexo", "Sexo"), type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "sexo", options: opcoesSexo, placeholder: t("livestock.buscarSexo", "Buscar sexo..."), displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("sexo", t("livestock.sexo", "Sexo"), opcoesSexo, quantidadesSomenteLeitura) },
+  { id: "peso_medio_kg", name: "peso_medio_kg", span: 8, spanLg: 6, label: quantidadesSomenteLeitura ? t("livestock.pesoMedioNaEntradaKg", "Peso Médio na Entrada (kg)") : t("livestock.pesoMedioKg2", "Peso Médio (kg)"), type: "number", required: true, readOnly: quantidadesSomenteLeitura, compact: true, errorKey: "peso_medio_kg", totalizable: true , render: ({ value }) => <input type="text" inputMode="decimal" aria-label={t("livestock.pesoMedioKg2", "Peso Médio (kg)")} aria-invalid={Boolean(/** @type {any} */ (errors).peso_medio_kg)} value={value ?? ""} onChange={(e) => handleChange("peso_medio_kg", e.target.value)} readOnly={isReadOnly || quantidadesSomenteLeitura} className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums" /> },
+  { id: "sistema_produtivo", name: "sistema_produtivo", span: 6, spanLg: 3, label: t("livestock.sistemaProdutivo2", "Sistema Produtivo"), type: "multiselect", required: true, errorKey: "sistema_produtivo", render: () => <B1MultiSelecao rotulo={t("livestock.sistemaProdutivo2", "Sistema Produtivo")} placeholder={t("livestock.selecione", "Selecione...")} opcoes={SISTEMAS} valor={parseSistemasProdutivos(formData.sistema_produtivo)} onChange={(proximos) => handleChange("sistema_produtivo", proximos)} disabled={isReadOnly} /> },
+  { id: "tipo", name: "tipo", span: 6, spanLg: 4, label: t("livestock.tipoDeEntrada", "Tipo de entrada"), type: "select", optionsMode: "native", options: opcoesMotivoEntrada, placeholder: t("livestock.buscarMotivo", "Buscar motivo..."), displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("tipo", t("livestock.tipoDeEntrada", "Tipo de entrada"), opcoesMotivoEntrada) },
+  { id: "fornecedor_id", name: "fornecedor_id", span: 6, spanLg: 8, label: t("livestock.fornecedor", "Fornecedor"), type: "autocomplete", required: isMotivoEntrada("COMPRA"), errorKey: "fornecedor_id", options: fornecedoresOpcoes, placeholder: t("livestock.buscarFornecedor", "Buscar fornecedor..."), displayField: "nome", searchFields: ["nome", "cpf", "cnpj", "cidade", "estado"], defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "cidade_origem", name: "cidade_origem", span: 8, spanLg: 4, label: t("livestock.cidadeOrigem", "Cidade Origem"), type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "cidade_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "estado_origem", name: "estado_origem", span: 4, spanLg: 2, label: t("livestock.estadoOrigem", "Estado Origem"), type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "estado_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "nota_fiscal", name: "nota_fiscal", span: 6, spanLg: 3, label: t("livestock.notaFiscal", "Nota Fiscal"), type: "text", required: false, compact: true, errorKey: "nota_fiscal", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "chave_nfe", name: "chave_nfe", span: 12, spanLg: 12, label: t("livestock.chaveNfE", "Chave NF-e"), type: "text", required: false, errorKey: "chave_nfe", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "numero_gta", name: "numero_gta", span: 6, spanLg: 3, label: t("livestock.nGta", "Nº GTA"), type: "text", required: false, compact: true, errorKey: "numero_gta", uppercase: true, dica: (values) => (String(values.tipo || "").trim().toUpperCase() === "COMPRA" && !String(values.numero_gta || "").trim() ? <span role="note" data-testid="aviso-sem-gta" className="text-[var(--ds-t-mini)] text-[var(--ds-aviso-texto)]">{t("livestock.semGtaConfiraAGuiaDeTransito", "Sem GTA: confira a guia de trânsito dos animais.")}</span> : undefined), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_total_compra", name: "valor_total_compra", span: 4, spanLg: 3, label: t("livestock.valorTotal", "Valor Total ({{valor}})", { valor: simboloDaEmpresa() }), type: "number", readOnly: true, compact: true, errorKey: "valor_total_compra", totalizable: true, getValue: (v) => (contas.preco_total ?? v.valor_total_compra ?? ""), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_por_cabeca", name: "valor_por_cabeca", span: 4, spanLg: 3, label: t("livestock.valorPCabeca", "Valor p/ Cabeça ({{valor}})", { valor: simboloDaEmpresa() }), type: "number", compact: true, errorKey: "valor_por_cabeca", readOnly: true, totalizable: true, getValue: (v) => (contas.preco_por_cabeca ?? v.valor_por_cabeca ?? ""), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_frete", name: "valor_frete", span: 4, spanLg: 3, label: t("livestock.frete", "Frete ({{valor}})", { valor: simboloDaEmpresa() }), type: "number", compact: true, errorKey: "valor_frete", totalizable: true, render: campoDeValor("valor_frete", t("livestock.frete", "Frete ({{valor}})", { valor: simboloDaEmpresa() })), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   // Etapa 2: o preço em UMA forma (por cabeça, por @, por kg ou total) + o valor; as despesas e o divisor da arroba.
-  { id: "preco_forma", name: "preco_forma", span: 6, spanLg: 3, label: "Forma do preço", type: "select", optionsMode: "native", options: opcoesFormaDePreco, placeholder: "Forma do preço...", displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("preco_forma", "Forma do preço", opcoesFormaDePreco), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "preco_valor", name: "preco_valor", span: 6, spanLg: 3, label: "Valor do preço (R$)", type: "number", compact: true, errorKey: "preco_valor", render: campoDeValor("preco_valor", "Valor do preço (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_comissao", name: "valor_comissao", span: 4, spanLg: 3, label: "Comissão (R$)", type: "number", compact: true, errorKey: "valor_comissao", render: campoDeValor("valor_comissao", "Comissão (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_outras_despesas", name: "valor_outras_despesas", span: 4, spanLg: 3, label: "Outras despesas (R$)", type: "number", compact: true, errorKey: "valor_outras_despesas", render: campoDeValor("valor_outras_despesas", "Outras despesas (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "divisor_arroba", name: "divisor_arroba", span: 4, spanLg: 3, label: "Divisor da @ (kg)", type: "number", compact: true, errorKey: "divisor_arroba", render: campoDeValor("divisor_arroba", "Divisor da @ (kg)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "motivo_ajuste", name: "motivo_ajuste", span: 12, spanLg: 12, label: "Motivo do Ajuste", type: "textarea", required: isMotivoEntrada("AJUSTE"), wide: true, errorKey: "motivo_ajuste", defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "AJUSTE" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "AJUSTE" },
-  { id: "motivo_outros", name: "motivo_outros", span: 12, spanLg: 12, label: "Motivo", type: "textarea", required: isMotivoEntrada("OUTROS"), wide: true, errorKey: "motivo_outros", defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "OUTROS" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "OUTROS" },
-  { id: "identificador_nome", name: "identificador_nome", span: 12, spanLg: 6, label: "Identificador (Nome)", type: "text", uppercase: true, placeholder: "Ex.: Confinamento" },
-  { id: "identificador_sigla", name: "identificador_sigla", span: 6, spanLg: 3, label: "Identificador (Sigla)", type: "text", uppercase: true, placeholder: "Ex.: CF" },
-  { id: "identificador_cor", name: "identificador_cor", span: 6, spanLg: 3, label: "Identificador (Cor)", type: "autocomplete", options: opcoesCores, placeholder: "Buscar cor...", displayField: "nome", searchFields: ["nome"], render: ({ value }) => <AutocompleteGenerico items={opcoesCores} value={value} onChange={(nextValue) => handleChange("identificador_cor", nextValue)} placeholder="Buscar cor..." displayField="nome" searchFields={["nome"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="flex items-center gap-2 text-xs font-medium text-[var(--ds-texto)]"><span className="w-3 h-3 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: item.cor }} />{item.nome}</div>} /> },
-  { id: "observacoes", name: "observacoes", span: 12, spanLg: 12, label: "Observações", type: "textarea", wide: true, uppercase: true, placeholder: "Observações gerais..." }],
+  { id: "preco_forma", name: "preco_forma", span: 6, spanLg: 3, label: t("livestock.formaDoPreco", "Forma do preço"), type: "select", optionsMode: "native", options: opcoesFormaDePreco, placeholder: t("livestock.formaDoPreco2", "Forma do preço..."), displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("preco_forma", t("livestock.formaDoPreco", "Forma do preço"), opcoesFormaDePreco), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "preco_valor", name: "preco_valor", span: 6, spanLg: 3, label: t("livestock.valorDoPreco", "Valor do preço ({{valor}})", { valor: simboloDaEmpresa() }), type: "number", compact: true, errorKey: "preco_valor", render: campoDeValor("preco_valor", t("livestock.valorDoPreco", "Valor do preço ({{valor}})", { valor: simboloDaEmpresa() })), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_comissao", name: "valor_comissao", span: 4, spanLg: 3, label: t("livestock.comissao", "Comissão ({{valor}})", { valor: simboloDaEmpresa() }), type: "number", compact: true, errorKey: "valor_comissao", render: campoDeValor("valor_comissao", t("livestock.comissao", "Comissão ({{valor}})", { valor: simboloDaEmpresa() })), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_outras_despesas", name: "valor_outras_despesas", span: 4, spanLg: 3, label: t("livestock.outrasDespesas", "Outras despesas ({{valor}})", { valor: simboloDaEmpresa() }), type: "number", compact: true, errorKey: "valor_outras_despesas", render: campoDeValor("valor_outras_despesas", t("livestock.outrasDespesas", "Outras despesas ({{valor}})", { valor: simboloDaEmpresa() })), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "divisor_arroba", name: "divisor_arroba", span: 4, spanLg: 3, label: t("livestock.divisorDaKg", "Divisor da @ (kg)"), type: "number", compact: true, errorKey: "divisor_arroba", render: campoDeValor("divisor_arroba", t("livestock.divisorDaKg", "Divisor da @ (kg)")), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "motivo_ajuste", name: "motivo_ajuste", span: 12, spanLg: 12, label: t("livestock.motivoDoAjuste", "Motivo do Ajuste"), type: "textarea", required: isMotivoEntrada("AJUSTE"), wide: true, errorKey: "motivo_ajuste", defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "AJUSTE" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "AJUSTE" },
+  { id: "motivo_outros", name: "motivo_outros", span: 12, spanLg: 12, label: t("livestock.motivo", "Motivo"), type: "textarea", required: isMotivoEntrada("OUTROS"), wide: true, errorKey: "motivo_outros", defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "OUTROS" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "OUTROS" },
+  { id: "identificador_nome", name: "identificador_nome", span: 12, spanLg: 6, label: t("livestock.identificadorNome2", "Identificador (Nome)"), type: "text", uppercase: true, placeholder: t("livestock.exConfinamento", "Ex.: Confinamento") },
+  { id: "identificador_sigla", name: "identificador_sigla", span: 6, spanLg: 3, label: t("livestock.identificadorSigla2", "Identificador (Sigla)"), type: "text", uppercase: true, placeholder: t("livestock.exCf", "Ex.: CF") },
+  { id: "identificador_cor", name: "identificador_cor", span: 6, spanLg: 3, label: t("livestock.identificadorCor2", "Identificador (Cor)"), type: "autocomplete", options: opcoesCores, placeholder: t("livestock.buscarCor", "Buscar cor..."), displayField: "nome", searchFields: ["nome"], render: ({ value }) => <AutocompleteGenerico items={opcoesCores} value={value} onChange={(nextValue) => handleChange("identificador_cor", nextValue)} placeholder={t("livestock.buscarCor", "Buscar cor...")} displayField="nome" searchFields={["nome"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="flex items-center gap-2 text-xs font-medium text-[var(--ds-texto)]"><span className="w-3 h-3 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: item.cor }} />{item.nome}</div>} /> },
+  { id: "observacoes", name: "observacoes", span: 12, spanLg: 12, label: t("common.observacoes", "Observações"), type: "textarea", wide: true, uppercase: true, placeholder: t("livestock.observacoesGerais", "Observações gerais...") }],
   [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas, shouldPersistEntrySnapshot, sugestoesLotesOperacionais, hojeDaFazenda]);
 
   const defaultLayout = {
@@ -967,15 +976,15 @@ export default function FormularioLote({
       {panelId === painelDoIdentificador && !isReadOnly ? (
         <div className="px-1 pt-1">
           <B1BotaoDeApoio
-            rotulo="Quarentena na chegada" onClick={aplicarQuarentena}
+            rotulo={t("livestock.quarentenaNaChegada", "Quarentena na chegada")} onClick={aplicarQuarentena}
             noComputador={
               <button
                 type="button"
                 onClick={aplicarQuarentena}
-                title="Marca os animais que chegam como QUARENTENA (sigla Q)"
+                title={t("livestock.marcaOsAnimaisQueChegamComoQuarentena", "Marca os animais que chegam como QUARENTENA (sigla Q)")}
                 className="ds-botao ds-botao--secundario h-8 rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 text-xs text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]"
               >
-                Quarentena na chegada
+                {t("livestock.quarentenaNaChegada", "Quarentena na chegada")}
               </button>
             }
           />
@@ -1000,7 +1009,7 @@ export default function FormularioLote({
     if (!visiblePanels.some((panel) => panel.id === activeTab)) setActiveTab(visiblePanels[0]?.id || "geral");
   };
 
-  const operationLabel = isDuplicating ? "NOVO REGISTRO DUPLICADO" : isEditing ? editMode ? "EDIÇÃO DE REGISTRO" : "VISUALIZAÇÃO DE REGISTRO" : "NOVO REGISTRO";
+  const operationLabel = isDuplicating ? t("livestock.novoRegistroDuplicado", "NOVO REGISTRO DUPLICADO") : isEditing ? editMode ? t("livestock.edicaoDeRegistro", "EDIÇÃO DE REGISTRO") : t("livestock.visualizacaoDeRegistro", "VISUALIZAÇÃO DE REGISTRO") : t("livestock.novoRegistro", "NOVO REGISTRO");
 
   const camposPrincipais = (
     <>
@@ -1054,7 +1063,7 @@ export default function FormularioLote({
         title={noticeDialog.title}
         description={noticeDialog.description}
         type="warning"
-        confirmText="Entendi"
+        confirmText={t("common.entendi", "Entendi")}
       />
       <form
         ref={formRef}
@@ -1066,7 +1075,7 @@ export default function FormularioLote({
       >
         {!embedded ? (
           <LegacyRecordToolbar
-            title={`${formData.numero_entrada ? `${formData.numero_entrada} - ` : ""}${isEditing && !isDuplicating ? (initialData?.rotulo || rotuloAtual) : isDuplicating ? "Duplicar entrada de animais" : "Nova entrada de animais"}`}
+            title={`${formData.numero_entrada ? `${formData.numero_entrada} - ` : ""}${isEditing && !isDuplicating ? (initialData?.rotulo || rotuloAtual) : isDuplicating ? t("livestock.duplicarEntradaDeAnimais", "Duplicar entrada de animais") : t("livestock.novaEntradaDeAnimais", "Nova entrada de animais")}`}
             badgeLabel="ENTRADA"
             operationLabel={operationLabel}
             showSaveActions={editMode}
@@ -1106,27 +1115,26 @@ export default function FormularioLote({
               data-estado={correcaoEntrada.estado}
               className={`mx-2 mt-2 rounded-[var(--ds-r-card)] border px-3 py-2 text-[var(--ds-t-rotulo)] leading-snug ${correcaoEntrada.estado === ESTADOS_CORRECAO.ELEGIVEL ? "border-[var(--ds-acento-anel)] bg-[var(--ds-acento-anel)] text-[var(--ds-acento-texto)]" : correcaoEntrada.estado === ESTADOS_CORRECAO.CONSULTANDO ? "border-[var(--ds-linha)] bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]" : "border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]"}`}
             >
-              {correcaoEntrada.estado === ESTADOS_CORRECAO.CONSULTANDO && "Verificando no servidor se a entrada pode ser corrigida…"}
+              {correcaoEntrada.estado === ESTADOS_CORRECAO.CONSULTANDO && t("livestock.verificandoNoServidorSeAEntradaPode", "Verificando no servidor se a entrada pode ser corrigida…")}
               {correcaoEntrada.estado === ESTADOS_CORRECAO.ELEGIVEL && (
                 <>
-                  Entrada sem registros depois dela: quantidade da entrada, peso de entrada, data, categoria, sexo, setor e área de entrada podem ser corrigidos.
-                  A correção reescreve o próprio lançamento (não é movimentação) e fica registrada com o motivo.
+                  {t("livestock.entradaSemRegistrosDepoisDelaQuantidadeDa", "Entrada sem registros depois dela: quantidade da entrada, peso de entrada, data, categoria, sexo, setor e área de entrada podem ser corrigidos. A correção reescreve o próprio lançamento (não é movimentação) e fica registrada com o motivo.")}
                 </>
               )}
               {correcaoEntrada.estado === ESTADOS_CORRECAO.BLOQUEADO && (
-                <>A entrada não pode ser corrigida: {correcaoEntrada.mensagem}. Quantidade, peso, data, categoria, sexo, setor e área de entrada ficam como lançados.</>
+                <>{tn("livestock.aEntradaNaoPodeSerCorrigidaQuantidade", "A entrada não pode ser corrigida: {{mensagem}}. Quantidade, peso, data, categoria, sexo, setor e área de entrada ficam como lançados.", { mensagem: correcaoEntrada.mensagem })}</>
               )}
               {correcaoEntrada.estado === ESTADOS_CORRECAO.ERRO && (
-                <>Não foi possível verificar se a entrada pode ser corrigida{correcaoEntrada.mensagem ? ` (${correcaoEntrada.mensagem})` : ""}. Os campos da entrada ficam bloqueados.</>
+                <>{tn("livestock.naoFoiPossivelVerificarSeAEntrada", "Não foi possível verificar se a entrada pode ser corrigida{{valor}}. Os campos da entrada ficam bloqueados.", { valor: correcaoEntrada.mensagem ? ` (${correcaoEntrada.mensagem})` : "" })}</>
               )}
               {corrigindoEntrada && !isReadOnly && (
                 <label className="mt-1.5 flex flex-col gap-0.5" data-field="motivo_correcao">
-                  <span className="font-semibold">Motivo da correção (obrigatório se mudar algum campo da entrada)</span>
+                  <span className="font-semibold">{t("livestock.motivoDaCorrecaoObrigatorioSeMudarAlgum", "Motivo da correção (obrigatório se mudar algum campo da entrada)")}</span>
                   <input
                     value={motivoCorrecao}
                     onChange={(e) => { setMotivoCorrecao(e.target.value); setErrors((prev) => ({ ...prev, motivo_correcao: false })); }}
-                    placeholder="Ex.: Quantidade digitada errada"
-                    aria-label="Motivo da correção"
+                    placeholder={t("livestock.exQuantidadeDigitadaErrada", "Ex.: Quantidade digitada errada")}
+                    aria-label={t("livestock.motivoDaCorrecao", "Motivo da correção")}
                     maxLength={500}
                     className={`h-[var(--ds-h-compacto)] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs text-[var(--ds-texto)] ${/** @type {any} */ (errors).motivo_correcao ? "border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)]" : ""}`}
                   />
@@ -1226,11 +1234,11 @@ export default function FormularioLote({
                 onClick={onAttachClick}
                 disabled={attachDisabled}
               >
-                Anexos
+                {t("common.anexos", "Anexos")}
               </Button>
             ) : null}
             <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onCancel}>
-              Cancelar
+              {t("common.cancelar", "Cancelar")}
             </Button>
             <Button
               type="button"
@@ -1239,7 +1247,7 @@ export default function FormularioLote({
               disabled={isSubmitting}
               onClick={() => formRef.current?.requestSubmit()}
             >
-              {isSubmitting ? "Salvando…" : "Salvar"}
+              {isSubmitting ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
             </Button>
           </div>
         ) : null}

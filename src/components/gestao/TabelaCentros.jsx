@@ -3,15 +3,16 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { t } from "@/lib/i18n";
 
 export const CENTROS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
-  { id: "caminho", label: "Hierarquia", default: true, sortable: true, width: 300 },
-  { id: "nome", label: "Nome", default: false, sortable: true, width: 220 },
+  { id: "caminho", get label() { return t("finance.hierarquia", "Hierarquia"); }, default: true, sortable: true, width: 300 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: false, sortable: true, width: 220 },
   // D-PROD-568 (iPad): o pai já aparece na Hierarquia; a descrição fica opcional.
-  { id: "pai", label: "Pai", default: false, sortable: true, width: 200 },
-  { id: "descricao", label: "Descrição", default: false, sortable: true, width: 260 },
-  { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
+  { id: "pai", get label() { return t("finance.pai", "Pai"); }, default: false, sortable: true, width: 200 },
+  { id: "descricao", get label() { return t("finance.descricao", "Descrição"); }, default: false, sortable: true, width: 260 },
+  { id: "ativo", get label() { return t("common.ativo", "Ativo"); }, default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
 ];
 
 /**

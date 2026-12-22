@@ -29,6 +29,8 @@ import SimNao from "@/components/common/SimNao";
 import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, soDecimal } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -39,7 +41,7 @@ const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 const textoDoNumero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /** Uma chave nova por linha (a lista muda de tamanho). */
@@ -54,7 +56,7 @@ const novaOperationId = () =>
   `processo-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
 /** Quantidade de estoque com até 4 casas, em texto pt-BR. @param {number} n */
-const textoDaQuantidade = (n) => (Number.isFinite(n) && n > 0 ? String(Math.round(n * 10000) / 10000).replace(".", ",") : "");
+const textoDaQuantidade = (n) => (Number.isFinite(n) && n > 0 ? decimalNoCampo(Math.round(n * 10000) / 10000) : "");
 
 /**
  * ATIVIDADES-E1 — as linhas de produto do formulário. Ao editar, as gravadas; ao lançar, as previstas na etapa, com a
@@ -301,11 +303,11 @@ export function DialogoLancarEtapa({
       aberto={aberto}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo={editando ? "Editar lançamento" : "Lançar"}
+      titulo={editando ? t("activities.editarLancamento", "Editar lançamento") : t("activities.lancar", "Lançar")}
       descricao={
         <>
           {nomeDaEtapa(etapa)} · {processo?.area_nome || "—"}
-          {!editando && temFalta ? <> · falta {formatarQuantidade(falta, "HA")}</> : null}
+          {!editando && temFalta ? <> {tn("activities.falta2", "· falta {{falta}}", { falta: formatarQuantidade(falta, "HA") })}</> : null}
         </>
       }
       testId="dialogo-lancar-etapa"
@@ -313,7 +315,7 @@ export function DialogoLancarEtapa({
       rodape={
         <>
           <button type="button" className={BOTAO} onClick={onFechar} disabled={enviando}>
-            Voltar
+            {t("common.voltar", "Voltar")}
           </button>
           <button
             type="button"
@@ -323,7 +325,7 @@ export function DialogoLancarEtapa({
             data-testid="lancar-etapa-gravar"
           >
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Gravando…" : editando ? "Gravar" : "Lançar"}
+            {enviando ? t("activities.gravando", "Gravando…") : editando ? t("activities.gravar", "Gravar") : t("activities.lancar", "Lançar")}
           </button>
         </>
       }
@@ -340,7 +342,7 @@ export function DialogoLancarEtapa({
         data-testid="lancar-etapa-form"
       >
         <CampoDia
-          label="Data"
+          label={t("activities.data", "Data")}
           required
           span={6}
           value={data}
@@ -349,16 +351,16 @@ export function DialogoLancarEtapa({
             setData(v);
           }}
           readOnly={enviando}
-          error={invalidos.includes("data") ? "Informe a data" : null}
+          error={invalidos.includes("data") ? t("activities.informeAData", "Informe a data") : null}
           testId="lancar-etapa-data"
         />
         <B1Field
-          label={unidade ? `Quanto fez (${unidade})` : "Quanto fez"}
+          label={unidade ? t("activities.quantoFez2", "Quanto fez ({{unidade}})", { unidade }) : t("activities.quantoFez", "Quanto fez")}
           required
           span={6}
           hasValue={Boolean(quantidade)}
           disabled={enviando}
-          error={invalidos.includes("quantidade") ? "Maior que zero" : undefined}
+          error={invalidos.includes("quantidade") ? t("activities.maiorQueZero", "Maior que zero") : undefined}
         >
           <input
             type="text"
@@ -371,7 +373,7 @@ export function DialogoLancarEtapa({
             className={CTL_NUMERO}
             disabled={enviando}
             autoComplete="off"
-            aria-label={unidade ? `Quanto fez (${unidade})` : "Quanto fez"}
+            aria-label={unidade ? t("activities.quantoFez2", "Quanto fez ({{unidade}})", { unidade }) : t("activities.quantoFez", "Quanto fez")}
             data-testid="lancar-etapa-quantidade"
           />
         </B1Field>
@@ -387,14 +389,14 @@ export function DialogoLancarEtapa({
             }}
             testId="lancar-etapa-terminou"
           />
-          <span className="min-w-0">Terminou a etapa?</span>
+          <span className="min-w-0">{t("activities.terminouAEtapa2", "Terminou a etapa?")}</span>
         </label>
         {comProdutos ? (
-          <section className="col-span-12 min-w-0" aria-label="Produtos gastos" data-testid="lancar-etapa-produtos">
-            <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos gastos</p>
-            <p className="mb-2 text-[12px] text-[var(--mg-text-2,#475569)]">Cada produto sai do estoque ao gravar.</p>
+          <section className="col-span-12 min-w-0" aria-label={t("activities.produtosGastos", "Produtos gastos")} data-testid="lancar-etapa-produtos">
+            <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">{t("activities.produtosGastos", "Produtos gastos")}</p>
+            <p className="mb-2 text-[12px] text-[var(--mg-text-2,#475569)]">{t("activities.cadaProdutoSaiDoEstoqueAoGravar", "Cada produto sai do estoque ao gravar.")}</p>
             {linhas.length === 0 ? (
-              <p className="text-[12px] text-[var(--mg-text-2,#475569)]">Nenhum produto.</p>
+              <p className="text-[12px] text-[var(--mg-text-2,#475569)]">{t("activities.nenhumProduto", "Nenhum produto.")}</p>
             ) : (
               <div className="space-y-2">
                 {linhas.map((l, k) => {
@@ -406,7 +408,7 @@ export function DialogoLancarEtapa({
                   if (l.produto_id && !opcao) opcoesProduto.unshift({ value: String(l.produto_id), label: String(l.produto_nome || "PRODUTO").toUpperCase() });
                   return (
                     <div key={l.chave} className="grid grid-cols-12 items-start gap-2 rounded-lg border border-[var(--mg-divider,#cbd5e1)] p-2" data-testid={`lancar-etapa-produto-${k}`}>
-                      <B1Field label="Produto" required span={12} hasValue={Boolean(l.produto_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.produto`) ? "Escolha o produto" : undefined}>
+                      <B1Field label={t("activities.produto", "Produto")} required span={12} hasValue={Boolean(l.produto_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.produto`) ? t("inventory.escolhaOProduto", "Escolha o produto") : undefined}>
                         <B1Select
                           value={l.produto_id}
                           onChange={(e) => {
@@ -414,12 +416,12 @@ export function DialogoLancarEtapa({
                             mudarLinha(k, linhaComProduto(l, p, depositos));
                           }}
                           className={B1_FIELD_CTL_CLS}
-                          aria-label={`Produto ${k + 1}`}
+                          aria-label={t("activities.produto2", "Produto {{k}}", { k: k + 1 })}
                           pesquisa="sempre"
                           maiusculas
                           disabled={enviando}
                         >
-                          <option value="">Selecione</option>
+                          <option value="">{t("common.selecione", "Selecione")}</option>
                           {opcoesProduto.map((o) => (
                             <option key={o.value} value={o.value}>
                               {o.label}
@@ -427,15 +429,15 @@ export function DialogoLancarEtapa({
                           ))}
                         </B1Select>
                       </B1Field>
-                      <B1Field label="Depósito" required span={6} hasValue={Boolean(l.local_estoque_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.deposito`) ? "Escolha o depósito" : undefined}>
+                      <B1Field label={t("activities.deposito", "Depósito")} required span={6} hasValue={Boolean(l.local_estoque_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.deposito`) ? t("activities.escolhaODeposito", "Escolha o depósito") : undefined}>
                         <B1Select
                           value={l.local_estoque_id}
                           onChange={(e) => mudarLinha(k, { local_estoque_id: e.target.value })}
                           className={B1_FIELD_CTL_CLS}
-                          aria-label={`Depósito do produto ${k + 1}`}
+                          aria-label={t("activities.depositoDoProduto", "Depósito do produto {{k}}", { k: k + 1 })}
                           disabled={enviando}
                         >
-                          <option value="">Selecione</option>
+                          <option value="">{t("common.selecione", "Selecione")}</option>
                           {depositosDaLinha(depositos, opcao, l.local_estoque_id).map((d) => (
                             <option key={d.id} value={String(d.id)}>
                               {String(d.nome || "").toUpperCase()}
@@ -443,12 +445,12 @@ export function DialogoLancarEtapa({
                           ))}
                         </B1Select>
                       </B1Field>
-                      <B1Field label="Unidade" required span={6} hasValue={Boolean(unidadeLinha)} disabled={enviando || unidadesLinha.length <= 1}>
+                      <B1Field label={t("common.unidade", "Unidade")} required span={6} hasValue={Boolean(unidadeLinha)} disabled={enviando || unidadesLinha.length <= 1}>
                         <B1Select
                           value={unidadeLinha}
                           onChange={(e) => mudarLinha(k, { unidade: e.target.value, quantidade: trocarUnidade(quantidadeDaLinha(l), opcao, unidadeLinha, e.target.value), manual: true })}
                           className={B1_FIELD_CTL_CLS}
-                          aria-label={`Unidade do produto ${k + 1}`}
+                          aria-label={t("activities.unidadeDoProduto", "Unidade do produto {{k}}", { k: k + 1 })}
                           disabled={enviando || unidadesLinha.length <= 1}
                           data-testid={`lancar-etapa-produto-${k}-unidade`}
                         >
@@ -459,16 +461,16 @@ export function DialogoLancarEtapa({
                           ))}
                         </B1Select>
                       </B1Field>
-                      <B1Field label={`Quantidade (${unidadeLinha})`} required span={5} hasValue={Boolean(quantidadeDaLinha(l))} disabled={enviando} error={invalidos.includes(`produtos.${k}.quantidade`) ? "Maior que zero" : undefined}>
+                      <B1Field label={t("activities.quantidade3", "Quantidade ({{unidadeLinha}})", { unidadeLinha })} required span={5} hasValue={Boolean(quantidadeDaLinha(l))} disabled={enviando} error={invalidos.includes(`produtos.${k}.quantidade`) ? t("activities.maiorQueZero", "Maior que zero") : undefined}>
                         <input
                           type="text"
                           inputMode="decimal"
                           value={quantidadeDaLinha(l)}
-                          onChange={(e) => mudarLinha(k, { quantidade: e.target.value.replace(/[^\d,]/g, ""), manual: true })}
+                          onChange={(e) => mudarLinha(k, { quantidade: soDecimal(e.target.value), manual: true })}
                           className={CTL_NUMERO}
                           disabled={enviando}
                           autoComplete="off"
-                          aria-label={`Quantidade do produto ${k + 1} (${unidadeLinha})`}
+                          aria-label={t("activities.quantidadeDoProduto", "Quantidade do produto {{k}} ({{unidadeLinha}})", { k: k + 1, unidadeLinha })}
                           data-testid={`lancar-etapa-produto-${k}-quantidade`}
                         />
                       </B1Field>
@@ -476,8 +478,8 @@ export function DialogoLancarEtapa({
                         <button
                           type="button"
                           className="ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11"
-                          aria-label={`Tirar o produto ${k + 1}`}
-                          title="Tirar produto"
+                          aria-label={t("activities.tirarOProduto", "Tirar o produto {{k}}", { k: k + 1 })}
+                          title={t("activities.tirarProduto", "Tirar produto")}
                           disabled={enviando}
                           onClick={() => setLinhas((lista) => lista.filter((_, j) => j !== k))}
                         >
@@ -491,7 +493,7 @@ export function DialogoLancarEtapa({
             )}
             {etapa?.pede_produto === true ? (
               <B1BotaoDeApoio
-                rotulo="Pôr produto"
+                rotulo={t("activities.porProduto", "Pôr produto")}
                 onClick={() =>
                   setLinhas((lista) => [
                     ...lista,
@@ -514,7 +516,7 @@ export function DialogoLancarEtapa({
                     }
                     data-testid="lancar-etapa-produto-incluir"
                   >
-                    <Plus size={16} aria-hidden /> Pôr produto
+                    <Plus size={16} aria-hidden /> {t("activities.porProduto", "Pôr produto")}
                   </button>
                 }
               />
@@ -545,7 +547,7 @@ export function DialogoLancarEtapa({
             limparInvalido={limparInvalido}
           />
         ) : null}
-        <B1Field label="Observação" span={12} hasValue={Boolean(observacao.trim())} disabled={enviando}>
+        <B1Field label={t("activities.observacao", "Observação")} span={12} hasValue={Boolean(observacao.trim())} disabled={enviando}>
           <textarea
             value={observacao}
             onChange={(e) => setObservacao(e.target.value.toUpperCase())}
@@ -553,7 +555,7 @@ export function DialogoLancarEtapa({
             rows={2}
             className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
             disabled={enviando}
-            aria-label="Observação"
+            aria-label={t("activities.observacao", "Observação")}
             data-testid="lancar-etapa-observacao"
           />
         </B1Field>
@@ -584,18 +586,17 @@ export function DialogoPularEtapa({ aberto, processo, etapa, enviando = false, e
       aberto={aberto}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo="Pular etapa"
+      titulo={t("activities.pularEtapa", "Pular etapa")}
       descricao={
         <>
-          {nomeDaEtapa(etapa)} · {processo?.area_nome || "—"}. A etapa pulada não conta como feita; dá para desfazer o pulo
-          depois.
+          {tn("activities.aEtapaPuladaNaoContaComoFeita", "{{etapa}} · {{area_nome}}. A etapa pulada não conta como feita; dá para desfazer o pulo depois.", { etapa: nomeDaEtapa(etapa), area_nome: processo?.area_nome || "—" })}
         </>
       }
       testId="dialogo-pular-etapa"
       rodape={
         <>
           <button type="button" className={BOTAO} onClick={onFechar} disabled={enviando}>
-            Cancelar
+            {t("common.cancelar", "Cancelar")}
           </button>
           <button
             type="button"
@@ -605,26 +606,26 @@ export function DialogoPularEtapa({ aberto, processo, etapa, enviando = false, e
             data-testid="pular-etapa-confirmar"
           >
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Gravando…" : "Pular etapa"}
+            {enviando ? t("activities.gravando", "Gravando…") : t("activities.pularEtapa", "Pular etapa")}
           </button>
         </>
       }
     >
       <label className="b1-janela__rotulo">
-        Motivo (obrigatório)
+        {t("activities.motivoObrigatorio", "Motivo (obrigatório)")}
         <textarea
           className="b1-janela__ctl uppercase"
           value={motivo}
           maxLength={2000}
           onChange={(e) => setMotivo(e.target.value)}
-          aria-label="Motivo do pulo"
+          aria-label={t("activities.motivoDoPulo", "Motivo do pulo")}
           data-testid="pular-etapa-motivo"
           disabled={enviando}
         />
       </label>
       {tentou && semMotivo ? (
         <p className="text-[12px] text-[var(--ds-erro)]" role="alert" data-testid="pular-etapa-motivo-erro">
-          Informe o motivo do pulo.
+          {t("activities.informeOMotivoDoPulo", "Informe o motivo do pulo.")}
         </p>
       ) : null}
       <ErroDoServidor erro={erro} testId="pular-etapa-erro" />

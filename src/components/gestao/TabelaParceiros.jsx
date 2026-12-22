@@ -4,19 +4,20 @@ import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBa
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { rotuloPapel } from "@/services/parceiroService";
+import { t } from "@/lib/i18n";
 
 export const PARCEIROS_STORAGE_KEY = "colunas_parceiros_v2";
 
 export const PARCEIROS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 220 },
   // D-PROD-568 (iPad): as colunas padrão cabem em 660 px; Tipo e Papéis ficam opcionais.
-  { id: "tipo_pessoa", label: "Tipo", default: false, sortable: true, width: 90 },
+  { id: "tipo_pessoa", get label() { return t("finance.tipo", "Tipo"); }, default: false, sortable: true, width: 90 },
   { id: "documento", label: "CPF/CNPJ", default: true, sortable: true, width: 140 },
-  { id: "papeis", label: "Papéis", default: false, sortable: false, width: 220 },
-  { id: "cidade", label: "Cidade/UF", default: true, sortable: true, width: 140 },
-  { id: "telefone", label: "Telefone", default: false, sortable: true, width: 130 },
-  { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
+  { id: "papeis", get label() { return t("finance.papeis", "Papéis"); }, default: false, sortable: false, width: 220 },
+  { id: "cidade", get label() { return t("finance.cidadeUf", "Cidade/UF"); }, default: true, sortable: true, width: 140 },
+  { id: "telefone", get label() { return t("finance.telefone", "Telefone"); }, default: false, sortable: true, width: 130 },
+  { id: "ativo", get label() { return t("common.ativo", "Ativo"); }, default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
 ];
 
 /**
@@ -60,7 +61,7 @@ export default function TabelaParceiros(props) {
       getFieldValue={getParceiroFieldValue}
       renderCell={renderCell}
       defaultSortKey="nome"
-      emptyText={props.emptyText || "Nenhum parceiro encontrado"}
+      emptyText={props.emptyText || t("finance.nenhumParceiroEncontrado", "Nenhum parceiro encontrado")}
       isLoading={props.isLoading}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}

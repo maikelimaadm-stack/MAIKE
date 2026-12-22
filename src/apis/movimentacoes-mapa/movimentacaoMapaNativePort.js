@@ -127,6 +127,14 @@ export const consultarSaldosRebanhoNativo = (empresaId, data) =>
     ctx('consultarSaldosRebanho'),
   );
 
+/** D-PROD-701: o mesmo total em várias datas (1 a 31, sem repetir), numa ida só: `{ totais: [{ data, total }] }` na ordem pedida. */
+export const consultarSaldosRebanhoPorDatasNativo = (empresaId, datas) =>
+  nativeRequest(
+    `/rebanho/saldos?empresa_id=${encodeURIComponent(empresaId)}&datas=${encodeURIComponent(datas.join(','))}`,
+    { autenticado: true },
+    ctx('consultarSaldosRebanhoPorDatas'),
+  );
+
 /**
  * Etapa 5 (D-PROD-412): cabeças × dias de cada grupo do pasto no período [de, ate) — o fechamento do consumo do cocho.
  * @param {{ empresaId: string, de: string, ate: string, posicaoIds: string[] }} p

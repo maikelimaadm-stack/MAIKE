@@ -16,11 +16,15 @@ import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
 import { arredondar, deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
-import { corpoDasDespesas, despesasDaEntrada, validarDespesas } from './estoqueDespesasRegras.js';
+import { ajusteEmBranco, ajusteParaCampo, lerAjusteDigitado } from './ajusteDigitado.js';
+import { corpoDasDespesas, despesasDaEntrada, ratearDespesasPrevia, validarDespesas } from './estoqueDespesasRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
+import { mensagemDoDocumentoLigado } from '@/lib/vinculoEstoqueRegras';
+import { comSimbolo, numeroNaTela } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
-export const LOCALE_ENTRADA = 'pt-BR';
+export const LOCALE_ENTRADA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 export const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 export const LIMITES_TOTAL = Object.freeze({ inteiros: 14, casas: 4 });
 /** D-PROD-552: o valor unitário da entrada tem 8 casas (o tipo da coluna no servidor); a quantidade segue com 4. */
@@ -31,7 +35,7 @@ export const TAMANHO_LOTE = 64;
 /** As 2 naturezas do motivo (o nome vem do cadastro). */
 export const MOTIVO_IMPLANTACAO = 'SALDO_IMPLANTACAO';
 export const MOTIVO_ENTRADA = 'ENTRADA';
-export const ROTULO_NATUREZA = Object.freeze({ [MOTIVO_IMPLANTACAO]: 'Saldo de implantação', [MOTIVO_ENTRADA]: 'Entrada' });
+export const ROTULO_NATUREZA = Object.freeze({ get [MOTIVO_IMPLANTACAO]() { return t("inventory.saldoDeImplantacao", "Saldo de implantação"); }, get [MOTIVO_ENTRADA]() { return t("inventory.entrada", "Entrada"); } });
 
 /**
  * Os tipos do "Novo movimento" desta versão e a ação da tela que cada um exige (D-PROD-264: a Saída tem a ação
@@ -42,16 +46,16 @@ export const TIPO_SAIDA = 'saida';
 export const TIPO_AJUSTE = 'ajuste';
 export const TIPO_TRANSFERENCIA = 'transferencia';
 export const TIPOS_DE_MOVIMENTO = Object.freeze([
-  { value: TIPO_ENTRADA, label: 'Entrada', acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('entrada') },
-  { value: TIPO_SAIDA, label: 'Saída', acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('saida') },
-  { value: TIPO_AJUSTE, label: 'Ajuste', acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('ajuste') },
-  { value: TIPO_TRANSFERENCIA, label: 'Transferência', acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('entrada') },
+  { value: TIPO_ENTRADA, get label() { return t("inventory.entrada", "Entrada"); }, acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('entrada') },
+  { value: TIPO_SAIDA, get label() { return t("inventory.saida", "Saída"); }, acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('saida') },
+  { value: TIPO_AJUSTE, get label() { return t("inventory.ajuste", "Ajuste"); }, acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('ajuste') },
+  { value: TIPO_TRANSFERENCIA, get label() { return t("inventory.transferencia", "Transferência"); }, acao: /** @type {'entrada'|'saida'|'ajuste'} */ ('entrada') },
 ]);
 
 /** Tipos que o usuário pode lançar, pelas ações da tela. @param {{ entrada?: boolean, saida?: boolean, ajuste?: boolean }} acoes */
 export const tiposPermitidos = (acoes) => TIPOS_DE_MOVIMENTO.filter((t) => Boolean(acoes?.[t.acao]));
 
-export const ROTULO_STATUS_ENTRADA = Object.freeze({ CONFIRMADA: 'Confirmada', EXCLUIDA: 'Excluída' });
+export const ROTULO_STATUS_ENTRADA = Object.freeze({ get CONFIRMADA() { return t("inventory.confirmada", "Confirmada"); }, get EXCLUIDA() { return t("inventory.excluida", "Excluída"); } });
 export const MOTIVO_ACAO_MINIMO = 3;
 
 let sequenciaDeLinha = 0;
@@ -96,14 +100,14 @@ export const ehImplantacao = (form) => form?.motivo?.natureza === MOTIVO_IMPLANT
 export const unidadesDoProduto = (produto, uso = null) => {
   if (!produto) return [];
   const estoque = unidadeEstoqueDe(produto);
-  const unidades = [estoque === 'L' ? { value: 'L', label: 'Litros (L)' } : estoque === 'KG' ? { value: 'KG', label: 'Quilos (kg)' } : { value: estoque, label: estoque }];
+  const unidades = [estoque === 'L' ? { value: 'L', label: t("common.litrosL", "Litros (L)") } : estoque === 'KG' ? { value: 'KG', label: t("common.quilosKg", "Quilos (kg)") } : { value: estoque, label: estoque }];
   for (const c of conversoesDoProduto(produto)) {
     if (uso === 'compra' && c.uso_compra === false) continue;
     if (uso === 'venda' && c.uso_venda === false) continue;
     unidades.push({ value: c.sigla, label: `${c.sigla} (${c.equivalencia ?? equivalenciaDaConversao(c, estoque)})` });
   }
   if (estoque === 'KG' && !unidades.some((u) => u.value === 'SACO') && produto.peso_por_saco_kg && produto.peso_por_saco_kg !== '0.0000') {
-    unidades.push({ value: 'SACO', label: 'Sacos' });
+    unidades.push({ value: 'SACO', label: t("inventory.sacos2", "Sacos") });
   }
   return unidades;
 };
@@ -145,7 +149,7 @@ export const equivalenciaDaConversao = (c, estoque) => {
   const fator = Number(c?.fator);
   if (!Number.isFinite(fator) || fator <= 0) return '';
   const um = c.operacao === 'DIVIDE' ? 1 / fator : fator;
-  return `1 ${c.sigla} = ${um.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${estoque}`;
+  return `1 ${c.sigla} = ${numeroNaTela(um, { maximumFractionDigits: 6 })} ${estoque}`;
 };
 
 /**
@@ -174,7 +178,7 @@ export const equivalenciaDaLinha = (linha) => {
   if (!q.ok || !q.valor || !linha?.unidade || linha.unidade === estoque) return '';
   const total = emUnidadeDeEstoque(linha.produto, linha.unidade, q.valor);
   if (total == null) return '';
-  const fmt = (/** @type {string} */ v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+  const fmt = (/** @type {string} */ v) => numeroNaTela(Number(v), { maximumFractionDigits: 4 });
   return `${fmt(q.valor)} ${linha.unidade} = ${fmt(total)} ${rotuloEstoque(estoque)}`;
 };
 
@@ -205,18 +209,31 @@ export const paraCampo = (canonico) => {
   return fracao ? `${i},${fracao}` : i;
 };
 
+/** Os dois textos são o mesmo número (o campo só foi reescrito no formato do locale ao sair dele)? */
+const mesmoNumero = (/** @type {any} */ a, /** @type {any} */ b) => {
+  const x = lerNumeroLocal(String(a ?? ''), LOCALE_ENTRADA, { inteiros: 14, casas: 8 });
+  const y = lerNumeroLocal(String(b ?? ''), LOCALE_ENTRADA, { inteiros: 14, casas: 8 });
+  return x.ok && y.ok && paraUnidades(x.valor, 8) === paraUnidades(y.valor, 8);
+};
+
 /**
- * Digitou a quantidade ou o valor unitário: o total é recalculado (quantidade × unitário, 2 casas). Digitou o total:
- * o unitário é recalculado (total ÷ quantidade, 8 casas, D-PROD-552). Sem um dos dois, o outro fica como está.
+ * D-PROD-721 — a linha guarda qual valor a pessoa digitou (`origem_valor`: 'unitario' ou 'total') e só o OUTRO é
+ * recalculado: total = quantidade × unitário (2 casas); unitário = total ÷ quantidade (8 casas, D-PROD-552). Mudar a
+ * quantidade preserva o que foi digitado. Reescrever o mesmo número (sair do campo) não recalcula nada. Sem
+ * quantidade, o outro fica como está; com o total apagado ou inválido, o unitário fica vazio (D-PROD-723).
  * @param {any} linha @param {'quantidade'|'custo'|'total'} campo @param {string} valor
  */
 export const comValor = (linha, campo, valor) => {
   const nova = { ...linha, [campo]: valor };
   if (nova.custo_zero) return { ...nova, custo: '', total: '' };
+  if (mesmoNumero(linha[campo], valor)) return nova;
+  if (campo !== 'quantidade') nova.origem_valor = campo === 'total' ? 'total' : 'unitario';
   const q = lerDecimal(nova.quantidade);
-  if (campo === 'total') {
+  if (nova.origem_valor === 'total') {
     const t = lerTotal(nova.total);
-    if (q.ok && t.ok && !ehZeroCanonico(q.valor)) nova.custo = paraCampo(dividirArredondar(t.valor, q.valor, LIMITES_CUSTO.casas));
+    // D-PROD-723: sem um total que valha, o unitário de antes não fica: ele seria gravado com o total errado na tela.
+    if (!t.ok) nova.custo = '';
+    else if (q.ok && !ehZeroCanonico(q.valor)) nova.custo = paraCampo(dividirArredondar(t.valor, q.valor, LIMITES_CUSTO.casas));
     return nova;
   }
   const c = lerCusto(nova.custo);
@@ -245,11 +262,11 @@ export const totalGravadoDaLinha = (linha) => {
  */
 export const avisoDoTotalDaLinha = (linha) => {
   if (linha?.custo_zero) return '';
-  const t = lerTotal(linha?.total ?? '');
+  const tt = lerTotal(linha?.total ?? '');
   const gravado = totalGravadoDaLinha(linha);
-  if (!t.ok || gravado == null) return '';
-  if (arredondar(t.valor, 2) === arredondar(gravado, 2)) return '';
-  return `Será gravado ${formatarReais(gravado)}: o valor unitário é gravado com 8 casas.`;
+  if (!tt.ok || gravado == null) return '';
+  if (arredondar(tt.valor, 2) === arredondar(gravado, 2)) return '';
+  return t("inventory.seraGravadoOValorUnitarioEGravado", "Será gravado {{gravado}}: o valor unitário é gravado com 8 casas.", { gravado: formatarReais(gravado) });
 };
 
 /**
@@ -259,46 +276,49 @@ export const avisoDoTotalDaLinha = (linha) => {
 export const validarFormularioEntrada = (form, hoje) => {
   /** @type {Record<string, string>} */
   const erros = {};
-  if (!form.motivo?.id) erros.motivo = 'Escolha o motivo da entrada.';
-  if (!form.data_entrada) erros.data_entrada = 'Informe a data.';
-  else if (form.data_entrada > hoje) erros.data_entrada = 'A data não pode ser posterior a hoje.';
+  if (!form.motivo?.id) erros.motivo = t("inventory.escolhaOMotivoDaEntrada", "Escolha o motivo da entrada.");
+  if (!form.data_entrada) erros.data_entrada = t("inventory.informeAData", "Informe a data.");
+  else if (form.data_entrada > hoje) erros.data_entrada = t("inventory.aDataNaoPodeSerPosteriorA", "A data não pode ser posterior a hoje.");
   if (ehImplantacao(form)) {
-    if (form.fornecedor?.id) erros.fornecedor = 'O saldo de implantação não tem fornecedor.';
-    if (tamanho(form.documento_numero)) erros.documento_numero = 'O saldo de implantação não tem documento.';
+    if (form.fornecedor?.id) erros.fornecedor = t("inventory.oSaldoDeImplantacaoNaoTemFornecedor", "O saldo de implantação não tem fornecedor.");
+    if (tamanho(form.documento_numero)) erros.documento_numero = t("inventory.oSaldoDeImplantacaoNaoTemDocumento", "O saldo de implantação não tem documento.");
   }
   const itens = Array.isArray(form.itens) ? form.itens : [];
-  if (!itens.length) erros.itens = 'Inclua ao menos um produto.';
-  if (itens.length > MAX_ITENS_ENTRADA) erros.itens = `No máximo ${MAX_ITENS_ENTRADA} produtos por entrada.`;
+  if (!itens.length) erros.itens = t("inventory.incluaAoMenosUmProduto", "Inclua ao menos um produto.");
+  if (itens.length > MAX_ITENS_ENTRADA) erros.itens = t("inventory.noMaximoProdutosPorEntrada", "No máximo {{MAX_ITENS_ENTRADA}} produtos por entrada.", { MAX_ITENS_ENTRADA });
   itens.forEach((/** @type {any} */ l, i) => {
     const p = `itens.${i}.`;
-    if (!l.produto?.id) erros[`${p}produto`] = 'Escolha o produto.';
-    if (!l.deposito?.id) erros[`${p}deposito`] = 'Escolha o depósito.';
-    if (!l.unidade) erros[`${p}unidade`] = 'Escolha a unidade.';
+    if (!l.produto?.id) erros[`${p}produto`] = t("inventory.escolhaOProduto2", "Escolha o produto.");
+    if (!l.deposito?.id) erros[`${p}deposito`] = t("inventory.escolhaODeposito", "Escolha o depósito.");
+    if (!l.unidade) erros[`${p}unidade`] = t("inventory.escolhaAUnidade", "Escolha a unidade.");
     const quantidade = lerDecimal(l.quantidade);
-    if (!quantidade.ok) erros[`${p}quantidade`] = quantidade.motivo === 'vazio' ? 'Informe a quantidade.' : 'Quantidade inválida (até 4 casas decimais).';
-    else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = 'A quantidade deve ser maior que zero.';
+    if (!quantidade.ok) erros[`${p}quantidade`] = quantidade.motivo === 'vazio' ? t("inventory.informeAQuantidade", "Informe a quantidade.") : t("inventory.quantidadeInvalidaAte4CasasDecimais", "Quantidade inválida (até 4 casas decimais).");
+    else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = t("inventory.aQuantidadeDeveSerMaiorQueZero", "A quantidade deve ser maior que zero.");
     if (!l.custo_zero) {
       const custo = lerCusto(l.custo);
-      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Informe o valor unitário ou marque "Sem custo".' : 'Valor inválido (até 8 casas decimais).';
+      const digitado = l.origem_valor === 'total' ? lerTotal(l.total) : null;
+      if (digitado && !digitado.ok && digitado.motivo !== 'vazio') erros[`${p}total`] = t("common.valorInvalidoAteCasasDecimais", "Valor inválido (até {{casas}} casas decimais).", { casas: LIMITES_TOTAL.casas });
+      else if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? t("inventory.informeOValorUnitarioOuMarqueSem", "Informe o valor unitário ou marque \"Sem custo\".") : t("inventory.valorInvalidoAte8CasasDecimais", "Valor inválido (até 8 casas decimais).");
       else if (ehZeroCanonico(custo.valor)) {
         // D-PROD-551: total digitado > 0 que dá unitário 0,0000 (quantidade grande) não é "valor zero".
         const total = lerTotal(l.total);
         erros[`${p}custo`] = total.ok && !ehZeroCanonico(total.valor)
-          ? 'O total dá menos de R$ 0,00000001 por unidade (o valor unitário é gravado com 8 casas): confira o total ou lance noutra unidade.'
-          : 'Valor zero só com "Sem custo" marcado.';
+          ? t("inventory.oTotalDaMenosDePorUnidade", "O total dá menos de {{valor}} por unidade (o valor unitário é gravado com 8 casas): confira o total ou lance noutra unidade.", { valor: comSimbolo(numeroNaTela(0.00000001, { maximumFractionDigits: 8 })) })
+          : t("inventory.valorZeroSoComSemCustoMarcado2", "Valor zero só com \"Sem custo\" marcado.");
       }
     }
-    if (tamanho(l.lote) > TAMANHO_LOTE) erros[`${p}lote`] = `No máximo ${TAMANHO_LOTE} caracteres.`;
+    if (tamanho(l.lote) > TAMANHO_LOTE) erros[`${p}lote`] = t("inventory.noMaximoCaracteres2", "No máximo {{TAMANHO_LOTE}} caracteres.", { TAMANHO_LOTE });
     // D-PROD-282: produto com controle de lote exige o lote (e a validade, se controla).
-    else if (l.produto?.controla_lote && !tamanho(l.lote)) erros[`${p}lote`] = 'Este produto controla lote: informe o lote.';
-    if (l.produto?.controla_validade && !l.validade) erros[`${p}validade`] = 'Este produto controla validade: informe a validade.';
-    if (l.validade && !ehDiaIso(l.validade)) erros[`${p}validade`] = 'Data de validade inválida.';
+    else if (l.produto?.controla_lote && !tamanho(l.lote)) erros[`${p}lote`] = t("inventory.esteProdutoControlaLoteInformeOLote", "Este produto controla lote: informe o lote.");
+    if (l.produto?.controla_validade && !l.validade) erros[`${p}validade`] = t("inventory.esteProdutoControlaValidadeInformeAValidade", "Este produto controla validade: informe a validade.");
+    if (l.validade && !ehDiaIso(l.validade)) erros[`${p}validade`] = t("inventory.dataDeValidadeInvalida", "Data de validade inválida.");
     // D-PROD-574: o mesmo produto no mesmo depósito pode repetir em outra linha (outro lote, validade ou custo).
   });
   // D-PROD-580: as despesas (o saldo de implantação não tem despesas).
   const despesas = Array.isArray(form.despesas) ? form.despesas : [];
-  if (ehImplantacao(form) && despesas.length) erros.despesas = 'O saldo de implantação não tem despesas.';
+  if (ehImplantacao(form) && despesas.length) erros.despesas = t("inventory.oSaldoDeImplantacaoNaoTemDespesas", "O saldo de implantação não tem despesas.");
   else Object.assign(erros, validarDespesas(despesas));
+  Object.assign(erros, errosDosAjustes(form));
   return { erros, ok: Object.keys(erros).length === 0 };
 };
 
@@ -325,9 +345,15 @@ export const montarCorpoEntrada = (empresaId, form, operationId) => {
       ...(l.custo_zero ? { custo_zero: true } : {}),
       lote_fabricante: texto(l.lote),
       data_validade: l.validade || null,
+      // D-PROD-672: só na linha com ajuste (já no formato do corpo: `{ tipo, valor }` ou `{ tipo, percentual }`).
+      ...(!implantacao && !l.custo_zero && l.desconto ? { desconto: l.desconto } : {}),
+      ...(!implantacao && !l.custo_zero && l.acrescimo ? { acrescimo: l.acrescimo } : {}),
     })),
     // D-PROD-580: só com despesa (sem nenhuma, o corpo é o de sempre).
     ...(!implantacao && Array.isArray(form.despesas) && form.despesas.length ? { despesas: corpoDasDespesas(form.despesas) } : {}),
+    // D-PROD-672: só com ajuste geral.
+    ...(!implantacao && form.desconto_geral ? { desconto_geral: form.desconto_geral } : {}),
+    ...(!implantacao && form.acrescimo_geral ? { acrescimo_geral: form.acrescimo_geral } : {}),
   };
 };
 
@@ -372,6 +398,9 @@ export const formularioDaEntrada = (e) => {
     custo_zero: Boolean(i.custo_zero),
     lote: String(i.lote_fabricante ?? ''),
     validade: String(i.data_validade ?? ''),
+    // D-PROD-672: o desconto e o acréscimo gravados seguem na versão nova (a edição não os perde).
+    ...(i.desconto ? { desconto: i.desconto } : {}),
+    ...(i.acrescimo ? { acrescimo: i.acrescimo } : {}),
   }));
   return {
     motivo: e?.motivo_id ? { id: String(e.motivo_id), nome: rotuloDoMotivo(e), natureza: String(e.motivo ?? MOTIVO_ENTRADA) } : null,
@@ -383,12 +412,28 @@ export const formularioDaEntrada = (e) => {
     observacao: String(e?.observacao ?? ''),
     itens: itens.length ? itens : [linhaVaziaEntrada()],
     despesas: despesasDaEntrada(e), // D-PROD-580
+    ...(e?.desconto_geral ? { desconto_geral: e.desconto_geral } : {}), // D-PROD-672
+    ...(e?.acrescimo_geral ? { acrescimo_geral: e.acrescimo_geral } : {}),
   };
 };
 
 /** O motivo da edição (≥ 3 caracteres): a mensagem do que falta, ou `null`. @param {string} texto */
 export const erroDoMotivoDaEdicao = (texto) =>
-  tamanho(texto) < MOTIVO_ACAO_MINIMO ? `Informe o motivo da edição (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).` : null;
+  tamanho(texto) < MOTIVO_ACAO_MINIMO ? t("inventory.informeOMotivoDaEdicaoAoMenos", "Informe o motivo da edição (ao menos {{MOTIVO_ACAO_MINIMO}} caracteres).", { MOTIVO_ACAO_MINIMO }) : null;
+
+/**
+ * D-PROD-721 — os ajustes na edição vão SEMPRE, mesmo vazios (`null` tira o que havia): a edição troca o documento
+ * inteiro e o servidor recusa a que deixa de fora um ajuste gravado (D-PROD-670). @param {any} form
+ */
+const ajustesDaEdicao = (form) => {
+  const vale = !ehImplantacao(form);
+  const corpo = montarCorpoEntrada('', form, '');
+  return {
+    itens: corpo.itens.map((/** @type {any} */ item) => ({ desconto: null, acrescimo: null, ...item })),
+    desconto_geral: vale ? (form.desconto_geral ?? null) : null,
+    acrescimo_geral: vale ? (form.acrescimo_geral ?? null) : null,
+  };
+};
 
 /**
  * D-PROD-271 — corpo do PATCH de SUBSTITUIÇÃO: o MESMO corpo da criação (`montarCorpoEntrada`: a versão nova
@@ -399,6 +444,7 @@ export const montarCorpoEdicaoEntrada = (empresaId, form, edicao, operationId) =
   ...montarCorpoEntrada(empresaId, form, operationId),
   // D-PROD-580: na edição a lista vai sempre (vazia tira as despesas que havia).
   despesas: ehImplantacao(form) ? [] : corpoDasDespesas(form.despesas),
+  ...ajustesDaEdicao(form),
   versao: edicao.versao,
   motivo_edicao: String(edicao.motivoEdicao ?? '').trim(),
 });
@@ -482,8 +528,8 @@ export const validarTransferenciaVarios = (form, hoje) => {
   /** @type {Record<string, string>} */
   const erros = {};
   const itens = Array.isArray(form?.itens) ? form.itens : [];
-  if (!itens.length) erros.itens = 'Inclua pelo menos um produto.';
-  else if (itens.length > MAX_ITENS_TRANSFERENCIA) erros.itens = `No máximo ${MAX_ITENS_TRANSFERENCIA} produtos por transferência.`;
+  if (!itens.length) erros.itens = t("inventory.incluaPeloMenosUmProduto", "Inclua pelo menos um produto.");
+  else if (itens.length > MAX_ITENS_TRANSFERENCIA) erros.itens = t("inventory.noMaximoProdutosPorTransferencia", "No máximo {{MAX_ITENS_TRANSFERENCIA}} produtos por transferência.", { MAX_ITENS_TRANSFERENCIA });
   itens.forEach((/** @type {any} */ linha, /** @type {number} */ k) => {
     const { erros: e } = validarTransferencia(transferenciaDaLinha(form, linha), hoje);
     for (const campo of ['data', 'origem', 'destino']) if (e[campo]) erros[campo] = e[campo];
@@ -535,19 +581,19 @@ export const quantidadeDaTransferencia = (form) => {
 export const validarTransferencia = (form, hoje) => {
   /** @type {Record<string, string>} */
   const erros = {};
-  if (!form.data) erros.data = 'Informe a data.';
-  else if (form.data > hoje) erros.data = 'A data não pode ser posterior a hoje.';
-  if (!form.produto?.id) erros.produto = 'Escolha o produto.';
-  if (!form.origem?.id) erros.origem = 'Escolha o depósito de origem.';
-  if (!form.destino?.id) erros.destino = 'Escolha o depósito de destino.';
-  else if (form.origem?.id && form.origem.id === form.destino.id) erros.destino = 'O destino tem de ser outro depósito.';
+  if (!form.data) erros.data = t("inventory.informeAData", "Informe a data.");
+  else if (form.data > hoje) erros.data = t("inventory.aDataNaoPodeSerPosteriorA", "A data não pode ser posterior a hoje.");
+  if (!form.produto?.id) erros.produto = t("inventory.escolhaOProduto2", "Escolha o produto.");
+  if (!form.origem?.id) erros.origem = t("inventory.escolhaODepositoDeOrigem", "Escolha o depósito de origem.");
+  if (!form.destino?.id) erros.destino = t("inventory.escolhaODepositoDeDestino", "Escolha o depósito de destino.");
+  else if (form.origem?.id && form.origem.id === form.destino.id) erros.destino = t("inventory.oDestinoTemDeSerOutroDeposito", "O destino tem de ser outro depósito.");
   const q = lerDecimal(form.quantidade);
-  if (!q.ok) erros.quantidade = q.motivo === 'vazio' ? 'Informe a quantidade.' : 'Quantidade inválida (até 4 casas decimais).';
-  else if (ehZeroCanonico(q.valor)) erros.quantidade = 'A quantidade deve ser maior que zero.';
+  if (!q.ok) erros.quantidade = q.motivo === 'vazio' ? t("inventory.informeAQuantidade", "Informe a quantidade.") : t("inventory.quantidadeInvalidaAte4CasasDecimais", "Quantidade inválida (até 4 casas decimais).");
+  else if (ehZeroCanonico(q.valor)) erros.quantidade = t("inventory.aQuantidadeDeveSerMaiorQueZero", "A quantidade deve ser maior que zero.");
   else {
     // D-PROD-310: numa unidade de conversão, a conta para a unidade de estoque tem de dar mais que zero.
-    const t = quantidadeDaTransferencia(form);
-    if (t.unidade && (t.quantidade == null || ehZeroCanonico(t.quantidade))) erros.quantidade = `A quantidade em ${unidadeEstoqueDe(form.produto) === 'L' ? 'litros' : rotuloEstoque(unidadeEstoqueDe(form.produto))} (4 casas) dá zero.`;
+    const tt = quantidadeDaTransferencia(form);
+    if (tt.unidade && (tt.quantidade == null || ehZeroCanonico(tt.quantidade))) erros.quantidade = (unidadeEstoqueDe(form.produto) === 'L' ? t("inventory.aQuantidadeEmLitros4CasasDa", "A quantidade em litros (4 casas) dá zero.") : t("inventory.aQuantidadeEm4CasasDaZero", "A quantidade em {{produto}} (4 casas) dá zero.", { produto: rotuloEstoque(unidadeEstoqueDe(form.produto)) }));
   }
   // D-PROD-282: produto com lote — a escolha tem de fechar e o lote vencido, ser confirmado.
   if (form.produto?.controla_lote && form.erroLote) erros.lotes = form.erroLote;
@@ -614,8 +660,8 @@ export const itensParaMostrar = (e) => versoesDaEntrada(e).itens;
  * @param {{ tipo?: string, modo?: string|null }} v
  */
 export const rotuloDoEventoEstoque = (v) => {
-  if (v?.tipo === 'EDICAO' && v?.modo === 'SUBSTITUICAO') return 'Editado (lançamentos refeitos)';
-  return /** @type {Record<string, string>} */ ({ CONFIRMACAO: 'Lançada', EDICAO: 'Editada', EXCLUSAO: 'Excluída' })[String(v?.tipo)] ?? String(v?.tipo ?? '');
+  if (v?.tipo === 'EDICAO' && v?.modo === 'SUBSTITUICAO') return t("inventory.editadoLancamentosRefeitos", "Editado (lançamentos refeitos)");
+  return /** @type {Record<string, string>} */ ({ CONFIRMACAO: t("inventory.lancada", "Lançada"), EDICAO: t("inventory.editada", "Editada"), EXCLUSAO: t("inventory.excluida", "Excluída") })[String(v?.tipo)] ?? String(v?.tipo ?? '');
 };
 
 /** Nome do motivo (do cadastro) ou, sem ele, a natureza. @param {any} e */
@@ -638,42 +684,46 @@ export const quantidadeDoItem = (item) => formatarQtd(item.quantidade_estoque, i
 /** @param {string|null|undefined} dia */
 export const formatarValidade = (dia) => (dia ? formatarDia(dia) : '');
 
-const NADA = 'Nada foi gravado.';
-
 /** Quando a recusa foi a de uma regra de dependência da exclusão (`details.reason`). */
 const DEPENDENCIA = /** @type {Record<string, string>} */ ({
-  camada_consumida: 'O estoque desta entrada já foi usado (venda, abastecimento, atividade, transferência ou suplementação).',
-  consumo_estornado: 'O estoque desta entrada já foi usado em uma baixa que depois foi cancelada.',
-  camada_citada_em_baixa: 'O estoque desta entrada já aparece em uma baixa.',
-  custo_reavaliado: 'O custo do estoque deste produto já foi recalculado por uma baixa.',
-  prova_indeterminada: 'Há movimentos demais para provar que este estoque nunca foi usado.',
+  get camada_consumida() { return t("inventory.oEstoqueDestaEntradaJaFoiUsado2", "O estoque desta entrada já foi usado (venda, abastecimento, atividade, transferência ou suplementação)."); },
+  get consumo_estornado() { return t("inventory.oEstoqueDestaEntradaJaFoiUsado", "O estoque desta entrada já foi usado em uma baixa que depois foi cancelada."); },
+  get camada_citada_em_baixa() { return t("inventory.oEstoqueDestaEntradaJaApareceEm", "O estoque desta entrada já aparece em uma baixa."); },
+  get custo_reavaliado() { return t("inventory.oCustoDoEstoqueDesteProdutoJa", "O custo do estoque deste produto já foi recalculado por uma baixa."); },
+  get prova_indeterminada() { return t("inventory.haMovimentosDemaisParaProvarQueEste", "Há movimentos demais para provar que este estoque nunca foi usado."); },
 });
 
 /** Recusas de campo da entrada (`details.reason`). */
 const INVALIDA = /** @type {Record<string, string>} */ ({
-  peso_por_saco_ausente: 'O produto não tem o peso do saco cadastrado: informe em quilos.',
-  unidade_incompativel: 'A unidade escolhida não combina com o estoque do produto.',
-  data_futura: 'A data da entrada é posterior a hoje na fazenda.',
-  produto_inativo: 'O produto está inativo.',
-  produto_inexistente: 'O produto não existe nesta fazenda.',
-  motivo_inexistente: 'O motivo não existe mais. Escolha outro.',
-  motivo_inativo: 'O motivo está inativo. Escolha outro ou reative-o em "Motivos".',
-  fornecedor_inexistente: 'O fornecedor não existe nesta fazenda.',
-  fornecedor_inativo: 'O fornecedor está inativo.',
-  fornecedor_sem_papel: 'O parceiro escolhido não tem o papel de fornecedor.',
-  centro_custo_inexistente: 'O centro de custo não existe nesta fazenda.',
-  centro_custo_inativo: 'O centro de custo está inativo.',
-  centro_resultado_inexistente: 'O centro de resultado não existe nesta fazenda.',
-  centro_resultado_inativo: 'O centro de resultado está inativo.',
-  implantacao_sem_fornecedor: 'O saldo de implantação não tem fornecedor.',
-  implantacao_sem_documento: 'O saldo de implantação não tem documento.',
-  par_duplicado: 'O mesmo produto aparece duas vezes no mesmo depósito: some as quantidades.',
+  get peso_por_saco_ausente() { return t("inventory.oProdutoNaoTemOPesoDo", "O produto não tem o peso do saco cadastrado: informe em quilos."); },
+  get unidade_incompativel() { return t("inventory.aUnidadeEscolhidaNaoCombinaComO", "A unidade escolhida não combina com o estoque do produto."); },
+  get data_futura() { return t("inventory.aDataDaEntradaEPosteriorA", "A data da entrada é posterior a hoje na fazenda."); },
+  get produto_inativo() { return t("inventory.oProdutoEstaInativo", "O produto está inativo."); },
+  get produto_inexistente() { return t("inventory.oProdutoNaoExisteNestaFazenda", "O produto não existe nesta fazenda."); },
+  get motivo_inexistente() { return t("inventory.oMotivoNaoExisteMaisEscolhaOutro", "O motivo não existe mais. Escolha outro."); },
+  get motivo_inativo() { return t("inventory.oMotivoEstaInativoEscolhaOutroOu", "O motivo está inativo. Escolha outro ou reative-o em \"Motivos\"."); },
+  get fornecedor_inexistente() { return t("inventory.oFornecedorNaoExisteNestaFazenda", "O fornecedor não existe nesta fazenda."); },
+  get fornecedor_inativo() { return t("inventory.oFornecedorEstaInativo", "O fornecedor está inativo."); },
+  get fornecedor_sem_papel() { return t("inventory.oParceiroEscolhidoNaoTemOPapel", "O parceiro escolhido não tem o papel de fornecedor."); },
+  get centro_custo_inexistente() { return t("inventory.oCentroDeCustoNaoExisteNesta", "O centro de custo não existe nesta fazenda."); },
+  get centro_custo_inativo() { return t("inventory.oCentroDeCustoEstaInativo", "O centro de custo está inativo."); },
+  get centro_resultado_inexistente() { return t("inventory.oCentroDeResultadoNaoExisteNesta", "O centro de resultado não existe nesta fazenda."); },
+  get centro_resultado_inativo() { return t("inventory.oCentroDeResultadoEstaInativo", "O centro de resultado está inativo."); },
+  get implantacao_sem_fornecedor() { return t("inventory.oSaldoDeImplantacaoNaoTemFornecedor", "O saldo de implantação não tem fornecedor."); },
+  get implantacao_sem_documento() { return t("inventory.oSaldoDeImplantacaoNaoTemDocumento", "O saldo de implantação não tem documento."); },
+  get par_duplicado() { return t("inventory.oMesmoProdutoApareceDuasVezesNo2", "O mesmo produto aparece duas vezes no mesmo depósito: some as quantidades."); },
   // D-PROD-580: as despesas (D-PROD-576).
-  implantacao_sem_despesas: 'O saldo de implantação não tem despesas.',
-  despesa_zero: 'O valor da despesa deve ser maior que zero.',
-  tipo_despesa: 'Escolha o tipo da despesa.',
-  criterio: 'Escolha como a despesa é rateada.',
-  quantidade_de_despesas: 'No máximo 20 despesas por entrada.',
+  get implantacao_sem_despesas() { return t("inventory.oSaldoDeImplantacaoNaoTemDespesas", "O saldo de implantação não tem despesas."); },
+  get despesa_zero() { return t("inventory.oValorDaDespesaDeveSerMaior", "O valor da despesa deve ser maior que zero."); },
+  get tipo_despesa() { return t("inventory.escolhaOTipoDaDespesa", "Escolha o tipo da despesa."); },
+  get criterio() { return t("inventory.escolhaComoADespesaERateada", "Escolha como a despesa é rateada."); },
+  // D-PROD-721: desconto e acréscimo.
+  get ajuste_em_custo_zero() { return t("inventory.aLinhaSemCustoNaoTemDesconto", "A linha \"Sem custo\" não tem desconto nem acréscimo."); },
+  get implantacao_sem_ajustes() { return t("inventory.oSaldoDeImplantacaoNaoTemDesconto", "O saldo de implantação não tem desconto nem acréscimo."); },
+  get ajuste_geral_sem_linha() { return t("inventory.oDescontoEOAcrescimoGeraisPrecisam", "O desconto e o acréscimo gerais precisam de ao menos um produto com custo."); },
+  get liquido_nao_positivo() { return t("inventory.oDescontoDeixaUmProdutoComValor", "O desconto deixa um produto com valor zero ou negativo: diminua o desconto."); },
+  get ajustes_ausentes_na_edicao() { return t("inventory.aEntradaTemDescontoAcrescimoOuDespesa", "A entrada tem desconto, acréscimo ou despesa que esta tela não carregou. Feche e abra de novo."); },
+  get quantidade_de_despesas() { return t("inventory.noMaximo20DespesasPorEntrada", "No máximo 20 despesas por entrada."); },
 });
 
 /**
@@ -684,51 +734,53 @@ export const mensagemErroEntrada = (erro, padrao) => {
   // D-PROD-273 (fatia 5): recusas da exclusão com recálculo (saldo negativo, contagem depois, inviável).
   const recalculo = mensagemRecusaRecalculo(erro);
   if (recalculo) return recalculo;
-  const { code, field, reason } = lerErroGestao(erro);
+  const { code, field, reason, details } = lerErroGestao(erro);
   switch (code) {
     case 'ENTRADA_ESTOQUE_NOT_FOUND':
-      return 'Entrada não encontrada nesta fazenda. A lista será atualizada.';
+      return t("inventory.entradaNaoEncontradaNestaFazendaALista", "Entrada não encontrada nesta fazenda. A lista será atualizada.");
     case 'ENTRADA_ESTOQUE_INVALIDA':
-      if (reason === 'nada_a_alterar') return 'Nada mudou na observação.';
-      return `${INVALIDA[String(reason)] ?? `A entrada foi recusada (${field ?? 'dados inválidos'}).`} ${NADA}`;
+      if (reason === 'nada_a_alterar') return t("inventory.nadaMudouNaObservacao", "Nada mudou na observação.");
+      return t("inventory.nadaFoiGravado2", "{{INVALIDA}} Nada foi gravado.", { INVALIDA: INVALIDA[String(reason)] ?? t("inventory.aEntradaFoiRecusada", "A entrada foi recusada ({{field}}).", { field: field ?? t("inventory.dadosInvalidos", "dados inválidos") }) });
     case 'ENTRADA_ESTOQUE_CUSTO_ZERO':
-      return `Valor zero só com "Sem custo" marcado. ${NADA}`;
+      return t("inventory.valorZeroSoComSemCustoMarcado", "Valor zero só com \"Sem custo\" marcado. Nada foi gravado.");
     case 'ENTRADA_ESTOQUE_MOTIVO_IMUTAVEL':
-      return 'O motivo da entrada nunca muda: exclua a entrada e lance outra. Nada foi alterado.';
+      return t("inventory.oMotivoDaEntradaNuncaMudaExclua", "O motivo da entrada nunca muda: exclua a entrada e lance outra. Nada foi alterado.");
     case 'ENTRADA_ESTOQUE_IMPLANTACAO_COM_HISTORICO':
-      if (reason === 'implantacao_ativa') return `Este produto já tem uma implantação ativa: corrija-a (exclua) em vez de lançar outra. ${NADA}`;
-      return `O saldo de implantação só vale para produto sem histórico de estoque, e este produto já teve movimento. Use outro motivo (Compra, Doação…). ${NADA}`;
+      if (reason === 'implantacao_ativa') return t("inventory.esteProdutoJaTemUmaImplantacaoAtiva", "Este produto já tem uma implantação ativa: corrija-a (exclua) em vez de lançar outra. Nada foi gravado.");
+      return t("inventory.oSaldoDeImplantacaoSoValePara", "O saldo de implantação só vale para produto sem histórico de estoque, e este produto já teve movimento. Use outro motivo (Compra, Doação…). Nada foi gravado.");
     case 'ENTRADA_ESTOQUE_DEPENDENCIAS_FISICAS':
-      return `${DEPENDENCIA[String(reason)] ?? 'O estoque desta entrada não se prova intocado.'} A entrada não pode ser excluída. Nada foi alterado.`;
+      return t("inventory.aEntradaNaoPodeSerExcluidaNada", "{{DEPENDENCIA}} A entrada não pode ser excluída. Nada foi alterado.", { DEPENDENCIA: DEPENDENCIA[String(reason)] ?? t("inventory.oEstoqueDestaEntradaNaoSeProva", "O estoque desta entrada não se prova intocado.") });
     case 'ENTRADA_ESTOQUE_STATUS_INVALIDO':
-      return 'Esta entrada já foi excluída. Nada foi alterado.';
+      return t("inventory.estaEntradaJaFoiExcluidaNadaFoi", "Esta entrada já foi excluída. Nada foi alterado.");
     case 'ENTRADA_ESTOQUE_VERSAO_CONFLITO':
-      return 'A entrada mudou desde que foi aberta. Feche e abra de novo. Nada foi alterado.';
+      return t("inventory.aEntradaMudouDesdeQueFoiAberta2", "A entrada mudou desde que foi aberta. Feche e abra de novo. Nada foi alterado.");
     case 'ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE':
       if (reason === 'documento_de_compra' || reason === 'documento_de_venda') {
-        return `Este documento já está em um lançamento ${reason === 'documento_de_venda' ? 'de venda' : 'de compra'} com produtos: a mercadoria entra por ele, não por entrada manual. ${NADA}`;
+        return (reason === 'documento_de_venda' ? t("inventory.esteDocumentoJaEstaEmUmLancamento", "Este documento já está em um lançamento de venda com produtos: a mercadoria entra por ele, não por entrada manual. Nada foi gravado.") : t("inventory.esteDocumentoJaEstaEmUmLancamento2", "Este documento já está em um lançamento de compra com produtos: a mercadoria entra por ele, não por entrada manual. Nada foi gravado."));
       }
-      return `Já existe uma entrada confirmada com este documento. ${NADA}`;
+      return t("inventory.jaExisteUmaEntradaConfirmadaComEste", "Já existe uma entrada confirmada com este documento. Nada foi gravado.");
+    case 'ENTRADA_ESTOQUE_VINCULADA': // D-PROD-724
+      return t("inventory.nadaFoiAlterado", "{{reason}} Nada foi alterado.", { reason: mensagemDoDocumentoLigado(reason, details, t("inventory.entradaMinusculo", "entrada")) });
     case 'ENTRADA_ESTOQUE_EDICAO_FISICA_NAO_SUPORTADA':
-      return 'Só a observação se edita. Para mudar o resto, exclua a entrada e lance outra.';
+      return t("inventory.soAObservacaoSeEditaParaMudar2", "Só a observação se edita. Para mudar o resto, exclua a entrada e lance outra.");
     case 'MOTIVO_ENTRADA_DUPLICADO':
-      return `Já existe um motivo com este nome. ${NADA}`;
+      return t("inventory.jaExisteUmMotivoComEsteNome", "Já existe um motivo com este nome. Nada foi gravado.");
     case 'MOTIVO_ENTRADA_PADRAO_FIXO':
-      return 'O motivo "Saldo de implantação" é fixo: não se renomeia nem se desativa.';
+      return t("inventory.oMotivoSaldoDeImplantacaoEFixo", "O motivo \"Saldo de implantação\" é fixo: não se renomeia nem se desativa.");
     case 'MOTIVO_ENTRADA_NOT_FOUND':
-      return 'Motivo não encontrado. A lista será atualizada.';
+      return t("inventory.motivoNaoEncontradoAListaSeraAtualizada", "Motivo não encontrado. A lista será atualizada.");
     case 'OPERACAO_VALORES_INVALIDOS':
-      if (reason === 'custo_negativo') return `O valor não pode ser negativo. ${NADA}`;
-      if (reason === 'valor_excede_limite_estoque') return `A quantidade ou o valor passa do limite do estoque. ${NADA}`;
-      return `Quantidade ou valor inválidos. ${NADA}`;
+      if (reason === 'custo_negativo') return t("inventory.oValorNaoPodeSerNegativoNada", "O valor não pode ser negativo. Nada foi gravado.");
+      if (reason === 'valor_excede_limite_estoque') return t("inventory.aQuantidadeOuOValorPassaDo2", "A quantidade ou o valor passa do limite do estoque. Nada foi gravado.");
+      return t("inventory.quantidadeOuValorInvalidosNadaFoiGravado", "Quantidade ou valor inválidos. Nada foi gravado.");
     case 'ESTOQUE_LOCAL_INVALIDO':
-      return `O depósito não existe mais ou está inativo. ${NADA}`;
+      return t("inventory.oDepositoNaoExisteMaisOuEsta", "O depósito não existe mais ou está inativo. Nada foi gravado.");
     case 'ESTOQUE_SALDO_INSUFICIENTE':
-      return `Não há saldo suficiente deste produto no depósito de origem. ${NADA}`;
+      return t("inventory.naoHaSaldoSuficienteDesteProdutoNo", "Não há saldo suficiente deste produto no depósito de origem. Nada foi gravado.");
     case 'EMPRESA_FUSO_NAO_CONFIGURADO':
-      return `O fuso horário da fazenda não está configurado (Empresa). ${NADA}`;
+      return t("inventory.oFusoHorarioDaFazendaNaoEsta", "O fuso horário da fazenda não está configurado (Empresa). Nada foi gravado.");
     case 'IDEMPOTENCY_CONFLICT':
-      return `Esta operação já foi enviada com outro conteúdo. Feche a janela e abra de novo. ${NADA}`;
+      return t("inventory.estaOperacaoJaFoiEnviadaComOutro", "Esta operação já foi enviada com outro conteúdo. Feche a janela e abra de novo. Nada foi gravado.");
     default:
       return getApiErrorMessage(erro, padrao);
   }
@@ -739,19 +791,19 @@ const linhaVigenteCitada = (details, vigentes) => {
   const ordem = Number.isInteger(details?.item_ordem) ? details.item_ordem : null;
   const linha = ordem == null ? null : (vigentes.find((i) => i?.ordem === ordem) ?? vigentes[ordem - 1] ?? null);
   if (!linha) return '';
-  const produto = linha.produto_nome ? String(linha.produto_nome) : 'o produto';
-  return linha.local_estoque_nome ? `${produto} no depósito ${linha.local_estoque_nome}` : produto;
+  const produto = linha.produto_nome ? String(linha.produto_nome) : t("inventory.oProduto", "o produto");
+  return linha.local_estoque_nome ? t("inventory.produtoNoDeposito", "{{produto}} no depósito {{deposito}}", { produto, deposito: linha.local_estoque_nome }) : produto;
 };
 
 /** Causas de "algo mexeu depois" na EDIÇÃO (`details.reason` de ENTRADA_ESTOQUE_DEPENDENCIAS_FISICAS). */
 const DEPENDENCIA_EDICAO = /** @type {Record<string, string>} */ ({
-  camada_consumida: 'já foi usado depois desta entrada (venda, abastecimento, atividade, transferência ou suplementação)',
-  consumo_estornado: 'já foi usado depois desta entrada, numa baixa que depois foi cancelada',
-  camada_citada_em_baixa: 'já aparece numa baixa feita depois desta entrada',
-  custo_reavaliado: 'teve o custo recalculado por uma baixa feita depois desta entrada',
-  prova_indeterminada: 'tem movimentos demais para provar que nada mexeu nele depois desta entrada',
-  camada_inexistente: 'não se prova intocado depois desta entrada',
-  estoque_ja_consumido: 'já foi usado depois desta entrada',
+  get camada_consumida() { return t("inventory.jaFoiUsadoDepoisDestaEntradaPorOutroLancamento", "já foi usado depois desta entrada (venda, abastecimento, atividade, transferência ou suplementação)"); },
+  get consumo_estornado() { return t("inventory.jaFoiUsadoDepoisDestaEntradaNumaBaixaCancelada", "já foi usado depois desta entrada, numa baixa que depois foi cancelada"); },
+  get camada_citada_em_baixa() { return t("inventory.jaApareceNumaBaixaDepoisDestaEntrada", "já aparece numa baixa feita depois desta entrada"); },
+  get custo_reavaliado() { return t("inventory.teveOCustoRecalculadoDepoisDestaEntrada", "teve o custo recalculado por uma baixa feita depois desta entrada"); },
+  get prova_indeterminada() { return t("inventory.temMovimentosDemaisDepoisDestaEntrada", "tem movimentos demais para provar que nada mexeu nele depois desta entrada"); },
+  get camada_inexistente() { return t("inventory.naoSeProvaIntocadoDepoisDestaEntrada", "não se prova intocado depois desta entrada"); },
+  get estoque_ja_consumido() { return t("inventory.jaFoiUsadoDepoisDestaEntrada", "já foi usado depois desta entrada"); },
 });
 
 /**
@@ -765,21 +817,235 @@ export const mensagemErroEdicaoEntrada = (erro, padrao, vigentes = []) => {
   switch (code) {
     case 'ENTRADA_ESTOQUE_DEPENDENCIAS_FISICAS': {
       const onde = linhaVigenteCitada(details, vigentes);
-      const causa = DEPENDENCIA_EDICAO[String(reason)] ?? 'não se prova intocado depois desta entrada';
-      return `Não dá para editar: o estoque ${onde ? `de ${onde}` : 'desta entrada'} ${causa}. Os lançamentos não foram refeitos. Nada foi alterado.`;
+      const causa = DEPENDENCIA_EDICAO[String(reason)] ?? t("inventory.naoSeProvaIntocadoDepoisDestaEntrada", "não se prova intocado depois desta entrada");
+      return (onde ? t("inventory.naoDaParaEditarOEstoqueDe", "Não dá para editar: o estoque de {{onde}} {{causa}}. Os lançamentos não foram refeitos. Nada foi alterado.", { onde, causa }) : t("inventory.naoDaParaEditarOEstoqueDesta", "Não dá para editar: o estoque desta entrada {{causa}}. Os lançamentos não foram refeitos. Nada foi alterado.", { causa }));
     }
     case 'ENTRADA_ESTOQUE_INVALIDA':
-      if (reason === 'nada_a_alterar') return 'Nada mudou na entrada: altere algum campo antes de salvar.';
+      if (reason === 'nada_a_alterar') return t("inventory.nadaMudouNaEntradaAltereAlgumCampo", "Nada mudou na entrada: altere algum campo antes de salvar.");
       return mensagemErroEntrada(erro, padrao);
     case 'ENTRADA_ESTOQUE_STATUS_INVALIDO':
-      return 'Esta entrada não pode mais ser editada (já foi excluída). Nada foi alterado.';
+      return t("inventory.estaEntradaNaoPodeMaisSerEditada", "Esta entrada não pode mais ser editada (já foi excluída). Nada foi alterado.");
     case 'ENTRADA_ESTOQUE_VERSAO_CONFLITO':
-      return 'A entrada mudou desde que foi aberta (outra edição ou exclusão). Feche e abra de novo. Nada foi alterado.';
+      return t("inventory.aEntradaMudouDesdeQueFoiAberta", "A entrada mudou desde que foi aberta (outra edição ou exclusão). Feche e abra de novo. Nada foi alterado.");
     case 'ESTOQUE_SALDO_INSUFICIENTE':
-      return 'Não há saldo suficiente para refazer os lançamentos desta entrada. Nada foi alterado.';
+      return t("inventory.naoHaSaldoSuficienteParaRefazerOs", "Não há saldo suficiente para refazer os lançamentos desta entrada. Nada foi alterado.");
     case 'IDEMPOTENCY_CONFLICT':
-      return 'Esta edição já foi enviada com outro conteúdo. Feche a janela e abra de novo. Nada foi alterado.';
+      return t("inventory.estaEdicaoJaFoiEnviadaComOutro", "Esta edição já foi enviada com outro conteúdo. Feche a janela e abra de novo. Nada foi alterado.");
     default:
       return mensagemErroEntrada(erro, padrao);
   }
+};
+
+// ─── desconto e acréscimo (D-PROD-672) ─────────────────────────────────────
+
+export const TIPO_AJUSTE_VALOR = 'VALOR';
+export const TIPO_AJUSTE_PERCENTUAL = 'PERCENTUAL';
+/** Valor com até 4 casas (o Estoque guarda 4); percentual de 0 a 100 com até 6. */
+export const LIMITES_AJUSTE_VALOR = Object.freeze({ inteiros: 14, casas: 4 });
+export const LIMITES_AJUSTE_PERCENTUAL = Object.freeze({ inteiros: 3, casas: 6 });
+
+/**
+ * O que a pessoa digitou num ajuste → o formato do corpo (`{ tipo: 'VALOR', valor }` | `{ tipo: 'PERCENTUAL',
+ * percentual }`), `null` (vazio ou zero = nenhum) ou `{ erro }` com a mensagem.
+ * @param {string} tipo VALOR | PERCENTUAL @param {string} texto
+ */
+export const lerAjuste = (tipo, texto) => {
+  const { ajuste, erro } = lerAjusteDigitado({ tipo, texto }, LOCALE_ENTRADA, LIMITES_AJUSTE_VALOR);
+  return erro ? { erro } : ajuste;
+};
+
+/**
+ * D-PROD-721 — o que o campo mostra de um ajuste (da linha ou do cabeçalho): o que está sendo digitado ou, sem nada
+ * digitado ainda, o gravado. @param {any} dono a linha ou o formulário @param {string} campo
+ */
+export const ajusteDoCampo = (dono, campo) =>
+  dono?.[`${campo}_digitado`] ?? (dono?.[campo] ? ajusteParaCampo(dono[campo], LOCALE_ENTRADA, { casasMin: 2, casas: LIMITES_AJUSTE_VALOR.casas }) : ajusteEmBranco());
+
+/**
+ * D-PROD-721 — digitou um ajuste: guarda o texto (`<campo>_digitado`) e, já lido, o formato do corpo (`<campo>`; nulo
+ * se vazio ou inválido, e aí a conferência aponta o campo). @param {any} dono @param {string} campo @param {{ tipo: string, texto: string }} digitado
+ */
+export const comAjuste = (dono, campo, digitado) => ({
+  ...dono, [`${campo}_digitado`]: digitado, [campo]: lerAjusteDigitado(digitado, LOCALE_ENTRADA, LIMITES_AJUSTE_VALOR).ajuste,
+});
+
+/** Divisão HALF_UP em BigInt (não negativos). @param {bigint} n @param {bigint} d */
+const divHalfUp = (n, d) => {
+  const q = n / d;
+  return (n % d) * 2n >= d ? q + 1n : q;
+};
+
+/**
+ * Valor de um ajuste (formato do corpo) sobre uma base, em unidades de 0,0001: o valor como veio; o percentual
+ * HALF_UP sobre a base (o mesmo `valorDoAjuste` do servidor). @param {any} ajuste @param {bigint} base
+ */
+const unidadesDoAjuste = (ajuste, base) => {
+  if (!ajuste) return 0n;
+  if (ajuste.tipo === TIPO_AJUSTE_PERCENTUAL) return divHalfUp(base * paraUnidades(ajuste.percentual, 6), 100000000n);
+  return paraUnidades(ajuste.valor, 4);
+};
+
+/** Maiores restos em BigInt: Σ = alvo; empate → menor índice. @param {bigint} alvo @param {bigint[]} pesos */
+const maioresRestos = (alvo, pesos) => {
+  const base = pesos.reduce((t, p) => t + p, 0n);
+  if (alvo === 0n || base <= 0n) return pesos.map(() => 0n);
+  const partes = pesos.map((p) => (alvo * p) / base);
+  const restos = pesos.map((p) => (alvo * p) % base);
+  let faltam = alvo - partes.reduce((t, p) => t + p, 0n);
+  const ordem = pesos.map((_, i) => i).sort((a, b) => (restos[b] > restos[a] ? 1 : restos[b] < restos[a] ? -1 : a - b));
+  for (let k = 0; faltam > 0n; k += 1, faltam -= 1n) partes[ordem[k % ordem.length]] += 1n;
+  return partes;
+};
+
+/**
+ * D-PROD-672 — a PRÉVIA dos ajustes da entrada, a mesma conta do servidor (`calcularAjustes`), em 0,0001 e sem
+ * `Number`: bruto (`valor_total`) → desconto/acréscimo da linha (valor, ou percentual sobre o bruto) → subtotal → geral
+ * (valor, ou percentual sobre a soma dos subtotais das linhas com custo), rateado pelo subtotal pelos maiores restos →
+ * líquido. A linha "sem custo" não aceita ajuste nem entra no rateio. `erros` lista o que o servidor recusaria
+ * (`ajuste_em_custo_zero`, `ajuste_geral_sem_linha`, `liquido_nao_positivo`, com `indice`).
+ * @param {Array<{ valor_total: string, custo_zero?: boolean, desconto?: any, acrescimo?: any }>} linhas
+ * @param {{ desconto_geral?: any, acrescimo_geral?: any }} [geral]
+ */
+export const calcularAjustesEntrada = (linhas, geral = {}) => {
+  const lista = Array.isArray(linhas) ? linhas : [];
+  /** @type {Array<{ reason: string, indice?: number }>} */
+  const erros = [];
+  const calc = lista.map((l, indice) => {
+    const bruto = paraUnidades(l.valor_total || '0', 4);
+    if (l.custo_zero && (l.desconto || l.acrescimo)) erros.push({ reason: 'ajuste_em_custo_zero', indice });
+    const desconto = l.custo_zero ? 0n : unidadesDoAjuste(l.desconto, bruto);
+    const acrescimo = l.custo_zero ? 0n : unidadesDoAjuste(l.acrescimo, bruto);
+    return { bruto, desconto, acrescimo, subtotal: bruto - desconto + acrescimo };
+  });
+  const elegiveis = lista.map((l, i) => (l.custo_zero ? -1 : i)).filter((i) => i >= 0);
+  const baseGeral = elegiveis.reduce((t, i) => t + calc[i].subtotal, 0n);
+  const rateio = (/** @type {any} */ ajuste) => {
+    const partes = lista.map(() => 0n);
+    if (!ajuste) return { valor: null, partes };
+    if (!elegiveis.length || baseGeral <= 0n) {
+      erros.push({ reason: 'ajuste_geral_sem_linha' });
+      return { valor: null, partes };
+    }
+    const valor = unidadesDoAjuste(ajuste, baseGeral);
+    const daLinha = maioresRestos(valor, elegiveis.map((i) => calc[i].subtotal));
+    elegiveis.forEach((i, j) => { partes[i] = daLinha[j]; });
+    return { valor, partes };
+  };
+  const dg = rateio(geral?.desconto_geral);
+  const ag = rateio(geral?.acrescimo_geral);
+  const txt = (/** @type {bigint} */ u) => deUnidades(u, 4);
+  const porLinha = calc.map((c, indice) => {
+    const valorDesconto = c.desconto + dg.partes[indice];
+    const valorAcrescimo = c.acrescimo + ag.partes[indice];
+    const liquido = c.subtotal - dg.partes[indice] + ag.partes[indice];
+    const ajustada = valorDesconto > 0n || valorAcrescimo > 0n;
+    if (ajustada && liquido <= 0n) erros.push({ reason: 'liquido_nao_positivo', indice });
+    return {
+      bruto: txt(c.bruto), desconto_item: txt(c.desconto), acrescimo_item: txt(c.acrescimo), subtotal: txt(c.subtotal),
+      desconto_geral: txt(dg.partes[indice]), acrescimo_geral: txt(ag.partes[indice]), valor_desconto: txt(valorDesconto), valor_acrescimo: txt(valorAcrescimo),
+      liquido: txt(liquido), ajustada,
+    };
+  });
+  const soma = (/** @type {(c: any, i: number) => bigint} */ f) => txt(calc.reduce((t, c, i) => t + f(c, i), 0n));
+  return {
+    linhas: porLinha,
+    valor_desconto_geral: dg.valor === null ? null : txt(dg.valor),
+    valor_acrescimo_geral: ag.valor === null ? null : txt(ag.valor),
+    resumo: {
+      subtotal_bruto: soma((c) => c.bruto), descontos_itens: soma((c) => c.desconto), acrescimos_itens: soma((c) => c.acrescimo), subtotal: soma((c) => c.subtotal),
+      desconto_geral: txt(dg.valor ?? 0n), acrescimo_geral: txt(ag.valor ?? 0n),
+      valor_liquido_produtos: soma((c, i) => c.subtotal - dg.partes[i] + ag.partes[i]),
+    },
+    erros,
+  };
+};
+
+/**
+ * D-PROD-672 — a PRÉVIA do custo de cada linha com ajustes e despesas, como o servidor grava: despesas rateadas
+ * (`ratearDespesasPrevia`, no VALOR pelo líquido), custo total = líquido + despesas e custo por unidade de estoque =
+ * custo total ÷ `quantidade_estoque` (8 casas, HALF_UP). Linha sem ajuste nem despesa: `custo_kg` nulo (vale o custo
+ * digitado, convertido para a unidade de estoque, como sempre). Mais o resumo (`resumo_valores` do detalhe).
+ * @param {{ linhas: Array<{ valor_total: string, quantidade_estoque: string, custo_zero?: boolean, desconto?: any, acrescimo?: any }>,
+ *   desconto_geral?: any, acrescimo_geral?: any, despesas?: Array<{ valor: string, criterio?: string }> }} entrada
+ */
+export const previaCustosEntrada = (entrada) => {
+  const linhas = Array.isArray(entrada?.linhas) ? entrada.linhas : [];
+  const ajustes = calcularAjustesEntrada(linhas, entrada);
+  const despesas = Array.isArray(entrada?.despesas) ? entrada.despesas : [];
+  const partes = ratearDespesasPrevia(linhas.map((l, i) => ({
+    valor_total: l.valor_total || '0', quantidade_estoque: l.quantidade_estoque || '0', ...(ajustes.linhas[i].ajustada ? { valor_liquido: ajustes.linhas[i].liquido } : {}),
+  })), despesas);
+  const itens = linhas.map((l, i) => {
+    const a = ajustes.linhas[i];
+    const parte = partes[i] ?? '0.0000';
+    const comDespesa = paraUnidades(parte, 4) > 0n;
+    const custoTotal = deUnidades(paraUnidades(a.liquido, 4) + paraUnidades(parte, 4), 4);
+    const qtd = l.quantidade_estoque || '0';
+    const custoKg = (a.ajustada || comDespesa) && paraUnidades(qtd, 4) > 0n ? dividirArredondar(custoTotal, qtd, 8) : null;
+    return { ...a, custo_despesas: comDespesa ? parte : null, custo_total: custoTotal, custo_kg: custoKg };
+  });
+  const despesasTotal = deUnidades(partes.reduce((t, p) => t + paraUnidades(p, 4), 0n), 4);
+  return {
+    itens,
+    valor_desconto_geral: ajustes.valor_desconto_geral,
+    valor_acrescimo_geral: ajustes.valor_acrescimo_geral,
+    resumo: {
+      ...ajustes.resumo, despesas: despesasTotal,
+      custo_total_aquisicao: deUnidades(paraUnidades(ajustes.resumo.valor_liquido_produtos, 4) + paraUnidades(despesasTotal, 4), 4),
+    },
+    erros: ajustes.erros,
+  };
+};
+
+// ─── a prévia do formulário (D-PROD-721) ───────────────────────────────────
+
+/**
+ * D-PROD-721 — a prévia dos custos do que está na tela (`previaCustosEntrada`), ou `null` enquanto algum produto não
+ * tem quantidade e valor. As despesas ainda incompletas ficam de fora. @param {any} form
+ */
+export const previaDoFormulario = (form) => {
+  const itens = Array.isArray(form?.itens) ? form.itens : [];
+  if (!itens.length) return null;
+  const linhas = [];
+  for (const l of itens) {
+    const total = totalGravadoDaLinha(l);
+    const q = lerDecimal(l.quantidade ?? '');
+    if (total == null || !q.ok) return null;
+    linhas.push({
+      valor_total: total, quantidade_estoque: emUnidadeDeEstoque(l.produto, l.unidade, q.valor) ?? q.valor, custo_zero: Boolean(l.custo_zero),
+      desconto: l.custo_zero ? null : l.desconto, acrescimo: l.custo_zero ? null : l.acrescimo,
+    });
+  }
+  const vale = !ehImplantacao(form);
+  const despesas = (vale && Array.isArray(form.despesas) ? form.despesas : []).filter((/** @type {any} */ d) => !Object.keys(validarDespesas([d])).some((k) => k.endsWith('.valor')));
+  return previaCustosEntrada({
+    linhas, desconto_geral: vale ? form.desconto_geral : null, acrescimo_geral: vale ? form.acrescimo_geral : null, despesas: corpoDasDespesas(despesas),
+  });
+};
+
+/** O que os descontos e acréscimos do formulário têm de errado, por campo. @param {any} form */
+const errosDosAjustes = (form) => {
+  /** @type {Record<string, string>} */
+  const erros = {};
+  if (ehImplantacao(form)) return erros;
+  const conferir = (/** @type {any} */ dono, /** @type {string} */ campo, /** @type {string} */ chave) => {
+    const { erro } = lerAjusteDigitado(dono?.[`${campo}_digitado`], LOCALE_ENTRADA, LIMITES_AJUSTE_VALOR);
+    if (erro) erros[chave] = erro;
+  };
+  for (const campo of ['desconto_geral', 'acrescimo_geral']) conferir(form, campo, campo);
+  (Array.isArray(form.itens) ? form.itens : []).forEach((/** @type {any} */ l, /** @type {number} */ i) => {
+    if (l.custo_zero) return;
+    for (const campo of ['desconto', 'acrescimo']) conferir(l, campo, `itens.${i}.${campo}`);
+  });
+  if (Object.keys(erros).length) return erros;
+  for (const e of previaDoFormulario(form)?.erros ?? []) {
+    if (e.reason === 'liquido_nao_positivo') {
+      // Quem zerou a linha: o desconto dela ou, sem ele, o desconto geral.
+      const daLinha = Boolean(form.itens[/** @type {number} */ (e.indice)]?.desconto);
+      erros[daLinha ? `itens.${e.indice}.desconto` : 'desconto_geral'] = t("inventory.oDescontoDeixaOProdutoComValor", "O desconto deixa o produto com valor zero ou negativo.");
+    } else if (e.reason === 'ajuste_geral_sem_linha') {
+      erros[form.desconto_geral ? 'desconto_geral' : 'acrescimo_geral'] = t("inventory.soComAoMenosUmProdutoCom", "Só com ao menos um produto com custo.");
+    }
+  }
+  return erros;
 };

@@ -4,6 +4,7 @@ import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_MARCA_ID = "formulario-marca-base1";
 
@@ -34,7 +35,7 @@ export default function FormularioMarca({
     e.preventDefault();
     if (!form.nome?.trim()) {
       setInvalidFields(["nome"]);
-      notifyWarning("Atenção", "Preencha o campo obrigatório: Nome.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorioNome", "Preencha o campo obrigatório: Nome."));
       return;
     }
     onSubmit({
@@ -54,13 +55,13 @@ export default function FormularioMarca({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={6}
         hasValue={Boolean(form.nome?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
@@ -72,7 +73,7 @@ export default function FormularioMarca({
         />
       </B1Field>
       <B1Field
-        label="Descrição"
+        label={t("inventory.descricao", "Descrição")}
         span={6}
         hasValue={Boolean(form.descricao?.trim())}
         locked={readOnly}
@@ -88,18 +89,18 @@ export default function FormularioMarca({
         />
       </B1Field>
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={6}
         checked={form.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={readOnly}
-        ariaLabel="Marca ativa"
+        ariaLabel={t("inventory.marcaAtiva", "Marca ativa")}
       />
       {!toolbarActions ? (
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -108,7 +109,7 @@ export default function FormularioMarca({
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isExistingRecord ? "Editar Marca" : "Nova Marca"}>
+    <CadastroFormShell embedded={embedded} title={isExistingRecord ? t("inventory.editarMarca", "Editar Marca") : t("inventory.novaMarca", "Nova Marca")}>
       <div className={embedded ? "mg-b1-record-form" : undefined}>{formBody}</div>
     </CadastroFormShell>
   );

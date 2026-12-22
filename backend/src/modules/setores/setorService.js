@@ -50,6 +50,7 @@ import { propagarNomeDoSetor } from '../areas/areaPastagemRepository.js';
 import { propagarSetorNome } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { ORIGENS } from '../referencias/propagationRules.js';
 import { OPCOES_TRANSACAO, propagarDependentes, registrarPropagacao } from '../referencias/syncEntityReferencesService.js';
+import { exigirEmpresaDoCadastro } from '../gestao/gestaoComum.js';
 
 /** Nome da sequência. Literal, para não depender de nome de model do Prisma. */
 export const ENTIDADE_SEQUENCIA = 'Setor';
@@ -59,18 +60,11 @@ export const ENTIDADE_SEQUENCIA = 'Setor';
  *
  * `tenant`, e não `empresa`, apesar de o setor pertencer a uma empresa.
  *
- * O contrato oferece os dois escopos e manda a **capacidade** escolher. Numerar
- * por empresa exigiria que `escopo_id` fosse um id de Empresa — e `Empresa`
- * ainda é entidade da Base44 (nativa só na P6). O backend não tem como provar
- * que o `empresa_id` recebido existe, pertence a este tenant, ou não foi
- * inventado: ancorar uma sequência num identificador que ele não consegue
- * validar produziria uma sequência por string arbitrária, criada sob demanda
- * por quem chamasse a API.
- *
- * Escopo `tenant` numera um pouco mais largo — dois setores de empresas
- * diferentes não compartilham número — e é verificável hoje. Estreitar depois é
- * uma decisão da P6, com `Empresa` nativa; alargar depois seria migração de
- * dado.
+ * O contrato oferece os dois escopos e manda a **capacidade** escolher. Quando
+ * isto foi escolhido, o servidor não tinha como provar que o `empresa_id`
+ * recebido era deste tenant. Hoje tem (D-PROD-702: `exigirEmpresaDoTenant` na
+ * criação e na edição), mas a numeração continua por tenant: os números já
+ * dados são únicos nele e estreitar agora repetiria número entre fazendas.
  */
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
 
@@ -228,6 +222,8 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
   const prisma = getPrismaClient();
 
   const criado = await prisma.$transaction(async (tx) => {
+    const campos = camposDe(entrada);
+    await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
     const numero = await reservarNumero(tx, {
       clienteId: auth.clienteId,
       entidade: ENTIDADE_SEQUENCIA,
@@ -236,7 +232,7 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
 
     const registro = await inserirSetor(tx, {
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
-      ...camposDe(entrada),
+      ...campos,
       cliente_id: auth.clienteId,
       numero_setor: String(numero),
     });

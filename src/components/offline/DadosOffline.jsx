@@ -17,6 +17,8 @@ import FilaDeEnvio from '@/components/offline/FilaDeEnvio';
 import { useFilaDeEnvio } from '@/hooks/useFilaDeEnvio';
 import { sincronizandoAgora, useProgressoDaSincronia } from '@/components/offline/SincroniaNoTopo';
 import '@/styles/mk-sincronia.css';
+import { dataHoraNaTela } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
 /** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
 
@@ -33,7 +35,7 @@ export const abrirDadosOffline = () => {
 
 const formatarQuando = (ms) =>
   ms
-    ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    ? dataHoraNaTela(new Date(ms), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : null;
 
 /**
@@ -44,11 +46,11 @@ const formatarQuando = (ms) =>
 export const haQuantoTempo = (ms, agora = Date.now()) => {
   if (!ms) return null;
   const minutos = Math.floor(Math.max(0, agora - ms) / 60000);
-  if (minutos < 1) return 'agora mesmo';
-  if (minutos < 60) return `há ${minutos} min`;
+  if (minutos < 1) return t("sync.agoraMesmo", "agora mesmo");
+  if (minutos < 60) return t("sync.haMin", "há {{minutos}} min", { minutos });
   const horas = Math.floor(minutos / 60);
-  if (horas < 24) return `há ${horas} h`;
-  return `em ${formatarQuando(ms)}`;
+  if (horas < 24) return t("sync.haH", "há {{horas}} h", { horas });
+  return t("sync.em", "em {{quando}}", { quando: formatarQuando(ms) });
 };
 
 /**
@@ -228,7 +230,7 @@ function JanelaDaSincronizacao({ aberto, aoFechar, children }) {
   const celular = useCelular();
   if (celular) {
     return (
-      <MobileSheet open={aberto} onClose={aoFechar} label="Sincronização" title="Sincronização" concluir>
+      <MobileSheet open={aberto} onClose={aoFechar} label={t("common.sincronizacao", "Sincronização")} title={t("common.sincronizacao", "Sincronização")} concluir>
         {children}
       </MobileSheet>
     );
@@ -236,8 +238,8 @@ function JanelaDaSincronizacao({ aberto, aoFechar, children }) {
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent className="max-w-sm">
-        <DialogPrimitive.Title className="text-lg font-semibold leading-none tracking-tight">Sincronização</DialogPrimitive.Title>
-        <DialogPrimitive.Description className="sr-only">O que espera envio e a situação dos dados no celular.</DialogPrimitive.Description>
+        <DialogPrimitive.Title className="text-lg font-semibold leading-none tracking-tight">{t("common.sincronizacao", "Sincronização")}</DialogPrimitive.Title>
+        <DialogPrimitive.Description className="sr-only">{t("sync.oQueEsperaEnvioEASituacao", "O que espera envio e a situação dos dados no celular.")}</DialogPrimitive.Description>
         {children}
       </DialogContent>
     </Dialog>
@@ -275,32 +277,32 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
     estado = {
       fase: 'sincronizando',
       centro: `${percentual}%`,
-      titulo: 'Sincronizando',
-      frase: 'Enviando o que você fez e atualizando os dados. Pode continuar usando o app.',
+      titulo: t("common.sincronizando", "Sincronizando"),
+      frase: t("sync.enviandoOQueVoceFezEAtualizando", "Enviando o que você fez e atualizando os dados. Pode continuar usando o app."),
       arco: percentual,
     };
   } else if (semInternet) {
     estado = {
       fase: 'sem-internet',
       centro: <WifiOff size={22} aria-hidden />,
-      titulo: 'Sem internet',
-      frase: 'O que você fizer fica guardado no celular e sobe sozinho quando o sinal voltar.',
+      titulo: t("common.semInternet", "Sem internet"),
+      frase: t("sync.oQueVoceFizerFicaGuardadoNo", "O que você fizer fica guardado no celular e sobe sozinho quando o sinal voltar."),
       arco: 0,
     };
   } else if (!ultima) {
     estado = {
       fase: 'sem-dados',
       centro: <CloudDownload size={22} aria-hidden />,
-      titulo: 'Dados ainda não baixados',
-      frase: 'Baixe os dados para usar sem internet.',
+      titulo: t("sync.dadosAindaNaoBaixados", "Dados ainda não baixados"),
+      frase: t("sync.baixeOsDadosParaUsarSemInternet", "Baixe os dados para usar sem internet."),
       arco: 0,
     };
   } else if ((resultado && !resultado.ok) || naoVieram > 0) {
     estado = {
       fase: 'incompleto',
       centro: <AlertTriangle size={22} aria-hidden />,
-      titulo: 'Parte dos dados não veio',
-      frase: `Sincronizado ${ultimaVez}, mas ${naoVieram || resultado?.falhas || 1} item(ns) não vieram.`,
+      titulo: t("sync.parteDosDadosNaoVeio", "Parte dos dados não veio"),
+      frase: t("sync.sincronizadoMasItemNsNaoVieram", "Sincronizado {{ultimaVez}}, mas {{naoVieram}} item(ns) não vieram.", { ultimaVez, naoVieram: naoVieram || resultado?.falhas || 1 }),
       arco: 100,
     };
   } else {
@@ -308,19 +310,19 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
     estado = {
       fase: 'pronto',
       centro: falta > 0 ? <CloudUpload size={22} aria-hidden /> : <Check size={24} aria-hidden />,
-      titulo: falta > 0 ? 'Falta enviar' : 'Tudo em dia',
-      frase: `Sincronizado ${ultimaVez}.`,
+      titulo: falta > 0 ? t("sync.faltaEnviar", "Falta enviar") : t("sync.tudoEmDia", "Tudo em dia"),
+      frase: t("sync.sincronizado", "Sincronizado {{ultimaVez}}.", { ultimaVez }),
       arco: falta > 0 ? 0 : 100,
     };
   }
   const podeSincronizar = !sincronizando && !semInternet;
   const rotuloDoBotao = sincronizando
-    ? 'Sincronizando…'
+    ? t("sync.sincronizando", "Sincronizando…")
     : estado.fase === 'sem-dados'
-      ? 'Baixar dados'
+      ? t("sync.baixarDados", "Baixar dados")
       : estado.fase === 'incompleto'
-        ? 'Tentar de novo'
-        : 'Sincronizar agora';
+        ? t("sync.tentarDeNovo", "Tentar de novo")
+        : t("sync.sincronizarAgora", "Sincronizar agora");
 
   return (
     <div className="mk-sinc">
@@ -357,15 +359,15 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
         </div>
         <div className="mk-sinc__totais">
           <span className="mk-sinc__total">
-            <span className="mk-sinc__total-rotulo">Para enviar</span>
+            <span className="mk-sinc__total-rotulo">{t("sync.paraEnviar", "Para enviar")}</span>
             <span className="mk-sinc__total-valor">{fila.aguardando}</span>
           </span>
           <span className="mk-sinc__total">
-            <span className="mk-sinc__total-rotulo">Última</span>
+            <span className="mk-sinc__total-rotulo">{t("sync.ultima", "Última")}</span>
             <span className="mk-sinc__total-valor" data-testid="sincronizacao-ultima">{ultimaVez ?? '—'}</span>
           </span>
           <span className="mk-sinc__total">
-            <span className="mk-sinc__total-rotulo">Atenção</span>
+            <span className="mk-sinc__total-rotulo">{t("common.atencao", "Atenção")}</span>
             <span className="mk-sinc__total-valor" data-aviso={fila.atencao > 0 ? '' : undefined}>{fila.atencao}</span>
           </span>
         </div>
@@ -383,7 +385,7 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
 
       {resultado && !sincronizando ? (
         <p className="mk-sinc__aviso" role="status" data-ok={resultado.ok ? '' : undefined} data-falhou={resultado.ok ? undefined : ''}>
-          {resultado.ok ? 'Pronto! Sincronizado.' : `Sincronizado, mas ${resultado.falhas} parte(s) não vieram. Tente de novo depois.`}
+          {resultado.ok ? t("sync.prontoSincronizado", "Pronto! Sincronizado.") : t("sync.sincronizadoMasParteSNaoVieramTente", "Sincronizado, mas {{falhas}} parte(s) não vieram. Tente de novo depois.", { falhas: resultado.falhas })}
         </p>
       ) : null}
 

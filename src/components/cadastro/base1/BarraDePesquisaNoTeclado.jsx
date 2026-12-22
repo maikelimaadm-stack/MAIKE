@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { focarSemRolar, prenderTelaNoTeclado } from "@/lib/nativo/telaParadaNoTeclado";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Search = ICONE_DA_ACAO.buscar.web;
@@ -43,7 +44,7 @@ export default function BarraDePesquisaNoTeclado({
   aoMudar,
   aoAplicar,
   valorAoAbrir = "",
-  dica = "Pesquisar…",
+  dica = t("common.pesquisar4", "Pesquisar…"),
 }) {
   const campo = useRef(/** @type {HTMLInputElement | null} */ (null));
   const espera = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
@@ -133,7 +134,7 @@ export default function BarraDePesquisaNoTeclado({
           type="search"
           className="mk-pesquisa-teclado__campo"
           data-testid="mk-pesquisa-teclado-campo"
-          aria-label="Pesquisar"
+          aria-label={t("common.pesquisar2", "Pesquisar")}
           placeholder={dica}
           value={valor}
           autoComplete="off"
@@ -162,7 +163,7 @@ export default function BarraDePesquisaNoTeclado({
           <button
             type="button"
             className="mk-pesquisa-teclado__limpar"
-            aria-label="Limpar pesquisa"
+            data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")}
             // não tira o foco do campo: o teclado fica aberto
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {

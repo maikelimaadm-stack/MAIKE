@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * D-PROD-429 — os manejos do rebanho feitos SEM internet, aplicados por cima da lista de grupos (pasto × categoria)
  * que o servidor mandou, para o mapa, o resumo e os formulários já contarem com eles.
@@ -15,7 +16,7 @@
  *  - a procedência (`origens`) sai na proporção do que o grupo tinha (maiores restos levam o arredondamento).
  */
 
-/** Categoria dos bezerros do nascimento, por sexo (a mesma do servidor). */
+/** Categoria dos bezerros do nascimento, por sexo (a mesma do servidor: é dado, não se traduz). */
 export const CATEGORIA_DO_NASCIDO = Object.freeze({ Macho: 'Bezerro 0 a 12 meses', 'Fêmea': 'Bezerra 0 a 12 meses' });
 
 /** Os quatro comandos do rebanho que podem esperar envio. */
@@ -303,7 +304,7 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
         ]);
         if (para.peso_medio_kg !== pesoAntes || !(Number(para.quantidade_cabecas) > 0)) pesoMudou.add(para);
         para.origens = somarOrigens(para.origens, [
-          { origem_id: `nascimento:${operationId}`, cabecas: q, numero_entrada: null, tipo: 'NASCIMENTO', data_entrada: data, rotulo: 'Nascimento (aguardando envio)' },
+          { origem_id: `nascimento:${operationId}`, cabecas: q, numero_entrada: null, tipo: 'NASCIMENTO', data_entrada: data, rotulo: t("livestock.nascimentoAguardandoEnvio", "Nascimento (aguardando envio)") },
         ]);
         para.quantidade_cabecas = (Number(para.quantidade_cabecas) || 0) + q;
         mexidos.add(para);

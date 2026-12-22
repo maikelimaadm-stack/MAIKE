@@ -5,7 +5,7 @@ import { BarrasParticipacao, ChipSituacao } from "@/components/mapa/detalhes-lot
 import { VAZIO, fmtInt, fmtNum, fmtPct, ordenarLotes } from "@/components/mapa/detalhes-lote/catalogo";
 import { somarPorCategoria } from "@/domain/rebanho/somaPorCategoria";
 import {
-  SEM_IDENTIFICADOR_ROTULO,
+  rotuloSemIdentificador,
   agruparPosicoesDoRebanho,
   identificadorDaPosicao,
   loteDaPosicao,
@@ -13,6 +13,7 @@ import {
 } from "@/domain/rebanho/loteOperacional";
 import "@/styles/mk-dp-lotes.css";
 import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
+import { t } from "@/lib/i18n";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').ModeloDetalhes} ModeloDetalhes */
 
@@ -58,7 +59,7 @@ export function VistaResumo() {
     const l = g.principal;
     const loteInfo = loteDaPosicao(l);
     const identInfo = identificadorDaPosicao(l);
-    const rotuloIdent = identInfo.semIdentificador ? SEM_IDENTIFICADOR_ROTULO : identInfo.rotulo;
+    const rotuloIdent = identInfo.semIdentificador ? rotuloSemIdentificador() : identInfo.rotulo;
 
     if (g.posicoes.length > 1) {
       const nome = [l.categoria, identInfo.semIdentificador ? null : identInfo.rotulo].filter(Boolean).join(" · ") || l.nome;
@@ -77,8 +78,8 @@ export function VistaResumo() {
           imagem={<IconeCategoria figura={l.subicone} tamanho={30} />}
           cor={l.ident.identificadorCor}
           titulo={nome}
-          title={`${loteInfo.nome} · ${nome}: ${fmtInt(g.cab)} cab somadas de ${g.posicoes.length} entradas · ${peso}`}
-          meta={[`${fmtInt(g.cab)} cab`, contextoExtra, `${g.posicoes.length} entradas`, peso].filter(Boolean).join(" · ")}
+          title={t("livestock.cabSomadasDeEntradas", "{{nome}} · {{nome2}}: {{cab}} cab somadas de {{nPosicoes}} entradas · {{peso}}", { nome: loteInfo.nome, nome2: nome, cab: fmtInt(g.cab), nPosicoes: g.posicoes.length, peso })}
+          meta={[t("livestock.cabecasCurto", "{{n}} cab", { n: fmtInt(g.cab) }), contextoExtra, t("livestock.nEntradas", "{{n}} entradas", { n: g.posicoes.length }), peso].filter(Boolean).join(" · ")}
           sub={
             <BarrasParticipacao
               curto
@@ -111,7 +112,7 @@ export function VistaResumo() {
       visualizacao === "por_lote" && temAlgumLoteNomeado
         ? rotuloIdent
         : visualizacao === "por_categoria"
-          ? (identInfo.semIdentificador ? SEM_IDENTIFICADOR_ROTULO : null)
+          ? (identInfo.semIdentificador ? rotuloSemIdentificador() : null)
           : null;
     const metaTexto = [metaBase, complemento, l.textos.pesoKg].filter(Boolean).join(" · ");
 
@@ -143,9 +144,9 @@ export function VistaResumo() {
         className="mk-dp-resumo-indicadores"
         distribuicao="var(--mk-dp-resumo-colunas)"
         itens={[
-          { chave: "cab", rotulo: "Cabeças", valor: m.resumo.cab },
-          { chave: "peso", rotulo: "Peso médio (kg)", valor: m.resumo.pesoMedio },
-          { chave: "projetado", rotulo: <span title="Peso médio projetado (kg)">Projetado (kg)</span>, valor: m.resumo.pesoMedioProjetado },
+          { chave: "cab", rotulo: t("livestock.cabecas", "Cabeças"), valor: m.resumo.cab },
+          { chave: "peso", rotulo: t("livestock.pesoMedioKg", "Peso médio (kg)"), valor: m.resumo.pesoMedio },
+          { chave: "projetado", rotulo: <span title={t("livestock.pesoMedioProjetadoKg", "Peso médio projetado (kg)")}>{t("livestock.projetadoKg", "Projetado (kg)")}</span>, valor: m.resumo.pesoMedioProjetado },
           { chave: "uaha", rotulo: "UA/ha", valor: m.resumo.uaHa },
           { chave: "kgpvha", rotulo: "kg PV/ha", valor: m.resumo.kgPvHa },
         ]}
@@ -158,9 +159,9 @@ export function VistaResumo() {
           {secoes.map((sec) => (
             <ListaItens
               key={sec.chave}
-              titulo={`${sec.titulo} · ${fmtInt(sec.cab)} cab`}
+              titulo={`${sec.titulo} · ${t("livestock.cabecasCurto", "{{n}} cab", { n: fmtInt(sec.cab) })}`}
               className="mk-dp-resumo-lotes"
-              rotulo={`${sec.titulo} (${fmtInt(sec.cab)} cab)`}
+              rotulo={`${sec.titulo} (${t("livestock.cabecasCurto", "{{n}} cab", { n: fmtInt(sec.cab) })})`}
             >
               {sec.itens.map(renderItem)}
             </ListaItens>
@@ -170,7 +171,7 @@ export function VistaResumo() {
         <ListaItens
           titulo={tituloPasto}
           className="mk-dp-resumo-lotes"
-          rotulo="Lotes do pasto"
+          rotulo={t("livestock.lotesDoPasto", "Lotes do pasto")}
         >
           {grupos.map(renderItem)}
         </ListaItens>

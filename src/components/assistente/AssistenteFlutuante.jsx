@@ -36,6 +36,8 @@ import useConversaAoVivo from '@/hooks/useConversaAoVivo';
 import useVozDoAssistente, { ehIOS, palavrasDe } from '@/hooks/useVozDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
+import { dataHoraNaTela } from '@/lib/regional/formato';
+import { t, tn } from '@/lib/i18n';
 
 /** Quantas falas anteriores vão como contexto (o servidor aceita até 10). */
 export const MAX_HISTORICO = 10;
@@ -46,21 +48,21 @@ export const MENSAGEM_DEMOROU = 'Demorou demais para responder. Tente de novo.';
 
 /** O que mostrar enquanto cada consulta roda (curto e sem termo técnico). */
 const STATUS_FERRAMENTA = {
-  listar_pastos: 'Vendo os pastos…',
-  medicoes_do_pasto: 'Vendo as medições…',
-  rebanho_por_pasto: 'Vendo o rebanho…',
-  resumo_rebanho: 'Vendo o rebanho…',
-  leituras_cocho_recentes: 'Vendo o cocho…',
-  resumo_agrupado: 'Somando…',
-  calcular: 'Fazendo as contas…',
-  aplicar_filtro_tela: 'Montando o filtro…',
-  formato_lancamento: 'Preparando…',
-  preparar_lancamento: 'Preparando o lançamento…',
-  avisos_recentes: 'Lendo os avisos…',
-  catalogo_do_sistema: 'Pensando…',
-  consultar_sistema: 'Buscando os dados…',
-  eventos_recentes: 'Vendo as novidades…',
-  buscar_conhecimento: 'Procurando nos procedimentos…',
+  get listar_pastos() { return t("settings.vendoOsPastos", "Vendo os pastos…"); },
+  get medicoes_do_pasto() { return t("settings.vendoAsMedicoes", "Vendo as medições…"); },
+  get rebanho_por_pasto() { return t("settings.vendoORebanho", "Vendo o rebanho…"); },
+  get resumo_rebanho() { return t("settings.vendoORebanho", "Vendo o rebanho…"); },
+  get leituras_cocho_recentes() { return t("settings.vendoOCocho", "Vendo o cocho…"); },
+  get resumo_agrupado() { return t("settings.somando", "Somando…"); },
+  get calcular() { return t("settings.fazendoAsContas", "Fazendo as contas…"); },
+  get aplicar_filtro_tela() { return t("settings.montandoOFiltro", "Montando o filtro…"); },
+  get formato_lancamento() { return t("settings.preparando", "Preparando…"); },
+  get preparar_lancamento() { return t("settings.preparandoOLancamento", "Preparando o lançamento…"); },
+  get avisos_recentes() { return t("settings.lendoOsAvisos", "Lendo os avisos…"); },
+  get catalogo_do_sistema() { return t("settings.pensando", "Pensando…"); },
+  get consultar_sistema() { return t("settings.buscandoOsDados", "Buscando os dados…"); },
+  get eventos_recentes() { return t("settings.vendoAsNovidades", "Vendo as novidades…"); },
+  get buscar_conhecimento() { return t("settings.procurandoNosProcedimentos", "Procurando nos procedimentos…"); },
 };
 
 /**
@@ -82,12 +84,12 @@ export const comandoDeVoz = (frase) => {
 const quandoDoAviso = (iso) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return dataHoraNaTela(d, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 };
-const PERGUNTA_DOS_AVISOS = 'Me explique os avisos novos e o que eu devo fazer.';
+const perguntaDosAvisos = () => t("settings.meExpliqueOsAvisosNovos", "Me explique os avisos novos e o que eu devo fazer.");
 
 /** Texto do botão de cada tela filtrável. */
-const ROTULO_APLICAR = { MapaGeral: 'Aplicar no Mapa', CadastroLotes: 'Ver lotes filtrados' };
+const ROTULO_APLICAR = { get MapaGeral() { return t("settings.aplicarNoMapa", "Aplicar no Mapa"); }, get CadastroLotes() { return t("settings.verLotesFiltrados", "Ver lotes filtrados"); } };
 
 /**
  * Ações de filtro válidas vindas do servidor (o resto é ignorado).
@@ -116,7 +118,7 @@ export const lancamentosValidos = (acoes) =>
   (Array.isArray(acoes) ? acoes : [])
     .filter((a) => a && a.tipo === 'lancamento' && typeof a.vale === 'string' && a.vale.length > 10)
     .map((a) => ({
-      titulo: typeof a.titulo === 'string' ? a.titulo.slice(0, 80) : 'Lançamento',
+      titulo: typeof a.titulo === 'string' ? a.titulo.slice(0, 80) : t("settings.lancamento", "Lançamento"),
       resumo: typeof a.resumo === 'string' ? a.resumo.slice(0, 300) : '',
       linhas: (Array.isArray(a.linhas) ? a.linhas : [])
         .filter((l) => l && typeof l.rotulo === 'string' && typeof l.valor === 'string')
@@ -150,7 +152,12 @@ export const falasDoServidor = (mensagens) =>
       return { papel: f.papel, texto: f.texto, ...(lancamentos.length ? { lancamentos } : {}) };
     });
 
-const SUGESTOES = ['Bom dia! Como está a fazenda?', 'Quantas cabeças tenho hoje?', 'Cadastra o fornecedor Agro Silva', 'Lança 50 kg de ureia no galpão como saldo de implantação'];
+const sugestoes = () => [
+  t("settings.bomDiaComoEstaAFazenda", "Bom dia! Como está a fazenda?"),
+  t("settings.quantasCabecasTenhoHoje", "Quantas cabeças tenho hoje?"),
+  t("settings.cadastraOFornecedorAgroSilva", "Cadastra o fornecedor Agro Silva"),
+  t("settings.lanca50KgDeUreiaNoGalpao", "Lança 50 kg de ureia no galpão como saldo de implantação"),
+];
 
 /** Sem roteador (testes, telas fora do shell): navegação normal do navegador. @param {string} url */
 const navegarPadrao = (url) => window.location.assign(url);
@@ -226,7 +233,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     if (!p || carregando) return;
     voz.calar();
     if (!empresaId) {
-      setFalas((f) => [...f, { papel: 'usuario', texto: p }, { papel: 'assistente', texto: 'Escolha uma fazenda no topo da tela para eu poder consultar.', erro: true }]);
+      setFalas((f) => [...f, { papel: 'usuario', texto: p }, { papel: 'assistente', texto: t("settings.escolhaUmaFazendaNoTopoDaTela", "Escolha uma fazenda no topo da tela para eu poder consultar."), erro: true }]);
       setTexto('');
       return;
     }
@@ -244,7 +251,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     setTexto('');
     setCarregando(true);
     setParcial('');
-    setStatus('Pensando…');
+    setStatus(t("settings.pensando", "Pensando…"));
     const empresaDaPergunta = empresaId;
     const aindaMesmaFazenda = () => empresaAtualRef.current === empresaDaPergunta;
     const cancelar = new AbortController();
@@ -271,7 +278,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             // O texto antes de uma consulta ("vou ver…") não é a resposta: a prévia recomeça.
             juntou = '';
             setParcial('');
-            setStatus(STATUS_FERRAMENTA[nome] ?? 'Buscando os dados…');
+            setStatus(STATUS_FERRAMENTA[nome] ?? t("settings.buscandoOsDados", "Buscando os dados…"));
           },
         },
       );
@@ -280,20 +287,20 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         // Pedido explícito ("aplica", "mostra no mapa"): aplica já o último filtro.
         const automatica = acoes.length && acoes[acoes.length - 1].aplicar_agora ? acoes.length - 1 : undefined;
         const lancamentos = lancamentosValidos(r?.acoes);
-        setFalas((f) => [...f, { papel: 'assistente', texto: r?.resposta || 'Sem resposta.', acoes, aplicada: automatica, lancamentos }]);
+        setFalas((f) => [...f, { papel: 'assistente', texto: r?.resposta || t("settings.semResposta", "Sem resposta."), acoes, aplicada: automatica, lancamentos }]);
         if (porVoz && r?.resposta && abertoRef.current) falarEDepoisOuvir(r.resposta);
         if (automatica !== undefined) irPara(acoes[automatica]);
       }
     } catch (erro) {
       if (!aindaMesmaFazenda()) return;
       if (estourou) {
-        setFalas((f) => [...f, { papel: 'assistente', texto: MENSAGEM_DEMOROU, erro: true }]);
+        setFalas((f) => [...f, { papel: 'assistente', texto: t("settings.demorouDemaisParaResponderTenteDeNovo", "Demorou demais para responder. Tente de novo."), erro: true }]);
         if (porVoz && abertoRef.current) falarEDepoisOuvir(MENSAGEM_DEMOROU);
       } else if (cancelar.signal.aborted) {
         // Parado por quem perguntou: fica o que já tinha chegado, marcado como interrompido.
-        setFalas((f) => [...f, { papel: 'assistente', texto: juntou ? `${juntou}\n\n(resposta interrompida)` : 'Resposta interrompida.', erro: !juntou }]);
+        setFalas((f) => [...f, { papel: 'assistente', texto: juntou ? t("settings.respostaInterrompida2", "{{juntou}}\n\n(resposta interrompida)", { juntou }) : t("settings.respostaInterrompida", "Resposta interrompida."), erro: !juntou }]);
       } else {
-        const mensagem = getApiErrorMessage(erro, 'Não consegui consultar agora. Tente de novo.');
+        const mensagem = getApiErrorMessage(erro, t("settings.naoConseguiConsultarAgoraTenteDeNovo", "Não consegui consultar agora. Tente de novo."));
         setFalas((f) => [...f, { papel: 'assistente', texto: mensagem, erro: true }]);
         if (porVoz && abertoRef.current) falarEDepoisOuvir(mensagem);
       }
@@ -354,14 +361,18 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     setTexto('');
     if (comando === 'cancela') {
       cancelarCartao(alvo.i, alvo.j);
-      dizer('Cancelado. Nada foi gravado.');
+      dizer(t("settings.canceladoNadaFoiGravado", "Cancelado. Nada foi gravado."));
       return true;
     }
     if (cartao?.perigoso && comando !== 'confirma_excluir') {
-      dizer('Para excluir, confira o cartão e diga ou escreva "confirma excluir".');
+      dizer(t("settings.paraExcluirConfiraOCartaoEDiga", 'Para excluir, confira o cartão e diga ou escreva "confirma excluir".'));
       return true;
     }
-    confirmar(alvo.i, alvo.j).then((r) => dizer(r.lancado ? `Pronto, ${cartao?.perigoso ? 'feito' : 'lançado'}${r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : ''}.` : r.mensagem));
+    confirmar(alvo.i, alvo.j).then((r) => {
+      if (!r.lancado) return dizer(r.mensagem);
+      const complemento = r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : '';
+      return dizer(cartao?.perigoso ? t("settings.prontoFeito", "Pronto, feito{{complemento}}.", { complemento }) : t("settings.prontoLancado", "Pronto, lançado{{complemento}}.", { complemento }));
+    });
     return true;
   };
 
@@ -557,7 +568,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   /** Confirmar: grava pela rota real, com a permissão de quem toca. @param {number} indiceFala @param {number} indiceCartao */
   const confirmar = async (indiceFala, indiceCartao) => {
     const cartao = falas[indiceFala]?.lancamentos?.[indiceCartao];
-    if (!cartao || cartao.estado === 'enviando' || cartao.estado === 'lancado') return { lancado: false, mensagem: 'Esse já foi.' };
+    if (!cartao || cartao.estado === 'enviando' || cartao.estado === 'lancado') return { lancado: false, mensagem: t("settings.esseJaFoi", "Esse já foi.") };
     mudarCartao(indiceFala, indiceCartao, { estado: 'enviando', mensagem: undefined });
     try {
       const r = await confirmarLancamento(cartao.vale);
@@ -567,11 +578,11 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         mudarCartao(indiceFala, indiceCartao, { estado: 'lancado', mensagem });
         return { lancado: true, mensagem };
       }
-      const mensagem = r?.mensagem || 'Não consegui lançar. Confira os dados e peça de novo.';
+      const mensagem = r?.mensagem || t("settings.naoConseguiLancarConfiraOsDadosE", "Não consegui lançar. Confira os dados e peça de novo.");
       mudarCartao(indiceFala, indiceCartao, { estado: 'erro', mensagem });
       return { lancado: false, mensagem };
     } catch (erro) {
-      const mensagem = getApiErrorMessage(erro, 'Não consegui lançar agora. Tente de novo.');
+      const mensagem = getApiErrorMessage(erro, t("settings.naoConseguiLancarAgoraTenteDeNovo", "Não consegui lançar agora. Tente de novo."));
       mudarCartao(indiceFala, indiceCartao, { estado: 'erro', mensagem });
       return { lancado: false, mensagem };
     }
@@ -592,7 +603,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         <button
           type="button"
           data-testid="assistente-botao"
-          aria-label="Abrir o assistente"
+          aria-label={t("settings.abrirOAssistente", "Abrir o assistente")}
           onClick={abrir}
           className={`ds-botao ds-botao--icone ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] shadow-lg`}>
           <EsferaMakIA estado="esperando" tamanho={52} testId="assistente-esfera-botao" />
@@ -611,7 +622,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       {aberto ? (
         <section
           role="dialog"
-          aria-label="Assistente"
+          aria-label={t("settings.assistente", "Assistente")}
           data-testid="assistente-painel"
           data-modo={conversa ? 'conversa' : 'painel'}
           className={classePainel}>
@@ -619,12 +630,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             <EsferaMakIA estado={estadoEsfera} tamanho={40} testId="assistente-esfera" />
             <div className="min-w-0 flex-1">
               <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">MAK IA</h2>
-              <p className="text-xs text-[color:var(--ds-texto-2)]">Pergunte, lance ou cadastre. Nada é gravado sem o seu Confirmar.</p>
+              <p className="text-xs text-[color:var(--ds-texto-2)]">{t("settings.pergunteLanceOuCadastreNadaEGravado", "Pergunte, lance ou cadastre. Nada é gravado sem o seu Confirmar.")}</p>
             </div>
             {avisos.avisos.length ? (
               <button
                 type="button"
-                aria-label={avisos.novos.length ? `Avisos (${avisos.novos.length} novos)` : 'Avisos'}
+                aria-label={avisos.novos.length ? t("settings.avisosNovos2", "Avisos ({{nNovos}} novos)", { nNovos: avisos.novos.length }) : t("settings.avisos", "Avisos")}
                 aria-pressed={verAvisos}
                 data-testid="assistente-avisos-abrir"
                 onClick={() => setVerAvisos((v) => !v)}
@@ -634,11 +645,11 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </button>
             ) : null}
             {voz.falando ? (
-              <button type="button" aria-label="Parar de falar" data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+              <button type="button" aria-label={t("settings.pararDeFalar", "Parar de falar")} data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
                 <VolumeX size={20} aria-hidden />
               </button>
             ) : null}
-            <button type="button" aria-label="Fechar o assistente" data-testid="assistente-fechar" onClick={fechar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+            <button type="button" aria-label={t("settings.fecharOAssistente", "Fechar o assistente")} data-testid="assistente-fechar" onClick={fechar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
               <X size={20} aria-hidden />
             </button>
           </header>
@@ -654,7 +665,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             {verAvisos && avisos.avisos.length && !conversa ? (
               <div className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie-2)] p-3" data-testid="assistente-avisos">
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ds-texto)]">
-                  <Bell size={14} aria-hidden /> {avisos.novos.length ? (avisos.novos.length === 1 ? '1 aviso novo' : `${avisos.novos.length} avisos novos`) : 'Últimos avisos'}
+                  <Bell size={14} aria-hidden /> {avisos.novos.length ? (avisos.novos.length === 1 ? t("settings.n1AvisoNovo", "1 aviso novo") : t("settings.avisosNovos", "{{nNovos}} avisos novos", { nNovos: avisos.novos.length })) : t("settings.ultimosAvisos", "Últimos avisos")}
                 </p>
                 {/* Todos os que vieram (até 20), com rolagem: "Visto" só marca o que esteve na lista. */}
                 <ul className="max-h-64 space-y-2 overflow-y-auto" data-testid="assistente-avisos-lista">
@@ -672,14 +683,14 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                     data-testid="assistente-avisos-perguntar"
                     onClick={() => {
                       avisosVistos();
-                      enviar(PERGUNTA_DOS_AVISOS);
+                      enviar(perguntaDosAvisos());
                     }}
                     className="ds-botao ds-botao--principal rounded-full px-3 py-1.5 text-xs font-semibold"
                     style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
-                    O que eu faço?
+                    {t("settings.oQueEuFaco", "O que eu faço?")}
                   </button>
                   <button type="button" data-testid="assistente-avisos-visto" onClick={avisosVistos} className="ds-botao ds-botao--secundario rounded-full px-3 py-1.5 text-xs font-medium text-[color:var(--ds-texto-2)]">
-                    Ok, visto
+                    {t("settings.okVisto", "Ok, visto")}
                   </button>
                 </div>
               </div>
@@ -687,9 +698,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             {falas.length === 0 && !conversa ? (
               <div className="space-y-2">
                 <p className="text-sm text-[color:var(--ds-texto-2)]">
-                  Escreva, segure o microfone para mandar áudio ou toque em <AudioLines size={13} className="inline align-[-2px]" aria-hidden /> para conversar. Exemplos:
+                  {t("settings.escrevaSegureOMicrofoneParaMandarAudio", "Escreva, segure o microfone para mandar áudio ou toque em")} <AudioLines size={13} className="inline align-[-2px]" aria-hidden /> {t("settings.paraConversarExemplos", "para conversar. Exemplos:")}
                 </p>
-                {SUGESTOES.map((s) => (
+                {sugestoes().map((s) => (
                   <button key={s} type="button" onClick={() => enviar(s)} className="block w-full rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2 text-left text-sm text-[color:var(--ds-texto)] hover:bg-[color:var(--ds-superficie-2)]">
                     {s}
                   </button>
@@ -719,14 +730,14 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                         f.aplicada === j ? (
                           <div key={j} className="rounded-xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-2 py-1.5 text-xs text-[color:var(--ds-texto)]" data-testid="assistente-filtro-aplicado">
                             <p>
-                              <strong>Filtro aplicado em {acao.nome_tela}:</strong> {acao.resumo}
+                              <strong>{tn("settings.filtroAplicadoEm", "Filtro aplicado em {{nome_tela}}:", { nome_tela: acao.nome_tela })}</strong> {acao.resumo}
                             </p>
                             <div className="mt-1 flex gap-2">
                               <button type="button" data-testid="assistente-filtro-reaplicar" onClick={() => aplicar(i, j)} className="inline-flex items-center gap-1 font-medium" style={{ color: 'var(--ds-acento-texto)' }}>
-                                <Filter size={12} aria-hidden /> Abrir de novo
+                                <Filter size={12} aria-hidden /> {t("settings.abrirDeNovo", "Abrir de novo")}
                               </button>
                               <button type="button" data-testid="assistente-filtro-limpar" onClick={() => irPara({ tela: acao.tela, filtros: {} })} className="inline-flex items-center gap-1 font-medium text-[color:var(--ds-texto-2)]">
-                                <FilterX size={12} aria-hidden /> Limpar
+                                <FilterX size={12} aria-hidden /> {t("common.limpar", "Limpar")}
                               </button>
                             </div>
                           </div>
@@ -739,7 +750,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                             title={acao.resumo}
                             className="ds-botao ds-botao--principal flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold"
                             style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
-                            <Filter size={14} aria-hidden /> {ROTULO_APLICAR[acao.tela] ?? `Abrir ${acao.nome_tela}`}
+                            <Filter size={14} aria-hidden /> {ROTULO_APLICAR[acao.tela] ?? t("settings.abrir", "Abrir {{nome_tela}}", { nome_tela: acao.nome_tela })}
                           </button>
                         ),
                       )}
@@ -774,7 +785,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             {carregando && !parcial ? (
               <div className={`${conversa ? 'hidden' : 'flex'} justify-start`} data-testid="assistente-carregando" aria-live="polite">
                 <div className="inline-flex items-center gap-2 rounded-2xl px-3 py-2 text-sm text-[color:var(--ds-texto-2)]" style={{ background: 'var(--ds-superficie-2)' }}>
-                  <EsferaMakIA estado="pensando" tamanho={24} /> <span data-testid="assistente-status">{status || 'Pensando…'}</span>
+                  <EsferaMakIA estado="pensando" tamanho={24} /> <span data-testid="assistente-status">{status || t("settings.pensando", "Pensando…")}</span>
                 </div>
               </div>
             ) : null}
@@ -794,7 +805,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           ) : null}
           {segurando === 'gravando' ? (
             <p role="status" data-testid="assistente-gravando" className="flex items-center gap-2 border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs font-medium" style={{ color: 'var(--ds-erro)' }}>
-              <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--ds-erro)' }} aria-hidden /> Gravando… solte para enviar
+              <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--ds-erro)' }} aria-hidden /> {t("settings.gravandoSolteParaEnviar", "Gravando… solte para enviar")}
             </p>
           ) : null}
           {aoVivo.erro && !aoVivo.ativa ? (
@@ -809,16 +820,16 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 className="flex h-16 items-center gap-2.5 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] pl-2 pr-2 [box-shadow:var(--ds-s3)]">
                 <EsferaMakIA estado={aoVivo.estado === 'falando' ? 'falando' : aoVivo.estado === 'conectando' ? 'pensando' : 'ouvindo'} tamanho={52} testId="assistente-esfera-ao-vivo" />
                 <span className="flex min-w-0 flex-1 flex-col" aria-live="polite">
-                  <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">MAK IA · ao vivo</span>
+                  <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">{t("settings.makIaAoVivo", "MAK IA · ao vivo")}</span>
                   <span data-testid="assistente-ao-vivo-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
-                    {aoVivo.estado === 'conectando' ? 'Conectando…' : aoVivo.estado === 'falando' ? 'Falando… fale para interromper' : 'Pode falar'}
+                    {aoVivo.estado === 'conectando' ? t("settings.conectando", "Conectando…") : aoVivo.estado === 'falando' ? t("settings.falandoFaleParaInterromper", "Falando… fale para interromper") : t("settings.podeFalar", "Pode falar")}
                   </span>
-                  <span className="truncate text-xs text-[color:var(--ds-texto-2)]">Fecha sozinha se ficar parada.</span>
+                  <span className="truncate text-xs text-[color:var(--ds-texto-2)]">{t("settings.fechaSozinhaSeFicarParada", "Fecha sozinha se ficar parada.")}</span>
                 </span>
                 <button
                   type="button"
                   data-testid="assistente-ao-vivo-sair"
-                  aria-label="Encerrar conversa ao vivo"
+                  aria-label={t("settings.encerrarConversaAoVivo", "Encerrar conversa ao vivo")}
                   onClick={aoVivo.encerrar}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
                   style={{ background: 'var(--ds-texto)', color: 'var(--ds-superficie)' }}>
@@ -834,22 +845,22 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <button
                   type="button"
                   data-testid="assistente-conversa-botao"
-                  aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
+                  aria-label={voz.falando ? t("settings.interromperEFalar", "Interromper e falar") : voz.ouvindo ? t("settings.enviarAgora", "Enviar agora") : t("settings.falar", "Falar")}
                   onClick={tocarNaConversa}
                   className="flex h-14 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-transparent text-left">
                   <EsferaMakIA estado={estadoEsfera} tamanho={52} testId="assistente-esfera-conversa" />
                   <span className="flex min-w-0 flex-col" aria-live="polite">
                     <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">MAK IA</span>
                     <span data-testid="assistente-conversa-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
-                      {carregando ? status || 'Pensando…' : voz.falando ? 'Falando… fale para interromper' : voz.ouvindo ? 'Ouvindo… pode falar' : pausada ? 'Toque para falar' : 'Pode falar'}
+                      {carregando ? status || t("settings.pensando", "Pensando…") : voz.falando ? t("settings.falandoFaleParaInterromper", "Falando… fale para interromper") : voz.ouvindo ? t("settings.ouvindoPodeFalar", "Ouvindo… pode falar") : pausada ? t("settings.toqueParaFalar", "Toque para falar") : t("settings.podeFalar", "Pode falar")}
                     </span>
-                    <span className="truncate text-xs text-[color:var(--ds-texto-2)]">{voz.ouvindo && voz.parcial ? voz.parcial : 'Diga "tchau" para sair.'}</span>
+                    <span className="truncate text-xs text-[color:var(--ds-texto-2)]">{voz.ouvindo && voz.parcial ? voz.parcial : t("settings.digaTchauParaSair", "Diga \"tchau\" para sair.")}</span>
                   </span>
                 </button>
                 <button
                   type="button"
                   data-testid="assistente-conversa-mic"
-                  aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
+                  aria-label={voz.falando ? t("settings.interromperEFalar", "Interromper e falar") : voz.ouvindo ? t("settings.enviarAgora", "Enviar agora") : t("settings.falar", "Falar")}
                   onClick={tocarNaConversa}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)]">
                   {voz.falando ? <AudioLines size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
@@ -857,7 +868,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <button
                   type="button"
                   data-testid="assistente-conversa-sair"
-                  aria-label="Encerrar conversa"
+                  aria-label={t("settings.encerrarConversa", "Encerrar conversa")}
                   onClick={() => sairDaConversa(false)}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
                   style={{ background: 'var(--ds-texto)', color: 'var(--ds-superficie)' }}>
@@ -875,7 +886,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             }}>
             <textarea
               data-testid="assistente-campo"
-              aria-label="Sua pergunta"
+              aria-label={t("settings.suaPergunta", "Sua pergunta")}
               rows={1}
               maxLength={1000}
               value={voz.ouvindo ? voz.parcial : texto}
@@ -891,14 +902,14 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                   enviar(texto);
                 }
               }}
-              placeholder={voz.ouvindo ? 'Ouvindo… pode falar' : voz.podeOuvir ? 'Escreva ou toque no microfone' : 'Escreva sua pergunta'}
+              placeholder={voz.ouvindo ? t("settings.ouvindoPodeFalar", "Ouvindo… pode falar") : voz.podeOuvir ? t("settings.escrevaOuToqueNoMicrofone", "Escreva ou toque no microfone") : t("settings.escrevaSuaPergunta", "Escreva sua pergunta")}
               className="min-h-[44px] flex-1 resize-none rounded-[22px] border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-4 py-2 text-base text-[color:var(--ds-texto)]"
             />
             {carregando ? (
               <button
                 type="button"
                 data-testid="assistente-parar"
-                aria-label="Parar a resposta"
+                aria-label={t("settings.pararAResposta", "Parar a resposta")}
                 onClick={parar}
                 className="ds-botao ds-botao--icone ds-botao--secundario flex h-11 w-11 items-center justify-center rounded-full border text-[color:var(--ds-texto)]">
                 <Square size={16} aria-hidden />
@@ -907,7 +918,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               <button
                 type="button"
                 data-testid="assistente-parar-de-ouvir"
-                aria-label="Parar de ouvir"
+                aria-label={t("settings.pararDeOuvir", "Parar de ouvir")}
                 onClick={voz.pararDeOuvir}
                 className="ds-botao ds-botao--icone ds-botao--perigo flex h-11 w-11 animate-pulse items-center justify-center rounded-full"
                 style={{ background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' }}>
@@ -919,8 +930,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                   <button
                     type="button"
                     data-testid="assistente-conversar"
-                    aria-label="Conversar ao vivo"
-                    title="Conversar ao vivo"
+                    aria-label={t("settings.conversarAoVivo", "Conversar ao vivo")}
+                    title={t("settings.conversarAoVivo", "Conversar ao vivo")}
                     onClick={entrarNaConversa}
                     className="ds-botao ds-botao--icone ds-botao--secundario flex h-11 w-11 items-center justify-center rounded-full border text-[color:var(--ds-texto)]">
                     <AudioLines size={18} aria-hidden />
@@ -929,8 +940,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <button
                   type="button"
                   data-testid="assistente-microfone"
-                  aria-label="Falar a pergunta (segure para gravar)"
-                  title="Toque para falar ou segure para gravar"
+                  aria-label={t("settings.falarAPerguntaSegureParaGravar", "Falar a pergunta (segure para gravar)")}
+                  title={t("settings.toqueParaFalarOuSegureParaGravar", "Toque para falar ou segure para gravar")}
                   onClick={microfoneTocado}
                   onPointerDown={microfoneApertado}
                   onPointerUp={microfoneSolto}
@@ -945,7 +956,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               <button
                 type="submit"
                 data-testid="assistente-enviar"
-                aria-label="Enviar"
+                aria-label={t("settings.enviar", "Enviar")}
                 disabled={!texto.trim()}
                 className="ds-botao ds-botao--icone ds-botao--principal flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-50"
                 style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
@@ -982,10 +993,10 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
       ) : null}
       {estado === 'lancado' ? (
         <p data-testid="assistente-lancamento-ok" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--ds-sucesso, var(--ds-acento-texto))' }}>
-          <Check size={16} aria-hidden /> Lançado{mensagem ? ` ${mensagem}` : ''}
+          <Check size={16} aria-hidden /> {tn("settings.lancado", "Lançado{{valor}}", { valor: mensagem ? ` ${mensagem}` : '' })}
         </p>
       ) : estado === 'cancelado' ? (
-        <p className="mt-2 text-xs text-[color:var(--ds-texto-2)]">Cancelado. Nada foi gravado.</p>
+        <p className="mt-2 text-xs text-[color:var(--ds-texto-2)]">{t("settings.canceladoNadaFoiGravado", "Cancelado. Nada foi gravado.")}</p>
       ) : (
         <>
           {estado === 'erro' ? (
@@ -1002,7 +1013,7 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
               className={`ds-botao ${perigoso ? 'ds-botao--perigo' : 'ds-botao--principal'} flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold disabled:opacity-60`}
               style={perigoso ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' } : { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
               {estado === 'enviando' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}
-              {estado === 'enviando' ? (perigoso ? 'Excluindo…' : 'Lançando…') : estado === 'erro' ? 'Tentar de novo' : perigoso ? 'Confirmar exclusão' : 'Confirmar'}
+              {estado === 'enviando' ? (perigoso ? t("settings.excluindo", "Excluindo…") : t("settings.lancando", "Lançando…")) : estado === 'erro' ? t("settings.tentarDeNovo", "Tentar de novo") : perigoso ? t("common.confirmarExclusao", "Confirmar exclusão") : t("common.confirmar", "Confirmar")}
             </button>
             <button
               type="button"
@@ -1010,7 +1021,7 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
               disabled={estado === 'enviando'}
               onClick={aoCancelar}
               className="ds-botao ds-botao--secundario rounded-full border border-[color:var(--ds-borda)] px-3 py-2 text-sm font-medium text-[color:var(--ds-texto)] disabled:opacity-60">
-              Cancelar
+              {t("common.cancelar", "Cancelar")}
             </button>
           </div>
         </>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-398 (Fatia 3) — gravar áudio no celular para o comentário da tarefa.
@@ -56,10 +57,10 @@ export const escolherTipoDeAudio = (Gravador = typeof window !== "undefined" ? w
  */
 export const mensagemDoErroDoMicrofone = (erro) => {
   const nome = String(erro?.name || "");
-  if (nome === "NotAllowedError" || nome === "PermissionDeniedError" || nome === "SecurityError") return MENSAGEM_SEM_PERMISSAO;
-  if (nome === "NotFoundError" || nome === "DevicesNotFoundError" || nome === "OverconstrainedError") return MENSAGEM_SEM_MICROFONE;
-  if (nome === "NotSupportedError" || nome === "TypeError") return MENSAGEM_SEM_SUPORTE;
-  return MENSAGEM_FALHOU;
+  if (nome === "NotAllowedError" || nome === "PermissionDeniedError" || nome === "SecurityError") return t("common.libereOMicrofoneNasConfiguracoesDoCelular", "Libere o microfone nas configurações do celular");
+  if (nome === "NotFoundError" || nome === "DevicesNotFoundError" || nome === "OverconstrainedError") return t("common.naoAcheiOMicrofoneDesteAparelho", "Não achei o microfone deste aparelho.");
+  if (nome === "NotSupportedError" || nome === "TypeError") return t("common.esteAparelhoNaoGravaAudioAquiAtualize", "Este aparelho não grava áudio aqui. Atualize o app.");
+  return t("common.naoDeuParaGravarTenteDeNovo", "Não deu para gravar. Tente de novo.");
 };
 
 /**
@@ -118,7 +119,7 @@ export default function useGravadorDeAudio({ maxSegundos = 180, maxBytes = 2 * 1
     setErro(null);
     guardado.current = null;
     if (!gravacaoSuportada()) {
-      setErro(MENSAGEM_SEM_SUPORTE);
+      setErro(t("common.esteAparelhoNaoGravaAudioAquiAtualize", "Este aparelho não grava áudio aqui. Atualize o app."));
       return false;
     }
     // Um pedido de microfone por vez; se a tela fechar (ou outro pedido entrar) enquanto o celular pergunta a
@@ -173,7 +174,7 @@ export default function useGravadorDeAudio({ maxSegundos = 180, maxBytes = 2 * 1
         const tipo = String(gravador.mimeType || g.mime || "audio/webm");
         const blob = new Blob(g.pedacos, { type: tipo });
         if (blob.size > maxBytes) {
-          if (montado.current) setErro(MENSAGEM_GRANDE_DEMAIS);
+          if (montado.current) setErro(t("common.oAudioFicouGrandeDemaisGraveUm", "O áudio ficou grande demais. Grave um mais curto."));
         } else {
           const duracao = Math.min(maxSegundos, Math.max(1, Math.round((Date.now() - g.inicio) / 1000)));
           audio = { blob, duracao_segundos: duracao, mime: tipo, tamanho_bytes: blob.size };
@@ -187,7 +188,7 @@ export default function useGravadorDeAudio({ maxSegundos = 180, maxBytes = 2 * 1
       }
     };
     gravador.onerror = () => {
-      if (montado.current) setErro(MENSAGEM_FALHOU);
+      if (montado.current) setErro(t("common.naoDeuParaGravarTenteDeNovo", "Não deu para gravar. Tente de novo."));
       pedirParada({ descartar: true });
     };
 

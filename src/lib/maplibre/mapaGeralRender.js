@@ -31,6 +31,8 @@ import {
   ensureCamadasAcimaDosLotes,
 } from "./pontosNoMapa.js";
 import { NOMES_LAYER_ID, NOMES_LOTE_LAYER_ID, NOMES_SOURCE_ID, ensureNomesLayers } from "./nomesNoMapa.js";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const MG_SOURCE_IDS = Object.freeze({
   AREAS: "mg-areas",
@@ -375,7 +377,7 @@ export function textoHectares(area) {
   const pastejada = Number(area?.area_pastejada);
   const ha = Number.isFinite(pastejada) && pastejada > 0 ? pastejada : Number(area?.tamanho_hectares);
   if (!Number.isFinite(ha) || ha <= 0) return null;
-  return `ha ${ha.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `ha ${numeroNaTela(ha, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Ícone sem achatar (sem piso no eixo menor) — em `iconeSemAchatar.js`, também usado pelos lotes desenhados pelo mapa. */
@@ -504,9 +506,9 @@ export function lerVisaoSalva(raw) {
  * contorno (linha na cor do pasto). Só muda pintura — clique e rótulos iguais.
  */
 export const ESTILOS_PASTO = Object.freeze([
-  { id: "cheio", label: "Cheio" },
-  { id: "suave", label: "Suave" },
-  { id: "contorno", label: "Contorno" },
+  { id: "cheio", get label() { return t("maps.cheio", "Cheio"); } },
+  { id: "suave", get label() { return t("maps.suave", "Suave"); } },
+  { id: "contorno", get label() { return t("maps.contorno", "Contorno"); } },
 ]);
 
 /** @param {string} [estilo] */

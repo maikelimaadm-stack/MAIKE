@@ -4,6 +4,7 @@ import { CardData, CardObservacoes, Cartao, Nota } from "@/components/lotes/Lanc
 import { CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
 import { rodapeDeGravar } from "@/components/lancar-atividade/maquinas-servico/pecas";
 import { medidorDoBem, textoNoCampo } from "./regrasDaManutencao";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-644 — CONCLUIR a manutenção aberta: quando terminou (não antes da data da manutenção, nem depois de hoje), a
@@ -32,23 +33,23 @@ export default function TelaConcluirManutencao({ registro, bem, hoje, sub = "", 
 
   return (
     <CascaDetalhe
-      titulo="Concluir manutenção"
+      titulo={t("machinery.concluirManutencao", "Concluir manutenção")}
       sub={sub}
       onVoltar={onVoltar}
       chaveTela={`concluir-${registro?.id}`}
       anim="empurrar"
-      rodape={rodapeDeGravar({ rotulo: "Concluir", enviando, onClick: gravar })}
+      rodape={rodapeDeGravar({ rotulo: t("common.concluir", "Concluir"), enviando, onClick: gravar })}
       data-testid="tela-concluir-manutencao"
     >
       <div className="mk-atp mk-atp--form">
-        <CardData rotulo="Terminou em" value={form.data_conclusao} min={registro?.data || undefined} max={hoje || undefined} onChange={(v) => mudar({ data_conclusao: v })} />
-        {faltas.includes("data") ? <Nota alerta>Informe quando terminou.</Nota> : null}
-        {faltas.includes("antes") ? <Nota alerta>O fim não pode ser antes da data da manutenção.</Nota> : null}
-        <Cartao titulo="Na conclusão">
+        <CardData rotulo={t("machinery.terminouEm", "Terminou em")} value={form.data_conclusao} min={registro?.data || undefined} max={hoje || undefined} onChange={(v) => mudar({ data_conclusao: v })} />
+        {faltas.includes("data") ? <Nota alerta>{t("machinery.informeQuandoTerminou", "Informe quando terminou.")}</Nota> : null}
+        {faltas.includes("antes") ? <Nota alerta>{t("machinery.oFimNaoPodeSerAntesDa", "O fim não pode ser antes da data da manutenção.")}</Nota> : null}
+        <Cartao titulo={t("machinery.naConclusao", "Na conclusão")}>
           {medidor ? (
-            <CampoNumero rotulo={`Leitura do ${medidor.cartao.toLowerCase()} (${medidor.unidade})`} placeholder="Opcional" valor={form.leitura} onMudar={(v) => mudar({ leitura: v })} testId="concluir-leitura" />
+            <CampoNumero rotulo={t("machinery.leituraDo", "Leitura do {{cartao}} ({{unidade}})", { cartao: medidor.cartao.toLowerCase(), unidade: medidor.unidade })} placeholder={t("machinery.opcional", "Opcional")} valor={form.leitura} onMudar={(v) => mudar({ leitura: v })} testId="concluir-leitura" />
           ) : null}
-          <CampoNumero rotulo="Horas parada" placeholder="Opcional" valor={form.horas_parada} onMudar={(v) => mudar({ horas_parada: v })} testId="concluir-horas" />
+          <CampoNumero rotulo={t("machinery.horasParada", "Horas parada")} placeholder={t("machinery.opcional", "Opcional")} valor={form.horas_parada} onMudar={(v) => mudar({ horas_parada: v })} testId="concluir-horas" />
         </Cartao>
         <CardObservacoes value={form.observacao} onChange={(v) => mudar({ observacao: v })} />
         {erro ? <Nota alerta>{erro}</Nota> : null}

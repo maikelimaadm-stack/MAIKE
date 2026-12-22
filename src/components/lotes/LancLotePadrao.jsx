@@ -8,6 +8,8 @@ import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 import { useCelular } from "@/components/common/MobileSheet";
 import B1Linha, { B1CaixaDeObservacao } from "@/components/cadastro/base1/B1Linha";
 import B1LinhaEscolha from "@/components/cadastro/base1/B1LinhaEscolha";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 // MODELO BASE1 DO CELULAR: no celular, todas as peças daqui desenham com a linha única (`B1Linha`) dentro do cartão
 // do modelo (`.b1l-grupo`), com o título em cima (`.b1l-secao`). No computador fica o desenho de sempre (`mk-mv__*`).
@@ -23,7 +25,7 @@ import B1LinhaEscolha from "@/components/cadastro/base1/B1LinhaEscolha";
  * categoria oficial (dado antigo). Nunca os dois juntos.
  * @param {any} l
  */
-export const nomeDaCategoria = (l) => String(l?.categoria_manejo_nome ?? "").trim() || String(l?.categoria ?? "").trim() || "SEM CATEGORIA";
+export const nomeDaCategoria = (l) => String(l?.categoria_manejo_nome ?? "").trim() || mostrarGravado(String(l?.categoria ?? "").trim() || "SEM CATEGORIA", "categoria");
 
 /**
  * Grupos dos lotes por CATEGORIA DO CADASTRO (D-PROD-435): `{ chave, nome,
@@ -53,7 +55,7 @@ export function agruparPorCategoria(lotes, filtro = (_lote) => true) {
     const base = cm ? `cm:${cm}` : `cat:${l.categoria || "SEM CATEGORIA"}`;
     const separaLote = (lotesPorCat.get(base)?.size ?? 0) > 1;
     const loteOpId = String(l.lote_operacional_id ?? "").trim() || null;
-    const loteOpNome = loteOpId ? (String(l.lote_operacional_nome ?? "").trim() || "Lote") : "Sem lote";
+    const loteOpNome = loteOpId ? (String(l.lote_operacional_nome ?? "").trim() || t("livestock.lote", "Lote")) : t("livestock.semLote", "Sem lote");
     const chave = separaLote ? `${base}|lote:${loteOpId ?? ""}` : base;
     const nome = separaLote ? `${nomeDaCategoria(l)} · ${loteOpNome}` : nomeDaCategoria(l);
     (g[chave] ||= { chave, nome, categoria: l.categoria || "SEM CATEGORIA", categoriaManejoId: cm, loteOperacionalId: loteOpId, sexo: l.sexo || null, lotes: [], total: 0 }).lotes.push(l);
@@ -130,15 +132,15 @@ export const cabecasDigitadasNaLinha = (texto, total) => {
  * @returns {{ erro: string, validos: null } | { erro: null, validos: Array<{ grupo: any, quantidade: number }> }}
  */
 export function conferirQuantidadesMarcadas(marcados, textoDe) {
-  if (!marcados.length) return { erro: "Marque pelo menos uma categoria com quantidade", validos: null };
+  if (!marcados.length) return { erro: t("livestock.marquePeloMenosUmaCategoriaComQuantidade", "Marque pelo menos uma categoria com quantidade"), validos: null };
   const validos = [];
   for (const g of marcados) {
     const texto = String(textoDe(g) ?? "").trim();
-    if (texto === "") return { erro: `Informe a quantidade de ${g.nome}`, validos: null };
-    if (!/^\d+$/.test(texto)) return { erro: `A quantidade de ${g.nome} tem que ser um número inteiro de cabeças`, validos: null };
+    if (texto === "") return { erro: t("livestock.informeAQuantidadeDe", "Informe a quantidade de {{nome}}", { nome: g.nome }), validos: null };
+    if (!/^\d+$/.test(texto)) return { erro: t("livestock.aQuantidadeDeTemQueSerUm", "A quantidade de {{nome}} tem que ser um número inteiro de cabeças", { nome: g.nome }), validos: null };
     const quantidade = Number(texto);
-    if (quantidade <= 0) return { erro: `A quantidade de ${g.nome} tem que ser maior que zero`, validos: null };
-    if (quantidade > Number(g.total)) return { erro: `A quantidade de ${g.nome} passa do total da categoria (${g.total})`, validos: null };
+    if (quantidade <= 0) return { erro: t("livestock.aQuantidadeDeTemQueSerMaior", "A quantidade de {{nome}} tem que ser maior que zero", { nome: g.nome }), validos: null };
+    if (quantidade > Number(g.total)) return { erro: t("livestock.aQuantidadeDePassaDoTotalDa", "A quantidade de {{nome}} passa do total da categoria ({{total}})", { nome: g.nome, total: g.total }), validos: null };
     validos.push({ grupo: g, quantidade });
   }
   return { erro: null, validos };
@@ -232,13 +234,13 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
           htmlFor={idMarca}
           antes={<input id={idMarca} type="checkbox" className="b1l__marca" aria-label={`${verbo} ${categoria}`} checked={marcada} onChange={(e) => onMarcar(e.target.checked)} />}
           rotulo={typeof categoria === "string" ? textoDeLinha(categoria) : categoria}
-          detalhe={marcada ? null : `${total} cab`}
+          detalhe={marcada ? null : t("livestock.cabecasCurto", "{{n}} cab", { n: total })}
         >
           {marcada && !semQuantidade ? (
             <span className="b1l__com-total">
-              <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} value={quantidade}
+              <input type="number" inputMode="numeric" min="1" max={total} aria-label={t("livestock.quantidadeDe", "Quantidade de {{categoria}}", { categoria })} value={quantidade}
                 onChange={(e) => { const v = cabecasDigitadasNaLinha(e.target.value, total); if (v !== null) onQuantidade(v); }} />
-              <span className="b1l__total" aria-readonly="true" aria-label={`total ${total}`}>de {total}</span>
+              <span className="b1l__total" aria-readonly="true" aria-label={t("livestock.total4", "total {{total}}", { total })}>{tn("livestock.de3", "de {{total}}", { total })}</span>
             </span>
           ) : undefined}
         </B1Linha>
@@ -259,10 +261,10 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
         </label>
         {marcada && !semQuantidade && (
           <span className="mk-mv__qtd">
-            <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} className="mk-mv__qtd-ed" value={quantidade}
+            <input type="number" inputMode="numeric" min="1" max={total} aria-label={t("livestock.quantidadeDe", "Quantidade de {{categoria}}", { categoria })} className="mk-mv__qtd-ed" value={quantidade}
               onChange={(e) => { const v = cabecasDigitadasNaLinha(e.target.value, total); if (v !== null) onQuantidade(v); }} />
-            <span className="mk-mv__de">de</span>
-            <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${total}`}><Lock size={12} aria-hidden />{total}</span>
+            <span className="mk-mv__de">{t("livestock.de2", "de")}</span>
+            <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={t("livestock.total4", "total {{total}}", { total })}><Lock size={12} aria-hidden />{total}</span>
           </span>
         )}
       </div>
@@ -288,7 +290,7 @@ export function LinhaItem({ nome, sub = null, subClasse = "mk-mv__cat-sub", aler
         {children === undefined ? undefined : total === undefined ? children : (
           <span className="b1l__com-total">
             {children}
-            <span className="b1l__total" aria-readonly="true" aria-label={totalRotulo}>de {total}</span>
+            <span className="b1l__total" aria-readonly="true" aria-label={totalRotulo}>{tn("livestock.de3", "de {{total}}", { total })}</span>
           </span>
         )}
       </B1Linha>
@@ -307,7 +309,7 @@ export function LinhaItem({ nome, sub = null, subClasse = "mk-mv__cat-sub", aler
       ) : (
         <span className="mk-mv__qtd">
           {children}
-          <span className="mk-mv__de">de</span>
+          <span className="mk-mv__de">{t("livestock.de2", "de")}</span>
           <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={totalRotulo}><Lock size={12} aria-hidden />{total}</span>
         </span>
       )}
@@ -414,16 +416,16 @@ export function CardObservacoes({ value, onChange }) {
   if (celular) {
     return (
       <div className="b1l-grupo">
-        <LancField label="Observações">
-          <B1CaixaDeObservacao value={value} onChange={onChange} aria-label="Observações" noComputador={null} />
+        <LancField label={t("common.observacoes", "Observações")}>
+          <B1CaixaDeObservacao value={value} onChange={onChange} aria-label={t("common.observacoes", "Observações")} noComputador={null} />
         </LancField>
       </div>
     );
   }
   return (
     <section className="mk-mv__card">
-      <LancField label="Observações">
-        <Input value={value} onChange={(e) => onChange(e.target.value)} className={LL_CTL} placeholder="Opcional" />
+      <LancField label={t("common.observacoes", "Observações")}>
+        <Input value={value} onChange={(e) => onChange(e.target.value)} className={LL_CTL} placeholder={t("livestock.opcional", "Opcional")} />
       </LancField>
     </section>
   );

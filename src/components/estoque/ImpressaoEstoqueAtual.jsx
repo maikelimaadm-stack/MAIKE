@@ -14,6 +14,8 @@ import {
 } from "@/lib/estoqueRelatorioRegras";
 import "@/styles/estoque-relatorio.css";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /** As colunas da folha, as mesmas em todas as categorias (por isso alinham). */
 const Colunas = () => (
@@ -42,23 +44,23 @@ export function FolhaEstoqueAtual({ r }) {
   return (
     <article className="er-folha" id="relatorio-estoque-folha" data-testid="relatorio-folha">
       <header className="er-topo">
-        <div className="er-logo">{logo ? <img src={logo} alt={`Logo ${cab.titulo}`} data-testid="relatorio-logo" /> : null}</div>
+        <div className="er-logo">{logo ? <img src={logo} alt={t("inventory.logo", "Logo {{titulo}}", { titulo: cab.titulo })} data-testid="relatorio-logo" /> : null}</div>
         <div className="er-empresa">
           <b data-testid="relatorio-empresa">{cab.titulo}</b>
           {cab.fazenda ? <span data-testid="relatorio-fazenda">{cab.fazenda}</span> : null}
           {cab.endereco ? <span data-testid="relatorio-endereco">{cab.endereco}</span> : null}
         </div>
         <div className="er-emissao">
-          Posição em <b>{formatarData(r.gerado_em)}</b>
+          {t("inventory.posicaoEm", "Posição em")} <b>{formatarData(r.gerado_em)}</b>
           <br />
-          Emitido em {formatarDataHora(r.gerado_em)}
+          {tn("inventory.emitidoEm", "Emitido em {{gerado_em}}", { gerado_em: formatarDataHora(r.gerado_em) })}
         </div>
-        <h2 className="er-titulo">Estoque atual</h2>
+        <h2 className="er-titulo">{t("inventory.estoqueAtual", "Estoque atual")}</h2>
         {filtros ? <p className="er-filtros" data-testid="relatorio-filtros">{filtros}</p> : null}
       </header>
 
       {r.categorias.length === 0 ? (
-        <p className="er-vazio" data-testid="relatorio-vazio">Nenhum produto com estes filtros.</p>
+        <p className="er-vazio" data-testid="relatorio-vazio">{t("inventory.nenhumProdutoComEstesFiltros", "Nenhum produto com estes filtros.")}</p>
       ) : (
         r.categorias.map((/** @type {any} */ g) => (
           <section className="er-sec" key={g.categoria} data-testid="relatorio-categoria">
@@ -73,13 +75,13 @@ export function FolhaEstoqueAtual({ r }) {
               <Colunas />
               <thead>
                 <tr>
-                  <th>Subcategoria</th>
-                  <th>Cód.</th>
-                  <th>Produto</th>
-                  <th className="er-c">Un.</th>
-                  <th className="er-n">Saldo</th>
-                  <th className="er-n">Custo médio (R$)</th>
-                  <th className="er-n">Valor (R$)</th>
+                  <th>{t("inventory.subcategoria", "Subcategoria")}</th>
+                  <th>{t("inventory.cod", "Cód.")}</th>
+                  <th>{t("inventory.produto", "Produto")}</th>
+                  <th className="er-c">{t("inventory.un", "Un.")}</th>
+                  <th className="er-n">{t("inventory.saldo", "Saldo")}</th>
+                  <th className="er-n">{tn("inventory.custoMedio", "Custo médio ({{valor}})", { valor: simboloDaEmpresa() })}</th>
+                  <th className="er-n">{tn("inventory.valor2", "Valor ({{valor}})", { valor: simboloDaEmpresa() })}</th>
                 </tr>
               </thead>
               <tbody>
@@ -102,7 +104,7 @@ export function FolhaEstoqueAtual({ r }) {
 
       {r.categorias.length > 0 ? (
         <section className="er-res" data-testid="relatorio-resumo">
-          <h4>Resumo por categoria</h4>
+          <h4>{t("inventory.resumoPorCategoria", "Resumo por categoria")}</h4>
           <table>
             <colgroup>
               <col style={{ width: "46%" }} />
@@ -112,10 +114,10 @@ export function FolhaEstoqueAtual({ r }) {
             </colgroup>
             <thead>
               <tr>
-                <th>Categoria</th>
-                <th className="er-n">Produtos</th>
-                <th className="er-n">Valor (R$)</th>
-                <th className="er-n">% do total</th>
+                <th>{t("common.categoria", "Categoria")}</th>
+                <th className="er-n">{t("inventory.produtos", "Produtos")}</th>
+                <th className="er-n">{tn("inventory.valor2", "Valor ({{valor}})", { valor: simboloDaEmpresa() })}</th>
+                <th className="er-n">{t("inventory.doTotal", "% do total")}</th>
               </tr>
             </thead>
             <tbody>
@@ -134,7 +136,7 @@ export function FolhaEstoqueAtual({ r }) {
 
       <div className="er-total" data-testid="relatorio-total">
         <span>
-          Total geral
+          {t("inventory.totalGeral", "Total geral")}
           <small>
             {textoCategorias(Number(total.categorias) || 0)} · {textoProdutos(Number(total.produtos) || 0)}
           </small>
@@ -142,8 +144,8 @@ export function FolhaEstoqueAtual({ r }) {
         <b>{formatarReais(total.valor)}</b>
       </div>
       <footer className="er-rod">
-        <span>MAIKE · Estoque</span>
-        <span>Impresso em {formatarDataHora(new Date().toISOString())}</span>
+        <span>{t("inventory.maikeEstoque", "MAIKE · Estoque")}</span>
+        <span>{tn("inventory.impressoEm", "Impresso em {{valor}}", { valor: formatarDataHora(new Date().toISOString()) })}</span>
       </footer>
     </article>
   );

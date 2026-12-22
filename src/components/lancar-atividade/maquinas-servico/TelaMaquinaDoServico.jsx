@@ -3,6 +3,7 @@ import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
 import TelaLancamentosDaMaquina from "./TelaLancamentosDaMaquina";
 import { nomesDaMaquina } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 /**
  * A tela da máquina do serviço (artefato: Hve): o título é a máquina ("TR-01 · TRATOR 01"), o corpo é
@@ -24,7 +25,7 @@ export default function TelaMaquinaDoServico({ item, sub, podeLancar, onVoltar, 
       onVoltar={onVoltar}
       chaveTela={`maquina-${item.id}`}
       anim="empurrar"
-      rodape={podeLancar ? <RodapeBotoes itens={[{ chave: "dia", rotulo: "Lançar o dia", tom: "verde", onClick: () => onAcao("dia") }]} /> : null}
+      rodape={podeLancar ? <RodapeBotoes itens={[{ chave: "dia", rotulo: t("common.lancarODia", "Lançar o dia"), tom: "verde", onClick: () => onAcao("dia") }]} /> : null}
       data-testid="atividade-tela-maquina"
     >
       <TelaLancamentosDaMaquina item={item} podeLancar={podeLancar} onAcao={onAcao} {...resto} />

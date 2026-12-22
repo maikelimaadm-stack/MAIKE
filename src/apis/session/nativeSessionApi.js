@@ -39,6 +39,7 @@ import {
 } from '@/lib/auth/nativeTokenStorage';
 import { setOfflineTenant, clearOfflineTenant, getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { lembrarSessaoOffline, lerSessaoOffline, esquecerSessaoOffline } from '@/lib/auth/sessaoOfflineLocal';
+import { esquecerPrazoSemServidor, prazoSemServidorAcabou } from '@/lib/auth/prazoSemServidor';
 
 const RESOURCE = 'SessaoNativa';
 const ctx = (operation) => ({ operation, resource: RESOURCE });
@@ -107,6 +108,7 @@ const descartarSessaoLocal = () => {
   clearNativeToken();
   clearOfflineTenant();
   esquecerSessaoOffline();
+  esquecerPrazoSemServidor();
 };
 
 /**
@@ -419,9 +421,10 @@ export const restaurarSessao = async () => {
 };
 
 /**
- * Contexto para abrir sem internet, ou `null` (D-PROD-294). Exige as três
- * coisas: token guardado no aparelho, ainda no prazo pelo relógio local, e o
- * último contexto confirmado ser do mesmo tenant dono do armazenamento offline.
+ * Contexto para abrir sem internet, ou `null` (D-PROD-294). Exige: token
+ * guardado no aparelho, ainda no prazo pelo relógio local, o último contexto
+ * confirmado ser do mesmo tenant dono do armazenamento offline e o prazo sem
+ * falar com o servidor não ter acabado (D-PROD-692).
  *
  * @returns {ContextoDeSessao|null}
  */
@@ -431,7 +434,21 @@ const sessaoOfflineUtilizavel = () => {
   if (validade === null || validade <= Date.now()) return null;
   const salvo = lerSessaoOffline();
   if (!salvo || salvo.cliente_id !== getOfflineTenant()) return null;
+  // D-PROD-692: por último, porque a conferência conta o tempo que passou.
+  if (prazoSemServidorAcabou()) return null;
   return salvo;
+};
+
+/**
+ * D-PROD-692 — há sessão guardada, mas o tempo sem falar com o servidor acabou (o token venceu ou passou do prazo)? Só
+ * para a tela explicar o motivo e para fechar o app que ficou aberto; a fila de envio não é tocada.
+ *
+ * @returns {boolean}
+ */
+export const sessaoGuardadaVencida = () => {
+  if (!hasNativeToken() || !tokenLembrado() || !lerSessaoOffline()) return false;
+  const validade = validadeLocalDoToken();
+  return validade === null || validade <= Date.now() || prazoSemServidorAcabou();
 };
 
 /**

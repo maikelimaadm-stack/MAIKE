@@ -384,9 +384,39 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // excluido_em, excluido_por_id, excluido_por_nome; "DiarioMaquinaProduto": movimentacao_estorno_id, excluido_em) e 1
   // índice não único. Nenhum DROP, RENAME, ALTER COLUMN ou DML.
   '20270103100000_manutencao_bem': 'fd220ea04f3aac1a1e74d51be4829bb86702af8dd4056159ef485d47a6daed65',
+  // D-PROD-672: EXPAND (aplicar só com o GO escrito do proprietário) — valores da compra na Central de Lançamentos:
+  // tabela nova "OperacaoFinanceiraDespesa" (despesas de aquisição) com RLS, 2 uniques e 2 índices tenant-first, 1 CHECK
+  // e FKs compostas RESTRICT (Cliente, OperacaoFinanceira, Fornecedor); 16 colunas anuláveis sem DEFAULT em 2 tabelas
+  // antigas ("OperacaoFinanceira": desconto_tipo, desconto_percentual, acrescimo_tipo, acrescimo_percentual,
+  // valor_desconto_geral, valor_acrescimo_geral, valor_despesas_documento, valor_despesas_externas;
+  // "OperacaoFinanceiraItem": desconto_tipo, desconto_informado, valor_desconto_item, acrescimo_tipo,
+  // acrescimo_informado, valor_acrescimo_item, valor_despesas_documento, valor_despesas_externas). Nenhum CHECK em
+  // tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270104100000_financeiro_valores_aquisicao': '9c477f9e816225c07dce0599f73bc3e4fe12a1f1655d0889909a14bceccae355',
+  // D-PROD-672: EXPAND (aplicar só com o GO escrito do proprietário) — desconto e acréscimo na entrada do Estoque: 12
+  // colunas anuláveis sem DEFAULT em 2 tabelas antigas ("EntradaEstoqueItem": desconto_tipo, desconto_informado,
+  // valor_desconto, acrescimo_tipo, acrescimo_informado, valor_acrescimo; "EntradaEstoque": desconto_geral_tipo,
+  // desconto_geral_informado, valor_desconto_geral, acrescimo_geral_tipo, acrescimo_geral_informado,
+  // valor_acrescimo_geral). Nenhuma tabela nova, índice, CHECK, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270104110000_estoque_entrada_ajustes': '7f21ec09d468d629465c531470bbdd312bb2c6173c8b0e977907d9d86abf0e4e',
+  // D-PROD-671: EXPAND (aplicar só com o GO escrito do proprietário) — vínculos Estoque × Financeiro: 6 colunas
+  // anuláveis sem DEFAULT em 3 tabelas antigas ("OperacaoFinanceira": efeito_estoque; "EntradaEstoque": documento_chave,
+  // operacao_financeira_id; "SaidaEstoque": documento_chave, documento_numero, operacao_financeira_id) e 4 índices NÃO
+  // únicos tenant-first. Nenhuma tabela nova, UNIQUE, CHECK, FK, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270105100000_estoque_financeiro_vinculos': 'aa0a2b56ac3d27f4040d64b0538876fa2f7e0d1eb3f91315fef79c28cbc0944e',
+  // D-PROD-673: EXPAND (aplicar só pela permissão do proprietário) — lote do fabricante e validade na linha do lançamento
+  // da Central: 2 colunas anuláveis sem DEFAULT em "OperacaoFinanceiraItem". Nenhuma tabela nova, índice, UNIQUE,
+  // CHECK, FK, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270106100000_financeiro_item_lote': '4b00f6d8e9b2435954f17c0e33a58abaf419eb04dc8f31709fe59b675563666b',
+  // D-PROD-679: CONTRACT que só alarga (aplicar só pela permissão do proprietário) — os 3 custos de máquina de
+  // DECIMAL(14,2) para DECIMAL(16,4) ("DiarioMaquina".custo, "ManutencaoBem".valor_mao_de_obra e valor_terceiro), para a
+  // moeda de três casas. Nenhuma coluna removida, renomeada ou criada, nenhuma tabela criada ou apagada, nenhum DML.
+  '20270107100000_custos_maquina_quatro_casas': '369ba9e8deb3b375e641ffef1cdf087d748e299742205950635d4633c9967fdf',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-672 (valores da compra na Central): RLS/REVOKE da tabela nova OperacaoFinanceiraDespesa (mesmo corpo, lista nova).
+  '22b9fe5c6278f614437d2e313723db2732f56db8afd964ea32cd37e35f76d5f5',
   // D-PROD-644 (manutenção do bem): RLS/REVOKE das tabelas novas PlanoManutencaoBem, ManutencaoBem e ManutencaoBemItem (mesmo corpo, lista nova).
   '378341df29ac16585c939ddd50e72341fb2f934931ca10d4d472729ea627dc59',
   // D-PROD-629 (tarefas longas do MAK IA): RLS/REVOKE da tabela nova TarefaAssistente (mesmo corpo, lista nova).
@@ -1287,6 +1317,23 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_cliente_id_operador_id_fkey" FOREIGN KEY ("cliente_id", "operador_id") REFERENCES "Fornecedor"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_cliente_id_servico_tipo_id_fkey" FOREIGN KEY ("cliente_id", "servico_tipo_id") REFERENCES "TipoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_area_feita_check" CHECK ("area_feita" IS NULL OR "area_feita" >= 0)',
+    ]),
+  }),
+  // D-PROD-679: os 3 custos de máquina com 4 casas (moeda de três casas). A mudança só ALARGA: DECIMAL(14,2) →
+  // DECIMAL(16,4), os mesmos 12 dígitos inteiros e mais 2 casas; nenhum valor muda, nenhuma coluna sai, muda de nome ou
+  // de obrigatoriedade, nenhuma tabela é criada ou apagada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa
+  // ALTER COLUMN em tabela antiga. Formato da D-PROD-552: depois da guarda (hash pinado; confere que as 2 tabelas existem
+  // e que as 3 colunas ainda são DECIMAL(14,2), e trava as 2 em ACCESS EXCLUSIVE), EXATAMENTE as 3 instruções abaixo,
+  // nesta ordem (texto pinado). A guarda só cita as 2 tabelas.
+  '20270107100000_custos_maquina_quatro_casas': Object.freeze({
+    decisao: 'D-PROD-679',
+    guarda_sha256: 'e77b122b26259835a6e71deadbd86c9a2e8c0c238e60570df84ab86f941afa3b',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['DiarioMaquina', 'ManutencaoBem']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "DiarioMaquina" ALTER COLUMN "custo" SET DATA TYPE DECIMAL(16,4)',
+      'ALTER TABLE "ManutencaoBem" ALTER COLUMN "valor_mao_de_obra" SET DATA TYPE DECIMAL(16,4)',
+      'ALTER TABLE "ManutencaoBem" ALTER COLUMN "valor_terceiro" SET DATA TYPE DECIMAL(16,4)',
     ]),
   }),
 });

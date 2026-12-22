@@ -34,6 +34,7 @@ import { blobDoDataUrl, comoDataUrl, eBlob } from '@/lib/arquivos/conteudoBinari
 import { TIPO_ACAO_TAREFA, TIPO_COMENTARIO_TAREFA } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { STATUS_TAREFA, aplicarAcaoLocal, eventoDaAcao, rotuloDaAcao, transicaoPermitida } from '@/lib/tarefas/regrasDaTarefa';
 import { ENTIDADE_OFFLINE, operacoesDaTarefa } from './lancamentoTarefaNativePort.js';
+import { t } from '@/lib/i18n';
 
 /** @param {unknown} texto */
 const comMaiuscula = (texto) => {
@@ -77,7 +78,7 @@ export const tarefaComPendenciaNaFilaAntiga = async (tarefaId, { comEdicao = tru
 };
 
 /** @param {any} p */
-const tituloDe = (p) => (typeof p?.titulo === 'string' && p.titulo.trim() ? p.titulo.trim() : 'sem título');
+const tituloDe = (p) => (typeof p?.titulo === 'string' && p.titulo.trim() ? p.titulo.trim() : t("activities.semTitulo", "sem título"));
 
 /**
  * Foto ou áudio guardado no aparelho → o endereço `data:` que o servidor aceita. Texto (o `data:` de item antigo, ou
@@ -187,7 +188,7 @@ export const registrarEnviosDaTarefa = () => {
     versao: 1,
     offline: true,
     recursos: (p) => [recursoDaTarefa(p?.tarefa_id)],
-    rotulo: (p) => `Tarefa ${tituloDe(p)}: ${rotuloDaAcao(p?.acao) || 'ação'}`,
+    rotulo: (p) => t("activities.tarefa", "Tarefa {{p}}: {{acao}}", { p: tituloDe(p), acao: rotuloDaAcao(p?.acao) || t("activities.acao", "ação") }),
     // O mapa relê as tarefas e o histórico quando a ação chega ao servidor.
     atualiza: ['tarefas', 'historicoTarefa'],
     esperar: (p) => tarefaComPendenciaNaFilaAntiga(p?.tarefa_id, { comEdicao: true }),
@@ -207,7 +208,7 @@ export const registrarEnviosDaTarefa = () => {
     versao: 1,
     offline: true,
     recursos: (p) => [recursoDaTarefa(p?.tarefa_id)],
-    rotulo: (p) => `Tarefa ${tituloDe(p)}: comentário`,
+    rotulo: (p) => t("activities.tarefaComentario", "Tarefa {{p}}: comentário", { p: tituloDe(p) }),
     // Independente: o comentário não entra na ordem das ações (ver o cabeçalho).
     independente: true,
     atualiza: ['tarefas', 'historicoTarefa'],

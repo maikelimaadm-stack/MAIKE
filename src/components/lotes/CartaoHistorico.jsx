@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useLancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 /*
  * D-PROD-222 — o cartão dos históricos do manejo como peça comum.
@@ -110,24 +111,24 @@ export default function CartaoHistorico({ selos, titulo, rodape, cancelado = fal
  */
 export function EstadoHistorico({ tipo = "vazio", children, erro, onTentarDeNovo }) {
   if (tipo === "carregando") {
-    return <div role="status" className="text-center text-sm text-[color:var(--ds-texto-2)]">{children || "Carregando histórico..."}</div>;
+    return <div role="status" className="text-center text-sm text-[color:var(--ds-texto-2)]">{children || t("livestock.carregandoHistorico", "Carregando histórico...")}</div>;
   }
   if (tipo === "erro") {
-    const motivo = erro !== undefined && erro !== null ? getApiErrorMessage(erro, "Tente novamente em instantes.") : null;
+    const motivo = erro !== undefined && erro !== null ? getApiErrorMessage(erro, t("livestock.tenteNovamenteEmInstantes", "Tente novamente em instantes.")) : null;
     const botao = onTentarDeNovo ? (
       <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => onTentarDeNovo()}>
-        Tentar novamente
+        {t("common.tentarNovamente", "Tentar novamente")}
       </Button>
     ) : null;
     return (
       <div role="alert" className="space-y-2 py-6 text-center text-sm text-[color:var(--ds-texto-2)]">
-        <div>{children || "Não foi possível carregar o histórico."}</div>
+        <div>{children || t("livestock.naoFoiPossivelCarregarOHistorico", "Não foi possível carregar o histórico.")}</div>
         {motivo ? <div className="text-[11px] text-[color:var(--ds-texto-2)]">{motivo}</div> : null}
         {botao}
       </div>
     );
   }
-  return <div className="text-center py-8 text-[color:var(--ds-texto-2)] text-sm">{children || "Nenhum lançamento encontrado"}</div>;
+  return <div className="text-center py-8 text-[color:var(--ds-texto-2)] text-sm">{children || t("livestock.nenhumLancamentoEncontrado2", "Nenhum lançamento encontrado")}</div>;
 }
 
 /**

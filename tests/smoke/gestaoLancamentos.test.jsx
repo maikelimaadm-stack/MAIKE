@@ -305,6 +305,39 @@ describe('LANC-2 — as quatro combinações geram o DOC canônico (string, sem 
     });
   });
 
+  it('D-PROD-721: compra com o total digitado, desconto do item, desconto geral em percentual e frete: o total da tela é o do servidor', async () => {
+    await montar();
+    await novo();
+    await escolher('seletor-parceiro', /AGROPECUÁRIA BOA VISTA/);
+    await radio('Com produtos');
+    await aba(/Itens/);
+    await escolher('seletor-produto-0', /SAL MINERAL 80/);
+    await escolher('seletor-local-0', /DEPÓSITO SEDE/);
+    digitar('item-0-quantidade', '100');
+    digitar('item-0-subtotal', '1100');
+    expect(screen.getByTestId('item-0-valor-unitario')).toHaveValue('11');
+    await clicar(screen.getByTestId('item-0-detalhe-abrir'));
+    digitar('item-0-desconto', '100');
+    await clicar(screen.getByTestId('lancamento-adicionar-despesa'));
+    digitar('lancamento-despesa-0-valor', '60');
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Desconto geral em' }), 'Percentual');
+    digitar('valor-desconto', '10');
+    expect(screen.getByTestId('resumo-desconto-geral')).toHaveTextContent(/100,00/);
+    expect(screen.getByTestId('total-lancamento')).toHaveTextContent(/R\$\s960,00/);
+    expect(screen.getByTestId('item-0-custo-final')).toHaveTextContent(/9,60/);
+    fireEvent.change(screen.getByTestId('data-operacional'), { target: { value: '2026-11-07' } });
+    await clicar(screen.getByTestId('declaracao-efeito-fisico'));
+    await escolher('seletor-natureza-0', /INSUMOS \/ NUTRIÇÃO/);
+    await salvar();
+    await waitFor(() => expect(chamadas('POST', '/operacoes-financeiras')).toHaveLength(1));
+    const corpo = bodyUnico('POST', '/operacoes-financeiras');
+    expect(corpo).toMatchObject({
+      desconto_percentual: '10', despesas: [{ tipo: 'FRETE', valor: '60', criterio: 'VALOR', cobranca: 'NESTE_DOCUMENTO' }],
+      itens: [{ quantidade: '100', valor_unitario: '11', desconto: { tipo: 'VALOR', valor: '100' } }], parcelas: [{ valor: '960.00' }],
+    });
+    expect(corpo).not.toHaveProperty('valor_desconto');
+  });
+
   it('A PAGAR · com produtos (compra em SACO) · parcelado: kg convertido, declaração física e gerador com resto na ÚLTIMA', async () => {
     await montar();
     await novo();
@@ -317,7 +350,7 @@ describe('LANC-2 — as quatro combinações geram o DOC canônico (string, sem 
     await escolherOpcao(item.getByRole('combobox', { name: 'Unidade do item 1' }), 'Saco'); // D-PROD-593: opção sem tudo em maiúsculas
     digitar('item-0-quantidade', '4');
     digitar('item-0-valor-unitario', '250');
-    expect(screen.getByTestId('item-0-subtotal')).toHaveTextContent(/R\$\s1\.000,00/);
+    expect(screen.getByTestId('item-0-subtotal')).toHaveValue('1.000,00'); // D-PROD-721: o total também se digita
     expect(screen.getByTestId('item-0-kg')).toHaveTextContent(/100 kg/);
     fireEvent.change(screen.getByTestId('data-operacional'), { target: { value: '2026-11-07' } });
     await clicar(screen.getByTestId('declaracao-efeito-fisico'));
@@ -934,8 +967,8 @@ describe('LANC-6 — botões seguem a ação exata da permissão', () => {
     );
     expect(mensagemErroGestao(e('FINANCEIRO_DATA_FUTURA', { details: { data: '2026-11-09', hoje: '2026-11-08', fuso: 'America/Sao_Paulo' } }), 'x')).toMatch(/09\/11\/2026 é futura.*08\/11\/2026/);
     expect(mensagemErroGestao(e('IDEMPOTENCY_CONFLICT'), 'x')).not.toMatch(/áreas/);
-    // D-PROD-261 (R-DEDUPE): documento de entrada manual numa compra com produtos.
-    expect(mensagemErroGestao(e('OPERACAO_DOCUMENTO_DUPLICADO', { reason: 'documento_de_entrada_manual', details: { entrada_numero: '12' } }), 'x')).toMatch(/entrada manual de estoque nº 12.*sem produtos/);
+    // D-PROD-261 (R-DEDUPE) e D-PROD-724: documento de entrada manual numa compra com produtos aponta a ligação.
+    expect(mensagemErroGestao(e('OPERACAO_DOCUMENTO_DUPLICADO', { reason: 'documento_de_entrada_manual', details: { entrada_numero: '12' } }), 'x')).toMatch(/entrada manual de estoque nº 12.*Já entrou/);
     expect(mensagemErroGestao(e('OPERACAO_DOCUMENTO_DUPLICADO', { reason: 'documento_duplicado' }), 'x')).toMatch(/mesmo|parceiro/);
     expect(mensagemErroGestao(e('IDEMPOTENCY_EFEITO_EXCLUIDO'), 'x')).toMatch(/já foi descartado.*Salve de novo/);
     expect(mensagemErroGestao(e('CONCURRENCY_CONFLICT'), 'x', { comandoIdempotente: true })).toMatch(/não será duplicado/);
@@ -950,10 +983,9 @@ describe('LANC-6 — botões seguem a ação exata da permissão', () => {
 });
 
 describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo rateados por item)', () => {
-  // 8.000,00 (3.200 kg) + frete 1.000,00; desconto 500,00 e acréscimo 90,00 →
-  // desconto 444,44 + 55,56 (sobra ao maior resto), acréscimo 80,00 + 10,00;
-  // líquido 7.635,56 + 954,44 = 8.590,00; custo 7.635,56 / 3.200 = 2,3861125/kg exato com 8 casas
-  // (D-PROD-645; com 4 casas dava 2,3861 e diferença 0,04 fora do custo).
+  // 8.000,00 (3.200 kg) + frete 1.000,00; desconto 500,00 e acréscimo 90,00 → D-PROD-672: o cabeçalho vai só para a
+  // mercadoria (o frete é serviço e fica com 1.000,00): líquido 7.590,00 + 1.000,00 = 8.590,00; custo 7.590,00 / 3.200
+  // = 2,371875/kg exato com 8 casas. Antes da D-PROD-672 o rateio ia às duas linhas (444,44 + 55,56 e 80,00 + 10,00).
   const compraComFrete = (extra = {}) =>
     corpoBase({
       conteudo: 'COM_PRODUTOS',
@@ -1011,17 +1043,17 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     const item1 = within(dialogo).getByTestId('previa-rateio-item-1');
     expect(item1).toHaveTextContent(/SAL MINERAL 80|MILHO MOÍDO/);
     expect(within(item1).getByTestId('previa-rateio-item-1-subtotal')).toHaveTextContent(/R\$\s8\.000,00/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-desconto')).toHaveTextContent(/R\$\s444,44/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-acrescimo')).toHaveTextContent(/R\$\s80,00/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-liquido')).toHaveTextContent(/R\$\s7\.635,56/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-custo-kg')).toHaveTextContent(/R\$\s2,3861125\/kg/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-desconto')).toHaveTextContent(/R\$\s500,00/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-acrescimo')).toHaveTextContent(/R\$\s90,00/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-liquido')).toHaveTextContent(/R\$\s7\.590,00/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-custo-kg')).toHaveTextContent(/R\$\s2,371875\/kg/);
     expect(within(item1).getByTestId('previa-rateio-item-1-residuo')).toHaveTextContent(/R\$\s0,00/);
     expect(item1).toHaveTextContent(/Diferença de arredondamento do custo/);
     const item2 = within(dialogo).getByTestId('previa-rateio-item-2');
     expect(item2).toHaveTextContent(/FRETE/);
-    expect(within(item2).getByTestId('previa-rateio-item-2-desconto')).toHaveTextContent(/R\$\s55,56/);
-    expect(within(item2).getByTestId('previa-rateio-item-2-acrescimo')).toHaveTextContent(/R\$\s10,00/);
-    expect(within(item2).getByTestId('previa-rateio-item-2-liquido')).toHaveTextContent(/R\$\s954,44/);
+    expect(within(item2).getByTestId('previa-rateio-item-2-desconto')).toHaveTextContent(/R\$\s0,00/);
+    expect(within(item2).getByTestId('previa-rateio-item-2-acrescimo')).toHaveTextContent(/R\$\s0,00/);
+    expect(within(item2).getByTestId('previa-rateio-item-2-liquido')).toHaveTextContent(/R\$\s1\.000,00/);
     // Serviço não tem custo por kg nem diferença de arredondamento.
     expect(within(item2).queryByTestId('previa-rateio-item-2-custo-kg')).toBeNull();
     expect(within(item2).queryByTestId('previa-rateio-item-2-residuo')).toBeNull();

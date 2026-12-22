@@ -1,0 +1,6 @@
+\set ON_ERROR_STOP on
+SELECT relname AS tabela, n_live_tup AS linhas, pg_size_pretty(pg_table_size(relid)) AS dados, pg_size_pretty(pg_indexes_size(relid)) AS indices FROM pg_stat_user_tables WHERE schemaname='public' AND n_live_tup>1000 ORDER BY pg_total_relation_size(relid) DESC;
+SELECT (SELECT count(*) FROM "Cliente") clientes,(SELECT count(*) FROM "Empresa") empresas,(SELECT count(*) FROM "Usuario") usuarios,(SELECT sum(quantidade_cabecas) FROM "PosicaoRebanho") cabecas,
+ (SELECT count(*) FROM "EventoRebanho")+(SELECT count(*) FROM "MovimentacaoEstoque" WHERE origem_sistema<>'apontamento_atividade' AND origem_sistema<>'abastecimento_patrimonio')+(SELECT count(*) FROM "AbastecimentoBem")+(SELECT count(*) FROM "OperacaoFinanceira")+(SELECT count(*) FROM "ApontamentoAtividade")+(SELECT count(*) FROM "LancamentoTarefa")+(SELECT count(*) FROM "HistoricoLancamentoTarefa")+(SELECT count(*) FROM "SuplementacaoEvento")+(SELECT count(*) FROM "AuditLog") AS movimentacoes,
+ pg_size_pretty(pg_database_size(current_database())) banco;
+SELECT count(*) AS partidas_de_outra_empresa FROM "PartidaRebanho" x JOIN "PosicaoRebanho" p ON p.id=x.posicao_id WHERE p.empresa_id<>x.empresa_id OR p.cliente_id<>x.cliente_id;

@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isAppNativo } from '@/config/runtimeConfig';
 import { vozNaturalDaResposta } from '@/services/assistenteService';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { t } from '@/lib/i18n';
 
 /**
  * D-PROD-598 — falar com o MAK IA e ouvir a resposta.
@@ -160,31 +161,31 @@ const falaDoNavegador = () => (typeof window !== 'undefined' && window.speechSyn
  * @param {unknown} texto
  */
 export const textoParaFalar = (texto) => {
-  let t = String(texto ?? '');
-  t = t.replace(/```[\s\S]*?```/g, ' ');
-  t = t
+  let tt = String(texto ?? '');
+  tt = tt.replace(/```[\s\S]*?```/g, ' ');
+  tt = tt
     .split('\n')
     .filter((l) => !/^\s*\|?\s*:?-{3,}/.test(l))
     .map((l) => l.replace(/\|/g, ', '))
     .join('\n');
-  t = t.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
-  t = t.replace(/^\s{0,3}#{1,6}\s+/gm, '').replace(/^\s*[-*+]\s+/gm, '').replace(/^\s*\d+[.)]\s+/gm, '');
-  t = t.replace(/[*_`~>#]/g, '');
-  t = t.replace(/\s*\n+\s*/g, '. ').replace(/\s{2,}/g, ' ').replace(/(\.\s*){2,}/g, '. ').replace(/^[.,\s]+/, '').trim();
-  if (t.length > MAX_FALA) {
-    const corte = t.lastIndexOf('. ', MAX_FALA);
-    t = `${t.slice(0, corte > 200 ? corte + 1 : MAX_FALA)} O resto está na tela.`;
+  tt = tt.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  tt = tt.replace(/^\s{0,3}#{1,6}\s+/gm, '').replace(/^\s*[-*+]\s+/gm, '').replace(/^\s*\d+[.)]\s+/gm, '');
+  tt = tt.replace(/[*_`~>#]/g, '');
+  tt = tt.replace(/\s*\n+\s*/g, '. ').replace(/\s{2,}/g, ' ').replace(/(\.\s*){2,}/g, '. ').replace(/^[.,\s]+/, '').trim();
+  if (tt.length > MAX_FALA) {
+    const corte = tt.lastIndexOf('. ', MAX_FALA);
+    tt = t("settings.oRestoEstaNaTela", "{{valor}} O resto está na tela.", { valor: tt.slice(0, corte > 200 ? corte + 1 : MAX_FALA) });
   }
-  return t;
+  return tt;
 };
 
 /** @param {string} codigo erro do reconhecedor (navegador ou plugin) */
 export const mensagemDoErroDeVoz = (codigo) => {
-  if (codigo === 'not-allowed' || codigo === 'service-not-allowed' || codigo === 'sem_permissao') return MENSAGEM_SEM_PERMISSAO_VOZ;
-  if (codigo === 'no-speech' || codigo === 'nao_ouvi') return MENSAGEM_NAO_OUVI;
-  if (codigo === 'network' || codigo === 'sem_internet') return MENSAGEM_SEM_INTERNET_VOZ;
+  if (codigo === 'not-allowed' || codigo === 'service-not-allowed' || codigo === 'sem_permissao') return t("settings.libereOMicrofoneParaFalarComO", "Libere o microfone para falar com o MAK IA.");
+  if (codigo === 'no-speech' || codigo === 'nao_ouvi') return t("settings.naoOuviNadaToqueNoMicrofoneE", "Não ouvi nada. Toque no microfone e fale de novo.");
+  if (codigo === 'network' || codigo === 'sem_internet') return t("settings.semInternetParaEntenderAFalaAgora", "Sem internet para entender a fala agora.");
   if (codigo === 'aborted' || codigo === 'cancelado' || codigo === 'eco') return null;
-  return MENSAGEM_VOZ_FALHOU;
+  return t("settings.naoDeuParaOuvirAgoraTenteDe", "Não deu para ouvir agora. Tente de novo ou escreva.");
 };
 
 /**

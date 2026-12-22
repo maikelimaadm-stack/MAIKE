@@ -56,6 +56,8 @@ import {
 } from "@/components/lancar-atividade/maquinas-servico";
 import { DadoDoResumo, ResumoDoServico } from "@/components/lancar-atividade/maquinas-servico/pecas";
 import { ManutencaoDoBem, TelaHistoricoDaMaquina, bemDasTelas } from "@/components/manutencao-bem";
+import { casasDaEmpresa, comSimbolo } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 // R17: os ícones de ação, de controle e das atividades vêm da biblioteca única.
 const Mais = ICONE_DA_ACAO.novo.web;
@@ -161,7 +163,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   if (tela === "lancadas") {
     return (
       <>
-        <CascaDetalhe titulo="Lançadas" sub={nome} onVoltar={() => ir("quadros", "voltar")} chaveTela="lancadas" anim={anim} data-testid="atividade-tela-lancadas">
+        <CascaDetalhe titulo={t("activities.lancadas", "Lançadas")} sub={nome} onVoltar={() => ir("quadros", "voltar")} chaveTela="lancadas" anim={anim} data-testid="atividade-tela-lancadas">
           <ListaDeLancadas itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} filtros={FILTROS_ORIGEM} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} />
         </CascaDetalhe>
         {lancamentoAberto}
@@ -265,10 +267,10 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       for (const p of dados.processos || []) {
         for (const e of p.etapas || []) if (`etapa:${e.id}` === id) return `${String(e.tipo_atividade_nome || "").toUpperCase()} · ${p.area_nome || ""}`;
       }
-      return "outro serviço";
+      return t("activities.outroServico", "outro serviço");
     }
     const avulso = (dados.avulsos || []).find((/** @type {any} */ a) => String(a.id) === id);
-    return avulso ? `${String(avulso.tipo_atividade_nome || "").toUpperCase()} · ${avulso.area_nome || ""}` : "outro serviço";
+    return avulso ? `${String(avulso.tipo_atividade_nome || "").toUpperCase()} · ${avulso.area_nome || ""}` : t("activities.outroServico", "outro serviço");
   };
   /** O lançamento sem planejamento do tipo, no pasto (travado). @param {any} tipo */
   const lancamentoDoTipo = (tipo) =>
@@ -318,7 +320,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     const comecar = (tipo) => {
       const aberto = servicoDoTipo(tipo);
       if (aberto) {
-        notifySuccess("Já está em andamento", "Este serviço já está aberto neste pasto: abrindo ele.");
+        notifySuccess(t("activities.jaEstaEmAndamento", "Já está em andamento"), t("activities.esteServicoJaEstaAbertoNestePasto", "Este serviço já está aberto neste pasto: abrindo ele."));
         setPainel("fechada");
         ir({ andamento: aberto.tipoId }, "empurrar");
         return;
@@ -340,26 +342,26 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       return (
         <>
           <CascaDetalhe
-            titulo="Nova atividade"
+            titulo={t("activities.novaAtividade", "Nova atividade")}
             sub={nome}
             onVoltar={() => ir("quadros", "voltar")}
             chaveTela="nova"
             anim={anim}
-            rodape={<RodapeBotoes itens={[{ chave: "confirmar", rotulo: "Confirmar", tom: "verde", desabilitado: !escolha.grupo || !grupos.has(String(escolha.grupo)), onClick: confirmar }]} />}
+            rodape={<RodapeBotoes itens={[{ chave: "confirmar", rotulo: t("common.confirmar", "Confirmar"), tom: "verde", desabilitado: !escolha.grupo || !grupos.has(String(escolha.grupo)), onClick: confirmar }]} />}
             data-testid="atividade-tela-nova"
           >
             <div className="mk-atp">
-              <div className="mk-atp__pergunta">O que foi feito?</div>
+              <div className="mk-atp__pergunta">{t("activities.oQueFoiFeito", "O que foi feito?")}</div>
               <input
                 className="mk-atp__busca"
                 type="search"
-                placeholder="Pesquisar"
+                placeholder={t("common.pesquisar2", "Pesquisar")}
                 value={escolha.busca}
                 onChange={(e) => setEscolha((x) => ({ ...x, busca: e.target.value }))}
-                aria-label="Buscar operação"
+                aria-label={t("activities.buscarOperacao", "Buscar operação")}
               />
               {lista.length ? (
-                <div className="mk-atp__lista" role="radiogroup" aria-label="Operação">
+                <div className="mk-atp__lista" role="radiogroup" aria-label={t("activities.operacao", "Operação")}>
                   {lista.map(([grupo, tipos]) => (
                     <button
                       key={grupo}
@@ -385,7 +387,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
                   ))}
                 </div>
               ) : (
-                <div className="mk-atp__vazio">Nada encontrado.</div>
+                <div className="mk-atp__vazio">{t("activities.nadaEncontrado", "Nada encontrado.")}</div>
               )}
             </div>
           </CascaDetalhe>
@@ -399,7 +401,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     return (
       <>
         <CascaDetalhe
-          titulo={nomeDoGrupo(String(escolha.grupo || "Nova atividade"))}
+          titulo={nomeDoGrupo(String(escolha.grupo || t("activities.novaAtividade", "Nova atividade")))}
           sub={nome}
           onVoltar={() => {
             setEscolha((x) => ({ ...x, busca: "" }));
@@ -407,29 +409,29 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           }}
           chaveTela="nova-servico"
           anim={anim}
-          rodape={<RodapeBotoes itens={[{ chave: "confirmar", rotulo: "Confirmar", tom: "verde", desabilitado: !escolhido, onClick: () => (escolhido ? comecar(escolhido) : null) }]} />}
+          rodape={<RodapeBotoes itens={[{ chave: "confirmar", rotulo: t("common.confirmar", "Confirmar"), tom: "verde", desabilitado: !escolhido, onClick: () => (escolhido ? comecar(escolhido) : null) }]} />}
           data-testid="atividade-tela-servico"
         >
           <div className="mk-atp">
-            <div className="mk-atp__pergunta">Qual serviço?</div>
-            <div className="mk-atp__lista" role="radiogroup" aria-label="Serviço">
-              {tiposDoGrupo.map((t) => (
+            <div className="mk-atp__pergunta">{t("activities.qualServico", "Qual serviço?")}</div>
+            <div className="mk-atp__lista" role="radiogroup" aria-label={t("activities.servico", "Serviço")}>
+              {tiposDoGrupo.map((tt) => (
                 <button
-                  key={t.id}
+                  key={tt.id}
                   type="button"
                   role="radio"
-                  aria-checked={escolha.tipo === String(t.id)}
+                  aria-checked={escolha.tipo === String(tt.id)}
                   className="mk-atp__linha mk-atp__opcao"
-                  onClick={() => setEscolha((x) => ({ ...x, tipo: String(t.id) }))}
+                  onClick={() => setEscolha((x) => ({ ...x, tipo: String(tt.id) }))}
                   data-testid="atividade-quadro-tipo"
                 >
                   <span className="mk-atp__radio" aria-hidden />
                   <span className="mk-atp__linha-txt">
                     <strong>
-                      {nomeDoGrupo(String(t.nome || ""))}
-                      {servicoDoTipo(t) ? <span className="mk-atp__pilula mk-atp__pilula--mini">Em andamento</span> : null}
+                      {nomeDoGrupo(String(tt.nome || ""))}
+                      {servicoDoTipo(tt) ? <span className="mk-atp__pilula mk-atp__pilula--mini">{t("activities.emAndamento", "Em andamento")}</span> : null}
                     </strong>
-                    <small>{detalheDoTipo(t)}</small>
+                    <small>{detalheDoTipo(tt)}</small>
                   </span>
                 </button>
               ))}
@@ -449,10 +451,10 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   const doAno = lancadas.filter((l) => String(l.data || "").startsWith(ano));
   const custoDoAno = custoDasLancadas(doAno);
   const abas = [
-    { id: "resumo", rotulo: "Resumo" },
-    { id: "andamento", rotulo: "Em andamento", badge: emAndamento },
-    ...(etapasPlanejadas.length ? [{ id: "planejadas", rotulo: "Planejadas", badge: etapasPlanejadas.length }] : []),
-    { id: "historico", rotulo: "Histórico", badge: lancadas.length },
+    { id: "resumo", rotulo: t("common.resumo", "Resumo") },
+    { id: "andamento", rotulo: t("activities.emAndamento", "Em andamento"), badge: emAndamento },
+    ...(etapasPlanejadas.length ? [{ id: "planejadas", rotulo: t("activities.planejadas", "Planejadas"), badge: etapasPlanejadas.length }] : []),
+    { id: "historico", rotulo: t("common.historico", "Histórico"), badge: lancadas.length },
   ];
   const abaAtiva = abas.some((a) => a.id === aba) ? aba : "resumo";
   const abrirServico = (/** @type {string} */ tipoId) => {
@@ -471,7 +473,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
             </span>
             <span className="mk-atp__linha-txt">
               <strong>{nomeDaEtapa(i.etapa)}</strong>
-              <small className={frase.atrasada ? "is-alerta" : ""}>Do planejamento · {frase.texto}</small>
+              <small className={frase.atrasada ? "is-alerta" : ""}>{tn("activities.doPlanejamento", "Do planejamento · {{texto}}", { texto: frase.texto })}</small>
             </span>
             <Seta size={18} aria-hidden />
           </button>
@@ -485,7 +487,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           <span className="mk-atp__linha-txt">
             <strong>{s.nome}</strong>
             <small>
-              {numeroComCasas(s.total)} de {numeroComCasas(s.alvo)} ha · último em {diaBr(s.ultimo?.data)}
+              {tn("activities.deHaUltimoEm", "{{total}} de {{alvo}} ha · último em {{data}}", { total: numeroComCasas(s.total), alvo: numeroComCasas(s.alvo), data: diaBr(s.ultimo?.data) })}
             </small>
             <span className="mk-atp__barra">
               <i style={{ width: `${Math.min(100, s.pct)}%` }} />
@@ -497,14 +499,14 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       ))}
     </div>
   );
-  const nadaEmAndamento = <div className="mk-atp__vazio">Nada em andamento neste pasto.</div>;
+  const nadaEmAndamento = <div className="mk-atp__vazio">{t("activities.nadaEmAndamentoNestePasto", "Nada em andamento neste pasto.")}</div>;
 
   const pilulas = [
     ...(permissoes.lancar
       ? [
           {
             chave: "nova",
-            rotulo: "Nova atividade",
+            rotulo: t("activities.novaAtividade", "Nova atividade"),
             icone: Mais,
             principal: true,
             onClick: () => {
@@ -515,70 +517,70 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           },
         ]
       : []),
-    { chave: "historico", rotulo: "Histórico", icone: IconeDoHistorico, selo: lancadas.length, onClick: () => setAba("historico"), testId: "atividade-quadro-lancadas" },
+    { chave: "historico", rotulo: t("common.historico", "Histórico"), icone: IconeDoHistorico, selo: lancadas.length, onClick: () => setAba("historico"), testId: "atividade-quadro-lancadas" },
   ];
 
   return (
     <>
       <CascaDetalhe
         titulo={nome}
-        sub="Atividades"
+        sub={t("activities.atividades", "Atividades")}
         onVoltar={onSair}
         chaveTela="atividades"
         anim={anim}
-        cabecalhoDoCorpo={<Abas abas={abas} ativa={abaAtiva} onMudar={setAba} rotulo="Seções das atividades do pasto" />}
-        rodape={<RodapePilulas itens={pilulas} rotulo="Ações das atividades" />}
+        cabecalhoDoCorpo={<Abas abas={abas} ativa={abaAtiva} onMudar={setAba} rotulo={t("activities.secoesDasAtividadesDoPasto", "Seções das atividades do pasto")} />}
+        rodape={<RodapePilulas itens={pilulas} rotulo={t("activities.acoesDasAtividades", "Ações das atividades")} />}
         data-testid="atividade-tela-quadros"
       >
         <div className="mk-atp mk-atp--detalhe">
-          {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
-          {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
+          {dados.carregandoProcessos ? <Nota>{t("activities.lendoOPlanejamento", "Lendo o planejamento…")}</Nota> : null}
+          {dados.falhouLancadas ? <ErroDeLeitura texto={t("activities.naoDeuParaLerAsAtividadesConfira", "Não deu para ler as atividades. Confira a internet.")} onTentarDeNovo={dados.tentarDeNovo} /> : null}
           {abaAtiva === "resumo" ? (
             <>
               <Kpis
                 colunas={4}
                 textoAutomatico
                 itens={[
-                  { chave: "and", rotulo: "Em andamento", valor: String(emAndamento) },
-                  { chave: "plan", rotulo: "Planejadas", valor: String(etapasPlanejadas.length) },
-                  { chave: "ano", rotulo: `Lançadas em ${ano}`, valor: String(doAno.length) },
-                  { chave: "dias", rotulo: "Dias sem atividade", valor: diasSem === null ? "—" : String(diasSem), cor: diasSem !== null && diasSem > 90 ? COR_DE_PERIGO : null },
+                  { chave: "and", rotulo: t("activities.emAndamento", "Em andamento"), valor: String(emAndamento) },
+                  { chave: "plan", rotulo: t("activities.planejadas", "Planejadas"), valor: String(etapasPlanejadas.length) },
+                  { chave: "ano", rotulo: t("activities.lancadasEm", "Lançadas em {{ano}}", { ano }), valor: String(doAno.length) },
+                  { chave: "dias", rotulo: t("activities.diasSemAtividade", "Dias sem atividade"), valor: diasSem === null ? "—" : String(diasSem), cor: diasSem !== null && diasSem > 90 ? COR_DE_PERIGO : null },
                 ]}
               />
               {descanso ? (
                 <div className="mk-atp__descanso" data-testid="atividade-descanso">
-                  <strong>Pasto em descanso até {diaBr(descanso.ate)}</strong>
+                  <strong>{tn("activities.pastoEmDescansoAte", "Pasto em descanso até {{ate}}", { ate: diaBr(descanso.ate) })}</strong>
                   <span>
-                    Faltam {descanso.faltam} {descanso.faltam === 1 ? "dia" : "dias"} · {descanso.tipoNome.toUpperCase()} em {diaBr(descanso.data)} ({descanso.dias} dias)
+                    {tn("activities.faltamDiasEmDias", { one: "Faltam {{count}} dia · {{tipoNome}} em {{data}} ({{dias}} dias)", other: "Faltam {{count}} dias · {{tipoNome}} em {{data}} ({{dias}} dias)" }, { count: descanso.faltam, tipoNome: descanso.tipoNome.toUpperCase(), data: diaBr(descanso.data), dias: descanso.dias })}
                   </span>
-                  <small>Prazo cadastrado pela fazenda no tipo da atividade. Não é carência de bula.</small>
+                  <small>{t("activities.prazoCadastradoPelaFazendaNoTipoDa", "Prazo cadastrado pela fazenda no tipo da atividade. Não é carência de bula.")}</small>
                 </div>
               ) : null}
-              <SecaoDetalhe titulo="Última atividade">
+              <SecaoDetalhe titulo={t("activities.ultimaAtividade", "Última atividade")}>
                 {ultima ? (
                   <Cartao
                     icone={IconeDaAtividade}
                     titulo={String(ultima.tipo_nome || "").toUpperCase()}
-                    sub={ultima.origem === "planejamento" ? "Do planejamento" : "Sem planejamento"}
+                    sub={ultima.origem === "planejamento" ? t("activities.doPlanejamento2", "Do planejamento") : t("activities.semPlanejamento", "Sem planejamento")}
                     chip={<Chip tom="neutro">{diaBr(ultima.data)}</Chip>}
                   >
                     <Grade>
-                      <Celula textoAutomatico rotulo="Feito" valor={ultima.quantidade != null ? `${numeroComCasas(ultima.quantidade)} ${unidadeCurta(ultima.medido_em)}` : "—"} />
-                      <Celula textoAutomatico rotulo="Custo" valor={Number(ultima.custo?.total) ? `R$ ${numeroComCasas(ultima.custo.total, 2)}` : "—"} />
-                      <Celula textoAutomatico rotulo="Operador" valor={operadorDaLancada(ultima)} />
+                      <Celula textoAutomatico rotulo={t("activities.feito", "Feito")} valor={ultima.quantidade != null ? `${numeroComCasas(ultima.quantidade)} ${unidadeCurta(ultima.medido_em)}` : "—"} />
+                      <Celula textoAutomatico rotulo={t("activities.custo", "Custo")} valor={Number(ultima.custo?.total) ? comSimbolo(numeroComCasas(ultima.custo.total, casasDaEmpresa())) : "—"} />
+                      <Celula textoAutomatico rotulo={t("activities.operador", "Operador")} valor={operadorDaLancada(ultima)} />
                     </Grade>
                   </Cartao>
                 ) : (
-                  <div className="mk-atp__vazio">Nada lançado neste pasto ainda.</div>
+                  <div className="mk-atp__vazio">{t("activities.nadaLancadoNestePastoAinda", "Nada lançado neste pasto ainda.")}</div>
                 )}
               </SecaoDetalhe>
-              <SecaoDetalhe titulo="Em andamento">{emAndamento > 0 ? listaEmAndamento : nadaEmAndamento}</SecaoDetalhe>
-              <SecaoDetalhe titulo={`Custo em ${ano}`}>
+              <SecaoDetalhe titulo={t("activities.emAndamento", "Em andamento")}>{emAndamento > 0 ? listaEmAndamento : nadaEmAndamento}</SecaoDetalhe>
+              <SecaoDetalhe titulo={t("activities.custoEm", "Custo em {{ano}}", { ano })}>
                 <Kpis
                   colunas={2}
                   itens={[
-                    { chave: "c", rotulo: "Total", valor: custoDoAno ? `R$ ${numeroComCasas(custoDoAno, 2)}` : "—" },
-                    { chave: "ha", rotulo: "Por hectare", valor: custoDoAno && tamanho ? `R$ ${numeroComCasas(custoDoAno / tamanho, 2)}` : "—" },
+                    { chave: "c", rotulo: t("activities.total", "Total"), valor: custoDoAno ? comSimbolo(numeroComCasas(custoDoAno, casasDaEmpresa())) : "—" },
+                    { chave: "ha", rotulo: t("activities.porHectare", "Por hectare"), valor: custoDoAno && tamanho ? comSimbolo(numeroComCasas(custoDoAno / tamanho, casasDaEmpresa())) : "—" },
                   ]}
                 />
               </SecaoDetalhe>
@@ -596,7 +598,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
                     </span>
                     <span className="mk-atp__linha-txt">
                       <strong>{nomeDaEtapa(i.etapa)}</strong>
-                      <small className={frase.atrasada ? "is-alerta" : ""}>Iniciar · {frase.texto}</small>
+                      <small className={frase.atrasada ? "is-alerta" : ""}>{tn("activities.iniciar", "Iniciar · {{texto}}", { texto: frase.texto })}</small>
                     </span>
                     <Seta size={18} aria-hidden />
                   </button>
@@ -717,21 +719,20 @@ function ServicoEmAndamento({
    */
   const confirmarSalto = (e) =>
     /** @type {any} */ (e)?.details?.reason === "salto_grande"
-      ? confirmar({ titulo: "Confirmar a leitura?", descricao: getApiErrorMessage(e, "O uso passa do salto máximo do medidor."), textoConfirmar: "Confirmar", textoCancelar: "Corrigir" })
+      ? confirmar({ titulo: t("activities.confirmarALeitura", "Confirmar a leitura?"), descricao: getApiErrorMessage(e, t("activities.oUsoPassaDoSaltoMaximoDo", "O uso passa do salto máximo do medidor.")), textoConfirmar: t("common.confirmar", "Confirmar"), textoCancelar: t("activities.corrigir", "Corrigir") })
       : Promise.resolve(false);
-  /** Grava o registro do diário e volta para a máquina (a troca de implemento troca também na máquina do serviço). @param {any} registro */
+  /** Grava o registro do diário e volta para a máquina (a troca de implemento já troca na máquina do serviço, no mesmo envio). @param {any} registro */
   const gravarEVoltar = (registro) => {
     setErro(null);
     servico.lancarDia.mutate(
       { ...registro, maquina_servico_id: maquina.id, operation_id: novoOperationIdDoDiario() },
       {
         onSuccess: () => {
-          if (registro.tipo === "troca_implemento") servico.editar.mutate({ id: maquina.id, dados: { implemento_bem_id: registro.implemento_bem_id || null } });
           voltarParaMaquina();
         },
         onError: (/** @type {unknown} */ e) =>
           // D-PROD-643: o uso acima do salto máximo do medidor volta para a pessoa confirmar a leitura.
-          confirmarSalto(e).then((ok) => (ok ? gravarEVoltar({ ...registro, confirmar_salto: true }) : setErro(getApiErrorMessage(e, "Não foi possível gravar.")))),
+          confirmarSalto(e).then((ok) => (ok ? gravarEVoltar({ ...registro, confirmar_salto: true }) : setErro(getApiErrorMessage(e, t("activities.naoFoiPossivelGravar", "Não foi possível gravar."))))),
       },
     );
   };
@@ -751,7 +752,7 @@ function ServicoEmAndamento({
           {
             onSuccess: voltarParaODia,
             onError: (/** @type {unknown} */ e) =>
-              confirmarSalto(e).then((ok) => (ok ? corrigirComo(campos, true) : setErro(getApiErrorMessage(e, "Não foi possível corrigir.")))),
+              confirmarSalto(e).then((ok) => (ok ? corrigirComo(campos, true) : setErro(getApiErrorMessage(e, t("activities.naoFoiPossivelCorrigir", "Não foi possível corrigir."))))),
           },
         );
       return (
@@ -781,15 +782,15 @@ function ServicoEmAndamento({
           sub={subDaMaquina}
           onVoltar={voltarParaMaquina}
           excluindo={servico.excluirRegistro.isPending}
-          onCorrigir={permissoes.editar ? () => setPainel({ maquina: maquina.id, dia: dia.id, corrigir: true }) : null}
+          onCorrigir={permissoes.editar && !dia._aguardando ? () => setPainel({ maquina: maquina.id, dia: dia.id, corrigir: true }) : null}
           onExcluir={
             permissoes.excluir
               ? async () => {
-                  const ok = await confirmarExclusao("O registro sai do diário. O que saiu do estoque volta sozinho.", { titulo: "Excluir o registro?", textoConfirmar: "Excluir" });
+                  const ok = await confirmarExclusao(t("activities.oRegistroSaiDoDiarioOQue", "O registro sai do diário. O que saiu do estoque volta sozinho."), { titulo: t("activities.excluirORegistro", "Excluir o registro?"), textoConfirmar: t("common.excluir", "Excluir") });
                   if (ok) {
                     servico.excluirRegistro.mutate(String(dia.id), {
                       onSuccess: voltarParaMaquina,
-                      onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível excluir.")),
+                      onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
                     });
                   }
                 }
@@ -820,7 +821,7 @@ function ServicoEmAndamento({
               {
                 onSuccess: voltarParaMaquina,
                 onError: (/** @type {unknown} */ e) =>
-                  confirmarSalto(e).then((ok) => (ok ? fecharComo(true) : setErro(getApiErrorMessage(e, "Não foi possível fechar.")))),
+                  confirmarSalto(e).then((ok) => (ok ? fecharComo(true) : setErro(getApiErrorMessage(e, t("activities.naoFoiPossivelFechar", "Não foi possível fechar."))))),
               },
             );
           return fecharComo(false);
@@ -858,7 +859,7 @@ function ServicoEmAndamento({
     setErro(null);
     servico.lancarDia.mutate(
       { ...registro, maquina_servico_id: maquina.id, operation_id: novoOperationIdDoDiario() },
-      { onSuccess: () => depois?.(), onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível gravar.")) },
+      { onSuccess: () => depois?.(), onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, t("activities.naoFoiPossivelGravar", "Não foi possível gravar."))) },
     );
   };
   if (maquina && p.acao === "calda") {
@@ -953,7 +954,7 @@ function ServicoEmAndamento({
                 setPainel("fechada");
                 onVoltar();
               },
-              onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível concluir.")),
+              onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, t("activities.naoFoiPossivelConcluir", "Não foi possível concluir."))),
             },
           )
         }
@@ -976,7 +977,7 @@ function ServicoEmAndamento({
         onAcao={(/** @type {string} */ acao) => setPainel(acao === "dia" ? { maquina: maquina.id, lancarDia: true } : { maquina: maquina.id, acao })}
         onAbrirDia={(/** @type {any} */ dia) => setPainel({ maquina: maquina.id, dia: dia.id })}
         onTirar={async () => {
-          const ok = await confirmarExclusao("Os dias já lançados continuam no diário.", { titulo: "Tirar a máquina do serviço?", textoConfirmar: "Tirar" });
+          const ok = await confirmarExclusao(t("activities.osDiasJaLancadosContinuamNoDiario", "Os dias já lançados continuam no diário."), { titulo: t("activities.tirarAMaquinaDoServico", "Tirar a máquina do serviço?"), textoConfirmar: t("activities.tirar", "Tirar") });
           if (ok) servico.editar.mutate({ id: maquina.id, dados: { ativo: false } }, { onSuccess: () => setPainel("fechada") });
         }}
       />
@@ -994,9 +995,9 @@ function ServicoEmAndamento({
   const botoes = !podeAgir
     ? []
     : pedeMaquina
-      ? [{ chave: "maquina", rotulo: "Adicionar máquina", tom: maquinas.length ? "branco" : "verde", onClick: () => setPainel("aberta") }]
-      : [{ chave: "continuar", rotulo: "Lançar o que foi feito", tom: "verde", onClick: lancarOQueFoiFeito }];
-  if (podeAgir) botoes.push({ chave: "concluir", rotulo: "Concluir", tom: atual.pct >= PCT_DE_CHEGOU ? "verde" : "branco", onClick: () => setPainel("concluir") });
+      ? [{ chave: "maquina", rotulo: t("activities.adicionarMaquina", "Adicionar máquina"), tom: maquinas.length ? "branco" : "verde", onClick: () => setPainel("aberta") }]
+      : [{ chave: "continuar", rotulo: t("activities.lancarOQueFoiFeito", "Lançar o que foi feito"), tom: "verde", onClick: lancarOQueFoiFeito }];
+  if (podeAgir) botoes.push({ chave: "concluir", rotulo: t("common.concluir", "Concluir"), tom: atual.pct >= PCT_DE_CHEGOU ? "verde" : "branco", onClick: () => setPainel("concluir") });
 
   return (
     <>
@@ -1011,15 +1012,15 @@ function ServicoEmAndamento({
       >
         <div className="mk-atp">
           <div className="mk-atp__situacao">
-            <span className="mk-atp__pilula">Em andamento</span>
-            <span className={atual.frase?.atrasada ? "is-alerta" : ""}>{atual.planejado ? `Do planejamento · ${atual.frase?.texto || ""}` : "Sem planejamento"}</span>
+            <span className="mk-atp__pilula">{t("activities.emAndamento", "Em andamento")}</span>
+            <span className={atual.frase?.atrasada ? "is-alerta" : ""}>{atual.planejado ? t("activities.doPlanejamento", "Do planejamento · {{texto}}", { texto: atual.frase?.texto || "" }) : t("activities.semPlanejamento", "Sem planejamento")}</span>
           </div>
           {atual.pct >= PCT_DE_CHEGOU ? (
             <div className="mk-atp__aviso" data-testid="servico-chegou">
               <strong>
-                Chegou no tamanho do pasto ({numeroComCasas(atual.total)} de {numeroComCasas(atual.alvo)} {unidade}).
+                {tn("activities.chegouNoTamanhoDoPastoDe", "Chegou no tamanho do pasto ({{total}} de {{alvo}} {{unidade}}).", { total: numeroComCasas(atual.total), alvo: numeroComCasas(atual.alvo), unidade })}
               </strong>
-              <span>Se terminou, toque em &quot;Concluir&quot;.</span>
+              <span>{t("activities.seTerminouToqueEmConcluir", "Se terminou, toque em \"Concluir\".")}</span>
             </div>
           ) : null}
           <ResumoDoServico>
@@ -1028,14 +1029,14 @@ function ServicoEmAndamento({
                 <i style={{ width: `${Math.min(100, atual.pct)}%` }} />
               </div>
               <span>
-                {atual.pct}% do pasto · faltam {numeroComCasas(Math.max(0, atual.alvo - atual.total))} {unidade}
+                {tn("activities.doPastoFaltam", "{{pct}}% do pasto · faltam {{alvo}} {{unidade}}", { pct: atual.pct, alvo: numeroComCasas(Math.max(0, atual.alvo - atual.total)), unidade })}
               </span>
             </div>
-            <DadoDoResumo rotulo="Início" valor={diaBr(datas[0])} />
-            <DadoDoResumo rotulo="Último lançamento" valor={diaBr(datas[datas.length - 1])} />
-            <DadoDoResumo rotulo="Feito" valor={`${numeroComCasas(atual.total)} de ${numeroComCasas(atual.alvo)} ${unidade}`} />
-            <DadoDoResumo rotulo="Custo" valor={custo ? `R$ ${numeroComCasas(custo, 2)}` : "—"} />
-            {perdas ? <DadoDoResumo rotulo="Perdas de calda" valor={`${numeroComCasas(Math.round(perdas))} L`} /> : null}
+            <DadoDoResumo rotulo={t("activities.inicioDaTarefa", "Início")} valor={diaBr(datas[0])} />
+            <DadoDoResumo rotulo={t("activities.ultimoLancamento", "Último lançamento")} valor={diaBr(datas[datas.length - 1])} />
+            <DadoDoResumo rotulo={t("activities.feito", "Feito")} valor={t("activities.feitoDeAlvo", "{{total}} de {{alvo}} {{unidade}}", { total: numeroComCasas(atual.total), alvo: numeroComCasas(atual.alvo), unidade })} />
+            <DadoDoResumo rotulo={t("activities.custo", "Custo")} valor={custo ? comSimbolo(numeroComCasas(custo, casasDaEmpresa())) : "—"} />
+            {perdas ? <DadoDoResumo rotulo={t("activities.perdasDeCalda", "Perdas de calda")} valor={`${numeroComCasas(Math.round(perdas))} L`} /> : null}
           </ResumoDoServico>
           {pedeMaquina ? (
             <MaquinasEmAndamento
@@ -1049,7 +1050,7 @@ function ServicoEmAndamento({
           ) : null}
           {pedeMaquina && saidas.length ? (
             <MaquinasEmAndamento
-              titulo="Saíram do serviço"
+              titulo={t("activities.sairamDoServico", "Saíram do serviço")}
               itens={saidas}
               diario={servico.diario}
               op={op}
@@ -1062,7 +1063,7 @@ function ServicoEmAndamento({
         <div className="mk-atp">
           {pedeMaquina ? null : (
             <>
-              <div className="mk-atp__titulo">Lançamentos</div>
+              <div className="mk-atp__titulo">{t("activities.lancamentos", "Lançamentos")}</div>
               <div className="mk-atp__lista">
                 {atual.itens.map((/** @type {any} */ l) => (
                   <button key={l.chave} type="button" className="mk-atp__linha" onClick={() => onAbrirLancada(l)} data-testid="atividade-andamento-lancamento">
@@ -1102,23 +1103,24 @@ export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEdita
   if (permissoes.excluir) {
     botoes.push({
       chave: "excluir",
-      rotulo: excluindo ? "Excluindo…" : "Excluir",
+      rotulo: excluindo ? t("activities.excluindo", "Excluindo…") : t("common.excluir", "Excluir"),
       tom: "branco",
       desabilitado: excluindo,
       onClick: async () => {
         // D-PROD-567: excluir devolve os produtos ao estoque: pergunta antes (a caixa do sistema no iPhone).
         const tipo = String(item?.tipo_nome || "atividade").toUpperCase();
-        const produtos = Array.isArray(item?.produtos) && item.produtos.length ? " Os produtos voltam para o estoque." : "";
-        const ok = await confirmarExclusao(`Excluir o lançamento de ${tipo}${item?.data ? ` de ${diaBr(item.data)}` : ""}?${produtos}`);
+        const produtos = Array.isArray(item?.produtos) && item.produtos.length ? ` ${t("activities.osProdutosVoltamParaOEstoque", "Os produtos voltam para o estoque.")}` : "";
+        const ok = await confirmarExclusao((item?.data ? t("activities.excluirOLancamentoDeDe", "Excluir o lançamento de {{tipo}} de {{data}}?{{produtos}}", { tipo, data: diaBr(item.data), produtos }) : t("activities.excluirOLancamentoDe", "Excluir o lançamento de {{tipo}}?{{produtos}}", { tipo, produtos })));
         if (!ok) return;
         setErro(null);
-        dados.excluir.mutate(item, { onSuccess: onVoltar, onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível excluir.")) });
+        dados.excluir.mutate(item, { onSuccess: onVoltar, onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))) });
       },
     });
   }
-  if (permissoes.editar) botoes.push({ chave: "editar", rotulo: "Editar", tom: "verde", desabilitado: excluindo, onClick: () => onEditar(item) });
+  // D-PROD-691: o que espera envio só se exclui; para mudar, exclui e lança de novo.
+  if (permissoes.editar && !item._aguardando) botoes.push({ chave: "editar", rotulo: t("common.editar", "Editar"), tom: "verde", desabilitado: excluindo, onClick: () => onEditar(item) });
   return (
-    <CascaDetalhe titulo="Lançamento" sub={sub} onVoltar={onVoltar} chaveTela={`lancada-${item.chave}`} anim={anim} rodape={botoes.length ? <RodapeBotoes itens={botoes} /> : null} data-testid="atividade-tela-lancada">
+    <CascaDetalhe titulo={t("activities.lancamento", "Lançamento")} sub={sub} onVoltar={onVoltar} chaveTela={`lancada-${item.chave}`} anim={anim} rodape={botoes.length ? <RodapeBotoes itens={botoes} /> : null} data-testid="atividade-tela-lancada">
       <DetalheDaLancada item={item} erro={erro} />
     </CascaDetalhe>
   );

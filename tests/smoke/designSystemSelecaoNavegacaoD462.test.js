@@ -22,9 +22,10 @@ import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { Badge, tomDoSelo } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { semTraducao } from "./helpers/semTraducao";
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 const semComentario = (/** @type {string} */ css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const CINCO_IDS = ":not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)";
 
@@ -170,11 +171,17 @@ describe("N3: navegação", () => {
   it("menu lateral (D-PROD-564): a tela aberta na seleção do sistema, neutra, com o ícone no verde de texto", () => {
     const lateral = ler("src/styles/mk-menu-lateral.css");
     const ativa = bloco(lateral, ['.mk-ml__tela[data-active="true"]', '.mk-ml__item[data-active="true"]']);
-    // D-PROD-641: faixa verde suave com o traço verde à esquerda
-    expect(ativa).toContain("background: color-mix(in srgb, var(--ds-acento) 12%, var(--ds-superficie))");
-    expect(ativa).toContain("font-weight: 650");
-    expect(ativa).toContain("color: var(--ds-acento-texto)");
-    expect(bloco(lateral, ['.mk-ml__tela[data-active="true"] > svg'])).toContain("color: var(--ds-acento-texto)");
+    // neutra: fundo cinza, sem a faixa nem o traço verde (D-PROD-641); o verde fica só no ícone
+    expect(ativa).toContain("background: var(--ds-superficie-3)");
+    expect(ativa).toContain("font-weight: 600");
+    expect(ativa).toContain("color: var(--ds-texto)");
+    expect(ativa).not.toContain("acento");
+    expect(semComentario(lateral)).not.toMatch(/data-active="true"\]::before/);
+    expect(bloco(lateral, ['.mk-ml__item[data-active="true"] > svg'])).toContain("color: var(--ds-acento-texto)");
+    // sem cartão: o menu lateral não tem borda, sombra nem fundo próprio
+    const menu = bloco(lateral, [".mk-ml"]);
+    expect(menu).toContain("background: transparent");
+    expect(menu).not.toMatch(/border|box-shadow/);
     expect(semComentario(lateral)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(navegacao).not.toContain(".mk-topnav-item");
   });

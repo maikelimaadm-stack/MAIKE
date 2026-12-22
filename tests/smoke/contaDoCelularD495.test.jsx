@@ -317,12 +317,13 @@ describe("D-PROD-495 — a conta no computador", () => {
     await montar();
     // o botão da folha mora no cabeçalho do celular (escondido no computador pela folha de estilos)
     expect((await screen.findByTestId("botao-da-conta")).closest(".mk-mhdr")).not.toBeNull();
-    // D-PROD-564: o avatar redondo (a inicial) abre o menu; o tema fica no submenu "Tema"
+    // no pé do menu lateral, a inicial e o nome abrem o menu; o tema fica no submenu "Tema"
     const doComputador = /** @type {HTMLElement} */ (
       [...document.querySelectorAll("button[aria-haspopup='menu'][data-testid='menu-do-usuario']")].find((b) => !b.closest(".mk-mhdr"))
     );
     expect(doComputador).toBeTruthy();
-    expect(doComputador.classList.contains("mk-avatar-conta")).toBe(true);
+    expect(doComputador.closest(".mk-ml__pe")).not.toBeNull();
+    expect(doComputador.querySelector(".mk-avatar-conta")).not.toBeNull();
     await act(async () => {
       fireEvent(doComputador, new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
     });

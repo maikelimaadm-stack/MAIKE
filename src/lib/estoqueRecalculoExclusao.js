@@ -6,8 +6,7 @@
  */
 import { lerErroGestao, mensagemRecalculoDaExclusao } from '@/lib/gestaoErros';
 import { formatarMoeda } from '@/lib/dinheiroDecimal';
-
-const NADA = 'Nada foi alterado.';
+import { t } from '@/lib/i18n';
 
 /** Códigos do recálculo (o servidor recusa antes de gravar qualquer coisa). */
 export const CODIGOS_RECALCULO = Object.freeze(['ESTOQUE_EXCLUSAO_RECALCULO_INVIAVEL', 'ESTOQUE_EXCLUSAO_SALDO_NEGATIVO', 'ESTOQUE_RECALCULO_VOLUME_EXCEDIDO']);
@@ -26,22 +25,22 @@ export const mensagemRecusaRecalculo = (erro) => {
 const reais = (v) => (typeof v === 'string' && v !== '' ? formatarMoeda(v, { casas: 2 }) : '—');
 
 const ROTULO_TIPO = /** @type {Record<string, string>} */ ({
-  suplementacao: 'Cocho',
-  saida_manual: 'Saída manual',
-  venda_financeiro: 'Venda',
-  transferencia_enviada: 'Transferência (saída)',
-  transferencia_recebida: 'Transferência (entrada)',
-  compra_financeiro: 'Compra',
-  ajuste_sobra: 'Sobra (ajuste)',
-  ajuste_falta: 'Falta (ajuste)',
+  get suplementacao() { return t("inventory.cocho", "Cocho"); },
+  get saida_manual() { return t("inventory.saidaManual", "Saída manual"); },
+  get venda_financeiro() { return t("inventory.venda", "Venda"); },
+  get transferencia_enviada() { return t("inventory.transferenciaSaida", "Transferência (saída)"); },
+  get transferencia_recebida() { return t("inventory.transferenciaEntrada", "Transferência (entrada)"); },
+  get compra_financeiro() { return t("inventory.compra", "Compra"); },
+  get ajuste_sobra() { return t("inventory.sobraAjuste", "Sobra (ajuste)"); },
+  get ajuste_falta() { return t("inventory.faltaAjuste", "Falta (ajuste)"); },
 });
 const rotuloDoMovimento = (m) => {
   if (ROTULO_TIPO[m?.tipo_detalhado]) return ROTULO_TIPO[m.tipo_detalhado];
-  if (m?.origem_sistema === 'abastecimento_patrimonio') return 'Abastecimento';
-  if (m?.origem_sistema === 'apontamento_atividade') return 'Atividade';
-  if (m?.origem_sistema === 'processo_area') return 'Planejamento';
-  if (typeof m?.tipo_detalhado === 'string' && m.tipo_detalhado.startsWith('estorno_')) return 'Exclusão';
-  return m?.tipo === 'Entrada' ? 'Entrada' : 'Saída';
+  if (m?.origem_sistema === 'abastecimento_patrimonio') return t("common.abastecimento", "Abastecimento");
+  if (m?.origem_sistema === 'apontamento_atividade') return t("inventory.atividade", "Atividade");
+  if (m?.origem_sistema === 'processo_area') return t("inventory.planejamento", "Planejamento");
+  if (typeof m?.tipo_detalhado === 'string' && m.tipo_detalhado.startsWith('estorno_')) return t("inventory.exclusao", "Exclusão");
+  return m?.tipo === 'Entrada' ? t("inventory.entrada", "Entrada") : t("inventory.saida", "Saída");
 };
 
 /**
@@ -61,12 +60,12 @@ export const resumoDaPrevia = (previas, o = {}) => {
   if (semRecalculo) {
     return {
       estado: 'sem_recalculo', posteriores: 0, linhas: [], mais: 0,
-      mensagem: 'A exclusão devolve o valor exato ao depósito, sem recalcular os movimentos lançados depois (o histórico deste produto não permite o recálculo com segurança).',
+      mensagem: t("inventory.aExclusaoDevolveOValorExatoAo", "A exclusão devolve o valor exato ao depósito, sem recalcular os movimentos lançados depois (o histórico deste produto não permite o recálculo com segurança)."),
     };
   }
   if (recusada) {
     const r = recusada.recusa ?? {};
-    return { estado: 'recusa', mensagem: mensagemRecusaRecalculo({ code: r.code, details: r }) ?? `A exclusão não é possível. ${NADA}`, posteriores: 0, linhas: [], mais: 0 };
+    return { estado: 'recusa', mensagem: mensagemRecusaRecalculo({ code: r.code, details: r }) ?? t("inventory.aExclusaoNaoEPossivelNadaFoi", "A exclusão não é possível. Nada foi alterado."), posteriores: 0, linhas: [], mais: 0 };
   }
   const excluidos = new Set(lista.flatMap((p) => p.excluidos ?? []));
   /** @type {Map<string, any>} */
@@ -74,13 +73,13 @@ export const resumoDaPrevia = (previas, o = {}) => {
   for (const p of lista) for (const m of p.movimentos ?? []) if (!excluidos.has(m.id) && m.antes?.valor_total !== m.depois?.valor_total) porId.set(m.id, m);
   const mudam = [...porId.values()].sort((a, b) => Number(a.numero) - Number(b.numero));
   const posteriores = Math.max(0, ...lista.map((p) => Number(p.movimentos_posteriores) || 0));
-  if (!mudam.length) return { estado: 'exato', mensagem: posteriores ? 'Os movimentos lançados depois não mudam de custo.' : 'Nada foi lançado depois: a exclusão devolve o valor exato.', posteriores, linhas: [], mais: 0 };
+  if (!mudam.length) return { estado: 'exato', mensagem: posteriores ? t("inventory.osMovimentosLancadosDepoisNaoMudamDe", "Os movimentos lançados depois não mudam de custo.") : t("inventory.nadaFoiLancadoDepoisAExclusaoDevolve", "Nada foi lançado depois: a exclusão devolve o valor exato."), posteriores, linhas: [], mais: 0 };
   const max = o.maxLinhas ?? 5;
   const linhas = mudam.slice(0, max).map((m) => ({ id: m.id, numero: m.numero, tipo: rotuloDoMovimento(m), antes: reais(m.antes?.valor_total), depois: reais(m.depois?.valor_total) }));
   const n = mudam.length;
   return {
     estado: 'recalcula',
-    mensagem: `${n} ${n === 1 ? 'movimento posterior terá' : 'movimentos posteriores terão'} o custo recalculado.`,
+    mensagem: t("inventory.movimentosPosterioresTeraoOCustoRecalculado", { one: "{{count}} movimento posterior terá o custo recalculado.", other: "{{count}} movimentos posteriores terão o custo recalculado." }, { count: n }),
     posteriores, linhas, mais: Math.max(0, n - max),
   };
 };

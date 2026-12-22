@@ -3,6 +3,7 @@ import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { B1Popover } from "./Base1Ui";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -15,7 +16,7 @@ const Zap = ICONE_DA_ACAO.acoesRapidas.web;
  * @typedef {import('react').ComponentPropsWithoutRef<'button'> & { rotulo?: string }} B1BotaoAcoesDaLinhaProps
  * @type {import('react').ForwardRefRenderFunction<HTMLButtonElement, B1BotaoAcoesDaLinhaProps>}
  */
-const BotaoRender = ({ rotulo = "Ações", className, ...p }, ref) => (
+const BotaoRender = ({ rotulo = t("common.acoes", "Ações"), className, ...p }, ref) => (
   <button ref={ref} type="button" aria-label={rotulo} title={rotulo} aria-haspopup="menu" className={cn("b1-raio", className)} {...p}>
     <Zap size={13} strokeWidth={2} aria-hidden />
     <ChevronDown size={11} strokeWidth={2} aria-hidden />

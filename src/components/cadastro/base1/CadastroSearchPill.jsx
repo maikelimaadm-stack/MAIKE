@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
@@ -33,7 +34,7 @@ export default function CadastroSearchPill({
   onChange,
   onApply,
   committedValue = "",
-  placeholder = "Buscar…",
+  placeholder = t("common.buscar", "Buscar…"),
   active = false,
   autoFocus = false,
   suggestions = [],
@@ -136,7 +137,7 @@ export default function CadastroSearchPill({
           <button
             type="button"
             className="mg-search-pill-clear"
-            aria-label="Limpar busca"
+            aria-label={t("common.limparBusca", "Limpar busca")}
             onClick={() => {
               onChange("");
               onApply?.("");
@@ -150,7 +151,7 @@ export default function CadastroSearchPill({
           <button
             type="button"
             className="mk-busca-limpar"
-            aria-label="Limpar busca"
+            aria-label={t("common.limparBusca", "Limpar busca")}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               onChange("");
@@ -163,10 +164,10 @@ export default function CadastroSearchPill({
         ) : null}
       </div>
       {showPanel ? (
-        <div className="mg-search-suggest" role="dialog" aria-label="Sugestões de busca">
+        <div className="mg-search-suggest" role="dialog" aria-label={t("common.sugestoesDeBusca", "Sugestões de busca")}>
           <ul id={listId} className="mg-search-suggest__list" role="listbox">
             {suggestions.length === 0 ? (
-              <li className="mg-search-suggest__empty">Nenhum registro encontrado</li>
+              <li className="mg-search-suggest__empty">{t("common.nenhumRegistroEncontrado", "Nenhum registro encontrado")}</li>
             ) : (
               suggestions.map((item, i) => (
                 <li key={item.id} role="presentation">
@@ -193,8 +194,8 @@ export default function CadastroSearchPill({
             <button
               type="button"
               className="tb-btn tb-btn-icon tb-btn-green tb-btn-sm shrink-0"
-              title="Confirmar"
-              aria-label="Confirmar"
+              title={t("common.confirmar", "Confirmar")}
+              aria-label={t("common.confirmar", "Confirmar")}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => aplicar()}
             >

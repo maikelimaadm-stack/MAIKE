@@ -20,6 +20,7 @@ import {
 import { cancelarTransferenciaGrupo, comandoTransferenciaEntreLocais, comandoTransferenciaVarios } from '@/apis/movimentacoes-estoque';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 import { paginaDeDepositosDoProduto, paginaDeDepositosDosProdutos } from '@/lib/depositosDoProduto';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'EntradaEstoque';
 export const POR_PAGINA_ENTRADAS = 100;
@@ -30,7 +31,7 @@ const textoOuIndefinido = (v) => (typeof v === 'string' && v.trim() ? v.trim() :
 /**
  * @param {string|null} empresaId
  * @param {{ limit?: number, cursor?: string|null, q?: string, status?: string|null, motivo?: string|null, motivoId?: string|null, produtoId?: string|null,
- *   dataDe?: string|null, dataAte?: string|null }} [opts]
+ *   dataDe?: string|null, dataAte?: string|null, semLancamento?: boolean }} [opts] `semLancamento` (D-PROD-724): só os que podem ser ligados a um lançamento
  */
 export const listarEntradasEstoque = async (empresaId, opts = {}) => {
   const limit = opts.limit ?? POR_PAGINA_ENTRADAS;
@@ -43,6 +44,7 @@ export const listarEntradasEstoque = async (empresaId, opts = {}) => {
     produto_id: textoOuIndefinido(opts.produtoId),
     data_de: textoOuIndefinido(opts.dataDe),
     data_ate: textoOuIndefinido(opts.dataAte),
+    sem_lancamento: opts.semLancamento ? 'true' : undefined,
     q: textoOuIndefinido(opts.q),
     limit,
     cursor: textoOuIndefinido(opts.cursor),
@@ -148,7 +150,7 @@ export const listarOrigensDaTransferencia = async (produtos, opts = {}) => {
 };
 
 /** D-PROD-567: o aviso da lista de depósitos do produto quando ela vem vazia (sem busca). */
-export const TEXTO_PRODUTO_SEM_DEPOSITO = "Este produto ainda não tem registro em nenhum depósito.";
+export const textoProdutoSemDeposito = () => t("inventory.esteProdutoAindaNaoTemRegistroEm", "Este produto ainda não tem registro em nenhum depósito.");
 
 // ─── D-PROD-259 ─────────────────────────────────────────────────────────────
 

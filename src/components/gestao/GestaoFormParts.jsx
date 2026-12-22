@@ -3,6 +3,7 @@ import B1Field, { B1_FIELD_CTL_CLS, B1TituloGrupo } from "@/components/cadastro/
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { useCelular } from "@/components/common/MobileSheet";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-452 — cartão branco com título, o mesmo dos lançamentos de lote (`Cartao` do LancLotePadrao), para os
@@ -152,9 +153,9 @@ export function AvisoGestao({ children, tone = "amber", testId = undefined }) {
 
 /** Situações de um cadastro na consulta ao servidor (ativos / inativos / todos). */
 export const OPCOES_SITUACAO_CADASTRO = Object.freeze([
-  { value: "ativos", label: "Ativos" },
-  { value: "inativos", label: "Inativos" },
-  { value: "todos", label: "Todos" },
+  { value: "ativos", get label() { return t("finance.ativos", "Ativos"); } },
+  { value: "inativos", get label() { return t("finance.inativos", "Inativos"); } },
+  { value: "todos", get label() { return t("common.todos", "Todos"); } },
 ]);
 
 /**
@@ -165,8 +166,8 @@ export const OPCOES_SITUACAO_CADASTRO = Object.freeze([
  */
 export const filtroSituacaoDaTela = (valor, onChange) => ({
   id: "situacao",
-  rotulo: "Situação",
-  nome: "Filtrar por situação",
+  rotulo: t("common.situacao", "Situação"),
+  nome: t("finance.filtrarPorSituacao", "Filtrar por situação"),
   opcoes: [...OPCOES_SITUACAO_CADASTRO],
   valor,
   padrao: "ativos",

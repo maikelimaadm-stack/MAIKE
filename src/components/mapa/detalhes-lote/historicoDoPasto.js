@@ -25,6 +25,10 @@ import {
 import { ABATE, ALTERACAO_LOTE, ATRIBUICAO_LOTE, IDENTIFICADOR, JUNCAO, MORTE, MUDANCA_CATEGORIA, NASCIMENTO, PESAGEM, RENOMEACAO_LOTE } from "@/domain/lotes/manejoRebanho";
 import { nomeDaAreaDoMovimento } from "@/domain/lotes/movimentacaoLote";
 import { ehMovimentoCancelado } from "@/domain/lotes/situacaoMovimento";
+import { mesesNaTela } from "@/lib/regional/calendario";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** @typedef {import("@/domain/lotes/historicoMovimentacoes").ChaveDeOrdem} ChaveDeOrdem */
 /** @typedef {"todos" | "mov" | "pes" | "man" | "sup"} FiltroHistorico */
@@ -69,11 +73,11 @@ export const VAZIO = "—";
 /** Opções do "Mostrar", na ordem do v12. */
 export const FILTROS_DO_HISTORICO = Object.freeze(
   /** @type {ReadonlyArray<{ valor: FiltroHistorico, rotulo: string }>} */ ([
-    { valor: "todos", rotulo: "Todos os registros" },
-    { valor: "mov", rotulo: "Movimentações" },
-    { valor: "pes", rotulo: "Pesagens" },
-    { valor: "man", rotulo: "Manejos" },
-    { valor: "sup", rotulo: "Suplementação" },
+    { valor: "todos", get rotulo() { return t("livestock.todosOsRegistros", "Todos os registros"); } },
+    { valor: "mov", get rotulo() { return t("livestock.movimentacoes2", "Movimentações"); } },
+    { valor: "pes", get rotulo() { return t("livestock.pesagens", "Pesagens"); } },
+    { valor: "man", get rotulo() { return t("livestock.manejos", "Manejos"); } },
+    { valor: "sup", get rotulo() { return t("livestock.suplementacao", "Suplementação"); } },
   ])
 );
 
@@ -93,6 +97,7 @@ export const rotuloDoFiltro = (valor) => FILTROS_DO_HISTORICO.find((f) => f.valo
 const MESES = ["JAN.", "FEV.", "MAR.", "ABR.", "MAIO", "JUN.", "JUL.", "AGO.", "SET.", "OUT.", "NOV.", "DEZ."];
 
 /** Grupo dos registros sem data da ocorrência (vão para o fim, nunca com data inventada). */
+/* Em português (referência); na tela sai pelo `t()`. */
 export const DIA_NAO_INFORMADO = "DATA NÃO INFORMADA";
 
 /**
@@ -101,8 +106,8 @@ export const DIA_NAO_INFORMADO = "DATA NÃO INFORMADA";
  */
 export function rotuloDoDia(dia) {
   const m = typeof dia === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia) : null;
-  const mes = m ? MESES[Number(m[2]) - 1] : undefined;
-  return m && mes ? `${m[3]} ${mes} ${m[1]}` : DIA_NAO_INFORMADO;
+  const mes = m ? mesesNaTela(MESES, "short")[Number(m[2]) - 1] : undefined;
+  return m && mes ? `${m[3]} ${mes} ${m[1]}` : t("livestock.dataNaoInformada", "DATA NÃO INFORMADA");
 }
 
 /** @param {unknown} v @returns {number | null} */
@@ -120,7 +125,7 @@ export function fmtNumero(v, casas = 0) {
   if (n === null) return VAZIO;
   let r = Number(n.toFixed(casas));
   if (r === 0) r = 0; // evita "-0"
-  return r.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(r, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
 /** @param {unknown} v @returns {string | null} */
@@ -163,7 +168,7 @@ const nomeDaArea = (mov, ctx, lado, doItem) => {
  * excluído da linha do tempo; isto vale só para quem monta o cartão direto. @param {any} mov
  */
 const motivoDoCancelamento = (mov) =>
-  ehMovimentoCancelado(mov) ? opcionais([["Motivo da exclusão", texto(mov?.cancelamento?.motivo)]]) : [];
+  ehMovimentoCancelado(mov) ? opcionais([[t("inventory.motivoDaExclusao", "Motivo da exclusão"), texto(mov?.cancelamento?.motivo)]]) : [];
 
 /**
  * @typedef {{ titulo: string, grupo: GrupoHistorico, icone: IconeHistorico, linhas: LinhaHistorico[] }} CartaoBase
@@ -172,7 +177,7 @@ const motivoDoCancelamento = (mov) =>
 /** @param {any} mov @param {ContextoPasto} ctx @returns {CartaoBase[]} */
 function cartoesDaTransferencia(mov, ctx) {
   const titulo = (/** @type {string} */ fluxo) =>
-    fluxo === "Entrada" ? "Movimentação · entrada" : fluxo === "Saída" ? "Movimentação · saída" : "Movimentação";
+    fluxo === "Entrada" ? t("livestock.movimentacaoEntrada", "Movimentação · entrada") : fluxo === "Saída" ? t("livestock.movimentacaoSaida", "Movimentação · saída") : t("livestock.movimentacao", "Movimentação");
   /** @type {CartaoBase[]} */
   const cartoes = [];
   // Ledger (R2E): uma linha por posição/lote, cada uma com a sua área de origem.
@@ -187,10 +192,10 @@ function cartoesDaTransferencia(mov, ctx) {
       grupo: "mov",
       icone: "movimentacao",
       linhas: [
-        linha("Lote", texto(item.nome) ?? texto(mov.lote)),
-        linha("Cabeças", fmtNumero(item.quantidade)),
-        linha("De", nomeDaArea(mov, ctx, "origem", item)),
-        linha("Até", nomeDaArea(mov, ctx, "destino")),
+        linha(t("livestock.lote", "Lote"), texto(item.nome) ?? texto(mov.lote)),
+        linha(t("livestock.cabecas", "Cabeças"), fmtNumero(item.quantidade)),
+        linha(t("common.de", "De"), nomeDaArea(mov, ctx, "origem", item)),
+        linha(t("common.ate", "Até"), nomeDaArea(mov, ctx, "destino")),
       ],
     });
   }
@@ -202,12 +207,12 @@ function cartoesDaTransferencia(mov, ctx) {
       grupo: "mov",
       icone: "movimentacao",
       linhas: [
-        linha("Lote", texto(mov.lote)),
-        linha("Cabeças", fmtNumero(mov.quantidade_animais)),
-        linha("De", nomeDaArea(mov, ctx, "origem")),
-        linha("Até", nomeDaArea(mov, ctx, "destino")),
+        linha(t("livestock.lote", "Lote"), texto(mov.lote)),
+        linha(t("livestock.cabecas", "Cabeças"), fmtNumero(mov.quantidade_animais)),
+        linha(t("common.de", "De"), nomeDaArea(mov, ctx, "origem")),
+        linha(t("common.ate", "Até"), nomeDaArea(mov, ctx, "destino")),
         // Só o registro antigo guardava peso na transferência.
-        ...opcionais([["Peso médio (kg)", positivo(mov.peso_medio) !== null ? fmtNumero(mov.peso_medio, 1) : null]]),
+        ...opcionais([[t("livestock.pesoMedioKg", "Peso médio (kg)"), positivo(mov.peso_medio) !== null ? fmtNumero(mov.peso_medio, 1) : null]]),
       ],
     },
   ];
@@ -215,17 +220,17 @@ function cartoesDaTransferencia(mov, ctx) {
 
 /** @param {any} mov @returns {CartaoBase[]} */
 function cartoesDaPesagem(mov) {
-  const base = { titulo: "Pesagem", grupo: /** @type {GrupoHistorico} */ ("pes"), icone: /** @type {IconeHistorico} */ ("pesagem") };
+  const base = { titulo: t("livestock.pesagem", "Pesagem"), grupo: /** @type {GrupoHistorico} */ ("pes"), icone: /** @type {IconeHistorico} */ ("pesagem") };
   const itens = linhasDo(mov);
   if (itens.length) {
     // Uma linha por lote pesado (cada lote com o seu peso; nunca "um lote só").
     return itens.map((item) => ({
       ...base,
       linhas: [
-        linha("Lote", texto(item.lote_nome) ?? texto(item.nome)),
-        linha("Cabeças pesadas", fmtNumero(item.quantidade_cabecas)),
-        linha("Peso médio (kg)", fmtNumero(item.peso_novo_kg ?? item.peso_medio_kg, 1)),
-        linha("Origem", "MEDIDO"),
+        linha(t("livestock.lote", "Lote"), texto(item.lote_nome) ?? texto(item.nome)),
+        linha(t("livestock.cabecasPesadas", "Cabeças pesadas"), fmtNumero(item.quantidade_cabecas)),
+        linha(t("livestock.pesoMedioKg", "Peso médio (kg)"), fmtNumero(item.peso_novo_kg ?? item.peso_medio_kg, 1)),
+        linha(t("livestock.origem2", "Origem"), t("livestock.medido", "MEDIDO")),
       ],
     }));
   }
@@ -233,10 +238,10 @@ function cartoesDaPesagem(mov) {
     {
       ...base,
       linhas: [
-        linha("Lote", texto(mov.lote)),
-        linha("Cabeças pesadas", positivo(mov.quantidade_animais) !== null ? fmtNumero(mov.quantidade_animais) : null),
-        linha("Peso médio (kg)", fmtNumero(mov.peso_medio, 1)),
-        linha("Origem", "MEDIDO"),
+        linha(t("livestock.lote", "Lote"), texto(mov.lote)),
+        linha(t("livestock.cabecasPesadas", "Cabeças pesadas"), positivo(mov.quantidade_animais) !== null ? fmtNumero(mov.quantidade_animais) : null),
+        linha(t("livestock.pesoMedioKg", "Peso médio (kg)"), fmtNumero(mov.peso_medio, 1)),
+        linha(t("livestock.origem2", "Origem"), t("livestock.medido", "MEDIDO")),
       ],
     },
   ];
@@ -244,18 +249,18 @@ function cartoesDaPesagem(mov) {
 
 /** @param {any} mov @returns {CartaoBase[]} */
 function cartoesDoNascimento(mov) {
-  const base = { titulo: "Nascimento", grupo: /** @type {GrupoHistorico} */ ("man"), icone: /** @type {IconeHistorico} */ ("nascimento") };
+  const base = { titulo: t("livestock.nascimento", "Nascimento"), grupo: /** @type {GrupoHistorico} */ ("man"), icone: /** @type {IconeHistorico} */ ("nascimento") };
   const itens = linhasDo(mov);
   if (!itens.length) {
     return [
       {
         ...base,
         linhas: [
-          linha("Lote", texto(mov.lote)),
-          linha("Quantidade", fmtNumero(mov.quantidade_animais)),
+          linha(t("livestock.lote", "Lote"), texto(mov.lote)),
+          linha(t("livestock.quantidade", "Quantidade"), fmtNumero(mov.quantidade_animais)),
           ...opcionais([
-            ["Sexo", maiusculas(mov.sexo)],
-            ["Peso médio (kg)", positivo(mov.peso_medio) !== null ? fmtNumero(mov.peso_medio, 1) : null],
+            [t("livestock.sexo", "Sexo"), maiusculas(mostrarGravado(mov.sexo))],
+            [t("livestock.pesoMedioKg", "Peso médio (kg)"), positivo(mov.peso_medio) !== null ? fmtNumero(mov.peso_medio, 1) : null],
           ]),
         ],
       },
@@ -270,10 +275,10 @@ function cartoesDoNascimento(mov) {
     return {
       ...base,
       linhas: [
-        nome ? linha("Lote", nome) : linha("Categoria", maiusculas(item.categoria_filhote)),
-        linha("Quantidade", fmtNumero(item.quantidade)),
-        linha("Sexo", maiusculas(item.sexo)),
-        linha("Peso médio (kg)", fmtNumero(item.peso_medio_kg, 1)),
+        nome ? linha(t("livestock.lote", "Lote"), nome) : linha(t("common.categoria", "Categoria"), maiusculas(mostrarGravado(item.categoria_filhote, "categoria"))),
+        linha(t("livestock.quantidade", "Quantidade"), fmtNumero(item.quantidade)),
+        linha(t("livestock.sexo", "Sexo"), maiusculas(mostrarGravado(item.sexo))),
+        linha(t("livestock.pesoMedioKg", "Peso médio (kg)"), fmtNumero(item.peso_medio_kg, 1)),
       ],
     };
   });
@@ -287,26 +292,26 @@ function cartoesDoNascimento(mov) {
 function cartoesDaBaixa(mov) {
   const morte = mov.tipo === MORTE;
   const base = morte
-    ? { titulo: "Morte", grupo: /** @type {GrupoHistorico} */ ("man"), icone: /** @type {IconeHistorico} */ ("morte") }
-    : { titulo: "Saída", grupo: /** @type {GrupoHistorico} */ ("man"), icone: /** @type {IconeHistorico} */ ("saida") };
+    ? { titulo: t("livestock.morte", "Morte"), grupo: /** @type {GrupoHistorico} */ ("man"), icone: /** @type {IconeHistorico} */ ("morte") }
+    : { titulo: t("livestock.saida", "Saída"), grupo: /** @type {GrupoHistorico} */ ("man"), icone: /** @type {IconeHistorico} */ ("saida") };
   /** @param {any} item */
   const destino = (item) => {
-    const d = texto(item?.destino);
+    const d = mostrarGravado(texto(item?.destino));
     const nome = texto(item?.destino_nome);
     return d ? maiusculas(nome ? `${d} (${nome})` : d) : null;
   };
   /** @param {any} item @param {boolean} umLote o peso total da linha só é do lote quando a linha é de um lote só */
   const extras = (item, umLote) =>
     morte
-      ? [linha("Causa", maiusculas(item?.causa_morte))]
+      ? [linha(t("livestock.causa", "Causa"), maiusculas(mostrarGravado(item?.causa_morte)))]
       : opcionais([
-          ["Destino", destino(item)],
-          ["Peso vivo total (kg)", umLote && positivo(item?.peso_vivo_total_kg) !== null ? fmtNumero(item.peso_vivo_total_kg, 1) : null],
-          ["Peso de carcaça total (kg)", umLote && positivo(item?.peso_carcaca_total_kg) !== null ? fmtNumero(item.peso_carcaca_total_kg, 1) : null],
+          [t("livestock.destino", "Destino"), destino(item)],
+          [t("livestock.pesoVivoTotalKg", "Peso vivo total (kg)"), umLote && positivo(item?.peso_vivo_total_kg) !== null ? fmtNumero(item.peso_vivo_total_kg, 1) : null],
+          [t("livestock.pesoDeCarcacaTotalKg", "Peso de carcaça total (kg)"), umLote && positivo(item?.peso_carcaca_total_kg) !== null ? fmtNumero(item.peso_carcaca_total_kg, 1) : null],
         ]);
   const itens = linhasDo(mov);
   if (!itens.length) {
-    return [{ ...base, linhas: [linha("Lote", texto(mov.lote)), linha("Quantidade", fmtNumero(mov.quantidade_animais)), ...extras(mov, true)] }];
+    return [{ ...base, linhas: [linha(t("livestock.lote", "Lote"), texto(mov.lote)), linha(t("livestock.quantidade", "Quantidade"), fmtNumero(mov.quantidade_animais)), ...extras(mov, true)] }];
   }
   /** @type {CartaoBase[]} */
   const cartoes = [];
@@ -315,14 +320,14 @@ function cartoesDaBaixa(mov) {
     if (!dist.length) {
       cartoes.push({
         ...base,
-        linhas: [linha("Lote", itens.length === 1 ? texto(mov.lote) : null), linha("Quantidade", fmtNumero(item.quantidade)), ...extras(item, true)],
+        linhas: [linha(t("livestock.lote", "Lote"), itens.length === 1 ? texto(mov.lote) : null), linha(t("livestock.quantidade", "Quantidade"), fmtNumero(item.quantidade)), ...extras(item, true)],
       });
       continue;
     }
     for (const d of dist) {
       cartoes.push({
         ...base,
-        linhas: [linha("Lote", texto(d.nome)), linha("Quantidade", fmtNumero(d.quantidade)), ...extras(item, dist.length === 1)],
+        linhas: [linha(t("livestock.lote", "Lote"), texto(d.nome)), linha(t("livestock.quantidade", "Quantidade"), fmtNumero(d.quantidade)), ...extras(item, dist.length === 1)],
       });
     }
   }
@@ -332,13 +337,13 @@ function cartoesDaBaixa(mov) {
 /** @param {any} mov @returns {CartaoBase[]} */
 function cartoesDaMudancaDeCategoria(mov) {
   const base = {
-    titulo: "Mudança de Categoria",
+    titulo: t("livestock.mudancaDeCategoria", "Mudança de Categoria"),
     grupo: /** @type {GrupoHistorico} */ ("man"),
     icone: /** @type {IconeHistorico} */ ("mudanca"),
   };
   const itens = linhasDo(mov);
   if (!itens.length) {
-    return [{ ...base, linhas: [linha("Lote", texto(mov.lote)), linha("Quantidade", fmtNumero(mov.quantidade_animais))] }];
+    return [{ ...base, linhas: [linha(t("livestock.lote", "Lote"), texto(mov.lote)), linha(t("livestock.quantidade", "Quantidade"), fmtNumero(mov.quantidade_animais))] }];
   }
   // O `lote` do documento é a 1ª posição de origem: só identifica a linha quando
   // ela é a única e saiu de um lote só.
@@ -346,11 +351,11 @@ function cartoesDaMudancaDeCategoria(mov) {
   return itens.map((item) => ({
     ...base,
     linhas: [
-      ...(loteConhecido && texto(mov.lote) ? [linha("Lote", texto(mov.lote))] : []),
-      linha("Quantidade", fmtNumero(item.quantidade)),
-      linha("Categoria anterior", maiusculas(item.categoria_atual)),
-      linha("Categoria nova", maiusculas(item.categoria_nova)),
-      ...opcionais([["Cat. de manejo", maiusculas(item.categoria_manejo_nome)]]),
+      ...(loteConhecido && texto(mov.lote) ? [linha(t("livestock.lote", "Lote"), texto(mov.lote))] : []),
+      linha(t("livestock.quantidade", "Quantidade"), fmtNumero(item.quantidade)),
+      linha(t("livestock.categoriaAnterior", "Categoria anterior"), maiusculas(mostrarGravado(item.categoria_atual, "categoria"))),
+      linha(t("livestock.categoriaNova", "Categoria nova"), maiusculas(mostrarGravado(item.categoria_nova, "categoria"))),
+      ...opcionais([[t("livestock.catDeManejo", "Cat. de manejo"), maiusculas(item.categoria_manejo_nome)]]),
     ],
   }));
 }
@@ -363,13 +368,13 @@ function cartoesDaJuncao(mov) {
     .join(" · ");
   return [
     {
-      titulo: "Junção de Lotes",
+      titulo: t("livestock.juncaoDeLotes", "Junção de Lotes"),
       grupo: "man",
       icone: "juncao",
       linhas: [
-        linha("Lote", texto(mov?.juncao?.principal?.nome) ?? texto(mov.lote)),
-        ...opcionais([["Lotes juntados", origens || null]]),
-        linha("Quantidade", fmtNumero(mov.quantidade_animais)),
+        linha(t("livestock.lote", "Lote"), texto(mov?.juncao?.principal?.nome) ?? texto(mov.lote)),
+        ...opcionais([[t("livestock.lotesJuntados", "Lotes juntados"), origens || null]]),
+        linha(t("livestock.quantidade", "Quantidade"), fmtNumero(mov.quantidade_animais)),
       ],
     },
   ];
@@ -387,15 +392,15 @@ function cartoesDoIdentificador(mov) {
   const anterior = ident(mov?.identificador_anterior);
   return [
     {
-      titulo: "Identificador",
+      titulo: t("livestock.identificador", "Identificador"),
       grupo: "man",
       icone: "registro",
       linhas: [
-        linha("Lote", texto(mov.lote)),
-        linha("Quantidade", fmtNumero(mov.quantidade_animais)),
+        linha(t("livestock.lote", "Lote"), texto(mov.lote)),
+        linha(t("livestock.quantidade", "Quantidade"), fmtNumero(mov.quantidade_animais)),
         ...opcionais([
-          ["Identificador anterior", anterior],
-          ["Identificador novo", novo ?? (mov?.identificador === null ? "Sem identificador" : null)],
+          [t("livestock.identificadorAnterior", "Identificador anterior"), anterior],
+          [t("livestock.identificadorNovo", "Identificador novo"), novo ?? (mov?.identificador === null ? t("livestock.semIdentificador", "Sem identificador") : null)],
         ]),
       ],
     },
@@ -404,22 +409,22 @@ function cartoesDoIdentificador(mov) {
 
 /** MAIKE-REBANHO-LOTES-01: Renomeação integral, reatribuição ou atribuição de lote operacional. @param {any} mov @returns {CartaoBase[]} */
 function cartoesDoLoteOperacional(mov) {
-  const anterior = texto(mov?.lote_anterior_nome) ?? "Sem lote";
+  const anterior = texto(mov?.lote_anterior_nome) ?? t("livestock.semLote", "Sem lote");
   const novo = texto(mov?.lote_novo_nome) ?? texto(mov?.lote) ?? VAZIO;
-  const categorias = Array.isArray(mov?.categorias) && mov.categorias.length ? mov.categorias.join(", ") : null;
-  const escopo = mov?.escopo === "fazenda" ? "Toda a fazenda" : mov?.escopo === "pasto" ? "Pasto atual" : null;
+  const categorias = Array.isArray(mov?.categorias) && mov.categorias.length ? mov.categorias.map((c) => mostrarGravado(c, "categoria")).join(", ") : null;
+  const escopo = mov?.escopo === "fazenda" ? t("livestock.todaAFazenda2", "Toda a fazenda") : mov?.escopo === "pasto" ? t("livestock.pastoAtual", "Pasto atual") : null;
   return [
     {
-      titulo: texto(mov?.tipo) ?? "Renomeação de Lote",
+      titulo: mostrarGravado(texto(mov?.tipo)) ?? t("livestock.renomeacaoDeLote", "Renomeação de Lote"),
       grupo: "man",
       icone: "registro",
       linhas: [
-        linha("Lote anterior", anterior),
-        linha("Lote novo", novo),
-        linha("Cabeças", fmtNumero(mov?.quantidade_animais)),
+        linha(t("livestock.loteAnterior", "Lote anterior"), anterior),
+        linha(t("livestock.loteNovo", "Lote novo"), novo),
+        linha(t("livestock.cabecas", "Cabeças"), fmtNumero(mov?.quantidade_animais)),
         ...opcionais([
-          ["Categorias", categorias],
-          ["Escopo", escopo],
+          [t("livestock.categorias", "Categorias"), categorias],
+          [t("livestock.escopo2", "Escopo"), escopo],
         ]),
       ],
     },
@@ -430,12 +435,12 @@ function cartoesDoLoteOperacional(mov) {
 function cartoesDeOutroTipo(mov) {
   return [
     {
-      titulo: texto(mov.motivo) ?? texto(mov.tipo) ?? "Registro",
+      titulo: mostrarGravado(texto(mov.motivo)) ?? mostrarGravado(texto(mov.tipo)) ?? t("common.registro", "Registro"),
       grupo: "man",
       icone: "registro",
       linhas: [
-        linha("Lote", texto(mov.lote)),
-        ...opcionais([["Quantidade", positivo(mov.quantidade_animais) !== null ? fmtNumero(mov.quantidade_animais) : null]]),
+        linha(t("livestock.lote", "Lote"), texto(mov.lote)),
+        ...opcionais([[t("livestock.quantidade", "Quantidade"), positivo(mov.quantidade_animais) !== null ? fmtNumero(mov.quantidade_animais) : null]]),
       ],
     },
   ];
@@ -508,12 +513,12 @@ export function cartaoDaSuplementacao(evento) {
     chave: id,
     grupo: "sup",
     icone: "suplementacao",
-    titulo: "Suplementação",
+    titulo: t("livestock.suplementacao", "Suplementação"),
     linhas: [
-      linha("Cocho", texto(evento?.ponto_nome)),
-      linha("Produto", texto(evento?.produto)),
-      linha("Quantidade (kg)", fmtNumero(kg, 2)),
-      linha("Sacos", fmtNumero(sacos, 2)),
+      linha(t("livestock.cocho", "Cocho"), texto(evento?.ponto_nome)),
+      linha(t("livestock.produto", "Produto"), texto(evento?.produto)),
+      linha(t("livestock.quantidadeKg", "Quantidade (kg)"), fmtNumero(kg, 2)),
+      linha(t("livestock.sacos", "Sacos"), fmtNumero(sacos, 2)),
     ],
     cancelado: false,
     ordem: chaveDeRegistro(evento?.data_lancamento, evento?.created_date, id),

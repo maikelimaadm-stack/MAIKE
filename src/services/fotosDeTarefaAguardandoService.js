@@ -39,6 +39,7 @@ const idsComExclusaoNaFila = async () =>
       .map((f) => String(f.registroId))
   );
 import { atualizarTarefa, enviarAnexo, registrarFotosQueSubiram } from '@/services/tarefasMapaService';
+import { t } from '@/lib/i18n';
 
 const PREFIXO = 'tarefa:';
 const chaveDa = (/** @type {string} */ tarefaId) => `${PREFIXO}${tarefaId}`;
@@ -76,7 +77,7 @@ export const guardarFotosDaTarefa = async (tarefaId, arquivos) => {
 /** D-PROD-338: o aviso das fotos que não couberam no celular (a tarefa foi salva). @param {number} perdidas */
 export const avisoDeFotosQueNaoCouberam = (perdidas) =>
   perdidas > 0
-    ? `${perdidas === 1 ? 'Uma foto não coube' : `${perdidas} fotos não couberam`} no celular e não foi guardada. A tarefa foi salva: libere espaço e adicione a foto de novo.`
+    ? t("activities.fotosNaoCouberamNoCelularENao", { one: "Uma foto não coube no celular e não foi guardada. A tarefa foi salva: libere espaço e adicione a foto de novo.", other: "{{count}} fotos não couberam no celular e não foi guardada. A tarefa foi salva: libere espaço e adicione a foto de novo." }, { count: perdidas })
     : null;
 
 /**
@@ -226,7 +227,7 @@ const enviarDaTarefa = async (tarefaId, fotos) => {
     const resposta = await atualizarTarefa(tarefaId, {
       fotos_adicionar: [...new Set(parte.urls)],
       historico_evento: 'Edição',
-      historico_descricao: parte.urls.length === 1 ? 'Foto tirada sem internet enviada.' : `${parte.urls.length} fotos tiradas sem internet enviadas.`,
+      historico_descricao: parte.urls.length === 1 ? "Foto tirada sem internet enviada." : `${parte.urls.length} fotos tiradas sem internet enviadas.`,
     });
     // A edição ficou na fila (sem resposta): as fotos continuam no aparelho e são somadas de novo depois (sem repetir).
     if (resposta?._isOffline) return atualizada;
@@ -267,7 +268,7 @@ export const emPartesQueCabem = (fotos, urls) => {
 export const TENTATIVAS_DA_FOTO = 3;
 
 /** @param {any} erro */
-const mensagemDoErro = (erro) => String(erro?.message || erro || 'Não foi possível enviar a foto.').slice(0, 300);
+const mensagemDoErro = (erro) => String(erro?.message || erro || t("activities.naoFoiPossivelEnviarAFoto", "Não foi possível enviar a foto.")).slice(0, 300);
 
 /**
  * D-PROD-328: guarda o erro nas fotos da tarefa (contando a tentativa). Relê do aparelho: uma foto pode ter subido

@@ -36,6 +36,7 @@ import { getOfflineTenant } from "@/lib/offline/offlineTenant";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
 import { usaSQLite } from "@/lib/armazenamento/plataforma";
 import { lerEmpresaSelecionadaIdArmazenada } from "@/lib/empresa/empresaSelecionada";
+import { t } from "@/lib/i18n";
 
 const GLOBAL_EMPRESA_KEY = "__GLOBAL__";
 /** Sessão nativa ausente. Valor legítimo: entidade da Base44 não tem tenant do MAIKE. */
@@ -1551,7 +1552,7 @@ const passarPelaFilaDeEntidades = async (onProgress) => {
       // para sempre: na 5ª vez fica retido com o motivo, como a recusa.
       const tentativasComErro = falha === "servidor" ? Number(item.tentativas_com_erro ?? 0) + 1 : 0;
       // D-PROD-328: o último erro fica no item, para a fila da janela "Sincronização" mostrar o que aconteceu.
-      const ultimoErro = { mensagem: getApiErrorMessage(error, "Não foi possível enviar."), falha, em: new Date().toISOString() };
+      const ultimoErro = { mensagem: getApiErrorMessage(error, t("sync.naoFoiPossivelEnviar", "Não foi possível enviar.")), falha, em: new Date().toISOString() };
       if (falha === "servidor" && tentativasComErro < TENTATIVAS_COM_ERRO_DO_SERVIDOR) {
         await storage.atualizarNaFila(item.id, { tentativas_com_erro: tentativasComErro, ultimo_erro: ultimoErro }).catch(() => undefined);
       } else if (falha !== "recusado") {
@@ -1564,7 +1565,7 @@ const passarPelaFilaDeEntidades = async (onProgress) => {
         await storage.atualizarNaFila(item.id, {
           quarentena: {
             codigo: CODIGO_RECUSADO_PELO_SERVIDOR,
-            motivo: getApiErrorMessage(error, "O servidor não aceitou este registro."),
+            motivo: getApiErrorMessage(error, t("sync.oServidorNaoAceitouEsteRegistro", "O servidor não aceitou este registro.")),
             operacao: item.operation,
             em: new Date().toISOString(),
           },
@@ -1682,7 +1683,7 @@ export const listarRecusadosDaFilaDeEntidades = async () =>
       id: item.id,
       entidade: item.entity_name,
       operacao: item.operation,
-      motivo: item.quarentena?.motivo || "O servidor não aceitou este registro.",
+      motivo: item.quarentena?.motivo || t("sync.oServidorNaoAceitouEsteRegistro", "O servidor não aceitou este registro."),
       em: item.quarentena?.em ?? null,
     }));
 
@@ -1718,13 +1719,13 @@ export const listarItensDaFilaDeEntidades = async () =>
       const situacao = codigo === CODIGO_RECUSADO_PELO_SERVIDOR ? "recusado" : codigo ? "retido" : "aguardando";
       const motivo =
         situacao === "recusado"
-          ? item.quarentena?.motivo || "O servidor não aceitou este registro."
+          ? item.quarentena?.motivo || t("sync.oServidorNaoAceitouEsteRegistro", "O servidor não aceitou este registro.")
           : codigo === API_ERROR_CODES.OFFLINE_DELETE_QUARANTINED
-            ? "Esta exclusão só pode ser feita com internet, na própria tela."
+            ? t("sync.estaExclusaoSoPodeSerFeitaCom", "Esta exclusão só pode ser feita com internet, na própria tela.")
             : item.quarentena?.saiu_do_sistema
-              ? "Esta parte do sistema foi retirada: este registro não pode mais ser enviado. Pode excluir."
+              ? t("sync.estaParteDoSistemaFoiRetiradaEste", "Esta parte do sistema foi retirada: este registro não pode mais ser enviado. Pode excluir.")
               : situacao === "retido"
-                ? "Este tipo de registro não sobe pela fila do aparelho."
+                ? t("sync.esteTipoDeRegistroNaoSobePela", "Este tipo de registro não sobe pela fila do aparelho.")
                 : item.ultimo_erro?.mensagem ?? null;
       return {
         id: item.id,

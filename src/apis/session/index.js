@@ -16,6 +16,7 @@ export {
   obterContexto as obterContextoNativo,
   restaurarSessao as restaurarSessaoNativa,
   sessaoGuardadaUtilizavel as sessaoNativaGuardadaUtilizavel,
+  sessaoGuardadaVencida as sessaoNativaGuardadaVencida,
   renovar as renovarSessaoNativa,
   logout as logoutNativo,
   temSessaoLocal as temSessaoNativaLocal,

@@ -173,6 +173,7 @@ export const limparBanco = async () => {
   // D-PROD-156: as linhas do rateio por item referenciam o item, o documento,
   // naturezas e centros (RESTRICT): saem antes dos itens.
   await prisma.operacaoFinanceiraItemRateio.deleteMany({});
+  await prisma.operacaoFinanceiraDespesa.deleteMany({}); // D-PROD-672
   await prisma.operacaoFinanceiraItem.deleteMany({});
   await prisma.operacaoFinanceiraRateio.deleteMany({});
   await prisma.operacaoFinanceira.deleteMany({});
@@ -292,6 +293,18 @@ export const garantirEmpresaDeTeste = async (prisma, clienteId, empresaId) => {
   });
   // Etapa 3C (D-PROD-413): toda fazenda nasce no ledger.
   await ativarEmpresaDeTeste(clienteId, empresaId, { prisma });
+};
+
+/**
+ * D-PROD-702 (INT-04): o `empresa_id` do corpo tem de ser uma fazenda do cliente. Cria a fazenda do teste e devolve o
+ * id: o pedido, ou um só deste cliente quando outro cliente do mesmo teste já ficou com ele (o id é único no banco).
+ * @param {any} prisma @param {string} clienteId @param {string} idPreferido @returns {Promise<string>}
+ */
+export const criarFazendaDeTeste = async (prisma, clienteId, idPreferido) => {
+  const dona = await prisma.empresa.findUnique({ where: { id: idPreferido }, select: { cliente_id: true } });
+  const id = dona && dona.cliente_id !== clienteId ? `${idPreferido}-${clienteId}` : idPreferido;
+  await garantirEmpresaDeTeste(prisma, clienteId, id);
+  return id;
 };
 
 /**

@@ -13,7 +13,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { TELAS } from '../src/shared/auth/autorizacaoTela.js';
 
@@ -47,9 +47,10 @@ const ok = (r, rotulo = '') => assert.ok(r.statusCode >= 200 && r.statusCode < 3
 /** Fazenda nova com a conta de acesso total (`is_admin` na Permissão). */
 const fazenda = async () => {
   const t = await criarTenant();
+  const empresaId = await criarFazendaDeTeste(prisma(), t.cliente.id, 'emp-1');
   const { corpo } = await autenticarNoApp(app, t.credenciais);
   assert.ok(corpo.token, 'login');
-  return { clienteId: t.cliente.id, token: corpo.token, usuario: t.usuario, senha: t.credenciais.senha };
+  return { clienteId: t.cliente.id, empresaId, token: corpo.token, usuario: t.usuario, senha: t.credenciais.senha };
 };
 
 /**
@@ -282,7 +283,7 @@ describe('D-PROD-392 — outra fazenda', () => {
     recusada(await req('PATCH', `/lancamentos-tarefa/${t.id}`, b.token, { titulo: 'INVADIDA', responsaveis_ids: [] }), 'editar');
 
     // A tarefa de B não alcança o anexo de A pelo id.
-    const tB = await criarOk(b.token);
+    const tB = await criarOk(b.token, { empresa_id: b.empresaId });
     recusada(await req('DELETE', `/lancamentos-tarefa/${tB.id}/anexos/${anexoDeA.json().id}`, b.token), 'excluir anexo alheio pela própria tarefa');
 
     assert.equal(await statusNoBanco(a.clienteId, t.id), 'Pendente');

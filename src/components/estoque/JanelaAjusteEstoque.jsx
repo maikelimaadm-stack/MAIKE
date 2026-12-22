@@ -14,6 +14,7 @@ import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t } from "@/lib/i18n";
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheAjuste = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "ajuste", empresaId, id];
 
@@ -50,7 +51,7 @@ function AreaTexto({ label, value, onChange, required = false, testId = undefine
 }
 
 const tamanho = (/** @type {string} */ t) => [...String(t ?? "").trim()].length;
-const ROTULO_EVENTO = /** @type {Record<string, string>} */ ({ CONFIRMACAO: "Lançado", EDICAO: "Editado", EXCLUSAO: "Excluído" });
+const ROTULO_EVENTO = /** @type {Record<string, string>} */ ({ get CONFIRMACAO() { return t("inventory.lancado", "Lançado"); }, get EDICAO() { return t("inventory.editado", "Editado"); }, get EXCLUSAO() { return t("inventory.excluido", "Excluído"); } });
 const porUnidade = (/** @type {string} */ u) => (u === "L" ? "litro" : "kg");
 
 /**
@@ -115,7 +116,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
 
   const salvarEdicao = async () => {
     if (enviando || !d) return;
-    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(`Informe o motivo da edição (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).`);
+    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(t("inventory.informeOMotivoDaEdicaoAoMenos", "Informe o motivo da edição (ao menos {{MOTIVO_ACAO_MINIMO}} caracteres).", { MOTIVO_ACAO_MINIMO }));
     setEnviando(true);
     setErro(null);
     try {
@@ -126,7 +127,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
       await atualizar();
       setModo("ver");
     } catch (falha) {
-      setErro(mensagemErroAjuste(falha, "Não foi possível salvar a edição."));
+      setErro(mensagemErroAjuste(falha, t("inventory.naoFoiPossivelSalvarAEdicao", "Não foi possível salvar a edição.")));
     } finally {
       setEnviando(false);
     }
@@ -134,7 +135,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
 
   const confirmarExclusao = async () => {
     if (enviando || !d) return;
-    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(`Informe o motivo da exclusão (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).`);
+    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(t("inventory.informeOMotivoDaExclusaoAoMenos", "Informe o motivo da exclusão (ao menos {{MOTIVO_ACAO_MINIMO}} caracteres).", { MOTIVO_ACAO_MINIMO }));
     const conteudo = `${d.id}|${d.versao}|${motivo.trim()}`;
     if (!operacao.current || operacao.current.conteudo !== conteudo) operacao.current = { conteudo, id: chaveDeOperacao("aju-exc") };
     setEnviando(true);
@@ -144,7 +145,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
       await atualizar();
       setModo("ver");
     } catch (falha) {
-      setErro(mensagemErroAjuste(falha, "Não foi possível excluir o ajuste."));
+      setErro(mensagemErroAjuste(falha, t("inventory.naoFoiPossivelExcluirOAjuste", "Não foi possível excluir o ajuste.")));
     } finally {
       setEnviando(false);
     }
@@ -157,7 +158,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
         <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="ajuste-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarEdicao} disabled={enviando} data-testid="ajuste-salvar-edicao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-          {enviando ? "Salvando…" : "Salvar"}
+          {enviando ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
         </button>
       </>
     );
@@ -167,15 +168,15 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
         <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="ajuste-voltar" />
         <button type="button" className="tb-btn tb-btn-red" onClick={confirmarExclusao} disabled={enviando} data-testid="ajuste-confirmar-exclusao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-          {enviando ? "Excluindo…" : "Excluir ajuste"}
+          {enviando ? t("inventory.excluindo", "Excluindo…") : t("inventory.excluirAjuste", "Excluir ajuste")}
         </button>
       </>
     );
   } else if (podeAjuste && confirmado) {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={abrirEdicao} data-testid="ajuste-editar">Editar observação</button>
-        <button type="button" className="tb-btn tb-btn-red" onClick={() => { setMotivo(""); setErro(null); setModo("excluir"); }} data-testid="ajuste-excluir">Excluir ajuste</button>
+        <button type="button" className="tb-btn" onClick={abrirEdicao} data-testid="ajuste-editar">{t("inventory.editarObservacao", "Editar observação")}</button>
+        <button type="button" className="tb-btn tb-btn-red" onClick={() => { setMotivo(""); setErro(null); setModo("excluir"); }} data-testid="ajuste-excluir">{t("inventory.excluirAjuste", "Excluir ajuste")}</button>
       </>
     );
   }
@@ -186,7 +187,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
       aberto={Boolean(ajuste)}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo={numero ? `Ajuste de inventário nº ${numero}` : "Ajuste de inventário"}
+      titulo={numero ? t("inventory.ajusteDeInventarioN", "Ajuste de inventário nº {{numero}}", { numero }) : t("inventory.ajusteDeInventario", "Ajuste de inventário")}
       testId="janela-ajuste-estoque"
       className={celular ? "b1-janela--tela-cheia" : ""}
       contentProps={{ className: celular ? "b1-janela__camada--tela-cheia" : "" }}
@@ -196,39 +197,39 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
         <div className="min-w-0" data-testid="ajuste-detalhe">
           {d ? (
             <>
-              <Grupo titulo="Ajuste" testId="ajuste-grupo-cabecalho">
-                <Linha rotulo="Data" valor={formatarDia(d.data_ajuste)} testId="ajuste-detalhe-data" />
-                <Linha rotulo="Situação" valor={ROTULO_STATUS_AJUSTE[/** @type {'CONFIRMADA'|'EXCLUIDA'} */ (d.status)] ?? d.status} testId="ajuste-detalhe-situacao" />
-                <Linha rotulo="Centro de resultado" valor={d.centro_resultado_nome} testId="ajuste-detalhe-centro-resultado" />
-                <Linha rotulo="Centro de custo" valor={d.centro_custo_nome} testId="ajuste-detalhe-centro-custo" />
-                <Linha rotulo="Total das sobras" valor={formatarReais(d.valor_sobras)} testId="ajuste-detalhe-valor-sobras" />
-                <Linha rotulo="Total das faltas" valor={formatarReais(d.valor_faltas)} testId="ajuste-detalhe-valor-faltas" />
-                <Linha rotulo="Observação" valor={d.observacao} testId="ajuste-detalhe-observacao" />
+              <Grupo titulo={t("inventory.ajuste", "Ajuste")} testId="ajuste-grupo-cabecalho">
+                <Linha rotulo={t("inventory.data", "Data")} valor={formatarDia(d.data_ajuste)} testId="ajuste-detalhe-data" />
+                <Linha rotulo={t("common.situacao", "Situação")} valor={ROTULO_STATUS_AJUSTE[/** @type {'CONFIRMADA'|'EXCLUIDA'} */ (d.status)] ?? d.status} testId="ajuste-detalhe-situacao" />
+                <Linha rotulo={t("inventory.centroDeResultado", "Centro de resultado")} valor={d.centro_resultado_nome} testId="ajuste-detalhe-centro-resultado" />
+                <Linha rotulo={t("inventory.centroDeCusto", "Centro de custo")} valor={d.centro_custo_nome} testId="ajuste-detalhe-centro-custo" />
+                <Linha rotulo={t("inventory.totalDasSobras", "Total das sobras")} valor={formatarReais(d.valor_sobras)} testId="ajuste-detalhe-valor-sobras" />
+                <Linha rotulo={t("inventory.totalDasFaltas", "Total das faltas")} valor={formatarReais(d.valor_faltas)} testId="ajuste-detalhe-valor-faltas" />
+                <Linha rotulo={t("inventory.observacao", "Observação")} valor={d.observacao} testId="ajuste-detalhe-observacao" />
               </Grupo>
 
-              <Grupo titulo={itens.length > 1 ? "Produtos" : "Produto"} testId="ajuste-grupo-produtos">
+              <Grupo titulo={itens.length > 1 ? t("inventory.produtos", "Produtos") : t("inventory.produto", "Produto")} testId="ajuste-grupo-produtos">
                 {itens.map((/** @type {any} */ i, /** @type {number} */ k) => (
                   <div key={i.id ?? `${i.ordem}-${k}`} className="min-w-0" data-testid={`ajuste-detalhe-item-${k}`}>
-                    <Linha rotulo={i.produto_nome ?? "Produto"} valor={i.local_estoque_nome ?? "—"} />
-                    <Linha rotulo="Saldo antes" valor={formatarQtd(i.saldo_anterior, i.unidade_estoque)} testId={`ajuste-detalhe-item-${k}-saldo`} />
+                    <Linha rotulo={i.produto_nome ?? t("inventory.produto", "Produto")} valor={i.local_estoque_nome ?? "—"} />
+                    <Linha rotulo={t("inventory.saldoAntes", "Saldo antes")} valor={formatarQtd(i.saldo_anterior, i.unidade_estoque)} testId={`ajuste-detalhe-item-${k}-saldo`} />
                     <Linha
-                      rotulo="Contado"
+                      rotulo={t("inventory.contado", "Contado")}
                       valor={`${formatarQtd(i.contado_estoque, i.unidade_estoque)}${i.unidade === "SACO" ? ` (${formatarQtd(i.quantidade_contada, "KG").replace(/ kg$/, "")} sacos)` : ""}`}
                       testId={`ajuste-detalhe-item-${k}-contado`}
                     />
                     <Linha
-                      rotulo="Diferença"
+                      rotulo={t("inventory.diferenca", "Diferença")}
                       valor={`${formatarDiferenca(String(i.diferenca ?? "0"), i.unidade_estoque)} · ${ROTULO_TIPO_AJUSTE[i.tipo] ?? i.tipo}`}
                       testId={`ajuste-detalhe-item-${k}-diferenca`}
                     />
                     {i.tipo !== SEM_DIFERENCA ? (
                       <>
                         <Linha
-                          rotulo={i.custo_informado ? "Custo informado" : "Custo médio"}
-                          valor={i.custo_unitario ? `${formatarCustoUnitario(i.custo_unitario)} por ${porUnidade(i.unidade_estoque)}` : ""}
+                          rotulo={i.custo_informado ? t("inventory.custoInformado", "Custo informado") : t("inventory.custoMedio2", "Custo médio")}
+                          valor={i.custo_unitario ? t("inventory.custoPorUnidade", "{{custo}} por {{unidade}}", { custo: formatarCustoUnitario(i.custo_unitario), unidade: porUnidade(i.unidade_estoque) }) : ""}
                           testId={`ajuste-detalhe-item-${k}-custo`}
                         />
-                        <Linha rotulo="Valor" valor={formatarReais(i.valor_total)} testId={`ajuste-detalhe-item-${k}-valor`} />
+                        <Linha rotulo={t("inventory.valor3", "Valor")} valor={formatarReais(i.valor_total)} testId={`ajuste-detalhe-item-${k}-valor`} />
                       </>
                     ) : null}
                   </div>
@@ -236,7 +237,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
               </Grupo>
 
               {d.eventos?.length ? (
-                <Grupo titulo="Histórico" testId="ajuste-grupo-historico">
+                <Grupo titulo={t("common.historico", "Histórico")} testId="ajuste-grupo-historico">
                   {d.eventos.map((/** @type {any} */ v) => (
                     <Linha key={v.id} rotulo={`${ROTULO_EVENTO[v.tipo] ?? v.tipo} · ${formatarInstante(v.criado_em)}`} valor={v.motivo} />
                   ))}
@@ -245,34 +246,34 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
             </>
           ) : consulta.isLoading ? (
             <p role="status" className="mt-2 text-[13px] text-[var(--ds-texto-2)]" data-testid="ajuste-carregando">
-              Carregando ajuste…
+              {t("inventory.carregandoAjuste", "Carregando ajuste…")}
             </p>
           ) : null}
 
           {consulta.isError ? (
             <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="ajuste-detalhe-erro">
-              {mensagemErroAjuste(consulta.error, "Não foi possível abrir o detalhe do ajuste.")}{" "}
-              <button type="button" className="underline" onClick={() => consulta.refetch()}>Tentar novamente</button>
+              {mensagemErroAjuste(consulta.error, t("inventory.naoFoiPossivelAbrirODetalheDo", "Não foi possível abrir o detalhe do ajuste."))}{" "}
+              <button type="button" className="underline" onClick={() => consulta.refetch()}>{t("common.tentarNovamente", "Tentar novamente")}</button>
             </p>
           ) : null}
 
           {modo === "editar" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="ajuste-form-edicao">
-              <SecaoForm titulo="Editar observação" />
-              <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="ajuste-edicao-observacao" />
-              <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="ajuste-edicao-motivo" />
-              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.</B1TextoDeApoio>
+              <SecaoForm titulo={t("inventory.editarObservacao", "Editar observação")} />
+              <AreaTexto label={t("inventory.observacao", "Observação")} value={observacao} onChange={setObservacao} testId="ajuste-edicao-observacao" />
+              <AreaTexto label={t("inventory.motivoDaEdicao", "Motivo da edição")} value={motivo} onChange={setMotivo} required testId="ajuste-edicao-motivo" />
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">{t("inventory.aContagemEOsCentrosNaoMudam", "A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.")}</B1TextoDeApoio>
             </div>
           ) : null}
 
           {modo === "excluir" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="ajuste-form-exclusao">
-              <SecaoForm titulo="Excluir ajuste" />
+              <SecaoForm titulo={t("inventory.excluirAjuste", "Excluir ajuste")} />
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px]">
-                O ajuste fica no histórico como excluído e as sobras e faltas dele saem do estoque. Se o produto teve outros movimentos no depósito depois dele, o custo médio deles é recalculado. Com outra contagem depois, exclua a mais nova primeiro.
+                {t("inventory.oAjusteFicaNoHistoricoComoExcluido", "O ajuste fica no histórico como excluído e as sobras e faltas dele saem do estoque. Se o produto teve outros movimentos no depósito depois dele, o custo médio deles é recalculado. Com outra contagem depois, exclua a mais nova primeiro.")}
               </B1TextoDeApoio>
               <PreviaRecalculoExclusao empresaId={empresaId} movimentoIds={itens.map((/** @type {any} */ i) => i.movimentacao_estoque_id)} />
-              <AreaTexto label="Motivo da exclusão" value={motivo} onChange={setMotivo} required testId="ajuste-exclusao-motivo" />
+              <AreaTexto label={t("inventory.motivoDaExclusao", "Motivo da exclusão")} value={motivo} onChange={setMotivo} required testId="ajuste-exclusao-motivo" />
             </div>
           ) : null}
 

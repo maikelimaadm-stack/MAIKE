@@ -27,13 +27,14 @@ import FormularioCategoriaProduto, {
   FORMULARIO_CATEGORIA_ID,
 } from "@/components/categorias-produto/FormularioCategoriaProduto";
 import { useCadastroBase1HierarchicalController } from "@/hooks/useCadastroBase1HierarchicalController";
+import { t } from "@/lib/i18n";
 
 const toastPersistencia = (registro, mensagemOk) => {
   if (registro?._isOffline || String(registro?.id || "").startsWith("offline_")) {
-    toast.message("Pendente de sincronização — será enviado quando a conexão voltar.");
+    toast.message(t("common.pendenteDeSincronizacaoSeraEnviadoQuandoA", "Pendente de sincronização — será enviado quando a conexão voltar."));
     return;
   }
-  notifySuccess("Sucesso", mensagemOk);
+  notifySuccess(t("common.sucesso", "Sucesso"), mensagemOk);
 };
 
 export default function Categorias() {
@@ -82,13 +83,13 @@ export default function Categorias() {
     exportColumns: CATEGORIAS_PRODUTO_COLUNAS,
     getExportFieldValue: getCategoriaProdutoFieldValue,
     getRecordTitle: (item) =>
-      item?.id ? item.nome || "Categoria" : "Nova categoria",
+      item?.id ? item.nome || t("common.categoria", "Categoria") : t("common.novaCategoria", "Nova categoria"),
     getRecordCode: (item) =>
       item?.numero_categoria != null ? String(item.numero_categoria) : undefined,
     getSearchHaystack: (c) => [c.nome, c.descricao].filter(Boolean).join(" "),
     mapSearchSuggestion: (c) => ({
       id: String(c.id),
-      label: c.nome || "Categoria",
+      label: c.nome || t("common.categoria", "Categoria"),
       secondary: c.numero_categoria ? `Nº ${c.numero_categoria}` : c.descricao || undefined,
     }),
     matchRowId: (c, id) => String(c.id) === String(id),
@@ -116,10 +117,10 @@ export default function Categorias() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      toastPersistencia(criada, "Categoria criada");
+      toastPersistencia(criada, t("common.categoriaCriada", "Categoria criada"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível concluir a operação.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelConcluirAOperacao", "Não foi possível concluir a operação."))),
   });
 
   const updateMutation = useMutation({
@@ -139,10 +140,10 @@ export default function Categorias() {
       }
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      toastPersistencia(atualizada, "Categoria atualizada");
+      toastPersistencia(atualizada, t("livestock.categoriaAtualizada", "Categoria atualizada"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível concluir a operação.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelConcluirAOperacao", "Não foi possível concluir a operação."))),
   });
 
   const deleteMutation = useMutation({
@@ -160,27 +161,27 @@ export default function Categorias() {
         controller.recordHelpers.closeForm();
       }
       if (excluidas.length) {
-        notifyExclusoesEmpilhadas(excluidas.length, { singular: "Categoria excluída" });
+        notifyExclusoesEmpilhadas(excluidas.length, { singular: t("common.categoriaExcluida", "Categoria excluída") });
       }
     },
     onError: (err) => {
       controller.setDeleteState({ open: false, ids: [] });
       if (err instanceof ApiError && err.code === API_ERROR_CODES.CATEGORIA_HAS_CHILDREN) {
         notifyError(
-          "Atenção",
-          "Não é possível excluir categorias que ainda possuem subcategorias.",
+          t("common.atencao", "Atenção"),
+          t("common.naoEPossivelExcluirCategoriasQueAinda", "Não é possível excluir categorias que ainda possuem subcategorias."),
         );
         return;
       }
       if (err instanceof ApiError && err.code === API_ERROR_CODES.CATEGORIA_PARTIAL_DELETE) {
         queryClient.invalidateQueries({ queryKey: ["categorias_produto"] });
         notifyWarning(
-          "Atenção",
-          "Exclusão parcial — algumas categorias não puderam ser removidas. A lista foi atualizada.",
+          t("common.atencao", "Atenção"),
+          t("common.exclusaoParcialAlgumasCategoriasNaoPuderamSer", "Exclusão parcial — algumas categorias não puderam ser removidas. A lista foi atualizada."),
         );
         return;
       }
-      notifyError("Atenção", getApiErrorMessage(err, "Erro ao excluir"));
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.erroAoExcluir", "Erro ao excluir")));
     },
   });
 
@@ -199,7 +200,7 @@ export default function Categorias() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as categorias. Verifique sua conexão e tente novamente.",
+        t("common.naoFoiPossivelCarregarAsCategoriasVerifique", "Não foi possível carregar as categorias. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -221,18 +222,18 @@ export default function Categorias() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Categorias de produtos"
-      searchPlaceholder="Buscar categorias…"
-      createLabel="Novo"
+      workspaceTitle={t("common.categoriasDeProdutos", "Categorias de produtos")}
+      searchPlaceholder={t("common.buscarCategorias", "Buscar categorias…")}
+      createLabel={t("common.novo", "Novo")}
       formId={FORMULARIO_CATEGORIA_ID}
       columnsForCardsToolbar={CATEGORIAS_PRODUTO_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja excluir esta categoria?",
-        descriptionMany: (n) => `Deseja excluir ${n} categorias selecionadas?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("common.desejaExcluirEstaCategoria", "Deseja excluir esta categoria?"),
+        descriptionMany: (n) => t("common.desejaExcluirCategoriasSelecionadas", "Deseja excluir {{n}} categorias selecionadas?", { n }),
       }}
       recordForm={
         <FormularioCategoriaProduto

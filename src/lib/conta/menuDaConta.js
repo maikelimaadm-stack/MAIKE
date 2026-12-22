@@ -12,18 +12,19 @@
  */
 
 import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 export const OPCOES_DO_TEMA = Object.freeze([
-  { valor: "sistema", rotulo: "Sistema" },
-  { valor: "claro", rotulo: "Claro" },
-  { valor: "escuro", rotulo: "Escuro" },
+  { valor: "sistema", get rotulo() { return t("settings.sistema", "Sistema"); } },
+  { valor: "claro", get rotulo() { return t("settings.claro", "Claro"); } },
+  { valor: "escuro", get rotulo() { return t("settings.escuro", "Escuro"); } },
 ]);
 
 /** As páginas públicas do grupo Ajuda, na ordem. */
 export const PAGINAS_DE_AJUDA = Object.freeze([
-  { id: "privacidade", titulo: "Política de Privacidade", acao: "privacidade" },
-  { id: "termos", titulo: "Termos de Uso", acao: "verRegistro" },
-  { id: "suporte", titulo: "Suporte", acao: "ajuda" },
+  { id: "privacidade", get titulo() { return t("settings.politicaDePrivacidade", "Política de Privacidade"); }, acao: "privacidade" },
+  { id: "termos", get titulo() { return t("settings.termosDeUso", "Termos de Uso"); }, acao: "verRegistro" },
+  { id: "suporte", get titulo() { return t("settings.suporte", "Suporte"); }, acao: "ajuda" },
 ]);
 
 /**
@@ -46,8 +47,8 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
       emLinha: true,
       filhos: [{
         id: "minha-conta",
-        titulo: nome || "Minha conta",
-        subtitulo: "Minha conta e organização",
+        titulo: nome || t("settings.minhaConta", "Minha conta"),
+        subtitulo: t("settings.minhaContaEOrganizacao", "Minha conta e organização"),
         avatar: inicial,
         email: email || "",
         abre: true,
@@ -62,7 +63,7 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
       emLinha: true,
       filhos: [{
         id: "central-de-configuracoes",
-        titulo: "Configurações",
+        titulo: t("settings.configuracoes", "Configurações"),
         simbolo: sfDaAcao("configurar"),
         acao: "configurar",
         testId: "conta-configuracoes",
@@ -76,13 +77,13 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
           emLinha: true,
           filhos: [{
             id: "empresa",
-            titulo: "Trocar empresa",
+            titulo: t("settings.trocarEmpresa", "Trocar empresa"),
             simbolo: sfDaAcao("trocarEmpresa"),
             acao: "trocarEmpresa",
             testId: "conta-trocar-empresa",
             valor: empresaNome,
             suspenso: {
-              titulo: "Trocar empresa",
+              titulo: t("settings.trocarEmpresa", "Trocar empresa"),
               tipo: "marcar",
               testId: "submenu-empresas",
               opcoes: listaDeEmpresas.map((empresa) => ({ id: `empresa:${empresa.id}`, rotulo: empresa.apelido || empresa.nome || "" })),
@@ -93,27 +94,27 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
       : []),
     {
       id: "grupo-sistema",
-      titulo: "Sistema",
+      titulo: t("settings.sistema", "Sistema"),
       emLinha: true,
       filhos: [
         {
           id: "sincronizacao",
-          titulo: "Sincronização",
+          titulo: t("settings.sincronizacao", "Sincronização"),
           simbolo: sfDaAcao("sincronizar"),
           acao: "sincronizar",
           testId: "conta-sincronizacao",
-          valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
+          valor: naoEnviados > 0 ? t("settings.totalAguardandoEnvio", "{{total}} aguardando envio", { total: naoEnviados }) : undefined,
           abre: true,
         },
         {
           id: "tema",
-          titulo: "Tema",
+          titulo: t("settings.tema", "Tema"),
           simbolo: sfDaAcao("tema"),
           acao: "tema",
           testId: "conta-tema",
           valor: rotuloDoTema,
           suspenso: {
-            titulo: "Tema",
+            titulo: t("settings.tema", "Tema"),
             tipo: "escolher",
             testId: "seletor-tema",
             opcoes: OPCOES_DO_TEMA.map((o) => ({ id: `tema:${o.valor}`, rotulo: o.rotulo })),
@@ -124,7 +125,7 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
     },
     {
       id: "grupo-ajuda",
-      titulo: "Ajuda",
+      titulo: t("settings.ajuda", "Ajuda"),
       emLinha: true,
       testId: "conta-ajuda",
       // D-PROD-537: abrem a página pública no navegador interno do sistema, por cima da folha, que fica aberta.
@@ -138,7 +139,7 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
         ficaAberta: true,
       })),
     },
-    { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", destrutivo: true, centro: true, acao: "sair" }] },
+    { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: t("settings.sair", "Sair"), destrutivo: true, centro: true, acao: "sair" }] },
   ];
 }
 
@@ -164,6 +165,6 @@ export function acaoDaEscolha(id) {
 export function rotuloDaVersao(versao) {
   if (!versao || (!versao.apk && !versao.pacote)) return null;
   // No site não há versão de aplicativo: só o pacote publicado (o commit).
-  if (!versao.apk) return `Versão ${String(versao.pacote).slice(0, 7)}`;
-  return `Versão ${versao.apk}${versao.pacote ? ` · ${String(versao.pacote).slice(0, 7)}` : ""}`;
+  if (!versao.apk) return t("settings.versaoNumero", "Versão {{numero}}", { numero: String(versao.pacote).slice(0, 7) });
+  return t("settings.versaoNumero", "Versão {{numero}}", { numero: `${versao.apk}${versao.pacote ? ` · ${String(versao.pacote).slice(0, 7)}` : ""}` });
 }

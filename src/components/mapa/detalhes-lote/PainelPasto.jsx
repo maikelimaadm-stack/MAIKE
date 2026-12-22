@@ -11,6 +11,7 @@ import AbaSuplementacao from "./AbaSuplementacao";
 import TelaLote from "./TelaLote";
 import TelaManejos from "./TelaManejos";
 import TelaConfigurarTabela from "./TelaConfigurarTabela";
+import { t } from "@/lib/i18n";
 
 /*
  * Casca do Detalhes do Lote v12 (D-PROD-218). Raiz
@@ -127,11 +128,11 @@ export default function PainelPasto({
   // ── Abas ──────────────────────────────────────────────────────────────
   const abas = React.useMemo(
     () => [
-      { id: "detalhes", rotulo: "Detalhes" },
+      { id: "detalhes", rotulo: t("livestock.detalhes2", "Detalhes") },
       // Badge: nº de lotes, só fora do celular e só quando há lote.
-      { id: "lotes", rotulo: "Lotes", badge: !celular && qtdLotes > 0 ? qtdLotes : undefined },
-      ...(perm.historico ? [{ id: "historico", rotulo: "Histórico" }] : []),
-      ...(perm.supl ? [{ id: "supl", rotulo: celular ? "Supl." : "Suplementação" }] : []),
+      { id: "lotes", rotulo: t("livestock.lotes", "Lotes"), badge: !celular && qtdLotes > 0 ? qtdLotes : undefined },
+      ...(perm.historico ? [{ id: "historico", rotulo: t("common.historico", "Histórico") }] : []),
+      ...(perm.supl ? [{ id: "supl", rotulo: celular ? t("livestock.supl", "Supl.") : t("livestock.suplementacao", "Suplementação") }] : []),
     ],
     [celular, qtdLotes, perm.historico, perm.supl],
   );
@@ -214,11 +215,11 @@ export default function PainelPasto({
   if (topo.tipo === "lote") {
     const categoria = loteVm?.categoria && loteVm.categoria !== VAZIO ? String(loteVm.categoria) : "";
     // D-PROD-435: o nome já é a categoria do cadastro; o subtítulo só traz o que falta (o pasto).
-    cab = { titulo: nomeLote || categoria || "Lote", sub: [nomeLote.startsWith(categoria) ? null : categoria, areaNome].filter(Boolean).join(" · ") };
+    cab = { titulo: nomeLote || categoria || t("livestock.lote", "Lote"), sub: [nomeLote.startsWith(categoria) ? null : categoria, areaNome].filter(Boolean).join(" · ") };
   } else if (topo.tipo === "manejos") {
-    cab = { titulo: "Manejos e históricos", sub: topo.loteId ? `Lote ${nomeLote}` : areaNome };
+    cab = { titulo: t("livestock.manejosEHistoricos", "Manejos e históricos"), sub: topo.loteId ? t("livestock.lote5", "Lote {{nomeLote}}", { nomeLote }) : areaNome };
   } else if (topo.tipo === "configurarTabela") {
-    cab = { titulo: "Configurar tabela", sub: "" };
+    cab = { titulo: t("livestock.configurarTabela", "Configurar tabela"), sub: "" };
   }
   const cabTitulo = cab ? cab.titulo : null;
   const cabSub = cab ? cab.sub : "";
@@ -284,7 +285,7 @@ export default function PainelPasto({
       <div className="mk-dp" data-modo={modo} translate="no">
         {!setCabecalho ? (
           <CabecalhoProprio
-            titulo={cab ? cab.titulo : areaNome || "Detalhes do Lote"}
+            titulo={cab ? cab.titulo : areaNome || t("livestock.detalhesDoLote", "Detalhes do Lote")}
             sub={cab ? cab.sub : dadosPasto.setorNome}
             onVoltar={naRaiz ? null : voltar}
           />

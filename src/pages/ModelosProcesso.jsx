@@ -23,6 +23,7 @@ import {
   excluirModelosProcesso,
 } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
+import { t } from "@/lib/i18n";
 
 /** ATIVIDADES-B — cadastro de Modelos de processo (a receita de um serviço em etapas de tipos de atividade). */
 export default function ModelosProcesso() {
@@ -49,13 +50,13 @@ export default function ModelosProcesso() {
     exportColumns: MODELOS_PROCESSO_COLUNAS,
     getExportFieldValue: (item, colId) => getModeloProcessoFieldValue(item, colId),
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome || "Modelo de processo" : "Novo modelo de processo",
+      item?.id ? item.nome || t("activities.modeloDeProcesso", "Modelo de processo") : t("activities.novoModeloDeProcesso", "Novo modelo de processo"),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ t) =>
       [t.nome, t.descricao].filter(Boolean).join(" "),
-    mapSearchSuggestion: (/** @type {any} */ t) => ({
-      id: String(t.id),
-      label: t.nome || "Modelo de processo",
+    mapSearchSuggestion: (/** @type {any} */ tt) => ({
+      id: String(tt.id),
+      label: tt.nome || t("activities.modeloDeProcesso", "Modelo de processo"),
       secondary: undefined,
     }),
     matchRowId: (/** @type {any} */ t, id) => String(t.id) === String(id),
@@ -80,10 +81,10 @@ export default function ModelosProcesso() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Modelo de processo cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.modeloDeProcessoCadastrado", "Modelo de processo cadastrado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o modelo de processo.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOModeloDe", "Não foi possível salvar o modelo de processo."))),
   });
 
   const updateMutation = useMutation({
@@ -99,10 +100,10 @@ export default function ModelosProcesso() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Modelo de processo atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.modeloDeProcessoAtualizado", "Modelo de processo atualizado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o modelo de processo.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOModeloDe", "Não foi possível salvar o modelo de processo."))),
   });
 
   const deleteMutation = useMutation({
@@ -119,30 +120,30 @@ export default function ModelosProcesso() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Modelo de processo excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("activities.modeloDeProcessoExcluido", "Modelo de processo excluído") });
       }
       // ATIVIDADES-C: o modelo já aplicado em área não sai (inative); o resto, atualize a lista.
       const aplicados = bloqueados.filter((b) => b.code === API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED).length;
       const outros = bloqueados.length - aplicados;
       if (aplicados) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           aplicados === 1
-            ? "1 modelo de processo não pôde ser excluído: já foi aplicado em área. Inative-o em vez de excluir."
-            : `${aplicados} modelos de processo não puderam ser excluídos: já foram aplicados em área. Inative-os em vez de excluir.`,
+            ? t("activities.1ModeloDeProcessoNaoPodeSer2", "1 modelo de processo não pôde ser excluído: já foi aplicado em área. Inative-o em vez de excluir.")
+            : t("activities.modelosDeProcessoNaoPuderamSerExcluidos2", "{{aplicados}} modelos de processo não puderam ser excluídos: já foram aplicados em área. Inative-os em vez de excluir.", { aplicados }),
         );
       }
       if (outros) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           outros === 1
-            ? "1 modelo de processo não pôde ser excluído. Atualize a lista e tente de novo."
-            : `${outros} modelos de processo não puderam ser excluídos. Atualize a lista e tente de novo.`,
+            ? t("activities.n1ModeloDeProcessoNaoPodeSer", "1 modelo de processo não pôde ser excluído. Atualize a lista e tente de novo.")
+            : t("activities.modelosDeProcessoNaoPuderamSerExcluidos", "{{outros}} modelos de processo não puderam ser excluídos. Atualize a lista e tente de novo.", { outros }),
         );
       }
     },
     onError: (err) =>
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (data) => {
@@ -160,7 +161,7 @@ export default function ModelosProcesso() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os modelos de processo. Verifique sua conexão e tente novamente.",
+        t("activities.naoFoiPossivelCarregarOsModelosDe", "Não foi possível carregar os modelos de processo. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -169,16 +170,16 @@ export default function ModelosProcesso() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Modelos de processo"
-      searchPlaceholder="Buscar modelos de processo…"
+      workspaceTitle={t("activities.modelosDeProcesso", "Modelos de processo")}
+      searchPlaceholder={t("activities.buscarModelosDeProcesso", "Buscar modelos de processo…")}
       formId={FORMULARIO_MODELO_PROCESSO_ID}
       columnsForCardsToolbar={MODELOS_PROCESSO_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir este modelo de processo? As etapas saem junto.",
-        descriptionMany: (n) => `Deseja realmente excluir ${n} modelos de processo selecionados? As etapas saem junto.`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("activities.desejaRealmenteExcluirEsteModeloDeProcesso", "Deseja realmente excluir este modelo de processo? As etapas saem junto."),
+        descriptionMany: (n) => t("activities.desejaRealmenteExcluirModelosDeProcessoSelecionados", "Deseja realmente excluir {{n}} modelos de processo selecionados? As etapas saem junto.", { n }),
       }}
       recordForm={
         <FormularioModeloProcesso

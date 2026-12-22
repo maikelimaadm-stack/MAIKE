@@ -284,6 +284,26 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['PlanoManutencaoBem', 'intervalo_medidor'],
   ['DiarioMaquina', 'excluido_em'],
   ['DiarioMaquinaProduto', 'movimentacao_estorno_id'],
+  // D-PROD-672 (desconto e acréscimo na entrada do Estoque): sem a migration `20270104110000_estoque_entrada_ajustes`, toda
+  // leitura e gravação da entrada (e da linha) responde 500 (o Prisma lê as colunas novas). A migration vai à produção
+  // ANTES do merge.
+  ['EntradaEstoqueItem', 'valor_desconto'],
+  ['EntradaEstoque', 'valor_desconto_geral'],
+  // D-PROD-672 (valores da compra na Central): o lançamento financeiro lê e grava as despesas de aquisição e os ajustes
+  // da linha; sem a migration `20270104100000_financeiro_valores_aquisicao`, a Central de Lançamentos responde 500. A
+  // migration vai à produção ANTES do merge.
+  ['OperacaoFinanceiraDespesa', 'cobranca'],
+  ['OperacaoFinanceira', 'valor_despesas_externas'],
+  ['OperacaoFinanceiraItem', 'valor_despesas_externas'],
+  // D-PROD-671 (vínculos Estoque × Financeiro): sem a migration `20270105100000_estoque_financeiro_vinculos`, a Central
+  // (leitura e confirmação), a entrada e a saída manual respondem 500 (o Prisma lê as colunas novas). A migration vai à
+  // produção ANTES do merge.
+  ['OperacaoFinanceira', 'efeito_estoque'],
+  ['EntradaEstoque', 'operacao_financeira_id'],
+  ['SaidaEstoque', 'documento_numero'],
+  // D-PROD-673 (lote na linha do lançamento): sem a migration `20270106100000_financeiro_item_lote`, a Central (leitura,
+  // rascunho e confirmação) responde 500. A migration vai à produção ANTES do merge.
+  ['OperacaoFinanceiraItem', 'lote_fabricante'],
 ]);
 
 /**

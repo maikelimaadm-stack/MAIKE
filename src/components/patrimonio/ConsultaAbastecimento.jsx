@@ -18,20 +18,22 @@ import {
 } from "@/lib/abastecimentoRegras";
 import { SeloAbastecimento } from "@/components/patrimonio/TabelaAbastecimentos";
 import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from "@/components/patrimonio/DialogosAbastecimento";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** Motivo legível de "dados insuficientes" / "não se aplica" no consumo. */
 export const MOTIVO_CONSUMO = Object.freeze(
   /** @type {Record<string, string>} */ ({
-    sem_tanque_cheio_anterior: "não há abastecimento anterior com tanque cheio neste tanque",
-    nao_e_tanque_cheio: "este abastecimento não completou o tanque",
-    medidor_trocado: "o medidor mudou entre os dois tanques cheios",
-    intervalo_nao_positivo: "a leitura não avançou entre os dois tanques cheios",
-    quantidade_nao_positiva: "a quantidade abastecida entre os dois tanques cheios não é positiva",
+    get sem_tanque_cheio_anterior() { return t("machinery.naoHaAbastecimentoAnteriorComTanqueCheio", "não há abastecimento anterior com tanque cheio neste tanque"); },
+    get nao_e_tanque_cheio() { return t("machinery.esteAbastecimentoNaoCompletouOTanque", "este abastecimento não completou o tanque"); },
+    get medidor_trocado() { return t("machinery.oMedidorMudouEntreOsDoisTanques", "o medidor mudou entre os dois tanques cheios"); },
+    get intervalo_nao_positivo() { return t("machinery.aLeituraNaoAvancouEntreOsDois", "a leitura não avançou entre os dois tanques cheios"); },
+    get quantidade_nao_positiva() { return t("machinery.aQuantidadeAbastecidaEntreOsDoisTanques", "a quantidade abastecida entre os dois tanques cheios não é positiva"); },
     // D-PROD-162 (P-03): litros e quilos nunca se somam.
-    unidades_misturadas: "o intervalo tem abastecimentos em litros e em quilos, que não se somam",
-    sem_medidor: "o bem não tem medidor",
-    medidor_ciclos: "o medidor é de ciclos (sem métrica de consumo)",
-    cancelado: "o abastecimento foi cancelado",
+    get unidades_misturadas() { return t("machinery.oIntervaloTemAbastecimentosEmLitrosE", "o intervalo tem abastecimentos em litros e em quilos, que não se somam"); },
+    get sem_medidor() { return t("machinery.oBemNaoTemMedidor", "o bem não tem medidor"); },
+    get medidor_ciclos() { return t("machinery.oMedidorEDeCiclosSemMetrica", "o medidor é de ciclos (sem métrica de consumo)"); },
+    get cancelado() { return t("machinery.oAbastecimentoFoiCancelado", "o abastecimento foi cancelado"); },
   }),
 );
 
@@ -59,7 +61,7 @@ function Movimento({ titulo, mov, testId, unidade }) {
   return (
     <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-2 text-[12px]" data-testid={testId}>
       <p className="font-semibold">
-        {titulo} nº {mov.numero ?? "—"} · {mov.tipo_movimentacao ?? ""} · {mov.status ?? ""}
+        {titulo} nº {mov.numero ?? "—"} · {mostrarGravado(mov.tipo_movimentacao) ?? ""} · {mostrarGravado(mov.status) ?? ""}
       </p>
       <p className="text-[var(--ds-texto-2)]">
         {formatarQuantidade(mov.quantidade, u)} × {formatarCusto(mov.valor_unitario)}
@@ -78,9 +80,9 @@ export function ConsumoDoAbastecimento({ consumo }) {
     const naoAplica = consumo?.situacao === "NAO_APLICAVEL";
     return (
       <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-[12px]" data-testid="abastecimento-consumo">
-        <p className="font-semibold">{naoAplica ? "Consumo não se aplica" : "Dados insuficientes"}</p>
+        <p className="font-semibold">{naoAplica ? t("machinery.consumoNaoSeAplica", "Consumo não se aplica") : t("machinery.dadosInsuficientes", "Dados insuficientes")}</p>
         <p className="text-[var(--ds-texto-2)]">
-          {MOTIVO_CONSUMO[String(consumo?.motivo ?? "")] ?? "não há dois tanques cheios consecutivos com leitura neste tanque"}.
+          {MOTIVO_CONSUMO[String(consumo?.motivo ?? "")] ?? t("machinery.naoHaDoisTanquesCheiosConsecutivosCom", "não há dois tanques cheios consecutivos com leitura neste tanque")}.
         </p>
         {consumo?.metodologia ? <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]">{consumo.metodologia}</p> : null}
       </div>
@@ -89,10 +91,10 @@ export function ConsumoDoAbastecimento({ consumo }) {
   return (
     <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] p-2 text-[12px]" data-testid="abastecimento-consumo">
       <p className="font-semibold">
-        Consumo: {formatarLeitura(consumo.valor)} {consumo.unidade_metrica}
+        {tn("machinery.consumo", "Consumo: {{valor}} {{unidade_metrica}}", { valor: formatarLeitura(consumo.valor), unidade_metrica: consumo.unidade_metrica })}
       </p>
       <p className="text-[var(--ds-texto-2)]">
-        {formatarQuantidade(consumo.quantidade, consumo.unidade)} em {formatarLeitura(consumo.intervalo)} {unidadeDoIntervalo(consumo.metrica)} desde o tanque cheio anterior.
+        {tn("machinery.emDesdeOTanqueCheioAnterior", "{{quantidade}} em {{intervalo}} {{metrica}} desde o tanque cheio anterior.", { quantidade: formatarQuantidade(consumo.quantidade, consumo.unidade), intervalo: formatarLeitura(consumo.intervalo), metrica: unidadeDoIntervalo(consumo.metrica) })}
       </p>
       {consumo.metodologia ? <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]">{consumo.metodologia}</p> : null}
     </div>
@@ -121,73 +123,73 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
     <div className="cadastro-b1 min-w-0 p-3" data-testid="abastecimento-consulta">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SeloAbastecimento status={d.status} testId="abastecimento-consulta-situacao" />
-        <span className="text-[13px] font-semibold">Abastecimento nº {d.numero}</span>
+        <span className="text-[13px] font-semibold">{tn("machinery.abastecimentoN", "Abastecimento nº {{numero}}", { numero: d.numero })}</span>
         <span className="text-[12px] text-[var(--ds-texto-2)]">{formatarDiaAbastecimento(d.data_operacional)}</span>
       </div>
       <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
-        <Campo rotulo="Máquina/Veículo" testId="consulta-bem">
+        <Campo rotulo={t("machinery.maquinaVeiculo", "Máquina/Veículo")} testId="consulta-bem">
           {rotuloDoBem(d.bem)}
         </Campo>
-        <Campo rotulo="Produto" testId="consulta-produto">
+        <Campo rotulo={t("machinery.produto", "Produto")} testId="consulta-produto">
           {d.produto?.nome ?? "—"}
         </Campo>
-        <Campo rotulo="Origem" testId="consulta-origem">
+        <Campo rotulo={t("machinery.origem", "Origem")} testId="consulta-origem">
           {rotuloDaOrigem(d)}
         </Campo>
-        <Campo rotulo="Local de estoque">{externo ? "— (posto externo)" : (d.local_estoque?.nome ?? "—")}</Campo>
-        <Campo rotulo={externo ? "Quantidade abastecida" : "Quantidade baixada"} testId="consulta-quantidade">
+        <Campo rotulo={t("machinery.localDeEstoque", "Local de estoque")}>{externo ? t("machinery.postoExterno", "— (posto externo)") : (d.local_estoque?.nome ?? "—")}</Campo>
+        <Campo rotulo={externo ? t("machinery.quantidadeAbastecida", "Quantidade abastecida") : t("machinery.quantidadeBaixada", "Quantidade baixada")} testId="consulta-quantidade">
           {formatarQuantidade(d.quantidade, d.unidade)}
         </Campo>
-        <Campo rotulo="Leitura do medidor" testId="consulta-leitura">
-          {d.medidor?.leitura ? `${formatarLeitura(d.medidor.leitura)} ${unidade}` : d.medidor?.tipo === "SEM_MEDIDOR" ? "Sem medidor" : "—"}
+        <Campo rotulo={t("machinery.leituraDoMedidor", "Leitura do medidor")} testId="consulta-leitura">
+          {d.medidor?.leitura ? `${formatarLeitura(d.medidor.leitura)} ${unidade}` : d.medidor?.tipo === "SEM_MEDIDOR" ? t("machinery.semMedidor", "Sem medidor") : "—"}
         </Campo>
         {snapshot ? (
           <>
-            <Campo rotulo="Leitura anterior" testId="consulta-leitura-anterior">
+            <Campo rotulo={t("machinery.leituraAnterior", "Leitura anterior")} testId="consulta-leitura-anterior">
               {snapshot.anterior ? `${formatarLeitura(snapshot.anterior)} ${unidade}` : "—"}
             </Campo>
-            <Campo rotulo="Avanço do medidor" testId="consulta-medidor-delta">
+            <Campo rotulo={t("machinery.avancoDoMedidor", "Avanço do medidor")} testId="consulta-medidor-delta">
               {snapshot.delta ? `${formatarLeitura(snapshot.delta)} ${unidade}` : "—"}
             </Campo>
-            <Campo rotulo="Intervalo confiável" testId="consulta-intervalo-confiavel">
+            <Campo rotulo={t("machinery.intervaloConfiavel", "Intervalo confiável")} testId="consulta-intervalo-confiavel">
               {textoDoIntervaloConfiavel(snapshot)}
             </Campo>
           </>
         ) : null}
-        <Campo rotulo="Tanque cheio">{d.tanque_cheio ? "Sim" : "Não"}</Campo>
-        <Campo rotulo="Tanque">
+        <Campo rotulo={t("machinery.tanqueCheio", "Tanque cheio")}>{d.tanque_cheio ? t("common.sim", "Sim") : t("common.nao", "Não")}</Campo>
+        <Campo rotulo={t("machinery.tanque", "Tanque")}>
           {d.tanque?.identificador ?? "—"}
           {d.tanque?.capacidade_litros ? ` (${formatarLitros(d.tanque.capacidade_litros)} L)` : ""}
         </Campo>
-        <Campo rotulo={externo ? "Valor da nota" : "Custo médio"} testId="consulta-custo">
+        <Campo rotulo={externo ? t("machinery.valorDaNota", "Valor da nota") : t("machinery.custoMedio", "Custo médio")} testId="consulta-custo">
           {formatarCusto(d.custo_total)}
           {d.custo_unitario ? ` (${formatarCusto(d.custo_unitario)}${porUnidade ? `/${porUnidade}` : ""})` : ""}
         </Campo>
-        <Campo rotulo={externo ? "Número da nota ou cupom" : "Referência externa"}>{d.referencia_externa || "—"}</Campo>
-        <Campo rotulo="Centro de custo" testId="consulta-centro-custo">
+        <Campo rotulo={externo ? t("machinery.numeroDaNotaOuCupom", "Número da nota ou cupom") : t("machinery.referenciaExterna", "Referência externa")}>{d.referencia_externa || "—"}</Campo>
+        <Campo rotulo={t("machinery.centroDeCusto", "Centro de custo")} testId="consulta-centro-custo">
           {rotuloDoCentroDeCusto(d)}
         </Campo>
         {d.observacao ? (
-          <Campo rotulo="Observação" span="sm:col-span-3">
+          <Campo rotulo={t("machinery.observacao", "Observação")} span="sm:col-span-3">
             {d.observacao}
           </Campo>
         ) : null}
-        <Campo rotulo="Registrado por">
-          {d.criado_por?.login ?? "—"} {d.created_date ? `em ${formatarInstante(d.created_date, "pt-BR", fuso)}` : ""}
+        <Campo rotulo={t("machinery.registradoPor", "Registrado por")}>
+          {d.criado_por?.login ?? "—"} {d.created_date ? t("machinery.em", "em {{created_date}}", { created_date: formatarInstante(d.created_date, undefined, fuso) }) : ""}
         </Campo>
       </dl>
 
       {fatias.length ? (
         <div className="mt-3 min-w-0 overflow-x-auto">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Lotes consumidos (FIFO)</p>
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{t("machinery.lotesConsumidosFifo", "Lotes consumidos (FIFO)")}</p>
           <table className="w-full text-[12px]" data-testid="consulta-fatias">
             <thead>
               <tr className="text-left text-[var(--ds-texto-2)]">
-                <th className="py-1 pr-2">Ordem</th>
-                <th className="py-1 pr-2">Lote de</th>
-                <th className="py-1 pr-2 text-right">{porUnidade ? `Quantidade (${porUnidade})` : "Quantidade"}</th>
-                <th className="py-1 pr-2 text-right">{porUnidade ? `Custo/${porUnidade}` : "Custo"}</th>
-                <th className="py-1 text-right">Valor</th>
+                <th className="py-1 pr-2">{t("machinery.ordem", "Ordem")}</th>
+                <th className="py-1 pr-2">{t("machinery.loteDe", "Lote de")}</th>
+                <th className="py-1 pr-2 text-right">{porUnidade ? t("machinery.quantidade3", "Quantidade ({{porUnidade}})", { porUnidade }) : t("machinery.quantidade2", "Quantidade")}</th>
+                <th className="py-1 pr-2 text-right">{porUnidade ? t("machinery.custo2", "Custo/{{porUnidade}}", { porUnidade }) : t("machinery.custo", "Custo")}</th>
+                <th className="py-1 text-right">{t("machinery.valor", "Valor")}</th>
               </tr>
             </thead>
             <tbody>
@@ -206,17 +208,17 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
       ) : null}
 
       <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-        <Movimento titulo="Saída de estoque" mov={d.movimentacao} testId="consulta-movimento" unidade={d.unidade ?? null} />
-        <Movimento titulo="Exclusão" mov={d.estorno} testId="consulta-estorno" unidade={d.unidade ?? null} />
+        <Movimento titulo={t("machinery.saidaDeEstoque", "Saída de estoque")} mov={d.movimentacao} testId="consulta-movimento" unidade={d.unidade ?? null} />
+        <Movimento titulo={t("machinery.exclusao", "Exclusão")} mov={d.estorno} testId="consulta-estorno" unidade={d.unidade ?? null} />
       </div>
 
       {d.cancelamento ? (
         <div className="mt-3 min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-[12px]" data-testid="consulta-cancelamento">
           <p className="font-semibold">
-            Cancelado {d.cancelamento.cancelado_em ? `em ${formatarInstante(d.cancelamento.cancelado_em, "pt-BR", fuso)}` : ""}
-            {d.cancelamento.cancelado_por?.login ? ` por ${d.cancelamento.cancelado_por.login}` : ""}
+            {d.cancelamento.cancelado_em ? tn("machinery.canceladoEm", "Cancelado em {{cancelado_em}}", { cancelado_em: formatarInstante(d.cancelamento.cancelado_em, undefined, fuso) }) : t("machinery.cancelado", "Cancelado ")}
+            {d.cancelamento.cancelado_por?.login ? t("machinery.por", " por {{login}}", { login: d.cancelamento.cancelado_por.login }) : ""}
           </p>
-          <p className="break-words">Motivo: {d.cancelamento.motivo}</p>
+          <p className="break-words">{tn("machinery.motivo2", "Motivo: {{motivo}}", { motivo: d.cancelamento.motivo })}</p>
         </div>
       ) : null}
 
@@ -226,11 +228,11 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={BOTAO_SECUNDARIO} onClick={onVerConsumo} data-testid="abastecimento-ver-consumo-bem">
-          <Gauge size={16} className="mr-1" aria-hidden /> Consumo do bem
+          <Gauge size={16} className="mr-1" aria-hidden /> {t("machinery.consumoDoBem", "Consumo do bem")}
         </button>
         {podeCancelar && d.status === "CONFIRMADO" ? (
           <button type="button" className={BOTAO_PERIGO} onClick={onCancelar} data-testid="abastecimento-cancelar">
-            <Ban size={16} aria-hidden /> Cancelar abastecimento
+            <Ban size={16} aria-hidden /> {t("machinery.cancelarAbastecimento", "Cancelar abastecimento")}
           </button>
         ) : null}
       </div>

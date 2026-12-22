@@ -77,8 +77,21 @@ describe("aposEscritaNoRebanho: relê do servidor e só então invalida tudo o q
     expect(ordem.indexOf("invalidar")).toBeGreaterThan(Math.max(...CHAVES_DO_MAPA_DO_REBANHO.map((c) => ordem.indexOf(`refresh:${c}:emp-1:true`))));
     for (const k of chaves) expect(client.getQueryState(k)?.isInvalidated, k.join("/")).toBe(true);
     expect(client.getQueryState(["produtos", "emp-1"])?.isInvalidated).toBe(false);
-    expect(eventos).toEqual([{ cacheKeys: [...CHAVES_DO_MAPA_DO_REBANHO], jaBuscado: true }]);
+    expect(eventos).toEqual([{ cacheKeys: [...CHAVES_DO_MAPA_DO_REBANHO], jaBuscado: true, soEstas: true }]);
     for (const chave of CHAVES_DO_MAPA_DO_REBANHO) expect(mapaPrecisaBuscarNoServidor(chave)).toBe(false);
+  });
+
+  it("D-PROD-701: do cache do mapa só as chaves do rebanho ficam velhas (pontos, estoque, tarefas e produtos não); o Início sim", async () => {
+    const { aposEscritaNoRebanho, CHAVES_DO_MAPA_DO_REBANHO } = await carregar(servico());
+    const client = new QueryClient();
+    const deFora = ["pontos", "linhas", "pontosSuplementacao", "estoqueLotes", "produtos", "tarefas", "leiturasCocho", "categoriasManejo", "icones"];
+    const chave = (/** @type {string} */ k) => ["mapa-cache", k, "emp-1", "default"];
+    for (const k of [...CHAVES_DO_MAPA_DO_REBANHO, ...deFora]) client.setQueryData(chave(k), []);
+    for (const k of ["posicoes", "serie", "areas"]) client.setQueryData(["inicio", k, "emp-1"], []);
+    await aposEscritaNoRebanho(client, "emp-1");
+    for (const k of CHAVES_DO_MAPA_DO_REBANHO) expect(client.getQueryState(chave(k))?.isInvalidated, k).toBe(true);
+    for (const k of deFora) expect(client.getQueryState(chave(k))?.isInvalidated, k).toBe(false);
+    for (const k of ["posicoes", "serie", "areas"]) expect(client.getQueryState(["inicio", k, "emp-1"])?.isInvalidated, k).toBe(true);
   });
 
   it("falha de rede (o serviço RESOLVE com a cópia do aparelho): a chave fica marcada para forçar de novo e o aviso sai sem jaBuscado", async () => {

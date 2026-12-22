@@ -26,7 +26,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, garantirEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { gerarSenhaHash } from '../src/modules/auth/authService.js';
 import { ACOES_GRAVADORAS_MAPA } from '../src/shared/auth/autorizacaoTela.js';
@@ -99,7 +99,7 @@ const PII_EMPRESA = ['cpf', 'rg', 'inscricao_estadual', 'telefone', 'email', 'en
 // D-PROD-465: a regra de UA da fazenda saiu (a UA é só 1 UA = 450 kg); o resumo voltou a não trazer ua_modelo/ua_percentual_pv.
 // D-PROD-575: a preferência visual do rebanho no mapa (por lote, por categoria, por identificador) entra no resumo:
 // é configuração da fazenda que o mapa de todo usuário lê, não dado pessoal.
-const RESUMO_EMPRESA = ['id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'cnpj', 'logotipo_url', 'fuso_horario', 'visualizacao_rebanho', 'created_date', 'updated_date'];
+const RESUMO_EMPRESA = ['id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'cnpj', 'logotipo_url', 'fuso_horario', 'visualizacao_rebanho', 'formato_regional', 'created_date', 'updated_date'];
 
 describe('GET-01 — /empresas: resumo sem PII para quem não tem a tela Empresa', () => {
   test('E-01 operador só do mapa: 200 com o resumo do seletor; nenhum dado pessoal (chave ausente, não só nula)', async () => {
@@ -118,6 +118,7 @@ describe('GET-01 — /empresas: resumo sem PII para quem não tem a tela Empresa
     assert.equal(item.logotipo_url, 'https://cdn/x.png');
     assert.equal(item.cidade, 'Cuiabá');
     assert.equal(item.visualizacao_rebanho, 'por_lote', 'D-PROD-575: sem preferência gravada, o padrão (por lote)');
+    assert.equal(item.formato_regional, null, 'D-PROD-711: país, moeda e formato da empresa; sem perfil, nulo');
     for (const campo of PII_EMPRESA) assert.ok(!(campo in item), `${campo} não pode sair para o operador do mapa`);
     assert.ok(Object.keys(item).every((k) => RESUMO_EMPRESA.includes(k)), `só o resumo: ${Object.keys(item)}`);
     assert.ok(!r.body.includes('123.456.789-09') && !r.body.includes('joao@x.com') && !r.body.includes('dados bancarios'));
@@ -467,6 +468,7 @@ describe('TAR-01 — histórico de tarefa: empresa, título e status vêm da tar
     assert.equal(grupo.statusCode, 201, grupo.body);
     const tipo = await req('POST', '/tipos-tarefa', total.tok, { nome_tipo: 'T', grupo_atividade_id: grupo.json().id, ativo: true });
     assert.equal(tipo.statusCode, 201, tipo.body);
+    await garantirEmpresaDeTeste(prisma(), f.clienteId, 'emp-1');
     const tarefa = await req('POST', '/lancamentos-tarefa', total.tok, { empresa_id: 'emp-1', titulo: 'Consertar cerca', tipo: 'Manejo', tipo_tarefa_id: tipo.json().id, data_pedido: '2026-10-27' });
     assert.equal(tarefa.statusCode, 201, tarefa.body);
     const t = tarefa.json();

@@ -6,6 +6,8 @@
  * (lote, evento, partida, peso e posição). O navegador só calcula O QUE mudou
  * em relação à entrada lida; a elegibilidade é sempre do servidor.
  */
+import { digitadoComVirgula } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const ESTADOS_CORRECAO = Object.freeze({
   CONSULTANDO: 'consultando',
@@ -15,38 +17,38 @@ export const ESTADOS_CORRECAO = Object.freeze({
 });
 
 const MENSAGENS = Object.freeze({
-  lote_excluido: 'o lote foi excluído do cadastro',
-  lote_gerado_por_manejo: 'o lote foi gerado por manejo no mapa (não é uma entrada)',
-  movimentacao_ativa: 'há movimentação do mapa deste lote',
-  movimentacao_cancelada: 'há movimentação deste lote no histórico (mesmo cancelada, ela documenta a entrada)',
-  movimentacao_da_posicao: 'há movimentação registrada para o grupo deste lote',
-  estado_divergente_da_entrada: 'o lote já não está como foi lançado na entrada',
-  alteracao_sem_comprovacao: 'há alteração de saldo, área ou categoria registrada depois da entrada',
-  vinculo_legado_por_nome: 'há registro antigo vinculado pelo nome do lote',
-  suplementacao_lote: 'há suplementação lançada para o lote',
-  manejos_tecnicos: 'há manejo técnico lançado para o lote',
-  eventos_sanitarios: 'há evento sanitário lançado para o lote',
-  aplicacoes_medicamento: 'há aplicação de medicamento lançada para o lote',
-  movimentacoes_pecuarias: 'há movimentação pecuária lançada para o lote',
-  lancamentos_tarefa: 'há tarefa lançada para o lote',
-  evento_posterior: 'há manejo do rebanho (transferência, pesagem, morte…) depois da entrada',
-  posicoes_derivadas: 'o lote já foi dividido em mais de um grupo no rebanho',
-  entrada_por_ativacao_agregada: 'a entrada veio da ativação do controle do rebanho, que reúne vários lotes num só registro; corrigir só este lote não é seguro',
-  entrada_sem_posicao_no_ledger: 'a entrada não tem grupo correspondente no rebanho',
-  entrada_ambigua_no_ledger: 'a entrada não tem um registro único no rebanho',
-  entrada_cancelada: 'a entrada deste lote foi cancelada no rebanho',
-  entrada_migrada: 'a entrada veio do controle antigo do rebanho na troca para pasto × categoria; enquanto essa troca puder ser desfeita, a entrada não é corrigida',
-  identidade_em_conflito: 'já existe outro grupo com a mesma identidade nessa área',
+  get lote_excluido() { return t("livestock.oLoteFoiExcluidoDoCadastro", "o lote foi excluído do cadastro"); },
+  get lote_gerado_por_manejo() { return t("livestock.oLoteFoiGeradoPorManejoNo", "o lote foi gerado por manejo no mapa (não é uma entrada)"); },
+  get movimentacao_ativa() { return t("livestock.haMovimentacaoDoMapaDesteLote", "há movimentação do mapa deste lote"); },
+  get movimentacao_cancelada() { return t("livestock.haMovimentacaoDesteLoteNoHistoricoMesmo", "há movimentação deste lote no histórico (mesmo cancelada, ela documenta a entrada)"); },
+  get movimentacao_da_posicao() { return t("livestock.haMovimentacaoRegistradaParaOGrupoDeste", "há movimentação registrada para o grupo deste lote"); },
+  get estado_divergente_da_entrada() { return t("livestock.oLoteJaNaoEstaComoFoi", "o lote já não está como foi lançado na entrada"); },
+  get alteracao_sem_comprovacao() { return t("livestock.haAlteracaoDeSaldoAreaOuCategoria", "há alteração de saldo, área ou categoria registrada depois da entrada"); },
+  get vinculo_legado_por_nome() { return t("livestock.haRegistroAntigoVinculadoPeloNomeDo", "há registro antigo vinculado pelo nome do lote"); },
+  get suplementacao_lote() { return t("livestock.haSuplementacaoLancadaParaOLote", "há suplementação lançada para o lote"); },
+  get manejos_tecnicos() { return t("livestock.haManejoTecnicoLancadoParaOLote", "há manejo técnico lançado para o lote"); },
+  get eventos_sanitarios() { return t("livestock.haEventoSanitarioLancadoParaOLote", "há evento sanitário lançado para o lote"); },
+  get aplicacoes_medicamento() { return t("livestock.haAplicacaoDeMedicamentoLancadaParaO", "há aplicação de medicamento lançada para o lote"); },
+  get movimentacoes_pecuarias() { return t("livestock.haMovimentacaoPecuariaLancadaParaOLote", "há movimentação pecuária lançada para o lote"); },
+  get lancamentos_tarefa() { return t("livestock.haTarefaLancadaParaOLote", "há tarefa lançada para o lote"); },
+  get evento_posterior() { return t("livestock.haManejoDoRebanhoTransferenciaPesagemMorte", "há manejo do rebanho (transferência, pesagem, morte…) depois da entrada"); },
+  get posicoes_derivadas() { return t("livestock.oLoteJaFoiDivididoEmMais", "o lote já foi dividido em mais de um grupo no rebanho"); },
+  get entrada_por_ativacao_agregada() { return t("livestock.aEntradaVeioDaAtivacaoDoControle", "a entrada veio da ativação do controle do rebanho, que reúne vários lotes num só registro; corrigir só este lote não é seguro"); },
+  get entrada_sem_posicao_no_ledger() { return t("livestock.aEntradaNaoTemGrupoCorrespondenteNo", "a entrada não tem grupo correspondente no rebanho"); },
+  get entrada_ambigua_no_ledger() { return t("livestock.aEntradaNaoTemUmRegistroUnico", "a entrada não tem um registro único no rebanho"); },
+  get entrada_cancelada() { return t("livestock.aEntradaDesteLoteFoiCancelada", "a entrada deste lote foi cancelada no rebanho"); },
+  get entrada_migrada() { return t("livestock.aEntradaVeioDoControleAntigoDo", "a entrada veio do controle antigo do rebanho na troca para pasto × categoria; enquanto essa troca puder ser desfeita, a entrada não é corrigida"); },
+  get identidade_em_conflito() { return t("livestock.jaExisteOutroGrupoComAMesma", "já existe outro grupo com a mesma identidade nessa área"); },
 });
 
 /** Texto para o motivo estável do servidor (nunca o texto do erro cru). */
-export const mensagemDoMotivoCorrecao = (motivo) => MENSAGENS[motivo] ?? 'existe registro dependente da entrada';
+export const mensagemDoMotivoCorrecao = (motivo) => MENSAGENS[motivo] ?? t("livestock.existeRegistroDependenteDaEntrada", "existe registro dependente da entrada");
 
 const vazio = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 const texto = (v) => (vazio(v) ? null : String(v).trim());
 const numero = (v) => {
   if (vazio(v)) return null;
-  const n = Number(String(v).replace(',', '.'));
+  const n = Number(digitadoComVirgula(String(v)).replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 };
 const dia = (v) => (vazio(v) ? null : String(v).slice(0, 10));
@@ -75,7 +77,7 @@ export const inteiroPositivoDigitado = (v) => {
 export const pesoDigitado = (v) => {
   if (vazio(v)) return null;
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : NaN;
-  const t = String(v).trim();
+  const t = digitadoComVirgula(String(v).trim());
   if (!/^\d+([.,]\d+)?$/.test(t)) return NaN;
   return Number(t.replace(',', '.'));
 };

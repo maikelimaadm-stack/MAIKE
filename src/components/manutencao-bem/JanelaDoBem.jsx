@@ -9,6 +9,7 @@ import { listarDepositosParaProcesso, listarProdutosParaProcesso } from "@/servi
 import ManutencaoDoBem from "./ManutencaoDoBem";
 import TelaHistoricoDaMaquina from "./TelaHistoricoDaMaquina";
 import { bemDasTelas } from "./regrasDaManutencao";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-644 / D-PROD-643 — a janela do bem aberta pelo cadastro do Patrimônio: o histórico da máquina ou as
@@ -20,7 +21,7 @@ import { bemDasTelas } from "./regrasDaManutencao";
  */
 export default function JanelaDoBem({ aberta, bem, fazenda, onFechar }) {
   return (
-    <LancLoteDialogo open={Boolean(aberta && bem)} onOpenChange={(v) => (v ? null : onFechar())} titulo={aberta === "historico" ? "Histórico da máquina" : "Manutenções"} telaCheia largo>
+    <LancLoteDialogo open={Boolean(aberta && bem)} onOpenChange={(v) => (v ? null : onFechar())} titulo={aberta === "historico" ? t("machinery.historicoDaMaquina", "Histórico da máquina") : t("machinery.manutencoes", "Manutenções")} telaCheia largo>
       {aberta && bem ? <CorpoDaJanela key={`${aberta}-${bem.id}`} inicio={aberta} bem={bem} fazenda={fazenda} onFechar={onFechar} /> : null}
     </LancLoteDialogo>
   );
@@ -48,7 +49,7 @@ function CorpoDaJanela({ inicio, bem, fazenda, onFechar }) {
 
   if (tela === "historico") {
     // Do histórico aberto pelas manutenções, o ‹ volta para elas; aberto direto, fecha.
-    return <TelaHistoricoDaMaquina bemId={doBem.id} nome={nome} fazenda={fazenda} hoje={hoje} sub="Histórico da máquina" onVoltar={inicio === "historico" ? onFechar : () => setTela("manutencao")} />;
+    return <TelaHistoricoDaMaquina bemId={doBem.id} nome={nome} fazenda={fazenda} hoje={hoje} sub={t("machinery.historicoDaMaquina", "Histórico da máquina")} onVoltar={inicio === "historico" ? onFechar : () => setTela("manutencao")} />;
   }
   return (
     <ManutencaoDoBem

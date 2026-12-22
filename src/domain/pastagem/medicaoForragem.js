@@ -15,10 +15,12 @@
  *   matéria seca (%) = peso seco ÷ peso verde × 100 — ou digitada (laboratório);
  *   massa seca (kg MS/ha) = matéria verde × MS% ÷ 100.
  */
+import { digitadoComVirgula } from "../../lib/regional/formato.js";
+import { t } from "../../lib/i18n/estado.js";
 
 export const METODOS = Object.freeze(['REGUA', 'OLHO']);
 export const SITUACOES = Object.freeze(['RAPADO', 'DESCANSO', 'PRONTO', 'PASSOU']);
-export const ROTULO_SITUACAO = Object.freeze({ RAPADO: 'Rapado', DESCANSO: 'Descanso', PRONTO: 'Pronto', PASSOU: 'Passou do ponto' });
+export const ROTULO_SITUACAO = Object.freeze({ get RAPADO() { return t("livestock.rapado", "Rapado"); }, get DESCANSO() { return t("livestock.descanso", "Descanso"); }, get PRONTO() { return t("livestock.pronto", "Pronto"); }, get PASSOU() { return t("livestock.passouDoPonto", "Passou do ponto"); } });
 /** Acima de entrada × FATOR_PASSOU o pasto "passou do ponto" (decisão do proprietário: 20%). */
 export const FATOR_PASSOU = 1.2;
 export const LEITURA_MAXIMA_CM = 500;
@@ -38,7 +40,7 @@ export const arredondar = (v, casas) => {
 export const numeroPtBR = (valor) => {
   if (valor === null || valor === undefined) return null;
   if (typeof valor === 'number') return Number.isFinite(valor) ? valor : Number.NaN;
-  const texto = String(valor).trim();
+  const texto = digitadoComVirgula(String(valor).trim());
   if (!texto) return null;
   if (!/^\d{1,3}(\.\d{3})*(,\d+)?$|^\d+([.,]\d+)?$/.test(texto)) return Number.NaN;
   const normalizado = texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;

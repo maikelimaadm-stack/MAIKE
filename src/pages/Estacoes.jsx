@@ -31,6 +31,7 @@ import { useCacheDoMapa } from "@/hooks/useForragemDaFazenda";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { listEmpresas } from "@/services/empresaService";
 import { marcacaoAtual, marcacoesDasEstacoes } from "@/domain/pastagem/situacaoDoCapim";
+import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "estacoes";
 
@@ -80,13 +81,13 @@ export default function Estacoes() {
     exportFileName: "estacoes.csv",
     exportColumns: ESTACOES_COLUNAS,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getEstacaoFieldValue(item, colId),
-    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || "Estação" : "Nova estação"),
+    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || t("common.estacao", "Estação") : t("common.novaEstacao", "Nova estação")),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ e) =>
       [e.nome, rotuloTipoEstacao(e.tipo), e.observacoes].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ e) => ({
       id: String(e.id),
-      label: e.nome || "Estação",
+      label: e.nome || t("common.estacao", "Estação"),
       secondary: rotuloTipoEstacao(e.tipo) || undefined,
     }),
     matchRowId: (/** @type {any} */ e, /** @type {string} */ id) => String(e.id) === String(id),
@@ -119,7 +120,7 @@ export default function Estacoes() {
   /** @param {string|null|undefined} id */
   const daEmpresaAtual = (id) => Boolean(id) && id === empresaAtual.current;
   const avisarEmpresaAnterior = () =>
-    notifyInfo("Gravação concluída", "A gravação feita na fazenda anterior foi concluída.");
+    notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("common.aGravacaoFeitaNaFazendaAnteriorFoi", "A gravação feita na fazenda anterior foi concluída."));
   // D-PROD-490: as estações são a situação do capim do mapa: a cópia do mapa também volta ao servidor.
   const invalidar = () => invalidarCachesDoMapa(queryClient, [QUERY_RAIZ]);
 
@@ -142,9 +143,9 @@ export default function Estacoes() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Estação cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("common.estacaoCadastrada", "Estação cadastrada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a estação.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelSalvarAEstacao", "Não foi possível salvar a estação."))),
   });
 
   const updateMutation = useMutation({
@@ -164,9 +165,9 @@ export default function Estacoes() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Estação atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("common.estacaoAtualizada", "Estação atualizada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a estação.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelSalvarAEstacao", "Não foi possível salvar a estação."))),
   });
 
   const deleteMutation = useMutation({
@@ -185,23 +186,23 @@ export default function Estacoes() {
         }
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Estação excluída" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("common.estacaoExcluida", "Estação excluída") });
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueados.length === 1
-            ? "1 estação não pôde ser excluída."
-            : `${bloqueados.length} estações não puderam ser excluídas.`,
+            ? t("common.n1EstacaoNaoPodeSerExcluida", "1 estação não pôde ser excluída.")
+            : t("common.estacoesNaoPuderamSerExcluidas", "{{nBloqueados}} estações não puderam ser excluídas.", { nBloqueados: bloqueados.length }),
         );
       }
     },
-    onError: (err) => notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+    onError: (err) => notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (/** @type {any} */ data) => {
     if (!empresaId) {
-      notifyWarning("Atenção", "Selecione uma fazenda antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("common.selecioneUmaFazendaAntesDeGravar", "Selecione uma fazenda antes de gravar."));
       return;
     }
     if (controller.editingItem?.id) {
@@ -221,14 +222,14 @@ export default function Estacoes() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as estações. Verifique sua conexão e tente novamente.",
+        t("common.naoFoiPossivelCarregarAsEstacoesVerifique", "Não foi possível carregar as estações. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
 
   const aviso = empresaId ? null : (
     <AvisoGestao testId="estacoes-sem-fazenda">
-      Selecione uma fazenda no topo da tela para ver e cadastrar estações.
+      {t("common.selecioneUmaFazendaNoTopoDaTela", "Selecione uma fazenda no topo da tela para ver e cadastrar estações.")}
     </AvisoGestao>
   );
 
@@ -244,8 +245,8 @@ export default function Estacoes() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Estações"
-      searchPlaceholder="Buscar estações…"
+      workspaceTitle={t("common.estacoes", "Estações")}
+      searchPlaceholder={t("common.buscarEstacoes", "Buscar estações…")}
       formId={FORMULARIO_ESTACAO_ID}
       columnsForCardsToolbar={ESTACOES_COLUNAS}
       controller={screenController}
@@ -257,9 +258,9 @@ export default function Estacoes() {
       showEdit={podeEditar}
       showDelete={podeExcluir}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir esta estação?",
-        descriptionMany: (/** @type {number} */ n) => `Deseja realmente excluir ${n} estações selecionadas?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("common.desejaRealmenteExcluirEstaEstacao", "Deseja realmente excluir esta estação?"),
+        descriptionMany: (/** @type {number} */ n) => t("common.desejaRealmenteExcluirEstacoesSelecionadas", "Deseja realmente excluir {{n}} estações selecionadas?", { n }),
       }}
       recordForm={
         <FormularioEstacao
@@ -277,7 +278,7 @@ export default function Estacoes() {
       listSlot={
         <TabelaEstacoes
           rows={linhas}
-          emptyText={empresaId ? "Nenhuma estação encontrada" : "Selecione uma fazenda"}
+          emptyText={empresaId ? t("common.nenhumaEstacaoEncontrada", "Nenhuma estação encontrada") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
           onEdit={controller.handleEdit}
           onDelete={controller.handleRequestDelete}
           isLoading={controller.isLoading}

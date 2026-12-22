@@ -8,31 +8,33 @@ import {
   textoDaCarencia,
   textoDoQuePede,
 } from "@/components/tipos-atividade/opcoesTipoAtividade";
+import { dataHoraNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const TIPOS_ATIVIDADE_COLUNAS = [
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
-  { id: "grupo_atividade_nome", label: "Grupo", default: true, sortable: true, width: 200 },
-  { id: "vale_para", label: "Vale para", default: true, sortable: true, width: 120 },
-  { id: "medido_em", label: "Medido em", default: true, sortable: true, width: 130 },
-  { id: "pede", label: "Pede", default: true, sortable: true, width: 220 },
-  { id: "carencia", label: "Carência", default: true, sortable: true, width: 110 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 220 },
+  { id: "grupo_atividade_nome", get label() { return t("activities.grupo", "Grupo"); }, default: true, sortable: true, width: 200 },
+  { id: "vale_para", get label() { return t("activities.valePara", "Vale para"); }, default: true, sortable: true, width: 120 },
+  { id: "medido_em", get label() { return t("activities.medidoEm", "Medido em"); }, default: true, sortable: true, width: 130 },
+  { id: "pede", get label() { return t("activities.pede", "Pede"); }, default: true, sortable: true, width: 220 },
+  { id: "carencia", get label() { return t("activities.carencia", "Carência"); }, default: true, sortable: true, width: 110 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     width: 100,
     align: "center",
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "descricao", label: "Descrição", default: false, sortable: true, width: 260 },
-  { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
-  { id: "updated_date", label: "Atualizado em", default: false, sortable: true, width: 170 },
+  { id: "descricao", get label() { return t("activities.descricao", "Descrição"); }, default: false, sortable: true, width: 260 },
+  { id: "created_date", get label() { return t("common.criadoEm", "Criado em"); }, default: false, sortable: true, width: 170 },
+  { id: "updated_date", get label() { return t("common.atualizadoEm", "Atualizado em"); }, default: false, sortable: true, width: 170 },
 ];
 
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /** @param {object[]} [grupos] */
@@ -63,7 +65,7 @@ export default function TabelaTiposAtividade({ tiposAtividade = [], grupos = [],
       getFieldValue={getFieldValue}
       renderCell={(item, colId) => getFieldValue(item, colId) || "–"}
       defaultSortKey="nome"
-      emptyText="Nenhum tipo de atividade encontrado"
+      emptyText={t("activities.nenhumTipoDeAtividadeEncontrado", "Nenhum tipo de atividade encontrado")}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

@@ -21,76 +21,76 @@ import { lerErroGestao, mensagemRecalculoDaExclusao } from '@/lib/gestaoErros';
 import { MAX_PRODUTOS_POR_TANQUE, ROTULO_NATUREZA, ROTULO_UNIDADE_ESTOQUE } from '@/lib/patrimonioDominio';
 import { formatarNumero } from '@/lib/dinheiroDecimal';
 import { formatarDia } from '@/lib/diaCivil';
-
-const NADA = 'Nada foi gravado.';
+import { t } from '@/lib/i18n';
+import { semFechoDeComando } from '@/lib/i18n/frases';
 
 /** Rótulo dos campos que o servidor aponta em `field`/`details.field`. */
 const ROTULO_CAMPO = /** @type {Record<string, string>} */ ({
-  codigo: 'Código',
-  nome: 'Nome',
-  natureza: 'Tipo de bem',
-  descricao: 'Descrição',
-  ordem: 'Ordem',
-  vida_util_meses_padrao: 'Vida útil padrão',
-  vida_util_meses_sugerida: 'Vida útil sugerida',
+  get codigo() { return t("machinery.codigo", "Código"); },
+  get nome() { return t("common.nome", "Nome"); },
+  get natureza() { return t("machinery.tipoDeBem", "Tipo de bem"); },
+  get descricao() { return t("machinery.descricao", "Descrição"); },
+  get ordem() { return t("machinery.ordem", "Ordem"); },
+  get vida_util_meses_padrao() { return t("machinery.vidaUtilPadrao", "Vida útil padrão"); },
+  get vida_util_meses_sugerida() { return t("machinery.vidaUtilSugerida", "Vida útil sugerida"); },
   // D-PROD-169: a família não aparece na tela; um erro nela é um erro do tipo escolhido.
-  familia_id: 'Tipo',
-  tipo_id: 'Tipo',
-  unidade: 'Unidade',
-  empresa_id: 'Empresa',
-  codigo_frota: 'Código de frota',
-  propriedade: 'Propriedade',
-  proprietario_parceiro_id: 'Proprietário',
-  responsavel_usuario_id: 'Responsável',
-  centro_custo_id: 'Centro de custo',
-  area_id: 'Área',
-  localizacao_descricao: 'Localização',
-  marca: 'Marca',
-  modelo: 'Modelo',
-  ano_fabricacao: 'Ano de fabricação',
-  ano_modelo: 'Ano do modelo',
-  numero_serie: 'Número de série',
-  chassi: 'Chassi',
-  placa: 'Placa',
-  placa_uf: 'UF da placa',
-  renavam: 'Renavam',
-  potencia_cv: 'Potência (cv)',
-  custo_uso_unitario: 'Custo por hora/km',
-  salto_maximo_medidor: 'Teto de salto do medidor',
-  material: 'Material',
-  ano_conclusao: 'Ano de conclusão',
-  compatibilidade: 'Compatibilidade',
-  especificacoes: 'Especificações',
-  observacoes: 'Observações',
-  medidor: 'Medidor',
-  tanques: 'Tanques',
-  produto_ids: 'Produtos aceitos',
-  aquisicao: 'Aquisição',
-  data_aquisicao: 'Data de aquisição',
-  data_disponibilidade: 'Data de disponibilidade',
-  valor_aquisicao: 'Valor de aquisição',
-  custo_incorporacao: 'Custo de incorporação',
-  fornecedor_parceiro_id: 'Fornecedor',
-  documento_referencia: 'Documento de referência',
-  garantia_ate: 'Garantia até',
-  depreciacao: 'Depreciação',
-  vida_util_meses: 'Vida útil',
-  valor_residual: 'Valor residual',
-  residual_percentual: 'Residual (%)',
-  data_inicio_depreciacao: 'Início da depreciação',
-  data_leitura: 'Data da leitura',
-  leitura_inicial: 'Leitura inicial',
-  leitura_atual: 'Leitura atual',
-  produto_id: 'Produto',
+  get familia_id() { return t("machinery.tipo", "Tipo"); },
+  get tipo_id() { return t("machinery.tipo", "Tipo"); },
+  get unidade() { return t("common.unidade", "Unidade"); },
+  get empresa_id() { return t("machinery.empresa", "Empresa"); },
+  get codigo_frota() { return t("machinery.codigoDeFrota", "Código de frota"); },
+  get propriedade() { return t("machinery.propriedade", "Propriedade"); },
+  get proprietario_parceiro_id() { return t("machinery.proprietario", "Proprietário"); },
+  get responsavel_usuario_id() { return t("machinery.responsavel", "Responsável"); },
+  get centro_custo_id() { return t("machinery.centroDeCusto", "Centro de custo"); },
+  get area_id() { return t("machinery.area", "Área"); },
+  get localizacao_descricao() { return t("machinery.localizacao", "Localização"); },
+  get marca() { return t("machinery.marca", "Marca"); },
+  get modelo() { return t("machinery.modelo", "Modelo"); },
+  get ano_fabricacao() { return t("machinery.anoDeFabricacao", "Ano de fabricação"); },
+  get ano_modelo() { return t("machinery.anoDoModelo", "Ano do modelo"); },
+  get numero_serie() { return t("machinery.numeroDeSerie", "Número de série"); },
+  get chassi() { return t("machinery.chassi", "Chassi"); },
+  get placa() { return t("machinery.placa", "Placa"); },
+  get placa_uf() { return t("machinery.ufDaPlaca", "UF da placa"); },
+  get renavam() { return t("machinery.renavam", "Renavam"); },
+  get potencia_cv() { return t("machinery.potenciaCv", "Potência (cv)"); },
+  get custo_uso_unitario() { return t("machinery.custoPorHoraKm", "Custo por hora/km"); },
+  get salto_maximo_medidor() { return t("machinery.tetoDeSaltoDoMedidor", "Teto de salto do medidor"); },
+  get material() { return t("machinery.material", "Material"); },
+  get ano_conclusao() { return t("machinery.anoDeConclusao", "Ano de conclusão"); },
+  get compatibilidade() { return t("machinery.compatibilidade", "Compatibilidade"); },
+  get especificacoes() { return t("machinery.especificacoes", "Especificações"); },
+  get observacoes() { return t("common.observacoes", "Observações"); },
+  get medidor() { return t("machinery.medidor", "Medidor"); },
+  get tanques() { return t("machinery.tanques", "Tanques"); },
+  get produto_ids() { return t("machinery.produtosAceitos", "Produtos aceitos"); },
+  get aquisicao() { return t("machinery.aquisicao", "Aquisição"); },
+  get data_aquisicao() { return t("machinery.dataDeAquisicao", "Data de aquisição"); },
+  get data_disponibilidade() { return t("machinery.dataDeDisponibilidade", "Data de disponibilidade"); },
+  get valor_aquisicao() { return t("machinery.valorDeAquisicao", "Valor de aquisição"); },
+  get custo_incorporacao() { return t("machinery.custoDeIncorporacao", "Custo de incorporação"); },
+  get fornecedor_parceiro_id() { return t("machinery.fornecedor", "Fornecedor"); },
+  get documento_referencia() { return t("machinery.documentoDeReferencia", "Documento de referência"); },
+  get garantia_ate() { return t("machinery.garantiaAte", "Garantia até"); },
+  get depreciacao() { return t("machinery.depreciacao", "Depreciação"); },
+  get vida_util_meses() { return t("machinery.vidaUtil", "Vida útil"); },
+  get valor_residual() { return t("machinery.valorResidual", "Valor residual"); },
+  get residual_percentual() { return t("machinery.residual2", "Residual (%)"); },
+  get data_inicio_depreciacao() { return t("machinery.inicioDaDepreciacao", "Início da depreciação"); },
+  get data_leitura() { return t("machinery.dataDaLeitura", "Data da leitura"); },
+  get leitura_inicial() { return t("machinery.leituraInicial", "Leitura inicial"); },
+  get leitura_atual() { return t("machinery.leituraAtual", "Leitura atual"); },
+  get produto_id() { return t("machinery.produto", "Produto"); },
   // D-PROD-159 / D-PROD-162 — Abastecimentos (quantidade na unidade do Produto).
-  quantidade: 'Quantidade',
-  medidor_leitura: 'Leitura do medidor',
-  tanque_id: 'Tanque',
-  bem_id: 'Bem',
-  local_estoque_id: 'Local de estoque',
-  data_operacional: 'Data do abastecimento',
-  referencia_externa: 'Referência externa',
-  motivo: 'Motivo',
+  get quantidade() { return t("machinery.quantidade2", "Quantidade"); },
+  get medidor_leitura() { return t("machinery.leituraDoMedidor", "Leitura do medidor"); },
+  get tanque_id() { return t("machinery.tanque", "Tanque"); },
+  get bem_id() { return t("machinery.bem", "Bem"); },
+  get local_estoque_id() { return t("machinery.localDeEstoque", "Local de estoque"); },
+  get data_operacional() { return t("machinery.dataDoAbastecimento", "Data do abastecimento"); },
+  get referencia_externa() { return t("machinery.referenciaExterna", "Referência externa"); },
+  get motivo() { return t("machinery.motivo", "Motivo"); },
 });
 
 /** "tanques[2].produto_ids" / "tanques.1.capacidade_litros" → rótulo do último campo conhecido. @param {string|null} campo */
@@ -115,13 +115,13 @@ const naLinha = (campo) => {
 };
 
 const CAMPO_INVALIDO = /** @type {Record<string, string>} */ ({
-  placa: 'Placa inválida: use o formato ABC-1234 ou o Mercosul ABC1D23.',
-  placa_uf: 'UF da placa inválida: escolha uma das 27 siglas.',
-  renavam: 'Renavam inválido: informe de 9 a 11 dígitos.',
-  chassi: 'Chassi inválido: são 17 letras e números (sem I, O e Q).',
-  ano_fabricacao: 'Ano de fabricação inválido (de 1900 a 2100).',
-  ano_modelo: 'Ano do modelo inválido (de 1900 a 2101).',
-  ano_conclusao: 'Ano de conclusão inválido (de 1800 a 2100).',
+  get placa() { return t("machinery.placaInvalidaUseOFormatoAbc1234", "Placa inválida: use o formato ABC-1234 ou o Mercosul ABC1D23."); },
+  get placa_uf() { return t("machinery.ufDaPlacaInvalidaEscolhaUmaDas", "UF da placa inválida: escolha uma das 27 siglas."); },
+  get renavam() { return t("machinery.renavamInvalidoInformeDe9A11", "Renavam inválido: informe de 9 a 11 dígitos."); },
+  get chassi() { return t("machinery.chassiInvalidoSao17LetrasENumeros", "Chassi inválido: são 17 letras e números (sem I, O e Q)."); },
+  get ano_fabricacao() { return t("machinery.anoDeFabricacaoInvalidoDe1900A", "Ano de fabricação inválido (de 1900 a 2100)."); },
+  get ano_modelo() { return t("machinery.anoDoModeloInvalidoDe1900A", "Ano do modelo inválido (de 1900 a 2101)."); },
+  get ano_conclusao() { return t("machinery.anoDeConclusaoInvalidoDe1800A", "Ano de conclusão inválido (de 1800 a 2100)."); },
 });
 
 /** Unidade de estoque como o usuário lê ("L", "kg"); outra (legada) vai como veio. @param {unknown} u */
@@ -133,24 +133,24 @@ const unidadeDeEstoque = (u) => (typeof u === 'string' && u ? /** @type {Record<
  * @param {string|null} reason @param {string} linha @param {Record<string, any>} details
  */
 const tanqueProdutoInvalido = (reason, linha, details) => {
-  const doTanque = `Um Produto aceito do tanque${linha}`;
+  const doTanque = t("machinery.umProdutoAceitoDoTanque", "Um Produto aceito do tanque{{linha}}", { linha });
   switch (reason) {
     case 'outra_empresa':
-      return `${doTanque} é de outra fazenda: só Produtos desta fazenda podem ser aceitos.`;
+      return t("machinery.eDeOutraFazendaSoProdutosDesta", "{{doTanque}} é de outra fazenda: só Produtos desta fazenda podem ser aceitos.", { doTanque });
     case 'inativo':
-      return `${doTanque} está inativo: só Produtos ativos podem ser acrescentados.`;
+      return t("machinery.estaInativoSoProdutosAtivosPodemSer", "{{doTanque}} está inativo: só Produtos ativos podem ser acrescentados.", { doTanque });
     case 'unidade_incompativel': {
       const unidade = typeof details.unidade === 'string' && details.unidade ? details.unidade : null;
-      return `${doTanque} tem estoque ${unidade ? `em ${unidade}` : 'fora de L, KG e SACO'}: o tanque aceita Produto em litros (L), quilos (KG) ou sacos (SACO).`;
+      return (unidade ? t("machinery.temEstoqueEmOTanqueAceitaProduto", "{{doTanque}} tem estoque em {{unidade}}: o tanque aceita Produto em litros (L), quilos (KG) ou sacos (SACO).", { doTanque, unidade }) : t("machinery.temEstoqueForaDeLKgE", "{{doTanque}} tem estoque fora de L, KG e SACO: o tanque aceita Produto em litros (L), quilos (KG) ou sacos (SACO).", { doTanque }));
     }
     case 'repetido':
-      return `O mesmo Produto aparece mais de uma vez nos Produtos aceitos do tanque${linha}.`;
+      return t("machinery.oMesmoProdutoApareceMaisDeUma", "O mesmo Produto aparece mais de uma vez nos Produtos aceitos do tanque{{linha}}.", { linha });
     case 'limite': {
       const maximo = Number.isInteger(details.maximo) ? details.maximo : MAX_PRODUTOS_POR_TANQUE;
-      return `Um tanque aceita no máximo ${maximo} Produtos ativos${linha}.`;
+      return t("machinery.umTanqueAceitaNoMaximoProdutosAtivos", "Um tanque aceita no máximo {{maximo}} Produtos ativos{{linha}}.", { maximo, linha });
     }
     default:
-      return `${doTanque} não existe nesta fazenda (ou não está mais disponível). Retire-o e escolha outro.`;
+      return t("machinery.naoExisteNestaFazendaOuNaoEsta", "{{doTanque}} não existe nesta fazenda (ou não está mais disponível). Retire-o e escolha outro.", { doTanque });
   }
 };
 
@@ -165,15 +165,15 @@ const tanquesDoProduto = (tanques) => {
   }).filter(Boolean);
   if (!textos.length) return '';
   const resto = lista.length - 3;
-  return ` (${textos.join('; ')}${resto > 0 ? ` e mais ${resto}` : ''})`;
+  return ` (${textos.join('; ')}${resto > 0 ? ` ${t("machinery.eMaisNFinal", "e mais {{n}}", { n: resto })}` : ''})`;
 };
 
 /** Por que a unidade de estoque do Produto não muda (`PRODUTO_UNIDADE_EM_USO`, P-10). */
 const UNIDADE_EM_USO = /** @type {Record<string, string>} */ ({
-  estoque: 'estoque',
-  lotes: 'lotes',
-  movimentos: 'movimentos de estoque',
-  lancamentos: 'itens em lançamentos',
+  get estoque() { return t("machinery.estoque2", "estoque"); },
+  get lotes() { return t("common.lotes", "lotes"); },
+  get movimentos() { return t("machinery.movimentosDeEstoque", "movimentos de estoque"); },
+  get lancamentos() { return t("machinery.itensEmLancamentos", "itens em lançamentos"); },
 });
 
 /**
@@ -187,125 +187,125 @@ export const mensagemErroPatrimonio = (erro, fallback) => {
   switch (code) {
     case 'ACAO_NAO_PERMITIDA':
       // `adminOuIsAdmin()` (ex.: catálogo padrão) nega com `details.exige`: não é ação que se libera na tela.
-      if (Array.isArray(details.exige) && details.exige.includes('administrador_ou_is_admin')) return 'Só o administrador da fazenda pode fazer isso.';
-      return 'Você não tem permissão para esta ação nesta tela. Peça ao administrador para liberar.';
+      if (Array.isArray(details.exige) && details.exige.includes('administrador_ou_is_admin')) return t("machinery.soOAdministradorDaFazendaPodeFazer", "Só o administrador da fazenda pode fazer isso.");
+      return t("machinery.voceNaoTemPermissaoParaEstaAcao", "Você não tem permissão para esta ação nesta tela. Peça ao administrador para liberar.");
     case 'TENANT_ADMIN_REQUIRED':
-      return 'Só o administrador da fazenda pode fazer isso.';
+      return t("machinery.soOAdministradorDaFazendaPodeFazer", "Só o administrador da fazenda pode fazer isso.");
     case 'EMPRESA_NOT_FOUND':
-      return 'Empresa não encontrada. Selecione a empresa novamente.';
+      return t("machinery.empresaNaoEncontradaSelecioneAEmpresaNovamente", "Empresa não encontrada. Selecione a empresa novamente.");
     case 'EMPRESA_FUSO_NAO_CONFIGURADO':
-      return `Configure o fuso horário da fazenda em Empresa antes de informar a leitura do medidor. ${NADA}`;
+      return t("machinery.configureOFusoHorarioDaFazendaEm", "Configure o fuso horário da fazenda em Empresa antes de informar a leitura do medidor. Nada foi gravado.");
     case 'PATRIMONIO_VERSAO_CONFLITO':
-      return `Este registro foi alterado por outra pessoa enquanto você editava. Reabra o registro para ver a versão atual e refaça a alteração. ${NADA}`;
+      return t("machinery.esteRegistroFoiAlteradoPorOutraPessoa", "Este registro foi alterado por outra pessoa enquanto você editava. Reabra o registro para ver a versão atual e refaça a alteração. Nada foi gravado.");
     case 'FAMILIA_PATRIMONIAL_NAO_ENCONTRADA':
-      return 'Família patrimonial não encontrada. A lista será atualizada.';
+      return t("machinery.familiaPatrimonialNaoEncontradaAListaSera", "Família patrimonial não encontrada. A lista será atualizada.");
     case 'TIPO_PATRIMONIAL_NAO_ENCONTRADO':
-      return 'Tipo patrimonial não encontrado. A lista será atualizada.';
+      return t("machinery.tipoPatrimonialNaoEncontradoAListaSera", "Tipo patrimonial não encontrado. A lista será atualizada.");
     case 'BEM_PATRIMONIAL_NAO_ENCONTRADO':
-      return 'Bem patrimonial não encontrado nesta empresa. A lista será atualizada.';
+      return t("machinery.bemPatrimonialNaoEncontradoNestaEmpresaA", "Bem patrimonial não encontrado nesta empresa. A lista será atualizada.");
     case 'PATRIMONIO_CODIGO_DUPLICADO':
       // P-05: sem código no POST, o servidor o gera do nome; esgotados os sufixos, 409.
-      return `Já existe um cadastro com este código. Use outro nome (o código é gerado a partir dele) ou outro código. ${NADA}`;
+      return t("machinery.jaExisteUmCadastroComEsteCodigo", "Já existe um cadastro com este código. Use outro nome (o código é gerado a partir dele) ou outro código. Nada foi gravado.");
     case 'PATRIMONIO_NOME_DUPLICADO':
-      return `Já existe um tipo com este nome neste tipo de bem. Use outro nome. ${NADA}`;
+      return t("machinery.jaExisteUmTipoComEsteNome", "Já existe um tipo com este nome neste tipo de bem. Use outro nome. Nada foi gravado.");
     // D-PROD-169: exclusão de tipo só sem bem nenhum (ativo ou inativo) usando o tipo.
     case 'PATRIMONIO_TIPO_EM_USO': {
       const bens = Number.isInteger(details.bens) ? details.bens : null;
       return bens !== null
-        ? `Este tipo está em uso por ${bens} bem(ns). Troque o tipo desses bens antes de excluir.`
-        : 'Este tipo está em uso por bens. Troque o tipo desses bens antes de excluir.';
+        ? t("machinery.esteTipoEstaEmUsoPorBem", "Este tipo está em uso por {{bens}} bem(ns). Troque o tipo desses bens antes de excluir.", { bens })
+        : t("machinery.esteTipoEstaEmUsoPorBens2", "Este tipo está em uso por bens. Troque o tipo desses bens antes de excluir.");
     }
     case 'PATRIMONIO_FAMILIA_PADRAO_INDISPONIVEL': {
       const natureza = /** @type {Record<string, string>} */ (ROTULO_NATUREZA)[String(details.natureza ?? '')];
-      return `O cadastro padrão ${natureza ? `do tipo de bem ${natureza}` : 'deste tipo de bem'} está inativo ou foi alterado: não há onde guardar o tipo. Peça ao administrador para corrigir. ${NADA}`;
+      return (natureza ? t("machinery.oCadastroPadraoDoTipoDeBem", "O cadastro padrão do tipo de bem {{natureza}} está inativo ou foi alterado: não há onde guardar o tipo. Peça ao administrador para corrigir. Nada foi gravado.", { natureza }) : t("machinery.oCadastroPadraoDesteTipoDeBem", "O cadastro padrão deste tipo de bem está inativo ou foi alterado: não há onde guardar o tipo. Peça ao administrador para corrigir. Nada foi gravado."));
     }
     case 'BEM_TIPO_NATUREZA_INCOMPATIVEL': {
       const doBem = /** @type {Record<string, string>} */ (ROTULO_NATUREZA)[String(details.natureza ?? '')];
       const doTipo = /** @type {Record<string, string>} */ (ROTULO_NATUREZA)[String(details.natureza_tipo ?? '')];
-      return `O tipo escolhido é ${doTipo ? `de ${doTipo}` : 'de outro tipo de bem'}: escolha um tipo ${doBem ? `de ${doBem}` : 'do tipo de bem do bem'}. ${NADA}`;
+      return t("machinery.oTipoEscolhidoEEscolhaUmTipo", "O tipo escolhido é {{valor}}: escolha um tipo {{valor2}}. Nada foi gravado.", { valor: doTipo ? t("machinery.de2", "de {{doTipo}}", { doTipo }) : t("machinery.deOutroTipoDeBem", "de outro tipo de bem"), valor2: doBem ? t("machinery.de3", "de {{doBem}}", { doBem }) : t("machinery.doTipoDeBemDoBem", "do tipo de bem do bem") });
     }
     case 'BEM_REFERENCIA_INVALIDA':
-      if (reason === 'inativo') return `${campo ? `"${campo}"` : 'O item escolhido'} está inativo: escolha um ativo. ${NADA}`;
-      return `${campo ? `A escolha em "${campo}"` : 'Uma das escolhas'} não é válida (não existe mais, é de outra empresa ou está inativa). Escolha outra. ${NADA}`;
+      if (reason === 'inativo') return (campo ? t("machinery.estaInativoEscolhaUmAtivoNadaFoi", "\"{{campo}}\" está inativo: escolha um ativo. Nada foi gravado.", { campo }) : t("machinery.oItemEscolhidoEstaInativoEscolhaUm", "O item escolhido está inativo: escolha um ativo. Nada foi gravado."));
+      return (campo ? t("machinery.aEscolhaEmNaoEValidaNao", "A escolha em \"{{campo}}\" não é válida (não existe mais, é de outra empresa ou está inativa). Escolha outra. Nada foi gravado.", { campo }) : t("machinery.umaDasEscolhasNaoEValidaNao", "Uma das escolhas não é válida (não existe mais, é de outra empresa ou está inativa). Escolha outra. Nada foi gravado."));
     case 'BEM_TIPO_FAMILIA_INCOMPATIVEL':
-      return `O tipo escolhido não combina com o tipo de bem. Escolha outro tipo. ${NADA}`;
+      return t("machinery.oTipoEscolhidoNaoCombinaComO", "O tipo escolhido não combina com o tipo de bem. Escolha outro tipo. Nada foi gravado.");
     case 'BEM_NATUREZA_IMUTAVEL':
-      return `O tipo de bem não muda depois de gravado: escolha um tipo do mesmo tipo de bem. ${NADA}`;
+      return t("machinery.oTipoDeBemNaoMudaDepois", "O tipo de bem não muda depois de gravado: escolha um tipo do mesmo tipo de bem. Nada foi gravado.");
     case 'BEM_CAMPO_NAO_APLICAVEL': {
       const natureza = /** @type {Record<string, string>} */ (ROTULO_NATUREZA)[String(details.natureza ?? '')];
-      return `${campo ? `"${campo}"` : 'Um dos campos'} não se aplica ${natureza ? `ao tipo de bem ${natureza}` : 'a este tipo de bem'}. ${NADA}`;
+      return t("machinery.naoSeAplicaNadaFoiGravado", "{{valor}} não se aplica {{valor2}}. Nada foi gravado.", { valor: campo ? `"${campo}"` : t("machinery.umDosCampos", "Um dos campos"), valor2: natureza ? t("machinery.aoTipoDeBem", "ao tipo de bem {{natureza}}", { natureza }) : t("machinery.aEsteTipoDeBem", "a este tipo de bem") });
     }
     case 'BEM_CAMPO_INVALIDO':
-      return `${CAMPO_INVALIDO[String(field ?? '')] ?? `Valor inválido em "${campo ?? 'campo'}".`} ${NADA}`;
+      return t("machinery.nadaFoiGravado2", "{{CAMPO_INVALIDO}} Nada foi gravado.", { CAMPO_INVALIDO: CAMPO_INVALIDO[String(field ?? '')] ?? t("machinery.valorInvalidoEm", "Valor inválido em \"{{campo}}\".", { campo: campo ?? t("machinery.campo", "campo") }) });
     case 'BEM_CODIGO_FROTA_DUPLICADO':
-      return `Já existe um bem com este código de frota nesta empresa. ${NADA}`;
+      return t("machinery.jaExisteUmBemComEsteCodigo", "Já existe um bem com este código de frota nesta empresa. Nada foi gravado.");
     case 'BEM_CODIGO_FROTA_INVALIDO':
-      return `Código de frota inválido: use letras e números, separados por espaço ou hífen (ex.: TP-02). ${NADA}`;
+      return t("machinery.codigoDeFrotaInvalidoUseLetrasE", "Código de frota inválido: use letras e números, separados por espaço ou hífen (ex.: TP-02). Nada foi gravado.");
     case 'BEM_CLASSIFICACAO_INATIVA':
-      return `Para reativar o bem, o tipo dele precisa estar ativo. Reative o tipo em “⋯ › Gerenciar tipos” antes. ${NADA}`;
+      return t("machinery.paraReativarOBemOTipoDele", "Para reativar o bem, o tipo dele precisa estar ativo. Reative o tipo em “⋯ › Gerenciar tipos” antes. Nada foi gravado.");
     case 'MEDIDOR_OBRIGATORIO':
-      return `Máquinas, veículos e equipamentos precisam de medidor (escolha "Sem medidor" se não houver). ${NADA}`;
+      return t("machinery.maquinasVeiculosEEquipamentosPrecisamDeMedidor", "Máquinas, veículos e equipamentos precisam de medidor (escolha \"Sem medidor\" se não houver). Nada foi gravado.");
     case 'MEDIDOR_TIPO_IMUTAVEL':
-      return `O tipo do medidor não pode mais ser trocado: já houve ajuste de leitura. A troca de painel será uma operação própria. ${NADA}`;
+      return t("machinery.oTipoDoMedidorNaoPodeMais", "O tipo do medidor não pode mais ser trocado: já houve ajuste de leitura. A troca de painel será uma operação própria. Nada foi gravado.");
     case 'MEDIDOR_LEITURA_INICIAL_IMUTAVEL':
-      return `A leitura inicial não pode mais ser alterada depois de um ajuste de leitura. ${NADA}`;
+      return t("machinery.aLeituraInicialNaoPodeMaisSer", "A leitura inicial não pode mais ser alterada depois de um ajuste de leitura. Nada foi gravado.");
     case 'MEDIDOR_LEITURA_REGRESSIVA':
-      return `A nova leitura do medidor é menor que a atual: a leitura não pode voltar. ${NADA}`;
+      return t("machinery.aNovaLeituraDoMedidorEMenor", "A nova leitura do medidor é menor que a atual: a leitura não pode voltar. Nada foi gravado.");
     case 'MEDIDOR_DATA_REGRESSIVA':
-      return `A data da leitura é anterior à da última leitura registrada. ${NADA}`;
+      return t("machinery.aDataDaLeituraEAnteriorA", "A data da leitura é anterior à da última leitura registrada. Nada foi gravado.");
     case 'MEDIDOR_DATA_FUTURA':
-      return `A data da leitura não pode ser futura. ${NADA}`;
+      return t("machinery.aDataDaLeituraNaoPodeSer", "A data da leitura não pode ser futura. Nada foi gravado.");
     case 'MEDIDOR_LEITURA_INVALIDA':
       if (reason === 'atual_diferente_da_inicial') {
-        return `Na correção do cadastro do medidor a leitura atual é a própria leitura inicial: corrija a leitura inicial agora e registre a nova leitura depois. ${NADA}`;
+        return t("machinery.naCorrecaoDoCadastroDoMedidorA", "Na correção do cadastro do medidor a leitura atual é a própria leitura inicial: corrija a leitura inicial agora e registre a nova leitura depois. Nada foi gravado.");
       }
-      if (reason === 'obrigatoria') return `Informe a leitura e a data da leitura do medidor. ${NADA}`;
-      if (reason === 'sem_medidor') return `"Sem medidor" não tem leitura nem data. ${NADA}`;
-      return `Leitura do medidor inválida: informe um número maior ou igual a zero. ${NADA}`;
+      if (reason === 'obrigatoria') return t("machinery.informeALeituraEADataDa", "Informe a leitura e a data da leitura do medidor. Nada foi gravado.");
+      if (reason === 'sem_medidor') return t("machinery.semMedidorNaoTemLeituraNemData", "\"Sem medidor\" não tem leitura nem data. Nada foi gravado.");
+      return t("machinery.leituraDoMedidorInvalidaInformeUmNumero", "Leitura do medidor inválida: informe um número maior ou igual a zero. Nada foi gravado.");
     case 'TANQUE_IDENTIFICADOR_DUPLICADO':
-      return `Há tanques com o mesmo identificador neste bem (tanques inativos também reservam o identificador). ${NADA}`;
+      return t("machinery.haTanquesComOMesmoIdentificadorNeste", "Há tanques com o mesmo identificador neste bem (tanques inativos também reservam o identificador). Nada foi gravado.");
     case 'TANQUE_CAPACIDADE_INVALIDA':
-      return `Capacidade do tanque inválida${naLinha(field)}: informe os litros, maior que zero. ${NADA}`;
+      return t("machinery.capacidadeDoTanqueInvalidaInformeOsLitros", "Capacidade do tanque inválida{{field}}: informe os litros, maior que zero. Nada foi gravado.", { field: naLinha(field) });
     case 'TANQUE_PRODUTO_INVALIDO':
       // D-PROD-162: o servidor aponta `tanques[i].produto_ids` em `field`/`details.field`.
-      return `${tanqueProdutoInvalido(reason, naLinha(field ?? (typeof details.field === 'string' ? details.field : null)), details)} ${NADA}`;
+      return t("machinery.nadaFoiGravado", "{{reason}} Nada foi gravado.", { reason: tanqueProdutoInvalido(reason, naLinha(field ?? (typeof details.field === 'string' ? details.field : null)), details) });
     case 'TANQUE_REMOCAO_NAO_PERMITIDA':
-      return `Tanque já gravado não pode ser retirado: inative o tanque. ${NADA}`;
+      return t("machinery.tanqueJaGravadoNaoPodeSerRetirado", "Tanque já gravado não pode ser retirado: inative o tanque. Nada foi gravado.");
     case 'TANQUE_LIMITE_EXCEDIDO':
-      return `Um bem pode ter no máximo 10 tanques ativos. ${NADA}`;
+      return t("machinery.umBemPodeTerNoMaximo10", "Um bem pode ter no máximo 10 tanques ativos. Nada foi gravado.");
     case 'DEPRECIACAO_BEM_NAO_PROPRIO':
-      return `Só bens próprios podem ser depreciados: ajuste a propriedade ou desligue a depreciação. ${NADA}`;
+      return t("machinery.soBensPropriosPodemSerDepreciadosAjuste", "Só bens próprios podem ser depreciados: ajuste a propriedade ou desligue a depreciação. Nada foi gravado.");
     case 'DEPRECIACAO_VIDA_UTIL_INVALIDA':
-      return `Vida útil inválida: informe de 1 a 1200 meses (até 100 anos). ${NADA}`;
+      return t("machinery.vidaUtilInvalidaInformeDe1A", "Vida útil inválida: informe de 1 a 1200 meses (até 100 anos). Nada foi gravado.");
     case 'DEPRECIACAO_RESIDUAL_INVALIDO':
-      return `O valor residual não pode ser maior que o custo do bem (aquisição + incorporação). ${NADA}`;
+      return t("machinery.oValorResidualNaoPodeSerMaior", "O valor residual não pode ser maior que o custo do bem (aquisição + incorporação). Nada foi gravado.");
     case 'DEPRECIACAO_PARAMETROS_INVALIDOS':
-      return `Depreciação incompleta ou incoerente: com a depreciação ligada, informe valor de aquisição, vida útil, início e o residual (por valor ou por percentual); desligada, não informe parâmetros. ${NADA}`;
+      return t("machinery.depreciacaoIncompletaOuIncoerenteComADepreciacao", "Depreciação incompleta ou incoerente: com a depreciação ligada, informe valor de aquisição, vida útil, início e o residual (por valor ou por percentual); desligada, não informe parâmetros. Nada foi gravado.");
     case 'PATRIMONIO_DATA_INVALIDA':
-      return `Data inválida${campo ? ` em "${campo}"` : ''}: confira o dia e a ordem (disponibilidade não antes da aquisição; início da depreciação não antes da disponibilidade). ${NADA}`;
+      return (campo ? t("machinery.dataInvalidaEmConfiraODiaE", "Data inválida em \"{{campo}}\": confira o dia e a ordem (disponibilidade não antes da aquisição; início da depreciação não antes da disponibilidade). Nada foi gravado.", { campo }) : t("machinery.dataInvalidaConfiraODiaEA", "Data inválida: confira o dia e a ordem (disponibilidade não antes da aquisição; início da depreciação não antes da disponibilidade). Nada foi gravado."));
     // ─── Produto aceito por tanque do Patrimônio (D-PROD-162) ───
     case 'PRODUTO_EM_TANQUE_PATRIMONIO':
-      return `Este Produto é aceito em tanque de bem do Patrimônio${tanquesDoProduto(details.tanques)}: ele não muda de fazenda. Tire-o dos Produtos aceitos do tanque em Bens Patrimoniais antes. ${NADA}`;
+      return t("machinery.esteProdutoEAceitoEmTanqueDe2", "Este Produto é aceito em tanque de bem do Patrimônio{{tanques}}: ele não muda de fazenda. Tire-o dos Produtos aceitos do tanque em Bens Patrimoniais antes. Nada foi gravado.", { tanques: tanquesDoProduto(details.tanques) });
     case 'PRODUTO_UNIDADE_EM_USO': {
       const porque = reason ?? (typeof details.reason === 'string' ? details.reason : null);
       if (porque === 'aceito_em_tanque') {
-        return `Este Produto é aceito em tanque de bem do Patrimônio: a unidade de estoque só pode ser L, KG ou SACO enquanto ele estiver aceito. Tire-o dos Produtos aceitos do tanque antes. ${NADA}`;
+        return t("machinery.esteProdutoEAceitoEmTanqueDe", "Este Produto é aceito em tanque de bem do Patrimônio: a unidade de estoque só pode ser L, KG ou SACO enquanto ele estiver aceito. Tire-o dos Produtos aceitos do tanque antes. Nada foi gravado.");
       }
-      const tem = UNIDADE_EM_USO[porque ?? ''] ?? 'estoque, lotes ou movimentos';
+      const tem = UNIDADE_EM_USO[porque ?? ''] ?? t("machinery.estoqueLotesOuMovimentos", "estoque, lotes ou movimentos");
       const de = typeof details.de === 'string' && details.de ? details.de : null;
       const para = typeof details.para === 'string' && details.para ? details.para : null;
       const troca = de && para ? ` (${de} → ${para})` : '';
       const sugestao = de === 'L' && para && para !== 'L'
-        ? (para === 'SACO' ? 'Cadastre um Produto novo em sacos (SACO).' : `Cadastre um Produto novo em quilos (${para}).`)
-        : 'Cadastre um Produto novo em litros, ex.: “Diesel S10 (L)”.';
-      return `Este Produto já tem ${tem}: a unidade de estoque não muda${troca}. ${sugestao} ${NADA}`;
+        ? (para === 'SACO' ? t("machinery.cadastreUmProdutoNovoEmSacosSaco", "Cadastre um Produto novo em sacos (SACO).") : t("machinery.cadastreUmProdutoNovoEmQuilos", "Cadastre um Produto novo em quilos ({{para}}).", { para }))
+        : t("machinery.cadastreUmProdutoNovoEmLitrosEx", "Cadastre um Produto novo em litros, ex.: “Diesel S10 (L)”.");
+      return t("machinery.esteProdutoJaTemAUnidadeDe", "Este Produto já tem {{tem}}: a unidade de estoque não muda{{troca}}. {{sugestao}} Nada foi gravado.", { tem, troca, sugestao });
     }
     case 'REQUEST_VALIDATION_FAILED':
       if (reason === 'valor_deve_ser_texto') {
         const onde = rotuloDoCampo(typeof details.campo === 'string' ? details.campo : null);
-        return `Valor em formato inválido${onde ? ` em "${onde}"` : ''}. Revise e tente novamente. ${NADA}`;
+        return (onde ? t("machinery.valorEmFormatoInvalidoEmReviseE", "Valor em formato inválido em \"{{onde}}\". Revise e tente novamente. Nada foi gravado.", { onde }) : t("machinery.valorEmFormatoInvalidoReviseETente", "Valor em formato inválido. Revise e tente novamente. Nada foi gravado."));
       }
-      return campo ? `Dados inválidos no campo "${campo}". Revise e tente novamente.` : 'Dados inválidos. Revise o formulário e tente novamente.';
+      return campo ? t("machinery.dadosInvalidosNoCampoReviseETente", "Dados inválidos no campo \"{{campo}}\". Revise e tente novamente.", { campo }) : t("machinery.dadosInvalidosReviseOFormularioETente", "Dados inválidos. Revise o formulário e tente novamente.");
     default:
       return getApiErrorMessage(erro, fallback);
   }
@@ -314,21 +314,21 @@ export const mensagemErroPatrimonio = (erro, fallback) => {
 // ─── Abastecimentos (D-PROD-159) ─────────────────────────────────────────
 
 /** Número canônico do servidor ("1550.5000") no formato do Brasil, sem float. @param {unknown} v @param {number} [casasMax] */
-const numeroBr = (v, casasMax = 4) => (typeof v === 'string' && v ? formatarNumero(v, { locale: 'pt-BR', casasMin: 0, casasMax }) : '?');
+const numeroBr = (v, casasMax = 4) => (typeof v === 'string' && v ? formatarNumero(v, { casasMin: 0, casasMax }) : '?');
 /** @param {unknown} v */
-const diaBr = (v) => (typeof v === 'string' && v ? formatarDia(v, 'pt-BR') : '?');
+const diaBr = (v) => (typeof v === 'string' && v ? formatarDia(v) : '?');
 
 /** Por que o estorno exato não é seguro agora (`ABASTECIMENTO_CANCELAMENTO_BLOQUEADO`). */
 const MOTIVO_CANCELAMENTO_BLOQUEADO = /** @type {Record<string, string>} */ ({
-  produto_mudou_de_fazenda: 'o produto mudou de fazenda',
-  movimento_inexistente: 'o movimento de estoque do abastecimento não existe mais',
-  movimento_estornado: 'o movimento de estoque já foi estornado',
-  fatias_inconsistentes: 'os lotes consumidos não conferem com a quantidade baixada',
-  lote_indisponivel_para_devolucao: 'um lote de origem foi estornado ou removido',
-  devolucao_excede_entrada: 'a devolução passaria da entrada do lote de origem',
-  estoque_excede_limite: 'o estoque do produto passaria do limite',
+  get produto_mudou_de_fazenda() { return t("machinery.oProdutoMudouDeFazenda", "o produto mudou de fazenda"); },
+  get movimento_inexistente() { return t("machinery.oMovimentoDeEstoqueDoAbastecimentoNao", "o movimento de estoque do abastecimento não existe mais"); },
+  get movimento_estornado() { return t("machinery.oMovimentoDeEstoqueJaFoiEstornado", "o movimento de estoque já foi estornado"); },
+  get fatias_inconsistentes() { return t("machinery.osLotesConsumidosNaoConferemComA", "os lotes consumidos não conferem com a quantidade baixada"); },
+  get lote_indisponivel_para_devolucao() { return t("machinery.umLoteDeOrigemFoiEstornadoOu", "um lote de origem foi estornado ou removido"); },
+  get devolucao_excede_entrada() { return t("machinery.aDevolucaoPassariaDaEntradaDoLote", "a devolução passaria da entrada do lote de origem"); },
+  get estoque_excede_limite() { return t("machinery.oEstoqueDoProdutoPassariaDoLimite", "o estoque do produto passaria do limite"); },
   // D-PROD-162 (achado D7): só a troca que envolve L bloqueia o estorno exato.
-  unidade_mudou: 'a unidade de estoque do Produto mudou desde o abastecimento',
+  get unidade_mudou() { return t("machinery.aUnidadeDeEstoqueDoProdutoMudou", "a unidade de estoque do Produto mudou desde o abastecimento"); },
 });
 
 /**
@@ -345,69 +345,69 @@ export const mensagemErroAbastecimento = (erro, fallback) => {
   if (recalculo) return recalculo;
   switch (code) {
     case 'ABASTECIMENTO_NAO_ENCONTRADO':
-      return 'Abastecimento não encontrado nesta fazenda. A lista será atualizada.';
+      return t("machinery.abastecimentoNaoEncontradoNestaFazendaALista", "Abastecimento não encontrado nesta fazenda. A lista será atualizada.");
     case 'ABASTECIMENTO_STATUS_INVALIDO':
-      return 'Este abastecimento já foi cancelado. Nada foi alterado.';
+      return t("machinery.esteAbastecimentoJaFoiCanceladoNadaFoi", "Este abastecimento já foi cancelado. Nada foi alterado.");
     case 'ABASTECIMENTO_BEM_INELEGIVEL':
-      if (reason === 'natureza_sem_tanque') return `Este bem não tem tanque de combustível. ${NADA}`;
-      return `O bem está inativo: reative-o antes de abastecer. ${NADA}`;
+      if (reason === 'natureza_sem_tanque') return t("machinery.esteBemNaoTemTanqueDeCombustivel", "Este bem não tem tanque de combustível. Nada foi gravado.");
+      return t("machinery.oBemEstaInativoReativeOAntes", "O bem está inativo: reative-o antes de abastecer. Nada foi gravado.");
     case 'ABASTECIMENTO_TANQUE_INVALIDO':
-      if (reason === 'tanque_inativo') return `O tanque está inativo. ${NADA}`;
-      return `O tanque não pertence mais a este bem. ${NADA}`;
+      if (reason === 'tanque_inativo') return t("machinery.oTanqueEstaInativoNadaFoiGravado", "O tanque está inativo. Nada foi gravado.");
+      return t("machinery.oTanqueNaoPertenceMaisAEste", "O tanque não pertence mais a este bem. Nada foi gravado.");
     // D-PROD-162/163: o Produto vem dos Produtos aceitos do tanque; baixa exata na unidade de estoque dele (L; kg para KG e SACO).
     case 'ABASTECIMENTO_PRODUTO_INVALIDO':
-      if (reason === 'outra_empresa') return `O Produto é de outra fazenda. ${NADA}`;
-      if (reason === 'inativo') return `O Produto está inativo. ${NADA}`;
-      return `O Produto não existe nesta fazenda. ${NADA}`;
+      if (reason === 'outra_empresa') return t("machinery.oProdutoEDeOutraFazendaNada", "O Produto é de outra fazenda. Nada foi gravado.");
+      if (reason === 'inativo') return t("machinery.oProdutoEstaInativoNadaFoiGravado", "O Produto está inativo. Nada foi gravado.");
+      return t("machinery.oProdutoNaoExisteNestaFazendaNada", "O Produto não existe nesta fazenda. Nada foi gravado.");
     case 'ABASTECIMENTO_PRODUTO_NAO_ACEITO':
-      return `O tanque escolhido não aceita este Produto. Marque o Produto nos Produtos aceitos do tanque em Bens Patrimoniais. ${NADA}`;
+      return t("machinery.oTanqueEscolhidoNaoAceitaEsteProduto", "O tanque escolhido não aceita este Produto. Marque o Produto nos Produtos aceitos do tanque em Bens Patrimoniais. Nada foi gravado.");
     case 'ABASTECIMENTO_PRODUTO_UNIDADE_INCOMPATIVEL': {
       const unidade = typeof details.unidade === 'string' && details.unidade ? details.unidade : null;
-      return `O estoque deste Produto ${unidade ? `está em ${unidade}, não` : 'não está'} em litros (L), quilos (KG) nem sacos (SACO): ele não pode ser abastecido. ${NADA}`;
+      return (unidade ? t("machinery.oEstoqueDesteProdutoEstaEmNao", "O estoque deste Produto está em {{unidade}}, não em litros (L), quilos (KG) nem sacos (SACO): ele não pode ser abastecido. Nada foi gravado.", { unidade }) : t("machinery.oEstoqueDesteProdutoNaoEstaEm", "O estoque deste Produto não está em litros (L), quilos (KG) nem sacos (SACO): ele não pode ser abastecido. Nada foi gravado."));
     }
     case 'ABASTECIMENTO_LOCAL_INVALIDO':
-      return `O local de estoque não existe mais ou está inativo. ${NADA}`;
+      return t("machinery.oLocalDeEstoqueNaoExisteMais", "O local de estoque não existe mais ou está inativo. Nada foi gravado.");
     case 'ABASTECIMENTO_EXCEDE_CAPACIDADE':
       // Só conferida para Produto em L (a capacidade do tanque é em litros).
-      return `A quantidade em litros passa da capacidade nominal do tanque (${numeroBr(details.capacidade_litros)} L). ${NADA}`;
+      return t("machinery.aQuantidadeEmLitrosPassaDaCapacidade", "A quantidade em litros passa da capacidade nominal do tanque ({{capacidade_litros}} L). Nada foi gravado.", { capacidade_litros: numeroBr(details.capacidade_litros) });
     case 'ABASTECIMENTO_DATA_FUTURA':
-      return `A data é posterior a hoje na fazenda (${diaBr(details.hoje)}): só abastecimento já feito entra. ${NADA}`;
+      return t("machinery.aDataEPosteriorAHojeNa", "A data é posterior a hoje na fazenda ({{hoje}}): só abastecimento já feito entra. Nada foi gravado.", { hoje: diaBr(details.hoje) });
     case 'OPERACAO_VALORES_INVALIDOS':
-      if (reason === 'quantidade_nao_positiva') return `Informe uma quantidade maior que zero. ${NADA}`;
-      return `Quantidade ou custo acima do limite do estoque. ${NADA}`;
+      if (reason === 'quantidade_nao_positiva') return t("machinery.informeUmaQuantidadeMaiorQueZeroNada", "Informe uma quantidade maior que zero. Nada foi gravado.");
+      return t("machinery.quantidadeOuCustoAcimaDoLimiteDo", "Quantidade ou custo acima do limite do estoque. Nada foi gravado.");
     case 'ESTOQUE_SALDO_INSUFICIENTE': {
-      if (reason === 'estoque_atual_insuficiente') return `O estoque atual do Produto é menor que o pedido. ${NADA}`;
+      if (reason === 'estoque_atual_insuficiente') return t("machinery.oEstoqueAtualDoProdutoEMenor", "O estoque atual do Produto é menor que o pedido. Nada foi gravado.");
       // A unidade vem do servidor (prévia); sem ela (baixa do motor), só o número.
       const unidade = unidadeDeEstoque(details.unidade);
       const em = unidade ? ` ${unidade}` : '';
-      return `Saldo insuficiente deste Produto neste local: disponível ${numeroBr(details.disponivel)}${em}, pedido ${numeroBr(details.solicitado)}${em}. ${NADA}`;
+      return t("machinery.saldoInsuficienteDesteProdutoNesteLocalDisponivel", "Saldo insuficiente deste Produto neste local: disponível {{disponivel}}{{em}}, pedido {{solicitado}}{{em}}. Nada foi gravado.", { disponivel: numeroBr(details.disponivel), em, solicitado: numeroBr(details.solicitado) });
     }
     case 'MEDIDOR_LEITURA_INVALIDA':
-      if (reason === 'sem_medidor') return `Este bem não tem medidor: não informe leitura. ${NADA}`;
-      if (reason === 'obrigatoria') return `Informe a leitura do medidor. ${NADA}`;
+      if (reason === 'sem_medidor') return t("machinery.esteBemNaoTemMedidorNaoInforme", "Este bem não tem medidor: não informe leitura. Nada foi gravado.");
+      if (reason === 'obrigatoria') return t("machinery.informeALeituraDoMedidorNadaFoi", "Informe a leitura do medidor. Nada foi gravado.");
       return mensagemErroPatrimonio(erro, fallback);
     case 'MEDIDOR_LEITURA_REGRESSIVA':
-      return `A leitura é menor que a registrada em ${diaBr(details.data_referencia)} (${numeroBr(details.leitura_referencia)}). ${NADA}`;
+      return t("machinery.aLeituraEMenorQueARegistrada", "A leitura é menor que a registrada em {{data_referencia}} ({{leitura_referencia}}). Nada foi gravado.", { data_referencia: diaBr(details.data_referencia), leitura_referencia: numeroBr(details.leitura_referencia) });
     case 'MEDIDOR_LEITURA_ACIMA_POSTERIOR':
-      return `A leitura é maior que a registrada depois, em ${diaBr(details.data_posterior)} (${numeroBr(details.leitura_posterior)}). ${NADA}`;
+      return t("machinery.aLeituraEMaiorQueARegistrada", "A leitura é maior que a registrada depois, em {{data_posterior}} ({{leitura_posterior}}). Nada foi gravado.", { data_posterior: diaBr(details.data_posterior), leitura_posterior: numeroBr(details.leitura_posterior) });
     case 'ABASTECIMENTO_CANCELAMENTO_BLOQUEADO': {
-      const motivo = MOTIVO_CANCELAMENTO_BLOQUEADO[reason ?? ''] ?? 'o estoque de origem mudou';
-      return `O estorno exato não é seguro agora (${motivo}). Nada foi alterado.`;
+      const motivo = MOTIVO_CANCELAMENTO_BLOQUEADO[reason ?? ''] ?? t("machinery.oEstoqueDeOrigemMudou", "o estoque de origem mudou");
+      return t("machinery.oEstornoExatoNaoESeguroAgora", "O estorno exato não é seguro agora ({{motivo}}). Nada foi alterado.", { motivo });
     }
     case 'IDEMPOTENCY_CONFLICT':
-      return `Este envio usa uma chave já usada por outro conteúdo. Recarregue e envie de novo. ${NADA}`;
+      return t("machinery.esteEnvioUsaUmaChaveJaUsada", "Este envio usa uma chave já usada por outro conteúdo. Recarregue e envie de novo. Nada foi gravado.");
     case 'IDEMPOTENCY_IN_PROGRESS':
-      return 'O mesmo envio ainda está sendo processado. Aguarde e consulte.';
+      return t("machinery.oMesmoEnvioAindaEstaSendoProcessado", "O mesmo envio ainda está sendo processado. Aguarde e consulte.");
     case 'CONCURRENCY_CONFLICT':
-      return 'Outra operação mexeu no mesmo estoque ao mesmo tempo. Repita o mesmo envio (é seguro: não duplica).';
+      return t("machinery.outraOperacaoMexeuNoMesmoEstoqueAo", "Outra operação mexeu no mesmo estoque ao mesmo tempo. Repita o mesmo envio (é seguro: não duplica).");
     case 'PATRIMONIO_VERSAO_CONFLITO':
-      return 'O abastecimento mudou desde que você o abriu. Recarregue.';
+      return t("machinery.oAbastecimentoMudouDesdeQueVoceO", "O abastecimento mudou desde que você o abriu. Recarregue.");
     case 'PRODUTO_NOT_FOUND':
-      return 'Produto não encontrado nesta fazenda. Escolha outro.';
+      return t("machinery.produtoNaoEncontradoNestaFazendaEscolhaOutro", "Produto não encontrado nesta fazenda. Escolha outro.");
     case 'REQUEST_VALIDATION_FAILED':
-      if (field === 'motivo' && reason === 'motivo_curto') return 'Informe um motivo com pelo menos 3 caracteres. Nada foi alterado.';
-      if (field === 'motivo') return 'Informe o motivo do cancelamento. Nada foi alterado.';
-      if (field === 'data_ate' && reason === 'periodo_invertido') return 'A data final do período é anterior à inicial.';
+      if (field === 'motivo' && reason === 'motivo_curto') return t("machinery.informeUmMotivoComPeloMenos3", "Informe um motivo com pelo menos 3 caracteres. Nada foi alterado.");
+      if (field === 'motivo') return t("machinery.informeOMotivoDoCancelamentoNadaFoi", "Informe o motivo do cancelamento. Nada foi alterado.");
+      if (field === 'data_ate' && reason === 'periodo_invertido') return t("common.aDataFinalDoPeriodoEAnterior", "A data final do período é anterior à inicial.");
       return mensagemErroPatrimonio(erro, fallback);
     default:
       return mensagemErroPatrimonio(erro, fallback);
@@ -420,10 +420,10 @@ export const mensagemErroAbastecimento = (erro, fallback) => {
  * @param {{ code?: string, field?: string, reason?: string, details?: Record<string, any> } | null | undefined} bloqueio
  */
 export const mensagemDoBloqueioAbastecimento = (bloqueio) =>
-  mensagemErroAbastecimento(
+  semFechoDeComando(mensagemErroAbastecimento(
     { cause: { code: bloqueio?.code, field: bloqueio?.field, reason: bloqueio?.reason, details: bloqueio?.details ?? {} } },
-    'Há uma pendência que impede a confirmação.',
-  ).replace(/\s*Nada foi (?:gravado|alterado)\.\s*$/, '');
+    t("machinery.haUmaPendenciaQueImpedeAConfirmacao", "Há uma pendência que impede a confirmação."),
+  ));
 
 const NAO_ENCONTRADOS = Object.freeze([
   'FAMILIA_PATRIMONIAL_NAO_ENCONTRADA',

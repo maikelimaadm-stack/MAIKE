@@ -27,6 +27,8 @@ import { hojeNoFuso } from "@/lib/diaCivil";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-268 — `operation_id` PERSISTIDA por envio. Antes cada clique gerava chave nova:
@@ -237,15 +239,15 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!localRelacionadoId) return toast.error("Selecione o local.");
-    if (!dataMovimentacao) return toast.error("Informe a data da movimentação.");
-    if (dataMovimentacao > hojeFazenda) return toast.error("A data da movimentação não pode ser futura.");
-    if (!produtoSelecionado) return toast.error("Selecione um produto.");
+    if (!localRelacionadoId) return toast.error(t("inventory.selecioneOLocal", "Selecione o local."));
+    if (!dataMovimentacao) return toast.error(t("inventory.informeADataDaMovimentacao", "Informe a data da movimentação."));
+    if (dataMovimentacao > hojeFazenda) return toast.error(t("inventory.aDataDaMovimentacaoNaoPodeSer", "A data da movimentação não pode ser futura."));
+    if (!produtoSelecionado) return toast.error(t("inventory.selecioneUmProduto", "Selecione um produto."));
 
     // D-PROD-310: numa unidade de conversão, a quantidade em kg/L é a mesma conta do servidor (que confere).
     const emEstoque = unidadeEscolhida ? quantidadeEmEstoque(produtoSelecionado, unidadeEscolhida, quantidadeCanonica) : null;
     const quantidadeFinal = unidadeEscolhida ? Number(emEstoque ?? 0) : parseNumber(quantidade);
-    if (!(quantidadeFinal > 0)) return toast.error("Informe uma quantidade válida.");
+    if (!(quantidadeFinal > 0)) return toast.error(t("inventory.informeUmaQuantidadeValida", "Informe uma quantidade válida."));
 
     // Mesma chave para o MESMO conteúdo até a resposta definitiva (D-PROD-268), dentro da janela.
     const chaveStorage = chaveDoEnvioPendente(`${user?.cliente_id ?? "-"}:${user?.id ?? user?.usuario_id ?? "-"}`, deposito.id, direction);
@@ -256,9 +258,9 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
 
     if (quantidadeFinal > saldoDisponivel) {
       // Com pendência do mesmo conteúdo, o saldo que falta é provavelmente o do envio anterior que gravou.
-      if (!anterior) return toast.error("Quantidade maior que o saldo disponível.");
-      setAviso(TEXTO_TRANSFERENCIA_TALVEZ_REGISTRADA);
-      return toast.warning(TEXTO_TRANSFERENCIA_TALVEZ_REGISTRADA);
+      if (!anterior) return toast.error(t("inventory.quantidadeMaiorQueOSaldoDisponivel", "Quantidade maior que o saldo disponível."));
+      setAviso(t("inventory.estaTransferenciaPodeJaTerSidoRegistrada", "Esta transferência pode já ter sido registrada no envio anterior. Confira o histórico do depósito antes de enviar de novo."));
+      return toast.warning(t("inventory.estaTransferenciaPodeJaTerSidoRegistrada", "Esta transferência pode já ter sido registrada no envio anterior. Confira o histórico do depósito antes de enviar de novo."));
     }
 
     const envio = anterior ?? { assinatura, operation_id: novaChaveDeEnvio(), em: Date.now() };
@@ -293,18 +295,18 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
         // D-PROD-296: sem internet, ficou no aparelho (o motor envia depois com esta chave).
         // O saldo e o histórico do depósito já mostram, com "aguardando envio" (D-PROD-301).
         invalidarCachesDoMapa(queryClient, ["estoque-lotes-transferencia", "saldo-deposito", "cochos-vinculados-deposito", "lotes-nota-suplementacao", "mapa-pontos-supl", "produtos", "transferencias-aguardando", "movimentacoes-deposito-detalhe", "historico-deposito"]);
-        toast.success(opEmEdicao ? "Transferência corrigida." : "Transferência registrada.");
+        toast.success(opEmEdicao ? t("inventory.transferenciaCorrigida", "Transferência corrigida.") : t("inventory.transferenciaRegistrada", "Transferência registrada."));
         onSuccess?.();
         return;
       }
       await recarregar();
       if (resposta?.replay === true) {
         // O servidor devolveu o envio ANTERIOR desta chave: nada novo foi gravado. Não é "registrada".
-        setAviso(TEXTO_TRANSFERENCIA_JA_REGISTRADA);
-        toast.warning(TEXTO_TRANSFERENCIA_JA_REGISTRADA);
+        setAviso(t("inventory.estaTransferenciaJaTinhaSidoRegistradaNo", "Esta transferência já tinha sido registrada no envio anterior; nada novo foi gravado. Para lançar outra igual, envie de novo."));
+        toast.warning(t("inventory.estaTransferenciaJaTinhaSidoRegistradaNo", "Esta transferência já tinha sido registrada no envio anterior; nada novo foi gravado. Para lançar outra igual, envie de novo."));
         return;
       }
-      toast.success("Transferência registrada.");
+      toast.success(t("inventory.transferenciaRegistrada", "Transferência registrada."));
       onSuccess?.();
     } catch (error) {
       if (respostaDefinitiva(error)) {
@@ -314,10 +316,10 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
       if (codigoDoErro(error) === "IDEMPOTENCY_CONFLICT") {
         // A chave já está no servidor: o envio anterior chegou. Mostra o que foi gravado; a chave fica.
         await recarregar();
-        setAviso(TEXTO_TRANSFERENCIA_TALVEZ_REGISTRADA);
-        toast.warning(TEXTO_TRANSFERENCIA_TALVEZ_REGISTRADA);
+        setAviso(t("inventory.estaTransferenciaPodeJaTerSidoRegistrada", "Esta transferência pode já ter sido registrada no envio anterior. Confira o histórico do depósito antes de enviar de novo."));
+        toast.warning(t("inventory.estaTransferenciaPodeJaTerSidoRegistrada", "Esta transferência pode já ter sido registrada no envio anterior. Confira o histórico do depósito antes de enviar de novo."));
       } else {
-        toast.error(getApiErrorMessage(error, "Erro ao registrar a transferência."));
+        toast.error(getApiErrorMessage(error, t("inventory.erroAoRegistrarATransferencia", "Erro ao registrar a transferência.")));
       }
     } finally {
       setSaving(false);
@@ -327,26 +329,26 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
   // Origem · Destino · Saldo: os mesmos números e textos de antes, numa linha só (quebra entre os itens).
   /** @type {Array<[string, string]>} */
   const resumo = [
-    ["Origem", localOrigemNome || "-"],
-    ["Destino", localDestinoNome || "-"],
-    [`Saldo (${produtoSelecionado ? rotuloDoEstoque(produtoSelecionado) : "kg"})`, formatQuantidadeTecnica(saldoDisponivel, 3)],
+    [t("inventory.origem2", "Origem"), localOrigemNome || "-"],
+    [t("livestock.destino", "Destino"), localDestinoNome || "-"],
+    [t("inventory.saldo2", "Saldo ({{unidade}})", { unidade: produtoSelecionado ? rotuloDoEstoque(produtoSelecionado) : "kg" }), formatQuantidadeTecnica(saldoDisponivel, 3)],
   ];
-  if (suportaSacos) resumo.push(["Saldo (sacas)", saldoEmSacos.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })]);
+  if (suportaSacos) resumo.push([t("inventory.saldoSacas", "Saldo (sacas)"), numeroNaTela(saldoEmSacos, { minimumFractionDigits: 2, maximumFractionDigits: 2 })]);
 
   return (
     <LancLoteForm onSubmit={handleSubmit} data-testid="form-transferencia-deposito">
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos. */}
       <Cartao testId="transferencia-cartao">
       <LancLoteGrade>
-        <LancField label="Data da movimentação" required>
+        <LancField label={t("inventory.dataDaMovimentacao", "Data da movimentação")} required>
           <B1DatePicker value={dataMovimentacao} max={hojeFazenda} onChange={(v) => { dataEditada.current = true; setDataMovimentacao(v); }} className={LL_CTL} />
         </LancField>
-        <LancField label={direction === "entrada" ? "Local de Origem" : "Local de Destino"} required>
+        <LancField label={direction === "entrada" ? t("inventory.localDeOrigem2", "Local de Origem") : t("inventory.localDeDestino2", "Local de Destino")} required>
           <AutocompleteGenerico
             items={outrosLocais}
             value={localRelacionadoId}
             onChange={(v) => { setLocalRelacionadoId(v); setProdutoId(""); setQuantidade(""); }}
-            placeholder="Buscar local..."
+            placeholder={t("inventory.buscarLocal", "Buscar local...")}
             displayField="nome"
             searchFields={["nome", "numero_local"]}
             className="w-full"
@@ -354,22 +356,22 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
           />
         </LancField>
         {/* Campos de escolha do manejo (B1Select): o painel das listas no desktop e a folha no celular. */}
-        <LancField label="Produto de Suplementação" required className="mk-ll__cheio">
+        <LancField label={t("inventory.produtoDeSuplementacao", "Produto de Suplementação")} required className="mk-ll__cheio">
           {/* O B1Select chama o onChange também com o item já escolhido (o Select de antes não chamava):
               só um produto DIFERENTE volta a unidade para KG e limpa a quantidade. */}
           <B1Select value={produtoId} onChange={(e) => { const v = e.target.value; if (v === produtoId) return; setProdutoId(v); setUnidadeInput(""); setQuantidade(""); }} disabled={!localFonteId} className={LL_CTL}>
-            {produtosDisponiveis.map((p) => <option key={p.id} value={p.id}>{p.nome_produto} ({p.unidade_medida || "KG"})</option>)}
+            {produtosDisponiveis.map((p) => <option key={p.id} value={p.id}>{p.nome_produto} ({p.unidade_medida || t("inventory.kg", "KG")})</option>)}
           </B1Select>
         </LancField>
         {/* D-PROD-310: a unidade ao lado da quantidade — kg/L e as conversões do cadastro do produto. */}
-        <LancField label="Unidade">
+        <LancField label={t("common.unidade", "Unidade")}>
           <B1Select value={unidadeEscolhida || (produtoSelecionado ? unidadeDeEstoqueDoProduto(produtoSelecionado) : "KG")} onChange={(e) => setUnidadeInput(e.target.value)} disabled={opcoesUnidade.length < 2} className={LL_CTL}>
-            {(opcoesUnidade.length ? opcoesUnidade : [{ value: "KG", label: "KG" }]).map((o) => (
+            {(opcoesUnidade.length ? opcoesUnidade : [{ value: "KG", label: t("inventory.kg", "KG") }]).map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </B1Select>
         </LancField>
-        <LancField label={`Quantidade (${unidadeEscolhida || (produtoSelecionado ? rotuloDoEstoque(produtoSelecionado) : "kg")})`} required>
+        <LancField label={t("inventory.quantidade3", "Quantidade ({{unidadeEscolhida}})", { unidadeEscolhida: unidadeEscolhida || (produtoSelecionado ? rotuloDoEstoque(produtoSelecionado) : "kg") })} required>
           <Input value={quantidade} onChange={(e) => setQuantidade(e.target.value)} type="number" step="0.0001" className={LL_CTL} placeholder="0,00" />
         </LancField>
         {/* A conta para a unidade de estoque, na linha toda, só numa unidade de conversão (sem ela, a grade de sempre). */}
@@ -396,15 +398,15 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
       ) : null}
 
       <Cartao>
-      <LancField label="Observações">
+      <LancField label={t("common.observacoes", "Observações")}>
         <Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} className={LL_CTL} />
       </LancField>
       </Cartao>
 
       <LancLoteRodape
         onCancelar={onCancel}
-        textoAcao={direction === "entrada" ? "Registrar Entrada" : "Registrar Saída"}
-        textoEnviando="Salvando..."
+        textoAcao={direction === "entrada" ? t("inventory.registrarEntrada", "Registrar Entrada") : t("inventory.registrarSaida", "Registrar Saída")}
+        textoEnviando={t("inventory.salvando", "Salvando...")}
         enviando={saving}
       />
     </LancLoteForm>

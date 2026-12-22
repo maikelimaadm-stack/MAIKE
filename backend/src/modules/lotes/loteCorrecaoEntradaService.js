@@ -33,6 +33,7 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { buscarLote, atualizarLotePorId } from './loteRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
+import { casasDaMoedaDaEmpresa } from './contaAPagarDaEntrada.js';
 import { camposDe, conferirCompra, exigirSemContaAPagarAtiva, linhasDaEntrada } from './loteService.js';
 import { origemDerivadaDeManejo } from './loteOrigem.js';
 import { comChavesAntigas, comNomesNovos, NOMES_ANTIGOS_DA_ENTRADA } from './nomesDaEntrada.js';
@@ -310,7 +311,7 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   };
   await exigirSemContaAPagarAtiva(tx, clienteId, lote, { ...e.administrativos, quantidade_entrada: novo.quantidade, peso_entrada_kg: novo.peso, data_entrada: loteCorrigido.data_entrada });
   // A compra é recalculada com as cabeças e o peso corrigidos (preço por cabeça/@/kg muda o total).
-  const compra = conferirCompra({ ...comoLotePublico(lote), ...e.administrativos }, linhasDaEntrada(loteCorrigido));
+  const compra = conferirCompra({ ...comoLotePublico(lote), ...e.administrativos }, linhasDaEntrada(loteCorrigido), await casasDaMoedaDaEmpresa(tx, clienteId, lote.empresa_id));
 
   if (!linhaGuardada) {
     // Etapa 3B-2: entrada sem linha (sem cabeças) ganha a linha corrigida.

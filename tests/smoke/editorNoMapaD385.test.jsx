@@ -31,6 +31,7 @@ vi.mock("@/components/common/ConfirmDialog", () => ({ default: (p) => (p.open ? 
 import EditorNoMapa from "@/components/mapa/EditorNoMapa.jsx";
 // as confirmações do editor são as do sistema (`confirmar()`, R16): na web quem mostra é o MaikeAvisosHost
 import MaikeAvisosHost from "@/components/common/MaikeAvisosHost";
+import { semTraducao } from "./helpers/semTraducao";
 
 const AREA = { id: "a1", nome: "PASTO 01", tamanho_hectares: 18.4, area_pastejada: 18.4, updated_date: "2026-11-29T10:00:00Z", coordenadas: { cor: "#0d67ad", coords: [[-15, -47], [-15, -46.99], [-15.01, -46.99], [-15.01, -47]] } };
 
@@ -179,16 +180,16 @@ describe("E5 — excluir no próprio mapa", () => {
 
 describe("E6 — os botões do sistema; nada de tela de cadastro", () => {
   it("✕/✓ redondos do sistema, barra com tb-btn (verde à direita); o editor não navega", () => {
-    const fonte = readFileSync("src/components/mapa/EditorNoMapa.jsx", "utf8");
+    const fonte = semTraducao(readFileSync("src/components/mapa/EditorNoMapa.jsx", "utf8"));
     expect(fonte).toContain('className="mk-mhdr__round mk-mhdr__round--salvar"');
     expect(fonte).toContain('className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={concluirForma}');
     expect(fonte).not.toMatch(/useNavigate|MapaCadastro|createPageUrl/);
-    const geral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+    const geral = semTraducao(readFileSync("src/pages/MapaGeral.jsx", "utf8"));
     expect(geral).not.toContain("editarArea=");
   });
 
   it("abrir o editor não muda o tamanho do mapa: a faixa de cima só fica escondida", () => {
-    const css = readFileSync("src/styles/editor-no-mapa.css", "utf8");
+    const css = semTraducao(readFileSync("src/styles/editor-no-mapa.css", "utf8"));
     expect(css).toContain(".mk-mapa--editando .mk-mapa-faixa { visibility: hidden; }");
   });
 });
@@ -231,13 +232,13 @@ describe("E7 — ferramentas: régua, imagem, ímã e a linha que acompanha o ma
   });
 
   it("no Mapa Geral, a régua de qualquer aba abre a régua do editor (app e site); a localização saiu da coluna do editor", () => {
-    const geral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+    const geral = semTraducao(readFileSync("src/pages/MapaGeral.jsx", "utf8"));
     expect(geral).toContain("setEditorSoRegua(true); setEditorAberto(true);");
     expect(geral, "a régua antiga saiu do Mapa Geral").not.toContain("MapaDesenho");
     expect(geral).toContain("soRegua={editorSoRegua}");
     // D-PROD-602: no celular a pilha ganha o olho (Visualização); a localização continua com os mesmos dois toques
     expect(geral).toContain("<MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate}");
-    const editor = readFileSync("src/components/mapa/EditorNoMapa.jsx", "utf8");
+    const editor = semTraducao(readFileSync("src/components/mapa/EditorNoMapa.jsx", "utf8"));
     expect(editor).not.toContain("maike:localizar");
     expect(geral).not.toContain("maike:localizar");
   });
@@ -330,19 +331,19 @@ describe("E9 — o desenho igual ao do cadastro e os botões do mesmo tamanho", 
     const q = [{ lat: 0, lng: 0 }, { lat: 0, lng: 2 }, { lat: 2, lng: 2 }];
     expect(pontosDoMeio(q, true).map((p) => p.depoisDe)).toEqual([0, 1, 2]);
     expect(pontosDoMeio(q, false)).toHaveLength(2);
-    const fonte = readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8");
+    const fonte = semTraducao(readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8"));
     expect(fonte).toContain("strokeWeight: EDITOR_VISUAL.linha * escala");
     expect(fonte).toContain("fillOpacity: OPACIDADE_FILL_DESENHO");
-    const css = readFileSync("src/styles/mapa-controles-v13.css", "utf8");
+    const css = semTraducao(readFileSync("src/styles/mapa-controles-v13.css", "utf8"));
     expect(css).toContain(`--mk-mapa-botao: ${BOTAO_DO_MAPA_PX}px;`);
     expect(css).toContain(".mk-mapa--v13 .mk13-btn:not(#mk13a),\n.mk-mapa--v13 .mk-mapa-regua:not(#mk13a),\n.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) {\n  width: var(--mk-mapa-botao);");
   });
 
   it("a câmera a cada quadro só é pedida com o editor aberto; minha localização com o ícone novo, no alto do mapa", () => {
-    const fonte = readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8");
+    const fonte = semTraducao(readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8"));
     expect(fonte).toContain("if (!pronto || !cameraAoVivo || !ehMapaGoogleNativo()) return undefined;");
-    expect(readFileSync("src/pages/MapaGeral.jsx", "utf8")).toContain("cameraAoVivo={editorAberto}");
-    expect(readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8")).toContain("<Navigation size={22} aria-hidden />");
+    expect(semTraducao(readFileSync("src/pages/MapaGeral.jsx", "utf8"))).toContain("cameraAoVivo={editorAberto}");
+    expect(semTraducao(readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8"))).toContain("<Navigation size={22} aria-hidden />");
   });
 });
 
@@ -383,7 +384,7 @@ describe("E9b — a metragem de cada lado presa ao mapa", () => {
       HTMLCanvasElement.prototype.getContext = original;
       HTMLCanvasElement.prototype.toDataURL = originalUrl;
     }
-    const fonte = readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8");
+    const fonte = semTraducao(readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8"));
     expect(fonte).toContain("...(d?.medidas ? marcadoresDasMedidas(pontos, fechado, Boolean(d?.tocavel)) : [])");
   });
 });
@@ -576,10 +577,10 @@ describe("E10 — revisão da lógica do editor", () => {
     const { lerHectaresDigitados } = await import("@/domain/areas/regrasCadastroArea");
     expect(lerHectaresDigitados("18.437"), "o defeito: número cru com 3 casas").toBe(18437);
     expect(lerHectaresDigitados("18,437")).toBe(18.437);
-    const fonte = readFileSync("src/components/mapa/FormularioArea.jsx", "utf8");
+    const fonte = semTraducao(readFileSync("src/components/mapa/FormularioArea.jsx", "utf8"));
     expect(fonte).toContain("formatHa(item.tamanho_hectares, 4)");
     expect(fonte).not.toContain("item?.tamanho_hectares?.toString()");
     expect(fonte).toContain("getApiErrorMessage(erro, item ? \"Erro ao atualizar área\" : \"Erro ao cadastrar área\")");
-    expect(readFileSync("src/components/mapa/FormularioLinha.jsx", "utf8")).toContain("getApiErrorMessage(erro, item ? 'Erro ao atualizar linha' : 'Erro ao cadastrar linha')");
+    expect(semTraducao(readFileSync("src/components/mapa/FormularioLinha.jsx", "utf8"), "'")).toContain("getApiErrorMessage(erro, item ? 'Erro ao atualizar linha' : 'Erro ao cadastrar linha')");
   });
 });

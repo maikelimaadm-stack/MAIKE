@@ -22,6 +22,7 @@ import {
   excluirTipos,
 } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
+import { t } from "@/lib/i18n";
 
 export default function TiposTarefa() {
   const queryClient = useQueryClient();
@@ -53,14 +54,14 @@ export default function TiposTarefa() {
     exportColumns: TIPOS_TAREFA_COLUNAS,
     getExportFieldValue: (item, colId) => getTipoTarefaFieldValue(item, colId, grupos),
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome_tipo || "Tipo" : "Novo tipo de tarefa",
+      item?.id ? item.nome_tipo || "Tipo" : t("activities.novoTipoDeTarefa", "Novo tipo de tarefa"),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ t) =>
       [t.nome_tipo, t.grupo_atividade_nome, t.descricao].filter(Boolean).join(" "),
-    mapSearchSuggestion: (/** @type {any} */ t) => ({
-      id: String(t.id),
-      label: t.nome_tipo || "Tipo",
-      secondary: t.grupo_atividade_nome || undefined,
+    mapSearchSuggestion: (/** @type {any} */ tt) => ({
+      id: String(tt.id),
+      label: tt.nome_tipo || t("activities.tipo", "Tipo"),
+      secondary: tt.grupo_atividade_nome || undefined,
     }),
     matchRowId: (/** @type {any} */ t, id) => String(t.id) === String(id),
     getRowId: (/** @type {any} */ t) => String(t.id),
@@ -84,10 +85,10 @@ export default function TiposTarefa() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Tipo cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.tipoCadastrado", "Tipo cadastrado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o tipo.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOTipo", "Não foi possível salvar o tipo."))),
   });
 
   const updateMutation = useMutation({
@@ -103,10 +104,10 @@ export default function TiposTarefa() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Tipo atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.tipoAtualizado", "Tipo atualizado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o tipo.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarOTipo", "Não foi possível salvar o tipo."))),
   });
 
   const deleteMutation = useMutation({
@@ -123,19 +124,19 @@ export default function TiposTarefa() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Tipo excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("activities.tipoExcluido", "Tipo excluído") });
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueados.length === 1
-            ? "1 tipo não pôde ser excluído: existem registros vinculados."
-            : `${bloqueados.length} tipos não puderam ser excluídos: existem registros vinculados.`,
+            ? t("activities.n1TipoNaoPodeSerExcluidoExistem", "1 tipo não pôde ser excluído: existem registros vinculados.")
+            : t("activities.tiposNaoPuderamSerExcluidosExistemRegistros", "{{nBloqueados}} tipos não puderam ser excluídos: existem registros vinculados.", { nBloqueados: bloqueados.length }),
         );
       }
     },
     onError: (err) =>
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (data) => {
@@ -157,7 +158,7 @@ export default function TiposTarefa() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os tipos. Verifique sua conexão e tente novamente.",
+        t("activities.naoFoiPossivelCarregarOsTiposVerifique", "Não foi possível carregar os tipos. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -166,16 +167,16 @@ export default function TiposTarefa() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Tipos de tarefa"
-      searchPlaceholder="Buscar tipos…"
+      workspaceTitle={t("activities.tiposDeTarefa", "Tipos de tarefa")}
+      searchPlaceholder={t("activities.buscarTipos", "Buscar tipos…")}
       formId={FORMULARIO_TIPO_TAREFA_ID}
       columnsForCardsToolbar={TIPOS_TAREFA_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir este tipo?",
-        descriptionMany: (n) => `Deseja realmente excluir ${n} tipos selecionados?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("activities.desejaRealmenteExcluirEsteTipo", "Deseja realmente excluir este tipo?"),
+        descriptionMany: (n) => t("activities.desejaRealmenteExcluirTiposSelecionados", "Deseja realmente excluir {{n}} tipos selecionados?", { n }),
       }}
       recordForm={
         <FormularioTipoTarefa

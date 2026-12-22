@@ -15,6 +15,7 @@ import MapaVisualizacao from "@/components/mapa/MapaVisualizacao";
 import BasemapAtribuicao from "@/components/mapa/BasemapAtribuicao";
 import { camadasDoMapa } from "@/components/mapa/MapaFiltrosAvancados";
 import { aplicarEstiloPasto, paintEstiloPasto, MG_LAYER_IDS } from "@/lib/maplibre/mapaGeralRender";
+import { semTraducao } from "./helpers/semTraducao";
 
 afterEach(cleanup);
 
@@ -24,16 +25,16 @@ const controles = (extra = {}) => (
 
 describe("Shell e controles (D-PROD-132)", () => {
   it("D-PROD-524: o mapa tem o cabeçalho de cima como toda tela; sem menu lateral nem fazenda na barra do mapa", () => {
-    const layout = readFileSync("src/Layout.jsx", "utf8");
+    const layout = semTraducao(readFileSync("src/Layout.jsx", "utf8"));
     expect(layout).toMatch(/const telaMapa = currentPageName === PRIMARY_PAGE;/);
     // O cabeçalho (título, fazenda, sincronização e usuário) não sai mais do mapa.
     expect(layout).not.toMatch(/ocultarCabecalhoMapa|mk-shell--mapa/);
     expect(layout).not.toMatch(/MenuLateral|MapaShellContext/);
-    const css = readFileSync("src/styles/mapa-geral.css", "utf8");
+    const css = semTraducao(readFileSync("src/styles/mapa-geral.css", "utf8"));
     expect(css).not.toMatch(/\.mk-shell--mapa > header/);
     // O arquivo lido é o da barra do topo (D-PROD-218): nem ela nem a coluna da
     // direita trazem ✕, menu lateral ou troca de fazenda.
-    const fonte = readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8");
+    const fonte = semTraducao(readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8"));
     expect(fonte).toMatch(/role="toolbar"/);
     expect(fonte).not.toMatch(/navigate\(-1\)|Trocar empresa|Abrir menu/);
   });
@@ -47,15 +48,15 @@ describe("Shell e controles (D-PROD-132)", () => {
   });
 
   it("Filtros fica com o mostrar ou não; Visualização fica com tipo de mapa, estilo e cores", () => {
-    const mg = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+    const mg = semTraducao(readFileSync("src/pages/MapaGeral.jsx", "utf8"));
     expect(mg).toMatch(/mostrarCores=\{false\}/);
     expect(mg).toMatch(/<MapaVisualizacao/);
     expect(mg).not.toMatch(/camadas=\{/);
-    const filtros = readFileSync("src/components/mapa/MapaFiltrosAvancados.jsx", "utf8");
+    const filtros = semTraducao(readFileSync("src/components/mapa/MapaFiltrosAvancados.jsx", "utf8"));
     // D-PROD-326: as camadas do painel são as da aba (`painelDoFoco`).
     expect(filtros).toMatch(/const todasAsCamadas = camadasDoMapa\(/);
     expect(filtros).toMatch(/const availableLayers = painel \? todasAsCamadas\.filter/);
-    expect(filtros).toContain(">Mostrar no mapa</span>");
+    expect(filtros).toContain(">Camadas do mapa</span>");
   });
 });
 
@@ -109,7 +110,7 @@ describe("Estilo dos pastos no mapa", () => {
     const set = vi.fn();
     aplicarEstiloPasto({ getLayer: (id) => id === MG_LAYER_IDS.AREAS_FILL || id === MG_LAYER_IDS.AREAS_LINE, setPaintProperty: set }, "suave");
     expect(set).toHaveBeenCalledWith(MG_LAYER_IDS.AREAS_FILL, "fill-opacity", 0.4);
-    const r = readFileSync("src/components/mapa/useMapRenderer.jsx", "utf8");
+    const r = semTraducao(readFileSync("src/components/mapa/useMapRenderer.jsx", "utf8"));
     expect(r.match(/aplicarEstiloPasto\(map, estiloPastoRef\.current\)/g)?.length).toBeGreaterThanOrEqual(3);
   });
 });

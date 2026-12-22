@@ -54,7 +54,7 @@ import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditServi
 import { lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { escaparCuringasLike } from '../usuarios/usuarioRepository.js';
 import { exigirEmpresaDoTenant, invalido, textoDeBusca, textoDoCorpo, travarEscopo } from '../gestao/gestaoComum.js';
-import { entradaManualComDocumento, travarDocumentoDeEstoque } from '../estoqueFisico/documentoDeEstoque.js';
+import { entradaManualComDocumento, saidaManualComDocumento, travarDocumentoDeEstoque } from '../estoqueFisico/documentoDeEstoque.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { ESCOPO_TENANT, reservarNumero, reservarNumeros } from '../sequencias/entidadeCodigoService.js';
 import {
@@ -65,8 +65,10 @@ import {
   CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_PERCENTUAL, CASAS_PRECO, CASAS_QUANTIDADE, CASAS_RESIDUO, ZERO, arredondar, casasDecimais, dec, paraBanco, somar, texto,
 } from './decimalFinanceiro.js';
 import {
-  ESCOPO_PADRAO, consolidarRateio, diaValido, estoqueNoCadastro, normalizarDocumento, percentualDe, planejarOperacao, simularEfeitosEstoque, tipoNaturezaDa,
+  ESCOPO_PADRAO, consolidarRateio, diaValido, estoqueNoCadastro, normalizarDocumento, percentualDe, planejarOperacao, resumoDeValores, simularEfeitosEstoque, tipoNaturezaDa,
 } from './operacaoFinanceiraPlano.js';
+import { TIPO_PERCENTUAL, TIPO_VALOR } from './valoresAquisicao.js';
+import { MOTIVO_AJUSTES_AUSENTES, ajusteAusenteNaEdicao, mensagemAjusteAusente } from './travaAjustesEdicao.js';
 
 export { planejarOperacao } from './operacaoFinanceiraPlano.js';
 
@@ -74,6 +76,10 @@ export const ENTIDADE = 'OperacaoFinanceira';
 export const TIPO_CRIAR = 'criar_operacao_financeira';
 export const TIPO_CONFIRMAR = 'confirmar_operacao_financeira';
 export const TIPO_CANCELAR = 'cancelar_operacao_financeira';
+/** D-PROD-673: ligar depois o documento do Estoque ao lançamento confirmado só no financeiro. */
+export const TIPO_VINCULAR_ESTOQUE = 'vincular_estoque_operacao_financeira';
+/** D-PROD-674: desfazer o vínculo com o documento do Estoque (o lançamento fica só financeiro). */
+export const TIPO_DESVINCULAR_ESTOQUE = 'desvincular_estoque_operacao_financeira';
 export const TIPO_LIQUIDAR = 'liquidar_titulo';
 export const TIPO_ESTORNAR = 'estornar_liquidacao';
 /** D-PROD-158: comandos de retificação e de exclusão lógica (idempotentes por `operation_id`). */
@@ -116,17 +122,166 @@ const documentoDeEntradaManual = (entrada) =>
   });
 /** Lançamento com mercadoria (mexe no estoque)? */
 const mexeNoEstoque = (plano) => plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0;
+/** D-PROD-671 (J11): a mercadoria deste documento já SAIU do estoque por uma saída manual. */
+const documentoDeSaidaManual = (saida) =>
+  new AppError('OPERACAO_DOCUMENTO_DUPLICADO', 'este documento já está numa saída manual confirmada do estoque; a mercadoria já saiu por ela; ligue a venda a essa saída, lance só o recebimento (sem produtos) ou exclua a saída; nada foi gravado', {
+    details: { field: 'documento_referencia', reason: 'documento_de_saida_manual', saida_id: saida.id, saida_numero: saida.numero },
+  });
+/**
+ * O documento manual do Estoque com o mesmo número, NA DIREÇÃO do lançamento (D-PROD-671, J10): a compra (PAGAR) só
+ * conflita com entrada manual (do mesmo fornecedor ou sem fornecedor, D-PROD-579); a venda (RECEBER), só com saída
+ * manual. `ignorar` = o documento do Estoque ao qual este lançamento está sendo LIGADO (é o mesmo, não conflita).
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string} documento @param {string} direcao @param {string|null} parceiroId @param {string|null} [ignorar]
+ * @returns {Promise<any|null>} o erro a lançar (ou a guardar como bloqueio da prévia), ou nada
+ */
+const conflitoComDocumentoManual = async (tx, cli, empresaId, documento, direcao, parceiroId, ignorar = null) => {
+  if (direcao === 'RECEBER') {
+    const saida = await saidaManualComDocumento(tx, cli, empresaId, documento, ignorar);
+    return saida ? documentoDeSaidaManual(saida) : null;
+  }
+  const entrada = await entradaManualComDocumento(tx, cli, empresaId, documento, ignorar, parceiroId);
+  return entrada ? documentoDeEntradaManual(entrada) : null;
+};
 /**
  * D-PROD-261 (R-DEDUPE): um lançamento COM produtos não confirma com o documento de uma entrada
  * manual CONFIRMADA da fazenda (a compra entraria no estoque duas vezes). Sem produtos, passa.
  * Mesma trava do documento que a entrada manual toma (`documentoDeEstoque.js`).
  * D-PROD-579: só a entrada do mesmo fornecedor (o parceiro do lançamento) ou sem fornecedor conflita.
+ * D-PROD-671: na direção (venda ↔ saída manual) e sem conflitar com o documento do Estoque ligado (`ignorar`).
  */
-const exigirDocumentoForaDeEntradaManual = async (tx, cli, empresaId, documento, plano, parceiroId = null) => {
+const exigirDocumentoForaDeEntradaManual = async (tx, cli, empresaId, documento, plano, parceiroId = null, direcao = 'PAGAR', ignorar = null) => {
   if (!documento || !mexeNoEstoque(plano)) return;
   await travarDocumentoDeEstoque(tx, cli, empresaId, documento);
-  const entrada = await entradaManualComDocumento(tx, cli, empresaId, documento, null, parceiroId);
-  if (entrada) throw documentoDeEntradaManual(entrada);
+  const erro = await conflitoComDocumentoManual(tx, cli, empresaId, documento, direcao, parceiroId, ignorar);
+  if (erro) throw erro;
+};
+
+// ─── D-PROD-671 (Estoque × Financeiro, etapa 05): efeito no estoque, vínculo e permissão de estoque ─────────────
+export const EFEITO_GERA = 'GERA';
+export const EFEITO_VINCULADO = 'VINCULADO';
+export const EFEITO_NENHUM = 'NENHUM';
+/**
+ * Efeito no estoque do lançamento como a API o lê: o gravado; nulo (documento anterior à D-PROD-671 ou rascunho) =
+ * GERA com mercadoria (o lançamento sempre movimentou o estoque) e NENHUM sem. Nenhum dado antigo é reescrito.
+ * @param {any} op @param {boolean} temMercadoria
+ */
+export const efeitoEstoqueDe = (op, temMercadoria) => op.efeito_estoque ?? (temMercadoria ? EFEITO_GERA : EFEITO_NENHUM);
+/** O lançamento VINCULADO não mexeu no estoque: cancelar/excluir não estornam nada dele. */
+const vinculado = (op) => op.efeito_estoque === EFEITO_VINCULADO;
+/**
+ * D-PROD-673: lançado "só no financeiro" — com mercadoria, mas confirmado sem mexer no estoque (NENHUM gravado). Cancelar
+ * e excluir não estornam nada; a permissão do Estoque não é exigida (nada no estoque muda); o documento do Estoque pode
+ * ser ligado depois (`vincular-estoque`), e o lançamento passa a VINCULADO.
+ */
+const soFinanceiro = (op) => op.efeito_estoque === EFEITO_NENHUM;
+/** Nenhum movimento de estoque é deste lançamento (VINCULADO ou só financeiro). */
+const semMovimentoDeEstoque = (op) => vinculado(op) || soFinanceiro(op);
+/** A ação da tela do Estoque que cada direção exige quando o lançamento tem mercadoria (J16). */
+const ACAO_ESTOQUE_DA_DIRECAO = Object.freeze({ PAGAR: 'entrada', RECEBER: 'saida' });
+/**
+ * J16 — confirmar, cancelar, retificar ou excluir lançamento COM mercadoria mexe no estoque (ou no vínculo com ele):
+ * exige também a ação do Estoque (`sup-estoque` → `entrada` na compra, `saida` na venda). Sem ela, 403
+ * `ACAO_NAO_PERMITIDA` antes de qualquer escrita (a transação desfaz tudo). Sem mercadoria, nada muda.
+ * @param {any} contexto @param {any} tx @param {string} direcao @param {boolean} temMercadoria
+ */
+const exigirPermissaoDeEstoque = async (contexto, tx, direcao, temMercadoria) => {
+  if (!temMercadoria) return;
+  await exigirTela(contexto, TELAS.ESTOQUE, ACAO_ESTOQUE_DA_DIRECAO[/** @type {'PAGAR'|'RECEBER'} */ (direcao)] ?? 'entrada', tx);
+};
+const vinculoInvalido = (reason, mensagem, extra = {}) =>
+  new AppError('OPERACAO_VINCULO_ESTOQUE_INVALIDO', `${mensagem}; nada foi gravado`, { details: { field: 'vinculo_estoque_id', reason, ...extra } });
+/**
+ * D-PROD-671 — o documento do Estoque a LIGAR ao lançamento na confirmação ("a mercadoria já entrou/saiu por ele"):
+ * entrada manual na compra, saída manual na venda; da mesma fazenda, CONFIRMADA, sem outro vínculo ativo; na compra,
+ * do mesmo fornecedor (ou sem fornecedor) e não saldo de implantação; e cada produto de mercadoria do lançamento
+ * precisa estar nas linhas vigentes do documento. Sob trava do vínculo + FOR UPDATE do documento.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {any} op @param {string} docId @param {any[]} mercadorias
+ * @returns {Promise<{ tabela: 'EntradaEstoque'|'SaidaEstoque', id: string, numero: string }>}
+ */
+const exigirDocumentoParaVincular = async (tx, cli, empresaId, op, docId, mercadorias) => {
+  if (!mercadorias.length) throw vinculoInvalido('sem_mercadoria', 'o lançamento sem produtos não liga a documento do Estoque');
+  const compra = op.direcao === 'PAGAR';
+  await travarEscopo(tx, `estoque:vinculo:${cli}:${docId}`);
+  const [d] = /** @type {any[]} */ (compra
+    ? await tx.$queryRaw`SELECT id, numero, status, empresa_id, fornecedor_id, motivo, operacao_financeira_id FROM "EntradaEstoque" WHERE cliente_id = ${cli} AND id = ${docId} FOR UPDATE`
+    : await tx.$queryRaw`SELECT id, numero, status, empresa_id, NULL::text AS fornecedor_id, NULL::text AS motivo, operacao_financeira_id FROM "SaidaEstoque" WHERE cliente_id = ${cli} AND id = ${docId} FOR UPDATE`);
+  const rotulo = compra ? 'a entrada' : 'a saída';
+  if (!d || d.empresa_id !== empresaId) throw vinculoInvalido('documento_inexistente', `${rotulo} do Estoque não foi encontrada nesta fazenda`);
+  if (d.status !== 'CONFIRMADA') throw vinculoInvalido('documento_nao_confirmado', `${rotulo} do Estoque não está confirmada`, { status: d.status });
+  if (compra && d.motivo === 'SALDO_IMPLANTACAO') throw vinculoInvalido('saldo_de_implantacao', 'o saldo de implantação não é compra e não liga a lançamento');
+  if (compra && d.fornecedor_id && d.fornecedor_id !== op.parceiro_id) throw vinculoInvalido('outro_parceiro', 'a entrada é de outro fornecedor');
+  if (d.operacao_financeira_id && d.operacao_financeira_id !== op.id) {
+    const outro = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: d.operacao_financeira_id } }, select: { numero: true, status: true } });
+    if (outro && outro.status === 'CONFIRMADO') throw vinculoInvalido('documento_ja_vinculado', `${rotulo} já está ligada ao lançamento nº ${outro.numero}`, { lancamento_numero: outro.numero });
+  }
+  const linhas = /** @type {any[]} */ (compra
+    ? await tx.$queryRaw`SELECT DISTINCT produto_id FROM "EntradaEstoqueItem" WHERE cliente_id = ${cli} AND entrada_id = ${docId} AND revisao_fim IS NULL`
+    : await tx.$queryRaw`SELECT DISTINCT produto_id FROM "SaidaEstoqueItem" WHERE cliente_id = ${cli} AND saida_id = ${docId}`);
+  const doDocumento = new Set(linhas.map((l) => l.produto_id));
+  const fora = mercadorias.filter((i) => !doDocumento.has(i.produto_id));
+  if (fora.length) throw vinculoInvalido('produto_fora_do_documento', `o produto da linha ${fora[0].ordem} não está n${compra ? 'a entrada' : 'a saída'} do Estoque`, { item_ordem: fora[0].ordem });
+  return { tabela: compra ? 'EntradaEstoque' : 'SaidaEstoque', id: d.id, numero: d.numero };
+};
+/**
+ * Desfaz o vínculo do lançamento com o documento do Estoque (cancelamento e exclusão do lançamento VINCULADO: só o
+ * financeiro é desfeito; a entrada/saída manual fica, sem o vínculo). Devolve os documentos desligados (auditoria).
+ * @param {any} tx @param {string} cli @param {string} operacaoId
+ */
+const desvincularDoEstoque = async (tx, cli, operacaoId) => {
+  const entradas = /** @type {any[]} */ (await tx.$queryRaw`UPDATE "EntradaEstoque" SET operacao_financeira_id = NULL, "updatedAt" = (now() AT TIME ZONE 'UTC')
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${operacaoId} RETURNING id, numero`);
+  const saidas = /** @type {any[]} */ (await tx.$queryRaw`UPDATE "SaidaEstoque" SET operacao_financeira_id = NULL, "updatedAt" = (now() AT TIME ZONE 'UTC')
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${operacaoId} RETURNING id, numero`);
+  return [...entradas.map((e) => ({ tipo: 'entrada', id: e.id, numero: e.numero })), ...saidas.map((x) => ({ tipo: 'saida', id: x.id, numero: x.numero }))];
+};
+/**
+ * D-PROD-674: trava o documento do Estoque ligado (escopo do vínculo + FOR UPDATE), na ordem da exclusão da
+ * entrada/saída (documento → produtos). @param {any} tx @param {string} cli @param {{ tipo: string, id: string }} d
+ */
+const travarDocumentoLigado = async (tx, cli, d) => {
+  await travarEscopo(tx, `estoque:vinculo:${cli}:${d.id}`);
+  if (d.tipo === 'entrada') await tx.$queryRaw`SELECT id FROM "EntradaEstoque" WHERE cliente_id = ${cli} AND id = ${d.id} FOR UPDATE`;
+  else await tx.$queryRaw`SELECT id FROM "SaidaEstoque" WHERE cliente_id = ${cli} AND id = ${d.id} FOR UPDATE`;
+};
+/** Grava o vínculo no documento do Estoque. @param {any} tx @param {string} cli @param {{ tabela: string, id: string }} vinculo @param {string} operacaoId */
+const ligarDocumentoDoEstoque = async (tx, cli, vinculo, operacaoId) => {
+  const ligados = vinculo.tabela === 'EntradaEstoque'
+    ? await tx.$executeRaw`UPDATE "EntradaEstoque" SET operacao_financeira_id = ${operacaoId}, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE cliente_id = ${cli} AND id = ${vinculo.id}`
+    : await tx.$executeRaw`UPDATE "SaidaEstoque" SET operacao_financeira_id = ${operacaoId}, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE cliente_id = ${cli} AND id = ${vinculo.id}`;
+  if (ligados !== 1) throw new Error(`vínculo com o Estoque: ${ligados} linhas`);
+};
+/**
+ * D-PROD-674 — AVISO (nunca bloqueio) quando a quantidade de um produto no lançamento ligado (na unidade de estoque)
+ * difere da do documento do Estoque: a nota pode cobrir uma entrega parcial, mas o usuário fica sabendo.
+ * @param {any} tx @param {string} cli @param {{ tabela: string, id: string, numero: string }} vinculo @param {any[]} mercadorias
+ * @returns {Promise<any[]>}
+ */
+const avisosDeQuantidade = async (tx, cli, vinculo, mercadorias) => {
+  const linhas = /** @type {any[]} */ (vinculo.tabela === 'EntradaEstoque'
+    ? await tx.$queryRaw`SELECT produto_id, SUM(quantidade_estoque)::text AS q FROM "EntradaEstoqueItem" WHERE cliente_id = ${cli} AND entrada_id = ${vinculo.id} AND revisao_fim IS NULL GROUP BY produto_id`
+    : await tx.$queryRaw`SELECT produto_id, SUM(quantidade_estoque)::text AS q FROM "SaidaEstoqueItem" WHERE cliente_id = ${cli} AND saida_id = ${vinculo.id} GROUP BY produto_id`);
+  const doDocumento = new Map(linhas.map((l) => [l.produto_id, dec(l.q)]));
+  /** @type {Map<string, any>} */
+  const doLancamento = new Map();
+  for (const m of mercadorias) doLancamento.set(m.produto_id, (doLancamento.get(m.produto_id) ?? ZERO).plus(dec(m.quantidade_estoque ?? m.quantidade)));
+  const avisos = [];
+  for (const [produtoId, q] of doLancamento) {
+    const noDocumento = doDocumento.get(produtoId) ?? ZERO;
+    if (!q.eq(noDocumento)) {
+      avisos.push({
+        codigo: 'quantidade_diferente_do_estoque', produto_id: produtoId, quantidade_lancamento: paraBanco(q, CASAS_QUANTIDADE), quantidade_documento: paraBanco(noDocumento, CASAS_QUANTIDADE),
+        mensagem: `a quantidade do produto no lançamento é diferente da ${vinculo.tabela === 'EntradaEstoque' ? 'entrada' : 'saída'} nº ${vinculo.numero} do Estoque`,
+      });
+    }
+  }
+  return avisos;
+};
+/** O documento do Estoque ligado ao lançamento (detalhe; sem valores do Estoque). @param {any} db @param {string} cli @param {string} operacaoId */
+const vinculoDoEstoque = async (db, cli, operacaoId) => {
+  const e = await db.entradaEstoque.findFirst({ where: { cliente_id: cli, operacao_financeira_id: operacaoId }, select: { id: true, numero: true } });
+  if (e) return { tipo: 'entrada', id: e.id, numero: e.numero };
+  const x = await db.saidaEstoque.findFirst({ where: { cliente_id: cli, operacao_financeira_id: operacaoId }, select: { id: true, numero: true } });
+  return x ? { tipo: 'saida', id: x.id, numero: x.numero } : null;
 };
 const jaEstornada = (liquidacaoId) => new AppError('LIQUIDACAO_JA_ESTORNADA', 'esta liquidação já foi estornada; nada foi gravado', { details: { liquidacao_id: liquidacaoId } });
 /**
@@ -269,8 +424,14 @@ export const carregarReferencias = async (tx, clienteId, empresaId, doc) => {
     })
     : [];
   const locais = locIds.length ? await tx.localEstoque.findMany({ where: { cliente_id: clienteId, id: { in: locIds } }, select: { id: true, nome: true, ativo: true } }) : [];
+  // D-PROD-672: fornecedor (transportadora, seguradora...) de cada despesa cobrada à parte.
+  const fornIds = unicos((doc.despesas ?? []).map((d) => d.fornecedor_id));
+  const fornecedoresDespesa = fornIds.length
+    ? await tx.fornecedor.findMany({ where: { cliente_id: clienteId, id: { in: fornIds } }, select: { id: true, empresa_id: true, nome: true, ativo: true } })
+    : [];
   return {
     parceiro,
+    fornecedoresDespesa: new Map(fornecedoresDespesa.map((f) => [f.id, f])),
     naturezas: new Map(naturezas.map((n) => [n.id, n])),
     sinteticas: new Set(filhas.map((f) => f.pai_id)),
     centrosCusto: new Map(ccs.map((c) => [c.id, c])),
@@ -317,6 +478,8 @@ const MENSAGENS = Object.freeze({
   centro_custo_inativo: 'centro de custo inativo',
   centro_resultado_nao_encontrado: 'centro de resultado não encontrado nesta empresa',
   centro_resultado_inativo: 'centro de resultado inativo',
+  fornecedor_despesa_nao_encontrado: 'fornecedor da despesa não encontrado nesta empresa',
+  fornecedor_despesa_inativo: 'fornecedor da despesa inativo',
 });
 
 /**
@@ -374,6 +537,13 @@ export const problemasDeReferencia = (doc, refs, perfil) => {
       else if (!c.ativo) add('centro_resultado_id', 'centro_resultado_inativo', extra);
     }
   };
+  // D-PROD-672: o fornecedor da despesa (quando informado) é desta empresa e está ativo.
+  (doc.despesas ?? []).forEach((d, indice) => {
+    if (!d.fornecedor_id) return;
+    const f = refs.fornecedoresDespesa?.get(d.fornecedor_id);
+    if (!f || f.empresa_id !== doc.empresa_id) add('fornecedor_id', 'fornecedor_despesa_nao_encontrado', { colecao: 'despesas', indice });
+    else if (!f.ativo) add('fornecedor_id', 'fornecedor_despesa_inativo', { colecao: 'despesas', indice });
+  });
   doc.rateios.forEach((r, indice) => conferirLinha(r, { colecao: 'rateios', indice }));
   doc.itens.forEach((it, indice) => {
     (it.rateios ?? []).forEach((r, subindice) => conferirLinha(r, { colecao: 'itens', indice, subcolecao: 'rateios', subindice }));
@@ -410,7 +580,13 @@ const linhaDoBanco = (op, r) => ({
  * `rateio_escopo` NULL (documento anterior à P3-02) é GERAL; as linhas por item
  * vão para o SEU item pelo `item_id` (D-PROD-156).
  */
-const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = []) => ({
+/**
+ * D-PROD-672: ajuste da linha gravado → o do documento normalizado (`null` = nenhum).
+ * @param {string|null} tipo @param {any} informado
+ */
+const ajusteDoBanco = (tipo, informado) => (tipo && informado !== null && informado !== undefined ? { tipo, informado: dec(informado) } : null);
+
+const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = [], despesas = []) => ({
   empresa_id: op.empresa_id,
   direcao: op.direcao,
   conteudo: op.conteudo,
@@ -422,13 +598,23 @@ const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = []) => ({
   documento_referencia: op.documento_referencia,
   metodo_preferido: op.metodo_preferido,
   valor_bruto: op.conteudo === 'SEM_PRODUTOS' ? dec(op.valor_bruto) : null,
-  valor_desconto: dec(op.valor_desconto),
-  valor_acrescimo: dec(op.valor_acrescimo),
+  // D-PROD-672: o GERAL informado. Tipo NULL = documento anterior: o geral é o valor do cabeçalho; em PERCENTUAL o valor
+  // informado é zero e vale o percentual; em VALOR, o geral gravado (o cabeçalho passou a ser a soma das linhas).
+  valor_desconto: op.desconto_tipo === TIPO_PERCENTUAL ? ZERO : dec(op.valor_desconto_geral ?? op.valor_desconto),
+  valor_acrescimo: op.acrescimo_tipo === TIPO_PERCENTUAL ? ZERO : dec(op.valor_acrescimo_geral ?? op.valor_acrescimo),
+  desconto_percentual: op.desconto_tipo === TIPO_PERCENTUAL ? dec(op.desconto_percentual) : null,
+  acrescimo_percentual: op.acrescimo_tipo === TIPO_PERCENTUAL ? dec(op.acrescimo_percentual) : null,
+  despesas: [...despesas].sort((a, b) => a.ordem - b.ordem).map((d) => ({
+    ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: dec(d.valor), criterio: d.criterio, cobranca: d.cobranca,
+    fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
+  })),
   rateio_modo: op.rateio_modo,
   rateio_escopo: op.rateio_escopo ?? ESCOPO_PADRAO,
   itens: [...itens].sort((a, b) => a.ordem - b.ordem).map((i) => ({
     ordem: i.ordem, tipo_item: i.tipo_item, unidade: i.unidade, quantidade: dec(i.quantidade), valor_unitario: dec(i.valor_unitario),
     produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, descricao: i.descricao,
+    desconto: ajusteDoBanco(i.desconto_tipo, i.desconto_informado), acrescimo: ajusteDoBanco(i.acrescimo_tipo, i.acrescimo_informado),
+    lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null, // D-PROD-673
     rateios: itemRateios.filter((r) => r.item_id === i.id).sort((a, b) => a.ordem - b.ordem).map((r) => linhaDoBanco(op, r)),
   })),
   rateios: [...rateios].sort((a, b) => a.ordem - b.ordem).map((r) => linhaDoBanco(op, r)),
@@ -462,6 +648,22 @@ const colunasDoLiquido = (i) => ({
   valor_desconto_rateado: paraBanco(i.valor_desconto_rateado, 4),
   valor_acrescimo_rateado: paraBanco(i.valor_acrescimo_rateado, 4),
   valor_liquido: paraBanco(i.valor_liquido, 4),
+  // D-PROD-672: ajustes da linha e despesas rateadas (valores calculados pelo plano).
+  valor_desconto_item: paraBanco(i.valor_desconto_item ?? ZERO, 4),
+  valor_acrescimo_item: paraBanco(i.valor_acrescimo_item ?? ZERO, 4),
+  valor_despesas_documento: paraBanco(i.valor_despesas_documento ?? ZERO, 4),
+  valor_despesas_externas: paraBanco(i.valor_despesas_externas ?? ZERO, 4),
+});
+/** D-PROD-672: as colunas calculadas da linha que a confirmação confere e regrava se mudaram. */
+const CAMPOS_DO_LIQUIDO = Object.freeze([
+  'valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas',
+]);
+/** D-PROD-672: o ajuste INFORMADO da linha (tipo e valor/percentual) para gravar. */
+const colunasDoAjuste = (i) => ({
+  desconto_tipo: i.desconto?.tipo ?? null,
+  desconto_informado: i.desconto ? paraBanco(i.desconto.informado, CASAS_PERCENTUAL) : null,
+  acrescimo_tipo: i.acrescimo?.tipo ?? null,
+  acrescimo_informado: i.acrescimo ? paraBanco(i.acrescimo.informado, CASAS_PERCENTUAL) : null,
 });
 
 /** Linha de rateio (geral ou por item) para gravar, com o retrato dos nomes. */
@@ -521,6 +723,10 @@ const gravarFilhos = async (tx, clienteId, op, plano, refs, { mantidos = new Map
         valor_unitario: paraBanco(i.valor_unitario, CASAS_PRECO),
         valor_total: paraBanco(i.valor_total, 4),
         ...colunasDoLiquido(i),
+        ...colunasDoAjuste(i),
+        // D-PROD-673: lote e validade da linha (compra).
+        lote_fabricante: i.lote_fabricante ?? null,
+        data_validade: i.data_validade ? comoData(i.data_validade) : null,
       })),
     });
     for (const c of criados) itemPorOrdem.set(c.ordem, c.id);
@@ -530,6 +736,15 @@ const gravarFilhos = async (tx, clienteId, op, plano, refs, { mantidos = new Map
   const linhasDosItens = plano.itens.flatMap((i) =>
     i.rateios.map((r) => ({ ...linhaDeRateioParaGravar(base, op, r, refs), item_id: /** @type {string} */ (itemPorOrdem.get(i.ordem)) })));
   if (linhasDosItens.length) await tx.operacaoFinanceiraItemRateio.createMany({ data: linhasDosItens });
+  // D-PROD-672: as despesas de aquisição vigentes, na ordem.
+  if (plano.despesas?.length) {
+    await tx.operacaoFinanceiraDespesa.createMany({
+      data: plano.despesas.map((d) => ({
+        ...base, operacao_id: op.id, ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: paraBanco(d.valor, 4), criterio: d.criterio,
+        cobranca: d.cobranca, fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
+      })),
+    });
+  }
   await tx.tituloFinanceiro.createMany({
     data: plano.parcelas.map((p) => ({
       ...base,
@@ -589,8 +804,13 @@ const apagarFilhosDoRascunho = async (tx, clienteId, empresaId, operacaoId) => {
   await tx.tituloFinanceiro.deleteMany({ where: w });
   await tx.operacaoFinanceiraRateio.deleteMany({ where: w });
   await tx.operacaoFinanceiraItemRateio.deleteMany({ where: { ...w, empresa_id: empresaId } });
+  await tx.operacaoFinanceiraDespesa.deleteMany({ where: { ...w, empresa_id: empresaId } });
   await tx.operacaoFinanceiraItem.deleteMany({ where: w });
 };
+
+/** D-PROD-672: despesas do documento, pelo índice (cliente_id, empresa_id, operacao_id). */
+const lerDespesas = (tx, clienteId, empresaId, operacaoId) =>
+  tx.operacaoFinanceiraDespesa.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, operacao_id: operacaoId }, orderBy: { ordem: 'asc' } });
 
 /** Linhas por item do documento (D-PROD-156), pelo índice (cliente_id, empresa_id, operacao_id). */
 const lerItemRateios = (tx, clienteId, empresaId, operacaoId) =>
@@ -611,6 +831,15 @@ const camposDoCabecalho = (doc, plano, refs) => ({
   valor_desconto: paraBanco(plano.valor_desconto, 4),
   valor_acrescimo: paraBanco(plano.valor_acrescimo, 4),
   valor_total: paraBanco(plano.valor_total, 4),
+  // D-PROD-672: o geral informado (tipo, percentual) e apurado, e as despesas de aquisição; sempre explícitos em POST/PUT.
+  desconto_tipo: plano.desconto_tipo,
+  desconto_percentual: plano.desconto_percentual ? paraBanco(plano.desconto_percentual, CASAS_PERCENTUAL) : null,
+  acrescimo_tipo: plano.acrescimo_tipo,
+  acrescimo_percentual: plano.acrescimo_percentual ? paraBanco(plano.acrescimo_percentual, CASAS_PERCENTUAL) : null,
+  valor_desconto_geral: paraBanco(plano.valor_desconto_geral, 4),
+  valor_acrescimo_geral: paraBanco(plano.valor_acrescimo_geral, 4),
+  valor_despesas_documento: paraBanco(plano.valor_despesas_documento, 4),
+  valor_despesas_externas: paraBanco(plano.valor_despesas_externas, 4),
   rateio_modo: doc.rateio_modo,
   // D-PROD-156: sempre explícito em POST/PUT (NULL só nos documentos anteriores).
   rateio_escopo: doc.rateio_escopo,
@@ -631,6 +860,13 @@ const auditoriaDoc = (op, extra = {}) => ({
   valor_desconto: texto(op.valor_desconto, op.moeda_casas),
   valor_acrescimo: texto(op.valor_acrescimo, op.moeda_casas),
   valor_total: texto(op.valor_total, op.moeda_casas),
+  // D-PROD-672: geral apurado e despesas de aquisição (no documento e fora dele).
+  desconto_tipo: op.desconto_tipo ?? null,
+  acrescimo_tipo: op.acrescimo_tipo ?? null,
+  valor_desconto_geral: texto(op.valor_desconto_geral, op.moeda_casas),
+  valor_acrescimo_geral: texto(op.valor_acrescimo_geral, op.moeda_casas),
+  valor_despesas_documento: texto(op.valor_despesas_documento ?? 0, op.moeda_casas),
+  valor_despesas_externas: texto(op.valor_despesas_externas ?? 0, op.moeda_casas),
   versao: op.versao,
   ...extra,
 });
@@ -640,6 +876,7 @@ const contagens = (plano) => ({
   rateios_n: plano.rateios.length,
   rateios_itens_n: plano.itens.reduce((t, i) => t + i.rateios.length, 0),
   parcelas_n: plano.parcelas.length,
+  despesas_n: plano.despesas?.length ?? 0,
   itens_estoque_n: plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length,
 });
 
@@ -657,6 +894,7 @@ const INCLUDE_DETALHE = Object.freeze({
     },
   },
   rateios: { orderBy: { ordem: 'asc' } },
+  despesas: { orderBy: { ordem: 'asc' }, include: { fornecedor: { select: { nome: true } } } }, // D-PROD-672
   titulos: {
     orderBy: { numero_parcela: 'asc' },
     include: {
@@ -731,14 +969,55 @@ const consolidadoDoDetalhe = (op, c) => {
  * Custo por kg e resíduo da linha no DETALHE (só compra de mercadoria): o custo é o de aquisição (líquido gravado ÷ kg; D-PROD-256: o `custo_unitario` do lote é o valor vigente no poço, não o de aquisição). Resíduo = líquido − kg × custo (8 casas, exato).
  */
 const custoDoItem = (op, i) => {
-  if (op.direcao !== 'PAGAR' || i.tipo_item !== 'MERCADORIA' || i.quantidade_estoque == null) return { custo_kg: null, residuo_custo: null };
+  if (op.direcao !== 'PAGAR' || i.tipo_item !== 'MERCADORIA' || i.quantidade_estoque == null) return { custo_total: null, custo_kg: null, residuo_custo: null };
   const kg = dec(i.quantidade_estoque);
-  const liquido = dec(i.valor_liquido);
+  // D-PROD-672: o custo da compra é o líquido + as despesas cobradas fora do documento.
+  const liquido = dec(i.valor_liquido).plus(dec(i.valor_despesas_externas ?? 0));
   // D-PROD-256: o custo da camada passa a ser o valor vigente no poço (reavaliado a cada saída); o de aquisição é o líquido ÷ kg gravado no item.
   // D-PROD-645: 8 casas, como na compra confirmada (o documento antigo, de 4, mostra o mesmo custo com zeros no fim
   // só quando a conta fecha; o custo GRAVADO no lote é o que o motor recebeu na confirmação).
   const custo = arredondar(liquido.dividedBy(kg), CASAS_CUSTO_UNITARIO);
-  return { custo_kg: texto(custo, CASAS_CUSTO_UNITARIO), residuo_custo: texto(liquido.minus(kg.times(custo)), CASAS_RESIDUO) };
+  return { custo_total: texto(liquido, op.moeda_casas), custo_kg: texto(custo, CASAS_CUSTO_UNITARIO), residuo_custo: texto(liquido.minus(kg.times(custo)), CASAS_RESIDUO) };
+};
+
+/**
+ * D-PROD-672: ajuste da linha na resposta, no MESMO formato do corpo (`null` = nenhum), para a tela devolver igual.
+ * @param {string|null} tipo @param {any} informado @param {number} c
+ */
+const ajustePublico = (tipo, informado, c) => {
+  if (!tipo || informado === null || informado === undefined) return null;
+  return tipo === TIPO_PERCENTUAL ? { tipo, percentual: texto(informado, CASAS_PERCENTUAL) } : { tipo, valor: texto(informado, c) };
+};
+
+/** D-PROD-672: valores do resumo (Decimal) em texto na escala da moeda. @param {any} r @param {number} c */
+const resumoPublico = (r, c) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null ? null : texto(v, c)]));
+
+/** D-PROD-672: despesa de aquisição na resposta (o fornecedor pelo nome quando a leitura o traz). @param {any} d @param {number} c */
+const despesaPublica = (d, c, nomeFornecedor = null) => ({
+  ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: texto(d.valor, c), criterio: d.criterio, cobranca: d.cobranca,
+  fornecedor_id: d.fornecedor_id ?? null, fornecedor_nome: nomeFornecedor, documento_numero: d.documento_numero ?? null,
+});
+
+/** D-PROD-672: os campos novos do cabeçalho no detalhe (documento anterior: geral em VALOR = o valor do cabeçalho). @param {any} op */
+const valoresDoCabecalho = (op) => {
+  const c = op.moeda_casas;
+  const descontoGeral = op.valor_desconto_geral ?? op.valor_desconto;
+  const acrescimoGeral = op.valor_acrescimo_geral ?? op.valor_acrescimo;
+  return {
+    desconto_tipo: op.desconto_tipo ?? TIPO_VALOR,
+    desconto_percentual: texto(op.desconto_percentual, CASAS_PERCENTUAL),
+    valor_desconto_geral: texto(descontoGeral, c),
+    acrescimo_tipo: op.acrescimo_tipo ?? TIPO_VALOR,
+    acrescimo_percentual: texto(op.acrescimo_percentual, CASAS_PERCENTUAL),
+    valor_acrescimo_geral: texto(acrescimoGeral, c),
+    valor_despesas_documento: texto(op.valor_despesas_documento ?? 0, c),
+    valor_despesas_externas: texto(op.valor_despesas_externas ?? 0, c),
+    despesas: (op.despesas ?? []).map((d) => despesaPublica(d, c, d.fornecedor?.nome ?? null)),
+    resumo_valores: resumoPublico(resumoDeValores({
+      direcao: op.direcao, valor_bruto: op.valor_bruto, valor_total: op.valor_total, desconto_geral: descontoGeral, acrescimo_geral: acrescimoGeral,
+      despesas_documento: op.valor_despesas_documento ?? 0, despesas_externas: op.valor_despesas_externas ?? 0, itens: op.itens ?? [],
+    }), c),
+  };
 };
 
 /**
@@ -771,6 +1050,7 @@ export const comoDetalhe = (op, historico = [], revisao = {}) => {
     valor_desconto: texto(op.valor_desconto, c),
     valor_acrescimo: texto(op.valor_acrescimo, c),
     valor_total: texto(op.valor_total, c),
+    ...valoresDoCabecalho(op),
     rateio_modo: op.rateio_modo,
     rateio_escopo: op.rateio_escopo ?? ESCOPO_PADRAO,
     metodo_preferido: op.metodo_preferido ?? null,
@@ -810,6 +1090,16 @@ export const comoDetalhe = (op, historico = [], revisao = {}) => {
       valor_desconto_rateado: texto(i.valor_desconto_rateado, c),
       valor_acrescimo_rateado: texto(i.valor_acrescimo_rateado, c),
       valor_liquido: texto(i.valor_liquido, c),
+      // D-PROD-672: ajustes da linha (informado e apurado) e despesas rateadas na linha.
+      desconto: ajustePublico(i.desconto_tipo, i.desconto_informado, c),
+      acrescimo: ajustePublico(i.acrescimo_tipo, i.acrescimo_informado, c),
+      valor_desconto_item: texto(i.valor_desconto_item ?? 0, c),
+      valor_acrescimo_item: texto(i.valor_acrescimo_item ?? 0, c),
+      valor_despesas_documento: texto(i.valor_despesas_documento ?? 0, c),
+      valor_despesas_externas: texto(i.valor_despesas_externas ?? 0, c),
+      // D-PROD-673: lote e validade informados na linha (compra); nulos sem lote.
+      lote_fabricante: i.lote_fabricante ?? null,
+      data_validade: i.data_validade ? diaDe(i.data_validade) : null,
       ...custoDoItem(op, i),
       movimentacao_estoque_id: i.movimentacao_estoque_id ?? null,
       estoque_lote_nota_id: i.estoque_lote_nota_id ?? null,
@@ -946,7 +1236,44 @@ const carregarDetalhe = async (db, clienteId, id) => {
     select: { acao: true, createdAt: true, usuario: { select: { login: true, excluido_em: true } } },
   });
   const revisao = await lerRevisoes(db, clienteId, op);
-  return comoDetalhe(op, eventos.map((e) => ({ acao: e.acao, em: e.createdAt.toISOString(), usuario_login: e.usuario ? (e.usuario.excluido_em ? 'Usuário removido' : e.usuario.login) : null })), revisao);
+  const detalhe = comoDetalhe(op, eventos.map((e) => ({ acao: e.acao, em: e.createdAt.toISOString(), usuario_login: e.usuario ? (e.usuario.excluido_em ? 'Usuário removido' : e.usuario.login) : null })), revisao);
+  // D-PROD-671: o efeito no estoque (rascunho sem efeito gravado = ainda não decidido) e o documento do Estoque ligado.
+  const temMercadoria = (op.itens ?? []).some((/** @type {any} */ i) => i.tipo_item === 'MERCADORIA');
+  const vinculo = vinculado(op) ? await vinculoDoEstoque(db, clienteId, id) : null;
+  return {
+    ...detalhe,
+    efeito_estoque: op.status === 'RASCUNHO' && !op.efeito_estoque ? null : efeitoEstoqueDe(op, temMercadoria),
+    vinculo_estoque: vinculo,
+    resultado_venda: await resultadoDaVenda(db, clienteId, op, vinculo), // D-PROD-675 (J25)
+  };
+};
+
+/**
+ * D-PROD-675 (J25) — só leitura, na venda CONFIRMADA com mercadoria: o custo do que saiu do estoque (CMV) e o resultado
+ * (receita líquida das mercadorias − custo). O custo vem das saídas do próprio lançamento (GERA: o valor dos movimentos
+ * não estornados) ou da saída manual ligada (VINCULADO: o valor das linhas dela para os produtos do lançamento). Sem
+ * estoque (só financeiro) ou em outro estado: null. Nenhuma coluna nova; derivado do que já está gravado.
+ * @param {any} db @param {string} cli @param {any} op @param {{ tipo: string, id: string }|null} vinculo
+ */
+const resultadoDaVenda = async (db, cli, op, vinculo) => {
+  if (op.direcao !== 'RECEBER' || op.status !== 'CONFIRMADO') return null;
+  const mercadorias = (op.itens ?? []).filter((/** @type {any} */ i) => i.tipo_item === 'MERCADORIA');
+  if (!mercadorias.length || soFinanceiro(op)) return null;
+  const receita = mercadorias.reduce((/** @type {any} */ t, /** @type {any} */ i) => t.plus(dec(i.valor_liquido ?? 0)), ZERO);
+  let custo = ZERO;
+  if (vinculo) {
+    const produtos = [...new Set(mercadorias.map((/** @type {any} */ i) => i.produto_id))];
+    const linhas = await db.saidaEstoqueItem.findMany({ where: { cliente_id: cli, saida_id: vinculo.id, produto_id: { in: produtos } }, select: { valor_total: true } });
+    custo = linhas.reduce((/** @type {any} */ t, /** @type {any} */ l) => t.plus(dec(l.valor_total ?? 0)), ZERO);
+  } else {
+    const ids = mercadorias.filter((/** @type {any} */ i) => i.movimentacao_estoque_id && !i.movimentacao_estorno_id).map((/** @type {any} */ i) => i.movimentacao_estoque_id);
+    if (ids.length) {
+      const movs = await db.movimentacaoEstoque.findMany({ where: { cliente_id: cli, id: { in: ids } }, select: { valor_total: true } });
+      custo = movs.reduce((/** @type {any} */ t, /** @type {any} */ m) => t.plus(dec(m.valor_total ?? 0)), ZERO);
+    }
+  }
+  const c = op.moeda_casas;
+  return { receita_mercadorias: texto(receita, c), custo_mercadorias: texto(custo, c), resultado: texto(receita.minus(custo), c) };
 };
 
 /**
@@ -1066,6 +1393,38 @@ export const listar = async (contexto, query = {}) => {
   });
 };
 
+// ─── D-PROD-670: trava dos ajustes na edição ────────────────────────────────
+/**
+ * D-PROD-670 — PUT e retificação são substituição completa: o corpo que não traz um campo da etapa 03 (D-PROD-672)
+ * que o documento GRAVADO tem com valor (percentual do documento, despesas, desconto/acréscimo da linha) é recusado
+ * (422 `OPERACAO_VALORES_INVALIDOS`, reason `ajustes_ausentes_na_edicao`, `field` e, na linha, `colecao`/`indice`),
+ * antes de qualquer escrita. A chave explícita (null ou [] para tirar) passa; documento sem esses campos: nada muda.
+ * Linhas por ordem (a gravada de `ordem` k ↔ `itens[k-1]` do corpo), como a retificação casa as mercadorias.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {any} op  cabeçalho gravado (sob trava)
+ * @param {Record<string, any>} documento  o corpo cru (sem `versao`/`operation_id`)
+ */
+const exigirAjustesNaEdicao = async (tx, cli, empresaId, op, documento) => {
+  const campos = [];
+  if (op.desconto_tipo === TIPO_PERCENTUAL && op.desconto_percentual !== null && op.desconto_percentual !== undefined) campos.push('desconto_percentual');
+  if (op.acrescimo_tipo === TIPO_PERCENTUAL && op.acrescimo_percentual !== null && op.acrescimo_percentual !== undefined) campos.push('acrescimo_percentual');
+  const despesas = await tx.operacaoFinanceiraDespesa.count({ where: { cliente_id: cli, empresa_id: empresaId, operacao_id: op.id } });
+  if (despesas > 0) campos.push('despesas');
+  const itens = await tx.operacaoFinanceiraItem.findMany({
+    where: { cliente_id: cli, operacao_id: op.id }, orderBy: { ordem: 'asc' },
+    select: { desconto_tipo: true, desconto_informado: true, acrescimo_tipo: true, acrescimo_informado: true },
+  });
+  const comValor = (tipo, informado) => Boolean(tipo) && informado !== null && informado !== undefined;
+  const linhas = itens.map((i) => [
+    ...(comValor(i.desconto_tipo, i.desconto_informado) ? ['desconto'] : []),
+    ...(comValor(i.acrescimo_tipo, i.acrescimo_informado) ? ['acrescimo'] : []),
+  ]);
+  const falta = ajusteAusenteNaEdicao({ documento: campos, linhas }, documento);
+  if (!falta) return;
+  throw new AppError('OPERACAO_VALORES_INVALIDOS', `${mensagemAjusteAusente(falta)}; nada foi gravado`, {
+    details: { field: falta.field, reason: MOTIVO_AJUSTES_AUSENTES, ...(falta.indice === undefined ? {} : { colecao: 'itens', indice: falta.indice }) },
+  });
+};
+
 // ─── rascunho: criar / substituir / descartar ───────────────────────────────
 /**
  * D-PROD-158 (duplicar): o lançamento de origem da cópia tem de ser do MESMO
@@ -1168,6 +1527,7 @@ export const substituirRascunho = async (contexto, id, corpo) => {
     const atual = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
     if (atual.status !== 'RASCUNHO') throw statusInvalido(atual.status, 'RASCUNHO');
     if (atual.versao !== versao) throw versaoConflito(atual.versao, versao);
+    await exigirAjustesNaEdicao(tx, cli, empresaId, atual, documento); // D-PROD-670
     const perfil = await lerPerfil(tx, cli, empresaId);
     const casas = atual.moeda_casas;
     const doc = normalizarDocumento({ ...documento, empresa_id: empresaId }, casas);
@@ -1272,12 +1632,31 @@ const comoPlanoPublico = (plano, simulacao, refs) => {
     valor_desconto: texto(plano.valor_desconto, c),
     valor_acrescimo: texto(plano.valor_acrescimo, c),
     valor_total: texto(plano.valor_total, c),
+    // D-PROD-672: geral informado e apurado, despesas (com a parte de cada linha) e o resumo dos valores.
+    desconto_tipo: plano.desconto_tipo,
+    desconto_percentual: texto(plano.desconto_percentual, CASAS_PERCENTUAL),
+    valor_desconto_geral: texto(plano.valor_desconto_geral, c),
+    acrescimo_tipo: plano.acrescimo_tipo,
+    acrescimo_percentual: texto(plano.acrescimo_percentual, CASAS_PERCENTUAL),
+    valor_acrescimo_geral: texto(plano.valor_acrescimo_geral, c),
+    valor_despesas_documento: texto(plano.valor_despesas_documento, c),
+    valor_despesas_externas: texto(plano.valor_despesas_externas, c),
+    despesas: (plano.despesas ?? []).map((d) => ({
+      ...despesaPublica(d, c, d.fornecedor_id ? refs.fornecedoresDespesa?.get(d.fornecedor_id)?.nome ?? null : null),
+      partes: plano.itens.map((i, k) => ({ item_ordem: i.ordem, valor: texto(d.partes?.[k] ?? 0, c) })).filter((x) => dec(x.valor).gt(0)),
+    })),
+    resumo_valores: resumoPublico(plano.resumo_valores, c),
     rateio_escopo: plano.rateio_escopo,
     itens: plano.itens.map((i) => ({
       ordem: i.ordem, tipo_item: i.tipo_item, produto_id: i.produto_id ?? null, local_estoque_id: i.local_estoque_id ?? null, unidade: i.unidade,
       quantidade: texto(i.quantidade, CASAS_QUANTIDADE), valor_unitario: texto(i.valor_unitario, CASAS_PRECO), valor_total: texto(i.valor_total, c),
       fator_kg: texto(i.fator_kg, CASAS_QUANTIDADE), quantidade_estoque: texto(i.quantidade_estoque, CASAS_QUANTIDADE),
       valor_desconto_rateado: texto(i.valor_desconto_rateado, c), valor_acrescimo_rateado: texto(i.valor_acrescimo_rateado, c), valor_liquido: texto(i.valor_liquido, c),
+      desconto: i.desconto ? ajustePublico(i.desconto.tipo, i.desconto.informado, c) : null,
+      acrescimo: i.acrescimo ? ajustePublico(i.acrescimo.tipo, i.acrescimo.informado, c) : null,
+      valor_desconto_item: texto(i.valor_desconto_item ?? 0, c), valor_acrescimo_item: texto(i.valor_acrescimo_item ?? 0, c),
+      valor_despesas_documento: texto(i.valor_despesas_documento ?? 0, c), valor_despesas_externas: texto(i.valor_despesas_externas ?? 0, c),
+      custo_total: texto(i.custo_total, c),
       custo_kg: texto(i.custo_kg, CASAS_CUSTO_UNITARIO), residuo_custo: texto(i.residuo_custo, CASAS_RESIDUO),
       rateios: i.rateios.map((r) => linhaDoItem(r, i.valor_liquido)),
     })),
@@ -1324,18 +1703,22 @@ export const previa = async (contexto, id, corpo) => {
     const empresaId = await exigirEmpresaDoTenant(tx, cli, corpo.empresa_id);
     const op = await travarCabecalho(tx, cli, empresaId, id, 'SHARE');
     if (op.status !== 'RASCUNHO') throw statusInvalido(op.status, 'RASCUNHO');
+    // D-PROD-677: a prévia do "só financeiro" segue a confirmação — e, como lá, não combina com o vínculo.
+    const soNoFinanceiro = corpo.efeito_estoque === EFEITO_NENHUM;
+    if (soNoFinanceiro && corpo.vinculo_estoque_id) throw vinculoInvalido('so_financeiro_com_vinculo', 'escolha entre ligar a um documento do Estoque e lançar só no financeiro');
     const w = { cliente_id: cli, operacao_id: id };
-    const [itens, rateios, titulos, itemRateios] = [
+    const [itens, rateios, titulos, itemRateios, despesas] = [
       await tx.operacaoFinanceiraItem.findMany({ where: w }),
       await tx.operacaoFinanceiraRateio.findMany({ where: w }),
       await tx.tituloFinanceiro.findMany({ where: w }),
       await lerItemRateios(tx, cli, empresaId, id),
+      await lerDespesas(tx, cli, empresaId, id),
     ];
     /** @type {any[]} */
     const bloqueios = [];
     const perfil = await tx.perfilFinanceiroEmpresa.findUnique({ where: { cliente_id_empresa_id: { cliente_id: cli, empresa_id: empresaId } } });
     if (!perfil) bloqueios.push(comoBloqueio(perfilAusente(empresaId)));
-    const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios);
+    const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios, despesas);
     const refs = await carregarReferencias(tx, cli, empresaId, doc);
     bloqueios.push(...problemasDeReferencia(doc, refs, perfil ?? { pais: null, moeda: op.moeda }));
     let plano = null;
@@ -1347,7 +1730,10 @@ export const previa = async (contexto, id, corpo) => {
       bloqueios.push(comoBloqueio(erro));
     }
     if (!plano) return { plano: null, bloqueios };
-    if (plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0) {
+    // D-PROD-671: com o documento do Estoque a ligar, a confirmação não mexe no estoque (sem data futura nem saldo).
+    const comVinculo = Boolean(corpo.vinculo_estoque_id);
+    const semEstoque = comVinculo || soNoFinanceiro;
+    if (!semEstoque && plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0) {
       try {
         const tempo = await hojeDaEmpresa(tx, cli, empresaId);
         if (doc.data_operacional > tempo.hoje) bloqueios.push(comoBloqueio(dataFutura(tempo, doc.data_operacional, 'data_operacional')));
@@ -1362,12 +1748,18 @@ export const previa = async (contexto, id, corpo) => {
         select: { id: true, numero: true },
       });
       if (dup) bloqueios.push(comoBloqueio(documentoDuplicado({ operacao_id: dup.id, numero: dup.numero })));
-      const entrada = mexeNoEstoque(plano) ? await entradaManualComDocumento(tx, cli, empresaId, doc.documento_referencia, null, doc.parceiro_id) : null;
-      if (entrada) bloqueios.push(comoBloqueio(documentoDeEntradaManual(entrada)));
+      // D-PROD-671: na direção do lançamento, sem conflitar com o documento do Estoque que a confirmação vai ligar.
+      // D-PROD-677: o só financeiro não cria documento no Estoque (a confirmação confere com o plano sem efeitos).
+      const conflito = !soNoFinanceiro && mexeNoEstoque(plano)
+        ? await conflitoComDocumentoManual(tx, cli, empresaId, doc.documento_referencia, doc.direcao, doc.parceiro_id, corpo.vinculo_estoque_id ?? null)
+        : null;
+      if (conflito) bloqueios.push(comoBloqueio(conflito));
     }
-    const simulacao = simularEfeitosEstoque(plano, await estadoDeEstoque(tx, cli, empresaId, plano, refs));
+    // D-PROD-671: com vínculo a prévia é a da confirmação ligada — os mesmos valores, sem efeito de estoque e sem simular.
+    const planoDaPrevia = semEstoque ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano;
+    const simulacao = simularEfeitosEstoque(planoDaPrevia, await estadoDeEstoque(tx, cli, empresaId, planoDaPrevia, refs));
     bloqueios.push(...simulacao.bloqueios);
-    return { plano: comoPlanoPublico(plano, simulacao, refs), bloqueios };
+    return { plano: comoPlanoPublico(planoDaPrevia, simulacao, refs), bloqueios };
   });
 };
 
@@ -1446,6 +1838,38 @@ const lotesDaConfirmacao = (bruto) => {
   return mapa;
 };
 
+/**
+ * D-PROD-673 — o lote da LINHA (compra) completa o `lotes_por_item` da confirmação: o que o corpo traz para o item vale;
+ * sem ele, o lote e a validade gravados na linha. Sem lote em nenhum dos dois, o motor decide como antes.
+ * @param {ReturnType<typeof lotesDaConfirmacao>} lotesPorItem @param {any[]} itens linhas do banco ou do plano
+ */
+const comLotesDaLinha = (lotesPorItem, itens) => {
+  const mapa = new Map(lotesPorItem);
+  for (const i of itens) {
+    if (i.tipo_item !== 'MERCADORIA' || mapa.has(i.ordem) || !(i.lote_fabricante || i.data_validade)) continue;
+    mapa.set(i.ordem, { item_ordem: i.ordem, lote_fabricante: i.lote_fabricante ?? null, data_validade: diaDe(i.data_validade), lotes: null });
+  }
+  return mapa;
+};
+
+/**
+ * D-PROD-678: o lote e a validade USADOS na entrada do estoque (os da confirmação ou da retificação, que valem sobre os
+ * da linha) ficam gravados na linha da compra — o detalhe mostra o lote que entrou, não o do rascunho. Só compra, só as
+ * linhas que geraram entrada.
+ * @param {any} tx @param {string} cli @param {string} operacaoId @param {string} direcao
+ * @param {ReturnType<typeof lotesDaConfirmacao>} lotesPorItem @param {Set<number>} comEfeito
+ */
+const gravarLotesNaLinha = async (tx, cli, operacaoId, direcao, lotesPorItem, comEfeito) => {
+  if (direcao !== 'PAGAR' || !lotesPorItem?.size) return;
+  for (const l of lotesPorItem.values()) {
+    if (!comEfeito.has(l.item_ordem) || !(l.lote_fabricante || l.data_validade)) continue;
+    await tx.operacaoFinanceiraItem.updateMany({
+      where: { cliente_id: cli, operacao_id: operacaoId, ordem: l.item_ordem, tipo_item: 'MERCADORIA' },
+      data: { lote_fabricante: l.lote_fabricante ?? null, data_validade: l.data_validade ? comoData(l.data_validade) : null },
+    });
+  }
+};
+
 const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
   const { cli, empresaId, plano, itens, refs } = a;
   const efeitos = [...plano.efeitos_estoque.entradas, ...plano.efeitos_estoque.saidas].sort((x, y) => x.item_ordem - y.item_ordem);
@@ -1481,9 +1905,9 @@ const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
       ...colunasDoLiquido(itemPlano),
     };
     if (a.direcao === 'PAGAR') {
-      // Custo de aquisição LÍQUIDO: movimento = líquido da linha; lote = custo por kg do líquido.
+      // Custo de aquisição LÍQUIDO: movimento = líquido da linha + despesas cobradas fora (D-PROD-672); lote = custo por kg.
       const ent = await aplicarEntradaEstoque(tx, contexto, {
-        ...comum, custoUnitarioKg: e.custo_kg, valorTotal: e.valor_liquido, origem: { operacaoId: a.operacaoId, tipoDetalhado: 'compra_financeiro' },
+        ...comum, custoUnitarioKg: e.custo_kg, valorTotal: e.custo_total ?? e.valor_liquido, origem: { operacaoId: a.operacaoId, tipoDetalhado: 'compra_financeiro' },
         // D-PROD-282: lote e validade do item (vêm na confirmação; o motor exige conforme o produto).
         lote: { fabricante: a.lotesPorItem?.get(e.item_ordem)?.lote_fabricante ?? null, validade: a.lotesPorItem?.get(e.item_ordem)?.data_validade ?? null },
       });
@@ -1519,7 +1943,7 @@ const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
  * baixa no ato. Usado pelo POST de confirmação (abaixo) e pela entrada de
  * animais (compra → conta a pagar), na transação da própria entrada.
  * @param {any} tx @param {any} contexto @param {string} id
- * @param {{ empresa_id: string, versao: number, baixa_no_ato?: any, lotes_por_item?: any }} corpo
+ * @param {{ empresa_id: string, versao: number, baixa_no_ato?: any, lotes_por_item?: any, vinculo_estoque_id?: string, efeito_estoque?: string }} corpo
  * @param {ReturnType<typeof lotesDaConfirmacao>} [lotesPorItem]
  * @returns {Promise<{ avisos: any[] }>}
  */
@@ -1532,17 +1956,34 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
   if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
   const w = { cliente_id: cli, operacao_id: id };
   const itens = await tx.operacaoFinanceiraItem.findMany({ where: w, orderBy: { ordem: 'asc' } });
-  await travarProdutosEstoque(tx, cli, empresaId, itens.filter((i) => i.tipo_item === 'MERCADORIA').map((i) => i.produto_id));
+  const mercadoriasDoDoc = itens.filter((i) => i.tipo_item === 'MERCADORIA');
+  // D-PROD-673: "só financeiro" — com mercadoria, confirma sem mexer no estoque (o documento do Estoque pode ser ligado
+  // depois). Não combina com o vínculo nem com lotes; não exige a permissão do Estoque (nada no estoque muda).
+  const soNoFinanceiro = corpo.efeito_estoque === EFEITO_NENHUM;
+  if (soNoFinanceiro && corpo.vinculo_estoque_id) throw vinculoInvalido('so_financeiro_com_vinculo', 'escolha entre ligar a um documento do Estoque e lançar só no financeiro');
+  if (soNoFinanceiro && lotesPorItem.size) throw vinculoInvalido('lotes_sem_estoque', 'o lançamento só no financeiro não mexe no estoque e não informa lotes', { field: 'lotes_por_item' });
+  await exigirPermissaoDeEstoque(contexto, tx, op.direcao, mercadoriasDoDoc.length > 0 && !soNoFinanceiro); // D-PROD-671 (J16)
+  // D-PROD-671: "a mercadoria já entrou/saiu" — o documento do Estoque a ligar (a confirmação não mexe no estoque).
+  // Travado ANTES dos produtos: a mesma ordem da exclusão da entrada/saída (documento → produtos), sem deadlock.
+  if (corpo.vinculo_estoque_id && lotesPorItem.size) throw vinculoInvalido('lotes_com_vinculo', 'lote e validade ficam no documento do Estoque; o lançamento ligado não informa lotes');
+  const vinculo = corpo.vinculo_estoque_id ? await exigirDocumentoParaVincular(tx, cli, empresaId, op, corpo.vinculo_estoque_id, mercadoriasDoDoc) : null;
+  // D-PROD-673: sem vínculo (e mexendo no estoque), o lote gravado na linha completa o do corpo.
+  if (!vinculo && !soNoFinanceiro) lotesPorItem = comLotesDaLinha(lotesPorItem, itens);
+  await travarProdutosEstoque(tx, cli, empresaId, mercadoriasDoDoc.map((i) => i.produto_id));
   const titulosTravados = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
   const titulos = await tx.tituloFinanceiro.findMany({ where: w });
   const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w });
   const itemRateios = await lerItemRateios(tx, cli, empresaId, id);
+  const despesas = await lerDespesas(tx, cli, empresaId, id);
   await exigirLinhasDoDocumento(tx, cli, empresaId, id);
   const perfil = await lerPerfil(tx, cli, empresaId);
-  const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios);
+  const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios, despesas);
   const refs = await carregarReferencias(tx, cli, empresaId, doc);
   exigirReferencias(doc, refs, perfil);
-  const plano = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
+  const planoCompleto = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
+  // D-PROD-671: VINCULADO = os mesmos valores, nenhum efeito de estoque (o documento do Estoque já fez o físico).
+  const plano = vinculo || soNoFinanceiro ? { ...planoCompleto, efeitos_estoque: { entradas: [], saidas: [] } } : planoCompleto;
+  const efeito = vinculo ? EFEITO_VINCULADO : mercadoriasDoDoc.length && !soNoFinanceiro ? EFEITO_GERA : EFEITO_NENHUM;
   const efeitos = [...plano.efeitos_estoque.entradas, ...plano.efeitos_estoque.saidas].sort((a, b) => a.item_ordem - b.item_ordem);
   const baixa = corpo.baixa_no_ato ?? null;
   const tempo = efeitos.length || baixa ? await hojeDaEmpresa(tx, cli, empresaId) : null;
@@ -1564,7 +2005,9 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
       select: { id: true, numero: true },
     });
     if (dup) throw documentoDuplicado({ operacao_id: dup.id, numero: dup.numero });
-    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, plano, op.parceiro_id);
+    // D-PROD-671: o plano COMPLETO (com mercadoria, mesmo ligado) e na direção; o documento ligado não conflita.
+    // D-PROD-673 (revisão): o só financeiro não mexe no estoque (nada a duplicar): a guarda física vê o plano sem efeitos.
+    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, soNoFinanceiro ? plano : planoCompleto, op.parceiro_id, op.direcao, vinculo?.id ?? null);
   }
   // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
   const { movimentos, lotes, comEfeito, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
@@ -1572,11 +2015,12 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
     documento: { numero: op.documento_referencia ?? op.numero, data: doc.data_emissao }, parceiro: { id: refs.parceiro.id, nome: refs.parceiro.nome },
     lotesPorItem,
   });
+  await gravarLotesNaLinha(tx, cli, id, op.direcao, lotesPorItem, comEfeito); // D-PROD-678
   // Linhas sem efeito físico (serviço): o rateio do cabeçalho replanejado é regravado se mudou.
   for (const itemPlano of plano.itens) {
     if (comEfeito.has(itemPlano.ordem)) continue;
     const itemBanco = /** @type {any} */ (itens.find((i) => i.ordem === itemPlano.ordem));
-    const igual = ['valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido'].every((k) => dec(itemBanco[k]).eq(itemPlano[k]));
+    const igual = CAMPOS_DO_LIQUIDO.every((k) => dec(itemBanco[k] ?? 0).eq(itemPlano[k] ?? ZERO));
     if (!igual) await tx.operacaoFinanceiraItem.update({ where: { cliente_id_id: { cliente_id: cli, id: itemBanco.id } }, data: colunasDoLiquido(itemPlano) });
   }
   await atualizarSnapshotsDoRateio(tx, cli, rateios, refs);
@@ -1605,14 +2049,26 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
       confirmado_em: new Date(),
       documento_chave_ativa: op.documento_referencia,
       parceiro_nome: refs.parceiro.nome,
+      efeito_estoque: efeito, // D-PROD-671
       versao: { increment: 1 },
     },
   });
+  if (vinculo) {
+    // D-PROD-671: o vínculo vive no documento do Estoque (um lançamento por documento, conferido sob trava acima).
+    const ligados = vinculo.tabela === 'EntradaEstoque'
+      ? await tx.$executeRaw`UPDATE "EntradaEstoque" SET operacao_financeira_id = ${id}, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE cliente_id = ${cli} AND id = ${vinculo.id}`
+      : await tx.$executeRaw`UPDATE "SaidaEstoque" SET operacao_financeira_id = ${id}, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE cliente_id = ${cli} AND id = ${vinculo.id}`;
+    if (ligados !== 1) throw new Error(`vínculo com o Estoque: ${ligados} linhas`);
+    avisos.push(...await avisosDeQuantidade(tx, cli, vinculo, mercadoriasDoDoc)); // D-PROD-674
+  }
   await registrarEvento(contexto, {
     acao: 'operacao_financeira.confirmar',
     entidade: ENTIDADE,
     entidadeId: id,
-    dadosNovos: auditoriaDoc(confirmado, { ...contagens(plano), movimentos_estoque: movimentos, lotes_estoque: lotes, baixa_no_ato: Boolean(baixaValidada), liquidacao_id: liquidacaoId }),
+    dadosNovos: auditoriaDoc(confirmado, {
+      ...contagens(plano), movimentos_estoque: movimentos, lotes_estoque: lotes, baixa_no_ato: Boolean(baixaValidada), liquidacao_id: liquidacaoId,
+      efeito_estoque: efeito, ...(vinculo ? { vinculo_estoque: { tipo: vinculo.tabela === 'EntradaEstoque' ? 'entrada' : 'saida', id: vinculo.id, numero: vinculo.numero } } : {}),
+    }),
   }, tx);
   await numerarMovimentos(tx, cli, movimentos);
   return { avisos };
@@ -1630,6 +2086,8 @@ export const confirmar = async (contexto, id, corpo) => {
   const fingerprint = fingerprintDePayload(canonico({
     id, empresa_id: corpo.empresa_id, versao: corpo.versao, baixa_no_ato: corpo.baixa_no_ato ?? null,
     ...(lotesPorItem.size ? { lotes_por_item: [...lotesPorItem.values()] } : {}),
+    ...(corpo.vinculo_estoque_id ? { vinculo_estoque_id: corpo.vinculo_estoque_id } : {}), // D-PROD-671: só quando vem
+    ...(corpo.efeito_estoque ? { efeito_estoque: corpo.efeito_estoque } : {}), // D-PROD-673: só quando vem
   }));
   const r = await emTransacao(
     TX_EFEITO,
@@ -1646,6 +2104,116 @@ export const confirmar = async (contexto, id, corpo) => {
       }),
     { documento_chave_ativa: DOCUMENTO_DUPLICADO_PELO_ALVO, direcao_parceiro: DOCUMENTO_DUPLICADO_PELO_ALVO }
   );
+  return { ...r.body, replay: r.replay };
+};
+
+// ─── gerar a pagar/receber pelo Estoque (D-PROD-673) ────────────────────────
+/**
+ * D-PROD-673 — NÚCLEO do "Gerar conta a pagar/receber" da entrada (ou saída) manual do Estoque: cria o lançamento da
+ * Central e o confirma JÁ LIGADO ao documento do Estoque recém-gravado, na MESMA transação de quem chama (entrada e
+ * lançamento nascem juntos ou nada é gravado). A confirmação ligada é a de sempre (VINCULADO: títulos sim, estoque
+ * não; mesmo fornecedor; produtos do lançamento no documento). Exige a ação de confirmar da Central (quem só tem o
+ * Estoque grava "só estoque"). Nunca abre transação.
+ * @param {any} tx @param {any} contexto
+ * @param {{ empresaId: string, lado: 'entrada'|'saida', documentoEstoqueId: string, financeiro: { documento: any, baixa_no_ato?: any } }} a
+ * @returns {Promise<{ id: string, numero: string, avisos: any[] }>}
+ */
+export const lancarLigadoAoEstoqueNaTransacao = async (tx, contexto, { empresaId, lado, documentoEstoqueId, financeiro }) => {
+  await exigirTela(contexto, TELAS.LANCAMENTOS_FINANCEIROS, 'confirmar', tx);
+  const direcao = lado === 'entrada' ? 'PAGAR' : 'RECEBER';
+  const { op } = await criarRascunhoNaTransacao(tx, contexto, { ...financeiro.documento, direcao, empresa_id: empresaId });
+  const { avisos } = await confirmarNaTransacao(tx, contexto, op.id, {
+    empresa_id: empresaId, versao: op.versao, vinculo_estoque_id: documentoEstoqueId, ...(financeiro.baixa_no_ato ? { baixa_no_ato: financeiro.baixa_no_ato } : {}),
+  });
+  return { id: op.id, numero: op.numero, avisos }; // D-PROD-674 (revisão): o aviso de quantidade chega a quem gerou
+};
+
+// ─── ligar depois (D-PROD-673) ──────────────────────────────────────────────
+/**
+ * D-PROD-673 — "a mercadoria entrou/saiu depois": liga a entrada (compra) ou a saída (venda) manual do Estoque ao
+ * lançamento CONFIRMADO só no financeiro (efeito NENHUM, com mercadoria). As mesmas conferências da confirmação ligada
+ * (mesma fazenda, documento confirmado, sem outro vínculo ativo, mesmo fornecedor na compra, produtos do lançamento no
+ * documento); o lançamento passa a VINCULADO e nada no estoque nem nos títulos muda. Exige a ação do Estoque da direção
+ * (J16). Idempotente pela `operation_id`; versão conferida.
+ * @param {any} contexto @param {string} id @param {any} corpo
+ */
+export const vincularEstoque = async (contexto, id, corpo) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const fingerprint = fingerprintDePayload(canonico({ id, empresa_id: corpo.empresa_id, versao: corpo.versao, vinculo_estoque_id: corpo.vinculo_estoque_id }));
+  const r = await emTransacao(TX_EFEITO, (tx) =>
+    executarComIdempotencia(tx, {
+      clienteId: cli,
+      operationKey: corpo.operation_id,
+      tipoOperacao: TIPO_VINCULAR_ESTOQUE,
+      fingerprint,
+      executar: async () => {
+        const empresaId = await exigirEmpresaDoTenant(tx, cli, corpo.empresa_id);
+        const op = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
+        if (op.status !== 'CONFIRMADO') throw statusInvalido(op.status, 'CONFIRMADO');
+        if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
+        const mercadorias = await lerMercadorias(tx, cli, id);
+        if (!soFinanceiro(op) || !mercadorias.length) {
+          throw vinculoInvalido(vinculado(op) ? 'ja_vinculado' : 'nao_e_so_financeiro', vinculado(op)
+            ? 'o lançamento já está ligado a um documento do Estoque'
+            : 'só o lançamento com produtos confirmado só no financeiro liga a um documento do Estoque depois (os outros já mexeram no estoque)');
+        }
+        await exigirPermissaoDeEstoque(contexto, tx, op.direcao, true);
+        const vinculo = await exigirDocumentoParaVincular(tx, cli, empresaId, op, corpo.vinculo_estoque_id, mercadorias.map((m) => ({ ...m, tipo_item: 'MERCADORIA' })));
+        await ligarDocumentoDoEstoque(tx, cli, vinculo, id);
+        const avisos = await avisosDeQuantidade(tx, cli, vinculo, mercadorias); // D-PROD-674
+        const ligado = await tx.operacaoFinanceira.update({
+          where: { cliente_id_id: { cliente_id: cli, id } },
+          data: { efeito_estoque: EFEITO_VINCULADO, versao: { increment: 1 } },
+        });
+        await registrarEvento(contexto, {
+          acao: 'operacao_financeira.vincular_estoque', entidade: ENTIDADE, entidadeId: id,
+          dadosAnteriores: { efeito_estoque: EFEITO_NENHUM, versao: op.versao },
+          dadosNovos: { efeito_estoque: EFEITO_VINCULADO, versao: ligado.versao, vinculo_estoque: { tipo: vinculo.tabela === 'EntradaEstoque' ? 'entrada' : 'saida', id: vinculo.id, numero: vinculo.numero } },
+        }, tx);
+        return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, id)), ...(avisos.length ? { avisos } : {}) } };
+      },
+    }));
+  return { ...r.body, replay: r.replay };
+};
+
+/**
+ * D-PROD-674 (etapa 07) — desfaz o vínculo do lançamento CONFIRMADO com o documento do Estoque sem cancelar nada: o
+ * lançamento passa a "só financeiro" (NENHUM; títulos e baixas intactos) e a entrada/saída manual fica, sem o vínculo
+ * (depois pode ser ligada a outro lançamento ou excluída). Para corrigir um vínculo feito com o documento errado.
+ * Exige a ação do Estoque da direção (J16). Idempotente pela `operation_id`; versão conferida.
+ * @param {any} contexto @param {string} id @param {any} corpo
+ */
+export const desvincularEstoque = async (contexto, id, corpo) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const fingerprint = fingerprintDePayload(canonico({ id, empresa_id: corpo.empresa_id, versao: corpo.versao }));
+  const r = await emTransacao(TX_EFEITO, (tx) =>
+    executarComIdempotencia(tx, {
+      clienteId: cli,
+      operationKey: corpo.operation_id,
+      tipoOperacao: TIPO_DESVINCULAR_ESTOQUE,
+      fingerprint,
+      executar: async () => {
+        const empresaId = await exigirEmpresaDoTenant(tx, cli, corpo.empresa_id);
+        const op = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
+        if (op.status !== 'CONFIRMADO') throw statusInvalido(op.status, 'CONFIRMADO');
+        if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
+        if (!vinculado(op)) throw vinculoInvalido('nao_vinculado', 'o lançamento não está ligado a um documento do Estoque');
+        await exigirPermissaoDeEstoque(contexto, tx, op.direcao, true);
+        const desligados = await desvincularDoEstoque(tx, cli, id);
+        const atualizado = await tx.operacaoFinanceira.update({
+          where: { cliente_id_id: { cliente_id: cli, id } },
+          data: { efeito_estoque: EFEITO_NENHUM, versao: { increment: 1 } },
+        });
+        await registrarEvento(contexto, {
+          acao: 'operacao_financeira.desvincular_estoque', entidade: ENTIDADE, entidadeId: id,
+          dadosAnteriores: { efeito_estoque: EFEITO_VINCULADO, versao: op.versao },
+          dadosNovos: { efeito_estoque: EFEITO_NENHUM, versao: atualizado.versao, documentos_desligados: desligados },
+        }, tx);
+        return { httpStatus: 200, body: await carregarDetalhe(tx, cli, id) };
+      },
+    }));
   return { ...r.body, replay: r.replay };
 };
 
@@ -1706,9 +2274,11 @@ export const cancelar = async (contexto, id, corpo) => {
         if (op.status !== 'CONFIRMADO') throw statusInvalido(op.status, 'CONFIRMADO');
         const w = { cliente_id: cli, operacao_id: id };
         const antesDaTrava = await lerMercadorias(tx, cli, id);
+        await exigirPermissaoDeEstoque(contexto, tx, op.direcao, antesDaTrava.length > 0 && !soFinanceiro(op)); // D-PROD-671 (J16); D-PROD-673
         await travarProdutosEstoque(tx, cli, empresaId, antesDaTrava.map((i) => i.produto_id));
         // D-PROD-273 (fatia 5, revisão): as fatias SÓ depois da trava (uma exclusão com recálculo pode tê-las reescrito).
-        const mercadorias = await mercadoriasSobTrava(tx, cli, id);
+        // D-PROD-671: o lançamento VINCULADO não mexeu no estoque — nada a estornar; só o vínculo é desfeito.
+        const mercadorias = semMovimentoDeEstoque(op) ? [] : await mercadoriasSobTrava(tx, cli, id); // D-PROD-673
         const titulos = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
         const comBaixa = titulos.filter((t) => dec(t.valor_liquidado).gt(0));
         if (comBaixa.length) {
@@ -1741,6 +2311,7 @@ export const cancelar = async (contexto, id, corpo) => {
           })
           : null;
         await tx.tituloFinanceiro.updateMany({ where: w, data: { status: 'CANCELADO' } });
+        const desvinculados = vinculado(op) ? await desvincularDoEstoque(tx, cli, id) : []; // D-PROD-671
         const cancelado = await tx.operacaoFinanceira.update({
           where: { cliente_id_id: { cliente_id: cli, id } },
           data: {
@@ -1756,7 +2327,7 @@ export const cancelar = async (contexto, id, corpo) => {
           acao: 'operacao_financeira.cancelar',
           entidade: ENTIDADE,
           entidadeId: id,
-          dadosNovos: auditoriaDoc(cancelado, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length, recalculo }),
+          dadosNovos: auditoriaDoc(cancelado, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length, recalculo, ...(desvinculados.length ? { desvinculados } : {}) }),
         }, tx);
         await numerarMovimentos(tx, cli, estornos);
         return { httpStatus: 200, body: await carregarDetalhe(tx, cli, id) };
@@ -2350,10 +2921,16 @@ export const avaliarElegibilidade = async (tx, cli, empresaId, op, opcoes) => {
     return motivoDe('tem_liquidacao', `a parcela ${l.titulo.numero_parcela} tem liquidação registrada${estornada ? ' (já estornada)' : ''}; lançamento com baixa não é corrigido nem excluído`,
       { entidade: 'LiquidacaoFinanceira', id: l.id, numero_parcela: l.titulo.numero_parcela, estornada });
   });
-  const mercadorias = opcoes.mercadorias ?? await lerMercadorias(tx, cli, op.id);
+  const lidas = opcoes.mercadorias ?? await lerMercadorias(tx, cli, op.id);
+  // D-PROD-671: o VINCULADO não mexeu no estoque (nada a provar para excluir) e não se retifica nesta etapa; com
+  // mercadoria, a ação do Estoque da direção também é exigida (J16).
+  const mercadorias = semMovimentoDeEstoque(op) ? [] : lidas; // D-PROD-673: só financeiro também
   const fisicos = await dependenciaFisica(tx, cli, empresaId, op, mercadorias);
-  const bloqueiosEditar = [...comLiquidacao, ...me];
-  const bloqueiosExcluir = [...comLiquidacao, ...fisicos, ...mx];
+  const acaoEstoque = ACAO_ESTOQUE_DA_DIRECAO[/** @type {'PAGAR'|'RECEBER'} */ (op.direcao)] ?? 'entrada';
+  const semEstoque = lidas.length && !soFinanceiro(op) && !telaPermite(opcoes.aut, TELAS.ESTOQUE, acaoEstoque) ? [semPermissao(`mexer no estoque (${acaoEstoque})`, [`estoque:${acaoEstoque}`])] : [];
+  // D-PROD-674 (etapa 07): o ligado e o só financeiro se retificam (substituição só financeira); nada a bloquear aqui.
+  const bloqueiosEditar = [...comLiquidacao, ...me, ...semEstoque];
+  const bloqueiosExcluir = [...comLiquidacao, ...fisicos, ...mx, ...semEstoque];
   return resposta(
     { permitido: !bloqueiosEditar.length, modo: bloqueiosEditar.length ? null : 'RETIFICACAO', efeito_fisico_permitido: !fisicos.length, motivos: [...bloqueiosEditar, ...fisicos] },
     { permitido: !bloqueiosExcluir.length, modo: bloqueiosExcluir.length ? null : 'LOGICA', motivos: bloqueiosExcluir },
@@ -2384,6 +2961,7 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
   const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w, orderBy: { ordem: 'asc' } });
   const itemRateios = await lerItemRateios(tx, cli, empresaId, op.id);
   const titulos = await tx.tituloFinanceiro.findMany({ where: w, orderBy: { numero_parcela: 'asc' } });
+  const despesas = await lerDespesas(tx, cli, empresaId, op.id);
   const t = (v, casas) => (v === null || v === undefined ? null : texto(v, casas));
   const linha = (r) => ({
     id: r.id, ordem: r.ordem, natureza_id: r.natureza_id, natureza_nome: r.natureza_nome, natureza_tipo: r.natureza_tipo,
@@ -2397,6 +2975,10 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
       documento_referencia: op.documento_referencia ?? null, data_emissao: diaDe(op.data_emissao), data_operacional: diaDe(op.data_operacional),
       moeda: op.moeda, moeda_casas: op.moeda_casas, valor_bruto: t(op.valor_bruto, 4), valor_desconto: t(op.valor_desconto, 4),
       valor_acrescimo: t(op.valor_acrescimo, 4), valor_total: t(op.valor_total, 4), rateio_modo: op.rateio_modo, rateio_escopo: op.rateio_escopo ?? null,
+      // D-PROD-672: geral informado e apurado, despesas de aquisição.
+      desconto_tipo: op.desconto_tipo ?? null, desconto_percentual: t(op.desconto_percentual, CASAS_PERCENTUAL), valor_desconto_geral: t(op.valor_desconto_geral, 4),
+      acrescimo_tipo: op.acrescimo_tipo ?? null, acrescimo_percentual: t(op.acrescimo_percentual, CASAS_PERCENTUAL), valor_acrescimo_geral: t(op.valor_acrescimo_geral, 4),
+      valor_despesas_documento: t(op.valor_despesas_documento ?? 0, 4), valor_despesas_externas: t(op.valor_despesas_externas ?? 0, 4),
       metodo_preferido: op.metodo_preferido ?? null, criado_por_usuario_id: op.criado_por_usuario_id ?? null,
       confirmado_por_usuario_id: op.confirmado_por_usuario_id ?? null, confirmado_em: isoDe(op.confirmado_em),
     },
@@ -2406,12 +2988,19 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
       quantidade: t(i.quantidade, CASAS_QUANTIDADE), fator_kg: t(i.fator_kg, CASAS_QUANTIDADE), quantidade_estoque: t(i.quantidade_estoque, CASAS_QUANTIDADE),
       valor_unitario: t(i.valor_unitario, CASAS_PRECO), valor_total: t(i.valor_total, 4), valor_desconto_rateado: t(i.valor_desconto_rateado, 4),
       valor_acrescimo_rateado: t(i.valor_acrescimo_rateado, 4), valor_liquido: t(i.valor_liquido, 4),
+      desconto_tipo: i.desconto_tipo ?? null, desconto_informado: t(i.desconto_informado, CASAS_PERCENTUAL), valor_desconto_item: t(i.valor_desconto_item ?? 0, 4),
+      acrescimo_tipo: i.acrescimo_tipo ?? null, acrescimo_informado: t(i.acrescimo_informado, CASAS_PERCENTUAL), valor_acrescimo_item: t(i.valor_acrescimo_item ?? 0, 4),
+      valor_despesas_documento: t(i.valor_despesas_documento ?? 0, 4), valor_despesas_externas: t(i.valor_despesas_externas ?? 0, 4),
       movimentacao_estoque_id: i.movimentacao_estoque_id ?? null, estoque_lote_nota_id: i.estoque_lote_nota_id ?? null,
       movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
       consumos: i.consumos.map((c) => ({ id: c.id, estoque_lote_nota_id: c.estoque_lote_nota_id, quantidade: t(c.quantidade, CASAS_QUANTIDADE), custo_unitario: t(c.custo_unitario, CASAS_CUSTO) })),
       rateios: itemRateios.filter((r) => r.item_id === i.id).sort((a, b) => a.ordem - b.ordem).map(linha),
     })),
     rateios: rateios.map(linha),
+    despesas: despesas.map((d) => ({
+      id: d.id, ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: t(d.valor, 4), criterio: d.criterio, cobranca: d.cobranca,
+      fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
+    })),
     titulos: titulos.map((x) => ({
       id: x.id, numero_parcela: x.numero_parcela, total_parcelas: x.total_parcelas, vencimento: diaDe(x.vencimento), moeda: x.moeda,
       valor: t(x.valor, 4), valor_liquidado: t(x.valor_liquidado, 4), status: x.status,
@@ -2427,12 +3016,46 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
  * com quantidade diferente nunca é revisado no lugar).
  * @param {string} direcao @param {string|null} dataOperacional @param {any[]} itens  do banco ou do plano
  */
+/**
+ * D-PROD-678: a retificação da compra traz um lote ou uma validade (no corpo ou na linha) diferente do que entrou no
+ * estoque? Só conta o que vem preenchido: a linha sem lote mantém o de antes (a tela antiga não manda o lote).
+ * O "de antes" é o da camada do estoque (o lote real), com o gravado na linha como reserva.
+ * @param {any} tx @param {string} cli @param {string} direcao @param {any[]} antigos linhas do banco
+ * @param {any[]} novos linhas do documento normalizado @param {ReturnType<typeof lotesDaConfirmacao>} lotesPorItem
+ */
+const loteDaCompraMudou = async (tx, cli, direcao, antigos, novos, lotesPorItem) => {
+  if (direcao !== 'PAGAR') return false;
+  const pedidos = novos
+    .filter((i) => i.tipo_item === 'MERCADORIA')
+    .map((i) => {
+      const doCorpo = lotesPorItem.get(i.ordem);
+      return { ordem: i.ordem, lote: doCorpo?.lote_fabricante ?? i.lote_fabricante ?? null, validade: doCorpo?.data_validade ?? i.data_validade ?? null };
+    })
+    .filter((p) => p.lote || p.validade);
+  if (!pedidos.length) return false;
+  const porOrdem = new Map(antigos.filter((i) => i.tipo_item === 'MERCADORIA').map((i) => [i.ordem, i]));
+  const notaIds = pedidos.map((p) => porOrdem.get(p.ordem)?.estoque_lote_nota_id).filter(Boolean);
+  const notas = notaIds.length
+    ? new Map((await tx.estoqueLoteNota.findMany({ where: { cliente_id: cli, id: { in: notaIds } }, select: { id: true, lote_fabricante: true, data_validade: true } })).map((n) => [n.id, n]))
+    : new Map();
+  return pedidos.some((p) => {
+    const antigo = porOrdem.get(p.ordem);
+    if (!antigo) return false; // linha nova: a assinatura física já mudou
+    const nota = antigo.estoque_lote_nota_id ? notas.get(antigo.estoque_lote_nota_id) : null;
+    const loteAntes = nota?.lote_fabricante ?? antigo.lote_fabricante ?? null;
+    const validadeAntes = nota?.data_validade ? diaDe(nota.data_validade) : antigo.data_validade ? diaDe(antigo.data_validade) : null;
+    return (p.lote !== null && p.lote !== loteAntes) || (p.validade !== null && p.validade !== validadeAntes);
+  });
+};
+
 const assinaturaFisica = (direcao, dataOperacional, itens) => JSON.stringify({
   direcao,
   data_operacional: dataOperacional ?? null,
   itens: itens.filter((i) => i.tipo_item === 'MERCADORIA').sort((a, b) => a.ordem - b.ordem).map((i) => [
     i.ordem, i.tipo_item, i.produto_id, i.local_estoque_id, i.unidade, texto(i.quantidade, CASAS_QUANTIDADE), texto(i.quantidade_estoque, CASAS_QUANTIDADE),
     texto(i.fator_kg, CASAS_QUANTIDADE), direcao === 'PAGAR' ? texto(i.valor_liquido, 4) : null,
+    // D-PROD-672: as despesas cobradas fora do documento também são custo do lote (mudou → SUBSTITUIÇÃO).
+    direcao === 'PAGAR' ? texto(i.valor_despesas_externas ?? 0, 4) : null,
   ]),
 });
 
@@ -2556,6 +3179,19 @@ const levarProcedencia = async (tx, contexto, { op, doc, refs, mercadorias }) =>
 };
 
 /**
+ * D-PROD-702 (INT-08): a compra de animais guarda a conta a pagar que ela criou (`CADANIMAIS.operacao_financeira_id`).
+ * Na SUBSTITUIÇÃO a conta antiga vira CANCELADO e quem vale é a nova: o vínculo passa junto, na mesma transação; sem
+ * isso a entrada ficava como se não tivesse conta (editava o valor e excluía com a conta nova aberta na Central).
+ * @param {any} tx @param {string} cli @param {string} deId @param {string} paraId
+ * @returns {Promise<string[]>} os ids das entradas que passaram à conta nova
+ */
+const levarEntradaDeAnimais = async (tx, cli, deId, paraId) => {
+  const linhas = await tx.$queryRaw`UPDATE "CADANIMAIS" SET operacao_financeira_id = ${paraId}, "updatedAt" = (now() AT TIME ZONE 'UTC')
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${deId} RETURNING id`;
+  return linhas.map((/** @type {{ id: string }} */ l) => l.id);
+};
+
+/**
  * POST /operacoes-financeiras/:id/retificar (§4). Uma transação (TX_EFEITO) e
  * idempotência por `operation_id` (fingerprint canônico do corpo):
  *  1. trava o cabeçalho; CONFIRMADO vigente; `versao` do corpo;
@@ -2589,6 +3225,27 @@ export const retificar = async (contexto, id, corpo) => {
           const op = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
           await exigirVigente(tx, cli, empresaId, op, retificacaoBloqueada);
           if (op.versao !== versao) throw versaoConflito(op.versao, versao);
+          // D-PROD-671 (J16): com mercadoria antes OU depois, a ação do Estoque da direção.
+          // A direção antiga pelo que o lançamento gravado tem; a nova (a retificação pode trocar compra por venda) pelo
+          // que o documento novo traz: as duas ações valem, para a substituição não driblar a permissão de saída/entrada.
+          // D-PROD-674 (etapa 07): o lançamento que NÃO mexeu no estoque (ligado a um documento do Estoque, ou só
+          // financeiro) se retifica como SUBSTITUIÇÃO só financeira: nenhum estorno, nenhum efeito novo no estoque, o mesmo
+          // efeito; o ligado continua ligado ao mesmo documento (conferido de novo: fornecedor e produtos). O só
+          // financeiro não exige a ação do Estoque (nada no estoque muda); o ligado exige a da direção (J16).
+          // NENHUM sem mercadoria é o lançamento sem produtos de sempre (segue as regras de antes, inclusive o NO_LUGAR).
+          const temMercadoriaAntes = (await lerMercadorias(tx, cli, id)).length > 0;
+          const semEstoqueAntes = vinculado(op) || (soFinanceiro(op) && temMercadoriaAntes);
+          const docLigado = vinculado(op) ? await vinculoDoEstoque(tx, cli, id) : null;
+          if (docLigado) await travarDocumentoLigado(tx, cli, docLigado); // §8.4: documento do Estoque ANTES dos produtos
+          const soNoFinanceiro = soFinanceiro(op) && temMercadoriaAntes;
+          await exigirPermissaoDeEstoque(contexto, tx, op.direcao, temMercadoriaAntes && !soNoFinanceiro);
+          await exigirPermissaoDeEstoque(contexto, tx, documento.direcao ?? op.direcao,
+            !soNoFinanceiro && Array.isArray(documento.itens) && documento.itens.some((/** @type {any} */ i) => i?.tipo_item === 'MERCADORIA'));
+          if (semEstoqueAntes && lotesPorItem.size) throw vinculoInvalido('lotes_sem_estoque', 'o lançamento que não mexe no estoque não informa lotes', { field: 'lotes_por_item' });
+          if (docLigado && (documento.direcao ?? op.direcao) !== op.direcao) {
+            throw retificacaoBloqueada([motivoDe('vinculado_direcao', 'o lançamento ligado a um documento do Estoque não troca compra por venda; desligue antes')]);
+          }
+          await exigirAjustesNaEdicao(tx, cli, empresaId, op, documento); // D-PROD-670
           const perfil = await lerPerfil(tx, cli, empresaId);
           if (perfil.moeda !== op.moeda) {
             throw retificacaoBloqueada([motivoDe('moeda_mudou', `a moeda do perfil da empresa (${perfil.moeda}) não é a do lançamento (${op.moeda})`)], {
@@ -2613,9 +3270,15 @@ export const retificar = async (contexto, id, corpo) => {
           const eleg = await avaliarElegibilidade(tx, cli, empresaId, op, { aut: await carregarAutorizacao(contexto, tx), mercadorias });
           if (!eleg.editar.permitido) throw retificacaoBloqueada(eleg.editar.motivos);
           await exigirDocumentoUnico(tx, cli, empresaId, doc, id);
-          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia, plano, doc.parceiro_id);
+          // D-PROD-674 (revisão): o só financeiro continua sem estoque — a guarda física vê o plano sem efeitos.
+          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia,
+            soNoFinanceiro ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano, doc.parceiro_id, doc.direcao, docLigado?.id ?? null);
           const snapshot = await montarSnapshot(tx, cli, empresaId, op);
-          const modo = assinaturaFisica(op.direcao, diaDe(op.data_operacional), itens) === assinaturaFisica(doc.direcao, doc.data_operacional, plano.itens)
+          // D-PROD-674: sem estoque, sempre a substituição só financeira (as linhas antigas não têm movimento a manter).
+          // D-PROD-678: mudar o lote ou a validade da compra também é físico (o lote do estoque é outro): SUBSTITUIÇÃO, com
+          // as mesmas guardas de sempre (lote consumido ou alterado → recusa com o motivo). Antes a mudança se perdia.
+          const modo = !semEstoqueAntes && assinaturaFisica(op.direcao, diaDe(op.data_operacional), itens) === assinaturaFisica(doc.direcao, doc.data_operacional, plano.itens)
+            && !(await loteDaCompraMudou(tx, cli, op.direcao, itens, doc.itens, lotesPorItem))
             ? 'NO_LUGAR'
             : 'SUBSTITUICAO';
           const agora = new Date();
@@ -2629,6 +3292,7 @@ export const retificar = async (contexto, id, corpo) => {
             await tx.tituloFinanceiro.deleteMany({ where: w });
             await tx.operacaoFinanceiraRateio.deleteMany({ where: w });
             await tx.operacaoFinanceiraItemRateio.deleteMany({ where: { ...w, empresa_id: empresaId } });
+            await tx.operacaoFinanceiraDespesa.deleteMany({ where: { ...w, empresa_id: empresaId } });
             await tx.operacaoFinanceiraItem.deleteMany({ where: { ...w, tipo_item: { not: 'MERCADORIA' } } });
             const atualizado = await tx.operacaoFinanceira.update({
               where: { cliente_id_id: { cliente_id: cli, id } },
@@ -2649,6 +3313,14 @@ export const retificar = async (contexto, id, corpo) => {
                   ${col((i) => i.descricao ?? null)}::text[]) AS v(id, vu, vt, d, a, l, pn, ln, de)
                 WHERE i.cliente_id = ${cli} AND i.id = v.id AND i.operacao_id = ${id}`;
               if (n !== mantidas.length) throw new Error(`linhas de mercadoria atualizadas: ${n} de ${mantidas.length}`);
+              // D-PROD-672: ajustes da linha (informado e apurado) e despesas rateadas, linha a linha (mesmo custo: a
+              // assinatura física é igual).
+              for (const i of mantidas) {
+                await tx.operacaoFinanceiraItem.update({
+                  where: { cliente_id_id: { cliente_id: cli, id: /** @type {any} */ (porOrdem.get(i.ordem)).id } },
+                  data: { ...colunasDoLiquido(i), ...colunasDoAjuste(i) },
+                });
+              }
             }
             await gravarFilhos(tx, cli, atualizado, plano, refs, { mantidos: new Map(mantidas.map((i) => [i.ordem, /** @type {any} */ (porOrdem.get(i.ordem)).id])), statusTitulos: 'ABERTO' });
             // DE-02/BC-01: parceiro/nº/emissão trocados chegam ao lote e ao movimento originais (mesmos ids).
@@ -2665,13 +3337,16 @@ export const retificar = async (contexto, id, corpo) => {
           if (!eleg.editar.efeito_fisico_permitido) {
             throw retificacaoBloqueada(eleg.editar.motivos.filter((m) => !['tem_liquidacao', 'sem_permissao'].includes(m.codigo)), { efeito_fisico_permitido: false });
           }
-          const efeitos = plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length;
-          const tempo = mercadorias.length || efeitos ? await hojeDaEmpresa(tx, cli, empresaId) : null;
+          // D-PROD-674: sem estoque antes, sem estoque depois (o plano só financeiro; nada a estornar).
+          const planoFisico = semEstoqueAntes ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano;
+          const efeitos = planoFisico.efeitos_estoque.entradas.length + planoFisico.efeitos_estoque.saidas.length;
+          const aEstornar = semEstoqueAntes ? [] : mercadorias;
+          const tempo = aEstornar.length || efeitos ? await hojeDaEmpresa(tx, cli, empresaId) : null;
           if (efeitos && doc.data_operacional > /** @type {any} */ (tempo).hoje) throw dataFutura(/** @type {any} */ (tempo), doc.data_operacional, 'data_operacional');
           const numeroAntigo = `${op.numero}/r${op.versao}`;
           if ([...numeroAntigo].length > 32) throw new Error(`número da versão anterior passa de 32 caracteres: ${numeroAntigo}`);
           // 1. estorno do antigo pelo núcleo do cancelamento; títulos CANCELADO.
-          const estornos = await estornarEfeitosDoDocumento(tx, contexto, { cli, empresaId, op, mercadorias, dia: tempo?.hoje });
+          const estornos = await estornarEfeitosDoDocumento(tx, contexto, { cli, empresaId, op, mercadorias: aEstornar, dia: tempo?.hoje });
           await tx.tituloFinanceiro.updateMany({ where: w, data: { status: 'CANCELADO' } });
           // 2. antigo renomeado ANTES do novo (unique (cliente_id, numero)) e fora da lista operacional.
           const antigo = await tx.operacaoFinanceira.update({
@@ -2687,15 +3362,28 @@ export const retificar = async (contexto, id, corpo) => {
               cliente_id: cli, empresa_id: empresaId, numero: op.numero, status: 'CONFIRMADO', ...camposDoCabecalho(doc, plano, refs),
               moeda: op.moeda, moeda_casas: op.moeda_casas, versao: op.versao + 1, versao_contrato: VERSAO_CONTRATO,
               criado_por_usuario_id: auth.usuarioId, confirmado_por_usuario_id: auth.usuarioId, confirmado_em: agora, documento_chave_ativa: doc.documento_referencia,
+              efeito_estoque: semEstoqueAntes ? op.efeito_estoque : efeitos ? EFEITO_GERA : EFEITO_NENHUM, // D-PROD-671; D-PROD-674
             },
           });
           await gravarFilhos(tx, cli, novo, plano, refs, { statusTitulos: 'ABERTO' });
           const itensNovos = await tx.operacaoFinanceiraItem.findMany({ where: { cliente_id: cli, operacao_id: novo.id }, orderBy: { ordem: 'asc' } });
-          const { movimentos, lotes, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
-            cli, empresaId, operacaoId: novo.id, direcao: novo.direcao, dia: doc.data_operacional, plano, itens: itensNovos, refs,
+          // D-PROD-674: o vínculo passa ao documento novo, conferido de novo (fornecedor e produtos do documento novo).
+          /** @type {any[]} */
+          let avisosDoVinculo = [];
+          if (docLigado) {
+            const novasMercadorias = itensNovos.filter((i) => i.tipo_item === 'MERCADORIA');
+            const ligado = await exigirDocumentoParaVincular(tx, cli, empresaId, novo, docLigado.id, novasMercadorias);
+            await ligarDocumentoDoEstoque(tx, cli, ligado, novo.id);
+            avisosDoVinculo = await avisosDeQuantidade(tx, cli, ligado, novasMercadorias);
+          }
+          const entradasDeAnimais = await levarEntradaDeAnimais(tx, cli, id, novo.id); // D-PROD-702 (INT-08)
+          const lotesUsados = comLotesDaLinha(lotesPorItem, itensNovos);
+          const { movimentos, lotes, avisos, comEfeito } = await aplicarEfeitosDoPlano(tx, contexto, {
+            cli, empresaId, operacaoId: novo.id, direcao: novo.direcao, dia: doc.data_operacional, plano: planoFisico, itens: itensNovos, refs,
             documento: { numero: novo.documento_referencia ?? novo.numero, data: doc.data_emissao }, parceiro: { id: refs.parceiro.id, nome: refs.parceiro.nome },
-            lotesPorItem, // D-PROD-306: o mesmo contrato da confirmação (compra com lote exige; venda sem escolha usa o FEFO).
+            lotesPorItem: lotesUsados, // D-PROD-306: o contrato da confirmação; D-PROD-673: + o lote da linha.
           });
+          await gravarLotesNaLinha(tx, cli, novo.id, novo.direcao, lotesUsados, comEfeito); // D-PROD-678
           await tx.operacaoFinanceiraEvento.create({ data: evento({ modo, operacao_nova_id: novo.id }) });
           await registrarEvento(contexto, {
             acao: 'operacao_financeira.retificar', entidade: ENTIDADE, entidadeId: id,
@@ -2703,12 +3391,14 @@ export const retificar = async (contexto, id, corpo) => {
           }, tx);
           await registrarEvento(contexto, {
             acao: 'operacao_financeira.retificar', entidade: ENTIDADE, entidadeId: novo.id,
-            dadosNovos: auditoriaDoc(novo, { ...contagens(plano), modo, operacao_anterior_id: id, operacao_atual_id: novo.id, movimentos_estoque: movimentos, lotes_estoque: lotes }),
+            dadosNovos: auditoriaDoc(novo, { ...contagens(plano), modo, operacao_anterior_id: id, operacao_atual_id: novo.id, movimentos_estoque: movimentos, lotes_estoque: lotes,
+              ...(entradasDeAnimais.length ? { entradas_animais: entradasDeAnimais } : {}) }),
           }, tx);
           await numerarMovimentos(tx, cli, [...estornos, ...movimentos]);
           const retificacao = { modo, operacao_anterior_id: id, operacao_atual_id: novo.id };
           // D-PROD-306: lote vencido consumido pela saída nova (o servidor nunca recusa; avisa como na confirmação).
-          return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, novo.id)), retificacao, ...(avisos.length ? { avisos } : {}) } };
+          const todosAvisos = [...avisos, ...avisosDoVinculo];
+          return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, novo.id)), retificacao, ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
     { documento_chave_ativa: DOCUMENTO_DUPLICADO_PELO_ALVO, direcao_parceiro: DOCUMENTO_DUPLICADO_PELO_ALVO }
@@ -2740,9 +3430,12 @@ export const excluirConfirmado = async (contexto, id, corpo) => {
         await exigirVigente(tx, cli, empresaId, op, exclusaoBloqueada);
         if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
         const w = { cliente_id: cli, operacao_id: id };
-        await travarProdutosEstoque(tx, cli, empresaId, (await lerMercadorias(tx, cli, id)).map((i) => i.produto_id));
+        const antesDaTrava = await lerMercadorias(tx, cli, id);
+        await exigirPermissaoDeEstoque(contexto, tx, op.direcao, antesDaTrava.length > 0 && !soFinanceiro(op)); // D-PROD-671 (J16); D-PROD-673
+        await travarProdutosEstoque(tx, cli, empresaId, antesDaTrava.map((i) => i.produto_id));
         // D-PROD-273 (fatia 5, revisão): as fatias SÓ depois da trava (uma exclusão com recálculo pode tê-las reescrito).
-        const mercadorias = await mercadoriasSobTrava(tx, cli, id);
+        // D-PROD-671: o lançamento VINCULADO não mexeu no estoque — nada a estornar; só o vínculo é desfeito.
+        const mercadorias = semMovimentoDeEstoque(op) ? [] : await mercadoriasSobTrava(tx, cli, id); // D-PROD-673
         const titulos = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
         const eleg = await avaliarElegibilidade(tx, cli, empresaId, op, { aut: await carregarAutorizacao(contexto, tx), mercadorias });
         if (!eleg.excluir.permitido) throw exclusaoBloqueada(eleg.excluir.motivos);
@@ -2751,6 +3444,7 @@ export const excluirConfirmado = async (contexto, id, corpo) => {
         // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
         const estornos = await estornarEfeitosDoDocumento(tx, contexto, { cli, empresaId, op, mercadorias, dia: tempo?.hoje });
         await tx.tituloFinanceiro.updateMany({ where: w, data: { status: 'CANCELADO' } });
+        const desvinculados = vinculado(op) ? await desvincularDoEstoque(tx, cli, id) : []; // D-PROD-671
         const agora = new Date();
         const excluido = await tx.operacaoFinanceira.update({
           where: { cliente_id_id: { cliente_id: cli, id } },
@@ -2767,7 +3461,7 @@ export const excluirConfirmado = async (contexto, id, corpo) => {
         });
         await registrarEvento(contexto, {
           acao: 'operacao_financeira.excluir', entidade: ENTIDADE, entidadeId: id,
-          dadosNovos: auditoriaDoc(excluido, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length }),
+          dadosNovos: auditoriaDoc(excluido, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length, ...(desvinculados.length ? { desvinculados } : {}) }),
         }, tx);
         await numerarMovimentos(tx, cli, estornos);
         return { httpStatus: 200, body: await carregarDetalhe(tx, cli, id) };

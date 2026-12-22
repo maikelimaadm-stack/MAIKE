@@ -14,6 +14,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import FolhaDeMenu from "@/components/common/FolhaDeMenu";
 import { useCelular } from "@/components/common/MobileSheet";
+import { t } from "@/lib/i18n";
 
 const iconButtonClass =
   "h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-slate-200 bg-white hover:bg-[#FAFCFE] text-slate-500 hover:text-slate-800 shadow-none transition-colors";
@@ -32,7 +33,7 @@ const TipBtn = ({ title, children }) => (
 export default function LegacyRecordToolbar({
   title,
   operationLabel,
-  badgeLabel = "LOTE",
+  badgeLabel = t("livestock.lote3", "LOTE"),
   showSaveActions = false,
   showEditAction = false,
   showDeleteDuplicateActions = true,
@@ -66,8 +67,8 @@ export default function LegacyRecordToolbar({
   const celular = useCelular();
   /** As ações do menu "…" que este registro tem (o menu da página e a folha do celular usam esta lista). */
   const acoesDoMenu = [
-    { id: "layout", rotulo: "Layout do formulário", acao: onLayoutConfigClick },
-    { id: "campos", rotulo: "Campos personalizados", acao: onSettingsClick },
+    { id: "layout", rotulo: t("livestock.layoutDoFormulario", "Layout do formulário"), acao: onLayoutConfigClick },
+    { id: "campos", rotulo: t("livestock.camposPersonalizados", "Campos personalizados"), acao: onSettingsClick },
   ];
   const isFirst = currentIndex <= 0;
   const isLast = currentIndex >= total - 1;
@@ -80,13 +81,13 @@ export default function LegacyRecordToolbar({
         {/* Left nav group */}
         <div className="flex items-center h-full border-r border-slate-200">
           {onBack && (
-            <TipBtn title="Voltar">
+            <TipBtn title={t("common.voltar", "Voltar")}>
               <Button type="button" variant="ghost" size="icon" onClick={onBack} className={iconButtonClass}>
                 <ChevronLeft className="w-4 h-4" />
               </Button>
             </TipBtn>
           )}
-          <TipBtn title="Visualizar tabela">
+          <TipBtn title={t("livestock.visualizarTabela", "Visualizar tabela")}>
             <Button type="button" variant="ghost" size="icon" onClick={onToggleView} className={iconButtonClass}>
               <List className="w-4 h-4" />
             </Button>
@@ -94,7 +95,7 @@ export default function LegacyRecordToolbar({
         </div>
 
         {/* New */}
-        <TipBtn title="Novo registro">
+        <TipBtn title={t("livestock.novoRegistro2", "Novo registro")}>
           <Button
             type="button"
             variant="ghost"
@@ -108,7 +109,7 @@ export default function LegacyRecordToolbar({
 
         {/* Filter */}
         {onToggleFilter && (
-          <TipBtn title={filterActive ? "Filtro ativo — clique para gerenciar" : "Filtros"}>
+          <TipBtn title={filterActive ? t("livestock.filtroAtivoCliqueParaGerenciar", "Filtro ativo — clique para gerenciar") : t("common.filtros", "Filtros")}>
             <Button
               type="button"
               variant="ghost"
@@ -136,22 +137,22 @@ export default function LegacyRecordToolbar({
 
         {/* Record navigation */}
         <div className="flex items-center h-full border-l border-slate-200">
-          <TipBtn title="Primeiro registro">
+          <TipBtn title={t("common.primeiroRegistro", "Primeiro registro")}>
             <Button type="button" variant="ghost" size="icon" onClick={onFirst} disabled={!canNavigate || isFirst} className={iconButtonClass}>
               <ChevronsLeft className="w-4 h-4" />
             </Button>
           </TipBtn>
-          <TipBtn title="Registro anterior">
+          <TipBtn title={t("common.registroAnterior", "Registro anterior")}>
             <Button type="button" variant="ghost" size="icon" onClick={onPrevious} disabled={!canNavigate || isFirst} className={iconButtonClass}>
               <ChevronLeft className="w-4 h-4" />
             </Button>
           </TipBtn>
-          <TipBtn title="Próximo registro">
+          <TipBtn title={t("common.proximoRegistro", "Próximo registro")}>
             <Button type="button" variant="ghost" size="icon" onClick={onNext} disabled={!canNavigate || isLast} className={iconButtonClass}>
               <ChevronRight className="w-4 h-4" />
             </Button>
           </TipBtn>
-          <TipBtn title="Último registro">
+          <TipBtn title={t("common.ultimoRegistro", "Último registro")}>
             <Button type="button" variant="ghost" size="icon" onClick={onLast} disabled={!canNavigate || isLast} className={iconButtonClass}>
               <ChevronsRight className="w-4 h-4" />
             </Button>
@@ -160,7 +161,7 @@ export default function LegacyRecordToolbar({
 
         {/* Edit */}
         {showEditAction && (
-          <TipBtn title="Editar registro">
+          <TipBtn title={t("livestock.editarRegistro", "Editar registro")}>
             <Button type="button" variant="ghost" size="icon" onClick={onEditRecord} className={`${iconButtonClass} border-l border-slate-200`}>
               <Pencil className="w-4 h-4" />
             </Button>
@@ -169,14 +170,14 @@ export default function LegacyRecordToolbar({
 
         {/* Delete / Duplicate */}
         {showDeleteDuplicateActions && (
-          <TipBtn title="Excluir registro">
+          <TipBtn title={t("livestock.excluirRegistro", "Excluir registro")}>
             <Button type="button" variant="ghost" size="icon" onClick={onDelete} disabled={!canNavigate} className={`${iconButtonClass} border-l border-slate-200 hover:text-red-600 hover:bg-red-50`}>
               <Trash2 className="w-4 h-4" />
             </Button>
           </TipBtn>
         )}
         {showDeleteDuplicateActions && (
-          <TipBtn title="Duplicar registro">
+          <TipBtn title={t("livestock.duplicarRegistro", "Duplicar registro")}>
             <Button type="button" variant="ghost" size="icon" onClick={onDuplicate} disabled={!canNavigate} className={iconButtonClass}>
               <Copy className="w-4 h-4" />
             </Button>
@@ -186,12 +187,12 @@ export default function LegacyRecordToolbar({
         {/* Save / Cancel */}
         {showSaveActions && (
           <div className="flex items-center h-full border-l border-slate-200">
-            <TipBtn title="Salvar alterações">
+            <TipBtn title={t("livestock.salvarAlteracoes", "Salvar alterações")}>
               <Button type="button" variant="ghost" size="icon" onClick={onSave} className={`${iconButtonClass} text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50`}>
                 <Check className="w-4 h-4" />
               </Button>
             </TipBtn>
-            <TipBtn title="Descartar alterações">
+            <TipBtn title={t("livestock.descartarAlteracoes", "Descartar alterações")}>
               <Button type="button" variant="ghost" size="icon" onClick={onCancel} className={`${iconButtonClass} hover:text-red-600 hover:bg-red-50`}>
                 <X className="w-4 h-4" />
               </Button>
@@ -202,7 +203,7 @@ export default function LegacyRecordToolbar({
         {/* Right group */}
         <div className="ml-auto flex items-center h-full border-l border-slate-200">
           {showUtilityActions && (
-            <TipBtn title={attachDisabled ? "Salve o registro antes de anexar" : "Anexos"}>
+            <TipBtn title={attachDisabled ? t("livestock.salveORegistroAntesDeAnexar", "Salve o registro antes de anexar") : t("common.anexos", "Anexos")}>
               <Button type="button" variant="ghost" size="icon" onClick={onAttachClick} disabled={attachDisabled} className={iconButtonClass}>
                 <Paperclip className="w-4 h-4" />
               </Button>
@@ -220,11 +221,11 @@ export default function LegacyRecordToolbar({
               <DropdownMenuContent align="end" className="w-52 rounded-lg shadow-lg border border-slate-200 p-1">
                 <DropdownMenuItem onClick={onLayoutConfigClick} disabled={!onLayoutConfigClick} className="h-8 cursor-pointer gap-2 text-xs rounded-md">
                   <Settings2 className="w-3.5 h-3.5 text-slate-500" />
-                  Layout do formulário
+                  {t("livestock.layoutDoFormulario", "Layout do formulário")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onSettingsClick} disabled={!onSettingsClick} className="h-8 cursor-pointer gap-2 text-xs rounded-md">
                   <Settings2 className="w-3.5 h-3.5 text-slate-500" />
-                  Campos personalizados
+                  {t("livestock.camposPersonalizados", "Campos personalizados")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -233,7 +234,7 @@ export default function LegacyRecordToolbar({
             <FolhaDeMenu
               aberta={celular && menuAberto}
               aoFechar={() => setMenuAberto(false)}
-              titulo="Mais opções"
+              titulo={t("common.maisOpcoes", "Mais opções")}
               itens={acoesDoMenu.filter((a) => a.acao).map((a) => ({ id: a.id, titulo: a.rotulo, simbolo: "gearshape" }))}
               aoEscolher={(id) => acoesDoMenu.find((a) => a.id === id)?.acao?.()}
               testId="menu-do-registro"

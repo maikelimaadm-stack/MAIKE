@@ -30,6 +30,7 @@ import {
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { pontaNaCaixa } from "@/lib/maplibre/pontosNoMapa.js";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
+import { t } from "@/lib/i18n";
 
 /**
  * Seletor de local da tarefa — MapLibre M2-B1 (sem Maps JS de terceiros).
@@ -210,7 +211,7 @@ export default function TaskLocationPickerDialog({
         });
       } catch (err) {
         if (mountedRef.current) {
-          setMapError(mensagemFalhaMapa(err, "Falha ao criar o mapa."));
+          setMapError(mensagemFalhaMapa(err, t("maps.falhaAoCriarOMapa", "Falha ao criar o mapa.")));
         }
         return;
       }
@@ -231,7 +232,7 @@ export default function TaskLocationPickerDialog({
           setMapReady(true);
         } catch (err) {
           if (mountedRef.current) {
-            setMapError(err?.message || "Falha ao preparar camadas do seletor");
+            setMapError(err?.message || t("maps.falhaAoPrepararCamadasDoSeletor", "Falha ao preparar camadas do seletor"));
           }
         }
       };
@@ -242,7 +243,7 @@ export default function TaskLocationPickerDialog({
         if (created?.erroContornado?.()) return;
         const msg = e?.error?.message || e?.message || "Erro de estilo/tiles";
         if (/style|tile|fetch|network|xhr|401|403|404/i.test(String(msg))) {
-          setMapError("Falha ao carregar o estilo ou tiles do mapa. Tente novamente.");
+          setMapError(t("maps.falhaAoCarregarOEstiloOuTiles", "Falha ao carregar o estilo ou tiles do mapa. Tente novamente."));
         }
       };
 
@@ -274,11 +275,11 @@ export default function TaskLocationPickerDialog({
     };
 
     // Aguarda o Dialog renderizar o container
-    const t = window.setTimeout(boot, 0);
+    const tt = window.setTimeout(boot, 0);
 
     return () => {
       cancelled = true;
-      window.clearTimeout(t);
+      window.clearTimeout(tt);
       disposeMap();
     };
   }, [open, mapEpoch, disposeMap, mapLibrePronta]);
@@ -473,17 +474,17 @@ export default function TaskLocationPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] md:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Selecionar local da tarefa</DialogTitle>
-          <DialogDescription className="sr-only">Selecione o local no mapa</DialogDescription>
+          <DialogTitle>{t("maps.selecionarLocalDaTarefa", "Selecionar local da tarefa")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("maps.selecioneOLocalNoMapa", "Selecione o local no mapa")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
           <div className="flex items-center gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-acento)] bg-[var(--ds-acento-anel)] px-3 py-2 text-xs text-[var(--ds-acento-texto)]">
             <MapPin className="w-3.5 h-3.5 shrink-0" />
             <span>
-              Clique no ponto desejado no mapa para marcar e voltar ao formulário.
+              {t("maps.cliqueNoPontoDesejadoNoMapaPara", "Clique no ponto desejado no mapa para marcar e voltar ao formulário.")}
               {satNote
-                ? ` Basemap: ruas (OpenFreeMap). ${satNote} — o seletor legado usava satélite proprietário.`
-                : " Basemap: ruas (OpenFreeMap)."}
+                ? t("maps.basemapRuasOpenfreemapOSeletorLegadoUsava", " Basemap: ruas (OpenFreeMap). {{satNote}} — o seletor legado usava satélite proprietário.", { satNote })
+                : t("maps.basemapRuasOpenfreemap", " Basemap: ruas (OpenFreeMap).")}
             </span>
           </div>
           <div className="relative">
@@ -493,15 +494,15 @@ export default function TaskLocationPickerDialog({
             />
             {open && !mapReady && !mapError && (
               <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded-[var(--ds-r-campo)]">
-                <span className="text-sm font-semibold text-[var(--ds-texto)]">Carregando mapa…</span>
+                <span className="text-sm font-semibold text-[var(--ds-texto)]">{t("maps.carregandoMapa", "Carregando mapa…")}</span>
               </div>
             )}
             {mapError && (
               <div className="absolute inset-x-3 top-1/3 bg-[var(--ds-superficie)] rounded-[var(--ds-r-campo)] shadow-[var(--ds-s2)] p-4 space-y-2 z-10">
-                <p className="text-sm font-semibold text-[var(--ds-texto)]">Mapa indisponível</p>
+                <p className="text-sm font-semibold text-[var(--ds-texto)]">{t("maps.mapaIndisponivel", "Mapa indisponível")}</p>
                 <p className="text-xs text-[var(--ds-texto-2)]">{mapError}</p>
                 <Button type="button" onClick={retryMap} className="w-full">
-                  Tentar novamente
+                  {t("common.tentarNovamente", "Tentar novamente")}
                 </Button>
               </div>
             )}
@@ -509,7 +510,7 @@ export default function TaskLocationPickerDialog({
           {/* a saída visível (no iPhone, tocar fora da janela não é óbvio) */}
           <div className="flex justify-end">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} data-testid="local-tarefa-cancelar">
-              Cancelar
+              {t("common.cancelar", "Cancelar")}
             </Button>
           </div>
         </div>

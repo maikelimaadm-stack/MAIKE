@@ -14,15 +14,16 @@ import {
   notifySuccess,
   notifyWarning,
 } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 const STORAGE_KEY = "colunas_empresas_v2";
 
 const toastPersistenciaEmpresa = (registro, mensagemOk) => {
   if (registro?._isOffline || String(registro?.id || "").startsWith("offline_")) {
-    toast.message("Pendente de sincronização — será enviada quando a conexão voltar.");
+    toast.message(t("settings.pendenteDeSincronizacaoSeraEnviadaQuandoA", "Pendente de sincronização — será enviada quando a conexão voltar."));
     return;
   }
-  notifySuccess("Sucesso", mensagemOk);
+  notifySuccess(t("common.sucesso", "Sucesso"), mensagemOk);
 };
 
 export default function Empresa() {
@@ -59,7 +60,7 @@ export default function Empresa() {
     exportColumns: EMPRESAS_COLUNAS,
     getExportFieldValue: getEmpresaFieldValue,
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome || item.apelido || "Empresa" : "Nova empresa",
+      item?.id ? item.nome || item.apelido || t("settings.empresa", "Empresa") : t("settings.novaEmpresa", "Nova empresa"),
     getRecordCode: (/** @type {any} */ item) => {
       const n = item?.numero_empresa;
       return n != null && Number(n) > 0 ? String(n) : undefined;
@@ -79,7 +80,7 @@ export default function Empresa() {
         .join(" "),
     mapSearchSuggestion: (/** @type {any} */ e) => ({
       id: String(e.id),
-      label: e.apelido || e.nome || "Empresa",
+      label: e.apelido || e.nome || t("settings.empresa", "Empresa"),
       secondary:
         e.numero_empresa != null && Number(e.numero_empresa) > 0
           ? `Nº ${e.numero_empresa}`
@@ -97,7 +98,7 @@ export default function Empresa() {
     mutationFn: (data) => empresaService.createEmpresa(data),
     onSuccess: (criada) => {
       if (!criada?._isOffline && (!criada?.id || !(Number(criada.numero_empresa) > 0))) {
-        notifyError("Atenção", "Resposta incompleta ao salvar. Recarregue a lista.");
+        notifyError(t("common.atencao", "Atenção"), t("settings.respostaIncompletaAoSalvarRecarregueALista", "Resposta incompleta ao salvar. Recarregue a lista."));
         return;
       }
       mesclarEmpresaNaLista(criada);
@@ -114,17 +115,17 @@ export default function Empresa() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      toastPersistenciaEmpresa(criada, "Empresa cadastrada!");
+      toastPersistenciaEmpresa(criada, t("settings.empresaCadastrada", "Empresa cadastrada!"));
     },
     onError: (error) => {
       if (hasApiErrorCode(error, API_ERROR_CODES.EMPRESA_NAME_CONFLICT)) {
         notifyWarning(
-          "Atenção",
-          getApiErrorMessage(error, "Já existe uma empresa com este nome neste tenant."),
+          t("common.atencao", "Atenção"),
+          getApiErrorMessage(error, t("settings.jaExisteUmaEmpresaComEsteNome", "Já existe uma empresa com este nome neste tenant.")),
         );
         return;
       }
-      notifyWarning("Atenção", getApiErrorMessage(error, "Não foi possível cadastrar a empresa."));
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(error, t("settings.naoFoiPossivelCadastrarAEmpresa", "Não foi possível cadastrar a empresa.")));
     },
   });
 
@@ -146,17 +147,17 @@ export default function Empresa() {
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
       if (atualizada?.id) controller.chrome.onSelectionChange([String(atualizada.id)]);
-      toastPersistenciaEmpresa(atualizada, "Empresa atualizada!");
+      toastPersistenciaEmpresa(atualizada, t("settings.empresaAtualizada", "Empresa atualizada!"));
     },
     onError: (error) => {
       if (hasApiErrorCode(error, API_ERROR_CODES.EMPRESA_NAME_CONFLICT)) {
         notifyWarning(
-          "Atenção",
-          getApiErrorMessage(error, "Já existe uma empresa com este nome neste tenant."),
+          t("common.atencao", "Atenção"),
+          getApiErrorMessage(error, t("settings.jaExisteUmaEmpresaComEsteNome", "Já existe uma empresa com este nome neste tenant.")),
         );
         return;
       }
-      notifyWarning("Atenção", getApiErrorMessage(error, "Não foi possível atualizar a empresa."));
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(error, t("settings.naoFoiPossivelAtualizarAEmpresa", "Não foi possível atualizar a empresa.")));
     },
   });
 
@@ -179,9 +180,9 @@ export default function Empresa() {
         mesclarEmpresaNaLista(atualizada);
         controller.setEditingItem({ ...(controller.editingItem ?? {}), ...(atualizada ?? {}) });
         void queryClient.invalidateQueries({ queryKey: ["empresas"] });
-        notifySuccess("Sucesso", "Fuso horário da fazenda salvo.");
+        notifySuccess(t("common.sucesso", "Sucesso"), t("settings.fusoHorarioDaFazendaSalvo", "Fuso horário da fazenda salvo."));
       } catch (error) {
-        notifyWarning("Atenção", getApiErrorMessage(error, "Não foi possível salvar o fuso horário."));
+        notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(error, t("settings.naoFoiPossivelSalvarOFusoHorario", "Não foi possível salvar o fuso horário.")));
       }
     },
     [controller, mesclarEmpresaNaLista, queryClient],
@@ -206,24 +207,24 @@ export default function Empresa() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Empresa excluída" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("settings.empresaExcluida", "Empresa excluída") });
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueados.length === 1
             ? empresaService.descreverVinculosEmpresa(bloqueados[0].erro) ??
               getApiErrorMessage(
                 bloqueados[0].erro,
-                "Esta empresa não pôde ser excluída — pode haver registros vinculados.",
+                t("settings.estaEmpresaNaoPodeSerExcluidaPode", "Esta empresa não pôde ser excluída — pode haver registros vinculados."),
               )
-            : `${bloqueados.length} empresas não puderam ser excluídas.`,
+            : t("settings.empresasNaoPuderamSerExcluidas", "{{nBloqueados}} empresas não puderam ser excluídas.", { nBloqueados: bloqueados.length }),
         );
       }
     },
     onError: (err) => {
       controller.setDeleteState({ open: false, ids: [] });
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir."));
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir.")));
     },
   });
 
@@ -243,7 +244,7 @@ export default function Empresa() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as empresas. Verifique sua conexão e tente novamente.",
+        t("settings.naoFoiPossivelCarregarAsEmpresasVerifique", "Não foi possível carregar as empresas. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -258,17 +259,17 @@ export default function Empresa() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Empresas"
-      searchPlaceholder="Buscar empresas…"
+      workspaceTitle={t("settings.empresas", "Empresas")}
+      searchPlaceholder={t("settings.buscarEmpresas", "Buscar empresas…")}
       formId={FORMULARIO_EMPRESA_ID}
       columnsForCardsToolbar={EMPRESAS_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja excluir esta empresa? A ação pode falhar se houver registros vinculados.",
-        descriptionMany: (n) => `Deseja excluir ${n} empresas selecionadas?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("settings.desejaExcluirEstaEmpresaAAcaoPode", "Deseja excluir esta empresa? A ação pode falhar se houver registros vinculados."),
+        descriptionMany: (n) => t("settings.desejaExcluirEmpresasSelecionadas", "Deseja excluir {{n}} empresas selecionadas?", { n }),
       }}
       recordForm={
         <FormularioEmpresa

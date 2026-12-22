@@ -11,6 +11,8 @@ import {
   pendenciasDaArea,
 } from "@/domain/areas/regrasCadastroArea";
 import SeletorImportacao from "./SeletorImportacao";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** shadcn sem tipos de props no checkJs legado: alias `any`, sem dívida nova. */
 /** @type {Record<string, any>} */
@@ -18,17 +20,17 @@ const ui = CampoUi;
 const { Input } = ui;
 
 export const ROTULOS = Object.freeze({
-  nome: "Nome",
-  setor_id: "Setor",
-  tipo_cultura: "Tipo de uso",
-  tipo_pastagem: "Tipo de cultura",
-  tipo_infraestrutura: "Tipo de infraestrutura",
-  area_pastejada: "Área pastejada/arável",
-  aproveitamento: "Aproveitamento",
-  cor: "Cor",
-  coords: "Contorno",
-  sigla: "Sigla",
-  aproveitamento_classificacao: "Aproveitamento",
+  get nome() { return t("common.nome", "Nome"); },
+  get setor_id() { return t("maps.setor", "Setor"); },
+  get tipo_cultura() { return t("maps.tipoDeUso3", "Tipo de uso"); },
+  get tipo_pastagem() { return t("maps.tipoDeCultura2", "Tipo de cultura"); },
+  get tipo_infraestrutura() { return t("maps.tipoDeInfraestrutura", "Tipo de infraestrutura"); },
+  get area_pastejada() { return t("maps.areaPastejadaAravel", "Área pastejada/arável"); },
+  get aproveitamento() { return t("maps.aproveitamento", "Aproveitamento"); },
+  get cor() { return t("maps.cor", "Cor"); },
+  get coords() { return t("maps.contorno", "Contorno"); },
+  get sigla() { return t("maps.sigla", "Sigla"); },
+  get aproveitamento_classificacao() { return t("maps.aproveitamento", "Aproveitamento"); },
 });
 
 const selectClass =
@@ -55,7 +57,7 @@ export const pendenciasDaLinha = (l, setoresPorId) => {
     total_ha: arredondar2(l.hectares),
   });
   if (l.setor_id && !setoresPorId.has(l.setor_id)) {
-    pend.push({ campo: "setor_id", mensagem: "Setor não está entre os setores ativos desta empresa." });
+    pend.push({ campo: "setor_id", mensagem: t("maps.setorNaoEstaEntreOsSetoresAtivos", "Setor não está entre os setores ativos desta empresa.") });
   }
   return pend;
 };
@@ -98,49 +100,49 @@ function LinhaImportacao({
           <td className="p-1">
             {/* no celular, a área de toque da caixa tem 44 px (R17/HIG) */}
             <label className="flex items-center justify-center max-md:min-h-11 max-md:min-w-11">
-              <input type="checkbox" aria-label={`Selecionar ${l.origem}`} checked={selecionada} disabled={bloqueada} onChange={() => onAlternar(l.ref)} />
+              <input type="checkbox" aria-label={t("maps.selecionar", "Selecionar {{origem}}", { origem: l.origem })} checked={selecionada} disabled={bloqueada} onChange={() => onAlternar(l.ref)} />
             </label>
           </td>
           <td className="whitespace-nowrap p-1 text-[var(--ds-texto-2)]">{l.origem}</td>
           <td className="p-1">
             <Input
-              aria-label={`Nome ${l.origem}`}
+              aria-label={t("maps.nome2", "Nome {{origem}}", { origem: l.origem })}
               value={l.nome}
               disabled={bloqueada}
               onChange={(e) => onAlterar(l.ref, "nome", e.target.value)}
               className={`h-7 min-w-[140px] text-xs uppercase max-md:h-11 max-md:text-sm ${invalida("nome") ? invalidoClass : ""}`}
             />
-            {l.nomeOrigem === "sugerido" && <div className="text-xs text-[var(--ds-aviso-texto)]">Nome sugerido — confira</div>}
+            {l.nomeOrigem === "sugerido" && <div className="text-xs text-[var(--ds-aviso-texto)]">{t("maps.nomeSugeridoConfira", "Nome sugerido — confira")}</div>}
           </td>
           <td className="p-1">
-            <SeletorImportacao aria-label={`Setor ${l.origem}`} disabled={bloqueada} className={`${selectClass} ${invalida("setor_id") ? invalidoClass : ""}`} value={l.setor_id} onChange={(e) => onAlterar(l.ref, "setor_id", e.target.value)}>
-              <option value="">Selecione</option>
+            <SeletorImportacao aria-label={t("maps.setor3", "Setor {{origem}}", { origem: l.origem })} disabled={bloqueada} className={`${selectClass} ${invalida("setor_id") ? invalidoClass : ""}`} value={l.setor_id} onChange={(e) => onAlterar(l.ref, "setor_id", e.target.value)}>
+              <option value="">{t("common.selecione", "Selecione")}</option>
               {setores.map((s) => (
                 <option key={s.id} value={s.id}>{s.nome}</option>
               ))}
             </SeletorImportacao>
           </td>
           <td className="p-1">
-            <SeletorImportacao aria-label={`Tipo de uso ${l.origem}`} disabled={bloqueada} className={`${selectClass} ${invalida("tipo_cultura") ? invalidoClass : ""}`} value={l.tipo_cultura} onChange={(e) => onAlterar(l.ref, "tipo_cultura", e.target.value)}>
-              <option value="">Selecione</option>
+            <SeletorImportacao aria-label={t("maps.tipoDeUso4", "Tipo de uso {{origem}}", { origem: l.origem })} disabled={bloqueada} className={`${selectClass} ${invalida("tipo_cultura") ? invalidoClass : ""}`} value={l.tipo_cultura} onChange={(e) => onAlterar(l.ref, "tipo_cultura", e.target.value)}>
+              <option value="">{t("common.selecione", "Selecione")}</option>
               {TIPOS_USO.map((t) => (
-                <option key={t} value={t}>{t}</option>
+                <option key={t} value={t}>{mostrarGravado(t)}</option>
               ))}
             </SeletorImportacao>
           </td>
           <td className="whitespace-nowrap p-1 text-right tabular-nums" data-testid={`hectares-${l.ref}`}>
             {formatHectaresPt(l.hectares)}
-            {infra && <div className="text-xs text-[var(--ds-texto-2)]">grava 0 ha (infraestrutura)</div>}
+            {infra && <div className="text-xs text-[var(--ds-texto-2)]">{t("maps.grava0HaInfraestrutura", "grava 0 ha (infraestrutura)")}</div>}
           </td>
           <td className="p-1">
             {infra ? (
               <span className="text-[var(--ds-texto-3)]">—</span>
             ) : (
               <Input
-                aria-label={`Área pastejada ${l.origem}`}
+                aria-label={t("maps.areaPastejada", "Área pastejada {{origem}}", { origem: l.origem })}
                 value={l.area_pastejada}
                 disabled={bloqueada}
-                placeholder={l.tipo_cultura === "Reserva" || l.tipo_cultura === "APP" ? "0 se não houver" : "ha"}
+                placeholder={l.tipo_cultura === "Reserva" || l.tipo_cultura === "APP" ? t("maps.n0SeNaoHouver", "0 se não houver") : "ha"}
                 onChange={(e) => onAlterar(l.ref, "area_pastejada", e.target.value)}
                 className={`h-7 w-24 text-xs max-md:h-11 max-md:text-sm ${invalida("area_pastejada") ? invalidoClass : ""}`}
               />
@@ -148,32 +150,32 @@ function LinhaImportacao({
           </td>
           <td className="p-1">
             {infra ? (
-              <SeletorImportacao aria-label={`Infraestrutura ${l.origem}`} disabled={bloqueada} className={`${selectClass} ${invalida("tipo_infraestrutura") || invalida("tipo_pastagem") ? invalidoClass : ""}`} value={l.tipo_infraestrutura} onChange={(e) => onAlterar(l.ref, "tipo_infraestrutura", e.target.value)}>
-                <option value="">Selecione</option>
+              <SeletorImportacao aria-label={t("maps.infraestrutura2", "Infraestrutura {{origem}}", { origem: l.origem })} disabled={bloqueada} className={`${selectClass} ${invalida("tipo_infraestrutura") || invalida("tipo_pastagem") ? invalidoClass : ""}`} value={l.tipo_infraestrutura} onChange={(e) => onAlterar(l.ref, "tipo_infraestrutura", e.target.value)}>
+                <option value="">{t("common.selecione", "Selecione")}</option>
                 {TIPOS_INFRAESTRUTURA.map((t) => (
-                  <option key={t} value={t}>{t}</option>
+                  <option key={t} value={t}>{mostrarGravado(t)}</option>
                 ))}
               </SeletorImportacao>
             ) : (
-              <SeletorImportacao aria-label={`Tipo de cultura ${l.origem}`} disabled={bloqueada} className={`${selectClass} ${invalida("tipo_pastagem") ? invalidoClass : ""}`} value={l.tipo_pastagem} onChange={(e) => onAlterar(l.ref, "tipo_pastagem", e.target.value)}>
-                <option value="">{l.tipo_cultura === "Reserva" || l.tipo_cultura === "APP" ? "Opcional" : "Selecione"}</option>
+              <SeletorImportacao aria-label={t("maps.tipoDeCultura3", "Tipo de cultura {{origem}}", { origem: l.origem })} disabled={bloqueada} className={`${selectClass} ${invalida("tipo_pastagem") ? invalidoClass : ""}`} value={l.tipo_pastagem} onChange={(e) => onAlterar(l.ref, "tipo_pastagem", e.target.value)}>
+                <option value="">{l.tipo_cultura === "Reserva" || l.tipo_cultura === "APP" ? t("maps.opcional", "Opcional") : t("common.selecione", "Selecione")}</option>
                 {TIPOS_CULTURAS.map((t) => (
-                  <option key={t} value={t}>{t}</option>
+                  <option key={t} value={t}>{mostrarGravado(t)}</option>
                 ))}
               </SeletorImportacao>
             )}
           </td>
           <td className="p-1">
-            <SeletorImportacao aria-label={`Aproveitamento ${l.origem}`} disabled={bloqueada} className={selectClass} value={l.aproveitamento} onChange={(e) => onAlterar(l.ref, "aproveitamento", e.target.value)}>
+            <SeletorImportacao aria-label={t("maps.aproveitamento2", "Aproveitamento {{origem}}", { origem: l.origem })} disabled={bloqueada} className={selectClass} value={l.aproveitamento} onChange={(e) => onAlterar(l.ref, "aproveitamento", e.target.value)}>
               {APROVEITAMENTO.map((t) => (
-                <option key={t} value={t}>{t}</option>
+                <option key={t} value={t}>{mostrarGravado(t)}</option>
               ))}
             </SeletorImportacao>
           </td>
           <td className="p-1">
             <div className="flex items-center gap-1">
               <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: l.cor }} />
-              <SeletorImportacao aria-label={`Cor ${l.origem}`} disabled={bloqueada} className={selectClass} value={l.cor} onChange={(e) => onAlterar(l.ref, "cor", e.target.value)}>
+              <SeletorImportacao aria-label={t("maps.cor2", "Cor {{origem}}", { origem: l.origem })} disabled={bloqueada} className={selectClass} value={l.cor} onChange={(e) => onAlterar(l.ref, "cor", e.target.value)}>
                 {CORES_DISPONIVEIS.map((c) => (
                   <option key={c.cor} value={c.cor}>{c.nome}</option>
                 ))}
@@ -183,15 +185,15 @@ function LinhaImportacao({
           <td className="whitespace-nowrap p-1" data-testid={`estado-${l.ref}`}>
             {gravada ? (
               <span className="inline-flex items-center gap-1 font-medium text-[var(--ds-acento-texto)]">
-                <CheckCircle2 className="h-3 w-3" /> Gravada · nº {gravada.numero_area} (lote {gravada.lote})
+                <CheckCircle2 className="h-3 w-3" /> {tn("maps.gravadaNLote", "Gravada · nº {{numero_area}} (lote {{lote}})", { numero_area: gravada.numero_area, lote: gravada.lote })}
               </span>
             ) : pend.length === 0 ? (
               <span className="inline-flex items-center gap-1 text-[var(--ds-acento-texto)]">
-                <CheckCircle2 className="h-3 w-3" /> {conferida ? "Conferida" : "Sem pendência"}
+                <CheckCircle2 className="h-3 w-3" /> {conferida ? t("maps.conferida", "Conferida") : t("maps.semPendencia", "Sem pendência")}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-[var(--ds-erro)]">
-                <XCircle className="h-3 w-3" /> {pend.length} pendência(s)
+                <XCircle className="h-3 w-3" /> {tn("maps.pendenciaS", "{{nPend}} pendência(s)", { nPend: pend.length })}
               </span>
             )}
           </td>

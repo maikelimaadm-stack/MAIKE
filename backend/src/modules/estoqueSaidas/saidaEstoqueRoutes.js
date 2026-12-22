@@ -22,6 +22,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { NOME_MAXIMO, criarMotivoSaida, editarMotivoSaida, listarMotivosSaida } from './motivoSaidaEstoqueService.js';
+import { FINANCEIRO_LIGADO_AO_ESTOQUE, recusarCoercaoFinanceira } from '../financeiro/operacaoFinanceiraRoutes.js';
 import { MAX_ITENS, PADRAO_DECIMAL, PADRAO_OPERATION_ID, recusarCoercaoSaida } from './saidaEstoqueRegras.js';
 import { criar, detalhar, editar, excluir, listar } from './saidaEstoqueService.js';
 import { LOTES_ESCOLHIDOS } from '../estoqueFisico/loteEscolhaSchema.js';
@@ -46,6 +47,7 @@ const LISTAR = {
       produto_id: ID,
       data_de: DIA,
       data_ate: DIA,
+      sem_lancamento: { type: 'boolean' }, // D-PROD-677: só o que pode ser ligado a um lançamento da Central
       q: { type: 'string', maxLength: 64 },
       limit: { type: 'integer', minimum: 1, maximum: LIMITE_MAXIMO, default: LIMITE_PADRAO },
       cursor: { type: 'string', minLength: 1, maxLength: 512 },
@@ -68,7 +70,9 @@ const CRIAR = {
     properties: {
       empresa_id: ID, operation_id: OPERATION_ID, motivo_id: ID, data_saida: DIA,
       centro_custo_id: { anyOf: [ID, { type: 'null' }] }, centro_resultado_id: { anyOf: [ID, { type: 'null' }] }, observacao: TEXTO_NULO(500),
+      documento_numero: TEXTO_NULO(64), // D-PROD-671
       itens: { type: 'array', minItems: 1, maxItems: MAX_ITENS, items: ITEM },
+      financeiro: FINANCEIRO_LIGADO_AO_ESTOQUE, // D-PROD-673: "Gerar conta a receber" (o lançamento nasce ligado)
     },
   },
 };
@@ -118,6 +122,7 @@ export const registrarSaidaEstoqueRoutes = async (app) => {
   const autenticado = { onRequest: [app.autenticar] };
   app.addHook('preValidation', async (request) => {
     recusarCoercaoSaida(request.body);
+    recusarCoercaoFinanceira(/** @type {any} */ (request.body)?.financeiro?.documento); // D-PROD-673
   });
 
   app.get('/estoque/saidas', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) => listar(ctx(request), consulta(request)));

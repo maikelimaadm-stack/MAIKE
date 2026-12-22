@@ -2,6 +2,9 @@ import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
+import { avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
+import { TIPO_ATIVIDADE } from "@/lib/offline/sincronizacao/tiposDeEnvio";
+import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/chavesDasAtividades";
 import { useHojeDaFazenda } from "@/components/lancar-atividade/useHojeDaFazenda";
 import { algumTemCusto } from "@/components/processos-area/opcoesProcessoArea";
 import { agruparEtapasPendentes, historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
@@ -25,9 +28,41 @@ import {
   listarProdutosParaProcesso,
   listarTiposAtividade,
 } from "@/services/tarefaCadastroService";
+import { t } from "@/lib/i18n";
 
-/** Chave de todas as consultas da tela (o prefixo que as invalida juntas). */
-export const RAIZ_ATIVIDADES = "lancar-atividade";
+export { RAIZ_ATIVIDADES };
+
+/**
+ * D-PROD-691 — a atividade que espera envio, no formato da lista. Vários pastos: uma linha só, com os nomes deles.
+ * @param {any} p @param {string} fazenda
+ */
+const atividadeParaALista = (p, fazenda) => {
+  const { corpo, tela } = p ?? {};
+  if (!tela || tela.empresa_id !== fazenda) return null;
+  return {
+    data: corpo.data,
+    quantidade: corpo.quantidade,
+    observacao: corpo.observacao,
+    area_id: corpo.area_id ?? corpo.area_ids?.[0] ?? tela.area_id ?? null,
+    area_nome: corpo.centro_custo_id ? "" : tela.onde_nome,
+    centro_custo_id: corpo.centro_custo_id ?? null,
+    centro_custo_nome: corpo.centro_custo_id ? tela.onde_nome : "",
+    tipo_atividade_id: corpo.tipo_atividade_id ?? tela.tipo_id ?? null,
+    tipo_atividade_nome: tela.tipo_nome,
+    medido_em: tela.medido_em ?? null,
+    produtos: (corpo.produtos ?? []).map((/** @type {any} */ l) => ({ ...l, produto_nome: tela.nomes?.[l.produto_id], quantidade: l.quantidade_lancamento ?? l.quantidade, unidade: l.unidade_lancamento ?? l.unidade })),
+    maquinas: (corpo.maquinas ?? []).map((/** @type {any} */ m) => ({ ...m, bem_nome: tela.nomes?.[m.bem_id], implemento_nome: tela.nomes?.[m.implemento_bem_id] })),
+    mao_de_obra: (corpo.mao_de_obra ?? []).map((/** @type {any} */ l) => ({ ...l, parceiro_nome: tela.nomes?.[l.parceiro_id] })),
+    operador_nome: corpo.operador_nome ?? "",
+  };
+};
+
+/** Os lançamentos sem planejamento do servidor com os que esperam envio neste aparelho. @param {string} fazenda */
+const lerAvulsos = async (fazenda) =>
+  comOsDoAparelho(TIPO_ATIVIDADE, /** @type {any[]} */ ((await listarAvulsos({ empresaId: fazenda })) ?? []), {
+    paraTela: (p) => atividadeParaALista(p, fazenda),
+    doResultado: (r) => (Array.isArray(r?.apontamentos) ? r.apontamentos : r?.tipo_atividade_id ? [r] : []),
+  });
 
 /**
  * Grava o lançamento (novo ou editado): do planejamento ou sem planejamento.
@@ -71,8 +106,8 @@ export function useCentrosDeCustoDaAtividade(fazenda, ligado) {
 
 /**
  * ATIVIDADES-G1 (D-PROD-510) — os dados da tela Atividades e do fluxo de lançar: planejamentos, lançamentos sem
- * planejamento, cadastros para o formulário, a lista (histórico) e as ações de gravar e excluir. Só com internet,
- * pelos mesmos serviços de sempre; a tela e o fluxo compartilham as consultas (mesma chave).
+ * planejamento, cadastros para o formulário, a lista (histórico) e as ações de gravar e excluir. Lançar funciona sem
+ * internet (D-PROD-691); editar e excluir o que já está no servidor, só com ela; a tela e o fluxo compartilham as consultas (mesma chave).
  * @param {string} fazenda id da fazenda ("" sem fazenda: nada é buscado)
  */
 export function useLancarAtividadeDados(fazenda) {
@@ -88,7 +123,7 @@ export function useLancarAtividadeDados(fazenda) {
   });
   const avulsosQuery = useQuery({
     queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda],
-    queryFn: () => listarAvulsos({ empresaId: fazenda }),
+    queryFn: () => lerAvulsos(fazenda),
     enabled: habilitado,
     retry: false,
   });
@@ -128,7 +163,7 @@ export function useLancarAtividadeDados(fazenda) {
   const buscarHistorico = useCallback(async () => {
     const [procs, avuls] = await Promise.all([
       queryClient.fetchQuery({ queryKey: [RAIZ_ATIVIDADES, "processos", fazenda], queryFn: () => listarProcessosArea(fazenda) }),
-      queryClient.fetchQuery({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda], queryFn: () => listarAvulsos({ empresaId: fazenda }), retry: false }),
+      queryClient.fetchQuery({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda], queryFn: () => lerAvulsos(fazenda), retry: false }),
     ]);
     return historicoDeLancamentos(procs, avuls);
   }, [queryClient, fazenda]);
@@ -146,24 +181,50 @@ export function useLancarAtividadeDados(fazenda) {
 
   const invalidar = () => queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES] });
 
+  /** D-PROD-691: os nomes que a lista mostra enquanto o lançamento espera envio (o servidor só recebe os ids). @param {any} vars */
+  const nomesParaALista = (vars) => {
+    const processo = vars.origem === "planejamento" ? processos.find((p) => String(p.id) === String(vars.processoId)) : null;
+    const etapa = processo?.etapas?.find((/** @type {any} */ e) => String(e.id) === String(vars.etapaId));
+    const tipo = tipos.find((t) => String(t.id) === String(vars.tipoId ?? etapa?.tipo_atividade_id));
+    const ids = Array.isArray(vars.areaIds) && vars.areaIds.length ? vars.areaIds.map(String) : [String(vars.areaId ?? processo?.area_id ?? "")];
+    const centros = /** @type {any[]} */ (queryClient.getQueryData([RAIZ_ATIVIDADES, "centros-custo", fazenda]) ?? []);
+    const pastos = areas.filter((a) => ids.includes(String(a.id))).map((a) => a.nome).join(", ");
+    const usados = new Set([
+      ...(vars.dados?.produtos ?? []).map((/** @type {any} */ l) => l.produto_id),
+      ...(vars.dados?.maquinas ?? []).flatMap((/** @type {any} */ m) => [m.bem_id, m.implemento_bem_id]),
+      ...(vars.dados?.mao_de_obra ?? []).map((/** @type {any} */ l) => l.parceiro_id),
+    ].filter(Boolean).map(String));
+    const cadastros = [...produtos, ...maquinas, ...implementos, ...funcionarios].filter((c) => usados.has(String(c.id)));
+    return {
+      empresa_id: fazenda,
+      tipo_id: tipo?.id ?? null,
+      tipo_nome: tipo?.nome ?? etapa?.tipo_atividade_nome ?? "",
+      medido_em: tipo?.medido_em ?? null,
+      area_id: processo?.area_id ?? null,
+      onde_nome: vars.centroCustoId ? centros.find((c) => String(c.id) === String(vars.centroCustoId))?.nome ?? "" : pastos,
+      nomes: Object.fromEntries(cadastros.map((c) => [String(c.id), c.nome ?? c.nome_produto ?? c.rotulo ?? ""])),
+    };
+  };
+
   const salvar = useMutation({
     /** @param {any} vars @returns {Promise<any>} */
-    mutationFn: (vars) => gravarLancamento(vars, fazenda),
-    onSuccess: () => {
+    mutationFn: (vars) => gravarLancamento(vars.tipo === "lancar" ? { ...vars, dados: { ...vars.dados, tela: nomesParaALista(vars) } } : vars, fazenda),
+    onSuccess: (resposta) => {
       invalidar();
-      notifySuccess("Sucesso", "Lançamento gravado.");
+      if (avisarGuardado(resposta)) return;
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.lancamentoGravado", "Lançamento gravado."));
     },
   });
 
   const excluir = useMutation({
     /** @param {any} item */
     mutationFn: (item) =>
-      item.origem === "planejamento" ? excluirApontamento({ processoId: item.processo.id, apontamentoId: item.id }) : excluirAvulso(item.id),
+      soNoAparelho(item.id) ? excluirDoAparelho(item.id) : item.origem === "planejamento" ? excluirApontamento({ processoId: item.processo.id, apontamentoId: item.id }) : excluirAvulso(item.id),
     onSuccess: () => {
       invalidar();
-      notifySuccess("Sucesso", "Lançamento excluído.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.lancamentoExcluido", "Lançamento excluído."));
     },
-    onError: (err) => notifyError("Não foi possível excluir", getApiErrorMessage(err, "Tente de novo.")),
+    onError: (err) => notifyError(t("activities.naoFoiPossivelExcluir", "Não foi possível excluir"), getApiErrorMessage(err, t("activities.tenteDeNovo", "Tente de novo."))),
   });
 
   return {

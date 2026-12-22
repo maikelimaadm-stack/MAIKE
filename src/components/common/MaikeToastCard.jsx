@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, Check, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 /**
  * Cartão de notificação no modelo Base1 (foto: ícone circular + título + descrição + X).
@@ -46,7 +47,7 @@ export default function MaikeToastCard({
         <button
           type="button"
           className="mg-toast__close"
-          aria-label="Fechar"
+          aria-label={t("common.fechar", "Fechar")}
           onClick={onClose}
         >
           <X className="h-3.5 w-3.5" aria-hidden />

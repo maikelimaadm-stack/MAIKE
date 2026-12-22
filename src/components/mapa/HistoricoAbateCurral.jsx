@@ -6,14 +6,17 @@ import CartaoHistorico, { EstadoHistorico, LinhaHistorico, MolduraHistorico, Sel
 import { TituloBloco } from "@/components/mapa/detalhes-lote/blocos";
 import { ehMovimentoCancelado, tipoTemExclusao } from "@/domain/lotes/situacaoMovimento";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { dataNaTela, juntarData } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 function formatDateOnly(value) {
   const raw = String(value || "");
   if (!raw) return "-";
   const datePart = raw.includes("T") ? raw.split("T")[0] : raw;
   const [year, month, day] = datePart.split("-");
-  if (!year || !month || !day) return new Date(value).toLocaleDateString("pt-BR");
-  return `${day}/${month}/${year}`;
+  if (!year || !month || !day) return dataNaTela(new Date(value));
+  return juntarData(day, month, year);
 }
 
 /**
@@ -53,7 +56,7 @@ export default function HistoricoAbateCurral({ areaId }) {
     enabled: !!areaId && !!empresaSelecionadaId,
   });
 
-  const titulo = <TituloBloco>{`Histórico de Abate${!isLoading && historico.length > 0 ? ` (${historico.length})` : ""}`}</TituloBloco>;
+  const titulo = <TituloBloco>{t("maps.historicoDeAbate", "Histórico de Abate{{valor}}", { valor: !isLoading && historico.length > 0 ? ` (${historico.length})` : "" })}</TituloBloco>;
 
   // Erro: o estado de erro do Histórico de Movimentação (não "nenhum abate").
   if (isError && historico.length === 0) {
@@ -78,7 +81,7 @@ export default function HistoricoAbateCurral({ areaId }) {
     return (
       <>
         {titulo}
-        <MolduraHistorico estado={<EstadoHistorico>Nenhum abate encontrado</EstadoHistorico>} />
+        <MolduraHistorico estado={<EstadoHistorico>{t("maps.nenhumAbateEncontrado", "Nenhum abate encontrado")}</EstadoHistorico>} />
       </>
     );
   }
@@ -93,19 +96,19 @@ export default function HistoricoAbateCurral({ areaId }) {
             selos={
               <>
                 <SeloHistorico tom="data">{formatDateOnly(item.data)}</SeloHistorico>
-                <SeloHistorico>Abate</SeloHistorico>
+                <SeloHistorico>{t("maps.abate", "Abate")}</SeloHistorico>
               </>
             }
-            titulo={item.lote || "Sem lote"}
+            titulo={item.lote || t("maps.semLote", "Sem lote")}
             // Como no Histórico de Movimentação: o rodapé só existe para o abate que tem exclusão (do
             // ledger). Sem isso, o abate antigo ficava com uma faixa vazia no pé do cartão.
             rodape={tipoTemExclusao(item.raw) ? <ExcluirMovimentacao movimento={item.raw} /> : null}
           >
-            {!!item.quantidade && <LinhaHistorico rotulo="Quantidade">{item.quantidade} cab</LinhaHistorico>}
-            <LinhaHistorico rotulo="Data">{formatDateOnly(item.data)}</LinhaHistorico>
-            {!!item.peso_medio && <LinhaHistorico rotulo="Peso médio">{item.peso_medio} kg</LinhaHistorico>}
-            {!!item.destino && <LinhaHistorico rotulo="Destino">{item.destino}</LinhaHistorico>}
-            {!!item.observacoes && <LinhaHistorico rotulo="Detalhes">{item.observacoes}</LinhaHistorico>}
+            {!!item.quantidade && <LinhaHistorico rotulo={t("maps.quantidade", "Quantidade")}>{item.quantidade} cab</LinhaHistorico>}
+            <LinhaHistorico rotulo={t("maps.data", "Data")}>{formatDateOnly(item.data)}</LinhaHistorico>
+            {!!item.peso_medio && <LinhaHistorico rotulo={t("maps.pesoMedio", "Peso médio")}>{item.peso_medio} kg</LinhaHistorico>}
+            {!!item.destino && <LinhaHistorico rotulo={t("maps.destino", "Destino")}>{mostrarGravado(item.destino)}</LinhaHistorico>}
+            {!!item.observacoes && <LinhaHistorico rotulo={t("maps.detalhes", "Detalhes")}>{item.observacoes}</LinhaHistorico>}
           </CartaoHistorico>
         ))}
       </MolduraHistorico>

@@ -169,6 +169,21 @@ describe("manutenção do bem — lista e permissões", () => {
     expect(campos).toEqual({ itens: [{ produto_id: "p1", local_estoque_id: "d2", quantidade: "3", unidade: "UN" }] });
     expect(String(operationId)).toMatch(/^manut-/);
   });
+
+  it("D-PROD-702: corrigir manda a versão de quando a tela abriu (outra pessoa pode ter corrigido no meio)", async () => {
+    mocks.manutencoes = [{ ...MANUT_ABERTA, updatedAt: "2027-06-10T12:00:00.000Z" }];
+    abrir();
+    fireEvent.click(await screen.findByTestId("manutencao-linha"));
+    fireEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    await screen.findByTestId("tela-lancar-manutencao-bem");
+    fireEvent.change(screen.getByTestId("manutencao-peca-0-quantidade"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
+    await waitFor(() => expect(mocks.corrigir).toHaveBeenCalledTimes(1));
+    expect(mocks.corrigir.mock.calls[0][1]).toEqual({
+      itens: [{ produto_id: "p1", local_estoque_id: "d2", quantidade: "3", unidade: "UN" }],
+      versao_esperada: "2027-06-10T12:00:00.000Z",
+    });
+  });
 });
 
 describe("manutenção do bem — lançar com peças", () => {

@@ -4,6 +4,7 @@ import { B1LinhaTexto } from "@/components/cadastro/base1/B1Linhas";
 import { BotaoDeTexto, Dado } from "@/components/lancar-atividade/TelasDosItens";
 import { RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 /**
  * As peças pequenas das telas das máquinas do serviço. No celular cada uma é a peça do modelo Base1 (grupo, linha de
@@ -66,9 +67,9 @@ export function CampoTexto({ rotulo, valor, onMudar, erro = false, testId = unde
  */
 export function BotaoTirarProduto({ onClick }) {
   const celular = useCelular();
-  if (celular) return <BotaoDeTexto classeNoComputador="mk-atp__tirar" tom="erro" onClick={onClick}>Tirar o produto</BotaoDeTexto>;
+  if (celular) return <BotaoDeTexto classeNoComputador="mk-atp__tirar" tom="erro" onClick={onClick}>{t("machinery.tirarOProduto", "Tirar o produto")}</BotaoDeTexto>;
   return (
-    <button type="button" className="mk-atp__tirar" aria-label="Tirar o produto" onClick={onClick}>
+    <button type="button" className="mk-atp__tirar" aria-label={t("machinery.tirarOProduto", "Tirar o produto")} onClick={onClick}>
       <Lixeira size={18} aria-hidden />
     </button>
   );
@@ -86,5 +87,5 @@ export function IconeMais() {
  * @param {{ rotulo: string, enviando: boolean, onClick: () => void }} opcoes
  */
 export const rodapeDeGravar = ({ rotulo, enviando, onClick }) => (
-  <RodapeBotoes itens={[{ chave: "ok", rotulo: enviando ? "Gravando…" : rotulo, tom: "verde", desabilitado: enviando, onClick }]} />
+  <RodapeBotoes itens={[{ chave: "ok", rotulo: enviando ? t("machinery.gravando", "Gravando…") : rotulo, tom: "verde", desabilitado: enviando, onClick }]} />
 );

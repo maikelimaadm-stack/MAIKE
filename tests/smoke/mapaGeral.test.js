@@ -157,10 +157,11 @@ describe('MG8 — chave do Google Maps ausente', () => {
   it('sem chave, o carregador se declara não configurado e há mensagem pública', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '');
     const { isGoogleMapsConfigured } = await import('@/config/runtimeConfig');
-    const { GOOGLE_MAPS_MISSING_KEY_MESSAGE } = await import('@/lib/googleMaps');
+    const { GoogleMapsError, MAPS_ERROR_CODES } = await import('@/lib/googleMaps');
+    const mensagem = new GoogleMapsError(MAPS_ERROR_CODES.CONFIG_MISSING).message;
     expect(isGoogleMapsConfigured()).toBe(false);
-    expect(GOOGLE_MAPS_MISSING_KEY_MESSAGE).toEqual(expect.any(String));
-    expect(GOOGLE_MAPS_MISSING_KEY_MESSAGE.trim()).not.toBe('');
+    expect(mensagem).toEqual(expect.any(String));
+    expect(mensagem.trim()).not.toBe('');
   });
 
   it('Mapa Geral não depende mais da chave: MapLibre + basemap SSOT (D-PROD-65)', () => {
@@ -171,8 +172,9 @@ describe('MG8 — chave do Google Maps ausente', () => {
   });
 
   it('a mensagem pública não carrega valor de chave', async () => {
-    const { GOOGLE_MAPS_MISSING_KEY_MESSAGE } = await import('@/lib/googleMaps');
-    expect(GOOGLE_MAPS_MISSING_KEY_MESSAGE).not.toMatch(/AIza|key=/i);
+    const { GoogleMapsError, MAPS_ERROR_CODES } = await import('@/lib/googleMaps');
+    const mensagem = new GoogleMapsError(MAPS_ERROR_CODES.CONFIG_MISSING).message;
+    expect(mensagem).not.toMatch(/AIza|key=/i);
   });
 });
 

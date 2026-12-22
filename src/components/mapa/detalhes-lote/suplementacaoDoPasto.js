@@ -19,6 +19,8 @@ import { calcularNivelCocho } from "@/domain/suplementacao/nivelSuplementacao";
 import { FAROL_CONSUMO, cabecasQueConsomem, resumoDoFechamento } from "@/domain/suplementacao/fechamentoConsumo";
 import { COR_FAROL } from "@/domain/suplementacao/leituraCocho";
 import { normalizarTexto } from "@/domain/mapa/pontoCascata";
+import { diaEMesNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** @typedef {import("@/domain/suplementacao/nivelSuplementacao").NivelCocho} NivelCocho */
 /** @typedef {ReturnType<typeof resumoDoFechamento>} ResumoFechamento */
@@ -56,11 +58,11 @@ export function numeroBR(v, casas = 2) {
   if (n === null) return VAZIO;
   let r = Number(n.toFixed(casas));
   if (r === 0) r = 0;
-  return r.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(r, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
 /** Faixa de tolerância em pontos percentuais ("15", "12,5"). @param {number} faixa */
-const textoFaixa = (faixa) => faixa.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const textoFaixa = (faixa) => numeroNaTela(faixa, { maximumFractionDigits: 2 });
 
 /**
  * Áreas do ponto: `area_vinculada_ids` (lista) ou `area_vinculada_id` — a mesma
@@ -129,11 +131,11 @@ const produtoDoCocho = (ponto, nivel) => {
  * @param {NivelCocho} nivel
  */
 export function metaDoCocho(nivel) {
-  if (!nivel) return "Sem lançamento";
+  if (!nivel) return t("livestock.semLancamento", "Sem lançamento");
   if (!nivel.neutro && nivel.saldoKg !== null && nivel.saldoKg !== undefined) {
-    return `${nivel.rotuloCurto} · restam ${numeroBR(nivel.saldoKg, 0)} kg`;
+    return t("livestock.restamKg", "{{rotuloCurto}} · restam {{saldoKg}} kg", { rotuloCurto: nivel.rotuloCurto, saldoKg: numeroBR(nivel.saldoKg, 0) });
   }
-  return nivel.rotuloCurto || "Sem lançamento";
+  return nivel.rotuloCurto || t("livestock.semLancamento", "Sem lançamento");
 }
 
 /**
@@ -267,18 +269,18 @@ export function numerosDoCocho(cocho, { eventos } = {}) {
   const kpis = [
     {
       chave: "porCabeca",
-      rotulo: "Por cabeça (g/cab/dia)",
+      rotulo: t("livestock.porCabecaGCabDia", "Por cabeça (g/cab/dia)"),
       valor: numeroBR(gReal, 0),
       ...(gEsperado !== null ? { nota: `esperado ${numeroBR(gEsperado, 0)} g`, corNota: COR_NOTA } : {}),
     },
     {
       chave: "desvio",
-      rotulo: "Desvio da meta (%)",
+      rotulo: t("livestock.desvioDaMeta", "Desvio da meta (%)"),
       valor: numeroBR(desvio, 1),
       ...(desvio !== null && typeof faixa === "number"
         ? farol === "dentro"
-          ? { nota: `dentro de ±${textoFaixa(faixa)}%`, corNota: COR_DENTRO }
-          : { nota: `fora de ±${textoFaixa(faixa)}%`, corNota: COR_FORA }
+          ? { nota: t("livestock.dentroDaFaixa", "dentro de ±{{faixa}}%", { faixa: textoFaixa(faixa) }), corNota: COR_DENTRO }
+          : { nota: t("livestock.foraDaFaixa", "fora de ±{{faixa}}%", { faixa: textoFaixa(faixa) }), corNota: COR_FORA }
         : {}),
     },
   ];
@@ -286,17 +288,17 @@ export function numerosDoCocho(cocho, { eventos } = {}) {
   const sobraAnterior = positivo(nivel?.sobraAnteriorKg);
   /** @type {CelulaSupl[]} */
   const fornecimento = [
-    { chave: "produto", rotulo: "Produto", valor: cocho.produto },
+    { chave: "produto", rotulo: t("livestock.produto", "Produto"), valor: cocho.produto },
     {
       chave: "fornecido",
-      rotulo: "Total fornecido (kg)",
+      rotulo: t("livestock.totalFornecidoKg", "Total fornecido (kg)"),
       valor: numeroBR(nivel?.baseCicloKg, 2),
       ...(sobraAnterior !== null && nivel?.baseCicloKg !== null && nivel?.baseCicloKg !== undefined
-        ? { sub: `inclui ${numeroBR(sobraAnterior, 2)} kg de sobra anterior` }
+        ? { sub: t("livestock.incluiKgDeSobraAnterior", "inclui {{sobraAnterior}} kg de sobra anterior", { sobraAnterior: numeroBR(sobraAnterior, 2) }) }
         : {}),
     },
-    { chave: "consumido", rotulo: "Total consumido (kg)", valor: numeroBR(nivel?.consumoEstimadoKg, 2) },
-    { chave: "sobra", rotulo: "Sobra (resta) (kg)", valor: numeroBR(nivel?.saldoKg, 2) },
+    { chave: "consumido", rotulo: t("livestock.totalConsumidoKg", "Total consumido (kg)"), valor: numeroBR(nivel?.consumoEstimadoKg, 2) },
+    { chave: "sobra", rotulo: t("livestock.sobraRestaKg", "Sobra (resta) (kg)"), valor: numeroBR(nivel?.saldoKg, 2) },
   ];
 
   const pvReal = numero(resumo?.consumo_real_pv_percentual);
@@ -304,12 +306,12 @@ export function numerosDoCocho(cocho, { eventos } = {}) {
   const corFarol = comReferencia && pvReal !== null && pvEsperado !== null ? corDoFarolConsumo(farol) : null;
   /** @type {CelulaSupl[]} */
   const consumo = [
-    { chave: "consumoPasto", rotulo: "Consumo do pasto (kg/dia)", valor: numeroBR(nivel?.taxaConsumoKgDia, 2) },
-    { chave: "esperadoCab", rotulo: "Esperado/cab/dia (kg)", valor: numeroBR(gEsperado === null ? null : gEsperado / 1000, 3) },
-    { chave: "realizadoCab", rotulo: "Realizado/cab/dia (kg)", valor: numeroBR(gReal === null ? null : gReal / 1000, 3) },
+    { chave: "consumoPasto", rotulo: t("livestock.consumoDoPastoKgDia", "Consumo do pasto (kg/dia)"), valor: numeroBR(nivel?.taxaConsumoKgDia, 2) },
+    { chave: "esperadoCab", rotulo: t("livestock.esperadoCabDiaKg", "Esperado/cab/dia (kg)"), valor: numeroBR(gEsperado === null ? null : gEsperado / 1000, 3) },
+    { chave: "realizadoCab", rotulo: t("livestock.realizadoCabDiaKg", "Realizado/cab/dia (kg)"), valor: numeroBR(gReal === null ? null : gReal / 1000, 3) },
     {
       chave: "pv",
-      rotulo: "%PV real × esperado",
+      rotulo: t("livestock.pvRealEsperado", "%PV real × esperado"),
       valor: pvReal === null ? VAZIO : `${numeroBR(pvReal, 3)}% × ${pvEsperado === null ? VAZIO : `${numeroBR(pvEsperado, 3)}%`}`,
       ...(corFarol ? { bolinha: corFarol } : {}),
     },
@@ -359,7 +361,7 @@ export function reguaDoDesvio(desvio, faixa) {
     preso: livre !== posicao,
     faixa: f,
     desvio: d,
-    texto: `Desvio de ${numeroBR(d, 1)}% em relação à meta; ${dentro ? "dentro" : "fora"} da faixa de ±${textoFaixa(f)}%`,
+    texto: (dentro ? t("livestock.desvioDeEmRelacaoAMetaDentro", "Desvio de {{d}}% em relação à meta; dentro da faixa de ±{{f}}%", { d: numeroBR(d, 1), f: textoFaixa(f) }) : t("livestock.desvioDeEmRelacaoAMetaFora", "Desvio de {{d}}% em relação à meta; fora da faixa de ±{{f}}%", { d: numeroBR(d, 1), f: textoFaixa(f) })),
   };
 }
 
@@ -379,7 +381,7 @@ export function barraDoFornecimento(nivel) {
   return {
     consumido,
     sobra: 100 - consumido,
-    texto: `Consumido ${numeroBR(consumido, 0)}% do total fornecido; sobra ${numeroBR(100 - consumido, 0)}%`,
+    texto: t("livestock.consumidoDoTotalFornecidoSobra", "Consumido {{consumido}}% do total fornecido; sobra {{valor}}%", { consumido: numeroBR(consumido, 0), valor: numeroBR(100 - consumido, 0) }),
   };
 }
 
@@ -410,7 +412,7 @@ export function serieEsperadoReal(eventos, ponto) {
     pontos.push({
       chave: String(evento.id ?? `p-${i}`),
       dia,
-      rotulo: m ? `${m[3]}/${m[2]}` : VAZIO,
+      rotulo: m ? diaEMesNaTela(m[3], m[2]) : VAZIO,
       real,
       // Sem `ponto`: só o esperado do fechamento (o ideal do cadastro de hoje não é o daquele período).
       esperado: esperadoGramasCabDia({ resumo, fechado: evento, ponto: null }),
@@ -467,6 +469,6 @@ export function suplementacaoDoPasto({ suplementacao, areaId }) {
   return {
     cochos,
     primeiro,
-    titulos: { fornecimento: `Fornecimento${sufixo}`, consumo: `Consumo esperado / real${sufixo}` },
+    titulos: { fornecimento: `Fornecimento${sufixo}`, consumo: t("livestock.consumoEsperadoReal", "Consumo esperado / real{{sufixo}}", { sufixo }) },
   };
 }

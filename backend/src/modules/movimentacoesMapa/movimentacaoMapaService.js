@@ -8,6 +8,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { exigirEmpresaDosDocumentos } from '../../shared/jsonDocument/empresaDoDocumento.js';
 import { movimentoExigeCancelamento, rejeitarCamposReservados } from '../../shared/operacional/protecaoOperacional.js';
 import { MARCADOR_JUNCAO_LEGADO, TIPO_JUNCAO } from './juncaoConstantes.js';
 import {
@@ -140,6 +141,7 @@ export const criar = async (contexto, entrada) => {
     const dados = montarDocumento(auth.clienteId, entrada);
     // PR174-R2: fato material → 409 (com ledger: só comando certificado; sem ledger: inativo), antes de gravar/auditar.
     await exigirFatoGenericoForaDoLedger(tx, auth.clienteId, [dados], 'MovimentacaoMapa');
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, [dados]);
     // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
     await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados]);
     const registro = await inserirRegistro(tx, dados);

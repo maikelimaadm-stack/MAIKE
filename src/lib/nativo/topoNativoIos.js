@@ -8,6 +8,7 @@
  * Não pergunta em que aparelho está: quem liga é o `useTopoNativoIos`.
  */
 
+import { textoEmPortugues } from "@/lib/i18n";
 import { SF_DA_CLASSE } from "@/lib/icones/iconesDoSistema";
 
 /**
@@ -111,7 +112,7 @@ function simboloDoBotao(botao) {
 }
 
 /** D-PROD-564: o botão é o voltar da página (pelo nome que ele dá a quem ouve a tela)? */
-export const ehVoltar = (/** @type {string} */ rotulo) => /^\s*voltar\b/i.test(String(rotulo || ""));
+export const ehVoltar = (/** @type {string} */ rotulo) => /^\s*voltar\b/i.test(textoEmPortugues(rotulo));
 
 /** O botão está na tela (não escondido pelo estilo)? */
 function desenhado(/** @type {HTMLElement} */ no) {

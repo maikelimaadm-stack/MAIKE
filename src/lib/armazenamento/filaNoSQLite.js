@@ -18,6 +18,7 @@ import { acertarArquivos, gravacaoComArquivos, opcoesDaTransacao, soltarArquivos
 import { BANCO_DA_FILA, GRAVAR_LINHA_DA_FILA, LOJA_DA_FILA, itemDaLinhaDaFila, linhaDaFila } from './tabelasProprias.js';
 import { carregarArquivos } from './serializacao.js';
 import { lerArquivo } from './arquivosDoAparelho.js';
+import { t } from '@/lib/i18n';
 
 /**
  * Marca do item que veio do RESUMO (sem o payload). Fica no item e nas cópias dele (`{...item}`): gravar um item
@@ -155,5 +156,5 @@ export const acrescentarNaFila = (itens) =>
         await ex.rodarVarios([{ statement: GRAVAR_LINHA_DA_FILA, values: linha.valores }, ...comandos]);
       }
     },
-    { nome: 'cópia da fila de envio' },
+    { nome: t("sync.copiaDaFilaDeEnvio", "cópia da fila de envio") },
   );

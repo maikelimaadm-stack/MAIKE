@@ -18,6 +18,7 @@ const SETOR_AREAS = vi.hoisted(() => ({
 vi.mock("@/hooks/useSetorAreas", () => ({ default: () => SETOR_AREAS }));
 
 import FormularioMovimentacaoLote from "@/components/lotes/FormularioMovimentacaoLote";
+import { semTraducao } from "./helpers/semTraducao";
 
 const LOTES = [
   { id: "l1", categoria: "BOI", quantidade_cabecas: 150, area_atual_id: "area-a" },
@@ -33,7 +34,7 @@ afterEach(cleanup);
 
 describe("D-PROD-432 — visual do Mover Lotes", () => {
   it("MV1: a chave é o ToggleSwitch padrão, com o texto 'Mover todos?'", () => {
-    const src = readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8");
+    const src = semTraducao(readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8"));
     expect(src).toContain('<ToggleSwitch ariaLabel="Mover todos?"');
     expect(src).not.toContain("Movimentar todo o lote?");
   });

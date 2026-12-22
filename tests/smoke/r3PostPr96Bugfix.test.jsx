@@ -56,7 +56,6 @@ vi.mock('@/services/mapaCacheService', () => ({
 vi.mock('@/lib/googleMaps', () => ({
   loadGoogleMaps: () => Promise.reject(new Error('skip')),
   isGoogleMapsConfigured: () => false,
-  GOOGLE_MAPS_MISSING_KEY_MESSAGE: 'Mapa indisponível (teste)',
 }));
 
 beforeEach(() => {

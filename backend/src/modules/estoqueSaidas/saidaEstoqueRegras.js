@@ -74,6 +74,7 @@ export const normalizarCriacao = (corpo) => {
   const dataSaida = diaDoCorpo(c.data_saida, 'data_saida');
   if (!dataSaida) throw invalido('data_saida é obrigatória', { field: 'data_saida' });
   const observacao = textoDoCorpo(c.observacao, 'observacao') ?? null;
+  const documento = documentoDoCorpo(c.documento_numero);
   const bruto = Array.isArray(c.itens) ? c.itens : [];
   if (!bruto.length || bruto.length > MAX_ITENS) throw invalido(`informe de 1 a ${MAX_ITENS} itens`, { field: 'itens', reason: 'quantidade_de_itens' });
   const itens = bruto.map((i, indice) => {
@@ -93,7 +94,21 @@ export const normalizarCriacao = (corpo) => {
   return {
     empresa_id: c.empresa_id, operation_id: c.operation_id, motivo_id: motivoId, data_saida: dataSaida, observacao,
     centro_custo_id: idOpcional(c.centro_custo_id), centro_resultado_id: idOpcional(c.centro_resultado_id), itens,
+    // D-PROD-671: só quando vem (ausente = na edição, o documento gravado fica; null = tira).
+    ...(documento !== undefined ? { documento_numero: documento } : {}),
   };
+};
+
+/**
+ * D-PROD-671 — documento da saída (como na entrada): aparado, até 64 caracteres; a identidade é o número aparado e em
+ * maiúsculas (comparado assim no banco). undefined = ausente; null = vazio.
+ * @param {unknown} valor
+ * @returns {string|null|undefined}
+ */
+export const documentoDoCorpo = (valor) => {
+  const documento = textoDoCorpo(valor, 'documento_numero');
+  if (documento && [...documento].length > 64) throw invalido('documento_numero passa de 64 caracteres', { field: 'documento_numero', reason: 'tamanho' });
+  return documento;
 };
 
 /** Corpo da exclusão. @param {string} id @param {unknown} corpo */
@@ -120,7 +135,10 @@ export const normalizarEdicao = (id, corpo) => {
   if (CAMPOS_FISICOS.some((k) => c[k] !== undefined)) {
     return { modo: MODO_SUBSTITUICAO, id, empresa_id: c.empresa_id, versao: c.versao, motivo_edicao: motivoEdicao, saida: normalizarCriacao(c) };
   }
-  return { modo: MODO_METADADOS, id, empresa_id: c.empresa_id, versao: c.versao, motivo_edicao: motivoEdicao, observacao: textoDoCorpo(c.observacao, 'observacao') };
+  return {
+    modo: MODO_METADADOS, id, empresa_id: c.empresa_id, versao: c.versao, motivo_edicao: motivoEdicao, observacao: textoDoCorpo(c.observacao, 'observacao'),
+    documento_numero: documentoDoCorpo(c.documento_numero), // D-PROD-671: undefined = não muda
+  };
 };
 
 /** Fingerprint canônico (ordem FIXA de chaves). @param {ReturnType<typeof normalizarCriacao>} s */
@@ -132,6 +150,8 @@ export const fingerprintDaCriacao = (s) => ({
   centro_custo_id: s.centro_custo_id,
   centro_resultado_id: s.centro_resultado_id,
   observacao: s.observacao,
+  // D-PROD-671: o documento entra no fingerprint só quando vem (o reenvio de antes continua casando).
+  ...(s.documento_numero !== undefined ? { documento_numero: s.documento_numero } : {}),
   // D-PROD-282: a escolha de lotes entra no fingerprint só quando vem (o reenvio de antes continua casando).
   itens: s.itens.map((i) => (i.lotes ? [i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.lotes.map((l) => [l.estoque_lote_nota_id, l.quantidade])] : [i.produto_id, i.local_estoque_id, i.unidade, i.quantidade])),
 });

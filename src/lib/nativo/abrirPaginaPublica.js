@@ -14,7 +14,7 @@
  * site oficial (`SITE_OFICIAL`). No site, vale a origem em que a pessoa está (produção ou prévia).
  */
 import { Browser } from "@capacitor/browser";
-import { Capacitor } from "@capacitor/core";
+import { ehAndroid, ehIos } from "@/lib/nativo/plataforma";
 import { SITE_OFICIAL } from "@/lib/legal/infoLegal";
 
 /** As páginas públicas que os menus abrem, pelo nome. */
@@ -26,14 +26,7 @@ export const PAGINAS_PUBLICAS = Object.freeze({
 });
 
 /** @returns {boolean} */
-function noAparelho() {
-  try {
-    const plataforma = Capacitor.getPlatform();
-    return plataforma === "ios" || plataforma === "android";
-  } catch {
-    return false;
-  }
-}
+const noAparelho = () => ehIos() || ehAndroid();
 
 /**
  * @param {string} pagina nome em `PAGINAS_PUBLICAS` (ex.: "termos")

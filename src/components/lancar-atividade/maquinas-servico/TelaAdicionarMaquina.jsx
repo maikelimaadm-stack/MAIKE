@@ -3,6 +3,7 @@ import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { LancLoteRodape } from "@/components/lotes/LancamentoLoteUi";
 import { B1LinhaAviso, B1LinhaEscolha, B1LinhasGrupo, B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
 import { TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * "Adicionar máquina" ao serviço (artefato: Bve), nas linhas do modelo Base1: a máquina, o implemento (opcional) e o
@@ -32,11 +33,11 @@ export default function TelaAdicionarMaquina({ sub, op, enviando = false, onConf
   const outroServico = form.bem_id ? emUso.get(form.bem_id) : null;
 
   return (
-    <CascaDetalhe titulo="Adicionar máquina" sub={sub} onVoltar={onVoltar} chaveTela="escalar-maquina" anim="empurrar" data-testid="atividade-tela-maquina-andamento">
-      <B1LinhasTela salvar={<LancLoteRodape onCancelar={onVoltar} textoAcao="Adicionar" textoEnviando="Gravando…" enviando={Boolean(enviando)} tipoAcao="button" onAcao={confirmar} />}>
+    <CascaDetalhe titulo={t("machinery.adicionarMaquina", "Adicionar máquina")} sub={sub} onVoltar={onVoltar} chaveTela="escalar-maquina" anim="empurrar" data-testid="atividade-tela-maquina-andamento">
+      <B1LinhasTela salvar={<LancLoteRodape onCancelar={onVoltar} textoAcao={t("common.adicionar", "Adicionar")} textoEnviando={t("machinery.gravando", "Gravando…")} enviando={Boolean(enviando)} tipoAcao="button" onAcao={confirmar} />}>
         <B1LinhasGrupo>
           <B1LinhaEscolha
-            rotulo="Máquina"
+            rotulo={t("machinery.maquina", "Máquina")}
             obrigatorio
             valor={form.bem_id}
             opcoes={op.maquinas}
@@ -46,18 +47,18 @@ export default function TelaAdicionarMaquina({ sub, op, enviando = false, onConf
             }}
             erro={erros.includes("bem")}
             testId="andamento-maquina"
-            textoVazio="Nenhuma máquina ativa"
+            textoVazio={t("machinery.nenhumaMaquinaAtiva", "Nenhuma máquina ativa")}
           />
           <B1LinhaEscolha
-            rotulo="Implemento"
+            rotulo={t("machinery.implemento", "Implemento")}
             valor={form.implemento_bem_id}
             opcoes={op.implementos}
             onEscolher={(v) => setForm((f) => ({ ...f, implemento_bem_id: v }))}
-            vazio="Nenhum"
+            vazio={t("machinery.nenhum", "Nenhum")}
             testId="andamento-implemento"
           />
           <B1LinhaEscolha
-            rotulo="Responsável"
+            rotulo={t("machinery.responsavel", "Responsável")}
             obrigatorio
             valor={form.operador_id}
             opcoes={op.pessoas}
@@ -67,14 +68,14 @@ export default function TelaAdicionarMaquina({ sub, op, enviando = false, onConf
             }}
             erro={erros.includes("operador")}
             testId="andamento-responsavel"
-            textoVazio={TEXTO_SEM_FUNCIONARIO}
+            textoVazio={t("machinery.nenhumFuncionarioNestaFazendaCadastreEmParceiros", "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário.")}
           />
         </B1LinhasGrupo>
-        {op.pessoas.length ? null : <B1LinhaAviso>{TEXTO_SEM_FUNCIONARIO}</B1LinhaAviso>}
-        {outroServico ? <B1LinhaAviso>Esta máquina já está em {outroServico}. Pode adicionar assim mesmo.</B1LinhaAviso> : null}
+        {op.pessoas.length ? null : <B1LinhaAviso>{t("machinery.nenhumFuncionarioNestaFazendaCadastreEmParceiros", "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário.")}</B1LinhaAviso>}
+        {outroServico ? <B1LinhaAviso>{tn("machinery.estaMaquinaJaEstaEmPodeAdicionar", "Esta máquina já está em {{outroServico}}. Pode adicionar assim mesmo.", { outroServico })}</B1LinhaAviso> : null}
         {onDepois ? (
           <button type="button" className="mk-atp__link" onClick={onDepois} data-testid="andamento-maquina-depois">
-            Colocar depois
+            {t("machinery.colocarDepois", "Colocar depois")}
           </button>
         ) : null}
       </B1LinhasTela>

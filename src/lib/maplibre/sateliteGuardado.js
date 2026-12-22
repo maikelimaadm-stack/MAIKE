@@ -14,6 +14,7 @@
  * (teste em Node, navegador restrito) a fonte pede `https://` direto.
  */
 import { mapLibreCarregada } from "./carregarMapLibre.js";
+import { t } from "@/lib/i18n";
 
 export const PROTOCOLO_SATELITE = "maike-sat";
 const NOME_DO_CACHE = "maike-satelite-v1";
@@ -144,7 +145,7 @@ export const carregarTileSatelite = async (params, abortController, deps = {}) =
   const agora = deps.agora || Date.now;
   const fresco = await lerTileGuardado(url, semInternet() ? VALIDADE_MS : FRESCO_MS, agora);
   if (fresco) return { data: fresco };
-  if (semInternet()) throw new Error(`Sem internet e sem cópia: ${chaveDoTile(url)}`);
+  if (semInternet()) throw new Error(t("maps.semInternetESemCopia", "Sem internet e sem cópia: {{url}}", { url: chaveDoTile(url) }));
 
   const fetchImpl = deps.fetchImpl || fetch;
   let resp;

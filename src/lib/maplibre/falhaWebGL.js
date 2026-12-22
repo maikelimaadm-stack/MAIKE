@@ -10,11 +10,10 @@
  * explicar o que fazer e deixar tentar de novo.
  */
 
-export const MENSAGEM_WEBGL_DESLIGADO =
-  "O navegador está com o WebGL (aceleração gráfica) desligado, e o mapa precisa dele. " +
-  "No Chrome/Edge, ative “Usar aceleração gráfica quando disponível” em Configurações › Sistema " +
-  "(chrome://settings/system) e reinicie o navegador. Se já estiver ativado, feche todas as janelas " +
-  "do navegador e abra de novo; se continuar, atualize o driver de vídeo ou teste em outro navegador.";
+import { t } from "@/lib/i18n";
+
+export const mensagemWebglDesligado = () =>
+  t("maps.oNavegadorEstaComOWebglDesligado", "O navegador está com o WebGL (aceleração gráfica) desligado, e o mapa precisa dele. No Chrome/Edge, ative “Usar aceleração gráfica quando disponível” em Configurações › Sistema (chrome://settings/system) e reinicie o navegador. Se já estiver ativado, feche todas as janelas do navegador e abra de novo; se continuar, atualize o driver de vídeo ou teste em outro navegador.");
 
 const RE_FALHA_WEBGL = /webgl|webglcontextcreationerror|GL_VENDOR|GL_RENDERER|BindToCurrentSequence/i;
 
@@ -55,8 +54,8 @@ export function ehFalhaDeWebGL(erro) {
  * @param {unknown} erro
  * @param {string} [padrao]
  */
-export function mensagemFalhaMapa(erro, padrao = "Não foi possível iniciar o mapa.") {
-  if (ehFalhaDeWebGL(erro)) return MENSAGEM_WEBGL_DESLIGADO;
+export function mensagemFalhaMapa(erro, padrao = t("maps.naoFoiPossivelIniciarOMapa", "Não foi possível iniciar o mapa.")) {
+  if (ehFalhaDeWebGL(erro)) return mensagemWebglDesligado();
   const msg = String(/** @type {any} */ (erro)?.message ?? "").trim();
   if (!msg || msg.startsWith("{")) return padrao;
   return msg;

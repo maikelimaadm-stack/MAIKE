@@ -6,6 +6,7 @@ import { ehDiaValido, formatarDia } from "@/lib/diaCivil";
 import { ROTULO_CONDICAO, ROTULO_CONTEUDO, ROTULO_DIRECAO } from "@/services/operacaoFinanceiraService";
 import { ROTULO_SITUACAO_REGISTRO, Selo } from "@/components/financeiroGestao/ConsultaLancamento";
 import { situacaoNaLista } from "@/components/financeiroGestao/lancamentoModelo";
+import { t } from "@/lib/i18n";
 
 export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v2";
 
@@ -16,16 +17,16 @@ export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v2";
  */
 export const LANCAMENTOS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
-  { id: "status", label: "Situação", default: true, sortable: true, width: 118 },
-  { id: "direcao", label: "Direção", default: false, sortable: true, width: 100 },
-  { id: "parceiro", label: "Parceiro", default: true, sortable: true, width: 150 },
-  { id: "data_emissao", label: "Emissão", default: false, sortable: true, width: 100 },
-  { id: "valor_total", label: "Total", default: true, sortable: true, align: "right", width: 110 },
-  { id: "saldo_aberto", label: "Em aberto", default: true, sortable: true, align: "right", width: 110 },
-  { id: "proximo_vencimento", label: "Próx. vencimento", default: true, sortable: true, width: 104 },
-  { id: "condicao", label: "Condição", default: false, sortable: true, width: 100 },
-  { id: "conteudo", label: "Conteúdo", default: false, sortable: true, width: 120 },
-  { id: "tem_estoque", label: "Estoque", default: false, sortable: true, align: "center", width: 80 },
+  { id: "status", get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 118 },
+  { id: "direcao", get label() { return t("finance.direcao", "Direção"); }, default: false, sortable: true, width: 100 },
+  { id: "parceiro", get label() { return t("finance.parceiro", "Parceiro"); }, default: true, sortable: true, width: 150 },
+  { id: "data_emissao", get label() { return t("finance.emissao", "Emissão"); }, default: false, sortable: true, width: 100 },
+  { id: "valor_total", get label() { return t("finance.total", "Total"); }, default: true, sortable: true, align: "right", width: 110 },
+  { id: "saldo_aberto", get label() { return t("finance.emAberto", "Em aberto"); }, default: true, sortable: true, align: "right", width: 110 },
+  { id: "proximo_vencimento", get label() { return t("finance.proxVencimento", "Próx. vencimento"); }, default: true, sortable: true, width: 104 },
+  { id: "condicao", get label() { return t("common.condicao", "Condição"); }, default: false, sortable: true, width: 100 },
+  { id: "conteudo", get label() { return t("finance.conteudo", "Conteúdo"); }, default: false, sortable: true, width: 120 },
+  { id: "tem_estoque", get label() { return t("common.estoque", "Estoque"); }, default: false, sortable: true, align: "center", width: 80 },
 ];
 
 /** Cards: parceiro é o título e o nº é o código; no celular, Situação, Total e Próx. vencimento. */
@@ -77,7 +78,7 @@ export const valorDoCampoLancamento = (locale, hoje = undefined) => (/** @type {
   if (id === "proximo_vencimento") return item.proximo_vencimento ? formatarDia(item.proximo_vencimento, locale) : "";
   if (id === "condicao") return ROTULO_CONDICAO[/** @type {keyof typeof ROTULO_CONDICAO} */ (item.condicao)] ?? "";
   if (id === "conteudo") return ROTULO_CONTEUDO[/** @type {keyof typeof ROTULO_CONTEUDO} */ (item.conteudo)] ?? "";
-  if (id === "tem_estoque") return item.tem_estoque ? "Sim" : "Não";
+  if (id === "tem_estoque") return item.tem_estoque ? t("common.sim", "Sim") : t("common.nao", "Não");
   return "";
 };
 

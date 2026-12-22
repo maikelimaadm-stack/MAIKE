@@ -81,7 +81,9 @@ describe("R1 — data dos manejos no fuso da fazenda", () => {
     comFazenda(<FormularioMorte lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
     // D-PROD-569: a causa é campo de escolha (menu suspenso).
     await act(async () => { fireEvent.click(screen.getByLabelText(/^Causa/)); });
-    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Doença" })); });
+    // Espera a opção FORA do `act`: dentro dele, a busca desliga o ambiente de teste e qualquer redesenho vira aviso.
+    const opcaoDaLista = await screen.findByRole("option", { name: "Doença" });
+    await act(async () => { fireEvent.click(opcaoDaLista); });
     fireEvent.click(screen.getByRole("checkbox", { name: "Baixar Boi 25 a 36 meses" }));
     fireEvent.change(screen.getByLabelText("Quantidade de Boi 25 a 36 meses"), { target: { value: "2" } });
     await act(async () => { await Promise.resolve(); });
@@ -128,7 +130,8 @@ describe("R2 — Morte e Saída não cortam quantidade em silêncio", () => {
     render(<FormularioMorte lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
     // D-PROD-569: a causa é campo de escolha (menu suspenso).
     await act(async () => { fireEvent.click(screen.getByLabelText(/^Causa/)); });
-    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Doença" })); });
+    const opcaoDaLista = await screen.findByRole("option", { name: "Doença" });
+    await act(async () => { fireEvent.click(opcaoDaLista); });
     fireEvent.click(screen.getByRole("checkbox", { name: "Baixar Boi 25 a 36 meses" }));
     const campo = screen.getByLabelText("Quantidade de Boi 25 a 36 meses");
     fireEvent.change(campo, { target: { value: "2.5" } });

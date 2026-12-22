@@ -5,6 +5,7 @@ import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { lerEmpresaSelecionadaIdArmazenada } from "@/lib/empresa/empresaSelecionada";
 import { getOfflineTenant } from "@/lib/offline/offlineTenant";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-567 (item 1) — o "hoje" dos manejos do rebanho é o dia civil da FAZENDA (`Empresa.fuso_horario`), o mesmo
@@ -55,8 +56,8 @@ export function useHojeDaFazenda(empresaIdInformado) {
  * @returns {string|null}
  */
 export const conferirDataDoManejo = (data, hoje) => {
-  if (!data) return "Informe a data";
-  if (hoje && String(data) > String(hoje)) return "A data não pode ser depois de hoje na fazenda";
+  if (!data) return t("livestock.informeAData", "Informe a data");
+  if (hoje && String(data) > String(hoje)) return t("livestock.aDataNaoPodeSerDepoisDe", "A data não pode ser depois de hoje na fazenda");
   return null;
 };
 

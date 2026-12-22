@@ -3,6 +3,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 import B1Escolha from "@/components/cadastro/base1/B1Escolha";
 import B1Linha from "@/components/cadastro/base1/B1Linha";
+import { t } from "@/lib/i18n";
 
 export { textoDeLinha };
 
@@ -30,12 +31,12 @@ export default function B1LinhaEscolha({
   valor,
   opcoes,
   onEscolher,
-  vazio = "Escolher",
+  vazio = t("common.escolher", "Escolher"),
   obrigatorio = false,
   erro = false,
   testId,
   semPesquisa = false,
-  textoVazio = "Nada para escolher",
+  textoVazio = t("common.nadaParaEscolher", "Nada para escolher"),
   travado = false,
   detalhe = null,
   nota = null,
@@ -75,7 +76,7 @@ export default function B1LinhaEscolha({
         aberto={aberto}
         onFechar={() => setAberto(false)}
         ancora={() => botaoRef.current}
-        titulo={titulo ?? (typeof rotulo === "string" ? rotulo : "Escolher")}
+        titulo={titulo ?? (typeof rotulo === "string" ? rotulo : t("common.escolher", "Escolher"))}
         valor={valor}
         opcoes={opcoes}
         onEscolher={onEscolher}

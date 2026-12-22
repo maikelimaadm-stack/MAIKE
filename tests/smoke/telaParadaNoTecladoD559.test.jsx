@@ -17,9 +17,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { prenderTelaNoTeclado, focarSemRolar } from "@/lib/nativo/telaParadaNoTeclado";
 import BarraDePesquisaNoTeclado from "@/components/cadastro/base1/BarraDePesquisaNoTeclado";
+import { semTraducao } from "./helpers/semTraducao";
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 
 afterEach(() => {
   cleanup();
@@ -113,7 +114,7 @@ describe("T5: a pesquisa como no app de referência (D-PROD-564: sem o X fora do
 });
 
 describe("T6: o menu de baixo com as 5 abas juntas e ícones menores", () => {
-  const ler = (f) => fs.readFileSync(path.resolve(process.cwd(), f), "utf8");
+  const ler = (f) => semTraducao(fs.readFileSync(path.resolve(process.cwd(), f), "utf8"));
   it("site e Android: ícone de 18px e nome de 9,5px na cápsula", () => {
     const css = ler("src/styles/ds-celular-d521.css");
     expect(css).toMatch(/\.mk-tabbar__item:not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\) svg \{\s*width: 18px;\s*height: 18px;\s*\}/);
@@ -174,18 +175,18 @@ describe("T7: a tabela rola num sentido só por toque", () => {
     soltar();
   });
   it("D-PROD-562: a trava não usa timer nem mexe no scrollLeft", () => {
-    const src = fs.readFileSync(path.resolve(process.cwd(), "src/lib/nativo/rolagemNumSentido.js"), "utf8");
+    const src = semTraducao(fs.readFileSync(path.resolve(process.cwd(), "src/lib/nativo/rolagemNumSentido.js"), "utf8"));
     expect(src).not.toMatch(/setTimeout/);
     expect(src).not.toMatch(/scrollLeft\s*=/);
   });
   it("a grade usa a trava", () => {
-    const src = fs.readFileSync(path.resolve(process.cwd(), "src/components/cadastro/base1/Base1Grid.jsx"), "utf8");
+    const src = semTraducao(fs.readFileSync(path.resolve(process.cwd(), "src/components/cadastro/base1/Base1Grid.jsx"), "utf8"));
     expect(src).toContain("travarRolagemNumSentido(scrollRef.current)");
   });
 });
 
 describe("T8 (D-PROD-562): a Minha conta mostra o próprio nome no topo", () => {
-  const src = fs.readFileSync(path.resolve(process.cwd(), "src/Layout.jsx"), "utf8");
+  const src = semTraducao(fs.readFileSync(path.resolve(process.cwd(), "src/Layout.jsx"), "utf8"));
   it("as telas fora do menu têm o nome delas, e não Mapa Geral", () => {
     expect(src).toMatch(/TELAS_FORA_DO_MENU[^]*MinhaConta:\s*\{\s*title:\s*"Minha conta"/);
     expect(src).toContain("let mobileTitle = telaNoTopo?.title ||");

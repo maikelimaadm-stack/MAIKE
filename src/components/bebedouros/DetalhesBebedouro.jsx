@@ -15,6 +15,9 @@ import FormularioLancamentoBebedouro from "./FormularioLancamentoBebedouro";
 import { ordenarHistoricoBebedouroPorData, resumoHistoricoBebedouro } from "./historicoBebedouroPorData";
 import "@/styles/mk-dp-bebedouro.css";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { dataNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /*
  * Detalhe do bebedouro no desenho do Detalhes do Lote v12 (D-PROD-220, tela
@@ -51,14 +54,13 @@ import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 const LIMITE_DO_RESUMO = 5;
 /** @type {any[]} */
 const SEM_HISTORICO = [];
-const SEM_CADASTRO = "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadastro para registrar lançamentos.";
 
-const formatDateBR = (value) => value ? new Date(`${String(value).split("T")[0]}T00:00:00`).toLocaleDateString("pt-BR") : "";
+const formatDateBR = (value) => value ? dataNaTela(new Date(`${String(value).split("T")[0]}T00:00:00`)) : "";
 const addDaysToDate = (value, days) => {
   if (!value || !days) return VAZIO;
   const date = new Date(`${String(value).split("T")[0]}T00:00:00`);
   date.setDate(date.getDate() + Number(days));
-  return date.toLocaleDateString("pt-BR");
+  return dataNaTela(date);
 };
 const getPeriodDays = (periodicidade, personalizado) => {
   if (periodicidade === "Personalizado") return Number(personalizado || 0);
@@ -192,10 +194,10 @@ export default function DetalhesBebedouro({
   const proximaInspecao = addDaysToDate(ultimaInspecao?.data_lancamento || ultimaInspecao?.data_avaliacao, diasInspecao);
 
   const nome = String(bebedouro?.nome ?? "").trim();
-  const capacidade = bebedouro.capacidade_litros ? `${Number(bebedouro.capacidade_litros).toLocaleString("pt-BR")} L` : "";
+  const capacidade = bebedouro.capacidade_litros ? `${numeroNaTela(Number(bebedouro.capacidade_litros))} L` : "";
   const status = temTexto(bebedouro.status) ? String(bebedouro.status) : "";
-  const rotinaLimpeza = bebedouro.dias_limpeza_personalizado ? `${bebedouro.dias_limpeza_personalizado} dia(s)` : bebedouro.periodicidade_limpeza;
-  const rotinaInspecao = bebedouro.dias_inspecao_personalizado ? `${bebedouro.dias_inspecao_personalizado} dia(s)` : bebedouro.periodicidade_inspecao;
+  const rotinaLimpeza = bebedouro.dias_limpeza_personalizado ? t("livestock.diaS", "{{dias}} dia(s)", { dias: bebedouro.dias_limpeza_personalizado }) : mostrarGravado(bebedouro.periodicidade_limpeza);
+  const rotinaInspecao = bebedouro.dias_inspecao_personalizado ? t("livestock.diaS", "{{dias}} dia(s)", { dias: bebedouro.dias_inspecao_personalizado }) : mostrarGravado(bebedouro.periodicidade_inspecao);
 
   // Formulário aberto e a permissão (ou o cadastro) sumiu: o diálogo já fecha neste desenho; o efeito acima acerta o estado.
   const lancamentoAberto = aberto === "lancamento" && lancamentoDisponivel;
@@ -206,9 +208,9 @@ export default function DetalhesBebedouro({
   /** @type {Array<{ chave: string, rotulo: string, icone: import("lucide-react").LucideIcon, onClick: () => void, title: string }>} */
   const pilulas = [];
   if (lancamentoDisponivel) {
-    pilulas.push({ chave: "lancar", rotulo: "Lançar", icone: Plus, onClick: () => abrir("lancamento"), title: nome ? `Lançamento no bebedouro: ${nome}` : "Lançamento no bebedouro" });
+    pilulas.push({ chave: "lancar", rotulo: t("livestock.lancar", "Lançar"), icone: Plus, onClick: () => abrir("lancamento"), title: nome ? t("livestock.lancamentoNoBebedouro3", "Lançamento no bebedouro: {{nome}}", { nome }) : t("livestock.lancamentoNoBebedouro2", "Lançamento no bebedouro") });
   }
-  pilulas.push({ chave: "historico", rotulo: "Histórico", icone: History, onClick: () => abrir("historico"), title: nome ? `Histórico do bebedouro: ${nome}` : "Histórico do bebedouro" });
+  pilulas.push({ chave: "historico", rotulo: t("common.historico", "Histórico"), icone: History, onClick: () => abrir("historico"), title: nome ? t("livestock.historicoDoBebedouro3", "Histórico do bebedouro: {{nome}}", { nome }) : t("livestock.historicoDoBebedouro2", "Histórico do bebedouro") });
 
   const ultimoValor = ultimoLancamento
     ? [formatDateBR(ultimoLancamento.data_lancamento), ultimoLancamento.hora_lancamento, ultimoLancamento.responsavel].filter(temTexto).join(" · ")
@@ -217,93 +219,93 @@ export default function DetalhesBebedouro({
   return (
     <>
       <CascaDetalhe
-        titulo={nome || "Bebedouro"}
-        sub={nome ? "Bebedouro" : ""}
+        titulo={nome || t("livestock.bebedouro", "Bebedouro")}
+        sub={nome ? t("livestock.bebedouro", "Bebedouro") : ""}
         semCabecalho={semCabecalho}
         className="mk-dp-bebedouro"
         rodape={
           <div className="mk-dp-bebedouro__rodape" data-permissao-explicita="">
-            <RodapePilulas itens={pilulas} rotulo="Ações do bebedouro" />
+            <RodapePilulas itens={pilulas} rotulo={t("livestock.acoesDoBebedouro", "Ações do bebedouro")} />
           </div>
         }
       >
         <Cartao
           icone={subIconePonto ? undefined : Droplet}
           imagem={subIconePonto || undefined}
-          titulo={nome || "Bebedouro"}
-          sub={[bebedouro.tipo, capacidade].filter(temTexto).join(" · ") || undefined}
-          chip={status ? <Chip tom={TOM_DO_STATUS[status] || "neutro"}>{status}</Chip> : null}
+          titulo={nome || t("livestock.bebedouro", "Bebedouro")}
+          sub={[mostrarGravado(bebedouro.tipo), capacidade].filter(temTexto).join(" · ") || undefined}
+          chip={status ? <Chip tom={TOM_DO_STATUS[status] || "neutro"}>{mostrarGravado(status)}</Chip> : null}
         />
-        {!registroReal ? <Aviso role="note">{SEM_CADASTRO}</Aviso> : null}
+        {!registroReal ? <Aviso role="note">{t("livestock.pontoSemCadastroDeBebedouroCadastreO", "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadastro para registrar lançamentos.")}</Aviso> : null}
 
-        <TituloBloco id={ids.resumo}>Resumo operacional</TituloBloco>
+        <TituloBloco id={ids.resumo}>{t("livestock.resumoOperacional", "Resumo operacional")}</TituloBloco>
         <Cartao role="group" aria-labelledby={ids.resumo}>
           <Grade>
-            <Celula rotulo="Animais consumindo água" valor={totalAnimaisAgua ? `${totalAnimaisAgua.toLocaleString("pt-BR")} cab` : VAZIO} />
-            <Celula rotulo="Próxima limpeza" valor={proximaLimpeza} />
-            <Celula rotulo="Próxima inspeção" valor={proximaInspecao} />
-            <Celula rotulo="Custo acumulado" valor={historicoIndisponivel ? VAZIO : fmtMoeda(custoTotal)} />
+            <Celula rotulo={t("livestock.animaisConsumindoAgua", "Animais consumindo água")} valor={totalAnimaisAgua ? t("livestock.cabecasCurto", "{{n}} cab", { n: numeroNaTela(totalAnimaisAgua) }) : VAZIO} />
+            <Celula rotulo={t("livestock.proximaLimpeza", "Próxima limpeza")} valor={proximaLimpeza} />
+            <Celula rotulo={t("livestock.proximaInspecao", "Próxima inspeção")} valor={proximaInspecao} />
+            <Celula rotulo={t("livestock.custoAcumulado", "Custo acumulado")} valor={historicoIndisponivel ? VAZIO : fmtMoeda(custoTotal)} />
           </Grade>
         </Cartao>
 
-        <TituloBloco id={ids.ultimo}>Último registro</TituloBloco>
+        <TituloBloco id={ids.ultimo}>{t("common.ultimoRegistro", "Último registro")}</TituloBloco>
         <Cartao role="group" aria-labelledby={ids.ultimo}>
           {ultimoLancamento ? (
             <Linha
-              rotulo={ultimoLancamento.tipo_lancamento || "Lançamento"}
+              rotulo={mostrarGravado(ultimoLancamento.tipo_lancamento, "bebedouro") || t("livestock.lancamento", "Lançamento")}
               sub={temTexto(ultimoLancamento.descricao) ? ultimoLancamento.descricao : undefined}
               valor={ultimoValor}
             />
           ) : (
             <Linha
-              rotulo={carregandoHistorico ? "Carregando..." : erroHistorico ? "Não foi possível carregar o histórico." : "Nenhum lançamento ainda."}
+              rotulo={carregandoHistorico ? t("common.carregando2", "Carregando...") : erroHistorico ? t("livestock.naoFoiPossivelCarregarOHistorico", "Não foi possível carregar o histórico.") : t("livestock.nenhumLancamentoAinda", "Nenhum lançamento ainda.")}
               className="mk-dp-bebedouro__fraco"
             />
           )}
         </Cartao>
 
-        <TituloBloco id={ids.info}>Informações do bebedouro</TituloBloco>
+        <TituloBloco id={ids.info}>{t("livestock.informacoesDoBebedouro", "Informações do bebedouro")}</TituloBloco>
         <Cartao role="group" aria-labelledby={ids.info}>
           <Grade>
-            <Celula rotulo="Número" valor={textoOuVazio(numeroBebedouro)} />
-            <Celula rotulo="Tipo" valor={textoOuVazio(bebedouro.tipo)} />
-            <Celula rotulo="Status" valor={textoOuVazio(status)} />
-            <Celula rotulo="Capacidade" valor={textoOuVazio(capacidade)} />
-            <Celula rotulo="Origem da água" valor={textoOuVazio(bebedouro.origem_agua)} />
-            <Celula rotulo="Pastos atendidos" valor={textoOuVazio(nomesPastos.join(", "))} />
-            <Celula rotulo="Rotina limpeza" valor={textoOuVazio(rotinaLimpeza)} />
-            <Celula rotulo="Rotina inspeção" valor={textoOuVazio(rotinaInspecao)} />
+            <Celula rotulo={t("livestock.numero", "Número")} valor={textoOuVazio(numeroBebedouro)} />
+            <Celula rotulo={t("livestock.tipo", "Tipo")} valor={textoOuVazio(mostrarGravado(bebedouro.tipo))} />
+            <Celula rotulo={t("livestock.status", "Status")} valor={textoOuVazio(mostrarGravado(status))} />
+            <Celula rotulo={t("livestock.capacidade", "Capacidade")} valor={textoOuVazio(capacidade)} />
+            <Celula rotulo={t("livestock.origemDaAgua", "Origem da água")} valor={textoOuVazio(mostrarGravado(bebedouro.origem_agua))} />
+            <Celula rotulo={t("livestock.pastosAtendidos", "Pastos atendidos")} valor={textoOuVazio(nomesPastos.join(", "))} />
+            <Celula rotulo={t("livestock.rotinaLimpeza", "Rotina limpeza")} valor={textoOuVazio(rotinaLimpeza)} />
+            <Celula rotulo={t("livestock.rotinaInspecao", "Rotina inspeção")} valor={textoOuVazio(rotinaInspecao)} />
           </Grade>
-          <Linha rotulo="Observações" valor={textoOuVazio(bebedouro.observacoes)} quebra />
+          <Linha rotulo={t("common.observacoes", "Observações")} valor={textoOuVazio(bebedouro.observacoes)} quebra />
         </Cartao>
 
         <TituloBloco
           id={ids.historico}
-          link={historico.length > LIMITE_DO_RESUMO ? "Ver tudo" : undefined}
+          link={historico.length > LIMITE_DO_RESUMO ? t("livestock.verTudo", "Ver tudo") : undefined}
           onLink={() => abrir("historico")}
         >
-          Histórico do bebedouro
+          {t("livestock.historicoDoBebedouro2", "Histórico do bebedouro")}
         </TituloBloco>
         {carregandoHistorico ? (
           <div role="status" className="mk-dp-hist__estado">
-            Carregando histórico...
+            {t("livestock.carregandoHistorico", "Carregando histórico...")}
           </div>
         ) : erroHistorico ? (
           <div role="alert" className="mk-dp-hist__estado">
-            Não foi possível carregar o histórico.
+            {t("livestock.naoFoiPossivelCarregarOHistorico", "Não foi possível carregar o histórico.")}
           </div>
         ) : diasDoResumo.length ? (
-          <LinhaDoTempo dias={diasDoResumo} rotulo="Registros do bebedouro" />
+          <LinhaDoTempo dias={diasDoResumo} rotulo={t("livestock.registrosDoBebedouro", "Registros do bebedouro")} />
         ) : (
-          <Vazio icone={History}>Nenhum registro.</Vazio>
+          <Vazio icone={History}>{t("livestock.nenhumRegistro", "Nenhum registro.")}</Vazio>
         )}
       </CascaDetalhe>
 
-      <LancLoteDialogo open={lancamentoAberto} onOpenChange={(v) => { if (!v) fechar(); }} titulo="Lançamento no Bebedouro" lotes={doBebedouro}>
+      <LancLoteDialogo open={lancamentoAberto} onOpenChange={(v) => { if (!v) fechar(); }} titulo={t("livestock.lancamentoNoBebedouro", "Lançamento no Bebedouro")} lotes={doBebedouro}>
         {lancamentoAberto ? <FormularioLancamentoBebedouro bebedouro={bebedouro} onCancel={fechar} onSaved={fechar} /> : null}
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={historicoAberto} onOpenChange={(v) => { if (!v) fechar(); }} titulo="Histórico do Bebedouro" lotes={doBebedouro} largo somenteLeitura>
+      <LancLoteDialogo open={historicoAberto} onOpenChange={(v) => { if (!v) fechar(); }} titulo={t("livestock.historicoDoBebedouro", "Histórico do Bebedouro")} lotes={doBebedouro} largo somenteLeitura>
         <BebedouroTimeline
           historico={historico}
           podeExcluir={podeExcluir === true}

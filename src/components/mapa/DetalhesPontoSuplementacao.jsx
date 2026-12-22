@@ -52,11 +52,14 @@ import "@/styles/mk-dp-cocho.css";
 import "@/styles/mk-dp-historico.css";
 // v13 (redesenho aprovado pelo dono): grades em colunas, barras e réguas; carregado por último.
 import "@/styles/mk-dp-cocho-v13.css";
+import { dinheiroNaTela, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 const FILTROS_COCHO = [
-  { valor: "todos", rotulo: "Todos os registros" },
-  { valor: "lancamentos", rotulo: "Lançamentos" },
-  { valor: "leituras", rotulo: "Leituras" },
+  { valor: "todos", get rotulo() { return t("livestock.todosOsRegistros", "Todos os registros"); } },
+  { valor: "lancamentos", get rotulo() { return t("livestock.lancamentos", "Lançamentos"); } },
+  { valor: "leituras", get rotulo() { return t("livestock.leituras", "Leituras"); } },
 ];
 
 /*
@@ -78,15 +81,15 @@ const FILTROS_COCHO = [
 const ROTULO_RESTANTE_CICLO = "Restante do ciclo (estimado)";
 
 /** Dias com até 1 casa ("4", "2,3"); o SSOT não arredonda. @param {number} dias */
-const formatarDias = (dias) => dias.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const formatarDias = (dias) => numeroNaTela(dias, { maximumFractionDigits: 1 });
 
 /** Número pt-BR com casas fixas, ou null. @param {unknown} v @param {number} casas */
 const numero = (v, casas) =>
-  typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }) : null;
+  typeof v === "number" && Number.isFinite(v) ? numeroNaTela(v, { minimumFractionDigits: casas, maximumFractionDigits: casas }) : null;
 
 /** "R$ 1.080,00", ou null. @param {unknown} v */
 const reais = (v) =>
-  typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }) : null;
+  typeof v === "number" && Number.isFinite(v) ? dinheiroNaTela(v) : null;
 
 /** Dia da leitura ou do lançamento em dd/mm/aaaa. @param {unknown} data */
 const diaBR = (data) => formatarDia(String(data ?? "").slice(0, 10));
@@ -314,26 +317,26 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
       const fechado = Number(ev?.dias_periodo) > 0;
       // v13: o cartão curto leva o produto e o tipo embaixo do título e a quantidade
       // (kg e sacos) em destaque à direita; ficam como linha só a sobra e as observações.
-      const tipo = fechado ? `Período fechado (${ev.dias_periodo} dia(s))` : "Abastecimento";
-      const textoSacos = pesoPorSaco > 0 ? `${fmtNumero(sacos, 2)} sacos` : null;
+      const tipo = fechado ? t("livestock.periodoFechadoDiaS", "Período fechado ({{dias_periodo}} dia(s))", { dias_periodo: ev.dias_periodo }) : t("common.abastecimento", "Abastecimento");
+      const textoSacos = pesoPorSaco > 0 ? t("livestock.sacos3", "{{sacos}} sacos", { sacos: fmtNumero(sacos, 2) }) : null;
       /** @type {Array<{ rotulo: string, valor: string }>} */
       const linhas = [];
       if (Number(ev?.sobra_kg) > 0) {
-        linhas.push({ rotulo: "Sobra (kg)", valor: fmtNumero(ev.sobra_kg, 2) });
+        linhas.push({ rotulo: t("livestock.sobraKg", "Sobra (kg)"), valor: fmtNumero(ev.sobra_kg, 2) });
       }
       const obs = typeof ev?.observacoes === "string" ? ev.observacoes.trim() : "";
-      if (obs) linhas.push({ rotulo: "Observações", valor: obs });
+      if (obs) linhas.push({ rotulo: t("common.observacoes", "Observações"), valor: obs });
       const cartao = {
         chave: `ev-${ev?.id ?? Math.random()}`,
         dia,
         Icone: IconeLancarSuplementacao,
-        titulo: fechado ? "Fechamento de período" : "Suplementação",
+        titulo: fechado ? t("livestock.fechamentoDePeriodo", "Fechamento de período") : t("livestock.suplementacao", "Suplementação"),
         sub: `${ev?.produto || VAZIO} · ${tipo}`,
         destaque: {
           texto: formatarKgNivel(qtdKg),
           sub: textoSacos,
           tom: /** @type {const} */ ("neutro"),
-          rotulo: `Quantidade: ${formatarKgNivel(qtdKg)}${textoSacos ? `, ${textoSacos}` : ""}`,
+          rotulo: t("livestock.quantidade4", "Quantidade: {{qtdKg}}{{valor}}", { qtdKg: formatarKgNivel(qtdKg), valor: textoSacos ? `, ${textoSacos}` : "" }),
         },
         linhas,
         // D-PROD-298: o que ainda não subiu tem Editar/Excluir (só no aparelho); o que está no servidor, o cancelamento.
@@ -380,15 +383,15 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
   };
 
   const excluirLeitura = async (leitura) => {
-    const ok = await confirmarExclusao(`Excluir a leitura de ${formatarDia(String(leitura.data_leitura).slice(0, 10))} (${ROTULO_ESCORE[leitura.escore] ?? leitura.escore})?`);
+    const ok = await confirmarExclusao(t("livestock.excluirALeituraDe2", "Excluir a leitura de {{data_leitura}} ({{ROTULO_ESCORE}})?", { data_leitura: formatarDia(String(leitura.data_leitura).slice(0, 10)), ROTULO_ESCORE: ROTULO_ESCORE[leitura.escore] ?? leitura.escore }));
     if (!ok) return;
     try {
       await excluirLeituraCocho(leitura);
       const lista = await updateMapaCachedData("leiturasCocho", empresaSelecionadaId, (itens) => (itens || []).filter((i) => i.id !== leitura.id));
       leiturasAtualizadas(lista);
-      notifySuccess("Leitura excluída");
+      notifySuccess(t("livestock.leituraExcluida", "Leitura excluída"));
     } catch (erro) {
-      notifyError("Erro ao excluir a leitura", getApiErrorMessage(erro, erro?.message));
+      notifyError(t("livestock.erroAoExcluirALeitura", "Erro ao excluir a leitura"), getApiErrorMessage(erro, erro?.message));
     }
   };
 
@@ -400,10 +403,10 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
   const podeHistorico = permissions.visualizar_historico_cocho !== false;
   const abas = useMemo(
     () => [
-      { id: "detalhes", rotulo: "Detalhes" },
-      ...(podeHistorico ? [{ id: "fechamentos", rotulo: "Fechamentos" }] : []),
-      { id: "informacoes", rotulo: "Informações" },
-      ...(podeHistorico ? [{ id: "historico", rotulo: "Histórico" }] : []),
+      { id: "detalhes", rotulo: t("livestock.detalhes2", "Detalhes") },
+      ...(podeHistorico ? [{ id: "fechamentos", rotulo: t("livestock.fechamentos", "Fechamentos") }] : []),
+      { id: "informacoes", rotulo: t("livestock.informacoes", "Informações") },
+      ...(podeHistorico ? [{ id: "historico", rotulo: t("common.historico", "Histórico") }] : []),
     ],
     [podeHistorico],
   );
@@ -430,7 +433,7 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
   if (loadingInicial) {
     return (
       <CascaDetalhe {...casca}>
-        <Vazio icone={Loader2} className="mk-dp-cocho__carregando" role="status">Carregando detalhes do cocho...</Vazio>
+        <Vazio icone={Loader2} className="mk-dp-cocho__carregando" role="status">{t("livestock.carregandoDetalhesDoCocho", "Carregando detalhes do cocho...")}</Vazio>
       </CascaDetalhe>
     );
   }
@@ -438,8 +441,8 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
   /** @type {Array<{ chave: string, rotulo: string, icone: import("lucide-react").LucideIcon, onClick: () => void }>} */
   const pilulas = [];
   if (podeLancar) {
-    pilulas.push({ chave: "lancar", rotulo: "Lançar", icone: IconeLancarSuplementacao, onClick: () => setShowLancamento(true) });
-    pilulas.push({ chave: "leitura", rotulo: "Leitura", icone: ClipboardCheck, onClick: () => setShowLeitura(true) });
+    pilulas.push({ chave: "lancar", rotulo: t("livestock.lancar", "Lançar"), icone: IconeLancarSuplementacao, onClick: () => setShowLancamento(true) });
+    pilulas.push({ chave: "leitura", rotulo: t("livestock.leitura", "Leitura"), icone: ClipboardCheck, onClick: () => setShowLeitura(true) });
   }
 
   return (
@@ -453,29 +456,29 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
             ativa={aba}
             onMudar={irAba}
             idBase={idBaseAbas}
-            rotulo="Seções do cocho"
+            rotulo={t("livestock.secoesDoCocho", "Seções do cocho")}
           />
         }
         propsDoCorpo={{ role: "tabpanel", id: idsAba.painel, "aria-labelledby": idsAba.aba }}
-        rodape={pilulas.length ? <RodapePilulas itens={pilulas} rotulo="Ações do cocho" /> : null}
+        rodape={pilulas.length ? <RodapePilulas itens={pilulas} rotulo={t("livestock.acoesDoCocho", "Ações do cocho")} /> : null}
       >
         {aba === "detalhes" ? (
           <>
             <section aria-labelledby={idNivel} className="mk-dp-cocho__regiao">
-              <h3 id={idNivel} className="mk-dp-cocho__oculto">Nível do cocho</h3>
+              <h3 id={idNivel} className="mk-dp-cocho__oculto">{t("livestock.nivelDoCocho", "Nível do cocho")}</h3>
               <BlocoNivel nivel={nivel} saldoSacos={saldoSacos} consumoSacosDia={consumoSacosDia} />
               <CartaoDoNivel nivel={nivel} duracaoCicloDias={duracaoCicloDias} proximaReposicao={proximaReposicao} hoje={hoje} />
             </section>
 
             <section aria-labelledby={idLeitura} className="mk-dp-cocho__regiao mk-dp-secao mk-dp-cocho__leitura">
-              <TituloBloco id={idLeitura}>Leitura do cocho</TituloBloco>
+              <TituloBloco id={idLeitura}>{t("livestock.leituraDoCocho", "Leitura do cocho")}</TituloBloco>
               <PainelLeitura farol={farol} ultimas={[]} podeExcluir={false} onExcluir={excluirLeitura} />
             </section>
           </>
         ) : aba === "fechamentos" ? (
           fechamentos.length ? (
             <>
-              <ul className="mk-dp-cocho__fechamentos" aria-label="Fechamentos do cocho">
+              <ul className="mk-dp-cocho__fechamentos" aria-label={t("livestock.fechamentosDoCocho", "Fechamentos do cocho")}>
                 {fechamentos.map((evento) => (
                   <li key={evento.id}>
                     <CartaoPeriodoFechado evento={evento} resumo={resumoDoFechamento(evento)} />
@@ -485,7 +488,7 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
               <GraficoEsperadoReal serie={serieEsperadoReal(eventosDoPonto, ponto)} />
             </>
           ) : (
-            <Vazio icone={CalendarCheck}>Nenhum período fechado ainda.</Vazio>
+            <Vazio icone={CalendarCheck}>{t("livestock.nenhumPeriodoFechadoAinda", "Nenhum período fechado ainda.")}</Vazio>
           )
         ) : aba === "informacoes" ? (
           <InformacoesDoCocho ponto={ponto} nivel={nivel} areaNomes={areaNomesRelacionadas} />
@@ -494,10 +497,10 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
             <FiltroHistorico opcoes={FILTROS_COCHO} valor={filtroHistorico} onMudar={setFiltroHistorico} />
             {filtroHistorico !== "leituras" ? (
               <>
-                <SecaoDetalhe titulo="Total fornecido por produto" className="mk-dp-cocho__produtos">
+                <SecaoDetalhe titulo={t("livestock.totalFornecidoPorProduto", "Total fornecido por produto")} className="mk-dp-cocho__produtos">
                   <Cartao>
                     {resumoProdutos.length === 0 ? (
-                      <Linha className="mk-dp-cocho__linha--fraca" rotulo="Nenhum produto lançado ainda." />
+                      <Linha className="mk-dp-cocho__linha--fraca" rotulo={t("livestock.nenhumProdutoLancadoAinda", "Nenhum produto lançado ainda.")} />
                     ) : (
                       resumoProdutos.map((item) => (
                         <Linha
@@ -507,7 +510,7 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
                           valor={
                             <span className="mk-dp-c13-qtd">
                               <b>{formatarKgNivel(item.kg)}</b>
-                              <small>{`${item.sacos.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} sacos`}</small>
+                              <small>{t("livestock.sacos3", "{{sacos}} sacos", { sacos: numeroNaTela(item.sacos, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</small>
                             </span>
                           }
                         />
@@ -516,14 +519,14 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
                   </Cartao>
                 </SecaoDetalhe>
                 {diasEventosCocho.length > 0 ? (
-                  <LinhaDoTempo dias={diasEventosCocho} rotulo="Lançamentos do cocho" compacto />
+                  <LinhaDoTempo dias={diasEventosCocho} rotulo={t("livestock.lancamentosDoCocho", "Lançamentos do cocho")} compacto />
                 ) : (
-                  <Vazio icone={History}>Nenhum lançamento registrado neste cocho.</Vazio>
+                  <Vazio icone={History}>{t("livestock.nenhumLancamentoRegistradoNesteCocho", "Nenhum lançamento registrado neste cocho.")}</Vazio>
                 )}
               </>
             ) : null}
             {filtroHistorico !== "lancamentos" ? (
-              <SecaoDetalhe titulo="Leituras do cocho">
+              <SecaoDetalhe titulo={t("livestock.leiturasDoCocho", "Leituras do cocho")}>
                 <PainelLeitura farol={farol} ultimas={ultimasLeituras} podeExcluir={podeLancar} onExcluir={excluirLeitura} mostrarResumo={false} />
               </SecaoDetalhe>
             ) : null}
@@ -538,7 +541,7 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
           setShowLancamento(aberto);
           if (!aberto) setEdicaoLancamento(null);
         }}
-        titulo={edicaoLancamento ? "Editar Lançamento" : "Lançar Suplementação"}
+        titulo={edicaoLancamento ? t("livestock.editarLancamento", "Editar Lançamento") : t("livestock.lancarSuplementacao", "Lançar Suplementação")}
         lotes={[{ nome: ponto.nome_ponto }]}
         largo
       >
@@ -557,7 +560,7 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
         ) : null}
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showLeitura} onOpenChange={setShowLeitura} titulo="Leitura de Cocho" lotes={[{ nome: ponto.nome_ponto }]}>
+      <LancLoteDialogo open={showLeitura} onOpenChange={setShowLeitura} titulo={t("livestock.leituraDeCocho2", "Leitura de Cocho")} lotes={[{ nome: ponto.nome_ponto }]}>
         {showLeitura ? (
           <FormularioLeituraCocho
             ponto={ponto}
@@ -618,15 +621,15 @@ function BlocoNivel({ nivel, saldoSacos = null, consumoSacosDia = null }) {
     orientacao,
     baseSemEstimativa ?
     nivel.sobraAnteriorKg ?
-    `No início do ciclo: ${formatarKgNivel(/** @type {number} */ (nivel.baseCicloKg))} (${formatarKgNivel(nivel.fornecidoKg ?? 0)} fornecidos + ${formatarKgNivel(nivel.sobraAnteriorKg)} de sobra anterior)` :
-    `No início do ciclo: ${formatarKgNivel(/** @type {number} */ (nivel.baseCicloKg))} fornecidos` :
+    t("livestock.noInicioDoCicloFornecidosDeSobraAnterior", "No início do ciclo: {{base}} ({{fornecido}} fornecidos + {{sobra}} de sobra anterior)", { base: formatarKgNivel(/** @type {number} */ (nivel.baseCicloKg)), fornecido: formatarKgNivel(nivel.fornecidoKg ?? 0), sobra: formatarKgNivel(nivel.sobraAnteriorKg) }) :
+    t("livestock.noInicioDoCicloFornecidos", "No início do ciclo: {{base}} fornecidos", { base: formatarKgNivel(/** @type {number} */ (nivel.baseCicloKg)) }) :
     null,
   ];
   const usoDoLimite =
     estimado && nivel.ocupacaoAtualPercentual != null && nivel.limiteOperacionalKg != null
       ? {
           pct: nivel.ocupacaoAtualPercentual,
-          valor: `${formatarKgNivel(/** @type {number} */ (nivel.saldoKg))} de ${formatarKgNivel(nivel.limiteOperacionalKg)} · ${formatarPercentualNivel(nivel.ocupacaoAtualPercentual)}`,
+          valor: `${t("livestock.saldoDeLimite", "{{saldo}} de {{limite}}", { saldo: formatarKgNivel(/** @type {number} */ (nivel.saldoKg)), limite: formatarKgNivel(nivel.limiteOperacionalKg) })} · ${formatarPercentualNivel(nivel.ocupacaoAtualPercentual)}`,
         }
       : null;
 
@@ -634,7 +637,7 @@ function BlocoNivel({ nivel, saldoSacos = null, consumoSacosDia = null }) {
     <div className="mk-dp-cocho__nivel mk-dp-c13-nivel">
       <div className={nivel.neutro ? "mk-dp-nivel mk-dp-cocho__painel-nivel mk-dp-cocho__nivel--neutro" : "mk-dp-nivel mk-dp-cocho__painel-nivel"}>
         <span className="mk-dp-nivel__fig mk-dp-cocho__fig mk-dp-cocho__fig--painel">
-          <CochoNivel percent={nivel.fracaoParaSvg} neutro={nivel.neutro} rotuloNeutro={nivel.rotuloCurto} label={ROTULO_RESTANTE_CICLO} />
+          <CochoNivel percent={nivel.fracaoParaSvg} neutro={nivel.neutro} rotuloNeutro={nivel.rotuloCurto} label={t("livestock.restanteDoCicloEstimado", "Restante do ciclo (estimado)")} />
           <strong aria-hidden="true" className={nivel.neutro ? "mk-dp-cocho__pct mk-dp-cocho__pct--neutro" : "mk-dp-cocho__pct"}>
             {nivel.rotuloCurto}
           </strong>
@@ -642,9 +645,9 @@ function BlocoNivel({ nivel, saldoSacos = null, consumoSacosDia = null }) {
         <div className="mk-dp-nivel__txt mk-dp-cocho__resumo">
           {estimado ? (
             <div className="mk-dp-cocho__metrica mk-dp-c13-saldo">
-              <span className="mk-dp-cocho__metrica-rot">Saldo estimado do cocho</span>
+              <span className="mk-dp-cocho__metrica-rot">{t("livestock.saldoEstimadoDoCocho", "Saldo estimado do cocho")}</span>
               <strong className="mk-dp-cocho__metrica-val">{formatarKgNivel(/** @type {number} */ (nivel.saldoKg))}</strong>
-              {saldoSacos != null ? <small className="mk-dp-cocho__metrica-sub">{`${formatDecimal(saldoSacos)} sacos`}</small> : null}
+              {saldoSacos != null ? <small className="mk-dp-cocho__metrica-sub">{t("livestock.sacos2", "{{saldoSacos}} sacos", { saldoSacos: formatDecimal(saldoSacos) })}</small> : null}
             </div>
           ) : (
             linhasNeutras.filter(Boolean).map((linha, i) => (
@@ -655,7 +658,7 @@ function BlocoNivel({ nivel, saldoSacos = null, consumoSacosDia = null }) {
       </div>
       {usoDoLimite ? (
         <BarraC13
-          rotulo="Uso do limite operacional"
+          rotulo={t("livestock.usoDoLimiteOperacional", "Uso do limite operacional")}
           valor={usoDoLimite.valor}
           pct={usoDoLimite.pct}
           tom={usoDoLimite.pct > 100 ? "atencao" : "normal"}
@@ -663,8 +666,8 @@ function BlocoNivel({ nivel, saldoSacos = null, consumoSacosDia = null }) {
       ) : null}
       {estimado ? (
         <Grade className="mk-dp-c13-grade">
-          <Celula rotulo="Consumo estimado/dia" valor={formatarTaxaNivel(/** @type {number} */ (nivel.taxaConsumoKgDia))} />
-          {consumoSacosDia != null ? <Celula rotulo="Em sacos" valor={`${formatDecimal(consumoSacosDia)} sacos/dia`} /> : null}
+          <Celula rotulo={t("livestock.consumoEstimadoDia", "Consumo estimado/dia")} valor={formatarTaxaNivel(/** @type {number} */ (nivel.taxaConsumoKgDia))} />
+          {consumoSacosDia != null ? <Celula rotulo={t("livestock.emSacos", "Em sacos")} valor={`${formatDecimal(consumoSacosDia)} sacos/dia`} /> : null}
         </Grade>
       ) : null}
     </div>
@@ -684,17 +687,17 @@ function CartaoDoNivel({ nivel, duracaoCicloDias, proximaReposicao, hoje = null 
 
   return (
     <div className="mk-dp-secao mk-dp-cocho__cartao-nivel">
-      <TituloBloco>Estimativas de consumo</TituloBloco>
+      <TituloBloco>{t("livestock.estimativasDeConsumo", "Estimativas de consumo")}</TituloBloco>
       <Cartao>
         <Grade className="mk-dp-c13-grade mk-dp-c13-grade--2 mk-dp-c13-destaque">
           {temSobra ? (
             <Celula
-              rotulo="Sobra informada"
+              rotulo={t("livestock.sobraInformada", "Sobra informada")}
               valor={formatarKgNivel(/** @type {number} */ (nivel.saldoKg))}
             />
           ) : null}
-          {duracaoCicloDias != null ? <Celula rotulo="Duração estimada" valor={`${formatarDias(duracaoCicloDias)} dia(s)`} /> : null}
-          {proximaReposicao ? <Celula rotulo="Próxima reposição" valor={proximaReposicao} /> : null}
+          {duracaoCicloDias != null ? <Celula rotulo={t("livestock.duracaoEstimada", "Duração estimada")} valor={`${formatarDias(duracaoCicloDias)} dia(s)`} /> : null}
+          {proximaReposicao ? <Celula rotulo={t("livestock.proximaReposicao", "Próxima reposição")} valor={proximaReposicao} /> : null}
         </Grade>
         {ciclo ? (
           <div className="mk-dp-c13-ciclo">
@@ -703,9 +706,9 @@ function CartaoDoNivel({ nivel, duracaoCicloDias, proximaReposicao, hoje = null 
               <i style={{ left: `${ciclo.decorrido.toFixed(1)}%` }} />
             </div>
             <div className="mk-dp-c13-ciclo__escala" aria-hidden="true">
-              <span>{`lançado ${ciclo.inicio}`}</span>
-              <span>hoje</span>
-              <span>{`acaba ${ciclo.fim}`}</span>
+              <span>{t("livestock.lancado", "lançado {{inicio}}", { inicio: ciclo.inicio })}</span>
+              <span>{t("livestock.hoje", "hoje")}</span>
+              <span>{t("livestock.acaba", "acaba {{fim}}", { fim: ciclo.fim })}</span>
             </div>
           </div>
         ) : null}
@@ -727,28 +730,28 @@ function InformacoesDoCocho({ ponto, nivel, areaNomes }) {
   const regua = reguaDoConsumoPorCabeca({ minimo: ponto.limite_minimo_consumo, ideal: ponto.consumo_ideal_por_cabeca_kg, maximo: ponto.limite_maximo_consumo });
   const kgCab = (/** @type {unknown} */ v) => (v ? `${formatDecimal(v, 3)} kg` : "-");
   return (
-    <SecaoDetalhe titulo="Informações do cocho" className="mk-dp-c13-info">
+    <SecaoDetalhe titulo={t("livestock.informacoesDoCocho", "Informações do cocho")} className="mk-dp-c13-info">
       <Cartao>
         <Grade className="mk-dp-c13-grade">
-          <Celula rotulo="Número" valor={ponto.numero_ponto || "-"} />
-          <Celula rotulo="Sigla" valor={ponto.sigla || "-"} />
-          <Celula rotulo="Tipo" valor={ponto.tipo || "-"} />
-          <Celula rotulo="Depósito vinculado" valor={ponto.deposito_origem_nome || "-"} />
-          <Celula rotulo="Áreas vinculadas" valor={areaNomes.join(", ") || "-"} />
-          {ponto.metragem_cocho_m ? <Celula rotulo="Metragem" valor={`${formatDecimal(ponto.metragem_cocho_m)} m`} /> : null}
-          {ponto.cobertura_cocho ? <Celula rotulo="Cobertura" valor={ponto.cobertura_cocho} /> : null}
-          <Celula rotulo="Produto padrão" valor={ponto.produto_padrao || "-"} className="mk-dp-c13-larga" />
+          <Celula rotulo={t("livestock.numero", "Número")} valor={ponto.numero_ponto || "-"} />
+          <Celula rotulo={t("livestock.sigla", "Sigla")} valor={ponto.sigla || "-"} />
+          <Celula rotulo={t("livestock.tipo", "Tipo")} valor={mostrarGravado(ponto.tipo) || "-"} />
+          <Celula rotulo={t("livestock.depositoVinculado", "Depósito vinculado")} valor={ponto.deposito_origem_nome || "-"} />
+          <Celula rotulo={t("livestock.areasVinculadas", "Áreas vinculadas")} valor={areaNomes.join(", ") || "-"} />
+          {ponto.metragem_cocho_m ? <Celula rotulo={t("livestock.metragem", "Metragem")} valor={`${formatDecimal(ponto.metragem_cocho_m)} m`} /> : null}
+          {ponto.cobertura_cocho ? <Celula rotulo={t("livestock.cobertura", "Cobertura")} valor={mostrarGravado(ponto.cobertura_cocho)} /> : null}
+          <Celula rotulo={t("livestock.produtoPadrao", "Produto padrão")} valor={ponto.produto_padrao || "-"} className="mk-dp-c13-larga" />
         </Grade>
-        <Linha rotulo="Observações" valor={ponto.observacoes || "-"} quebra />
+        <Linha rotulo={t("common.observacoes", "Observações")} valor={ponto.observacoes || "-"} quebra />
       </Cartao>
 
-      <TituloBloco>{`Limite operacional · ${limite != null ? formatarKgNivel(limite) : "sem cadastro"}`}</TituloBloco>
+      <TituloBloco>{(limite != null ? t("livestock.limiteOperacional2", "Limite operacional · {{limite}}", { limite: formatarKgNivel(limite) }) : t("livestock.limiteOperacionalSemCadastro", "Limite operacional · sem cadastro"))}</TituloBloco>
       <Cartao>
         <Grade className="mk-dp-c13-grade">
-          <Celula rotulo="Limite operacional" valor={limite != null ? formatarKgNivel(limite) : "-"} />
+          <Celula rotulo={t("livestock.limiteOperacional", "Limite operacional")} valor={limite != null ? formatarKgNivel(limite) : "-"} />
           {usoAtual != null ? (
             <Celula
-              rotulo="Uso do limite"
+              rotulo={t("livestock.usoDoLimite", "Uso do limite")}
               valor={`${formatarPercentualNivel(usoAtual)}${nivel.excessoAtualKg ? ` (${formatarKgNivel(nivel.excessoAtualKg)} acima)` : ""}`}
               barra={usoAtual}
               corBarra={usoAtual > 100 ? "#d97706" : "#3db5c9"}
@@ -756,7 +759,7 @@ function InformacoesDoCocho({ ponto, nivel, areaNomes }) {
           ) : null}
           {usoNoLancamento != null ? (
             <Celula
-              rotulo="No lançamento"
+              rotulo={t("livestock.noLancamento", "No lançamento")}
               valor={`${formatarPercentualNivel(usoNoLancamento)}${nivel.excessoNoLancamentoKg ? ` (${formatarKgNivel(nivel.excessoNoLancamentoKg)} acima)` : ""}`}
               barra={usoNoLancamento}
               corBarra={usoNoLancamento > 100 ? "#d97706" : "#94a3b8"}
@@ -765,7 +768,7 @@ function InformacoesDoCocho({ ponto, nivel, areaNomes }) {
         </Grade>
       </Cartao>
 
-      <TituloBloco>Consumo por cabeça (kg/dia)</TituloBloco>
+      <TituloBloco>{t("livestock.consumoPorCabecaKgDia", "Consumo por cabeça (kg/dia)")}</TituloBloco>
       <Cartao>
         {regua ? (
           <div className="mk-dp-c13-consumo" role="img" aria-label={regua.texto}>
@@ -774,18 +777,18 @@ function InformacoesDoCocho({ ponto, nivel, areaNomes }) {
               {regua.ideal ? <span className="mk-dp-c13-consumo__marca" style={{ left: `${regua.ideal.pos.toFixed(1)}%` }} /> : null}
             </div>
             <div className="mk-dp-c13-consumo__escala" aria-hidden="true">
-              {regua.minimo ? <span style={{ left: `${regua.minimo.pos.toFixed(1)}%` }}>mín.</span> : null}
-              {regua.ideal ? <span data-ideal="" style={{ left: `${regua.ideal.pos.toFixed(1)}%` }}>ideal</span> : null}
-              {regua.maximo ? <span style={{ left: `${regua.maximo.pos.toFixed(1)}%` }}>máx.</span> : null}
+              {regua.minimo ? <span style={{ left: `${regua.minimo.pos.toFixed(1)}%` }}>{t("livestock.min", "mín.")}</span> : null}
+              {regua.ideal ? <span data-ideal="" style={{ left: `${regua.ideal.pos.toFixed(1)}%` }}>{t("livestock.ideal", "ideal")}</span> : null}
+              {regua.maximo ? <span style={{ left: `${regua.maximo.pos.toFixed(1)}%` }}>{t("livestock.max", "máx.")}</span> : null}
             </div>
           </div>
         ) : null}
         <Grade className="mk-dp-c13-grade">
-          <Celula rotulo="Consumo mín./cab/dia" valor={kgCab(ponto.limite_minimo_consumo)} />
-          <Celula rotulo="Consumo ideal/cab" valor={kgCab(ponto.consumo_ideal_por_cabeca_kg)} />
-          <Celula rotulo="Consumo máx./cab/dia" valor={kgCab(ponto.limite_maximo_consumo)} />
-          <Celula rotulo="Dias alerta reposição" valor={ponto.dias_alerta_reposicao ? `${formatDecimal(ponto.dias_alerta_reposicao, 0, true)} dia(s)` : "-"} />
-          <Celula rotulo="Alerta sem lançamento" valor={ponto.alerta_sem_lancamento_dias ? `${formatDecimal(ponto.alerta_sem_lancamento_dias, 0, true)} dia(s)` : "-"} />
+          <Celula rotulo={t("livestock.consumoMinCabDia", "Consumo mín./cab/dia")} valor={kgCab(ponto.limite_minimo_consumo)} />
+          <Celula rotulo={t("livestock.consumoIdealCab", "Consumo ideal/cab")} valor={kgCab(ponto.consumo_ideal_por_cabeca_kg)} />
+          <Celula rotulo={t("livestock.consumoMaxCabDia", "Consumo máx./cab/dia")} valor={kgCab(ponto.limite_maximo_consumo)} />
+          <Celula rotulo={t("livestock.diasAlertaReposicao", "Dias alerta reposição")} valor={ponto.dias_alerta_reposicao ? `${formatDecimal(ponto.dias_alerta_reposicao, 0, true)} dia(s)` : "-"} />
+          <Celula rotulo={t("livestock.alertaSemLancamento", "Alerta sem lançamento")} valor={ponto.alerta_sem_lancamento_dias ? `${formatDecimal(ponto.alerta_sem_lancamento_dias, 0, true)} dia(s)` : "-"} />
         </Grade>
       </Cartao>
     </SecaoDetalhe>
@@ -809,17 +812,17 @@ function PainelLeitura({ farol, ultimas, podeExcluir, onExcluir, mostrarResumo =
         {mostrarResumo ? <Linha
           className="mk-dp-c13-leitura-cab"
           rotulo={<span data-testid="farol-cocho" data-cor={farol.cor}>{farol.rotulo}</span>}
-          sub={l ? null : "Nenhuma leitura registrada."}
+          sub={l ? null : t("livestock.nenhumaLeituraRegistrada", "Nenhuma leitura registrada.")}
           bolinha={COR_FAROL[farol.cor]}
           valor={l ? `${diaDaUltima}${l.registrado_por_nome ? ` · ${l.registrado_por_nome}` : ""}` : "—"} /> : null}
         {mostrarResumo && l ? (
           <Grade className="mk-dp-c13-grade" data-testid="leitura-cocho-grade">
-            <Celula rotulo="Escore" valor={ROTULO_ESCORE[l.escore] ?? l.escore ?? "—"} />
-            <Celula rotulo="Estrutura" valor={ROTULO_ESTRUTURA[l.estrutura] ?? l.estrutura ?? "—"} />
+            <Celula rotulo={t("livestock.escore", "Escore")} valor={ROTULO_ESCORE[l.escore] ?? l.escore ?? "—"} />
+            <Celula rotulo={t("livestock.estrutura2", "Estrutura")} valor={ROTULO_ESTRUTURA[l.estrutura] ?? l.estrutura ?? "—"} />
           </Grade>
         ) : null}
         {ultimas.length > 0 ?
-        <ul className="mk-dp-cocho__leituras" aria-label="Últimas leituras">
+        <ul className="mk-dp-cocho__leituras" aria-label={t("livestock.ultimasLeituras", "Últimas leituras")}>
             {ultimas.map((u) => {
             const dia = diaBR(u.data_leitura);
             return (
@@ -829,7 +832,7 @@ function PainelLeitura({ farol, ultimas, podeExcluir, onExcluir, mostrarResumo =
                   <Linha
                   className={u.observacoes ? "mk-dp-cocho__linha--fraca mk-dp-cocho__linha--com-obs" : "mk-dp-cocho__linha--fraca"}
                   rotulo={dia}
-                  sub={`${ROTULO_ESCORE[u.escore] ?? u.escore ?? "—"} · estrutura ${minusculo(ROTULO_ESTRUTURA[u.estrutura] ?? u.estrutura)}${u._aguardandoEnvio ? " · aguardando envio" : ""}`}
+                  sub={(u._aguardandoEnvio ? t("livestock.estruturaAguardandoEnvio", "{{ROTULO_ESCORE}} · estrutura {{ROTULO_ESTRUTURA}} · aguardando envio", { ROTULO_ESCORE: ROTULO_ESCORE[u.escore] ?? u.escore ?? "—", ROTULO_ESTRUTURA: minusculo(ROTULO_ESTRUTURA[u.estrutura] ?? u.estrutura) }) : t("livestock.estrutura", "{{ROTULO_ESCORE}} · estrutura {{ROTULO_ESTRUTURA}}", { ROTULO_ESCORE: ROTULO_ESCORE[u.escore] ?? u.escore ?? "—", ROTULO_ESTRUTURA: minusculo(ROTULO_ESTRUTURA[u.estrutura] ?? u.estrutura) }))}
                   valor={
                   <>
                         <span className="mk-dp-cocho__escore mk-dp-c13-chip">
@@ -837,8 +840,8 @@ function PainelLeitura({ farol, ultimas, podeExcluir, onExcluir, mostrarResumo =
                           {[u.escore, u.estrutura].map((v) => String(v ?? "—").toUpperCase()).join(" · ")}
                         </span>
                         {podeExcluir ?
-                    <Acao tom="perigo" onClick={() => onExcluir(u)} aria-label={`Excluir a leitura de ${dia}`}>
-                            Excluir
+                    <Acao tom="perigo" onClick={() => onExcluir(u)} aria-label={t("livestock.excluirALeituraDe", "Excluir a leitura de {{dia}}", { dia })}>
+                            {t("common.excluir", "Excluir")}
                           </Acao> :
                     null}
                       </>
@@ -850,7 +853,7 @@ function PainelLeitura({ farol, ultimas, podeExcluir, onExcluir, mostrarResumo =
           </ul> :
         null}
       </Cartao>
-      {!mostrarResumo && !ultimas.length ? <Vazio icone={ClipboardCheck}>Nenhuma leitura registrada.</Vazio> : null}
+      {!mostrarResumo && !ultimas.length ? <Vazio icone={ClipboardCheck}>{t("livestock.nenhumaLeituraRegistrada", "Nenhuma leitura registrada.")}</Vazio> : null}
     </>);
 
 }
@@ -881,7 +884,7 @@ function CartaoPeriodoFechado({ evento, resumo }) {
   if (!evento || !resumo) {
     return (
       <Cartao>
-        <Linha className="mk-dp-cocho__linha--fraca" rotulo="Nenhum período fechado ainda." />
+        <Linha className="mk-dp-cocho__linha--fraca" rotulo={t("livestock.nenhumPeriodoFechadoAinda", "Nenhum período fechado ainda.")} />
       </Cartao>);
 
   }
@@ -924,35 +927,35 @@ function CartaoPeriodoFechado({ evento, resumo }) {
   return (
     <Cartao data-testid="ultimo-periodo-fechado" className="mk-dp-c13-fech">
       <Grade className="mk-dp-c13-grade mk-dp-c13-destaque">
-        <Celula rotulo="Consumo real" valor={formatarConsumoCabDia(gReal) ?? "-"} />
-        <Celula rotulo="Consumo esperado" valor={formatarConsumoCabDia(gMeta) ?? "-"} />
-        <Celula rotulo="Desvio" valor={valorFarol} bolinha={corFarol} sub={subFarol} />
+        <Celula rotulo={t("livestock.consumoReal", "Consumo real")} valor={formatarConsumoCabDia(gReal) ?? "-"} />
+        <Celula rotulo={t("livestock.consumoEsperado", "Consumo esperado")} valor={formatarConsumoCabDia(gMeta) ?? "-"} />
+        <Celula rotulo={t("livestock.desvio", "Desvio")} valor={valorFarol} bolinha={corFarol} sub={subFarol} />
       </Grade>
       {regua ? <ReguaDoDesvio regua={regua} /> : null}
       <Grade className="mk-dp-c13-grade">
-        <Celula rotulo="Produto" valor={evento.produto || "-"} className="mk-dp-c13-larga2" />
-        <Celula rotulo="Lançamento" valor={`${diaBR(evento.data_lancamento)} · ${evento.dias_periodo} dia(s)`} className="mk-dp-c13-larga2" />
+        <Celula rotulo={t("livestock.produto", "Produto")} valor={evento.produto || "-"} className="mk-dp-c13-larga2" />
+        <Celula rotulo={t("livestock.lancamento", "Lançamento")} valor={`${diaBR(evento.data_lancamento)} · ${evento.dias_periodo} dia(s)`} className="mk-dp-c13-larga2" />
         {typeof resumo.peso_medio_periodo_kg === "number" ?
         <Celula
-          rotulo="Peso médio do período"
+          rotulo={t("livestock.pesoMedioDoPeriodo", "Peso médio do período")}
           valor={`${numero(resumo.peso_medio_periodo_kg, 0)} kg`}
-          sub={resumo.peso_medio_periodo_aproximado ? <span className="mk-dp-cocho__atencao">{`aproximado${motivoPeso ? `: ${motivoPeso}` : ""}`}</span> : null}
+          sub={resumo.peso_medio_periodo_aproximado ? <span className="mk-dp-cocho__atencao">{t("livestock.aproximado", "aproximado{{valor}}", { valor: motivoPeso ? `: ${motivoPeso}` : "" })}</span> : null}
           data-testid="peso-medio-periodo" /> :
         null}
-        <Celula rotulo="Custo por cab/dia (R$)" valor={numero(resumo.custo_cab_dia, 2) ?? "Sem custo"} />
-        <Celula rotulo="Custo do período" valor={custoPeriodo ?? "Sem custo"} />
-        {custoPeriodo && custoKg ? <Celula rotulo="Custo por kg" valor={`${custoKg}/kg`} /> : null}
+        <Celula rotulo={t("livestock.custoPorCabDia", "Custo por cab/dia ({{valor}})", { valor: simboloDaEmpresa() })} valor={numero(resumo.custo_cab_dia, 2) ?? t("inventory.semCusto", "Sem custo")} />
+        <Celula rotulo={t("livestock.custoDoPeriodo", "Custo do período")} valor={custoPeriodo ?? t("inventory.semCusto", "Sem custo")} />
+        {custoPeriodo && custoKg ? <Celula rotulo={t("livestock.custoPorKg", "Custo por kg")} valor={`${custoKg}/kg`} /> : null}
         {sobraHerdada ?
         <Celula
-          rotulo="Sobra antiga primeiro"
+          rotulo={t("livestock.sobraAntigaPrimeiro", "Sobra antiga primeiro")}
           valor={`${numero(resumo.sobra_herdada_kg, 2)} kg a ${reais(resumo.custo_sobra_herdada_kg)}/kg`}
-          sub={resumo.custo_sobra_aproximado ? <span className="mk-dp-cocho__atencao">custo da sobra aproximado</span> : null}
+          sub={resumo.custo_sobra_aproximado ? <span className="mk-dp-cocho__atencao">{t("livestock.custoDaSobraAproximado", "custo da sobra aproximado")}</span> : null}
           className="mk-dp-c13-larga"
           data-testid="custo-sobra-herdada" /> :
         null}
       </Grade>
       {resumo.sobra_informada === false ?
-      <Linha className="mk-dp-cocho__linha--atencao" rotulo="Aproximado — sobra não informada" data-testid="fechamento-aproximado" /> :
+      <Linha className="mk-dp-cocho__linha--atencao" rotulo={t("livestock.aproximadoSobraNaoInformada", "Aproximado — sobra não informada")} data-testid="fechamento-aproximado" /> :
       null}
     </Cartao>);
 

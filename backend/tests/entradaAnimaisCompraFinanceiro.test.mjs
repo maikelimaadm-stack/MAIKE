@@ -220,6 +220,49 @@ describe('CF-6 — exclusão da entrada com conta a pagar', () => {
   });
 });
 
+describe('CF-6b — conta a pagar retificada na Central (D-PROD-702, INT-08)', () => {
+  test('a retificação que cria conta nova leva o vínculo da entrada: ela continua travada enquanto a conta nova vale', async () => {
+    const x = await cenario();
+    const e = (await req('POST', '/lotes', x.tok, compra(x, { pagamento: { forma: 'a_vista', natureza_id: x.nat.id } }))).json();
+    const antiga = e.operacao_financeira_id;
+    const [op] = await contas(x.c);
+    // A nota do vendedor também trazia sal: com produto, o documento passa a mexer no estoque e a Central cria outro.
+    const p = prisma();
+    const sal = await p.produto.create({ data: { cliente_id: x.c, empresa_id: x.empresa.id, numero_produto: '900', nome_produto: 'Sal mineral', unidade_principal_estoque: 'KG' } });
+    const galpao = await p.localEstoque.create({ data: { cliente_id: x.c, numero_local: '900', nome: 'Galpão' } });
+    const r = await req('POST', `/operacoes-financeiras/${antiga}/retificar`, x.tok, {
+      empresa_id: x.empresa.id, versao: op.versao, operation_id: `op-${randomUUID()}`, motivo: 'a nota trazia sal',
+      direcao: 'PAGAR', conteudo: 'COM_PRODUTOS', parceiro_id: x.forn.id, data_emissao: '2027-06-10', data_operacional: '2027-06-10',
+      condicao: 'AVISTA', descricao: op.descricao, efeito_fisico_confirmado: true,
+      itens: [
+        { tipo_item: 'SERVICO', unidade: 'UN', quantidade: '1', valor_unitario: '122000.00', descricao: 'Animais e frete' },
+        { tipo_item: 'MERCADORIA', produto_id: sal.id, local_estoque_id: galpao.id, unidade: 'KG', quantidade: '100', valor_unitario: '2.00' },
+      ],
+      rateio_modo: 'VALOR', rateio_escopo: 'GERAL', rateios: [{ natureza_id: x.nat.id, valor: '122200.00' }],
+      parcelas: [{ vencimento: '2027-06-10', valor: '122200.00' }],
+    });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json().retificacao.modo, 'SUBSTITUICAO');
+    const nova = r.json().id;
+    assert.notEqual(nova, antiga);
+
+    const lida = (await req('GET', `/lotes/${e.id}`, x.tok)).json();
+    assert.equal(lida.operacao_financeira_id, nova, 'a entrada aponta para a conta que vale');
+    const d = await req('DELETE', `/lotes/${e.id}`, x.tok);
+    assert.equal(d.statusCode, 409, d.body);
+    assert.equal(d.json().code, 'ENTRADA_COM_CONTA_A_PAGAR');
+    assert.equal(d.json().details.operacao_financeira_id, nova);
+    const v = await req('PATCH', `/lotes/${e.id}`, x.tok, { preco_valor: 2500, versao_esperada: lida.updated_date });
+    assert.equal(v.statusCode, 409, v.body);
+    assert.equal(v.json().code, 'ENTRADA_COM_CONTA_A_PAGAR');
+
+    // Cancelada a conta nova, a entrada fica livre como sempre.
+    const c = await req('POST', `/operacoes-financeiras/${nova}/cancelar`, x.tok, { empresa_id: x.empresa.id, operation_id: `op-${randomUUID()}`, motivo: 'compra desfeita' });
+    assert.equal(c.statusCode, 200, c.body);
+    assert.equal((await req('DELETE', `/lotes/${e.id}`, x.tok)).statusCode, 204);
+  });
+});
+
 describe('CF-7 — edição da entrada com conta a pagar', () => {
   test('reenviar a compra igual passa; mudar valor/fornecedor/data → 409 até cancelar a conta na Central', async () => {
     const x = await cenario();

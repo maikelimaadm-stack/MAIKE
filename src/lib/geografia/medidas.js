@@ -12,6 +12,8 @@ import {
   toOpenRingLngLat,
   dedupeConsecutive,
 } from "./coords.js";
+import { numeroNaTela } from "../regional/formato.js";
+import { t } from "../i18n/estado.js";
 
 const M2_POR_HA = 10000;
 /** Área mínima aceitável no editor (m²) — evita polígono degenerado/colinear. */
@@ -86,11 +88,11 @@ export function validatePolygonForSave(points) {
   /** @type {import('./coords.js').LatLng[]} */
   const ring = stripClosingVertex(parseVertices(points));
   if (!isValidPolygonRing(ring)) {
-    return { ok: false, reason: "Polígono inválido: precisa de pelo menos 3 vértices distintos." };
+    return { ok: false, reason: t("common.poligonoInvalidoPrecisaDePeloMenos3", "Polígono inválido: precisa de pelo menos 3 vértices distintos.") };
   }
   const m2 = areaMetrosQuadrados(ring);
   if (!(m2 > AREA_MINIMA_M2)) {
-    return { ok: false, reason: "Área inválida (vértices colineares ou degenerados).", areaM2: m2 };
+    return { ok: false, reason: t("common.areaInvalidaVerticesColinearesOuDegenerados", "Área inválida (vértices colineares ou degenerados)."), areaM2: m2 };
   }
   return { ok: true, areaM2: m2 };
 }
@@ -104,11 +106,11 @@ export function validateLineForSave(points) {
   /** @type {import('./coords.js').LatLng[]} */
   const cleaned = dedupeConsecutive(points);
   if (cleaned.length < 2) {
-    return { ok: false, reason: "Linha inválida: precisa de pelo menos 2 pontos distintos." };
+    return { ok: false, reason: t("common.linhaInvalidaPrecisaDePeloMenos2", "Linha inválida: precisa de pelo menos 2 pontos distintos.") };
   }
   const meters = comprimentoMetros(cleaned);
   if (!(meters > 0)) {
-    return { ok: false, reason: "Comprimento da linha é zero.", meters };
+    return { ok: false, reason: t("common.comprimentoDaLinhaEZero", "Comprimento da linha é zero."), meters };
   }
   return { ok: true, meters, cleaned };
 }
@@ -120,7 +122,7 @@ export function validateLineForSave(points) {
  */
 export function formatHectaresPt(ha) {
   if (!Number.isFinite(ha)) return "0,00";
-  return ha.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return numeroNaTela(ha, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /**
@@ -131,7 +133,7 @@ export function formatHectaresPt(ha) {
 export function formatDistanciaPt(meters) {
   if (!Number.isFinite(meters)) return "0 m";
   if (meters < 1000) {
-    return `${meters.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} m`;
+    return `${numeroNaTela(meters, { maximumFractionDigits: 0 })} m`;
   }
-  return `${(meters / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`;
+  return `${numeroNaTela(meters / 1000, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`;
 }

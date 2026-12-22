@@ -40,6 +40,7 @@ import {
 } from './processoAreaRepository.js';
 import { camposNovosPublicos, operadorPublico } from './operadorLancamento.js';
 import { andamentoDoProcesso } from './datasPrevistas.js';
+import { ZERO_F, arredF, divF, fracaoDe, somaF, somarF, vezesF } from '../../shared/fracaoExata.js';
 
 export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
 /** No máximo 20 produtos previstos por etapa do planejamento. */
@@ -92,30 +93,39 @@ export const paraBanco = (data) => new Date(`${data}T00:00:00.000Z`);
 /** Arredonda as somas de Decimal (evita 59.99999). @param {number} n */
 export const arredondar = (n) => Math.round(n * 10000) / 10000;
 
-/** ATIVIDADES-F1 — dinheiro com 2 casas. @param {number} n */
-const centavos = (n) => Math.round(n * 100) / 100;
+/**
+ * ATIVIDADES-F1 — dinheiro com 2 casas. D-PROD-679: em conta exata (`fracaoExata`, meio para cima), não em `Number`:
+ * 2,5 h × 0,41 = 1,025 dava 1,02 e agora dá 1,03, como no motor financeiro.
+ * @param {number|import('../../shared/fracaoExata.js').Fracao} n
+ */
+const centavos = (n) => /** @type {number} */ (arredF(/** @type {any} */ (fracaoDe(n) ?? ZERO_F), 2));
 
 /**
  * ATIVIDADES-F1 — o custo somado de um conjunto de linhas, separado em produto, máquina e mão de obra. Linha sem
  * custo (valor da saída ausente, ou custo do cadastro vazio no dia) não soma e é contada em `linhas_sem_custo`.
- * @param {{produtos: number, maquinas: number, mao_de_obra: number, linhas_sem_custo: number}[]} partes
+ * @param {{produtos: number|import('../../shared/fracaoExata.js').Fracao, maquinas: number|import('../../shared/fracaoExata.js').Fracao, mao_de_obra: number|import('../../shared/fracaoExata.js').Fracao, linhas_sem_custo: number}[]} partes
  */
 export const somarCustos = (partes) => {
-  const soma = { produtos: 0, maquinas: 0, mao_de_obra: 0, linhas_sem_custo: 0 };
+  // D-PROD-679: as somas em fração exata (0,1 + 0,2 = 0,3, sem resíduo).
+  const f = (/** @type {unknown} */ v) => fracaoDe(v) ?? ZERO_F;
+  let produtosF = ZERO_F;
+  let maquinasF = ZERO_F;
+  let maoDeObraF = ZERO_F;
+  let semCusto = 0;
   for (const p of partes) {
-    soma.produtos += p.produtos;
-    soma.maquinas += p.maquinas;
-    soma.mao_de_obra += p.mao_de_obra;
-    soma.linhas_sem_custo += p.linhas_sem_custo;
+    produtosF = somaF(produtosF, f(p.produtos));
+    maquinasF = somaF(maquinasF, f(p.maquinas));
+    maoDeObraF = somaF(maoDeObraF, f(p.mao_de_obra));
+    semCusto += p.linhas_sem_custo;
   }
-  const produtos = centavos(soma.produtos);
-  const maquinas = centavos(soma.maquinas);
-  const maoDeObra = centavos(soma.mao_de_obra);
-  return { produtos, maquinas, mao_de_obra: maoDeObra, total: centavos(produtos + maquinas + maoDeObra), linhas_sem_custo: soma.linhas_sem_custo };
+  const produtos = centavos(produtosF);
+  const maquinas = centavos(maquinasF);
+  const maoDeObra = centavos(maoDeObraF);
+  return { produtos, maquinas, mao_de_obra: maoDeObra, total: centavos(somarF([f(produtos), f(maquinas), f(maoDeObra)])), linhas_sem_custo: semCusto };
 };
 
 /** Custo de uma linha: quantidade × custo unitário, ou nulo sem custo. @param {number|null} qtd @param {number|null} unit */
-const custoDaLinha = (qtd, unit) => (qtd === null || unit === null ? null : centavos(qtd * unit));
+const custoDaLinha = (qtd, unit) => (qtd === null || unit === null ? null : centavos(vezesF(/** @type {any} */ (fracaoDe(qtd)), /** @type {any} */ (fracaoDe(unit)))));
 
 /**
  * "Hoje" da fazenda para MOSTRAR o andamento (lista e respostas). Sem fuso configurado não há hoje: o andamento não
@@ -214,7 +224,7 @@ const comoApontamentoSemCusto = (a) => ({
  */
 const custoDoApontamento = (a) => {
   /** @param {Array<number|null>} valores */
-  const parte = (valores) => ({ soma: valores.reduce((t, v) => t + (v ?? 0), 0), sem: valores.filter((v) => v === null).length });
+  const parte = (valores) => ({ soma: somarF(valores.map((v) => fracaoDe(v) ?? ZERO_F)), sem: valores.filter((v) => v === null).length });
   const p = parte(a.produtos.map((l) => l.valor_total));
   const m = parte(a.maquinas.map((l) => l.custo));
   const o = parte(a.mao_de_obra.map((l) => l.custo));
@@ -243,7 +253,7 @@ const comoProdutoPrevistoPublico = (p) => ({
  */
 const custoDoProcesso = (etapas, areaTrabalhada) => {
   const soma = somarCustos(etapas.map((e) => e.custo));
-  return { ...soma, por_ha: areaTrabalhada && areaTrabalhada > 0 ? centavos(soma.total / areaTrabalhada) : null };
+  return { ...soma, por_ha: areaTrabalhada && areaTrabalhada > 0 ? centavos(/** @type {any} */ (divF(/** @type {any} */ (fracaoDe(soma.total)), /** @type {any} */ (fracaoDe(areaTrabalhada))))) : null };
 };
 
 /**

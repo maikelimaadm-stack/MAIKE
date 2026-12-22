@@ -13,7 +13,9 @@
  * curva: nada de GMD inventado aqui.
  */
 import { uaPorCabeca } from '@/domain/pastagem/unidadeAnimal';
-import { SEM_LOTE_ROTULO } from '@/domain/rebanho/loteOperacional';
+import { rotuloSemLote } from '@/domain/rebanho/loteOperacional';
+import { t } from '@/lib/i18n';
+import { mostrarGravado } from '@/lib/i18n/gravados';
 
 /** Peso vivo de uma arroba viva (o mesmo `KG_POR_ARROBA` do servidor). */
 export const KG_POR_ARROBA = 30;
@@ -160,7 +162,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
       kg90 += cab * /** @type {number} */ (peso90);
     }
 
-    const nomeCat = String(p.categoria_manejo_nome || p.categoria || "Sem categoria");
+    const nomeCat = String(p.categoria_manejo_nome || p.categoria || t("common.semCategoria", "Sem categoria"));
     const idade = (p.categoria_manejo_id != null ? idadePorId.get(String(p.categoria_manejo_id)) : undefined) ?? idadePorNome.get(nomeCat.toUpperCase()) ?? null;
     const cat = porCategoria.get(nomeCat) || { nome: nomeCat, idade, cab: 0, cabPeso: 0, kg: 0, kg90: 0 };
     cat.cab += cab;
@@ -175,7 +177,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
     const loteChave = loteId ?? "__sem_lote__";
     const loteNome = loteId && typeof p.lote_operacional_nome === "string" && p.lote_operacional_nome.trim()
       ? p.lote_operacional_nome.trim()
-      : SEM_LOTE_ROTULO;
+      : rotuloSemLote();
     const loteAgg = porLote.get(loteChave) || { id: loteId, nome: loteNome, semLote: !loteId, cab: 0, cabPeso: 0, kg: 0, kg90: 0 };
     loteAgg.cab += cab;
     if (pesoHoje !== null) {
@@ -189,7 +191,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
     const area = areaPorId.get(areaId);
     const pasto = porPasto.get(areaId) || {
       id: areaId,
-      nome: String(area?.nome || p.area_atual_nome || "Sem área"),
+      nome: String(area?.nome || p.area_atual_nome || t("livestock.semArea", "Sem área")),
       fazenda: area?.setor_nome ? rotuloFazenda(area.setor_nome) : "",
       ha: numero(area?.tamanho_hectares),
       cab: 0, cabPeso: 0, kg: 0, ua: 0, cabUa: 0,
@@ -215,7 +217,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
       return ia === ib ? a.nome.localeCompare(b.nome, "pt-BR") : ia - ib;
     })
     .map((c) => ({
-      nome: c.nome,
+      nome: mostrarGravado(c.nome, "categoria"),
       cabecas: c.cab,
       pesoHoje: c.cabPeso > 0 ? c.kg / c.cabPeso : null,
       peso90: c.cabPeso > 0 ? c.kg90 / c.cabPeso : null,

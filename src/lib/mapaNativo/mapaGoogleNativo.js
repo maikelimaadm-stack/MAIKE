@@ -20,6 +20,7 @@ import { getGoogleMapsApiKey } from "@/config/runtimeConfig";
 import { parseVertices } from "@/lib/geografia/coords.js";
 import { COR_LINHA_AREA, OPACIDADE_FILL_AREA, corExibidaNoMapa } from "@/lib/maplibre/estiloAreas.js";
 import { corDaAreaNoMapaGeral } from "@/lib/maplibre/mapaGeralRender.js";
+import { t } from "@/lib/i18n";
 
 /** Nome com que o plugin `@capacitor/google-maps` se registra. */
 export const PLUGIN_MAPA_GOOGLE = "CapacitorGoogleMaps";
@@ -510,6 +511,6 @@ export function marcadorDaLocalizacao(pos) {
   if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return null;
   const url = imagemDoPontoDeLocalizacao();
   if (!url) return null;
-  const t = TAMANHO_PONTO_LOCALIZACAO;
-  return { id: "eu", lat: pos.lat, lng: pos.lng, url, w: t, h: t, z: Z_LOCALIZACAO, zNativo: Z_LOCALIZACAO_NATIVO, titulo: "Sua localização", semToque: true };
+  const tt = TAMANHO_PONTO_LOCALIZACAO;
+  return { id: "eu", lat: pos.lat, lng: pos.lng, url, w: tt, h: tt, z: Z_LOCALIZACAO, zNativo: Z_LOCALIZACAO_NATIVO, titulo: t("maps.suaLocalizacao", "Sua localização"), semToque: true };
 }

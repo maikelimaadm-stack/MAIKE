@@ -31,6 +31,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
+import { lancarLigadoAoEstoqueNaTransacao } from '../financeiro/operacaoFinanceiraService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
@@ -39,6 +40,11 @@ import {
 import { buscarMovimentoPosterior, buscarMovimentoPosteriorA } from '../estoqueFisico/movimentoPosterior.js';
 import { aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
+import {
+  avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, lancamentoQueMexeNoEstoque, saidaManualComDocumento, travarDocumentoDeEstoque,
+  exigirLancamentoLigadoNaEdicao, lancamentoLigadoResumo,
+  filtroSemLancamento,
+} from '../estoqueFisico/documentoDeEstoque.js';
 import { comoData, diaDe, diaDoCorpo, listarKeyset, termoDeBusca } from '../patrimonio/patrimonioComum.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { ESCOPO_TENANT, reservarNumero } from '../sequencias/entidadeCodigoService.js';
@@ -109,6 +115,8 @@ const comoResumo = (s) => ({
   centro_resultado_id: s.centro_resultado_id ?? null,
   centro_resultado_nome: s.centroResultado?.nome ?? null,
   observacao: s.observacao,
+  documento_numero: s.documento_numero ?? null, // D-PROD-671
+  operacao_financeira_id: s.operacao_financeira_id ?? null, // D-PROD-677
   valor_total: c4((s.itens ?? []).reduce((t, i) => t.plus(dec(i.valor_total)), dec(0))),
   excluida_em: iso(s.excluida_em),
   criada_em: iso(s.createdAt),
@@ -130,6 +138,8 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     confirmada_em: iso(s.confirmada_em),
     excluida_por_usuario_id: s.excluida_por_usuario_id,
     motivo_exclusao: s.motivo_exclusao,
+    operacao_financeira_id: s.operacao_financeira_id ?? null, // D-PROD-671: o lançamento da Central ligado (sem valores)
+    lancamento_financeiro: await lancamentoLigadoResumo(db, cli, s.operacao_financeira_id), // D-PROD-675: número e situação, sem valores
     eventos: s.eventos.map((v) => ({
       id: v.id, tipo: v.tipo, modo: modoDoEvento(v), versao_anterior: v.versao_anterior, versao_nova: v.versao_nova, motivo: v.motivo, usuario_id: v.usuario_id, criado_em: iso(v.createdAt),
     })),
@@ -150,8 +160,10 @@ export const listar = async (contexto, query = {}) => {
   for (const campo of ['status', 'motivo_id']) if (typeof query[campo] === 'string' && query[campo]) where[campo] = query[campo];
   if (typeof query.produto_id === 'string' && query.produto_id) where.itens = { some: { produto_id: query.produto_id } };
   if (de || ate) where.data_saida = { ...(de ? { gte: comoData(de) } : {}), ...(ate ? { lte: comoData(ate) } : {}) };
+  // D-PROD-677: só o que pode ser ligado a um lançamento da Central.
+  if (query.sem_lancamento === true) where.NOT = await filtroSemLancamento(prisma, 'saida', cli, empresaId);
   const q = termoDeBusca(query.q);
-  const busca = q ? [{ numero: { contains: q } }, { itens: { some: { produto: { nome_produto: { contains: q, mode: 'insensitive' } } } } }] : [];
+  const busca = q ? [{ numero: { contains: q } }, { documento_numero: { contains: q, mode: 'insensitive' } }, { itens: { some: { produto: { nome_produto: { contains: q, mode: 'insensitive' } } } } }] : [];
   return listarKeyset(prisma.saidaEstoque, { where, busca, query, include: { ...INCLUIR_CABECALHO, itens: INCLUIR_ITENS }, mapItem: comoResumo });
 };
 
@@ -182,17 +194,62 @@ const exigirCentros = async (tx, cli, empresaId, saida) => {
 const paraAuditoria = (s, itens) => ({
   id: s.id, numero: s.numero, status: s.status, versao: s.versao, motivo_id: s.motivo_id,
   centro_custo_id: s.centro_custo_id ?? null, centro_resultado_id: s.centro_resultado_id ?? null,
+  ...(s.documento_numero ? { documento_numero: s.documento_numero } : {}), // D-PROD-671 (só quando há)
   itens: itens.map((i) => ({ id: i.id, produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, quantidade_estoque: d4(i.quantidade_estoque), movimentacao_estoque_id: i.movimentacao_estoque_id })),
 });
 
 // ─── criar (confirmar) ──────────────────────────────────────────────────────
 
 /** @param {any} contexto @param {Record<string, any>} corpo */
+/**
+ * D-PROD-671 (J11) — documento da saída (identidade = número aparado e em maiúsculas, na fazenda): outra saída
+ * CONFIRMADA ou VENDA da Central CONFIRMADA com mercadoria que baixou o estoque (efeito GERA ou anterior) com o mesmo
+ * documento recusa a saída (nunca baixa em dobro). A trava do documento é a mesma da entrada e da Central.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string|null|undefined} documento @param {string|null} [ignorar]
+ */
+const exigirDocumentoDeSaidaLivre = async (tx, cli, empresaId, documento, ignorar = null) => {
+  const chave = typeof documento === 'string' && documento.trim() ? documento.trim().toUpperCase() : null;
+  if (!chave) return;
+  await travarDocumentoDeEstoque(tx, cli, empresaId, chave);
+  const outra = await saidaManualComDocumento(tx, cli, empresaId, chave, ignorar);
+  if (outra) {
+    throw new AppError('SAIDA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'já existe uma saída confirmada com este documento nesta fazenda; nada foi gravado', {
+      details: { field: 'documento_numero', reason: 'documento_duplicado', saida_numero: outra.numero },
+    });
+  }
+  const venda = await lancamentoQueMexeNoEstoque(tx, cli, empresaId, 'SAIDA', chave);
+  if (venda) {
+    throw new AppError('SAIDA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'este documento já está numa venda confirmada com produtos; a mercadoria já saiu por ela, não por saída manual; nada foi gravado', {
+      details: { field: 'documento_numero', reason: 'documento_de_venda', lancamento_numero: venda.numero },
+    });
+  }
+};
+
+/**
+ * D-PROD-671: a saída ligada a um lançamento CONFIRMADO da Central (a venda, com efeito VINCULADO) não é excluída:
+ * cancele ou exclua o lançamento antes. 409, nada gravado.
+ * @param {any} tx @param {string} cli @param {any} atual
+ */
+const exigirSemVinculoAtivo = async (tx, cli, atual) => {
+  if (!atual.operacao_financeira_id) return;
+  const op = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: atual.operacao_financeira_id } }, select: { numero: true, status: true } });
+  if (!op || op.status !== 'CONFIRMADO') return;
+  throw new AppError('SAIDA_ESTOQUE_VINCULADA', `esta saída está ligada ao lançamento financeiro nº ${op.numero}; cancele ou exclua o lançamento antes; nada foi gravado`, {
+    details: { field: 'operacao_financeira_id', reason: 'vinculada_a_lancamento', lancamento_numero: op.numero },
+  });
+};
+
+/** D-PROD-671 (J10): documento parecido já lançado → AVISO (gravou; não bloqueia). */
+const avisosDoDocumento = async (tx, cli, empresaId, documento, id) =>
+  avisoDeSemelhantes(await documentosSemelhantes(tx, cli, empresaId, { lado: 'SAIDA', documento: documento ?? null, ignorar: id }));
+
 export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const saida = normalizarCriacao(corpo);
-  const fingerprint = fingerprintDePayload(fingerprintDaCriacao(saida));
+  // D-PROD-673: "Gerar conta a receber" — o lançamento da Central nasce ligado a esta saída, na mesma transação.
+  const financeiro = corpo.financeiro ?? null;
+  const fingerprint = fingerprintDePayload({ ...fingerprintDaCriacao(saida), ...(financeiro ? { financeiro } : {}) });
   const r = await emTransacao(
     TRANSACAO_LONGA,
     (tx) =>
@@ -216,6 +273,7 @@ export const criar = async (contexto, corpo) => {
             if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo', { indice });
             return quantidadeDeEstoque(item, p, indice);
           });
+          await exigirDocumentoDeSaidaLivre(tx, cli, empresaId, saida.documento_numero); // D-PROD-671
 
           const id = randomUUID();
           const numero = String(await reservarNumero(tx, { clienteId: cli, entidade: ENTIDADE, escopoTipo: ESCOPO_TENANT }));
@@ -225,6 +283,7 @@ export const criar = async (contexto, corpo) => {
               id, cliente_id: cli, empresa_id: empresaId, numero, status: STATUS_CONFIRMADA, versao: 1, motivo_id: motivo.id,
               data_saida: comoData(saida.data_saida), centro_custo_id: saida.centro_custo_id, centro_resultado_id: saida.centro_resultado_id,
               observacao: saida.observacao, confirmada_em: agora, confirmada_por_usuario_id: auth.usuarioId ?? null,
+              documento_numero: saida.documento_numero ?? null, documento_chave: chaveNormalizadaDoDocumento(saida.documento_numero ?? null), // D-PROD-671
             },
           });
           const texto = `${TEXTO_SAIDA}: ${motivo.nome}`.slice(0, 200);
@@ -265,7 +324,11 @@ export const criar = async (contexto, corpo) => {
             },
           });
           await registrarEvento(contexto, { acao: 'saida_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(cabecalho, linhas) }, tx);
-          return { httpStatus: 201, body: await carregarDetalhe(tx, cli, empresaId, id) };
+          // D-PROD-673: a venda gerada já ligada (VINCULADO: títulos sim, estoque não — a saída já baixou).
+          const lancamento = financeiro ? await lancarLigadoAoEstoqueNaTransacao(tx, contexto, { empresaId, lado: 'saida', documentoEstoqueId: id, financeiro }) : null;
+          const avisos = await avisosDoDocumento(tx, cli, empresaId, saida.documento_numero, id);
+          const todosAvisos = [...avisos, ...(lancamento?.avisos ?? [])]; // D-PROD-674: + o aviso de quantidade do lançamento gerado
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: { id: lancamento.id, numero: lancamento.numero } } : {}), ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }` (o molde do `criar` das Entradas). Nenhuma unique
@@ -352,6 +415,7 @@ export const excluir = async (contexto, id, corpo) => {
           if (!atual) throw naoEncontrada();
           if (atual.status !== STATUS_CONFIRMADA) throw statusInvalido(atual.status);
           if (!Number.isInteger(e.versao) || e.versao !== atual.versao) throw versaoConflito();
+          await exigirSemVinculoAtivo(tx, cli, atual); // D-PROD-671
           const itens = await tx.saidaEstoqueItem.findMany({ where: { cliente_id: cli, saida_id: id }, orderBy: [{ ordem: 'asc' }], include: { local: { select: { nome: true } } } });
           if (!itens.length) throw statusInvalido('sem_linhas');
           await exigirLocaisEstoque(tx, cli, itens.map((i) => ({ id: i.local_estoque_id, field: 'local_origem_id', exigirAtivo: false })));
@@ -428,6 +492,7 @@ const linhaDoSnapshot = (i) => ({
 const cabecalhoDoSnapshot = (s) => ({
   numero: s.numero, status: s.status, versao: s.versao, motivo_id: s.motivo_id, data_saida: diaDe(s.data_saida),
   centro_custo_id: s.centro_custo_id ?? null, centro_resultado_id: s.centro_resultado_id ?? null, observacao: s.observacao ?? null,
+  ...(s.documento_numero ? { documento_numero: s.documento_numero } : {}), // D-PROD-671 (só quando há)
 });
 
 /** Cabeçalho travado (FOR UPDATE), CONFIRMADA e na versão lida. */
@@ -440,19 +505,28 @@ const travarCabecalhoEditavel = async (tx, cli, empresaId, id, versao) => {
 };
 
 /**
- * METADADOS: só a observação (o cabeçalho já travado). Não mexe no estoque; a versão sobe.
- * @param {any} tx @param {any} contexto @param {{ cli: string, empresaId: string, atual: any, motivoEdicao: string, observacao: string|null }} a
+ * METADADOS: a observação e (D-PROD-671) o documento (o cabeçalho já travado). Não mexe no estoque; a versão sobe.
+ * `documento` undefined = não muda.
+ * @param {any} tx @param {any} contexto @param {{ cli: string, empresaId: string, atual: any, motivoEdicao: string, observacao: string|null, documento?: string|null }} a
  */
 const gravarMetadados = async (tx, contexto, a) => {
   const { cli, empresaId, atual } = a;
   const auth = exigirAuthContext(contexto?.auth);
-  if (a.observacao === atual.observacao) throw invalida('observacao', 'nada_a_alterar', 'nada mudou na saída');
-  await tx.saidaEstoque.update({ where: { cliente_id_id: { cliente_id: cli, id: atual.id } }, data: { observacao: a.observacao, versao: atual.versao + 1 } });
+  const documento = a.documento === undefined ? (atual.documento_numero ?? null) : a.documento;
+  const mudaDocumento = documento !== (atual.documento_numero ?? null);
+  if (a.observacao === atual.observacao && !mudaDocumento) throw invalida('observacao', 'nada_a_alterar', 'nada mudou na saída');
+  if (mudaDocumento) await exigirDocumentoDeSaidaLivre(tx, cli, empresaId, documento, atual.id);
+  await tx.saidaEstoque.update({
+    where: { cliente_id_id: { cliente_id: cli, id: atual.id } },
+    data: { observacao: a.observacao, versao: atual.versao + 1, ...(mudaDocumento ? { documento_numero: documento, documento_chave: chaveNormalizadaDoDocumento(documento) } : {}) },
+  });
+  const doc = (v) => (mudaDocumento ? { documento_numero: v } : {});
   await tx.saidaEstoqueEvento.create({
     data: {
       cliente_id: cli, empresa_id: empresaId, saida_id: atual.id, tipo: 'EDICAO', versao_anterior: atual.versao, versao_nova: atual.versao + 1,
       motivo: a.motivoEdicao, usuario_id: auth.usuarioId ?? null,
-      snapshot_anterior: { modo: MODO_METADADOS, observacao: atual.observacao }, snapshot_novo: { modo: MODO_METADADOS, observacao: a.observacao },
+      snapshot_anterior: { modo: MODO_METADADOS, observacao: atual.observacao, ...doc(atual.documento_numero ?? null) },
+      snapshot_novo: { modo: MODO_METADADOS, observacao: a.observacao, ...doc(documento) },
     },
   });
   await registrarEvento(contexto, {
@@ -490,12 +564,18 @@ const substituir = async (tx, contexto, e) => {
     if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo', { indice });
     return quantidadeDeEstoque(item, p, indice);
   });
+  // D-PROD-674: ligada a um lançamento confirmado, a edição mantém os produtos dele.
+  await exigirLancamentoLigadoNaEdicao(tx, cli, atual, { lado: 'saida', produtoIds: nova.itens.map((i) => i.produto_id) });
   const fisicoAtual = { motivo_id: atual.motivo_id, data_saida: diaDe(atual.data_saida), centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null };
   const linhasAtuais = vigentes.map(linhaDoSnapshot);
   if (mesmaVersaoFisica(fisicoAtual, linhasAtuais, nova)) {
-    await gravarMetadados(tx, contexto, { cli, empresaId, atual, motivoEdicao: e.motivo_edicao, observacao: nova.observacao });
-    return { httpStatus: 200, body: await carregarDetalhe(tx, cli, empresaId, e.id) };
+    await gravarMetadados(tx, contexto, { cli, empresaId, atual, motivoEdicao: e.motivo_edicao, observacao: nova.observacao, documento: nova.documento_numero });
+    const avisos = await avisosDoDocumento(tx, cli, empresaId, nova.documento_numero === undefined ? atual.documento_numero : nova.documento_numero, e.id);
+    return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, empresaId, e.id)), ...(avisos.length ? { avisos } : {}) } };
   }
+  // D-PROD-671: ausente = o documento gravado fica; mudou = a mesma conferência da criação.
+  const documento = nova.documento_numero === undefined ? (atual.documento_numero ?? null) : nova.documento_numero;
+  if (documento !== (atual.documento_numero ?? null)) await exigirDocumentoDeSaidaLivre(tx, cli, empresaId, documento, e.id);
 
   // "Nada mexeu depois" em cada linha: a MESMA regra da exclusão, sob a trava dos produtos.
   await exigirNadaDepois(tx, cli, empresaId, e.id, vigentes, 'a edição');
@@ -560,7 +640,7 @@ const substituir = async (tx, contexto, e) => {
     where: { cliente_id_id: { cliente_id: cli, id: e.id } },
     data: {
       motivo_id: motivo.id, data_saida: comoData(nova.data_saida), centro_custo_id: nova.centro_custo_id, centro_resultado_id: nova.centro_resultado_id,
-      observacao: nova.observacao, versao: atual.versao + 1,
+      observacao: nova.observacao, versao: atual.versao + 1, documento_numero: documento, documento_chave: chaveNormalizadaDoDocumento(documento), // D-PROD-671
     },
   });
   await tx.saidaEstoqueEvento.create({
@@ -576,7 +656,8 @@ const substituir = async (tx, contexto, e) => {
     dadosAnteriores: { ...paraAuditoria(atual, vigentes), modo: MODO_SUBSTITUICAO },
     dadosNovos: { ...paraAuditoria(depois, linhas), modo: MODO_SUBSTITUICAO, motivo_informado: true, estornos },
   }, tx);
-  return { httpStatus: 200, body: await carregarDetalhe(tx, cli, empresaId, e.id) };
+  const avisos = await avisosDoDocumento(tx, cli, empresaId, documento, e.id);
+  return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, empresaId, e.id)), ...(avisos.length ? { avisos } : {}) } };
 };
 
 /**
@@ -595,8 +676,10 @@ export const editar = async (contexto, id, corpo) => {
       const empresaId = await exigirEmpresaDoTenant(tx, cli, e.empresa_id);
       const atual = await travarCabecalhoEditavel(tx, cli, empresaId, id, e.versao);
       const observacao = e.observacao === undefined ? atual.observacao : e.observacao;
-      await gravarMetadados(tx, contexto, { cli, empresaId, atual, motivoEdicao: e.motivo_edicao, observacao });
-      return carregarDetalhe(tx, cli, empresaId, id);
+      const documento = /** @type {any} */ (e).documento_numero;
+      await gravarMetadados(tx, contexto, { cli, empresaId, atual, motivoEdicao: e.motivo_edicao, observacao, documento });
+      const avisos = await avisosDoDocumento(tx, cli, empresaId, documento === undefined ? atual.documento_numero : documento, id);
+      return { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(avisos.length ? { avisos } : {}) };
     });
     return { status: 200, body };
   }

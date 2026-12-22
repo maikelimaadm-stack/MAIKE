@@ -81,15 +81,21 @@ export const operacoesNativas = Object.freeze({
   /** @param {string} id @param {string} empresaId @param {number} versao */
   remove: (id, empresaId, versao) =>
     nativeRequest(comQuery(doId(id), { empresa_id: empresaId, versao }), { method: 'DELETE', autenticado: true }, ctx('deleteOperacaoFinanceira', { id })),
-  /** @param {string} id @param {string} empresaId */
-  previa: (id, empresaId) =>
-    nativeRequest(`${doId(id)}/previa`, { method: 'POST', body: { empresa_id: empresaId }, autenticado: true }, ctx('previaOperacaoFinanceira', { id })),
+  /** D-PROD-724: `estoque` diz o que a confirmação fará com o estoque (`vinculo_estoque_id` ou `efeito_estoque`). @param {string} id @param {string} empresaId @param {Record<string, unknown>} [estoque] */
+  previa: (id, empresaId, estoque = {}) =>
+    nativeRequest(`${doId(id)}/previa`, { method: 'POST', body: { empresa_id: empresaId, ...estoque }, autenticado: true }, ctx('previaOperacaoFinanceira', { id })),
   /** @param {string} id @param {Record<string, unknown>} corpo */
   confirmar: (id, corpo) =>
     nativeRequest(`${doId(id)}/confirmar`, { method: 'POST', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_MS }, ctx('confirmarOperacaoFinanceira', { id })),
   /** @param {string} id @param {Record<string, unknown>} corpo */
   cancelar: (id, corpo) =>
     nativeRequest(`${doId(id)}/cancelar`, { method: 'POST', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_MS }, ctx('cancelarOperacaoFinanceira', { id })),
+  /** D-PROD-673: liga o lançamento só financeiro à entrada/saída do Estoque. @param {string} id @param {Record<string, unknown>} corpo */
+  vincularEstoque: (id, corpo) =>
+    nativeRequest(`${doId(id)}/vincular-estoque`, { method: 'POST', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_MS }, ctx('vincularEstoqueOperacaoFinanceira', { id })),
+  /** D-PROD-674: desfaz a ligação (títulos e estoque intactos). @param {string} id @param {Record<string, unknown>} corpo */
+  desvincularEstoque: (id, corpo) =>
+    nativeRequest(`${doId(id)}/desvincular-estoque`, { method: 'POST', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_MS }, ctx('desvincularEstoqueOperacaoFinanceira', { id })),
   /** Elegibilidade de editar/excluir/duplicar (D-PROD-158): só leitura. @param {string} id @param {string} empresaId */
   elegibilidade: (id, empresaId) =>
     nativeRequest(comQuery(`${doId(id)}/elegibilidade`, { empresa_id: empresaId }), { autenticado: true }, ctx('elegibilidadeOperacaoFinanceira', { id })),

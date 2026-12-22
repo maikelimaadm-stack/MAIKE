@@ -17,6 +17,8 @@ import {
   textoDoAtraso,
   textoDoFeito,
 } from "@/components/processos-area/opcoesProcessoArea";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /** Botão pequeno do motor (`tb-btn`), 44px no toque. */
 const BOTAO_LINHA = `tb-btn tb-btn-sm ${BOTAO_TOQUE}`;
@@ -53,14 +55,14 @@ export const podeMudarProdutosPrevistos = (processo, etapa) =>
   etapa?.situacao !== ETAPA_PULADA;
 
 /** Número pt-BR com até 4 casas. @param {unknown} n */
-const numeroBr = (n) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "—");
+const numeroBr = (n) => (Number.isFinite(Number(n)) ? numeroNaTela(Number(n), { maximumFractionDigits: 4 }) : "—");
 
 /**
  * ATIVIDADES-E1: "UREIA 2 KG/ha · total 120 KG" — o total previsto é dose × área trabalhada (só leitura).
  * @param {any} p @param {unknown} areaTrabalhada
  */
 const textoDoPrevisto = (p, areaTrabalhada) =>
-  `${String(p?.produto_nome || "").toUpperCase()} ${numeroBr(p?.dose_por_ha)} ${p?.unidade || "KG"}/ha · total ${textoDoTotalPrevisto(p?.dose_por_ha, areaTrabalhada, p?.unidade || "KG")}`;
+  t("activities.haTotal", "{{produto_nome}} {{dose_por_ha}} {{unidade}}/ha · total {{dose_por_ha2}}", { produto_nome: String(p?.produto_nome || "").toUpperCase(), dose_por_ha: numeroBr(p?.dose_por_ha), unidade: p?.unidade || t("activities.kg", "KG"), dose_por_ha2: textoDoTotalPrevisto(p?.dose_por_ha, areaTrabalhada, p?.unidade || "KG") });
 
 /** ATIVIDADES-E1: "UREIA 40 KG (GALPÃO)" — o produto gasto, que saiu do estoque. @param {any} l */
 const textoDoGasto = (l) =>
@@ -71,7 +73,7 @@ const textoDoGasto = (l) =>
 const textoSemCusto = (n) => {
   const q = Number(n ?? 0);
   if (!(q > 0)) return "";
-  return q === 1 ? "1 linha sem custo cadastrado" : `${q} linhas sem custo cadastrado`;
+  return q === 1 ? t("activities.n1LinhaSemCusto", "1 linha sem custo cadastrado") : t("activities.linhasSemCustoCadastrado", "{{q}} linhas sem custo cadastrado", { q });
 };
 
 /**
@@ -88,14 +90,14 @@ export function ResumoDoCusto({ custo }) {
       data-testid="processo-custo"
     >
       <span>
-        Custo <strong className="tabular-nums" data-testid="processo-custo-total">{formatarReais(custo.total) || "R$ 0,00"}</strong>
+        {t("activities.custo", "Custo")} <strong className="tabular-nums" data-testid="processo-custo-total">{formatarReais(custo.total) || formatarReais(0)}</strong>
       </span>
       <span className="tabular-nums" data-testid="processo-custo-por-ha">
         {custo.por_ha === null || custo.por_ha === undefined ? "— /ha" : `${formatarReais(custo.por_ha)}/ha`}
       </span>
       <span className="tabular-nums text-[var(--mg-text-2,#475569)]" data-testid="processo-custo-partes">
-        Produtos {formatarReais(custo.produtos) || "R$ 0,00"} · Máquinas {formatarReais(custo.maquinas) || "R$ 0,00"} · Mão de obra{" "}
-        {formatarReais(custo.mao_de_obra) || "R$ 0,00"}
+        {tn("activities.produtosMaquinasMaoDeObra2", "Produtos {{produtos}} · Máquinas {{maquinas}} · Mão de obra{{valor}}", { produtos: formatarReais(custo.produtos) || formatarReais(0), maquinas: formatarReais(custo.maquinas) || formatarReais(0), valor: " " })}
+        {formatarReais(custo.mao_de_obra) || formatarReais(0)}
       </span>
       {semCusto ? (
         <span className="text-[11px] text-[var(--ds-aviso-texto)]" data-testid="processo-custo-sem-custo">
@@ -176,13 +178,13 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
         /** @type {{ id: string, titulo: string, destrutivo?: boolean, rodar: () => void }[]} */
         const doMenu = [];
         if (acoes) {
-          if (pode.lancar && acoes.onLancar) doMenu.push({ id: "lancar", titulo: "Lançar", rodar: () => acoes.onLancar?.(etapa) });
-          if (pode.pular && acoes.onPular) doMenu.push({ id: "pular", titulo: "Pular etapa", rodar: () => acoes.onPular?.(etapa) });
-          if (pode.reabrir && acoes.onReabrir) doMenu.push({ id: "reabrir", titulo: "Reabrir etapa", rodar: () => acoes.onReabrir?.(etapa) });
+          if (pode.lancar && acoes.onLancar) doMenu.push({ id: "lancar", titulo: t("activities.lancar", "Lançar"), rodar: () => acoes.onLancar?.(etapa) });
+          if (pode.pular && acoes.onPular) doMenu.push({ id: "pular", titulo: t("activities.pularEtapa", "Pular etapa"), rodar: () => acoes.onPular?.(etapa) });
+          if (pode.reabrir && acoes.onReabrir) doMenu.push({ id: "reabrir", titulo: t("activities.reabrirEtapa", "Reabrir etapa"), rodar: () => acoes.onReabrir?.(etapa) });
           if (acoes.onProdutosPrevistos && podeMudarProdutosPrevistos(processo, etapa)) {
-            doMenu.push({ id: "produtos", titulo: "Produtos previstos", rodar: () => acoes.onProdutosPrevistos?.(etapa) });
+            doMenu.push({ id: "produtos", titulo: t("activities.produtosPrevistos", "Produtos previstos"), rodar: () => acoes.onProdutosPrevistos?.(etapa) });
           }
-          if (pode.desfazer_pulo && acoes.onDesfazerPulo) doMenu.push({ id: "desfazer", titulo: "Desfazer pulo", rodar: () => acoes.onDesfazerPulo?.(etapa) });
+          if (pode.desfazer_pulo && acoes.onDesfazerPulo) doMenu.push({ id: "desfazer", titulo: t("activities.desfazerPulo", "Desfazer pulo"), rodar: () => acoes.onDesfazerPulo?.(etapa) });
         }
         const previstos = Array.isArray(etapa?.produtos_previstos) ? etapa.produtos_previstos : [];
         return (
@@ -197,24 +199,24 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
                 <span className="ds-linha__detalhe" data-testid={`processo-etapa-celular-${n}-resumo`}>{resumo}</span>
                 {atraso ? (
                   <span className="ds-linha__detalhe !text-[var(--ds-erro)]" data-testid={`processo-etapa-celular-${n}-atraso`}>
-                    Atrasada {atraso}
+                    {tn("activities.atrasada2", "Atrasada {{atraso}}", { atraso })}
                   </span>
                 ) : null}
                 {etapa?.situacao === ETAPA_PULADA && etapa?.motivo_pulo ? (
                   <span className="ds-linha__detalhe uppercase">{etapa.motivo_pulo}</span>
                 ) : null}
                 {previstos.length ? (
-                  <span className="ds-linha__detalhe">Previsto: {previstos.map((/** @type {any} */ p) => textoDoPrevisto(p, areaTrabalhada)).join(" · ")}</span>
+                  <span className="ds-linha__detalhe">{tn("activities.previsto2", "Previsto: {{previstos}}", { previstos: previstos.map((/** @type {any} */ p) => textoDoPrevisto(p, areaTrabalhada)).join(" · ") })}</span>
                 ) : etapa?.pede_produto === true ? (
-                  <span className="ds-linha__detalhe">Nenhum produto previsto</span>
+                  <span className="ds-linha__detalhe">{t("activities.nenhumProdutoPrevisto", "Nenhum produto previsto")}</span>
                 ) : null}
                 {comCusto && apontamentos.length && etapa?.custo ? (
-                  <span className="ds-linha__detalhe tabular-nums">Custo da etapa: {formatarReais(etapa.custo.total) || "R$ 0,00"}</span>
+                  <span className="ds-linha__detalhe tabular-nums">{tn("activities.custoDaEtapa", "Custo da etapa: {{total}}", { total: formatarReais(etapa.custo.total) || formatarReais(0) })}</span>
                 ) : null}
               </span>
               <MenuDaLinha
                 itens={doMenu}
-                rotulo={`Ações da etapa ${etapa?.ordem ?? n + 1}`}
+                rotulo={t("activities.acoesDaEtapa2", "Ações da etapa {{ordem}}", { ordem: etapa?.ordem ?? n + 1 })}
                 desativado={ocupado}
                 testId={`processo-etapa-celular-${n}-menu`}
               />
@@ -227,15 +229,15 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
               ];
               /** @type {{ id: string, titulo: string, destrutivo?: boolean, rodar: () => void }[]} */
               const doLancamento = [];
-              if (podeEditar) doLancamento.push({ id: "editar", titulo: "Editar", rodar: () => acoes?.onEditarApontamento?.(etapa, a) });
-              if (podeExcluir) doLancamento.push({ id: "excluir", titulo: "Excluir", destrutivo: true, rodar: () => acoes?.onExcluirApontamento?.(etapa, a) });
+              if (podeEditar) doLancamento.push({ id: "editar", titulo: t("common.editar", "Editar"), rodar: () => acoes?.onEditarApontamento?.(etapa, a) });
+              if (podeExcluir) doLancamento.push({ id: "excluir", titulo: t("common.excluir", "Excluir"), destrutivo: true, rodar: () => acoes?.onExcluirApontamento?.(etapa, a) });
               return (
                 <div key={a?.id ?? k} className="ds-linha !pl-8" data-testid={`processo-etapa-celular-${n}-apontamento-${k}`}>
                   <span className="ds-linha__texto">
                     <span className="ds-linha__titulo">
                       <span className="ds-linha__nome tabular-nums">
                         {formatarData(a?.data) || "—"} · {formatarQuantidade(a?.quantidade, a?.medido_em ?? etapa?.medido_em) || "—"}
-                        {a?.concluiu_etapa ? " (terminou)" : ""}
+                        {a?.concluiu_etapa ? t("activities.terminou2", " (terminou)") : ""}
                       </span>
                     </span>
                     <span className="ds-linha__detalhe">
@@ -244,14 +246,14 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
                     {recursos.length ? <span className="ds-linha__detalhe">{recursos.join(" · ")}</span> : null}
                     {comCusto ? (
                       <span className="ds-linha__detalhe tabular-nums">
-                        Custo {formatarReais(a?.custo?.total) || "—"}
+                        {tn("activities.custo2", "Custo {{total}}", { total: formatarReais(a?.custo?.total) || "—" })}
                         {Number(a?.custo?.linhas_sem_custo ?? 0) > 0 ? ` · ${textoSemCusto(a.custo.linhas_sem_custo)}` : ""}
                       </span>
                     ) : null}
                   </span>
                   <MenuDaLinha
                     itens={doLancamento}
-                    rotulo={`Ações do lançamento de ${formatarData(a?.data) || "—"}`}
+                    rotulo={t("activities.acoesDoLancamentoDe", "Ações do lançamento de {{data}}", { data: formatarData(a?.data) || "—" })}
                     desativado={ocupado}
                     testId={`processo-etapa-celular-${n}-apontamento-${k}-menu`}
                   />
@@ -300,16 +302,16 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
 
   if (etapas.length === 0) {
     return (
-      <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
+      <section className="col-span-12 min-w-0" aria-label={t("activities.etapasDoPlanejamento", "Etapas do planejamento")} data-testid="processo-area-etapas">
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-etapas">
-          Este planejamento não tem etapas.
+          {t("activities.estePlanejamentoNaoTemEtapas", "Este planejamento não tem etapas.")}
         </p>
       </section>
     );
   }
 
   return (
-    <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
+    <section className="col-span-12 min-w-0" aria-label={t("activities.etapasDoPlanejamento", "Etapas do planejamento")} data-testid="processo-area-etapas">
       {comCusto ? <ResumoDoCusto custo={processo.custo} /> : null}
       {acoes?.onLancar && proxima?.pode?.lancar ? (
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
@@ -320,7 +322,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
             onClick={() => acoes.onLancar?.(proxima)}
             data-testid="processo-lancar-proxima"
           >
-            Lançar {proxima.tipo_atividade_nome || "próxima etapa"}
+            {tn("activities.lancar2", "Lançar {{tipo_atividade_nome}}", { tipo_atividade_nome: proxima.tipo_atividade_nome || t("activities.proximaEtapa", "próxima etapa") })}
           </button>
         </div>
       ) : null}
@@ -342,13 +344,13 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
           <thead>
             <tr className="text-left text-[var(--mg-text-2,#475569)]">
               <th className="py-1 pr-2">Nº</th>
-              <th className="py-1 pr-2">Tipo de atividade</th>
-              <th className="py-1 pr-2">Situação</th>
-              <th className="py-1 pr-2">Data prevista</th>
-              <th className="py-1 pr-2">Feito em</th>
-              <th className="py-1 pr-2">Feito</th>
-              <th className="py-1 pr-2">Atraso</th>
-              {acoes ? <th className="py-1"><span className="sr-only">Ações da etapa</span></th> : null}
+              <th className="py-1 pr-2">{t("activities.tipoDeAtividade", "Tipo de atividade")}</th>
+              <th className="py-1 pr-2">{t("common.situacao", "Situação")}</th>
+              <th className="py-1 pr-2">{t("activities.dataPrevista", "Data prevista")}</th>
+              <th className="py-1 pr-2">{t("activities.feitoEm", "Feito em")}</th>
+              <th className="py-1 pr-2">{t("activities.feito", "Feito")}</th>
+              <th className="py-1 pr-2">{t("activities.atraso", "Atraso")}</th>
+              {acoes ? <th className="py-1"><span className="sr-only">{t("activities.acoesDaEtapa", "Ações da etapa")}</span></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -375,7 +377,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                       ) : null}
                       {Array.isArray(etapa?.produtos_previstos) && etapa.produtos_previstos.length ? (
                         <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-previstos`}>
-                          Previsto:{" "}
+                          {tn("activities.previsto", "Previsto:{{valor}}", { valor: " " })}
                           {etapa.produtos_previstos.map((/** @type {any} */ p, /** @type {number} */ k) => (
                             <span key={p?.id ?? k} className="block" data-testid={`processo-area-etapa-${n}-previsto-${k}`}>
                               {textoDoPrevisto(p, areaTrabalhada)}
@@ -384,12 +386,12 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                         </span>
                       ) : etapa?.pede_produto === true ? (
                         <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-previstos`}>
-                          Nenhum produto previsto
+                          {t("activities.nenhumProdutoPrevisto", "Nenhum produto previsto")}
                         </span>
                       ) : null}
                       {comCusto && apontamentos.length && etapa?.custo ? (
                         <span className="block text-[11px] normal-case tabular-nums text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-custo`}>
-                          Custo da etapa: {formatarReais(etapa.custo.total) || "R$ 0,00"}
+                          {tn("activities.custoDaEtapa", "Custo da etapa: {{total}}", { total: formatarReais(etapa.custo.total) || formatarReais(0) })}
                         </span>
                       ) : null}
                     </td>
@@ -424,7 +426,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               onClick={() => acoes.onLancar?.(etapa)}
                               data-testid={`processo-etapa-${n}-lancar`}
                             >
-                              Lançar
+                              {t("activities.lancar", "Lançar")}
                             </button>
                           ) : null}
                           {pode.pular && acoes.onPular ? (
@@ -435,7 +437,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               onClick={() => acoes.onPular?.(etapa)}
                               data-testid={`processo-etapa-${n}-pular`}
                             >
-                              Pular
+                              {t("activities.pular", "Pular")}
                             </button>
                           ) : null}
                           {pode.reabrir && acoes.onReabrir ? (
@@ -446,7 +448,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               onClick={() => acoes.onReabrir?.(etapa)}
                               data-testid={`processo-etapa-${n}-reabrir`}
                             >
-                              Reabrir
+                              {t("activities.reabrir", "Reabrir")}
                             </button>
                           ) : null}
                           {acoes.onProdutosPrevistos && podeMudarProdutosPrevistos(processo, etapa) ? (
@@ -457,7 +459,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               onClick={() => acoes.onProdutosPrevistos?.(etapa)}
                               data-testid={`processo-etapa-${n}-produtos-previstos`}
                             >
-                              Produtos previstos
+                              {t("activities.produtosPrevistos", "Produtos previstos")}
                             </button>
                           ) : null}
                           {pode.desfazer_pulo && acoes.onDesfazerPulo ? (
@@ -468,7 +470,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               onClick={() => acoes.onDesfazerPulo?.(etapa)}
                               data-testid={`processo-etapa-${n}-desfazer-pulo`}
                             >
-                              Desfazer pulo
+                              {t("activities.desfazerPulo", "Desfazer pulo")}
                             </button>
                           ) : null}
                         </div>
@@ -479,16 +481,16 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                     <tr className={cn(destaque && REALCE_PROXIMA)} data-testid={`processo-etapa-${n}-apontamentos`}>
                       <td />
                       <td colSpan={colunas - 1} className="pb-2 pr-2">
-                        <table className="w-full text-[12px]" aria-label={`Lançamentos da etapa ${etapa?.ordem ?? n + 1}`}>
+                        <table className="w-full text-[12px]" aria-label={t("activities.lancamentosDaEtapa", "Lançamentos da etapa {{ordem}}", { ordem: etapa?.ordem ?? n + 1 })}>
                           <thead>
                             <tr className="text-left text-[11px] text-[var(--mg-text-2,#475569)]">
-                              <th className="py-0.5 pr-2 font-medium">Data</th>
-                              <th className="py-0.5 pr-2 font-medium">Quantidade</th>
-                              <th className="py-0.5 pr-2 font-medium">Quem</th>
-                              <th className="py-0.5 pr-2 font-medium">Observação</th>
-                              {comCusto ? <th className="py-0.5 pr-2 text-right font-medium">Custo</th> : null}
+                              <th className="py-0.5 pr-2 font-medium">{t("activities.data", "Data")}</th>
+                              <th className="py-0.5 pr-2 font-medium">{t("activities.quantidade", "Quantidade")}</th>
+                              <th className="py-0.5 pr-2 font-medium">{t("activities.quem", "Quem")}</th>
+                              <th className="py-0.5 pr-2 font-medium">{t("activities.observacao", "Observação")}</th>
+                              {comCusto ? <th className="py-0.5 pr-2 text-right font-medium">{t("activities.custo", "Custo")}</th> : null}
                               {podeEditar || podeExcluir ? (
-                                <th className="py-0.5"><span className="sr-only">Ações do lançamento</span></th>
+                                <th className="py-0.5"><span className="sr-only">{t("activities.acoesDoLancamento", "Ações do lançamento")}</span></th>
                               ) : null}
                             </tr>
                           </thead>
@@ -498,7 +500,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                 <td className="py-0.5 pr-2 tabular-nums">{formatarData(a?.data) || "—"}</td>
                                 <td className="py-0.5 pr-2 tabular-nums whitespace-nowrap">
                                   {formatarQuantidade(a?.quantidade, a?.medido_em ?? etapa?.medido_em) || "—"}
-                                  {a?.concluiu_etapa ? <span className="ml-1 text-[11px] text-[var(--mg-text-2,#475569)]">(terminou)</span> : null}
+                                  {a?.concluiu_etapa ? <span className="ml-1 text-[11px] text-[var(--mg-text-2,#475569)]">{t("activities.terminou", "(terminou)")}</span> : null}
                                 </td>
                                 <td className="py-0.5 pr-2">{a?.usuario_nome || "—"}</td>
                                 <td className="py-0.5 pr-2 uppercase">
@@ -538,7 +540,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                           onClick={() => acoes?.onEditarApontamento?.(etapa, a)}
                                           data-testid={`processo-etapa-${n}-apontamento-${k}-editar`}
                                         >
-                                          Editar
+                                          {t("common.editar", "Editar")}
                                         </button>
                                       ) : null}
                                       {podeExcluir ? (
@@ -549,7 +551,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                           onClick={() => acoes?.onExcluirApontamento?.(etapa, a)}
                                           data-testid={`processo-etapa-${n}-apontamento-${k}-excluir`}
                                         >
-                                          Excluir
+                                          {t("common.excluir", "Excluir")}
                                         </button>
                                       ) : null}
                                     </div>

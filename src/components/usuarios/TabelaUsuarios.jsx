@@ -3,14 +3,15 @@ import { Badge } from "@/components/ui/badge";
 import { Shield, User, Lock } from "lucide-react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { getPermissionDisplayName } from "@/lib/userDisplayName";
+import { t } from "@/lib/i18n";
 
 export const USUARIOS_LIST_COLUNAS = [
-  { id: "usuario", label: "Usuário", default: true, sortable: true, width: 220 },
-  { id: "email", label: "Email", default: true, sortable: true, width: 220 },
-  { id: "perfil", label: "Perfil", default: true, sortable: true, width: 130 },
-  { id: "nivel", label: "Nível de Acesso", default: true, sortable: true, width: 160 },
-  { id: "modulos", label: "Módulos", default: true, sortable: true, align: "center", width: 90 },
-  { id: "telas", label: "Telas", default: true, sortable: true, align: "center", width: 80 },
+  { id: "usuario", get label() { return t("settings.usuario", "Usuário"); }, default: true, sortable: true, width: 220 },
+  { id: "email", get label() { return t("settings.email", "Email"); }, default: true, sortable: true, width: 220 },
+  { id: "perfil", get label() { return t("settings.perfil", "Perfil"); }, default: true, sortable: true, width: 130 },
+  { id: "nivel", get label() { return t("settings.nivelDeAcesso", "Nível de Acesso"); }, default: true, sortable: true, width: 160 },
+  { id: "modulos", get label() { return t("common.modulos", "Módulos"); }, default: true, sortable: true, align: "center", width: 90 },
+  { id: "telas", get label() { return t("settings.telas2", "Telas"); }, default: true, sortable: true, align: "center", width: 80 },
 ];
 
 export default function TabelaUsuarios({
@@ -37,10 +38,10 @@ export default function TabelaUsuarios({
   const getResumoAcesso = (userEmail) => {
     const permissao = getPermissaoUsuario(userEmail);
     if (!permissao) {
-      return { modulos: "Todos", telas: "Todas" };
+      return { modulos: t("common.todos", "Todos"), telas: t("activities.todas", "Todas") };
     }
     if (permissao.is_admin) {
-      return { modulos: "Todos", telas: "Todas" };
+      return { modulos: t("common.todos", "Todos"), telas: t("activities.todas", "Todas") };
     }
     const telasVisiveis = (permissao.permissoes_telas || []).filter((item) => item.visualizar !== false).length;
     return {
@@ -54,11 +55,11 @@ export default function TabelaUsuarios({
     const resumo = getResumoAcesso(usuario.email);
     if (colId === "usuario") return getPermissionDisplayName(permissao, usuario);
     if (colId === "email") return usuario.email || "";
-    if (colId === "perfil") return usuario.role === "admin" ? "Admin" : "Usuário";
+    if (colId === "perfil") return usuario.role === "admin" ? t("settings.admin", "Admin") : t("settings.usuario", "Usuário");
     if (colId === "nivel") {
-      if (permissao?.is_admin) return "Administrador";
-      if (permissao) return "Restrito";
-      return "Acesso total padrão";
+      if (permissao?.is_admin) return t("settings.administrador", "Administrador");
+      if (permissao) return t("settings.restrito", "Restrito");
+      return t("settings.acessoTotalPadrao", "Acesso total padrão");
     }
     if (colId === "modulos") return resumo.modulos;
     if (colId === "telas") return resumo.telas;
@@ -77,7 +78,7 @@ export default function TabelaUsuarios({
           <span className="font-semibold">{getPermissionDisplayName(permissao, usuario)}</span>
           {isCurrentUser ? (
             <Badge variant="outline" tom="info">
-              Você
+              {t("settings.voce", "Você")}
             </Badge>
           ) : null}
         </div>
@@ -90,7 +91,7 @@ export default function TabelaUsuarios({
           variant="outline"
           tom={usuario.role === "admin" ? "info" : "neutro"}
         >
-          {usuario.role === "admin" ? "Admin" : "Usuário"}
+          {usuario.role === "admin" ? t("settings.admin", "Admin") : t("settings.usuario", "Usuário")}
         </Badge>
       );
     }
@@ -99,7 +100,7 @@ export default function TabelaUsuarios({
         return (
           <Badge variant="secondary" tom="info">
             <Shield className="w-3 h-3" />
-            Administrador
+            {t("settings.administrador", "Administrador")}
           </Badge>
         );
       }
@@ -107,13 +108,13 @@ export default function TabelaUsuarios({
         return (
           <Badge variant="outline" tom="ok">
             <Lock className="w-3 h-3" />
-            Restrito
+            {t("settings.restrito", "Restrito")}
           </Badge>
         );
       }
       return (
         <Badge variant="outline" tom="aviso">
-          Acesso total padrão
+          {t("settings.acessoTotalPadrao", "Acesso total padrão")}
         </Badge>
       );
     }
@@ -157,7 +158,7 @@ export default function TabelaUsuarios({
           getFieldValue={getFieldValue}
           renderCell={renderCell}
           defaultSortKey="usuario"
-          emptyText="Nenhum usuário"
+          emptyText={t("settings.nenhumUsuario", "Nenhum usuário")}
           isLoading={isLoading}
           onOpen={onEdit}
           searchQuery={searchQuery}
@@ -183,25 +184,25 @@ export default function TabelaUsuarios({
         <thead>
           <tr className="sticky top-0 z-40 bg-[color:var(--ds-superficie)]">
             <th className="h-7 w-[25px] border-r border-b border-[color:var(--ds-linha)] p-0" />
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Usuário</th>
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Email</th>
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Perfil</th>
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Nível de Acesso</th>
-            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Módulos</th>
-            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Telas</th>
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">{t("settings.usuario", "Usuário")}</th>
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">{t("settings.email", "Email")}</th>
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">{t("settings.perfil", "Perfil")}</th>
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">{t("settings.nivelDeAcesso", "Nível de Acesso")}</th>
+            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">{t("common.modulos", "Módulos")}</th>
+            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">{t("settings.telas2", "Telas")}</th>
           </tr>
         </thead>
         <tbody>
           {isLoading ? (
             <tr>
               <td colSpan={7} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
-                Carregando...
+                {t("common.carregando2", "Carregando...")}
               </td>
             </tr>
           ) : usuarios.length === 0 ? (
             <tr>
               <td colSpan={7} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
-                Nenhum usuário
+                {t("settings.nenhumUsuario", "Nenhum usuário")}
               </td>
             </tr>
           ) : (
@@ -224,7 +225,7 @@ export default function TabelaUsuarios({
                       {getPermissionDisplayName(permissao, usuario)}
                       {isCurrentUser ? (
                         <Badge variant="outline" tom="info">
-                          Você
+                          {t("settings.voce", "Você")}
                         </Badge>
                       ) : null}
                     </div>

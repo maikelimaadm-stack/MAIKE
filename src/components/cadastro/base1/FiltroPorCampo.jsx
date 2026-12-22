@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { ROTULO_OPERADOR } from "./cadastroColunaFiltroLogic";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
@@ -12,7 +13,7 @@ const X = ICONE_DA_ACAO.fechar.web;
 /** Resumo curto do filtro ativo: "> 100", "entre 1 e 3", "2 valores". */
 function resumoDoFiltro(f) {
   if (!f) return "";
-  if (f.op) return `${ROTULO_OPERADOR[f.op] ?? f.op} ${f.v1}${f.op === "entre" ? ` e ${f.v2}` : ""}`.trim();
+  if (f.op) return `${ROTULO_OPERADOR[f.op] ?? f.op} ${f.v1}${f.op === "entre" ? ` ${t("settings.eEntreValores", "e")} ${f.v2}` : ""}`.trim();
   if (f.valores) {
     if (f.valores.size === 1) return [...f.valores][0] || "(Vazias)";
     return `${f.valores.size} valores`;
@@ -65,9 +66,9 @@ export default function FiltroPorCampo({ colunas, filtros, ancora, onEscolher, o
         <span className="mk-pill__icon" aria-hidden>
           <Search size={13} />
         </span>
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar campo…" aria-label="Procurar campo" />
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t("common.procurarCampo2", "Procurar campo…")} aria-label={t("common.procurarCampo", "Procurar campo")} />
         {busca ? (
-          <button type="button" className="mk-pill__clear" aria-label="Limpar" onClick={() => setBusca("")}>
+          <button type="button" className="mk-pill__clear" data-limpar="campo" aria-label={t("common.limpar", "Limpar")} onClick={() => setBusca("")}>
             <X size={13} />
           </button>
         ) : null}
@@ -86,14 +87,14 @@ export default function FiltroPorCampo({ colunas, filtros, ancora, onEscolher, o
             </button>
           );
         })}
-        {!vistas.length ? <span className="fpc__vazio">Nenhum campo com esse nome.</span> : null}
+        {!vistas.length ? <span className="fpc__vazio">{t("common.nenhumCampoComEsseNome", "Nenhum campo com esse nome.")}</span> : null}
       </div>
     </>
   );
 
   if (celular) {
     return (
-      <MobileSheet className="mk-base1-sheet" open onClose={() => fechar.current()} label="Filtrar por campo" title="Filtrar por campo" role="menu">
+      <MobileSheet className="mk-base1-sheet" open onClose={() => fechar.current()} label={t("common.filtrarPorCampo", "Filtrar por campo")} title={t("common.filtrarPorCampo", "Filtrar por campo")} role="menu">
         <div className="fpc fpc--sheet">{conteudo}</div>
       </MobileSheet>
     );
@@ -117,7 +118,7 @@ export default function FiltroPorCampo({ colunas, filtros, ancora, onEscolher, o
       ref={painel}
       className="cadastro-b1 fpc fpc--pop"
       role="menu"
-      aria-label="Filtrar por campo"
+      aria-label={t("common.filtrarPorCampo", "Filtrar por campo")}
       style={{ left, top, maxHeight: Math.max(200, window.innerHeight - top - 12) }}
     >
       {/* Sem título: a pesquisa encosta no topo, igual às outras janelas (D-PROD-164). */}

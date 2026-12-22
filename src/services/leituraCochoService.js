@@ -15,6 +15,7 @@ import {
   situacaoNaFila,
   descartarDaFila,
 } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { t } from '@/lib/i18n';
 
 const PREFIXO_AGUARDANDO = 'aguardando:';
 
@@ -76,10 +77,10 @@ export const excluirLeituraCocho = async (leitura) => {
   const opId = String(leitura._operationId ?? '');
   const situacao = await situacaoNaFila(opId);
   if (situacao === 'confirmando') {
-    throw new Error('Esta leitura está sendo enviada agora. Espere confirmar para excluir.');
+    throw new Error(t("livestock.estaLeituraEstaSendoEnviadaAgoraEspere", "Esta leitura está sendo enviada agora. Espere confirmar para excluir."));
   }
   if (situacao === 'enviado') {
-    throw new Error('Esta leitura já chegou ao sistema. Atualize a tela e exclua de novo.');
+    throw new Error(t("livestock.estaLeituraJaChegouAoSistemaAtualize", "Esta leitura já chegou ao sistema. Atualize a tela e exclua de novo."));
   }
   if (situacao) await descartarDaFila(opId);
 };

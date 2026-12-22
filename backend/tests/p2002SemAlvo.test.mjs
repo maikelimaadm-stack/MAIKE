@@ -502,7 +502,8 @@ describe('D-PROD-253 — inventário fechado dos tradutores de P2002', () => {
     // O `meta` do erro do Prisma só se lê POR CAMPO e fora do alvo: `constraint`/`field_name` (P2003: a FK, que o RLS
     // não esconde), `modelName`, `code`/`message` (P2010). O `meta` inteiro (`JSON.stringify(e.meta)`, `{ meta } = e`)
     // leva o alvo junto e escapa de `alvoDaUnique`: foi assim que o tradutor das culturas chutava "nome" sem o alvo.
-    assert.deepEqual(ocorrencias(/\.meta\b(?!\??\.(?:constraint|field_name|modelName|code|message)\b)|\[['"`]meta['"`]\]|\{[^{}]*\bmeta\b[^{}]*\}\s*=(?![=>])/g), {}, 'ninguém lê o `meta` inteiro do erro');
+    // `import.meta` (o endereço do módulo) não é erro do Prisma.
+    assert.deepEqual(ocorrencias(/(?<!\bimport)\.meta\b(?!\??\.(?:constraint|field_name|modelName|code|message)\b)|\[['"`]meta['"`]\]|\{[^{}]*\bmeta\b[^{}]*\}\s*=(?![=>])/g), {}, 'ninguém lê o `meta` inteiro do erro');
     assert.equal((fontes.find((f) => f.arquivo === DEFINICAO)?.texto.match(/\.target\b/g) ?? []).length, 1, 'um único leitor: alvoDaUnique');
     assert.deepEqual(ocorrencias(/\balvoDaUnique\(/g), {
       'modules/adminMaike/adminClientesGestaoService.js': 1, // sem alvo: o model (M1, M2)

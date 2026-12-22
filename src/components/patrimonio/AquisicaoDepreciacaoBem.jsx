@@ -14,17 +14,19 @@ import { listarOpcoesBem, simularDepreciacao } from "@/services/bemPatrimonialSe
 import { LIMITES_BEM, LOCALE_BEM, lerDecimal, parametrosDaPrevia, vidaEmMeses } from "@/components/patrimonio/bemFormulario";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 /** @typedef {import('./bemFormulario').EstadoBem} EstadoBem */
 /** @typedef {import('./bemFormulario').AquisicaoForm} AquisicaoForm */
 /** @typedef {import('./bemFormulario').DepreciacaoForm} DepreciacaoForm */
 
 const OPCOES_VIDA = [
-  { value: "ANOS", label: "Anos" },
-  { value: "MESES", label: "Meses" },
+  { value: "ANOS", get label() { return t("common.anos", "Anos"); } },
+  { value: "MESES", get label() { return t("machinery.meses", "Meses"); } },
 ];
 const OPCOES_RESIDUAL = [
-  { value: "VALOR", label: ROTULO_RESIDUAL_MODO.VALOR },
-  { value: "PERCENTUAL", label: ROTULO_RESIDUAL_MODO.PERCENTUAL },
+  { value: "VALOR", get label() { return ROTULO_RESIDUAL_MODO.VALOR; } },
+  { value: "PERCENTUAL", get label() { return ROTULO_RESIDUAL_MODO.PERCENTUAL; } },
 ];
 
 /** O que a prévia usa: muda qualquer um → a prévia mostrada deixa de valer. @param {EstadoBem} e */
@@ -79,7 +81,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
     },
     onError: (err) => {
       setPrevia(null);
-      setErroPrevia(mensagemErroPatrimonio(err, "Não foi possível simular a depreciação."));
+      setErroPrevia(mensagemErroPatrimonio(err, t("machinery.naoFoiPossivelSimularADepreciacao", "Não foi possível simular a depreciação.")));
     },
   });
 
@@ -87,7 +89,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
     const { erros: faltando, parametros } = parametrosDaPrevia(estado);
     if (!parametros) {
       marcarErros(faltando);
-      notifyWarning("Atenção", "Preencha os campos destacados para simular a depreciação.");
+      notifyWarning(t("common.atencao", "Atenção"), t("machinery.preenchaOsCamposDestacadosParaSimularA", "Preencha os campos destacados para simular a depreciação."));
       return;
     }
     setErroPrevia(null);
@@ -103,7 +105,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
   return (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-aquisicao-depreciacao">
       <CampoDia
-        label="Data de aquisição"
+        label={t("machinery.dataDeAquisicao", "Data de aquisição")}
         value={aq.data_aquisicao}
         onChange={(v) => alterarAquisicao({ data_aquisicao: v })}
         readOnly={readOnly}
@@ -112,7 +114,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         error={erros["aquisicao.data_aquisicao"] || null}
       />
       <CampoDia
-        label="Disponível desde"
+        label={t("machinery.disponivelDesde", "Disponível desde")}
         value={aq.data_disponibilidade}
         onChange={(v) => alterarAquisicao({ data_disponibilidade: v })}
         readOnly={readOnly}
@@ -121,7 +123,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         error={erros["aquisicao.data_disponibilidade"] || null}
       />
       <CampoDia
-        label="Garantia até"
+        label={t("machinery.garantiaAte", "Garantia até")}
         value={aq.garantia_ate}
         onChange={(v) => alterarAquisicao({ garantia_ate: v })}
         readOnly={readOnly}
@@ -130,8 +132,8 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         error={erros["aquisicao.garantia_ate"] || null}
       />
       <CampoNumero
-        label="Valor de aquisição"
-        sufixo="R$"
+        label={t("machinery.valorDeAquisicao", "Valor de aquisição")}
+        sufixo={simboloDaEmpresa()}
         value={aq.valor_aquisicao}
         onChange={(v) => alterarAquisicao({ valor_aquisicao: v })}
         locale={LOCALE_BEM}
@@ -144,8 +146,8 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         testId="bem-valor-aquisicao"
       />
       <CampoNumero
-        label="Custo de incorporação"
-        sufixo="R$"
+        label={t("machinery.custoDeIncorporacao", "Custo de incorporação")}
+        sufixo={simboloDaEmpresa()}
         value={aq.custo_incorporacao}
         onChange={(v) => alterarAquisicao({ custo_incorporacao: v })}
         locale={LOCALE_BEM}
@@ -154,12 +156,12 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         readOnly={readOnly}
         span={4}
         error={erros["aquisicao.custo_incorporacao"] || null}
-        ajuda="Frete, montagem, instalação…"
+        ajuda={t("machinery.freteMontagemInstalacao", "Frete, montagem, instalação…")}
         testId="bem-custo-incorporacao"
       />
-      <ValorCalculado label="Custo do bem" valor={custoBase === null ? "—" : formatarMoeda(custoBase, { locale: LOCALE_BEM, moeda: "BRL" })} testId="bem-custo-base" />
+      <ValorCalculado label={t("machinery.custoDoBem", "Custo do bem")} valor={custoBase === null ? "—" : formatarMoeda(custoBase)} testId="bem-custo-base" />
       <SeletorPaginadoGestao
-        rotulo="Fornecedor"
+        rotulo={t("machinery.fornecedor", "Fornecedor")}
         testId="bem-seletor-fornecedor"
         chave={["patrimonio", "parceiros", empresaId]}
         buscar={({ q, cursor, limit }) => listarOpcoesBem("parceiros", empresaId, { q, cursor, limit })}
@@ -167,30 +169,30 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         onChange={(o) => alterarAquisicao({ fornecedor: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null })}
         readOnly={readOnly}
         permitirLimpar
-        textoVazio="— Nenhum —"
+        textoVazio={t("machinery.nenhum3", "— Nenhum —")}
         span={6}
       />
       <CampoTexto
-        label="Documento de referência"
+        label={t("machinery.documentoDeReferencia", "Documento de referência")}
         span={6}
         value={aq.documento_referencia}
         onChange={(v) => alterarAquisicao({ documento_referencia: v })}
         readOnly={readOnly}
         maxLength={80}
-        placeholder="Ex.: NF 1234"
+        placeholder={t("machinery.exNf1234", "Ex.: NF 1234")}
       />
 
       <B1ChaveRow
-        label="Depreciável"
+        label={t("machinery.depreciavel", "Depreciável")}
         span={4}
         checked={dp.depreciavel}
         onChange={readOnly || (!proprio && !dp.depreciavel) ? undefined : (v) => alterarDepreciacao({ depreciavel: v })}
         disabled={readOnly || (!proprio && !dp.depreciavel)}
-        ariaLabel="Depreciável"
+        ariaLabel={t("machinery.depreciavel", "Depreciável")}
         showText
       />
       {!proprio ? (
-        <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)] md:col-span-8">Só bens próprios são depreciados.</B1TextoDeApoio>
+        <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)] md:col-span-8">{t("machinery.soBensPropriosSaoDepreciados", "Só bens próprios são depreciados.")}</B1TextoDeApoio>
       ) : null}
       {erros["depreciacao.depreciavel"] ? (
         <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-erro)]" alerta role="alert">
@@ -200,7 +202,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
       {dp.depreciavel ? (
         <>
           <CampoTexto
-            label="Vida útil"
+            label={t("machinery.vidaUtil", "Vida útil")}
             required
             span={3}
             value={dp.vida}
@@ -211,7 +213,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
             error={erros["depreciacao.vida"]}
           />
           <EscolhaSegmentada
-            rotulo="Vida útil em"
+            rotulo={t("machinery.vidaUtilEm", "Vida útil em")}
             opcoes={OPCOES_VIDA}
             value={dp.vidaUnidade}
             onChange={(v) => alterarDepreciacao({ vidaUnidade: v === "MESES" ? "MESES" : "ANOS" })}
@@ -219,9 +221,9 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
             testId="bem-vida-unidade"
             span={6}
           />
-          <ValorCalculado label="Vida útil em meses" valor={vida.ok && vida.meses !== null ? String(vida.meses) : "—"} span={3} testId="bem-vida-meses" />
+          <ValorCalculado label={t("machinery.vidaUtilEmMeses", "Vida útil em meses")} valor={vida.ok && vida.meses !== null ? String(vida.meses) : "—"} span={3} testId="bem-vida-meses" />
           <EscolhaSegmentada
-            rotulo="Residual"
+            rotulo={t("machinery.residual", "Residual")}
             opcoes={OPCOES_RESIDUAL}
             value={dp.residual_modo}
             onChange={(v) => alterarDepreciacao({ residual_modo: v === "PERCENTUAL" ? "PERCENTUAL" : "VALOR" })}
@@ -231,8 +233,8 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
           />
           {dp.residual_modo === "VALOR" ? (
             <CampoNumero
-              label="Valor residual"
-              sufixo="R$"
+              label={t("machinery.valorResidual", "Valor residual")}
+              sufixo={simboloDaEmpresa()}
               value={dp.valor_residual}
               onChange={(v) => alterarDepreciacao({ valor_residual: v })}
               locale={LOCALE_BEM}
@@ -246,7 +248,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
             />
           ) : (
             <CampoNumero
-              label="Residual"
+              label={t("machinery.residual", "Residual")}
               sufixo="%"
               value={dp.residual_percentual}
               onChange={(v) => alterarDepreciacao({ residual_percentual: v })}
@@ -260,7 +262,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
             />
           )}
           <CampoDia
-            label="Início da depreciação"
+            label={t("machinery.inicioDaDepreciacao", "Início da depreciação")}
             value={dp.data_inicio_depreciacao}
             onChange={(v) => alterarDepreciacao({ data_inicio_depreciacao: v })}
             readOnly={readOnly}
@@ -279,7 +281,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium disabled:opacity-50"
               >
                 <Calculator aria-hidden size={14} />
-                {previaMutation.isPending ? "Simulando…" : "Simular depreciação"}
+                {previaMutation.isPending ? t("machinery.simulando", "Simulando…") : t("machinery.simularDepreciacao", "Simular depreciação")}
               </button>
             </div>
           ) : null}

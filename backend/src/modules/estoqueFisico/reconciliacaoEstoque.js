@@ -115,13 +115,12 @@
  * `dados_*` do AuditLog nem dado de usuário.
  */
 
-import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
-import { env } from '../../config/env.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
+import { criarCursorAssinado, instanteDoCursorVale } from '../../shared/pagination/cursorAssinado.js';
+import { emTransacao, instrucaoCancelada } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_QUANTIDADE, Dec, ZERO, dec, somar } from '../financeiro/decimalFinanceiro.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { agoraDoServidor } from '../rebanhoLedger/rebanhoLedgerTempo.js';
@@ -1019,11 +1018,8 @@ export const classificarReconciliacao = (linhas) => {
 
 // ─── cursor autenticado (R2) ────────────────────────────────────────────────
 const VERSAO_CURSOR = 2;
-const ROTULO_CURSOR = 'maike-estoque-reconciliacao-cursor:v2';
-const SAL_CURSOR = 'maike-estoque-fisico';
-const TAMANHO_MAC = 32;
-const VALIDADE_CURSOR_MS = 24 * 60 * 60 * 1000;
-const FOLGA_RELOGIO_MS = 5 * 60 * 1000;
+/** Assinatura e chave em `shared/pagination/cursorAssinado.js` (D-PROD-702); o sal e o rótulo são só deste cursor. */
+const cursorAssinado = criarCursorAssinado({ sal: 'maike-estoque-fisico', rotulo: 'maike-estoque-reconciliacao-cursor:v2', tamanhoMaximo: 1024 });
 /** Contadores cumulativos que viajam ASSINADOS no cursor (ordem fixa). */
 const CONTADORES = Object.freeze(['chaves', 'produtos', 'orfas', 'locais', 'lotes', 'movimentos', 'exclusoes', 'DIVERGENCIA_REAL', 'LIMITACAO_LEGADA',
   'DADOS_INSUFICIENTES', 'paginas', 'truncadas', 'evidenciaParcial']);
@@ -1034,26 +1030,11 @@ const cursorInvalido = () => new AppError('REQUEST_VALIDATION_FAILED', 'cursor d
   details: { field: 'cursor', reason: 'cursor_invalido' },
 });
 
-let chaveCursorCache = /** @type {Buffer|null} */ (null);
-let segredoCursorCache = /** @type {string|null} */ (null);
-const chaveCursor = () => {
-  const segredo = env.authSecret;
-  if (!segredo) throw new AppError('INTERNAL_ERROR', 'segredo do servidor ausente');
-  if (segredoCursorCache !== segredo) {
-    chaveCursorCache = Buffer.from(hkdfSync('sha256', Buffer.from(segredo, 'utf8'), Buffer.from(SAL_CURSOR, 'utf8'), ROTULO_CURSOR, TAMANHO_MAC));
-    segredoCursorCache = segredo;
-  }
-  return /** @type {Buffer} */ (chaveCursorCache);
-};
 /** Tudo a que o cursor fica amarrado: versão, tenant do auth_context, empresa, produto, local e limite. */
 const amarra = (cli, f, limite) => JSON.stringify(['estoque-reconciliacao', VERSAO_CURSOR, cli, f.empresaId, f.produtoId, f.localId, limite]);
-const macDe = (cli, f, limite, corpo) => createHmac('sha256', chaveCursor()).update(amarra(cli, f, limite)).update('\n').update(corpo).digest();
 
 /** @param {any} estado @param {string} cli @param {{ empresaId: string|null, produtoId: string|null, localId: string|null }} f @param {number} limite */
-const codificarCursor = (estado, cli, f, limite) => {
-  const corpo = Buffer.from(JSON.stringify(estado), 'utf8');
-  return Buffer.concat([corpo, macDe(cli, f, limite, corpo)]).toString('base64url');
-};
+const codificarCursor = (estado, cli, f, limite) => cursorAssinado.codificar(estado, amarra(cli, f, limite));
 const textoDeChave = (v) => typeof v === 'string' && v.length <= 128 && !v.includes('\u0000');
 const inteiroNaoNegativo = (v) => Number.isSafeInteger(v) && v >= 0;
 
@@ -1066,19 +1047,7 @@ const inteiroNaoNegativo = (v) => Number.isSafeInteger(v) && v >= 0;
  * @param {number} limite @param {number} agora ms
  */
 const decodificarCursor = (bruto, cli, f, limite, agora) => {
-  if (typeof bruto !== 'string' || !/^[A-Za-z0-9_-]{1,1024}$/.test(bruto)) throw cursorInvalido();
-  const bytes = Buffer.from(bruto, 'base64url');
-  if (bytes.toString('base64url') !== bruto || bytes.length <= TAMANHO_MAC) throw cursorInvalido();
-  const corpo = bytes.subarray(0, bytes.length - TAMANHO_MAC);
-  const recebido = bytes.subarray(bytes.length - TAMANHO_MAC);
-  if (!timingSafeEqual(macDe(cli, f, limite, corpo), recebido)) throw cursorInvalido();
-  /** @type {any} */
-  let e;
-  try {
-    e = JSON.parse(corpo.toString('utf8'));
-  } catch {
-    throw cursorInvalido();
-  }
+  const e = cursorAssinado.abrir(bruto, amarra(cli, f, limite));
   const ok = e && typeof e === 'object' && !Array.isArray(e)
     && Object.keys(e).sort().join(',') === CHAVES_ESTADO.join(',')
     && e.v === VERSAO_CURSOR
@@ -1090,7 +1059,7 @@ const decodificarCursor = (bruto, cli, f, limite, agora) => {
     && (e.f !== 'n' || e.xe === null)
     && Number.isSafeInteger(e.c) && e.c >= 1
     && inteiroNaoNegativo(e.t0) && inteiroNaoNegativo(e.t) && e.t0 <= e.t
-    && e.t <= agora + FOLGA_RELOGIO_MS && agora - e.t <= VALIDADE_CURSOR_MS
+    && instanteDoCursorVale(e.t, agora)
     && Array.isArray(e.n) && e.n.length === CONTADORES.length && e.n.every(inteiroNaoNegativo);
   if (!ok) throw cursorInvalido();
   return /** @type {{ v: number, f: 'k'|'x'|'n', a: string|null, xe: string|null, xi: string|null, t0: number, t: number, c: number, n: number[] }} */ (e);
@@ -1121,7 +1090,7 @@ const lerJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v ?? []);
  * @param {string} cli tenant do auth_context
  * @param {{ empresaId?: string|null, produtoId?: string|null, localId?: string|null, limite?: number, cursor?: string,
  *   estado?: ReturnType<typeof decodificarCursor>|null }} filtro  `cursor` cru (conferido aqui) ou `estado` já conferido
- * @param {Partial<typeof ORCAMENTO_PADRAO>} [orcamento]
+ * @param {Partial<Record<keyof typeof ORCAMENTO_PADRAO, number>>} [orcamento]
  * @param {Date} [instante] o "agora" do servidor desta chamada
  */
 export const lerReconciliacao = async (tx, cli, filtro = {}, orcamento = undefined, instante = agoraDoServidor()) => {
@@ -1394,11 +1363,6 @@ export const lerReconciliacao = async (tx, cli, filtro = {}, orcamento = undefin
 
 // ─── serviço ────────────────────────────────────────────────────────────────
 const PRAZO_ESGOTADO = 'a leitura da reconciliação não terminou no prazo; filtre por empresa/produto ou continue pelo cursor; nada foi gravado';
-/** Instrução cancelada pelo `statement_timeout` da leitura (SQLSTATE 57014, embrulhado pelo Prisma como P2010). */
-const instrucaoCancelada = (erro) => {
-  const e = /** @type {any} */ (erro);
-  return (e?.code === 'P2010' && String(e?.meta?.code) === '57014') || /57014|canceling statement due to statement timeout/.test(String(e?.message ?? ''));
-};
 
 /**
  * Reconciliação SOMENTE LEITURA do estoque físico do tenant (SPEC §5), com
@@ -1423,7 +1387,7 @@ const instrucaoCancelada = (erro) => {
  * prazo esgotado → 409 `CONCURRENCY_CONFLICT`, nada gravado.
  * @param {{ auth: import('../../shared/auth/authContext.js').AuthContext, requestId?: string }} contexto  tenant SÓ de auth_context (R11)
  * @param {{ empresaId?: string, produtoId?: string, localId?: string, limite?: number, cursor?: string }} [filtro]  limite padrão 500, máx 2000
- * @param {Partial<typeof ORCAMENTO_PADRAO>} [orcamento] só chamadas internas/testes; o HTTP usa `ORCAMENTO_PADRAO`
+ * @param {Partial<Record<keyof typeof ORCAMENTO_PADRAO, number>>} [orcamento] só chamadas internas/testes; o HTTP usa `ORCAMENTO_PADRAO`
  */
 export const reconciliarEstoque = async (contexto, filtro = {}, orcamento = undefined) => {
   const auth = exigirAuthContext(contexto?.auth);

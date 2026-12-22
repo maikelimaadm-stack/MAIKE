@@ -7,6 +7,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { exigirEmpresaDoDocumentoEditado, exigirEmpresaDosDocumentos } from '../../shared/jsonDocument/empresaDoDocumento.js';
 import { conferirVersaoDoDocumento, travarDocumento } from '../../shared/jsonDocument/versaoDoDocumento.js';
 import {
   listarRegistros,
@@ -30,6 +31,7 @@ export const criar = async (contexto, entrada) => {
   const prisma = getPrismaClient();
   const criado = await prisma.$transaction(async (tx) => {
     const dados = montarDocumento(auth.clienteId, entrada);
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, [dados]);
     // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
     await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
     const registro = await inserirRegistro(tx, dados);
@@ -46,13 +48,14 @@ export const criar = async (contexto, entrada) => {
 export const criarEmLote = async (contexto, registros) => {
   const auth = exigirAuthContext(contexto?.auth);
   if (!Array.isArray(registros) || registros.length === 0) {
-    throw new AppError('VALIDATION_FAILED', 'lista vazia');
+    throw new AppError('REQUEST_VALIDATION_FAILED', 'lista vazia');
   }
   const prisma = getPrismaClient();
   const criados = await prisma.$transaction(async (tx) => {
     const saida = [];
-    for (const entrada of registros) {
-      const dados = montarDocumento(auth.clienteId, entrada);
+    const documentos = registros.map((entrada) => montarDocumento(auth.clienteId, entrada));
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, documentos);
+    for (const dados of documentos) {
       // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
       await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
       const registro = await inserirRegistro(tx, dados);
@@ -74,6 +77,7 @@ export const atualizar = async (contexto, id, entrada) => {
     // `versao_esperada` (o `updated_date` que a pessoa viu): outra edição depois dela → 409, nada gravado.
     const pedido = await conferirVersaoDoDocumento(tx, { clienteId: auth.clienteId, entidade: ENTIDADE, existente, entrada, rotulo: 'o evento sanitário' });
     const patch = montarDocumento(auth.clienteId, { ...documentoComoPublico(existente), ...pedido }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+    await exigirEmpresaDoDocumentoEditado(tx, auth.clienteId, patch, existente);
     await exigirLotesDosDocumentos(tx, auth.clienteId, [patch.dados], { origens: true });
     const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, patch);
     await registrarEvento(

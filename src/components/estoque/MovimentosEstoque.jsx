@@ -41,20 +41,22 @@ import { detalharEntradaEstoque } from "@/services/estoqueEntradasService";
 import { detalharSaidaEstoque } from "@/services/estoqueSaidasService";
 import { listarDepositosDoFiltro, listarDocumentosEstoque, listarMovimentosEstoque, listarProdutosDoFiltro } from "@/services/estoqueConsultaService";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
+import { mensagensDosAvisos } from "@/lib/vinculoEstoqueRegras";
+import { t } from "@/lib/i18n";
 
 const NO_OP = () => {};
 
 /** D-PROD-418: a escolha "Ver por documento / por produto" fica guardada no aparelho. */
 const CHAVE_VISAO = "estoque_movimentos_visao_v1";
 const OPCOES_VISAO = [
-  { value: "documento", label: "Por documento" },
-  { value: "produto", label: "Por produto" },
+  { value: "documento", get label() { return t("inventory.porDocumento", "Por documento"); } },
+  { value: "produto", get label() { return t("inventory.porProduto", "Por produto"); } },
 ];
 
 /** Opções do filtro de produto: "Todos" + os produtos (+ o escolhido, mesmo fora das 100 primeiras). */
 export const opcoesDeProduto = (/** @type {Array<{ id: string, nome: string }>} */ produtos, /** @type {{ id: string, nome: string }|null} */ atual) => {
   const lista = atual && !produtos.some((p) => p.id === atual.id) ? [atual, ...produtos] : produtos;
-  return [{ value: "", label: "Todos os produtos" }, ...lista.map((p) => ({ value: p.id, label: p.nome }))];
+  return [{ value: "", label: t("inventory.todosOsProdutos", "Todos os produtos") }, ...lista.map((p) => ({ value: p.id, label: p.nome }))];
 };
 
 /**
@@ -174,11 +176,11 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     queryKey: ["estoque", porDocumento ? "documentos" : "movimentos", empresaId, produto?.id ?? null, depositoId, origem, tipo, de, ate, mostrarExcluidos],
     fetchPage,
     duplicateLabelField: "numero",
-    searchPlaceholder: "Buscar movimentos…",
+    searchPlaceholder: t("inventory.buscarMovimentos", "Buscar movimentos…"),
     exportFileName: "estoque-movimentos.csv",
     exportColumns: porDocumento ? DOCUMENTOS_ESTOQUE_COLUNAS.filter((c) => c.id !== "abrir") : MOVIMENTOS_ESTOQUE_COLUNAS,
     getExportFieldValue: porDocumento ? valorDoCampoDocumento : valorDoCampoMovimento,
-    getRecordTitle: (item) => (item?.id ? `Movimento nº ${item.numero ?? ""}` : "Movimento"),
+    getRecordTitle: (item) => (item?.id ? t("inventory.movimentoN", "Movimento nº {{numero}}", { numero: item.numero ?? "" }) : t("inventory.movimento", "Movimento")),
     getRecordCode: (item) => (item?.numero ? String(item.numero) : undefined),
     getSearchHaystack: (item) => (porDocumento ? textoBuscaDocumento(item) : textoBuscaMovimento(item)),
     mapSearchSuggestion: (item) => ({
@@ -249,25 +251,25 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
   const agirNaSelecao = (acao) => {
     const ids = controller.chrome.selectedIds;
     if (ids.length !== 1) {
-      toast.info(ids.length ? "Selecione um movimento por vez." : "Selecione um movimento.");
+      toast.info(ids.length ? t("inventory.selecioneUmMovimentoPorVez", "Selecione um movimento por vez.") : t("inventory.selecioneUmMovimento", "Selecione um movimento."));
       return false;
     }
     const linha = controller.visibleRows.find((/** @type {any} */ r) => String(r.id) === String(ids[0]));
     const doc = documentoDaLinha(linha);
     if (!doc) {
-      toast.info("Este movimento vem de outro lançamento (atividade, cocho, financeiro ou abastecimento): corrija ou exclua por lá. Veja a origem em \"Ver detalhes\".");
+      toast.info(t("inventory.esteMovimentoVemDeOutroLancamentoAtividade", "Este movimento vem de outro lançamento (atividade, cocho, financeiro ou abastecimento): corrija ou exclua por lá. Veja a origem em \"Ver detalhes\"."));
       return false;
     }
     if (!podeAcao(doc, acao)) {
-      toast.error("Você não tem permissão para esta ação neste movimento.");
+      toast.error(t("inventory.voceNaoTemPermissaoParaEstaAcao", "Você não tem permissão para esta ação neste movimento."));
       return false;
     }
     if (acao !== "excluir" && doc.tipo === "ajuste") {
-      toast.info("O ajuste de inventário não tem edição nem cópia: só exclusão.");
+      toast.info(t("inventory.oAjusteDeInventarioNaoTemEdicao", "O ajuste de inventário não tem edição nem cópia: só exclusão."));
       return false;
     }
     if (acao !== "excluir" && !fuso) {
-      toast.info("Configure o fuso horário da fazenda (Empresa) para editar ou duplicar movimentos.");
+      toast.info(t("inventory.configureOFusoHorarioDaFazendaEmpresa2", "Configure o fuso horário da fazenda (Empresa) para editar ou duplicar movimentos."));
       return false;
     }
     void abrirDocumento(doc, acao, String(linha?.numero ?? ""), linha);
@@ -297,17 +299,17 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     if (doc && pode) {
       // Editar e Duplicar usam a tela do movimento, que precisa do fuso da fazenda (o "hoje"); o ajuste só se exclui.
       if (doc.tipo !== "ajuste" && fuso) {
-        if (podeAcao(doc, "editar")) acoes.push({ key: "editar", label: "Editar", onSelect: () => void abrirDocumento(doc, "editar", numero, linha) });
-        if (podeAcao(doc, "duplicar")) acoes.push({ key: "duplicar", label: "Duplicar", onSelect: () => void abrirDocumento(doc, "duplicar", numero, linha) });
+        if (podeAcao(doc, "editar")) acoes.push({ key: "editar", label: t("common.editar", "Editar"), onSelect: () => void abrirDocumento(doc, "editar", numero, linha) });
+        if (podeAcao(doc, "duplicar")) acoes.push({ key: "duplicar", label: t("common.duplicar", "Duplicar"), onSelect: () => void abrirDocumento(doc, "duplicar", numero, linha) });
       }
-      if (podeAcao(doc, "excluir")) acoes.push({ key: "excluir", label: "Excluir", danger: true, onSelect: () => void abrirDocumento(doc, "excluir", numero, linha) });
+      if (podeAcao(doc, "excluir")) acoes.push({ key: "excluir", label: t("common.excluir", "Excluir"), danger: true, onSelect: () => void abrirDocumento(doc, "excluir", numero, linha) });
     }
     return (
       <B1MenuAcoesDaLinha
-        rotulo={`Ações do movimento nº ${linha.numero}`}
+        rotulo={t("inventory.acoesDoMovimentoN", "Ações do movimento nº {{numero}}", { numero: linha.numero })}
         titulo={`Nº ${linha.numero} · ${porDocumento ? produtosDoDocumento(linha) : linha.produto_nome ?? ""}`}
         subtitulo={porDocumento ? rotuloDoDocumento(linha) : rotuloDoMovimento(linha)}
-        grupos={acoes.length ? [[{ key: "detalhes", label: "Ver detalhes", onSelect: () => verDetalhes(linha) }], acoes] : [[{ key: "detalhes", label: "Ver detalhes", onSelect: () => verDetalhes(linha) }]]}
+        grupos={acoes.length ? [[{ key: "detalhes", label: t("inventory.verDetalhes", "Ver detalhes"), onSelect: () => verDetalhes(linha) }], acoes] : [[{ key: "detalhes", label: t("inventory.verDetalhes", "Ver detalhes"), onSelect: () => verDetalhes(linha) }]]}
         testId={`movimento-acoes-${linha.id}`}
       />
     );
@@ -317,8 +319,8 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     () => /** @type {import("@/components/cadastro/base1/FiltrosRapidos").FiltroDaTela[]} */ ([
       {
         id: "produto",
-        rotulo: "Produto",
-        nome: "Filtrar por produto",
+        rotulo: t("inventory.produto", "Produto"),
+        nome: t("inventory.filtrarPorProduto", "Filtrar por produto"),
         opcoes: opcoesDeProduto(produtos, produto),
         valor: produto?.id ?? "",
         padrao: "",
@@ -330,14 +332,14 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
           if (novo && depositoId && !depositoValeParaProduto(depositoId, novo)) setDepositoId("");
         },
       },
-      { id: "deposito", rotulo: "Depósito", nome: "Filtrar por depósito", opcoes: opcoesDeDeposito(depositosDoFiltroAtual), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
-      { id: "origem", rotulo: "Origem", nome: "Filtrar por origem", opcoes: OPCOES_ORIGEM, valor: origem, padrao: "", onChange: setOrigem, coluna: "origem" },
-      { id: "tipo", rotulo: "Tipo", nome: "Filtrar por tipo", opcoes: OPCOES_TIPO, valor: tipo, padrao: "", onChange: setTipo, coluna: "tipo" },
+      { id: "deposito", rotulo: t("inventory.deposito", "Depósito"), nome: t("inventory.filtrarPorDeposito", "Filtrar por depósito"), opcoes: opcoesDeDeposito(depositosDoFiltroAtual), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
+      { id: "origem", rotulo: t("inventory.origem2", "Origem"), nome: t("inventory.filtrarPorOrigem", "Filtrar por origem"), opcoes: OPCOES_ORIGEM, valor: origem, padrao: "", onChange: setOrigem, coluna: "origem" },
+      { id: "tipo", rotulo: t("inventory.tipo", "Tipo"), nome: t("inventory.filtrarPorTipo", "Filtrar por tipo"), opcoes: OPCOES_TIPO, valor: tipo, padrao: "", onChange: setTipo, coluna: "tipo" },
       {
         id: "periodo",
         tipo: /** @type {const} */ ("periodo"),
-        rotulo: "Data",
-        nome: "Filtrar por data",
+        rotulo: t("inventory.data", "Data"),
+        nome: t("inventory.filtrarPorData", "Filtrar por data"),
         de,
         ate,
         coluna: "data",
@@ -350,14 +352,14 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         },
       },
       // D-PROD-418: por documento (a seta abre os produtos) ou por produto (linha a linha, com o saldo).
-      { id: "visao", rotulo: "Ver", nome: "Ver por documento ou por produto", opcoes: OPCOES_VISAO, valor: visao, padrao: "documento", onChange: setVisao, ocultarPadrao: false },
-      { id: "excluidos", rotulo: "Mostrar excluídos", nome: "Mostrar excluídos", opcoes: OPCOES_EXCLUIDOS, valor: excluidos, padrao: "", onChange: setExcluidos, ocultarPadrao: true },
+      { id: "visao", rotulo: t("inventory.ver", "Ver"), nome: t("inventory.verPorDocumentoOuPorProduto", "Ver por documento ou por produto"), opcoes: OPCOES_VISAO, valor: visao, padrao: "documento", onChange: setVisao, ocultarPadrao: false },
+      { id: "excluidos", rotulo: t("inventory.mostrarExcluidos", "Mostrar excluídos"), nome: t("inventory.mostrarExcluidos", "Mostrar excluídos"), opcoes: OPCOES_EXCLUIDOS, valor: excluidos, padrao: "", onChange: setExcluidos, ocultarPadrao: true },
     ]),
     [produtos, produto, depositosDoFiltroAtual, depositoId, origem, tipo, de, ate, excluidos, visao, setVisao, hoje],
   );
 
   const listErrorMessage = useMemo(
-    () => getApiErrorMessage(controller.listaQueryError, "Não foi possível carregar os movimentos do estoque. Verifique sua conexão e tente novamente."),
+    () => getApiErrorMessage(controller.listaQueryError, t("inventory.naoFoiPossivelCarregarOsMovimentosDo", "Não foi possível carregar os movimentos do estoque. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
@@ -412,6 +414,14 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     setEditando(null);
     setCopiando(null);
     await invalidarEstoque(queryClient, empresaId);
+    // D-PROD-724: o que o servidor avisou ao gravar (documento parecido, quantidade diferente) e a conta gerada junto.
+    const documento = r?.entrada ?? r?.saida ?? null;
+    const gerado = documento?.lancamento_gerado ?? null;
+    if (gerado?.id) {
+      queryClient.invalidateQueries({ queryKey: ["lancamentos-financeiros-gestao"] });
+      toast.success((r?.saida ? t("inventory.contaAReceberNGerada", "Conta a receber nº {{numero}} gerada.", { numero: gerado.numero ?? "—" }) : t("inventory.contaAPagarNGerada", "Conta a pagar nº {{numero}} gerada.", { numero: gerado.numero ?? "—" })));
+    }
+    for (const a of mensagensDosAvisos(documento?.avisos, { itens: documento?.itens })) toast.warning(a.titulo, { description: a.texto });
     // Edição: o detalhe reabre já com a versão nova (a resposta do PATCH é o detalhe completo).
     if (r?.editada && r.entrada?.id) queryClient.setQueryData(chaveDetalheEntrada(empresaId, String(r.entrada.id)), r.entrada);
     if (r?.editada && r.saida?.id) queryClient.setQueryData(chaveDetalheSaida(empresaId, String(r.saida.id)), r.saida);
@@ -426,9 +436,9 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
-        workspaceTitle="Estoque"
-        searchPlaceholder="Buscar movimentos…"
-        createLabel="Novo movimento"
+        workspaceTitle={t("common.estoque", "Estoque")}
+        searchPlaceholder={t("inventory.buscarMovimentos", "Buscar movimentos…")}
+        createLabel={t("inventory.novoMovimento", "Novo movimento")}
         columnsForCardsToolbar={MOVIMENTOS_ESTOQUE_COLUNAS}
         controller={controllerDaTela}
         formId={FORMULARIO_NOVO_MOVIMENTO_ID}
@@ -437,7 +447,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
           telaAberta ? null : (
           <>
             <AbasEstoque aba={aba} onChange={onAba} />
-            {semFuso ? <AvisoGestao testId="movimento-sem-fuso">Configure o fuso horário da fazenda (Empresa) para lançar movimentos.</AvisoGestao> : null}
+            {semFuso ? <AvisoGestao testId="movimento-sem-fuso">{t("inventory.configureOFusoHorarioDaFazendaEmpresa", "Configure o fuso horário da fazenda (Empresa) para lançar movimentos.")}</AvisoGestao> : null}
           </>
           )
         }
@@ -468,7 +478,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
           porDocumento ? (
             <TabelaDocumentosEstoque
               rows={controller.visibleRows}
-              emptyText={empresaId ? "Nenhum movimento encontrado com estes filtros." : "Selecione uma fazenda"}
+              emptyText={empresaId ? t("inventory.nenhumMovimentoEncontradoComEstesFiltros", "Nenhum movimento encontrado com estes filtros.") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
               onOpen={verDetalhes}
               renderAcoesDaLinha={renderAcoesDaLinha}
               isLoading={controller.isLoading}
@@ -486,7 +496,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
           ) : (
           <TabelaMovimentosEstoque
             rows={controller.visibleRows}
-            emptyText={empresaId ? "Nenhum movimento encontrado com estes filtros." : "Selecione uma fazenda"}
+            emptyText={empresaId ? t("inventory.nenhumMovimentoEncontradoComEstesFiltros", "Nenhum movimento encontrado com estes filtros.") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
             onOpen={setAberto}
             renderAcoesDaLinha={renderAcoesDaLinha}
             isLoading={controller.isLoading}

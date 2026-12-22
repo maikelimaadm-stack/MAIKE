@@ -2,16 +2,18 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Building2 } from "lucide-react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 export const EMPRESAS_COLUNAS = [
   { id: "numero_empresa", label: "Nº", default: true, sortable: true, width: 56, align: "right" },
-  { id: "logotipo", label: "Logo", default: true, sortable: false, width: 72 },
-  { id: "apelido", label: "Apelido", default: true, sortable: true, width: 140 },
-  { id: "nome", label: "Nome/Razão Social", default: true, sortable: true, width: 220 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 100 },
+  { id: "logotipo", get label() { return t("settings.logo", "Logo"); }, default: true, sortable: false, width: 72 },
+  { id: "apelido", get label() { return t("settings.apelido", "Apelido"); }, default: true, sortable: true, width: 140 },
+  { id: "nome", get label() { return t("settings.nomeRazaoSocial", "Nome/Razão Social"); }, default: true, sortable: true, width: 220 },
+  { id: "tipo", get label() { return t("settings.tipo", "Tipo"); }, default: true, sortable: true, width: 100 },
   { id: "documento", label: "CPF/CNPJ", default: true, sortable: false, width: 140 },
-  { id: "telefone", label: "Telefone", default: false, sortable: false, width: 130 },
-  { id: "cidade", label: "Cidade", default: true, sortable: true, width: 160 },
+  { id: "telefone", get label() { return t("settings.telefone", "Telefone"); }, default: false, sortable: false, width: 130 },
+  { id: "cidade", get label() { return t("settings.cidade", "Cidade"); }, default: true, sortable: true, width: 160 },
 ];
 
 /**
@@ -23,7 +25,7 @@ export function getEmpresaFieldValue(empresa, colId) {
     const n = empresa?.numero_empresa;
     return n != null && n !== "" ? String(n) : "";
   }
-  if (colId === "logotipo") return empresa.logotipo_url ? "Com logo" : "";
+  if (colId === "logotipo") return empresa.logotipo_url ? t("settings.comLogo", "Com logo") : "";
   if (colId === "apelido") return empresa.apelido || "";
   if (colId === "nome") return empresa.nome || "";
   if (colId === "tipo") return empresa.tipo_pessoa || "";
@@ -47,7 +49,7 @@ function renderCell(empresa, colId) {
     return n != null && n > 0 ? (
       <span className="font-mono tabular-nums text-[color:var(--ds-texto)]">{n}</span>
     ) : (
-      <span className="text-[11px] text-[color:var(--ds-aviso-texto)]">Pendente</span>
+      <span className="text-[11px] text-[color:var(--ds-aviso-texto)]">{t("common.pendente", "Pendente")}</span>
     );
   }
   if (colId === "logotipo") {
@@ -71,7 +73,7 @@ function renderCell(empresa, colId) {
         variant="outline"
         tom="info"
       >
-        {empresa.tipo_pessoa || "–"}
+        {mostrarGravado(empresa.tipo_pessoa) || "–"}
       </Badge>
     );
   }
@@ -116,7 +118,7 @@ export default function TabelaEmpresas({
       getFieldValue={getEmpresaFieldValue}
       renderCell={renderCell}
       defaultSortKey="apelido"
-      emptyText="Nenhuma empresa"
+      emptyText={t("settings.nenhumaEmpresa", "Nenhuma empresa")}
       isLoading={isLoading}
       onOpen={onEdit}
       showConfigColunas={showConfigColunas}
