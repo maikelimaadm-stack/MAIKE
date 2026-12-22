@@ -331,6 +331,9 @@ export const definirSessaoDaFila = (nova) => {
   emitir();
 };
 
+/** O dono da fila agora, com ou sem "Manter conectado". `null` fora da sessão. @returns {SessaoDaFila|null} */
+export const sessaoDaFila = () => sessao;
+
 /**
  * O registro é desta sessão? D-PROD-350: o dono é a CONTA da fazenda (cliente), não a pessoa.
  * O que um peão lançou sem internet sobe mesmo que outra pessoa da mesma conta entre no celular (antes esperava a

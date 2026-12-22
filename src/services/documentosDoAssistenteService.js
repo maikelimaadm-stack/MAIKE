@@ -8,28 +8,30 @@
 import { enviarDocumentoAoAssistente, estadoDosDocumentos, lerDocumentosNoAssistente, removerDocumentoDoAssistente } from '@/apis/assistente';
 import { deleteTarefaImageOffline, getTarefaImagesOffline, saveTarefaImageOffline } from '@/components/offline/IndexedDBManager';
 import { emBase64, formaDoArquivo } from '@/domain/assistente/anexos';
-import { classificarFalhaDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { classificarFalhaDeEnvio, sessaoDaFila } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { sessaoNativaGuardada } from '@/services/sessionService';
 
 const PREFIXO = 'mak-ia:';
 /** A última resposta do servidor sobre o piloto, para o clipe existir também sem internet. */
 const CHAVE_DO_PILOTO = 'mk-mak-ia-anexos';
 
+// A guardada só existe com "Manter conectado"; sem ele, vale a sessão aberta, que é a mesma da fila de envio.
 const pessoa = () => {
-  const s = sessaoNativaGuardada();
+  const s = sessaoDaFila() ?? sessaoNativaGuardada();
   return s?.usuario_id ? `${s.cliente_id}:${s.usuario_id}` : null;
 };
 const chaveDe = (/** @type {string} */ empresaId) => { const p = pessoa(); return p ? `${PREFIXO}${p}:${empresaId}` : null; };
 
 /** Esta pessoa pode anexar? Sem resposta do servidor vale a última dele, só para ela. */
 export const podeAnexar = async () => {
-  const p = pessoa();
   try {
     const { disponivel } = await estadoDosDocumentos();
+    const p = pessoa();
     try { if (disponivel && p) localStorage.setItem(CHAVE_DO_PILOTO, p); else localStorage.removeItem(CHAVE_DO_PILOTO); } catch { /* sem storage: só com internet */ }
     return disponivel === true;
   } catch (erro) {
     if (classificarFalhaDeEnvio(erro) !== 'rede') return false;
+    const p = pessoa();
     try { return Boolean(p) && localStorage.getItem(CHAVE_DO_PILOTO) === p; } catch { return false; }
   }
 };
