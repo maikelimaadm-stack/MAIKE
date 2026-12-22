@@ -26,6 +26,7 @@ import {
   contarUsosDaCategoria,
   excluirRegistroPorId,
 } from './categoriaManejoRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 
 
@@ -398,6 +399,7 @@ export const excluir = async (contexto, id) => {
     if (!existente) throw erroNaoEncontrado();
     const usos = await contarUsosDaCategoria(tx, auth.clienteId, id);
     if (usos.grupos + usos.entradas + usos.formulacoes > 0) throw categoriaDeleteBlocked(mensagemDaCategoriaEmUso(usos), { details: usos });
+    await guardarNaLixeira(contexto, tx, { entidade: 'CategoriaManejo', id });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

@@ -28,6 +28,7 @@ import {
 import { AppError } from '../../shared/errors/AppError.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'Marca';
 
@@ -249,6 +250,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarMarca(auth.clienteId, id, tx);
     if (!anterior) throw marcaNotFound();
 
+    await guardarNaLixeira(contexto, tx, { entidade: 'Marca', id });
     await excluirMarcaPorId(tx, auth.clienteId, id);
 
     await registrarEvento(

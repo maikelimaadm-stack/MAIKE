@@ -6,6 +6,7 @@ import { carregarAutorizacao, acessoTotal, acaoNaoPermitida } from '../../shared
 import { montarRegistroDeAnexo } from '../anexos/attachmentValidation.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { buscar, excluir, inserir, listarPorFiltro } from './registroAnexoRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const comoPublico = (registro) => ({
   id: registro.id,
@@ -88,7 +89,10 @@ export const excluirPorId = async (contexto, id) => {
     if (existente.entidade !== ENTIDADE_DA_TELA && !acessoTotal(await carregarAutorizacao(contexto, tx))) {
       throw acaoNaoPermitida({ anexo: existente.entidade, exige: ['acesso_total'] });
     }
-    await excluir(tx, auth.clienteId, id);
+    await guardarNaLixeira(contexto, tx, { entidade: existente.entidade === ENTIDADE_DA_TELA ? 'RegistroAnexo' : 'RegistroAnexoGeral', id });
+    // Dois pedidos juntos: quem chegou depois não apaga nada e não deixa uma segunda cópia na lixeira.
+    const { count } = await excluir(tx, auth.clienteId, id);
+    if (count !== 1) throw new AppError('ATTACHMENT_OWNER_INVALID', 'anexo não encontrado');
     await registrarEvento(
       contexto,
       { acao: 'delete', entidade: 'RegistroAnexo', entidadeId: id, dadosAnteriores: comoPublico(existente) },

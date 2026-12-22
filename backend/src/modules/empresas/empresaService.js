@@ -21,6 +21,7 @@ import { erroNomeConflitoEmpresa, lancarSeP2002Empresa } from './empresaUniqueVi
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { VISUALIZACAO_REBANHO_PADRAO, normalizarVisualizacaoRebanho } from '../rebanhoLedger/loteOperacionalRegras.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const CAMPOS_GRAVAVEIS = Object.freeze([
   'apelido',
@@ -349,9 +350,10 @@ export const configurarVisualizacaoRebanho = async (contexto, id, entrada) => {
  * solto e ficariam ÓRFÃOS — fora de toda tela, sem como reatribuir.
  * `RebanhoLedgerAtivacao` fica de fora: a empresa nasce ativada e a ativação
  * vazia sai junto (PR174-R5). `AuditLog` também (D-PROD-703): a trilha não é dado
- * da empresa, e a própria criação dela já deixa uma linha; a exclusão a mantém.
+ * da empresa, e a própria criação dela já deixa uma linha; a exclusão a mantém. A lixeira (D-PROD-730) também: o que já
+ * foi excluído não prende a fazenda.
  */
-const FORA_DOS_VINCULOS = Object.freeze(['Empresa', 'RebanhoLedgerAtivacao', 'AuditLog']);
+const FORA_DOS_VINCULOS = Object.freeze(['Empresa', 'RebanhoLedgerAtivacao', 'AuditLog', 'ItemLixeira']);
 const MODELOS_DA_EMPRESA = Object.freeze(
   Prisma.dmmf.datamodel.models
     .filter((m) => !FORA_DOS_VINCULOS.includes(m.name))
@@ -419,6 +421,7 @@ export const excluir = async (contexto, id) => {
     }
     // PR174-R5: a empresa nasce ativada no ledger; sem nenhum dependente (nem fato
     // do rebanho), a ativação vazia não é dado — sai junto.
+    await guardarNaLixeira(contexto, tx, { entidade: 'Empresa', id });
     await tx.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: auth.clienteId, empresa_id: id } });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(

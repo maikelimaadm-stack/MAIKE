@@ -69,6 +69,8 @@ import {
 } from './apontamentoRecursos.js';
 import { completarComOperadores, operadorDoLancamento } from './operadorLancamento.js';
 import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
+import { dadosDoApontamento, nomeNaLixeira } from './dadosParaLixeira.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const TIPO_AVULSO_LANCAR = 'apontamento_avulso_lancar';
 export const TIPO_AVULSO_EDITAR = 'apontamento_avulso_editar';
@@ -245,8 +247,9 @@ const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
  * produtos, máquinas e mão de obra opcionais.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{empresa_id: string, area_id?: string|null, centro_custo_id?: string|null, tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id?: string, operador_id?: string|null, operador_nome?: string|null}} entrada
+ * @param {import('./dadosParaLixeira.js').Restauracao|null} [restauracao] D-PROD-730: a volta da lixeira
  */
-export const lancarAvulso = async (contexto, entrada) => {
+export const lancarAvulso = async (contexto, entrada, restauracao = null) => {
   const auth = exigirAuthContext(contexto?.auth);
   const comArea = informado(entrada.area_id);
   if (comArea === informado(entrada.centro_custo_id)) throw processoAreaInvalido('avulso_onde_invalido');
@@ -315,6 +318,7 @@ export const lancarAvulso = async (contexto, entrada) => {
       const movimentos = await lancarLinhas(tx, contexto, cli, { processo, etapa, apontamentoId: id, dia: data, novas, preparo });
       await numerarMovimentos(tx, cli, movimentos);
     }
+    await restauracao?.aoGravar(tx, id);
     await registrarEvento(
       contexto,
       {
@@ -492,6 +496,16 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
     const vigentes = apontamento.produtos ?? [];
     const vigentesMaquina = apontamento.maquinas ?? [];
     const vigentesMaoObra = apontamento.maoObra ?? [];
+    await guardarNaLixeira(contexto, tx, {
+      entidade: 'ApontamentoAtividade',
+      id: apontamento.id,
+      nome: nomeNaLixeira([apontamento.tipo_atividade_nome, onde], apontamento.data),
+      empresaId: apontamento.empresa_id,
+      dados: await dadosDoApontamento(tx, cli, apontamento, {
+        onde: { empresa_id: apontamento.empresa_id, area_id: apontamento.area_id, centro_custo_id: apontamento.centro_custo_id ?? null, tipo_atividade_id: apontamento.tipo_atividade_id },
+        maquinasEncerradas,
+      }),
+    });
     if (vigentesMaquina.length) {
       await hojeDaEmpresa(tx, cli, apontamento.empresa_id); // Empresa FOR SHARE antes do Bem (a ordem do abastecimento)
       await exigirMaquinasSemLeituraDepois(tx, cli, processo, vigentesMaquina);

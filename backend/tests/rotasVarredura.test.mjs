@@ -22,6 +22,7 @@ import { acoes, docCom, docSem, montarTenant, opId, prisma } from './gestaoP3Cen
 const SEM_SESSAO = Object.freeze({
   'GET /health': 'saúde do serviço, sem dado',
   'POST /auth/login': 'é por onde a sessão nasce',
+  'POST /conta/organizacao/restaurar': 'o dono da organização excluída não tem sessão: confere login e senha, como o login',
   'GET /automacoes/rodar': 'agendador: exige a chave própria; sem ela responde 404',
   'POST /automacoes/rodar': 'agendador: exige a chave própria; sem ela responde 404',
   'GET /admin-maike/primeiro-acesso': 'administração do produto: diz só se o primeiro acesso está aberto',
