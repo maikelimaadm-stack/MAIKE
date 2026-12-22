@@ -77,6 +77,7 @@ import { reajustarNoAbastecimento } from './reajusteCocho.js';
 import { farolDoCiclo, presencaNoCiclo, ratearCicloPelasPassagens } from './saldoDoCocho.js';
 import { CAMPO_BASE_CICLO, CAMPO_SOBRA_MEDIDA_FECHAMENTO } from './fatorDoGrupoCocho.js';
 import { numerarEAuditarDevolucao, registrarSobraNoEstoque } from './sobraNoEstoqueCocho.js';
+import { arredF, fracaoDe, vezesF } from '../../shared/fracaoExata.js';
 
 const TIPO = 'lancamento_suplementacao';
 
@@ -312,7 +313,8 @@ const fechamentoPelasPassagens = async (tx, contexto, cli, anterior, { patch, no
     if (p && !l.estimada) {
       // Quem dividiu o resto: o consumo e o custo da passagem; a aberta fecha com o ciclo.
       campos.passagem_consumo_kg = l.consumoKg;
-      campos.passagem_custo_kg_total = temCusto ? Number((l.consumoKg * custoKg).toFixed(4)) : null;
+      // D-PROD-679: conta exata, meio para cima (não `toFixed` em ponto flutuante).
+      campos.passagem_custo_kg_total = temCusto ? arredF(vezesF(/** @type {any} */ (fracaoDe(l.consumoKg)), /** @type {any} */ (fracaoDe(d.custo_unitario_kg))), 4) : null;
       if (p.ate === null || p.ate === undefined) {
         campos.passagem_ate = fim;
         campos.passagem_fim = 'fechamento_ciclo';

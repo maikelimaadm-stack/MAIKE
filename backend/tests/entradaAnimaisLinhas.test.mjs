@@ -255,3 +255,29 @@ describe('EA-8 — correção de entrada com a linha guardada', () => {
     assert.equal(Number(l.valor_total_compra), 36000);
   });
 });
+
+describe('EA-9 — conta exata da compra (D-PROD-679)', () => {
+  test('o meio arredonda para cima (1,005 → 1,01); editar sem mudar a compra não regrava o total de uma entrada antiga', async () => {
+    const c = await cenario();
+    const e = (await req('POST', '/lotes', c.tok, base(c, { linhas: [{ categoria: 'Garrote', cabecas: 1, peso_medio_kg: 300 }], preco_forma: 'total', preco_valor: '1.005' }))).json();
+    assert.equal(e.valor_total_compra, 1.01, 'em Number dava 1,00');
+    // a entrada antiga gravou o total da conta em ponto flutuante (1,00)
+    await prisma().entradaAnimais.update({ where: { id: e.id }, data: { valor_total_compra: '1.00' } });
+    const antigo = (await req('GET', `/lotes/${e.id}`, c.tok)).json();
+    // a tela manda a compra de volta igual, junto com outra mudança: o total gravado fica
+    const r = await req('PATCH', `/lotes/${e.id}`, c.tok, { preco_forma: 'total', preco_valor: '1.005', observacoes: 'só a nota', versao_esperada: antigo.updated_date });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json().valor_total_compra, 1);
+    // mudar o preço de fato recalcula, já na conta exata
+    const r2 = await req('PATCH', `/lotes/${e.id}`, c.tok, { preco_valor: '1.015', versao_esperada: r.json().updated_date });
+    assert.equal(r2.statusCode, 200, r2.body);
+    assert.equal(r2.json().valor_total_compra, 1.02, 'em Number dava 1,01');
+  });
+
+  test('as contas puras: 2,5 × 0,41 = 1,03 (meio para cima) e frações de arroba sem erro de soma', () => {
+    assert.equal(contasDaCompra({ cabecas: '2.5', preco_forma: 'por_cabeca', preco_valor: '0.41' }).preco_total, 1.03);
+    const k = contasDaCompra({ linhas: [{ cabecas: 3, peso_medio_kg: '0.1' }, { cabecas: 3, peso_medio_kg: '0.2' }], preco_forma: 'por_kg', preco_valor: '10' });
+    assert.equal(k.peso_chegada_total_kg, 0.9);
+    assert.equal(k.preco_total, 9);
+  });
+});

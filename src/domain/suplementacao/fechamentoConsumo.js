@@ -60,6 +60,7 @@
 import { ganhoNoPeriodo } from '@/domain/rebanho/ganhoPelaCurva';
 import { somarDias } from '@/lib/diaCivil';
 import { t } from '@/lib/i18n';
+import { ZERO_F, arredF, divF, fr, fracaoDe, maxF, menosF, minF, positivoF, somaF, somarF, vezesF } from '@/lib/fracaoExata';
 
 /** Faixa de tolerância padrão do farol de consumo, em % do esperado. */
 export const FAIXA_TOLERANCIA_PADRAO = 15;
@@ -295,6 +296,76 @@ export const custoDoConsumoComSobraPrimeiro = ({ consumoKg, sobraHerdada, fornec
 };
 
 /**
+ * D-PROD-679 — o CUSTO do fechamento em conta exata (`fracaoExata`), arredondando só no fim, meio para cima. É a mesma
+ * regra da D-PROD-206/212 (a sobra antiga sai primeiro, nas camadas dela; o resto ao custo/kg do lançamento), sem o erro
+ * do ponto flutuante: 0,1 kg × 3 dias a 2,675/kg dava 0,80 (o certo é 0,80250… → 0,80) e 1,5 kg a 0,67 dava 1,00 (o
+ * certo é 1,005 → 1,01). O mesmo código está no app (`src/domain/suplementacao/fechamentoConsumo.js`) e no servidor
+ * (`backend/src/modules/suplementacaoEventos/fechamentoCustoCocho.js`).
+ * @param {{ total: unknown, custoKg: unknown, cab: number, dias: number, fornecidoKg: unknown, sobraInicialKg: unknown,
+ *   sobraHerdada: { camadas?: unknown, custoAnteriorKg?: unknown }|null }} p
+ */
+export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, sobraInicialKg, sobraHerdada }) => {
+  const zeroOuMais = (/** @type {unknown} */ v) => maxF(fracaoDe(v) ?? ZERO_F, ZERO_F);
+  const custoF = fracaoDe(custoKg);
+  const vazio = { custo_total_periodo: null, custo_cab_dia: null, sobra_herdada_kg: null, custo_sobra_herdada_kg: null, custo_sobra_aproximado: null, sobra_final_camadas: null };
+  if (custoF === null || custoF.n < 0n) return vazio;
+  const totalF = zeroOuMais(total);
+  let custoTotal = vezesF(totalF, custoF);
+  let sobraFinalCamadas = null;
+  let sobraHerdadaKg = null;
+  let custoSobraHerdadaKg = null;
+  let custoSobraAproximado = null;
+  if (sobraHerdada) {
+    // As camadas da sobra herdada (a de `camadasDaSobraHerdada`).
+    const kg = zeroOuMais(sobraInicialKg);
+    /** @type {Array<{ kg: import('@/lib/fracaoExata').Fracao, custo: import('@/lib/fracaoExata').Fracao|null }>} */
+    let herdadas = [];
+    let aproximado = false;
+    if (positivoF(kg)) {
+      const validas = (Array.isArray(sobraHerdada.camadas) ? sobraHerdada.camadas : [])
+        .map((c) => ({ kg: fracaoDe(c?.kg), custo: fracaoDe(c?.custo_kg) }))
+        .filter((c) => positivoF(c.kg) && c.custo !== null && c.custo.n >= 0n);
+      const soma = somarF(validas.map((c) => /** @type {any} */ (c.kg)));
+      const anterior = fracaoDe(sobraHerdada.custoAnteriorKg);
+      if (validas.length && positivoF(soma)) herdadas = validas.map((c) => ({ kg: vezesF(/** @type {any} */ (divF(/** @type {any} */ (c.kg), soma)), kg), custo: c.custo }));
+      else if (anterior !== null && anterior.n >= 0n) herdadas = [{ kg, custo: anterior }];
+      else {
+        herdadas = [{ kg, custo: null }];
+        aproximado = true;
+      }
+    }
+    // O consumo: a sobra antiga primeiro, depois o fornecido, o que passar ao custo do lançamento.
+    const camadas = [...herdadas.map((c) => ({ kg: c.kg, custo: c.custo ?? custoF })), { kg: zeroOuMais(fornecidoKg), custo: custoF }].filter((c) => positivoF(c.kg));
+    let falta = totalF;
+    custoTotal = ZERO_F;
+    /** @type {Array<{ kg: number, custo_kg: number }>} */
+    const resto = [];
+    for (const c of camadas) {
+      const usa = minF(c.kg, falta);
+      custoTotal = somaF(custoTotal, vezesF(usa, c.custo));
+      falta = menosF(falta, usa);
+      const sobra = menosF(c.kg, usa);
+      const sobraKg = /** @type {number} */ (arredF(sobra, 3));
+      if (sobraKg > 0) resto.push({ kg: sobraKg, custo_kg: /** @type {number} */ (arredF(c.custo, 4)) });
+    }
+    if (positivoF(falta)) custoTotal = somaF(custoTotal, vezesF(falta, custoF));
+    sobraFinalCamadas = resto;
+    const kgH = somarF(herdadas.map((c) => c.kg));
+    sobraHerdadaKg = arredF(kgH, 3);
+    custoSobraHerdadaKg = positivoF(kgH) ? arredF(divF(somarF(herdadas.map((c) => vezesF(c.kg, c.custo ?? custoF))), kgH), 4) : null;
+    custoSobraAproximado = positivoF(kgH) ? aproximado : null;
+  }
+  return {
+    custo_total_periodo: arredF(custoTotal, 2),
+    custo_cab_dia: cab <= 0 ? null : arredF(divF(custoTotal, fr(BigInt(cab * dias))), 4),
+    sobra_herdada_kg: sobraHerdadaKg,
+    custo_sobra_herdada_kg: custoSobraHerdadaKg,
+    custo_sobra_aproximado: custoSobraAproximado,
+    sobra_final_camadas: sobraFinalCamadas,
+  };
+};
+
+/**
  * Resultado do fechamento do consumo — o que gravar no evento.
  *
  * @param {object} p
@@ -366,37 +437,9 @@ export const calcularFechamentoConsumo = ({
   }
 
   // Custo: sem `sobraHerdada`, tudo ao custo do lançamento (como na D-PROD-206); com ela, a sobra antiga sai primeiro.
+  // D-PROD-679: em conta exata (`custoDoPeriodoExato`).
   const temCusto = custoKg !== null && custoKg >= 0;
-  let custoTotal = null;
-  /** @type {null|Array<{ kg: number, custo_kg: number }>} */
-  let sobraFinalCamadas = null;
-  let sobraHerdadaKg = null;
-  let custoSobraHerdadaKg = null;
-  let custoSobraAproximado = null;
-  if (temCusto && sobraHerdada) {
-    const herdada = camadasDaSobraHerdada({
-      sobraKg: sobraInicialKg,
-      camadas: sobraHerdada.camadas,
-      custoAnteriorKg: sobraHerdada.custoAnteriorKg,
-      custoLancamentoKg: custoKg,
-    });
-    const r = custoDoConsumoComSobraPrimeiro({
-      consumoKg: total,
-      sobraHerdada: herdada.camadas,
-      fornecidoKg: evento?.quantidade_total_kg,
-      custoLancamentoKg: custoKg,
-    });
-    custoTotal = r.custoTotal;
-    sobraFinalCamadas = r.sobraFinalCamadas;
-    const kgH = herdada.camadas.reduce((t, c) => t + c.kg, 0);
-    sobraHerdadaKg = arred(kgH, 3);
-    custoSobraHerdadaKg = kgH > 0
-      ? arred(herdada.camadas.reduce((t, c) => t + c.kg * (c.custo_kg ?? custoKg), 0) / kgH, 4)
-      : null;
-    custoSobraAproximado = kgH > 0 ? herdada.aproximado : null;
-  } else if (temCusto) {
-    custoTotal = total * custoKg;
-  }
+  const custo = custoDoPeriodoExato({ total, custoKg: custoUnitarioKg, cab, dias, fornecidoKg: evento?.quantidade_total_kg, sobraInicialKg, sobraHerdada });
 
   return {
     consumo_g_cab_dia: gReal !== null ? arred(gReal, 1) : null,
@@ -410,17 +453,17 @@ export const calcularFechamentoConsumo = ({
     faixa_tolerancia_aplicada: faixa,
     sobra_informada: sobraInformada === null || sobraInformada === undefined ? null : Boolean(sobraInformada),
     custo_unitario_kg: temCusto ? custoKg : null,
-    custo_total_periodo: custoTotal === null ? null : arred(custoTotal, 2),
-    custo_cab_dia: custoTotal === null || cab <= 0 ? null : arred(custoTotal / (cab * dias), 4),
+    custo_total_periodo: custo.custo_total_periodo,
+    custo_cab_dia: custo.custo_cab_dia,
     // D-PROD-212
     peso_medio_periodo_kg: pesoMedio ? num(pesoMedio.peso_medio_periodo_kg) : null,
     peso_medio_periodo_aproximado: pesoMedio ? Boolean(pesoMedio.aproximado) : null,
     peso_medio_periodo_motivo: pesoMedio ? pesoMedio.motivo ?? null : null,
     consumo_esperado_fechamento_kg_dia: pesoMedio && esperado !== null ? arred(esperado, 4) : null,
-    sobra_herdada_kg: sobraHerdadaKg,
-    custo_sobra_herdada_kg: custoSobraHerdadaKg,
-    custo_sobra_aproximado: custoSobraAproximado,
-    sobra_final_camadas: sobraFinalCamadas,
+    sobra_herdada_kg: custo.sobra_herdada_kg,
+    custo_sobra_herdada_kg: custo.custo_sobra_herdada_kg,
+    custo_sobra_aproximado: custo.custo_sobra_aproximado,
+    sobra_final_camadas: custo.sobra_final_camadas,
   };
 };
 

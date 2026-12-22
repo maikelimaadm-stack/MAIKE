@@ -712,7 +712,9 @@ export const atualizar = async (contexto, id, corpo) => {
     // com o cadastro de agora + o que mudou (as linhas não mudam por aqui).
     // Com conta a pagar ativa, nada que a conta copiou muda por aqui.
     await exigirSemContaAPagarAtiva(tx, auth.clienteId, anterior, patch);
-    if (CAMPOS_DA_COMPRA.some((k) => Object.prototype.hasOwnProperty.call(patch, k))) {
+    // D-PROD-679: só quando um valor da compra MUDOU de fato. A tela manda os campos de volta iguais; recalcular aí
+    // trocaria o total gravado de uma entrada antiga pelo arredondamento novo, sem ninguém ter mudado a compra.
+    if (CAMPOS_DA_COMPRA.some((k) => Object.prototype.hasOwnProperty.call(patch, k) && !mesmoValor(patch[k], anterior[k]))) {
       const atual = { ...comoLotePublico(anterior), ...patch };
       Object.assign(patch, conferirCompra(atual, linhasDaEntrada(anterior), await casasDaMoedaDaEmpresa(tx, auth.clienteId, String(anterior.empresa_id))));
     }
