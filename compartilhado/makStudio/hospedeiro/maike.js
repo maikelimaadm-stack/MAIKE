@@ -18,7 +18,7 @@
 const ALVOS = Object.freeze({
   empresa: { nome: 'Fazenda ou empresa', tela: 'EMPRESA', porEmpresa: false, dados: {}, listas: {}, estado: 'funcional' },
   setor: { nome: 'Propriedade ou setor', tela: 'SETORES', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
-  parceiro: { nome: 'Pessoa ou parceiro', tela: 'PARCEIROS', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
+  parceiro: { nome: 'Parceiro', tela: 'PARCEIROS', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
   produto: { nome: 'Produto', tela: 'PRODUTOS', porEmpresa: true, dados: { unidade: { nome: 'Unidade de estoque', base: 'texto' } }, listas: {}, estado: 'funcional' },
   local_estoque: { nome: 'Depósito', tela: 'LOCAIS', porEmpresa: false, dados: {}, listas: {}, estado: 'funcional' },
   bem_patrimonial: {

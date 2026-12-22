@@ -4,64 +4,26 @@
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 import { textoEstavel } from '../../compartilhado/makStudio/index.js';
-import { getPrismaClient } from '../src/database/prismaClient.js';
 import { MODULOS_DECLARADOS, montarCatalogo, operacaoPermitida } from '../src/catalogoSistema/catalogoSistema.js';
 import { MODULO_STUDIO } from '../src/catalogoSistema/modulos/studio.js';
 import { studioLigado, studioLigadoPara } from '../src/plataforma/porta/studioLigado.js';
 import { checklist, saidaDeMadeira } from '../../tests/apoio/definicoesDeTeste.js';
-import { autenticarNoApp, criarApp, criarTenant, encerrar, garantirEmpresaDeTeste, limparBanco } from './helpers.mjs';
+import { criarApp, encerrar, limparBanco } from './helpers.mjs';
+import { CHAVE, cenarioDoStudio, certo, linha, op, prisma, recusou } from './makStudioApoio.mjs';
 
-const prisma = () => getPrismaClient();
-const CHAVE = 'MAK_STUDIO_LIGADO_PARA';
-let app; let A; let B;
-
-/** Cliente com administrador, uma fazenda e quem mais o teste pedir. */
-const montar = async () => {
-  const t = await criarTenant({ papelTenant: 'administrador' });
-  const c = t.cliente.id;
-  const empresa = { id: `emp-${randomUUID().slice(0, 8)}` };
-  await garantirEmpresaDeTeste(prisma(), c, empresa.id);
-  const entrar = async (login, senha) => {
-    const { corpo } = await autenticarNoApp(app, { login, senha });
-    assert.ok(corpo.token, JSON.stringify(corpo));
-    return corpo.token;
-  };
-  const admin = await entrar(t.usuario.login, t.credenciais.senha);
-  const { senha_hash } = await prisma().usuario.findUnique({ where: { id: t.usuario.id } });
-  /** Pessoa comum com as linhas de permissão pedidas, gravadas pela rota que a tela Permissões usa. */
-  const pessoa = async (linhas) => {
-    const login = `p-${randomUUID().slice(0, 8)}`;
-    const u = await prisma().usuario.create({ data: { cliente_id: c, nome: login, login, senha_hash } });
-    const r = await app.inject({ method: 'POST', url: '/permissoes', headers: { authorization: `Bearer ${admin}` }, payload: { user_email: login, user_nome: login, modulos_permitidos: ['mak-studio'], permissoes_telas: linhas } });
-    assert.ok(r.statusCode < 300, r.body);
-    return { u, token: await entrar(login, t.credenciais.senha) };
-  };
-  return { c, empresa, admin, usuario: t.usuario, pessoa };
-};
-const linha = (tela, acoes, extra = {}) => ({ modulo_id: 'mak-studio', tela_id: tela, ...Object.fromEntries(acoes.map((a) => [a, true])), ...extra });
-const chamar = async (token, method, url, payload) => {
-  const r = await app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) });
-  return { status: r.statusCode, corpo: r.json() };
-};
-const op = () => `op-${randomUUID()}`;
-const criar = async (token, corpo) => {
-  const r = await chamar(token, 'POST', '/studio/definicoes', { operation_id: op(), ...corpo });
-  assert.equal(r.status, 201, JSON.stringify(r.corpo));
-  return r.corpo.definicao;
-};
-const publicar = (token, d, para = 'teste', extra = {}) => chamar(token, 'POST', `/studio/definicoes/${d.id}/publicar`, { operation_id: op(), versao: d.versao, para, ...extra });
-const certo = (r) => { assert.equal(r.status, 200, JSON.stringify(r.corpo)); return r.corpo; };
-const recusou = (r, status, motivo) => assert.deepEqual([r.status, r.corpo.details?.motivo], [status, motivo], JSON.stringify(r.corpo));
+let app; let A; let B; let chamar; let criar; let publicar;
 
 before(async () => {
   app = await criarApp();
   await app.ready();
   await limparBanco();
-  A = await montar();
-  B = await montar();
+  const cena = cenarioDoStudio(app);
+  ({ chamar, criar, publicar } = cena);
+  A = await cena.montar();
+  B = await cena.montar();
 });
 beforeEach(() => { process.env[CHAVE] = '*'; });
 after(async () => {
@@ -81,6 +43,15 @@ describe('a chave do servidor', () => {
     certo(await chamar(A.admin, 'GET', '/studio/definicoes'));
     recusou(await chamar(B.admin, 'GET', '/studio/definicoes'), 403, 'studio_desligado');
     assert.deepEqual([studioLigado({}), studioLigado({ [CHAVE]: ' , ' }), studioLigadoPara('u', { [CHAVE]: 'u2' })], [false, false, false]);
+  });
+
+  test('o menu só sabe do Studio quando o servidor o liberou para a pessoa', async () => {
+    const contexto = async (t) => (await chamar(t, 'GET', '/auth/contexto')).corpo ?? (await chamar(t, 'GET', '/auth/contexto')).body;
+    process.env[CHAVE] = A.usuario.id;
+    assert.equal((await contexto(A.admin)).mak_studio, true);
+    assert.equal('mak_studio' in (await contexto(B.admin)), false);
+    delete process.env[CHAVE];
+    assert.equal('mak_studio' in (await contexto(A.admin)), false);
   });
 
   test('o catálogo do assistente só tem o Studio com ele ligado, e a declaração é válida', () => {
@@ -111,6 +82,10 @@ describe('definições', () => {
     assert.deepEqual([d.versao_teste, d.versao_real], [2, 2]);
     assert.deepEqual(certo(await chamar(A.admin, 'GET', `/studio/definicoes/${d.id}/comparar?de=1&ate=2`)).mudancas.map((m) => m.codigo), ['novo']);
     recusou(await publicar(A.admin, d), 400, 'sem_mudanca');
+    const base = { cliente_id: A.c, empresa_id: A.empresa.id, definicao_id: d.id, versao_criacao: 2, versao_atual: 2, versao_indice: 2, valores: {}, titulo: 'x', busca: 'x', criado_por: A.usuario.id, criado_em: new Date(), alterado_por: A.usuario.id, alterado_em: new Date() };
+    await prisma().registroStudio.createMany({ data: [{ ...base, numero: 1, ambiente: 'real' }, { ...base, numero: 2, ambiente: 'real' }, { ...base, numero: 3, ambiente: 'real', excluido_em: new Date() }, { ...base, numero: 1, ambiente: 'teste' }] });
+    const naLista = certo(await chamar(A.admin, 'GET', '/studio/definicoes')).definicoes.find((x) => x.id === d.id);
+    assert.deepEqual([naLista.registros, naLista.sem_internet, naLista.modulos, 'rascunho' in naLista, Number.isNaN(Date.parse(naLista.alterado_em))], [2, true, [], false, false]);
 
     const voltou = certo(await chamar(A.admin, 'PUT', `/studio/definicoes/${d.id}/rascunho`, { operation_id: op(), versao: d.versao, da_versao: 1 }));
     assert.equal(voltou.definicao.rascunho.campos.find((c) => c.id === 'c_turno').aposentado, true);

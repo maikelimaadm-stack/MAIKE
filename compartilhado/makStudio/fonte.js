@@ -3,11 +3,12 @@
  * ele produz. Os campos saem no formato do motor comum e já sem os que a pessoa não vê.
  */
 
+import { lerGrandeza, unidadeCanonica } from '../plataforma/index.js';
 import { podeVerCampo } from './acesso.js';
 import { camposVivos } from './definicao.js';
 import { campoNoMotor, valoresNoMotor } from './motor.js';
 import { textoDoValor } from './registro.js';
-import { tipoDe, unidadeDoCampo } from './tipos.js';
+import { grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** Fatos fixos, iguais para todo módulo: o módulo vai como filtro, não no nome. */
 export const EVENTOS_DO_STUDIO = Object.freeze({
@@ -15,34 +16,52 @@ export const EVENTOS_DO_STUDIO = Object.freeze({
   pedir_aprovacao: 'studio.registro.aguardando_aprovacao', recusar: 'studio.registro.recusado', cancelar: 'studio.registro.cancelado', excluir: 'studio.registro.excluido',
 });
 
-/** Dado pessoal de contato aparece no formulário para quem pode, mas não entra em relatório, automação nem IA. */
+/** Dado pessoal aparece no formulário para quem pode, mas não entra em relatório, automação nem IA: nem pelo tipo do campo, nem pelo nome dele. */
 const PESSOAIS = new Set(['telefone', 'email']);
-/** @param {any} def @param {import('./acesso.js').GruposDaPessoa} grupos */
-const camposDeFora = (def, grupos) => camposVivos(def).filter((c) => c.relatorio !== false && !PESSOAIS.has(c.tipo) && podeVerCampo(c, grupos) && campoNoMotor(c));
+const NOME_PESSOAL = /(^|_)(cpf|cnpj|rg|senha|token|telefone|celular|email|e_mail|endereco|data_nascimento|chassi|renavam|cliente_id|operation_id)($|_)/;
+/** O que sai para fora: um valor por registro (itens, fotos e várias escolhas não são uma coluna). @param {any} def @param {import('./acesso.js').GruposDaPessoa} grupos */
+const camposDeFora = (def, grupos) => camposVivos(def).filter((c) => {
+  const m = campoNoMotor(c);
+  return m && m.tipo !== 'tabela' && c.tipo !== 'numero_automatico' && c.relatorio !== false && !PESSOAIS.has(c.tipo) && !NOME_PESSOAL.test(c.id) && podeVerCampo(c, grupos);
+});
+/** Escolha e cadastro saem como código e como nome: para filtrar por um e mostrar o outro. @param {Record<string, any>} c */
+const temNome = (c) => ['vinculo', 'opcao'].includes(String(tipoDe(c.tipo)?.base));
 
 const DO_REGISTRO = Object.freeze([
-  { id: 'numero', nome: 'Número', tipo: 'inteiro' }, { id: 'situacao', nome: 'Situação', tipo: 'texto' },
+  { id: 'registro', nome: 'Código do registro', tipo: 'texto' }, { id: 'numero', nome: 'Número', tipo: 'inteiro' }, { id: 'situacao', nome: 'Situação', tipo: 'texto' },
   { id: 'criado_em', nome: 'Criado em', tipo: 'instante' }, { id: 'alterado_em', nome: 'Alterado em', tipo: 'instante' },
 ]);
 
+/** A unidade como o motor a escreve (m³ → m3); número puro, como o percentual, não leva unidade. @param {Record<string, any>} c */
+const medida = (c) => {
+  const [grandeza, unidade] = [grandezaDoCampo(c), unidadeDoCampo(c)];
+  return typeof grandeza === 'string' && unidade ? { unidade: unidadeCanonica(lerGrandeza(grandeza, unidade)) } : {};
+};
+
+/** O dia do fato: a primeira data obrigatória que a pessoa vê. Sem ela, a fonte é uma lista, sem período. @param {any} def @param {import('./acesso.js').GruposDaPessoa} grupos */
+export const dataDoFato = (def, grupos) => camposDeFora(def, grupos).find((c) => tipoDe(c.tipo)?.base === 'data' && c.obrigatorio === true && c.visivel_se === undefined)?.id ?? null;
+
 /**
- * @param {{ id: string, versao: number, documento: any }} modulo @param {import('./acesso.js').GruposDaPessoa} grupos
+ * O módulo como fonte, já sem o que a pessoa não vê. `cadastros`: os códigos que o sistema aceita como recorte.
+ * @param {{ id: string, versao: number, documento: any }} modulo @param {import('./acesso.js').GruposDaPessoa} grupos @param {readonly string[]} [cadastros]
  */
-export const fonteDoModulo = ({ id, versao, documento }, grupos) => ({
-  id: `studio.${id}`, modulo: 'mak-studio', nome: documento.nome_plural ?? documento.nome, versao, natureza: 'fato', descricao: documento.descricao ?? '',
-  campos: [...DO_REGISTRO, ...camposDeFora(documento, grupos).flatMap((c) => {
-    const m = campoNoMotor(c);
-    const base = { id: c.id, nome: c.rotulo, ...m, ...(unidadeDoCampo(c) ? { unidade: unidadeDoCampo(c) } : {}) };
-    // Vínculo sai como código e como nome, para filtrar por um e mostrar o outro.
-    return tipoDe(c.tipo)?.base === 'vinculo' && c.multiplo !== true ? [base, { id: `${c.id}_nome`, nome: `${c.rotulo} (nome)`, tipo: 'texto' }] : [base];
-  })],
-});
+export const fonteDoModulo = ({ id, versao, documento }, grupos, cadastros = []) => {
+  const data = dataDoFato(documento, grupos);
+  return {
+    id: `studio.${id}`, modulo: 'studio', nome: documento.nome_plural ?? documento.nome, versao, natureza: data ? 'fato' : 'cadastro', ...(data ? { data } : {}), chave: ['registro'],
+    descricao: documento.descricao || `Registros do módulo ${documento.nome}, sem os cancelados.`,
+    campos: [...DO_REGISTRO, ...camposDeFora(documento, grupos).flatMap((c) => {
+      const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c)), ...medida(c), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}) };
+      return temNome(c) ? [base, { id: `${c.id}_nome`, nome: `${c.rotulo} (nome)`, tipo: 'texto' }] : [base];
+    })],
+  };
+};
 
 /** Uma linha da fonte. @param {any} documento @param {any} registro @param {import('./acesso.js').GruposDaPessoa} grupos */
 export const linhaDaFonte = (documento, registro, grupos) => {
   const campos = camposDeFora(documento, grupos);
   return {
-    ...Object.fromEntries(DO_REGISTRO.map(({ id }) => [id, registro[id] ?? null])), ...valoresNoMotor(campos, registro.valores),
-    ...Object.fromEntries(campos.filter((c) => tipoDe(c.tipo)?.base === 'vinculo' && c.multiplo !== true).map((c) => [`${c.id}_nome`, textoDoValor(c, registro.valores?.[c.id]) || null])),
+    ...Object.fromEntries(DO_REGISTRO.map(({ id }) => [id, (id === 'registro' ? registro.id : registro[id]) ?? null])), ...valoresNoMotor(campos, registro.valores),
+    ...Object.fromEntries(campos.filter(temNome).map((c) => [`${c.id}_nome`, textoDoValor(c, registro.valores?.[c.id]) || null])),
   };
 };

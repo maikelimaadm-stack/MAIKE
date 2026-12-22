@@ -24,13 +24,17 @@
  * @typedef {Omit<LinhaDaVersao, 'documento'>} ResumoDaVersao
  * @typedef {{
  *   id: string, empresa_id: string, definicao_id: string, ambiente: 'teste'|'real', numero: number, versao: number,
- *   versao_criacao: number, versao_atual: number, situacao: string, valores: Record<string, any>, titulo: string, busca: string,
+ *   versao_criacao: number, versao_atual: number, versao_indice: number, situacao: string, valores: Record<string, any>, titulo: string, busca: string,
  *   indice: Array<Record<string, any>>, revisar: string[], motivo: string|null, criado_por: string, criado_em: string, alterado_por: string, alterado_em: string, excluido_em: string|null,
  * }} LinhaDoRegistro
+ * @typedef {{ definicao_id: string, ambiente: string, empresa_id: string }} Escopo
+ * @typedef {Escopo & { nenhum: boolean, mexido_desde: string|null, pendentes: string[], criado_por: string|null, maximo: number }} Recorte  o que o aparelho guarda: o mexido desde a data, mais o pendente de qualquer data, até `maximo`
+ * @typedef {{ id: string, rotulo: string, ativo?: boolean, dados: Record<string, any>, listas?: Record<string, string[]> }} ItemDeCadastro
  * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado', estado: 'simulado'|'desfeito', pedido: any, criado_em: string }} LinhaDoEfeito
  *
  * @typedef {{
  *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<ResumoDaDefinicao[]>,
+ *   detalhesDaLista: () => Promise<Array<{ id: string, rascunho: any, alterado_em: string, registros: Array<{ empresa_id: string, quantos: number }> }>>,
  *   criarDefinicao: (d: LinhaDaDefinicao, autor: string) => Promise<void>,
  *   alterarDefinicao: (id: string, versaoEsperada: number, dados: Partial<LinhaDaDefinicao>, autor: string) => Promise<boolean>,
  *   lerVersoes: (quais: Array<{ definicao_id: string, numero: number }>) => Promise<LinhaDaVersao[]>, ultimaVersao: (definicaoId: string) => Promise<LinhaDaVersao|null>,
@@ -38,11 +42,18 @@
  *   pessoasQueExistem: (ids: string[]) => Promise<string[]>,
  *   lerRegistro: (id: string) => Promise<LinhaDoRegistro|null>, criarRegistro: (r: LinhaDoRegistro) => Promise<void>,
  *   alterarRegistro: (id: string, versaoEsperada: number, dados: Partial<LinhaDoRegistro>) => Promise<boolean>,
- *   listarRegistros: (f: { definicao_id: string, ambiente: string, empresa_id: string, busca?: string, filtros?: any[], ordem?: any, limite: number, cursor?: string|null }) => Promise<{ registros: LinhaDoRegistro[], proximo: string|null }>,
+ *   listarRegistros: (f: Escopo & { sem_busca_em?: number[], consulta: import('../consulta.js').Consulta, limite: number, cursor: string|null }) => Promise<{ registros: LinhaDoRegistro[], proximo: string|null }>,
+ *   somarRegistros: (f: Escopo & { sem_busca_em?: number[], consulta: import('../consulta.js').Consulta }) => Promise<{ quantidade: number, totais: Record<string, string> }>,
+ *   mudancasDosRegistros: (f: Recorte & { desde: string|null, cursor: string|null, limite: number }) => Promise<{ registros: LinhaDoRegistro[], excluidos: string[], proximo: string|null }>,
+ *   registrosNoRecorte: (f: Recorte & { ids: string[] }) => Promise<string[]>,
+ *   versoesDoIndice: (definicaoId: string, ambiente: string) => Promise<number[]>,
+ *   registrosPorVersao: (definicaoId: string, ambiente: string, versoes: number[], limite: number) => Promise<{ registros: LinhaDoRegistro[], quantos: number }>,
+ *   guardarIndice: (id: string, versao: number, dados: Pick<LinhaDoRegistro, 'titulo'|'busca'|'indice'|'versao_indice'>) => Promise<void>,
  *   proximoNumero: (chave: string) => Promise<number>,
  *   efeitosDoRegistro: (id: string) => Promise<LinhaDoEfeito[]>, criarEfeito: (e: LinhaDoEfeito) => Promise<void>, desfazerEfeito: (chave: string) => Promise<void>,
- *   lerArquivo: (id: string) => Promise<{ id: string, registro_id: string, campo_id: string, mime: string, tamanho: number, conteudo: string }|null>, criarArquivo: (f: any) => Promise<void>,
- *   lerCadastro: (alvo: string, id: string, empresaId: string, o: { so_nome: boolean }) => Promise<{ id: string, rotulo: string, dados: Record<string, any>, listas?: Record<string, string[]> }|null>,
+ *   donoDoArquivo: (id: string) => Promise<string|null>, lerArquivo: (id: string) => Promise<{ id: string, registro_id: string, campo_id: string, mime: string, tamanho: number, conteudo: string }|null>, criarArquivo: (f: any) => Promise<void>,
+ *   lerCadastro: (alvo: string, id: string, empresaId: string, o: { so_nome: boolean }) => Promise<ItemDeCadastro|null>,
+ *   listarCadastro: (alvo: string, empresaId: string, o: { so_nome: boolean, busca?: string, limite: number }) => Promise<{ itens: ItemDeCadastro[], completo: boolean }>,
  *   umaVezSo: (tipo: string, operationId: string, conteudo: any, fazer: () => Promise<any>) => Promise<{ repetido: boolean, resposta: any }>,
  *   anotar: (evento: { acao: string, entidade: string, id: string, antes?: any, depois?: any }) => Promise<void>,
  *   contexto?: () => Promise<Record<string, any>>,

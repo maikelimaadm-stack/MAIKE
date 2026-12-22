@@ -19,7 +19,7 @@ import { LIMITES, ehObjeto, semAcento, textoLimpo } from './constantes.js';
 /**
  * @typedef {Record<string, any>} Campo
  * @typedef {{ ok: boolean, valor?: any, codigo?: string, mensagem?: string }} Leitura
- * @typedef {{ id: string, familia: string, nome: string, base: string, indice: 'texto'|'numero'|'data'|'vinculo'|null,
+ * @typedef {{ id: string, familia: string, nome: string, base: string, indice: 'texto'|'numero'|'data'|'codigo'|null,
  *   estado: 'funcional'|'preparado', automatico?: boolean, grandeza?: string, unidade?: string, casas?: number,
  *   ler: (valor: any, campo: Campo) => Leitura }} TipoDeCampo
  */
@@ -210,15 +210,15 @@ const LISTA = [
   { id: 'data_hora', familia: 'data', nome: 'Data e hora', base: 'data_hora', indice: 'data', estado: 'funcional', ler: dataHora },
   { id: 'periodo', familia: 'data', nome: 'Período', base: 'periodo', indice: null, estado: 'funcional', ler: periodo },
   // Escolhas
-  { id: 'lista', familia: 'escolha', nome: 'Lista de opções', base: 'opcao', indice: 'texto', estado: 'funcional', ler: lista },
-  { id: 'lista_multipla', familia: 'escolha', nome: 'Lista com várias escolhas', base: 'opcoes', indice: 'texto', estado: 'funcional', ler: listaMultipla },
-  { id: 'situacao', familia: 'escolha', nome: 'Situação', base: 'opcao', indice: 'texto', estado: 'funcional', ler: lista },
-  { id: 'categoria', familia: 'escolha', nome: 'Categoria', base: 'opcao', indice: 'texto', estado: 'funcional', ler: lista },
-  { id: 'classificacao', familia: 'escolha', nome: 'Classificação', base: 'opcao', indice: 'texto', estado: 'funcional', ler: lista },
-  { id: 'sim_nao', familia: 'escolha', nome: 'Sim ou não', base: 'logico', indice: 'texto', estado: 'funcional', ler: simNao },
-  { id: 'marcacao', familia: 'escolha', nome: 'Caixa de marcar', base: 'logico', indice: 'texto', estado: 'funcional', ler: simNao },
+  { id: 'lista', familia: 'escolha', nome: 'Lista de opções', base: 'opcao', indice: 'codigo', estado: 'funcional', ler: lista },
+  { id: 'lista_multipla', familia: 'escolha', nome: 'Lista com várias escolhas', base: 'opcoes', indice: 'codigo', estado: 'funcional', ler: listaMultipla },
+  { id: 'situacao', familia: 'escolha', nome: 'Situação', base: 'opcao', indice: 'codigo', estado: 'funcional', ler: lista },
+  { id: 'categoria', familia: 'escolha', nome: 'Categoria', base: 'opcao', indice: 'codigo', estado: 'funcional', ler: lista },
+  { id: 'classificacao', familia: 'escolha', nome: 'Classificação', base: 'opcao', indice: 'codigo', estado: 'funcional', ler: lista },
+  { id: 'sim_nao', familia: 'escolha', nome: 'Sim ou não', base: 'logico', indice: 'codigo', estado: 'funcional', ler: simNao },
+  { id: 'marcacao', familia: 'escolha', nome: 'Caixa de marcar', base: 'logico', indice: 'codigo', estado: 'funcional', ler: simNao },
   // Vínculos (o cadastro de destino vai em `alvo`)
-  { id: 'vinculo', familia: 'vinculo', nome: 'Cadastro relacionado', base: 'vinculo', indice: 'vinculo', estado: 'funcional', ler: vinculo },
+  { id: 'vinculo', familia: 'vinculo', nome: 'Cadastro relacionado', base: 'vinculo', indice: 'codigo', estado: 'funcional', ler: vinculo },
   // Arquivos e lugar
   { id: 'foto', familia: 'arquivo', nome: 'Fotografia', base: 'arquivos', indice: null, estado: 'funcional', ler: arquivos(/^image\/(jpeg|png|webp)$/) },
   { id: 'assinatura', familia: 'arquivo', nome: 'Assinatura', base: 'arquivos', indice: null, estado: 'preparado', ler: preparado },
@@ -272,21 +272,25 @@ export const lerValor = (campo, valor) => {
 /** Resultado de conta na escala do campo, sem zeros sobrando. @param {Campo} campo @param {string} valor */
 export const naEscalaDoCampo = (campo, valor) => enxuto(decimal.escreverDecimal(decimal.lerDecimal(valor), casasDoCampo(campo)));
 
+/** Texto como o índice o guarda: sem acento e minúsculo, para achar do jeito que se digita. @param {Campo} campo @param {any} v */
+export const textoDoIndice = (campo, v) => (tipoDe(campo.tipo)?.base === 'texto' ? semAcento(v) : String(v)).slice(0, 190);
+
 /**
- * As linhas do índice de um valor (uma por escolha ou vínculo). Só para campo marcado como pesquisável.
+ * As linhas do índice de um valor (uma por escolha ou vínculo). Escolha e cadastro guardam o código, para filtrar, e o
+ * nome, para ordenar. Só para campo marcado como pesquisável.
  * @param {Campo} campo @param {any} valor
- * @returns {Array<{ ordem: number, texto: string|null, numero: string|null, data: string|null, vinculo: string|null }>}
+ * @returns {Array<{ ordem: number, texto: string|null, numero: string|null, data: string|null, codigo: string|null }>}
  */
 export const linhasDoIndice = (campo, valor) => {
   const tipo = tipoDe(campo?.tipo);
   if (!tipo?.indice || vazio(valor)) return [];
-  const nada = { texto: null, numero: null, data: null, vinculo: null };
+  const nada = { texto: null, numero: null, data: null, codigo: null };
   const itens = Array.isArray(valor) ? valor : [valor];
   return itens.map((v, ordem) => {
     if (tipo.indice === 'numero') return { ordem, ...nada, numero: String(v) };
     if (tipo.indice === 'data') return { ordem, ...nada, data: tipo.base === 'data' ? `${v}T00:00:00.000Z` : String(v) };
-    if (tipo.indice === 'vinculo') return { ordem, ...nada, vinculo: v.id, texto: semAcento(v.rotulo).slice(0, 190) };
-    const t = typeof v === 'boolean' ? (v ? 'sim' : 'nao') : String(v);
-    return { ordem, ...nada, texto: (tipo.base === 'texto' ? semAcento(t) : t).slice(0, 190) };
+    if (tipo.indice === 'texto') return { ordem, ...nada, texto: textoDoIndice(campo, v) };
+    const [codigo, nome] = tipo.base === 'vinculo' ? [v.id, v.rotulo] : typeof v === 'boolean' ? (v ? ['sim', 'sim'] : ['nao', 'nao']) : [String(v), opcaoDo(campo, v)?.rotulo ?? v];
+    return { ordem, ...nada, codigo, texto: semAcento(nome).slice(0, 190) };
   });
 };

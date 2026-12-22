@@ -269,6 +269,12 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['ImportacaoLinha', 'recibo'],
   ['ModeloDeImportacao', 'documento'],
   ['RelatorioSalvo', 'documento'],
+  // D-PROD-741 (registros do MAK Studio): sem a migration `studio_registros`, o código não responde 500 (pergunta pelas tabelas com
+  // `to_regclass`): as operações do Studio recusam com `STUDIO_SEM_BANCO` e a lista de módulos criados volta vazia.
+  ['RegistroStudio', 'valores'],
+  ['RegistroStudioIndice', 'campo_id'],
+  ['RegistroStudioEfeito', 'chave'],
+  ['RegistroStudioArquivo', 'tamanho'],
   // D-PROD-740 (definições, na mesma migration): sem ela, criar e publicar uma regra respondem 500.
   ['Definicao', 'situacao'],
   ['DefinicaoVersao', 'documento'],

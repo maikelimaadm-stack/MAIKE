@@ -8,7 +8,9 @@
 
 import { definicaoVisivel } from '../acesso.js';
 import { LIMITES, ehObjeto } from '../constantes.js';
+import { politicaOffline } from '../definicao.js';
 import { CICLO_DO_STUDIO } from '../definicoes.js';
+import { visaoDoModulo } from '../aparelho.js';
 import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
 
 /** @typedef {import('./porta.js').Acesso} Acesso @typedef {import('./porta.js').Armazem} Armazem @typedef {import('./porta.js').LinhaDaDefinicao} LinhaDaDefinicao @typedef {import('./porta.js').ResumoDaDefinicao} ResumoDaDefinicao */
@@ -192,14 +194,30 @@ export const criarServicoDeDefinicoes = (porta) => {
       return feito;
     }),
 
-    /** Tudo o que existe, sem os documentos. @param {any} quem */
-    listar: (quem) => porta.transacao(quem, async (a, acesso) => { exigir(acesso, 'visualizar'); return a.listarDefinicoes(); }),
+    /**
+     * Tudo o que existe, sem os documentos: com o que a lista mostra (os módulos que um aplicativo junta, se funciona sem
+     * internet, quando mudou e quantos registros reais há nas empresas da pessoa). @param {any} quem
+     */
+    listar: (quem) => porta.transacao(quem, async (a, acesso) => {
+      exigir(acesso, 'visualizar');
+      const detalhes = new Map((await a.detalhesDaLista()).map((x) => [x.id, x]));
+      return (await a.listarDefinicoes()).map((d) => {
+        const x = detalhes.get(d.id);
+        const doc = x?.rascunho ?? {};
+        return {
+          ...d, alterado_em: x?.alterado_em ?? null,
+          modulos: (Array.isArray(doc.itens) ? doc.itens : []).map((/** @type {any} */ i) => i?.modulo).filter(Boolean),
+          sem_internet: d.tipo === 'aplicativo' ? doc.funcionamento !== 'online' : politicaOffline(doc).consultar,
+          registros: (x?.registros ?? []).filter((r) => acesso.podeNaEmpresa(r.empresa_id)).reduce((n, r) => n + r.quantos, 0),
+        };
+      });
+    }),
 
-    /** A definição com o que mudaria ao publicar e as versões que ela tem. @param {any} quem @param {string} id */
+    /** A definição com o que mudaria ao publicar, os campos já publicados (que só se aposentam) e as versões que ela tem. @param {any} quem @param {string} id */
     abrir: (quem, id) => porta.transacao(quem, async (a, acesso) => {
       exigir(acesso, 'visualizar');
-      const definicao = await ler(a, id);
-      return { definicao, publicacao: ciclo.paraPublicar(definicao.rascunho, (await a.ultimaVersao(id))?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id) };
+      const [definicao, ultima] = [await ler(a, id), await a.ultimaVersao(id)];
+      return { definicao, publicados: publicados(ultima), publicacao: ciclo.paraPublicar(definicao.rascunho, ultima?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id) };
     }),
 
     /** O que mudou entre duas versões: sem `de`, desde a última publicada; sem `ate`, até o rascunho. @param {any} quem @param {{ id: string, de?: number, ate?: number }} p */
@@ -219,9 +237,12 @@ export const criarServicoDeDefinicoes = (porta) => {
         .map((d) => ({ d, numero: /** @type {number} */ (ambiente === 'teste' ? d.versao_teste : d.versao_real), acoes: d.tipo === 'modulo' ? acesso.acoesDoModulo(d.id) : ['visualizar'] }))
         .filter((x) => x.acoes.includes('visualizar'));
       const versoes = new Map((await a.lerVersoes(minhas.map((x) => ({ definicao_id: x.d.id, numero: x.numero })))).map((v) => [v.definicao_id, v]));
-      const saida = minhas.filter((x) => versoes.has(x.d.id)).map(({ d, numero, acoes }) => ({
-        id: d.id, tipo: d.tipo, versao: numero, acoes, documento: definicaoVisivel(/** @type {any} */ (versoes.get(d.id)).documento, acesso.gruposDoModulo(d.id)),
-      }));
+      const saida = minhas.filter((x) => versoes.has(x.d.id)).map(({ d, numero, acoes }) => {
+        // Quem só vê um campo não pode preenchê-lo sem internet para ser recusado depois: os grupos vão junto.
+        const grupos = d.tipo === 'modulo' ? acesso.gruposDoModulo(d.id) : null;
+        const x = { id: d.id, tipo: d.tipo, versao: numero, acoes, documento: definicaoVisivel(/** @type {any} */ (versoes.get(d.id)).documento, grupos), grupos };
+        return d.tipo === 'modulo' ? { ...x, visao: visaoDoModulo(x, acesso.usuario.id) } : x;
+      });
       // O aplicativo só mostra o módulo que a própria pessoa recebeu.
       const meus = new Set(saida.filter((x) => x.tipo === 'modulo').map((x) => x.id));
       return saida.map((x) => (x.tipo === 'aplicativo' ? { ...x, documento: { ...x.documento, itens: x.documento.itens.filter((/** @type {any} */ i) => !i.modulo || meus.has(i.modulo)) } } : x));

@@ -33,7 +33,7 @@ const SEM_SESSAO = Object.freeze({
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
-/** @type {Array<{ metodo: string, url: string, corpo: any }>} */
+/** @type {Array<{ metodo: string, url: string, corpo: any, consulta: any }>} */
 const rotas = [];
 /** @type {ReturnType<typeof acoes>} */
 let A;
@@ -42,7 +42,7 @@ before(async () => {
   app = await construirApp({
     logger: false,
     aoRegistrarRota: (rota) => {
-      for (const metodo of [rota.method].flat()) if (!['HEAD', 'OPTIONS'].includes(metodo)) rotas.push({ metodo, url: rota.url, corpo: rota.schema?.body ?? null });
+      for (const metodo of [rota.method].flat()) if (!['HEAD', 'OPTIONS'].includes(metodo)) rotas.push({ metodo, url: rota.url, corpo: rota.schema?.body ?? null, consulta: rota.schema?.querystring ?? null });
     },
   });
   await app.ready();
@@ -59,8 +59,10 @@ after(async () => {
 const AO_MESMO_TEMPO = 12;
 
 const nomeDa = (r) => `${r.metodo} ${r.url}`;
+/** Parâmetro que não é id: valor fixo, para o pedido chegar a quem confere o dono. */
+const NAO_SAO_ID = Object.freeze({ ambiente: 'real', visao: 'v1' });
 /** O tipo do registro no endereço (`/vinculos/:entidade/:id`) é o da tabela de onde veio o id. */
-const comId = (url, id, modelo = id) => url.replace(/:entidade\b/, () => encodeURIComponent(modelo)).replace(/:[A-Za-z_]+(\([^)]*\))?/g, () => encodeURIComponent(id));
+const comId = (url, id, modelo = id) => url.replace(/:entidade\b/, () => encodeURIComponent(modelo)).replace(/:([A-Za-z_]+)(\([^)]*\))?/g, (_t, nome) => NAO_SAO_ID[nome] ?? encodeURIComponent(id));
 const DA_SESSAO = (r) => !r.url.startsWith('/admin-maike') && !r.url.startsWith('/catalogo-global/admin');
 
 /**
@@ -132,7 +134,8 @@ const montarClienteCheio = async () => {
   await criar('/estoque/saidas', { operation_id: opId(), motivo_id: motivos[0].id, data_saida: '2027-06-10', itens: [{ produto_id: e.sal.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade: '3' }] });
   await criar('/estoque/ajustes', { operation_id: opId(), itens: [{ produto_id: e.sal.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade_contada: '90' }] });
   const { definicao } = await criar('/studio/definicoes', { operation_id: opId(), tipo: 'modulo', nome: 'MODULO ALHEIO', alteracoes: [{ op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'CAMPO ALHEIO' } }] });
-  await A.ok(A.req('POST', `/studio/definicoes/${definicao.id}/publicar`, s.token, { operation_id: opId(), versao: 1, para: 'teste' }));
+  for (const [versao, para] of [[1, 'teste'], [2, 'todos']]) await A.ok(A.req('POST', `/studio/definicoes/${definicao.id}/publicar`, s.token, { operation_id: opId(), versao, para }));
+  await criar('/studio/registros', { operation_id: opId(), acao: 'criar', modulo_id: definicao.id, versao_definicao: 1, ambiente: 'real', registro_id: randomUUID(), valores: { c_campo_alheio: 'VALOR ALHEIO' } });
   return s;
 };
 
@@ -184,7 +187,7 @@ describe('D-PROD-704 — o id de outro cliente não abre nada', () => {
       const chamadas = amostra.flatMap(({ tabela, modelo, id }) => {
         const url = comId(r.url, id, modelo);
         return (r.metodo === 'GET' || r.metodo === 'DELETE'
-          ? [{ url }, { url: `${url}?empresa_id=${eu.e1.id}` }]
+          ? [{ url }, { url: `${url}?empresa_id=${eu.e1.id}` }, ...(r.consulta?.required?.includes('modulo_id') ? [{ url: `${url}?${new URLSearchParams({ ...exemplo(r.consulta), empresa_id: eu.e1.id, modulo_id: id })}` }] : [])]
           : [{ url, payload: { empresa_id: eu.e1.id, versao: 1, operation_id: `op-${randomUUID()}`, motivo: 'varredura' } }, { url, payload: { ...exemplo(r.corpo), ...(r.corpo?.properties?.empresa_id ? { empresa_id: eu.e1.id } : {}) } }]
         ).map((t) => () => chamar(r, tabela, id, t));
       });
