@@ -52,7 +52,7 @@ const comoPublico = (item, nomes, agora) => {
     nome: item.nome,
     empresa_id: item.empresa_id,
     situacao: item.situacao,
-    como_volta: COMO[/** @type {keyof typeof COMO} */ (item.modo)] ?? 'sem_volta',
+    como_volta: tipo?.voltaIgual ? COMO.COPIA : (COMO[/** @type {keyof typeof COMO} */ (item.modo)] ?? 'sem_volta'),
     pode_restaurar: item.situacao === 'NA_LIXEIRA' && item.modo !== MODOS.SEM_VOLTA && item.expira_em > agora,
     porque_nao_volta: item.modo === MODOS.SEM_VOLTA ? (tipo?.porque ?? null) : null,
     excluido_em: item.excluido_em.toISOString(),

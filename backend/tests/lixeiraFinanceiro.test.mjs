@@ -42,7 +42,7 @@ const excluirReq = (token, d, empresaId, extra = {}) =>
   A.req('POST', `/operacoes-financeiras/${d.id}/excluir`, token, { empresa_id: empresaId, versao: d.versao, operation_id: opId(), motivo: 'lançado errado', ...extra });
 const excluir = (s, d, e) => A.ok(excluirReq(s.token, d, e.id));
 const descartar = (s, d, e, token = s.token) => A.ok(A.req('DELETE', `/operacoes-financeiras/${d.id}?empresa_id=${e.id}&versao=${d.versao}`, token), 204);
-const lixeira = async (s, token = s.token) => (await A.ok(A.req('GET', '/lixeira?tipo=OperacaoFinanceira', token))).itens;
+const lixeira = async (s, token = s.token) => (await A.ok(A.req('GET', '/lixeira', token))).itens.filter((i) => i.tipo.startsWith('OperacaoFinanceira'));
 const itemDe = async (s, id) => {
   const itens = (await lixeira(s)).filter((i) => i.registro_id === id);
   assert.equal(itens.length, 1, 'um item só na lixeira');

@@ -372,7 +372,7 @@ describe('lixeira — atividade de etapa do planejamento', () => {
     await x.ok(x.req('DELETE', `/processos-area/${p.id}`), 204);
     const itens = await x.lixeira();
     const doProcesso = itens.find((i) => i.tipo === 'ProcessoArea');
-    const daAtividade = itens.find((i) => i.tipo === 'ApontamentoAtividade');
+    const daAtividade = itens.find((i) => i.tipo === 'ApontamentoEtapa');
     const antesDele = await x.restaurar(daAtividade.id);
     assert.deepEqual([antesDele.statusCode, antesDele.json().code], [409, 'LIXEIRA_RESTAURE_ANTES']);
     await x.ok(x.restaurar(doProcesso.id));

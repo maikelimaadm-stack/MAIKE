@@ -66,7 +66,7 @@ const exigirLancar = (/** @type {any} */ aut, /** @type {unknown} */ tipo) => {
 /** @type {Record<string, import('../lixeiraRefazer.js').Refazer>} */
 export const REFAZER_REBANHO = {
   MovimentacaoMapa: (contexto, item, _chave, ajuda) => naTransacao(contexto, item, ajuda, async (tx, atual, dados) => {
-    exigirLancar(await exigirExclusaoMovimentacaoLote(contexto, tx), JSON.parse(dados.linhas).MovimentacaoMapa[0].dados?.tipo);
+    exigirLancar(await exigirExclusaoMovimentacaoLote(contexto, tx), dados.linhas.MovimentacaoMapa[0].dados?.tipo);
     const r = await devolverMovimento(tx, contexto, { itemId: atual.id, retrato: dados });
     if (r.evento_tipo === 'NASCIMENTO') await devolverOrigemDoNascimento(tx, contexto, { empresaId: r.empresa_id, eventoId: r.evento_id, movimentacaoId: atual.registro_id });
     return r.avisos;

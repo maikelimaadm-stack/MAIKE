@@ -1602,7 +1602,7 @@ export const descartarRascunho = async (contexto, id, query) => {
     if (atual.versao !== query.versao) throw versaoConflito(atual.versao, query.versao);
     // D-PROD-730: a linha some do banco, então o documento inteiro vai na lixeira.
     const { documento } = await lerDocumentoComoCorpo(tx, cli, atual);
-    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id, nome: nomeNaLixeira(atual), empresaId, dados: { rascunho: true, moeda: atual.moeda, documento } });
+    await guardarNaLixeira(contexto, tx, { entidade: 'OperacaoFinanceiraRascunho', id, nome: nomeNaLixeira(atual), empresaId, dados: { rascunho: true, moeda: atual.moeda, documento } });
     await apagarFilhosDoRascunho(tx, cli, empresaId, id);
     await tx.operacaoFinanceira.delete({ where: { cliente_id_id: { cliente_id: cli, id } } });
     // D-PROD-110: o recibo do POST que criou este rascunho vira marcador EXCLUIDO

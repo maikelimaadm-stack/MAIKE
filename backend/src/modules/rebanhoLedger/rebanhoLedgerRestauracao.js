@@ -5,7 +5,8 @@
  * partidas, os pesos e os grupos tocados; `devolverMovimento` os regrava com os mesmos ids. ENTRADA de animais (a exclusão
  * só desativa): `devolverEntrada` reativa exatamente o que ela desativou.
  *
- * O retrato é um TEXTO feito pelo banco (`to_jsonb`) e relido por ele: nenhum peso passa pelo JavaScript. As linhas voltam
+ * O retrato é feito pelo banco (`to_jsonb`), vai para o item como texto e é relido pelo banco: nenhum peso passa pelo
+ * JavaScript. No item ele é JSON de verdade, para a troca do nome de quem saiu (`copiasDoNome.js`) alcançar. As linhas voltam
  * sob as travas dos manejos (empresa → áreas → cochos → posições) e pelas guardas de todo fato novo: saldo de cada grupo e
  * de cada origem ≥ 0 em todas as datas, peso causal e pré-condições (`exceto` vazio: o próprio fato é reconferido).
  * Se um lançamento posterior depende do que mudou, 409 `LIXEIRA_SEM_VOLTA` e a transação do chamador desfaz tudo.
@@ -161,15 +162,15 @@ const refazerMisturaDeFator = async (tx, clienteId, evento, grupos) => {
 /**
  * Regrava o fato excluído como era. Dentro da transação do chamador, que já travou o item da lixeira.
  * @param {any} tx @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{ itemId: string, retrato: { linhas: string, medicao_no_cocho?: boolean } }} p
+ * @param {{ itemId: string, retrato: { linhas: Record<string, any[]>, medicao_no_cocho?: boolean } }} p
  * @returns {Promise<{ evento_id: string, evento_tipo: string, empresa_id: string, avisos: string[] }>}
  */
 export const devolverMovimento = async (tx, contexto, { itemId, retrato }) => {
   const auth = exigirAuthContext(contexto?.auth);
   const clienteId = auth.clienteId;
   // Lido aqui só para decidir (ids, dias, cabeças); o que se grava sai de `copia`, dentro do banco.
-  const lido = JSON.parse(retrato.linhas);
-  const copia = Prisma.sql`(SELECT (i."dados"->>'linhas')::jsonb FROM "ItemLixeira" i WHERE i."cliente_id" = ${clienteId} AND i."id" = ${itemId})`;
+  const lido = retrato.linhas;
+  const copia = Prisma.sql`(SELECT i."dados"->'linhas' FROM "ItemLixeira" i WHERE i."cliente_id" = ${clienteId} AND i."id" = ${itemId})`;
   const [mov] = lido.MovimentacaoMapa;
   const [evento] = lido.EventoRebanho;
   const dia = diaDoBanco(evento.data_operacional);

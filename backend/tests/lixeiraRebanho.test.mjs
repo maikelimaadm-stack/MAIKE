@@ -180,7 +180,7 @@ describe('cada movimento excluído volta como era', () => {
       assert.equal(excluido.MovimentacaoMapa.length, 0);
       const item = await itemDe(c, mov.id);
       assert.match(item.nome, caso.nome);
-      assert.deepEqual([item.tipo, item.empresa_id, item.como_volta, item.pode_restaurar], ['MovimentacaoMapa', c.empresa.id, 'lancado_de_novo', true]);
+      assert.deepEqual([item.tipo, item.empresa_id, item.como_volta, item.pode_restaurar], ['MovimentacaoMapa', c.empresa.id, 'volta_igual', true]);
       await verificar(c);
 
       const r = await ok(restaurar(item.id, c.tok), 200);

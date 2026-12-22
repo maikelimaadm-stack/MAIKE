@@ -940,6 +940,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   CONTA_ULTIMO_ADMINISTRADOR: { http: 409, meaning: 'único administrador ativo da organização não exclui a própria conta: transferir a administração ou excluir a organização' },
   CONTA_APENAS_DONO: { http: 403, meaning: 'só o dono da organização pode excluí-la ou transferir a propriedade; nada foi alterado' },
   CONTA_DONO_NAO_EXCLUI: { http: 409, meaning: 'o dono da organização não exclui a própria conta: transferir a propriedade ou excluir a organização' },
+  // D-PROD-730 — a organização excluída com 30 dias para voltar.
+  ORGANIZACAO_NA_LIXEIRA: { http: 403, meaning: 'login e senha do dono conferem, mas a organização foi excluída e ainda pode voltar (details.pode_voltar_ate): só restaurar' },
+  ORGANIZACAO_SEM_VOLTA: { http: 404, meaning: 'não há organização excluída que este login possa restaurar, ou o prazo acabou' },
   CONTA_DESTINO_INVALIDO: { http: 400, meaning: 'destino da transferência de propriedade inválido (a própria conta, inativa ou excluída); nada foi alterado' },
   ADMIN_CLIENTE_EXCLUIDO: { http: 409, meaning: 'organização excluída pelo dono da organização não pode ser reativada pelo MAIKE Admin' },
   USUARIO_SENHA_ATUAL_INVALIDA: { http: 403, meaning: 'senha atual ausente ou incorreta para trocar a própria senha' },

@@ -53,14 +53,14 @@ const lancarDeNovo = async (contexto, item, ajuda, p) => {
   return feito;
 };
 
-/** Se o registro que este usa também está na lixeira, ele volta antes. @param {string} cli @param {string} entidade @param {string|null|undefined} id @param {string} rotulo */
-const exigirForaDaLixeira = async (cli, entidade, id, rotulo) => {
+/** Se o registro que este usa também está na lixeira, ele volta antes. @param {string} cli @param {string[]} entidades @param {string|null|undefined} id @param {string} rotulo */
+const exigirForaDaLixeira = async (cli, entidades, id, rotulo) => {
   if (!id) return;
   const outro = await getPrismaClient().itemLixeira.findFirst({
-    where: { cliente_id: cli, entidade, registro_id: id, situacao: 'NA_LIXEIRA', expira_em: { gt: new Date() } },
-    select: { id: true, nome: true },
+    where: { cliente_id: cli, entidade: { in: entidades }, registro_id: id, situacao: 'NA_LIXEIRA', expira_em: { gt: new Date() } },
+    select: { id: true, nome: true, entidade: true },
   });
-  if (outro) throw new AppError('LIXEIRA_RESTAURE_ANTES', `Restaure antes: ${rotulo} "${outro.nome}".`, { details: { item_id: outro.id, entidade } });
+  if (outro) throw new AppError('LIXEIRA_RESTAURE_ANTES', `Restaure antes: ${rotulo} "${outro.nome}".`, { details: { item_id: outro.id, entidade: outro.entidade } });
 };
 
 /**
@@ -146,25 +146,28 @@ const conservarAtividade = (contexto, cli, excluidoId) => async (/** @type {any}
   return [...avisosDeCusto(original.saidas, novo.produtos), ...avisos];
 };
 
+/** O avulso e a etapa do planejamento: `etapa_id` decide. @type {import('../lixeiraRefazer.js').Refazer} */
+const refazerAtividade = (contexto, item, chave, ajuda) => {
+  const cli = exigirAuthContext(contexto?.auth).clienteId;
+  return lancarDeNovo(contexto, item, ajuda, {
+    lancar: async ({ corpo, processo_id, etapa_id }, restauracao) => {
+      const aut = await carregarAutorizacao(contexto);
+      const tela = etapa_id ? TELAS.PROCESSOS_AREA : TELAS.LANCAR_ATIVIDADE;
+      const podeLancar = telaPermite(aut, tela, 'novo') || (Boolean(etapa_id) && telaPermite(aut, tela, 'salvar'));
+      if (!telaPermite(aut, tela, 'excluir') || !podeLancar) throw acaoNaoPermitida({ tela: tela.tela, acao: 'restaurar', tipo: item.entidade });
+      const entrada = { ...corpo, operation_id: chave };
+      if (!etapa_id) return lancarAvulso(contexto, entrada, restauracao);
+      await exigirForaDaLixeira(cli, ['ProcessoArea'], processo_id, 'o planejamento');
+      return lancar(contexto, processo_id, etapa_id, entrada, restauracao);
+    },
+    conservar: conservarAtividade(contexto, cli, item.registro_id),
+  });
+};
+
 /** @type {Record<string, import('../lixeiraRefazer.js').Refazer>} */
 export const REFAZER_MAQUINAS = {
-  ApontamentoAtividade: (contexto, item, chave, ajuda) => {
-    const cli = exigirAuthContext(contexto?.auth).clienteId;
-    return lancarDeNovo(contexto, item, ajuda, {
-      lancar: async ({ corpo, processo_id, etapa_id }, restauracao) => {
-        // O tipo é um só na lixeira, mas o avulso é da tela Lançar atividade e a etapa é da tela Planejamento.
-        const aut = await carregarAutorizacao(contexto);
-        const tela = etapa_id ? TELAS.PROCESSOS_AREA : TELAS.LANCAR_ATIVIDADE;
-        const podeLancar = telaPermite(aut, tela, 'novo') || (Boolean(etapa_id) && telaPermite(aut, tela, 'salvar'));
-        if (!telaPermite(aut, tela, 'excluir') || !podeLancar) throw acaoNaoPermitida({ tela: tela.tela, acao: 'restaurar', tipo: item.entidade });
-        const entrada = { ...corpo, operation_id: chave };
-        if (!etapa_id) return lancarAvulso(contexto, entrada, restauracao);
-        await exigirForaDaLixeira(cli, 'ProcessoArea', processo_id, 'o planejamento');
-        return lancar(contexto, processo_id, etapa_id, entrada, restauracao);
-      },
-      conservar: conservarAtividade(contexto, cli, item.registro_id),
-    });
-  },
+  ApontamentoAtividade: refazerAtividade,
+  ApontamentoEtapa: refazerAtividade,
 
   DiarioMaquina: (contexto, item, chave, ajuda) => {
     const cli = exigirAuthContext(contexto?.auth).clienteId;
@@ -173,8 +176,8 @@ export const REFAZER_MAQUINAS = {
         // Os serviços são lidos do registro excluído: se a atividade saiu e voltou, a ligação dele já passou para a nova.
         const d = await getPrismaClient().diarioMaquina.findFirst({ where: { cliente_id: cli, id: item.registro_id }, select: { servico_id: true, origem_servico_id: true } });
         if (!d) throw naoEncontrado();
-        await exigirForaDaLixeira(cli, 'ApontamentoAtividade', d.servico_id, 'a atividade');
-        await exigirForaDaLixeira(cli, 'ApontamentoAtividade', d.origem_servico_id, 'a atividade');
+        await exigirForaDaLixeira(cli, ['ApontamentoAtividade', 'ApontamentoEtapa'], d.servico_id, 'a atividade');
+        await exigirForaDaLixeira(cli, ['ApontamentoAtividade', 'ApontamentoEtapa'], d.origem_servico_id, 'a atividade');
         return lancarDiario(contexto, { ...corpo, origem_servico_id: d.origem_servico_id, confirmar_salto: true, operation_id: chave }, { ...restauracao, linhas });
       },
       conservar: async (tx, id, { original }) => {
@@ -193,7 +196,7 @@ export const REFAZER_MAQUINAS = {
     const cli = exigirAuthContext(contexto?.auth).clienteId;
     return lancarDeNovo(contexto, item, ajuda, {
       lancar: async ({ corpo }, restauracao) => {
-        await exigirForaDaLixeira(cli, 'PlanoManutencaoBem', corpo.plano_id, 'o plano de manutenção');
+        await exigirForaDaLixeira(cli, ['PlanoManutencaoBem'], corpo.plano_id, 'o plano de manutenção');
         return criarManutencao(contexto, { ...corpo, operation_id: chave }, restauracao);
       },
       conservar: async (tx, id, { corpo, original }) => {

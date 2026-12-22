@@ -24,6 +24,7 @@ import { rodarTarefas } from '../assistente/assistenteTarefas.js';
 import { encerrarSessoesVencidas } from '../assistente/assistenteRealtime.js';
 import { entregarTodasPendentes } from '../assistente/assistenteCotacoes.js';
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, listarAvisos, rodarAutomacoes } from './automacaoService.js';
+import { concluirOrganizacoesVencidas } from '../conta/contaService.js';
 import { removerVencidos } from '../lixeira/lixeiraService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -114,6 +115,12 @@ export const registrarAutomacaoRoutes = async (app) => {
       if (Date.now() - inicio < 50_000) cotacoes = await entregarTodasPendentes({ requestId: request.contexto.requestId });
     } catch (erro) {
       request.log.warn({ err: erro }, 'envios de cotação não rodaram');
+    }
+    // D-PROD-730: a conta do dono da organização excluída há 30 dias.
+    try {
+      if (Date.now() - inicio < 50_000) await concluirOrganizacoesVencidas({ requestId: request.contexto.requestId });
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'fim do prazo das organizações excluídas não rodou');
     }
     // D-PROD-730: a remoção definitiva do que venceu na lixeira (só com LIXEIRA_REMOCAO_LIGADA).
     let lixeira = { ligada: false, removidos: 0 };

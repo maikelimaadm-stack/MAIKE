@@ -673,7 +673,7 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
     // D-PROD-700: com registro em vigor no diário da máquina, recusa; sem ele, as máquinas saem do serviço.
     const { ehServico, maquinasEncerradas } = await encerrarServicoAoExcluir(tx, auth.clienteId, apontamento.id);
     await guardarNaLixeira(contexto, tx, {
-      entidade: 'ApontamentoAtividade',
+      entidade: 'ApontamentoEtapa',
       id: apontamento.id,
       nome: nomeNaLixeira([etapa.tipo_atividade_nome, processo.area_nome], apontamento.data),
       empresaId: processo.empresa_id,

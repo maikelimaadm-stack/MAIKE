@@ -219,9 +219,11 @@ export const removerCopiasDoNome = async (tx, clienteId, pessoas) => {
     await tx.historicoLancamentoTarefa.updateMany({ where: { ...daConta, evento: { in: [...EVENTOS_COM_NOME] }, descricao: igual }, data: { descricao: NOME_ANONIMO } });
   }
 
-  // 3. Retratos em JSON: a auditoria, os recibos das operações e o cancelamento do movimento do mapa.
+  // 3. Retratos em JSON: a auditoria, os recibos das operações, o cancelamento do movimento do mapa e a lixeira.
   const procurados = { ids: new Set(ids), textos: new Set(textos) };
   await trocarNosJsons(tx, clienteId, { tabela: 'AuditLog', colunas: ['dados_anteriores', 'dados_novos'] }, procurados);
   await trocarNosJsons(tx, clienteId, { tabela: 'OperacaoIdempotente', colunas: ['response_json'] }, procurados);
   await trocarNosJsons(tx, clienteId, { tabela: 'MovimentacaoMapa', colunas: ['dados'] }, procurados);
+  // D-PROD-730: a cópia do que está na lixeira volta sem o nome de quem saiu.
+  await trocarNosJsons(tx, clienteId, { tabela: 'ItemLixeira', colunas: ['dados'] }, procurados);
 };

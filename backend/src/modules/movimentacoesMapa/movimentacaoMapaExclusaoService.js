@@ -103,13 +103,13 @@ export const excluir = async (contexto, id, entrada) => {
         const mov = await buscarMovimento(tx, auth.clienteId, id, true);
         if (!mov) await recusarAusente(tx, auth.clienteId, id);
         exigirExcluivel(mov);
-        const retrato = await retratarMovimento(tx, auth.clienteId, mov);
+        const { linhas, ...retrato } = await retratarMovimento(tx, auth.clienteId, mov);
         const r = await excluirMovimentoDoLedger(tx, contexto, mov, motivo, operationKey);
         if (r.evento_tipo === 'NASCIMENTO') {
           await excluirOrigemDoNascimento(tx, contexto, { empresaId: mov.empresa_id, eventoId: String(mov.dados.efeito_servidor.evento_id), movimentacaoId: id, motivo });
         }
         await guardarNaLixeira(contexto, tx, {
-          entidade: 'MovimentacaoMapa', id, nome: nomeNaLixeira(mov.dados), empresaId: mov.empresa_id, dados: { ...retrato, posicoes_removidas: r.posicoes_removidas },
+          entidade: 'MovimentacaoMapa', id, nome: nomeNaLixeira(mov.dados), empresaId: mov.empresa_id, dados: { ...retrato, posicoes_removidas: r.posicoes_removidas }, copias: { linhas },
         });
         return {
           httpStatus: 200,

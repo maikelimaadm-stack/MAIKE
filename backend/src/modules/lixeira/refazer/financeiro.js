@@ -105,33 +105,34 @@ const refazerConfirmado = async (tx, contexto, op, dados) => {
   return { id: novo.id, avisos };
 };
 
-/** @type {Record<string, import('../lixeiraRefazer.js').Refazer>} */
-export const REFAZER_FINANCEIRO = {
-  OperacaoFinanceira: async (contexto, item, chave) => {
-    const cli = exigirAuthContext(contexto?.auth).clienteId;
-    const guardado = await getPrismaClient().itemLixeira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: item.id } }, select: { dados: true } });
-    const dados = /** @type {any} */ (guardado?.dados) ?? null;
-    // O mesmo recibo do POST: se o que voltou for descartado depois, o recibo é marcado com ele (D-PROD-110).
-    const r = await emTransacao(TX_EFEITO, (tx) => executarComIdempotencia(tx, {
-      clienteId: cli,
-      operationKey: chave,
-      tipoOperacao: TIPO_CRIAR,
-      fingerprint: fingerprintDePayload({ lixeira_id: item.id }),
-      executar: async () => {
-        // Volta criando um lançamento: a mesma permissão do POST.
-        const aut = await carregarAutorizacao(contexto, tx);
-        if (!telaPermite(aut, TELA, 'novo') && !telaPermite(aut, TELA, 'salvar')) throw acaoNaoPermitida({ tela: TELA.tela, acao: 'novo' });
-        if (dados?.rascunho) {
-          await exigirMesmaMoeda(tx, cli, dados.documento.empresa_id, dados.moeda);
-          const { op } = await criarRascunhoNaTransacao(tx, contexto, dados.documento);
-          return { httpStatus: 201, body: { id: op.id, avisos: [] } };
-        }
-        const op = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: item.registro_id } } });
-        if (!op?.excluido_em) throw semDocumento();
-        await exigirMesmaMoeda(tx, cli, op.empresa_id, op.moeda);
-        return { httpStatus: 201, body: await refazerConfirmado(tx, contexto, op, dados) };
-      },
-    }), UNICAS_DO_LANCAMENTO);
-    return /** @type {{ id: string, avisos: string[] }} */ (r.body);
-  },
+/** O confirmado e o rascunho descartado: `dados.rascunho` decide. @type {import('../lixeiraRefazer.js').Refazer} */
+const refazerLancamento = async (contexto, item, chave) => {
+  const cli = exigirAuthContext(contexto?.auth).clienteId;
+  const guardado = await getPrismaClient().itemLixeira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: item.id } }, select: { dados: true } });
+  const dados = /** @type {any} */ (guardado?.dados) ?? null;
+  // O mesmo recibo do POST: se o que voltou for descartado depois, o recibo é marcado com ele (D-PROD-110).
+  const r = await emTransacao(TX_EFEITO, (tx) => executarComIdempotencia(tx, {
+    clienteId: cli,
+    operationKey: chave,
+    tipoOperacao: TIPO_CRIAR,
+    fingerprint: fingerprintDePayload({ lixeira_id: item.id }),
+    executar: async () => {
+      // Volta criando um lançamento: a mesma permissão do POST.
+      const aut = await carregarAutorizacao(contexto, tx);
+      if (!telaPermite(aut, TELA, 'novo') && !telaPermite(aut, TELA, 'salvar')) throw acaoNaoPermitida({ tela: TELA.tela, acao: 'novo' });
+      if (dados?.rascunho) {
+        await exigirMesmaMoeda(tx, cli, dados.documento.empresa_id, dados.moeda);
+        const { op } = await criarRascunhoNaTransacao(tx, contexto, dados.documento);
+        return { httpStatus: 201, body: { id: op.id, avisos: [] } };
+      }
+      const op = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: item.registro_id } } });
+      if (!op?.excluido_em) throw semDocumento();
+      await exigirMesmaMoeda(tx, cli, op.empresa_id, op.moeda);
+      return { httpStatus: 201, body: await refazerConfirmado(tx, contexto, op, dados) };
+    },
+  }), UNICAS_DO_LANCAMENTO);
+  return /** @type {{ id: string, avisos: string[] }} */ (r.body);
 };
+
+/** @type {Record<string, import('../lixeiraRefazer.js').Refazer>} */
+export const REFAZER_FINANCEIRO = { OperacaoFinanceira: refazerLancamento, OperacaoFinanceiraRascunho: refazerLancamento };

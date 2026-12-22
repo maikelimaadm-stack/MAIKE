@@ -27,15 +27,19 @@ export const MODOS = Object.freeze({ COPIA: 'COPIA', REFAZER: 'REFAZER', SEM_VOL
 /** @typedef {{ tabela: string, por?: string, de?: string }} TabelaDoTipo */
 /**
  * @typedef {{ modo: string, rotulo: string, pode: (aut: Autorizacao) => boolean, tabelas?: readonly TabelaDoTipo[], nome?: readonly string[],
- *   campos?: Record<string, unknown>, recibo?: string, trilha?: string, porque?: string }} TipoDaLixeira
+ *   campos?: Record<string, unknown>, recibo?: string, trilha?: string, voltaIgual?: boolean, porque?: string }} TipoDaLixeira
  * `campos`: valores trocados na volta (ex.: a automação volta desligada). `recibo`: o tipo do recibo de criação que a
  * exclusão marcou como excluído e que a volta reativa. `trilha`: a entidade na auditoria, quando é outra.
+ * `voltaIgual`: no REFAZER, o que volta é o próprio registro (mesmo id), não um lançamento novo.
  */
 
 /** @param {{ modulo: string, tela: string }} alvo @param {string} [acao] */
 const tela = (alvo, acao = 'excluir') => (/** @type {Autorizacao} */ aut) => telaPermite(aut, alvo, acao);
 /** @param {Array<(aut: Autorizacao) => boolean>} regras */
 const todas = (...regras) => (/** @type {Autorizacao} */ aut) => regras.every((r) => r(aut));
+/** @param {{ modulo: string, tela: string }} alvo */
+const novoOuSalvar = (alvo) => (/** @type {Autorizacao} */ aut) => telaPermite(aut, alvo, 'novo') || telaPermite(aut, alvo, 'salvar');
+const LANCAR_REBANHO = Object.freeze(['mover_lotes', 'registrar_morte', 'registrar_abate', 'registrar_nascimento', 'pesar_lotes', 'mudar_categoria_lotes', 'renomear_lotes', 'juntar_lotes']);
 const MANUTENCAO = Object.freeze([T.PATRIMONIO_BENS, T.LANCAR_ATIVIDADE]);
 /** @param {Autorizacao} aut */
 const soAdministrador = (aut) => aut.adminReal === true;
@@ -59,6 +63,7 @@ export const TIPOS_DA_LIXEIRA = /** @type {Readonly<Record<string, TipoDaLixeira
   // ── cadastros ────────────────────────────────────────────────────────────
   Empresa: copia('Fazenda', tela(T.EMPRESA), [{ tabela: 'Empresa' }, { tabela: 'RebanhoLedgerAtivacao', por: 'empresa_id' }], ['nome']),
   Produto: copia('Produto', tela(T.PRODUTOS), [{ tabela: 'Produto' }, { tabela: 'ProdutoUnidadeConversao', por: 'produto_id' }, { tabela: REPOSICAO, por: 'produto_id' }], ['nome_produto']),
+  ProdutoReposicaoLocal: copia('Ponto de reposição', tela(T.ESTOQUE, 'ajuste'), [{ tabela: REPOSICAO }], []),
   Categoria: copia('Categoria de produto', tela(T.CATEGORIAS), [{ tabela: 'Categoria' }], ['nome']),
   Marca: copia('Marca', tela(T.MARCAS), [{ tabela: 'Marca' }], ['nome']),
   UnidadeMedida: copia('Unidade de medida', tela(T.UNIDADES), [{ tabela: 'UnidadeMedida' }], ['sigla', 'descricao']),
@@ -116,16 +121,21 @@ export const TIPOS_DA_LIXEIRA = /** @type {Readonly<Record<string, TipoDaLixeira
     modo: MODOS.SEM_VOLTA, rotulo: 'Ajuste de estoque', pode: tela(T.ESTOQUE, 'ajuste'),
     porque: 'A contagem de estoque vale para o dia em que foi feita. Faça uma nova contagem.',
   },
-  OperacaoFinanceira: refazer('Lançamento financeiro', todas(tela(T.LANCAMENTOS_FINANCEIROS, 'cancelar'), tela(T.LANCAMENTOS_FINANCEIROS), tela(T.LANCAMENTOS_FINANCEIROS, 'confirmar'))),
+  OperacaoFinanceira: refazer('Lançamento financeiro', todas(tela(T.LANCAMENTOS_FINANCEIROS, 'cancelar'), tela(T.LANCAMENTOS_FINANCEIROS), tela(T.LANCAMENTOS_FINANCEIROS, 'confirmar'), novoOuSalvar(T.LANCAMENTOS_FINANCEIROS))),
+  // Descartar pede editar ou salvar; criar de novo pede novo ou salvar.
+  OperacaoFinanceiraRascunho: refazer('Rascunho de lançamento financeiro', (aut) =>
+    telaPermite(aut, T.LANCAMENTOS_FINANCEIROS, 'salvar') || (telaPermite(aut, T.LANCAMENTOS_FINANCEIROS, 'editar') && telaPermite(aut, T.LANCAMENTOS_FINANCEIROS, 'novo')),
+  { trilha: 'OperacaoFinanceira' }),
   // Voltam pelo comando de lançar, então pedem também a permissão de lançar.
-  ApontamentoAtividade: refazer('Atividade', (aut) =>
-    (telaPermite(aut, T.LANCAR_ATIVIDADE, 'excluir') && telaPermite(aut, T.LANCAR_ATIVIDADE, 'novo')) ||
-    (telaPermite(aut, T.PROCESSOS_AREA, 'excluir') && telaPermite(aut, T.PROCESSOS_AREA, 'novo'))),
+  ApontamentoAtividade: refazer('Atividade', todas(tela(T.LANCAR_ATIVIDADE), tela(T.LANCAR_ATIVIDADE, 'novo'))),
+  ApontamentoEtapa: refazer('Atividade do planejamento', todas(tela(T.PROCESSOS_AREA), novoOuSalvar(T.PROCESSOS_AREA)), { trilha: 'ApontamentoAtividade' }),
   DiarioMaquina: refazer('Diário de máquina', todas(tela(T.LANCAR_ATIVIDADE), tela(T.LANCAR_ATIVIDADE, 'novo'))),
-  ManutencaoBem: refazer('Manutenção', (aut) => MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir') && telaPermite(aut, t, 'novo'))),
-  PlanoManutencaoBem: refazer('Plano de manutenção', (aut) => MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir'))),
-  MovimentacaoMapa: refazer('Movimentação do rebanho', podeExcluirMovimentacaoLote),
-  Lote: refazer('Entrada de animais', todas(tela(T.LOTES), tela(T.LOTES, 'novo'))),
+  ManutencaoBem: refazer('Manutenção', (aut) =>
+    MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir')) && (MANUTENCAO.some((t) => telaPermite(aut, t, 'novo')) || telaPermite(aut, T.PATRIMONIO_BENS, 'salvar'))),
+  PlanoManutencaoBem: refazer('Plano de manutenção', (aut) => MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir')), { voltaIgual: true }),
+  // O tipo exato do movimento é conferido na volta (a chave de lançar aquele tipo).
+  MovimentacaoMapa: refazer('Movimentação do rebanho', (aut) => podeExcluirMovimentacaoLote(aut) && LANCAR_REBANHO.some((k) => mapaPermite(aut, k)), { voltaIgual: true }),
+  Lote: refazer('Entrada de animais', todas(tela(T.LOTES), tela(T.LOTES, 'novo')), { voltaIgual: true }),
 
   // ── registros sem tela própria (só o administrador) ──────────────────────
   AplicacaoMedicamento: copia('Aplicação de medicamento', soAdministrador, [{ tabela: 'AplicacaoMedicamento' }], []),

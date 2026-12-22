@@ -30,7 +30,7 @@ import { AppError, usuarioNotFound } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { revogarSessoesCliente } from '../../shared/auth/sessaoEpoca.js';
 import { PAPEL_ADMIN_TENANT, exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
-import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditService.js';
+import { registrarEvento, registrarEventoDeSistema, registrarEventosEmLote } from '../auditoria/auditService.js';
 import {
   anonimizarUsuario,
   buscarUsuarioDaConta,
@@ -39,10 +39,12 @@ import {
   listarUsuariosNaoExcluidos,
   marcarClienteExcluido,
   obterDonoEfetivo,
+  reabrirCliente,
   travarAdministradoresAtivos,
   travarCliente,
 } from './contaRepository.js';
 import { lerNomesDaPessoa, removerCopiasDoNome } from './copiasDoNome.js';
+import { DIA_MS, DIAS_NA_LIXEIRA } from '../lixeira/lixeiraTipos.js';
 import { TRANSACAO_LONGA } from '../../shared/prisma/transacaoConcorrente.js';
 
 /** Palavra que a pessoa digita para confirmar a exclusão da PRÓPRIA conta. */
@@ -65,6 +67,9 @@ const donoNaoExcluiConta = () => new AppError('CONTA_DONO_NAO_EXCLUI', MENSAGEM_
 const apenasDono = (mensagem) => new AppError('CONTA_APENAS_DONO', mensagem);
 const destinoInvalido = () => new AppError('CONTA_DESTINO_INVALIDO', MENSAGEM_DESTINO_INVALIDO);
 const ultimoAdministrador = () => new AppError('CONTA_ULTIMO_ADMINISTRADOR', MENSAGEM_ULTIMO_ADMINISTRADOR);
+
+/** Até quando a organização excluída pode voltar. @param {Date} excluidaEm */
+const prazoDaVolta = (excluidaEm) => new Date(excluidaEm.getTime() + DIAS_NA_LIXEIRA * DIA_MS);
 
 /** Espaços aparados e repetidos viram um; caixa ignorada (pt-BR). Acento confere. */
 export const normalizarNome = (valor) =>
@@ -152,8 +157,12 @@ export const excluirPropriaConta = async (contexto, entrada) => {
 /**
  * `POST /conta/organizacao/excluir` — o administrador da organização exclui a organização inteira.
  * Nenhum dado da organização é apagado: a organização fica inativa e marcada, e todas as contas são anonimizadas.
+ *
+ * D-PROD-730 — com `guardar_30_dias`, o dono pode voltar atrás em 30 dias (`restaurarOrganizacao`): só a conta DELE fica
+ * guardada, bloqueada, para provar quem é; as outras saem na hora, como sempre. No fim do prazo a dele também sai
+ * (`concluirOrganizacoesVencidas`). Sem o campo (app antigo, que promete a saída imediata), nada muda.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{ nome_organizacao?: unknown }} entrada
+ * @param {{ nome_organizacao?: unknown, guardar_30_dias?: unknown }} entrada
  */
 export const excluirOrganizacao = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -176,7 +185,8 @@ export const excluirOrganizacao = async (contexto, entrada) => {
     await marcarClienteExcluido(tx, auth.clienteId, agora);
     await revogarSessoesCliente(tx, auth.clienteId);
 
-    const contas = await listarUsuariosNaoExcluidos(tx, auth.clienteId);
+    const guardar = entrada?.guardar_30_dias === true;
+    const contas = (await listarUsuariosNaoExcluidos(tx, auth.clienteId)).filter((c) => !(guardar && c.id === dono.id));
     const anonimizados = [];
     const pessoas = [];
     for (const conta of contas) {
@@ -200,13 +210,63 @@ export const excluirOrganizacao = async (contexto, entrada) => {
           acao: 'excluir_organizacao',
           entidade: 'Cliente',
           entidadeId: auth.clienteId,
-          dadosNovos: { excluido_em: agora.toISOString(), usuarios_anonimizados: anonimizados.length },
+          dadosNovos: { excluido_em: agora.toISOString(), usuarios_anonimizados: anonimizados.length, ...(guardar ? { pode_voltar_ate: prazoDaVolta(agora).toISOString() } : {}) },
         },
       ],
       tx
     );
-    return { organizacao_excluida: true, ja_excluida: false, usuarios_anonimizados: anonimizados.length };
+    return { organizacao_excluida: true, ja_excluida: false, usuarios_anonimizados: anonimizados.length, ...(guardar ? { pode_voltar_ate: prazoDaVolta(agora).toISOString() } : {}) };
   }, TRANSACAO_LONGA);
+};
+
+/**
+ * D-PROD-730 — `POST /conta/organizacao/restaurar`: o dono volta atrás dentro dos 30 dias. Sem sessão (a organização está
+ * fechada): `dono` vem de `autenticarDonoNaLixeira`, que conferiu login e senha. Volta com todos os dados e com a conta do
+ * dono; os outros usuários são cadastrados de novo.
+ * @param {any} contexto @param {{ clienteId: string, usuarioId: string }} dono
+ */
+export const restaurarOrganizacao = async (contexto, dono) =>
+  getPrismaClient().$transaction(async (tx) => {
+    const cliente = await travarCliente(tx, dono.clienteId);
+    const usuario = await buscarUsuarioDaConta(tx, dono.clienteId, dono.usuarioId);
+    // De novo, com a linha travada: o prazo pode ter acabado ou a conta do dono ter saído nesse meio-tempo.
+    if (!cliente?.excluido_em || prazoDaVolta(cliente.excluido_em) <= new Date() || !usuario?.ativo || usuario.excluido_em) {
+      throw new AppError('ORGANIZACAO_SEM_VOLTA', 'esta organização não pode mais ser restaurada');
+    }
+    await reabrirCliente(tx, dono.clienteId);
+    await registrarEvento(
+      { ...contexto, auth: { clienteId: dono.clienteId, usuarioId: dono.usuarioId } },
+      { acao: 'restaurar_organizacao', entidade: 'Cliente', entidadeId: dono.clienteId, dadosAnteriores: { excluido_em: cliente.excluido_em.toISOString() }, dadosNovos: { excluido_em: null } },
+      tx
+    );
+    return { organizacao_restaurada: true, organizacao_nome: cliente.nome };
+  }, TRANSACAO_LONGA);
+
+/**
+ * D-PROD-730 — acabou o prazo: a conta do dono, a única que tinha ficado, sai como as outras. Roda sempre (não depende da
+ * chave da remoção definitiva da lixeira): é o dado pessoal que a Privacidade promete tirar.
+ * @param {any} contexto @param {{ agora?: Date, limite?: number }} [p]
+ */
+export const concluirOrganizacoesVencidas = async (contexto, { agora = new Date(), limite = 50 } = {}) => {
+  const prisma = getPrismaClient();
+  const vencidas = await prisma.usuario.findMany({
+    where: { excluido_em: null, cliente: { excluido_em: { lte: new Date(agora.getTime() - DIAS_NA_LIXEIRA * DIA_MS) } } },
+    select: { id: true, cliente_id: true }, orderBy: { id: 'asc' }, take: limite,
+  });
+  let concluidas = 0;
+  for (const { id, cliente_id: clienteId } of vencidas) {
+    concluidas += await prisma.$transaction(async (tx) => {
+      const cliente = await travarCliente(tx, clienteId);
+      const conta = await buscarUsuarioDaConta(tx, clienteId, id);
+      if (!cliente?.excluido_em || prazoDaVolta(cliente.excluido_em) > agora || !conta) return 0;
+      const pessoa = await lerNomesDaPessoa(tx, clienteId, id);
+      if (!(await anonimizarUsuario(tx, conta, agora))) return 0;
+      await removerCopiasDoNome(tx, clienteId, [pessoa]);
+      await registrarEventoDeSistema(contexto, clienteId, { acao: 'excluir_conta', entidade: 'Usuario', entidadeId: id, dadosNovos: { excluido_em: agora.toISOString(), origem: 'fim_do_prazo_da_organizacao' } }, tx);
+      return 1;
+    }, TRANSACAO_LONGA);
+  }
+  return { concluidas };
 };
 
 /**

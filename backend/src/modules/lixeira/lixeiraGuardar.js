@@ -17,16 +17,18 @@ import { DIAS_NA_LIXEIRA, DIA_MS, tipoDaLixeira } from './lixeiraTipos.js';
  * @param {any} contexto
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {{ entidade: string, id: string, nome?: string|null, empresaId?: string|null, dados?: Record<string, unknown>|null,
- *   ligacoes?: import('./lixeiraCopia.js').Ligacao[] }} p
+ *   copias?: Record<string, string>, ligacoes?: import('./lixeiraCopia.js').Ligacao[] }} p
  *   `nome` e `empresaId`: só quando não saem das colunas da própria linha. `dados`: o que o REFAZER precisa além do
- *   documento que fica no banco.
+ *   documento que fica no banco. `copias`: chaves de `dados` cujo valor é JSON já escrito pelo banco (texto), para os
+ *   números não passarem pelo JavaScript.
  */
-export const guardarNaLixeira = async (contexto, tx, { entidade, id, nome = null, empresaId = null, dados = null, ligacoes = [] }) => {
+export const guardarNaLixeira = async (contexto, tx, { entidade, id, nome = null, empresaId = null, dados = null, copias = {}, ligacoes = [] }) => {
   const auth = exigirAuthContext(contexto?.auth);
   const tipo = tipoDaLixeira(entidade);
   if (!tipo) throw new Error(`entidade fora da lixeira: ${entidade}`);
   const raiz = tipo.tabelas?.[0]?.tabela ?? null;
-  const copia = raiz ? sqlDaCopia(tipo.tabelas ?? [], auth.clienteId, id) : Prisma.sql`${dados ? JSON.stringify(dados) : null}::jsonb`;
+  let copia = raiz ? sqlDaCopia(tipo.tabelas ?? [], auth.clienteId, id) : Prisma.sql`${dados ? JSON.stringify(dados) : null}::jsonb`;
+  for (const [chave, texto] of Object.entries(copias)) copia = Prisma.sql`COALESCE(${copia}, '{}'::jsonb) || jsonb_build_object(${chave}::text, ${texto}::jsonb)`;
   const doRegistro = (/** @type {string} */ coluna) => (raiz ? Prisma.sql`NULLIF(btrim(c.d->${raiz}::text->0->>${coluna}::text), '')` : Prisma.sql`NULL::text`);
   const nomes = [Prisma.sql`NULLIF(btrim(${nome}::text), '')`, ...(tipo.nome ?? []).map(doRegistro), Prisma.sql`${tipo.rotulo}::text`];
   const agora = new Date();
