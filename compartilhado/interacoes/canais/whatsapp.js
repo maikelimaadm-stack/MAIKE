@@ -79,6 +79,20 @@ const curto = (/** @type {string} */ t, /** @type {number} */ max) => (t.length 
 /** O texto do MAK IA no jeito do WhatsApp: negrito de um asterisco, sem títulos nem tabelas de marcação. @param {string} t */
 export const escritaDoWhatsApp = (t) => t.replace(/^#{1,6}\s+(.+)$/gm, '*$1*').replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '*$1*').replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1: $2').replace(/`([^`\n]+)`/g, '$1');
 
+const baseDoEnvio = (/** @type {{ telefone?: string|null, usuario?: string|null, responde_a?: string|null }} */ para) => {
+  if (!para.telefone && !para.usuario) throw new Error('envio sem destinatário');
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', ...(para.usuario ? { recipient: para.usuario } : { to: para.telefone }), ...(para.responde_a ? { context: { message_id: para.responde_a } } : {}) };
+};
+/**
+ * Mensagem de modelo aprovado: a única que a Meta aceita depois de 24 h sem conversa. O valor de um modelo não leva quebra
+ * de linha nem muitos espaços seguidos.
+ * @param {{ nome: string, idioma: string, valores: readonly string[] }} modelo @param {{ telefone?: string|null, usuario?: string|null }} para
+ */
+export const montarModelo = ({ nome, idioma, valores }, para) => ({
+  ...baseDoEnvio(para), type: 'template',
+  template: { name: nome, language: { code: idioma }, components: [{ type: 'body', parameters: valores.map((v) => ({ type: 'text', text: v.replace(/\s+/g, ' ').trim() || '-' })) }] },
+});
+
 /**
  * A resposta do motor no formato da Meta, em ordem. O texto comprido vai inteiro, em mais de uma mensagem, e os botões só
  * no fim: ninguém confirma antes de receber tudo.
@@ -86,8 +100,7 @@ export const escritaDoWhatsApp = (t) => t.replace(/^#{1,6}\s+(.+)$/gm, '*$1*').r
  * @param {{ telefone?: string|null, usuario?: string|null, responde_a?: string|null }} para
  */
 export const montarEnvios = (r, para) => {
-  if (!para.telefone && !para.usuario) throw new Error('envio sem destinatário');
-  const base = { messaging_product: 'whatsapp', recipient_type: 'individual', ...(para.usuario ? { recipient: para.usuario } : { to: para.telefone }), ...(para.responde_a ? { context: { message_id: para.responde_a } } : {}) };
+  const base = baseDoEnvio(para);
   const deTexto = (/** @type {string} */ body) => ({ ...base, type: 'text', text: { body, preview_url: false } });
   const escolhas = r.escolhas ?? [];
   if (!escolhas.length) return emPartes(r.texto, LIMITES.texto).map(deTexto);

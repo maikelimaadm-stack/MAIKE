@@ -33,7 +33,7 @@ const TENTATIVAS_DO_ENVIO = 5;
 /** Esperando na fila de uma pessoa; acima disto é enxurrada, e o resto não entra. */
 export const MAX_ESPERANDO = 30;
 /** A Meta só entrega texto livre até 24 h depois da última mensagem da pessoa. */
-const JANELA_MS = 23 * HORA;
+export const JANELA_MS = 23 * HORA;
 const DIAS_GUARDADO = 30;
 /** Da função de 60 s, o que sobra para começar outra mensagem. */
 const FOLEGO_MS = 25 * SEGUNDO;

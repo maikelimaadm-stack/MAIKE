@@ -76,7 +76,9 @@ export const MODULO_FINANCEIRO = Object.freeze({
     operacoes: {
       'financeiro.criar': { nomes: { 'pt-BR': 'Lançamento financeiro (rascunho)', en: 'Financial entry (draft)' }, sinonimos: { 'pt-BR': ['conta a pagar', 'conta a receber', 'boleto', 'despesa', 'receita'] },
         documentos: [
-          { tipo: 'nota_fiscal', formas: ['imagem', 'pdf'], campos: ['parceiro_id', 'data_emissao', 'documento_referencia', 'valor_bruto', 'valor_desconto', 'valor_acrescimo', 'itens', 'despesas', 'parcelas'] },
+          { tipo: 'nota_de_servico', nomes: { 'pt-BR': 'nota de serviço ou conta de consumo, sem mercadoria', en: 'service invoice or utility bill, no goods' }, formas: ['imagem', 'pdf'], conta: true, campos: ['parceiro_id', 'data_emissao', 'documento_referencia', 'descricao', 'valor_bruto', 'valor_desconto', 'valor_acrescimo', 'parcelas'] },
+          // Quem não lança estoque prepara o rascunho; a confirmação, que mexe no estoque, é de quem pode.
+          { tipo: 'nota_fiscal', nomes: { 'pt-BR': 'nota fiscal, cupom ou recibo de compra de mercadoria', en: 'goods invoice or receipt' }, reserva_de: 'estoque.entrada.confirmar', formas: ['imagem', 'pdf'], conta: true, campos: ['parceiro_id', 'data_emissao', 'documento_referencia', 'valor_desconto', 'valor_acrescimo', 'itens.produto_id', 'itens.unidade', 'itens.quantidade', 'itens.valor_unitario', 'itens.desconto', 'itens.acrescimo', 'despesas.tipo', 'despesas.descricao', 'despesas.valor', 'parcelas'] },
           { tipo: 'boleto', formas: ['imagem', 'pdf'], campos: ['parceiro_id', 'documento_referencia', 'valor_bruto', 'parcelas'] },
           { tipo: 'recibo', formas: ['imagem', 'pdf'], campos: ['parceiro_id', 'data_emissao', 'valor_bruto', 'descricao'] },
         ],

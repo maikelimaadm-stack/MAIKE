@@ -5263,6 +5263,8 @@ model DocumentoAssistente {
   situacao   String    @default("recebido") @db.VarChar(16)
   leitura    Json?
   lido_em    DateTime?
+  /// D-PROD-757: os lançamentos que saíram deste papel (operação, número, quando).
+  usos       Json      @default("[]")
   expira_em  DateTime
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -5365,6 +5367,10 @@ model VinculoCanal {
   revogado_em   DateTime?
   revogado_por  String?   @db.VarChar(64)
   ultimo_uso_em DateTime?
+  /// D-PROD-758: quais avisos do sistema chegam neste número; quem liga é a pessoa.
+  avisos        String    @default("nenhum") @db.VarChar(16)
+  avisos_desde  DateTime?
+  avisos_olhado_em DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -5436,6 +5442,8 @@ model EnvioCanal {
   modo          String   @db.VarChar(16)
   responde_a    String?  @db.VarChar(64)
   ordem         Int      @default(0)
+  /// Os avisos da central que este envio leva; vazio = é resposta de conversa.
+  avisos        String[] @default([])
   corpo         Json
   situacao      String   @default("pendente") @db.VarChar(16)
   id_externo    String?  @db.VarChar(256)

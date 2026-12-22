@@ -27,6 +27,7 @@ import { listarAvisos, rodarRegrasDaPlataforma } from '../../plataforma/porta/in
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, rodarAutomacoes } from './automacaoService.js';
 import { concluirOrganizacoesVencidas } from '../conta/contaService.js';
 import { removerDocumentosVencidos } from '../assistente/documentos/documentosService.js';
+import { prepararAvisos } from '../canais/avisosDoCanal.js';
 import { limparCanais, tratarFila } from '../canais/canalFila.js';
 import { removerVencidos } from '../lixeira/lixeiraService.js';
 
@@ -145,6 +146,8 @@ export const registrarAutomacaoRoutes = async (app) => {
     }
     // D-PROD-756: o que ficou na fila do WhatsApp quando a função dele não terminou a tempo (só com o canal ligado).
     try {
+      // D-PROD-758: os avisos que as automações acabaram de criar, para quem pediu por este canal. Saem com a fila.
+      if (Date.now() - inicio < 30_000) await prepararAvisos({ log: request.log });
       const sobra = 55_000 - (Date.now() - inicio);
       if (sobra > 25_000) await tratarFila(app, { prazoMs: sobra });
       await limparCanais();

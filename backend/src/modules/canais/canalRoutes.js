@@ -12,11 +12,12 @@ import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { criarSimulador } from '../../../../compartilhado/interacoes/canais/simulador.js';
 import { assinar, assinaturaConfere, responderDesafio } from '../../plataforma/porta/assinaturaMeta.js';
+import { ESCOLHAS_DE_AVISO } from './avisosDoCanal.js';
 import { configDoCanal, noPiloto } from './canaisConfig.js';
 import { custosPorCanal } from './canalCustos.js';
 import { receberAviso, tratarFila } from './canalFila.js';
 import { continuarDepois } from './segundoPlano.js';
-import { acharVinculo, desligarVinculo, meusVinculos, pedirCodigo } from './vinculoService.js';
+import { acharVinculo, desligarVinculo, escolherAvisos, meusVinculos, pedirCodigo } from './vinculoService.js';
 import { redeSimulada } from './whatsappRede.js';
 
 const ROTA_DO_AVISO = '/canais/whatsapp/aviso';
@@ -74,6 +75,7 @@ export const registrarCanalRoutes = async (app) => {
   app.get('/conta/whatsapp', { onRequest: [app.autenticar] }, async (request) => meusVinculos(request.contexto));
   app.post('/conta/whatsapp/codigo', { ...daPessoa, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request) => pedirCodigo(request.contexto));
   app.delete('/conta/whatsapp/:id', { onRequest: [app.autenticar], schema: { params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } } } }, async (request) => desligarVinculo(request.contexto, /** @type {any} */ (request.params).id));
+  app.put('/conta/whatsapp/:id/avisos', { ...daPessoa, schema: { params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } }, body: { type: 'object', required: ['avisos'], additionalProperties: false, properties: { avisos: { type: 'string', enum: [...ESCOLHAS_DE_AVISO] } } } } }, async (request) => escolherAvisos(request.contexto, /** @type {any} */ (request.params).id, /** @type {any} */ (request.body).avisos));
   app.get('/canais/custos', { onRequest: [app.autenticar], schema: { querystring: { type: 'object', additionalProperties: false, properties: { dias: { type: 'integer', minimum: 1, maximum: 90, default: 30 } } } } }, async (request) => custosPorCanal(request.contexto, /** @type {any} */ (request.query).dias));
 
   /** Conversar como se fosse pelo WhatsApp: só no modo simulado, para quem administra e está no piloto. */
@@ -108,6 +110,7 @@ export const registrarCanalRoutes = async (app) => {
 /** A resposta como a pessoa a veria: o texto e os botões, com o código que o toque devolve. @param {any} c */
 const paraMostrar = (c) => {
   if (c.type === 'text') return { texto: c.text.body, botoes: [] };
+  if (c.type === 'template') return { texto: `(modelo ${c.template.name}) ${c.template.components[0].parameters.map((/** @type {any} */ p) => p.text).join(' · ')}`, botoes: [] };
   const a = c.interactive.action;
   return { texto: c.interactive.body.text, botoes: a.buttons ? a.buttons.map((/** @type {any} */ b) => ({ codigo: b.reply.id, titulo: b.reply.title })) : a.sections[0].rows.map((/** @type {any} */ l) => ({ codigo: l.id, titulo: l.title })) };
 };

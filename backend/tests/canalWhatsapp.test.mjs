@@ -12,6 +12,7 @@ import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFabricaClienteAssistente } from '../src/modules/assistente/assistenteService.js';
 import { definirDeposito, depositoEmMemoria } from '../src/modules/assistente/documentos/armazenamentoDocumentos.js';
 import { configDoCanal } from '../src/modules/canais/canaisConfig.js';
+import { prepararAvisos } from '../src/modules/canais/avisosDoCanal.js';
 import { enviarPendentes, esquecerEstranhos, limparCanais, tratarFila } from '../src/modules/canais/canalFila.js';
 import { esquecerPessoaNosCanais } from '../src/modules/canais/esquecerPessoa.js';
 import { ErroDaRede, MidiaRecusada, criarRedeSimulada, definirRede, redeDaMeta } from '../src/modules/canais/whatsappRede.js';
@@ -459,5 +460,105 @@ describe('o simulador dentro do sistema', () => {
     assert.equal(await entradas(), n + 1);
     Object.assign(process.env, { MAK_IA_WHATSAPP_MODO: 'teste', WHATSAPP_PHONE_NUMBER_ID: '123456', WHATSAPP_APP_SECRET: 's', WHATSAPP_VERIFY_TOKEN: 'senha', WHATSAPP_ACCESS_TOKEN: 't', WHATSAPP_GRAPH_VERSION: 'v24.0' });
     assert.equal((await simular({ texto: 'oi' })).statusCode, 503);
+  });
+});
+
+describe('avisos do sistema pelo WhatsApp', () => {
+  const escolher = (x, avisos, token = x.token) => chamar('PUT', `/conta/whatsapp/${x.vinculo}/avisos`, token, { avisos });
+  const comAvisos = async (avisos = 'todos', o) => {
+    const x = await cenario(o); await ligar(x);
+    x.vinculo = (await chamar('GET', '/conta/whatsapp', x.token)).json().vinculos[0].id;
+    if (avisos !== 'nenhum') assert.equal((await escolher(x, avisos)).statusCode, 200);
+    return x;
+  };
+  let a = 0;
+  const avisar = (x, extra = {}) => prisma().avisoInterno.create({ data: { cliente_id: x.c, empresa_id: x.e.id, modulo: 'estoque', titulo: `Ureia no mínimo ${a += 1}`, texto: 'Restam 40 kg no Galpão.', chave: `teste-${randomUUID()}`, createdAt: new Date(), ...extra } });
+  /** Uma passada, no relógio dado, e o que saiu nela. */
+  const passar = async (agora = new Date(Date.now() + 1000)) => { const n = rede.saidas.length; const feito = await prepararAvisos({ agora }); await enviarPendentes(configDoCanal()); return { feito, saidas: rede.saidas.slice(n) }; };
+  const daqui = (minutos) => new Date(Date.now() + minutos * 60_000);
+
+  test('só para quem pediu; juntos, uma vez, com jeito de parar; e continuam sem ler no sistema', async () => {
+    const x = await comAvisos('nenhum');
+    await avisar(x);
+    assert.deepEqual((await passar()).saidas, [], 'nasce desligado');
+    assert.equal((await chamar('GET', '/conta/whatsapp', x.token)).json().vinculos[0].avisos, 'nenhum');
+    await escolher(x, 'todos');
+    assert.deepEqual((await passar()).saidas, [], 'o que já estava na central antes de ligar não é mandado');
+    for (let i = 0; i < 6; i += 1) await avisar(x);
+    await avisar(x, { titulo: 'Água parada no pasto 3', prioridade: 'critica' });
+    const [r1, r2] = await Promise.all([prepararAvisos({ agora: daqui(1) }), prepararAvisos({ agora: daqui(1) })]);
+    assert.equal(r1.preparados + r2.preparados, 1, 'duas passadas juntas não dobram');
+    await enviarPendentes(configDoCanal());
+    const t = texto(rede.saidas.at(-1));
+    assert.match(t, /^\*Avisos do sistema\*\n\n• \*Água parada no pasto 3\*/, 'o crítico vem primeiro');
+    assert.match(t, /E mais 2 em Avisos/); assert.match(t, /Parar avisos/);
+    assert.deepEqual((await passar(daqui(40))).saidas, [], 'não repete');
+    const central = (await chamar('GET', `/plataforma/avisos?empresa_id=${x.e.id}&mostrar=novos`, x.token));
+    if (central.statusCode === 200) assert.ok(central.json().itens.length >= 7);
+    assert.equal(await prisma().avisoDaPessoa.count({ where: { cliente_id: x.c, lido_em: { not: null } } }), 0, 'mandar não é ler');
+  });
+  test('espaço entre mensagens, teto por dia, silêncio e categoria desligada', async () => {
+    const x = await comAvisos();
+    await avisar(x); assert.equal((await passar()).saidas.length, 1);
+    await avisar(x); assert.equal((await passar(daqui(5))).saidas.length, 0, 'espera juntar');
+    assert.equal((await passar(daqui(31))).saidas.length, 1);
+    await avisar(x, { prioridade: 'critica' }); assert.equal((await passar(daqui(32))).saidas.length, 1, 'o crítico não espera');
+    const chave = { cliente_id: x.c, usuario_id: x.adm.usuario.id };
+    const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Cuiaba', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+    await prisma().preferenciaDeAviso.create({ data: { ...chave, desligadas: ['informacao'], silencio_de: hora, silencio_ate: (hora + 2) % 24 } });
+    await avisar(x, { prioridade: 'critica' });
+    assert.equal((await passar(daqui(70))).saidas.length, 0, 'no silêncio nada sai');
+    await prisma().preferenciaDeAviso.updateMany({ data: { silencio_de: null, silencio_ate: null } });
+    await avisar(x);
+    const depois = await passar(daqui(70));
+    assert.equal(depois.saidas.length, 1); assert.equal(texto(depois.saidas[0]).split('•').length, 2, 'categoria desligada não vai; o crítico vai');
+    await prisma().preferenciaDeAviso.deleteMany();
+    for (let i = 0; i < 4; i += 1) { await avisar(x, { prioridade: 'critica' }); await passar(daqui(80 + i)); }
+    assert.equal(await prisma().envioCanal.count({ where: { NOT: { avisos: { isEmpty: true } } } }), 6, 'seis por dia');
+  });
+  test('a permissão é relida: aviso de outro módulo, de outra pessoa ou de quem perdeu o acesso não sai', async () => {
+    const x = await comAvisos(); const y = await cenario();
+    await avisar(x, { destinatarios: [y.adm.usuario.id] });
+    await prisma().avisoInterno.create({ data: { cliente_id: y.c, empresa_id: y.e.id, modulo: 'estoque', titulo: 'de outro cliente', texto: 'x', chave: 'outro' } });
+    assert.equal((await passar()).saidas.length, 0);
+    await avisar(x);
+    await prisma().usuario.update({ where: { id: x.adm.usuario.id }, data: { ativo: false } });
+    assert.equal((await passar()).saidas.length, 0);
+  });
+  test('sem conversa há 24 h: só com modelo aprovado; sem ele, fica no sistema', async () => {
+    const x = await comAvisos(); await avisar(x);
+    await prisma().vinculoCanal.updateMany({ data: { createdAt: new Date(Date.now() - 24 * 3_600_000) } });
+    const sem = await passar(); assert.deepEqual([sem.saidas.length, sem.feito.sem_modelo], [0, 1]);
+    process.env.MAK_IA_WHATSAPP_MODELO_AVISO = 'avisos_do_sistema:pt_BR';
+    try {
+      const [s] = (await passar()).saidas;
+      assert.equal(s.corpo.type, 'template');
+      assert.deepEqual([s.corpo.template.name, s.corpo.template.language.code, s.corpo.template.components[0].parameters.map((p) => p.text)], ['avisos_do_sistema', 'pt_BR', ['1', `Ureia no mínimo ${a}`]]);
+    } finally { delete process.env.MAK_IA_WHATSAPP_MODELO_AVISO; }
+  });
+  test('parar e ligar por mensagem valem na hora; a escolha segue quem religa o mesmo número; outro não mexe', async () => {
+    const x = await comAvisos(); const y = await cenario();
+    assert.equal((await escolher(x, 'nenhum', y.token)).statusCode, 404);
+    assert.equal((await escolher(x, 'qualquer')).statusCode, 400);
+    await avisar(x); await prepararAvisos({ agora: daqui(1) });
+    assert.equal(await prisma().envioCanal.count({ where: { situacao: 'pendente' } }), 1);
+    const saidas = await conversar(x.sim.texto('PARAR AVISOS'));
+    assert.ok(saidas.some((s) => /não mando mais avisos/.test(texto(s))));
+    assert.equal((await prisma().vinculoCanal.findUnique({ where: { id: x.vinculo } })).avisos, 'nenhum');
+    await avisar(x); assert.equal((await passar(daqui(60))).saidas.length, 0);
+    assert.match(texto((await conversar(x.sim.texto('ligar avisos'))).at(-1)), /também vão chegar por aqui/);
+    await ligar(x);
+    assert.equal((await chamar('GET', '/conta/whatsapp', x.token)).json().vinculos[0].avisos, 'todos');
+    assert.equal(await prisma().auditLog.count({ where: { cliente_id: x.c, acao: 'canal.avisos' } }), 3);
+  });
+  test('canal parado: a passada não quebra e o aviso segue no sistema', async () => {
+    const x = await comAvisos(); await avisar(x);
+    definirRede({ enviar: async () => { throw new ErroDaRede('nunca', '131047'); }, baixar: async () => Buffer.alloc(0) });
+    await prepararAvisos({ agora: daqui(1) }); await enviarPendentes(configDoCanal());
+    assert.deepEqual((await prisma().envioCanal.findMany({ where: { NOT: { avisos: { isEmpty: true } } } })).map((e) => [e.situacao, e.erro]), [['falhou', '131047']]);
+    const { items } = (await chamar('GET', `/avisos?empresa_id=${x.e.id}`, x.token)).json();
+    assert.equal(items.length, 1);
+    delete process.env.MAK_IA_WHATSAPP_MODO;
+    assert.deepEqual(await prepararAvisos(), { preparados: 0, sem_modelo: 0, falhas: 0 });
   });
 });

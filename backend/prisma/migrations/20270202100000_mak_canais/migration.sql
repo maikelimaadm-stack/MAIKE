@@ -25,6 +25,9 @@ CREATE TABLE "VinculoCanal" (
     "revogado_em" TIMESTAMP(3),
     "revogado_por" VARCHAR(64),
     "ultimo_uso_em" TIMESTAMP(3),
+    "avisos" VARCHAR(16) NOT NULL DEFAULT 'nenhum',
+    "avisos_desde" TIMESTAMP(3),
+    "avisos_olhado_em" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -80,6 +83,7 @@ CREATE TABLE "EnvioCanal" (
     "modo" VARCHAR(16) NOT NULL,
     "responde_a" VARCHAR(64),
     "ordem" INTEGER NOT NULL DEFAULT 0,
+    "avisos" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
     "corpo" JSONB NOT NULL,
     "situacao" VARCHAR(16) NOT NULL DEFAULT 'pendente',
     "id_externo" VARCHAR(256),
@@ -185,6 +189,8 @@ CREATE INDEX "EnvioCanal_a_enviar_idx" ON "EnvioCanal"("disponivel_em") WHERE "s
 
 -- Domínio: o serviço valida antes; o banco é a última barreira.
 ALTER TABLE "VinculoCanal" ADD CONSTRAINT "VinculoCanal_identidade_check" CHECK ("usuario_canal" IS NOT NULL OR "telefone" IS NOT NULL);
+
+ALTER TABLE "VinculoCanal" ADD CONSTRAINT "VinculoCanal_avisos_check" CHECK ("avisos" IN ('nenhum', 'criticos', 'todos'));
 
 ALTER TABLE "MensagemCanal" ADD CONSTRAINT "MensagemCanal_situacao_check" CHECK ("situacao" IN ('pendente', 'tratando', 'tratada', 'falhou'));
 

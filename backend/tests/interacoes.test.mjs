@@ -267,11 +267,11 @@ describe('documento', () => {
   });
   test('a conta da nota: fecha, não fecha e não conferida', () => {
     const nota = { itens: [{ quantidade: '10', valor_unitario: '100', total: '1000' }, { quantidade: '3', valor_unitario: '0.333', total: '1' }], desconto: '51', frete: '50', total: '1000', parcelas: [{ valor: '333.33' }, { valor: '333.33' }, { valor: '333.34' }] };
-    assert.deepEqual(conferirContas(nota), { fecha: true, diferencas: [], naoConferidos: [] });
+    assert.deepEqual(conferirContas(nota), { fecha: true, diferencas: [], naoConferidos: [], calculado: '1000.00' });
     assert.deepEqual(conferirContas({ ...nota, desconto: undefined }).diferencas, [{ conta: 'total', linha: null, esperado: '1051.00', lido: '1000.00' }]);
     assert.deepEqual(conferirContas({ ...nota, parcelas: [{ valor: '500' }] }).diferencas.map((d) => d.conta), ['parcelas']);
     assert.deepEqual(conferirContas({ ...nota, itens: [{ quantidade: '10', valor_unitario: '100', total: '100' }] }).diferencas.map((d) => d.conta), ['item', 'total']);
-    assert.deepEqual(conferirContas({ itens: [{ quantidade: '10' }], total: '5' }), { fecha: false, diferencas: [], naoConferidos: ['item 1', 'total'] });
+    assert.deepEqual(conferirContas({ itens: [{ quantidade: '10' }], total: '5' }), { fecha: false, diferencas: [], naoConferidos: ['item 1', 'total'], calculado: null });
   });
 });
 

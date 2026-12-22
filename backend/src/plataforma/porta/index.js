@@ -17,6 +17,15 @@ export const registrarPlataformaRoutes = async (app) => {
   await registrarRotasDoImportador(app, portaMaike);
   await registrarRotasDosRelatorios(app, portaMaike);
 };
+/**
+ * Os avisos sem ler de uma pessoa, com a prioridade, e se ela está no horário de silêncio (D-PROD-758: um canal de fora
+ * entrega o que a central mostraria, sem regra própria de quem vê o quê).
+ * @param {any} contexto @param {string} empresaId
+ */
+export const avisosNovosDaPessoa = async (contexto, empresaId) => {
+  const { itens, em_silencio } = await central.listar(contexto, empresaId, { mostrar: 'novos', limite: 100 });
+  return { em_silencio, itens: itens.map((a) => ({ id: a.id, titulo: a.titulo, texto: a.texto, prioridade: a.prioridade, criado_em: a.criado_em })) };
+};
 /** A passada das automações por regra, chamada pelo agendador que já existe. Com o módulo desligado no servidor, nada roda. @param {Parameters<typeof rodarRegras>[1]} [o] */
 export const rodarRegrasDaPlataforma = async (o) => (studioLigado() ? rodarRegras(portaMaike, o) : null);
 

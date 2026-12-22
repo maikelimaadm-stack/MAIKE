@@ -24,6 +24,11 @@ export const FORMAS_DE_ARQUIVO = Object.freeze(['imagem', 'pdf', 'planilha', 'au
 const TIPOS_QUE_GRAVAM = new Set(['confirmacao', 'edicao', 'exclusao', 'cancelamento']);
 const DECLARA_CAMPO = new Set(['nomes', 'sinonimos', 'tipo', 'grandeza', 'unidade', 'cadastro']);
 const DECLARA_OPERACAO = new Set(['nomes', 'sinonimos', 'campos', 'documentos', 'offline']);
+/**
+ * De um documento: `conta` = traz totais impressos, que se conferem com a soma; `reserva_de` = outra operação que é o lugar
+ * certo deste documento: aqui ele só é oferecido a quem não pode fazer a outra, para a mesma nota não ter dois caminhos.
+ */
+const DECLARA_DOCUMENTO = new Set(['tipo', 'nomes', 'formas', 'campos', 'conta', 'reserva_de']);
 /** O schema da rota escreve decimal e data como texto; só nesses casos a declaração diz o tipo. */
 const TIPOS_DITOS = new Set(['decimal', 'data', 'instante', 'registro']);
 /** Quem põe estes é o servidor, nunca a pessoa, a IA ou um documento. */
@@ -100,6 +105,20 @@ export const camposDaOperacao = (schema, ditos, idioma, fora = CAMPOS_DO_SERVIDO
   });
 };
 
+/**
+ * Só os campos que um documento traz, pelos caminhos declarados: `itens` (inteiro) ou `itens.quantidade`,
+ * `financeiro.documento.parcelas` (o pedaço). O que ficou de fora não é pedido à IA nem conta como faltando.
+ * @param {readonly CampoDaConversa[]} campos @param {readonly string[]} caminhos @returns {CampoDaConversa[]}
+ */
+export const camposDoDocumento = (campos, caminhos) => campos.flatMap((c) => {
+  if (caminhos.includes(c.id)) return [c];
+  const dentro = caminhos.filter((x) => x.startsWith(`${c.id}.`)).map((x) => x.slice(c.id.length + 1));
+  const filhos = dentro.length ? camposDoDocumento(c.campos ?? [], dentro) : [];
+  return filhos.length ? [{ ...c, campos: filhos }] : [];
+});
+/** O schema no fim de um caminho; `undefined` se a rota não o tem. @param {any} schema @param {string} caminho */
+const noCaminho = (schema, caminho) => caminho.split('.').reduce((s, k) => { const x = s === undefined ? undefined : semNulo(s); return proprio(objeto((x?.type === 'array' ? semNulo(x.items) : x)?.properties), k); }, schema);
+
 /** @param {any} ditos @param {any} schema @param {string} onde @param {(m: string) => void} erro */
 const conferirCampos = (ditos, schema, onde, erro) => {
   for (const [id, d] of Object.entries(objeto(ditos))) {
@@ -139,8 +158,10 @@ export const problemasDaConversa = (modulo, schemaDe) => {
     conferirCampos(d?.campos, schema, id, erro);
     for (const doc of lista(d?.documentos)) {
       if (typeof doc?.tipo !== 'string' || !/^[a-z][a-z0-9_]*$/.test(doc.tipo)) erro(`${id}: documento sem tipo`);
+      for (const k of Object.keys(objeto(doc))) if (!DECLARA_DOCUMENTO.has(k)) erro(`${id}: documento ${doc?.tipo}: "${k}" desconhecido`);
+      if (doc?.reserva_de !== undefined && doc.reserva_de === id) erro(`${id}: documento ${doc?.tipo} é reserva de si mesmo`);
       if (!lista(doc?.formas).length || !lista(doc?.formas).every((f) => FORMAS_DE_ARQUIVO.includes(f))) erro(`${id}: documento ${doc?.tipo} com forma desconhecida (${FORMAS_DE_ARQUIVO.join(', ')})`);
-      for (const campo of lista(doc?.campos)) if (!proprio(objeto(schema?.properties), campo) || CAMPOS_DO_SERVIDOR.includes(campo)) erro(`${id}: documento ${doc?.tipo} lê campo que a rota não tem: ${campo}`);
+      for (const campo of lista(doc?.campos)) if (typeof campo !== 'string' || !noCaminho(schema, campo) || CAMPOS_DO_SERVIDOR.includes(campo.split('.').at(-1) ?? '')) erro(`${id}: documento ${doc?.tipo} lê campo que a rota não tem: ${campo}`);
     }
   }
   return p;

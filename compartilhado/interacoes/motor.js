@@ -28,6 +28,7 @@ const EMPRESA = /^mak:empresa:([A-Za-z0-9_-]{1,64})$/;
  * @property {(m: Mensagem) => Promise<'feito'|'recusado'|'nao_e_codigo'>} tentarVincular
  * @property {(vinculoId: string) => Promise<Acesso|null>} lerAcesso conta ativa, sessão válida, empresas de agora; `null` = encerrado
  * @property {(vinculoId: string, empresaId: string) => Promise<void>} trocarEmpresa também derruba a proposta aberta
+ * @property {(vinculoId: string, ligar: boolean) => Promise<void>} [mudarAvisos] a pessoa liga ou para os avisos por este canal
  * @property {(a: Acesso) => Promise<Capacidade[]>} capacidades só as que a pessoa pode, agora
  * @property {(p: { mensagem: Mensagem, acesso: Acesso, capacidades: Capacidade[], pendente: Proposta|null }) => Promise<{ texto?: string, proposta?: { operacao: string, corpo: any, linhas: string[], titulo?: string } }>} conversar
  * @property {(p: Omit<Proposta, 'id'|'versao'|'estado'>, pendente: Proposta|null) => Promise<Proposta>} guardarProposta derruba a que está sendo corrigida e devolve a nova; pedidos diferentes podem esperar juntos
@@ -59,6 +60,12 @@ export const criarMotor = (porta) => {
       if (!empresa) return { texto: diz('sem_permissao') };
       await porta.trocarEmpresa(vinculo.id, empresa.id);
       return { texto: diz('empresa_escolhida', { empresa: empresa.nome }) };
+    }
+    // Parar tem de valer sempre: antes da empresa, da proposta e da conversa.
+    const avisos = m.tipo === 'texto' && porta.mudarAvisos ? ['parar_avisos', 'ligar_avisos'].find((c) => chaveDoTexto(m.texto) === chaveDoTexto(diz(c))) : null;
+    if (avisos && porta.mudarAvisos) {
+      await porta.mudarAvisos(vinculo.id, avisos === 'ligar_avisos');
+      return { texto: diz(avisos === 'ligar_avisos' ? 'avisos_ligados' : 'avisos_parados') };
     }
     const querTrocar = m.tipo === 'texto' && acesso.empresas.length > 1 && chaveDoTexto(m.texto) === chaveDoTexto(diz('trocar_empresa'));
     if (querTrocar || !acesso.empresa || !acesso.empresas.some((e) => e.id === acesso.empresa)) {

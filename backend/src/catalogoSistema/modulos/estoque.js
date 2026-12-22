@@ -35,7 +35,7 @@ export const MODULO_ESTOQUE = Object.freeze({
   // Códigos FIXOS: uma etiqueta gravada hoje tem de abrir o mesmo cadastro daqui a anos. Nunca renomear.
   cadastros: [
     { id: 'local_estoque', entidade: 'LocalEstoque', descricao: 'Um depósito: o saldo dele, os movimentos e o que lançar nele.' },
-    { id: 'produto', entidade: 'Produto', descricao: 'Um produto: o saldo dele em cada depósito e os movimentos.' },
+    { id: 'produto', entidade: 'Produto', descricao: 'Um produto: o saldo dele em cada depósito e os movimentos.', leitor: { campo: 'produto_id', modelo: 'produto', nome: 'nome_produto', por_empresa: true, codigos: ['codigo_barras'], ativo: 'ativo', unidades: true } },
   ],
   operacoes: [
     { id: 'estoque.saldo.consultar', tipo: 'leitura', descricao: 'Saldo atual por produto, lote e depósito.', rota: { metodo: 'GET', url: '/estoque/saldo' }, permissao: ver, alvos: [{ cadastro: 'local_estoque', campo: 'local_estoque_id' }, { cadastro: 'produto', campo: 'produto_id' }] },
@@ -102,8 +102,19 @@ export const MODULO_ESTOQUE = Object.freeze({
     sinonimos: { 'pt-BR': ['depósito', 'insumo', 'mercadoria'] },
     operacoes: {
       'estoque.entrada.confirmar': { nomes: { 'pt-BR': 'Entrada no estoque', en: 'Stock receipt' }, sinonimos: { 'pt-BR': ['chegou', 'compra', 'recebi', 'entrada de mercadoria'] },
+        campos: {
+          fornecedor_id: { nomes: { 'pt-BR': 'Fornecedor (quem emitiu)', en: 'Supplier (issuer)' } }, documento_numero: { nomes: { 'pt-BR': 'Número da nota', en: 'Invoice number' } },
+          itens: { nomes: { 'pt-BR': 'Produtos', en: 'Products' }, campos: {
+            produto_id: { nomes: { 'pt-BR': 'Produto, como está impresso', en: 'Product, as printed' } }, custo_unitario: { nomes: { 'pt-BR': 'Valor unitário', en: 'Unit price' } }, lote_fabricante: { nomes: { 'pt-BR': 'Lote do fabricante', en: 'Manufacturer batch' } },
+          } },
+          despesas: { nomes: { 'pt-BR': 'Frete, seguro, impostos somados e outras despesas', en: 'Freight, insurance, added taxes and other charges' } }, desconto_geral: { nomes: { 'pt-BR': 'Desconto da nota toda', en: 'Invoice discount' } }, acrescimo_geral: { nomes: { 'pt-BR': 'Acréscimo da nota toda', en: 'Invoice surcharge' } },
+        },
+        // D-PROD-757: nota com mercadoria tem um caminho só: a entrada, com a conta a pagar na mesma gravação.
         documentos: [
-          { tipo: 'nota_fiscal', formas: ['imagem', 'pdf', 'planilha'], campos: ['fornecedor_id', 'documento_numero', 'data_entrada', 'itens', 'despesas', 'desconto_geral'] },
+          { tipo: 'nota_fiscal', nomes: { 'pt-BR': 'nota fiscal, cupom ou recibo de compra de mercadoria', en: 'goods invoice or receipt' }, formas: ['imagem', 'pdf', 'planilha'], conta: true, campos: [
+            'fornecedor_id', 'documento_numero', 'itens.produto_id', 'itens.unidade', 'itens.quantidade', 'itens.custo_unitario', 'itens.desconto', 'itens.acrescimo', 'itens.lote_fabricante', 'itens.data_validade',
+            'despesas.tipo', 'despesas.descricao', 'despesas.valor', 'desconto_geral', 'acrescimo_geral', 'financeiro.documento.data_emissao', 'financeiro.documento.parcelas',
+          ] },
         ],
       },
       'estoque.saida.confirmar': { nomes: { 'pt-BR': 'Saída do estoque', en: 'Stock issue' }, sinonimos: { 'pt-BR': ['usei', 'gastei', 'tirei', 'consumo'] } },

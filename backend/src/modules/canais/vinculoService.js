@@ -45,7 +45,7 @@ export const pedirCodigo = async (contexto) => {
   return { codigo: `MAK-${codigo.slice(0, 4)}-${codigo.slice(4)}`, expira_em: expira_em.toISOString() };
 };
 
-const publico = (/** @type {any} */ v) => ({ id: v.id, canal: v.canal, numero: escondido(v.telefone), ligado_em: v.createdAt.toISOString(), ultimo_uso_em: v.ultimo_uso_em?.toISOString() ?? null, empresa_id: v.empresa_id });
+const publico = (/** @type {any} */ v) => ({ id: v.id, canal: v.canal, numero: escondido(v.telefone), ligado_em: v.createdAt.toISOString(), ultimo_uso_em: v.ultimo_uso_em?.toISOString() ?? null, empresa_id: v.empresa_id, avisos: v.avisos });
 
 /** Os números ligados à própria pessoa. @param {any} contexto */
 export const meusVinculos = async (contexto) => {
@@ -66,6 +66,24 @@ export const desligarVinculo = async (contexto, id) => {
     await tx.propostaCanal.updateMany({ where: { cliente_id: auth.clienteId, usuario_id: v.usuario_id, canal: v.canal, estado: { in: ['aberta', 'corrigindo'] } }, data: { estado: 'cancelada' } });
     await registrarEvento(contexto, { acao: 'canal.desligar', entidade: 'VinculoCanal', entidadeId: v.id, dadosNovos: { canal: v.canal, usuario_id: v.usuario_id, numero: escondido(v.telefone) } }, tx);
     return { desligado: true };
+  });
+};
+
+/**
+ * Receber ou não os avisos do sistema neste número (D-PROD-758). Só a própria pessoa escolhe, e o que já estava na central
+ * antes de ligar não é mandado. @param {any} contexto @param {string} id @param {string} escolha
+ */
+export const escolherAvisos = async (contexto, id, escolha) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  return getPrismaClient().$transaction(async (tx) => {
+    const v = await tx.vinculoCanal.findFirst({ where: { id, cliente_id: auth.clienteId, usuario_id: auth.usuarioId, revogado_em: null } });
+    if (!v) throw new AppError('CANAL_VINCULO_NOT_FOUND', 'este número não está ligado');
+    if (v.avisos === escolha) return { avisos: escolha };
+    await tx.vinculoCanal.update({ where: { id: v.id }, data: { avisos: escolha, ...(v.avisos === 'nenhum' ? { avisos_desde: new Date() } : {}) } });
+    // O que ia sair e ela acabou de parar não sai mais.
+    if (escolha === 'nenhum') await tx.envioCanal.deleteMany({ where: { cliente_id: auth.clienteId, vinculo_id: v.id, situacao: 'pendente', NOT: { avisos: { isEmpty: true } } } });
+    await registrarEvento(contexto, { acao: 'canal.avisos', entidade: 'VinculoCanal', entidadeId: v.id, dadosAnteriores: { avisos: v.avisos }, dadosNovos: { avisos: escolha } }, tx);
+    return { avisos: escolha };
   });
 };
 
@@ -112,12 +130,14 @@ export const tentarVincular = async (m, requestId) => {
     if (!conta) return 'recusado';
     // O telefone passou para outra pessoa: o vínculo antigo fica só com o código dela.
     if (telefone) await tx.vinculoCanal.updateMany({ where: { canal: m.canal, conta: m.conta, telefone, usuario_canal: { not: null }, revogado_em: null }, data: { telefone: null } });
+    // A mesma pessoa religando o mesmo número (trocou a senha) continua com a escolha de avisos que fez.
+    const anterior = await tx.vinculoCanal.findFirst({ where: { cliente_id: c.cliente_id, usuario_id: c.usuario_id, canal: m.canal, conta: m.conta, OR: [...(usuario_canal ? [{ usuario_canal }] : []), ...(telefone ? [{ telefone }] : [])] }, orderBy: { createdAt: 'desc' }, select: { avisos: true, avisos_desde: true } });
     // O mesmo número já ligado, mesmo que a outra conta: quem está com ele na mão agora escolheu esta.
     const mesma = [...(usuario_canal ? [{ usuario_canal }] : []), ...(telefone ? [{ telefone, usuario_canal: null }] : [])];
     await tx.vinculoCanal.updateMany({ where: { canal: m.canal, conta: m.conta, revogado_em: null, OR: mesma }, data: { revogado_em: agora, revogado_por: 'troca' } });
     // Um número por pessoa: o novo tira o antigo.
     await tx.vinculoCanal.updateMany({ where: { cliente_id: c.cliente_id, usuario_id: c.usuario_id, canal: m.canal, conta: m.conta, revogado_em: null }, data: { revogado_em: agora, revogado_por: c.usuario_id } });
-    const v = await tx.vinculoCanal.create({ data: { cliente_id: c.cliente_id, usuario_id: c.usuario_id, canal: m.canal, conta: m.conta, usuario_canal, telefone, epoca_cliente: c.epoca_cliente, epoca_usuario: c.epoca_usuario } });
+    const v = await tx.vinculoCanal.create({ data: { cliente_id: c.cliente_id, usuario_id: c.usuario_id, canal: m.canal, conta: m.conta, usuario_canal, telefone, epoca_cliente: c.epoca_cliente, epoca_usuario: c.epoca_usuario, createdAt: agora, ...(anterior ?? {}) } });
     await registrarEvento({ requestId, origem: ORIGENS.WHATSAPP, auth: { clienteId: c.cliente_id, usuarioId: c.usuario_id, login: conta.login } }, { acao: 'canal.ligar', entidade: 'VinculoCanal', entidadeId: v.id, dadosNovos: { canal: m.canal, numero: escondido(telefone) } }, tx);
     return 'feito';
   });

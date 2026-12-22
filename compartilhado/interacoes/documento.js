@@ -10,6 +10,29 @@ import { lerValor } from '../plataforma/campos.js';
 import { chaveDoTexto } from '../plataforma/importador/celulas.js';
 import { pistaDaData, pistaDoNumero } from '../plataforma/importador/valores.js';
 
+/**
+ * O que se lê do papel só para conferir, e nunca vai para a rota: os totais impressos, a moeda, quantas folhas ele tem e
+ * para quem foi emitido. Sai separado dos valores do lançamento.
+ */
+export const PAPEL = 'papel';
+/** @type {readonly Campo[]} */
+export const CAMPOS_DO_PAPEL = Object.freeze([
+  { id: 'total', nome: 'total a pagar deste documento, já com desconto, frete e impostos', sinonimos: ['valor total da nota'], tipo: 'decimal', obrigatorio: true },
+  { id: 'moeda', nome: 'a moeda dos valores', sinonimos: [], tipo: 'opcao', opcoes: ['BRL', 'USD', 'EUR', 'ARS', 'BOB', 'CLP', 'COP', 'GBP', 'MXN', 'PEN', 'PYG', 'UYU'], obrigatorio: false },
+  { id: 'folhas', nome: 'quantas folhas o documento diz ter (em "folha 1/3", 3)', sinonimos: [], tipo: 'inteiro', obrigatorio: false },
+  { id: 'destinatario', nome: 'só o número do CNPJ ou CPF de quem recebe (o comprador)', sinonimos: [], tipo: 'texto', obrigatorio: false },
+]);
+
+/**
+ * Como um país escreve número e data, pelo próprio formatador. @param {string} locale
+ * @returns {{ data: 'dma'|'mda'|null, numero: 'virgula'|'ponto' }}
+ */
+export const escritaDoLocale = (locale) => {
+  const casas = new Intl.NumberFormat(locale, { minimumFractionDigits: 1 }).formatToParts(1.5).find((p) => p.type === 'decimal')?.value;
+  const ordem = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(new Date(0)).filter((p) => ['day', 'month', 'year'].includes(p.type)).map((p) => p.type[0]).join('');
+  return { numero: casas === ',' ? 'virgula' : 'ponto', data: ordem === 'dmy' ? 'dma' : ordem === 'mdy' ? 'mda' : null };
+};
+
 const TRECHO_MAXIMO = 300;
 const LINHAS_MAXIMAS = 300;
 /** @typedef {import('./capacidades.js').CampoDaConversa} Campo */
@@ -66,6 +89,9 @@ const contraOTrecho = (campo, valor, trecho, escrita) => {
   return null;
 };
 
+/** Há algum valor escrito, em qualquer nível? @param {any} v @returns {boolean} */
+const temAlgo = (v) => (Array.isArray(v) ? v.length > 0 : Boolean(v) && typeof v === 'object' && ('valor' in v && typeof v.valor !== 'object' ? String(v.valor ?? '').trim() !== '' : Object.values(v).some(temAlgo)));
+
 /**
  * Confere uma leitura. `valores` sai no formato da rota (decimal em texto canônico, data em AAAA-MM-DD).
  * @param {any} leitura @param {{ campos: readonly Campo[], paginas: number, escrita?: { data?: 'dma'|'mda'|null, numero?: 'virgula'|'ponto'|null } }} p
@@ -95,7 +121,7 @@ export const conferirLeitura = (leitura, { campos, paginas, escrita = {} }) => {
       }
       if (c.tipo === 'grupo') {
         // Grupo vazio não está no papel: não vira valor, e os campos obrigatórios DELE só faltam se ele existir.
-        const tem = v && typeof v === 'object' && Object.values(v).some((x) => typeof x?.valor === 'string' && x.valor.trim());
+        const tem = v && typeof v === 'object' && temAlgo(v);
         if (tem) valores[c.id] = lerGrupo(v, c.campos ?? [], `${onde}.`, linha);
         else if (c.obrigatorio) faltando.push({ campo: onde, linha, motivo: 'nao_encontrado' });
         continue;

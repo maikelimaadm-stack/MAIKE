@@ -23,6 +23,7 @@ CREATE TABLE "DocumentoAssistente" (
     "situacao" VARCHAR(16) NOT NULL DEFAULT 'recebido',
     "leitura" JSONB,
     "lido_em" TIMESTAMP(3),
+    "usos" JSONB NOT NULL DEFAULT '[]',
     "expira_em" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,

@@ -81,6 +81,10 @@ export const MODULO_CADASTROS = Object.freeze({
   conversa: {
     nomes: { 'pt-BR': 'Cadastros', en: 'Records' },
     sinonimos: { 'pt-BR': ['cadastrar'] },
+    // D-PROD-757: como achar, pelo que está no papel, quem não é um cadastro de etiqueta.
+    procuras: [
+      { id: 'parceiro', entidade: 'Fornecedor', leitor: { campo: 'parceiro_id', tambem: ['fornecedor_id'], modelo: 'fornecedor', nome: 'nome', outros_nomes: ['razao_social'], por_empresa: true, codigos: ['cnpj', 'cpf'], ativo: 'ativo' } },
+    ],
     operacoes: {
       'cadastros.produto.criar': { nomes: { 'pt-BR': 'Novo produto', en: 'New product' },
         documentos: [

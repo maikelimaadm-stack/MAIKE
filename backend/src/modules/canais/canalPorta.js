@@ -19,7 +19,7 @@ import { lerVale } from '../assistente/assistenteLancamentos.js';
 import { montarPayloadDeSessao } from '../auth/authService.js';
 import { FORMATOS, formatoDoArquivo } from '../assistente/documentos/formatoDoArquivo.js';
 import { MidiaRecusada } from './whatsappRede.js';
-import { lerPessoa } from './vinculoService.js';
+import { escolherAvisos, lerPessoa } from './vinculoService.js';
 
 /** Uma proposta que ficou gravando além disto não teve resposta: pode ter gravado. */
 const GRAVANDO_PRESA_MS = 2 * 60 * 1000;
@@ -113,6 +113,7 @@ export const criarPorta = ({ app, rede, vinculo, requestId, juntas = [], respond
       const sessao = () => app.jwt.sign(carga, { expiresIn: '5m', jti: randomUUID() });
       return /** @type {AcessoDaqui} */ ({ pessoa: v.usuario_id, empresa, empresas: pessoa.empresas, idioma: 'pt-BR', sessao, auth: { ...quem, login: pessoa.login } });
     },
+    mudarAvisos: async (_id, ligar) => { await escolherAvisos({ requestId, origem: ORIGENS.WHATSAPP, auth: { clienteId: cliente_id, usuarioId: vinculo.usuario_id } }, vinculo.id, ligar ? 'todos' : 'nenhum'); },
     trocarEmpresa: async (_id, empresaId) => {
       await prisma.vinculoCanal.updateMany({ where: { id: vinculo.id, cliente_id, revogado_em: null }, data: { empresa_id: empresaId } });
       const abertas = await prisma.propostaCanal.findMany({ where: { cliente_id, usuario_id: vinculo.usuario_id, canal: vinculo.canal, estado: { in: [...EM_ABERTO] } } });

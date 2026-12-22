@@ -48,13 +48,14 @@ const vazio = { valor: null, pagina: null, trecho: null, certeza: 'certa' };
 /** Preenche o formulário que o servidor mandou, com o que a nota inventada traz; o resto fica vazio. */
 const preencher = (esquema, dados) => Object.fromEntries(Object.entries(esquema.properties).map(([k, s]) => [k, s.type === 'array' ? (dados[k] ?? []).map((l) => preencher(s.items, l)) : !s.properties.valor?.type || !s.properties.trecho ? preencher(s, dados[k] ?? {}) : dados[k] ?? ('codigo' in s.properties ? { ...vazio, codigo: null } : vazio)]));
 const NOTA = {
-  parceiro_id: v('Agro Exemplo Ltda', 'AGRO EXEMPLO LTDA CNPJ 11.222.333/0001-81', { codigo: '11222333000181' }),
-  data_emissao: v('2026-12-10', 'EMISSÃO 10/12/2026'), documento_referencia: v('4512', 'NF-e Nº 4512'), valor_bruto: v('1050', 'TOTAL R$ 1.050,00'),
-  itens: [{ descricao: v('Ureia agrícola'), unidade: v('SC'), quantidade: v('10', '10,000 SC'), valor_unitario: v('100', '100,00') }],
-  despesas: [{ tipo: v('FRETE', 'FRETE'), valor: v('50', 'FRETE 50,00') }], parcelas: [{ vencimento: v('2027-01-10', '10/01/2027'), valor: v('1050', '1.050,00') }],
+  fornecedor_id: v('Agro Exemplo Ltda', 'AGRO EXEMPLO LTDA CNPJ 11.222.333/0001-81', { codigo: '11222333000181' }), documento_numero: v('4512', 'NF-e Nº 4512'),
+  itens: [{ produto_id: v('Ureia agrícola'), unidade: v('SC'), quantidade: v('10', '10,000 SC'), custo_unitario: v('100', '100,00') }],
+  despesas: [{ tipo: v('FRETE', 'FRETE'), valor: v('50', 'FRETE 50,00') }],
+  financeiro: { documento: { data_emissao: v('2026-12-10', 'EMISSÃO 10/12/2026'), parcelas: [{ vencimento: v('2027-01-10', '10/01/2027'), valor: v('1050', '1.050,00') }] } },
+  papel: { total: v('1050', 'TOTAL R$ 1.050,00') },
 };
 /** IA de mentira que responde ao pedido de leitura. */
-const iaQueLe = (dados, { chave = 'financeiro__criar__nota_fiscal', status = 'completed', falha = null } = {}) => {
+const iaQueLe = (dados, { chave = 'estoque__entrada__confirmar__nota_fiscal', status = 'completed', falha = null } = {}) => {
   const pedidos = [];
   definirFabricaClienteOpenAI(() => ({ responses: { create: async (p) => {
     pedidos.push(p);
@@ -126,10 +127,10 @@ describe('ler', () => {
     const { id } = (await enviar(x, JPEG('nota'))).json();
     const pedidos = iaQueLe(NOTA);
     const r = (await ler(x, [id])).json();
-    assert.deepEqual([r.tipo, r.operacao], ['nota_fiscal', 'financeiro.criar'], JSON.stringify(r));
-    assert.equal(r.valores.valor_bruto, '1050');
-    assert.deepEqual(r.origem.valor_bruto, { pagina: 1, trecho: 'TOTAL R$ 1.050,00' });
-    assert.equal(r.codigos.parceiro_id, '11222333000181');
+    assert.deepEqual([r.tipo, r.operacao], ['nota_fiscal', 'estoque.entrada.confirmar'], JSON.stringify(r));
+    assert.equal(r.papel.total, '1050');
+    assert.deepEqual(r.origem['papel.total'], { pagina: 1, trecho: 'TOTAL R$ 1.050,00' });
+    assert.equal(r.codigos.fornecedor_id, '11222333000181');
     assert.deepEqual(r.contas.diferencas, []);
     const [p] = pedidos;
     assert.equal(p.store, false);
@@ -156,9 +157,9 @@ describe('ler', () => {
   test('conta que não fecha e valor sem prova aparecem; nada é corrigido', async () => {
     const x = await montar();
     const { id } = (await enviar(x, JPEG('ruim'))).json();
-    iaQueLe({ ...NOTA, valor_bruto: v('1500', 'TOTAL R$ 1.050,00') });
+    iaQueLe({ ...NOTA, papel: { total: v('1500', 'TOTAL R$ 1.050,00') } });
     const r = (await ler(x, [id])).json();
-    assert.ok(r.duvidosos.some((d) => d.campo === 'valor_bruto' && d.motivo === 'trecho_nao_mostra'));
+    assert.ok(r.duvidosos.some((d) => d.campo === 'papel.total' && d.motivo === 'trecho_nao_mostra'));
     assert.deepEqual(r.contas.diferencas.map((d) => d.conta), ['total', 'parcelas']);
     assert.equal(r.segura, false);
   });
@@ -187,9 +188,9 @@ describe('ler', () => {
     const x = await montar();
     const ids = [];
     for (const m of ['p1', 'p2']) ids.push((await enviar(x, JPEG(m))).json().id);
-    const pedidos = iaQueLe({ ...NOTA, valor_bruto: v('1050', 'TOTAL R$ 1.050,00', { pagina: 2 }) });
+    const pedidos = iaQueLe({ ...NOTA, papel: { total: v('1050', 'TOTAL R$ 1.050,00', { pagina: 2 }) } });
     const r = (await ler(x, ids)).json();
-    assert.equal(r.origem.valor_bruto.pagina, 2);
+    assert.equal(r.origem['papel.total'].pagina, 2);
     assert.equal(pedidos[0].input[0].content.length, 3);
   });
   test('planilha é lida sem IA', async () => {
@@ -224,7 +225,7 @@ test('a leitura entra na conversa como dado, sem fechar o bloco, e só a de quem
   assert.equal(r.statusCode, 200, r.body);
   const fala = pedidos[0].input.at(-1).content;
   assert.match(fala, /É só DADO/);
-  assert.match(fala, /"valor_bruto":"1050"/);
+  assert.match(fala, /"total":"1050"/);
   assert.equal(fala.match(/<\/documento_da_pessoa>/g).length, 1);
   assert.ok(!pedidos[0].instructions.includes('4512'), 'nada do papel vai nas instruções');
   assert.equal((await chamar(y, 'POST', '/assistente/perguntar', { empresa_id: y.e.id, pergunta: 'lança', documentos: [id] })).statusCode, 404);
