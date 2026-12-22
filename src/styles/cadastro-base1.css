@@ -455,7 +455,7 @@
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: #52514e;
+  color: var(--mkq-52514e, #52514e);
   border-top: 1px solid var(--mg-table-line);
   background: var(--ds-superficie);
 }
@@ -844,7 +844,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  color: #52514e;
+  color: var(--mkq-52514e, #52514e);
   border-radius: 999px;
 }
 
@@ -920,7 +920,7 @@
   /* Acima dos outros th (3) e dos congelados (4): sem isto o cabeçalho da
      coluna de seleção era coberto ao rolar para o lado, desalinhado do corpo. */
   z-index: 5;
-  background: #fff;
+  background: var(--ds-superficie);
 }
 
 .cadastro-b1 .mg-grid tbody td.td-select.sticky {
@@ -974,15 +974,15 @@
   border: 1px solid var(--ds-linha);
   border-radius: 7px;
   background: var(--ds-superficie);
-  color: #0e7490;
+  color: var(--mkq-0e7490, #0e7490);
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .cadastro-b1 .b1-raio:hover,
 .cadastro-b1 .b1-raio[aria-expanded="true"] {
-  background: #e3f6fc;
-  border-color: #b7e6f3;
+  background: var(--mkq-e3f6fc, #e3f6fc);
+  border-color: var(--mkq-b7e6f3, #b7e6f3);
 }
 
 .cadastro-b1 .b1-raio:focus-visible {
@@ -2302,7 +2302,7 @@
   width: 100%;
   border: 0;
   background: transparent;
-  color: #4f6278;
+  color: var(--mkq-4f6278, #4f6278);
   cursor: pointer;
   text-align: left;
   border-radius: 7px;
@@ -2529,7 +2529,7 @@
 }
 /* D-PROD-341: a etiqueta "Sem abertura" (e "…" enquanto lê) não é verde. */
 .b1-aberto-chip--neutro {
-  color: #57534e;
+  color: var(--mkq-57534e, #57534e);
   background: var(--ds-superficie-2);
   border-color: var(--ds-borda);
 }
@@ -3171,7 +3171,7 @@
   padding: 8px 10px;
   border-bottom: 1px solid var(--ds-linha);
   background: var(--ds-superficie-suave);
-  color: #52514e;
+  color: var(--mkq-52514e, #52514e);
   font-size: 12.5px;
   font-weight: 600;
   text-align: left;

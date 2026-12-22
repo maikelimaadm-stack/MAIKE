@@ -238,7 +238,12 @@ describe('Lançamentos financeiros', () => {
       await waitFor(() => expect(screen.queryByRole('option')).toBeNull());
       expect(onFechar).not.toHaveBeenCalled();
       await clicar(await abrirLista());
-      expect(within(dialogo).getByTestId('ligar-documento-estoque')).toHaveTextContent('Entrada nº 7');
+      // D-PROD-725: o campo mostra só o número; o detalhe vem embaixo, sem espremer o rótulo.
+      const campo = within(dialogo).getByTestId('ligar-documento-estoque');
+      const detalhe = await within(dialogo).findByTestId('ligar-documento-estoque-detalhe');
+      expect(campo).toHaveTextContent('Entrada nº 7');
+      expect(detalhe.textContent).not.toBe('');
+      expect(campo).not.toHaveTextContent(detalhe.textContent);
     } finally {
       window.matchMedia = original;
     }

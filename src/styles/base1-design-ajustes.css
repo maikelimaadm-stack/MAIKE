@@ -67,7 +67,7 @@ body.b1-tela :is(.mk-rail__item, .mk-tabbar__item) {
 /* Campo com a lista aberta: no design o foco continua no campo (seta escura pelo :focus-within); aqui o foco vai para a
    lista (teclado), então o mesmo visual vem do estado aberto (.is-open). */
 .cadastro-b1 form[data-densidade] .mg-field.is-open .mk-ac-chev:not(#mk-a) {
-  color: #52514E;
+  color: var(--mkq-52514e, #52514e);
 }
 /* …e o rótulo do campo aberto fica como o do campo com foco no design (verde, 600, espaçamento .01em) — também no
    celular, onde a folha da lista é modal e leva o foco (D-PROD-165). */

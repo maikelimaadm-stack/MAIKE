@@ -235,7 +235,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #e6f7fc;
+  background: var(--mkq-e6f7fc, #e6f7fc);
   color: var(--mkq-374151, var(--ds-texto-forte));
   font-size: 10.5px;
   font-weight: 700;

@@ -1,0 +1,58 @@
+/* D-PROD-725 — a área de toque no tablet. Os botões pequenos das listas, do rodapé, dos filtros e da tabela de produtos
+   ficam com o MESMO desenho: um `::after` invisível leva o toque a 44px em volta deles, e o espaço entre um e outro
+   cresce para que as áreas não se cubram. Só com o dedo (`pointer: coarse`); com o mouse nada muda, e o celular tem o
+   modelo dele (até 639px). */
+@media (min-width: 640px) and (pointer: coarse) {
+  .b1-tabela-barra :is(.tb-btn, .b1-mais__btn, .view-seg button):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+  .mg-summary :is(.b1-reg-nav, .mg-summary__footer-actions) .tb-btn:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+  .mg-grid .th-menu:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+  .cadastro-b1 .b1-grade__btn,
+  .mk-ml__recolher {
+    position: relative;
+  }
+
+  .b1-tabela-barra :is(.tb-btn, .b1-mais__btn, .view-seg button):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::after,
+  .mg-summary :is(.b1-reg-nav, .mg-summary__footer-actions) .tb-btn:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::after,
+  .cadastro-b1 .b1-fr__seta:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::after,
+  .cadastro-b1 .b1-grade__btn::after,
+  .mk-ml__recolher::after,
+  [data-testid="botao-sincronizacao"]::after {
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+    content: "";
+  }
+
+  /* o "…" da coluna: 44px de largura e a altura do cabeçalho, para não pegar o toque da primeira linha.
+     A caixa de marcar tem a regra dela em mk-listas-padrao.css. */
+  .mg-grid .th-menu:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::after {
+    position: absolute;
+    inset: -8px -12px;
+    content: "";
+  }
+
+  /* o espaço: 14px entre botões de 30px dá 44px de centro a centro */
+  .mg-shell > .b1-tabela-barra {
+    --mg-btn-gap: 14px;
+    --mk-seg-espaco: 20px;
+  }
+
+  .b1-tabela-barra :is(.b1-tabela-barra__esq, .b1-tabela-barra__dir, .mg-toolbar__btns, .mg-fluid-slot__cluster):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+  .mg-summary .b1-reg-nav:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    gap: 14px;
+  }
+
+  :is(.cadastro-b1, body.b1-tela) .mg-shell:has(.b1-tabela-barra) > .b1-tabela-barra:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    gap: 14px;
+    min-height: 46px;
+  }
+
+  .mg-shell > .mg-summary {
+    --mk-rodape-altura: 44px;
+  }
+
+  .cadastro-b1 .b1-grade__barra {
+    gap: 20px;
+    height: 44px;
+    padding: 0 10px;
+  }
+}

@@ -320,8 +320,9 @@ describe("P11 — a caixa de marcar com um formato só", () => {
     expect(regra(":is(.cadastro-b1, body.b1-tela) :is(.mg-check.is-checked")).toMatch(/background: var\(--ds-acento\) !important/);
     expect(CSS).toMatch(/\.mg-check:not\([^)]*\) svg \{[^}]*color: var\(--ds-acento-sobre\) !important/);
   });
-  it("no celular o toque pega 44px (18px + 13px de cada lado); a regra redonda saiu", () => {
-    expect(CSS).toMatch(/@media \(max-width: 767px\) \{[^}]*\.mg-check \.mg-check__input:not\([^)]*\) \{\s*inset: -13px;/);
+  it("no celular e no tablet o toque pega 44px em volta da caixa de 18px; a regra redonda saiu", () => {
+    // D-PROD-725: medidas escritas (uma caixa de marcar não estica só com o `inset`), e vale também no tablet.
+    expect(CSS).toMatch(/@media \(max-width: 767px\), \(pointer: coarse\) \{[^}]*\.mg-check \.mg-check__input:not\([^)]*\) \{\s*inset: calc\(\(100% - 44px\) \/ 2\) auto auto calc\(\(100% - 44px\) \/ 2\);\s*width: 44px;\s*height: 44px;/);
     expect(ler("src/styles/base1-iphone-d503.css")).not.toMatch(/\.mg-check[^{]*\{[^}]*border-radius: 50%/);
   });
 });

@@ -132,7 +132,7 @@
 
 .mg-toast__close:hover {
   background: var(--mk-sup-fundo, var(--ds-superficie-suave));
-  color: #52514e;
+  color: var(--mkq-52514e, #52514e);
 }
 
 /* Confirmação centrada — Cancelar (X) + Excluir (lixeira vermelha) */
@@ -168,7 +168,7 @@
   padding: 18px 18px 16px;
   font-size: 13px;
   line-height: 1.45;
-  color: #52514e;
+  color: var(--mkq-52514e, #52514e);
 }
 
 .mg-confirm-dialog__f {
@@ -183,7 +183,7 @@
 
 .mg-confirm-dialog .mg-confirm-dialog__f .tb-btn-gray {
   background: var(--mk-sup-fundo, var(--ds-superficie-suave));
-  color: #52514e;
+  color: var(--mkq-52514e, #52514e);
   box-shadow: none;
 }
 
