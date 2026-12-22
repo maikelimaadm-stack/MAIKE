@@ -295,6 +295,12 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['OperacaoFinanceiraDespesa', 'cobranca'],
   ['OperacaoFinanceira', 'valor_despesas_externas'],
   ['OperacaoFinanceiraItem', 'valor_despesas_externas'],
+  // D-PROD-671 (vínculos Estoque × Financeiro): sem a migration `20270105100000_estoque_financeiro_vinculos`, a Central
+  // (leitura e confirmação), a entrada e a saída manual respondem 500 (o Prisma lê as colunas novas). A migration vai à
+  // produção ANTES do merge.
+  ['OperacaoFinanceira', 'efeito_estoque'],
+  ['EntradaEstoque', 'operacao_financeira_id'],
+  ['SaidaEstoque', 'documento_numero'],
 ]);
 
 /**

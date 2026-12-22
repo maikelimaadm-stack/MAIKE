@@ -77,18 +77,26 @@ const renderForm = async (props = {}) => {
 };
 
 /**
+ * Toque como no navegador: o campo tocado recebe o foco antes do clique. Só com o clique, o foco ficava solto e a lista
+ * anterior, ao fechar, puxava o foco de volta para o campo dela; a lista recém-aberta fechava sozinha.
+ */
+const tocar = (campo) => act(async () => {
+  campo.focus();
+  fireEvent.click(campo);
+});
+/**
  * Escolhe uma opção de um AutocompleteGenerico pelo campo (input) e o texto da opção. Se a opção já está na lista
  * aberta, escolhe na hora (como sempre). Se ainda não apareceu — a lista de áreas depende do setor escolhido logo antes
  * e, com a máquina carregada (CI), chegava depois do clique —, espera ela aparecer.
  */
 const escolher = async (input, opcao) => {
-  await act(async () => fireEvent.click(input));
+  await tocar(input);
   const item = screen.queryByRole("option", { name: opcao }) ?? (await screen.findByRole("option", { name: opcao }));
   await act(async () => fireEvent.click(item));
 };
 /** D-PROD-555: escolha curta (Tipo de entrada, Forma do preço) é o seletor do sistema, sem pesquisa: abre pelo campo. */
 const escolherNaLista = async (rotulo, opcao) => {
-  await act(async () => fireEvent.click(screen.getByRole("combobox", { name: rotulo })));
+  await tocar(screen.getByRole("combobox", { name: rotulo }));
   const item = screen.queryByRole("option", { name: opcao }) ?? (await screen.findByRole("option", { name: opcao }));
   await act(async () => fireEvent.click(item));
 };

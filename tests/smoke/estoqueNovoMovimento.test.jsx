@@ -409,7 +409,9 @@ const escolherTipo = async (janela, nome) => {
     return;
   }
   await act(async () => fireEvent.click(within(janela).getByRole('combobox', { name: 'Tipo de movimento' })));
-  await act(async () => fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitemradio', { name: nome })));
+  // Espera o menu FORA do `act`: dentro dele, a busca desliga o ambiente de teste e qualquer redesenho vira aviso.
+  const menu = await screen.findByRole('menu');
+  await act(async () => fireEvent.click(within(menu).getByRole('menuitemradio', { name: nome })));
 };
 
 describe('D-PROD-259 — abas e botão', () => {

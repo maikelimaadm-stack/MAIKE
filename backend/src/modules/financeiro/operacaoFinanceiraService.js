@@ -54,7 +54,7 @@ import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditServi
 import { lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { escaparCuringasLike } from '../usuarios/usuarioRepository.js';
 import { exigirEmpresaDoTenant, invalido, textoDeBusca, textoDoCorpo, travarEscopo } from '../gestao/gestaoComum.js';
-import { entradaManualComDocumento, travarDocumentoDeEstoque } from '../estoqueFisico/documentoDeEstoque.js';
+import { entradaManualComDocumento, saidaManualComDocumento, travarDocumentoDeEstoque } from '../estoqueFisico/documentoDeEstoque.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { ESCOPO_TENANT, reservarNumero, reservarNumeros } from '../sequencias/entidadeCodigoService.js';
 import {
@@ -118,17 +118,116 @@ const documentoDeEntradaManual = (entrada) =>
   });
 /** Lançamento com mercadoria (mexe no estoque)? */
 const mexeNoEstoque = (plano) => plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0;
+/** D-PROD-671 (J11): a mercadoria deste documento já SAIU do estoque por uma saída manual. */
+const documentoDeSaidaManual = (saida) =>
+  new AppError('OPERACAO_DOCUMENTO_DUPLICADO', 'este documento já está numa saída manual confirmada do estoque; a mercadoria já saiu por ela; ligue a venda a essa saída, lance só o recebimento (sem produtos) ou exclua a saída; nada foi gravado', {
+    details: { field: 'documento_referencia', reason: 'documento_de_saida_manual', saida_id: saida.id, saida_numero: saida.numero },
+  });
+/**
+ * O documento manual do Estoque com o mesmo número, NA DIREÇÃO do lançamento (D-PROD-671, J10): a compra (PAGAR) só
+ * conflita com entrada manual (do mesmo fornecedor ou sem fornecedor, D-PROD-579); a venda (RECEBER), só com saída
+ * manual. `ignorar` = o documento do Estoque ao qual este lançamento está sendo LIGADO (é o mesmo, não conflita).
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string} documento @param {string} direcao @param {string|null} parceiroId @param {string|null} [ignorar]
+ * @returns {Promise<any|null>} o erro a lançar (ou a guardar como bloqueio da prévia), ou nada
+ */
+const conflitoComDocumentoManual = async (tx, cli, empresaId, documento, direcao, parceiroId, ignorar = null) => {
+  if (direcao === 'RECEBER') {
+    const saida = await saidaManualComDocumento(tx, cli, empresaId, documento, ignorar);
+    return saida ? documentoDeSaidaManual(saida) : null;
+  }
+  const entrada = await entradaManualComDocumento(tx, cli, empresaId, documento, ignorar, parceiroId);
+  return entrada ? documentoDeEntradaManual(entrada) : null;
+};
 /**
  * D-PROD-261 (R-DEDUPE): um lançamento COM produtos não confirma com o documento de uma entrada
  * manual CONFIRMADA da fazenda (a compra entraria no estoque duas vezes). Sem produtos, passa.
  * Mesma trava do documento que a entrada manual toma (`documentoDeEstoque.js`).
  * D-PROD-579: só a entrada do mesmo fornecedor (o parceiro do lançamento) ou sem fornecedor conflita.
+ * D-PROD-671: na direção (venda ↔ saída manual) e sem conflitar com o documento do Estoque ligado (`ignorar`).
  */
-const exigirDocumentoForaDeEntradaManual = async (tx, cli, empresaId, documento, plano, parceiroId = null) => {
+const exigirDocumentoForaDeEntradaManual = async (tx, cli, empresaId, documento, plano, parceiroId = null, direcao = 'PAGAR', ignorar = null) => {
   if (!documento || !mexeNoEstoque(plano)) return;
   await travarDocumentoDeEstoque(tx, cli, empresaId, documento);
-  const entrada = await entradaManualComDocumento(tx, cli, empresaId, documento, null, parceiroId);
-  if (entrada) throw documentoDeEntradaManual(entrada);
+  const erro = await conflitoComDocumentoManual(tx, cli, empresaId, documento, direcao, parceiroId, ignorar);
+  if (erro) throw erro;
+};
+
+// ─── D-PROD-671 (Estoque × Financeiro, etapa 05): efeito no estoque, vínculo e permissão de estoque ─────────────
+export const EFEITO_GERA = 'GERA';
+export const EFEITO_VINCULADO = 'VINCULADO';
+export const EFEITO_NENHUM = 'NENHUM';
+/**
+ * Efeito no estoque do lançamento como a API o lê: o gravado; nulo (documento anterior à D-PROD-671 ou rascunho) =
+ * GERA com mercadoria (o lançamento sempre movimentou o estoque) e NENHUM sem. Nenhum dado antigo é reescrito.
+ * @param {any} op @param {boolean} temMercadoria
+ */
+export const efeitoEstoqueDe = (op, temMercadoria) => op.efeito_estoque ?? (temMercadoria ? EFEITO_GERA : EFEITO_NENHUM);
+/** O lançamento VINCULADO não mexeu no estoque: cancelar/excluir não estornam nada dele. */
+const vinculado = (op) => op.efeito_estoque === EFEITO_VINCULADO;
+/** A ação da tela do Estoque que cada direção exige quando o lançamento tem mercadoria (J16). */
+const ACAO_ESTOQUE_DA_DIRECAO = Object.freeze({ PAGAR: 'entrada', RECEBER: 'saida' });
+/**
+ * J16 — confirmar, cancelar, retificar ou excluir lançamento COM mercadoria mexe no estoque (ou no vínculo com ele):
+ * exige também a ação do Estoque (`sup-estoque` → `entrada` na compra, `saida` na venda). Sem ela, 403
+ * `ACAO_NAO_PERMITIDA` antes de qualquer escrita (a transação desfaz tudo). Sem mercadoria, nada muda.
+ * @param {any} contexto @param {any} tx @param {string} direcao @param {boolean} temMercadoria
+ */
+const exigirPermissaoDeEstoque = async (contexto, tx, direcao, temMercadoria) => {
+  if (!temMercadoria) return;
+  await exigirTela(contexto, TELAS.ESTOQUE, ACAO_ESTOQUE_DA_DIRECAO[/** @type {'PAGAR'|'RECEBER'} */ (direcao)] ?? 'entrada', tx);
+};
+const vinculoInvalido = (reason, mensagem, extra = {}) =>
+  new AppError('OPERACAO_VINCULO_ESTOQUE_INVALIDO', `${mensagem}; nada foi gravado`, { details: { field: 'vinculo_estoque_id', reason, ...extra } });
+/**
+ * D-PROD-671 — o documento do Estoque a LIGAR ao lançamento na confirmação ("a mercadoria já entrou/saiu por ele"):
+ * entrada manual na compra, saída manual na venda; da mesma fazenda, CONFIRMADA, sem outro vínculo ativo; na compra,
+ * do mesmo fornecedor (ou sem fornecedor) e não saldo de implantação; e cada produto de mercadoria do lançamento
+ * precisa estar nas linhas vigentes do documento. Sob trava do vínculo + FOR UPDATE do documento.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {any} op @param {string} docId @param {any[]} mercadorias
+ * @returns {Promise<{ tabela: 'EntradaEstoque'|'SaidaEstoque', id: string, numero: string }>}
+ */
+const exigirDocumentoParaVincular = async (tx, cli, empresaId, op, docId, mercadorias) => {
+  if (!mercadorias.length) throw vinculoInvalido('sem_mercadoria', 'o lançamento sem produtos não liga a documento do Estoque');
+  const compra = op.direcao === 'PAGAR';
+  await travarEscopo(tx, `estoque:vinculo:${cli}:${docId}`);
+  const [d] = /** @type {any[]} */ (compra
+    ? await tx.$queryRaw`SELECT id, numero, status, empresa_id, fornecedor_id, motivo, operacao_financeira_id FROM "EntradaEstoque" WHERE cliente_id = ${cli} AND id = ${docId} FOR UPDATE`
+    : await tx.$queryRaw`SELECT id, numero, status, empresa_id, NULL::text AS fornecedor_id, NULL::text AS motivo, operacao_financeira_id FROM "SaidaEstoque" WHERE cliente_id = ${cli} AND id = ${docId} FOR UPDATE`);
+  const rotulo = compra ? 'a entrada' : 'a saída';
+  if (!d || d.empresa_id !== empresaId) throw vinculoInvalido('documento_inexistente', `${rotulo} do Estoque não foi encontrada nesta fazenda`);
+  if (d.status !== 'CONFIRMADA') throw vinculoInvalido('documento_nao_confirmado', `${rotulo} do Estoque não está confirmada`, { status: d.status });
+  if (compra && d.motivo === 'SALDO_IMPLANTACAO') throw vinculoInvalido('saldo_de_implantacao', 'o saldo de implantação não é compra e não liga a lançamento');
+  if (compra && d.fornecedor_id && d.fornecedor_id !== op.parceiro_id) throw vinculoInvalido('outro_parceiro', 'a entrada é de outro fornecedor');
+  if (d.operacao_financeira_id && d.operacao_financeira_id !== op.id) {
+    const outro = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: d.operacao_financeira_id } }, select: { numero: true, status: true } });
+    if (outro && outro.status === 'CONFIRMADO') throw vinculoInvalido('documento_ja_vinculado', `${rotulo} já está ligada ao lançamento nº ${outro.numero}`, { lancamento_numero: outro.numero });
+  }
+  const linhas = /** @type {any[]} */ (compra
+    ? await tx.$queryRaw`SELECT DISTINCT produto_id FROM "EntradaEstoqueItem" WHERE cliente_id = ${cli} AND entrada_id = ${docId} AND revisao_fim IS NULL`
+    : await tx.$queryRaw`SELECT DISTINCT produto_id FROM "SaidaEstoqueItem" WHERE cliente_id = ${cli} AND saida_id = ${docId}`);
+  const doDocumento = new Set(linhas.map((l) => l.produto_id));
+  const fora = mercadorias.filter((i) => !doDocumento.has(i.produto_id));
+  if (fora.length) throw vinculoInvalido('produto_fora_do_documento', `o produto da linha ${fora[0].ordem} não está n${compra ? 'a entrada' : 'a saída'} do Estoque`, { item_ordem: fora[0].ordem });
+  return { tabela: compra ? 'EntradaEstoque' : 'SaidaEstoque', id: d.id, numero: d.numero };
+};
+/**
+ * Desfaz o vínculo do lançamento com o documento do Estoque (cancelamento e exclusão do lançamento VINCULADO: só o
+ * financeiro é desfeito; a entrada/saída manual fica, sem o vínculo). Devolve os documentos desligados (auditoria).
+ * @param {any} tx @param {string} cli @param {string} operacaoId
+ */
+const desvincularDoEstoque = async (tx, cli, operacaoId) => {
+  const entradas = /** @type {any[]} */ (await tx.$queryRaw`UPDATE "EntradaEstoque" SET operacao_financeira_id = NULL, "updatedAt" = (now() AT TIME ZONE 'UTC')
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${operacaoId} RETURNING id, numero`);
+  const saidas = /** @type {any[]} */ (await tx.$queryRaw`UPDATE "SaidaEstoque" SET operacao_financeira_id = NULL, "updatedAt" = (now() AT TIME ZONE 'UTC')
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${operacaoId} RETURNING id, numero`);
+  return [...entradas.map((e) => ({ tipo: 'entrada', id: e.id, numero: e.numero })), ...saidas.map((x) => ({ tipo: 'saida', id: x.id, numero: x.numero }))];
+};
+/** O documento do Estoque ligado ao lançamento (detalhe; sem valores do Estoque). @param {any} db @param {string} cli @param {string} operacaoId */
+const vinculoDoEstoque = async (db, cli, operacaoId) => {
+  const e = await db.entradaEstoque.findFirst({ where: { cliente_id: cli, operacao_financeira_id: operacaoId }, select: { id: true, numero: true } });
+  if (e) return { tipo: 'entrada', id: e.id, numero: e.numero };
+  const x = await db.saidaEstoque.findFirst({ where: { cliente_id: cli, operacao_financeira_id: operacaoId }, select: { id: true, numero: true } });
+  return x ? { tipo: 'saida', id: x.id, numero: x.numero } : null;
 };
 const jaEstornada = (liquidacaoId) => new AppError('LIQUIDACAO_JA_ESTORNADA', 'esta liquidação já foi estornada; nada foi gravado', { details: { liquidacao_id: liquidacaoId } });
 /**
@@ -1076,7 +1175,14 @@ const carregarDetalhe = async (db, clienteId, id) => {
     select: { acao: true, createdAt: true, usuario: { select: { login: true, excluido_em: true } } },
   });
   const revisao = await lerRevisoes(db, clienteId, op);
-  return comoDetalhe(op, eventos.map((e) => ({ acao: e.acao, em: e.createdAt.toISOString(), usuario_login: e.usuario ? (e.usuario.excluido_em ? 'Usuário removido' : e.usuario.login) : null })), revisao);
+  const detalhe = comoDetalhe(op, eventos.map((e) => ({ acao: e.acao, em: e.createdAt.toISOString(), usuario_login: e.usuario ? (e.usuario.excluido_em ? 'Usuário removido' : e.usuario.login) : null })), revisao);
+  // D-PROD-671: o efeito no estoque (rascunho sem efeito gravado = ainda não decidido) e o documento do Estoque ligado.
+  const temMercadoria = (op.itens ?? []).some((/** @type {any} */ i) => i.tipo_item === 'MERCADORIA');
+  return {
+    ...detalhe,
+    efeito_estoque: op.status === 'RASCUNHO' && !op.efeito_estoque ? null : efeitoEstoqueDe(op, temMercadoria),
+    vinculo_estoque: vinculado(op) ? await vinculoDoEstoque(db, clienteId, id) : null,
+  };
 };
 
 /**
@@ -1530,7 +1636,9 @@ export const previa = async (contexto, id, corpo) => {
       bloqueios.push(comoBloqueio(erro));
     }
     if (!plano) return { plano: null, bloqueios };
-    if (plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0) {
+    // D-PROD-671: com o documento do Estoque a ligar, a confirmação não mexe no estoque (sem data futura nem saldo).
+    const comVinculo = Boolean(corpo.vinculo_estoque_id);
+    if (!comVinculo && plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0) {
       try {
         const tempo = await hojeDaEmpresa(tx, cli, empresaId);
         if (doc.data_operacional > tempo.hoje) bloqueios.push(comoBloqueio(dataFutura(tempo, doc.data_operacional, 'data_operacional')));
@@ -1545,12 +1653,17 @@ export const previa = async (contexto, id, corpo) => {
         select: { id: true, numero: true },
       });
       if (dup) bloqueios.push(comoBloqueio(documentoDuplicado({ operacao_id: dup.id, numero: dup.numero })));
-      const entrada = mexeNoEstoque(plano) ? await entradaManualComDocumento(tx, cli, empresaId, doc.documento_referencia, null, doc.parceiro_id) : null;
-      if (entrada) bloqueios.push(comoBloqueio(documentoDeEntradaManual(entrada)));
+      // D-PROD-671: na direção do lançamento, sem conflitar com o documento do Estoque que a confirmação vai ligar.
+      const conflito = mexeNoEstoque(plano)
+        ? await conflitoComDocumentoManual(tx, cli, empresaId, doc.documento_referencia, doc.direcao, doc.parceiro_id, corpo.vinculo_estoque_id ?? null)
+        : null;
+      if (conflito) bloqueios.push(comoBloqueio(conflito));
     }
-    const simulacao = simularEfeitosEstoque(plano, await estadoDeEstoque(tx, cli, empresaId, plano, refs));
+    // D-PROD-671: com vínculo a prévia é a da confirmação ligada — os mesmos valores, sem efeito de estoque e sem simular.
+    const planoDaPrevia = comVinculo ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano;
+    const simulacao = simularEfeitosEstoque(planoDaPrevia, await estadoDeEstoque(tx, cli, empresaId, planoDaPrevia, refs));
     bloqueios.push(...simulacao.bloqueios);
-    return { plano: comoPlanoPublico(plano, simulacao, refs), bloqueios };
+    return { plano: comoPlanoPublico(planoDaPrevia, simulacao, refs), bloqueios };
   });
 };
 
@@ -1702,7 +1815,7 @@ const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
  * baixa no ato. Usado pelo POST de confirmação (abaixo) e pela entrada de
  * animais (compra → conta a pagar), na transação da própria entrada.
  * @param {any} tx @param {any} contexto @param {string} id
- * @param {{ empresa_id: string, versao: number, baixa_no_ato?: any, lotes_por_item?: any }} corpo
+ * @param {{ empresa_id: string, versao: number, baixa_no_ato?: any, lotes_por_item?: any, vinculo_estoque_id?: string }} corpo
  * @param {ReturnType<typeof lotesDaConfirmacao>} [lotesPorItem]
  * @returns {Promise<{ avisos: any[] }>}
  */
@@ -1715,7 +1828,13 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
   if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
   const w = { cliente_id: cli, operacao_id: id };
   const itens = await tx.operacaoFinanceiraItem.findMany({ where: w, orderBy: { ordem: 'asc' } });
-  await travarProdutosEstoque(tx, cli, empresaId, itens.filter((i) => i.tipo_item === 'MERCADORIA').map((i) => i.produto_id));
+  const mercadoriasDoDoc = itens.filter((i) => i.tipo_item === 'MERCADORIA');
+  await exigirPermissaoDeEstoque(contexto, tx, op.direcao, mercadoriasDoDoc.length > 0); // D-PROD-671 (J16)
+  // D-PROD-671: "a mercadoria já entrou/saiu" — o documento do Estoque a ligar (a confirmação não mexe no estoque).
+  // Travado ANTES dos produtos: a mesma ordem da exclusão da entrada/saída (documento → produtos), sem deadlock.
+  if (corpo.vinculo_estoque_id && lotesPorItem.size) throw vinculoInvalido('lotes_com_vinculo', 'lote e validade ficam no documento do Estoque; o lançamento ligado não informa lotes');
+  const vinculo = corpo.vinculo_estoque_id ? await exigirDocumentoParaVincular(tx, cli, empresaId, op, corpo.vinculo_estoque_id, mercadoriasDoDoc) : null;
+  await travarProdutosEstoque(tx, cli, empresaId, mercadoriasDoDoc.map((i) => i.produto_id));
   const titulosTravados = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
   const titulos = await tx.tituloFinanceiro.findMany({ where: w });
   const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w });
@@ -1726,7 +1845,10 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
   const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios, despesas);
   const refs = await carregarReferencias(tx, cli, empresaId, doc);
   exigirReferencias(doc, refs, perfil);
-  const plano = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
+  const planoCompleto = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
+  // D-PROD-671: VINCULADO = os mesmos valores, nenhum efeito de estoque (o documento do Estoque já fez o físico).
+  const plano = vinculo ? { ...planoCompleto, efeitos_estoque: { entradas: [], saidas: [] } } : planoCompleto;
+  const efeito = vinculo ? EFEITO_VINCULADO : mercadoriasDoDoc.length ? EFEITO_GERA : EFEITO_NENHUM;
   const efeitos = [...plano.efeitos_estoque.entradas, ...plano.efeitos_estoque.saidas].sort((a, b) => a.item_ordem - b.item_ordem);
   const baixa = corpo.baixa_no_ato ?? null;
   const tempo = efeitos.length || baixa ? await hojeDaEmpresa(tx, cli, empresaId) : null;
@@ -1748,7 +1870,8 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
       select: { id: true, numero: true },
     });
     if (dup) throw documentoDuplicado({ operacao_id: dup.id, numero: dup.numero });
-    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, plano, op.parceiro_id);
+    // D-PROD-671: o plano COMPLETO (com mercadoria, mesmo ligado) e na direção; o documento ligado não conflita.
+    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, planoCompleto, op.parceiro_id, op.direcao, vinculo?.id ?? null);
   }
   // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
   const { movimentos, lotes, comEfeito, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
@@ -1789,14 +1912,25 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
       confirmado_em: new Date(),
       documento_chave_ativa: op.documento_referencia,
       parceiro_nome: refs.parceiro.nome,
+      efeito_estoque: efeito, // D-PROD-671
       versao: { increment: 1 },
     },
   });
+  if (vinculo) {
+    // D-PROD-671: o vínculo vive no documento do Estoque (um lançamento por documento, conferido sob trava acima).
+    const ligados = vinculo.tabela === 'EntradaEstoque'
+      ? await tx.$executeRaw`UPDATE "EntradaEstoque" SET operacao_financeira_id = ${id}, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE cliente_id = ${cli} AND id = ${vinculo.id}`
+      : await tx.$executeRaw`UPDATE "SaidaEstoque" SET operacao_financeira_id = ${id}, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE cliente_id = ${cli} AND id = ${vinculo.id}`;
+    if (ligados !== 1) throw new Error(`vínculo com o Estoque: ${ligados} linhas`);
+  }
   await registrarEvento(contexto, {
     acao: 'operacao_financeira.confirmar',
     entidade: ENTIDADE,
     entidadeId: id,
-    dadosNovos: auditoriaDoc(confirmado, { ...contagens(plano), movimentos_estoque: movimentos, lotes_estoque: lotes, baixa_no_ato: Boolean(baixaValidada), liquidacao_id: liquidacaoId }),
+    dadosNovos: auditoriaDoc(confirmado, {
+      ...contagens(plano), movimentos_estoque: movimentos, lotes_estoque: lotes, baixa_no_ato: Boolean(baixaValidada), liquidacao_id: liquidacaoId,
+      efeito_estoque: efeito, ...(vinculo ? { vinculo_estoque: { tipo: vinculo.tabela === 'EntradaEstoque' ? 'entrada' : 'saida', id: vinculo.id, numero: vinculo.numero } } : {}),
+    }),
   }, tx);
   await numerarMovimentos(tx, cli, movimentos);
   return { avisos };
@@ -1814,6 +1948,7 @@ export const confirmar = async (contexto, id, corpo) => {
   const fingerprint = fingerprintDePayload(canonico({
     id, empresa_id: corpo.empresa_id, versao: corpo.versao, baixa_no_ato: corpo.baixa_no_ato ?? null,
     ...(lotesPorItem.size ? { lotes_por_item: [...lotesPorItem.values()] } : {}),
+    ...(corpo.vinculo_estoque_id ? { vinculo_estoque_id: corpo.vinculo_estoque_id } : {}), // D-PROD-671: só quando vem
   }));
   const r = await emTransacao(
     TX_EFEITO,
@@ -1890,9 +2025,11 @@ export const cancelar = async (contexto, id, corpo) => {
         if (op.status !== 'CONFIRMADO') throw statusInvalido(op.status, 'CONFIRMADO');
         const w = { cliente_id: cli, operacao_id: id };
         const antesDaTrava = await lerMercadorias(tx, cli, id);
+        await exigirPermissaoDeEstoque(contexto, tx, op.direcao, antesDaTrava.length > 0); // D-PROD-671 (J16)
         await travarProdutosEstoque(tx, cli, empresaId, antesDaTrava.map((i) => i.produto_id));
         // D-PROD-273 (fatia 5, revisão): as fatias SÓ depois da trava (uma exclusão com recálculo pode tê-las reescrito).
-        const mercadorias = await mercadoriasSobTrava(tx, cli, id);
+        // D-PROD-671: o lançamento VINCULADO não mexeu no estoque — nada a estornar; só o vínculo é desfeito.
+        const mercadorias = vinculado(op) ? [] : await mercadoriasSobTrava(tx, cli, id);
         const titulos = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
         const comBaixa = titulos.filter((t) => dec(t.valor_liquidado).gt(0));
         if (comBaixa.length) {
@@ -1925,6 +2062,7 @@ export const cancelar = async (contexto, id, corpo) => {
           })
           : null;
         await tx.tituloFinanceiro.updateMany({ where: w, data: { status: 'CANCELADO' } });
+        const desvinculados = vinculado(op) ? await desvincularDoEstoque(tx, cli, id) : []; // D-PROD-671
         const cancelado = await tx.operacaoFinanceira.update({
           where: { cliente_id_id: { cliente_id: cli, id } },
           data: {
@@ -1940,7 +2078,7 @@ export const cancelar = async (contexto, id, corpo) => {
           acao: 'operacao_financeira.cancelar',
           entidade: ENTIDADE,
           entidadeId: id,
-          dadosNovos: auditoriaDoc(cancelado, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length, recalculo }),
+          dadosNovos: auditoriaDoc(cancelado, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length, recalculo, ...(desvinculados.length ? { desvinculados } : {}) }),
         }, tx);
         await numerarMovimentos(tx, cli, estornos);
         return { httpStatus: 200, body: await carregarDetalhe(tx, cli, id) };
@@ -2534,10 +2672,18 @@ export const avaliarElegibilidade = async (tx, cli, empresaId, op, opcoes) => {
     return motivoDe('tem_liquidacao', `a parcela ${l.titulo.numero_parcela} tem liquidação registrada${estornada ? ' (já estornada)' : ''}; lançamento com baixa não é corrigido nem excluído`,
       { entidade: 'LiquidacaoFinanceira', id: l.id, numero_parcela: l.titulo.numero_parcela, estornada });
   });
-  const mercadorias = opcoes.mercadorias ?? await lerMercadorias(tx, cli, op.id);
+  const lidas = opcoes.mercadorias ?? await lerMercadorias(tx, cli, op.id);
+  // D-PROD-671: o VINCULADO não mexeu no estoque (nada a provar para excluir) e não se retifica nesta etapa; com
+  // mercadoria, a ação do Estoque da direção também é exigida (J16).
+  const mercadorias = vinculado(op) ? [] : lidas;
   const fisicos = await dependenciaFisica(tx, cli, empresaId, op, mercadorias);
-  const bloqueiosEditar = [...comLiquidacao, ...me];
-  const bloqueiosExcluir = [...comLiquidacao, ...fisicos, ...mx];
+  const acaoEstoque = ACAO_ESTOQUE_DA_DIRECAO[/** @type {'PAGAR'|'RECEBER'} */ (op.direcao)] ?? 'entrada';
+  const semEstoque = lidas.length && !telaPermite(opcoes.aut, TELAS.ESTOQUE, acaoEstoque) ? [semPermissao(`mexer no estoque (${acaoEstoque})`, [`estoque:${acaoEstoque}`])] : [];
+  const doVinculo = vinculado(op)
+    ? [motivoDe('vinculado_ao_estoque', 'o lançamento está ligado a um documento do Estoque; para corrigir, cancele (desfaz o vínculo) e lance de novo')]
+    : [];
+  const bloqueiosEditar = [...comLiquidacao, ...me, ...semEstoque, ...doVinculo];
+  const bloqueiosExcluir = [...comLiquidacao, ...fisicos, ...mx, ...semEstoque];
   return resposta(
     { permitido: !bloqueiosEditar.length, modo: bloqueiosEditar.length ? null : 'RETIFICACAO', efeito_fisico_permitido: !fisicos.length, motivos: [...bloqueiosEditar, ...fisicos] },
     { permitido: !bloqueiosExcluir.length, modo: bloqueiosExcluir.length ? null : 'LOGICA', motivos: bloqueiosExcluir },
@@ -2787,6 +2933,17 @@ export const retificar = async (contexto, id, corpo) => {
           const op = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
           await exigirVigente(tx, cli, empresaId, op, retificacaoBloqueada);
           if (op.versao !== versao) throw versaoConflito(op.versao, versao);
+          // D-PROD-671 (J16): com mercadoria antes OU depois, a ação do Estoque da direção.
+          // A direção antiga pelo que o lançamento gravado tem; a nova (a retificação pode trocar compra por venda) pelo
+          // que o documento novo traz: as duas ações valem, para a substituição não driblar a permissão de saída/entrada.
+          await exigirPermissaoDeEstoque(contexto, tx, op.direcao, (await lerMercadorias(tx, cli, id)).length > 0);
+          await exigirPermissaoDeEstoque(contexto, tx, documento.direcao ?? op.direcao,
+            Array.isArray(documento.itens) && documento.itens.some((/** @type {any} */ i) => i?.tipo_item === 'MERCADORIA'));
+          // D-PROD-671: o lançamento ligado a um documento do Estoque não se retifica nesta etapa (as regras de editar
+          // com vínculo vêm na etapa 07): cancele (desfaz o vínculo) e lance de novo.
+          if (vinculado(op)) {
+            throw retificacaoBloqueada([motivoDe('vinculado_ao_estoque', 'o lançamento está ligado a um documento do Estoque; para corrigir, cancele (desfaz o vínculo) e lance de novo')]);
+          }
           await exigirAjustesNaEdicao(tx, cli, empresaId, op, documento); // D-PROD-670
           const perfil = await lerPerfil(tx, cli, empresaId);
           if (perfil.moeda !== op.moeda) {
@@ -2812,7 +2969,7 @@ export const retificar = async (contexto, id, corpo) => {
           const eleg = await avaliarElegibilidade(tx, cli, empresaId, op, { aut: await carregarAutorizacao(contexto, tx), mercadorias });
           if (!eleg.editar.permitido) throw retificacaoBloqueada(eleg.editar.motivos);
           await exigirDocumentoUnico(tx, cli, empresaId, doc, id);
-          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia, plano, doc.parceiro_id);
+          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia, plano, doc.parceiro_id, doc.direcao);
           const snapshot = await montarSnapshot(tx, cli, empresaId, op);
           const modo = assinaturaFisica(op.direcao, diaDe(op.data_operacional), itens) === assinaturaFisica(doc.direcao, doc.data_operacional, plano.itens)
             ? 'NO_LUGAR'
@@ -2895,6 +3052,7 @@ export const retificar = async (contexto, id, corpo) => {
               cliente_id: cli, empresa_id: empresaId, numero: op.numero, status: 'CONFIRMADO', ...camposDoCabecalho(doc, plano, refs),
               moeda: op.moeda, moeda_casas: op.moeda_casas, versao: op.versao + 1, versao_contrato: VERSAO_CONTRATO,
               criado_por_usuario_id: auth.usuarioId, confirmado_por_usuario_id: auth.usuarioId, confirmado_em: agora, documento_chave_ativa: doc.documento_referencia,
+              efeito_estoque: efeitos ? EFEITO_GERA : EFEITO_NENHUM, // D-PROD-671
             },
           });
           await gravarFilhos(tx, cli, novo, plano, refs, { statusTitulos: 'ABERTO' });
@@ -2948,9 +3106,12 @@ export const excluirConfirmado = async (contexto, id, corpo) => {
         await exigirVigente(tx, cli, empresaId, op, exclusaoBloqueada);
         if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
         const w = { cliente_id: cli, operacao_id: id };
-        await travarProdutosEstoque(tx, cli, empresaId, (await lerMercadorias(tx, cli, id)).map((i) => i.produto_id));
+        const antesDaTrava = await lerMercadorias(tx, cli, id);
+        await exigirPermissaoDeEstoque(contexto, tx, op.direcao, antesDaTrava.length > 0); // D-PROD-671 (J16)
+        await travarProdutosEstoque(tx, cli, empresaId, antesDaTrava.map((i) => i.produto_id));
         // D-PROD-273 (fatia 5, revisão): as fatias SÓ depois da trava (uma exclusão com recálculo pode tê-las reescrito).
-        const mercadorias = await mercadoriasSobTrava(tx, cli, id);
+        // D-PROD-671: o lançamento VINCULADO não mexeu no estoque — nada a estornar; só o vínculo é desfeito.
+        const mercadorias = vinculado(op) ? [] : await mercadoriasSobTrava(tx, cli, id);
         const titulos = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
         const eleg = await avaliarElegibilidade(tx, cli, empresaId, op, { aut: await carregarAutorizacao(contexto, tx), mercadorias });
         if (!eleg.excluir.permitido) throw exclusaoBloqueada(eleg.excluir.motivos);
@@ -2959,6 +3120,7 @@ export const excluirConfirmado = async (contexto, id, corpo) => {
         // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
         const estornos = await estornarEfeitosDoDocumento(tx, contexto, { cli, empresaId, op, mercadorias, dia: tempo?.hoje });
         await tx.tituloFinanceiro.updateMany({ where: w, data: { status: 'CANCELADO' } });
+        const desvinculados = vinculado(op) ? await desvincularDoEstoque(tx, cli, id) : []; // D-PROD-671
         const agora = new Date();
         const excluido = await tx.operacaoFinanceira.update({
           where: { cliente_id_id: { cliente_id: cli, id } },
@@ -2975,7 +3137,7 @@ export const excluirConfirmado = async (contexto, id, corpo) => {
         });
         await registrarEvento(contexto, {
           acao: 'operacao_financeira.excluir', entidade: ENTIDADE, entidadeId: id,
-          dadosNovos: auditoriaDoc(excluido, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length }),
+          dadosNovos: auditoriaDoc(excluido, { motivo_informado: true, movimentos_estorno: estornos, titulos_n: titulos.length, ...(desvinculados.length ? { desvinculados } : {}) }),
         }, tx);
         await numerarMovimentos(tx, cli, estornos);
         return { httpStatus: 200, body: await carregarDetalhe(tx, cli, id) };

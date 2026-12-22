@@ -52,7 +52,9 @@ import { MOTIVO_AJUSTES_AUSENTES, ajusteAusenteNaEdicao, mensagemAjusteAusente }
 import {
   aplicarEntradaDocumentada, estornarEntradaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
-import { entradaManualComDocumento, lancamentoComEstoqueComDocumento, travarDocumentoDeEstoque } from '../estoqueFisico/documentoDeEstoque.js';
+import {
+  avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, entradaManualComDocumento, lancamentoQueMexeNoEstoque, travarDocumentoDeEstoque,
+} from '../estoqueFisico/documentoDeEstoque.js';
 import { lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
 import { comoData, diaDe, diaDoCorpo, listarKeyset, paginacaoOpcoes, paginarPorNome, termoDeBusca } from '../patrimonio/patrimonioComum.js';
@@ -240,6 +242,7 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     excluida_por_usuario_id: e.excluida_por_usuario_id,
     motivo_exclusao: e.motivo_exclusao,
     excluida_de: e.excluida_de,
+    operacao_financeira_id: e.operacao_financeira_id ?? null, // D-PROD-671: o lançamento da Central ligado (sem valores)
     itens_historico: e.itens.filter((i) => i.revisao_fim !== null).map(comoItem),
     eventos: e.eventos.map((v) => ({
       id: v.id, tipo: v.tipo, modo: v.modo, revisao_anterior: v.revisao_anterior, revisao_nova: v.revisao_nova,
@@ -402,7 +405,9 @@ const exigirDocumentoLivre = async (tx, cli, empresaId, documento, ignorarEntrad
   if (outra) {
     throw new AppError('ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'já existe uma entrada confirmada com este documento deste fornecedor nesta fazenda; nada foi gravado', { details: { field: 'documento_numero', reason: 'documento_duplicado', entrada_numero: outra.numero } });
   }
-  const financeiro = await lancamentoComEstoqueComDocumento(tx, cli, empresaId, chave, null, fornecedorId);
+  // D-PROD-671 (J10): só a COMPRA da Central que mexe no estoque conflita com a entrada (a venda com o mesmo número não;
+  // o lançamento VINCULADO a uma entrada não mexeu no estoque).
+  const financeiro = await lancamentoQueMexeNoEstoque(tx, cli, empresaId, 'ENTRADA', chave, fornecedorId);
   if (financeiro) {
     throw new AppError('ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'este documento já está em um lançamento confirmado com produtos; a mercadoria entra por ele, não por entrada manual; nada foi gravado', {
       details: { field: 'documento_numero', reason: financeiro.direcao === 'RECEBER' ? 'documento_de_venda' : 'documento_de_compra', lancamento_numero: financeiro.numero },
@@ -575,6 +580,7 @@ export const criar = async (contexto, corpo) => {
             data: {
               id, cliente_id: cli, empresa_id: empresaId, numero, status: STATUS_CONFIRMADA, versao: 1, revisao: 1, motivo: natureza, motivo_id: motivo.id,
               data_entrada: comoData(entrada.data_entrada), fornecedor_id: entrada.fornecedor_id, documento_numero: entrada.documento_numero,
+              documento_chave: chaveNormalizadaDoDocumento(entrada.documento_numero), // D-PROD-671
               centro_custo_id: entrada.centro_custo_id, centro_resultado_id: entrada.centro_resultado_id, observacao: entrada.observacao,
               confirmada_em: agora, confirmada_por_usuario_id: auth.usuarioId ?? null, ...colunasDosAjustesGerais(entrada, conta),
             },
@@ -626,7 +632,9 @@ export const criar = async (contexto, corpo) => {
             },
           });
           await registrarEvento(contexto, { acao: 'entrada_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: { ...paraAuditoria(cabecalho, linhas), ...(despesas.length ? { despesas } : {}) } }, tx);
-          return { httpStatus: 201, body: await carregarDetalhe(tx, cli, empresaId, id) };
+          // D-PROD-671 (J10): documento parecido já lançado → AVISO na resposta (gravou; não bloqueia).
+          const avisos = avisoDeSemelhantes(await documentosSemelhantes(tx, cli, empresaId, { lado: 'ENTRADA', documento: entrada.documento_numero, ignorar: id, parceiroId: entrada.fornecedor_id ?? null }));
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(avisos.length ? { avisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }`. Nenhuma unique gravada aqui tem `operation_id`:
@@ -687,6 +695,20 @@ const provaDeCamadaIntocada = async (tx, cli, itens, acao = 'exclusão') => {
   }
 };
 
+/**
+ * D-PROD-671: a entrada ligada a um lançamento CONFIRMADO da Central (a compra que a paga, com efeito VINCULADO) não
+ * é excluída: cancele ou exclua o lançamento antes (o cancelamento desfaz o vínculo). 422, nada gravado.
+ * @param {any} tx @param {string} cli @param {any} atual
+ */
+const exigirSemVinculoAtivo = async (tx, cli, atual) => {
+  if (!atual.operacao_financeira_id) return;
+  const op = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: atual.operacao_financeira_id } }, select: { numero: true, status: true } });
+  if (!op || op.status !== 'CONFIRMADO') return;
+  throw new AppError('ENTRADA_ESTOQUE_VINCULADA', `esta entrada está ligada ao lançamento financeiro nº ${op.numero}; cancele ou exclua o lançamento antes; nada foi gravado`, {
+    details: { field: 'operacao_financeira_id', reason: 'vinculada_a_lancamento', lancamento_numero: op.numero },
+  });
+};
+
 /** @param {any} contexto @param {string} id @param {Record<string, any>} corpo */
 export const excluir = async (contexto, id, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -708,6 +730,7 @@ export const excluir = async (contexto, id, corpo) => {
           if (!atual) throw naoEncontrada();
           if (atual.status !== STATUS_CONFIRMADA) throw statusInvalido(atual.status);
           if (!Number.isInteger(e.versao) || e.versao !== atual.versao) throw versaoConflito();
+          await exigirSemVinculoAtivo(tx, cli, atual); // D-PROD-671
           const itens = await tx.entradaEstoqueItem.findMany({ where: { cliente_id: cli, entrada_id: id, revisao_fim: null }, orderBy: [{ ordem: 'asc' }], include: { localEstoque: { select: { nome: true } } } });
           if (!itens.length) throw statusInvalido('sem_linhas_vigentes');
           await exigirLocaisEstoque(tx, cli, itens.map((i) => ({ id: i.local_estoque_id, field: 'local_destino_id', exigirAtivo: false })));
@@ -976,6 +999,7 @@ const substituir = async (tx, contexto, e, corpo = {}) => {
     where: { cliente_id_id: { cliente_id: cli, id: e.id } },
     data: {
       motivo: natureza, motivo_id: motivo.id, data_entrada: comoData(nova.data_entrada), fornecedor_id: nova.fornecedor_id, documento_numero: nova.documento_numero,
+      documento_chave: chaveNormalizadaDoDocumento(nova.documento_numero), // D-PROD-671
       centro_custo_id: nova.centro_custo_id, centro_resultado_id: nova.centro_resultado_id, observacao: nova.observacao,
       versao: atual.versao + 1, revisao: revisaoNova, ...colunasDosAjustesGerais(nova, conta), // D-PROD-672
     },
@@ -994,7 +1018,8 @@ const substituir = async (tx, contexto, e, corpo = {}) => {
     dadosAnteriores: { ...paraAuditoria(atual, vigentes), modo: MODO_SUBSTITUICAO },
     dadosNovos: { ...paraAuditoria(depois, linhas), modo: MODO_SUBSTITUICAO, motivo_informado: true, estornos },
   }, tx);
-  return { httpStatus: 200, body: await carregarDetalhe(tx, cli, empresaId, e.id) };
+  const avisos = avisoDeSemelhantes(await documentosSemelhantes(tx, cli, empresaId, { lado: 'ENTRADA', documento: nova.documento_numero, ignorar: e.id, parceiroId: nova.fornecedor_id ?? null }));
+  return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, empresaId, e.id)), ...(avisos.length ? { avisos } : {}) } };
 };
 
 /**

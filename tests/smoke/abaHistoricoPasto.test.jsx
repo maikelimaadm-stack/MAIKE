@@ -252,9 +252,9 @@ const voltarParaTodos = async () => {
   await act(async () => {
     fireEvent.click(botaoMostrar());
   });
-  await act(async () => {
-    fireEvent.click(await screen.findByRole("option", { name: "Todos os registros" }));
-  });
+  // Espera a opção FORA do `act`: dentro dele, a busca desliga o ambiente de teste e qualquer redesenho vira aviso.
+  const opcaoDaLista = await screen.findByRole("option", { name: "Todos os registros" });
+  await act(async () => { fireEvent.click(opcaoDaLista); });
 };
 
 let matchMediaOriginal;
@@ -461,9 +461,8 @@ describe("aba Histórico do pasto — 'Mostrar'", () => {
     await act(async () => {
       fireEvent.click(botaoMostrar());
     });
-    await act(async () => {
-      fireEvent.click(await screen.findByRole("option", { name: "Manejos" }));
-    });
+    const opcaoDaLista = await screen.findByRole("option", { name: "Manejos" });
+    await act(async () => { fireEvent.click(opcaoDaLista); });
     expect(titulos()).toEqual(["Morte", "Nascimento"]);
     await voltarParaTodos();
     expect(titulos()).toHaveLength(7);
@@ -476,9 +475,8 @@ describe("aba Histórico do pasto — 'Mostrar'", () => {
     await act(async () => {
       fireEvent.click(botaoMostrar());
     });
-    await act(async () => {
-      fireEvent.click(await screen.findByRole("option", { name: "Suplementação" }));
-    });
+    const opcaoDaLista = await screen.findByRole("option", { name: "Suplementação" });
+    await act(async () => { fireEvent.click(opcaoDaLista); });
     expect(screen.getByText("Nenhum registro deste tipo neste pasto.").closest(".mk-dp-vazio")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Registros do pasto" })).toBeNull();
     expect(screen.getByText(/^Registros de todas as movimentações/)).toBeTruthy();

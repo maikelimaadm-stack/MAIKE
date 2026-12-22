@@ -10,6 +10,7 @@
  *    a chave → recusa;
  *  - linha gravada com ajuste SEM linha correspondente (o corpo tem menos linhas) → recusa, salvo quando alguma linha
  *    do corpo traz a mesma chave (o cliente conhece o campo; a linha saiu de propósito);
+ *  - a troca explícita para um conteúdo sem produtos tira as linhas e os ajustes delas (D-PROD-671);
  *  - mandar a chave explicitamente (inclusive `null` ou `[]`, para tirar) é aceito;
  *  - documento sem nenhum campo novo (legado) → nada muda.
  *
@@ -34,6 +35,10 @@ export const ajusteAusenteNaEdicao = (gravado, corpo) => {
   for (const campo of gravado.documento) {
     if (!tem(c, campo)) return { field: campo };
   }
+  // D-PROD-671: a troca EXPLÍCITA para um conteúdo sem produtos (`conteudo` no corpo, diferente de COM_PRODUTOS) tira
+  // todas as linhas de propósito, e com elas os ajustes de cada linha: não há linha para levar a chave. Os campos do
+  // DOCUMENTO continuam exigidos acima; a edição que só omite os ajustes (com produtos) segue recusada.
+  if (tem(c, 'conteudo') && c.conteudo !== 'COM_PRODUTOS') return null;
   const itens = Array.isArray(c.itens) ? c.itens : [];
   for (const [indice, campos] of gravado.linhas.entries()) {
     for (const campo of campos) {
