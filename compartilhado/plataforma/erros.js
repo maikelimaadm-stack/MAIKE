@@ -18,3 +18,6 @@ export class ErroPlataforma extends Error {
 
 /** Junta partes de um caminho: `juntar('args[0]', 'onde')` → `args[0].onde`. @param {string} base @param {string} parte */
 export const juntar = (base, parte) => (!base ? parte : parte.startsWith('[') ? `${base}${parte}` : `${base}.${parte}`);
+
+/** O que veio, para escrever numa mensagem: só texto e número saem como estão (um objeto não derruba a mensagem). @param {unknown} v */
+export const emTexto = (v) => (typeof v === 'string' ? v.slice(0, 80) : typeof v === 'number' ? String(v) : typeof v);

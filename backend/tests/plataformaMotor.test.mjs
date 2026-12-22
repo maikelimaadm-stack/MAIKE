@@ -314,3 +314,22 @@ describe('dependências', () => {
     assert.equal(ordenarDependencias(longa).ordem.length, 20000);
   });
 });
+
+describe('pontos da revisão dos relatórios', () => {
+  test('média de inteiros tem casas e serve para outra conta', () => {
+    const campos = { n: { tipo: 'inteiro' }, linhas: { tipo: 'tabela', campos: { n: { tipo: 'inteiro' } } } };
+    const media = { agregar: 'media', tabela: 'linhas', valor: { campo: 'n' } };
+    assert.equal(validarFormula(media, { campos }).tipo, 'decimal');
+    const r = avaliarFormula({ op: 'multiplicar', args: [media, { valor: '3' }] }, { linhas: [{ n: '1' }, { n: '2' }, { n: '2' }] }, { campos, casas: 2 });
+    assert.deepEqual([r.ok, r.valor], [true, '5.00']);
+  });
+  test('objeto no lugar de texto é recusado, não derruba', () => {
+    const ruim = { toString: 1 };
+    const campos = { n: { tipo: 'inteiro' } };
+    for (const f of [{ campo: ruim }, { op: ruim, args: [] }, { agregar: ruim, tabela: 'n' }, { agregar: 'soma', tabela: ruim }, { indicador: ruim }, { parametro: ruim }]) assert.equal(validarFormula(f, { campos }).ok, false);
+    for (const c of [{ campo: ruim, op: 'igual', valor: '1' }, { campo: 'n', op: ruim, valor: '1' }]) assert.equal(validarCondicao(c, { campos }).ok, false);
+  });
+  test('ano pela metade não é data', () => {
+    assert.throws(() => resolverPeriodo({ tipo: 'intervalo', de: '0050-01-01', ate: '0050-01-31' }, '2027-06-15'), { codigo: 'DATA_INVALIDA' });
+  });
+});
