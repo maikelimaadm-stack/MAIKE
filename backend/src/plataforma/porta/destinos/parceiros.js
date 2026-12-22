@@ -6,7 +6,7 @@ import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador
 import { PAPEIS, TIPOS_FUNCIONARIO, aplicarPapelFuncionario, dadosFuncionarioDoCorpo, digitos, lerPapeis } from '../../../modules/fornecedores/fornecedorDominio.js';
 import { textoDoCorpo } from '../../../modules/gestao/gestaoComum.js';
 import { TIPOS_PESSOA } from '../../../modules/gestao/parceiroService.js';
-import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, nomeParecido, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 const [FISICA, JURIDICA] = TIPOS_PESSOA;
 const TEXTOS = ['nome', 'razao_social', 'rg', 'inscricao_estadual', 'nome_responsavel', 'telefone', 'endereco', 'cidade', 'estado', 'cep', 'codigo_ibge', 'observacoes'];
@@ -14,7 +14,7 @@ const TEXTOS = ['nome', 'razao_social', 'rg', 'inscricao_estadual', 'nome_respon
 /** @param {any} p */
 const chaves = (p) => {
   const [cpf, cnpj] = [digitos(p.cpf), digitos(p.cnpj)];
-  return [...mesmo('cpf', 'mesmo CPF', cpf), ...mesmo('cnpj', 'mesmo CNPJ', cnpj), ...nomeParecido(p.nome, cnpj || cpf || null)];
+  return [...mesmo('cpf', 'mesmo CPF', cpf), ...mesmo('cnpj', 'mesmo CNPJ', cnpj), ...nomeParecido(p.nome, { documento: cnpj || cpf })];
 };
 
 export const DESTINO_PARCEIROS = Object.freeze({
@@ -30,10 +30,10 @@ export const DESTINO_PARCEIROS = Object.freeze({
     { id: 'tipo_pessoa', nome: 'Tipo de pessoa', tipo: 'opcao', sinonimos: ['Pessoa', 'PF/PJ', 'Física/Jurídica', 'Natureza'] },
     { id: 'razao_social', nome: 'Razão social', tipo: 'texto', maximo_de_letras: 255, sinonimos: ['Nome empresarial'] },
     { id: 'rg', nome: 'RG', tipo: 'codigo', maximo_de_letras: 32, sinonimos: ['Identidade'] },
-    { id: 'data_nascimento', nome: 'Data de nascimento', tipo: 'data', sinonimos: ['Nascimento', 'Dt nascimento', 'Birth date'] },
+    { id: 'data_nascimento', nome: 'Data de nascimento', tipo: 'data', ate_hoje: true, sinonimos: ['Nascimento', 'Dt nascimento', 'Birth date'] },
     { id: 'inscricao_estadual', nome: 'Inscrição estadual', tipo: 'codigo', maximo_de_letras: 64, sinonimos: ['IE', 'Insc. estadual'] },
     { id: 'nome_responsavel', nome: 'Responsável', tipo: 'texto', maximo_de_letras: 255, sinonimos: ['Contato', 'Nome do responsável', 'Nome do contato'] },
-    { id: 'telefone', nome: 'Telefone', tipo: 'codigo', maximo_de_letras: 64, sinonimos: ['Fone', 'Celular', 'Tel', 'Telefone celular', 'Phone', 'Teléfono'] },
+    { id: 'telefone', nome: 'Telefone', tipo: 'codigo', conteudo: 'telefone', maximo_de_letras: 64, sinonimos: ['Fone', 'Celular', 'Tel', 'Telefone celular', 'Phone', 'Teléfono'] },
     { id: 'email', nome: 'E-mail', tipo: 'email', sinonimos: ['Email', 'Correio eletrônico', 'Correo'] },
     { id: 'endereco', nome: 'Endereço', tipo: 'texto', maximo_de_letras: 255, sinonimos: ['Logradouro', 'Rua', 'Address', 'Dirección'] },
     { id: 'cidade', nome: 'Cidade', tipo: 'texto', maximo_de_letras: 128, sinonimos: ['Município', 'City', 'Ciudad'] },
@@ -60,6 +60,8 @@ export const DESTINO_PARCEIROS = Object.freeze({
     await db.fornecedor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, cpf: true, cnpj: true, numero_cadastro: true }, take: TETO_DE_CADASTROS }),
     chaves, (p) => `nº ${p.numero_cadastro}`,
   ),
+  /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
+  gravados: (db, onde, recibos) => osQueExistem(db.fornecedor, onde, recibos),
   chaves,
   /** @param {Record<string, any>} v */
   montar: ({ documento, cpf, cnpj, ...resto }) => {

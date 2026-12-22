@@ -1,13 +1,17 @@
 /**
  * Importador — a célula como ela é guardada, igual para qualquer formato de arquivo.
  *
- * `null` (vazia) | texto | `{ n }` número exato em texto canônico | `{ d }` data ("AAAA-MM-DD", com "THH:MM" se tiver hora)
+ * `null` (vazia) | texto | `{ n }` número exato em texto canônico, com o que o formato da célula diz (`t`: os algarismos com os
+ * zeros do começo, de "00000"; `s`: o símbolo de moeda) | `{ d }` data ("AAAA-MM-DD", com "THH:MM" se tiver hora)
  * | `{ b }` sim/não | `{ e }` célula que não dá para ler (o código está em `ERROS_DE_CELULA`).
  */
-/** @typedef {null|string|{ n: string }|{ d: string }|{ b: boolean }|{ e: string }} Celula */
+/** @typedef {null|string|{ n: string, t?: string, s?: string }|{ d: string }|{ b: boolean }|{ e: string }} Celula */
 
-/** Quanto cabe numa importação. Quem lê pode apertar; afrouxar pede olhar o tempo e a memória do servidor. */
-export const LIMITES = Object.freeze({ bytes: 3 * 1024 * 1024, linhas: 5000, colunas: 60, abas: 20, texto: 4000 });
+/**
+ * Quanto cabe numa importação. Quem lê pode apertar; afrouxar pede olhar o tempo e a memória do servidor. `letras`: a soma
+ * do que está em todas as células, porque o arquivo guarda um texto repetido uma vez só e a célula, uma vez cada.
+ */
+export const LIMITES = Object.freeze({ bytes: 3 * 1024 * 1024, linhas: 5000, colunas: 60, abas: 20, texto: 4000, letras: 10_000_000 });
 
 export const ERROS_DE_CELULA = Object.freeze({
   FORMULA: 'a célula tem uma fórmula sem resultado; copie e cole como valor',
@@ -18,7 +22,13 @@ export const ERROS_DE_CELULA = Object.freeze({
 });
 
 // Caracteres de controle e metades de emoji não entram no banco.
-const SUJEIRA = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFEFF]|[\uD800-\uDFFF]/gu;
+const SUJEIRA = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFEFF]|[\uD800-\uDFFF]/gu;
+/** O texto sem o que o banco recusa. @param {unknown} t */
+export const semSujeira = (t) => String(t ?? '').replace(SUJEIRA, '');
+/** Corta sem partir um emoji ao meio. @param {string} t @param {number} letras */
+export const cortar = (t, letras) => (t.length <= letras ? t : [...t.slice(0, letras * 2)].slice(0, letras).join(''));
+/** Parece documento, telefone ou e-mail de alguém? Isso não vai para resumo, aviso nem motivo. @param {string} t */
+export const pareceDeGente = (t) => t.replace(/\D/g, '').length >= 6 || t.includes('@');
 
 /**
  * O texto limpo, ou a célula de erro. Texto que começa com "=" é fórmula: nunca é calculada nem guardada como nome. O
@@ -26,7 +36,7 @@ const SUJEIRA = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFEFF]|[\uD800-\uDFFF]/
  * @param {string} bruto @returns {Celula}
  */
 export const celulaDeTexto = (bruto) => {
-  const t = bruto.replace(SUJEIRA, '').replace(/\r\n?/g, '\n').replace(/\u00A0/g, ' ').trim();
+  const t = semSujeira(bruto).replace(/\r\n?/g, '\n').replace(/\u00A0/g, ' ').trim();
   if (!t) return null;
   if (t.length > LIMITES.texto) return { e: 'TEXTO_GRANDE' };
   if (t[0] !== '=') return t;
@@ -38,7 +48,7 @@ export const celulaDeTexto = (bruto) => {
 export const textoDaCelula = (c) => {
   if (c === null || c === undefined) return '';
   if (typeof c === 'string') return c;
-  if ('n' in c) return c.n;
+  if ('n' in c) return c.t ?? c.n;
   if ('d' in c) return c.d.replace('T', ' ');
   if ('b' in c) return c.b ? 'Sim' : 'Não';
   return '#ERRO';

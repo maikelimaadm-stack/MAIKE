@@ -1,7 +1,7 @@
 /** Importar produtos: a operação é a do cadastro de produto, com as regras dela. */
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { CARENCIA_MAXIMA_DIAS, UNIDADES_ESTOQUE, UNIDADE_ESTOQUE_MAX } from '../../../modules/produtos/produtoService.js';
-import { TETO_DE_CADASTROS, mesmo, nomeParecido, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, mesmo, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 /** As opções da tela do produto (a rota aceita qualquer texto; a importação só estas, para não criar outra grafia). */
 const TIPOS_DE_USO = ['Administrativo', 'Infraestrutura', 'Investimento', 'Lavoura', 'Manutenção', 'Máquinas', 'Nutrição Animal', 'Operacional', 'Outros', 'Produção Animal'];
@@ -59,6 +59,8 @@ export const DESTINO_PRODUTOS = Object.freeze({
     await db.produto.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome_produto: true, codigo_barras: true, numero_produto: true }, take: TETO_DE_CADASTROS }),
     chaves, (p) => `nº ${p.numero_produto}`,
   ),
+  /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
+  gravados: (db, onde, recibos) => osQueExistem(db.produto, onde, recibos),
   chaves,
   /** @param {Record<string, any>} v */
   montar: (v) => {

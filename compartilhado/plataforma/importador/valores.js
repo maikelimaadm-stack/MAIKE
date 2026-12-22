@@ -6,7 +6,7 @@
  */
 import { arredondar, comparar, escreverDecimal, lerDecimal } from '../decimal.js';
 import { ehDia } from '../periodos.js';
-import { ERROS_DE_CELULA, chaveDoTexto, textoDaCelula } from './celulas.js';
+import { ERROS_DE_CELULA, chaveDoTexto, cortar, textoDaCelula } from './celulas.js';
 
 /** @typedef {import('./celulas.js').Celula} Celula */
 /** Um documento de pessoa ou empresa que o destino conhece. @typedef {{ id: string, digitos: number, valido: (v: string) => boolean }} Documento */
@@ -19,15 +19,26 @@ const SIMBOLOS = Object.freeze({
   BRL: ['r$'], USD: ['us$', 'u$s', '$'], EUR: ['€'], PYG: ['₲', 'gs', 'gs.'], ARS: ['$', 'ar$'], UYU: ['$', '$u'], BOB: ['bs', 'bs.'], MXN: ['$', 'mx$'],
   CAD: ['$', 'c$', 'ca$'], AUD: ['$', 'a$', 'au$'], JPY: ['¥', '￥'], KWD: ['kd'], GBP: ['£'],
 });
+/** Todo símbolo e sigla que se reconhece como moeda, da fazenda ou não. */
+export const MOEDAS_CONHECIDAS = new Set([...Object.values(SIMBOLOS).flat(), ...Object.keys(SIMBOLOS).map((m) => m.toLowerCase())]);
+/** O símbolo é da moeda da fazenda? @param {string} simbolo @param {string} moeda */
+const ehDaMoeda = (simbolo, moeda) => simbolo === moeda.toLowerCase() || (Object.hasOwn(SIMBOLOS, moeda) && /** @type {readonly string[]} */ (SIMBOLOS[/** @type {keyof typeof SIMBOLOS} */ (moeda)]).includes(simbolo));
 const MESES = Object.freeze({
   jan: 1, ene: 1, fev: 2, feb: 2, mar: 3, abr: 4, apr: 4, mai: 5, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, set: 9, sep: 9, sept: 9, out: 10, oct: 10, nov: 11, dez: 12, dic: 12, dec: 12,
 });
+
+/** O maior texto que se tenta ler como número ou data. Texto de célula não vai para expressão sem passar por aqui. */
+const ESCRITA_MAXIMA = 100;
+/** A planilha guarda 15 algarismos; do 16º em diante ela já trocou por zero. */
+const ALGARISMOS_CERTOS = 15;
 
 // ── Número ──
 
 /** Separa o símbolo de moeda do número. @param {string} t @returns {{ corpo: string, simbolo: string|null, negativo: boolean }} */
 const partesDoNumero = (t) => {
-  let corpo = t.trim().replace(/−/g, '-');
+  // Os espaços repetidos viram um só antes da expressão: com muitos seguidos, ela tentaria todas as divisões entre eles.
+  let corpo = t.trim().replace(/\s+/g, ' ').replace(/−/g, '-');
+  if (corpo.length > ESCRITA_MAXIMA) return { corpo: '', simbolo: null, negativo: false };
   let negativo = false;
   const parenteses = /^\((.*)\)$/.exec(corpo);
   if (parenteses) { negativo = true; corpo = parenteses[1].trim(); }
@@ -75,6 +86,7 @@ const ano = (a) => (a.length > 2 ? Number(a) : Number(a) + (Number(a) < 50 ? 200
  * @param {string} t @returns {{ unica?: string, dma?: string|null, mda?: string|null }|null}
  */
 const leiturasDaData = (t) => {
+  if (t.length > ESCRITA_MAXIMA) return null;
   const s = t.trim().toLowerCase().replace(/[t ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*(z|[ap]\.?m\.?|[+-]\d{2}:?\d{2})?$/, '').trim();
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
   if (m) { const d = dia(Number(m[1]), Number(m[2]), Number(m[3])); return d ? { unica: d } : null; }
@@ -103,8 +115,13 @@ export const pistaDaData = (t) => {
 /**
  * O formato que a coluna inteira mostra. `ambiguo`: há valores com duas leituras e nenhum que decida; `misturado`: há
  * prova dos dois lados. Nos dois casos a pessoa escolhe, e a linha que não couber na escolha vira erro.
+ *
+ * `trocadas`: a coluna tem texto que prova uma escrita e, no meio, datas de verdade (todas até o dia 12, ou qualquer uma se o
+ * texto começa pelo mês). É o que sobra de um CSV
+ * aberto numa planilha de outro país: "04/25" ficou texto, e "05/04" virou 5 de abril em vez de 4 de maio. Não há como
+ * saber pelo arquivo, então a pessoa escolhe e é avisada.
  * @param {ReadonlyArray<Celula|undefined>} celulas @param {(t: string) => string|null} pista
- * @returns {{ situacao: 'certo'|'ambiguo'|'misturado'|'tanto_faz', formato: string|null, lidos: number, exemplo: string|null }}
+ * @returns {{ situacao: 'certo'|'ambiguo'|'misturado'|'tanto_faz', formato: string|null, lidos: number, exemplo: string|null, trocadas?: number }}
  */
 export const formatoDaColuna = (celulas, pista) => {
   /** @type {Record<string, number>} */
@@ -112,7 +129,10 @@ export const formatoDaColuna = (celulas, pista) => {
   let duvidas = 0;
   let lidos = 0;
   let exemplo = null;
+  let datas = 0;
+  let certas = 0;
   for (const c of celulas) {
+    if (c && typeof c === 'object' && 'd' in c) { datas += 1; if (Number(c.d.slice(8, 10)) > 12) certas += 1; }
     const p = typeof c === 'string' ? pista(c) : null;
     if (!p) continue;
     lidos += 1;
@@ -120,6 +140,7 @@ export const formatoDaColuna = (celulas, pista) => {
   }
   const lados = Object.keys(provas);
   if (lados.length > 1) return { situacao: 'misturado', formato: null, lidos, exemplo };
+  if (lados.length && datas && (lados[0] === 'mda' || !certas)) return { situacao: 'misturado', formato: null, lidos, exemplo, trocadas: datas };
   if (lados.length) return { situacao: 'certo', formato: lados[0], lidos, exemplo: null };
   return { situacao: duvidas ? 'ambiguo' : 'tanto_faz', formato: null, lidos, exemplo };
 };
@@ -128,13 +149,17 @@ export const formatoDaColuna = (celulas, pista) => {
 
 const SIM = new Set(['sim', 's', 'si', 'yes', 'y', 'true', 'verdadeiro', 'v', '1', 'x', 'ativo', 'ativa', 'active', 'activo']);
 const NAO = new Set(['nao', 'n', 'no', 'false', 'falso', 'f', '0', 'inativo', 'inativa', 'inactive', 'inactivo']);
+/** Sim ou não, `null` se não for nenhum dos dois. @param {string} texto */
+export const simOuNao = (texto) => { const k = chaveDoTexto(cortar(texto, ESCRITA_MAXIMA)); return SIM.has(k) ? true : NAO.has(k) ? false : null; };
+/** Partes separadas por ponto, sem duas leituras da mesma letra: o tempo não cresce com o tamanho. @param {string} t */
+export const ehEmail = (t) => t.length <= 254 && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(t);
 /** @param {string} codigo @param {string} mensagem */
 const erro = (codigo, mensagem) => ({ erro: { codigo, mensagem } });
 const soDigitos = (/** @type {string} */ t) => t.replace(/\D/g, '');
 
 /**
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, minimo?: string, maximo?: string, maximo_de_letras?: number, documentos?: readonly string[], varios?: boolean }} CampoDoDestino
- * @typedef {{ documentos?: readonly Documento[], moeda?: string, listas?: Record<string, ListaDeNomes> }} ContextoDaConversao
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, minimo?: string, maximo?: string, maximo_de_letras?: number, documentos?: readonly string[], varios?: boolean, ate_hoje?: boolean }} CampoDoDestino
+ * @typedef {{ documentos?: readonly Documento[], moeda?: string, listas?: Record<string, ListaDeNomes>, ultimo_dia?: string }} ContextoDaConversao
  * @typedef {{ valor?: any, aviso?: string, erro?: { codigo: string, mensagem: string } }} Convertido
  */
 
@@ -143,15 +168,18 @@ const lerNumeroDoCampo = (campo, c, formato, contexto) => {
   const inteiro = campo.tipo === 'inteiro';
   /** @type {string|null} */
   let canonico = null;
-  if (c && typeof c === 'object' && 'n' in c) canonico = c.n;
+  const moeda = contexto.moeda ?? '';
+  const outraMoeda = () => erro('MOEDA_DIFERENTE', `o valor não está na moeda da fazenda (${moeda})`);
+  if (c && typeof c === 'object' && 'n' in c) {
+    if (c.s && campo.tipo === 'dinheiro' && !ehDaMoeda(c.s, moeda)) return outraMoeda();
+    canonico = c.n;
+  }
   else if (typeof c === 'string') {
     const { corpo, simbolo, negativo } = partesDoNumero(c);
     if (!corpo) return erro('NUMERO_INVALIDO', 'não é um número');
     if (simbolo) {
-      const moeda = contexto.moeda ?? '';
-      const aceitos = Object.hasOwn(SIMBOLOS, moeda) ? SIMBOLOS[/** @type {keyof typeof SIMBOLOS} */ (moeda)] : [];
       if (campo.tipo !== 'dinheiro') return erro('NUMERO_INVALIDO', 'há um texto junto do número');
-      if (![...aceitos, moeda.toLowerCase()].includes(simbolo)) return erro('MOEDA_DIFERENTE', `o valor não está na moeda da fazenda (${moeda})`);
+      if (!ehDaMoeda(simbolo, moeda)) return outraMoeda();
     }
     const pista = pistaDoNumero(corpo);
     if (pista === 'ambiguo' && !formato) return erro('FORMATO_AMBIGUO', 'diga se a vírgula desta coluna separa as casas ou o milhar');
@@ -199,6 +227,17 @@ const lerOpcao = (campo, texto, contexto) => {
 };
 
 /**
+ * A data de algo que já aconteceu (nascimento, compra) não pode ser depois de hoje. Quando é, quase sempre foi o ano com dois
+ * algarismos ("45"): não se adivinha o século. O que foi lido de dois algarismos volta escrito inteiro, para a pessoa ver.
+ * @param {CampoDoDestino} campo @param {string} dia @param {boolean} curto @param {ContextoDaConversao} contexto @returns {Convertido}
+ */
+const conferirDia = (campo, dia, curto, contexto) => {
+  if (!campo.ate_hoje) return { valor: dia };
+  if (contexto.ultimo_dia && dia > contexto.ultimo_dia) return erro('DATA_NO_FUTURO', curto ? 'o ano com dois algarismos cairia depois de hoje; escreva o ano com quatro' : 'a data é depois de hoje');
+  return { valor: dia, ...(curto ? { aviso: `o ano com dois algarismos foi lido como ${dia.slice(0, 4)}` } : {}) };
+};
+
+/**
  * O valor do campo, um erro com o motivo, ou `{ valor: null }` quando a célula está vazia. O motivo nunca repete o que
  * está escrito na célula: ele vai para telas e relatórios, e a célula pode ser um documento.
  * @param {CampoDoDestino} campo @param {Celula|undefined} c @param {string|null} formato @param {ContextoDaConversao} contexto @returns {Convertido}
@@ -212,24 +251,27 @@ export const converter = (campo, c, formato, contexto) => {
     case 'decimal':
     case 'dinheiro': return lerNumeroDoCampo(campo, c, formato, contexto);
     case 'data': {
-      if (typeof c === 'object') return 'd' in c && ehDia(c.d.slice(0, 10)) ? { valor: c.d.slice(0, 10) } : erro('DATA_INVALIDA', 'não é uma data');
+      if (typeof c === 'object') return 'd' in c && ehDia(c.d.slice(0, 10)) ? conferirDia(campo, c.d.slice(0, 10), false, contexto) : erro('DATA_INVALIDA', 'não é uma data');
       const l = leiturasDaData(c);
       if (!l) return erro('DATA_INVALIDA', 'não é uma data que exista');
-      if (l.unica) return { valor: l.unica };
+      const curto = !/\d{4}/.test(c);
+      if (l.unica) return conferirDia(campo, l.unica, curto, contexto);
       if (!formato && l.dma && l.mda) return erro('FORMATO_AMBIGUO', 'diga se a data desta coluna começa pelo dia ou pelo mês');
       const v = formato ? l[/** @type {'dma'|'mda'} */ (formato)] : l.dma ?? l.mda;
-      return v ? { valor: v } : erro('DATA_INVALIDA', 'a data não está no formato escolhido para a coluna');
+      return v ? conferirDia(campo, v, curto, contexto) : erro('DATA_INVALIDA', 'a data não está no formato escolhido para a coluna');
     }
     case 'booleano': {
       if (typeof c === 'object' && 'b' in c) return { valor: c.b };
-      const k = chaveDoTexto(texto);
-      return SIM.has(k) ? { valor: true } : NAO.has(k) ? { valor: false } : erro('SIM_OU_NAO', 'escreva Sim ou Não');
+      const v = simOuNao(texto);
+      return v === null ? erro('SIM_OU_NAO', 'escreva Sim ou Não') : { valor: v };
     }
     case 'documento': return lerDocumento(campo, texto, contexto);
     case 'opcao': return lerOpcao(campo, texto, contexto);
-    case 'email': return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto) ? { valor: texto } : erro('EMAIL_INVALIDO', 'o e-mail está incompleto');
+    case 'email': return ehEmail(texto) ? { valor: texto } : erro('EMAIL_INVALIDO', 'o e-mail está incompleto');
     default: {
-      if (campo.tipo === 'codigo' && typeof c === 'object' && 'd' in c) return erro('CODIGO_CORTADO', 'a planilha trocou o código por uma data; formate a coluna como texto');
+      const o_que = campo.tipo === 'codigo' ? 'código' : 'texto';
+      if (typeof c === 'object' && 'd' in c) return erro('CODIGO_CORTADO', `a planilha trocou o ${o_que} por uma data; formate a coluna como texto`);
+      if (typeof c === 'object' && 'n' in c && c.n.replace(/^-|\..*$/g, '').length > ALGARISMOS_CERTOS) return erro('CODIGO_CORTADO', `o número passa de ${ALGARISMOS_CERTOS} algarismos e a planilha trocou os últimos por zero; formate a coluna como texto`);
       if (campo.tipo === 'codigo' && /^\d+([.,]\d+)?e\+\d+$/i.test(texto)) return erro('CODIGO_CORTADO', 'a planilha trocou o código por um número abreviado e perdeu algarismos; formate a coluna como texto');
       if (campo.maximo_de_letras && [...texto].length > campo.maximo_de_letras) return erro('TEXTO_GRANDE', `passa de ${campo.maximo_de_letras} caracteres`);
       return { valor: texto };

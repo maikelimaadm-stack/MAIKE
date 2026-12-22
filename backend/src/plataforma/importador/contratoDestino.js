@@ -3,13 +3,15 @@
  *
  * Um destino declara os campos (com os nomes que as planilhas costumam usar), de onde vêm as listas, o que conta como
  * repetição e como a linha vira o corpo da operação. Ele nunca grava: quem grava é a rota real da operação, com a sessão de
- * quem confirmou. Vale para operação em que cada linha é um registro novo; a que junta várias linhas num documento só
+ * quem confirmou. `gravados` diz quais recibos já viraram registro, para o cancelamento contar o que uma queda deixou sem marcar.
+ * Vale para operação em que cada linha é um registro novo; a que junta várias linhas num documento só
  * (entrada de estoque, lançamento com itens) ainda não cabe, e por isso está em `DESTINOS_PREPARADOS`.
  *
  * @typedef {import('../../../../compartilhado/plataforma/importador/conferir.js').DestinoDaConferencia & import('../../../../compartilhado/plataforma/importador/reconhecer.js').DestinoVisto & {
  *   operacao: string,
  *   listas: (db: any, onde: { clienteId: string, empresaId: string }) => Promise<Record<string, import('../../../../compartilhado/plataforma/importador/valores.js').ListaDeNomes>>,
- *   existentes: (db: any, onde: { clienteId: string, empresaId: string }) => Promise<Map<string, Array<{ id: string, rotulo: string, distingue?: string|null }>>>,
+ *   existentes: (db: any, onde: { clienteId: string, empresaId: string }) => Promise<Map<string, Array<{ id: string, rotulo: string, distingue?: import('../../../../compartilhado/plataforma/importador/conferir.js').Sinais }>>>,
+ *   gravados: (db: any, onde: { clienteId: string, empresaId: string }, recibos: string[]) => Promise<string[]>,
  *   preparar?: (contexto: any) => Promise<void>,
  * }} Destino
  */
@@ -36,7 +38,7 @@ export const montarDestinos = (destinos, operacoes) => {
       ids.add(c.id);
     }
     for (const g of d.um_destes ?? []) if (!g.campos.every((c) => ids.has(c))) falha('grupo com campo que não existe');
-    for (const f of /** @type {const} */ (['listas', 'existentes', 'montar', 'chaves'])) if (typeof d[f] !== 'function') falha(`falta ${f}`);
+    for (const f of /** @type {const} */ (['listas', 'existentes', 'gravados', 'montar', 'chaves'])) if (typeof d[f] !== 'function') falha(`falta ${f}`);
     mapa.set(d.id, d);
   }
   return mapa;

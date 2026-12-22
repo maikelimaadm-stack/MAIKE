@@ -3,19 +3,23 @@
  *
  * Tudo aqui é SUGESTÃO, com a confiança e o motivo. Nada entra na importação sem a pessoa confirmar a correspondência.
  */
-import { chaveDoTexto, textoDaCelula } from './celulas.js';
-import { formatoDaColuna, pistaDaData, pistaDoNumero } from './valores.js';
+import { chaveDoTexto, cortar, textoDaCelula } from './celulas.js';
+import { ehEmail, formatoDaColuna, pistaDaData, pistaDoNumero, simOuNao } from './valores.js';
 
 /** @typedef {import('./celulas.js').Celula} Celula @typedef {import('./xlsx.js').LinhaLida} LinhaLida */
-/** @typedef {import('./valores.js').CampoDoDestino & { obrigatorio?: boolean, sinonimos?: readonly string[] }} Campo */
+/** @typedef {import('./valores.js').CampoDoDestino & { obrigatorio?: boolean, sinonimos?: readonly string[], conteudo?: string }} Campo `conteudo`: o tipo de coluna que sozinho já lembra este campo */
 /** @typedef {{ id: string, nome: string, campos: readonly Campo[], fora?: ReadonlyArray<{ sinonimos: readonly string[], motivo: string }>, nome_da_linha?: readonly string[] }} DestinoVisto */
 
 const LINHAS_DO_CABECALHO = 20;
 const EXEMPLOS = 3;
 const NOTA_MINIMA = 50;
+/** Título de tabela é curto; o resto de um texto grande não ajuda a reconhecer. */
+const TITULO_MAXIMO = 200;
+/** Telefone escrito como telefone. CEP tem a mesma cara e fica de fora. @param {string} t */
+const ehTelefone = (t) => t.length <= 20 && /[ ()+-]/.test(t) && /^[+(]?[\d ()-]+$/.test(t) && !/^\d{5}-\d{3}$/.test(t) && /^\d{8,13}$/.test(t.replace(/\D/g, ''));
 
 /** O título sem a unidade entre parênteses: "Valor (R$)" é "valor". @param {unknown} v */
-const chaveDoTitulo = (v) => chaveDoTexto(String(v ?? '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')) || chaveDoTexto(v);
+const chaveDoTitulo = (v) => { const t = cortar(String(v ?? ''), TITULO_MAXIMO); return chaveDoTexto(t.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' ')) || chaveDoTexto(t); };
 
 /** Os nomes de um campo: rótulo primeiro, depois os sinônimos, na ordem de preferência. @param {Campo} campo */
 const nomesDoCampo = (campo) => [campo.nome, ...(campo.sinonimos ?? [])].map(chaveDoTexto);
@@ -54,28 +58,37 @@ export const descreverColuna = (celulas, documentos = []) => {
   const exemplos = [];
   const distintos = new Set();
   let cheias = 0;
+  let logicas = 0;
+  let inteiros = 0;
   for (const c of celulas) {
     if (c === null || c === undefined) continue;
     cheias += 1;
     const t = textoDaCelula(c);
     if (distintos.size < 200) distintos.add(t);
     if (exemplos.length < EXEMPLOS && !exemplos.includes(t)) exemplos.push(t);
+    if (simOuNao(t) !== null) logicas += 1;
     const digitos = t.replace(/\D/g, '');
     const doc = /^[\d.\-/ ]+$/.test(t) ? documentos.find((d) => d.digitos === digitos.length && d.valido(digitos)) : null;
+    if (!doc && /^[1-9]\d{9,12}$/.test(t) && !(typeof c === 'object' && 'n' in c && c.s)) inteiros += 1;
     if (doc) soma(doc.id);
-    else if (typeof c === 'object') soma('n' in c ? 'numero' : 'd' in c ? 'data' : 'b' in c ? 'sim_nao' : 'erro');
-    else if (/[@]/.test(c) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) soma('email');
+    else if (typeof c === 'object') soma('n' in c ? (c.s ? 'dinheiro' : 'numero') : 'd' in c ? 'data' : 'b' in c ? 'sim_nao' : 'erro');
+    else if (c.includes('@') && ehEmail(c)) soma('email');
     else if (pistaDaData(c)) soma('data');
     else if (pistaDoNumero(c)) soma(/^0\d/.test(c) ? 'codigo' : /[^\d.,\s()-]/.test(c) ? 'dinheiro' : 'numero');
     else if (/^(sim|n[aã]o)$/i.test(c)) soma('sim_nao');
+    else if (ehTelefone(c)) soma('telefone');
     else if (/\d/.test(c) && /^\S{2,24}$/.test(c)) soma('codigo');
     else soma('texto');
   }
+  // Numa coluna de telefones, o que veio só com os algarismos também é telefone.
+  if (tipos.telefone && inteiros) { tipos.telefone += inteiros; tipos.numero -= inteiros; }
   const [maior] = Object.entries(tipos).sort((a, b) => b[1] - a[1]);
   const numerico = (tipos.numero ?? 0) + (tipos.dinheiro ?? 0);
   const tipo = !cheias ? 'vazia' : numerico / cheias >= 0.8 ? (tipos.dinheiro ? 'dinheiro' : 'numero') : maior[1] / cheias >= 0.8 ? maior[0] : 'texto';
   return {
     tipo, cheias, exemplos, distintos: distintos.size,
+    // Só "1" repetido pode ser número de lote; "1" e "0" são sim e não.
+    sim_ou_nao: cheias > 0 && logicas / cheias >= 0.8 && !(tipo === 'numero' && distintos.size === 1),
     data: tipo === 'data' ? formatoDaColuna(celulas, pistaDaData) : null,
     numero: numerico ? formatoDaColuna(celulas, pistaDoNumero) : null,
   };
@@ -94,14 +107,25 @@ export const lerColunas = (linhas, cabecalho, documentos = []) => {
     .filter((c) => c.titulo || c.cheias);
 };
 
+/** Conteúdo que é claramente de outro campo, mesmo com o título certo: "Contato" com telefones não é o responsável. */
+const DE_OUTRO_CAMPO = ['telefone', 'email', 'cpf', 'cnpj'];
+/** Quanto o conteúdo tira da nota do título. @param {Campo} campo @param {ColunaVista} c @returns {number} */
+const desconto = (campo, c) => {
+  if (c.tipo === 'vazia' || c.tipo === 'erro') return 0;
+  // Sim ou não: sem um dos dois na coluna, "Lote" é o número do lote, e não "controla lote".
+  if (campo.tipo === 'booleano') return c.sim_ou_nao ? 0 : 100;
+  if (campo.tipo === 'texto' && DE_OUTRO_CAMPO.includes(c.tipo)) return 60;
+  // Nome feito de um código ("SAL-01") existe, mas a coluna de texto ao lado, se houver, é mais nome do que ela.
+  if (campo.tipo === 'texto' && campo.obrigatorio && c.tipo === 'codigo') return 15;
+  return combina(campo, c) ? 0 : 40;
+};
 /** O tipo da coluna cabe no campo? @param {Campo} campo @param {ColunaVista} c */
 const combina = (campo, c) => {
-  if (c.tipo === 'vazia' || c.tipo === 'erro') return true;
   if (campo.tipo === 'data') return c.tipo === 'data';
   if (['inteiro', 'decimal', 'dinheiro'].includes(campo.tipo)) return c.tipo === 'numero' || c.tipo === 'dinheiro';
-  if (campo.tipo === 'documento') return !['data', 'email', 'dinheiro', 'texto'].includes(c.tipo);
+  if (campo.tipo === 'documento') return !['data', 'email', 'dinheiro', 'texto', 'telefone'].includes(c.tipo);
   if (campo.tipo === 'email') return c.tipo === 'email' || c.tipo === 'texto';
-  if (campo.tipo === 'texto') return c.tipo !== 'data';
+  if (campo.tipo === 'texto') return !['data', 'numero', 'dinheiro'].includes(c.tipo);
   return true;
 };
 
@@ -117,9 +141,10 @@ const pontuar = (campo, c) => {
     // Só nome de duas palavras ou mais vale por conter: "nome" sozinho está em título demais.
     if (nomes.some((n) => n.includes(' ') && n.split(' ').every((p) => palavras.includes(p)))) { nota = 65; motivo = 'o título contém o nome do campo'; } else if (nomes.some((n) => n.split(' ').length > 1 && palavras.length > 1 && palavras.every((p) => n.split(' ').includes(p)))) { nota = 55; motivo = 'o título lembra o nome do campo'; }
   }
-  const peloConteudo = (campo.tipo === 'documento' && campo.documentos?.length === 1 && campo.documentos[0] === c.tipo) || (campo.tipo === 'email' && c.tipo === 'email');
+  const peloConteudo = (campo.tipo === 'documento' && campo.documentos?.length === 1 && campo.documentos[0] === c.tipo) || (campo.tipo === 'email' && c.tipo === 'email') || (campo.conteudo !== undefined && campo.conteudo === c.tipo);
   if (peloConteudo && nota < 60) { nota = 60; motivo = 'o conteúdo da coluna é deste tipo'; }
-  if (nota && !combina(campo, c)) { nota -= 40; motivo += ', mas o conteúdo não parece ser'; }
+  const tira = nota ? desconto(campo, c) : 0;
+  if (tira) { nota -= tira; motivo += ', mas o conteúdo não parece ser'; }
   return { nota, motivo };
 };
 /** @param {number} nota */

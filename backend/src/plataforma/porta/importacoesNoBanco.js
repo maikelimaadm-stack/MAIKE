@@ -19,13 +19,17 @@ const daImportacao = (/** @type {any} */ i) => ({ cliente_id: i.cliente_id, impo
 
 export const importacoesNoBanco = Object.freeze({
   /**
-   * Guarda a planilha lida. O mesmo envio repetido devolve a mesma importação.
-   * @param {any} contexto @param {{ operationId: string, dados: any, linhas: Array<{ aba: number, numero: number, celulas: any[] }>, limite_abertas: number }} p
-   * @returns {Promise<string|null>} o id, ou `null` com importações abertas demais
+   * Guarda a planilha lida. O mesmo envio repetido devolve a mesma importação. O limite de abertas é por cadastro (quem só
+   * faz um não vê as dos outros), contado uma pessoa por vez, e a recusa desfaz o recibo: o mesmo envio vale depois que
+   * alguém termina ou cancela.
+   * @param {any} contexto
+   * @param {{ operationId: string, separador: string|null, dados: any, linhas: Array<{ aba: number, numero: number, celulas: any[] }>, limite: { abertas: number, desde: Date, erro: () => Error } }} p `desde`: aberta antes disto já venceu
+   * @returns {Promise<string>} o id
    */
-  criar: async (contexto, { operationId, dados, linhas, limite_abertas: limite }) => (await emGravacao(contexto, ({ tx, acesso, umaVezSo, anotar }) => umaVezSo('importacao.ler', operationId, { empresa: dados.empresa_id, destino: dados.destino, arquivo: dados.arquivo_digest, nome: dados.arquivo_nome }, async () => {
-    const abertas = await tx.importacao.count({ where: { cliente_id: acesso.clienteId, empresa_id: dados.empresa_id, situacao: { in: [...ABERTAS] } } });
-    if (abertas >= limite) return null;
+  criar: async (contexto, { operationId, separador, dados, linhas, limite }) => (await emGravacao(contexto, ({ tx, acesso, umaVezSo, anotar }) => umaVezSo('importacao.ler', operationId, { empresa: dados.empresa_id, destino: dados.destino, arquivo: dados.arquivo_digest, nome: dados.arquivo_nome, separador }, async () => {
+    await travarEscopo(tx, `importacao-abrir:${acesso.clienteId}:${dados.empresa_id}:${dados.destino}`);
+    const abertas = await tx.importacao.count({ where: { cliente_id: acesso.clienteId, empresa_id: dados.empresa_id, destino: dados.destino, situacao: { in: [...ABERTAS] }, createdAt: { gte: limite.desde } } });
+    if (abertas >= limite.abertas) throw limite.erro();
     const i = await tx.importacao.create({ data: { ...dados, cliente_id: acesso.clienteId, criado_por: acesso.usuarioId } });
     for (let n = 0; n < linhas.length; n += BLOCO) {
       await tx.importacaoLinha.createMany({ data: linhas.slice(n, n + BLOCO).map((l) => ({ ...l, ...daImportacao(i), recibo: randomUUID() })) });
@@ -45,8 +49,8 @@ export const importacoesNoBanco = Object.freeze({
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limite,
     });
   },
-  /** A última vez que este mesmo arquivo foi gravado neste cadastro. @param {{ clienteId: string }} pessoa @param {{ empresa_id: string, destino: string, arquivo_digest: string }} p @returns {Promise<any>} */
-  jaImportado: (pessoa, p) => getPrismaClient().importacao.findFirst({ where: { cliente_id: pessoa.clienteId, ...p, situacao: { in: ['GRAVANDO', 'CONCLUIDA'] } }, orderBy: { createdAt: 'desc' }, select: { id: true, confirmado_em: true } }),
+  /** De cada aba deste mesmo arquivo já gravada neste cadastro, a última vez. @param {{ clienteId: string }} pessoa @param {{ empresa_id: string, destino: string, arquivo_digest: string }} p @returns {Promise<Array<{ aba: number|null, confirmado_em: Date|null }>>} */
+  jaImportado: (pessoa, p) => getPrismaClient().importacao.findMany({ where: { cliente_id: pessoa.clienteId, ...p, situacao: { in: ['GRAVANDO', 'CONCLUIDA'] } }, orderBy: [{ aba: 'asc' }, { createdAt: 'desc' }], distinct: ['aba'], select: { aba: true, confirmado_em: true } }),
 
   /** As células de uma aba, na ordem da planilha. @param {any} i @param {number} aba @returns {Promise<any[]>} */
   celulas: (i, aba) => getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), aba }, orderBy: { numero: 'asc' }, select: { id: true, numero: true, celulas: true, recibo: true } }),
@@ -144,16 +148,24 @@ export const importacoesNoBanco = Object.freeze({
 
   /**
    * Cancela. As linhas que não viraram registro são apagadas (podem ter documento de gente); as gravadas ficam no histórico.
-   * @param {any} contexto @param {any} i @returns {Promise<boolean>} `false`: já terminou, ou está gravando neste instante
+   * Antes de apagar, procura no cadastro as que gravaram e não foram marcadas, porque o servidor caiu entre as duas coisas.
+   * @param {any} contexto @param {any} i @param {(tx: any, recibos: string[]) => Promise<string[]>} gravados dos recibos, os que já são registro @returns {Promise<boolean>} `false`: já terminou, ou está gravando neste instante
    */
-  cancelar: (contexto, i) => emGravacao(contexto, async ({ tx, anotar }) => {
+  cancelar: (contexto, i, gravados) => emGravacao(contexto, async ({ tx, anotar }) => {
     const { count } = await tx.importacao.updateMany({
       where: { cliente_id: i.cliente_id, id: i.id, situacao: { in: [...ABERTAS, 'GRAVANDO'] }, OR: [{ gravando_ate: null }, { gravando_ate: { lt: new Date() } }] },
       data: { situacao: 'CANCELADA', gravando_ate: null, concluida_em: new Date(), simulacao: Prisma.DbNull },
     });
     if (!count) return false;
+    const talvez = await tx.importacaoLinha.findMany({ where: { ...daImportacao(i), situacao: { in: ['PRONTA', 'RECUSADA'] } }, select: { recibo: true } });
+    const achados = await gravados(tx, talvez.map((/** @type {any} */ l) => l.recibo));
+    if (achados.length) {
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE "ImportacaoLinha" SET situacao = 'GRAVADA', registro_id = recibo, gravada_em = now(), motivos = '[]'::jsonb, "updatedAt" = now()
+         WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND recibo IN (${Prisma.join(achados)})`);
+    }
     const { count: apagadas } = await tx.importacaoLinha.deleteMany({ where: { ...daImportacao(i), situacao: { not: 'GRAVADA' } } });
-    await anotar({ acao: 'importacao.cancelar', entidade: 'Importacao', id: i.id, depois: { linhas_descartadas: apagadas } });
+    await anotar({ acao: 'importacao.cancelar', entidade: 'Importacao', id: i.id, depois: { linhas_descartadas: apagadas, ...(achados.length ? { achadas_no_cadastro: achados.length } : {}) } });
     return true;
   }, { demorada: true }),
 

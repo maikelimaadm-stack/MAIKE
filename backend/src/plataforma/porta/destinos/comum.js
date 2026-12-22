@@ -21,7 +21,7 @@ export const comARegraDoCadastro = (fn) => {
 
 /**
  * Junta os cadastros que já existem pela chave. @param {readonly any[]} linhas @param {(l: any) => import('../../../../../compartilhado/plataforma/importador/conferir.js').ChaveDaLinha[]} chaves @param {(l: any) => string} rotulo
- * @returns {Map<string, Array<{ id: string, rotulo: string, distingue?: string|null }>>}
+ * @returns {Map<string, Array<{ id: string, rotulo: string, distingue?: import('../../../../../compartilhado/plataforma/importador/conferir.js').Sinais }>>}
  */
 export const porChave = (linhas, chaves, rotulo) => {
   const m = new Map();
@@ -29,7 +29,12 @@ export const porChave = (linhas, chaves, rotulo) => {
   return m;
 };
 
-/** O nome para achar parecidos. @param {unknown} nome @param {string|null} [distingue] @returns {import('../../../../../compartilhado/plataforma/importador/conferir.js').ChaveDaLinha[]} */
+/** O nome para achar parecidos. @param {unknown} nome @param {import('../../../../../compartilhado/plataforma/importador/conferir.js').Sinais} [distingue] @returns {import('../../../../../compartilhado/plataforma/importador/conferir.js').ChaveDaLinha[]} */
 export const nomeParecido = (nome, distingue = null) => (chaveDoTexto(nome) ? [{ chave: `nome~${chaveDoTexto(nome)}`, nome: 'nome parecido com o', forca: 'parecida', distingue }] : []);
 /** @param {string} o_que @param {string} nome @param {unknown} valor @returns {import('../../../../../compartilhado/plataforma/importador/conferir.js').ChaveDaLinha[]} */
 export const mesmo = (o_que, nome, valor) => (valor ? [{ chave: `${o_que}=${valor}`, nome, forca: 'igual' }] : []);
+/**
+ * Dos ids pedidos, os que já são registro nesta fazenda: o recibo da linha é o id do registro que ela cria.
+ * @param {any} tabela @param {Onde} onde @param {string[]} ids @returns {Promise<string[]>}
+ */
+export const osQueExistem = async (tabela, { clienteId, empresaId }, ids) => (await tabela.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: ids } }, select: { id: true } })).map((/** @type {any} */ x) => x.id);

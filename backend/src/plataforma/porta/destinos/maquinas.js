@@ -6,7 +6,7 @@ import { chaveDoTexto, listaDeNomes } from '../../../../../compartilhado/platafo
 import { aquisicaoDoCorpo, escalaresDoCorpo } from '../../../modules/patrimonio/bemPatrimonialRegras.js';
 import { garantirCatalogoPadrao } from '../../../modules/patrimonio/patrimonioCatalogoPadrao.js';
 import { FAIXA_ANO_FABRICACAO, FAIXA_ANO_MODELO, MEDIDOR_OBRIGATORIO, MEDIDOR_PROIBIDO, ROTULO_NATUREZA, campoAplicavel, regraDoMedidor } from '../../../modules/patrimonio/patrimonioDominio.js';
-import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, nomeParecido, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 const DA_AQUISICAO = ['data_aquisicao', 'valor_aquisicao'];
 const INTEIROS = ['ano_fabricacao', 'ano_modelo'];
@@ -17,10 +17,9 @@ const chaves = (b) => {
   const chassi = String(b.chassi ?? '').replace(/\s/g, '').toUpperCase();
   const frota = String(b.codigo_frota ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
   const serie = chaveDoTexto(b.numero_serie);
-  const sinais = [frota, placa, chassi, serie].filter(Boolean).join('|');
   return [
     ...mesmo('frota', 'mesmo código de frota', frota), ...mesmo('placa', 'mesma placa', placa), ...mesmo('chassi', 'mesmo chassi', chassi),
-    ...(serie ? [{ chave: `serie=${serie}`, nome: 'mesmo número de série', forca: /** @type {const} */ ('parecida') }] : []), ...nomeParecido(b.nome, sinais || null),
+    ...(serie ? [{ chave: `serie=${serie}`, nome: 'mesmo número de série', forca: /** @type {const} */ ('parecida') }] : []), ...nomeParecido(b.nome, { frota, placa, chassi, serie }),
   ];
 };
 
@@ -46,7 +45,7 @@ export const DESTINO_MAQUINAS = Object.freeze({
     { id: 'medidor', nome: 'Tipo de medidor', tipo: 'opcao', sinonimos: ['Medidor', 'Controle por', 'Horímetro ou odômetro'] },
     { id: 'leitura_inicial', nome: 'Leitura do medidor', tipo: 'decimal', casas: 4, minimo: '0', maximo: '9999999999', sinonimos: ['Horímetro', 'Odômetro', 'Hodômetro', 'Horímetro atual', 'KM', 'KM atual', 'Horas', 'Leitura', 'Leitura atual', 'Leitura inicial'] },
     { id: 'data_leitura', nome: 'Data da leitura', tipo: 'data', sinonimos: ['Data do horímetro', 'Data do medidor', 'Data da última leitura'] },
-    { id: 'data_aquisicao', nome: 'Data de aquisição', tipo: 'data', sinonimos: ['Data de compra', 'Data da compra', 'Aquisição', 'Purchase date'] },
+    { id: 'data_aquisicao', nome: 'Data de aquisição', tipo: 'data', ate_hoje: true, sinonimos: ['Data de compra', 'Data da compra', 'Aquisição', 'Purchase date'] },
     { id: 'valor_aquisicao', nome: 'Valor de aquisição', tipo: 'dinheiro', casas: 2, minimo: '0', maximo: '99999999999999', sinonimos: ['Valor de compra', 'Valor da compra', 'Valor', 'Preço', 'Valor do bem'] },
     { id: 'custo_uso_unitario', nome: 'Custo por hora ou km', tipo: 'dinheiro', casas: 4, minimo: '0', maximo: '9999999999', sinonimos: ['Custo por hora', 'Custo hora', 'Custo por km', 'Custo de uso'] },
     { id: 'observacoes', nome: 'Observações', tipo: 'texto', maximo_de_letras: 2000, sinonimos: ['Observação', 'Obs', 'Notas', 'Notes'] },
@@ -68,6 +67,8 @@ export const DESTINO_MAQUINAS = Object.freeze({
     await db.bemPatrimonial.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, numero: true, codigo_frota: true, placa: true, chassi: true, numero_serie: true }, take: TETO_DE_CADASTROS }),
     chaves, (b) => `nº ${b.numero}`,
   ),
+  /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
+  gravados: (db, onde, recibos) => osQueExistem(db.bemPatrimonial, onde, recibos),
   chaves,
   /** @param {Record<string, any>} v @param {{ hoje: string }} contexto */
   montar: (v, contexto) => {
