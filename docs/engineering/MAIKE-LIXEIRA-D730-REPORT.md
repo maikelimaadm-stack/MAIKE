@@ -68,4 +68,9 @@ Uma segunda leitura do código, antes da PR, achou e esta PR já corrige: fazend
 
 ## Conferência
 
-@@CONF@@
+2026-12-22, PostgreSQL 16 local, com a main de hoje junto:
+
+- servidor: 3.650 testes; os da lixeira cobrem excluir, ver, restaurar, repetir, recusar, permissão, outra organização, prazo e organização;
+- migração: os 9 ensaios de ordem de produção e o runner (551 testes) com a tabela nova na lista; aplicar, recusar a segunda vez e voltar, no runbook §7;
+- telas atuais: a suíte inteira, sem mudança;
+- `gate:*`, tipos, lint, build e tamanho do app.
