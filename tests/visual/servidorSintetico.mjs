@@ -128,10 +128,10 @@ const LEITURAS = {
 /** D-PROD-743: os módulos criados no MAK Studio, um de cada situação. */
 const semearStudio = async () => {
   const studio = criarServidorDoStudio({ agora: AGORA });
-  const modulo = (/** @type {string} */ nome, /** @type {any[]} */ campos) => [{ chave: 'principal', documento: { formato: 1, tipo: 'modulo', nome, categoria: 'operacao', titulo: ['c_data'], campos: [{ id: 'c_data', tipo: 'data', rotulo: 'Data', obrigatorio: true, padrao: 'hoje' }, ...campos] } }];
+  const modulo = (/** @type {string} */ nome, /** @type {any[]} */ campos, /** @type {Record<string, any>} */ mais = {}) => [{ chave: 'principal', documento: { ...mais, formato: 1, tipo: 'modulo', nome, categoria: 'operacao', titulo: ['c_data'], campos: [{ id: 'c_data', tipo: 'data', rotulo: 'Data', obrigatorio: true, padrao: 'hoje' }, ...campos] } }];
   await studio.semear({ pecas: studio.doModelo('checklist-de-maquinas'), ate: 'todos', versoes: 3, registros: 48, alterado_em: '2026-11-10T12:00:00.000Z' });
   await studio.semear({ pecas: studio.doModelo('saida-de-madeira'), ate: 'teste', alterado_em: '2026-11-16T11:40:00.000Z' });
-  await studio.semear({ pecas: modulo('Visitas na fazenda', [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome', obrigatorio: true }, { id: 'c_motivo', tipo: 'texto_longo', rotulo: 'Motivo' }]), ate: 'todos', registros: 126, alterado_em: '2026-11-03T12:00:00.000Z' });
+  await studio.semear({ pecas: modulo('Visitas na fazenda', [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome', obrigatorio: true }, { id: 'c_motivo', tipo: 'texto_longo', rotulo: 'Motivo' }], { offline: { consultar: false, criar: false, editar: false } }), ate: 'todos', registros: 126, alterado_em: '2026-11-03T12:00:00.000Z' });
   await studio.semear({ pecas: modulo('Controle de chaves', [{ id: 'c_chave', tipo: 'texto_curto', rotulo: 'Chave', obrigatorio: true }]), alterado_em: '2026-11-13T12:00:00.000Z' });
   await studio.semear({ pecas: modulo('Chuva por pluviômetro', [{ id: 'c_mm', tipo: 'decimal', rotulo: 'Chuva', unidade: 'mm', obrigatorio: true }]), ate: 'todos', versoes: 2, registros: 210, alterado_em: '2026-10-27T12:00:00.000Z' });
   return studio;

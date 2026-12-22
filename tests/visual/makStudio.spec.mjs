@@ -1,6 +1,6 @@
 /**
- * O MAK Studio (D-PROD-743): a lista e a criação pela conversa, com a prévia ao lado. As respostas saem do serviço real das
- * definições, em memória. A conversa é a simulada: nenhuma chamada paga.
+ * O MAK Studio (D-PROD-743): a lista e um módulo aberto na prévia. As respostas saem do serviço real das definições, em
+ * memória. O chat fica desligado neste build; criar pela conversa está em makStudioPaginaD743.
  */
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
@@ -13,19 +13,12 @@ test('mak studio: a lista', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-studio-lista.png');
 });
 
-test('mak studio: criar pela conversa', async ({ page }) => {
+test('mak studio: um módulo aberto', async ({ page }) => {
   await page.goto('/makstudio');
-  await esperarTela(page, page.getByText('Visitas na fazenda'));
-  const redondo = page.locator('.mk-dial__fab').filter({ visible: true });
-  if (await redondo.count()) await redondo.click();
-  await page.getByRole('button', { name: /^Nov/ }).filter({ visible: true }).first().click();
-  await page.getByRole('menuitem', { name: 'Criar pela conversa' }).click();
-  const campo = page.getByTestId('assistente-campo');
-  await campo.fill('Crie um aplicativo offline de saída de madeira com comprador e aprovação acima de 10 mil reais');
-  await campo.press('Enter');
-  await expect(page.getByText('Fica como rascunho até você tocar em Publicar.')).toBeVisible();
-  await expect(page.getByTestId('studio-detalhe')).toContainText('Comprador');
+  await esperarTela(page, page.getByText('Saída de madeira'));
+  await page.getByText('Saída de madeira').filter({ visible: true }).first().dblclick();
+  await esperarTela(page, page.getByTestId('studio-previa'));
   await semRolagemLateral(page);
   await esperarMovimento(page);
-  await expect(page).toHaveScreenshot('mak-studio-conversa.png');
+  await expect(page).toHaveScreenshot('mak-studio-previa.png');
 });

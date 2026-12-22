@@ -73,8 +73,9 @@ describe('criar pela conversa', () => {
     await abrirTela('/makstudio?novo=1');
     await clicar(await screen.findByTestId('assistente-botao'));
     await falar('Crie um aplicativo offline de saída de madeira com comprador e aprovação acima de 10 mil reais');
-    const cartao = await screen.findByText('Fica como rascunho até você tocar em Publicar.');
-    expect(cartao).toBeInTheDocument();
+    await screen.findByText('Fica como rascunho até você tocar em Publicar.');
+    expect(screen.getByTestId('assistente-painel')).toHaveTextContent('Valor total acima de R$');
+    expect(screen.getByTestId('assistente-painel')).toHaveTextContent('Receita no Financeiro');
     expect(screen.getByTestId('studio-detalhe')).toHaveTextContent('Comprador');
     expect(gravacoes()).toEqual([]);
     await clicar(screen.getByRole('button', { name: 'Confirmar' }));

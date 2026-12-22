@@ -188,5 +188,6 @@
   "voce": "You",
   "voltarNota": "The current draft is replaced by the one from version {{numero}}. What is published doesn't change until you publish again.",
   "voltarPara": "Go back to version {{numero}}?",
-  "voltarParaEsta": "Go back to this one"
+  "voltarParaEsta": "Go back to this one",
+  "ondeAparece": "Where it appears"
 }

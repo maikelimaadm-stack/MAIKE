@@ -658,11 +658,11 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </button>
             ) : null}
             {voz.falando ? (
-              <button type="button" aria-label={t("settings.pararDeFalar", "Parar de falar")} data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+              <button type="button" aria-label={t("settings.pararDeFalar", "Parar de falar")} data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario inline-flex items-center justify-center rounded-full p-2 text-[color:var(--ds-texto-2)]">
                 <VolumeX size={20} aria-hidden />
               </button>
             ) : null}
-            <button type="button" aria-label={t("settings.fecharOAssistente", "Fechar o assistente")} data-testid="assistente-fechar" onClick={fechar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+            <button type="button" aria-label={t("settings.fecharOAssistente", "Fechar o assistente")} data-testid="assistente-fechar" onClick={fechar} className="ds-botao ds-botao--icone ds-botao--secundario inline-flex items-center justify-center rounded-full p-2 text-[color:var(--ds-texto-2)]">
               <X size={20} aria-hidden />
             </button>
           </header>

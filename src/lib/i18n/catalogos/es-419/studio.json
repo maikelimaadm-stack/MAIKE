@@ -188,5 +188,6 @@
   "voce": "Usted",
   "voltarNota": "El borrador de ahora se cambia por el de la versión {{numero}}. Lo publicado no cambia hasta que publique de nuevo.",
   "voltarPara": "¿Volver a la versión {{numero}}?",
-  "voltarParaEsta": "Volver a esta"
+  "voltarParaEsta": "Volver a esta",
+  "ondeAparece": "Dónde aparece"
 }

@@ -27,7 +27,8 @@ export default function AbaAplicativo({ mesa }) {
   return (
     <>
       {app ? (
-        <Cartao titulo={t("studio.aplicativo", "Aplicativo")} testId="studio-aplicativo">
+        <>
+        <Cartao titulo={t("studio.aplicativo", "Aplicativo")}>
           <div className="b1 mg-b1-form-grid" style={/** @type {any} */ ({ "--b1-colunas": 1 })}>
             <CampoSelect
               label={t("studio.comoFunciona", "Como funciona")}
@@ -38,6 +39,8 @@ export default function AbaAplicativo({ mesa }) {
               span={12}
             />
           </div>
+        </Cartao>
+        <Cartao titulo={t("studio.ondeAparece", "Onde aparece")} testId="studio-aplicativo">
           <Linhas>
             {PLATAFORMAS.map((p) => (
               <Linha
@@ -48,6 +51,7 @@ export default function AbaAplicativo({ mesa }) {
             ))}
           </Linhas>
         </Cartao>
+        </>
       ) : (
         <Cartao titulo={t("studio.aplicativo", "Aplicativo")} acao={<Botao comMais rotulo={t("studio.criarOAplicativo", "Criar o aplicativo")} onClick={criar} disabled={mesa.guardando || !modulo} testId="studio-criar-aplicativo" />}>
           <Nota>{t("studio.semAplicativo", "Este módulo ainda não tem um aplicativo. Com ele, quem está no campo abre direto no lançamento.")}</Nota>

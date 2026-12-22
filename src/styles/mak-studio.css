@@ -39,7 +39,9 @@
   white-space: nowrap;
 }
 .mk-studio__abas > button[aria-selected="true"] { background: var(--ds-acento); color: var(--ds-acento-sobre); }
+/* O fim rola até sair de baixo do botão do MAK IA. */
 .mk-studio__corpo { min-height: 0; flex: 1 1 auto; overflow: auto; }
+.mk-studio__corpo::after { display: block; height: 72px; content: ""; }
 .mk-studio .mk-studio__previa { --b1-colunas: 2; }
 
 /* O campo que entrou agora: contorno verde e a etiqueta ao lado do nome. */
@@ -90,11 +92,19 @@
 .mk-studio__modelo > span { color: var(--ds-texto-2); font-size: 12.5px; }
 
 @media (max-width: 767px) {
-  .mk-studio { gap: 10px; padding: 0 12px 12px; }
+  .mk-studio { gap: 10px; }
+  /* A margem fica nas partes: o modelo de linhas do celular dá a dele ao corpo que tem campos e tira a de quem está por fora. */
+  .mk-studio > :not(.mk-studio__corpo) { margin: 0 16px; }
+  .mk-studio__corpo { padding: 0 16px; }
+  /* Os campos e os cartões ficam no fundo da página, sem uma segunda cor atrás. */
+  .mk-studio { --b1l-fundo-tela: transparent; }
   /* O nome e a situação já estão no cabeçalho do celular. */
   .mk-studio__nome, .mk-studio__topo > [data-testid="studio-situacao"] { display: none; }
   .mk-studio__acoes { width: 100%; margin-left: 0; }
   .mk-studio__acoes > button { flex: 1 1 0; }
-  .mk-studio__abas > button { min-height: 44px; }
-  .mk-studio__corpo { padding-bottom: 88px; }
+  .mk-studio__abas { gap: 2px; }
+  .mk-studio__abas > button { min-height: 44px; padding: 0 7px; }
+  /* A marca verde das listas não diz nada aqui, porque a situação já é o selo; a de escolhido continua. */
+  .ds-linha:has([data-testid="studio-linha-celular"]) .ds-linha__marca:has(.ds-linha__ponto):not(#mk-st#mk-st#mk-st#mk-st#mk-st#mk-st) { display: none; }
+  [data-testid="studio-linha-celular"] .ds-linha__detalhe { --ds-t-corpo: 13px; }
 }
