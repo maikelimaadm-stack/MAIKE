@@ -1,4 +1,5 @@
 /** Fontes dos cadastros e do patrimônio. Documento, telefone, e-mail e endereço de pessoas não entram. */
+import { lerPlanosComSituacao } from '../../../modules/manutencao/planoManutencaoService.js';
 import { lerConsumo, lerConsumoPorMaquina } from '../consumoTanqueCheio.js';
 import { UNIDADE_DO_ESTOQUE } from './estoque.js';
 
@@ -146,6 +147,28 @@ export const FONTES_CADASTROS = [
       { id: 'horas_parada', nome: 'Horas parada', tipo: 'decimal', casas: 4, grandeza: 'tempo', caminho: 'horas_parada' },
       { id: 'mao_de_obra', nome: 'Mão de obra', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_mao_de_obra', exige: VER_CUSTO },
       { id: 'terceiro', nome: 'Serviço de terceiro', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_terceiro', exige: VER_CUSTO },
+    ],
+  },
+  {
+    id: 'patrimonio.preventivas', modulo: 'patrimonio', nome: 'Manutenções preventivas programadas', versao: 1, natureza: 'retrato',
+    descricao: 'Os planos de preventiva ativos, com a leitura de agora do medidor e quanto falta para vencer (por medidor ou por dias).',
+    exige: DE_PATRIMONIO, chave: ['plano_id'],
+    ler: async ({ tx, clienteId, empresaId, recorte, hoje, limite }) => (await lerPlanosComSituacao(tx, { clienteId, empresaId, bemId: recorte.bem_id, hoje, limite })).map((p) => ({
+      plano_id: p.id, plano: p.nome, bem_id: p.bem_id, bem: p.bem_nome, situacao: p.situacao, leitura: p.leitura_atual, proxima_leitura: p.proxima_leitura,
+      faltam_medidor: p.faltam_medidor, medidor_unidade: p.medidor_unidade, proxima_data: p.proxima_data, faltam_dias: p.faltam_dias,
+    })),
+    campos: [
+      { id: 'plano_id', nome: 'Plano (código interno)', tipo: 'texto' },
+      { id: 'plano', nome: 'Preventiva', tipo: 'texto' },
+      { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial' },
+      { id: 'bem', nome: 'Máquina ou veículo', tipo: 'texto' },
+      { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['EM_DIA', 'PROXIMO', 'VENCIDO'] },
+      { id: 'leitura', nome: 'Leitura de agora', tipo: 'decimal', casas: 4, unidade_de: 'medidor_unidade' },
+      { id: 'proxima_leitura', nome: 'Próxima leitura', tipo: 'decimal', casas: 4, unidade_de: 'medidor_unidade' },
+      { id: 'faltam_medidor', nome: 'Falta no medidor', tipo: 'decimal', casas: 4, unidade_de: 'medidor_unidade' },
+      { id: 'medidor_unidade', nome: 'Unidade do medidor', tipo: 'texto' },
+      { id: 'proxima_data', nome: 'Próxima data', tipo: 'data' },
+      { id: 'faltam_dias', nome: 'Faltam (dias)', tipo: 'inteiro', grandeza: 'dias' },
     ],
   },
 ];

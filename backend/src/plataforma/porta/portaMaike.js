@@ -8,12 +8,22 @@ import { Prisma } from '@prisma/client';
 import { CATALOGO, ACOES_CONHECIDAS } from '../../catalogoSistema/catalogoSistema.js';
 import { ACOES_PROCESSOS_EXTRAS, TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { getPrismaClient } from '../../database/prismaClient.js';
 import { emTransacao, instrucaoCancelada } from '../../shared/prisma/transacaoConcorrente.js';
 import { casasDaMoeda } from '../../modules/financeiro/financeiroCatalogo.js';
 import { exigirEmpresaDoTenant } from '../../modules/gestao/gestaoComum.js';
 import { montarCatalogoDeDados } from '../catalogoDados/catalogoDados.js';
 import { montarIndicadores } from '../indicadores/contratoIndicador.js';
-import { diaDaEmpresa, lerAcesso, lerPessoa } from './acesso.js';
+import { ErroPlataforma, resolverPeriodo } from '../../../../compartilhado/plataforma/index.js';
+import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDosQueNaoVeem, pessoasAtivas } from './acesso.js';
+import { agendador, rodaNoDia } from './agendador.js';
+import { regrasDaFazenda } from './regrasDaFazenda.js';
+import { criarAvisosNoBanco } from './avisos.js';
+import { existePara } from './existePara.js';
+import { formatadorDaFazenda } from './formatador.js';
+import { studioLigadoPara } from './studioLigado.js';
+import { ORIGEM_FATOS, oQueVe, veOrigem } from './visibilidade.js';
+import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
 import { FONTES_CADASTROS } from './fontes/cadastros.js';
 import { FONTES_CAMPO } from './fontes/campo.js';
 import { FONTES_ESTOQUE } from './fontes/estoque.js';
@@ -42,7 +52,7 @@ const oQueExiste = () => {
 const CODIGOS = Object.freeze({ invalido: 'REQUEST_VALIDATION_FAILED', proibido: 'ACAO_NAO_PERMITIDA', nao_encontrado: 'PLATAFORMA_NAO_ENCONTRADO', conflito: 'PLATAFORMA_CONFLITO' });
 
 const LEITURA = Object.freeze({ maxWait: 2000, timeout: 20000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
-const TEMPO_DA_INSTRUCAO = '12000ms';
+const TEMPO_DA_INSTRUCAO_MS = 12_000;
 
 export const portaMaike = Object.freeze({
   /** Fontes e indicadores que existem. */
@@ -58,19 +68,19 @@ export const portaMaike = Object.freeze({
   /**
    * Uma fotografia só de leitura da fazenda: o banco recusa qualquer gravação dentro dela.
    * @template T @param {{ clienteId: string }} pessoa @param {unknown} empresaPedida
-   * @param {(f: { tx: any, empresaId: string, hoje: string, moeda: string }) => Promise<T>} fn @returns {Promise<T>}
+   * @param {(f: { tx: any, clienteId: string, empresaId: string, hoje: string, hora: number, moeda: string }) => Promise<T>} fn @param {{ tempo_ms?: number }} [o] @returns {Promise<T>}
    */
-  emLeitura: async (pessoa, empresaPedida, fn) => {
+  emLeitura: async (pessoa, empresaPedida, fn, { tempo_ms = LEITURA.timeout } = {}) => {
     try {
-      return await emTransacao(LEITURA, async (tx) => {
+      return await emTransacao({ ...LEITURA, timeout: tempo_ms }, async (tx) => {
         await tx.$queryRaw`SET TRANSACTION READ ONLY`;
-        await tx.$queryRaw`SELECT set_config('statement_timeout', ${TEMPO_DA_INSTRUCAO}, true), set_config('jit', 'off', true)`;
+        await tx.$queryRaw`SELECT set_config('statement_timeout', ${`${Math.min(TEMPO_DA_INSTRUCAO_MS, tempo_ms)}ms`}, true), set_config('jit', 'off', true)`;
         const empresaId = await exigirEmpresaDoTenant(tx, pessoa.clienteId, /** @type {string} */ (empresaPedida));
         const empresa = await tx.empresa.findUnique({
           where: { cliente_id_id: { cliente_id: pessoa.clienteId, id: empresaId } }, select: { id: true, fuso_horario: true, perfilFinanceiro: { select: { moeda: true } } },
         });
         const hoje = diaDaEmpresa(/** @type {any} */ (empresa));
-        return fn({ tx, empresaId, hoje, moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL' });
+        return fn({ tx, clienteId: pessoa.clienteId, empresaId, hoje, hora: horaDaEmpresa(/** @type {any} */ (empresa)), moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL' });
       });
     } catch (erro) {
       // P2028: passou do tempo da leitura inteira. Não é disputa com outra gravação, e repetir igual daria no mesmo.
@@ -79,6 +89,40 @@ export const portaMaike = Object.freeze({
       throw erro;
     }
   },
+
+  /** A fazenda pedida é deste cliente. @param {{ clienteId: string }} pessoa @param {string} empresaId */
+  empresa: (pessoa, empresaId) => exigirEmpresaDoTenant(getPrismaClient(), pessoa.clienteId, empresaId),
+  /** O que esta pessoa pode citar numa regra: fontes, fatos, indicadores e operações. Sem pessoa, tudo (só para escrever nomes). @param {any} [pessoa] */
+  existePara: (pessoa) => existePara(oQueExiste(), pessoa),
+  /** O mesmo, com as pessoas que podem receber: para conferir antes de publicar ou de simular. @param {any} pessoa */
+  existeParaPublicar: async (pessoa) => ({ ...existePara(oQueExiste(), pessoa), pessoas: await pessoasAtivas(pessoa.clienteId) }),
+  /** @param {any} f @param {string} moeda */
+  formatador: (f, moeda) => formatadorDaFazenda(f, moeda),
+  periodo: resolverPeriodo,
+  rodaNoDia,
+  agendador,
+  regras: regrasDaFazenda,
+  avisos: criarAvisosNoBanco({ oQueExiste }),
+  propostas: Object.freeze({
+    listar: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {{ situacao?: string, limite?: number }} */ o = {}) => listarPropostas(pessoa, oQueVe(oQueExiste(), pessoa), empresaId, o),
+    confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(), pessoa), empresaId, id, escreverRota),
+    recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(), pessoa), empresaId, id),
+  }),
+  ORIGEM_FATOS,
+  /** Das pessoas escolhidas, o nome das que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<string[]>} */
+  quemNaoVe: (pessoa, ids, origem) => nomesDosQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(), p), origem)),
+  /** O erro como a pessoa pode ler: o que é nosso sai como está; o do banco ou do código, não. @param {unknown} erro */
+  explicar: (erro) => (erro instanceof ErroPlataforma || erro instanceof AppError ? erro.message : 'não rodou por um erro do sistema; ela tenta de novo sozinha'),
+  /**
+   * Uma rota real do próprio servidor, com a sessão de quem está na requisição (autenticação, guarda, schema, recibo).
+   * @param {import('fastify').FastifyRequest} request @returns {import('./executorDeOperacoes.js').EscreverRota}
+   */
+  escreverRotaDe: (request) => async (metodo, url, corpo) => {
+    const r = await request.server.inject({ method: metodo, url, payload: corpo, headers: { authorization: String(request.headers.authorization ?? ''), 'x-request-id': request.contexto.requestId } });
+    return { statusCode: r.statusCode, body: r.body };
+  },
+  /** O módulo está ligado para esta pessoa? */
+  ligado: studioLigadoPara,
 
   casasDaMoeda: (/** @type {string|null} */ moeda) => casasDaMoeda(moeda) ?? 2,
 

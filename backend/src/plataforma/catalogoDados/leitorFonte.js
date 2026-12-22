@@ -73,11 +73,11 @@ const cortesDoBanco = (condicao, campos, hoje) => {
  * @param {Fonte} fonte
  * @param {{
  *   tx: any, clienteId: string, empresaId: string, campos: Iterable<string>, periodo?: { de: string|null, ate: string }|null,
- *   recorte?: Record<string, string>, condicao?: any, hoje?: string, limite?: number,
- * }} pedido  `periodo.de` nulo = desde o começo
+ *   recorte?: Record<string, string>, condicao?: any, hoje?: string, limite?: number, registros?: string[]|null, com_id?: boolean,
+ * }} pedido  `periodo.de` nulo = desde o começo; `registros`: só estes; `com_id`: a linha leva `_id`, o id do registro
  * @returns {Promise<Array<Record<string, any>>>}
  */
-export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = LIMITE_LINHAS }) => {
+export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = LIMITE_LINHAS, registros = null, com_id = false }) => {
   if (!clienteId || !empresaId) throw new ErroPlataforma('ESCOPO_AUSENTE', 'leitura sem cliente ou fazenda');
   const todos = new Map(fonte.campos.map((c) => [c.id, c]));
   const exigir = (id) => {
@@ -86,6 +86,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     return c;
   };
   if (periodo && !fonte.data) throw new ErroPlataforma('PERIODO_INVALIDO', `${fonte.id} não tem período`);
+  if (registros && fonte.ler) throw new ErroPlataforma('REGISTRO_NAO_ACEITO', `${fonte.id} não tem registros próprios`);
   for (const id of Object.keys(recorte)) if (!exigir(id).cadastro) throw new ErroPlataforma('CAMPO_DESCONHECIDO', `${fonte.id} não recorta por ${id}`);
 
   // O que ler: o pedido, mais o que as contas, as unidades, as buscas e a condição usam.
@@ -116,7 +117,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
   };
 
   if (fonte.ler) {
-    const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, limite: limite + 1 });
+    const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, hoje: /** @type {string} */ (hoje), limite: limite + 1 });
     for (const r of brutas) receber(Object.fromEntries(lidos.filter((c) => !c.conta).map((c) => [c.id, valorDoBanco(c, r[c.id])])));
     return linhas;
   }
@@ -136,7 +137,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
   const colunaDoPeriodo = fonte.data ? /** @type {string} */ (exigir(fonte.data).caminho) : '';
   const where = {
     AND: [
-      { cliente_id: clienteId, empresa_id: empresaId },
+      { cliente_id: clienteId, empresa_id: empresaId, ...(registros ? { id: { in: registros } } : {}) },
       ...(fonte.filtro_base ? [structuredClone(fonte.filtro_base)] : []),
       ...(periodo ? [aninhar(colunaDoPeriodo, { ...(periodo.de ? { gte: meiaNoite(periodo.de) } : {}), lt: meiaNoite(somarDias(periodo.ate, 1)) })] : []),
       ...Object.entries(recorte).map(([id, v]) => ({ [/** @type {string} */ (exigir(id).caminho)]: v })),
@@ -147,7 +148,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
 
   for (let depois = null; ;) {
     const pagina = await tabela(fonte.modelo).findMany({ where, select, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}) });
-    const prontas = pagina.map((r) => Object.fromEntries(deColuna.map(({ campo, partes }) => [campo.id, valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])));
+    const prontas = pagina.map((r) => Object.fromEntries([...(com_id ? [['_id', r.id]] : []), ...deColuna.map(({ campo, partes }) => [campo.id, valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])]));
     for (const b of deBusca) {
       const faltam = [...new Set(prontas.map((l) => l[b.por]).filter((id) => id && !b.achados.has(id)))];
       if (faltam.length) {

@@ -5,9 +5,11 @@
  * (`studio:<id>`), avaliada pela MESMA regra das outras telas. Sem linha, sem acesso; administrador pode tudo.
  */
 import { AppError } from '../../shared/errors/AppError.js';
-import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { construirAuthContext, exigirAuthContext } from '../../shared/auth/authContext.js';
 import { TELAS, acaoNaoPermitida, acessoTotal, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
+import { tiposPermitidos } from '../../centralEventos/centralEventos.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 
 /** @typedef {{ modulo: string, tela: string }} AlvoDePermissao */
@@ -24,6 +26,27 @@ export const diaDaEmpresa = (empresa, instante = agoraDoServidor()) => {
   return diaNoFuso(new Date(instante), fuso);
 };
 
+/** A hora da fazenda agora, de 0 a 23. @param {{ id: string, fuso_horario: string|null }} empresa */
+export const horaDaEmpresa = (empresa) => {
+  const fuso = normalizarFusoIana(empresa.fuso_horario);
+  if (!fuso) throw semFuso(empresa.id);
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: fuso, hour: '2-digit', hourCycle: 'h23' }).format(agoraDoServidor()));
+};
+
+/** Os ids de quem ainda usa a conta. @param {string} clienteId */
+export const pessoasAtivas = async (clienteId) => (await getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { id: true } })).map((u) => u.id);
+
+/** @param {string} clienteId @param {string[]} ids @param {(pessoa: any) => boolean} ve @returns {Promise<string[]>} */
+export const nomesDosQueNaoVeem = async (clienteId, ids, ve) => {
+  const usuarios = await getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, nome: true, login: true }, orderBy: { nome: 'asc' } });
+  const nomes = [];
+  for (const u of usuarios) {
+    const pessoa = await lerPessoa({ auth: construirAuthContext({ cliente_id: clienteId, usuario_id: u.id, login: u.login }) });
+    if (!pessoa.ativo || !ve(pessoa)) nomes.push(u.nome);
+  }
+  return nomes;
+};
+
 /** Só o que uma leitura precisa: o cliente, a pessoa e `permite([tela, ação])`. @param {any} contexto @param {any} [tx] */
 export const lerPessoa = async (contexto, tx) => {
   const { clienteId, usuarioId } = exigirAuthContext(contexto?.auth);
@@ -35,7 +58,13 @@ export const lerPessoa = async (contexto, tx) => {
 const montar = (clienteId, usuarioId, autorizacao) => {
   const permite = (/** @type {[string, string]} */ [tela, acao]) => Object.hasOwn(TELAS, tela) && telaPermite(autorizacao, TELAS[/** @type {keyof typeof TELAS} */ (tela)], acao);
   return {
-    clienteId, usuarioId, permite,
+    clienteId, usuarioId, permite, ativo: autorizacao.ativo === true, administrador: autorizacao.ativo === true && /** @type {any} */ (autorizacao).adminReal === true,
+    /** Os tipos de fato que a pessoa pode acompanhar. */
+    fatos: () => tiposPermitidos(autorizacao),
+    /** A pessoa pode fazer esta operação do catálogo? @param {any} operacao */
+    podeFazer: (operacao) => operacaoPermitida(autorizacao, operacao),
+    /** Os módulos em que ela lê alguma coisa. */
+    modulos: () => CATALOGO.modulos.filter((/** @type {any} */ m) => m.operacoes.some((/** @type {any} */ op) => op.tipo === 'leitura' && operacaoPermitida(autorizacao, op))).map((/** @type {any} */ m) => m.id),
     /** @param {[string, string]} exigencia */
     exigir: ([tela, acao]) => { if (!permite([tela, acao])) throw acaoNaoPermitida({ tela: TELAS[/** @type {keyof typeof TELAS} */ (tela)]?.tela ?? tela, acao }); },
     /** Das ações possíveis, as que a pessoa tem numa linha de permissão qualquer (tela do sistema ou módulo criado). @param {AlvoDePermissao} alvo @param {readonly string[]} possiveis */

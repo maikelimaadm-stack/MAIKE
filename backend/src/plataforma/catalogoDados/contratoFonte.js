@@ -15,7 +15,8 @@
  *   caminho — coluna do modelo, ou de uma relação para UM registro (`bem.nome`); `senao` é a segunda opção, quando vazia;
  *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação);
  *   conta   — fórmula sobre os outros campos da linha.
- * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios).
+ * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios);
+ * `chave` diz que campos juntos identificam uma linha (sem ela, a automação só usa a fonte agrupada).
  *
  * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
@@ -42,10 +43,10 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
  *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string,
  * }} CampoDaFonte
- * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: import('../../../../compartilhado/plataforma/periodos.js').Periodo|null, recorte: Record<string, string>, limite: number }} PedidoDeLeitura
+ * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: import('../../../../compartilhado/plataforma/periodos.js').Periodo|null, recorte: Record<string, string>, hoje: string, limite: number }} PedidoDeLeitura
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
- *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>,
+ *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
  *   exige: Exigencia[], filtro_base?: Record<string, any>, data?: string, campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
@@ -128,6 +129,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
     }
   }
   if (!campos.size) erro('sem campos');
+  if (f?.chave && (!calculada || !f.chave.length || f.chave.some((c) => !campos.has(c)))) erro('chave: só em fonte calculada, com campos dela');
   const semConta = Object.fromEntries([...campos].filter(([, c]) => !c.conta));
   for (const c of campos.values()) {
     if (c.unidade_de && !['texto', 'opcao'].includes(campos.get(c.unidade_de)?.tipo)) erro(`campo ${c.id}: unidade_de aponta para campo inexistente ou que não é texto`);

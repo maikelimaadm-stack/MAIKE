@@ -13,6 +13,7 @@ export const PT_BR = Object.freeze({
   /** Telas fora do menu, pelo id da tela. */
   telas_fora_do_menu: Object.freeze({
     'mak-ia-chat': 'Chat do MAK IA',
+    'mak-studio': 'MAK Studio',
     'gt-lancamentos': 'Gestão de tarefas',
   }),
   /** Sinônimos de tela, pelo id da tela (o mesmo de `permissoes_telas`). */
@@ -48,6 +49,7 @@ export const PT_BR = Object.freeze({
     'pat-bens-patrimoniais': { sinonimos: ['máquina', 'trator', 'veículo', 'bem', 'patrimônio', 'frota'] },
     'adm-empresa': { sinonimos: ['fazenda', 'empresa', 'dados da fazenda'] },
     'mak-ia-chat': { sinonimos: ['chat', 'assistente', 'mak'] },
+    'mak-studio': { sinonimos: ['studio', 'criar módulo', 'criar aplicativo'] },
     'gt-lancamentos': { sinonimos: ['tarefa', 'tarefas'] },
   }),
   /** Sinônimos de módulo do catálogo, pelo id do módulo. */
