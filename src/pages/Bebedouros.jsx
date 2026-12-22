@@ -19,6 +19,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionService";
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 const COLUNAS = [
   { id: "nome", label: "Nome", default: true, sortable: true, width: 180 },
@@ -176,7 +177,7 @@ export default function Bebedouros() {
     if (colId === "origem_agua") return item.origem_agua || "–";
     if (colId === "capacidade") {
       return item.capacidade_litros
-        ? `${Number(item.capacidade_litros).toLocaleString("pt-BR")} L`
+        ? `${numeroNaTela(Number(item.capacidade_litros))} L`
         : "–";
     }
     if (colId === "status") {

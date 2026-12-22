@@ -9,8 +9,9 @@ import {
   transferenciaAguardandoPodeEditar,
   transferenciasAguardandoDoLocal,
 } from "@/services/suplementacaoEstoqueService";
+import { numeroNaTela } from "@/lib/regional/formato";
 
-const kg = (n) => `${Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`;
+const kg = (n) => `${numeroNaTela(Number(n || 0), { maximumFractionDigits: 3 })} kg`;
 
 /**
  * D-PROD-298 — as entradas e saídas deste depósito feitas sem internet que ainda não subiram,

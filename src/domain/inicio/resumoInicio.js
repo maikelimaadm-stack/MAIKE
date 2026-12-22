@@ -8,6 +8,7 @@
 
 import { somarUa } from '@/domain/pastagem/unidadeAnimal';
 import { diasEntre } from '@/lib/diaCivil';
+import { comSimbolo, dataPorExtenso, numeroNaTela } from '@/lib/regional/formato';
 
 const num = (/** @type {unknown} */ v) => {
   const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
@@ -333,13 +334,13 @@ export const tarefasDeHoje = (tarefas, empresaId, hoje, estaAtrasada, limite = 4
 };
 
 /** "1.248" */
-export const inteiro = (/** @type {number} */ n) => Math.round(n).toLocaleString('pt-BR');
+export const inteiro = (/** @type {number} */ n) => numeroNaTela(Math.round(n));
 
 /** "R$ 37,1 mil" / "R$ 912" / "R$ 1,2 mi" */
 export const reaisCurto = (/** @type {number} */ v) => {
-  if (Math.abs(v) >= 1e6) return `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`;
-  if (Math.abs(v) >= 1e3) return `R$ ${(v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
-  return `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+  if (Math.abs(v) >= 1e6) return comSimbolo(`${numeroNaTela(v / 1e6, { maximumFractionDigits: 1 })} mi`);
+  if (Math.abs(v) >= 1e3) return comSimbolo(`${numeroNaTela(v / 1e3, { maximumFractionDigits: 1 })} mil`);
+  return comSimbolo(numeroNaTela(Math.round(v)));
 };
 
 /** "R$ 86,4 mil" → { valor: "R$ 86,4", unidade: "mil" }: no número grande do resumo, a unidade vai pequena ao lado. */
@@ -350,7 +351,7 @@ export const partesDoValor = (/** @type {number} */ v) => {
 
 /** "segunda-feira, 21 de dezembro" */
 export const diaPorExtenso = (agora = new Date()) =>
-  agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  dataPorExtenso(agora, { weekday: 'long', day: 'numeric', month: 'long' });
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 /** "2026-02-12" → "12 de fev" */

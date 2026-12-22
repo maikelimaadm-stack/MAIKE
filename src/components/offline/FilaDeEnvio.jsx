@@ -4,11 +4,12 @@ import { useFilaDeEnvio } from '@/hooks/useFilaDeEnvio';
 import { enviarAgora, tentarEnviarDeNovo, descartarRegistroNaoEnviado, dependentesDoRegistro } from '@/services/sincronizacaoService';
 import { confirmar } from '@/lib/maikeConfirmar';
 import { notifyError } from '@/lib/maikeNotify';
+import { dataHoraNaTela, dataNaTela, horaNaTela } from '@/lib/regional/formato';
 
 const quando = (iso) => {
   const d = new Date(iso);
   if (!iso || Number.isNaN(d.getTime()) || d.getTime() === 0) return '—';
-  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return dataHoraNaTela(d, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 };
 
 /** D-PROD-526 — a coluna da hora: "08:12" se foi hoje; senão o dia, "10/12". */
@@ -17,8 +18,8 @@ export const horaDoItem = (iso, agora = new Date()) => {
   if (!iso || Number.isNaN(d.getTime()) || d.getTime() === 0) return '—';
   const hoje = d.toDateString() === agora.toDateString();
   return hoje
-    ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    ? horaNaTela(d, { hour: '2-digit', minute: '2-digit' })
+    : dataNaTela(d, { day: '2-digit', month: '2-digit' });
 };
 
 /** O que a pessoa lê na situação de cada item. */

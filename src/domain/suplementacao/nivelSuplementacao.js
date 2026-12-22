@@ -60,6 +60,7 @@
 import { diasEntre, ehDiaValido, formatarDia, somarDias } from '@/lib/diaCivil';
 import { normalizarTexto } from '@/domain/mapa/pontoCascata';
 import { saldoDoNivel } from '@/domain/suplementacao/saldoDoCocho';
+import { numeroNaTela } from '@/lib/regional/formato';
 
 // ── Tipos públicos ─────────────────────────────────────────────────────────
 
@@ -207,7 +208,7 @@ export function descreverUsoDoLimite({ percentual, saldoKg, limiteKg, excessoKg 
 
 /** @param {number} valor @param {number} casas */
 const numeroPtBR = (valor, casas) =>
-  (Object.is(valor, -0) ? 0 : valor).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas });
+  numeroNaTela(Object.is(valor, -0) ? 0 : valor, { minimumFractionDigits: 0, maximumFractionDigits: casas });
 
 /** "150 kg", "166,67 kg", "5.000 kg" (até 2 casas, sem zeros à direita). @param {number} kg */
 export const formatarKgNivel = (kg) => `${numeroPtBR(kg, 2)} kg`;

@@ -44,6 +44,7 @@ import {
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { confirmar } from '@/lib/maikeConfirmar';
 import { LOCALES_FINANCEIROS, comparar, ehCanonico } from '@/lib/dinheiroDecimal';
+import { CASAS_DA_MOEDA, PAISES, ROTULO_DO_LOCALE } from '@/lib/regional/paises';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 import { paginaDeDepositosDoProduto } from '@/lib/depositosDoProduto';
 
@@ -72,20 +73,12 @@ export const ROTULO_METODO = Object.freeze({ DINHEIRO: 'Dinheiro', TRANSFERENCIA
 
 /** Catálogo de reserva (o servidor manda o seu em `catalogo`; este só cobre resposta antiga). */
 export const CATALOGO_PADRAO = Object.freeze({
-  moedas: Object.freeze([
-    { codigo: 'BRL', casas: 2 }, { codigo: 'USD', casas: 2 }, { codigo: 'EUR', casas: 2 }, { codigo: 'ARS', casas: 2 },
-    { codigo: 'UYU', casas: 2 }, { codigo: 'PYG', casas: 0 }, { codigo: 'JPY', casas: 0 }, { codigo: 'KWD', casas: 3 },
-  ]),
-  paises: Object.freeze(['BR', 'AR', 'PY', 'UY', 'US', 'PT', 'ES', 'JP', 'KW']),
+  moedas: Object.freeze(Object.entries(CASAS_DA_MOEDA).map(([codigo, casas]) => ({ codigo, casas }))),
+  paises: Object.freeze(Object.keys(PAISES)),
   locales: LOCALES_FINANCEIROS,
 });
-export const ROTULO_PAIS = Object.freeze({
-  BR: 'Brasil', AR: 'Argentina', PY: 'Paraguai', UY: 'Uruguai', US: 'Estados Unidos', PT: 'Portugal', ES: 'Espanha', JP: 'Japão', KW: 'Kuwait',
-});
-export const ROTULO_LOCALE = Object.freeze({
-  'pt-BR': 'Português (Brasil)', 'pt-PT': 'Português (Portugal)', 'es-AR': 'Espanhol (Argentina)', 'es-PY': 'Espanhol (Paraguai)',
-  'es-UY': 'Espanhol (Uruguai)', 'es-ES': 'Espanhol (Espanha)', 'en-US': 'Inglês (Estados Unidos)', 'ja-JP': 'Japonês (Japão)',
-});
+export const ROTULO_PAIS = Object.freeze(Object.fromEntries(Object.entries(PAISES).map(([codigo, p]) => [codigo, p.nome])));
+export const ROTULO_LOCALE = ROTULO_DO_LOCALE;
 /** Padrões EXPLICADOS do onboarding (§7): Brasil, Real, português do Brasil. */
 export const PERFIL_PADRAO = Object.freeze({ pais: 'BR', moeda: 'BRL', locale: 'pt-BR' });
 

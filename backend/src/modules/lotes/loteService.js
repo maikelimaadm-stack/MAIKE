@@ -23,7 +23,7 @@ import { resumoDasLinhas } from './entradaDasLinhas.js';
 import { comEspelhoDosNomesAntigos, comNomesNovos } from './nomesDaEntrada.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
-import { pagamentoDoCorpo, gerarContaAPagarDaEntrada, contaAPagarAtiva } from './contaAPagarDaEntrada.js';
+import { casasDaMoedaDaEmpresa, pagamentoDoCorpo, gerarContaAPagarDaEntrada, contaAPagarAtiva } from './contaAPagarDaEntrada.js';
 import {
   listarLotes,
   buscarLote,
@@ -399,8 +399,9 @@ export const linhaDasColunas = (campos) => {
 /**
  * Etapa 2: confere a compra (forma do preço) e preenche o valor total e o valor por cabeça a partir dela.
  * @param {Record<string, unknown>} campos @param {Array<Record<string, any>>} linhas
+ * @param {number} [casas] casas da moeda da empresa (D-PROD-711)
  */
-export const conferirCompra = (campos, linhas) => {
+export const conferirCompra = (campos, linhas, casas = 2) => {
   if (campos.preco_forma !== undefined && campos.preco_forma !== null && !FORMAS_DE_PRECO.includes(String(campos.preco_forma))) {
     throw recusaEntrada('ENTRADA_PRECO_FORMA_INVALIDA', 'forma do preço: por cabeça, por @, por kg ou total', { field: 'preco_forma' });
   }
@@ -413,7 +414,7 @@ export const conferirCompra = (campos, linhas) => {
     throw recusaEntrada('ENTRADA_DIVISOR_ARROBA_INVALIDO', 'o divisor da arroba tem de ser maior que zero', { field: 'divisor_arroba' });
   }
   if (!campos.preco_forma || campos.preco_valor === undefined || campos.preco_valor === null) return {};
-  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas }));
+  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas, casas_moeda: casas }));
   if (contas.preco_total === null) {
     throw recusaEntrada('ENTRADA_PRECO_SEM_PESO', 'para o preço por @ ou por kg, informe o peso', { field: 'preco_forma' });
   }
@@ -487,9 +488,10 @@ export const criar = async (contexto, corpo) => {
   if (!doCorpo.length && !(antigas.quantidade_cabecas !== null && antigas.quantidade_cabecas !== undefined && antigas.quantidade_cabecas >= 0)) {
     throw recusaEntrada('ENTRADA_SEM_LINHAS', 'informe ao menos uma categoria com cabeças');
   }
-  Object.assign(campos, conferirCompra(campos, linhas));
+  const casas = campos.preco_forma ? await casasDaMoedaDaEmpresa(prisma, auth.clienteId, campos.empresa_id) : 2;
+  Object.assign(campos, conferirCompra(campos, linhas, casas));
   // Etapa 2: pagamento da compra (opcional) conferido antes da transação; a conta a pagar nasce nela.
-  const pagamento = pagamentoDoCorpo(entrada?.pagamento, campos, linhas);
+  const pagamento = pagamentoDoCorpo(entrada?.pagamento, campos, linhas, casas);
   // PR174-R4: cadastro só de ENTRADAS — origem de manejo (lote derivado) não é cadastrável.
   if (origemDerivadaDeManejo(campos.origem)) recusarLoteFabricadoPorManejo({ origem: campos.origem });
 
@@ -701,7 +703,7 @@ export const atualizar = async (contexto, id, corpo) => {
     await exigirSemContaAPagarAtiva(tx, auth.clienteId, anterior, patch);
     if (CAMPOS_DA_COMPRA.some((k) => Object.prototype.hasOwnProperty.call(patch, k))) {
       const atual = { ...comoLotePublico(anterior), ...patch };
-      Object.assign(patch, conferirCompra(atual, linhasDaEntrada(anterior)));
+      Object.assign(patch, conferirCompra(atual, linhasDaEntrada(anterior), await casasDaMoedaDaEmpresa(tx, auth.clienteId, String(anterior.empresa_id))));
     }
 
     // B4/R2 (D-PROD-146): só um vínculo de fornecedor NOVO é validado; o atual

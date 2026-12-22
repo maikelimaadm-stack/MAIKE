@@ -39,6 +39,7 @@ import CampoLotes from "@/components/estoque/CampoLotes";
 import { lerNumeroLocal } from "@/lib/dinheiroDecimal";
 import { SEM_PRODUTO, chaveLocais, useOpcoesDoAbastecimento } from "@/hooks/useOpcoesDoAbastecimento";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 export const FORMULARIO_ABASTECIMENTO_ID = "formulario-abastecimento";
 
@@ -385,7 +386,7 @@ export default function FormularioAbastecimento({
             ) : null}
             {externo ? (
               <CampoNumero
-                label="Valor total da nota (R$)"
+                label={`Valor total da nota (${simboloDaEmpresa()})`}
                 value={form.custo_total ?? ""}
                 onChange={(v) => mudar({ custo_total: v }, ["custo_total"])}
                 locale={LOCALE_ABASTECIMENTO}

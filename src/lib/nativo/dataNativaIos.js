@@ -19,6 +19,8 @@
  * chamado de novo: um segundo pedido de abrir fechava o primeiro.
  */
 import { ehIos } from "./escolhaNativaIos.js";
+import { lerDataDigitada } from "../regional/calendario.js";
+import { diaNaTela } from "../regional/formato.js";
 
 const ALVO = ".mg-dp-field,.mg-dp-icon";
 /** Mais que isso entre o começo e o fim do toque é arrastar (rolar a tela), não tocar. */
@@ -26,21 +28,11 @@ const ARRASTE_PX = 10;
 /** Depois de um toque tratado, o click sintético que o iPhone ainda mandar é engolido por este tempo. */
 const ENGOLE_CLIQUE_MS = 800;
 
-const pad = (n) => String(n).padStart(2, "0");
+/** O texto do campo (na ordem da empresa) → aaaa-mm-dd ("" se inválida). */
+export const brParaIso = (s) => lerDataDigitada(String(s ?? ""), { anoCompleto: true });
 
-/** dd/mm/aaaa → aaaa-mm-dd ("" se inválida). */
-export function brParaIso(s) {
-  const m = String(s ?? "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) return "";
-  const iso = `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
-  const d = new Date(`${iso}T00:00:00`);
-  return Number.isNaN(d.getTime()) || d.getDate() !== Number(m[1]) ? "" : iso;
-}
-
-/** aaaa-mm-dd → dd/mm/aaaa. */
-export function isoParaBr(iso) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso ?? "") ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
-}
+/** aaaa-mm-dd → o texto do campo, na ordem da empresa. */
+export const isoParaBr = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso ?? "") ? diaNaTela(iso) : "");
 
 /**
  * @param {Document} [doc]

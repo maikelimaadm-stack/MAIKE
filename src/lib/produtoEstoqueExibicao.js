@@ -4,6 +4,7 @@
  * guarda 4; antes cortava em 2), e o alerta de mínimo só quando há mínimo e o saldo está ABAIXO dele (mínimo 0 e
  * saldo 0 não é "abaixo do mínimo").
  */
+import { numeroNaTela } from "./regional/formato.js";
 
 /**
  * A unidade de estoque do produto para mostrar ("kg", "L", "SC"...). Sem `unidade_estoque` (resposta antiga), a regra
@@ -23,7 +24,7 @@ export const unidadeDeEstoqueDoProduto = (produto) => {
  */
 export const formatarEstoqueDoProduto = (valor) => {
   const n = Number(valor ?? 0);
-  return (Number.isFinite(n) ? n : 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  return numeroNaTela(Number.isFinite(n) ? n : 0, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 };
 
 /**

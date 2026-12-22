@@ -25,6 +25,7 @@ import {
   faltandoNasLinhas,
   linhaDeEnvio,
 } from "@/components/processos-area/ProdutosPrevistos";
+import { decimalNoCampo } from "@/lib/regional/formato";
 
 export const FORMULARIO_PROCESSO_AREA_ID = "formulario-processo-area-base1";
 
@@ -34,7 +35,7 @@ const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 const textoDoNumero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /** Etapas na ordem. @param {any[]} etapas */

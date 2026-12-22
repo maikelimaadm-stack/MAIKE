@@ -8,6 +8,7 @@ import {
   textoDaCarencia,
   textoDoQuePede,
 } from "@/components/tipos-atividade/opcoesTipoAtividade";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 export const TIPOS_ATIVIDADE_COLUNAS = [
   { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
@@ -32,7 +33,7 @@ export const TIPOS_ATIVIDADE_COLUNAS = [
 
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /** @param {object[]} [grupos] */

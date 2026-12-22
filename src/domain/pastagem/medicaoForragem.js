@@ -15,6 +15,7 @@
  *   matéria seca (%) = peso seco ÷ peso verde × 100 — ou digitada (laboratório);
  *   massa seca (kg MS/ha) = matéria verde × MS% ÷ 100.
  */
+import { digitadoComVirgula } from "../../lib/regional/formato.js";
 
 export const METODOS = Object.freeze(['REGUA', 'OLHO']);
 export const SITUACOES = Object.freeze(['RAPADO', 'DESCANSO', 'PRONTO', 'PASSOU']);
@@ -38,7 +39,7 @@ export const arredondar = (v, casas) => {
 export const numeroPtBR = (valor) => {
   if (valor === null || valor === undefined) return null;
   if (typeof valor === 'number') return Number.isFinite(valor) ? valor : Number.NaN;
-  const texto = String(valor).trim();
+  const texto = digitadoComVirgula(String(valor).trim());
   if (!texto) return null;
   if (!/^\d{1,3}(\.\d{3})*(,\d+)?$|^\d+([.,]\d+)?$/.test(texto)) return Number.NaN;
   const normalizado = texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;

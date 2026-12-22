@@ -6,6 +6,7 @@ import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 import SimNao from "@/components/common/SimNao";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, soDecimal } from "@/lib/regional/formato";
 
 /**
  * ATIVIDADES-E2 — as seções "Máquinas" e "Mão de obra" do Lançar.
@@ -34,7 +35,7 @@ const UNIDADE_DO_MEDIDOR = { HORIMETRO: "h", ODOMETRO: "km", CICLOS: "ciclos" };
 const textoDoNumero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
-  return Number.isFinite(n) ? String(Math.round(n * 10000) / 10000).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(Math.round(n * 10000) / 10000) : "";
 };
 
 let contador = 0;
@@ -44,7 +45,6 @@ const novaChave = (prefixo) => {
 };
 
 /** Só dígitos e uma vírgula. @param {string} v */
-const soDecimal = (v) => v.replace(/[^\d,]/g, "");
 
 /** @param {any} apontamento */
 export const maquinasIniciais = (apontamento) =>

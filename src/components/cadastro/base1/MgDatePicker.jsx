@@ -3,6 +3,8 @@ import * as Popover from "@radix-ui/react-popover";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { painelCalendarioCentralVendas } from "./B1CalendarioDoSistema";
+import { diasAntesDoMes, lerDataDigitada, mascaraDaData, mesEAno, mesesNaTela, modeloDaData, semanaNaTela } from "@/lib/regional/calendario";
+import { diaNaTela } from "@/lib/regional/formato";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Calendar = ICONE_DA_ACAO.escolherData.web;
@@ -27,58 +29,40 @@ const MONTHS_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "S
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const pad = (n) => String(n).padStart(2, "0");
 
-export const isoToBR = (iso) => {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "";
-  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-};
-
-export const brToISO = (s) => {
-  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-  if (!m) return "";
-  let ano = Number(m[3]);
-  if (ano < 100) ano += 2000;
-  const iso = `${ano}-${pad(m[2])}-${pad(m[1])}`;
-  const d = new Date(`${iso}T00:00:00`);
-  return Number.isNaN(d.getTime()) || d.getDate() !== Number(m[1]) ? "" : iso;
-};
+// D-PROD-711: a ordem do dia e do mês é a da empresa (no Brasil, dd/mm/aaaa); os nomes ficaram os de antes.
+export const isoToBR = diaNaTela;
+export const brToISO = lerDataDigitada;
 
 /** Data dentro do intervalo (`min`/`max` em AAAA-MM-DD; vazio = sem limite). */
 export const dentroDoIntervalo = (iso, min, max) => Boolean(iso) && (!min || iso >= min) && (!max || iso <= max);
 
 /**
- * O que foi digitado ou colado no campo: AAAA-MM-DD colado vira a data na hora; o resto é formatado como
- * dd/mm/aaaa e, completo e válido, também vale na hora (sem precisar sair do campo).
+ * O que foi digitado ou colado no campo: AAAA-MM-DD colado vira a data na hora; o resto é formatado na
+ * ordem da empresa (dd/mm/aaaa no Brasil) e, completo e válido, também vale na hora (sem precisar sair do campo).
  * @param {string} raw
  * @returns {{ texto: string, iso: string }}
  */
 export const lerDigitacaoDaData = (raw) => {
   const colado = String(raw ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (colado) {
-    const iso = brToISO(`${colado[3]}/${colado[2]}/${colado[1]}`);
+    const iso = brToISO(isoToBR(colado[0]));
     if (iso) return { texto: isoToBR(iso), iso };
   }
-  const texto = fmtInput(String(raw ?? ""));
+  const texto = mascaraDaData(String(raw ?? ""));
   return { texto, iso: texto.length === 10 ? brToISO(texto) : "" };
 };
 
 const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-const fmtInput = (raw) => {
-  const digits = raw.replace(/\D/g, "").slice(0, 8);
-  if (digits.length > 4) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-  if (digits.length > 2) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return digits;
-};
-
 function PainelMgDpPadrao({ cursor, setCursor, view, setView, sel, today, pick }) {
   const y = cursor.getFullYear();
   const m = cursor.getMonth();
   const first = new Date(y, m, 1);
-  const start = new Date(y, m, 1 - first.getDay());
+  const start = new Date(y, m, 1 - diasAntesDoMes(first));
   const cells = Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
   const yearStart = y - 5;
   const title =
-    view === "days" ? `${MONTHS[m]} de ${y}` : view === "months" ? String(y) : `${yearStart} – ${yearStart + 11}`;
+    view === "days" ? mesEAno(MONTHS, m, y) : view === "months" ? String(y) : `${yearStart} – ${yearStart + 11}`;
   const nav = (dir) =>
     setCursor(view === "days" ? new Date(y, m + dir, 1) : view === "months" ? new Date(y + dir, m, 1) : new Date(y + dir * 12, m, 1));
   const layerOffset = { days: 0, months: 1, years: 2 }[view];
@@ -101,7 +85,7 @@ function PainelMgDpPadrao({ cursor, setCursor, view, setView, sel, today, pick }
           <div className="mg-dp-view-track" style={{ transform: `translate3d(0, -${layerOffset * 272}px, 0)` }}>
             <div className="mg-dp-view-layer mg-dp-view-layer--days">
               <div className="mg-dp-weekdays">
-                {WEEKDAYS.map((w) => (
+                {semanaNaTela(WEEKDAYS, "short").map((w) => (
                   <div key={w} className="mg-dp-wd">{w}</div>
                 ))}
               </div>
@@ -126,7 +110,7 @@ function PainelMgDpPadrao({ cursor, setCursor, view, setView, sel, today, pick }
             </div>
             <div className="mg-dp-view-layer mg-dp-view-layer--grid">
               <div className="mg-dp-grid">
-                {MONTHS_SHORT.map((mm, i) => (
+                {mesesNaTela(MONTHS_SHORT, "short").map((mm, i) => (
                   <button
                     type="button"
                     key={mm}
@@ -190,7 +174,7 @@ export function MgDatePicker({
   name,
   className,
   onOpenChange,
-  placeholder = "dd/mm/aaaa",
+  placeholder = modeloDaData(),
   variant = "central",
   min = undefined,
   max = undefined,
@@ -372,7 +356,7 @@ export function B1DatePicker({
   id = undefined,
   className = undefined,
   onOpenChange = undefined,
-  placeholder = "dd/mm/aaaa",
+  placeholder = modeloDaData(),
   min = undefined,
   max = undefined,
   ...rest

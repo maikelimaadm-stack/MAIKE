@@ -15,6 +15,7 @@ import FormularioLancamentoBebedouro from "./FormularioLancamentoBebedouro";
 import { ordenarHistoricoBebedouroPorData, resumoHistoricoBebedouro } from "./historicoBebedouroPorData";
 import "@/styles/mk-dp-bebedouro.css";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { dataNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 /*
  * Detalhe do bebedouro no desenho do Detalhes do Lote v12 (D-PROD-220, tela
@@ -53,12 +54,12 @@ const LIMITE_DO_RESUMO = 5;
 const SEM_HISTORICO = [];
 const SEM_CADASTRO = "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadastro para registrar lançamentos.";
 
-const formatDateBR = (value) => value ? new Date(`${String(value).split("T")[0]}T00:00:00`).toLocaleDateString("pt-BR") : "";
+const formatDateBR = (value) => value ? dataNaTela(new Date(`${String(value).split("T")[0]}T00:00:00`)) : "";
 const addDaysToDate = (value, days) => {
   if (!value || !days) return VAZIO;
   const date = new Date(`${String(value).split("T")[0]}T00:00:00`);
   date.setDate(date.getDate() + Number(days));
-  return date.toLocaleDateString("pt-BR");
+  return dataNaTela(date);
 };
 const getPeriodDays = (periodicidade, personalizado) => {
   if (periodicidade === "Personalizado") return Number(personalizado || 0);
@@ -192,7 +193,7 @@ export default function DetalhesBebedouro({
   const proximaInspecao = addDaysToDate(ultimaInspecao?.data_lancamento || ultimaInspecao?.data_avaliacao, diasInspecao);
 
   const nome = String(bebedouro?.nome ?? "").trim();
-  const capacidade = bebedouro.capacidade_litros ? `${Number(bebedouro.capacidade_litros).toLocaleString("pt-BR")} L` : "";
+  const capacidade = bebedouro.capacidade_litros ? `${numeroNaTela(Number(bebedouro.capacidade_litros))} L` : "";
   const status = temTexto(bebedouro.status) ? String(bebedouro.status) : "";
   const rotinaLimpeza = bebedouro.dias_limpeza_personalizado ? `${bebedouro.dias_limpeza_personalizado} dia(s)` : bebedouro.periodicidade_limpeza;
   const rotinaInspecao = bebedouro.dias_inspecao_personalizado ? `${bebedouro.dias_inspecao_personalizado} dia(s)` : bebedouro.periodicidade_inspecao;
@@ -239,7 +240,7 @@ export default function DetalhesBebedouro({
         <TituloBloco id={ids.resumo}>Resumo operacional</TituloBloco>
         <Cartao role="group" aria-labelledby={ids.resumo}>
           <Grade>
-            <Celula rotulo="Animais consumindo água" valor={totalAnimaisAgua ? `${totalAnimaisAgua.toLocaleString("pt-BR")} cab` : VAZIO} />
+            <Celula rotulo="Animais consumindo água" valor={totalAnimaisAgua ? `${numeroNaTela(totalAnimaisAgua)} cab` : VAZIO} />
             <Celula rotulo="Próxima limpeza" valor={proximaLimpeza} />
             <Celula rotulo="Próxima inspeção" valor={proximaInspecao} />
             <Celula rotulo="Custo acumulado" valor={historicoIndisponivel ? VAZIO : fmtMoeda(custoTotal)} />

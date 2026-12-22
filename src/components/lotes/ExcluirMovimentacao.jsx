@@ -19,6 +19,7 @@ import { confirmar as pedirConfirmacao } from "@/lib/maikeConfirmar";
 import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { nutricaoAguardandoEnvio } from "@/services/sincronizacaoService";
 import SimNao from "@/components/common/SimNao";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -92,7 +93,7 @@ export const mensagemDeRecusa = (codigo, detalhes) => {
       : `A pesagem do dia ${diaBR(d.data)} ficaria numa posição sem cabeças. Exclua-a antes. Nada foi alterado.`;
   }
   if (codigo === "REBANHO_PESO_DEPENDENCIA_CAUSAL" && d?.data) {
-    const kg = (v) => (v === null || v === undefined ? "desconhecido" : `${Number(v).toLocaleString("pt-BR")} kg`);
+    const kg = (v) => (v === null || v === undefined ? "desconhecido" : `${numeroNaTela(Number(v))} kg`);
     return `O registro do dia ${diaBR(d.data)} calculou o peso a partir deste (registrado ${kg(d.peso_registrado_kg)}; passaria a ${kg(d.peso_recalculado_kg)}). Exclua-o antes. Nada foi alterado.`;
   }
   if ((codigo === "REBANHO_CANCELAMENTO_VINCULO_POSTERIOR" || codigo === "EXCLUSAO_REFERENCIA_DOCUMENTAL" || codigo === "REBANHO_EXCLUSAO_REGISTRO_POSTERIOR") && Array.isArray(d?.bloqueadores) && d.bloqueadores.length) {
@@ -174,7 +175,7 @@ export const descreverEfeito = (efeito) => {
   const partes = [];
   const delta = Number(efeito?.delta_desfeito ?? 0);
   if (delta !== 0) partes.push(`${delta > 0 ? "+" : ""}${delta} cab (fica ${efeito?.quantidade_depois ?? 0})`);
-  if (efeito?.peso_revertido) partes.push(`peso volta a ${efeito?.peso_depois_kg === null || efeito?.peso_depois_kg === undefined ? "desconhecido" : `${Number(efeito.peso_depois_kg).toLocaleString("pt-BR")} kg`}`);
+  if (efeito?.peso_revertido) partes.push(`peso volta a ${efeito?.peso_depois_kg === null || efeito?.peso_depois_kg === undefined ? "desconhecido" : `${numeroNaTela(Number(efeito.peso_depois_kg))} kg`}`);
   if (efeito?.removida) partes.push("posição criada por este registro deixa de existir");
   return `${onde}: ${partes.join(" · ") || "sem alteração de saldo"}`;
 };

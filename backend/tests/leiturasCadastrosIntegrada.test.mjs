@@ -99,7 +99,7 @@ const PII_EMPRESA = ['cpf', 'rg', 'inscricao_estadual', 'telefone', 'email', 'en
 // D-PROD-465: a regra de UA da fazenda saiu (a UA é só 1 UA = 450 kg); o resumo voltou a não trazer ua_modelo/ua_percentual_pv.
 // D-PROD-575: a preferência visual do rebanho no mapa (por lote, por categoria, por identificador) entra no resumo:
 // é configuração da fazenda que o mapa de todo usuário lê, não dado pessoal.
-const RESUMO_EMPRESA = ['id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'cnpj', 'logotipo_url', 'fuso_horario', 'visualizacao_rebanho', 'created_date', 'updated_date'];
+const RESUMO_EMPRESA = ['id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'cnpj', 'logotipo_url', 'fuso_horario', 'visualizacao_rebanho', 'formato_regional', 'created_date', 'updated_date'];
 
 describe('GET-01 — /empresas: resumo sem PII para quem não tem a tela Empresa', () => {
   test('E-01 operador só do mapa: 200 com o resumo do seletor; nenhum dado pessoal (chave ausente, não só nula)', async () => {
@@ -118,6 +118,7 @@ describe('GET-01 — /empresas: resumo sem PII para quem não tem a tela Empresa
     assert.equal(item.logotipo_url, 'https://cdn/x.png');
     assert.equal(item.cidade, 'Cuiabá');
     assert.equal(item.visualizacao_rebanho, 'por_lote', 'D-PROD-575: sem preferência gravada, o padrão (por lote)');
+    assert.equal(item.formato_regional, null, 'D-PROD-711: país, moeda e formato da empresa; sem perfil, nulo');
     for (const campo of PII_EMPRESA) assert.ok(!(campo in item), `${campo} não pode sair para o operador do mapa`);
     assert.ok(Object.keys(item).every((k) => RESUMO_EMPRESA.includes(k)), `só o resumo: ${Object.keys(item)}`);
     assert.ok(!r.body.includes('123.456.789-09') && !r.body.includes('joao@x.com') && !r.body.includes('dados bancarios'));

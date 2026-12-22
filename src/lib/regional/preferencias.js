@@ -12,7 +12,7 @@
  * gravado, valor financeiro ou item da fila de envio.
  */
 
-import { IDIOMAS, IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
+import { IDIOMAS, IDIOMA_PADRAO } from "../i18n/idiomas.js";
 
 export const CHAVE_REGIONAL = "mk-regional";
 export const EVENTO_REGIONAL = "mk:regional";

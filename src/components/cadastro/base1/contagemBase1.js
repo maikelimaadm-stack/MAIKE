@@ -2,6 +2,7 @@
  * Contagem da lista em palavras (D-PROD-164): "12 lotes", "5 de 12 lotes", "1 selecionado".
  * O nome vem da tela (`{ um, varios }`) ou, sem ele, da pesquisa da barra ("Buscar lotes…" → lote/lotes).
  */
+import { numeroNaTela } from "../../../lib/regional/formato.js";
 
 /** @typedef {{ um: string, varios: string }} NomesDaContagem */
 
@@ -42,7 +43,7 @@ export function nomesDaContagem(placeholder, nomes) {
 }
 
 /** @param {number} n */
-const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+const fmt = (n) => numeroNaTela(Number(n || 0));
 
 /**
  * @param {{ mostrados: number, totais: number, nomes: NomesDaContagem }} p

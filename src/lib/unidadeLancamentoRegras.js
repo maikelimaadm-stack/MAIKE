@@ -14,6 +14,7 @@
  */
 import { emUnidadeDeEstoque, equivalenciaDaConversao, paraCampo } from '@/lib/estoqueEntradasRegras';
 import { lerNumeroLocal } from '@/lib/dinheiroDecimal';
+import { numeroNaTela, sinalDecimal } from '@/lib/regional/formato';
 
 /**
  * A unidade de estoque do produto (D-PROD-371): a sigla real, aparada e em maiúsculas; KG para o SACO legado (guarda kg)
@@ -46,7 +47,7 @@ export const conversoesOferecidas = (produto, uso = null) => {
     .map((c) => ({ sigla: c.sigla, operacao: c.operacao === 'DIVIDE' ? 'DIVIDE' : 'MULTIPLICA', fator: String(c.fator), equivalencia: c.equivalencia || equivalenciaDaConversao(c, estoque) }));
   const peso = Number(produto.peso_por_saco_kg || 0);
   if (estoque === 'KG' && produto.unidade_principal_estoque === 'SACO' && peso > 0 && !lista.some((c) => c.sigla === 'SACO')) {
-    lista.push({ sigla: 'SACO', operacao: 'MULTIPLICA', fator: String(produto.peso_por_saco_kg), equivalencia: `1 SACO = ${peso.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} KG` });
+    lista.push({ sigla: 'SACO', operacao: 'MULTIPLICA', fator: String(produto.peso_por_saco_kg), equivalencia: `1 SACO = ${numeroNaTela(peso, { maximumFractionDigits: 6 })} KG` });
   }
   return lista;
 };
@@ -107,7 +108,7 @@ export const quantidadeEmEstoque = (produto, unidade, quantidadeCanonica, { uso 
 
 /** "250 kg" / "12,5 L" a partir do texto canônico. @param {string|null} canonico @param {any} produto */
 export const formatarEmEstoque = (canonico, produto) =>
-  canonico == null ? '' : `${Number(canonico).toLocaleString('pt-BR', { maximumFractionDigits: 4 })} ${rotuloDoEstoque(produto)}`;
+  canonico == null ? '' : `${numeroNaTela(Number(canonico), { maximumFractionDigits: 4 })} ${rotuloDoEstoque(produto)}`;
 
 /**
  * "= 250 kg" debaixo da quantidade, quando a unidade é uma conversão e a quantidade é legível; '' senão.
@@ -143,7 +144,7 @@ export const textoDaUnidadeDigitada = (r) => {
   const unidade = typeof r?.unidade_lancamento === 'string' ? r.unidade_lancamento.trim() : '';
   const n = Number(r?.quantidade_lancamento);
   if (!unidade || r?.quantidade_lancamento == null || r.quantidade_lancamento === '' || !Number.isFinite(n) || n <= 0) return '';
-  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} ${unidade}`;
+  return `${numeroNaTela(n, { maximumFractionDigits: 4 })} ${unidade}`;
 };
 
 /** A unidade gravada na edição (`{ unidade, fator }`) a partir de um registro com as 3 colunas; null sem conversão. @param {any} r */
@@ -158,8 +159,8 @@ export const gravadoDe = (r) => (r?.unidade_lancamento && r?.fator_lancamento ? 
 export const canonicoDigitado = (texto) => {
   const t = String(texto ?? '').trim();
   if (!t) return null;
-  const pt = lerNumeroLocal(t, 'pt-BR', { inteiros: 10, casas: 4 });
-  if (pt.ok && pt.valor) return pt.valor;
-  const en = lerNumeroLocal(t, 'en-US', { inteiros: 10, casas: 4 });
-  return en.ok && en.valor ? en.valor : null;
+  const daEmpresa = lerNumeroLocal(t, undefined, { inteiros: 10, casas: 4 });
+  if (daEmpresa.ok && daEmpresa.valor) return daEmpresa.valor;
+  const outro = lerNumeroLocal(t, sinalDecimal() === '.' ? 'pt-BR' : 'en-US', { inteiros: 10, casas: 4 });
+  return outro.ok && outro.valor ? outro.valor : null;
 };

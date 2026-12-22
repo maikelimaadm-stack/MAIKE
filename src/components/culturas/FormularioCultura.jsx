@@ -19,6 +19,7 @@ import { CAMPOS_DO_CAPIM, CAPINS, capimDaCultura, capimPorId, preencherComCapim 
 import { COLUNA_DA_SITUACAO, ROTULO_SITUACAO_CAPIM, SITUACOES_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 
 import { B1TextoDeApoio, B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo, digitadoComVirgula } from "@/lib/regional/formato";
 export const FORMULARIO_CULTURA_ID = "formulario-cultura-base1";
 
 const SELECT_EMPTY = "__VAZIO__";
@@ -72,7 +73,7 @@ const textoOuNulo = (v) => {
 const textoDecimal = (v) => {
   if (v === null || v === undefined || v === "") return "";
   const n = Number(v);
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /**
@@ -80,7 +81,7 @@ const textoDecimal = (v) => {
  * @param {unknown} texto @param {{ maximo: number, zero: boolean }} faixa
  */
 export const lerDecimalForragem = (texto, { maximo, zero }) => {
-  const t = String(texto ?? "").trim();
+  const t = digitadoComVirgula(String(texto ?? "").trim());
   if (t === "") return null;
   if (!/^\d+([.,]\d)?$/.test(t)) return undefined;
   const n = Number(t.replace(",", "."));
@@ -99,7 +100,7 @@ const ROTULO_CAMPO_SITUACAO = Object.freeze({
 });
 
 /** 145 → "145"; 54.5 → "54,5". @param {number} n */
-const numeroPt = (n) => String(n).replace(".", ",");
+const numeroPt = (n) => decimalNoCampo(n);
 
 /**
  * Formulário do Cadastro de Culturas (D-PROD-215).

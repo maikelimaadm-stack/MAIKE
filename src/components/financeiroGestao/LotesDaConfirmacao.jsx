@@ -1,12 +1,13 @@
 import React from "react";
 import CampoLotes from "@/components/estoque/CampoLotes";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 const CTL = "h-10 w-full min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-[14px] outline-none focus:border-[var(--ds-acento)]";
 
 const quantidade = (/** @type {unknown} */ v) => {
   const n = Number(v);
-  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : String(v ?? "");
+  return Number.isFinite(n) ? numeroNaTela(n, { maximumFractionDigits: 4 }) : String(v ?? "");
 };
 
 /**

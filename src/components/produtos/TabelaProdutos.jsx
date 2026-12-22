@@ -5,6 +5,7 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { useCelular } from "@/components/common/MobileSheet";
 import { estoqueAbaixoDoMinimo, formatarEstoqueDoProduto, unidadeDeEstoqueDoProduto } from "@/lib/produtoEstoqueExibicao";
+import { casasDaEmpresa, comSimbolo, numeroNaTela } from "@/lib/regional/formato";
 
 export const PRODUTOS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 70 },
@@ -33,10 +34,8 @@ export const PRODUTOS_COLUNAS = [
   },
 ];
 
-const formatarNumero = (numero) => {
-  if (numero === null || numero === undefined || numero === "") return "0,00";
-  return Number(numero).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-};
+const formatarNumero = (numero, casas = 2) => numeroNaTela(Number(Number(numero || 0).toFixed(casas)), { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const formatarPreco = (preco) => comSimbolo(formatarNumero(preco, casasDaEmpresa()));
 
 export function getProdutoFieldValue(item, colunaId) {
   if (colunaId === "numero") return item.numero_produto || "";
@@ -72,8 +71,8 @@ function renderCell(produto, colunaId) {
   if (colunaId === "categoria") return produto.categoria || "–";
   if (colunaId === "marca") return produto.marca || "–";
   if (colunaId === "unidade") return produto.unidade_medida || "–";
-  if (colunaId === "preco_custo") return `R$ ${formatarNumero(produto.preco_custo || 0)}`;
-  if (colunaId === "preco_venda") return `R$ ${formatarNumero(produto.preco_venda || 0)}`;
+  if (colunaId === "preco_custo") return formatarPreco(produto.preco_custo);
+  if (colunaId === "preco_venda") return formatarPreco(produto.preco_venda);
   if (colunaId === "estoque")
     return (
       <span className={estoqueAbaixoMinimo ? "text-red-600 font-semibold" : "font-semibold"}>

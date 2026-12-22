@@ -13,6 +13,7 @@
  * `L` e quilos para `KG` e `SACO` (o SACO guarda o estoque em kg). Na tela de
  * Bens, "Natureza" passa a se chamar "Tipo de bem" (mesma lista fixa).
  */
+import { simboloDaEmpresa } from "./regional/formato.js";
 
 export const NATUREZAS_PATRIMONIO = Object.freeze(['BENFEITORIA', 'MAQUINA', 'VEICULO', 'IMPLEMENTO', 'EQUIPAMENTO', 'OUTRO']);
 
@@ -104,7 +105,9 @@ export const ROTULO_PROPRIEDADE = Object.freeze({
 export const RESIDUAL_MODOS = Object.freeze(['VALOR', 'PERCENTUAL']);
 
 export const ROTULO_RESIDUAL_MODO = Object.freeze({
-  VALOR: 'Valor (R$)',
+  get VALOR() {
+    return `Valor (${simboloDaEmpresa()})`;
+  },
   PERCENTUAL: 'Percentual (%)',
 });
 

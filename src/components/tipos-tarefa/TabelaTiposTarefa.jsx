@@ -2,6 +2,7 @@ import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 export const TIPOS_TAREFA_COLUNAS = [
   { id: "nome_tipo", label: "Tipo", default: true, sortable: true, width: 220 },
@@ -24,7 +25,7 @@ export const TIPOS_TAREFA_COLUNAS = [
 
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /** @param {object[]} [grupos] */

@@ -38,12 +38,13 @@ import {
   usaCustoDeUso,
   validarBem,
 } from "@/components/patrimonio/bemFormulario";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 export const FORMULARIO_BEM_ID = "formulario-bem-patrimonial-base1";
 const FORMULARIO_TIPO_RAPIDO_ID = "formulario-tipo-rapido-bem";
 
 /** D-PROD-202: unidade do "Custo por hora/km" pelo medidor do bem (snapshot na linha de máquina da atividade). */
-const SUFIXO_DO_CUSTO = /** @type {Record<string, string>} */ ({ HORIMETRO: "R$/h", ODOMETRO: "R$/km", CICLOS: "R$/ciclo" });
+const SUFIXO_DO_CUSTO = /** @type {Record<string, string>} */ ({ HORIMETRO: "/h", ODOMETRO: "/km", CICLOS: "/ciclo" });
 
 /** @typedef {import('./bemFormulario').EstadoBem} EstadoBem */
 /** @typedef {import('./TanquesBem').ProdutoRecusado} ProdutoRecusado */
@@ -567,7 +568,7 @@ export default function FormularioBem({
           medidorOperacional
             ? `Há leitura registrada por ${medidorOperacional.origem === "ATIVIDADE" ? "lançamento de atividade" : "abastecimento"}: o tipo e a leitura inicial não mudam, e um ajuste não pode ser menor que ${formatarNumero(
                 String(medidorOperacional.leitura ?? ""),
-                { locale: LOCALE_BEM, casasMin: 0, casasMax: 4 },
+                { casasMin: 0, casasMax: 4 },
               )} nem anterior a ${formatarDia(medidorOperacional.data, LOCALE_BEM)}.`
             : null
         }
@@ -575,7 +576,7 @@ export default function FormularioBem({
       {usaCustoDeUso(natureza) ? (
         <CampoNumero
           label="Custo por hora/km"
-          sufixo={SUFIXO_DO_CUSTO[form.medidor.tipo] ?? "R$"}
+          sufixo={`${simboloDaEmpresa()}${SUFIXO_DO_CUSTO[form.medidor.tipo] ?? ""}`}
           value={form.custo_uso_unitario}
           onChange={(v) => set("custo_uso_unitario", v)}
           locale={LOCALE_BEM}

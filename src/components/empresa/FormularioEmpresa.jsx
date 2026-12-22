@@ -12,6 +12,7 @@ import { notifyWarning } from "@/lib/maikeNotify";
 import { toast } from "sonner";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { fusosDeOutrosPaises } from "@/lib/regional/fusos";
 export const FORMULARIO_EMPRESA_ID = "formulario-empresa-base1";
 
 const ESTADOS = [
@@ -50,8 +51,9 @@ export const FUSOS_BRASIL = Object.freeze([
 ]);
 
 const opcoesDeFuso = (atual) => {
-  const base = [{ value: "", label: "Não configurado" }, ...FUSOS_BRASIL];
-  return atual && !FUSOS_BRASIL.some((f) => f.value === atual) ? [...base, { value: atual, label: atual }] : base;
+  // D-PROD-711: os do Brasil primeiro, como sempre; depois os dos outros países.
+  const base = [{ value: "", label: "Não configurado" }, ...FUSOS_BRASIL, ...fusosDeOutrosPaises()];
+  return atual && !base.some((f) => f.value === atual) ? [...base, { value: atual, label: atual }] : base;
 };
 
 const PANEL_TABS = [

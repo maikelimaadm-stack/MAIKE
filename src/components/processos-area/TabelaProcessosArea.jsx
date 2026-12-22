@@ -8,6 +8,7 @@ import {
   textoDaProximaEtapa,
   textoDoAtraso,
 } from "@/components/processos-area/opcoesProcessoArea";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
 
 export const PROCESSOS_AREA_STORAGE_KEY = "colunas_largura_processos_area";
 
@@ -28,7 +29,7 @@ export const PROCESSOS_AREA_COLUNAS = [
 /** ATIVIDADES-F1 — só aparecem para quem tem `ver_custo` (o servidor não manda o custo aos outros). */
 export const PROCESSOS_AREA_COLUNAS_CUSTO = [
   { id: "custo_total", label: "Custo", default: true, sortable: true, width: 130, align: "right" },
-  { id: "custo_por_ha", label: "R$/ha", default: true, sortable: true, width: 110, align: "right" },
+  { id: "custo_por_ha", get label() { return `${simboloDaEmpresa()}/ha`; }, default: true, sortable: true, width: 110, align: "right" },
 ];
 
 /** @param {boolean} mostrarCusto */

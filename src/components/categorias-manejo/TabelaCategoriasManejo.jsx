@@ -1,6 +1,7 @@
 import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { rotuloFaixaIdade } from "@/domain/lotes/categoriaOficialDerivada";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /**
  * Chave das preferências de colunas. Mudou para `_v2` na D-PROD-195: uma
@@ -28,7 +29,7 @@ export function getCategoriaManejoFieldValue(item, colunaId) {
   // Rótulo da faixa fixa ("25 a 36 meses"); par legado fora da lista → "X a Y meses". Grade e CSV.
   if (colunaId === "idade") return rotuloFaixaIdade(item);
   if (colunaId === "curva_ganho") return item.curva_ganho_nome || "";
-  if (colunaId === "peso_objetivo") return item.peso_objetivo_kg === null || item.peso_objetivo_kg === undefined ? "" : Number(item.peso_objetivo_kg).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (colunaId === "peso_objetivo") return item.peso_objetivo_kg === null || item.peso_objetivo_kg === undefined ? "" : numeroNaTela(Number(item.peso_objetivo_kg), { maximumFractionDigits: 2 });
   if (colunaId === "especie") return item.especie || "";
   return "";
 }

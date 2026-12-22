@@ -44,6 +44,7 @@ import {
   tarefasDeHoje,
   totalDeCabecas,
 } from '@/domain/inicio/resumoInicio';
+import { numeroNaTela } from '@/lib/regional/formato';
 
 const STALE = 60_000;
 
@@ -267,7 +268,7 @@ export default function Inicio() {
           />
           <Numero
             rotulo="Ganho médio"
-            valor={gmdMedio != null ? gmdMedio.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '–'}
+            valor={gmdMedio != null ? numeroNaTela(gmdMedio, { maximumFractionDigits: 2 }) : '–'}
             unidade={gmdMedio != null ? 'kg/dia' : ''}
             aviso={avisoDe(posicoes)}
             testId="inicio-kpi-gmd"
@@ -363,7 +364,7 @@ export default function Inicio() {
                       <li key={a.id}>
                         <span>{a.nome}</span>
                         <span className={Number(a.carga) > 1 ? 'is-perigo' : undefined}>
-                          {a.uaPorHa != null ? `${a.uaPorHa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} UA/ha · ` : ''}
+                          {a.uaPorHa != null ? `${numeroNaTela(a.uaPorHa, { maximumFractionDigits: 1 })} UA/ha · ` : ''}
                           {Math.round(Number(a.carga) * 100)}%
                         </span>
                       </li>
@@ -398,7 +399,7 @@ export default function Inicio() {
                           <span className={a.situacao === 'zerado' ? 'is-perigo' : 'is-aviso'}>
                             {a.situacao === 'zerado'
                               ? 'zerado'
-                              : `abaixo do mínimo · ${a.saldo.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}${a.unidade ? ` ${a.unidade}` : ''}`}
+                              : `abaixo do mínimo · ${numeroNaTela(a.saldo, { maximumFractionDigits: 2 })}${a.unidade ? ` ${a.unidade}` : ''}`}
                           </span>
                         </li>
                       ))}

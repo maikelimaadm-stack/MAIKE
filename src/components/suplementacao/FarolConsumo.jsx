@@ -1,6 +1,7 @@
 import React from "react";
 import { FAROL_CONSUMO } from "@/domain/suplementacao/fechamentoConsumo";
 import { LinhaHistorico } from "@/components/lotes/CartaoHistorico";
+import { dinheiroNaTela, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
 
 /**
  * D-PROD-206 — exibição do fechamento do consumo: o farol (sempre com o texto,
@@ -36,10 +37,10 @@ export const MOTIVO_SEM_REFERENCIA = Object.freeze({
 
 /** @param {number|null|undefined} v @param {number} casas */
 const fmt = (v, casas) =>
-  typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }) : null;
+  typeof v === "number" && Number.isFinite(v) ? numeroNaTela(v, { minimumFractionDigits: casas, maximumFractionDigits: casas }) : null;
 
 /** @param {number|null|undefined} v */
-const reais = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }) : null);
+const reais = (v) => (typeof v === "number" && Number.isFinite(v) ? dinheiroNaTela(v) : null);
 
 /**
  * Selo do farol: símbolo + texto ("🟢 Dentro (±15%)"); sem referência traz o motivo.
@@ -150,7 +151,7 @@ export function ResumoFechamentoConsumo({ resumo, previa = false, desenho = "cai
               }
             />
           )}
-          <Celula label="Custo R$/cab/dia" value={reais(resumo.custo_cab_dia) ?? "Sem custo"} />
+          <Celula label={`Custo ${simboloDaEmpresa()}/cab/dia`} value={reais(resumo.custo_cab_dia) ?? "Sem custo"} />
           <Celula
             label="Custo do período"
             value={reais(resumo.custo_total_periodo) ? `${reais(resumo.custo_total_periodo)} · ${reais(resumo.custo_unitario_kg)}/kg` : "Sem custo"}

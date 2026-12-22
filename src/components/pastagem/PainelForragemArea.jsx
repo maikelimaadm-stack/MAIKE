@@ -17,6 +17,7 @@ import { Acao, Cartao, Linha, TituloBloco } from "@/components/mapa/detalhes-lot
 import { massaDaMedicao } from "@/domain/pastagem/massaDeForragem";
 import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
 import PlanoPastejoLinhas from "./PlanoPastejoLinhas";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Cores das bolinhas da situação: as do farol do mapa (uma fonte só, D-PROD-568). */
 const COR_SITUACAO = COR_SITUACAO_FORRAGEM;
@@ -27,9 +28,9 @@ const CHAVE_DESCANSO = "descansoPastos";
 const diasTexto = (n) => `${n} ${n === 1 ? "dia" : "dias"}`;
 /** D-PROD-223: de onde vem cada parâmetro do pasto. */
 const ORIGEM = Object.freeze({ PASTO: "do pasto", CULTURA: "da cultura" });
-const fmt = (v, casas = 1) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }));
-const fmtCm = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-const fmtInt = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+const fmt = (v, casas = 1) => (v === null || v === undefined ? "—" : numeroNaTela(Number(v), { minimumFractionDigits: casas, maximumFractionDigits: casas }));
+const fmtCm = (v) => numeroNaTela(Number(v), { maximumFractionDigits: 1 });
+const fmtInt = (v) => numeroNaTela(Number(v), { maximumFractionDigits: 0 });
 const dia = (m) => formatarDia(String(m?.data_medicao ?? "").slice(0, 10));
 
 /**

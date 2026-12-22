@@ -25,6 +25,8 @@ import {
 import { ABATE, ALTERACAO_LOTE, ATRIBUICAO_LOTE, IDENTIFICADOR, JUNCAO, MORTE, MUDANCA_CATEGORIA, NASCIMENTO, PESAGEM, RENOMEACAO_LOTE } from "@/domain/lotes/manejoRebanho";
 import { nomeDaAreaDoMovimento } from "@/domain/lotes/movimentacaoLote";
 import { ehMovimentoCancelado } from "@/domain/lotes/situacaoMovimento";
+import { mesesNaTela } from "@/lib/regional/calendario";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 /** @typedef {import("@/domain/lotes/historicoMovimentacoes").ChaveDeOrdem} ChaveDeOrdem */
 /** @typedef {"todos" | "mov" | "pes" | "man" | "sup"} FiltroHistorico */
@@ -101,7 +103,7 @@ export const DIA_NAO_INFORMADO = "DATA NÃO INFORMADA";
  */
 export function rotuloDoDia(dia) {
   const m = typeof dia === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia) : null;
-  const mes = m ? MESES[Number(m[2]) - 1] : undefined;
+  const mes = m ? mesesNaTela(MESES, "short")[Number(m[2]) - 1] : undefined;
   return m && mes ? `${m[3]} ${mes} ${m[1]}` : DIA_NAO_INFORMADO;
 }
 
@@ -120,7 +122,7 @@ export function fmtNumero(v, casas = 0) {
   if (n === null) return VAZIO;
   let r = Number(n.toFixed(casas));
   if (r === 0) r = 0; // evita "-0"
-  return r.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(r, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
 /** @param {unknown} v @returns {string | null} */

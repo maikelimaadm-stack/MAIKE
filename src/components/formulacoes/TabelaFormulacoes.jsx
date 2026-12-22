@@ -3,6 +3,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { formatarNumero, rotuloDoTipo } from "@/services/formulacaoCadastroService";
+import { dataHoraNaTela } from "@/lib/regional/formato";
 
 /** Chave das preferências de colunas da grade de Formulações (D-PROD-203). */
 export const FORMULACOES_STORAGE_KEY = "colunas_largura_formulacoes_v1";
@@ -33,7 +34,7 @@ export const FORMULACOES_COLUNAS = [
 ];
 
 /** @param {string | null | undefined} data */
-const formatarDataHora = (data) => (data ? new Date(data).toLocaleString("pt-BR") : "-");
+const formatarDataHora = (data) => (data ? dataHoraNaTela(new Date(data)) : "-");
 
 /**
  * Texto de uma coluna (grade, cartões e CSV).

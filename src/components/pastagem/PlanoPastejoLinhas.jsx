@@ -4,10 +4,11 @@ import { ROTULO_SITUACAO_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 import { DIAS_MEDICAO_PLANO, DIAS_PASTEJO_MAXIMO } from "@/domain/pastagem/planejamentoPastejo";
 import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, textoDaEstimativa } from "@/domain/pastagem/capacidadeDoPasto";
 import { Linha } from "@/components/mapa/detalhes-lote/blocos";
+import { numeroNaTela } from "@/lib/regional/formato";
 
-const fmtInt = (/** @type {number} */ v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+const fmtInt = (/** @type {number} */ v) => numeroNaTela(Number(v), { maximumFractionDigits: 0 });
 const fmtDec = (/** @type {number} */ v, casas = 1) =>
-  Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  numeroNaTela(Number(v), { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const diasTexto = (/** @type {number} */ n) => `${n} ${n === 1 ? "dia" : "dias"}`;
 const ORIGEM_PARAMETRO = Object.freeze({ PASTO: "do pasto", CULTURA: "da cultura" });
 

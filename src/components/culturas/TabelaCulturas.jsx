@@ -3,6 +3,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { formatarAlturaCm, rotuloTipoCultura } from "@/services/culturaCadastroService";
+import { dataHoraNaTela, numeroNaTela } from "@/lib/regional/formato";
 
 export const CULTURAS_STORAGE_KEY = "colunas_largura_culturas";
 
@@ -34,7 +35,7 @@ export const CULTURAS_COLUNAS = [
 /** @param {string | null | undefined} data */
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /**
@@ -52,7 +53,7 @@ export function getCulturaFieldValue(item, colunaId) {
   if (colunaId === "altura_saida_cm") return formatarAlturaCm(item.altura_saida_cm);
   if (colunaId === "dias_descanso") return item.dias_descanso == null ? "" : String(item.dias_descanso);
   if (colunaId === "kg_ms_por_cm") {
-    return item.kg_ms_por_cm == null || item.kg_ms_por_cm === "" ? "" : Number(item.kg_ms_por_cm).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+    return item.kg_ms_por_cm == null || item.kg_ms_por_cm === "" ? "" : numeroNaTela(Number(item.kg_ms_por_cm), { maximumFractionDigits: 1 });
   }
   if (colunaId === "observacoes") return item.observacoes || "";
   if (colunaId === "ativo") return getCadastroAtivoFieldValue(item, "ativo");

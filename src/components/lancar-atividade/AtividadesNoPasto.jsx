@@ -56,6 +56,7 @@ import {
 } from "@/components/lancar-atividade/maquinas-servico";
 import { DadoDoResumo, ResumoDoServico } from "@/components/lancar-atividade/maquinas-servico/pecas";
 import { ManutencaoDoBem, TelaHistoricoDaMaquina, bemDasTelas } from "@/components/manutencao-bem";
+import { casasDaEmpresa, comSimbolo } from "@/lib/regional/formato";
 
 // R17: os ícones de ação, de controle e das atividades vêm da biblioteca única.
 const Mais = ICONE_DA_ACAO.novo.web;
@@ -564,7 +565,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
                   >
                     <Grade>
                       <Celula textoAutomatico rotulo="Feito" valor={ultima.quantidade != null ? `${numeroComCasas(ultima.quantidade)} ${unidadeCurta(ultima.medido_em)}` : "—"} />
-                      <Celula textoAutomatico rotulo="Custo" valor={Number(ultima.custo?.total) ? `R$ ${numeroComCasas(ultima.custo.total, 2)}` : "—"} />
+                      <Celula textoAutomatico rotulo="Custo" valor={Number(ultima.custo?.total) ? comSimbolo(numeroComCasas(ultima.custo.total, casasDaEmpresa())) : "—"} />
                       <Celula textoAutomatico rotulo="Operador" valor={operadorDaLancada(ultima)} />
                     </Grade>
                   </Cartao>
@@ -577,8 +578,8 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
                 <Kpis
                   colunas={2}
                   itens={[
-                    { chave: "c", rotulo: "Total", valor: custoDoAno ? `R$ ${numeroComCasas(custoDoAno, 2)}` : "—" },
-                    { chave: "ha", rotulo: "Por hectare", valor: custoDoAno && tamanho ? `R$ ${numeroComCasas(custoDoAno / tamanho, 2)}` : "—" },
+                    { chave: "c", rotulo: "Total", valor: custoDoAno ? comSimbolo(numeroComCasas(custoDoAno, casasDaEmpresa())) : "—" },
+                    { chave: "ha", rotulo: "Por hectare", valor: custoDoAno && tamanho ? comSimbolo(numeroComCasas(custoDoAno / tamanho, casasDaEmpresa())) : "—" },
                   ]}
                 />
               </SecaoDetalhe>
@@ -1033,7 +1034,7 @@ function ServicoEmAndamento({
             <DadoDoResumo rotulo="Início" valor={diaBr(datas[0])} />
             <DadoDoResumo rotulo="Último lançamento" valor={diaBr(datas[datas.length - 1])} />
             <DadoDoResumo rotulo="Feito" valor={`${numeroComCasas(atual.total)} de ${numeroComCasas(atual.alvo)} ${unidade}`} />
-            <DadoDoResumo rotulo="Custo" valor={custo ? `R$ ${numeroComCasas(custo, 2)}` : "—"} />
+            <DadoDoResumo rotulo="Custo" valor={custo ? comSimbolo(numeroComCasas(custo, casasDaEmpresa())) : "—"} />
             {perdas ? <DadoDoResumo rotulo="Perdas de calda" valor={`${numeroComCasas(Math.round(perdas))} L`} /> : null}
           </ResumoDoServico>
           {pedeMaquina ? (

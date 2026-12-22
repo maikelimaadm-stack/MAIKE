@@ -8,6 +8,7 @@
  *  - a foto HEIC (Samsung "alta eficiência", foto vinda do iPhone) ou sem tipo era recusada pelo servidor sem
  *    explicação.
  */
+import { numeroNaTela } from '../regional/formato.js';
 
 /** Tipos que o servidor aceita como foto. */
 export const TIPOS_DE_FOTO_ACEITOS = Object.freeze(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -24,7 +25,7 @@ export const MAIOR_FOTO_ACEITA = 40 * 1024 * 1024;
 export const tamanhoNaTarefa = (bytes) => Math.ceil((Number(bytes) || 0) / 3) * 4 + 40;
 
 /** @param {number} bytes */
-export const emMegas = (bytes) => `${(Math.max(0, bytes) / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+export const emMegas = (bytes) => `${numeroNaTela(Math.max(0, bytes) / (1024 * 1024), { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 
 /**
  * A foto pode entrar na tarefa? Arquivo sem tipo, com extensão conhecida, ganha o tipo (o celular às vezes não diz).

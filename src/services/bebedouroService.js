@@ -1,3 +1,5 @@
+import { diasDeRelogio } from "@/lib/diaCivil";
+
 export const BEBEDOURO_TIPOS = ["Caixa d’água", "Bebedouro australiano", "Concreto", "Tambor", "Natural", "Outro"];
 export const BEBEDOURO_ORIGENS_AGUA = ["Poço", "Água encanada", "Mina", "Rio", "Represa", "Rede", "Outro"];
 export const BEBEDOURO_STATUS = ["Ativo", "Em manutenção", "Inativo"];
@@ -20,7 +22,7 @@ export const getDiasDesde = (dateValue) => {
   if (Number.isNaN(date.getTime())) return null;
   const today = new Date();
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  return Math.max(0, Math.floor((todayStart - date) / 86400000));
+  return Math.max(0, Math.floor(diasDeRelogio(date, todayStart)));
 };
 
 export const getBebedouroStatusVisual = ({ bebedouro, historico = [], sanidade = [] }) => {
