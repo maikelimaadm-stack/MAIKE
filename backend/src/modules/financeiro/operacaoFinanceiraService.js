@@ -1852,6 +1852,24 @@ const comLotesDaLinha = (lotesPorItem, itens) => {
   return mapa;
 };
 
+/**
+ * D-PROD-678: o lote e a validade USADOS na entrada do estoque (os da confirmação ou da retificação, que valem sobre os
+ * da linha) ficam gravados na linha da compra — o detalhe mostra o lote que entrou, não o do rascunho. Só compra, só as
+ * linhas que geraram entrada.
+ * @param {any} tx @param {string} cli @param {string} operacaoId @param {string} direcao
+ * @param {ReturnType<typeof lotesDaConfirmacao>} lotesPorItem @param {Set<number>} comEfeito
+ */
+const gravarLotesNaLinha = async (tx, cli, operacaoId, direcao, lotesPorItem, comEfeito) => {
+  if (direcao !== 'PAGAR' || !lotesPorItem?.size) return;
+  for (const l of lotesPorItem.values()) {
+    if (!comEfeito.has(l.item_ordem) || !(l.lote_fabricante || l.data_validade)) continue;
+    await tx.operacaoFinanceiraItem.updateMany({
+      where: { cliente_id: cli, operacao_id: operacaoId, ordem: l.item_ordem, tipo_item: 'MERCADORIA' },
+      data: { lote_fabricante: l.lote_fabricante ?? null, data_validade: l.data_validade ? comoData(l.data_validade) : null },
+    });
+  }
+};
+
 const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
   const { cli, empresaId, plano, itens, refs } = a;
   const efeitos = [...plano.efeitos_estoque.entradas, ...plano.efeitos_estoque.saidas].sort((x, y) => x.item_ordem - y.item_ordem);
@@ -1997,6 +2015,7 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
     documento: { numero: op.documento_referencia ?? op.numero, data: doc.data_emissao }, parceiro: { id: refs.parceiro.id, nome: refs.parceiro.nome },
     lotesPorItem,
   });
+  await gravarLotesNaLinha(tx, cli, id, op.direcao, lotesPorItem, comEfeito); // D-PROD-678
   // Linhas sem efeito físico (serviço): o rateio do cabeçalho replanejado é regravado se mudou.
   for (const itemPlano of plano.itens) {
     if (comEfeito.has(itemPlano.ordem)) continue;
@@ -2997,6 +3016,38 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
  * com quantidade diferente nunca é revisado no lugar).
  * @param {string} direcao @param {string|null} dataOperacional @param {any[]} itens  do banco ou do plano
  */
+/**
+ * D-PROD-678: a retificação da compra traz um lote ou uma validade (no corpo ou na linha) diferente do que entrou no
+ * estoque? Só conta o que vem preenchido: a linha sem lote mantém o de antes (a tela antiga não manda o lote).
+ * O "de antes" é o da camada do estoque (o lote real), com o gravado na linha como reserva.
+ * @param {any} tx @param {string} cli @param {string} direcao @param {any[]} antigos linhas do banco
+ * @param {any[]} novos linhas do documento normalizado @param {ReturnType<typeof lotesDaConfirmacao>} lotesPorItem
+ */
+const loteDaCompraMudou = async (tx, cli, direcao, antigos, novos, lotesPorItem) => {
+  if (direcao !== 'PAGAR') return false;
+  const pedidos = novos
+    .filter((i) => i.tipo_item === 'MERCADORIA')
+    .map((i) => {
+      const doCorpo = lotesPorItem.get(i.ordem);
+      return { ordem: i.ordem, lote: doCorpo?.lote_fabricante ?? i.lote_fabricante ?? null, validade: doCorpo?.data_validade ?? i.data_validade ?? null };
+    })
+    .filter((p) => p.lote || p.validade);
+  if (!pedidos.length) return false;
+  const porOrdem = new Map(antigos.filter((i) => i.tipo_item === 'MERCADORIA').map((i) => [i.ordem, i]));
+  const notaIds = pedidos.map((p) => porOrdem.get(p.ordem)?.estoque_lote_nota_id).filter(Boolean);
+  const notas = notaIds.length
+    ? new Map((await tx.estoqueLoteNota.findMany({ where: { cliente_id: cli, id: { in: notaIds } }, select: { id: true, lote_fabricante: true, data_validade: true } })).map((n) => [n.id, n]))
+    : new Map();
+  return pedidos.some((p) => {
+    const antigo = porOrdem.get(p.ordem);
+    if (!antigo) return false; // linha nova: a assinatura física já mudou
+    const nota = antigo.estoque_lote_nota_id ? notas.get(antigo.estoque_lote_nota_id) : null;
+    const loteAntes = nota?.lote_fabricante ?? antigo.lote_fabricante ?? null;
+    const validadeAntes = nota?.data_validade ? diaDe(nota.data_validade) : antigo.data_validade ? diaDe(antigo.data_validade) : null;
+    return (p.lote !== null && p.lote !== loteAntes) || (p.validade !== null && p.validade !== validadeAntes);
+  });
+};
+
 const assinaturaFisica = (direcao, dataOperacional, itens) => JSON.stringify({
   direcao,
   data_operacional: dataOperacional ?? null,
@@ -3211,7 +3262,10 @@ export const retificar = async (contexto, id, corpo) => {
             soNoFinanceiro ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano, doc.parceiro_id, doc.direcao, docLigado?.id ?? null);
           const snapshot = await montarSnapshot(tx, cli, empresaId, op);
           // D-PROD-674: sem estoque, sempre a substituição só financeira (as linhas antigas não têm movimento a manter).
+          // D-PROD-678: mudar o lote ou a validade da compra também é físico (o lote do estoque é outro): SUBSTITUIÇÃO, com
+          // as mesmas guardas de sempre (lote consumido ou alterado → recusa com o motivo). Antes a mudança se perdia.
           const modo = !semEstoqueAntes && assinaturaFisica(op.direcao, diaDe(op.data_operacional), itens) === assinaturaFisica(doc.direcao, doc.data_operacional, plano.itens)
+            && !(await loteDaCompraMudou(tx, cli, op.direcao, itens, doc.itens, lotesPorItem))
             ? 'NO_LUGAR'
             : 'SUBSTITUICAO';
           const agora = new Date();
@@ -3309,11 +3363,13 @@ export const retificar = async (contexto, id, corpo) => {
             await ligarDocumentoDoEstoque(tx, cli, ligado, novo.id);
             avisosDoVinculo = await avisosDeQuantidade(tx, cli, ligado, novasMercadorias);
           }
-          const { movimentos, lotes, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
+          const lotesUsados = comLotesDaLinha(lotesPorItem, itensNovos);
+          const { movimentos, lotes, avisos, comEfeito } = await aplicarEfeitosDoPlano(tx, contexto, {
             cli, empresaId, operacaoId: novo.id, direcao: novo.direcao, dia: doc.data_operacional, plano: planoFisico, itens: itensNovos, refs,
             documento: { numero: novo.documento_referencia ?? novo.numero, data: doc.data_emissao }, parceiro: { id: refs.parceiro.id, nome: refs.parceiro.nome },
-            lotesPorItem: comLotesDaLinha(lotesPorItem, itensNovos), // D-PROD-306: o contrato da confirmação; D-PROD-673: + o lote da linha.
+            lotesPorItem: lotesUsados, // D-PROD-306: o contrato da confirmação; D-PROD-673: + o lote da linha.
           });
+          await gravarLotesNaLinha(tx, cli, novo.id, novo.direcao, lotesUsados, comEfeito); // D-PROD-678
           await tx.operacaoFinanceiraEvento.create({ data: evento({ modo, operacao_nova_id: novo.id }) });
           await registrarEvento(contexto, {
             acao: 'operacao_financeira.retificar', entidade: ENTIDADE, entidadeId: id,

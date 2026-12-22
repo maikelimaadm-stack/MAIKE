@@ -9,7 +9,8 @@
  *     com ele → SUBSTITUIÇÃO e a camada nova nasce com o lote e a validade informados; o mesmo `operation_id` devolve
  *     o mesmo resultado (replay), sem gravar de novo.
  *  R2 venda: a escolha manual sai dos lotes escolhidos; sem escolha, o FEFO (com o aviso do vencido).
- *  R3 NO_LUGAR (sem mudança física) com `lotes_por_item`: o campo é ignorado; o lote continua o mesmo.
+ *  R3 NO_LUGAR (sem mudança física) com `lotes_por_item` IGUAL ao que entrou: o lote continua o mesmo. Lote ou validade
+ *     diferentes (D-PROD-678, antes ignorados em silêncio) viram SUBSTITUIÇÃO, com a camada nova no lote informado.
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -192,18 +193,30 @@ describe('R2 — venda corrigida por substituição', () => {
   });
 });
 
-describe('R3 — NO_LUGAR não mexe em lote', () => {
-  test('correção sem mudança física com lotes_por_item: modo NO_LUGAR, o lote e a validade continuam os mesmos', async () => {
+describe('R3 — NO_LUGAR não mexe em lote; lote diferente vira substituição (D-PROD-678)', () => {
+  test('correção sem mudança física com o mesmo lote: NO_LUGAR, o lote e a validade continuam os mesmos', async () => {
     const x = await montar();
     const c = await confirmado(x, 'PAGAR', '40', '5', [{ item_ordem: 1, lote_fabricante: 'NF-77', data_validade: '2027-12-31' }]);
     const loteAntes = c.itens[0].estoque_lote_nota_id;
     const r = ok(await retificar(x, c, retificarCorpo(x, c, 'PAGAR', '40', '5', {
       extra: { descricao: 'Compra de vermífugo' },
-      lotesPorItem: [{ item_ordem: 1, lote_fabricante: 'OUTRO', data_validade: '2029-01-01' }],
+      lotesPorItem: [{ item_ordem: 1, lote_fabricante: 'NF-77', data_validade: '2027-12-31' }],
     })));
     assert.equal(r.retificacao.modo, 'NO_LUGAR');
     assert.equal(r.id, c.id);
     assert.equal(r.itens[0].estoque_lote_nota_id, loteAntes);
     assert.deepEqual(await porLote(x.sal), { 'NF-77': ['40.0000', '5.0000', '2027-12-31'] });
+  });
+
+  test('o mesmo documento com outro lote e outra validade: SUBSTITUIÇÃO, a camada fica no lote novo com o mesmo saldo e custo', async () => {
+    const x = await montar();
+    const c = await confirmado(x, 'PAGAR', '40', '5', [{ item_ordem: 1, lote_fabricante: 'NF-77', data_validade: '2027-12-31' }]);
+    const r = ok(await retificar(x, c, retificarCorpo(x, c, 'PAGAR', '40', '5', {
+      extra: { descricao: 'Compra de vermífugo' },
+      lotesPorItem: [{ item_ordem: 1, lote_fabricante: 'OUTRO', data_validade: '2029-01-01' }],
+    })));
+    assert.equal(r.retificacao.modo, 'SUBSTITUICAO');
+    assert.deepEqual([r.itens[0].lote_fabricante, r.itens[0].data_validade], ['OUTRO', '2029-01-01']);
+    assert.deepEqual(await porLote(x.sal), { OUTRO: ['40.0000', '5.0000', '2029-01-01'] });
   });
 });

@@ -16369,6 +16369,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado depende dele.
 - **Testes:** `estoqueFinanceiroIntegracao` (I11).
 
+## D-PROD-678 — Estoque × Financeiro: o lote que entrou fica na linha; retificar só o lote é substituição
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem migration e sem visual · **Base:** D-PROD-306, D-PROD-673, D-PROD-677
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** a frente Visual achou dois furos: (1) a confirmação com `lotes_por_item` diferente do da linha deixava o detalhe com o lote do rascunho; (2) a retificação que mudava só o lote ou a validade caía no modo NO_LUGAR e a mudança se perdia sem aviso (a D-PROD-306 ignorava o campo nesse modo).
+- **Decisão:** (1) na compra, o lote e a validade usados na entrada do estoque (os do corpo, que valem sobre os da linha) ficam gravados na linha, na confirmação e na substituição; (2) na retificação de uma compra que mexeu no estoque, lote ou validade diferentes do que entrou (pelo corpo ou pela linha) fazem a retificação ser SUBSTITUIÇÃO. Escolhido em vez de recusar porque a substituição já tem as guardas do custo e do saldo: estorna e relança a mesma quantidade pelo mesmo custo, e recusa com motivo (`lote_consumido`, `lote_alterado`) se o lote já foi usado. Linha sem lote nem validade não conta como mudança (a tela antiga não manda o lote); o "antes" é o lote da camada do estoque.
+- **Muda o teste R3** de `financeiroRetificacaoLote`: o lote diferente deixou de ser ignorado; o mesmo lote continua NO_LUGAR.
+- **Reversão:** reverter o commit; as linhas gravadas com o lote usado continuam certas.
+- **Testes:** `estoqueFinanceiroIntegracao` (I12), `financeiroRetificacaoLote` (R3).
+
 ## D-PROD-721 — Estoque × Financeiro, etapa 04: desconto, acréscimo e despesas nas telas de compra (Visual)
 
 **Data:** 2026-12-21 · **Tipo:** visual, sem migração e sem rota nova · **Base:** D-PROD-672 (a conta e o servidor), D-PROD-583, D-PROD-580, D-PROD-555 · **Relatório:** [`ESTOQUE-FINANCEIRO-04-D721-REPORT.md`](./ESTOQUE-FINANCEIRO-04-D721-REPORT.md)

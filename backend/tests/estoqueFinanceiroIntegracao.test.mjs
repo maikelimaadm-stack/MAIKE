@@ -495,3 +495,59 @@ describe('I11 — servidor das telas (D-PROD-677): prévia do só financeiro, li
     assert.equal(outra.items.length, 0);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('I12 — o lote que entrou fica na linha; retificar só o lote (D-PROD-678)', () => {
+  test('a confirmação com lote no corpo grava na linha o lote e a validade usados', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    await A.ok(A.req('PATCH', `/produtos/${e.sal.id}`, s.token, { controla_lote: true, controla_validade: true }));
+    const d = await A.criar(s.token, comLote(docCom(e, s.local, [{ produto: e.sal, quantidade: '5', valor_unitario: '2' }]), 'DA-LINHA', '2028-02-28'));
+    const c = await A.confirmar(s.token, d, e.id, { lotes_por_item: [{ item_ordem: 1, lote_fabricante: 'DO-CORPO', data_validade: '2028-03-31' }] });
+    assert.deepEqual([c.itens[0].lote_fabricante, c.itens[0].data_validade], ['DO-CORPO', '2028-03-31']);
+    const detalhe = await A.ok(A.req('GET', `/operacoes-financeiras/${c.id}?empresa_id=${e.id}`, s.token));
+    assert.deepEqual([detalhe.itens[0].lote_fabricante, detalhe.itens[0].data_validade], ['DO-CORPO', '2028-03-31']);
+    // sem lote no corpo, a linha continua com o seu
+    const d2 = await A.criar(s.token, comLote(docCom(e, s.local, [{ produto: e.sal, quantidade: '5', valor_unitario: '2' }]), 'SO-LINHA', '2028-04-30'));
+    const c2 = await A.confirmar(s.token, d2, e.id);
+    assert.equal(c2.itens[0].lote_fabricante, 'SO-LINHA');
+  });
+
+  test('retificar mudando só o lote vira substituição (lote novo no estoque, saldo igual); sem lote na linha fica no lugar; lote já consumido é recusado', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    await A.ok(A.req('PATCH', `/produtos/${e.sal.id}`, s.token, { controla_lote: true, controla_validade: true }));
+    const base = docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '2' }]);
+    const c = await A.confirmar(s.token, await A.criar(s.token, comLote(base, 'L-1', '2028-01-31')), e.id);
+    assert.equal(await estoque(e.sal), '10.0000');
+    // sem lote na linha (tela antiga): no lugar, o lote continua
+    const semLote = await A.ok(retificarReq(s, c, { ...base, documento_referencia: 'NF-LOTE-1' }));
+    assert.equal(semLote.retificacao.modo, 'NO_LUGAR');
+    assert.equal(semLote.itens[0].lote_fabricante, 'L-1');
+    // o mesmo lote: no lugar
+    const mesmo = await A.ok(retificarReq(s, semLote, comLote(base, 'L-1', '2028-01-31')));
+    assert.equal(mesmo.retificacao.modo, 'NO_LUGAR');
+    // só a validade: substituição
+    const validade = await A.ok(retificarReq(s, mesmo, comLote(base, 'L-1', '2028-06-30')));
+    assert.equal(validade.retificacao.modo, 'SUBSTITUICAO');
+    assert.equal(validade.itens[0].data_validade, '2028-06-30');
+    // só o lote: substituição, a camada nova tem o lote novo e o saldo não muda
+    const lote = await A.ok(retificarReq(s, validade, comLote(base, 'L-2', '2028-06-30')));
+    assert.equal(lote.retificacao.modo, 'SUBSTITUICAO');
+    assert.equal(lote.itens[0].lote_fabricante, 'L-2');
+    const nota = await prisma().estoqueLoteNota.findUnique({ where: { id: lote.itens[0].estoque_lote_nota_id } });
+    assert.deepEqual([nota.lote_fabricante, nota.data_validade.toISOString().slice(0, 10)], ['L-2', '2028-06-30']);
+    assert.equal(await estoque(e.sal), '10.0000');
+    // pelo corpo (lotes_por_item) também conta
+    const pelo = await A.ok(retificarReq(s, lote, base, { lotes_por_item: [{ item_ordem: 1, lote_fabricante: 'L-3', data_validade: '2028-06-30' }] }));
+    assert.equal(pelo.retificacao.modo, 'SUBSTITUICAO');
+    assert.equal(pelo.itens[0].lote_fabricante, 'L-3');
+    // uma venda consome parte do lote: trocar o lote é recusado com o motivo, nada muda
+    await A.confirmar(s.token, await A.criar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '3', valor_unitario: '9' }], { direcao: 'RECEBER' })), e.id);
+    const antes = await foto(s.c);
+    const recusa = await retificarReq(s, pelo, comLote(base, 'L-4', '2028-06-30'));
+    assert.ok([409, 422].includes(recusa.statusCode), recusa.body);
+    assert.ok(recusa.body.includes('lote_consumido'), recusa.body);
+    assert.equal(await foto(s.c), antes);
+  });
+});
