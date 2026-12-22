@@ -18,6 +18,7 @@ import { codigoTotp, passoTotpAtual } from '../src/modules/adminMaike/adminCrypt
 
 /** Ordem de limpeza respeita as foreign keys (tudo é Restrict). */
 const ORDEM_DE_LIMPEZA = [
+  'itemLixeira', // D-PROD-730 (aponta só para o Cliente)
   'auditoriaCatalogoGlobal',
   // D-PROD-70 — identidade do produto (sem tenant).
   'eventoSegurancaAdminMaike',

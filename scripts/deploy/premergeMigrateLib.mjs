@@ -416,9 +416,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // servidor perde UPDATE, DELETE e TRUNCATE em 4 tabelas de registro), 4 colunas anuláveis em "AuditLog", 2 em
   // "PlanoManutencaoBem" e 5 índices não únicos, tenant primeiro (R10). Nada é apagado nem reescrito; nenhum DML.
   '20270107110000_rastreabilidade_e_indices': 'bdd48cb01d1a965bb9790d099c55a2b666100bd983fe56765f9296b348c99f21',
+  // D-PROD-730: EXPAND (aplicar só pela liberação do proprietário) — a lixeira de 30 dias: tabela nova "ItemLixeira", com
+  // RLS, 1 unique e 2 índices tenant-first, 3 CHECKs e FK RESTRICT para o Cliente. Nenhuma coluna em tabela antiga,
+  // DROP, RENAME, ALTER COLUMN ou DML: nada é apagado nem reescrito.
+  '20270108100000_lixeira': '36be6b906e88f2f3a4df86b417035841ed64465b0ad0d896314b96636b9ee7ec',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-730 (lixeira): RLS/REVOKE da tabela nova ItemLixeira (mesmo corpo, lista nova).
+  'eb4b2b808365b18dd0bd048378fcc3d13bb04530e36bdb1153e235c90b8c66e4',
   // D-PROD-672 (valores da compra na Central): RLS/REVOKE da tabela nova OperacaoFinanceiraDespesa (mesmo corpo, lista nova).
   '22b9fe5c6278f614437d2e313723db2732f56db8afd964ea32cd37e35f76d5f5',
   // D-PROD-644 (manutenção do bem): RLS/REVOKE das tabelas novas PlanoManutencaoBem, ManutencaoBem e ManutencaoBemItem (mesmo corpo, lista nova).

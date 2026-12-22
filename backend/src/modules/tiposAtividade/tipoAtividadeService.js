@@ -27,6 +27,7 @@ import {
   contarTiposTarefaLigados,
   propagarNomeTipoAtividade,
 } from './tipoAtividadeRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const MEDIDO_EM = Object.freeze(['HA', 'HORA', 'METRO', 'UNIDADE']);
@@ -215,6 +216,7 @@ export const excluir = async (contexto, id) => {
     if ((await contarTiposTarefaLigados(tx, auth.clienteId, id)) > 0) throw tipoAtividadeDeleteBlocked();
     // ATIVIDADES-B: etapa de modelo de processo também segura o tipo (a FK RESTRICT é a última barreira).
     if ((await contarEtapasComTipoAtividade(tx, auth.clienteId, id)) > 0) throw tipoAtividadeUsadoEmModeloProcesso();
+    await guardarNaLixeira(contexto, tx, { entidade: 'TipoAtividade', id });
     await excluirTipoAtividadePorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

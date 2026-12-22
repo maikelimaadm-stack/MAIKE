@@ -26,6 +26,7 @@ import {
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { contarTiposAtividadeDoGrupo, propagarNomeGrupoNosTiposAtividade } from '../tiposAtividade/tipoAtividadeRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -211,6 +212,7 @@ export const excluir = async (contexto, id) => {
       throw grupoAtividadeDeleteBlocked('não é possível excluir grupo com lançamentos de tarefa vinculados');
     }
 
+    await guardarNaLixeira(contexto, tx, { entidade: 'GrupoAtividade', id });
     await excluirGrupoPorId(tx, auth.clienteId, id);
 
     await registrarEvento(

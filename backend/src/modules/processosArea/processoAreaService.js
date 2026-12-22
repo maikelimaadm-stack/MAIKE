@@ -41,6 +41,7 @@ import {
 import { camposNovosPublicos, operadorPublico } from './operadorLancamento.js';
 import { andamentoDoProcesso } from './datasPrevistas.js';
 import { ZERO_F, arredF, divF, fracaoDe, somaF, somarF, vezesF } from '../../shared/fracaoExata.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
 /** No máximo 20 produtos previstos por etapa do planejamento. */
@@ -719,6 +720,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
     if (!anterior) throw processoAreaNotFound();
     if ((await contarApontamentosDoProcesso(tx, auth.clienteId, id)) > 0) throw processoAreaDeleteBlocked();
+    await guardarNaLixeira(contexto, tx, { entidade: 'ProcessoArea', id });
     await excluirProcessoAreaPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

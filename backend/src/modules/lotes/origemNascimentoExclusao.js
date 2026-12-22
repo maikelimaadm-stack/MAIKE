@@ -8,7 +8,7 @@
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { MOTIVO_ORIGEM_NASCIMENTO, marcarLoteExcluido } from './loteRepository.js';
+import { MOTIVO_ORIGEM_NASCIMENTO, desmarcarLoteExcluido, marcarLoteExcluido } from './loteRepository.js';
 
 /**
  * @param {import('@prisma/client').Prisma.TransactionClient} tx a transação que apagou o evento
@@ -30,6 +30,27 @@ export const excluirOrigemDoNascimento = async (tx, contexto, { empresaId, event
       entidadeId: id,
       dadosAnteriores: { ...comum, excluido_em: null },
       dadosNovos: { ...comum, excluido_em: /** @type {any} */ (marcada).excluido_em, motivo_exclusao: 'nascimento_excluido', movimentacao_id: movimentacaoId, motivo },
+    }, tx);
+  }
+};
+
+/**
+ * D-PROD-730 — o nascimento voltou da lixeira: a origem dos filhotes volta ao cadastro, na mesma transação.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{ empresaId: string, eventoId: string, movimentacaoId: string }} p
+ */
+export const devolverOrigemDoNascimento = async (tx, contexto, { empresaId, eventoId, movimentacaoId }) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const origens = await tx.entradaAnimais.findMany({
+    where: { cliente_id: auth.clienteId, empresa_id: empresaId, tipo: MOTIVO_ORIGEM_NASCIMENTO, nascimento_evento_id: eventoId, excluido_em: { not: null } },
+    select: { id: true, numero_entrada: true, excluido_em: true },
+  });
+  for (const { id, numero_entrada, excluido_em } of origens) {
+    await desmarcarLoteExcluido(tx, auth.clienteId, id);
+    const comum = { id, empresa_id: empresaId, numero_entrada, tipo: MOTIVO_ORIGEM_NASCIMENTO, nascimento_evento_id: eventoId };
+    await registrarEvento(contexto, {
+      acao: 'restaurar', entidade: 'Lote', entidadeId: id, dadosAnteriores: { ...comum, excluido_em }, dadosNovos: { ...comum, excluido_em: null, movimentacao_id: movimentacaoId },
     }, tx);
   }
 };

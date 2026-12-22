@@ -22,7 +22,7 @@
 import { Prisma } from '@prisma/client';
 
 import { AppError } from '../../shared/errors/AppError.js';
-import { comoData, diaDoBanco, primeirosSaldosNegativos, recusa, reprojetar, verificarDependenciasTemporais } from './rebanhoLedgerNucleo.js';
+import { colunasDaCopia, comoData, diaDoBanco, primeirosSaldosNegativos, recusa, reprojetar, verificarDependenciasTemporais } from './rebanhoLedgerNucleo.js';
 import { ehPosicaoDoGrupo } from './rebanhoLedgerGrupo.js';
 import { compararOrigens, repartirProporcional } from './proporcional.js';
 
@@ -133,6 +133,21 @@ export const inserirPartidasComOrigem = async (tx, { clienteId, empresaId, event
   }));
   if (data.length) await tx.partidaRebanho.createMany({ data });
   return data.length;
+};
+
+/**
+ * D-PROD-730 — as partidas de um fato que volta da lixeira, com os mesmos ids. Mora aqui porque toda partida é gravada
+ * neste arquivo e nenhuma entra sem origem.
+ * @param {any} tx @param {Prisma.Sql} copia o retrato guardado (jsonb) @param {any[]} partidas as linhas dele, já lidas
+ */
+export const devolverPartidas = async (tx, copia, partidas) => {
+  if (!partidas.length) return;
+  if (partidas.some((p) => !p.origem_id)) throw new AppError('INTERNAL_ERROR', 'partida do modelo pasto × categoria sem origem');
+  const colunas = await colunasDaCopia(tx, 'PartidaRebanho', partidas);
+  await tx.$executeRaw`
+    INSERT INTO "PartidaRebanho" (${colunas})
+    SELECT ${colunas} FROM jsonb_populate_recordset(NULL::"PartidaRebanho", (
+      SELECT jsonb_agg(e.v || jsonb_build_object('updatedAt', now() AT TIME ZONE 'UTC')) FROM jsonb_array_elements(${copia}->'PartidaRebanho') e(v)))`;
 };
 
 /**

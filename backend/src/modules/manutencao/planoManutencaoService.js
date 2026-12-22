@@ -25,6 +25,7 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { buscarNomeDoUsuario } from '../processosArea/processoAreaRepository.js';
 import { ehContador, leituraVigente, pisoOperacional, pontoDoCadastro } from '../patrimonio/abastecimentoMedidor.js';
 import { exigirManutencaoNoBanco, manutencaoInvalida } from './manutencaoBanco.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 /** Naturezas do bem que recebem manutenção. */
 export const NATUREZAS_MANUTENCAO = Object.freeze(['MAQUINA', 'VEICULO', 'IMPLEMENTO']);
@@ -339,8 +340,11 @@ export const desativarPlano = async (contexto, id) => {
   const cli = auth.clienteId;
   await exigirManutencaoNoBanco(getPrismaClient(), 'id');
   return emTransacao(TRANSACAO_CURTA, async (tx) => {
-    const p = await tx.planoManutencaoBem.findFirst({ where: { cliente_id: cli, id }, select: { id: true, ativo: true, nome: true, bem_id: true } });
+    // A trava vem antes da leitura: dois pedidos juntos não põem o mesmo plano duas vezes na lixeira (D-PROD-730).
+    await tx.$queryRaw`SELECT id FROM "PlanoManutencaoBem" WHERE cliente_id = ${cli} AND id = ${id} FOR UPDATE`;
+    const p = await tx.planoManutencaoBem.findFirst({ where: { cliente_id: cli, id }, select: { id: true, ativo: true, nome: true, bem_id: true, empresa_id: true, bem: { select: { nome: true } } } });
     if (!p || !p.ativo) throw planoNaoEncontrado();
+    await guardarNaLixeira(contexto, tx, { entidade: 'PlanoManutencaoBem', id, nome: `${p.nome} · ${p.bem.nome}`, empresaId: p.empresa_id });
     await tx.planoManutencaoBem.update({ where: { cliente_id_id: { cliente_id: cli, id } }, data: { ativo: false }, select: { id: true } });
     await registrarEvento(contexto, { acao: 'delete', entidade: 'PlanoManutencaoBem', entidadeId: id, dadosAnteriores: { nome: p.nome, bem_id: p.bem_id, ativo: true }, dadosNovos: { ativo: false } }, tx);
     return { ok: true };
