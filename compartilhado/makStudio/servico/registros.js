@@ -11,7 +11,7 @@ import { LIMITES, iguais } from '../constantes.js';
 import { prepararConsulta } from '../consulta.js';
 import { campoDe, camposVivos, politicaOffline } from '../definicao.js';
 import { EVENTOS_DO_STUDIO } from '../fonte.js';
-import { assinaturaDoIndice, buscaDoRegistro, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
+import { assinaturaDoIndice, buscaDoRegistro, foraDaRegra, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
 import { PERMISSAO_DA_ACAO, SITUACOES_DA_ACAO } from '../tela.js';
 import { tipoDe, vazio } from '../tipos.js';
 import { recebe } from './definicoes.js';
@@ -36,7 +36,27 @@ export const criarServicoDeRegistros = (porta) => {
   /** @param {any} def @param {LinhaDoRegistro} r @param {import('../acesso.js').GruposDaPessoa} grupos */
   const paraFora = (def, r, grupos) => {
     const resto = Object.fromEntries(Object.entries(r).filter(([k]) => !['busca', 'indice', 'versao_indice'].includes(k)));
-    return { .../** @type {LinhaDoRegistro} */ (resto), valores: valoresVisiveis(def, r.valores, grupos), revisar: r.revisar.filter((id) => podeVerCampo(campoDe(def, id) ?? {}, grupos)) };
+    // O título guardado é o da versão em que foi gravado: sai sempre o de hoje, que não tem campo restrito.
+    return { .../** @type {LinhaDoRegistro} */ (resto), titulo: tituloDoRegistro(def, r.valores, r.numero), valores: valoresVisiveis(def, r.valores, grupos), revisar: r.revisar.filter((id) => podeVerCampo(campoDe(def, id) ?? {}, grupos)) };
+  };
+
+  /** O documento que vale agora num módulo citado por outro. @param {Armazem} a @param {string} id @param {string} ambiente */
+  const emVigor = async (a, id, ambiente) => {
+    const d = await a.lerDefinicao(id);
+    const numero = ambiente === 'teste' ? d?.versao_teste : d?.versao_real;
+    return numero ? (await a.lerVersoes([{ definicao_id: id, numero }]))[0]?.documento ?? null : null;
+  };
+
+  /**
+   * As versões em que há registros com título, busca e filtros montados de outro jeito que o de hoje.
+   * @param {Armazem} a @param {string} id @param {string} ambiente @param {{ numero: number, documento: any }} atual
+   */
+  const indicesVelhos = async (a, id, ambiente, atual) => {
+    const usadas = (await a.versoesDoIndice(id, ambiente)).filter((n) => n !== atual.numero);
+    if (!usadas.length) return [];
+    const docs = new Map((await a.lerVersoes(usadas.map((n) => ({ definicao_id: id, numero: n })))).map((v) => [v.numero, v.documento]));
+    const certa = assinaturaDoIndice(atual.documento);
+    return usadas.filter((n) => !docs.has(n) || assinaturaDoIndice(docs.get(n)) !== certa);
   };
 
   /**
@@ -56,7 +76,8 @@ export const criarServicoDeRegistros = (porta) => {
       if (!lidos.has(chave)) {
         if (alvo.startsWith('modulo:')) {
           const r = await a.lerRegistro(id);
-          lidos.set(chave, r && r.definicao_id === alvo.slice(7) && r.empresa_id === empresaId && r.ambiente === ambiente && !r.excluido_em && acesso.acoesDoModulo(r.definicao_id).includes('visualizar') ? { id: r.id, rotulo: r.titulo, dados: {} } : null);
+          const doc = r && r.definicao_id === alvo.slice(7) && r.empresa_id === empresaId && r.ambiente === ambiente && !r.excluido_em && acesso.acoesDoModulo(r.definicao_id).includes('visualizar') ? await emVigor(a, r.definicao_id, ambiente) : null;
+          lidos.set(chave, r && doc ? { id: r.id, rotulo: tituloDoRegistro(doc, r.valores, r.numero), dados: {} } : null);
         } else {
           // A própria pessoa sempre pode se pôr como responsável, mesmo sem ver a lista de usuários.
           const euMesmo = alvo === 'usuario' && id === acesso.usuario.id ? { id, rotulo: acesso.usuario.rotulo, dados: {} } : null;
@@ -99,7 +120,12 @@ export const criarServicoDeRegistros = (porta) => {
     const escolhidoEm = async (/** @type {string} */ id) => { const v = valores[id] ?? (Object.hasOwn(entrada, id) ? null : antes[id]); return v && !Array.isArray(v) ? achar({ ...campoDe(def, id), so_nome: campoDe(def, id).so_nome === true }, v.id) : null; };
     for (const campo of camposVivos(def)) {
       const origem = campo.copiado_de?.vinculo;
-      if (origem && Object.hasOwn(entrada, origem)) copias[campo.id] = (await escolhidoEm(origem))?.dados?.[campo.copiado_de.dado] ?? null;
+      if (origem && Object.hasOwn(entrada, origem)) {
+        const c = await escolhidoEm(origem);
+        // O mesmo cadastro, que saiu do alcance da pessoa: a cópia fica como estava.
+        const mesmo = !c && valores[origem]?.id !== undefined && valores[origem].id === antes[origem]?.id;
+        copias[campo.id] = mesmo ? antes[campo.id] ?? null : c?.dados?.[campo.copiado_de.dado] ?? null;
+      }
       const r = campo.restrito_por;
       // Mudar a máquina também confere o combustível que já estava escolhido.
       if (!r || !(Object.hasOwn(entrada, campo.id) || Object.hasOwn(entrada, r.vinculo))) continue;
@@ -151,6 +177,8 @@ export const criarServicoDeRegistros = (porta) => {
   const fazer = async (acesso, c, a) => {
     if (!Object.hasOwn(PERMISSAO_DA_ACAO, c.acao)) throw new RecusaDoStudio('acao_desconhecida', 'a ação não existe');
     const { d, atual, grupos } = await abrir(acesso, a, c.modulo_id, c.empresa_id, c.ambiente, PERMISSAO_DA_ACAO[c.acao]);
+    // Confirmar já com mudanças é corrigir e confirmar: pede as duas permissões.
+    if (c.acao === 'confirmar' && Object.keys(c.valores ?? {}).length && !acesso.acoesDoModulo(d.id).includes(PERMISSAO_DA_ACAO.alterar)) negarAcao();
     if (c.versao_definicao > atual.numero) throw new RecusaDoStudio('versao_desconhecida', 'a versão do módulo não está publicada', { versao: atual.numero });
     const feita = c.versao_definicao === atual.numero ? atual : ((await a.lerVersoes([{ definicao_id: d.id, numero: c.versao_definicao }]))[0] ?? naoAchei('a versão'));
     const def = feita.documento;
@@ -179,7 +207,7 @@ export const criarServicoDeRegistros = (porta) => {
 
     if (mexeNosValores) {
       // Citar uma versão antiga não abre um campo que a de hoje restringe.
-      const negados = feita.numero === atual.numero ? [] : mudancasSemPermissao(atual.documento, c.valores ?? {}, valores, grupos);
+      const negados = feita.numero === atual.numero ? [] : mudancasSemPermissao(atual.documento, c.valores ?? {}, antes ? valores : null, grupos);
       if (negados.length) throw new RecusaDoStudio('registro_invalido', negados[0].mensagem, { erros: negados });
       const { valores: entrada, copias, avisos: dosCadastros } = await lerVinculos(def, c.valores ?? {}, valores, acesso, a, c.empresa_id, c.ambiente);
       // A hora do registro é a do aparelho quando ela veio: feito sem internet ontem, a data padrão é ontem.
@@ -197,6 +225,9 @@ export const criarServicoDeRegistros = (porta) => {
         pedeAprovacao = pedeAprovacao || hoje.pedeAprovacao;
         pendentes = [...pendentes, ...hoje.erros.map((e) => String(e.campo ?? e.codigo))];
       }
+      // O que veio por uma versão antiga e a de hoje não aceita fica para revisar, até alguém corrigir.
+      const suspeitos = [...(antes?.revisar ?? []), ...(feita.numero === atual.numero ? [] : Object.keys(c.valores ?? {}))];
+      pendentes = [...pendentes, ...foraDaRegra(atual.documento, valores, suspeitos)];
       muda = { valores, revisar: [...new Set(pendentes)] };
     }
 
@@ -262,10 +293,13 @@ export const criarServicoDeRegistros = (porta) => {
       const def = atual.documento;
       const r = prepararConsulta(def, grupos, p);
       if (r.ok !== true) throw new RecusaDoStudio('filtro_invalido', r.mensagem, { campo: r.campo });
-      const onde = { definicao_id: p.modulo_id, ambiente: p.ambiente, empresa_id: p.empresa_id };
+      const { palavras, filtros, ordem, totais } = r.consulta;
+      const velhas = palavras.length || filtros.length || ordem.coluna || totais.length ? await indicesVelhos(a, p.modulo_id, p.ambiente, atual) : [];
+      // A busca guardada numa versão antiga pode ter o que hoje é restrito: até ser refeita, a palavra não a alcança.
+      const onde = { definicao_id: p.modulo_id, ambiente: p.ambiente, empresa_id: p.empresa_id, sem_busca_em: palavras.length ? velhas : [] };
       const { registros, proximo } = await a.listarRegistros({ ...onde, consulta: r.consulta, limite: Math.min(p.limite ?? 50, LIMITES.registrosPorPagina), cursor: p.cursor ?? null });
       const soma = p.com_totais ? await a.somarRegistros({ ...onde, consulta: r.consulta }) : null;
-      return { registros: registros.map((x) => paraFora(def, x, grupos)), proximo, versao_definicao: atual.numero, ...(soma ?? {}) };
+      return { registros: registros.map((x) => paraFora(def, x, grupos)), proximo, versao_definicao: atual.numero, indice_atrasado: velhas.length > 0, ...(soma ?? {}) };
     }),
 
     /** @param {any} quem @param {Onde & { registro_id: string }} p */
@@ -302,8 +336,13 @@ export const criarServicoDeRegistros = (porta) => {
       if (!alvo.startsWith('modulo:')) return a.listarCadastro(alvo, p.empresa_id, { so_nome: campo.so_nome === true, busca: p.busca, limite: LIMITES.opcoesDoCadastro });
       if (!acesso.acoesDoModulo(alvo.slice(7)).includes('visualizar')) return { itens: [], completo: true };
       const consulta = { palavras: /** @type {any} */ (prepararConsulta(atual.documento, grupos, { busca: p.busca })).consulta.palavras, situacoes: [], filtros: [], ordem: /** @type {const} */ ({ campo: 'numero', coluna: null, direcao: 'desc' }), totais: [] };
-      const r = await a.listarRegistros({ definicao_id: alvo.slice(7), ambiente: p.ambiente, empresa_id: p.empresa_id, consulta, limite: LIMITES.opcoesDoCadastro, cursor: null });
-      return { itens: r.registros.map((x) => ({ id: x.id, rotulo: x.titulo, ativo: x.situacao !== 'cancelado', dados: {}, listas: {} })), completo: r.proximo === null };
+      const doc = await emVigor(a, alvo.slice(7), p.ambiente);
+      if (!doc) return { itens: [], completo: true };
+      const outro = await a.lerDefinicao(alvo.slice(7));
+      const numero = /** @type {number} */ (p.ambiente === 'teste' ? outro?.versao_teste : outro?.versao_real);
+      const sem_busca_em = consulta.palavras.length ? await indicesVelhos(a, alvo.slice(7), p.ambiente, { numero, documento: doc }) : [];
+      const r = await a.listarRegistros({ definicao_id: alvo.slice(7), ambiente: p.ambiente, empresa_id: p.empresa_id, sem_busca_em, consulta, limite: LIMITES.opcoesDoCadastro, cursor: null });
+      return { itens: r.registros.map((x) => ({ id: x.id, rotulo: tituloDoRegistro(doc, x.valores, x.numero), ativo: x.situacao !== 'cancelado', dados: {}, listas: {} })), completo: r.proximo === null };
     }),
 
     /**
@@ -342,13 +381,12 @@ export const criarServicoDeRegistros = (porta) => {
       for (const ambiente of /** @type {const} */ (['teste', 'real'])) {
         const numero = ambiente === 'teste' ? d?.versao_teste : d?.versao_real;
         if (!numero) continue;
-        const usadas = await a.versoesDoIndice(id, ambiente);
-        const docs = new Map((await a.lerVersoes([...new Set([numero, ...usadas])].map((n) => ({ definicao_id: id, numero: n })))).map((v) => [v.numero, v.documento]));
-        const doc = docs.get(numero);
-        const velhas = usadas.filter((n) => assinaturaDoIndice(docs.get(n)) !== assinaturaDoIndice(doc));
+        const [atual] = await a.lerVersoes([{ definicao_id: id, numero }]);
+        const doc = atual?.documento;
+        const velhas = atual ? await indicesVelhos(a, id, ambiente, atual) : [];
         if (!velhas.length) continue;
         const lote = await a.registrosPorVersao(id, ambiente, velhas, limite - feitos);
-        for (const r of lote.registros) await a.guardarIndice(r.id, { titulo: tituloDoRegistro(doc, r.valores, r.numero), busca: buscaDoRegistro(doc, r.valores, r.numero), indice: indiceDoRegistro(doc, r.valores), versao_indice: numero });
+        for (const r of lote.registros) await a.guardarIndice(r.id, r.versao, { titulo: tituloDoRegistro(doc, r.valores, r.numero), busca: buscaDoRegistro(doc, r.valores, r.numero), indice: indiceDoRegistro(doc, r.valores), versao_indice: numero });
         feitos += lote.registros.length;
         faltam += lote.quantos - lote.registros.length;
       }

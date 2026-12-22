@@ -85,7 +85,14 @@ export const registrarRotasDoStudio = async (app, porta) => {
   }));
   app.patch('/studio/definicoes/:id', { ...configurar, schema: mudanca(['alteracoes'], { alteracoes: ALTERACOES }) }, responder((r) => definicoes.alterar(r.contexto, { ...r.body, id: r.params.id })));
   app.put('/studio/definicoes/:id/rascunho', { ...configurar, schema: mudanca([], { documento: DOCUMENTO, da_versao: NUMERO }) }, responder((r) => definicoes.trocarRascunho(r.contexto, { ...r.body, id: r.params.id })));
-  app.post('/studio/definicoes/:id/publicar', { ...publicar, schema: mudanca(['para'], { para: { type: 'string', enum: ['teste', 'todos'] } }) }, responder((r) => definicoes.publicar(r.contexto, { ...r.body, id: r.params.id })));
+  app.post('/studio/definicoes/:id/publicar', { ...publicar, schema: mudanca(['para'], { para: { type: 'string', enum: ['teste', 'todos'] } }) }, responder(async (r) => {
+    const feito = await definicoes.publicar(r.contexto, { ...r.body, id: r.params.id });
+    if (feito.definicao.tipo !== 'modulo') return feito;
+    // O primeiro lote dos registros antigos já sai com os filtros da versão nova; `indice.faltam` acima de zero (ou nulo, se
+    // este lote falhou) pede mais chamadas à rota do índice. A publicação já valeu.
+    const indice = await registros.refazerIndice(r.contexto, { id: r.params.id, limite: 200 }).catch((e) => { r.log.error({ err: e }, 'studio: o índice não foi refeito ao publicar'); return { feitos: 0, faltam: null }; });
+    return { ...feito, indice };
+  }));
   app.put('/studio/definicoes/:id/situacao', { ...publicar, schema: mudanca(['situacao'], { situacao: { type: 'string', enum: ['publicado', 'desativado', 'arquivado'] } }) }, responder((r) => definicoes.mudarSituacao(r.contexto, { ...r.body, id: r.params.id })));
   app.put('/studio/definicoes/:id/acesso', {
     ...publicar, schema: mudanca(['empresas', 'testadores'], { empresas: { type: ['array', 'null'], maxItems: 200, items: ID }, testadores: { type: 'array', maxItems: 200, items: ID } }),
@@ -104,13 +111,13 @@ export const registrarRotasDoStudio = async (app, porta) => {
   app.get('/studio/registros', {
     ...de(), schema: {
       querystring: objeto(['modulo_id', 'empresa_id'], {
-        ...ONDE, ...PAGINA, busca: { type: 'string', maxLength: 100 }, situacao: { type: 'string', enum: [...SITUACOES_DO_REGISTRO] }, filtros: { type: 'string', maxLength: 4000 },
+        ...ONDE, ...PAGINA, busca: { type: 'string', maxLength: 100 }, situacao: { type: 'string', maxLength: 200, pattern: `^(${SITUACOES_DO_REGISTRO.join('|')})(,(${SITUACOES_DO_REGISTRO.join('|')}))*$`, description: 'uma ou mais, separadas por vírgula' }, filtros: { type: 'string', maxLength: 4000 },
         ordem: { type: 'string', maxLength: 64, pattern: '^[a-z][a-z0-9_]*$', description: `campo da definição ou ${ORDENS_DO_REGISTRO.join(', ')}` }, direcao: { type: 'string', enum: ['asc', 'desc'], default: 'desc' }, com_totais: { type: 'boolean' },
       }),
     },
   }, responder((r) => {
     const { situacao, filtros, ordem, direcao, ...q } = r.query;
-    return registros.listar(r.contexto, { ...q, situacoes: situacao ? [situacao] : [], filtros: lerFiltros(filtros), ordem: ordem ? { campo: ordem, direcao } : null });
+    return registros.listar(r.contexto, { ...q, situacoes: situacao ? [...new Set(situacao.split(','))] : [], filtros: lerFiltros(filtros), ordem: ordem ? { campo: ordem, direcao } : null });
   }));
   app.get('/studio/registros/:id', { ...de(), schema: { params: COM_ID, querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.ler(r.contexto, { ...r.query, registro_id: r.params.id })));
   app.get('/studio/registros/:id/arquivos/:arquivo_id', { ...de(), schema: { params: objeto(['id', 'arquivo_id'], { id: ID, arquivo_id: ID }), querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.arquivo(r.contexto, { ...r.query, registro_id: r.params.id, arquivo_id: r.params.arquivo_id })));

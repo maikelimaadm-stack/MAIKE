@@ -53,7 +53,7 @@ export const operacoesDoStudio = Object.freeze({
   opcoes: (o) => lerComCopia(caminhoDasOpcoes(o), 'opcoesStudio'),
   /** Uma página direto do servidor, com o filtro inteiro. @param {Record<string, any>} o */
   consultar: ({ modulo_id, empresa_id, ambiente, situacoes, filtros, ordem, ...o }) => pedir(`/studio/registros?${consulta({
-    modulo_id, empresa_id, ambiente, situacao: situacoes?.[0], filtros: filtros?.length ? JSON.stringify(filtros) : null, ordem: ordem?.campo, direcao: ordem?.direcao, ...o,
+    modulo_id, empresa_id, ambiente, situacao: situacoes?.join(','), filtros: filtros?.length ? JSON.stringify(filtros) : null, ordem: ordem?.campo, direcao: ordem?.direcao, ...o,
   })}`, {}, 'consultarStudio'),
   /** @param {OndeNoModulo & { registro_id: string, arquivo_id: string }} o */
   foto: ({ registro_id, arquivo_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/arquivos/${encodeURIComponent(arquivo_id)}?${consulta(o)}`, {}, 'fotoStudio'),
