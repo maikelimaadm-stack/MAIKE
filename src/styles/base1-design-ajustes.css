@@ -1869,7 +1869,8 @@ body.b1-tela .b1-fr-sheet__limpar {
   display: none !important;
 }
 
-.cadastro-b1 .mk-sel-campo:has(button:is([aria-label="Limpar"], [data-limpar="campo"]), button:is([aria-label="Limpar pesquisa"], [data-limpar="pesquisa"])) .b1-select-btn:not(#mk-padrao) {
+.cadastro-b1 .mk-sel-campo:has(button:is([aria-label="Limpar"], [data-limpar="campo"]), button:is([aria-label="Limpar pesquisa"], [data-limpar="pesquisa"])) .b1-select-btn:not(#mk-padrao):not(#mk-b) {
+  /* D-PROD-760: o segundo :not vence o padding do campo preenchido; sem ele o texto cortado encosta no ✕. */
   padding-right: 40px !important;
 }
 

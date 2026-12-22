@@ -351,16 +351,38 @@ export const confirmarAbastecimento = async (corpo) => {
   return runProviderCall(() => operacoesNativas.abastecimentoConfirmar(corpo), contexto);
 };
 
+/** D-PROD-760 — o lançamento único: sem `tanque_id` (o servidor acha o tanque), com a atividade, quem abasteceu, o setor e a área. */
+const CORPO_LANCAMENTO = Object.freeze([
+  'empresa_id', 'bem_id', 'produto_id', 'local_estoque_id', 'data_operacional', 'quantidade', 'medidor_leitura', 'tanque_cheio', 'observacao', 'lotes',
+  'maquina_servico_id', 'responsavel_id', 'setor_id', 'area_id', 'sem_leitura', 'confirmar_salto', 'confirmar_repetido',
+]);
+
 /**
- * D-PROD-691: o mesmo corpo da prévia, sem a revisão do servidor. Com sinal, vai agora (a resposta é o abastecimento
- * gravado); sem sinal, fica no aparelho (`{_aguardando: true}`) e o saldo e os lotes são conferidos quando subir.
- * @param {Record<string, unknown>} corpo @param {Record<string, any>} tela o que a lista mostra enquanto espera
+ * Lança (D-PROD-760). Com sinal, vai agora e devolve o abastecimento gravado; sem sinal, fica no aparelho
+ * (`{_aguardando: true}`) e sobe com o mesmo código.
+ * @param {Record<string, unknown>} corpo @param {Record<string, any>} tela o que as listas mostram enquanto espera
  */
-export const guardarAbastecimento = async (corpo, tela) => {
-  const contexto = ctx('guardarAbastecimento', RESOURCE_ABASTECIMENTO);
-  assertArgument(isObjeto(corpo) && soChaves(corpo, CORPO_ABASTECIMENTO) && comChaves(corpo, obrigatoriasDoCorpo(OBRIGATORIAS_PREVIA, corpo)), 'corpo', contexto);
-  validarCorpoAbastecimento(corpo, contexto);
+export const lancarAbastecimento = async (corpo, tela) => {
+  const contexto = ctx('lancarAbastecimento', RESOURCE_ABASTECIMENTO);
+  assertArgument(isObjeto(corpo) && soChaves(corpo, CORPO_LANCAMENTO), 'corpo', contexto);
+  for (const campo of ['empresa_id', 'bem_id', 'produto_id', 'local_estoque_id']) assertArgument(isId(corpo[campo]), campo, contexto);
+  assertArgument(typeof corpo.data_operacional === 'string' && RE_DIA.test(corpo.data_operacional), 'data_operacional', contexto);
+  assertArgument(typeof corpo.quantidade === 'string' && RE_DECIMAL_4.test(corpo.quantidade), 'quantidade', contexto);
+  assertArgument(corpo.medidor_leitura === null || (typeof corpo.medidor_leitura === 'string' && RE_DECIMAL_4.test(corpo.medidor_leitura)), 'medidor_leitura', contexto);
   return runProviderCall(() => guardarAbastecimentoNativo(corpo, tela), contexto);
+};
+
+/**
+ * Corrige no próprio registro (D-PROD-760): só os campos que mudam, com a `versao` lida.
+ * @param {string} id @param {Record<string, unknown>} corpo
+ */
+export const corrigirAbastecimento = async (id, corpo) => {
+  const contexto = ctx('corrigirAbastecimento', RESOURCE_ABASTECIMENTO);
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(corpo) && soChaves(corpo, [...CORPO_LANCAMENTO, 'versao', 'operation_id']) && isId(corpo.empresa_id), 'corpo', contexto);
+  assertArgument(ehVersao(corpo.versao), 'versao', contexto);
+  assertArgument(typeof corpo.operation_id === 'string' && PADRAO_OPERATION_ID_ABASTECIMENTO.test(corpo.operation_id), 'operation_id', contexto);
+  return runProviderCall(() => operacoesNativas.abastecimentoCorrigir(id, corpo), { ...contexto, details: { id } });
 };
 
 /**
@@ -393,8 +415,13 @@ export const listOpcoesAbastecimento = async (recurso, filtros = {}) => {
   assertArgument(isId(filtros.empresa_id), 'empresa_id', contexto);
   if (recurso === 'tanques') assertArgument(isId(filtros.bem_id), 'bem_id', contexto);
   if (recurso === 'locais') assertArgument(isId(filtros.produto_id), 'produto_id', contexto);
-  if (recurso === 'produtos-do-bem') assertArgument(isId(filtros.bem_id), 'bem_id', contexto);
+  if (recurso === 'produtos-do-bem' || recurso === 'medidor') assertArgument(isId(filtros.bem_id), 'bem_id', contexto);
   const bruto = /** @type {any} */ (await runProviderCall(() => operacoesNativas.abastecimentoOpcoes(recurso, filtros), contexto));
+  if (recurso === 'medidor') return isObjeto(bruto) ? bruto : {};
+  if (recurso === 'formulario') {
+    const lista = (/** @type {string} */ k) => (isObjeto(bruto) && Array.isArray(/** @type {any} */ (bruto)[k]) ? /** @type {any} */ (bruto)[k].filter(isObjeto) : []);
+    return Object.fromEntries(['maquinas', 'responsaveis', 'atividades', 'setores', 'areas', 'combustiveis'].map((k) => [k, lista(k)]));
+  }
   if (recurso === 'tanques') {
     return { bem: isObjeto(bruto) && isObjeto(bruto.bem) ? bruto.bem : null, itens: isObjeto(bruto) && Array.isArray(bruto.itens) ? bruto.itens.filter(isObjeto) : [] };
   }

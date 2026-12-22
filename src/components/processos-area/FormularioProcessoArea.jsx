@@ -8,6 +8,7 @@ import { CampoDia, ValorCalculado } from "@/components/financeiroGestao/CamposLa
 import { notifyWarning } from "@/lib/maikeNotify";
 import { ehDiaValido } from "@/lib/diaCivil";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { setorDaArea, setorEmUso, setoresDasAreas } from "@/domain/pastagem/setoresDasAreas";
 import { datasPrevistasDasEtapas, fimPrevisto } from "@/domain/atividades/datasPrevistasProcessoArea";
 import {
   SITUACAO_ABERTO,
@@ -190,6 +191,10 @@ export default function FormularioProcessoArea({
     [modelos, formData.modelo_processo_id],
   );
   const areasOferecidas = useMemo(() => areasQueServem(areas, modelo, processos), [areas, modelo, processos]);
+  // D-PROD-761: primeiro o setor. A lista de áreas mostra as dele e as já marcadas em outros setores.
+  const [setorEscolhido, setSetorEscolhido] = useState("");
+  const setores = useMemo(() => setoresDasAreas(areasOferecidas, t("activities.semSetor", "Sem setor")), [areasOferecidas]);
+  const setor = setorEmUso(setores, setorEscolhido);
   const areasPorId = useMemo(() => new Map(areas.map((a) => [String(a.id), a])), [areas]);
   const umaArea = !gravado && formData.area_ids.length === 1 ? areasPorId.get(formData.area_ids[0]) ?? null : null;
   const tamanhoDoPasto = gravado ? initialData?.area_tamanho_ha : umaArea?.tamanho_hectares;
@@ -345,7 +350,7 @@ export default function FormularioProcessoArea({
           <B1Field
             label={t("inventory.modelo", "Modelo")}
             required
-            span={6}
+            span={4}
             hasValue={Boolean(formData.modelo_processo_id)}
             disabled={travado}
             error={erroDe("modelo_processo_id")}
@@ -366,12 +371,29 @@ export default function FormularioProcessoArea({
               ))}
             </B1Select>
           </B1Field>
+          <B1Field label={t("inventory.setor", "Setor")} span={4} hasValue={Boolean(setor)} disabled={travado || !modelo || setores.length < 2}>
+            <B1Select
+              value={setor}
+              onChange={(e) => setSetorEscolhido(e.target.value)}
+              disabled={travado || !modelo || setores.length < 2}
+              className={B1_FIELD_CTL_CLS}
+              aria-label={t("inventory.setor", "Setor")}
+              maiusculas
+            >
+              <option value="">{modelo ? t("common.selecione", "Selecione") : t("inventory.escolhaOModelo", "Escolha o modelo")}</option>
+              {setores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </B1Select>
+          </B1Field>
           <B1Field
             label={t("inventory.areas", "Áreas")}
             required
-            span={6}
+            span={4}
             hasValue={formData.area_ids.length > 0}
-            disabled={travado || !modelo}
+            disabled={travado || !modelo || (!setor && !formData.area_ids.length)}
             error={erroDe("area_ids", t("inventory.escolhaPeloMenosUmaArea", "Escolha pelo menos uma área"))}
             dica={
               modelo && areasOferecidas.length === 0 ? (
@@ -383,14 +405,16 @@ export default function FormularioProcessoArea({
           >
             <B1MultiSelecao
               rotulo={t("inventory.areas", "Áreas")}
-              placeholder={modelo ? t("inventory.selecione", "Selecione...") : t("inventory.escolhaOModelo", "Escolha o modelo")}
-              opcoes={areasOferecidas.map((a) => ({
-                value: String(a.id),
-                label: [a.nome, a.setor_nome].filter(Boolean).join(" · ").toUpperCase(),
-              }))}
+              placeholder={!modelo ? t("inventory.escolhaOModelo", "Escolha o modelo") : setor || !areasOferecidas.length ? t("inventory.selecione", "Selecione...") : t("inventory.escolhaOSetor", "Escolha o setor")}
+              opcoes={areasOferecidas
+                .filter((a) => setorDaArea(a) === setor || formData.area_ids.includes(String(a.id)))
+                .map((a) => ({
+                  value: String(a.id),
+                  label: [a.nome, setorDaArea(a) === setor ? null : a.setor_nome].filter(Boolean).join(" · ").toUpperCase(),
+                }))}
               valor={formData.area_ids}
               onChange={escolherAreas}
-              disabled={travado || !modelo}
+              disabled={travado || !modelo || (!setor && !formData.area_ids.length)}
             />
           </B1Field>
         </>

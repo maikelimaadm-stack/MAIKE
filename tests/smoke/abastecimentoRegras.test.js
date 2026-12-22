@@ -438,7 +438,7 @@ describe('D-PROD-211 — origem e snapshot do medidor (D-PROD-383: sem vínculo 
     const ext = await semearAbastecimento(e, { bem_id: 'b1', tanque_id: 'tq1', produto_id: 'p1', origem: 'EXTERNO', custo_total: '400', data_operacional: '2026-06-10', quantidade: '80', medidor_leitura: '1550.5' });
     expect(conferirRespostaAbastecimento(ext)).toEqual([]);
     expect([ext.origem, ext.local_estoque, ext.movimentacao, ext.custo_total, ext.custo_unitario]).toEqual(['EXTERNO', null, null, '400.0000', '5.0000']);
-    expect(ext).not.toHaveProperty('atividade');
+    expect(ext.atividade).toBeNull();
     expect([ext.medidor_leitura_anterior, ext.medidor_delta, ext.intervalo_confiavel]).toEqual(['1520.5000', '30.0000', false]);
     const est = await semearAbastecimento(e, { bem_id: 'b1', tanque_id: 'tq1', produto_id: 'p1', local_estoque_id: 'l1', data_operacional: '2026-06-11', quantidade: '10', medidor_leitura: '1560' });
     expect(conferirRespostaAbastecimento(est)).toEqual([]);

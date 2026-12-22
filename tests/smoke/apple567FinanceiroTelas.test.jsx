@@ -4,13 +4,13 @@
  *  - item 6: "Confirmados na lista" soma TODOS os confirmados com os filtros (servidor), não só a página carregada;
  *  - item 8: falha ao carregar "Centro pai" aparece no campo;
  *  - item 9: data de nascimento futura é recusada na tela;
- *  - item 10: horímetro menor que a última leitura é recusado ao sair do campo e na Revisão (sem pedir a prévia).
+ *  - item 10: horímetro menor que a última leitura é recusado no campo e ao salvar (nada vai ao servidor).
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, act, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import { semearAbastecimento } from './fixtures/abastecimentosFakeCore.js';
-import { abrirNovo, chamadasDe, digitar, montar, permissaoCom, prepararAmbiente, preencherTrator } from './fixtures/abastecimentosTela.jsx';
+import { abrirNovo, chamadasDe, digitar, montar, permissaoCom, prepararAmbiente, preencherTrator, salvar } from './fixtures/abastecimentosTela.jsx';
 import ConsultaLancamento from '@/components/financeiroGestao/ConsultaLancamento';
 import FormularioCentro from '@/components/gestao/FormularioCentro';
 import FormularioParceiro from '@/components/gestao/FormularioParceiro';
@@ -127,20 +127,18 @@ describe('Abastecimentos (itens 6 e 10)', () => {
     expect(await screen.findByTestId('abastecimento-totais')).toHaveTextContent('Confirmados na lista: 1 · 0,2000 L');
   });
 
-  it('item 10: horímetro menor que a última leitura é recusado ao sair do campo e na Revisão', async () => {
+  it('item 10: horímetro menor que a última leitura é recusado no campo e ao salvar', async () => {
     await montar();
     const form = await abrirNovo();
     await preencherTrator(form, { leitura: '1.500' });
     await waitFor(() => expect(form).toHaveTextContent('Menor que a última leitura (1.520,5 h em 01/06/2026).'));
     // Corrigir apaga o aviso.
-    digitar(form, 'abastecimento-leitura', '1.550,5');
+    digitar(form, 'lancamento-leitura', '1.550,5');
     await waitFor(() => expect(form).not.toHaveTextContent('Menor que a última leitura'));
-    // Na Revisão também: nada vai ao servidor.
-    digitar(form, 'abastecimento-leitura', '1.500');
-    await act(async () => {
-      within(form).getByTestId('abastecimento-previa').click();
-    });
+    // Salvar também recusa: nada vai ao servidor.
+    digitar(form, 'lancamento-leitura', '1.500');
+    await salvar(form);
     await waitFor(() => expect(form).toHaveTextContent('Menor que a última leitura (1.520,5 h em 01/06/2026).'));
-    expect(chamadasDe(amb.backend, 'POST', '/patrimonio-abastecimentos-previa')).toEqual([]);
+    expect(chamadasDe(amb.backend, 'POST', '/patrimonio-abastecimentos')).toEqual([]);
   });
 });
