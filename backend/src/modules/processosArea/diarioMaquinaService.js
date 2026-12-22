@@ -39,6 +39,7 @@ import { carregarServico, dataPura, servicoConcluidoEm, validarBem, validarOpera
 import { ehContador, maiorPonto, menorPonto, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
 import { bancoTemManutencao } from '../manutencao/manutencaoBanco.js';
 import { diarioExcluido } from './diarioMaquinaExcluido.js';
+import { VALOR_ATE_4_CASAS, exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
 
 export const TIPO_DIARIO_LANCAR = 'diario_maquina_lancar';
 
@@ -186,7 +187,7 @@ export const comoDiarioPublico = (d) => ({
   tipo_manutencao: d.tipo_manutencao ?? null,
   descricao: d.descricao ?? null,
   horas_parada: textoDecimal(d.horas_parada),
-  custo: textoDecimal(d.custo, CASAS_CUSTO_MANUTENCAO),
+  custo: textoDinheiro(d.custo), // D-PROD-679
   operation_id: d.operation_id,
   usuario_id: d.usuario_id,
   usuario_nome: d.usuario_nome,
@@ -282,8 +283,9 @@ export const conferirCorpo = (e) => {
       if (!textoOuNulo(e.tipo_manutencao, 64) && !textoOuNulo(e.descricao, 2000)) {
         throw maquinaServicoInvalido('manutencao_sem_descricao', 'a manutenção precisa do tipo ou da descrição', { field: 'descricao' });
       }
-      if (informado(e.custo) && !/^\d{1,12}(\.\d{1,2})?$/.test(String(e.custo))) {
-        throw maquinaServicoInvalido('custo_invalido', 'o custo da manutenção tem no máximo 2 casas decimais', { field: 'custo' });
+      // D-PROD-679: até 4 casas aqui; as casas da moeda da empresa são conferidas na transação (`exigirCasasDaMoeda`).
+      if (informado(e.custo) && !VALOR_ATE_4_CASAS.test(String(e.custo))) {
+        throw maquinaServicoInvalido('custo_invalido', 'o custo da manutenção tem no máximo 4 casas decimais', { field: 'custo' });
       }
       break;
     case 'insumos':
@@ -401,6 +403,8 @@ export const lancarDiario = async (contexto, entrada) => {
     if (await servicoConcluidoEm(tx, cli, ms.servico_id)) throw maquinaServicoInvalido('servico_concluido', 'o serviço já foi concluído', { field: 'maquina_servico_id' });
     const servico = await carregarServico(tx, cli, ms.servico_id, 'maquina_servico_id');
     const empresaId = ms.empresa_id;
+    // D-PROD-679: o custo da manutenção nas casas da moeda da empresa.
+    await exigirCasasDaMoeda(tx, cli, empresaId, { custo: entrada.custo }, (campo, casas) => maquinaServicoInvalido('custo_invalido', `o custo da manutenção tem no máximo ${casas} casas decimais na moeda da fazenda`, { field: campo, casas }));
 
     const data = String(entrada.data);
     const { hoje } = await hojeDaEmpresa(tx, cli, empresaId);

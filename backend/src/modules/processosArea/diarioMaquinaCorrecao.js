@@ -34,6 +34,7 @@ import { carregarServico, dataPura, servicoConcluidoEm, validarBem, validarOpera
 import { SELECAO_DIARIO_EM_VIGOR, bemComMedidor, comoDiarioPublico, conferirCorpo, conferirLeituras, horasEntre, linhasDeSaida } from './diarioMaquinaService.js';
 import { exigirManutencaoNoBanco } from '../manutencao/manutencaoBanco.js';
 import { baixarLinhas, devolverLinhas, devolverNaExclusao, exigirNadaDepois } from '../manutencao/saidaEstoqueRegistro.js';
+import { exigirCasasDaMoeda } from '../../shared/casasDaMoeda.js';
 
 export const TIPO_DIARIO_CORRIGIR = 'diario_maquina_corrigir';
 
@@ -170,6 +171,8 @@ export const corrigirDiario = async (contexto, id, entrada) => {
     conferirCorpo(junto);
     const servico = await carregarServico(tx, cli, d.servico_id, 'id');
     const empresaId = d.empresa_id;
+    // D-PROD-679: o custo da manutenção nas casas da moeda da empresa.
+    await exigirCasasDaMoeda(tx, cli, empresaId, { custo: junto.custo }, (campo, casas) => maquinaServicoInvalido('custo_invalido', `o custo da manutenção tem no máximo ${casas} casas decimais na moeda da fazenda`, { field: campo, casas }));
     const data = String(junto.data);
     const { hoje } = await hojeDaEmpresa(tx, cli, empresaId);
     if (data > hoje) throw maquinaServicoInvalido('data_futura', `a data ${data} é depois de hoje (${hoje}) na fazenda`, { field: 'data', data, hoje });
