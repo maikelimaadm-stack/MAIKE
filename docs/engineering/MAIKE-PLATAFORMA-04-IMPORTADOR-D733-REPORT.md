@@ -58,7 +58,7 @@ Formato novo entra em `FORMATOS`; cadastro novo, como um destino em `porta/desti
 
 ## Banco
 
-Migração `importador`, que a revisão não mudou: `Importacao`, `ImportacaoLinha` e `ModeloDeImportacao`. Não toca em nenhuma tabela que existe. A data do nome é acertada no dia da PR.
+Migração `relatorios_e_importador`, junto com a dos relatórios: `Importacao`, `ImportacaoLinha` e `ModeloDeImportacao`. Não toca em nenhuma tabela que existe. A data do nome é acertada no dia da PR.
 
 ## Revisão antes da PR
 

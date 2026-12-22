@@ -16638,6 +16638,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; as tabelas e colunas novas podem ficar.
 - **Testes:** `plataformaAutomacoesMotor`, `plataformaAutomacoes`, `plataformaDados`.
 
+## D-PROD-732 — Relatórios: definição, conta única e exportação com a permissão de quem abre (PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-731, D-PROD-734, D-PROD-740
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md`](./MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md).
+- **Decisão, formato:** relatório é um tipo de definição (`relatorio`), com o rascunho, as versões e a publicação do ciclo comum. Nada nele é SQL ou código: campos, contas e filtros vêm de listas fechadas.
+- **Decisão, permissão:** vale a de quem abre, relida a cada pedido. Coluna que a pessoa não vê sai, com aviso de quantas; filtro, grupo ou corte por campo que ela não vê é recusado. Exportar pede a ação "exportar" na tela de origem do dado.
+- **Decisão, conta:** uma só, em `compartilhado/`, para a tela, o arquivo e o aparelho. Subtotal e total saem das linhas. Unidades ou moedas misturadas deixam a conta vazia, com o motivo; percentual e acumulado só do que se soma.
+- **Decisão, compartilhar:** o guardado é só da pessoa (`RelatorioSalvo`, até 100). Dividir é publicar como definição: não há um segundo modo de compartilhar.
+- **Decisão, arquivo:** CSV no idioma da fazenda, com texto que pareceria fórmula protegido; XLSX escrito por código próprio e pequeno, com texto sempre como texto. Até 4 MB.
+- **Decisão, limites:** 50 mil registros por leitura e um teto de trabalho (registros × colunas e fórmulas), recusados antes de calcular.
+- **Alternativas recusadas:** deixar o banco agrupar (seria uma segunda conta, sem a regra de unidade e moeda); a permissão de quem criou (o relatório viraria um jeito de ver o que não se pode); um pacote de planilhas (dependência nova para escrever cinco arquivos de texto).
+- **Fora:** PDF (não há com o que gerar), tela, envio agendado, mais de uma lista de dados no mesmo relatório.
+- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
+- **Reversão:** reverter o commit; a tabela pode ficar.
+- **Testes:** `plataformaRelatoriosMotor` e `plataformaRelatorios` (rotas reais).
+
 ## D-PROD-733 — Importador de planilhas: ler, sugerir, simular e gravar pela rota do cadastro
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-308, D-PROD-600, D-PROD-607, D-PROD-734, D-PROD-750
