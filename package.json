@@ -61,6 +61,7 @@
     "gate:formatos-regionais": "node scripts/gates/gate-formatos-regionais.mjs",
     "gate:ciclos": "node scripts/gates/gate-ciclos.mjs",
     "gate:backend-alcance": "node scripts/gates/gate-backend-alcance.mjs",
+    "gate:fronteira-plataforma": "node scripts/gates/gate-fronteira-plataforma.mjs",
     "gate:tamanho-do-app": "node scripts/gates/gate-tamanho-do-app.mjs",
     "i18n:extrair": "node scripts/i18n/extrair.mjs",
     "i18n:traduzir": "node scripts/i18n/traduzir.mjs",

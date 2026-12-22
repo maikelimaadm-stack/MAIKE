@@ -1,0 +1,144 @@
+/**
+ * Catálogo de dados — o contrato de uma FONTE (o que relatório, indicador, automação, importação, Studio e IA podem ler).
+ *
+ * Uma fonte é uma lista de registros de um assunto ("Movimentos do estoque", "Contas a pagar e a receber"), declarada em
+ * código revisado: nada vem do banco, do corpo da requisição ou de um editor. Cada campo tem um id ESTÁVEL (é o que fica
+ * gravado nos modelos e nas regras), o tipo, a grandeza e o caminho no modelo. O que não está declarado aqui não existe
+ * para o usuário: documento pessoal, telefone, e-mail e observação livre ficam de fora de propósito.
+ *
+ * `natureza` diz como ler o número:
+ *   fato     — aconteceu num dia (`data` é o campo do período); o passado não muda sozinho;
+ *   retrato  — é a situação de AGORA; período não se aplica e o resultado de ontem não pode ser refeito;
+ *   cadastro — lista de itens cadastrados.
+ *
+ * De onde vem o valor de um campo (um só):
+ *   caminho — coluna do modelo, ou de uma relação para UM registro (`bem.nome`); `senao` é a segunda opção, quando vazia;
+ *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação);
+ *   conta   — fórmula sobre os outros campos da linha.
+ * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios).
+ *
+ * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
+ * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
+ * `cadastro`: o campo é o id de um item do catálogo do sistema (`produto`, `bem_patrimonial`): dá para recortar por ele.
+ *
+ * A validação é fail-closed, contra os metadados do banco: fonte com problema derruba o catálogo na subida.
+ */
+import { GRANDEZAS, TIPOS, UNIDADES, lerGrandeza, validarFormula } from '../../../../compartilhado/plataforma/index.js';
+
+export const NATUREZAS = Object.freeze(['fato', 'retrato', 'cadastro']);
+const ID_FONTE = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
+const ID_CAMPO = /^[a-z][a-z0-9_]*$/;
+/** Tipo do banco → tipos que o campo pode declarar. */
+const TIPOS_DO_BANCO = Object.freeze({
+  String: ['texto', 'opcao'], Int: ['inteiro'], Decimal: ['decimal'], Boolean: ['booleano'], DateTime: ['data', 'instante'],
+});
+/** Nada disto entra num catálogo que o usuário consulta, seja em que modelo for. */
+const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_nascimento|chassi|renavam|cliente_id|operation_id)($|_)/;
+
+/**
+ * @typedef {[string, string]} Exigencia  tela e ação
+ * @typedef {{
+ *   id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, opcoes?: readonly string[], cadastro?: string,
+ *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
+ *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string,
+ * }} CampoDaFonte
+ * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: import('../../../../compartilhado/plataforma/periodos.js').Periodo|null, recorte: Record<string, string>, limite: number }} PedidoDeLeitura
+ * @typedef {{
+ *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
+ *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>,
+ *   exige: Exigencia[], filtro_base?: Record<string, any>, data?: string, campos: CampoDaFonte[],
+ * }} Fonte
+ * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
+ * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias
+ */
+
+/** Segue `a.b.c` nos metadados: só relação para UM registro. @param {Modelos} modelos @param {string} modelo @param {string} caminho */
+export const resolverCaminho = (modelos, modelo, caminho) => {
+  const partes = caminho.split('.');
+  let atual = modelos.get(modelo);
+  for (let i = 0; i < partes.length; i += 1) {
+    const f = atual?.fields.find((x) => x.name === partes[i]);
+    if (!f) return { problema: `caminho inexistente ${modelo}.${caminho}` };
+    if (i === partes.length - 1) return f.kind === 'scalar' && !f.isList ? { tipo: f.type } : { problema: `${modelo}.${caminho} não é um valor simples` };
+    if (f.kind !== 'object' || f.isList) return { problema: `${modelo}.${caminho} passa por uma lista` };
+    atual = modelos.get(f.type);
+  }
+  return { problema: 'caminho vazio' };
+};
+
+/**
+ * Problemas de uma fonte (lista vazia = válida).
+ * @param {any} f @param {Referencias} referencias
+ */
+export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
+  const p = [];
+  const nome = f?.id ?? '(sem id)';
+  const erro = (m) => p.push(`${nome}: ${m}`);
+  const exigencia = (lista, onde) => {
+    if (!Array.isArray(lista) || !lista.length) { erro(`${onde} sem permissão declarada`); return; }
+    for (const [tela, acao] of lista) if (!telas[tela] || !acoes.includes(acao)) erro(`${onde}: permissão desconhecida ${tela}/${acao}`);
+  };
+  if (!ID_FONTE.test(f?.id ?? '')) erro('id deve ser "modulo.fonte"');
+  else if (!f.id.startsWith(`${f.modulo}.`)) erro('id não começa pelo módulo');
+  if (!f?.nome || !f?.descricao) erro('sem nome ou descrição');
+  if (!Number.isInteger(f?.versao) || f.versao < 1) erro('versão inválida');
+  if (!NATUREZAS.includes(f?.natureza)) erro(`natureza inválida ${f?.natureza}`);
+  exigencia(f?.exige, 'fonte');
+  const calculada = typeof f?.ler === 'function';
+  if (calculada === Boolean(f?.modelo)) { erro('declare modelo OU ler'); return p; }
+  if (!calculada) {
+    const modelo = modelos.get(f.modelo);
+    if (!modelo) { erro(`modelo inexistente ${f.modelo}`); return p; }
+    const colunas = new Set(modelo.fields.map((x) => x.name));
+    for (const c of ['id', 'cliente_id', 'empresa_id']) if (!colunas.has(c)) erro(`modelo ${f.modelo} sem ${c}`);
+  }
+
+  const campos = new Map();
+  /** Confere uma coluna lida do banco. */
+  const coluna = (c, o, modelo, caminho) => {
+    if (PROIBIDOS.test(caminho.split('.').join('_'))) erro(`${o}: dado que não pode entrar no catálogo`);
+    const r = resolverCaminho(modelos, modelo, caminho);
+    if (r.problema) erro(`${o}: ${r.problema}`);
+    else if (!TIPOS_DO_BANCO[/** @type {keyof typeof TIPOS_DO_BANCO} */ (r.tipo)]?.includes(c.tipo)) erro(`${o}: ${c.tipo} não corresponde a ${r.tipo}`);
+  };
+  for (const c of f?.campos ?? []) {
+    const o = `campo ${c?.id}`;
+    if (!ID_CAMPO.test(c?.id ?? '')) erro(`${o}: id inválido`);
+    if (campos.has(c?.id)) erro(`${o}: repetido`);
+    campos.set(c?.id, c);
+    if (!c?.nome) erro(`${o}: sem nome`);
+    if (PROIBIDOS.test(c?.id ?? '')) erro(`${o}: dado que não pode entrar no catálogo`);
+    if (!TIPOS.includes(c?.tipo) || c.tipo === 'tabela') erro(`${o}: tipo inválido`);
+    if (c?.tipo === 'decimal' && !Number.isInteger(c.casas)) erro(`${o}: decimal sem casas`);
+    if (c?.exige) exigencia(c.exige, o);
+    if (c?.cadastro && (c.tipo !== 'texto' || !cadastros.includes(c.cadastro) || c.conta || c.busca || String(c.caminho ?? '').includes('.'))) erro(`${o}: cadastro só em coluna de id, com código do catálogo do sistema`);
+    if (c?.converte && (c.tipo !== 'opcao' || ![...Object.values(c.converte.valores ?? {}), c.converte.outros].every((v) => c.opcoes?.includes(v)))) erro(`${o}: conversão fora das opções`);
+    if (c?.unidade && !(typeof c.grandeza === 'string' && (GRANDEZAS[/** @type {keyof typeof GRANDEZAS} */ (c.grandeza)] === c.unidade || Object.hasOwn(UNIDADES[c.grandeza] ?? {}, c.unidade)))) erro(`${o}: unidade ${c.unidade} não está na tabela do motor`);
+    try { lerGrandeza(c?.grandeza, c?.unidade); } catch (e) { erro(`${o}: ${/** @type {Error} */ (e).message}`); }
+    const origens = ['caminho', 'busca', 'conta'].filter((k) => c?.[k]);
+    if (calculada) { if (origens.some((k) => k !== 'conta')) erro(`${o}: fonte calculada não cita coluna do banco`); continue; }
+    if (origens.length !== 1) { erro(`${o}: declare caminho, busca OU conta`); continue; }
+    if (c.caminho) coluna(c, o, f.modelo, c.caminho);
+    if (c.senao) { if (!c.caminho || c.tipo !== 'texto') erro(`${o}: senao só em coluna de texto`); else coluna(c, o, f.modelo, c.senao); }
+    if (c.busca) {
+      const alvo = modelos.get(c.busca.modelo);
+      if (c.busca.caminho.includes('.')) erro(`${o}: busca só em coluna direta`);
+      else if (!alvo || !['id', 'cliente_id'].every((k) => alvo.fields.some((x) => x.name === k))) erro(`${o}: busca em modelo sem id e cliente_id`);
+      else coluna(c, o, c.busca.modelo, c.busca.caminho);
+    }
+  }
+  if (!campos.size) erro('sem campos');
+  const semConta = Object.fromEntries([...campos].filter(([, c]) => !c.conta));
+  for (const c of campos.values()) {
+    if (c.unidade_de && !['texto', 'opcao'].includes(campos.get(c.unidade_de)?.tipo)) erro(`campo ${c.id}: unidade_de aponta para campo inexistente ou que não é texto`);
+    if (c.busca && !campos.get(c.busca.por)?.caminho) erro(`campo ${c.id}: busca por campo que não é coluna da fonte`);
+    if (c.conta) {
+      const r = validarFormula(c.conta, { campos: semConta });
+      if (!r.ok) erro(`campo ${c.id}: conta inválida (${r.erros[0]?.caminho} ${r.erros[0]?.mensagem})`);
+    }
+  }
+  if (f?.natureza === 'fato' && campos.get(f.data)?.tipo !== 'data') erro('fato sem o campo de data do período');
+  if (f?.natureza === 'fato' && !calculada && !campos.get(f.data)?.caminho) erro('o campo do período deve ser coluna do banco');
+  if (f?.natureza !== 'fato' && f?.data) erro('só fato tem campo de período');
+  return p;
+};
