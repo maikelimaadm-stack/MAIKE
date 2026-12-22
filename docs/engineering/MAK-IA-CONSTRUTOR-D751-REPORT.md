@@ -1,6 +1,6 @@
 # MAK IA no módulo único: porta comum, criação por conversa e quatro áreas no catálogo (D-PROD-750 a 752)
 
-**Fatia:** módulo único, passos 3 e 7 (primeira parte) · **Branch:** `claude/mak-ia-construtor-01` · **PR:** ainda não aberta
+**Fatia:** módulo único, passos 3 e 7 (primeira parte) · **Branch:** `claude/mak-ia-construtor-01`
 
 Sem migração, sem chave mudada, sem chamada paga. Toda resposta de IA nos testes é simulada.
 
