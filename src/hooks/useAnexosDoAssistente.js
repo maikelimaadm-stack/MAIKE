@@ -52,14 +52,19 @@ export default function useAnexosDoAssistente({ empresaId, ativo }) {
     mudarUm(anexo.chave, { situacao: 'enviando', mensagem: undefined });
     try {
       const r = await enviarArquivoDaConversa(empresa, arquivo, anexo.nome);
-      if (aindaAqui()) mudarUm(anexo.chave, { situacao: 'pronto', id: r.id, repetido: r.repetido });
-      else if (!r.repetido) removerArquivoDaConversa(empresa, r.id);
+      if (!aindaAqui()) { if (!r.repetido) removerArquivoDaConversa(empresa, r.id); return undefined; }
+      // O mesmo papel escolhido duas vezes é um documento só no servidor: na bandeja também.
+      if (itensRef.current.some((a) => a.chave !== anexo.chave && a.id === r.id)) {
+        mudar((l) => l.filter((a) => a.chave !== anexo.chave));
+        if (anexo.guardado !== undefined) apagarDoAparelho(anexo.guardado);
+        setAviso(t('settings.anexoRepetido', 'Este arquivo já está anexado.'));
+      } else mudarUm(anexo.chave, { situacao: 'pronto', id: r.id, repetido: r.repetido });
     } catch (erro) {
       if (foiFaltaDeRede(erro)) return deixarNoAparelho();
       if (aindaAqui()) mudarUm(anexo.chave, { situacao: 'erro', mensagem: getApiErrorMessage(erro, t('settings.anexoNaoFoi', 'Não consegui enviar este arquivo.')) });
     }
     return undefined;
-  }, [mudarUm]);
+  }, [mudar, mudarUm]);
 
   // Outra fazenda: outra conversa e outros papéis. O que estava guardado no aparelho fica lá, na fazenda dele.
   useEffect(() => {
@@ -118,7 +123,9 @@ export default function useAnexosDoAssistente({ empresaId, ativo }) {
     setAviso('');
     if (a?.guardado !== undefined) apagarDoAparelho(a.guardado);
     // O que já estava no servidor antes pode ser a origem de um lançamento: só sai o que entrou agora.
-    if (a?.id && !a.repetido && empresaRef.current) removerArquivoDaConversa(empresaRef.current, a.id);
+    // Outro do mesmo tamanho ainda subindo pode ser o mesmo papel: o do servidor fica para ele.
+    const outroSubindo = itensRef.current.some((x) => x.situacao === 'enviando' && x.arquivo?.size === a?.arquivo?.size);
+    if (a?.id && !a.repetido && !outroSubindo && empresaRef.current) removerArquivoDaConversa(empresaRef.current, a.id);
   };
 
   /** O documento já lido que ainda acompanha a conversa. */

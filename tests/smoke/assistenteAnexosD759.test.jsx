@@ -134,6 +134,28 @@ describe('o clipe', () => {
     expect(situacoes()).toEqual([]);
     expect(doc.remover.mock.calls).toEqual([['emp-1', 'novo']]);
   });
+  it('o mesmo arquivo duas vezes fica um só, e tirar o que sobrou tira do servidor', async () => {
+    doc.enviar.mockImplementation(async (_e, _a, nome) => ({ id: 'd1', nome, forma: 'imagem', repetido: (n += 1) > 1 }));
+    await abrir();
+    await anexar(JPEG(), JPEG());
+    await waitFor(() => expect(situacoes()).toEqual(['pronto']));
+    expect(screen.getByText('Este arquivo já está anexado.')).toBeInTheDocument();
+    expect(doc.remover).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByTestId('assistente-anexo-tirar')); });
+    expect(doc.remover).toHaveBeenCalledWith('emp-1', 'd1');
+  });
+  it('tirar o primeiro enquanto o segundo igual ainda sobe não apaga o papel dos dois', async () => {
+    let soltar;
+    doc.enviar.mockImplementationOnce(async (_e, _a, nome) => ({ id: 'd1', nome, forma: 'imagem', repetido: false }));
+    doc.enviar.mockImplementationOnce((_e, _a, nome) => new Promise((r) => { soltar = () => r({ id: 'd1', nome, forma: 'imagem', repetido: true }); }));
+    await abrir();
+    await anexar(JPEG(), JPEG());
+    await waitFor(() => expect(situacoes()).toEqual(['pronto', 'enviando']));
+    await act(async () => { fireEvent.click(screen.getAllByTestId('assistente-anexo-tirar')[0]); });
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(situacoes()).toEqual(['pronto']));
+    expect(doc.remover).not.toHaveBeenCalled();
+  });
   it('arquivo que não serve segura o envio com o motivo; passa de oito, avisa', async () => {
     await abrir();
     await anexar(new File(['x'], 'programa.exe', { type: 'application/x-msdownload' }));

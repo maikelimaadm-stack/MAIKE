@@ -43,6 +43,7 @@
   "anexoPlanilha": "Planilha",
   "anexoPronto": "Pronto para mandar",
   "anexoSemInternet": "Sem internet: o arquivo fica guardado aqui. Quando ela voltar, mande a mensagem.",
+  "anexoRepetido": "Este arquivo já está anexado.",
   "anexoTeto": "São até {{max}} arquivos por documento.",
   "anexoTipoNaoAceito": "Mande foto, PDF ou planilha (CSV ou XLSX).",
   "anexoTirar": "Tirar {{nome}}",

@@ -43,6 +43,7 @@
   "anexoPlanilha": "Hoja de cálculo",
   "anexoPronto": "Listo para enviar",
   "anexoSemInternet": "Sin internet: el archivo queda guardado aquí. Cuando vuelva, envíe el mensaje.",
+  "anexoRepetido": "Este archivo ya está adjunto.",
   "anexoTeto": "Hasta {{max}} archivos por documento.",
   "anexoTipoNaoAceito": "Envíe foto, PDF u hoja de cálculo (CSV o XLSX).",
   "anexoTirar": "Quitar {{nome}}",
