@@ -5,6 +5,8 @@
  * transcrever, confirmar, cancelar), com uma sessão curta da pessoa do vínculo. Autenticação, permissão, teto de gasto,
  * ensaio, cartão, reserva do Confirmar e trilha são os de sempre; a trilha só diz que veio do WhatsApp.
  */
+import { randomUUID } from 'node:crypto';
+
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
@@ -27,7 +29,7 @@ const PEDIDO_DO_DOCUMENTO = 'Mandei este documento. Diga o que é e prepare o la
 const MAX_PERGUNTA = 1000;
 const EM_ABERTO = Object.freeze(['aberta', 'corrigindo']);
 
-/** @typedef {import('../../../../compartilhado/interacoes/motor.js').Porta} Porta @typedef {import('../../../../compartilhado/interacoes/motor.js').Acesso & { token: string, auth: any }} AcessoDaqui */
+/** @typedef {import('../../../../compartilhado/interacoes/motor.js').Porta} Porta @typedef {import('../../../../compartilhado/interacoes/motor.js').Acesso & { sessao: () => string, auth: any }} AcessoDaqui */
 /** O que a pessoa pode ler: a mensagem do próprio servidor. */
 class RecusaDaRota extends Error {}
 const frase = (/** @type {unknown} */ t) => { const s = String(t ?? '').trim(); return s ? `${s[0].toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}` : ''; };
@@ -44,7 +46,7 @@ export const criarPorta = ({ app, rede, vinculo, requestId, juntas = [], respond
 
   /** @param {AcessoDaqui} a @param {'POST'} metodo @param {string} url @param {any} corpo */
   const chamar = async (a, metodo, url, corpo) => {
-    const r = await comOrigem(ORIGENS.WHATSAPP, () => app.inject({ method: metodo, url, payload: corpo, headers: { authorization: `Bearer ${a.token}`, 'x-request-id': requestId } }));
+    const r = await comOrigem(ORIGENS.WHATSAPP, () => app.inject({ method: metodo, url, payload: corpo, headers: { authorization: `Bearer ${a.sessao()}`, 'x-request-id': requestId } }));
     const lido = r.json();
     // Desligado é resposta para a pessoa, não falha.
     if (r.statusCode >= 500 && lido?.code !== 'ASSISTENTE_NAO_CONFIGURADO') throw new Error(`rota interna ${url} respondeu ${r.statusCode}: ${lido?.code}`);
@@ -106,8 +108,10 @@ export const criarPorta = ({ app, rede, vinculo, requestId, juntas = [], respond
       if (!v || !pessoa) return null;
       const empresa = v.empresa_id && pessoa.empresas.some((e) => e.id === v.empresa_id) ? v.empresa_id : pessoa.empresas.length === 1 ? pessoa.empresas[0].id : null;
       await prisma.vinculoCanal.update({ where: { id: v.id }, data: { empresa_id: empresa, ultimo_uso_em: new Date() } });
-      const token = app.jwt.sign(montarPayloadDeSessao({ clienteId: cliente_id, usuarioId: v.usuario_id, login: pessoa.login, clienteSessaoEpoca: v.epoca_cliente, usuarioSessaoEpoca: v.epoca_usuario }), { expiresIn: '5m' });
-      return /** @type {AcessoDaqui} */ ({ pessoa: v.usuario_id, empresa, empresas: pessoa.empresas, idioma: 'pt-BR', token, auth: { ...quem, login: pessoa.login } });
+      const carga = montarPayloadDeSessao({ clienteId: cliente_id, usuarioId: v.usuario_id, login: pessoa.login, clienteSessaoEpoca: v.epoca_cliente, usuarioSessaoEpoca: v.epoca_usuario });
+      // Uma por chamada: o freio de rajada do app conta por sessão, e aqui quem freia é a fila (e o teto de gasto).
+      const sessao = () => app.jwt.sign(carga, { expiresIn: '5m', jti: randomUUID() });
+      return /** @type {AcessoDaqui} */ ({ pessoa: v.usuario_id, empresa, empresas: pessoa.empresas, idioma: 'pt-BR', sessao, auth: { ...quem, login: pessoa.login } });
     },
     trocarEmpresa: async (_id, empresaId) => {
       await prisma.vinculoCanal.updateMany({ where: { id: vinculo.id, cliente_id, revogado_em: null }, data: { empresa_id: empresaId } });

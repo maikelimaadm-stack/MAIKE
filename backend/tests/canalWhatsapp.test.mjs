@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
+import { construirApp } from '../src/app.js';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFabricaClienteAssistente } from '../src/modules/assistente/assistenteService.js';
 import { definirDeposito, depositoEmMemoria } from '../src/modules/assistente/documentos/armazenamentoDocumentos.js';
@@ -325,6 +326,17 @@ describe('fila e envio', () => {
     await Promise.all([tratarFila(app), tratarFila(app), tratarFila(app)]);
     await tratarFila(app);
     assert.equal(rede.saidas.length - n, 4); assert.equal(pedidos.length, 4);
+  });
+  test('com o freio de rajada ligado, uma fila de mensagens é toda respondida', async () => {
+    const x = await cenario(); await ligar(x);
+    roteiro([final('ok')]);
+    const comFreio = await construirApp({ logger: false, limiteDeTaxa: true }); await comFreio.ready();
+    try {
+      for (let i = 0; i < 12; i += 1) await entregar(x.sim.texto(`fala ${i}`));
+      const n = rede.saidas.length;
+      await tratarFila(comFreio);
+      assert.deepEqual(rede.saidas.slice(n).map(texto), Array(12).fill('ok'));
+    } finally { await comFreio.close(); }
   });
   test('a função caiu no meio: volta sozinha; respondida não conversa de novo; na quarta desiste e avisa', async () => {
     const x = await cenario(); await ligar(x);
