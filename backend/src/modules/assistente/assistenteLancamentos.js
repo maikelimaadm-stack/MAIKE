@@ -18,26 +18,29 @@
  * financeiro e rebanho entraram assim; o ensaio agora roda também a guarda da rota (ela pode depender do corpo).
  */
 
-import { createHmac, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 
 import { env } from '../../config/env.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { CATALOGO, operacaoGrava, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
-import { CAMPO_ID_DO_APARELHO, CAMPO_RECIBO, ESCOPO_TENANT } from '../../catalogoSistema/contratoCatalogo.js';
+import { operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
+import { CAMPO_RECIBO } from '../../catalogoSistema/contratoCatalogo.js';
+import {
+  EXECUTAVEIS, METODOS_EXECUTAVEIS, buscarExecutavel, campoDoRecibo, ensaiarPedido, executarPedido, montarPedido, operacaoDePrevia, pedidoConfere, rodarPrevia,
+} from '../../plataforma/porta/executorDeOperacoes.js';
 import { validarEntrada } from './assistenteFiltros.js';
 import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
 import { OPERACOES_CONFERIDAS, REFERENCIAS_REBANHO, conferirRebanho, pastosDoCorpo } from './assistenteRebanho.js';
+import { MAX_LINHAS_DO_CARTAO, linhasQueFaltam, partirLinha } from './assistenteCartaoCompleto.js';
 import { mensagemDeRevogado, registrarResultado, reservarConfirmacao } from './assistenteCartoes.js';
 
-/** Métodos que o chat pode usar para gravar (D-PROD-599: PATCH e DELETE entram com as automações). */
-export const METODOS_DE_LANCAMENTO = Object.freeze(['POST', 'PATCH', 'DELETE']);
-/** Operações que o chat pode preparar: as do catálogo que gravam, por um desses métodos. */
-const LANCAVEIS = CATALOGO.operacoes.filter((op) => operacaoGrava(op) && METODOS_DE_LANCAMENTO.includes(op.rota.metodo));
+/** O chat grava pela porta comum do módulo único (D-PROD-750): mesmos métodos, mesmas operações. */
+export const METODOS_DE_LANCAMENTO = METODOS_EXECUTAVEIS;
+const LANCAVEIS = EXECUTAVEIS;
 export const OPERACOES_LANCAVEIS = Object.freeze(LANCAVEIS.map((op) => op.id));
 
 /** O vale do cartão vale por este tempo. */
@@ -45,7 +48,6 @@ export const VALIDADE_VALE_MS = 15 * 60 * 1000;
 /** Quantos cartões de uma mesma resposta são conferidos juntos (o ensaio tem prazo). */
 export const MAX_PASSOS_ENCADEADOS = 12;
 export const TAMANHO_MAXIMO_VALE = 24000;
-const ID_SEGURO = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const DEFINICOES_LANCAMENTO = Object.freeze([
   {
@@ -78,6 +80,8 @@ export const DEFINICOES_LANCAMENTO = Object.freeze([
 ]);
 
 export const NOMES_LANCAMENTO = Object.freeze(DEFINICOES_LANCAMENTO.map((d) => d.name));
+/** Ferramentas que devolvem um cartão em `acao`: rodam em ordem, e o vale vai só para a pessoa, nunca para a IA (D-PROD-751). */
+export const FERRAMENTAS_COM_CARTAO = Object.freeze(new Set(['preparar_lancamento', 'propor_construcao']));
 
 const erro = (mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 
@@ -138,6 +142,10 @@ export const lerVale = (vale, auth, agora = Date.now()) => {
 const MOEDA = (v) => `R$ ${String(v).replace('.', ',')}`;
 const NUM = (v) => String(v).replace('.', ',');
 const DATA = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v));
+/** Desconto ou acréscimo: `{ tipo, valor | percentual }` (D-PROD-672). @param {any} a */
+const AJUSTE = (a) => (a?.tipo === 'PERCENTUAL' ? `${NUM(a.percentual)}%` : a?.valor != null ? MOEDA(a.valor) : '');
+const DESPESA = Object.freeze({ FRETE: 'frete', SEGURO: 'seguro', IMPOSTO: 'imposto', DESCARGA: 'descarga', OUTRA: 'outra' });
+const CONDICAO = Object.freeze({ AVISTA: 'à vista', PRAZO: 'a prazo', PARCELADO: 'parcelado' });
 const UNIDADE = (u) => (u === 'KG' ? 'kg' : u === 'L' ? 'L' : String(u ?? '').toLowerCase());
 
 const TITULOS = Object.freeze({
@@ -174,6 +182,8 @@ const TITULOS = Object.freeze({
   'cadastros.categoria.criar': 'Nova categoria de produto',
   'cadastros.leitura_cocho.confirmar': 'Leitura de cocho',
   'cadastros.atividade.confirmar': 'Atividade no pasto',
+  'atividades.varios_pastos.confirmar': 'Atividade em vários pastos',
+  'manutencao.confirmar': 'Manutenção de máquina',
 });
 const PAPEL = Object.freeze({ prestador_servico: 'prestador de serviço', funcionario: 'funcionário' });
 
@@ -208,6 +218,35 @@ const CAMPOS = Object.freeze([
   ['funcionario_cargo', 'Cargo', String], ['tamanho_hectares', 'Tamanho', (v) => `${NUM(v)} ha`], ['tipo', 'Tipo', String],
   ['natureza', 'Natureza', String], ['modelo', 'Modelo', String], ['placa', 'Placa', String], ['codigo_frota', 'Frota', String],
   ['capacidade', 'Capacidade', String], ['data_leitura', 'Data', DATA], ['escore', 'Nota do cocho', String],
+  // D-PROD-752: manutenção.
+  ['data_conclusao', 'Concluída em', DATA], ['leitura', 'Medidor', NUM], ['horas_parada', 'Horas parada', NUM],
+  ['valor_mao_de_obra', 'Mão de obra', MOEDA], ['valor_terceiro', 'Serviço de terceiro', MOEDA],
+  // D-PROD-754: o que muda o valor a pagar.
+  ['valor_desconto', 'Desconto', MOEDA], ['desconto_percentual', 'Desconto', (v) => `${NUM(v)}%`],
+  ['valor_acrescimo', 'Acréscimo', MOEDA], ['acrescimo_percentual', 'Acréscimo', (v) => `${NUM(v)}%`],
+  ['desconto_geral', 'Desconto', AJUSTE], ['acrescimo_geral', 'Acréscimo', AJUSTE],
+  ['condicao', 'Condição', (v) => CONDICAO[/** @type {keyof typeof CONDICAO} */ (v)] ?? String(v)],
+]);
+/** Nome dos campos que só saem pela conferência do que falta (D-PROD-754). */
+const ROTULOS = Object.freeze({
+  ...Object.fromEntries(CAMPOS.map(([campo, rotulo]) => [campo, rotulo])),
+  itens: 'Item', linhas: 'Linha', produtos: 'Produto', maquinas: 'Máquina', mao_de_obra: 'Mão de obra', rateios: 'Rateio', parcelas: 'Parcela', despesas: 'Despesa', lotes: 'Lote', lotes_por_item: 'Lote do item',
+  efeito_fisico_confirmado: 'Mercadoria já entregue', rateio_modo: 'Rateio por', rateio_escopo: 'Rateio', conteudo: 'Conteúdo', custo_zero: 'Sem custo', item_ordem: 'Item', centro_resultado_id: 'Centro de resultado',
+  natureza_id: 'Natureza', cultura_id: 'Cultura', familia_id: 'Família', responsavel_usuario_id: 'Responsável', operador_id: 'Operador', servico_tipo_id: 'Serviço', duplicado_de_id: 'Copiado de',
+  maquina_servico_id: 'Máquina do serviço', data_validade: 'Validade', lote_fabricante: 'Lote', codigo_barras: 'Código de barras',
+});
+/** Campo sem linha própria, pelo nome dele: dinheiro, percentual, data, sim ou não. @param {string} campo @param {any} v */
+const ESCREVER = (campo, v) => (typeof v === 'boolean' ? (v ? 'sim' : 'não') : /^(valor|custo|preco)(_|$)/.test(campo) ? MOEDA(v) : /percentual/.test(campo) ? `${NUM(v)}%` : typeof v === 'number' || /^-?\d+\.\d+$/.test(String(v)) ? NUM(v) : DATA(v));
+/** Caminhos que as linhas do cartão mostram; o resto sai por `linhasQueFaltam`. O teste confere esta lista rota por rota. */
+const JA_MOSTRADOS = new Set([
+  ...CAMPOS.map(([campo]) => campo),
+  'bem_id', 'tanque_id', 'produto_id', 'local_estoque_id', 'motivo_id', 'fornecedor_id', 'parceiro_id', 'area_id', 'area_origem_id', 'area_destino_id', 'area_ids', 'lotes_selecionados', 'setor_id', 'area_atual_id',
+  'lote_operacional_id', 'tipo_id', 'categoria_pai_id', 'ponto_suplementacao_id', 'tipo_atividade_id', 'oficina_id', 'plano_id', 'centro_custo_id', 'financeiro', 'baixa_no_ato',
+  ...['produto_id', 'posicao_id', 'categoria', 'descricao', 'quantidade', 'quantidade_contada', 'unidade', 'local_estoque_id', 'custo_unitario', 'valor_unitario', 'lote_fabricante', 'data_validade', 'desconto', 'acrescimo'].map((c) => `itens[].${c}`),
+  ...['lote_id', 'categoria', 'categoria_atual', 'categoria_nova', 'sexo', 'quantidade', 'cabecas', 'peso_medio_kg', 'causa_morte', 'destino_nome'].map((c) => `linhas[].${c}`),
+  ...['produto_id', 'quantidade', 'unidade', 'local_estoque_id'].map((c) => `produtos[].${c}`), 'maquinas[].bem_id', 'maquinas[].implemento_bem_id',
+  ...['parceiro_id', 'quantidade', 'unidade'].map((c) => `mao_de_obra[].${c}`), ...['natureza_id', 'centro_custo_id', 'centro_resultado_id', 'valor', 'percentual'].flatMap((c) => [`rateios[].${c}`, `itens[].rateios[].${c}`]),
+  'parcelas[].vencimento', 'parcelas[].valor', ...['tipo', 'descricao', 'valor', 'criterio', 'cobranca', 'fornecedor_id', 'documento_numero'].map((c) => `despesas[].${c}`),
 ]);
 
 /**
@@ -254,6 +293,9 @@ const LEITORES = {
   responsavel_usuario_id: { tipo: 'usuário', buscar: (p, c, _e, l) => p.usuario.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
   categoria_pai_id: { tipo: 'categoria de produto', buscar: (p, c, _e, l) => p.categoria.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
   ponto_suplementacao_id: { tipo: 'ponto de suplementação', buscar: (p, c, e, l) => p.pontoSuplementacao.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome_ponto: true } }), rotulo: (r) => r.nome_ponto },
+  // D-PROD-752: manutenção.
+  plano_id: { tipo: 'plano de manutenção', buscar: (p, c, e, l) => p.planoManutencaoBem.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  maquina_servico_id: { tipo: 'máquina do serviço', buscar: (p, c, e, l) => p.maquinaServico.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, tipo_atividade_nome: true, operador_nome: true } }), rotulo: (r) => `${r.tipo_atividade_nome} · ${r.operador_nome}` },
   tipo_atividade_id: { tipo: 'tipo de atividade', buscar: (p, c, _e, l) => p.tipoAtividade.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
 };
 /** Campos com outro nome que são lidos pelo mesmo leitor. */
@@ -263,7 +305,7 @@ const SINONIMOS = Object.freeze({
   area_atual_id: 'area_id', implemento_bem_id: 'bem_id', produto_ids: 'produto_id',
   proprietario_parceiro_id: 'parceiro_id', fornecedor_parceiro_id: 'parceiro_id',
   // D-PROD-608: o operador é um funcionário (cadastro de parceiros) e o serviço da máquina é um tipo de atividade.
-  operador_id: 'fornecedor_id', servico_tipo_id: 'tipo_atividade_id',
+  operador_id: 'fornecedor_id', servico_tipo_id: 'tipo_atividade_id', oficina_id: 'parceiro_id',
 });
 /** @param {string} campo */
 export const leitorDoCampo = (campo) => {
@@ -351,7 +393,13 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   /** @type {Array<{ rotulo: string, valor: string }>} */
   const linhas = [];
   const add = (rotulo, valor) => {
-    if (valor !== undefined && valor !== null && String(valor).trim() !== '') linhas.push({ rotulo, valor: String(valor) });
+    if (valor !== undefined && valor !== null && String(valor).trim() !== '') linhas.push(...partirLinha(rotulo, String(valor)));
+  };
+  const mostrarParcelas = (/** @type {any[]} */ ps) => {
+    for (let i = 0; i < ps.length; i += 6) {
+      const ate = Math.min(i + 6, ps.length);
+      add(ps.length === 1 ? 'Parcela' : i === 0 ? `${ps.length} parcelas` : `Parcelas ${i + 1} a ${ate}`, ps.slice(i, ate).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · '));
+    }
   };
   add('Máquina', corpo.bem_id && nome('bem_id', corpo.bem_id));
   add('Tanque', corpo.tanque_id && nome('tanque_id', corpo.tanque_id));
@@ -372,20 +420,42 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   add('Dentro da categoria', corpo.categoria_pai_id && nome('categoria_pai_id', corpo.categoria_pai_id));
   add('Ponto de suplementação', corpo.ponto_suplementacao_id && nome('ponto_suplementacao_id', corpo.ponto_suplementacao_id));
   add('Atividade', corpo.tipo_atividade_id && nome('tipo_atividade_id', corpo.tipo_atividade_id));
+  add('Oficina', corpo.oficina_id && nome('oficina_id', corpo.oficina_id));
+  add('Plano', corpo.plano_id && nome('plano_id', corpo.plano_id));
   add('Centro de custo', corpo.centro_custo_id && nome('centro_custo_id', corpo.centro_custo_id));
   for (const [campo, rotulo, formatar] of CAMPOS) if (corpo[campo] !== undefined && corpo[campo] !== null) add(rotulo, formatar(corpo[campo]));
+  // D-PROD-754: o que muda o valor vem antes dos itens, para nunca ficar no fim de uma nota comprida.
+  const despesas = Array.isArray(corpo.despesas) ? corpo.despesas : [];
+  despesas.forEach((d, n) => add(despesas.length > 1 ? `Despesa ${n + 1}` : 'Despesa', [
+    d?.tipo ? DESPESA[/** @type {keyof typeof DESPESA} */ (d.tipo)] ?? d.tipo : null, d?.descricao ?? null, d?.valor != null ? MOEDA(d.valor) : null,
+    d?.criterio ? `rateada por ${d.criterio === 'QUANTIDADE' ? 'quantidade' : 'valor'}` : null, d?.cobranca ? (d.cobranca === 'FORA_DO_DOCUMENTO' ? 'cobrada à parte' : 'nesta nota') : null,
+    d?.fornecedor_id ? nome('fornecedor_id', d.fornecedor_id) : null, d?.documento_numero ? `documento ${d.documento_numero}` : null,
+  ].filter(Boolean).join(' · ')));
+  const parcelas = Array.isArray(corpo.parcelas) ? corpo.parcelas : [];
+  mostrarParcelas(parcelas);
+  if (corpo.baixa_no_ato) add(corpo.data_saida || corpo.direcao === 'RECEBER' ? 'Recebido no ato' : 'Pago no ato', [corpo.baixa_no_ato.metodo, corpo.baixa_no_ato.data ? DATA(corpo.baixa_no_ato.data) : null, corpo.baixa_no_ato.referencia ?? null].filter(Boolean).join(' · '));
+  // O lançamento financeiro que nasce junto com a entrada ou a saída tem as próprias linhas, com o mesmo cuidado.
+  if (corpo.financeiro) {
+    const { documento, ...resto } = corpo.financeiro;
+    for (const l of linhasDoCartao({ ...(documento ?? {}), ...resto }, nomes)) add(l.rotulo === '…' ? '…' : `Financeiro: ${l.rotulo}`, l.valor);
+  }
   const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
+  if (itens.length > 5) add('Total de itens', itens.length);
   itens.forEach((i, n) => {
     const qtd = i?.quantidade ?? i?.quantidade_contada;
     const partes = [
       i?.produto_id ? nome('produto_id', i.produto_id) : null,
       i?.posicao_id ? nome('posicao_id', i.posicao_id) : null,
-      corpo.area_destino_id && !i?.posicao_id && i?.categoria ? i.categoria : null,
+      i?.categoria && !(i?.posicao_id && nome('posicao_id', i.posicao_id).includes(i.categoria)) ? i.categoria : null,
       i?.descricao ?? null,
       qtd !== undefined ? `${NUM(qtd)} ${i?.posicao_id || (corpo.area_destino_id && i?.categoria) ? 'cab.' : UNIDADE(i?.unidade)}${i?.quantidade_contada !== undefined ? ' contados' : ''}`.trim() : null,
       i?.local_estoque_id ? `no ${nome('local_estoque_id', i.local_estoque_id)}` : null,
-      i?.custo_unitario !== undefined ? `a ${MOEDA(i.custo_unitario)}` : null,
-      i?.valor_unitario !== undefined ? `a ${MOEDA(i.valor_unitario)}` : null,
+      i?.custo_unitario != null ? `a ${MOEDA(i.custo_unitario)}` : null,
+      i?.valor_unitario != null ? `a ${MOEDA(i.valor_unitario)}` : null,
+      AJUSTE(i?.desconto) ? `desconto de ${AJUSTE(i.desconto)}` : null,
+      AJUSTE(i?.acrescimo) ? `acréscimo de ${AJUSTE(i.acrescimo)}` : null,
+      i?.lote_fabricante ? `lote ${i.lote_fabricante}` : null,
+      i?.data_validade ? `vence ${DATA(i.data_validade)}` : null,
     ].filter(Boolean);
     add(itens.length > 1 ? `Item ${n + 1}` : 'Item', partes.join(' · '));
   });
@@ -399,7 +469,8 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   linhasRebanho.forEach((l, n) => {
     const partes = [
       l?.lote_id ? nome('lote_id', l.lote_id) : null,
-      l?.categoria ?? l?.categoria_atual ?? null,
+      l?.categoria ?? null,
+      l?.categoria_atual && l.categoria_atual !== l?.categoria ? l.categoria_atual : null,
       l?.categoria_nova ? `→ ${l.categoria_nova}` : null,
       l?.sexo ?? null,
       l?.quantidade !== undefined ? `${NUM(l.quantidade)} cab.` : null,
@@ -418,32 +489,31 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   const mao = Array.isArray(corpo.mao_de_obra) ? corpo.mao_de_obra : [];
   if (mao.length) add('Mão de obra', mao.map((m) => [m?.parceiro_id ? nome('parceiro_id', m.parceiro_id) : null, m?.quantidade !== undefined ? `${NUM(m.quantidade)} ${String(m?.unidade ?? '').toLowerCase()}`.trim() : null].filter(Boolean).join(' · ')).join(', '));
   // Financeiro: rateio e parcelas, resumidos.
-  const rateios = Array.isArray(corpo.rateios) ? corpo.rateios : [];
-  rateios.forEach((r, n) => {
+  const mostrarRateios = (/** @type {any} */ lista, /** @type {string} */ de) => (Array.isArray(lista) ? lista : []).forEach((/** @type {any} */ r, /** @type {number} */ n) => {
     const partes = [
       r?.natureza_id ? nome('natureza_id', r.natureza_id) : null,
       r?.centro_custo_id ? nome('centro_custo_id', r.centro_custo_id) : null,
       r?.centro_resultado_id ? nome('centro_resultado_id', r.centro_resultado_id) : null,
-      r?.valor !== undefined ? MOEDA(r.valor) : null,
-      r?.percentual !== undefined ? `${NUM(r.percentual)}%` : null,
+      r?.valor != null ? MOEDA(r.valor) : null,
+      r?.percentual != null ? `${NUM(r.percentual)}%` : null,
     ].filter(Boolean);
-    add(rateios.length > 1 ? `Rateio ${n + 1}` : 'Rateio', partes.join(' · '));
+    add(`${lista.length > 1 ? `Rateio ${n + 1}` : 'Rateio'}${de}`, partes.join(' · '));
   });
-  const parcelas = Array.isArray(corpo.parcelas) ? corpo.parcelas : [];
-  if (parcelas.length) add(parcelas.length > 1 ? `${parcelas.length} parcelas` : 'Parcela', parcelas.slice(0, 6).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · ') + (parcelas.length > 6 ? ' …' : ''));
+  mostrarRateios(corpo.rateios, '');
+  itens.forEach((i, n) => mostrarRateios(i?.rateios, itens.length > 1 ? ` do item ${n + 1}` : ' do item'));
   const plano = previa?.plano;
   if (plano?.estoque?.saldo_local) add('Saldo no depósito', `${NUM(plano.estoque.saldo_local)} ${UNIDADE(plano.estoque.unidade)}`);
   if (plano?.custo_total) add('Custo estimado', MOEDA(plano.custo_total));
   // Prévia do financeiro (a confirmação só manda { versao }): o valor, as parcelas e o que mexe no estoque.
   if (plano?.valor_total !== undefined && plano?.valor_total !== null) add('Valor total', MOEDA(plano.valor_total));
-  const parcelasPrevia = !parcelas.length && Array.isArray(plano?.parcelas) ? plano.parcelas : [];
-  if (parcelasPrevia.length) add(parcelasPrevia.length > 1 ? `${parcelasPrevia.length} parcelas` : 'Parcela', parcelasPrevia.slice(0, 6).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · ') + (parcelasPrevia.length > 6 ? ' …' : ''));
+  if (!parcelas.length && Array.isArray(plano?.parcelas)) mostrarParcelas(plano.parcelas);
   const efeito = (e) => [e?.produto_nome ?? (e?.produto_id ? nome('produto_id', e.produto_id) : null), e?.kg !== undefined && e?.kg !== null ? `${NUM(e.kg)} kg` : null, e?.local_nome ? `no ${e.local_nome}` : null].filter(Boolean).join(' · ');
   const entradas = Array.isArray(plano?.efeitos_estoque?.entradas) ? plano.efeitos_estoque.entradas : [];
   const saidas = Array.isArray(plano?.efeitos_estoque?.saidas) ? plano.efeitos_estoque.saidas : [];
   entradas.forEach((e, n) => add(entradas.length > 1 ? `Entra no estoque ${n + 1}` : 'Entra no estoque', efeito(e)));
   saidas.forEach((e, n) => add(saidas.length > 1 ? `Sai do estoque ${n + 1}` : 'Sai do estoque', efeito(e)));
-  return linhas.slice(0, 20);
+  linhas.push(...linhasQueFaltam(corpo, JA_MOSTRADOS, { rotulos: ROTULOS, escrever: (campo, v) => (nomes[campo] ? nome(campo, v) : ESCREVER(campo, v)) }));
+  return linhas;
 };
 
 // ─── ferramentas ────────────────────────────────────────────────────────────
@@ -460,9 +530,6 @@ const semAutomaticos = (schema, fixos = []) => {
   return { ...schema, properties: props, required: (schema.required ?? []).filter((c) => !fora.has(c)) };
 };
 
-/** Onde a operação leva o recibo: `operation_id`, ou o id do cadastro novo (gerado aqui, D-PROD-600). @param {any} op */
-const campoDoRecibo = (op) => (op?.recibo?.campo === CAMPO_ID_DO_APARELHO ? CAMPO_ID_DO_APARELHO : CAMPO_RECIBO);
-/** @param {any} op */
 /**
  * D-PROD-628: a operação lógica de um vale (o recibo que a rota usa para não gravar duas vezes) e a operação do
  * catálogo. Vale de operação desconhecida ou sem recibo: `null`. Pura (não confere assinatura).
@@ -470,38 +537,13 @@ const campoDoRecibo = (op) => (op?.recibo?.campo === CAMPO_ID_DO_APARELHO ? CAMP
  * @returns {{ opId: string, operacao: string } | null}
  */
 export const reciboDoVale = (vale) => {
-  const op = LANCAVEIS.find((o) => o.id === vale?.op);
+  const op = buscarExecutavel(vale?.op);
   const recibo = op ? vale?.corpo?.[campoDoRecibo(op)] : undefined;
   return op && typeof recibo === 'string' && recibo ? { opId: recibo, operacao: op.id } : null;
 };
 
-const novoRecibo = (op) => (campoDoRecibo(op) === CAMPO_ID_DO_APARELHO ? { [CAMPO_ID_DO_APARELHO]: randomUUID() } : { [CAMPO_RECIBO]: `mak-ia-${randomUUID()}` });
-
-/** @param {string} url @param {unknown} id */
-const urlComId = (url, id) => {
-  if (!url.includes(':id')) return url;
-  if (typeof id !== 'string' || !ID_SEGURO.test(id)) throw erro('esta operação precisa do id do registro (de uma consulta)');
-  return url.replace(':id', id);
-};
-
-/** @param {any} r */
-const corpoDe = (r) => {
-  try {
-    return JSON.parse(r.body);
-  } catch {
-    return null;
-  }
-};
-
-/**
- * @typedef {(metodo: 'POST'|'PATCH'|'DELETE', url: string, corpo: Record<string, unknown>, opcoes?: { ensaio?: boolean }) => Promise<{ statusCode: number, body: string }>} EscreverRota
- */
-/**
- * D-PROD-607: roda os passos na rota real, em ordem, numa transação que volta atrás (nada fica gravado). Cada passo
- * acerta o seu corpo DENTRO da transação. Para no primeiro que falha: `recusa` = a conferência recusou (texto),
- * `statusCode` ≥ 400 = a rota recusou. Lança se o próprio ensaio falhar (banco, prazo).
- * @typedef {(passos: Array<{ metodo: string, url: string, corpo: () => Promise<any> }>) => Promise<Array<{ statusCode?: number, body?: string, corpo?: any, recusa?: string }>>} EnsaiarRotas
- */
+/** @typedef {import('../../plataforma/porta/executorDeOperacoes.js').EscreverRota} EscreverRota */
+/** @typedef {import('../../plataforma/porta/executorDeOperacoes.js').EnsaiarRotas} EnsaiarRotas */
 
 /**
  * @param {any} contexto
@@ -518,7 +560,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
   const schemas = new Map(DEFINICOES_LANCAMENTO.map((d) => [d.name, d.input_schema]));
 
   const operacaoDaPessoa = async (id) => {
-    const op = LANCAVEIS.find((o) => o.id === id);
+    const op = buscarExecutavel(id);
     if (!op) throw erro(`operação desconhecida: ${id}`);
     if (!operacaoPermitida(await aut(), op)) throw erro('você não tem permissão para este lançamento; quem tem essa permissão pode lançar');
     return op;
@@ -537,17 +579,12 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
         observacao: 'Siga o tipo de cada campo: onde o formato pede texto, decimais vão como texto ("12.5"); onde pede número, número. Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id, operation_id, o id do cadastro novo e os campos fixos da operação.',
       };
     },
-    preparar_lancamento: async (/** @type {any} */ e) => {
+    /** `extra.linhas` (D-PROD-751): quem já conhece o que vai ser gravado (o construtor) manda as linhas do cartão. */
+    preparar_lancamento: async (/** @type {any} */ e, /** @type {{ linhas?: Array<{ rotulo: string, valor: string }> }} */ extra = {}) => {
       const op = await operacaoDaPessoa(e.operacao);
       if (!escreverRota) throw erro('lançamento indisponível agora');
       if (!e.corpo || typeof e.corpo !== 'object' || Array.isArray(e.corpo)) throw erro('corpo tem de ser um objeto');
-      const url = urlComId(op.rota.url, e.id);
-      // A empresa é sempre a do chat; o recibo é sempre novo; os campos fixos da operação (o `tipo` do manejo)
-      // são os do catálogo. O que a IA mandar nesses campos é trocado.
-      const pedido = { ...e.corpo, ...(op.corpo_fixo ?? {}), ...(op.escopo === ESCOPO_TENANT ? {} : { empresa_id: empresaId }), ...novoRecibo(op) };
-      if (op.escopo === ESCOPO_TENANT) delete pedido.empresa_id;
-      if (campoDoRecibo(op) !== CAMPO_RECIBO) delete pedido[CAMPO_RECIBO];
-      for (const c of CAMPOS_FORA_DO_CHAT) delete pedido[c];
+      const { url, pedido } = montarPedido(op, { id: e.id, corpo: e.corpo, empresaId, foraDoPedido: CAMPOS_FORA_DO_CHAT });
       const titulo = TITULOS[op.id] ?? op.descricao;
       // Ids que a IA citou têm de ser deste tenant (e o cartão mostra os nomes) ANTES de rodar qualquer rota.
       const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, pedido);
@@ -562,48 +599,14 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
         const meus = p.pedido === pedido ? (avisos = []) : undefined;
         return conferirRebanho(prisma, contexto.auth.clienteId, empresaId, p.opId, p.pedido, meus);
       };
-      const cadeia = [...pendentes.slice(-(MAX_PASSOS_ENCADEADOS - 1)), { metodo: op.rota.metodo, url, opId: op.id, pedido, titulo }];
-      /** @type {any} */
-      let corpo = null;
-      if (ensaiarRotas) {
-        /** @type {any[] | null} */
-        let res = null;
-        try {
-          res = await ensaiarRotas(cadeia.map((p) => ({ metodo: p.metodo, url: p.url, corpo: ajustar(p) })));
-        } catch {
-          res = null; // falha do próprio ensaio (banco, prazo): segue pela conferência leve
-        }
-        const ultimo = res?.length ? res[res.length - 1] : null;
-        const i = res ? res.length - 1 : -1;
-        const anterior = i < cadeia.length - 1 && i >= 0 ? `o passo ${i + 1} (${cadeia[i].titulo}) não passa mais; refaça-o: ` : '';
-        if (ultimo?.recusa) throw erro(`${anterior}${ultimo.recusa}`);
-        if (ultimo && ultimo.statusCode >= 400 && ultimo.statusCode < 500) {
-          const c = corpoDe(ultimo);
-          throw erro(`${anterior}o lançamento não passou na conferência: ${c?.message ?? `recusado (${ultimo.statusCode}); veja o formato_lancamento`}`);
-        }
-        if (ultimo && i === cadeia.length - 1 && ultimo.statusCode < 400) corpo = ultimo.corpo;
-      }
-      if (!corpo) {
-        corpo = await ajustar(cadeia[cadeia.length - 1])();
-        const ensaio = await escreverRota(op.rota.metodo, url, corpo, { ensaio: true });
-        if (ensaio.statusCode !== 200) {
-          const c = corpoDe(ensaio);
-          throw erro(c?.message ? `o lançamento não passou na conferência: ${c.message}` : `o lançamento não passou na conferência (${ensaio.statusCode}); veja o formato_lancamento`);
-        }
-      }
+      const cadeia = [...pendentes.slice(-(MAX_PASSOS_ENCADEADOS - 1)), { metodo: op.rota.metodo, url, opId: op.id, pedido, titulo }]
+        .map((p) => ({ ...p, ajustar: ajustar(p) }));
+      const corpo = await ensaiarPedido(cadeia, { escreverRota, ensaiarRotas });
 
-      let previa = null;
-      if (op.previa) {
-        const opPrevia = /** @type {any} */ (CATALOGO.operacoes.find((o) => o.id === op.previa));
-        // A prévia recebe só os campos que o schema dela aceita (a do financeiro só quer a empresa).
-        const aceitos = formatoDaRota(opPrevia.rota.metodo, opPrevia.rota.url)?.body?.properties;
-        const semRecibo = Object.fromEntries(Object.entries(corpo).filter(([c]) => c !== campoDoRecibo(op) && (!aceitos || Object.hasOwn(aceitos, c))));
-        const r = await escreverRota(opPrevia.rota.metodo, urlComId(opPrevia.rota.url, e.id), semRecibo);
-        previa = corpoDe(r);
-        if (r.statusCode >= 400) throw erro(previa?.message ? `a prévia recusou: ${previa.message}` : `a prévia recusou (${r.statusCode})`);
-        const bloqueios = Array.isArray(previa?.bloqueios) ? previa.bloqueios : [];
-        if (bloqueios.length) return { preparado: false, bloqueios: bloqueios.map((b) => ({ codigo: b?.code, campo: b?.field, motivo: b?.reason })), observacao: 'A prévia bloqueou: explique à pessoa e não diga que foi lançado.' };
-      }
+      const opPrevia = operacaoDePrevia(op);
+      const previa = await rodarPrevia(op, { id: e.id, corpo, aceitos: opPrevia ? formatoDaRota(opPrevia.rota.metodo, opPrevia.rota.url)?.body?.properties : null }, escreverRota);
+      const bloqueios = Array.isArray(previa?.bloqueios) ? previa.bloqueios : [];
+      if (bloqueios.length) return { preparado: false, bloqueios: bloqueios.map((b) => ({ codigo: b?.code, campo: b?.field, motivo: b?.reason })), observacao: 'A prévia bloqueou: explique à pessoa e não diga que foi lançado.' };
 
       // O cartão mostra o que a pessoa pediu (com os nomes dela); o vale guarda o pedido, que o Confirmar acerta
       // de novo pelo estado da hora (o grupo criado por um cartão anterior só existe depois que ele é confirmado).
@@ -611,15 +614,19 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       const passo = pendentes.length + 1;
       const ordem = passo > 1 ? [{ rotulo: 'Ordem', valor: `Passo ${passo}: confirme depois do passo ${passo - 1} (${pendentes[pendentes.length - 1].titulo})` }] : [];
       const juntas = avisos.map((a) => ({ rotulo: 'No destino', valor: a }));
-      const linhas = [...ordem, ...(registro ? [registro] : []), ...linhasDoCartao(pedido, nomes, previa), ...juntas].slice(0, 20);
+      const linhas = [...ordem, ...(registro ? [registro] : []), ...(extra.linhas ?? linhasDoCartao(pedido, nomes, previa)), ...juntas];
+      // Nunca se corta: o que não cabe num cartão não se confirma (D-PROD-754).
+      if (linhas.length > MAX_LINHAS_DO_CARTAO) throw erro('ficou grande demais para um cartão só; divida em partes');
       const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo: pedido, n: passo, exp: Date.now() + VALIDADE_VALE_MS });
+      if (vale.length > TAMANHO_MAXIMO_VALE) throw erro('ficou grande demais para um cartão só; divida em partes');
       pendentes.push({ metodo: op.rota.metodo, url, opId: op.id, pedido, titulo });
       const acao = { tipo: 'lancamento', operacao: op.id, titulo, resumo: String(e.resumo).slice(0, 200), linhas, vale, perigoso: TIPOS_PERIGOSOS.includes(op.tipo), passo };
       return {
         preparado: true,
         passo,
         ...(avisos.length ? { no_destino: avisos, aviso: 'Diga isso à pessoa: no destino os animais se juntam ao grupo que já está lá e ficam com um peso médio só. Se ela queria manter pesos separados, a pesagem ou a mudança de categoria tem de ser feita antes de juntar.' } : {}),
-        cartao: { titulo: acao.titulo, linhas },
+        // A pessoa vê tudo na tela; à IA, que escreveu o pedido, bastam as primeiras.
+        cartao: { titulo: acao.titulo, linhas: linhas.slice(0, 20), ...(linhas.length > 20 ? { mais_linhas_na_tela: linhas.length - 20 } : {}) },
         acao,
         observacao: passo > 1
           ? `O cartão (passo ${passo}) já está na tela e foi conferido como se os anteriores já estivessem lançados. NADA foi gravado ainda: diga o que vai ser lançado e que os cartões se confirmam na ordem.`
@@ -635,14 +642,14 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
   const prepararUm = ferramentas.preparar_lancamento;
   /** Pasto → título do cartão do rebanho recusado nele. @type {Map<string, {opId: string, titulo: string}>} */
   const travados = new Map();
-  ferramentas.preparar_lancamento = async (/** @type {any} */ e) => {
+  ferramentas.preparar_lancamento = async (/** @type {any} */ e, extra = {}) => {
     const pastos = OPERACOES_CONFERIDAS.includes(e?.operacao) ? pastosDoCorpo(e?.corpo) : [];
     const outro = pastos.map((a) => travados.get(a)).find((t) => t && t.opId !== e.operacao);
     if (outro) {
       throw erro(`o cartão anterior neste pasto (${outro.titulo}) foi recusado; refaça-o primeiro. Não mostre os outros cartões deste pasto sem ele: o plano ficaria pela metade, com a categoria ou o peso errado`);
     }
     try {
-      const r = await prepararUm(e);
+      const r = await prepararUm(e, extra);
       for (const a of pastos) if (travados.get(a)?.opId === e.operacao) travados.delete(a);
       return r;
     } catch (falha) {
@@ -654,6 +661,8 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
   return {
     /** @param {string} nome */
     tem: (nome) => NOMES_LANCAMENTO.includes(nome),
+    /** Uso do servidor (não é ferramenta da IA): prepara com as linhas do cartão já prontas. @param {any} e @param {{ linhas: Array<{ rotulo: string, valor: string }> }} extra */
+    preparar: (e, extra) => ferramentas.preparar_lancamento(validarEntrada(schemas.get('preparar_lancamento'), e, 'preparar_lancamento'), extra),
     /** @param {string} nome @param {unknown} entrada */
     executar: async (nome, entrada) => {
       const fn = Object.prototype.hasOwnProperty.call(ferramentas, nome) ? ferramentas[/** @type {keyof typeof ferramentas} */ (nome)] : null;
@@ -672,13 +681,9 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
 export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => {
   exigirAuthContext(contexto?.auth);
   const vale = lerVale(valeBruto, contexto.auth);
-  const op = LANCAVEIS.find((o) => o.id === vale.op);
+  const op = buscarExecutavel(vale.op);
   if (!op) throw valeInvalido();
-  // A URL do vale tem de ser a da operação (com um id seguro no lugar de :id).
-  const molde = new RegExp(`^${op.rota.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(':id', '[A-Za-z0-9_-]{1,64}')}$`);
-  const empresaCerta = op.escopo === ESCOPO_TENANT ? vale.corpo?.empresa_id === undefined : vale.corpo?.empresa_id === vale.e;
-  if (!molde.test(vale.url) || !empresaCerta || typeof vale.corpo?.[campoDoRecibo(op)] !== 'string') throw valeInvalido();
-  for (const [campo, valor] of Object.entries(op.corpo_fixo ?? {})) if (vale.corpo?.[campo] !== valor) throw valeInvalido();
+  if (!pedidoConfere(op, { url: vale.url, corpo: vale.corpo, empresaId: vale.e })) throw valeInvalido();
   // A permissão é conferida de novo agora (pode ter mudado nos últimos minutos); a guarda da rota confere outra vez.
   if (!operacaoPermitida(await carregarAutorizacao(/** @type {any} */ (contexto)), op)) {
     throw new AppError('ACAO_NAO_PERMITIDA', 'você não tem mais permissão para este lançamento');
@@ -725,19 +730,5 @@ const gravarConfirmado = async (contexto, vale, op, escreverRota, depois) => {
     if (e instanceof AppError) return { lancado: false, status: e.status ?? 400, mensagem: `${e.message}.${depois}`, code: e.code ?? null };
     throw e;
   }
-  const r = await escreverRota(op.rota.metodo, vale.url, corpoDaRota);
-  const corpo = corpoDe(r);
-  if (r.statusCode >= 400) {
-    return { lancado: false, status: r.statusCode, mensagem: `${corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado'}${depois}`, code: corpo?.code ?? null };
-  }
-  const registro = corpo && typeof corpo === 'object'
-    ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo)
-    : null;
-  return {
-    lancado: true,
-    status: r.statusCode,
-    operacao: op.id,
-    operation_id: /** @type {string} */ (vale.corpo[campoDoRecibo(op)]),
-    registro: registro && typeof registro === 'object' ? { id: registro.id ?? null, numero: registro.numero ?? null } : null,
-  };
+  return executarPedido(op, { url: vale.url, corpo: corpoDaRota, complemento: depois }, escreverRota);
 };

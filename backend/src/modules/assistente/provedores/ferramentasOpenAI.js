@@ -18,7 +18,8 @@
 import { AppError } from '../../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS } from '../assistenteFerramentas.js';
 import { DEFINICOES_CATALOGO } from '../assistenteCatalogo.js';
-import { DEFINICOES_LANCAMENTO } from '../assistenteLancamentos.js';
+import { DEFINICOES_LANCAMENTO, FERRAMENTAS_COM_CARTAO } from '../assistenteLancamentos.js';
+import { NOMES_CONSTRUTOR, definicoesDoConstrutor } from '../construtor/assistenteConstrutor.js';
 
 /** As leituras do contrato (contratos/16_ferramentas.json, finalidade "leitura"), na ordem fixa. */
 export const LEITURAS_OPENAI = Object.freeze([
@@ -61,7 +62,7 @@ export const FERRAMENTAS_OPENAI = Object.freeze(
  */
 export const PREVIAS_OPENAI = Object.freeze(['formato_lancamento', 'preparar_lancamento']);
 /** Rodam uma de cada vez, na ordem pedida, depois das leituras da rodada (o passo 2 é conferido sobre o passo 1). */
-export const EM_ORDEM_OPENAI = Object.freeze(new Set(['preparar_lancamento']));
+export const EM_ORDEM_OPENAI = FERRAMENTAS_COM_CARTAO;
 
 const porNomeLancamento = new Map(DEFINICOES_LANCAMENTO.map((d) => [d.name, d]));
 
@@ -78,6 +79,10 @@ export const FERRAMENTAS_OPENAI_COM_PREVIA = Object.freeze([
 const PERMITIDAS = new Set(LEITURAS_OPENAI);
 /** O conjunto de nomes permitidos com a prévia ligada. */
 export const PERMITIDAS_COM_PREVIA = Object.freeze(new Set([...LEITURAS_OPENAI, ...PREVIAS_OPENAI]));
+
+/** D-PROD-751: com o construtor ligado para a pessoa e um pedido de criação, as mesmas mais as duas de propor (no fim). */
+export const FERRAMENTAS_OPENAI_COM_CONSTRUTOR = Object.freeze([...FERRAMENTAS_OPENAI_COM_PREVIA, ...definicoesDoConstrutor().map((d) => Object.freeze(paraFuncao(d)))]);
+export const PERMITIDAS_COM_CONSTRUTOR = Object.freeze(new Set([...PERMITIDAS_COM_PREVIA, ...NOMES_CONSTRUTOR]));
 
 /**
  * @typedef {{ call_id: string, name: string, arguments: string, status: string | null }} ChamadaDeFuncao

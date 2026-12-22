@@ -17,6 +17,9 @@
  * (`corpo_fixo`, só texto): é assim que uma rota que recebe vários `tipo` vira operações separadas no catálogo
  * (pesagem, nascimento… na mesma rota de manejo), cada uma com a sua chave de permissão.
  *
+ * D-PROD-752: `permissao.guarda: null` só vale para leitura cuja rota não tem guarda (aberta a quem entra na conta). O
+ * catálogo continua pedindo a tela em `exige`: fica mais fechado que a rota, nunca mais aberto.
+ *
  * A validação é fail-closed: uma declaração com problema reprova inteira (o catálogo não sobe com ela).
  */
 
@@ -49,6 +52,9 @@ export const CAMPOS_RECIBO = Object.freeze([CAMPO_RECIBO, CAMPO_ID_DO_APARELHO])
  */
 export const ESCOPO_TENANT = 'tenant';
 
+/** Declara uma consulta por GET. @param {string} id @param {string} descricao @param {string} url @param {PermissaoDeclarada} permissao @param {{ alvos?: AlvoDeclarado[] }} [extra] @returns {OperacaoDeclarada} */
+export const leitura = (id, descricao, url, permissao, extra = {}) => ({ id, tipo: 'leitura', descricao, rota: { metodo: 'GET', url }, permissao, ...extra });
+
 const ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 /** Código de tipo de cadastro: fixo para sempre (vai gravado em etiquetas), sem ponto. */
 export const PADRAO_CADASTRO = /^[a-z][a-z0-9_]*$/;
@@ -59,7 +65,7 @@ const lista = (v) => (Array.isArray(v) ? v : []);
 
 /**
  * @typedef {{ entidade: string, descricao: string }} DadoDeclarado
- * @typedef {{ guarda: [string, string], exige: Array<[string, string]> }} PermissaoDeclarada
+ * @typedef {{ guarda: [string, string] | null, exige: Array<[string, string]> }} PermissaoDeclarada
  * @typedef {{ tipo_operacao: string, campo: string }} ReciboDeclarado
  * @typedef {{
  *   id: string, tipo: string, descricao: string,
@@ -141,7 +147,8 @@ export const problemasDoModulo = (modulo, { guardas, telas, acoes, mapa = [] }) 
 
     // Permissão: a guarda real tem de existir, e a regra pura tem de citar só telas e ações conhecidas.
     const [recurso, acao] = lista(op?.permissao?.guarda);
-    if (typeof guardas?.[recurso]?.[acao] !== 'function') erro(`${o}: guarda inexistente GUARDAS.${recurso}.${acao}`);
+    const semGuarda = op?.permissao?.guarda === null && op?.tipo === 'leitura';
+    if (!semGuarda && typeof guardas?.[recurso]?.[acao] !== 'function') erro(`${o}: guarda inexistente GUARDAS.${recurso}.${acao}`);
     const exige = lista(op?.permissao?.exige);
     if (!exige.length) erro(`${o}: permissão sem exigência`);
     for (const alt of exige) {

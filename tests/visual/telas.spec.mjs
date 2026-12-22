@@ -141,7 +141,9 @@ test('compra com produtos no financeiro', async ({ page }) => {
     await page.getByRole('combobox', { name: 'Conteúdo' }).click();
     await page.getByRole('menuitemradio', { name: 'Com produtos' }).click();
   }
+  // No celular a guia só passa de "Valores" a "Itens" depois da escolha: espera ela (ou o campo, no computador) aparecer.
   const aba = page.getByRole('tab', { name: /Itens/ });
+  await expect(aba.or(page.getByTestId('item-0-quantidade')).first()).toBeVisible();
   if (await aba.count()) await aba.click();
   await page.getByTestId('item-0-quantidade').fill('100');
   await page.getByTestId('item-0-subtotal').fill('1100');

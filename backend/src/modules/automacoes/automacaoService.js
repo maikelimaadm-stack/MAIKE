@@ -109,12 +109,12 @@ export const normalizarAutomacao = (corpo, atual = null) => {
 };
 
 /** Tipos efetivos: os escolhidos, ou (reposição por evento sem escolha) todos os do estoque. */
-const tiposDa = (a) => (a.eventos?.length ? a.eventos : a.acao === 'aviso_reposicao' ? FONTES.filter((f) => f.modulo === 'estoque').map((f) => f.tipo) : []);
+export const tiposDaAutomacao = (a) => (a.eventos?.length ? a.eventos : a.acao === 'aviso_reposicao' ? FONTES.filter((f) => f.modulo === 'estoque').map((f) => f.tipo) : []);
 
 /** Confere que quem cria pode ler o que a automação vai ler. */
 const exigirPermissaoDoCriador = (autorizacao, a) => {
   const permitidos = new Set(tiposPermitidos(autorizacao).map((f) => f.tipo));
-  const negados = tiposDa(a).filter((t) => !permitidos.has(t));
+  const negados = tiposDaAutomacao(a).filter((t) => !permitidos.has(t));
   if (negados.length) throw invalido('eventos', `sem permissão para ler: ${negados.join(', ')}`);
   const leitura = ACOES[a.acao].leitura;
   if (leitura && !operacaoPermitida(autorizacao, buscarOperacao(leitura))) throw invalido('acao', 'sem permissão para consultar a reposição do estoque');
@@ -281,7 +281,7 @@ const executar = async (tx, a, agora) => {
   if (!autorizacao.ativo) throw new Error('quem criou a automação está inativo');
 
   // Fatos novos desde o cursor (por evento: a cada passada; por agenda: o acumulado do dia).
-  const tipos = tiposDa(a);
+  const tipos = tiposDaAutomacao(a);
   const permitidos = new Set(tiposPermitidos(autorizacao).map((f) => f.tipo));
   if (tipos.some((t) => !permitidos.has(t))) throw new Error('quem criou a automação não pode mais ler estes eventos');
   let eventos = [];
