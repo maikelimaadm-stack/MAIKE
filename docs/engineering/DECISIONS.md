@@ -16740,6 +16740,42 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
 - **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
 
+## D-PROD-732 — Relatórios: definição, conta única e exportação com a permissão de quem abre (PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-731, D-PROD-734, D-PROD-740
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md`](./MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md).
+- **Decisão, formato:** relatório é um tipo de definição (`relatorio`), com o rascunho, as versões e a publicação do ciclo comum. Nada nele é SQL ou código: campos, contas e filtros vêm de listas fechadas.
+- **Decisão, permissão:** vale a de quem abre, relida a cada pedido. Coluna que a pessoa não vê sai, com aviso de quantas; filtro, grupo ou corte por campo que ela não vê é recusado. Exportar pede a ação "exportar" na tela de origem do dado.
+- **Decisão, conta:** uma só, em `compartilhado/`, para a tela, o arquivo e o aparelho. Subtotal e total saem das linhas. Unidades ou moedas misturadas deixam a conta vazia, com o motivo; percentual e acumulado só do que se soma.
+- **Decisão, compartilhar:** o guardado é só da pessoa (`RelatorioSalvo`, até 100). Dividir é publicar como definição: não há um segundo modo de compartilhar.
+- **Decisão, arquivo:** CSV no idioma da fazenda, com texto que pareceria fórmula protegido; XLSX escrito por código próprio e pequeno, com texto sempre como texto. Até 4 MB.
+- **Decisão, limites:** 50 mil registros por leitura e um teto de trabalho (registros × colunas e fórmulas), recusados antes de calcular.
+- **Alternativas recusadas:** deixar o banco agrupar (seria uma segunda conta, sem a regra de unidade e moeda); a permissão de quem criou (o relatório viraria um jeito de ver o que não se pode); um pacote de planilhas (dependência nova para escrever cinco arquivos de texto).
+- **Fora:** PDF (não há com o que gerar), tela, envio agendado, mais de uma lista de dados no mesmo relatório.
+- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
+- **Reversão:** reverter o commit; a tabela pode ficar.
+- **Testes:** `plataformaRelatoriosMotor` e `plataformaRelatorios` (rotas reais).
+
+## D-PROD-733 — Importador de planilhas: ler, sugerir, simular e gravar pela rota do cadastro
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-308, D-PROD-600, D-PROD-607, D-PROD-734, D-PROD-750
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md`](./MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md).
+- **Decisão, gravação:** o importador **não grava cadastro**. Cada linha vai pela rota real da operação, com a sessão de quem confirmou, e com as regras, a permissão, a numeração e a trilha dela. Nada de inserir direto na tabela.
+- **Decisão, ordem:** ler → a pessoa confirma a correspondência → simular → a pessoa confirma a simulação → gravar em pedaços. Só se grava com a impressão da última simulação; mudar a correspondência ou simular de novo invalida a anterior.
+- **Decisão, repetição:** o recibo de cada linha nasce quando ela é lida e é o id do registro novo. Repetir, cair no meio ou perder a resposta não duplica. Uma importação por vez grava em cada cadastro da fazenda, e a repetição é conferida de novo na hora. Linha igual nunca entra; a de nome parecido só entra se a pessoa mandar. Atualizar cadastro que já existe está fora.
+- **Decisão, dúvida:** "05/04/2026" e "1.234" têm duas leituras. A coluna inteira decide; se ela não decidir, a pessoa escolhe. Categoria, marca, unidade ou tipo que não existe é erro da linha, nunca cadastro criado sozinho. Escolha contra o que a coluna prova é recusada.
+- **Decisão, validade:** a simulação vale um dia, e só enquanto as listas do cadastro derem o mesmo resultado. A importação que ninguém gravou vence em sete dias: não conta no limite (20 por cadastro da fazenda) nem anda, mas nada é apagado sem alguém cancelar.
+- **Decisão, limite da sessão:** cada linha conta no limite de taxa como qualquer pedido, e a importação para com um terço dele sobrando. A chamada interna não ganha exceção.
+- **Decisão, arquivo:** XLSX e CSV, 3 MB, 5.000 linhas, 60 colunas. Aberto só na memória, com teto no que descompacta; fórmula e macro nunca rodam; declaração de documento, senha e caminho para fora são recusados. O arquivo não é guardado, só as linhas lidas.
+- **Decisão, leitor próprio:** o XLSX é lido por um leitor pequeno em `compartilhado/`, para servir também ao aparelho sem internet, e só o descompactador fica na porta.
+- **Alternativas recusadas:** inserir em bloco na tabela (mais rápido, mas seria uma segunda regra de cadastro); um pacote de planilhas (dependência nova que lê muito mais do que se precisa); tudo ou nada numa transação só (5.000 cadastros não cabem no tempo de uma chamada, e uma linha ruim derrubaria as outras).
+- **Só contrato, não disponível:** estoque inicial, contagem, lotes, animais, financeiro, pastos e atividades. O envio para eles é recusado com o motivo.
+- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
+- **Reversão:** reverter o commit; as três tabelas podem ficar. O que já foi cadastrado fica como qualquer cadastro.
+- **Testes:** `plataformaImportadorLeitura` (arquivos, inclusive maliciosos, e regras puras) e `plataformaImportador` (rotas reais).
+
 ## D-PROD-735 — A tela da lixeira, a volta da organização e os 30 dias nos textos
 
 **Data:** 2026-12-22 · **Tipo:** visual e configuração (site, Android e iPhone; servidor com um campo a mais), sem migração · **Base:** D-PROD-730, D-PROD-512, D-PROD-567, D-PROD-729

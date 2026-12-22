@@ -3,38 +3,14 @@
  * aplicar, conferir, vocabulario, resumir, simular). Sem sessão nem banco. Quem liga ao sistema entrega os nomes de tudo
  * que existe (para o resumo) e, em cada chamada, só o que ESTA pessoa pode ver (`contexto.existe`).
  */
-import { TIPOS_COMPARACAO, agregacoesDoTipo, operadoresDoTipo } from '../index.js';
+import { TIPOS_COMPARACAO, agregacoesDoTipo } from '../index.js';
+import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
 import { ALTERACOES_DA_AUTOMACAO, OPERACOES_DA_AUTOMACAO, aplicarNaAutomacao } from './alteracoes.js';
 import { CATEGORIAS, CONTAS_DO_GRUPO, DESTINOS, PRIORIDADES, REPETICOES, TIPO_AUTOMACAO, automacaoVazia, camposDaRegra, conferirAutomacao, doMapa } from './definicao.js';
 
 /** @typedef {import('./definicao.js').OQueExiste} OQueExiste @typedef {{ rotulo: string, valor: string }} Linha */
 
 const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
-const OPS = Object.freeze(/** @type {Record<string, string>} */ ({
-  igual: 'é', diferente: 'não é', maior: 'maior que', menor: 'menor que', maior_igual: 'a partir de', menor_igual: 'até', entre: 'entre', contem: 'contém', nao_contem: 'não contém', comeca_com: 'começa com', em: 'é um de', nao_em: 'não é nenhum de', vazio: 'está vazio', nao_vazio: 'está preenchido',
-}));
-const PERIODOS = Object.freeze(/** @type {Record<string, string>} */ ({ hoje: 'hoje', ontem: 'ontem', mes_atual: 'este mês', mes_ate_hoje: 'este mês até hoje', mes_anterior: 'mês passado', ano_atual: 'este ano', ano_ate_hoje: 'este ano até hoje', ano_anterior: 'ano passado' }));
-const lista = (/** @type {any[]} */ v) => (v.length < 2 ? String(v[0] ?? '') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`);
-
-/** @param {any} p */
-export const periodoEmPalavras = (p) => (!p ? '' : p.tipo === 'ultimos_dias' ? `últimos ${p.dias} dias` : p.tipo === 'proximos_dias' ? `próximos ${p.dias} dias` : p.tipo === 'intervalo' ? `de ${p.de} a ${p.ate}` : PERIODOS[p.tipo] ?? p.tipo);
-
-/** A condição escrita por extenso. @param {any} c @param {readonly import('./definicao.js').CampoVisto[]} campos @returns {string} */
-export const condicaoEmPalavras = (c, campos, dentro = false) => {
-  if (!c) return '';
-  if (c.nao) return `não (${condicaoEmPalavras(c.nao, campos)})`;
-  for (const [g, liga] of /** @type {const} */ ([['e', ' e '], ['ou', ' ou ']])) {
-    if (!c[g]) continue;
-    const t = c[g].map((/** @type {any} */ x) => condicaoEmPalavras(x, campos, true)).join(liga);
-    return dentro && c[g].length > 1 ? `(${t})` : t;
-  }
-  const nome = (/** @type {string} */ id) => campos.find((x) => x.id === id)?.nome ?? id;
-  const valor = (/** @type {any} */ v) => {
-    if (v?.hoje) return !v.dias ? 'hoje' : v.dias > 0 ? `hoje mais ${v.dias} dias` : `hoje menos ${-v.dias} dias`;
-    return v?.campo ? nome(v.campo) : typeof v === 'boolean' ? (v ? 'sim' : 'não') : String(v);
-  };
-  return [nome(c.campo), OPS[c.op] ?? c.op, c.valor === undefined ? '' : Array.isArray(c.valor) ? lista(c.valor.map(valor)) : valor(c.valor)].filter(Boolean).join(' ');
-};
 
 /** As linhas que a pessoa lê, sem código técnico. @param {any} d @param {OQueExiste} nomes @returns {Linha[]} */
 export const resumirAutomacao = (d, nomes) => {
@@ -63,13 +39,10 @@ export const resumirAutomacao = (d, nomes) => {
 /** O que esta pessoa pode citar. @param {{ existe: OQueExiste }} contexto */
 export const vocabularioDaAutomacao = ({ existe }) => ({
   fatos: Object.entries(existe.fatos).map(([id, f]) => ({ id, nome: f.nome, registro_de: Object.entries(existe.fontes).filter(([, x]) => x.registro === f.registro).map(([k]) => k) })),
-  dados: Object.entries(existe.fontes).map(([id, f]) => ({
-    id, nome: f.nome, campo_do_periodo: f.data ?? null, so_agrupada: !f.registro && !f.chave?.length,
-    campos: f.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ...(c.opcoes ? { opcoes: c.opcoes } : {}), ...(c.unidade_de ? { unidade_de: c.unidade_de } : {}), ...(c.cadastro ? { cadastro: c.cadastro } : {}) })),
-  })),
-  indicadores: Object.entries(existe.indicadores).map(([id, i]) => ({ id, nome: i.nome, com_periodo: i.com_periodo, recortes: i.recortes })),
+  dados: dadosParaMontar(existe).map((f) => ({ ...f, so_agrupada: !existe.fontes[f.id].registro && !existe.fontes[f.id].chave?.length })),
+  indicadores: indicadoresParaMontar(existe),
   operacoes: Object.entries(existe.operacoes).map(([id, o]) => ({ id, nome: o.nome, campos: o.campos ? Object.entries(o.campos).map(([k, c]) => (c.obrigatorio ? `${k}*` : k)) : null })),
-  operadores: Object.fromEntries(['texto', 'opcao', 'inteiro', 'decimal', 'booleano', 'data'].map((t) => [t, operadoresDoTipo(t)])),
+  operadores: operadoresParaMontar(),
   contas: Object.fromEntries(['texto', 'inteiro', 'decimal', 'data'].map((t) => [t, agregacoesDoTipo(t).filter((a) => CONTAS_DO_GRUPO.includes(a))])),
   comparacoes: TIPOS_COMPARACAO, categorias: CATEGORIAS, prioridades: PRIORIDADES, destinos: DESTINOS, repeticoes: REPETICOES,
 });
@@ -82,19 +55,7 @@ export const criarConstrutorDaAutomacao = ({ nomes, simular }) => Object.freeze(
 });
 
 /** Partes da automação que mudam o que ela faz. */
-const COM_EFEITO = Object.freeze({ quando: 'quando ela roda', olhar: 'o que ela olha', se: 'a condição', entao: 'o que ela faz', repetir: 'de quanto em quanto tempo repete' });
-/**
- * O que muda entre duas versões (nada aqui estraga registro gravado).
- * @param {any} antes @param {any} depois @returns {Array<{ nivel: 'livre'|'atencao', codigo: string, campo: string|null, mensagem: string }>}
- */
-export const compararAutomacoes = (antes, depois) => {
-  if (!antes) return [];
-  const mudou = (/** @type {string} */ k) => JSON.stringify(antes[k] ?? null) !== JSON.stringify(depois[k] ?? null);
-  return [
-    ...['nome', 'descricao', 'icone', 'categoria'].filter(mudou).map((k) => ({ nivel: /** @type {const} */ ('livre'), codigo: k, campo: null, mensagem: `muda ${k === 'nome' ? 'o nome' : k === 'descricao' ? 'a descrição' : `o ${k}`}` })),
-    ...Object.entries(COM_EFEITO).filter(([k]) => mudou(k)).map(([k, oque]) => ({ nivel: /** @type {const} */ ('atencao'), codigo: k, campo: null, mensagem: `muda ${oque}` })),
-  ];
-};
+export const compararAutomacoes = criarComparar({ quando: 'quando ela roda', olhar: 'o que ela olha', se: 'a condição', entao: 'o que ela faz', repetir: 'de quanto em quanto tempo repete' });
 
 /** O tipo para o ciclo comum das definições. */
 export const TIPO_DE_DEFINICAO_AUTOMACAO = Object.freeze({

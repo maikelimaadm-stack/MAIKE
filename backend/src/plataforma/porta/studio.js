@@ -9,6 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { ACOES_DO_CONSTRUTOR, ACOES_DO_MODULO, TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../../../compartilhado/makStudio/index.js';
 import { TIPO_DE_DEFINICAO_AUTOMACAO } from '../../../../compartilhado/plataforma/automacoes/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -51,12 +52,12 @@ export const portaDoStudio = Object.freeze({
   /** @type {import('../../../../compartilhado/makStudio/servico/porta.js').PortaDoSistema} */
   sistema: Object.freeze({
     catalogo: CATALOGO_DO_MAIKE,
-    ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO]),
+    ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO, TIPO_DE_DEFINICAO_RELATORIO]),
     agora: () => new Date().toISOString(),
     novoId: () => `d${randomUUID().replace(/-/g, '')}`,
     transacao: (contexto, fazer) => portaMaike.emGravacao(contexto, async (g) => {
       await exigirTabela(g.tx);
-      // O que uma automação pode citar é o que ESTA pessoa vê e faz: quem publica não passa da própria permissão.
+      // O que uma automação ou um relatório pode citar é o que ESTA pessoa vê e faz: quem publica não passa da própria permissão.
       /** @type {Promise<any>|null} */
       let existe = null;
       const contexto = async () => ({ existe: await (existe ??= portaMaike.existeParaPublicar(g.acesso)) });

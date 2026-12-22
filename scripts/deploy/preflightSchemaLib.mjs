@@ -263,6 +263,12 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['PreferenciaDeAviso', 'desligadas'],
   ['AutomacaoExecucao', 'resultado'],
   ['PropostaAutomacao', 'situacao'],
+  // D-PROD-733 (importador de planilhas): sem a migration `relatorios_e_importador`, `/plataforma/importacoes` e
+  // `/plataforma/relatorios` respondem 500.
+  ['Importacao', 'simulacao_digest'],
+  ['ImportacaoLinha', 'recibo'],
+  ['ModeloDeImportacao', 'documento'],
+  ['RelatorioSalvo', 'documento'],
   // D-PROD-740 (definições, na mesma migration): sem ela, criar e publicar uma regra respondem 500.
   ['Definicao', 'situacao'],
   ['DefinicaoVersao', 'documento'],

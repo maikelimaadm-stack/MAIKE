@@ -1,6 +1,8 @@
 /** A plataforma ligada ao MAIKE: é daqui que o servidor a registra. */
 import { registrarRotas } from '../rotas.js';
 import { registrarRotasDaCentral } from '../rotasDaCentral.js';
+import { registrarRotasDoImportador } from '../rotasDoImportador.js';
+import { registrarRotasDosRelatorios } from '../rotasDosRelatorios.js';
 import { rodarRegras } from '../automacoes/rodar.js';
 import { criarCentralDeAvisos } from '../avisos/centralDeAvisos.js';
 import { portaMaike } from './portaMaike.js';
@@ -12,6 +14,8 @@ const central = criarCentralDeAvisos(portaMaike);
 export const registrarPlataformaRoutes = async (app) => {
   await registrarRotas(app, portaMaike);
   await registrarRotasDaCentral(app, portaMaike);
+  await registrarRotasDoImportador(app, portaMaike);
+  await registrarRotasDosRelatorios(app, portaMaike);
 };
 /** A passada das automações por regra, chamada pelo agendador que já existe. Com o módulo desligado no servidor, nada roda. @param {Parameters<typeof rodarRegras>[1]} [o] */
 export const rodarRegrasDaPlataforma = async (o) => (studioLigado() ? rodarRegras(portaMaike, o) : null);

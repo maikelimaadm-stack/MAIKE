@@ -429,9 +429,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // com padrão ou anuláveis e 3 CHECKs em "Automacao" e "AvisoInterno" (o da ação só alarga) e 6 tabelas novas: a base
   // de definições (D-PROD-740) e as 4 das automações. Nenhuma linha muda; nada é apagado.
   '20270125100000_automacoes_com_condicao': 'df867f4f9fede9dd2bd73c97076c074ad432099f493b8b65aa0e9eaacce6723a',
+  // D-PROD-732 e D-PROD-733: EXPAND (aplicar só pela liberação do proprietário) — o importador de planilhas e o relatório
+  // guardado: tabelas novas "Importacao", "ImportacaoLinha", "ModeloDeImportacao" e "RelatorioSalvo", com RLS, uniques e
+  // índices tenant-first, 6 CHECKs e FKs RESTRICT. Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270130100000_relatorios_e_importador': '4d2d49a17a90efcbd45aaf1547016fa9656607ee0f5861d8ffab1ea3ec43a07c',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-732 e D-PROD-733 (relatórios e importador): RLS/REVOKE das 4 tabelas novas (mesmo corpo, lista nova).
+  '259f5e26807eff3074f373fc790261ec96b2507ea07e84cfe6ee6b06dc514a4d',
   // D-PROD-740 (definições): RLS/REVOKE das tabelas novas Definicao e DefinicaoVersao (mesmo corpo, lista nova).
   '9c042f0930e2d4db146e1f6789c7d2216651d81e75d3cf9ed4517e54a69ceb5e',
   // D-PROD-731 (automações com condição): RLS/REVOKE das 4 tabelas novas (mesmo corpo, lista nova).

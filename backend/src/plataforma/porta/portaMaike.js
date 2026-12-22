@@ -20,7 +20,9 @@ import { agendador, rodaNoDia } from './agendador.js';
 import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
 import { existePara } from './existePara.js';
-import { formatadorDaFazenda } from './formatador.js';
+import { criarFormatador, regionalDaFazenda, formatadorDaFazenda } from './formatador.js';
+import { relatoriosNoBanco } from './relatorios.js';
+import { fazerZip } from './fazerZip.js';
 import { studioLigadoPara } from './studioLigado.js';
 import { ORIGEM_FATOS, oQueVe, veOrigem } from './visibilidade.js';
 import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
@@ -29,6 +31,7 @@ import { FONTES_CAMPO } from './fontes/campo.js';
 import { FONTES_ESTOQUE } from './fontes/estoque.js';
 import { FONTES_FINANCEIRO } from './fontes/financeiro.js';
 import { emGravacao } from './gravacao.js';
+import { portaDoImportador } from './importador.js';
 import { INDICADORES } from './indicadores.js';
 
 /** O que o contrato das fontes pode citar no MAIKE. */
@@ -53,6 +56,15 @@ const CODIGOS = Object.freeze({ invalido: 'REQUEST_VALIDATION_FAILED', proibido:
 
 const LEITURA = Object.freeze({ maxWait: 2000, timeout: 20000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
 const TEMPO_DA_INSTRUCAO_MS = 12_000;
+
+/**
+ * Quanto a sessão ainda pode pedir nesta janela, pelo que o limite de taxa escreveu na resposta; `null` sem limite ligado.
+ * @param {Record<string, any>} h @returns {import('./executorDeOperacoes.js').Cota|null}
+ */
+const cotaDaResposta = (h) => {
+  const [de, restam, renova] = ['x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset'].map((c) => Number(h[c] ?? NaN));
+  return Number.isFinite(de) && Number.isFinite(restam) ? { de, restam, renova_s: Number.isFinite(renova) ? renova : null } : null;
+};
 
 export const portaMaike = Object.freeze({
   /** Fontes e indicadores que existem. */
@@ -98,6 +110,12 @@ export const portaMaike = Object.freeze({
   existeParaPublicar: async (pessoa) => ({ ...existePara(oQueExiste(), pessoa), pessoas: await pessoasAtivas(pessoa.clienteId) }),
   /** @param {any} f @param {string} moeda */
   formatador: (f, moeda) => formatadorDaFazenda(f, moeda),
+  /** Idioma, fuso e nome da fazenda, com quem escreve um valor nesse formato. @param {any} f @param {string} moeda */
+  regional: async (f, moeda) => { const r = await regionalDaFazenda(f); return { ...r, formatar: criarFormatador({ ...r, moeda }) }; },
+  /** Os relatórios publicados e os que a pessoa guardou. */
+  relatorios: relatoriosNoBanco,
+  /** Junta e comprime as partes de um arquivo. */
+  fazerZip,
   periodo: resolverPeriodo,
   rodaNoDia,
   agendador,
@@ -119,8 +137,10 @@ export const portaMaike = Object.freeze({
    */
   escreverRotaDe: (request) => async (metodo, url, corpo) => {
     const r = await request.server.inject({ method: metodo, url, payload: corpo, headers: { authorization: String(request.headers.authorization ?? ''), 'x-request-id': request.contexto.requestId } });
-    return { statusCode: r.statusCode, body: r.body };
+    return { statusCode: r.statusCode, body: r.body, cota: cotaDaResposta(r.headers) };
   },
+  /** O importador de planilhas: destinos, arquivo, conferência, ensaio, gravação de uma linha e as tabelas dele. */
+  importador: portaDoImportador,
   /** O módulo está ligado para esta pessoa? */
   ligado: studioLigadoPara,
 

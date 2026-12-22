@@ -28,6 +28,8 @@ tenant(nome) AS (
     'TarefaAssistente',
     -- D-PROD-730: a lixeira sai junto com as primeiras; referencia só o Cliente, ninguém a referencia.
     'ItemLixeira',
+    -- D-PROD-733 e D-PROD-732: a linha sai antes da importação; as outras só referenciam o Cliente.
+    'ImportacaoLinha','Importacao','ModeloDeImportacao','RelatorioSalvo',
     -- D-PROD-731: o que depende do aviso e da automação sai antes deles; D-PROD-740: a versão sai antes da definição.
     'AvisoDaPessoa','PropostaAutomacao','AutomacaoExecucao','PreferenciaDeAviso',
     'DefinicaoVersao','Definicao',

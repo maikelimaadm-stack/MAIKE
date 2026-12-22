@@ -720,6 +720,29 @@ describe('o que a revisão independente achou', () => {
     assert.ok(Math.max(...vezes) <= 20);
   });
 
+  test('5: regra de fato com mais avisos do que o dia aceita manda os que cabem, e o resto sai quando o número baixa, sem repetir', async () => {
+    const outro = (titulo) => ({ op: 'avisar', aviso: { ...AVISO, titulo, texto: '{quantidade}', juntar: false } });
+    const r = await publicar(montar(
+      { op: 'quando_acontecer', fatos: ['abastecimento.confirmado'] }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'quantidade', op: 'entre', valor: ['3', '4'] } },
+      outro('Um'), outro('Dois'), outro('Três'),
+    ));
+    const ids = [];
+    for (let i = 0; i < 25; i += 1) await s.abastecer({ quantidade: '3' });
+    await envelhecer(r.linha.id);
+    ids.push(...(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 25, select: { id: true } })).map((x) => x.id));
+    for (const [i, id] of ids.entries()) await prisma().auditLog.updateMany({ where: { cliente_id: s.c, entidade: 'AbastecimentoBem', entidade_id: id }, data: { createdAt: new Date(Date.now() - 400_000 + i) } });
+    const dosFatos = async () => (await avisosDe(r.linha.id)).filter((a) => a.registro_id);
+    const passar = async () => { for (let i = 0; i < 5; i += 1) { await r.devida(); const t = await rodar(); assert.equal(t.erros, 0, (await r.ver()).ultimo_erro); } };
+    await passar();
+    const primeiro = await dosFatos();
+    assert.ok(primeiro.length > 0 && primeiro.length <= AVISOS_POR_DIA, `no primeiro dia saíram ${primeiro.length}`);
+    await prisma().avisoInterno.updateMany({ where: { automacao_id: r.linha.id }, data: { createdAt: new Date(Date.now() - 3 * 86_400_000) } });
+    await passar();
+    const todos = await dosFatos();
+    assert.equal(todos.length, 75, 'nenhum se perdeu');
+    assert.equal(new Set(todos.map((a) => `${a.registro_id}|${a.titulo}`)).size, 75, 'nenhum repetido');
+  });
+
   test('6 e 7: só os fatos: um aviso por módulo, para quem vê aqueles fatos, e a condição vale', async () => {
     const regra = (maior) => montar({ op: 'quando_acontecer', fatos: ['estoque.ajuste_confirmado', 'abastecimento.confirmado'] }, ...(maior ? [{ op: 'olhar_so_o_fato' }, { op: 'definir_condicao', condicao: { campo: 'quantos', op: 'maior', valor: String(maior) } }] : []), { op: 'avisar', aviso: { ...AVISO, titulo: 'Movimento', texto: '{fatos}' } });
     const r = await publicar(regra(0));
