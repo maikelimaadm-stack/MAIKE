@@ -1,7 +1,7 @@
 /**
  * Base compartilhada — os campos que uma definição (condição, fórmula, relatório) pode citar.
  *
- * Quem usa o motor entrega o mapa de campos: `{ [id]: { tipo, casas?, grandeza?, opcoes? } }`. O id é estável (é ele que
+ * Quem usa o motor entrega o mapa de campos: `{ [id]: { tipo, casas?, grandeza?, unidade?, opcoes?, unidade_de? } }`. O id é estável (é ele que
  * fica gravado na definição); rótulo e tradução são de fora. Campo que não está no mapa não existe para a definição.
  */
 import { ErroPlataforma } from './erros.js';
@@ -16,7 +16,7 @@ const NUMERICOS = new Set(['inteiro', 'decimal']);
 export const ehNumerico = (tipo) => NUMERICOS.has(tipo);
 
 /**
- * @typedef {{ tipo: string, casas?: number, grandeza?: string|Record<string, number>, opcoes?: readonly string[], campos?: Record<string, Campo> }} Campo
+ * @typedef {{ tipo: string, casas?: number, grandeza?: string|Record<string, number>, unidade?: string, opcoes?: readonly string[], unidade_de?: string, campos?: Record<string, Campo> }} Campo
  * @typedef {Record<string, Campo>} Campos
  */
 
@@ -24,7 +24,7 @@ export const ehNumerico = (tipo) => NUMERICOS.has(tipo);
 export const acharCampo = (campos, id) => (typeof id === 'string' && campos && Object.hasOwn(campos, id) ? campos[id] : null);
 
 /** @param {Campo} campo */
-export const grandezaDoCampo = (campo) => lerGrandeza(campo.grandeza);
+export const grandezaDoCampo = (campo) => lerGrandeza(campo.grandeza, campo.unidade);
 
 /** Vazio: sem valor ou só espaços. @param {unknown} v */
 export const ehVazio = (v) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');

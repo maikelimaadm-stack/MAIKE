@@ -2,12 +2,14 @@
  * Base compartilhada — motor de fórmulas (indicadores, colunas calculadas dos relatórios, campos calculados do Studio).
  *
  * Uma fórmula é uma ÁRVORE DE DADOS (JSON), nunca texto executado: não há `eval`, `Function`, SQL nem nome livre. Nós:
- *   { valor: '450', grandeza?: 'massa' }                constante (texto canônico)
+ *   { valor: '450', grandeza?: 'massa', unidade?: 'g' } constante (texto canônico)
  *   { campo: 'peso' }                                   campo do registro
  *   { indicador: 'rebanho.cabecas' }                    outro indicador (só onde `indicadores` é entregue)
  *   { hoje: true }                                      o dia de hoje na fazenda (vem de quem calcula)
+ *   { parametro: 'ate' }                                valor que vem de fora do registro (fim do período, uma meta…)
  *   { op: 'dividir', args: [a, b] }                     operação (ver OPERACOES)
  *   { op: 'arredondar', args: [a], casas: 2 }
+ *   { op: 'converter', args: [a], para: 'h' }           a mesma medida em outra unidade (minuto → hora)
  *   { op: 'se', condicao: <condição>, args: [então, senão] }
  *   { agregar: 'soma', tabela: 'itens', valor: <conta da linha>, peso?: <conta>, onde?: <condição da linha> }
  *   { periodo: 'anterior', de: <conta> }                a mesma conta com os valores do período de comparação
@@ -17,6 +19,8 @@
  *  - valor vazio não vira zero: a conta inteira fica sem valor, com o motivo `VALOR_AUSENTE` (use `se_vazio` para dizer
  *    outra coisa); divisão por zero fica sem valor, com o motivo `DIVISAO_POR_ZERO`;
  *  - somar, subtrair e comparar grandezas diferentes reprova na validação (`UNIDADE_INCOMPATIVEL`);
+ *  - agregar linhas de unidades diferentes (`unidade_de`: quilo com litro, real com dólar) não dá número: a conta fica sem
+ *    valor, com o motivo `UNIDADES_MISTURADAS` ou `MOEDAS_MISTURADAS`;
  *  - limite de tamanho e de profundidade: definição grande demais é recusada antes de qualquer conta.
  */
 import { ErroPlataforma, juntar } from './erros.js';
@@ -24,7 +28,7 @@ import {
   CEM, absoluto, arredondar, comparar, dividir, ehDecimalCanonico, ehZero, escreverDecimal, lerDecimal, multiplicar, negar, somar, subtrair,
 } from './decimal.js';
 import { acharCampo, ehNumerico, grandezaDoCampo, lerDe, lerValor } from './campos.js';
-import { combinarGrandezas, lerGrandeza, mesmaGrandeza } from './grandezas.js';
+import { combinarGrandezas, converterGrandeza, lerGrandeza, mesmaGrandeza } from './grandezas.js';
 import { compilarCondicao, validarCondicao } from './condicoes.js';
 import { AGREGACOES, criarAcumulador } from './agregacoes.js';
 import { diasEntre } from './periodos.js';
@@ -37,7 +41,7 @@ export const PREFIXO_INDICADOR = 'indicador:';
 /** Operação → quantidade de argumentos [mínimo, máximo]. */
 export const OPERACOES = Object.freeze({
   somar: [2, 20], subtrair: [2, 2], multiplicar: [2, 20], dividir: [2, 2], percentual: [2, 2], variacao_percentual: [2, 2],
-  negativo: [1, 1], absoluto: [1, 1], arredondar: [1, 1], minimo: [2, 20], maximo: [2, 20], se: [2, 2], se_vazio: [2, 2], dias_entre: [2, 2],
+  negativo: [1, 1], absoluto: [1, 1], arredondar: [1, 1], minimo: [2, 20], maximo: [2, 20], se: [2, 2], se_vazio: [2, 2], dias_entre: [2, 2], converter: [1, 1],
 });
 
 const ehObjeto = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -46,11 +50,12 @@ const CASAS_MAXIMAS = 12;
 /**
  * @typedef {import('./campos.js').Campos} Campos
  * @typedef {{ tipo: string, grandeza: import('./grandezas.js').Grandeza|null }} Analise
- * @typedef {{ campos: Campos, indicadores?: Record<string, { grandeza?: any, tipo?: string }>, limites?: Partial<typeof LIMITES_FORMULA> }} ContextoFormula
+ * @typedef {{ campos: Campos, parametros?: Campos, indicadores?: Record<string, { grandeza?: any, tipo?: string }>, limites?: Partial<typeof LIMITES_FORMULA> }} ContextoFormula
  */
 
-/** Confere uma árvore e devolve tipo, grandeza, dependências e problemas. */
-const analisar = (arvore, { campos, indicadores, limites = {} }, caminhoBase = '') => {
+/** Confere uma árvore e devolve tipo, grandeza, dependências e problemas. @param {any} arvore @param {ContextoFormula} contexto */
+const analisar = (arvore, contexto, caminhoBase = '') => {
+  const { campos, parametros, indicadores, limites = {} } = contexto;
   const lim = { ...LIMITES_FORMULA, ...limites };
   /** @type {import('./erros.js').Problema[]} */
   const erros = [];
@@ -65,8 +70,8 @@ const analisar = (arvore, { campos, indicadores, limites = {} }, caminhoBase = '
     if (nos > lim.nos) return null;
     if (nivel > lim.profundidade) return erro('LIMITE_EXCEDIDO', caminho, `mais de ${lim.profundidade} níveis`);
     if (!ehObjeto(no)) return erro('FORMULA_INVALIDA', caminho, 'parte da fórmula inválida');
-    const especies = ['valor', 'campo', 'indicador', 'hoje', 'op', 'agregar', 'periodo'].filter((k) => Object.hasOwn(no, k) && !(k === 'valor' && Object.hasOwn(no, 'agregar')));
-    if (especies.length !== 1) return erro('FORMULA_INVALIDA', caminho, 'cada parte é uma coisa só: valor, campo, indicador, hoje, op, agregar ou periodo');
+    const especies = ['valor', 'campo', 'parametro', 'indicador', 'hoje', 'op', 'agregar', 'periodo'].filter((k) => Object.hasOwn(no, k) && !(k === 'valor' && Object.hasOwn(no, 'agregar')));
+    if (especies.length !== 1) return erro('FORMULA_INVALIDA', caminho, 'cada parte é uma coisa só: valor, campo, parametro, indicador, hoje, op, agregar ou periodo');
     const so = (...chaves) => {
       const extra = Object.keys(no).find((k) => !chaves.includes(k));
       if (extra) erro('FORMULA_INVALIDA', juntar(caminho, extra), `"${extra}" não é aceito aqui`);
@@ -92,10 +97,10 @@ const analisar = (arvore, { campos, indicadores, limites = {} }, caminhoBase = '
 
     switch (especies[0]) {
       case 'valor':
-        if (!so('valor', 'grandeza')) return null;
+        if (!so('valor', 'grandeza', 'unidade')) return null;
         if (!ehDecimalCanonico(no.valor)) return erro('NUMERO_INVALIDO', juntar(caminho, 'valor'), 'constante deve ser número em texto, com ponto decimal');
         try {
-          return { tipo: 'decimal', grandeza: no.grandeza === undefined ? null : lerGrandeza(no.grandeza) };
+          return { tipo: 'decimal', grandeza: no.grandeza === undefined && no.unidade === undefined ? null : lerGrandeza(no.grandeza, no.unidade) };
         } catch (e) { return erro('GRANDEZA_DESCONHECIDA', juntar(caminho, 'grandeza'), /** @type {Error} */ (e).message); }
       case 'hoje': return so('hoje') && no.hoje === true ? { tipo: 'data', grandeza: {} } : erro('FORMULA_INVALIDA', caminho, 'use { hoje: true }');
       case 'campo': {
@@ -104,6 +109,12 @@ const analisar = (arvore, { campos, indicadores, limites = {} }, caminhoBase = '
         if (!c) return erro('CAMPO_DESCONHECIDO', juntar(caminho, 'campo'), `campo desconhecido: ${no.campo}`);
         if (!escopo.tabela) deps.add(no.campo);
         if (c.tipo === 'tabela') return erro('TIPO_INCOMPATIVEL', caminho, 'uma lista de linhas precisa de uma agregação (soma, contagem…)');
+        return { tipo: c.tipo, grandeza: grandezaDoCampo(c) };
+      }
+      case 'parametro': {
+        if (!so('parametro')) return null;
+        const c = acharCampo(parametros, no.parametro);
+        if (!c || c.tipo === 'tabela') return erro('PARAMETRO_DESCONHECIDO', juntar(caminho, 'parametro'), `parâmetro desconhecido: ${no.parametro}`);
         return { tipo: c.tipo, grandeza: grandezaDoCampo(c) };
       }
       case 'indicador': {
@@ -152,7 +163,7 @@ const analisar = (arvore, { campos, indicadores, limites = {} }, caminhoBase = '
     // Operações.
     const faixa = typeof no.op === 'string' && Object.hasOwn(OPERACOES, no.op) ? OPERACOES[/** @type {keyof typeof OPERACOES} */ (no.op)] : null;
     if (!faixa) return erro('OPERACAO_DESCONHECIDA', juntar(caminho, 'op'), `operação desconhecida: ${no.op}`);
-    if (!so('op', 'args', ...(no.op === 'arredondar' ? ['casas'] : []), ...(no.op === 'se' ? ['condicao'] : []))) return null;
+    if (!so('op', 'args', ...(no.op === 'arredondar' ? ['casas'] : []), ...(no.op === 'converter' ? ['para'] : []), ...(no.op === 'se' ? ['condicao'] : []))) return null;
     if (!Array.isArray(no.args) || no.args.length < faixa[0] || no.args.length > faixa[1]) {
       return erro('FORMULA_INVALIDA', juntar(caminho, 'args'), `"${no.op}" leva ${faixa[0] === faixa[1] ? faixa[0] : `de ${faixa[0]} a ${faixa[1]}`} parte(s)`);
     }
@@ -172,6 +183,10 @@ const analisar = (arvore, { campos, indicadores, limites = {} }, caminhoBase = '
     const numericas = partes.every((p) => ehNumerico(p.tipo));
     if (!numericas && !(escolhe && a.tipo === b.tipo)) return erro('TIPO_INCOMPATIVEL', caminho, `"${no.op}" leva números`);
     const tipo = partes.every((p) => p.tipo === a.tipo) && !['dividir', 'percentual', 'variacao_percentual'].includes(no.op) ? a.tipo : 'decimal';
+    if (no.op === 'converter') {
+      const r = converterGrandeza(a.grandeza, no.para);
+      return r ? { tipo: 'decimal', grandeza: r.grandeza } : erro('UNIDADE_INCOMPATIVEL', juntar(caminho, 'para'), `não dá para converter para "${no.para}"`);
+    }
     if (no.op === 'multiplicar') return { tipo, grandeza: partes.map((p) => p.grandeza).reduce((x, y) => combinarGrandezas(x, y, 1)) };
     if (no.op === 'dividir') return { tipo, grandeza: combinarGrandezas(a.grandeza, b.grandeza, -1) };
     const g = iguais();
@@ -200,18 +215,30 @@ class SemValor {
 }
 const AUSENTE = new SemValor('VALOR_AUSENTE');
 const POR_ZERO = new SemValor('DIVISAO_POR_ZERO');
+const UNIDADES = new SemValor('UNIDADES_MISTURADAS');
+const MOEDAS = new SemValor('MOEDAS_MISTURADAS');
+
+/** Campos citados numa conta de linha (sem descer em condição). @param {any} no @param {Set<string>} [achados] */
+const camposCitados = (no, achados = new Set()) => {
+  if (!ehObjeto(no)) return achados;
+  if (typeof no.campo === 'string') achados.add(no.campo);
+  if (Array.isArray(no.args)) no.args.forEach((x) => camposCitados(x, achados));
+  return achados;
+};
+/** Agregações em que a unidade da linha importa. */
+const COM_UNIDADE = new Set(['soma', 'media', 'media_ponderada', 'minimo', 'maximo']);
 
 /**
  * Compila uma fórmula válida: confere uma vez, calcula quantas quiser.
  * @param {any} arvore @param {ContextoFormula} contexto @param {{ hoje?: string, casas?: number|null }} [opcoes]
- * @returns {(valores: Record<string, any>, extra?: { anterior?: Record<string, any>, indicadores?: Record<string, string|null>, indicadoresAnterior?: Record<string, string|null> }) => { ok: true, valor: any, motivo: string|null, avisos: Array<{ codigo: string, tabela: string, quantidade: number }> }}
+ * @returns {(valores: Record<string, any>, extra?: { anterior?: Record<string, any>, parametros?: Record<string, any>, parametrosAnterior?: Record<string, any>, indicadores?: Record<string, string|null>, indicadoresAnterior?: Record<string, string|null> }) => { ok: true, valor: any, motivo: string|null, avisos: Array<{ codigo: string, tabela: string, quantidade: number }>, moeda: string|null }}
  */
 export const compilarFormula = (arvore, contexto, opcoes = {}) => {
   const v = validarFormula(arvore, contexto);
   if (!v.ok) throw new ErroPlataforma(v.erros[0].codigo, v.erros[0].mensagem, v.erros[0].caminho);
   const limiteLinhas = contexto.limites?.linhas ?? LIMITES_FORMULA.linhas;
 
-  /** Cada nó vira uma função `(registro, estado) → valor lido | SemValor`. `estado` = { valores, indicadores, extra, avisos }. */
+  /** Cada nó vira uma função `(registro, estado) → valor lido | SemValor`. `estado` = { valores, parametros, indicadores, extra, avisos, moedas }. */
   const montar = (no, escopo) => {
     /** @param {any} c @param {Campos} campos */
     const condicao = (c, campos) => {
@@ -228,6 +255,8 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
           avaliar: (x, registro) => {
             if (!nos.has(x)) nos.set(x, montar(x, campos));
             const r = nos.get(x)(registro, estadoAtual);
+            // Unidades misturadas não viram "falso" em silêncio: a conta inteira fica sem valor.
+            if (r === UNIDADES || r === MOEDAS) throw r;
             return r instanceof SemValor ? null : r;
           },
         },
@@ -245,7 +274,13 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       const valor = no.valor === undefined ? null : montar(no.valor, campos);
       const peso = no.peso === undefined ? null : montar(no.peso, campos);
       const tipo = no.valor === undefined ? 'booleano' : analisar(no.valor, { ...contexto, campos }).analise?.tipo ?? 'decimal';
+      // Quem mede a linha em unidade própria (`unidade_de`): só se soma o que está na mesma.
+      const medidos = COM_UNIDADE.has(no.agregar)
+        ? [...camposCitados(no.valor), ...camposCitados(no.peso)].filter((id) => campos[id]?.unidade_de)
+          .map((id) => ({ unidade: /** @type {string} */ (campos[id].unidade_de), dinheiro: Boolean(grandezaDoCampo(campos[id])?.dinheiro), vistas: new Set() }))
+        : [];
       return (_registro, estado) => {
+        for (const m of medidos) m.vistas.clear();
         const linhas = lerDe(estado.valores, no.tabela);
         if (linhas === null || linhas === undefined) return AUSENTE;
         if (!Array.isArray(linhas)) throw new ErroPlataforma('VALOR_INVALIDO', `"${no.tabela}" deve ser uma lista de linhas`);
@@ -254,8 +289,13 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
         const semVazio = (x) => (x instanceof SemValor ? null : x);
         for (const linha of linhas) {
           if (onde && !onde(linha, estado)) continue;
-          ac.juntar(valor ? semVazio(valor(linha, estado)) : true, peso ? semVazio(peso(linha, estado)) : undefined);
+          const v1 = valor ? semVazio(valor(linha, estado)) : true;
+          ac.juntar(v1, peso ? semVazio(peso(linha, estado)) : undefined);
+          // Zero não tem unidade: saldo zerado em litro não atrapalha a soma em quilo.
+          if (medidos.length && v1 !== null && !(typeof v1 === 'object' && ehZero(v1))) for (const m of medidos) (m.dinheiro ? estado.moedas : m.vistas).add(lerDe(linha, m.unidade) ?? '');
         }
+        if (estado.moedas.size > 1) return MOEDAS;
+        if (medidos.some((m) => m.vistas.size > 1)) return UNIDADES;
         const r = ac.resultado();
         if (r.vazios && no.agregar !== 'contagem' && no.agregar !== 'contagem_distinta') estado.avisos.push({ codigo: 'VALORES_VAZIOS_IGNORADOS', tabela: no.tabela, quantidade: r.vazios });
         return r.valor === null ? (r.motivo === 'DIVISAO_POR_ZERO' ? POR_ZERO : AUSENTE) : r.valor;
@@ -271,6 +311,10 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       const { tipo } = escopo[no.campo];
       return (registro) => lerValor(tipo, lerDe(registro, no.campo)) ?? AUSENTE;
     }
+    if (Object.hasOwn(no, 'parametro')) {
+      const { tipo } = /** @type {Campos} */ (contexto.parametros)[no.parametro];
+      return (_r, estado) => lerValor(tipo, lerDe(estado.parametros, no.parametro)) ?? AUSENTE;
+    }
     if (Object.hasOwn(no, 'indicador')) {
       return (_r, estado) => {
         const x = lerDe(estado.indicadores, no.indicador);
@@ -282,7 +326,7 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       return (_r, estado) => {
         const { anterior, indicadoresAnterior } = estado.extra;
         if (!anterior && !indicadoresAnterior) return AUSENTE;
-        return de(anterior ?? {}, { ...estado, valores: anterior ?? {}, indicadores: indicadoresAnterior ?? {} });
+        return de(anterior ?? {}, { ...estado, valores: anterior ?? {}, parametros: estado.extra.parametrosAnterior ?? {}, indicadores: indicadoresAnterior ?? {} });
       };
     }
     if (no.op === 'se') {
@@ -291,7 +335,8 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       return (r, estado) => (c(r, estado) ? entao(r, estado) : senao(r, estado));
     }
     const args = no.args.map((x) => montar(x, escopo));
-    if (no.op === 'se_vazio') return (r, estado) => { const a = args[0](r, estado); return a instanceof SemValor ? args[1](r, estado) : a; };
+    const fator = no.op === 'converter' ? converterGrandeza(analisar(no.args[0], { ...contexto, campos: escopo }).analise?.grandeza ?? null, no.para)?.fator : null;
+    if (no.op === 'se_vazio') return (r, estado) => { const a = args[0](r, estado); return a === AUSENTE || a === POR_ZERO ? args[1](r, estado) : a; };
     /** @type {(x: any[]) => any} */
     const conta = {
       somar: (x) => x.reduce(somar),
@@ -301,6 +346,7 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       percentual: ([a, b]) => (ehZero(b) ? POR_ZERO : dividir(multiplicar(a, CEM), b)),
       // Quanto `a` (agora) mudou em relação a `b` (antes), sobre o módulo de `b`: de −10 para −5 é +50%.
       variacao_percentual: ([a, b]) => (ehZero(b) ? POR_ZERO : dividir(multiplicar(subtrair(a, b), CEM), absoluto(b))),
+      converter: ([a]) => multiplicar(a, /** @type {import('./decimal.js').Fracao} */ (fator)),
       negativo: ([a]) => negar(a),
       absoluto: ([a]) => absoluto(a),
       arredondar: ([a]) => arredondar(a, no.casas),
@@ -324,21 +370,32 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
   return (valores, extra = {}) => {
     /** @type {Array<{ codigo: string, tabela: string, quantidade: number }>} */
     const avisos = [];
-    const r = f(valores, { valores, indicadores: extra.indicadores ?? {}, extra, avisos });
-    if (r instanceof SemValor) return { ok: true, valor: null, motivo: r.motivo, avisos };
+    /** @type {Set<string>} */
+    const moedas = new Set();
+    let r;
+    try {
+      r = f(valores, { valores, parametros: extra.parametros ?? {}, indicadores: extra.indicadores ?? {}, extra, avisos, moedas });
+    } catch (e) {
+      if (!(e instanceof SemValor)) throw e;
+      r = e;
+    }
+    const moeda = moedas.size === 1 ? [...moedas][0] || null : null;
+    if (r instanceof SemValor) return { ok: true, valor: null, motivo: r.motivo, avisos, moeda };
     const valor = numerico ? escreverDecimal(r, opcoes.casas ?? null) : v.tipo === 'instante' ? new Date(r).toISOString() : r;
-    return { ok: true, valor, motivo: null, avisos };
+    return { ok: true, valor, motivo: null, avisos, moeda };
   };
 };
 
 /**
  * Calcula uma fórmula para um registro. Fórmula ou valor inválido volta `{ ok: false, erro }`, sem lançar.
  * @param {any} arvore @param {Record<string, any>} valores
- * @param {ContextoFormula & { hoje?: string, casas?: number|null, anterior?: Record<string, any>, indicadoresValores?: Record<string, string|null> }} opcoes
+ * @param {ContextoFormula & { hoje?: string, casas?: number|null, anterior?: Record<string, any>, parametrosValores?: Record<string, any>, parametrosAnterior?: Record<string, any>, indicadoresValores?: Record<string, string|null> }} opcoes
  */
 export const avaliarFormula = (arvore, valores, opcoes) => {
   try {
-    return compilarFormula(arvore, opcoes, opcoes)(valores, { anterior: opcoes.anterior, indicadores: opcoes.indicadoresValores });
+    return compilarFormula(arvore, opcoes, opcoes)(valores, {
+      anterior: opcoes.anterior, parametros: opcoes.parametrosValores, parametrosAnterior: opcoes.parametrosAnterior, indicadores: opcoes.indicadoresValores,
+    });
   } catch (e) {
     if (!(e instanceof ErroPlataforma)) throw e;
     return { ok: false, valor: null, motivo: null, erro: { codigo: e.codigo, caminho: e.caminho, mensagem: e.message } };

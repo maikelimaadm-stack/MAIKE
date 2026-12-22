@@ -5,7 +5,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  avaliarCondicao, avaliarFormula, compilarFormula, decimal, diasEntre, ErroPlataforma, lerValor, operadoresDoTipo, ordenarDependencias,
+  avaliarCondicao, avaliarFormula, compilarFormula, decimal, diasEntre, ErroPlataforma, lerGrandeza, lerValor, operadoresDoTipo, ordenarDependencias,
   periodoDeComparacao, resolverPeriodo, unidadeCanonica, validarCondicao, validarFormula,
 } from '../../compartilhado/plataforma/index.js';
 import { Dec } from '../src/modules/financeiro/decimalFinanceiro.js';
@@ -127,6 +127,47 @@ describe('fórmulas', () => {
     assert.equal(compilarFormula(f, { campos: {}, indicadores })({}, { indicadores: { 'custo.total': '900', 'rebanho.cabecas': '30' } }).valor, '30');
     assert.deepEqual(codigos({ indicador: 'constructor' }, { indicadores }), ['INDICADOR_DESCONHECIDO']);
   });
+  test('unidades: hora com minuto e metro cúbico com barril só se juntam depois de converter', () => {
+    const campos = {
+      h: { tipo: 'decimal', grandeza: 'tempo' }, min: { tipo: 'inteiro', grandeza: 'tempo', unidade: 'min' },
+      m3: { tipo: 'decimal', grandeza: 'volume', unidade: 'm³' }, barril: { tipo: 'decimal', grandeza: 'volume', unidade: 'barril' }, sacas: { tipo: 'decimal', grandeza: 'massa', unidade: 'saca' },
+    };
+    const v = { h: '1.5', min: '40', m3: '2', barril: '3', sacas: '4' };
+    const soma = (a, b) => ({ op: 'somar', args: [a, b] });
+    for (const [a, b] of [['h', 'min'], ['m3', 'barril']]) {
+      assert.equal(validarFormula(soma({ campo: a }, { campo: b }), { campos }).erros[0]?.codigo, 'UNIDADE_INCOMPATIVEL');
+      assert.equal(validarCondicao({ campo: a, op: 'maior', valor: { campo: b } }, { campos }).ok, false);
+    }
+    const emHoras = soma({ campo: 'h' }, { op: 'converter', args: [{ campo: 'min' }], para: 'h' });
+    assert.equal(avaliarFormula(emHoras, v, { campos, casas: 4 }).valor, '2.1667');
+    assert.deepEqual(validarFormula(emHoras, { campos }).grandeza, { tempo: 1 });
+    assert.equal(avaliarFormula({ op: 'converter', args: [{ campo: 'm3' }], para: 'L' }, v, { campos }).valor, '2000');
+    assert.equal(avaliarFormula(soma({ campo: 'sacas' }, { campo: 'sacas' }), v, { campos }).valor, '8');
+    for (const para of ['L', 'm3']) assert.equal(validarFormula({ op: 'converter', args: [{ campo: 'barril' }], para }, { campos }).ok, false, 'barril não tem conversão');
+    assert.equal(validarFormula({ op: 'converter', args: [{ campo: 'h' }], para: 'km' }, { campos }).ok, false);
+    assert.throws(() => lerGrandeza('volume', 'a:b'), /unidade/);
+  });
+
+  test('linhas de unidades ou moedas diferentes não dão total; as zeradas não atrapalham', () => {
+    const campos = { itens: { tipo: 'tabela', campos: { q: { tipo: 'decimal', unidade_de: 'u' }, u: { tipo: 'texto' }, v: { tipo: 'decimal', grandeza: 'dinheiro', unidade_de: 'm' }, m: { tipo: 'texto' } } } };
+    const total = (campo) => ({ agregar: 'soma', tabela: 'itens', valor: { campo } });
+    const conta = (campo, itens) => avaliarFormula(total(campo), { itens }, { campos });
+    assert.equal(conta('q', [{ q: '1', u: 'KG' }, { q: '2', u: 'KG' }, { q: '0', u: 'L' }]).valor, '3');
+    assert.deepEqual([conta('q', [{ q: '1', u: 'KG' }, { q: '2', u: 'L' }])].map((x) => [x.valor, x.motivo]), [[null, 'UNIDADES_MISTURADAS']]);
+    const reais = conta('v', [{ v: '1', m: 'BRL' }, { v: '2.5', m: 'BRL' }]);
+    assert.deepEqual([reais.valor, reais.moeda], ['3.5', 'BRL']);
+    assert.equal(conta('v', [{ v: '1', m: 'BRL' }, { v: '2', m: 'USD' }]).motivo, 'MOEDAS_MISTURADAS');
+    assert.equal(avaliarFormula({ op: 'se_vazio', args: [total('q'), { valor: '0' }] }, { itens: [{ q: '1', u: 'KG' }, { q: '2', u: 'L' }] }, { campos }).motivo, 'UNIDADES_MISTURADAS', 'trocar por zero esconderia o erro');
+  });
+
+  test('parâmetro que a pessoa ajusta', () => {
+    const contexto = { campos: { dias: { tipo: 'inteiro', grandeza: 'dias' } }, parametros: { horas: { tipo: 'decimal', grandeza: { tempo: 1, dias: -1 } } } };
+    const conta = { op: 'multiplicar', args: [{ campo: 'dias' }, { parametro: 'horas' }] };
+    assert.equal(avaliarFormula(conta, { dias: '30' }, { ...contexto, parametrosValores: { horas: '8' } }).valor, '240');
+    assert.deepEqual(validarFormula(conta, contexto).grandeza, { tempo: 1 });
+    assert.equal(validarFormula({ parametro: 'outro' }, contexto).ok, false);
+  });
+
   test('fórmulas inválidas são recusadas com o caminho do problema', () => {
     const casos = [
       [null, 'FORMULA_INVALIDA'], [[], 'FORMULA_INVALIDA'], ['peso * 2', 'FORMULA_INVALIDA'], [{}, 'FORMULA_INVALIDA'],
