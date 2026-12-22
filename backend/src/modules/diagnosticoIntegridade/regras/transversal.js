@@ -55,7 +55,6 @@ export const LIGACOES_SO_PELO_CLIENTE = Object.freeze([
   ['ApontamentoAtividade', 'operador_id', 'Fornecedor', 'excluido_em'],
   ['AreaPastagem', 'setor_id', 'Setor'],
   ['AutomacaoExecucao', 'automacao_id', 'Automacao'],
-  ['AvisoDaPessoa', 'aviso_id', 'AvisoInterno'],
   ['AvisoInterno', 'automacao_id', 'Automacao'],
   ['BemPatrimonial', 'area_id', 'AreaPastagem'],
   ['BemPatrimonial', 'fornecedor_parceiro_id', 'Fornecedor'],

@@ -4,13 +4,10 @@ import { Prisma } from '@prisma/client';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
-import { camposPermitidos } from '../catalogoDados/catalogoDados.js';
-import { indicadorPermitido } from '../indicadores/calcularIndicadores.js';
+import { lista, oQueVe, origemVisivel } from './visibilidade.js';
 
-/** @typedef {{ modulos: string[], fontes: Array<{ id: string, campos: string[] }>, indicadores: string[] }} OQueVe */
+/** @typedef {import('./visibilidade.js').OQueVe} OQueVe */
 /** @typedef {{ pessoa: any, empresaId: string, visivel: OQueVe, desligadas?: string[] }} Pedido */
-
-const lista = (/** @type {string[]} */ v) => Prisma.sql`${v}::text[]`;
 
 /** Avisos da fazenda que são para a pessoa e que ela pode ver. @param {Pedido} p */
 const alcance = ({ pessoa, empresaId, visivel }) => Prisma.sql`
@@ -18,8 +15,7 @@ const alcance = ({ pessoa, empresaId, visivel }) => Prisma.sql`
   AND (cardinality(a.destinatarios) = 0 OR ${pessoa.usuarioId} = ANY(a.destinatarios))
   AND (
     (a.fonte IS NULL AND (a.modulo = ANY(${lista(visivel.modulos)}) OR (a.modulo = 'automacoes' AND ${pessoa.usuarioId} = ANY(a.destinatarios))))
-    OR a.fonte = ANY(${lista(visivel.indicadores)})
-    ${visivel.fontes.length ? Prisma.sql`OR ${Prisma.join(visivel.fontes.map((f) => Prisma.sql`(a.fonte = ${f.id} AND a.campos <@ ${lista(f.campos)})`), ' OR ')}` : Prisma.empty}
+    OR ${origemVisivel(visivel)}
   )`;
 const DA_PESSOA = (/** @type {any} */ pessoa) => Prisma.sql`LEFT JOIN "AvisoDaPessoa" m ON m.cliente_id = a.cliente_id AND m.aviso_id = a.id AND m.usuario_id = ${pessoa.usuarioId}`;
 /** Fora da lista normal: arquivado, ou adiado para depois de agora. */
@@ -42,14 +38,7 @@ const iso = (/** @type {Date|null} */ d) => d?.toISOString() ?? null;
 /** @param {{ oQueExiste: () => any }} o */
 export const criarAvisosNoBanco = ({ oQueExiste }) => Object.freeze({
   /** @param {any} pessoa @returns {OQueVe} */
-  oQueVe: (pessoa) => {
-    const { catalogo, indicadores } = oQueExiste();
-    return {
-      modulos: pessoa.modulos(),
-      fontes: [...catalogo.values()].flatMap((f) => { const c = camposPermitidos(f, pessoa.permite); return c ? [{ id: f.id, campos: c.map((x) => x.id) }] : []; }),
-      indicadores: [...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite: pessoa.permite })).map((i) => `indicador:${i.id}`),
-    };
-  },
+  oQueVe: (pessoa) => oQueVe(oQueExiste(), pessoa),
   cursorDe: (/** @type {any} */ item) => Buffer.from(JSON.stringify([item.criado_em, item.id]), 'utf8').toString('base64url'),
 
   /** @param {Pedido & { mostrar: string, categoria: string|null, prioridade: string|null, limite: number, depois: string|null }} p */

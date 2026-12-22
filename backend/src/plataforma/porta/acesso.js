@@ -5,7 +5,7 @@
  * (`studio:<id>`), avaliada pela MESMA regra das outras telas. Sem linha, sem acesso; administrador pode tudo.
  */
 import { AppError } from '../../shared/errors/AppError.js';
-import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { construirAuthContext, exigirAuthContext } from '../../shared/auth/authContext.js';
 import { TELAS, acaoNaoPermitida, acessoTotal, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
@@ -24,6 +24,27 @@ export const diaDaEmpresa = (empresa, instante = agoraDoServidor()) => {
   const fuso = normalizarFusoIana(empresa.fuso_horario);
   if (!fuso) throw semFuso(empresa.id);
   return diaNoFuso(new Date(instante), fuso);
+};
+
+/** A hora da fazenda agora, de 0 a 23. @param {{ id: string, fuso_horario: string|null }} empresa */
+export const horaDaEmpresa = (empresa) => {
+  const fuso = normalizarFusoIana(empresa.fuso_horario);
+  if (!fuso) throw semFuso(empresa.id);
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: fuso, hour: '2-digit', hourCycle: 'h23' }).format(agoraDoServidor()));
+};
+
+/** Os ids de quem ainda usa a conta. @param {string} clienteId */
+export const pessoasAtivas = async (clienteId) => (await getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { id: true } })).map((u) => u.id);
+
+/** @param {string} clienteId @param {string[]} ids @param {(pessoa: any) => boolean} ve @returns {Promise<string[]>} */
+export const nomesDosQueNaoVeem = async (clienteId, ids, ve) => {
+  const usuarios = await getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, nome: true, login: true }, orderBy: { nome: 'asc' } });
+  const nomes = [];
+  for (const u of usuarios) {
+    const pessoa = await lerPessoa({ auth: construirAuthContext({ cliente_id: clienteId, usuario_id: u.id, login: u.login }) });
+    if (!pessoa.ativo || !ve(pessoa)) nomes.push(u.nome);
+  }
+  return nomes;
 };
 
 /** Só o que uma leitura precisa: o cliente, a pessoa e `permite([tela, ação])`. @param {any} contexto @param {any} [tx] */

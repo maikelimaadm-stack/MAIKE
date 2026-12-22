@@ -6,18 +6,20 @@ import { createHash } from 'node:crypto';
 
 import { Prisma } from '@prisma/client';
 
-import { ATRASO_PADRAO_SEGUNDOS, LIMITE_MAXIMO, codificarCursor, lerEventos } from '../../centralEventos/centralEventos.js';
+import { ATRASO_PADRAO_SEGUNDOS, LIMITE_MAXIMO, codificarCursor, decodificarCursor, lerEventos } from '../../centralEventos/centralEventos.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { FUSO_RESERVA, proximaHora } from '../../modules/automacoes/automacaoService.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { construirAuthContext } from '../../shared/auth/authContext.js';
+import { PAPEL_ADMIN_TENANT } from '../../shared/auth/exigirAdminTenant.js';
 import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { ErroPlataforma, ehDia } from '../../../../compartilhado/plataforma/index.js';
 import { REGRAS } from './regrasPublicadas.js';
-import { montarProposta, vencerPropostas } from './propostas.js';
+import { encerrarPropostas, montarProposta, vencerPropostas } from './propostas.js';
 
 const PAGINAS = 5;
-const TRAVADA = Object.freeze({ maxWait: 5000, timeout: 30_000 });
+/** A regra que ficou parada (com erro, ou esperando a correção) retoma os fatos do ponto em que estava, até este tanto. */
+const DIAS_PARA_RETOMAR = 7;
 /** Resumo curto de uma chave: não passa da coluna e não guarda valor de ninguém. @param {string} texto */
 export const resumoDaChave = (texto) => createHash('sha256').update(texto, 'utf8').digest('hex').slice(0, 32);
 const cortar = (/** @type {any} */ v, /** @type {number} */ n) => String(v ?? '').slice(0, n);
@@ -40,8 +42,21 @@ const fusoDe = async (/** @type {any} */ db, /** @type {string} */ clienteId, /*
 
 /** Fato antigo não dispara regra nova: ela começa a ler do agora, menos o atraso de segurança. @param {Date} agora */
 const cursorDeAgora = (agora) => codificarCursor({ t: new Date(agora.getTime() - ATRASO_PADRAO_SEGUNDOS * 1000).toISOString(), i: '~' });
-/** Nada do passado: por onde uma regra (nova, trocada ou religada) começa. @param {any} db @param {{ cliente_id: string, empresa_id: string }} l @param {any} quando @param {Date} agora */
-export const recomeco = async (db, l, quando, agora) => ({ situacoes: [], falhas: 0, ultimo_erro: null, cursor_eventos: cursorDeAgora(agora), proxima_em: proximaVez(quando, agora, await fusoDe(db, l.cliente_id, l.empresa_id)) });
+/** O cursor guardado, se não for velho demais. @param {string|null|undefined} cursor @param {Date} agora */
+const cursorGuardado = (cursor, agora) => {
+  const c = decodificarCursor(cursor ?? null);
+  if (!c) return cursorDeAgora(agora);
+  const limite = new Date(agora.getTime() - DIAS_PARA_RETOMAR * 86_400_000);
+  return c.t < limite ? codificarCursor({ t: limite.toISOString(), i: '~' }) : /** @type {string} */ (cursor);
+};
+/**
+ * Por onde uma regra nova, trocada ou religada começa: sem situações e do agora. A que estava rodando, ou parou por erro,
+ * retoma os fatos de onde estava: o que aconteceu enquanto ela falhava não se perde.
+ * @param {any} db @param {{ cliente_id: string, empresa_id: string, ativo?: boolean, falhas?: number, cursor_eventos?: string|null }} l @param {any} quando @param {Date} agora
+ */
+export const recomeco = async (db, l, quando, agora) => ({
+  situacoes: {}, falhas: 0, ultimo_erro: null, cursor_eventos: l.ativo || l.falhas ? cursorGuardado(l.cursor_eventos, agora) : cursorDeAgora(agora), proxima_em: proximaVez(quando, agora, await fusoDe(db, l.cliente_id, l.empresa_id)),
+});
 const agoraDoBanco = async (/** @type {any} */ db) => /** @type {any[]} */ (await db.$queryRaw`SELECT now() AS agora`)[0].agora;
 
 /** @param {any} contexto @param {{ empresaId: string, tipos: string[], depois: string|null }} p */
@@ -65,14 +80,14 @@ export const agendador = Object.freeze({
 
   /**
    * Põe as linhas de andamento de acordo com as definições publicadas: regra nova nasce DESLIGADA em cada fazenda; versão
-   * nova recomeça do agora, com a permissão de quem publicou; regra tirada do ar (ou de uma fazenda) para.
+   * nova esquece as situações e roda com a permissão de quem publicou; regra tirada do ar (ou de uma fazenda) para.
    */
   sincronizar: async () => {
     const prisma = getPrismaClient();
     await vencerPropostas();
     const publicadas = await REGRAS.publicadas(prisma);
     const agora = await agoraDoBanco(prisma);
-    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra' }, select: { ...LINHA, ativo: true } });
+    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra' }, select: { ...LINHA, ativo: true, cursor_eventos: true } });
     const porChave = new Map(linhas.map((l) => [`${l.cliente_id}|${l.definicao_id}|${l.empresa_id}`, l]));
     const vivas = new Set();
     for (const r of publicadas) {
@@ -88,7 +103,9 @@ export const agendador = Object.freeze({
         if (!doc?.quando) continue;
         const dados = {
           nome: cortar(doc.nome, 120), definicao_versao: r.versao, criado_por: r.autor_id, gatilho: doc.quando.tipo === 'fato' ? 'evento' : 'agenda', agenda_hora: doc.quando.tipo === 'fato' ? null : doc.quando.hora,
-          eventos: doc.quando.fatos ?? [], ...(await recomeco(prisma, { cliente_id: r.cliente_id, empresa_id: empresaId }, doc.quando, agora)),
+          eventos: doc.quando.fatos ?? [], ...(await recomeco(prisma, { ...atual, cliente_id: r.cliente_id, empresa_id: empresaId }, doc.quando, agora)),
+          // Parada por erro: continua marcada até alguém religar, que é quando ela retoma os fatos de onde parou.
+          ...(atual && !atual.ativo && atual.falhas ? { falhas: atual.falhas } : {}),
         };
         await prisma.automacao.upsert({
           where: { cliente_id_definicao_id_empresa_id: { cliente_id: r.cliente_id, definicao_id: r.id, empresa_id: empresaId } },
@@ -105,6 +122,8 @@ export const agendador = Object.freeze({
     where: { acao: 'regra', ativo: true, proxima_em: { lte: agora } }, orderBy: [{ ultima_em: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }], take: limite, select: LINHA,
   }),
 
+  /** O cursor logo depois de um fato. @param {{ id: string, ocorrido_em: string }} fato */
+  cursorDoFato: (fato) => codificarCursor({ t: fato.ocorrido_em, i: fato.id }),
   /** @param {any} contexto @param {{ empresaId: string, tipos: string[], depois: string|null }} p */
   fatosNovos: (contexto, p) => lerPaginas(contexto, p),
   /** @param {any} contexto @param {{ empresaId: string, tipos: string[], dias: number }} p */
@@ -113,9 +132,9 @@ export const agendador = Object.freeze({
   /**
    * Uma regra, travada, numa transação: aviso, proposta, histórico e andamento entram juntos ou não entram.
    * Outra passada já está com ela, ou deixou de estar devida: devolve `null`.
-   * @param {any} regra @param {Date} agora @param {(g: any) => Promise<any>} fn
+   * @param {any} regra @param {Date} agora @param {number} tempo_ms @param {(g: any) => Promise<any>} fn
    */
-  comTrava: (regra, agora, fn) => getPrismaClient().$transaction(async (tx) => {
+  comTrava: (regra, agora, tempo_ms, fn) => getPrismaClient().$transaction(async (tx) => {
     const travada = /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`SELECT id FROM "Automacao" WHERE cliente_id = ${regra.cliente_id} AND id = ${regra.id} AND ativo AND proxima_em <= ${agora} FOR UPDATE SKIP LOCKED`));
     if (!travada.length) return null;
     const onde = { cliente_id_id: { cliente_id: regra.cliente_id, id: regra.id } };
@@ -137,7 +156,7 @@ export const agendador = Object.freeze({
         }],
       })).count,
       propor: async (/** @type {any} */ p) => (await tx.propostaAutomacao.createMany({
-        skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, titulo: cortar(p.titulo, 160), vence_em: p.vence_em, chave: chaveDe(p.chave), ...montarProposta(p.operacao, p.corpo, linha.empresa_id, p.pessoa) }],
+        skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, titulo: cortar(p.titulo, 160), vence_em: p.vence_em, chave: chaveDe(p.chave), origem: p.origem, fonte: p.fonte, campos: p.campos, ...montarProposta(p.operacao, p.corpo, linha.empresa_id, p.pessoa) }],
       })).count,
       avisosDesde: (/** @type {Date} */ desde) => tx.avisoInterno.count({ where: { ...base, createdAt: { gte: desde } } }),
       /** Aviso em aberto cujas situações acabaram todas: resolvido. @param {string[]} valendo */
@@ -146,12 +165,14 @@ export const agendador = Object.freeze({
           UPDATE "AvisoInterno" SET resolvido_em = ${agora}, "updatedAt" = ${agora}
            WHERE cliente_id = ${linha.cliente_id} AND automacao_id = ${linha.id} AND resolvido_em IS NULL AND cardinality(situacoes) > 0 AND NOT (situacoes && ${valendo}::text[])`);
       },
+      /** Proposta que ninguém decidiu e cuja situação acabou: encerrada. @param {string[]} valendo */
+      encerrar: (valendo) => encerrarPropostas(tx, linha, valendo),
       anotar: async (/** @type {any} */ e) => { await tx.automacaoExecucao.create({ data: { ...base, versao: linha.definicao_versao, ...e } }); },
       andar: async (/** @type {any} */ dados) => {
         await tx.automacao.update({ where: onde, data: { ...dados, ultima_em: agora, falhas: 0, ultimo_erro: null, proxima_em: proximaVez(doc.quando, agora, await fusoDe(tx, linha.cliente_id, linha.empresa_id)) } });
       },
     }));
-  }, TRAVADA),
+  }, { maxWait: 2000, timeout: tempo_ms + 2000 }),
 
   /** @param {any} regra @param {{ mensagem: string, falhas: number, parar: boolean, proxima: Date }} f */
   anotarFalha: (regra, { mensagem, falhas, parar, proxima }) => getPrismaClient().$transaction(async (tx) => {
@@ -160,9 +181,11 @@ export const agendador = Object.freeze({
     if (!count) return;
     await tx.automacaoExecucao.create({ data: { ...base, versao: regra.definicao_versao, resultado: parar ? 'PAROU' : 'FALHOU', erro: cortar(mensagem, 500) } });
     if (parar) {
+      // Quem publicou pode ter saído: os administradores também precisam saber que ela parou.
+      const admins = await tx.usuario.findMany({ where: { cliente_id: regra.cliente_id, ativo: true, papel_tenant: PAPEL_ADMIN_TENANT }, select: { id: true }, orderBy: { id: 'asc' } });
       await tx.avisoInterno.create({ data: {
         ...base, modulo: 'automacoes', titulo: cortar(`A automação "${regra.nome}" parou`, 160), texto: cortar(`Ela falhou ${falhas} vezes seguidas e foi desligada. Motivo: ${mensagem}`, 2000),
-        chave: `regra:${resumoDaChave(`${regra.id}|parou|${proxima.toISOString()}`)}`, categoria: 'sistema', prioridade: 'alta', destinatarios: [regra.criado_por],
+        chave: `regra:${resumoDaChave(`${regra.id}|parou|${proxima.toISOString()}`)}`, categoria: 'sistema', prioridade: 'alta', destinatarios: [...new Set([regra.criado_por, ...admins.map((a) => a.id)])],
       } });
     }
   }),

@@ -95,7 +95,7 @@ export const registrarAutomacaoRoutes = async (app) => {
     let regras = null;
     try {
       const sobra = 45_000 - (Date.now() - inicio);
-      if (sobra > 0) regras = await rodarRegrasDaPlataforma({ tempo_ms: Math.min(sobra, 20_000) });
+      if (sobra > 0) regras = await rodarRegrasDaPlataforma({ tempo_ms: Math.min(sobra, 20_000), registrar: (err, regra) => request.log.warn({ err, automacao_id: regra.id }, 'uma automação por regra falhou') });
     } catch (erro) {
       request.log.warn({ err: erro }, 'automações por regra não rodaram');
     }

@@ -89,7 +89,7 @@ export const registrarRotasDaCentral = async (app, porta) => {
   app.post('/plataforma/automacoes/simular', { ...comSessao, bodyLimit: CORPO_DA_REGRA, schema: { body: objeto({ empresa_id: ID, documento: { type: 'object' } }) } }, async (request) => {
     const { empresa_id: empresa, documento: doc } = /** @type {any} */ (request.body);
     const { pessoa, empresaId } = await entrarComoMontador(request, empresa);
-    const { ok, problemas } = conferirAutomacao(doc, { existe: porta.existePara(pessoa) });
+    const { ok, problemas } = conferirAutomacao(doc, { existe: await porta.existeParaPublicar(pessoa) });
     if (!ok) return { ok: false, problemas, simulacao: null };
     try {
       return { ok: true, problemas: [], simulacao: await simularAutomacao({ doc, porta, pessoa, contexto: request.contexto, empresaId }) };

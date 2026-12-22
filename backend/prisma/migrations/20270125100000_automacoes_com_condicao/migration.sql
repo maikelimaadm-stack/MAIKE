@@ -11,7 +11,7 @@
 ALTER TABLE "Automacao" ADD COLUMN     "definicao_id" VARCHAR(64),
 ADD COLUMN     "definicao_versao" INTEGER,
 ADD COLUMN     "falhas" INTEGER NOT NULL DEFAULT 0,
-ADD COLUMN     "situacoes" JSONB NOT NULL DEFAULT '[]';
+ADD COLUMN     "situacoes" JSONB NOT NULL DEFAULT '{}';
 
 -- AlterTable
 ALTER TABLE "AvisoInterno" ADD COLUMN     "campos" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -55,8 +55,11 @@ CREATE TABLE "PropostaAutomacao" (
     "titulo" VARCHAR(160) NOT NULL,
     "url" VARCHAR(255) NOT NULL,
     "corpo" JSONB NOT NULL,
+    "fonte" VARCHAR(80) NOT NULL,
+    "campos" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "situacao" VARCHAR(16) NOT NULL DEFAULT 'PENDENTE',
     "chave" VARCHAR(200) NOT NULL,
+    "origem" VARCHAR(64) NOT NULL,
     "vence_em" TIMESTAMP(3) NOT NULL,
     "decidida_por" VARCHAR(64),
     "decidida_em" TIMESTAMP(3),
@@ -106,6 +109,9 @@ CREATE UNIQUE INDEX "AutomacaoExecucao_cliente_id_id_key" ON "AutomacaoExecucao"
 CREATE INDEX "PropostaAutomacao_cliente_id_empresa_id_situacao_createdAt_idx" ON "PropostaAutomacao"("cliente_id", "empresa_id", "situacao", "createdAt");
 
 -- CreateIndex
+CREATE INDEX "PropostaAutomacao_cliente_id_automacao_id_idx" ON "PropostaAutomacao"("cliente_id", "automacao_id");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "PropostaAutomacao_cliente_id_id_key" ON "PropostaAutomacao"("cliente_id", "id");
 
 -- CreateIndex
@@ -150,12 +156,17 @@ ALTER TABLE "AvisoDaPessoa" ADD CONSTRAINT "AvisoDaPessoa_aviso_fkey" FOREIGN KE
 -- AddForeignKey
 ALTER TABLE "PreferenciaDeAviso" ADD CONSTRAINT "PreferenciaDeAviso_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- Índices parciais: uma proposta em aberto por situação; o que o agendador procura a cada passada.
+CREATE UNIQUE INDEX "PropostaAutomacao_em_aberto_key" ON "PropostaAutomacao"("cliente_id", "automacao_id", "origem") WHERE "situacao" IN ('PENDENTE', 'CONFIRMANDO');
+CREATE INDEX "PropostaAutomacao_a_vencer_idx" ON "PropostaAutomacao"("vence_em") WHERE "situacao" = 'PENDENTE';
+CREATE INDEX "AvisoInterno_em_aberto_idx" ON "AvisoInterno"("cliente_id", "automacao_id") WHERE "resolvido_em" IS NULL;
+
 -- Domínio: o serviço valida antes; o banco é a última barreira.
 ALTER TABLE "Automacao" DROP CONSTRAINT "Automacao_acao_check";
 ALTER TABLE "Automacao" ADD CONSTRAINT "Automacao_acao_check" CHECK ("acao" IN ('aviso_eventos', 'aviso_reposicao', 'regra'));
 ALTER TABLE "Automacao" ADD CONSTRAINT "Automacao_regra_check" CHECK (("acao" = 'regra') = ("definicao_id" IS NOT NULL AND "definicao_versao" IS NOT NULL));
 ALTER TABLE "AvisoInterno" ADD CONSTRAINT "AvisoInterno_prioridade_check" CHECK ("prioridade" IN ('normal', 'alta', 'critica'));
-ALTER TABLE "PropostaAutomacao" ADD CONSTRAINT "PropostaAutomacao_situacao_check" CHECK ("situacao" IN ('PENDENTE', 'CONFIRMANDO', 'CONFIRMADA', 'RECUSADA', 'VENCIDA', 'FALHOU'));
+ALTER TABLE "PropostaAutomacao" ADD CONSTRAINT "PropostaAutomacao_situacao_check" CHECK ("situacao" IN ('PENDENTE', 'CONFIRMANDO', 'CONFIRMADA', 'RECUSADA', 'VENCIDA', 'ENCERRADA'));
 ALTER TABLE "PreferenciaDeAviso" ADD CONSTRAINT "PreferenciaDeAviso_silencio_check" CHECK (("silencio_de" IS NULL AND "silencio_ate" IS NULL) OR ("silencio_de" BETWEEN 0 AND 23 AND "silencio_ate" BETWEEN 0 AND 23 AND "silencio_de" <> "silencio_ate"));
 
 -- Supabase Data API: mesmo padrão das migrations anteriores — REVOKE de

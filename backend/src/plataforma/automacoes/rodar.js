@@ -3,25 +3,46 @@
  * relida na hora. Ela só grava avisos e propostas; lançamento nenhum nasce daqui.
  *
  *  - Uma regra roda num lugar só por vez (trava na linha dela) e o andamento é gravado junto com os avisos: ou os dois, ou nenhum.
- *  - Não repete: a situação que já valia na rodada anterior não avisa de novo enquanto durar; quando acaba, o aviso fica
- *    resolvido sozinho. Com `todo_dia`, lembra uma vez por dia.
- *  - Não enche: há teto de avisos por dia e de situações ao mesmo tempo.
- *  - Não insiste: erro espera cada vez mais e, depois do limite, a regra é desligada, com aviso a quem a publicou.
+ *  - Não repete: a situação que uma ação já atendeu não volta enquanto durar; quando acaba, o aviso fica resolvido e a
+ *    proposta que ninguém decidiu é encerrada. Com `todo_dia`, o aviso lembra uma vez por dia; a proposta, não.
+ *  - Não enche: há teto de avisos por dia e de propostas por vez. O que passa do teto não se perde: fica sem marcar (ou com o
+ *    cursor parado, quando a regra é de fato) e sai na próxima. Aviso crítico não tem teto.
+ *  - Não insiste: erro espera cada vez mais e, depois do limite, a regra é desligada, com aviso a quem a publicou e aos
+ *    administradores.
  *  - Não entra em círculo: aviso e proposta não são fatos, e a proposta só vira lançamento com uma pessoa.
  */
-import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
-import { SEPARADOS_POR_RODADA, camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, oQueMudou, preencher } from '../../../../compartilhado/plataforma/automacoes/index.js';
-import { exigirQueValha, lerSituacoes } from './situacoes.js';
+import { ErroPlataforma, somarDias } from '../../../../compartilhado/plataforma/index.js';
+import { SEPARADOS_POR_RODADA, camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, oQueFalta, preencher } from '../../../../compartilhado/plataforma/automacoes/index.js';
+import { LIMITE_DE_SITUACOES, exigirQueValha, lerSituacoes } from './situacoes.js';
 
 export const AVISOS_POR_DIA = 50;
 export const FALHAS_ATE_PARAR = 8;
+/** O tempo de uma regra. Só começa outra se couber inteira no que resta da passada. */
+export const TEMPO_DA_REGRA_MS = 10_000;
 /** Minutos de espera depois da enésima falha seguida: 5, 10, 20… até 6 horas. @param {number} falhas */
 export const esperaDepoisDaFalha = (falhas) => Math.min(5 * 2 ** Math.max(0, falhas - 1), 360);
 const DIAS_DA_PROPOSTA = 7;
 const DIA_MS = 86_400_000;
 
+/** O dia que esta rodada atende: a regra das 23h que falhou e só conseguiu depois da meia-noite ainda é a de ontem. @param {any} quando @param {{ hoje: string, hora: number }} f */
+export const diaDaRodada = (quando, { hoje, hora }) => (quando.tipo === 'horario' && hora < quando.hora ? somarDias(hoje, -1) : hoje);
+
+/**
+ * Regra de fato com situações demais para uma vez: fica só com os primeiros fatos que cabem; os outros são da próxima.
+ * @param {any[]} fatos @param {any} leitura @param {number} limite
+ */
+const queCabem = (fatos, leitura, limite) => {
+  let lote = fatos;
+  let situacoes = leitura.situacoes;
+  while (situacoes.length > limite && lote.length > 1) {
+    lote = lote.slice(0, Math.ceil(lote.length / 2));
+    situacoes = leitura.dosFatos(lote);
+  }
+  return { lote, situacoes };
+};
+
 /** @param {any} porta @param {any} regra @param {Date} agora */
-const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora, async (/** @type {any} */ g) => {
+const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora, TEMPO_DA_REGRA_MS, async (/** @type {any} */ g) => {
   const inicio = Date.now();
   const { linha, doc, contexto } = g;
   const pessoa = await porta.pessoa(contexto);
@@ -36,74 +57,106 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
     ({ fatos, cursor } = await porta.agendador.fatosNovos(contexto, { empresaId: linha.empresa_id, depois: cursor, tipos: doc.quando.fatos }));
     if (!fatos.length) { await g.andar({ cursor_eventos: cursor }); return { nada: true, avisos: 0, propostas: 0 }; }
   }
-  const { situacoes: achadas, dia, formatar } = await porta.emLeitura(pessoa, linha.empresa_id, async (/** @type {any} */ f) => {
-    const r = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos });
-    return { ...r, dia: f.hoje, formatar: await porta.formatador(f, r.moeda) };
-  });
+  const { leitura, dia, formatar } = await porta.emLeitura(pessoa, linha.empresa_id, async (/** @type {any} */ f) => {
+    const hoje = diaDaRodada(doc.quando, f);
+    const r = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos, hoje });
+    return { leitura: r, dia: hoje, formatar: await porta.formatador(f, r.moeda) };
+  }, { tempo_ms: TEMPO_DA_REGRA_MS });
 
-  // O que é novo. Do fato, tudo é novo (o cursor não volta); dos dados, só o que não estava valendo.
+  // Do fato, tudo é novo (o cursor não volta); dos dados, só o que cada ação ainda não atendeu.
   const doFato = !doc.olhar || doc.olhar.so_do_fato === true;
-  const marca = (/** @type {any} */ s) => g.resumo(doc.repetir === 'todo_dia' ? `${dia}|${s.chave}` : s.chave);
-  const mudou = oQueMudou(achadas.map((s) => ({ ...s, chave: marca(s) })), doFato ? [] : linha.situacoes);
-  const novas = achadas.filter((s) => mudou.novas.some((n) => n.chave === marca(s)));
-  if (!doFato) await g.resolver(achadas.map((s) => g.resumo(s.chave)));
+  const propoe = doc.entao.some((/** @type {any} */ a) => a.tipo === 'propor');
+  /** @type {any[]} */
+  let achadas = leitura.situacoes;
+  if (doFato) {
+    const { lote, situacoes } = queCabem(fatos, leitura, propoe ? SEPARADOS_POR_RODADA : LIMITE_DE_SITUACOES);
+    if (lote.length < fatos.length) cursor = porta.agendador.cursorDoFato(lote[lote.length - 1]);
+    fatos = lote;
+    achadas = situacoes;
+  }
+  achadas = achadas.map((s) => ({ ...s, marca: g.resumo(s.chave) }));
+  const origemDe = (/** @type {any} */ acao, /** @type {any} */ s) => g.resumo(`${acao.id}|${s.chave}`);
+  if (!doFato) {
+    await g.resolver(achadas.map((s) => s.marca));
+    if (propoe) await g.encerrar(doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => achadas.map((s) => origemDe(a, s))));
+  }
 
+  // O que cada ação tem a fazer, antes de gravar qualquer coisa: o teto do dia decide o que sai agora.
   const campos = camposDaRegra(doc, existe);
-  const deOnde = {
-    modulo: existe.fontes[doc.olhar?.fonte]?.modulo ?? existe.indicadores[doc.olhar?.indicador]?.modulo ?? existe.fatos[doc.quando.fatos?.[0]]?.modulo,
-    fonte: doc.olhar ? doc.olhar.fonte ?? `indicador:${doc.olhar.indicador}` : null,
-  };
-  let avisos = 0;
-  let propostas = 0;
-  const jaHoje = novas.length ? await g.avisosDesde(new Date(agora.getTime() - DIA_MS)) : 0;
-  const avisar = async (/** @type {any} */ a) => {
-    if (jaHoje + avisos >= AVISOS_POR_DIA) {
-      await g.avisar({ ...deOnde, campos: a.campos, titulo: linha.nome, texto: `Passou de ${AVISOS_POR_DIA} avisos em um dia. Os próximos de hoje não aparecem; aperte a condição ou junte num aviso só.`, categoria: 'sistema', prioridade: 'normal', destinatarios: [linha.criado_por], situacoes: [], dados: null, chave: `limite|${dia}` });
-      return;
-    }
-    avisos += await g.avisar({ ...deOnde, ...a });
-  };
-  for (const acao of novas.length ? doc.entao : []) {
+  const antes = doFato ? {} : linha.situacoes;
+  const modulo = existe.fontes[doc.olhar?.fonte]?.modulo ?? existe.indicadores[doc.olhar?.indicador]?.modulo;
+  const fonte = doc.olhar ? doc.olhar.fonte ?? `indicador:${doc.olhar.indicador}` : null;
+  const plano = doc.entao.flatMap((/** @type {any} */ acao) => {
+    const faltam = oQueFalta(acao, doc.repetir, achadas, antes, dia);
+    if (!faltam.length) return [];
     const usados = camposDaFonteUsados(doc, existe, acao);
     if (acao.tipo === 'avisar') {
       const { quem, pessoas = [] } = acao.para;
-      for (const a of montarAvisos(acao, novas, { campos, formatar })) {
-        await avisar({
-          ...a, situacoes: doFato ? [] : a.situacoes.map(g.resumo), campos: usados, destinatarios: quem === 'eu' ? [linha.criado_por] : quem === 'pessoas' ? pessoas : [],
-          registro_tipo: a.registro_id ? existe.fontes[doc.olhar.fonte]?.registro ?? null : null, chave: `${acao.id}|${agora.toISOString()}|${a.situacoes.join('|')}`,
-        });
-      }
-      continue;
+      const destinatarios = quem === 'eu' ? [linha.criado_por] : quem === 'pessoas' ? pessoas : [];
+      // Só os fatos: um aviso por módulo, para cada um chegar a quem vê aquele módulo.
+      const grupos = doc.olhar ? [{ modulo, fonte, campos: usados, lista: faltam }] : faltam.map((s) => ({ modulo: s.modulo, fonte: porta.ORIGEM_FATOS, campos: s.tipos, lista: [s] }));
+      return grupos.flatMap(({ lista, ...deOnde }) => montarAvisos(acao, lista, { campos, formatar }).map((a) => ({
+        acao, propor: [], marcas: a.situacoes.map(g.resumo),
+        aviso: {
+          ...a, ...deOnde, destinatarios, situacoes: doFato ? [] : a.situacoes.map(g.resumo),
+          registro_tipo: a.registro_id ? existe.fontes[doc.olhar?.fonte]?.registro ?? null : null, chave: `${acao.id}|${agora.toISOString()}|${a.situacoes.join('|')}`,
+        },
+      })));
     }
-    const lista = novas.slice(0, SEPARADOS_POR_RODADA);
-    for (const s of lista) {
-      propostas += await g.propor({
-        operacao: acao.operacao, titulo: escrever(acao.titulo, s.valores, campos, formatar), corpo: preencher(acao.corpo, s, { campos, formatar, hoje: dia }),
+    const lista = faltam.slice(0, SEPARADOS_POR_RODADA);
+    const sobra = faltam.length - lista.length;
+    return [{
+      acao, marcas: lista.map((s) => s.marca),
+      propor: lista.map((s) => ({
+        operacao: acao.operacao, titulo: escrever(acao.titulo, s.valores, campos, formatar), corpo: preencher(acao.corpo, s, { campos, formatar, hoje: dia }), fonte, campos: usados, origem: origemDe(acao, s),
         vence_em: new Date(agora.getTime() + DIAS_DA_PROPOSTA * DIA_MS), chave: `${acao.id}|${agora.toISOString()}|${s.chave}`, pessoa,
-      });
-    }
-    await avisar({
-      titulo: lista.length === 1 ? escrever(acao.titulo, lista[0].valores, campos, formatar) : linha.nome, campos: usados, destinatarios: [], dados: null, registro_tipo: 'PropostaAutomacao', registro_id: null,
-      texto: `${lista.length === 1 ? 'Um lançamento pronto' : `${lista.length} lançamentos prontos`} para você conferir e confirmar.${novas.length > lista.length ? ` Faltaram ${novas.length - lista.length}, acima do limite por vez.` : ''}`,
-      categoria: 'aprovacao', prioridade: 'alta', situacoes: doFato ? [] : novas.map((s) => g.resumo(s.chave)), chave: `${acao.id}|${agora.toISOString()}`,
-    });
+      })),
+      aviso: {
+        modulo, fonte, titulo: lista.length === 1 ? escrever(acao.titulo, lista[0].valores, campos, formatar) : linha.nome, campos: usados, destinatarios: [], dados: null, registro_tipo: 'PropostaAutomacao', registro_id: null,
+        texto: `${lista.length === 1 ? 'Um lançamento pronto' : `${lista.length} lançamentos prontos`} para você conferir e confirmar.${sobra ? ` Mais ${sobra} na próxima vez.` : ''}`,
+        categoria: 'aprovacao', prioridade: 'alta', situacoes: doFato ? [] : lista.map((s) => s.marca), chave: `${acao.id}|${agora.toISOString()}`,
+      },
+    }];
+  });
+
+  const jaHoje = plano.length ? await g.avisosDesde(new Date(agora.getTime() - DIA_MS)) : 0;
+  const critico = (/** @type {any} */ p) => p.aviso.prioridade === 'critica';
+  const avisarDoTeto = () => g.avisar({ modulo: 'automacoes', fonte: null, campos: [], titulo: linha.nome, texto: `Passou de ${AVISOS_POR_DIA} avisos em um dia. Os outros saem quando o número baixar; aperte a condição ou junte num aviso só.`, categoria: 'sistema', prioridade: 'normal', destinatarios: [linha.criado_por], situacoes: [], dados: null, chave: `limite|${dia}` });
+  if (doFato && jaHoje && jaHoje + plano.length > AVISOS_POR_DIA && !plano.some(critico)) {
+    await avisarDoTeto();
+    await g.andar({ cursor_eventos: linha.cursor_eventos });
+    return { nada: true, avisos: 0, propostas: 0 };
   }
-  await g.andar({ cursor_eventos: cursor, situacoes: doFato ? [] : mudou.agora });
+  /** @type {import('../../../../compartilhado/plataforma/automacoes/avaliar.js').Andamento} */
+  const andamento = Object.fromEntries(achadas.map((s) => [s.marca, { ...(antes[s.marca] ?? {}) }]));
+  let avisos = 0;
+  let propostas = 0;
+  let segurou = false;
+  for (const p of plano) {
+    if (!doFato && !critico(p) && jaHoje + avisos >= AVISOS_POR_DIA) { segurou = true; continue; }
+    let novas = 0;
+    for (const x of p.propor) novas += await g.propor(x);
+    propostas += novas;
+    if (!p.propor.length || novas) avisos += await g.avisar(p.aviso);
+    for (const m of p.marcas) if (andamento[m]) andamento[m][p.acao.id] = dia;
+  }
+  if (segurou) await avisarDoTeto();
+  await g.andar({ cursor_eventos: cursor, situacoes: doFato ? {} : andamento });
   if (avisos || propostas || linha.falhas) await g.anotar({ resultado: avisos || propostas ? 'AGIU' : 'VOLTOU', fatos: fatos.length, encontradas: achadas.length, avisos, propostas, duracao_ms: Date.now() - inicio });
   return { nada: !avisos && !propostas, avisos, propostas };
 });
 
 /**
  * Uma passada do agendador.
- * @param {any} porta @param {{ limite?: number, tempo_ms?: number }} [o]
+ * @param {any} porta @param {{ limite?: number, tempo_ms?: number, registrar?: (erro: unknown, regra: { id: string }) => void }} [o]  `registrar`: o erro inteiro, para o registro do servidor
  */
-export const rodarRegras = async (porta, { limite = 50, tempo_ms = 30_000 } = {}) => {
+export const rodarRegras = async (porta, { limite = 50, tempo_ms = 30_000, registrar = () => undefined } = {}) => {
   const prazo = Date.now() + tempo_ms;
   const total = { rodadas: 0, avisos: 0, propostas: 0, erros: 0, puladas: 0, paradas: 0 };
   await porta.agendador.sincronizar();
   const agora = await porta.agendador.agora();
   for (const regra of await porta.agendador.devidas(agora, limite)) {
-    if (Date.now() > prazo) break;
+    if (Date.now() + TEMPO_DA_REGRA_MS > prazo) break;
     try {
       const r = await rodarUma(porta, regra, agora);
       if (!r) { total.puladas += 1; continue; }
@@ -112,11 +165,12 @@ export const rodarRegras = async (porta, { limite = 50, tempo_ms = 30_000 } = {}
       total.propostas += r.propostas;
     } catch (erro) {
       total.erros += 1;
+      registrar(erro, { id: regra.id });
       const falhas = regra.falhas + 1;
       const parar = falhas >= FALHAS_ATE_PARAR;
       if (parar) total.paradas += 1;
       // A rodada voltou inteira; a falha é gravada à parte, para a próxima não tentar logo em seguida.
-      await porta.agendador.anotarFalha(regra, { mensagem: String(/** @type {any} */ (erro)?.message ?? erro), falhas, parar, proxima: new Date(agora.getTime() + esperaDepoisDaFalha(falhas) * 60_000) }).catch(() => undefined);
+      await porta.agendador.anotarFalha(regra, { mensagem: porta.explicar(erro), falhas, parar, proxima: new Date(agora.getTime() + esperaDepoisDaFalha(falhas) * 60_000) }).catch((/** @type {unknown} */ e) => registrar(e, { id: regra.id }));
     }
   }
   return total;

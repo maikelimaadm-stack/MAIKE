@@ -11,6 +11,8 @@ import { camposDaRegra, camposDoMotor, doMapa, formulaDaConta, marcasDoTexto } f
 
 /** Linhas de um aviso juntado; o resto vira "e mais N". */
 export const LINHAS_POR_AVISO = 10;
+/** Letras de um aviso: o texto para numa linha inteira, nunca no meio dela. */
+export const LETRAS_POR_AVISO = 1900;
 /** Avisos ou propostas separados numa rodada; o que passar vira um aviso só. */
 export const SEPARADOS_POR_RODADA = 20;
 
@@ -80,8 +82,20 @@ export const montarAvisos = (acao, situacoes, { campos, formatar }) => {
   const descricao = Object.fromEntries(usados.map((c) => [c.id, camposDoMotor([c])[c.id]]));
   const crus = (/** @type {Situacao} */ s) => Object.fromEntries(usados.map((c) => [c.id, s.valores[c.id] ?? null]));
   const um = (/** @type {Situacao[]} */ lista, /** @type {boolean} */ junto) => {
-    const vistas = lista.slice(0, LINHAS_POR_AVISO);
-    const linhas = [...new Set(vistas.map((s) => escrever(acao.texto, s.valores, campos, formatar)))].filter(Boolean);
+    /** @type {Situacao[]} */
+    const vistas = [];
+    /** @type {Set<string>} */
+    const linhas = new Set();
+    let letras = 0;
+    for (const s of lista.slice(0, LINHAS_POR_AVISO)) {
+      const inteira = escrever(acao.texto, s.valores, campos, formatar);
+      const linha = inteira.length > LETRAS_POR_AVISO ? `${inteira.slice(0, LETRAS_POR_AVISO - 1)}…` : inteira;
+      const nova = linha && !linhas.has(linha) ? linha.length + 1 : 0;
+      if (vistas.length && letras + nova > LETRAS_POR_AVISO) break;
+      vistas.push(s);
+      letras += nova;
+      if (linha) linhas.add(linha);
+    }
     const sobra = lista.length - vistas.length;
     return {
       titulo: junto ? acao.titulo.replace(/\{[a-z0-9_]+\}/g, '…') : escrever(acao.titulo, lista[0].valores, campos, formatar),
@@ -106,12 +120,12 @@ export const preencher = (v, s, o) => {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, preencher(x, s, o)]));
 };
 
+/** O que cada ação já fez por uma situação que ainda vale. @typedef {Record<string, Record<string, string>>} Andamento  `{ situação: { ação: dia } }` */
 /**
- * O que é novo desde a rodada anterior, e o que já acabou.
- * @param {Situacao[]} achadas @param {readonly string[]} antes  chaves que já estavam valendo
+ * O que falta uma ação fazer. Aviso com `todo_dia` lembra uma vez por dia; proposta sai uma vez só enquanto a situação durar.
+ * @template {{ marca: string }} S @param {any} acao @param {'quando_comecar'|'todo_dia'} repetir @param {S[]} achadas @param {Andamento} antes @param {string} dia @returns {S[]}
  */
-export const oQueMudou = (achadas, antes) => {
-  const valendo = new Set(antes);
-  const agora = new Set(achadas.map((s) => s.chave));
-  return { novas: achadas.filter((s) => !valendo.has(s.chave)), acabaram: [...valendo].filter((c) => !agora.has(c)), agora: [...agora] };
-};
+export const oQueFalta = (acao, repetir, achadas, antes, dia) => achadas.filter((s) => {
+  const feita = antes[s.marca]?.[acao.id];
+  return !feita || (repetir === 'todo_dia' && acao.tipo === 'avisar' && feita !== dia);
+});

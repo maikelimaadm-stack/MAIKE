@@ -5,7 +5,7 @@
  * (saldo, rebanho) não tem passado para refazer: a simulação diz só o que encontraria neste momento.
  */
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
-import { camposDaRegra, escrever, montarAvisos, oQueMudou } from '../../../../compartilhado/plataforma/automacoes/index.js';
+import { camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, oQueFalta } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { exigirQueValha, lerSituacoes } from './situacoes.js';
 
 export const DIAS_DOS_FATOS = 30;
@@ -28,45 +28,63 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
   const contar = (/** @type {any[]} */ novas, /** @type {any} */ formatar) => (avisar ? montarAvisos(avisar, novas, { campos, formatar }).length : 0);
 
   const recentes = doc.quando.tipo === 'fato' ? await porta.agendador.fatosRecentes(contexto, { empresaId, tipos: doc.quando.fatos, dias: DIAS_DOS_FATOS }) : null;
+  const usados = avisar && doc.olhar ? { fonte: doc.olhar.fonte ?? `indicador:${doc.olhar.indicador}`, campos: camposDaFonteUsados(doc, existe, avisar) } : { fonte: porta.ORIGEM_FATOS, campos: doc.quando.fatos ?? [] };
+  const semVer = avisar?.para.quem === 'pessoas' ? await porta.quemNaoVe(pessoa, avisar.para.pessoas, usados) : [];
   return porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const formatar = await porta.formatador(f, f.moeda);
     const texto = (/** @type {any} */ s) => escrever(avisar?.texto || avisar?.titulo || doc.entao[0]?.titulo, s.valores, campos, formatar);
+    const resumo = (/** @type {any[]} */ situacoes) => ({ total: situacoes.length, exemplos: situacoes.slice(0, EXEMPLOS).map(texto) });
     let historico = null;
     let agora = null;
+    const doFato = !doc.olhar || doc.olhar.so_do_fato === true;
     if (recentes) {
       /** @type {Map<number, any[]>} */
       const passadas = new Map();
       for (const x of recentes.fatos) { const k = Math.floor(Date.parse(x.ocorrido_em) / PASSADA_MS); const g = passadas.get(k); if (g) g.push(x); else passadas.set(k, [x]); }
-      if (!doc.olhar) {
-        historico = { dias: DIAS_DOS_FATOS, fatos: recentes.fatos.length, avisos: passadas.size, cortado: recentes.cortado };
-      } else if (doc.olhar.so_do_fato) {
-        const { situacoes } = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos: recentes.fatos });
-        const valem = new Map(situacoes.map((s) => [s.registro_id, s]));
-        const avisos = [...passadas.values()].reduce((n, lista) => n + contar([...new Set(lista.map((x) => x.entidade_id))].flatMap((id) => valem.get(id) ?? []), formatar), 0);
-        historico = { dias: DIAS_DOS_FATOS, fatos: recentes.fatos.length, avisos, cortado: recentes.cortado };
-        agora = { total: situacoes.length, exemplos: situacoes.slice(0, EXEMPLOS).map(texto) };
-      } else historico = { dias: DIAS_DOS_FATOS, fatos: recentes.fatos.length, avisos: 0, cortado: recentes.cortado };
+      let avisos = 0;
+      if (doFato) {
+        const { dosFatos } = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos: recentes.fatos, sem_limite: true });
+        /** @type {Map<string, any>} */
+        const vistas = new Map();
+        for (const lista of passadas.values()) {
+          const situacoes = dosFatos(lista);
+          avisos += doc.olhar ? contar(situacoes, formatar) : avisar ? situacoes.length : 0;
+          situacoes.forEach((s) => vistas.set(s.registro_id ?? `${lista[0].id}|${s.chave}`, s));
+        }
+        if (doc.olhar) agora = resumo([...vistas.values()]);
+      }
+      historico = { dias: DIAS_DOS_FATOS, fatos: recentes.fatos.length, avisos, cortado: recentes.cortado };
     }
-    if (doc.olhar && !doc.olhar.so_do_fato) {
+    if (!doFato) {
       const { situacoes } = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos: recentes?.fatos ?? [] });
-      agora = { total: situacoes.length, exemplos: situacoes.slice(0, EXEMPLOS).map(texto) };
-      const comPassado = doc.quando.tipo === 'horario' && porta.oQueExiste().catalogo.get(doc.olhar.fonte)?.natureza === 'fato';
+      agora = resumo(situacoes);
+      const comPassado = avisar && doc.quando.tipo === 'horario' && porta.oQueExiste().catalogo.get(doc.olhar.fonte)?.natureza === 'fato';
       if (comPassado) {
-        let antes = /** @type {string[]} */ ([]);
+        const roda = (/** @type {number} */ n) => porta.rodaNoDia(doc.quando, somarDias(f.hoje, -n));
+        // A última vez que ela teria rodado antes destes dias só diz o que já valia; as seguintes, o que teria avisado.
+        let partida = DIAS_REFEITOS;
+        while (!roda(partida)) partida += 1;
+        /** @type {import('../../../../compartilhado/plataforma/automacoes/avaliar.js').Andamento} */
+        let antes = {};
         let avisos = 0;
-        for (let n = DIAS_REFEITOS; n >= 0; n -= 1) {
+        for (let n = partida; n >= 0; n -= 1) {
+          if (!roda(n)) continue;
           const dia = somarDias(f.hoje, -n);
-          const doDia = n === 0 ? situacoes : (await lerSituacoes({ doc, existe, porta, pessoa, f, hoje: dia })).situacoes;
-          const { novas, agora: chaves } = oQueMudou(doDia, doc.repetir === 'todo_dia' ? [] : antes);
-          // O primeiro dia só diz o que já valia; os seguintes, o que teria avisado.
-          if (n < DIAS_REFEITOS && porta.rodaNoDia(doc.quando, dia)) avisos += contar(novas, formatar);
-          antes = chaves;
+          const doDia = (n === 0 ? situacoes : (await lerSituacoes({ doc, existe, porta, pessoa, f, hoje: dia })).situacoes).map((s) => ({ ...s, marca: s.chave }));
+          if (n !== partida) avisos += contar(oQueFalta(avisar, doc.repetir, doDia, antes, dia), formatar);
+          antes = Object.fromEntries(doDia.map((s) => [s.marca, { [avisar.id]: dia }]));
         }
         historico = { dias: DIAS_REFEITOS, fatos: null, avisos, cortado: false };
       }
     }
     const demais = (historico && historico.avisos > AVISOS_DEMAIS_POR_DIA * historico.dias) || (avisar?.juntar === false && agora && agora.total > AVISOS_DEMAIS_POR_DIA);
-    return { agora, historico, avisos: demais ? ['avisaria muitas vezes por dia: junte num aviso só ou troque por um resumo diário'] : [] };
+    return {
+      agora, historico,
+      avisos: [
+        ...(demais ? ['avisaria muitas vezes por dia: junte num aviso só ou troque por um resumo diário'] : []),
+        ...(semVer.length ? [`não receberia, por não ver estes dados: ${semVer.join(', ')}`] : []),
+      ],
+    };
   });
 };
 

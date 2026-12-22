@@ -7,7 +7,7 @@ import { REGRAS } from './regrasPublicadas.js';
 
 const naoAchei = () => new AppError('PLATAFORMA_NAO_ENCONTRADO', 'automação não encontrada', { details: { motivo: 'automacao_nao_encontrada' } });
 const iso = (/** @type {Date|null} */ d) => d?.toISOString() ?? null;
-const publica = (/** @type {any} */ a) => ({ id: a.id, definicao_id: a.definicao_id, versao: a.definicao_versao, nome: a.nome, ativo: a.ativo, publicada_por: a.criado_por, ultima_em: iso(a.ultima_em), proxima_em: a.ativo ? iso(a.proxima_em) : null, falhas: a.falhas, ultimo_erro: a.ultimo_erro, valendo_agora: a.situacoes.length });
+const publica = (/** @type {any} */ a) => ({ id: a.id, definicao_id: a.definicao_id, versao: a.definicao_versao, nome: a.nome, ativo: a.ativo, publicada_por: a.criado_por, ultima_em: iso(a.ultima_em), proxima_em: a.ativo ? iso(a.proxima_em) : null, falhas: a.falhas, ultimo_erro: a.ultimo_erro, valendo_agora: Object.keys(a.situacoes).length });
 
 export const regrasDaFazenda = Object.freeze({
   /** @param {any} pessoa @param {string} empresaId @returns {Promise<Array<ReturnType<typeof publica> & { documento: any }>>} */
@@ -21,7 +21,7 @@ export const regrasDaFazenda = Object.freeze({
     const onde = { cliente_id_id: { cliente_id: acesso.clienteId, id } };
     const atual = await tx.automacao.findUnique({ where: onde });
     if (!atual || atual.empresa_id !== empresaId || atual.acao !== 'regra') throw naoAchei();
-    // Religar recomeça do agora: o que aconteceu com ela desligada não dispara de uma vez.
+    // Religar a que alguém desligou recomeça do agora: o que aconteceu com ela desligada não dispara de uma vez.
     const doc = ativo && !atual.ativo ? await REGRAS.documento(tx, atual.cliente_id, atual.definicao_id, atual.definicao_versao) : null;
     if (ativo && !atual.ativo && !doc?.quando) throw naoAchei();
     const nova = await tx.automacao.update({ where: onde, data: { ativo, ...(doc ? await recomeco(tx, atual, doc.quando, new Date()) : {}) } });

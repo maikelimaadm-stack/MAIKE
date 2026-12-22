@@ -12,7 +12,7 @@ export const registrarPlataformaRoutes = async (app) => {
   await registrarRotas(app, portaMaike);
   await registrarRotasDaCentral(app, portaMaike);
 };
-/** A passada das automações por regra, chamada pelo agendador que já existe. @param {{ limite?: number, tempo_ms?: number }} [o] */
+/** A passada das automações por regra, chamada pelo agendador que já existe. @param {Parameters<typeof rodarRegras>[1]} [o] */
 export const rodarRegrasDaPlataforma = (o) => rodarRegras(portaMaike, o);
 
 /**

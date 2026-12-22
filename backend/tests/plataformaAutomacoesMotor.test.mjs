@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import {
   LINHAS_POR_AVISO, SEPARADOS_POR_RODADA, TIPO_DE_DEFINICAO_AUTOMACAO, aplicarNaAutomacao, automacaoVazia, camposDaFonteUsados, camposDaRegra, compararAutomacoes, conferirAutomacao, criarConstrutorDaAutomacao,
-  encontrar, montarAvisos, oQueMudou, preencher, resumirAutomacao, vocabularioDaAutomacao,
+  encontrar, montarAvisos, oQueFalta, preencher, resumirAutomacao, vocabularioDaAutomacao,
 } from '../../compartilhado/plataforma/automacoes/index.js';
 
 const TITULOS = {
@@ -154,19 +154,30 @@ describe('contas', () => {
     doc.entao[0] = { ...doc.entao[0], titulo: 'Sem lotes', texto: '{total}' };
     assert.deepEqual(encontrar(doc, [], { existe, hoje: '2027-06-15' }).map((s) => s.valores.total), ['0']);
   });
-  test('o que mudou: novo, continua, acabou, voltou', () => {
-    const s = (...c) => c.map((chave) => ({ chave }));
-    const um = oQueMudou(s('a', 'b'), []);
-    assert.deepEqual(um.novas.map((x) => x.chave), ['a', 'b']);
-    const dois = oQueMudou(s('b', 'c'), um.agora);
-    assert.deepEqual([dois.novas.map((x) => x.chave), dois.acabaram], [['c'], ['a']]);
-    assert.deepEqual(oQueMudou(s('a', 'b', 'c'), dois.agora).novas.map((x) => x.chave), ['a'], 'parou e voltou: avisa de novo');
+  test('o que falta: cada ação por si; aviso pode lembrar todo dia, proposta não', () => {
+    const achadas = ['a', 'b', 'c'].map((marca) => ({ marca }));
+    const [avisar, propor] = [{ id: 'av', tipo: 'avisar' }, { id: 'pr', tipo: 'propor' }];
+    const antes = { a: { av: '2027-06-14', pr: '2027-06-14' }, b: { av: '2027-06-15' } };
+    const falta = (acao, repetir) => oQueFalta(acao, repetir, achadas, antes, '2027-06-15').map((x) => x.marca);
+    assert.deepEqual(falta(avisar, 'quando_comecar'), ['c']);
+    assert.deepEqual(falta(avisar, 'todo_dia'), ['a', 'c']);
+    assert.deepEqual([falta(propor, 'quando_comecar'), falta(propor, 'todo_dia')], [['b', 'c'], ['b', 'c']]);
   });
 });
 
 describe('avisos e propostas', () => {
   const campos = camposDaRegra(contas(), existe);
   const situacoes = (n) => encontrar(contas(), Array.from({ length: n }, (_, i) => conta(`t${i}`, `Forn ${i}`, String(i))), { existe, hoje: '2027-06-15' });
+  test('texto comprido: para numa linha inteira e conta o que ficou de fora', () => {
+    const acao = { ...contas().entao[0], juntar: true, texto: `{parceiro} ${'x'.repeat(500)}` };
+    const [a] = montarAvisos(acao, situacoes(6), { campos, formatar: (_c, v) => String(v) });
+    const linhas = a.texto.split('\n');
+    assert.ok(a.texto.length <= 2000, String(a.texto.length));
+    assert.deepEqual([linhas.length, linhas.at(-1), a.dados.linhas.length, a.situacoes.length], [4, 'e mais 3', 3, 6]);
+    assert.ok(linhas.slice(0, 3).every((l) => l.endsWith('x'.repeat(500))));
+    const [longo] = montarAvisos({ ...acao, texto: 'y'.repeat(5000) }, situacoes(1), { campos, formatar: String });
+    assert.ok(longo.texto.length <= 2000 && longo.texto.endsWith('…'));
+  });
   test('juntado: um aviso, as primeiras linhas e quantas faltam; os valores crus vão junto', () => {
     const [a, ...resto] = montarAvisos(contas().entao[0], situacoes(25), { campos, formatar });
     assert.equal(resto.length, 0);

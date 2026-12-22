@@ -16610,6 +16610,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada é gravado.
 - **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD730` e `fronteira-plataforma`.
 
+## D-PROD-731 — Automações por regra com condição, propostas e central de avisos (PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-591, D-PROD-730, D-PROD-750
+
+- **Autorização:** o mesmo pedido da D-PROD-730. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md`](./MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md).
+- **Decisão, regra:** a automação é um documento de dados (quando, o que olhar, condição, o que fazer), guardado e publicado como qualquer definição do módulo. A linha de `Automacao` guarda só o andamento em cada fazenda. Nasce desligada.
+- **Decisão, o que ela faz:** avisar dentro do sistema ou deixar um lançamento pronto. **Automação não grava lançamento.** A proposta só vira lançamento pela rota real, com a sessão, a permissão e o recibo de quem confirmou. Só operação que cria pode ser proposta; mudar, cancelar, excluir e criar automação ficam de fora.
+- **Decisão, permissão:** roda com a permissão de quem publicou, relida na hora. Aviso e proposta guardam de que dados vieram e que campos citam, e quem não vê algum deles não vê o aviso nem a proposta.
+- **Decisão, repetição:** a situação avisa quando começa e cala enquanto dura. Há uma proposta em aberto por situação, garantido por índice no banco. O que passa do limite do dia não é marcado e sai na próxima vez.
+- **Decisão, erro:** espera crescente e, na oitava falha seguida, desliga com aviso a quem publicou e aos administradores. O texto do banco ou do código não chega à pessoa; vai para o registro do servidor.
+- **Alternativa recusada:** deixar a automação lançar sozinha com valor baixo. Pede fluxo de autorização próprio, e o proprietário vedou ação financeira automática sem ele.
+- **Reversão:** reverter o commit; as tabelas e colunas novas podem ficar.
+- **Testes:** `plataformaAutomacoesMotor`, `plataformaAutomacoes`, `plataformaDados`.
+
 ## D-PROD-750 — Uma porta só para executar uma operação do sistema (módulo único, passo 3)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migração, sem mudança para quem usa · **Base:** D-PROD-586, D-PROD-596, D-PROD-600, D-PROD-607, D-PROD-628

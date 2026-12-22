@@ -88,6 +88,10 @@ before(async () => {
       horas_parada: '6', valor_mao_de_obra: '150.5', operation_id: randomUUID(), usuario_id: 'u', usuario_nome: 'U',
     },
   });
+  for (const [x, bem] of [[s, s.trator], [outro, outro.trator]]) {
+    await prisma().produtoReposicaoLocal.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, produto_id: x.diesel.id, local_estoque_id: x.local.id, ponto_reposicao: '9000', estoque_maximo: '9500' } });
+    await prisma().planoManutencaoBem.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, bem_id: bem.id, nome: 'Troca de óleo', intervalo_dias: 30, ultima_data: dia('2027-01-01'), usuario_id: 'u', usuario_nome: 'U' } });
+  }
   const grupo = await prisma().grupoAtividade.create({ data: { cliente_id: s.c, nome_grupo: 'Geral' } });
   const tipo = await prisma().tipoTarefa.create({ data: { cliente_id: s.c, nome_tipo: 'Geral', grupo_atividade_id: grupo.id, grupo_atividade_nome: 'Geral' } });
   await prisma().lancamentoTarefa.createMany({

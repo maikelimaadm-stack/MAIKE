@@ -4872,8 +4872,9 @@ model Automacao {
   /// andamento; a regra é o documento da versão.
   definicao_id     String?   @db.VarChar(64)
   definicao_versao Int?
-  /// As situações que já estavam valendo na última rodada (não avisa de novo enquanto durarem).
-  situacoes        Json      @default("[]")
+  /// As situações valendo agora e o que cada ação já fez por elas: `{ situação: { ação: dia } }`. O que ficou acima do limite
+  /// não está marcado e sai na próxima rodada.
+  situacoes        Json      @default("{}")
   /// Erros seguidos: espera cada vez mais entre as tentativas e para depois do limite.
   falhas           Int       @default(0)
   createdAt        DateTime  @default(now())
@@ -4915,7 +4916,7 @@ model AutomacaoExecucao {
 }
 
 /// D-PROD-731 — um lançamento que uma automação deixou pronto. Só grava quando uma pessoa confirma, pela rota real e com a
-/// permissão dela. `chave` única: a mesma situação não gera duas propostas.
+/// permissão dela. Só uma em aberto por situação (`origem`, índice parcial na migration).
 model PropostaAutomacao {
   id           String    @id @default(cuid())
   cliente_id   String    @db.VarChar(64)
@@ -4926,8 +4927,14 @@ model PropostaAutomacao {
   titulo       String    @db.VarChar(160)
   url          String    @db.VarChar(255)
   corpo        Json
+  /// De que dados foi feita e que campos cita: quem não pode ver algum deles não vê a proposta.
+  fonte        String    @db.VarChar(80)
+  campos       String[]  @default([])
+  /// PENDENTE, CONFIRMANDO, CONFIRMADA, RECUSADA, VENCIDA (ninguém decidiu a tempo) ou ENCERRADA (a situação acabou).
   situacao     String    @default("PENDENTE") @db.VarChar(16)
   chave        String    @db.VarChar(200)
+  /// Resumo da ação e da situação que pediram a proposta.
+  origem       String    @db.VarChar(64)
   vence_em     DateTime
   decidida_por String?   @db.VarChar(64)
   decidida_em  DateTime?
@@ -4942,6 +4949,7 @@ model PropostaAutomacao {
   @@unique([cliente_id, id])
   @@unique([cliente_id, chave])
   @@index([cliente_id, empresa_id, situacao, createdAt])
+  @@index([cliente_id, automacao_id])
 }
 
 // AvisoInterno — D-PROD-591. O que uma automação avisa, dentro do sistema (sem e-mail nem WhatsApp). `chave` evita
