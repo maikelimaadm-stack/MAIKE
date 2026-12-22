@@ -67,7 +67,7 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 - Texto da conversa em português; o motor já aceita outro dicionário.
 - Mensagem de até 1.000 letras, a mesma da conversa do app.
 - Leitura de documento e resposta cabem na função de 60 s; se ela cair, o que foi lido não é pago de novo.
-- Telas (branch `04`): só aparecem para quem está no piloto. No iPhone a conversa segue desligada (D-PROD-230), então lá só existe a guia WhatsApp.
+- Telas (branch `04`): com tudo desligado, ou no simulado, o clipe não existe sem a leitura ligada, e a guia WhatsApp só aparece para quem administra, dizendo que ainda não está disponível, sem código. No iPhone a conversa segue desligada (D-PROD-230), então lá só existe a guia WhatsApp.
 - Arquivo anexado sem internet fica no aparelho, no cofre das fotos de tarefa, e não sobe sozinho: a leitura é paga, então quem manda é a pessoa, quando a internet voltar.
 - As telas foram vistas em navegador de teste com dados inventados. Câmera, seletor e guarda no aparelho não foram testados em iPhone nem Android de verdade.
 - A guia mostra o número para onde mandar o código só com `MAK_IA_WHATSAPP_NUMERO` preenchida.

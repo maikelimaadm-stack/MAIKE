@@ -47,13 +47,13 @@ export const pedirCodigo = async (contexto) => {
 
 const publico = (/** @type {any} */ v) => ({ id: v.id, canal: v.canal, numero: escondido(v.telefone), ligado_em: v.createdAt.toISOString(), ultimo_uso_em: v.ultimo_uso_em?.toISOString() ?? null, empresa_id: v.empresa_id, avisos: v.avisos });
 
-/** Os números ligados à própria pessoa. @param {any} contexto */
+/** Os números ligados à própria pessoa. `simulado`: nenhum WhatsApp de verdade recebe o código; a tela não o oferece. @param {any} contexto */
 export const meusVinculos = async (contexto) => {
   const auth = exigirAuthContext(contexto?.auth);
   const config = configDoCanal();
   const ligado = noPiloto(config, auth.usuarioId);
-  if (!ligado) return { ligado, numero_do_canal: null, vinculos: [] };
-  return { ligado, numero_do_canal: config?.numero || null, vinculos: (await getPrismaClient().vinculoCanal.findMany({ where: { cliente_id: auth.clienteId, usuario_id: auth.usuarioId, revogado_em: null }, orderBy: { createdAt: 'asc' } })).map(publico) };
+  if (!ligado) return { ligado, simulado: false, numero_do_canal: null, vinculos: [] };
+  return { ligado, simulado: config?.modo === 'simulado', numero_do_canal: config?.numero || null, vinculos: (await getPrismaClient().vinculoCanal.findMany({ where: { cliente_id: auth.clienteId, usuario_id: auth.usuarioId, revogado_em: null }, orderBy: { createdAt: 'asc' } })).map(publico) };
 };
 
 /** A pessoa desliga o próprio número; quem administra desliga o de qualquer um do mesmo cliente. @param {any} contexto @param {string} id */
