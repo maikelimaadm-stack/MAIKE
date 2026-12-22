@@ -16780,6 +16780,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora:** linha do mapa, usuário e estação (nada os prende). O abastecimento não se exclui (cancela-se), então não tem a ação; tocar nele na janela abre o registro na tela dele.
 - **Sem internet:** a janela avisa que precisa de conexão; o resto da tela segue igual.
 - **R14/R15/R16:** a mesma janela no site e no aplicativo, tela cheia no celular; no iPhone o menu é o do sistema, com o símbolo `link`. Chega ao aplicativo no próximo build.
+- **De carona, aprovado na mesma resposta de Maike:** o botão com texto fora do cadastro Base1 volta a ter forma (o "+ Nova" da tela Atividades, no computador, ficava sem recuo e com o texto para fora). Um seletor com o mesmo peso de `.tb-btn`, no começo do arquivo: as regras de cada tela continuam mandando.
 - **Reversão:** reverter o commit.
 - **Testes:** `vinculosD771` (textos, janela, botão, registro aberto e todas as telas) e as imagens `vinculos-acao` e `vinculos-janela`.
 
