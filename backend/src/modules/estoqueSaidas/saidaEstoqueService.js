@@ -43,6 +43,7 @@ import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
 import {
   avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, lancamentoQueMexeNoEstoque, saidaManualComDocumento, travarDocumentoDeEstoque,
   exigirLancamentoLigadoNaEdicao, lancamentoLigadoResumo,
+  filtroSemLancamento,
 } from '../estoqueFisico/documentoDeEstoque.js';
 import { comoData, diaDe, diaDoCorpo, listarKeyset, termoDeBusca } from '../patrimonio/patrimonioComum.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
@@ -115,6 +116,7 @@ const comoResumo = (s) => ({
   centro_resultado_nome: s.centroResultado?.nome ?? null,
   observacao: s.observacao,
   documento_numero: s.documento_numero ?? null, // D-PROD-671
+  operacao_financeira_id: s.operacao_financeira_id ?? null, // D-PROD-677
   valor_total: c4((s.itens ?? []).reduce((t, i) => t.plus(dec(i.valor_total)), dec(0))),
   excluida_em: iso(s.excluida_em),
   criada_em: iso(s.createdAt),
@@ -158,8 +160,10 @@ export const listar = async (contexto, query = {}) => {
   for (const campo of ['status', 'motivo_id']) if (typeof query[campo] === 'string' && query[campo]) where[campo] = query[campo];
   if (typeof query.produto_id === 'string' && query.produto_id) where.itens = { some: { produto_id: query.produto_id } };
   if (de || ate) where.data_saida = { ...(de ? { gte: comoData(de) } : {}), ...(ate ? { lte: comoData(ate) } : {}) };
+  // D-PROD-677: só o que pode ser ligado a um lançamento da Central.
+  if (query.sem_lancamento === true) where.NOT = await filtroSemLancamento(prisma, 'saida', cli, empresaId);
   const q = termoDeBusca(query.q);
-  const busca = q ? [{ numero: { contains: q } }, { itens: { some: { produto: { nome_produto: { contains: q, mode: 'insensitive' } } } } }] : [];
+  const busca = q ? [{ numero: { contains: q } }, { documento_numero: { contains: q, mode: 'insensitive' } }, { itens: { some: { produto: { nome_produto: { contains: q, mode: 'insensitive' } } } } }] : [];
   return listarKeyset(prisma.saidaEstoque, { where, busca, query, include: { ...INCLUIR_CABECALHO, itens: INCLUIR_ITENS }, mapItem: comoResumo });
 };
 

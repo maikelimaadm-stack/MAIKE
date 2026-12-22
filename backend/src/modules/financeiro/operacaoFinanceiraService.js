@@ -1703,6 +1703,9 @@ export const previa = async (contexto, id, corpo) => {
     const empresaId = await exigirEmpresaDoTenant(tx, cli, corpo.empresa_id);
     const op = await travarCabecalho(tx, cli, empresaId, id, 'SHARE');
     if (op.status !== 'RASCUNHO') throw statusInvalido(op.status, 'RASCUNHO');
+    // D-PROD-677: a prévia do "só financeiro" segue a confirmação — e, como lá, não combina com o vínculo.
+    const soNoFinanceiro = corpo.efeito_estoque === EFEITO_NENHUM;
+    if (soNoFinanceiro && corpo.vinculo_estoque_id) throw vinculoInvalido('so_financeiro_com_vinculo', 'escolha entre ligar a um documento do Estoque e lançar só no financeiro');
     const w = { cliente_id: cli, operacao_id: id };
     const [itens, rateios, titulos, itemRateios, despesas] = [
       await tx.operacaoFinanceiraItem.findMany({ where: w }),
@@ -1729,7 +1732,8 @@ export const previa = async (contexto, id, corpo) => {
     if (!plano) return { plano: null, bloqueios };
     // D-PROD-671: com o documento do Estoque a ligar, a confirmação não mexe no estoque (sem data futura nem saldo).
     const comVinculo = Boolean(corpo.vinculo_estoque_id);
-    if (!comVinculo && plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0) {
+    const semEstoque = comVinculo || soNoFinanceiro;
+    if (!semEstoque && plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length > 0) {
       try {
         const tempo = await hojeDaEmpresa(tx, cli, empresaId);
         if (doc.data_operacional > tempo.hoje) bloqueios.push(comoBloqueio(dataFutura(tempo, doc.data_operacional, 'data_operacional')));
@@ -1745,13 +1749,14 @@ export const previa = async (contexto, id, corpo) => {
       });
       if (dup) bloqueios.push(comoBloqueio(documentoDuplicado({ operacao_id: dup.id, numero: dup.numero })));
       // D-PROD-671: na direção do lançamento, sem conflitar com o documento do Estoque que a confirmação vai ligar.
-      const conflito = mexeNoEstoque(plano)
+      // D-PROD-677: o só financeiro não cria documento no Estoque (a confirmação confere com o plano sem efeitos).
+      const conflito = !soNoFinanceiro && mexeNoEstoque(plano)
         ? await conflitoComDocumentoManual(tx, cli, empresaId, doc.documento_referencia, doc.direcao, doc.parceiro_id, corpo.vinculo_estoque_id ?? null)
         : null;
       if (conflito) bloqueios.push(comoBloqueio(conflito));
     }
     // D-PROD-671: com vínculo a prévia é a da confirmação ligada — os mesmos valores, sem efeito de estoque e sem simular.
-    const planoDaPrevia = comVinculo ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano;
+    const planoDaPrevia = semEstoque ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano;
     const simulacao = simularEfeitosEstoque(planoDaPrevia, await estadoDeEstoque(tx, cli, empresaId, planoDaPrevia, refs));
     bloqueios.push(...simulacao.bloqueios);
     return { plano: comoPlanoPublico(planoDaPrevia, simulacao, refs), bloqueios };

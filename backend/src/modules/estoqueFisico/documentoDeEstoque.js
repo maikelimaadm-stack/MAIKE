@@ -205,3 +205,23 @@ export const lancamentoLigadoResumo = async (db, cli, operacaoId) => {
   const situacao = op.status !== 'CONFIRMADO' ? 'SEM_FINANCEIRO' : !vivos.length || quitados === vivos.length ? 'QUITADO' : quitados || vivos.some((t) => t.status === 'PARCIAL') ? 'PARCIAL' : 'EM_ABERTO';
   return { id: op.id, numero: op.numero, status: op.status, direcao: op.direcao, situacao_financeira: situacao, parcelas: vivos.length, parcelas_quitadas: quitados };
 };
+
+/**
+ * D-PROD-677: o filtro `sem_lancamento=true` da lista de entradas/saídas — o que a tela oferece para ligar a um
+ * lançamento da Central: só CONFIRMADA, sem lançamento CONFIRMADO ligado (o mesmo que o vínculo recusa como
+ * `documento_ja_vinculado`) e, na entrada, fora o saldo de implantação (`saldo_de_implantacao`). Devolve as
+ * cláusulas NOT do `where` (o `AND` é da busca e da paginação).
+ * @param {any} db @param {'entrada'|'saida'} lado @param {string} cli @param {string} empresaId
+ */
+export const filtroSemLancamento = async (db, lado, cli, empresaId) => {
+  const ligados = /** @type {{ id: string }[]} */ (lado === 'entrada'
+    ? await db.$queryRaw`SELECT d.id FROM "EntradaEstoque" d JOIN "OperacaoFinanceira" o ON o.cliente_id = d.cliente_id AND o.id = d.operacao_financeira_id
+        WHERE d.cliente_id = ${cli} AND d.empresa_id = ${empresaId} AND o.status = 'CONFIRMADO'`
+    : await db.$queryRaw`SELECT d.id FROM "SaidaEstoque" d JOIN "OperacaoFinanceira" o ON o.cliente_id = d.cliente_id AND o.id = d.operacao_financeira_id
+        WHERE d.cliente_id = ${cli} AND d.empresa_id = ${empresaId} AND o.status = 'CONFIRMADO'`);
+  /** @type {any[]} */
+  const NOT = [{ status: { not: 'CONFIRMADA' } }];
+  if (ligados.length) NOT.push({ id: { in: ligados.map((l) => l.id) } });
+  if (lado === 'entrada') NOT.push({ motivo: 'SALDO_IMPLANTACAO' });
+  return NOT;
+};

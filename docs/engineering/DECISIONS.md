@@ -16358,6 +16358,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **O que fica para depois (fora do plano da auditoria):** direito "ver custo" no Estoque (Y6, adiado); ajuste de inventário com produto repetido (Y8, mantido proibido); lote numa linha mantida pela retificação no lugar de um lançamento GERA.
 - **Testes:** `estoqueFinanceiroIntegracao` (I9) e as suítes acima.
 
+## D-PROD-677 — Estoque × Financeiro: o servidor que as telas das etapas 05 a 09 precisam
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem migration e sem visual · **Base:** D-PROD-671, D-PROD-673, D-PROD-674
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** a frente Visual, ao começar as telas das etapas 05 a 09, achou três faltas: a prévia não sabia simular o "só financeiro", a tela não tinha como listar só os documentos que podem ser ligados e a busca da saída não olhava o número do documento.
+- **Decisão:** (1) `POST /operacoes-financeiras/:id/previa` aceita `efeito_estoque: 'NENHUM'` e devolve a prévia da confirmação só financeiro: plano sem efeitos de estoque e sem os bloqueios que essa confirmação não aplica (saldo, data futura, documento da entrada manual); com `vinculo_estoque_id` junto, recusa `so_financeiro_com_vinculo`, como a confirmação; (2) `GET /estoque/entradas` e `GET /estoque/saidas` trazem `operacao_financeira_id` no resumo e aceitam `sem_lancamento=true`: só CONFIRMADA, sem lançamento CONFIRMADO ligado e, na entrada, fora o saldo de implantação — o mesmo que o vínculo recusa; mesma fazenda e mesmas permissões de hoje; (3) a busca `q` das saídas procura também em `documento_numero`, como a das entradas.
+- **Reversão:** reverter o commit; nada gravado depende dele.
+- **Testes:** `estoqueFinanceiroIntegracao` (I11).
+
 ## D-PROD-721 — Estoque × Financeiro, etapa 04: desconto, acréscimo e despesas nas telas de compra (Visual)
 
 **Data:** 2026-12-21 · **Tipo:** visual, sem migração e sem rota nova · **Base:** D-PROD-672 (a conta e o servidor), D-PROD-583, D-PROD-580, D-PROD-555 · **Relatório:** [`ESTOQUE-FINANCEIRO-04-D721-REPORT.md`](./ESTOQUE-FINANCEIRO-04-D721-REPORT.md)
