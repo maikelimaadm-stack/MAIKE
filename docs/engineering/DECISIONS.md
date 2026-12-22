@@ -16980,4 +16980,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit, depois de restaurar os itens que levaram linhas junto.
 - **Testes:** `vinculosLancamentoExcluido` (novo) e os que esperavam a trava antiga: `abastecimentoUnico`, `atividadesMaquinaMaoDeObra`, `atividadesProdutoEstoque`, `bemPatrimonialExcluir`, `gestaoP3PatrimonioCombinado` e `lixeiraRebanho`.
 
+## D-PROD-762 — Criar e mudar módulos do MAK Studio pela conversa do MAK IA
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-740, D-PROD-745, D-PROD-751, D-PROD-754
+
+- **Contexto:** Maike pediu "Me crie um controle de lançamento de controle de pragas no meu mapa" e o MAK IA respondeu "requisição inválida". Duas causas: as leituras do Studio recusavam a fazenda, que a conversa sempre manda (e qualquer outro parâmetro, sem dizer qual); e a peça que monta um módulo pela conversa ainda não estava ligada, então a IA tentou escrever à mão o corpo da rota. Relatório: [`MAK-IA-STUDIO-D762-REPORT.md`](./MAK-IA-STUDIO-D762-REPORT.md).
+- **Decisão, consultas:** listar, abrir e comparar aceitam `empresa_id` e conferem que ela é da pessoa. `consultar_sistema` lê o schema da rota: só manda a fazenda a quem a aceita, e parâmetro a mais volta com o nome dele e os que valem.
+- **Decisão, criação:** módulo e aplicativo entram como construtores (D-PROD-751). Criar grava o documento conferido; mudar grava a lista de alterações com a versão lida, pelas mesmas rotas da tela. Nasce sempre rascunho e só com o Confirmar. O que impede publicar já trava a proposta, para o rascunho abrir pronto para o teste; a exceção é o módulo relacionado que ainda não foi publicado.
+- **Decisão, chave:** quem tem o Studio (`MAK_STUDIO_LIGADO_PARA`) cria por ele na conversa; não há chave nova. A automação segue na chave dela (`MAK_IA_CONSTRUTOR_*`), desligada.
+- **Decisão, publicar:** pela conversa, só para teste (`corpo_fixo`). Para todos continua sendo um toque na tela, depois de testar.
+- **Decisão, palavras:** a pessoa ouve "controle", "campo" e "lista de opções", nunca "tipo de definição". O que o Studio não faz (aparecer no Mapa Geral, mexer de verdade em estoque e financeiro) vai à IA numa lista, com o que oferecer no lugar.
+- **Muda na D-PROD-751:** o cartão do construtor deixa de parar em 18 linhas e mostra tudo (D-PROD-754).
+- **Custo:** com as ferramentas de criar, a resposta da IA pode ir até 8.000 tokens por rodada (era 3.000), porque resposta cortada não roda nada. O teto mensal não muda.
+- **R10:** a empresa vem da sessão e é conferida no serviço; definição de outra conta não é achada.
+- **R14/R15/R16:** igual no site e no Android, porque é do servidor; no iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. Os rascunhos criados continuam no Studio.
+- **Testes:** `assistenteConstrutorStudio` (novo, com a frase exata do pedido, nas duas IAs simuladas) e `assistenteConstrutor`.
+
 <!-- Próxima decisão: D-PROD-657 -->

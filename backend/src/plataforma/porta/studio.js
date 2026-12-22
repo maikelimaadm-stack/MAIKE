@@ -12,6 +12,7 @@ import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../../../compartilha
 import { TIPO_DE_DEFINICAO_AUTOMACAO } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { TIPO_DE_DEFINICAO_RELATORIO } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../compartilhado/makStudio/hospedeiro/maike.js';
+import { guardaQueSoLe } from '../../modules/assistente/assistenteEnsaio.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { catalogoVisivel } from '../catalogoDados/catalogoDados.js';
@@ -36,9 +37,9 @@ export const portaDoStudio = Object.freeze({
   recusa: portaMaike.recusa,
   guardas: GUARDAS.studio,
   /** Antes de tudo, inclusive da permissão. @param {any} request */
-  exigirLigado: async (request) => {
+  exigirLigado: guardaQueSoLe(async (request) => {
     if (!studioLigadoPara(exigirAuthContext(request.contexto?.auth).usuarioId)) throw portaMaike.recusa('STUDIO_DESLIGADO', 'o MAK Studio ainda não está liberado para você', null, { especie: 'proibido' });
-  },
+  }),
   /** O que os módulos criados oferecem a relatórios, indicadores e automações, só com o que a pessoa vê. @param {any} contexto @param {string} empresaId */
   fontes: async (contexto, empresaId) => {
     const pessoa = await portaMaike.pessoa(contexto);

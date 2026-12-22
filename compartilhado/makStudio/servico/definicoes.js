@@ -41,6 +41,8 @@ export const criarServicoDeDefinicoes = (porta) => {
   const ciclo = porta.ciclo ?? CICLO_DO_STUDIO;
   /** @param {Acesso} acesso @param {string} acao */
   const exigir = (acesso, acao) => { if (!acesso.construtor.includes(acao)) negarAcao(); };
+  /** De onde a pessoa pediu, quando ela diz: a definição vale para o cliente, mas a empresa tem de ser dela. @param {Acesso} acesso @param {string} [empresaId] */
+  const exigirEmpresa = (acesso, empresaId) => { if (empresaId !== undefined && !acesso.podeNaEmpresa(empresaId)) naoAchei('a empresa'); };
   /** @param {Armazem} a @param {string} id */
   const ler = async (a, id) => (await a.lerDefinicao(id)) ?? naoAchei('a definição');
   /** @param {Armazem} a @param {string} [proprioId] */
@@ -89,7 +91,7 @@ export const criarServicoDeDefinicoes = (porta) => {
   const comando = (operacao, permissao, fazer) => (/** @type {any} */ quem, /** @type {P} */ p) => porta.transacao(quem, async (a, acesso) => {
     exigir(acesso, permissao);
     const { operation_id, ...conteudo } = p;
-    if (p.empresa_id !== undefined && !acesso.podeNaEmpresa(p.empresa_id)) naoAchei('a empresa');
+    exigirEmpresa(acesso, p.empresa_id);
     const { repetido, resposta } = await a.umaVezSo(OPERACOES_DA_DEFINICAO[operacao], operation_id, conteudo, () => fazer(a, acesso, p));
     const definicao = await ler(a, resposta.id);
     const { problemas } = ciclo.conferir(definicao.rascunho, await contexto(a, definicao.id));
@@ -196,10 +198,11 @@ export const criarServicoDeDefinicoes = (porta) => {
 
     /**
      * Tudo o que existe, sem os documentos: com o que a lista mostra (os módulos que um aplicativo junta, se funciona sem
-     * internet, quando mudou e quantos registros reais há nas empresas da pessoa). @param {any} quem
+     * internet, quando mudou e quantos registros reais há nas empresas da pessoa). @param {any} quem @param {{ empresa_id?: string }} [de]
      */
-    listar: (quem) => porta.transacao(quem, async (a, acesso) => {
+    listar: (quem, de = {}) => porta.transacao(quem, async (a, acesso) => {
       exigir(acesso, 'visualizar');
+      exigirEmpresa(acesso, de.empresa_id);
       const detalhes = new Map((await a.detalhesDaLista()).map((x) => [x.id, x]));
       return (await a.listarDefinicoes()).map((d) => {
         const x = detalhes.get(d.id);
@@ -213,16 +216,18 @@ export const criarServicoDeDefinicoes = (porta) => {
       });
     }),
 
-    /** A definição com o que mudaria ao publicar, os campos já publicados (que só se aposentam) e as versões que ela tem. @param {any} quem @param {string} id */
-    abrir: (quem, id) => porta.transacao(quem, async (a, acesso) => {
+    /** A definição com o que mudaria ao publicar, os campos já publicados (que só se aposentam) e as versões que ela tem. @param {any} quem @param {string} id @param {{ empresa_id?: string }} [de] */
+    abrir: (quem, id, de = {}) => porta.transacao(quem, async (a, acesso) => {
       exigir(acesso, 'visualizar');
+      exigirEmpresa(acesso, de.empresa_id);
       const [definicao, ultima] = [await ler(a, id), await a.ultimaVersao(id)];
       return { definicao, publicados: publicados(ultima), publicacao: ciclo.paraPublicar(definicao.rascunho, ultima?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id) };
     }),
 
-    /** O que mudou entre duas versões: sem `de`, desde a última publicada; sem `ate`, até o rascunho. @param {any} quem @param {{ id: string, de?: number, ate?: number }} p */
-    comparar: (quem, { id, de, ate }) => porta.transacao(quem, async (a, acesso) => {
+    /** O que mudou entre duas versões: sem `de`, desde a última publicada; sem `ate`, até o rascunho. @param {any} quem @param {{ id: string, de?: number, ate?: number, empresa_id?: string }} p */
+    comparar: (quem, { id, de, ate, empresa_id }) => porta.transacao(quem, async (a, acesso) => {
       exigir(acesso, 'visualizar');
+      exigirEmpresa(acesso, empresa_id);
       const d = await ler(a, id);
       const doc = async (/** @type {number|undefined} */ n) => ((n === undefined ? await a.ultimaVersao(id) : (await a.lerVersoes([{ definicao_id: id, numero: n }]))[0]) ?? naoAchei('a versão')).documento;
       return { mudancas: ciclo.comparar(await doc(de), ate === undefined ? d.rascunho : await doc(ate)) };

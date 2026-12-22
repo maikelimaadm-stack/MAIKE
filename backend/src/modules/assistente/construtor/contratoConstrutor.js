@@ -17,7 +17,11 @@
  *  - `simular(definicao, ctx)`: o que aconteceria, só lendo;
  *  - `operacoes`: as operações do catálogo que gravam (`criar`, `alterar`). `null` = a frente ainda não tem onde gravar:
  *    a conversa desenha e mostra a prévia, sem Confirmar;
- *  - `corpo` e `deCorpo`: ida e volta para o corpo da rota que grava;
+ *  - `corpo` e `deCorpo`: ida e volta para o corpo da rota que grava. Quem grava por alterações (o MAK Studio) recebe também
+ *    o registro lido e a lista inteira de alterações desde ele;
+ *  - `normalizar(alteracoes)`: acerta, sem adivinhar, o jeito de escrever da IA antes de aplicar (opcional);
+ *  - `mudancas(antes, depois)`: as linhas do cartão de quem altera; sem ela, a diferença entre os dois resumos;
+ *  - `atual(definicao)`: a definição gravada como a IA precisa ver para citar o que existe (opcional);
  *  - `consulta`: a leitura do catálogo que traz a definição gravada, e como achá-la na resposta.
  *
  * A validação é fail-closed: construtor com problema derruba a subida, nunca aparece pela metade.
@@ -26,13 +30,15 @@
 import { AppError } from '../../../shared/errors/AppError.js';
 import { EXECUTAVEIS } from '../../../plataforma/porta/executorDeOperacoes.js';
 import { CATALOGO } from '../../../catalogoSistema/catalogoSistema.js';
+import { TAMANHO_ROTULO, partirLinha } from '../assistenteCartaoCompleto.js';
 import { validarEntrada } from '../assistenteFiltros.js';
 
 /**
  * @typedef {Record<string, any>} Definicao
  * @typedef {{ codigo: string, mensagem: string, caminho?: string, indice?: number, impede?: 'rascunho' | 'publicacao' }} Problema
  * @typedef {{ rotulo: string, valor: string }} Linha
- * @typedef {{ contexto: any, empresaId: string, autorizacao: any }} ContextoDoConstrutor
+ * @typedef {{ contexto: any, empresaId: string, autorizacao: any, id?: string | null, ler?: (operacao: string) => Promise<any> }} ContextoDoConstrutor `id`: a definição que está sendo mudada; `ler`: uma leitura do catálogo, com a permissão da pessoa
+ * @typedef {{ registro: any, alteracoes: any[] }} OrigemDoCorpo
  * @typedef {Linha[] | { linhas: Linha[], avisos?: string[] }} Simulacao
  * @typedef {{ op: string, descricao: string, campos?: any, exemplo?: Record<string, any> }} AlteracaoDeclarada
  * @typedef {{
@@ -41,13 +47,16 @@ import { validarEntrada } from '../assistenteFiltros.js';
  *   consulta?: { operacao: string, achar: (corpo: any, id: string) => any } | null,
  *   alteracoes: readonly AlteracaoDeclarada[],
  *   vazia: () => Definicao,
- *   aplicar: (definicao: Definicao, alteracoes: any[]) => { ok: true, definicao: Definicao } | { ok: false, problemas: Problema[] },
- *   conferir: (definicao: Definicao, ctx: ContextoDoConstrutor) => { problemas: Problema[] },
+ *   normalizar?: (alteracoes: any[]) => any[],
+ *   aplicar: (definicao: Definicao, alteracoes: any[], registro?: any) => { ok: true, definicao: Definicao } | { ok: false, problemas: Problema[] },
+ *   conferir: (definicao: Definicao, ctx: ContextoDoConstrutor) => { problemas: Problema[] } | Promise<{ problemas: Problema[] }>,
  *   vocabulario: (ctx: ContextoDoConstrutor) => any,
- *   resumir: (definicao: Definicao) => Linha[],
+ *   resumir: (definicao: Definicao, ctx: ContextoDoConstrutor) => Linha[] | Promise<Linha[]>,
+ *   mudancas?: (antes: Definicao, depois: Definicao, ctx: ContextoDoConstrutor) => Linha[] | Promise<Linha[]>,
+ *   atual?: (definicao: Definicao) => any,
  *   simular?: (definicao: Definicao, ctx: ContextoDoConstrutor) => Simulacao | Promise<Simulacao>,
- *   corpo?: (definicao: Definicao) => Record<string, any>,
- *   deCorpo?: (corpo: Record<string, any>) => Definicao,
+ *   corpo?: (definicao: Definicao, origem?: OrigemDoCorpo) => Record<string, any>,
+ *   deCorpo?: (corpo: Record<string, any>, registro?: any) => Definicao,
  *   deRegistro?: (registro: any) => Definicao,
  * }} Construtor
  */
@@ -55,8 +64,6 @@ import { validarEntrada } from '../assistenteFiltros.js';
 const PADRAO = /^[a-z][a-z0-9_]{1,39}$/;
 /** Alterações por proposta: cabe um módulo inteiro, não um texto sem fim. */
 export const MAX_ALTERACOES = 100;
-/** O cartão mostra até 20 linhas; duas ficam para a ordem e o registro. */
-export const LINHAS_NO_CARTAO = 18;
 
 /** Problemas de um construtor (lista vazia = válido). @param {any} c @returns {string[]} */
 export const problemasDoConstrutor = (c) => {
@@ -105,18 +112,16 @@ export const montarConstrutores = (lista) => {
 export const ligarConstrutor = (peca, { contexto = (ctx) => ctx, ...ligacao }) => Object.freeze({
   ...peca,
   ...ligacao,
-  conferir: (/** @type {Definicao} */ d, /** @type {ContextoDoConstrutor} */ ctx) => peca.conferir(d, contexto(ctx)),
-  vocabulario: (/** @type {ContextoDoConstrutor} */ ctx) => peca.vocabulario(contexto(ctx)),
-  ...(peca.simular ? { simular: (/** @type {Definicao} */ d, /** @type {ContextoDoConstrutor} */ ctx) => peca.simular(d, contexto(ctx)) } : {}),
+  conferir: async (/** @type {Definicao} */ d, /** @type {ContextoDoConstrutor} */ ctx) => peca.conferir(d, await contexto(ctx)),
+  vocabulario: async (/** @type {ContextoDoConstrutor} */ ctx) => peca.vocabulario(await contexto(ctx)),
+  ...(peca.simular ? { simular: async (/** @type {Definicao} */ d, /** @type {ContextoDoConstrutor} */ ctx) => peca.simular(d, await contexto(ctx)) } : {}),
 });
 
-/** Linhas de um cartão: o que não couber do resumo vira "e mais N"; a simulação sempre aparece. @param {Linha[]} resumo @param {Linha[]} simulacao */
-export const caberNoCartao = (resumo, simulacao) => {
-  const daSimulacao = simulacao.slice(0, 8);
-  const vagas = LINHAS_NO_CARTAO - daSimulacao.length;
-  if (resumo.length <= vagas) return [...resumo, ...daSimulacao];
-  return [...resumo.slice(0, vagas - 1), { rotulo: 'E mais', valor: `${resumo.length - vagas + 1} itens` }, ...daSimulacao];
-};
+/**
+ * As linhas do cartão: tudo o que vai ser gravado e o que a simulação mostrou, sem cortar (D-PROD-754 e 762). Nome ou valor
+ * comprido continua na linha de baixo. @param {Linha[]} linhas @returns {Linha[]}
+ */
+export const linhasDoConstrutor = (linhas) => linhas.flatMap(({ rotulo, valor }) => (rotulo.length > TAMANHO_ROTULO ? partirLinha(`${rotulo.slice(0, TAMANHO_ROTULO - 1)}…`, `${rotulo}: ${valor}`) : partirLinha(rotulo, valor)));
 
 /**
  * `aplicar` pronto para quem não tem o seu (o MAK Studio tem): cada alteração confere os próprios campos e muda a cópia.

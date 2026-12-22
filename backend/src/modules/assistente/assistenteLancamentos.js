@@ -55,6 +55,12 @@ export const VALIDADE_VALE_MS = 15 * 60 * 1000;
 export const MAX_PASSOS_ENCADEADOS = 12;
 export const TAMANHO_MAXIMO_VALE = 24000;
 
+/**
+ * D-PROD-762: criar e mudar no MAK Studio pede um documento inteiro, que só o construtor confere e mostra. Montado à mão pela
+ * IA, o pedido volta recusado sem dizer à pessoa o que faltou.
+ */
+export const SO_PELO_CONSTRUTOR = Object.freeze(new Set(['studio.definicao.criar', 'studio.definicao.alterar']));
+
 export const DEFINICOES_LANCAMENTO = Object.freeze([
   {
     name: 'formato_lancamento',
@@ -311,9 +317,11 @@ const REGISTRO_DA_ROTA = {
   '/operacoes-financeiras/:id': { tipo: 'lançamento financeiro', buscar: (p, c, e, id) => p.operacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { numero: true } }), rotulo: (r) => `nº ${r.numero}` },
   '/titulos-financeiros/:id': { tipo: 'título', buscar: (p, c, e, id) => p.tituloFinanceiro.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { vencimento: true, valor: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} · vence ${DATA(r.vencimento.toISOString())}` },
   '/automacoes/:id': { tipo: 'automação', buscar: (p, c, e, id) => p.automacao.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { nome: true, ativo: true } }), rotulo: (r) => `${r.nome}${r.ativo ? '' : ' (desligada)'}` },
+  // Definição do MAK Studio vale para o cliente, não para uma fazenda.
+  '/studio/definicoes/:id': { tipo: 'módulo ou aplicativo', buscar: (p, c, _e, id) => p.definicao.findFirst({ where: { cliente_id: c, id }, select: { nome: true } }), rotulo: (r) => r.nome },
   '/liquidacoes-financeiras/:id': { tipo: 'baixa', buscar: (p, c, e, id) => p.liquidacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { valor: true, data: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} em ${DATA(r.data.toISOString())}` },
 };
-const ROTULO_REGISTRO = Object.freeze({ '/automacoes/:id': 'Automação', '/operacoes-financeiras/:id': 'Lançamento', '/titulos-financeiros/:id': 'Título', '/liquidacoes-financeiras/:id': 'Baixa' });
+const ROTULO_REGISTRO = Object.freeze({ '/studio/definicoes/:id': 'Módulo', '/automacoes/:id': 'Automação', '/operacoes-financeiras/:id': 'Lançamento', '/titulos-financeiros/:id': 'Título', '/liquidacoes-financeiras/:id': 'Baixa' });
 
 /** Junta, por leitor, os ids citados em qualquer nível do corpo. @param {any} corpo */
 export const idsDoCorpo = (corpo) => {
@@ -699,6 +707,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
     executar: async (nome, entrada) => {
       const fn = Object.prototype.hasOwnProperty.call(ferramentas, nome) ? ferramentas[/** @type {keyof typeof ferramentas} */ (nome)] : null;
       if (!fn) return { erro: `ferramenta desconhecida: ${nome}` };
+      if (SO_PELO_CONSTRUTOR.has(/** @type {any} */ (entrada)?.operacao)) throw erro('módulo e aplicativo se criam e se mudam com vocabulario_construcao e propor_construcao, não por aqui');
       return fn(/** @type {any} */ (validarEntrada(schemas.get(nome), entrada ?? {}, nome)));
     },
   };
