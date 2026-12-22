@@ -198,6 +198,8 @@ const semearUsoDoStudio = async () => {
   return studio;
 };
 
+/** O uso como a ficha o oferece. @type {Record<string, string>} */
+const USO = { Combustível: 'Operacional', Defensivo: 'Lavoura', Suplemento: 'Nutrição Animal', Medicamento: 'Produção Animal' };
 /** D-PROD-749: campos criados em Produtos, como na imagem aprovada. */
 const semearCampos = async () => {
   const studio = criarServidorDoStudio({ agora: AGORA, cadastros: { parceiro: { f1: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL', ativo: true, dados: {}, listas: {} }, f2: { id: 'f2', rotulo: 'INSUMOS DO VALE', ativo: true, dados: {}, listas: {} } } } });
@@ -211,8 +213,11 @@ const semearCampos = async () => {
     'p-glifosato': { c_principio: 'GLIFOSATO 480 G/L', c_classe: 'o_5', c_fabricante: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL' }, c_vence: '2027-06-30' },
     'p-ureia': { c_principio: 'NITROGÊNIO 45%', c_fabricante: { id: 'f2', rotulo: 'INSUMOS DO VALE' } },
   };
-  const produtos = studio.cadastroComExtras('produto', '/produtos', PRODUTOS.map((p) => ({ ...p, extras: extras[p.id] ?? {} })));
-  return { ...studio, responder: async (/** @type {any} */ req) => (await studio.responder(req)) ?? produtos(req) };
+  const produtos = studio.cadastroComExtras('produto', '/produtos', PRODUTOS.map((p) => ({ ...p, tipo_uso: USO[p.tipo_uso] ?? p.tipo_uso, extras: extras[p.id] ?? {} })));
+  // As listas da ficha: sem elas, os campos do sistema apareceriam vazios na foto.
+  const lista = (/** @type {string} */ campo) => [...new Set(PRODUTOS.map((p) => p[campo]))].map((nome, i) => ({ ...comum, id: `${campo}-${i}`, nome, sigla: nome, descricao: nome, ativo: true, status: 'Ativo' }));
+  const listas = { '/categorias': lista('categoria'), '/marcas': { items: lista('marca'), next_cursor: null, has_more: false, total: 3, limit: 500 }, '/unidades-medida': [['L', 'LITRO'], ['KG', 'QUILO'], ['UN', 'UNIDADE']].map(([sigla, descricao]) => ({ ...comum, id: `u-${sigla}`, sigla, descricao, ativo: true })) };
+  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? produtos(req)) };
 };
 
 /**

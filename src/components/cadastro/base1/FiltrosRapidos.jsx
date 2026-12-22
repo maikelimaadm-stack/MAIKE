@@ -875,8 +875,13 @@ export default function FiltrosRapidos({
 
   const porId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns]);
   const automaticos = useMemo(
-    () => (defaultIds ? defaultIds : filtrosRapidosAutomaticos(columns, rows, getFieldValue)),
-    [defaultIds, columns, rows, getFieldValue],
+    () => {
+      if (defaultIds) return defaultIds;
+      const ids = filtrosRapidosAutomaticos(columns, rows, getFieldValue);
+      // No celular cabem duas ou três pílulas: a do campo que a própria pessoa criou vem antes.
+      return celular ? [...ids].sort((a, b) => Number(Boolean(porId.get(b)?.filtroRapido)) - Number(Boolean(porId.get(a)?.filtroRapido))) : ids;
+    },
+    [defaultIds, columns, rows, getFieldValue, celular, porId],
   );
   const cobertas = useMemo(() => new Set(daTela.map((f) => f.coluna).filter(Boolean)), [daTela]);
   // A coluna coberta por um filtro da tela não ganha pílula própria, nem salva de antes (D-PROD-237: sem duas pílulas

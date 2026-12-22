@@ -51,7 +51,7 @@ export const prepararMaisCampos = (extensao) => {
       if (controle === "data" || controle === "data_hora" || controle === "hora") return String(x ?? "").localeCompare(String(y ?? ""));
       return null;
     },
-    /** O que entra no fim da segunda linha do celular. @param {any} item @returns {string[]} */
+    /** O que entra na segunda linha do celular. @param {any} item @returns {string[]} */
     naLinha: (item) => campos.filter((c) => NA_LINHA.includes(controleDe(c)) && !ehDinheiro(c)).map((c) => valorNoRegistro(c, item?.extras?.[c.id], { comUnidade: true })).filter(Boolean).slice(0, 3),
     /** Nome e texto do que está preenchido, para a ficha impressa. @param {any} item */
     preenchidos: (item) => campos.map((c) => ({ id: String(c.id), rotulo: String(c.rotulo), texto: valorNoRegistro(c, item?.extras?.[c.id]) })).filter((x) => x.texto),

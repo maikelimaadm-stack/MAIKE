@@ -204,13 +204,14 @@ describe('em Produtos', () => {
     const pendencia = { id: 1, entidade: 'Produto', operacao: 'update', registroId: 'p1', situacao: /** @type {const} */ ('aguardando'), dados: { extras: { c_principio: 'novo' } }, empresaId: 'emp-1' };
     expect(aplicarPendenciasNaListaBase1([{ id: 'p1', extras: { c_principio: 'velho', c_classe: 'o_5' } }], [pendencia], { entidade: 'Produto', empresaId: 'emp-1' }).items[0].extras).toEqual({ c_principio: 'novo', c_classe: 'o_5' });
   });
-  it('no celular, os valores entram no fim da segunda linha', async () => {
+  it('no celular, os valores entram na segunda linha, logo depois da categoria, e o filtro deles vem primeiro', async () => {
     estado.largura = 390;
     await servidor.semearExtensao('produto', 'Produtos', CAMPOS);
     await abrir('Produtos');
     const cartao = (await screen.findByText('GLIFOSATO')).closest('[data-testid="produto-card-celular"]');
-    await waitFor(() => expect(cartao.isConnected ? cartao : screen.getByText('GLIFOSATO').closest('[data-testid="produto-card-celular"]')).toHaveTextContent('Glifosato 480 g/l · Classe 5 · Agropecuária Central'));
+    await waitFor(() => expect(cartao.isConnected ? cartao : screen.getByText('GLIFOSATO').closest('[data-testid="produto-card-celular"]')).toHaveTextContent('DEFENSIVOS · Glifosato 480 g/l · Classe 5 · Agropecuária Central'));
     expect(screen.queryByText(/12,50/)).toBeNull();
+    expect(document.querySelector('.b1-fr')?.textContent).toMatch(/^\W*Filtro\W*Classe toxicológica/);
   });
   it('a planilha da empresa leva as colunas no fim, uma linha por produto', async () => {
     const { montarCsvDeProdutos } = await import('@/domain/produtos/csvProduto');
