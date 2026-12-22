@@ -1,6 +1,6 @@
 # MAIKE — Lixeira de 30 dias: runbook de release (D-PROD-730)
 
-> **Estado: `SCHEMA_APPLIED_PROD: NÃO`.** Só o proprietário libera a aplicação.
+> **Estado: `SCHEMA_APPLIED_PROD: SIM`** (2026-12-22, 11:07 UTC; ver §8). Liberada pelo proprietário.
 
 Molde: [`MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md`](./MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md) (D-PROD-703).
 
@@ -210,3 +210,4 @@ identificador do banco local no lugar do de produção, num banco com as 125 mig
 | Data | O quê |
 |---|---|
 | 2026-12-22 | Preparada e testada só em PostgreSQL 16 local. Nada aplicado em produção |
+| 2026-12-22 | Aplicada em produção pelo §3, com a confirmação do proprietário. Conferência do §4: 126 concluídas, 0 com falha, mesmo SHA-256, tabela vazia, RLS ligado, sem acesso de `anon` e `authenticated` |
