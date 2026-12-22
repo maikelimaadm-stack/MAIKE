@@ -54,14 +54,19 @@ export async function abrirMenuDeEscolhaNoSistema(botao, { titulo, opcoes, valor
   return { cancelou: true };
 }
 
-/** Onde o menu abre, pelo retângulo do campo. `itens`: as opções mais a de limpar. @param {DOMRect} r @param {number} itens @param {boolean} comPesquisa */
+/** Largura do `.b1l-menu` (264px, menos em tela estreita), para saber se ele cabe à esquerda do campo. */
+const larguraDoMenu = () => Math.min(264, window.innerWidth - 32);
+
+/** Onde o menu abre, pelo retângulo do campo: pela borda direita dele ou, num botão da esquerda da tela, pela esquerda. `itens`: as opções mais a de limpar. @param {DOMRect} r @param {number} itens @param {boolean} comPesquisa */
 const posicaoDoMenu = (r, itens, comPesquisa) => {
   const teto = window.innerHeight * 0.55;
   const alto = Math.min(itens * 42 + 16 + (comPesquisa ? 56 : 0), teto);
-  const direita = Math.max(12, window.innerWidth - r.right);
+  const pelaEsquerda = r.width > 0 && r.right - larguraDoMenu() < 12;
+  const lado = pelaEsquerda ? { left: Math.max(12, r.left) } : { right: Math.max(12, window.innerWidth - r.right) };
+  const canto = pelaEsquerda ? "left" : "right";
   return r.bottom + 8 + alto < window.innerHeight - 12
-    ? { top: r.bottom + 6, right: direita, maxHeight: Math.min(teto, window.innerHeight - r.bottom - 24), transformOrigin: "top right" }
-    : { bottom: window.innerHeight - r.top + 6, right: direita, maxHeight: Math.min(teto, r.top - 24), transformOrigin: "bottom right" };
+    ? { top: r.bottom + 6, ...lado, maxHeight: Math.min(teto, window.innerHeight - r.bottom - 24), transformOrigin: `top ${canto}` }
+    : { bottom: window.innerHeight - r.top + 6, ...lado, maxHeight: Math.min(teto, r.top - 24), transformOrigin: `bottom ${canto}` };
 };
 
 /**

@@ -25,6 +25,8 @@
  * D-PROD-613 — conversa por voz dentro do sistema, como no desenho aprovado: no modo conversa o painel some
  * (sem cabeçalho, sem fundo e sem a lista inteira) e só flutuam sobre a tela aberta a última resposta, com os
  * cartões a confirmar, e a pílula. A tela de trás continua visível e tocável. Só visual.
+ *
+ * D-PROD-759 — o clipe: foto, PDF ou planilha vai junto com a mensagem. Só aparece para quem está no piloto de documentos.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
@@ -34,6 +36,8 @@ import TextoAssistente from '@/components/assistente/TextoAssistente';
 import EsferaMakIA from '@/components/assistente/EsferaMakIA';
 import useConversaAoVivo from '@/hooks/useConversaAoVivo';
 import useVozDoAssistente, { ehIOS, palavrasDe } from '@/hooks/useVozDoAssistente';
+import useAnexosDoAssistente from '@/hooks/useAnexosDoAssistente';
+import { ArquivosDaFala, BandejaDeAnexos, BotaoDeAnexar } from '@/components/assistente/AnexosDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { avisarPainelDoChat, conversaDaTela, registrarPainelDoChat, valeDaTela } from '@/domain/assistente/conversaDaTela';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
@@ -109,6 +113,9 @@ const acoesValidas = (acoes) =>
     }))
     .slice(-3);
 
+/** O servidor encadeia até 12 cartões numa resposta (`MAX_PASSOS_ENCADEADOS`): esconder um seria pedir o Confirmar sem mostrar. */
+const MAX_CARTOES = 12;
+
 /**
  * Cartões de lançamento válidos vindos do servidor (D-PROD-596). O `vale` volta ao
  * servidor no Confirmar; o resto é só para mostrar.
@@ -131,7 +138,7 @@ export const lancamentosValidos = (acoes) =>
       ...(valeDaTela(a.vale) ? { chamada: String(a.chamada ?? ''), feito: String(a.feito ?? '') } : {}),
       estado: /** @type {'pendente'} */ ('pendente'),
     }))
-    .slice(-3);
+    .slice(-MAX_CARTOES);
 
 /**
  * D-PROD-623 — as falas guardadas no servidor, no formato da lista do chat. Cartão com vale volta pendente (o servidor
@@ -151,7 +158,7 @@ export const falasDoServidor = (mensagens) =>
           return { ...cartao, vale: '', estado: /** @type {'lancado'} */ ('lancado'), mensagem: typeof c.mensagem === 'string' ? c.mensagem.slice(0, 80) : '' };
         })
         .filter(Boolean)
-        .slice(-3);
+        .slice(-MAX_CARTOES);
       return { papel: f.papel, texto: f.texto, ...(lancamentos.length ? { lancamentos } : {}) };
     });
 
@@ -161,6 +168,9 @@ const sugestoes = () => conversaDaTela()?.sugestoes() ?? [
   t("settings.cadastraOFornecedorAgroSilva", "Cadastra o fornecedor Agro Silva"),
   t("settings.lanca50KgDeUreiaNoGalpao", "Lança 50 kg de ureia no galpão como saldo de implantação"),
 ];
+
+/** O pedido de quem manda só o arquivo, sem escrever nada. */
+const pedidoDoDocumento = () => t("settings.mandeiEsteDocumento", "Mandei este documento. Diga o que é e prepare o lançamento dele; o que faltar ou estiver em dúvida, me pergunte.");
 
 /** Sem roteador (testes, telas fora do shell): navegação normal do navegador. @param {string} url */
 const navegarPadrao = (url) => window.location.assign(url);
@@ -172,7 +182,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const [aberto, setAberto] = useState(false);
   // Lido na volta da resposta: fechado o painel, a resposta falada não toca (não haveria como calá-la).
   const abertoRef = useRef(false);
-  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, doCartao?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
+  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, doCartao?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>, arquivos?: Array<{ nome: string, forma: import('@/domain/assistente/anexos').FormaDoArquivo }>, soArquivo?: boolean}>} */ ([]));
   const [texto, setTexto] = useState('');
   const [carregando, setCarregando] = useState(false);
   // Resposta em andamento (texto que já chegou) e a consulta que está rodando.
@@ -192,6 +202,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const [conversa, setConversa] = useState(false);
   // D-PROD-639: conversa ao vivo (Realtime) para quem está no piloto; os outros seguem com a conversa em turnos.
   const aoVivo = useConversaAoVivo({ empresaId: empresaId ?? null, ativo: aberto });
+  // D-PROD-759: foto, PDF e planilha, para quem está no piloto.
+  const anexos = useAnexosDoAssistente({ empresaId: empresaId ?? null, ativo: aberto });
   const conversaRef = useRef(false);
   const [pausada, setPausada] = useState(false);
   const silenciosRef = useRef(0);
@@ -232,8 +244,15 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   }, [falas, carregando, aberto, parcial, status]);
 
   const enviar = async (pergunta, { porVoz = false } = {}) => {
-    const p = String(pergunta ?? '').trim();
+    const comArquivos = !anexos.livre;
+    const escrito = String(pergunta ?? '').trim();
+    const p = escrito || (comArquivos ? pedidoDoDocumento() : '');
     if (!p || carregando) return;
+    // Ainda subindo, ou sem internet: a frase (falada também) espera no campo.
+    if (comArquivos && !anexos.pronto) {
+      setTexto(escrito);
+      return;
+    }
     voz.calar();
     if (!empresaId) {
       setFalas((f) => [...f, { papel: 'usuario', texto: p }, { papel: 'assistente', texto: t("settings.escolhaUmaFazendaNoTopoDaTela", "Escolha uma fazenda no topo da tela para eu poder consultar."), erro: true }]);
@@ -250,24 +269,36 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       .slice(-MAX_HISTORICO)
       .map((f) => ({ papel: f.papel, texto: `${f.texto}${notaDosCartoes(f)}`.slice(0, 4000) }));
     grudadoRef.current = true;
-    setFalas((f) => [...f, { papel: 'usuario', texto: p }]);
+    const arquivos = anexos.itens.map(({ nome, forma }) => ({ nome, forma }));
+    setFalas((f) => [...f, { papel: 'usuario', texto: p, ...(comArquivos ? { arquivos, soArquivo: !escrito } : {}) }]);
     setTexto('');
     setCarregando(true);
     setParcial('');
-    setStatus(t("settings.pensando", "Pensando…"));
+    setStatus(comArquivos ? t("settings.lendoODocumento", "Lendo o documento…") : t("settings.pensando", "Pensando…"));
     const empresaDaPergunta = empresaId;
     const aindaMesmaFazenda = () => empresaAtualRef.current === empresaDaPergunta;
     const cancelar = new AbortController();
     cancelarRef.current = cancelar;
     let juntou = '';
     let estourou = false;
-    const relogio = setTimeout(() => {
+    // O prazo da resposta só começa depois de ler o documento, que tem o prazo dele.
+    const contarPrazo = () => setTimeout(() => {
       estourou = true;
       cancelar.abort();
     }, PRAZO_RESPOSTA_MS);
+    let leu = !comArquivos;
+    let relogio = comArquivos ? undefined : contarPrazo();
     try {
+      let documentos = anexos.naConversa();
+      if (comArquivos) {
+        documentos = await anexos.ler({ signal: cancelar.signal });
+        if (!aindaMesmaFazenda()) return;
+        leu = true;
+        relogio = contarPrazo();
+        setStatus(t("settings.pensando", "Pensando…"));
+      }
       const r = await perguntarAssistenteAoVivo(
-        { empresa_id: empresaId, pergunta: p.slice(0, 1000), tela, historico, ...(porVoz ? { por_voz: true } : {}) },
+        { empresa_id: empresaId, pergunta: p.slice(0, 1000), tela, historico, ...(porVoz ? { por_voz: true } : {}), ...(documentos.length ? { documentos } : {}) },
         {
           signal: cancelar.signal,
           aoTexto: (pedaco) => {
@@ -299,6 +330,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       }
     } catch (erro) {
       if (!aindaMesmaFazenda()) return;
+      // Não leu: os arquivos continuam na bandeja e o texto volta para o campo.
+      if (!leu) setTexto(escrito);
       if (estourou) {
         setFalas((f) => [...f, { papel: 'assistente', texto: t("settings.demorouDemaisParaResponderTenteDeNovo", "Demorou demais para responder. Tente de novo."), erro: true }]);
         if (porVoz && abertoRef.current) falarEDepoisOuvir(MENSAGEM_DEMOROU);
@@ -589,6 +622,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         const numero = r.registro?.numero;
         const mensagem = numero !== undefined && numero !== null && numero !== '' ? `nº ${numero}` : '';
         mudarCartao(indiceFala, indiceCartao, { estado: 'lancado', mensagem });
+        anexos.encerrarDocumento();
         return { lancado: true, mensagem };
       }
       const mensagem = r?.mensagem || t("settings.naoConseguiLancarConfiraOsDadosE", "Não consegui lançar. Confira os dados e peça de novo.");
@@ -737,7 +771,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                         ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' }
                         : { background: conversa ? 'var(--ds-superficie)' : 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }
                   }>
-                  {f.papel === 'assistente' && !f.erro ? <TextoAssistente texto={f.texto} /> : f.texto}
+                  {f.arquivos?.length ? <ArquivosDaFala arquivos={f.arquivos} /> : null}
+                  {f.papel === 'assistente' && !f.erro ? <TextoAssistente texto={f.texto} /> : f.soArquivo ? null : f.arquivos?.length ? <span className="mt-2 block px-1">{f.texto}</span> : f.texto}
                   {f.acoes?.length ? (
                     <div className="mt-2 space-y-2" data-testid="assistente-acoes">
                       {f.acoes.map((acao, j) =>
@@ -894,13 +929,16 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </div>
             </div>
           ) : (
+          <>
+          {!carregando ? <BandejaDeAnexos itens={anexos.itens} aviso={anexos.aviso} esperando={anexos.esperando} aoRemover={anexos.remover} /> : null}
           <form
             className="flex items-end gap-2 border-t border-[color:var(--ds-linha)] px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!carregando && responderAoCartao(texto, false)) return;
+              if (!carregando && anexos.livre && responderAoCartao(texto, false)) return;
               enviar(texto);
             }}>
+            {anexos.disponivel ? <BotaoDeAnexar aoEscolher={anexos.adicionar} desativado={carregando || voz.ouvindo} /> : null}
             <textarea
               data-testid="assistente-campo"
               aria-label={t("settings.suaPergunta", "Sua pergunta")}
@@ -915,12 +953,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
-                  if (!carregando && responderAoCartao(texto, false)) return;
+                  if (!carregando && anexos.livre && responderAoCartao(texto, false)) return;
                   enviar(texto);
                 }
               }}
-              placeholder={voz.ouvindo ? t("settings.ouvindoPodeFalar", "Ouvindo… pode falar") : voz.podeOuvir ? t("settings.escrevaOuToqueNoMicrofone", "Escreva ou toque no microfone") : t("settings.escrevaSuaPergunta", "Escreva sua pergunta")}
-              className="min-h-[44px] flex-1 resize-none rounded-[22px] border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-4 py-2 text-base text-[color:var(--ds-texto)]"
+              placeholder={voz.ouvindo ? t("settings.ouvindoPodeFalar", "Ouvindo… pode falar") : voz.podeOuvir && !anexos.disponivel ? t("settings.escrevaOuToqueNoMicrofone", "Escreva ou toque no microfone") : t("settings.escrevaSuaPergunta", "Escreva sua pergunta")}
+              className="min-h-[44px] min-w-0 flex-1 resize-none rounded-[22px] border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-4 py-2 text-base text-[color:var(--ds-texto)]"
             />
             {carregando ? (
               <button
@@ -941,7 +979,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 style={{ background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' }}>
                 <Square size={16} aria-hidden />
               </button>
-            ) : voz.podeOuvir && !texto.trim() ? (
+            ) : voz.podeOuvir && !texto.trim() && anexos.livre ? (
               <>
                 {(voz.podeFalar || aoVivo.disponivel) && !segurando ? (
                   <button
@@ -974,13 +1012,14 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 type="submit"
                 data-testid="assistente-enviar"
                 aria-label={t("settings.enviar", "Enviar")}
-                disabled={!texto.trim()}
+                disabled={anexos.livre ? !texto.trim() : !anexos.pronto}
                 className="ds-botao ds-botao--icone ds-botao--principal flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-50"
                 style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
                 <Send size={18} aria-hidden />
               </button>
             )}
           </form>
+          </>
           )}
         </section>
       ) : null}

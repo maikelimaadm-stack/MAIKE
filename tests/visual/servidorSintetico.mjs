@@ -129,6 +129,8 @@ const VINCULOS_DO_GLIFOSATO = {
     },
   ],
 };
+/** D-PROD-759: o número já ligado, de quem está no piloto do MAK IA pelo WhatsApp. */
+export const WHATSAPP_LIGADO = { ligado: true, simulado: false, numero_do_canal: null, vinculos: [{ id: 'z1', canal: 'whatsapp', numero: '•••• 6666', ligado_em: '2026-11-10T12:00:00.000Z', ultimo_uso_em: null, empresa_id: EMPRESA, avisos: 'todos' }] };
 
 const pagina = (items) => ({ items, next_cursor: null, has_more: false, total: items.length, limit: 100 });
 

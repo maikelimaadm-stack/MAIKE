@@ -140,6 +140,23 @@ describe("D-PROD-535 — lista curta presa ao campo (pop-up da página)", () => 
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("M1b (D-PROD-759): botão na esquerda da tela abre o menu pela esquerda; campo da direita segue pela direita", async () => {
+    const retangulo = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    const em = (/** @type {number} */ left, /** @type {number} */ width) => /** @type {DOMRect} */ ({ left, width, right: left + width, top: 700, bottom: 744, height: 44, x: left, y: 700, toJSON: () => ({}) });
+    retangulo.mockReturnValue(em(12, 44));
+    montar();
+    await abrir();
+    expect(screen.getByRole("menu").style.left).toBe("12px");
+    expect(screen.getByRole("menu").style.right).toBe("");
+    cleanup();
+    retangulo.mockReturnValue(em(window.innerWidth - 324, 300));
+    montar();
+    await abrir();
+    expect(screen.getByRole("menu").style.right).toBe("24px");
+    expect(screen.getByRole("menu").style.left).toBe("");
+    retangulo.mockRestore();
+  });
+
   it("M2: Esc e o toque fora (no véu, que cobre também o campo) fecham sem gravar", async () => {
     const aoMudar = montar();
     await abrir();

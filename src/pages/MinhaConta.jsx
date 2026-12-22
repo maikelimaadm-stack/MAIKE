@@ -1,15 +1,17 @@
 import React, { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Briefcase, ChevronRight, KeyRound, Mail, MonitorSmartphone, Trash2, UserRound, Users } from "lucide-react";
+import { ArrowLeftRight, Briefcase, KeyRound, Mail, MessageCircle, MonitorSmartphone, Trash2, UserRound, Users } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
-import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
-import { SecaoForm } from "@/components/gestao/GestaoFormParts";
+import {
+  Acao, Bloco, CampoDeEscolha, CampoDeTexto, DadoFixo, Linha, LinhaQueAbre,
+  CLASSE_AVISO, CLASSE_AVISO_PC, CLASSE_CAMPO_PC, CLASSE_ERRO, CLASSE_ERRO_PC, CLASSE_SUCESSO, CLASSE_SUCESSO_PC,
+} from "@/components/conta/PecasDaConta";
+import WhatsappDaConta, { nomeDoNumero } from "@/components/conta/WhatsappDaConta";
+import useWhatsappDaConta from "@/hooks/useWhatsappDaConta";
 import { useMediaQuery } from "@/components/common/MobileSheet";
 import { SENHA_MINIMA, validarNovaSenhaDigitada } from "@/components/usuarios/DialogoNovaSenha";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
@@ -37,13 +39,14 @@ const PAPEL_ADMINISTRADOR = "administrador";
 /** Formulário de Alterar senha: no celular o ✓ do topo o envia por este id. */
 const FORM_SENHA = "form-alterar-senha";
 
-/** @typedef {'dados' | 'organizacao' | 'excluir'} Secao guia do computador */
-/** @typedef {'senha' | 'sair' | 'transferir' | 'excluir-organizacao' | 'excluir-conta'} Tela */
+/** @typedef {'dados' | 'whatsapp' | 'organizacao' | 'excluir'} Secao guia do computador */
+/** @typedef {'senha' | 'sair' | 'whatsapp' | 'transferir' | 'excluir-organizacao' | 'excluir-conta'} Tela */
 
 /** Título de cada tela do celular (vai para o topo). */
 const TITULO_DA_TELA = /** @type {Record<Tela, string>} */ ({
   get senha() { return t("settings.alterarSenha", "Alterar senha"); },
   get sair() { return t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos"); },
+  whatsapp: "WhatsApp",
   get transferir() { return t("settings.transferirPropriedade", "Transferir propriedade"); },
   get "excluir-organizacao"() { return t("settings.excluirOrganizacao", "Excluir organização"); },
   get "excluir-conta"() { return t("settings.excluirConta", "Excluir conta"); },
@@ -77,16 +80,6 @@ const itensExcluirOrganizacao = (guardar) => [
 export const avisoDeExcluirComPendencias = (/** @type {number} */ n) =>
   t("settings.registrosFeitosNesteAparelhoAindaNaoChegaram", { one: "{{count}} registro feito neste aparelho ainda não chegou ao sistema. Se excluir agora, eles podem não chegar. Se puder, conecte-se à internet e espere enviar antes de excluir.", other: "{{count}} registros feitos neste aparelho ainda não chegaram ao sistema. Se excluir agora, eles podem não chegar. Se puder, conecte-se à internet e espere enviar antes de excluir." }, { count: n });
 
-const CLASSE_SUCESSO = "rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800";
-const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800";
-const CLASSE_ERRO = "text-sm text-red-600";
-/** Computador e tablet: os mesmos avisos nas cores do sistema (acompanham o tema escuro). */
-const CLASSE_SUCESSO_PC = "m-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-3 text-[13px] text-[var(--ds-acento-texto)]";
-const CLASSE_AVISO_PC = "m-0 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]";
-const CLASSE_ERRO_PC = "m-0 text-[13px] text-[var(--ds-erro)]";
-/** O campo Base1 sem as maiúsculas: e-mail, senha e a palavra da confirmação aparecem como foram escritos. */
-const CLASSE_CAMPO_PC = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case");
-
 /**
  * Minha conta (D-PROD-512) — exigência das lojas de aplicativos.
  *
@@ -115,6 +108,9 @@ const CLASSE_CAMPO_PC = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case");
  *    envia o formulário (D-PROD-467: nada de barra embaixo). As outras telas têm a ação num botão largo no corpo.
  *  - os blocos (senha, sair, transferir e as duas exclusões) são os mesmos nas duas larguras.
  *
+ * D-PROD-759 — "WhatsApp": quem está no piloto vê o número ligado ao MAK IA, os avisos nele e o código para ligar.
+ * Antes disso (desligado ou no simulado), só quem administra vê a guia, com "Ainda não está disponível" e nenhum código.
+ *
  * Igual no app, no site no computador e no site no celular (R14).
  */
 export default function MinhaConta() {
@@ -127,6 +123,8 @@ export default function MinhaConta() {
     queryFn: () => getSituacaoDaExclusao(),
     staleTime: 0,
   }));
+
+  const whatsapp = useWhatsappDaConta();
 
   const [secao, setSecao] = useState(/** @type {Secao} */ ("dados"));
   const [tela, setTela] = useState(/** @type {Tela | null} */ (null));
@@ -177,6 +175,9 @@ export default function MinhaConta() {
   const email = /** @type {any} */ (user)?.email || "";
   const funcao = situacao ? (situacao.administrador_fazenda === true ? t("settings.administrador", "Administrador") : t("settings.usuario", "Usuário")) : null;
 
+  // Enquanto o WhatsApp não está ligado, só quem administra vê a guia, e ela diz que ainda não está disponível.
+  const temWhatsapp = whatsapp.disponivel || (whatsapp.respondeu && situacao?.administrador_fazenda === true);
+
   // Sem dono (ou depois de deixar de ser dono), as seções e telas que dependem disso somem.
   useEffect(() => {
     if (!dono && secao === "organizacao") setSecao("dados");
@@ -184,6 +185,12 @@ export default function MinhaConta() {
   useEffect(() => {
     if (!ehDono && (tela === "transferir" || tela === "excluir-organizacao")) setTela(null);
   }, [ehDono, tela]);
+
+  useEffect(() => {
+    if (temWhatsapp) return;
+    if (secao === "whatsapp") setSecao("dados");
+    if (tela === "whatsapp") setTela(null);
+  }, [temWhatsapp, secao, tela]);
 
   /** O servidor encerrou as outras sessões; sem token novo, esta também precisa entrar de novo. */
   const seguirOuEntrarDeNovo = (tokenTrocado, mensagem) => {
@@ -314,6 +321,7 @@ export default function MinhaConta() {
   /** Ao sair de uma tela do celular ou trocar de seção no computador, o que estava pela metade volta ao começo. */
   const limparPassos = () => {
     if (enviando || enviandoSenha || enviandoSair || enviandoTransferencia) return false;
+    whatsapp.limpar();
     setPalavra("");
     setMarcouConta(false);
     setErroConta(null);
@@ -638,6 +646,7 @@ export default function MinhaConta() {
     const corpo = {
       senha: <>{blocoSenha}{textoSeguranca}</>,
       sair: blocoSair,
+      whatsapp: <WhatsappDaConta whatsapp={whatsapp} celular />,
       transferir: <><div className="mk-fm__grupo">{linhaDono}</div>{blocoTransferir}{textoTransferir}</>,
       "excluir-organizacao": blocoExcluirOrganizacao,
       "excluir-conta": blocoExcluirConta,
@@ -687,6 +696,21 @@ export default function MinhaConta() {
             {textoSeguranca}
           </section>
 
+          {temWhatsapp ? (
+            <section className="mk-fm__secao" aria-label="MAK IA" data-testid="secao-whatsapp">
+              <div className="mk-fm__titulo">MAK IA</div>
+              <div className="mk-fm__grupo">
+                <LinhaQueAbre
+                  icone={<MessageCircle />}
+                  texto="WhatsApp"
+                  valor={!whatsapp.disponivel ? t("settings.whatsappEmBreve", "Ainda não disponível") : whatsapp.vinculos.length ? whatsapp.vinculos.map(nomeDoNumero).join(", ") : t("settings.whatsappNaoLigado", "Não ligado")}
+                  onClick={() => abrirTela("whatsapp")}
+                  testId="linha-whatsapp"
+                />
+              </div>
+            </section>
+          ) : null}
+
           {dono ? (
             <section className="mk-fm__secao" aria-label={t("settings.organizacao", "Organização")} data-testid="bloco-dono">
               <div className="mk-fm__titulo">{t("settings.organizacao", "Organização")}</div>
@@ -731,6 +755,7 @@ export default function MinhaConta() {
   // ── Computador e tablet: as guias das telas de cadastro ────────────────────────────────────────────────
   /** @type {{ id: Secao, nome: string }[]} */
   const guias = [{ id: "dados", nome: t("settings.dadosESenha", "Dados e senha") }];
+  if (temWhatsapp) guias.push({ id: "whatsapp", nome: "WhatsApp" });
   if (dono) guias.push({ id: "organizacao", nome: t("settings.organizacao", "Organização") });
   guias.push({ id: "excluir", nome: t("settings.excluirMinhaConta", "Excluir minha conta") });
   const paineis = {
@@ -742,6 +767,7 @@ export default function MinhaConta() {
         {blocoSair}
       </div>
     ),
+    whatsapp: temWhatsapp ? <WhatsappDaConta whatsapp={whatsapp} celular={false} /> : null,
     organizacao: dono ? (
       <div className="mk-conta-b1__blocos" data-testid="bloco-dono">
         {blocoDono}
@@ -772,132 +798,6 @@ export default function MinhaConta() {
 }
 
 /**
- * Um bloco da conta. Celular: o cartão da folha (o título está no topo da tela). Computador: a grade de campos dos
- * cadastros com o título do grupo. O Enter num campo não envia nada, a não ser no formulário da senha (`onSubmit`).
- *
- * @param {{
- *   celular: boolean,
- *   titulo: string,
- *   children: React.ReactNode,
- *   testId?: string,
- *   formId?: string,
- *   onSubmit?: (evento: React.FormEvent) => void,
- * }} props
- */
-function Bloco({ celular, titulo, children, testId, formId, onSubmit }) {
-  if (celular) {
-    return (
-      <div className="mk-fm__grupo">
-        {onSubmit ? (
-          <form id={formId} onSubmit={onSubmit} className="mk-conta__bloco" data-testid={testId} noValidate>{children}</form>
-        ) : (
-          <div className="mk-conta__bloco" data-testid={testId}>{children}</div>
-        )}
-      </div>
-    );
-  }
-  return (
-    <form
-      id={formId}
-      data-densidade={DENSIDADE_BASE1}
-      data-testid={testId}
-      className="b1 mg-b1-form-grid b1-form-embutido grid grid-cols-12 gap-x-3 gap-y-2"
-      onSubmit={onSubmit ?? ((e) => e.preventDefault())}
-      aria-label={titulo}
-      noValidate
-    >
-      <SecaoForm titulo={titulo} />
-      {children}
-    </form>
-  );
-}
-
-/**
- * Textos e botões do bloco: no computador ocupam a linha inteira da grade; no celular seguem soltos no cartão.
- *
- * @param {{ celular: boolean, children: React.ReactNode, testId?: string }} props
- */
-function Linha({ celular, children, testId }) {
-  if (celular) return <>{children}</>;
-  return <div className="col-span-12 flex min-w-0 flex-col gap-2.5" data-testid={testId}>{children}</div>;
-}
-
-/**
- * O botão de ação do bloco: o do celular (`Button`) ou o das telas de cadastro (`tb-btn`).
- *
- * @param {{
- *   celular: boolean,
- *   papel?: 'principal' | 'secundario' | 'perigo',
- *   tipo?: 'button' | 'submit',
- *   disabled?: boolean,
- *   onClick?: () => void,
- *   testId?: string,
- *   children: React.ReactNode,
- * }} props
- */
-function Acao({ celular, papel = "principal", tipo = "button", disabled = false, onClick, testId, children }) {
-  if (celular) {
-    const variante = /** @type {const} */ ({ principal: "default", secundario: "outline", perigo: "destructive" })[papel];
-    return <Button type={tipo} variant={variante} disabled={disabled} onClick={onClick} data-testid={testId}>{children}</Button>;
-  }
-  const cor = { principal: "tb-btn-green", secundario: "tb-btn-gray", perigo: "tb-btn-red" }[papel];
-  return <button type={tipo} className={`tb-btn ${cor}`} disabled={disabled} onClick={onClick} data-testid={testId}>{children}</button>;
-}
-
-/**
- * Campo de texto do bloco: no computador é o campo dos cadastros, com o nome sempre à vista.
- *
- * @param {{
- *   celular: boolean,
- *   rotulo: string,
- *   nomeAcessivel?: string,
- *   exemplo?: string,
- *   valor: string,
- *   onValor: (valor: string) => void,
- *   tipo?: string,
- *   autoComplete?: string,
- *   disabled?: boolean,
- *   testId: string,
- * }} props
- */
-function CampoDeTexto({ celular, rotulo, nomeAcessivel = rotulo, exemplo = rotulo, valor, onValor, tipo = "text", autoComplete = "off", disabled = false, testId }) {
-  const comuns = {
-    type: tipo,
-    value: valor,
-    onChange: (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => onValor(e.target.value),
-    "aria-label": nomeAcessivel,
-    autoComplete,
-    disabled,
-    "data-testid": testId,
-  };
-  if (celular) return <Input {...comuns} placeholder={exemplo} />;
-  return (
-    <B1Field label={rotulo} span={4} hasValue={valor.length > 0} disabled={disabled}>
-      <input {...comuns} className={CLASSE_CAMPO_PC} />
-    </B1Field>
-  );
-}
-
-/** @param {{ celular: boolean, rotulo: string, children: React.ReactNode }} props */
-function CampoDeEscolha({ celular, rotulo, children }) {
-  if (celular) return <>{children}</>;
-  return <B1Field label={rotulo} span={4} hasValue>{children}</B1Field>;
-}
-
-/**
- * Dado só de leitura (computador), no campo desativado dos cadastros.
- *
- * @param {{ rotulo: string, valor: string, testId?: string, dica?: React.ReactNode }} props
- */
-function DadoFixo({ rotulo, valor, testId, dica }) {
-  return (
-    <B1Field label={rotulo} span={4} hasValue disabled dica={dica}>
-      <input type="text" readOnly value={valor} title={valor} className={CLASSE_CAMPO_PC} data-testid={testId} />
-    </B1Field>
-  );
-}
-
-/**
  * O topo do celular enquanto uma tela da conta está aberta: ✕ (volta para a lista; o voltar do Android e o gesto da
  * borda também), o título e, quando há formulário, o ✓ que o envia. Só existe com a tela aberta: a lista não publica
  * nada.
@@ -907,27 +807,6 @@ function DadoFixo({ rotulo, valor, testId, dica }) {
 function TopoDaTela({ titulo, onVoltar, formId, salvando = false }) {
   usePublishMobileShell({ editing: true, title: titulo, onBack: onVoltar, formId, saving: salvando, permissaoExplicita: true });
   return null;
-}
-
-/**
- * Linha da lista do celular que abre uma tela (com a seta).
- *
- * @param {{ icone: React.ReactNode, texto: string, onClick: () => void, testId: string, destrutivo?: boolean, disabled?: boolean }} props
- */
-function LinhaQueAbre({ icone, texto, onClick, testId, destrutivo = false, disabled = false }) {
-  return (
-    <button
-      type="button"
-      className={`mk-fm__linha${destrutivo ? " is-destrutivo" : ""}`}
-      onClick={onClick}
-      disabled={disabled}
-      data-testid={testId}
-    >
-      <span className="mk-fm__icone" aria-hidden="true">{icone}</span>
-      <span className="mk-fm__textos"><span className="mk-fm__nome">{texto}</span></span>
-      <ChevronRight className="mk-fm__seta" aria-hidden="true" />
-    </button>
-  );
 }
 
 /**
