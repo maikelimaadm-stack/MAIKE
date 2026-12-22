@@ -196,6 +196,15 @@ describe('em Produtos', () => {
     expect(within(bloco).getByLabelText('Princípio ativo')).toHaveValue('SEM SINAL');
     expect(within(bloco).getByLabelText('Registro vence em')).toHaveValue('30/06/2027');
   });
+  it('a lista que o campo oferece também fica no aparelho', async () => {
+    await servidor.semearExtensao('produto', 'Produtos', CAMPOS);
+    const { operacoesDoStudio, prepararStudioSemInternet } = await import('@/apis/mak-studio');
+    const onde = { empresa_id: 'emp-1', ambiente: 'real' };
+    expect(await prepararStudioSemInternet(onde)).toEqual({ total: 1, vieram: 1 });
+    const [{ id }] = await operacoesDoStudio.disponiveis(onde);
+    estado.rede = false;
+    expect(await operacoesDoStudio.opcoes({ ...onde, modulo_id: id, campo_id: 'c_fabricante' })).toMatchObject({ itens: [{ id: 'f1', rotulo: 'Agropecuária Central' }] });
+  });
   it('duas edições na fila se somam, sem perder a primeira', async () => {
     const { somarEdicao } = await import('@/lib/offline/somarEdicao');
     expect(somarEdicao({ marca: 'A', extras: { a: 1, b: 2 }, extras_versao: 1 }, { extras: { b: null }, extras_versao: 2 })).toEqual({ marca: 'A', extras: { a: 1, b: null }, extras_versao: 2 });
