@@ -35,6 +35,7 @@ import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
 import { OPERACOES_CONFERIDAS, REFERENCIAS_REBANHO, conferirRebanho, pastosDoCorpo } from './assistenteRebanho.js';
+import { MAX_LINHAS_DO_CARTAO, linhasQueFaltam, partirLinha } from './assistenteCartaoCompleto.js';
 import { mensagemDeRevogado, registrarResultado, reservarConfirmacao } from './assistenteCartoes.js';
 
 /** O chat grava pela porta comum do módulo único (D-PROD-750): mesmos métodos, mesmas operações. */
@@ -141,6 +142,10 @@ export const lerVale = (vale, auth, agora = Date.now()) => {
 const MOEDA = (v) => `R$ ${String(v).replace('.', ',')}`;
 const NUM = (v) => String(v).replace('.', ',');
 const DATA = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v));
+/** Desconto ou acréscimo: `{ tipo, valor | percentual }` (D-PROD-672). @param {any} a */
+const AJUSTE = (a) => (a?.tipo === 'PERCENTUAL' ? `${NUM(a.percentual)}%` : a?.valor != null ? MOEDA(a.valor) : '');
+const DESPESA = Object.freeze({ FRETE: 'frete', SEGURO: 'seguro', IMPOSTO: 'imposto', DESCARGA: 'descarga', OUTRA: 'outra' });
+const CONDICAO = Object.freeze({ AVISTA: 'à vista', PRAZO: 'a prazo', PARCELADO: 'parcelado' });
 const UNIDADE = (u) => (u === 'KG' ? 'kg' : u === 'L' ? 'L' : String(u ?? '').toLowerCase());
 
 const TITULOS = Object.freeze({
@@ -216,6 +221,32 @@ const CAMPOS = Object.freeze([
   // D-PROD-752: manutenção.
   ['data_conclusao', 'Concluída em', DATA], ['leitura', 'Medidor', NUM], ['horas_parada', 'Horas parada', NUM],
   ['valor_mao_de_obra', 'Mão de obra', MOEDA], ['valor_terceiro', 'Serviço de terceiro', MOEDA],
+  // D-PROD-754: o que muda o valor a pagar.
+  ['valor_desconto', 'Desconto', MOEDA], ['desconto_percentual', 'Desconto', (v) => `${NUM(v)}%`],
+  ['valor_acrescimo', 'Acréscimo', MOEDA], ['acrescimo_percentual', 'Acréscimo', (v) => `${NUM(v)}%`],
+  ['desconto_geral', 'Desconto', AJUSTE], ['acrescimo_geral', 'Acréscimo', AJUSTE],
+  ['condicao', 'Condição', (v) => CONDICAO[/** @type {keyof typeof CONDICAO} */ (v)] ?? String(v)],
+]);
+/** Nome dos campos que só saem pela conferência do que falta (D-PROD-754). */
+const ROTULOS = Object.freeze({
+  ...Object.fromEntries(CAMPOS.map(([campo, rotulo]) => [campo, rotulo])),
+  itens: 'Item', linhas: 'Linha', produtos: 'Produto', maquinas: 'Máquina', mao_de_obra: 'Mão de obra', rateios: 'Rateio', parcelas: 'Parcela', despesas: 'Despesa', lotes: 'Lote', lotes_por_item: 'Lote do item',
+  efeito_fisico_confirmado: 'Mercadoria já entregue', rateio_modo: 'Rateio por', rateio_escopo: 'Rateio', conteudo: 'Conteúdo', custo_zero: 'Sem custo', item_ordem: 'Item', centro_resultado_id: 'Centro de resultado',
+  natureza_id: 'Natureza', cultura_id: 'Cultura', familia_id: 'Família', responsavel_usuario_id: 'Responsável', operador_id: 'Operador', servico_tipo_id: 'Serviço', duplicado_de_id: 'Copiado de',
+  maquina_servico_id: 'Máquina do serviço', data_validade: 'Validade', lote_fabricante: 'Lote', codigo_barras: 'Código de barras',
+});
+/** Campo sem linha própria, pelo nome dele: dinheiro, percentual, data, sim ou não. @param {string} campo @param {any} v */
+const ESCREVER = (campo, v) => (typeof v === 'boolean' ? (v ? 'sim' : 'não') : /^(valor|custo|preco)(_|$)/.test(campo) ? MOEDA(v) : /percentual/.test(campo) ? `${NUM(v)}%` : typeof v === 'number' || /^-?\d+\.\d+$/.test(String(v)) ? NUM(v) : DATA(v));
+/** Caminhos que as linhas do cartão mostram; o resto sai por `linhasQueFaltam`. O teste confere esta lista rota por rota. */
+const JA_MOSTRADOS = new Set([
+  ...CAMPOS.map(([campo]) => campo),
+  'bem_id', 'tanque_id', 'produto_id', 'local_estoque_id', 'motivo_id', 'fornecedor_id', 'parceiro_id', 'area_id', 'area_origem_id', 'area_destino_id', 'area_ids', 'lotes_selecionados', 'setor_id', 'area_atual_id',
+  'lote_operacional_id', 'tipo_id', 'categoria_pai_id', 'ponto_suplementacao_id', 'tipo_atividade_id', 'oficina_id', 'plano_id', 'centro_custo_id', 'financeiro', 'baixa_no_ato',
+  ...['produto_id', 'posicao_id', 'categoria', 'descricao', 'quantidade', 'quantidade_contada', 'unidade', 'local_estoque_id', 'custo_unitario', 'valor_unitario', 'lote_fabricante', 'data_validade', 'desconto', 'acrescimo'].map((c) => `itens[].${c}`),
+  ...['lote_id', 'categoria', 'categoria_atual', 'categoria_nova', 'sexo', 'quantidade', 'cabecas', 'peso_medio_kg', 'causa_morte', 'destino_nome'].map((c) => `linhas[].${c}`),
+  ...['produto_id', 'quantidade', 'unidade', 'local_estoque_id'].map((c) => `produtos[].${c}`), 'maquinas[].bem_id', 'maquinas[].implemento_bem_id',
+  ...['parceiro_id', 'quantidade', 'unidade'].map((c) => `mao_de_obra[].${c}`), ...['natureza_id', 'centro_custo_id', 'centro_resultado_id', 'valor', 'percentual'].flatMap((c) => [`rateios[].${c}`, `itens[].rateios[].${c}`]),
+  'parcelas[].vencimento', 'parcelas[].valor', ...['tipo', 'descricao', 'valor', 'criterio', 'cobranca', 'fornecedor_id', 'documento_numero'].map((c) => `despesas[].${c}`),
 ]);
 
 /**
@@ -362,7 +393,13 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   /** @type {Array<{ rotulo: string, valor: string }>} */
   const linhas = [];
   const add = (rotulo, valor) => {
-    if (valor !== undefined && valor !== null && String(valor).trim() !== '') linhas.push({ rotulo, valor: String(valor) });
+    if (valor !== undefined && valor !== null && String(valor).trim() !== '') linhas.push(...partirLinha(rotulo, String(valor)));
+  };
+  const mostrarParcelas = (/** @type {any[]} */ ps) => {
+    for (let i = 0; i < ps.length; i += 6) {
+      const ate = Math.min(i + 6, ps.length);
+      add(ps.length === 1 ? 'Parcela' : i === 0 ? `${ps.length} parcelas` : `Parcelas ${i + 1} a ${ate}`, ps.slice(i, ate).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · '));
+    }
   };
   add('Máquina', corpo.bem_id && nome('bem_id', corpo.bem_id));
   add('Tanque', corpo.tanque_id && nome('tanque_id', corpo.tanque_id));
@@ -387,18 +424,38 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   add('Plano', corpo.plano_id && nome('plano_id', corpo.plano_id));
   add('Centro de custo', corpo.centro_custo_id && nome('centro_custo_id', corpo.centro_custo_id));
   for (const [campo, rotulo, formatar] of CAMPOS) if (corpo[campo] !== undefined && corpo[campo] !== null) add(rotulo, formatar(corpo[campo]));
+  // D-PROD-754: o que muda o valor vem antes dos itens, para nunca ficar no fim de uma nota comprida.
+  const despesas = Array.isArray(corpo.despesas) ? corpo.despesas : [];
+  despesas.forEach((d, n) => add(despesas.length > 1 ? `Despesa ${n + 1}` : 'Despesa', [
+    d?.tipo ? DESPESA[/** @type {keyof typeof DESPESA} */ (d.tipo)] ?? d.tipo : null, d?.descricao ?? null, d?.valor != null ? MOEDA(d.valor) : null,
+    d?.criterio ? `rateada por ${d.criterio === 'QUANTIDADE' ? 'quantidade' : 'valor'}` : null, d?.cobranca ? (d.cobranca === 'FORA_DO_DOCUMENTO' ? 'cobrada à parte' : 'nesta nota') : null,
+    d?.fornecedor_id ? nome('fornecedor_id', d.fornecedor_id) : null, d?.documento_numero ? `documento ${d.documento_numero}` : null,
+  ].filter(Boolean).join(' · ')));
+  const parcelas = Array.isArray(corpo.parcelas) ? corpo.parcelas : [];
+  mostrarParcelas(parcelas);
+  if (corpo.baixa_no_ato) add(corpo.data_saida || corpo.direcao === 'RECEBER' ? 'Recebido no ato' : 'Pago no ato', [corpo.baixa_no_ato.metodo, corpo.baixa_no_ato.data ? DATA(corpo.baixa_no_ato.data) : null, corpo.baixa_no_ato.referencia ?? null].filter(Boolean).join(' · '));
+  // O lançamento financeiro que nasce junto com a entrada ou a saída tem as próprias linhas, com o mesmo cuidado.
+  if (corpo.financeiro) {
+    const { documento, ...resto } = corpo.financeiro;
+    for (const l of linhasDoCartao({ ...(documento ?? {}), ...resto }, nomes)) add(l.rotulo === '…' ? '…' : `Financeiro: ${l.rotulo}`, l.valor);
+  }
   const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
+  if (itens.length > 5) add('Total de itens', itens.length);
   itens.forEach((i, n) => {
     const qtd = i?.quantidade ?? i?.quantidade_contada;
     const partes = [
       i?.produto_id ? nome('produto_id', i.produto_id) : null,
       i?.posicao_id ? nome('posicao_id', i.posicao_id) : null,
-      corpo.area_destino_id && !i?.posicao_id && i?.categoria ? i.categoria : null,
+      i?.categoria && !(i?.posicao_id && nome('posicao_id', i.posicao_id).includes(i.categoria)) ? i.categoria : null,
       i?.descricao ?? null,
       qtd !== undefined ? `${NUM(qtd)} ${i?.posicao_id || (corpo.area_destino_id && i?.categoria) ? 'cab.' : UNIDADE(i?.unidade)}${i?.quantidade_contada !== undefined ? ' contados' : ''}`.trim() : null,
       i?.local_estoque_id ? `no ${nome('local_estoque_id', i.local_estoque_id)}` : null,
-      i?.custo_unitario !== undefined ? `a ${MOEDA(i.custo_unitario)}` : null,
-      i?.valor_unitario !== undefined ? `a ${MOEDA(i.valor_unitario)}` : null,
+      i?.custo_unitario != null ? `a ${MOEDA(i.custo_unitario)}` : null,
+      i?.valor_unitario != null ? `a ${MOEDA(i.valor_unitario)}` : null,
+      AJUSTE(i?.desconto) ? `desconto de ${AJUSTE(i.desconto)}` : null,
+      AJUSTE(i?.acrescimo) ? `acréscimo de ${AJUSTE(i.acrescimo)}` : null,
+      i?.lote_fabricante ? `lote ${i.lote_fabricante}` : null,
+      i?.data_validade ? `vence ${DATA(i.data_validade)}` : null,
     ].filter(Boolean);
     add(itens.length > 1 ? `Item ${n + 1}` : 'Item', partes.join(' · '));
   });
@@ -412,7 +469,8 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   linhasRebanho.forEach((l, n) => {
     const partes = [
       l?.lote_id ? nome('lote_id', l.lote_id) : null,
-      l?.categoria ?? l?.categoria_atual ?? null,
+      l?.categoria ?? null,
+      l?.categoria_atual && l.categoria_atual !== l?.categoria ? l.categoria_atual : null,
       l?.categoria_nova ? `→ ${l.categoria_nova}` : null,
       l?.sexo ?? null,
       l?.quantidade !== undefined ? `${NUM(l.quantidade)} cab.` : null,
@@ -431,32 +489,31 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   const mao = Array.isArray(corpo.mao_de_obra) ? corpo.mao_de_obra : [];
   if (mao.length) add('Mão de obra', mao.map((m) => [m?.parceiro_id ? nome('parceiro_id', m.parceiro_id) : null, m?.quantidade !== undefined ? `${NUM(m.quantidade)} ${String(m?.unidade ?? '').toLowerCase()}`.trim() : null].filter(Boolean).join(' · ')).join(', '));
   // Financeiro: rateio e parcelas, resumidos.
-  const rateios = Array.isArray(corpo.rateios) ? corpo.rateios : [];
-  rateios.forEach((r, n) => {
+  const mostrarRateios = (/** @type {any} */ lista, /** @type {string} */ de) => (Array.isArray(lista) ? lista : []).forEach((/** @type {any} */ r, /** @type {number} */ n) => {
     const partes = [
       r?.natureza_id ? nome('natureza_id', r.natureza_id) : null,
       r?.centro_custo_id ? nome('centro_custo_id', r.centro_custo_id) : null,
       r?.centro_resultado_id ? nome('centro_resultado_id', r.centro_resultado_id) : null,
-      r?.valor !== undefined ? MOEDA(r.valor) : null,
-      r?.percentual !== undefined ? `${NUM(r.percentual)}%` : null,
+      r?.valor != null ? MOEDA(r.valor) : null,
+      r?.percentual != null ? `${NUM(r.percentual)}%` : null,
     ].filter(Boolean);
-    add(rateios.length > 1 ? `Rateio ${n + 1}` : 'Rateio', partes.join(' · '));
+    add(`${lista.length > 1 ? `Rateio ${n + 1}` : 'Rateio'}${de}`, partes.join(' · '));
   });
-  const parcelas = Array.isArray(corpo.parcelas) ? corpo.parcelas : [];
-  if (parcelas.length) add(parcelas.length > 1 ? `${parcelas.length} parcelas` : 'Parcela', parcelas.slice(0, 6).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · ') + (parcelas.length > 6 ? ' …' : ''));
+  mostrarRateios(corpo.rateios, '');
+  itens.forEach((i, n) => mostrarRateios(i?.rateios, itens.length > 1 ? ` do item ${n + 1}` : ' do item'));
   const plano = previa?.plano;
   if (plano?.estoque?.saldo_local) add('Saldo no depósito', `${NUM(plano.estoque.saldo_local)} ${UNIDADE(plano.estoque.unidade)}`);
   if (plano?.custo_total) add('Custo estimado', MOEDA(plano.custo_total));
   // Prévia do financeiro (a confirmação só manda { versao }): o valor, as parcelas e o que mexe no estoque.
   if (plano?.valor_total !== undefined && plano?.valor_total !== null) add('Valor total', MOEDA(plano.valor_total));
-  const parcelasPrevia = !parcelas.length && Array.isArray(plano?.parcelas) ? plano.parcelas : [];
-  if (parcelasPrevia.length) add(parcelasPrevia.length > 1 ? `${parcelasPrevia.length} parcelas` : 'Parcela', parcelasPrevia.slice(0, 6).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · ') + (parcelasPrevia.length > 6 ? ' …' : ''));
+  if (!parcelas.length && Array.isArray(plano?.parcelas)) mostrarParcelas(plano.parcelas);
   const efeito = (e) => [e?.produto_nome ?? (e?.produto_id ? nome('produto_id', e.produto_id) : null), e?.kg !== undefined && e?.kg !== null ? `${NUM(e.kg)} kg` : null, e?.local_nome ? `no ${e.local_nome}` : null].filter(Boolean).join(' · ');
   const entradas = Array.isArray(plano?.efeitos_estoque?.entradas) ? plano.efeitos_estoque.entradas : [];
   const saidas = Array.isArray(plano?.efeitos_estoque?.saidas) ? plano.efeitos_estoque.saidas : [];
   entradas.forEach((e, n) => add(entradas.length > 1 ? `Entra no estoque ${n + 1}` : 'Entra no estoque', efeito(e)));
   saidas.forEach((e, n) => add(saidas.length > 1 ? `Sai do estoque ${n + 1}` : 'Sai do estoque', efeito(e)));
-  return linhas.slice(0, 20);
+  linhas.push(...linhasQueFaltam(corpo, JA_MOSTRADOS, { rotulos: ROTULOS, escrever: (campo, v) => (nomes[campo] ? nome(campo, v) : ESCREVER(campo, v)) }));
+  return linhas;
 };
 
 // ─── ferramentas ────────────────────────────────────────────────────────────
@@ -557,7 +614,9 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       const passo = pendentes.length + 1;
       const ordem = passo > 1 ? [{ rotulo: 'Ordem', valor: `Passo ${passo}: confirme depois do passo ${passo - 1} (${pendentes[pendentes.length - 1].titulo})` }] : [];
       const juntas = avisos.map((a) => ({ rotulo: 'No destino', valor: a }));
-      const linhas = [...ordem, ...(registro ? [registro] : []), ...(extra.linhas ?? linhasDoCartao(pedido, nomes, previa)), ...juntas].slice(0, 20);
+      const linhas = [...ordem, ...(registro ? [registro] : []), ...(extra.linhas ?? linhasDoCartao(pedido, nomes, previa)), ...juntas];
+      // Nunca se corta: o que não cabe num cartão não se confirma (D-PROD-754).
+      if (linhas.length > MAX_LINHAS_DO_CARTAO) throw erro('ficou grande demais para um cartão só; divida em partes');
       const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo: pedido, n: passo, exp: Date.now() + VALIDADE_VALE_MS });
       if (vale.length > TAMANHO_MAXIMO_VALE) throw erro('ficou grande demais para um cartão só; divida em partes');
       pendentes.push({ metodo: op.rota.metodo, url, opId: op.id, pedido, titulo });
@@ -566,7 +625,8 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
         preparado: true,
         passo,
         ...(avisos.length ? { no_destino: avisos, aviso: 'Diga isso à pessoa: no destino os animais se juntam ao grupo que já está lá e ficam com um peso médio só. Se ela queria manter pesos separados, a pesagem ou a mudança de categoria tem de ser feita antes de juntar.' } : {}),
-        cartao: { titulo: acao.titulo, linhas },
+        // A pessoa vê tudo na tela; à IA, que escreveu o pedido, bastam as primeiras.
+        cartao: { titulo: acao.titulo, linhas: linhas.slice(0, 20), ...(linhas.length > 20 ? { mais_linhas_na_tela: linhas.length - 20 } : {}) },
         acao,
         observacao: passo > 1
           ? `O cartão (passo ${passo}) já está na tela e foi conferido como se os anteriores já estivessem lançados. NADA foi gravado ainda: diga o que vai ser lançado e que os cartões se confirmam na ordem.`

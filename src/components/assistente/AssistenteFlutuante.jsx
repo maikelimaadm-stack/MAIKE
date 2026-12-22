@@ -122,7 +122,7 @@ export const lancamentosValidos = (acoes) =>
       resumo: typeof a.resumo === 'string' ? a.resumo.slice(0, 300) : '',
       linhas: (Array.isArray(a.linhas) ? a.linhas : [])
         .filter((l) => l && typeof l.rotulo === 'string' && typeof l.valor === 'string')
-        .slice(0, 20)
+        .slice(0, 400) // D-PROD-754: o servidor já recusa cartão maior; aqui nada é cortado.
         .map((l) => ({ rotulo: l.rotulo.slice(0, 40), valor: l.valor.slice(0, 200) })),
       vale: a.vale,
       perigoso: a.perigoso === true,
