@@ -16741,4 +16741,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; o banco pode ficar. Runbook, §5.
 - **Testes:** `abastecimentoUnico` (novo), `diarioMaquina`, `lixeiraMaquinas`, `patrimonioP1Abastecimentos` e os das migrations.
 
+## D-PROD-761 — Primeiro o setor, depois a área, onde a área é escolhida
+
+**Data:** 2026-12-22 · **Tipo:** tela, sem servidor e sem migração · **Base:** D-PROD-432, D-PROD-561, D-PROD-567, D-PROD-568, D-PROD-593, D-PROD-760
+
+- **Contexto:** o proprietário pediu, no abastecimento, "a gente escolhe primeiro setor e depois area". A Nova atividade, o Planejamento e a lista de pastos do lançamento (a do sistema, no iPhone) mostravam todas as áreas juntas.
+- **Decisão:** nas três, a lista de áreas só aparece depois do setor e mostra as dele. Fazenda com um setor só: ele já vem escolhido. Na Nova atividade e no Planejamento é um campo Setor; no "+ Pasto" do lançamento são os botões de setor, sem "Todos"; no iPhone, a lista do sistema dos setores e, em seguida, a dos pastos do escolhido. Onde dá para marcar várias áreas, trocar o setor mantém as já marcadas.
+- **O setor aqui é só o caminho até a área:** não vai no corpo de nenhum pedido.
+- **Um lugar só:** `src/domain/pastagem/setoresDasAreas.js`.
+- **Substitui:** o "Todos" da folha dos pastos (D-PROD-561) e a lista única do iPhone com o setor no detalhe (D-PROD-568, item 13).
+- **R14/R15/R16:** igual no site, Android e iPhone. Sem build novo: a lista do sistema já existe no aplicativo instalado.
+- **Reversão:** reverter o commit.
+- **Testes:** `apple568Planejamento`, `atividadesSemAreasVisualD561`, `lancarAtividadeVisualD540` e `processosArea`.
+
 <!-- Próxima decisão: D-PROD-657 -->
