@@ -13,7 +13,7 @@ import { criarTenant, encerrar, limparBanco } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { TIPOS_DA_LIXEIRA, MODOS } from '../src/modules/lixeira/lixeiraTipos.js';
 import { devolverCopia } from '../src/modules/lixeira/lixeiraCopia.js';
-import { guardarNaLixeira } from '../src/modules/lixeira/lixeiraService.js';
+import { guardarNaLixeira } from '../src/modules/lixeira/lixeiraGuardar.js';
 
 const DESFAZER = new Error('desfazer');
 const COM_TABELAS = Object.entries(TIPOS_DA_LIXEIRA).filter(([, t]) => t.tabelas);
