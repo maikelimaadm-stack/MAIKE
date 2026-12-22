@@ -83,13 +83,16 @@ export const criarConstrutorDaAutomacao = ({ nomes, simular }) => Object.freeze(
 
 /** Partes da automação que mudam o que ela faz. */
 const COM_EFEITO = Object.freeze({ quando: 'quando ela roda', olhar: 'o que ela olha', se: 'a condição', entao: 'o que ela faz', repetir: 'de quanto em quanto tempo repete' });
-/** O que muda entre duas versões (nada aqui estraga registro gravado). @param {any} antes @param {any} depois */
+/**
+ * O que muda entre duas versões (nada aqui estraga registro gravado).
+ * @param {any} antes @param {any} depois @returns {Array<{ nivel: 'livre'|'atencao', codigo: string, campo: string|null, mensagem: string }>}
+ */
 export const compararAutomacoes = (antes, depois) => {
   if (!antes) return [];
   const mudou = (/** @type {string} */ k) => JSON.stringify(antes[k] ?? null) !== JSON.stringify(depois[k] ?? null);
   return [
-    ...['nome', 'descricao', 'icone', 'categoria'].filter(mudou).map((k) => ({ nivel: 'livre', codigo: k, campo: null, mensagem: `muda ${k === 'nome' ? 'o nome' : k === 'descricao' ? 'a descrição' : `o ${k}`}` })),
-    ...Object.entries(COM_EFEITO).filter(([k]) => mudou(k)).map(([k, oque]) => ({ nivel: 'atencao', codigo: k, campo: null, mensagem: `muda ${oque}` })),
+    ...['nome', 'descricao', 'icone', 'categoria'].filter(mudou).map((k) => ({ nivel: /** @type {const} */ ('livre'), codigo: k, campo: null, mensagem: `muda ${k === 'nome' ? 'o nome' : k === 'descricao' ? 'a descrição' : `o ${k}`}` })),
+    ...Object.entries(COM_EFEITO).filter(([k]) => mudou(k)).map(([k, oque]) => ({ nivel: /** @type {const} */ ('atencao'), codigo: k, campo: null, mensagem: `muda ${oque}` })),
   ];
 };
 

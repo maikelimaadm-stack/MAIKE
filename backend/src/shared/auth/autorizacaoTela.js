@@ -99,6 +99,9 @@ export const TELAS = Object.freeze({
   // (`gestao-tarefas`/`gt-lancamentos`). "editar" = gerencia as tarefas; "novo" = cria; "excluir" = exclui de vez.
   // A regra de cada operação fica em lancamentosTarefa/tarefaPermissoes.js.
   GESTAO_TAREFAS: Object.freeze({ modulo: 'gestao-tarefas', tela: 'gt-lancamentos' }),
+  // D-PROD-740 — quem monta módulos no MAK Studio: `visualizar`, `configurar` (rascunho) e `publicar`. Cada módulo criado
+  // tem a própria linha, `studio:<id>`, no mesmo módulo de menu. Sem concessão automática.
+  MAK_STUDIO: Object.freeze({ modulo: 'mak-studio', tela: 'mak-studio' }),
 });
 
 export const ACOES = Object.freeze(['visualizar', 'novo', 'salvar', 'editar', 'excluir', 'importar', 'exportar']);
@@ -148,6 +151,9 @@ export const ACOES_ESTOQUE_EXTRAS = Object.freeze(['entrada', 'saida', 'ajuste']
  * Mesma lista no navegador (`EXTRA_ACTION_KEYS_BY_PAGE`).
  */
 export const ACOES_PROCESSOS_EXTRAS = Object.freeze(['ver_custo']);
+
+/** D-PROD-740 — ações EXTRAS da tela `mak-studio`: mexer no rascunho e publicar. Nascem desligadas. */
+export const ACOES_STUDIO_EXTRAS = Object.freeze(['configurar', 'publicar']);
 
 /**
  * Ação do Mapa Geral exigida por um TIPO de movimentação/manejo. Tipo

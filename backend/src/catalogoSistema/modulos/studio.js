@@ -1,0 +1,42 @@
+/**
+ * Catálogo do sistema — módulo MAK Studio (D-PROD-740).
+ *
+ * Três operações para todos os tipos de definição (módulo, aplicativo, relatório, automação…), com o tipo no corpo. Criar
+ * e alterar só mexem no rascunho; publicar é outro passo, com permissão própria. Pelo chat, cada uma vira um cartão com
+ * Confirmar: a IA propõe, a pessoa publica. Só entra no catálogo com o Studio ligado no servidor.
+ */
+
+import { OPERACOES_DA_DEFINICAO } from '../../../../compartilhado/makStudio/servico/index.js';
+import { CAMPO_RECIBO } from '../contratoCatalogo.js';
+
+const perm = (/** @type {string} */ guarda, /** @type {string} */ acao) => ({ guarda: /** @type {[string, string]} */ (['studio', guarda]), exige: /** @type {Array<[string, string]>} */ ([['MAK_STUDIO', acao]]) });
+const recibo = (/** @type {string} */ tipo) => ({ tipo_operacao: tipo, campo: CAMPO_RECIBO });
+
+/** @type {import('../contratoCatalogo.js').ModuloDeclarado} */
+export const MODULO_STUDIO = Object.freeze({
+  id: 'studio',
+  nome: 'MAK Studio',
+  versao: 1,
+  descricao: 'Onde se criam módulos e aplicativos sem programar: rascunho, versões, publicação para teste e para todos.',
+  dados: [
+    { entidade: 'Definicao', descricao: 'Um módulo, aplicativo ou outro tipo criado sem programar: o rascunho, a situação e quem recebe.' },
+    { entidade: 'DefinicaoVersao', descricao: 'Uma versão publicada, que nunca muda.' },
+  ],
+  operacoes: [
+    { id: 'studio.definicao.listar', tipo: 'leitura', descricao: 'Lista o que já foi criado, com o tipo, a situação e as versões publicadas.', rota: { metodo: 'GET', url: '/studio/definicoes' }, permissao: perm('ver', 'visualizar') },
+    { id: 'studio.definicao.abrir', tipo: 'leitura', descricao: 'Abre uma definição: o rascunho, o que falta para publicar, o que mudaria e as versões.', rota: { metodo: 'GET', url: '/studio/definicoes/:id' }, permissao: perm('ver', 'visualizar') },
+    {
+      id: 'studio.definicao.criar', tipo: 'edicao', descricao: 'Cria uma definição em rascunho: mande o documento, ou o tipo e o nome, com alterações por cima se quiser. Não publica.',
+      rota: { metodo: 'POST', url: '/studio/definicoes' }, permissao: perm('configurar', 'configurar'), recibo: recibo(OPERACOES_DA_DEFINICAO.criar), auditoria: ['definicao.criar'],
+    },
+    {
+      id: 'studio.definicao.alterar', tipo: 'edicao', descricao: 'Muda o rascunho por uma lista de alterações, com a versão que foi lida. Quem usa a versão publicada não vê a mudança.',
+      rota: { metodo: 'PATCH', url: '/studio/definicoes/:id' }, permissao: perm('configurar', 'configurar'), recibo: recibo(OPERACOES_DA_DEFINICAO.alterar), auditoria: ['definicao.alterar'],
+    },
+    {
+      id: 'studio.definicao.publicar', tipo: 'edicao', descricao: 'Publica: para teste, cria uma versão nova; para todos, promove a versão que já está em teste.',
+      rota: { metodo: 'POST', url: '/studio/definicoes/:id/publicar' }, permissao: perm('publicar', 'publicar'), recibo: recibo(OPERACOES_DA_DEFINICAO.publicar), auditoria: ['definicao.publicar'],
+    },
+  ],
+  eventos: [],
+});

@@ -18,7 +18,7 @@ Com migração (só acrescenta), sem tela nova e sem mudança visual.
 
 As rotas estão no topo de `backend/src/plataforma/rotasDaCentral.js`.
 
-**Disponível para quem usa o app: o sino do chat passa a respeitar destinatário e permissão de cada aviso.** O resto espera a base de definições do MAK Studio (é lá que a regra é guardada e publicada), a chave `MAK_STUDIO_LIGADO_PARA` e a tela.
+**Disponível para quem usa o app: o sino do chat passa a respeitar destinatário e permissão de cada aviso.** A regra é guardada e publicada pela base de definições do MAK Studio, e o caminho inteiro foi provado pelas rotas; o resto espera a chave `MAK_STUDIO_LIGADO_PARA` e a tela.
 
 ## Como ela se comporta
 
@@ -53,5 +53,4 @@ Uma segunda leitura, feita por outro agente sem ver as conclusões da primeira, 
 
 ## Falta para abrir a PR
 
-- Juntar a base de definições do MAK Studio e ligar `porta/regrasPublicadas.js` a ela.
 - Pôr as tabelas novas nos inventários de `scripts/ops/sql-editor/` e em `scripts/deploy/premergeMigrateLib.mjs`, com a data final da migração. Até lá, `sqlEditorBootstrap` acusa as tabelas a mais.

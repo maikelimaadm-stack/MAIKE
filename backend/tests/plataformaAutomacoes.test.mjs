@@ -68,11 +68,13 @@ const saldoDoDiesel = async (quantidade) => {
   await prisma().estoqueLoteNota.update({ where: { id: l.id }, data: { quantidade_disponivel: quantidade } });
 };
 
+const LEITOR_DE_TESTE = {
+  publicadas: async () => [...publicadas.values()].filter((r) => !r.fora).map((r) => ({ id: r.id, cliente_id: r.cliente_id, versao: r.versao, empresas: r.empresas, autor_id: r.autor_id })),
+  documento: async (_db, clienteId, id, versao) => { const r = publicadas.get(id); return r?.cliente_id === clienteId && r.versao === versao ? r.doc : null; },
+};
+
 before(async () => {
-  usarRegras({
-    publicadas: async () => [...publicadas.values()].filter((r) => !r.fora).map((r) => ({ id: r.id, cliente_id: r.cliente_id, versao: r.versao, empresas: r.empresas, autor_id: r.autor_id })),
-    documento: async (_db, clienteId, id, versao) => { const r = publicadas.get(id); return r?.cliente_id === clienteId && r.versao === versao ? r.doc : null; },
-  });
+  usarRegras(LEITOR_DE_TESTE);
   app = await criarApp();
   await app.ready();
   await limparBanco();
@@ -523,6 +525,66 @@ describe('montar e acompanhar', () => {
     const p = await publicar(preventiva);
     await rodar();
     assert.match((await avisosDe(p.linha.id))[0]?.texto ?? (await p.ver()).ultimo_erro, /^Troca de óleo de /);
+  });
+});
+
+describe('de ponta a ponta, pela base de definições', () => {
+  after(() => usarRegras(LEITOR_DE_TESTE));
+  test('criar, publicar para teste e para todos, ligar, avisar, mudar a versão e desativar', async () => {
+    usarRegras(null);
+    const definir = async (metodo, url, corpo, espera = 200) => { const r = await chamar(metodo, url, s.token, { operation_id: recibo(), ...corpo }); assert.equal(r.status, espera, JSON.stringify(r.corpo)); return r.corpo; };
+    const partes = (limite) => [
+      { op: 'no_horario', hora: 7 }, ...SALDO_POR_PRODUTO, { op: 'definir_condicao', condicao: { e: [{ campo: 'produto_id', op: 'igual', valor: s.diesel.id }, { campo: 'total', op: 'menor', valor: String(limite) }] } },
+      { op: 'avisar', aviso: { ...AVISO, titulo: 'Diesel baixo', texto: '{total}' } },
+    ];
+    const ruim = await chamar('POST', '/studio/definicoes', s.token, { operation_id: recibo(), tipo: 'automacao', nome: 'x', alteracoes: [{ op: 'agrupar', campos: [], contas: [] }] });
+    assert.deepEqual([ruim.status, ruim.corpo.details?.motivo], [400, 'alteracao_recusada'], 'a recusa da automação chega como recusa, não como defeito');
+    let { definicao: d, problemas } = await definir('POST', '/studio/definicoes', { tipo: 'automacao', nome: 'Diesel', alteracoes: partes(10) }, 201);
+    assert.deepEqual(problemas, []);
+    // Só em teste, ainda não roda para ninguém.
+    ({ definicao: d } = await definir('POST', `/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'teste' }));
+    await rodar();
+    assert.equal(await prisma().automacao.count(), 0);
+    ({ definicao: d } = await definir('POST', `/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'todos' }));
+    await rodar();
+    const daFazenda = () => prisma().automacao.findUnique({ where: { cliente_id_definicao_id_empresa_id: { cliente_id: s.c, definicao_id: d.id, empresa_id: s.e1.id } } });
+    let linha = await daFazenda();
+    assert.deepEqual([linha.ativo, linha.criado_por, linha.definicao_versao], [false, s.usuario.id, 1], 'nasce desligada');
+    const devida = () => prisma().automacao.update({ where: { id: linha.id }, data: { proxima_em: new Date(0) } });
+    await saldoDoDiesel('5');
+    assert.equal((await chamar('PATCH', `/plataforma/automacoes/${linha.id}`, s.token, { empresa_id: s.e1.id, operation_id: recibo(), ativo: true })).status, 200);
+    await devida();
+    assert.equal((await rodar()).avisos, 1, (await daFazenda()).ultimo_erro);
+    assert.equal((await chamar('GET', `/plataforma/avisos?empresa_id=${s.e1.id}`, s.token)).corpo.itens[0].texto, '5 L');
+
+    // Versão nova: continua ligada, com a regra trocada.
+    ({ definicao: d } = await definir('PATCH', `/studio/definicoes/${d.id}`, { versao: d.versao, alteracoes: partes(3) }));
+    ({ definicao: d } = await definir('POST', `/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'teste' }));
+    await rodar();
+    assert.equal((await daFazenda()).definicao_versao, 1, 'em teste, a dos outros continua');
+    ({ definicao: d } = await definir('POST', `/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'todos' }));
+    await rodar();
+    await devida();
+    assert.equal((await rodar()).avisos, 0, 'o saldo 5 não está abaixo de 3');
+    linha = await daFazenda();
+    assert.deepEqual([linha.definicao_versao, linha.ativo], [2, true]);
+
+    // Só numa fazenda, e depois fora do ar.
+    ({ definicao: d } = await definir('PUT', `/studio/definicoes/${d.id}/acesso`, { versao: d.versao, empresas: [s.e2.id], testadores: [] }));
+    await rodar();
+    assert.equal((await daFazenda()).ativo, false);
+    ({ definicao: d } = await definir('PUT', `/studio/definicoes/${d.id}/situacao`, { versao: d.versao, situacao: 'desativado' }));
+    assert.equal((await rodar()).rodadas, 0);
+  });
+
+  test('quem publica não passa da própria permissão; com o módulo desligado, nada roda', async () => {
+    usarRegras(null);
+    const { u, ctx } = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
+    assert.ok(u && ctx);
+    const existe = await portaMaike.existeParaPublicar(await portaMaike.pessoa(ctx));
+    assert.ok(existe.fontes['estoque.camadas'] && !existe.fontes['financeiro.titulos'] && existe.pessoas.includes(u.id));
+    process.env.MAK_STUDIO_LIGADO_PARA = '';
+    try { assert.equal(await rodar(), null); } finally { process.env.MAK_STUDIO_LIGADO_PARA = '*'; }
   });
 });
 

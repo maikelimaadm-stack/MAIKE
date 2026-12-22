@@ -21,7 +21,7 @@ import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
 import { existePara } from './existePara.js';
 import { formatadorDaFazenda } from './formatador.js';
-import { studioLigado } from './studioLigado.js';
+import { studioLigadoPara } from './studioLigado.js';
 import { ORIGEM_FATOS, oQueVe, veOrigem } from './visibilidade.js';
 import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
 import { FONTES_CADASTROS } from './fontes/cadastros.js';
@@ -122,7 +122,7 @@ export const portaMaike = Object.freeze({
     return { statusCode: r.statusCode, body: r.body };
   },
   /** O módulo está ligado para esta pessoa? */
-  ligado: studioLigado,
+  ligado: studioLigadoPara,
 
   casasDaMoeda: (/** @type {string|null} */ moeda) => casasDaMoeda(moeda) ?? 2,
 
