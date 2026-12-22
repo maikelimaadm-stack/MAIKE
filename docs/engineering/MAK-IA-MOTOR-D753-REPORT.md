@@ -67,7 +67,7 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 - Arquivo anexado sem internet fica no aparelho, no cofre das fotos de tarefa, e não sobe sozinho: a leitura é paga, então quem manda é a pessoa, quando a internet voltar.
 - As telas foram vistas em navegador de teste com dados inventados. Câmera, seletor e guarda no aparelho não foram testados em iPhone nem Android de verdade.
 - A guia mostra o número para onde mandar o código só com `MAK_IA_WHATSAPP_NUMERO` preenchida.
-- A constituição (`07-DO-NOT-DO.md`, nota da D-PROD-259) ainda proíbe a entrada por nota fiscal: ligar a leitura de notas pede antes a aprovação do dono ao ajuste daquela nota.
+- A nota fiscal como origem de entrada foi aprovada pelo dono em 22/12/2026 (emenda D-PROD-757 em `07-DO-NOT-DO.md`). A leitura segue desligada até o GO dele.
 
 ## Para ligar, na ordem
 

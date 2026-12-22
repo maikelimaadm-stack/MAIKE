@@ -8,6 +8,7 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { fraseDaRecusa, listarDoStudio } from "@/services/makStudioService";
 import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { useCelular } from "@/components/common/MobileSheet";
 import { t } from "@/lib/i18n";
 import { semAcento } from "../../../compartilhado/makStudio/constantes.js";
 
@@ -16,8 +17,8 @@ const nada = () => {};
 /** O botão que abriu: o "+ Novo" do computador ou o "+" do celular. */
 const botaoNovo = () => document.querySelector(".mg-act-novo, .mk-dial__fab, .mk-sheet__new");
 
-/** Os módulos e aplicativos criados. @param {{ abrir: (linha: LinhaDoStudio) => void, comecar: (como: "conversa"|"modelo"|"branco") => void }} props */
-export default function ListaDoStudio({ abrir, comecar }) {
+/** Os módulos e aplicativos criados. @param {{ abrir: (linha: LinhaDoStudio) => void, comecar: (como: "conversa"|"modelo"|"branco") => void, barra?: React.ReactNode }} props */
+export default function ListaDoStudio({ abrir, comecar, barra = null }) {
   const cliente = useQueryClient();
   const chat = useChatDaTela();
   const [menu, setMenu] = useState(false);
@@ -42,6 +43,7 @@ export default function ListaDoStudio({ abrir, comecar }) {
     abrir(/** @type {LinhaDoStudio} */ (linha));
     return true;
   };
+  const celular = useCelular();
   const itens = [
     ...(chat.existe ? [{ id: "conversa", titulo: t("studio.criarPelaConversa", "Criar pela conversa"), simbolo: sfDaAcao("criarPelaConversa") }] : []),
     { id: "modelo", titulo: t("studio.usarUmModeloPronto", "Usar um modelo pronto"), simbolo: sfDaAcao("usarModelo") },
@@ -56,6 +58,7 @@ export default function ListaDoStudio({ abrir, comecar }) {
         workspaceTitle="MAK Studio"
         searchPlaceholder={buscar}
         formId="mak-studio"
+        listBanner={barra}
         columnsForCardsToolbar={STUDIO_COLUNAS}
         controller={{ ...c, saving: false, handleEdit: abrir, handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
         listErrorMessage={fraseDaRecusa(c.listaQueryError, t("studio.naoDeuParaCarregar", "Não foi possível carregar os módulos. Confira a internet e tente de novo."))}
@@ -83,7 +86,7 @@ export default function ListaDoStudio({ abrir, comecar }) {
           />
         )}
       />
-      <MenuSuspensoNaPagina aberto={naPagina} aoFechar={fechar} ancora={botaoNovo} rotulo={t("common.novo", "Novo")} itens={itens} aoEscolher={escolher} alinhar="start" testId="studio-menu-novo" />
+      <MenuSuspensoNaPagina aberto={naPagina} aoFechar={fechar} ancora={botaoNovo} rotulo={t("common.novo", "Novo")} itens={itens} aoEscolher={escolher} alinhar={celular ? "end" : "start"} testId="studio-menu-novo" />
     </>
   );
 }

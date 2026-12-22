@@ -5,12 +5,19 @@ import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
 import { t } from "@/lib/i18n";
 import { CATALOGO_DO_MAIKE } from "../../../compartilhado/makStudio/hospedeiro/maike.js";
+import { comoNasce } from "../../../compartilhado/makStudio/simulado/palavras.js";
 import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
 import { campoAutomatico, catalogoDeTipos, tipoDe } from "../../../compartilhado/makStudio/tipos.js";
 
 /** Conta, total e lista de itens dependem de outros campos: nascem pela conversa ou de um modelo. */
 const PELA_CONVERSA = ["formula", "totalizador", "subtabela"];
 const TIPOS = catalogoDeTipos().filter((x) => x.estado === "funcional" && !PELA_CONVERSA.includes(String(x.id))).map((x) => ({ value: String(x.id), label: String(x.nome) }));
+/** O mesmo palpite da conversa: "Data" nasce data, "Quantidade" nasce número. @param {string} nome @param {Array<{ value: string }>} cadastros */
+const palpite = (nome, cadastros) => {
+  const { tipo, alvo, ...jeito } = comoNasce(nome);
+  const serve = TIPOS.some((x) => x.value === tipo) && (tipo !== "vinculo" || cadastros.some((c) => c.value === alvo));
+  return serve ? { tipo, alvo: alvo ?? "", jeito } : { tipo: "texto_curto", alvo: "", jeito: {} };
+};
 const linhas = (/** @type {string} */ s) => [...new Set(s.split("\n").map((x) => x.trim()).filter(Boolean))];
 
 /**
@@ -22,7 +29,7 @@ export const alteracoesDoCampo = (campo, f, secaoAtual) => {
   const ditas = temOpcoes ? linhas(f.opcoes) : [];
   if (!campo) {
     return [{ op: "adicionar_campo", ...(f.secao ? { secao: f.secao } : {}), campo: {
-      tipo: f.tipo, rotulo: f.rotulo.trim(), ...(f.obrigatorio && !campoAutomatico({ tipo: f.tipo }) ? { obrigatorio: true } : {}), ...(f.ajuda.trim() ? { ajuda: f.ajuda.trim() } : {}),
+      ...f.jeito, tipo: f.tipo, rotulo: f.rotulo.trim(), ...(f.obrigatorio && !campoAutomatico({ tipo: f.tipo }) ? { obrigatorio: true } : {}), ...(f.ajuda.trim() ? { ajuda: f.ajuda.trim() } : {}),
       ...(f.tipo === "vinculo" ? { alvo: f.alvo } : {}), ...(temOpcoes ? { opcoes: ditas.map((rotulo, i) => ({ id: `o_${i + 1}`, rotulo })) } : {}),
     } }];
   }
@@ -47,10 +54,12 @@ export const alteracoesDoCampo = (campo, f, secaoAtual) => {
 export default function JanelaDoCampo({ campo, secoes, secao = undefined, modulos, salvar, aoFechar }) {
   const [f, setF] = useState(() => ({
     rotulo: campo?.rotulo ?? "", tipo: campo?.tipo ?? "texto_curto", alvo: campo?.alvo ?? "", obrigatorio: campo?.obrigatorio === true, ajuda: campo?.ajuda ?? "",
-    opcoes: (campo?.opcoes ?? []).filter((/** @type {any} */ o) => o.inativa !== true).map((/** @type {any} */ o) => o.rotulo).join("\n"), secao: secao ?? (campo ? "" : secoes[0]?.id ?? ""),
+    opcoes: (campo?.opcoes ?? []).filter((/** @type {any} */ o) => o.inativa !== true).map((/** @type {any} */ o) => o.rotulo).join("\n"), secao: secao ?? (campo ? "" : secoes[0]?.id ?? ""), jeito: /** @type {Record<string, any>} */ ({}),
   }));
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  // Depois que a pessoa escolhe o tipo, o nome não mexe mais nele.
+  const [escolheuTipo, setEscolheuTipo] = useState(Boolean(campo));
   const por = (/** @type {string} */ k) => (/** @type {any} */ v) => setF((x) => ({ ...x, [k]: v }));
   const temOpcoes = ["opcao", "opcoes"].includes(String(tipoDe(f.tipo)?.base));
   const cadastros = [
@@ -58,6 +67,10 @@ export default function JanelaDoCampo({ campo, secoes, secao = undefined, modulo
     ...[...modulos].filter(([, m]) => m.publicado).map(([id, m]) => ({ value: `modulo:${id}`, label: m.nome })),
   ];
   const tipos = campo && !TIPOS.some((x) => x.value === campo.tipo) ? [...TIPOS, { value: campo.tipo, label: tipoDe(campo.tipo)?.nome ?? campo.tipo }] : TIPOS;
+
+  const porNome = (/** @type {string} */ v) => setF((x) => ({ ...x, rotulo: v, ...(escolheuTipo ? {} : palpite(v, cadastros)) }));
+  const porAlvo = (/** @type {string} */ v) => { setEscolheuTipo(true); setF((x) => ({ ...x, alvo: v, jeito: {} })); };
+  const porTipo = (/** @type {string} */ v) => { setEscolheuTipo(true); setF((x) => ({ ...x, tipo: v, jeito: {} })); };
 
   const enviar = async (/** @type {React.FormEvent} */ e) => {
     e.preventDefault();
@@ -86,9 +99,9 @@ export default function JanelaDoCampo({ campo, secoes, secao = undefined, modulo
     >
       <form id="studio-campo" onSubmit={enviar} noValidate>
         <div className="b1 mg-b1-form-grid" style={/** @type {any} */ ({ "--b1-colunas": 1 })}>
-          <CampoTexto label={t("common.nome", "Nome")} value={f.rotulo} onChange={por("rotulo")} required keepCase maxLength={LIMITES.rotulo} span={12} testId="studio-campo-nome" />
-          <CampoSelect label={t("studio.tipo", "Tipo")} value={f.tipo} onChange={por("tipo")} options={tipos} readOnly={Boolean(campo)} required span={12} dica={campo ? t("studio.paraTrocarOTipo", "Para trocar o tipo, retire este campo e crie outro.") : undefined} />
-          {f.tipo === "vinculo" ? <CampoSelect label={t("studio.cadastro", "Cadastro")} value={f.alvo} onChange={por("alvo")} options={cadastros} readOnly={Boolean(campo)} required span={12} /> : null}
+          <CampoTexto label={t("common.nome", "Nome")} value={f.rotulo} onChange={porNome} required keepCase maxLength={LIMITES.rotulo} span={12} testId="studio-campo-nome" />
+          <CampoSelect label={t("studio.tipo", "Tipo")} value={f.tipo} onChange={porTipo} options={tipos} readOnly={Boolean(campo)} required span={12} dica={campo ? t("studio.paraTrocarOTipo", "Para trocar o tipo, retire este campo e crie outro.") : undefined} />
+          {f.tipo === "vinculo" ? <CampoSelect label={t("studio.cadastro", "Cadastro")} value={f.alvo} onChange={porAlvo} options={cadastros} readOnly={Boolean(campo)} required span={12} /> : null}
           {temOpcoes ? <CampoTextoLongo label={t("studio.opcoesUmaPorLinha", "Opções, uma por linha")} value={f.opcoes} onChange={por("opcoes")} maxLength={LIMITES.textoLongo} /> : null}
           {secoes.length > 1 ? <CampoSelect label={t("studio.parteDoFormulario", "Parte do formulário")} value={f.secao} onChange={por("secao")} options={secoes.map((s) => ({ value: s.id, label: s.rotulo }))} span={12} /> : null}
           <CampoTexto label={t("studio.ajuda", "Texto de ajuda")} value={f.ajuda} onChange={por("ajuda")} keepCase maxLength={LIMITES.ajuda} span={12} />
