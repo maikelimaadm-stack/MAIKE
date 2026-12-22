@@ -206,4 +206,20 @@ test.describe('no monitor', () => {
       await conferirTamanhos(page, MONITORES);
     });
   }
+
+  // D-PROD-728: o Início usa a largura que o menu lateral deixa, com 12px de respiro de cada lado, e nenhum texto corta.
+  test('o Início ocupa a largura toda', async ({ page }) => {
+    await page.goto('/inicio');
+    await esperarTela(page, page.getByText('Rebanho por categoria'));
+    for (const [width, height] of [[1180, 820], [1366, 768], [1499, 850], [1500, 850], [1536, 730], [1920, 950], [2560, 1300]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => {
+        const lados = (/** @type {string} */ s) => /** @type {Element} */ (document.querySelector(s)).getBoundingClientRect();
+        const main = lados('main');
+        const grade = lados('.mk-inicio__grade');
+        const cortados = [...document.querySelectorAll('.mk-inicio__cartao, .mk-inicio__barras li, .mk-inicio__lista li, .mk-inicio__pesos li')].filter((el) => el.scrollWidth > el.clientWidth + 1).length;
+        return { esquerda: Math.round(grade.left - main.left), direita: Math.round(main.right - grade.right), main: Math.round(window.innerWidth - main.right), cortados };
+      }), { message: `sobra em ${width}×${height}`, timeout: 5000 }).toEqual({ esquerda: 12, direita: 12, main: 0, cortados: 0 });
+    }
+  });
 });

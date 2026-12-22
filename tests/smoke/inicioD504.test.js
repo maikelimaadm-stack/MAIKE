@@ -189,4 +189,23 @@ describe('D-PROD-504 — tela Início', () => {
     // D-PROD-568: até 5 abas (as sem permissão somem), dividindo a largura.
     expect(ler('src/styles/maike-mobile-shell.css')).toMatch(/\.mk-tabbar \{\s*display: grid;[^}]*grid-auto-flow: column;\s*grid-auto-columns: minmax\(0, 1fr\);/);
   });
+
+  it('I9 (D-PROD-728): sem painel branco e na largura toda, com um lugar para cada cartão', () => {
+    const css = ler('src/styles/inicio-d504.css');
+    const pagina = css.match(/\.mk-inicio__pagina \{[^}]*\}/)?.[0] ?? '';
+    expect(css.match(/\.mk-inicio \{[^}]*\}/)?.[0]).toContain('background: var(--ds-bg)');
+    expect(css).not.toMatch(/\.mk-inicio \{ background: var\(--ds-superficie\)/);
+    expect(pagina).not.toContain('max-width');
+    expect(ler('src/Layout.jsx') + ler('src/styles/mk-menu-lateral.css')).not.toContain('mk-painel');
+    // Todo desenho da grade usa só os cartões que estão na tela, e usa todos eles.
+    const todos = ['serie', 'hoje', 'categorias', 'pastos', 'estoque', 'peso'];
+    const grades = [...css.matchAll(/\.mk-inicio__grade(?:\[data-sem="([^"]+)"\])? \{[^}]*grid-template-areas:([^;]+);/g)];
+    expect(grades).toHaveLength(8);
+    for (const [, sem = '', areas] of grades) {
+      const fora = sem.split(' ').filter(Boolean);
+      expect([...new Set(areas.match(/[a-z]+/g))].sort()).toEqual(todos.filter((c) => !fora.includes(c)).sort());
+    }
+    const tela = ler('src/pages/Inicio.jsx');
+    for (const lugar of todos) expect(tela).toContain(`lugar="${lugar}"`);
+  });
 });
