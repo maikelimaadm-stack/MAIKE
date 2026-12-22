@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
+import { mudancasSemPermissao } from '../../compartilhado/makStudio/registro.js';
 import { criarArmazemEmMemoria, criarServicoDeDefinicoes, criarServicoDeRegistros } from '../../compartilhado/makStudio/servico/index.js';
 import { checklist, comRecibo, saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
 
@@ -76,7 +77,7 @@ describe('definições', () => {
     d = (await defs.alterar(dono, { id: d.id, versao: d.versao, alteracoes: [{ op: 'adicionar_campo', campo: { tipo: 'inteiro', rotulo: 'Nota' } }] })).definicao;
     expect(await defs.comparar(dono, { id: d.id, de: 1 })).toMatchObject({ mudancas: [{ codigo: 'novo', campo: 'c_nota' }] });
     expect(await defs.comparar(dono, { id: d.id })).toEqual(await defs.comparar(dono, { id: d.id, de: 1 }));
-    expect(await defs.abrir(dono, d.id)).toMatchObject({ publicacao: { ok: true }, versoes: [{ numero: 1, criado_por: 'u1' }] });
+    expect(await defs.abrir(dono, d.id)).toMatchObject({ publicacao: { ok: true }, publicados: checklist().campos.map((c) => c.id), versoes: [{ numero: 1, criado_por: 'u1' }] });
     expect(await recusa(defs.comparar(dono, { id: d.id, de: 1, ate: 7 }))).toBe('nao_encontrado');
     expect(await recusa(defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: ['e9'], testadores: [] }))).toBe('nao_encontrado');
     expect(await recusa(defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: null, testadores: ['u9'] }))).toBe('nao_encontrado');
@@ -160,6 +161,100 @@ describe('registros', () => {
     expect(await recusa(regs.executar(operador, comando(d, { acao: 'confirmar', versao_registro: 1 })))).toBe('falta_revisar');
     expect(await recusa(regs.listar(operador, { ...onde, filtros: [{ campo: 'c_total', op: 'maior_igual', valor: '1' }] }))).toBe('filtro_invalido');
     expect(await recusa(regs.executar(dono, comando(d, { acao: 'criar', registro_id: 'r2', valores: { ...valores, c_veiculo: { id: 'inventado' } } })))).toBe('registro_invalido');
+  });
+  it('restringir um campo vale também para quem cita a versão antiga', async () => {
+    const livre = saidaDeMadeira();
+    for (const c of livre.campos) if (c.grupo_acesso) delete c.grupo_acesso;
+    livre.campos.push({ id: 'c_pecas', tipo: 'subtabela', rotulo: 'Peças', campos: [{ id: 'i_nome', tipo: 'texto_curto', rotulo: 'Peça' }, { id: 'i_custo', tipo: 'monetario', rotulo: 'Custo' }] });
+    const restrito = structuredClone(livre);
+    for (const c of restrito.campos) if (['c_preco', 'c_total'].includes(c.id)) c.grupo_acesso = 'g_valores';
+    let d = await publicar(livre);
+    const pecas = [{ linha_id: 'l1', valores: { i_nome: 'Corrente', i_custo: '10' } }];
+    await regs.executar(dono, comando(d, { acao: 'criar', valores: { ...valores, c_pecas: pecas } }));
+    d = (await defs.trocarRascunho(dono, { id: d.id, versao: d.versao, documento: restrito })).definicao;
+    d = (await defs.publicar(dono, { id: d.id, versao: d.versao, para: 'teste' })).definicao;
+    d = (await defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: null, testadores: ['u2'] })).definicao;
+    const erroDe = (c) => regs.executar(operador, c).then(() => null, (e) => e);
+    for (const versao_definicao of [1, 2]) {
+      const semPermissao = { codigo: 'registro_invalido', detalhes: { erros: [{ campo: 'c_preco', codigo: 'sem_permissao_campo' }] } };
+      expect(await erroDe(comando(d, { acao: 'alterar', versao_definicao, versao_registro: 1, valores: { c_preco: '1' } }))).toMatchObject(semPermissao);
+      expect(await erroDe(comando(d, { acao: 'confirmar', versao_definicao, versao_registro: 1, valores: { c_preco: null } }))).toMatchObject(semPermissao);
+      expect(await erroDe(comando(d, { acao: 'criar', versao_definicao, registro_id: `n${versao_definicao}`, valores }))).toMatchObject(semPermissao);
+    }
+    // O conflito devolve o registro como a versão de hoje o mostra, e não com o que a antiga mostrava.
+    const conflito = await erroDe(comando(d, { acao: 'alterar', versao_definicao: 1, versao_registro: 9, valores: { c_destino: 'x' } }));
+    expect(conflito.codigo).toBe('registro_desatualizado');
+    expect(conflito.detalhes.atual.valores).not.toHaveProperty('c_preco');
+    // O que não é restrito continua entrando pela versão antiga, e quem tem o grupo também.
+    expect((await regs.executar(operador, comando(d, { acao: 'alterar', versao_definicao: 1, versao_registro: 1, valores: { c_destino: 'Usina' } }))).registro.valores).toMatchObject({ c_destino: 'Usina' });
+    const comGrupo = acesso({ usuario: { id: 'u2', rotulo: 'Beto' }, gruposDoModulo: () => ({ g_valores: 'editar' }) });
+    expect((await regs.executar(comGrupo, comando(d, { acao: 'alterar', versao_definicao: 1, versao_registro: 2, valores: { c_preco: '2' } }))).registro.valores.c_preco).toBe('2');
+  });
+  it('num item de lista, a restrição de hoje também vale', () => {
+    const def = { campos: [{ id: 'c_pecas', tipo: 'subtabela', rotulo: 'Peças', campos: [{ id: 'i_nome', tipo: 'texto_curto', rotulo: 'Peça' }, { id: 'i_custo', tipo: 'monetario', rotulo: 'Custo', grupo_acesso: 'g' }] }] };
+    const antes = { c_pecas: [{ linha_id: 'l1', valores: { i_nome: 'Corrente', i_custo: '10' } }] };
+    const com = (i_custo, linha_id = 'l1') => mudancasSemPermissao(def, { c_pecas: [{ linha_id, valores: { i_nome: 'Outra', i_custo } }] }, antes, {});
+    // Quem não vê o custo não acerta tentando: o valor certo é recusado igual ao errado.
+    expect(com('10')).toHaveLength(1);
+    expect(com('11')).toMatchObject([{ campo: 'c_pecas', linha: 'l1', item: 'i_custo', codigo: 'sem_permissao_campo' }]);
+    expect(com('5', 'l2')).toMatchObject([{ linha: 'l2', item: 'i_custo' }]);
+    expect(com(undefined, 'l2')).toEqual([]);
+  });
+  it('confirmar já corrigindo pede também a permissão de editar', async () => {
+    const d = await publicar(saidaDeMadeira());
+    await regs.executar(dono, comando(d, { acao: 'criar', valores }));
+    const soConfirma = acesso({ acoesDoModulo: () => ['visualizar', 'confirmar'] });
+    expect(await recusa(regs.executar(soConfirma, comando(d, { acao: 'confirmar', versao_registro: 1, valores: { c_quantidade: '1' } })))).toBe('sem_permissao');
+    expect((await regs.executar(soConfirma, comando(d, { acao: 'confirmar', versao_registro: 1, valores: {} }))).registro.valores.c_quantidade).toBe('30.5');
+  });
+  it('o que se copia do cadastro nunca vem do pedido, e fica quando o cadastro sai do alcance', async () => {
+    const d = await publicar(saidaDeMadeira());
+    const criado = await regs.executar(dono, comando(d, { acao: 'criar', valores: { ...valores, c_placa: 'FALSA' } }));
+    expect(criado.registro.valores.c_placa).toBe('ABC1D23');
+    expect((await regs.executar(dono, comando(d, { acao: 'alterar', versao_registro: 1, valores: { c_placa: 'FALSA' } }))).registro.valores.c_placa).toBe('ABC1D23');
+    expect((await regs.executar(dono, comando(d, { acao: 'criar', registro_id: 'r2', valores: { ...valores, c_veiculo: null, c_placa: 'FALSA' } }))).registro.valores.c_placa).toBeNull();
+    const guardado = maquinas.m1;
+    delete maquinas.m1;
+    try {
+      const r = await regs.executar(dono, comando(d, { acao: 'alterar', versao_registro: 2, valores: { c_veiculo: { id: 'm1', rotulo: 'x' }, c_destino: 'Usina' } }));
+      expect(r.registro.valores).toMatchObject({ c_veiculo: { id: 'm1', rotulo: 'Caminhão 12' }, c_placa: 'ABC1D23', c_destino: 'Usina' });
+    } finally { maquinas.m1 = guardado; }
+  });
+  it('a resposta a quem não vê o campo é a mesma com o valor certo e com o errado', async () => {
+    const d = await publicar(saidaDeMadeira());
+    await regs.executar(dono, comando(d, { acao: 'criar', valores }));
+    const semGrupo = acesso({ gruposDoModulo: () => ({}) });
+    for (const c_preco of ['250.10', '250.1', '9', null]) expect(await regs.executar(semGrupo, comando(d, { acao: 'alterar', versao_registro: 1, valores: { c_preco } })).then(() => null, (e) => e.detalhes.erros[0].codigo)).toBe('sem_permissao_campo');
+  });
+  it('restringir um campo tira o valor dele do título e da busca antes de refazer o índice', async () => {
+    let d = await publicar(saidaDeMadeira());
+    await regs.executar(dono, comando(d, { acao: 'criar', valores }));
+    const doc = saidaDeMadeira();
+    doc.titulo = ['c_numero'];
+    doc.campos.find((c) => c.id === 'c_destino').grupo_acesso = 'g_valores';
+    doc.campos.find((c) => c.id === 'c_motorista').filtro = true;
+    d = (await defs.trocarRascunho(dono, { id: d.id, versao: d.versao, documento: doc })).definicao;
+    d = (await defs.publicar(dono, { id: d.id, versao: d.versao, para: 'teste' })).definicao;
+    const semGrupo = acesso({ gruposDoModulo: () => ({}) });
+    const onde = { modulo_id: d.id, empresa_id: 'e1', ambiente: 'teste' };
+    expect((await regs.listar(semGrupo, onde)).registros.map((r) => r.titulo)).toEqual(['1']);
+    expect((await regs.mudancas(semGrupo, onde)).itens.map((r) => r.titulo)).toEqual(['1']);
+    expect(await regs.listar(semGrupo, { ...onde, busca: 'serraria' })).toMatchObject({ registros: [], indice_atrasado: true });
+    await regs.refazerIndice(dono, { id: d.id });
+    expect(await regs.listar(semGrupo, { ...onde, busca: 'serraria' })).toMatchObject({ registros: [], indice_atrasado: false });
+    expect((await regs.listar(semGrupo, { ...onde, filtros: [{ campo: 'c_motorista', op: 'igual', valor: 'João' }] })).registros).toHaveLength(1);
+  });
+  it('valor de versão antiga que a de hoje não aceita entra, mas não se confirma até ser corrigido', async () => {
+    let d = await publicar(saidaDeMadeira());
+    const doc = saidaDeMadeira();
+    doc.campos.find((c) => c.id === 'c_quantidade').maximo = '40';
+    d = (await defs.trocarRascunho(dono, { id: d.id, versao: d.versao, documento: doc })).definicao;
+    d = (await defs.publicar(dono, { id: d.id, versao: d.versao, para: 'teste' })).definicao;
+    expect((await regs.executar(dono, comando(d, { acao: 'criar', versao_definicao: 1, valores: { ...valores, c_quantidade: '41' } }))).registro.revisar).toEqual(['c_quantidade']);
+    // Mexer em outro campo não apaga a marca.
+    expect((await regs.executar(dono, comando(d, { acao: 'alterar', versao_registro: 1, valores: { c_destino: 'Usina' } }))).registro.revisar).toEqual(['c_quantidade']);
+    expect(await recusa(regs.executar(dono, comando(d, { acao: 'confirmar', versao_registro: 2 })))).toBe('falta_revisar');
+    expect((await regs.executar(dono, comando(d, { acao: 'confirmar', versao_registro: 2, valores: { c_quantidade: '39' } }))).registro.revisar).toEqual([]);
   });
   it('lista com filtro, ordem numérica, busca e páginas; falha no meio não deixa rastro', async () => {
     const d = await publicar(saidaDeMadeira());

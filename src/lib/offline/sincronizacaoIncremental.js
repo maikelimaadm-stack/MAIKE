@@ -74,6 +74,19 @@ export const registrarListaIncremental = (caminho, definicao) => {
 };
 
 /**
+ * D-PROD-741: listas que só se conhecem em uso (uma por módulo criado no MAK Studio). O reconhecimento é pelo caminho, e
+ * não por um registro feito depois de saber quais módulos existem: sem internet, a cópia já guardada precisa ser
+ * reconhecida logo na abertura. A rota de mudanças é sempre `<lista>/mudancas`.
+ * @type {Array<{padrao: RegExp, ordem: (a: any, b: any) => number}>}
+ */
+const FAMILIAS_INCREMENTAIS = [];
+
+/** @param {RegExp} padrao casa o caminho inteiro, sem query @param {{ordem: (a: any, b: any) => number}} definicao */
+export const registrarFamiliaIncremental = (padrao, { ordem }) => {
+  if (!FAMILIAS_INCREMENTAIS.some((f) => f.padrao.source === padrao.source)) FAMILIAS_INCREMENTAIS.push({ padrao, ordem });
+};
+
+/**
  * A resposta de `/…/mudancas` tem a forma do contrato? (Senão, quem chama cai na lista inteira.)
  * @param {any} r
  */
@@ -88,7 +101,12 @@ const respostaValida = (r) =>
   (r.proximo === null || typeof r.proximo === 'string');
 
 /** @param {string} caminho */
-export const incrementalDe = (caminho) => CAMINHOS_INCREMENTAIS.get(caminho) ?? null;
+export const incrementalDe = (caminho) => {
+  const lista = CAMINHOS_INCREMENTAIS.get(caminho);
+  if (lista) return lista;
+  const familia = FAMILIAS_INCREMENTAIS.find((f) => f.padrao.test(caminho));
+  return familia ? { mudancas: `${caminho}/mudancas`, ordem: familia.ordem } : null;
+};
 
 /**
  * Lê a lista pelo que mudou desde a marca guardada.

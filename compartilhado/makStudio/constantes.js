@@ -34,9 +34,16 @@ export const LIMITES = Object.freeze({
   profundidadeDaRegra: 8,
   arquivosPorCampo: 6,
   bytesPorArquivo: 700 * 1024,
+  /** As fotos de um envio, somadas: o servidor aceita pedidos de até 4,5 MB, e a foto cresce um terço no caminho. */
+  bytesPorEnvio: 2800 * 1024,
   letrasDoDocumento: 400 * 1000,
   versoesNaLista: 200,
   testadores: 200,
+  filtros: 12,
+  valoresNoFiltro: 50,
+  registrosPorPagina: 200,
+  opcoesDoCadastro: 2000,
+  registrosNoAparelho: 5000,
 });
 
 /** Id técnico: nasce uma vez e nunca muda. O nome que a pessoa vê é outro campo. */
@@ -84,3 +91,9 @@ export const textoEstavel = (v) => (Array.isArray(v) ? `[${v.map(textoEstavel).j
   : ehObjeto(v) ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${textoEstavel(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
 /** @param {any} a @param {any} b */
 export const iguais = (a, b) => textoEstavel(a) === textoEstavel(b);
+
+/** Trava um documento inteiro: modelo e exemplo se copiam, nunca se mudam. @template T @param {T} v @returns {T} */
+export const congelar = (v) => {
+  if (v !== null && typeof v === 'object') { Object.values(v).forEach(congelar); Object.freeze(v); }
+  return v;
+};

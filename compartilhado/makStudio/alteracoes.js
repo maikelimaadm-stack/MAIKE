@@ -9,7 +9,7 @@ import { LIMITES, ehObjeto, idValido, novoIdDe } from './constantes.js';
 
 /**
  * @typedef {Record<string, any> & { op: string }} Alteracao
- * @typedef {{ indice: number, codigo: string, mensagem: string }} ProblemaDaAlteracao
+ * @typedef {{ indice: number, codigo: string, mensagem: string, caminho?: string }} ProblemaDaAlteracao
  */
 
 const copia = (/** @type {any} */ v) => JSON.parse(JSON.stringify(v));
@@ -55,6 +55,28 @@ const soltarDasTelas = (def, id) => {
   if (l.ordem?.campo === id) delete l.ordem;
 };
 
+/**
+ * O lugar do campo no formulário: ao lado do vizinho, se ele está na seção pedida; senão, no fim dela. Sem seção nem
+ * vizinho, fica fora das seções, e a tela o mostra no fim. @param {Record<string, any>} def @param {string} id @param {Record<string, any>} o  `secao` e `antes_de`
+ */
+const porNaSecao = (def, id, { secao, antes_de }) => {
+  const secoes = def.telas?.formulario?.secoes;
+  if (secao !== undefined) achar(Array.isArray(secoes) ? secoes : [], secao, 'a seção');
+  const onde = (/** @type {unknown} */ campo) => (secoes ?? []).find((/** @type {any} */ s) => s.grupos.some((/** @type {any[]} */ g) => g.includes(campo)));
+  const doVizinho = antes_de ? onde(antes_de) : undefined;
+  const vizinho = doVizinho && (secao === undefined || doVizinho.id === secao) ? antes_de : null;
+  const s = vizinho ? doVizinho : (secoes ?? []).find((/** @type {any} */ x) => x.id === secao);
+  if (!s) return;
+  for (const x of secoes) x.grupos = x.grupos.map((/** @type {any[]} */ g) => g.filter((y) => y !== id)).filter((/** @type {any[]} */ g) => g.length);
+  const i = vizinho ? s.grupos.findIndex((/** @type {any[]} */ g) => g.includes(vizinho)) : s.grupos.length - 1;
+  const grupo = s.grupos[i] ?? [];
+  if (!vizinho) { if (grupo.length === 1) grupo.push(id); else s.grupos.push([id]); return; }
+  // No meio de um grupo, ele se divide: quem vinha antes continua antes.
+  const k = grupo.indexOf(vizinho);
+  const daqui = grupo.length - k === 1 ? [[id, vizinho]] : [[id], grupo.slice(k)];
+  s.grupos.splice(i, 1, ...(k ? [grupo.slice(0, k)] : []), ...daqui);
+};
+
 /** @param {string} chave @param {string} oque @returns {{ por: (d: any, a: any) => void, tirar: (d: any, a: any) => void }} */
 export const naLista = (chave, oque) => ({
   por: (d, a) => {
@@ -81,6 +103,7 @@ export const OPERACOES_DO_MODULO = {
     if (!idValido(campo.id)) recusar('id_invalido', 'campo com id inválido');
     if (usados.includes(campo.id)) recusar('id_repetido', `o campo ${campo.id} já existe`);
     d.campos = inserir(d.campos, campo, a.antes_de);
+    porNaSecao(d, campo.id, a);
     a.criado = campo.id;
   },
   alterar_campo: (d, a) => { const i = achar(d.campos, a.campo, 'o campo'); d.campos[i] = mesclar(d.campos[i], a.dados, ['id', 'aposentado', 'substitui']); },
@@ -88,6 +111,7 @@ export const OPERACOES_DO_MODULO = {
     const i = achar(d.campos, a.campo, 'o campo');
     const [campo] = d.campos.splice(i, 1);
     d.campos = inserir(d.campos, campo, a.antes_de);
+    porNaSecao(d, campo.id, a);
   },
   remover_campo: (d, a, publicados) => {
     const i = achar(d.campos, a.campo, 'o campo');
@@ -170,10 +194,10 @@ export const aplicarNaDefinicao = (definicao, alteracoes, o) => {
       aceitas[a.op](nova, a, publicados);
       if (typeof a.criado === 'string') criados.push(a.criado);
     } catch (e) {
-      // Cada tipo recusa com o erro dele; o que não traz código é defeito, e sobe.
-      const { codigo, message } = /** @type {any} */ (e);
+      // O tipo de outra frente recusa com o erro dela: basta ter `codigo`. Erro sem código é falha de programa e sobe.
+      const { codigo, message, caminho } = /** @type {any} */ (e ?? {});
       if (typeof codigo !== 'string') throw e;
-      return { ok: false, problemas: [{ indice, codigo: codigo.toLowerCase(), mensagem: message }] };
+      return { ok: false, problemas: [{ indice, codigo: codigo.toLowerCase(), mensagem: message, ...(caminho ? { caminho } : {}) }] };
     }
   }
   if (nova.tipo === 'modulo' && nova.campos.length > LIMITES.campos * 2) return { ok: false, problemas: [{ indice: 0, codigo: 'limite', mensagem: 'campos demais' }] };

@@ -453,16 +453,20 @@ export const conferirOffline = (offline, { barra, soChaves, logico }) => {
   }
 };
 
-/** O que vale sem internet, com os padrões: consultar, criar e pesquisar; confirmar e excluir nascem desligados. @param {Definicao} def */
+/**
+ * O que vale sem internet, com os padrões: consultar, criar e pesquisar; confirmar e excluir nascem desligados.
+ * @param {Definicao} def
+ * @returns {Record<'consultar'|'criar'|'editar'|'excluir'|'confirmar'|'anexos'|'gps'|'mapa'|'pesquisar'|'historico', boolean> & { dados: { recorte: string, dias: number|null }, sincronizar: string, arquivos_so_wifi: boolean }}
+ */
 export const politicaOffline = (def) => {
   const o = ehObjeto(def?.offline) ? def.offline : {};
   const padrao = { consultar: true, criar: true, editar: true, excluir: false, confirmar: false, anexos: true, gps: true, mapa: false, pesquisar: true, historico: false };
-  return {
+  return /** @type {any} */ ({
     ...Object.fromEntries(Object.entries(padrao).map(([k, v]) => [k, typeof o[k] === 'boolean' ? o[k] : v])),
-    dados: { recorte: o.dados?.recorte ?? 'empresa', dias: o.dados?.dias ?? 90 },
+    dados: { recorte: o.dados?.recorte ?? 'empresa', dias: o.dados?.dias === undefined ? 90 : o.dados.dias },
     sincronizar: o.sincronizar ?? 'automatica',
     arquivos_so_wifi: o.arquivos_so_wifi === true,
-  };
+  });
 };
 
 /** Ações que fazem sentido neste módulo (sem confirmação não há aprovar nem cancelar). @param {Definicao} def */

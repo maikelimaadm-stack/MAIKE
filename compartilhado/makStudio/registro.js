@@ -8,8 +8,8 @@
 
 import { ordenarDependencias } from '../plataforma/index.js';
 import { podeEditarCampo, podeVerCampo } from './acesso.js';
-import { ehObjeto, semAcento, iguais } from './constantes.js';
-import { camposVivos, dependenciasDosCampos } from './definicao.js';
+import { ehObjeto, semAcento, iguais, textoEstavel } from './constantes.js';
+import { campoIndexado, camposVivos, dependenciasDosCampos } from './definicao.js';
 import { contaDoCampo, motorDe } from './motor.js';
 import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
 
@@ -56,12 +56,16 @@ const resolver = (campos, entrada, antes, ctx, o) => {
   for (const c of campos) {
     const anterior = antes[c.id] ?? null;
     if (campoAutomatico(c)) { v[c.id] = c.tipo === 'numero_automatico' ? anterior : null; continue; }
+    // O que se copia de um cadastro vem só de `copias` (passo 3): quem manda o valor não o muda.
+    if (c.copiado_de && !o.onde) { v[c.id] = anterior; continue; }
     if (entrada[c.id] === undefined) { v[c.id] = o.novo ? padraoDo(c, ctx) : anterior; continue; }
+    // Quem não vê o campo não o manda, nem com o mesmo valor: aceitar o valor certo seria um jeito de descobri-lo.
+    if (!podeVerCampo(c, grupos) && !(o.novo && vazio(entrada[c.id]))) { erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você')); v[c.id] = anterior; continue; }
     if (iguais(entrada[c.id], anterior) && !o.novo && c.tipo !== 'subtabela') { v[c.id] = anterior; continue; }
     if (!podeEditarCampo(c, grupos)) { erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você')); v[c.id] = anterior; continue; }
     const lido = lerValor(c, entrada[c.id]);
     if (!lido.ok) { erros.push(falha(c, String(lido.codigo), String(lido.mensagem))); v[c.id] = anterior; continue; }
-    if (c.somente_leitura === true && !c.copiado_de && !iguais(lido.valor, o.novo ? padraoDo(c, ctx) : anterior)) { erros.push(falha(c, 'somente_leitura', 'não pode ser alterado')); v[c.id] = anterior; continue; }
+    if (c.somente_leitura === true && !iguais(lido.valor, o.novo ? padraoDo(c, ctx) : anterior)) { erros.push(falha(c, 'somente_leitura', 'não pode ser alterado')); v[c.id] = anterior; continue; }
     v[c.id] = lido.valor;
   }
   for (const [id, valor] of Object.entries(entrada)) {
@@ -137,6 +141,41 @@ export const prepararRegistro = (def, entrada, ctx) => {
   return { ok: r.erros.length === 0, valores, erros: r.erros, avisos, pendencias: r.pendencias, ocultos: r.ocultos, pedeAprovacao, soNoServidor };
 };
 
+/**
+ * O que a pessoa mandou em campo que `def` não a deixa editar. Serve à versão de HOJE quando o pedido cita uma antiga: a
+ * restrição criada depois vale para ele também. Mandar o que já estava gravado, ou nada num registro novo, não é mudar, mas
+ * só para quem vê o campo: para quem não vê, a resposta é a mesma com qualquer valor.
+ * @param {Record<string, any>} def @param {Record<string, any>} entrada @param {Record<string, any>|null} antigos  `null` = registro novo
+ * @param {import('./acesso.js').GruposDaPessoa} grupos @returns {Falha[]}
+ */
+export const mudancasSemPermissao = (def, entrada, antigos, grupos) => {
+  const antes = antigos ?? {};
+  /** @param {Record<string, any>} c @param {any} v @param {any} era @param {boolean} novo */
+  const mudou = (c, v, era, novo) => v !== undefined && (podeVerCampo(c, grupos) ? !(vazio(v) && vazio(era)) && !iguais(v, era ?? null) : !(novo && vazio(v)));
+  /** @param {Record<string, any>} c @param {Record<string, any>} onde @returns {Falha} */
+  const falha = (c, onde) => ({ campo: c.id, ...onde, codigo: 'sem_permissao_campo', mensagem: `${c.rotulo ?? c.id} não pode ser alterado por você` });
+  return camposVivos(def).flatMap((c) => {
+    if (c.copiado_de || !mudou(c, entrada[c.id], antes[c.id], !antigos)) return [];
+    if (!podeEditarCampo(c, grupos)) return [falha(c, {})];
+    const presos = c.tipo === 'subtabela' ? (c.campos ?? []).filter((/** @type {any} */ f) => !podeEditarCampo(f, grupos)) : [];
+    if (!presos.length) return [];
+    const linhas = (/** @type {any} */ v) => (Array.isArray(v) ? v.filter(ehObjeto) : []);
+    const eram = new Map(linhas(antes[c.id]).map((l) => [l.linha_id, l.valores]));
+    return linhas(entrada[c.id]).flatMap((l) => presos.filter((/** @type {any} */ f) => mudou(f, l.valores?.[f.id], eram.get(l.linha_id)?.[f.id], !eram.has(l.linha_id))).map((/** @type {any} */ f) => falha(f, { campo: c.id, linha: l.linha_id, item: f.id })));
+  });
+};
+
+/**
+ * Dos campos `ids`, os que têm um valor que `def` não aceitaria hoje (fora do limite, opção que saiu), também dentro dos itens.
+ * @param {Record<string, any>} def @param {Record<string, any>} valores @param {Iterable<string>} ids @returns {string[]}
+ */
+export const foraDaRegra = (def, valores, ids) => {
+  const serve = (/** @type {Record<string, any>} */ c, /** @type {any} */ v) => campoAutomatico(c) || Boolean(c.copiado_de) || vazio(v) || (lerValor(c, v).ok
+    && (c.tipo !== 'subtabela' || v.every((/** @type {any} */ l) => (c.campos ?? []).every((/** @type {any} */ f) => f.aposentado === true || serve(f, l.valores?.[f.id])))));
+  const quais = new Set(ids);
+  return camposVivos(def).filter((c) => quais.has(c.id) && !serve(c, valores[c.id])).map((c) => c.id);
+};
+
 /** O valor em texto simples, para título e busca. @param {Record<string, any>} campo @param {any} valor */
 export const textoDoValor = (campo, valor) => {
   if (vazio(valor)) return '';
@@ -167,8 +206,15 @@ export const buscaDoRegistro = (def, valores, numero = null) => semAcento([
 
 /** Todas as linhas de índice do registro. @param {Record<string, any>} def @param {Record<string, any>} valores */
 export const indiceDoRegistro = (def, valores) => camposVivos(def)
-  .filter((c) => c.filtro === true || c.ordenavel === true || c.tipo === 'vinculo')
+  .filter(campoIndexado)
   .flatMap((c) => linhasDoIndice(c, valores[c.id]).map((l) => ({ campo_id: c.id, ...l })));
+
+/**
+ * O que decide título, busca e índice. Duas versões com a mesma assinatura guardam as três coisas igual: nada a refazer.
+ * @param {Record<string, any>} def
+ */
+export const assinaturaDoIndice = (def) => textoEstavel([def.nome, def.titulo ?? [], camposVivos(def).filter((c) => campoIndexado(c) || c.pesquisa === true || (def.titulo ?? []).includes(c.id))
+  .map((c) => [c.id, c.tipo, campoIndexado(c), c.pesquisa === true && podeVerCampo(c, {}), (c.opcoes ?? []).map((/** @type {any} */ o) => [o.id, o.rotulo])])]);
 
 /**
  * O pedido que cada integração receberia deste registro (a execução é do servidor, e hoje sempre simulada).

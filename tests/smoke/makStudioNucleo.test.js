@@ -133,7 +133,7 @@ describe('registro', () => {
     const { valores } = S.prepararRegistro(d, base, ctx());
     expect(S.tituloDoRegistro(d, valores, 7)).toBe('7 · Serraria Norte');
     expect(S.buscaDoRegistro(d, valores, 7)).toBe('7 joao serraria norte');
-    expect(S.indiceDoRegistro(d, valores).map((l) => [l.campo_id, l.texto ?? l.numero ?? l.data])).toEqual([['c_data', '2026-12-21T00:00:00.000Z'], ['c_especie', 'o_teca'], ['c_quantidade', '30.5'], ['c_total', '7628.05']]);
+    expect(S.indiceDoRegistro(d, valores).map((l) => [l.campo_id, l.codigo ?? l.texto ?? l.numero ?? l.data])).toEqual([['c_data', '2026-12-21T00:00:00.000Z'], ['c_especie', 'o_teca'], ['c_quantidade', '30.5'], ['c_total', '7628.05']]);
     expect(S.pedidosDeIntegracao(d, valores)).toEqual([{ integracao_id: 'i_receita', tipo: 'financeiro.receita', pedido: { valor: '7628.05', data: '2026-12-21', descricao: 'Venda de madeira' } }]);
   });
 });
@@ -201,6 +201,10 @@ describe('ciclo comum das definições', () => {
     expect(ciclo.paraPublicar(v1, v1)).toMatchObject({ ok: false, igual: true });
     expect(ciclo.alterar(v1, [{ op: 'adicionar_campo', campo: {} }])).toMatchObject({ ok: false });
     expect(S.conferirDefinicao(v1).problemas).toMatchObject([{ codigo: 'tipo_invalido' }]);
+    // A recusa da outra frente é o erro dela, com `codigo`; erro sem código é falha de programa e não se esconde.
+    const outro = (erro) => S.criarCicloDeDefinicoes([{ ...relatorio, operacoes: { definir_fonte: () => { throw erro; } } }]).alterar(v1, [{ op: 'definir_fonte' }]);
+    expect(outro(Object.assign(new Error('a fonte não existe'), { codigo: 'FONTE', caminho: 'fonte' }))).toEqual({ ok: false, problemas: [{ indice: 0, codigo: 'fonte', mensagem: 'a fonte não existe', caminho: 'fonte' }] });
+    expect(() => outro(new TypeError('x'))).toThrow(TypeError);
   });
 });
 

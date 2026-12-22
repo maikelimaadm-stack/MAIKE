@@ -20,9 +20,9 @@ const COMUNS = [
 ];
 /** @type {readonly AlteracaoAceita[]} */
 const DO_MODULO = [
-  { op: 'adicionar_campo', descricao: 'Cria um campo (sem id: ele nasce do rótulo)', exemplo: { campo: { tipo: 'texto_curto', rotulo: 'Motorista', obrigatorio: true }, antes_de: null } },
+  { op: 'adicionar_campo', descricao: 'Cria um campo (sem id: ele nasce do rótulo), antes de outro ou no fim de uma seção do formulário', exemplo: { campo: { tipo: 'texto_curto', rotulo: 'Motorista', obrigatorio: true }, antes_de: null, secao: 's_carga' } },
   { op: 'alterar_campo', descricao: 'Muda propriedades de um campo; nulo tira a propriedade', exemplo: { campo: 'c_motorista', dados: { obrigatorio: false } } },
-  { op: 'mover_campo', descricao: 'Muda a ordem', exemplo: { campo: 'c_motorista', antes_de: 'c_data' } },
+  { op: 'mover_campo', descricao: 'Muda a ordem ou a seção', exemplo: { campo: 'c_motorista', antes_de: 'c_data' } },
   { op: 'remover_campo', descricao: 'Tira o campo; se já foi publicado, ele é aposentado e o histórico fica', exemplo: { campo: 'c_motorista' } },
   { op: 'reativar_campo', descricao: 'Traz de volta um campo aposentado', exemplo: { campo: 'c_motorista' } },
   { op: 'substituir_campo', descricao: 'Troca por um campo de outro tipo sem estragar o que já foi gravado', exemplo: { campo: 'c_destino', por: { tipo: 'vinculo', alvo: 'parceiro' } } },
@@ -48,11 +48,11 @@ const DO_APLICATIVO = [
 
 /** Valor fictício, plausível e sempre igual, para mostrar o módulo funcionando sem dado de ninguém. @param {Record<string, any>} c @param {string} hoje @returns {any} */
 const exemploDoCampo = (c, hoje) => {
-  const casas = c.minimo ?? null;
+  const dez = (c.minimo === undefined || Number(c.minimo) <= 10) && (c.maximo === undefined || Number(c.maximo) >= 10);
   switch (tipoDe(c.tipo)?.base) {
     case 'texto': return c.tipo === 'email' ? 'exemplo@exemplo.com' : c.tipo === 'telefone' ? '65 99999-0000' : c.tipo === 'url' ? 'https://exemplo.com' : c.tipo === 'codigo' ? 'EX-001' : `${c.rotulo} (exemplo)`.slice(0, c.max_caracteres ?? 200);
     case 'texto_longo': return 'Texto de exemplo'.slice(0, c.max_caracteres ?? 200);
-    case 'numero': return casas ?? (c.maximo !== undefined && Number(c.maximo) < 10 ? String(c.maximo) : '10');
+    case 'numero': return dez ? '10' : String(c.minimo !== undefined && Number(c.minimo) > 10 ? c.minimo : c.maximo);
     case 'data': return c.minimo ?? c.maximo ?? hoje;
     case 'hora': return '08:00';
     case 'data_hora': return `${hoje}T12:00:00.000Z`;
