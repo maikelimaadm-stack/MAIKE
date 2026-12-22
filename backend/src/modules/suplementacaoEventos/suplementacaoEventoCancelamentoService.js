@@ -327,7 +327,7 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
   if (lotesN.some((l) => !nulo(l.dados?.dias_periodo))) throw bloqueado('periodo_fechado');
 
   // 6. Gado movimentado depois nas áreas do lançamento (a regra da tela, agora no servidor).
-  //    As linhas das áreas (`AreaPastagem` FOR UPDATE, em ordem de id) são a MESMA trava que os
+  //    As linhas das áreas (`travarAreas`, em ordem de id) são a MESMA trava que os
   //    comandos do ledger do rebanho tomam antes de gravar a MovimentacaoMapa: com elas, ou a
   //    movimentação espera este cancelamento, ou ele a vê e recusa. A checagem se repete logo antes
   //    da auditoria (fim da transação) para os escritores genéricos, que ainda não tomam a trava.

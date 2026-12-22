@@ -179,10 +179,22 @@ export const comoPosicaoPublica = (p, areaNome = null) => ({
   created_date: p.createdAt,
 });
 
+/**
+ * Trava as áreas do manejo até o fim da transação, em ordem de id: um manejo por vez em cada área.
+ *
+ * `FOR NO KEY UPDATE` (e não `FOR UPDATE`): os manejos continuam em fila entre si e com quem edita ou apaga a área, mas
+ * a trava não conflita com a que o PostgreSQL pega sozinho ao gravar algo LIGADO à área (tarefa, apontamento,
+ * processo, medição). Com `FOR UPDATE`, lançar uma tarefa no pasto esperava o manejo inteiro. O que o manejo protege
+ * (o grupo da área, a posição) só é gravado por quem passa por esta trava.
+ *
+ * Quem grava algo ligado à área E faz manejo na mesma transação chama isto ANTES da primeira gravação (o cadastro da
+ * entrada: `travarAreaDaEntradaNoLedger`). A gravação já não espera a área, e pedir a trava depois de pegar a
+ * numeração da organização fecha um ciclo com outro manejo (40P01).
+ */
 export const travarAreas = async (tx, clienteId, empresaId, areaIds) => {
   const ids = [...new Set(areaIds.filter(Boolean))].sort();
   if (!ids.length) return new Map();
-  await tx.$queryRaw`SELECT id FROM "AreaPastagem" WHERE cliente_id = ${clienteId} AND id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "AreaPastagem" WHERE cliente_id = ${clienteId} AND id = ANY(${ids}::text[]) ORDER BY id FOR NO KEY UPDATE`;
   const areas = await tx.areaPastagem.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: ids } }, select: { id: true, nome: true, ativo: true } });
   return new Map(areas.map((a) => [a.id, a]));
 };

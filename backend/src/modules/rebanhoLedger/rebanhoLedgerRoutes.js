@@ -5,7 +5,7 @@
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
-import { listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, transferir, verificarLedger } from './rebanhoLedgerService.js';
+import { listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, totaisNasDatas, transferir, verificarLedger } from './rebanhoLedgerService.js';
 import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
 import { executarComandoIdentificador } from './rebanhoLedgerIdentificador.js';
@@ -134,6 +134,16 @@ const LOTE_OPERACIONAL_SCHEMA = {
 const EMPRESA_QUERY = (extra = {}, required = []) => ({
   querystring: { type: 'object', required: ['empresa_id', ...required], additionalProperties: false, properties: { empresa_id: ID, ...extra } },
 });
+const SALDOS_SCHEMA = {
+  querystring: {
+    ...EMPRESA_QUERY({
+      data: { type: 'string', minLength: 10, maxLength: 10 },
+      datas: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}(,\\d{4}-\\d{2}-\\d{2}){0,30}$' },
+      area_id: ID,
+    }).querystring,
+    oneOf: [{ required: ['data'] }, { required: ['datas'] }],
+  },
+};
 
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarRebanhoLedgerRoutes = async (app) => {
@@ -145,9 +155,11 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     return listarLotesOperacionais(request.contexto, /** @type {any} */ (request.query));
   });
-  app.get('/rebanho/saldos', { onRequest: [app.autenticar], schema: EMPRESA_QUERY({ data: { type: 'string', minLength: 10, maxLength: 10 }, area_id: ID }, ['data']) }, async (request) => {
+  // `data`: posições, áreas e total do dia. `datas` (até 31 dias, separados por vírgula): só o total de cada um.
+  app.get('/rebanho/saldos', { onRequest: [app.autenticar], schema: SALDOS_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return saldosNaData(request.contexto, /** @type {any} */ (request.query));
+    const filtros = /** @type {any} */ (request.query);
+    return filtros.datas === undefined ? saldosNaData(request.contexto, filtros) : totaisNasDatas(request.contexto, filtros);
   });
   // Etapa 5 (D-PROD-412): cabeças-dia de cada grupo num período (o fechamento do consumo do cocho reparte por elas).
   app.get('/rebanho/periodo', {

@@ -44,6 +44,7 @@ import { registrarFormulacaoRoutes } from './modules/formulacoes/formulacaoRoute
 import { registrarCulturaRoutes } from './modules/culturas/culturaRoutes.js';
 import { registrarLeituraCochoRoutes } from './modules/leiturasCocho/leituraCochoRoutes.js';
 import { registrarMedicaoForragemRoutes } from './modules/medicoesForragem/medicaoForragemRoutes.js';
+import { validadoresSobDemanda } from './shared/http/validadoresSobDemanda.js';
 import { registrarAssistenteRoutes } from './modules/assistente/assistenteRoutes.js';
 import { registrarEnsaioDeLancamento } from './modules/assistente/assistenteEnsaio.js';
 import { registrarEtiquetaRoutes } from './modules/etiquetas/etiquetaRoutes.js';
@@ -108,7 +109,9 @@ const comRedacao = (logger) =>
  * `aoRegistrarRota` (D-PROD-603): só a descoberta do sistema usa, em processo isolado, para LER o registro de rotas
  * (método, url, schema, ganchos). Não muda nenhuma rota; sem a opção, nada é instalado.
  *
- * @param {{logger?: boolean|object, limiteDeTaxa?: boolean, limiteDeTaxaGlobal?: number, aoRegistrarRota?: (rota: any) => void}} [opcoes]
+ * `validadoresNaPartida`: compila todos os schemas em `app.ready()`; só o teste que confere os schemas usa.
+ *
+ * @param {{logger?: boolean|object, limiteDeTaxa?: boolean, limiteDeTaxaGlobal?: number, aoRegistrarRota?: (rota: any) => void, validadoresNaPartida?: boolean}} [opcoes]
  * @returns {Promise<import('fastify').FastifyInstance>}
  */
 export const construirApp = async (opcoes = {}) => {
@@ -127,6 +130,8 @@ export const construirApp = async (opcoes = {}) => {
     trustProxy: true,
     // R4: strip de `/api/native` antes do lookup de rota (onRequest é tarde demais).
     rewriteUrl: (req) => reescreverUrlApiNativa(req.url),
+    // Cada validador é montado no primeiro uso da rota: a partida fria não espera por todos.
+    schemaController: validadoresSobDemanda({ naPartida: opcoes.validadoresNaPartida === true }),
     ajv: {
       customOptions: {
         // O padrão do Fastify é `removeAdditional: true`: com
