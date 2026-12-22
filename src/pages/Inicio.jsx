@@ -7,7 +7,7 @@
  *
  * No alto, uma faixa de números (rebanho, ganho médio, estoque e tarefas); embaixo, os cartões com o detalhe.
  * Ícones só na barra de abas (pedido do proprietário: "quero gráficos, nada genérico"). Igual no app, no site e no
- * celular (R14): uma coluna no celular, duas no tablet, três no computador.
+ * celular (R14): uma coluna no celular, duas no tablet, três ou quatro no computador, na largura toda (D-PROD-728).
  */
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -50,10 +50,10 @@ import { t, tn } from '@/lib/i18n';
 const STALE = 60_000;
 const STALE_DA_SERIE = 5 * STALE;
 
-/** @param {{ titulo: string, legenda?: React.ReactNode, children: React.ReactNode, testId: string, largo?: 'dois'|'todo' }} p */
-function Cartao({ titulo, legenda, children, testId, largo = undefined }) {
+/** @param {{ titulo: string, legenda?: React.ReactNode, children: React.ReactNode, testId: string, lugar: 'serie'|'hoje'|'categorias'|'pastos'|'estoque'|'peso' }} p */
+function Cartao({ titulo, legenda, children, testId, lugar }) {
   return (
-    <section className={`mk-inicio__cartao${largo ? ` mk-inicio__cartao--${largo}` : ''}`} data-testid={testId} aria-label={titulo}>
+    <section className={`mk-inicio__cartao mk-inicio__cartao--${lugar}`} data-testid={testId} aria-label={titulo}>
       <header className="mk-inicio__cab">
         <h2>{titulo}</h2>
         {legenda ? <span>{legenda}</span> : null}
@@ -238,6 +238,9 @@ export default function Inicio() {
   // —— Hoje ——
   const hoje = Array.isArray(tarefas.data) ? tarefasDeHoje(tarefas.data, empresaId, diaIsoAtras(0), (t) => estaAtrasada(t)) : null;
 
+  // O lugar de cada cartão no computador depende de quais estão na tela (CSS, D-PROD-728).
+  const semCartoes = [estoqueSemAcesso && 'estoque', !pesos.length && 'peso'].filter(Boolean).join(' ');
+
   return (
     <div className="mk-inicio" data-testid="tela-inicio">
       <div className="mk-inicio__pagina">
@@ -304,8 +307,8 @@ export default function Inicio() {
           />
         </section>
 
-        <div className="mk-inicio__grade">
-          <Cartao titulo={t("common.cabecasNoRebanho", "Cabeças no rebanho")} legenda={t("common.ultimos30Dias", "últimos 30 dias")} testId="inicio-rebanho" largo="dois">
+        <div className="mk-inicio__grade" data-sem={semCartoes || undefined}>
+          <Cartao titulo={t("common.cabecasNoRebanho", "Cabeças no rebanho")} legenda={t("common.ultimos30Dias", "últimos 30 dias")} testId="inicio-rebanho" lugar="serie">
             {pontos.length >= 2 ? (
               <LinhaDoRebanho pontos={pontos} />
             ) : (
@@ -316,7 +319,8 @@ export default function Inicio() {
           <Cartao
             titulo={t("common.hoje", "Hoje")}
             legenda={hoje && hoje.atrasadas ? (hoje.atrasadas === 1 ? t("common.n1Atrasada", "1 atrasada") : t("common.atrasadas", "{{atrasadas}} atrasadas", { atrasadas: inteiro(hoje.atrasadas) })) : null}
-            testId="inicio-hoje">
+            testId="inicio-hoje"
+            lugar="hoje">
             {hoje && hoje.lista.length ? (
               <ul className="mk-inicio__lista mk-inicio__lista--topo mk-inicio__lista--hoje">
                 {hoje.lista.map((t) => (
@@ -331,7 +335,7 @@ export default function Inicio() {
             )}
           </Cartao>
 
-          <Cartao titulo={t("common.rebanhoPorCategoria", "Rebanho por categoria")} legenda={t("common.cabecas", "cabeças")} testId="inicio-categorias">
+          <Cartao titulo={t("common.rebanhoPorCategoria", "Rebanho por categoria")} legenda={t("common.cabecas", "cabeças")} testId="inicio-categorias" lugar="categorias">
             {categorias.length ? (
               <Barras linhas={categorias.map((c) => ({ nome: c.nome, valor: c.cabecas }))} formatar={inteiro} />
             ) : (
@@ -342,7 +346,8 @@ export default function Inicio() {
           <Cartao
             titulo={t("common.ocupacaoDosPastos", "Ocupação dos pastos")}
             legenda={ocupacao ? (ocupacao.total === 1 ? t("common.n1Pasto", "1 pasto") : t("common.pastos", "{{total}} pastos", { total: inteiro(ocupacao.total) })) : null}
-            testId="inicio-pastos">
+            testId="inicio-pastos"
+            lugar="pastos">
             {ocupacao && ocupacao.total > 0 ? (
               <>
                 <div
@@ -381,7 +386,7 @@ export default function Inicio() {
           </Cartao>
 
           {!estoqueSemAcesso ? (
-            <Cartao titulo={t("common.estoque", "Estoque")} legenda={t("common.valorPorCategoria", "valor por categoria")} testId="inicio-estoque">
+            <Cartao titulo={t("common.estoque", "Estoque")} legenda={t("common.valorPorCategoria", "valor por categoria")} testId="inicio-estoque" lugar="estoque">
               {resumoEstoque ? (
                 <>
                   {resumoEstoque.porValor.length ? (
@@ -421,7 +426,7 @@ export default function Inicio() {
           ) : null}
 
           {pesos.length ? (
-            <Cartao titulo={t("common.pesoProjetado", "Peso projetado")} legenda={t("common.hojeObjetivo", "hoje × objetivo")} testId="inicio-peso" largo="todo">
+            <Cartao titulo={t("common.pesoProjetado", "Peso projetado")} legenda={t("common.hojeObjetivo", "hoje × objetivo")} testId="inicio-peso" lugar="peso">
               <ul className="mk-inicio__pesos">
                 {pesos.map((p) => {
                   const escala = Math.max(p.pesoKg, p.objetivoKg || 0) * 1.1;
