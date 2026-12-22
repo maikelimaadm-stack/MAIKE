@@ -16165,6 +16165,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
 
+## D-PROD-692 — Prazo máximo de uso sem internet e preventiva completa sem internet (Campo, fase 2)
+
+**Data:** 2026-12-22 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-294, D-PROD-350, D-PROD-401, D-PROD-643, D-PROD-644, D-PROD-691
+
+- **Contexto:** (a) o app abria sem internet enquanto o token não vencesse pelo relógio do aparelho: voltar o relógio estendia o uso sem fim, e o app que ficava aberto nunca era conferido, o que pesa no aparelho perdido e no de quem saiu da fazenda; (b) a preventiva já era lançada sem internet (D-PROD-691), mas o plano dela seguia "Vencido" até subir, os dias do plano paravam no dia da última cópia, o detalhe da que esperava envio não tinha o nome do plano, da oficina e das peças, e excluí-la avisava que "as peças voltaram ao estoque".
+- **Decisão, prazo:** 30 dias sem falar com o servidor, contados da última resposta dele a este aparelho (`src/lib/auth/prazoSemServidor.js`). Fica nos 30 dias que já valiam: encurtar deixaria sem o app quem passa semanas no retiro, e com internet a conta desativada ou com a senha trocada já cai na primeira resposta. O que muda: (1) conta-se o tempo que passou, e não a data; o relógio que volta não devolve dias e cada volta de mais de uma hora gasta um dia (quem ficou com o relógio errado perde um dia, não o acesso); (2) o app que ficou aberto é conferido quando a pessoa volta para ele, nunca no meio de um lançamento; (3) no app aberto, a sessão se renova uma vez por dia nessa mesma volta; (4) a tela de sessão diz o motivo e que o que está em Aguardando envio continua guardado.
+- **A fila não se perde:** vencer o prazo só fecha a tela. Com internet, se o servidor ainda aceita a sessão, abre sem senha; senão, a pessoa entra de novo e a fila da conta sobe uma vez só. Outra conta no mesmo aparelho não vê nem envia (D-PROD-350).
+- **Decisão, preventiva:** a preventiva que espera envio já conta no plano (`planoNoAparelho`, a mesma conta do servidor) e os dias são contados até hoje; os nomes do plano, da oficina e das peças ficam só no aparelho, para o detalhe; excluir a que não subiu diz que saiu deste aparelho.
+- **Fora:** concluir manutenção já gravada e criar ou alterar plano seguem só com internet (D-PROD-691). Apagar de longe os dados de um aparelho perdido depende de ele ter internet; fica para uma decisão própria.
+- **R16:** nenhuma peça nova; vale no site, no iPhone e no Android (nas lojas, na próxima atualização do app).
+- **Reversão:** reverter o commit; a chave `maike_prazo_sem_servidor` que sobrar no aparelho não é lida por ninguém.
+- **Testes:** smoke `prazoSemServidorD692`, `preventivaSemInternetD692` (novos) e `sessaoShell` (AUTH-G7).
+
 ## D-PROD-691 — Bebedouro, atividade, diário, manutenção e abastecimento sem internet (Pilar 3)
 
 **Data:** 2026-12-21 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-295, D-PROD-337, D-PROD-429, D-PROD-643, D-PROD-644, D-PROD-655, D-PROD-656
@@ -16344,5 +16357,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Desempenho:** as rotas novas fazem um número fixo de leituras por chamada (o aviso de quantidade é um `GROUP BY` por documento; o resultado da venda, uma leitura por lançamento); nenhuma varredura por tenant.
 - **O que fica para depois (fora do plano da auditoria):** direito "ver custo" no Estoque (Y6, adiado); ajuste de inventário com produto repetido (Y8, mantido proibido); lote numa linha mantida pela retificação no lugar de um lançamento GERA.
 - **Testes:** `estoqueFinanceiroIntegracao` (I9) e as suítes acima.
+
+## D-PROD-721 — Estoque × Financeiro, etapa 04: desconto, acréscimo e despesas nas telas de compra (Visual)
+
+**Data:** 2026-12-21 · **Tipo:** visual, sem migração e sem rota nova · **Base:** D-PROD-672 (a conta e o servidor), D-PROD-583, D-PROD-580, D-PROD-555 · **Relatório:** [`ESTOQUE-FINANCEIRO-04-D721-REPORT.md`](./ESTOQUE-FINANCEIRO-04-D721-REPORT.md)
+
+- **Contexto:** a etapa 03 ensinou o servidor a receber desconto e acréscimo por produto, geral em percentual e despesas de aquisição no Financeiro, mas nenhuma tela tinha os campos.
+- **Decisão:** (1) as duas portas usam as mesmas peças (`components/valores`): `CamposAjuste` (em valor ou em percentual), `DetalheDeValores` (o detalhe recolhido de cada produto) e `ResumoDeValores`; (2) trocar entre valor e percentual limpa o número, para 100 reais nunca virarem 100%; (3) valor unitário e valor total se calculam um ao outro e a linha guarda qual deles a pessoa digitou: mudar a quantidade preserva o digitado, e sair do campo não recalcula; (4) as despesas do Estoque (`CamposDespesasEntrada`) valem também na compra do Financeiro, com a escolha "Neste lançamento" (entra nas parcelas) ou "À parte" (só no custo); (5) a edição manda sempre os ajustes, mesmo vazios, para o servidor saber que a tela os conhece; (6) o resumo só mostra as linhas que têm valor.
+- **Visto na imagem do navegador e corrigido junto:** dois campos por linha no tablet em pé (quatro no computador), a tabela de produtos e os títulos de grupo com as cores do tema no escuro (`--ds-texto-suave` passa a existir), o número no meio da linha marcada e o tipo do item em duas colunas.
+- **Preservado:** botões, ícones, a grade de produtos, os cartões e todos os campos que já existiam. O "Subtotal" do item do Financeiro virou "Valor total" e passou a aceitar digitação.
+- **Fora:** lote e validade na linha do Financeiro: o rascunho não tem onde guardá-los e a tela os perderia ao salvar; continuam na confirmação até haver coluna (etapa 05, que já tem migração).
+- **R14/R15:** iguais no site, no Android e no iPhone; no celular os campos são as linhas do modelo, com o menu do sistema.
+- **R16:** nenhuma peça nativa nova. Chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit; os documentos gravados com ajuste continuam certos no servidor.
+- **Testes:** `valoresNaTelaD721` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-entrada` e `financeiro-compra`.
+
+## D-PROD-722 — No iPad, os menus do topo e do menu lateral são os do sistema (Visual)
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-720, D-PROD-564 (R16), D-PROD-505
+
+- **Contexto:** a casca nova do tablet (D-PROD-720) abre três menus suspensos: trocar empresa no topo, a conta no pé e as telas do módulo com o menu recolhido. No app do iPad eles eram os da página, e a R16 pede o do sistema.
+- **Decisão:** `useMenuDoBotao` liga os três à ponte que já existe (`menuDoSistema.js`), com as mesmas opções na mesma ordem. O menu do sistema não tem submenu: Trocar empresa e Tema abrem as opções num segundo menu, no mesmo botão. A tela escolhida no módulo passa por `aoClicarMenu`, como os links.
+- **Preservado:** no site, no Android e num app sem a ponte, os menus são os de antes, sem mudar uma imagem.
+- **R14/R15/R16:** mesmas opções em todo lugar; no iPad, o menu é do aparelho. Não precisa de código nativo novo: chega com o próximo build do iOS ou com o pacote do app.
+- **Conferência:** a ponte é testada com um iPad de mentira; falta ver no iPad de verdade.
+- **Reversão:** reverter o commit.
+- **Testes:** `menusDoSistemaNoIpadD722` (novo), `menuLateralContaD564`, `menuDaContaD649`, `menuNavFreeze`.
 
 <!-- Próxima decisão: D-PROD-657 -->

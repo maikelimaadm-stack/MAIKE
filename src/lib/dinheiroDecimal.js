@@ -443,6 +443,15 @@ export const paraTextoDeEdicao = (canonico, locale, opcoes = {}) => {
   return formatarNumero(canonico, { locale, casasMin: opcoes.casasMin ?? 0, casasMax: opcoes.casasMax ?? 6 });
 };
 
+/** D-PROD-721: o símbolo curto da moeda para o rótulo do campo ("R$", "US$"; sem símbolo próprio, o código). @param {string} moeda */
+export const simboloDaMoeda = (moeda) => {
+  try {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda }).formatToParts(1).find((p) => p.type === 'currency')?.value ?? moeda;
+  } catch {
+    return moeda;
+  }
+};
+
 /** Exemplo do formato aceito no locale (para o texto de ajuda). @param {string} locale @param {number} casas */
 export const exemploDoLocale = (locale, casas = 2) => {
   const { decimal, grupo } = separadoresDoLocale(locale);

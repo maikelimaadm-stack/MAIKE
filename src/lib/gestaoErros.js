@@ -104,7 +104,7 @@ export const mensagemDaLinhaDoRateio = (reason, details, c = {}, linha = '') => 
       details.valor_liquido != null
         ? `: subtotal ${dinheiro(details.valor_total, c)}, desconto rateado ${dinheiro(details.valor_desconto_rateado, c)}, acréscimo rateado ${dinheiro(details.valor_acrescimo_rateado, c)}, líquido ${dinheiro(details.valor_liquido, c)}`
         : '';
-    return `O desconto rateado deixa o valor líquido do item zero ou negativo${linha}${valores}. Diminua o desconto do cabeçalho ou aumente o valor do item.`;
+    return `O desconto rateado deixa o valor líquido do item zero ou negativo${linha}${valores}. Diminua o desconto ou aumente o valor do item.`;
   }
   if (reason === 'custo_kg_nao_representavel') {
     const valores =
@@ -133,6 +133,8 @@ const REFERENCIA_INVALIDA = /** @type {Record<string, string>} */ ({
   unidade_invalida: 'Unidade inválida para o produto: use a unidade de estoque do cadastro do produto ou uma unidade de conversão dele (SACO só quando o produto é controlado em sacos com peso por saco).',
   local_nao_encontrado: 'O local de estoque escolhido não existe mais. Escolha outro.',
   local_inativo: 'O local de estoque escolhido está inativo. Escolha um local ativo.',
+  fornecedor_despesa_nao_encontrado: 'O fornecedor da despesa não existe mais nesta empresa. Escolha outro.',
+  fornecedor_despesa_inativo: 'O fornecedor da despesa está inativo. Reative-o em Parceiros ou escolha outro.',
   metodo_nao_permitido: 'Forma de pagamento não permitida pelo perfil financeiro da empresa (Pix só existe no Brasil com Real).',
 });
 
@@ -148,6 +150,11 @@ const VALORES_INVALIDOS = /** @type {Record<string, string>} */ ({
   valor_excede_limite_estoque: 'Para mercadoria, quantidade em kg, custo e valor têm o limite do estoque (9.999.999.999,9999). Divida em mais lançamentos.',
   item_valor_zero: 'Há item com valor total zero: confira quantidade e valor unitário.',
   total_nao_positivo: 'O total do lançamento precisa ser maior que zero (confira desconto e acréscimo).',
+  // D-PROD-721: despesas de aquisição e trava da edição (D-PROD-670).
+  despesas_so_compra_com_mercadoria: 'Frete, seguro e outras despesas só existem na compra com mercadoria (entram no custo do estoque).',
+  despesa_sem_mercadoria: 'A despesa precisa de ao menos uma mercadoria para entrar no custo.',
+  criterio_quantidade_unidades_diferentes: 'Os produtos têm unidades de estoque diferentes: use o rateio da despesa pelo valor.',
+  ajustes_ausentes_na_edicao: 'O lançamento tem desconto, acréscimo ou despesa que esta tela não carregou. Feche e abra de novo.',
   quantidade_estoque_zero: 'A quantidade em estoque do item ficaria zero depois da conversão. Aumente a quantidade.',
   // D-PROD-371 (UE-2): a unidade do item conferida pelo motor de conversão do cadastro do produto.
   unidade_incompativel: 'A unidade escolhida não combina com o estoque do produto (nada de conversão entre kg e litros).',
@@ -177,6 +184,9 @@ const VALIDACAO = /** @type {Record<string, string>} */ ({
   quantidade_nao_positiva: 'A quantidade precisa ser maior que zero.',
   valor_nao_positivo: 'O valor precisa ser maior que zero.',
   tamanho_excedido: 'Texto maior que o permitido.',
+  percentual_acima_de_100: 'O percentual vai de 0 a 100.',
+  valor_e_percentual: 'Informe o desconto (ou o acréscimo) em valor ou em percentual, não nos dois.',
+  percentual_so_com_produtos: 'O desconto e o acréscimo em percentual só existem no lançamento com produtos.',
 });
 
 /** Percentual de `details` (6 casas) sem zeros à direita: "90%". @param {unknown} v @param {ContextoMoeda} c */
@@ -605,6 +615,9 @@ export const mensagemDoAvisoDoPlano = (aviso, contexto = {}) => {
     return contexto.direcao === 'RECEBER'
       ? 'Desconto e acréscimo do cabeçalho foram rateados entre os itens proporcionalmente ao subtotal (receita líquida por item). A saída do estoque continua valorizada pelo custo médio do estoque.'
       : 'Desconto e acréscimo do cabeçalho foram rateados entre os itens proporcionalmente ao subtotal: o custo do lote é o valor líquido da mercadoria.';
+  }
+  if (codigo === 'despesas_no_custo') {
+    return 'As despesas da compra foram divididas entre as mercadorias e entram no custo do lote. As cobradas à parte não entram nas parcelas deste lançamento.';
   }
   if (codigo === 'residuo_custo_estoque') {
     const doAviso = ehObjeto(aviso) && typeof aviso.residuo_total === 'string' && RE_NUMERO.test(aviso.residuo_total) ? aviso.residuo_total : null;

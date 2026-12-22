@@ -44,6 +44,71 @@ test('formulário de lançamento', async ({ page }) => {
   await expect(page).toHaveScreenshot('financeiro-novo.png');
 });
 
+/** O botão de criar: na barra do computador; no celular, dentro do botão redondo. */
+const abrirNovo = async (/** @type {import('@playwright/test').Page} */ page, /** @type {RegExp} */ nome) => {
+  const redondo = page.locator('.mk-dial__fab').filter({ visible: true });
+  if (await redondo.count()) await redondo.click();
+  await page.getByRole('button', { name: nome }).filter({ visible: true }).first().click();
+};
+/** Os formulários de compra são compridos: a tela alta mostra os cartões inteiros numa imagem só, sem rolar. */
+const telaAlta = async (/** @type {import('@playwright/test').Page} */ page) => {
+  const width = page.viewportSize()?.width ?? 1366;
+  await page.setViewportSize({ width, height: width < 1024 ? 3600 : 2000 });
+};
+/** Preencher rola a tela até cada campo, e a parada varia uns pixels: a foto sai sempre do começo. */
+const voltarAoComeco = async (/** @type {import('@playwright/test').Page} */ page) =>
+  page.evaluate(() => {
+    for (const el of document.querySelectorAll('*')) if (el.scrollTop) el.scrollTo({ top: 0, behavior: 'instant' });
+  });
+
+test('entrada do estoque com desconto e frete', async ({ page }) => {
+  await telaAlta(page);
+  await page.goto('/estoque');
+  await esperarTela(page, page.getByTestId('estoque-aba-movimentos'));
+  await page.getByTestId('estoque-aba-movimentos').click();
+  await abrirNovo(page, /Novo movimento/);
+  await page.getByTestId('entrada-linha-0-quantidade').fill('100');
+  await page.getByTestId('entrada-linha-0-custo').fill('10');
+  await page.getByTestId('entrada-linha-0-detalhe-abrir').click();
+  await page.getByTestId('entrada-linha-0-desconto').fill('100');
+  await page.getByTestId('entrada-adicionar-despesa').click();
+  await page.getByTestId('entrada-despesa-0-valor').fill('150');
+  await page.getByTestId('entrada-desconto-geral').fill('50');
+  await page.getByTestId('entrada-desconto-geral').blur();
+  await expect(page.getByTestId('entrada-resumo-custo-total')).toContainText('1.000,00');
+  await semRolagemLateral(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('estoque-entrada.png');
+});
+
+test('compra com produtos no financeiro', async ({ page }) => {
+  await telaAlta(page);
+  await page.goto('/lancamentosfinanceiros');
+  await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
+  await abrirNovo(page, /^Nov/);
+  await expect(page.getByText('Sem produtos').filter({ visible: true }).first()).toBeVisible();
+  const comProdutos = page.getByRole('radio', { name: 'Com produtos' });
+  if (await comProdutos.count()) await comProdutos.click();
+  else {
+    await page.getByRole('combobox', { name: 'Conteúdo' }).click();
+    await page.getByRole('menuitemradio', { name: 'Com produtos' }).click();
+  }
+  const aba = page.getByRole('tab', { name: /Itens/ });
+  if (await aba.count()) await aba.click();
+  await page.getByTestId('item-0-quantidade').fill('100');
+  await page.getByTestId('item-0-subtotal').fill('1100');
+  await page.getByTestId('item-0-detalhe-abrir').click();
+  await page.getByTestId('item-0-desconto').fill('100');
+  await page.getByTestId('lancamento-adicionar-despesa').click();
+  await page.getByTestId('lancamento-despesa-0-valor').fill('60');
+  await page.getByTestId('valor-desconto').fill('50');
+  await page.getByTestId('valor-desconto').blur();
+  await expect(page.getByTestId('total-lancamento')).toContainText('1.010,00');
+  await semRolagemLateral(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('financeiro-compra.png');
+});
+
 test.describe('sem sessão', () => {
   test.use({ comSessao: false });
   test('entrada', async ({ page }) => {

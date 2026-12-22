@@ -13,6 +13,7 @@ import {
   temRateioDoItem,
   unidadeDeEstoque,
 } from "@/components/financeiroGestao/RateioItensLancamento";
+import { COBRANCAS_DESPESA, rotuloDoTipoDespesa } from "@/lib/estoqueDespesasRegras";
 import { consolidarRateio, escopoDoRateio } from "@/lib/rateioPorItem";
 import { situacaoDoLancamento, tituloVencido } from "@/components/financeiroGestao/lancamentoModelo";
 import {
@@ -23,6 +24,8 @@ import {
   ROTULO_STATUS,
   ROTULO_STATUS_TITULO,
 } from "@/services/operacaoFinanceiraService";
+
+const temValor = (/** @type {unknown} */ v) => /[1-9]/.test(String(v ?? ""));
 
 const ACOES_HISTORICO = /** @type {Record<string, string>} */ ({
   "operacao_financeira.criar": "Rascunho criado",
@@ -274,6 +277,8 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             <Dado rotulo="Valor bruto">{dinheiro(d.valor_bruto)}</Dado>
             <Dado rotulo="Desconto">{dinheiro(d.valor_desconto)}</Dado>
             <Dado rotulo="Acréscimo">{dinheiro(d.valor_acrescimo)}</Dado>
+            {temValor(d.valor_despesas_documento) ? <Dado rotulo="Despesas neste lançamento">{dinheiro(d.valor_despesas_documento)}</Dado> : null}
+            {temValor(d.valor_despesas_externas) ? <Dado rotulo="Despesas à parte">{dinheiro(d.valor_despesas_externas)}</Dado> : null}
             <Dado rotulo="Total">
               <span data-testid="consulta-total" className="font-semibold">
                 {dinheiro(d.valor_total)}
@@ -331,6 +336,26 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                   ) : null}
                 </div>
               ) : null}
+            </>
+          ) : null}
+
+          {/* D-PROD-721: as despesas de aquisição da compra (entram no custo da mercadoria). */}
+          {Array.isArray(d.despesas) && d.despesas.length ? (
+            <>
+              <SecaoForm titulo="Despesas da compra" />
+              {d.despesas.map((/** @type {any} */ x, /** @type {number} */ k) => (
+                <div key={x.ordem ?? k} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-despesa-${k + 1}`}>
+                  <div className="grid grid-cols-12 gap-3">
+                    <Dado rotulo={rotuloDoTipoDespesa(x.tipo)} span="col-span-12 md:col-span-4">{x.descricao || "—"}</Dado>
+                    <Dado rotulo="Valor">{dinheiro(x.valor)}</Dado>
+                    <Dado rotulo="Rateio">{x.criterio === "QUANTIDADE" ? "Pela quantidade" : "Pelo valor"}</Dado>
+                    <Dado rotulo="Cobrada">{COBRANCAS_DESPESA.find((o) => o.value === x.cobranca)?.label ?? "—"}</Dado>
+                    {x.fornecedor_nome || x.documento_numero ? (
+                      <Dado rotulo="Fatura" span="col-span-12">{[x.fornecedor_nome, x.documento_numero ? `doc. ${x.documento_numero}` : null].filter(Boolean).join(" · ")}</Dado>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
             </>
           ) : null}
 

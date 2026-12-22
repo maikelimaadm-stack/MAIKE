@@ -4,7 +4,7 @@ Toda PR que mexe em tela, componente ou CSS compara as telas com as imagens de `
 
 ## O que é comparado
 
-- **Telas** (`tests/visual/telas.spec.mjs`): uma de cada tipo: entrada, Início, Mapa, lista (produtos), formulário (lançamento) e configurações. São poucas de propósito: quem protege as peças são os componentes.
+- **Telas** (`tests/visual/telas.spec.mjs`): uma de cada tipo: entrada, Início, Mapa, lista (produtos), formulário (lançamento), compra com produtos nas duas portas (entrada do Estoque e Financeiro) e configurações. São poucas de propósito: quem protege as peças são os componentes.
 - **Componentes** (`tests/visual/componentes.spec.mjs`): cada quadro do Design Lab, mais o campo com erro, a janela, o menu e o menu da conta abertos.
 - **Tamanhos e temas** (`playwright.config.mjs`): celular 390×844 e computador 1366×768, no claro e no escuro; tablet 820×1180 no claro, só telas.
 - As telas também não podem ter rolagem lateral nem erro de JavaScript.
@@ -36,6 +36,7 @@ Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a
 - Tela só entra na lista `TELAS` se for de um tipo que ainda não está lá, com o texto que prova que os dados chegaram.
 - **Troca de visual planejada:** o vermelho é esperado. Termine a mudança, traga as imagens uma vez só e revise tudo junto; não precisa aprovar a cada ajuste.
 - Imagem de algo que abre (menu, janela) espera o movimento acabar (`esperarMovimento`).
+- Tela comprida abre alta o bastante para não rolar, e a foto sai do começo (`telaAlta`, `voltarAoComeco`).
 - A folga é de 20 pixels por imagem (1% no mapa). Não aumente para calar um teste que falha às vezes: descubra o que está se mexendo.
 - Continua valendo a R15 e a R16: esta prova é do navegador. O iPhone e o Android de verdade são conferidos no aparelho.
 

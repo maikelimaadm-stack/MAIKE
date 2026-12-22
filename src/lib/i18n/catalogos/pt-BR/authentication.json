@@ -31,6 +31,7 @@
   "novaIgualAoUsuario": "A nova senha não pode ser igual ao usuário.",
   "novaSenha": "Nova senha",
   "novaSenhaMinimo": "A nova senha precisa ter pelo menos {{minimo}} caracteres.",
+  "passouDoPrazoSemInternet": "Faz tempo que este aparelho não fala com o servidor. Conecte à internet para entrar. O que está em Aguardando envio continua guardado aqui.",
   "pastosLotesManejosETarefasDaFazenda": "Pastos, lotes, manejos e tarefas da fazenda em um só lugar — no computador ou no celular.",
   "privacidade": "Privacidade",
   "regrasDaSenha": "Pelo menos {{minimo}} caracteres, diferente da senha temporária e do usuário.",

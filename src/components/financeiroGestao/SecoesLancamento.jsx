@@ -5,6 +5,7 @@ import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { AvisoGestao, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
+import DetalheDeValores from "@/components/valores/DetalheDeValores";
 import { CampoDia, CampoNumero, EscolhaSegmentada, IndicadorDiferenca, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import {
   ERRO_SOMA_ITEM_PERCENTUAL,
@@ -14,6 +15,7 @@ import {
   MAX_RATEIOS,
   adicionarItemAoFormulario,
   classificacaoParaTodos,
+  comValorDoItem,
   gerarParcelas,
   linhasDoItem,
   moverItemDoFormulario,
@@ -28,7 +30,7 @@ import {
   removerItemDoFormulario,
   temDadosPorItem,
 } from "@/components/financeiroGestao/lancamentoModelo";
-import { LIMITES, comparar, formatarMoeda, formatarNumero, subtrair } from "@/lib/dinheiroDecimal";
+import { LIMITES, comparar, formatarMoeda, formatarNumero, lerNumeroLocal, simboloDaMoeda, subtrair } from "@/lib/dinheiroDecimal";
 import { MAX_RATEIOS_POR_ITEM } from "@/lib/rateioPorItem";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { formatarDia } from "@/lib/diaCivil";
@@ -56,10 +58,12 @@ const rotuloProduto = (o) => String(o?.nome ?? "");
 /**
  * Uma linha de item (mercadoria ou serviço). Subir/descer troca a ORDEM do item;
  * as linhas do rateio por item vão junto (vivem na chave do item).
- * @param {{ item: any, indice: number, total: number, resumoItem: any, direcao: string, ctx: ContextoSecao,
+ * D-PROD-721: o valor total também se digita (um calcula o outro) e o detalhe de valores traz desconto, acréscimo,
+ * líquido e, na compra, o custo final (`conta`: a linha da conta completa, quando já dá para fazer).
+ * @param {{ item: any, indice: number, total: number, resumoItem: any, conta?: any, direcao: string, ctx: ContextoSecao,
  *   alterar: (patch: object) => void, remover: () => void, mover: (delta: number) => void }} props
  */
-function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, remover, mover }) {
+function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx, alterar, remover, mover }) {
   const { empresaId, locale, moeda, casas, readOnly, erroDe } = ctx;
   const mercadoria = item.tipo_item === "MERCADORIA";
   const produtoId = mercadoria ? item.produto?.id ?? null : null;
@@ -80,6 +84,15 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
   const siglaEstoque = unidadeDeEstoqueDoProduto(item.produto);
   const unidadeEstoque = rotuloDoEstoqueDoItem(item.produto);
   const base = `itens.${indice}`;
+  const simbolo = simboloDaMoeda(moeda);
+  const limitesDinheiro = { casas, inteiros: LIMITES.DINHEIRO.inteiros };
+  const totalMostrado = item.origem_valor === "total" ? item.valor_total : resumoItem?.subtotal ? formatarNumero(resumoItem.subtotal, { locale, casasMin: casas, casasMax: casas }) : "";
+  const digitar = (/** @type {'quantidade'|'valor_unitario'|'valor_total'} */ campo, /** @type {string} */ v) =>
+    alterar(comValorDoItem(item, campo, v, { locale, casas }, campo === "valor_total" ? totalMostrado : undefined));
+  // O total digitado não cabe exatamente em quantidade × unitário (6 casas): diz o que será gravado.
+  const totalLido = item.origem_valor === "total" ? lerNumeroLocal(item.valor_total, locale, limitesDinheiro) : null;
+  const totalDiferente = Boolean(totalLido?.ok && resumoItem?.subtotal && comparar(String(totalLido.valor), resumoItem.subtotal) !== 0);
+  const comLiquido = Boolean(conta && comparar(conta.valor_liquido, "0") > 0);
 
   return (
     <div data-testid={`item-${indice}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
@@ -112,6 +125,7 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
       </div>
       <div className="grid grid-cols-12 gap-3">
         <EscolhaSegmentada
+          largo
           rotulo={`Tipo do item ${indice + 1}`}
           value={item.tipo_item}
           readOnly={readOnly}
@@ -224,7 +238,7 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
           locale={locale}
           limites={LIMITES.QUANTIDADE}
           value={item.quantidade}
-          onChange={(v) => alterar({ quantidade: v })}
+          onChange={(v) => digitar("quantidade", v)}
           readOnly={readOnly}
           error={erroDe(`${base}.quantidade`)}
           testId={`item-${indice}-quantidade`}
@@ -236,23 +250,55 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
           locale={locale}
           limites={LIMITES.PRECO}
           value={item.valor_unitario}
-          onChange={(v) => alterar({ valor_unitario: v })}
+          onChange={(v) => digitar("valor_unitario", v)}
           readOnly={readOnly}
           error={erroDe(`${base}.valor_unitario`)}
           testId={`item-${indice}-valor-unitario`}
         />
-        <ValorCalculado
-          label="Subtotal"
+        <CampoNumero
+          label="Valor total"
+          sufixo={simbolo}
           span={4}
-          valor={resumoItem?.subtotal ? formatarMoeda(resumoItem.subtotal, { locale, moeda, casas }) : "—"}
+          locale={locale}
+          limites={limitesDinheiro}
+          casasMin={casas}
+          value={totalMostrado}
+          onChange={(v) => digitar("valor_total", v)}
+          readOnly={readOnly}
           testId={`item-${indice}-subtotal`}
         />
+        {totalDiferente ? (
+          <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`item-${indice}-total-gravado`}>
+            Será gravado {formatarMoeda(resumoItem.subtotal, { locale, moeda, casas })}: o valor unitário é gravado com 6 casas.
+          </B1TextoDeApoio>
+        ) : null}
         {erroDe(`${base}.subtotal`) ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe(`${base}.subtotal`)}</B1TextoDeApoio> : null}
         {erroDe(`${base}.liquido`) ? (
           <p role="alert" className="col-span-12 min-w-0 break-words text-[12px] text-[var(--ds-erro)]" data-testid={`item-${indice}-liquido-erro`}>
             {erroDe(`${base}.liquido`)}
           </p>
         ) : null}
+        <DetalheDeValores
+          prefixo={`item-${indice}`}
+          desconto={item.desconto}
+          acrescimo={item.acrescimo}
+          onMudar={(campo, ajuste) => alterar({ [campo]: ajuste })}
+          locale={locale}
+          limites={limitesDinheiro}
+          casasMin={casas}
+          simbolo={simbolo}
+          readOnly={readOnly}
+          erros={{ desconto: erroDe(`${base}.desconto`), acrescimo: erroDe(`${base}.acrescimo`) }}
+          calculados={[
+            { rotulo: "Valor líquido", valor: comLiquido ? formatarMoeda(conta.valor_liquido, { locale, moeda, casas }) : "—", testId: `item-${indice}-valor-liquido` },
+            ...(comLiquido && conta.custo_kg && !venda
+              ? [
+                  { rotulo: "Custo total", valor: formatarMoeda(conta.custo_total, { locale, moeda, casas }), testId: `item-${indice}-custo-total` },
+                  { rotulo: `Custo por ${unidadeEstoque}`, valor: formatarMoeda(conta.custo_kg, { locale, moeda, casas, casasMax: 8 }), testId: `item-${indice}-custo-final` },
+                ]
+              : []),
+          ]}
+        />
         {mercadoria && resumoItem?.kg ? (
           <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`item-${indice}-kg`}>
             {direcao === "PAGAR" ? "Entra no estoque" : "Sai do estoque"}: {formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} {unidadeEstoque}
@@ -289,6 +335,7 @@ export function SecaoItens({ form, resumo, ctx, setForm }) {
           indice={i}
           total={form.itens.length}
           resumoItem={resumo.itens[i]}
+          conta={resumo.linhas?.[i] ?? null}
           direcao={form.direcao}
           ctx={ctx}
           alterar={(patch) => alterarItem(i, patch)}

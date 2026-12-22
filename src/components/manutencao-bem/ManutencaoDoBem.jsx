@@ -10,7 +10,7 @@ import TelaLancarManutencaoBem from "./TelaLancarManutencaoBem";
 import TelaConcluirManutencao from "./TelaConcluirManutencao";
 import TelaPlanoManutencao from "./TelaPlanoManutencao";
 import { RAIZ_DO_BEM, useManutencaoDoBem } from "./useManutencaoDoBem";
-import { MENSAGEM_DA_RECUSA, dadosDaManutencao, formDaManutencao } from "./regrasDaManutencao";
+import { MENSAGEM_DA_RECUSA, dadosDaManutencao, formDaManutencao, nomesDaManutencao } from "./regrasDaManutencao";
 
 /**
  * @typedef {{ nome: "lista" } | { nome: "lancar" } | { nome: "detalhe", id: string } | { nome: "corrigir", id: string } | { nome: "concluir", id: string } | { nome: "plano", id: string|null }} TelaDaManutencao
@@ -56,7 +56,7 @@ function useOficinas(fazenda) {
 export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, depositos, permissoes, maquinaServicoId = null, sub = "", onVoltar, onHistorico = null, telaInicial = { nome: "lista" } }) {
   const [tela, setTela] = useState(/** @type {TelaDaManutencao} */ (telaInicial));
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
-  const dados = useManutencaoDoBem(fazenda, bem.id, bem.nome ?? null);
+  const dados = useManutencaoDoBem(fazenda, bem.id, bem.nome ?? null, hoje);
   const oficinas = useOficinas(fazenda);
   const subDaTela = sub || String(bem?.nome || "").toUpperCase();
 
@@ -82,7 +82,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onVoltar={() => ir({ nome: "lista" })}
         onGravar={(d) =>
           dados.lancar.mutate(
-            { ...d, maquina_servico_id: maquinaServicoId },
+            { ...d, maquina_servico_id: maquinaServicoId, tela: nomesDaManutencao(d, { planos: dados.planos, oficinas, produtos, depositos }) },
             { onSuccess: () => ir({ nome: "lista" }), onError: (e) => setErro(mensagemDoErro(e, "Não foi possível lançar a manutenção.")) },
           )
         }
@@ -183,7 +183,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onCorrigir={() => ir({ nome: "corrigir", id: String(registro.id) })}
         onConcluir={() => ir({ nome: "concluir", id: String(registro.id) })}
         onExcluir={async () => {
-          const ok = await confirmarExclusao("As peças voltam ao estoque. A manutenção sai do histórico da máquina.", { titulo: "Excluir a manutenção?", textoConfirmar: "Excluir" });
+          const ok = await confirmarExclusao(registro._aguardando ? "Ela ainda não subiu: sai só deste aparelho." : "As peças voltam ao estoque. A manutenção sai do histórico da máquina.", { titulo: "Excluir a manutenção?", textoConfirmar: "Excluir" });
           if (!ok) return;
           dados.excluir.mutate(String(registro.id), {
             onSuccess: () => ir({ nome: "lista" }),

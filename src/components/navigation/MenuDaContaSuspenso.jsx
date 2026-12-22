@@ -13,6 +13,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useMenuDoBotao } from "@/components/navigation/useMenuDoBotao";
 import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 
@@ -37,6 +38,7 @@ function Icone({ acao }) {
  * (`montarMenuDaConta`). As peças e as classes são as de antes (D-PROD-564); só a origem dos itens mudou.
  *
  * Abre do pé do menu lateral: a inicial e o nome de quem está na conta (recolhido, só a inicial), com o menu subindo.
+ * No iPad o menu é o do sistema (D-PROD-722): Trocar empresa e Tema abrem as opções num segundo menu do sistema.
  *
  * @param {{
  *   grupos: import("@/lib/conta/menuDaConta").ItemDaConta[],
@@ -51,6 +53,15 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
   const [perfil, ...outrosDoPerfil] = grupos.find((g) => g.id === "grupo-perfil")?.filhos ?? [];
   const sair = grupos.find((g) => g.id === "grupo-sair")?.filhos?.[0];
   const meio = grupos.filter((g) => g.id !== "grupo-perfil" && g.id !== "grupo-sair");
+
+  const menu = useMenuDoBotao({
+    titulo: tituloDoBotao,
+    aoEscolher,
+    itens: grupos.map((g) => ({
+      ...g,
+      filhos: g.filhos?.map((f) => ({ ...f, titulo: f.id === perfil?.id ? t("settings.minhaConta", "Minha conta") : f.valor ? `${f.titulo}: ${f.valor}` : f.titulo })),
+    })),
+  });
 
   /** @param {any} item */
   const linha = (item) => {
@@ -107,9 +118,9 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={menu.aberto} onOpenChange={menu.aoMudar}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-ml__conta" aria-label={`${t("settings.conta", "Conta")}: ${tituloDoBotao}`} title={tituloDoBotao} data-testid="menu-do-usuario">
+        <button ref={menu.ref} type="button" className="mk-ml__conta" aria-label={`${t("settings.conta", "Conta")}: ${tituloDoBotao}`} title={tituloDoBotao} data-testid="menu-do-usuario">
           <span className="mk-avatar-conta" aria-hidden="true">{inicial}</span>
           <span className="mk-ml__conta-nome" aria-hidden="true">{tituloDoBotao}</span>
         </button>

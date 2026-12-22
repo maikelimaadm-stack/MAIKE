@@ -64,6 +64,7 @@ function AreaTexto({ label, value, onChange, required = false, testId = undefine
   );
 }
 
+const temValor = (/** @type {unknown} */ v) => /[1-9]/.test(String(v ?? ""));
 const tamanho = (/** @type {string} */ t) => [...String(t ?? "").trim()].length;
 
 /**
@@ -109,6 +110,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
   const d = /** @type {any} */ (consulta.data ?? null);
   const e = d ?? entrada;
   const { itens, anteriores } = versoesDaEntrada(e);
+  const temAjustes = itens.some((/** @type {any} */ i) => temValor(i.valor_desconto) || temValor(i.valor_acrescimo));
   const confirmada = d?.status === "CONFIRMADA";
   // D-PROD-382: o "Excluir" do ⚡ da linha de Movimentos abre esta janela já pedindo o motivo da exclusão (uma vez
   // por documento; "Voltar" leva ao detalhe).
@@ -271,6 +273,9 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
             <Linha rotulo="Centro de resultado" valor={e.centro_resultado_nome} testId="entrada-detalhe-centro-resultado" />
             <Linha rotulo="Centro de custo" valor={e.centro_custo_nome} testId="entrada-detalhe-centro-custo" />
             <Linha rotulo="Valor total" valor={valorTotalDaEntrada(e)} testId="entrada-detalhe-valor-total" />
+            {temAjustes || (Array.isArray(e.despesas) && e.despesas.length) ? (
+              <Linha rotulo="Custo total" valor={e.resumo_valores?.custo_total_aquisicao ? formatarReais(e.resumo_valores.custo_total_aquisicao) : ""} testId="entrada-detalhe-custo-total" />
+            ) : null}
             <Linha rotulo="Observação" valor={e.observacao} testId="entrada-detalhe-observacao" />
           </Grupo>
 
@@ -281,6 +286,10 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
                 {i.unidade === "SACO" ? <Linha rotulo="Informado em" valor={`${formatarQtd(i.quantidade, "KG").replace(/ kg$/, "")} sacos de ${formatarQtd(i.fator_kg, "KG")}`} /> : null}
                 <Linha rotulo="Custo" valor={i.custo_zero ? "Custo zero" : `${formatarCustoUnitario(i.custo_kg)} por ${custoPorUnidadeDeEstoque(i.unidade_estoque)}`} testId="entrada-detalhe-custo" />
                 <Linha rotulo="Valor" valor={i.custo_zero ? "" : formatarReais(i.valor_total)} />
+                {/* D-PROD-721: o desconto e o acréscimo (da linha + a parte do geral) e o líquido, só quando há. */}
+                <Linha rotulo="Desconto" valor={temValor(i.valor_desconto) ? formatarReais(i.valor_desconto) : ""} testId="entrada-detalhe-desconto" />
+                <Linha rotulo="Acréscimo" valor={temValor(i.valor_acrescimo) ? formatarReais(i.valor_acrescimo) : ""} testId="entrada-detalhe-acrescimo" />
+                <Linha rotulo="Valor líquido" valor={temValor(i.valor_desconto) || temValor(i.valor_acrescimo) ? formatarReais(i.valor_liquido) : ""} testId="entrada-detalhe-liquido" />
                 {/* D-PROD-580: a parte das despesas que entrou no custo desta linha. */}
                 <Linha rotulo="Parte das despesas" valor={i.custo_despesas && /[1-9]/.test(String(i.custo_despesas)) ? formatarReais(i.custo_despesas) : ""} testId="entrada-detalhe-parte-despesas" />
                 <Linha rotulo="Lote" valor={i.lote_fabricante} testId="entrada-detalhe-lote" />

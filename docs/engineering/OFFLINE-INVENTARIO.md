@@ -14,7 +14,7 @@ passar a funcionar sem internet.
 
 | O quê | Como | Decisão |
 |---|---|---|
-| Abrir o app e continuar conectado | sessão lembrada; até 30 dias sem internet; abre na hora com a sessão guardada e confirma por trás | D-PROD-294, D-PROD-401 |
+| Abrir o app e continuar conectado | sessão lembrada; até 30 dias desde a última resposta do servidor (voltar o relógio não estende); abre na hora com a sessão guardada e confirma por trás. Passou do prazo: pede internet, e a fila de envio continua guardada | D-PROD-294, D-PROD-401, **D-PROD-692** |
 | Servidor de volta depois de uma falha | novas tentativas em 3, 8, 15 e 30 s; ao responder, sincroniza | D-PROD-426 |
 | Baixa dos dados | na 1ª abertura (tela de preparo): mapa, cadastros e telas | D-PROD-294, D-PROD-301 |
 | Sincronização automática | a leve (envia + só o que mudou) ao abrir, ao voltar ao app ou à internet e a cada 15 min; a completa a cada 12 h ou em "Sincronizar agora" | D-PROD-380 |
@@ -54,7 +54,7 @@ passar a funcionar sem internet.
 | `bebedouro.lancamento` | lançamento no bebedouro; os do mesmo bebedouro sobem na ordem | **D-PROD-691** |
 | `atividade.lancamento` | atividade em um ou vários pastos, com ou sem planejamento, com produtos, máquinas e equipe | **D-PROD-691** |
 | `maquina.diario` | registro do diário da máquina do serviço, incluindo a troca de implemento e o deslocamento | **D-PROD-691** |
-| `maquina.manutencao` | manutenção nova do bem, com peças do estoque | **D-PROD-691** |
+| `maquina.manutencao` | manutenção nova do bem, com peças do estoque; a preventiva já conta no plano enquanto espera envio | **D-PROD-691**, **D-PROD-692** |
 | `maquina.abastecimento` | abastecimento novo, do estoque ou de posto externo, sem a revisão do servidor | **D-PROD-691** |
 
 Os cinco da D-PROD-691 aparecem na lista da própria tela com **Aguardando envio**. Enquanto esperam, dá para **excluir**

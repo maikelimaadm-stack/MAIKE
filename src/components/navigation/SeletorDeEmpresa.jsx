@@ -7,6 +7,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useMenuDoBotao } from "@/components/navigation/useMenuDoBotao";
 
 /** O menu suspenso do ui não declara as props (como no `Layout`, D-PROD-294). */
 /** @type {React.ComponentType<any>} */ const Conteudo = DropdownMenuContent;
@@ -15,7 +16,7 @@ import {
 
 /**
  * A empresa aberta, no topo do computador e do tablet: o nome abre um menu suspenso com o ✓ na atual. Sem lista de
- * empresas para escolher (ainda carregando ou sem acesso), é só o nome.
+ * empresas para escolher (ainda carregando ou sem acesso), é só o nome. No iPad o menu é o do sistema (D-PROD-722).
  *
  * @param {{
  *   empresas: Array<{ id: string, apelido?: string, nome?: string }>,
@@ -25,11 +26,19 @@ import {
  * }} props
  */
 export default function SeletorDeEmpresa({ empresas, empresaSelecionada, empresaNome, aoTrocarEmpresa }) {
+  const menu = useMenuDoBotao({
+    titulo: "Trocar empresa",
+    itens: [{ id: "empresas", titulo: "", filhos: empresas.map((e) => ({ id: String(e.id), titulo: e.apelido || e.nome || "", marcado: e.id === empresaSelecionada })) }],
+    aoEscolher: (id) => {
+      const escolhida = empresas.find((e) => String(e.id) === id);
+      if (escolhida) aoTrocarEmpresa(escolhida.id);
+    },
+  });
   if (!empresas.length) return <span className="mk-topo__empresa mk-topo__empresa--fixa">{empresaNome}</span>;
   return (
-    <DropdownMenu>
+    <DropdownMenu open={menu.aberto} onOpenChange={menu.aoMudar}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-topo__empresa" title="Trocar empresa" aria-label={`Trocar empresa: ${empresaNome}`} data-testid="topo-empresa">
+        <button ref={menu.ref} type="button" className="mk-topo__empresa" title="Trocar empresa" aria-label={`Trocar empresa: ${empresaNome}`} data-testid="topo-empresa">
           <span>{empresaNome}</span>
           <ChevronsUpDown aria-hidden="true" />
         </button>

@@ -36,6 +36,7 @@ import { registrarCopiaServida } from '@/lib/offline/copiasDoAparelho';
 import { registrarHoraDaResposta } from '@/lib/offline/horaDasRespostas';
 import { idDaInstalacao } from '@/lib/app/idDaInstalacao';
 import { avisarSessaoEncerrada } from '@/lib/auth/sessaoEncerrada';
+import { servidorRespondeu } from '@/lib/auth/prazoSemServidor';
 
 /** Requisição sem resposta em 20 s é tratada como indisponibilidade. */
 const TIMEOUT_MS = 20000;
@@ -390,7 +391,11 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
     soltarExterno();
   }
 
-  if (resposta.ok) return corpo;
+  if (resposta.ok) {
+    // D-PROD-692: o prazo sem internet só existe para a sessão guardada no aparelho.
+    if (tokenDaSessao && getNativeToken() === tokenDaSessao && tokenLembrado()) servidorRespondeu();
+    return corpo;
+  }
 
   // 502/503/504 são indisponibilidade de infraestrutura, não erro de contrato:
   // o corpo pode nem ser do nosso backend (proxy, load balancer).
