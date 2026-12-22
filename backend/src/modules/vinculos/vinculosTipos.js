@@ -41,11 +41,20 @@ const ITENS_COM_MOVIMENTO = Object.freeze(['EntradaEstoqueItem', 'SaidaEstoqueIt
 /** O que saiu ou entrou no estoque sempre tem movimento, e o movimento já conta como vínculo. @param {string} coluna */
 const comMovimento = (coluna) => ITENS_COM_MOVIMENTO.map((t) => `${t}.${coluna}`);
 
+/**
+ * O abastecimento que cita o cadastro. A versão anterior de um corrigido (D-PROD-760) só conta quando o registro de agora
+ * já não cita o mesmo cadastro: ela guarda a saída antiga e ainda prende, mas o mesmo abastecimento não aparece duas vezes.
+ * @param {string} coluna @param {string} id @param {Record<string, any>} [mais]
+ */
+const abastecimentoCom = (coluna, id, mais = {}) => ({ [coluna]: id, ...mais, NOT: { versaoDe: { is: { [coluna]: id } } } });
+/** @param {string} coluna @returns {Fonte} */
+const abastecimentosQueUsam = (coluna) => ({ chave: 'abastecimentos', doc: 'AbastecimentoBem', prende: false, fks: [`AbastecimentoBem.${coluna}`], onde: (r) => abastecimentoCom(coluna, r.id) });
+
 /** Entrada em rascunho, contagem sem diferença: documento que cita o cadastro sem ter mexido no estoque. @param {'produto_id'|'local_estoque_id'} coluna @returns {Fonte[]} */
 const documentosSemMovimento = (coluna) => [
   { chave: 'entradas_estoque', doc: 'EntradaEstoque', onde: (r) => itens({ [coluna]: r.id, movimentacao_estoque_id: null }) },
   { chave: 'ajustes_estoque', doc: 'AjusteEstoque', onde: (r) => itens({ [coluna]: r.id, movimentacao_estoque_id: null }) },
-  { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => ({ [coluna]: r.id, movimentacao_estoque_id: null }) },
+  { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => abastecimentoCom(coluna, r.id, { movimentacao_estoque_id: null }) },
 ];
 
 const RATEIOS = ['OperacaoFinanceiraRateio', 'OperacaoFinanceiraItemRateio'];
@@ -151,7 +160,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'bens', doc: 'BemPatrimonial', onde: (r) => ({ tipo_id: r.id }), fks: ['BemPatrimonial.tipo_id'] },
   ], DO_CLIENTE),
   BemPatrimonial: tipo('bemPatrimonial', 'Bem', 'nome', quemVe(T.PATRIMONIO_BENS), [
-    { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => ({ bem_id: r.id }), fks: ['AbastecimentoBem.bem_id'] },
+    { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => abastecimentoCom('bem_id', r.id), fks: ['AbastecimentoBem.bem_id'] },
     {
       chave: 'atividades', doc: 'ApontamentoAtividade',
       fks: ['ApontamentoAtividadeMaquina.bem_id', 'ApontamentoAtividadeMaquina.implemento_bem_id', 'MaquinaServico.bem_id', 'MaquinaServico.implemento_bem_id'],
@@ -179,7 +188,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'lancamentos_tarefa', doc: 'LancamentoTarefa', onde: (r) => ({ ponto_suplementacao_id: r.id }) },
     { chave: 'saldo_estoque', doc: 'EstoqueLoteNota', onde: (r) => (localDoDeposito(r) ? { local_estoque_id: localDoDeposito(r) } : null) },
     { chave: 'lancamentos_financeiros', doc: 'OperacaoFinanceira', onde: (r) => (localDoDeposito(r) ? itens({ local_estoque_id: localDoDeposito(r) }) : null) },
-    { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => (localDoDeposito(r) ? { local_estoque_id: localDoDeposito(r) } : null) },
+    { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => (localDoDeposito(r) ? abastecimentoCom('local_estoque_id', localDoDeposito(r)) : null) },
   ]),
   Bebedouro: tipo('bebedouro', 'Bebedouro', 'nome', quemVe(T.BEBEDOUROS, T.MAPA_CADASTRO), [
     { chave: 'historico', doc: 'BebedouroHistorico', onde: (r) => noDocumento(['bebedouro_id'], r.id) },
@@ -200,6 +209,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     usadoPor('ApontamentoAtividade', 'atividades', 'ApontamentoAtividade', 'area_id'),
     usadoPor('MedicaoForragem', 'medicoes_forragem', 'MEDICAOFORRAGEM', 'area_id'),
     usadoPor('BemPatrimonial', 'bens', 'BemPatrimonial', 'area_id'),
+    abastecimentosQueUsam('area_id'),
   ]),
 
   // ── cadastros que só se inativam ─────────────────────────────────────────
@@ -220,13 +230,15 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'entradas_estoque', doc: 'EntradaEstoque', fks: ['EntradaEstoque.fornecedor_id', 'EntradaEstoqueDespesa.fornecedor_id'], onde: (r) => ({ OR: [{ fornecedor_id: r.id }, { despesas: { some: { fornecedor_id: r.id } } }] }) },
     { chave: 'diario_maquina', doc: 'DiarioMaquina', onde: (r) => ({ operador_id: r.id }), fks: ['DiarioMaquina.operador_id'] },
     { chave: 'manutencoes', doc: 'ManutencaoBem', onde: (r) => ({ oficina_id: r.id }), fks: ['ManutencaoBem.oficina_id'] },
+    // D-PROD-760: quem abasteceu.
+    { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => abastecimentoCom('responsavel_id', r.id), fks: ['AbastecimentoBem.responsavel_id'] },
   ], { soInativa: true }),
   CentroCusto: tipo('centroCusto', 'Centro de custo', 'nome', quemVe(T.CENTROS_CUSTO), [
     financeiroRateado('centro_custo_id'),
     usadoPor('CentroCusto', 'subcentros', 'CentroCusto', 'pai_id'),
     { chave: 'centros_resultado', doc: 'CentroResultado', prende: false, onde: (r) => ({ vinculos: { some: { centro_custo_id: r.id } } }), fks: ['CentroCustoResultado.centro_custo_id'] },
     usadoPor('BemPatrimonial', 'bens', 'BemPatrimonial', 'centro_custo_id'),
-    usadoPor('AbastecimentoBem', 'abastecimentos', 'AbastecimentoBem', 'centro_custo_id'),
+    abastecimentosQueUsam('centro_custo_id'),
     usadoPor('EntradaEstoque', 'entradas_estoque', 'EntradaEstoque', 'centro_custo_id'),
     usadoPor('SaidaEstoque', 'saidas_estoque', 'SaidaEstoque', 'centro_custo_id'),
     usadoPor('AjusteEstoque', 'ajustes_estoque', 'AjusteEstoque', 'centro_custo_id'),
@@ -247,6 +259,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
   Setor: tipo('setor', 'Setor', 'nome', quemVe(T.SETORES, T.MAPA_CADASTRO), [
     usadoPor('AreaPastagem', 'areas', 'AreaPastagem', 'setor_id'),
     usadoPor('EntradaAnimais', 'entradas_animais', 'CADANIMAIS', 'setor_id'),
+    abastecimentosQueUsam('setor_id'),
     { chave: 'cochos_depositos', doc: 'PontoSuplementacao', prende: false, onde: (r) => ({ setor_id: r.id }) },
     { chave: 'bebedouros', doc: 'Bebedouro', prende: false, onde: (r) => ({ setor_id: r.id }) },
   ], { soInativa: true }),

@@ -17,7 +17,7 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { paginacaoOpcoes, paginarPorNome } from './patrimonioComum.js';
-import { UNIDADES_PRODUTO_TANQUE } from './patrimonioDominio.js';
+import { SIGLAS_DE_LITRO, UNIDADES_PRODUTO_TANQUE } from './patrimonioDominio.js';
 
 /**
  * Escopo comum: tenant da sessão, empresa validada, paginação e busca.
@@ -84,7 +84,9 @@ export const opcoesCentrosCusto = async (contexto, query = {}) => {
  */
 export const opcoesProdutosParaTanque = async (contexto, query = {}) => {
   const { prisma, clienteId, empresaId, limit, cursor, q } = await escopo(contexto, query);
-  const unidades = UNIDADES_PRODUTO_TANQUE.includes(query.unidade) ? [query.unidade] : [...UNIDADES_PRODUTO_TANQUE];
+  // D-PROD-760: o filtro "L" traz todo produto em litro (L, LT, LITRO).
+  const pedidas = query.unidade === 'L' ? [...SIGLAS_DE_LITRO] : [query.unidade];
+  const unidades = UNIDADES_PRODUTO_TANQUE.includes(query.unidade) ? pedidas : [...UNIDADES_PRODUTO_TANQUE];
   /** @type {any[]} */
   const filtros = [{ cliente_id: clienteId, empresa_id: empresaId, ativo: true, unidade_principal_estoque: { in: unidades } }];
   if (q) filtros.push({ OR: [{ nome_produto: { contains: q, mode: 'insensitive' } }, { codigo_interno: { contains: q, mode: 'insensitive' } }] });

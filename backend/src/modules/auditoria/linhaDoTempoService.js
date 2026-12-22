@@ -115,8 +115,13 @@ const FAMILIAS = {
   },
 
   abastecimento: async (e, id) => {
-    const a = await e.db.abastecimentoBem.findFirst({ where: { cliente_id: e.cli, empresa_id: e.emp, id }, select: { movimentacao_estoque_id: true, movimentacao_estorno_id: true } });
-    const movimentos = semNulos([a?.movimentacao_estoque_id, a?.movimentacao_estorno_id]);
+    // D-PROD-760: com as versões anteriores do registro corrigido (as saídas antigas e os estornos delas).
+    const linhas = await e.db.abastecimentoBem.findMany({
+      where: { cliente_id: e.cli, empresa_id: e.emp, OR: [{ id }, { versao_de_id: id }] },
+      select: { movimentacao_estoque_id: true, movimentacao_estorno_id: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const movimentos = semNulos(linhas.flatMap((/** @type {any} */ a) => [a.movimentacao_estoque_id, a.movimentacao_estorno_id]));
     return { ligados: como('MovimentacaoEstoque', movimentos), fatos: [fatosDosMovimentos(e, movimentos)] };
   },
 
