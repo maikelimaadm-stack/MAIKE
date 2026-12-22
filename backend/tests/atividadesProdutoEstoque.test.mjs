@@ -6,7 +6,7 @@
  * - lançar com produto: a saída sai pelo motor (origem processo_area, data do apontamento, custo médio); a conferência
  *   do estoque fica limpa; `operation_id` obrigatório, repetível e com conflito de corpo; saldo insuficiente não grava;
  * - editar: mudar a data com produto recusa; trocar os produtos estorna e lança de novo; com movimento depois, 409;
- * - excluir com produto: lógico, estorna, some da etapa e segura a exclusão do processo;
+ * - excluir com produto: lógico, estorna, some da etapa; o que vale segura a exclusão do processo, o excluído não;
  * - produto previsto não pode ser excluído do cadastro.
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
@@ -216,7 +216,7 @@ describe('ATIVIDADES-E1 — lançar com produto (o estoque baixa)', () => {
     assert.deepEqual([depois.statusCode, depois.json().code], [409, 'APONTAMENTO_PRODUTO_MOVIMENTO_POSTERIOR']);
   });
 
-  test('excluir com produto: lógico, estorna, some da etapa e segura a exclusão do processo; com registro depois, a regra do estoque recusa', async () => {
+  test('excluir com produto: lógico, estorna, some da etapa; o que vale segura a exclusão do processo, o excluído não (D-PROD-772); com registro depois, a regra do estoque recusa', async () => {
     const x = await cenario();
     await x.entrar(x.ureia, '100', '2');
     const { processo } = await processoComProduto(x);
@@ -233,9 +233,6 @@ describe('ATIVIDADES-E1 — lançar com produto (o estoque baixa)', () => {
     assert.ok(linha.movimentacao_estorno_id, 'a linha ganha o estorno');
     await x.conferenciaLimpa();
 
-    const delProc = await x.req('DELETE', `/processos-area/${processo.id}`);
-    assert.deepEqual([delProc.statusCode, delProc.json().code], [409, 'PROCESSO_AREA_DELETE_BLOCKED']);
-
     // Outro lançamento, e uma entrada da Ureia no Galpão depois dele: só o mais recente sai (a regra da saída manual).
     const r2 = await lancar(x, processo, { data: '2027-01-11', quantidade: 20, operation_id: `op-${randomUUID()}`, produtos: [linhaUreia(x, '10')] });
     assert.equal(r2.statusCode, 201, r2.body);
@@ -246,6 +243,17 @@ describe('ATIVIDADES-E1 — lançar com produto (o estoque baixa)', () => {
     assert.equal(await x.saldo(x.ureia), 100);
     const ainda = await prisma().apontamentoAtividade.findUnique({ where: { cliente_id_id: { cliente_id: x.c, id: apont2.id } } });
     assert.equal(ainda.excluido_em, null);
+    const delProc = await x.req('DELETE', `/processos-area/${processo.id}`);
+    assert.deepEqual([delProc.statusCode, delProc.json().code], [409, 'PROCESSO_AREA_DELETE_BLOCKED']);
+
+    // Um processo só com atividade excluída sai, e o estoque segue igual (D-PROD-772).
+    const { processo: p2 } = await processoComProduto(x);
+    const r3 = await lancar(x, p2, { data: '2027-01-12', quantidade: 20, operation_id: `op-${randomUUID()}`, produtos: [linhaUreia(x, '10')] });
+    assert.equal(r3.statusCode, 201, r3.body);
+    assert.equal((await x.req('DELETE', `/processos-area/${p2.id}/apontamentos/${r3.json().etapas[0].apontamentos[0].id}`)).statusCode, 200);
+    assert.equal((await x.req('DELETE', `/processos-area/${p2.id}`)).statusCode, 204);
+    assert.equal(await x.saldo(x.ureia), 100);
+    await x.conferenciaLimpa();
   });
 
   test('sem produto, excluir continua apagando de verdade e o processo pode ser excluído', async () => {

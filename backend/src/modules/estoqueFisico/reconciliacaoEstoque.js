@@ -408,13 +408,20 @@ const lerAuditoria = (tx, cli, f, faixa, idsProdutos, teto) => {
     LIMIT ${teto + 1}::int`;
 };
 
+/**
+ * D-PROD-772 — o movimento de um par já excluído (o original e o estorno que o desfaz). O depósito, a máquina ou o tipo de
+ * atividade usado nele pode ter sido excluído depois: a linha do documento foi junto e o par ficou no livro, somando zero.
+ */
+const deParExcluido = (m) => Prisma.raw(`((${m}.status = 'Estornada' AND ${m}.movimento_filho_id IS NOT NULL) OR (left(COALESCE(${m}.tipo_detalhado, ''), 8) = 'estorno_' AND ${m}.movimento_pai_id IS NOT NULL))`);
+
 /** Q2 — por (empresa, produto, local): lotes × razão dos movimentos (+ local/produto inexistentes). Uma linha por grupo. */
 const lerLocais = (tx, cli, f, faixa) => tx.$queryRaw`WITH lot AS (
       SELECT l.empresa_id, l.produto_id, l.local_estoque_id AS local_id,
              COALESCE(SUM(l.quantidade_disponivel) FILTER (WHERE l.status = 'Disponivel'), 0) AS saldo_lotes,
              COUNT(*) AS n_lotes,
              COUNT(*) FILTER (WHERE l.status <> ALL(${STATUS_LOTE}::text[])) AS n_status_desconhecido,
-             COUNT(*) FILTER (WHERE l.movimentacao_entrada_id IS NULL) AS n_sem_movimento_entrada
+             COUNT(*) FILTER (WHERE l.movimentacao_entrada_id IS NULL) AS n_sem_movimento_entrada,
+             COUNT(*) FILTER (WHERE l.status <> 'Estornado') AS n_em_vigor
       FROM "EstoqueLoteNota" l
       WHERE l.cliente_id = ${cli}${escopo('l', f, faixa)}${localDoLote(f)}
       GROUP BY 1, 2, 3
@@ -424,7 +431,8 @@ const lerLocais = (tx, cli, f, faixa) => tx.$queryRaw`WITH lot AS (
              COUNT(*) AS n_movimentos,
              COUNT(*) FILTER (WHERE m.tipo_movimentacao <> ALL(${TIPOS_MOVIMENTO}::text[])) AS n_tipo_desconhecido,
              COUNT(*) FILTER (WHERE m.origem_sistema <> ALL(${ORIGENS_PROTOCOLO}::text[])) AS n_fora_do_protocolo,
-             COUNT(*) FILTER (WHERE ${saidaLegada('m')}) AS n_saidas_legadas
+             COUNT(*) FILTER (WHERE ${saidaLegada('m')}) AS n_saidas_legadas,
+             COUNT(*) FILTER (WHERE NOT ${deParExcluido('m')}) AS n_em_vigor
       FROM "MovimentacaoEstoque" m
       WHERE m.cliente_id = ${cli}${escopo('m', f, faixa)}${localDoMov('m', f)}
       GROUP BY 1, 2, 3
@@ -441,7 +449,7 @@ const lerLocais = (tx, cli, f, faixa) => tx.$queryRaw`WITH lot AS (
            COALESCE(mov.n_tipo_desconhecido, 0)::int AS n_tipo_desconhecido,
            COALESCE(mov.n_fora_do_protocolo, 0)::int AS n_fora_do_protocolo,
            COALESCE(mov.n_saidas_legadas, 0)::int AS n_saidas_legadas,
-           (le.id IS NULL) AS local_inexistente,
+           (le.id IS NULL AND COALESCE(lot.n_em_vigor, 0) + COALESCE(mov.n_em_vigor, 0) > 0) AS local_inexistente,
            (p.id IS NULL) AS produto_inexistente,
            p.empresa_id AS produto_empresa_id
     FROM lot
@@ -560,11 +568,13 @@ const lerLotes = (tx, cli, f, faixa, evidencia, teto, amostra, comItens) => {
     ), x AS (
       SELECT lt.id, lt.empresa_id, lt.produto_id, lt.local_estoque_id, lt.status, lt.quantidade_entrada AS q_entrada, lt.quantidade_disponivel AS q_disp,
              lt.movimentacao_entrada_id, (lt.data_documento IS NOT NULL AND lt.data_documento < DATE '2002-01-01') AS data_antiga,
-             (p.id IS NULL) AS produto_inexistente, p.empresa_id AS produto_empresa_id, (le.id IS NULL) AS local_inexistente,
+             (p.id IS NULL) AS produto_inexistente, p.empresa_id AS produto_empresa_id, (le.id IS NULL AND NOT (lt.status = 'Estornado' AND COALESCE(${deParExcluido('ent')}, false))) AS local_inexistente,
              COALESCE(fin.consumido, 0) AS c_fin, COALESCE(abs.consumido, 0) AS c_abs, COALESCE(apo.consumido, 0) AS c_apo,
              COALESCE(nov.consumido, 0) AS c_nov, COALESCE(leg.consumido, 0) AS c_leg,
              COALESCE(leg.fatias, 0)::int AS fatias_recibo, COALESCE(leg.fatias_fora_janela, 0)::int AS fatias_recibo_fora_janela,
-             COALESCE(compra.estornada, false) AS compra_estornada,
+             -- sem a linha do documento (D-PROD-772), quem explica a camada zerada é o par da entrada
+             COALESCE(compra.estornada, lt.status = 'Estornado' AND ${deParExcluido('ent')}
+               AND COALESCE(fin.consumido, abs.consumido, apo.consumido, nov.consumido, leg.consumido, 0) = 0, false) AS compra_estornada,
              (ent.id IS NOT NULL) AS tem_movimento_entrada, ent.tipo_movimentacao AS entrada_tipo, ent.tipo_detalhado AS entrada_tipo_detalhado,
              ent.origem_sistema AS entrada_origem, ent.quantidade AS q_ent_mov,
              (ent.id IS NOT NULL AND (ent.produto_id <> lt.produto_id OR ent.local_estoque_destino IS DISTINCT FROM lt.local_estoque_id
@@ -694,7 +704,8 @@ const lerMovimentos = (tx, cli, f, faixa, teto, amostra, comItens) => {
              (mv.tipo_movimentacao = 'Entrada' AND mv.origem_sistema = ANY(${ORIGENS_PROTOCOLO}::text[]) AND mv.movimento_pai_id IS NULL) AS exige_camada,
              lin.soma::text AS soma_lotes_destino,
              (pai.id IS NOT NULL AND pai.lotes_consumidos IS NULL) AS pai_legado,
-             (mv.tipo_movimentacao = 'Saída' AND mv.origem_sistema = ANY(${ORIGENS_COM_FK}::text[]) AND mv.movimento_pai_id IS NULL) AS exige_fk,
+             (mv.tipo_movimentacao = 'Saída' AND mv.origem_sistema = ANY(${ORIGENS_COM_FK}::text[]) AND mv.movimento_pai_id IS NULL
+               AND NOT (fk.soma IS NULL AND ${deParExcluido('mv')})) AS exige_fk,
              fk.soma::text AS soma_fk,
              (ltr.movimento_id IS NOT NULL AND (ltr.diverge OR ltr.n_destinos < ltr.n)) AS linhagem_diverge
       FROM mv

@@ -47,7 +47,7 @@ export const REGRAS_FINANCEIRO = Object.freeze([
   },
   {
     codigo: 'FIN-003', gravidade: 'ALTA',
-    regra: 'com itens, a soma dos itens fecha com o cabeçalho: bruto, desconto, acréscimo e líquido (vale também com as linhas de desconto/acréscimo/despesa da PR #759, que continuam somando no cabeçalho)',
+    regra: 'com itens, a soma dos itens fecha com o cabeçalho: bruto, desconto, acréscimo e líquido (vale também com as linhas de desconto/acréscimo/despesa da PR #759, que continuam somando no cabeçalho). O excluído e a versão substituída ficam de fora: as linhas deles podem ter saído com o produto excluído (D-PROD-772)',
     recomendacao: 'Confira os itens, o desconto e o acréscimo do lançamento e retifique pela tela.',
     consulta: (/** @type {string} */ cli) => Prisma.sql`WITH i AS (
         SELECT operacao_id, count(*) AS n, sum(valor_total) AS bruto, sum(valor_desconto_rateado) AS desconto, sum(valor_acrescimo_rateado) AS acrescimo, sum(valor_liquido) AS liquido
@@ -58,7 +58,7 @@ export const REGRAS_FINANCEIRO = Object.freeze([
                  CASE WHEN i.acrescimo <> o.valor_acrescimo THEN 'acrescimo' END, CASE WHEN i.liquido <> o.valor_total THEN 'liquido' END) AS motivo,
                jsonb_build_object('bruto', o.valor_bruto, 'desconto', o.valor_desconto, 'acrescimo', o.valor_acrescimo, 'liquido', o.valor_total) AS esperado,
                jsonb_build_object('bruto', i.bruto, 'desconto', i.desconto, 'acrescimo', i.acrescimo, 'liquido', i.liquido, 'itens', COALESCE(i.n, 0)) AS encontrado
-          FROM "OperacaoFinanceira" o LEFT JOIN i ON i.operacao_id = o.id WHERE o.cliente_id = ${cli} AND o.status <> 'RASCUNHO'
+          FROM "OperacaoFinanceira" o LEFT JOIN i ON i.operacao_id = o.id WHERE o.cliente_id = ${cli} AND o.status <> 'RASCUNHO' AND o.excluido_em IS NULL AND o.retificado_em IS NULL
       )`,
   },
   {

@@ -370,7 +370,7 @@ describe('o que mudou depois impede a volta: 409 claro, nada gravado, item na li
     await prisma().areaPastagem.update({ where: { id: c.B.id }, data: { ativo: false } });
     await recusar(c, mov.id, 'LIXEIRA_SEM_VOLTA', /o pasto "PASTO B" está inativo/);
     assert.equal((await req('DELETE', `/categorias-manejo/${cm.id}`, c.tok)).statusCode, 204);
-    const r = await recusar(c, muda.id, 'LIXEIRA_RESTAURE_ANTES', /Restaure antes: "BOI GORDO"/);
+    const r = await recusar(c, muda.id, 'LIXEIRA_RESTAURE_ANTES', /Restaure antes: categoria de manejo "BOI GORDO"/);
     await ok(restaurar(r.details.item_id, c.tok), 200);
     await ok(restaurar((await itemDe(c, muda.id)).id, c.tok), 200);
     await verificar(c);

@@ -13,8 +13,12 @@ import { REFERENCIAS_SEM_CHAVE, TIPOS_DA_LIXEIRA } from './lixeiraTipos.js';
 /** @typedef {import('@prisma/client').Prisma.TransactionClient} Tx */
 /** @typedef {import('./lixeiraTipos.js').TabelaDoTipo} TabelaDoTipo */
 
+/** Em `dados`, ao lado das tabelas do registro (D-PROD-772): as que foram junto, na ordem de gravar, e os documentos que as linhas delas compõem. */
+export const JUNTO = '_junto';
+export const DOCUMENTOS_CITADOS = '_documentos';
+
 /** @param {string} nome */
-const ident = (nome) => {
+export const ident = (nome) => {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(nome)) throw new Error('nome de tabela ou coluna inválido');
   return Prisma.raw(`"${nome}"`);
 };
@@ -77,6 +81,10 @@ const ENTIDADES_POR_TABELA = new Map(
 /** @param {string} erro @param {string} mensagem @param {Record<string, unknown>} [details] */
 const naoVolta = (erro, mensagem, details) => new AppError(erro, mensagem, { details });
 
+/** @param {{ id: string, nome: string, entidade: string }} item */
+const restaureAntes = (item) =>
+  naoVolta('LIXEIRA_RESTAURE_ANTES', `Restaure antes: ${(TIPOS_DA_LIXEIRA[item.entidade]?.rotulo ?? 'registro').toLowerCase()} "${item.nome}".`, { item_id: item.id, entidade: item.entidade });
+
 /** @param {Tx} tx @param {string} tabela @returns {Promise<string[]>} */
 const colunasDe = async (tx, tabela) =>
   /** @type {Array<{ coluna: string }>} */ (
@@ -87,6 +95,33 @@ const colunasDe = async (tx, tabela) =>
         JOIN pg_catalog.pg_namespace n ON n.oid = f.relnamespace AND n.nspname = current_schema()
        WHERE a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''`
   ).map((c) => c.coluna);
+
+/** O item da lixeira que levou alguma destas linhas junto (D-PROD-772). @param {Tx} tx @param {string} clienteId @param {string} itemId o que está voltando @param {string} tabela @param {string[]} ids */
+const quemLevou = async (tx, clienteId, itemId, tabela, ids) =>
+  /** @type {Array<{ id: string, nome: string, entidade: string }>} */ (
+    await tx.$queryRaw`
+      SELECT i."id", i."nome", i."entidade" FROM "ItemLixeira" i
+       WHERE i."cliente_id" = ${clienteId} AND i."id" <> ${itemId} AND i."situacao" = 'NA_LIXEIRA' AND i."expira_em" > (now() AT TIME ZONE 'UTC') AND i."dados" ? ${JUNTO}
+         AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(i."dados"->${tabela}::text, '[]'::jsonb)) e(v) WHERE e.v->>'id' = ANY(${ids}::text[]))
+       ORDER BY i."excluido_em" DESC LIMIT 1`
+  )[0] ?? null;
+
+/**
+ * O lançamento só volta inteiro (D-PROD-772): se um cadastro na lixeira levou linhas dele, ou se o que foi guardado para
+ * lançá-lo de novo cita um cadastro que está na lixeira, aquele volta antes.
+ * @param {Tx} db @param {string} clienteId @param {{ id: string, registro_id: string }} item @param {readonly string[]} cadastros entidades
+ */
+export const exigirCadastrosDoLancamento = async (db, clienteId, item, cadastros) => {
+  const [falta] = /** @type {Array<{ id: string, nome: string, entidade: string }>} */ (
+    await db.$queryRaw`
+      SELECT c."id", c."nome", c."entidade" FROM "ItemLixeira" c, "ItemLixeira" i
+       WHERE i."cliente_id" = ${clienteId} AND i."id" = ${item.id} AND i."situacao" = 'NA_LIXEIRA'
+         AND c."cliente_id" = ${clienteId} AND c."situacao" = 'NA_LIXEIRA' AND c."expira_em" > (now() AT TIME ZONE 'UTC') AND c."entidade" = ANY(${cadastros}::text[])
+         AND (c."dados"->${DOCUMENTOS_CITADOS}::text @> to_jsonb(${item.registro_id}::text) OR position('"' || c."registro_id" || '"' in COALESCE(i."dados"::text, '')) > 0)
+       ORDER BY c."excluido_em" DESC, c."id" LIMIT 1`
+  );
+  if (falta) throw restaureAntes(falta);
+};
 
 /**
  * Grava de volta as linhas guardadas no item, com os mesmos ids e `updatedAt` de agora (é o que faz o aparelho sem
@@ -100,7 +135,11 @@ const colunasDe = async (tx, tabela) =>
  * @returns {Promise<{ avisos: string[], linhas: number }>}
  */
 export const devolverCopia = async (tx, clienteId, itemId, tipo) => {
-  const tabelas = tipo.tabelas ?? [];
+  const [{ junto }] = /** @type {Array<{ junto: string[] }>} */ (
+    await tx.$queryRaw`SELECT COALESCE(i."dados"->${JUNTO}::text, '[]'::jsonb) AS junto FROM "ItemLixeira" i WHERE i."cliente_id" = ${clienteId} AND i."id" = ${itemId}`
+  );
+  const doTipo = tipo.tabelas ?? [];
+  const tabelas = [...doTipo, ...junto.map((tabela) => ({ tabela }))];
   const avisos = /** @type {string[]} */ ([]);
   let linhas = 0;
   for (const [i, { tabela }] of tabelas.entries()) {
@@ -109,6 +148,8 @@ export const devolverCopia = async (tx, clienteId, itemId, tipo) => {
     if (i === 0 && tipo.campos) linha = Prisma.sql`(${linha} || ${JSON.stringify(tipo.campos)}::jsonb)`;
 
     for (const ref of await referenciasDe(tx, tabela)) {
+      // A linha que foi junto é histórico: a coluna sem chave no banco (o depósito de um lote já zerado) pode ficar como estava.
+      if (i >= doTipo.length && ref.solta) continue;
       const faltando = /** @type {Array<{ id: string }>} */ (
         await tx.$queryRaw`
           SELECT DISTINCT e.v->>${ref.coluna}::text AS id FROM jsonb_array_elements(COALESCE(${guardadas}, '[]'::jsonb)) e(v)
@@ -131,13 +172,12 @@ export const devolverCopia = async (tx, clienteId, itemId, tipo) => {
       const naLixeira = entidade
         ? await tx.itemLixeira.findFirst({
             where: { cliente_id: clienteId, entidade, registro_id: { in: fora }, situacao: 'NA_LIXEIRA', expira_em: { gt: new Date() } },
-            select: { id: true, nome: true },
+            select: { id: true, nome: true, entidade: true },
           })
         : null;
+      const levado = naLixeira ?? (await quemLevou(tx, clienteId, itemId, ref.mae, fora));
+      if (levado) throw restaureAntes(levado);
       const rotulo = entidade ? TIPOS_DA_LIXEIRA[entidade].rotulo : 'cadastro';
-      if (naLixeira) {
-        throw naoVolta('LIXEIRA_RESTAURE_ANTES', `Restaure antes: ${rotulo.toLowerCase()} "${naLixeira.nome}".`, { item_id: naLixeira.id, entidade });
-      }
       if (ref.obrigatoria) {
         throw naoVolta('LIXEIRA_SEM_VOLTA', `Não dá para restaurar: ${rotulo.toLowerCase()} usado por este registro não existe mais.`, { entidade: entidade ?? null });
       }
@@ -165,6 +205,8 @@ const LIGACOES = Object.freeze({
   Bebedouro: ['ponto_referencia_id'],
   LocalEstoque: ['ativo'],
   AvisoInterno: ['automacao_id'],
+  ManutencaoBem: ['servico_id', 'maquina_servico_id', 'plano_id'],
+  AbastecimentoBem: ['servico_id', 'maquina_servico_id'],
 });
 /** @typedef {{ tabela: keyof typeof LIGACOES, ids: string[], de: Record<string, unknown>, para: Record<string, unknown> }} Ligacao */
 

@@ -42,6 +42,8 @@ export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, nov
       ) : null])}
     </React.Fragment>
   );
+  // Todos os campos podem estar ocultos ou restritos para esta pessoa.
+  if (!abas.length) return <p className="mk-studio__nota" role="status" data-testid={testId}>{t("studio.semCampoParaVoce", "Nenhum campo deste módulo está liberado para você.")}</p>;
   return (
     <form id={formId} className="b1 w-full min-h-0" noValidate onSubmit={(e) => { e.preventDefault(); aoEnviar?.(); }} data-testid={testId} data-densidade={DENSIDADE_BASE1}>
       <Base1PanelTabs

@@ -221,6 +221,7 @@
   "salvarRascunho": "Salvar rascunho",
   "salvo": "Salvo",
   "semAplicativo": "Este módulo ainda não tem um aplicativo. Com ele, quem está no campo abre direto no lançamento.",
+  "semCampoParaVoce": "Nenhum campo deste módulo está liberado para você.",
   "semCampos": "Ainda não há campos. Inclua o primeiro em Campos, ou peça na conversa.",
   "semDescricao": "Sem descrição",
   "semEntradaDoAplicativo": "O aplicativo ainda não tem uma entrada própria: por enquanto, cada módulo abre em Módulos criados, no menu.",

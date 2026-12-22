@@ -221,6 +221,7 @@
   "salvarRascunho": "Guardar borrador",
   "salvo": "Guardado",
   "semAplicativo": "Este módulo todavía no tiene una aplicación. Con ella, quien está en el campo abre directo en el registro.",
+  "semCampoParaVoce": "Ningún campo de este módulo está disponible para usted.",
   "semCampos": "Todavía no hay campos. Incluya el primero en Campos, o pídalo en la conversación.",
   "semDescricao": "Sin descripción",
   "semEntradaDoAplicativo": "La aplicación todavía no tiene una entrada propia: por ahora, cada módulo se abre en Módulos creados, en el menú.",

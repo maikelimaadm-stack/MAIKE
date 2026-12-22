@@ -221,6 +221,7 @@
   "salvarRascunho": "Save draft",
   "salvo": "Saved",
   "semAplicativo": "This module doesn't have an app yet. With one, whoever is in the field opens straight to the entry.",
+  "semCampoParaVoce": "No field in this module is available to you.",
   "semCampos": "There are no fields yet. Add the first one in Fields, or ask in the chat.",
   "semDescricao": "No description",
   "semEntradaDoAplicativo": "The app doesn't have its own entry yet: for now, each module opens under Created modules, in the menu.",

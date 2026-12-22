@@ -318,6 +318,13 @@ describe('o que a revisão da tela achou', () => {
     await clicar(await screen.findByRole('option', { name: 'Não' }));
     expect(screen.getAllByRole('combobox', { name: 'Está certo' })[0]).toHaveTextContent('Não');
   });
+  it('módulo sem nenhum campo à vista: abre e diz isso, em vez de quebrar', async () => {
+    const documento = { ...servidor.doModelo('saida-de-madeira')[0].documento, nome: 'Visita', nome_plural: 'Visitas', campos: [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome', visivel: false }], titulo: [], telas: {}, regras: [], integracoes: [], grupos_acesso: [], fluxo: {} };
+    [id] = await servidor.semear({ pecas: [{ chave: 'v', documento }], ate: 'todos', alterado_em: '2026-11-16T12:00:00.000Z' });
+    await abrirTela(`/modulocriado?m=${id}`);
+    await clicar((await screen.findAllByRole('button', { name: /^Nov[ao] visita/ }))[0]);
+    expect(await screen.findByTestId('uso-formulario')).toHaveTextContent('Nenhum campo deste módulo está liberado para você.');
+  });
   it('período e data com hora se leem na lista e no registro', async () => {
     const { valorNaTela } = await import('@/domain/makStudio/textosDoStudio');
     expect(valorNaTela({ tipo: 'periodo' }, { de: '2026-12-01', ate: '2026-12-10' })).toBe('01/12/2026 – 10/12/2026');
