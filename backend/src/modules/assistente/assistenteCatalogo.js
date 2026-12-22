@@ -101,6 +101,21 @@ export const DEFINICOES_CATALOGO = Object.freeze([
 
 export const NOMES_CATALOGO = Object.freeze(DEFINICOES_CATALOGO.map((d) => d.name));
 
+/**
+ * D-PROD-752: as operações de um módulo por caminho, `{ id: descrição }`. Repetir tipo e caminho em cada uma passava do
+ * teto do resultado com dez módulos, e a IA recebia o catálogo cortado no meio.
+ * @param {any[]} operacoes
+ */
+const porCaminho = (operacoes) => {
+  /** @type {Record<string, Record<string, string>>} */
+  const r = {};
+  for (const op of operacoes) {
+    const caminho = OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : 'fora_do_chat';
+    (r[caminho] ??= {})[op.id] = op.descricao;
+  }
+  return r;
+};
+
 const erro = (mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 const ID_SEGURO = /^[A-Za-z0-9_-]{1,64}$/;
 /** O documento inteiro vai à IA até este tamanho (o resto do resultado também tem teto). */
@@ -121,14 +136,9 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
     catalogo_do_sistema: async () => {
       const a = await aut();
       return {
-        modulos: catalogoPermitido(a).map((m) => ({
-          id: m.id,
-          nome: m.nome,
-          descricao: m.descricao,
-          operacoes: m.operacoes.map((op) => ({ id: op.id, tipo: op.tipo, descricao: op.descricao, pelo_chat: OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : false })),
-        })),
+        modulos: catalogoPermitido(a).map((m) => ({ id: m.id, nome: m.nome, descricao: m.descricao, ...porCaminho(m.operacoes) })),
         eventos: tiposPermitidos(a).map((f) => ({ tipo: f.tipo, descricao: f.descricao })),
-        observacao: 'pelo_chat = consultar: use consultar_sistema. pelo_chat = preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). pelo_chat = false: ainda não dá pelo chat (diga isso, sem mandar abrir tela). A tela aberta não limita: qualquer módulo vale de qualquer tela.',
+        observacao: 'Em consultar: use consultar_sistema. Em preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). Em fora_do_chat: ainda não dá pelo chat (diga isso, sem mandar abrir tela). A tela aberta não limita: qualquer módulo vale de qualquer tela.',
       };
     },
     consultar_sistema: async (/** @type {any} */ e) => {

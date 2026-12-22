@@ -17,6 +17,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { travarEscopo } from '../gestao/gestaoComum.js';
+import { MAX_LINHAS_DO_CARTAO, TAMANHO_ROTULO, TAMANHO_VALOR } from './assistenteCartaoCompleto.js';
 import { lerVale, reciboDoVale } from './assistenteLancamentos.js';
 import { revogarCartoes } from './assistenteCartoes.js';
 
@@ -58,8 +59,8 @@ export const cartaoParaGuardar = (acao) => {
     resumo: corte(acao.resumo, 300),
     linhas: (Array.isArray(acao.linhas) ? acao.linhas : [])
       .filter((l) => l && typeof l.rotulo === 'string' && typeof l.valor === 'string')
-      .slice(0, 20)
-      .map((l) => ({ rotulo: l.rotulo.slice(0, 40), valor: l.valor.slice(0, 200) })),
+      .slice(0, MAX_LINHAS_DO_CARTAO)
+      .map((l) => ({ rotulo: l.rotulo.slice(0, TAMANHO_ROTULO), valor: l.valor.slice(0, TAMANHO_VALOR) })),
     perigoso: acao.perigoso === true,
   };
   if (Number.isInteger(acao.passo)) cartao.passo = acao.passo;

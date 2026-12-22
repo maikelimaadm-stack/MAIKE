@@ -16649,5 +16649,53 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada é gravado.
 - **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD734` e `fronteira-plataforma`.
 
+## D-PROD-750 — Uma porta só para executar uma operação do sistema (módulo único, passo 3)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migração, sem mudança para quem usa · **Base:** D-PROD-586, D-PROD-596, D-PROD-600, D-PROD-607, D-PROD-628
+
+- **Contexto:** montar o pedido, ensaiar na rota real, rodar a prévia e gravar com recibo vivia dentro do chat. Automações e MAK Studio precisam do mesmo, e um segundo jeito de gravar seria uma segunda regra de permissão e de repetição.
+- **Decisão:** a peça sai para `backend/src/plataforma/porta/executorDeOperacoes.js`, sem mudar regra. Ela monta (empresa da sessão, recibo novo, campos fixos do catálogo), ensaia sem gravar, roda a prévia e executa pela rota real. Ela não decide: quem chama mostra o pedido a uma pessoa, e só a confirmação dela executa. O chat passa a usar esta peça.
+- **Preservado:** cartão, vale assinado, livro do cartão, mensagens e corpo gravado são os mesmos. Única diferença: um cartão que não caberia no vale é recusado ao preparar, com o motivo; antes a pessoa só descobria ao tocar em Confirmar.
+- **R14/R15/R16:** só servidor. Site, Android e iPhone iguais; sem build.
+- **Reversão:** reverter o commit.
+- **Testes:** `assistenteConstrutor` (a porta, pura, sobre todas as operações do catálogo) e as suítes do chat sem alteração. Relatório das três decisões: [`MAK-IA-CONSTRUTOR-D751-REPORT.md`](./MAK-IA-CONSTRUTOR-D751-REPORT.md).
+
+## D-PROD-751 — MAK IA cria e muda definições pela conversa, por alterações de uma lista fechada (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migração, desligado por padrão · **Base:** D-PROD-591, D-PROD-599, D-PROD-628, D-PROD-750
+
+- **Contexto:** o chat já criava automação simples, mas a IA escrevia o corpo da rota inteiro, sem simular. Relatório, indicador e módulo vão nascer como definições (um documento de dados), e cada frente não pode ter a sua conversa.
+- **Decisão:** (1) cada tipo entra por um **construtor**: `alteracoes`, `vazia`, `aplicar`, `conferir`, `vocabulario`, `resumir`, `simular`; construtor com defeito derruba a subida. (2) Duas ferramentas para a IA, nenhuma grava: `vocabulario_construcao` e `propor_construcao`. A proposta aplica as alterações numa cópia (tudo ou nada), confere, simula e mostra o cartão de sempre; só o Confirmar da pessoa grava, pela porta comum. (3) Ajuste antes de confirmar continua a proposta, e o cartão antigo deixa de valer. (4) O primeiro construtor é o das automações que já existem, com simulação dos últimos 7 dias.
+- **Segurança:** código, SQL ou texto executável não têm por onde entrar; o vocabulário traz só o que a pessoa pode ler; o cartão vai só para a pessoa, nunca para o provedor; permissão conferida ao propor, ao confirmar e na rota.
+- **Chave:** `MAK_IA_CONSTRUTOR_ENABLED=true` **e** o id em `MAK_IA_CONSTRUTOR_PILOTO` (vazio = ninguém). Desligado, as ferramentas nem vão para a IA. No caminho OpenAI vale também `MAK_IA_WRITE_ENABLED`.
+- **Alternativa recusada:** a IA escrever a definição inteira. Um erro no meio estraga tudo, a pessoa não vê o que mudou e o texto cresce com o módulo.
+- **R14/R15/R16:** só servidor, no cartão que já existe. No iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** apagar a chave; ou reverter o commit. Automação criada fica como qualquer outra.
+- **Testes:** `assistenteConstrutor`, com as duas IAs falsas e nenhuma chamada paga.
+
+## D-PROD-752 — Atividades, máquinas, manutenção e bebedouros no catálogo do sistema
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migração · **Base:** D-PROD-586, D-PROD-597, D-PROD-600, D-PROD-644
+
+- **Contexto:** o catálogo é a raiz do que o chat, as automações e o MAK Studio conhecem, e faltavam quatro áreas do campo.
+- **Decisão:** quatro módulos novos, só com rotas que as telas já usam: dez consultas e dois lançamentos (atividade em vários pastos e manutenção de máquina), com dois fatos novos para as automações. Leitura de rota sem guarda (bebedouros) declara `guarda: null` e continua pedindo a tela: o catálogo fica mais fechado que a rota, nunca mais aberto.
+- **Correção junto:** com dez módulos, a resposta do catálogo passava do teto e chegava cortada à IA. As operações passam a vir agrupadas por caminho (consultar, preparar lançamento, fora do chat), e um teste cobra a folga.
+- **Fora, até a rota permitir:** diário da máquina e entrada no serviço (sem empresa no corpo), concluir ou corrigir manutenção e planos (sem recibo ou sem empresa) e lançar no bebedouro (esquema aberto).
+- **Efeito visível:** vale assim que publicar, para quem já usa o chat e já tem a tela; ninguém ganha acesso novo.
+- **R14/R15/R16:** só servidor; sem build.
+- **Reversão:** reverter o commit.
+- **Testes:** `assistenteCampo` (novo), `catalogoSistemaPuro` e `catalogoSistemaGuardas`.
+
+## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
+
+**Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673
+
+- **Contexto:** o cartão parava em 20 linhas sem avisar: numa nota de 25 itens, os últimos e as parcelas sumiam. E desconto, acréscimo, frete e outras despesas, lote, validade e o lançamento financeiro gerado junto eram gravados sem aparecer. A pessoa confirmava o que não via.
+- **Decisão:** (1) nada se corta: valor comprido vira mais linhas, e o que passa de 400 linhas é recusado com o pedido de dividir. (2) O que muda o valor vem antes dos itens. (3) O campo que nenhuma linha mostra sai no fim, pelo nome dele: campo novo numa rota aparece sem ninguém editar o cartão. (4) A IA continua recebendo só as 20 primeiras linhas, porque foi ela que escreveu o pedido.
+- **Alternativa recusada:** acrescentar só os campos que faltavam. O próximo campo novo voltaria a ser gravado calado.
+- **Aplicativo antigo:** ainda mostra só 20 linhas; por isso o dinheiro e o total de itens vêm primeiro.
+- **R14/R15/R16:** mesmo desenho do cartão, só com mais linhas. No iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** reverter o commit.
+- **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
 
 <!-- Próxima decisão: D-PROD-657 -->

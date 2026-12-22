@@ -34,6 +34,9 @@ import { registrarMarcaRoutes } from '../src/modules/marcas/marcaRoutes.js';
 import { registrarCategoriaRoutes } from '../src/modules/categorias/categoriaRoutes.js';
 import { registrarLeituraCochoRoutes } from '../src/modules/leiturasCocho/leituraCochoRoutes.js';
 import { registrarProcessoAreaRoutes } from '../src/modules/processosArea/processoAreaRoutes.js';
+import { registrarManutencaoRoutes } from '../src/modules/manutencao/manutencaoRoutes.js';
+import { registrarBebedouroRoutes } from '../src/modules/bebedouros/bebedouroRoutes.js';
+import { registrarBebedouroHistoricoRoutes } from '../src/modules/bebedourosHistorico/bebedouroHistoricoRoutes.js';
 
 /** Onde estão as rotas de cada módulo do catálogo. Módulo novo sem entrada aqui reprova o teste de cobertura. */
 /** Rotas antigas em que o operation_id ainda é opcional (aplicativos que não mandam); o chat sempre manda. */
@@ -49,6 +52,10 @@ const REGISTRADORES = {
     registrarProdutoRoutes, registrarParceiroRoutes, registrarLocalEstoqueRoutes, registrarAreaPastagemRoutes, registrarSetorRoutes, registrarLoteRoutes,
     registrarBemPatrimonialRoutes, registrarMarcaRoutes, registrarCategoriaRoutes, registrarLeituraCochoRoutes, registrarProcessoAreaRoutes,
   ],
+  atividades: [registrarProcessoAreaRoutes],
+  maquinas: [registrarBemPatrimonialRoutes, registrarProcessoAreaRoutes],
+  manutencao: [registrarManutencaoRoutes],
+  bebedouros: [registrarBebedouroRoutes, registrarBebedouroHistoricoRoutes],
 };
 
 const rotasReais = async (registradores) => {
@@ -82,8 +89,8 @@ const abast = (a) => ({ modulo_id: 'patrimonio', tela_id: 'pat-abastecimentos', 
 const ids = (cat) => cat.flatMap((m) => m.operacoes.map((op) => op.id)).sort();
 
 describe('Catálogo do sistema — declarações', () => {
-  test('estoque, abastecimento, financeiro, rebanho, automações e cadastros estão no catálogo, com dados e operações', () => {
-    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento', 'financeiro', 'rebanho', 'automacoes', 'cadastros']);
+  test('os módulos do sistema estão no catálogo, com dados e operações', () => {
+    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento', 'financeiro', 'rebanho', 'automacoes', 'cadastros', 'atividades', 'maquinas', 'manutencao', 'bebedouros']);
     for (const m of CATALOGO.modulos) {
       assert.ok(m.dados.length > 0, `${m.id}: dados`);
       assert.ok(m.operacoes.length > 0, `${m.id}: operações`);
@@ -111,6 +118,8 @@ describe('Catálogo do sistema — declarações', () => {
     const base = () => structuredClone(MODULOS_DECLARADOS[0]);
     const casos = [
       ['guarda inexistente', (m) => { m.operacoes[3].permissao.guarda = ['estoque', 'naoExiste']; }],
+      ['grava sem guarda', (m) => { m.operacoes[3].permissao.guarda = null; }],
+      ['leitura com guarda esquecida', (m) => { delete m.operacoes[0].permissao.guarda; }],
       ['grava sem recibo', (m) => { delete m.operacoes[3].recibo; }],
       ['grava sem auditoria', (m) => { m.operacoes[3].auditoria = []; }],
       ['grava por GET', (m) => { m.operacoes[3].rota.metodo = 'GET'; }],
@@ -154,8 +163,9 @@ describe('Catálogo do sistema — cada operação é a rota real, com a guarda 
         const rota = rotas[chave];
         assert.ok(rota, `${op.id}: rota ${chave} registrada`);
         assert.deepEqual(rota.onRequest, [app.autenticar], `${op.id}: autenticada`);
-        const [recurso, acao] = op.permissao.guarda;
-        assert.deepEqual(rota.preHandler, [GUARDAS[recurso][acao]], `${op.id}: guarda GUARDAS.${recurso}.${acao}`);
+        // D-PROD-752: `guarda: null` só quando a rota não tem mesmo guarda; se ela ganhar uma, a declaração tem de citá-la.
+        const [recurso, acao] = op.permissao.guarda ?? [];
+        assert.deepEqual(rota.preHandler, op.permissao.guarda ? [GUARDAS[recurso][acao]] : undefined, `${op.id}: guarda GUARDAS.${recurso}.${acao}`);
         if (operacaoGrava(op)) {
           const corpo = rota.schema?.body;
           const campo = op.recibo.campo;
@@ -245,7 +255,8 @@ describe('Catálogo do sistema — tipos de cadastro com código fixo (base para
     assert.equal(porId['estoque.entrada.confirmar'], 'itens[].local_estoque_id');
     assert.ok(!('estoque.entrada.excluir' in porId), 'excluir é de um documento, não de um depósito');
     assert.deepEqual(operacoesDoCadastro('bem_patrimonial').map((op) => op.id).sort(),
-      ['abastecimento.confirmar', 'abastecimento.consultar', 'abastecimento.consumo.consultar', 'abastecimento.previa']);
+      ['abastecimento.confirmar', 'abastecimento.consultar', 'abastecimento.consumo.consultar', 'abastecimento.previa', 'atividades.consultar',
+        'manutencao.confirmar', 'manutencao.consultar', 'manutencao.planos.consultar']);
     assert.deepEqual(operacoesDoCadastro('nao_existe'), []);
   });
 
