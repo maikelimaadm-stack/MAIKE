@@ -15,6 +15,8 @@ import {
   excluirRegistroPorId,
   motivosHistoricoBebedouro,
 } from './bebedouroRepository.js';
+import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
+import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
 
 const erroNaoEncontrado = () => new AppError('BEBEDOURO_NOT_FOUND', 'Bebedouro não encontrado');
 
@@ -79,6 +81,8 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const criado = await prisma.$transaction(async (tx) => {
     /** @type {Record<string, unknown>} */
     const dados = { ...exigirSomenteColunasGravaveis('Bebedouro', entrada), cliente_id: auth.clienteId };
+    await exigirEmpresaDoCadastro(tx, auth.clienteId, dados.empresa_id);
+    await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'pasto_id' });
 
     const registro = await inserirRegistro(tx, idDoAparelho ? { ...dados, id: idDoAparelho } : dados);
     await registrarEvento(
@@ -97,7 +101,10 @@ export const atualizar = async (contexto, id, entrada) => {
   const atualizado = await prisma.$transaction(async (tx) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
-    const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, exigirSomenteColunasGravaveis('Bebedouro', entrada));
+    const dados = exigirSomenteColunasGravaveis('Bebedouro', entrada);
+    await exigirEmpresaSeMudou(tx, auth.clienteId, dados.empresa_id, existente.empresa_id);
+    await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'pasto_id', existente });
+    const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, dados);
     await registrarEvento(
       contexto,
       {

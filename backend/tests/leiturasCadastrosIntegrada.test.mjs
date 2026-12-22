@@ -26,7 +26,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, garantirEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { gerarSenhaHash } from '../src/modules/auth/authService.js';
 import { ACOES_GRAVADORAS_MAPA } from '../src/shared/auth/autorizacaoTela.js';
@@ -468,6 +468,7 @@ describe('TAR-01 — histórico de tarefa: empresa, título e status vêm da tar
     assert.equal(grupo.statusCode, 201, grupo.body);
     const tipo = await req('POST', '/tipos-tarefa', total.tok, { nome_tipo: 'T', grupo_atividade_id: grupo.json().id, ativo: true });
     assert.equal(tipo.statusCode, 201, tipo.body);
+    await garantirEmpresaDeTeste(prisma(), f.clienteId, 'emp-1');
     const tarefa = await req('POST', '/lancamentos-tarefa', total.tok, { empresa_id: 'emp-1', titulo: 'Consertar cerca', tipo: 'Manejo', tipo_tarefa_id: tipo.json().id, data_pedido: '2026-10-27' });
     assert.equal(tarefa.statusCode, 201, tarefa.body);
     const t = tarefa.json();

@@ -6,7 +6,7 @@ import {
   atualizarCategoriaManejo,
   excluirCategoriaManejo,
 } from "@/services/categoriaManejoService";
-import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   notifyError,
@@ -159,7 +159,6 @@ export default function CategoriasManejo() {
       }
     },
     onError: (error) => {
-      if (hasApiErrorCode(error, API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED)) return;
       notifyError("Atenção", getApiErrorMessage(error, "Erro ao excluir."));
     },
   });

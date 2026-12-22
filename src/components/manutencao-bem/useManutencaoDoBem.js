@@ -105,6 +105,10 @@ export function useManutencaoDoBem(fazenda, bemId, bemNome = null, hoje = null) 
     /** @param {{ id: string, campos: Record<string, any> }} vars os campos que mudaram (`corpoDaCorrecaoDaManutencao`) */
     mutationFn: (vars) => corrigirManutencaoDoBem(vars.id, vars.campos, novoOperationIdDaManutencao()),
     onSuccess: comAviso("Manutenção corrigida."),
+    // D-PROD-702: outra pessoa corrigiu no meio; relê para a próxima tentativa partir do que está gravado.
+    onError: (/** @type {any} */ e) => {
+      if (e?.code === "REGISTRO_VERSAO_CONFLITO") reler();
+    },
   });
   const concluir = useMutation({
     /** @param {{ id: string, dados: Record<string, any> }} vars */

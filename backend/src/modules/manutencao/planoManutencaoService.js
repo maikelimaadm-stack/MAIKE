@@ -21,7 +21,7 @@ import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { buscarNomeDoUsuario } from '../processosArea/processoAreaRepository.js';
-import { ehContador, leituraVigente, maiorPonto, pisoOperacional, pontoDoCadastro } from '../patrimonio/abastecimentoMedidor.js';
+import { ehContador, leituraVigente, pisoOperacional, pontoDoCadastro } from '../patrimonio/abastecimentoMedidor.js';
 import { exigirManutencaoNoBanco, manutencaoInvalida } from './manutencaoBanco.js';
 
 /** Naturezas do bem que recebem manutenção. */
@@ -75,28 +75,14 @@ export const carregarBemDaManutencao = async (tx, cli, empresaId, bemId, { exigi
 };
 
 /**
- * Maior leitura das manutenções em vigor do bem, do mesmo tipo de medidor (ponto da série).
- * @param {any} db @param {string} cli @param {string} bemId @param {string} medidorTipo
- */
-const pontoDasManutencoes = async (db, cli, bemId, medidorTipo) => {
-  const m = await db.manutencaoBem.findFirst({
-    where: { cliente_id: cli, bem_id: bemId, medidor_tipo: medidorTipo, excluido_em: null, leitura: { not: null } },
-    orderBy: [{ leitura: 'desc' }, { data: 'desc' }],
-    select: { leitura: true, data: true },
-  });
-  return m ? { leitura: textoDecimal(m.leitura), data: dataPura(m.data), origem: 'MANUTENCAO', abastecimento_id: null, numero: null } : null;
-};
-
-/**
- * A leitura vigente do bem, na unidade do cadastro: o maior entre o cadastro, a série operacional (abastecimentos e
- * máquinas dos lançamentos) e as leituras das manutenções. Sem medidor contador → null.
+ * A leitura vigente do bem, na unidade do cadastro: o maior entre o cadastro e a série operacional (abastecimentos,
+ * máquinas dos lançamentos, diário e manutenções). Sem medidor contador → null.
  * @param {any} db @param {string} cli @param {Record<string, any>} bem
  * @returns {Promise<string|null>}
  */
 export const leituraAtualDoBem = async (db, cli, bem) => {
   if (!ehContador(bem.medidor_tipo)) return null;
-  const operacional = await pisoOperacional(db, cli, bem.id, bem.medidor_tipo);
-  const vigente = maiorPonto(leituraVigente(pontoDoCadastro(bem), operacional), await pontoDasManutencoes(db, cli, bem.id, bem.medidor_tipo));
+  const vigente = leituraVigente(pontoDoCadastro(bem), await pisoOperacional(db, cli, bem.id, bem.medidor_tipo));
   return vigente ? new Dec(vigente.leitura).toFixed(CASAS) : null;
 };
 

@@ -584,13 +584,15 @@ describe('R7/R8 — sem auto-reparo, sem trava, número fixo de consultas', () =
 
   test('R9: o módulo não tem chamada de escrita nem trava (create/update/delete/upsert/$executeRaw/FOR UPDATE/advisory) e usa RepeatableRead + READ ONLY', () => {
     const semComentarios = (texto) => texto.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-    // R2 (D-PROD-161): a ÚNICA cadeia `.update(` permitida é a do HMAC do cursor (`createHmac(...).update(...).digest()`,
-    // memória, não banco); ela sai do texto antes da busca e tem de aparecer exatamente uma vez.
-    const HMAC_DO_CURSOR = /createHmac\('sha256', chaveCursor\(\)\)(?:\.update\((?:[^()]|\([^()]*\))*\))+\.digest\(\)/g;
+    // R2 (D-PROD-161): a ÚNICA cadeia `.update(` permitida é a do HMAC do cursor (memória, não banco). Desde a D-PROD-702
+    // ela mora em `shared/pagination/cursorAssinado.js`, uma vez só, e a reconciliação a usa sem ter outra.
+    const assinatura = semComentarios(readFileSync(new URL('../src/shared/pagination/cursorAssinado.js', import.meta.url), 'utf8'));
+    assert.equal((assinatura.match(/createHmac\(/g) ?? []).length, 1, 'uma só cadeia HMAC do cursor');
+    assert.ok(!/prisma/i.test(assinatura), 'a assinatura não toca o banco');
     for (const arquivo of ['../src/modules/estoqueFisico/reconciliacaoEstoque.js', '../src/modules/estoqueFisico/estoqueFisicoRoutes.js']) {
-      const bruto = semComentarios(readFileSync(new URL(arquivo, import.meta.url), 'utf8'));
-      if (arquivo.endsWith('reconciliacaoEstoque.js')) assert.equal((bruto.match(HMAC_DO_CURSOR) ?? []).length, 1, 'uma só cadeia HMAC do cursor');
-      const codigoFonte = bruto.replace(HMAC_DO_CURSOR, 'HMAC_DO_CURSOR');
+      const codigoFonte = semComentarios(readFileSync(new URL(arquivo, import.meta.url), 'utf8'));
+      if (arquivo.endsWith('reconciliacaoEstoque.js')) assert.match(codigoFonte, /criarCursorAssinado\(/, 'o cursor é o assinado do shared');
+      assert.ok(!/createHmac/.test(codigoFonte), `${arquivo}: sem segunda cadeia HMAC`);
       for (const proibido of [/\.(create|createMany|createManyAndReturn|update|updateMany|upsert|delete|deleteMany)\s*\(/, /\$executeRaw/, /\bFOR\s+(NO\s+KEY\s+)?(UPDATE|SHARE)\b/i, /FOR KEY SHARE/i, /pg_advisory/, /\b(INSERT|UPDATE|DELETE)\s/, /travarEscopo|travarProdutosEstoque|reservarNumero/]) {
         assert.ok(!proibido.test(codigoFonte), `${arquivo}: ${proibido}`);
       }

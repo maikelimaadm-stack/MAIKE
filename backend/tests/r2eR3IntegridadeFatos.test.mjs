@@ -10,6 +10,8 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
+import { gerarSenhaHash } from '../src/modules/auth/authService.js';
+import { verificarLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -269,6 +271,83 @@ describe('R3 — verificação, caso do proprietário, concorrência 3×, idempo
     assert.equal(v.integro, false);
     assert.ok(v.precondicoes_violadas.some((x) => x.evento_id === pes.evento.id && x.tipo === 'PESAGEM' && x.posicao_id === pA.id), JSON.stringify(v.precondicoes_violadas));
     assert.deepEqual(await contagem(c), antes, 'verificação só lê');
+  });
+
+  test('V2 (D-PROD-702, INT-07): só o administrador lê a verificação; limite fora da faixa → 400', async () => {
+    const c = await cenario();
+    await ativar(c);
+    // Acesso total às telas não basta: não é o administrador da fazenda.
+    const p = prisma();
+    await p.usuario.create({ data: { cliente_id: c.cliente.id, nome: 'Peão', login: `peao-${c.cliente.id}`, senha_hash: await gerarSenhaHash('senha-de-teste-1'), papel_tenant: 'usuario' } });
+    await p.permissao.create({ data: { cliente_id: c.cliente.id, user_email: `peao-${c.cliente.id}`, user_nome: 'Peão', is_admin: true } });
+    const peao = (await autenticarNoApp(app, { login: `peao-${c.cliente.id}`, senha: 'senha-de-teste-1' })).corpo.token;
+    assert.ok(peao);
+    const url = `/rebanho/verificacao?empresa_id=${c.empresa.id}`;
+    assert.equal((await req('GET', url, peao)).statusCode, 403);
+    assert.equal((await req('GET', url, c.tok)).statusCode, 200);
+    for (const limite of ['0', '501', 'x']) assert.equal((await req('GET', `${url}&limite=${limite}`, c.tok)).statusCode, 400, limite);
+  });
+
+  test('V3 (D-PROD-702, INT-07): o número de consultas não cresce com as pesagens e os nascimentos; limite corta a lista; roda só leitura', async () => {
+    const c = await cenario();
+    const bois = await entrada(c, { qtd: 30, peso: 400 });
+    const matrizes = await vacas(c);
+    await ativar(c);
+    const boi = await pos(c, daEntrada(bois, c.A));
+    const vaca = await pos(c, daEntrada(matrizes, c.A));
+    const contexto = { requestId: 'teste', auth: { clienteId: c.cliente.id, usuarioId: 'teste' } };
+    /** Roda a verificação contando as idas ao banco. @param {number} [limite] */
+    const contar = async (limite) => {
+      let idas = 0;
+      const v = await prisma().$transaction((tx) => {
+        const contado = new Proxy(tx, {
+          get: (alvo, chave) => {
+            if (chave !== '$queryRaw') return alvo[chave];
+            return (...a) => {
+              idas += 1;
+              return alvo.$queryRaw(...a);
+            };
+          },
+        });
+        return verificarLedger(contexto, { empresa_id: c.empresa.id }, { tx: contado, ...(limite ? { limite } : {}) });
+      });
+      return { idas, v };
+    };
+    const vazia = await contar();
+    for (const dia of ['03', '04', '05', '06']) await ok(pesagem(c, boi, 420, dia));
+    for (const dia of ['03', '04', '05']) await ok(nascimento(c, 1, dia));
+    const cheia = await contar();
+    assert.equal(cheia.v.integro, true, JSON.stringify(cheia.v));
+    assert.equal(cheia.idas, vazia.idas, 'uma consulta por tipo de fato, nunca uma por fato');
+
+    // Estado corrompido por fora do motor: as entradas desativadas.
+    await prisma().partidaRebanho.updateMany({ where: { cliente_id: c.cliente.id, posicao_id: { in: [boi.id, vaca.id] }, delta: { gt: 0 } }, data: { ativa: false } });
+    const { v } = await contar();
+    assert.deepEqual(v.precondicoes_violadas.map((x) => [x.tipo, x.data]), [
+      ['PESAGEM', '2026-11-03'], ['PESAGEM', '2026-11-04'], ['PESAGEM', '2026-11-05'], ['PESAGEM', '2026-11-06'],
+      ['NASCIMENTO', '2026-11-03'], ['NASCIMENTO', '2026-11-04'], ['NASCIMENTO', '2026-11-05'],
+    ]);
+    assert.deepEqual([v.precondicoes_violadas[0].posicao_id, v.precondicoes_violadas[0].area_id, v.precondicoes_violadas[0].saldo_no_fato], [boi.id, c.A.id, 0]);
+    assert.deepEqual([v.precondicoes_violadas[4].posicao_ids, v.precondicoes_violadas[4].area_id, v.precondicoes_violadas[4].categoria_mae, v.precondicoes_violadas[4].saldo_no_fato], [[vaca.id], c.A.id, VACA, 0]);
+    assert.deepEqual((await contar(5)).v.precondicoes_violadas, v.precondicoes_violadas.slice(0, 5));
+    const pelaRota = (await req('GET', `/rebanho/verificacao?empresa_id=${c.empresa.id}&limite=2`, c.tok)).json();
+    assert.deepEqual(pelaRota.precondicoes_violadas, JSON.parse(JSON.stringify(v.precondicoes_violadas.slice(0, 2))));
+
+    // Sem `tx`, o serviço abre a própria transação: o banco recusa escrita nela e cada instrução tem tempo máximo.
+    let comandos = '';
+    const original = prisma().$transaction;
+    try {
+      prisma().$transaction = (fn, o) => original.call(prisma(), async (tx) => {
+        const r = await fn(tx);
+        const [e] = await tx.$queryRaw`SELECT current_setting('transaction_read_only') AS so_leitura, current_setting('statement_timeout') AS prazo`;
+        comandos = `${e.so_leitura} ${e.prazo}`;
+        return r;
+      }, o);
+      await verificarLedger(contexto, { empresa_id: c.empresa.id });
+    } finally {
+      prisma().$transaction = original;
+    }
+    assert.equal(comandos, 'on 15s');
   });
 
   test('D2 (caso do proprietário): 500 em A; A→B 100 dia 02; depois A→B 100 dia 01 → 300/200, sem Lote derivado, conservação e peso', async () => {

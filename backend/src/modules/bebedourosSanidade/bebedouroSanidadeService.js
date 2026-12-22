@@ -6,6 +6,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { exigirEmpresaDoDocumentoEditado, exigirEmpresaDosDocumentos } from '../../shared/jsonDocument/empresaDoDocumento.js';
 import {
   listarRegistros,
   buscarRegistro,
@@ -28,6 +29,7 @@ export const criar = async (contexto, entrada) => {
   const prisma = getPrismaClient();
   const criado = await prisma.$transaction(async (tx) => {
     const dados = montarDocumento(auth.clienteId, entrada);
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, [dados]);
     const registro = await inserirRegistro(tx, dados);
     await registrarEvento(
       contexto,
@@ -47,8 +49,9 @@ export const criarEmLote = async (contexto, registros) => {
   const prisma = getPrismaClient();
   const criados = await prisma.$transaction(async (tx) => {
     const saida = [];
-    for (const entrada of registros) {
-      const dados = montarDocumento(auth.clienteId, entrada);
+    const documentos = registros.map((entrada) => montarDocumento(auth.clienteId, entrada));
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, documentos);
+    for (const dados of documentos) {
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }
@@ -64,6 +67,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
     const patch = montarDocumento(auth.clienteId, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+    await exigirEmpresaDoDocumentoEditado(tx, auth.clienteId, patch, existente);
     const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, patch);
     await registrarEvento(
       contexto,

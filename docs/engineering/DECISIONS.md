@@ -16479,6 +16479,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** backend `validadoresSobDemanda`, `pesoProjetadoReferencia` e `travaDaAreaNoManejo` (novos), `rebanhoModeloNovoLeitura`; smoke `ordemDaGradeD701`, `precargaDoMapaD701`, `serieDoInicioD701` e `telaSobDemandaD701` (novos), `atualizacaoAposManejo` e `g3MapaGeralIntegrado`; `carga-guard`.
 
+## D-PROD-702 — Integridade: diagnóstico só de leitura e correções de vínculo, medidor e estorno (Engenharia, PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** dados (servidor), sem migração, sem CSS e sem tela nova · **Base:** D-PROD-161, D-PROD-250, D-PROD-643, D-PROD-644, D-PROD-672, D-PROD-691, D-PROD-700
+
+- **Contexto:** a auditoria achou contradições que o servidor aceitava e nenhuma forma de procurá-las em todos os módulos. Regras, tempos e limites: [`MAIKE-ENGENHARIA-02-INTEGRIDADE-D702-REPORT.md`](./MAIKE-ENGENHARIA-02-INTEGRIDADE-D702-REPORT.md).
+- **Decisão, diagnóstico:** `GET /diagnostico/integridade` (e `/regras`) roda 42 regras em transação só de leitura, só para o administrador, com tempo máximo, limite e cursor assinado. Nunca corrige. Regra que falha aparece como falha, nunca como "sem achados". `GET /rebanho/verificacao` ganhou a mesma guarda, limite e tempo máximo.
+- **Decisão, fazenda:** o `empresa_id` de cadastros e documentos tem de ser fazenda do cliente, na criação e quando a edição o troca; senão 404 `EMPRESA_NOT_FOUND`, definitivo para a fila do aparelho. O cliente ainda sem nenhuma fazenda segue gravando com o próprio id, como o app faz. Setor, pasto, grupo e cocho citados têm de ser da mesma fazenda (400 com o motivo); o vínculo já gravado e o registro sem fazenda seguem aceitos.
+- **Decisão, medidor:** a leitura da manutenção entra na série do medidor da máquina, com a mesma recusa de leitura fora de ordem do abastecimento; leituras do mesmo dia não barram.
+- **Decisão, vínculos:** retificar por substituição a conta da compra de animais leva a entrada para a conta nova; excluir de vez um nascimento exclui junto a entrada escondida dos filhotes; categoria de manejo em uso não se exclui (409, inativar); cancelar o cocho com sobra devolvida numera os estornos na ordem em que foram aplicados; corrigir manutenção confere `versao_esperada` quando o app a envia.
+- **Preservado:** o app já instalado segue funcionando (nenhum campo novo é obrigatório); nenhum dado gravado foi alterado: o que já estava errado aparece no diagnóstico.
+- **Fora:** base original do plano de manutenção e travas no banco (pedem migração); índices de volume (com a migração da PR 3).
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. A versão enviada pela tela de manutenção e a mensagem da categoria em uso chegam ao iPhone com build novo. Nenhuma peça nova.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** backend `diagnosticoIntegridade`, `diagnosticoIntegridadeCenarios`, `integridadeFazenda` e `manutencaoMedidor` (novos), `r2eR3IntegridadeFatos`, `entradaAnimaisCompraFinanceiro`; smoke `manutencaoBemTelas`, `categoriaManejoCurvaGanho`, `categoriaManejoCriacaoOnline`.
+
 ## D-PROD-725 — Ajustes do visual: tabelas legíveis no escuro, entrada ligada curta no celular e toque de 44px no tablet
 
 **Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-462, D-PROD-564, D-PROD-583, D-PROD-693, D-PROD-724

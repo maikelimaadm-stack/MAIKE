@@ -13,7 +13,8 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { getPrismaClient } from '../src/database/prismaClient.js';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -34,8 +35,9 @@ beforeEach(async () => {
 
 const auth = (token) => ({ authorization: `Bearer ${token}` });
 const tokenDoTenant = async () => {
-  const { credenciais } = await criarTenant();
+  const { cliente, credenciais } = await criarTenant();
   const { corpo } = await autenticarNoApp(app, credenciais);
+  await criarFazendaDeTeste(getPrismaClient(), cliente.id, 'emp-1');
   return corpo.token;
 };
 /** Uma "foto" em `data:` com cerca de `kb` KB. */

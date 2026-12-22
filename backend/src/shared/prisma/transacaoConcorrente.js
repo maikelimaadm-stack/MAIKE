@@ -90,6 +90,16 @@ export const ehConflitoTransitorio = (erro) => {
   return /deadlock detected|could not serialize access|due to lock timeout|code: "(40P01|40001|55P03)"/.test(String(e?.message ?? ''));
 };
 
+/**
+ * Instrução cancelada pelo `statement_timeout` de uma leitura (SQLSTATE 57014, embrulhado pelo Prisma como P2010).
+ * Não entra em `ehConflitoTransitorio`: só quem pôs o tempo máximo sabe o que responder.
+ * @param {unknown} erro
+ */
+export const instrucaoCancelada = (erro) => {
+  const e = /** @type {any} */ (erro);
+  return (e?.code === 'P2010' && String(e?.meta?.code) === '57014') || /57014|canceling statement due to statement timeout/.test(String(e?.message ?? ''));
+};
+
 // ─── unique de negócio sem o alvo do P2002 (D-PROD-253) ─────────────────────
 
 /**

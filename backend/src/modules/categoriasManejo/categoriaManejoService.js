@@ -8,7 +8,7 @@
  */
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { AppError } from '../../shared/errors/AppError.js';
+import { AppError, categoriaDeleteBlocked } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { lerCurvaParaUso, listarOpcoesCurvas } from '../curvasGanho/curvaGanhoRepository.js';
@@ -23,6 +23,7 @@ import {
   buscarRegistro,
   inserirRegistro,
   atualizarRegistroPorId,
+  contarUsosDaCategoria,
   excluirRegistroPorId,
 } from './categoriaManejoRepository.js';
 
@@ -318,6 +319,15 @@ export const comoPublico = (registro) => ({
   updated_date: registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
 });
 
+/** @param {{ grupos: number, entradas: number, formulacoes: number }} usos */
+const mensagemDaCategoriaEmUso = ({ grupos, entradas, formulacoes }) => {
+  const onde = [
+    grupos + entradas > 0 ? 'animais lançados com ela' : null,
+    formulacoes > 0 ? 'formulação que a usa' : null,
+  ].filter(Boolean).join(' e ');
+  return `não é possível excluir a categoria de manejo: há ${onde}; inative-a`;
+};
+
 /** @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
 export const listar = async (contexto, filtros = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -376,12 +386,18 @@ export const atualizar = async (contexto, id, entrada) => {
   return comoPublico(atualizado);
 };
 
+/**
+ * D-PROD-702: categoria em uso (animais, entradas de animais ou formulação) → 409 `CATEGORIA_DELETE_BLOCKED` com as
+ * contagens; nada é apagado e a saída é inativar.
+ */
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   await prisma.$transaction(async (tx) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
+    const usos = await contarUsosDaCategoria(tx, auth.clienteId, id);
+    if (usos.grupos + usos.entradas + usos.formulacoes > 0) throw categoriaDeleteBlocked(mensagemDaCategoriaEmUso(usos), { details: usos });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

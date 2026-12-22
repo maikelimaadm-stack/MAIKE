@@ -71,6 +71,7 @@ import { registrarBebedouroRoutes } from './modules/bebedouros/bebedouroRoutes.j
 import { registrarPontoSuplementacaoRoutes } from './modules/pontosSuplementacao/pontoSuplementacaoRoutes.js';
 import { registrarEstoqueLoteNotaRoutes } from './modules/estoqueLotesNota/estoqueLoteNotaRoutes.js';
 import { registrarMovimentacaoEstoqueRoutes } from './modules/movimentacoesEstoque/movimentacaoEstoqueRoutes.js';
+import { registrarDiagnosticoIntegridadeRoutes } from './modules/diagnosticoIntegridade/diagnosticoIntegridadeRoutes.js';
 import { registrarEstoqueFisicoRoutes } from './modules/estoqueFisico/estoqueFisicoRoutes.js';
 import { registrarEstoqueConsultaRoutes } from './modules/estoqueConsulta/estoqueConsultaRoutes.js';
 import { registrarEstoqueRecalculoRoutes } from './modules/estoqueRecalculo/estoqueRecalculoRoutes.js';
@@ -318,6 +319,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarEstoqueLoteNotaRoutes);
   await app.register(registrarMovimentacaoEstoqueRoutes);
   await app.register(registrarEstoqueFisicoRoutes); // D-PROD-161: reconciliação somente leitura
+  await app.register(registrarDiagnosticoIntegridadeRoutes); // D-PROD-702: integridade dos dados, somente leitura
   await app.register(registrarEstoqueConsultaRoutes); // D-PROD-255: saldo e movimentos (kardex), somente leitura
   await app.register(registrarEstoqueRecalculoRoutes); // D-PROD-273 (fatia 3): prévia da exclusão com recálculo, somente leitura
   await app.register(registrarEntradaEstoqueRoutes); // D-PROD-257: entradas manuais documentadas e saldo de implantação

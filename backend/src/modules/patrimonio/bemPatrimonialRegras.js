@@ -459,6 +459,10 @@ const contador = (tipo, inicial, atual, data, origem) => ({
   medidor_origem: origem,
 });
 
+/** De onde veio a leitura do piso, na frase da recusa. @param {{ origem?: string }|null} piso */
+const registradaPor = (piso) =>
+  piso?.origem === 'ATIVIDADE' ? 'por lançamento de atividade' : piso?.origem === 'MANUTENCAO' ? 'por manutenção' : 'por abastecimento';
+
 /**
  * Transição do medidor (A2). Devolve as colunas novas do medidor (só as que o
  * pedido define) ou null quando nada muda, e se é CORREÇÃO de cadastro
@@ -486,12 +490,12 @@ const contador = (tipo, inicial, atual, data, origem) => ({
  * D-PROD-159 (X2): `piso` = maior leitura de abastecimento CONFIRMADO do bem
  * (`{leitura, data, abastecimento_id}`) ou null. D-PROD-202: ou da linha de
  * máquina confirmada do Lançamento de Atividades (`origem: 'ATIVIDADE'`,
- * `linha_maquina_id`), a que for maior. Com piso o medidor deixa de ser
+ * `linha_maquina_id`), a que for maior. D-PROD-702: ou da manutenção (`origem: 'MANUTENCAO'`, `manutencao_id`). Com piso o medidor deixa de ser
  * corrigível (tipo e leitura inicial imutáveis) e o ajuste não pode ficar abaixo
  * da leitura nem antes da data do piso. Sem `piso`: idêntico ao comportamento P1-01.
  *
  * @param {{ natureza: string, estado: Record<string, any>, pedido: Record<string, any>|null|undefined, criacao: boolean,
- *   hoje: () => Promise<string>, piso?: { leitura: string, data: string, abastecimento_id: string|null, origem?: string, linha_maquina_id?: string }|null }} entrada
+ *   hoje: () => Promise<string>, piso?: { leitura: string, data: string, abastecimento_id: string|null, origem?: string, linha_maquina_id?: string, manutencao_id?: string }|null }} entrada
  * @returns {Promise<{ colunas: Record<string, any>|null, correcao: boolean }>}
  */
 export const decidirMedidor = async ({ natureza, estado, pedido, criacao, hoje, piso = null }) => {
@@ -519,7 +523,7 @@ export const decidirMedidor = async ({ natureza, estado, pedido, criacao, hoje, 
   const imutavel = () =>
     !corrigivel(estado)
       ? tipoImutavel(tipoAtual)
-      : new AppError('MEDIDOR_TIPO_IMUTAVEL', 'o medidor já tem leitura registrada por abastecimento: o tipo não muda; nada foi gravado', {
+      : new AppError('MEDIDOR_TIPO_IMUTAVEL', `o medidor já tem leitura registrada ${registradaPor(piso)}: o tipo não muda; nada foi gravado`, {
           details: { field: 'medidor.tipo', reason: 'medidor_com_abastecimento', tipo_atual: tipoAtual },
         });
 
@@ -604,19 +608,24 @@ export const decidirMedidor = async ({ natureza, estado, pedido, criacao, hoje, 
       details: { field: 'medidor.data_leitura', reason: 'data_regressiva', data_leitura: estado.medidor_data_leitura },
     });
   }
-  // D-PROD-202: o piso pode vir de uma linha de máquina do Lançamento de Atividades.
+  // D-PROD-202: o piso pode vir de uma linha de máquina do Lançamento de Atividades; D-PROD-702: ou da manutenção.
   const daAtividade = piso?.origem === 'ATIVIDADE';
-  const registradaPor = daAtividade ? 'por lançamento de atividade' : 'por abastecimento';
+  const daManutencao = piso?.origem === 'MANUTENCAO';
   const referencia = piso
-    ? { origem_referencia: daAtividade ? 'ATIVIDADE' : 'ABASTECIMENTO', abastecimento_id: piso.abastecimento_id ?? null, ...(daAtividade ? { linha_maquina_id: piso.linha_maquina_id ?? null } : {}) }
+    ? {
+        origem_referencia: daAtividade || daManutencao ? piso.origem : 'ABASTECIMENTO',
+        abastecimento_id: piso.abastecimento_id ?? null,
+        ...(daAtividade ? { linha_maquina_id: piso.linha_maquina_id ?? null } : {}),
+        ...(daManutencao ? { manutencao_id: piso.manutencao_id ?? null } : {}),
+      }
     : {};
   if (piso && dec(novaAtual).lt(dec(piso.leitura))) {
-    throw new AppError('MEDIDOR_LEITURA_REGRESSIVA', `a leitura informada é menor que a registrada ${registradaPor} (${piso.leitura}); nada foi gravado`, {
+    throw new AppError('MEDIDOR_LEITURA_REGRESSIVA', `a leitura informada é menor que a registrada ${registradaPor(piso)} (${piso.leitura}); nada foi gravado`, {
       details: { field: 'medidor.leitura_atual', reason: 'leitura_regressiva', leitura_atual: piso.leitura, ...referencia },
     });
   }
   if (piso && data < piso.data) {
-    throw new AppError('MEDIDOR_DATA_REGRESSIVA', `a data da leitura é anterior à leitura registrada ${registradaPor} (${piso.data}); nada foi gravado`, {
+    throw new AppError('MEDIDOR_DATA_REGRESSIVA', `a data da leitura é anterior à leitura registrada ${registradaPor(piso)} (${piso.data}); nada foi gravado`, {
       details: { field: 'medidor.data_leitura', reason: 'data_regressiva', data_leitura: piso.data, ...referencia },
     });
   }

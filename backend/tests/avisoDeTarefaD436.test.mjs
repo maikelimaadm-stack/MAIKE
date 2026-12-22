@@ -10,7 +10,7 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -35,6 +35,7 @@ const req = (method, url, token, payload) =>
 const fazenda = async () => {
   const t = await criarTenant();
   const { corpo } = await autenticarNoApp(app, t.credenciais);
+  await criarFazendaDeTeste(prisma(), t.cliente.id, 'emp-1');
   return { clienteId: t.cliente.id, token: corpo.token, usuario: t.usuario, senha: t.credenciais.senha };
 };
 

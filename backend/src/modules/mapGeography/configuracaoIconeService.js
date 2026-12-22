@@ -9,6 +9,7 @@ import {
   inserirIcone,
   atualizarIconePorId,
 } from './configuracaoIconeRepository.js';
+import { exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -75,6 +76,8 @@ export const criar = async (contexto, entrada) => {
     // REAL, relido na transação (revogação concorrente vale; chamada interna também).
     await exigirAdminTenant(contexto, tx);
     const campos = camposDe(entrada);
+    // A fazenda é opcional: sem ela, o ícone vale para o cliente todo.
+    if (campos.empresa_id) await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, null);
     const registro = await inserirIcone(tx, {
       ...campos,
       cliente_id: auth.clienteId,
@@ -105,6 +108,7 @@ export const atualizar = async (contexto, id, entrada) => {
     if (!anterior) throw configuracaoIconeNotFound();
 
     const campos = camposDe(entrada);
+    if (campos.empresa_id) await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
     const registro = Object.keys(campos).length
       ? await atualizarIconePorId(tx, auth.clienteId, id, campos)
       : anterior;

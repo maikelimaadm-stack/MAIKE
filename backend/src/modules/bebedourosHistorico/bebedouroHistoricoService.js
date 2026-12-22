@@ -20,6 +20,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { STATUS_EXCLUIDO, executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { exigirEmpresaDoDocumentoEditado, exigirEmpresaDosDocumentos } from '../../shared/jsonDocument/empresaDoDocumento.js';
 import { buscarRegistro as buscarBebedouro } from '../bebedouros/bebedouroRepository.js';
 import {
   listarRegistros,
@@ -71,7 +72,9 @@ export const listar = async (contexto, filtros = {}) => {
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {any} contexto @param {string} clienteId @param {Record<string, unknown>} entrada */
 const gravarNovo = async (tx, contexto, clienteId, entrada) => {
-  const dados = await exigirBebedouroDoDocumento(tx, clienteId, montarDocumento(clienteId, entrada));
+  const documento = montarDocumento(clienteId, entrada);
+  await exigirEmpresaDosDocumentos(tx, clienteId, [documento]);
+  const dados = await exigirBebedouroDoDocumento(tx, clienteId, documento);
   const registro = await inserirRegistro(tx, dados);
   await registrarEvento(
     contexto,
@@ -110,8 +113,10 @@ export const criarEmLote = async (contexto, registros) => {
   const prisma = getPrismaClient();
   const criados = await prisma.$transaction(async (tx) => {
     const saida = [];
-    for (const entrada of registros) {
-      const dados = await exigirBebedouroDoDocumento(tx, auth.clienteId, montarDocumento(auth.clienteId, entrada));
+    const documentos = registros.map((entrada) => montarDocumento(auth.clienteId, entrada));
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, documentos);
+    for (const documento of documentos) {
+      const dados = await exigirBebedouroDoDocumento(tx, auth.clienteId, documento);
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }
@@ -127,6 +132,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
     let patch = montarDocumento(auth.clienteId, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+    await exigirEmpresaDoDocumentoEditado(tx, auth.clienteId, patch, existente);
     // BEB-03: o PATCH não pode religar o lançamento a um bebedouro alheio (ou
     // a nenhum). Registro legado sem vínculo continua editável nos demais campos.
     const tinhaVinculo = typeof /** @type {any} */ (existente.dados)?.bebedouro_id === 'string';

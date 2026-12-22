@@ -20,6 +20,7 @@ import {
   atualizarRegistroPorId as atualizarBebedouroPorId,
 } from '../bebedouros/bebedouroRepository.js';
 import { erroBebedouroComHistorico, comoPublico as comoBebedouroPublico } from '../bebedouros/bebedouroService.js';
+import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoReferencia';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -102,6 +103,7 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
 
   return prisma.$transaction(async (tx) => {
     const campos = camposDe(entrada);
+    await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
     const numero = await reservarNumero(tx, {
       clienteId: auth.clienteId,
       entidade: ENTIDADE_SEQUENCIA,
@@ -166,6 +168,7 @@ export const atualizar = async (contexto, id, entrada) => {
     await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'PontoReferencia', registro: anterior, versaoEsperada, rotulo: 'O ponto', pedido: camposDe(entrada) });
 
     const campos = camposDe(entrada);
+    await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
     const registro = Object.keys(campos).length
       ? await atualizarPontoPorId(tx, auth.clienteId, id, campos)
       : anterior;

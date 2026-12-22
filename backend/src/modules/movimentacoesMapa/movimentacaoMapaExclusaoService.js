@@ -17,7 +17,9 @@
  *   4. só movimento certificado do ledger e não cancelado; o resto é recusado
  *      com código estável (sem limpeza retroativa);
  *   5. reversão pelo motor certificado + exclusão física do fato
- *      (`excluirMovimentoDoLedger`).
+ *      (`excluirMovimentoDoLedger`);
+ *   6. nascimento: a origem dos filhotes sai do cadastro junto (exclusão
+ *      lógica, `excluirOrigemDoNascimento`, D-PROD-702).
  *
  * Nada vem do cliente além de `operation_id` e `motivo` (o schema da rota
  * recusa qualquer outro campo: delta, saldo, cliente_id, empresa_id...).
@@ -30,6 +32,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { ehMovimentoDoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { excluirMovimentoDoLedger } from '../rebanhoLedger/rebanhoLedgerExclusao.js';
+import { excluirOrigemDoNascimento } from '../lotes/origemNascimentoExclusao.js';
 import { SITUACAO_CANCELADO } from './movimentacaoMapaCancelamentoService.js';
 
 export const TIPO_OPERACAO_EXCLUSAO = 'exclusao_movimentacao_mapa';
@@ -89,6 +92,9 @@ export const excluir = async (contexto, id, entrada) => {
         if (!mov) await recusarAusente(tx, auth.clienteId, id);
         exigirExcluivel(mov);
         const r = await excluirMovimentoDoLedger(tx, contexto, mov, motivo, operationKey);
+        if (r.evento_tipo === 'NASCIMENTO') {
+          await excluirOrigemDoNascimento(tx, contexto, { empresaId: mov.empresa_id, eventoId: String(mov.dados.efeito_servidor.evento_id), movimentacaoId: id, motivo });
+        }
         return {
           httpStatus: 200,
           body: { excluida: true, movimentacao_id: id, tipo: mov.dados?.tipo ?? null, evento_tipo: r.evento_tipo, efeitos: r.efeitos, posicoes_removidas: r.posicoes_removidas },

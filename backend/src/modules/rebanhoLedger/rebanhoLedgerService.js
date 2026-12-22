@@ -29,6 +29,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { agoraDoServidor, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { emTransacao, instrucaoCancelada } from '../../shared/prisma/transacaoConcorrente.js';
 import {
   COMANDO_LEDGER,
   MODELO_PASTO_CATEGORIA,
@@ -474,14 +475,45 @@ export const totaisNasDatas = async (contexto, { empresa_id: empresaId, datas, a
   return { totais: dias.map((data) => ({ data, total: porDia.get(data) ?? 0 })) };
 };
 
+/** Pré-condições violadas listadas por padrão, e o máximo que um pedido pode querer. */
+export const LIMITE_DA_VERIFICACAO = 100;
+export const LIMITE_MAXIMO_DA_VERIFICACAO = 500;
+const LEITURA_DA_VERIFICACAO = Object.freeze({ maxWait: 2000, timeout: 20000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
+const INSTRUCAO_MAXIMA_MS = 15000;
+const VERIFICACAO_SEM_PRAZO = 'a verificação do rebanho não terminou no prazo; tente de novo num horário de menos uso; nada foi gravado';
+
+/**
+ * Transação só de leitura (o PostgreSQL recusa qualquer escrita nela) com tempo máximo por instrução.
+ * @template T @param {(tx: any) => Promise<T>} fn @returns {Promise<T>}
+ */
+const lerComPrazo = async (fn) => {
+  try {
+    return await emTransacao(LEITURA_DA_VERIFICACAO, async (tx) => {
+      await tx.$queryRaw`SET TRANSACTION READ ONLY`;
+      await tx.$queryRaw`SELECT set_config('statement_timeout', ${`${INSTRUCAO_MAXIMA_MS}ms`}, true)`;
+      return fn(tx);
+    }, {}, VERIFICACAO_SEM_PRAZO);
+  } catch (erro) {
+    if (instrucaoCancelada(erro)) throw new AppError('CONCURRENCY_CONFLICT', VERIFICACAO_SEM_PRAZO, { cause: erro });
+    throw erro;
+  }
+};
+
 /**
  * Reconciliação read-only: projeção × partidas, fins de dia negativos, peso
  * projetado × última observação, e conservação (entradas + nascimentos −
  * mortes/abates = saldo total) e pré-condições de fatos sem delta (R3).
+ *
+ * D-PROD-702: roda numa transação só leitura com tempo máximo por instrução (a fazenda grande demais responde 409, sem
+ * prender o banco). Quem já tem a sua transação de leitura a passa em `tx`. `limite` é o teto das pré-condições
+ * listadas; `limite` itens na resposta = pode haver mais.
+ * @param {any} contexto @param {{ empresa_id: string }} filtros
+ * @param {{ tx?: any, limite?: number }} [opcoes]
  */
-export const verificarLedger = async (contexto, { empresa_id: empresaId }) => {
+export const verificarLedger = async (contexto, { empresa_id: empresaId }, { tx, limite = LIMITE_DA_VERIFICACAO } = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const prisma = getPrismaClient();
+  if (!tx) return lerComPrazo((leitura) => verificarLedger(contexto, { empresa_id: empresaId }, { tx: leitura, limite }));
+  const prisma = tx;
   const divergentes = /** @type {Array<{posicao_id: string, projecao: number, ledger: number}>} */ (
     await prisma.$queryRaw`
       SELECT p.id AS posicao_id, p.quantidade_cabecas AS projecao, COALESCE(SUM(x.delta) FILTER (WHERE x.ativa), 0)::int AS ledger
@@ -514,7 +546,7 @@ export const verificarLedger = async (contexto, { empresa_id: empresaId }) => {
   // posições antigas, cujas partidas foram para os grupos). Modelo antigo com saldo → 409 (`ativacaoParaLeitura`).
   await ativacaoParaLeitura(prisma, auth.clienteId, empresaId);
   // PR174-R3: fatos sem delta (pesagem/nascimento) cuja pré-condição não vale mais na data deles.
-  const precondicoesVioladas = await violacoesDePrecondicao(prisma, auth.clienteId, { empresaId, limite: 100 });
+  const precondicoesVioladas = await violacoesDePrecondicao(prisma, auth.clienteId, { empresaId, limite });
   const conserva = !!conservacao && conservacao.internos === 0 && conservacao.entradas + conservacao.nascimentos + conservacao.saidas === conservacao.saldo;
   // Etapa 3B-1 (D-PROD-410): QUALQUER partida ativa sem origem quebra a integridade (a 3B-2 torna a coluna NOT NULL),
   // e nenhuma origem pode ter fim de dia negativo.
