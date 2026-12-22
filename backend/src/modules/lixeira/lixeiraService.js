@@ -87,7 +87,7 @@ export const listar = async (contexto, filtro = {}) => {
   const restaurados = filtro.situacao === 'restaurados';
   const campo = restaurados ? 'restaurado_em' : 'excluido_em';
   const cursor = filtro.cursor ? decodificarCursor(filtro.cursor) : null;
-  if (filtro.cursor && !cursor) throw new AppError('VALIDATION_ERROR', 'cursor inválido');
+  if (filtro.cursor && !cursor) throw new AppError('REQUEST_VALIDATION_FAILED', 'cursor inválido', { details: { field: 'cursor', reason: 'cursor_invalido' } });
   const pedidas = filtro.tipo ? entidades.filter((e) => e === filtro.tipo) : entidades;
   const busca = typeof filtro.busca === 'string' ? filtro.busca.trim() : '';
   const db = getPrismaClient();
