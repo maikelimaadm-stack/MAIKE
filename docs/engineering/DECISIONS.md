@@ -16820,6 +16820,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** esvaziar `MAK_IA_WHATSAPP_MODO`, ou cada pessoa escolher `nenhum`.
 - **Testes:** `canalWhatsapp`.
 
+## D-PROD-759 — As telas do MAK IA com arquivo e WhatsApp (só para o piloto)
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-564, D-PROD-729, D-PROD-755, D-PROD-756, D-PROD-757, D-PROD-758 · **Imagem aprovada pelo dono em 22/12**
+
+- **Decisão:** (1) nenhum menu novo: uma guia "WhatsApp" em Minha conta e um clipe ao lado do campo da conversa. (2) Quem não está no piloto não vê nem a guia nem o clipe; quem diz isso é o servidor (`/conta/whatsapp`, `/assistente/documentos/estado`). (3) Escolher o arquivo só o guarda; a leitura, que é paga, acontece quando a pessoa manda a mensagem. Falhou, o arquivo e o texto voltam para o campo. (4) O documento lido acompanha a conversa por 15 minutos, ou até um lançamento ser gravado, como no WhatsApp. (5) Sem internet o arquivo fica no cofre das fotos de tarefa (pilar offline), por pessoa e fazenda. Ele sobe quando a internet volta, mas só é lido quando a pessoa manda. (6) O código para ligar o número vive só na tela, com o tempo contado pelo servidor.
+- **Junto:** a conversa mostrava só os 3 últimos cartões de uma resposta e o servidor prepara até 12: agora mostra todos.
+- **Alternativa recusada:** ler sozinho o que ficou guardado sem internet. Gastaria sem a pessoa pedir e prepararia um lançamento que ninguém está vendo.
+- **R14/R15/R16:** as mesmas telas no computador, no celular e nos aplicativos, com a lista e o menu do sistema no iPhone pelas peças que já existem (`B1Select`, `B1Escolha`). Não precisa de build novo do iOS. No iPhone a conversa segue desligada (D-PROD-230), então lá o clipe não aparece; a guia WhatsApp aparece.
+- **Reversão:** esvaziar as chaves do piloto, ou reverter o commit.
+- **Testes:** `assistenteAnexosD759`, `minhaContaWhatsappD759` e a imagem `minha-conta-whatsapp`.
+
 ## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
 
 **Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673

@@ -56,3 +56,33 @@ export const excluirOrganizacao = (nomeOrganizacao) => {
     contexto
   );
 };
+
+/**
+ * D-PROD-759 — o WhatsApp do MAK IA nesta conta. `ligado: false` = a pessoa não está no piloto e a tela não mostra nada.
+ * @typedef {{ id: string, canal: string, numero: string|null, ligado_em: string, ultimo_uso_em: string|null, empresa_id: string|null, avisos: 'nenhum'|'criticos'|'todos' }} NumeroLigado
+ * @returns {Promise<{ ligado: boolean, numero_do_canal: string|null, vinculos: NumeroLigado[] }>}
+ */
+export const getWhatsappDaConta = () => {
+  const contexto = ctx('getWhatsappDaConta');
+  return /** @type {any} */ (runProviderCall(() => nativeRequest('/conta/whatsapp', { method: 'GET', autenticado: true }, contexto), contexto));
+};
+
+/** O código que a pessoa manda pelo WhatsApp; vale uma vez. @returns {Promise<{ codigo: string, expira_em: string, vale_segundos: number }>} */
+export const pedirCodigoDoWhatsapp = () => {
+  const contexto = ctx('pedirCodigoDoWhatsapp');
+  return /** @type {any} */ (runProviderCall(() => nativeRequest('/conta/whatsapp/codigo', { method: 'POST', body: {}, autenticado: true }, contexto), contexto));
+};
+
+/** @param {string} id @param {'nenhum'|'criticos'|'todos'} avisos */
+export const escolherAvisosDoWhatsapp = (id, avisos) => {
+  const contexto = ctx('escolherAvisosDoWhatsapp');
+  assertArgument(typeof id === 'string' && id.length > 0, 'id', contexto);
+  return runProviderCall(() => nativeRequest(`/conta/whatsapp/${encodeURIComponent(id)}/avisos`, { method: 'PUT', body: { avisos }, autenticado: true }, contexto), contexto);
+};
+
+/** @param {string} id */
+export const desligarNumeroDoWhatsapp = (id) => {
+  const contexto = ctx('desligarNumeroDoWhatsapp');
+  assertArgument(typeof id === 'string' && id.length > 0, 'id', contexto);
+  return runProviderCall(() => nativeRequest(`/conta/whatsapp/${encodeURIComponent(id)}`, { method: 'DELETE', autenticado: true }, contexto), contexto);
+};
