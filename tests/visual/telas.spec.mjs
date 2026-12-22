@@ -50,12 +50,19 @@ const abrirNovo = async (/** @type {import('@playwright/test').Page} */ page, /*
   if (await redondo.count()) await redondo.click();
   await page.getByRole('button', { name: nome }).filter({ visible: true }).first().click();
 };
-/** Os formulários de compra são compridos: a tela alta mostra os cartões inteiros numa imagem só. */
-const telaAlta = async (/** @type {import('@playwright/test').Page} */ page, /** @type {number} */ altura) =>
-  page.setViewportSize({ width: page.viewportSize()?.width ?? 1366, height: altura });
+/** Os formulários de compra são compridos: a tela alta mostra os cartões inteiros numa imagem só, sem rolar. */
+const telaAlta = async (/** @type {import('@playwright/test').Page} */ page) => {
+  const width = page.viewportSize()?.width ?? 1366;
+  await page.setViewportSize({ width, height: width < 1024 ? 3600 : 2000 });
+};
+/** Preencher rola a tela até cada campo, e a parada varia uns pixels: a foto sai sempre do começo. */
+const voltarAoComeco = async (/** @type {import('@playwright/test').Page} */ page) =>
+  page.evaluate(() => {
+    for (const el of document.querySelectorAll('*')) if (el.scrollTop) el.scrollTo({ top: 0, behavior: 'instant' });
+  });
 
 test('entrada do estoque com desconto e frete', async ({ page }) => {
-  await telaAlta(page, 2000);
+  await telaAlta(page);
   await page.goto('/estoque');
   await esperarTela(page, page.getByTestId('estoque-aba-movimentos'));
   await page.getByTestId('estoque-aba-movimentos').click();
@@ -70,11 +77,12 @@ test('entrada do estoque com desconto e frete', async ({ page }) => {
   await page.getByTestId('entrada-desconto-geral').blur();
   await expect(page.getByTestId('entrada-resumo-custo-total')).toContainText('1.000,00');
   await semRolagemLateral(page);
+  await voltarAoComeco(page);
   await expect(page).toHaveScreenshot('estoque-entrada.png');
 });
 
 test('compra com produtos no financeiro', async ({ page }) => {
-  await telaAlta(page, 2000);
+  await telaAlta(page);
   await page.goto('/lancamentosfinanceiros');
   await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
   await abrirNovo(page, /^Nov/);
@@ -97,6 +105,7 @@ test('compra com produtos no financeiro', async ({ page }) => {
   await page.getByTestId('valor-desconto').blur();
   await expect(page.getByTestId('total-lancamento')).toContainText('1.010,00');
   await semRolagemLateral(page);
+  await voltarAoComeco(page);
   await expect(page).toHaveScreenshot('financeiro-compra.png');
 });
 

@@ -36,6 +36,7 @@ Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a
 - Tela só entra na lista `TELAS` se for de um tipo que ainda não está lá, com o texto que prova que os dados chegaram.
 - **Troca de visual planejada:** o vermelho é esperado. Termine a mudança, traga as imagens uma vez só e revise tudo junto; não precisa aprovar a cada ajuste.
 - Imagem de algo que abre (menu, janela) espera o movimento acabar (`esperarMovimento`).
+- Tela comprida abre alta o bastante para não rolar, e a foto sai do começo (`telaAlta`, `voltarAoComeco`).
 - A folga é de 20 pixels por imagem (1% no mapa). Não aumente para calar um teste que falha às vezes: descubra o que está se mexendo.
 - Continua valendo a R15 e a R16: esta prova é do navegador. O iPhone e o Android de verdade são conferidos no aparelho.
 
