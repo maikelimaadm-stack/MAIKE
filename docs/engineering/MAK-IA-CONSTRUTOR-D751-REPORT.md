@@ -1,4 +1,4 @@
-# MAK IA no módulo único: porta comum, criação por conversa e quatro áreas no catálogo (D-PROD-750 a 752)
+# MAK IA no módulo único: porta comum, criação por conversa e quatro áreas no catálogo (D-PROD-750 a 752, com o cartão completo da D-PROD-754)
 
 **Fatia:** módulo único, passos 3 e 7 (primeira parte) · **Branch:** `claude/mak-ia-construtor-01`
 
@@ -11,6 +11,7 @@ Sem migração, sem chave mudada, sem chamada paga. Toda resposta de IA nos test
 | Executar uma operação | dentro do chat | `plataforma/porta/executorDeOperacoes.js`, para o chat, as automações e o Studio |
 | Criar automação pela conversa | a IA escrevia o corpo da rota | a IA manda alterações de uma lista; o servidor confere, simula e monta o cartão (desligado) |
 | Catálogo do sistema | 6 áreas, 67 operações | 10 áreas, 79 operações |
+| Cartão de confirmação | parava em 20 linhas; desconto, frete, lote e validade não apareciam | mostra tudo o que vai ser gravado; o que não cabe é recusado |
 
 ## Como a conversa cria
 
@@ -35,7 +36,7 @@ Tipo que ainda não tem onde gravar (`operacoes: null`) mostra a prévia e não 
 
 ## Limites conhecidos
 
-- O cartão mostra 20 linhas; o que não couber vira "E mais N itens", e a simulação sempre aparece.
+- O cartão da criação por conversa usa 18 linhas; o que não couber vira "E mais N itens", e a simulação sempre aparece.
 - Definição grande não cabe no vale (24 mil caracteres) e é recusada com o motivo. Módulo grande deve gravar rascunho por alterações, quando a rota do Studio existir.
 - A simulação lê até 1.000 fatos dos últimos 7 dias; acima disso diz "mais de".
 
