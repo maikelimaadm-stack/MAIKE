@@ -245,7 +245,7 @@ describe('P4-NATIVE-ERROR-CATALOG', () => {
     // sentido de existir: a tela não consegue dizer nada específico.
     const mutado = trocar(
       real(ERROR_CATALOG),
-      "  [API_ERROR_CODES.CONCURRENCY_CONFLICT]: 'Este registro foi alterado por outra pessoa. Recarregue e tente novamente.',\n",
+      '  get [API_ERROR_CODES.CONCURRENCY_CONFLICT]() { return t("errors.esteRegistroFoiAlteradoPorOutraPessoa3", "Este registro foi alterado por outra pessoa. Recarregue e tente novamente."); },\n',
       ''
     );
     const r = rodar({ [ERROR_CATALOG]: mutado });

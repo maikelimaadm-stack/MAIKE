@@ -145,6 +145,7 @@ model Cliente {
   perfisFinanceiros            PerfilFinanceiroEmpresa[]
   operacoesFinanceiras         OperacaoFinanceira[]
   operacoesFinanceirasItens    OperacaoFinanceiraItem[]
+  operacoesFinanceirasDespesas OperacaoFinanceiraDespesa[] // D-PROD-672
   entradasEstoque              EntradaEstoque[]
   entradasEstoqueItens         EntradaEstoqueItem[]
   entradasEstoqueEventos       EntradaEstoqueEvento[]
@@ -302,6 +303,12 @@ model Usuario {
 //
 // `dados_anteriores` e `dados_novos` nunca recebem senha, credencial, segredo
 // ou conteúdo binário — a filtragem vive em `auditService`.
+//
+// D-PROD-703 — só cresce: em produção o papel do servidor (`maike_vercel`) grava e
+// lê, mas não apaga linha nem altera coluna, exceto os dois retratos em JSON (a
+// exclusão de conta tira o nome da pessoa deles). Coluna nova que o servidor precise
+// ALTERAR exige GRANT próprio numa migration. Vale o mesmo, sem exceção de coluna,
+// para `registro_global`, `EventoSegurancaAdminMaike` e `AuditoriaCatalogoGlobal`.
 // ---------------------------------------------------------------------------
 model AuditLog {
   id               String   @id @default(cuid())
@@ -313,6 +320,16 @@ model AuditLog {
   dados_anteriores Json?
   dados_novos      Json?
   request_id       String   @db.VarChar(64)
+  // D-PROD-703 — de onde veio a ação. Tudo nulo nas linhas antigas e no que não der para saber. Rótulos: quem isola é
+  // `cliente_id`; sem FK em `empresa_id`, para a trilha continuar de pé quando a fazenda ou o registro some.
+  /// A fazenda do registro auditado (do próprio retrato gravado).
+  empresa_id       String?  @db.VarChar(64)
+  /// `app`, `ia`, `automacao`, `administracao` ou `sistema`. Só o servidor marca (`origemDaRequisicao.js`).
+  origem           String?  @db.VarChar(16)
+  /// O `operation_id` do comando, quando há: junta tudo o que a mesma operação gravou.
+  operacao_id      String?  @db.VarChar(128)
+  /// O aparelho que mandou (cabeçalho `x-maike-aparelho`), como em `registro_global`.
+  aparelho_id      String?  @db.VarChar(64)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -1131,7 +1148,7 @@ model DiarioMaquina {
   tipo_manutencao         String?  @db.VarChar(64)
   descricao               String?  @db.VarChar(2000)
   horas_parada            Decimal? @db.Decimal(14, 4)
-  custo                   Decimal? @db.Decimal(14, 2)
+  custo                   Decimal? @db.Decimal(16, 4)
   operation_id            String   @db.VarChar(128)
   usuario_id              String   @db.VarChar(64)
   usuario_nome            String   @db.VarChar(255)
@@ -1218,6 +1235,10 @@ model PlanoManutencaoBem {
   intervalo_dias    Int?
   ultima_leitura    Decimal?  @db.Decimal(14, 4)
   ultima_data       DateTime? @db.Date
+  /// D-PROD-703 — a base que a pessoa informou (na criação ou ao alterar o plano). Vale de novo quando a única
+  /// manutenção que cumpriu o plano é excluída. `base_data` nula = plano antigo, sem base guardada.
+  base_leitura      Decimal?  @db.Decimal(14, 4)
+  base_data         DateTime? @db.Date
   observacao        String?   @db.VarChar(2000)
   ativo             Boolean   @default(true)
   usuario_id        String    @db.VarChar(64)
@@ -1252,8 +1273,8 @@ model ManutencaoBem {
   medidor_tipo       String?   @db.VarChar(16)
   medidor_unidade    String?   @db.VarChar(8)
   oficina_id         String?   @db.VarChar(64)
-  valor_mao_de_obra  Decimal?  @db.Decimal(14, 2)
-  valor_terceiro     Decimal?  @db.Decimal(14, 2)
+  valor_mao_de_obra  Decimal?  @db.Decimal(16, 4)
+  valor_terceiro     Decimal?  @db.Decimal(16, 4)
   horas_parada       Decimal?  @db.Decimal(14, 4)
   maquina_servico_id String?   @db.VarChar(64)
   servico_id         String?   @db.VarChar(64)
@@ -2432,6 +2453,7 @@ model Fornecedor {
 
   entradasEstoque      EntradaEstoque[] // D-PROD-259
   entradasEstoqueDespesas EntradaEstoqueDespesa[] // D-PROD-576
+  operacoesFinanceirasDespesas OperacaoFinanceiraDespesa[] // D-PROD-672
   // Máquinas do serviço
   apontamentosOperador        ApontamentoAtividade[]        @relation("ApontamentoOperador")
   apontamentosMaquinaOperador ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaOperador")
@@ -2802,6 +2824,8 @@ model MovimentacaoEstoque {
   // (P1-04, contrato §6.3): `WHERE cliente_id AND empresa_id AND (data_movimentacao, id) < cursor
   // ORDER BY data_movimentacao DESC, id DESC`. Tenant primeiro (R10), empresa obrigatória.
   @@index([cliente_id, empresa_id, data_movimentacao(sort: Desc), id(sort: Desc)], map: "MovimentacaoEstoque_keyset_empresa_idx")
+  // D-PROD-703: o índice parcial `MovimentacaoEstoque_estornos_idx` (cliente_id, empresa_id, movimento_pai_id; só com
+  // pai) fica só na migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice parcial).
 }
 
 // ---------------------------------------------------------------------------
@@ -2820,6 +2844,8 @@ model MovimentacaoMapa {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
+  /// D-PROD-703: a lista das movimentações mais recentes do cliente (`ORDER BY createdAt DESC, id DESC`).
+  @@index([cliente_id, createdAt, id])
 }
 
 model MovimentacaoPecuaria {
@@ -2851,6 +2877,8 @@ model SuplementacaoEvento {
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
   @@index([cliente_id, updatedAt, id])
+  // D-PROD-703: o índice `SuplementacaoEvento_ponto_idx` (cliente_id, dados->>'ponto_suplementacao_id') fica só na
+  // migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice de expressão).
 }
 
 model SuplementacaoLote {
@@ -2865,6 +2893,8 @@ model SuplementacaoLote {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
+  // D-PROD-703: o índice `SuplementacaoLote_evento_idx` (cliente_id, dados->>'suplementacao_evento_id') fica só na
+  // migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice de expressão).
 }
 
 model AplicacaoMedicamento {
@@ -3615,12 +3645,32 @@ model OperacaoFinanceira {
   /// documento foi estornado e cancelado e um documento novo assumiu o número.
   /// Fora da lista operacional padrão.
   retificado_em             DateTime?
+  /// D-PROD-672 (Estoque × Financeiro, etapa 03): desconto e acréscimo GERAIS em VALOR ou PERCENTUAL (sobre a soma
+  /// dos subtotais das mercadorias). NULL = documento anterior: VALOR, com o valor geral em `valor_desconto`.
+  /// `valor_desconto`/`valor_acrescimo` passam a ser a SOMA das linhas (itens + geral; o acréscimo leva também as
+  /// despesas cobradas no documento), e `valor_total` = bruto − desconto + acréscimo continua (CHECK antigo).
+  desconto_tipo             String?   @db.VarChar(12)
+  desconto_percentual       Decimal?  @db.Decimal(9, 6)
+  acrescimo_tipo            String?   @db.VarChar(12)
+  acrescimo_percentual      Decimal?  @db.Decimal(9, 6)
+  /// Valor do desconto/acréscimo GERAL já calculado (NULL = documento anterior: o geral é `valor_desconto`/`valor_acrescimo`).
+  valor_desconto_geral      Decimal?  @db.Decimal(18, 4)
+  valor_acrescimo_geral     Decimal?  @db.Decimal(18, 4)
+  /// Despesas de aquisição: as cobradas no documento (entram nos títulos) e as cobradas fora dele (só no custo).
+  /// NULL = documento anterior (nenhuma).
+  valor_despesas_documento  Decimal?  @db.Decimal(18, 4)
+  valor_despesas_externas   Decimal?  @db.Decimal(18, 4)
+  /// D-PROD-671 (Estoque × Financeiro, etapa 05): GERA (a confirmação movimenta o estoque) | VINCULADO (a mercadoria
+  /// já entrou/saiu por uma entrada/saída manual ligada a este lançamento; nada de estoque aqui) | NENHUM (sem
+  /// mercadoria). Gravado na confirmação. NULL = documento anterior ou rascunho: com mercadoria lê-se GERA.
+  efeito_estoque            String?   @db.VarChar(12)
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
   cliente       Cliente                    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa       Empresa                    @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   parceiro      Fornecedor                 @relation(fields: [cliente_id, parceiro_id], references: [cliente_id, id], onDelete: Restrict)
+  despesas      OperacaoFinanceiraDespesa[] // D-PROD-672
   criadoPor     Usuario?                   @relation("OperacaoFinanceiraCriadoPor", fields: [cliente_id, criado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
   confirmadoPor Usuario?                   @relation("OperacaoFinanceiraConfirmadoPor", fields: [cliente_id, confirmado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
   canceladoPor  Usuario?                   @relation("OperacaoFinanceiraCanceladoPor", fields: [cliente_id, cancelado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
@@ -3642,6 +3692,8 @@ model OperacaoFinanceira {
   @@index([cliente_id, empresa_id, createdAt, id])
   @@index([cliente_id, empresa_id, status, createdAt, id])
   @@index([cliente_id, parceiro_id])
+  // D-PROD-703: o índice parcial `OperacaoFinanceira_operacionais_idx` (cliente_id, empresa_id, createdAt, id; nem excluído
+  // nem retificado) fica só na migration `20270107110000_rastreabilidade_e_indices` (o Prisma não expressa índice parcial).
 }
 
 /// Item do documento COM_PRODUTOS. MERCADORIA mexe no estoque (KG) pelo motor
@@ -3673,6 +3725,22 @@ model OperacaoFinanceiraItem {
   valor_desconto_rateado  Decimal  @default(0) @db.Decimal(18, 4)
   valor_acrescimo_rateado Decimal  @default(0) @db.Decimal(18, 4)
   valor_liquido           Decimal  @db.Decimal(18, 4)
+  /// D-PROD-672: desconto e acréscimo DA LINHA (VALOR ou PERCENTUAL sobre o bruto da linha; NULL = nenhum). O
+  /// `valor_desconto_rateado` passa a ser o da linha + a parte do geral; o `valor_acrescimo_rateado`, o da linha + a
+  /// parte do geral + as despesas cobradas no documento.
+  desconto_tipo            String?  @db.VarChar(12)
+  desconto_informado       Decimal? @db.Decimal(18, 6)
+  valor_desconto_item      Decimal? @db.Decimal(18, 4)
+  acrescimo_tipo           String?  @db.VarChar(12)
+  acrescimo_informado      Decimal? @db.Decimal(18, 6)
+  /// D-PROD-673: lote do fabricante e validade na linha de mercadoria da compra (como na entrada manual).
+  lote_fabricante          String?  @db.VarChar(64)
+  data_validade            DateTime? @db.Date
+  valor_acrescimo_item     Decimal? @db.Decimal(18, 4)
+  /// D-PROD-672: despesas de aquisição rateadas na linha: as do documento (já no líquido) e as de fora (só no custo:
+  /// custo da compra = líquido + despesas externas). NULL = linha anterior (zero).
+  valor_despesas_documento Decimal? @db.Decimal(18, 4)
+  valor_despesas_externas  Decimal? @db.Decimal(18, 4)
   movimentacao_estoque_id String?  @db.VarChar(64)
   estoque_lote_nota_id    String?  @db.VarChar(64)
   movimentacao_estorno_id String?  @db.VarChar(64)
@@ -3699,6 +3767,40 @@ model OperacaoFinanceiraItem {
   @@index([cliente_id, produto_id])
   /// Bloqueio de exclusão de local (D-PROD-155 §8.5) e checagem da FK.
   @@index([cliente_id, local_estoque_id])
+}
+
+/// D-PROD-672 (Estoque × Financeiro, etapa 03): despesa de aquisição da compra (frete, seguro, imposto, descarga,
+/// outra), rateada entre as mercadorias por VALOR (líquido) ou QUANTIDADE (mesma unidade de estoque) e somada ao custo.
+/// NESTE_DOCUMENTO: o fornecedor principal cobra junto (entra no valor do documento e nos títulos);
+/// FORA_DO_DOCUMENTO: outro fornecedor cobra à parte (só no custo; `fornecedor_id` e `documento_numero` guardam o
+/// vínculo para uma etapa futura). O PUT do rascunho e a retificação recriam as linhas.
+model OperacaoFinanceiraDespesa {
+  id               String   @id @default(cuid())
+  cliente_id       String   @db.VarChar(64)
+  empresa_id       String   @db.VarChar(64)
+  operacao_id      String   @db.VarChar(64)
+  ordem            Int
+  /// FRETE | SEGURO | IMPOSTO | DESCARGA | OUTRA (CHECK).
+  tipo             String   @db.VarChar(16)
+  descricao        String?  @db.VarChar(120)
+  valor            Decimal  @db.Decimal(18, 4)
+  /// VALOR | QUANTIDADE (CHECK).
+  criterio         String   @db.VarChar(16)
+  /// NESTE_DOCUMENTO | FORA_DO_DOCUMENTO (CHECK).
+  cobranca         String   @db.VarChar(24)
+  fornecedor_id    String?  @db.VarChar(64)
+  documento_numero String?  @db.VarChar(64)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cliente    Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  operacao   OperacaoFinanceira @relation(fields: [cliente_id, empresa_id, operacao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "OperacaoFinanceiraDespesa_operacao_fkey")
+  fornecedor Fornecedor?        @relation(fields: [cliente_id, fornecedor_id], references: [cliente_id, id], onDelete: Restrict, map: "OperacaoFinanceiraDespesa_fornecedor_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, operacao_id, ordem])
+  @@index([cliente_id, empresa_id, operacao_id])
+  @@index([cliente_id, fornecedor_id])
 }
 
 /// Fatia FIFO consumida por um item de SAÍDA (venda): de qual lote, quanto e a
@@ -4308,6 +4410,21 @@ model EntradaEstoque {
   motivo_exclusao           String?   @db.VarChar(500)
   /// RASCUNHO | CONFIRMADA (de que estado saiu a exclusão).
   excluida_de               String?   @db.VarChar(16)
+  /// D-PROD-672: desconto e acréscimo GERAIS da entrada (VALOR | PERCENTUAL), o informado (valor ou percentual) e o
+  /// valor apurado, rateado entre as linhas (o rateio fica em `EntradaEstoqueItem.valor_desconto`/`valor_acrescimo`).
+  /// Tudo nulo = nenhum (todas as entradas gravadas até hoje).
+  desconto_geral_tipo       String?   @db.VarChar(12)
+  desconto_geral_informado  Decimal?  @db.Decimal(18, 6)
+  valor_desconto_geral      Decimal?  @db.Decimal(18, 4)
+  acrescimo_geral_tipo      String?   @db.VarChar(12)
+  acrescimo_geral_informado Decimal?  @db.Decimal(18, 6)
+  valor_acrescimo_geral     Decimal?  @db.Decimal(18, 4)
+  /// D-PROD-671 (Estoque × Financeiro, etapa 05): chave normalizada do documento (maiúsculas, sem espaços nem
+  /// pontuação, sem zeros à esquerda) para o aviso de documentos semelhantes. Nulo nas entradas anteriores.
+  documento_chave           String?   @db.VarChar(64)
+  /// D-PROD-671: o lançamento da Central ligado a esta entrada (a compra que paga a mercadoria que entrou por aqui;
+  /// o lançamento fica com efeito_estoque = VINCULADO e não mexe no estoque). Sem FK no banco (EXPAND); a API confere.
+  operacao_financeira_id    String?   @db.VarChar(64)
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -4330,6 +4447,8 @@ model EntradaEstoque {
   @@index([cliente_id, fornecedor_id])
   @@index([cliente_id, empresa_id, centro_custo_id])
   @@index([cliente_id, empresa_id, centro_resultado_id])
+  @@index([cliente_id, empresa_id, documento_chave])
+  @@index([cliente_id, operacao_financeira_id])
 }
 
 /// D-PROD-259 — cadastro de motivos de entrada do estoque, por cliente. `natureza` SALDO_IMPLANTACAO (o motivo
@@ -4375,6 +4494,15 @@ model EntradaEstoqueItem {
   /// D-PROD-576: a parte das despesas da entrada (frete, seguro...) que coube à linha; nulo = nenhuma. O custo da camada
   /// (`custo_kg`) é (`valor_total` + `custo_despesas`) ÷ `quantidade_estoque`.
   custo_despesas          Decimal? @db.Decimal(18, 4)
+  /// D-PROD-672: desconto e acréscimo DA LINHA (VALOR | PERCENTUAL sobre o bruto `valor_total`) e o informado; nulo =
+  /// nenhum. `valor_desconto`/`valor_acrescimo` = o da linha + a parte do geral (nulo = zero). Líquido = `valor_total`
+  /// − `valor_desconto` + `valor_acrescimo`; o custo da camada é (líquido + `custo_despesas`) ÷ `quantidade_estoque`.
+  desconto_tipo           String?   @db.VarChar(12)
+  desconto_informado      Decimal?  @db.Decimal(18, 6)
+  valor_desconto          Decimal?  @db.Decimal(18, 4)
+  acrescimo_tipo          String?   @db.VarChar(12)
+  acrescimo_informado     Decimal?  @db.Decimal(18, 6)
+  valor_acrescimo         Decimal?  @db.Decimal(18, 4)
   custo_zero              Boolean  @default(false)
   /// D-PROD-259: lote do fabricante e data de validade, informativos (não mudam saldo nem custo).
   lote_fabricante         String?   @db.VarChar(64)
@@ -4524,6 +4652,12 @@ model SaidaEstoque {
   excluida_em               DateTime?
   excluida_por_usuario_id   String?   @db.VarChar(64)
   motivo_exclusao           String?   @db.VarChar(500)
+  /// D-PROD-671 (Estoque × Financeiro, etapa 05): o documento da saída (como na entrada) e a chave normalizada dele.
+  documento_numero          String?   @db.VarChar(64)
+  documento_chave           String?   @db.VarChar(64)
+  /// D-PROD-671: o lançamento da Central (venda) ligado a esta saída; o lançamento fica com efeito_estoque =
+  /// VINCULADO e não baixa o estoque de novo. Sem FK no banco (EXPAND); a API confere.
+  operacao_financeira_id    String?   @db.VarChar(64)
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -4542,6 +4676,8 @@ model SaidaEstoque {
   @@index([cliente_id, motivo_id])
   @@index([cliente_id, empresa_id, centro_custo_id])
   @@index([cliente_id, empresa_id, centro_resultado_id])
+  @@index([cliente_id, empresa_id, documento_chave])
+  @@index([cliente_id, operacao_financeira_id])
 }
 
 /// D-PROD-264 — uma linha por produto e depósito. `custo_unitario` = custo médio por unidade de estoque (kg ou L)

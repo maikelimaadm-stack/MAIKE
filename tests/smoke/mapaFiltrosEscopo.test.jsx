@@ -43,7 +43,6 @@ vi.mock('@/services/mapaCacheService', () => ({
 vi.mock('@/lib/googleMaps', () => ({
   loadGoogleMaps: () => Promise.reject(new Error('skip')),
   isGoogleMapsConfigured: () => false,
-  GOOGLE_MAPS_MISSING_KEY_MESSAGE: 'Mapa indisponível (teste)',
 }));
 
 const A = { id: 'u-a', login: 'ana', email: 'ana', cliente_id: 'tenant-1', administrador_fazenda: false };

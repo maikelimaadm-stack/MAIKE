@@ -6,11 +6,14 @@ import IconeLotePreview from "./IconeLotePreview.jsx";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { useCelular } from "@/components/common/MobileSheet";
 import { B1Apoio, B1Linha, B1LinhaAcao, B1LinhaTexto, B1LinhaValor, B1LinhasGrupo, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 const SEXOS = Object.freeze([
-  { id: "Macho", nome: "MACHO" },
-  { id: "Fêmea", nome: "FÊMEA" },
-  { id: "Misto", nome: "MISTO" },
+  { id: "Macho", get nome() { return t("livestock.macho2", "MACHO"); } },
+  { id: "Fêmea", get nome() { return t("livestock.femea2", "FÊMEA"); } },
+  { id: "Misto", get nome() { return t("livestock.misto", "MISTO"); } },
 ]);
 
 // D-PROD-555: as células com a cor, a linha e o raio do design system (antes cinza-azulado fixo, 24px e canto de 1,5px).
@@ -20,7 +23,7 @@ const CELULA_LEITURA = "bg-[var(--ds-superficie-2)] cursor-default";
 const TITULO = "px-1 pb-2 text-[var(--ds-t-rotulo)] font-semibold text-[var(--ds-texto-2)]";
 
 /** @param {unknown} v */
-const fmt = (v) => (v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("pt-BR") : String(v));
+const fmt = (v) => (v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? numeroNaTela(v) : String(v));
 
 /**
  * As LINHAS da entrada de animais (rebanho por pasto × categoria, etapa 2): uma por categoria — categoria de
@@ -70,7 +73,7 @@ export default function LinhasDaEntrada({
   };
 
   const rodape = somenteLeitura ? (
-    <p className="px-1 pt-2 text-[var(--ds-t-mini)] text-[var(--ds-texto-3)]">As categorias da entrada não mudam pela edição.</p>
+    <p className="px-1 pt-2 text-[var(--ds-t-mini)] text-[var(--ds-texto-3)]">{t("livestock.asCategoriasDaEntradaNaoMudamPela", "As categorias da entrada não mudam pela edição.")}</p>
   ) : (
     <div className="flex items-center gap-2 px-1 pt-2">
       <button
@@ -79,23 +82,23 @@ export default function LinhasDaEntrada({
         disabled={lista.length >= MAX_LINHAS_DA_ENTRADA}
         className="ds-botao ds-botao--secundario h-8 rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 text-xs text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-40"
       >
-        + Incluir categoria
+        {t("livestock.incluirCategoria2", "+ Incluir categoria")}
       </button>
       <span className="text-[var(--ds-t-mini)] text-[var(--ds-texto-3)]">
-        {lista.length} de {MAX_LINHAS_DA_ENTRADA} categorias
+        {tn("livestock.deCategorias", "{{nLista}} de {{MAX_LINHAS_DA_ENTRADA}} categorias", { nLista: lista.length, MAX_LINHAS_DA_ENTRADA })}
       </span>
     </div>
   );
 
   const colunas = [
     // D-PROD-435: uma escolha só — a categoria do cadastro; a oficial vem dela, por trás.
-    "Categoria",
-    "Sexo",
-    "Cabeças",
-    "Peso chegada (kg)",
-    ...(compra ? ["Peso na origem (kg)"] : []),
-    "Raça",
-    "Idade média (meses)",
+    t("common.categoria", "Categoria"),
+    t("livestock.sexo", "Sexo"),
+    t("livestock.cabecas", "Cabeças"),
+    t("livestock.pesoChegadaKg", "Peso chegada (kg)"),
+    ...(compra ? [t("livestock.pesoNaOrigemKg", "Peso na origem (kg)")] : []),
+    t("livestock.raca", "Raça"),
+    t("livestock.idadeMediaMeses", "Idade média (meses)"),
   ];
 
   /**
@@ -115,8 +118,8 @@ export default function LinhasDaEntrada({
             value={l.categoria_manejo_id}
             onChange={(id) => escolherCategoria(i, id)}
             onCreateNew={onCriarCategoria ? (nome) => onCriarCategoria(nome, i) : undefined}
-            createNewLabel="Nova categoria de manejo"
-            placeholder="Buscar categoria..."
+            createNewLabel={t("livestock.novaCategoriaDeManejo", "Nova categoria de manejo")}
+            placeholder={t("livestock.buscarCategoria", "Buscar categoria...")}
             displayField="nome"
             searchFields={["nome", "sigla", "sexo", "especie"]}
             className="w-full"
@@ -130,7 +133,7 @@ export default function LinhasDaEntrada({
       sexo: (
         // O sexo vem da categoria de manejo; sem sexo na categoria, a pessoa escolhe.
         <B1Select
-          aria-label={`Sexo da linha ${n}`}
+          aria-label={t("livestock.sexoDaLinha", "Sexo da linha {{n}}", { n })}
           value={l.sexo || ""}
           disabled={sexoDaCategoria}
           onChange={(e) => mudar(i, { sexo: e.target.value })}
@@ -148,7 +151,7 @@ export default function LinhasDaEntrada({
         <input
           type="text"
           inputMode="numeric"
-          aria-label={`Cabeças da linha ${n}`}
+          aria-label={t("livestock.cabecasDaLinha", "Cabeças da linha {{n}}", { n })}
           aria-invalid={comErro(i, "cabecas")}
           value={l.cabecas ?? ""}
           onChange={(e) => mudar(i, { cabecas: e.target.value })}
@@ -159,7 +162,7 @@ export default function LinhasDaEntrada({
         <input
           type="text"
           inputMode="decimal"
-          aria-label={`Peso de chegada da linha ${n}`}
+          aria-label={t("livestock.pesoDeChegadaDaLinha", "Peso de chegada da linha {{n}}", { n })}
           aria-invalid={comErro(i, "peso_medio_kg")}
           value={l.peso_medio_kg ?? ""}
           onChange={(e) => mudar(i, { peso_medio_kg: e.target.value })}
@@ -170,7 +173,7 @@ export default function LinhasDaEntrada({
         <input
           type="text"
           inputMode="decimal"
-          aria-label={`Peso na origem da linha ${n}`}
+          aria-label={t("livestock.pesoNaOrigemDaLinha", "Peso na origem da linha {{n}}", { n })}
           aria-invalid={comErro(i, "peso_origem_medio_kg")}
           value={l.peso_origem_medio_kg ?? ""}
           onChange={(e) => mudar(i, { peso_origem_medio_kg: e.target.value })}
@@ -179,7 +182,7 @@ export default function LinhasDaEntrada({
       ) : null,
       raca: (
         <input
-          aria-label={`Raça da linha ${n}`}
+          aria-label={t("livestock.racaDaLinha", "Raça da linha {{n}}", { n })}
           value={l.raca ?? ""}
           onChange={(e) => mudar(i, { raca: e.target.value.toUpperCase() })}
           className={`${CELULA} uppercase`}
@@ -189,7 +192,7 @@ export default function LinhasDaEntrada({
         <input
           type="text"
           inputMode="numeric"
-          aria-label={`Idade média da linha ${n}`}
+          aria-label={t("livestock.idadeMediaDaLinha", "Idade média da linha {{n}}", { n })}
           aria-invalid={comErro(i, "idade_media_meses")}
           value={l.idade_media_meses ?? ""}
           onChange={(e) => mudar(i, { idade_media_meses: e.target.value })}
@@ -199,8 +202,8 @@ export default function LinhasDaEntrada({
       tirar: (
         <button
           type="button"
-          aria-label={`Tirar a linha ${n}`}
-          title="Tirar esta categoria"
+          aria-label={t("livestock.tirarALinha", "Tirar a linha {{n}}", { n })}
+          title={t("livestock.tirarEstaCategoria", "Tirar esta categoria")}
           disabled={lista.length <= 1}
           onClick={() => onChange(lista.filter((_, j) => j !== i))}
           className="h-[var(--ds-h-compacto)] w-[var(--ds-h-compacto)] rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto-2)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-40"
@@ -213,8 +216,8 @@ export default function LinhasDaEntrada({
 
   /** Os valores de uma linha já gravada (sem campos). @param {Record<string, any>} l */
   const valoresDaLinha = (l) => ({
-    categoria: fmt(l.categoria_manejo_nome || l.categoria),
-    sexo: fmt(l.sexo),
+    categoria: fmt(l.categoria_manejo_nome || mostrarGravado(l.categoria, "categoria")),
+    sexo: fmt(mostrarGravado(l.sexo)),
     cabecas: fmt(l.cabecas),
     peso: fmt(l.peso_medio_kg),
     pesoOrigem: compra ? fmt(l.peso_origem_medio_kg) : null,
@@ -227,22 +230,22 @@ export default function LinhasDaEntrada({
   // MODELO BASE1 DO CELULAR: cada categoria é um cartão do modelo (`B1LinhasGrupo`) com as linhas únicas (`B1Linha`).
   // "Tirar" fica no título do cartão; "Incluir categoria" é a linha de ação do modelo.
   if (celular) {
-    const tituloDe = (/** @type {number} */ i) => (lista.length > 1 ? `Animais da entrada · categoria ${i + 1}` : "Animais da entrada");
+    const tituloDe = (/** @type {number} */ i) => (lista.length > 1 ? t("livestock.animaisDaEntradaCategoria", "Animais da entrada · categoria {{i}}", { i: i + 1 }) : t("livestock.animaisDaEntrada", "Animais da entrada"));
     return (
-      <section data-testid="linhas-da-entrada" aria-label="Animais da entrada (uma linha por categoria)">
+      <section data-testid="linhas-da-entrada" aria-label={t("livestock.animaisDaEntradaUmaLinhaPorCategoria", "Animais da entrada (uma linha por categoria)")}>
         {lista.map((l, i) => {
           const chave = l.chave ?? l.ordem ?? i;
           if (somenteLeitura) {
             const v = valoresDaLinha(l);
             return (
               <B1LinhasGrupo key={chave} titulo={tituloDe(i)} testId="linha-da-entrada">
-                <B1LinhaValor rotulo="Categoria" valor={textoDeLinha(String(v.categoria))} />
-                <B1LinhaValor rotulo="Sexo" valor={textoDeLinha(String(v.sexo))} />
-                <B1LinhaValor rotulo="Cabeças" valor={v.cabecas} />
-                <B1LinhaValor rotulo="Peso chegada (kg)" valor={v.peso} />
-                {compra ? <B1LinhaValor rotulo="Peso na origem (kg)" valor={v.pesoOrigem} /> : null}
-                <B1LinhaValor rotulo="Raça" valor={textoDeLinha(String(v.raca))} />
-                <B1LinhaValor rotulo="Idade média (meses)" valor={v.idade} />
+                <B1LinhaValor rotulo={t("common.categoria", "Categoria")} valor={textoDeLinha(String(v.categoria))} />
+                <B1LinhaValor rotulo={t("livestock.sexo", "Sexo")} valor={textoDeLinha(String(v.sexo))} />
+                <B1LinhaValor rotulo={t("livestock.cabecas", "Cabeças")} valor={v.cabecas} />
+                <B1LinhaValor rotulo={t("livestock.pesoChegadaKg", "Peso chegada (kg)")} valor={v.peso} />
+                {compra ? <B1LinhaValor rotulo={t("livestock.pesoNaOrigemKg", "Peso na origem (kg)")} valor={v.pesoOrigem} /> : null}
+                <B1LinhaValor rotulo={t("livestock.raca", "Raça")} valor={textoDeLinha(String(v.raca))} />
+                <B1LinhaValor rotulo={t("livestock.idadeMediaMeses", "Idade média (meses)")} valor={v.idade} />
               </B1LinhasGrupo>
             );
           }
@@ -255,23 +258,23 @@ export default function LinhasDaEntrada({
               titulo={tituloDe(i)}
               testId="linha-da-entrada"
               data-field={`linhas.${i}`}
-              acao={lista.length > 1 ? { rotulo: "Tirar", tom: "erro", ariaLabel: `Tirar a linha ${n}`, onClick: () => onChange(lista.filter((_, j) => j !== i)) } : null}
+              acao={lista.length > 1 ? { rotulo: t("livestock.tirar", "Tirar"), tom: "erro", ariaLabel: t("livestock.tirarALinha", "Tirar a linha {{n}}", { n }), onClick: () => onChange(lista.filter((_, j) => j !== i)) } : null}
             >
-              <B1Linha rotulo="Categoria" obrigatorio erro={comErro(i, "categoria_manejo_id")} nota={mostrarIcone && cm ? <IconeLotePreview categoria={cm} /> : null}>
+              <B1Linha rotulo={t("common.categoria", "Categoria")} obrigatorio erro={comErro(i, "categoria_manejo_id")} nota={mostrarIcone && cm ? <IconeLotePreview categoria={cm} /> : null}>
                 <AutocompleteGenerico
                   items={categoriasManejo}
                   value={l.categoria_manejo_id}
                   onChange={(id) => escolherCategoria(i, id)}
                   onCreateNew={onCriarCategoria ? (nome) => onCriarCategoria(nome, i) : undefined}
-                  createNewLabel="Nova categoria de manejo"
-                  placeholder="Escolher"
+                  createNewLabel={t("livestock.novaCategoriaDeManejo", "Nova categoria de manejo")}
+                  placeholder={t("common.escolher", "Escolher")}
                   displayField="nome"
                   searchFields={["nome", "sigla", "sexo", "especie"]}
                 />
               </B1Linha>
               {/* O sexo vem da categoria de manejo; sem sexo na categoria, a pessoa escolhe. */}
-              <B1Linha rotulo="Sexo" erro={comErro(i, "sexo")} className={sexoDaCategoria ? "is-leitura" : ""}>
-                <B1Select aria-label={`Sexo da linha ${n}`} value={l.sexo || ""} disabled={sexoDaCategoria} onChange={(e) => mudar(i, { sexo: e.target.value })}>
+              <B1Linha rotulo={t("livestock.sexo", "Sexo")} erro={comErro(i, "sexo")} className={sexoDaCategoria ? "is-leitura" : ""}>
+                <B1Select aria-label={t("livestock.sexoDaLinha", "Sexo da linha {{n}}", { n })} value={l.sexo || ""} disabled={sexoDaCategoria} onChange={(e) => mudar(i, { sexo: e.target.value })}>
                   <option value="">—</option>
                   {SEXOS.map((sx) => (
                     <option key={sx.id} value={sx.id}>
@@ -280,21 +283,21 @@ export default function LinhasDaEntrada({
                   ))}
                 </B1Select>
               </B1Linha>
-              <B1LinhaTexto rotulo="Cabeças" modo="numeric" valor={String(l.cabecas ?? "")} onMudar={(v) => mudar(i, { cabecas: v })} erro={comErro(i, "cabecas")} aria-label={`Cabeças da linha ${n}`} placeholder="0" />
-              <B1LinhaTexto rotulo="Peso chegada (kg)" modo="decimal" valor={String(l.peso_medio_kg ?? "")} onMudar={(v) => mudar(i, { peso_medio_kg: v })} erro={comErro(i, "peso_medio_kg")} aria-label={`Peso de chegada da linha ${n}`} placeholder="0,00" />
+              <B1LinhaTexto rotulo={t("livestock.cabecas", "Cabeças")} modo="numeric" valor={String(l.cabecas ?? "")} onMudar={(v) => mudar(i, { cabecas: v })} erro={comErro(i, "cabecas")} aria-label={t("livestock.cabecasDaLinha", "Cabeças da linha {{n}}", { n })} placeholder="0" />
+              <B1LinhaTexto rotulo={t("livestock.pesoChegadaKg", "Peso chegada (kg)")} modo="decimal" valor={String(l.peso_medio_kg ?? "")} onMudar={(v) => mudar(i, { peso_medio_kg: v })} erro={comErro(i, "peso_medio_kg")} aria-label={t("livestock.pesoDeChegadaDaLinha", "Peso de chegada da linha {{n}}", { n })} placeholder="0,00" />
               {compra ? (
-                <B1LinhaTexto rotulo="Peso na origem (kg)" modo="decimal" valor={String(l.peso_origem_medio_kg ?? "")} onMudar={(v) => mudar(i, { peso_origem_medio_kg: v })} erro={comErro(i, "peso_origem_medio_kg")} aria-label={`Peso na origem da linha ${n}`} placeholder="0,00" />
+                <B1LinhaTexto rotulo={t("livestock.pesoNaOrigemKg", "Peso na origem (kg)")} modo="decimal" valor={String(l.peso_origem_medio_kg ?? "")} onMudar={(v) => mudar(i, { peso_origem_medio_kg: v })} erro={comErro(i, "peso_origem_medio_kg")} aria-label={t("livestock.pesoNaOrigemDaLinha", "Peso na origem da linha {{n}}", { n })} placeholder="0,00" />
               ) : null}
-              <B1LinhaTexto rotulo="Raça" valor={String(l.raca ?? "")} onMudar={(v) => mudar(i, { raca: v.toUpperCase() })} aria-label={`Raça da linha ${n}`} placeholder="Raça" />
-              <B1LinhaTexto rotulo="Idade média (meses)" modo="numeric" valor={String(l.idade_media_meses ?? "")} onMudar={(v) => mudar(i, { idade_media_meses: v })} erro={comErro(i, "idade_media_meses")} aria-label={`Idade média da linha ${n}`} placeholder="0" />
+              <B1LinhaTexto rotulo={t("livestock.raca", "Raça")} valor={String(l.raca ?? "")} onMudar={(v) => mudar(i, { raca: v.toUpperCase() })} aria-label={t("livestock.racaDaLinha", "Raça da linha {{n}}", { n })} placeholder={t("livestock.raca", "Raça")} />
+              <B1LinhaTexto rotulo={t("livestock.idadeMediaMeses", "Idade média (meses)")} modo="numeric" valor={String(l.idade_media_meses ?? "")} onMudar={(v) => mudar(i, { idade_media_meses: v })} erro={comErro(i, "idade_media_meses")} aria-label={t("livestock.idadeMediaDaLinha", "Idade média da linha {{n}}", { n })} placeholder="0" />
             </B1LinhasGrupo>
           );
         })}
         {somenteLeitura ? (
-          <B1Apoio>As categorias da entrada não mudam pela edição.</B1Apoio>
+          <B1Apoio>{t("livestock.asCategoriasDaEntradaNaoMudamPela", "As categorias da entrada não mudam pela edição.")}</B1Apoio>
         ) : (
           <B1LinhasGrupo>
-            <B1LinhaAcao rotulo="Incluir categoria" aoTocar={() => onChange([...lista, linhaVazia()])} desabilitado={lista.length >= MAX_LINHAS_DA_ENTRADA} nota={`${lista.length} de ${MAX_LINHAS_DA_ENTRADA} categorias`} />
+            <B1LinhaAcao rotulo={t("livestock.incluirCategoria", "Incluir categoria")} aoTocar={() => onChange([...lista, linhaVazia()])} desabilitado={lista.length >= MAX_LINHAS_DA_ENTRADA} nota={t("livestock.deCategorias2", "{{quantas}} de {{maximo}} categorias", { quantas: lista.length, maximo: MAX_LINHAS_DA_ENTRADA })} />
           </B1LinhasGrupo>
         )}
       </section>
@@ -302,8 +305,8 @@ export default function LinhasDaEntrada({
   }
 
   return (
-    <section className="b1-grupo" data-testid="linhas-da-entrada" aria-label="Animais da entrada (uma linha por categoria)">
-      <div className={TITULO}>Animais da entrada (uma linha por categoria)</div>
+    <section className="b1-grupo" data-testid="linhas-da-entrada" aria-label={t("livestock.animaisDaEntradaUmaLinhaPorCategoria", "Animais da entrada (uma linha por categoria)")}>
+      <div className={TITULO}>{t("livestock.animaisDaEntradaUmaLinhaPorCategoria", "Animais da entrada (uma linha por categoria)")}</div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] border-separate border-spacing-x-1 border-spacing-y-0.5 text-xs" role="table">
           <thead>
@@ -313,7 +316,7 @@ export default function LinhasDaEntrada({
                   {c}
                 </th>
               ))}
-              {somenteLeitura ? null : <th scope="col" className="w-[28px]" aria-label="Tirar linha" />}
+              {somenteLeitura ? null : <th scope="col" className="w-[28px]" aria-label={t("livestock.tirarLinha", "Tirar linha")} />}
             </tr>
           </thead>
           <tbody>

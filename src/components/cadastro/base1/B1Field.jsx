@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import B1Switch from "./B1Switch";
 import { useCelular } from "@/components/common/MobileSheet";
 import B1Linha from "./B1Linha";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const CircleAlert = ICONE_DO_STATUS.campoInvalido.web;
@@ -141,7 +142,7 @@ export default function B1Field({
       {error ? (
         <p id={errId} className="mg-b1-field-msg" role="alert">
           <CircleAlert className="b1-msg-ic" size={12} aria-hidden />
-          {error === true || error === "true" ? "Campo obrigatório" : String(error)}
+          {error === true || error === "true" ? t("common.campoObrigatorio", "Campo obrigatório") : String(error)}
         </p>
       ) : null}
       {!error && dica ? (typeof dica === "string" ? <p className="b1-campo-dica">{dica}</p> : dica) : null}

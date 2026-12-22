@@ -48,10 +48,16 @@ import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idem
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
+import { MOTIVO_AJUSTES_AUSENTES, ajusteAusenteNaEdicao, mensagemAjusteAusente } from '../financeiro/travaAjustesEdicao.js';
+import { lancarLigadoAoEstoqueNaTransacao } from '../financeiro/operacaoFinanceiraService.js';
 import {
   aplicarEntradaDocumentada, estornarEntradaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
-import { entradaManualComDocumento, lancamentoComEstoqueComDocumento, travarDocumentoDeEstoque } from '../estoqueFisico/documentoDeEstoque.js';
+import {
+  avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, entradaManualComDocumento, lancamentoQueMexeNoEstoque, travarDocumentoDeEstoque,
+  exigirLancamentoLigadoNaEdicao, lancamentoLigadoResumo,
+  filtroSemLancamento,
+} from '../estoqueFisico/documentoDeEstoque.js';
 import { lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
 import { comoData, diaDe, diaDoCorpo, listarKeyset, paginacaoOpcoes, paginarPorNome, termoDeBusca } from '../patrimonio/patrimonioComum.js';
@@ -59,8 +65,9 @@ import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { ESCOPO_TENANT, reservarNumero } from '../sequencias/entidadeCodigoService.js';
 import {
   ENTIDADE, MODO_METADADOS, MODO_SUBSTITUICAO, MOTIVO_IMPLANTACAO, ROTULOS_DA_NATUREZA, STATUS_CONFIRMADA, STATUS_EXCLUIDA, TIPO_CRIAR, TIPO_DESPESAS, TIPO_EDITAR,
-  TIPO_EXCLUIR, chaveDoDocumento, efeitoComDespesas, efeitoDoItem, fingerprintDaCriacao, fingerprintDaExclusao, fingerprintDaSubstituicao, fingerprintDasDespesasDepois,
-  mesmaVersaoFisica, mesmasDespesas, normalizarCriacao, normalizarDespesasDepois, normalizarEdicao, normalizarExclusao, ratearDespesas,
+  TIPO_EXCLUIR, ajusteGravado, ajusteParaCorpo, calcularAjustes, chaveDoDocumento, efeitoComDespesas, efeitoDoItem, fingerprintDaCriacao, fingerprintDaExclusao,
+  fingerprintDaSubstituicao, fingerprintDasDespesasDepois, mesmaVersaoFisica, mesmasDespesas, normalizarCriacao, normalizarDespesasDepois, normalizarEdicao,
+  normalizarExclusao, ratearDespesas,
 } from './entradaEstoqueRegras.js';
 import { exigirMotivoAtivo } from './motivoEntradaEstoqueService.js';
 import {
@@ -99,6 +106,39 @@ const c4 = (v) => dec(v).toFixed(CASAS_CUSTO);
 const c8 = (v) => dec(v).toFixed(CASAS_CUSTO_UNITARIO);
 const iso = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
 
+/**
+ * D-PROD-672 — os valores da linha gravada: desconto e acréscimo (o da linha + a parte do geral; nulo = zero), o
+ * líquido (`valor_total` − desconto + acréscimo) e se a linha tem ajuste.
+ * @param {any} i
+ */
+const valoresDaLinha = (i) => {
+  const valorDesconto = dec(i.valor_desconto ?? 0);
+  const valorAcrescimo = dec(i.valor_acrescimo ?? 0);
+  const liquido = dec(i.valor_total).minus(valorDesconto).plus(valorAcrescimo);
+  return { valorDesconto, valorAcrescimo, liquido, ajustada: valorDesconto.gt(0) || valorAcrescimo.gt(0) };
+};
+/** D-PROD-672: os ajustes informados da linha gravada (forma normalizada). @param {any} i */
+const ajustesDaLinha = (i) => ({ desconto: ajusteGravado(i.desconto_tipo, i.desconto_informado), acrescimo: ajusteGravado(i.acrescimo_tipo, i.acrescimo_informado) });
+/** D-PROD-672: os ajustes gerais gravados no cabeçalho (forma normalizada). @param {any} e */
+const ajustesGeraisDe = (e) => ({
+  desconto_geral: ajusteGravado(e.desconto_geral_tipo, e.desconto_geral_informado), acrescimo_geral: ajusteGravado(e.acrescimo_geral_tipo, e.acrescimo_geral_informado),
+});
+
+/**
+ * D-PROD-672 — no detalhe da linha: o bruto (`valor_total`), os ajustes informados, o desconto e o acréscimo apurados
+ * (o da linha + a parte do geral), o líquido e o custo total (líquido + despesas).
+ * @param {any} i
+ */
+const valoresDoItem = (i) => {
+  const v = valoresDaLinha(i);
+  const a = ajustesDaLinha(i);
+  return {
+    valor_bruto: c4(i.valor_total), desconto: ajusteParaCorpo(a.desconto), acrescimo: ajusteParaCorpo(a.acrescimo),
+    valor_desconto: c4(v.valorDesconto), valor_acrescimo: c4(v.valorAcrescimo), valor_liquido: c4(v.liquido),
+    custo_total: c4(v.liquido.plus(dec(i.custo_despesas ?? 0))),
+  };
+};
+
 const comoItem = (i) => ({
   id: i.id,
   ordem: i.ordem,
@@ -116,6 +156,7 @@ const comoItem = (i) => ({
   custo_kg: c8(i.custo_kg),
   valor_total: c4(i.valor_total),
   custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-576
+  ...valoresDoItem(i), // D-PROD-672
   custo_zero: i.custo_zero,
   estoque_lote_nota_id: i.estoque_lote_nota_id,
   movimentacao_estoque_id: i.movimentacao_estoque_id,
@@ -140,6 +181,7 @@ const comoResumo = (e) => ({
   fornecedor_id: e.fornecedor_id ?? null,
   fornecedor_nome: e.fornecedor?.nome ?? null,
   documento_numero: e.documento_numero,
+  operacao_financeira_id: e.operacao_financeira_id ?? null, // D-PROD-677
   centro_custo_id: e.centro_custo_id ?? null,
   centro_custo_nome: e.centroCusto?.nome ?? null,
   centro_resultado_id: e.centro_resultado_id ?? null,
@@ -155,6 +197,34 @@ const comoDespesa = (d) => ({
   tipo: d.tipo, descricao: d.descricao ?? null, valor: c4(d.valor), criterio: d.criterio, fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
 });
 
+/**
+ * D-PROD-672 — os ajustes gerais informados e o resumo dos valores da entrada (linhas vigentes): bruto, descontos e
+ * acréscimos das linhas, subtotal, gerais, líquido dos produtos, despesas e o custo total da aquisição.
+ * @param {any} e cabeçalho gravado @param {any[]} vigentes linhas vigentes
+ */
+const resumoDosValores = (e, vigentes) => {
+  const g = ajustesGeraisDe(e);
+  const descontoGeral = dec(e.valor_desconto_geral ?? 0);
+  const acrescimoGeral = dec(e.valor_acrescimo_geral ?? 0);
+  const soma = (f) => vigentes.reduce((t, i) => t.plus(f(i)), dec(0));
+  const bruto = soma((i) => dec(i.valor_total));
+  const descontos = soma((i) => valoresDaLinha(i).valorDesconto);
+  const acrescimos = soma((i) => valoresDaLinha(i).valorAcrescimo);
+  const liquido = soma((i) => valoresDaLinha(i).liquido);
+  const despesas = soma((i) => dec(i.custo_despesas ?? 0));
+  const descontosItens = descontos.minus(descontoGeral);
+  const acrescimosItens = acrescimos.minus(acrescimoGeral);
+  return {
+    desconto_geral: ajusteParaCorpo(g.desconto_geral),
+    acrescimo_geral: ajusteParaCorpo(g.acrescimo_geral),
+    resumo_valores: {
+      subtotal_bruto: c4(bruto), descontos_itens: c4(descontosItens), acrescimos_itens: c4(acrescimosItens),
+      subtotal: c4(bruto.minus(descontosItens).plus(acrescimosItens)), desconto_geral: c4(descontoGeral), acrescimo_geral: c4(acrescimoGeral),
+      valor_liquido_produtos: c4(liquido), despesas: c4(despesas), custo_total_aquisicao: c4(liquido.plus(despesas)),
+    },
+  };
+};
+
 /** Detalhe: cabeçalho, linhas (todas as revisões) e eventos. */
 export const carregarDetalhe = async (db, cli, empresaId, id) => {
   const e = await db.entradaEstoque.findFirst({
@@ -167,13 +237,17 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     },
   });
   if (!e) throw naoEncontrada();
+  const vigentes = e.itens.filter((i) => i.revisao_fim === null);
   return {
-    ...comoResumo({ ...e, itens: e.itens.filter((i) => i.revisao_fim === null) }),
+    ...comoResumo({ ...e, itens: vigentes }),
     despesas: e.despesas.map((d) => ({ ...comoDespesa(d), fornecedor_nome: d.fornecedor?.nome ?? null })),
+    ...resumoDosValores(e, vigentes), // D-PROD-672
     confirmada_em: iso(e.confirmada_em),
     excluida_por_usuario_id: e.excluida_por_usuario_id,
     motivo_exclusao: e.motivo_exclusao,
     excluida_de: e.excluida_de,
+    operacao_financeira_id: e.operacao_financeira_id ?? null, // D-PROD-671: o lançamento da Central ligado (sem valores)
+    lancamento_financeiro: await lancamentoLigadoResumo(db, cli, e.operacao_financeira_id), // D-PROD-675: número e situação, sem valores
     itens_historico: e.itens.filter((i) => i.revisao_fim !== null).map(comoItem),
     eventos: e.eventos.map((v) => ({
       id: v.id, tipo: v.tipo, modo: v.modo, revisao_anterior: v.revisao_anterior, revisao_nova: v.revisao_nova,
@@ -196,6 +270,8 @@ export const listar = async (contexto, query = {}) => {
   for (const campo of ['status', 'motivo', 'motivo_id']) if (typeof query[campo] === 'string' && query[campo]) where[campo] = query[campo];
   if (typeof query.produto_id === 'string' && query.produto_id) where.itens = { some: { produto_id: query.produto_id, revisao_fim: null } };
   if (de || ate) where.data_entrada = { ...(de ? { gte: comoData(de) } : {}), ...(ate ? { lte: comoData(ate) } : {}) };
+  // D-PROD-677: só o que pode ser ligado a um lançamento da Central.
+  if (query.sem_lancamento === true) where.NOT = await filtroSemLancamento(prisma, 'entrada', cli, empresaId);
   const q = termoDeBusca(query.q);
   const busca = q ? [{ numero: { contains: q } }, { documento_numero: { contains: q, mode: 'insensitive' } }, { itens: { some: { produto: { nome_produto: { contains: q, mode: 'insensitive' } } } } }] : [];
   return listarKeyset(prisma.entradaEstoque, { where, busca, query, include: { ...INCLUIR_CABECALHO, itens: INCLUIR_ITENS }, mapItem: comoResumo });
@@ -336,7 +412,9 @@ const exigirDocumentoLivre = async (tx, cli, empresaId, documento, ignorarEntrad
   if (outra) {
     throw new AppError('ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'já existe uma entrada confirmada com este documento deste fornecedor nesta fazenda; nada foi gravado', { details: { field: 'documento_numero', reason: 'documento_duplicado', entrada_numero: outra.numero } });
   }
-  const financeiro = await lancamentoComEstoqueComDocumento(tx, cli, empresaId, chave, null, fornecedorId);
+  // D-PROD-671 (J10): só a COMPRA da Central que mexe no estoque conflita com a entrada (a venda com o mesmo número não;
+  // o lançamento VINCULADO a uma entrada não mexeu no estoque).
+  const financeiro = await lancamentoQueMexeNoEstoque(tx, cli, empresaId, 'ENTRADA', chave, fornecedorId);
   if (financeiro) {
     throw new AppError('ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'este documento já está em um lançamento confirmado com produtos; a mercadoria entra por ele, não por entrada manual; nada foi gravado', {
       details: { field: 'documento_numero', reason: financeiro.direcao === 'RECEBER' ? 'documento_de_venda' : 'documento_de_compra', lancamento_numero: financeiro.numero },
@@ -397,11 +475,52 @@ const exigirDespesasValidas = async (tx, cli, empresaId, despesas, natureza) => 
   }
 };
 
-/** O custo de cada linha com a parte das despesas (sem despesa, o de sempre). */
+/**
+ * O custo de cada linha com a parte das despesas (sem despesa nem ajuste, o de sempre). D-PROD-672: no critério VALOR
+ * o peso é o líquido da linha (`valorLiquido`, quando há ajuste).
+ */
 const efeitosComDespesas = (efeitos, despesas) => {
-  const partes = ratearDespesas(efeitos.map((ef) => ({ valor_total: ef.valorTotal, quantidade_estoque: ef.quantidadeEstoque })), despesas);
+  const partes = ratearDespesas(efeitos.map((ef) => ({
+    valor_total: ef.valorTotal, quantidade_estoque: ef.quantidadeEstoque, ...(ef.ajustada ? { valor_liquido: ef.valorLiquido } : {}),
+  })), despesas);
   return efeitos.map((ef, i) => efeitoComDespesas(ef, partes[i]));
 };
+
+// ─── desconto e acréscimo (D-PROD-672) ──────────────────────────────────────
+
+/**
+ * Os ajustes da versão nova: a implantação não tem desconto nem acréscimo (não há compra); a conta (`calcularAjustes`)
+ * dá o líquido de cada linha, que entra nos efeitos (`valorLiquido`, `ajustada`) e no rateio das despesas.
+ * @param {ReturnType<typeof normalizarCriacao>} entrada @param {any[]} efeitos @param {string} natureza
+ */
+const efeitosComAjustes = (entrada, efeitos, natureza) => {
+  const algum = entrada.desconto_geral || entrada.acrescimo_geral || entrada.itens.some((i) => i.desconto || i.acrescimo);
+  if (algum && natureza === MOTIVO_IMPLANTACAO) {
+    // 400: o corpo é incoerente com o motivo escolhido (a implantação não tem compra).
+    throw invalido('o saldo de implantação não tem desconto nem acréscimo; nada foi gravado', { field: 'desconto', reason: 'implantacao_sem_ajustes' });
+  }
+  const conta = calcularAjustes(entrada.itens.map((item, k) => ({ valor_total: efeitos[k].valorTotal, custo_zero: item.custo_zero, desconto: item.desconto, acrescimo: item.acrescimo })), entrada);
+  return {
+    conta,
+    efeitos: efeitos.map((ef, k) => (conta.linhas[k].ajustada ? { ...ef, valorLiquido: conta.linhas[k].liquido, ajustada: true } : ef)),
+  };
+};
+
+/** As colunas dos ajustes da linha (nulo = nenhum). @param {any} item linha normalizada @param {any} aj a linha de `calcularAjustes` */
+const colunasDosAjustes = (item, aj) => ({
+  desconto_tipo: item.desconto?.tipo ?? null, desconto_informado: item.desconto?.informado ?? null,
+  valor_desconto: aj.valorDesconto.gt(0) ? paraBanco(aj.valorDesconto, CASAS_CUSTO) : null,
+  acrescimo_tipo: item.acrescimo?.tipo ?? null, acrescimo_informado: item.acrescimo?.informado ?? null,
+  valor_acrescimo: aj.valorAcrescimo.gt(0) ? paraBanco(aj.valorAcrescimo, CASAS_CUSTO) : null,
+});
+
+/** As colunas dos ajustes gerais do cabeçalho (nulo = nenhum). @param {ReturnType<typeof normalizarCriacao>} entrada @param {ReturnType<typeof calcularAjustes>} conta */
+const colunasDosAjustesGerais = (entrada, conta) => ({
+  desconto_geral_tipo: entrada.desconto_geral?.tipo ?? null, desconto_geral_informado: entrada.desconto_geral?.informado ?? null,
+  valor_desconto_geral: conta.valorDescontoGeral ? paraBanco(conta.valorDescontoGeral, CASAS_CUSTO) : null,
+  acrescimo_geral_tipo: entrada.acrescimo_geral?.tipo ?? null, acrescimo_geral_informado: entrada.acrescimo_geral?.informado ?? null,
+  valor_acrescimo_geral: conta.valorAcrescimoGeral ? paraBanco(conta.valorAcrescimoGeral, CASAS_CUSTO) : null,
+});
 
 /** Troca as despesas da entrada pelas novas (apaga e grava de novo; o histórico fica nos eventos). */
 const gravarDespesas = async (tx, cli, empresaId, entradaId, despesas) => {
@@ -429,7 +548,9 @@ export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const entrada = normalizarCriacao(corpo);
-  const fingerprint = fingerprintDePayload(fingerprintDaCriacao(entrada));
+  // D-PROD-673: "Gerar conta a pagar" — o lançamento da Central nasce ligado a esta entrada, na mesma transação.
+  const financeiro = corpo.financeiro ?? null;
+  const fingerprint = fingerprintDePayload({ ...fingerprintDaCriacao(entrada), ...(financeiro ? { financeiro } : {}) });
   const r = await emTransacao(
     TRANSACAO_LONGA,
     (tx) =>
@@ -457,7 +578,8 @@ export const criar = async (contexto, corpo) => {
           await exigirDocumentoLivre(tx, cli, empresaId, entrada.documento_numero, null, entrada.fornecedor_id ?? null);
           const despesas = entrada.despesas ?? [];
           await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
-          const efeitos = entrada.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+          const brutos = entrada.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+          const { conta, efeitos } = efeitosComAjustes(entrada, brutos, natureza); // D-PROD-672
           const custos = efeitosComDespesas(efeitos, despesas); // D-PROD-576
 
           const id = randomUUID();
@@ -467,8 +589,9 @@ export const criar = async (contexto, corpo) => {
             data: {
               id, cliente_id: cli, empresa_id: empresaId, numero, status: STATUS_CONFIRMADA, versao: 1, revisao: 1, motivo: natureza, motivo_id: motivo.id,
               data_entrada: comoData(entrada.data_entrada), fornecedor_id: entrada.fornecedor_id, documento_numero: entrada.documento_numero,
+              documento_chave: chaveNormalizadaDoDocumento(entrada.documento_numero), // D-PROD-671
               centro_custo_id: entrada.centro_custo_id, centro_resultado_id: entrada.centro_resultado_id, observacao: entrada.observacao,
-              confirmada_em: agora, confirmada_por_usuario_id: auth.usuarioId ?? null,
+              confirmada_em: agora, confirmada_por_usuario_id: auth.usuarioId ?? null, ...colunasDosAjustesGerais(entrada, conta),
             },
           });
           const base = ROTULOS_DA_NATUREZA[/** @type {keyof typeof ROTULOS_DA_NATUREZA} */ (natureza)];
@@ -502,7 +625,7 @@ export const criar = async (contexto, corpo) => {
                 unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
                 quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
                 custo_kg: paraBanco(custo.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
-                custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null,
+                custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null, ...colunasDosAjustes(item, conta.linhas[indice]),
                 lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
                 estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: 1,
               },
@@ -518,7 +641,12 @@ export const criar = async (contexto, corpo) => {
             },
           });
           await registrarEvento(contexto, { acao: 'entrada_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: { ...paraAuditoria(cabecalho, linhas), ...(despesas.length ? { despesas } : {}) } }, tx);
-          return { httpStatus: 201, body: await carregarDetalhe(tx, cli, empresaId, id) };
+          // D-PROD-673: o lançamento gerado já ligado (VINCULADO: títulos sim, estoque não — a entrada já movimentou).
+          const lancamento = financeiro ? await lancarLigadoAoEstoqueNaTransacao(tx, contexto, { empresaId, lado: 'entrada', documentoEstoqueId: id, financeiro }) : null;
+          // D-PROD-671 (J10): documento parecido já lançado → AVISO na resposta (gravou; não bloqueia).
+          const avisos = avisoDeSemelhantes(await documentosSemelhantes(tx, cli, empresaId, { lado: 'ENTRADA', documento: entrada.documento_numero, ignorar: id, parceiroId: entrada.fornecedor_id ?? null }));
+          const todosAvisos = [...avisos, ...(lancamento?.avisos ?? [])]; // D-PROD-674: + o aviso de quantidade do lançamento gerado
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: { id: lancamento.id, numero: lancamento.numero } } : {}), ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }`. Nenhuma unique gravada aqui tem `operation_id`:
@@ -579,6 +707,20 @@ const provaDeCamadaIntocada = async (tx, cli, itens, acao = 'exclusão') => {
   }
 };
 
+/**
+ * D-PROD-671: a entrada ligada a um lançamento CONFIRMADO da Central (a compra que a paga, com efeito VINCULADO) não
+ * é excluída: cancele ou exclua o lançamento antes (o cancelamento desfaz o vínculo). 422, nada gravado.
+ * @param {any} tx @param {string} cli @param {any} atual
+ */
+const exigirSemVinculoAtivo = async (tx, cli, atual) => {
+  if (!atual.operacao_financeira_id) return;
+  const op = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: atual.operacao_financeira_id } }, select: { numero: true, status: true } });
+  if (!op || op.status !== 'CONFIRMADO') return;
+  throw new AppError('ENTRADA_ESTOQUE_VINCULADA', `esta entrada está ligada ao lançamento financeiro nº ${op.numero}; cancele ou exclua o lançamento antes; nada foi gravado`, {
+    details: { field: 'operacao_financeira_id', reason: 'vinculada_a_lancamento', lancamento_numero: op.numero },
+  });
+};
+
 /** @param {any} contexto @param {string} id @param {Record<string, any>} corpo */
 export const excluir = async (contexto, id, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -600,6 +742,7 @@ export const excluir = async (contexto, id, corpo) => {
           if (!atual) throw naoEncontrada();
           if (atual.status !== STATUS_CONFIRMADA) throw statusInvalido(atual.status);
           if (!Number.isInteger(e.versao) || e.versao !== atual.versao) throw versaoConflito();
+          await exigirSemVinculoAtivo(tx, cli, atual); // D-PROD-671
           const itens = await tx.entradaEstoqueItem.findMany({ where: { cliente_id: cli, entrada_id: id, revisao_fim: null }, orderBy: [{ ordem: 'asc' }], include: { localEstoque: { select: { nome: true } } } });
           if (!itens.length) throw statusInvalido('sem_linhas_vigentes');
           await exigirLocaisEstoque(tx, cli, itens.map((i) => ({ id: i.local_estoque_id, field: 'local_destino_id', exigirAtivo: false })));
@@ -675,6 +818,11 @@ const linhaDoSnapshot = (i) => ({
   quantidade: d4(i.quantidade), fator_kg: d4(i.fator_kg), quantidade_estoque: d4(i.quantidade_estoque),
   custo_unitario: c8(i.custo_unitario), custo_kg: c8(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
   custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-576
+  // D-PROD-672: só na linha com ajuste (o snapshot da linha sem ajuste é o mesmo de antes).
+  ...(i.desconto_tipo || i.acrescimo_tipo || i.valor_desconto != null || i.valor_acrescimo != null ? {
+    desconto: ajusteParaCorpo(ajustesDaLinha(i).desconto), acrescimo: ajusteParaCorpo(ajustesDaLinha(i).acrescimo),
+    valor_desconto: c4(valoresDaLinha(i).valorDesconto), valor_acrescimo: c4(valoresDaLinha(i).valorAcrescimo),
+  } : {}),
   lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null,
   estoque_lote_nota_id: i.estoque_lote_nota_id, movimentacao_estoque_id: i.movimentacao_estoque_id, movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
   revisao_inicio: i.revisao_inicio, revisao_fim: i.revisao_fim ?? null,
@@ -683,6 +831,9 @@ const cabecalhoDoSnapshot = (e) => ({
   numero: e.numero, status: e.status, versao: e.versao, revisao: e.revisao, motivo: e.motivo, motivo_id: e.motivo_id ?? null,
   data_entrada: diaDe(e.data_entrada), fornecedor_id: e.fornecedor_id ?? null, documento_numero: e.documento_numero ?? null,
   centro_custo_id: e.centro_custo_id ?? null, centro_resultado_id: e.centro_resultado_id ?? null, observacao: e.observacao ?? null,
+  // D-PROD-672: só com ajuste geral (o snapshot sem ajuste é o mesmo de antes).
+  ...(e.desconto_geral_tipo ? { desconto_geral: ajusteParaCorpo(ajustesGeraisDe(e).desconto_geral), valor_desconto_geral: c4(e.valor_desconto_geral) } : {}),
+  ...(e.acrescimo_geral_tipo ? { acrescimo_geral: ajusteParaCorpo(ajustesGeraisDe(e).acrescimo_geral), valor_acrescimo_geral: c4(e.valor_acrescimo_geral) } : {}),
 });
 
 /**
@@ -717,13 +868,33 @@ const travarCabecalhoEditavel = async (tx, cli, empresaId, id, versao) => {
 };
 
 /**
+ * D-PROD-670 — a edição com substituição é a versão nova COMPLETA: o corpo que não traz o desconto/acréscimo geral ou
+ * da linha (D-PROD-672) que a entrada GRAVADA tem é recusado (422 `ENTRADA_ESTOQUE_INVALIDA`, reason
+ * `ajustes_ausentes_na_edicao`, `field` e, na linha, `indice`), antes de qualquer escrita. A chave explícita (null para
+ * tirar) passa; entrada sem ajuste: nada muda. As despesas não entram: ausentes no corpo, as vigentes já ficam
+ * (D-PROD-576). Linhas por ordem (a vigente de `ordem` k ↔ `itens[k-1]` do corpo), como a substituição as recria.
+ * @param {any} atual  cabeçalho gravado (sob trava) @param {any[]} vigentes  linhas vigentes, por ordem @param {Record<string, any>} corpo
+ */
+const exigirAjustesNaEdicao = (atual, vigentes, corpo) => {
+  const gerais = ajustesGeraisDe(atual);
+  const documento = ['desconto_geral', 'acrescimo_geral'].filter((k) => gerais[/** @type {'desconto_geral'|'acrescimo_geral'} */ (k)]);
+  const linhas = vigentes.map((i) => {
+    const a = ajustesDaLinha(i);
+    return [...(a.desconto ? ['desconto'] : []), ...(a.acrescimo ? ['acrescimo'] : [])];
+  });
+  const falta = ajusteAusenteNaEdicao({ documento, linhas }, corpo);
+  if (falta) throw invalida(falta.field, MOTIVO_AJUSTES_AUSENTES, mensagemAjusteAusente(falta), falta.indice === undefined ? {} : { indice: falta.indice });
+};
+
+/**
  * SUBSTITUICAO (D-PROD-271), já dentro do recibo idempotente: valida a versão nova como a criação, trava os
  * produtos de antes ∪ depois, prova que nada mexeu nas camadas vigentes (a prova da exclusão), estorna as
  * linhas vigentes pelo motor, lança as novas pelo motor e grava cabeçalho, evento e auditoria.
  * Fisicamente igual à vigente → só a observação (METADADOS), sem prova nem estorno.
  * @param {any} tx @param {any} contexto @param {ReturnType<typeof normalizarEdicao> & { entrada: ReturnType<typeof normalizarCriacao> }} e
+ * @param {Record<string, any>} [corpo]  o corpo cru do PATCH (D-PROD-670: a trava dos ajustes vê a chave ausente)
  */
-const substituir = async (tx, contexto, e) => {
+const substituir = async (tx, contexto, e, corpo = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const nova = e.entrada;
@@ -736,6 +907,7 @@ const substituir = async (tx, contexto, e) => {
   await exigirVinculosDoCabecalho(tx, cli, empresaId, nova, natureza);
   const vigentes = await tx.entradaEstoqueItem.findMany({ where: { cliente_id: cli, entrada_id: e.id, revisao_fim: null }, orderBy: [{ ordem: 'asc' }], include: { localEstoque: { select: { nome: true } } } });
   if (!vigentes.length) throw statusInvalido('sem_linhas_vigentes');
+  exigirAjustesNaEdicao(atual, vigentes, corpo); // D-PROD-670: antes de qualquer escrita
   const locais = await exigirLocaisEstoque(tx, cli, [
     ...nova.itens.map((i) => ({ id: i.local_estoque_id, field: 'local_destino_id', exigirAtivo: true })),
     ...vigentes.map((i) => ({ id: i.local_estoque_id, field: 'local_destino_id', exigirAtivo: false })),
@@ -749,20 +921,23 @@ const substituir = async (tx, contexto, e) => {
     if (!p) throw invalida('produto_id', 'produto_inexistente', 'produto não encontrado nesta fazenda');
     if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo');
   }
+  // D-PROD-674: ligada a um lançamento confirmado, a edição mantém o fornecedor e os produtos dele.
+  await exigirLancamentoLigadoNaEdicao(tx, cli, atual, { lado: 'entrada', produtoIds: novosIds, fornecedorId: nova.fornecedor_id ?? null });
   // A trava do documento na mesma posição da criação (depois dos produtos, antes das camadas); a própria entrada não conflita.
   await exigirDocumentoLivre(tx, cli, empresaId, nova.documento_numero, e.id, nova.fornecedor_id ?? null);
   // D-PROD-576: despesas ausentes no corpo → as vigentes ficam (rateadas de novo sobre as linhas novas); [] → nenhuma.
   const despesasAntes = await despesasVigentes(tx, cli, e.id);
   const despesas = nova.despesas ?? despesasAntes;
   await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
-  const efeitos = nova.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+  const brutos = nova.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+  const { conta, efeitos } = efeitosComAjustes(nova, brutos, natureza); // D-PROD-672
   const custos = efeitosComDespesas(efeitos, despesas);
   const fisicoAtual = {
     motivo_id: atual.motivo_id ?? null, data_entrada: diaDe(atual.data_entrada), fornecedor_id: atual.fornecedor_id ?? null, documento_numero: atual.documento_numero ?? null,
-    centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null,
+    centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null, ...ajustesGeraisDe(atual), // D-PROD-672
   };
   const linhasAtuais = vigentes.map(linhaDoSnapshot);
-  if (mesmaVersaoFisica(fisicoAtual, linhasAtuais, nova, despesasAntes)) {
+  if (mesmaVersaoFisica(fisicoAtual, vigentes.map((i, k) => ({ ...linhasAtuais[k], ...ajustesDaLinha(i) })), nova, despesasAntes)) {
     await gravarMetadados(tx, contexto, { cli, empresaId, atual, motivoEdicao: e.motivo_edicao, observacao: nova.observacao });
     return { httpStatus: 200, body: await carregarDetalhe(tx, cli, empresaId, e.id) };
   }
@@ -825,7 +1000,7 @@ const substituir = async (tx, contexto, e) => {
         unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
         quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
         custo_kg: paraBanco(custo.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
-        custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null,
+        custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null, ...colunasDosAjustes(item, conta.linhas[indice]),
         lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
         estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: revisaoNova,
       },
@@ -838,8 +1013,9 @@ const substituir = async (tx, contexto, e) => {
     where: { cliente_id_id: { cliente_id: cli, id: e.id } },
     data: {
       motivo: natureza, motivo_id: motivo.id, data_entrada: comoData(nova.data_entrada), fornecedor_id: nova.fornecedor_id, documento_numero: nova.documento_numero,
+      documento_chave: chaveNormalizadaDoDocumento(nova.documento_numero), // D-PROD-671
       centro_custo_id: nova.centro_custo_id, centro_resultado_id: nova.centro_resultado_id, observacao: nova.observacao,
-      versao: atual.versao + 1, revisao: revisaoNova,
+      versao: atual.versao + 1, revisao: revisaoNova, ...colunasDosAjustesGerais(nova, conta), // D-PROD-672
     },
   });
   const encerradas = linhasAtuais.map((l, indice) => ({ ...l, movimentacao_estorno_id: estornos[indice], revisao_fim: atual.revisao }));
@@ -856,7 +1032,8 @@ const substituir = async (tx, contexto, e) => {
     dadosAnteriores: { ...paraAuditoria(atual, vigentes), modo: MODO_SUBSTITUICAO },
     dadosNovos: { ...paraAuditoria(depois, linhas), modo: MODO_SUBSTITUICAO, motivo_informado: true, estornos },
   }, tx);
-  return { httpStatus: 200, body: await carregarDetalhe(tx, cli, empresaId, e.id) };
+  const avisos = avisoDeSemelhantes(await documentosSemelhantes(tx, cli, empresaId, { lado: 'ENTRADA', documento: nova.documento_numero, ignorar: e.id, parceiroId: nova.fornecedor_id ?? null }));
+  return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, empresaId, e.id)), ...(avisos.length ? { avisos } : {}) } };
 };
 
 /**
@@ -884,7 +1061,7 @@ export const editar = async (contexto, id, corpo) => {
   const fingerprint = fingerprintDePayload(fingerprintDaSubstituicao(sub));
   const r = await emTransacao(
     TRANSACAO_LONGA,
-    (tx) => executarComIdempotencia(tx, { clienteId: cli, operationKey: sub.entrada.operation_id, tipoOperacao: TIPO_EDITAR, fingerprint, executar: () => substituir(tx, contexto, sub) }),
+    (tx) => executarComIdempotencia(tx, { clienteId: cli, operationKey: sub.entrada.operation_id, tipoOperacao: TIPO_EDITAR, fingerprint, executar: () => substituir(tx, contexto, sub, corpo) }),
     // D-PROD-253: o mesmo molde do `criar` (mapa `{ erro, conferir }`; sem o alvo do P2002, a chave é conferida
     // no recibo depois do rollback e o reenvio com a mesma operation_id cai no replay).
     {
@@ -906,6 +1083,9 @@ export const editar = async (contexto, id, corpo) => {
  */
 const custoSemDespesas = (item, produto) => {
   if (item.custo_despesas === null || item.custo_despesas === undefined || !dec(item.custo_despesas).gt(0)) return dec(item.custo_kg);
+  // D-PROD-672: a linha com desconto ou acréscimo parte do líquido (a mesma conta da criação, `efeitoComDespesas`).
+  const v = valoresDaLinha(item);
+  if (v.ajustada) return v.liquido.dividedBy(dec(item.quantidade_estoque)).toDecimalPlaces(CASAS_CUSTO_UNITARIO);
   try {
     const ef = efeitoDoItem({ unidade: item.unidade, quantidade: d4(item.quantidade), custo_unitario: c8(item.custo_unitario) }, produto);
     if (dec(ef.quantidadeEstoque).eq(dec(item.quantidade_estoque))) return dec(ef.custoKg);
@@ -946,7 +1126,14 @@ export const reavaliarDespesas = async (contexto, id, corpo) => {
           if (!vigentes.length) throw statusInvalido('sem_linhas_vigentes');
           const produtoIds = await travarProdutosEstoque(tx, cli, empresaId, vigentes.map((i) => i.produto_id));
           const produtos = new Map((await tx.produto.findMany({ where: { cliente_id: cli, empresa_id: empresaId, id: { in: produtoIds } }, include: { unidadesConversao: SELECT_CONVERSOES } })).map((p) => [p.id, p]));
-          const efeitos = vigentes.map((i) => ({ quantidadeEstoque: dec(i.quantidade_estoque), valorTotal: dec(i.valor_total), custoKg: custoSemDespesas(i, produtos.get(i.produto_id)) }));
+          // D-PROD-672: a linha com desconto ou acréscimo leva o líquido (peso do critério VALOR e base do custo).
+          const efeitos = vigentes.map((i) => {
+            const v = valoresDaLinha(i);
+            return {
+              quantidadeEstoque: dec(i.quantidade_estoque), valorTotal: dec(i.valor_total), custoKg: custoSemDespesas(i, produtos.get(i.produto_id)),
+              ...(v.ajustada ? { valorLiquido: v.liquido, ajustada: true } : {}),
+            };
+          });
           const custos = efeitosComDespesas(efeitos, e.despesas);
 
           /** @type {Map<string, string[]>} os movimentos de entrada que mudam de custo, por produto */

@@ -18,7 +18,7 @@
 .mk-atp__nova{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;margin-top:10px;border:0;border-radius:20px;background:var(--ds-superficie);color:var(--ds-acento-texto, #1f9d3c);font-size:15.5px;font-weight:600;cursor:pointer}
 .mk-atp__nova:active{background:var(--ds-superficie-3, #e5e5ea)}
 .mk-atp__situacao{display:flex;align-items:center;gap:10px;margin:4px 0 2px 4px;font-size:13px;color:var(--ds-texto-2)}
-.mk-atp__pilula{padding:4px 10px;border-radius:999px;background:#ff9f0a29;color:#b25e00;font-weight:600}
+.mk-atp__pilula{padding:4px 10px;border-radius:999px;background:#ff9f0a29;color:var(--mkq-b25e00, #b25e00);font-weight:600}
 .mk-atp__resumo{display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border-radius:20px;background:var(--ds-superficie)}
 .mk-atp__dado{display:flex;flex-direction:column;gap:2px;padding:12px 14px;box-shadow:inset 0 -.5px 0 var(--ds-linha),inset -.5px 0 0 var(--ds-linha)}
 .mk-atp__dado span{font-size:12.5px;color:var(--ds-texto-2)}
@@ -28,7 +28,7 @@
 .mk-atp__progresso{grid-column:1 / -1;padding:12px 14px;box-shadow:inset 0 -.5px 0 var(--ds-linha)}
 .mk-atp__progresso .mk-atp__barra{height:8px;margin:0 0 6px}
 .mk-atp__progresso span{font-size:13px;color:var(--ds-texto-2)}
-.mk-atp__descanso{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:20px;background:#ff9f0a24;color:#7a4100}
+.mk-atp__descanso{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:20px;background:#ff9f0a24;color:var(--mkq-7a4100, #7a4100)}
 .mk-atp__descanso strong{font-size:15px;font-weight:600}
 .mk-atp__descanso span{font-size:13.5px}
 .mk-atp__descanso small{font-size:12px;opacity:.8}
@@ -58,7 +58,7 @@
 .mk-atp__aviso{display:grid;gap:4px;padding:12px 14px;border-radius:20px;background:#fff4e5;color:#7a4a00;font-size:14px}
 .mk-atp__aviso strong{font-size:15px}
 .mk-atp__aviso-botoes{display:flex;gap:8px;margin-top:6px}
-.mk-atp__botao{min-height:40px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:var(--ds-texto);font-weight:600;font-size:14px;cursor:pointer}
+.mk-atp__botao{min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--ds-superficie);color:var(--ds-texto);font-weight:600;font-size:14px;cursor:pointer}
 .mk-atp__botao.is-verde{background:var(--ds-acento);color:var(--ds-acento-sobre)}
 .mk-atp__receita{display:grid}
 .mk-atp__receita-linha{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;font-size:15px;box-shadow:inset 0 -.5px 0 var(--ds-linha)}
@@ -97,6 +97,6 @@
 .mk-ll-dlg:not(#mj#mj#mj#mj#mj#mj#mj){right:0!important;bottom:0!important;left:0!important;top:0!important;width:100vw!important;max-width:none!important;height:calc(100 * var(--mk-dvh, 1dvh))!important;max-height:none!important;transform:none!important;translate:none!important;border:0!important;border-radius:0!important}
 }
 /* D-PROD-644 — a situação do plano de preventiva e da manutenção (laranja = atenção; verde = em dia; cinza = neutro). */
-.mk-atp__pilula.is-ok{background:#34c75929;color:#1f7a37}
+.mk-atp__pilula.is-ok{background:#34c75929;color:var(--mkq-1f7a37, #1f7a37)}
 .mk-atp__pilula.is-neutro{background:var(--ds-superficie-3, #e5e5ea);color:var(--ds-texto-2)}
-.mk-atp__pilula.is-perigo{background:#ff3b3024;color:#c4271c}
+.mk-atp__pilula.is-perigo{background:#ff3b3024;color:var(--mkq-c4271c, #c4271c)}

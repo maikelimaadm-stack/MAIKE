@@ -11,6 +11,7 @@ import { executarAcaoTarefa, mensagemDoErroDaTarefa } from "@/services/tarefasAc
 import { reduzirFoto } from "@/lib/imagens/reduzirFoto";
 import { avisoDeFotosDemais, conferirFotoEscolhida, fotosCabemNaTarefa } from "@/lib/imagens/fotosDaTarefa";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { t } from "@/lib/i18n";
 
 /*
  * D-PROD-398 (Fatia 3) — os botões que mudam o estado da tarefa (no lugar do "Registrar evento"/"Concluir" antigos,
@@ -30,15 +31,12 @@ const PRINCIPAIS = ["iniciar", "retomar", "concluir", "reabrir"];
 
 const ICONE_DA_ACAO = { iniciar: Play, pausar: Pause, retomar: Play, concluir: Check, reabrir: RotateCcw, cancelar: CircleX };
 
-export const AVISO_FEITO = "Feito";
-export const AVISO_GUARDADO = "Salvo no aparelho, envia quando tiver internet";
-
 /** Título da janela e o que ela pergunta, por ação. */
 const JANELA = {
-  pausar: { titulo: "Pausar tarefa", pergunta: "Por que parou? (opcional)", exemplo: "Ex.: faltou arame" },
-  concluir: { titulo: "Concluir tarefa", pergunta: "O que foi feito?", exemplo: "Ex.: troquei 3 lances de arame" },
-  reabrir: { titulo: "Reabrir tarefa", pergunta: "Motivo", exemplo: "Ex.: a cerca caiu de novo" },
-  cancelar: { titulo: "Cancelar tarefa", pergunta: "Motivo", exemplo: "Ex.: não precisa mais" },
+  pausar: { get titulo() { return t("activities.pausarTarefa", "Pausar tarefa"); }, get pergunta() { return t("activities.porQueParouOpcional", "Por que parou? (opcional)"); }, exemplo: "Ex.: faltou arame" },
+  concluir: { get titulo() { return t("activities.concluirTarefa", "Concluir tarefa"); }, get pergunta() { return t("activities.oQueFoiFeito", "O que foi feito?"); }, get exemplo() { return t("activities.exTroquei3LancesDeArame", "Ex.: troquei 3 lances de arame"); } },
+  reabrir: { get titulo() { return t("activities.reabrirTarefa", "Reabrir tarefa"); }, get pergunta() { return t("activities.motivo", "Motivo"); }, get exemplo() { return t("activities.exACercaCaiuDeNovo", "Ex.: a cerca caiu de novo"); } },
+  cancelar: { get titulo() { return t("activities.cancelarTarefa", "Cancelar tarefa"); }, get pergunta() { return t("activities.motivo", "Motivo"); }, get exemplo() { return t("activities.exNaoPrecisaMais", "Ex.: não precisa mais"); } },
 };
 
 /**
@@ -134,11 +132,11 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
     try {
       const resposta = await executarAcaoTarefa(tarefa, { acao, ...extra });
       const estado = resposta?.estado === "aguardando" ? "aguardando" : "enviado";
-      toast.success(estado === "aguardando" ? AVISO_GUARDADO : AVISO_FEITO);
+      toast.success(estado === "aguardando" ? t("activities.salvoNoAparelhoEnviaQuandoTiverInternet", "Salvo no aparelho, envia quando tiver internet") : t("activities.feito", "Feito"));
       onFeito?.(resposta?.tarefa ?? tarefa, estado, acao);
       return true;
     } catch (erro) {
-      toast.error(mensagemDaRecusa(erro, "Não deu certo. Tente de novo."));
+      toast.error(mensagemDaRecusa(erro, t("activities.naoDeuCertoTenteDeNovo", "Não deu certo. Tente de novo.")));
       return false;
     } finally {
       setEnviando(null);
@@ -235,13 +233,13 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
     );
   };
 
-  const janela = aberta ? JANELA[aberta] || { titulo: rotuloDaAcao(aberta), pergunta: "Motivo", exemplo: "" } : null;
-  const rotuloConfirmar = aberta === "cancelar" ? "Cancelar tarefa" : aberta ? rotuloDaAcao(aberta) : "";
+  const janela = aberta ? JANELA[aberta] || { titulo: rotuloDaAcao(aberta), pergunta: t("activities.motivo", "Motivo"), exemplo: "" } : null;
+  const rotuloConfirmar = aberta === "cancelar" ? t("activities.cancelarTarefa", "Cancelar tarefa") : aberta ? rotuloDaAcao(aberta) : "";
 
   return (
     <>
       {/* A regra de quem pode é a do servidor (responsável ou quem gerencia), fora da leitura do texto do botão. */}
-      <div className="flex flex-col gap-1 border-t border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 pb-1 pt-2" role="group" aria-label="Andamento da tarefa" data-permissao-explicita="" data-mk-acoes-tarefa="">
+      <div className="flex flex-col gap-1 border-t border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 pb-1 pt-2" role="group" aria-label={t("activities.andamentoDaTarefa", "Andamento da tarefa")} data-permissao-explicita="" data-mk-acoes-tarefa="">
         {principal || outras.length ? (
           <div className="flex items-stretch gap-2">
             {principal ? botao(principal, true) : null}
@@ -255,7 +253,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
             disabled={ocupado}
             className="self-center px-3 py-1.5 text-sm text-[var(--ds-texto-2)] underline underline-offset-2 disabled:opacity-50"
           >
-            Cancelar tarefa
+            {t("activities.cancelarTarefa", "Cancelar tarefa")}
           </button>
         ) : null}
       </div>
@@ -269,7 +267,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
             }}
           >
             <div className="flex flex-col gap-3" data-permissao-explicita="">
-              <LancField label={janela?.pergunta || "Motivo"} required={Boolean(exigenciaAberta?.obrigatorio)}>
+              <LancField label={janela?.pergunta || t("activities.motivo", "Motivo")} required={Boolean(exigenciaAberta?.obrigatorio)}>
                 <textarea
                   value={texto}
                   onChange={(e) => {
@@ -284,28 +282,28 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
               </LancField>
               {faltaTexto ? (
                 <p role="alert" className="text-sm font-medium text-[var(--ds-erro)]">
-                  {aberta === "concluir" ? "Escreva o que foi feito." : "Escreva o motivo."}
+                  {aberta === "concluir" ? t("activities.escrevaOQueFoiFeito", "Escreva o que foi feito.") : t("activities.escrevaOMotivo", "Escreva o motivo.")}
                 </p>
               ) : null}
 
               {aberta === "concluir" ? (
                 <div className="flex flex-col gap-2">
-                  <input ref={entradaFoto} type="file" accept="image/*" multiple className="hidden" onChange={escolherFotos} aria-label="Escolher foto" />
+                  <input ref={entradaFoto} type="file" accept="image/*" multiple className="hidden" onChange={escolherFotos} aria-label={t("activities.escolherFoto", "Escolher foto")} />
                   <Button type="button" variant="outline" disabled={ocupado} onClick={() => entradaFoto.current?.click()} className="h-12 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] text-base font-semibold [&_svg]:size-5">
                     <Camera aria-hidden />
-                    <span>Foto</span>
+                    <span>{t("activities.foto", "Foto")}</span>
                   </Button>
                   {previas.length ? (
                     <div className="grid grid-cols-4 gap-2">
                       {previas.map((url, i) => (
                         <div key={`${i}-${url}`} className="relative aspect-square">
-                          <button type="button" onClick={() => setFotoAberta(i)} aria-label={`Abrir foto ${i + 1}`} className="h-full w-full overflow-hidden rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)]">
-                            {url ? <img src={url} alt={`Foto nova ${i + 1}`} className="h-full w-full object-cover" /> : null}
+                          <button type="button" onClick={() => setFotoAberta(i)} aria-label={t("activities.abrirFoto", "Abrir foto {{i}}", { i: i + 1 })} className="h-full w-full overflow-hidden rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)]">
+                            {url ? <img src={url} alt={t("activities.fotoNova", "Foto nova {{i}}", { i: i + 1 })} className="h-full w-full object-cover" /> : null}
                           </button>
                           <button
                             type="button"
                             onClick={() => tirarFoto(i)}
-                            aria-label={`Tirar a foto ${i + 1}`}
+                            aria-label={t("activities.tirarAFoto", "Tirar a foto {{i}}", { i: i + 1 })}
                             className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ds-erro)] text-[var(--ds-superficie)] shadow-[var(--ds-s1)]"
                           >
                             <X className="h-4 w-4" aria-hidden />
@@ -330,7 +328,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
                 <span>{rotuloConfirmar}</span>
               </Button>
             </div>
-            <LancLoteRodape onCancelar={fecharJanela} cancelarDesabilitado={ocupado} textoAcao={rotuloConfirmar} textoEnviando="Enviando..." enviando={ocupado} tom={aberta === "cancelar" ? "ambar" : "verde"} />
+            <LancLoteRodape onCancelar={fecharJanela} cancelarDesabilitado={ocupado} textoAcao={rotuloConfirmar} textoEnviando={t("activities.enviando", "Enviando...")} enviando={ocupado} tom={aberta === "cancelar" ? "ambar" : "verde"} />
           </LancLoteForm>
         ) : null}
       </LancLoteDialogo>

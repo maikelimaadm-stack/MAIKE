@@ -14,6 +14,8 @@ import { confirmar as pedirConfirmacao } from "@/lib/maikeConfirmar";
 import { mensagemRecalculoDaExclusao } from "@/lib/gestaoErros";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -35,47 +37,44 @@ import BotaoVoltar from "@/components/common/BotaoVoltar";
  * timeout): "tentar de novo" reenvia a MESMA operação, que nunca estorna duas vezes.
  */
 
-const DIGA_AJUSTE = "Para corrigir, faça um ajuste de estoque no depósito.";
-const NADA = "Nada foi alterado.";
-
 /** Frase em linguagem de campo para cada `reason` do servidor (nada foi alterado). */
 export const MENSAGENS_REASON = Object.freeze({
-  lancamento_posterior: `Há um lançamento mais novo neste cocho. Exclua primeiro o mais recente. ${NADA}`,
-  periodo_fechado: `O período deste lançamento já foi fechado (o gado saiu ou o consumo foi fechado): o consumo virou fato. ${DIGA_AJUSTE} ${NADA}`,
-  gado_movimentado: `O gado das áreas deste cocho foi movimentado depois do lançamento. Desfaça a movimentação antes ou corrija por ajuste de estoque. ${NADA}`,
-  sem_recibo: `Este lançamento não foi feito pelo lançamento do cocho (é antigo ou automático) e não pode ser excluído. ${DIGA_AJUSTE} ${NADA}`,
-  rateio_divergente: `O rateio deste lançamento entre os lotes foi alterado fora do lançamento. ${DIGA_AJUSTE} ${NADA}`,
-  saida_nao_comprovada: `Não há prova de qual baixa do depósito é deste lançamento. ${DIGA_AJUSTE} ${NADA}`,
-  saida_sem_fatias: `A baixa do depósito é anterior ao controle por nota e não pode ser devolvida com exatidão. ${DIGA_AJUSTE} ${NADA}`,
-  movimento_posterior_no_deposito: `O depósito teve outro movimento deste produto depois do lançamento (outro cocho, compra ou transferência). Exclua primeiro o mais recente. ${NADA}`,
-  periodo_anterior_nao_comprovado: `Não há prova de que este lançamento fechou o período anterior do cocho; ele não pode ser reaberto com segurança. ${NADA}`,
-  periodo_anterior_alterado: `O período anterior do cocho foi alterado depois do fechamento; ele não pode ser reaberto com segurança. ${NADA}`,
-  lote_periodo_anterior_nao_comprovado: `Um lote do período anterior foi fechado sem prova deste lançamento; o período não pode ser reaberto com segurança. ${NADA}`,
-  movimento_estornado: `A baixa do depósito deste lançamento já foi devolvida ao depósito. ${NADA}`,
-  lote_indisponivel_para_devolucao: `Uma nota que forneceu este produto não está mais disponível para receber a devolução. ${NADA}`,
-  devolucao_excede_entrada: `A devolução passaria do que entrou na nota. ${NADA}`,
-  fatias_inconsistentes: `Os registros da baixa no depósito estão inconsistentes. ${NADA}`,
-  vinculo_divergente: `A baixa do depósito não corresponde a este lançamento. ${NADA}`,
-  camada_divergente: `Uma nota mudou de produto, depósito ou custo depois da baixa. ${NADA}`,
-  estoque_excede_limite: `A devolução passaria do limite de estoque do produto. ${NADA}`,
+  get lancamento_posterior() { return t("livestock.haUmLancamentoMaisNovoNesteCocho", "Há um lançamento mais novo neste cocho. Exclua primeiro o mais recente. Nada foi alterado."); },
+  get periodo_fechado() { return t("livestock.oPeriodoDesteLancamentoJaFoiFechado", "O período deste lançamento já foi fechado (o gado saiu ou o consumo foi fechado): o consumo virou fato. Para corrigir, faça um ajuste de estoque no depósito. Nada foi alterado."); },
+  get gado_movimentado() { return t("livestock.oGadoDasAreasDesteCochoFoi", "O gado das áreas deste cocho foi movimentado depois do lançamento. Desfaça a movimentação antes ou corrija por ajuste de estoque. Nada foi alterado."); },
+  get sem_recibo() { return t("livestock.esteLancamentoNaoFoiFeitoPeloLancamento", "Este lançamento não foi feito pelo lançamento do cocho (é antigo ou automático) e não pode ser excluído. Para corrigir, faça um ajuste de estoque no depósito. Nada foi alterado."); },
+  get rateio_divergente() { return t("livestock.oRateioDesteLancamentoEntreOsLotes", "O rateio deste lançamento entre os lotes foi alterado fora do lançamento. Para corrigir, faça um ajuste de estoque no depósito. Nada foi alterado."); },
+  get saida_nao_comprovada() { return t("livestock.naoHaProvaDeQualBaixaDo", "Não há prova de qual baixa do depósito é deste lançamento. Para corrigir, faça um ajuste de estoque no depósito. Nada foi alterado."); },
+  get saida_sem_fatias() { return t("livestock.aBaixaDoDepositoEAnteriorAo", "A baixa do depósito é anterior ao controle por nota e não pode ser devolvida com exatidão. Para corrigir, faça um ajuste de estoque no depósito. Nada foi alterado."); },
+  get movimento_posterior_no_deposito() { return t("livestock.oDepositoTeveOutroMovimentoDesteProduto", "O depósito teve outro movimento deste produto depois do lançamento (outro cocho, compra ou transferência). Exclua primeiro o mais recente. Nada foi alterado."); },
+  get periodo_anterior_nao_comprovado() { return t("livestock.naoHaProvaDeQueEsteLancamento", "Não há prova de que este lançamento fechou o período anterior do cocho; ele não pode ser reaberto com segurança. Nada foi alterado."); },
+  get periodo_anterior_alterado() { return t("livestock.oPeriodoAnteriorDoCochoFoiAlterado", "O período anterior do cocho foi alterado depois do fechamento; ele não pode ser reaberto com segurança. Nada foi alterado."); },
+  get lote_periodo_anterior_nao_comprovado() { return t("livestock.umLoteDoPeriodoAnteriorFoiFechado", "Um lote do período anterior foi fechado sem prova deste lançamento; o período não pode ser reaberto com segurança. Nada foi alterado."); },
+  get movimento_estornado() { return t("livestock.aBaixaDoDepositoDesteLancamentoJa", "A baixa do depósito deste lançamento já foi devolvida ao depósito. Nada foi alterado."); },
+  get lote_indisponivel_para_devolucao() { return t("livestock.umaNotaQueForneceuEsteProdutoNao", "Uma nota que forneceu este produto não está mais disponível para receber a devolução. Nada foi alterado."); },
+  get devolucao_excede_entrada() { return t("livestock.aDevolucaoPassariaDoQueEntrouNa", "A devolução passaria do que entrou na nota. Nada foi alterado."); },
+  get fatias_inconsistentes() { return t("livestock.osRegistrosDaBaixaNoDepositoEstao", "Os registros da baixa no depósito estão inconsistentes. Nada foi alterado."); },
+  get vinculo_divergente() { return t("livestock.aBaixaDoDepositoNaoCorrespondeA", "A baixa do depósito não corresponde a este lançamento. Nada foi alterado."); },
+  get camada_divergente() { return t("livestock.umaNotaMudouDeProdutoDepositoOu", "Uma nota mudou de produto, depósito ou custo depois da baixa. Nada foi alterado."); },
+  get estoque_excede_limite() { return t("livestock.aDevolucaoPassariaDoLimiteDeEstoque", "A devolução passaria do limite de estoque do produto. Nada foi alterado."); },
 });
 
 /** Recusas estáveis por código (sem `reason`). */
 export const MENSAGENS_CODIGO = Object.freeze({
-  CANCELAMENTO_JA_REALIZADO: "Este lançamento já foi excluído.",
-  SUPLEMENTACAOEVENTO_NOT_FOUND: "Este lançamento não existe mais.",
-  ACAO_NAO_PERMITIDA: "Você não tem permissão para excluir lançamentos.",
-  EMPRESA_NOT_FOUND: `Fazenda não encontrada. ${NADA}`,
-  REQUEST_VALIDATION_FAILED: `Informe o motivo (de 3 a 500 caracteres). ${NADA}`,
-  IDEMPOTENCY_CONFLICT: "Esta exclusão já foi enviada com outro motivo. Feche e abra de novo para recomeçar.",
-  CONCURRENCY_CONFLICT: `Outra operação alterava este cocho ao mesmo tempo. Tente de novo. ${NADA}`,
-  ESTOQUE_LOCAL_INVALIDO: `O depósito deste lançamento não foi encontrado. ${NADA}`,
+  get CANCELAMENTO_JA_REALIZADO() { return t("livestock.esteLancamentoJaFoiExcluido", "Este lançamento já foi excluído."); },
+  get SUPLEMENTACAOEVENTO_NOT_FOUND() { return t("livestock.esteLancamentoNaoExisteMais", "Este lançamento não existe mais."); },
+  get ACAO_NAO_PERMITIDA() { return t("livestock.voceNaoTemPermissaoParaExcluirLancamentos", "Você não tem permissão para excluir lançamentos."); },
+  get EMPRESA_NOT_FOUND() { return t("livestock.fazendaNaoEncontradaNadaFoiAlterado", "Fazenda não encontrada. Nada foi alterado."); },
+  get REQUEST_VALIDATION_FAILED() { return t("livestock.informeOMotivoDe3A500", "Informe o motivo (de 3 a 500 caracteres). Nada foi alterado."); },
+  get IDEMPOTENCY_CONFLICT() { return t("livestock.estaExclusaoJaFoiEnviadaComOutro", "Esta exclusão já foi enviada com outro motivo. Feche e abra de novo para recomeçar."); },
+  get CONCURRENCY_CONFLICT() { return t("livestock.outraOperacaoAlteravaEsteCochoAoMesmo", "Outra operação alterava este cocho ao mesmo tempo. Tente de novo. Nada foi alterado."); },
+  get ESTOQUE_LOCAL_INVALIDO() { return t("livestock.oDepositoDesteLancamentoNaoFoiEncontrado", "O depósito deste lançamento não foi encontrado. Nada foi alterado."); },
   // D-PROD-273 (fatia 4): recusas do recálculo do que veio depois (a frase com o motivo vem de `mensagemRecalculoDaExclusao`).
-  ESTOQUE_EXCLUSAO_RECALCULO_INVIAVEL: `A exclusão com recálculo não é segura para este lançamento. ${NADA}`,
-  ESTOQUE_EXCLUSAO_SALDO_NEGATIVO: `Sem este lançamento o saldo do depósito ficaria negativo. ${NADA}`,
+  get ESTOQUE_EXCLUSAO_RECALCULO_INVIAVEL() { return t("livestock.aExclusaoComRecalculoNaoESegura", "A exclusão com recálculo não é segura para este lançamento. Nada foi alterado."); },
+  get ESTOQUE_EXCLUSAO_SALDO_NEGATIVO() { return t("livestock.semEsteLancamentoOSaldoDoDeposito", "Sem este lançamento o saldo do depósito ficaria negativo. Nada foi alterado."); },
   // D-PROD-314: há registro depois no depósito (a frase com qual excluir antes vem de `mensagemRecalculoDaExclusao`).
-  ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR: `Há registro lançado depois deste no depósito. Exclua primeiro o mais recente. ${NADA}`,
-  ESTOQUE_RECALCULO_VOLUME_EXCEDIDO: `Há movimentos demais deste produto depois deste lançamento para recalcular de uma vez. ${NADA}`,
+  get ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR() { return t("livestock.haRegistroLancadoDepoisDesteNoDeposito", "Há registro lançado depois deste no depósito. Exclua primeiro o mais recente. Nada foi alterado."); },
+  get ESTOQUE_RECALCULO_VOLUME_EXCEDIDO() { return t("livestock.haMovimentosDemaisDesteProdutoDepoisDeste", "Há movimentos demais deste produto depois deste lançamento para recalcular de uma vez. Nada foi alterado."); },
 });
 
 /**
@@ -85,8 +84,8 @@ export const MENSAGENS_CODIGO = Object.freeze({
 export const mensagemDoCancelamento = (codigo, reason, details = {}) => {
   const recalculo = mensagemRecalculoDaExclusao(codigo ?? null, reason ?? null, details ?? {});
   if (recalculo) return recalculo;
-  if (codigo === "SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO") return (reason && MENSAGENS_REASON[reason]) || `O lançamento não pode ser excluído com segurança agora. ${NADA}`;
-  return (codigo && MENSAGENS_CODIGO[codigo]) || `Não foi possível excluir. ${NADA}`;
+  if (codigo === "SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO") return (reason && MENSAGENS_REASON[reason]) || t("livestock.oLancamentoNaoPodeSerExcluidoCom", "O lançamento não pode ser excluído com segurança agora. Nada foi alterado.");
+  return (codigo && MENSAGENS_CODIGO[codigo]) || t("livestock.naoFoiPossivelExcluirNadaFoiAlterado", "Não foi possível excluir. Nada foi alterado.");
 };
 
 /** Código e `reason` do corpo de erro do servidor (preservado no `cause` do ApiError). @param {any} erro */
@@ -137,27 +136,27 @@ const limparPendente = (escopo, id) => {
   }
 };
 
-const kg = (v) => `${Number(v ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`;
-const reais = (v) => Number(v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const kg = (v) => `${numeroNaTela(Number(v ?? 0), { maximumFractionDigits: 2 })} kg`;
+const reais = (v) => dinheiroNaTela(Number(v ?? 0));
 const diaBR = (d) => String(d ?? "").slice(0, 10).split("-").reverse().join("/");
 
 /** Linhas do que a exclusão faz (vindas do ensaio do servidor). @param {any} efeitos */
 export const descreverEfeitos = (efeitos) => {
   const linhas = [];
   if (efeitos?.estorno) {
-    linhas.push(`Devolve ${kg(efeitos.estorno.quantidade)}${efeitos.estorno.produto_nome ? ` de ${efeitos.estorno.produto_nome}` : ""} ao ${efeitos.estorno.local_nome || "depósito"} (${reais(efeitos.estorno.valor_total)}).`);
+    linhas.push((efeitos.estorno.produto_nome ? t("livestock.devolveDeAo", "Devolve {{quantidade}} de {{produto_nome}} ao {{local_nome}} ({{valor_total}}).", { quantidade: kg(efeitos.estorno.quantidade), produto_nome: efeitos.estorno.produto_nome, local_nome: efeitos.estorno.local_nome || t("livestock.deposito", "depósito"), valor_total: reais(efeitos.estorno.valor_total) }) : t("livestock.devolveAo", "Devolve {{quantidade}} ao {{local_nome}} ({{valor_total}}).", { quantidade: kg(efeitos.estorno.quantidade), local_nome: efeitos.estorno.local_nome || t("livestock.deposito", "depósito"), valor_total: reais(efeitos.estorno.valor_total) })));
   } else {
-    linhas.push("Não mexe no estoque (o lançamento não baixou do depósito).");
+    linhas.push(t("livestock.naoMexeNoEstoqueOLancamentoNao", "Não mexe no estoque (o lançamento não baixou do depósito)."));
   }
   if (efeitos?.periodo_reaberto) {
-    linhas.push(`Reabre o período de ${diaBR(efeitos.periodo_reaberto.data_lancamento)} com sobra inicial de ${kg(efeitos.periodo_reaberto.sobra_inicial_restaurada_kg)}.`);
+    linhas.push(t("livestock.reabreOPeriodoDeComSobraInicial", "Reabre o período de {{data_lancamento}} com sobra inicial de {{sobra_inicial_restaurada_kg}}.", { data_lancamento: diaBR(efeitos.periodo_reaberto.data_lancamento), sobra_inicial_restaurada_kg: kg(efeitos.periodo_reaberto.sobra_inicial_restaurada_kg) }));
   }
   const n = Number(efeitos?.lotes_a_cancelar ?? 0);
-  if (n > 0) linhas.push(`Tira o lançamento do rateio de ${n} lote${n === 1 ? "" : "s"}.`);
+  if (n > 0) linhas.push(t("livestock.tiraOLancamentoDoRateioDeLotes", { one: "Tira o lançamento do rateio de {{count}} lote.", other: "Tira o lançamento do rateio de {{count}} lotes." }, { count: n }));
   // D-PROD-273 (fatia 4): o que veio depois no depósito tem o custo médio recalculado (outros cochos, saídas, vendas…).
   const m = Number(efeitos?.recalculo?.movimentos ?? 0);
   const d = Number(efeitos?.recalculo?.dependentes ?? 0);
-  if (m > 0) linhas.push(`Recalcula o custo de ${m} movimento${m === 1 ? "" : "s"} lançado${m === 1 ? "" : "s"} depois no depósito${d > 0 ? ` e de ${d} registro${d === 1 ? "" : "s"} que usa${d === 1 ? "" : "m"} esse custo` : ""}.`);
+  if (m > 0) linhas.push(t("livestock.recalculaOCustoDeMovimentoLancadoDepois", "Recalcula o custo de {{m}} movimento{{valor}} lançado{{valor}} depois no depósito{{valor2}}.", { m, valor: m === 1 ? "" : "s", valor2: d > 0 ? t("livestock.eDeRegistrosQueUsamEsseCusto", { one: " e de {{count}} registro que usa esse custo", other: " e de {{count}} registros que usam esse custo" }, { count: d }) : "" }));
   return linhas;
 };
 
@@ -208,13 +207,10 @@ export function usePermissaoCancelarCocho() {
   return { usuario, autorizado };
 }
 
-/** D-PROD-298 — o que o botão diz sem internet. */
-export const TEXTO_EXCLUSAO_SEM_INTERNET = "Sem internet: a exclusão fica no celular e vai ao sistema quando a internet voltar.";
-
 /**
  * @param {{ evento: any, onCancelado?: () => void, rotulo?: string }} props
  */
-export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = "Excluir lançamento" }) {
+export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = t("livestock.excluirLancamento", "Excluir lançamento") }) {
   const queryClient = useQueryClient();
   const [aberto, setAberto] = React.useState(false);
   const [motivo, setMotivo] = React.useState(MOTIVO_EXCLUSAO_MAPA);
@@ -270,11 +266,11 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
 
   const estado = (() => {
     // D-PROD-298: sem internet, a exclusão fica no aparelho e sobe quando a internet voltar.
-    if (!online) return { habilitado: true, motivo: TEXTO_EXCLUSAO_SEM_INTERNET };
-    if (pendenteAgora) return { habilitado: true, motivo: "Exclusão anterior sem confirmação do servidor: abra para reenviar a mesma operação." };
+    if (!online) return { habilitado: true, motivo: t("livestock.semInternetAExclusaoFicaNoCelular", "Sem internet: a exclusão fica no celular e vai ao sistema quando a internet voltar.") };
+    if (pendenteAgora) return { habilitado: true, motivo: t("livestock.exclusaoAnteriorSemConfirmacaoDoServidorAbra", "Exclusão anterior sem confirmação do servidor: abra para reenviar a mesma operação.") };
     if (negadoNoServidor) return { habilitado: false, motivo: MENSAGENS_CODIGO.ACAO_NAO_PERMITIDA };
-    if (elegibilidade.isError) return { habilitado: false, motivo: "Não foi possível verificar no servidor. Nada foi alterado.", tentarDeNovo: true };
-    if (!e || elegibilidade.isFetching) return { habilitado: false, motivo: "Conferindo no servidor…", verificando: true };
+    if (elegibilidade.isError) return { habilitado: false, motivo: t("livestock.naoFoiPossivelVerificarNoServidorNada", "Não foi possível verificar no servidor. Nada foi alterado."), tentarDeNovo: true };
+    if (!e || elegibilidade.isFetching) return { habilitado: false, motivo: t("livestock.conferindoNoServidor2", "Conferindo no servidor…"), verificando: true };
     if (!e.elegivel) return { habilitado: false, motivo: mensagemDoCancelamento(e.codigo, e.reason, e.detalhes ?? {}) };
     return { habilitado: true, motivo: null };
   })();
@@ -282,19 +278,19 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
   // D-PROD-298: sem internet, confirma e guarda a exclusão (o servidor confere tudo quando ela subir).
   const excluirSemInternet = async () => {
     const ok = await pedirConfirmacao({
-      titulo: "Excluir lançamento sem internet?",
+      titulo: t("livestock.excluirLancamentoSemInternet", "Excluir lançamento sem internet?"),
       descricao:
-        "A exclusão fica guardada neste celular e vai ao sistema quando a internet voltar. Lá, o estoque volta ao depósito e o período anterior é reaberto. Se o sistema recusar, ela aparece em \"Sincronização\".",
-      textoConfirmar: "Excluir",
+        t("livestock.aExclusaoFicaGuardadaNesteCelularE", "A exclusão fica guardada neste celular e vai ao sistema quando a internet voltar. Lá, o estoque volta ao depósito e o período anterior é reaberto. Se o sistema recusar, ela aparece em \"Sincronização\"."),
+      textoConfirmar: t("common.excluir", "Excluir"),
       perigo: true,
     });
     if (!ok) return;
     const pendente = lerPendenteCocho(escopo, evento.id);
     try {
-      await cancelarLancamentoCochoSemInternet({ evento, motivo: pendente?.motivo || MOTIVO_EXCLUSAO_MAPA, operationId: pendente?.operation_id || novaChave() });
+      await cancelarLancamentoCochoSemInternet({ evento, motivo: pendente?.motivo || "Excluído pelo histórico do mapa", operationId: pendente?.operation_id || novaChave() });
       limparPendente(escopo, evento.id);
       setCancelado(true);
-      toast.success("Lançamento excluído.");
+      toast.success(t("livestock.lancamentoExcluido2", "Lançamento excluído."));
       // Sem gravar no cache: as telas releem e a visão do que espera envio tira o lançamento.
       await invalidarCachesDoMapa(queryClient, [
         "suplementacao-ponto", "eventos-ponto", "ultimo-evento-ponto", "eventos-recentes-ponto", "mapa-eventos-supl", "mapa-pontos-supl",
@@ -303,7 +299,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
       window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: ["eventosSuplementacao", "estoqueLotes"] } }));
       onCancelado?.();
     } catch (erro) {
-      toast.error(/** @type {any} */ (erro)?.message || "Não foi possível excluir agora.");
+      toast.error(/** @type {any} */ (erro)?.message || t("livestock.naoFoiPossivelExcluirAgora", "Não foi possível excluir agora."));
     }
   };
 
@@ -331,10 +327,10 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
     if (!valor && enviando) return;
     if (!valor && desconhecido) {
       pedirConfirmacao({
-        titulo: "Exclusão sem confirmação",
-        descricao: "O servidor ainda não confirmou esta exclusão. A operação fica guardada e será reenviada com a mesma chave quando você abrir de novo. Fechar mesmo assim?",
-        textoConfirmar: "Fechar",
-        textoCancelar: "Continuar aqui",
+        titulo: t("livestock.exclusaoSemConfirmacao", "Exclusão sem confirmação"),
+        descricao: t("livestock.oServidorAindaNaoConfirmouEstaExclusao", "O servidor ainda não confirmou esta exclusão. A operação fica guardada e será reenviada com a mesma chave quando você abrir de novo. Fechar mesmo assim?"),
+        textoConfirmar: t("common.fechar", "Fechar"),
+        textoCancelar: t("livestock.continuarAqui", "Continuar aqui"),
       }).then((ok) => {
         if (ok) setAberto(false);
       });
@@ -356,7 +352,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
       setDesconhecido(false);
       setAberto(false);
       setCancelado(true);
-      toast.success("Lançamento excluído.");
+      toast.success(t("livestock.lancamentoExcluido2", "Lançamento excluído."));
       await recarregar(queryClient, evento);
       onCancelado?.();
     } catch (erro) {
@@ -408,7 +404,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
         </Button>
         {estado.tentarDeNovo ? (
           <Button type="button" variant="ghost" size="sm" className="ds-botao--texto h-8 text-xs text-[color:var(--ds-texto-2)]" onClick={() => elegibilidade.refetch()}>
-            Verificar de novo
+            {t("livestock.verificarDeNovo", "Verificar de novo")}
           </Button>
         ) : null}
       </div>
@@ -420,19 +416,19 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
       <B1Janela
         aberto={aberto}
         onFechar={() => fechar(false)}
-        titulo="Excluir lançamento do cocho"
+        titulo={t("livestock.excluirLancamentoDoCocho", "Excluir lançamento do cocho")}
         descricao={
           <>
               {evento.ponto_nome ? `${evento.ponto_nome} · ` : ""}
-              {evento.produto || "Suplementação"}
-              {evento.data_lancamento ? ` · ${diaBR(evento.data_lancamento)}` : ""}. O lançamento sai dos históricos do cocho, do pasto e do lote e o estoque volta ao depósito; o registro da exclusão fica na auditoria.
+              {evento.produto || t("livestock.suplementacao", "Suplementação")}
+              {tn("livestock.oLancamentoSaiDosHistoricosDoCocho", "{{valor}}. O lançamento sai dos históricos do cocho, do pasto e do lote e o estoque volta ao depósito; o registro da exclusão fica na auditoria.", { valor: evento.data_lancamento ? ` · ${diaBR(evento.data_lancamento)}` : "" })}
           </>
         }
       >
-          {!online ? <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">Sem conexão. A exclusão só é feita online.</div> : null}
-          {online && elegibilidade.isFetching ? <div role="status" className="text-sm text-[color:var(--ds-texto-2)]">Conferindo no servidor...</div> : null}
+          {!online ? <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">{t("livestock.semConexaoAExclusaoSoEFeita3", "Sem conexão. A exclusão só é feita online.")}</div> : null}
+          {online && elegibilidade.isFetching ? <div role="status" className="text-sm text-[color:var(--ds-texto-2)]">{t("livestock.conferindoNoServidor", "Conferindo no servidor...")}</div> : null}
           {elegivelAgora ? (
-            <ul className="list-disc space-y-0.5 pl-4 text-xs text-[color:var(--ds-texto)]" aria-label="O que a exclusão faz">
+            <ul className="list-disc space-y-0.5 pl-4 text-xs text-[color:var(--ds-texto)]" aria-label={t("livestock.oQueAExclusaoFaz", "O que a exclusão faz")}>
               {descreverEfeitos(e.efeitos).map((linha) => (
                 <li key={linha}>{linha}</li>
               ))}
@@ -449,7 +445,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
           <div className="space-y-2">
             {desconhecido ? (
               <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
-                Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
+                {t("livestock.semConfirmacaoDoServidorAExclusaoPode", "Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.")}
               </div>
             ) : null}
             {recusa ? (
@@ -460,7 +456,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
             <div className="flex justify-end gap-2">
               <BotaoVoltar onClick={() => fechar(false)} disabled={enviando} />
               <Button type="button" variant="destructive" size="sm" disabled={!podeEnviar} onClick={confirmar}>
-                {enviando ? "Excluindo..." : desconhecido ? "Tentar de novo" : "Excluir lançamento"}
+                {enviando ? t("livestock.excluindo", "Excluindo...") : desconhecido ? t("livestock.tentarDeNovo", "Tentar de novo") : t("livestock.excluirLancamento", "Excluir lançamento")}
               </Button>
             </div>
           </div>

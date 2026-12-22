@@ -40,7 +40,7 @@ describe('central de eventos — sem banco (D-PROD-588)', () => {
     reprova((m) => { m.operacoes.find((o) => o.id === m.eventos[0].origem).emite = []; }, 'não declara que emite');
     reprova((m) => { m.operacoes.find((o) => o.id === m.eventos[0].origem).auditoria = ['a', 'b']; }, 'exatamente uma ação de auditoria');
     reprova((m) => { m.eventos[0].entidade = 'Inexistente'; }, 'sem cliente_id, id e empresa_id');
-    reprova((m) => { m.eventos[0].entidade = 'AuditLog'; }, 'sem cliente_id, id e empresa_id');
+    reprova((m) => { m.eventos[0].entidade = 'Usuario'; }, 'sem cliente_id, id e empresa_id');
     reprova((m) => { m.operacoes = m.operacoes.map((o) => (o.tipo === 'leitura' ? { ...o, tipo: 'previa' } : o)); }, 'sem operação de leitura');
     reprova((m) => { m.eventos.push({ ...m.eventos[0], id: 'estoque.copia' }); m.operacoes.find((o) => o.id === m.eventos[0].origem).emite.push('estoque.copia'); }, 'mesma entidade e ação');
   });

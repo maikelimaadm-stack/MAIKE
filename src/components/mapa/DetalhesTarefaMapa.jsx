@@ -3,7 +3,7 @@ import { versaoVista } from "@/lib/offline/versaoVista";
 import React, { useEffect, useState } from "react";
 import { CalendarClock, Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, Paperclip, Pause, Play, Plus, Repeat, RotateCcw, SquarePen, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { atualizarTarefa } from "@/services/tarefasMapaService";
-import { apagarTarefa, tarefaTeveExecucao, MENSAGEM_TAREFA_COM_EXECUCAO, MENSAGEM_TAREFA_JA_CANCELADA, MENSAGEM_TAREFA_SO_NO_CELULAR, MENSAGEM_TAREFA_JA_APAGADA } from "@/services/exclusaoDeTarefaService";
+import { apagarTarefa, tarefaTeveExecucao } from "@/services/exclusaoDeTarefaService";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { excluirFotoGuardada, excluirFotosGuardadasDaTarefa, guardarFotosDaTarefa, enviarOuSepararFotos, EVENTO_TAREFA_COM_FOTOS_ENVIADAS, avisoDeFotosQueNaoCouberam } from "@/services/fotosDeTarefaAguardandoService";
 import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
@@ -21,11 +21,12 @@ import { Cartao, Celula, Chip, Grade, Linha, Nota, RodapePilulas, TituloBloco, V
 import { VAZIO, rotuloDoDia } from "@/components/mapa/detalhes-lote/historicoDoPasto";
 import { TONS } from "@/components/mapa/detalhes-lote/catalogo";
 import FormularioTarefaMapa, { normalizeTaskPriority } from "./FormularioTarefaMapa";
-import HistoricoTarefaPanel, { eventosAguardando, situacaoNaFila } from "./HistoricoTarefaPanel";
+import HistoricoTarefaPanel, { eventosAguardando, rotuloDoEvento, situacaoNaFila } from "./HistoricoTarefaPanel";
 import AcoesTarefa from "./AcoesTarefa";
 import ComentariosTarefa from "./ComentariosTarefa";
 import { acoesPossiveis, estaAtrasada, formatarDuracao, normalizarStatus, tempoTrabalhadoSegundos } from "@/lib/tarefas/regrasDaTarefa";
 import { podeAgirNaTarefa, useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
+import { AVISO_DA_TAREFA_AO_MAPA } from "@/lib/tarefas/avisoDaTarefaAoMapa";
 import { acoesAguardandoDaTarefa } from "@/services/tarefasAcoesService";
 import { eventosDaFilaDeEnvio } from "@/services/sincronizacaoService";
 // Sem uso (o stub devolve null), como antes: a importação só mantém o arquivo
@@ -33,6 +34,8 @@ import { eventosDaFilaDeEnvio } from "@/services/sincronizacaoService";
 import TarefaResumoVisual from "./TarefaResumoVisual";
 import FotosTarefaGaleria from "@/components/tarefas/FotosTarefaGaleria";
 import "@/styles/mk-dp-tarefa.css";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /*
  * Detalhe da TAREFA aberto pelo mapa no desenho do Detalhes do Lote v12
@@ -60,9 +63,6 @@ import "@/styles/mk-dp-tarefa.css";
  * `usePodeExcluirEventoTarefa`), seja o detalhe aberto pelo mapa ou pela
  * Gestão de Tarefas.
  */
-
-/** O que o mapa relê depois de mexer numa tarefa (editar, agir, excluir): só as tarefas e o histórico delas. */
-const CHAVES_DO_MAPA_DA_TAREFA = ["tarefas", "historicoTarefa"];
 
 /** Últimos eventos no corpo; o histórico inteiro fica no "Ver histórico". */
 const ULTIMOS_EVENTOS = 5;
@@ -178,12 +178,12 @@ function diasDosEventos(eventos) {
     grupo.cartoes.push({
       chave: String(item?.id ?? `evento-${i}`),
       Icone: ICONE_DO_EVENTO[item?.evento] || History,
-      titulo: item?.evento || "Evento",
+      titulo: rotuloDoEvento(item?.evento) || t("activities.evento", "Evento"),
       linhas: [
-        { rotulo: "Detalhe", valor: item?.descricao || VAZIO },
+        { rotulo: t("activities.detalhe", "Detalhe"), valor: item?.descricao || VAZIO },
         // D-PROD-398: quem fez, e a ação que ainda está no celular.
-        ...(autor ? [{ rotulo: "Por", valor: autor }] : []),
-        ...(item?._aguardando ? [{ rotulo: "Situação", valor: situacaoNaFila(item) }] : []),
+        ...(autor ? [{ rotulo: t("activities.por", "Por"), valor: autor }] : []),
+        ...(item?._aguardando ? [{ rotulo: t("common.situacao", "Situação"), valor: situacaoNaFila(item) }] : []),
       ],
     });
   });
@@ -231,7 +231,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   // galeria (abrem em tela cheia) e podem ser excluídas antes de subir.
   const fotosGuardadas = useFotosGuardadasDaTarefa(tarefa?.id);
   const excluirGuardada = async (chave) => {
-    const ok = await confirmarExclusao("Excluir esta foto? Ela ainda não foi enviada e sai do celular.");
+    const ok = await confirmarExclusao(t("activities.excluirEstaFotoElaAindaNaoFoi", "Excluir esta foto? Ela ainda não foi enviada e sai do celular."));
     if (ok) await excluirFotoGuardada(chave);
   };
   const [showHistorico, setShowHistorico] = useState(false);
@@ -396,15 +396,15 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       const { _fotosPerdidas: fotosPerdidas, ...semMarca } = updated ?? {};
       // D-PROD-387: soma ao que a tela já tem (sem internet, a cópia pode não ter a tarefa e a volta vir só com o mudado)
       setCurrentTarefa((antes) => ({ ...antes, ...semMarca }));
-      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
-      toast.success(updated?._isOffline ? "Alteração salva no aparelho — vai ao servidor quando a internet voltar." : "Tarefa atualizada.");
+      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: AVISO_DA_TAREFA_AO_MAPA }));
+      toast.success(updated?._isOffline ? t("activities.alteracaoSalvaNoAparelhoVaiAoServidor", "Alteração salva no aparelho — vai ao servidor quando a internet voltar.") : t("activities.tarefaAtualizada", "Tarefa atualizada."));
       const avisoFotos = avisoDeFotosQueNaoCouberam(fotosPerdidas ?? 0);
       if (avisoFotos) toast.warning(avisoFotos);
       setShowEdit(false);
       onSaved?.(updated);
     },
     onError: (err) => {
-      toast.error(`Erro ao salvar: ${err?.message || 'Tente novamente'}`);
+      toast.error(t("activities.erroAoSalvar", "Erro ao salvar: {{message}}", { message: err?.message || t("activities.tenteNovamente", "Tente novamente") }));
     }
   });
 
@@ -426,7 +426,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     atualizarHistorico(atualizada.id, empresaId);
     setCurrentTarefa(atualizada);
     setAgora(Date.now());
-    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: AVISO_DA_TAREFA_AO_MAPA }));
     onSaved?.(atualizada);
   };
 
@@ -459,7 +459,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const diaDeHoje = hoje || diaDoAparelho;
   const prazoVencido =
     Boolean(diaDoPrazo) && !encerrada && (diaDoPrazo < diaDeHoje || (diaDoPrazo === diaDeHoje && Boolean(horaDoPrazo) && estaAtrasada({ ...currentTarefa, status }, agora, fuso || undefined)));
-  const textoPrazo = diaDoPrazo && horaDoPrazo ? `${dataBR(currentTarefa.data_prevista)} às ${horaDoPrazo}` : dataBR(currentTarefa.data_prevista);
+  const textoPrazo = diaDoPrazo && horaDoPrazo ? t("activities.as", "{{data_prevista}} às {{horaDoPrazo}}", { data_prevista: dataBR(currentTarefa.data_prevista), horaDoPrazo }) : dataBR(currentTarefa.data_prevista);
   // D-PROD-398: tempo trabalhado (somado no servidor + o trecho aberto agora), depois que a tarefa começou.
   const comecou = Boolean(currentTarefa.data_inicio) || Number(currentTarefa.trabalhado_segundos) > 0 || Boolean(currentTarefa.em_andamento_desde);
   const tempoTrabalhado = comecou ? formatarDuracao(tempoTrabalhadoSegundos(currentTarefa, agora)) : "";
@@ -494,7 +494,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
     queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
     queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: AVISO_DA_TAREFA_AO_MAPA }));
     onExcluida?.(currentTarefa);
   };
 
@@ -504,13 +504,13 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
    */
   const explicarComExecucao = () => {
     if (status === "Cancelada") {
-      toast.warning(MENSAGEM_TAREFA_JA_CANCELADA);
+      toast.warning(t("activities.essaTarefaJaFoiFeitaTemExecucao2", "Essa tarefa já foi feita (tem execução). Ela não pode ser apagada. Ela já está cancelada."));
       return;
     }
     const podeCancelar = acoesPossiveis(status).includes("cancelar") && podeAgirNaTarefa(currentTarefa, acesso);
-    toast.warning(MENSAGEM_TAREFA_COM_EXECUCAO, {
+    toast.warning(t("activities.essaTarefaJaFoiFeitaTemExecucao", "Essa tarefa já foi feita (tem execução). Ela não pode ser apagada, só cancelada."), {
       duration: 10000,
-      ...(podeCancelar ? { action: { label: "Cancelar tarefa", onClick: () => setPedidoDeCancelar((n) => n + 1) } } : {}),
+      ...(podeCancelar ? { action: { label: t("activities.cancelarTarefa", "Cancelar tarefa"), onClick: () => setPedidoDeCancelar((n) => n + 1) } } : {}),
     });
   };
 
@@ -522,7 +522,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       explicarComExecucao();
       return;
     }
-    const ok = await confirmarExclusao(`Excluir a tarefa "${titulo || "Tarefa"}"? O histórico dela também sai.`);
+    const ok = await confirmarExclusao(t("activities.excluirATarefaOHistoricoDelaTambem", "Excluir a tarefa \"{{titulo}}\"? O histórico dela também sai.", { titulo: titulo || t("activities.tarefa3", "Tarefa") }));
     if (!ok) return;
     setExcluindo(true);
     try {
@@ -534,19 +534,19 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
         return;
       }
       await aposSair();
-      if (resultado === "so_no_celular") toast.success(MENSAGEM_TAREFA_SO_NO_CELULAR);
-      else if (resultado === "ja_apagada") toast.info(MENSAGEM_TAREFA_JA_APAGADA);
-      else toast.success("Tarefa excluída.");
+      if (resultado === "so_no_celular") toast.success(t("activities.essaTarefaAindaNaoTinhaSidoEnviada", "Essa tarefa ainda não tinha sido enviada. Ela foi apagada do celular."));
+      else if (resultado === "ja_apagada") toast.info(t("activities.essaTarefaJaTinhaSidoApagada", "Essa tarefa já tinha sido apagada."));
+      else toast.success(t("activities.tarefaExcluida", "Tarefa excluída."));
     } catch (erro) {
-      toast.error(`Erro ao excluir: ${getApiErrorMessage(erro, "Tente novamente")}`);
+      toast.error(t("activities.erroAoExcluir", "Erro ao excluir: {{erro}}", { erro: getApiErrorMessage(erro, t("activities.tenteNovamente", "Tente novamente")) }));
     } finally {
       setExcluindo(false);
     }
   };
   // D-PROD-398: Editar só para quem gerencia; Excluir só para quem pode excluir (as regras do servidor).
   const pilulas = [
-    acesso?.gerencia ? { chave: "editar", rotulo: "Editar", icone: SquarePen, onClick: () => setShowEdit(true), title: "Editar tarefa" } : null,
-    acesso?.podeExcluir ? { chave: "excluir", rotulo: "Excluir", icone: Trash2, onClick: excluir, desabilitado: excluindo, title: "Excluir tarefa" } : null,
+    acesso?.gerencia ? { chave: "editar", rotulo: t("common.editar", "Editar"), icone: SquarePen, onClick: () => setShowEdit(true), title: t("activities.editarTarefa", "Editar tarefa") } : null,
+    acesso?.podeExcluir ? { chave: "excluir", rotulo: t("common.excluir", "Excluir"), icone: Trash2, onClick: excluir, desabilitado: excluindo, title: t("activities.excluirTarefa", "Excluir tarefa") } : null,
   ].filter(Boolean);
   const rodape = (
     <>
@@ -554,7 +554,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       {pilulas.length ? (
         // A regra de quem vê é a do servidor (acima), fora da leitura do texto do botão.
         <div data-permissao-explicita="">
-          <RodapePilulas rotulo="Ações da tarefa" itens={pilulas} />
+          <RodapePilulas rotulo={t("activities.acoesDaTarefa", "Ações da tarefa")} itens={pilulas} />
         </div>
       ) : null}
     </>
@@ -564,37 +564,37 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   if (loadingHistorico) {
     eventos = (
       <div role="status" className="mk-dp-hist__estado">
-        Carregando histórico...
+        {t("activities.carregandoHistorico", "Carregando histórico...")}
       </div>
     );
   } else if (erroHistorico && !historico.length) {
     eventos = (
       <div role="alert" className="mk-dp-hist__estado">
-        Não foi possível carregar o histórico.
+        {t("activities.naoFoiPossivelCarregarOHistorico", "Não foi possível carregar o histórico.")}
       </div>
     );
   } else if (ultimosDias.length) {
-    eventos = <LinhaDoTempo dias={ultimosDias} rotulo="Últimos eventos da tarefa" />;
+    eventos = <LinhaDoTempo dias={ultimosDias} rotulo={t("activities.ultimosEventosDaTarefa", "Últimos eventos da tarefa")} />;
   } else {
-    eventos = <Vazio icone={History}>Nenhum evento registrado.</Vazio>;
+    eventos = <Vazio icone={History}>{t("activities.nenhumEventoRegistrado", "Nenhum evento registrado.")}</Vazio>;
   }
 
   return (
     <>
       {/* D-PROD-325: aberta pela lista, a tarefa entra na MESMA janela (sem a lista atrás) e o ‹ volta para ela. */}
-      <CascaDetalhe titulo={titulo} sub="Detalhes da tarefa" rodape={rodape} className="mk-dp-tarefa" onVoltar={onVoltar} anim={anim}>
+      <CascaDetalhe titulo={titulo} sub={t("activities.detalhesDaTarefa", "Detalhes da tarefa")} rodape={rodape} className="mk-dp-tarefa" onVoltar={onVoltar} anim={anim}>
         <Cartao
           icone={ClipboardList}
-          titulo={titulo || "Tarefa"}
+          titulo={titulo || t("activities.tarefa3", "Tarefa")}
           // "Manutenção · Pasto 04": a categoria (tipo base) cabe numa linha; o tipo de tarefa está na grade.
           sub={[tipoBase || tipoDaTarefa, local].filter(Boolean).join(" · ") || undefined}
           chip={
             status || prazoVencido ? (
               <>
-                {status ? <Chip className={["mk-dp-tarefa__status", CLASSE_DO_STATUS[status]].filter(Boolean).join(" ")}>{status}</Chip> : null}
+                {status ? <Chip className={["mk-dp-tarefa__status", CLASSE_DO_STATUS[status]].filter(Boolean).join(" ")}>{mostrarGravado(status)}</Chip> : null}
                 {prazoVencido ? (
                   <Chip className="mk-dp-tarefa__atrasada" style={ESTILO_ATRASADA} data-mk-atrasada="">
-                    ATRASADA
+                    {t("activities.atrasada", "ATRASADA")}
                   </Chip>
                 ) : null}
               </>
@@ -602,68 +602,68 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
           }
         />
 
-        <TituloBloco>Informações da tarefa</TituloBloco>
+        <TituloBloco>{t("activities.informacoesDaTarefa", "Informações da tarefa")}</TituloBloco>
         <Cartao>
           <Grade>
-            <Celula rotulo="Prioridade" valor={prioridade.toUpperCase()} bolinha={COR_PRIORIDADE[prioridade]} />
-            <Celula rotulo="Tipo de tarefa" valor={tipoDaTarefa || VAZIO} />
-            <Celula rotulo="Grupo" valor={textoLimpo(currentTarefa.grupo_atividade_nome) || VAZIO} />
-            <Celula rotulo="Área/Local" valor={areaLocal} />
-            <Celula rotulo="Solicitante / Responsável" valor={solicitanteResponsavel} />
-            <Celula rotulo="Data do pedido" valor={dataBR(currentTarefa.data_pedido)} />
+            <Celula rotulo={t("activities.prioridade", "Prioridade")} valor={mostrarGravado(prioridade, "prioridade").toUpperCase()} bolinha={COR_PRIORIDADE[prioridade]} />
+            <Celula rotulo={t("activities.tipoDeTarefa", "Tipo de tarefa")} valor={tipoDaTarefa || VAZIO} />
+            <Celula rotulo={t("activities.grupo", "Grupo")} valor={textoLimpo(currentTarefa.grupo_atividade_nome) || VAZIO} />
+            <Celula rotulo={t("activities.areaLocal", "Área/Local")} valor={areaLocal} />
+            <Celula rotulo={t("activities.solicitanteResponsavel", "Solicitante / Responsável")} valor={solicitanteResponsavel} />
+            <Celula rotulo={t("activities.dataDoPedido", "Data do pedido")} valor={dataBR(currentTarefa.data_pedido)} />
             <Celula
-              rotulo="Prazo"
+              rotulo={t("activities.prazo", "Prazo")}
               cor={prazoVencido ? COR_PRAZO_VENCIDO : null}
               valor={
                 prazoVencido ? (
                   <>
                     {textoPrazo}
-                    <span className="mk-dp-tarefa__leitor"> (vencido)</span>
+                    <span className="mk-dp-tarefa__leitor"> {t("activities.vencido", "(vencido)")}</span>
                   </>
                 ) : (
                   textoPrazo
                 )
               }
             />
-            <Celula rotulo="Data de início" valor={dataBR(currentTarefa.data_inicio)} />
-            <Celula rotulo="Data de conclusão" valor={dataBR(currentTarefa.data_conclusao)} />
-            {tempoTrabalhado ? <Celula rotulo="Tempo trabalhado" valor={tempoTrabalhado} /> : null}
-            {mostrarTipoBase ? <Celula rotulo="Tipo base" valor={tipoBase} /> : null}
-            {coordenadas ? <Celula rotulo="Coordenadas" valor={coordenadas} /> : null}
+            <Celula rotulo={t("activities.dataDeInicio", "Data de início")} valor={dataBR(currentTarefa.data_inicio)} />
+            <Celula rotulo={t("activities.dataDeConclusao", "Data de conclusão")} valor={dataBR(currentTarefa.data_conclusao)} />
+            {tempoTrabalhado ? <Celula rotulo={t("activities.tempoTrabalhado", "Tempo trabalhado")} valor={tempoTrabalhado} /> : null}
+            {mostrarTipoBase ? <Celula rotulo={t("activities.tipoBase", "Tipo base")} valor={tipoBase} /> : null}
+            {coordenadas ? <Celula rotulo={t("activities.coordenadas", "Coordenadas")} valor={coordenadas} /> : null}
           </Grade>
         </Cartao>
 
-        <TituloBloco>Descrição</TituloBloco>
+        <TituloBloco>{t("activities.descricao", "Descrição")}</TituloBloco>
         <Cartao className="mk-dp-tarefa__textos">
-          <Linha rotulo={descricao || "Sem descrição."} quebra className={descricao ? "mk-dp-tarefa__descricao" : "mk-dp-tarefa__descricao mk-dp-tarefa__fraco"} />
-          <Linha rotulo="Observações" valor={observacoes || VAZIO} quebra />
-          {obsConclusao ? <Linha rotulo="Obs. conclusão" valor={obsConclusao} quebra /> : null}
+          <Linha rotulo={descricao || t("activities.semDescricao", "Sem descrição.")} quebra className={descricao ? "mk-dp-tarefa__descricao" : "mk-dp-tarefa__descricao mk-dp-tarefa__fraco"} />
+          <Linha rotulo={t("common.observacoes", "Observações")} valor={observacoes || VAZIO} quebra />
+          {obsConclusao ? <Linha rotulo={t("activities.obsConclusao", "Obs. conclusão")} valor={obsConclusao} quebra /> : null}
         </Cartao>
 
         {temFotos || fotosGuardadas.length > 0 ? (
           <>
-            <TituloBloco>Fotos</TituloBloco>
+            <TituloBloco>{t("common.fotos", "Fotos")}</TituloBloco>
             <div className="mk-dp-tarefa__fotos">
               <FotosTarefaGaleria tarefa={currentTarefa} guardadas={fotosGuardadas} onExcluirGuardada={excluirGuardada} />
             </div>
             {fotosGuardadas.length > 0 ? (
               <Nota data-mk-fotos-guardadas="">
-                {fotosGuardadas.length === 1 ? "1 foto aguardando envio" : `${fotosGuardadas.length} fotos aguardando envio`} — sobe quando a internet voltar.
+                {tn("activities.fotosAguardandoEnvioSobeQuandoAInternet", { one: "1 foto aguardando envio — sobe quando a internet voltar.", other: "{{count}} fotos aguardando envio — sobe quando a internet voltar." }, { count: fotosGuardadas.length })}
               </Nota>
             ) : null}
           </>
         ) : null}
 
-        <TituloBloco>Comentários</TituloBloco>
+        <TituloBloco>{t("activities.comentarios", "Comentários")}</TituloBloco>
         <ComentariosTarefa tarefa={currentTarefa} acesso={acesso} onComentou={aposComentario} />
 
-        <TituloBloco link="Ver histórico" onLink={() => setShowHistorico(true)}>
-          Últimos eventos
+        <TituloBloco link={t("activities.verHistorico", "Ver histórico")} onLink={() => setShowHistorico(true)}>
+          {t("activities.ultimosEventos", "Últimos eventos")}
         </TituloBloco>
         {eventos}
       </CascaDetalhe>
 
-      <LancLoteDialogo open={showEdit} onOpenChange={setShowEdit} titulo="Editar tarefa" lotes={[{ nome: currentTarefa.titulo }]} largo>
+      <LancLoteDialogo open={showEdit} onOpenChange={setShowEdit} titulo={t("activities.editarTarefa", "Editar tarefa")} lotes={[{ nome: currentTarefa.titulo }]} largo>
             <FormularioTarefaMapa
               key={`${currentTarefa.id}-${currentTarefa.coordenadas?.lat || 'sem-lat'}-${currentTarefa.coordenadas?.lng || 'sem-lng'}`}
               tarefa={currentTarefa}
@@ -684,7 +684,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
             />
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo="Histórico da tarefa" lotes={[{ nome: currentTarefa.titulo }]} largo somenteLeitura>
+      <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo={t("activities.historicoDaTarefa", "Histórico da tarefa")} lotes={[{ nome: currentTarefa.titulo }]} largo somenteLeitura>
         <HistoricoTarefaPanel
           tarefaId={currentTarefa.id}
           empresaId={currentTarefa.empresa_id ?? null}

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * D-PROD-414 — mover lotes no mapa do Google (site e app) com o botão "Mover" ligado.
  *
@@ -51,9 +52,9 @@ export function toqueNoPastoAoMover({ pego, areaTocadaId }) {
  */
 export function fraseDoLotePego(pego, nomeDoPasto = "") {
   const n = pego.lotes.length;
-  const quem = n === 1 ? `Lote ${pego.lotes[0]?.nome || ""}`.trim() : `${n} lotes`;
+  const quem = n === 1 ? t("maps.loteNome", "Lote {{nome}}", { nome: pego.lotes[0]?.nome || "" }).trim() : t("maps.nLotes", "{{n}} lotes", { n });
   const de = nomeDoPasto ? ` (${nomeDoPasto})` : "";
-  return `${quem}${de}: toque no pasto de destino`;
+  return t("livestock.toqueNoPastoDeDestino", "{{quem}}{{de}}: toque no pasto de destino", { quem, de });
 }
 
 /**
@@ -62,7 +63,7 @@ export function fraseDoLotePego(pego, nomeDoPasto = "") {
  * @param {boolean} arrasta
  */
 export function fraseDoMoverLotes(arrasta) {
-  return arrasta ? "Mover lotes: segure o lote e arraste até o pasto de destino" : "Mover lotes: toque no lote que quer mover";
+  return arrasta ? t("livestock.moverLotesSegureOLoteEArraste", "Mover lotes: segure o lote e arraste até o pasto de destino") : t("livestock.moverLotesToqueNoLoteQueQuer", "Mover lotes: toque no lote que quer mover");
 }
 
 /**

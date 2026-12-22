@@ -129,7 +129,7 @@ describe("T4: seletor no menu do usuário", () => {
     expect(layout).toMatch(/<MenuDaContaSuspenso\s+grupos=\{itensDaConta\}/);
     expect(menuDaConta).toContain('testId: "seletor-tema"');
     expect(menuDaConta).toContain("OPCOES_DO_TEMA");
-    expect(menuDaConta).toMatch(/valor: "sistema", rotulo: "Sistema"[\s\S]*valor: "claro", rotulo: "Claro"[\s\S]*valor: "escuro", rotulo: "Escuro"/);
+    expect(menuDaConta).toMatch(/valor: "sistema", [^\n]*"Sistema"[\s\S]*valor: "claro", [^\n]*"Claro"[\s\S]*valor: "escuro", [^\n]*"Escuro"/);
     expect(layout).not.toMatch(/isAppNativo\(\)[^\n]*tema/);
   });
 });

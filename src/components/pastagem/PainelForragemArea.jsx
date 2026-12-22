@@ -17,6 +17,8 @@ import { Acao, Cartao, Linha, TituloBloco } from "@/components/mapa/detalhes-lot
 import { massaDaMedicao } from "@/domain/pastagem/massaDeForragem";
 import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
 import PlanoPastejoLinhas from "./PlanoPastejoLinhas";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Cores das bolinhas da situação: as do farol do mapa (uma fonte só, D-PROD-568). */
 const COR_SITUACAO = COR_SITUACAO_FORRAGEM;
@@ -24,12 +26,12 @@ const COR_SITUACAO = COR_SITUACAO_FORRAGEM;
 const CHAVE = "medicoesForragem";
 /** D-PROD-223: ocupação e última saída de lote por pasto (farol estimado). */
 const CHAVE_DESCANSO = "descansoPastos";
-const diasTexto = (n) => `${n} ${n === 1 ? "dia" : "dias"}`;
+const diasTexto = (n) => t("livestock.dias2", { one: "{{count}} dia", other: "{{count}} dias" }, { count: n });
 /** D-PROD-223: de onde vem cada parâmetro do pasto. */
-const ORIGEM = Object.freeze({ PASTO: "do pasto", CULTURA: "da cultura" });
-const fmt = (v, casas = 1) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }));
-const fmtCm = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-const fmtInt = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+const ORIGEM = Object.freeze({ get PASTO() { return t("livestock.doPasto3", "do pasto"); }, get CULTURA() { return t("livestock.daCultura", "da cultura"); } });
+const fmt = (v, casas = 1) => (v === null || v === undefined ? "—" : numeroNaTela(Number(v), { minimumFractionDigits: casas, maximumFractionDigits: casas }));
+const fmtCm = (v) => numeroNaTela(Number(v), { maximumFractionDigits: 1 });
+const fmtInt = (v) => numeroNaTela(Number(v), { maximumFractionDigits: 0 });
 const dia = (m) => formatarDia(String(m?.data_medicao ?? "").slice(0, 10));
 
 /**
@@ -38,13 +40,13 @@ const dia = (m) => formatarDia(String(m?.data_medicao ?? "").slice(0, 10));
  * @param {any} m @param {number|null} [kgMsPorCm]
  */
 export const resumoDaMedicao = (m, kgMsPorCm = null) => {
-  const partes = [m.metodo === "OLHO" ? "No olho" : `Régua ${fmt(m.altura_media_cm)} cm`];
+  const partes = [m.metodo === "OLHO" ? t("livestock.noOlho", "No olho") : t("livestock.reguaCm", "Régua {{altura}} cm", { altura: fmt(m.altura_media_cm) })];
   if (m.situacao) partes.push(ROTULO_SITUACAO[m.situacao] ?? m.situacao);
-  if (m.massa_seca_kg_ha !== null && m.massa_seca_kg_ha !== undefined) partes.push(`${fmtInt(m.massa_seca_kg_ha)} kg MS/ha`);
-  else if (m.massa_verde_kg_ha !== null && m.massa_verde_kg_ha !== undefined) partes.push(`${fmtInt(m.massa_verde_kg_ha)} kg/ha verde`);
+  if (m.massa_seca_kg_ha !== null && m.massa_seca_kg_ha !== undefined) partes.push(t("livestock.kgMsHa2", "{{massa}} kg MS/ha", { massa: fmtInt(m.massa_seca_kg_ha) }));
+  else if (m.massa_verde_kg_ha !== null && m.massa_verde_kg_ha !== undefined) partes.push(t("livestock.kgHaVerde", "{{massa}} kg/ha verde", { massa: fmtInt(m.massa_verde_kg_ha) }));
   else {
     const estimada = kgMsPorCm ? massaDaMedicao(m, kgMsPorCm) : null;
-    if (estimada) partes.push(`≈ ${fmtInt(estimada.kg_ms_ha)} kg MS/ha`);
+    if (estimada) partes.push(t("livestock.kgMsHa3", "≈ {{massa}} kg MS/ha", { massa: fmtInt(estimada.kg_ms_ha) }));
   }
   return partes.join(" · ");
 };
@@ -140,9 +142,9 @@ export default function PainelForragemArea({ area }) {
   const plano = usePlanoDoPasto({ area, cultura, hoje });
   const kgMsPorCm = plano?.densidade?.kg_ms_por_cm ?? null;
   const textoParametros = [
-    parametros.altura_entrada_cm !== null ? `entrada ${fmtCm(parametros.altura_entrada_cm)} cm (${ORIGEM[parametros.origem.altura_entrada_cm]})` : null,
-    parametros.altura_saida_cm !== null ? `saída ${fmtCm(parametros.altura_saida_cm)} cm (${ORIGEM[parametros.origem.altura_saida_cm]})` : null,
-    parametros.dias_descanso !== null ? `descanso ${diasTexto(parametros.dias_descanso)} (${ORIGEM[parametros.origem.dias_descanso]})` : null,
+    parametros.altura_entrada_cm !== null ? t("livestock.entradaCm", "entrada {{altura}} cm ({{origem}})", { altura: fmtCm(parametros.altura_entrada_cm), origem: ORIGEM[parametros.origem.altura_entrada_cm] }) : null,
+    parametros.altura_saida_cm !== null ? t("livestock.saidaCm2", "saída {{altura}} cm ({{origem}})", { altura: fmtCm(parametros.altura_saida_cm), origem: ORIGEM[parametros.origem.altura_saida_cm] }) : null,
+    parametros.dias_descanso !== null ? t("livestock.descanso2", "descanso {{dias}} ({{origem}})", { dias: diasTexto(parametros.dias_descanso), origem: ORIGEM[parametros.origem.dias_descanso] }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -154,21 +156,21 @@ export default function PainelForragemArea({ area }) {
   };
 
   const excluir = async (m) => {
-    const ok = await confirmarExclusao(`Excluir a medição de ${dia(m)} (${resumoDaMedicao(m, kgMsPorCm)})?`);
+    const ok = await confirmarExclusao(t("livestock.excluirAMedicaoDe2", "Excluir a medição de {{m}} ({{m2}})?", { m: dia(m), m2: resumoDaMedicao(m, kgMsPorCm) }));
     if (!ok) return;
     try {
       await excluirMedicaoForragem(m.id);
       atualizadas(await updateMapaCachedData(CHAVE, empresaId, (itens) => (itens || []).filter((i) => i.id !== m.id)));
-      notifySuccess("Medição excluída");
+      notifySuccess(t("livestock.medicaoExcluida", "Medição excluída"));
     } catch (erro) {
-      notifyError("Erro ao excluir a medição", getApiErrorMessage(erro));
+      notifyError(t("livestock.erroAoExcluirAMedicao", "Erro ao excluir a medição"), getApiErrorMessage(erro));
     }
   };
 
   if (!area?.id) return null;
 
   const dialogo = (
-    <LancLoteDialogo open={aberto} onOpenChange={setAberto} titulo="Medição de Forragem" lotes={area?.nome ? [{ nome: area.nome }] : undefined} largo>
+    <LancLoteDialogo open={aberto} onOpenChange={setAberto} titulo={t("livestock.medicaoDeForragem", "Medição de Forragem")} lotes={area?.nome ? [{ nome: area.nome }] : undefined} largo>
       {aberto ? (
         <FormularioMedicaoForragem
           area={area}
@@ -186,9 +188,9 @@ export default function PainelForragemArea({ area }) {
   );
 
   return (
-    <section className="mk-dp-forragem" aria-label="Forragem do pasto" data-testid="painel-forragem">
-      <TituloBloco link="Medição de Forragem" onLink={() => setAberto(true)}>
-        Forragem
+    <section className="mk-dp-forragem" aria-label={t("livestock.forragemDoPasto", "Forragem do pasto")} data-testid="painel-forragem">
+      <TituloBloco link={t("livestock.medicaoDeForragem", "Medição de Forragem")} onLink={() => setAberto(true)}>
+        {t("livestock.forragem", "Forragem")}
       </TituloBloco>
       <Cartao>
         {farol ? (
@@ -201,12 +203,12 @@ export default function PainelForragemArea({ area }) {
             valor={
               "estimado" in farol ? (
                 <span data-testid="farol-forragem-estimado">
-                  {`lote saiu há ${diasTexto(farol.diasDesdeSaida)} · descanso ${farol.origemDescanso === "PASTO" ? "do pasto" : "da cultura"} ${diasTexto(farol.diasDescanso)}`}
+                  {(farol.origemDescanso === "PASTO" ? t("livestock.loteSaiuHaDescansoDoPasto", "lote saiu há {{diasDesdeSaida}} · descanso do pasto {{diasDescanso}}", { diasDesdeSaida: diasTexto(farol.diasDesdeSaida), diasDescanso: diasTexto(farol.diasDescanso) }) : t("livestock.loteSaiuHaDescansoDaCultura", "lote saiu há {{diasDesdeSaida}} · descanso da cultura {{diasDescanso}}", { diasDesdeSaida: diasTexto(farol.diasDesdeSaida), diasDescanso: diasTexto(farol.diasDescanso) }))}
                 </span>
               ) : (
                 [
-                  farol.dias === null ? null : farol.dias === 0 ? "medido hoje" : `há ${farol.dias} ${farol.dias === 1 ? "dia" : "dias"}`,
-                  farol.vencida ? `vencida (mais de ${DIAS_VALIDADE_FORRAGEM} dias)` : null,
+                  farol.dias === null ? null : farol.dias === 0 ? t("livestock.medidoHoje", "medido hoje") : t("livestock.haDias", { one: "há {{count}} dia", other: "há {{count}} dias" }, { count: farol.dias }),
+                  farol.vencida ? t("livestock.vencidaMaisDeDias", "vencida (mais de {{dias}} dias)", { dias: DIAS_VALIDADE_FORRAGEM }) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ") || null
@@ -216,10 +218,10 @@ export default function PainelForragemArea({ area }) {
         ) : null}
         {textoParametros ? (
           // D-PROD-223: alturas e descanso que valem para o pasto, e de onde vem cada um.
-          <Linha rotulo="Parâmetros de manejo" valor={<span data-testid="parametros-do-pasto">{textoParametros}</span>} quebra />
+          <Linha rotulo={t("livestock.parametrosDeManejo", "Parâmetros de manejo")} valor={<span data-testid="parametros-do-pasto">{textoParametros}</span>} quebra />
         ) : null}
         {estimativa?.emPastejo ? (
-          <Linha data-testid="forragem-em-pastejo" rotulo="Em pastejo" sub="lote no pasto agora (sem estimativa pelos dias de descanso)" />
+          <Linha data-testid="forragem-em-pastejo" rotulo={t("livestock.emPastejo", "Em pastejo")} sub={t("livestock.loteNoPastoAgoraSemEstimativaPelos", "lote no pasto agora (sem estimativa pelos dias de descanso)")} />
         ) : null}
         <PlanoPastejoLinhas plano={plano} hoje={hoje} />
         {ultima ? (
@@ -231,10 +233,10 @@ export default function PainelForragemArea({ area }) {
             valor={`${dia(ultima)}${ultima.registrado_por_nome ? ` · ${ultima.registrado_por_nome}` : ""}`}
           />
         ) : (
-          <Linha rotulo="Nenhuma medição registrada." />
+          <Linha rotulo={t("livestock.nenhumaMedicaoRegistrada", "Nenhuma medição registrada.")} />
         )}
         {doPasto.length > 0 ? (
-          <ul className="mk-dp-forragem__lista" aria-label="Últimas medições">
+          <ul className="mk-dp-forragem__lista" aria-label={t("livestock.ultimasMedicoes", "Últimas medições")}>
             {doPasto.slice(0, 5).map((m) => (
               <li key={m.id}>
                 <Linha
@@ -245,8 +247,8 @@ export default function PainelForragemArea({ area }) {
                   valor={
                     <>
                       {resumoDaMedicao(m, kgMsPorCm)}
-                      <Acao tom="perigo" onClick={() => excluir(m)} aria-label={`Excluir a medição de ${dia(m)}`}>
-                        Excluir
+                      <Acao tom="perigo" onClick={() => excluir(m)} aria-label={t("livestock.excluirAMedicaoDe", "Excluir a medição de {{m}}", { m: dia(m) })}>
+                        {t("common.excluir", "Excluir")}
                       </Acao>
                     </>
                   }

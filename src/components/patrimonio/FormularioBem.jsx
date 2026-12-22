@@ -38,12 +38,14 @@ import {
   usaCustoDeUso,
   validarBem,
 } from "@/components/patrimonio/bemFormulario";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_BEM_ID = "formulario-bem-patrimonial-base1";
 const FORMULARIO_TIPO_RAPIDO_ID = "formulario-tipo-rapido-bem";
 
 /** D-PROD-202: unidade do "Custo por hora/km" pelo medidor do bem (snapshot na linha de máquina da atividade). */
-const SUFIXO_DO_CUSTO = /** @type {Record<string, string>} */ ({ HORIMETRO: "R$/h", ODOMETRO: "R$/km", CICLOS: "R$/ciclo" });
+const SUFIXO_DO_CUSTO = /** @type {Record<string, string>} */ ({ HORIMETRO: "/h", ODOMETRO: "/km", CICLOS: "/ciclo" });
 
 /** @typedef {import('./bemFormulario').EstadoBem} EstadoBem */
 /** @typedef {import('./TanquesBem').ProdutoRecusado} ProdutoRecusado */
@@ -100,12 +102,12 @@ function CadastroRapidoTipoBem({ pedido, onFechar, onEscolher }) {
         salto_maximo_medidor: dados.salto_maximo_medidor ?? null,
       });
       await queryClient.invalidateQueries({ queryKey: CHAVE_OPCOES_PATRIMONIO });
-      notifySuccess("Sucesso", "Tipo criado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.tipoCriado", "Tipo criado"));
       onEscolher(criado);
       onFechar();
     } catch (erro) {
       if (lerErroGestao(erro).code === "PATRIMONIO_NOME_DUPLICADO") setDuplicado({ nome: String(dados.nome ?? "") });
-      else notifyWarning("Atenção", mensagemErroPatrimonio(erro, "Não foi possível salvar o tipo."));
+      else notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(erro, t("inventory.naoFoiPossivelSalvarOTipo", "Não foi possível salvar o tipo.")));
     } finally {
       setSalvando(false);
     }
@@ -117,30 +119,30 @@ function CadastroRapidoTipoBem({ pedido, onFechar, onEscolher }) {
     try {
       const existente = await buscarCatalogoPorNome(RECURSOS_CATALOGO.TIPOS, duplicado.nome, { natureza: pedido.natureza });
       if (!existente) {
-        notifyWarning("Atenção", "O tipo com este nome está inativo (ou não está disponível): reative em “⋯ › Gerenciar tipos” ou use outro nome.");
+        notifyWarning(t("common.atencao", "Atenção"), t("inventory.oTipoComEsteNomeEstaInativo", "O tipo com este nome está inativo (ou não está disponível): reative em “⋯ › Gerenciar tipos” ou use outro nome."));
         return;
       }
       setDuplicado(null);
       onEscolher(existente);
       onFechar();
     } catch (erro) {
-      notifyWarning("Atenção", mensagemErroPatrimonio(erro, "Não foi possível procurar o tipo existente."));
+      notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(erro, t("inventory.naoFoiPossivelProcurarOTipoExistente", "Não foi possível procurar o tipo existente.")));
     } finally {
       setProcurando(false);
     }
   };
 
   return (
-    <CadastroRapidoSheet open={Boolean(pedido)} onClose={fechar} title="Novo tipo" formId={FORMULARIO_TIPO_RAPIDO_ID} saving={salvando || procurando}>
+    <CadastroRapidoSheet open={Boolean(pedido)} onClose={fechar} title={t("inventory.novoTipo", "Novo tipo")} formId={FORMULARIO_TIPO_RAPIDO_ID} saving={salvando || procurando}>
       {pedido ? (
         <div data-testid="bem-tipo-rapido">
           <FormularioTipo formId={FORMULARIO_TIPO_RAPIDO_ID} naturezaFixa={pedido.natureza} initialData={{ nome: pedido.nome }} onSubmit={salvar} />
           {duplicado ? (
             <div className="px-3 pb-3">
               <AvisoGestao testId="bem-catalogo-duplicado">
-                <p>Já existe um tipo com este nome neste Tipo de bem. Nada foi gravado.</p>
+                <p>{t("inventory.jaExisteUmTipoComEsteNome", "Já existe um tipo com este nome neste Tipo de bem. Nada foi gravado.")}</p>
                 <button type="button" className="ds-botao ds-botao--secundario mt-1 min-h-8 rounded-full border border-[var(--ds-aviso-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 font-medium [@media(pointer:coarse)]:min-h-11" onClick={usarExistente} disabled={procurando}>
-                  {procurando ? "Procurando…" : "Usar o existente"}
+                  {procurando ? t("inventory.procurando", "Procurando…") : t("inventory.usarOExistente", "Usar o existente")}
                 </button>
               </AvisoGestao>
             </div>
@@ -302,7 +304,7 @@ export default function FormularioBem({
     if (chaves.length) {
       setErros(novos);
       setAba(abaDoCampo(chaves[0]));
-      notifyWarning("Atenção", "Revise os campos destacados.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.reviseOsCamposDestacados", "Revise os campos destacados."));
       return;
     }
     onSubmit(formaDoEstado(form, contexto));
@@ -310,12 +312,12 @@ export default function FormularioBem({
 
   /** @type {Array<{ id: string, label: string }>} */
   const abas = [
-    { id: ABAS_BEM.IDENTIFICACAO, label: "Identificação" },
-    { id: ABAS_BEM.PROPRIEDADE, label: "Propriedade e responsáveis" },
-    { id: ABAS_BEM.CARACTERISTICAS, label: "Características" },
+    { id: ABAS_BEM.IDENTIFICACAO, label: t("inventory.identificacao", "Identificação") },
+    { id: ABAS_BEM.PROPRIEDADE, label: t("inventory.propriedadeEResponsaveis", "Propriedade e responsáveis") },
+    { id: ABAS_BEM.CARACTERISTICAS, label: t("inventory.caracteristicas", "Características") },
   ];
-  if (cap && cap.medidor !== "PROIBIDO") abas.push({ id: ABAS_BEM.OPERACAO, label: "Operação" });
-  abas.push({ id: ABAS_BEM.AQUISICAO, label: "Aquisição e depreciação" });
+  if (cap && cap.medidor !== "PROIBIDO") abas.push({ id: ABAS_BEM.OPERACAO, label: t("inventory.operacao", "Operação") });
+  abas.push({ id: ABAS_BEM.AQUISICAO, label: t("inventory.aquisicaoEDepreciacao", "Aquisição e depreciação") });
 
   /** Seletor de opções da EMPRESA (responsável, parceiro, centro de custo). */
   const seletorDaEmpresa = (/** @type {{ rotulo: string, testId: string, recurso: 'responsaveis'|'parceiros'|'centros-custo', campo: 'responsavel'|'proprietario'|'centro_custo', span: number }} */ s) => (
@@ -328,7 +330,7 @@ export default function FormularioBem({
       onChange={(o) => set(s.campo, s.recurso === "centros-custo" && o ? { id: String(o.id), rotulo: rotuloDoCentro(o) } : referenciaDaOpcao(o))}
       readOnly={readOnly}
       permitirLimpar
-      textoVazio="— Nenhum —"
+      textoVazio={t("inventory.nenhum", "— Nenhum —")}
       span={s.span}
     />
   );
@@ -337,64 +339,64 @@ export default function FormularioBem({
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-identificacao">
       {readOnly && editando ? (
         <CampoTexto
-          label="Nº patrimonial"
+          label={t("inventory.nPatrimonial", "Nº patrimonial")}
           span={2}
           value={String(detalhe.numero ?? "")}
           onChange={() => {}}
           readOnly
-          placeholder="Gerado ao salvar"
+          placeholder={t("inventory.geradoAoSalvar", "Gerado ao salvar")}
         />
       ) : null}
-      <CampoTexto label="Nome" required span={6} value={form.nome} onChange={(v) => set("nome", v)} readOnly={readOnly} maxLength={120} error={erros.nome} placeholder="Ex.: Trator TP-02" />
+      <CampoTexto label={t("common.nome", "Nome")} required span={6} value={form.nome} onChange={(v) => set("nome", v)} readOnly={readOnly} maxLength={120} error={erros.nome} placeholder={t("inventory.exTratorTp02", "Ex.: Trator TP-02")} />
       <CampoTexto
-        label="Código de frota"
+        label={t("inventory.codigoDeFrota", "Código de frota")}
         span={editando ? 2 : 4}
         value={form.codigo_frota}
         onChange={(v) => set("codigo_frota", v)}
         readOnly={readOnly}
         maxLength={16}
         error={erros.codigo_frota}
-        placeholder="Ex.: TP-02"
+        placeholder={t("inventory.exTp02", "Ex.: TP-02")}
       />
-      {editando ? <CampoTexto label="Situação" span={2} value={detalhe.ativo === false ? "Inativo" : "Ativo"} onChange={() => {}} readOnly /> : null}
+      {editando ? <CampoTexto label={t("common.situacao", "Situação")} span={2} value={detalhe.ativo === false ? t("common.inativo", "Inativo") : t("common.ativo", "Ativo")} onChange={() => {}} readOnly /> : null}
       <CampoSelect
-        label="Tipo de bem"
+        label={t("inventory.tipoDeBem", "Tipo de bem")}
         value={form.natureza}
         onChange={escolherNatureza}
         options={OPCOES_TIPO_DE_BEM}
-        placeholder="— Escolha o tipo de bem —"
+        placeholder={t("inventory.escolhaOTipoDeBem", "— Escolha o tipo de bem —")}
         readOnly={readOnly || editando}
         required
         error={erros.natureza || undefined}
         span={4}
       />
       <SeletorPaginadoGestao
-        rotulo="Tipo"
+        rotulo={t("inventory.tipo", "Tipo")}
         testId="bem-seletor-tipo"
         chave={["patrimonio", "tipos", natureza]}
         buscar={({ q, cursor, limit }) => listarOpcoesBem("tipos", null, { q, cursor, limit, natureza })}
         value={form.tipo}
         onChange={escolherTipo}
         readOnly={readOnly}
-        bloqueadoMotivo={natureza ? null : "Escolha o tipo de bem primeiro"}
+        bloqueadoMotivo={natureza ? null : t("inventory.escolhaOTipoDeBemPrimeiro", "Escolha o tipo de bem primeiro")}
         obrigatorio
-        textoVazio="— Escolha o tipo —"
+        textoVazio={t("inventory.escolhaOTipo", "— Escolha o tipo —")}
         erro={erros.tipo || undefined}
         span={8}
         onCriarNovo={podeCriarCatalogo && natureza ? pedirNovoTipo : undefined}
-        rotuloCriarNovo="Novo tipo"
+        rotuloCriarNovo={t("inventory.novoTipo", "Novo tipo")}
       />
       {!natureza && !readOnly ? (
         <div className="col-span-12">
           <AvisoGestao tone="blue" testId="bem-escolha-tipo-de-bem">
-            Escolha o tipo de bem (benfeitoria, máquina, veículo…): ele define as abas e os campos do bem e não muda depois de gravado. Depois escolha o tipo (ou crie um em “+ Novo tipo”).
+            {t("inventory.escolhaOTipoDeBemBenfeitoriaMaquina", "Escolha o tipo de bem (benfeitoria, máquina, veículo…): ele define as abas e os campos do bem e não muda depois de gravado. Depois escolha o tipo (ou crie um em “+ Novo tipo”).")}
           </AvisoGestao>
         </div>
       ) : null}
       {form.natureza === "IMPLEMENTO" ? (
         <div className="b1-form-embutido col-span-12 grid grid-cols-12 gap-x-3 gap-y-2 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3" data-testid="bem-produto">
           <EscolhaSegmentada
-            rotulo="Leva produto (veneno, adubo)?"
+            rotulo={t("inventory.levaProdutoVenenoAdubo", "Leva produto (veneno, adubo)?")}
             opcoes={OPCOES_USA_PRODUTO}
             value={form.usa_produto}
             onChange={(v) => set("usa_produto", /** @type {'SIM'|'NAO'} */ (v))}
@@ -404,7 +406,7 @@ export default function FormularioBem({
           {form.usa_produto === "SIM" ? (
             <>
               <CampoNumero
-                label="Quanto cabe no tanque"
+                label={t("inventory.quantoCabeNoTanque", "Quanto cabe no tanque")}
                 required
                 value={form.capacidade}
                 onChange={(v) => set("capacidade", v)}
@@ -416,7 +418,7 @@ export default function FormularioBem({
                 testId="bem-capacidade"
               />
               <EscolhaSegmentada
-                rotulo="Medida"
+                rotulo={t("inventory.medida", "Medida")}
                 opcoes={OPCOES_UNIDADE_CAPACIDADE}
                 value={form.capacidade_unidade}
                 onChange={(v) => set("capacidade_unidade", v)}
@@ -425,7 +427,7 @@ export default function FormularioBem({
                 testId="bem-capacidade-unidade"
               />
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="bem-produto-dica">
-                No lançamento, o produto é contado por implemento cheio (tanque cheio).
+                {t("inventory.noLancamentoOProdutoEContadoPor", "No lançamento, o produto é contado por implemento cheio (tanque cheio).")}
               </B1TextoDeApoio>
             </>
           ) : null}
@@ -437,7 +439,7 @@ export default function FormularioBem({
   const propriedade = () => (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-propriedade">
       <CampoSelect
-        label="Propriedade"
+        label={t("inventory.propriedade", "Propriedade")}
         value={form.propriedade}
         onChange={escolherPropriedade}
         options={PROPRIEDADES.map((p) => ({ value: p, label: ROTULO_PROPRIEDADE[p] }))}
@@ -446,19 +448,19 @@ export default function FormularioBem({
         span={4}
       />
       {form.propriedade !== "PROPRIO"
-        ? seletorDaEmpresa({ rotulo: "Proprietário", testId: "bem-seletor-proprietario", recurso: "parceiros", campo: "proprietario", span: 8 })
+        ? seletorDaEmpresa({ rotulo: t("inventory.proprietario", "Proprietário"), testId: "bem-seletor-proprietario", recurso: "parceiros", campo: "proprietario", span: 8 })
         : null}
-      {seletorDaEmpresa({ rotulo: "Responsável", testId: "bem-seletor-responsavel", recurso: "responsaveis", campo: "responsavel", span: form.propriedade !== "PROPRIO" ? 6 : 4 })}
-      {seletorDaEmpresa({ rotulo: "Centro de custo", testId: "bem-seletor-centro-custo", recurso: "centros-custo", campo: "centro_custo", span: form.propriedade !== "PROPRIO" ? 6 : 4 })}
+      {seletorDaEmpresa({ rotulo: t("inventory.responsavel", "Responsável"), testId: "bem-seletor-responsavel", recurso: "responsaveis", campo: "responsavel", span: form.propriedade !== "PROPRIO" ? 6 : 4 })}
+      {seletorDaEmpresa({ rotulo: t("inventory.centroDeCusto", "Centro de custo"), testId: "bem-seletor-centro-custo", recurso: "centros-custo", campo: "centro_custo", span: form.propriedade !== "PROPRIO" ? 6 : 4 })}
     </div>
   );
 
   const caracteristicas = () => (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-caracteristicas">
-      <CampoTexto label="Marca" span={4} value={form.marca} onChange={(v) => set("marca", v)} readOnly={readOnly} maxLength={80} />
-      <CampoTexto label="Modelo" span={4} value={form.modelo} onChange={(v) => set("modelo", v)} readOnly={readOnly} maxLength={80} />
+      <CampoTexto label={t("inventory.marca", "Marca")} span={4} value={form.marca} onChange={(v) => set("marca", v)} readOnly={readOnly} maxLength={80} />
+      <CampoTexto label={t("inventory.modelo", "Modelo")} span={4} value={form.modelo} onChange={(v) => set("modelo", v)} readOnly={readOnly} maxLength={80} />
       <CampoTexto
-        label="Ano de fabricação"
+        label={t("inventory.anoDeFabricacao", "Ano de fabricação")}
         span={2}
         value={form.ano_fabricacao}
         onChange={(v) => set("ano_fabricacao", v)}
@@ -468,7 +470,7 @@ export default function FormularioBem({
         error={erros.ano_fabricacao}
       />
       <CampoTexto
-        label="Ano do modelo"
+        label={t("inventory.anoDoModelo", "Ano do modelo")}
         span={2}
         value={form.ano_modelo}
         onChange={(v) => set("ano_modelo", v)}
@@ -478,14 +480,14 @@ export default function FormularioBem({
         error={erros.ano_modelo}
       />
       {aplica("numero_serie") ? (
-        <CampoTexto label="Número de série" span={4} value={form.numero_serie} onChange={(v) => set("numero_serie", v)} readOnly={readOnly} maxLength={40} />
+        <CampoTexto label={t("inventory.numeroDeSerie", "Número de série")} span={4} value={form.numero_serie} onChange={(v) => set("numero_serie", v)} readOnly={readOnly} maxLength={40} />
       ) : null}
       {aplica("chassi") ? (
-        <CampoTexto label="Chassi" span={4} value={form.chassi} onChange={(v) => set("chassi", v)} readOnly={readOnly} maxLength={17} error={erros.chassi} />
+        <CampoTexto label={t("inventory.chassi", "Chassi")} span={4} value={form.chassi} onChange={(v) => set("chassi", v)} readOnly={readOnly} maxLength={17} error={erros.chassi} />
       ) : null}
       {aplica("potencia_cv") ? (
         <CampoNumero
-          label="Potência"
+          label={t("inventory.potencia", "Potência")}
           sufixo="cv"
           value={form.potencia_cv}
           onChange={(v) => set("potencia_cv", v)}
@@ -499,9 +501,9 @@ export default function FormularioBem({
       ) : null}
       {aplica("placa") ? (
         <>
-          <CampoTexto label="Placa" span={4} value={form.placa} onChange={(v) => set("placa", v)} readOnly={readOnly} maxLength={8} error={erros.placa} placeholder="ABC1D23" />
+          <CampoTexto label={t("inventory.placa", "Placa")} span={4} value={form.placa} onChange={(v) => set("placa", v)} readOnly={readOnly} maxLength={8} error={erros.placa} placeholder={t("inventory.abc1d23", "ABC1D23")} />
           <CampoSelect
-            label="UF da placa"
+            label={t("inventory.ufDaPlaca", "UF da placa")}
             value={form.placa_uf}
             onChange={(v) => set("placa_uf", v)}
             options={UFS.map((uf) => ({ value: uf, label: uf }))}
@@ -510,7 +512,7 @@ export default function FormularioBem({
             span={2}
           />
           <CampoTexto
-            label="Renavam"
+            label={t("inventory.renavam", "Renavam")}
             span={4}
             value={form.renavam}
             onChange={(v) => set("renavam", v)}
@@ -523,9 +525,9 @@ export default function FormularioBem({
       ) : null}
       {aplica("material") ? (
         <>
-          <CampoTexto label="Material" span={8} value={form.material} onChange={(v) => set("material", v)} readOnly={readOnly} maxLength={80} placeholder="Ex.: Madeira, alvenaria" />
+          <CampoTexto label={t("inventory.material", "Material")} span={8} value={form.material} onChange={(v) => set("material", v)} readOnly={readOnly} maxLength={80} placeholder={t("inventory.exMadeiraAlvenaria", "Ex.: Madeira, alvenaria")} />
           <CampoTexto
-            label="Ano de conclusão"
+            label={t("inventory.anoDeConclusao", "Ano de conclusão")}
             span={4}
             value={form.ano_conclusao}
             onChange={(v) => set("ano_conclusao", v)}
@@ -538,17 +540,17 @@ export default function FormularioBem({
       ) : null}
       {aplica("compatibilidade") ? (
         <CampoTexto
-          label="Compatibilidade"
+          label={t("inventory.compatibilidade", "Compatibilidade")}
           span={12}
           value={form.compatibilidade}
           onChange={(v) => set("compatibilidade", v)}
           readOnly={readOnly}
           maxLength={255}
-          placeholder="Ex.: Tratores acima de 75 CV"
+          placeholder={t("inventory.exTratoresAcimaDe75Cv", "Ex.: Tratores acima de 75 CV")}
         />
       ) : null}
-      <CampoTextoLongo label="Especificações" value={form.especificacoes} onChange={(v) => set("especificacoes", v)} readOnly={readOnly} maxLength={1000} />
-      <CampoTextoLongo label="Observações" value={form.observacoes} onChange={(v) => set("observacoes", v)} readOnly={readOnly} maxLength={2000} />
+      <CampoTextoLongo label={t("inventory.especificacoes", "Especificações")} value={form.especificacoes} onChange={(v) => set("especificacoes", v)} readOnly={readOnly} maxLength={1000} />
+      <CampoTextoLongo label={t("common.observacoes", "Observações")} value={form.observacoes} onChange={(v) => set("observacoes", v)} readOnly={readOnly} maxLength={2000} />
     </div>
   );
 
@@ -565,17 +567,18 @@ export default function FormularioBem({
         hoje={hoje}
         motivoFixo={
           medidorOperacional
-            ? `Há leitura registrada por ${medidorOperacional.origem === "ATIVIDADE" ? "lançamento de atividade" : "abastecimento"}: o tipo e a leitura inicial não mudam, e um ajuste não pode ser menor que ${formatarNumero(
-                String(medidorOperacional.leitura ?? ""),
-                { locale: LOCALE_BEM, casasMin: 0, casasMax: 4 },
-              )} nem anterior a ${formatarDia(medidorOperacional.data, LOCALE_BEM)}.`
+            ? t("inventory.haLeituraRegistradaPorOTipoE", "Há leitura registrada por {{origem}}: o tipo e a leitura inicial não mudam, e um ajuste não pode ser menor que {{leitura}} nem anterior a {{data}}.", {
+                origem: medidorOperacional.origem === "ATIVIDADE" ? t("inventory.lancamentoDeAtividade", "lançamento de atividade") : t("inventory.abastecimento", "abastecimento"),
+                leitura: formatarNumero(String(medidorOperacional.leitura ?? ""), { casasMin: 0, casasMax: 4 }),
+                data: formatarDia(medidorOperacional.data, LOCALE_BEM),
+              })
             : null
         }
       />
       {usaCustoDeUso(natureza) ? (
         <CampoNumero
-          label="Custo por hora/km"
-          sufixo={SUFIXO_DO_CUSTO[form.medidor.tipo] ?? "R$"}
+          label={t("inventory.custoPorHoraKm", "Custo por hora/km")}
+          sufixo={`${simboloDaEmpresa()}${SUFIXO_DO_CUSTO[form.medidor.tipo] ?? ""}`}
           value={form.custo_uso_unitario}
           onChange={(v) => set("custo_uso_unitario", v)}
           locale={LOCALE_BEM}
@@ -625,7 +628,7 @@ export default function FormularioBem({
   };
 
   return (
-    <CadastroFormShell embedded title={editando ? "Editar bem patrimonial" : "Novo bem patrimonial"}>
+    <CadastroFormShell embedded title={editando ? t("inventory.editarBemPatrimonial", "Editar bem patrimonial") : t("inventory.novoBemPatrimonial", "Novo bem patrimonial")}>
       <div className="mg-b1-record-form">
         <form id={FORMULARIO_BEM_ID} onSubmit={enviar} className="b1 w-full min-h-0" noValidate data-testid="b1-form" data-densidade={DENSIDADE_BASE1}>
           <Base1PanelTabs

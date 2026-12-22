@@ -3,14 +3,15 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { t } from "@/lib/i18n";
 
 export const MARCAS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 70 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 300 },
-  { id: "descricao", label: "Descrição", default: true, sortable: true, width: 300 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 300 },
+  { id: "descricao", get label() { return t("inventory.descricao", "Descrição"); }, default: true, sortable: true, width: 300 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     align: "center",
@@ -44,7 +45,7 @@ export default function TabelaMarcas(props) {
       getFieldValue={getMarcaFieldValue}
       renderCell={renderCell}
       defaultSortKey="nome"
-      emptyText="Nenhuma marca encontrada"
+      emptyText={t("inventory.nenhumaMarcaEncontrada", "Nenhuma marca encontrada")}
       isLoading={props.isLoading}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}

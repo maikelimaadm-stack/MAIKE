@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
-import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
+import { RAIZ_ATIVIDADES, comoLista } from "@/components/lancar-atividade/chavesDasAtividades";
 import {
   concluirServico,
   corrigirRegistroDoDiario,
@@ -15,15 +15,24 @@ import {
   listarServicosConcluidos,
   novoOperationIdDoDiario,
 } from "@/services/maquinasServicoService";
+import { alterarNoAparelho, avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
+import { TIPO_DIARIO_MAQUINA } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { MENSAGEM_DO_REGISTRO } from "./regrasDoServico";
+import { digitadoComVirgula } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
-/** A lista de uma resposta (a lista, ou `{ itens }` / `{ items }`). @param {any} resposta @returns {any[]} */
-export const comoLista = (resposta) => {
-  if (Array.isArray(resposta)) return resposta;
-  if (Array.isArray(resposta?.itens)) return resposta.itens;
-  if (Array.isArray(resposta?.items)) return resposta.items;
-  return [];
-};
+export { comoLista };
+
+/** O deslocamento que ainda não subiu, com a chegada. @param {any} p @param {{ horaFim?: string|null, leituraFim?: unknown, confirmarSalto?: boolean }} chegada */
+const comAChegada = (p, chegada) => ({
+  ...p,
+  corpo: {
+    ...p.corpo,
+    ...(chegada.horaFim ? { hora_fim: String(chegada.horaFim) } : {}),
+    ...(chegada.leituraFim ? { horimetro_final: digitadoComVirgula(String(chegada.leituraFim)).replace(/\./g, "").replace(",", ".") } : {}),
+    ...(chegada.confirmarSalto ? { confirmar_salto: true } : {}),
+  },
+});
 
 /**
  * Os dados das máquinas do serviço da fazenda (artefato: AZ): as máquinas de todos os serviços (`escala`), o diário
@@ -44,7 +53,7 @@ export function useMaquinasDoServico(fazenda) {
   const queryClient = useQueryClient();
   const ligado = Boolean(fazenda);
   const escala = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda], queryFn: () => listarMaquinasDoServico(fazenda).then(comoLista), enabled: ligado });
-  const diario = useQuery({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda], queryFn: () => listarDiarioDasMaquinas(fazenda).then(comoLista), enabled: ligado });
+  const diario = useQuery({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda], queryFn: () => listarDiarioDasMaquinas(fazenda).then(comoLista).then((lista) => comOsDoAparelho(TIPO_DIARIO_MAQUINA, lista, { paraTela: (p) => (p?.tela?.empresa_id === fazenda ? p.corpo : null) })), enabled: ligado });
   const conclusoes = useQuery({ queryKey: [RAIZ_ATIVIDADES, "servicos-concluidos", fazenda], queryFn: () => listarServicosConcluidos(fazenda).then(comoLista), enabled: ligado });
 
   const reler = () => {
@@ -58,29 +67,32 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (dados) => escalarMaquina(dados),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Máquina colocada no serviço.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.maquinaColocadaNoServico", "Máquina colocada no serviço."));
     },
   });
   const editar = useMutation({
     /** @param {{ id: string, dados: Record<string, any> }} vars */
     mutationFn: (vars) => editarMaquinaDoServico(vars.id, vars.dados),
     onSuccess: reler,
-    onError: (err) => notifyError("Não foi possível gravar", getApiErrorMessage(err, "Tente de novo.")),
+    onError: (err) => notifyError(t("machinery.naoFoiPossivelGravar", "Não foi possível gravar"), getApiErrorMessage(err, t("machinery.tenteDeNovo", "Tente de novo."))),
   });
   const lancarDia = useMutation({
     /** @param {Record<string, any>} dados */
-    mutationFn: (dados) => lancarDiaDaMaquina(dados),
-    onSuccess: (_resposta, dados) => {
+    mutationFn: (dados) =>
+      lancarDiaDaMaquina({ ...dados, tela: { empresa_id: fazenda, bem_nome: (escala.data ?? []).find((m) => String(m.id) === String(dados?.maquina_servico_id))?.bem_nome ?? null } }),
+    onSuccess: (resposta, dados) => {
       reler();
-      notifySuccess("Sucesso", MENSAGEM_DO_REGISTRO[/** @type {keyof typeof MENSAGEM_DO_REGISTRO} */ (dados?.tipo)] || "Dia da máquina gravado.");
+      if (avisarGuardado(resposta)) return;
+      notifySuccess(t("common.sucesso", "Sucesso"), MENSAGEM_DO_REGISTRO[/** @type {keyof typeof MENSAGEM_DO_REGISTRO} */ (dados?.tipo)] || t("machinery.diaDaMaquinaGravado", "Dia da máquina gravado."));
     },
   });
   const fecharDesloc = useMutation({
     /** @param {{ id: string, horaFim?: string|null, leituraFim?: unknown, confirmarSalto?: boolean }} vars */
-    mutationFn: (vars) => fecharDeslocamento(vars.id, vars),
-    onSuccess: () => {
+    mutationFn: (vars) => (soNoAparelho(vars.id) ? alterarNoAparelho(vars.id, (p) => comAChegada(p, vars)) : fecharDeslocamento(vars.id, vars)),
+    onSuccess: (/** @type {any} */ resposta) => {
       reler();
-      notifySuccess("Sucesso", "Deslocamento fechado.");
+      if (avisarGuardado(resposta)) return;
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.deslocamentoFechado", "Deslocamento fechado."));
     },
   });
   const concluir = useMutation({
@@ -88,7 +100,7 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (dados) => concluirServico(dados),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Serviço concluído.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.servicoConcluido", "Serviço concluído."));
     },
   });
 
@@ -97,15 +109,15 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (vars) => corrigirRegistroDoDiario(vars.id, vars.campos, { operationId: `corrigir-${novoOperationIdDoDiario()}`, confirmarSalto: vars.confirmarSalto }),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Registro corrigido.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.registroCorrigido", "Registro corrigido."));
     },
   });
   const excluirRegistro = useMutation({
     /** @param {string} id */
-    mutationFn: (id) => excluirRegistroDoDiario(id),
+    mutationFn: (id) => (soNoAparelho(id) ? excluirDoAparelho(id) : excluirRegistroDoDiario(id)),
     onSuccess: () => {
       reler();
-      notifySuccess("Sucesso", "Registro excluído.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.registroExcluido", "Registro excluído."));
     },
   });
 

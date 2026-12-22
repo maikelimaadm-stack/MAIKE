@@ -9,6 +9,7 @@ import { textoDeLinha as textoDeLinhaB1 } from "@/components/cadastro/base1/B1Me
 import B1Linha from "@/components/cadastro/base1/B1Linha";
 
 import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
+import { t } from "@/lib/i18n";
 const ChevronsUpDown = ICONE_DO_CONTROLE_B1.escolher.web;
 
 const nomeArea = (area) => area?.nome || "";
@@ -31,11 +32,11 @@ export function pastosDaEscolha({ setores, areas, setorId, busca }) {
   const semSetorNaLista = listaAreas.filter((a) => !conhecido(a));
   const setoresDaFolha = [
     ...listaSetores.filter((s) => listaAreas.some((a) => a.setor_id === s.id)),
-    ...(semSetorNaLista.length ? [{ id: SETOR_OUTROS, nome: "Outros" }] : []),
+    ...(semSetorNaLista.length ? [{ id: SETOR_OUTROS, nome: t("common.outros", "Outros") }] : []),
   ];
   const termo = String(busca || "").trim();
   if (termo) {
-    const nomeDoSetor = (/** @type {any} */ a) => listaSetores.find((s) => s.id === a.setor_id)?.nome || a.setor_nome || "Outros";
+    const nomeDoSetor = (/** @type {any} */ a) => listaSetores.find((s) => s.id === a.setor_id)?.nome || a.setor_nome || t("common.outros", "Outros");
     return {
       setoresDaFolha,
       lista: listaAreas
@@ -78,7 +79,7 @@ export function opcoesDaListaDoSistema({ setores, areas }) {
  *   rotulo?: string, obrigatorio?: boolean, vazio?: string, onLimpar?: () => void,
  *   travado?: boolean, textoTravado?: { setor?: string, pasto?: string } }} props
  */
-export default function EscolhaPasto({ setores, areas, setorInicial = "", value, onChange, rotulo = "Entrando em", obrigatorio = true, vazio = "Escolha o pasto", onLimpar, travado = false, textoTravado }) {
+export default function EscolhaPasto({ setores, areas, setorInicial = "", value, onChange, rotulo = t("livestock.entrandoEm", "Entrando em"), obrigatorio = true, vazio = t("livestock.escolhaOPasto", "Escolha o pasto"), onLimpar, travado = false, textoTravado }) {
   const ehCelular = useCelular();
   const campoRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const [aberto, setAberto] = useState(false);
@@ -94,9 +95,9 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
     titulo: rotulo,
     opcoes: aberto && !travado ? opcoesDaListaDoSistema({ setores, areas }) : [],
     marcados: value ? [String(value)] : [],
-    dica: "Pesquisar pasto",
-    vazio: "Nenhum pasto",
-    ...(onLimpar && atual ? { limpar: "Sem pasto" } : {}),
+    dica: t("livestock.pesquisarPasto", "Pesquisar pasto"),
+    vazio: t("livestock.nenhumPasto", "Nenhum pasto"),
+    ...(onLimpar && atual ? { limpar: t("livestock.semPasto", "Sem pasto") } : {}),
     aoEscolher: (id) => {
       const area = areas.find((a) => String(a.id) === id);
       if (area) onChange(area);
@@ -112,7 +113,7 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
     if (ehCelular) return <B1Linha travado rotulo={rotulo} testId="escolha-pasto-travada" aria-readonly="true" valor={`${setor ? `${textoDeLinhaB1(setor)} · ` : ""}${pasto ? textoDeLinhaB1(pasto) : "—"}`} />;
     return (
       <div className="mk-mv__campo mk-mv__campo--travado" aria-readonly="true" data-testid="escolha-pasto-travada">
-        <span className="mk-mv__rotulo"><Lock size={12} aria-label="bloqueado" />{rotulo}</span>
+        <span className="mk-mv__rotulo"><Lock size={12} aria-label={t("livestock.bloqueado", "bloqueado")} />{rotulo}</span>
         <span className="mk-mv__valor">
           {setor ? `${setor} · ` : ""}<b>{pasto || "—"}</b>
         </span>
@@ -160,11 +161,11 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
 
   if (!ehCelular) {
     const itensPainel = [
-      ...(onLimpar && atual ? [{ value: "", label: "Sem pasto", texto: "Sem pasto" }] : []),
+      ...(onLimpar && atual ? [{ value: "", label: t("livestock.semPasto", "Sem pasto"), texto: t("livestock.semPasto", "Sem pasto") }] : []),
       ...lista.map(({ area, rotulo: rot }) => ({ value: area.id, label: rot, texto: rot })),
     ];
     const filtroSetor = setoresComPasto.length > 0 ? (
-      <div className="mk-mv__setores mk-mv__setores-painel" role="radiogroup" aria-label="Setor">
+      <div className="mk-mv__setores mk-mv__setores-painel" role="radiogroup" aria-label={t("livestock.setor", "Setor")}>
         {setoresComPasto.map((s) => (
           <button
             key={s.id}
@@ -190,11 +191,11 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
         buscaExterna={busca}
         onBuscaChange={setBusca}
         filtrarInterno={false}
-        placeholderBusca="Pesquisar pasto…"
-        ariaLabelBusca="Pesquisar pasto"
-        ariaLabelLista="Pastos"
+        placeholderBusca={t("activities.pesquisarPasto2", "Pesquisar pasto…")}
+        ariaLabelBusca={t("livestock.pesquisarPasto", "Pesquisar pasto")}
+        ariaLabelLista={t("livestock.pastos", "Pastos")}
         rotulo={rotulo}
-        vazio="Nenhum pasto"
+        vazio={t("livestock.nenhumPasto", "Nenhum pasto")}
         topoLista={filtroSetor}
         onEscolher={(val) => {
           if (!val) {
@@ -216,16 +217,16 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
       {aberto && !noSistema ?
       <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo}>
           <B1FolhaDeLista>
-            <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo="pasto" />
-            <div className="b1l-secao">Setor</div>
-            <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label="Setor">
+            <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo={t("livestock.pasto", "pasto")} />
+            <div className="b1l-secao">{t("livestock.setor", "Setor")}</div>
+            <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label={t("livestock.setor", "Setor")}>
               {setoresComPasto.map((s) =>
               <button key={s.id} type="button" role="radio" aria-checked={s.id === setorId} className={`mk-mv__setor${s.id === setorId ? " is-on" : ""}`} onClick={() => setSetorId(s.id)}>{s.nome}</button>
               )}
             </div>
-            <B1OpcoesDaLista rotulo="Pastos" vazio="Nenhum pasto">
+            <B1OpcoesDaLista rotulo={t("livestock.pastos", "Pastos")} vazio={t("livestock.nenhumPasto", "Nenhum pasto")}>
               {/* Limpar é por dentro da lista (peça do modelo): a primeira linha, em azul. */}
-              {onLimpar && atual && !busca.trim() ? <B1OpcaoDeLimpar key="__sem" rotulo="Sem pasto" onClick={() => { onLimpar(); setAberto(false); }} /> : null}
+              {onLimpar && atual && !busca.trim() ? <B1OpcaoDeLimpar key="__sem" rotulo={t("livestock.semPasto", "Sem pasto")} onClick={() => { onLimpar(); setAberto(false); }} /> : null}
               {lista.map(({ area: a, rotulo: textoDoPasto }) =>
               <B1OpcaoDaLista key={a.id} rotulo={String(textoDoPasto)} marcada={a.id === value} onClick={() => { onChange(a); setAberto(false); }} />
               )}

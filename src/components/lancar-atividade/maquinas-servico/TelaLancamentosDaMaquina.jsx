@@ -19,6 +19,7 @@ import {
   tipoDoRegistro,
   usoDoDia,
 } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const Seta = ICONE_DO_CONTROLE.seguinte.web;
@@ -55,36 +56,36 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
 
   const lancamentos = podeLancar
     ? {
-        titulo: "Lançamentos",
+        titulo: t("machinery.lancamentos", "Lançamentos"),
         manterOrdem: true,
         itens: [
           {
-            nome: "Lançar o dia",
+            nome: t("common.lancarODia", "Lançar o dia"),
             Icone: ICONE_DA_ACAO.diaDaMaquina.web,
-            frase: `Operador, ${medidor.cartao.toLowerCase()} e área`,
+            frase: t("machinery.operadorEArea", "Operador, {{cartao}} e área", { cartao: medidor.cartao.toLowerCase() }),
             onClick: () => onAcao("dia"),
             testId: "maquina-acao-dia",
           },
           aberto
             ? {
-                nome: "Fechar deslocamento",
+                nome: t("machinery.fecharDeslocamento", "Fechar deslocamento"),
                 Icone: ICONE_DA_ACAO.deslocamento.web,
-                frase: aberto.hora_inicio ? `Saiu às ${aberto.hora_inicio}` : `Saiu com ${saidaDoDeslocamento(aberto, medidor)}`,
+                frase: aberto.hora_inicio ? t("machinery.saiuAs", "Saiu às {{hora_inicio}}", { hora_inicio: aberto.hora_inicio }) : t("machinery.saiuCom2", "Saiu com {{aberto}}", { aberto: saidaDoDeslocamento(aberto, medidor) }),
                 fraseAlerta: true,
                 onClick: () => onAcao("fechar-deslocamento"),
                 testId: "maquina-acao-deslocamento",
               }
             : {
-                nome: "Deslocamento",
+                nome: t("common.deslocamento", "Deslocamento"),
                 Icone: ICONE_DA_ACAO.deslocamento.web,
-                frase: "Abrir a saída",
+                frase: t("machinery.abrirASaida", "Abrir a saída"),
                 onClick: () => onAcao("deslocamento"),
                 testId: "maquina-acao-deslocamento",
               },
           {
-            nome: "Trocar implemento",
+            nome: t("common.trocarImplemento", "Trocar implemento"),
             Icone: ICONE_DA_ACAO.trocarImplemento.web,
-            frase: "Com o motivo",
+            frase: t("machinery.comOMotivo", "Com o motivo"),
             onClick: () => onAcao("trocar-implemento"),
             testId: "maquina-acao-implemento",
           },
@@ -93,18 +94,18 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
     : null;
   const daMaquina = [
     ...(podeLancar
-      ? [{ nome: "Abastecimento", Icone: ICONE_DA_ACAO.abastecimento.web, frase: "Diesel e litros", onClick: () => onAcao("abastecimento"), testId: "maquina-acao-abastecimento" }]
+      ? [{ nome: t("common.abastecimento", "Abastecimento"), Icone: ICONE_DA_ACAO.abastecimento.web, frase: t("machinery.dieselELitros", "Diesel e litros"), onClick: () => onAcao("abastecimento"), testId: "maquina-acao-abastecimento" }]
       : []),
     // D-PROD-644: as manutenções do bem (peças do estoque, oficina, plano de preventiva).
     ...(podeManutencao
-      ? [{ nome: "Manutenção", Icone: ICONE_DA_ACAO.manutencao.web, frase: "Conserto, peças e preventiva", onClick: () => onAcao("manutencao"), testId: "maquina-acao-manutencao" }]
+      ? [{ nome: t("common.manutencao", "Manutenção"), Icone: ICONE_DA_ACAO.manutencao.web, frase: t("machinery.consertoPecasEPreventiva", "Conserto, peças e preventiva"), onClick: () => onAcao("manutencao"), testId: "maquina-acao-manutencao" }]
       : []),
     ...(podeLancar
       ? [
           {
-            nome: "Insumos",
+            nome: t("common.insumos", "Insumos"),
             Icone: ICONE_DA_ACAO.insumos.web,
-            frase: tanque ? `${numeroBr(Math.round(tanque))} L no tanque` : "Calda, semente, adubo",
+            frase: tanque ? t("machinery.lNoTanque", "{{tanque}} L no tanque", { tanque: numeroBr(Math.round(tanque)) }) : t("machinery.caldaSementeAdubo", "Calda, semente, adubo"),
             fraseAlerta: Boolean(tanque),
             onClick: () => onAcao("calda"),
             testId: "maquina-acao-calda",
@@ -113,34 +114,34 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
       : []),
     // D-PROD-643: tudo o que a máquina fez (inclusive nos serviços de onde saiu), com o custo por unidade do medidor.
     ...(podeHistorico
-      ? [{ nome: "Histórico", Icone: ICONE_DA_ACAO.historico.web, frase: "Uso, consumo e custo", onClick: () => onAcao("historico"), testId: "maquina-acao-historico" }]
+      ? [{ nome: t("common.historico", "Histórico"), Icone: ICONE_DA_ACAO.historico.web, frase: t("machinery.usoConsumoECusto", "Uso, consumo e custo"), onClick: () => onAcao("historico"), testId: "maquina-acao-historico" }]
       : []),
   ];
-  const grupos = [...(lancamentos ? [lancamentos] : []), ...(daMaquina.length ? [{ titulo: "Máquina", manterOrdem: true, itens: daMaquina }] : [])];
+  const grupos = [...(lancamentos ? [lancamentos] : []), ...(daMaquina.length ? [{ titulo: t("machinery.maquina", "Máquina"), manterOrdem: true, itens: daMaquina }] : [])];
 
   return (
     <>
       <div className="mk-atp">
         {aberto ? (
           <div className="mk-atp__situacao">
-            <span className="mk-atp__pilula">Em deslocamento</span>
-            <span>{aberto.hora_inicio ? `desde ${aberto.hora_inicio}` : `saiu com ${saidaDoDeslocamento(aberto, medidor)}`}</span>
+            <span className="mk-atp__pilula">{t("machinery.emDeslocamento2", "Em deslocamento")}</span>
+            <span>{aberto.hora_inicio ? t("machinery.desde", "desde {{hora_inicio}}", { hora_inicio: aberto.hora_inicio }) : t("machinery.saiuCom", "saiu com {{aberto}}", { aberto: saidaDoDeslocamento(aberto, medidor) })}</span>
           </div>
         ) : null}
         <ResumoDoServico>
-          <Dado rotulo="Implemento">{imp ? textoDeLinha(imp) : "Nenhum"}</Dado>
-          <Dado rotulo="Responsável">{textoDeLinha(String(item.operador_nome || "—").toUpperCase())}</Dado>
-          <Dado rotulo="Área feita por ela">{area ? `${numeroBr(area)} ha` : "—"}</Dado>
+          <Dado rotulo={t("machinery.implemento", "Implemento")}>{imp ? textoDeLinha(imp) : t("machinery.nenhum", "Nenhum")}</Dado>
+          <Dado rotulo={t("machinery.responsavel", "Responsável")}>{textoDeLinha(String(item.operador_nome || "—").toUpperCase())}</Dado>
+          <Dado rotulo={t("machinery.areaFeitaPorEla", "Área feita por ela")}>{area ? `${numeroBr(area)} ha` : "—"}</Dado>
           <Dado rotulo={medidor.uso}>
             {uso ? `${numeroBr(uso)} ${medidor.unidade}` : "—"}
-            {minutosDeslocando ? ` · ${tempoBr(minutosDeslocando)} desloc.` : ""}
-            {paradas ? ` · ${paradas} parada${paradas > 1 ? "s" : ""}` : ""}
+            {minutosDeslocando ? t("machinery.desloc", " · {{minutosDeslocando}} desloc.", { minutosDeslocando: tempoBr(minutosDeslocando) }) : ""}
+            {paradas ? (paradas > 1 ? t("machinery.paradas", " · {{paradas}} paradas", { paradas }) : t("machinery.parada", " · {{paradas}} parada", { paradas })) : ""}
           </Dado>
         </ResumoDoServico>
       </div>
       {grupos.length ? <AcoesDoLote grupos={grupos} /> : null}
       <div className="mk-atp">
-        <div className="mk-atp__titulo">Diário</div>
+        <div className="mk-atp__titulo">{t("machinery.diario", "Diário")}</div>
         {dias.length ? (
           <div className="mk-atp__lista" data-testid="maquina-diario">
             {dias.slice(0, 10).map((d) => {
@@ -149,7 +150,7 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
                 <button key={d.id} type="button" className="mk-atp__linha" onClick={() => onAbrirDia(d)} data-testid="maquina-dia">
                   <span className="mk-atp__linha-txt">
                     <strong>{diaBr(d.data)}</strong>
-                    <small>{texto || "—"}</small>
+                    <small>{[d._aguardando ? t("machinery.aguardandoEnvio", "Aguardando envio") : "", texto].filter(Boolean).join(" · ") || "—"}</small>
                   </span>
                   <span className="mk-atp__linha-val">{valor}</span>
                   <Seta size={18} aria-hidden />
@@ -158,11 +159,11 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
             })}
           </div>
         ) : (
-          <TextoVazio>Nada lançado para esta máquina.</TextoVazio>
+          <TextoVazio>{t("machinery.nadaLancadoParaEstaMaquina", "Nada lançado para esta máquina.")}</TextoVazio>
         )}
         {podeLancar ? (
           <button type="button" className="mk-atp__link" onClick={onTirar} data-testid="maquina-tirar">
-            Tirar esta máquina do serviço
+            {t("machinery.tirarEstaMaquinaDoServico", "Tirar esta máquina do serviço")}
           </button>
         ) : null}
       </div>
@@ -181,14 +182,14 @@ export function linhaDoDiario(registro, op, medidor) {
   if (resumo) return { texto: resumo.extra, valor: resumo.valor };
   if (tipo === "deslocamento") {
     return registro.hora_fim
-      ? { texto: `Deslocamento ${registro.hora_inicio} → ${registro.hora_fim}`, valor: andouNoDeslocamento(registro, medidor) || "—" }
+      ? { texto: t("machinery.deslocamento2", "Deslocamento {{hora_inicio}} → {{hora_fim}}", { hora_inicio: registro.hora_inicio, hora_fim: registro.hora_fim }), valor: andouNoDeslocamento(registro, medidor) || "—" }
       : deslocamentoAberto([registro])
-        ? { texto: `Deslocamento aberto desde ${saidaDoDeslocamento(registro, medidor)}`, valor: "Aberto" }
-        : { texto: `Deslocamento ${saidaDoDeslocamento(registro, medidor)} → ${numeroBr(numeroDe(registro.horimetro_final))} ${medidor.unidade}`, valor: andouNoDeslocamento(registro, medidor) || "—" };
+        ? { texto: t("machinery.deslocamentoAbertoDesde", "Deslocamento aberto desde {{registro}}", { registro: saidaDoDeslocamento(registro, medidor) }), valor: t("activities.aberto", "Aberto") }
+        : { texto: t("machinery.deslocamento", "Deslocamento {{registro}} → {{horimetro_final}} {{unidade}}", { registro: saidaDoDeslocamento(registro, medidor), horimetro_final: numeroBr(numeroDe(registro.horimetro_final)), unidade: medidor.unidade }), valor: andouNoDeslocamento(registro, medidor) || "—" };
   }
   if (tipo === "troca_implemento") {
-    const novo = op.implementos.find((i) => i.id === String(registro.implemento_bem_id || ""))?.rotulo || "NENHUM";
-    return { texto: `Trocou para ${novo}: ${String(registro.motivo_troca_implemento || "").toLowerCase()}`, valor: "Troca" };
+    const novo = op.implementos.find((i) => i.id === String(registro.implemento_bem_id || ""))?.rotulo || t("machinery.nenhum2", "NENHUM");
+    return { texto: t("machinery.trocouPara", "Trocou para {{novo}}: {{motivo_troca_implemento}}", { novo, motivo_troca_implemento: String(registro.motivo_troca_implemento || "").toLowerCase() }), valor: t("machinery.troca", "Troca") };
   }
   const uso = usoDoDia(registro);
   const area = areaFeita(registro);
@@ -196,10 +197,10 @@ export function linhaDoDiario(registro, op, medidor) {
     texto: [
       String(registro.operador_nome || "").toUpperCase(),
       uso !== null ? `${numeroBr(uso)} ${medidor.unidade}` : "",
-      registro.parou ? `parou: ${String(registro.motivo_parada || "sem motivo").toLowerCase()}` : "",
+      registro.parou ? t("machinery.parouMotivo", "parou: {{motivo}}", { motivo: String(registro.motivo_parada || t("machinery.semMotivo", "sem motivo")).toLowerCase() }) : "",
     ]
       .filter(Boolean)
       .join(" · "),
-    valor: area ? `${numeroBr(area)} ha` : registro.parou ? "Parou" : "—",
+    valor: area ? `${numeroBr(area)} ha` : registro.parou ? t("machinery.parou", "Parou") : "—",
   };
 }

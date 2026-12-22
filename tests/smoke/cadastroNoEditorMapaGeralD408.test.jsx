@@ -256,7 +256,7 @@ describe('G5 — D408 aberto pelo próprio Mapa Geral, o editor não leva ao cad
   it('a régua abre e fecha no Mapa Geral', async () => {
     sessao.permissoes = { ...soCadastro({ novo: true }), permissoes_telas: [tela('pec-mapa-geral'), tela('pec-mapa-cadastro', { novo: true })] };
     await abrir(['/mapageral']);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Medir no mapa' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Medir distância e área' })); });
     await assentar();
     expect(aberto()?.dataset).toMatchObject({ soRegua: 'true', acao: '' });
     await act(async () => { fireEvent.click(screen.getByText('fechar editor')); });

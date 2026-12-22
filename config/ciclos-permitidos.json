@@ -1,0 +1,30 @@
+{
+  "pastas": [
+    "src",
+    "backend/src",
+    "apps/admin/src"
+  ],
+  "ciclos": [
+    [
+      "backend/src/modules/patrimonio/patrimonioCatalogoPadrao.js",
+      "backend/src/modules/patrimonio/tipoPatrimonialService.js"
+    ],
+    [
+      "backend/src/modules/rebanhoLedger/rebanhoLedgerPastoCategoria.js",
+      "backend/src/modules/rebanhoLedger/rebanhoLedgerService.js"
+    ],
+    [
+      "backend/src/modules/suplementacaoEventos/passagensCocho.js",
+      "backend/src/modules/suplementacaoEventos/reajusteCocho.js"
+    ],
+    [
+      "src/hooks/useEmpresaSelecionadaId.js",
+      "src/lib/AuthContext.jsx"
+    ],
+    [
+      "src/lib/estoqueConsultaRegras.js",
+      "src/lib/estoqueEntradasRegras.js",
+      "src/lib/unidadeLancamentoRegras.js"
+    ]
+  ]
+}

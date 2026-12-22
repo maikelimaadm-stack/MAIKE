@@ -24,7 +24,7 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirDiaNaoFuturo, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { documentoComoPublico } from '../../shared/jsonDocument/jsonDocumentPublic.js';
-import { registrarEvento } from '../auditoria/auditService.js';
+import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditService.js';
 
 export const COMANDO_LEDGER = 'rebanho_ledger';
 export const TIPOS_EVENTO = Object.freeze({
@@ -179,10 +179,22 @@ export const comoPosicaoPublica = (p, areaNome = null) => ({
   created_date: p.createdAt,
 });
 
+/**
+ * Trava as áreas do manejo até o fim da transação, em ordem de id: um manejo por vez em cada área.
+ *
+ * `FOR NO KEY UPDATE` (e não `FOR UPDATE`): os manejos continuam em fila entre si e com quem edita ou apaga a área, mas
+ * a trava não conflita com a que o PostgreSQL pega sozinho ao gravar algo LIGADO à área (tarefa, apontamento,
+ * processo, medição). Com `FOR UPDATE`, lançar uma tarefa no pasto esperava o manejo inteiro. O que o manejo protege
+ * (o grupo da área, a posição) só é gravado por quem passa por esta trava.
+ *
+ * Quem grava algo ligado à área E faz manejo na mesma transação chama isto ANTES da primeira gravação (o cadastro da
+ * entrada: `travarAreaDaEntradaNoLedger`). A gravação já não espera a área, e pedir a trava depois de pegar a
+ * numeração da organização fecha um ciclo com outro manejo (40P01).
+ */
 export const travarAreas = async (tx, clienteId, empresaId, areaIds) => {
   const ids = [...new Set(areaIds.filter(Boolean))].sort();
   if (!ids.length) return new Map();
-  await tx.$queryRaw`SELECT id FROM "AreaPastagem" WHERE cliente_id = ${clienteId} AND id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "AreaPastagem" WHERE cliente_id = ${clienteId} AND id = ANY(${ids}::text[]) ORDER BY id FOR NO KEY UPDATE`;
   const areas = await tx.areaPastagem.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: ids } }, select: { id: true, nome: true, ativo: true } });
   return new Map(areas.map((a) => [a.id, a]));
 };
@@ -432,10 +444,10 @@ export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaM
 
 export const auditarPosicoes = async (contexto, tx, clienteId, ids, antes) => {
   const depois = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: [...new Set(ids)] } } });
-  for (const p of depois) {
+  await registrarEventosEmLote(contexto, depois.map((p) => {
     const a = antes.get(p.id);
-    await registrarEvento(contexto, { acao: a ? 'update' : 'create', entidade: 'PosicaoRebanho', entidadeId: p.id, dadosAnteriores: a ? comoPosicaoPublica(a) : undefined, dadosNovos: comoPosicaoPublica(p) }, tx);
-  }
+    return { acao: a ? 'update' : 'create', entidade: 'PosicaoRebanho', entidadeId: p.id, dadosAnteriores: a ? comoPosicaoPublica(a) : undefined, dadosNovos: comoPosicaoPublica(p) };
+  }), tx);
   return new Map(depois.map((p) => [p.id, p]));
 };
 
@@ -489,6 +501,18 @@ export const detalheSaldo = (posicoes, areas, pedidos, dia) => (neg) => {
 // Vínculo por id estrutural, nunca por nome; evento cancelado não conta.
 
 /**
+ * O saldo da posição imediatamente antes do fato `f` (`id`, `data_operacional`, `registrado_em`), como subconsulta: a
+ * mesma conta de `saldoAntesDoEvento`, dentro da consulta que traz os fatos.
+ * @param {string} clienteId @param {Prisma.Sql} posicao
+ */
+const saldoNoFato = (clienteId, posicao) => Prisma.sql`
+  SELECT COALESCE(SUM(x.delta), 0)::int AS saldo
+    FROM "PartidaRebanho" x JOIN "EventoRebanho" anterior ON anterior.cliente_id = x.cliente_id AND anterior.id = x.evento_id
+   WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ${posicao} AND x.ativa AND x.evento_id <> f.id
+     AND (x.data_operacional < f.data_operacional
+          OR (x.data_operacional = f.data_operacional AND (anterior.registrado_em, anterior.id) < (f.registrado_em, f.id)))`;
+
+/**
  * Lista violações (sem alterar nada). Filtro por `posicaoIds` (guarda dos
  * comandos) ou por `empresaId` (verificação).
  * @param {any} tx
@@ -500,52 +524,51 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
   const ids = posicaoIds ? [...new Set(posicaoIds)] : null;
   if (ids && !ids.length) return [];
   const desde = comoData(diaMin ?? '0001-01-01');
-  const violacoes = [];
-  const pesagens = /** @type {Array<{id: string, tipo: string, data_operacional: Date, registrado_em: Date, posicao_id: string, area_id: string}>} */ (await tx.$queryRaw`
-    SELECT DISTINCT ev.id, ev.tipo, ev.data_operacional, ev.registrado_em, w.posicao_id, p.area_id
-      FROM "EventoRebanho" ev
-      JOIN "PesoRebanho" w ON w.cliente_id = ev.cliente_id AND w.evento_id = ev.id AND w.ativa
-      JOIN "PosicaoRebanho" p ON p.cliente_id = w.cliente_id AND p.id = w.posicao_id
-     WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'PESAGEM' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
-       ${FILTRO_DO_MODELO}
-       AND ev.data_operacional >= ${desde}::date
-       AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
-       AND (${ids}::text[] IS NULL OR w.posicao_id = ANY(${ids}::text[]))
-     ORDER BY ev.data_operacional, ev.registrado_em, ev.id`);
-  for (const ev of pesagens) {
-    const dia = diaDoBanco(ev.data_operacional);
-    const s = await saldoAntesDoEvento(tx, clienteId, ev.posicao_id, dia, ev);
-    if (s <= 0) violacoes.push({ evento_id: ev.id, tipo: 'PESAGEM', data: dia, posicao_id: ev.posicao_id, area_id: ev.area_id, saldo_no_fato: s });
-    if (violacoes.length >= limite) return violacoes;
-  }
-  const nascimentos = /** @type {Array<{id: string, tipo: string, data_operacional: Date, registrado_em: Date, linhas: any}>} */ (await tx.$queryRaw`
-    SELECT ev.id, ev.tipo, ev.data_operacional, ev.registrado_em, m.dados->'linhas' AS linhas
-      FROM "EventoRebanho" ev
-      JOIN "MovimentacaoMapa" m ON m.cliente_id = ev.cliente_id AND m.id = ev.movimentacao_id
-     WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'NASCIMENTO' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
-       ${FILTRO_DO_MODELO}
-       AND ev.data_operacional >= ${desde}::date
-       AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
-       AND (${ids}::text[] IS NULL OR EXISTS (
-             SELECT 1 FROM jsonb_array_elements(COALESCE(m.dados->'linhas', '[]'::jsonb)) l
-                      CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(l->'maes_posicao_ids', '[]'::jsonb)) x
-              WHERE x = ANY(${ids}::text[])))
-     ORDER BY ev.data_operacional, ev.registrado_em, ev.id`);
-  for (const ev of nascimentos) {
-    const dia = diaDoBanco(ev.data_operacional);
-    for (const linha of Array.isArray(ev.linhas) ? ev.linhas : []) {
-      const brutas = Array.isArray(linha?.maes_posicao_ids) ? linha.maes_posicao_ids.filter((x) => typeof x === 'string') : [];
-      const maes = [...new Set(brutas)];
-      if (!maes.length) continue;
-      if (ids && !maes.some((m) => ids.includes(m))) continue;
-      let total = 0;
-      for (const m of maes) total += Math.max(0, await saldoAntesDoEvento(tx, clienteId, m, dia, ev));
-      if (total <= 0) {
-        const area = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: maes[0] }, select: { area_id: true } });
-        violacoes.push({ evento_id: ev.id, tipo: 'NASCIMENTO', data: dia, posicao_ids: maes, area_id: area?.area_id ?? null, categoria_mae: linha.categoria_mae ?? null, saldo_no_fato: 0 });
-        if (violacoes.length >= limite) return violacoes;
-      }
-    }
+  // Cada tipo numa consulta só: antes era uma ida ao banco por pesagem e por matriz de cada nascimento.
+  const pesagens = /** @type {Array<{id: string, data_operacional: Date, posicao_id: string, area_id: string, saldo: number}>} */ (await tx.$queryRaw`
+    WITH f AS (
+      SELECT DISTINCT ev.id, ev.data_operacional, ev.registrado_em, w.posicao_id, p.area_id
+        FROM "EventoRebanho" ev
+        JOIN "PesoRebanho" w ON w.cliente_id = ev.cliente_id AND w.evento_id = ev.id AND w.ativa
+        JOIN "PosicaoRebanho" p ON p.cliente_id = w.cliente_id AND p.id = w.posicao_id
+       WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'PESAGEM' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
+         ${FILTRO_DO_MODELO}
+         AND ev.data_operacional >= ${desde}::date
+         AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
+         AND (${ids}::text[] IS NULL OR w.posicao_id = ANY(${ids}::text[]))
+    )
+    SELECT f.id, f.data_operacional, f.posicao_id, f.area_id, s.saldo
+      FROM f CROSS JOIN LATERAL (${saldoNoFato(clienteId, Prisma.sql`f.posicao_id`)}) s
+     WHERE s.saldo <= 0
+     ORDER BY f.data_operacional, f.registrado_em, f.id, f.posicao_id
+     LIMIT ${limite}`);
+  const violacoes = /** @type {any[]} */ (pesagens.map((v) => ({
+    evento_id: v.id, tipo: 'PESAGEM', data: diaDoBanco(v.data_operacional), posicao_id: v.posicao_id, area_id: v.area_id, saldo_no_fato: v.saldo,
+  })));
+  if (violacoes.length >= limite) return violacoes;
+  // A linha viola quando NENHUMA das matrizes dela (ids distintos, na ordem gravada) tinha cabeças.
+  const nascimentos = /** @type {Array<{id: string, data_operacional: Date, maes: string[], categoria_mae: any, area_id: string|null}>} */ (await tx.$queryRaw`
+    WITH f AS (
+      SELECT ev.id, ev.data_operacional, ev.registrado_em, l.ordem, l.linha->'categoria_mae' AS categoria_mae,
+             ARRAY(SELECT m.v #>> '{}' FROM jsonb_array_elements(CASE jsonb_typeof(l.linha->'maes_posicao_ids') WHEN 'array' THEN l.linha->'maes_posicao_ids' ELSE '[]'::jsonb END) WITH ORDINALITY m(v, n)
+                    WHERE jsonb_typeof(m.v) = 'string' GROUP BY m.v ORDER BY min(m.n)) AS maes
+        FROM "EventoRebanho" ev
+        JOIN "MovimentacaoMapa" mm ON mm.cliente_id = ev.cliente_id AND mm.id = ev.movimentacao_id
+        CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(mm.dados->'linhas') WHEN 'array' THEN mm.dados->'linhas' ELSE '[]'::jsonb END) WITH ORDINALITY l(linha, ordem)
+       WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'NASCIMENTO' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
+         ${FILTRO_DO_MODELO}
+         AND ev.data_operacional >= ${desde}::date
+         AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
+    )
+    SELECT f.id, f.data_operacional, f.maes, f.categoria_mae, p.area_id
+      FROM f LEFT JOIN "PosicaoRebanho" p ON p.cliente_id = ${clienteId} AND p.id = f.maes[1]
+     WHERE cardinality(f.maes) > 0
+       AND (${ids}::text[] IS NULL OR f.maes && ${ids}::text[])
+       AND NOT EXISTS (SELECT 1 FROM unnest(f.maes) AS mae(id) CROSS JOIN LATERAL (${saldoNoFato(clienteId, Prisma.sql`mae.id`)}) s WHERE s.saldo > 0)
+     ORDER BY f.data_operacional, f.registrado_em, f.id, f.ordem
+     LIMIT ${limite - violacoes.length}`);
+  for (const v of nascimentos) {
+    violacoes.push({ evento_id: v.id, tipo: 'NASCIMENTO', data: diaDoBanco(v.data_operacional), posicao_ids: v.maes, area_id: v.area_id ?? null, categoria_mae: v.categoria_mae ?? null, saldo_no_fato: 0 });
   }
   return violacoes;
 };

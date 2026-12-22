@@ -18,6 +18,7 @@
  */
 
 import React from 'react';
+import { t } from '@/lib/i18n';
 
 /**
  * @param {{
@@ -33,10 +34,10 @@ const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, 
       role="status"
       className="w-full max-w-sm space-y-4 rounded-lg border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-6 text-center shadow-sm"
     >
-      <h1 className="text-lg font-semibold text-[var(--ds-texto)]">Não foi possível validar sua sessão.</h1>
+      <h1 className="text-lg font-semibold text-[var(--ds-texto)]">{t("authentication.naoFoiPossivelValidarSuaSessao", "Não foi possível validar sua sessão.")}</h1>
 
       <p className="text-sm text-[var(--ds-texto-2)]">
-        {mensagem || 'Verifique sua conexão ou tente novamente.'}
+        {mensagem || t("authentication.verifiqueSuaConexaoOuTenteNovamente", "Verifique sua conexão ou tente novamente.")}
       </p>
 
       <button
@@ -45,7 +46,7 @@ const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, 
         disabled={tentando}
         className="ds-botao ds-botao--principal min-h-[44px] w-full rounded-md bg-[var(--ds-primario)] px-3 py-2 text-sm font-medium text-[var(--ds-primario-sobre)] disabled:opacity-60"
       >
-        {tentando ? 'Validando…' : 'Tentar novamente'}
+        {tentando ? t("authentication.validando", "Validando…") : t("authentication.tentarNovamente", "Tentar novamente")}
       </button>
       {aoIrParaLogin ? (
         <button
@@ -54,7 +55,7 @@ const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, 
           disabled={tentando}
           className="ds-botao ds-botao--secundario min-h-[44px] w-full rounded-md border border-[var(--ds-borda-forte)] bg-[var(--ds-superficie)] px-3 py-2 text-sm font-medium text-[var(--ds-texto-botao)] disabled:opacity-60"
         >
-          Entrar com usuário e senha
+          {t("authentication.entrarComUsuarioESenha", "Entrar com usuário e senha")}
         </button>
       ) : null}
     </div>

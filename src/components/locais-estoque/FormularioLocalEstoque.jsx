@@ -4,6 +4,7 @@ import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_LOCAL_ESTOQUE_ID = "formulario-local-estoque-base1";
 
@@ -37,7 +38,7 @@ export default function FormularioLocalEstoque({
     if (!form.nome?.trim()) missing.push("nome");
     if (missing.length) {
       setInvalidFields(missing);
-      notifyWarning("Atenção", "Preencha o campo obrigatório: Nome.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorioNome", "Preencha o campo obrigatório: Nome."));
       return;
     }
     onSubmit({
@@ -58,36 +59,36 @@ export default function FormularioLocalEstoque({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={4}
         hasValue={Boolean(form.nome?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={form.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Ex.: Galpão 1"
+          placeholder={t("inventory.exGalpao1", "Ex.: Galpão 1")}
           className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
-      <B1Field label="Capacidade" span={4} hasValue={Boolean(form.capacidade?.trim())} locked={readOnly} disabled={readOnly}>
+      <B1Field label={t("inventory.capacidade", "Capacidade")} span={4} hasValue={Boolean(form.capacidade?.trim())} locked={readOnly} disabled={readOnly}>
         <input
           type="text"
           value={form.capacidade}
           onChange={(e) => handleChange("capacidade", e.target.value)}
-          placeholder="Ex.: 500 sacas"
+          placeholder={t("inventory.ex500Sacas", "Ex.: 500 sacas")}
           className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
-      <B1Field label="Descrição" span={4} hasValue={Boolean(form.descricao?.trim())} locked={readOnly} disabled={readOnly}>
+      <B1Field label={t("inventory.descricao", "Descrição")} span={4} hasValue={Boolean(form.descricao?.trim())} locked={readOnly} disabled={readOnly}>
         <textarea
           value={form.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
@@ -97,18 +98,18 @@ export default function FormularioLocalEstoque({
         />
       </B1Field>
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={6}
         checked={form.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={readOnly}
-        ariaLabel="Local ativo"
+        ariaLabel={t("inventory.localAtivo", "Local ativo")}
       />
       {!toolbarActions ? (
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -119,7 +120,7 @@ export default function FormularioLocalEstoque({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={isExistingRecord ? "Editar local" : "Novo local de estoque"}
+      title={isExistingRecord ? t("inventory.editarLocal", "Editar local") : t("inventory.novoLocalDeEstoque", "Novo local de estoque")}
     >
       <div className={embedded ? "mg-b1-record-form" : undefined}>{formBody}</div>
     </CadastroFormShell>

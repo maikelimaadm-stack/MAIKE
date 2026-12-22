@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
+import { t } from "@/lib/i18n";
 
 /**
  * A forma em que a lista abre: no celular (até 639px), em linhas (`cards`); no resto, em tabela. É a mesma regra em
@@ -63,7 +64,7 @@ export function useCadastroListaChromeState({ initialViewMode: formaPedida } = {
     const { onOpenRecord, onExitRecord } = options ?? {};
     if (mode === "record") {
       if (selectedIds.length > 1) {
-        notifyWarning("Atenção", "Selecione apenas um registro para abrir no modo Registro.");
+        notifyWarning(t("common.atencao", "Atenção"), t("common.selecioneApenasUmRegistroParaAbrirNo", "Selecione apenas um registro para abrir no modo Registro."));
         return;
       }
       if (selectedIds.length === 1) {
@@ -75,7 +76,7 @@ export function useCadastroListaChromeState({ initialViewMode: formaPedida } = {
       // Se não abrir, mantém o aviso para o usuário selecionar.
       const opened = onOpenRecord?.(undefined);
       if (opened !== true) {
-        notifyWarning("Atenção", "Selecione um registro para abrir no modo Registro.");
+        notifyWarning(t("common.atencao", "Atenção"), t("common.selecioneUmRegistroParaAbrirNoModo", "Selecione um registro para abrir no modo Registro."));
       }
       return;
     }

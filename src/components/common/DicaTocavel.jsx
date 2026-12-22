@@ -1,5 +1,6 @@
 import React from "react";
 import { avisar } from "@/lib/maikeConfirmar";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-568 (item 13) — a explicação que antes ficava só no `title` (aparece ao passar o mouse, nunca no toque) vira
@@ -15,7 +16,7 @@ export default function DicaTocavel({ titulo, dica, className = "" }) {
     <button
       type="button"
       className={`mk-dica ${className}`.trim()}
-      aria-label={`Sobre ${titulo}`}
+      aria-label={t("common.sobre", "Sobre {{titulo}}", { titulo })}
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();

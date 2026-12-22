@@ -15,6 +15,7 @@ import {
   textoDoIntervaloConfiavel,
 } from "@/lib/abastecimentoRegras";
 import { ROTULO_STATUS_ABASTECIMENTO } from "@/services/abastecimentoService";
+import { t } from "@/lib/i18n";
 
 /**
  * Preferências de coluna em chave NOVA a cada mudança do conjunto de colunas:
@@ -47,23 +48,23 @@ export const ABASTECIMENTOS_STORAGE_KEY = "colunas_abastecimentos_v3";
  * são mínimas: no desktop a grade estica as colunas para ocupar a linha.
  */
 export const ABASTECIMENTOS_COLUNAS = [
-  { id: "data_operacional", label: "Data", default: true, sortable: true, width: 101 },
-  { id: "bem", label: "Máquina/Veículo", default: true, sortable: true, width: 97 },
-  { id: "produto", label: "Produto", default: true, sortable: true, width: 130 },
-  { id: "quantidade", label: "Quantidade", default: true, sortable: true, align: "right", width: 124 },
-  { id: "leitura", label: "Medidor", default: true, sortable: true, align: "right", width: 100 },
-  { id: "status", label: "Situação", default: true, sortable: true, width: 103 },
+  { id: "data_operacional", get label() { return t("machinery.data", "Data"); }, default: true, sortable: true, width: 101 },
+  { id: "bem", get label() { return t("machinery.maquinaVeiculo", "Máquina/Veículo"); }, default: true, sortable: true, width: 97 },
+  { id: "produto", get label() { return t("machinery.produto", "Produto"); }, default: true, sortable: true, width: 130 },
+  { id: "quantidade", get label() { return t("machinery.quantidade2", "Quantidade"); }, default: true, sortable: true, align: "right", width: 124 },
+  { id: "leitura", get label() { return t("machinery.medidor", "Medidor"); }, default: true, sortable: true, align: "right", width: 100 },
+  { id: "status", get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 103 },
   { id: "numero", label: "Nº", default: false, sortable: true, width: 70 },
-  { id: "tanque", label: "Tanque", default: false, sortable: true, width: 140 },
-  { id: "custo_total", label: "Custo", default: false, sortable: true, align: "right", width: 120 },
-  { id: "tanque_cheio", label: "Tanque cheio", default: false, sortable: true, align: "center", width: 100 },
-  { id: "referencia_externa", label: "Referência", default: false, sortable: true, width: 120 },
+  { id: "tanque", get label() { return t("machinery.tanque", "Tanque"); }, default: false, sortable: true, width: 140 },
+  { id: "custo_total", get label() { return t("machinery.custo", "Custo"); }, default: false, sortable: true, align: "right", width: 120 },
+  { id: "tanque_cheio", get label() { return t("machinery.tanqueCheio", "Tanque cheio"); }, default: false, sortable: true, align: "center", width: 100 },
+  { id: "referencia_externa", get label() { return t("machinery.referencia", "Referência"); }, default: false, sortable: true, width: 120 },
   // D-PROD-211 (opcionais, desligadas: o padrão do tablet não muda).
-  { id: "origem", label: "Origem", default: false, sortable: true, width: 130 },
-  { id: "centro_custo", label: "Centro de custo", default: false, sortable: true, width: 140 },
-  { id: "leitura_anterior", label: "Leitura anterior", default: false, sortable: true, align: "right", width: 110 },
-  { id: "medidor_delta", label: "Avanço do medidor", default: false, sortable: true, align: "right", width: 110 },
-  { id: "intervalo_confiavel", label: "Intervalo confiável", default: false, sortable: true, align: "center", width: 110 },
+  { id: "origem", get label() { return t("machinery.origem", "Origem"); }, default: false, sortable: true, width: 130 },
+  { id: "centro_custo", get label() { return t("machinery.centroDeCusto", "Centro de custo"); }, default: false, sortable: true, width: 140 },
+  { id: "leitura_anterior", get label() { return t("machinery.leituraAnterior", "Leitura anterior"); }, default: false, sortable: true, align: "right", width: 110 },
+  { id: "medidor_delta", get label() { return t("machinery.avancoDoMedidor", "Avanço do medidor"); }, default: false, sortable: true, align: "right", width: 110 },
+  { id: "intervalo_confiavel", get label() { return t("machinery.intervaloConfiavel", "Intervalo confiável"); }, default: false, sortable: true, align: "center", width: 110 },
 ];
 
 /**
@@ -100,6 +101,8 @@ const canonicoDa = (item, colId) => {
  * @returns {number|null}
  */
 export const compararAbastecimentosParaOrdenar = (a, b, colId) => {
+  // D-PROD-691: sem número ainda; na ordem padrão (Nº do maior para o menor) o que espera envio fica no topo.
+  if (colId === "numero" && Boolean(a?._aguardando) !== Boolean(b?._aguardando)) return a?._aguardando ? 1 : -1;
   if (colId === "data_operacional") {
     const va = ehDiaValido(a?.data_operacional) ? a.data_operacional : null;
     const vb = ehDiaValido(b?.data_operacional) ? b.data_operacional : null;
@@ -135,7 +138,7 @@ export const valorDoCampoAbastecimento = (item, id) => {
     return `${formatarLeitura(leitura)}${unidade ? ` ${unidade}` : ""}`;
   }
   if (id === "status") return /** @type {Record<string, string>} */ (ROTULO_STATUS_ABASTECIMENTO)[item.status] ?? String(item.status ?? "");
-  if (id === "tanque_cheio") return item.tanque_cheio ? "Sim" : "Não";
+  if (id === "tanque_cheio") return item.tanque_cheio ? t("common.sim", "Sim") : t("common.nao", "Não");
   if (id === "referencia_externa") return String(item.referencia_externa ?? "");
   if (id === "origem") return rotuloDaOrigem(item);
   if (id === "centro_custo") return String(item.centro_custo?.nome ?? "");

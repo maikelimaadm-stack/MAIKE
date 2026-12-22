@@ -25,7 +25,7 @@ import { getPrismaClient } from '../src/database/prismaClient.js';
 import { BACKEND_ONLY_CODES } from '../src/shared/errors/errorCodes.js';
 import { escopoDaNumeracao, ENTIDADE_SEQUENCIA } from '../src/modules/setores/setorService.js';
 import { ESCOPO_TENANT } from '../src/modules/sequencias/entidadeCodigoService.js';
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -47,9 +47,13 @@ beforeEach(async () => {
 const EMPRESA = 'empresa-legada-1';
 
 /** Cria tenant, autentica e devolve o token. */
+/** Fazenda (de verdade) da conta de cada token: dois clientes no mesmo teste não dividem o id. @type {Map<string, string>} */
+const fazendaDe = new Map();
+
 const tenantAutenticado = async (opcoes) => {
   const { cliente, usuario, credenciais } = await criarTenant(opcoes);
   const { corpo } = await autenticarNoApp(app, credenciais);
+  fazendaDe.set(corpo.token, await criarFazendaDeTeste(getPrismaClient(), cliente.id, EMPRESA));
   return { cliente, usuario, token: corpo.token };
 };
 
@@ -67,7 +71,7 @@ const criarSetor = (token, extras) =>
     method: 'POST',
     url: '/setores',
     headers: auth(token),
-    payload: corpoValido(extras),
+    payload: corpoValido({ empresa_id: fazendaDe.get(token), ...extras }),
   });
 
 // ---------------------------------------------------------------------------
@@ -651,7 +655,7 @@ describe('P4.1-R2 — default de tipo', () => {
     assert.equal(r.json().code, 'REQUEST_VALIDATION_FAILED');
 
     assert.equal(await prisma.setor.count(), 0);
-    assert.equal(await prisma.auditLog.count(), 0);
+    assert.equal(await prisma.auditLog.count({ where: { entidade: { not: 'SessaoUsuario' } } }), 0); // fora a linha do login (D-PROD-703)
     // A requisição recusada não pode ter consumido numeração: a sequência é
     // criada dentro da transação da criação, e a validação reprova antes dela.
     assert.equal(await prisma.entidadeCodigoSequencia.count(), 0);
@@ -684,9 +688,10 @@ describe('P4.1-Setor — listagem keyset /setores/page (MotorBase1)', () => {
   });
 
   test('BE-P41-PAGE-03 envelope paginado filtra por empresa_id', async () => {
-    const { token } = await tenantAutenticado();
+    const { token, cliente } = await tenantAutenticado();
+    const outra = await criarFazendaDeTeste(getPrismaClient(), cliente.id, 'empresa-outra');
     await criarSetor(token, { nome: 'EMPRESA 1', empresa_id: EMPRESA });
-    await criarSetor(token, { nome: 'OUTRA EMP', empresa_id: 'empresa-outra' });
+    assert.equal((await criarSetor(token, { nome: 'OUTRA EMP', empresa_id: outra })).statusCode, 201);
 
     const r = await app.inject({
       method: 'GET',

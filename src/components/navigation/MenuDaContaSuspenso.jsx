@@ -13,7 +13,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useMenuDoBotao } from "@/components/navigation/useMenuDoBotao";
 import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 /** @type {React.ComponentType<any>} */ const Item = DropdownMenuItem;
 /** @type {React.ComponentType<any>} */ const Rotulo = DropdownMenuLabel;
@@ -35,6 +37,9 @@ function Icone({ acao }) {
  * D-PROD-649 — o menu do avatar no computador e no tablet, desenhado a partir do MESMO descritor da folha do celular
  * (`montarMenuDaConta`). As peças e as classes são as de antes (D-PROD-564); só a origem dos itens mudou.
  *
+ * Abre do pé do menu lateral: a inicial e o nome de quem está na conta (recolhido, só a inicial), com o menu subindo.
+ * No iPad o menu é o do sistema (D-PROD-722): Trocar empresa e Tema abrem as opções num segundo menu do sistema.
+ *
  * @param {{
  *   grupos: import("@/lib/conta/menuDaConta").ItemDaConta[],
  *   aoEscolher: (id: string) => void,
@@ -48,6 +53,15 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
   const [perfil, ...outrosDoPerfil] = grupos.find((g) => g.id === "grupo-perfil")?.filhos ?? [];
   const sair = grupos.find((g) => g.id === "grupo-sair")?.filhos?.[0];
   const meio = grupos.filter((g) => g.id !== "grupo-perfil" && g.id !== "grupo-sair");
+
+  const menu = useMenuDoBotao({
+    titulo: tituloDoBotao,
+    aoEscolher,
+    itens: grupos.map((g) => ({
+      ...g,
+      filhos: g.filhos?.map((f) => ({ ...f, titulo: f.id === perfil?.id ? t("settings.minhaConta", "Minha conta") : f.valor ? `${f.titulo}: ${f.valor}` : f.titulo })),
+    })),
+  });
 
   /** @param {any} item */
   const linha = (item) => {
@@ -95,7 +109,7 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
         {contador ? (
           <span
             className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold ${alerta ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}
-            title="Aguardando envio">
+            title={t("settings.aguardandoEnvio", "Aguardando envio")}>
             {contador}
           </span>
         ) : null}
@@ -104,13 +118,14 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={menu.aberto} onOpenChange={menu.aoMudar}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-avatar-conta" aria-label="Conta" title={tituloDoBotao} data-testid="menu-do-usuario">
-          <span aria-hidden="true">{inicial}</span>
+        <button ref={menu.ref} type="button" className="mk-ml__conta" aria-label={`${t("settings.conta", "Conta")}: ${tituloDoBotao}`} title={tituloDoBotao} data-testid="menu-do-usuario">
+          <span className="mk-avatar-conta" aria-hidden="true">{inicial}</span>
+          <span className="mk-ml__conta-nome" aria-hidden="true">{tituloDoBotao}</span>
         </button>
       </DropdownMenuTrigger>
-      <Conteudo align="end" className="w-60" data-testid="menu-do-usuario-conteudo">
+      <Conteudo side="top" align="start" className="w-60" data-testid="menu-do-usuario-conteudo">
         {perfil ? (
           <>
             <Rotulo className="text-xs">
@@ -125,7 +140,7 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
             <DropdownMenuSeparator />
             <Item onClick={() => aoEscolher(perfil.id)} className="text-xs" data-testid={/** @type {any} */ (perfil).testId}>
               <Icone acao={/** @type {any} */ (perfil).acao} />
-              Minha conta
+              {t("settings.minhaConta", "Minha conta")}
             </Item>
             {outrosDoPerfil.map((item) => (
               <Item key={item.id} onClick={() => aoEscolher(item.id)} className="text-xs" data-testid={/** @type {any} */ (item).testId}>

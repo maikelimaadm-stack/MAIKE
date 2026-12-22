@@ -19,6 +19,7 @@ import { ehConflitoDeVersaoPatrimonio, ehNaoEncontradoPatrimonio, mensagemErroPa
 import { lerErroGestao } from "@/lib/gestaoErros";
 import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import { JanelaDoBem } from "@/components/manutencao-bem";
+import { t } from "@/lib/i18n";
 
 /** D-PROD-644: os tipos de bem que têm manutenção, plano de preventiva e histórico de máquina (o mesmo do servidor). */
 const NATUREZAS_COM_MANUTENCAO = new Set(["MAQUINA", "VEICULO", "IMPLEMENTO"]);
@@ -26,10 +27,7 @@ const NATUREZAS_COM_MANUTENCAO = new Set(["MAQUINA", "VEICULO", "IMPLEMENTO"]);
 const QUERY_RAIZ = "bens-patrimoniais";
 
 /** Filtro pelo "Tipo de bem" (a natureza, D-PROD-169). */
-const OPCOES_FILTRO_TIPO_DE_BEM = [{ value: "TODAS", label: "Todos os tipos de bem" }, ...NATUREZAS_PATRIMONIO.map((n) => ({ value: n, label: ROTULO_NATUREZA[n] }))];
-
-const MENSAGEM_VERSAO =
-  "Este bem foi alterado por outra pessoa enquanto você editava. O registro foi recarregado com a versão atual: confira e refaça a alteração. Nada foi gravado.";
+const OPCOES_FILTRO_TIPO_DE_BEM = [{ value: "TODAS", get label() { return t("machinery.todosOsTiposDeBem", "Todos os tipos de bem"); } }, ...NATUREZAS_PATRIMONIO.map((n) => ({ value: n, get label() { return ROTULO_NATUREZA[n]; } }))];
 
 /**
  * Produto aceito que o servidor recusou (422 `TANQUE_PRODUTO_INVALIDO`, que
@@ -117,14 +115,14 @@ export default function BensPatrimoniaisTela() {
       }
     }
     queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "page"] });
-    if (excluidos) notifySuccess("Sucesso", excluidos === 1 ? "Bem patrimonial excluído" : `${excluidos} bens patrimoniais excluídos`);
+    if (excluidos) notifySuccess(t("common.sucesso", "Sucesso"), excluidos === 1 ? t("machinery.bemPatrimonialExcluido", "Bem patrimonial excluído") : t("machinery.bensPatrimoniaisExcluidos", "{{excluidos}} bens patrimoniais excluídos", { excluidos }));
     if (emUso.length) {
       notifyWarning(
-        "Não foi excluído",
-        `${emUso.join(", ")}: já foi usado (abastecimento, atividade ou lançamento) e não pode ser excluído. Use "Inativar bem patrimonial" no menu ⋯.`,
+        t("machinery.naoFoiExcluido", "Não foi excluído"),
+        t("machinery.jaFoiUsadoAbastecimentoAtividadeOuLancamento", "{{emUso}}: já foi usado (abastecimento, atividade ou lançamento) e não pode ser excluído. Use \"Inativar bem patrimonial\" no menu ⋯.", { emUso: emUso.join(", ") }),
       );
     }
-    if (outroErro) notifyWarning("Atenção", mensagemErroPatrimonio(outroErro, "Não foi possível excluir o bem patrimonial."));
+    if (outroErro) notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(outroErro, t("machinery.naoFoiPossivelExcluirOBemPatrimonial", "Não foi possível excluir o bem patrimonial.")));
   };
 
   const controller = useCadastroBase1Controller({
@@ -134,14 +132,14 @@ export default function BensPatrimoniaisTela() {
     queryKey: [QUERY_RAIZ, "page", empresaId, situacao, natureza],
     fetchPage,
     duplicateLabelField: "nome",
-    searchPlaceholder: "Buscar bens…",
+    searchPlaceholder: t("machinery.buscarBens", "Buscar bens…"),
     exportFileName: "bens-patrimoniais.csv",
     exportColumns: GRADE_BENS.colunas,
     getExportFieldValue: GRADE_BENS.getFieldValue,
-    getRecordTitle: (item) => (item?.id ? item.nome || "Bem patrimonial" : "Novo bem patrimonial"),
+    getRecordTitle: (item) => (item?.id ? item.nome || t("machinery.bemPatrimonial2", "Bem patrimonial") : t("inventory.novoBemPatrimonial", "Novo bem patrimonial")),
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (b) => [b.numero, b.codigo_frota, b.nome, b.tipo?.nome].filter((v) => v != null).join(" "),
-    mapSearchSuggestion: (b) => ({ id: String(b.id), label: b.nome || "Bem patrimonial", secondary: b.codigo_frota || (b.numero != null ? String(b.numero) : undefined) }),
+    mapSearchSuggestion: (b) => ({ id: String(b.id), label: b.nome || t("machinery.bemPatrimonial2", "Bem patrimonial"), secondary: b.codigo_frota || (b.numero != null ? String(b.numero) : undefined) }),
     matchRowId: (b, id) => String(b.id) === String(id),
     getRowId: (b) => String(b.id),
     findRowById: (rows, id) => rows.find((b) => String(b.id) === String(id)),
@@ -207,7 +205,7 @@ export default function BensPatrimoniaisTela() {
       invalidarLista();
       closeForm();
     }
-    notifyWarning("Atenção", mensagemErroPatrimonio(detalheQuery.error, "Não foi possível abrir o bem patrimonial."));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(detalheQuery.error, t("machinery.naoFoiPossivelAbrirOBemPatrimonial", "Não foi possível abrir o bem patrimonial.")));
   }, [detalheQuery.error]);
 
   /** Mostra o detalhe devolvido pelo servidor (somente leitura). @param {any} registro @param {string} emp */
@@ -232,7 +230,7 @@ export default function BensPatrimoniaisTela() {
    */
   const tratarErro = (err, fallback, v) => {
     if (!daEmpresaAtual(v)) {
-      notifyWarning("Atenção", mensagemErroPatrimonio(err, fallback));
+      notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(err, fallback));
       return;
     }
     if (v.comRegistro && ehNaoEncontradoPatrimonio(err)) {
@@ -242,12 +240,12 @@ export default function BensPatrimoniaisTela() {
       invalidarLista();
       setProdutoRecusado(null);
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "detalhe", v.empresaId] });
-      notifyWarning("Atenção", MENSAGEM_VERSAO);
+      notifyWarning(t("common.atencao", "Atenção"), t("machinery.esteBemFoiAlteradoPorOutraPessoa", "Este bem foi alterado por outra pessoa enquanto você editava. O registro foi recarregado com a versão atual: confira e refaça a alteração. Nada foi gravado."));
       return;
     }
     // O formulário continua aberto: o Produto recusado fica marcado no tanque.
     setProdutoRecusado(produtoRecusadoDoErro(err));
-    notifyWarning("Atenção", mensagemErroPatrimonio(err, fallback));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(err, fallback));
   };
 
   const createMutation = useMutation({
@@ -256,13 +254,13 @@ export default function BensPatrimoniaisTela() {
     onSuccess: (registro, v) => {
       invalidarLista();
       if (!daEmpresaAtual(v)) {
-        notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
+        notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("machinery.aGravacaoFeitaNaEmpresaAnteriorFoi", "A gravação feita na empresa anterior foi concluída."));
         return;
       }
       aplicarDetalhe(registro, v.empresaId);
-      notifySuccess("Sucesso", "Bem patrimonial criado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.bemPatrimonialCriado", "Bem patrimonial criado"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível salvar o bem patrimonial.", { empresaId: v.empresaId, comRegistro: false }),
+    onError: (err, v) => tratarErro(err, t("machinery.naoFoiPossivelSalvarOBemPatrimonial", "Não foi possível salvar o bem patrimonial."), { empresaId: v.empresaId, comRegistro: false }),
   });
 
   const updateMutation = useMutation({
@@ -271,18 +269,18 @@ export default function BensPatrimoniaisTela() {
     onSuccess: ({ alterado, registro }, v) => {
       if (!alterado) {
         if (daEmpresaAtual(v)) controller.setIsEditing(false);
-        notifyInfo("Sem alterações", "Nada foi alterado.");
+        notifyInfo(t("machinery.semAlteracoes", "Sem alterações"), t("machinery.nadaFoiAlterado", "Nada foi alterado."));
         return;
       }
       invalidarLista();
       if (!daEmpresaAtual(v)) {
-        notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
+        notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("machinery.aGravacaoFeitaNaEmpresaAnteriorFoi", "A gravação feita na empresa anterior foi concluída."));
         return;
       }
       aplicarDetalhe(registro, v.empresaId);
-      notifySuccess("Sucesso", "Bem patrimonial atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.bemPatrimonialAtualizado", "Bem patrimonial atualizado"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível salvar o bem patrimonial.", { empresaId: v.empresaId, comRegistro: true }),
+    onError: (err, v) => tratarErro(err, t("machinery.naoFoiPossivelSalvarOBemPatrimonial", "Não foi possível salvar o bem patrimonial."), { empresaId: v.empresaId, comRegistro: true }),
   });
 
   const situacaoMutation = useMutation({
@@ -291,7 +289,7 @@ export default function BensPatrimoniaisTela() {
     onSuccess: (registro, v) => {
       invalidarLista();
       if (!daEmpresaAtual(v)) {
-        notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
+        notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("machinery.aGravacaoFeitaNaEmpresaAnteriorFoi", "A gravação feita na empresa anterior foi concluída."));
         return;
       }
       const aberto = controller.showForm && String(controller.editingItem?.id) === String(v.alvo.id);
@@ -299,15 +297,15 @@ export default function BensPatrimoniaisTela() {
       else if (registro && typeof registro === "object" && /** @type {any} */ (registro).id) {
         queryClient.setQueryData([QUERY_RAIZ, "detalhe", v.empresaId, String(/** @type {any} */ (registro).id)], registro);
       }
-      notifySuccess("Sucesso", v.ativo ? "Bem patrimonial reativado" : "Bem patrimonial inativado");
+      notifySuccess(t("common.sucesso", "Sucesso"), v.ativo ? t("machinery.bemPatrimonialReativado", "Bem patrimonial reativado") : t("machinery.bemPatrimonialInativado", "Bem patrimonial inativado"));
     },
     onError: (err, v) =>
-      tratarErro(err, v.ativo ? "Não foi possível reativar o bem." : "Não foi possível inativar o bem.", { empresaId: v.empresaId, comRegistro: true }),
+      tratarErro(err, v.ativo ? t("machinery.naoFoiPossivelReativarOBem", "Não foi possível reativar o bem.") : t("machinery.naoFoiPossivelInativarOBem", "Não foi possível inativar o bem."), { empresaId: v.empresaId, comRegistro: true }),
   });
 
   submitRef.current = (forma) => {
     if (!empresaId) {
-      notifyWarning("Atenção", "Selecione uma empresa antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("machinery.selecioneUmaEmpresaAntesDeGravar", "Selecione uma empresa antes de gravar."));
       return;
     }
     if (createMutation.isPending || updateMutation.isPending) return;
@@ -332,12 +330,12 @@ export default function BensPatrimoniaisTela() {
   /** @param {any} alvo @param {boolean} ativo */
   const pedirSituacao = async (alvo, ativo) => {
     if (!empresaId) return;
-    const verbo = ativo ? "Reativar" : "Inativar";
+    const verbo = ativo ? t("machinery.reativar", "Reativar") : t("finance.inativar", "Inativar");
     const ok = await confirmar({
-      titulo: `${verbo} bem patrimonial`,
+      titulo: t("machinery.bemPatrimonial", "{{verbo}} bem patrimonial", { verbo }),
       descricao: ativo
-        ? `Reativar "${alvo.nome || "bem"}"? Ele volta a aparecer entre os bens ativos (o tipo dele precisa estar ativo).`
-        : `Inativar "${alvo.nome || "bem"}"? Ele sai da lista de ativos, mas continua legível com medidor e tanques. Nada é apagado.`,
+        ? t("machinery.reativarEleVoltaAAparecerEntreOs", "Reativar \"{{nome}}\"? Ele volta a aparecer entre os bens ativos (o tipo dele precisa estar ativo).", { nome: alvo.nome || t("machinery.bem2", "bem") })
+        : t("machinery.inativarEleSaiDaListaDeAtivos", "Inativar \"{{nome}}\"? Ele sai da lista de ativos, mas continua legível com medidor e tanques. Nada é apagado.", { nome: alvo.nome || t("machinery.bem2", "bem") }),
       textoConfirmar: verbo,
       perigo: !ativo,
     });
@@ -361,7 +359,7 @@ export default function BensPatrimoniaisTela() {
   if (empresaId && acoes.inativar && alvo && Number.isInteger(alvo.versao)) {
     acoesDoMenu.push({
       key: alvo.ativo === false ? "reativar" : "inativar",
-      label: alvo.ativo === false ? "Reativar bem patrimonial" : "Inativar bem patrimonial",
+      label: alvo.ativo === false ? t("machinery.reativarBemPatrimonial", "Reativar bem patrimonial") : t("machinery.inativarBemPatrimonial", "Inativar bem patrimonial"),
       disabled: situacaoMutation.isPending,
       onSelect: () => {
         pedirSituacao(alvo, alvo.ativo === false);
@@ -371,27 +369,27 @@ export default function BensPatrimoniaisTela() {
   // D-PROD-644 / D-PROD-643: do bem escolhido (máquina, veículo ou implemento), as manutenções e o histórico.
   if (empresaId && alvo && NATUREZAS_COM_MANUTENCAO.has(String(alvo.natureza || ""))) {
     if (permissoesDaAtividade.manutencao.ver) {
-      acoesDoMenu.push({ key: "manutencoes-do-bem", label: "Manutenções e preventiva", onSelect: () => setJanelaDoBem({ aberta: "manutencao", bem: alvo }) });
+      acoesDoMenu.push({ key: "manutencoes-do-bem", label: t("machinery.manutencoesEPreventiva", "Manutenções e preventiva"), onSelect: () => setJanelaDoBem({ aberta: "manutencao", bem: alvo }) });
     }
     if (permissoesDaAtividade.ver) {
-      acoesDoMenu.push({ key: "historico-do-bem", label: "Histórico da máquina", onSelect: () => setJanelaDoBem({ aberta: "historico", bem: alvo }) });
+      acoesDoMenu.push({ key: "historico-do-bem", label: t("machinery.historicoDaMaquina", "Histórico da máquina"), onSelect: () => setJanelaDoBem({ aberta: "historico", bem: alvo }) });
     }
   }
   // D-PROD-162/163: os tipos (catálogo do tenant, não pedem empresa) são do cadastro de Bens.
   if (acoes.ver) {
-    acoesDoMenu.push({ key: "gerenciar-tipos", label: "Gerenciar tipos", onSelect: () => setGerenciarAberto(true) });
+    acoesDoMenu.push({ key: "gerenciar-tipos", label: t("machinery.gerenciarTipos", "Gerenciar tipos"), onSelect: () => setGerenciarAberto(true) });
   }
 
   const listErrorMessage = useMemo(
-    () => mensagemErroPatrimonio(controller.listaQueryError, "Não foi possível carregar os bens patrimoniais. Verifique sua conexão e tente novamente."),
+    () => mensagemErroPatrimonio(controller.listaQueryError, t("machinery.naoFoiPossivelCarregarOsBensPatrimoniais", "Não foi possível carregar os bens patrimoniais. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
   let aviso = null;
   if (!empresaId) {
-    aviso = <AvisoGestao testId="patrimonio-sem-empresa">Selecione uma empresa no topo da tela para ver e cadastrar os bens patrimoniais.</AvisoGestao>;
+    aviso = <AvisoGestao testId="patrimonio-sem-empresa">{t("machinery.selecioneUmaEmpresaNoTopoDaTela", "Selecione uma empresa no topo da tela para ver e cadastrar os bens patrimoniais.")}</AvisoGestao>;
   } else if (!acoes.carregando && !acoes.ver) {
-    aviso = <AvisoGestao testId="patrimonio-sem-permissao">Você não tem permissão para visualizar Bens Patrimoniais.</AvisoGestao>;
+    aviso = <AvisoGestao testId="patrimonio-sem-permissao">{t("machinery.voceNaoTemPermissaoParaVisualizarBens", "Você não tem permissão para visualizar Bens Patrimoniais.")}</AvisoGestao>;
   }
   const banner = aviso;
 
@@ -401,7 +399,7 @@ export default function BensPatrimoniaisTela() {
     if (idDetalhe && !detalhe) {
       conteudoRegistro = (
         <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="bem-carregando" role="status">
-          {detalheQuery.isError ? "Não foi possível abrir o bem patrimonial." : "Carregando bem patrimonial…"}
+          {detalheQuery.isError ? t("machinery.naoFoiPossivelAbrirOBemPatrimonial", "Não foi possível abrir o bem patrimonial.") : t("machinery.carregandoBemPatrimonial", "Carregando bem patrimonial…")}
         </p>
       );
     } else {
@@ -437,8 +435,8 @@ export default function BensPatrimoniaisTela() {
   const filtrosDaTela = [
     {
       id: "natureza",
-      rotulo: "Tipo de bem",
-      nome: "Filtrar por tipo de bem",
+      rotulo: t("machinery.tipoDeBem", "Tipo de bem"),
+      nome: t("machinery.filtrarPorTipoDeBem", "Filtrar por tipo de bem"),
       opcoes: OPCOES_FILTRO_TIPO_DE_BEM,
       valor: natureza,
       padrao: "TODAS",
@@ -455,8 +453,8 @@ export default function BensPatrimoniaisTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
-        workspaceTitle="Bens Patrimoniais"
-        searchPlaceholder="Buscar bens…"
+        workspaceTitle={t("machinery.bensPatrimoniais", "Bens Patrimoniais")}
+        searchPlaceholder={t("machinery.buscarBens", "Buscar bens…")}
         formId={FORMULARIO_BEM_ID}
         columnsForCardsToolbar={GRADE_BENS.colunas}
         controller={{ ...controller, saving, handleDuplicateSelected: duplicar, cancelForm: cancelarEdicao }}
@@ -469,10 +467,10 @@ export default function BensPatrimoniaisTela() {
         showDelete={Boolean(empresaId) && acoes.excluir}
         additionalMoreActions={acoesDoMenu.length ? acoesDoMenu : null}
         deleteDialog={{
-          title: "Excluir bem patrimonial",
-          confirmText: "Excluir",
-          descriptionOne: "Excluir este bem de vez? Só sai o bem que nunca foi usado; o que já teve abastecimento ou lançamento continua e pode ser inativado.",
-          descriptionMany: (n) => `Excluir ${n} bens de vez? Só saem os que nunca foram usados; os outros continuam e podem ser inativados.`,
+          title: t("machinery.excluirBemPatrimonial", "Excluir bem patrimonial"),
+          confirmText: t("common.excluir", "Excluir"),
+          descriptionOne: t("machinery.excluirEsteBemDeVezSoSai", "Excluir este bem de vez? Só sai o bem que nunca foi usado; o que já teve abastecimento ou lançamento continua e pode ser inativado."),
+          descriptionMany: (n) => t("machinery.excluirBensDeVezSoSaemOs", "Excluir {{n}} bens de vez? Só saem os que nunca foram usados; os outros continuam e podem ser inativados.", { n }),
         }}
         recordForm={conteudoRegistro}
         listSlot={
@@ -481,7 +479,7 @@ export default function BensPatrimoniaisTela() {
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
-            emptyText={empresaId ? "Nenhum bem patrimonial encontrado" : "Selecione uma empresa"}
+            emptyText={empresaId ? t("machinery.nenhumBemPatrimonialEncontrado", "Nenhum bem patrimonial encontrado") : t("machinery.selecioneUmaEmpresa", "Selecione uma empresa")}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}

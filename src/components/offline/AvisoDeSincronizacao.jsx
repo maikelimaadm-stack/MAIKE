@@ -4,6 +4,7 @@ import MaikeToastCard from '@/components/common/MaikeToastCard';
 import { useFilaDeEnvio } from '@/hooks/useFilaDeEnvio';
 import { abrirDadosOffline } from '@/components/offline/DadosOffline';
 import { lerProgressoDaSincronia } from '@/services/sincronizacaoCompletaService';
+import { t } from '@/lib/i18n';
 
 /** D-PROD-329: com o círculo da sincronização na tela, ele já mostra o andamento (sem aviso em dobro). */
 const circuloNaTela = () => {
@@ -80,9 +81,9 @@ export default function AvisoDeSincronizacao() {
     if (circuloNaTela()) {
       // O círculo mostrou o envio: nada a avisar aqui (a atenção tem o aviso dela, abaixo).
     } else if (enviados > 0 && fila.aguardando === 0 && fila.atencao === 0) {
-      mostrar(ID_DO_AVISO, 'success', 'Tudo enviado ao sistema', '', 3000);
+      mostrar(ID_DO_AVISO, 'success', t("sync.tudoEnviadoAoSistema", "Tudo enviado ao sistema"), '', 3000);
     } else if (enviados > 0) {
-      mostrar(ID_DO_AVISO, 'info', `${enviados} registro(s) enviados`, `${fila.aguardando} ainda esperando; saem sozinhos quando a internet firmar.`, 4000);
+      mostrar(ID_DO_AVISO, 'info', t("sync.registroSEnviados", "{{enviados}} registro(s) enviados", { enviados }), t("sync.aindaEsperandoSaemSozinhosQuandoAInternet", "{{aguardando}} ainda esperando; saem sozinhos quando a internet firmar.", { aguardando: fila.aguardando }), 4000);
     }
     // Parou sem enviar nada (a rede caiu de novo): o resto sai na próxima, sem alarde.
   }, [fila.enviando, fila.aguardando, fila.atencao, fila.carregado]);
@@ -94,8 +95,8 @@ export default function AvisoDeSincronizacao() {
       mostrar(
         ID_DA_ATENCAO,
         'warning',
-        `${fila.atencao} registro(s) precisam de atenção`,
-        'O sistema não aceitou. Toque para ver o motivo.',
+        t("sync.registroSPrecisamDeAtencao", "{{atencao}} registro(s) precisam de atenção", { atencao: fila.atencao }),
+        t("sync.oSistemaNaoAceitouToqueParaVer", "O sistema não aceitou. Toque para ver o motivo."),
         8000,
         abrirDadosOffline
       );

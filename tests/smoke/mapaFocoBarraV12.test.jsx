@@ -12,7 +12,7 @@
  *          cartão de baixo de cada aba; movimentações lidas só quando a cor pede e relidas
  *          no servidor pela atualização do mapa.
  * BARRA-4  rótulo da área: o texto embaixo do nome (UA, descanso, ocupação) não aparece em Pontos nem em Tarefas
- *          (D-PROD-471), só em Lotes (e em Áreas, D-PROD-642) com a cor "UA por Hectare" ou "Situação do Pasto".
+ *          (D-PROD-471), só em Lotes (e em Áreas, D-PROD-642) com a cor "UA por hectare" ou "Situação do pasto".
  * BARRA-5  perdeu a permissão do foco atual → volta para Lotes.
  * BARRA-14 D-PROD-646 (C3): filtros e resumo da aba Atividades — valem só nela, pintam, escondem pastos, resumem e
  *          filtram a lista.
@@ -558,7 +558,7 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     expect(noMapa()).toMatchObject({ lotes: false, cochos: false, tarefas: 1, textoNoRotulo: false });
     // O cartão de baixo resume as tarefas (no lugar dos animais) e abre a lista; "Nova tarefa" ao lado.
     const cartao = screen.getByRole('button', { name: 'Resumo das tarefas' });
-    expect(cartao.textContent).toContain('1tarefa aberta');
+    expect(cartao.textContent).toContain('1tarefa');
     expect(screen.getByRole('button', { name: 'Nova tarefa' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Tarefas' })).toBeNull();
     await act(async () => { fireEvent.click(cartao); });
@@ -573,10 +573,10 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
   it('o ⚙ abre o painel Filtro de sempre', async () => {
     await abrir();
     await act(async () => { fireEvent.click(barra().getByRole('button', { name: 'Filtros' })); });
-    expect(within(screen.getByRole('dialog', { name: 'Filtro' })).getByRole('switch', { name: 'Lotes' })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: 'Filtros' })).getByRole('switch', { name: 'Lotes' })).toBeInTheDocument();
   });
 
-  it('D-PROD-471: as movimentações (dias de descanso) só são lidas com a cor "Situação do Pasto"; a aba Pontos não lê mais', async () => {
+  it('D-PROD-471: as movimentações (dias de descanso) só são lidas com a cor "Situação do pasto"; a aba Pontos não lê mais', async () => {
     await abrir();
     expect(dados.pedidas).not.toContain('movimentacoes');
     await atualizarMapa();
@@ -586,7 +586,7 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     expect(dados.pedidas, 'aba Pontos: também não').not.toContain('movimentacoes');
   });
 
-  it('com a cor "Situação do Pasto", a atualização do mapa relê as movimentações no servidor', async () => {
+  it('com a cor "Situação do pasto", a atualização do mapa relê as movimentações no servidor', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'situacao_pasto' });
     await abrir();
     await waitFor(() => expect(dados.pedidas).toContain('movimentacoes'));
@@ -636,6 +636,8 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     expect(screen.getByTestId('mapa-atividades-nova')).toBeInTheDocument();
     expect(screen.queryByTestId('abrir-editor-mapa'), 'o "+" do editor é só das abas Áreas e Pontos').toBeNull();
 
+    // D-PROD-701: as janelas da aba vêm sob demanda; no app elas já estão carregadas (`precargaDoMapa`).
+    await import('@/components/mapa/JanelasDasAtividades');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resumo das atividades' })); });
     const janela = await screen.findByTestId('mapa-atividades-tela-lista');
     expect(screen.getAllByText('Atividades da fazenda').length, 'o título da lista').toBeGreaterThan(0);
@@ -770,12 +772,12 @@ describe('BARRA-4 — rótulo da área em cada aba', () => {
     for (const area of [A1, A2, A3, A4]) expect(rotulo(area)).toBeNull();
   });
 
-  it('D-PROD-471: com a cor "Situação do Pasto", o texto aparece em Lotes e some em Pontos e em Tarefas', async () => {
+  it('D-PROD-471: com a cor "Situação do pasto", o texto aparece em Lotes e some em Pontos e em Tarefas', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'situacao_pasto' });
     await abrir();
     await waitFor(() => expect(rotulo(A1)).toBe('Ocupado 21d'));
     expect(rotulo(A2)).toBe('Descanso 21d');
-    // D-PROD-642: a aba Áreas também tem a cor "Situação do Pasto" (a escolha antiga vale para as duas) e mostra o texto.
+    // D-PROD-642: a aba Áreas também tem a cor "Situação do pasto" (a escolha antiga vale para as duas) e mostra o texto.
     await tocar('Áreas');
     await waitFor(() => expect(rotulo(A2)).toBe('Descanso 21d'));
     await tocar('Pontos');
@@ -787,7 +789,7 @@ describe('BARRA-4 — rótulo da área em cada aba', () => {
     await waitFor(() => expect(rotulo(A2), 'de volta em Lotes, o texto volta').toBe('Descanso 21d'));
   });
 
-  it('D-PROD-471: com a cor "UA por Hectare", a soma de UA aparece em Lotes e some em Pontos e em Tarefas', async () => {
+  it('D-PROD-471: com a cor "UA por hectare", a soma de UA aparece em Lotes e some em Pontos e em Tarefas', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'ua_ha' });
     await abrir();
     expect(rotulo(A1)).toBe('10,0 UA (2,50/ha)');
@@ -797,7 +799,7 @@ describe('BARRA-4 — rótulo da área em cada aba', () => {
     expect(rotulo(A1)).toBeNull();
   });
 
-  it('foco Lotes com "UA por Hectare": área sem gado não mostra descanso (como hoje)', async () => {
+  it('foco Lotes com "UA por hectare": área sem gado não mostra descanso (como hoje)', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'ua_ha' });
     await abrir();
     expect(rotulo(A1)).toBe('10,0 UA (2,50/ha)');
@@ -932,7 +934,7 @@ describe('BARRA-7 — D-PROD-325: a tarefa abre numa janela só', () => {
 describe('BARRA-8 — D-PROD-326: cada aba com as suas camadas e os seus filtros', () => {
   const filtro = async () => {
     await act(async () => { fireEvent.click(barra().getByRole('button', { name: 'Filtros' })); });
-    return within(screen.getByRole('dialog', { name: 'Filtro' }));
+    return within(screen.getByRole('dialog', { name: 'Filtros' }));
   };
   // D-PROD-564: as camadas são chaves (papel `switch`).
   const caixas = (f) => f.queryAllByRole('switch').map((c) => c.getAttribute('aria-label'));
@@ -941,42 +943,42 @@ describe('BARRA-8 — D-PROD-326: cada aba com as suas camadas e os seus filtros
   it('o painel mostra só o que é da aba', async () => {
     await abrir();
     let f = await filtro();
-    expect(caixas(f)).toEqual(['Mapa de Áreas', 'Detalhes Áreas', 'Hectares', 'Pontos Referência', 'Lotes', 'Linhas (cercas, rios)', 'Alertas', 'Localização']);
-    expect(f.getByText('Filtros de Áreas')).toBeInTheDocument();
-    expect(f.getByText('Filtros de Categorias de Manejo')).toBeInTheDocument();
-    expect(f.queryByText('Filtros de Tarefas')).toBeNull();
+    expect(caixas(f)).toEqual(['Áreas', 'Nomes das áreas', 'Hectares', 'Pontos de referência', 'Lotes', 'Linhas (cercas, rios)', 'Alertas', 'Minha localização']);
+    expect(f.getByText('Filtros de áreas')).toBeInTheDocument();
+    expect(f.getByText('Filtros de lotes')).toBeInTheDocument();
+    expect(f.queryByText('Filtros de tarefas')).toBeNull();
     await fecharFiltro();
 
     // D-PROD-642: Áreas — o território, com todos os filtros de área (e a ocupação); sem lotes, cochos nem depósitos.
     await tocar('Áreas');
     f = await filtro();
-    expect(caixas(f)).toEqual(['Mapa de Áreas', 'Detalhes Áreas', 'Hectares', 'Pontos Referência', 'Linhas (cercas, rios)', 'Localização']);
-    expect(f.getByText('Filtros de Áreas')).toBeInTheDocument();
-    for (const campo of ['Setor', 'Tipo de Cultura', 'Tipo de Pastagem', 'Ocupação']) expect(f.getByRole('combobox', { name: campo }), campo).toBeInTheDocument();
-    expect(f.queryByText('Filtros de Categorias de Manejo')).toBeNull();
-    expect(f.queryByText('Filtros de Pontos')).toBeNull();
+    expect(caixas(f)).toEqual(['Áreas', 'Nomes das áreas', 'Hectares', 'Pontos de referência', 'Linhas (cercas, rios)', 'Minha localização']);
+    expect(f.getByText('Filtros de áreas')).toBeInTheDocument();
+    for (const campo of ['Setor', 'Uso da área', 'Tipo de pastagem', 'Ocupação']) expect(f.getByRole('combobox', { name: campo }), campo).toBeInTheDocument();
+    expect(f.queryByText('Filtros de lotes')).toBeNull();
+    expect(f.queryByText('Filtros de pontos')).toBeNull();
     await fecharFiltro();
 
     // D-PROD-642: Pontos — cochos, depósitos e pontos; o setor (filtro geral) e o tipo de ponto.
     await tocar('Pontos');
     f = await filtro();
-    expect(caixas(f)).toEqual(['Mapa de Áreas', 'Detalhes Áreas', 'Pontos Referência', 'Linhas (cercas, rios)', 'Cochos', 'Depósitos', 'Localização']);
-    expect(f.getByText('Filtros de Pontos')).toBeInTheDocument();
+    expect(caixas(f)).toEqual(['Áreas', 'Nomes das áreas', 'Pontos de referência', 'Linhas (cercas, rios)', 'Cochos', 'Depósitos', 'Minha localização']);
+    expect(f.getByText('Filtros de pontos')).toBeInTheDocument();
     for (const campo of ['Setor', 'Tipo de ponto']) expect(f.getByRole('combobox', { name: campo }), campo).toBeInTheDocument();
-    expect(f.queryByRole('combobox', { name: 'Tipo de Cultura' }), 'os outros filtros de área são da aba Áreas').toBeNull();
-    expect(f.queryByText('Filtros de Categorias de Manejo')).toBeNull();
+    expect(f.queryByRole('combobox', { name: 'Uso da área' }), 'os outros filtros de área são da aba Áreas').toBeNull();
+    expect(f.queryByText('Filtros de lotes')).toBeNull();
     await fecharFiltro();
 
     await tocar('Tarefas');
     f = await filtro();
-    expect(caixas(f)).toEqual(['Mapa de Áreas', 'Detalhes Áreas', 'Pontos Referência', 'Linhas (cercas, rios)', 'Localização']);
-    expect(f.getByText('Filtros de Tarefas')).toBeInTheDocument();
+    expect(caixas(f)).toEqual(['Áreas', 'Nomes das áreas', 'Pontos de referência', 'Linhas (cercas, rios)', 'Minha localização']);
+    expect(f.getByText('Filtros de tarefas')).toBeInTheDocument();
     // D-PROD-642: o Setor é o filtro geral, o mesmo em todas as abas.
     for (const campo of ['Setor', 'Situação', 'Prioridade', 'Responsável', 'Prazo']) expect(f.getByRole('combobox', { name: campo }), campo).toBeInTheDocument();
-    expect(f.queryByRole('combobox', { name: 'Tipo de Cultura' })).toBeNull();
+    expect(f.queryByRole('combobox', { name: 'Uso da área' })).toBeNull();
     expect(f.queryByRole('combobox', { name: 'Ocupação' })).toBeNull();
-    expect(f.queryByText('Filtros de Pontos')).toBeNull();
-    expect(f.queryByText('Filtros de Categorias de Manejo')).toBeNull();
+    expect(f.queryByText('Filtros de pontos')).toBeNull();
+    expect(f.queryByText('Filtros de lotes')).toBeNull();
   });
 
   it('o filtro de lote só vale na aba Lotes', async () => {
@@ -994,7 +996,7 @@ describe('BARRA-8 — D-PROD-326: cada aba com as suas camadas e os seus filtros
     await abrir();
     await tocar('Tarefas');
     expect(noMapa().tarefas, 'prioridade Baixa: a tarefa Alta sai').toBe(0);
-    expect(screen.getByRole('button', { name: 'Resumo das tarefas' }).textContent).toContain('0tarefas abertas');
+    expect(screen.getByRole('button', { name: 'Resumo das tarefas' }).textContent).toContain('0tarefas');
   });
 
   it('sem filtro de tarefa, a cultura escolhida na aba Lotes não esconde a tarefa', async () => {
@@ -1006,7 +1008,7 @@ describe('BARRA-8 — D-PROD-326: cada aba com as suas camadas e os seus filtros
 });
 
 describe('BARRA-9 — D-PROD-333/359/385/642: botão redondo "+" nas abas Áreas e Pontos abre o editor no próprio mapa', () => {
-  const novoPonto = () => screen.queryByRole('button', { name: 'Editar o mapa' });
+  const novoPonto = () => screen.queryByRole('button', { name: /^Editar (áreas e linhas|pontos)$/ });
 
   it('D-PROD-642: o "+" só existe em Áreas e em Pontos; cada um abre o editor só com os itens da aba', async () => {
     await abrir();
@@ -1066,7 +1068,7 @@ describe('BARRA-12 — D-PROD-471: o formulário do cocho escolhe os pastos e o 
   const abrirEditor = async () => {
     await abrir();
     await tocar('Pontos');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar o mapa' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Editar (áreas e linhas|pontos)$/ })); });
     await screen.findByTestId('editor-aberto');
   };
 
@@ -1131,7 +1133,7 @@ describe('BARRA-11 — D-PROD-385: o mapa se atualiza sozinho ao voltar para a t
 describe('BARRA-10 — D-PROD-364/385: régua no Mapa Geral', () => {
   it('aparece em qualquer aba e abre a régua no próprio mapa (também no mapa do site); fechar volta ao mapa', async () => {
     await abrir();
-    const regua = () => screen.getByRole('button', { name: 'Medir no mapa' });
+    const regua = () => screen.getByRole('button', { name: 'Medir distância e área' });
     expect(regua(), 'na aba Lotes').toBeInTheDocument();
     await act(async () => { fireEvent.click(regua()); });
     expect(await screen.findByTestId('editor-aberto')).toHaveAttribute('data-so-regua', 'true');
@@ -1141,5 +1143,72 @@ describe('BARRA-10 — D-PROD-364/385: régua no Mapa Geral', () => {
     expect(regua(), 'na aba Áreas também').toBeInTheDocument();
     await tocar('Pontos');
     expect(regua(), 'e na aba Pontos').toBeInTheDocument();
+  });
+});
+
+describe('BARRA-13 — D-PROD-726: ponto comum, setor nas linhas e prazos no cartão', () => {
+  const PORTEIRA = { id: 'p1', empresa_id: 'emp-1', ativo: true, nome: 'PORTEIRA GRANDE', tipo: 'PORTEIRA', numero_ponto: '12', coordenadas: { lat: -15.005, lng: -47.005 } };
+  const cerca = (id, lat) => ({ id, empresa_id: 'emp-1', ativo: true, nome: id, tipo: 'Cerca', coordenadas: { coords: [{ lat, lng: -47.008 }, { lat, lng: -47.002 }] } });
+
+  /** Abre o mapa de novo como num aparelho limpo (sem a vista guardada, ele volta a enquadrar a fazenda). */
+  const recomecar = () => {
+    cleanup();
+    localStorage.clear();
+    localStorage.setItem('empresa_selecionada_id', 'emp-1');
+    mapa.atual = null;
+  };
+
+  it('o toque no ponto comum abre o detalhe com a área onde ele está; fechar volta ao mapa', async () => {
+    dados.porEmpresa['emp-1'].pontos = [PORTEIRA];
+    await abrir();
+    const [pontos, , , aoTocar] = desenho.ultimo.pontos;
+    expect(pontos.map((p) => p.id)).toEqual(['p1']);
+    await act(async () => { await aoTocar(PORTEIRA); });
+    const janela = await screen.findByRole('dialog');
+    await waitFor(() => expect(janela.textContent).toContain('PORTEIRA GRANDE'));
+    expect(janela.textContent).toContain('ÁreaA1');
+    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('com o editor aberto, o toque no ponto continua indo para o editor', async () => {
+    dados.porEmpresa['emp-1'].pontos = [PORTEIRA];
+    await abrir();
+    await tocar('Pontos');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar pontos' })); });
+    await screen.findByTestId('editor-aberto');
+    await act(async () => { await desenho.ultimo.pontos[3](PORTEIRA); });
+    expect(globalThis.__editorDoMapa.itemTocado).toMatchObject({ tipo: 'ponto', item: { id: 'p1' } });
+    expect(screen.queryByText('PORTEIRA GRANDE')).toBeNull();
+  });
+
+  it('com o filtro de setor, ficam as linhas e os pontos daquele setor', async () => {
+    dados.porEmpresa['emp-1'].areas = [A1, { ...A2, setor_id: 's2' }];
+    dados.porEmpresa['emp-1'].pontos = [PORTEIRA];
+    dados.porEmpresa['emp-1'].linhas = [cerca('no-a1', -15.005), cerca('no-a2', -15.025)];
+    await abrir();
+    expect(desenho.ultimo.linhas[0].map((l) => l.id), 'sem filtro, todas').toEqual(['no-a1', 'no-a2']);
+    recomecar();
+    salvarFiltrosMapaGeral(ESCOPO, { filtroSetor: ['s2'] });
+    await abrir();
+    expect(desenho.ultimo.linhas[0].map((l) => l.id)).toEqual(['no-a2']);
+    expect(desenho.ultimo.pontos[0]).toEqual([]);
+  });
+
+  it('o cartão de Tarefas conta as que vencem hoje e as atrasadas; "Minhas tarefas" usa a conta da sessão', async () => {
+    dados.porEmpresa['emp-1'].tarefas = [
+      { ...TAREFAS[0], id: 'h', data_prevista: diaCivilAtras(0), responsavel_id: 'u-a' },
+      { ...TAREFAS[0], id: 'a', data_prevista: diaCivilAtras(2), responsavel_id: 'u-b' },
+      { ...TAREFAS[0], id: 'd', data_prevista: null },
+    ];
+    await abrir();
+    await tocar('Tarefas');
+    expect(screen.getByRole('button', { name: 'Resumo das tarefas' }).textContent).toBe('3tarefas1hoje1atrasada');
+    recomecar();
+    salvarFiltrosMapaGeral(ESCOPO, { filtroTarefaResponsavel: ['__minhas__'] });
+    await abrir();
+    await tocar('Tarefas');
+    expect(desenho.ultimo.tarefas[0].map((x) => x.id)).toEqual(['h']);
+    expect(screen.getByRole('button', { name: 'Resumo das tarefas' }).textContent).toBe('1tarefa1hoje');
   });
 });

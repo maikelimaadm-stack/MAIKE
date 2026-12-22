@@ -11,8 +11,9 @@
  * Quem chama lê `pos.coords.*` e `pos.timestamp`; o plugin devolve esse mesmo formato, então só convertemos os
  * campos. Os códigos de erro do plugin ("OS-PLUG-GLOC-XXXX") viram `code` 1, 2 ou 3, como no navegador.
  */
-import { Capacitor } from "@capacitor/core";
+import { ehAppNativo } from "@/lib/nativo/plataforma";
 import { Geolocation } from "@capacitor/geolocation";
+import { t } from "@/lib/i18n";
 
 /** Códigos do plugin que o navegador chama de "permissão negada" (code 1). */
 const CODIGOS_PERMISSAO_NEGADA = new Set(["0003", "0008"]);
@@ -23,15 +24,6 @@ const CODIGO_DO_PLUGIN = /OS-PLUG-GLOC-(\d{4})/;
 
 /** Constantes do `GeolocationPositionError` do navegador, para quem confere `erro.code === erro.PERMISSION_DENIED`. */
 const CONSTANTES_DO_ERRO = Object.freeze({ PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
-
-/** @returns {boolean} `true` no app instalado (iPhone e Android). Se o Capacitor não responder, trata como web. */
-const ehNativo = () => {
-  try {
-    return Capacitor.isNativePlatform() === true;
-  } catch {
-    return false;
-  }
-};
 
 /**
  * Converte o erro do plugin no formato do navegador. Desconhecido vira `code` 2 (posição indisponível).
@@ -46,7 +38,7 @@ const erroDoNavegador = (erroDoPlugin) => {
   else if (numero && CODIGOS_TEMPO_ESGOTADO.has(numero)) code = 3;
   const message = typeof erroDoPlugin?.message === "string" && erroDoPlugin.message.trim()
     ? erroDoPlugin.message
-    : "Não foi possível obter a localização.";
+    : t("common.naoFoiPossivelObterALocalizacao", "Não foi possível obter a localização.");
   return { code, message, ...CONSTANTES_DO_ERRO };
 };
 
@@ -107,7 +99,7 @@ export const localizacaoNativa = {
    * @param {PositionOptions} [opcoes]
    */
   getCurrentPosition(sucesso, erro, opcoes) {
-    if (!ehNativo()) return navigator.geolocation.getCurrentPosition(sucesso, erro, opcoes);
+    if (!ehAppNativo()) return navigator.geolocation.getCurrentPosition(sucesso, erro, opcoes);
     promessaDoPlugin(() => Geolocation.getCurrentPosition(opcoes ?? {})).then(
       (pos) => entregar(() => sucesso(/** @type {GeolocationPosition} */ (/** @type {unknown} */ (paraGeolocationPosition(pos))))),
       (erroDoPlugin) => entregar(() => erro?.(/** @type {any} */ (erroDoNavegador(erroDoPlugin)))),
@@ -124,7 +116,7 @@ export const localizacaoNativa = {
    * @returns {number}
    */
   watchPosition(sucesso, erro, opcoes) {
-    if (!ehNativo()) return navigator.geolocation.watchPosition(sucesso, erro, opcoes);
+    if (!ehAppNativo()) return navigator.geolocation.watchPosition(sucesso, erro, opcoes);
     const id = proximoIdNativo++;
     const estado = { cancelado: false, callbackId: /** @type {string | null} */ (null) };
     watchesNativos.set(id, estado);
@@ -158,7 +150,7 @@ export const localizacaoNativa = {
 
   /** @param {number} id */
   clearWatch(id) {
-    if (!ehNativo()) return navigator.geolocation.clearWatch(id);
+    if (!ehAppNativo()) return navigator.geolocation.clearWatch(id);
     const estado = watchesNativos.get(id);
     if (!estado) return;
     estado.cancelado = true;
@@ -175,6 +167,6 @@ export const localizacaoNativa = {
  * @returns {boolean}
  */
 export function localizacaoDisponivel() {
-  if (ehNativo()) return true;
+  if (ehAppNativo()) return true;
   return typeof navigator !== "undefined" && !!navigator.geolocation;
 }

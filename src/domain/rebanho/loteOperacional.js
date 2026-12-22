@@ -1,3 +1,5 @@
+import { t, textoEmPortugues } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 /**
  * Regras puras do Lote Operacional e agrupamento visual do rebanho (D-PROD-508).
  *
@@ -8,6 +10,9 @@
 export const NOME_LOTE_MAX = 120;
 export const SEM_LOTE_ROTULO = 'Sem lote';
 export const SEM_IDENTIFICADOR_ROTULO = 'Sem identificador';
+/** Os dois rótulos no idioma da tela (as constantes acima são o português deles). */
+export const rotuloSemLote = () => t("livestock.semLote", "Sem lote");
+export const rotuloSemIdentificador = () => t("livestock.semIdentificador", "Sem identificador");
 const SEM_LOTE_RESERVADO = 'SEM LOTE';
 
 export const VISUALIZACOES_REBANHO = Object.freeze(['por_lote', 'por_categoria', 'por_identificador']);
@@ -16,18 +21,18 @@ export const VISUALIZACAO_REBANHO_PADRAO = 'por_lote';
 export const OPCOES_VISUALIZACAO_REBANHO = Object.freeze([
   {
     valor: 'por_lote',
-    rotulo: 'Por lote',
-    descricao: 'Agrupa os animais pelo lote operacional (ex.: LOTE 13, LOTE 14 e Sem lote), detalhando categoria e identificador.',
+    get rotulo() { return t("livestock.porLote2", "Por lote"); },
+    get descricao() { return t("livestock.agrupaOsAnimaisPeloLoteOperacionalEx", "Agrupa os animais pelo lote operacional (ex.: LOTE 13, LOTE 14 e Sem lote), detalhando categoria e identificador."); },
   },
   {
     valor: 'por_categoria',
-    rotulo: 'Por categoria',
-    descricao: 'Agrupa pela categoria dos animais, exibindo o lote e o identificador de cada grupo.',
+    get rotulo() { return t("livestock.porCategoria2", "Por categoria"); },
+    get descricao() { return t("livestock.agrupaPelaCategoriaDosAnimaisExibindoO", "Agrupa pela categoria dos animais, exibindo o lote e o identificador de cada grupo."); },
   },
   {
     valor: 'por_identificador',
-    rotulo: 'Por identificador',
-    descricao: 'Agrupa pelo identificador operacional (ex.: EM ENGORDA, QUARENTENA e Sem identificador), somando sem duplicação.',
+    get rotulo() { return t("livestock.porIdentificador", "Por identificador"); },
+    get descricao() { return t("livestock.agrupaPeloIdentificadorOperacionalExEmEngorda", "Agrupa pelo identificador operacional (ex.: EM ENGORDA, QUARENTENA e Sem identificador), somando sem duplicação."); },
   },
 ]);
 
@@ -63,24 +68,24 @@ export const normalizarChaveTexto = (v) =>
  */
 export const validarENormalizarNomeLote = (bruto) => {
   if (typeof bruto !== 'string') {
-    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'obrigatorio', mensagem: 'Informe o nome do lote.' };
+    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'obrigatorio', mensagem: t("livestock.informeONomeDoLote", "Informe o nome do lote.") };
   }
   if (temCaractereInvalido(bruto)) {
-    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'caractere_invalido', mensagem: 'O nome do lote contém caracteres inválidos.' };
+    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'caractere_invalido', mensagem: t("livestock.oNomeDoLoteContemCaracteresInvalidos", "O nome do lote contém caracteres inválidos.") };
   }
   const nome = bruto.replace(/\s+/g, ' ').trim();
   if (!nome) {
-    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'vazio', mensagem: 'O nome do lote não pode ficar vazio.' };
+    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'vazio', mensagem: t("livestock.oNomeDoLoteNaoPodeFicar", "O nome do lote não pode ficar vazio.") };
   }
   if (nome.length > NOME_LOTE_MAX) {
-    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'muito_longo', mensagem: `O nome do lote deve ter no máximo ${NOME_LOTE_MAX} caracteres.` };
+    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'muito_longo', mensagem: t("livestock.oNomeDoLoteDeveTerNo", "O nome do lote deve ter no máximo {{NOME_LOTE_MAX}} caracteres.", { NOME_LOTE_MAX }) };
   }
   const nomeNormalizado = normalizarChaveTexto(nome);
   if (!nomeNormalizado) {
-    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'vazio', mensagem: 'O nome do lote não pode ficar vazio.' };
+    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'vazio', mensagem: t("livestock.oNomeDoLoteNaoPodeFicar", "O nome do lote não pode ficar vazio.") };
   }
   if (nomeNormalizado === SEM_LOTE_RESERVADO) {
-    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'nome_reservado', mensagem: '"Sem lote" é reservado para animais sem lote operacional.' };
+    return { ok: false, nome: null, nomeNormalizado: null, motivo: 'nome_reservado', mensagem: t("livestock.semLoteEReservadoParaAnimaisSem", "\"Sem lote\" é reservado para animais sem lote operacional.") };
   }
   return { ok: true, nome, nomeNormalizado, motivo: null, mensagem: null };
 };
@@ -104,7 +109,7 @@ export const loteDaPosicao = (p) => {
     ? raw.lote_operacional_id.trim()
     : (typeof p?.loteOperacionalId === 'string' && p.loteOperacionalId.trim() ? p.loteOperacionalId.trim() : null);
   const nomeBruto = raw?.lote_operacional_nome ?? p?.loteOperacionalNome ?? null;
-  const nome = id && typeof nomeBruto === 'string' && nomeBruto.trim() ? nomeBruto.trim() : SEM_LOTE_ROTULO;
+  const nome = id && typeof nomeBruto === 'string' && nomeBruto.trim() ? nomeBruto.trim() : rotuloSemLote();
   return { id, nome, semLote: !id };
 };
 
@@ -117,7 +122,7 @@ export const identificadorDaPosicao = (p) => {
   const sigla = typeof siglaRaw === 'string' && siglaRaw.trim() ? siglaRaw.trim().toUpperCase() : null;
   const nome = typeof nomeRaw === 'string' && nomeRaw.trim() ? nomeRaw.trim().toUpperCase() : null;
   const chave = sigla || nome || '';
-  const rotulo = nome || sigla || SEM_IDENTIFICADOR_ROTULO;
+  const rotulo = nome || sigla || rotuloSemIdentificador();
   return {
     chave: chave || '__sem_identificador__',
     rotulo,
@@ -147,8 +152,8 @@ const categoriaDe = (p) => {
   const raw = p?.raw ?? p;
   const c = p?.categoria && p.categoria !== '—'
     ? String(p.categoria)
-    : String(raw?.categoria_manejo_nome || raw?.categoria || 'Sem categoria');
-  return c.trim() || 'Sem categoria';
+    : String(raw?.categoria_manejo_nome || raw?.categoria || t("common.semCategoria", "Sem categoria"));
+  return c.trim() || t("common.semCategoria", "Sem categoria");
 };
 
 /**
@@ -193,7 +198,7 @@ export const agruparPosicoesDoRebanho = (posicoes, modo = VISUALIZACAO_REBANHO_P
       const cat = categoriaDe(item);
       chave = `cat:${normalizarChaveTexto(cat) || '__sem_categoria__'}`;
       titulo = cat;
-      vazio = !normalizarChaveTexto(cat) || normalizarChaveTexto(cat) === 'SEM CATEGORIA';
+      vazio = !normalizarChaveTexto(cat) || normalizarChaveTexto(textoEmPortugues(cat)) === 'SEM CATEGORIA';
     } else {
       const ident = identificadorDaPosicao(item);
       chave = `ident:${ident.chave}`;
@@ -276,7 +281,7 @@ export const categoriasDoLoteNoEscopo = (posicoes) => {
     const cmNome = String(raw?.categoria_manejo_nome ?? p?.categoria_manejo_nome ?? '').trim() || null;
     const identidade = chaveCategoriaDaPosicao(p);
     if (!identidade) continue;
-    const rotulo = cmNome || catOficial;
+    const rotulo = cmNome || mostrarGravado(catOficial, 'categoria');
     const chaveOficial = normalizarChaveTexto(catOficial || rotulo);
     let item = mapa.get(identidade);
     if (!item) {
@@ -295,8 +300,8 @@ export const categoriasDoLoteNoEscopo = (posicoes) => {
     item.cabecas += cabecasDe(p);
     item.posicoesCount += 1;
     const ident = identificadorDaPosicao(p);
-    const sexo = String(raw?.sexo ?? p?.sexo ?? '').trim() || null;
-    const rotuloSub = [sexo, ident.semIdentificador ? SEM_IDENTIFICADOR_ROTULO : ident.rotulo].filter(Boolean).join(' · ');
+    const sexo = mostrarGravado(String(raw?.sexo ?? p?.sexo ?? '').trim()) || null;
+    const rotuloSub = [sexo, ident.semIdentificador ? rotuloSemIdentificador() : ident.rotulo].filter(Boolean).join(' · ');
     if (rotuloSub) item.subdivisoes.add(rotuloSub);
   }
   return [...mapa.values()]
@@ -432,9 +437,9 @@ export const calcularPreviaLoteOperacional = ({
 
   let motivoErro = null;
   if (!validacao.ok) motivoErro = validacao.mensagem;
-  else if (mesmoNome) motivoErro = 'O novo nome é igual ao nome atual deste lote.';
-  else if (modoCategorias === 'selecionadas' && !catsSel.size && !catsManejoSel.size) motivoErro = 'Selecione ao menos uma categoria.';
-  else if (!alvos.length) motivoErro = 'Nenhuma posição ativa encontrada para a seleção atual.';
+  else if (mesmoNome) motivoErro = t("livestock.oNovoNomeEIgualAoNome", "O novo nome é igual ao nome atual deste lote.");
+  else if (modoCategorias === 'selecionadas' && !catsSel.size && !catsManejoSel.size) motivoErro = t("livestock.selecioneAoMenosUmaCategoria", "Selecione ao menos uma categoria.");
+  else if (!alvos.length) motivoErro = t("livestock.nenhumaPosicaoAtivaEncontradaParaASelecao", "Nenhuma posição ativa encontrada para a seleção atual.");
 
   const esperadoSaldos = alvos
     .map((p) => ({ id: String(p.id), quantidade_cabecas: cabecasDe(p) }))

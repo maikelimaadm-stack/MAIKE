@@ -136,6 +136,20 @@ export const comoResumo = (registro, opcoes = {}) => {
 };
 
 /**
+ * D-PROD-711 — a moeda e o formato de números e datas de cada empresa, para TODA tela mostrar o valor certo (a rota do
+ * perfil financeiro é só de quem vê o financeiro). País, moeda e formato não são dado pessoal nem valor. Sem perfil,
+ * `null`: a tela usa o Real e o formato brasileiro.
+ * @param {string} clienteId
+ */
+const formatosPorEmpresa = async (clienteId) => {
+  const perfis = await getPrismaClient().perfilFinanceiroEmpresa.findMany({
+    where: { cliente_id: clienteId },
+    select: { empresa_id: true, pais: true, moeda: true, locale: true },
+  });
+  return new Map(perfis.map(({ empresa_id, ...formato }) => [empresa_id, formato]));
+};
+
+/**
  * GET /empresas fica SEM guarda de tela (o Layout de todo usuário depende dela:
  * 403 ou lista vazia fazem o Layout gravar o tenant como empresa e o mapa fica
  * vazio). A proteção é a PROJEÇÃO, decidida no servidor (D-PROD-137, GET-01):
@@ -148,10 +162,10 @@ export const comoResumo = (registro, opcoes = {}) => {
 export const listar = async (contexto, filtros = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   void filtros;
-  const [registros, aut] = await Promise.all([listarRegistros(auth.clienteId), carregarAutorizacao(contexto)]);
-  if (telaPermite(aut, TELAS.EMPRESA, 'visualizar')) return registros.map(comoPublico);
-  const endereco = telaPermite(aut, TELAS.PRODUTOS, 'visualizar');
-  return registros.map((r) => comoResumo(r, { endereco }));
+  const [registros, aut, formatos] = await Promise.all([listarRegistros(auth.clienteId), carregarAutorizacao(contexto), formatosPorEmpresa(auth.clienteId)]);
+  const completo = telaPermite(aut, TELAS.EMPRESA, 'visualizar');
+  const endereco = !completo && telaPermite(aut, TELAS.PRODUTOS, 'visualizar');
+  return registros.map((r) => ({ ...(completo ? comoPublico(r) : comoResumo(r, { endereco })), formato_regional: formatos.get(r.id) ?? null }));
 };
 
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
@@ -334,11 +348,13 @@ export const configurarVisualizacaoRebanho = async (contexto, id, entrada) => {
  * metade). Só uns poucos têm FK para Empresa; os demais guardam `empresa_id`
  * solto e ficariam ÓRFÃOS — fora de toda tela, sem como reatribuir.
  * `RebanhoLedgerAtivacao` fica de fora: a empresa nasce ativada e a ativação
- * vazia sai junto (PR174-R5).
+ * vazia sai junto (PR174-R5). `AuditLog` também (D-PROD-703): a trilha não é dado
+ * da empresa, e a própria criação dela já deixa uma linha; a exclusão a mantém.
  */
+const FORA_DOS_VINCULOS = Object.freeze(['Empresa', 'RebanhoLedgerAtivacao', 'AuditLog']);
 const MODELOS_DA_EMPRESA = Object.freeze(
   Prisma.dmmf.datamodel.models
-    .filter((m) => m.name !== 'Empresa' && m.name !== 'RebanhoLedgerAtivacao')
+    .filter((m) => !FORA_DOS_VINCULOS.includes(m.name))
     .filter((m) => ['cliente_id', 'empresa_id'].every((c) => m.fields.some((f) => f.name === c && f.kind === 'scalar')))
     .map((m) => m.name)
     .sort()

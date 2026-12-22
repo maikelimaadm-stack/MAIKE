@@ -66,7 +66,7 @@ vi.mock('@/lib/offline/offlineEntityRuntime', async (importOriginal) => {
 const { categoriaManejoPort, ENTIDADE_OFFLINE } = await import('@/apis/categorias-manejo/categoriaManejoNativePort.js');
 const { createOfflineEntityAdapter, syncOfflineEntityQueue } = await import('@/lib/offline/offlineEntityRuntime');
 const { setOfflineTenant } = await import('@/lib/offline/offlineTenant');
-const { API_ERROR_CODES } = await import('@/apis/_core/ApiError');
+const { API_ERROR_CODES, ApiError, getApiErrorMessage } = await import('@/apis/_core/ApiError');
 
 const online = (v) => Object.defineProperty(window.navigator, 'onLine', { value: v, configurable: true });
 
@@ -123,6 +123,21 @@ describe('D-PROD-195 — criar categoria é só online', () => {
     expect([...storage.fila.values()].map((f) => [f.entity_name, f.operation, f.record_id])).toEqual([
       [ENTIDADE_OFFLINE, 'update', 'cm1'],
     ]);
+  });
+
+  it('(c2) D-PROD-702: excluir a categoria em uso traz o código da tela e a frase do servidor; outro erro passa como veio', async () => {
+    const frase = 'não é possível excluir a categoria de manejo: há animais lançados com ela; inative-a';
+    nativeRequest.mockRejectedValueOnce(new ApiError(API_ERROR_CODES.OPERATION_FAILED, {
+      operation: 'deleteCategoriaManejo', resource: 'CategoriaManejo', details: { grupos: 1 }, cause: { code: 'CATEGORIA_DELETE_BLOCKED', message: frase },
+    }));
+    const erro = await registradas[ENTIDADE_OFFLINE].delete('cm1').catch((e) => e);
+    expect(erro.code).toBe(API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED);
+    expect(erro.cause.code).toBe('CATEGORIA_DELETE_BLOCKED');
+    expect(erro.details).toEqual({ grupos: 1 });
+    expect(getApiErrorMessage(erro)).toBe('Não é possível excluir a categoria de manejo: há animais lançados com ela; inative-a.');
+    const outro = new ApiError(API_ERROR_CODES.OPERATION_FAILED, { cause: { code: 'INTERNAL_ERROR' } });
+    nativeRequest.mockRejectedValueOnce(outro);
+    expect(await registradas[ENTIDADE_OFFLINE].delete('cm1').catch((e) => e)).toBe(outro);
   });
 
   const categoriaLegada = () => ({

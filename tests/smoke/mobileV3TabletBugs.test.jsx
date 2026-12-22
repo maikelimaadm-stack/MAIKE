@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import React from 'react';
+import { semTraducao } from './helpers/semTraducao';
 
 beforeEach(() => cleanup());
 
@@ -39,10 +40,10 @@ describe('V3 — AutocompleteGenerico no desktop', () => {
 });
 
 describe('V3 — formulário e estilos', () => {
-  const css = () => readFileSync('src/styles/maike-mobile-shell.css', 'utf8');
+  const css = () => semTraducao(readFileSync('src/styles/maike-mobile-shell.css', 'utf8'));
 
   it('V3-3 — Sistema Produtivo é campo de marcar vários que abre a janela de opções (D-PROD-164)', () => {
-    const lote = readFileSync('src/components/lotes/FormularioLote.jsx', 'utf8');
+    const lote = semTraducao(readFileSync('src/components/lotes/FormularioLote.jsx', 'utf8'));
     expect(lote).toMatch(/type: "multiselect"/);
     expect(lote).toMatch(/<B1MultiSelecao rotulo="Sistema Produtivo"/);
     expect(lote).not.toMatch(/className="b1-multi"/);
@@ -59,11 +60,11 @@ describe('V3 — formulário e estilos', () => {
 
 describe('V3 — tablet', () => {
   it('V3-6 — tablet (768 a 1023px) usa o mesmo cabeçalho e o mesmo menu lateral do computador (D-PROD-641)', () => {
-    const layout = readFileSync('src/Layout.jsx', 'utf8');
-    const lateral = readFileSync('src/components/navigation/NavegacaoLateral.jsx', 'utf8');
+    const layout = semTraducao(readFileSync('src/Layout.jsx', 'utf8'));
+    const lateral = semTraducao(readFileSync('src/components/navigation/NavegacaoLateral.jsx', 'utf8'));
     expect(layout).not.toMatch(/className="mk-thdr hidden md:flex lg:hidden"/);
     expect(layout).not.toMatch(/className="mk-rail hidden md:flex lg:hidden"/);
-    expect(layout).toMatch(/className="px-4 py-2 hidden md:block"/);
+    expect(layout).toMatch(/className="mk-topo hidden md:flex"/);
     expect(lateral).toMatch(/className=\{`mk-ml hidden md:flex/);
   });
 });

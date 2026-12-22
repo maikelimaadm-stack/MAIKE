@@ -17,8 +17,11 @@
  * ambíguo ou fora do padrão do locale é recusado — nunca "adivinhado".
  */
 
+import { CASAS_DA_MOEDA, LOCALES_DO_PERFIL } from './regional/paises.js';
+import { casasDaEmpresa, localeDaEmpresa, moedaDaEmpresa } from './regional/formato.js';
+
 /** Locales aceitos pelo perfil financeiro (catálogo fechado do servidor, §8.6). */
-export const LOCALES_FINANCEIROS = Object.freeze(['pt-BR', 'pt-PT', 'es-AR', 'es-PY', 'es-UY', 'es-ES', 'en-US', 'ja-JP']);
+export const LOCALES_FINANCEIROS = LOCALES_DO_PERFIL;
 
 /** Limites por tipo de campo (mesmos patterns AJV do servidor, §8.2). */
 export const LIMITES = Object.freeze({
@@ -39,8 +42,8 @@ const cacheSeparadores = new Map();
  * @param {string} [locale]
  * @returns {{ decimal: string, grupo: string }}
  */
-export const separadoresDoLocale = (locale = 'pt-BR') => {
-  const chave = String(locale || 'pt-BR');
+export const separadoresDoLocale = (locale = localeDaEmpresa()) => {
+  const chave = String(locale || localeDaEmpresa());
   const guardado = cacheSeparadores.get(chave);
   if (guardado) return guardado;
   let decimal = ',';
@@ -92,7 +95,7 @@ const comSeparadorDoLocale = (bruto, decimal, casas) => {
  * @param {{ casas?: number, inteiros?: number }} [limites]
  * @returns {LeituraNumero}
  */
-export const lerNumeroLocal = (texto, locale = 'pt-BR', limites = {}) => {
+export const lerNumeroLocal = (texto, locale = localeDaEmpresa(), limites = {}) => {
   const casas = limites.casas ?? 2;
   const inteiros = limites.inteiros ?? 14;
   const bruto = String(texto ?? '').replace(ESPACOS, '');
@@ -409,12 +412,13 @@ const formatarExato = (canonico, locale, opcoes) => {
  * Valor monetário formatado no locale (ex.: "R$ 1.234,56"). Texto vazio ou
  * inválido vira "—". `casasMax` (padrão = `casas`) mostra mais casas quando o
  * valor as tem (custo por kg com 4, diferença de arredondamento com 8) sem
- * arredondar para a escala da moeda.
+ * arredondar para a escala da moeda. D-PROD-711: sem `locale`, `moeda` ou `casas`, vale o da empresa aberta.
  * @param {unknown} canonico
  * @param {{ locale?: string, moeda?: string, casas?: number, casasMax?: number }} [opcoes]
  */
 export const formatarMoeda = (canonico, opcoes = {}) => {
-  const { locale = 'pt-BR', moeda = 'BRL', casas = 2 } = opcoes;
+  const { locale = localeDaEmpresa(), moeda = moedaDaEmpresa() } = opcoes;
+  const casas = opcoes.casas ?? (opcoes.moeda ? (CASAS_DA_MOEDA[moeda] ?? 2) : casasDaEmpresa());
   const casasMax = Math.max(casas, opcoes.casasMax ?? casas);
   if (typeof canonico !== 'string' || !RE_CANONICO.test(canonico.trim())) return '—';
   return formatarExato(canonico.trim(), locale, { style: 'currency', currency: moeda, minimumFractionDigits: casas, maximumFractionDigits: casasMax });
@@ -426,7 +430,7 @@ export const formatarMoeda = (canonico, opcoes = {}) => {
  * @param {{ locale?: string, casasMin?: number, casasMax?: number, agrupar?: boolean }} [opcoes]
  */
 export const formatarNumero = (canonico, opcoes = {}) => {
-  const { locale = 'pt-BR', casasMin = 0, casasMax = 4, agrupar = true } = opcoes;
+  const { locale = localeDaEmpresa(), casasMin = 0, casasMax = 4, agrupar = true } = opcoes;
   if (typeof canonico !== 'string' || !RE_CANONICO.test(canonico.trim())) return '—';
   return formatarExato(canonico.trim(), locale, { minimumFractionDigits: casasMin, maximumFractionDigits: casasMax, useGrouping: agrupar });
 };
@@ -435,12 +439,21 @@ export const formatarNumero = (canonico, opcoes = {}) => {
  * Texto para preencher um campo de edição a partir do valor canônico
  * ("1234.50" → "1.234,50" em pt-BR). Vazio para valor ausente.
  * @param {unknown} canonico
- * @param {string} locale
+ * @param {string} [locale] sem ele, o formato da empresa aberta
  * @param {{ casasMin?: number, casasMax?: number }} [opcoes]
  */
 export const paraTextoDeEdicao = (canonico, locale, opcoes = {}) => {
   if (typeof canonico !== 'string' || !RE_CANONICO.test(canonico.trim())) return '';
   return formatarNumero(canonico, { locale, casasMin: opcoes.casasMin ?? 0, casasMax: opcoes.casasMax ?? 6 });
+};
+
+/** D-PROD-721: o símbolo curto da moeda para o rótulo do campo ("R$", "US$"; sem símbolo próprio, o código). @param {string} moeda */
+export const simboloDaMoeda = (moeda) => {
+  try {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda }).formatToParts(1).find((p) => p.type === 'currency')?.value ?? moeda;
+  } catch {
+    return moeda;
+  }
 };
 
 /** Exemplo do formato aceito no locale (para o texto de ajuda). @param {string} locale @param {number} casas */

@@ -2,29 +2,31 @@ import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { dataHoraNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const TIPOS_TAREFA_COLUNAS = [
-  { id: "nome_tipo", label: "Tipo", default: true, sortable: true, width: 220 },
-  { id: "grupo_atividade_nome", label: "Grupo", default: true, sortable: true, width: 220 },
+  { id: "nome_tipo", get label() { return t("activities.tipo", "Tipo"); }, default: true, sortable: true, width: 220 },
+  { id: "grupo_atividade_nome", get label() { return t("activities.grupo", "Grupo"); }, default: true, sortable: true, width: 220 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     width: 100,
     align: "center",
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "descricao", label: "Descrição", default: true, sortable: true, width: 260 },
+  { id: "descricao", get label() { return t("activities.descricao", "Descrição"); }, default: true, sortable: true, width: 260 },
   // ATIVIDADES-A: o tipo de atividade que a tarefa gera (opcional).
-  { id: "tipo_atividade_nome", label: "Gera atividade", default: false, sortable: true, width: 200 },
-  { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
-  { id: "updated_date", label: "Atualizado em", default: true, sortable: true, width: 170 },
+  { id: "tipo_atividade_nome", get label() { return t("activities.geraAtividade", "Gera atividade"); }, default: false, sortable: true, width: 200 },
+  { id: "created_date", get label() { return t("common.criadoEm", "Criado em"); }, default: false, sortable: true, width: 170 },
+  { id: "updated_date", get label() { return t("common.atualizadoEm", "Atualizado em"); }, default: true, sortable: true, width: 170 },
 ];
 
 const formatarDataHora = (data) => {
   if (!data) return "-";
-  return new Date(data).toLocaleString("pt-BR");
+  return dataHoraNaTela(new Date(data));
 };
 
 /** @param {object[]} [grupos] */
@@ -52,7 +54,7 @@ export default function TabelaTiposTarefa({ tipos = [], grupos = [], ...props })
       getFieldValue={getFieldValue}
       renderCell={(item, colId) => getFieldValue(item, colId) || "–"}
       defaultSortKey="nome_tipo"
-      emptyText="Nenhum tipo encontrado"
+      emptyText={t("activities.nenhumTipoEncontrado", "Nenhum tipo encontrado")}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

@@ -23,6 +23,9 @@ import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, lerErroGestao, mensagemErroGestao } from "@/lib/gestaoErros";
 import { notifyInfo, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { mensagemDeLoteVencido } from "@/lib/estoqueLotesRegras";
+import { EFEITO_VINCULADO, documentoLigado, efeitoNoEstoque, mensagensDosAvisos, mexeuNoEstoque, nomeDoDocumento } from "@/lib/vinculoEstoqueRegras";
+import DialogoLigarEstoque from "@/components/financeiroGestao/DialogoLigarEstoque";
+import { comLotesNaLinha } from "@/components/financeiroGestao/lancamentoModelo";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import {
@@ -31,6 +34,7 @@ import {
   ROTULO_SITUACAO,
   SITUACOES_LISTA,
   cancelarLancamento,
+  ligarLancamentoAoEstoque,
   confirmarLancamento,
   descartarRascunho,
   ehRecusaDefinitiva,
@@ -48,6 +52,7 @@ import {
   salvarPerfilFinanceiro,
   salvarRascunho,
 } from "@/services/operacaoFinanceiraService";
+import { t, tn } from "@/lib/i18n";
 
 const QUERY_RAIZ = "lancamentos-financeiros-gestao";
 
@@ -145,15 +150,15 @@ export default function LancamentosFinanceirosTela() {
     queryKey: [QUERY_RAIZ, "page", empresaId, direcaoFiltro, statusFiltro, situacaoFiltro],
     fetchPage,
     duplicateLabelField: "parceiro_nome",
-    searchPlaceholder: "Buscar lançamentos…",
+    searchPlaceholder: t("finance.buscarLancamentos", "Buscar lançamentos…"),
     exportFileName: "lancamentos-financeiros.csv",
     exportColumns: LANCAMENTOS_COLUNAS,
     getExportFieldValue: valorDoCampoLancamento(perfilUi.locale, hoje),
     getRecordTitle: (item) =>
-      item?.id ? `${ROTULO_DIRECAO[/** @type {keyof typeof ROTULO_DIRECAO} */ (item.direcao)] ?? "Lançamento"} · ${item.parceiro_nome || "—"}` : "Novo lançamento",
+      item?.id ? `${ROTULO_DIRECAO[/** @type {keyof typeof ROTULO_DIRECAO} */ (item.direcao)] ?? t("finance.lancamento", "Lançamento")} · ${item.parceiro_nome || "—"}` : t("inventory.novoLancamento", "Novo lançamento"),
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (n) => [n.numero, n.parceiro_nome, n.documento_referencia, n.descricao].filter((v) => v != null).join(" "),
-    mapSearchSuggestion: (n) => ({ id: String(n.id), label: `${n.numero ?? ""} ${n.parceiro_nome || ""}`.trim() || "Lançamento", secondary: n.status }),
+    mapSearchSuggestion: (n) => ({ id: String(n.id), label: `${n.numero ?? ""} ${n.parceiro_nome || ""}`.trim() || t("finance.lancamento", "Lançamento"), secondary: n.status }),
     matchRowId: (n, id) => String(n.id) === String(id),
     getRowId: (n) => String(n.id),
     findRowById: (rows, id) => rows.find((n) => String(n.id) === String(id)),
@@ -199,7 +204,7 @@ export default function LancamentosFinanceirosTela() {
   const respostaVale = (emp, esc, seq) => empresaAtual.current === emp && escopoAtual.current === esc && acaoSeq.current === seq;
   /** @param {{ empresaId?: string|null } | undefined} v */
   const daEmpresaAtual = (v) => Boolean(v) && v.empresaId === empresaAtual.current;
-  const avisarEmpresaAnterior = () => notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
+  const avisarEmpresaAnterior = () => notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("finance.aGravacaoFeitaNaEmpresaAnteriorFoi", "A gravação feita na empresa anterior foi concluída."));
 
   const invalidarLista = () => queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "page"] });
 
@@ -222,7 +227,7 @@ export default function LancamentosFinanceirosTela() {
       invalidarLista();
       closeForm();
     }
-    notifyWarning("Atenção", mensagemErroGestao(detalheQuery.error, "Não foi possível abrir o lançamento."));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroGestao(detalheQuery.error, t("finance.naoFoiPossivelAbrirOLancamento", "Não foi possível abrir o lançamento.")));
   }, [detalheQuery.error]);
 
   // Documento que deixou de ser rascunho não fica em modo de edição — exceto a
@@ -275,7 +280,7 @@ export default function LancamentosFinanceirosTela() {
   /** @param {unknown} err @param {string} fallback @param {{ empresaId?: string|null }} v */
   const tratarErro = (err, fallback, v) => {
     if (/** @type {any} */ (err)?.code === CODIGO_ENVIO_PENDENTE) {
-      notifyInfo("Envio mantido", "Nada foi enviado agora. Confira a lista; para concluir o envio anterior sem duplicar, repita com o MESMO conteúdo neste formulário.");
+      notifyInfo(t("finance.envioMantido", "Envio mantido"), t("finance.nadaFoiEnviadoAgoraConfiraALista", "Nada foi enviado agora. Confira a lista; para concluir o envio anterior sem duplicar, repita com o MESMO conteúdo neste formulário."));
       return;
     }
     const { code } = lerErroGestao(err);
@@ -289,10 +294,10 @@ export default function LancamentosFinanceirosTela() {
       }
     }
     if (ehResultadoIncerto(err)) {
-      notifyWarning("Resultado incerto", "Sem resposta do servidor: pode ter sido gravado. Confira a lista; se repetir com o mesmo conteúdo, o envio não duplica.");
+      notifyWarning(t("finance.resultadoIncerto", "Resultado incerto"), t("finance.semRespostaDoServidorPodeTerSido", "Sem resposta do servidor: pode ter sido gravado. Confira a lista; se repetir com o mesmo conteúdo, o envio não duplica."));
       return;
     }
-    notifyWarning("Atenção", mensagemErroGestao(err, fallback, contextoMoeda));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroGestao(err, fallback, contextoMoeda));
   };
 
   /**
@@ -302,7 +307,7 @@ export default function LancamentosFinanceirosTela() {
    */
   const tratarErroDeLeitura = (err, fallback, v) => {
     if (ehResultadoIncerto(err)) {
-      notifyWarning("Atenção", `${fallback} Verifique a conexão e tente de novo.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("finance.verifiqueAConexaoETenteDeNovo", "{{fallback}} Verifique a conexão e tente de novo.", { fallback }));
       return;
     }
     tratarErro(err, fallback, v);
@@ -354,14 +359,14 @@ export default function LancamentosFinanceirosTela() {
       if (!daEmpresaAtual(v)) return avisarEmpresaAnterior();
       aplicarDetalhe(registro, v.empresaId);
       notifySuccess(
-        "Sucesso",
-        v.id ? "Rascunho atualizado" : v.duplicadoDeId ? "Cópia salva como rascunho novo (ainda não gera título nem mexe no estoque)" : "Rascunho salvo (ainda não gera título nem mexe no estoque)",
+        t("common.sucesso", "Sucesso"),
+        v.id ? t("finance.rascunhoAtualizado", "Rascunho atualizado") : v.duplicadoDeId ? t("finance.copiaSalvaComoRascunhoNovoAindaNao", "Cópia salva como rascunho novo (ainda não gera título nem mexe no estoque)") : t("finance.rascunhoSalvoAindaNaoGeraTituloNem", "Rascunho salvo (ainda não gera título nem mexe no estoque)"),
       );
     },
     onError: (err, v) => {
       if (daEmpresaAtual(v)) entregarErroAoFormulario(err);
       soltarOrigemDaCopia(err, v);
-      tratarErro(err, "Não foi possível salvar o rascunho. Nada foi gravado.", v);
+      tratarErro(err, t("finance.naoFoiPossivelSalvarORascunhoNada", "Não foi possível salvar o rascunho. Nada foi gravado."), v);
     },
   });
 
@@ -370,16 +375,18 @@ export default function LancamentosFinanceirosTela() {
     mutationFn: (v) => salvarPerfilFinanceiro(v.empresaId, v.dados),
     onSuccess: (_r, v) => {
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "perfil", v.empresaId] });
+      // D-PROD-711: a moeda e o formato valem em todas as telas, e chegam nelas pela lista de empresas.
+      queryClient.invalidateQueries({ queryKey: ["empresas"] });
       if (!daEmpresaAtual(v)) return avisarEmpresaAnterior();
       setDialogo((d) => (d?.tipo === "perfil" ? null : d));
-      notifySuccess("Sucesso", "Perfil financeiro salvo");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.perfilFinanceiroSalvo", "Perfil financeiro salvo"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível salvar o perfil financeiro.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelSalvarOPerfilFinanceiro", "Não foi possível salvar o perfil financeiro."), v),
   });
 
   submitRef.current = (doc) => {
     if (!podeGravar) {
-      notifyWarning("Atenção", "Selecione uma empresa antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("finance.selecioneUmaEmpresaAntesDeGravar", "Selecione uma empresa antes de gravar."));
       return;
     }
     if (salvarMutation.isPending) return;
@@ -410,7 +417,7 @@ export default function LancamentosFinanceirosTela() {
       if (!registro?.id || (alterado && doc)) {
         if (!doc) return;
         if (registro?.id ? !acoes.editar : !acoes.criar) {
-          notifyWarning("Atenção", "Você não tem permissão para gravar alterações neste rascunho.");
+          notifyWarning(t("common.atencao", "Atenção"), t("finance.voceNaoTemPermissaoParaGravarAlteracoes", "Você não tem permissão para gravar alterações neste rascunho."));
           return;
         }
         registro = await salvarComRetentativa(emp, {
@@ -430,7 +437,7 @@ export default function LancamentosFinanceirosTela() {
     } catch (err) {
       if (daEmpresaAtual({ empresaId: emp })) entregarErroAoFormulario(err);
       soltarOrigemDaCopia(err, { empresaId: emp });
-      tratarErro(err, "Não foi possível preparar a confirmação. Nada foi gravado.", { empresaId: emp });
+      tratarErro(err, t("finance.naoFoiPossivelPrepararAConfirmacaoNada", "Não foi possível preparar a confirmação. Nada foi gravado."), { empresaId: emp });
     } finally {
       preparandoRef.current = false;
       setPreparando(false);
@@ -443,7 +450,7 @@ export default function LancamentosFinanceirosTela() {
     if (!daEmpresaAtual({ empresaId: emp })) return avisarEmpresaAnterior();
     aplicarDetalhe(registro, emp);
     setDialogo(null);
-    notifySuccess("Sucesso", registro?.replay ? `${mensagem} (envio repetido: nada foi duplicado)` : mensagem);
+    notifySuccess(t("common.sucesso", "Sucesso"), registro?.replay ? t("finance.envioRepetidoNadaFoiDuplicado", "{{mensagem}} (envio repetido: nada foi duplicado)", { mensagem }) : mensagem);
   };
 
   /** Erro de comando: o diálogo mostra; aqui só relemos o que pode ter mudado. @param {unknown} err @param {string} emp */
@@ -474,8 +481,20 @@ export default function LancamentosFinanceirosTela() {
    * @param {any} registro @param {string} emp
    */
   const avisarEstoqueAlterado = (registro, emp) => {
+    // D-PROD-724: também o ligado e o só financeiro (o detalhe da entrada/saída mostra o lançamento ligado).
     if (!temMercadoria(registro)) return;
     void invalidarEstoque(queryClient, emp);
+  };
+
+  /**
+   * D-PROD-724: o que o servidor gravou e pediu para conferir (nunca bloqueia): lote vencido, documento parecido e
+   * quantidade diferente do Estoque. @param {any} r
+   */
+  const mostrarAvisos = (r) => {
+    // D-PROD-282: o servidor nunca recusa lote vencido na venda; quando saiu de um, avisa.
+    const alertaVencido = mensagemDeLoteVencido(r?.avisos);
+    if (alertaVencido) notifyWarning(t("finance.loteVencido", "Lote vencido"), alertaVencido);
+    for (const a of mensagensDosAvisos(r?.avisos, { locale: perfilUi.locale, itens: r?.itens, direcao: r?.direcao })) notifyWarning(a.titulo, a.texto);
   };
 
   /**
@@ -505,12 +524,12 @@ export default function LancamentosFinanceirosTela() {
     invalidarLista();
     if (novo) {
       const resolvida = resolverPendenciaConsultada({ escopo, acao, empresaId: emp, alvo, detalhe: novo, liquidacoesAntes: extra.liquidacoesAntes });
-      if (resolvida && (acao === "confirmar" || acao === "cancelar" || acao === "excluir")) avisarEstoqueAlterado(novo, emp);
+      if (resolvida && (acao === "confirmar" || acao === "cancelar" || acao === "excluir" || acao === "vincular" || acao === "desvincular")) avisarEstoqueAlterado(novo, emp);
       if (acao === "retificar") {
         setDialogo(null);
         if (!resolvida) {
           // A correção não aparece no documento: o formulário (com as alterações) continua aberto.
-          notifyInfo("Correção ainda não aparece", "O lançamento continua na versão anterior. Para concluir sem duplicar, salve de novo com o MESMO conteúdo e o mesmo motivo.");
+          notifyInfo(t("finance.correcaoAindaNaoAparece", "Correção ainda não aparece"), t("finance.oLancamentoContinuaNaVersaoAnteriorPara", "O lançamento continua na versão anterior. Para concluir sem duplicar, salve de novo com o MESMO conteúdo e o mesmo motivo."));
           return;
         }
         setCorrecao(null);
@@ -557,14 +576,14 @@ export default function LancamentosFinanceirosTela() {
       queryClient.setQueryData([QUERY_RAIZ, "detalhe", emp, String(origem.id)], origem);
       // Valores na escala de OUTRA moeda não viram cópia (nada de converter em silêncio).
       if ((origem.moeda && origem.moeda !== perfil.moeda) || (Number.isInteger(origem.moeda_casas) && origem.moeda_casas !== perfil.moeda_casas)) {
-        notifyWarning("Atenção", `O lançamento ${numeroDe(origem)} está em ${origem.moeda} e a empresa usa ${perfil.moeda}: a cópia não converte valores. Lance um novo.`);
+        notifyWarning(t("common.atencao", "Atenção"), t("finance.oLancamentoEstaEmEAEmpresa", "O lançamento {{origem}} está em {{moeda}} e a empresa usa {{moeda2}}: a cópia não converte valores. Lance um novo.", { origem: numeroDe(origem), moeda: origem.moeda, moeda2: perfil.moeda }));
         return;
       }
       setDialogo(null);
       controller.openNew();
       setCopia({ origemId: String(origem.id), numero: origem.numero != null ? String(origem.numero) : null, detalhe: origem, empresaId: emp });
     } catch (err) {
-      if (respostaVale(emp, esc, seq)) tratarErroDeLeitura(err, "Não foi possível ler o lançamento de origem. Nada foi gravado.", { empresaId: emp });
+      if (respostaVale(emp, esc, seq)) tratarErroDeLeitura(err, t("finance.naoFoiPossivelLerOLancamentoDe", "Não foi possível ler o lançamento de origem. Nada foi gravado."), { empresaId: emp });
     } finally {
       preparandoRef.current = false;
       setPreparando(false);
@@ -589,7 +608,7 @@ export default function LancamentosFinanceirosTela() {
       queryClient.setQueryData([QUERY_RAIZ, "detalhe", emp, String(/** @type {any} */ (det).id)], det);
       return { eleg, det: /** @type {any} */ (det), emp };
     } catch (err) {
-      if (respostaVale(emp, esc, seq)) tratarErroDeLeitura(err, "Não foi possível verificar o lançamento agora. Nada foi alterado.", { empresaId: emp });
+      if (respostaVale(emp, esc, seq)) tratarErroDeLeitura(err, t("finance.naoFoiPossivelVerificarOLancamentoAgora", "Não foi possível verificar o lançamento agora. Nada foi alterado."), { empresaId: emp });
       return null;
     } finally {
       preparandoRef.current = false;
@@ -603,14 +622,14 @@ export default function LancamentosFinanceirosTela() {
    */
   const avisarBloqueioDe = (acao, motivos, registro) =>
     void avisarBloqueio({
-      titulo: acao === "editar" ? "Correção bloqueada" : "Exclusão bloqueada",
+      titulo: acao === "editar" ? t("finance.correcaoBloqueada", "Correção bloqueada") : t("finance.exclusaoBloqueada", "Exclusão bloqueada"),
       descricao:
         acao === "editar"
-          ? `O lançamento ${numeroDe(registro)} não pode ser corrigido agora. Nada foi aberto nem alterado:`
-          : `O lançamento ${numeroDe(registro)} não pode ser excluído agora. Nada foi alterado:`,
+          ? t("finance.oLancamentoNaoPodeSerCorrigidoAgora", "O lançamento {{registro}} não pode ser corrigido agora. Nada foi aberto nem alterado:", { registro: numeroDe(registro) })
+          : t("finance.oLancamentoNaoPodeSerExcluidoAgora", "O lançamento {{registro}} não pode ser excluído agora. Nada foi alterado:", { registro: numeroDe(registro) }),
       motivos,
       contexto: { ...contextoMoeda, direcao: registro?.direcao ?? null },
-      rodape: acoes.criar ? "Para lançar de novo a partir deste documento, use Duplicar: a cópia é um rascunho novo e independente." : null,
+      rodape: acoes.criar ? t("finance.paraLancarDeNovoAPartirDeste", "Para lançar de novo a partir deste documento, use Duplicar: a cópia é um rascunho novo e independente.") : null,
     });
 
   /** Editar: rascunho como hoje; confirmado só depois da elegibilidade. @param {string} id */
@@ -628,7 +647,7 @@ export default function LancamentosFinanceirosTela() {
     }
     if (eleg.editar.modo !== "RETIFICACAO" || det.status !== "CONFIRMADO" || (eleg.versao !== null && eleg.versao !== det.versao)) {
       invalidarLista();
-      notifyWarning("Atenção", "O lançamento mudou enquanto era verificado. Confira e tente de novo. Nada foi alterado.");
+      notifyWarning(t("common.atencao", "Atenção"), t("finance.oLancamentoMudouEnquantoEraVerificadoConfira", "O lançamento mudou enquanto era verificado. Confira e tente de novo. Nada foi alterado."));
       abrirRegistro(det, emp);
       return;
     }
@@ -661,7 +680,7 @@ export default function LancamentosFinanceirosTela() {
     if (eleg.excluir.modo !== "LOGICA" || det.status !== "CONFIRMADO" || (eleg.versao !== null && eleg.versao !== det.versao)) {
       invalidarLista();
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "detalhe", lido.emp, String(det.id)] });
-      notifyWarning("Atenção", "O lançamento mudou enquanto era verificado. Confira e tente de novo. Nada foi alterado.");
+      notifyWarning(t("common.atencao", "Atenção"), t("finance.oLancamentoMudouEnquantoEraVerificadoConfira", "O lançamento mudou enquanto era verificado. Confira e tente de novo. Nada foi alterado."));
       return;
     }
     setDialogo({ tipo: "excluir", registro: det });
@@ -677,7 +696,7 @@ export default function LancamentosFinanceirosTela() {
       const det = await obterLancamento(emp, id);
       if (respostaVale(emp, esc, seq)) abrirRegistro(det, emp);
     } catch (err) {
-      if (respostaVale(emp, esc, seq)) tratarErroDeLeitura(err, "Não foi possível abrir esta versão do lançamento.", { empresaId: emp });
+      if (respostaVale(emp, esc, seq)) tratarErroDeLeitura(err, t("finance.naoFoiPossivelAbrirEstaVersaoDo", "Não foi possível abrir esta versão do lançamento."), { empresaId: emp });
     }
   };
 
@@ -699,9 +718,9 @@ export default function LancamentosFinanceirosTela() {
     abrirRegistro(r, emp);
     setDialogo(null);
     const mensagem = substituiu
-      ? `Lançamento ${numeroDe(r)} corrigido: a versão anterior foi desfeita e os efeitos novos foram registrados (versão ${r?.versao ?? "—"})`
-      : `Lançamento ${numeroDe(r)} corrigido (versão ${r?.versao ?? "—"}); o estoque não mudou`;
-    notifySuccess("Sucesso", r?.replay ? `${mensagem} (envio repetido: nada foi duplicado)` : mensagem);
+      ? (mexeuNoEstoque(r) || !temMercadoria(r) ? t("finance.lancamentoCorrigidoAVersaoAnteriorFoiDesfeita", "Lançamento {{r}} corrigido: a versão anterior foi desfeita e os efeitos novos foram registrados (versão {{versao}})", { r: numeroDe(r), versao: r?.versao ?? "—" }) : t("finance.lancamentoCorrigidoAsParcelasForamRefeitasE", "Lançamento {{r}} corrigido: as parcelas foram refeitas e o estoque não mudou (versão {{versao}})", { r: numeroDe(r), versao: r?.versao ?? "—" }))
+      : t("finance.lancamentoCorrigidoVersaoOEstoqueNaoMudou", "Lançamento {{r}} corrigido (versão {{versao}}); o estoque não mudou", { r: numeroDe(r), versao: r?.versao ?? "—" });
+    notifySuccess(t("common.sucesso", "Sucesso"), r?.replay ? t("finance.envioRepetidoNadaFoiDuplicado", "{{mensagem}} (envio repetido: nada foi duplicado)", { mensagem }) : mensagem);
   };
 
   const ocupado = salvarMutation.isPending || preparando;
@@ -737,18 +756,18 @@ export default function LancamentosFinanceirosTela() {
   };
 
   const listErrorMessage = useMemo(
-    () => mensagemErroGestao(controller.listaQueryError, "Não foi possível carregar os lançamentos. Verifique sua conexão e tente novamente."),
+    () => mensagemErroGestao(controller.listaQueryError, t("finance.naoFoiPossivelCarregarOsLancamentosVerifique", "Não foi possível carregar os lançamentos. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
   // ─── Avisos do topo (empresa, permissão, perfil, fuso) ───────────────
   let aviso = null;
   if (!empresaId) {
-    aviso = <AvisoGestao testId="gestao-sem-empresa">Selecione uma empresa no topo da tela para ver e gravar lançamentos.</AvisoGestao>;
+    aviso = <AvisoGestao testId="gestao-sem-empresa">{t("finance.selecioneUmaEmpresaNoTopoDaTela", "Selecione uma empresa no topo da tela para ver e gravar lançamentos.")}</AvisoGestao>;
   } else if (!acoes.carregando && !acoes.ver) {
-    aviso = <AvisoGestao testId="gestao-sem-permissao">Você não tem permissão para visualizar Lançamentos Financeiros.</AvisoGestao>;
+    aviso = <AvisoGestao testId="gestao-sem-permissao">{t("finance.voceNaoTemPermissaoParaVisualizarLancamentos", "Você não tem permissão para visualizar Lançamentos Financeiros.")}</AvisoGestao>;
   } else if (perfilQuery.isError) {
-    aviso = <AvisoGestao testId="perfil-financeiro-erro">{mensagemErroGestao(perfilQuery.error, "Não foi possível ler o perfil financeiro da empresa.")}</AvisoGestao>;
+    aviso = <AvisoGestao testId="perfil-financeiro-erro">{mensagemErroGestao(perfilQuery.error, t("finance.naoFoiPossivelLerOPerfilFinanceiro", "Não foi possível ler o perfil financeiro da empresa."))}</AvisoGestao>;
   } else if (perfilQuery.data && !perfil && catalogo) {
     aviso = (
       <PerfilFinanceiroPainel
@@ -774,8 +793,7 @@ export default function LancamentosFinanceirosTela() {
   } else if (perfil && !fuso) {
     aviso = (
       <AvisoGestao testId="gestao-sem-fuso">
-        A empresa não tem fuso horário configurado: confirmar lançamento com mercadoria e registrar pagamento/recebimento exigem o fuso. O administrador configura em
-        Administração › Empresa.
+        {t("finance.aEmpresaNaoTemFusoHorarioConfigurado2", "A empresa não tem fuso horário configurado: confirmar lançamento com mercadoria e registrar pagamento/recebimento exigem o fuso. O administrador configura em Administração › Empresa.")}
       </AvisoGestao>
     );
   }
@@ -784,7 +802,7 @@ export default function LancamentosFinanceirosTela() {
   let conteudoRegistro = null;
   if (controller.showForm) {
     if (!perfil) {
-      conteudoRegistro = <AvisoGestao testId="registro-sem-perfil">Configure o perfil financeiro da empresa para lançar.</AvisoGestao>;
+      conteudoRegistro = <AvisoGestao testId="registro-sem-perfil">{t("finance.configureOPerfilFinanceiroDaEmpresaPara", "Configure o perfil financeiro da empresa para lançar.")}</AvisoGestao>;
     } else if (corrigindoAberto && correcao && controller.isEditing) {
       // Correção de confirmado (D-PROD-158): o MESMO formulário, com a versão lida na elegibilidade.
       conteudoRegistro = (
@@ -799,8 +817,8 @@ export default function LancamentosFinanceirosTela() {
           ocupado={ocupado}
           onSubmit={controller.handleSubmit}
           retificacao={{ efeitoFisicoPermitido: correcao.efeitoFisicoPermitido, motivos: correcao.motivos }}
-          onRetificar={({ doc, mudaEstoque, diferencas, mercadorias }) =>
-            setDialogo({ tipo: "retificar", registro: correcao.detalhe, versao: correcao.versao, doc, mudaEstoque, diferencas, mercadorias })
+          onRetificar={({ doc, semEstoque, mudaEstoque, diferencas, mercadorias }) =>
+            setDialogo({ tipo: "retificar", registro: correcao.detalhe, versao: correcao.versao, doc, semEstoque, mudaEstoque, diferencas, mercadorias })
           }
           erroServidor={erroDoFormulario}
         />
@@ -808,7 +826,7 @@ export default function LancamentosFinanceirosTela() {
     } else if (idAberto && !detalhe) {
       conteudoRegistro = (
         <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="carregando-lancamento">
-          {detalheQuery.isError ? "Não foi possível abrir o lançamento." : "Carregando lançamento…"}
+          {detalheQuery.isError ? t("finance.naoFoiPossivelAbrirOLancamento", "Não foi possível abrir o lançamento.") : t("finance.carregandoLancamento", "Carregando lançamento…")}
         </p>
       );
     } else if (!idAberto || detalhe?.status === "RASCUNHO") {
@@ -836,13 +854,15 @@ export default function LancamentosFinanceirosTela() {
           perfil={perfilUi}
           fuso={fuso}
           hoje={hoje}
-          acoes={{ liquidar: acoes.liquidar, estornar: acoes.estornar, cancelar: acoes.cancelar, excluir: Boolean(acoes.excluir) && podeGravar }}
+          acoes={{ liquidar: acoes.liquidar, estornar: acoes.estornar, cancelar: acoes.cancelar, excluir: Boolean(acoes.excluir) && podeGravar, ligarEstoque: Boolean(acoes.confirmar) && podeGravar }}
           ocupado={ocupado}
           onLiquidar={(titulo) => setDialogo({ tipo: "liquidar", registro: detalhe, titulo })}
           onEstornar={(liquidacao, titulo) => setDialogo({ tipo: "estornar", registro: detalhe, liquidacao, titulo })}
           onCancelar={() => setDialogo({ tipo: "cancelar", registro: detalhe })}
           onExcluir={() => void iniciarExclusao(String(detalhe.id))}
           onAbrirLancamento={(id) => void abrirLancamento(id)}
+          onLigarEstoque={() => setDialogo({ tipo: "ligar-estoque", registro: detalhe })}
+          onDesligarEstoque={() => setDialogo({ tipo: "desligar-estoque", registro: detalhe })}
         />
       );
     }
@@ -856,12 +876,12 @@ export default function LancamentosFinanceirosTela() {
   const filtrosDaTela = [
     {
       id: "direcao",
-      rotulo: "Direção",
-      nome: "Filtrar por direção",
+      rotulo: t("finance.direcao", "Direção"),
+      nome: t("finance.filtrarPorDirecao", "Filtrar por direção"),
       opcoes: [
-        { value: "TODAS", label: "Pagar e receber" },
-        { value: "PAGAR", label: "A pagar" },
-        { value: "RECEBER", label: "A receber" },
+        { value: "TODAS", label: t("finance.pagarEReceber", "Pagar e receber") },
+        { value: "PAGAR", label: t("finance.aPagar2", "A pagar") },
+        { value: "RECEBER", label: t("finance.aReceber2", "A receber") },
       ],
       valor: direcaoFiltro,
       padrao: "TODAS",
@@ -870,13 +890,13 @@ export default function LancamentosFinanceirosTela() {
     },
     {
       id: "status",
-      rotulo: "Situação",
-      nome: "Filtrar por situação",
+      rotulo: t("common.situacao", "Situação"),
+      nome: t("finance.filtrarPorSituacao", "Filtrar por situação"),
       opcoes: [
-        { value: "TODOS", label: "Todas" },
-        { value: "RASCUNHO", label: "Rascunhos" },
-        { value: "CONFIRMADO", label: "Confirmados" },
-        { value: "CANCELADO", label: "Cancelados" },
+        { value: "TODOS", label: t("finance.todas", "Todas") },
+        { value: "RASCUNHO", label: t("finance.rascunhos", "Rascunhos") },
+        { value: "CONFIRMADO", label: t("finance.confirmados", "Confirmados") },
+        { value: "CANCELADO", label: t("finance.cancelados", "Cancelados") },
       ],
       valor: statusFiltro,
       padrao: "TODOS",
@@ -885,8 +905,8 @@ export default function LancamentosFinanceirosTela() {
     },
     {
       id: "registro",
-      rotulo: "Registro",
-      nome: "Filtrar por situação do registro",
+      rotulo: t("common.registro", "Registro"),
+      nome: t("finance.filtrarPorSituacaoDoRegistro", "Filtrar por situação do registro"),
       opcoes: SITUACOES_LISTA.map((s) => ({ value: s, label: ROTULO_SITUACAO[/** @type {keyof typeof ROTULO_SITUACAO} */ (s)] })),
       valor: situacaoFiltro,
       padrao: "OPERACIONAIS",
@@ -901,8 +921,8 @@ export default function LancamentosFinanceirosTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
-        workspaceTitle="Lançamentos Financeiros"
-        searchPlaceholder="Buscar lançamentos…"
+        workspaceTitle={t("finance.lancamentosFinanceiros", "Lançamentos Financeiros")}
+        searchPlaceholder={t("finance.buscarLancamentos", "Buscar lançamentos…")}
         formId={FORMULARIO_LANCAMENTO_ID}
         columnsForCardsToolbar={LANCAMENTOS_COLUNAS}
         controller={{
@@ -922,14 +942,14 @@ export default function LancamentosFinanceirosTela() {
         showDelete={podeExcluirConfirmado}
         additionalMoreActions={
           perfil && acoes.administrador && podeGravar
-            ? [{ key: "perfil-financeiro", label: "Perfil financeiro da empresa", icon: <Settings2 className="h-4 w-4" aria-hidden />, onSelect: () => setDialogo({ tipo: "perfil" }) }]
+            ? [{ key: "perfil-financeiro", label: t("finance.perfilFinanceiroDaEmpresa", "Perfil financeiro da empresa"), icon: <Settings2 className="h-4 w-4" aria-hidden />, onSelect: () => setDialogo({ tipo: "perfil" }) }]
             : null
         }
         deleteDialog={{
-          title: "Descartar rascunho",
-          confirmText: "Descartar",
-          descriptionOne: "Descartar este rascunho?",
-          descriptionMany: (n) => `Descartar ${n} rascunhos?`,
+          title: t("finance.descartarRascunho", "Descartar rascunho"),
+          confirmText: t("finance.descartar", "Descartar"),
+          descriptionOne: t("finance.descartarEsteRascunho", "Descartar este rascunho?"),
+          descriptionMany: (n) => t("finance.descartarRascunhos", "Descartar {{n}} rascunhos?", { n }),
         }}
         recordForm={conteudoRegistro}
         listSlot={
@@ -939,7 +959,7 @@ export default function LancamentosFinanceirosTela() {
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
-            emptyText={empresaId ? "Nenhum lançamento encontrado" : "Selecione uma empresa"}
+            emptyText={empresaId ? t("finance.nenhumLancamentoEncontrado", "Nenhum lançamento encontrado") : t("finance.selecioneUmaEmpresa", "Selecione uma empresa")}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}
@@ -965,14 +985,13 @@ export default function LancamentosFinanceirosTela() {
           podeLiquidar={Boolean(acoes.liquidar)}
           onFechar={fecharDialogo}
           onConsultar={() => consultarDepoisDeIncerto("confirmar", String(dialogo.registro.id))}
-          onConfirmar={async ({ baixa_no_ato, lotes_por_item }, { retentativa }) => {
+          onPrever={(estoque) => previaLancamento(emp, String(dialogo.registro.id), estoque)}
+          onConfirmar={async ({ baixa_no_ato, lotes_por_item, estoque }, { retentativa }) => {
             try {
-              const r = await confirmarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, baixa_no_ato, lotes_por_item, escopo, retentativa });
+              const r = await confirmarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, baixa_no_ato, lotes_por_item, estoque, escopo, retentativa });
               avisarEstoqueAlterado(r, emp);
-              concluirComando(r, emp, baixa_no_ato ? "Lançamento confirmado e baixa registrada" : "Lançamento confirmado");
-              // D-PROD-282: o servidor nunca recusa lote vencido na venda; quando saiu de um, avisa.
-              const alertaVencido = mensagemDeLoteVencido(/** @type {any} */ (r)?.avisos);
-              if (alertaVencido) notifyWarning("Lote vencido", alertaVencido);
+              concluirComando(r, emp, baixa_no_ato ? t("finance.lancamentoConfirmadoEBaixaRegistrada", "Lançamento confirmado e baixa registrada") : t("finance.lancamentoConfirmado", "Lançamento confirmado"));
+              mostrarAvisos(r);
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;
@@ -997,7 +1016,7 @@ export default function LancamentosFinanceirosTela() {
           onRegistrar={async (dados, { retentativa }) => {
             try {
               const r = await registrarLiquidacao(emp, String(dialogo.titulo.id), { ...dados, escopo, retentativa });
-              concluirComando(r, emp, pagar ? "Pagamento registrado" : "Recebimento registrado");
+              concluirComando(r, emp, pagar ? t("finance.pagamentoRegistrado", "Pagamento registrado") : t("finance.recebimentoRegistrado", "Recebimento registrado"));
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;
@@ -1009,16 +1028,16 @@ export default function LancamentosFinanceirosTela() {
         <DialogoAcao
           aberto
           testId="dialogo-estorno"
-          titulo="Estornar baixa"
-          descricao="O estorno não apaga a baixa: registra um fato novo que devolve o saldo à parcela. Informe o motivo."
-          rotuloBotao="Estornar baixa"
+          titulo={t("finance.estornarBaixa", "Estornar baixa")}
+          descricao={t("finance.oEstornoNaoApagaABaixaRegistra", "O estorno não apaga a baixa: registra um fato novo que devolve o saldo à parcela. Informe o motivo.")}
+          rotuloBotao={t("finance.estornarBaixa", "Estornar baixa")}
           contexto={contextoMoeda}
           onFechar={fecharDialogo}
           onConsultar={() => consultarDepoisDeIncerto("estornar", String(dialogo.liquidacao.id))}
           onEnviar={async (motivo, { retentativa }) => {
             try {
               const r = await estornarLiquidacao(emp, String(dialogo.liquidacao.id), { motivo, escopo, retentativa });
-              concluirComando(r, emp, "Baixa estornada");
+              concluirComando(r, emp, t("finance.baixaEstornada", "Baixa estornada"));
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;
@@ -1030,9 +1049,13 @@ export default function LancamentosFinanceirosTela() {
         <DialogoAcao
           aberto
           testId="dialogo-cancelamento"
-          titulo="Cancelar lançamento"
-          descricao="Cancela os títulos e desfaz os efeitos no estoque. Só é possível sem baixas ativas e com a mercadoria ainda disponível. Informe o motivo."
-          rotuloBotao="Cancelar lançamento"
+          titulo={t("finance.cancelarLancamento", "Cancelar lançamento")}
+          descricao={
+            mexeuNoEstoque(dialogo.registro)
+              ? t("finance.cancelaOsTitulosEDesfazOsEfeitos", "Cancela os títulos e desfaz os efeitos no estoque. Só é possível sem baixas ativas e com a mercadoria ainda disponível. Informe o motivo.")
+              : (efeitoNoEstoque(dialogo.registro) === EFEITO_VINCULADO ? t("finance.cancelaOsTitulosEDesligaOLancamento", "Cancela os títulos e desliga o lançamento da {{registro}}, que continua no Estoque. O estoque não muda. Só é possível sem baixas ativas. Informe o motivo.", { registro: documentoLigado(dialogo.registro) }) : t("finance.cancelaOsTitulosOEstoqueNaoMuda", "Cancela os títulos. O estoque não muda. Só é possível sem baixas ativas. Informe o motivo."))
+          }
+          rotuloBotao={t("finance.cancelarLancamento", "Cancelar lançamento")}
           contexto={contextoMoeda}
           conteudo={
             // D-PROD-273 (fatias 4 e 5): na venda e na compra, a prévia do recálculo do custo do que veio depois no estoque.
@@ -1051,7 +1074,51 @@ export default function LancamentosFinanceirosTela() {
             try {
               const r = await cancelarLancamento(emp, String(dialogo.registro.id), { motivo, escopo, retentativa });
               avisarEstoqueAlterado(r, emp);
-              concluirComando(r, emp, "Lançamento cancelado");
+              concluirComando(r, emp, t("finance.lancamentoCancelado", "Lançamento cancelado"));
+            } catch (err) {
+              reagirAoErro(err, emp);
+              throw err;
+            }
+          }}
+        />
+      ) : null}
+      {dialogo?.tipo === "ligar-estoque" ? (
+        <DialogoLigarEstoque
+          empresaId={emp}
+          registro={dialogo.registro}
+          contexto={{ ...contextoMoeda, direcao: dialogo.registro?.direcao ?? null }}
+          onFechar={fecharDialogo}
+          onConsultar={() => consultarDepoisDeIncerto("vincular", String(dialogo.registro.id))}
+          onLigar={async (documentoId, { retentativa }) => {
+            try {
+              const r = await ligarLancamentoAoEstoque(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, documentoId, escopo, retentativa });
+              avisarEstoqueAlterado(r, emp);
+              concluirComando(r, emp, t("finance.lancamentoLigadoA", "Lançamento ligado à {{r}}", { r: documentoLigado(r) || nomeDoDocumento(dialogo.registro?.direcao) }));
+              mostrarAvisos(r);
+            } catch (err) {
+              reagirAoErro(err, emp);
+              throw err;
+            }
+          }}
+        />
+      ) : null}
+      {dialogo?.tipo === "desligar-estoque" ? (
+        <DialogoAcao
+          aberto
+          testId="dialogo-desligar-estoque"
+          titulo={t("finance.desligarDoEstoque", "Desligar do estoque")}
+          descricao={t("finance.oLancamentoDeixaDeEstarLigadoA", "O lançamento deixa de estar ligado à {{registro}} e fica só no financeiro. Os títulos, as baixas e o estoque não mudam. Você pode ligar de novo quando quiser.", { registro: documentoLigado(dialogo.registro) })}
+          rotuloBotao={t("finance.desligarDoEstoque", "Desligar do estoque")}
+          comMotivo={false}
+          perigo={false}
+          contexto={{ ...contextoMoeda, direcao: dialogo.registro?.direcao ?? null }}
+          onFechar={fecharDialogo}
+          onConsultar={() => consultarDepoisDeIncerto("desvincular", String(dialogo.registro.id))}
+          onEnviar={async (_motivo, { retentativa }) => {
+            try {
+              const r = await ligarLancamentoAoEstoque(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, documentoId: null, escopo, retentativa });
+              avisarEstoqueAlterado(r, emp);
+              concluirComando(r, emp, t("finance.lancamentoDesligadoDoEstoque", "Lançamento desligado do estoque"));
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;
@@ -1067,40 +1134,40 @@ export default function LancamentosFinanceirosTela() {
           mudaEstoque={Boolean(dialogo.mudaEstoque)}
           mercadorias={Array.isArray(dialogo.mercadorias) ? dialogo.mercadorias : []}
           anteriores={Array.isArray(dialogo.registro?.itens) ? dialogo.registro.itens : []}
-          titulo={`Salvar correção do lançamento ${numeroDe(dialogo.registro)}`}
-          descricao="Informe o motivo da correção. Tudo é gravado de uma vez: ou a correção inteira, ou nada."
+          titulo={t("finance.salvarCorrecaoDoLancamento", "Salvar correção do lançamento {{registro}}", { registro: numeroDe(dialogo.registro) })}
+          descricao={t("finance.informeOMotivoDaCorrecaoTudoE", "Informe o motivo da correção. Tudo é gravado de uma vez: ou a correção inteira, ou nada.")}
           contexto={{ ...contextoMoeda, direcao: dialogo.registro?.direcao ?? null }}
           conteudo={
             <ul className="list-disc space-y-1 pl-5" data-testid="dialogo-retificacao-efeitos">
-              <li className="break-words">As parcelas (títulos, todas sem baixa) são recriadas com os valores e vencimentos novos.</li>
+              <li className="break-words">{t("finance.asParcelasTitulosTodasSemBaixaSao", "As parcelas (títulos, todas sem baixa) são recriadas com os valores e vencimentos novos.")}</li>
               {dialogo.mudaEstoque ? (
                 <li className="break-words font-medium" data-testid="dialogo-retificacao-estoque">
-                  O estoque muda: {dialogo.registro?.direcao === "PAGAR" ? "a entrada anterior é desfeita e uma nova entrada" : "a saída anterior é desfeita e uma nova saída"} é
-                  registrada. O lançamento continua com o MESMO número, numa versão nova; a versão anterior fica no histórico.
+                  {dialogo.registro?.direcao === "PAGAR" ? t("finance.oEstoqueMudaAEntradaAnteriorE", "O estoque muda: a entrada anterior é desfeita e uma nova entrada é registrada. O lançamento continua com o MESMO número, numa versão nova; a versão anterior fica no histórico.") : t("finance.oEstoqueMudaASaidaAnteriorE", "O estoque muda: a saída anterior é desfeita e uma nova saída é registrada. O lançamento continua com o MESMO número, numa versão nova; a versão anterior fica no histórico.")}
+                </li>
+              ) : dialogo.semEstoque ? (
+                <li className="break-words" data-testid="dialogo-retificacao-estoque">
+                  {efeitoNoEstoque(dialogo.registro) === EFEITO_VINCULADO ? tn("finance.oEstoqueNaoMudaOLancamentoContinua", "O estoque não muda: o lançamento continua ligado à {{registro}}.", { registro: documentoLigado(dialogo.registro) }) : t("finance.oEstoqueNaoMudaOLancamentoE", "O estoque não muda: o lançamento é só do financeiro.")}
                 </li>
               ) : (
                 <li className="break-words" data-testid="dialogo-retificacao-estoque">
-                  O estoque não muda: lotes e movimentos continuam os mesmos. É a previsão da tela; quem decide é o servidor, ao gravar (se ele refizer o
-                  estoque, a tela avisa).
+                  {t("finance.oEstoqueNaoMudaLotesEMovimentos", "O estoque não muda: lotes e movimentos continuam os mesmos. É a previsão da tela; quem decide é o servidor, ao gravar (se ele refizer o estoque, a tela avisa).")}
                 </li>
               )}
               {!dialogo.mudaEstoque && dialogo.doc?.direcao && dialogo.doc.direcao !== dialogo.registro?.direcao ? (
                 <li className="break-words font-medium" data-testid="dialogo-retificacao-versao">
-                  A direção muda: o lançamento ganha uma versão nova com o MESMO número; a versão anterior fica no histórico.
+                  {t("finance.aDirecaoMudaOLancamentoGanhaUma", "A direção muda: o lançamento ganha uma versão nova com o MESMO número; a versão anterior fica no histórico.")}
                 </li>
               ) : null}
-              <li className="break-words">O motivo, o autor e a versão anterior ficam no histórico de revisões.</li>
+              <li className="break-words">{t("finance.oMotivoOAutorEAVersao", "O motivo, o autor e a versão anterior ficam no histórico de revisões.")}</li>
             </ul>
           }
           onFechar={fecharDialogo}
           onConsultar={() => consultarDepoisDeIncerto("retificar", String(dialogo.registro.id), { docId: String(dialogo.registro.id), registroAntes: dialogo.registro })}
           onEnviar={async (motivo, { retentativa }, { lotes_por_item }) => {
             try {
-              const r = await retificarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.versao, doc: dialogo.doc, motivo, lotes_por_item, escopo, retentativa });
+              const r = await retificarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.versao, doc: comLotesNaLinha(dialogo.doc, lotes_por_item), motivo, lotes_por_item, escopo, retentativa });
               concluirCorrecao(r, emp, dialogo.registro);
-              // D-PROD-306: como na confirmação, o servidor nunca recusa lote vencido na venda; quando saiu de um, avisa.
-              const alertaVencido = mensagemDeLoteVencido(/** @type {any} */ (r)?.avisos);
-              if (alertaVencido) notifyWarning("Lote vencido", alertaVencido);
+              mostrarAvisos(r);
             } catch (err) {
               if (daEmpresaAtual({ empresaId: emp })) entregarErroAoFormulario(err);
               reagirAoErro(err, emp);
@@ -1113,27 +1180,31 @@ export default function LancamentosFinanceirosTela() {
         <DialogoAcao
           aberto
           testId="dialogo-exclusao"
-          titulo={`Excluir lançamento ${numeroDe(dialogo.registro)}`}
-          descricao="Para um lançamento CONFIRMADO lançado por engano. Não é Cancelar (operação real desfeita) nem Descartar rascunho: nada é apagado."
-          rotuloBotao="Excluir lançamento"
+          titulo={t("finance.excluirLancamento2", "Excluir lançamento {{registro}}", { registro: numeroDe(dialogo.registro) })}
+          descricao={t("finance.paraUmLancamentoConfirmadoLancadoPorEngano", "Para um lançamento CONFIRMADO lançado por engano. Não é Cancelar (operação real desfeita) nem Descartar rascunho: nada é apagado.")}
+          rotuloBotao={t("finance.excluirLancamento", "Excluir lançamento")}
           contexto={{ ...contextoMoeda, direcao: dialogo.registro?.direcao ?? null }}
-          confirmacaoExplicita="Confirmo que este lançamento foi lançado por engano e deve ser excluído."
+          confirmacaoExplicita={t("finance.confirmoQueEsteLancamentoFoiLancado", "Confirmo que este lançamento foi lançado por engano e deve ser excluído.")}
           conteudo={
             <ul className="list-disc space-y-1 pl-5" data-testid="dialogo-exclusao-efeitos">
               <li className="break-words">
                 {(() => {
                   const n = Array.isArray(dialogo.registro?.titulos) ? dialogo.registro.titulos.length : 0;
-                  return `${n === 1 ? "A parcela é cancelada" : `As ${n} parcelas são canceladas`} (nenhuma tem baixa).`;
+                  return t("finance.asParcelasSaoCanceladasNenhumaTemBaixa", { one: "A parcela é cancelada (nenhuma tem baixa).", other: "As {{count}} parcelas são canceladas (nenhuma tem baixa)." }, { count: n });
                 })()}
               </li>
-              {temMercadoria(dialogo.registro) ? (
+              {temMercadoria(dialogo.registro) && !mexeuNoEstoque(dialogo.registro) ? (
+                <li className="break-words">
+                  {efeitoNoEstoque(dialogo.registro) === EFEITO_VINCULADO ? tn("finance.oEstoqueNaoMudaAContinuaNo", "O estoque não muda: a {{registro}} continua no Estoque, sem o lançamento.", { registro: documentoLigado(dialogo.registro) }) : t("finance.oEstoqueNaoMuda", "O estoque não muda.")}
+                </li>
+              ) : temMercadoria(dialogo.registro) ? (
                 <li className="break-words font-medium">
-                  {dialogo.registro?.direcao === "PAGAR" ? "A entrada" : "A saída"} da mercadoria sai do estoque como excluída.
+                  {dialogo.registro?.direcao === "PAGAR" ? t("finance.aEntradaDaMercadoriaSaiDoEstoque", "A entrada da mercadoria sai do estoque como excluída.") : t("finance.aSaidaDaMercadoriaSaiDoEstoque", "A saída da mercadoria sai do estoque como excluída.")}
                 </li>
               ) : (
-                <li className="break-words">Sem mercadoria: o estoque não muda.</li>
+                <li className="break-words">{t("finance.semMercadoriaOEstoqueNaoMuda", "Sem mercadoria: o estoque não muda.")}</li>
               )}
-              <li className="break-words">O lançamento sai da lista operacional e continua consultável no filtro “Excluídos”, com motivo, autor e data.</li>
+              <li className="break-words">{t("finance.oLancamentoSaiDaListaOperacionalE", "O lançamento sai da lista operacional e continua consultável no filtro “Excluídos”, com motivo, autor e data.")}</li>
             </ul>
           }
           onFechar={fecharDialogo}
@@ -1146,7 +1217,7 @@ export default function LancamentosFinanceirosTela() {
               if (!daEmpresaAtual({ empresaId: emp })) return avisarEmpresaAnterior();
               abrirRegistro(r, emp);
               setDialogo(null);
-              notifySuccess("Sucesso", r?.replay ? "Lançamento excluído (envio repetido: nada foi duplicado)" : "Lançamento excluído: títulos cancelados e estoque desfeito");
+              notifySuccess(t("common.sucesso", "Sucesso"), r?.replay ? t("finance.lancamentoExcluidoEnvioRepetidoNadaFoiDuplicado", "Lançamento excluído (envio repetido: nada foi duplicado)") : (mexeuNoEstoque(dialogo.registro) ? t("finance.lancamentoExcluidoTitulosCanceladosEEstoqueDesfeito", "Lançamento excluído: títulos cancelados e estoque desfeito") : t("finance.lancamentoExcluidoTitulosCancelados", "Lançamento excluído: títulos cancelados")));
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;
@@ -1158,9 +1229,9 @@ export default function LancamentosFinanceirosTela() {
         <DialogoAcao
           aberto
           testId="dialogo-descarte"
-          titulo="Descartar rascunho"
-          descricao="O rascunho é apagado (ele ainda não gerou título nem mexeu no estoque). Esta ação não pode ser desfeita."
-          rotuloBotao="Descartar rascunho"
+          titulo={t("finance.descartarRascunho", "Descartar rascunho")}
+          descricao={t("finance.oRascunhoEApagadoEleAindaNao", "O rascunho é apagado (ele ainda não gerou título nem mexeu no estoque). Esta ação não pode ser desfeita.")}
+          rotuloBotao={t("finance.descartarRascunho", "Descartar rascunho")}
           comMotivo={false}
           contexto={contextoMoeda}
           onFechar={fecharDialogo}
@@ -1174,7 +1245,7 @@ export default function LancamentosFinanceirosTela() {
               setDialogo(null);
               if (daEmpresaAtual({ empresaId: emp })) controller.recordHelpers.closeForm();
               invalidarLista();
-              notifySuccess("Sucesso", "Rascunho descartado");
+              notifySuccess(t("common.sucesso", "Sucesso"), t("finance.rascunhoDescartado", "Rascunho descartado"));
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;

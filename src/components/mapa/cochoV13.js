@@ -1,3 +1,6 @@
+import { diaEMesNaTela, numeroNaTela } from "../../lib/regional/formato.js";
+import { t } from "@/lib/i18n";
+
 /*
  * Detalhe do COCHO v13 — contas puras das barras e réguas novas (só desenho; os números
  * continuam vindo do SSOT `calcularNivelCocho` e do cadastro do ponto). Testáveis sem tela.
@@ -7,7 +10,7 @@
 const positivo = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : typeof v === "string" && Number(v) > 0 ? Number(v) : null);
 
 /** kg/cab/dia com 3 casas ("0,075"). @param {number} v */
-const kg3 = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const kg3 = (v) => numeroNaTela(v, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 /** Dia (UTC) de "AAAA-MM-DD", ou null. @param {unknown} iso */
 const diaUTC = (iso) => {
@@ -18,7 +21,7 @@ const diaUTC = (iso) => {
 /** "dd/mm" de "AAAA-MM-DD". @param {unknown} iso */
 const ddmm = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ""));
-  return m ? `${m[3]}/${m[2]}` : "";
+  return m ? diaEMesNaTela(m[3], m[2]) : "";
 };
 
 /**
@@ -38,7 +41,7 @@ export function barraDoCiclo({ inicio, hoje, fim }) {
     decorrido,
     inicio: ddmm(inicio),
     fim: ddmm(fim),
-    texto: `Lançado em ${ddmm(inicio)}; acaba por volta de ${ddmm(fim)}; ${restam === 1 ? "resta 1 dia" : `restam ${restam} dias`}`,
+    texto: t("livestock.lancadoEmAcabaPorVoltaDeRestam", { one: "Lançado em {{inicio}}; acaba por volta de {{fim}}; resta 1 dia", other: "Lançado em {{inicio}}; acaba por volta de {{fim}}; restam {{count}} dias" }, { count: restam, inicio: ddmm(inicio), fim: ddmm(fim) }),
   };
 }
 
@@ -59,11 +62,11 @@ export function reguaDoConsumoPorCabeca({ minimo, ideal, maximo }) {
   const r = { minimo: marca(valores.minimo), ideal: marca(valores.ideal), maximo: marca(valores.maximo) };
   const zona = r.minimo || r.maximo ? { inicio: r.minimo ? r.minimo.pos : 0, fim: r.maximo ? r.maximo.pos : 100 } : null;
   const partes = [
-    r.minimo ? `mínimo ${kg3(r.minimo.valor)} kg` : null,
-    r.ideal ? `ideal ${kg3(r.ideal.valor)} kg` : null,
-    r.maximo ? `máximo ${kg3(r.maximo.valor)} kg` : null,
+    r.minimo ? t("livestock.minimoKg", "mínimo {{kg}} kg", { kg: kg3(r.minimo.valor) }) : null,
+    r.ideal ? t("livestock.idealKg", "ideal {{kg}} kg", { kg: kg3(r.ideal.valor) }) : null,
+    r.maximo ? t("livestock.maximoKg", "máximo {{kg}} kg", { kg: kg3(r.maximo.valor) }) : null,
   ].filter(Boolean);
-  return { ...r, zona, texto: `Consumo por cabeça por dia: ${partes.join(", ")}` };
+  return { ...r, zona, texto: t("livestock.consumoPorCabecaPorDia", "Consumo por cabeça por dia: {{partes}}", { partes: partes.join(", ") }) };
 }
 
 /** Percentual 0–100 para a largura de uma barra; fora de número → null. @param {unknown} pct */

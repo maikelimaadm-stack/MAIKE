@@ -13,6 +13,7 @@ import TabelaSetores, { SETORES_COLUNAS, getSetorFieldValue } from "@/components
 import FormularioSetor, { FORMULARIO_SETOR_ID } from "@/components/setores/FormularioSetor";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { t } from "@/lib/i18n";
 
 const SETORES_STORAGE_KEY = "colunas_largura_setores";
 
@@ -52,18 +53,18 @@ export default function CadastroSetores() {
     offlineEmpresaId: empresaId,
     fetchPage: fetchSetoresPage,
     duplicateLabelField: "nome",
-    searchPlaceholder: "Buscar setores…",
+    searchPlaceholder: t("maps.buscarSetores", "Buscar setores…"),
     exportFileName: "setores.csv",
     exportColumns: SETORES_COLUNAS,
     getExportFieldValue: getSetorFieldValue,
     getRecordTitle: (item) =>
-      item?.id ? item.nome || "Setor / fazenda" : "Novo setor / fazenda",
+      item?.id ? item.nome || "Setor / fazenda" : t("maps.novoSetorFazenda", "Novo setor / fazenda"),
     getRecordCode: (item) => (item?.sigla ? String(item.sigla) : undefined),
     getSearchHaystack: (s) =>
       [s.nome, s.sigla, s.cidade, s.responsavel, s.numero_setor].filter(Boolean).join(" "),
     mapSearchSuggestion: (s) => ({
       id: String(s.id),
-      label: s.nome || "Setor",
+      label: s.nome || t("maps.setor", "Setor"),
       secondary: s.sigla ? s.sigla : s.numero_setor ? `Nº ${s.numero_setor}` : undefined,
     }),
     matchRowId: (s, id) => String(s.id) === String(id),
@@ -96,10 +97,10 @@ export default function CadastroSetores() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Setor cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("maps.setorCadastrado", "Setor cadastrado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o setor.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.naoFoiPossivelSalvarOSetor", "Não foi possível salvar o setor."))),
   });
 
   const updateMutation = useMutation({
@@ -115,10 +116,10 @@ export default function CadastroSetores() {
       });
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Setor atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("maps.setorAtualizado", "Setor atualizado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o setor.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.naoFoiPossivelSalvarOSetor", "Não foi possível salvar o setor."))),
   });
 
   const deleteMutation = useMutation({
@@ -130,7 +131,7 @@ export default function CadastroSetores() {
     },
     onError: (err) => {
       controller.setDeleteState({ open: false, ids: [] });
-      notifyError("Atenção", getApiErrorMessage(err, "Exclusão indisponível."));
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.exclusaoIndisponivel2", "Exclusão indisponível.")));
     },
   });
 
@@ -155,7 +156,7 @@ export default function CadastroSetores() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os setores. Verifique sua conexão e tente novamente.",
+        t("maps.naoFoiPossivelCarregarOsSetoresVerifique", "Não foi possível carregar os setores. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -166,19 +167,19 @@ export default function CadastroSetores() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Setores / fazendas"
-      searchPlaceholder="Buscar setores…"
+      workspaceTitle={t("maps.setoresFazendas", "Setores / fazendas")}
+      searchPlaceholder={t("maps.buscarSetores", "Buscar setores…")}
       formId={FORMULARIO_SETOR_ID}
       columnsForCardsToolbar={SETORES_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
       deleteDialog={{
-        title: "Exclusão indisponível",
+        title: t("maps.exclusaoIndisponivel", "Exclusão indisponível"),
         descriptionOne:
-          "A exclusão de setores está indisponível enquanto o cadastro é migrado para o sistema próprio. As áreas, tarefas e movimentações que apontam para o setor ainda vivem na plataforma antiga, e apagá-lo agora deixaria esses vínculos apontando para o vazio.",
+          t("maps.aExclusaoDeSetoresEstaIndisponivelEnquanto2", "A exclusão de setores está indisponível enquanto o cadastro é migrado para o sistema próprio. As áreas, tarefas e movimentações que apontam para o setor ainda vivem na plataforma antiga, e apagá-lo agora deixaria esses vínculos apontando para o vazio."),
         descriptionMany: (n) =>
-          `A exclusão de ${n} setores está indisponível enquanto o cadastro é migrado para o sistema próprio.`,
+          t("maps.aExclusaoDeSetoresEstaIndisponivelEnquanto", "A exclusão de {{n}} setores está indisponível enquanto o cadastro é migrado para o sistema próprio.", { n }),
       }}
       recordForm={
         <FormularioSetor

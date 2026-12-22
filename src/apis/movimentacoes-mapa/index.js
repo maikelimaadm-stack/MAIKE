@@ -16,6 +16,7 @@ export {
   executarLoteOperacional,
   consultarCabecasNoPeriodo,
   consultarSaldosRebanho,
+  consultarSaldosRebanhoPorDatas,
   executarTransferenciaLedger,
   editarInformacaoPosicao,
   executarIdentificadorRebanho,

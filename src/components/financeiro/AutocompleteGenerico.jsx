@@ -9,6 +9,8 @@ const ChevronsUpDown = ICONE_DO_CONTROLE.escolher.web;
 import { textoDoNo } from "@/lib/nativo/listaDoSistema";
 import PainelSelecao from "@/components/common/PainelSelecao";
 import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
+import { t } from "@/lib/i18n";
+import { semVerboDeBusca } from "@/lib/i18n/frases";
 
 const porNome = (displayField) => (a, b) =>
   String(a?.[displayField] || "").localeCompare(String(b?.[displayField] || ""), "pt-BR", { numeric: true, sensitivity: "base" });
@@ -28,7 +30,7 @@ export default function AutocompleteGenerico({
   onChange,
   // Já usado como `${className || ''}` no corpo: o default não muda render.
   className = "",
-  placeholder = "Buscar...",
+  placeholder = t("finance.buscar", "Buscar..."),
   displayField = "nome",
   searchFields = ["nome"],
   // Opcionais: o corpo já guarda com `renderItem ? …` e `renderSubtext &&`.
@@ -42,7 +44,7 @@ export default function AutocompleteGenerico({
   // Botão + para cadastrar um item novo sem sair do formulário (D-PROD-95).
   // Recebe o texto pesquisado, para já sugerir o nome.
   onCreateNew = undefined,
-  createNewLabel = "Cadastrar novo"
+  createNewLabel = t("common.cadastrarNovo", "Cadastrar novo")
 }) {
   const [open, setOpen] = useState(false);
   const [busca, setBusca] = useState("");
@@ -66,12 +68,16 @@ export default function AutocompleteGenerico({
   };
 
   const controlePainel = useRef(null);
+  // O foco marcado para o próximo quadro vale só enquanto a lista está aberta. Se a escolha vem antes dele, o foco
+  // atrasado voltava para este campo e fechava a lista que a pessoa tinha acabado de abrir em outro.
+  const focoPendente = useRef(0);
+  useEffect(() => (open ? () => cancelAnimationFrame(focoPendente.current) : undefined), [open]);
   // Desktop/tablet: o campo inteiro (o `.mg-field`) é a âncora do painel.
   const ancora = useCallback(() => wrapperRef.current?.closest(".mg-field, [data-b1-linha]") ?? wrapperRef.current, []);
   // Nome da lista = nome do campo ("Setor"), como no design; sem campo, sai do texto de busca.
   const rotuloDoCampo = () => {
     const doCampo = wrapperRef.current?.closest(".mg-field, [data-b1-linha], .cadastro-b1-form-field")?.querySelector("label")?.textContent || "";
-    return doCampo.replace(/\s*\*\s*$/, "").trim() || placeholder.replace(/^buscar\s*/i, "").replace(/\.+$/, "") || "opções";
+    return doCampo.replace(/\s*\*\s*$/, "").trim() || semVerboDeBusca(placeholder) || t("common.opcoes", "opções");
   };
 
   // Celular (D-PROD-161): a folha é modal (`aria-modal`). Ao abrir, o foco
@@ -116,10 +122,10 @@ export default function AutocompleteGenerico({
     const abrir = () => {
       if (disabled || readOnly) return;
       const rotulo = wrapperRef.current?.closest(".mg-field, [data-b1-linha], .cadastro-b1-form-field")?.querySelector("label")?.textContent || "";
-      setRotuloCelular(rotulo.replace(/\s*\*\s*$/, "").trim() || placeholder.replace(/^buscar\s*/i, "").replace(/\.+$/, ""));
+      setRotuloCelular(rotulo.replace(/\s*\*\s*$/, "").trim() || semVerboDeBusca(placeholder));
       setOpen(true);
     };
-    const titulo = rotuloCelular || "Selecione";
+    const titulo = rotuloCelular || t("common.selecione", "Selecione");
     return (
       <span ref={/** @type {any} */ (wrapperRef)} className="b1l__embrulho">
         {/* O valor de escolha é a peça única do modelo (`B1ValorEscolha`): valor + setinha. Limpar é por dentro da lista. */}
@@ -157,7 +163,7 @@ export default function AutocompleteGenerico({
             const item = items.find((i) => String(i.id) === id);
             if (item) handleSelect(item);
           }}
-          textoVazio="Nenhum registro encontrado"
+          textoVazio={t("common.nenhumRegistroEncontrado", "Nenhum registro encontrado")}
           acao={onCreateNew ? { rotulo: createNewLabel, onAcao: (t) => criarNovo(t) } : undefined}
           aoLimpar={!disabled && !readOnly ? () => onChange("") : null}
         />
@@ -169,7 +175,8 @@ export default function AutocompleteGenerico({
     if (bloqueado) return;
     setBusca(semente);
     setOpen(true);
-    requestAnimationFrame(() => inputRef.current?.focus());
+    cancelAnimationFrame(focoPendente.current);
+    focoPendente.current = requestAnimationFrame(() => inputRef.current?.focus());
   };
   const textoBusca = (item) => searchFields.map((f) => item?.[f]).filter((v) => v != null && v !== "").join(" ");
   const itensPainel = ordenados.map((item) => ({
@@ -200,7 +207,7 @@ export default function AutocompleteGenerico({
       rotulo={rotuloDoCampo()}
       onCriarNovo={onCreateNew && !bloqueado ? criarNovo : undefined}
       rotuloNovo={createNewLabel}
-      vazio={items.length ? "Nenhum item" : "Nenhuma opção disponível"}>
+      vazio={items.length ? t("finance.nenhumItem", "Nenhum item") : t("finance.nenhumaOpcaoDisponivel", "Nenhuma opção disponível")}>
       <div
         ref={wrapperRef}
         className={`relative mk-sel-campo ${className || ''}`}
@@ -240,8 +247,8 @@ export default function AutocompleteGenerico({
         {(open ? busca : itemSelecionado) && !bloqueado ?
         <button
           type="button"
-          aria-label="Limpar"
-          title="Limpar"
+          data-limpar="campo" aria-label={t("common.limpar", "Limpar")}
+          title={t("common.limpar", "Limpar")}
           onClick={(e) => {
             e.stopPropagation();
             if (open && busca) {

@@ -13,6 +13,8 @@ const ChevronsUpDown = ICONE_DO_CONTROLE.escolher.web;
 import { CLASSE_PAINEL_FOLHA, CLASSE_PAINEL_LADO, usePainelDoMapa } from "@/lib/painelDoMapa";
 import B1Linha, { B1LinhaAcao } from "@/components/cadastro/base1/B1Linha";
 import { ICONE_DO_STATUS as ICONE_DO_STATUS_B1 } from "@/lib/icones/iconesDoSistema";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
+import { t, textoEmPortugues } from "@/lib/i18n";
 
 /*
  * Peças comuns dos lançamentos de lote do Mapa Geral (Morte, Abate,
@@ -85,7 +87,7 @@ const escondido = (/** @type {Element} */ el) => Boolean(el.closest('[aria-hidde
  */
 export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = false, amplo = false, somenteLeitura = false, folhaMobile = false, popupDesde = "desktop", focoInicial = undefined, telaCheia = false, children }) {
   // D-PROD-435: a categoria do cadastro de cada grupo, sem repetir e sem o pasto.
-  const nomes = [...new Set((lotes || []).filter(Boolean).map((l) => nomeDoGrupo(l)).filter((n) => n && n !== "Sem categoria"))].join(" · ");
+  const nomes = [...new Set((lotes || []).filter(Boolean).map((l) => nomeDoGrupo(l)).filter((n) => n && textoEmPortugues(n) !== "Sem categoria"))].join(" · ");
   const conteudoRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   // Quem tinha o foco quando o diálogo abriu (a pílula, o botão): recebe o foco de volta ao fechar.
   const focoAnterior = React.useRef(/** @type {HTMLElement | null} */ (null));
@@ -94,7 +96,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
     const ativo = document.activeElement;
     focoAnterior.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
   }, [open]);
-  const popup = useMediaQuery(popupDesde === "tablet" ? "(min-width: 768px)" : "(min-width: 1024px)");
+  const popup = useMediaQuery(popupDesde === "tablet" ? CONSULTAS_DE_TELA.daCascaDeComputador : CONSULTAS_DE_TELA.computador);
   const folhaConsulta = useCelular() && folhaMobile;
   // D-PROD-565: no celular e no tablet todo lançamento abre em tela cheia (como os Detalhes da Área), não mais na folha
   // de baixo até a metade; o painel do mapa fica só no computador.
@@ -119,7 +121,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
   const voltar = cabecalho?.voltar || null;
   const fechar = () => (acao?.onCancelar ? acao.onCancelar() : onOpenChange(false));
   const ocupado = Boolean(acao?.enviando);
-  const rotulo = ocupado && acao?.textoEnviando ? acao.textoEnviando : acao?.textoAcao || "Salvar";
+  const rotulo = ocupado && acao?.textoEnviando ? acao.textoEnviando : acao?.textoAcao || t("common.salvar", "Salvar");
   /** @type {{ type: "button" | "submit", form?: string, onClick?: (e: any) => void }} */
   const propsAcao = acao
     ? acao.tipoAcao === "button"
@@ -219,11 +221,11 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
         <div className="mk-ll-dlg__head">
           {voltar ? (
             // ‹ Voltar: no popup antes do título (o ✕ fica à direita); na tela cheia no lugar do ✕.
-            <button type="button" className="mk-ll-dlg__redondo mk-ll-dlg__voltar" onClick={voltar} aria-label="Voltar" title="Voltar">
+            <button type="button" className="mk-ll-dlg__redondo mk-ll-dlg__voltar" onClick={voltar} aria-label={t("common.voltar", "Voltar")} title={t("common.voltar", "Voltar")}>
               <ChevronLeft aria-hidden />
             </button>
           ) : !popup ? (
-            <button type="button" className="mk-ll-dlg__redondo" onClick={fechar} aria-label={somenteLeitura ? "Fechar" : "Cancelar"} title={somenteLeitura ? "Fechar" : "Cancelar"} disabled={acao?.cancelarDesabilitado}>
+            <button type="button" className="mk-ll-dlg__redondo" onClick={fechar} aria-label={somenteLeitura ? t("common.fechar", "Fechar") : t("common.cancelar", "Cancelar")} title={somenteLeitura ? t("common.fechar", "Fechar") : t("common.cancelar", "Cancelar")} disabled={acao?.cancelarDesabilitado}>
               <X aria-hidden />
             </button>
           ) : null}
@@ -236,7 +238,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
           {somenteLeitura && !acao ? (
             popup ? (
               <div className="mk-ll-dlg__acoes cadastro-b1">
-                <PillBtn tone="gray" className="mg-act-ic mg-act-cancelar" onClick={fechar} aria-label="Fechar" title="Fechar">
+                <PillBtn tone="gray" className="mg-act-ic mg-act-cancelar" onClick={fechar} aria-label={t("common.fechar", "Fechar")} title={t("common.fechar", "Fechar")}>
                   <X className="h-4 w-4" aria-hidden />
                 </PillBtn>
               </div>
@@ -245,7 +247,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
             )
           ) : popup ? (
             <div className="mk-ll-dlg__acoes cadastro-b1">
-              <PillBtn tone="gray" className="mg-act-ic mg-act-cancelar" onClick={fechar} disabled={acao?.cancelarDesabilitado} aria-label="Cancelar" title="Cancelar">
+              <PillBtn tone="gray" className="mg-act-ic mg-act-cancelar" onClick={fechar} disabled={acao?.cancelarDesabilitado} aria-label={t("common.cancelar", "Cancelar")} title={t("common.cancelar", "Cancelar")}>
                 <X className="h-4 w-4" aria-hidden />
               </PillBtn>
               <PillBtn
@@ -322,7 +324,7 @@ export function LancLoteItens({ className, children }) {
  *
  * @param {{ titulo: React.ReactNode, sub?: React.ReactNode, icone?: string, onRemover?: () => void, rotuloRemover?: string, children: React.ReactNode, rodape?: React.ReactNode }} props
  */
-export function LancLoteItem({ titulo, sub, icone, onRemover, rotuloRemover = "Remover", children, rodape }) {
+export function LancLoteItem({ titulo, sub, icone, onRemover, rotuloRemover = t("common.remover", "Remover"), children, rodape }) {
   return (
     <section className="mk-ll__item">
       <header className="mk-ll__item-head">
@@ -383,7 +385,7 @@ export function LancLoteSegmento({ rotulo, required = false, opcoes, valor, onCh
           rotulo={rotulo}
           obrigatorio={required}
           valor={atual ? String(atual.label) : ""}
-          vazio="Escolher"
+          vazio={t("common.escolher", "Escolher")}
           seta="escolher"
           aoTocar={() => setAberto(true)}
           aria-haspopup="menu"
@@ -394,7 +396,7 @@ export function LancLoteSegmento({ rotulo, required = false, opcoes, valor, onCh
           aberto={aberto}
           onFechar={() => setAberto(false)}
           ancora={() => botaoRef.current}
-          titulo={typeof rotulo === "string" ? rotulo : "Escolher"}
+          titulo={typeof rotulo === "string" ? rotulo : t("common.escolher", "Escolher")}
           valor={valor || null}
           opcoes={opcoes.map((o) => ({ id: o.value, rotulo: String(o.label) }))}
           onEscolher={onChange}
@@ -485,15 +487,15 @@ export function LancLoteRodape(props) {
   if (ctx) return null;
   return (
     <div className="mk-ll__rodape">
-      <button type="button" className="mk-ll__btn mk-ll__btn--cinza mk-launch-action" onClick={onCancelar} disabled={cancelarDesabilitado} aria-label="Cancelar" title="Cancelar">
-        <X aria-hidden /><span className="mk-launch-action-label">Cancelar</span>
+      <button type="button" className="mk-ll__btn mk-ll__btn--cinza mk-launch-action" onClick={onCancelar} disabled={cancelarDesabilitado} aria-label={t("common.cancelar", "Cancelar")} title={t("common.cancelar", "Cancelar")}>
+        <X aria-hidden /><span className="mk-launch-action-label">{t("common.cancelar", "Cancelar")}</span>
       </button>
       <button
         type={tipoAcao}
         className={cn("mk-ll__btn mk-launch-action", tom === "ambar" ? "mk-ll__btn--ambar" : "mk-ll__btn--verde")}
         disabled={disabled || enviando}
         aria-busy={enviando || undefined}
-        aria-label={typeof rotuloAcao === "string" ? rotuloAcao : "Confirmar"}
+        aria-label={typeof rotuloAcao === "string" ? rotuloAcao : t("common.confirmar", "Confirmar")}
         title={typeof rotuloAcao === "string" ? rotuloAcao : undefined}
         onClick={onAcao}
       >

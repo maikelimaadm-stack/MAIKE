@@ -22,14 +22,17 @@ import AvisoDeVersao from '@/components/offline/AvisoDeVersao';
 import SeloDeTeste from '@/components/app/SeloDeTeste';
 import PreparoDoApp from '@/components/offline/PreparoDoApp';
 import { appPrecisaPreparar } from '@/services/dadosOfflineService';
+import RaizDoIdioma from '@/components/app/RaizDoIdioma';
 import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
+import { precarregarMapaDepoisDaPintura } from '@/lib/app/precargaDoMapa';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
 import ErroDaTela from '@/components/common/ErroDaTela';
 
 import { DESIGN_LAB_BUILD } from '@/config/runtimeConfig';
 import { DESIGN_LAB_PATH, designLabDisponivel } from '@/lib/designSystem/laboratorio';
+import { t } from "@/lib/i18n";
 const DesignLab = DESIGN_LAB_BUILD ? lazy(() => import('@/components/design-lab/DesignLab')) : null;
 
 const { Pages, Layout, openingPage } = pagesConfig;
@@ -101,6 +104,11 @@ const AuthenticatedApp = () => {
   const showBootSplash =
     authBooting || (showMainApp && !layoutBootReady);
 
+  // D-PROD-701: a primeira tela já apareceu: o Mapa Geral vem agora, para abrir na hora (e sem internet) depois.
+  useEffect(() => {
+    if (showMainApp && layoutBootReady) precarregarMapaDepoisDaPintura();
+  }, [showMainApp, layoutBootReady]);
+
   // A ordem destes quatro ramos é o contrato da P4.0-R1, e cada posição
   // importa:
   //
@@ -135,7 +143,7 @@ const AuthenticatedApp = () => {
 
   // Laboratório isolado, depois da validação de sessão e antes do shell de domínio.
   if (isAuthenticated && !authError && designLabDisponivel() && DesignLab && labLocation.pathname === DESIGN_LAB_PATH) {
-    return <Suspense fallback={<p role="status">Carregando Design Lab…</p>}><DesignLab /></Suspense>;
+    return <Suspense fallback={<p role="status">{t("common.carregandoDesignLab", "Carregando Design Lab…")}</p>}><DesignLab /></Suspense>;
   }
 
   // D-PROD-294: primeira entrada no app — prepara antes de abrir (sem splash por cima).
@@ -212,13 +220,15 @@ function App() {
     <AuthProvider>
       <BootSplashProvider>
       <QueryClientProvider client={queryClientInstance}>
-        <GlobalRequiredFieldsGuard />
-        <MaikeAvisosHost />
-        <Router>
-          <EntradaDoRoteador />
-        </Router>
-        <Toaster />
-        <MaikeSonnerToaster />
+        <RaizDoIdioma>
+          <GlobalRequiredFieldsGuard />
+          <MaikeAvisosHost />
+          <Router>
+            <EntradaDoRoteador />
+          </Router>
+          <Toaster />
+          <MaikeSonnerToaster />
+        </RaizDoIdioma>
       </QueryClientProvider>
       </BootSplashProvider>
     </AuthProvider>

@@ -3,6 +3,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { ICONE_DO_CONTROLE, ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import B1Escolha from "@/components/cadastro/base1/B1Escolha";
 import { B1Linha, B1LinhaEscolha, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
+import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -22,7 +23,7 @@ const Lock = ICONE_DO_STATUS.travado.web;
  *   obrigatorio?: boolean, travado?: boolean, textoTravado?: string, erro?: boolean, testId?: string, dica?: string,
  *   semPesquisa?: boolean, textoVazio?: string }} props
  */
-export default function CampoEscolha({ rotulo, valor, opcoes, onEscolher, vazio = "Escolher", obrigatorio = false, travado = false, textoTravado, erro = false, testId, semPesquisa = false, textoVazio = "Nada para escolher" }) {
+export default function CampoEscolha({ rotulo, valor, opcoes, onEscolher, vazio = t("common.escolher", "Escolher"), obrigatorio = false, travado = false, textoTravado, erro = false, testId, semPesquisa = false, textoVazio = t("common.nadaParaEscolher", "Nada para escolher") }) {
   const celular = useCelular();
   const [aberto, setAberto] = useState(false);
   const campo = useRef(/** @type {HTMLButtonElement|null} */ (null));
@@ -49,7 +50,7 @@ export default function CampoEscolha({ rotulo, valor, opcoes, onEscolher, vazio 
   if (travado) {
     return (
       <div className="mk-mv__campo mk-mv__campo--travado" aria-readonly="true" data-testid={testId}>
-        <span className="mk-mv__rotulo"><Lock size={12} aria-label="bloqueado" />{rotulo}</span>
+        <span className="mk-mv__rotulo"><Lock size={12} aria-label={t("activities.bloqueado", "bloqueado")} />{rotulo}</span>
         <span className="mk-mv__valor"><b>{textoTravado ?? escolhida?.rotulo ?? "—"}</b></span>
       </div>
     );

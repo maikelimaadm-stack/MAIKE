@@ -11,6 +11,7 @@ import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBas
 import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { caixaDoSistemaNoIphone, confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
@@ -54,7 +55,7 @@ const X = ICONE_DA_ACAO.fechar.web;
 export default function CadastroBase1Screen({
   workspaceTitle,
   searchPlaceholder,
-  createLabel = "Novo",
+  createLabel = t("common.novo", "Novo"),
   attachDisabledReason = "Anexos disponíveis quando o cadastro tiver auditoria nativa.",
   formId,
   columnsForCardsToolbar,
@@ -113,8 +114,8 @@ export default function CadastroBase1Screen({
     titulo: deleteDialog.title,
     descricao:
       c.deleteState.ids.length > 1 ? deleteDialog.descriptionMany(c.deleteState.ids.length) : deleteDialog.descriptionOne,
-    textoConfirmar: deleteDialog.confirmText ?? "Excluir",
-    textoCancelar: "Cancelar",
+    textoConfirmar: deleteDialog.confirmText ?? t("common.excluir", "Excluir"),
+    textoCancelar: t("common.cancelar", "Cancelar"),
     perigo: true,
   };
   const exclusaoAtual = useRef({ pedido: textoDaExclusao, confirmar: c.handleConfirmDelete, fechar: c.setDeleteState });
@@ -142,7 +143,7 @@ export default function CadastroBase1Screen({
           <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
             <span>{listErrorMessage}</span>
             <button type="button" className="tb-btn tb-btn-gray" onClick={() => c.recarregarLista()}>
-              Tentar novamente
+              {t("common.tentarNovamente", "Tentar novamente")}
             </button>
           </div>
         ) : null}
@@ -162,8 +163,8 @@ export default function CadastroBase1Screen({
                   onClick={c.cancelForm}
                   disabled={c.saving}
                   className="mg-act-ic mg-act-cancelar"
-                  aria-label="Cancelar"
-                  title="Cancelar"
+                  aria-label={t("common.cancelar", "Cancelar")}
+                  title={t("common.cancelar", "Cancelar")}
                 >
                   <X className="h-4 w-4" aria-hidden />
                 </PillBtn>
@@ -172,8 +173,8 @@ export default function CadastroBase1Screen({
                   form={formId}
                   disabled={c.saving}
                   className="mg-act-ic mg-act-novo mg-act-salvar"
-                  aria-label={c.saving ? "Salvando…" : "Salvar"}
-                  title={c.saving ? "Salvando…" : "Salvar"}
+                  aria-label={c.saving ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
+                  title={c.saving ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
                 >
                   <Check className="h-4 w-4" aria-hidden />
                 </PillBtn>
@@ -246,7 +247,7 @@ export default function CadastroBase1Screen({
         title={textoDaExclusao.titulo}
         description={textoDaExclusao.descricao}
         confirmText={textoDaExclusao.textoConfirmar}
-        cancelText="Cancelar"
+        cancelText={t("common.cancelar", "Cancelar")}
         variant="destructive"
         onConfirm={c.handleConfirmDelete}
       />

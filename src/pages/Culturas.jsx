@@ -29,6 +29,7 @@ import {
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
+import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "culturas";
 
@@ -66,12 +67,12 @@ export default function Culturas() {
     exportFileName: "culturas.csv",
     exportColumns: CULTURAS_COLUNAS,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getCulturaFieldValue(item, colId),
-    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || "Cultura" : "Nova cultura"),
+    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || t("activities.cultura", "Cultura") : t("activities.novaCultura", "Nova cultura")),
     getRecordCode: (/** @type {any} */ item) => (item?.codigo ? String(item.codigo) : undefined),
     getSearchHaystack: (/** @type {any} */ e) => textoBuscaCultura(e),
     mapSearchSuggestion: (/** @type {any} */ e) => ({
       id: String(e.id),
-      label: e.codigo ? `${e.codigo} — ${e.nome || "Cultura"}` : e.nome || "Cultura",
+      label: e.codigo ? `${e.codigo} — ${e.nome || t("activities.cultura", "Cultura")}` : e.nome || t("activities.cultura", "Cultura"),
       secondary: rotuloTipoCultura(e.tipo) || undefined,
     }),
     matchRowId: (/** @type {any} */ e, /** @type {string} */ id) => String(e.id) === String(id),
@@ -104,7 +105,7 @@ export default function Culturas() {
   /** @param {string|null|undefined} id */
   const daEmpresaAtual = (id) => Boolean(id) && id === empresaAtual.current;
   const avisarEmpresaAnterior = () =>
-    notifyInfo("Gravação concluída", "A gravação feita na fazenda anterior foi concluída.");
+    notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("common.aGravacaoFeitaNaFazendaAnteriorFoi", "A gravação feita na fazenda anterior foi concluída."));
   const invalidar = () => queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
 
   const createMutation = useMutation({
@@ -126,9 +127,9 @@ export default function Culturas() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Cultura cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.culturaCadastrada", "Cultura cadastrada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a cultura.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarACultura", "Não foi possível salvar a cultura."))),
   });
 
   const updateMutation = useMutation({
@@ -148,9 +149,9 @@ export default function Culturas() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Cultura atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.culturaAtualizada", "Cultura atualizada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a cultura.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelSalvarACultura", "Não foi possível salvar a cultura."))),
   });
 
   const deleteMutation = useMutation({
@@ -169,23 +170,23 @@ export default function Culturas() {
         }
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Cultura excluída" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("activities.culturaExcluida", "Cultura excluída") });
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueados.length === 1
-            ? "1 cultura não pôde ser excluída."
-            : `${bloqueados.length} culturas não puderam ser excluídas.`,
+            ? t("activities.n1CulturaNaoPodeSerExcluida", "1 cultura não pôde ser excluída.")
+            : t("activities.culturasNaoPuderamSerExcluidas", "{{nBloqueados}} culturas não puderam ser excluídas.", { nBloqueados: bloqueados.length }),
         );
       }
     },
-    onError: (err) => notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+    onError: (err) => notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (/** @type {any} */ data) => {
     if (!empresaId) {
-      notifyWarning("Atenção", "Selecione uma fazenda antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("common.selecioneUmaFazendaAntesDeGravar", "Selecione uma fazenda antes de gravar."));
       return;
     }
     if (controller.editingItem?.id) {
@@ -214,25 +215,23 @@ export default function Culturas() {
       const completadas = Number(resultado?.completadas ?? 0);
       if (criadas > 0 || completadas > 0) {
         const partes = [
-          criadas > 0 ? (criadas === 1 ? "1 cultura incluída" : `${criadas} culturas incluídas`) : null,
+          criadas > 0 ? t("activities.culturasIncluidas", { one: "{{count}} cultura incluída", other: "{{count}} culturas incluídas" }, { count: criadas }) : null,
           completadas > 0
-            ? completadas === 1
-              ? "1 cultura completada com os números do capim"
-              : `${completadas} culturas completadas com os números do capim`
+            ? t("activities.culturasCompletadasComOsNumerosDoCapim", { one: "{{count}} cultura completada com os números do capim", other: "{{count}} culturas completadas com os números do capim" }, { count: completadas })
             : null,
         ].filter(Boolean);
-        notifySuccess("Lista de referência incluída", `${partes.join("; ")}.`);
+        notifySuccess(t("activities.listaDeReferenciaIncluida", "Lista de referência incluída"), `${partes.join("; ")}.`);
       } else {
         notifyInfo(
-          "Nada a incluir",
+          t("activities.nadaAIncluir", "Nada a incluir"),
           jaExistiam === 1
-            ? "A cultura de referência já estava cadastrada."
-            : `As ${jaExistiam} culturas de referência já estavam cadastradas.`,
+            ? t("activities.aCulturaDeReferenciaJaEstavaCadastrada", "A cultura de referência já estava cadastrada.")
+            : t("activities.asCulturasDeReferenciaJaEstavamCadastradas", "As {{jaExistiam}} culturas de referência já estavam cadastradas.", { jaExistiam }),
         );
       }
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível incluir a lista de referência.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("activities.naoFoiPossivelIncluirAListaDe", "Não foi possível incluir a lista de referência."))),
   });
 
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -241,9 +240,9 @@ export default function Culturas() {
   const pedirListaReferencia = async () => {
     if (listaReferenciaMutation.isPending || !empresaId) return;
     const ok = await confirmar({
-      titulo: "Incluir lista de referência",
-      descricao: "Inclui as forrageiras de referência que ainda não estão cadastradas nesta fazenda.",
-      textoConfirmar: "Incluir",
+      titulo: t("activities.incluirListaDeReferencia", "Incluir lista de referência"),
+      descricao: t("activities.incluiAsForrageirasDeReferenciaQueAinda", "Inclui as forrageiras de referência que ainda não estão cadastradas nesta fazenda."),
+      textoConfirmar: t("activities.incluir", "Incluir"),
     });
     if (ok) listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) });
   };
@@ -258,7 +257,7 @@ export default function Culturas() {
         disabled={listaReferenciaMutation.isPending}
         onClick={pedirListaReferencia}
       >
-        {listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência"}
+        {listaReferenciaMutation.isPending ? t("activities.incluindo", "Incluindo…") : t("activities.incluirListaDeReferencia", "Incluir lista de referência")}
       </button>
     ) : null;
 
@@ -268,7 +267,7 @@ export default function Culturas() {
       ? [
           {
             key: "lista-referencia",
-            label: listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência",
+            label: listaReferenciaMutation.isPending ? t("activities.incluindo", "Incluindo…") : t("activities.incluirListaDeReferencia", "Incluir lista de referência"),
             simbolo: "text.badge.plus",
             disabled: listaReferenciaMutation.isPending,
             onSelect: pedirListaReferencia,
@@ -280,14 +279,14 @@ export default function Culturas() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as culturas. Verifique sua conexão e tente novamente.",
+        t("activities.naoFoiPossivelCarregarAsCulturasVerifique", "Não foi possível carregar as culturas. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
 
   const aviso = empresaId ? null : (
     <AvisoGestao testId="culturas-sem-fazenda">
-      Selecione uma fazenda no topo da tela para ver e cadastrar culturas.
+      {t("activities.selecioneUmaFazendaNoTopoDaTela", "Selecione uma fazenda no topo da tela para ver e cadastrar culturas.")}
     </AvisoGestao>
   );
 
@@ -295,8 +294,8 @@ export default function Culturas() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Culturas"
-      searchPlaceholder="Buscar culturas…"
+      workspaceTitle={t("activities.culturas", "Culturas")}
+      searchPlaceholder={t("activities.buscarCulturas", "Buscar culturas…")}
       formId={FORMULARIO_CULTURA_ID}
       columnsForCardsToolbar={CULTURAS_COLUNAS}
       controller={screenController}
@@ -311,9 +310,9 @@ export default function Culturas() {
       showEdit={podeEditar}
       showDelete={podeExcluir}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir esta cultura?",
-        descriptionMany: (/** @type {number} */ n) => `Deseja realmente excluir ${n} culturas selecionadas?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("activities.desejaRealmenteExcluirEstaCultura", "Deseja realmente excluir esta cultura?"),
+        descriptionMany: (/** @type {number} */ n) => t("activities.desejaRealmenteExcluirCulturasSelecionadas", "Deseja realmente excluir {{n}} culturas selecionadas?", { n }),
       }}
       recordForm={
         <FormularioCultura
@@ -331,7 +330,7 @@ export default function Culturas() {
       listSlot={
         <TabelaCulturas
           rows={controller.visibleRows}
-          emptyText={empresaId ? "Nenhuma cultura encontrada" : "Selecione uma fazenda"}
+          emptyText={empresaId ? t("activities.nenhumaCulturaEncontrada", "Nenhuma cultura encontrada") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
           onEdit={controller.handleEdit}
           onDelete={controller.handleRequestDelete}
           isLoading={controller.isLoading}

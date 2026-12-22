@@ -4,6 +4,7 @@ import { useFilaDeEnvio } from '@/hooks/useFilaDeEnvio';
 import { abrirDadosOffline } from '@/components/offline/DadosOffline';
 import { isAppNativo } from '@/config/runtimeConfig';
 import { sincronizandoAgora, useProgressoDaSincronia } from '@/components/offline/SincroniaNoTopo';
+import { t } from '@/lib/i18n';
 
 /** @returns {boolean} */
 const semInternetAgora = () => typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -44,27 +45,27 @@ export default function BotaoSincronizacao({ className = '' }) {
 
   let Icone = CheckCircle2;
   let cor = 'text-emerald-600';
-  let rotulo = 'Sincronização: tudo enviado';
+  let rotulo = t("sync.sincronizacaoTudoEnviado", "Sincronização: tudo enviado");
   if (fila.enviando && pendentes > 0) {
     Icone = Loader2;
     cor = 'text-sky-600 animate-spin';
-    rotulo = `Sincronização: enviando ${pendentes} registro(s)`;
+    rotulo = t("sync.sincronizacaoEnviandoRegistroS", "Sincronização: enviando {{pendentes}} registro(s)", { pendentes });
   } else if (sincronizando) {
     Icone = Loader2;
     cor = 'text-sky-600 animate-spin';
-    rotulo = 'Sincronização: sincronizando';
+    rotulo = t("sync.sincronizacaoSincronizando", "Sincronização: sincronizando");
   } else if (fila.atencao > 0) {
     Icone = AlertTriangle;
     cor = 'text-amber-600';
-    rotulo = `Sincronização: ${fila.atencao} precisa(m) de atenção`;
+    rotulo = t("sync.sincronizacaoPrecisaMDeAtencao", "Sincronização: {{atencao}} precisa(m) de atenção", { atencao: fila.atencao });
   } else if (fila.aguardando > 0) {
     Icone = CloudUpload;
     cor = semInternet ? 'text-slate-500' : 'text-sky-600';
-    rotulo = `Sincronização: ${fila.aguardando} aguardando envio`;
+    rotulo = t("sync.sincronizacaoAguardandoEnvio", "Sincronização: {{aguardando}} aguardando envio", { aguardando: fila.aguardando });
   } else if (semInternet) {
     Icone = CloudOff;
     cor = 'text-slate-400';
-    rotulo = 'Sincronização: sem internet agora';
+    rotulo = t("sync.sincronizacaoSemInternetAgora", "Sincronização: sem internet agora");
   }
 
   return (

@@ -1,0 +1,176 @@
+/**
+ * Servidor sintético das imagens de referência (D-PROD-690).
+ *
+ * Responde às rotas que as telas leem com dados fixos de uma fazenda inventada. Nada aqui fala com banco ou API
+ * real, e nada muda com o dia: as datas partem de `AGORA`, a mesma hora que o navegador do teste enxerga.
+ * Estoque e Financeiro vêm dos servidores falsos que os testes já usam (`tests/smoke/fixtures`), sem cópia.
+ */
+import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
+import { criarEstadoLancamentos, rotearLancamentos, semearDocumento } from '../smoke/fixtures/lancamentosFakeCore.js';
+
+/** A hora parada do teste: segunda-feira, 16/11/2026, 10h em Brasília. */
+export const AGORA = '2026-11-16T13:00:00.000Z';
+const HOJE = '2026-11-16';
+const EMPRESA = 'emp-1';
+const CLIENTE = 'cli-1';
+
+const comum = { empresa_id: EMPRESA, cliente_id: CLIENTE, ativo: true, excluido: false, created_date: '2026-08-10T12:00:00.000Z', updated_date: '2026-11-10T12:00:00.000Z' };
+
+export const EMPRESAS = [{ id: EMPRESA, numero_empresa: 1, nome: 'FAZENDA DEMONSTRAÇÃO', apelido: 'DEMONSTRAÇÃO', ativo: true, fuso_horario: 'America/Sao_Paulo' }];
+
+const base = { lat: -15.0067, lng: -59.9533 };
+const ret = (dLat, dLng, w, h) => [
+  [base.lat + dLat, base.lng + dLng], [base.lat + dLat, base.lng + dLng + w],
+  [base.lat + dLat - h, base.lng + dLng + w], [base.lat + dLat - h, base.lng + dLng],
+];
+const area = (id, nome, numero, hectares, status, capacidade, coords, cor) => ({
+  ...comum, id, nome, numero_area: numero, tamanho_hectares: hectares, status_ocupacao: status, capacidade_maxima: capacidade, coordenadas: { coords, cor },
+});
+export const AREAS = [
+  area('a1', 'PASTO SEDE', 1, 18.4, 'Médio', 40, ret(0.002, -0.004, 0.004, 0.003), '#0d67ad'),
+  area('a2', 'PASTO NORTE', 2, 9.1, 'Alto', 18, ret(0.002, 0.0003, 0.003, 0.003), '#92ca25'),
+  area('a3', 'PASTO DO AÇUDE', 3, 12.7, 'Disponível', 25, ret(-0.0015, -0.004, 0.0035, 0.0025), '#efcb19'),
+];
+
+const grupo = (id, areaId, cabecas, categoria, peso, sexo) => ({
+  id, posicao_id: id, empresa_id: EMPRESA, status: 'Ativo', area_atual_id: areaId, area_atual_nome: AREAS.find((a) => a.id === areaId)?.nome, quantidade_cabecas: cabecas, categoria, categoria_manejo_nome: categoria, sexo, peso_medio_kg: peso,
+  projecao_peso: { disponivel: true, peso_kg: peso, peso_objetivo_kg: 540, data_prevista_objetivo: '2027-05-10', gmd_hoje_kg: 0.62 },
+});
+export const GRUPOS = [
+  grupo('g1', 'a1', 42, 'Boi gordo', 462, 'Macho'),
+  grupo('g2', 'a2', 28, 'Vaca parida', 438, 'Fêmea'),
+  grupo('g3', 'a2', 11, 'Bezerro mamando', 118, 'Macho'),
+];
+
+const lote = (id, numero, nome, cabecas, categoria, sexo, peso, areaNome, data, extra = {}) => ({
+  ...comum, id, numero_entrada: numero, codigo: String(numero), nome, quantidade_entrada: cabecas, quantidade_inicial: cabecas, quantidade_cabecas: cabecas,
+  categoria, categoria_manejo_nome: categoria, sexo, peso_medio_kg: peso, peso_medio: peso, area_entrada_nome: areaNome, area_nome: areaNome, setor_nome: 'SEDE',
+  data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', sistema_produtivo: 'Engorda', versao: 1, ...extra,
+});
+export const LOTES = [
+  lote('l1', 1, 'Compra · Boa Vista · 10/08/2026', 42, 'Boi gordo', 'Macho', 462, 'PASTO SEDE', '2026-08-10', { area_atual_id: 'a1', identificador_cor: '#dc2626', identificador_sigla: 'BV', fornecedor_nome: 'AGROPECUÁRIA BOA VISTA' }),
+  lote('l2', 2, 'Compra · Santa Rita · 02/09/2026', 28, 'Vaca parida', 'Fêmea', 438, 'PASTO NORTE', '2026-09-02', { area_atual_id: 'a2', identificador_cor: '#0d67ad', identificador_sigla: 'SR' }),
+  lote('l3', 3, 'Nascimento · 21/10/2026', 11, 'Bezerro mamando', 'Macho', 118, 'PASTO NORTE', '2026-10-21', { area_atual_id: 'a2', motivo_entrada: 'Nascimento' }),
+];
+
+const produto = (id, numero, nome, uso, categoria, marca, unidade, saldo, minimo, extra = {}) => ({
+  ...comum, id, numero_produto: String(numero), nome_produto: nome, tipo_uso: uso, codigo_interno: `P${String(numero).padStart(3, '0')}`, categoria, marca,
+  unidade_medida: unidade, unidade_principal_estoque: unidade, estoque_atual: saldo, estoque_minimo: minimo, preco_custo: 5.9, preco_venda: 0, versao: 1, ...extra,
+});
+export const PRODUTOS = [
+  produto('p-diesel', 1, 'Diesel S10', 'Combustível', 'Combustíveis', 'Posto', 'L', 4850, 1000),
+  produto('p-glifosato', 2, 'Glifosato', 'Defensivo', 'Defensivos', 'Genérico', 'L', 120, 200),
+  produto('p-sal', 3, 'Sal mineral', 'Suplemento', 'Suplementos', 'Campo', 'KG', 2400, 500),
+  produto('p-ureia', 4, 'Ureia', 'Suplemento', 'Suplementos', 'Campo', 'KG', 0, 300),
+  produto('p-vacina', 5, 'Vacina antiga', 'Medicamento', 'Medicamentos', 'Genérico', 'UN', 0, 0, { ativo: false }),
+];
+
+// O mapa só mostra a tarefa aberta que tem lugar.
+const LUGAR_DA_TAREFA = { t1: [0.001, -0.0012], t2: [-0.003, -0.003], t3: [0.001, 0.0018] };
+const tarefa = (id, titulo, status, data, hora, prioridade) => ({
+  ...comum, id, titulo, status, data_prevista: data, hora_prevista: hora, prioridade, area_id: 'a1', area_nome: 'PASTO SEDE', responsavel_nome: 'DONO', versao: 1,
+  coordenadas: { lat: base.lat + LUGAR_DA_TAREFA[id][0], lng: base.lng + LUGAR_DA_TAREFA[id][1] },
+});
+export const TAREFAS = [
+  tarefa('t1', 'Repor sal no cocho da sede', 'Pendente', HOJE, '08:00', 'Alta'),
+  tarefa('t2', 'Arrumar cerca do açude', 'Em Andamento', HOJE, '10:30', 'Média'),
+  tarefa('t3', 'Limpar bebedouro', 'Pendente', '2026-11-12', '07:00', 'Urgente'),
+];
+
+// D-PROD-726: um ponto comum e uma cerca, para o detalhe do ponto e o filtro de setor.
+export const PONTOS = [{ ...comum, id: 'pt1', numero_ponto: '1', nome: 'PORTEIRA GRANDE', sigla: 'PG', tipo: 'Porteira', cor: '#0066ff', coordenadas: { lat: base.lat + 0.0014, lng: base.lng - 0.0033 }, observacoes: 'Fica trancada à noite.' }];
+
+const item = (produto_id, nome, unidade, saldo, valor) => ({ produto_id, nome, unidade, saldo, valor });
+const RELATORIO_DO_ESTOQUE = {
+  total: { valor: '40052.00' },
+  categorias: [
+    { categoria: 'Combustíveis', valor: '28712.00', produtos: 1, itens: [item('p-diesel', 'Diesel S10', 'L', '4850.0000', '28712.00')] },
+    { categoria: 'Suplementos', valor: '7440.00', produtos: 2, itens: [item('p-sal', 'Sal mineral', 'KG', '2400.0000', '7440.00'), item('p-ureia', 'Ureia', 'KG', '0.0000', '0.00')] },
+    { categoria: 'Defensivos', valor: '3900.00', produtos: 1, itens: [item('p-glifosato', 'Glifosato', 'L', '120.0000', '3900.00')] },
+  ],
+};
+
+const CONTAS = [
+  { ...comum, id: 'u1', login: 'dono', nome: 'DONO', email: null, papel: 'admin', eh_dono: true, status: 'Ativo' },
+  { ...comum, id: 'u2', login: 'vaqueiro', nome: 'JOÃO DO CAMPO', email: null, papel: 'usuario', eh_dono: false, status: 'Ativo' },
+];
+
+const SALDOS_DO_REBANHO = { '2026-10-17': 70, '2026-10-22': 81, '2026-10-27': 81, '2026-11-01': 80, '2026-11-06': 80, '2026-11-11': 81, '2026-11-16': 81 };
+
+const pagina = (items) => ({ items, next_cursor: null, has_more: false, total: items.length, limit: 100 });
+
+/** @type {Record<string, (query: URLSearchParams) => unknown>} */
+const LEITURAS = {
+  '/auth/contexto': () => ({ cliente_id: CLIENTE, usuario_id: 'u1', login: 'dono', nome: 'DONO', administrador_fazenda: true, papel_tenant: 'admin', eh_dono: true }),
+  '/empresas': () => EMPRESAS,
+  '/rebanho/posicoes': () => ({ ativo: true, itens: GRUPOS }),
+  '/rebanho/saldos': (q) =>
+    q.has('datas')
+      ? { totais: String(q.get('datas')).split(',').map((data) => ({ data, total: SALDOS_DO_REBANHO[data] ?? 81 })) }
+      : { total: SALDOS_DO_REBANHO[q.get('data') ?? HOJE] ?? 81 },
+  '/areas-pastagem': () => AREAS,
+  '/pontos-referencia': () => PONTOS,
+  '/lotes': () => LOTES,
+  '/produtos': () => PRODUTOS,
+  '/produtos/page': () => pagina(PRODUTOS),
+  '/lancamentos-tarefa': () => TAREFAS,
+  '/usuarios/page': () => pagina(CONTAS),
+  '/estoque/relatorio/estoque-atual': () => RELATORIO_DO_ESTOQUE,
+  '/estoque/motivos-entrada': () => ({ items: [{ id: 'mot-compra', nome: 'Compra', natureza: 'ENTRADA', ativo: true, padrao: true }] }),
+  // D-PROD-724: a saída que gera a conta a receber.
+  '/estoque/motivos-saida': () => ({ items: [{ id: 'ms-venda', nome: 'Venda', ativo: true }] }),
+  '/estoque/entradas/opcoes/produtos': () => ({ itens: [{ id: 'pr2', nome: 'Milho moído', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: null, locais_estoque_ids: ['lo2'] }], has_more: false, next_cursor: null }),
+};
+
+/** Um estado por página aberta, para um teste não ver o que o outro fez. */
+export const criarServidorSintetico = () => {
+  // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
+  const lancamentos = criarEstadoLancamentos({
+    entradasDoEstoque: [{
+      id: 'e7', numero: 7, status: 'CONFIRMADA', data_entrada: '2026-11-14', documento_numero: 'NF 77', fornecedor_id: 'pa1', fornecedor_nome: 'AGROPECUÁRIA BOA VISTA', operacao_financeira_id: null,
+      itens: [{ produto_id: 'pr2', produto_nome: 'MILHO MOÍDO', quantidade_estoque: '80.0000', unidade_estoque: 'KG' }],
+    }],
+  });
+  const corpo = (extra) => ({
+    empresa_id: EMPRESA, direcao: 'PAGAR', conteudo: 'SEM_PRODUTOS', condicao: 'AVISTA', parceiro_id: 'pa1', data_emissao: '2026-11-08', valor_bruto: '1250.00', rateio_modo: 'VALOR',
+    rateios: [{ natureza_id: 'nd3', valor: '1250.00' }], parcelas: [{ vencimento: '2026-11-08', valor: '1250.00' }], ...extra,
+  });
+  semearDocumento(lancamentos, corpo({ descricao: 'ENERGIA DO RETIRO' }), { confirmar: true });
+  semearDocumento(
+    lancamentos,
+    corpo({
+      direcao: 'RECEBER', parceiro_id: 'pa2', condicao: 'PARCELADO', valor_bruto: '30000.00', rateios: [{ natureza_id: 'nr2', valor: '30000.00' }],
+      parcelas: [{ vencimento: '2026-12-08', valor: '15000.00' }, { vencimento: '2027-01-07', valor: '15000.00' }],
+    }),
+    { confirmar: true },
+  );
+  semearDocumento(lancamentos, corpo({ parceiro_id: 'pa3', valor_bruto: '480.00', rateios: [{ natureza_id: 'nd2', valor: '480.00' }], parcelas: [{ vencimento: '2026-11-20', valor: '480.00' }] }));
+
+  const milho = (extra) => corpo({
+    conteudo: 'COM_PRODUTOS', valor_bruto: undefined, data_operacional: '2026-11-14', efeito_fisico_confirmado: true, data_emissao: '2026-11-14', rateio_escopo: 'GERAL',
+    itens: [{ tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo2', unidade: 'KG', quantidade: '100', valor_unitario: '2.5' }],
+    rateios: [{ natureza_id: 'nd1', valor: '250.00' }], parcelas: [{ vencimento: '2026-11-14', valor: '250.00' }], ...extra,
+  });
+  semearDocumento(lancamentos, milho({
+    documento_referencia: 'NF 77', itens: [{ tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo2', unidade: 'KG', quantidade: '100', valor_unitario: '2.6' }],
+    rateios: [{ natureza_id: 'nd1', valor: '260.00' }], parcelas: [{ vencimento: '2026-11-14', valor: '260.00' }],
+  }));
+  const venda = semearDocumento(lancamentos, milho({ direcao: 'RECEBER', parceiro_id: 'pa4', rateios: [{ natureza_id: 'nr1', valor: '250.00' }] }), { confirmar: true });
+  Object.assign(venda, { efeito_estoque: 'GERA', resultado_venda: { receita_mercadorias: '250.00', custo_mercadorias: '180.00', resultado: '70.00' } });
+
+  /**
+   * @param {{ method: string, path: string, query: URLSearchParams, body?: any }} req `path` sem `/api/native`
+   * @returns {Promise<{ status: number, body: unknown }>}
+   */
+  return async (req) => {
+    const fixa = req.method === 'GET' ? LEITURAS[req.path] : undefined;
+    if (fixa) return { status: 200, body: fixa(req.query) };
+    const estoque = await rotearEstoque(/** @type {any} */ (req));
+    if (estoque) return estoque;
+    const financeiro = await rotearLancamentos(lancamentos, /** @type {any} */ (req));
+    if (financeiro && !(/** @type {any} */ (financeiro).rede)) return /** @type {any} */ (financeiro);
+    // O resto existe no servidor de verdade e aqui fica vazio; gravação nenhuma é aceita.
+    if (req.method !== 'GET') return { status: 503, body: { code: 'SERVICE_UNAVAILABLE', message: 'servidor sintético: sem gravação', request_id: 'req_visual' } };
+    return { status: 200, body: [] };
+  };
+};

@@ -26,6 +26,7 @@ import {
 } from "@/services/usuarioAdminService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useAuth } from "@/lib/AuthContext";
+import { t } from "@/lib/i18n";
 
 const STORAGE_KEY = "colunas_contas_acesso_v1";
 
@@ -52,19 +53,19 @@ export default function Usuarios() {
     columnIds: CONTAS_ACESSO_COLUNAS.map((c) => c.id),
     queryKey: ["contasAcesso", sessaoKey, "page"],
     fetchPage,
-    searchPlaceholder: "Buscar contas…",
+    searchPlaceholder: t("settings.buscarContas", "Buscar contas…"),
     duplicateLabelField: "login",
     exportFileName: "contas-acesso.csv",
     exportColumns: CONTAS_ACESSO_COLUNAS,
     getExportFieldValue: getContaAcessoFieldValue,
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome || item.login || item.email || "Conta" : "Nova conta",
+      item?.id ? item.nome || item.login || item.email || t("settings.conta", "Conta") : t("inventory.novaConta", "Nova conta"),
     getRecordCode: (/** @type {any} */ item) => item?.login || item?.email || undefined,
     getSearchHaystack: (/** @type {any} */ conta) =>
       [conta.login, conta.email, conta.nome, conta.full_name].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ conta) => ({
       id: String(conta.id || conta.login || conta.email),
-      label: conta.nome || conta.login || conta.email || "Conta",
+      label: conta.nome || conta.login || conta.email || t("settings.conta", "Conta"),
       secondary: conta.login || conta.email || undefined,
     }),
     matchRowId: (/** @type {any} */ conta, id) =>
@@ -93,10 +94,10 @@ export default function Usuarios() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      toast.success("Conta criada!");
+      toast.success(t("settings.contaCriada", "Conta criada!"));
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, "Não foi possível salvar a conta."));
+      toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelSalvarAConta", "Não foi possível salvar a conta.")));
     },
     // A senha inicial digitada não fica retida nas variables da mutação.
     onSettled: (_r, _e, data) => descartarCredenciais(data),
@@ -121,7 +122,7 @@ export default function Usuarios() {
         // fica no Toaster da raiz, que sobrevive à troca para o login.
         controller.setEditingItem(contaPublica(base));
         controller.setIsEditing(false);
-        toast.success("Senha alterada. Entre novamente com a nova senha.");
+        toast.success(t("settings.senhaAlteradaEntreNovamenteComANova", "Senha alterada. Entre novamente com a nova senha."));
         logout();
         return;
       }
@@ -129,18 +130,18 @@ export default function Usuarios() {
       queryClient.invalidateQueries({ queryKey: ["usuarios", sessaoKey] });
       controller.setEditingItem(contaPublicaAposAtualizar(base, id, dados, atualizada));
       controller.setIsEditing(false);
-      toast.success("Conta atualizada!");
+      toast.success(t("settings.contaAtualizada", "Conta atualizada!"));
     },
     onError: (error, { propriaSenha }) => {
       if (propriaSenha && resultadoIncerto(error)) {
         // Sem resposta não há como saber se a senha mudou: nada de sucesso
         // nem de logout automático. Se mudou, o servidor recusará a sessão.
         toast.error(
-          "Não foi possível confirmar a troca de senha. Se a mudança tiver sido aplicada, você precisará entrar novamente com a nova senha.",
+          t("settings.naoFoiPossivelConfirmarATrocaDe2", "Não foi possível confirmar a troca de senha. Se a mudança tiver sido aplicada, você precisará entrar novamente com a nova senha."),
         );
         return;
       }
-      toast.error(getApiErrorMessage(error, "Não foi possível salvar a conta."));
+      toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelSalvarAConta", "Não foi possível salvar a conta.")));
     },
     // Sucesso ou erro: o payload com senha não fica guardado nas variables.
     onSettled: (_r, _e, vars) => descartarCredenciais(vars?.dados),
@@ -175,12 +176,12 @@ export default function Usuarios() {
       const quem = contaRedefinir.nome || contaRedefinir.login || "a conta";
       setRedefinindo(false);
       setContaRedefinir(null);
-      toast.success(`Senha de ${quem} redefinida. Os aparelhos conectados com essa conta foram desconectados, e no próximo acesso a pessoa escolhe uma senha nova.`);
+      toast.success(t("settings.senhaDeRedefinidaOsAparelhosConectadosCom", "Senha de {{quem}} redefinida. Os aparelhos conectados com essa conta foram desconectados, e no próximo acesso a pessoa escolhe uma senha nova.", { quem }));
     } catch (error) {
       setErroRedefinir(
         resultadoIncerto(error)
-          ? "Não foi possível confirmar a redefinição. Se ela tiver sido aplicada, a conta já entra com a nova senha."
-          : getApiErrorMessage(error, "Não foi possível redefinir a senha."),
+          ? t("settings.naoFoiPossivelConfirmarARedefinicaoSe", "Não foi possível confirmar a redefinição. Se ela tiver sido aplicada, a conta já entra com a nova senha.")
+          : getApiErrorMessage(error, t("settings.naoFoiPossivelRedefinirASenha", "Não foi possível redefinir a senha.")),
       );
       setRedefinindo(false);
     }
@@ -190,7 +191,7 @@ export default function Usuarios() {
 
   const listErrorMessage = getApiErrorMessage(
     controller.listaQueryError,
-    "Não foi possível carregar as contas nativas. Verifique se você está autenticado no MAK Gestão.",
+    t("settings.naoFoiPossivelCarregarAsContasNativas", "Não foi possível carregar as contas nativas. Verifique se você está autenticado no MAK Gestão."),
   );
 
   const screenController = { ...controller, saving };
@@ -198,9 +199,9 @@ export default function Usuarios() {
   return (
     <>
       <CadastroBase1Screen
-        workspaceTitle="Usuários"
-        createLabel="Novo"
-        searchPlaceholder="Buscar contas…"
+        workspaceTitle={t("settings.usuarios", "Usuários")}
+        createLabel={t("common.novo", "Novo")}
+        searchPlaceholder={t("settings.buscarContas", "Buscar contas…")}
         formId={FORMULARIO_CONTA_ACESSO_ID}
         columnsForCardsToolbar={CONTAS_ACESSO_COLUNAS}
         controller={screenController}
@@ -210,7 +211,7 @@ export default function Usuarios() {
           podeRedefinirSenha
             ? [{
                 key: "redefinir-senha",
-                label: "Redefinir senha",
+                label: t("settings.redefinirSenha", "Redefinir senha"),
                 icon: <KeyRound className="h-4 w-4" />,
                 simbolo: "key",
                 onSelect: () => {
@@ -221,9 +222,9 @@ export default function Usuarios() {
             : null
         }
         deleteDialog={{
-          title: "Exclusão indisponível",
-          descriptionOne: "Contas nativas não podem ser excluídas — use desativar.",
-          descriptionMany: () => "Contas nativas não podem ser excluídas.",
+          title: t("settings.exclusaoIndisponivel", "Exclusão indisponível"),
+          descriptionOne: t("settings.contasNativasNaoPodemSerExcluidasUse", "Contas nativas não podem ser excluídas — use desativar."),
+          descriptionMany: () => t("settings.contasNativasNaoPodemSerExcluidas", "Contas nativas não podem ser excluídas."),
         }}
         recordForm={
           <FormularioContaAcesso
@@ -264,10 +265,10 @@ export default function Usuarios() {
       />
       <DialogoNovaSenha
         open={contaRedefinir !== null}
-        titulo="Redefinir senha"
-        descricao={`Defina a nova senha de ${contaRedefinir?.nome || contaRedefinir?.login || "esta conta"}. A conta será desconectada em todos os aparelhos e, no próximo acesso, a pessoa entra com esta senha e escolhe uma senha nova.`}
-        textoConfirmar="Redefinir senha"
-        textoEnviando="Redefinindo…"
+        titulo={t("settings.redefinirSenha", "Redefinir senha")}
+        descricao={t("settings.definaANovaSenhaDeAConta", "Defina a nova senha de {{nome}}. A conta será desconectada em todos os aparelhos e, no próximo acesso, a pessoa entra com esta senha e escolhe uma senha nova.", { nome: contaRedefinir?.nome || contaRedefinir?.login || t("settings.estaConta", "esta conta") })}
+        textoConfirmar={t("settings.redefinirSenha", "Redefinir senha")}
+        textoEnviando={t("settings.redefinindo", "Redefinindo…")}
         enviando={redefinindo}
         erroServidor={erroRedefinir}
         onFechar={() => { if (!redefinindo) setContaRedefinir(null); }}

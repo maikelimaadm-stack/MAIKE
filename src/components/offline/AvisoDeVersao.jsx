@@ -4,6 +4,7 @@ import MaikeToastCard from '@/components/common/MaikeToastCard';
 import { aplicarVersaoBaixada, EVENTO_APP_ATUALIZADO, EVENTO_VERSAO_BAIXADA, pegarAvisoDeAtualizacao, versaoBaixadaEsperando } from '@/lib/app/atualizacaoAutomatica';
 import { EVENTO_VERSAO_NOVA_NO_SITE, versaoNovaDoSite } from '@/lib/app/versaoDoSite';
 import { atualizarSiteAgora } from '@/lib/app/atualizarSiteAgora';
+import { t } from '@/lib/i18n';
 
 const ID_BAIXADA = 'maike-versao-baixada';
 const ID_ATUALIZADO = 'maike-app-atualizado';
@@ -59,13 +60,13 @@ const mostrar = (id, tom, titulo, descricao, duracao, aoTocar = null) =>
  */
 const mostrarNoSite = (aoFechar) =>
   toast.custom(
-    (t) => (
+    (tt) => (
       <MaikeToastCard
         tone="info"
-        title="Saiu uma versão nova"
-        description="Salve o que estiver fazendo e toque em Atualizar agora."
+        title={t("sync.saiuUmaVersaoNova", "Saiu uma versão nova")}
+        description={t("sync.salveOQueEstiverFazendoEToque", "Salve o que estiver fazendo e toque em Atualizar agora.")}
         action={{
-          label: 'Atualizar agora',
+          label: t("sync.atualizarAgora", "Atualizar agora"),
           testId: 'aviso-versao-site-atualizar',
           onClick: () => {
             void atualizarSiteAgora();
@@ -73,7 +74,7 @@ const mostrarNoSite = (aoFechar) =>
         }}
         onClose={() => {
           aoFechar();
-          toast.dismiss(t);
+          toast.dismiss(tt);
         }}
       />
     ),
@@ -104,8 +105,8 @@ export default function AvisoDeVersao() {
       mostrar(
         ID_BAIXADA,
         'info',
-        'Versão nova do app pronta',
-        'Toque aqui para atualizar agora. Ou ela entra sozinha na próxima vez que abrir o app.',
+        t("sync.versaoNovaDoAppPronta", "Versão nova do app pronta"),
+        t("sync.toqueAquiParaAtualizarAgoraOuEla", "Toque aqui para atualizar agora. Ou ela entra sozinha na próxima vez que abrir o app."),
         15000,
         () => {
           void aplicarVersaoBaixada();
@@ -114,7 +115,7 @@ export default function AvisoDeVersao() {
     };
     const atualizado = () => {
       pegarAvisoDeAtualizacao();
-      mostrar(ID_ATUALIZADO, 'success', 'App atualizado', 'Você já está usando a versão nova.', 8000);
+      mostrar(ID_ATUALIZADO, 'success', t("sync.appAtualizado", "App atualizado"), t("sync.voceJaEstaUsandoAVersaoNova", "Você já está usando a versão nova."), 8000);
     };
     const novaNoSite = () => {
       const estado = noSite.current;

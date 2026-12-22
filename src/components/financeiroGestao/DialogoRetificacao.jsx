@@ -4,6 +4,7 @@ import { DialogoAcao } from "@/components/financeiroGestao/DialogosLancamento";
 import LotesDaConfirmacao from "@/components/financeiroGestao/LotesDaConfirmacao";
 import { lotesDaConfirmacao } from "@/lib/estoqueLotesRegras";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
+import { t } from "@/lib/i18n";
 
 const chave = (/** @type {unknown} */ produto, /** @type {unknown} */ local) => `${String(produto ?? "")}|${String(local ?? "")}`;
 
@@ -35,6 +36,8 @@ export const efeitosDaRetificacao = ({ mercadorias, anteriores, leituras }) => {
       const lote = (Array.isArray(lotes) ? lotes : []).find((/** @type {any} */ l) => String(l?.id) === String(anterior.estoque_lote_nota_id));
       if (lote) inicial[m.item_ordem] = { lote: String(lote.lote_fabricante ?? ""), validade: String(lote.data_validade ?? "") };
     }
+    // D-PROD-724: o lote e a validade da linha corrigida valem sobre os da versão anterior.
+    if (m.lote || m.validade) inicial[m.item_ordem] = { lote: String(m.lote ?? inicial[m.item_ordem]?.lote ?? ""), validade: String(m.validade ?? inicial[m.item_ordem]?.validade ?? "") };
     return { ...m, controla_lote: leitura?.controla_lote === true, controla_validade: leitura?.controla_validade === true, devolvidos };
   });
   return { efeitos, inicial };
@@ -88,7 +91,7 @@ export default function DialogoRetificacao({ empresaId, direcao, mudaEstoque, me
   const mudar = (/** @type {number} */ n, /** @type {Record<string, unknown>} */ patch) =>
     setEditado((atual) => ({ ...atual, [n]: { ...(atual[n] ?? inicial[n] ?? {}), ...patch } }));
   const conferencia = lotesDaConfirmacao(direcao, efeitos, estado);
-  const pendencia = ativo && carregando ? "Carregando os lotes dos produtos…" : conferencia.pendencia;
+  const pendencia = ativo && carregando ? t("finance.carregandoOsLotesDosProdutos", "Carregando os lotes dos produtos…") : conferencia.pendencia;
   const compra = direcao === "PAGAR";
   const preenchidos = efeitos.some((e) => e.controla_lote && inicial[e.item_ordem]);
   return (
@@ -97,7 +100,7 @@ export default function DialogoRetificacao({ empresaId, direcao, mudaEstoque, me
       testId="dialogo-retificacao"
       titulo={titulo}
       descricao={descricao}
-      rotuloBotao="Salvar correção"
+      rotuloBotao={t("finance.salvarCorrecao", "Salvar correção")}
       perigo={false}
       contexto={contexto}
       bloqueio={pendencia}
@@ -105,11 +108,11 @@ export default function DialogoRetificacao({ empresaId, direcao, mudaEstoque, me
         <div className="min-w-0 space-y-3">
           {conteudo}
           {ativo && carregando ? (
-            <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="retificacao-lotes-carregando">Carregando os lotes dos produtos…</p>
+            <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="retificacao-lotes-carregando">{t("finance.carregandoOsLotesDosProdutos", "Carregando os lotes dos produtos…")}</p>
           ) : null}
           {ativo && !carregando && falhou ? (
             <p className="text-[12px] text-[var(--ds-aviso-texto)]" role="status" data-testid="retificacao-lotes-falhou">
-              Não foi possível ler os lotes agora. Ao salvar, o servidor confere: produto com lote precisa do lote na correção.
+              {t("finance.naoFoiPossivelLerOsLotesAgora", "Não foi possível ler os lotes agora. Ao salvar, o servidor confere: produto com lote precisa do lote na correção.")}
             </p>
           ) : null}
           {ativo && !carregando ? (
@@ -120,7 +123,7 @@ export default function DialogoRetificacao({ empresaId, direcao, mudaEstoque, me
               estado={estado}
               onMudar={mudar}
               pendencia={conferencia.pendencia}
-              aviso={compra && preenchidos ? "O lote e a validade vêm da versão anterior; altere se a correção mudou o lote." : ""}
+              aviso={compra && preenchidos ? t("finance.oLoteEAValidadeVemDa", "O lote e a validade vêm da versão anterior; altere se a correção mudou o lote.") : ""}
             />
           ) : null}
         </div>

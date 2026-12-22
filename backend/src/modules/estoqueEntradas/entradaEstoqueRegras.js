@@ -7,9 +7,10 @@
  */
 import { resolverUnidade } from '../produtos/produtoUnidadesConversao.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, Dec, ZERO, arredondar, dec, piso, somar, unidadeMinima } from '../financeiro/decimalFinanceiro.js';
+import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_PERCENTUAL, CASAS_QUANTIDADE, Dec, ZERO, arredondar, dec, piso, somar, unidadeMinima } from '../financeiro/decimalFinanceiro.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { diaDoCorpo } from '../patrimonio/patrimonioComum.js';
+import { TIPO_VALOR, distribuir, normalizarAjuste, valorDoAjuste } from '../financeiro/valoresAquisicao.js';
 
 export const ENTIDADE = 'EntradaEstoque';
 export const TIPO_CRIAR = 'estoque_entrada_criar';
@@ -21,7 +22,11 @@ export const TIPO_EDITAR = 'estoque_entrada_editar';
 export const MODO_METADADOS = 'METADADOS';
 export const MODO_SUBSTITUICAO = 'SUBSTITUICAO';
 /** D-PROD-271: qualquer um destes no corpo do PATCH faz da edição uma SUBSTITUIÇÃO (o corpo é a versão nova completa). */
-export const CAMPOS_FISICOS = Object.freeze(['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id', 'itens', 'despesas']);
+export const CAMPOS_FISICOS = Object.freeze(['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id', 'itens', 'despesas', 'desconto_geral', 'acrescimo_geral']);
+
+/** D-PROD-672: os ajustes da linha e os gerais da entrada (desconto e acréscimo, em valor ou percentual). */
+export const AJUSTES_DA_LINHA = Object.freeze(['desconto', 'acrescimo']);
+export const AJUSTES_GERAIS = Object.freeze(['desconto_geral', 'acrescimo_geral']);
 
 /** D-PROD-576: os tipos de despesa da entrada e os critérios do rateio (o mesmo domínio do CHECK de `EntradaEstoqueDespesa`). */
 export const TIPOS_DESPESA = Object.freeze(['FRETE', 'SEGURO', 'IMPOSTO', 'DESCARGA', 'OUTRA']);
@@ -72,6 +77,19 @@ export const recusarCoercaoEntrada = (corpo) => {
       if (v !== undefined && v !== null && typeof v !== 'string') {
         throw new AppError('REQUEST_VALIDATION_FAILED', `${chave} deve ser texto decimal (ex.: "80.5"), nunca número`, {
           details: { field: chave, reason: 'valor_deve_ser_texto', campo: chave },
+        });
+      }
+    }
+  }
+  // D-PROD-672: o valor e o percentual dos ajustes (da linha e gerais) também só como texto.
+  const ajustes = [...AJUSTES_GERAIS.map((k) => [c[k], k]), ...itens.flatMap((it) => (ehObjeto(it) ? AJUSTES_DA_LINHA.map((k) => [it[k], k]) : []))];
+  for (const [a, campo] of ajustes) {
+    if (!ehObjeto(a)) continue;
+    for (const chave of ['valor', 'percentual']) {
+      const v = a[chave];
+      if (v !== undefined && v !== null && typeof v !== 'string') {
+        throw new AppError('REQUEST_VALIDATION_FAILED', `${campo}.${chave} deve ser texto decimal (ex.: "10.5"), nunca número`, {
+          details: { field: campo, reason: 'valor_deve_ser_texto', campo: chave },
         });
       }
     }
@@ -157,7 +175,7 @@ export const mesmasDespesas = (a, b) => a.length === b.length && a.every((x, i) 
  * todas as linhas valem zero (todas "sem custo"), divide pela quantidade. Em 4 casas, sem sobra nem falta: cada parte
  * é truncada e os centésimos de centavo que faltam vão, um a um, às linhas de maior resto (empate: a primeira).
  * Devolve a parte de cada linha (soma de todas as despesas), na ordem das linhas.
- * @param {Array<{ valor_total: any, quantidade_estoque: any }>} linhas
+ * @param {Array<{ valor_total: any, valor_liquido?: any, quantidade_estoque: any }>} linhas
  * @param {Array<{ valor: any, criterio: string }>} despesas
  * @returns {import('decimal.js').default[]}
  */
@@ -166,7 +184,8 @@ export const ratearDespesas = (linhas, despesas) => {
   if (!linhas.length) return partes;
   const unidade = unidadeMinima(CASAS_CUSTO);
   for (const d of despesas) {
-    let pesos = linhas.map((l) => dec(d.criterio === CRITERIO_QUANTIDADE ? l.quantidade_estoque : l.valor_total));
+    // D-PROD-672: no critério VALOR pesa o LÍQUIDO da linha (com desconto e acréscimo); sem ajuste é o `valor_total`.
+    let pesos = linhas.map((l) => dec(d.criterio === CRITERIO_QUANTIDADE ? l.quantidade_estoque : l.valor_liquido ?? l.valor_total));
     let total = somar(pesos);
     if (!total.gt(0)) {
       pesos = linhas.map((l) => dec(l.quantidade_estoque));
@@ -186,17 +205,125 @@ export const ratearDespesas = (linhas, despesas) => {
   return partes;
 };
 
+// ─── desconto e acréscimo (D-PROD-672) ──────────────────────────────────────
+
+/**
+ * D-PROD-672 — ajuste do corpo (`{ tipo: 'VALOR', valor }` | `{ tipo: 'PERCENTUAL', percentual }` | nulo) → `{ tipo,
+ * informado }` com o informado canônico em 6 casas, ou `null` (nenhum; zero também é nenhum). O valor cabe nas 4 casas
+ * do Estoque; o percentual, de 0 a 100 (`valoresAquisicao.normalizarAjuste`).
+ * @param {unknown} bruto @param {string} field @param {number} [indice]
+ * @returns {{ tipo: string, informado: string } | null}
+ */
+export const ajusteDoCorpo = (bruto, field, indice) => {
+  let a;
+  try {
+    a = normalizarAjuste(bruto, field);
+  } catch (erro) {
+    const x = /** @type {any} */ (erro);
+    if (indice !== undefined && x?.details) x.details = { ...x.details, indice };
+    throw erro;
+  }
+  if (!a) return null;
+  if (a.tipo === TIPO_VALOR && a.informado.decimalPlaces() > CASAS_CUSTO) {
+    throw invalido(`o valor de ${field} tem mais de ${CASAS_CUSTO} casas`, { field, reason: 'casas_decimais_excedidas', casas: CASAS_CUSTO, ...(indice !== undefined ? { indice } : {}) });
+  }
+  return { tipo: a.tipo, informado: a.informado.toFixed(CASAS_PERCENTUAL) };
+};
+
+/** Os dois ajustes são iguais? (nulo = nenhum). @param {{ tipo: string, informado: any }|null|undefined} a @param {{ tipo: string, informado: any }|null|undefined} b */
+export const mesmoAjuste = (a, b) => (!a && !b) || (Boolean(a) && Boolean(b) && a?.tipo === b?.tipo && dec(a?.informado).eq(dec(b?.informado)));
+
+/** O ajuste gravado (tipo + informado) → a forma normalizada, ou `null`. @param {any} tipo @param {any} informado */
+export const ajusteGravado = (tipo, informado) => (tipo ? { tipo, informado: dec(informado).toFixed(CASAS_PERCENTUAL) } : null);
+
+/** O ajuste normalizado → a forma do corpo (para o detalhe e o snapshot). @param {{ tipo: string, informado: any }|null} a */
+export const ajusteParaCorpo = (a) => {
+  if (!a) return null;
+  return a.tipo === TIPO_VALOR ? { tipo: a.tipo, valor: dec(a.informado).toFixed(CASAS_CUSTO) } : { tipo: a.tipo, percentual: dec(a.informado).toFixed(CASAS_PERCENTUAL) };
+};
+
+/**
+ * D-PROD-672 — a conta dos ajustes da entrada, PURA e nas 4 casas do Estoque (as mesmas regras da compra na Central):
+ *  1. bruto da linha = `valor_total` (quantidade × custo unitário digitado);
+ *  2. desconto e acréscimo DA LINHA: em valor, ou em percentual sobre o BRUTO (HALF_UP em 4 casas);
+ *  3. subtotal = bruto − desconto da linha + acréscimo da linha;
+ *  4. desconto e acréscimo GERAIS: em valor, ou em percentual sobre a soma dos subtotais das linhas com custo; rateados
+ *     entre elas proporcionais ao subtotal, pelos maiores restos em 0,0001 (empate → a primeira);
+ *  5. líquido = subtotal − desconto geral rateado + acréscimo geral rateado; tem de ser > 0 (a linha "sem custo" fica em 0).
+ * A linha "sem custo" (`custo_zero`) não aceita ajuste (400) e não entra no rateio do geral. Sem nenhum ajuste, o
+ * líquido de cada linha é o próprio `valor_total` e `ajustada` é falso: nada muda na conta de sempre.
+ * @param {Array<{ valor_total: any, custo_zero?: boolean, desconto?: any, acrescimo?: any }>} linhas
+ * @param {{ desconto_geral?: any, acrescimo_geral?: any }} [geral]
+ */
+export const calcularAjustes = (linhas, geral = {}) => {
+  const descontoGeral = geral.desconto_geral ?? null;
+  const acrescimoGeral = geral.acrescimo_geral ?? null;
+  const calc = linhas.map((l, indice) => {
+    const bruto = dec(l.valor_total);
+    if (l.custo_zero && (l.desconto || l.acrescimo)) {
+      throw invalido('a linha sem custo não tem desconto nem acréscimo', { field: l.desconto ? 'desconto' : 'acrescimo', reason: 'ajuste_em_custo_zero', indice });
+    }
+    const descontoItem = valorDoAjuste(l.desconto ?? null, bruto, CASAS_CUSTO, 'desconto');
+    const acrescimoItem = valorDoAjuste(l.acrescimo ?? null, bruto, CASAS_CUSTO, 'acrescimo');
+    return { bruto, descontoItem, acrescimoItem, subtotal: bruto.minus(descontoItem).plus(acrescimoItem) };
+  });
+  const elegiveis = linhas.map((l, i) => (l.custo_zero ? -1 : i)).filter((i) => i >= 0);
+  const baseGeral = somar(elegiveis.map((i) => calc[i].subtotal));
+  const rateio = (ajuste, field) => {
+    const partes = linhas.map(() => ZERO);
+    if (!ajuste) return { valor: null, partes };
+    if (!elegiveis.length || !baseGeral.gt(0)) {
+      throw new AppError('ENTRADA_ESTOQUE_INVALIDA', `${field === 'desconto_geral' ? 'o desconto geral' : 'o acréscimo geral'} precisa de ao menos uma linha com custo; nada foi gravado`, {
+        details: { field, reason: 'ajuste_geral_sem_linha' },
+      });
+    }
+    const valor = valorDoAjuste(ajuste, baseGeral, CASAS_CUSTO, field);
+    const daLinha = distribuir(valor, elegiveis.map((i) => calc[i].subtotal), CASAS_CUSTO);
+    elegiveis.forEach((i, j) => { partes[i] = daLinha[j]; });
+    return { valor, partes };
+  };
+  const dg = rateio(descontoGeral, 'desconto_geral');
+  const ag = rateio(acrescimoGeral, 'acrescimo_geral');
+  const porLinha = calc.map((c, indice) => {
+    const valorDesconto = c.descontoItem.plus(dg.partes[indice]);
+    const valorAcrescimo = c.acrescimoItem.plus(ag.partes[indice]);
+    const liquido = c.subtotal.minus(dg.partes[indice]).plus(ag.partes[indice]);
+    const ajustada = valorDesconto.gt(0) || valorAcrescimo.gt(0);
+    if (ajustada && !liquido.gt(0)) {
+      throw new AppError('ENTRADA_ESTOQUE_INVALIDA', 'o desconto deixa a linha com valor líquido zero ou negativo; reduza o desconto; nada foi gravado', {
+        details: { field: 'desconto', reason: 'liquido_nao_positivo', indice, liquido: liquido.toFixed(CASAS_CUSTO) },
+      });
+    }
+    return {
+      bruto: c.bruto, descontoItem: c.descontoItem, acrescimoItem: c.acrescimoItem, subtotal: c.subtotal,
+      descontoGeral: dg.partes[indice], acrescimoGeral: ag.partes[indice], valorDesconto, valorAcrescimo, liquido, ajustada,
+    };
+  });
+  const soma = (k) => somar(porLinha.map((x) => x[k]));
+  return {
+    linhas: porLinha,
+    valorDescontoGeral: dg.valor,
+    valorAcrescimoGeral: ag.valor,
+    resumo: {
+      subtotal_bruto: soma('bruto'), descontos_itens: soma('descontoItem'), acrescimos_itens: soma('acrescimoItem'), subtotal: soma('subtotal'),
+      desconto_geral: dg.valor ?? ZERO, acrescimo_geral: ag.valor ?? ZERO, valor_liquido_produtos: soma('liquido'),
+    },
+  };
+};
+
 /**
  * D-PROD-576 — o efeito da linha COM a parte das despesas: o valor que entra no estoque (`valorMovimento` = valor digitado
  * + parte) e o custo da camada (`custoKg` = valorMovimento ÷ quantidade na unidade de estoque, 8 casas). Sem despesa, o
  * custo é o de sempre (`efeitoDoItem`), sem nenhuma conta nova.
- * @param {{ quantidadeEstoque: any, custoKg: any, valorTotal: any }} ef @param {any} parte
+ * @param {{ quantidadeEstoque: any, custoKg: any, valorTotal: any, valorLiquido?: any, ajustada?: boolean }} ef @param {any} parte
  */
 export const efeitoComDespesas = (ef, parte) => {
   const p = dec(parte ?? 0);
-  if (!p.gt(0)) return { custoKg: dec(ef.custoKg), valorMovimento: dec(ef.valorTotal), parte: null };
-  const valorMovimento = dec(ef.valorTotal).plus(p);
-  return { custoKg: arredondar(valorMovimento.dividedBy(dec(ef.quantidadeEstoque)), CASAS_CUSTO_UNITARIO), valorMovimento, parte: p };
+  // D-PROD-672: a linha com desconto ou acréscimo parte do LÍQUIDO (custo = (líquido + despesas) ÷ quantidade de estoque).
+  const ajustada = ef.ajustada === true;
+  if (!p.gt(0) && !ajustada) return { custoKg: dec(ef.custoKg), valorMovimento: dec(ef.valorTotal), parte: null };
+  const valorMovimento = dec(ajustada ? ef.valorLiquido : ef.valorTotal).plus(p);
+  return { custoKg: arredondar(valorMovimento.dividedBy(dec(ef.quantidadeEstoque)), CASAS_CUSTO_UNITARIO), valorMovimento, parte: p.gt(0) ? p : null };
 };
 
 /** Corpo da criação → entrada normalizada (texto higienizado, decimais canônicos). @param {unknown} corpo */
@@ -228,9 +355,15 @@ export const normalizarCriacao = (corpo) => {
     const lote = textoDoCorpo(it.lote_fabricante, 'lote_fabricante') ?? null;
     if (lote && tamanho(lote) > TAMANHO_LOTE) throw invalido(`o lote passa de ${TAMANHO_LOTE} caracteres`, { field: 'lote_fabricante', reason: 'tamanho', indice });
     const validade = diaDoCorpo(it.data_validade, 'data_validade') ?? null;
+    // D-PROD-672: desconto e acréscimo da linha (nunca na linha "sem custo").
+    const desconto = ajusteDoCorpo(it.desconto, 'desconto', indice);
+    const acrescimo = ajusteDoCorpo(it.acrescimo, 'acrescimo', indice);
+    if (custo_zero && (desconto || acrescimo)) {
+      throw invalido('a linha sem custo não tem desconto nem acréscimo', { field: desconto ? 'desconto' : 'acrescimo', reason: 'ajuste_em_custo_zero', indice });
+    }
     return {
       produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, unidade: it.unidade, quantidade, custo_unitario: custo, custo_zero,
-      lote_fabricante: lote, data_validade: validade,
+      lote_fabricante: lote, data_validade: validade, desconto, acrescimo,
     };
   });
   // D-PROD-574: o mesmo produto no mesmo depósito pode vir em várias linhas (lotes, validades ou custos diferentes).
@@ -239,6 +372,8 @@ export const normalizarCriacao = (corpo) => {
     empresa_id: c.empresa_id, operation_id: c.operation_id, motivo_id: motivoId, data_entrada: dataEntrada, documento_numero: documento, observacao,
     fornecedor_id: idOpcional(c.fornecedor_id), centro_custo_id: idOpcional(c.centro_custo_id), centro_resultado_id: idOpcional(c.centro_resultado_id), itens,
     despesas: normalizarDespesas(c.despesas), // D-PROD-576
+    // D-PROD-672: os ajustes gerais (ausentes = nenhum, também na edição com substituição: o corpo é a versão completa).
+    desconto_geral: ajusteDoCorpo(c.desconto_geral, 'desconto_geral'), acrescimo_geral: ajusteDoCorpo(c.acrescimo_geral, 'acrescimo_geral'),
   };
 };
 
@@ -308,10 +443,19 @@ export const fingerprintDaCriacao = (e) => ({
   centro_custo_id: e.centro_custo_id,
   centro_resultado_id: e.centro_resultado_id,
   observacao: e.observacao,
-  itens: e.itens.map((i) => [i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.custo_unitario, i.custo_zero, i.lote_fabricante, i.data_validade]),
+  itens: e.itens.map((i) => [
+    i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.custo_unitario, i.custo_zero, i.lote_fabricante, i.data_validade,
+    // D-PROD-672: só na linha com ajuste (o fingerprint de um corpo sem ajuste é o mesmo de antes).
+    ...(i.desconto || i.acrescimo ? [ajusteDoFingerprint(i.desconto), ajusteDoFingerprint(i.acrescimo)] : []),
+  ]),
   // D-PROD-576: só quando o corpo traz despesas (o fingerprint de um corpo sem elas é o mesmo de antes).
   ...(e.despesas !== undefined ? { despesas: despesasDoFingerprint(e.despesas) } : {}),
+  // D-PROD-672: só quando o corpo traz ajuste geral.
+  ...(e.desconto_geral ? { desconto_geral: ajusteDoFingerprint(e.desconto_geral) } : {}),
+  ...(e.acrescimo_geral ? { acrescimo_geral: ajusteDoFingerprint(e.acrescimo_geral) } : {}),
 });
+/** D-PROD-672: canônico do ajuste no fingerprint. @param {{ tipo: string, informado: string }|null|undefined} a */
+const ajusteDoFingerprint = (a) => (a ? [a.tipo, a.informado] : null);
 /**
  * D-PROD-271 — fingerprint canônico da edição com substituição (ordem FIXA de chaves): a entrada, a versão
  * lida, o motivo da edição e a versão nova inteira (o mesmo canônico da criação).
@@ -334,12 +478,14 @@ export const fingerprintDaExclusao = (e) => ({ v: 1, id: e.id, empresa_id: e.emp
  * @param {{ motivo_id: string|null, data_entrada: string, fornecedor_id: string|null, documento_numero: string|null,
  *   centro_custo_id: string|null, centro_resultado_id: string|null }} atual cabeçalho vigente (dia em AAAA-MM-DD)
  * @param {Array<{ produto_id: string, local_estoque_id: string, unidade: string, quantidade: any, custo_unitario: any,
- *   custo_zero: boolean, lote_fabricante: string|null, data_validade: string|null }>} linhas linhas vigentes, por ordem
+ *   custo_zero: boolean, lote_fabricante: string|null, data_validade: string|null, desconto?: any, acrescimo?: any }>} linhas linhas vigentes, por ordem
  * @param {ReturnType<typeof normalizarCriacao>} nova
  */
 export const mesmaVersaoFisica = (atual, linhas, nova, despesasAtuais = []) => {
   const cab = ['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id'];
   if (cab.some((k) => (atual[k] ?? null) !== (nova[k] ?? null))) return false;
+  // D-PROD-672: desconto e acréscimo (da linha e gerais) mudam o custo: são físicos.
+  if (AJUSTES_GERAIS.some((k) => !mesmoAjuste(atual[k], nova[k]))) return false;
   // D-PROD-576: as despesas mudam o custo das linhas (ausentes no corpo = as vigentes ficam).
   if (nova.despesas !== undefined && !mesmasDespesas(despesasAtuais, nova.despesas)) return false;
   if (linhas.length !== nova.itens.length) return false;
@@ -347,7 +493,8 @@ export const mesmaVersaoFisica = (atual, linhas, nova, despesasAtuais = []) => {
     const a = linhas[i];
     return a.produto_id === n.produto_id && a.local_estoque_id === n.local_estoque_id && a.unidade === n.unidade
       && dec(a.quantidade).eq(dec(n.quantidade)) && dec(a.custo_unitario).eq(dec(n.custo_unitario)) && a.custo_zero === n.custo_zero
-      && (a.lote_fabricante ?? null) === (n.lote_fabricante ?? null) && (a.data_validade ?? null) === (n.data_validade ?? null);
+      && (a.lote_fabricante ?? null) === (n.lote_fabricante ?? null) && (a.data_validade ?? null) === (n.data_validade ?? null)
+      && mesmoAjuste(a.desconto, n.desconto) && mesmoAjuste(a.acrescimo, n.acrescimo);
   });
 };
 

@@ -13,8 +13,6 @@
  * - Nunca chama dois provedores em paralelo: a fala usa um só provedor por vez.
  */
 
-import { toFile } from 'openai';
-
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarUso, conferirLimites, usoVazio } from './assistenteCusto.js';
 import { criarClienteOpenAI, estimarTokens } from './provedores/openaiResponses.js';
@@ -95,7 +93,7 @@ export const sintetizarFalaOpenAI = async (texto, opcoes = {}) => {
   if (opcoes.contexto) await conferirLimites(opcoes.contexto);
   let cliente;
   try {
-    cliente = criarClienteOpenAI({ timeoutMs: opcoes.prazoMs ?? PRAZO_FALA_OPENAI_MS });
+    cliente = await criarClienteOpenAI({ timeoutMs: opcoes.prazoMs ?? PRAZO_FALA_OPENAI_MS });
   } catch (erro) {
     throw vozNaoConfigurada({ erro: /** @type {any} */ (erro)?.code ?? 'Error' });
   }
@@ -131,12 +129,13 @@ export const transcreverAudio = async (entrada, opcoes = {}) => {
   if (opcoes.contexto) await conferirLimites(opcoes.contexto);
   let cliente;
   try {
-    cliente = criarClienteOpenAI({ timeoutMs: opcoes.prazoMs ?? PRAZO_TRANSCRICAO_MS });
+    cliente = await criarClienteOpenAI({ timeoutMs: opcoes.prazoMs ?? PRAZO_TRANSCRICAO_MS });
   } catch {
     throw transcricaoDesligada();
   }
   let texto;
   try {
+    const { toFile } = await import('openai');
     const arquivo = await toFile(bytes, `audio.${extensao}`, { type: tipo });
     const r = await cliente.audio.transcriptions.create({ file: arquivo, model: MODELO_TRANSCRICAO_OPENAI, language: 'pt', response_format: 'json' });
     texto = String(/** @type {any} */ (r)?.text ?? '').replace(/\s+/g, ' ').trim();

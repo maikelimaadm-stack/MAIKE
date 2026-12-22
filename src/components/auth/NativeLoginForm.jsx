@@ -33,6 +33,7 @@ import TrocaSenhaObrigatoriaForm from '@/components/auth/TrocaSenhaObrigatoriaFo
 import { isAppNativo } from '@/config/runtimeConfig';
 import { lerAvisoDeExclusao } from '@/services/contaService';
 import { abrirPaginaPublica } from '@/lib/nativo/abrirPaginaPublica';
+import { t } from '@/lib/i18n';
 
 /** Preferências da tela (não é sessão nem segredo): usuário e "Manter conectado". */
 const CHAVE_PREFERENCIAS = 'maike_login_preferencias';
@@ -178,9 +179,9 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
             <img src="/brand/mak-gestao-simbolo.png" alt="" className="h-11 w-11 object-contain" />
           </div>
           <div className="relative max-w-md text-white 2xl:max-w-xl">
-            <p className="text-4xl font-bold leading-tight tracking-tight 2xl:text-5xl">Gestão do rebanho direto no mapa.</p>
+            <p className="text-4xl font-bold leading-tight tracking-tight 2xl:text-5xl">{t("authentication.gestaoDoRebanhoDiretoNoMapa", "Gestão do rebanho direto no mapa.")}</p>
             <p className="mt-4 text-lg leading-relaxed text-white/85">
-              Pastos, lotes, manejos e tarefas da fazenda em um só lugar — no computador ou no celular.
+              {t("authentication.pastosLotesManejosETarefasDaFazenda", "Pastos, lotes, manejos e tarefas da fazenda em um só lugar — no computador ou no celular.")}
             </p>
           </div>
           <p className="relative text-sm text-white/75">© {anoAtual} MAK Gestão</p>
@@ -203,15 +204,15 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
 
             <div className="mt-6 text-center">
               <h1 id="login-titulo" className="text-2xl font-bold tracking-tight text-slate-900">
-                Bem-vindo de volta
+                {t("authentication.bemVindoDeVolta", "Bem-vindo de volta")}
               </h1>
-              <p className="mt-1 text-sm text-slate-500">Entre com seu usuário e senha.</p>
+              <p className="mt-1 text-sm text-slate-500">{t("authentication.entreComSeuUsuarioESenha", "Entre com seu usuário e senha.")}</p>
             </div>
 
             <div className="mt-7 space-y-4">
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="campo-login">
-                  Usuário
+                  {t("authentication.usuario", "Usuário")}
                 </label>
                 <div className="relative">
                   <input
@@ -230,7 +231,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                     autoCorrect="off"
                     spellCheck={false}
                     enterKeyHint="next"
-                    placeholder="Seu usuário"
+                    placeholder={t("authentication.seuUsuario", "Seu usuário")}
                     aria-invalid={erro || faltando === 'login' ? true : undefined}
                     aria-describedby={faltando === 'login' ? 'login-falta-usuario' : undefined}
                   />
@@ -241,14 +242,14 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                 </div>
                 {faltando === 'login' ? (
                   <p id="login-falta-usuario" className="mt-1.5 text-xs font-medium text-red-600">
-                    Informe o usuário.
+                    {t("authentication.informeOUsuario", "Informe o usuário.")}
                   </p>
                 ) : null}
               </div>
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="campo-senha">
-                  Senha
+                  {t("authentication.senha", "Senha")}
                 </label>
                 <div className="relative">
                   <input
@@ -268,7 +269,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                     onBlur={() => setCapsLock(false)}
                     autoComplete="current-password"
                     enterKeyHint="go"
-                    placeholder="Sua senha"
+                    placeholder={t("authentication.suaSenha", "Sua senha")}
                     aria-invalid={erro || faltando === 'senha' ? true : undefined}
                     aria-describedby={[faltando === 'senha' ? 'login-falta-senha' : '', capsLock ? 'login-caps' : ''].filter(Boolean).join(' ') || undefined}
                   />
@@ -279,7 +280,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                   <button
                     type="button"
                     onClick={() => setVerSenha((v) => !v)}
-                    aria-label={verSenha ? 'Esconder senha' : 'Mostrar senha'}
+                    aria-label={verSenha ? t("authentication.esconderSenha", "Esconder senha") : t("authentication.mostrarSenha", "Mostrar senha")}
                     aria-pressed={verSenha}
                     className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63]"
                   >
@@ -288,12 +289,12 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                 </div>
                 {faltando === 'senha' ? (
                   <p id="login-falta-senha" className="mt-1.5 text-xs font-medium text-red-600">
-                    Informe a senha.
+                    {t("authentication.informeASenha", "Informe a senha.")}
                   </p>
                 ) : null}
                 {capsLock ? (
                   <p id="login-caps" className="mt-1.5 text-xs font-medium text-amber-700">
-                    Caps Lock está ligado.
+                    {t("authentication.capsLockEstaLigado", "Caps Lock está ligado.")}
                   </p>
                 ) : null}
               </div>
@@ -308,11 +309,11 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
               >
                 <div className="min-w-0">
                   <p id="login-lembrar" className="text-sm font-semibold text-slate-800">
-                    Manter conectado
+                    {t("authentication.manterConectado", "Manter conectado")}
                   </p>
-                  <p className="text-xs leading-snug text-slate-500">Não use em computador compartilhado.</p>
+                  <p className="text-xs leading-snug text-slate-500">{t("authentication.naoUseEmComputadorCompartilhado", "Não use em computador compartilhado.")}</p>
                 </div>
-                <ToggleSwitch checked={lembrar} onChange={setLembrar} ariaLabel="Manter conectado" />
+                <ToggleSwitch checked={lembrar} onChange={setLembrar} ariaLabel={t("authentication.manterConectado", "Manter conectado")} />
               </div>
               )}
             </div>
@@ -346,21 +347,21 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
               className="ds-botao ds-botao--principal mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-4 text-base font-semibold text-white shadow-lg shadow-green-600/25 transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#40de63]/40 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
             >
               {enviando ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : null}
-              {enviando ? 'Entrando…' : 'Entrar'}
+              {enviando ? t("authentication.entrando", "Entrando…") : t("authentication.entrar", "Entrar")}
             </button>
 
             <div className="mt-6 text-center text-xs text-slate-400">
               <p className="lg:hidden">© {anoAtual} MAK Gestão</p>
               {/* Links públicos (<a>, não <Link>): a tela renderiza também fora do Router nos testes. Ao tocar, a página
                   pública abre como página web: no app, no navegador interno do sistema; no site, numa aba nova (D-PROD-537). */}
-              <nav aria-label="Documentos legais" className="mt-1 flex flex-wrap items-center justify-center gap-x-2">
-                <a href="/privacidade" onClick={abrirDocumento("privacidade")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Privacidade</a>
+              <nav aria-label={t("authentication.documentosLegais", "Documentos legais")} className="mt-1 flex flex-wrap items-center justify-center gap-x-2">
+                <a href="/privacidade" onClick={abrirDocumento("privacidade")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">{t("authentication.privacidade", "Privacidade")}</a>
                 <span aria-hidden>·</span>
-                <a href="/termos" onClick={abrirDocumento("termos")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Termos</a>
+                <a href="/termos" onClick={abrirDocumento("termos")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">{t("authentication.termos", "Termos")}</a>
                 <span aria-hidden>·</span>
-                <a href="/suporte" onClick={abrirDocumento("suporte")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Suporte</a>
+                <a href="/suporte" onClick={abrirDocumento("suporte")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">{t("authentication.suporte", "Suporte")}</a>
                 <span aria-hidden>·</span>
-                <a href="/excluir-conta" onClick={abrirDocumento("excluir-conta")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Excluir conta</a>
+                <a href="/excluir-conta" onClick={abrirDocumento("excluir-conta")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">{t("authentication.excluirConta", "Excluir conta")}</a>
               </nav>
             </div>
           </form>

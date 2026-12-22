@@ -10,6 +10,7 @@ import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { corpoIdentificador } from "@/domain/lotes/manejoRebanho";
 import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { t, tn } from "@/lib/i18n";
 
 const FL = LancField;
 /** O Input do shadcn não declara as props nativas no JSDoc. */
@@ -56,13 +57,13 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
   };
 
   const validar = () => {
-    if (!grupo) return "Escolha o grupo.";
+    if (!grupo) return t("livestock.escolhaOGrupo2", "Escolha o grupo.");
     const q = Number(quantidade);
-    if (!Number.isInteger(q) || q < 1) return "Informe quantos animais (número inteiro, 1 ou mais).";
-    if (q > Number(grupo.quantidade_cabecas)) return `O grupo tem ${grupo.quantidade_cabecas} cabeças.`;
+    if (!Number.isInteger(q) || q < 1) return t("livestock.informeQuantosAnimaisNumeroInteiro1Ou", "Informe quantos animais (número inteiro, 1 ou mais).");
+    if (q > Number(grupo.quantidade_cabecas)) return t("livestock.oGrupoTemCabecas", "O grupo tem {{quantidade_cabecas}} cabeças.", { quantidade_cabecas: grupo.quantidade_cabecas });
     const erroData = conferirDataDoManejo(data, hoje);
     if (erroData) return `${erroData}.`;
-    if (modo === POR && !sigla.trim() && !nome.trim()) return "Informe a sigla ou o nome do identificador.";
+    if (modo === POR && !sigla.trim() && !nome.trim()) return t("livestock.informeASiglaOuONomeDo", "Informe a sigla ou o nome do identificador.");
     return null;
   };
 
@@ -98,29 +99,29 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
   return (
     <LancLoteForm onSubmit={handleSubmit}>
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
-      <Cartao titulo="Grupo" testId="identificador-cartao-grupo">
+      <Cartao titulo={t("livestock.grupo2", "Grupo")} testId="identificador-cartao-grupo">
       {lista.length > 1 ? (
-        <FL label="Grupo" required>
-          <B1Select value={grupoId} onChange={mudar(escolherGrupo)} className={LL_CTL} aria-label="Grupo">
-            <option value="">Escolha o grupo</option>
+        <FL label={t("livestock.grupo2", "Grupo")} required>
+          <B1Select value={grupoId} onChange={mudar(escolherGrupo)} className={LL_CTL} aria-label={t("livestock.grupo2", "Grupo")}>
+            <option value="">{t("livestock.escolhaOGrupo", "Escolha o grupo")}</option>
             {lista.map((g) => (
-              <option key={g.id} value={String(g.id)}>{`${nomeDoGrupo(g)} · ${g.quantidade_cabecas} cab`}</option>
+              <option key={g.id} value={String(g.id)}>{`${nomeDoGrupo(g)} · ${t("livestock.cabecasCurto", "{{n}} cab", { n: g.quantidade_cabecas })}`}</option>
             ))}
           </B1Select>
         </FL>
       ) : null}
       {grupo ? (
         <Nota data-testid="identificador-alvo">
-          Grupo: <strong>{nomeDoGrupo(grupo)}</strong> · {grupo.quantidade_cabecas} cab · Identificador atual: <strong>{identAtual(grupo) || "nenhum"}</strong>
+          {t("livestock.grupo", "Grupo:")} <strong>{nomeDoGrupo(grupo)}</strong> {tn("livestock.cabIdentificadorAtual", "· {{quantidade_cabecas}} cab · Identificador atual:", { quantidade_cabecas: grupo.quantidade_cabecas })} <strong>{identAtual(grupo) || t("livestock.nenhum", "nenhum")}</strong>
         </Nota>
       ) : null}
 
       {temIdentificador ? (
         <LancLoteSegmento
-          rotulo="O que fazer"
+          rotulo={t("livestock.oQueFazer", "O que fazer")}
           opcoes={[
-            { value: POR, label: "Trocar identificador" },
-            { value: REMOVER, label: "Remover identificador" },
+            { value: POR, label: t("livestock.trocarIdentificador", "Trocar identificador") },
+            { value: REMOVER, label: t("livestock.removerIdentificador", "Remover identificador") },
           ]}
           valor={modo}
           onChange={(v) => {
@@ -131,22 +132,22 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
       ) : null}
       </Cartao>
 
-      <Cartao titulo="Identificador" testId="identificador-cartao-dados">
-      <FL label="Quantidade de animais" required>
-        <Input type="number" inputMode="numeric" min={1} step={1} max={grupo?.quantidade_cabecas} value={quantidade} onChange={mudar(setQuantidade)} className={LL_CTL} aria-label="Quantidade de animais" />
+      <Cartao titulo={t("livestock.identificador", "Identificador")} testId="identificador-cartao-dados">
+      <FL label={t("livestock.quantidadeDeAnimais", "Quantidade de animais")} required>
+        <Input type="number" inputMode="numeric" min={1} step={1} max={grupo?.quantidade_cabecas} value={quantidade} onChange={mudar(setQuantidade)} className={LL_CTL} aria-label={t("livestock.quantidadeDeAnimais", "Quantidade de animais")} />
       </FL>
 
       {modo === POR ? (
         <>
-          <FL label="Sigla">
-            <Input value={sigla} onChange={mudar(setSigla)} className={LL_CTL} aria-label="Sigla" maxLength={32} />
+          <FL label={t("livestock.sigla", "Sigla")}>
+            <Input value={sigla} onChange={mudar(setSigla)} className={LL_CTL} aria-label={t("livestock.sigla", "Sigla")} maxLength={32} />
           </FL>
-          <FL label="Nome">
-            <Input value={nome} onChange={mudar(setNome)} className={LL_CTL} aria-label="Nome" maxLength={255} />
+          <FL label={t("common.nome", "Nome")}>
+            <Input value={nome} onChange={mudar(setNome)} className={LL_CTL} aria-label={t("common.nome", "Nome")} maxLength={255} />
           </FL>
-          <FL label="Cor">
-            <B1Select value={cor} onChange={mudar(setCor)} className={LL_CTL} aria-label="Cor">
-              <option value="">Sem cor</option>
+          <FL label={t("livestock.cor", "Cor")}>
+            <B1Select value={cor} onChange={mudar(setCor)} className={LL_CTL} aria-label={t("livestock.cor", "Cor")}>
+              <option value="">{t("livestock.semCor", "Sem cor")}</option>
               {CORES_DISPONIVEIS.map((c) => (
                 <option key={c.cor} value={c.cor}>{c.nome}</option>
               ))}
@@ -155,20 +156,20 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
         </>
       ) : null}
 
-      <FL label="Data" required>
-        <B1DatePicker value={data} max={hoje} onChange={(v) => { setErro(null); setData(v); }} className={LL_CTL} aria-label="Data" />
+      <FL label={t("livestock.data", "Data")} required>
+        <B1DatePicker value={data} max={hoje} onChange={(v) => { setErro(null); setData(v); }} className={LL_CTL} aria-label={t("livestock.data", "Data")} />
       </FL>
       </Cartao>
 
       <Cartao>
-      <FL label="Observações">
-        <Textarea value={observacoes} onChange={mudar(setObservacoes)} className={LL_CTL} rows={2} aria-label="Observações" />
+      <FL label={t("common.observacoes", "Observações")}>
+        <Textarea value={observacoes} onChange={mudar(setObservacoes)} className={LL_CTL} rows={2} aria-label={t("common.observacoes", "Observações")} />
       </FL>
 
       {erro ? <p role="alert" className="mk-ll__texto text-[color:var(--ds-erro)]">{erro}</p> : null}
       </Cartao>
 
-      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao="Registrar" textoEnviando="Salvando..." enviando={enviando} />
+      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao={t("livestock.registrar", "Registrar")} textoEnviando={t("livestock.salvando", "Salvando...")} enviando={enviando} />
     </LancLoteForm>
   );
 }

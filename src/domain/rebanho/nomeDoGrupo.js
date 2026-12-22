@@ -8,6 +8,8 @@
  *
  * Funções puras: nada de rede, cache ou React.
  */
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** @param {unknown} v */
 const aparado = (v) => (v === null || v === undefined ? "" : String(v).trim());
@@ -23,7 +25,14 @@ const ehGrupo = (g) => g?.modelo === "pasto_categoria";
  * A categoria do grupo como a pessoa cadastrou; sem ela, a oficial.
  * @param {{ modelo?: unknown, categoria_manejo_nome?: unknown, categoria?: unknown } | null | undefined} g
  */
-export const categoriaDoGrupo = (g) => (ehGrupo(g) ? aparado(g?.categoria_manejo_nome) : "") || aparado(g?.categoria) || "Sem categoria";
+export const categoriaDoGrupo = (g) => (ehGrupo(g) ? aparado(g?.categoria_manejo_nome) : "") || aparado(g?.categoria) || t("common.semCategoria", "Sem categoria");
+
+/**
+ * A categoria do grupo para mostrar: a do cadastro como a pessoa escreveu; a oficial no idioma da tela. Para comparar,
+ * filtrar ou agrupar, use `categoriaDoGrupo`.
+ * @param {Parameters<typeof categoriaDoGrupo>[0]} g
+ */
+export const categoriaDoGrupoNaTela = (g) => (ehGrupo(g) && aparado(g?.categoria_manejo_nome) ? categoriaDoGrupo(g) : mostrarGravado(categoriaDoGrupo(g), "categoria"));
 
 /**
  * "BEZERRO MAMANDO" ou "BEZERRO MAMANDO · B2" (com identificador). Fora do
@@ -33,5 +42,5 @@ export const categoriaDoGrupo = (g) => (ehGrupo(g) ? aparado(g?.categoria_manejo
 export const nomeDoGrupo = (g) => {
   if (!ehGrupo(g) && aparado(g?.nome)) return aparado(g?.nome);
   const ident = aparado(g?.identificador_sigla) || aparado(g?.identificador_nome);
-  return ident ? `${categoriaDoGrupo(g)} · ${ident}` : categoriaDoGrupo(g);
+  return ident ? `${categoriaDoGrupoNaTela(g)} · ${ident}` : categoriaDoGrupoNaTela(g);
 };

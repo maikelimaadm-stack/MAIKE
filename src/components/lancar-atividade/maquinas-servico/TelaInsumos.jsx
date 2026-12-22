@@ -10,6 +10,7 @@ import { litrosBr, numeroDe, ordemDoRegistro, saldoDoTanque, tipoDoRegistro } fr
 import TelaReceita from "./TelaReceita";
 import TelaSobra from "./TelaSobra";
 import TelaDestinoDaSobra from "./TelaDestinoDaSobra";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * "Insumos" da máquina do serviço (artefato: Rve): o que o implemento leva. Implemento com tanque (capacidade) leva
@@ -52,7 +53,7 @@ export default function TelaInsumos({ item, servicoId, nomeDoServico, registros,
   // O depósito que já vem: o da última receita. Sem ela, nenhum: a lista é a dos produtos escolhidos (D-PROD-531), e o
   // primeiro depósito cadastrado pode não ter registro de nenhum deles.
   const deposito0 = String(ultima?.local_estoque_id || "");
-  const nomeDoDeposito = (/** @type {unknown} */ id) => (depositos || []).find((d) => String(d.id) === String(id))?.nome || "o depósito";
+  const nomeDoDeposito = (/** @type {unknown} */ id) => (depositos || []).find((d) => String(d.id) === String(id))?.nome || t("machinery.oDeposito", "o depósito");
   const base = { data: hoje, operador_id: item.operador_id, operador_nome: item.operador_nome, implemento_bem_id: implementoId };
   const voltarAoInicio = () => setTela("inicio");
 
@@ -109,83 +110,83 @@ export default function TelaInsumos({ item, servicoId, nomeDoServico, registros,
   const usarAqui = () => onGravar({ ...base, tipo: "uso_sobra", litros: tanque.saldo, origem_servico_id: tanque.origemServicoId }, null);
 
   const botoes = ultima
-    ? [{ chave: "mais1", rotulo: enviando ? "Gravando…" : `+1 ${termo} igual`, tom: /** @type {const} */ ("verde"), desabilitado: enviando, onClick: repetir }]
-    : [{ chave: "nova", rotulo: temTanque ? "Nova receita" : "Nova carga", tom: /** @type {const} */ ("verde"), onClick: () => setTela("receita") }];
-  const nomeDoImplemento = op.implementos.find((i) => i.id === implementoId)?.rotulo || "Nenhum";
+    ? [{ chave: "mais1", rotulo: enviando ? t("machinery.gravando", "Gravando…") : t("machinery.n1Igual", "+1 {{termo}} igual", { termo }), tom: /** @type {const} */ ("verde"), desabilitado: enviando, onClick: repetir }]
+    : [{ chave: "nova", rotulo: temTanque ? t("machinery.novaReceita", "Nova receita") : t("machinery.novaCarga", "Nova carga"), tom: /** @type {const} */ ("verde"), onClick: () => setTela("receita") }];
+  const nomeDoImplemento = op.implementos.find((i) => i.id === implementoId)?.rotulo || t("machinery.nenhum", "Nenhum");
 
   return (
-    <CascaDetalhe titulo="Insumos" sub={sub} onVoltar={onVoltar} chaveTela={`calda-${item.id}`} anim="empurrar" rodape={<RodapeBotoes itens={botoes} />} data-testid="atividade-tela-calda">
+    <CascaDetalhe titulo={t("common.insumos", "Insumos")} sub={sub} onVoltar={onVoltar} chaveTela={`calda-${item.id}`} anim="empurrar" rodape={<RodapeBotoes itens={botoes} />} data-testid="atividade-tela-calda">
       <div className="mk-atp mk-atp--form">
         <ResumoDoServico>
-          <Dado rotulo="Implemento">{textoDeLinha(nomeDoImplemento)}</Dado>
+          <Dado rotulo={t("machinery.implemento", "Implemento")}>{textoDeLinha(nomeDoImplemento)}</Dado>
           {temTanque ? (
-            <Dado rotulo="Tanque">
-              {tanque.saldo ? `${litrosBr(tanque.saldo)} de sobra` : "Vazio"}
-              {" · cabe "}
+            <Dado rotulo={t("machinery.tanque", "Tanque")}>
+              {tanque.saldo ? t("machinery.deSobra", "{{saldo}} de sobra", { saldo: litrosBr(tanque.saldo) }) : t("machinery.vazio", "Vazio")}
+              {t("machinery.cabe", " · cabe ")}
               {litrosBr(capacidade)}
             </Dado>
           ) : (
-            <Dado rotulo="Leva">Carga (sem mistura)</Dado>
+            <Dado rotulo={t("machinery.leva", "Leva")}>{t("machinery.cargaSemMistura", "Carga (sem mistura)")}</Dado>
           )}
-          <Dado rotulo={temTanque ? "Caldas hoje" : "Cargas hoje"}>
+          <Dado rotulo={temTanque ? t("machinery.caldasHoje", "Caldas hoje") : t("machinery.cargasHoje", "Cargas hoje")}>
             {deHoje.length}
             {temTanque && deHoje.length ? ` · ${litrosBr(deHoje.reduce((s, r) => s + (numeroDe(r.volume_l) || 0), 0))}` : ""}
           </Dado>
-          <Dado rotulo={temTanque ? "Caldas no serviço" : "Cargas no serviço"}>{destaMaquina.length}</Dado>
+          <Dado rotulo={temTanque ? t("machinery.caldasNoServico", "Caldas no serviço") : t("machinery.cargasNoServico", "Cargas no serviço")}>{destaMaquina.length}</Dado>
         </ResumoDoServico>
 
         {temTanque && tanque.saldo > 0 ? (
           <div className="mk-atp__aviso" data-testid="calda-sobra-aviso">
             <strong>
               {sobraDesteServico
-                ? `Sobrou ${litrosBr(tanque.saldo)} de calda deste serviço no tanque.`
-                : `Tem ${litrosBr(tanque.saldo)} de calda no tanque, de ${nomeDoServico(tanque.origemServicoId)}.`}
+                ? t("machinery.sobrouDeCaldaDesteServicoNoTanque", "Sobrou {{saldo}} de calda deste serviço no tanque.", { saldo: litrosBr(tanque.saldo) })
+                : t("machinery.temDeCaldaNoTanqueDe", "Tem {{saldo}} de calda no tanque, de {{origemServicoId}}.", { saldo: litrosBr(tanque.saldo), origemServicoId: nomeDoServico(tanque.origemServicoId) })}
             </strong>
-            <span>{sobraDesteServico ? "Ela fica no implemento até ter um destino." : "Usar aqui? O custo vai para este serviço."}</span>
+            <span>{sobraDesteServico ? t("machinery.elaFicaNoImplementoAteTerUm", "Ela fica no implemento até ter um destino.") : t("machinery.usarAquiOCustoVaiParaEste", "Usar aqui? O custo vai para este serviço.")}</span>
             <div className="mk-atp__aviso-botoes">
               {sobraDesteServico ? null : (
                 <button type="button" className="mk-atp__botao is-verde" onClick={usarAqui} disabled={enviando} data-testid="calda-usar-aqui">
-                  Usar aqui
+                  {t("machinery.usarAqui", "Usar aqui")}
                 </button>
               )}
               <button type="button" className="mk-atp__botao" onClick={() => setTela("destino")} data-testid="calda-destino">
-                Outro destino
+                {t("machinery.outroDestino", "Outro destino")}
               </button>
             </div>
           </div>
         ) : null}
 
         {ultima ? (
-          <Cartao titulo={temTanque ? `Receita da calda · ${litrosBr(numeroDe(ultima.volume_l))}` : "Carga do implemento"}>
+          <Cartao titulo={temTanque ? t("machinery.receitaDaCalda", "Receita da calda · {{volume_l}}", { volume_l: litrosBr(numeroDe(ultima.volume_l)) }) : t("machinery.cargaDoImplemento", "Carga do implemento")}>
             <Embrulho className="mk-atp__receita">
               {(ultima.produtos || []).map((/** @type {any} */ p) => (
                 <Dado
                   key={p.produto_id}
                   classeNoComputador="mk-atp__receita-linha"
-                  rotulo={textoDeLinha(String(p.produto_nome || (produtos || []).find((x) => String(x.id) === String(p.produto_id))?.nome || "Produto").toUpperCase())}
+                  rotulo={textoDeLinha(String(p.produto_nome || (produtos || []).find((x) => String(x.id) === String(p.produto_id))?.nome || t("machinery.produto", "Produto")).toUpperCase())}
                 >
                   {numeroBr(numeroDe(p.quantidade))} {String(p.unidade || "").toLowerCase()}
                 </Dado>
               ))}
             </Embrulho>
             <Nota>
-              Cada {termo} tira os produtos de {nomeDoDeposito(ultima.local_estoque_id || deposito0)}.
+              {tn("machinery.cadaTiraOsProdutosDe", "Cada {{termo}} tira os produtos de {{local_estoque_id}}.", { termo, local_estoque_id: nomeDoDeposito(ultima.local_estoque_id || deposito0) })}
             </Nota>
           </Cartao>
         ) : (
-          <TextoVazio>{temTanque ? 'Nenhuma calda ainda. Toque em "Nova receita".' : 'Nenhuma carga ainda. Toque em "Nova carga".'}</TextoVazio>
+          <TextoVazio>{temTanque ? t("machinery.nenhumaCaldaAindaToqueEmNovaReceita", "Nenhuma calda ainda. Toque em \"Nova receita\".") : t("machinery.nenhumaCargaAindaToqueEmNovaCarga", "Nenhuma carga ainda. Toque em \"Nova carga\".")}</TextoVazio>
         )}
 
         {ultima || temTanque ? (
           <Embrulho className="mk-atp__acoes" noCelular="b1l-grupo">
             {ultima ? (
               <BotaoDeTexto classeNoComputador="mk-atp__adicionar" onClick={() => setTela("receita")} testId="calda-mudar">
-                {temTanque ? "Mudar a receita" : "Mudar a carga"}
+                {temTanque ? t("machinery.mudarAReceita", "Mudar a receita") : t("machinery.mudarACarga", "Mudar a carga")}
               </BotaoDeTexto>
             ) : null}
             {temTanque ? (
               <BotaoDeTexto classeNoComputador="mk-atp__adicionar" onClick={() => setTela("sobra")} testId="calda-sobrou">
-                Sobrou no tanque
+                {t("machinery.sobrouNoTanque", "Sobrou no tanque")}
               </BotaoDeTexto>
             ) : null}
           </Embrulho>

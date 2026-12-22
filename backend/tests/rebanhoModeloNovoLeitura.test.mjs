@@ -273,3 +273,50 @@ describe('etapa 3B-1 — a leitura só segue o modelo pasto × categoria', () =>
     }
   });
 });
+
+describe('GET /rebanho/saldos com várias datas', () => {
+  const totais = (c, datas, extra = '') => req('GET', `/rebanho/saldos?empresa_id=${c.empresa.id}&datas=${datas}${extra}`, c.tok);
+
+  test('o total de cada dia, na ordem pedida, igual ao de um dia por vez (fazenda e área)', async () => {
+    const c = await cenarioModeloNovo();
+    const datas = ['2026-11-20', '2026-08-31', '2026-10-05', '2026-10-01', '2026-10-10', '2026-11-19', '2026-11-03', '2027-02-28'];
+    for (const area of ['', `&area_id=${c.A.id}`, `&area_id=${c.B.id}`]) {
+      const r = await totais(c, datas.join(','), area);
+      assert.equal(r.statusCode, 200, r.body);
+      const esperado = [];
+      for (const data of datas) {
+        const um = await req('GET', `/rebanho/saldos?empresa_id=${c.empresa.id}&data=${data}${area}`, c.tok);
+        assert.equal(um.statusCode, 200, um.body);
+        esperado.push({ data, total: um.json().total });
+      }
+      assert.deepEqual(r.json(), { totais: esperado });
+    }
+    const doAno = (await totais(c, '2026-08-31,2026-11-20')).json().totais;
+    assert.equal(doAno[0].total, 0, 'antes de tudo');
+    assert.ok(doAno[1].total > 0);
+  });
+
+  test('entrada errada: 400 e nada é consultado; `data` continua obrigatória quando não há `datas`', async () => {
+    const c = await cenarioModeloNovo();
+    const url = `/rebanho/saldos?empresa_id=${c.empresa.id}`;
+    const trintaEDois = Array.from({ length: 32 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)).join(',');
+    for (const fim of ['', '&datas=', '&datas=2026-02-30', '&datas=2026-11-20,', '&datas=20/11/2026', '&datas=2026-11-20,2026-11-20', `&datas=${trintaEDois}`,
+      '&data=2026-11-20&datas=2026-11-20', '&datas=2026-11-20&datas=2026-11-21', '&datas=2026-11-20&cliente_id=x', '&datas=2026-11-20;2026-11-21']) {
+      const r = await req('GET', url + fim, c.tok);
+      assert.equal(r.statusCode, 400, `${fim}: ${r.body}`);
+      assert.equal(r.json().code, 'REQUEST_VALIDATION_FAILED');
+    }
+    const trintaEUm = trintaEDois.split(',').slice(0, 31).join(',');
+    assert.equal((await req('GET', `${url}&datas=${trintaEUm}`, c.tok)).json().totais.length, 31);
+  });
+
+  test('outra organização e quem não entrou não leem', async () => {
+    const c = await cenarioModeloNovo();
+    const outra = await base();
+    const url = `/rebanho/saldos?empresa_id=${c.empresa.id}`;
+    const [porDatas, porData] = await Promise.all([req('GET', `${url}&datas=2026-11-20`, outra.tok), req('GET', `${url}&data=2026-11-20`, outra.tok)]);
+    assert.ok(porDatas.statusCode >= 400, porDatas.body);
+    assert.deepEqual([porDatas.statusCode, porDatas.json().code], [porData.statusCode, porData.json().code], 'a mesma recusa');
+    assert.equal((await req('GET', `${url}&datas=2026-11-20`, null)).statusCode, 401);
+  });
+});

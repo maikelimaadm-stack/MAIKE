@@ -24,19 +24,26 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { TELAS, acaoNaoPermitida, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { criarRascunhoNaTransacao, confirmarNaTransacao } from '../financeiro/operacaoFinanceiraService.js';
 import { diaValido, MAX_PARCELAS } from '../financeiro/operacaoFinanceiraPlano.js';
+import { casasDaMoeda } from '../financeiro/financeiroCatalogo.js';
 import { dec } from '../financeiro/decimalFinanceiro.js';
 import { contasDaCompra } from './compraDaEntrada.js';
 
 export const FORMAS_DE_PAGAMENTO = Object.freeze(['a_vista', 'a_prazo']);
-/** Diferença aceita entre a soma dos vencimentos e o custo total, em centavos. */
+/** Diferença aceita entre a soma dos vencimentos e o custo total, na menor parte da moeda (centavo no Real). */
 const TOLERANCIA_CENTAVOS = 1;
 
 /** @param {string} reason @param {string} message @param {Record<string, unknown>} [extra] */
 const invalido = (reason, message, extra = {}) => new AppError('ENTRADA_PAGAMENTO_INVALIDO', message, { details: { field: 'pagamento', reason, ...extra } });
 
-const centavosDe = (v) => Math.round(Number(v) * 100);
-/** Centavos → texto decimal mínimo (sem zeros à direita: o financeiro confere as casas da moeda). */
-const textoDeCentavos = (c) => dec(String(c)).dividedBy(100).toFixed();
+/** Valor → a menor parte da moeda (centavo no Real; o próprio guarani, que não tem centavo). @param {unknown} v @param {number} casas */
+const centavosDe = (v, casas) => {
+  // D-PROD-679: exato (Decimal, meio para cima), não `Math.round(Number(v) × 10^casas)`: 1,005 dá 101 centavos, não 100.
+  const n = Number(v);
+  if (v === null || v === undefined || v === '' || !Number.isFinite(n)) return NaN;
+  return dec(typeof v === 'string' ? v.trim() : String(n)).times(dec(10).pow(casas)).toDecimalPlaces(0).toNumber();
+};
+/** O caminho de volta, em texto decimal mínimo (sem zeros à direita: o financeiro confere as casas da moeda). @param {number} c @param {number} casas */
+const textoDeCentavos = (c, casas) => dec(String(c)).dividedBy(10 ** casas).toFixed();
 const diaDe = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
 const textoOuNulo = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -45,14 +52,15 @@ const textoOuNulo = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
  * @param {unknown} bruto
  * @param {Record<string, any>} campos campos da entrada já tratados (`camposDe` + cabeçalho das linhas)
  * @param {Array<Record<string, any>>} linhas
+ * @param {number} [casas] casas da moeda da empresa (D-PROD-711)
  */
-export const pagamentoDoCorpo = (bruto, campos, linhas) => {
+export const pagamentoDoCorpo = (bruto, campos, linhas, casas = 2) => {
   if (bruto === undefined || bruto === null) return null;
   const p = /** @type {Record<string, any>} */ (bruto);
   if (campos.tipo !== 'Compra') throw invalido('so_compra', 'o pagamento só existe na entrada do tipo Compra');
   if (!FORMAS_DE_PAGAMENTO.includes(p.forma)) throw invalido('forma_invalida', 'forma do pagamento: a_vista ou a_prazo');
-  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas, cabecas: Number(campos.quantidade_cabecas) || 0 }));
-  const custo = contas.custo_total === null ? 0 : centavosDe(contas.custo_total);
+  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas, cabecas: Number(campos.quantidade_cabecas) || 0, casas_moeda: casas }));
+  const custo = contas.custo_total === null ? 0 : centavosDe(contas.custo_total, casas);
   if (!(custo > 0)) throw invalido('sem_custo', 'para gerar o pagamento, informe o preço da compra (custo total maior que zero)');
   const dataEntrada = diaDe(campos.data_entrada);
   if (!dataEntrada || !diaValido(dataEntrada)) throw invalido('sem_data', 'para gerar o pagamento, informe a data da entrada', { field: 'data_entrada' });
@@ -64,13 +72,13 @@ export const pagamentoDoCorpo = (bruto, campos, linhas) => {
     if (informados && (informados.length !== 1 || informados[0]?.data !== dataEntrada)) {
       throw invalido('vencimentos', 'à vista: um único vencimento, no dia da entrada', { data_entrada: dataEntrada });
     }
-    vencimentos = [{ data: dataEntrada, centavos: informados ? centavosDe(informados[0].valor) : custo }];
+    vencimentos = [{ data: dataEntrada, centavos: informados ? centavosDe(informados[0].valor, casas) : custo }];
   } else {
     if (!informados || !informados.length) throw invalido('vencimentos', 'a prazo: informe ao menos um vencimento');
     if (informados.length > MAX_PARCELAS) throw invalido('vencimentos', `a prazo: no máximo ${MAX_PARCELAS} vencimentos`);
     vencimentos = informados.map((v, indice) => {
       if (!diaValido(v?.data)) throw invalido('vencimentos', `o vencimento ${indice + 1} não tem data válida (AAAA-MM-DD)`, { indice });
-      const c = centavosDe(v?.valor);
+      const c = centavosDe(v?.valor, casas);
       if (!Number.isFinite(c) || c <= 0) throw invalido('vencimentos', `o vencimento ${indice + 1} precisa de valor maior que zero`, { indice });
       return { data: String(v.data), centavos: c };
     });
@@ -78,7 +86,7 @@ export const pagamentoDoCorpo = (bruto, campos, linhas) => {
   const soma = vencimentos.reduce((t, v) => t + v.centavos, 0);
   if (Math.abs(soma - custo) > TOLERANCIA_CENTAVOS) {
     throw new AppError('ENTRADA_PAGAMENTO_SOMA_DIFERENTE', 'a soma dos vencimentos difere do custo total da compra; nada foi gravado', {
-      details: { field: 'pagamento.vencimentos', esperado: textoDeCentavos(custo), informado: textoDeCentavos(soma) },
+      details: { field: 'pagamento.vencimentos', esperado: textoDeCentavos(custo, casas), informado: textoDeCentavos(soma, casas) },
     });
   }
   // O financeiro exige soma EXATA: o centavo de arredondamento fica no último vencimento.
@@ -92,8 +100,16 @@ export const pagamentoDoCorpo = (bruto, campos, linhas) => {
     centro_resultado_id: textoOuNulo(p.centro_resultado_id),
     data_emissao: dataEntrada,
     total: custo,
+    casas,
     vencimentos,
   };
+};
+
+/** Casas da moeda da empresa; sem perfil financeiro, as do Real. @param {any} tx @param {string} clienteId @param {string|null|undefined} empresaId */
+export const casasDaMoedaDaEmpresa = async (tx, clienteId, empresaId) => {
+  if (!empresaId) return 2;
+  const perfil = await tx.perfilFinanceiroEmpresa.findUnique({ where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } }, select: { moeda: true } });
+  return casasDaMoeda(perfil?.moeda) ?? 2;
 };
 
 /** A empresa usa o financeiro do MAIKE? (tem o perfil financeiro da Central Única de Lançamentos.) */
@@ -124,7 +140,7 @@ export const gerarContaAPagarDaEntrada = async (tx, contexto, a) => {
   const podeCriar = telaPermite(aut, T, 'novo') || telaPermite(aut, T, 'salvar');
   if (!podeCriar || !telaPermite(aut, T, 'confirmar')) throw acaoNaoPermitida({ tela: T.tela, acao: podeCriar ? 'confirmar' : 'novo' });
 
-  const total = textoDeCentavos(pagamento.total);
+  const total = textoDeCentavos(pagamento.total, pagamento.casas);
   const n = pagamento.vencimentos.length;
   const documento = {
     empresa_id: a.empresaId,
@@ -137,7 +153,7 @@ export const gerarContaAPagarDaEntrada = async (tx, contexto, a) => {
     valor_bruto: total,
     rateio_modo: 'VALOR',
     rateios: [{ natureza_id: pagamento.natureza_id, centro_custo_id: pagamento.centro_custo_id, centro_resultado_id: pagamento.centro_resultado_id, valor: total }],
-    parcelas: pagamento.vencimentos.map((v) => ({ vencimento: v.data, valor: textoDeCentavos(v.centavos) })),
+    parcelas: pagamento.vencimentos.map((v) => ({ vencimento: v.data, valor: textoDeCentavos(v.centavos, pagamento.casas) })),
   };
   const { op } = await criarRascunhoNaTransacao(tx, contexto, documento);
   await confirmarNaTransacao(tx, contexto, op.id, { empresa_id: a.empresaId, versao: op.versao });

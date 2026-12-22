@@ -25,6 +25,12 @@
  * `operation_id`, `motivo`), POST `/:id/excluir` (cancelar + excluir; corpo
  * `{empresa_id, versao, operation_id, motivo}`), `situacao` na lista e
  * `duplicado_de_id` opcional no POST de criação. Schemas fechados.
+ *
+ * D-PROD-672 (Estoque × Financeiro, etapa 03): `itens[].desconto` e `itens[].acrescimo` (`{tipo: 'VALOR', valor}` ou
+ * `{tipo: 'PERCENTUAL', percentual}`, sobre o bruto da linha), `desconto_percentual`/`acrescimo_percentual` do
+ * documento (sobre a soma dos subtotais das mercadorias; exclusivos com o valor do mesmo ajuste) e `despesas` (até
+ * 20: frete, seguro, imposto, descarga, outra; rateio por VALOR ou QUANTIDADE; cobrança NESTE_DOCUMENTO ou
+ * FORA_DO_DOCUMENTO). Todos opcionais: sem eles o corpo é o de antes.
  */
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -32,11 +38,12 @@ import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { METODOS } from './financeiroCatalogo.js';
 import {
-  CONDICOES, CONTEUDOS, DIRECOES, MAX_ITENS, MAX_PARCELAS, MAX_RATEIOS, MAX_RATEIOS_ITENS_TOTAL, RATEIO_MODOS, TIPOS_ITEM,
+  COBRANCAS_DESPESA, CONDICOES, CONTEUDOS, DIRECOES, MAX_DESPESAS, MAX_ITENS, MAX_PARCELAS, MAX_RATEIOS, MAX_RATEIOS_ITENS_TOTAL, RATEIO_MODOS, TIPOS_DESPESA, TIPOS_ITEM,
 } from './operacaoFinanceiraPlano.js';
+import { CRITERIO_QUANTIDADE, CRITERIO_VALOR, TIPOS_AJUSTE } from './valoresAquisicao.js';
 import {
-  LIMITE_LISTA_MAXIMO, LIMITE_LISTA_PADRAO, SITUACOES_LISTA, cancelar, confirmar, criarRascunho, descartarRascunho, detalhar, elegibilidade, estornarLiquidacao,
-  excluirConfirmado, listar, previa, registrarLiquidacao, retificar, substituirRascunho,
+  LIMITE_LISTA_MAXIMO, LIMITE_LISTA_PADRAO, SITUACOES_LISTA, cancelar, confirmar, criarRascunho, descartarRascunho, desvincularEstoque, detalhar, elegibilidade, estornarLiquidacao,
+  excluirConfirmado, listar, previa, registrarLiquidacao, retificar, substituirRascunho, vincularEstoque,
 } from './operacaoFinanceiraService.js';
 import { definirPerfil, obterPerfil } from './perfilFinanceiroService.js';
 import { DATA_VALIDADE, LOTES_ESCOLHIDOS, LOTE_FABRICANTE } from '../estoqueFisico/loteEscolhaSchema.js';
@@ -66,6 +73,31 @@ const RATEIO = {
   additionalProperties: false,
   properties: { natureza_id: ID, centro_custo_id: ID_NULO, centro_resultado_id: ID_NULO, valor: DINHEIRO_NULO, percentual: PERCENTUAL_NULO },
 };
+/**
+ * D-PROD-672: desconto ou acréscimo da linha. VALOR com até 4 casas (as da moeda são conferidas no plano); PERCENTUAL
+ * de 0 a 100 com até 6 casas. O campo do outro tipo é ignorado, como o par valor/percentual da linha de rateio.
+ */
+const AJUSTE = {
+  type: ['object', 'null'],
+  required: ['tipo'],
+  additionalProperties: false,
+  properties: { tipo: ENUM(TIPOS_AJUSTE), valor: DINHEIRO_NULO, percentual: PERCENTUAL_NULO },
+};
+/** D-PROD-672: despesa de aquisição (o domínio de cada campo é fechado aqui; a regra da compra, no plano). */
+const DESPESA = {
+  type: 'object',
+  required: ['tipo', 'valor', 'criterio', 'cobranca'],
+  additionalProperties: false,
+  properties: {
+    tipo: ENUM(TIPOS_DESPESA),
+    descricao: TEXTO_NULO(120),
+    valor: DINHEIRO,
+    criterio: ENUM([CRITERIO_VALOR, CRITERIO_QUANTIDADE]),
+    cobranca: ENUM(COBRANCAS_DESPESA),
+    fornecedor_id: ID_NULO,
+    documento_numero: TEXTO_NULO(64),
+  },
+};
 const ITEM = {
   type: 'object',
   required: ['tipo_item', 'unidade', 'quantidade', 'valor_unitario'],
@@ -82,6 +114,11 @@ const ITEM = {
     // D-PROD-156: linhas do rateio POR ITEM (mesmo formato da linha geral). O teto
     // por item (20) é do normalizador, com item e linha no erro; aqui só o do documento.
     rateios: { type: 'array', maxItems: MAX_RATEIOS_ITENS_TOTAL, items: RATEIO },
+    desconto: AJUSTE,
+    acrescimo: AJUSTE,
+    // D-PROD-673: lote do fabricante e validade na linha da compra (na venda, recusado: os lotes vêm na confirmação).
+    lote_fabricante: LOTE_FABRICANTE,
+    data_validade: DATA_VALIDADE,
   },
 };
 const PARCELA = { type: 'object', required: ['vencimento', 'valor'], additionalProperties: false, properties: { vencimento: DIA, valor: DINHEIRO } };
@@ -101,6 +138,10 @@ const DOC_PROPS = {
   valor_bruto: DINHEIRO_NULO,
   valor_desconto: DINHEIRO_NULO,
   valor_acrescimo: DINHEIRO_NULO,
+  // D-PROD-672: geral em percentual (exclusivo com o valor do mesmo ajuste) e despesas de aquisição.
+  desconto_percentual: PERCENTUAL_NULO,
+  acrescimo_percentual: PERCENTUAL_NULO,
+  despesas: { type: 'array', maxItems: MAX_DESPESAS, items: DESPESA },
   itens: { type: 'array', maxItems: MAX_ITENS, items: ITEM },
   rateio_modo: ENUM(RATEIO_MODOS),
   // D-PROD-156: GERAL | POR_ITEM (ausente/null → GERAL). Só tipado: o domínio é do normalizador (422 escopo_invalido).
@@ -110,6 +151,25 @@ const DOC_PROPS = {
   parcelas: { type: 'array', minItems: 1, maxItems: MAX_PARCELAS, items: PARCELA },
 };
 const DOC_OBRIGATORIOS = ['empresa_id', 'direcao', 'conteudo', 'condicao', 'parceiro_id', 'data_emissao', 'rateio_modo', 'parcelas'];
+
+/**
+ * D-PROD-673 — "Gerar a pagar/receber" no Estoque: o lançamento da Central que nasce JÁ LIGADO à entrada (ou saída)
+ * manual, na mesma transação. O mesmo documento do POST, sem `empresa_id` (é a da entrada) e sem `direcao` (compra na
+ * entrada, venda na saída); `baixa_no_ato` como na confirmação.
+ */
+const DOC_SEM_EMPRESA = Object.fromEntries(Object.entries(DOC_PROPS).filter(([k]) => k !== 'empresa_id' && k !== 'direcao'));
+export const FINANCEIRO_LIGADO_AO_ESTOQUE = Object.freeze({
+  type: 'object',
+  required: ['documento'],
+  additionalProperties: false,
+  properties: {
+    documento: { type: 'object', required: DOC_OBRIGATORIOS.filter((c) => c !== 'empresa_id' && c !== 'direcao'), additionalProperties: false, properties: DOC_SEM_EMPRESA },
+    baixa_no_ato: {
+      type: 'object', required: ['metodo', 'data'], additionalProperties: false,
+      properties: { metodo: ENUM(METODOS), data: DIA, referencia: TEXTO_NULO(120) },
+    },
+  },
+});
 
 // D-PROD-158: `duplicado_de_id` (opcional) = cópia de outro lançamento da MESMA empresa (só proveniência no AuditLog).
 const CRIAR = {
@@ -124,7 +184,14 @@ const DESCARTAR = {
   querystring: { type: 'object', required: ['empresa_id', 'versao'], additionalProperties: false, properties: { empresa_id: ID, versao: { type: 'integer', minimum: 1 } } },
 };
 const DETALHE = { params: PARAMS, querystring: SO_EMPRESA };
-const PREVIA = { params: PARAMS, body: SO_EMPRESA };
+/**
+ * D-PROD-671: `vinculo_estoque_id` = o documento do Estoque que a confirmação vai ligar (a prévia não simula estoque).
+ * D-PROD-677: `efeito_estoque: 'NENHUM'` = a prévia do "só financeiro" (mesma regra da confirmação; não combina com o vínculo).
+ */
+const PREVIA = {
+  params: PARAMS,
+  body: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID, vinculo_estoque_id: ID, efeito_estoque: ENUM(['NENHUM']) } },
+};
 /**
  * D-PROD-282: por item de produto com lote — lote e validade (compra) ou lotes escolhidos (venda; sem eles, FEFO).
  * D-PROD-306: o mesmo campo na retificação por SUBSTITUIÇÃO (o NO_LUGAR não mexe em lote e o ignora).
@@ -153,7 +220,30 @@ const CONFIRMAR = {
         properties: { metodo: ENUM(METODOS), data: DIA, referencia: TEXTO_NULO(120) },
       },
       lotes_por_item: LOTES_POR_ITEM,
+      // D-PROD-671: "a mercadoria já entrou/saiu no estoque" — a entrada (compra) ou a saída (venda) manual a ligar; a
+      // confirmação não mexe no estoque (efeito VINCULADO).
+      vinculo_estoque_id: ID,
+      // D-PROD-673: "só financeiro" — confirma o lançamento com mercadoria sem mexer no estoque (liga depois).
+      efeito_estoque: ENUM(['NENHUM']),
     },
+  },
+};
+/** D-PROD-673: ligar depois a entrada/saída manual ao lançamento confirmado só no financeiro. */
+const VINCULAR_ESTOQUE = {
+  params: PARAMS,
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'operation_id', 'versao', 'vinculo_estoque_id'],
+    additionalProperties: false,
+    properties: { empresa_id: ID, operation_id: OPERATION_ID, versao: { type: 'integer', minimum: 1 }, vinculo_estoque_id: ID },
+  },
+};
+/** D-PROD-674: desfazer o vínculo (o lançamento fica só financeiro; nada é cancelado). */
+const DESVINCULAR_ESTOQUE = {
+  params: PARAMS,
+  body: {
+    type: 'object', required: ['empresa_id', 'operation_id', 'versao'], additionalProperties: false,
+    properties: { empresa_id: ID, operation_id: OPERATION_ID, versao: { type: 'integer', minimum: 1 } },
   },
 };
 const CANCELAR = {
@@ -276,8 +366,8 @@ const PERFIL_GRAVAR = {
 };
 
 // ─── anti-coerção (preValidation, antes do AJV) ─────────────────────────────
-const VALORES_TOPO = ['valor_bruto', 'valor_desconto', 'valor_acrescimo', 'valor'];
-const VALORES_LINHA = Object.freeze({ itens: ['quantidade', 'valor_unitario'], rateios: ['valor', 'percentual'], parcelas: ['valor'] });
+const VALORES_TOPO = ['valor_bruto', 'valor_desconto', 'valor_acrescimo', 'valor', 'desconto_percentual', 'acrescimo_percentual'];
+const VALORES_LINHA = Object.freeze({ itens: ['quantidade', 'valor_unitario'], rateios: ['valor', 'percentual'], parcelas: ['valor'], despesas: ['valor'] });
 /** D-PROD-156: valores da linha do rateio de um item (`itens[i].rateios[j]`). */
 const VALORES_LINHA_ITEM = Object.freeze(['valor', 'percentual']);
 
@@ -314,6 +404,15 @@ export const recusarCoercaoFinanceira = (corpo) => {
   }
   // D-PROD-156: a coerção também chegaria às linhas do rateio por item.
   if (!Array.isArray(c.itens)) return;
+  // D-PROD-672: e ao desconto/acréscimo da linha.
+  c.itens.forEach((item, indice) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+    for (const ajuste of ['desconto', 'acrescimo']) {
+      const a = item[ajuste];
+      if (!a || typeof a !== 'object' || Array.isArray(a)) continue;
+      for (const chave of ['valor', 'percentual']) conferirValor(a, chave, `itens.${indice}.${ajuste}.${chave}`, { colecao: 'itens', indice });
+    }
+  });
   c.itens.forEach((item, indice) => {
     const linhas = item && typeof item === 'object' && !Array.isArray(item) ? item.rateios : null;
     if (!Array.isArray(linhas)) return;
@@ -364,6 +463,11 @@ export const registrarOperacaoFinanceiraRoutes = async (app) => {
   app.post('/operacoes-financeiras/:id/previa', { ...auth, preHandler: [g.ver], schema: PREVIA }, async (request) => previa(ctx(request), idDe(request), corpo(request)));
   app.post('/operacoes-financeiras/:id/confirmar', { ...auth, preHandler: [g.confirmar], schema: CONFIRMAR }, async (request) =>
     confirmar(ctx(request), idDe(request), corpo(request)));
+  // D-PROD-673: "a mercadoria entrou/saiu depois" — liga o documento do Estoque ao lançamento só no financeiro.
+  app.post('/operacoes-financeiras/:id/vincular-estoque', { ...auth, preHandler: [g.confirmar], schema: VINCULAR_ESTOQUE }, async (request) =>
+    vincularEstoque(ctx(request), idDe(request), corpo(request)));
+  app.post('/operacoes-financeiras/:id/desvincular-estoque', { ...auth, preHandler: [g.confirmar], schema: DESVINCULAR_ESTOQUE }, async (request) =>
+    desvincularEstoque(ctx(request), idDe(request), corpo(request)));
   app.post('/operacoes-financeiras/:id/cancelar', { ...auth, preHandler: [g.cancelar], schema: CANCELAR }, async (request) =>
     cancelar(ctx(request), idDe(request), corpo(request)));
   // D-PROD-158: elegibilidade (fonte única), retificação e exclusão lógica do confirmado.

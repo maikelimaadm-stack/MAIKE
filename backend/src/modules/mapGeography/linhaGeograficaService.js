@@ -1,7 +1,7 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
-import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
+import { exigirVersaoEsperada, pedidoJaAplicado, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
@@ -12,6 +12,7 @@ import {
   inserirLinha,
   atualizarLinhaPorId,
 } from './linhaGeograficaRepository.js';
+import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 
 export const ENTIDADE_SEQUENCIA = 'LinhaGeografica';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -93,6 +94,7 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
 
   return prisma.$transaction(async (tx) => {
     const campos = camposDe(entrada);
+    await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
     const numero = await reservarNumero(tx, {
       clienteId: auth.clienteId,
       entidade: ENTIDADE_SEQUENCIA,
@@ -157,7 +159,9 @@ export const atualizar = async (contexto, id, entrada) => {
     await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'LinhaGeografica', registro: anterior, versaoEsperada, rotulo: 'A linha', pedido: camposDe(entrada) });
 
     const campos = camposDe(entrada);
-    const registro = Object.keys(campos).length
+    await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
+    // D-PROD-703: edição que não muda nada não toca a linha (a versão e o "alterado por" do conflito ficam certos).
+    const registro = Object.keys(campos).length && !pedidoJaAplicado(anterior, campos)
       ? await atualizarLinhaPorId(tx, auth.clienteId, id, campos)
       : anterior;
 

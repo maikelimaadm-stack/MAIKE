@@ -1,6 +1,7 @@
 /**
  * Porta nativa de CategoriaManejo (P5.4).
  */
+import { ApiError, API_ERROR_CODES, isApiError } from '../_core/ApiError.js';
 import { nativeRequest } from '../_core/nativeHttpClient.js';
 import { faixaIdadeDaLista } from '@/domain/lotes/categoriaOficialDerivada';
 import {
@@ -83,6 +84,17 @@ const queryDeFiltro = (criterio) => {
   return texto ? `?${texto}` : '';
 };
 
+/**
+ * D-PROD-702 — o servidor recusa excluir a categoria em uso com `CATEGORIA_DELETE_BLOCKED` (o código das categorias). Aqui
+ * ele vira o código que esta tela já conhece; o erro do servidor segue em `cause`, e a tela mostra a frase dele.
+ * @param {any} erro @returns {never}
+ */
+const recusaDaExclusao = (erro) => {
+  if (!isApiError(erro) || /** @type {any} */ (erro).cause?.code !== 'CATEGORIA_DELETE_BLOCKED') throw erro;
+  const { operation, resource, details, cause } = /** @type {any} */ (erro);
+  throw new ApiError(API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED, { operation, resource, details, cause });
+};
+
 const operacoesNativas = Object.freeze({
   list: (ordenacao) => {
     void ordenacao;
@@ -97,12 +109,17 @@ const operacoesNativas = Object.freeze({
       { method: 'PATCH', body: corpoDeEdicao(dados), autenticado: true },
       ctx('updateCategoriaManejo')
     ),
-  delete: (id) =>
-    nativeRequest(
-      `${CAMINHO}/${encodeURIComponent(id)}`,
-      { method: 'DELETE', autenticado: true },
-      ctx('deleteCategoriaManejo')
-    ),
+  delete: async (id) => {
+    try {
+      return await nativeRequest(
+        `${CAMINHO}/${encodeURIComponent(id)}`,
+        { method: 'DELETE', autenticado: true },
+        ctx('deleteCategoriaManejo')
+      );
+    } catch (erro) {
+      return recusaDaExclusao(erro);
+    }
+  },
 });
 
 /**

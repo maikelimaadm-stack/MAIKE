@@ -9,6 +9,7 @@ import { aplicarTipoATodos, CHAVES_DOS_PONTOS_GRAVADOS, conferirLote, novoItemDo
 import { normalizarLigacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { useTiposDePonto } from "./useTiposDePonto";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-405 — o lote de pontos do editor do Mapa Geral (aberto também pelo "Cadastrar em lote" do Cadastro do Mapa).
@@ -79,12 +80,12 @@ export function useLoteDePontos({ empresaId, areasDoMapa = [], pontosDoMapa = []
     if (salvando) return false;
     setConferido(true);
     if (!itens.length) {
-      toast.error("Marque pelo menos um ponto no mapa.");
+      toast.error(t("livestock.marquePeloMenosUmPontoNoMapa", "Marque pelo menos um ponto no mapa."));
       return false;
     }
     if (!conferencia.ok) {
       const p = conferencia.pendencias[0];
-      const mais = conferencia.pendencias.length > 1 ? ` (e mais ${conferencia.pendencias.length - 1} ponto(s) para completar)` : "";
+      const mais = conferencia.pendencias.length > 1 ? ` ${t("maps.eMaisPontosParaCompletar", "(e mais {{n}} ponto(s) para completar)", { n: conferencia.pendencias.length - 1 })}` : "";
       toast.error(`${p.numero}. ${p.nome}: ${p.motivo}${mais}`);
       return false;
     }
@@ -102,12 +103,12 @@ export function useLoteDePontos({ empresaId, areasDoMapa = [], pontosDoMapa = []
         toast.error(falha.mensagem);
         return false;
       }
-      toast.success(salvos.length === 1 ? "1 ponto cadastrado." : `${salvos.length} pontos cadastrados.`);
+      toast.success(salvos.length === 1 ? t("livestock.n1PontoCadastrado", "1 ponto cadastrado.") : t("livestock.pontosCadastrados", "{{nSalvos}} pontos cadastrados.", { nSalvos: salvos.length }));
       setAbertoId(null);
       setConferido(false);
       return true;
     } catch (erro) {
-      toast.error(/** @type {any} */ (erro)?.message || "Não foi possível salvar os pontos. Tente de novo.");
+      toast.error(/** @type {any} */ (erro)?.message || t("livestock.naoFoiPossivelSalvarOsPontosTente", "Não foi possível salvar os pontos. Tente de novo."));
       return false;
     } finally {
       setSalvando(false);

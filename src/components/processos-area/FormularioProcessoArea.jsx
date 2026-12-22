@@ -25,6 +25,8 @@ import {
   faltandoNasLinhas,
   linhaDeEnvio,
 } from "@/components/processos-area/ProdutosPrevistos";
+import { decimalNoCampo } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_PROCESSO_AREA_ID = "formulario-processo-area-base1";
 
@@ -34,7 +36,7 @@ const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 const textoDoNumero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";
   const n = Number(valor);
-  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+  return Number.isFinite(n) ? decimalNoCampo(n) : "";
 };
 
 /** Etapas na ordem. @param {any[]} etapas */
@@ -59,7 +61,7 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false, previstos =
   const colunas = comObservacao ? 4 : 3;
   const algumaPede = Boolean(previstos) && etapas.some((e) => e?.pede_produto === true);
   return (
-    <section className="col-span-12 min-w-0 overflow-x-auto" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
+    <section className="col-span-12 min-w-0 overflow-x-auto" aria-label={t("inventory.etapasDoPlanejamento", "Etapas do planejamento")} data-testid="processo-area-etapas">
       {algumaPede && previstos?.aviso ? (
         <p className="mb-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-previstos-aviso">
           {previstos.aviso}
@@ -67,16 +69,16 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false, previstos =
       ) : null}
       {etapas.length === 0 ? (
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-etapas">
-          Escolha o modelo para ver as etapas.
+          {t("inventory.escolhaOModeloParaVerAsEtapas", "Escolha o modelo para ver as etapas.")}
         </p>
       ) : (
         <table className="w-full text-[12px]">
           <thead>
             <tr className="text-left text-[var(--mg-text-2,#475569)]">
               <th className="py-1 pr-2">Nº</th>
-              <th className="py-1 pr-2">Tipo</th>
-              <th className="py-1 pr-2">Data prevista</th>
-              {comObservacao ? <th className="py-1">Observação</th> : null}
+              <th className="py-1 pr-2">{t("inventory.tipo", "Tipo")}</th>
+              <th className="py-1 pr-2">{t("inventory.dataPrevista", "Data prevista")}</th>
+              {comObservacao ? <th className="py-1">{t("inventory.observacao", "Observação")}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -97,7 +99,7 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false, previstos =
                     <tr data-testid={`processo-area-etapa-${n}-previstos-novo`}>
                       <td />
                       <td colSpan={colunas - 1} className="pb-2 pr-2">
-                        <p className="mb-1 text-[11px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos previstos</p>
+                        <p className="mb-1 text-[11px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">{t("inventory.produtosPrevistos", "Produtos previstos")}</p>
                         <EditorProdutosPrevistos
                           linhas={previstos.porEtapa[String(ordem)] ?? []}
                           onChange={(linhas) => previstos.onChange(ordem, linhas)}
@@ -248,10 +250,10 @@ export default function FormularioProcessoArea({
         },
         produtosDaFazenda,
         hectares: hectaresDoTotal,
-        rotuloTotal: quantasAreas > 1 ? `Total previsto (${quantasAreas} áreas)` : "Total previsto",
+        rotuloTotal: quantasAreas > 1 ? t("inventory.totalPrevistoAreas", "Total previsto ({{quantasAreas}} áreas)", { quantasAreas }) : t("inventory.totalPrevisto", "Total previsto"),
         aviso:
           quantasAreas > 1
-            ? `Os produtos previstos valem para cada área escolhida. O total previsto soma as ${quantasAreas} áreas (dose × ha de cada área).`
+            ? t("inventory.osProdutosPrevistosValemParaCadaArea", "Os produtos previstos valem para cada área escolhida. O total previsto soma as {{quantasAreas}} áreas (dose × ha de cada área).", { quantasAreas })
             : "",
         enviando: travado,
         invalidos: previstosInvalidos,
@@ -267,10 +269,10 @@ export default function FormularioProcessoArea({
     if (!ehDiaValido(formData.data_inicio)) faltando.push("data_inicio");
     if (faltando.length) {
       setInvalidFields(faltando);
-      const nomes = { modelo_processo_id: "Modelo", area_ids: "Áreas", data_inicio: "Data de início" };
+      const nomes = { modelo_processo_id: t("inventory.modelo", "Modelo"), area_ids: t("inventory.areas", "Áreas"), data_inicio: t("inventory.dataDeInicio", "Data de início") };
       notifyWarning(
-        "Atenção",
-        `Preencha ${faltando.length === 1 ? "o campo obrigatório" : "os campos obrigatórios"}: ${faltando.map((f) => nomes[/** @type {keyof typeof nomes} */ (f)]).join(", ")}.`,
+        t("common.atencao", "Atenção"),
+        t("inventory.preenchaOsCamposObrigatorios3", { one: "Preencha o campo obrigatório: {{faltando}}.", other: "Preencha os campos obrigatórios: {{faltando}}." }, { count: faltando.length, faltando: faltando.map((f) => nomes[/** @type {keyof typeof nomes} */ (f)]).join(", ") }),
       );
       return;
     }
@@ -282,10 +284,10 @@ export default function FormularioProcessoArea({
       if (areaTrabalhada === null || areaTrabalhada <= 0 || (Number.isFinite(teto) && teto > 0 && areaTrabalhada > teto + 1e-9)) {
         setInvalidFields(["area_trabalhada_ha"]);
         notifyWarning(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           Number.isFinite(teto) && teto > 0
-            ? `A área trabalhada tem de ser maior que zero e no máximo ${formatarHectares(teto)}.`
-            : "A área trabalhada tem de ser maior que zero.",
+            ? t("inventory.aAreaTrabalhadaTemDeSerMaior2", "A área trabalhada tem de ser maior que zero e no máximo {{teto}}.", { teto: formatarHectares(teto) })
+            : t("inventory.aAreaTrabalhadaTemDeSerMaior", "A área trabalhada tem de ser maior que zero."),
         );
         return;
       }
@@ -294,7 +296,7 @@ export default function FormularioProcessoArea({
     const faltandoPrevistos = etapasQuePedem.flatMap((e) => faltandoNasLinhas(previstos[String(e.ordem)] ?? [], `previstos.${e.ordem}`));
     if (faltandoPrevistos.length) {
       setPrevistosInvalidos(faltandoPrevistos);
-      notifyWarning("Atenção", "Confira os produtos previstos: escolha o produto (uma vez só por etapa) e a dose maior que zero.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.confiraOsProdutosPrevistosEscolhaOProduto", "Confira os produtos previstos: escolha o produto (uma vez só por etapa) e a dose maior que zero."));
       return;
     }
     const produtos = etapasQuePedem.flatMap((e) =>
@@ -319,7 +321,7 @@ export default function FormularioProcessoArea({
     });
   };
 
-  const erroDe = (campo, texto = "Obrigatório") => (invalidFields.includes(campo) ? texto : undefined);
+  const erroDe = (campo, texto = t("inventory.obrigatorio", "Obrigatório")) => (invalidFields.includes(campo) ? texto : undefined);
   const cancelado = initialData?.situacao === SITUACAO_CANCELADO;
   const concluido = initialData?.situacao === SITUACAO_CONCLUIDO;
   const atraso = consulta ? textoDoAtraso(initialData?.atraso_dias) : "";
@@ -335,13 +337,13 @@ export default function FormularioProcessoArea({
     >
       {gravado ? (
         <>
-          <ValorCalculado label="Área" valor={initialData?.area_nome || "—"} span={6} testId="processo-area-consulta-area" />
-          <ValorCalculado label="Modelo" valor={initialData?.modelo_processo_nome || "—"} span={6} testId="processo-area-consulta-modelo" />
+          <ValorCalculado label={t("inventory.area", "Área")} valor={initialData?.area_nome || "—"} span={6} testId="processo-area-consulta-area" />
+          <ValorCalculado label={t("inventory.modelo", "Modelo")} valor={initialData?.modelo_processo_nome || "—"} span={6} testId="processo-area-consulta-modelo" />
         </>
       ) : (
         <>
           <B1Field
-            label="Modelo"
+            label={t("inventory.modelo", "Modelo")}
             required
             span={6}
             hasValue={Boolean(formData.modelo_processo_id)}
@@ -352,11 +354,11 @@ export default function FormularioProcessoArea({
               value={formData.modelo_processo_id}
               onChange={(e) => escolherModelo(e.target.value)}
               className={B1_FIELD_CTL_CLS}
-              aria-label="Modelo"
+              aria-label={t("inventory.modelo", "Modelo")}
               pesquisa="sempre"
               maiusculas
             >
-              <option value="">Selecione</option>
+              <option value="">{t("common.selecione", "Selecione")}</option>
               {modelosAtivos.map((m) => (
                 <option key={m.id} value={String(m.id)}>
                   {String(m.nome || "").toUpperCase()}
@@ -365,23 +367,23 @@ export default function FormularioProcessoArea({
             </B1Select>
           </B1Field>
           <B1Field
-            label="Áreas"
+            label={t("inventory.areas", "Áreas")}
             required
             span={6}
             hasValue={formData.area_ids.length > 0}
             disabled={travado || !modelo}
-            error={erroDe("area_ids", "Escolha pelo menos uma área")}
+            error={erroDe("area_ids", t("inventory.escolhaPeloMenosUmaArea", "Escolha pelo menos uma área"))}
             dica={
               modelo && areasOferecidas.length === 0 ? (
                 <p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-areas">
-                  Nenhuma área ativa desta fazenda serve para este modelo sem planejamento aberto.
+                  {t("inventory.nenhumaAreaAtivaDestaFazendaServePara", "Nenhuma área ativa desta fazenda serve para este modelo sem planejamento aberto.")}
                 </p>
               ) : null
             }
           >
             <B1MultiSelecao
-              rotulo="Áreas"
-              placeholder={modelo ? "Selecione..." : "Escolha o modelo"}
+              rotulo={t("inventory.areas", "Áreas")}
+              placeholder={modelo ? t("inventory.selecione", "Selecione...") : t("inventory.escolhaOModelo", "Escolha o modelo")}
               opcoes={areasOferecidas.map((a) => ({
                 value: String(a.id),
                 label: [a.nome, a.setor_nome].filter(Boolean).join(" · ").toUpperCase(),
@@ -395,7 +397,7 @@ export default function FormularioProcessoArea({
       )}
 
       <CampoDia
-        label="Data de início"
+        label={t("inventory.dataDeInicio", "Data de início")}
         required
         span={4}
         value={formData.data_inicio}
@@ -407,16 +409,16 @@ export default function FormularioProcessoArea({
 
       {mostraAreaTrabalhada ? (
         <B1Field
-          label="Área trabalhada (ha)"
+          label={t("inventory.areaTrabalhadaHa", "Área trabalhada (ha)")}
           required
           span={4}
           hasValue={Boolean(formData.area_trabalhada_ha)}
           locked={readOnly}
           disabled={travado}
-          error={erroDe("area_trabalhada_ha", "Maior que zero e até o tamanho do pasto")}
+          error={erroDe("area_trabalhada_ha", t("inventory.maiorQueZeroEAteOTamanho", "Maior que zero e até o tamanho do pasto"))}
           dica={
             Number(tamanhoDoPasto) > 0 && !readOnly ? (
-              <p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">pasto de {formatarHectares(tamanhoDoPasto)}</p>
+              <p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">{tn("inventory.pastoDe", "pasto de {{tamanhoDoPasto}}", { tamanhoDoPasto: formatarHectares(tamanhoDoPasto) })}</p>
             ) : null
           }
         >
@@ -428,28 +430,28 @@ export default function FormularioProcessoArea({
             className={CTL_NUMERO}
             readOnly={readOnly}
             disabled={travado}
-            aria-label="Área trabalhada (ha)"
+            aria-label={t("inventory.areaTrabalhadaHa", "Área trabalhada (ha)")}
             data-testid="processo-area-area-trabalhada"
           />
         </B1Field>
       ) : null}
 
-      <ValorCalculado label={concluido && consulta ? "Fim" : "Fim previsto"} valor={formatarData(fim) || "—"} span={4} testId="processo-area-fim-previsto" />
+      <ValorCalculado label={concluido && consulta ? t("common.fim", "Fim") : t("inventory.fimPrevisto", "Fim previsto")} valor={formatarData(fim) || "—"} span={4} testId="processo-area-fim-previsto" />
 
       {gravado ? (
         <ValorCalculado
-          label="Situação"
+          label={t("common.situacao", "Situação")}
           valor={rotuloSituacao(initialData?.situacao ?? SITUACAO_ABERTO)}
           span={4}
           testId="processo-area-situacao"
         />
       ) : null}
 
-      {atraso ? <ValorCalculado label="Atraso" valor={atraso} span={4} testId="processo-area-atraso" /> : null}
+      {atraso ? <ValorCalculado label={t("inventory.atraso", "Atraso")} valor={atraso} span={4} testId="processo-area-atraso" /> : null}
 
       {cancelado ? (
         <ValorCalculado
-          label="Motivo do cancelamento"
+          label={t("inventory.motivoDoCancelamento", "Motivo do cancelamento")}
           valor={initialData?.motivo_cancelamento || "—"}
           span={12}
           testId="processo-area-motivo"
@@ -457,7 +459,7 @@ export default function FormularioProcessoArea({
       ) : null}
 
       <B1Field
-        label="Observação"
+        label={t("inventory.observacao", "Observação")}
         span={12}
         hasValue={Boolean(formData.observacao?.trim())}
         locked={readOnly}
@@ -466,16 +468,16 @@ export default function FormularioProcessoArea({
         <textarea
           value={formData.observacao}
           onChange={(e) => handleChange("observacao", e.target.value.toUpperCase())}
-          placeholder="Observação do processo"
+          placeholder={t("inventory.observacaoDoProcesso", "Observação do processo")}
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
-          aria-label="Observação"
+          aria-label={t("inventory.observacao", "Observação")}
         />
       </B1Field>
 
-      <B1TituloGrupo titulo="Etapas" secao />
+      <B1TituloGrupo titulo={t("inventory.etapas", "Etapas")} secao />
       {consulta ? (
         <EtapasDoProcesso
           processo={initialData}
@@ -489,7 +491,7 @@ export default function FormularioProcessoArea({
 
       {!toolbarActions ? (
         <div className="col-span-12">
-          <CadastroFormActions onCancel={onCancel} submitLabel={gravado ? "Atualizar" : "Salvar"} isSubmitting={isSubmitting} />
+          <CadastroFormActions onCancel={onCancel} submitLabel={gravado ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")} isSubmitting={isSubmitting} />
         </div>
       ) : null}
     </form>
@@ -498,7 +500,7 @@ export default function FormularioProcessoArea({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={gravado ? (isEditing ? "Editar Planejamento" : "Planejamento") : "Novo Planejamento"}
+      title={gravado ? (isEditing ? t("inventory.editarPlanejamento", "Editar Planejamento") : t("inventory.planejamento", "Planejamento")) : t("inventory.novoPlanejamento", "Novo Planejamento")}
     >
       {formBody}
     </CadastroFormShell>

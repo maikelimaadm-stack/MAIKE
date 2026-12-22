@@ -389,7 +389,8 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.equal(garrotes.cabecas_no_filtro, 100);
     const femeas = resultadoDe(pedidos[3]);
     assert.deepEqual(femeas.lotes.map((l) => l.nome), ['PASTO 1 · Vaca']);
-    assert.doesNotMatch(JSON.stringify(pedidos), /GARROTE DO B|999/);
+    // Só o valor 999 (cabeças ou peso do outro tenant): o número solto aparece de vez em quando nos ids sorteados.
+    assert.doesNotMatch(JSON.stringify(pedidos), /GARROTE DO B|:\s*"?999\b/);
   });
 
   test('filtros fora do schema voltam como erro da ferramenta, sem derrubar a pergunta', async () => {

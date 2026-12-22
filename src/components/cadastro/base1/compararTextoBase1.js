@@ -1,0 +1,10 @@
+/**
+ * D-PROD-701 — a ordem da lista é a mesma de `localeCompare(b, "pt-BR", …)`, com o comparador criado uma vez só:
+ * `localeCompare` monta um a cada comparação, e ordenar 2.000 linhas travava a tela por mais de 100 ms.
+ */
+
+/** Texto das linhas: os números contam pelo valor ("Lote 2" antes de "Lote 10"). */
+export const compararTexto = new Intl.Collator("pt-BR", { numeric: true }).compare;
+
+/** Opções da janela de filtro antiga (sem a conta dos números). */
+export const compararOpcao = new Intl.Collator("pt-BR").compare;

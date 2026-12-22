@@ -182,12 +182,12 @@ describe("Mapa do site — a janela ficou numa versão antiga (D-PROD-474)", () 
     vi.resetModules();
     vi.doMock("maplibre-gl", () => { throw new Error("Failed to fetch dynamically imported module"); });
     const sob = await import("@/lib/maplibre/carregarMapLibre.js");
-    const { createEditorMap, MENSAGEM_VERSAO_ANTIGA } = await import("@/lib/maplibre/lifecycle.js");
+    const { createEditorMap, mensagemVersaoAntiga } = await import("@/lib/maplibre/lifecycle.js");
     expect(sob.mapLibreNaoVeio()).toBe(false);
     expect(() => createEditorMap(document.createElement("div")), "ainda nem pediu: a mensagem de sempre").toThrow(/ainda não carregou/);
     await sob.carregarMapLibre().catch(() => {});
     expect(sob.mapLibreNaoVeio()).toBe(true);
-    expect(() => createEditorMap(document.createElement("div"))).toThrow(MENSAGEM_VERSAO_ANTIGA);
+    expect(() => createEditorMap(document.createElement("div"))).toThrow(mensagemVersaoAntiga());
     const online = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
     expect(() => createEditorMap(document.createElement("div")), "sem internet não é versão antiga").toThrow(/ainda não carregou/);
     online.mockRestore();

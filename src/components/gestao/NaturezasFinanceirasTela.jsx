@@ -23,6 +23,7 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaGestao, useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
+import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "naturezas-financeiras-gestao";
 
@@ -61,15 +62,15 @@ export default function NaturezasFinanceirasTela() {
     queryKey: [QUERY_RAIZ, "page", empresaId, tipoFiltro, situacao],
     fetchPage,
     duplicateLabelField: "nome",
-    searchPlaceholder: "Buscar naturezas…",
+    searchPlaceholder: t("finance.buscarNaturezas", "Buscar naturezas…"),
     exportFileName: "naturezas-financeiras.csv",
     exportColumns: NATUREZAS_COLUNAS,
     getExportFieldValue: getNaturezaFieldValue,
-    getRecordTitle: (item) => (item?.id ? item.nome || "Natureza financeira" : "Nova natureza financeira"),
+    getRecordTitle: (item) => (item?.id ? item.nome || t("finance.naturezaFinanceira", "Natureza financeira") : t("inventory.novaNaturezaFinanceira", "Nova natureza financeira")),
     // Rascunho de "Duplicar" herda `numero` do original: código só de registro gravado (R1).
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (n) => [n.nome, n.descricao, n.numero, n.pai_nome, n.caminho].filter((v) => v != null).join(" "),
-    mapSearchSuggestion: (n) => ({ id: String(n.id), label: n.nome || "Natureza", secondary: n.pai_nome ? `em ${n.pai_nome}` : undefined }),
+    mapSearchSuggestion: (n) => ({ id: String(n.id), label: n.nome || t("finance.natureza2", "Natureza"), secondary: n.pai_nome ? t("finance.emPai", "em {{nome}}", { nome: n.pai_nome }) : undefined }),
     matchRowId: (n, id) => String(n.id) === String(id),
     getRowId: (n) => String(n.id),
     findRowById: (rows, id) => rows.find((n) => String(n.id) === String(id)),
@@ -91,7 +92,7 @@ export default function NaturezasFinanceirasTela() {
   empresaAtual.current = empresaId;
   /** @param {{ empresaId?: string|null } | undefined} v */
   const daEmpresaAtual = (v) => Boolean(v) && v.empresaId === empresaAtual.current;
-  const avisarEmpresaAnterior = () => notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
+  const avisarEmpresaAnterior = () => notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("finance.aGravacaoFeitaNaEmpresaAnteriorFoi", "A gravação feita na empresa anterior foi concluída."));
 
   const invalidar = () => {
     queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
@@ -104,7 +105,7 @@ export default function NaturezasFinanceirasTela() {
       invalidar();
       controller.recordHelpers.closeForm();
     }
-    notifyWarning("Atenção", mensagemErroGestao(err, fallback));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroGestao(err, fallback));
   };
 
   const mostrarRegistro = (registro) => {
@@ -126,9 +127,9 @@ export default function NaturezasFinanceirasTela() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Natureza financeira criada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.naturezaFinanceiraCriada", "Natureza financeira criada"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível salvar a natureza financeira.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelSalvarANaturezaFinanceira", "Não foi possível salvar a natureza financeira."), v),
   });
 
   const updateMutation = useMutation({
@@ -142,14 +143,14 @@ export default function NaturezasFinanceirasTela() {
       }
       if (!alterado) {
         controller.setIsEditing(false);
-        notifyInfo("Sem alterações", "Nada foi alterado.");
+        notifyInfo(t("finance.semAlteracoes", "Sem alterações"), t("finance.nadaFoiAlterado", "Nada foi alterado."));
         return;
       }
       invalidar();
       mostrarRegistro(registro);
-      notifySuccess("Sucesso", "Natureza financeira atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.naturezaFinanceiraAtualizada", "Natureza financeira atualizada"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível salvar a natureza financeira.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelSalvarANaturezaFinanceira", "Não foi possível salvar a natureza financeira."), v),
   });
 
   const inativarMutation = useMutation({
@@ -162,13 +163,13 @@ export default function NaturezasFinanceirasTela() {
       if (controller.showForm && ok.some((id) => String(id) === String(controller.editingItem?.id))) {
         controller.recordHelpers.closeForm();
       }
-      if (ok.length) notifySuccess("Sucesso", ok.length === 1 ? "Natureza financeira inativada" : `${ok.length} naturezas financeiras inativadas`);
+      if (ok.length) notifySuccess(t("common.sucesso", "Sucesso"), ok.length === 1 ? t("finance.naturezaFinanceiraInativada", "Natureza financeira inativada") : t("finance.naturezasFinanceirasInativadas", "{{nOk}} naturezas financeiras inativadas", { nOk: ok.length }));
       if (falhas.length) {
-        const motivo = mensagemErroGestao(falhas[0].erro, "Não foi possível inativar a natureza financeira.");
-        notifyError("Atenção", falhas.length === 1 ? motivo : `${falhas.length} naturezas não puderam ser inativadas. ${motivo}`);
+        const motivo = mensagemErroGestao(falhas[0].erro, t("finance.naoFoiPossivelInativarANaturezaFinanceira", "Não foi possível inativar a natureza financeira."));
+        notifyError(t("common.atencao", "Atenção"), falhas.length === 1 ? motivo : t("finance.naturezasNaoPuderamSerInativadas", "{{nFalhas}} naturezas não puderam ser inativadas. {{motivo}}", { nFalhas: falhas.length, motivo }));
       }
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível inativar.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelInativar", "Não foi possível inativar."), v),
   });
 
   const reativarMutation = useMutation({
@@ -178,14 +179,14 @@ export default function NaturezasFinanceirasTela() {
       invalidar();
       if (!daEmpresaAtual(v)) return avisarEmpresaAnterior();
       if (registro && typeof registro === "object") mostrarRegistro(registro);
-      notifySuccess("Sucesso", "Natureza financeira reativada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.naturezaFinanceiraReativada", "Natureza financeira reativada"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível reativar.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelReativar", "Não foi possível reativar."), v),
   });
 
   submitRef.current = async (data) => {
     if (!podeGravar) {
-      notifyWarning("Atenção", "Selecione uma empresa antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("finance.selecioneUmaEmpresaAntesDeGravar", "Selecione uma empresa antes de gravar."));
       return;
     }
     const original = controller.editingItem;
@@ -193,9 +194,9 @@ export default function NaturezasFinanceirasTela() {
       if (!acoes.editar) return;
       if (original.ativo !== false && /** @type {any} */ (data).ativo === false) {
         const ok = await confirmar({
-          titulo: "Inativar natureza financeira",
-          descricao: "Inativar esta natureza financeira? Ela deixa de ser oferecida para novas escolhas; nada é apagado.",
-          textoConfirmar: "Inativar",
+          titulo: t("finance.inativarNaturezaFinanceira", "Inativar natureza financeira"),
+          descricao: t("finance.inativarEstaNaturezaFinanceiraElaDeixaDe", "Inativar esta natureza financeira? Ela deixa de ser oferecida para novas escolhas; nada é apagado."),
+          textoConfirmar: t("finance.inativar", "Inativar"),
           perigo: true,
         });
         if (!ok) return;
@@ -216,27 +217,27 @@ export default function NaturezasFinanceirasTela() {
   const podeReativar = acoes.editar && podeGravar && controller.showForm && registroAtual?.id && registroAtual.ativo === false;
 
   const listErrorMessage = useMemo(
-    () => mensagemErroGestao(controller.listaQueryError, "Não foi possível carregar as naturezas financeiras. Verifique sua conexão e tente novamente."),
+    () => mensagemErroGestao(controller.listaQueryError, t("finance.naoFoiPossivelCarregarAsNaturezasFinanceiras", "Não foi possível carregar as naturezas financeiras. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
   let aviso = null;
   if (!empresaId) {
-    aviso = <AvisoGestao testId="gestao-sem-empresa">Selecione uma empresa no topo da tela para ver e gravar naturezas financeiras.</AvisoGestao>;
+    aviso = <AvisoGestao testId="gestao-sem-empresa">{t("finance.selecioneUmaEmpresaNoTopoDaTela3", "Selecione uma empresa no topo da tela para ver e gravar naturezas financeiras.")}</AvisoGestao>;
   } else if (!acoes.carregando && !acoes.ver) {
-    aviso = <AvisoGestao testId="gestao-sem-permissao">Você não tem permissão para visualizar Naturezas Financeiras.</AvisoGestao>;
+    aviso = <AvisoGestao testId="gestao-sem-permissao">{t("finance.voceNaoTemPermissaoParaVisualizarNaturezas", "Você não tem permissão para visualizar Naturezas Financeiras.")}</AvisoGestao>;
   }
 
   // Filtros da consulta como pílulas na faixa do motor, não na barra (D-PROD-172).
   const filtrosDaTela = [
     {
       id: "tipo",
-      rotulo: "Tipo",
-      nome: "Filtrar por tipo",
+      rotulo: t("finance.tipo", "Tipo"),
+      nome: t("finance.filtrarPorTipo", "Filtrar por tipo"),
       opcoes: [
-        { value: "DESPESA", label: "Despesa" },
-        { value: "RECEITA", label: "Receita" },
-        { value: "TODOS", label: "Todos" },
+        { value: "DESPESA", label: t("finance.despesa", "Despesa") },
+        { value: "RECEITA", label: t("finance.receita", "Receita") },
+        { value: "TODOS", label: t("common.todos", "Todos") },
       ],
       valor: tipoFiltro,
       padrao: "DESPESA",
@@ -253,8 +254,8 @@ export default function NaturezasFinanceirasTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
-        workspaceTitle="Naturezas Financeiras"
-        searchPlaceholder="Buscar naturezas…"
+        workspaceTitle={t("finance.naturezasFinanceiras", "Naturezas Financeiras")}
+        searchPlaceholder={t("finance.buscarNaturezas", "Buscar naturezas…")}
         formId={FORMULARIO_NATUREZA_ID}
         columnsForCardsToolbar={NATUREZAS_COLUNAS}
         controller={{ ...controller, saving }}
@@ -267,14 +268,14 @@ export default function NaturezasFinanceirasTela() {
         showDelete={podeGravar && acoes.editar}
         additionalMoreActions={
           podeReativar
-            ? [{ key: "reativar", label: "Reativar natureza financeira", onSelect: () => reativarMutation.mutate({ empresaId: /** @type {string} */ (empresaId), id: String(registroAtual.id) }) }]
+            ? [{ key: "reativar", label: t("finance.reativarNaturezaFinanceira", "Reativar natureza financeira"), onSelect: () => reativarMutation.mutate({ empresaId: /** @type {string} */ (empresaId), id: String(registroAtual.id) }) }]
             : null
         }
         deleteDialog={{
-          title: "Inativar natureza financeira",
-          confirmText: "Inativar",
-          descriptionOne: "Inativar esta natureza financeira? Nada é apagado; ela pode ser reativada. Naturezas com filhas ativas não podem ser inativadas.",
-          descriptionMany: (n) => `Inativar ${n} naturezas financeiras? Nada é apagado; elas podem ser reativadas.`,
+          title: t("finance.inativarNaturezaFinanceira", "Inativar natureza financeira"),
+          confirmText: t("finance.inativar", "Inativar"),
+          descriptionOne: t("finance.inativarEstaNaturezaFinanceiraNadaEApagado", "Inativar esta natureza financeira? Nada é apagado; ela pode ser reativada. Naturezas com filhas ativas não podem ser inativadas."),
+          descriptionMany: (n) => t("finance.inativarNaturezasFinanceirasNadaEApagadoElas", "Inativar {{n}} naturezas financeiras? Nada é apagado; elas podem ser reativadas.", { n }),
         }}
         recordForm={
           <FormularioNatureza
@@ -290,7 +291,7 @@ export default function NaturezasFinanceirasTela() {
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
-            emptyText={empresaId ? "Nenhuma natureza financeira encontrada" : "Selecione uma empresa"}
+            emptyText={empresaId ? t("finance.nenhumaNaturezaFinanceiraEncontrada", "Nenhuma natureza financeira encontrada") : t("finance.selecioneUmaEmpresa", "Selecione uma empresa")}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}

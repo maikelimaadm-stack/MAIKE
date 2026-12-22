@@ -1,14 +1,15 @@
 import React from "react";
+import { t } from "@/lib/i18n";
 
 /**
  * Abas da tela Estoque: Saldo e Movimentos (D-PROD-259: o lançamento fica em Movimentos, "Novo movimento").
  * D-PROD-580: e Reposição (ponto de reposição por depósito) e Reservas (o que o planejamento ainda vai gastar).
  */
 export const ABAS_ESTOQUE = Object.freeze([
-  { id: "saldo", rotulo: "Saldo" },
-  { id: "movimentos", rotulo: "Movimentos" },
-  { id: "reposicao", rotulo: "Reposição" },
-  { id: "reservas", rotulo: "Reservas" },
+  { id: "saldo", get rotulo() { return t("inventory.saldo", "Saldo"); } },
+  { id: "movimentos", get rotulo() { return t("inventory.movimentos", "Movimentos"); } },
+  { id: "reposicao", get rotulo() { return t("inventory.reposicao", "Reposição"); } },
+  { id: "reservas", get rotulo() { return t("inventory.reservas", "Reservas"); } },
 ]);
 
 /**
@@ -19,7 +20,7 @@ export const ABAS_ESTOQUE = Object.freeze([
 export default function AbasEstoque({ aba, onChange }) {
   return (
     <div className="cadastro-b1 b1-panel-tabs-rail b1-aberta-abas" data-testid="estoque-abas">
-      <div role="tablist" aria-label="Estoque" className="b1-panel-tabs-strip b1-aberta-abas__lista ds-segmentado">
+      <div role="tablist" aria-label={t("common.estoque", "Estoque")} className="b1-panel-tabs-strip b1-aberta-abas__lista ds-segmentado">
         {ABAS_ESTOQUE.map((a, i) => (
           <button
             key={a.id}

@@ -41,7 +41,7 @@ body.b1-tela header.mk-topnav-header{border-color:var(--mk-sup-borda, var(--ds-b
    (grupo branco com sombra + realce verde claro na aba escolhida, igual ao .view-seg) */
 .cadastro-b1 .b1-form--abas-fora .b1-panel-tabs-rail{align-items:center;gap:8px;padding:2px 2px 0}
 .cadastro-b1 .b1-form--abas-fora .b1-panel-tabs-strip{flex:0 1 auto;gap:2px;padding:3px;border:0;border-radius:999px;background:var(--mk-btn-bg, var(--ds-superficie));box-shadow:var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1))}
-.cadastro-b1 .b1-form--abas-fora .b1-panel-tab{min-height:30px;padding:0 14px;border-radius:999px;color:#52514E;font-weight:500;transition:background-color .16s ease, color .16s ease}
+.cadastro-b1 .b1-form--abas-fora .b1-panel-tab{min-height:30px;padding:0 14px;border-radius:999px;color:var(--mkq-52514e, #52514e);font-weight:500;transition:background-color .16s ease, color .16s ease}
 .cadastro-b1 .b1-form--abas-fora .b1-panel-tab:hover{background:rgba(20, 20, 19, 0.04);color:var(--ds-texto-forte)}
 .cadastro-b1 .b1-form--abas-fora .b1-panel-tab.is-active{background:var(--ds-acento-anel);color:var(--ds-texto-forte);font-weight:600}
 .cadastro-b1 .b1-form--abas-fora .b1-panel-tab.is-active::after{content:none}
@@ -126,8 +126,8 @@ body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){background:transparent !impo
   body.b1-tela .mk-mhdr__main:not(#mk-padrao),
 body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:center;padding:0}
   body.b1-tela .mk-mhdr__title:not(#mk-padrao){font-weight:700;line-height:1.25;letter-spacing:-.01em;color:var(--ds-texto);text-align:center}
-  body.b1-tela .mk-mhdr__sub:not(#mk-padrao){justify-content:center;gap:4px;margin-top:1px;line-height:1.3;color:#52514E}
-  body.b1-tela .mk-mhdr__sub svg{color:#52514E}
+  body.b1-tela .mk-mhdr__sub:not(#mk-padrao){justify-content:center;gap:4px;margin-top:1px;line-height:1.3;color:var(--mkq-52514e, #52514e)}
+  body.b1-tela .mk-mhdr__sub svg{color:var(--mkq-52514e, #52514e)}
   /* botões redondos brancos (Descartar, Anexos, Voltar) — o Salvar continua verde */
   body.b1-tela :is(.mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-mhdr__back > span):not(#mk-padrao){background:var(--ds-superficie) !important;color:var(--ds-texto-forte) !important}
   body.b1-tela :is(.mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-mhdr__back > span):not(#mk-padrao) svg{color:var(--ds-texto-forte) !important}
@@ -179,8 +179,8 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
 .cadastro-b1 form[data-densidade] .mg-field--locked .mg-field__control input[type="number"]:not(#mk-padrao){padding-right:30px !important}
 /* ícones do campo: discretos; "limpar" só aparece ao passar o mouse ou com foco; leitura não mostra seta nem calendário */
 .cadastro-b1 form[data-densidade] .mk-ac-chev{width:16px;height:16px;color:var(--ds-texto-3);transition:color .15s ease}
-.cadastro-b1 form[data-densidade] .mg-field:focus-within .mk-ac-chev{color:#52514E}
-@media (hover: hover) and (pointer: fine){.cadastro-b1 form[data-densidade] .mg-field button[aria-label="Limpar"]{opacity:0;transition:opacity .15s ease}.cadastro-b1 form[data-densidade] .mg-field:is(:hover, :focus-within) button[aria-label="Limpar"]{opacity:1}}
+.cadastro-b1 form[data-densidade] .mg-field:focus-within .mk-ac-chev{color:var(--mkq-52514e, #52514e)}
+@media (hover: hover) and (pointer: fine){.cadastro-b1 form[data-densidade] .mg-field button:is([aria-label="Limpar"], [data-limpar="campo"]){opacity:0;transition:opacity .15s ease}.cadastro-b1 form[data-densidade] .mg-field:is(:hover, :focus-within) button:is([aria-label="Limpar"], [data-limpar="campo"]){opacity:1}}
 .cadastro-b1 form[data-densidade] .mg-field--disabled .mk-ac-chev{display:none}
 .cadastro-b1 form[data-densidade] .mg-field--disabled .mg-field__control input:not(#mk-padrao){background-image:none !important;cursor:default}
 /* chave (Ativo) em caixa, na mesma linha de base dos campos */
@@ -252,7 +252,7 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
 .cadastro-b1 .b1-fr__chips::-webkit-scrollbar{display:none}
 .cadastro-b1 .b1-fr-chip{display:inline-flex;flex:0 0 auto;align-items:center;height:30px;border-radius:999px;background:var(--mk-btn-bg, var(--ds-superficie));box-shadow:var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, .1));color:var(--ds-texto-forte);line-height:1;transition:background-color .15s ease}
 .cadastro-b1 .b1-fr-chip__btn{display:inline-flex;height:100%;align-items:center;gap:6px;padding:0 10px 0 12px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
-.cadastro-b1 .b1-fr-chip__rot{font-weight:500;color:#52514E}
+.cadastro-b1 .b1-fr-chip__rot{font-weight:500;color:var(--mkq-52514e, #52514e)}
 .cadastro-b1 .b1-fr-chip__seta{flex:0 0 14px;color:var(--ds-texto-3);transition:transform .15s ease}
 .cadastro-b1 .b1-fr-chip.is-open .b1-fr-chip__seta{transform:rotate(180deg)}
 .cadastro-b1 .b1-fr-chip.is-on{background:var(--ds-acento-anel)}
@@ -271,7 +271,7 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
 .cadastro-b1 .b1-fr-add svg{color:var(--ds-texto-2)}
 .cadastro-b1 .b1-fr__resumo{display:flex;flex:0 0 auto;align-items:center;gap:10px;line-height:1.3;color:var(--ds-texto-2);white-space:nowrap}
 .cadastro-b1 .b1-fr__conta{font-weight:600;color:var(--ds-texto-forte);font-variant-numeric:tabular-nums}
-.cadastro-b1 .b1-fr__limpar{padding:4px 2px;border:0;background:transparent;color:#52514E;font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:#D1D0CA;text-underline-offset:3px;cursor:pointer}
+.cadastro-b1 .b1-fr__limpar{padding:4px 2px;border:0;background:transparent;color:var(--mkq-52514e, #52514e);font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:#D1D0CA;text-underline-offset:3px;cursor:pointer}
 .cadastro-b1 .b1-fr__limpar:hover{color:var(--ds-texto);text-decoration-color:var(--ds-texto-2)}
 /* toque (tablet e celular): pílulas mais altas */
 @media (max-width: 1023px){.cadastro-b1 .b1-fr-chip,
@@ -293,7 +293,7 @@ body.b1-tela .b1-fr-op[aria-selected="true"] .b1-fr-op__txt{font-weight:600;colo
 body.b1-tela .b1-fr-op__txt{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.b1-tela .b1-fr-op__n{min-width:22px;flex:0 0 auto;color:var(--ds-texto-3);text-align:right;font-variant-numeric:tabular-nums}
 body.b1-tela .b1-lista-pop .mk-sel-op.b1-fr-op--todos:not(#mk-padrao){padding-left:36px}
-body.b1-tela .b1-lista-pop .mk-sel-op.b1-fr-op--link:not(#mk-padrao){color:#52514E}
+body.b1-tela .b1-lista-pop .mk-sel-op.b1-fr-op--link:not(#mk-padrao){color:var(--mkq-52514e, #52514e)}
 body.b1-tela .b1-fr-op--link svg{flex:0 0 auto;color:var(--ds-texto-3)}
 @media (max-width: 1023px){body.b1-tela .b1-fr-box{width:20px;height:20px;flex-basis:20px;border-radius:6px}body.b1-tela .b1-fr-box svg{width:12px;height:12px}body.b1-tela .b1-lista-pop .mk-sel-op.b1-fr-op--todos:not(#mk-padrao){padding-left:40px}}
 body.b1-tela .b1-fr-pop__cab{flex-wrap:wrap;row-gap:2px}
@@ -312,7 +312,7 @@ body.b1-tela .b1-lista-pop .b1-cor-dot{display:inline-block;width:10px;height:10
   .cadastro-b1 .b1-fr{margin-bottom:2px}
 }
 /* 6.3 tabela (desktop e tablet): só linhas horizontais, cabeçalho discreto, nome em destaque, vazio apagado */
-.cadastro-b1 .mg-grid thead th:not(#mk-padrao){background:var(--ds-superficie-suave);color:#52514E;font-weight:600;border-right:0;border-bottom:1px solid var(--ds-linha)}
+.cadastro-b1 .mg-grid thead th:not(#mk-padrao){background:var(--ds-superficie-suave);color:var(--mkq-52514e, #52514e);font-weight:600;border-right:0;border-bottom:1px solid var(--ds-linha)}
 .cadastro-b1 .mg-grid thead th.th-select.sticky:not(#mk-padrao){background:var(--ds-superficie-suave)}
 .cadastro-b1 .mg-grid tbody td:not(#mk-padrao){border-right:0;border-bottom:1px solid var(--ds-borda-cartao)}
 .cadastro-b1 .mg-grid tbody td.is-frozen-anchor:not(#mk-padrao),
@@ -398,7 +398,7 @@ body.b1-tela .b1-fr-box--unica svg{width:14px;height:14px}
 body.b1-tela .mk-sel-pop.b1-fr-pop:not(#mk-padrao){width:300px}
 body.b1-tela .b1-fr-regra{display:flex;flex:0 0 auto;flex-direction:column;gap:8px;padding:8px;border-radius:12px;background:var(--ds-superficie);box-shadow:var(--mk-cartao-sombra, 0 1px 3px rgba(20, 20, 19, .1))}
 body.b1-tela .b1-fr-regra__ops{display:flex;flex-wrap:wrap;gap:6px}
-body.b1-tela .b1-fr-regra__op{height:28px;padding:0 10px;border:1px solid var(--ds-borda);border-radius:999px;background:var(--ds-superficie);color:#52514E;font:inherit;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color .12s ease, border-color .12s ease}
+body.b1-tela .b1-fr-regra__op{height:28px;padding:0 10px;border:1px solid var(--ds-borda);border-radius:999px;background:var(--ds-superficie);color:var(--mkq-52514e, #52514e);font:inherit;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color .12s ease, border-color .12s ease}
 body.b1-tela .b1-fr-regra__op:hover{border-color:var(--ds-borda-hover)}
 body.b1-tela .b1-fr-regra__op.is-on{border-color:transparent;background:var(--ds-acento-anel);color:var(--ds-acento-texto);font-weight:600}
 body.b1-tela .b1-fr-regra__vals{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -414,7 +414,7 @@ body.b1-tela .b1-lista-pop .mk-sel-op.b1-fr-nav:not(#mk-padrao){gap:10px}
 body.b1-tela .b1-fr-nav__val{max-width:55%;flex:0 1 auto;overflow:hidden;color:var(--ds-texto-3);text-align:right;text-overflow:ellipsis;white-space:nowrap}
 body.b1-tela .b1-fr-nav.is-on .b1-fr-nav__val{font-weight:600;color:var(--ds-acento-texto)}
 body.b1-tela .b1-fr-nav__seta{flex:0 0 16px;color:#D1D0CA}
-body.b1-tela .b1-fr-menu__limpar{align-self:center;margin-top:2px;padding:8px 12px;border:0;background:transparent;color:#52514E;font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:#D1D0CA;text-underline-offset:3px;cursor:pointer}
+body.b1-tela .b1-fr-menu__limpar{align-self:center;margin-top:2px;padding:8px 12px;border:0;background:transparent;color:var(--mkq-52514e, #52514e);font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:#D1D0CA;text-underline-offset:3px;cursor:pointer}
 
 /* 6.11 condição do filtro em LISTA, igual ao filtro do cabeçalho da tabela (botão que abre as opções) */
 body.b1-tela .b1-fr-regra__sel{display:flex;width:100%;height:30px;box-sizing:border-box;align-items:center;gap:8px;padding:0 10px 0 12px;border:0;border-radius:999px;background:var(--ds-superficie-3);box-shadow:none;color:var(--ds-texto);font:inherit;font-weight:500;text-align:left;cursor:pointer;outline:0}
@@ -444,7 +444,7 @@ body.b1-tela .b1-fr-regra__v:focus:not(#mk-padrao){border-bottom-color:var(--mg-
 body.b1-tela .b1-fr-regra__v::placeholder{color:var(--ds-texto-3);font-weight:400;opacity:1}
 /* pesquisa da lista: a mesma pílula branca de todas as listas (padrão único) */
 body.b1-tela .b1-fr-acoes{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:8px;padding:6px 4px 2px}
-body.b1-tela .b1-fr-acoes__limpar{height:30px;margin-right:auto;padding:0 10px;border:0;border-radius:999px;background:transparent;color:#52514E;font:inherit;font-weight:500;cursor:pointer}
+body.b1-tela .b1-fr-acoes__limpar{height:30px;margin-right:auto;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--mkq-52514e, #52514e);font:inherit;font-weight:500;cursor:pointer}
 body.b1-tela .b1-fr-acoes__limpar:hover{background:var(--ds-superficie-3);color:var(--ds-texto)}
 body.b1-tela .b1-fr-acoes__aplicar{display:inline-flex;height:30px;align-items:center;gap:6px;padding:0 14px 0 11px;border:0;border-radius:999px;background:var(--mg-accent, var(--ds-acento));box-shadow:0 1px 3px rgba(20, 20, 19, .12);color:var(--ds-acento-sobre);font:inherit;font-weight:600;cursor:pointer;transition:filter .15s ease}
 body.b1-tela .b1-fr-acoes__aplicar:hover{filter:brightness(.96)}
@@ -728,7 +728,7 @@ body.b1-tela .b1-fr-nav.is-on .b1-fr-nav__val:not(#mk-a):not(#mk-b){font-weight:
 body.b1-tela [data-radix-popper-content-wrapper] > .mg-b1-glass-pop:not(#mk-a):not(#mk-b){padding:4px;border:1px solid var(--ds-linha) !important;border-radius:12px;background:var(--ds-superficie) !important;box-shadow:0 10px 30px rgba(0, 0, 0, .10), 0 1px 3px rgba(0, 0, 0, .06) !important;-webkit-backdrop-filter:none;backdrop-filter:none}
 body.b1-tela .mg-b1-glass-pop .mg-b1-menuitem:not(#mk-a):not(#mk-b){min-height:32px;padding:4px 10px;border:0 !important;border-radius:8px;background:transparent;color:var(--ds-texto);font-weight:400}
 body.b1-tela .mg-b1-glass-pop .mg-b1-menuitem:not(#mk-a):not(#mk-b):hover:not(:disabled){background:var(--ds-superficie-2)}
-body.b1-tela .mg-b1-glass-pop .mg-b1-menuitem:not(#mk-a):not(#mk-b) svg{color:#52514E}
+body.b1-tela .mg-b1-glass-pop .mg-b1-menuitem:not(#mk-a):not(#mk-b) svg{color:var(--mkq-52514e, #52514e)}
 /* D-PROD-232: no menu ⚡ da linha, o item de perigo (Cancelar atividade) fica vermelho, com o ícone. */
 body.b1-tela .b1-acoes-linha .mg-b1-menuitem.is-danger:not(#mk-a):not(#mk-b),body.b1-tela .b1-acoes-linha .mg-b1-menuitem.is-danger:not(#mk-a):not(#mk-b) svg{color:var(--ds-erro)}
 

@@ -5,6 +5,7 @@ import { diaBr, numeroBr } from "@/components/lancar-atividade/regrasDaTela";
 import BotaoAdicionarMaquina from "./BotaoAdicionarMaquina";
 import { TextoVazio } from "./pecas";
 import { areaFeita, deslocamentoAberto, nomesDaMaquina, tipoDoRegistro, usoDoDia } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const Seta = ICONE_DO_CONTROLE.seguinte.web;
@@ -25,7 +26,7 @@ const Seta = ICONE_DO_CONTROLE.seguinte.web;
  * @param {{ itens: any[], diario: any[], op: import("./regrasDoServico").OpcoesDoServico, podeLancar: boolean,
  *   onAbrir: (maquina: any) => void, onAdicionar: () => void, titulo?: string }} props
  */
-export default function MaquinasEmAndamento({ itens, diario, op, podeLancar, onAbrir, onAdicionar, titulo = "Máquinas no serviço" }) {
+export default function MaquinasEmAndamento({ itens, diario, op, podeLancar, onAbrir, onAdicionar, titulo = t("machinery.maquinasNoServico", "Máquinas no serviço") }) {
   return (
     <>
       <div className="mk-atp__titulo">{titulo}</div>
@@ -43,12 +44,12 @@ export default function MaquinasEmAndamento({ itens, diario, op, podeLancar, onA
                 <span className="mk-atp__linha-txt">
                   <strong>{textoDeLinha(`${maq}${imp ? ` + ${imp}` : ""}`)}</strong>
                   <small>
-                    {aberto ? `Em deslocamento${aberto.hora_inicio ? ` desde ${aberto.hora_inicio}` : ""} · ` : ""}
-                    {m.ativo === false && m.saiu_em ? `Saiu em ${diaBr(String(m.saiu_em).slice(0, 10))} · ` : ""}
+                    {aberto ? (aberto.hora_inicio ? t("machinery.emDeslocamentoDesde", "Em deslocamento desde {{hora_inicio}} · ", { hora_inicio: aberto.hora_inicio }) : t("machinery.emDeslocamento", "Em deslocamento · ")) : ""}
+                    {m.ativo === false && m.saiu_em ? t("machinery.saiuEm", "Saiu em {{saiu_em}} · ", { saiu_em: diaBr(String(m.saiu_em).slice(0, 10)) }) : ""}
                     {textoDeLinha(String(m.operador_nome || "—").toUpperCase())}
                     {horas ? ` · ${numeroBr(horas)} h` : ""}
                     {" · "}
-                    {dias.length ? `${dias.length} ${dias.length === 1 ? "dia" : "dias"}` : "sem dia lançado"}
+                    {dias.length ? `${dias.length} ${dias.length === 1 ? "dia" : "dias"}` : t("machinery.semDiaLancado", "sem dia lançado")}
                   </small>
                 </span>
                 <span className="mk-atp__linha-val">{area ? `${numeroBr(area)} ha` : horas ? `${numeroBr(horas)} h` : "—"}</span>
@@ -58,9 +59,9 @@ export default function MaquinasEmAndamento({ itens, diario, op, podeLancar, onA
           })}
         </div>
       ) : (
-        <TextoVazio>Nenhuma máquina no serviço.</TextoVazio>
+        <TextoVazio>{t("machinery.nenhumaMaquinaNoServico", "Nenhuma máquina no serviço.")}</TextoVazio>
       )}
-      {podeLancar ? <BotaoAdicionarMaquina onClick={onAdicionar}>{itens.length ? "Adicionar outra máquina" : "Adicionar máquina"}</BotaoAdicionarMaquina> : null}
+      {podeLancar ? <BotaoAdicionarMaquina onClick={onAdicionar}>{itens.length ? t("machinery.adicionarOutraMaquina", "Adicionar outra máquina") : t("machinery.adicionarMaquina", "Adicionar máquina")}</BotaoAdicionarMaquina> : null}
     </>
   );
 }

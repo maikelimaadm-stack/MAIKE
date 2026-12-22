@@ -29,7 +29,7 @@ import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec } from '../financeiro/decimalFinanceiro.js';
 import { unidadePublica } from '../produtos/unidadeLancamento.js';
 import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
-import { ORIGEM_SAIDA_ESTOQUE, TIPO_DOCUMENTO_POR_ORIGEM, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
+import { ORIGEM_SAIDA_ESTOQUE, ORIGEM_SISTEMA as ORIGEM_FINANCEIRO, TIPO_DOCUMENTO_POR_ORIGEM, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { MARCA_EXCLUSAO_RECALCULO } from '../estoqueRecalculo/estoqueReplay.js';
 import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
@@ -601,6 +601,9 @@ const origemDoTipo = (tipo) => /** @type {string} */ (ORIGENS_DOCUMENTO.find((o)
 const CHAVE_DOCUMENTO = Prisma.sql`CASE
     WHEN m.origem_sistema IN (${Prisma.join(ORIGENS_DOCUMENTO)}) AND m.lancamento_origem_id IS NOT NULL
       THEN m.origem_sistema || ':' || m.lancamento_origem_id
+    -- D-PROD-675 (J9): a compra/venda da Central (os movimentos de efeito, não os estornos) é um documento só por lançamento.
+    WHEN m.origem_sistema = ${ORIGEM_FINANCEIRO} AND m.tipo_detalhado IN ('compra_financeiro', 'venda_financeiro') AND m.lancamento_origem_id IS NOT NULL
+      THEN 'fin:' || m.lancamento_origem_id
     -- D-PROD-421: a transferência de vários produtos (o grupo em lancamento_origem_id) é um documento só.
     WHEN m.tipo_detalhado IN ('transferencia_enviada', 'transferencia_recebida') AND m.lancamento_origem_id IS NOT NULL THEN 'trf:' || m.lancamento_origem_id
     WHEN m.tipo_detalhado = 'transferencia_enviada' THEN 'trf:' || m.id
@@ -611,6 +614,7 @@ const CHAVE_DOCUMENTO = Prisma.sql`CASE
 /** @param {string} chave */
 const tipoDoDocumento = (chave) => {
   if (chave.startsWith('trf:')) return 'transferencia';
+  if (chave.startsWith('fin:')) return 'financeiro'; // D-PROD-675 (J9)
   const origem = chave.slice(0, chave.indexOf(':'));
   return /** @type {Record<string, string>} */ (TIPO_DOCUMENTO_POR_ORIGEM)[origem] ?? 'outro';
 };
@@ -679,11 +683,13 @@ export const documentos = async (contexto, query = {}) => {
       ? /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`${pares}
         SELECT ${COLUNAS_RESUMO}, m.motivo_movimentacao, ${CHAVE_DOCUMENTO} AS chave,
                ${incluirExcluidos ? Prisma.sql`(m.id IN ${IDS_EXCLUIDOS})` : Prisma.sql`false`} AS excluido,
-               COALESCE(ee.numero, se.numero, ae.numero) AS documento_numero
+               COALESCE(ee.numero, se.numero, ae.numero, ofi.numero) AS documento_numero
           FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO}
           LEFT JOIN "EntradaEstoque" ee ON m.origem_sistema = ${origemDoTipo('entrada')} AND ee.cliente_id = m.cliente_id AND ee.id = m.lancamento_origem_id
           LEFT JOIN "SaidaEstoque" se ON m.origem_sistema = ${origemDoTipo('saida')} AND se.cliente_id = m.cliente_id AND se.id = m.lancamento_origem_id
           LEFT JOIN "AjusteEstoque" ae ON m.origem_sistema = ${origemDoTipo('ajuste')} AND ae.cliente_id = m.cliente_id AND ae.id = m.lancamento_origem_id
+          LEFT JOIN "OperacaoFinanceira" ofi ON m.origem_sistema = ${ORIGEM_FINANCEIRO} AND m.tipo_detalhado IN ('compra_financeiro', 'venda_financeiro')
+            AND ofi.cliente_id = m.cliente_id AND ofi.id = m.lancamento_origem_id
          WHERE m.cliente_id = ${cli} AND m.empresa_id = ${empresaId} ${semExcluidos}
            AND ${CHAVE_DOCUMENTO} IN (${Prisma.join(chaves)})
          ORDER BY m.numero_movimentacao::text, m.id`))
@@ -723,7 +729,8 @@ const comoDocumento = (chave, linhas) => {
   const resumo = comoMovimentoResumo(primeiro);
   return {
     // A transferência e o movimento avulso usam o id do movimento (as ações e o detalhe partem dele).
-    id: tipo === 'transferencia' || tipo === 'outro' ? String(primeiro.id) : chave,
+    // D-PROD-675: o lançamento da Central também (o detalhe do movimento; a tela não abre o lançamento por aqui).
+    id: tipo === 'transferencia' || tipo === 'outro' || tipo === 'financeiro' ? String(primeiro.id) : chave,
     chave,
     tipo_documento: tipo,
     numero: primeiro.documento_numero ?? primeiro.numero_movimentacao,

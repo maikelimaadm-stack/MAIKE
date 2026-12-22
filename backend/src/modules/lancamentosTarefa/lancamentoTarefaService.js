@@ -64,6 +64,8 @@ import {
   textoDoPrazo,
 } from './tarefaRegras.js';
 import { tempoTrabalhadoDosEventos } from './tempoTrabalhadoTarefa.js';
+import { deOutraFazenda, exigirEmpresaDoCadastro, invalido } from '../gestao/gestaoComum.js';
+import { exigirPontoSuplementacaoDaFazenda } from '../gestao/ligacoesDaFazenda.js';
 
 export { comoLancamentoPublico, comoHistoricoPublico, tempoTrabalhadoDosEventos };
 
@@ -188,35 +190,52 @@ const resolverTipoTarefa = async (tx, clienteId, tipoId) => {
  * Etapa 5 (D-PROD-412): a tarefa fica no GRUPO do pasto (pasto × categoria), em `posicao_id`. O grupo tem de existir
  * neste tenant; id que não é grupo (por exemplo, o id de uma entrada de animais) → 404 LOTE_NOT_FOUND. `lote_id` e
  * `lote_nome` da tarefa não são mais gravados (as colunas saem numa migration própria, depois).
+ * D-PROD-702: grupo de outra fazenda do mesmo cliente → 400 `grupo_de_outra_fazenda`.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string | null | undefined} posicaoId
+ * @param {LigacoesDaTarefa} tarefa
  */
-const resolverGrupo = async (tx, clienteId, posicaoId) => {
+const resolverGrupo = async (tx, clienteId, posicaoId, tarefa) => {
   if (!posicaoId) return { posicao_id: null };
-  const posicao = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: posicaoId }, select: { id: true } });
+  const posicao = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: posicaoId }, select: { id: true, empresa_id: true } });
   if (!posicao) throw loteNotFound('o grupo do pasto não foi encontrado');
+  if (posicao.id !== tarefa.posicao_id && deOutraFazenda(posicao.empresa_id, tarefa.empresa_id, clienteId)) {
+    throw invalido('o grupo de animais é de outra fazenda', { field: 'posicao_id', reason: 'grupo_de_outra_fazenda' });
+  }
   return { posicao_id: posicao.id };
 };
 
 /**
+ * D-PROD-702: pasto de outra fazenda do mesmo cliente → 400 `area_de_outra_fazenda` (o da medição de forragem).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string | null | undefined} areaId
+ * @param {LigacoesDaTarefa} tarefa
  */
-const resolverArea = async (tx, clienteId, areaId) => {
+const resolverArea = async (tx, clienteId, areaId, tarefa) => {
   if (!areaId) return { area_id: null, area_nome: null, setor_nome: undefined };
   const area = await buscarArea(clienteId, areaId, tx);
   if (!area) throw areaNotFound();
+  if (areaId !== tarefa.area_id && deOutraFazenda(area.empresa_id, tarefa.empresa_id, clienteId)) {
+    throw invalido('o pasto é de outra fazenda', { field: 'area_id', reason: 'area_de_outra_fazenda' });
+  }
   return { area_id: areaId, area_nome: area.nome, setor_nome: area.setor_nome };
 };
+
+/**
+ * A fazenda da tarefa e o que ela já cita. O pasto, o grupo e o cocho gravados seguem aceitos na edição, porque o app
+ * reenvia a tarefa inteira; só a ligação nova precisa ser da fazenda da tarefa.
+ * @typedef {{empresa_id?: unknown, area_id?: unknown, posicao_id?: unknown, ponto_suplementacao_id?: unknown}} LigacoesDaTarefa
+ */
 
 /**
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {Record<string, unknown>} campos
+ * @param {LigacoesDaTarefa} tarefa
  */
-const aplicarCachesDeFk = async (tx, clienteId, campos) => {
+const aplicarCachesDeFk = async (tx, clienteId, campos, tarefa) => {
   /** @type {Record<string, unknown>} */
   const enriquecido = { ...campos };
 
@@ -225,11 +244,15 @@ const aplicarCachesDeFk = async (tx, clienteId, campos) => {
   }
 
   if (Object.prototype.hasOwnProperty.call(campos, 'posicao_id')) {
-    Object.assign(enriquecido, await resolverGrupo(tx, clienteId, /** @type {string|null} */ (campos.posicao_id)));
+    Object.assign(enriquecido, await resolverGrupo(tx, clienteId, /** @type {string|null} */ (campos.posicao_id), tarefa));
   }
 
+  await exigirPontoSuplementacaoDaFazenda(tx, clienteId, {
+    pontoId: campos.ponto_suplementacao_id, empresaId: tarefa.empresa_id, pontoAtualId: tarefa.ponto_suplementacao_id,
+  });
+
   if (Object.prototype.hasOwnProperty.call(campos, 'area_id')) {
-    const area = await resolverArea(tx, clienteId, /** @type {string|null} */ (campos.area_id));
+    const area = await resolverArea(tx, clienteId, /** @type {string|null} */ (campos.area_id), tarefa);
     Object.assign(enriquecido, area);
     if (area.setor_nome !== undefined && !Object.prototype.hasOwnProperty.call(campos, 'setor_nome')) {
       enriquecido.setor_nome = area.setor_nome;
@@ -431,7 +454,8 @@ const criarNaTransacao = async (contexto, auth, entrada, idDoAparelho) => {
   if (!campos.tipo_tarefa_id) campos.tipo_tarefa_id = await garantirTipoSemTipo(contexto, auth.clienteId);
 
   const criado = await prisma.$transaction(async (tx) => {
-    const dados = await aplicarCachesDeFk(tx, auth.clienteId, await completarCriacao(tx, contexto, auth, campos));
+    const empresaId = await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
+    const dados = await aplicarCachesDeFk(tx, auth.clienteId, await completarCriacao(tx, contexto, auth, campos), { empresa_id: empresaId });
     const inserido = await inserirLancamento(tx, {
       ...dados,
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
@@ -533,12 +557,15 @@ export const atualizar = async (contexto, id, entrada) => {
       delete campos.observacoes_conclusao;
     }
 
-    const dados = Object.keys(campos).length > 0 ? await aplicarCachesDeFk(tx, auth.clienteId, campos) : {};
+    const dados = Object.keys(campos).length > 0 ? await aplicarCachesDeFk(tx, auth.clienteId, campos, anterior) : {};
     if (idsResponsaveis !== null) {
       const { compat } = await gravarResponsaveisTx(contexto, tx, auth, atual, idsResponsaveis, { autor, historico: true });
       Object.assign(dados, compat);
     }
-    if (Object.keys(dados).length > 0) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
+    // D-PROD-703: edição que não muda nada não toca a linha (a versão da tarefa e o "alterado por" do conflito ficam certos).
+    // Com responsáveis no pedido a gravação sempre acontece: a lista deles mora em outra tabela e é a versão da tarefa que
+    // avisa os aparelhos.
+    if (Object.keys(dados).length > 0 && !(idsResponsaveis === null && pedidoJaAplicado(atual, dados))) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
 
     // D-PROD-392: mudou o prazo (data e/ou hora) → "Prazo alterado" (de X para Y).
     const prazoAntes = textoDoPrazo(anterior.data_prevista, anterior.hora_prevista);

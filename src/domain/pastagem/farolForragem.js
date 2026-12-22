@@ -20,6 +20,7 @@
  */
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
 import { ROTULO_SITUACAO, parametrosDoPasto } from './medicaoForragem';
+import { t } from '@/lib/i18n';
 
 /** Depois de quantos dias a medição deixa de valer no farol. */
 export const DIAS_VALIDADE_FORRAGEM = 15;
@@ -56,16 +57,17 @@ export const FATOR_PASSOU_DESCANSO = 1.5;
 /** Cor do farol estimado de uma situação. @param {'DESCANSO'|'PRONTO'|'PASSOU'} situacao */
 export const corEstimada = (situacao) => clarear(COR_SITUACAO_FORRAGEM[situacao], TOM_ESTIMADO);
 
-export const LEGENDA_FORRAGEM = Object.freeze({
-  Rapado: COR_SITUACAO_FORRAGEM.RAPADO,
-  Descanso: COR_SITUACAO_FORRAGEM.DESCANSO,
-  Pronto: COR_SITUACAO_FORRAGEM.PRONTO,
-  'Passou do ponto': COR_SITUACAO_FORRAGEM.PASSOU,
-  'Descanso (estimado)': corEstimada('DESCANSO'),
-  'Pronto (estimado)': corEstimada('PRONTO'),
-  'Passou do ponto (estimado)': corEstimada('PASSOU'),
-  [`Sem medição recente (> ${DIAS_VALIDADE_FORRAGEM} dias)`]: COR_FORRAGEM_VENCIDA,
-  'Nunca medido': COR_FORRAGEM_SEM_MEDICAO,
+/** Legenda do farol: nome no idioma da tela → cor. @returns {Record<string, string>} */
+export const legendaForragem = () => ({
+  [ROTULO_SITUACAO.RAPADO]: COR_SITUACAO_FORRAGEM.RAPADO,
+  [ROTULO_SITUACAO.DESCANSO]: COR_SITUACAO_FORRAGEM.DESCANSO,
+  [ROTULO_SITUACAO.PRONTO]: COR_SITUACAO_FORRAGEM.PRONTO,
+  [ROTULO_SITUACAO.PASSOU]: COR_SITUACAO_FORRAGEM.PASSOU,
+  [t("livestock.estimado", "{{ROTULO_SITUACAO}} (estimado)", { ROTULO_SITUACAO: ROTULO_SITUACAO.DESCANSO })]: corEstimada('DESCANSO'),
+  [t("livestock.estimado", "{{ROTULO_SITUACAO}} (estimado)", { ROTULO_SITUACAO: ROTULO_SITUACAO.PRONTO })]: corEstimada('PRONTO'),
+  [t("livestock.estimado", "{{ROTULO_SITUACAO}} (estimado)", { ROTULO_SITUACAO: ROTULO_SITUACAO.PASSOU })]: corEstimada('PASSOU'),
+  [t("livestock.semMedicaoRecenteMaisDeDias", "Sem medição recente (> {{dias}} dias)", { dias: DIAS_VALIDADE_FORRAGEM })]: COR_FORRAGEM_VENCIDA,
+  [t("livestock.nuncaMedido", "Nunca medido")]: COR_FORRAGEM_SEM_MEDICAO,
 });
 
 /** @param {any} m */
@@ -109,7 +111,7 @@ export const farolDaMedicao = (medicao, hoje, diasValidade = DIAS_VALIDADE_FORRA
   const situacao = Object.prototype.hasOwnProperty.call(COR_SITUACAO_FORRAGEM, medicao.situacao) ? medicao.situacao : null;
   const vencida = dias === null || dias > diasValidade;
   if (vencida || !situacao) {
-    const rotulo = vencida ? 'Sem medição recente' : 'Sem situação (pasto sem cultura)';
+    const rotulo = vencida ? t("livestock.semMedicaoRecente", "Sem medição recente") : t("livestock.semSituacaoPastoSemCultura", "Sem situação (pasto sem cultura)");
     return { situacao, metodo, olho, data, dias, vencida, cor: COR_FORRAGEM_VENCIDA, rotulo, medicao };
   }
   const base = COR_SITUACAO_FORRAGEM[situacao];
@@ -197,7 +199,7 @@ export const estimativaDoPasto = (area, descanso, hoje) => {
   const diasDescanso = Number.isInteger(parametros.dias_descanso) ? parametros.dias_descanso : null;
   const base = { estimado: /** @type {true} */ (true), diasDescanso, origemDescanso: diasDescanso === null ? null : parametros.origem.dias_descanso };
   if (descanso.ocupada) {
-    return { ...base, emPastejo: true, situacao: null, diasDesdeSaida: null, ultimaSaida: null, cor: null, rotulo: 'Em pastejo' };
+    return { ...base, emPastejo: true, situacao: null, diasDesdeSaida: null, ultimaSaida: null, cor: null, rotulo: t("livestock.emPastejo", "Em pastejo") };
   }
   const ultimaSaida = ehDiaValido(String(descanso.ultima_saida ?? '')) ? String(descanso.ultima_saida) : null;
   const diasDesdeSaida = ultimaSaida && ehDiaValido(String(hoje ?? '')) ? diasEntre(ultimaSaida, /** @type {string} */ (hoje)) : null;
@@ -209,7 +211,7 @@ export const estimativaDoPasto = (area, descanso, hoje) => {
     diasDesdeSaida,
     ultimaSaida,
     cor: situacao ? corEstimada(situacao) : null,
-    rotulo: situacao ? `${ROTULO_SITUACAO[situacao]} (estimado)` : 'Sem estimativa',
+    rotulo: situacao ? t("livestock.estimado", "{{ROTULO_SITUACAO}} (estimado)", { ROTULO_SITUACAO: ROTULO_SITUACAO[situacao] }) : t("livestock.semEstimativa", "Sem estimativa"),
   };
 };
 

@@ -29,6 +29,7 @@ import {
   paintImaAresta,
   paintVerticeSelecao,
 } from "./estiloAreas.js";
+import { t } from "@/lib/i18n";
 
 /**
  * Fundo do mapa SEM internet (D-PROD-294): estilo local, sem nenhum recurso de
@@ -45,7 +46,7 @@ export const ESTILO_SEM_INTERNET = Object.freeze({
 });
 
 /** O arquivo do mapa não veio e há internet: saiu uma versão nova do site e esta janela é da antiga (D-PROD-474). */
-export const MENSAGEM_VERSAO_ANTIGA = "Saiu uma versão nova do sistema e esta janela ficou na antiga. Feche e abra de novo (ou recarregue a página) para o mapa abrir.";
+export const mensagemVersaoAntiga = () => t("maps.saiuUmaVersaoNovaDoSistemaE", "Saiu uma versão nova do sistema e esta janela ficou na antiga. Feche e abra de novo (ou recarregue a página) para o mapa abrir.");
 
 const semInternetAgora = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -56,7 +57,7 @@ const bibliotecaDoMapa = () => {
   // D-PROD-474: com internet e o arquivo do mapa sem vir, a janela ficou numa versão antiga do site (saiu uma nova)
   const versaoAntiga = mapLibreNaoVeio() && !semInternetAgora();
   carregarMapLibre().catch(() => {});
-  throw new Error(versaoAntiga ? MENSAGEM_VERSAO_ANTIGA : "O mapa ainda não carregou. Verifique a conexão e tente novamente.");
+  throw new Error(versaoAntiga ? t("maps.saiuUmaVersaoNovaDoSistemaE", "Saiu uma versão nova do sistema e esta janela ficou na antiga. Feche e abra de novo (ou recarregue a página) para o mapa abrir.") : t("maps.oMapaAindaNaoCarregouVerifiqueA", "O mapa ainda não carregou. Verifique a conexão e tente novamente."));
 };
 
 /**

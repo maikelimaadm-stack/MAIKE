@@ -4,8 +4,9 @@
 import { exigirLotesDosDocumentos } from '../../shared/lotes/loteVivo.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { registrarEvento } from '../auditoria/auditService.js';
+import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { exigirEmpresaDosDocumentos } from '../../shared/jsonDocument/empresaDoDocumento.js';
 import { conferirVersaoDoDocumento } from '../../shared/jsonDocument/versaoDoDocumento.js';
 import { exigirNumerosOuNulo, exigirSomenteCamposPermitidos, movimentoExigeCancelamento } from '../../shared/operacional/protecaoOperacional.js';
 import { TRANSACAO_CURTA, emTransacao, MENSAGEM_CONFLITO_SEM_CHAVE } from '../../shared/prisma/transacaoConcorrente.js';
@@ -62,6 +63,7 @@ export const criar = async (contexto, entrada) => {
   rejeitarReservadosDaSuplementacao(entrada);
   const criado = await emTransacao(TRANSACAO_CURTA, async (tx) => {
     const dados = montarDocumento(auth.clienteId, entrada);
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, [dados]);
     await travarEventoPai(tx, auth.clienteId, dados.dados.suplementacao_evento_id);
     // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
     await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
@@ -79,7 +81,7 @@ export const criar = async (contexto, entrada) => {
 export const criarEmLote = async (contexto, registros) => {
   const auth = exigirAuthContext(contexto?.auth);
   if (!Array.isArray(registros) || registros.length === 0) {
-    throw new AppError('VALIDATION_FAILED', 'lista vazia');
+    throw new AppError('REQUEST_VALIDATION_FAILED', 'lista vazia');
   }
   for (const entrada of registros) rejeitarReservadosDaSuplementacao(entrada);
   const criados = await emTransacao(TRANSACAO_CURTA, async (tx) => {
@@ -87,13 +89,20 @@ export const criarEmLote = async (contexto, registros) => {
     // Trava cada evento-pai uma vez, em ordem de id (sem deadlock entre dois bulks).
     const pais = [...new Set(registros.map((r) => textoOuNulo(r?.suplementacao_evento_id)).filter(Boolean))].sort();
     for (const pai of pais) await travarEventoPai(tx, auth.clienteId, pai);
-    for (const entrada of registros) {
-      const dados = montarDocumento(auth.clienteId, entrada);
+    const documentos = registros.map((entrada) => montarDocumento(auth.clienteId, entrada));
+    await exigirEmpresaDosDocumentos(tx, auth.clienteId, documentos);
+    for (const dados of documentos) {
       // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
       await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }
+    // D-PROD-703: como na criação unitária, cada linha tem o seu registro na trilha e, com ele, o ID Global.
+    await registrarEventosEmLote(
+      contexto,
+      saida.map((registro) => ({ acao: 'create', entidade: ENTIDADE, entidadeId: registro.id, dadosNovos: documentoComoPublico(registro) })),
+      tx
+    );
     return saida;
   }, {}, MENSAGEM_CONFLITO_SEM_CHAVE);
   return criados.map(documentoComoPublico);

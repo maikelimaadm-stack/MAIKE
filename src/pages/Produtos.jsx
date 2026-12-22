@@ -46,6 +46,7 @@ import FichaProduto from "../components/produtos/FichaProduto";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { t, tn } from "@/lib/i18n";
 
 const PRODUTOS_STORAGE_KEY = "colunas_produtos_v2";
 
@@ -83,11 +84,11 @@ export default function Produtos() {
     offlineEmpresaId: empresaId,
     fetchPage: fetchProdutosPage,
     duplicateLabelField: "nome_produto",
-    searchPlaceholder: "Buscar produtos…",
+    searchPlaceholder: t("inventory.buscarProdutos", "Buscar produtos…"),
     exportFileName: "produtos.csv",
     exportColumns: PRODUTOS_COLUNAS,
     getExportFieldValue: getProdutoFieldValue,
-    getRecordTitle: (item) => (item?.id ? item.nome_produto || "Produto" : "Novo produto"),
+    getRecordTitle: (item) => (item?.id ? item.nome_produto || t("inventory.produto", "Produto") : t("inventory.novoProduto2", "Novo produto")),
     getRecordCode: (item) => {
       if (item?.codigo_interno) return String(item.codigo_interno);
       if (item?.numero_produto != null) return String(item.numero_produto);
@@ -97,7 +98,7 @@ export default function Produtos() {
       [p.nome_produto, p.codigo_interno, p.categoria, p.marca, p.numero_produto].filter(Boolean).join(" "),
     mapSearchSuggestion: (p) => ({
       id: String(p.id),
-      label: p.nome_produto || "Produto",
+      label: p.nome_produto || t("inventory.produto", "Produto"),
       secondary: p.numero_produto ? `Nº ${p.numero_produto}` : p.codigo_interno || undefined,
     }),
     matchRowId: (p, id) => String(p.id) === String(id),
@@ -131,10 +132,10 @@ export default function Produtos() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Produto cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.produtoCadastrado", "Produto cadastrado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o produto.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarOProduto", "Não foi possível salvar o produto."))),
   });
 
   const updateMutation = useMutation({
@@ -151,9 +152,9 @@ export default function Produtos() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Produto atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.produtoAtualizado", "Produto atualizado"));
     },
-    onError: (err) => notifyWarning("Atenção", mensagemErroSalvarProduto(err)),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), mensagemErroSalvarProduto(err)),
   });
 
   const deleteMutation = useMutation({
@@ -170,15 +171,15 @@ export default function Produtos() {
         controller.recordHelpers.closeForm();
       }
       if (excluidas.length) {
-        notifyExclusoesEmpilhadas(excluidas.length, { singular: "Produto excluído" });
+        notifyExclusoesEmpilhadas(excluidas.length, { singular: t("inventory.produtoExcluido", "Produto excluído") });
       }
       for (const falha of falhas) {
         if (isProdutoDeleteBlockedError(falha.erro)) {
           emitDeleteDialog(mensagemExclusaoProdutoBloqueada(falha.erro));
         } else {
           notifyError(
-            "Atenção",
-            getApiErrorMessage(falha.erro, "Não foi possível excluir o produto."),
+            t("common.atencao", "Atenção"),
+            getApiErrorMessage(falha.erro, t("inventory.naoFoiPossivelExcluirOProduto", "Não foi possível excluir o produto.")),
           );
         }
       }
@@ -189,7 +190,7 @@ export default function Produtos() {
         emitDeleteDialog(mensagemExclusaoProdutoBloqueada(err));
         return;
       }
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir o produto."));
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelExcluirOProduto", "Não foi possível excluir o produto.")));
     },
   });
 
@@ -212,7 +213,7 @@ export default function Produtos() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os produtos. Verifique sua conexão e tente novamente.",
+        t("inventory.naoFoiPossivelCarregarOsProdutosVerifique", "Não foi possível carregar os produtos. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -223,6 +224,7 @@ export default function Produtos() {
     link.href = URL.createObjectURL(blob);
     link.download = nomeArquivo;
     link.click();
+    URL.revokeObjectURL(link.href);
   };
 
   const handleExportEmpresaCompleta = async () => {
@@ -230,9 +232,9 @@ export default function Produtos() {
     try {
       const todos = await listarProdutosDaEmpresa(empresaId);
       baixarCsv(montarCsvDeProdutos(todos), `produtos_${format(new Date(), "yyyy-MM-dd")}.csv`);
-      toast.success("Exportado!");
+      toast.success(t("inventory.exportado", "Exportado!"));
     } catch {
-      toast.error("Erro ao exportar!");
+      toast.error(t("inventory.erroAoExportar", "Erro ao exportar!"));
     }
   };
 
@@ -242,7 +244,7 @@ export default function Produtos() {
 
   const downloadErrosImportacao = () => {
     baixarCsv(montarCsvDeErros(importErrors), `erros_produtos_${format(new Date(), "yyyy-MM-dd")}.csv`);
-    toast.success("Planilha de erros baixada!");
+    toast.success(t("inventory.planilhaDeErrosBaixada", "Planilha de erros baixada!"));
   };
 
   const executarImportacao = async (validRecords) => {
@@ -259,7 +261,7 @@ export default function Produtos() {
 
     setTimeout(() => {
       setShowImportProgress(false);
-      toast.success(falhas > 0 ? `${importados} importados! ${falhas} erro(s).` : `${importados} importados!`);
+      toast.success(falhas > 0 ? t("inventory.importadosErroS", "{{importados}} importados! {{falhas}} erro(s).", { importados, falhas }) : t("inventory.importados", "{{importados}} importados!", { importados }));
     }, 1000);
   };
 
@@ -282,14 +284,14 @@ export default function Produtos() {
         }
 
         if (validos.length === 0) {
-          toast.error("Nenhum registro válido!");
+          toast.error(t("inventory.nenhumRegistroValido", "Nenhum registro válido!"));
           return;
         }
 
         await executarImportacao(validos);
       } catch (error) {
         console.error("Erro ao importar:", error);
-        toast.error("Erro ao importar!");
+        toast.error(t("inventory.erroAoImportar", "Erro ao importar!"));
       }
     };
     reader.readAsText(file, "UTF-8");
@@ -305,7 +307,7 @@ export default function Produtos() {
     setShowErrorDialog(false);
     setImportErrors([]);
     setValidRecordsToImport([]);
-    toast.info("Importação cancelada.");
+    toast.info(t("inventory.importacaoCancelada", "Importação cancelada."));
   };
 
   const handlePrintFicha = () => {
@@ -324,13 +326,13 @@ export default function Produtos() {
     () => [
       {
         key: "produtos-refresh",
-        label: "Atualizar lista",
+        label: t("inventory.atualizarLista", "Atualizar lista"),
         icon: <RefreshCw className="h-4 w-4" aria-hidden />,
         onSelect: () => controller.recarregarLista(),
       },
       {
         key: "produtos-export-empresa",
-        label: "Exportar todos os produtos da empresa (CSV)",
+        label: t("inventory.exportarTodosOsProdutosDaEmpresaCsv", "Exportar todos os produtos da empresa (CSV)"),
         icon: <Download className="h-4 w-4" aria-hidden />,
         disabled: !empresaId,
         // D-PROD-567: o app do aparelho não baixa arquivo; só no site.
@@ -341,14 +343,14 @@ export default function Produtos() {
       },
       {
         key: "produtos-template",
-        label: "Baixar modelo CSV",
+        label: t("inventory.baixarModeloCsv", "Baixar modelo CSV"),
         icon: <FileSpreadsheet className="h-4 w-4" aria-hidden />,
         hidden: !podeImprimirEExportar(),
         onSelect: downloadTemplate,
       },
       {
         key: "produtos-import",
-        label: "Importar CSV",
+        label: t("inventory.importarCsv", "Importar CSV"),
         icon: <Upload className="h-4 w-4" aria-hidden />,
         disabled: showImportProgress,
         onSelect: () => importInputRef.current?.click(),
@@ -368,8 +370,8 @@ export default function Produtos() {
   return (
     <>
       <CadastroBase1Screen
-        workspaceTitle="Produtos"
-        searchPlaceholder="Buscar produtos…"
+        workspaceTitle={t("inventory.produtos", "Produtos")}
+        searchPlaceholder={t("inventory.buscarProdutos", "Buscar produtos…")}
         formId={FORMULARIO_PRODUTO_ID}
         columnsForCardsToolbar={PRODUTOS_COLUNAS}
         controller={screenController}
@@ -380,9 +382,9 @@ export default function Produtos() {
         onExportCsv={podeImprimirEExportar() ? controller.exportCsv : undefined}
         onPrint={podeImprimirEExportar() ? handlePrintFicha : undefined}
         deleteDialog={{
-          title: "Confirmar exclusão",
-          descriptionOne: "Excluir este produto? A ação fica registrada na auditoria.",
-          descriptionMany: (n) => `Excluir ${n} produtos? A ação fica registrada na auditoria.`,
+          title: t("common.confirmarExclusao", "Confirmar exclusão"),
+          descriptionOne: t("inventory.excluirEsteProdutoAAcaoFicaRegistrada", "Excluir este produto? A ação fica registrada na auditoria."),
+          descriptionMany: (n) => t("inventory.excluirProdutosAAcaoFicaRegistradaNa", "Excluir {{n}} produtos? A ação fica registrada na auditoria.", { n }),
         }}
         recordForm={
           <FormularioProduto
@@ -435,28 +437,28 @@ export default function Produtos() {
       <B1Janela
         aberto={showErrorDialog}
         onFechar={() => setShowErrorDialog(false)}
-        titulo="Erros encontrados na importação"
+        titulo={t("inventory.errosEncontradosNaImportacao", "Erros encontrados na importação")}
         testId="produtos-erros-importacao"
         descricao={
           <>
-            Foram encontrados {importErrors.length} erro(s) no arquivo.
-            {validRecordsToImport.length > 0 && ` ${validRecordsToImport.length} registro(s) estão válidos e podem ser importados.`}
+            {tn("inventory.foramEncontradosErroSNoArquivo", "Foram encontrados {{nImportErrors}} erro(s) no arquivo.", { nImportErrors: importErrors.length })}
+            {validRecordsToImport.length > 0 && t("inventory.registroSEstaoValidosEPodemSer", " {{nValidRecordsToImport}} registro(s) estão válidos e podem ser importados.", { nValidRecordsToImport: validRecordsToImport.length })}
           </>
         }
         rodape={
           <>
             {podeImprimirEExportar() ? (
               <button type="button" className="tb-btn min-h-11" onClick={downloadErrosImportacao}>
-                Baixar planilha de erros
+                {t("inventory.baixarPlanilhaDeErros", "Baixar planilha de erros")}
               </button>
             ) : null}
             <span className="flex-1" aria-hidden />
             <button type="button" className="tb-btn min-h-11" onClick={cancelarImportacao}>
-              Cancelar e corrigir
+              {t("inventory.cancelarECorrigir", "Cancelar e corrigir")}
             </button>
             {validRecordsToImport.length > 0 && (
               <button type="button" className="tb-btn tb-btn-green min-h-11" onClick={confirmarImportacaoComErros}>
-                Importar {validRecordsToImport.length} válido(s)
+                {tn("inventory.importarValidoS", "Importar {{nValidRecordsToImport}} válido(s)", { nValidRecordsToImport: validRecordsToImport.length })}
               </button>
             )}
           </>
@@ -466,9 +468,9 @@ export default function Produtos() {
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-[var(--ds-superficie)]">
               <TableRow>
-                <TableHead className="w-20">Linha</TableHead>
-                <TableHead>Erro</TableHead>
-                <TableHead>Dados</TableHead>
+                <TableHead className="w-20">{t("inventory.linha2", "Linha")}</TableHead>
+                <TableHead>{t("inventory.erro", "Erro")}</TableHead>
+                <TableHead>{t("inventory.dados", "Dados")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -485,7 +487,7 @@ export default function Produtos() {
         {validRecordsToImport.length > 0 && (
           <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-3">
             <p className="text-sm text-[var(--ds-texto)]">
-              <strong>{validRecordsToImport.length} registro(s) válido(s)</strong> podem ser importados mesmo com os erros acima.
+              <strong>{tn("inventory.registroSValidoS", "{{nValidRecordsToImport}} registro(s) válido(s)", { nValidRecordsToImport: validRecordsToImport.length })}</strong> {t("inventory.podemSerImportadosMesmoComOsErros", "podem ser importados mesmo com os erros acima.")}
             </p>
           </div>
         )}
@@ -494,15 +496,15 @@ export default function Produtos() {
       <B1Janela
         aberto={showImportProgress}
         onFechar={() => setShowImportProgress(false)}
-        titulo="Importando produtos"
+        titulo={t("inventory.importandoProdutos", "Importando produtos")}
         testId="produtos-importando"
-        descricao="Aguarde enquanto importamos os registros…"
+        descricao={t("inventory.aguardeEnquantoImportamosOsRegistros", "Aguarde enquanto importamos os registros…")}
       >
         <div className="space-y-2 py-2">
           <div className="flex justify-between text-sm">
-            <span className="text-[var(--ds-texto-2)]">Progresso</span>
+            <span className="text-[var(--ds-texto-2)]">{t("inventory.progresso", "Progresso")}</span>
             <span className="font-semibold text-[var(--ds-texto)]">
-              {importProgress.current} de {importProgress.total}
+              {tn("inventory.de2", "{{current}} de {{total}}", { current: importProgress.current, total: importProgress.total })}
             </span>
           </div>
           <Progress value={progressPercentage} className="h-3" />

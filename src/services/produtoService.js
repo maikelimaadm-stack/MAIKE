@@ -32,6 +32,7 @@ import { ApiError, API_ERROR_CODES, hasApiErrorCode, getApiErrorMessage } from '
 import { lerErroGestao } from '@/lib/gestaoErros';
 import { parseDecimalPtBR } from '@/domain/numeroPtBR';
 import { listarMarcasAtivas } from './marcaService';
+import { t } from '@/lib/i18n';
 
 const chaveDeNome = (valor) => String(valor ?? '').trim().toUpperCase();
 const maiusculoOuIndefinido = (valor) => {
@@ -276,10 +277,10 @@ const VINCULO_TANQUES = 'tanques do patrimônio';
  * (409 PRODUTO_UNIDADE_EM_USO, `reason`).
  */
 const MOTIVO_UNIDADE_EM_USO = Object.freeze({
-  estoque: 'Este produto tem estoque',
-  lotes: 'Este produto tem lotes de estoque',
-  movimentos: 'Este produto tem movimentações de estoque',
-  lancamentos: 'Este produto está em lançamentos',
+  get estoque() { return t("inventory.esteProdutoTemEstoque", "Este produto tem estoque"); },
+  get lotes() { return t("inventory.esteProdutoTemLotesDeEstoque", "Este produto tem lotes de estoque"); },
+  get movimentos() { return t("inventory.esteProdutoTemMovimentacoesDeEstoque", "Este produto tem movimentações de estoque"); },
+  get lancamentos() { return t("inventory.esteProdutoEstaEmLancamentos", "Este produto está em lançamentos"); },
 });
 
 /**
@@ -293,12 +294,12 @@ export const mensagemExclusaoProdutoBloqueada = (erro) => {
   const quantidade = Number.isFinite(Number(details.quantidade)) ? Number(details.quantidade) : 0;
   const vinculo = typeof details.vinculo === 'string' && details.vinculo.trim() ? details.vinculo.trim() : VINCULO_ESTOQUE;
   if (vinculo === VINCULO_ESTOQUE) {
-    return `Este produto já possui ${quantidade} registro(s) lançados em ${VINCULO_ESTOQUE} e não pode ser excluído.`;
+    return t("inventory.esteProdutoJaPossuiRegistroSLancados", "Este produto já possui {{quantidade}} registro(s) lançados em {{VINCULO_ESTOQUE}} e não pode ser excluído.", { quantidade, VINCULO_ESTOQUE: t("common.movimentacoesDeEstoque", "movimentações de estoque") });
   }
   if (vinculo === VINCULO_TANQUES) {
-    return `Este produto está nos Produtos aceitos de ${quantidade} tanque(s) de bens patrimoniais e não pode ser excluído. Tire-o dos Produtos aceitos do tanque em Bens Patrimoniais ou inative o produto.`;
+    return t("inventory.esteProdutoEstaNosProdutosAceitosDe3", "Este produto está nos Produtos aceitos de {{quantidade}} tanque(s) de bens patrimoniais e não pode ser excluído. Tire-o dos Produtos aceitos do tanque em Bens Patrimoniais ou inative o produto.", { quantidade });
   }
-  return `Este produto possui ${quantidade} registro(s) em ${vinculo} e não pode ser excluído. Inative o produto em vez de excluí-lo.`;
+  return t("inventory.esteProdutoPossuiRegistroSEmE", "Este produto possui {{quantidade}} registro(s) em {{vinculo}} e não pode ser excluído. Inative o produto em vez de excluí-lo.", { quantidade, vinculo });
 };
 
 /**
@@ -308,10 +309,10 @@ export const mensagemExclusaoProdutoBloqueada = (erro) => {
  */
 export const sugestaoProdutoNovo = (details) => {
   const para = typeof details?.para === 'string' ? details.para : null;
-  if (!para || para === 'L') return 'Cadastre um Produto novo em litros, ex.: “Diesel S10 (L)”.';
-  if (para === 'KG') return 'Cadastre um Produto novo em quilos (KG).';
-  if (para === 'SACO') return 'Cadastre um Produto novo em sacos (SACO).';
-  return `Cadastre um Produto novo na unidade ${para}.`;
+  if (!para || para === 'L') return t("inventory.cadastreUmProdutoNovoEmLitrosEx", "Cadastre um Produto novo em litros, ex.: “Diesel S10 (L)”.");
+  if (para === 'KG') return t("inventory.cadastreUmProdutoNovoEmQuilosKg", "Cadastre um Produto novo em quilos (KG).");
+  if (para === 'SACO') return t("inventory.cadastreUmProdutoNovoEmSacosSaco", "Cadastre um Produto novo em sacos (SACO).");
+  return t("inventory.cadastreUmProdutoNovoNaUnidade", "Cadastre um Produto novo na unidade {{para}}.", { para });
 };
 
 /**
@@ -330,23 +331,23 @@ export const sugestaoProdutoNovo = (details) => {
 export const mensagemErroSalvarProduto = (erro) => {
   const { code, reason, details } = lerErroGestao(erro);
   if (code === 'PRODUTO_EM_TANQUE_PATRIMONIO') {
-    return 'Este produto está nos Produtos aceitos de um tanque de bem patrimonial: ele não pode mudar de fazenda. Tire-o dos Produtos aceitos do tanque em Bens Patrimoniais antes. Nada foi gravado.';
+    return t("inventory.esteProdutoEstaNosProdutosAceitosDe2", "Este produto está nos Produtos aceitos de um tanque de bem patrimonial: ele não pode mudar de fazenda. Tire-o dos Produtos aceitos do tanque em Bens Patrimoniais antes. Nada foi gravado.");
   }
   if (code === 'PRODUTO_UNIDADE_EM_USO') {
     if (reason === 'aceito_em_tanque') {
-      return 'Este produto está nos Produtos aceitos de um tanque de bem patrimonial, que usa estoque em litros (L), quilos (KG) ou sacos (SACO). Tire-o dos Produtos aceitos do tanque antes de mudar a unidade. Nada foi gravado.';
+      return t("inventory.esteProdutoEstaNosProdutosAceitosDe", "Este produto está nos Produtos aceitos de um tanque de bem patrimonial, que usa estoque em litros (L), quilos (KG) ou sacos (SACO). Tire-o dos Produtos aceitos do tanque antes de mudar a unidade. Nada foi gravado.");
     }
-    const motivo = MOTIVO_UNIDADE_EM_USO[/** @type {keyof typeof MOTIVO_UNIDADE_EM_USO} */ (reason)] ?? 'Este produto tem estoque, lotes ou movimentos';
-    return `${motivo}: a unidade de estoque só muda em produto sem estoque, lotes, movimentos ou lançamentos. ${sugestaoProdutoNovo(details)} Nada foi gravado.`;
+    const motivo = MOTIVO_UNIDADE_EM_USO[/** @type {keyof typeof MOTIVO_UNIDADE_EM_USO} */ (reason)] ?? t("inventory.esteProdutoTemEstoqueLotesOuMovimentos", "Este produto tem estoque, lotes ou movimentos");
+    return t("inventory.aUnidadeDeEstoqueSoMudaEm", "{{motivo}}: a unidade de estoque só muda em produto sem estoque, lotes, movimentos ou lançamentos. {{details}} Nada foi gravado.", { motivo, details: sugestaoProdutoNovo(details) });
   }
   // D-PROD-161 (Estoque P0): o saldo do produto é do motor físico.
   if (code === 'PRODUTO_COM_ESTOQUE_NAO_MUDA_EMPRESA') {
-    return 'Este produto já tem estoque (lotes ou movimentações) nesta fazenda: ele não pode mudar de fazenda. Cadastre um produto na outra fazenda. Nada foi gravado.';
+    return t("inventory.esteProdutoJaTemEstoqueLotesOu", "Este produto já tem estoque (lotes ou movimentações) nesta fazenda: ele não pode mudar de fazenda. Cadastre um produto na outra fazenda. Nada foi gravado.");
   }
   if (code === 'PRODUTO_ESTOQUE_ATUAL_NAO_EDITAVEL') {
-    return 'Estoque é alterado em Entradas/Movimentações, não no Cadastro de Produtos. Nada foi gravado.';
+    return t("inventory.estoqueEAlteradoEmEntradasMovimentacoesNao2", "Estoque é alterado em Entradas/Movimentações, não no Cadastro de Produtos. Nada foi gravado.");
   }
-  return getApiErrorMessage(erro, 'Não foi possível salvar o produto.');
+  return getApiErrorMessage(erro, t("inventory.naoFoiPossivelSalvarOProduto", "Não foi possível salvar o produto."));
 };
 
 /**

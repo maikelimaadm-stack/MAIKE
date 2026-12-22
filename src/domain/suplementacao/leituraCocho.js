@@ -19,12 +19,13 @@
  */
 
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
+import { t } from '@/lib/i18n';
 
 export const ESCORES = Object.freeze(['VAZIO', 'ADEQUADO', 'CHEIO']);
 export const ESTRUTURAS = Object.freeze(['BOA', 'REPARO', 'QUEBRADA']);
 
-export const ROTULO_ESCORE = Object.freeze({ VAZIO: 'Vazio', ADEQUADO: 'Adequado', CHEIO: 'Cheio' });
-export const ROTULO_ESTRUTURA = Object.freeze({ BOA: 'Boa', REPARO: 'Precisa de reparo', QUEBRADA: 'Quebrada' });
+export const ROTULO_ESCORE = Object.freeze({ get VAZIO() { return t("livestock.vazio2", "Vazio"); }, get ADEQUADO() { return t("livestock.adequado", "Adequado"); }, get CHEIO() { return t("livestock.cheio", "Cheio"); } });
+export const ROTULO_ESTRUTURA = Object.freeze({ get BOA() { return t("livestock.boa", "Boa"); }, get REPARO() { return t("livestock.precisaDeReparo", "Precisa de reparo"); }, get QUEBRADA() { return t("livestock.quebrada", "Quebrada"); } });
 
 /** Validade padrão da leitura no farol, em dias. */
 export const DIAS_VALIDADE_PADRAO = 2;
@@ -63,8 +64,8 @@ export const ultimaLeituraDoPonto = (leituras, pontoId) => leiturasDoPonto(leitu
 export const avisosDaLeitura = (leitura) => {
   if (!leitura) return [];
   const avisos = [];
-  if (leitura.estrutura === 'REPARO') avisos.push({ tipo: /** @type {const} */ ('estrutura'), texto: 'Estrutura precisa de reparo' });
-  if (leitura.estrutura === 'QUEBRADA') avisos.push({ tipo: /** @type {const} */ ('estrutura'), texto: 'Estrutura quebrada' });
+  if (leitura.estrutura === 'REPARO') avisos.push({ tipo: /** @type {const} */ ('estrutura'), texto: t("livestock.estruturaPrecisaDeReparo", "Estrutura precisa de reparo") });
+  if (leitura.estrutura === 'QUEBRADA') avisos.push({ tipo: /** @type {const} */ ('estrutura'), texto: t("livestock.estruturaQuebrada", "Estrutura quebrada") });
   return avisos;
 };
 
@@ -89,17 +90,17 @@ export const farolDoCocho = ({ leituras, pontoId, hoje, diasValidade = DIAS_VALI
   const leitura = ultimaLeituraDoPonto(leituras, pontoId);
   const avisos = avisosDaLeitura(leitura);
   if (!leitura) {
-    return { cor: 'cinza', hex: COR_FAROL.cinza, rotulo: 'Sem leitura recente', leitura: null, idadeDias: null, vencida: true, avisos };
+    return { cor: 'cinza', hex: COR_FAROL.cinza, rotulo: t("livestock.semLeituraRecente", "Sem leitura recente"), leitura: null, idadeDias: null, vencida: true, avisos };
   }
   const dia = String(leitura.data_leitura).slice(0, 10);
   const idade = ehDiaValido(String(hoje ?? '')) ? diasEntre(dia, /** @type {string} */ (hoje)) : null;
   const idadeDias = idade === null ? null : Math.max(0, idade);
   const vencida = idadeDias === null || idadeDias > diasValidade;
   if (vencida) {
-    return { cor: 'cinza', hex: COR_FAROL.cinza, rotulo: 'Sem leitura recente', leitura, idadeDias, vencida: true, avisos };
+    return { cor: 'cinza', hex: COR_FAROL.cinza, rotulo: t("livestock.semLeituraRecente", "Sem leitura recente"), leitura, idadeDias, vencida: true, avisos };
   }
   const cor = COR_DO_ESCORE[leitura.escore] ?? 'cinza';
-  const rotulo = cor === 'cinza' ? 'Sem leitura recente' : `Cocho ${String(ROTULO_ESCORE[leitura.escore]).toLowerCase()}`;
+  const rotulo = cor === 'cinza' ? t("livestock.semLeituraRecente", "Sem leitura recente") : t("livestock.cocho3", "Cocho {{ROTULO_ESCORE}}", { ROTULO_ESCORE: String(ROTULO_ESCORE[leitura.escore]).toLowerCase() });
   return { cor, hex: COR_FAROL[cor], rotulo, leitura, idadeDias, vencida: cor === 'cinza', avisos };
 };
 

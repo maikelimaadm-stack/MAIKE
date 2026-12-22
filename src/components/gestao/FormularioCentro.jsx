@@ -5,6 +5,7 @@ import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
+import { t } from "@/lib/i18n";
 
 /**
  * Formulário de Centro de Custo / Centro de Resultado (D-PROD-146): nome,
@@ -36,7 +37,7 @@ export default function FormularioCentro({ formId, rotulo, onSubmit, initialData
     const lista = (opcoesPai ?? []).map((o) => ({ value: o.id, label: o.caminho || o.nome }));
     // Pai atual fora das opções (ex.: inativo): continua exibido; só não é oferecido a outros.
     if (initialData?.pai_id && !lista.some((o) => o.value === initialData.pai_id)) {
-      lista.unshift({ value: initialData.pai_id, label: `${initialData.pai_nome || "Pai atual"} (atual)` });
+      lista.unshift({ value: initialData.pai_id, label: t("inventory.atual", "{{pai_nome}} (atual)", { pai_nome: initialData.pai_nome || t("inventory.paiAtual", "Pai atual") }) });
     }
     return lista;
   }, [opcoesPai, initialData]);
@@ -48,7 +49,7 @@ export default function FormularioCentro({ formId, rotulo, onSubmit, initialData
     if (readOnly) return;
     if (!form.nome.trim()) {
       setErroNome(true);
-      notifyWarning("Atenção", "Preencha o campo obrigatório: Nome.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorioNome", "Preencha o campo obrigatório: Nome."));
       return;
     }
     onSubmit({
@@ -59,10 +60,10 @@ export default function FormularioCentro({ formId, rotulo, onSubmit, initialData
     });
   };
 
-  const abas = useMemo(() => [{ id: "identificacao", label: "Identificação" }], []);
+  const abas = useMemo(() => [{ id: "identificacao", label: t("inventory.identificacao", "Identificação") }], []);
 
   return (
-    <CadastroFormShell embedded title={initialData?.id ? `Editar ${rotulo}` : `Novo ${rotulo}`}>
+    <CadastroFormShell embedded title={initialData?.id ? t("inventory.editar", "Editar {{rotulo}}", { rotulo }) : t("inventory.novo", "Novo {{rotulo}}", { rotulo })}>
       <div className="mg-b1-record-form">
         <form id={formId} onSubmit={enviar} className="b1 w-full min-h-0" noValidate data-testid="b1-form" data-densidade={DENSIDADE_BASE1}>
           <Base1PanelTabs
@@ -74,7 +75,7 @@ export default function FormularioCentro({ formId, rotulo, onSubmit, initialData
             renderPanel={() => (
               <div className="mg-b1-form-grid w-full min-h-0">
                 <CampoTexto
-                  label="Nome"
+                  label={t("common.nome", "Nome")}
                   required
                   span={6}
                   value={form.nome}
@@ -84,21 +85,21 @@ export default function FormularioCentro({ formId, rotulo, onSubmit, initialData
                   }}
                   readOnly={readOnly}
                   maxLength={120}
-                  error={erroNome ? "Obrigatório" : undefined}
-                  placeholder="Nome"
+                  error={erroNome ? t("inventory.obrigatorio", "Obrigatório") : undefined}
+                  placeholder={t("common.nome", "Nome")}
                 />
                 <CampoSelect
-                  label={carregandoPais ? "Centro pai (carregando…)" : "Centro pai"}
+                  label={carregandoPais ? t("inventory.centroPaiCarregando", "Centro pai (carregando…)") : t("inventory.centroPai", "Centro pai")}
                   span={6}
                   value={form.pai_id}
                   onChange={(v) => set("pai_id", v)}
                   options={opcoes}
                   readOnly={readOnly}
-                  placeholder="— Nenhum (raiz) —"
+                  placeholder={t("inventory.nenhumRaiz", "— Nenhum (raiz) —")}
                   error={!readOnly && erroPais ? erroPais : undefined}
                 />
-                <CampoTexto label="Descrição" span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} />
-                <B1ChaveRow label="Ativo" span={6} checked={form.ativo} onChange={readOnly || !initialData?.id ? undefined : (v) => set("ativo", v)} disabled={readOnly || !initialData?.id} ariaLabel={`${rotulo} ativo`} />
+                <CampoTexto label={t("inventory.descricao", "Descrição")} span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} />
+                <B1ChaveRow label={t("common.ativo", "Ativo")} span={6} checked={form.ativo} onChange={readOnly || !initialData?.id ? undefined : (v) => set("ativo", v)} disabled={readOnly || !initialData?.id} ariaLabel={t("inventory.ativo", "{{rotulo}} ativo", { rotulo })} />
               </div>
             )}
           />

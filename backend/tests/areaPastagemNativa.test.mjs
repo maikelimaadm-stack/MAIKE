@@ -26,7 +26,7 @@ import assert from 'node:assert/strict';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { escopoDaNumeracao, ENTIDADE_SEQUENCIA } from '../src/modules/areas/areaPastagemService.js';
 import { ESCOPO_TENANT } from '../src/modules/sequencias/entidadeCodigoService.js';
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -47,9 +47,13 @@ beforeEach(async () => {
 
 const EMPRESA = 'empresa-legada-1';
 
+/** Fazenda (de verdade) da conta de cada token: dois clientes no mesmo teste não dividem o id. @type {Map<string, string>} */
+const fazendaDe = new Map();
+
 const tenantAutenticado = async (opcoes) => {
   const { cliente, usuario, credenciais } = await criarTenant(opcoes);
   const { corpo } = await autenticarNoApp(app, credenciais);
+  fazendaDe.set(corpo.token, await criarFazendaDeTeste(getPrismaClient(), cliente.id, EMPRESA));
   return { cliente, usuario, token: corpo.token };
 };
 
@@ -61,7 +65,7 @@ const criarSetor = async (token, nome = 'FAZENDA SANTA CLARA') => {
     method: 'POST',
     url: '/setores',
     headers: auth(token),
-    payload: { empresa_id: EMPRESA, nome, tipo: 'Próprio' },
+    payload: { empresa_id: fazendaDe.get(token), nome, tipo: 'Próprio' },
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -80,7 +84,7 @@ const criarArea = (token, setorId, extras) =>
     method: 'POST',
     url: '/areas-pastagem',
     headers: auth(token),
-    payload: corpoDeArea(setorId, extras),
+    payload: corpoDeArea(setorId, { empresa_id: fazendaDe.get(token), ...extras }),
   });
 
 // ---------------------------------------------------------------------------

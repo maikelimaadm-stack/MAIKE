@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Situação de uma movimentação do mapa (R2A, D-PROD-99).
  *
@@ -92,8 +93,8 @@ export const ehJuncaoLegada = (mov) =>
 /** Texto para quando a ação não aparece num movimento ativo. */
 export const motivoSemCancelamento = (mov) => {
   if (!mov || !ehMovimentoAtivo(mov)) return null;
-  if (ehJuncaoLegada(mov)) return MENSAGEM_JUNCAO_LEGADA;
-  if (!tipoCertificado(mov)) return 'Cancelamento não disponível para este tipo.';
-  if (!temProvenienciaDoServidor(mov)) return MENSAGEM_LEGADO_SEM_PROVA;
+  if (ehJuncaoLegada(mov)) return t("livestock.juncaoAntigaFeitaPeloNavegadorSemComprovacao", "Junção antiga, feita pelo navegador sem comprovação de efeito — não pode ser cancelada com segurança");
+  if (!tipoCertificado(mov)) return t("livestock.cancelamentoNaoDisponivelParaEsteTipo", "Cancelamento não disponível para este tipo.");
+  if (!temProvenienciaDoServidor(mov)) return t("livestock.registroAntigoSemComprovacaoIndividualDeEfeito", "Registro antigo sem comprovação individual de efeito — cancelamento temporariamente indisponível");
   return null;
 };

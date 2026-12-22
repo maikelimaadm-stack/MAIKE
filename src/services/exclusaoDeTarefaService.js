@@ -30,11 +30,6 @@ const ENTIDADE = 'LancamentoTarefa';
 /** Os eventos que contam como execução (os mesmos do servidor: `tarefaRegras.js`, `EVENTOS_DE_EXECUCAO`). */
 export const EVENTOS_DE_EXECUCAO = Object.freeze(['Início', 'Pausa', 'Retomada', 'Conclusão', 'Reabertura', 'Cancelamento']);
 
-export const MENSAGEM_TAREFA_COM_EXECUCAO = 'Essa tarefa já foi feita (tem execução). Ela não pode ser apagada, só cancelada.';
-export const MENSAGEM_TAREFA_JA_CANCELADA = 'Essa tarefa já foi feita (tem execução). Ela não pode ser apagada. Ela já está cancelada.';
-export const MENSAGEM_TAREFA_SO_NO_CELULAR = 'Essa tarefa ainda não tinha sido enviada. Ela foi apagada do celular.';
-export const MENSAGEM_TAREFA_JA_APAGADA = 'Essa tarefa já tinha sido apagada.';
-
 /**
  * A tarefa já teve execução? (pelos eventos do histórico e pelas ações ainda no celular)
  * @param {Array<{ evento?: unknown }>|null|undefined} eventos

@@ -1,4 +1,5 @@
 /** Hápticos leves no iOS (só no iOS; fora dele não faz nada; erros são engolidos). */
+import { textoEmPortugues } from "@/lib/i18n";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { ehIos } from "./escolhaNativaIos.js";
 
@@ -49,7 +50,7 @@ export function ligarHapticaIos(doc = document) {
     const botao = alvo.closest('button,[role="button"]');
     if (!botao || botao.disabled || botao.getAttribute("aria-disabled") === "true") return;
     const texto = botao.getAttribute("aria-label") || botao.textContent || "";
-    if (ACAO.test(texto)) void hapticaLeve();
+    if (ACAO.test(textoEmPortugues(texto))) void hapticaLeve();
   };
   doc.addEventListener("click", aoClicar, true);
   return () => doc.removeEventListener("click", aoClicar, true);

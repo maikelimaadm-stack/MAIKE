@@ -59,6 +59,19 @@ export const atualizarRegistroPorId = async (tx, clienteId, id, dados) =>
     select: SELECAO,
   });
 
+/**
+ * D-PROD-702 — quem usa a categoria: grupos de animais do pasto e linhas de entrada de animais (texto, sem FK) e regras
+ * de formulação (FK Restrict). Conta também o que ficou no histórico: o registro antigo continua citando a categoria.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id
+ */
+export const contarUsosDaCategoria = async (tx, clienteId, id) => {
+  const where = { cliente_id: clienteId, categoria_manejo_id: id };
+  const grupos = await tx.posicaoRebanho.count({ where });
+  const entradas = await tx.entradaAnimaisLinha.count({ where });
+  const formulacoes = await tx.formulacaoRegraCategoria.count({ where });
+  return { grupos, entradas, formulacoes };
+};
+
 export const excluirRegistroPorId = async (tx, clienteId, id) =>
   tx.categoriaManejo.delete({
     where: { cliente_id_id: { cliente_id: clienteId, id } },

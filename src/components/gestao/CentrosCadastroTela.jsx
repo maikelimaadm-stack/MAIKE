@@ -21,15 +21,16 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaGestao, useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
+import { t, tn } from "@/lib/i18n";
 
 /** Configuração de cada tela (mesma forma, rótulos e chaves próprios). */
 export const CONFIG_CENTROS = Object.freeze({
   custo: Object.freeze({
     tipo: /** @type {'custo'} */ ("custo"),
     tela: TELAS_GESTAO.CENTROS_CUSTO,
-    titulo: "Centros de Custo",
-    rotulo: "centro de custo",
-    plural: "centros de custo",
+    get titulo() { return t("finance.centrosDeCusto", "Centros de Custo"); },
+    get rotulo() { return t("finance.centroDeCusto2", "centro de custo"); },
+    get plural() { return t("finance.centrosDeCustoMinusculo", "centros de custo"); },
     storageKey: "colunas_centros_custo_v2",
     droppableId: "colunas-centros-custo",
     formId: "formulario-centro-custo-base1",
@@ -38,9 +39,9 @@ export const CONFIG_CENTROS = Object.freeze({
   resultado: Object.freeze({
     tipo: /** @type {'resultado'} */ ("resultado"),
     tela: TELAS_GESTAO.CENTROS_RESULTADO,
-    titulo: "Centros de Resultado",
-    rotulo: "centro de resultado",
-    plural: "centros de resultado",
+    get titulo() { return t("finance.centrosDeResultado", "Centros de Resultado"); },
+    get rotulo() { return t("finance.centroDeResultado2", "centro de resultado"); },
+    get plural() { return t("finance.centrosDeResultadoMinusculo", "centros de resultado"); },
     storageKey: "colunas_centros_resultado_v2",
     droppableId: "colunas-centros-resultado",
     formId: "formulario-centro-resultado-base1",
@@ -81,14 +82,14 @@ export default function CentrosCadastroTela({ tipo }) {
     queryKey: [queryRaiz, "page", empresaId, situacao],
     fetchPage,
     duplicateLabelField: "nome",
-    searchPlaceholder: `Buscar ${cfg.plural}…`,
+    searchPlaceholder: t("finance.buscar3", "Buscar {{plural}}…", { plural: cfg.plural }),
     exportFileName: cfg.exportFileName,
     exportColumns: CENTROS_COLUNAS,
     getExportFieldValue: getCentroFieldValue,
     getRecordTitle: (item) => (item?.id ? item.nome || capital(cfg.rotulo) : `Novo ${cfg.rotulo}`),
     getRecordCode: (item) => (item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (c) => [c.nome, c.descricao, c.numero, c.pai_nome].filter((v) => v != null).join(" "),
-    mapSearchSuggestion: (c) => ({ id: String(c.id), label: c.nome || capital(cfg.rotulo), secondary: c.pai_nome ? `em ${c.pai_nome}` : undefined }),
+    mapSearchSuggestion: (c) => ({ id: String(c.id), label: c.nome || capital(cfg.rotulo), secondary: c.pai_nome ? t("finance.emPai", "em {{nome}}", { nome: c.pai_nome }) : undefined }),
     matchRowId: (c, id) => String(c.id) === String(id),
     getRowId: (c) => String(c.id),
     findRowById: (rows, id) => rows.find((c) => String(c.id) === String(id)),
@@ -109,7 +110,7 @@ export default function CentrosCadastroTela({ tipo }) {
   empresaAtual.current = empresaId;
   /** @param {{ empresaId?: string|null } | undefined} v */
   const daEmpresaAtual = (v) => Boolean(v) && v.empresaId === empresaAtual.current;
-  const avisarEmpresaAnterior = () => notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
+  const avisarEmpresaAnterior = () => notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("finance.aGravacaoFeitaNaEmpresaAnteriorFoi", "A gravação feita na empresa anterior foi concluída."));
 
   const registroAtual = controller.editingItem;
   const proprioId = registroAtual?.id ?? null;
@@ -136,7 +137,7 @@ export default function CentrosCadastroTela({ tipo }) {
       invalidar();
       controller.recordHelpers.closeForm();
     }
-    notifyWarning("Atenção", mensagemErroGestao(err, fallback));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroGestao(err, fallback));
   };
 
   const mostrarRegistro = (registro) => {
@@ -158,9 +159,9 @@ export default function CentrosCadastroTela({ tipo }) {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", `${capital(cfg.rotulo)} criado`);
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.criado", "{{rotulo}} criado", { rotulo: capital(cfg.rotulo) }));
     },
-    onError: (err, v) => tratarErro(err, `Não foi possível salvar o ${cfg.rotulo}.`, v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelSalvarO", "Não foi possível salvar o {{rotulo}}.", { rotulo: cfg.rotulo }), v),
   });
 
   const updateMutation = useMutation({
@@ -174,14 +175,14 @@ export default function CentrosCadastroTela({ tipo }) {
       }
       if (!alterado) {
         controller.setIsEditing(false);
-        notifyInfo("Sem alterações", "Nada foi alterado.");
+        notifyInfo(t("finance.semAlteracoes", "Sem alterações"), t("finance.nadaFoiAlterado", "Nada foi alterado."));
         return;
       }
       invalidar();
       mostrarRegistro(registro);
-      notifySuccess("Sucesso", `${capital(cfg.rotulo)} atualizado`);
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.atualizado", "{{rotulo}} atualizado", { rotulo: capital(cfg.rotulo) }));
     },
-    onError: (err, v) => tratarErro(err, `Não foi possível salvar o ${cfg.rotulo}.`, v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelSalvarO", "Não foi possível salvar o {{rotulo}}.", { rotulo: cfg.rotulo }), v),
   });
 
   const inativarMutation = useMutation({
@@ -194,13 +195,13 @@ export default function CentrosCadastroTela({ tipo }) {
       if (controller.showForm && ok.some((id) => String(id) === String(controller.editingItem?.id))) {
         controller.recordHelpers.closeForm();
       }
-      if (ok.length) notifySuccess("Sucesso", ok.length === 1 ? `${capital(cfg.rotulo)} inativado` : `${ok.length} ${cfg.plural} inativados`);
+      if (ok.length) notifySuccess(t("common.sucesso", "Sucesso"), ok.length === 1 ? t("finance.inativado", "{{rotulo}} inativado", { rotulo: capital(cfg.rotulo) }) : t("finance.inativados", "{{nOk}} {{plural}} inativados", { nOk: ok.length, plural: cfg.plural }));
       if (falhas.length) {
-        const motivo = mensagemErroGestao(falhas[0].erro, `Não foi possível inativar o ${cfg.rotulo}.`);
-        notifyError("Atenção", falhas.length === 1 ? motivo : `${falhas.length} ${cfg.plural} não puderam ser inativados. ${motivo}`);
+        const motivo = mensagemErroGestao(falhas[0].erro, t("finance.naoFoiPossivelInativarO", "Não foi possível inativar o {{rotulo}}.", { rotulo: cfg.rotulo }));
+        notifyError(t("common.atencao", "Atenção"), falhas.length === 1 ? motivo : t("finance.naoPuderamSerInativados", "{{nFalhas}} {{plural}} não puderam ser inativados. {{motivo}}", { nFalhas: falhas.length, plural: cfg.plural, motivo }));
       }
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível inativar.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelInativar", "Não foi possível inativar."), v),
   });
 
   const reativarMutation = useMutation({
@@ -210,14 +211,14 @@ export default function CentrosCadastroTela({ tipo }) {
       invalidar();
       if (!daEmpresaAtual(v)) return avisarEmpresaAnterior();
       if (registro && typeof registro === "object") mostrarRegistro(registro);
-      notifySuccess("Sucesso", `${capital(cfg.rotulo)} reativado`);
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.reativado", "{{rotulo}} reativado", { rotulo: capital(cfg.rotulo) }));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível reativar.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelReativar", "Não foi possível reativar."), v),
   });
 
   submitRef.current = async (data) => {
     if (!podeGravar) {
-      notifyWarning("Atenção", "Selecione uma empresa antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("finance.selecioneUmaEmpresaAntesDeGravar", "Selecione uma empresa antes de gravar."));
       return;
     }
     const original = controller.editingItem;
@@ -225,9 +226,9 @@ export default function CentrosCadastroTela({ tipo }) {
       if (!acoes.editar) return;
       if (original.ativo !== false && /** @type {any} */ (data).ativo === false) {
         const ok = await confirmar({
-          titulo: `Inativar ${cfg.rotulo}`,
-          descricao: `Inativar este ${cfg.rotulo}? Ele deixa de ser oferecido para novos vínculos; nada é apagado.`,
-          textoConfirmar: "Inativar",
+          titulo: t("finance.inativar2", "Inativar {{rotulo}}", { rotulo: cfg.rotulo }),
+          descricao: t("finance.inativarEsteEleDeixaDeSerOferecido", "Inativar este {{rotulo}}? Ele deixa de ser oferecido para novos vínculos; nada é apagado.", { rotulo: cfg.rotulo }),
+          textoConfirmar: t("finance.inativar", "Inativar"),
           perigo: true,
         });
         if (!ok) return;
@@ -247,15 +248,15 @@ export default function CentrosCadastroTela({ tipo }) {
   const podeReativar = acoes.editar && podeGravar && controller.showForm && registroAtual?.id && registroAtual.ativo === false;
 
   const listErrorMessage = useMemo(
-    () => mensagemErroGestao(controller.listaQueryError, `Não foi possível carregar os ${cfg.plural}. Verifique sua conexão e tente novamente.`),
+    () => mensagemErroGestao(controller.listaQueryError, t("finance.naoFoiPossivelCarregarOsVerifiqueSua", "Não foi possível carregar os {{plural}}. Verifique sua conexão e tente novamente.", { plural: cfg.plural })),
     [controller.listaQueryError, cfg.plural],
   );
 
   let aviso = null;
   if (!empresaId) {
-    aviso = <AvisoGestao testId="gestao-sem-empresa">Selecione uma empresa no topo da tela para ver e gravar {cfg.plural}.</AvisoGestao>;
+    aviso = <AvisoGestao testId="gestao-sem-empresa">{tn("finance.selecioneUmaEmpresaNoTopoDaTela2", "Selecione uma empresa no topo da tela para ver e gravar {{plural}}.", { plural: cfg.plural })}</AvisoGestao>;
   } else if (!acoes.carregando && !acoes.ver) {
-    aviso = <AvisoGestao testId="gestao-sem-permissao">Você não tem permissão para visualizar {cfg.titulo}.</AvisoGestao>;
+    aviso = <AvisoGestao testId="gestao-sem-permissao">{tn("finance.voceNaoTemPermissaoParaVisualizar", "Você não tem permissão para visualizar {{titulo}}.", { titulo: cfg.titulo })}</AvisoGestao>;
   }
 
   const vinculos =
@@ -275,7 +276,7 @@ export default function CentrosCadastroTela({ tipo }) {
       <CadastroBase1Screen
         permissaoExplicita
         workspaceTitle={cfg.titulo}
-        searchPlaceholder={`Buscar ${cfg.plural}…`}
+        searchPlaceholder={t("finance.buscar3", "Buscar {{plural}}…", { plural: cfg.plural })}
         formId={cfg.formId}
         columnsForCardsToolbar={CENTROS_COLUNAS}
         controller={{ ...controller, saving }}
@@ -287,13 +288,13 @@ export default function CentrosCadastroTela({ tipo }) {
         showEdit={podeGravar && acoes.editar}
         showDelete={podeGravar && acoes.editar}
         additionalMoreActions={
-          podeReativar ? [{ key: "reativar", label: `Reativar ${cfg.rotulo}`, onSelect: () => reativarMutation.mutate({ empresaId: /** @type {string} */ (empresaId), id: String(registroAtual.id) }) }] : null
+          podeReativar ? [{ key: "reativar", label: t("finance.reativar", "Reativar {{rotulo}}", { rotulo: cfg.rotulo }), onSelect: () => reativarMutation.mutate({ empresaId: /** @type {string} */ (empresaId), id: String(registroAtual.id) }) }] : null
         }
         deleteDialog={{
-          title: `Inativar ${cfg.rotulo}`,
-          confirmText: "Inativar",
-          descriptionOne: `Inativar este ${cfg.rotulo}? Nada é apagado; ele pode ser reativado. Centros com filhos ativos não podem ser inativados.`,
-          descriptionMany: (n) => `Inativar ${n} ${cfg.plural}? Nada é apagado; eles podem ser reativados.`,
+          title: t("finance.inativar2", "Inativar {{rotulo}}", { rotulo: cfg.rotulo }),
+          confirmText: t("finance.inativar", "Inativar"),
+          descriptionOne: t("finance.inativarEsteNadaEApagadoElePode", "Inativar este {{rotulo}}? Nada é apagado; ele pode ser reativado. Centros com filhos ativos não podem ser inativados.", { rotulo: cfg.rotulo }),
+          descriptionMany: (n) => t("finance.inativarNadaEApagadoElesPodemSer", "Inativar {{n}} {{plural}}? Nada é apagado; eles podem ser reativados.", { n, plural: cfg.plural }),
         }}
         recordForm={
           <>
@@ -309,7 +310,7 @@ export default function CentrosCadastroTela({ tipo }) {
               erroPais={
                 // D-PROD-567: falha ao carregar os pais aparece no campo (antes ficava vazio, como se não houvesse centros).
                 opcoesPai.isError && editandoForm
-                  ? `Não foi possível carregar os centros pai. ${mensagemErroGestao(opcoesPai.error, "Feche e abra o registro para tentar de novo.")}`.trim()
+                  ? t("finance.naoFoiPossivelCarregarOsCentrosPai", "Não foi possível carregar os centros pai. {{mensagem}}", { mensagem: mensagemErroGestao(opcoesPai.error, t("finance.fecheEAbraORegistroParaTentar", "Feche e abra o registro para tentar de novo.")) }).trim()
                   : null
               }
             />
@@ -323,7 +324,7 @@ export default function CentrosCadastroTela({ tipo }) {
             droppableId={cfg.droppableId}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
-            emptyText={empresaId ? `Nenhum ${cfg.rotulo} encontrado` : "Selecione uma empresa"}
+            emptyText={empresaId ? t("finance.nenhumEncontrado", "Nenhum {{rotulo}} encontrado", { rotulo: cfg.rotulo }) : t("finance.selecioneUmaEmpresa", "Selecione uma empresa")}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}

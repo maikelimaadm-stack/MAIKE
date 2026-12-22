@@ -25,8 +25,9 @@
 import { comparar, ehCanonico, ehPositivo, formatarMoeda, formatarNumero, lerNumeroLocal, somar } from './dinheiroDecimal.js';
 import { ehDiaValido, formatarDia } from './diaCivil.js';
 import { corpoDaEscolha, pendenciaDoLote } from './estoqueLotesRegras.js';
+import { t } from './i18n/estado.js';
 
-export const LOCALE_ABASTECIMENTO = 'pt-BR';
+export const LOCALE_ABASTECIMENTO = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 
 export const LIMITES_ABASTECIMENTO = Object.freeze({
   QUANTIDADE: Object.freeze({ inteiros: 10, casas: 4 }),
@@ -48,7 +49,7 @@ export const LIMITES_CUSTO_EXTERNO = Object.freeze({ inteiros: 10, casas: 2 });
 export const ORIGEM_ESTOQUE = 'ESTOQUE';
 export const ORIGEM_EXTERNO = 'EXTERNO';
 export const ORIGENS_ABASTECIMENTO = Object.freeze([ORIGEM_ESTOQUE, ORIGEM_EXTERNO]);
-export const ROTULO_ORIGEM_ABASTECIMENTO = Object.freeze(/** @type {Record<string, string>} */ ({ ESTOQUE: 'Estoque da fazenda', EXTERNO: 'Posto externo' }));
+export const ROTULO_ORIGEM_ABASTECIMENTO = Object.freeze(/** @type {Record<string, string>} */ ({ get ESTOQUE() { return t("machinery.estoqueDaFazenda", "Estoque da fazenda"); }, get EXTERNO() { return t("machinery.postoExterno2", "Posto externo"); } }));
 /** A origem do formulário ou do registro (ausente = `ESTOQUE`). @param {unknown} v */
 export const origemDe = (v) => (v && typeof v === 'object' && /** @type {any} */ (v).origem === ORIGEM_EXTERNO ? ORIGEM_EXTERNO : ORIGEM_ESTOQUE);
 /** O formulário ou o registro é de posto externo? @param {unknown} v */
@@ -104,7 +105,7 @@ export const rotuloDaUnidade = (u) => {
  * KG → kg, não litros; SACO → kg, não sacos; L (ou desconhecida) → nenhuma.
  * @param {unknown} u @returns {string|null}
  */
-export const dicaDaUnidadeDoProduto = (u) => (u === 'KG' ? DICA_PRODUTO_EM_KG : u === 'SACO' ? DICA_PRODUTO_EM_SACO : null);
+export const dicaDaUnidadeDoProduto = (u) => (u === 'KG' ? t("machinery.esteProdutoEControladoEmQuilosDigite", "Este Produto é controlado em quilos: digite kg, não os litros da bomba.") : u === 'SACO' ? t("machinery.esteProdutoEEmSacosComEstoque", "Este Produto é em sacos, com estoque em quilos: digite kg (não sacos nem os litros da bomba).") : null);
 
 /** @param {unknown} tipo */
 export const medidorExigeLeitura = (tipo) => typeof tipo === 'string' && MEDIDORES_CONTADOR.includes(tipo);
@@ -241,7 +242,7 @@ export const medidorDoFormulario = (form) => {
 
 /** @param {string} motivo */
 const mensagemDoNumero = (motivo) =>
-  motivo === 'casas' ? 'No máximo 4 casas decimais.' : motivo === 'limite' ? 'Número grande demais.' : 'Número inválido (use vírgula para decimais, ex.: 80,5).';
+  motivo === 'casas' ? t("machinery.noMaximo4CasasDecimais", "No máximo 4 casas decimais.") : motivo === 'limite' ? t("machinery.numeroGrandeDemais", "Número grande demais.") : t("machinery.numeroInvalidoUseVirgulaParaDecimaisEx", "Número inválido (use vírgula para decimais, ex.: 80,5).");
 
 /**
  * D-PROD-567: leitura digitada menor que a última leitura do medidor (a vigente que a tela mostra), num dia igual
@@ -259,7 +260,7 @@ export const erroDaLeituraAbaixoDaVigente = (form, vigente, unidade = '') => {
   const lida = lerNumeroLocal(form?.medidor_leitura, LOCALE_ABASTECIMENTO, LIMITES_ABASTECIMENTO.LEITURA);
   if (!lida.ok || comparar(/** @type {string} */ (lida.valor), referencia) >= 0) return null;
   const sufixo = unidade ? ` ${unidade}` : '';
-  return `Menor que a última leitura (${formatarLeitura(referencia)}${sufixo} em ${formatarDiaAbastecimento(diaReferencia)}).`;
+  return t("machinery.menorQueAUltimaLeituraEm", "Menor que a última leitura ({{referencia}}{{sufixo}} em {{diaReferencia}}).", { referencia: formatarLeitura(referencia), sufixo, diaReferencia: formatarDiaAbastecimento(diaReferencia) });
 };
 
 /**
@@ -274,45 +275,45 @@ export const erroDaLeituraAbaixoDaVigente = (form, vigente, unidade = '') => {
 export const validarFormulario = (form, ctx = {}) => {
   /** @type {Record<string, string>} */
   const erros = {};
-  if (!idDe(form?.bem)) erros.bem = 'Escolha a máquina ou veículo.';
-  if (!idDe(form?.produto)) erros.produto = 'Escolha o Produto.';
+  if (!idDe(form?.bem)) erros.bem = t("machinery.escolhaAMaquinaOuVeiculo", "Escolha a máquina ou veículo.");
+  if (!idDe(form?.produto)) erros.produto = t("machinery.escolhaOProduto", "Escolha o Produto.");
   else {
     // Tanque e local dependem do Produto: só cobrados (e só visíveis) depois dele.
-    if (!idDe(form?.tanque_id)) erros.tanque_id = 'Escolha qual tanque será abastecido.';
+    if (!idDe(form?.tanque_id)) erros.tanque_id = t("machinery.escolhaQualTanqueSeraAbastecido", "Escolha qual tanque será abastecido.");
     // Posto externo (D-PROD-211): não há local; o combustível não sai do estoque.
-    if (!ehExterno(form) && !idDe(form?.local_estoque_id)) erros.local_estoque_id = 'Escolha de qual local do estoque sai o Produto.';
+    if (!ehExterno(form) && !idDe(form?.local_estoque_id)) erros.local_estoque_id = t("machinery.escolhaDeQualLocalDoEstoqueSai", "Escolha de qual local do estoque sai o Produto.");
   }
   if (ehExterno(form)) {
     const custo = lerNumeroLocal(form?.custo_total, LOCALE_ABASTECIMENTO, LIMITES_CUSTO_EXTERNO);
     if (!custo.ok) {
       erros.custo_total =
         custo.motivo === 'vazio'
-          ? 'Informe o valor total da nota do posto.'
+          ? t("machinery.informeOValorTotalDaNotaDo", "Informe o valor total da nota do posto.")
           : custo.motivo === 'casas'
-            ? 'No máximo 2 casas decimais (centavos).'
+            ? t("machinery.noMaximo2CasasDecimaisCentavos", "No máximo 2 casas decimais (centavos).")
             : mensagemDoNumero(String(custo.motivo));
-    } else if (!ehPositivo(/** @type {string} */ (custo.valor))) erros.custo_total = 'Informe um valor maior que zero.';
+    } else if (!ehPositivo(/** @type {string} */ (custo.valor))) erros.custo_total = t("machinery.informeUmValorMaiorQueZero", "Informe um valor maior que zero.");
   }
   const dia = texto(form?.data_operacional);
-  if (!ehDiaValido(dia)) erros.data_operacional = 'Informe a data do abastecimento.';
-  else if (ctx.hoje && ehDiaValido(ctx.hoje) && dia > ctx.hoje) erros.data_operacional = 'A data não pode ser posterior a hoje na fazenda.';
+  if (!ehDiaValido(dia)) erros.data_operacional = t("machinery.informeADataDoAbastecimento", "Informe a data do abastecimento.");
+  else if (ctx.hoje && ehDiaValido(ctx.hoje) && dia > ctx.hoje) erros.data_operacional = t("machinery.aDataNaoPodeSerPosteriorA", "A data não pode ser posterior a hoje na fazenda.");
   const unidade = ctx.unidade === undefined ? unidadeDoFormulario(form) : unidadeDoAbastecimentoDoProduto(ctx.unidade);
   const quantidade = lerNumeroLocal(form?.quantidade, LOCALE_ABASTECIMENTO, LIMITES_ABASTECIMENTO.QUANTIDADE);
-  if (!quantidade.ok) erros.quantidade = quantidade.motivo === 'vazio' ? 'Informe a quantidade abastecida.' : mensagemDoNumero(String(quantidade.motivo));
-  else if (!ehPositivo(/** @type {string} */ (quantidade.valor))) erros.quantidade = 'Informe uma quantidade maior que zero.';
+  if (!quantidade.ok) erros.quantidade = quantidade.motivo === 'vazio' ? t("machinery.informeAQuantidadeAbastecida", "Informe a quantidade abastecida.") : mensagemDoNumero(String(quantidade.motivo));
+  else if (!ehPositivo(/** @type {string} */ (quantidade.valor))) erros.quantidade = t("machinery.informeUmaQuantidadeMaiorQueZero", "Informe uma quantidade maior que zero.");
   else if (unidade === 'L' && ehCanonico(ctx.capacidadeLitros) && comparar(/** @type {string} */ (quantidade.valor), /** @type {string} */ (ctx.capacidadeLitros)) > 0) {
-    erros.quantidade = 'Os litros passam da capacidade nominal do tanque.';
+    erros.quantidade = t("machinery.osLitrosPassamDaCapacidadeNominalDo", "Os litros passam da capacidade nominal do tanque.");
   }
   if (medidorExigeLeitura(medidorDoFormulario(form))) {
     const leitura = lerNumeroLocal(form?.medidor_leitura, LOCALE_ABASTECIMENTO, LIMITES_ABASTECIMENTO.LEITURA);
-    if (!leitura.ok) erros.medidor_leitura = leitura.motivo === 'vazio' ? 'Informe a leitura do medidor.' : mensagemDoNumero(String(leitura.motivo));
+    if (!leitura.ok) erros.medidor_leitura = leitura.motivo === 'vazio' ? t("machinery.informeALeituraDoMedidor", "Informe a leitura do medidor.") : mensagemDoNumero(String(leitura.motivo));
     else if (ctx.leituraVigente) {
       const abaixo = erroDaLeituraAbaixoDaVigente(form, ctx.leituraVigente, ctx.unidadeMedidor);
       if (abaixo) erros.medidor_leitura = abaixo;
     }
   }
-  if (texto(form?.observacao).length > 500) erros.observacao = 'No máximo 500 caracteres.';
-  if (texto(form?.referencia_externa).length > 64) erros.referencia_externa = 'No máximo 64 caracteres.';
+  if (texto(form?.observacao).length > 500) erros.observacao = t("machinery.noMaximo500Caracteres", "No máximo 500 caracteres.");
+  if (texto(form?.referencia_externa).length > 64) erros.referencia_externa = t("machinery.noMaximo64Caracteres", "No máximo 64 caracteres.");
   // D-PROD-282 em todas as telas: combustível com lote, do estoque — a soma dos lotes e a confirmação do vencido.
   if (!ehExterno(form) && !erros.quantidade) {
     const pendencia = pendenciaDoLote({ produto: form?.produto, erroLote: form?.erroLote, loteVencido: form?.loteVencido, confirmaVencido: form?.confirmaVencido });
@@ -436,14 +437,14 @@ export const formatarQuantidadeCurta = (v, unidade) => {
 /** Leitura do medidor ("1550.5000" → "1.550,5"). @param {unknown} v */
 export const formatarLeitura = (v) => formatarNumero(v, { locale: LOCALE_ABASTECIMENTO, casasMin: 0, casasMax: 4 });
 /** Custo em reais (até 4 casas: "5.2768" → "R$ 5,2768"; "354.6000" → "R$ 354,60"). @param {unknown} v */
-export const formatarCusto = (v) => formatarMoeda(v, { locale: LOCALE_ABASTECIMENTO, moeda: 'BRL', casas: 2, casasMax: 4 });
+export const formatarCusto = (v) => formatarMoeda(v, { casasMax: 4 });
 /** @param {unknown} v */
 export const formatarDiaAbastecimento = (v) => formatarDia(v, LOCALE_ABASTECIMENTO);
 
 /** Unidade legível do medidor. */
 export const UNIDADE_MEDIDOR = Object.freeze(/** @type {Record<string, string>} */ ({ HORIMETRO: 'h', ODOMETRO: 'km', CICLOS: 'ciclos' }));
 /** Rótulo do campo de leitura conforme o medidor. */
-export const ROTULO_LEITURA = Object.freeze(/** @type {Record<string, string>} */ ({ HORIMETRO: 'Horímetro (h)', ODOMETRO: 'Odômetro (km)', CICLOS: 'Ciclos' }));
+export const ROTULO_LEITURA = Object.freeze(/** @type {Record<string, string>} */ ({ get HORIMETRO() { return t("machinery.horimetroH", "Horímetro (h)"); }, get ODOMETRO() { return t("machinery.odometroKm", "Odômetro (km)"); }, get CICLOS() { return t("machinery.ciclos2", "Ciclos"); } }));
 
 /**
  * D-PROD-211 — o snapshot do medidor gravado na confirmação (e devolvido pela
@@ -466,7 +467,7 @@ export const snapshotDoMedidor = (obj) => {
 };
 
 /** "Sim" / "Não" do intervalo confiável (sem leitura anterior: "Não (sem leitura anterior)"). @param {ReturnType<typeof snapshotDoMedidor>} s */
-export const textoDoIntervaloConfiavel = (s) => (!s ? '—' : s.confiavel ? 'Sim' : s.anterior ? 'Não' : 'Não (sem leitura anterior)');
+export const textoDoIntervaloConfiavel = (s) => (!s ? '—' : s.confiavel ? t("common.sim", "Sim") : s.anterior ? t("common.nao", "Não") : t("machinery.naoSemLeituraAnterior", "Não (sem leitura anterior)"));
 
 /** Centro de custo do snapshot ("—" sem ele). @param {any} registro */
 export const rotuloDoCentroDeCusto = (registro) => texto(registro?.centro_custo?.nome) || '—';
@@ -476,7 +477,7 @@ export const rotuloDoBem = (bem) => {
   if (!bem || typeof bem !== 'object') return '';
   const codigo = texto(bem.codigo_frota);
   const nome = texto(bem.nome);
-  return codigo && nome ? `${codigo} — ${nome}` : codigo || nome || (bem.numero != null ? `Bem nº ${bem.numero}` : '');
+  return codigo && nome ? `${codigo} — ${nome}` : codigo || nome || (bem.numero != null ? t("machinery.bemN", "Bem nº {{numero}}", { numero: bem.numero }) : '');
 };
 
 /**
@@ -530,23 +531,23 @@ const ehObjeto = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
  * @param {Record<string, any>} obj @param {string[]} chaves
  */
 const exigirChaves = (violacoes, onde, obj, chaves) => {
-  for (const k of chaves) if (!Object.prototype.hasOwnProperty.call(obj, k)) violacoes.push(`${onde}.${k}: ausente`);
+  for (const k of chaves) if (!Object.prototype.hasOwnProperty.call(obj, k)) violacoes.push(t("machinery.ausente", "{{onde}}.{{k}}: ausente", { onde, k }));
 };
 /** @param {string[]} v @param {string} onde @param {unknown} valor @param {RegExp} re @param {boolean} [nulo] */
 const exigirFormato = (v, onde, valor, re, nulo = false) => {
   if (nulo && valor === null) return;
-  if (typeof valor !== 'string' || !re.test(valor)) v.push(`${onde}: formato inválido (${JSON.stringify(valor)})`);
+  if (typeof valor !== 'string' || !re.test(valor)) v.push(t("machinery.formatoInvalido", "{{onde}}: formato inválido ({{valor}})", { onde, valor: JSON.stringify(valor) }));
 };
 /** @param {string[]} v @param {string} onde @param {unknown} valor @param {boolean} [nulo] */
 const exigirUnidade = (v, onde, valor, nulo = false) => {
   if (nulo && valor === null) return;
-  if (!ehUnidadeDeAbastecimento(valor)) v.push(`${onde}: unidade inválida (${JSON.stringify(valor)})`);
+  if (!ehUnidadeDeAbastecimento(valor)) v.push(t("machinery.unidadeInvalida", "{{onde}}: unidade inválida ({{valor}})", { onde, valor: JSON.stringify(valor) }));
 };
 /** Campos que saíram com a D-PROD-162 (fator, tipo de combustível, litros e KG separados). */
 const CHAVES_REMOVIDAS = ['tipo_combustivel', 'conversao', 'quantidade_litros', 'quantidade_kg', 'kg_por_litro', 'custo_unitario_kg'];
 /** @param {string[]} v @param {string} onde @param {Record<string, any>} obj */
 const recusarRemovidas = (v, onde, obj) => {
-  for (const k of CHAVES_REMOVIDAS) if (Object.prototype.hasOwnProperty.call(obj, k)) v.push(`${onde}.${k}: campo removido pela D-PROD-162`);
+  for (const k of CHAVES_REMOVIDAS) if (Object.prototype.hasOwnProperty.call(obj, k)) v.push(t("machinery.campoRemovidoPelaDProd162", "{{onde}}.{{k}}: campo removido pela D-PROD-162", { onde, k }));
 };
 
 const CHAVES_DETALHE = [
@@ -567,39 +568,39 @@ const CHAVES_PLANO = [
 const conferirMovimento = (v, onde, m) => {
   if (m === null) return;
   if (!ehObjeto(m)) {
-    v.push(`${onde}: não é objeto`);
+    v.push(t("machinery.naoEObjeto2", "{{onde}}: não é objeto", { onde }));
     return;
   }
   exigirChaves(v, onde, m, ['id', 'numero', 'status', 'tipo_movimentacao', 'tipo_detalhado', 'quantidade', 'unidade', 'valor_unitario', 'valor_total']);
   exigirFormato(v, `${onde}.quantidade`, m.quantidade, RE_4);
   exigirFormato(v, `${onde}.valor_unitario`, m.valor_unitario, RE_4);
   exigirFormato(v, `${onde}.valor_total`, m.valor_total, RE_4);
-  if (m.unidade !== null && typeof m.unidade !== 'string') v.push(`${onde}.unidade: não é texto`);
+  if (m.unidade !== null && typeof m.unidade !== 'string') v.push(t("machinery.unidadeNaoETexto", "{{onde}}.unidade: não é texto", { onde }));
 };
 
 /** @param {string[]} v @param {string} onde @param {any} medidor */
 const conferirMedidor = (v, onde, medidor) => {
   if (!ehObjeto(medidor)) {
-    v.push(`${onde}: não é objeto`);
+    v.push(t("machinery.naoEObjeto2", "{{onde}}: não é objeto", { onde }));
     return;
   }
   exigirFormato(v, `${onde}.leitura`, medidor.leitura, RE_4, true);
-  if (medidor.tipo === 'SEM_MEDIDOR' && medidor.leitura !== null) v.push(`${onde}.leitura: SEM_MEDIDOR com leitura`);
+  if (medidor.tipo === 'SEM_MEDIDOR' && medidor.leitura !== null) v.push(t("machinery.leituraSemMedidorComLeitura", "{{onde}}.leitura: SEM_MEDIDOR com leitura", { onde }));
 };
 
 /** @param {string[]} v @param {string} onde @param {any} fatias */
 const conferirFatias = (v, onde, fatias) => {
   if (!Array.isArray(fatias)) {
-    v.push(`${onde}: não é lista`);
+    v.push(t("machinery.naoELista", "{{onde}}: não é lista", { onde }));
     return;
   }
   fatias.forEach((f, i) => {
     const o = `${onde}[${i}]`;
     if (!ehObjeto(f)) {
-      v.push(`${o}: não é objeto`);
+      v.push(t("machinery.naoEObjeto3", "{{o}}: não é objeto", { o }));
       return;
     }
-    if (!Number.isInteger(f.ordem)) v.push(`${o}.ordem: não é inteiro`);
+    if (!Number.isInteger(f.ordem)) v.push(t("machinery.ordemNaoEInteiro", "{{o}}.ordem: não é inteiro", { o }));
     exigirFormato(v, `${o}.data_lote`, f.data_lote, RE_DIA, true);
     exigirFormato(v, `${o}.quantidade`, f.quantidade, RE_4);
     exigirFormato(v, `${o}.custo_unitario`, f.custo_unitario, RE_4);
@@ -610,7 +611,7 @@ const conferirFatias = (v, onde, fatias) => {
 /** @param {string[]} v @param {string} onde @param {any} c */
 const conferirConsumoDoAbastecimento = (v, onde, c) => {
   if (!ehObjeto(c)) {
-    v.push(`${onde}: não é objeto`);
+    v.push(t("machinery.naoEObjeto2", "{{onde}}: não é objeto", { onde }));
     return;
   }
   exigirChaves(v, onde, c, ['situacao', 'motivo', 'metrica', 'unidade_metrica', 'intervalo', 'quantidade', 'unidade', 'valor']);
@@ -619,7 +620,7 @@ const conferirConsumoDoAbastecimento = (v, onde, c) => {
   exigirFormato(v, `${onde}.quantidade`, c.quantidade, RE_4, true);
   exigirFormato(v, `${onde}.intervalo`, c.intervalo, RE_4, true);
   exigirUnidade(v, `${onde}.unidade`, c.unidade, true);
-  if (Object.prototype.hasOwnProperty.call(c, 'litros')) v.push(`${onde}.litros: campo removido pela D-PROD-162`);
+  if (Object.prototype.hasOwnProperty.call(c, 'litros')) v.push(t("machinery.litrosCampoRemovidoPelaDProd1622", "{{onde}}.litros: campo removido pela D-PROD-162", { onde }));
 };
 
 /**
@@ -629,26 +630,26 @@ const conferirConsumoDoAbastecimento = (v, onde, c) => {
  * @param {string[]} v @param {string} onde @param {any} d
  */
 const conferirVinculo = (v, onde, d) => {
-  if (Object.prototype.hasOwnProperty.call(d, 'origem') && !ORIGENS_ABASTECIMENTO.includes(d.origem)) v.push(`${onde}.origem: inválida (${JSON.stringify(d.origem)})`);
+  if (Object.prototype.hasOwnProperty.call(d, 'origem') && !ORIGENS_ABASTECIMENTO.includes(d.origem)) v.push(t("machinery.origemInvalida", "{{onde}}.origem: inválida ({{origem}})", { onde, origem: JSON.stringify(d.origem) }));
   for (const k of ['centro_custo']) {
-    if (Object.prototype.hasOwnProperty.call(d, k) && d[k] !== null && !ehObjeto(d[k])) v.push(`${onde}.${k}: não é objeto`);
+    if (Object.prototype.hasOwnProperty.call(d, k) && d[k] !== null && !ehObjeto(d[k])) v.push(t("machinery.naoEObjeto", "{{onde}}.{{k}}: não é objeto", { onde, k }));
   }
   if (Object.prototype.hasOwnProperty.call(d, 'medidor_leitura_anterior')) exigirFormato(v, `${onde}.medidor_leitura_anterior`, d.medidor_leitura_anterior, RE_4, true);
   if (Object.prototype.hasOwnProperty.call(d, 'medidor_delta')) exigirFormato(v, `${onde}.medidor_delta`, d.medidor_delta, RE_4, true);
-  if (Object.prototype.hasOwnProperty.call(d, 'intervalo_confiavel') && typeof d.intervalo_confiavel !== 'boolean') v.push(`${onde}.intervalo_confiavel: não é booleano`);
+  if (Object.prototype.hasOwnProperty.call(d, 'intervalo_confiavel') && typeof d.intervalo_confiavel !== 'boolean') v.push(t("machinery.intervaloConfiavelNaoEBooleano", "{{onde}}.intervalo_confiavel: não é booleano", { onde }));
 };
 
 /** @param {string[]} v @param {string} onde @param {any} d @param {boolean} detalhe */
 const conferirAbastecimento = (v, onde, d, detalhe) => {
   exigirChaves(v, onde, d, detalhe ? CHAVES_DETALHE : CHAVES_RESUMO);
   recusarRemovidas(v, onde, d);
-  if (!STATUS_ABASTECIMENTO.includes(d.status)) v.push(`${onde}.status: inválido (${JSON.stringify(d.status)})`);
+  if (!STATUS_ABASTECIMENTO.includes(d.status)) v.push(t("machinery.statusInvalido", "{{onde}}.status: inválido ({{status}})", { onde, status: JSON.stringify(d.status) }));
   if (!Number.isInteger(d.versao) || d.versao < 1) v.push(`${onde}.versao: inválida`);
   exigirFormato(v, `${onde}.data_operacional`, d.data_operacional, RE_DIA);
   exigirFormato(v, `${onde}.quantidade`, d.quantidade, RE_4);
   exigirUnidade(v, `${onde}.unidade`, d.unidade);
   exigirFormato(v, `${onde}.custo_total`, d.custo_total, RE_4);
-  if (typeof d.tanque_cheio !== 'boolean') v.push(`${onde}.tanque_cheio: não é booleano`);
+  if (typeof d.tanque_cheio !== 'boolean') v.push(t("machinery.tanqueCheioNaoEBooleano", "{{onde}}.tanque_cheio: não é booleano", { onde }));
   conferirMedidor(v, `${onde}.medidor`, d.medidor);
   conferirVinculo(v, onde, d);
   if (!detalhe) return;
@@ -657,11 +658,11 @@ const conferirAbastecimento = (v, onde, d, detalhe) => {
   conferirMovimento(v, `${onde}.movimentacao`, d.movimentacao);
   // D-PROD-211: o posto externo não tem movimento de estoque (nem estorno); o do estoque continua obrigatório.
   const externo = d.origem === 'EXTERNO';
-  if (externo && (d.movimentacao !== null || d.estorno !== null || d.local_estoque !== null)) v.push(`${onde}: EXTERNO com movimento, estorno ou local de estoque`);
+  if (externo && (d.movimentacao !== null || d.estorno !== null || d.local_estoque !== null)) v.push(t("machinery.externoComMovimentoEstornoOuLocalDe", "{{onde}}: EXTERNO com movimento, estorno ou local de estoque", { onde }));
   if (!externo && d.movimentacao === null) v.push(`${onde}.movimentacao: ausente`);
   conferirMovimento(v, `${onde}.estorno`, d.estorno);
-  if (d.status === 'CANCELADO' && ((!externo && d.estorno === null) || d.cancelamento === null)) v.push(`${onde}: CANCELADO sem estorno/cancelamento`);
-  if (d.status === 'CONFIRMADO' && (d.estorno !== null || d.cancelamento !== null)) v.push(`${onde}: CONFIRMADO com estorno/cancelamento`);
+  if (d.status === 'CANCELADO' && ((!externo && d.estorno === null) || d.cancelamento === null)) v.push(t("machinery.canceladoSemEstornoCancelamento", "{{onde}}: CANCELADO sem estorno/cancelamento", { onde }));
+  if (d.status === 'CONFIRMADO' && (d.estorno !== null || d.cancelamento !== null)) v.push(t("machinery.confirmadoComEstornoCancelamento", "{{onde}}: CONFIRMADO com estorno/cancelamento", { onde }));
   conferirFatias(v, `${onde}.fatias`, d.fatias);
   conferirConsumoDoAbastecimento(v, `${onde}.consumo`, d.consumo);
 };
@@ -714,7 +715,7 @@ const conferirConsumo = (v, r) => {
     exigirFormato(v, `${o}.intervalo`, it?.intervalo, RE_4, true);
     exigirUnidade(v, `${o}.unidade`, it?.unidade ?? null, true);
     if (ehObjeto(it) && !Object.prototype.hasOwnProperty.call(it, 'unidade_metrica')) v.push(`${o}.unidade_metrica: ausente`);
-    if (ehObjeto(it) && Object.prototype.hasOwnProperty.call(it, 'litros')) v.push(`${o}.litros: campo removido pela D-PROD-162`);
+    if (ehObjeto(it) && Object.prototype.hasOwnProperty.call(it, 'litros')) v.push(t("machinery.litrosCampoRemovidoPelaDProd162", "{{o}}.litros: campo removido pela D-PROD-162", { o }));
   });
 };
 

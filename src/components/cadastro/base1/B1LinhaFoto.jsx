@@ -4,6 +4,7 @@ import B1Escolha from "@/components/cadastro/base1/B1Escolha";
 import { ACOES_DO_MODELO, VAZIO_DO_MODELO } from "@/lib/base1/modeloMobile";
 import { menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
 import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
+import { t } from "@/lib/i18n";
 
 /**
  * MODELO BASE1 DO CELULAR — a linha de FOTO.
@@ -21,7 +22,7 @@ import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
  * @param {{ rotulo?: string, detalhe?: React.ReactNode, aoEscolher: (e: React.ChangeEvent<HTMLInputElement>) => void,
  *   varias?: boolean, desabilitado?: boolean, testId?: string }} props
  */
-export default function B1LinhaFoto({ rotulo = "Fotos", detalhe = null, aoEscolher, varias = true, desabilitado = false, testId = undefined }) {
+export default function B1LinhaFoto({ rotulo = t("common.fotos", "Fotos"), detalhe = null, aoEscolher, varias = true, desabilitado = false, testId = undefined }) {
   const botaoRef = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const cameraRef = React.useRef(/** @type {HTMLInputElement | null} */ (null));
   const galeriaRef = React.useRef(/** @type {HTMLInputElement | null} */ (null));
@@ -45,8 +46,8 @@ export default function B1LinhaFoto({ rotulo = "Fotos", detalhe = null, aoEscolh
           aria-label={`${VAZIO_DO_MODELO.adicionar} ${rotulo.toLowerCase()}`}
           data-testid={testId ? `${testId}-adicionar` : undefined}
         />
-        <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden disabled={desabilitado} aria-label="Tirar foto com a câmera" onChange={aoEscolher} data-b1-foto="camera" />
-        <input ref={galeriaRef} type="file" accept="image/*" multiple={varias} hidden disabled={desabilitado} aria-label="Escolher fotos da galeria" onChange={aoEscolher} data-b1-foto="galeria" />
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden disabled={desabilitado} aria-label={t("common.tirarFotoComACamera", "Tirar foto com a câmera")} onChange={aoEscolher} data-b1-foto="camera" />
+        <input ref={galeriaRef} type="file" accept="image/*" multiple={varias} hidden disabled={desabilitado} aria-label={t("common.escolherFotosDaGaleria", "Escolher fotos da galeria")} onChange={aoEscolher} data-b1-foto="galeria" />
       </B1Linha>
       {/* De onde vem a foto: o menu do modelo (a peça única de escolha). Escolher abre o seletor no mesmo toque. */}
       <B1Escolha

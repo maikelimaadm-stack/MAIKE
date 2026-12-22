@@ -22,8 +22,10 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from './authContext.js';
 import {
   TELAS, porQualquer, porTela, porTodas, apenasAdminTenant, autorizar, telaPermite, acessoTotal,
-  carregarAutorizacao, somenteCampos, acaoNaoPermitida, adminOuIsAdmin, porMapa, chaveMapaDoTipo,
+  carregarAutorizacao, somenteCampos, acaoNaoPermitida, adminOuIsAdmin, porMapa, chaveMapaDoTipo, nomearGuarda,
 } from './autorizacaoTela.js';
+import { entidadeDaLinhaDoTempo } from '../../modules/auditoria/linhaDoTempoEntidades.js';
+import { AppError } from '../errors/AppError.js';
 
 const T = TELAS;
 /** Criar/alterar/excluir pela tela do cadastro, com telas extras (cadastro rápido). */
@@ -164,6 +166,13 @@ const referenciasDaEntidade = autorizar((req, aut) => {
   return { referencias: entidade ?? null };
 });
 
+/** D-PROD-703 — a tela é a da entidade pedida; fora da lista fechada, 404 (a lista não é segredo, o registro é). */
+const linhaDoTempoVer = nomearGuarda(autorizar((req, aut) => {
+  const alvo = entidadeDaLinhaDoTempo(/** @type {any} */ (req.params)?.entidade);
+  if (!alvo) throw new AppError('REGISTRO_GLOBAL_NOT_FOUND', 'registro não encontrado nesta fazenda');
+  return telaPermite(aut, alvo.tela, 'visualizar') ? true : { tela: alvo.tela.tela, acao: 'visualizar' };
+}), 'tela_da_entidade');
+
 export const GUARDAS = Object.freeze({
   // ── Mapa Geral: suplementação, cochos/depósitos e estoque ──
   suplementacaoLote: {
@@ -212,6 +221,8 @@ export const GUARDAS = Object.freeze({
   },
   // D-PROD-161 (Estoque P0): reconciliação somente leitura do estoque físico; sem tela no produto atual.
   estoqueFisico: { reconciliar: SO_ADMIN },
+  // D-PROD-702: diagnóstico de integridade (somente leitura) de todos os módulos do cliente.
+  diagnosticoIntegridade: { ver: SO_ADMIN },
   // D-PROD-255 (Estoque E1/E2, P1-04): consultas de saldo e de movimentos pela tela `sup-estoque` (visualizar).
   // D-PROD-257: `entrada` (ação extra da mesma tela) cria, edita a observação e exclui a entrada. `ajuste` segue reservada.
   // D-PROD-264: `saida` (saída manual e motivos de saída); `formulario` = seletores comuns da entrada e da saída.
@@ -344,6 +355,8 @@ export const GUARDAS = Object.freeze({
     manejar: porMapa((request) => chaveMapaDoTipo(request?.body?.tipo)),
     baixar: porMapa((request) => chaveMapaDoTipo(request?.body?.tipo)),
   },
+  // D-PROD-702 — a verificação do rebanho lê a fazenda inteira e não tem tela.
+  rebanhoVerificacao: { ver: SO_ADMIN },
   lancarAtividade: { ver: porTela(T.LANCAR_ATIVIDADE, 'visualizar'), criar: porTela(T.LANCAR_ATIVIDADE, 'novo'), editar: porTela(T.LANCAR_ATIVIDADE, 'editar'), excluir: porTela(T.LANCAR_ATIVIDADE, 'excluir') },
   // D-PROD-644 — manutenção do bem e plano de preventiva: a tela de Bens do Patrimônio OU a de Lançar atividade (a
   // manutenção também é lançada de dentro de um serviço), com a mesma ação de cada uma.
@@ -377,5 +390,7 @@ export const GUARDAS = Object.freeze({
   semTela: SO_ADMIN,
   // D-PROD-599 — automações do MAK IA: a regra fala pela empresa toda, só o administrador do tenant.
   automacoes: { admin: SO_ADMIN },
+  // D-PROD-703 — linha do tempo de um registro: quem vê a tela dele.
+  linhaDoTempo: { ver: linhaDoTempoVer },
 });
 

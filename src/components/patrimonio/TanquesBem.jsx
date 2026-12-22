@@ -8,6 +8,7 @@ import { listarOpcoesBem } from "@/services/bemPatrimonialService";
 import { SELO_UNIDADE_DO_PRODUTO, UNIDADES_ESTOQUE_TANQUE, unidadeEfetivaDoEstoque } from "@/lib/patrimonioDominio";
 import { LIMITES_BEM, LIMITE_PRODUTOS_POR_TANQUE, LIMITE_TANQUES_ATIVOS, LOCALE_BEM, novaChave, produtoDoTanque } from "@/components/patrimonio/bemFormulario";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t, tn } from "@/lib/i18n";
 
 /** @typedef {import('./bemFormulario').TanqueForm} TanqueForm */
 /** @typedef {import('./bemFormulario').ProdutoDoTanque} ProdutoDoTanque */
@@ -25,25 +26,19 @@ const seloDaUnidade = (u) => (u ? /** @type {Record<string, string>} */ (SELO_UN
 
 /** Filtro de unidade do seletor (achado D8; D-PROD-169 com os sacos): Todos (padrão), Litros, Quilos, Sacos. */
 const OPCOES_FILTRO_UNIDADE = [
-  { value: "TODAS", label: "Todos" },
-  { value: "L", label: "Litros (L)" },
-  { value: "KG", label: "Quilos (kg)" },
-  { value: "SACO", label: "Sacos (estoque em kg)" },
+  { value: "TODAS", get label() { return t("common.todos", "Todos"); } },
+  { value: "L", get label() { return t("common.litrosL", "Litros (L)"); } },
+  { value: "KG", get label() { return t("common.quilosKg", "Quilos (kg)"); } },
+  { value: "SACO", get label() { return t("machinery.sacosEstoqueEmKg", "Sacos (estoque em kg)"); } },
 ];
 
 /** Motivo por que um Produto aceito já não serve (riscado na tela). */
 const MOTIVO_RECUSA = /** @type {Record<string, string>} */ ({
-  inativo: "inativo",
-  outra_empresa: "outra fazenda",
-  unidade_incompativel: "unidade não aceita",
-  inexistente: "não está mais disponível",
+  get inativo() { return t("activities.inativo", "inativo"); },
+  get outra_empresa() { return t("machinery.outraFazenda", "outra fazenda"); },
+  get unidade_incompativel() { return t("machinery.unidadeNaoAceita", "unidade não aceita"); },
+  get inexistente() { return t("machinery.naoEstaMaisDisponivel", "não está mais disponível"); },
 });
-
-export const AVISO_TANQUE_SEM_PRODUTO = "Este tanque não pode ser abastecido até ter um Produto aceito.";
-export const AVISO_PRODUTO_EM_KG = "Produto em quilos ou em sacos tem estoque em quilos: no abastecimento digita-se kg, não sacos nem os litros da bomba.";
-/** Regra dos Produtos aceitos (D-PROD-169), sob os tanques. */
-export const NOTA_PRODUTOS_ACEITOS =
-  "Os Produtos aceitos vêm do estoque desta fazenda, em qualquer unidade (litros, quilos ou sacos). O abastecimento baixa do estoque exatamente a quantidade digitada, na unidade de estoque do Produto (litros para L; quilos para KG e SACO); a capacidade do tanque só é conferida para Produto em litros.";
 
 /**
  * Motivo de recusa de um Produto aceito: o que o servidor apontou no último
@@ -52,7 +47,7 @@ export const NOTA_PRODUTOS_ACEITOS =
  * @param {ProdutoDoTanque} p @param {ProdutoRecusado|null} recusa
  */
 const motivoDoProduto = (p, recusa) => {
-  if (recusa && recusa.produto_id === p.id) return MOTIVO_RECUSA[recusa.reason] ?? "recusado";
+  if (recusa && recusa.produto_id === p.id) return MOTIVO_RECUSA[recusa.reason] ?? t("machinery.recusado", "recusado");
   if (!p.ativo) return MOTIVO_RECUSA.inativo;
   if (!p.unidade || !UNIDADES_ESTOQUE_TANQUE.includes(p.unidade)) return MOTIVO_RECUSA.unidade_incompativel;
   return null;
@@ -98,20 +93,20 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
 
   const adicionar = () => {
     if (ativos >= LIMITE_TANQUES_ATIVOS) {
-      notifyWarning("Atenção", `Um bem pode ter no máximo ${LIMITE_TANQUES_ATIVOS} tanques ativos.`);
+      notifyWarning(t("common.atencao", "Atenção"), t("machinery.umBemPodeTerNoMaximoTanques", "Um bem pode ter no máximo {{LIMITE_TANQUES_ATIVOS}} tanques ativos.", { LIMITE_TANQUES_ATIVOS }));
       return;
     }
     onChange((atual) => [...atual, { chave: novaChave("tanque"), id: null, identificador: "", capacidade: "", observacao: "", ativo: true, produtos: [] }]);
     limparErro("tanques");
   };
 
-  /** @param {TanqueForm} t */
-  const alternarSituacao = (t) => {
-    if (!t.ativo && ativos >= LIMITE_TANQUES_ATIVOS) {
-      notifyWarning("Atenção", `Um bem pode ter no máximo ${LIMITE_TANQUES_ATIVOS} tanques ativos.`);
+  /** @param {TanqueForm} tt */
+  const alternarSituacao = (tt) => {
+    if (!tt.ativo && ativos >= LIMITE_TANQUES_ATIVOS) {
+      notifyWarning(t("common.atencao", "Atenção"), t("machinery.umBemPodeTerNoMaximoTanques", "Um bem pode ter no máximo {{LIMITE_TANQUES_ATIVOS}} tanques ativos.", { LIMITE_TANQUES_ATIVOS }));
       return;
     }
-    alterar(t.chave, { ativo: !t.ativo });
+    alterar(tt.chave, { ativo: !tt.ativo });
     limparErro("tanques");
   };
 
@@ -122,18 +117,18 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
     if (recusa) onRetirarRecusado?.();
   };
 
-  /** @param {TanqueForm} t @param {number} i @param {any} opcao */
-  const aceitar = (t, i, opcao) => {
+  /** @param {TanqueForm} tt @param {number} i @param {any} opcao */
+  const aceitar = (tt, i, opcao) => {
     const produto = produtoDoTanque(opcao);
     if (!produto) return;
     onChange((atual) =>
       atual.map((x) => {
-        if (x.chave !== t.chave || x.produtos.some((p) => p.id === produto.id)) return x;
+        if (x.chave !== tt.chave || x.produtos.some((p) => p.id === produto.id)) return x;
         if (x.produtos.length >= LIMITE_PRODUTOS_POR_TANQUE) return x;
         return { ...x, produtos: [...x.produtos, produto] };
       }),
     );
-    if (t.produtos.length >= LIMITE_PRODUTOS_POR_TANQUE) notifyWarning("Atenção", `Um tanque aceita no máximo ${LIMITE_PRODUTOS_POR_TANQUE} Produtos.`);
+    if (tt.produtos.length >= LIMITE_PRODUTOS_POR_TANQUE) notifyWarning(t("common.atencao", "Atenção"), t("machinery.umTanqueAceitaNoMaximoProdutos", "Um tanque aceita no máximo {{LIMITE_PRODUTOS_POR_TANQUE}} Produtos.", { LIMITE_PRODUTOS_POR_TANQUE }));
     limparErro(`tanques.${i}.produtos`);
   };
 
@@ -146,36 +141,36 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
 
   return (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-tanques">
-      {tanques.length === 0 ? <B1TextoDeApoio classeNoComputador="col-span-12 text-xs text-[var(--ds-texto-2)]">Nenhum tanque.</B1TextoDeApoio> : null}
-      {tanques.map((t, i) => {
-        const nome = nomeDoTanque(t, i);
-        const travado = readOnly || !t.ativo;
-        const filtro = filtros[t.chave] ?? "TODAS";
-        const cheio = t.produtos.length >= LIMITE_PRODUTOS_POR_TANQUE;
+      {tanques.length === 0 ? <B1TextoDeApoio classeNoComputador="col-span-12 text-xs text-[var(--ds-texto-2)]">{t("machinery.nenhumTanque", "Nenhum tanque.")}</B1TextoDeApoio> : null}
+      {tanques.map((tt, i) => {
+        const nome = nomeDoTanque(tt, i);
+        const travado = readOnly || !tt.ativo;
+        const filtro = filtros[tt.chave] ?? "TODAS";
+        const cheio = tt.produtos.length >= LIMITE_PRODUTOS_POR_TANQUE;
         const recusaDaLinha = recusa && recusa.indice === i ? recusa : null;
-        const temKg = t.produtos.some((p) => unidadeEfetivaDoEstoque(p.unidade) === "KG");
+        const temKg = tt.produtos.some((p) => unidadeEfetivaDoEstoque(p.unidade) === "KG");
         return (
-          <div key={t.chave} className="col-span-12 grid grid-cols-12 gap-x-3 gap-y-2 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-2" data-testid={`bem-tanque-${i}`}>
+          <div key={tt.chave} className="col-span-12 grid grid-cols-12 gap-x-3 gap-y-2 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-2" data-testid={`bem-tanque-${i}`}>
             <div className="col-span-12 flex min-h-8 flex-wrap items-center gap-2 text-[13px]">
               <span className="min-w-0 flex-1 break-words font-medium uppercase">
-                Tanque {i + 1}
-                {!t.ativo ? <span className="ml-2 normal-case text-[11px] text-[var(--ds-aviso-texto)]">(inativo)</span> : null}
+                {tn("machinery.tanque2", "Tanque {{i}}", { i: i + 1 })}
+                {!tt.ativo ? <span className="ml-2 normal-case text-[11px] text-[var(--ds-aviso-texto)]">{t("machinery.inativo", "(inativo)")}</span> : null}
               </span>
-              {!readOnly && t.id ? (
+              {!readOnly && tt.id ? (
                 <button
                   type="button"
-                  aria-label={`${t.ativo ? "Inativar" : "Reativar"} o tanque ${nome}`}
-                  onClick={() => alternarSituacao(t)}
+                  aria-label={(tt.ativo ? t("machinery.inativarOTanque", "Inativar o tanque {{nome}}", { nome }) : t("machinery.reativarOTanque", "Reativar o tanque {{nome}}", { nome }))}
+                  onClick={() => alternarSituacao(tt)}
                   className="min-h-8 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs font-medium [@media(pointer:coarse)]:min-h-11"
                 >
-                  {t.ativo ? "Inativar tanque" : "Reativar tanque"}
+                  {tt.ativo ? t("machinery.inativarTanque", "Inativar tanque") : t("machinery.reativarTanque", "Reativar tanque")}
                 </button>
               ) : null}
-              {!readOnly && !t.id ? (
+              {!readOnly && !tt.id ? (
                 <button
                   type="button"
-                  aria-label={`Tirar o tanque ${nome} (ainda não gravado)`}
-                  onClick={() => tirar(t.chave)}
+                  aria-label={t("machinery.tirarOTanqueAindaNaoGravado", "Tirar o tanque {{nome}} (ainda não gravado)", { nome })}
+                  onClick={() => tirar(tt.chave)}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--ds-borda)] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                 >
                   <X aria-hidden size={14} />
@@ -183,25 +178,25 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
               ) : null}
             </div>
             <CampoTexto
-              label="Identificador"
+              label={t("machinery.identificador", "Identificador")}
               required
               span={4}
-              value={t.identificador}
+              value={tt.identificador}
               onChange={(v) => {
-                alterar(t.chave, { identificador: v });
+                alterar(tt.chave, { identificador: v });
                 limparErro(`tanques.${i}.identificador`);
               }}
               readOnly={travado}
               maxLength={40}
-              placeholder="Ex.: Principal"
+              placeholder={t("machinery.exPrincipal", "Ex.: Principal")}
               error={erros[`tanques.${i}.identificador`]}
             />
             <CampoNumero
-              label="Capacidade"
+              label={t("machinery.capacidade", "Capacidade")}
               sufixo="L"
-              value={t.capacidade}
+              value={tt.capacidade}
               onChange={(v) => {
-                alterar(t.chave, { capacidade: v });
+                alterar(tt.chave, { capacidade: v });
                 limparErro(`tanques.${i}.capacidade`);
               }}
               locale={LOCALE_BEM}
@@ -212,15 +207,15 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
               error={erros[`tanques.${i}.capacidade`] || null}
               testId={`bem-tanque-capacidade-${i}`}
             />
-            <CampoTexto label="Observação" span={4} value={t.observacao} onChange={(v) => alterar(t.chave, { observacao: v })} readOnly={travado} maxLength={255} />
+            <CampoTexto label={t("machinery.observacao", "Observação")} span={4} value={tt.observacao} onChange={(v) => alterar(tt.chave, { observacao: v })} readOnly={travado} maxLength={255} />
 
             <div className="col-span-12 min-w-0" data-testid={`bem-tanque-produtos-${i}`}>
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">
-                Produtos aceitos <span className="font-normal normal-case">({t.produtos.length} de {LIMITE_PRODUTOS_POR_TANQUE})</span>
+                {t("machinery.produtosAceitos", "Produtos aceitos")} <span className="font-normal normal-case">{tn("machinery.de", "({{nProdutos}} de {{LIMITE_PRODUTOS_POR_TANQUE}})", { nProdutos: tt.produtos.length, LIMITE_PRODUTOS_POR_TANQUE })}</span>
               </p>
-              {t.produtos.length ? (
-                <ul className="flex flex-wrap gap-1.5" aria-label={`Produtos aceitos do tanque ${nome}`}>
-                  {t.produtos.map((p) => {
+              {tt.produtos.length ? (
+                <ul className="flex flex-wrap gap-1.5" aria-label={t("machinery.produtosAceitosDoTanque", "Produtos aceitos do tanque {{nome}}", { nome })}>
+                  {tt.produtos.map((p) => {
                     const motivo = motivoDoProduto(p, recusaDaLinha);
                     return (
                       <li
@@ -231,14 +226,14 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                         data-testid={`bem-tanque-${i}-produto-${p.id}`}
                         data-motivo={motivo ?? undefined}
                       >
-                        <span className={`min-w-0 break-words uppercase ${motivo ? "line-through" : ""}`}>{p.rotulo || "Produto"}</span>
+                        <span className={`min-w-0 break-words uppercase ${motivo ? "line-through" : ""}`}>{p.rotulo || t("machinery.produto", "Produto")}</span>
                         <span className="rounded-full bg-[var(--ds-superficie-2)] px-1 text-[10px] font-semibold normal-case text-[var(--ds-texto-2)]">{seloDaUnidade(p.unidade)}</span>
                         {motivo ? <span className="text-[11px] normal-case">({motivo})</span> : null}
                         {!travado ? (
                           <button
                             type="button"
-                            aria-label={`Tirar ${p.rotulo || "o Produto"} dos Produtos aceitos do tanque ${nome}`}
-                            onClick={() => retirar(t, i, p.id)}
+                            aria-label={t("machinery.tirarDosProdutosAceitosDoTanque", "Tirar {{rotulo}} dos Produtos aceitos do tanque {{nome}}", { rotulo: p.rotulo || t("machinery.oProduto", "o Produto"), nome })}
+                            onClick={() => retirar(tt, i, p.id)}
                             // D-PROD-568: o desenho fica em 24 px; a área de toque (o ::after) chega a 44 px.
                             className="relative inline-flex h-6 w-6 items-center justify-center rounded-full after:absolute after:-inset-2.5 after:content-['']"
                           >
@@ -250,14 +245,14 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                   })}
                 </ul>
               ) : null}
-              {!t.produtos.length && t.ativo ? (
+              {!tt.produtos.length && tt.ativo ? (
                 <p className="mt-1 text-[11px] text-[var(--ds-aviso-texto)]" role="status" data-testid={`bem-tanque-sem-produto-${i}`}>
-                  {AVISO_TANQUE_SEM_PRODUTO}
+                  {t("machinery.esteTanqueNaoPodeSerAbastecidoAte", "Este tanque não pode ser abastecido até ter um Produto aceito.")}
                 </p>
               ) : null}
               {temKg ? (
                 <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]" data-testid={`bem-tanque-aviso-kg-${i}`}>
-                  {AVISO_PRODUTO_EM_KG}
+                  {t("machinery.produtoEmQuilosOuEmSacosTem", "Produto em quilos ou em sacos tem estoque em quilos: no abastecimento digita-se kg, não sacos nem os litros da bomba.")}
                 </p>
               ) : null}
               {erros[`tanques.${i}.produtos`] ? (
@@ -269,26 +264,26 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
             {!travado && podeListarProdutos && !cheio ? (
               <>
                 <SeletorPaginadoGestao
-                  rotulo="Aceitar Produto"
+                  rotulo={t("machinery.aceitarProduto", "Aceitar Produto")}
                   testId={`bem-tanque-seletor-produto-${i}`}
                   chave={["patrimonio", "produtos-tanque", empresaId, filtro]}
                   buscar={({ q, cursor, limit }) =>
                     listarOpcoesBem("produtos", empresaId, { q, cursor, limit, unidade: filtro === "TODAS" ? null : /** @type {'L'|'KG'|'SACO'} */ (filtro) })
                   }
                   value={null}
-                  onChange={(o) => aceitar(t, i, o)}
+                  onChange={(o) => aceitar(tt, i, o)}
                   detalheDaOpcao={(o) => {
                     const codigo = typeof o?.codigo_interno === "string" && o.codigo_interno ? `${o.codigo_interno} · ` : "";
-                    const jaAceito = t.produtos.some((p) => p.id === String(o?.id)) ? " · já aceito" : "";
+                    const jaAceito = tt.produtos.some((p) => p.id === String(o?.id)) ? t("machinery.jaAceito", " · já aceito") : "";
                     return `${codigo}${seloDaUnidade(o?.unidade_principal_estoque ?? null)}${jaAceito}`;
                   }}
-                  textoVazio="— Escolha um Produto para aceitar —"
+                  textoVazio={t("machinery.escolhaUmProdutoParaAceitar", "— Escolha um Produto para aceitar —")}
                   span={8}
                 />
                 <CampoSelect
-                  label="Unidade"
+                  label={t("common.unidade", "Unidade")}
                   value={filtro}
-                  onChange={(v) => setFiltros((f) => ({ ...f, [t.chave]: v || "TODAS" }))}
+                  onChange={(v) => setFiltros((f) => ({ ...f, [tt.chave]: v || "TODAS" }))}
                   options={OPCOES_FILTRO_UNIDADE}
                   span={4}
                 />
@@ -296,12 +291,12 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
             ) : null}
             {!travado && cheio ? (
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
-                Limite de {LIMITE_PRODUTOS_POR_TANQUE} Produtos aceitos neste tanque: tire um para aceitar outro.
+                {tn("machinery.limiteDeProdutosAceitosNesteTanqueTire", "Limite de {{LIMITE_PRODUTOS_POR_TANQUE}} Produtos aceitos neste tanque: tire um para aceitar outro.", { LIMITE_PRODUTOS_POR_TANQUE })}
               </B1TextoDeApoio>
             ) : null}
             {!travado && !podeListarProdutos ? (
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
-                Você não tem permissão para escolher os Produtos aceitos (cadastrar ou editar bens).
+                {t("machinery.voceNaoTemPermissaoParaEscolherOs", "Você não tem permissão para escolher os Produtos aceitos (cadastrar ou editar bens).")}
               </B1TextoDeApoio>
             ) : null}
           </div>
@@ -315,14 +310,14 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
       {!readOnly && tanques.length ? (
         <div className="col-span-12">
           <AvisoGestao tone="blue" testId="bem-tanques-nota">
-            {NOTA_PRODUTOS_ACEITOS}
+            {t("machinery.osProdutosAceitosVemDoEstoqueDesta", "Os Produtos aceitos vêm do estoque desta fazenda, em qualquer unidade (litros, quilos ou sacos). O abastecimento baixa do estoque exatamente a quantidade digitada, na unidade de estoque do Produto (litros para L; quilos para KG e SACO); a capacidade do tanque só é conferida para Produto em litros.")}
           </AvisoGestao>
         </div>
       ) : null}
       {!readOnly && ativos < LIMITE_TANQUES_ATIVOS ? (
         <div className="col-span-12">
           <B1BotaoDeApoio
-            rotulo="Adicionar tanque"
+            rotulo={t("machinery.adicionarTanque", "Adicionar tanque")}
             onClick={adicionar}
             comMais
             noComputador={
@@ -332,7 +327,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium"
               >
                 <Plus aria-hidden size={14} />
-                Adicionar tanque
+                {t("machinery.adicionarTanque", "Adicionar tanque")}
               </button>
             }
           />

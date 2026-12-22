@@ -2,10 +2,6 @@
  * Porta nativa de BebedouroSanidade (P5.5).
  */
 import { nativeRequest } from '../_core/nativeHttpClient.js';
-import {
-  createOfflineEntityAdapter,
-  offlineStorageDisponivel,
-} from '@/lib/offline/offlineEntityRuntime';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
 
 const RESOURCE = 'BebedouroSanidade';

@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 const Relogio = ICONE_DA_ACAO.escolherHora.web;
 
@@ -35,7 +36,7 @@ export default function B1HoraPicker({ value = "", onChange, disabled = false, c
         onChange={(e) => onChange(e.target.value)}
         {...rest}
       />
-      <button type="button" tabIndex={-1} className="mg-hora__icone" aria-label="Escolher a hora" disabled={disabled} onClick={abrir}>
+      <button type="button" tabIndex={-1} className="mg-hora__icone" aria-label={t("common.escolherAHora", "Escolher a hora")} disabled={disabled} onClick={abrir}>
         <Relogio aria-hidden="true" />
       </button>
     </div>

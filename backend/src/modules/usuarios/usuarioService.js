@@ -293,7 +293,12 @@ export const atualizar = async (contexto, id, entrada) => {
         entidade: 'Usuario',
         entidadeId: id,
         dadosAnteriores: comoUsuarioPublico(anterior),
-        dadosNovos: revogaSessoes ? { ...publico, sessoes_revogadas: true } : publico,
+        dadosNovos: {
+          ...publico,
+          ...(revogaSessoes ? { sessoes_revogadas: true } : {}),
+          // D-PROD-703: a trilha diz que a senha mudou (nunca qual): a própria pessoa, ou outra que a redefiniu.
+          ...('senha_hash' in dados ? (ehPropria ? { senha_alterada: true } : { senha_redefinida: true }) : {}),
+        },
       },
       tx
     );

@@ -16142,4 +16142,448 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `relatarProblemaD653` (novo, 6) e `configuracoesD650` (1 novo).
 
-<!-- Próxima decisão: D-PROD-654 -->
+## D-PROD-654 — Faixas de tela num lugar só e Módulos sem sobreposição no tablet (Sistema, etapa 7)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-641, D-PROD-651, D-PROD-427
+
+- **Contexto:** a auditoria achou três réguas de "celular" (639, 767 e 1023 px). A tela de Módulos do celular sumia só em 1024 px (`lg:hidden`), enquanto a casca vira de computador em 768 px: no tablet, os Módulos podiam ficar por cima do conteúdo, e o voltar do Android usava a lógica do celular. Relatório: [`MAIKE-SISTEMA-07-RESPONSIVO-D654-REPORT.md`](./MAIKE-SISTEMA-07-RESPONSIVO-D654-REPORT.md).
+- **Decisão:** (1) `src/lib/tela/faixas.js` define as faixas do sistema: celular até 767 px, tablet de 768 a 1023 px e computador a partir de 1024 px, além do toque (`pointer: coarse`) como pergunta separada; regra nova usa estas faixas; (2) o `<html>` ganha `data-faixa` (celular/tablet/computador), junto dos contratos da D-PROD-651; (3) os Módulos do celular somem em 768 px (`md:hidden`, a régua da casca) e fecham quando a janela passa para a casca de computador; (4) no tablet e no computador, o voltar do Android anda no histórico, sem a lógica do celular.
+- **Fora:** migrar as peças do Base1 que decidem em 639 px e manter o formulário ao girar o tablet (trabalho de tela, com teste de renderização por largura); alvos de toque do tablet (valores do Design System).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `faixasDeTelaD654` (novo, 4); `contratosAparenciaD651` com a faixa.
+
+
+## D-PROD-655 — Estado único da sincronização e "Apagar cópias do aparelho" (Sistema, etapa 9)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-295, D-PROD-338, D-PROD-650
+
+- **Contexto:** "conflito" e "sessão vencida" só apareciam como motivo de um item da fila, e o aparelho não tinha como apagar as cópias guardadas para usar sem internet sem sair da conta. Relatório: [`MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md`](./MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md).
+- **Decisão:** (1) `src/lib/offline/estadoDaSincronizacao.js` devolve UM estado, por urgência: sessão vencida, sem internet, enviando, conflito (recusado pelo servidor), erro (nova tentativa), aguardando, tudo enviado, conectado; a linha Sincronização das Configurações mostra esse estado; (2) "Apagar cópias do aparelho" em Configurações > Sincronização apaga as respostas guardadas, a cópia do mapa da conta e da empresa ativa e as leituras em memória, **nunca** a fila de envio nem rascunhos; (3) só é permitido com internet e com as duas filas vazias (os registros aguardando aparecem nas telas junto da cópia), sempre com confirmação.
+- **Já existia:** o aviso de registros aguardando envio na troca de empresa (D-PROD-647).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
+
+## D-PROD-693 — Larguras de tela num lugar só e telas conferidas em cada tamanho (Pilar 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração e teste (nenhuma tela muda), sem migração e sem CSS · **Base:** D-PROD-450, D-PROD-445, D-PROD-654, D-PROD-656, D-PROD-690
+
+- **Contexto:** a D-PROD-654 criou as faixas de tela e a D-PROD-656 guardou o digitado ao girar o tablet. Faltava: dezenove consultas de largura ainda escritas à mão em dez arquivos, a pergunta "em que aparelho roda" repetida em cinco, girar o **celular** (390 → 844 px cruza dois cortes) nunca conferido, e nenhum teste das telas fora de 390, 820 e 1366 px.
+- **Girar não perde o digitado:** a suíte de telas inteira foi rodada girando a tela, ida e volta, no fim de cada teste (390 ↔ 844, 820 ↔ 1180 e 1180 ↔ 820): em 2.178 testes (213 começando no celular) nenhum formulário perdeu valor; em 24 só fechou o que estava aberto por cima (menu, lista, filtro). Por isso nenhum formulário foi mexido. É um ambiente sem navegador de verdade: por isso o teste de girar da decisão 3.
+- **Decisão:** (1) `CONSULTAS_DE_TELA` (`src/lib/tela/faixas.js`) ganha `pecasDeCelular` (639 px, o corte das peças do Base1 e do CSS delas) e `ateOTablet`, e é o único lugar com largura escrita (`larguraUnicaD693`); as larguras são as de antes; (2) `src/lib/nativo/plataforma.js` é o único lugar de `ehAppNativo`, `ehIos` e `ehAndroid`, e o `gate:paridade-app-site` também reconhece `ehAndroid`; (3) `tests/visual/larguras.spec.mjs` abre as telas num navegador em 17 tamanhos, sem imagem, e reprova rolagem lateral, controle fora do alcance, digitado perdido ao girar e Salvar escondido com o celular deitado.
+- **Conferido e mantido:** os cinco arquivos que lidam com o teclado resolvem coisas diferentes (altura da tela, raiz empurrada, página presa na pesquisa, barra acima do teclado, altura do menu); juntar não tiraria código e arriscaria o que já funciona no aparelho. O zoom da página segue travado (D-PROD-450).
+- **Fora, por mudar o desenho:** levar as peças de 639 para 767 px e aumentar os alvos de toque no tablet ficam com a frente Visual.
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `larguraUnicaD693` (novo); visual `larguras` (novo, 10).
+
+## D-PROD-692 — Prazo máximo de uso sem internet e preventiva completa sem internet (Campo, fase 2)
+
+**Data:** 2026-12-22 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-294, D-PROD-350, D-PROD-401, D-PROD-643, D-PROD-644, D-PROD-691
+
+- **Contexto:** (a) o app abria sem internet enquanto o token não vencesse pelo relógio do aparelho: voltar o relógio estendia o uso sem fim, e o app que ficava aberto nunca era conferido, o que pesa no aparelho perdido e no de quem saiu da fazenda; (b) a preventiva já era lançada sem internet (D-PROD-691), mas o plano dela seguia "Vencido" até subir, os dias do plano paravam no dia da última cópia, o detalhe da que esperava envio não tinha o nome do plano, da oficina e das peças, e excluí-la avisava que "as peças voltaram ao estoque".
+- **Decisão, prazo:** 30 dias sem falar com o servidor, contados da última resposta dele a este aparelho (`src/lib/auth/prazoSemServidor.js`). Fica nos 30 dias que já valiam: encurtar deixaria sem o app quem passa semanas no retiro, e com internet a conta desativada ou com a senha trocada já cai na primeira resposta. O que muda: (1) conta-se o tempo que passou, e não a data; o relógio que volta não devolve dias e cada volta de mais de uma hora gasta um dia (quem ficou com o relógio errado perde um dia, não o acesso); (2) o app que ficou aberto é conferido quando a pessoa volta para ele, nunca no meio de um lançamento; (3) no app aberto, a sessão se renova uma vez por dia nessa mesma volta; (4) a tela de sessão diz o motivo e que o que está em Aguardando envio continua guardado.
+- **A fila não se perde:** vencer o prazo só fecha a tela. Com internet, se o servidor ainda aceita a sessão, abre sem senha; senão, a pessoa entra de novo e a fila da conta sobe uma vez só. Outra conta no mesmo aparelho não vê nem envia (D-PROD-350).
+- **Decisão, preventiva:** a preventiva que espera envio já conta no plano (`planoNoAparelho`, a mesma conta do servidor) e os dias são contados até hoje; os nomes do plano, da oficina e das peças ficam só no aparelho, para o detalhe; excluir a que não subiu diz que saiu deste aparelho.
+- **Fora:** concluir manutenção já gravada e criar ou alterar plano seguem só com internet (D-PROD-691). Apagar de longe os dados de um aparelho perdido depende de ele ter internet; fica para uma decisão própria.
+- **R16:** nenhuma peça nova; vale no site, no iPhone e no Android (nas lojas, na próxima atualização do app).
+- **Reversão:** reverter o commit; a chave `maike_prazo_sem_servidor` que sobrar no aparelho não é lida por ninguém.
+- **Testes:** smoke `prazoSemServidorD692`, `preventivaSemInternetD692` (novos) e `sessaoShell` (AUTH-G7).
+
+## D-PROD-691 — Bebedouro, atividade, diário, manutenção e abastecimento sem internet (Pilar 3)
+
+**Data:** 2026-12-21 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-295, D-PROD-337, D-PROD-429, D-PROD-643, D-PROD-644, D-PROD-655, D-PROD-656
+
+- **Contexto:** lançamento no bebedouro, atividade, diário da máquina, manutenção e abastecimento só gravavam com internet; o do bebedouro nem tinha código único (repetir depois de uma resposta perdida gravava duas vezes). Relatório: [`MAIKE-PILAR-03-OFFLINE-D691-REPORT.md`](./MAIKE-PILAR-03-OFFLINE-D691-REPORT.md).
+- **Decisão:** (1) os cinco passam pelo motor de sincronização: com internet vão direto; sem ela ficam no aparelho, aparecem na lista da tela com "Aguardando envio" e sobem com o mesmo `operation_id`; (2) `POST /bebedouros-historico` passa a aceitar `operation_id` (opcional) pelo recibo de idempotência que já existe; excluir marca o recibo, e o reenvio atrasado não traz o lançamento de volta; (3) no abastecimento sem sinal não há revisão: guarda, e o saldo e os lotes são conferidos quando subir; com sinal fraco, pergunta antes de guardar; (4) a recusa de um (peça sem saldo) não segura os outros e fica na janela Sincronização com o motivo; os do mesmo bebedouro sobem na ordem; (5) a espera entre tentativas varia até 30% a menos, para os aparelhos da fazenda não voltarem no mesmo instante; (6) fazenda e permissão só gravam com internet; (7) a baixa completa guarda também o que o formulário lê de cada máquina (produtos, depósitos, manutenções, planos), até 60 máquinas.
+- **Fora:** editar o que já está no servidor segue só com internet. O token no cofre do aparelho pede um plugin nativo novo e build das lojas: fica para uma decisão própria.
+- **Teste que oscilava na CI:** `assistenteLeitura` procurava "999" em todo o texto e falhava quando um id sorteado o trazia; agora procura o valor.
+- **R16:** nenhuma peça nova; textos e selos já existentes. Chega ao iPhone e ao Android na atualização do app.
+- **Reversão:** reverter o commit. O que estiver na fila de um aparelho espera uma versão que saiba enviar (nada se apaga).
+- **Testes:** smoke `lancamentosSemInternetD691`, `abastecimentoSemInternetD691` (novos) e `manejoServices`; backend `bebedouroHistoricoSemInternet` (novo).
+
+## D-PROD-690 — Imagens de referência das telas, catraca de `!important` e erro do aparelho no registro do servidor (Pilar 1)
+
+**Data:** 2026-12-21 · **Tipo:** ferramenta e teste (nenhuma tela muda), sem migração e sem CSS de produto · **Base:** D-PROD-462, D-PROD-567, D-PROD-603, D-PROD-641
+
+> **Numeração:** a frente "Campo" usa a faixa D-PROD-690 a D-PROD-699, para as PRs simultâneas não trocarem de número. O marcador da `main` segue a sequência das outras frentes.
+
+- **Contexto:** uma mudança de aparência sem querer não era percebida por teste nenhum (o ambiente dos testes não mede pixels), e o erro de uma tela só aparecia no console do aparelho da pessoa. Relatório: [`MAIKE-PILAR-01-QUALIDADE-VISUAL-D690-REPORT.md`](./MAIKE-PILAR-01-QUALIDADE-VISUAL-D690-REPORT.md).
+- **Decisão:** (1) o workflow `visual` compara componentes e uma tela de cada tipo com `tests/visual/referencias`, num contêiner fixo e com uma fazenda inventada; as imagens nascem só na CI e trocar uma é um ato consciente na PR ([`TESTES-VISUAIS.md`](./TESTES-VISUAIS.md)); (2) o Design Lab cobre data, hora, dinheiro, escolha segmentada, selos, botões redondos, menus e a biblioteca de ícones, e os contratos passam a conferir campo, seletor, cabeçalho e tabela; (3) `POST /erros-do-app` recebe o resumo do erro (sem nome, login, e-mail, número longo, id nem parâmetro) e o escreve no registro da hospedagem, sem banco; (4) `gate:css-importante`: a contagem de `!important` só desce; (5) a CI e o banco local usam o PostgreSQL 17.11 da produção e o Node 24 da hospedagem; (6) saem cinco pacotes sem nenhum uso (`@radix-ui` alert-dialog, radio-group, separator, switch e tabs).
+- **Check à parte:** `visual / telas` não entra no `verify:all`; vermelho, a PR não é mergeada sem explicar a imagem nova.
+- **R16:** nenhuma peça nova nas telas; sem build do iOS (o registro de erros chega ao iPhone no próximo build).
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `errosDoAppD690` e `testesVisuaisD690` (novos), `designLabG4`; backend `errosDoApp` (novo); gates `css-importante` (novo) e `quality-profile`.
+
+## D-PROD-656 — Girar o tablet não apaga o que foi digitado (Sistema, etapa 7, complemento)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-654, D-PROD-164, D-PROD-106
+
+- **Contexto:** a D-PROD-654 unificou as faixas de tela, mas deixou para depois o formulário que remonta ao girar. Girar um tablet cruza 1024 px: o registro com abas virava seções (e o cadastro rápido trocava folha por diálogo), os campos eram montados de novo e o que estava digitado sem estar guardado no formulário se perdia. O teste novo reproduz isso antes da correção (2 de 3 falhando).
+- **Decisão:** `src/hooks/useLayoutFixo.js` guarda a apresentação escolhida enquanto o formulário está aberto. O cadastro rápido (`CadastroRapidoSheet`) fica na apresentação em que abriu até fechar. O registro com abas (`Base1PanelTabs`) fica fixo só em aparelho de toque (`pointer: coarse`); no computador, redimensionar a janela continua trocando abas por seções na hora.
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `girarTabletD656` (novo, 3, simula a rotação com o formulário montado); `base1DesignD164` sem mudança.
+
+## D-PROD-700 — Nome que ficava no histórico ao excluir a conta e baixa presa ao excluir atividade com diário de máquina
+
+**Data:** 2026-12-21 · **Tipo:** correção no servidor, sem migração e sem tela · **Base:** D-PROD-512, D-PROD-644, D-PROD-560
+
+> **Numeração:** cada frente do plano único usa a sua faixa (Engenharia: D-PROD-700 a 709), para as PRs abertas ao mesmo tempo não disputarem o número. O marcador da sequência geral não muda.
+
+- **Contexto:** dois achados da auditoria do programa de engenharia. (1) Excluir a conta trocava o nome só em parte dos registros: máquinas do serviço, diário, manutenção, medições, movimentos do estoque, tarefa e os retratos em JSON (auditoria e recibos) guardavam o nome ou o login, e a política de privacidade promete auditoria sem a identificação da pessoa. (2) Excluir a atividade que tem registro no diário da máquina deixava a baixa do estoque presa: o registro sumia com a atividade e já não podia ser excluído. Nos dados reais não havia nenhum caso do segundo. Relatório: [`MAIKE-ENGENHARIA-CORRECOES-D700-REPORT.md`](./MAIKE-ENGENHARIA-CORRECOES-D700-REPORT.md).
+- **Decisão, conta:** `copiasDoNome.js` troca o texto por "Usuário removido" em todas as cópias, na mesma transação da exclusão. A cópia é reconhecida pelo id de quem fez; sem id, pelo texto igual ao nome ou ao login (os de hoje e os antigos), só nas chaves que guardam quem fez (lista fechada) e só quando nenhuma outra conta ativa usa o mesmo texto. Linha, ator, ação, data, quantidades e valores ficam; nos JSON, a troca é feita pelo banco, caminho a caminho.
+- **Decisão, atividade:** com registro em vigor no diário, excluir a atividade é recusado (422 `servico_com_diario`, ou `servico_concluido_com_diario` na concluída) e a frase diz o que fazer. Sem registro em vigor, as máquinas saem do serviço na mesma transação e a atividade com máquina ou conclusão sai de forma lógica.
+- **Fora:** contas excluídas antes desta decisão (nenhum dado existente é alterado); o xará ativo sem id ao lado (não se sabe de quem é a cópia); textos livres (observação, comentário); o funcionário (`operador`), que é cadastro da organização.
+- **R16:** nenhuma peça nova; sem build do iOS (só servidor).
+- **Reversão:** reverter o commit. O nome já trocado não volta, como em toda exclusão de conta.
+- **Testes:** `excluirContaCopiasDoNome` (novo, 4) e `diarioMaquina` (4 novos, um deles com lançar e excluir ao mesmo tempo).
+
+## D-PROD-672 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
+
+**Data:** 2026-12-21 · **Tipo:** configuração (servidor e cálculo do cliente), com 2 migrations EXPAND e sem visual novo · **Base:** D-PROD-645, D-PROD-552, D-PROD-567
+
+**Numeração:** nasceu D-PROD-646 e foi renumerada várias vezes porque outras PRs chegaram antes à `main` (D-PROD-646 a D-PROD-656); para parar a troca, esta frente usa a faixa reservada D-PROD-670 a D-PROD-679 e esta decisão é a **D-PROD-672**. O marcador da `main` não muda. O número não está nos `migration.sql`, então os checksums não mudam.
+
+- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D672-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D672-REPORT.md).
+- **Decisão:** (1) cada item aceita desconto e acréscimo em valor ou em percentual, no Financeiro e na entrada do Estoque; (2) o documento aceita desconto e acréscimo gerais em valor ou percentual, rateados só entre as mercadorias (serviços e despesas ficam fora); (3) o Financeiro passa a ter despesas de aquisição (frete, seguro, outras), cobradas no próprio documento ou fora dele (outro fornecedor), rateadas por valor ou por quantidade e somadas ao custo; (4) a mesma função pura calcula no servidor e na prévia da tela, com os vetores compartilhados; (5) resumo de valores padronizado na resposta.
+- **Escolhas desta etapa:** nada de CHECK nem NOT NULL em tabela antiga (só colunas anuláveis; o servidor valida); ajuste em entrada de implantação é recusado (400); edição por substituição sem os gerais enviados fica sem gerais; despesa cobrada fora do documento muda o custo e a retificação vira substituição.
+- **Migrations (EXPAND, aplicadas em produção em 2026-12-21 com o GO do proprietário, antes do merge; 121/0, 132 tabelas):** `20270104100000_financeiro_valores_aquisicao` (16 colunas anuláveis e a tabela `OperacaoFinanceiraDespesa`, com RLS) e `20270104110000_estoque_entrada_ajustes` (6 colunas anuláveis em `EntradaEstoque` e 6 em `EntradaEstoqueItem`). Aplicar em produção só com o GO escrito do proprietário, antes do merge: sem elas a leitura das entradas falha.
+- **Fica para a PR visual (etapa 04):** os campos na tela. Até lá, editar pela tela um documento gravado com os campos novos perderia os ajustes (o modelo da tela lê `valor_desconto` como total).
+- **Revisão automática (2 achados, corrigidos aqui):** a conferência prévia do total, só com o geral em valor, recusava documento válido com acréscimo de linha maior que o desconto geral (com acréscimo de linha fica só a conferência do total final; sem ele, a recusa é a de antes); o ajuste informado passa a ter no máximo 12 dígitos inteiros, o que cabe na coluna `DECIMAL(18,6)`.
+- **R16:** sem tela nova; vale para web, Android e iPhone (próximo build).
+- **Reversão:** reverter o merge; as colunas novas e a tabela ficam vazias e são ignoradas pelo código antigo.
+- **Testes:** `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, smoke completo (7192), deploy (`premerge-migrate` 338, preflight, migrations), testes de lista de migrations, `typecheck:backend`.
+
+## D-PROD-670 — Estoque × Financeiro: edição não apaga desconto, acréscimo ou despesa em silêncio
+
+**Data:** 2026-12-21 · **Tipo:** configuração (servidor e servidor de testes da tela), sem migração e sem visual · **Base:** D-PROD-672
+
+**Numeração:** faixa reservada desta frente (D-PROD-670 a D-PROD-679); o marcador da `main` não muda.
+
+- **Contexto:** a etapa 03 (D-PROD-672) gravou desconto/acréscimo por linha, percentual geral e despesas; a tela atual ainda não conhece esses campos e o PUT é substituição completa, então editar pela tela apagaria os ajustes sem aviso.
+- **Decisão:** PUT e retificação do lançamento, e a substituição da entrada do Estoque, recusam com 422 (`OPERACAO_VALORES_INVALIDOS` / `ENTRADA_ESTOQUE_INVALIDA`, motivo `ajustes_ausentes_na_edicao`, com `field` e, na linha, `details.indice`) o corpo que deixa de fora um campo que o documento gravado tem com valor. Mandar a chave explícita (`null` ou `[]`) tira o ajuste. Documento sem os campos novos: igual a antes. Nada é gravado na recusa.
+- **Para a tela (etapa 04):** mandar sempre as chaves dos campos novos, nem que seja `null`/`[]`.
+- **Reversão:** reverter o commit.
+- **Testes:** `travaAjustesEdicao` (novo), smoke `gestaoLancamentosTravaAjustes` (novo), `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, `estoqueEntradas*`.
+
+## D-PROD-671 — Estoque × Financeiro, etapa 05: vínculo persistente entre o documento do Estoque e o lançamento, documento na saída, chave normalizada e permissão do Estoque na Central
+
+**Data:** 2026-12-21 · **Tipo:** configuração (servidor; no cliente só a `operation_id` guardada), com 1 migration EXPAND e sem visual novo · **Base:** D-PROD-655, D-PROD-579, D-PROD-261, D-PROD-264
+
+**Numeração:** número da faixa reservada às etapas do Estoque × Financeiro (a D-PROD-670 é a trava dos ajustes na edição). O marcador não muda. O número não está no `migration.sql`, então o checksum não muda.
+
+- **Contexto:** etapa 05 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01 (J10, J11, J16, J21; vínculos da seção M). Relatório: [`ESTOQUE-FINANCEIRO-05-D671-REPORT.md`](./ESTOQUE-FINANCEIRO-05-D671-REPORT.md).
+- **Decisão:** (1) o lançamento da Central ganha `efeito_estoque` (GERA, VINCULADO, NENHUM), gravado na confirmação; nulo (documento anterior) com mercadoria é lido como GERA, sem reescrever nada; (2) a confirmação aceita `vinculo_estoque_id` ("a mercadoria já entrou/saiu"): liga a compra a uma entrada manual ou a venda a uma saída manual da mesma fazenda, confirmada, sem outro vínculo ativo, do mesmo fornecedor (compra) e com os produtos do lançamento; o lançamento fica VINCULADO e não chama o motor do estoque (sem movimento, sem lote); a prévia aceita o mesmo campo e não simula estoque; (3) o vínculo vive no documento do Estoque (`operacao_financeira_id`), conferido sob trava; cancelar ou excluir o lançamento VINCULADO só desfaz o financeiro e o vínculo; a entrada/saída ligada não se exclui enquanto o lançamento está confirmado (409 `ENTRADA_ESTOQUE_VINCULADA`/`SAIDA_ESTOQUE_VINCULADA`); o VINCULADO não se retifica nesta etapa (cancela e lança de novo; as regras de editar com vínculo são da etapa 07); (4) a saída manual ganha `documento_numero`: a mesma identidade da entrada (aparado, maiúsculas), recusa outra saída ou venda que baixou o estoque com o mesmo número (409 `SAIDA_ESTOQUE_DOCUMENTO_CONFLITANTE`), e a venda com o número de uma saída manual é recusada sem vínculo (J11, `documento_de_saida_manual`); (5) J10: a compra só conflita com entrada e a venda só com saída (antes a venda bloqueava a entrada); entrada e saída gravam `documento_chave` (maiúsculas, sem espaços nem pontuação, sem zeros à esquerda) e a resposta traz `avisos[documento_semelhante]` quando há documento parecido (mesma chave, número diferente) — aviso, nunca bloqueio; (6) J16: confirmar, cancelar, excluir e retificar lançamento com mercadoria exigem também a ação do Estoque (`sup-estoque` → `entrada` na compra, `saida` na venda): 403 antes de qualquer escrita; a elegibilidade mostra o motivo; (7) J21: a tela "Novo movimento" do Estoque guarda a `operation_id` no aparelho com a impressão do conteúdo; depois de recarregar, o reenvio igual cai no replay.
+- **Escolhas desta etapa (o mais seguro onde a auditoria e o código divergem):** sem FK nem UNIQUE no vínculo (a prova EXPAND recusa em tabela antiga; a API garante um vínculo por documento sob trava); sem backfill de `efeito_estoque` (a auditoria pedia GERA nos 2 lançamentos antigos: o código lê nulo com mercadoria como GERA, o mesmo efeito sem DML); o bloqueio continua no número exato e a chave normalizada só avisa; quantidades do lançamento ligado não são conferidas contra a entrada (etapa 07); `parceiro_id` na saída ficou fora (sem FK possível e sem uso nesta etapa).
+- **Migration (EXPAND; aplicada em produção em 2026-12-21 pela permissão do proprietário (ferramenta de migração), antes do merge; conferido: 122/0, 6 colunas, 4 índices, linhas iguais — sem ela a Central, a entrada e a saída respondem 500):** `20270105100000_estoque_financeiro_vinculos` — 6 colunas anuláveis sem DEFAULT (`OperacaoFinanceira.efeito_estoque`; `EntradaEstoque.documento_chave`, `operacao_financeira_id`; `SaidaEstoque.documento_chave`, `documento_numero`, `operacao_financeira_id`) e 4 índices não únicos tenant-first. Nenhuma tabela nova (132 continua).
+- **Risco:** quem hoje confirma compra/venda com produtos só com a permissão do Financeiro passa a receber 403 (conferir os perfis antes do merge e dar a ação `entrada`/`saida` do Estoque a quem lança compras e vendas). Conferido em produção (2026-12-21, só leitura): nenhum usuário não administrador tem confirmar ou cancelar no Financeiro, então ninguém é afetado hoje.
+- **R16:** sem tela nova; vale para web, Android e iPhone (próximo build); sem Swift.
+- **Reversão:** reverter o merge; as colunas e índices novos ficam e são ignorados pelo código antigo. Reversão do banco (só sem vínculo ou documento de saída a manter): `DROP INDEX` dos 4 índices e `ALTER TABLE … DROP COLUMN` das 6 colunas.
+- **Revisão do PR:** (a) a prévia com `vinculo_estoque_id` devolve o plano sem efeitos de estoque (antes mostrava a entrada/saída que a confirmação não faz); (b) retificar trocando compra por venda (ou o contrário) exige também a ação do Estoque da direção nova, além da antiga (403 antes de gravar); (c) trava da D-PROD-670: a troca explícita para `conteudo: SEM_PRODUTOS` não exige as chaves de ajuste das linhas, porque as linhas e seus ajustes saem com ela; as chaves do documento continuam exigidas e a edição com produtos que só omite a chave continua recusada. (d) o MAK IA não manda `vinculo_estoque_id` (fica fora do chat, como `apontamento_id`): pelo chat a confirmação gera o estoque como antes. Produção conferida (só leitura): 2 linhas de lançamento, nenhuma com ajuste na linha, então a tela atual não é atingida.
+- **Testes instáveis:** a espera maior que esta etapa pôs em `entradaAnimaisEtapa2` saiu; no lugar, só nos testes: o campo recebe o foco antes do clique (a lista anterior puxava o foco e fechava a nova) e a espera pela opção fica fora do `act` (`estoqueNovoMovimento`, `abaHistoricoPasto`, `apple567Rebanho`, `estoqueReposicaoReservasD580`, `g1AreasCadastroCorrecoes`, `lancamentosLotePadraoD434`). Nenhuma conferência mudou; passou repetido e com a máquina carregada.
+- **Testes:** `estoqueFinanceiroVinculos` (novo), `gestaoP3*`, `estoqueEntrada*`, `estoqueSaida*`, `estoqueDocumentoDedupe`, `financeiroValoresAquisicao`, `financeiroRetificacaoLote`, `travaAjustesEdicao`, smoke `operacaoPendenteEstoqueD671` (novo), deploy (`premerge-migrate` com B88a/b/c, preflight, migrations), testes de lista de migrations, `typecheck:backend`.
+
+## D-PROD-710 — Base de idiomas e preferências regionais por pessoa (Internacionalização, PR 1)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração, sem servidor e sem CSS · **Base:** D-PROD-155, D-PROD-462, D-PROD-650, D-PROD-651
+
+**Numeração:** esta frente recebeu a faixa D-PROD-710 a 719 no plano único; 711 e 712 ficam para as PRs 2 e 3.
+
+- **Contexto:** o produto vai ser vendido fora do Brasil e não tinha camada de idioma: cerca de 11 mil textos escritos no código e formato brasileiro fixo em 150 arquivos. Diagnóstico e guia: [`I18N.md`](./I18N.md); relatório: [`MAIKE-I18N-01-FUNDACAO-D710-REPORT.md`](./MAIKE-I18N-01-FUNDACAO-D710-REPORT.md).
+- **Decisão:** (1) motor próprio em `src/lib/i18n`, sobre `Intl`, com catálogos JSON por domínio (chave plana, `{{variavel}}`, plural por `Intl.PluralRules`), **sem dependência nova**; (2) o texto em português fica no código, ao lado da chave, e sai idêntico sem catálogo, sem provedor e sem internet; en-US e es-419 são pedaços do pacote carregados só quando escolhidos; (3) o idioma é da **pessoa**, neste aparelho (`mk-regional`, por organização e usuário): trocar de empresa não muda, outra conta não herda, sair mantém o idioma da tela de login; país, moeda e fuso continuam da empresa; (4) trocar o idioma redesenha a árvore (`RaizDoIdioma`), sem mexer na sessão, nos dados lidos nem na fila de envio; (5) categoria **Idioma e região** na tela Configurações; (6) a trava de permissão por verbo do botão passa a reconhecer os verbos do idioma da tela; (7) entrada, menu da conta e Configurações já traduzidos.
+- **Travas:** `gate:i18n` (catálogos completos) e `gate:formatos-regionais` (formato fixo fora das camadas só diminui; o legado não gera aviso).
+- **Alternativa recusada:** biblioteca pronta de tradução. Precisaria de provedor montado nos testes e pesaria cerca de dez vezes mais no pacote inicial; o formato dos catálogos é o mesmo dela, então a troca futura não refaz tradução.
+- **Correção junto (falha que já estava na `main`):** `AutocompleteGenerico` marcava o foco para o próximo quadro e não cancelava ao fechar; quem escolhia muito rápido e abria outro campo via a segunda lista fechar sozinha. Era a causa da falha intermitente de `entradaAnimaisEtapa2`. Teste: `autocompleteFocoAtrasado`.
+- **Fora:** formatos de número, data, moeda e medida (D-PROD-711) e a tradução das demais telas (D-PROD-712).
+- **R14/R15/R16:** igual no site, Android e iPhone; nenhuma peça nova; o ícone da categoria entra na biblioteca única (R17). No iPhone, só com build novo.
+- **Reversão:** reverter o commit; a chave `mk-regional` no aparelho fica sem uso.
+- **Testes:** smoke `idiomasD710` e `i18nPermissoesD710` (novos), `configuracoesD650` (1 novo); gates `i18n.test.mjs` (novo). Imagens de referência refeitas na CI: Configurações (categoria nova Idioma e região) e o quadro de ícones (ícone novo `idioma`).
+
+## D-PROD-720 — Início em painel, menu lateral sem cartão e a conta no pé (Visual, tela modelo)
+
+**Data:** 2026-12-21 · **Tipo:** visual, sem migração e sem mudança de dados · **Base:** D-PROD-504, D-PROD-551, D-PROD-558, D-PROD-564, D-PROD-641 (superada na marca da tela aberta), D-PROD-649, D-PROD-654
+
+- **Contexto:** o proprietário pediu a troca do visual começando por uma tela só, sem mexer nos botões dele e sem cara genérica. O menu lateral e o topo eram cartões soltos com sombra, a tela aberta tinha faixa e traço verdes, e o Início mostrava seis cartões do mesmo peso. Relatório: [`MAIKE-VISUAL-INICIO-MENU-D720-REPORT.md`](./MAIKE-VISUAL-INICIO-MENU-D720-REPORT.md).
+- **Decisão:** (1) no tablet e no computador, topo e menu lateral ficam sobre o fundo da página, sem cartão, borda nem sombra; (2) no topo, a empresa (menu suspenso com o ✓, um seletor só) e o nome da tela; a conta desce para o pé do menu lateral, ao lado do recolher; a busca de telas fica só no menu; (3) a tela aberta usa a seleção neutra (`--ds-superficie-3`) e o verde fica no ícone; (4) o conteúdo do Início fica num painel branco com a rolagem dentro (`.mk-painel`); as outras telas entram no painel quando forem redesenhadas; (5) no Início, uma faixa de números (rebanho, ganho médio, estoque e tarefas) e os cartões com o detalhe; o gráfico do rebanho ganha régua em números redondos (`escalaDaSerie`) e o número do dia ao passar o mouse ou tocar; (6) número sem leitura vira traço com o motivo, nunca zero; (7) saem os quadradinhos ao lado das tarefas: pareciam marcáveis e não eram.
+- **Preservado:** botões, ícones, verde, animação do menu, cores da ocupação (as do mapa), tabelas, barra de baixo e topo do celular.
+- **R14/R15:** o mesmo Início no site, no Android e no iPhone; no celular muda só o conteúdo da tela.
+- **R16:** nenhuma peça nativa nova: no iPhone o topo e as abas continuam os do sistema. O Início novo chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `inicioD504` (régua e unidade), `inicioSemLeituraD558` (faixa de números), `apple568Rebanho` (toque no gráfico), `menuLateralContaD564`, `contaDoCelularD495`, `designSystemBotoesCamposD462`, `designSystemSelecaoNavegacaoD462`, `mobileV3TabletBugs` e `areaSeguraEmbaixoD466`.
+
+## D-PROD-673 — Estoque × Financeiro, etapa 06: integração começada por qualquer lado (só financeiro, ligar depois, gerar a pagar/receber) e lote na linha da compra
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), com 1 migration EXPAND e sem visual novo · **Base:** D-PROD-671, D-PROD-672, D-PROD-282
+
+**Numeração:** número da faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda. O número não está no `migration.sql`, então o checksum não muda.
+
+- **Contexto:** etapa 06 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01 (seção M, decisão Y7). Relatório: [`ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md`](./ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md).
+- **Decisão:** (1) **lote na linha (Y7):** a linha de mercadoria da COMPRA na Central guarda `lote_fabricante` e `data_validade` (rascunho, detalhe); a confirmação e a retificação por substituição usam o da linha quando o corpo não traz o item em `lotes_por_item` (o do corpo vale); na venda e no serviço a linha recusa lote (400 `lote_na_venda` / `nao_permitido_em_servico`); (2) **só financeiro:** a confirmação aceita `efeito_estoque: "NENHUM"` — a compra/venda com mercadoria confirma os títulos sem mexer no estoque (NENHUM gravado), sem exigir a ação do Estoque; não combina com `vinculo_estoque_id` nem com lotes (409 `OPERACAO_VINCULO_ESTOQUE_INVALIDO`); cancelar/excluir não estornam nada; não se retifica (motivo `so_financeiro`: cancele e lance de novo); a entrada manual do mesmo documento não é recusada; (3) **ligar depois:** `POST /operacoes-financeiras/:id/vincular-estoque` (guarda de confirmar, idempotente, versão conferida) liga a entrada (compra) ou a saída (venda) manual ao lançamento só financeiro, com as mesmas conferências da confirmação ligada e a ação do Estoque da direção; o lançamento vira VINCULADO; estoque e títulos não mudam; (4) **gerar a pagar/receber no Estoque:** a criação da entrada (e da saída) manual aceita `financeiro: { documento, baixa_no_ato? }` (o documento do POST da Central sem `empresa_id` e `direcao`): na MESMA transação a Central cria e confirma o lançamento já ligado (VINCULADO); exige a ação de confirmar da Central; qualquer recusa desfaz tudo, inclusive a entrada; a resposta traz `lancamento_gerado`.
+- **Escolhas desta etapa:** o "gerar" usa o documento completo que a tela monta (natureza, parcelas, condição) em vez de deduzir do Estoque — a Central continua sendo a única que valida o financeiro; valores e quantidades do lançamento ligado não são conferidos contra o documento do Estoque (etapa 07); o lote informado numa linha mantida pela retificação NO_LUGAR não muda a camada (o lote da compra confirmada é do Estoque; etapa 07); a operação de ligar depois fica fora do chat do MAK IA (não entra no catálogo).
+- **Migration (EXPAND; aplicada em produção em 2026-12-22 pela permissão do proprietário (ferramenta de migração), antes do merge; conferido: 123/0, checksum, 2 colunas, linhas iguais — sem ela a Central responde 500):** `20270106100000_financeiro_item_lote` — `OperacaoFinanceiraItem.lote_fabricante` VARCHAR(64) e `data_validade` DATE, anuláveis, sem DEFAULT. Nenhuma tabela nova, índice, CHECK, UNIQUE, FK ou DML; nenhuma linha existente muda.
+- **R16:** sem tela nova; vale para web, Android e iPhone quando a frente Visual usar os campos (contratos em `contratos-campos-estoque-financeiro.md`).
+- **Reversão:** reverter o merge; as 2 colunas ficam e são ignoradas pelo código antigo. Reversão do banco: `ALTER TABLE "OperacaoFinanceiraItem" DROP COLUMN "lote_fabricante", DROP COLUMN "data_validade"`.
+- **Testes:** `estoqueFinanceiroIntegracao` (novo), `estoqueFinanceiroVinculos`, `travaAjustesEdicao`, `gestaoP3*`, `estoqueEntrada*`, `estoqueSaida*`, `estoqueLoteTodasTelas`, `financeiro*`, `assistenteLancamentos*`, deploy (`premerge-migrate` com B89a/b/c, preflight), testes de lista de migrations, `typecheck:backend`.
+
+## D-PROD-674 — Estoque × Financeiro, etapa 07: regras únicas de editar, desligar e excluir com vínculo
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migration e sem visual novo · **Base:** D-PROD-671, D-PROD-673, D-PROD-158
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** etapa 07 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01 (J18). Relatório: [`ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md`](./ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md) (seção da etapa 07).
+- **Decisão — a tabela única:**
+
+| Lançamento | Retificar | Cancelar / excluir | Desligar | Documento do Estoque ligado |
+|---|---|---|---|---|
+| GERA (mexeu no estoque) | como sempre (no lugar ou substituição com estorno) | estorna o estoque | — | — |
+| VINCULADO | substituição só financeira: o mesmo efeito, ligado ao mesmo documento (fornecedor e produtos conferidos de novo); não troca compra por venda (`vinculado_direcao`); sem lotes | só o financeiro e o vínculo | `POST /operacoes-financeiras/:id/desvincular-estoque` → NENHUM, títulos intactos | não se exclui enquanto ligado; a edição mantém o fornecedor (entrada) e os produtos do lançamento (409 `produto_do_lancamento_removido` / `outro_parceiro_do_lancamento`); quantidades podem mudar |
+| NENHUM (só financeiro) | substituição só financeira, sem a permissão do Estoque | só o financeiro | — (liga com `vincular-estoque`) | — |
+
+- **Quantidade:** ligar (confirmação ligada, ligar depois, retificação do ligado, gerar pelo Estoque) com a quantidade de um produto (unidade de estoque) diferente da do documento do Estoque **grava e avisa** (`avisos[quantidade_diferente_do_estoque]`); nunca bloqueia (a nota pode cobrir entrega parcial).
+- **Escolhas:** o desligar exige a ação do Estoque da direção (J16) e a de confirmar da Central; fica fora do chat do MAK IA. A substituição só financeira nunca usa o modo NO_LUGAR (não há movimento a manter).
+- **R16:** sem tela nova; vale para web, Android e iPhone quando a frente Visual usar as rotas.
+- **Reversão:** reverter o merge (sem banco).
+- **Testes:** `estoqueFinanceiroIntegracao` (I5–I7), `estoqueFinanceiroVinculos`, `gestaoP3*`, `estoqueEntrada*`, `estoqueSaida*`.
+
+## D-PROD-675 — Estoque × Financeiro, etapa 08: consulta por documento, resultado da venda e lançamento ligado no detalhe
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, só leitura), sem migration e sem visual novo · **Base:** D-PROD-418, D-PROD-671, D-PROD-673
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** etapa 08 do plano da auditoria (J9, J25 e os detalhes com vínculos). A moeda e o formato do Estoque (J22) ficam com a frente de Internacionalização, como combinado no plano único; textos de tela ficam com a frente Visual.
+- **Decisão:** (1) **J9:** na consulta por documento do Estoque (`GET /estoque/documentos`), os movimentos de efeito de um lançamento da Central (`compra_financeiro`/`venda_financeiro`) são UM documento (`tipo_documento: "financeiro"`, número = o do lançamento, todos os produtos dentro); o `id` continua o do primeiro movimento (a tela abre o detalhe do movimento, como no avulso; nada na tela precisa mudar); os estornos seguem avulsos; (2) **J25:** o detalhe da venda CONFIRMADA com mercadoria traz `resultado_venda` (`receita_mercadorias`, `custo_mercadorias`, `resultado`), só leitura: custo dos movimentos de saída não estornados (GERA) ou das linhas da saída manual ligada (VINCULADO); null na compra, no só financeiro e fora de CONFIRMADO; (3) o detalhe da entrada e da saída manual traz `lancamento_financeiro` (id, número, situação, direção, situação financeira pelos títulos: EM_ABERTO, PARCIAL, QUITADO, SEM_FINANCEIRO; quantidade de parcelas e quitadas), sem valores (quem só tem o Estoque não vê o financeiro).
+- **R16:** sem tela nova; os campos ficam prontos para a frente Visual.
+- **Reversão:** reverter o merge (sem banco).
+- **Testes:** `estoqueFinanceiroIntegracao` (I8), `estoqueConsulta`, `depositoCancelarTransferencia`, `gestaoP3UnidadeLitros` (campo novo fora do hash, conferido).
+
+## D-PROD-676 — Estoque × Financeiro, etapa 09: fechamento (regressão, concorrência e permissões)
+
+**Data:** 2026-12-22 · **Tipo:** testes e documentação, sem migration e sem visual · **Base:** D-PROD-670 a D-PROD-675
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Decisão:** a integração Estoque × Financeiro fica coberta de ponta a ponta: regressão das suítes do Financeiro (`gestaoP3*`, `financeiro*`) e do Estoque (`estoqueEntrada*`, `estoqueSaida*`, `estoqueConsulta`, `estoqueLoteTodasTelas`, `estoqueP0MotorUnico`), o MAK IA (`assistenteLancamentos*`), permissões (J16 em todas as ações com vínculo: confirmar, cancelar, excluir, retificar, ligar, desligar, gerar) e concorrência no vínculo (dois "ligar depois" no mesmo documento: um só liga, sob a trava do vínculo).
+- **Desempenho:** as rotas novas fazem um número fixo de leituras por chamada (o aviso de quantidade é um `GROUP BY` por documento; o resultado da venda, uma leitura por lançamento); nenhuma varredura por tenant.
+- **O que fica para depois (fora do plano da auditoria):** direito "ver custo" no Estoque (Y6, adiado); ajuste de inventário com produto repetido (Y8, mantido proibido); lote numa linha mantida pela retificação no lugar de um lançamento GERA.
+- **Testes:** `estoqueFinanceiroIntegracao` (I9) e as suítes acima.
+
+## D-PROD-677 — Estoque × Financeiro: o servidor que as telas das etapas 05 a 09 precisam
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem migration e sem visual · **Base:** D-PROD-671, D-PROD-673, D-PROD-674
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** a frente Visual, ao começar as telas das etapas 05 a 09, achou três faltas: a prévia não sabia simular o "só financeiro", a tela não tinha como listar só os documentos que podem ser ligados e a busca da saída não olhava o número do documento.
+- **Decisão:** (1) `POST /operacoes-financeiras/:id/previa` aceita `efeito_estoque: 'NENHUM'` e devolve a prévia da confirmação só financeiro: plano sem efeitos de estoque e sem os bloqueios que essa confirmação não aplica (saldo, data futura, documento da entrada manual); com `vinculo_estoque_id` junto, recusa `so_financeiro_com_vinculo`, como a confirmação; (2) `GET /estoque/entradas` e `GET /estoque/saidas` trazem `operacao_financeira_id` no resumo e aceitam `sem_lancamento=true`: só CONFIRMADA, sem lançamento CONFIRMADO ligado e, na entrada, fora o saldo de implantação — o mesmo que o vínculo recusa; mesma fazenda e mesmas permissões de hoje; (3) a busca `q` das saídas procura também em `documento_numero`, como a das entradas.
+- **Reversão:** reverter o commit; nada gravado depende dele.
+- **Testes:** `estoqueFinanceiroIntegracao` (I11).
+
+## D-PROD-679 — Contas exatas na compra de gado, no cocho e nos processos (fase 3)
+
+**Data:** 2026-12-22 · **Tipo:** servidor e regra do app, sem migration e sem visual · **Base:** D-PROD-155 (aritmética decimal), D-PROD-206/212/273 (custo do cocho), D-PROD-711 (casas da moeda) · **Origem:** relatório da Internacionalização, anexo A §3
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** sobraram contas em ponto flutuante (`Number`, `Math.round`, `toFixed`) fora do financeiro e do estoque. O meio arredondava errado: 2,5 × 0,41 = 1,025 dava **1,02** (o motor financeiro dá **1,03**); 1,005 dava **1,00**.
+- **Decisão:** um módulo de conta exata em frações de inteiros grandes (`fracaoExata.js`, igual no app e no servidor, com teste de paridade), que arredonda uma vez, no fim, meio longe do zero. Passam a usá-lo: (1) as contas da compra de gado (`compraDaEntrada`, app e servidor) e a conta a pagar dela (`contaAPagarDaEntrada`); (2) o custo do fechamento do cocho (`custoDoPeriodoExato`, app e servidor) e o custo da passagem; (3) o custo dos processos (linha, somas e R$/ha, calculados na leitura).
+- **Só o novo:** (a) a edição da entrada de animais só recalcula o total quando um valor da compra muda de fato (a tela manda os campos iguais de volta); (b) na exclusão com recálculo do estoque, o fechamento do cocho gravado antes se reproduz e se refaz na conta antiga (`custoDoFechamentoLegado`), e o de depois, na exata; a antiga é tentada primeiro; (c) nada é regravado em lote. O custo dos processos não é gravado: é a leitura que passa a somar certo.
+- **Fora:** as contas só de tela (prévias, `servicosDoPasto`, bebedouros), que o servidor refaz.
+- **Custos de máquina com mais casas (segunda PR desta decisão, com migration CONTRACT):** `20270107100000_custos_maquina_quatro_casas` muda `DiarioMaquina.custo`, `ManutencaoBem.valor_mao_de_obra` e `ManutencaoBem.valor_terceiro` de `DECIMAL(14,2)` para `DECIMAL(16,4)`. Reescreve as 2 tabelas sob trava exclusiva curta (em produção, vazias em 2026-12-22); não apaga dados. A guarda confere as 3 colunas em `(14,2)` e recusa rodar de novo. O servidor aceita no máximo as casas da moeda da empresa (Real 2, dinar 3, guarani 0; até 4) e devolve ao menos 2 casas. Aplicar em produção pela ferramenta de migração, com a liberação do proprietário, antes do merge: sem ela, valor com 3 casas falharia ao gravar. Volta do banco: `ALTER COLUMN … TYPE DECIMAL(14,2)` nas 3 colunas (arredonda o que tiver mais casas) e apagar a linha dela em `_prisma_migrations`.
+- **Reversão:** reverter o commit; os valores gravados com a conta exata continuam válidos.
+- **Testes:** `contaExataD679` (smoke e backend), `entradaAnimaisLinhas` (EA-9), as suítes do cocho, dos processos e da compra.
+
+## D-PROD-678 — Estoque × Financeiro: o lote que entrou fica na linha; retificar só o lote é substituição
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem migration e sem visual · **Base:** D-PROD-306, D-PROD-673, D-PROD-677
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** a frente Visual achou dois furos: (1) a confirmação com `lotes_por_item` diferente do da linha deixava o detalhe com o lote do rascunho; (2) a retificação que mudava só o lote ou a validade caía no modo NO_LUGAR e a mudança se perdia sem aviso (a D-PROD-306 ignorava o campo nesse modo).
+- **Decisão:** (1) na compra, o lote e a validade usados na entrada do estoque (os do corpo, que valem sobre os da linha) ficam gravados na linha, na confirmação e na substituição; (2) na retificação de uma compra que mexeu no estoque, lote ou validade diferentes do que entrou (pelo corpo ou pela linha) fazem a retificação ser SUBSTITUIÇÃO. Escolhido em vez de recusar porque a substituição já tem as guardas do custo e do saldo: estorna e relança a mesma quantidade pelo mesmo custo, e recusa com motivo (`lote_consumido`, `lote_alterado`) se o lote já foi usado. Linha sem lote nem validade não conta como mudança (a tela antiga não manda o lote); o "antes" é o lote da camada do estoque.
+- **Muda o teste R3** de `financeiroRetificacaoLote`: o lote diferente deixou de ser ignorado; o mesmo lote continua NO_LUGAR.
+- **Reversão:** reverter o commit; as linhas gravadas com o lote usado continuam certas.
+- **Testes:** `estoqueFinanceiroIntegracao` (I12), `financeiroRetificacaoLote` (R3).
+
+## D-PROD-721 — Estoque × Financeiro, etapa 04: desconto, acréscimo e despesas nas telas de compra (Visual)
+
+**Data:** 2026-12-21 · **Tipo:** visual, sem migração e sem rota nova · **Base:** D-PROD-672 (a conta e o servidor), D-PROD-583, D-PROD-580, D-PROD-555 · **Relatório:** [`ESTOQUE-FINANCEIRO-04-D721-REPORT.md`](./ESTOQUE-FINANCEIRO-04-D721-REPORT.md)
+
+- **Contexto:** a etapa 03 ensinou o servidor a receber desconto e acréscimo por produto, geral em percentual e despesas de aquisição no Financeiro, mas nenhuma tela tinha os campos.
+- **Decisão:** (1) as duas portas usam as mesmas peças (`components/valores`): `CamposAjuste` (em valor ou em percentual), `DetalheDeValores` (o detalhe recolhido de cada produto) e `ResumoDeValores`; (2) trocar entre valor e percentual limpa o número, para 100 reais nunca virarem 100%; (3) valor unitário e valor total se calculam um ao outro e a linha guarda qual deles a pessoa digitou: mudar a quantidade preserva o digitado, e sair do campo não recalcula; (4) as despesas do Estoque (`CamposDespesasEntrada`) valem também na compra do Financeiro, com a escolha "Neste lançamento" (entra nas parcelas) ou "À parte" (só no custo); (5) a edição manda sempre os ajustes, mesmo vazios, para o servidor saber que a tela os conhece; (6) o resumo só mostra as linhas que têm valor.
+- **Visto na imagem do navegador e corrigido junto:** dois campos por linha no tablet em pé (quatro no computador), a tabela de produtos e os títulos de grupo com as cores do tema no escuro (`--ds-texto-suave` passa a existir), o número no meio da linha marcada e o tipo do item em duas colunas.
+- **Preservado:** botões, ícones, a grade de produtos, os cartões e todos os campos que já existiam. O "Subtotal" do item do Financeiro virou "Valor total" e passou a aceitar digitação.
+- **Fora:** lote e validade na linha do Financeiro: o rascunho não tem onde guardá-los e a tela os perderia ao salvar; continuam na confirmação até haver coluna (etapa 05, que já tem migração).
+- **R14/R15:** iguais no site, no Android e no iPhone; no celular os campos são as linhas do modelo, com o menu do sistema.
+- **R16:** nenhuma peça nativa nova. Chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit; os documentos gravados com ajuste continuam certos no servidor.
+- **Testes:** `valoresNaTelaD721` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-entrada` e `financeiro-compra`.
+
+## D-PROD-722 — No iPad, os menus do topo e do menu lateral são os do sistema (Visual)
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-720, D-PROD-564 (R16), D-PROD-505
+
+- **Contexto:** a casca nova do tablet (D-PROD-720) abre três menus suspensos: trocar empresa no topo, a conta no pé e as telas do módulo com o menu recolhido. No app do iPad eles eram os da página, e a R16 pede o do sistema.
+- **Decisão:** `useMenuDoBotao` liga os três à ponte que já existe (`menuDoSistema.js`), com as mesmas opções na mesma ordem. O menu do sistema não tem submenu: Trocar empresa e Tema abrem as opções num segundo menu, no mesmo botão. A tela escolhida no módulo passa por `aoClicarMenu`, como os links.
+- **Preservado:** no site, no Android e num app sem a ponte, os menus são os de antes, sem mudar uma imagem.
+- **R14/R15/R16:** mesmas opções em todo lugar; no iPad, o menu é do aparelho. Não precisa de código nativo novo: chega com o próximo build do iOS ou com o pacote do app.
+- **Conferência:** a ponte é testada com um iPad de mentira; falta ver no iPad de verdade.
+- **Reversão:** reverter o commit.
+- **Testes:** `menusDoSistemaNoIpadD722` (novo), `menuLateralContaD564`, `menuDaContaD649`, `menuNavFreeze`.
+
+## D-PROD-723 — Correções do visual: total inválido na compra e o segundo menu do iPad
+
+**Data:** 2026-12-22 · **Tipo:** correção, sem migração · **Base:** D-PROD-721, D-PROD-722, D-PROD-571
+
+- **Contexto:** a revisão das PRs 770 e 772 achou duas falhas. (1) No item da compra (Estoque e Financeiro), apagar o valor total ou digitar um total inválido guardava o valor unitário de antes, e a tela salvava um valor diferente do que mostrava. (2) No app do iPad, Tema e Trocar empresa pedem um segundo menu enquanto o primeiro ainda fecha; o aparelho recusava e a página abria o menu dela.
+- **Decisão:** (1) sem um total que valha, o unitário fica vazio e o lançamento não salva: o total inválido é apontado no próprio campo e o total apagado pede o unitário; (2) `abrirMenu` espera o pop-up anterior acabar de fechar (até 4 tentativas de 150 ms), como `abrirLista` já fazia, e confere a desistência da página a cada tentativa.
+- **R14/R15/R16:** a correção do total vale no site, no Android e no iPhone. A do menu é código do app do iPhone e do iPad: chega com o próximo build.
+- **Conferência:** o código do iPhone é compilado na PR; falta ver no iPad de verdade.
+- **Reversão:** reverter o commit.
+- **Testes:** `valoresNaTelaD721` e `menusDoSistemaNoIpadD722`.
+
+## D-PROD-724 — Estoque × Financeiro, etapas 05 a 09: ligar compra e venda ao Estoque nas telas (Visual)
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem rota nova · **Base:** D-PROD-671, D-PROD-673 a 675, D-PROD-677, D-PROD-678, D-PROD-721, D-PROD-723
+
+- **Contexto:** o servidor já aceitava o lançamento só no financeiro, a ligação com a entrada ou a saída que já existe e a conta gerada pelo Estoque, mas nenhuma tela mostrava isso.
+- **Decisão, em Lançamentos financeiros:** (1) a confirmação com mercadoria pergunta o que acontece com o estoque: "Dar entrada agora" (como sempre, e o padrão), "Já entrou" (escolhe a entrada; na venda, a saída) ou "Só no financeiro"; a prévia é refeita a cada escolha; (2) quando o servidor recusa porque a nota já está numa entrada manual, a janela oferece ligar a ela; (3) no lançamento confirmado, a seção "Estoque" diz o que ele fez e tem "Ligar ao estoque" ou "Desligar do estoque"; (4) lote e validade ficam na linha da compra e a confirmação já vem com eles; na correção eles também mudam, e a tela diz o motivo quando o lote já foi usado (D-PROD-678); (5) a venda confirmada mostra receita, custo e resultado; (6) os avisos de documento parecido e de quantidade diferente aparecem e não bloqueiam.
+- **Decisão, em Estoque:** (1) a entrada e a saída novas têm "Gerar conta a pagar" ou "a receber", desligado por padrão e só para quem confirma lançamentos; (2) produto, quantidade, valor, desconto e despesa vêm do movimento e a pessoa informa só o que falta (vencimentos e natureza; na venda, também o cliente e o preço); (3) a conta é montada pelo mesmo modelo da Central (`contaDoEstoque.js` usa `lancamentoModelo`), sem segunda conta; (4) os dois são gravados juntos ou nenhum; (5) a saída ganha "Documento"; (6) o detalhe da entrada e da saída diz a conta ligada e a situação dela, sem valores.
+- **Dinheiro:** nas telas novas, a moeda e o formato são os do perfil financeiro da empresa, nunca "R$" fixo. Os campos antigos do Estoque ficam para a Internacionalização.
+- **Total apagado ou inválido:** a conta não sai e o movimento não é gravado (a regra da D-PROD-723 vale também aqui).
+- **Preservado:** os menus, os botões e os campos que já existiam. Nenhum menu novo.
+- **R14/R15:** iguais no site, no Android e no iPhone; no celular os campos são as linhas do modelo, com o menu do sistema.
+- **Listas dentro de janelas no celular:** a folha de lista aberta por um campo de `B1Janela` nasce dentro da janela (`MobileSheetPortalCtx`). Fora dela a lista aparecia e não recebia o toque. Vale para todas as janelas do motor; o Escape com a lista aberta fecha só a lista.
+- **R16:** nenhuma peça nativa nova. Chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit; os lançamentos já ligados continuam certos no servidor.
+- **Testes:** `vinculoEstoqueD724` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-saida-conta`, `financeiro-ligar-estoque`, `financeiro-venda` e `estoque-entrada`.
+
+## D-PROD-711 — Moedas, números, datas e medidas numa camada só (Internacionalização, PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (cliente e servidor), sem migração e sem CSS · **Base:** D-PROD-155, D-PROD-371, D-PROD-465, D-PROD-567, D-PROD-710
+
+- **Contexto:** só a tela de Lançamentos financeiros lia a moeda da empresa. As outras 35 escreviam `R$` e o formato brasileiro à mão, inclusive sobre valores de uma empresa em outra moeda: o número certo com o símbolo errado. Diagnóstico no [`I18N.md`](./I18N.md); relatório: [`MAIKE-I18N-02-FORMATOS-D711-REPORT.md`](./MAIKE-I18N-02-FORMATOS-D711-REPORT.md).
+- **Decisão:** (1) `src/lib/regional/formato.js` guarda o formato da **empresa aberta** e é por onde passam número, dinheiro, data e hora calculados; `dinheiroDecimal.js` e `diaCivil.js` seguem donos do valor exato e do dia civil, e sem `locale`, `moeda` ou `casas` usam o da empresa; (2) `GET /empresas` devolve `formato_regional` (`{ pais, moeda, locale }` ou `null`) para todo usuário, porque a rota do perfil é só de quem vê o financeiro; (3) sem perfil valem o Real e o formato brasileiro, com a **mesma saída de antes**; perfil incompleto vira o padrão inteiro, nunca metade; (4) o último formato diferente do padrão fica no aparelho (`mk-formato-empresa`) para abrir certo sem internet; (5) trocar para uma empresa de outro formato redesenha a árvore (`RaizDoIdioma`), entre empresas do mesmo formato nada se redesenha; (6) o que se digita segue o formato da empresa (`digitadoComVirgula`, `soDecimal`, campo de data); no Brasil os leitores não mudam; (7) palavras do calendário são do idioma da pessoa, a ordem da data e o primeiro dia da semana são do país da empresa; (8) o idioma nunca muda um número.
+- **Catálogo:** entram BOB, MXN, CAD e AUD, e Bolívia, México, Canadá e Austrália, com nome do documento, divisão, código postal, telefone e fusos. Nenhuma regra fiscal estrangeira: os nomes são só rótulo.
+- **Medidas:** `src/lib/regional/medidas.js` converte área, peso, volume, distância, velocidade, produtividade e temperatura com fator exato. O gravado continua métrico. Não existe litro ↔ quilo nem peso de saca (são do produto), e a UA continua 450 kg. A régua e as distâncias do desenho no mapa, que ninguém digita, já saem na medida do país ou na que a pessoa escolher. O resto das telas ainda mostra métrico: a troca vai com a tradução dos rótulos (D-PROD-712), para não mostrar acre onde se digita hectare.
+- **Correções junto:** dias contados errado na mudança de horário (bebedouro, período do cocho e rateio por lote: 13 ou 15 no lugar de 14; o Brasil não muda); compra de gado e conta a pagar em moeda sem centavo ou com três casas (`casas_moeda`); o MAK IA dizia "arroba = 15 kg" e as telas usam 30 kg de peso vivo.
+- **Estoque e compra:** os rótulos, a impressão do estoque atual, os lotes, os descontos e as contas da compra de gado seguem a moeda da empresa (as telas novas da D-PROD-724 já seguiam).
+- **Fora:** mensagens do servidor e cartões do MAK IA, ainda em Real; migrações (documento do parceiro, placa por país, custo de máquina com três casas). Os custos que o Brasil mostra com duas casas continuam com duas.
+- **Travas:** os tetos de `gate:formatos-regionais` caem de 313, 87, 20 e 206 para 96, 8, 18 e 2.
+- **Alternativa recusada:** guardar a moeda em cada lote e movimento. A moeda não muda depois do primeiro lançamento (D-PROD-155), então a da empresa já diz a do valor.
+- **R14/R15/R16:** igual no site, Android e iPhone, com o seletor de data do iPhone na mesma ordem. Nenhuma peça nova. No iPhone, só com build novo.
+- **Reversão:** reverter o commit. Nada gravado muda; a chave no aparelho fica sem uso.
+- **Testes:** smoke `regionalD711` (novo) e backend `regionalD711` (novo): Brasil comparado com a conta antiga, e uma fazenda fictícia no Brasil, Paraguai, Argentina, Estados Unidos e Austrália.
+
+## D-PROD-701 — Partida do servidor, abertura do app e leituras repetidas (Engenharia, PR 1)
+
+**Data:** 2026-12-22 · **Tipo:** desempenho (servidor e cliente), sem migração, sem CSS novo e sem mudança visual · **Base:** D-PROD-122, D-PROD-191, D-PROD-250, D-PROD-304, D-PROD-385, D-PROD-440, D-PROD-504
+
+- **Contexto:** a auditoria mediu 3,5 s para o servidor responder depois de uma pausa, contra 0,08 s acordado; metade do pacote inicial era o Mapa Geral, embora o app abra no Início; voltar ao mapa lia as mesmas listas duas vezes. Medidas e limites: [`MAIKE-ENGENHARIA-01-DESEMPENHO-D701-REPORT.md`](./MAIKE-ENGENHARIA-01-DESEMPENHO-D701-REPORT.md).
+- **Decisão, partida:** (1) cada validador de rota é montado no primeiro uso (`validadoresSobDemanda.js`), com o mesmo compilador e as mesmas recusas; um teste monta todos, porque um schema errado já não derruba a partida; se o pacote não for achado, o servidor sobe com o padrão do Fastify; (2) os pacotes de IA só carregam quando o assistente é usado.
+- **Decisão, trava da área:** o manejo trava a área com `FOR NO KEY UPDATE`: segue um manejo por vez, mas lançar tarefa, medição ou apontamento no pasto não espera mais. O cadastro da entrada de animais pede a área antes da primeira gravação (empresa → área → cocho), porque com a trava mais leve a ordem antiga fechava um ciclo com outro manejo. A renumeração de áreas continua com `FOR UPDATE`.
+- **Decisão, rebanho:** o peso projetado usa busca binária e somas acumuladas, com o mesmo resultado; `GET /rebanho/saldos` aceita `datas` (1 a 31 dias) e devolve o total de cada um. `data` continua igual, para o app já instalado.
+- **Decisão, app:** (1) o Mapa Geral sai do pacote inicial e vem sozinho depois da primeira pintura (na hora, se o endereço é o dele), com nova tentativa quando o sinal volta; os estilos ficam onde estavam; (2) cada lista do mapa é lida uma vez por atualização, e um manejo só relê o que vem do rebanho (as garantias da D-PROD-250 valem); (3) o gráfico do Início faz uma chamada no lugar de sete; (4) a tabela ordena com um comparador só, na mesma ordem.
+- **Carga:** `scripts/performance/carga/` gera dados inventados em banco local e mede as consultas e a API. Fora da CI.
+- **Fora:** índices do banco (PR 2, com migração), lista inteira de camadas do estoque e de planejamentos (muda contrato), leitura repetida de permissões, letras do `index.html`, cache dos arquivos do site.
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. As mudanças do app chegam ao iPhone com build novo. Nenhuma peça nova.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** backend `validadoresSobDemanda`, `pesoProjetadoReferencia` e `travaDaAreaNoManejo` (novos), `rebanhoModeloNovoLeitura`; smoke `ordemDaGradeD701`, `precargaDoMapaD701`, `serieDoInicioD701` e `telaSobDemandaD701` (novos), `atualizacaoAposManejo` e `g3MapaGeralIntegrado`; `carga-guard`.
+
+## D-PROD-702 — Integridade: diagnóstico só de leitura e correções de vínculo, medidor e estorno (Engenharia, PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** dados (servidor), sem migração, sem CSS e sem tela nova · **Base:** D-PROD-161, D-PROD-250, D-PROD-643, D-PROD-644, D-PROD-672, D-PROD-691, D-PROD-700
+
+- **Contexto:** a auditoria achou contradições que o servidor aceitava e nenhuma forma de procurá-las em todos os módulos. Regras, tempos e limites: [`MAIKE-ENGENHARIA-02-INTEGRIDADE-D702-REPORT.md`](./MAIKE-ENGENHARIA-02-INTEGRIDADE-D702-REPORT.md).
+- **Decisão, diagnóstico:** `GET /diagnostico/integridade` (e `/regras`) roda 42 regras em transação só de leitura, só para o administrador, com tempo máximo, limite e cursor assinado. Nunca corrige. Regra que falha aparece como falha, nunca como "sem achados". `GET /rebanho/verificacao` ganhou a mesma guarda, limite e tempo máximo.
+- **Decisão, fazenda:** o `empresa_id` de cadastros e documentos tem de ser fazenda do cliente, na criação e quando a edição o troca; senão 404 `EMPRESA_NOT_FOUND`, definitivo para a fila do aparelho. O cliente ainda sem nenhuma fazenda segue gravando com o próprio id, como o app faz. Setor, pasto, grupo e cocho citados têm de ser da mesma fazenda (400 com o motivo); o vínculo já gravado e o registro sem fazenda seguem aceitos.
+- **Decisão, medidor:** a leitura da manutenção entra na série do medidor da máquina, com a mesma recusa de leitura fora de ordem do abastecimento; leituras do mesmo dia não barram.
+- **Decisão, vínculos:** retificar por substituição a conta da compra de animais leva a entrada para a conta nova; excluir de vez um nascimento exclui junto a entrada escondida dos filhotes; categoria de manejo em uso não se exclui (409, inativar); cancelar o cocho com sobra devolvida numera os estornos na ordem em que foram aplicados; corrigir manutenção confere `versao_esperada` quando o app a envia.
+- **Preservado:** o app já instalado segue funcionando (nenhum campo novo é obrigatório); nenhum dado gravado foi alterado: o que já estava errado aparece no diagnóstico.
+- **Fora:** base original do plano de manutenção e travas no banco (pedem migração); índices de volume (com a migração da PR 3).
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. A versão enviada pela tela de manutenção e a mensagem da categoria em uso chegam ao iPhone com build novo. Nenhuma peça nova.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** backend `diagnosticoIntegridade`, `diagnosticoIntegridadeCenarios`, `integridadeFazenda` e `manutencaoMedidor` (novos), `r2eR3IntegridadeFatos`, `entradaAnimaisCompraFinanceiro`; smoke `manutencaoBemTelas`, `categoriaManejoCurvaGanho`, `categoriaManejoCriacaoOnline`.
+
+## D-PROD-703 — Trilha: filtro único, entradas registradas, só o que mudou, linha do tempo e trilha só de acréscimo (Engenharia, PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** dados (servidor) com migração (CONTRACT `20270107110000_rastreabilidade_e_indices`), sem CSS e sem tela nova · **Base:** D-PROD-162, D-PROD-315, D-PROD-534, D-PROD-700, D-PROD-702
+
+- **Contexto:** a trilha guardava dois retratos inteiros por edição, tinha gravações por fora do serviço comum, não registrava entradas no sistema e não dizia a fazenda, a origem nem o aparelho. O papel do servidor podia apagá-la. Detalhes e medidas: [`MAIKE-ENGENHARIA-03-RASTREABILIDADE-D703-REPORT.md`](./MAIKE-ENGENHARIA-03-RASTREABILIDADE-D703-REPORT.md); aplicação e volta: [`MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md`](./MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md).
+- **Decisão, filtro único:** toda linha passa por `filtroDaTrilha.js`: segredo sai, documento e conta saem mascarados, imagem ou arquivo vira tamanho e impressão. O assistente (cartões, cotações, conversa ao vivo e extrato) grava pelo mesmo serviço.
+- **Decisão, entradas:** a entrada e a recusa em conta ativa ficam na trilha, com limite por conta e hora, sem senha, IP nem o texto digitado. Login que não existe não gera linha e a resposta não revela a diferença.
+- **Decisão, só o que mudou:** na edição de sete entidades, em lista fechada, a linha guarda só os campos que mudaram. Criação e exclusão continuam inteiras; as entidades cujo passado é refeito a partir do retrato ficam fora.
+- **Decisão, linha do tempo:** `GET /registros-globais/:entidade/:registroId/linha-do-tempo`, só leitura, com a permissão da tela que já mostra o registro e a prova de que ele é da fazenda pedida. Os valores só saem para quem tem acesso total.
+- **Decisão, administração:** a ação da administração do produto sobre um cliente aparece também na trilha dele, na mesma transação.
+- **Decisão, rótulos:** `AuditLog` ganha `empresa_id`, `origem` (`app`, `ia`, `automacao`, `administracao`, `sistema`), `operacao_id` e `aparelho_id`. Só o servidor marca a origem. São rótulos: não decidem cliente nem permissão.
+- **Decisão, só de acréscimo:** o papel do servidor perde `UPDATE`, `DELETE` e `TRUNCATE` nas quatro tabelas de trilha; resta alterar os dois retratos da `AuditLog`, que a exclusão de conta usa para tirar o nome da pessoa. Sem prazo de guarda.
+- **Decisão, plano de manutenção:** o plano guarda a base informada (`base_leitura`, `base_data`) e volta a ela quando a única manutenção é excluída.
+- **Decisão, índices:** cinco índices com `cliente_id` primeiro, medidos com e sem eles.
+- **Preservado:** nenhuma linha antiga foi apagada ou reescrita; plano e linha antigos seguem como eram.
+- **Ordem:** a migração entra antes do código. O código anterior funciona igual com ela aplicada.
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. Nenhuma peça nova.
+- **Reversão:** reverter o commit; a volta do banco está no runbook (§5).
+- **Testes:** backend `trilhaFiltroD703`, `trilhaEdicaoD703`, `trilhaSessaoD703`, `linhaDoTempoD703`, `rastreabilidadeTrilha`, `rastreabilidadeIndicesMigration`, `manutencaoBem`; deploy `migrations`, `premerge-migrate`, `alvo-banco`, `preflight-schema`.
+
+## D-PROD-704 — Qualidade: sorteio nas contas, varredura das rotas, fluxos inteiros e travas novas (Engenharia, PR 4)
+
+**Data:** 2026-12-22 · **Tipo:** testes e travas da CI, com três correções no servidor; sem migração e sem tela · **Base:** D-PROD-137, D-PROD-314, D-PROD-672, D-PROD-701, D-PROD-702
+
+- **Contexto:** os testes cobriam cada etapa com exemplos escolhidos à mão; faltava provar a regra para qualquer valor, conferir a rota nova sem alguém lembrar dela e percorrer compra e rebanho do começo ao fim. Lista, tempos e como repetir uma falha: [`MAIKE-ENGENHARIA-04-QUALIDADE-D704-REPORT.md`](./MAIKE-ENGENHARIA-04-QUALIDADE-D704-REPORT.md).
+- **Decisão, testes:** (1) contas de dinheiro, estoque e rebanho, e sequências de estoque pela API, com sorteio por semente própria e sem biblioteca nova; a falha diz `SEMENTE=<n> CASOS=1`; (2) toda rota registrada é chamada sem sessão (401) e com ids de outro cliente (nenhum dado, nenhuma mudança, nenhum 5xx); rota pública só com motivo na lista; (3) compra completa e rebanho num fluxo só, com o diagnóstico da D-PROD-702 limpo a cada passo; (4) `schema.prisma` e migrations descrevem o mesmo banco.
+- **Decisão, travas:** `gate:ciclos` (import em roda), `gate:backend-alcance` (arquivo do servidor sem uso) e `gate:tamanho-do-app` (o que o aparelho baixa). Limite que precisa subir sobe na mesma PR, com o motivo. O total de JavaScript já nasce com os idiomas da D-PROD-712, que só carregam em inglês ou espanhol.
+- **Correções achadas pelos testes:** cancelar transferência de produto com lote podia ser recusado, porque o recálculo refazia o custo com 4 casas em vez de 8; cinco "não encontrado" fora do catálogo respondiam 500 e a fila do aparelho repetia sem fim: agora 404.
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. Nada de tela; não precisa de build novo.
+- **Reversão:** reverter o commit; nada gravado muda.
+
+## D-PROD-725 — Ajustes do visual: tabelas legíveis no escuro, entrada ligada curta no celular e toque de 44px no tablet
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-462, D-PROD-564, D-PROD-583, D-PROD-693, D-PROD-724
+
+- **Contexto:** três sobras das telas novas. (1) No escuro, o cabeçalho da tabela de produtos do Novo movimento ficava quase ilegível: a cor do texto era fixa e só o fundo mudava com o tema; o mesmo acontecia em outras telas. (2) No celular, a entrada escolhida em "Ligar ao estoque" ocupava cinco linhas. (3) No tablet, os botões de 24 a 30px das listas e tabelas eram pequenos para o dedo (sobra do pilar 2).
+- **Decisão:** (1) as cores fixas de texto escuro e os fundos claros com texto do tema passam pela ponte `--mkq-*` (`ds-legado.css`), com o valor de sempre no claro e um próprio no escuro; (2) no celular o campo mostra só "Entrada nº 7" e a data, o fornecedor e a quantidade vêm no texto de apoio embaixo; (3) `mk-toque-tablet.css`: um `::after` invisível leva o toque a 44px em volta dos botões da barra da lista, do rodapé, dos filtros, da tabela de produtos, do menu lateral e da sincronização, e o espaço entre eles cresce para as áreas não se cobrirem. O "…" da coluna tem 44px de largura e a altura do cabeçalho. A caixa de marcar passa a ter 44px escritos também no celular: a regra antiga contava com o `inset` para esticá-la, e uma caixa de marcar não estica assim.
+- **Preservado:** nenhum botão foi trocado nem mudou de tamanho; com o mouse nada muda; no claro as cores são as mesmas; no computador e no tablet o campo da entrada continua com o detalhe na mesma linha.
+- **R14/R15:** site, Android e iPhone/iPad iguais (é a mesma folha de estilo). **R16:** nenhuma peça nativa nova; chega ao app no próximo build.
+- **Reversão:** reverter o commit.
+- **Testes:** `temaEscuroLegivelD725` (novo: reprova texto escuro fixo sobre fundo do tema), `vinculoEstoqueD724`, `larguras.spec` (mede a área de toque no navegador) e as imagens.
+
+## D-PROD-712 — O app em inglês e espanhol, com o banco em português (Internacionalização, PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (cliente), sem migração e sem mudança visual · **Base:** D-PROD-710, D-PROD-711, D-PROD-567
+
+- **Contexto:** a D-PROD-710 pôs o motor e traduziu as Configurações; o resto das telas seguia em português. Guia: [`I18N.md`](./I18N.md); relatório: [`MAIKE-I18N-03-TRADUCOES-D712-REPORT.md`](./MAIKE-I18N-03-TRADUCOES-D712-REPORT.md).
+- **Decisão:** (1) o texto das telas passa por `t()`, com inglês (`en-US`) e espanhol (`es-419`) completos no `gate:i18n`; (2) o português continua escrito no código e é o que se vê em pt-BR, sem mudar uma letra; (3) **o que se grava fica em português fixo**: situação, tipo, categoria oficial, motivo automático e frase do histórico não seguem o idioma de quem lançou, senão o mesmo dado teria três nomes no banco; a tela os traduz ao mostrar (`mostrarGravado`, `src/lib/i18n/gravados.js`); (4) nenhuma regra lê o texto traduzido: a peça que só tem o rótulo (permissão do botão, voltar, vibração, topo do iPhone) compara com `textoEmPortugues()`, e o CSS que procurava `aria-label="Limpar"` usa também `data-limpar`; (5) `estado.js` separa o motor do React, para as regras que os testes do servidor carregam; (6) `npm run i18n:envolver` passou a montar frase com variável, plural e trecho em negrito.
+- **Peso:** português não baixa catálogo nenhum. Inglês e espanhol são um arquivo cada, do próprio pacote, baixado só por quem escolhe o idioma, e guardado para abrir sem internet.
+- **Fora:** mensagens do servidor, cartões e voz do MAK IA, páginas legais, frases já gravadas no histórico, campos em acre e libra, textos do pacote nativo. Falta a revisão de um falante nativo.
+- **Alternativa recusada:** guardar um código no lugar do texto gravado. É o certo a longo prazo, mas pede migração em dezenas de colunas e troca em todos os aparelhos ao mesmo tempo.
+- **R14/R15/R16:** igual no site, Android e iPhone. Nenhuma peça, cor ou medida nova; as imagens de referência não mudam. No iPhone, só com build novo.
+- **Reversão:** reverter o commit. Nada gravado muda.
+- **Testes:** smoke `telasNosIdiomasD712` (o mesmo lançamento nos três idiomas: tela traduzida, total igual e corpo idêntico no envio), `permissaoNosIdiomasD712` (a casca de verdade em cada idioma: quem só vê não salva, edita nem exclui, e quem pode continua podendo), `gravadosD712` (o mapa cobre as listas fixas e o português sai igual), `textoNoTopoD712` (nenhum módulo prende o texto no idioma em que foi carregado) e `frasesD712` (os pedaços de frase que as telas recortam existem nos três idiomas, e o desenho do lote não muda com o idioma); a suíte inteira roda em português sem mudar o que espera ler.
+
+## D-PROD-680 — Sistema, etapas 8 e 10: o que faltava conferido e testado junto
+
+**Data:** 2026-12-22 · **Tipo:** teste e documentação, sem mudança de tela, sem migração · **Base:** D-PROD-647 a D-PROD-656, D-PROD-693, D-PROD-725
+
+- **Contexto:** as etapas 8 (componentes adaptativos) e 10 (testes integrados) do plano de organização esperaram a fase 3. Nesse tempo a main ganhou o Início e o menu lateral novos (PR 766), as larguras num lugar só com 17 tamanhos conferidos no navegador (D-PROD-693) e o toque de 44px no tablet (D-PROD-725). Relatório: [`MAIKE-SISTEMA-08-10-D680-REPORT.md`](./MAIKE-SISTEMA-08-10-D680-REPORT.md).
+- **Etapa 8, conferida:** menu da conta único (D-PROD-649) e menu lateral novo já estão na main; janelas e folhas já escolhem pela faixa (`CONSULTAS_DE_TELA`) e ficam na apresentação em que abriram (D-PROD-656). As "colunas com prioridade" não entram: cada lista já escolhe as colunas visíveis (`ConfiguracaoColunasB1Dialog`) e o `larguras.spec` reprova rolagem lateral. Levar as peças de 639 para 767 px muda o desenho e fica com a frente Visual.
+- **Etapa 10, decisão:** `sistemaIntegradoD680` junta a matriz de papéis da auditoria (dono, administrador, acesso total, operacional, leitura, sem permissão) nas Configurações e no menu da conta, o aparelho sem internet (troca de empresa com pendências, estado da sincronização, apagar cópias, preferências) e as faixas nas onze larguras do plano. O que outras suítes já cobrem não é repetido.
+- **R16:** nada muda no app; sem build.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `sistemaIntegradoD680` (novo, 23).
+
+## D-PROD-726 — Sobras do Mapa Geral: ponto comum, minhas tarefas, vencem hoje, setor nas linhas e nomes
+
+**Data:** 2026-12-22 · **Tipo:** visual e filtro na tela, sem migração · **Base:** D-PROD-326, D-PROD-536, D-PROD-642, D-PROD-646
+
+- **Contexto:** as cinco abas já tinham as próprias camadas, filtros e ações (D-PROD-642, D-PROD-646). Faltava: o toque no ponto que não é bebedouro não fazia nada; a aba Tarefas não separava as da pessoa nem as que vencem no dia; o filtro de setor deixava todas as linhas e escondia todos os pontos comuns; e os nomes mudavam de um painel para outro ("Tipo de Cultura", "Cultura", "Mapa de Áreas").
+- **Decisão:** (1) o ponto comum abre um detalhe só de leitura (`DetalhesPontoComum`), no desenho do bebedouro; editar continua no editor. (2) "Minhas tarefas" é uma opção do filtro Responsável e "Vencem hoje", do Prazo; sem campo novo. O cartão de baixo diz "3 tarefas · 2 hoje · 1 atrasada". (3) O setor da linha e do ponto comum sai da posição no mapa (`setorPorPosicao.js`): a área que contém o ponto, ou as áreas em que a linha entra ou encosta (15 m). A cerca de divisa vale para os dois lados; o que está longe de qualquer área sai com o filtro ligado. (4) Um nome para cada coisa, igual no celular e no computador: Uso da área, Camadas do mapa, Colorir áreas por, Filtros de lotes, Medir distância e área; o "+" diz o que edita em cada aba.
+- **Alternativa recusada:** gravar o setor na linha e no ponto. Pede migração e cadastro refeito, e a posição já responde; se um dia existir, o setor gravado manda (`ponto.setor_id` já é lido antes).
+- **Preservado:** nenhum botão entrou, saiu ou mudou de lugar; as preferências salvas continuam valendo; "Tipo de Cultura" segue no cadastro das áreas, onde é o nome do campo.
+- **R14/R15:** site, Android e iPhone iguais; textos em português, inglês e espanhol. **R16:** nenhuma peça nativa nova; chega ao app no próximo build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
+
+<!-- Próxima decisão: D-PROD-657 -->

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Plus = ICONE_DA_ACAO.novo.web;
@@ -21,7 +22,7 @@ const Plus = ICONE_DA_ACAO.novo.web;
  * }} props `extras`: botões redondos em cima do botão (lupa, troca de visualização e ⚡ da lista — D-PROD-522/529);
  *   `acimaDaSelecao`: com a barra do modo de seleção à vista, a cápsula sobe para ficar acima dela
  */
-export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null, acimaDaSelecao = false }) {
+export default function CadastroMobileDial({ acoes, rotulo = t("common.acoes", "Ações"), extras = null, acimaDaSelecao = false }) {
   const [aberto, setAberto] = useState(false);
   const [recolhido, setRecolhido] = useState(false);
   const baseRef = useRef(/** @type {HTMLDivElement | null} */ (null));

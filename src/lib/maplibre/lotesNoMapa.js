@@ -20,6 +20,7 @@
 import { CONTAGEM_TOPO_PCT, LARGURA_MARCADOR_PX } from "@/assets/icones/lotes";
 import { FONTE_CONTAGEM_PX, formatarContagem } from "./contagemLote.js";
 import { iconeSemAchatar } from "./iconeSemAchatar.js";
+import { t } from "@/lib/i18n";
 
 export const LOTES_SOURCE_ID = "mg-lotes";
 export const LOTES_LAYER_ID = "mg-lotes";
@@ -78,7 +79,7 @@ export function identificadoresDoLote(lotesNaArea) {
         })
     ).values(),
   ];
-  return unicos.length <= 1 ? unicos : [{ cor: COR_IDENT_MISTO, nome: "MISTO", sigla: "" }];
+  return unicos.length <= 1 ? unicos : [{ cor: COR_IDENT_MISTO, nome: t("livestock.misto", "MISTO"), sigla: "" }];
 }
 
 /** Sigla que cabe na bolinha (2 letras). @param {Identificador} ident */

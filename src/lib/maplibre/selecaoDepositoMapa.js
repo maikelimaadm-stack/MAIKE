@@ -8,6 +8,7 @@
 import { parseVertex } from "@/lib/geografia/coords.js";
 import { comprimentoMetros } from "@/lib/geografia/medidas.js";
 import { normalizeText } from "@/components/suplementacao/estoqueSuplementacaoUtils";
+import { numeroNaTela } from "@/lib/regional/formato";
 
 export const DEPOSITO_SOURCE_IDS = Object.freeze({
   LINHA: "maike-deposito-linha",
@@ -106,7 +107,7 @@ export function distanciaCochoDeposito(a, b) {
  */
 export function formatDistanciaMetros(metros) {
   if (metros == null || !Number.isFinite(metros)) return "";
-  return `${metros.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m`;
+  return `${numeroNaTela(metros, { maximumFractionDigits: 1 })} m`;
 }
 
 /**

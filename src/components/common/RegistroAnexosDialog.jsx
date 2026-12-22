@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import MobileSheet from "@/components/common/MobileSheet";
 import { ExternalLink, FileText, Loader2, Paperclip, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/lib/i18n";
 
 const formatSize = (bytes = 0) => {
   if (!bytes) return "";
@@ -45,7 +46,7 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
     mutationFn: (id) => excluirAnexo(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      toast.success("Anexo removido.");
+      toast.success(t("common.anexoRemovido", "Anexo removido."));
     }
   });
 
@@ -53,7 +54,7 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
     const files = Array.from(event.target.files || []);
     if (!files.length) return;
     if (!attachmentName.trim()) {
-      toast.error("Informe o nome do arquivo antes de anexar.");
+      toast.error(t("common.informeONomeDoArquivoAntesDe", "Informe o nome do arquivo antes de anexar."));
       event.target.value = "";
       return;
     }
@@ -80,7 +81,7 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
       }
     } catch (error) {
       // Mensagem pública do catálogo — nunca o texto cru do provider.
-      toast.error(getApiErrorMessage(error, "Não foi possível anexar o arquivo."));
+      toast.error(getApiErrorMessage(error, t("common.naoFoiPossivelAnexarOArquivo", "Não foi possível anexar o arquivo.")));
       setUploading(false);
       event.target.value = "";
       return;
@@ -92,7 +93,7 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
     setAttachmentName("");
     event.target.value = "";
     queryClient.invalidateQueries({ queryKey });
-    toast.success(files.length === 1 ? "Arquivo anexado." : "Arquivos anexados.");
+    toast.success(files.length === 1 ? t("common.arquivoAnexado", "Arquivo anexado.") : t("common.arquivosAnexados2", "Arquivos anexados."));
   };
 
   const escolherArquivo = () => inputRef.current?.click();
@@ -106,8 +107,8 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
       open={open}
       onClose={() => onOpenChange(false)}
       // D-PROD-495: abre inteira no celular, como as outras janelas (tem campo de texto e lista).
-      label="Anexos"
-      title="Anexos"
+      label={t("common.anexos", "Anexos")}
+      title={t("common.anexos", "Anexos")}
       aside={title || entityName || null}
       className="mk-anexos"
       headerAction={
@@ -116,8 +117,8 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
           className="mk-sheet__new"
           onClick={escolherArquivo}
           disabled={!podeAnexar}
-          aria-label="Anexar arquivo"
-          title={attachmentName.trim() ? "Anexar arquivo" : "Informe o nome do arquivo"}
+          aria-label={t("common.anexarArquivo", "Anexar arquivo")}
+          title={attachmentName.trim() ? t("common.anexarArquivo", "Anexar arquivo") : t("common.informeONomeDoArquivo", "Informe o nome do arquivo")}
         >
           {uploading ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Plus size={22} aria-hidden />}
         </button>
@@ -137,17 +138,17 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
               escolherArquivo();
             }
           }}
-          placeholder="Ex: Contrato, nota fiscal, GTA..."
-          aria-label="Nome do arquivo"
+          placeholder={t("common.exContratoNotaFiscalGta", "Ex: Contrato, nota fiscal, GTA...")}
+          aria-label={t("common.nomeDoArquivo", "Nome do arquivo")}
           style={{ textTransform: "uppercase" }}
         />
       </div>
-      <div className="mk-anexos__dica">Dê um nome e toque em + para escolher o arquivo.</div>
+      <div className="mk-anexos__dica">{t("common.deUmNomeEToqueEmPara", "Dê um nome e toque em + para escolher o arquivo.")}</div>
 
       {anexos.length === 0 ? (
-        <div className="mk-anexos__vazio">Nenhum arquivo anexado.</div>
+        <div className="mk-anexos__vazio">{t("common.nenhumArquivoAnexado", "Nenhum arquivo anexado.")}</div>
       ) : (
-        <div className="mgs__lista mk-anexos__lista" role="list" aria-label="Arquivos anexados">
+        <div className="mgs__lista mk-anexos__lista" role="list" aria-label={t("common.arquivosAnexados", "Arquivos anexados")}>
           {anexos.map((anexo) => (
             <div key={anexo.id} role="listitem" className="mgs__op mk-anexos__item">
               <span className="mk-anexos__ic" aria-hidden>
@@ -166,15 +167,15 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
                   <span className="mk-anexos__arquivo">
                     <span className="truncate">{anexo.file_name}</span>
                     <span className="shrink-0">{formatSize(anexo.file_size)}</span>
-                    <span className="mk-anexos__pendente">Pendente</span>
+                    <span className="mk-anexos__pendente">{t("common.pendente", "Pendente")}</span>
                   </span>
                 )}
               </span>
               <button
                 type="button"
                 className="mk-anexos__remover"
-                aria-label={`Remover anexo ${anexo.attachment_name || anexo.file_name}`}
-                title="Remover"
+                aria-label={t("common.removerAnexo", "Remover anexo {{attachment_name}}", { attachment_name: anexo.attachment_name || anexo.file_name })}
+                title={t("common.remover", "Remover")}
                 onClick={() =>
                   recordId ? deleteMutation.mutate(anexo.id) : onPendingChange?.(pendingAnexos.filter((item) => item.id !== anexo.id))
                 }

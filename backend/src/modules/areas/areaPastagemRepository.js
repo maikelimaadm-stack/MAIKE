@@ -214,6 +214,10 @@ export const gadoPorArea = async (clienteId, { areaIds = null, tx } = {}) => {
  * Áreas do tenant pelos ids, travadas `FOR UPDATE` (renumeração, G4). Devolve
  * só as que existem neste tenant.
  *
+ * Aqui é `FOR UPDATE` mesmo (o manejo usa `FOR NO KEY UPDATE`): `numero_area` faz parte de um índice único, então o
+ * UPDATE do código pega a trava cheia de qualquer jeito. Pegá-la já na entrada evita subir a trava no meio (e o
+ * deadlock com outra renumeração ou com quem está gravando algo na área).
+ *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string[]} ids

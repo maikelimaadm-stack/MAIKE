@@ -15,6 +15,7 @@ import {
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
 import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { TIPO_LEITURA_COCHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'LeituraCocho';
 const CAMINHO = '/leituras-cocho';
@@ -97,7 +98,7 @@ registrarTipoDeEnvio({
   // D-PROD-311: a leitura não depende do lançamento nem o lançamento dela (a ordem do cocho é
   // só para subir na ordem em que foram feitas; excluir uma não prende a outra).
   independente: true,
-  rotulo: (p) => `Leitura de cocho (${String(p?.data_leitura ?? '').split('-').reverse().join('/')})`,
+  rotulo: (p) => t("livestock.leituraDeCocho", "Leitura de cocho ({{data_leitura}})", { data_leitura: String(p?.data_leitura ?? '').split('-').reverse().join('/') }),
   // D-PROD-441: a leitura fora da tolerância vira o ponto medido do nível (`saldo_ponto` do evento) e, no pasto vazio,
   // pode reajustar a passagem de quem saiu: as telas releem também o evento e as linhas do cocho.
   atualiza: ['leiturasCocho', 'eventosSuplementacao', 'suplementacaoLote'],
@@ -112,7 +113,7 @@ registrarTipoDeEnvio({
       // A leitura chegou ao servidor (a resposta se perdeu) e depois foi excluída lá: o recibo dela está marcado como
       // excluído e o reenvio é recusado de vez. A fila diz o que houve; a pessoa só exclui o item daqui.
       if (/** @type {any} */ (erro)?.cause?.code === 'IDEMPOTENCY_EFEITO_EXCLUIDO') {
-        /** @type {any} */ (erro).mensagemDaFila = 'Esta leitura já tinha chegado ao sistema e foi excluída lá. Pode excluir daqui.';
+        /** @type {any} */ (erro).mensagemDaFila = t("livestock.estaLeituraJaTinhaChegadoAoSistema", "Esta leitura já tinha chegado ao sistema e foi excluída lá. Pode excluir daqui.");
       }
       throw erro;
     }

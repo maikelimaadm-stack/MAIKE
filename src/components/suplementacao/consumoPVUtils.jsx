@@ -8,6 +8,7 @@
  */
 
 import { safeDivide } from "../utils/pecuariaUtils";
+import { t } from "@/lib/i18n";
 
 /**
  * Calcula o consumo esperado por cabeça por dia baseado em %PV.
@@ -60,7 +61,7 @@ export function avaliarConsumoPV(consumoRealKgCabDia, pesoMedioKg, produto) {
   const peso = Number(pesoMedioKg || 0);
   
   if (consumoReal <= 0 || peso <= 0) {
-    return { status: "sem_dados", message: "Sem dados suficientes para avaliar.", consumoEsperado: 0, diferencaPercentual: 0 };
+    return { status: "sem_dados", message: t("livestock.semDadosSuficientesParaAvaliar", "Sem dados suficientes para avaliar."), consumoEsperado: 0, diferencaPercentual: 0 };
   }
   
   const pctPadrao = Number(produto?.percentual_consumo_pv || 0);
@@ -68,7 +69,7 @@ export function avaliarConsumoPV(consumoRealKgCabDia, pesoMedioKg, produto) {
   const pctMax = Number(produto?.consumo_maximo_pv || 0);
   
   if (pctPadrao <= 0) {
-    return { status: "sem_config", message: "Produto sem %PV configurado.", consumoEsperado: 0, diferencaPercentual: 0 };
+    return { status: "sem_config", message: t("livestock.produtoSemPvConfigurado", "Produto sem %PV configurado."), consumoEsperado: 0, diferencaPercentual: 0 };
   }
   
   const consumoEsperado = consumoEsperadoPorCabecaDia(peso, pctPadrao);
@@ -77,22 +78,22 @@ export function avaliarConsumoPV(consumoRealKgCabDia, pesoMedioKg, produto) {
   const diferencaPercentual = safeDivide((consumoReal - consumoEsperado), consumoEsperado) * 100;
   
   if (consumoMax > 0 && consumoReal > consumoMax * 1.2) {
-    return { status: "critico_alto", message: `Consumo muito acima do máximo tolerável (${consumoMax.toFixed(3)} kg/cab/dia).`, consumoEsperado, diferencaPercentual };
+    return { status: "critico_alto", message: t("livestock.consumoMuitoAcimaDoMaximoToleravelKg", "Consumo muito acima do máximo tolerável ({{consumoMax}} kg/cab/dia).", { consumoMax: consumoMax.toFixed(3) }), consumoEsperado, diferencaPercentual };
   }
   
   if (consumoMin > 0 && consumoReal < consumoMin * 0.5) {
-    return { status: "critico_baixo", message: `Consumo muito abaixo do mínimo técnico (${consumoMin.toFixed(3)} kg/cab/dia).`, consumoEsperado, diferencaPercentual };
+    return { status: "critico_baixo", message: t("livestock.consumoMuitoAbaixoDoMinimoTecnicoKg", "Consumo muito abaixo do mínimo técnico ({{consumoMin}} kg/cab/dia).", { consumoMin: consumoMin.toFixed(3) }), consumoEsperado, diferencaPercentual };
   }
   
   if (consumoMax > 0 && consumoReal > consumoMax) {
-    return { status: "acima_ideal", message: `Consumo acima da faixa ideal (máx: ${consumoMax.toFixed(3)} kg/cab/dia). Diferença: ${diferencaPercentual.toFixed(0)}%.`, consumoEsperado, diferencaPercentual };
+    return { status: "acima_ideal", message: t("livestock.consumoAcimaDaFaixaIdealMaxKg", "Consumo acima da faixa ideal (máx: {{consumoMax}} kg/cab/dia). Diferença: {{diferencaPercentual}}%.", { consumoMax: consumoMax.toFixed(3), diferencaPercentual: diferencaPercentual.toFixed(0) }), consumoEsperado, diferencaPercentual };
   }
   
   if (consumoMin > 0 && consumoReal < consumoMin) {
-    return { status: "abaixo_ideal", message: `Consumo abaixo da faixa ideal (mín: ${consumoMin.toFixed(3)} kg/cab/dia). Diferença: ${diferencaPercentual.toFixed(0)}%.`, consumoEsperado, diferencaPercentual };
+    return { status: "abaixo_ideal", message: t("livestock.consumoAbaixoDaFaixaIdealMinKg", "Consumo abaixo da faixa ideal (mín: {{consumoMin}} kg/cab/dia). Diferença: {{diferencaPercentual}}%.", { consumoMin: consumoMin.toFixed(3), diferencaPercentual: diferencaPercentual.toFixed(0) }), consumoEsperado, diferencaPercentual };
   }
   
-  return { status: "dentro_ideal", message: `Consumo dentro da faixa técnica esperada. Diferença: ${diferencaPercentual.toFixed(0)}%.`, consumoEsperado, diferencaPercentual };
+  return { status: "dentro_ideal", message: t("livestock.consumoDentroDaFaixaTecnicaEsperadaDiferenca", "Consumo dentro da faixa técnica esperada. Diferença: {{diferencaPercentual}}%.", { diferencaPercentual: diferencaPercentual.toFixed(0) }), consumoEsperado, diferencaPercentual };
 }
 
 /**

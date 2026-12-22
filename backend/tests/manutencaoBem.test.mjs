@@ -210,6 +210,22 @@ describe('Manutenção do bem — peças e estoque, sem estorno visível', () =>
   });
 });
 
+describe('Manutenção do bem — casas da moeda da empresa (D-PROD-679)', () => {
+  test('com o dinar (3 casas) aceita 10.125 e devolve 10.125; 4 casas são recusadas; com o Real segue em 2', async () => {
+    const x = await cenario();
+    const real = await x.req('POST', URL_M, x.corpoM({ valor_mao_de_obra: '10.125' }));
+    assert.deepEqual([real.statusCode, razao(real)], [422, 'valor_invalido']);
+    // A troca de moeda pela tela é recusada com estoque já custeado em Real; aqui a empresa já nasce no dinar.
+    await prisma().perfilFinanceiroEmpresa.create({ data: { cliente_id: x.c, empresa_id: x.e.id, pais: 'KW', moeda: 'KWD', locale: 'en-US' } });
+    const m = await x.ok(x.req('POST', URL_M, x.corpoM({ valor_mao_de_obra: '10.125', valor_terceiro: '0.005' })), 201);
+    assert.deepEqual([m.valor_mao_de_obra, m.valor_terceiro, m.custo_total], ['10.125', '0.005', '10.13']);
+    const gravado = await prisma().manutencaoBem.findFirst({ where: { id: m.id } });
+    assert.equal(gravado.valor_mao_de_obra.toString(), '10.125');
+    const quatro = await x.req('POST', URL_M, x.corpoM({ valor_mao_de_obra: '10.1234' }));
+    assert.deepEqual([quatro.statusCode, razao(quatro)], [422, 'valor_invalido']);
+  });
+});
+
 describe('Manutenção do bem — tenancy e antes da migration', () => {
   test('corrigir sem leitura nova mantém a foto do medidor gravada, mesmo com o cadastro do bem mudado depois', async () => {
     const x = await cenario();
@@ -403,5 +419,75 @@ describe('Histórico da máquina com manutenção e diário corrigido (D-PROD-64
     assert.equal(h.manutencoes.length, 1);
     assert.deepEqual([h.manutencoes[0].custo, h.resumo.uso, h.resumo.manutencao.registros, h.resumo.manutencao.custo, h.resumo.custo_unitario], ['200.00', '8.0000', 1, '200.00', '25.00']);
     assert.deepEqual(h.bem.leitura_atual, { leitura: '1008.0000', data: '2027-06-10', origem: 'DIARIO' });
+  });
+});
+
+describe('INT-11 (D-PROD-703) — excluída a única manutenção do plano, ele volta à base que a pessoa informou', () => {
+  const planoDe = async (x) => (await x.ok(x.req('GET', `${URL_P}?empresa_id=${x.e.id}`)))[0];
+  const base = (p) => [p.ultima_leitura, p.ultima_data];
+  const criar = (x, extra = {}) => x.ok(x.req('POST', URL_P, { empresa_id: x.e.id, bem_id: x.trator.id, nome: 'Óleo', intervalo_medidor: '250', intervalo_dias: 180, ultima_leitura: '900', ultima_data: '2027-01-10', ...extra }), 201);
+  const cumprir = (x, p, leitura, data) => x.ok(x.req('POST', URL_M, x.corpoM({ tipo: 'PREVENTIVA', descricao: 'Óleo', plano_id: p.id, data, ...(leitura ? { leitura } : {}) })), 201);
+  const guardada = async (p) => {
+    const l = await prisma().planoManutencaoBem.findUnique({ where: { id: p.id }, select: { base_leitura: true, base_data: true } });
+    return [l.base_leitura?.toFixed(4) ?? null, l.base_data?.toISOString().slice(0, 10) ?? null];
+  };
+
+  test('a base da criação volta; com outra manutenção em vigor vale a dela; sem leitura informada volta a ficar sem leitura', async () => {
+    const x = await cenario();
+    const p = await criar(x);
+    assert.equal('base_data' in p, false, 'a base guardada é interna: a resposta não muda');
+    assert.deepEqual(await guardada(p), ['900.0000', '2027-01-10']);
+    const a = await cumprir(x, p, '1100', '2027-06-01');
+    const b = await cumprir(x, p, '1200', '2027-06-10');
+    assert.deepEqual(base(await planoDe(x)), ['1200.0000', '2027-06-10']);
+    await x.ok(x.req('DELETE', `${URL_M}/${b.id}`));
+    assert.deepEqual(base(await planoDe(x)), ['1100.0000', '2027-06-01'], 'a outra manutenção vale');
+    await x.ok(x.req('DELETE', `${URL_M}/${a.id}`));
+    const s = await planoDe(x);
+    assert.deepEqual([...base(s), s.proxima_leitura], ['900.0000', '2027-01-10', '1150.0000']);
+    assert.deepEqual(await guardada(p), ['900.0000', '2027-01-10']);
+
+    await x.ok(x.req('DELETE', `${URL_P}/${p.id}`));
+    const soDias = await criar(x, { intervalo_medidor: undefined, ultima_leitura: undefined });
+    const m = await cumprir(x, soDias, '1300', '2027-06-12');
+    assert.deepEqual(base(await planoDe(x)), ['1300.0000', '2027-06-12']);
+    await x.ok(x.req('DELETE', `${URL_M}/${m.id}`));
+    assert.deepEqual(base(await planoDe(x)), [null, '2027-01-10']);
+  });
+
+  test('alterar o plano: só o que a pessoa mudou vira base; gravar o formulário sem mexer na leitura nem na data não troca a base', async () => {
+    const x = await cenario();
+    const p = await criar(x);
+    const m = await cumprir(x, p, '1100', '2027-06-01');
+    // O formulário manda os valores que estavam na tela (os da manutenção).
+    await x.ok(x.req('PATCH', `${URL_P}/${p.id}`, { nome: 'Óleo e filtro', ultima_leitura: '1100', ultima_data: '2027-06-01' }));
+    assert.deepEqual(await guardada(p), ['900.0000', '2027-01-10']);
+    await x.ok(x.req('PATCH', `${URL_P}/${p.id}`, { ultima_leitura: '950', ultima_data: '2027-06-01' }));
+    assert.deepEqual(await guardada(p), ['950.0000', '2027-01-10']);
+    await x.ok(x.req('DELETE', `${URL_M}/${m.id}`));
+    assert.deepEqual(base(await planoDe(x)), ['950.0000', '2027-01-10']);
+  });
+
+  test('trocar a manutenção de plano devolve a base ao plano que ficou sem nenhuma', async () => {
+    const x = await cenario();
+    const p = await criar(x);
+    const outro = await criar(x, { nome: 'Filtro' });
+    const m = await cumprir(x, p, '1100', '2027-06-01');
+    await x.ok(x.req('PATCH', `${URL_M}/${m.id}`, { plano_id: outro.id }));
+    const planos = await x.ok(x.req('GET', `${URL_P}?empresa_id=${x.e.id}`));
+    assert.deepEqual(planos.map((q) => [q.nome, ...base(q)]), [['Filtro', '1100.0000', '2027-06-01'], ['Óleo', '900.0000', '2027-01-10']]);
+  });
+
+  test('plano antigo (base nula) segue como antes; quando a pessoa muda a base, as duas ficam guardadas', async () => {
+    const x = await cenario();
+    const p = await criar(x);
+    await prisma().planoManutencaoBem.update({ where: { id: p.id }, data: { base_leitura: null, base_data: null } });
+    const m = await cumprir(x, p, '1100', '2027-06-01');
+    await x.ok(x.req('DELETE', `${URL_M}/${m.id}`));
+    assert.deepEqual(base(await planoDe(x)), ['1100.0000', '2027-06-01'], 'como antes da D-PROD-703');
+    await x.ok(x.req('PATCH', `${URL_P}/${p.id}`, { observacao: 'nada da base' }));
+    assert.deepEqual(await guardada(p), [null, null]);
+    await x.ok(x.req('PATCH', `${URL_P}/${p.id}`, { ultima_leitura: '1000' }));
+    assert.deepEqual(await guardada(p), ['1000.0000', '2027-06-01']);
   });
 });

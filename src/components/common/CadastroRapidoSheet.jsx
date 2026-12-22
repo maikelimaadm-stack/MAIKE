@@ -3,11 +3,14 @@ import { createPortal } from "react-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Loader2, X } from "lucide-react";
 import MobileSheet, { MobileSheetPortalCtx, useMediaQuery } from "@/components/common/MobileSheet";
+import { useLayoutFixo } from "@/hooks/useLayoutFixo";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import { useMovimentoBase1 } from "@/components/cadastro/base1/movimentoBase1";
 import { useCascoBase1 } from "@/components/cadastro/base1/telaBase1";
 import { camadaDoTopo, useVoltar } from "@/lib/app/botaoVoltar";
 import { useCabecalhoDoSistema } from "@/lib/nativo/useTopoNativoIos";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
+import { t } from "@/lib/i18n";
 
 /**
  * Celular (D-PROD-494): o cadastro aberto pelo "Novo" de uma lista é uma TELA INTEIRA, igual à de um registro novo —
@@ -42,7 +45,7 @@ function PaginaDoCadastroRapido({ onClose, title, formId, saving, casco, childre
   return createPortal(
     <div ref={camada} className="mk-cr-pagina" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-testid="cadastro-rapido-pagina">
       <div className="mk-mhdr mk-mhdr--edit mk-cr-pagina__cab" {...cab}>
-        <button type="button" className="mk-mhdr__round" onClick={onClose} disabled={saving} aria-label="Cancelar" title="Cancelar">
+        <button type="button" className="mk-mhdr__round" onClick={onClose} disabled={saving} aria-label={t("common.cancelar", "Cancelar")} title={t("common.cancelar", "Cancelar")}>
           <X size={20} aria-hidden />
         </button>
         <div className="mk-mhdr__center">
@@ -53,8 +56,8 @@ function PaginaDoCadastroRapido({ onClose, title, formId, saving, casco, childre
           form={formId}
           className="mk-mhdr__round mk-mhdr__round--salvar"
           disabled={saving}
-          aria-label={saving ? "Salvando…" : "Salvar"}
-          title="Salvar"
+          aria-label={saving ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
+          title={t("common.salvar", "Salvar")}
         >
           {saving ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Check size={22} aria-hidden />}
         </button>
@@ -91,8 +94,12 @@ function PaginaDoCadastroRapido({ onClose, title, formId, saving, casco, childre
  * }} props
  */
 export default function CadastroRapidoSheet({ open, onClose, title, formId, saving = false, children }) {
-  const desktop = useMediaQuery("(min-width: 1024px)");
-  const celular = useMediaQuery("(max-width: 639px)");
+  const desktopAgora = useMediaQuery(CONSULTAS_DE_TELA.computador);
+  const celularAgora = useMediaQuery(CONSULTAS_DE_TELA.pecasDeCelular);
+  // D-PROD-656: aberto, fica na apresentação em que abriu — girar o tablet não remonta o formulário.
+  const modo = useLayoutFixo(celularAgora ? "celular" : desktopAgora ? "desktop" : "tablet", { ativo: open });
+  const desktop = modo === "desktop";
+  const celular = modo === "celular";
   // O formulário aberto aqui é uma tela Base1 (`cadastro-b1--full-page`): vale o movimento do design (D-PROD-165).
   useMovimentoBase1(open);
   const casco = useCascoBase1();
@@ -115,7 +122,7 @@ export default function CadastroRapidoSheet({ open, onClose, title, formId, savi
             <div className="mk-crd__head cadastro-b1">
               <DialogPrimitive.Title className="mk-crd__title">{title}</DialogPrimitive.Title>
               <div className="mk-crd__acoes">
-                <PillBtn tone="gray" className="mg-act-ic mg-act-cancelar" onClick={onClose} disabled={saving} aria-label="Cancelar" title="Cancelar">
+                <PillBtn tone="gray" className="mg-act-ic mg-act-cancelar" onClick={onClose} disabled={saving} aria-label={t("common.cancelar", "Cancelar")} title={t("common.cancelar", "Cancelar")}>
                   <X className="h-4 w-4" aria-hidden />
                 </PillBtn>
                 <PillBtn
@@ -123,8 +130,8 @@ export default function CadastroRapidoSheet({ open, onClose, title, formId, savi
                   form={formId}
                   className="mg-act-ic mg-act-novo mg-act-salvar"
                   disabled={saving}
-                  aria-label={saving ? "Salvando…" : "Salvar"}
-                  title={saving ? "Salvando…" : "Salvar"}
+                  aria-label={saving ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
+                  title={saving ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
                 </PillBtn>
@@ -152,8 +159,8 @@ export default function CadastroRapidoSheet({ open, onClose, title, formId, savi
           type="submit"
           form={formId}
           className="mk-sheet__new mk-sheet__new--salvar"
-          aria-label={saving ? "Salvando…" : "Salvar"}
-          title="Salvar"
+          aria-label={saving ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}
+          title={t("common.salvar", "Salvar")}
           disabled={saving}
         >
           {saving ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Check size={22} aria-hidden />}

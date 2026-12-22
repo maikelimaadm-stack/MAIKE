@@ -7,17 +7,18 @@
  */
 
 import { EMAIL_SUPORTE, NOME_PRODUTO } from "@/lib/legal/infoLegal";
+import { t } from "@/lib/i18n";
 
 /** Os únicos campos que o diagnóstico pode ter, na ordem em que aparecem. */
 export const CAMPOS_DO_DIAGNOSTICO = Object.freeze([
-  { id: "tela", rotulo: "Tela" },
-  { id: "modulo", rotulo: "Módulo" },
-  { id: "versao", rotulo: "Versão" },
-  { id: "plataforma", rotulo: "Plataforma" },
-  { id: "navegador", rotulo: "Navegador" },
-  { id: "conexao", rotulo: "Conexão" },
-  { id: "fila", rotulo: "Registros aguardando envio" },
-  { id: "dataHora", rotulo: "Data e hora" },
+  { id: "tela", get rotulo() { return t("settings.tela", "Tela"); } },
+  { id: "modulo", get rotulo() { return t("settings.modulo", "Módulo"); } },
+  { id: "versao", get rotulo() { return t("settings.versao", "Versão"); } },
+  { id: "plataforma", get rotulo() { return t("settings.plataforma", "Plataforma"); } },
+  { id: "navegador", get rotulo() { return t("settings.navegador", "Navegador"); } },
+  { id: "conexao", get rotulo() { return t("settings.conexao", "Conexão"); } },
+  { id: "fila", get rotulo() { return t("settings.registrosAguardandoEnvio", "Registros aguardando envio"); } },
+  { id: "dataHora", get rotulo() { return t("settings.dataEHora", "Data e hora"); } },
 ]);
 
 const LIMITE = 120;
@@ -61,10 +62,10 @@ export function diagnosticoDoAparelho({ tela = null, modulo = null, versao = nul
  * @returns {string}
  */
 export function emailDoProblema({ titulo, descricao, diagnostico = [] }) {
-  const assunto = `[${NOME_PRODUTO}] Problema: ${texto(titulo) || "sem título"}`;
+  const assunto = t("common.assuntoDoProblema", "[{{produto}}] Problema: {{titulo}}", { produto: NOME_PRODUTO, titulo: texto(titulo) || t("activities.semTitulo", "sem título") });
   const linhas = [String(descricao || "").trim()];
   if (diagnostico.length) {
-    linhas.push("", "Diagnóstico (revisado por quem enviou):", ...diagnostico.map((d) => `- ${d.rotulo}: ${d.valor}`));
+    linhas.push("", t("common.diagnosticoRevisadoPorQuemEnviou", "Diagnóstico (revisado por quem enviou):"), ...diagnostico.map((d) => `- ${d.rotulo}: ${d.valor}`));
   }
   return `mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join("\n"))}`;
 }

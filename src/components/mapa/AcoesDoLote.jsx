@@ -1,5 +1,6 @@
 import React from "react";
 import "@/styles/acoes-lote-modulos.css";
+import { t, textoEmPortugues } from "@/lib/i18n";
 
 /**
  * Manejos e Históricos do Detalhes do Lote (D-PROD-119), em quadros (ícone em
@@ -21,18 +22,18 @@ import "@/styles/acoes-lote-modulos.css";
  */
 /** Frase simples de cada manejo/histórico, pelo nome do quadro. */
 export const FRASES_DOS_QUADROS = Object.freeze({
-  "Atribuir lote": "Organizar animais em um lote",
-  "Editar Informação": "Corrigir dados do lote",
-  "Juntar Lotes": "Unir dois lotes em um",
-  Morte: "Animal que morreu",
-  Mover: "Levar a outro pasto",
-  "Mudar Categoria": "Ex.: bezerro virou garrote",
-  Nascimento: "Bezerro que nasceu",
-  Pesar: "Anotar o peso",
-  "Renomear lote": "Trocar ou organizar o lote",
-  Saída: "Venda ou saída",
-  Movimentação: "O que já foi lançado",
-  Suplementação: "Trato do cocho",
+  get "Atribuir lote"() { return t("livestock.organizarAnimaisEmUmLote", "Organizar animais em um lote"); },
+  get "Editar Informação"() { return t("livestock.corrigirDadosDoLote", "Corrigir dados do lote"); },
+  get "Juntar Lotes"() { return t("livestock.unirDoisLotesEmUm", "Unir dois lotes em um"); },
+  get Morte() { return t("livestock.animalQueMorreu", "Animal que morreu"); },
+  get Mover() { return t("livestock.levarAOutroPasto", "Levar a outro pasto"); },
+  get "Mudar Categoria"() { return t("livestock.exBezerroVirouGarrote", "Ex.: bezerro virou garrote"); },
+  get Nascimento() { return t("livestock.bezerroQueNasceu", "Bezerro que nasceu"); },
+  get Pesar() { return t("livestock.anotarOPeso", "Anotar o peso"); },
+  get "Renomear lote"() { return t("livestock.trocarOuOrganizarOLote", "Trocar ou organizar o lote"); },
+  get Saída() { return t("livestock.vendaOuSaida", "Venda ou saída"); },
+  get Movimentação() { return t("livestock.oQueJaFoiLancado", "O que já foi lançado"); },
+  get Suplementação() { return t("livestock.tratoDoCocho", "Trato do cocho"); },
 });
 
 export default function AcoesDoLote({ grupos }) {
@@ -48,7 +49,7 @@ export default function AcoesDoLote({ grupos }) {
           <h3 className="mk-al__grupo-titulo">{g.titulo}</h3>
           <div className="mk-al__quadros">
             {g.itens.map(({ nome, chave, rotulo, Icone, onClick, disabled = false, motivoBloqueio, frase, fraseAlerta = false, testId }) => {
-              const texto = frase ?? /** @type {Record<string, string>} */ (FRASES_DOS_QUADROS)[nome];
+              const texto = frase ?? /** @type {Record<string, string>} */ (FRASES_DOS_QUADROS)[textoEmPortugues(nome)];
               return (
               <button key={chave ?? nome} type="button" className="mk-al__quadro" data-testid={testId} disabled={disabled} onClick={() => { if (!disabled) onClick(); }} aria-label={rotulo || nome} title={disabled && motivoBloqueio ? motivoBloqueio : rotulo || nome}>
                 <span className="mk-al__icone" aria-hidden="true"><Icone /></span>

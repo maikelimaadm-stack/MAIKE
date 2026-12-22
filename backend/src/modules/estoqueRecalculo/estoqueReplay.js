@@ -548,7 +548,9 @@ export const reproduzir = (historico, opcoes = {}) => {
       usadas.add(idDestino);
       const fonte = estado.camadas.get(f.lote_id);
       estado.criar({
-        id: idDestino, local: destino, quantidade: f.quantidade, custo: f.custo_unitario ?? ZERO,
+        id: idDestino, local: destino, quantidade: f.quantidade,
+        // D-PROD-704: em lote o motor leva ao destino o custo inteiro da camada (8 casas, D-PROD-552); a fatia gravada tem 4.
+        custo: (deLote ? fonte?.custo : null) ?? f.custo_unitario ?? ZERO,
         data_documento: fonte ? fonte.data_documento ?? diaUtc(fonte.createdAt) : null, createdAt: r.createdAt,
       });
       return { ...f, lote_destino_id: idDestino };
@@ -646,13 +648,16 @@ export const reproduzir = (historico, opcoes = {}) => {
     const qD = estado.saldo(destino);
     retirarCamadas(estado, destino, fatias.map((f) => f.lote_destino_id), d);
     const restoD = vD.minus(valorTotal);
-    const deLote = s.modo_saida_fifo === MODO_LOTE; // D-PROD-282: sem médio, nada é reavaliado
-    const medioDepoisD = deLote ? medioDe(estado.valor(destino), estado.saldo(destino)) : estado.reavaliarPoco(destino, restoD.gt(0) ? restoD : ZERO, qD.minus(kg));
+    // D-PROD-282: em lote nada é reavaliado; o médio depois é só informativo e sai da conta do motor (o valor do poço
+    // menos o valor GRAVADO da transferência, com 4 casas), não da soma das camadas: na 4ª casa as duas diferem (D-PROD-704).
+    const deLote = s.modo_saida_fifo === MODO_LOTE;
+    const valorD = restoD.gt(0) ? restoD : ZERO;
+    const medioDepoisD = deLote ? medioDe(valorD, qD.minus(kg)) : estado.reavaliarPoco(destino, valorD, qD.minus(kg));
     // Origem: as fatias voltam às camadas e o valor de S volta ao poço.
     const vO = estado.valor(origem);
     const qO = estado.saldo(origem);
     devolver(estado, origem, fatias, o);
-    const medioDepoisO = deLote ? medioDe(estado.valor(origem), estado.saldo(origem)) : estado.reavaliarPoco(origem, vO.plus(valorTotal), qO.plus(kg));
+    const medioDepoisO = deLote ? medioDe(vO.plus(valorTotal), qO.plus(kg)) : estado.reavaliarPoco(origem, vO.plus(valorTotal), qO.plus(kg));
     const comum = { regra: 'atual', valor_unitario: rs.valor_unitario, valor_total: rs.valor_total };
     registrar(d, {
       ...comum, local: destino, saldo_antes: qD, saldo_depois: qD.minus(kg), custo_medio_antes: medioDe(vD, qD), custo_medio_depois: medioDepoisD,

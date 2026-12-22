@@ -12,6 +12,7 @@ import {
   configurarFusoHorarioEmpresa as configurarFusoHorarioEmpresaApi,
   configurarVisualizacaoRebanhoEmpresa as configurarVisualizacaoRebanhoEmpresaApi,
 } from '@/apis/empresa';
+import { t } from '@/lib/i18n';
 
 /**
  * Lista empresas na ordem padrão do módulo.
@@ -58,35 +59,35 @@ export const deleteEmpresa = (id) => deleteEmpresaApi(id);
 
 /** Rótulos dos vínculos que o servidor conta (`details.vinculos[].entidade`). */
 const ROTULO_VINCULO = Object.freeze({
-  Setor: 'setores',
-  AreaPastagem: 'áreas',
-  Lote: 'lotes',
-  LoteOperacional: 'lotes operacionais',
-  PosicaoRebanho: 'posições do rebanho',
-  EventoRebanho: 'movimentos do rebanho',
-  Produto: 'produtos',
-  PontoSuplementacao: 'cochos/depósitos',
-  PontoReferencia: 'pontos do mapa',
-  LinhaGeografica: 'linhas do mapa',
-  Bebedouro: 'bebedouros',
-  LancamentoTarefa: 'tarefas',
-  MovimentacaoEstoque: 'movimentações de estoque',
-  MovimentacaoMapa: 'movimentações do mapa',
-  CategoriaManejo: 'categorias de manejo',
-  Fornecedor: 'fornecedores',
-  Marca: 'marcas',
+  get Setor() { return t("common.setores", "setores"); },
+  get AreaPastagem() { return t("common.areas", "áreas"); },
+  get Lote() { return t("common.lotes", "lotes"); },
+  get LoteOperacional() { return t("settings.lotesOperacionais", "lotes operacionais"); },
+  get PosicaoRebanho() { return t("settings.posicoesDoRebanho", "posições do rebanho"); },
+  get EventoRebanho() { return t("settings.movimentosDoRebanho", "movimentos do rebanho"); },
+  get Produto() { return t("common.produtos", "produtos"); },
+  get PontoSuplementacao() { return t("settings.cochosDepositos", "cochos/depósitos"); },
+  get PontoReferencia() { return t("settings.pontosDoMapa", "pontos do mapa"); },
+  get LinhaGeografica() { return t("settings.linhasDoMapa", "linhas do mapa"); },
+  get Bebedouro() { return t("common.bebedouros", "bebedouros"); },
+  get LancamentoTarefa() { return t("settings.tarefas", "tarefas"); },
+  get MovimentacaoEstoque() { return t("common.movimentacoesDeEstoque", "movimentações de estoque"); },
+  get MovimentacaoMapa() { return t("common.movimentacoesDoMapa", "movimentações do mapa"); },
+  get CategoriaManejo() { return t("settings.categoriasDeManejo", "categorias de manejo"); },
+  get Fornecedor() { return t("settings.fornecedores", "fornecedores"); },
+  get Marca() { return t("settings.marcas", "marcas"); },
   // D-PROD-188 — model CadEstacao (tabela CADESTACOES).
-  CadEstacao: 'estações',
+  get CadEstacao() { return t("settings.estacoes", "estações"); },
   // D-PROD-189 — model CadCurvaGanho (tabela CADCURVAGANHO).
-  CadCurvaGanho: 'curvas de ganho',
+  get CadCurvaGanho() { return t("settings.curvasDeGanho", "curvas de ganho"); },
   // D-PROD-203 — Formulações de suplemento (tabelas CADFORMULACAO, CADFORMULACAOINGREDIENTE e CADFORMULACAOREGRA).
-  Formulacao: 'formulações',
-  FormulacaoIngrediente: 'ingredientes de formulações',
-  FormulacaoRegraCategoria: 'regras de formulações',
+  get Formulacao() { return t("settings.formulacoes", "formulações"); },
+  get FormulacaoIngrediente() { return t("settings.ingredientesDeFormulacoes", "ingredientes de formulações"); },
+  get FormulacaoRegraCategoria() { return t("settings.regrasDeFormulacoes", "regras de formulações"); },
   // D-PROD-215 — Cadastro de Culturas (tabela CADCULTURAS).
-  Cultura: 'culturas',
+  get Cultura() { return t("settings.culturas", "culturas"); },
   // D-PROD-207 — cadastro da Fatia 4 do Lançamento de Atividades (o funcionário é papel do parceiro, D-PROD-208).
-  Servico: 'serviços',
+  get Servico() { return t("settings.servicos", "serviços"); },
 });
 
 /**
@@ -102,9 +103,9 @@ export const descreverVinculosEmpresa = (erro) => {
   const vinculos = Array.isArray(e.details?.vinculos) ? e.details.vinculos : [];
   const partes = vinculos
     .filter((v) => v && typeof v.entidade === 'string' && Number(v.total) > 0)
-    .map((v) => `${ROTULO_VINCULO[v.entidade] ?? 'outros registros'} (${Number(v.total)})`);
+    .map((v) => `${ROTULO_VINCULO[v.entidade] ?? t("settings.outrosRegistros", "outros registros")} (${Number(v.total)})`);
   return partes.length
-    ? `Não é possível excluir a empresa: ela tem registros vinculados — ${partes.join(', ')}. Nada foi apagado.`
+    ? t("settings.naoEPossivelExcluirAEmpresaEla", "Não é possível excluir a empresa: ela tem registros vinculados — {{partes}}. Nada foi apagado.", { partes: partes.join(', ') })
     : null;
 };
 

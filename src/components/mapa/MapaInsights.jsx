@@ -5,6 +5,8 @@ import { AlertTriangle, TrendingUp, Beef, MapPin, Droplets, BarChart3, Scale, Ta
 import { fmtNum, fmtHa, fmtKg } from "../common/formatNumber";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { TEXTO_UA, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /**
  * D-PROD-555 — cada insight tem um tom (positivo, erro, aviso, info, neutro): o cartão é a superfície do tema e só o
@@ -33,9 +35,9 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
 
     lotes.forEach((lote) => {
       const qtd = lote.quantidade_cabecas || 0;
-      const identificador = lote.identificador_nome || lote.identificador_sigla || 'Sem identificador';
-      const sexo = lote.sexo || 'Sem sexo';
-      const setor = lote.setor_nome || 'Sem setor';
+      const identificador = lote.identificador_nome || lote.identificador_sigla || t("livestock.semIdentificador", "Sem identificador");
+      const sexo = lote.sexo || t("maps.semSexo", "Sem sexo");
+      const setor = lote.setor_nome || t("activities.semSetor", "Sem setor");
 
       porIdentificador[identificador] = (porIdentificador[identificador] || 0) + qtd;
       porSexo[sexo] = (porSexo[sexo] || 0) + qtd;
@@ -46,12 +48,12 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       tipo: 'resumo',
       icone: BarChart3,
       cor: 'positivo',
-      titulo: 'Resumo Geral',
+      titulo: t("maps.resumoGeral", "Resumo Geral"),
       valores: [
-        { label: 'Qtd. Animais', valor: totalCabecas },
-        { label: 'Áreas', valor: totalAreas },
-        { label: 'Áreas Ocupadas', valor: areasComLotes },
-        { label: 'Áreas Vazias', valor: areasVazias },
+        { label: t("maps.qtdAnimais", "Qtd. Animais"), valor: totalCabecas },
+        { label: t("maps.areas", "Áreas"), valor: totalAreas },
+        { label: t("maps.areasOcupadas", "Áreas Ocupadas"), valor: areasComLotes },
+        { label: t("maps.areasVazias", "Áreas Vazias"), valor: areasVazias },
       ]
     });
 
@@ -59,24 +61,24 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       tipo: 'identificador',
       icone: TrendingUp,
       cor: 'info',
-      titulo: 'Resumo por Identificador',
-      lista: Object.entries(porIdentificador).sort((a, b) => b[1] - a[1]).map(([nome, qtd]) => `${nome}: ${qtd} cab`)
+      titulo: t("maps.resumoPorIdentificador", "Resumo por Identificador"),
+      lista: Object.entries(porIdentificador).sort((a, b) => b[1] - a[1]).map(([nome, qtd]) => `${nome}: ${t("livestock.cabecasCurto", "{{n}} cab", { n: qtd })}`)
     });
 
     result.push({
       tipo: 'sexo',
       icone: Beef,
       cor: 'info',
-      titulo: 'Resumo por Sexo',
-      lista: Object.entries(porSexo).sort((a, b) => b[1] - a[1]).map(([nome, qtd]) => `${nome}: ${qtd} cab`)
+      titulo: t("maps.resumoPorSexo", "Resumo por Sexo"),
+      lista: Object.entries(porSexo).sort((a, b) => b[1] - a[1]).map(([nome, qtd]) => `${mostrarGravado(nome)}: ${t("livestock.cabecasCurto", "{{n}} cab", { n: qtd })}`)
     });
 
     result.push({
       tipo: 'setor',
       icone: MapPin,
       cor: 'info',
-      titulo: 'Resumo por Setor',
-      lista: Object.entries(porSetor).sort((a, b) => a[0].localeCompare(b[0])).map(([nome, qtd]) => `${nome}: ${qtd} cab`)
+      titulo: t("maps.resumoPorSetor", "Resumo por Setor"),
+      lista: Object.entries(porSetor).sort((a, b) => a[0].localeCompare(b[0])).map(([nome, qtd]) => `${nome}: ${t("livestock.cabecasCurto", "{{n}} cab", { n: qtd })}`)
     });
 
     // Lotação por área (UA/ha)
@@ -107,9 +109,9 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'lotacao',
         icone: Beef,
         cor: 'aviso',
-        titulo: 'Lotação (cab/ha)',
-        texto: `Média: ${fmtNum(lotacaoMediaRaw, 2)} cab/ha`,
-        lista: areasMaisLotadas.map(a => `${a.nome}: ${a.lotacao} cab/ha (${a.cabecas} cab)`)
+        titulo: t("maps.lotacaoCabHa", "Lotação (cab/ha)"),
+        texto: t("maps.mediaCabHa", "Média: {{lotacaoMediaRaw}} cab/ha", { lotacaoMediaRaw: fmtNum(lotacaoMediaRaw, 2) }),
+        lista: areasMaisLotadas.map(a => t("maps.lotacaoDaArea", "{{nome}}: {{lotacao}} cab/ha ({{cabecas}} cab)", { nome: a.nome, lotacao: a.lotacao, cabecas: a.cabecas }))
       });
     }
 
@@ -137,7 +139,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'alerta_lote_supl',
         icone: AlertTriangle,
         cor: 'erro',
-        titulo: `Lotes Precisando de Suplementação (${lotesComAlertaSuplementacao.length})`,
+        titulo: t("maps.lotesPrecisandoDeSuplementacao", "Lotes Precisando de Suplementação ({{nLotesComAlertaSuplementacao}})", { nLotesComAlertaSuplementacao: lotesComAlertaSuplementacao.length }),
         lista: lotesComAlertaSuplementacao.slice(0, 12)
       });
     }
@@ -147,7 +149,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'alerta_supl',
         icone: Droplets,
         cor: 'aviso',
-        titulo: `Alertas de Cochos e Depósitos (${pontosComAlerta.length})`,
+        titulo: t("maps.alertasDeCochosEDepositos", "Alertas de Cochos e Depósitos ({{nPontosComAlerta}})", { nPontosComAlerta: pontosComAlerta.length }),
         lista: pontosComAlerta.slice(0, 12).map(p => `${p.nome}: ${p.descricao}`)
       });
     }
@@ -168,7 +170,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       tipo: 'pontos_sem_suplementacao',
       icone: MapPin,
       cor: 'neutro',
-      titulo: `Pontos sem Suplementação (${pontosSemSuplementacao.length})`,
+      titulo: t("maps.pontosSemSuplementacao", "Pontos sem Suplementação ({{nPontosSemSuplementacao}})", { nPontosSemSuplementacao: pontosSemSuplementacao.length }),
       lista: pontosSemSuplementacao.map((area) => area.nome)
     });
 
@@ -177,7 +179,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'pontos_alerta',
         icone: AlertTriangle,
         cor: 'erro',
-        titulo: `Pontos de Alerta (${pontosComAlerta.length})`,
+        titulo: t("maps.pontosDeAlerta", "Pontos de Alerta ({{nPontosComAlerta}})", { nPontosComAlerta: pontosComAlerta.length }),
         lista: pontosComAlerta.map((p) => `${p.nome}: ${p.descricao}`)
       });
     }
@@ -191,7 +193,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'depositos_saldo',
         icone: Droplets,
         cor: 'aviso',
-        titulo: `Atualização Saldo Depósitos (${depositosSaldo.length})`,
+        titulo: t("maps.atualizacaoSaldoDepositos", "Atualização Saldo Depósitos ({{nDepositosSaldo}})", { nDepositosSaldo: depositosSaldo.length }),
         lista: depositosSaldo.map((deposito) => deposito.nome_ponto || deposito.nome)
       });
     }
@@ -214,8 +216,8 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'pesos',
         icone: TrendingUp,
         cor: 'info',
-        titulo: 'Peso Médio por Categoria',
-        lista: pesosOrdenados.map(p => `${p.cat}: ${fmtNum(p.pesoMedio, 1)} kg (${fmtNum(p.cabecas)} cab)`)
+        titulo: t("maps.pesoMedioPorCategoria", "Peso Médio por Categoria"),
+        lista: pesosOrdenados.map(p => `${mostrarGravado(p.cat, "categoria")}: ${fmtNum(p.pesoMedio, 1)} kg (${t("livestock.cabecasCurto", "{{n}} cab", { n: fmtNum(p.cabecas) })})`)
       });
     }
 
@@ -295,13 +297,13 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'ua_total',
         icone: Scale,
         cor: 'info',
-        titulo: `Unidade Animal (${TEXTO_UA})`,
-        texto: `Taxa média: ${fmtNum(uaHaMedia, 2)} UA/ha${percentGeral !== null ? `  •  Utilização geral: ${fmtNum(percentGeral, 0)}%` : ''}`,
+        titulo: t("maps.unidadeAnimal", "Unidade Animal ({{TEXTO_UA}})", { TEXTO_UA }),
+        texto: (percentGeral !== null ? t("maps.taxaMediaUaHaUtilizacaoGeral", "Taxa média: {{uaHaMedia}} UA/ha  •  Utilização geral: {{percentGeral}}%", { uaHaMedia: fmtNum(uaHaMedia, 2), percentGeral: fmtNum(percentGeral, 0) }) : t("maps.taxaMediaUaHa2", "Taxa média: {{uaHaMedia}} UA/ha", { uaHaMedia: fmtNum(uaHaMedia, 2) })),
         valores: [
-          { label: 'UA Total', valor: fmtNum(totalUA, 1) },
-          { label: 'Taxa Média UA/ha', valor: fmtNum(uaHaMedia, 2) },
-          { label: 'Capacidade Total', valor: totalCapacidade > 0 ? fmtNum(totalCapacidade, 1) + ' UA' : 'N/I' },
-          { label: 'Ha Efetivos', valor: fmtNum(comHa.reduce((s, a) => s + a.ha, 0), 0) },
+          { label: t("maps.uaTotal", "UA Total"), valor: fmtNum(totalUA, 1) },
+          { label: t("maps.taxaMediaUaHa", "Taxa Média UA/ha"), valor: fmtNum(uaHaMedia, 2) },
+          { label: t("maps.capacidadeTotal", "Capacidade Total"), valor: totalCapacidade > 0 ? fmtNum(totalCapacidade, 1) + ' UA' : 'N/I' },
+          { label: t("maps.haEfetivos", "Ha Efetivos"), valor: fmtNum(comHa.reduce((s, a) => s + a.ha, 0), 0) },
         ]
       });
 
@@ -311,12 +313,12 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
           tipo: 'lotacao',
           icone: Target,
           cor: 'info',
-          titulo: 'Lotação',
+          titulo: t("maps.lotacao", "Lotação"),
           valores: [
-            { label: 'Lotação Ideal', valor: areasIdeais },
-            { label: 'Baixa Lotação', valor: areasBaixaLotacao },
-            { label: 'Superlotação', valor: areasSuperlotadas },
-            { label: 'Utilização', valor: percentGeral !== null ? fmtNum(percentGeral, 0) + '%' : '-' }
+            { label: t("maps.lotacaoIdeal", "Lotação Ideal"), valor: areasIdeais },
+            { label: t("maps.baixaLotacao", "Baixa Lotação"), valor: areasBaixaLotacao },
+            { label: t("maps.superlotacao", "Superlotação"), valor: areasSuperlotadas },
+            { label: t("maps.utilizacao", "Utilização"), valor: percentGeral !== null ? fmtNum(percentGeral, 0) + '%' : '-' }
           ]
         });
       }
@@ -330,15 +332,15 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         })
         .map((a) => {
           const areaRef = areas.find((area) => area.nome === a.nome);
-          const setorNome = areaRef?.setor_nome || 'Sem setor';
-          return `${setorNome} • ${a.nome}: ${fmtNum(a.ua, 1)} UA`;
+          const setorNome = areaRef?.setor_nome || t("activities.semSetor", "Sem setor");
+          return t("maps.ua", "{{setorNome}} • {{nome}}: {{ua}} UA", { setorNome, nome: a.nome, ua: fmtNum(a.ua, 1) });
         });
 
       result.push({
         tipo: 'ua_por_pasto',
         icone: Scale,
         cor: 'info',
-        titulo: 'UA por Pasto',
+        titulo: t("maps.uaPorPasto", "UA por Pasto"),
         lista: uaPorPastoSetor
       });
     }
@@ -357,8 +359,8 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'categorias',
         icone: TrendingUp,
         cor: 'info',
-        titulo: 'Categorias de Manejo em Campo',
-        lista: categoriasOrdenadas.map(([cat, qtd]) => `${cat}: ${qtd} cab`)
+        titulo: t("maps.categoriasDeManejoEmCampo", "Categorias de Manejo em Campo"),
+        lista: categoriasOrdenadas.map(([cat, qtd]) => `${mostrarGravado(cat, "categoria")}: ${t("livestock.cabecasCurto", "{{n}} cab", { n: qtd })}`)
       });
     }
 

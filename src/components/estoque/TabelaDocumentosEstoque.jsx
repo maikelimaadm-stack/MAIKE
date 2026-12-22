@@ -15,6 +15,7 @@ import {
   rotuloDoMovimento,
   rotuloSituacao,
 } from "@/lib/estoqueConsultaRegras";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-418 — Movimentos POR DOCUMENTO: uma linha por entrada, saída, ajuste ou transferência, e a seta ▸ abre a
@@ -25,20 +26,20 @@ export const DOCUMENTOS_ESTOQUE_STORAGE_KEY = "colunas_estoque_documentos_v1";
 
 export const DOCUMENTOS_ESTOQUE_COLUNAS = [
   { id: "abrir", label: "", default: true, sortable: false, width: 44 },
-  { id: "data", label: "Data", default: true, sortable: true, width: 101 },
+  { id: "data", get label() { return t("inventory.data", "Data"); }, default: true, sortable: true, width: 101 },
   { id: "numero", label: "Nº", default: true, sortable: true, width: 80 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 190 },
-  { id: "produtos", label: "Produtos", default: true, sortable: true, width: 240 },
-  { id: "deposito", label: "Depósito", default: true, sortable: true, width: 220 },
-  { id: "itens", label: "Itens", default: true, sortable: true, align: "right", width: 80 },
-  { id: "valor_total", label: "Valor", default: true, sortable: true, align: "right", width: 130 },
-  { id: "situacao", label: "Situação", default: true, sortable: true, width: 110 },
-  { id: "motivo", label: "Motivo", default: false, sortable: true, width: 200 },
+  { id: "tipo", get label() { return t("inventory.tipo", "Tipo"); }, default: true, sortable: true, width: 190 },
+  { id: "produtos", get label() { return t("inventory.produtos", "Produtos"); }, default: true, sortable: true, width: 240 },
+  { id: "deposito", get label() { return t("inventory.deposito", "Depósito"); }, default: true, sortable: true, width: 220 },
+  { id: "itens", get label() { return t("inventory.itens2", "Itens"); }, default: true, sortable: true, align: "right", width: 80 },
+  { id: "valor_total", get label() { return t("inventory.valor3", "Valor"); }, default: true, sortable: true, align: "right", width: 130 },
+  { id: "situacao", get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 110 },
+  { id: "motivo", get label() { return t("inventory.motivo", "Motivo"); }, default: false, sortable: true, width: 200 },
 ];
 
 export const DOCUMENTOS_ESTOQUE_CAMPOS_CARD = ["produtos", "data", "tipo", "valor_total", "situacao"];
 
-const ROTULO_DOCUMENTO = Object.freeze({ entrada: "Entrada", saida: "Saída", ajuste: "Ajuste de inventário", transferencia: "Transferência" });
+const ROTULO_DOCUMENTO = Object.freeze({ get entrada() { return t("inventory.entrada", "Entrada"); }, get saida() { return t("inventory.saida", "Saída"); }, get ajuste() { return t("inventory.ajusteDeInventario", "Ajuste de inventário"); }, get transferencia() { return t("inventory.transferencia", "Transferência"); } });
 
 /** "Entrada — Compra", "Transferência", ou o rótulo do movimento avulso. @param {any} d */
 export const rotuloDoDocumento = (d) => {
@@ -55,7 +56,7 @@ export const produtosDoDocumento = (d) => {
   const itens = Array.isArray(d?.itens) ? d.itens : [];
   if (!itens.length) return String(d?.produto_nome ?? "");
   const primeiro = String(itens[0]?.produto_nome ?? "");
-  return itens.length === 1 ? primeiro : `${primeiro} e mais ${itens.length - 1}`;
+  return itens.length === 1 ? primeiro : t("inventory.eMaisN", "{{primeiro}} e mais {{n}}", { primeiro, n: itens.length - 1 });
 };
 
 /** @param {any} d @param {string} id */
@@ -110,12 +111,12 @@ export function ProdutosDoDocumento({ documento }) {
       <table>
         <thead>
           <tr>
-            <th>Produto</th>
-            <th>{transferencia ? "Origem → destino" : "Depósito"}</th>
-            <th className="b1-subtabela__n">Quantidade</th>
-            <th className="b1-subtabela__n">Custo</th>
-            <th className="b1-subtabela__n">Valor</th>
-            <th className="b1-subtabela__n">Saldo depois</th>
+            <th>{t("inventory.produto", "Produto")}</th>
+            <th>{transferencia ? t("inventory.origemDestino", "Origem → destino") : t("inventory.deposito", "Depósito")}</th>
+            <th className="b1-subtabela__n">{t("inventory.quantidade", "Quantidade")}</th>
+            <th className="b1-subtabela__n">{t("inventory.custo", "Custo")}</th>
+            <th className="b1-subtabela__n">{t("inventory.valor3", "Valor")}</th>
+            <th className="b1-subtabela__n">{t("inventory.saldoDepois", "Saldo depois")}</th>
           </tr>
         </thead>
         <tbody>
@@ -173,7 +174,7 @@ export function CartaoDoDocumento({ documento: d, aberto, onAlternar }) {
           onDoubleClick={parar}
         >
           {aberto ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
-          {aberto ? "Esconder os produtos" : `Ver os ${itens.length} produtos`}
+          {aberto ? t("inventory.esconderOsProdutos", "Esconder os produtos") : t("inventory.verOsProdutos", "Ver os {{nItens}} produtos", { nItens: itens.length })}
         </button>
       ) : null}
       {aberto && itens.length > 1 ? (
@@ -215,7 +216,7 @@ export default function TabelaDocumentosEstoque(props) {
             type="button"
             className="b1-abrir-linha"
             aria-expanded={aberto}
-            aria-label={`${aberto ? "Fechar" : "Ver"} os produtos do documento nº ${d.numero ?? ""}`}
+            aria-label={(aberto ? t("inventory.fecharOsProdutosDoDocumentoN", "Fechar os produtos do documento nº {{numero}}", { numero: d.numero ?? "" }) : t("inventory.verOsProdutosDoDocumentoN", "Ver os produtos do documento nº {{numero}}", { numero: d.numero ?? "" }))}
             data-testid={`documento-abrir-${d.id}`}
             onClick={(e) => {
               e.stopPropagation();

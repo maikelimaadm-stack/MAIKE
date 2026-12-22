@@ -6,7 +6,7 @@ import {
   atualizarCategoriaManejo,
   excluirCategoriaManejo,
 } from "@/services/categoriaManejoService";
-import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   notifyError,
@@ -26,6 +26,7 @@ import FormularioCategoriaManejo, {
 } from "@/components/categorias-manejo/FormularioCategoriaManejo";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useOpcoesCurvaGanhoCategoria } from "@/hooks/useOpcoesCurvaGanhoCategoria";
+import { t } from "@/lib/i18n";
 
 
 export default function CategoriasManejo() {
@@ -61,13 +62,13 @@ export default function CategoriasManejo() {
     exportColumns: CATEGORIAS_MANEJO_COLUNAS,
     getExportFieldValue: getCategoriaManejoFieldValue,
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome || "Categoria" : "Nova categoria de manejo",
+      item?.id ? item.nome || t("common.categoria", "Categoria") : t("livestock.novaCategoriaDeManejo", "Nova categoria de manejo"),
     getRecordCode: (/** @type {any} */ item) => (item?.sigla ? String(item.sigla) : undefined),
     getSearchHaystack: (/** @type {any} */ c) =>
       [c.nome, c.sigla, c.especie, c.sexo, c.curva_ganho_nome].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ c) => ({
       id: String(c.id),
-      label: c.nome || "Categoria",
+      label: c.nome || t("common.categoria", "Categoria"),
       secondary: c.sigla ? String(c.sigla) : undefined,
     }),
     matchRowId: (/** @type {any} */ c, id) => String(c.id) === String(id),
@@ -101,10 +102,10 @@ export default function CategoriasManejo() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Categoria cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("livestock.categoriaCadastrada", "Categoria cadastrada"));
     },
     onError: (error) =>
-      notifyWarning("Atenção", getApiErrorMessage(error, "Não foi possível cadastrar a categoria.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(error, t("livestock.naoFoiPossivelCadastrarACategoria", "Não foi possível cadastrar a categoria."))),
   });
 
   const updateMutation = useMutation({
@@ -121,10 +122,10 @@ export default function CategoriasManejo() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Categoria atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("livestock.categoriaAtualizada", "Categoria atualizada"));
     },
     onError: (error) =>
-      notifyWarning("Atenção", getApiErrorMessage(error, "Não foi possível atualizar a categoria.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(error, t("livestock.naoFoiPossivelAtualizarACategoria", "Não foi possível atualizar a categoria."))),
   });
 
   const deleteMutation = useMutation({
@@ -149,18 +150,17 @@ export default function CategoriasManejo() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifySuccess("Sucesso", "Categoria excluída");
+        notifySuccess(t("common.sucesso", "Sucesso"), t("common.categoriaExcluida", "Categoria excluída"));
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
-          "Exclusão em lote não disponível — exclua um registro por vez. Registros vinculados são bloqueados automaticamente.",
+          t("common.atencao", "Atenção"),
+          t("livestock.exclusaoEmLoteNaoDisponivelExcluaUm", "Exclusão em lote não disponível — exclua um registro por vez. Registros vinculados são bloqueados automaticamente."),
         );
       }
     },
     onError: (error) => {
-      if (hasApiErrorCode(error, API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED)) return;
-      notifyError("Atenção", getApiErrorMessage(error, "Erro ao excluir."));
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(error, t("livestock.erroAoExcluir", "Erro ao excluir.")));
     },
   });
 
@@ -182,7 +182,7 @@ export default function CategoriasManejo() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as categorias. Verifique sua conexão e tente novamente.",
+        t("common.naoFoiPossivelCarregarAsCategoriasVerifique", "Não foi possível carregar as categorias. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -198,19 +198,19 @@ export default function CategoriasManejo() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Categorias de manejo"
-      searchPlaceholder="Buscar categorias…"
+      workspaceTitle={t("livestock.categoriasDeManejo", "Categorias de manejo")}
+      searchPlaceholder={t("common.buscarCategorias", "Buscar categorias…")}
       formId={FORMULARIO_CATEGORIA_MANEJO_ID}
       columnsForCardsToolbar={CATEGORIAS_MANEJO_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
       deleteDialog={{
-        title: "Excluir categoria de manejo",
+        title: t("livestock.excluirCategoriaDeManejo", "Excluir categoria de manejo"),
         descriptionOne:
-          "Se esta categoria possuir registros lançados, a exclusão será bloqueada automaticamente.",
+          t("livestock.seEstaCategoriaPossuirRegistrosLancadosA", "Se esta categoria possuir registros lançados, a exclusão será bloqueada automaticamente."),
         descriptionMany: () =>
-          "Exclusão em lote não está disponível nesta tela — selecione um registro por vez.",
+          t("livestock.exclusaoEmLoteNaoEstaDisponivelNesta", "Exclusão em lote não está disponível nesta tela — selecione um registro por vez."),
       }}
       recordForm={
         <FormularioCategoriaManejo

@@ -201,6 +201,8 @@ const MODELOS_FOTO = [
   'operacaoFinanceiraItemRateio',
   // D-PROD-158: eventos de retificação/exclusão (idem).
   'operacaoFinanceiraEvento',
+  // D-PROD-672: despesas de aquisição do lançamento (idem).
+  'operacaoFinanceiraDespesa',
   'tituloFinanceiro', 'liquidacaoFinanceira', 'liquidacaoFinanceiraEstorno', 'produto', 'estoqueLoteNota', 'movimentacaoEstoque',
   'operacaoIdempotente', 'auditLog', 'entidadeCodigoSequencia', 'fornecedor', 'naturezaFinanceira', 'centroCusto', 'centroResultado',
   'localEstoque', 'empresa',
@@ -212,7 +214,10 @@ export const foto = async (clienteIds) => {
   const p = /** @type {any} */ (prisma());
   const ids = Array.isArray(clienteIds) ? clienteIds : [clienteIds];
   const out = {};
-  for (const m of MODELOS_FOTO) out[m] = await p[m].findMany({ where: { cliente_id: { in: ids } }, orderBy: { id: 'asc' } });
+  // D-PROD-703: entrar no sistema também deixa linha; a foto prova o que as operações gravaram, não quem entrou.
+  for (const m of MODELOS_FOTO) {
+    out[m] = await p[m].findMany({ where: { cliente_id: { in: ids }, ...(m === 'auditLog' ? { entidade: { not: 'SessaoUsuario' } } : {}) }, orderBy: { id: 'asc' } });
+  }
   return JSON.stringify(out, replacer);
 };
 

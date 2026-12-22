@@ -44,6 +44,7 @@ import { registrarFormulacaoRoutes } from './modules/formulacoes/formulacaoRoute
 import { registrarCulturaRoutes } from './modules/culturas/culturaRoutes.js';
 import { registrarLeituraCochoRoutes } from './modules/leiturasCocho/leituraCochoRoutes.js';
 import { registrarMedicaoForragemRoutes } from './modules/medicoesForragem/medicaoForragemRoutes.js';
+import { validadoresSobDemanda } from './shared/http/validadoresSobDemanda.js';
 import { registrarAssistenteRoutes } from './modules/assistente/assistenteRoutes.js';
 import { registrarEnsaioDeLancamento } from './modules/assistente/assistenteEnsaio.js';
 import { registrarEtiquetaRoutes } from './modules/etiquetas/etiquetaRoutes.js';
@@ -70,6 +71,7 @@ import { registrarBebedouroRoutes } from './modules/bebedouros/bebedouroRoutes.j
 import { registrarPontoSuplementacaoRoutes } from './modules/pontosSuplementacao/pontoSuplementacaoRoutes.js';
 import { registrarEstoqueLoteNotaRoutes } from './modules/estoqueLotesNota/estoqueLoteNotaRoutes.js';
 import { registrarMovimentacaoEstoqueRoutes } from './modules/movimentacoesEstoque/movimentacaoEstoqueRoutes.js';
+import { registrarDiagnosticoIntegridadeRoutes } from './modules/diagnosticoIntegridade/diagnosticoIntegridadeRoutes.js';
 import { registrarEstoqueFisicoRoutes } from './modules/estoqueFisico/estoqueFisicoRoutes.js';
 import { registrarEstoqueConsultaRoutes } from './modules/estoqueConsulta/estoqueConsultaRoutes.js';
 import { registrarEstoqueRecalculoRoutes } from './modules/estoqueRecalculo/estoqueRecalculoRoutes.js';
@@ -89,9 +91,11 @@ import { registrarBebedouroSanidadeRoutes } from './modules/bebedourosSanidade/b
 import { registrarBebedouroAlertaRoutes } from './modules/bebedourosAlertas/bebedouroAlertaRoutes.js';
 import { registrarRegistroAnexoRoutes } from './modules/registrosAnexo/registroAnexoRoutes.js';
 import { registrarIdGlobalRoutes } from './modules/idGlobal/idGlobalRoutes.js';
+import { registrarLinhaDoTempoRoutes } from './modules/auditoria/linhaDoTempoRoutes.js';
 import { registrarArquivoUploadRoutes } from './modules/arquivos/arquivoUploadRoutes.js';
 import { registrarReferenciasRoutes } from './modules/referencias/referenciasRoutes.js';
 import { registrarCatalogoGlobalRoutes } from './modules/catalogoGlobal/catalogoGlobalRoutes.js';
+import { registrarErroDoAppRoutes } from './modules/errosDoApp/erroDoAppRoutes.js';
 import { registrarAdminMaikeRoutes } from './modules/adminMaike/adminRoutes.js';
 import { registrarBloqueioDeRobos, registrarCabecalhosDeSeguranca, registrarLimiteDeTaxa } from './shared/http/segurancaHttp.js';
 import { reescreverUrlApiNativa } from '../../config/nativeApiPath.js';
@@ -107,7 +111,9 @@ const comRedacao = (logger) =>
  * `aoRegistrarRota` (D-PROD-603): só a descoberta do sistema usa, em processo isolado, para LER o registro de rotas
  * (método, url, schema, ganchos). Não muda nenhuma rota; sem a opção, nada é instalado.
  *
- * @param {{logger?: boolean|object, limiteDeTaxa?: boolean, limiteDeTaxaGlobal?: number, aoRegistrarRota?: (rota: any) => void}} [opcoes]
+ * `validadoresNaPartida`: compila todos os schemas em `app.ready()`; só o teste que confere os schemas usa.
+ *
+ * @param {{logger?: boolean|object, limiteDeTaxa?: boolean, limiteDeTaxaGlobal?: number, aoRegistrarRota?: (rota: any) => void, validadoresNaPartida?: boolean}} [opcoes]
  * @returns {Promise<import('fastify').FastifyInstance>}
  */
 export const construirApp = async (opcoes = {}) => {
@@ -126,6 +132,8 @@ export const construirApp = async (opcoes = {}) => {
     trustProxy: true,
     // R4: strip de `/api/native` antes do lookup de rota (onRequest é tarde demais).
     rewriteUrl: (req) => reescreverUrlApiNativa(req.url),
+    // Cada validador é montado no primeiro uso da rota: a partida fria não espera por todos.
+    schemaController: validadoresSobDemanda({ naPartida: opcoes.validadoresNaPartida === true }),
     ajv: {
       customOptions: {
         // O padrão do Fastify é `removeAdditional: true`: com
@@ -312,6 +320,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarEstoqueLoteNotaRoutes);
   await app.register(registrarMovimentacaoEstoqueRoutes);
   await app.register(registrarEstoqueFisicoRoutes); // D-PROD-161: reconciliação somente leitura
+  await app.register(registrarDiagnosticoIntegridadeRoutes); // D-PROD-702: integridade dos dados, somente leitura
   await app.register(registrarEstoqueConsultaRoutes); // D-PROD-255: saldo e movimentos (kardex), somente leitura
   await app.register(registrarEstoqueRecalculoRoutes); // D-PROD-273 (fatia 3): prévia da exclusão com recálculo, somente leitura
   await app.register(registrarEntradaEstoqueRoutes); // D-PROD-257: entradas manuais documentadas e saldo de implantação
@@ -330,9 +339,11 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarBebedouroAlertaRoutes);
   await app.register(registrarRegistroAnexoRoutes);
   await app.register(registrarIdGlobalRoutes); // MAIKE-ID-GLOBAL: leitura do número de cada lançamento
+  await app.register(registrarLinhaDoTempoRoutes); // D-PROD-703: o que aconteceu com um registro, somente leitura
   await app.register(registrarArquivoUploadRoutes);
   await app.register(registrarReferenciasRoutes);
   await app.register(registrarCatalogoGlobalRoutes);
+  await app.register(registrarErroDoAppRoutes); // D-PROD-690: erro de tela no registro do servidor, sem banco
   await app.register(registrarAdminMaikeRoutes);
 
   return app;

@@ -53,6 +53,7 @@
  */
 
 import { somarDias } from '@/lib/diaCivil';
+import { t } from '@/lib/i18n';
 
 /** Fator de quem ainda não aprendeu (come o esperado). */
 export const FATOR_PADRAO = 1;
@@ -69,8 +70,8 @@ export const DIAS_PASTO_VAZIO_SEM_APRENDER = 3;
 
 /** De onde veio a sugestão (chave → texto). */
 export const ORIGEM_SUGESTAO = Object.freeze({
-  historico_dos_grupos: 'pelo histórico dos grupos',
-  esperado_da_formulacao: 'esperado da formulação',
+  get historico_dos_grupos() { return t("livestock.peloHistoricoDosGrupos", "pelo histórico dos grupos"); },
+  get esperado_da_formulacao() { return t("livestock.esperadoDaFormulacao", "esperado da formulação"); },
 });
 
 /** @typedef {'historico_dos_grupos'|'esperado_da_formulacao'} OrigemSugestao */
@@ -366,7 +367,7 @@ export const sugestaoDeQuantidade = ({
     sugeridoKg: arred(sugerido, 4),
     volteEmDias,
     aviso: excede
-      ? `o cocho não comporta ${plural(nDias, 'dia', 'dias')}: volte em ${plural(/** @type {number} */ (volteEmDias), 'dia', 'dias')}`
+      ? t("livestock.oCochoNaoComportaVolteEm", "o cocho não comporta {{nDias}}: volte em {{volteEmDias}}", { nDias: plural(nDias, 'dia', 'dias'), volteEmDias: plural(/** @type {number} */ (volteEmDias), 'dia', 'dias') })
       : null,
   };
 };

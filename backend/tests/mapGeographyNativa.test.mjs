@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { escopoDaNumeracao as escopoPonto, ENTIDADE_SEQUENCIA as SEQ_PONTO } from '../src/modules/mapGeography/pontoReferenciaService.js';
 import { escopoDaNumeracao as escopoLinha, ENTIDADE_SEQUENCIA as SEQ_LINHA } from '../src/modules/mapGeography/linhaGeograficaService.js';
 import { ESCOPO_TENANT } from '../src/modules/sequencias/entidadeCodigoService.js';
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { getPrismaClient } from '../src/database/prismaClient.js';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarFazendaDeTeste } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -32,9 +33,10 @@ const auth = (token) => ({ authorization: `Bearer ${token}` });
 
 // R2 (PR #199): ícones são configuração só do administrador real da fazenda.
 const tenantAutenticado = async (opcoes) => {
-  const { credenciais } = await criarTenant({ papelTenant: 'administrador', ...opcoes });
+  const { cliente, credenciais } = await criarTenant({ papelTenant: 'administrador', ...opcoes });
   const { corpo } = await autenticarNoApp(app, credenciais);
-  return { token: corpo.token };
+  const empresaId = await criarFazendaDeTeste(getPrismaClient(), cliente.id, EMPRESA);
+  return { token: corpo.token, empresaId };
 };
 
 describe('P4.3 — numeração', () => {
@@ -77,8 +79,9 @@ describe('P4.3 — tenant isolation', () => {
       method: 'POST',
       url: '/pontos-referencia',
       headers: auth(b.token),
-      payload: { empresa_id: EMPRESA, nome: 'P B', tipo: 'Cocho' },
+      payload: { empresa_id: b.empresaId, nome: 'P B', tipo: 'Cocho' },
     });
+    assert.equal(criado.statusCode, 201, criado.body);
     const id = criado.json().id;
 
     const patch = await app.inject({

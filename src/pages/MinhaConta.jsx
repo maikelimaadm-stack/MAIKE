@@ -23,7 +23,9 @@ import { alterarMinhaSenha, sairDosOutrosAparelhos } from "@/services/sessionSer
 import { resultadoIncerto } from "@/services/usuarioAdminService";
 import { pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 import "@/styles/mk-minha-conta.css";
+import { t, tn } from "@/lib/i18n";
 
 /** Valor do campo "Novo dono" enquanto ninguém foi escolhido (não é id de usuário). */
 const NENHUM_DESTINO = "__nenhum_destino__";
@@ -36,29 +38,28 @@ const FORM_SENHA = "form-alterar-senha";
 
 /** Título de cada tela do celular (vai para o topo). */
 const TITULO_DA_TELA = /** @type {Record<Tela, string>} */ ({
-  senha: "Alterar senha",
-  sair: "Sair dos outros aparelhos",
-  transferir: "Transferir propriedade",
-  "excluir-organizacao": "Excluir organização",
-  "excluir-conta": "Excluir conta",
+  get senha() { return t("settings.alterarSenha", "Alterar senha"); },
+  get sair() { return t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos"); },
+  get transferir() { return t("settings.transferirPropriedade", "Transferir propriedade"); },
+  get "excluir-organizacao"() { return t("settings.excluirOrganizacao", "Excluir organização"); },
+  get "excluir-conta"() { return t("settings.excluirConta", "Excluir conta"); },
 });
 
-const ITENS_EXCLUIR_CONTA = [
-  "Você perde o acesso ao sistema.",
-  "Seus dados pessoais são anonimizados.",
-  "Os lançamentos que você fez continuam na organização, com o autor “Usuário removido”.",
+const itensExcluirConta = () => [
+  t("settings.vocePerdeOAcessoAoSistema", "Você perde o acesso ao sistema."),
+  t("settings.seusDadosPessoaisSaoAnonimizados", "Seus dados pessoais são anonimizados."),
+  t("settings.osLancamentosQueVoceFezContinuamNa", "Os lançamentos que você fez continuam na organização, com o autor “Usuário removido”."),
 ];
-const ITENS_EXCLUIR_ORGANIZACAO = [
-  "A organização fica inativa.",
-  "Todos os acessos são encerrados.",
-  "Todas as contas são anonimizadas.",
-  "Os registros da organização não são apagados agora.",
+const itensExcluirOrganizacao = () => [
+  t("settings.aOrganizacaoFicaInativa", "A organização fica inativa."),
+  t("settings.todosOsAcessosSaoEncerrados", "Todos os acessos são encerrados."),
+  t("settings.todasAsContasSaoAnonimizadas", "Todas as contas são anonimizadas."),
+  t("settings.osRegistrosDaOrganizacaoNaoSaoApagados", "Os registros da organização não são apagados agora."),
 ];
 
 /** D-PROD-567: o aviso antes de excluir com registros feitos neste aparelho que ainda não chegaram ao sistema. */
 export const avisoDeExcluirComPendencias = (/** @type {number} */ n) =>
-  `${n === 1 ? "1 registro feito neste aparelho ainda não chegou" : `${n} registros feitos neste aparelho ainda não chegaram`} ao sistema. ` +
-  "Se excluir agora, eles podem não chegar. Se puder, conecte-se à internet e espere enviar antes de excluir.";
+  t("settings.registrosFeitosNesteAparelhoAindaNaoChegaram", { one: "{{count}} registro feito neste aparelho ainda não chegou ao sistema. Se excluir agora, eles podem não chegar. Se puder, conecte-se à internet e espere enviar antes de excluir.", other: "{{count}} registros feitos neste aparelho ainda não chegaram ao sistema. Se excluir agora, eles podem não chegar. Se puder, conecte-se à internet e espere enviar antes de excluir." }, { count: n });
 
 const CLASSE_SUCESSO = "rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800";
 const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800";
@@ -94,7 +95,7 @@ const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm
  */
 export default function MinhaConta() {
   const { user, logout } = useAuth();
-  const celular = useMediaQuery("(max-width: 767px)");
+  const celular = useMediaQuery(CONSULTAS_DE_TELA.celular);
   const { data: situacao, isLoading, isError, refetch } = useQuery(/** @type {import("@tanstack/react-query").UseQueryOptions<any>} */ ({
     queryKey: ["conta-situacao-exclusao"],
     queryFn: () => getSituacaoDaExclusao(),
@@ -144,9 +145,9 @@ export default function MinhaConta() {
   const transferenciaOk = destino !== null && nomeTransferencia.trim().length > 0;
   const nomeDaOrganizacao = situacao?.organizacao_nome ?? null;
 
-  const nome = /** @type {any} */ (user)?.full_name || "Usuário";
+  const nome = /** @type {any} */ (user)?.full_name || t("settings.usuario", "Usuário");
   const email = /** @type {any} */ (user)?.email || "";
-  const funcao = situacao ? (situacao.administrador_fazenda === true ? "Administrador" : "Usuário") : null;
+  const funcao = situacao ? (situacao.administrador_fazenda === true ? t("settings.administrador", "Administrador") : t("settings.usuario", "Usuário")) : null;
 
   // Sem dono (ou depois de deixar de ser dono), as seções e telas que dependem disso somem.
   useEffect(() => {
@@ -159,7 +160,7 @@ export default function MinhaConta() {
   /** O servidor encerrou as outras sessões; sem token novo, esta também precisa entrar de novo. */
   const seguirOuEntrarDeNovo = (tokenTrocado, mensagem) => {
     if (!tokenTrocado) {
-      toast.message("Entre novamente para continuar.");
+      toast.message(t("settings.entreNovamenteParaContinuar", "Entre novamente para continuar."));
       logout();
       return;
     }
@@ -178,8 +179,8 @@ export default function MinhaConta() {
     } catch (e) {
       setErroSenha(
         resultadoIncerto(e)
-          ? "Não foi possível confirmar a troca de senha. Se ela tiver sido aplicada, entre novamente com a nova senha."
-          : getApiErrorMessage(e, "Não foi possível alterar a senha agora. Tente novamente.")
+          ? t("settings.naoFoiPossivelConfirmarATrocaDe", "Não foi possível confirmar a troca de senha. Se ela tiver sido aplicada, entre novamente com a nova senha.")
+          : getApiErrorMessage(e, t("settings.naoFoiPossivelAlterarASenhaAgora", "Não foi possível alterar a senha agora. Tente novamente."))
       );
       setEnviandoSenha(false);
     }
@@ -196,7 +197,7 @@ export default function MinhaConta() {
       setTela(null);
       seguirOuEntrarDeNovo(tokenTrocado, "Os outros aparelhos foram desconectados; este continua conectado.");
     } catch (e) {
-      setErroSair(getApiErrorMessage(e, "Não foi possível desconectar os outros aparelhos agora. Tente novamente."));
+      setErroSair(getApiErrorMessage(e, t("settings.naoFoiPossivelDesconectarOsOutrosAparelhos", "Não foi possível desconectar os outros aparelhos agora. Tente novamente.")));
       setEnviandoSair(false);
     }
   };
@@ -209,9 +210,9 @@ export default function MinhaConta() {
     const ficam = await pendentesAoSair();
     if (ficam <= 0) return true;
     return confirmar({
-      titulo: "Há registros não enviados",
+      titulo: t("settings.haRegistrosNaoEnviados", "Há registros não enviados"),
       descricao: avisoDeExcluirComPendencias(ficam),
-      textoConfirmar: "Excluir mesmo assim",
+      textoConfirmar: t("settings.excluirMesmoAssim", "Excluir mesmo assim"),
       perigo: true,
     });
   };
@@ -234,7 +235,7 @@ export default function MinhaConta() {
       await excluirMinhaConta(palavra.trim());
       concluir("conta");
     } catch (e) {
-      setErroConta(getApiErrorMessage(e, "Não foi possível excluir a conta agora. Tente novamente."));
+      setErroConta(getApiErrorMessage(e, t("settings.naoFoiPossivelExcluirAContaAgora", "Não foi possível excluir a conta agora. Tente novamente.")));
       setExcluindo(null);
     }
   };
@@ -251,7 +252,7 @@ export default function MinhaConta() {
       await excluirOrganizacao(nomeOrg);
       concluir("organizacao");
     } catch (e) {
-      setErroOrg(getApiErrorMessage(e, "Não foi possível excluir a organização agora. Tente novamente."));
+      setErroOrg(getApiErrorMessage(e, t("settings.naoFoiPossivelExcluirAOrganizacaoAgora", "Não foi possível excluir a organização agora. Tente novamente.")));
       setExcluindo(null);
     }
   };
@@ -262,11 +263,11 @@ export default function MinhaConta() {
     setSucessoTransferencia(null);
     try {
       const resposta = await transferirPropriedade(destinoId, nomeTransferencia.trim());
-      const novoDono = resposta?.dono?.nome || "o novo dono";
+      const novoDono = resposta?.dono?.nome || t("settings.oNovoDono", "o novo dono");
       setSucessoTransferencia(
         resposta?.destino_promovido_a_administrador
-          ? `A propriedade da organização foi transferida para ${novoDono}, que passou a ser administrador.`
-          : `A propriedade da organização foi transferida para ${novoDono}.`
+          ? t("settings.aPropriedadeDaOrganizacaoFoiTransferidaPara2", "A propriedade da organização foi transferida para {{novoDono}}, que passou a ser administrador.", { novoDono })
+          : t("settings.aPropriedadeDaOrganizacaoFoiTransferidaPara", "A propriedade da organização foi transferida para {{novoDono}}.", { novoDono })
       );
       setDestinoId(NENHUM_DESTINO);
       setNomeTransferencia("");
@@ -276,7 +277,7 @@ export default function MinhaConta() {
       // Depois da troca o dono mudou: a tela relê a situação (some o bloco de dono para quem deixou de ser).
       await refetch();
     } catch (e) {
-      setErroTransferencia(getApiErrorMessage(e, "Não foi possível transferir a propriedade agora. Tente novamente."));
+      setErroTransferencia(getApiErrorMessage(e, t("settings.naoFoiPossivelTransferirAPropriedadeAgora", "Não foi possível transferir a propriedade agora. Tente novamente.")));
       setConfirmandoTransferencia(false);
       setEnviandoTransferencia(false);
     }
@@ -318,20 +319,20 @@ export default function MinhaConta() {
     <div className="mk-fm__grupo">
       <div className="mk-fm__linha">
         <span className="mk-fm__icone" aria-hidden="true"><UserRound /></span>
-        <span className="mk-fm__textos"><span className="mk-fm__nome">Nome</span></span>
+        <span className="mk-fm__textos"><span className="mk-fm__nome">{t("common.nome", "Nome")}</span></span>
         <span className="mk-fm__valor">{nome}</span>
       </div>
       {email ? (
         <div className="mk-fm__linha">
           <span className="mk-fm__icone" aria-hidden="true"><Mail /></span>
-          <span className="mk-fm__textos"><span className="mk-fm__nome">E-mail</span></span>
+          <span className="mk-fm__textos"><span className="mk-fm__nome">{t("settings.eMail", "E-mail")}</span></span>
           <span className="mk-fm__valor">{email}</span>
         </div>
       ) : null}
       {funcao ? (
         <div className="mk-fm__linha" data-testid="funcao-na-conta">
           <span className="mk-fm__icone" aria-hidden="true"><Briefcase /></span>
-          <span className="mk-fm__textos"><span className="mk-fm__nome">Função</span></span>
+          <span className="mk-fm__textos"><span className="mk-fm__nome">{t("settings.funcao", "Função")}</span></span>
           <span className="mk-fm__valor">{funcao}</span>
         </div>
       ) : null}
@@ -340,8 +341,7 @@ export default function MinhaConta() {
 
   const textoSeguranca = (
     <p className="mk-fm__explica">
-      Ao alterar a senha ou sair dos outros aparelhos, a sua conta é desconectada em todos os outros aparelhos. Este
-      continua conectado.
+      {t("settings.aoAlterarASenhaOuSairDos", "Ao alterar a senha ou sair dos outros aparelhos, a sua conta é desconectada em todos os outros aparelhos. Este continua conectado.")}
     </p>
   );
 
@@ -353,7 +353,7 @@ export default function MinhaConta() {
     <div className="mk-fm__grupo">
       <FormularioSenha
         formId={FORM_SENHA}
-        titulo={celular ? null : "Alterar senha"}
+        titulo={celular ? null : t("settings.alterarSenha", "Alterar senha")}
         comBotao={!celular}
         enviando={enviandoSenha}
         erroServidor={erroSenha}
@@ -362,11 +362,11 @@ export default function MinhaConta() {
     </div>
   );
 
-  const textoSair = "A sua conta será desconectada em todos os outros aparelhos e navegadores. Este continua conectado.";
+  const textoSair = t("settings.aSuaContaSeraDesconectadaEmTodos", "A sua conta será desconectada em todos os outros aparelhos e navegadores. Este continua conectado.");
   const erroDeSair = erroSair ? <p className="text-sm text-red-600" role="alert" data-testid="erro-sair-outros">{erroSair}</p> : null;
   const botaoConfirmarSair = (
     <Button disabled={enviandoSair} onClick={confirmarSairDosOutros} data-testid="confirmar-sair-outros">
-      {enviandoSair ? "Desconectando…" : "Sair dos outros aparelhos"}
+      {enviandoSair ? t("settings.desconectando", "Desconectando…") : t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")}
     </Button>
   );
   // Celular: a própria tela é a confirmação. Computador: o botão mostra a confirmação ali mesmo.
@@ -380,13 +380,13 @@ export default function MinhaConta() {
         </div>
       ) : (
         <div className="mk-conta__bloco">
-          <p className="mk-conta__subtitulo">Sair dos outros aparelhos</p>
+          <p className="mk-conta__subtitulo">{t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")}</p>
           {confirmarSair ? (
             <div className="mk-conta__confirma" data-testid="confirmacao-sair-outros">
               <p className="mk-conta__texto">{textoSair}</p>
               {erroDeSair}
               <div className={classeAcoes}>
-                <Button variant="outline" onClick={() => setConfirmarSair(false)} disabled={enviandoSair}>Cancelar</Button>
+                <Button variant="outline" onClick={() => setConfirmarSair(false)} disabled={enviandoSair}>{t("common.cancelar", "Cancelar")}</Button>
                 {botaoConfirmarSair}
               </div>
             </div>
@@ -397,7 +397,7 @@ export default function MinhaConta() {
                 onClick={() => { setErroSair(null); setConfirmarSair(true); }}
                 data-testid="botao-sair-outros-aparelhos"
               >
-                Sair dos outros aparelhos
+                {t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")}
               </Button>
             </div>
           )}
@@ -410,8 +410,8 @@ export default function MinhaConta() {
     <div className="mk-fm__linha">
       <span className="mk-fm__icone" aria-hidden="true"><Users /></span>
       <span className="mk-fm__textos">
-        <span className="mk-fm__nome">Dono da organização</span>
-        {ehDono ? <span className="mk-fm__sub" data-testid="voce-e-dono">Você é o dono</span> : null}
+        <span className="mk-fm__nome">{t("settings.donoDaOrganizacao", "Dono da organização")}</span>
+        {ehDono ? <span className="mk-fm__sub" data-testid="voce-e-dono">{t("settings.voceEODono", "Você é o dono")}</span> : null}
       </span>
       <span className="mk-fm__valor" data-testid="dono-organizacao">{dono.nome}</span>
     </div>
@@ -419,47 +419,46 @@ export default function MinhaConta() {
 
   const textoTransferir = (
     <p className="mk-fm__explica">
-      O novo dono passa a responder pela organização. Se a pessoa ainda não for administradora, passa a ser.
-      Você continua administrador.
+      {t("settings.oNovoDonoPassaAResponderPela", "O novo dono passa a responder pela organização. Se a pessoa ainda não for administradora, passa a ser. Você continua administrador.")}
     </p>
   );
 
   const blocoTransferir = (
     <div className="mk-fm__grupo">
       <div className="mk-conta__bloco">
-        {celular ? null : <p className="mk-conta__subtitulo">Transferir propriedade</p>}
+        {celular ? null : <p className="mk-conta__subtitulo">{t("settings.transferirPropriedade", "Transferir propriedade")}</p>}
         {candidatos.length === 0 ? (
-          <p className="mk-fm__sub" data-testid="sem-candidatos">Não há outro usuário ativo nesta organização para receber a propriedade.</p>
+          <p className="mk-fm__sub" data-testid="sem-candidatos">{t("settings.naoHaOutroUsuarioAtivoNestaOrganizacao", "Não há outro usuário ativo nesta organização para receber a propriedade.")}</p>
         ) : (
           <>
             <B1Select
               value={destinoId}
               onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => { setDestinoId(e.target.value); setConfirmandoTransferencia(false); }}
               className="w-full"
-              aria-label="Novo dono"
+              aria-label={t("settings.novoDono", "Novo dono")}
               data-testid="select-novo-dono"
               semOpcaoVazia
             >
-              <option value={NENHUM_DESTINO}>Escolha um usuário</option>
+              <option value={NENHUM_DESTINO}>{t("settings.escolhaUmUsuario", "Escolha um usuário")}</option>
               {candidatos.map((u) => (
                 <option key={u.id} value={String(u.id)}>{u.nome}</option>
               ))}
             </B1Select>
             {destino && destino.papel_tenant !== PAPEL_ADMINISTRADOR ? (
               <p className={CLASSE_AVISO} role="alert" data-testid="aviso-vira-administrador">
-                {destino.nome} não é administrador. Ao receber a propriedade, passa a ser administrador desta organização.
+                {tn("settings.naoEAdministradorAoReceberAPropriedade", "{{nome}} não é administrador. Ao receber a propriedade, passa a ser administrador desta organização.", { nome: destino.nome })}
               </p>
             ) : null}
             <Input
               value={nomeTransferencia}
               onChange={(e) => { setNomeTransferencia(e.target.value); setConfirmandoTransferencia(false); }}
-              aria-label="Nome da organização para transferir"
-              placeholder={nomeDaOrganizacao ?? "Nome da organização"}
+              aria-label={t("settings.nomeDaOrganizacaoParaTransferir", "Nome da organização para transferir")}
+              placeholder={nomeDaOrganizacao ?? t("settings.nomeDaOrganizacao", "Nome da organização")}
               autoComplete="off"
               data-testid="campo-nome-transferencia"
             />
             <p className="mk-conta__dica">
-              Para confirmar, digite o nome da organização{nomeDaOrganizacao ? `: ${nomeDaOrganizacao}` : ""}.
+              {tn("settings.paraConfirmarDigiteONomeDaOrganizacao", "Para confirmar, digite o nome da organização{{valor}}.", { valor: nomeDaOrganizacao ? `: ${nomeDaOrganizacao}` : "" })}
             </p>
             {erroTransferencia ? (
               <p className="text-sm text-red-600" role="alert" data-testid="erro-transferencia">{erroTransferencia}</p>
@@ -467,17 +466,17 @@ export default function MinhaConta() {
             {confirmandoTransferencia && destino ? (
               <div className="mk-conta__confirma" data-testid="confirmacao-transferencia">
                 <p className="mk-conta__texto">
-                  Transferir a propriedade da organização para {destino.nome}? Você deixa de ser o dono.
+                  {tn("settings.transferirAPropriedadeDaOrganizacaoParaVoce", "Transferir a propriedade da organização para {{nome}}? Você deixa de ser o dono.", { nome: destino.nome })}
                 </p>
                 <div className={classeAcoes}>
-                  <Button variant="outline" onClick={() => setConfirmandoTransferencia(false)} disabled={enviandoTransferencia}>Cancelar</Button>
+                  <Button variant="outline" onClick={() => setConfirmandoTransferencia(false)} disabled={enviandoTransferencia}>{t("common.cancelar", "Cancelar")}</Button>
                   <Button
                     variant="destructive"
                     disabled={!transferenciaOk || enviandoTransferencia}
                     onClick={confirmarTransferencia}
                     data-testid="confirmar-transferir-propriedade"
                   >
-                    {enviandoTransferencia ? "Transferindo…" : "Confirmar transferência"}
+                    {enviandoTransferencia ? t("settings.transferindo", "Transferindo…") : t("settings.confirmarTransferencia", "Confirmar transferência")}
                   </Button>
                 </div>
               </div>
@@ -489,7 +488,7 @@ export default function MinhaConta() {
                   onClick={() => { setErroTransferencia(null); setConfirmandoTransferencia(true); }}
                   data-testid="botao-transferir-propriedade"
                 >
-                  Transferir propriedade
+                  {t("settings.transferirPropriedade", "Transferir propriedade")}
                 </Button>
               </div>
             )}
@@ -501,32 +500,29 @@ export default function MinhaConta() {
 
   const avisoDono = ehDono ? (
     <p className={CLASSE_AVISO} role="alert" data-testid="aviso-dono">
-      Você é o dono desta organização, por isso não exclui só a sua conta: o dono exclui a organização em
-      &quot;Excluir organização&quot;. Se quiser continuar com a organização sem você, transfira a propriedade para
-      outro usuário e depois exclua a sua conta.
+      {t("settings.voceEODonoDestaOrganizacaoPor", "Você é o dono desta organização, por isso não exclui só a sua conta: o dono exclui a organização em \"Excluir organização\". Se quiser continuar com a organização sem você, transfira a propriedade para outro usuário e depois exclua a sua conta.")}
     </p>
   ) : null;
   // Celular: da tela "Excluir conta" o dono vai direto para "Excluir organização" (no computador ela está logo acima).
   const irParaExcluirOrganizacao = ehDono && celular && tela === "excluir-conta" ? (
     <div className={classeAcoes}>
       <Button variant="outline" onClick={() => abrirTela("excluir-organizacao")} data-testid="ir-excluir-organizacao">
-        Excluir organização
+        {t("settings.excluirOrganizacao", "Excluir organização")}
       </Button>
     </div>
   ) : null;
   const avisoUltimoAdmin = ultimoAdmin ? (
     <p className={CLASSE_AVISO} role="alert" data-testid="aviso-ultimo-admin">
-      Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para
-      transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização.
+      {t("settings.voceEOUnicoAdministradorDestaOrganizacao", "Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização.")}
     </p>
   ) : null;
 
   const blocoExcluirOrganizacao = (
     <BlocoExclusao
-      titulo={celular ? null : "Excluir organização"}
-      itens={ITENS_EXCLUIR_ORGANIZACAO}
-      instrucao={`Para confirmar, digite o nome da organização${nomeDaOrganizacao ? `: ${nomeDaOrganizacao}` : ""}.`}
-      rotuloCampo="Nome da organização"
+      titulo={celular ? null : t("settings.excluirOrganizacao", "Excluir organização")}
+      itens={itensExcluirOrganizacao()}
+      instrucao={t("settings.paraConfirmarDigiteONomeDaOrganizacao", "Para confirmar, digite o nome da organização{{valor}}.", { valor: nomeDaOrganizacao ? `: ${nomeDaOrganizacao}` : "" })}
+      rotuloCampo={t("settings.nomeDaOrganizacao", "Nome da organização")}
       valor={nomeOrg}
       onValor={setNomeOrg}
       marcado={marcouOrg}
@@ -536,7 +532,7 @@ export default function MinhaConta() {
       enviandoEste={excluindo === "organizacao"}
       erro={erroOrg}
       onConfirmar={confirmarOrganizacao}
-      textoBotao="Excluir organização"
+      textoBotao={t("settings.excluirOrganizacao", "Excluir organização")}
       classeAcoes={classeAcoes}
       testIdCampo="campo-nome-organizacao"
       testIdMarcar="marcar-excluir-organizacao"
@@ -547,11 +543,11 @@ export default function MinhaConta() {
 
   const blocoExcluirConta = (
     <BlocoExclusao
-      titulo={celular ? null : "Excluir conta"}
+      titulo={celular ? null : t("settings.excluirConta", "Excluir conta")}
       avisos={<>{avisoDono}{irParaExcluirOrganizacao}{avisoUltimoAdmin}</>}
-      itens={ITENS_EXCLUIR_CONTA}
-      instrucao={`Para confirmar, digite ${PALAVRA_DE_CONFIRMACAO}.`}
-      rotuloCampo="Confirmação"
+      itens={itensExcluirConta()}
+      instrucao={t("settings.paraConfirmarDigite", "Para confirmar, digite {{palavra}}.", { palavra: PALAVRA_DE_CONFIRMACAO })}
+      rotuloCampo={t("common.confirmacao", "Confirmação")}
       valor={palavra}
       onValor={setPalavra}
       marcado={marcouConta}
@@ -561,7 +557,7 @@ export default function MinhaConta() {
       enviandoEste={excluindo === "conta"}
       erro={erroConta}
       onConfirmar={confirmarConta}
-      textoBotao="Excluir conta"
+      textoBotao={t("settings.excluirConta", "Excluir conta")}
       classeAcoes={classeAcoes}
       testIdCampo="campo-confirmar-conta"
       testIdMarcar="marcar-excluir-conta"
@@ -571,7 +567,7 @@ export default function MinhaConta() {
   );
 
   const alertaSituacao = isError ? (
-    <p className="text-sm text-red-600" role="alert">Não foi possível verificar a sua conta agora. Tente novamente mais tarde.</p>
+    <p className="text-sm text-red-600" role="alert">{t("settings.naoFoiPossivelVerificarASuaConta", "Não foi possível verificar a sua conta agora. Tente novamente mais tarde.")}</p>
   ) : null;
   const avisoTransferencia = sucessoTransferencia ? (
     <p className={CLASSE_SUCESSO} role="status" data-testid="sucesso-transferencia">{sucessoTransferencia}</p>
@@ -616,42 +612,42 @@ export default function MinhaConta() {
           {alertaSituacao}
           {avisoTransferencia}
 
-          <section className="mk-fm__secao" aria-label="Perfil">
-            <div className="mk-fm__titulo">Perfil</div>
+          <section className="mk-fm__secao" aria-label={t("settings.perfil", "Perfil")}>
+            <div className="mk-fm__titulo">{t("settings.perfil", "Perfil")}</div>
             {blocoPerfil}
           </section>
 
-          <section className="mk-fm__secao" aria-label="Senha e segurança" data-testid="bloco-senha-seguranca">
-            <div className="mk-fm__titulo">Senha e segurança</div>
+          <section className="mk-fm__secao" aria-label={t("settings.senhaESeguranca", "Senha e segurança")} data-testid="bloco-senha-seguranca">
+            <div className="mk-fm__titulo">{t("settings.senhaESeguranca", "Senha e segurança")}</div>
             {avisoDeSeguranca}
             <div className="mk-fm__grupo">
-              <LinhaQueAbre icone={<KeyRound />} texto="Alterar senha" onClick={() => abrirTela("senha")} testId="botao-alterar-senha" />
-              <LinhaQueAbre icone={<MonitorSmartphone />} texto="Sair dos outros aparelhos" onClick={() => abrirTela("sair")} testId="botao-sair-outros-aparelhos" />
+              <LinhaQueAbre icone={<KeyRound />} texto={t("settings.alterarSenha", "Alterar senha")} onClick={() => abrirTela("senha")} testId="botao-alterar-senha" />
+              <LinhaQueAbre icone={<MonitorSmartphone />} texto={t("settings.sairDosOutrosAparelhos", "Sair dos outros aparelhos")} onClick={() => abrirTela("sair")} testId="botao-sair-outros-aparelhos" />
             </div>
             {textoSeguranca}
           </section>
 
           {dono ? (
-            <section className="mk-fm__secao" aria-label="Organização" data-testid="bloco-dono">
-              <div className="mk-fm__titulo">Organização</div>
+            <section className="mk-fm__secao" aria-label={t("settings.organizacao", "Organização")} data-testid="bloco-dono">
+              <div className="mk-fm__titulo">{t("settings.organizacao", "Organização")}</div>
               <div className="mk-fm__grupo">
                 {linhaDono}
                 {ehDono ? (
-                  <LinhaQueAbre icone={<ArrowLeftRight />} texto="Transferir propriedade" onClick={() => abrirTela("transferir")} testId="linha-transferir-propriedade" />
+                  <LinhaQueAbre icone={<ArrowLeftRight />} texto={t("settings.transferirPropriedade", "Transferir propriedade")} onClick={() => abrirTela("transferir")} testId="linha-transferir-propriedade" />
                 ) : null}
               </div>
             </section>
           ) : null}
 
-          <section className="mk-fm__secao" aria-label="Excluir">
-            <div className="mk-fm__titulo">Excluir</div>
+          <section className="mk-fm__secao" aria-label={t("common.excluir", "Excluir")}>
+            <div className="mk-fm__titulo">{t("common.excluir", "Excluir")}</div>
             {avisoDono}
             {avisoUltimoAdmin}
             <div className="mk-fm__grupo">
               {ehDono ? (
                 <LinhaQueAbre
                   icone={<Trash2 />}
-                  texto="Excluir organização"
+                  texto={t("settings.excluirOrganizacao", "Excluir organização")}
                   destrutivo
                   onClick={() => abrirTela("excluir-organizacao")}
                   testId="botao-excluir-organizacao"
@@ -659,7 +655,7 @@ export default function MinhaConta() {
               ) : null}
               <LinhaQueAbre
                 icone={<Trash2 />}
-                texto="Excluir conta"
+                texto={t("settings.excluirConta", "Excluir conta")}
                 destrutivo
                 disabled={linhaContaBloqueada}
                 onClick={() => abrirTela("excluir-conta")}
@@ -674,15 +670,15 @@ export default function MinhaConta() {
 
   // ── Computador: duas colunas ───────────────────────────────────────────────────────────────────────────
   /** @type {{ id: Secao, nome: string, icone: React.ReactNode }[]} */
-  const secoes = [{ id: "perfil", nome: "Perfil", icone: <UserRound /> }, { id: "senha", nome: "Senha e segurança", icone: <ShieldCheck /> }];
-  if (dono) secoes.push({ id: "organizacao", nome: "Organização", icone: <Users /> });
-  secoes.push({ id: "excluir", nome: "Excluir", icone: <Trash2 /> });
+  const secoes = [{ id: "perfil", nome: t("settings.perfil", "Perfil"), icone: <UserRound /> }, { id: "senha", nome: t("settings.senhaESeguranca", "Senha e segurança"), icone: <ShieldCheck /> }];
+  if (dono) secoes.push({ id: "organizacao", nome: t("settings.organizacao", "Organização"), icone: <Users /> });
+  secoes.push({ id: "excluir", nome: t("common.excluir", "Excluir"), icone: <Trash2 /> });
   const secaoAberta = secoes.find((s) => s.id === secao) ?? secoes[0];
 
   return (
     <div className="mk-conta-rolagem">
       <div className="mk-conta-pc" data-testid="minha-conta">
-        <nav className="mk-fm mk-conta mk-conta-pc__menu" aria-label="Seções da conta">
+        <nav className="mk-fm mk-conta mk-conta-pc__menu" aria-label={t("settings.secoesDaConta", "Seções da conta")}>
           <div className="mk-fm__quem">
             <span className="mk-fm__avatar" aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
             <span className="mk-fm__textos">
@@ -713,11 +709,11 @@ export default function MinhaConta() {
           <h2 className="mk-conta-pc__titulo">{secaoAberta.nome}</h2>
 
           {secaoAberta.id === "perfil" ? (
-            <section className="mk-fm__secao" aria-label="Perfil">{blocoPerfil}</section>
+            <section className="mk-fm__secao" aria-label={t("settings.perfil", "Perfil")}>{blocoPerfil}</section>
           ) : null}
 
           {secaoAberta.id === "senha" ? (
-            <section className="mk-fm__secao" aria-label="Senha e segurança" data-testid="bloco-senha-seguranca">
+            <section className="mk-fm__secao" aria-label={t("settings.senhaESeguranca", "Senha e segurança")} data-testid="bloco-senha-seguranca">
               {avisoDeSeguranca}
               {blocoSenha}
               {blocoSair}
@@ -726,14 +722,14 @@ export default function MinhaConta() {
           ) : null}
 
           {secaoAberta.id === "organizacao" && dono ? (
-            <section className="mk-fm__secao" aria-label="Organização" data-testid="bloco-dono">
+            <section className="mk-fm__secao" aria-label={t("settings.organizacao", "Organização")} data-testid="bloco-dono">
               <div className="mk-fm__grupo">{linhaDono}</div>
               {ehDono ? <>{blocoTransferir}{textoTransferir}</> : null}
             </section>
           ) : null}
 
           {secaoAberta.id === "excluir" ? (
-            <section className="mk-fm__secao" aria-label="Excluir">
+            <section className="mk-fm__secao" aria-label={t("common.excluir", "Excluir")}>
               {ehDono ? blocoExcluirOrganizacao : null}
               {blocoExcluirConta}
             </section>
@@ -822,8 +818,8 @@ function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onC
         type="password"
         value={atual}
         onChange={(e) => setAtual(e.target.value)}
-        aria-label="Senha atual"
-        placeholder="Senha atual"
+        aria-label={t("settings.senhaAtual", "Senha atual")}
+        placeholder={t("settings.senhaAtual", "Senha atual")}
         autoComplete="current-password"
         data-testid="campo-senha-atual"
       />
@@ -831,8 +827,8 @@ function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onC
         type="password"
         value={nova}
         onChange={(e) => setNova(e.target.value)}
-        aria-label="Nova senha"
-        placeholder="Nova senha"
+        aria-label={t("settings.novaSenha", "Nova senha")}
+        placeholder={t("settings.novaSenha", "Nova senha")}
         autoComplete="new-password"
         data-testid="campo-senha-nova"
       />
@@ -840,17 +836,17 @@ function FormularioSenha({ formId, titulo, comBotao, enviando, erroServidor, onC
         type="password"
         value={confirmacao}
         onChange={(e) => setConfirmacao(e.target.value)}
-        aria-label="Confirmar nova senha"
-        placeholder="Confirmar nova senha"
+        aria-label={t("settings.confirmarNovaSenha", "Confirmar nova senha")}
+        placeholder={t("settings.confirmarNovaSenha", "Confirmar nova senha")}
         autoComplete="new-password"
         data-testid="campo-senha-confirmacao"
       />
-      <p className="mk-conta__dica">Pelo menos {SENHA_MINIMA} caracteres. Digite a nova senha duas vezes.</p>
+      <p className="mk-conta__dica">{tn("settings.peloMenosCaracteresDigiteANovaSenha", "Pelo menos {{SENHA_MINIMA}} caracteres. Digite a nova senha duas vezes.", { SENHA_MINIMA })}</p>
       {erro ? <p className="text-sm text-red-600" role="alert" data-testid="erro-alterar-senha">{erro}</p> : null}
       {comBotao ? (
         <div className="mk-conta__acoes">
           <Button type="submit" disabled={enviando} data-testid="confirmar-alterar-senha">
-            {enviando ? "Alterando…" : "Alterar senha"}
+            {enviando ? t("settings.alterando", "Alterando…") : t("settings.alterarSenha", "Alterar senha")}
           </Button>
         </div>
       ) : null}
@@ -914,12 +910,12 @@ function BlocoExclusao({
         {titulo ? <p className="mk-conta__subtitulo is-perigo">{titulo}</p> : null}
         {avisos}
         <div>
-          <p className="mk-conta__rotulo">O que acontece</p>
+          <p className="mk-conta__rotulo">{t("settings.oQueAcontece", "O que acontece")}</p>
           <ul className="mk-conta__lista">
             {itens.map((item) => <li key={item}>{item}</li>)}
           </ul>
         </div>
-        <p className="mk-conta__texto mk-conta__texto--forte">Esta ação não pode ser desfeita.</p>
+        <p className="mk-conta__texto mk-conta__texto--forte">{t("settings.estaAcaoNaoPodeSerDesfeita", "Esta ação não pode ser desfeita.")}</p>
         <div className="mk-conta__marcar">
           <Checkbox
             id={idMarcar}
@@ -928,7 +924,7 @@ function BlocoExclusao({
             disabled={enviando}
             data-testid={testIdMarcar}
           />
-          <label htmlFor={idMarcar}>Entendo e quero excluir</label>
+          <label htmlFor={idMarcar}>{t("settings.entendoEQueroExcluir", "Entendo e quero excluir")}</label>
         </div>
         <Input
           value={valor}
@@ -942,7 +938,7 @@ function BlocoExclusao({
         {erro ? <p className="text-sm text-red-600" role="alert" data-testid="erro-exclusao">{erro}</p> : null}
         <div className={classeAcoes}>
           <Button variant="destructive" disabled={!podeConfirmar} onClick={onConfirmar} data-testid={testIdConfirmar}>
-            {enviandoEste ? "Excluindo…" : textoBotao}
+            {enviandoEste ? t("settings.excluindo", "Excluindo…") : textoBotao}
           </Button>
         </div>
       </div>

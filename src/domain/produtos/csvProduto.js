@@ -16,6 +16,7 @@
  */
 
 import { parseDecimalPtBR } from '@/domain/numeroPtBR';
+import { t } from '@/lib/i18n';
 
 /** Ordem das colunas. É o contrato do template e da importação. */
 export const COLUNAS_IMPORTACAO = Object.freeze([
@@ -131,12 +132,12 @@ export const parseCsvDeProdutos = (texto, { empresaId }) => {
     };
 
     if (!produto.nome_produto) {
-      erros.push({ linha: i + 1, erro: 'Nome obrigatório', dados: linhas[i] });
+      erros.push({ linha: i + 1, erro: t("inventory.nomeObrigatorio", "Nome obrigatório"), dados: linhas[i] });
       continue;
     }
 
     if (!estoqueVazioOuZero(valores[COLUNA_ESTOQUE])) {
-      erros.push({ linha: i + 1, erro: MENSAGEM_ESTOQUE_NAO_IMPORTADO, dados: linhas[i] });
+      erros.push({ linha: i + 1, erro: t("inventory.estoqueNaoEImportadoPeloCadastroDe", "Estoque não é importado pelo Cadastro de Produtos: o saldo entra por Entradas/Movimentações (use 0 ou deixe vazio)"), dados: linhas[i] });
       continue;
     }
 

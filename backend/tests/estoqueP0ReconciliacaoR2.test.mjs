@@ -219,7 +219,11 @@ const orfaos = async (c, empresaId, localId, ids) => {
  * `statement_timeout` e o orçamento de tempo limitam (fail-closed), e isso
  * está registrado como risco residual.
  */
-const atualizarEstatisticas = () => prisma().$executeRawUnsafe('ANALYZE "AuditLog", "EstoqueLoteNota", "MovimentacaoEstoque", "Produto", "OperacaoIdempotente"');
+const atualizarEstatisticas = async () => {
+  // D-PROD-704: os arquivos que rodaram antes neste banco deixam os índices inchados de linhas apagadas, e aí o plano muda.
+  await prisma().$executeRawUnsafe('REINDEX TABLE "AuditLog"');
+  await prisma().$executeRawUnsafe('ANALYZE "AuditLog", "EstoqueLoteNota", "MovimentacaoEstoque", "Produto", "OperacaoIdempotente"');
+};
 /** Linhas que a chamada PROCESSOU (lotes + movimentos varridos) nunca passam do que ela CONTOU no orçamento. */
 const contabilidadeFecha = (r, rotulo) =>
   assert.ok(r.cobertura.linhas_previstas >= r.resumo.lotes + r.resumo.movimentos,

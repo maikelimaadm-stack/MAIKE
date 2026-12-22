@@ -8,8 +8,14 @@ import {
   CORES_UA_HA,
   CORES_SITUACAO_PASTO,
   MODOS_COLORACAO,
+  rotuloDaCor,
 } from "./MapaFiltrosAvancados";
-import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
+import { MARCA_OLHO, legendaForragem } from "@/domain/pastagem/farolForragem";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
+
+/** @param {Record<string, string>} cores */
+const comRotulo = (cores) => Object.entries(cores).map(([chave, cor]) => [rotuloDaCor(chave), cor]);
 
 /**
  * Legenda das cores do mapa. D-PROD-490: `extra` aparece embaixo, mesmo com a legenda fechada (o botão da situação do
@@ -24,21 +30,21 @@ export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposP
 
   let items = [];
   if (modoColoracao === 'tipo_cultura') {
-    items = Object.entries(CORES_TIPO_CULTURA);
+    items = comRotulo(CORES_TIPO_CULTURA);
   } else if (modoColoracao === 'aproveitamento') {
-    items = Object.entries(CORES_APROVEITAMENTO);
+    items = comRotulo(CORES_APROVEITAMENTO);
   } else if (modoColoracao === 'ocupacao') {
-    items = Object.entries(CORES_OCUPACAO);
+    items = comRotulo(CORES_OCUPACAO);
   } else if (modoColoracao === 'categoria_gado' && categoriasGadoCores) {
-    items = Object.entries(categoriasGadoCores);
+    items = Object.entries(categoriasGadoCores).map(([categoria, cor]) => [mostrarGravado(categoria, "categoria"), cor]);
   } else if (modoColoracao === 'tipo_pastagem' && tiposPastagemCores) {
     items = Object.entries(tiposPastagemCores);
   } else if (modoColoracao === 'ua_ha') {
-    items = Object.entries(CORES_UA_HA);
+    items = comRotulo(CORES_UA_HA);
   } else if (modoColoracao === 'situacao_pasto') {
-    items = Object.entries(CORES_SITUACAO_PASTO);
+    items = comRotulo(CORES_SITUACAO_PASTO);
   } else if (modoColoracao === 'forragem') {
-    items = Object.entries(LEGENDA_FORRAGEM);
+    items = Object.entries(legendaForragem());
   }
 
   if (items.length === 0) return null;
@@ -62,8 +68,8 @@ export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposP
           ))}
           {modoColoracao === 'forragem' ? (
             <>
-              <div className="text-xs text-[var(--ds-texto-2)] leading-tight pt-0.5" data-testid="legenda-forragem-olho">{MARCA_OLHO} Tom mais claro: avaliado no olho</div>
-              <div className="text-xs text-[var(--ds-texto-2)] leading-tight pt-0.5" data-testid="legenda-forragem-estimado">(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura</div>
+              <div className="text-xs text-[var(--ds-texto-2)] leading-tight pt-0.5" data-testid="legenda-forragem-olho">{tn("maps.tomMaisClaroAvaliadoNoOlho", "{{MARCA_OLHO}} Tom mais claro: avaliado no olho", { MARCA_OLHO })}</div>
+              <div className="text-xs text-[var(--ds-texto-2)] leading-tight pt-0.5" data-testid="legenda-forragem-estimado">{t("maps.estimadoTomBemClaroSemMedicaoRecente", "(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura")}</div>
             </>
           ) : null}
         </div>

@@ -5,6 +5,7 @@ import { MEDIDOR_TIPOS, ROTULO_MEDIDOR, UNIDADE_DO_MEDIDOR, ehMedidorContador } 
 import { LIMITES_BEM, LOCALE_BEM } from "@/components/patrimonio/bemFormulario";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t, tn } from "@/lib/i18n";
 /** @typedef {import('./bemFormulario').MedidorForm} MedidorForm */
 
 /**
@@ -48,11 +49,11 @@ export default function MedidorBem({ medidor, onChange, regra, comLeituraAtual, 
   return (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-medidor">
       <CampoSelect
-        label="Medidor"
+        label={t("machinery.medidor", "Medidor")}
         value={medidor.tipo}
         onChange={escolherTipo}
         options={MEDIDOR_TIPOS.map((t) => ({ value: t, label: ROTULO_MEDIDOR[t] }))}
-        placeholder={regra === "OBRIGATORIO" ? "— Escolha o medidor —" : "Não se aplica"}
+        placeholder={regra === "OBRIGATORIO" ? t("machinery.escolhaOMedidor", "— Escolha o medidor —") : t("machinery.naoSeAplica", "Não se aplica")}
         readOnly={fixo}
         required={regra === "OBRIGATORIO"}
         span={4}
@@ -61,7 +62,7 @@ export default function MedidorBem({ medidor, onChange, regra, comLeituraAtual, 
       {contador ? (
         <>
           <CampoNumero
-            label="Leitura inicial"
+            label={t("machinery.leituraInicial", "Leitura inicial")}
             sufixo={unidade}
             value={medidor.leitura_inicial}
             onChange={mudarInicial}
@@ -75,7 +76,7 @@ export default function MedidorBem({ medidor, onChange, regra, comLeituraAtual, 
           />
           {comLeituraAtual ? (
             <CampoNumero
-              label="Leitura atual"
+              label={t("machinery.leituraAtual", "Leitura atual")}
               sufixo={unidade}
               value={medidor.leitura_atual}
               onChange={(v) => onChange({ leitura_atual: v })}
@@ -89,7 +90,7 @@ export default function MedidorBem({ medidor, onChange, regra, comLeituraAtual, 
             />
           ) : null}
           <CampoDia
-            label="Data da leitura"
+            label={t("machinery.dataDaLeitura", "Data da leitura")}
             value={medidor.data_leitura}
             onChange={(v) => onChange({ data_leitura: v })}
             readOnly={readOnly}
@@ -103,14 +104,14 @@ export default function MedidorBem({ medidor, onChange, regra, comLeituraAtual, 
       ) : null}
       {contador && unidade ? (
         <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
-          Leituras em {unidade === "h" ? "horas (h)" : unidade === "km" ? "quilômetros (km)" : "ciclos"}.
-          {comLeituraAtual && !readOnly ? " Ao mudar a leitura atual, informe a data dessa leitura (não pode ser futura nem anterior à última)." : ""}
+          {tn("machinery.leiturasEm", "Leituras em {{valor}}.", { valor: unidade === "h" ? t("machinery.horasH", "horas (h)") : unidade === "km" ? t("machinery.quilometrosKm", "quilômetros (km)") : t("machinery.ciclos", "ciclos") })}
+          {comLeituraAtual && !readOnly ? t("machinery.aoMudarALeituraAtualInformeA", " Ao mudar a leitura atual, informe a data dessa leitura (não pode ser futura nem anterior à última).") : ""}
         </B1TextoDeApoio>
       ) : null}
       {tipoFixo && !readOnly ? (
         <div className="col-span-12">
           <AvisoGestao tone="blue" testId="bem-medidor-fixo">
-            {motivoFixo ?? "Já houve ajuste de leitura: o tipo do medidor e a leitura inicial não mudam mais. A troca de painel será uma operação própria."}
+            {motivoFixo ?? t("machinery.jaHouveAjusteDeLeituraOTipo", "Já houve ajuste de leitura: o tipo do medidor e a leitura inicial não mudam mais. A troca de painel será uma operação própria.")}
           </AvisoGestao>
         </div>
       ) : null}

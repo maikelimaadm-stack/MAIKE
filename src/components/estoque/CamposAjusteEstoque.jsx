@@ -10,9 +10,11 @@ import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMoviment
 import { formatarCustoUnitario, formatarDia, formatarQtd } from "@/lib/estoqueConsultaRegras";
 import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, custoPorUnidadeDeEstoque, equivalenciaDaLinha, unidadeEstoqueDe, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
 import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, precisaCusto } from "@/lib/estoqueAjustesRegras";
-import { TEXTO_PRODUTO_SEM_DEPOSITO, listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
+import { textoProdutoSemDeposito, listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /** @param {any} o */
 const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
@@ -25,12 +27,12 @@ const COR_DIFERENCA = /** @type {Record<string, string>} */ ({
 });
 
 const COLUNAS_AJUSTE = [
-  { id: "produto", titulo: "Produto", largura: 220 },
-  { id: "unidade", titulo: "Unidade", largura: 100 },
-  { id: "deposito", titulo: "Local de estoque", largura: 190 },
-  { id: "contado", titulo: "Contado", numero: true, largura: 120 },
-  { id: "saldo", titulo: "Saldo atual", numero: true, largura: 120 },
-  { id: "diferenca", titulo: "Diferença", numero: true, largura: 150 },
+  { id: "produto", get titulo() { return t("inventory.produto", "Produto"); }, largura: 220 },
+  { id: "unidade", get titulo() { return t("common.unidade", "Unidade"); }, largura: 100 },
+  { id: "deposito", get titulo() { return t("inventory.localDeEstoque", "Local de estoque"); }, largura: 190 },
+  { id: "contado", get titulo() { return t("inventory.contado", "Contado"); }, numero: true, largura: 120 },
+  { id: "saldo", get titulo() { return t("inventory.saldoAtual", "Saldo atual"); }, numero: true, largura: 120 },
+  { id: "diferenca", get titulo() { return t("inventory.diferenca", "Diferença"); }, numero: true, largura: 150 },
 ];
 
 /**
@@ -59,7 +61,7 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
     case "produto":
       return (
         <SeletorPaginadoGestao
-          rotulo="Produto"
+          rotulo={t("inventory.produto", "Produto")}
           testId={`ajuste-linha-${indice}-produto`}
           chave={["estoque", "entrada-produtos", empresaId]}
           buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
@@ -79,7 +81,7 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
     case "unidade":
       return (
         <CampoEscolhaCurta
-          label="Unidade"
+          label={t("common.unidade", "Unidade")}
           value={linha.unidade}
           onChange={(v) => onMudar({ ...linha, unidade: v })}
           options={unidades}
@@ -87,18 +89,18 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
           required
           error={e("unidade")}
           span={4}
-          placeholder={linha.produto ? undefined : "Escolha o produto"}
+          placeholder={linha.produto ? undefined : t("inventory.escolhaOProduto", "Escolha o produto")}
         />
       );
     case "deposito":
       return (
         <SeletorPaginadoGestao
-          rotulo="Local de estoque"
+          rotulo={t("inventory.localDeEstoque", "Local de estoque")}
           testId={`ajuste-linha-${indice}-deposito`}
           // Só os depósitos com registro do produto da linha, mesmo com saldo zero (src/lib/depositosDoProduto.js).
           chave={["estoque", "ajuste-depositos", linha.produto?.id ?? "", (linha.produto?.locais_estoque_ids ?? []).join(",")]}
           buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit, empresaId })}
-          textoSemOpcoes={linha.produto ? TEXTO_PRODUTO_SEM_DEPOSITO : "Escolha o produto primeiro."}
+          textoSemOpcoes={linha.produto ? textoProdutoSemDeposito() : t("inventory.escolhaOProdutoPrimeiro", "Escolha o produto primeiro.")}
           value={linha.deposito}
           onChange={(o) => onMudar({ ...linha, deposito: opcaoSimples(o) })}
           obrigatorio
@@ -110,7 +112,7 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
       return (
         <>
         <CampoNumero
-          label="Contado"
+          label={t("inventory.contado", "Contado")}
           value={linha.contado}
           onChange={(v) => onMudar({ ...linha, contado: v })}
           locale={LOCALE_ENTRADA}
@@ -127,17 +129,17 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
         </>
       );
     case "saldo": {
-      const textoSaldo = !linha.produto || !linha.deposito ? "—" : saldo?.isLoading ? "Carregando…" : saldo?.isError ? "Não foi possível ler" : info ? formatarQtd(info.saldo, unidadeEstoque) : "—";
-      return <ValorCalculado label="Saldo atual" valor={textoSaldo} span={4} testId={`ajuste-linha-${indice}-saldo`} />;
+      const textoSaldo = !linha.produto || !linha.deposito ? "—" : saldo?.isLoading ? t("common.carregando", "Carregando…") : saldo?.isError ? t("common.naoFoiPossivelLer", "Não foi possível ler") : info ? formatarQtd(info.saldo, unidadeEstoque) : "—";
+      return <ValorCalculado label={t("inventory.saldoAtual", "Saldo atual")} valor={textoSaldo} span={4} testId={`ajuste-linha-${indice}-saldo`} />;
     }
     case "diferenca": {
       const textoDiferenca = dif ? `${formatarDiferenca(dif.diferenca, unidadeEstoque)} · ${ROTULO_TIPO_AJUSTE[dif.tipo]}` : "—";
       return (
-        <B1Field label="Diferença" span={4} hasValue locked>
+        <B1Field label={t("inventory.diferenca", "Diferença")} span={4} hasValue locked>
           <output
             data-testid={`ajuste-linha-${indice}-diferenca`}
             data-tipo={dif?.tipo ?? ""}
-            aria-label="Diferença"
+            aria-label={t("inventory.diferenca", "Diferença")}
             className={`mg-input min-w-0 font-semibold ${dif ? COR_DIFERENCA[dif.tipo] ?? "" : ""}`}
           >
             <span className="block min-w-0 truncate">{textoDiferenca}</span>
@@ -162,7 +164,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
     return (
       <>
         <CampoNumero
-          label={`Custo da sobra (R$ por ${custoPorUnidadeDeEstoque(unidadeEstoque)})`}
+          label={t("inventory.custoDaSobraPor", "Custo da sobra ({{valor}} por {{unidadeEstoque}})", { valor: simboloDaEmpresa(), unidadeEstoque: custoPorUnidadeDeEstoque(unidadeEstoque) })}
           value={linha.custo}
           onChange={(v) => onMudar({ ...linha, custo: v })}
           locale={LOCALE_ENTRADA}
@@ -174,7 +176,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
           testId={`ajuste-linha-${indice}-custo`}
         />
         <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)] md:col-span-6" data-testid={`ajuste-linha-${indice}-aviso-custo`}>
-          Este depósito não tem saldo deste produto, então não há custo médio: informe o custo da sobra.
+          {t("inventory.esteDepositoNaoTemSaldoDesteProduto", "Este depósito não tem saldo deste produto, então não há custo médio: informe o custo da sobra.")}
         </B1TextoDeApoio>
       </>
     );
@@ -182,7 +184,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
   if (info?.custo_medio && dif && dif.tipo !== SEM_DIFERENCA) {
     return (
       <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`ajuste-linha-${indice}-custo-medio`}>
-        Valorizado pelo custo médio do depósito: {formatarCustoUnitario(info.custo_medio)} por {custoPorUnidadeDeEstoque(unidadeEstoque)}.
+        {tn("inventory.valorizadoPeloCustoMedioDoDepositoPor", "Valorizado pelo custo médio do depósito: {{custo_medio}} por {{unidadeEstoque}}.", { custo_medio: formatarCustoUnitario(info.custo_medio), unidadeEstoque: custoPorUnidadeDeEstoque(unidadeEstoque) })}
       </B1TextoDeApoio>
     );
   }
@@ -203,13 +205,13 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
   const mudarLinha = (i, linha) => onMudar({ itens: ajuste.itens.map((/** @type {any} */ l, /** @type {number} */ j) => (j === i ? linha : l)) });
   return (
     <>
-      <CartaoForm titulo="Ajuste de inventário" testId="ajuste-cartao">
-        <ValorCalculado label="Data" valor={`Hoje (${formatarDia(hoje)})`} span={4} testId="ajuste-data" />
+      <CartaoForm titulo={t("inventory.ajusteDeInventario", "Ajuste de inventário")} testId="ajuste-cartao">
+        <ValorCalculado label={t("inventory.data", "Data")} valor={`Hoje (${formatarDia(hoje)})`} span={4} testId="ajuste-data" />
         <B1TextoDeApoio classeNoComputador="col-span-12 self-end text-[12px] text-[var(--ds-texto-2)] md:col-span-8">
-          Digite o saldo CONTADO de cada produto no depósito. A diferença para o saldo atual entra como sobra ou sai como falta, pelo custo médio do depósito.
+          {t("inventory.digiteOSaldoContadoDeCadaProduto", "Digite o saldo CONTADO de cada produto no depósito. A diferença para o saldo atual entra como sobra ou sai como falta, pelo custo médio do depósito.")}
         </B1TextoDeApoio>
         <SeletorPaginadoGestao
-          rotulo="Centro de resultado"
+          rotulo={t("inventory.centroDeResultado", "Centro de resultado")}
           testId="ajuste-centro-resultado"
           chave={["estoque", "entrada-centros-resultado", empresaId]}
           buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
@@ -219,7 +221,7 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
           span={6}
         />
         <SeletorPaginadoGestao
-          rotulo="Centro de custo"
+          rotulo={t("inventory.centroDeCusto", "Centro de custo")}
           testId="ajuste-centro-custo"
           chave={["estoque", "entrada-centros-custo", empresaId]}
           buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
@@ -232,7 +234,7 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
         {celular ? null : observacao}
       </CartaoForm>
 
-      <CartaoForm titulo="Contagem" testId="ajuste-cartao-contagem">
+      <CartaoForm titulo={t("inventory.contagem", "Contagem")} testId="ajuste-cartao-contagem">
         <TabelaProdutosMovimento
           prefixo="ajuste"
           linhas={ajuste.itens}
@@ -241,13 +243,13 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
           detalhe={(linha, i) => detalheDoAjuste({ linha, indice: i, erros, saldo: saldos[i], onMudar: (l) => mudarLinha(i, l) })}
           podeRemover={ajuste.itens.length > 1}
           onRemover={(i) => onMudar({ itens: ajuste.itens.filter((/** @type {any} */ _, /** @type {number} */ j) => j !== i) })}
-          total={{ rotulo: `Total · ${ajuste.itens.length} ${ajuste.itens.length === 1 ? "produto" : "produtos"}` }}
+          total={{ rotulo: t("inventory.totalProdutos", { one: "Total · {{count}} produto", other: "Total · {{count}} produtos" }, { count: ajuste.itens.length }) }}
           celular={celular}
         />
         {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
         <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
           <B1BotaoDeApoio
-            rotulo="Adicionar produto"
+            rotulo={t("inventory.adicionarProduto", "Adicionar produto")}
             onClick={() => onMudar({ itens: [...ajuste.itens, linhaVaziaAjuste()] })}
             comMais
             disabled={ajuste.itens.length >= MAX_ITENS_AJUSTE}
@@ -260,7 +262,7 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
                 onClick={() => onMudar({ itens: [...ajuste.itens, linhaVaziaAjuste()] })}
                 data-testid="ajuste-adicionar-produto"
               >
-                <Plus size={14} aria-hidden /> Adicionar produto
+                <Plus size={14} aria-hidden /> {t("inventory.adicionarProduto", "Adicionar produto")}
               </button>
             }
           />

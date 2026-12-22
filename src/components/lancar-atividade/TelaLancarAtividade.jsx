@@ -57,6 +57,8 @@ import {
   diaBr,
   textosDoMedidor,
 } from "@/components/lancar-atividade/regrasDaTela";
+import { decimalNoCampo } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * D-PROD-540 — "Lançar atividade" no desenho aprovado: tela cheia (no computador, diálogo), com o cartão fixo do
@@ -90,7 +92,7 @@ const CONTA_EDITAVEL = { inicialEditavel: true };
 const HORAS_OPCIONAIS = { horasOpcionais: true };
 
 /** A frase da hora inicial menor que a última lançada. @param {number|null} anterior */
-export const fraseDaInicialMenor = (anterior) => `A hora inicial não pode ser menor que a última lançada${anterior !== null && anterior !== undefined ? ` (${numeroBr(anterior)})` : ""}.`;
+export const fraseDaInicialMenor = (anterior) => t("activities.aHoraInicialNaoPodeSerMenor", "A hora inicial não pode ser menor que a última lançada{{valor}}.", { valor: anterior !== null && anterior !== undefined ? ` (${numeroBr(anterior)})` : "" });
 
 /**
  * Escolher o lote à mão ("Escolher lote"): a linha leva `lotes` (`[{ estoque_lote_nota_id, quantidade }]`, na unidade
@@ -193,7 +195,7 @@ const maquinasIniciais = (apontamento) => {
       operador_nome: String(g.operador_nome || ""),
       servico_tipo_id: String(g.servico_tipo_id || ""),
       servico_nome: String(g.servico_nome || ""),
-      area_feita: g.area_feita !== null && g.area_feita !== undefined && g.area_feita !== "" ? String(g.area_feita).replace(".", ",") : "",
+      area_feita: g.area_feita !== null && g.area_feita !== undefined && g.area_feita !== "" ? decimalNoCampo(g.area_feita) : "",
     };
   });
 };
@@ -203,7 +205,7 @@ const assinaturaDosProdutos = (linhas, ha, porId) =>
   JSON.stringify(linhas.map((l) => [l.produto_id, l.local_estoque_id, l.unidade, parseDecimalPtBR(quantidadeDaLinha(l, porId.get(String(l.produto_id)), ha)), l.lotes ?? null]));
 
 /** O título da tela: "Editar lançamento", "Iniciar atividade" ou "Lançar atividade". @param {any} lancamento */
-const tituloDaTela = (lancamento) => (lancamento?.tipo === "editar" ? "Editar lançamento" : lancamento?.iniciar ? "Iniciar atividade" : "Lançar atividade");
+const tituloDaTela = (lancamento) => (lancamento?.tipo === "editar" ? t("activities.editarLancamento", "Editar lançamento") : lancamento?.iniciar ? t("activities.iniciarAtividade", "Iniciar atividade") : t("activities.lancarAtividade", "Lançar atividade"));
 
 /**
  * @param {{ lancamento: any, dados: ReturnType<typeof import("./useLancarAtividadeDados").useLancarAtividadeDados>, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props
@@ -252,9 +254,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const areaId = String(planejado ? processo?.area_id ?? "" : novoSemPlano ? (semAreas ? "" : areaIds[0] ?? "") : lancamento.areaId ?? apontamento?.area_id ?? "");
   const area = (dados.areas ?? []).find((/** @type {any} */ a) => String(a.id) === areaId) || null;
   const nomeDoPasto = semAreas
-    ? String(centro.nome || "Sem áreas").toUpperCase()
+    ? String(centro.nome || t("activities.semAreas", "Sem áreas")).toUpperCase()
     : varios
-      ? `${areaIds.length} pastos`
+      ? t("common.pastos", "{{total}} pastos", { total: areaIds.length })
       : novoSemPlano
         ? area?.nome || ""
         : area?.nome || processo?.area_nome || apontamento?.area_nome || "";
@@ -295,8 +297,8 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const operadores = useMemo(() => {
     /** @type {Array<{ id: string, rotulo: string, detalhe: string|null }>} */
     const lista = [];
-    if (user?.id) lista.push({ id: `usuario:${user.id}`, rotulo: String(user.nome || "").toUpperCase(), detalhe: "Você" });
-    for (const f of dados.funcionarios ?? []) lista.push({ id: String(f.id), rotulo: String(f.nome || "").toUpperCase(), detalhe: f.funcao || f.cargo || "Funcionário" });
+    if (user?.id) lista.push({ id: `usuario:${user.id}`, rotulo: String(user.nome || "").toUpperCase(), detalhe: t("activities.voce", "Você") });
+    for (const f of dados.funcionarios ?? []) lista.push({ id: String(f.id), rotulo: String(f.nome || "").toUpperCase(), detalhe: f.funcao || f.cargo || t("activities.funcionario", "Funcionário") });
     if (operador.id && !lista.some((o) => o.id === operador.id)) lista.push({ id: operador.id, rotulo: String(operador.nome || "").toUpperCase(), detalhe: null });
     return lista;
   }, [user, dados.funcionarios, operador.id, operador.nome]);
@@ -308,7 +310,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (!doLancamento?.grupo_atividade_id) return [];
     return tipos
       .filter((/** @type {any} */ t) => t.ativo !== false && String(t.grupo_atividade_id) === String(doLancamento.grupo_atividade_id) && t.pede_maquina !== false)
-      .map((/** @type {any} */ t) => ({ id: String(t.id), rotulo: String(t.nome || "").toUpperCase(), detalhe: String(t.id) === String(doLancamento.id) ? "O desta atividade" : null }));
+      .map((/** @type {any} */ tt) => ({ id: String(tt.id), rotulo: String(tt.nome || "").toUpperCase(), detalhe: String(tt.id) === String(doLancamento.id) ? t("activities.oDestaAtividade", "O desta atividade") : null }));
   }, [dados.tipos, lancamento.tipoId, etapa, apontamento]);
   // A unidade do que a máquina fez: "ha" ou a do tipo (ex.: "km").
   const unidadeFeita = String(etapa?.medido_em || "HA") === "HA" ? "ha" : String(etapa?.medido_em || "").toLowerCase();
@@ -373,8 +375,13 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   // O cabeçalho: no formulário, o título e o pasto; na tela do item, "Adicionar/Editar …" com ‹ Voltar.
   const setCabecalho = dialogo?.setCabecalho;
   const voltar = useCallback(() => setTela(null), []);
-  const nomeDaLista = tela?.lista === "produtos" ? "produto" : tela?.lista === "maquinas" ? "máquina" : "pessoa";
-  const tituloItem = tela ? `${tela.indice === null ? "Adicionar" : "Editar"} ${nomeDaLista}` : "";
+  const tituloDoItem = () => {
+    const novo = tela?.indice === null;
+    if (tela?.lista === "produtos") return novo ? t("activities.adicionarProduto", "Adicionar produto") : t("activities.editarProduto", "Editar produto");
+    if (tela?.lista === "maquinas") return novo ? t("activities.adicionarMaquina", "Adicionar máquina") : t("activities.editarMaquina", "Editar máquina");
+    return novo ? t("activities.adicionarPessoa", "Adicionar pessoa") : t("activities.editarPessoa", "Editar pessoa");
+  };
+  const tituloItem = tela ? tituloDoItem() : "";
   useEffect(() => {
     if (!setCabecalho) return undefined;
     setCabecalho(tela ? { titulo: tituloItem, sub: `${tipoNome} · ${nomeDoPasto}`, voltar } : { titulo: tituloDaTela(lancamento), sub: nomeDoPasto });
@@ -437,8 +444,8 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     setInvalidos((p) => p.filter((c) => !c.startsWith(`${tela.lista}.`)));
     if (outro) {
       const r = tela.rascunho;
-      const nome = String(r.produto_nome || r.bem_nome || r.parceiro_nome || "Item").toUpperCase();
-      setTela({ lista: tela.lista, indice: null, rascunho: itemVazio(tela.lista), erros: [], aviso: `${nome} adicionado · ${nova.length} no lançamento` });
+      const nome = String(r.produto_nome || r.bem_nome || r.parceiro_nome || t("activities.item", "Item")).toUpperCase();
+      setTela({ lista: tela.lista, indice: null, rascunho: itemVazio(tela.lista), erros: [], aviso: t("activities.adicionadoNoLancamento", "{{nome}} adicionado · {{nNova}} no lançamento", { nome, nNova: nova.length }) });
     } else setTela(null);
   };
   const tirarItem = () => {
@@ -509,7 +516,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (vaiMaquinas) maquinas.forEach((m, k) => faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL), HORAS_OPCIONAIS).length && faltando.push(`maquinas.${k}`));
     if (vaiPessoas) pessoas.forEach((p, k) => faltandoNaPessoa(p, k).length && faltando.push(`mao_de_obra.${k}`));
     setInvalidos(faltando);
-    if (dataFutura) setErro(`A data não pode ser depois de hoje (${diaBr(hoje)}).`);
+    if (dataFutura) setErro(t("activities.aDataNaoPodeSerDepoisDe", "A data não pode ser depois de hoje ({{hoje}}).", { hoje: diaBr(hoje) }));
     if (faltando.length) return;
     /** @type {Record<string, any>} */
     const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null, ...operadorDoLancamento(operador) };
@@ -567,7 +574,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
             setErro(fraseDaInicialMenor(conhecida));
             return;
           }
-          setErro(getApiErrorMessage(e, "Não foi possível gravar. Confira e tente de novo."));
+          setErro(getApiErrorMessage(e, t("activities.naoFoiPossivelGravarConfiraETente", "Não foi possível gravar. Confira e tente de novo.")));
         },
       },
     );
@@ -603,31 +610,31 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
         ) : (
           <TelaPessoa {...comuns} funcionarios={dados.funcionarios ?? []} />
         )}
-        {tela.erros.length ? <LancLoteAviso tom="vermelho" role="alert">Falta preencher o que está marcado.</LancLoteAviso> : null}
-        <LancLoteRodape onCancelar={voltar} textoAcao={tela.indice === null ? "Adicionar" : "Salvar"} tipoAcao="button" onAcao={() => gravarItem(false)} />
+        {tela.erros.length ? <LancLoteAviso tom="vermelho" role="alert">{t("activities.faltaPreencherOQueEstaMarcado", "Falta preencher o que está marcado.")}</LancLoteAviso> : null}
+        <LancLoteRodape onCancelar={voltar} textoAcao={tela.indice === null ? t("common.adicionar", "Adicionar") : t("common.salvar", "Salvar")} tipoAcao="button" onAcao={() => gravarItem(false)} />
       </LancLoteForm>
     );
   }
 
   // ── formulário ──
   const sub = planejado
-    ? ["Do planejamento", etapa?.ordem ? `Etapa ${etapa.ordem}` : null, emHa && (feitos > 0 || falta) ? `${numeroBr(q4(feitos))} de ${numeroBr(q4(feitos + (falta ?? 0)))} ha feitos` : null].filter(Boolean).join(" · ")
+    ? [t("activities.doPlanejamento2", "Do planejamento"), etapa?.ordem ? t("inventory.etapa", "Etapa {{numero}}", { numero: etapa.ordem }) : null, emHa && (feitos > 0 || falta) ? t("activities.haFeitos", "{{feitos}} de {{total}} ha feitos", { feitos: numeroBr(q4(feitos)), total: numeroBr(q4(feitos + (falta ?? 0))) }) : null].filter(Boolean).join(" · ")
     : semAreas
-      ? "Sem planejamento · Sem áreas"
-      : "Sem planejamento";
+      ? t("activities.semPlanejamentoSemAreas", "Sem planejamento · Sem áreas")
+      : t("activities.semPlanejamento", "Sem planejamento");
   const alvo = falta ?? tamanhoHa;
   const sobra = falta !== null && numero !== null ? Math.max(0, q4(falta - numero)) : falta;
 
   return (
     <LancLoteForm onSubmit={(e) => { e.preventDefault(); confirmar(); }} noValidate data-testid="atividade-lancar">
       <Cartao
-        titulo="Atividade"
-        acao={!editando && !iniciar && lancamento.ultimo ? <button type="button" className="mk-ati__link" onClick={repetir} data-testid="atividade-repetir">Repetir último</button> : null}
+        titulo={t("activities.atividade", "Atividade")}
+        acao={!editando && !iniciar && lancamento.ultimo ? <button type="button" className="mk-ati__link" onClick={repetir} data-testid="atividade-repetir">{t("activities.repetirUltimo", "Repetir último")}</button> : null}
         testId="atividade-servico"
       >
         <LinhaDoServico nome={textoDeLinha(String((planejado ? nomeDaEtapa(etapa) : tipoNome) || ""))} sub={sub} />
         {pastoFixo ? (
-          <Dado rotulo="Pasto" testId="atividade-pasto-fixo" classeNoComputador="mk-ati__pasto-fixo">
+          <Dado rotulo={t("activities.pasto", "Pasto")} testId="atividade-pasto-fixo" classeNoComputador="mk-ati__pasto-fixo">
             {String(processo?.area_nome || "")}
             {tamanhoHa ? ` · ${numeroBr(tamanhoHa)} ha` : ""}
           </Dado>
@@ -656,48 +663,48 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
           notaDaMaquina={semAreas ? centroDaMaquina : null}
           erroPastos={invalidos.includes("pastos")}
           erroCentro={invalidos.includes("centro")}
-          avisoPastos={semTamanho.length ? `${semTamanho.map((/** @type {any} */ a) => String(a.nome || "").toUpperCase()).join(", ")} sem o tamanho. Com vários pastos, cada um precisa do tamanho.` : null}
+          avisoPastos={semTamanho.length ? t("activities.semOTamanhoComVariosPastosCada", "{{pastos}} sem o tamanho. Com vários pastos, cada um precisa do tamanho.", { pastos: semTamanho.map((/** @type {any} */ a) => String(a.nome || "").toUpperCase()).join(", ") }) : null}
         />
       ) : null}
-      <CardData rotulo="Data" value={data} max={hoje || undefined} onChange={(v) => { setData(v); setDataMexida(true); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
-      <Cartao titulo="Operador responsável" testId="atividade-operador">
+      <CardData rotulo={t("activities.data", "Data")} value={data} max={hoje || undefined} onChange={(v) => { setData(v); setDataMexida(true); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
+      <Cartao titulo={t("activities.operadorResponsavel", "Operador responsável")} testId="atividade-operador">
         <CampoEscolha
-          rotulo="Operador"
+          rotulo={t("activities.operador", "Operador")}
           valor={operador.id}
           opcoes={operadores}
           onEscolher={(id) => {
             setOperador({ id, nome: operadores.find((o) => o.id === id)?.rotulo || "" });
             setInvalidos((p) => p.filter((c) => c !== "operador"));
           }}
-          vazio="Escolher o operador"
+          vazio={t("activities.escolherOOperador", "Escolher o operador")}
           erro={invalidos.includes("operador")}
           testId="atividade-operador-campo"
-          dica="Pesquisar operador…"
-          textoVazio="Nenhum operador"
+          dica={t("activities.pesquisarOperador", "Pesquisar operador…")}
+          textoVazio={t("activities.nenhumOperador", "Nenhum operador")}
         />
       </Cartao>
       {iniciar ? null : (
-        <Cartao titulo={semAreas ? (emHa ? "Quantidade feita (ha)" : "Quantidade feita") : emHa ? "Área feita (ha)" : "Quantidade feita"}>
+        <Cartao titulo={semAreas ? (emHa ? t("activities.quantidadeFeitaHa", "Quantidade feita (ha)") : t("activities.quantidadeFeita", "Quantidade feita")) : emHa ? t("activities.areaFeitaHa", "Área feita (ha)") : t("activities.quantidadeFeita", "Quantidade feita")}>
           <Embrulho className="mk-ati__de">
-            <CampoNumero rotulo={emHa && !semAreas ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
-            {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? "Falta na etapa" : varios ? "Área dos pastos" : "Área do pasto"} /> : null}
+            <CampoNumero rotulo={emHa && !semAreas ? t("activities.areaFeita", "Área feita") : t("activities.quantidade", "Quantidade")} placeholder={t("activities.opcional", "Opcional")} valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
+            {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? t("activities.faltaNaEtapa", "Falta na etapa") : varios ? t("activities.areaDosPastos", "Área dos pastos") : t("activities.areaDoPasto", "Área do pasto")} /> : null}
           </Embrulho>
           {emHa && alvo ? (
             <BotaoDeTexto classeNoComputador="mk-ati__link" onClick={() => { setQuantidade(numeroNoCampo(alvo)); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} testId="atividade-usar-falta">
-              {falta !== null ? `Usar o que falta: ${numeroBr(alvo)} ha` : varios ? `Usar a área toda: ${numeroBr(alvo)} ha` : `Usar o pasto todo: ${numeroBr(alvo)} ha`}
+              {falta !== null ? t("activities.usarOQueFaltaHa", "Usar o que falta: {{alvo}} ha", { alvo: numeroBr(alvo) }) : varios ? t("activities.usarAAreaTodaHa", "Usar a área toda: {{alvo}} ha", { alvo: numeroBr(alvo) }) : t("activities.usarOPastoTodoHa", "Usar o pasto todo: {{alvo}} ha", { alvo: numeroBr(alvo) })}
             </BotaoDeTexto>
           ) : null}
-          {passaDoPasto ? <Nota alerta>{varios ? `Passa da área dos pastos (${numeroBr(tamanhoHa)} ha).` : `Passa da área do pasto (${numeroBr(tamanhoHa)} ha).`}</Nota> : null}
+          {passaDoPasto ? <Nota alerta>{varios ? t("activities.passaDaAreaDosPastosHa", "Passa da área dos pastos ({{tamanhoHa}} ha).", { tamanhoHa: numeroBr(tamanhoHa) }) : t("activities.passaDaAreaDoPastoHa", "Passa da área do pasto ({{tamanhoHa}} ha).", { tamanhoHa: numeroBr(tamanhoHa) })}</Nota> : null}
           {planejado ? (
-            <LinhaDaChave testId="atividade-terminou" nome="Terminou a etapa" nota={terminou ? "A etapa sai do planejamento" : `A etapa continua aberta${sobra ? `, faltando ${numeroBr(sobra)} ha` : ""}`}>
-              <ToggleSwitch checked={terminou} onChange={(v) => setTerminouManual(Boolean(v))} ariaLabel="Terminou a etapa" />
+            <LinhaDaChave testId="atividade-terminou" nome={t("activities.terminouAEtapa", "Terminou a etapa")} nota={terminou ? t("activities.aEtapaSaiDoPlanejamento", "A etapa sai do planejamento") : (sobra ? t("activities.aEtapaContinuaAbertaFaltando", "A etapa continua aberta, faltando {{sobra}} ha", { sobra: numeroBr(sobra) }) : t("activities.aEtapaContinuaAberta", "A etapa continua aberta"))}>
+              <ToggleSwitch checked={terminou} onChange={(v) => setTerminouManual(Boolean(v))} ariaLabel={t("activities.terminouAEtapa", "Terminou a etapa")} />
             </LinhaDaChave>
           ) : null}
         </Cartao>
       )}
 
       {pedeProdutos ? (
-      <Cartao titulo={<>Produtos{produtos.length ? <span className="mk-ati__conta-tit">{produtos.length}</span> : null}</>} testId="atividade-produtos">
+      <Cartao titulo={<>{tn("activities.produtos2", "Produtos{{valor}}", { valor: produtos.length ? <span className="mk-ati__conta-tit">{produtos.length}</span> : null })}</>} testId="atividade-produtos">
         {produtos.length ? (
           <div className="mk-ati__linhas">
             {produtos.map((l, k) => (
@@ -718,14 +725,14 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
             ))}
           </div>
         ) : (
-          <Nota>Nenhum produto. Cada produto sai do estoque ao lançar.</Nota>
+          <Nota>{t("activities.nenhumProdutoCadaProdutoSaiDoEstoque", "Nenhum produto. Cada produto sai do estoque ao lançar.")}</Nota>
         )}
-        <LancLoteAdicionar onClick={() => abrirItem("produtos", null)} testId="atividade-add-produto">Adicionar produto</LancLoteAdicionar>
+        <LancLoteAdicionar onClick={() => abrirItem("produtos", null)} testId="atividade-add-produto">{t("activities.adicionarProduto", "Adicionar produto")}</LancLoteAdicionar>
       </Cartao>
       ) : null}
 
       {pedeMaquinas ? (
-      <Cartao titulo={<>Máquinas{maquinas.length ? <span className="mk-ati__conta-tit">{maquinas.length}</span> : null}</>} testId="atividade-maquinas">
+      <Cartao titulo={<>{tn("activities.maquinas2", "Máquinas{{valor}}", { valor: maquinas.length ? <span className="mk-ati__conta-tit">{maquinas.length}</span> : null })}</>} testId="atividade-maquinas">
         {maquinas.length ? (
           <div className="mk-ati__linhas">
             {maquinas.map((m, k) => {
@@ -734,25 +741,25 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
               const medidor = textosDoMedidor(leituras.get(String(m.bem_id))?.info?.medidor_tipo || (dados.maquinas ?? []).find((/** @type {any} */ x) => String(x.id) === String(m.bem_id))?.medidor_tipo, conta.unidade);
               const marcado = invalidos.includes(`maquinas.${k}`);
               const faltaHora = faltandoNaMaquina(m, k, conta, HORAS_OPCIONAIS).length > 0;
-              const implemento = m.implemento_bem_id ? ` · + ${String(m.implemento_nome || "implemento").toUpperCase()}` : "";
+              const implemento = m.implemento_bem_id ? ` · + ${String(m.implemento_nome || t("activities.implemento3", "implemento")).toUpperCase()}` : "";
               // O que a máquina fez: "JOÃO · GRADAGEM · 12 ha" (com o implemento no fim).
               const feito = [m.operador_nome ? String(m.operador_nome).toUpperCase() : "", m.servico_nome ? String(m.servico_nome).toUpperCase() : "", String(m.area_feita || "").trim() ? `${m.area_feita} ${unidadeFeita}` : ""]
                 .filter(Boolean)
                 .join(" · ");
               const subDaHora = conta.menorQueAnterior
-                ? "Hora inicial menor que a última"
+                ? t("activities.horaInicialMenorQueAUltima", "Hora inicial menor que a última")
                 : faltaHora
-                  ? "Confira a hora"
+                  ? t("activities.confiraAHora", "Confira a hora")
                   : conta.semHoras
                     ? `${medidor.sem}${implemento}`
                     : m.implemento_bem_id
-                      ? `+ ${String(m.implemento_nome || "implemento").toUpperCase()}`
-                      : "Só a máquina";
+                      ? `+ ${String(m.implemento_nome || t("activities.implemento3", "implemento")).toUpperCase()}`
+                      : t("activities.soAMaquina", "Só a máquina");
               return (
                 <LinhaCurta
                   key={m.chave}
                   numero={k + 1}
-                  nome={String(m.bem_nome || "Máquina").toUpperCase()}
+                  nome={String(m.bem_nome || t("activities.maquina", "Máquina")).toUpperCase()}
                   sub={feito && !conta.menorQueAnterior && !faltaHora ? `${feito}${implemento}` : subDaHora}
                   tom={marcado ? "erro" : faltaHora || conta.menorQueAnterior ? "falta" : ""}
                   quantidade={conta.uso !== null && conta.uso > 0 ? `${numeroBr(conta.uso)} ${conta.unidade || "h"}` : ""}
@@ -763,14 +770,14 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
             })}
           </div>
         ) : (
-          <Nota>Nenhuma máquina.</Nota>
+          <Nota>{t("activities.nenhumaMaquina", "Nenhuma máquina.")}</Nota>
         )}
-        <LancLoteAdicionar onClick={() => abrirItem("maquinas", null)} disabled={maquinas.length >= MAQUINAS_MAX} testId="atividade-add-maquina">{maquinas.length ? "Adicionar outra máquina" : "Adicionar máquina"}</LancLoteAdicionar>
+        <LancLoteAdicionar onClick={() => abrirItem("maquinas", null)} disabled={maquinas.length >= MAQUINAS_MAX} testId="atividade-add-maquina">{maquinas.length ? t("activities.adicionarOutraMaquina", "Adicionar outra máquina") : t("activities.adicionarMaquina", "Adicionar máquina")}</LancLoteAdicionar>
       </Cartao>
       ) : null}
 
       {pedePessoas ? (
-      <Cartao titulo={<>Mão de obra{pessoas.length ? <span className="mk-ati__conta-tit">{pessoas.length}</span> : null}</>} testId="atividade-pessoas">
+      <Cartao titulo={<>{tn("activities.maoDeObra2", "Mão de obra{{valor}}", { valor: pessoas.length ? <span className="mk-ati__conta-tit">{pessoas.length}</span> : null })}</>} testId="atividade-pessoas">
         {pessoas.length ? (
           <div className="mk-ati__linhas">
             {pessoas.map((p, k) => {
@@ -782,10 +789,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 <LinhaCurta
                   key={p.chave}
                   numero={k + 1}
-                  nome={String(p.parceiro_nome || "Pessoa").toUpperCase()}
-                  sub={sem ? "Falta a quantidade" : diaria ? "Por diária" : "Por hora"}
+                  nome={String(p.parceiro_nome || t("activities.pessoa", "Pessoa")).toUpperCase()}
+                  sub={sem ? t("activities.faltaAQuantidade", "Falta a quantidade") : diaria ? t("activities.porDiaria", "Por diária") : t("activities.porHora", "Por hora")}
                   tom={sem ? (marcado ? "erro" : "falta") : marcado ? "erro" : ""}
-                  quantidade={sem ? "" : diaria ? `${numeroBr(q)} ${q === 1 ? "diária" : "diárias"}` : `${numeroBr(q)} h`}
+                  quantidade={sem ? "" : diaria ? t("activities.nDiarias", { one: "{{n}} diária", other: "{{n}} diárias" }, { count: q, n: numeroBr(q) }) : `${numeroBr(q)} h`}
                   onAbrir={() => abrirItem("mao_de_obra", k)}
                   testId="atividade-linha-pessoa"
                 />
@@ -793,16 +800,16 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
             })}
           </div>
         ) : (
-          <Nota>Ninguém lançado.</Nota>
+          <Nota>{t("activities.ninguemLancado", "Ninguém lançado.")}</Nota>
         )}
-        <LancLoteAdicionar onClick={() => abrirItem("mao_de_obra", null)} disabled={pessoas.length >= MAO_DE_OBRA_MAX} testId="atividade-add-pessoa">Adicionar pessoa</LancLoteAdicionar>
+        <LancLoteAdicionar onClick={() => abrirItem("mao_de_obra", null)} disabled={pessoas.length >= MAO_DE_OBRA_MAX} testId="atividade-add-pessoa">{t("activities.adicionarPessoa", "Adicionar pessoa")}</LancLoteAdicionar>
       </Cartao>
       ) : null}
 
       <CardObservacoes value={observacao} onChange={setObservacao} />
-      {invalidos.length ? <LancLoteAviso tom="vermelho" role="alert" data-testid="atividade-faltando">Confira o que está marcado em vermelho.</LancLoteAviso> : null}
+      {invalidos.length ? <LancLoteAviso tom="vermelho" role="alert" data-testid="atividade-faltando">{t("activities.confiraOQueEstaMarcadoEmVermelho", "Confira o que está marcado em vermelho.")}</LancLoteAviso> : null}
       {erro ? <LancLoteAviso tom="vermelho" role="alert" data-testid="atividade-erro">{erro}</LancLoteAviso> : null}
-      <LancLoteRodape onCancelar={onFechar} textoAcao={editando ? "Salvar" : "Lançar"} textoEnviando="Gravando…" enviando={enviando} tipoAcao="button" onAcao={confirmar} cancelarDesabilitado={enviando} />
+      <LancLoteRodape onCancelar={onFechar} textoAcao={editando ? t("common.salvar", "Salvar") : t("activities.lancar", "Lançar")} textoEnviando={t("activities.gravando", "Gravando…")} enviando={enviando} tipoAcao="button" onAcao={confirmar} cancelarDesabilitado={enviando} />
     </LancLoteForm>
   );
 }
@@ -846,6 +853,6 @@ function LinhaProduto({ numero, linha, produto, depositos, fazenda, ha, marcado,
   const chave = `${linha.produto_id}|${linha.local_estoque_id}`;
   const disponivel = dep && dep.saldo !== null ? dep.saldo + (devolve.get(chave) ?? 0) - (outrosUsos.get(chave) ?? 0) : null;
   const faltaSaldo = disponivel !== null && est !== null && est > disponivel + 1e-9;
-  const s = subDoProduto({ deposito: linha.local_estoque_id ? nomeDep || "Depósito" : "", quantidade: texto, unidade, produto, faltaSaldo, marcado });
-  return <LinhaCurta numero={numero} nome={String(linha.produto_nome || produto?.nome || "Produto").toUpperCase()} sub={s.texto} tom={s.tom} quantidade={s.quantidade} onAbrir={onAbrir} testId="atividade-linha-produto" />;
+  const s = subDoProduto({ deposito: linha.local_estoque_id ? nomeDep || t("activities.deposito", "Depósito") : "", quantidade: texto, unidade, produto, faltaSaldo, marcado });
+  return <LinhaCurta numero={numero} nome={String(linha.produto_nome || produto?.nome || t("activities.produto", "Produto")).toUpperCase()} sub={s.texto} tom={s.tom} quantidade={s.quantidade} onAbrir={onAbrir} testId="atividade-linha-produto" />;
 }

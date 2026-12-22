@@ -18,6 +18,8 @@
  *   - `rotulo`   texto curto para a pessoa reconhecer o registro na lista;
  *   - `atualiza` (opcional) o que as telas releem depois que um registro deste
  *                tipo chega ao servidor (ex.: ['leiturasCocho']);
+ *   - `consultas` (opcional, D-PROD-691) as raízes das consultas de tela que ficam velhas quando um registro deste tipo
+ *                chega ao servidor (ex.: ['bebedouro-historico']); quem as relê é o gatilho, não o motor.
  *   - `reajustar` (opcional) no "Tentar de novo" de um item recusado, devolve o
  *                payload corrigido com o que o servidor tem agora (o código
  *                continua o mesmo: o que já foi gravado não é gravado de novo).
@@ -61,6 +63,7 @@ import { naVezDaSincronia } from './vezDaSincronia.js';
 import { API_ERROR_CODES, getApiErrorMessage } from '@/apis/_core/ApiError';
 import { copiaComoNaFila, criarFilaDoAparelho, criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
 import { usaSQLite } from '../../armazenamento/plataforma.js';
+import { t } from '@/lib/i18n';
 
 /** @typedef {import('./filaDeEnvio.js').ItemDaFila} ItemDaFila */
 /** @typedef {import('./filaDeEnvio.js').PortaDaFila} PortaDaFila */
@@ -76,6 +79,7 @@ import { usaSQLite } from '../../armazenamento/plataforma.js';
  *            registrarProgresso: (progresso: Record<string, unknown>) => Promise<void>}) => Promise<unknown>,
  *   migrar?: (payload: any, versaoAntiga: number) => any,
  *   atualiza?: string[],
+ *   consultas?: string[],
  *   independente?: boolean,
  *   esperar?: (payload: any) => Promise<boolean>,
  *   reajustar?: (payload: any, contexto: {ultimoErro: ItemDaFila['ultimo_erro'], progresso: Record<string, unknown>}) => Promise<any>,
@@ -95,6 +99,7 @@ import { usaSQLite } from '../../armazenamento/plataforma.js';
  *   atencao: number,
  *   enviando: boolean,
  *   atualizar?: string[],
+ *   consultas?: string[],
  *   seguradosPorFora?: number,
  *   itens: Array<{id: string, tipo: string, rotulo: string, estado: string, criado_em: string,
  *                 tentativas: number, ultimo_erro: ItemDaFila['ultimo_erro'], esperando: boolean,
@@ -257,6 +262,8 @@ let sessao = null;
 let agora = () => Date.now();
 /** @type {() => boolean} */
 let online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+/** @type {() => number} */
+let sorteio = () => Math.random();
 /** @type {Promise<ResumoDaFila>|null} */
 let passadaEmCurso = null;
 
@@ -266,11 +273,11 @@ const portaDaFila = () => {
   return porta;
 };
 
-/** @param {string[]} [atualizar] o que as telas devem reler (registros que chegaram ao servidor) */
-const emitir = (atualizar) => {
+/** @param {string[]} [atualizar] o que as telas devem reler (registros que chegaram ao servidor) @param {string[]} [consultas] */
+const emitir = (atualizar, consultas) => {
   if (typeof window === 'undefined') return;
   try {
-    window.dispatchEvent(new CustomEvent(EVENTO_FILA_DE_ENVIO, { detail: { atualizar: atualizar ?? [] } }));
+    window.dispatchEvent(new CustomEvent(EVENTO_FILA_DE_ENVIO, { detail: { atualizar: atualizar ?? [], consultas: consultas ?? [] } }));
   } catch {
     // sem window: nada a avisar
   }
@@ -280,7 +287,7 @@ const emitir = (atualizar) => {
  * Só para teste: troca a porta, o relógio e o detector de rede, e zera o
  * estado do motor.
  *
- * @param {{porta?: PortaDaFila|null, agora?: () => number, online?: () => boolean}} [opcoes]
+ * @param {{porta?: PortaDaFila|null, agora?: () => number, online?: () => boolean, sorteio?: () => number}} [opcoes]
  */
 export const configurarMotorDeSincronizacao = (opcoes = {}) => {
   TIPOS.clear();
@@ -290,6 +297,7 @@ export const configurarMotorDeSincronizacao = (opcoes = {}) => {
   esperaDeFora = null;
   if (opcoes.agora) agora = opcoes.agora;
   if (opcoes.online) online = opcoes.online;
+  if (opcoes.sorteio) sorteio = opcoes.sorteio;
 };
 
 /**
@@ -447,7 +455,7 @@ export const classificarFalhaDeEnvio = (erro) => {
  * @param {unknown} erro
  */
 const resumoDoErro = (erro) => {
-  const base = getApiErrorMessage(erro, /** @type {any} */ (erro)?.message || 'O servidor recusou este registro.');
+  const base = getApiErrorMessage(erro, /** @type {any} */ (erro)?.message || t("sync.oServidorRecusouEsteRegistro", "O servidor recusou este registro."));
   const extra = /** @type {any} */ (erro)?.mensagemDaFila;
   return {
     codigo: String(/** @type {any} */ (erro)?.cause?.code ?? /** @type {any} */ (erro)?.code ?? 'ERRO'),
@@ -458,7 +466,12 @@ const resumoDoErro = (erro) => {
 
 /** @param {number} tentativas */
 const ESPERA_MAXIMA_MS = ESPERAS_MS[ESPERAS_MS.length - 1];
-const esperaDepoisDe = (tentativas) => ESPERAS_MS[Math.min(Math.max(tentativas - 1, 0), ESPERAS_MS.length - 1)];
+/**
+ * D-PROD-691: até 30% a menos, sorteado, para os celulares da fazenda que voltam juntos ao sinal não baterem no servidor
+ * no mesmo instante. Nunca a mais: a espera máxima continua sendo o limite de quem confere o relógio do aparelho.
+ */
+const esperaDepoisDe = (/** @type {number} */ tentativas) =>
+  Math.round(ESPERAS_MS[Math.min(Math.max(tentativas - 1, 0), ESPERAS_MS.length - 1)] * (1 - 0.3 * sorteio()));
 
 /**
  * Ordem de criação. A `sequencia` (monotônica, gravada no item) decide; o
@@ -504,7 +517,7 @@ const rotuloDe = (def, payload) => {
 };
 
 const erroSemInternet = (/** @type {string} */ tipo) => {
-  const erro = new Error('Este registro precisa de internet para ser salvo.');
+  const erro = new Error(t("sync.esteRegistroPrecisaDeInternetParaSer", "Este registro precisa de internet para ser salvo."));
   /** @type {any} */ (erro).code = API_ERROR_CODES.PROVIDER_UNAVAILABLE;
   /** @type {any} */ (erro).tipo = tipo;
   return erro;
@@ -779,14 +792,16 @@ export const sincronizar = () => {
   }
   if (!passadaEmCurso) {
     let atualizar = /** @type {string[]} */ ([]);
+    let consultas = /** @type {string[]} */ ([]);
     passadaEmCurso = passada()
       .then((r) => {
         atualizar = r.atualizar ?? [];
+        consultas = r.consultas ?? [];
         return r;
       })
       .finally(() => {
         passadaEmCurso = null;
-        emitir(atualizar);
+        emitir(atualizar, consultas);
         if (pedidaDuranteAPassada) {
           pedidaDuranteAPassada = false;
           agendarSincronizacao(200);
@@ -812,9 +827,10 @@ const passada = async () => {
   const itensParados = new Set();
   /** O que as telas precisam reler: `atualiza` dos tipos que chegaram ao servidor nesta passada. */
   const atualizar = new Set();
+  const consultas = new Set();
   /** D-PROD-308: itens segurados porque citam uma criação ainda na fila antiga. */
   let seguradosPorFora = 0;
-  const fim = async () => ({ ...(await resumoDaFila()), atualizar: [...atualizar], seguradosPorFora });
+  const fim = async () => ({ ...(await resumoDaFila()), atualizar: [...atualizar], consultas: [...consultas], seguradosPorFora });
 
   /** @param {ItemDaFila} item */
   const parar = (item) => {
@@ -897,7 +913,7 @@ const passada = async () => {
     if (perdida) {
       await precisaDeAtencao(item, {
         codigo: 'REFERENCIA_DESCARTADA',
-        mensagem: 'Este registro dependia de outro que foi descartado da fila.',
+        mensagem: t("sync.esteRegistroDependiaDeOutroQueFoi", "Este registro dependia de outro que foi descartado da fila."),
         em: new Date(agora()).toISOString(),
       });
       continue;
@@ -913,7 +929,7 @@ const passada = async () => {
     const naoMontou = (erro) =>
       precisaDeAtencao(/** @type {ItemDaFila} */ (item), {
         codigo: erro instanceof ErroDeReferencia ? 'REFERENCIA_SEM_VALOR' : 'MIGRACAO_FALHOU',
-        mensagem: 'Não foi possível montar este registro para envio.',
+        mensagem: t("sync.naoFoiPossivelMontarEsteRegistroPara", "Não foi possível montar este registro para envio."),
         em: new Date(agora()).toISOString(),
       });
     // Confere antes de tomar o item (com o payload leve): o que não dá para montar vai para "precisa de atenção"
@@ -962,7 +978,7 @@ const passada = async () => {
       // A foto ou o áudio guardado não abre no aparelho: a pessoa decide ("Tentar de novo" ou "Excluir").
       await precisaDeAtencao(item, {
         codigo: 'ARQUIVO_ILEGIVEL',
-        mensagem: 'Não foi possível ler a foto ou o áudio deste registro no aparelho.',
+        mensagem: t("sync.naoFoiPossivelLerAFotoOu", "Não foi possível ler a foto ou o áudio deste registro no aparelho."),
         em: new Date(agora()).toISOString(),
       });
       continue;
@@ -998,6 +1014,7 @@ const passada = async () => {
       });
       resultados.set(item.id, resultado);
       (def.atualiza ?? []).forEach((chave) => atualizar.add(chave));
+      (def.consultas ?? []).forEach((chave) => consultas.add(chave));
       emitir();
     } catch (erro) {
       const tipoDeFalha = classificarFalhaDeEnvio(erro);
@@ -1006,7 +1023,7 @@ const passada = async () => {
         // Antes nada era gravado e a fila ficava "aguardando" sem explicação.
         await gravarSeAindaNaFila({
           ...item,
-          ultimo_erro: { codigo: 'SESSAO_VENCIDA', mensagem: 'O acesso deste celular venceu: saia e entre de novo para enviar.', em: new Date(agora()).toISOString(), falha: 'sessao' },
+          ultimo_erro: { codigo: 'SESSAO_VENCIDA', mensagem: t("sync.oAcessoDesteCelularVenceuSaiaE", "O acesso deste celular venceu: saia e entre de novo para enviar."), em: new Date(agora()).toISOString(), falha: 'sessao' },
         });
         emitir();
         return fim();

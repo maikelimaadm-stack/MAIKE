@@ -11,6 +11,7 @@ import { Loader2 } from "lucide-react";
 
 import { previasDaExclusao } from "@/services/estoqueConsultaService";
 import { mensagemRecusaRecalculo, resumoDaPrevia } from "@/lib/estoqueRecalculoExclusao";
+import { t, tn } from "@/lib/i18n";
 
 /** @param {{ empresaId: string|null, movimentoIds: Array<string|null|undefined>, className?: string }} props */
 export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, className = "" }) {
@@ -28,7 +29,7 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
   if (consulta.isLoading) {
     return (
       <div role="status" className={`${base} flex items-center gap-2 text-[var(--ds-texto-2)]`} data-testid="previa-recalculo-carregando">
-        <Loader2 size={14} className="animate-spin" aria-hidden /> Calculando o efeito da exclusão nos movimentos seguintes…
+        <Loader2 size={14} className="animate-spin" aria-hidden /> {t("inventory.calculandoOEfeitoDaExclusaoNosMovimentos", "Calculando o efeito da exclusão nos movimentos seguintes…")}
       </div>
     );
   }
@@ -36,7 +37,7 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
     const recusa = mensagemRecusaRecalculo(consulta.error);
     return (
       <div role="alert" className={`${base} text-[var(--ds-erro)]`} data-testid="previa-recalculo-erro">
-        {recusa ?? "Não foi possível calcular o efeito da exclusão agora. Ao confirmar, o servidor confere tudo de novo."}
+        {recusa ?? t("inventory.naoFoiPossivelCalcularOEfeitoDa", "Não foi possível calcular o efeito da exclusão agora. Ao confirmar, o servidor confere tudo de novo.")}
       </div>
     );
   }
@@ -47,7 +48,7 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
       {r.estado === "recalcula" ? (
         <>
           <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">
-            O custo médio é refeito na ordem em que os movimentos foram lançados; quantidades e preços de venda não mudam.
+            {t("inventory.oCustoMedioERefeitoNaOrdem", "O custo médio é refeito na ordem em que os movimentos foram lançados; quantidades e preços de venda não mudam.")}
           </p>
           <ul className="mt-2 divide-y divide-[var(--ds-linha)]" data-testid="previa-recalculo-linhas">
             {r.linhas.map((l) => (
@@ -57,7 +58,7 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
               </li>
             ))}
           </ul>
-          {r.mais ? <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">e mais {r.mais}.</p> : null}
+          {r.mais ? <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">{tn("inventory.eMais", "e mais {{mais}}.", { mais: r.mais })}</p> : null}
         </>
       ) : null}
     </div>

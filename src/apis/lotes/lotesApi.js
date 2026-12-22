@@ -26,6 +26,7 @@ import {
   executarLoteOperacional,
   consultarCabecasNoPeriodo,
   consultarSaldosRebanho,
+  consultarSaldosRebanhoPorDatas,
   executarTransferenciaLedger,
   editarInformacaoPosicao,
   executarIdentificadorRebanho,
@@ -172,6 +173,18 @@ export const consultarSaldosRebanhoServidor = async (empresaId, data) => {
   assertArgument(isId(empresaId), 'empresaId', contexto);
   assertArgument(/^\d{4}-\d{2}-\d{2}$/.test(String(data)), 'data', contexto);
   return runProviderCall(() => consultarSaldosRebanho(empresaId, data), { ...contexto, details: { empresa_id: empresaId } });
+};
+
+/** D-PROD-701: o total de cabeças em várias datas (1 a 31, sem repetir) numa ida só (`GET /rebanho/saldos?datas=`). */
+export const consultarSaldosRebanhoPorDatasServidor = async (empresaId, datas) => {
+  const contexto = ctx('consultarSaldosRebanhoPorDatas');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  assertArgument(
+    Array.isArray(datas) && datas.length >= 1 && datas.length <= 31 && new Set(datas).size === datas.length && datas.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))),
+    'datas',
+    contexto,
+  );
+  return runProviderCall(() => consultarSaldosRebanhoPorDatas(empresaId, datas), { ...contexto, details: { empresa_id: empresaId } });
 };
 
 /**

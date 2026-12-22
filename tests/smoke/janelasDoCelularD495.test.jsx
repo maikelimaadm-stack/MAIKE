@@ -45,9 +45,10 @@ import MapaFiltrosPainel, { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } fr
 import MapaFiltroSelecao from "@/components/mapa/MapaFiltroSelecao";
 import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
 import LegacyRecordToolbar from "@/components/lotes/LegacyRecordToolbar";
+import { semTraducao } from "./helpers/semTraducao";
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 
 /** Todos os `.jsx`/`.js` de `src`, com o caminho a partir da raiz. */
 function arquivosDeSrc(dir = "src") {
@@ -524,7 +525,7 @@ describe("J6 — filtros do Mapa Geral", () => {
         <Conteudo ativo={false} limpar={limpar} />
       </MapaFiltrosPainel>,
     );
-    const aberta = /** @type {HTMLElement} */ (folha("Filtro"));
+    const aberta = /** @type {HTMLElement} */ (folha("Filtros"));
     expect(aberta.getAttribute("data-detent")).toBe("large");
     expect(aberta.classList.contains("mk-map-filter-folha")).toBe(true);
     expect(aberta.classList.contains("mk-fm-folha")).toBe(true);
@@ -538,7 +539,7 @@ describe("J6 — filtros do Mapa Geral", () => {
         <Conteudo ativo limpar={limpar} />
       </MapaFiltrosPainel>,
     );
-    const botao = within(/** @type {HTMLElement} */ (folha("Filtro"))).getByRole("button", { name: "Limpar filtros" });
+    const botao = within(/** @type {HTMLElement} */ (folha("Filtros"))).getByRole("button", { name: "Limpar filtros" });
     expect(botao.classList.contains("mk-sheet__limpar")).toBe(true);
     expect(botao.textContent).toBe("Limpar");
     await clicar(botao);
@@ -546,7 +547,7 @@ describe("J6 — filtros do Mapa Geral", () => {
     // limpar não fecha: a pessoa vê os filtros voltarem
     expect(aoMudar).not.toHaveBeenCalled();
 
-    await clicar(within(/** @type {HTMLElement} */ (folha("Filtro"))).getByRole("button", { name: "Concluir" }));
+    await clicar(within(/** @type {HTMLElement} */ (folha("Filtros"))).getByRole("button", { name: "Concluir" }));
     expect(aoMudar).toHaveBeenCalledWith(false);
   });
 
@@ -559,7 +560,7 @@ describe("J6 — filtros do Mapa Geral", () => {
     );
     expect(document.querySelector(".mk-map-filter-host--left")).not.toBeNull();
     expect(folhas()).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Fechar filtro" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fechar filtros" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Limpar filtros" }).classList.contains("mk-sheet__limpar")).toBe(false);
   });
 

@@ -6,27 +6,30 @@
 
 import { resolverSuplementacaoDoPonto, bebedourosDoPonto, tipoEhBebedouro } from "@/domain/mapa/ligacaoPontoReferencia";
 import { textoDaCulturaDaArea } from "@/domain/areas/culturaDaArea";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** @param {unknown} valor @param {number} casas */
 const numeroBr = (valor, casas) => {
   const n = Number(valor);
   if (valor == null || valor === "" || !Number.isFinite(n)) return "";
-  return n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(n, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 };
 
 // ─── Áreas ──────────────────────────────────────────────────────────────────
 
 export const COLUNAS_AREAS = [
-  { id: "codigo", label: "Código", default: true, sortable: true, width: 100 },
-  { id: "sigla", label: "Sigla", default: true, sortable: true, width: 100 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
-  { id: "setor", label: "Setor", default: true, sortable: true, width: 160 },
-  { id: "uso", label: "Uso", default: true, sortable: true, width: 150 },
-  { id: "cultura", label: "Cultura", default: true, sortable: true, width: 170 },
-  { id: "tamanho", label: "Tamanho (ha)", default: true, sortable: true, align: "right", width: 130 },
-  { id: "capacidade", label: "Capacidade", default: true, sortable: true, align: "right", width: 130 },
-  { id: "ocupacao", label: "Ocupação", default: true, sortable: true, width: 130 },
-  { id: "status", label: "Status", default: true, sortable: true, width: 150 },
+  { id: "codigo", get label() { return t("maps.codigo", "Código"); }, default: true, sortable: true, width: 100 },
+  { id: "sigla", get label() { return t("maps.sigla", "Sigla"); }, default: true, sortable: true, width: 100 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 220 },
+  { id: "setor", get label() { return t("maps.setor", "Setor"); }, default: true, sortable: true, width: 160 },
+  { id: "uso", get label() { return t("maps.uso", "Uso"); }, default: true, sortable: true, width: 150 },
+  { id: "cultura", get label() { return t("maps.cultura", "Cultura"); }, default: true, sortable: true, width: 170 },
+  { id: "tamanho", get label() { return t("maps.tamanhoHa", "Tamanho (ha)"); }, default: true, sortable: true, align: "right", width: 130 },
+  { id: "capacidade", get label() { return t("maps.capacidade", "Capacidade"); }, default: true, sortable: true, align: "right", width: 130 },
+  { id: "ocupacao", get label() { return t("maps.ocupacao", "Ocupação"); }, default: true, sortable: true, width: 130 },
+  { id: "status", get label() { return t("maps.status", "Status"); }, default: true, sortable: true, width: 150 },
 ];
 
 /** @param {any} item @param {string} coluna */
@@ -35,13 +38,13 @@ export function valorDaArea(item, coluna) {
   if (coluna === "sigla") return item.sigla || "";
   if (coluna === "nome") return item.nome || "";
   if (coluna === "setor") return item.setor_nome || "";
-  if (coluna === "uso") return item.tipo_cultura || "";
+  if (coluna === "uso") return mostrarGravado(item.tipo_cultura) || "";
   // D-PROD-216: com cultura do cadastro, "001 · NOME"; área antiga, o texto de antes.
-  if (coluna === "cultura") return textoDaCulturaDaArea(item);
+  if (coluna === "cultura") return item?.cultura || item?.cultura_id ? textoDaCulturaDaArea(item) : mostrarGravado(textoDaCulturaDaArea(item));
   if (coluna === "tamanho") return item.tamanho_hectares != null ? String(item.tamanho_hectares) : "";
   if (coluna === "capacidade") return item.capacidade_maxima != null ? String(item.capacidade_maxima) : "";
   if (coluna === "ocupacao") return `${item.quantidade_atual || 0} / ${item.capacidade_maxima || 0}`;
-  if (coluna === "status") return item.status_ocupacao || "";
+  if (coluna === "status") return mostrarGravado(item.status_ocupacao) || "";
   return "";
 }
 
@@ -55,24 +58,24 @@ export function celulaDaArea(item, coluna) {
 // ─── Pontos ─────────────────────────────────────────────────────────────────
 
 export const COLUNAS_PONTOS = [
-  { id: "codigo", label: "Código", default: true, sortable: true, width: 100 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 200 },
-  { id: "sigla", label: "Sigla", default: true, sortable: true, width: 110 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 150 },
-  { id: "categoria", label: "Categoria", default: true, sortable: true, width: 130 },
-  { id: "setor", label: "Setor", default: true, sortable: true, width: 160 },
-  { id: "areas", label: "Áreas vinculadas", default: true, sortable: true, width: 230 },
-  { id: "deposito", label: "Depósito vinculado", default: true, sortable: true, width: 190 },
-  { id: "produto_padrao", label: "Produto padrão", default: true, sortable: true, width: 180 },
+  { id: "codigo", get label() { return t("maps.codigo", "Código"); }, default: true, sortable: true, width: 100 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 200 },
+  { id: "sigla", get label() { return t("maps.sigla", "Sigla"); }, default: true, sortable: true, width: 110 },
+  { id: "tipo", get label() { return t("maps.tipo", "Tipo"); }, default: true, sortable: true, width: 150 },
+  { id: "categoria", get label() { return t("common.categoria", "Categoria"); }, default: true, sortable: true, width: 130 },
+  { id: "setor", get label() { return t("maps.setor", "Setor"); }, default: true, sortable: true, width: 160 },
+  { id: "areas", get label() { return t("maps.areasVinculadas", "Áreas vinculadas"); }, default: true, sortable: true, width: 230 },
+  { id: "deposito", get label() { return t("maps.depositoVinculado", "Depósito vinculado"); }, default: true, sortable: true, width: 190 },
+  { id: "produto_padrao", get label() { return t("maps.produtoPadrao", "Produto padrão"); }, default: true, sortable: true, width: 180 },
   // `capacidade_cocho_kg` é o LIMITE OPERACIONAL do cocho/depósito (D-PROD-178);
   // nos bebedouros a coluna mostra a capacidade em litros.
-  { id: "capacidade", label: "Limite op. (kg) / Capac. (L)", default: true, sortable: true, align: "right", width: 190 },
-  { id: "metragem", label: "Metragem (m)", default: false, sortable: true, align: "right", width: 130 },
-  { id: "cobertura", label: "Cobertura", default: false, sortable: true, width: 130 },
-  { id: "estoque_minimo", label: "Estoque mín. (kg)", default: false, sortable: true, align: "right", width: 150 },
-  { id: "status", label: "Status", default: true, sortable: true, width: 120 },
-  { id: "coordenadas", label: "Coordenadas", default: true, sortable: true, width: 190 },
-  { id: "observacoes", label: "Observações", default: true, sortable: true, width: 230 },
+  { id: "capacidade", get label() { return t("maps.limiteOpKgCapacL", "Limite op. (kg) / Capac. (L)"); }, default: true, sortable: true, align: "right", width: 190 },
+  { id: "metragem", get label() { return t("maps.metragemM", "Metragem (m)"); }, default: false, sortable: true, align: "right", width: 130 },
+  { id: "cobertura", get label() { return t("maps.cobertura", "Cobertura"); }, default: false, sortable: true, width: 130 },
+  { id: "estoque_minimo", get label() { return t("maps.estoqueMinKg", "Estoque mín. (kg)"); }, default: false, sortable: true, align: "right", width: 150 },
+  { id: "status", get label() { return t("maps.status", "Status"); }, default: true, sortable: true, width: 120 },
+  { id: "coordenadas", get label() { return t("maps.coordenadas", "Coordenadas"); }, default: true, sortable: true, width: 190 },
+  { id: "observacoes", get label() { return t("common.observacoes", "Observações"); }, default: true, sortable: true, width: 230 },
 ];
 
 /**
@@ -104,8 +107,8 @@ export function valorDoPonto(item, coluna) {
   if (coluna === "codigo") return item.numero_ponto || detalhe.numero_ponto || bebedouro.codigo_interno || "";
   if (coluna === "nome") return item.nome || detalhe.nome_ponto || bebedouro.nome || "";
   if (coluna === "sigla") return item.sigla || detalhe.sigla || bebedouro.codigo_interno || "";
-  if (coluna === "tipo") return ehBebedouro ? bebedouro.tipo || item.tipo || "" : item.tipo || detalhe.tipo || "";
-  if (coluna === "categoria") return ehBebedouro ? "BEBEDOURO" : detalhe.categoria_ponto || "";
+  if (coluna === "tipo") return mostrarGravado(ehBebedouro ? bebedouro.tipo || item.tipo || "" : item.tipo || detalhe.tipo || "");
+  if (coluna === "categoria") return mostrarGravado(ehBebedouro ? "BEBEDOURO" : detalhe.categoria_ponto || "");
   if (coluna === "setor") return ehBebedouro ? bebedouro.setor_nome || "" : detalhe.setor_nome || "";
   if (coluna === "areas") {
     if (ehBebedouro) {
@@ -124,9 +127,9 @@ export function valorDoPonto(item, coluna) {
     return detalhe.capacidade_cocho_kg != null ? String(detalhe.capacidade_cocho_kg) : "";
   }
   if (coluna === "metragem") return detalhe.metragem_cocho_m != null ? String(detalhe.metragem_cocho_m) : "";
-  if (coluna === "cobertura") return detalhe.cobertura_cocho || "";
+  if (coluna === "cobertura") return mostrarGravado(detalhe.cobertura_cocho) || "";
   if (coluna === "estoque_minimo") return detalhe.estoque_minimo_kg != null ? String(detalhe.estoque_minimo_kg) : "";
-  if (coluna === "status") return ehBebedouro ? bebedouro.status || "" : detalhe.status || "";
+  if (coluna === "status") return mostrarGravado(ehBebedouro ? bebedouro.status || "" : detalhe.status || "");
   if (coluna === "coordenadas") {
     const c = item.coordenadas;
     return c?.lat && c?.lng ? `${Number(c.lat).toFixed(6)}, ${Number(c.lng).toFixed(6)}` : "";
@@ -143,18 +146,18 @@ export const celulaDoPonto = (item, coluna) => valorDoPonto(item, coluna) || "�
 // ─── Linhas ─────────────────────────────────────────────────────────────────
 
 export const COLUNAS_LINHAS = [
-  { id: "codigo", label: "Código", default: true, sortable: true, width: 100 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 160 },
-  { id: "comprimento", label: "Comprimento", default: true, sortable: true, align: "right", width: 140 },
-  { id: "observacoes", label: "Observações", default: true, sortable: true, width: 260 },
+  { id: "codigo", get label() { return t("maps.codigo", "Código"); }, default: true, sortable: true, width: 100 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 220 },
+  { id: "tipo", get label() { return t("maps.tipo", "Tipo"); }, default: true, sortable: true, width: 160 },
+  { id: "comprimento", get label() { return t("maps.comprimento", "Comprimento"); }, default: true, sortable: true, align: "right", width: 140 },
+  { id: "observacoes", get label() { return t("common.observacoes", "Observações"); }, default: true, sortable: true, width: 260 },
 ];
 
 /** @param {any} item @param {string} coluna */
 export function valorDaLinha(item, coluna) {
   if (coluna === "codigo") return item.numero_linha || "";
   if (coluna === "nome") return item.nome || "";
-  if (coluna === "tipo") return item.tipo || "";
+  if (coluna === "tipo") return mostrarGravado(item.tipo) || "";
   if (coluna === "comprimento") return item.comprimento_metros != null ? String(item.comprimento_metros) : "";
   if (coluna === "observacoes") return item.observacoes || "";
   return "";

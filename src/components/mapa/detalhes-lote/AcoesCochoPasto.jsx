@@ -10,6 +10,7 @@ import HistoricoSuplementacaoPonto from "@/components/suplementacao/HistoricoSup
 import { getMapaCachedData } from "@/services/mapaCacheService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { RodapePilulas } from "./blocos";
+import { t } from "@/lib/i18n";
 
 /*
  * Rodapé da aba Suplementação quando o pasto tem cocho (Detalhes do Lote v12,
@@ -66,20 +67,20 @@ export default function AcoesCochoPasto({ ponto, nivel, hoje = null, podeLancar,
   /** @type {Array<{ chave: string, rotulo: string, icone: import("lucide-react").LucideIcon, onClick: () => void, title: string }>} */
   const itens = [];
   if (podeLancar) {
-    itens.push({ chave: "lancar", rotulo: "Lançar", icone: IconeLancarSuplementacao, onClick: () => setShowLancamento(true), title: nome ? `Lançar suplementação: ${nome}` : "Lançar suplementação" });
-    itens.push({ chave: "leitura", rotulo: "Leitura", icone: ClipboardCheck, onClick: () => setShowLeitura(true), title: nome ? `Leitura de cocho: ${nome}` : "Leitura de cocho" });
+    itens.push({ chave: "lancar", rotulo: t("livestock.lancar", "Lançar"), icone: IconeLancarSuplementacao, onClick: () => setShowLancamento(true), title: nome ? t("livestock.lancarSuplementacao3", "Lançar suplementação: {{nome}}", { nome }) : t("livestock.lancarSuplementacao2", "Lançar suplementação") });
+    itens.push({ chave: "leitura", rotulo: t("livestock.leitura", "Leitura"), icone: ClipboardCheck, onClick: () => setShowLeitura(true), title: nome ? t("livestock.leituraDeCocho4", "Leitura de cocho: {{nome}}", { nome }) : t("livestock.leituraDeCocho3", "Leitura de cocho") });
   }
   if (podeHistorico) {
-    itens.push({ chave: "historico", rotulo: "Histórico", icone: History, onClick: () => setShowHistorico(true), title: nome ? `Histórico de Suplementação: ${nome}` : "Histórico de Suplementação" });
+    itens.push({ chave: "historico", rotulo: t("common.historico", "Histórico"), icone: History, onClick: () => setShowHistorico(true), title: nome ? t("livestock.historicoDeSuplementacao2", "Histórico de Suplementação: {{nome}}", { nome }) : t("livestock.historicoDeSuplementacao", "Histórico de Suplementação") });
   }
   if (!ponto || !itens.length) return null;
 
   return (
     <>
-      <RodapePilulas itens={itens} rotulo="Ações do cocho" />
+      <RodapePilulas itens={itens} rotulo={t("livestock.acoesDoCocho", "Ações do cocho")} />
 
       {podeLancar ? (
-        <LancLoteDialogo open={showLancamento} onOpenChange={setShowLancamento} titulo="Lançar Suplementação" lotes={[{ nome: ponto.nome_ponto }]} largo>
+        <LancLoteDialogo open={showLancamento} onOpenChange={setShowLancamento} titulo={t("livestock.lancarSuplementacao", "Lançar Suplementação")} lotes={[{ nome: ponto.nome_ponto }]} largo>
           {showLancamento ? (
             <FormularioLancamentoSuplementacao
               ponto={ponto}
@@ -94,7 +95,7 @@ export default function AcoesCochoPasto({ ponto, nivel, hoje = null, podeLancar,
       ) : null}
 
       {podeLancar ? (
-        <LancLoteDialogo open={showLeitura} onOpenChange={setShowLeitura} titulo="Leitura de Cocho" lotes={[{ nome: ponto.nome_ponto }]}>
+        <LancLoteDialogo open={showLeitura} onOpenChange={setShowLeitura} titulo={t("livestock.leituraDeCocho2", "Leitura de Cocho")} lotes={[{ nome: ponto.nome_ponto }]}>
           {showLeitura ? (
             <FormularioLeituraCocho
               ponto={ponto}
@@ -110,7 +111,7 @@ export default function AcoesCochoPasto({ ponto, nivel, hoje = null, podeLancar,
       ) : null}
 
       {podeHistorico ? (
-        <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo="Histórico de Suplementação" lotes={nome ? [{ nome }] : undefined} largo somenteLeitura>
+        <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo={t("livestock.historicoDeSuplementacao", "Histórico de Suplementação")} lotes={nome ? [{ nome }] : undefined} largo somenteLeitura>
           <HistoricoSuplementacaoPonto pontoId={ponto.id} pontoNome={ponto.nome_ponto} ponto={ponto} nivel={nivel} />
         </LancLoteDialogo>
       ) : null}

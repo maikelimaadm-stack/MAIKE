@@ -42,6 +42,7 @@ import {
 import { JUSTIFICATIVA_MIN, PADRAO_REVISAO, alterarSituacaoCliente, criarCliente, editarCliente, revisaoCliente, revisaoRequerida } from './adminClientesGestaoService.js';
 import { obterManifesto } from '../catalogoGlobal/catalogoGlobalService.js';
 import { PADRAO_REVISAO_USUARIO, exigirReemissaoHabilitada, reemitirSenhaUsuario } from './adminUsuarioSenhaService.js';
+import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 
 const PREFIX = '/admin-maike';
 const corpo = (properties, required = []) => ({
@@ -63,6 +64,7 @@ const ctx = (request) => ({
   ip: request.ip,
   userAgent: request.headers['user-agent'],
   requestId: request.contexto.requestId,
+  origem: ORIGENS.ADMINISTRACAO,
   admin: request.contexto.adminPrincipal,
   sessao: request.contexto.sessaoAdmin,
 });

@@ -15,8 +15,6 @@
  * de ferramenta podem ser trocados pelo ambiente.
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS, criarExecutor } from './assistenteFerramentas.js';
@@ -79,7 +77,7 @@ Filtros: as ferramentas aceitam filtros (nome, setor, categoria, sexo, pasto, si
 Contas: para qualquer conta com números do sistema (totais, médias, média ponderada, %, diferença, ganho de peso, UA, lotação, kg de MS), use a ferramenta calcular ou resumo_agrupado; nunca faça conta de cabeça. Quando ajudar, mostre a conta em uma linha curta (ex.: 2.061 ÷ 4.425 = 46,6%).
 Fórmulas de referência: UA = peso vivo (kg) ÷ 450; lotação (UA/ha) = soma das UA ÷ hectares; GMD (kg/dia) = (peso final − peso inicial) ÷ dias; média de peso do rebanho = média ponderada pelo número de cabeças.
 Nomes ditos: quando a pessoa citar pasto, grupo, categoria, depósito, produto ou máquina pelo nome, chame achar_por_nome primeiro (junto com as outras consultas): ele acha mesmo com erro de transcrição ("pasto três" = Pasto 3, "corego" = Córrego) e devolve o id. Um só com nota acima de 0,9: use. Dois parecidos ou nenhum: pergunte qual, com as opções.
-Fala do campo: "mandar", "jogar", "passar" ou "levar" o gado para um pasto = transferência; "pesar" = pesagem; "apartar" = apartação; "morreu" = morte; "virou garrote", "passou para novilha" = mudança de categoria; "tirar" ou "usar" do depósito = saída de estoque; "chegou" mercadoria = entrada; "abasteci" = abastecimento. Cabeça = animal; arroba = 15 kg; piquete, invernada e manga são pastos; "sal", "mineral", "proteinado" e "ração" são produtos do cocho.
+Fala do campo: "mandar", "jogar", "passar" ou "levar" o gado para um pasto = transferência; "pesar" = pesagem; "apartar" = apartação; "morreu" = morte; "virou garrote", "passou para novilha" = mudança de categoria; "tirar" ou "usar" do depósito = saída de estoque; "chegou" mercadoria = entrada; "abasteci" = abastecimento. Cabeça = animal; arroba do gado vivo = 30 kg de peso vivo, a mesma conta das telas (15 kg é a arroba de carcaça: só se a pessoa falar em carcaça ou abate); piquete, invernada e manga são pastos; "sal", "mineral", "proteinado" e "ração" são produtos do cocho.
 Rapidez: quando precisar de mais de uma ferramenta, peça todas de uma vez na mesma resposta, sem escrever nada antes de pedir.
 Dúvidas: se a pergunta for ambígua (qual pasto, lote, categoria ou período; ou se der para entender de mais de um jeito), não chute: faça UMA pergunta curta de volta, com 2 a 4 opções em lista com "- ", e espere a resposta. Se for claro, responda direto.
 Filtrar a tela: quando o usuário pedir para mostrar, filtrar ou ver algo no mapa ou na lista de lotes ("me mostra os lotes de garrote acima de 350 kg", "filtra o mapa no setor KM"), use aplicar_filtro_tela com os nomes exatos que as consultas devolvem (consulte antes se precisar). Depois diga em uma frase o que o filtro mostra; o sistema põe o botão para abrir a tela filtrada. Use aplicar_agora = true só se ele pediu claramente para aplicar já. Para "pastos prontos/rapados" no mapa use colorir_por = forragem. Se o filtro que ele quer não existir na tela, diga quais filtros existem.
@@ -257,9 +255,13 @@ const EM_ORDEM = new Set(['aplicar_filtro_tela', 'preparar_lancamento']);
 const naoConfigurado = () =>
   new AppError('ASSISTENTE_NAO_CONFIGURADO', 'o assistente não está configurado neste servidor (falta a chave da API)');
 
-const criarCliente = () => {
+/** O SDK só é carregado quando o assistente é usado: a partida do servidor não paga por ele. */
+const carregarAnthropic = async () => (await import('@anthropic-ai/sdk')).default;
+
+const criarCliente = async () => {
   if (fabricaDeTeste) return fabricaDeTeste();
   if (!process.env.ANTHROPIC_API_KEY) throw naoConfigurado();
+  const Anthropic = await carregarAnthropic();
   // Chave da organização (sem workspace) exige o cabeçalho com o workspace a usar.
   const workspace = String(process.env.ANTHROPIC_WORKSPACE_ID ?? '').trim();
   return new Anthropic({
@@ -347,7 +349,7 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
       return doCatalogo.tem(nome) ? doCatalogo.executar(nome, e) : base.executar(nome, e);
     },
   };
-  const cliente = criarCliente();
+  const cliente = await criarCliente();
   // D-PROD-604: o que a tela mostrava (pista, nunca fato; outra empresa ou antigo é descartado). Nada disso é gravado.
   const visto = validarContexto(entrada.contexto, { empresaId: entrada.empresa_id });
   const contextoTela = visto.valido ? visto.contexto : null;
@@ -505,7 +507,7 @@ const perguntarPelaOpenAI = async (contexto, entradaDoPedido, opcoes) => {
   let enviado = '';
   let rodadaAberta = false;
   try {
-    const cliente = criarClienteOpenAI({ timeoutMs: PRAZO_TOTAL_MS });
+    const cliente = await criarClienteOpenAI({ timeoutMs: PRAZO_TOTAL_MS });
     const resultado = leitura
       ? await lacoOpenAI({ entrada, itens, config, cliente, uso, tempos, opcoes, previa, executor: executorDeLeitura(contexto, entrada.empresa_id, base, opcoes, previa) }, {
           aoAbrir: (pedido) => {
@@ -759,7 +761,8 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
         resposta = await cliente.beta.messages.create(params, opcoesPedido);
       }
     } catch (erro) {
-      if (erro instanceof Anthropic.AuthenticationError) throw naoConfigurado();
+      const { AuthenticationError } = await carregarAnthropic();
+      if (erro instanceof AuthenticationError) throw naoConfigurado();
       throw new AppError('ASSISTENTE_INDISPONIVEL', 'o assistente não respondeu agora; tente de novo em instantes', { cause: erro });
     }
     somarUso(uso, resposta);

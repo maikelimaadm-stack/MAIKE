@@ -24,6 +24,7 @@ import { randomUUID } from 'node:crypto';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirEmpresaDoTenant, travarEscopo } from '../gestao/gestaoComum.js';
+import { gravarNaTrilha } from './assistenteTrilha.js';
 import { conferirLimites, registrarUso, usoVazio } from './assistenteCusto.js';
 import { HOST_OPENAI } from './provedores/openaiResponses.js';
 
@@ -106,17 +107,8 @@ export const sessoesAbertas = (linhas, agora) => {
   return [...abertas.values()].filter((s) => !fechadas.has(s.id)).map((s) => ({ ...s, vencida: s.expira_em <= agora }));
 };
 
-/** @param {string} clienteId @param {string|null} usuarioId @param {string} id @param {string} acao @param {any} dados @param {string} [requestId] */
-const linha = (clienteId, usuarioId, id, acao, dados, requestId) => ({
-  cliente_id: clienteId,
-  usuario_id: usuarioId,
-  acao,
-  entidade: ENTIDADE_REALTIME,
-  entidade_id: id,
-  dados_anteriores: null,
-  dados_novos: dados,
-  request_id: String(requestId ?? 'assistente-realtime').slice(0, 64),
-});
+/** Uma linha do livro da conversa ao vivo. @param {import('./assistenteTrilha.js').QuemGrava} por @param {string} id @param {string} acao @param {any} dados @param {any} [tx] */
+const gravar = (por, id, acao, dados, tx) => gravarNaTrilha(por, { entidade: ENTIDADE_REALTIME, id, acao, dados }, tx);
 
 /** @param {any} db @param {string} clienteId */
 const linhasDoCliente = (db, clienteId) =>
@@ -145,12 +137,12 @@ const desligarChamada = async (callId) => {
 /**
  * Encerra sessões (hangup remoto + registro). Devolve quantas.
  * @param {string} clienteId @param {Array<{ id: string, usuario_id: string|null, call_id: string|null }>} sessoes @param {string} motivo
+ * @param {string} [requestId] a chamada que encerrou
  */
-const encerrar = async (clienteId, sessoes, motivo) => {
-  const prisma = getPrismaClient();
+const encerrar = async (clienteId, sessoes, motivo, requestId = randomUUID()) => {
   for (const s of sessoes) {
     const remoto = await desligarChamada(s.call_id);
-    await prisma.auditLog.create({ data: linha(clienteId, s.usuario_id, s.id, ACOES_REALTIME.encerrada, { motivo, remoto }) });
+    await gravar({ clienteId, usuarioId: s.usuario_id, requestId }, s.id, ACOES_REALTIME.encerrada, { motivo, remoto });
   }
   return sessoes.length;
 };
@@ -193,6 +185,7 @@ export const abrirSessao = async (contexto, entrada) => {
   if (!chave && !buscaDeTeste) throw desligado();
 
   const id = randomUUID();
+  const eu = { clienteId: auth.clienteId, usuarioId: auth.usuarioId, requestId: contexto.requestId ?? randomUUID() };
   const agora = new Date();
   const expira = new Date(agora.getTime() + cfg.maxMin * 60_000);
   /** @type {Array<any>} */
@@ -212,11 +205,9 @@ export const abrirSessao = async (contexto, entrada) => {
       });
     }
     for (const s of [...vencidas, ...anteriores]) {
-      await tx.auditLog.create({ data: linha(auth.clienteId, s.usuario_id, s.id, ACOES_REALTIME.encerrada, { motivo: s.vencida ? 'prazo' : 'substituida', remoto: false }) });
+      await gravar({ ...eu, usuarioId: s.usuario_id }, s.id, ACOES_REALTIME.encerrada, { motivo: s.vencida ? 'prazo' : 'substituida', remoto: false }, tx);
     }
-    await tx.auditLog.create({
-      data: linha(auth.clienteId, auth.usuarioId, id, ACOES_REALTIME.aberta, { empresa_id: empresaId, modelo: cfg.modelo, expira_em: expira.toISOString() }, contexto.requestId),
-    });
+    await gravar(eu, id, ACOES_REALTIME.aberta, { empresa_id: empresaId, modelo: cfg.modelo, expira_em: expira.toISOString() }, tx);
   });
   // Fora da transação: desligar as chamadas remotas das sessões fechadas acima.
   for (const s of [...vencidas, ...anteriores]) await desligarChamada(s.call_id);
@@ -248,12 +239,12 @@ export const abrirSessao = async (contexto, entrada) => {
   const local = resposta?.headers?.get?.('location') ?? '';
   const callId = /\/calls\/([A-Za-z0-9_-]{1,128})/.exec(local)?.[1] ?? null;
   if (!resposta || !resposta.ok || !sdpResposta.startsWith('v=0') || !callId) {
-    await prisma.auditLog.create({ data: linha(auth.clienteId, auth.usuarioId, id, ACOES_REALTIME.encerrada, { motivo: 'falha', status: resposta?.status ?? null, remoto: false }) });
+    await gravar(eu, id, ACOES_REALTIME.encerrada, { motivo: 'falha', status: resposta?.status ?? null, remoto: false });
     if (callId) await desligarChamada(callId);
     if (resposta && (resposta.status === 401 || resposta.status === 403)) throw desligado();
     throw new AppError('ASSISTENTE_INDISPONIVEL', 'a conversa ao vivo não conectou agora; use a voz em turnos');
   }
-  await prisma.auditLog.create({ data: linha(auth.clienteId, auth.usuarioId, id, ACOES_REALTIME.conectada, { call_id: callId }) });
+  await gravar(eu, id, ACOES_REALTIME.conectada, { call_id: callId });
   const custo = cfg.maxMin * (CUSTO_MINUTO_USD[/** @type {keyof typeof CUSTO_MINUTO_USD} */ (cfg.modelo)] ?? 0.3);
   try {
     await registrarUso(/** @type {any} */ (contexto), { ...usoVazio(), chamadas: 1, custo_usd: custo, modelos: [cfg.modelo], incerta: true }, { empresa_id: empresaId, desfecho: 'realtime', provedor: 'openai' });
@@ -265,7 +256,7 @@ export const abrirSessao = async (contexto, entrada) => {
 
 /**
  * A pessoa encerra a própria sessão (ou o app ao sair, trocar de empresa, perder permissão). Repetir é seguro.
- * @param {{ auth: { clienteId: string, usuarioId: string } }} contexto @param {string} id
+ * @param {{ auth: { clienteId: string, usuarioId: string }, requestId?: string }} contexto @param {string} id
  */
 /** D-PROD-640: por que o app fechou (só para diagnóstico; nada de áudio ou texto). */
 export const MOTIVOS_DO_APP = Object.freeze(['x', 'parada', 'prazo', 'caiu', 'painel', 'erro']);
@@ -280,14 +271,14 @@ export const encerrarSessao = async (contexto, id, motivoDoApp = null) => {
     throw new AppError('ASSISTENTE_REALTIME_NOT_FOUND', 'conversa ao vivo não encontrada');
   }
   const abertas = sessoesAbertas(linhas, new Date());
-  await encerrar(auth.clienteId, abertas, MOTIVOS_DO_APP.includes(String(motivoDoApp)) ? `app:${motivoDoApp}` : 'usuario');
+  await encerrar(auth.clienteId, abertas, MOTIVOS_DO_APP.includes(String(motivoDoApp)) ? `app:${motivoDoApp}` : 'usuario', contexto.requestId);
   return { encerrada: true };
 };
 
 /**
  * Corte pelo servidor (agendador das automações): encerra as vencidas; com o Realtime desligado ou bloqueado,
  * encerra todas as abertas. Não depende do app.
- * @param {{ agora?: Date }} [opcoes]
+ * @param {{ agora?: Date, requestId?: string }} [opcoes]
  */
 export const encerrarSessoesVencidas = async (opcoes = {}) => {
   const cfg = configRealtime();
@@ -305,7 +296,7 @@ export const encerrarSessoesVencidas = async (opcoes = {}) => {
   let encerradas = 0;
   for (const [clienteId, ls] of porCliente) {
     const alvo = sessoesAbertas(ls, agora).filter((s) => todas || s.vencida);
-    encerradas += await encerrar(clienteId, alvo, todas ? 'bloqueio' : 'prazo');
+    encerradas += await encerrar(clienteId, alvo, todas ? 'bloqueio' : 'prazo', opcoes.requestId);
   }
   return { encerradas };
 };

@@ -27,7 +27,7 @@ const categoriasManejo = {
 };
 const bebedouros = {
   listBebedouros: vi.fn(), createBebedouro: vi.fn(), updateBebedouro: vi.fn(),
-  listHistorico: vi.fn(), createHistorico: vi.fn(), deleteHistorico: vi.fn(),
+  listHistorico: vi.fn(), deleteHistorico: vi.fn(),
   listSanidade: vi.fn(), createSanidade: vi.fn(), listAlertas: vi.fn(),
 };
 const anexos = { filterAnexos: vi.fn(), createAnexo: vi.fn(), deleteAnexo: vi.fn(), ANEXO_DEFAULT_ORDER: '-created_date' };
@@ -63,6 +63,12 @@ const categoriaManejoSvc = await import('@/services/categoriaManejoService');
 const bebedouroSvc = await import('@/services/bebedouroDataService');
 const anexoSvc = await import('@/services/anexoService');
 const { API_ERROR_CODES, hasApiErrorCode, getApiErrorMessage } = await import('@/apis/_core/ApiError');
+
+// D-PROD-691: o lançamento do bebedouro sai pelo motor; a porta (que registra o envio) está substituída aqui.
+const enviarBebedouro = vi.fn(async (/** @type {any} */ p) => ({ id: 'h-novo', ...p }));
+(await import('@/lib/offline/sincronizacao/motorDeSincronizacao')).registrarTipoDeEnvio({
+  tipo: 'bebedouro.lancamento', versao: 1, offline: true, rotulo: () => 'Bebedouro', enviar: enviarBebedouro,
+});
 
 const EMPRESA = 'emp-1';
 
@@ -577,12 +583,12 @@ describe('B — bebedouros', () => {
   it('B4 — o responsável vem da sessão, não de auth.me no componente', async () => {
     await bebedouroSvc.criarHistorico({ bebedouro_id: 'b1' });
     expect(session.getCurrentUser).toHaveBeenCalled();
-    expect(bebedouros.createHistorico).toHaveBeenCalledWith(expect.objectContaining({ responsavel: 'Fulano' }));
+    expect(enviarBebedouro.mock.calls[0][0]).toMatchObject({ bebedouro_id: 'b1', responsavel: 'Fulano' });
   });
 
   it('B4b — responsável explícito do formulário vence o da sessão', async () => {
     await bebedouroSvc.criarHistorico({ bebedouro_id: 'b1', responsavel: 'Beltrano' });
-    expect(bebedouros.createHistorico).toHaveBeenCalledWith(expect.objectContaining({ responsavel: 'Beltrano' }));
+    expect(enviarBebedouro.mock.calls[0][0]).toMatchObject({ responsavel: 'Beltrano' });
   });
 
   it('B5/B6 — sanidade e alertas preservam o recorte', async () => {

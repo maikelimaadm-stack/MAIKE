@@ -17,7 +17,7 @@ const LOTES = vi.hoisted(() => ({
   ],
 }));
 vi.mock('@/services/estoqueConsultaService', () => ({ listarLotesDisponiveis: vi.fn(async () => LOTES) }));
-vi.mock('@/components/common/MobileSheet', () => ({ useCelular: () => true }));
+vi.mock('@/components/common/MobileSheet', async (importOriginal) => ({ ...(await importOriginal()), useCelular: () => true }));
 
 import CampoLotesSaida from '@/components/estoque/CampoLotesSaida';
 import JanelaLotesSaldo from '@/components/estoque/JanelaLotesSaldo';

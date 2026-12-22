@@ -10,6 +10,7 @@ import LancField from "@/components/cadastro/base1/LancField";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaOficialDaCategoriaManejo, sexoOficial } from "@/domain/lotes/categoriaOficialDerivada";
 import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
+import { t } from "@/lib/i18n";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -37,16 +38,16 @@ export const destinosDaMudanca = (categorias, grupo) =>
  * @returns {{ erro: string, validos: null } | { erro: null, validos: Array<{ grupo: any, quantidade: number }> }}
  */
 export function conferirLinhasDaMudanca(marcados, linhas) {
-  if (!marcados.length) return { erro: "Marque pelo menos uma categoria, escolha para qual vai e informe a quantidade", validos: null };
+  if (!marcados.length) return { erro: t("livestock.marquePeloMenosUmaCategoriaEscolhaPara", "Marque pelo menos uma categoria, escolha para qual vai e informe a quantidade"), validos: null };
   const validos = [];
   for (const g of marcados) {
     const linha = linhas[g.chave] || { quantidade: "", para: "" };
     const texto = String(linha.quantidade ?? "").trim();
-    if (!linha.para || texto === "") return { erro: `Complete a linha de ${g.nome}: escolha para qual vai e informe a quantidade`, validos: null };
-    if (!/^\d+$/.test(texto)) return { erro: `A quantidade de ${g.nome} tem que ser um número inteiro de cabeças`, validos: null };
+    if (!linha.para || texto === "") return { erro: t("livestock.completeALinhaDeEscolhaParaQual", "Complete a linha de {{nome}}: escolha para qual vai e informe a quantidade", { nome: g.nome }), validos: null };
+    if (!/^\d+$/.test(texto)) return { erro: t("livestock.aQuantidadeDeTemQueSerUm", "A quantidade de {{nome}} tem que ser um número inteiro de cabeças", { nome: g.nome }), validos: null };
     const quantidade = Number(texto);
-    if (quantidade <= 0) return { erro: `A quantidade de ${g.nome} tem que ser maior que zero`, validos: null };
-    if (quantidade > Number(g.total)) return { erro: `A quantidade de ${g.nome} passa do total da categoria (${g.total})`, validos: null };
+    if (quantidade <= 0) return { erro: t("livestock.aQuantidadeDeTemQueSerMaior", "A quantidade de {{nome}} tem que ser maior que zero", { nome: g.nome }), validos: null };
+    if (quantidade > Number(g.total)) return { erro: t("livestock.aQuantidadeDePassaDoTotalDa", "A quantidade de {{nome}} passa do total da categoria ({{total}})", { nome: g.nome, total: g.total }), validos: null };
     validos.push({ grupo: g, quantidade });
   }
   return { erro: null, validos };
@@ -79,10 +80,10 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
     e.preventDefault();
     if (saving) return;
     const erroData = conferirDataDoManejo(data, hoje);
-    if (erroData) { notifyWarning("Atenção", erroData); return; }
+    if (erroData) { notifyWarning(t("common.atencao", "Atenção"), erroData); return; }
     const conferido = conferirLinhasDaMudanca(marcados, linhas);
     if (conferido.erro) {
-      notifyWarning("Atenção", conferido.erro);
+      notifyWarning(t("common.atencao", "Atenção"), conferido.erro);
       return;
     }
     setSaving(true);
@@ -119,8 +120,8 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Mudança" value={data} onChange={setData} min={minDataDosLotes(grupos.flatMap((g) => g.lotes))} max={hoje} />
-      <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="mudanca-categorias">
+      <CardData rotulo={t("livestock.dataDaMudanca", "Data da Mudança")} value={data} onChange={setData} min={minDataDosLotes(grupos.flatMap((g) => g.lotes))} max={hoje} />
+      <CartaoSimples titulo={t("livestock.categorias", "Categorias")} className="mk-mv__cats" data-testid="mudanca-categorias">
         {grupos.map((g) => {
           const l = linhas[g.chave];
           const destinos = destinosDaMudanca(categoriasManejo, g);
@@ -128,28 +129,28 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
             <LinhaCategoria key={g.chave} verbo="Mudar" categoria={g.nome} total={g.total} marcada={!!l} semQuantidade
               onMarcar={(sim) => marcar(g.chave, sim)}>
               <div className="mk-lt__para">
-                <FL label="Para" required>
+                <FL label={t("livestock.para", "Para")} required>
                   <B1Select value={l?.para ?? ""} onChange={(e) => muda(g.chave, 'para', e.target.value)} className={LL_CTL}>
-                    <option value="">Escolha</option>
+                    <option value="">{t("livestock.escolha", "Escolha")}</option>
                     {destinos.map((c) => <option key={String(c.id)} value={String(c.id)}>{c.nome}</option>)}
                   </B1Select>
                 </FL>
                 <span className="mk-mv__qtd">
-                  <input type="number" inputMode="numeric" min="1" max={g.total} aria-label={`Quantidade de ${g.nome}`} className="mk-mv__qtd-ed" value={l?.quantidade ?? ""}
+                  <input type="number" inputMode="numeric" min="1" max={g.total} aria-label={t("livestock.quantidadeDe2", "Quantidade de {{nome}}", { nome: g.nome })} className="mk-mv__qtd-ed" value={l?.quantidade ?? ""}
                     onChange={(e) => { const v = e.target.value; if (v === "" || parseFloat(v) <= g.total) muda(g.chave, 'quantidade', v); }} />
-                  <span className="mk-mv__de">de</span>
-                  <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${g.total}`}><Lock size={12} aria-hidden />{g.total}</span>
+                  <span className="mk-mv__de">{t("livestock.de2", "de")}</span>
+                  <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={t("livestock.total4", "total {{total}}", { total: g.total })}><Lock size={12} aria-hidden />{g.total}</span>
                 </span>
               </div>
               {l && destinos.length === 0 ? (
-                <p className="mk-lt__aviso" data-testid="mudanca-sem-destino">Nenhuma outra categoria ativa do mesmo sexo no cadastro.</p>
+                <p className="mk-lt__aviso" data-testid="mudanca-sem-destino">{t("livestock.nenhumaOutraCategoriaAtivaDoMesmoSexo", "Nenhuma outra categoria ativa do mesmo sexo no cadastro.")}</p>
               ) : null}
             </LinhaCategoria>
           );
         })}
-        <Resumo rotulo="Mudando" testId="mudanca-resumo">{mudando} cab</Resumo>
+        <Resumo rotulo={t("livestock.mudando", "Mudando")} testId="mudanca-resumo">{mudando} cab</Resumo>
       </CartaoSimples>
-      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao="Confirmar Mudanças" textoEnviando="Salvando..." enviando={saving} />
+      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao={t("livestock.confirmarMudancas", "Confirmar Mudanças")} textoEnviando={t("livestock.salvando", "Salvando...")} enviando={saving} />
     </LancLoteForm>
   );
 }

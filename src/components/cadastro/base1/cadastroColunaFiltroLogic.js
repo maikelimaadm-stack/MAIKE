@@ -3,34 +3,37 @@
  * @typedef {'texto' | 'num' | 'data'} CadastroColunaFiltroTipo
  * @typedef {{ op: string; v1: string; v2: string; valores: Set<string> | null }} CadastroColunaFiltroAtivo
  */
+import { lerDataDigitada } from "@/lib/regional/calendario";
+import { digitadoComVirgula } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 const OPS = {
-  num: [
-    ["", "Sem condição"],
-    ["ig", "É igual a"],
-    ["dif", "É diferente de"],
-    ["mai", "É maior do que"],
-    ["maie", "É maior ou igual a"],
-    ["men", "É menor do que"],
-    ["mene", "É menor ou igual a"],
-    ["entre", "Está entre"],
+  num: () => [
+    ["", t("common.semCondicao", "Sem condição")],
+    ["ig", t("common.eIgualA", "É igual a")],
+    ["dif", t("common.eDiferenteDe", "É diferente de")],
+    ["mai", t("common.eMaiorDoQue", "É maior do que")],
+    ["maie", t("common.eMaiorOuIgualA", "É maior ou igual a")],
+    ["men", t("common.eMenorDoQue", "É menor do que")],
+    ["mene", t("common.eMenorOuIgualA", "É menor ou igual a")],
+    ["entre", t("common.estaEntre", "Está entre")],
   ],
-  data: [
-    ["", "Sem condição"],
-    ["ig", "É"],
-    ["dif", "É diferente de"],
-    ["men", "Antes de"],
-    ["mai", "Depois de"],
-    ["entre", "Está entre"],
+  data: () => [
+    ["", t("common.semCondicao", "Sem condição")],
+    ["ig", t("common.e", "É")],
+    ["dif", t("common.eDiferenteDe", "É diferente de")],
+    ["men", t("common.antesDe", "Antes de")],
+    ["mai", t("common.depoisDe", "Depois de")],
+    ["entre", t("common.estaEntre", "Está entre")],
   ],
-  texto: [
-    ["", "Sem condição"],
-    ["ig", "É igual a"],
-    ["dif", "É diferente de"],
-    ["com", "Começa com"],
-    ["ter", "Termina com"],
-    ["cont", "Contém"],
-    ["ncont", "Não contém"],
+  texto: () => [
+    ["", t("common.semCondicao", "Sem condição")],
+    ["ig", t("common.eIgualA", "É igual a")],
+    ["dif", t("common.eDiferenteDe", "É diferente de")],
+    ["com", t("common.comecaCom2", "Começa com")],
+    ["ter", t("common.terminaCom2", "Termina com")],
+    ["cont", t("common.contem2", "Contém")],
+    ["ncont", t("common.naoContem2", "Não contém")],
   ],
 };
 
@@ -42,34 +45,26 @@ export const ROTULO_OPERADOR = Object.freeze({
   maie: "≥",
   men: "<",
   mene: "≤",
-  entre: "entre",
-  com: "começa com",
-  ter: "termina com",
-  cont: "contém",
-  ncont: "não contém",
+  get entre() { return t("common.entre", "entre"); },
+  get com() { return t("common.comecaCom", "começa com"); },
+  get ter() { return t("common.terminaCom", "termina com"); },
+  get cont() { return t("common.contem", "contém"); },
+  get ncont() { return t("common.naoContem", "não contém"); },
 });
 
 export function operadoresParaTipo(tipo) {
-  return OPS[tipo] ?? OPS.texto;
+  return (OPS[tipo] ?? OPS.texto)();
 }
 
 const numDe = (v) => {
   if (!/[0-9]/.test(v)) return null;
-  const n = Number(v.replace(/[^0-9,.-]/g, "").replace(/\./g, "").replace(",", "."));
+  const n = Number(digitadoComVirgula(v.replace(/[^0-9,.-]/g, "")).replace(/\./g, "").replace(",", "."));
   return v.trim() === "" || Number.isNaN(n) ? null : n;
 };
 
 const dataDe = (v) => {
-  const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-  if (!m) return null;
-  let a = Number(m[3]);
-  if (a < 100) a += 2000;
-  const mes = Number(m[2]);
-  const dia = Number(m[1]);
-  const data = new Date(a, mes - 1, dia);
-  return data.getFullYear() === a && data.getMonth() === mes - 1 && data.getDate() === dia
-    ? a * 10000 + mes * 100 + dia
-    : null;
+  const iso = lerDataDigitada(v);
+  return iso ? Number(iso.replaceAll("-", "")) : null;
 };
 
 /** @param {CadastroColunaFiltroAtivo} f @param {CadastroColunaFiltroTipo} tipo @param {string} valor */

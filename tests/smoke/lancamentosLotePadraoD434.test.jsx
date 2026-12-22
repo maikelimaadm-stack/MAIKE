@@ -20,7 +20,9 @@ const enviar = () => fireEvent.submit(document.querySelector("form"));
 // D-PROD-569: causa, sexo e mãe são campos de escolha (menu suspenso), como nos cadastros.
 async function escolher(rotulo, opcao) {
   await act(async () => { fireEvent.click(screen.getByLabelText(rotulo)); });
-  await act(async () => { fireEvent.click(await screen.findByRole("option", { name: opcao })); });
+  // Espera a opção FORA do `act`: dentro dele, a busca desliga o ambiente de teste e qualquer redesenho vira aviso.
+  const opcaoDaLista = await screen.findByRole("option", { name: opcao });
+  await act(async () => { fireEvent.click(opcaoDaLista); });
 }
 
 describe("D-PROD-434", () => {
@@ -41,7 +43,8 @@ describe("D-PROD-434", () => {
     render(<FormularioAbate lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
     // D-PROD-567: o destino é obrigatório.
     await act(async () => { fireEvent.click(screen.getByLabelText(/^Destino/)); });
-    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Consumo Próprio" })); });
+    const opcaoDaLista = await screen.findByRole("option", { name: "Consumo Próprio" });
+    await act(async () => { fireEvent.click(opcaoDaLista); });
     fireEvent.click(screen.getByRole("checkbox", { name: "Saída de Boi 25 a 36 meses" }));
     fireEvent.change(screen.getByLabelText("Quantidade de Boi 25 a 36 meses"), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/Vivo total/), { target: { value: "16200" } });

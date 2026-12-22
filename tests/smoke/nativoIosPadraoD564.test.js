@@ -4,7 +4,7 @@
  *       iguais; a lista só de chaves não pesquisa e fecha no Concluir.
  *   P2: a troca de uma chave na lista do sistema chega na hora a quem abriu (`aoChavear`), sem fechar a folha.
  *   P3: o recurso `chave` do app instalado: sem ele, ninguém usa a chave do sistema.
- *   P4: "Mostrar no mapa" no iPhone abre a lista do sistema com as chaves; sem o recurso, as chaves da página.
+ *   P4: "Camadas do mapa" no iPhone abre a lista do sistema com as chaves; sem o recurso, as chaves da página.
  *   P5: o voltar do cabeçalho vai marcado e à esquerda.
  *   P6: o código nativo: fundo cinza opaco (nada transparente) nas listas e pop-ups, a chave do sistema, a pesquisa
  *       do sistema, a caixa de marcar em quadrado arredondado, o toque leve e o voltar só com a seta.
@@ -84,7 +84,7 @@ describe("D-PROD-564 — a ponte da lista do sistema", () => {
     const chaves = descreverLista(
       /** @type {any} */ ({
         aberta: true,
-        titulo: "Mostrar no mapa",
+        titulo: "Camadas do mapa",
         opcoes: Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, rotulo: `Camada ${i}`, tipo: "chave", ligado: i % 2 === 0, simbolo: i === 0 ? "map" : null })),
         aoFechar() {},
       }),
@@ -109,9 +109,9 @@ describe("D-PROD-564 — a ponte da lista do sistema", () => {
       useListaDoSistema(
         /** @type {any} */ ({
           aberta: true,
-          titulo: "Mostrar no mapa",
+          titulo: "Camadas do mapa",
           opcoes: [
-            { id: "areas", rotulo: "Mapa de Áreas", tipo: "chave", ligado: true },
+            { id: "areas", rotulo: "Áreas", tipo: "chave", ligado: true },
             { id: "lotes", rotulo: "Lotes", tipo: "chave", ligado: false },
           ],
           aoChavear,
@@ -188,11 +188,11 @@ describe("D-PROD-564 — mostrar no mapa com a chave do sistema", () => {
     });
     expect(estado.plugin.abrirLista).toHaveBeenCalledTimes(1);
     const pedido = estado.plugin.abrirLista.mock.calls[0][0];
-    expect(pedido.titulo).toBe("Mostrar no mapa");
+    expect(pedido.titulo).toBe("Camadas do mapa");
     expect(pedido.pesquisa).toBe(false);
     expect(pedido.opcoes.every((/** @type {any} */ o) => o.tipo === "chave")).toBe(true);
     expect(pedido.opcoes.find((/** @type {any} */ o) => o.id === "lotes")).toMatchObject({ rotulo: "Lotes", ligado: true });
-    expect(pedido.opcoes.find((/** @type {any} */ o) => o.id === "areas")).toMatchObject({ rotulo: "Mapa de Áreas", ligado: false });
+    expect(pedido.opcoes.find((/** @type {any} */ o) => o.id === "areas")).toMatchObject({ rotulo: "Áreas", ligado: false });
 
     await act(async () => {
       estado.ouvintes.listaChaveou({ id: "lotes", ligado: false });

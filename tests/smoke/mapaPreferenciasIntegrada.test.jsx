@@ -12,7 +12,7 @@
  *           aparecem com a permissão que os faz funcionar.
  * PREF-06 — moveend da troca de empresa (antes de a empresa nova ser
  *           enquadrada) não grava a vista da anterior na chave da nova.
- * PREF-07 — resposta tardia do GPS não liga "Localização" no escopo que entrou
+ * PREF-07 — resposta tardia do GPS não liga "Minha localização" no escopo que entrou
  *           depois do pedido.
  */
 import React from 'react';
@@ -221,7 +221,7 @@ const trocarEmpresa = async (empresa) => {
 };
 const abrirFiltros = async () => {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Filtros' })); });
-  return within(screen.getByRole('dialog', { name: 'Filtro' }));
+  return within(screen.getByRole('dialog', { name: 'Filtros' }));
 };
 
 beforeEach(() => {
@@ -250,7 +250,7 @@ describe('PREF-02 — sem "Ver filtros e camadas": mostra o PADRÃO e guarda a p
     expect(desenho.ultimo.areas?.[0]?.length, 'filtro de setor salvo não corta áreas').toBe(2);
     expect(desenho.ultimo.rotulos?.[3], 'hectares do padrão').toBe(true);
     expect(animais(), 'Animais conta todas as categorias').toBe(15);
-    expect(screen.queryByText('Situação do Pasto'), 'cor salva não pinta nem mostra legenda').toBeNull();
+    expect(screen.queryByText('Situação do pasto'), 'cor salva não pinta nem mostra legenda').toBeNull();
     expect(ler(chave('emp-1')), 'preferência guardada, sem reescrita').toMatchObject(PREF_ANA);
   });
 
@@ -265,7 +265,7 @@ describe('PREF-02 — sem "Ver filtros e camadas": mostra o PADRÃO e guarda a p
     expect(lotesDesenhados().visiveis, 'Lotes desligado pelo próprio usuário').toBe(false);
     expect(desenho.ultimo.areas?.[1]).toBe(false);
     expect(animais(), 'só BOI do setor s1').toBe(10);
-    expect(screen.getByText('Situação do Pasto')).toBeInTheDocument();
+    expect(screen.getByText('Situação do pasto')).toBeInTheDocument();
     expect(ler(chave('emp-1'))).toMatchObject(PREF_ANA);
   });
 
@@ -457,7 +457,7 @@ describe('D-PROD-213 — Resumo do Rebanho abre pelo cartão do resumo inferior'
     await abrir();
     const cartao = screen.getByRole('button', { name: 'Resumo do mapa' });
     await act(async () => { fireEvent.click(cartao); });
-    const dialogo = within(await screen.findByRole('dialog', { name: 'Resumo do Rebanho' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Resumo do rebanho' }));
     // D-PROD-304: o painel carrega no primeiro toque (sob demanda): espera o conteúdo.
     expect(await dialogo.findByRole('tab', { name: 'Rebanho' })).toHaveAttribute('aria-selected', 'true');
     expect(dialogo.getAllByText('15').length).toBeGreaterThan(0);

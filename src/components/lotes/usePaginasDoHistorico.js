@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { listarHistoricoMovimentacoesPagina } from "@/services/loteManejoService";
 import { getMapaCacheSnapshot, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { ESCOPO_AREA, ESCOPO_LOTES, filtrarMovimentacoes } from "@/domain/lotes/historicoMovimentacoes";
+import { t } from "@/lib/i18n";
 
 /*
  * Movimentações do histórico (D-PROD-94/123): a consulta paginada do servidor
@@ -86,7 +87,7 @@ export function usePaginasDoHistorico({ empresaId, escopo, areaId = null, loteId
         return { origem: "servidor", ...pagina };
       } catch (erro) {
         if (pageParam) throw erro;
-        const cache = await doCache(getApiErrorMessage(erro, "Servidor indisponível"));
+        const cache = await doCache(getApiErrorMessage(erro, t("livestock.servidorIndisponivel", "Servidor indisponível")));
         if (cache.items.length > 0) return cache;
         throw erro;
       }

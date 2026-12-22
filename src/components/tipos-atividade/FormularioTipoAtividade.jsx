@@ -14,6 +14,7 @@ import {
   rotuloMedidoEm,
   rotuloValePara,
 } from "@/components/tipos-atividade/opcoesTipoAtividade";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_TIPO_ATIVIDADE_ID = "formulario-tipo-atividade-base1";
 
@@ -64,12 +65,12 @@ export default function FormularioTipoAtividade({
     if (!formData.grupo_atividade_id?.trim()) missing.push("grupo_atividade_id");
     if (missing.length) {
       setInvalidFields(missing);
-      notifyWarning("Atenção", "Preencha os campos obrigatórios: Nome e Grupo.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatoriosNomeEGrupo", "Preencha os campos obrigatórios: Nome e Grupo."));
       return;
     }
     if (formData.tem_carencia && erroDosDiasDeCarencia(formData.dias_carencia)) {
       setInvalidFields(["dias_carencia"]);
-      notifyWarning("Atenção", "Com carência, informe os dias (de 1 a 365).");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.comCarenciaInformeOsDiasDe1", "Com carência, informe os dias (de 1 a 365)."));
       return;
     }
     const grupo = grupos.find((item) => item.id === formData.grupo_atividade_id);
@@ -95,7 +96,7 @@ export default function FormularioTipoAtividade({
       checked={formData[campo]}
       onChange={readOnly ? undefined : (v) => handleChange(campo, v)}
       disabled={readOnly || isSubmitting}
-      ariaLabel={`Pede ${label.toLowerCase()}`}
+      ariaLabel={t("inventory.pede", "Pede {{label}}", { label: label.toLowerCase() })}
     />
   );
 
@@ -109,32 +110,32 @@ export default function FormularioTipoAtividade({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome"
+        label={t("common.nome", "Nome")}
         required
         span={6}
         hasValue={Boolean(formData.nome?.trim())}
         locked={readOnly}
         disabled={readOnly || isSubmitting}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Nome do tipo de atividade"
+          placeholder={t("inventory.nomeDoTipoDeAtividade", "Nome do tipo de atividade")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
 
       <B1Field
-        label="Grupo"
+        label={t("inventory.grupo", "Grupo")}
         required
         span={6}
         hasValue={Boolean(formData.grupo_atividade_id)}
         locked={readOnly}
         disabled={readOnly || isSubmitting}
-        error={invalidFields.includes("grupo_atividade_id") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("grupo_atividade_id") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         {readOnly ? (
           <input type="text" readOnly value={grupoLabel.toUpperCase()} className={B1_FIELD_CTL_CLS} />
@@ -145,20 +146,20 @@ export default function FormularioTipoAtividade({
               handleChange("grupo_atividade_id", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
-            aria-label="Grupo"
+            aria-label={t("inventory.grupo", "Grupo")}
           >
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {grupos.map((grupo) => (
               <option key={grupo.id} value={grupo.id}>
                 {String(grupo.nome_grupo || "").toUpperCase()}
-                {grupo.ativo === false ? " (INATIVO)" : ""}
+                {grupo.ativo === false ? t("inventory.inativo", " (INATIVO)") : ""}
               </option>
             ))}
           </B1Select>
         )}
       </B1Field>
 
-      <B1Field label="Vale para" span={6} hasValue locked={readOnly} disabled={readOnly || isSubmitting}>
+      <B1Field label={t("inventory.valePara", "Vale para")} span={6} hasValue locked={readOnly} disabled={readOnly || isSubmitting}>
         {readOnly ? (
           <input type="text" readOnly value={rotuloValePara(formData.vale_para)} className={B1_FIELD_CTL_CLS} />
         ) : (
@@ -166,7 +167,7 @@ export default function FormularioTipoAtividade({
             value={formData.vale_para}
             onChange={(e) => handleChange("vale_para", e.target.value)}
             className={B1_FIELD_CTL_CLS}
-            aria-label="Vale para"
+            aria-label={t("inventory.valePara", "Vale para")}
           >
             {VALE_PARA_OPCOES.map((o) => (
               <option key={o.value} value={o.value}>
@@ -177,7 +178,7 @@ export default function FormularioTipoAtividade({
         )}
       </B1Field>
 
-      <B1Field label="Medido em" span={6} hasValue locked={readOnly} disabled={readOnly || isSubmitting}>
+      <B1Field label={t("inventory.medidoEm", "Medido em")} span={6} hasValue locked={readOnly} disabled={readOnly || isSubmitting}>
         {readOnly ? (
           <input type="text" readOnly value={rotuloMedidoEm(formData.medido_em)} className={B1_FIELD_CTL_CLS} />
         ) : (
@@ -185,7 +186,7 @@ export default function FormularioTipoAtividade({
             value={formData.medido_em}
             onChange={(e) => handleChange("medido_em", e.target.value)}
             className={B1_FIELD_CTL_CLS}
-            aria-label="Medido em"
+            aria-label={t("inventory.medidoEm", "Medido em")}
           >
             {MEDIDO_EM_OPCOES.map((o) => (
               <option key={o.value} value={o.value}>
@@ -196,13 +197,13 @@ export default function FormularioTipoAtividade({
         )}
       </B1Field>
 
-      <B1TituloGrupo titulo="O lançamento pede" secao />
-      {chave("pede_produto", "Produto")}
-      {chave("pede_maquina", "Máquina")}
-      {chave("pede_mao_de_obra", "Mão de obra")}
+      <B1TituloGrupo titulo={t("inventory.oLancamentoPede", "O lançamento pede")} secao />
+      {chave("pede_produto", t("inventory.produto", "Produto"))}
+      {chave("pede_maquina", t("inventory.maquina", "Máquina"))}
+      {chave("pede_mao_de_obra", t("activities.maoDeObra", "Mão de obra"))}
 
       <B1ChaveRow
-        label="Carência"
+        label={t("inventory.carencia", "Carência")}
         span={6}
         checked={formData.tem_carencia}
         onChange={
@@ -214,35 +215,35 @@ export default function FormularioTipoAtividade({
               }
         }
         disabled={readOnly || isSubmitting}
-        ariaLabel="Tem carência"
+        ariaLabel={t("inventory.temCarencia", "Tem carência")}
       />
       {formData.tem_carencia ? (
         <B1Field
-          label="Dias"
+          label={t("common.dias", "Dias")}
           required
           span={6}
           hasValue={Boolean(String(formData.dias_carencia ?? "").trim())}
           locked={readOnly}
           disabled={readOnly || isSubmitting}
           error={invalidFields.includes("dias_carencia") ? erroDosDiasDeCarencia(formData.dias_carencia) || undefined : undefined}
-          dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">de 1 a 365 dias</p>}
+          dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">{t("inventory.de1A365Dias", "de 1 a 365 dias")}</p>}
         >
           <input
             type="text"
             inputMode="numeric"
             value={formData.dias_carencia}
             onChange={(e) => handleChange("dias_carencia", e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
-            placeholder="Ex.: 30"
+            placeholder={t("inventory.ex30", "Ex.: 30")}
             className={`${B1_FIELD_CTL_CLS} text-right tabular-nums`}
             readOnly={readOnly}
-            aria-label="Dias de carência"
+            aria-label={t("inventory.diasDeCarencia", "Dias de carência")}
             aria-invalid={invalidFields.includes("dias_carencia")}
           />
         </B1Field>
       ) : null}
 
       <B1Field
-        label="Descrição"
+        label={t("inventory.descricao", "Descrição")}
         span={12}
         hasValue={Boolean(formData.descricao?.trim())}
         locked={readOnly}
@@ -251,7 +252,7 @@ export default function FormularioTipoAtividade({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="Descrição do tipo de atividade"
+          placeholder={t("inventory.descricaoDoTipoDeAtividade", "Descrição do tipo de atividade")}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -259,19 +260,19 @@ export default function FormularioTipoAtividade({
       </B1Field>
 
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={6}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={readOnly || isSubmitting}
-        ariaLabel="Tipo de atividade ativo"
+        ariaLabel={t("inventory.tipoDeAtividadeAtivo", "Tipo de atividade ativo")}
       />
 
       {!toolbarActions ? (
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>
@@ -282,7 +283,7 @@ export default function FormularioTipoAtividade({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={isEditing ? "Editar Tipo de Atividade" : "Novo Tipo de Atividade"}
+      title={isEditing ? t("inventory.editarTipoDeAtividade", "Editar Tipo de Atividade") : t("inventory.novoTipoDeAtividade", "Novo Tipo de Atividade")}
     >
       {formBody}
     </CadastroFormShell>

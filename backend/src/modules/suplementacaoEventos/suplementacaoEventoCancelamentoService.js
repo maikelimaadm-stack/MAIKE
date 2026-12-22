@@ -327,7 +327,7 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
   if (lotesN.some((l) => !nulo(l.dados?.dias_periodo))) throw bloqueado('periodo_fechado');
 
   // 6. Gado movimentado depois nas áreas do lançamento (a regra da tela, agora no servidor).
-  //    As linhas das áreas (`AreaPastagem` FOR UPDATE, em ordem de id) são a MESMA trava que os
+  //    As linhas das áreas (`travarAreas`, em ordem de id) são a MESMA trava que os
   //    comandos do ledger do rebanho tomam antes de gravar a MovimentacaoMapa: com elas, ou a
   //    movimentação espera este cancelamento, ou ele a vê e recusa. A checagem se repete logo antes
   //    da auditoria (fim da transação) para os escritores genéricos, que ainda não tomam a trava.
@@ -499,10 +499,11 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     })
     : null;
 
-  // 13. Numeração no FIM e releitura do estorno.
+  // 13. Numeração no FIM, na ordem dos efeitos (a devolução saiu antes da baixa, passo 10): o recálculo do custo refaz os
+  //     movimentos pelo número (D-PROD-702). Depois, a releitura dos estornos.
+  await numerarMovimentos(tx, cli, [estornoDevolucao?.r.movimento.id, estorno?.r.movimento.id].filter((x) => typeof x === 'string'));
   let resumoEstorno = null;
   if (estorno) {
-    await numerarMovimentos(tx, cli, [estorno.r.movimento.id]);
     const entrada = await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: estorno.r.movimento.id } } });
     const original = await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: estorno.r.original.id } } });
     auditorias.push({ acao: 'create', entidade: ENTIDADE_MOVIMENTO, entidadeId: entrada.id, dadosNovos: movimentoPublico(entrada) });
@@ -523,10 +524,9 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     };
   }
 
-  // 13b. D-PROD-443: o estorno da devolução, numerado e auditado.
+  // 13b. D-PROD-443: o estorno da devolução, auditado.
   let resumoEstornoDevolucao = null;
   if (estornoDevolucao) {
-    await numerarMovimentos(tx, cli, [estornoDevolucao.r.movimento.id]);
     const saida = await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: estornoDevolucao.r.movimento.id } } });
     const original = await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: estornoDevolucao.r.original.id } } });
     auditorias.push({ acao: 'create', entidade: ENTIDADE_MOVIMENTO, entidadeId: saida.id, dadosNovos: movimentoPublico(saida) });

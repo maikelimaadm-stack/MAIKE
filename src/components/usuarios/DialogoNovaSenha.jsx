@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import * as DialogoUi from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { t, tn } from "@/lib/i18n";
 
 // O diálogo de `ui/` é JS sem tipos de props; aqui é usado como está (só o tipo é aberto).
 const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } = /** @type {Record<string, any>} */ (DialogoUi);
@@ -16,11 +17,11 @@ export const SENHA_MAXIMA = 512;
  * @returns {string|null}
  */
 export const validarNovaSenhaDigitada = ({ atual = "", nova, confirmacao, pedirAtual = false }) => {
-  if (pedirAtual && !atual) return "Informe a senha atual.";
-  if (nova.length < SENHA_MINIMA) return `A nova senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`;
-  if (nova.length > SENHA_MAXIMA) return `A nova senha pode ter no máximo ${SENHA_MAXIMA} caracteres.`;
-  if (nova !== confirmacao) return "A confirmação não é igual à nova senha.";
-  if (pedirAtual && nova === atual) return "A nova senha precisa ser diferente da senha atual.";
+  if (pedirAtual && !atual) return t("authentication.informeASenhaAtual", "Informe a senha atual.");
+  if (nova.length < SENHA_MINIMA) return t("authentication.aNovaSenhaPrecisaTerPeloMenos2", "A nova senha precisa ter pelo menos {{SENHA_MINIMA}} caracteres.", { SENHA_MINIMA });
+  if (nova.length > SENHA_MAXIMA) return t("authentication.aNovaSenhaPodeTerNoMaximo", "A nova senha pode ter no máximo {{SENHA_MAXIMA}} caracteres.", { SENHA_MAXIMA });
+  if (nova !== confirmacao) return t("authentication.confirmacaoDiferente", "A confirmação não é igual à nova senha.");
+  if (pedirAtual && nova === atual) return t("authentication.aNovaSenhaPrecisaSerDiferenteDa", "A nova senha precisa ser diferente da senha atual.");
   return null;
 };
 
@@ -101,8 +102,8 @@ export default function DialogoNovaSenha({
               type="password"
               value={atual}
               onChange={(e) => setAtual(e.target.value)}
-              aria-label="Senha atual"
-              placeholder="Senha atual"
+              aria-label={t("authentication.senhaAtual", "Senha atual")}
+              placeholder={t("authentication.senhaAtual", "Senha atual")}
               autoComplete="current-password"
               data-testid={`${testId}-atual`}
             />
@@ -111,8 +112,8 @@ export default function DialogoNovaSenha({
             type="password"
             value={nova}
             onChange={(e) => setNova(e.target.value)}
-            aria-label="Nova senha"
-            placeholder="Nova senha"
+            aria-label={t("authentication.novaSenha", "Nova senha")}
+            placeholder={t("authentication.novaSenha", "Nova senha")}
             autoComplete="new-password"
             data-testid={`${testId}-nova`}
           />
@@ -120,15 +121,15 @@ export default function DialogoNovaSenha({
             type="password"
             value={confirmacao}
             onChange={(e) => setConfirmacao(e.target.value)}
-            aria-label="Confirmar nova senha"
-            placeholder="Confirmar nova senha"
+            aria-label={t("authentication.confirmarNovaSenha", "Confirmar nova senha")}
+            placeholder={t("authentication.confirmarNovaSenha", "Confirmar nova senha")}
             autoComplete="new-password"
             data-testid={`${testId}-confirmacao`}
           />
-          <p className="text-xs text-slate-500">Pelo menos {SENHA_MINIMA} caracteres. Digite a nova senha duas vezes.</p>
+          <p className="text-xs text-slate-500">{tn("authentication.peloMenosCaracteresDigiteANovaSenha", "Pelo menos {{SENHA_MINIMA}} caracteres. Digite a nova senha duas vezes.", { SENHA_MINIMA })}</p>
           {erro ? <p className="text-sm text-red-600" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onFechar} disabled={enviando}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={onFechar} disabled={enviando}>{t("common.cancelar", "Cancelar")}</Button>
             <Button type="submit" disabled={enviando} data-testid={`${testId}-confirmar`}>
               {enviando ? textoEnviando : textoConfirmar}
             </Button>

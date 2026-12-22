@@ -9,12 +9,14 @@ import { CANCELAMENTO_COCHO_HABILITADO, MENSAGEM_ESTORNO_SUSPENSO } from "@/doma
 import CancelarLancamentoCocho from "./CancelarLancamentoCocho";
 import { projecaoDoCartaoDoNivel } from "@/domain/suplementacao/nivelSuplementacao";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { juntarData, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** "2026-11-10" ou ISO → "10/11/2026" (dia civil gravado, sem fuso). @param {any} valor */
 const diaDoLancamento = (valor) => {
   if (!valor) return "-";
   const [ano, mes, dia] = String(valor).split("T")[0].split("-");
-  return `${dia}/${mes}/${ano}`;
+  return juntarData(dia, mes, ano);
 };
 
 /**
@@ -113,9 +115,9 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
   // Erro sem nada guardado: o estado de erro do Histórico de Movimentação (não "nenhum lançamento").
   const falhou = isError && eventos.length === 0;
   const contagem = isLoading || falhou ? null : eventos.length;
-  const noDialogo = useTituloDoHistorico("Histórico do Cocho", contagem);
+  const noDialogo = useTituloDoHistorico(t("livestock.historicoDoCocho2", "Histórico do Cocho"), contagem);
   // Fora do diálogo (sem cabeçalho para o título), o título fica na barra.
-  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[color:var(--ds-texto)]">{`Histórico do Cocho${contagem != null ? ` (${contagem})` : ""}`}</h3>;
+  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[color:var(--ds-texto)]">{t("livestock.historicoDoCocho", "Histórico do Cocho{{valor}}", { valor: contagem != null ? ` (${contagem})` : "" })}</h3>;
 
   if (isLoading) return <MolduraHistorico barra={barra} estado={<EstadoHistorico tipo="carregando" />} />;
 
@@ -124,7 +126,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
   if (eventos.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico />} />;
 
   const aviso = !CANCELAMENTO_COCHO_HABILITADO ? (
-    <div role="note" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">{MENSAGEM_ESTORNO_SUSPENSO}</div>
+    <div role="note" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">{t("livestock.exclusaoTemporariamenteIndisponivel", "Exclusão temporariamente indisponível.")}</div>
   ) : null;
 
   return (
@@ -138,7 +140,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
         const consumoEsperadoCabDia = consumoEsperadoPV > 0 && cabecas > 0 ? consumoEsperadoPV / cabecas : 0;
         const areas = Array.isArray(evento.area_nomes) && evento.area_nomes.length > 0 ? evento.area_nomes.join(", ") : evento.area_nome || "-";
         const pesoMedio = evento.peso_medio_lotes_kg
-          ? `${Number(evento.peso_medio_lotes_kg).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`
+          ? `${numeroNaTela(Number(evento.peso_medio_lotes_kg), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`
           : "-";
 
         return (
@@ -147,7 +149,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
             selos={
               <>
                 <SeloHistorico tom="data">{diaDoLancamento(evento.data_lancamento)}</SeloHistorico>
-                <SeloHistorico>{periodoFechado ? "Fechado" : "Em aberto"}</SeloHistorico>
+                <SeloHistorico>{periodoFechado ? t("livestock.fechado", "Fechado") : t("livestock.emAberto", "Em aberto")}</SeloHistorico>
                 {periodoFechado && consumoEsperadoCabDia > 0 ? <DesvioConsumoTag real={consumoCabDia} esperado={consumoEsperadoCabDia} /> : null}
               </>
             }
@@ -158,16 +160,16 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
               ) : null
             }
           >
-            <LinhaHistorico rotulo="Áreas">{areas}</LinhaHistorico>
-            <LinhaHistorico rotulo="Cabeças">{evento.total_cabecas_afetadas || 0}</LinhaHistorico>
-            <LinhaHistorico rotulo="Peso médio">{pesoMedio}</LinhaHistorico>
-            <LinhaHistorico rotulo="Unidade">{evento.unidade_lancamento || "KG"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.areas", "Áreas")}>{areas}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.cabecas", "Cabeças")}>{evento.total_cabecas_afetadas || 0}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.pesoMedio3", "Peso médio")}>{pesoMedio}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("common.unidade", "Unidade")}>{evento.unidade_lancamento || t("livestock.kg", "KG")}</LinhaHistorico>
 
             {/* Métricas por seção, com a projeção do SSOT no último lançamento (D-PROD-178). */}
             <CardMetricaEvento evento={evento} showProjecao={true} {...(nivel?.evento?.id != null && evento.id === nivel.evento.id ? projecaoDoCartaoDoNivel(nivel) : {})} />
 
-            {evento.observacoes ? <LinhaHistorico rotulo="Observações">{evento.observacoes}</LinhaHistorico> : null}
-            {CANCELAMENTO_COCHO_HABILITADO && index === 0 && bloqueiosPorEvento[evento.id] && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">O gado foi movimentado nas áreas deste cocho depois deste lançamento: ele não pode ser excluído.</div>}
+            {evento.observacoes ? <LinhaHistorico rotulo={t("common.observacoes", "Observações")}>{evento.observacoes}</LinhaHistorico> : null}
+            {CANCELAMENTO_COCHO_HABILITADO && index === 0 && bloqueiosPorEvento[evento.id] && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">{t("livestock.oGadoFoiMovimentadoNasAreasDeste", "O gado foi movimentado nas áreas deste cocho depois deste lançamento: ele não pode ser excluído.")}</div>}
           </CartaoHistorico>
         );
       })}

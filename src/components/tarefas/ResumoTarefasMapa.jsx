@@ -6,6 +6,8 @@ import { Abas, Busca, Chip, Item, Kpis, ListaItens, RodapePilulas, Segmentado, V
 import { STATUS_TAREFA, estaAtrasada, normalizarStatus, textoDoPrazo } from "@/lib/tarefas/regrasDaTarefa";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { ehMinhaTarefa } from "@/lib/tarefas/permissoesDaTarefa";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /*
  * D-PROD-321 — Tarefas, parte 2: o resumo das tarefas no estilo dos detalhes do lote (casca v12), no lugar da
@@ -27,10 +29,10 @@ const TOM_PRIORIDADE = { Urgente: "atencao", Alta: "atencao", Média: "neutro", 
 
 /** As abas: o que cada uma mostra. */
 const ABAS = Object.freeze({
-  pendentes: { rotulo: "Pendentes", entra: (s) => s === PENDENTE },
-  andamento: { rotulo: "Andamento", entra: (s) => s === EM_ANDAMENTO || s === PAUSADA },
-  concluidas: { rotulo: "Concluídas", entra: (s) => s === CONCLUIDA || s === CANCELADA },
-  todas: { rotulo: "Todas", entra: () => true },
+  pendentes: { get rotulo() { return t("activities.pendentes", "Pendentes"); }, entra: (s) => s === PENDENTE },
+  andamento: { get rotulo() { return t("activities.andamento", "Andamento"); }, entra: (s) => s === EM_ANDAMENTO || s === PAUSADA },
+  concluidas: { get rotulo() { return t("activities.concluidas", "Concluídas"); }, entra: (s) => s === CONCLUIDA || s === CANCELADA },
+  todas: { get rotulo() { return t("activities.todas", "Todas"); }, entra: () => true },
 });
 const ABA_PADRAO = "pendentes";
 
@@ -183,7 +185,7 @@ function RotuloAba({ nome, n }) {
  *   `agora`: o relógio (ms) — só para testes; sem ele, o do aparelho (conferido a cada minuto).
  *   `fuso`: o fuso da fazenda (`Empresa.fuso_horario`, D-PROD-567); sem ele, o padrão das tarefas (o do servidor).
  */
-export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, prioridadeDe, hoje, fuso = null, agora, usuarioId = null, titulo = "Tarefas", sub = "", anim = null }) {
+export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, prioridadeDe, hoje, fuso = null, agora, usuarioId = null, titulo = t("activities.tarefas", "Tarefas"), sub = "", anim = null }) {
   const [pref, setPref] = React.useState(lerPreferencia);
   const [busca, setBusca] = React.useState("");
   const mudarPref = (/** @type {Partial<{ aba: string, quem: "minhas" | "todas" }>} */ parte) => {
@@ -236,30 +238,30 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
   const kpis =
     aba === "concluidas"
       ? [
-          { chave: "concluidas", rotulo: "Concluídas", valor: encerradas.filter((x) => x.status === CONCLUIDA).length },
-          { chave: "canceladas", rotulo: "Canceladas", valor: encerradas.filter((x) => x.status === CANCELADA).length },
+          { chave: "concluidas", rotulo: t("activities.concluidas", "Concluídas"), valor: encerradas.filter((x) => x.status === CONCLUIDA).length },
+          { chave: "canceladas", rotulo: t("activities.canceladas", "Canceladas"), valor: encerradas.filter((x) => x.status === CANCELADA).length },
         ]
       : [
-          { chave: "pendentes", rotulo: "Pendentes", valor: abertas.filter((x) => x.status === PENDENTE).length },
-          { chave: "andamento", rotulo: "Andamento", valor: abertas.filter((x) => x.status === EM_ANDAMENTO || x.status === PAUSADA).length },
-          { chave: "atrasadas", rotulo: "Atrasadas", valor: abertas.filter((x) => x.atrasada).length, cor: "var(--ds-erro)" },
+          { chave: "pendentes", rotulo: t("activities.pendentes", "Pendentes"), valor: abertas.filter((x) => x.status === PENDENTE).length },
+          { chave: "andamento", rotulo: t("activities.andamento", "Andamento"), valor: abertas.filter((x) => x.status === EM_ANDAMENTO || x.status === PAUSADA).length },
+          { chave: "atrasadas", rotulo: t("activities.atrasadas", "Atrasadas"), valor: abertas.filter((x) => x.atrasada).length, cor: "var(--ds-erro)" },
         ];
 
   const abas = Object.entries(ABAS).map(([id, def]) => ({ id, rotulo: <RotuloAba nome={def.rotulo} n={contagem[id]} /> }));
 
   const rodape = onNova ? (
-    <RodapePilulas rotulo="Ações das tarefas" itens={[{ chave: "nova", rotulo: "Nova tarefa", icone: Plus, principal: true, onClick: onNova }]} />
+    <RodapePilulas rotulo={t("activities.acoesDasTarefas", "Ações das tarefas")} itens={[{ chave: "nova", rotulo: t("activities.novaTarefa", "Nova tarefa"), icone: Plus, principal: true, onClick: onNova }]} />
   ) : null;
 
   const vazio = busca.trim()
-    ? "Nenhuma tarefa com esse nome."
+    ? t("activities.nenhumaTarefaComEsseNome", "Nenhuma tarefa com esse nome.")
     : aba === "pendentes"
-      ? "Nenhuma tarefa pendente."
+      ? t("activities.nenhumaTarefaPendente", "Nenhuma tarefa pendente.")
       : aba === "andamento"
-        ? "Nenhuma tarefa em andamento."
+        ? t("activities.nenhumaTarefaEmAndamento", "Nenhuma tarefa em andamento.")
         : aba === "concluidas"
-          ? "Nenhuma tarefa concluída ou cancelada."
-          : "Nenhuma tarefa.";
+          ? t("activities.nenhumaTarefaConcluidaOuCancelada", "Nenhuma tarefa concluída ou cancelada.")
+          : t("activities.nenhumaTarefa", "Nenhuma tarefa.");
 
   return (
     <CascaDetalhe
@@ -269,15 +271,15 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
       className="mk-dp-tarefas"
       // D-PROD-325: de volta dos detalhes, a lista entra deslizando como nas telas do lote.
       anim={anim}
-      cabecalhoDoCorpo={<Abas abas={abas} ativa={ABAS[aba] ? aba : ABA_PADRAO} onMudar={(id) => mudarPref({ aba: id })} rotulo="Tarefas" />}
+      cabecalhoDoCorpo={<Abas abas={abas} ativa={ABAS[aba] ? aba : ABA_PADRAO} onMudar={(id) => mudarPref({ aba: id })} rotulo={t("activities.tarefas", "Tarefas")} />}
     >
-      <Busca valor={busca} onMudar={setBusca} placeholder="Buscar tarefa" rotulo="Buscar tarefa pelo nome" />
+      <Busca valor={busca} onMudar={setBusca} placeholder={t("activities.buscarTarefa", "Buscar tarefa")} rotulo={t("activities.buscarTarefaPeloNome", "Buscar tarefa pelo nome")} />
       {usuarioId ? (
         <Segmentado
-          rotulo="De quem são as tarefas"
+          rotulo={t("activities.deQuemSaoAsTarefas", "De quem são as tarefas")}
           opcoes={[
-            { valor: "minhas", rotulo: "Minhas tarefas" },
-            { valor: "todas", rotulo: "Todas" },
+            { valor: "minhas", rotulo: t("activities.minhasTarefas", "Minhas tarefas") },
+            { valor: "todas", rotulo: t("activities.todas", "Todas") },
           ]}
           valor={soMinhas ? "minhas" : "todas"}
           onMudar={(v) => mudarPref({ quem: v === "minhas" ? "minhas" : "todas" })}
@@ -285,35 +287,35 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
       ) : null}
       <Kpis colunas={kpis.length} itens={kpis} />
       {lista.length ? (
-        <ListaItens titulo={`${ABAS[aba]?.rotulo || "Tarefas"} (${lista.length})`} rotulo={`Tarefas: ${ABAS[aba]?.rotulo || ""}`.trim()}>
-          {lista.map(({ t, status, atrasada, prazo, prioridade }) => {
-            const local = t?.area_nome || t?.lote_nome || (t?.setor_nome ? `${t.setor_nome} (sem pasto)` : "Sem local");
-            const meta = [local, prazo ? `Prazo ${prazo}` : "Sem prazo", nomesDosResponsaveis(t) || "Sem responsável"].join(" · ");
+        <ListaItens titulo={`${ABAS[aba]?.rotulo || t("activities.tarefas", "Tarefas")} (${lista.length})`} rotulo={t("activities.tarefas2", "Tarefas: {{aba}}", { aba: ABAS[aba]?.rotulo || "" }).trim()}>
+          {lista.map(({ t: tt, status, atrasada, prazo, prioridade }) => {
+            const local = tt?.area_nome || tt?.lote_nome || (tt?.setor_nome ? t("activities.semPasto", "{{setor}} (sem pasto)", { setor: tt.setor_nome }) : t("activities.semLocal", "Sem local"));
+            const meta = [local, prazo ? t("activities.prazo2", "Prazo {{prazo}}", { prazo }) : t("activities.semPrazo", "Sem prazo"), nomesDosResponsaveis(tt) || t("maps.semResponsavel", "Sem responsável")].join(" · ");
             const linhaDeBaixo = (
               <span className="inline-flex flex-wrap items-center gap-1.5">
-                {status === PAUSADA ? <Chip tom="neutro">Pausada</Chip> : <span>{status}</span>}
+                {status === PAUSADA ? <Chip tom="neutro">{t("activities.pausada", "Pausada")}</Chip> : <span>{mostrarGravado(status)}</span>}
                 {atrasada ? (
                   <Chip tom="atencao" style={{ background: "var(--ds-erro-fundo)", color: "var(--ds-erro)" }} data-mk-selo="atrasada">
-                    ATRASADA
+                    {t("activities.atrasada", "ATRASADA")}
                   </Chip>
                 ) : null}
                 {/* D-PROD-324: feita ou alterada sem internet e ainda não enviada. */}
-                {t?._isOffline ? <span>· aguardando envio</span> : null}
-                <Contador icone={MessageSquare} n={t?.qtd_comentarios} nome="comentários" />
-                <Contador icone={Paperclip} n={t?.qtd_anexos} nome="anexos" />
+                {tt?._isOffline ? <span>{t("activities.aguardandoEnvio2", "· aguardando envio")}</span> : null}
+                <Contador icone={MessageSquare} n={tt?.qtd_comentarios} nome={t("activities.comentarios2", "comentários")} />
+                <Contador icone={Paperclip} n={tt?.qtd_anexos} nome={t("activities.anexos", "anexos")} />
               </span>
             );
             return (
               <Item
-                key={t?.id}
+                key={tt?.id}
                 icone={ClipboardList}
                 cor={COR_PRIORIDADE[prioridade] || COR_PRIORIDADE.Média}
-                titulo={String(t?.titulo || "Tarefa")}
+                titulo={String(tt?.titulo || t("activities.tarefa3", "Tarefa"))}
                 meta={meta}
                 sub={linhaDeBaixo}
-                chip={<Chip tom={TOM_PRIORIDADE[prioridade] || "neutro"}>{prioridade}</Chip>}
+                chip={<Chip tom={TOM_PRIORIDADE[prioridade] || "neutro"}>{mostrarGravado(prioridade, "prioridade")}</Chip>}
                 chevron
-                onClick={() => onAbrir(t)}
+                onClick={() => onAbrir(tt)}
               />
             );
           })}

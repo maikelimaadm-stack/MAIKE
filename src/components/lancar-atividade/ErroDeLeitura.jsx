@@ -3,6 +3,7 @@ import "@/styles/lancar-atividade.css";
 import { useCelular } from "@/components/common/MobileSheet";
 import { B1LinhaAcao, B1LinhaAviso, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
 import { Nota } from "@/components/lotes/LancLotePadrao";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-567 — a leitura que falhou (sem internet ou erro do servidor) não vira lista vazia: a nota de alerta de
@@ -19,7 +20,7 @@ export default function ErroDeLeitura({ texto, onTentarDeNovo = null, testId = "
         <B1LinhaAviso tom="erro">{texto}</B1LinhaAviso>
         {onTentarDeNovo ? (
           <B1LinhasGrupo>
-            <B1LinhaAcao rotulo="Tentar de novo" aoTocar={onTentarDeNovo} semIcone testId={`${testId}-tentar`} />
+            <B1LinhaAcao rotulo={t("activities.tentarDeNovo", "Tentar de novo")} aoTocar={onTentarDeNovo} semIcone testId={`${testId}-tentar`} />
           </B1LinhasGrupo>
         ) : null}
       </div>
@@ -30,7 +31,7 @@ export default function ErroDeLeitura({ texto, onTentarDeNovo = null, testId = "
       <Nota alerta>{texto}</Nota>
       {onTentarDeNovo ? (
         <button type="button" className="mk-ati__link" onClick={onTentarDeNovo} data-testid={`${testId}-tentar`}>
-          Tentar de novo
+          {t("activities.tentarDeNovo", "Tentar de novo")}
         </button>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import ChaveDoSistema from "@/components/common/ChaveDoSistema";
+import { t } from "@/lib/i18n";
 
 /**
  * Sim/Não estilo central de vendas (`ChaveSimNao` — CONTROLE-DE-ESTOQUE).
@@ -30,7 +31,7 @@ export default function B1Switch({
     <span className={cn("b1-switch-wrap", className)}>
       <ChaveDoSistema id={id} checked={checked} disabled={disabled} onChange={onChange} ariaLabel={ariaLabel} testId={testId} />
       {showText ? (
-        <span className="b1-switch__text" data-parte="valor">{checked ? "Sim" : "Não"}</span>
+        <span className="b1-switch__text" data-parte="valor">{checked ? t("common.sim", "Sim") : t("common.nao", "Não")}</span>
       ) : null}
     </span>
   );

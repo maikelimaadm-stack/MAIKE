@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Regras puras do lote no mapa (P1.2, D-PROD-18).
  *
@@ -47,6 +48,6 @@ export const nomeDaAreaDoMovimento = (nomeGravado, areaId, areas) => {
   if (gravado) return gravado;
   if (!areaId) return '';
   const nome = String(areaPorId(areas, areaId)?.nome ?? '').trim();
-  return nome || `Área …${String(areaId).slice(-6)}`;
+  return nome || t("livestock.area2", "Área …{{valor}}", { valor: String(areaId).slice(-6) });
 };
 

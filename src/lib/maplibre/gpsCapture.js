@@ -3,6 +3,7 @@
  * Sem dependência de React/MapLibre — testáveis com mock de Geolocation.
  */
 import { isFiniteNumber, isValidLatLng } from "@/lib/geografia/coords.js";
+import { t } from "@/lib/i18n";
 
 /** Precisão acima deste limiar gera aviso (não bloqueia marcar). */
 export const PRECISAO_AVISO_METROS = 30;
@@ -80,15 +81,15 @@ export function parseGeolocationPosition(position, opts = {}) {
  * @returns {string}
  */
 export function mensagemErroGeolocation(error) {
-  if (!error) return "Erro desconhecido no GPS.";
+  if (!error) return t("maps.erroDesconhecidoNoGps", "Erro desconhecido no GPS.");
   const code = error.code;
-  if (code === 1) return "Permissão de localização negada. Ative o GPS nas configurações do navegador.";
-  if (code === 2) return "Localização indisponível no momento. Verifique o sinal do GPS.";
-  if (code === 3) return "Tempo esgotado ao obter a localização. Tente novamente.";
+  if (code === 1) return t("maps.permissaoDeLocalizacaoNegadaAtiveOGps", "Permissão de localização negada. Ative o GPS nas configurações do navegador.");
+  if (code === 2) return t("maps.localizacaoIndisponivelNoMomentoVerifiqueOSinal", "Localização indisponível no momento. Verifique o sinal do GPS.");
+  if (code === 3) return t("maps.tempoEsgotadoAoObterALocalizacaoTente", "Tempo esgotado ao obter a localização. Tente novamente.");
   if (typeof error.message === "string" && error.message.trim()) {
-    return `Erro no GPS: ${error.message}`;
+    return t("maps.erroNoGps2", "Erro no GPS: {{message}}", { message: error.message });
   }
-  return "Erro no GPS.";
+  return t("maps.erroNoGps", "Erro no GPS.");
 }
 
 /**
@@ -96,12 +97,12 @@ export function mensagemErroGeolocation(error) {
  */
 export function checarSuporteGeolocation() {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
-    return { ok: false, reason: "GPS não disponível neste dispositivo ou navegador." };
+    return { ok: false, reason: t("maps.gpsNaoDisponivelNesteDispositivoOuNavegador", "GPS não disponível neste dispositivo ou navegador.") };
   }
   if (typeof window !== "undefined" && window.isSecureContext === false) {
     return {
       ok: false,
-      reason: "Geolocalização exige HTTPS (ou localhost). Abra o app em um contexto seguro.",
+      reason: t("maps.geolocalizacaoExigeHttpsOuLocalhostAbraO", "Geolocalização exige HTTPS (ou localhost). Abra o app em um contexto seguro."),
     };
   }
   return { ok: true };

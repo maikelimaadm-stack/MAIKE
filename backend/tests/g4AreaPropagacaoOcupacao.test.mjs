@@ -260,6 +260,7 @@ describe('G4 — ocupação derivada na leitura', () => {
 describe('G4 — renumeração de áreas', () => {
   test('troca 1↔2 numa operação só, audita e alinha a sequência', async () => {
     const A = await conta();
+    await garantirEmpresaDeTeste(prisma(), A.clienteId, 'e1');
     const s = await setor(A.clienteId, 'e1', 'RETIRO');
     const r1 = await req('POST', '/areas-pastagem', A.token, { empresa_id: 'e1', setor_id: s.id, nome: 'P1', tamanho_hectares: 1 });
     const r2 = await req('POST', '/areas-pastagem', A.token, { empresa_id: 'e1', setor_id: s.id, nome: 'P2', tamanho_hectares: 1 });

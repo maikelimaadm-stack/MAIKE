@@ -614,5 +614,19 @@ export const esquecerCacheDoTenant = async (tenantId) => {
   );
 };
 
+/**
+ * D-PROD-655 — "Apagar cópias do aparelho": tira a cópia do mapa de UMA empresa (as chaves por empresa). Fila e
+ * pendências não são tocadas. Nunca lança.
+ * @param {string|null|undefined} empresaId
+ */
+export const esquecerCacheDaEmpresa = async (empresaId) => {
+  if (!empresaId) return;
+  await Promise.all(
+    CACHE_KEYS.filter((k) => !isChaveDoTenant(k)).map((cacheKey) =>
+      deleteEntityCacheRecord(chaveDeArmazenamento(cacheKey), String(empresaId)).catch(() => {})
+    )
+  );
+};
+
 /** Reinicia a política. Existe para teste (a aplicação zera só no logout). */
 export const __resetMapaCachePolicy = zerarPolitica;

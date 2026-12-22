@@ -23,9 +23,12 @@ import { PESAGEM, ehGrupoPastoCategoria } from '@/domain/lotes/manejoRebanho';
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { calcularSituacaoPasto } from '@/domain/mapa/mapaGeralDerivados';
 import { figuraDaPosicao, figuraDoGrupo, mapaDeCategorias } from '@/assets/icones/lotes';
-import { categoriaDoGrupo, nomeDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
+import { categoriaDoGrupoNaTela, nomeDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
 import { KG_POR_UA, somarUa, uaDoGrupo } from '@/domain/pastagem/unidadeAnimal';
-import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, TEXTO_SEM_CAPIM, ehPasto, textoDaEstimativa } from '@/domain/pastagem/capacidadeDoPasto';
+import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPIM, ehPasto, textoDaEstimativa, textoSemCapacidade } from '@/domain/pastagem/capacidadeDoPasto';
+import { juntarData, numeroNaTela } from '@/lib/regional/formato';
+import { t, textoEmPortugues } from '@/lib/i18n';
+import { mostrarGravado, mostrarListaGravada } from '@/lib/i18n/gravados';
 
 export const VAZIO = '—';
 /** 1 UA = 450 kg de peso vivo, a única regra (D-PROD-465; ver unidadeAnimal.js). */
@@ -40,11 +43,22 @@ export const PROXIMA_PESAGEM_DIAS = 60;
 export const DIAS_AVISO_IDENTIFICADOR = 30;
 
 /** Seções dos campos do lote (grupos da tabela e do "Configurar tabela"). */
+/* Estes nomes são o id da seção (filtros e comparações); na tela sai `rotuloDaSecao(id)`. */
 export const SECOES_LOTE = ['Alertas', 'Lotação', 'Pesagem', 'Identificação'];
 /** Seções abertas na vista Lote e na tela do lote (os alertas viram avisos). */
 export const SECOES_DO_LOTE = ['Lotação', 'Pesagem', 'Identificação'];
 /** Seções das colunas padrão da Lista. */
 export const SECOES_PADRAO = ['Alertas', 'Lotação', 'Pesagem'];
+
+/** @type {Record<string, string>} */
+const ROTULO_DA_SECAO = Object.freeze({
+  get Alertas() { return t("livestock.alertas", "Alertas"); },
+  get Lotação() { return t("livestock.lotacao", "Lotação"); },
+  get Pesagem() { return t("livestock.pesagem", "Pesagem"); },
+  get Identificação() { return t("livestock.identificacao", "Identificação"); },
+});
+/** O nome da seção no idioma da tela. @param {string} secao */
+export const rotuloDaSecao = (secao) => ROTULO_DA_SECAO[secao] ?? secao;
 
 export const TONS = {
   ok: { texto: '#166534', fundo: '#f0fdf4', borda: '#bbf7d0' },
@@ -80,7 +94,7 @@ const DIA_MS = 86400000;
  * @typedef {{ tipo: 'pesagem'|'intervalo', nivel: 1|2, rotuloTipo: string, valor: string, frase: string, tom: Tom }} Alerta
  */
 
-/** Atenção se algum alerta nível 2; senão Em dia (tom 'ok'). @typedef {{ rotulo: 'Atenção'|'Em dia', tom: Tom }} Situacao */
+/** Atenção se algum alerta nível 2; senão Em dia (tom 'ok'). @typedef {{ rotulo: string, tom: Tom }} Situacao */
 
 /**
  * @typedef {{ ultima: string|null, medido: boolean|null, intervalo: number|null, proxima: string|null,
@@ -204,7 +218,7 @@ export function fmtNum(v, casas = 2) {
   if (n === null) return VAZIO;
   let r = Number(n.toFixed(casas));
   if (r === 0) r = 0; // evita "-0,00"
-  return r.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return numeroNaTela(r, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
 /** Inteiro pt-BR (arredonda). @param {unknown} v */
@@ -254,7 +268,7 @@ const somaDias = (s, n) => {
 export function fmtData(v) {
   const d = dataLocal(v);
   if (!d) return VAZIO;
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  return juntarData(String(d.getDate()).padStart(2, '0'), String(d.getMonth() + 1).padStart(2, '0'), d.getFullYear());
 }
 
 /** → 'dd/mm'. @param {unknown} v */
@@ -326,8 +340,8 @@ const faixaDe = (cab, uaHa) => {
 
 /** Rótulo curto do fato que gravou a base da projeção. */
 const ROTULO_BASE = Object.freeze({
-  ENTRADA: 'ENTRADA', PESAGEM: 'PESAGEM', SALDO_ABERTURA: 'ABERTURA', TRANSFERENCIA: 'TRANSF.',
-  MUDANCA_CATEGORIA: 'MUD. CAT.', JUNCAO: 'JUNÇÃO', NASCIMENTO: 'NASCIMENTO',
+  get ENTRADA() { return t("livestock.entrada2", "ENTRADA"); }, get PESAGEM() { return t("livestock.pesagem2", "PESAGEM"); }, get SALDO_ABERTURA() { return t("livestock.abertura", "ABERTURA"); }, get TRANSFERENCIA() { return t("livestock.transf", "TRANSF."); },
+  get MUDANCA_CATEGORIA() { return t("livestock.mudCat", "MUD. CAT."); }, get JUNCAO() { return t("livestock.juncao", "JUNÇÃO"); }, get NASCIMENTO() { return t("livestock.nascimento2", "NASCIMENTO"); },
 });
 
 /** Colunas de largura fixa; as demais crescem com o conteúdo a partir de 84 px. */
@@ -377,14 +391,14 @@ const ocupacaoDe = (l) => (l.ua !== null && l.diasPastejo !== null ? l.ua * l.di
 /**
  * @param {string} chave
  * @param {CampoDef['secao']} secao
- * @param {string} rotulo
- * @param {string} dica
+ * @param {() => string} rotulo lido ao mostrar (o idioma pode mudar)
+ * @param {(() => string)|''} dica
  * @param {(l: LoteVm) => Celula} get
  * @param {(m: ModeloDetalhes) => string} [total]
  * @returns {CampoDef}
  */
 const campo = (chave, secao, rotulo, dica, get, total = () => '') => ({
-  chave, secao, rotulo, dica, largura: LARGURA[chave] || LARGURA_PADRAO, get, total,
+  chave, secao, get rotulo() { return rotulo(); }, get dica() { return dica ? dica() : ''; }, largura: LARGURA[chave] || LARGURA_PADRAO, get, total,
 });
 
 /** Cor dos alertas visíveis (nível 2) do lote; sem alerta, a cor de "—". @param {LoteVm} l */
@@ -397,112 +411,112 @@ const corAlerta = (l) => (l.alertasVisiveis.length ? TONS[l.alertasVisiveis[0].t
  */
 export const CAMPOS_LOTE = [
   // Alertas
-  campo('alNivel', 'Alertas', 'Situação', 'Atenção quando há alerta; senão Em dia', (l) => {
+  campo('alNivel', 'Alertas', () => t("common.situacao", "Situação"), () => t("livestock.atencaoQuandoHaAlertaSenaoEmDia", "Atenção quando há alerta; senão Em dia"), (l) => {
     const cor = TONS[l.situacao.tom].texto;
     return cel(l.situacao.rotulo.toLocaleUpperCase('pt-BR'), l.gravidade, { cor, dot: cor });
   }),
-  campo('alTipo', 'Alertas', 'Tipo de alerta', 'o que disparou o alerta', (l) => {
+  campo('alTipo', 'Alertas', () => t("livestock.tipoDeAlerta", "Tipo de alerta"), () => t("livestock.oQueDisparouOAlerta", "o que disparou o alerta"), (l) => {
     const v = l.alertasVisiveis;
     return cel(v.length ? v.map((a) => a.rotuloTipo).join(' · ') : VAZIO, v.length ? v[0].rotuloTipo : '', { cor: corAlerta(l) });
   }),
-  campo('alValor', 'Alertas', 'Valor do alerta (dias)', 'valor que gerou o alerta', (l) => {
+  campo('alValor', 'Alertas', () => t("livestock.valorDoAlertaDias", "Valor do alerta (dias)"), () => t("livestock.valorQueGerouOAlerta", "valor que gerou o alerta"), (l) => {
     const v = l.alertasVisiveis;
     return cel(v.length ? v.map((a) => a.valor).join(' · ') : VAZIO, v.length ? ordemNum(num(v[0].valor)) : '', { cor: corAlerta(l) });
   }),
 
   // Lotação
-  campo('cab', 'Lotação', 'Cab.', '', (l) => cel(fmtInt(l.cab), l.cab),
+  campo('cab', 'Lotação', () => t("livestock.cab5", "Cab."), '', (l) => cel(fmtInt(l.cab), l.cab),
     (m) => fmtInt(m.ctx.totalCab)),
-  campo('peso', 'Lotação', 'Peso médio (kg)', 'peso médio atual do lote', (l) => cel(fmtNum(l.peso, 1), ordemNum(l.peso)),
+  campo('peso', 'Lotação', () => t("livestock.pesoMedioKg", "Peso médio (kg)"), () => t("livestock.pesoMedioAtualDoLote", "peso médio atual do lote"), (l) => cel(fmtNum(l.peso, 1), ordemNum(l.peso)),
     (m) => fmtNum(mediaPorCab(m.lotes, (l) => l.peso), 1)),
-  campo('partCab', 'Lotação', '% área', 'participação nas cabeças da área', (l) => cel(fmtPct(l.partCab), ordemNum(l.partCab), l.partCab !== null ? { barra: l.partCab } : {}),
+  campo('partCab', 'Lotação', () => t("livestock.area3", "% área"), () => t("livestock.participacaoNasCabecasDaArea", "participação nas cabeças da área"), (l) => cel(fmtPct(l.partCab), ordemNum(l.partCab), l.partCab !== null ? { barra: l.partCab } : {}),
     (m) => (m.ctx.totalCab > 0 ? '100%' : '')),
-  campo('ua', 'Lotação', 'UA', 'peso vivo ÷ 450', (l) => cel(fmtNum(l.ua), ordemNum(l.ua)),
+  campo('ua', 'Lotação', () => t("livestock.ua", "UA"), () => t("livestock.pesoVivo450", "peso vivo ÷ 450"), (l) => cel(fmtNum(l.ua), ordemNum(l.ua)),
     (m) => (m.lotes.some((l) => l.ua !== null) ? fmtNum(m.ctx.uaTotal) : '')),
-  campo('partUA', 'Lotação', '% lotação', 'participação na UA da área', (l) => cel(fmtPct(l.partUA), ordemNum(l.partUA), l.partUA !== null ? { barra: l.partUA } : {}),
+  campo('partUA', 'Lotação', () => t("livestock.lotacao2", "% lotação"), () => t("livestock.participacaoNaUaDaArea", "participação na UA da área"), (l) => cel(fmtPct(l.partUA), ordemNum(l.partUA), l.partUA !== null ? { barra: l.partUA } : {}),
     (m) => (m.ctx.uaTotal > 0 ? '100%' : '')),
-  campo('uaha', 'Lotação', 'UA/ha', 'UA do lote ÷ hectares da área', (l) => cel(fmtNum(l.uaHa), ordemNum(l.uaHa)),
+  campo('uaha', 'Lotação', () => t("livestock.uaHa", "UA/ha"), () => t("livestock.uaDoLoteHectaresDaArea", "UA do lote ÷ hectares da área"), (l) => cel(fmtNum(l.uaHa), ordemNum(l.uaHa)),
     (m) => (m.ctx.ha !== null && m.lotes.some((l) => l.ua !== null) ? fmtNum(m.ctx.uaTotal / m.ctx.ha) : '')),
-  campo('kgpvha', 'Lotação', 'kg PV/ha', 'peso vivo do lote ÷ hectares da área', (l) => cel(fmtInt(l.kgPvHa), ordemNum(l.kgPvHa)),
+  campo('kgpvha', 'Lotação', () => t("livestock.kgPvHa", "kg PV/ha"), () => t("livestock.pesoVivoDoLoteHectaresDaArea", "peso vivo do lote ÷ hectares da área"), (l) => cel(fmtInt(l.kgPvHa), ordemNum(l.kgPvHa)),
     (m) => (m.ctx.ha !== null && m.lotes.some((l) => l.pesoTotal !== null) ? fmtInt(m.ctx.pesoVivoTotal / m.ctx.ha) : '')),
-  campo('dias', 'Lotação', 'Dias no pasto', 'dias desde a data de entrada', (l) => cel(fmtInt(l.diasPastejo), ordemNum(l.diasPastejo)),
+  campo('dias', 'Lotação', () => t("livestock.diasNoPasto", "Dias no pasto"), () => t("livestock.diasDesdeADataDeEntrada", "dias desde a data de entrada"), (l) => cel(fmtInt(l.diasPastejo), ordemNum(l.diasPastejo)),
     (m) => {
       const v = mediaPorCab(m.lotes, (l) => l.diasPastejo);
       return v === null ? '' : fmtInt(v);
     }),
-  campo('pesoTotal', 'Lotação', 'Peso total (kg)', 'peso médio × cabeças', (l) => cel(fmtInt(l.pesoTotal), ordemNum(l.pesoTotal)),
+  campo('pesoTotal', 'Lotação', () => t("livestock.pesoTotalKg", "Peso total (kg)"), () => t("livestock.pesoMedioCabecas", "peso médio × cabeças"), (l) => cel(fmtInt(l.pesoTotal), ordemNum(l.pesoTotal)),
     (m) => (m.lotes.some((l) => l.pesoTotal !== null) ? fmtInt(m.ctx.pesoVivoTotal) : '')),
-  campo('ocupacao', 'Lotação', 'Ocupação (UA × dias)', 'UA do lote × dias de pastejo', (l) => cel(fmtInt(ocupacaoDe(l)), ordemNum(ocupacaoDe(l))),
+  campo('ocupacao', 'Lotação', () => t("livestock.ocupacaoUaDias", "Ocupação (UA × dias)"), () => t("livestock.uaDoLoteDiasDePastejo", "UA do lote × dias de pastejo"), (l) => cel(fmtInt(ocupacaoDe(l)), ordemNum(ocupacaoDe(l))),
     (m) => {
       const v = somaDe(m.lotes, ocupacaoDe);
       return v === null ? '' : fmtInt(v);
     }),
 
   // Pesagem — D-PROD-198: peso projetado pela curva de ganho da Categoria de Manejo (servidor).
-  campo('projetado', 'Pesagem', 'Peso projetado (kg)', 'último peso + ganho diário da curva da categoria, até hoje', (l) => {
+  campo('projetado', 'Pesagem', () => t("livestock.pesoProjetadoKg", "Peso projetado (kg)"), () => t("livestock.ultimoPesoGanhoDiarioDaCurvaDa", "último peso + ganho diário da curva da categoria, até hoje"), (l) => {
     const p = l.projecao;
     return cel(p ? fmtNum(p.peso_kg, 1) : VAZIO, ordemNum(p?.peso_kg ?? null), p?.sem_curva ? { cor: COR_ATENCAO } : {});
   }, (m) => fmtNum(mediaPorCab(m.lotes, (l) => (l.projecao ? num(l.projecao.peso_kg) : null)), 1)),
-  campo('projArroba', 'Pesagem', '@ projetadas', 'peso projetado ÷ 30 (arroba de peso vivo, por cabeça)', (l) => cel(l.projecao ? fmtNum(l.projecao.arroba, 2) : VAZIO, ordemNum(l.projecao?.arroba ?? null))),
-  campo('gmdMes', 'Pesagem', 'GMD do mês (kg/dia)', 'ganho diário deste mês na curva da categoria', (l) => {
+  campo('projArroba', 'Pesagem', () => t("livestock.projetadas", "@ projetadas"), () => t("livestock.pesoProjetado30ArrobaDePesoVivo", "peso projetado ÷ 30 (arroba de peso vivo, por cabeça)"), (l) => cel(l.projecao ? fmtNum(l.projecao.arroba, 2) : VAZIO, ordemNum(l.projecao?.arroba ?? null))),
+  campo('gmdMes', 'Pesagem', () => t("livestock.gmdDoMesKgDia", "GMD do mês (kg/dia)"), () => t("livestock.ganhoDiarioDesteMesNaCurvaDa", "ganho diário deste mês na curva da categoria"), (l) => {
     const p = l.projecao;
     if (!p) return cel(VAZIO, '');
-    if (p.sem_curva) return cel('SEM CURVA', -1, { cor: COR_ATENCAO });
+    if (p.sem_curva) return cel(t("livestock.semCurva", "SEM CURVA"), -1, { cor: COR_ATENCAO });
     return cel(fmtNum(p.gmd_hoje_kg, 3), ordemNum(p.gmd_hoje_kg));
   }),
-  campo('baseProj', 'Pesagem', 'Base da projeção', 'de onde parte a projeção: último peso gravado e a data dele', (l) => {
+  campo('baseProj', 'Pesagem', () => t("livestock.baseDaProjecao", "Base da projeção"), () => t("livestock.deOndeParteAProjecaoUltimoPeso", "de onde parte a projeção: último peso gravado e a data dele"), (l) => {
     const b = l.projecao?.base;
     if (!b) return cel(VAZIO, '');
-    return cel(`${ROTULO_BASE[b.tipo] ?? 'PESO'} ${fmtDataCurta(b.dia)}`, ordemData(b.dia));
+    return cel(`${ROTULO_BASE[b.tipo] ?? t("livestock.peso", "PESO")} ${fmtDataCurta(b.dia)}`, ordemData(b.dia));
   }),
-  campo('objetivo', 'Pesagem', 'Peso objetivo (kg)', 'peso objetivo da categoria de manejo', (l) => cel(l.projecao?.peso_objetivo_kg != null ? fmtNum(l.projecao.peso_objetivo_kg, 0) : VAZIO, ordemNum(l.projecao?.peso_objetivo_kg ?? null))),
-  campo('atinge', 'Pesagem', 'Atinge o objetivo', 'data em que o peso projetado chega ao objetivo da categoria', (l) => {
+  campo('objetivo', 'Pesagem', () => t("livestock.pesoObjetivoKg", "Peso objetivo (kg)"), () => t("livestock.pesoObjetivoDaCategoriaDeManejo", "peso objetivo da categoria de manejo"), (l) => cel(l.projecao?.peso_objetivo_kg != null ? fmtNum(l.projecao.peso_objetivo_kg, 0) : VAZIO, ordemNum(l.projecao?.peso_objetivo_kg ?? null))),
+  campo('atinge', 'Pesagem', () => t("livestock.atingeOObjetivo", "Atinge o objetivo"), () => t("livestock.dataEmQueOPesoProjetadoChega", "data em que o peso projetado chega ao objetivo da categoria"), (l) => {
     const p = l.projecao;
     if (!p || p.peso_objetivo_kg == null) return cel(VAZIO, '');
     // Chaves numéricas, como as datas: ATINGIDO antes de qualquer data, SEM PREVISÃO depois.
-    if (p.atingiu_objetivo) return cel('ATINGIDO', -1);
-    if (!p.data_prevista_objetivo) return cel('SEM PREVISÃO', Number.MAX_SAFE_INTEGER, { cor: COR_ATENCAO });
+    if (p.atingiu_objetivo) return cel(t("livestock.atingido", "ATINGIDO"), -1);
+    if (!p.data_prevista_objetivo) return cel(t("livestock.semPrevisao", "SEM PREVISÃO"), Number.MAX_SAFE_INTEGER, { cor: COR_ATENCAO });
     return cel(`${fmtData(p.data_prevista_objetivo)} (${fmtInt(p.dias_para_objetivo)} d)`, ordemData(p.data_prevista_objetivo));
   }),
-  campo('pesPrev', 'Pesagem', 'Pesado × previsto', 'última pesagem ÷ peso que a curva previa para aquele dia', (l) => {
+  campo('pesPrev', 'Pesagem', () => t("livestock.pesadoPrevisto", "Pesado × previsto"), () => t("livestock.ultimaPesagemPesoQueACurvaPrevia", "última pesagem ÷ peso que a curva previa para aquele dia"), (l) => {
     const u = l.projecao?.ultima_pesagem;
     if (!u || u.percentual_do_previsto == null) return cel(VAZIO, '');
     const pct = u.percentual_do_previsto;
     // "97,7% do previsto": o percentual é do peso previsto, não a diferença.
-    return cel(`${fmtNum(pct, 1)}% do previsto`, ordemNum(pct), { cor: pct < 100 ? COR_ATENCAO : COR_TEXTO });
+    return cel(t("livestock.doPrevisto", "{{pct}}% do previsto", { pct: fmtNum(pct, 1) }), ordemNum(pct), { cor: pct < 100 ? COR_ATENCAO : COR_TEXTO });
   }),
-  campo('projMeses', 'Pesagem', 'Projeção (fim do mês)', 'peso projetado no último dia dos próximos meses', (l) => {
+  campo('projMeses', 'Pesagem', () => t("livestock.projecaoFimDoMes", "Projeção (fim do mês)"), () => t("livestock.pesoProjetadoNoUltimoDiaDosProximos", "peso projetado no último dia dos próximos meses"), (l) => {
     const meses = l.projecao?.projecao_mensal ?? [];
     if (!meses.length) return cel(VAZIO, '');
     return cel(meses.slice(0, 3).map((m) => `${fmtDataCurta(m.dia)}: ${fmtNum(m.peso_kg, 0)}`).join(' · '), '', { quebra: true });
   }),
-  campo('ult', 'Pesagem', 'Última', 'data da última pesagem', (l) => cel(fmtData(l.pesagem.ultima), ordemData(l.pesagem.ultima))),
-  campo('origem', 'Pesagem', 'Origem', 'MEDIDO: peso atual = peso da última pesagem; DERIVADO: peso atual veio de outro manejo', (l) => {
+  campo('ult', 'Pesagem', () => t("sync.ultima", "Última"), () => t("livestock.dataDaUltimaPesagem", "data da última pesagem"), (l) => cel(fmtData(l.pesagem.ultima), ordemData(l.pesagem.ultima))),
+  campo('origem', 'Pesagem', () => t("livestock.origem2", "Origem"), () => t("livestock.medidoPesoAtualPesoDaUltimaPesagem", "MEDIDO: peso atual = peso da última pesagem; DERIVADO: peso atual veio de outro manejo"), (l) => {
     const m = l.pesagem.medido;
     if (m === null) return cel(VAZIO, '');
-    return cel(m ? 'MEDIDO' : 'DERIVADO', m ? 1 : 0, { cor: m ? COR_TEXTO : COR_ATENCAO });
+    return cel(m ? t("livestock.medido", "MEDIDO") : t("livestock.derivado", "DERIVADO"), m ? 1 : 0, { cor: m ? COR_TEXTO : COR_ATENCAO });
   }),
-  campo('intervalo', 'Pesagem', 'Intervalo (dias)', 'dias entre as duas últimas pesagens', (l) => {
+  campo('intervalo', 'Pesagem', () => t("finance.intervaloDias", "Intervalo (dias)"), () => t("livestock.diasEntreAsDuasUltimasPesagens", "dias entre as duas últimas pesagens"), (l) => {
     const i = l.pesagem.intervalo;
     return cel(fmtInt(i), ordemNum(i), { cor: i !== null && i < INTERVALO_MINIMO ? COR_ATENCAO : COR_TEXTO });
   }),
-  campo('prox', 'Pesagem', 'Próxima', 'última pesagem + 60 dias', (l) => {
+  campo('prox', 'Pesagem', () => t("livestock.proxima", "Próxima"), () => t("livestock.ultimaPesagem60Dias", "última pesagem + 60 dias"), (l) => {
     const p = l.pesagem.proxima;
     const atrasada = l.pesagem.diasSemPesar !== null && l.pesagem.diasSemPesar > DIAS_PESAGEM_ATRASADA;
-    return cel(p ? `até ${fmtDataCurta(p)}` : VAZIO, ordemData(p), { cor: p && atrasada ? COR_INVESTIGAR : COR_TEXTO });
+    return cel(p ? t("livestock.ate", "até {{data}}", { data: fmtDataCurta(p) }) : VAZIO, ordemData(p), { cor: p && atrasada ? COR_INVESTIGAR : COR_TEXTO });
   }),
-  campo('nPes', 'Pesagem', 'Nº pesag.', 'pesagens registradas no histórico', (l) => cel(fmtInt(l.pesagem.n), l.pesagem.n)),
-  campo('peso1', 'Pesagem', 'Peso na 1ª pesagem (kg)', '', (l) => cel(fmtNum(l.pesagem.pesoPrimeira, 1), ordemNum(l.pesagem.pesoPrimeira))),
-  campo('semPesar', 'Pesagem', 'Dias sem pesar', 'desde a última pesagem (ou da entrada, sem pesagem)', (l) => cel(fmtInt(l.pesagem.diasSemPesar), ordemNum(l.pesagem.diasSemPesar))),
+  campo('nPes', 'Pesagem', () => t("livestock.nPesag", "Nº pesag."), () => t("livestock.pesagensRegistradasNoHistorico", "pesagens registradas no histórico"), (l) => cel(fmtInt(l.pesagem.n), l.pesagem.n)),
+  campo('peso1', 'Pesagem', () => t("livestock.pesoNa1PesagemKg", "Peso na 1ª pesagem (kg)"), '', (l) => cel(fmtNum(l.pesagem.pesoPrimeira, 1), ordemNum(l.pesagem.pesoPrimeira))),
+  campo('semPesar', 'Pesagem', () => t("livestock.diasSemPesar", "Dias sem pesar"), () => t("livestock.desdeAUltimaPesagemOuDaEntrada", "desde a última pesagem (ou da entrada, sem pesagem)"), (l) => cel(fmtInt(l.pesagem.diasSemPesar), ordemNum(l.pesagem.diasSemPesar))),
 
   // Identificação
-  campo('loteOp', 'Identificação', 'Lote', 'lote operacional do grupo', (l) => cel(l.loteOperacionalNome, l.loteOperacionalId ? ordemTxt(l.loteOperacionalNome) : '')),
-  campo('sexo', 'Identificação', 'Sexo', '', (l) => cel(l.ident.sexo, ordemTxt(l.ident.sexo))),
-  campo('sist', 'Identificação', 'Sist. Rep.', '', (l) => cel(l.ident.sistema, ordemTxt(l.ident.sistema))),
-  campo('ident', 'Identificação', 'Identificador', '', (l) => cel(l.ident.identificador, ordemTxt(l.ident.identificador), l.ident.identificadorCor ? { dot: l.ident.identificadorCor } : {})),
-  campo('sigla', 'Identificação', 'Sigla', '', (l) => cel(l.ident.sigla, ordemTxt(l.ident.sigla))),
-  campo('entrada', 'Identificação', 'Entrada', 'data de entrada', (l) => cel(fmtData(l.ident.entrada), ordemData(l.ident.entrada))),
-  campo('manejo', 'Identificação', 'Cat. de manejo', '', (l) => cel(l.ident.catManejo, ordemTxt(l.ident.catManejo))),
+  campo('loteOp', 'Identificação', () => t("livestock.lote", "Lote"), () => t("livestock.loteOperacionalDoGrupo", "lote operacional do grupo"), (l) => cel(l.loteOperacionalNome, l.loteOperacionalId ? ordemTxt(l.loteOperacionalNome) : '')),
+  campo('sexo', 'Identificação', () => t("livestock.sexo", "Sexo"), '', (l) => cel(l.ident.sexo, ordemTxt(l.ident.sexo))),
+  campo('sist', 'Identificação', () => t("livestock.sistRep", "Sist. Rep."), '', (l) => cel(l.ident.sistema, ordemTxt(l.ident.sistema))),
+  campo('ident', 'Identificação', () => t("livestock.identificador", "Identificador"), '', (l) => cel(l.ident.identificador, ordemTxt(l.ident.identificador), l.ident.identificadorCor ? { dot: l.ident.identificadorCor } : {})),
+  campo('sigla', 'Identificação', () => t("livestock.sigla", "Sigla"), '', (l) => cel(l.ident.sigla, ordemTxt(l.ident.sigla))),
+  campo('entrada', 'Identificação', () => t("livestock.entrada", "Entrada"), () => t("livestock.dataDeEntrada3", "data de entrada"), (l) => cel(fmtData(l.ident.entrada), ordemData(l.ident.entrada))),
+  campo('manejo', 'Identificação', () => t("livestock.catDeManejo", "Cat. de manejo"), '', (l) => cel(l.ident.catManejo, ordemTxt(l.ident.catManejo))),
 ];
 
 /** Colunas padrão da Lista (v12): Alertas + Lotação + Pesagem. */
@@ -558,7 +572,7 @@ export function camposDoLote(lote, secao) {
       dica: secao === 'Pesagem' && c.chave.startsWith('proj') && c.dica ? c.dica : undefined,
     };
   });
-  if (secao === 'Identificação') campos.unshift({ chave: 'categoria', rotulo: 'Categoria', texto: lote.categoria, cor: COR_TEXTO });
+  if (secao === 'Identificação') campos.unshift({ chave: 'categoria', rotulo: t("common.categoria", "Categoria"), texto: lote.categoria, cor: COR_TEXTO });
   return campos;
 }
 
@@ -668,10 +682,10 @@ const alertasDe = (p) => {
   /** @type {Alerta[]} */
   const al = [];
   if (p.diasSemPesar !== null && p.diasSemPesar > DIAS_PESAGEM_ATRASADA) {
-    al.push({ tipo: 'pesagem', nivel: 2, rotuloTipo: 'Pesagem atrasada', valor: String(p.diasSemPesar), frase: `Faz ${p.diasSemPesar} dias sem pesar`, tom: 'atencao' });
+    al.push({ tipo: 'pesagem', nivel: 2, rotuloTipo: t("livestock.pesagemAtrasada", "Pesagem atrasada"), valor: String(p.diasSemPesar), frase: t("livestock.fazDiasSemPesar", "Faz {{diasSemPesar}} dias sem pesar", { diasSemPesar: p.diasSemPesar }), tom: 'atencao' });
   }
   if (p.intervalo !== null && p.intervalo < INTERVALO_MINIMO) {
-    al.push({ tipo: 'intervalo', nivel: 1, rotuloTipo: 'Intervalo curto', valor: String(p.intervalo), frase: `Pesagens muito próximas (${p.intervalo} dias)`, tom: 'neutro' });
+    al.push({ tipo: 'intervalo', nivel: 1, rotuloTipo: t("livestock.intervaloCurto", "Intervalo curto"), valor: String(p.intervalo), frase: t("livestock.pesagensMuitoProximasDias", "Pesagens muito próximas ({{intervalo}} dias)", { intervalo: p.intervalo }), tom: 'neutro' });
   }
   return al;
 };
@@ -679,7 +693,7 @@ const alertasDe = (p) => {
 // ─── Montagem do modelo ─────────────────────────────────────────────────────
 
 /** Dica da UA total: 1 UA = 450 kg de peso vivo (D-PROD-465). */
-const DICA_UA = 'peso vivo ÷ 450';
+const dicaDaUa = () => t("livestock.pesoVivo450", "peso vivo ÷ 450");
 
 /**
  * Totais crus de um conjunto de lotes/posições. A UA é peso vivo ÷ 450 (D-PROD-465).
@@ -716,10 +730,10 @@ const agregados = (lista, hoje) => {
  * @param {{ texto: string, medicoes: number, motivo?: string }|null} falta
  */
 const subSemCapacidade = (falta) => {
-  if (falta?.motivo === 'SEM_SITUACAO') return 'sem situação do capim';
-  if (falta?.motivo === 'SEM_NUMERO') return 'sem crescimento no cadastro';
-  if (falta?.texto === TEXTO_SEM_CAPIM) return 'sem capim';
-  return (falta?.medicoes ?? 0) > 0 ? 'falta a 2ª medição' : 'sem medição';
+  if (falta?.motivo === 'SEM_SITUACAO') return t("livestock.semSituacaoDoCapim", "sem situação do capim");
+  if (falta?.motivo === 'SEM_NUMERO') return t("livestock.semCrescimentoNoCadastro", "sem crescimento no cadastro");
+  if (textoEmPortugues(falta?.texto) === TEXTO_SEM_CAPIM) return t("livestock.semCapim", "sem capim");
+  return (falta?.medicoes ?? 0) > 0 ? t("livestock.faltaA2Medicao", "falta a 2ª medição") : t("livestock.semMedicao", "sem medição");
 };
 
 /**
@@ -755,20 +769,20 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
   const digitada = positivo(area?.capacidade_maxima);
   const digitadaUAha = digitada !== null && ha !== null ? digitada / ha : null;
   const pctAproveitado = Math.round(EFICIENCIA_PASTEJO * 100);
-  const textoFalta = faltaCapacidade?.texto || TEXTO_SEM_CAPACIDADE;
+  const textoFalta = faltaCapacidade?.texto || textoSemCapacidade();
   const textoEstimada = estimada ? textoDaEstimativa(cap.estimativa) : '';
   const dicaCapacidade = !cap
     ? textoFalta
     : medida
       ? [
         cap.rendimento !== null && cap.rendimento !== undefined
-          ? `medida: o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia neste pasto (rende ${fmtInt((Number(cap.rendimento) || 0) * 100)}% do esperado para o capim) × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA`
-          : `medida: o capim cresceu ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia neste pasto × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA`,
-        digitadaUAha !== null ? `cadastrada: ${fmtNum(digitadaUAha)} UA/ha` : null,
+          ? t("livestock.medidaOCapimCresceKgMsHa", "medida: o capim cresce {{crescimento}} kg MS/ha/dia neste pasto (rende {{rendimento}}% do esperado para o capim) × {{pctAproveitado}}% de aproveitamento ÷ 10 kg MS por UA", { crescimento: fmtNum(cap.crescimentoKgHaDia, 1), rendimento: fmtInt((Number(cap.rendimento) || 0) * 100), pctAproveitado })
+          : t("livestock.medidaOCapimCresceuKgMsHa", "medida: o capim cresceu {{crescimento}} kg MS/ha/dia neste pasto × {{pctAproveitado}}% de aproveitamento ÷ 10 kg MS por UA", { crescimento: fmtNum(cap.crescimentoKgHaDia, 1), pctAproveitado }),
+        digitadaUAha !== null ? t("livestock.cadastradaUaHa", "cadastrada: {{uaHa}} UA/ha", { uaHa: fmtNum(digitadaUAha) }) : null,
       ].filter(Boolean).join(' · ')
       : estimada
-        ? `${textoEstimada}: o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA · ${textoFalta}`
-        : 'cadastrada no pasto (ainda sem crescimento medido nele)';
+        ? t("livestock.oCapimCresceKgMsHaDia", "{{textoEstimada}}: o capim cresce {{crescimentoKgHaDia}} kg MS/ha/dia × {{pctAproveitado}}% de aproveitamento ÷ 10 kg MS por UA · {{textoFalta}}", { textoEstimada, crescimentoKgHaDia: fmtNum(cap.crescimentoKgHaDia, 1), pctAproveitado, textoFalta })
+        : t("livestock.cadastradaNoPastoAindaSemCrescimentoMedido", "cadastrada no pasto (ainda sem crescimento medido nele)");
 
   // Composição por categoria (ordem alfabética)
   /** @type {Map<string, { cab: number, peso: number, cabPeso: number, posicoes: any[] }>} */
@@ -789,13 +803,13 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
     const pctTexto = fmtPct(pct);
     const peso = g.cabPeso > 0 ? fmtInt(g.peso / g.cabPeso) : VAZIO;
     return {
-      nome,
+      nome: mostrarGravado(nome, "categoria"),
       cab: g.cab,
       pct,
       pctTexto,
       // "20% do pasto · peso 196 kg" (sem peso, só a participação).
-      descricao: peso === VAZIO ? `${pctTexto} do pasto` : `${pctTexto} do pasto · peso ${peso} kg`,
-      valor: `${fmtInt(g.cab)} cab`,
+      descricao: peso === VAZIO ? t("livestock.doPasto", "{{pctTexto}} do pasto", { pctTexto }) : t("livestock.doPastoPesoKg", "{{pctTexto}} do pasto · peso {{peso}} kg", { pctTexto, peso }),
+      valor: t("livestock.cabecasCurto", "{{n}} cab", { n: fmtInt(g.cab) }),
       // D-PROD-191: o animal do grupo (mais cabeças; empate → faixa mais velha), nunca misto.
       subicone: figuraDoGrupo(g.posicoes, categoriasPorId)?.figura ?? null,
     };
@@ -804,45 +818,48 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
   /** @type {Array<{ frase: string, tom: Tom }>} */
   const alertas = [];
   if (capimParado && acimaDaCapacidade) {
-    alertas.push({ frase: 'O capim não cresceu nas medições deste pasto: o gado está comendo o estoque do pasto.', tom: 'atencao' });
+    alertas.push({ frase: t("livestock.oCapimNaoCresceuNasMedicoesDeste", "O capim não cresceu nas medições deste pasto: o gado está comendo o estoque do pasto."), tom: 'atencao' });
   } else if (acimaDaCapacidade) {
     alertas.push({
       frase: uaHa !== null && capUAha !== null
-        ? `Lotação de ${fmtNum(uaHa)} UA/ha acima da capacidade ${estimada ? 'estimada ' : ''}do pasto (${fmtNum(capUAha)} UA/ha).`
-        : `Lotação de ${fmtNum(ua)} UA acima da capacidade ${estimada ? 'estimada ' : ''}do pasto (${fmtNum(capacidade)} UA).`,
+        ? (estimada ? t("livestock.lotacaoDeUaHaAcimaDaCapacidade", "Lotação de {{uaHa}} UA/ha acima da capacidade estimada do pasto ({{capUAha}} UA/ha).", { uaHa: fmtNum(uaHa), capUAha: fmtNum(capUAha) }) : t("livestock.lotacaoDeUaHaAcimaDaCapacidade2", "Lotação de {{uaHa}} UA/ha acima da capacidade do pasto ({{capUAha}} UA/ha).", { uaHa: fmtNum(uaHa), capUAha: fmtNum(capUAha) }))
+        : (estimada ? t("livestock.lotacaoDeUaAcimaDaCapacidadeEstimada", "Lotação de {{ua}} UA acima da capacidade estimada do pasto ({{capacidade}} UA).", { ua: fmtNum(ua), capacidade: fmtNum(capacidade) }) : t("livestock.lotacaoDeUaAcimaDaCapacidadeDo", "Lotação de {{ua}} UA acima da capacidade do pasto ({{capacidade}} UA).", { ua: fmtNum(ua), capacidade: fmtNum(capacidade) })),
       tom: 'atencao',
     });
   }
 
+  // Com cultura do cadastro, `tipo_pastagem` é o nome que a pessoa deu; sem ela, a opção da lista fixa.
+  const pastagem = area?.cultura_id || area?.cultura ? area?.tipo_pastagem : mostrarGravado(area?.tipo_pastagem);
+
   return {
     nome: area?.nome ? String(area.nome) : '',
-    sub: [area?.tipo_cultura, area?.tipo_pastagem].map((v) => (v === null || v === undefined ? '' : String(v).trim())).filter(Boolean).join(' / '),
+    sub: [mostrarGravado(area?.tipo_cultura), pastagem].map((v) => (v === null || v === undefined ? '' : String(v).trim())).filter(Boolean).join(' / '),
     hectares,
     haPastejada,
     ha,
     cab: ag.cab,
     faixa,
     campos: {
-      hectares: { chave: 'hectares', rotulo: 'Hectares', texto: fmtNum(hectares ?? ha) },
-      haPastejada: { chave: 'haPastejada', rotulo: 'Área pastejada (ha)', texto: fmtNum(haPastejada) },
-      pastagem: { chave: 'pastagem', rotulo: 'Pastagem', texto: cru(area?.tipo_pastagem) },
+      hectares: { chave: 'hectares', rotulo: t("livestock.hectares", "Hectares"), texto: fmtNum(hectares ?? ha) },
+      haPastejada: { chave: 'haPastejada', rotulo: t("livestock.areaPastejadaHa", "Área pastejada (ha)"), texto: fmtNum(haPastejada) },
+      pastagem: { chave: 'pastagem', rotulo: t("livestock.pastagem", "Pastagem"), texto: cru(pastagem) },
       // D-PROD-458: há quantos dias o gado está no pasto (média por cabeça). "Dias de pastejo" é o que RESTA (Pastejo).
-      dias: { chave: 'dias', rotulo: 'Dias no pasto', texto: fmtInt(ag.dias) },
+      dias: { chave: 'dias', rotulo: t("livestock.diasNoPasto", "Dias no pasto"), texto: fmtInt(ag.dias) },
     },
     lotacao: [
-      { chave: 'qtdLotes', rotulo: 'Qtd. Lotes', texto: fmtInt(lista.length) },
-      { chave: 'qtdCab', rotulo: 'Qtd. Cabeças', texto: fmtInt(ag.cab) },
-      { chave: 'uaTotal', rotulo: 'UA total', texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: DICA_UA },
+      { chave: 'qtdLotes', rotulo: t("livestock.qtdLotes", "Qtd. Lotes"), texto: fmtInt(lista.length) },
+      { chave: 'qtdCab', rotulo: t("livestock.qtdCabecas", "Qtd. Cabeças"), texto: fmtInt(ag.cab) },
+      { chave: 'uaTotal', rotulo: t("livestock.uaTotal", "UA total"), texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: dicaDaUa() },
       { chave: 'uaHa', rotulo: 'UA/ha', texto: fmtNum(uaHa), dot: faixa.cor, ...(faixa.rotuloLongo !== VAZIO ? { dica: faixa.rotuloLongo } : {}) },
-      { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: dicaCapacidade, sub: !cap ? subSemCapacidade(faltaCapacidade) : medida ? 'medida' : estimada ? 'estimada' : 'cadastrada' },
+      { chave: 'capacidade', rotulo: t("livestock.capacidadeUaHa", "Capacidade (UA/ha)"), texto: fmtNum(capUAha), dica: dicaCapacidade, sub: !cap ? subSemCapacidade(faltaCapacidade) : medida ? t("livestock.medida", "medida") : estimada ? t("livestock.estimada", "estimada") : t("livestock.cadastrada", "cadastrada") },
       {
-        chave: 'pctCap', rotulo: '% da capacidade', texto: fmtPct(pctCap), cor: acimaDaCapacidade ? COR_ATENCAO : COR_TEXTO,
+        chave: 'pctCap', rotulo: t("livestock.daCapacidade", "% da capacidade"), texto: fmtPct(pctCap), cor: acimaDaCapacidade ? COR_ATENCAO : COR_TEXTO,
         ...(pctCap !== null ? { barra: Math.min(100, pctCap) } : {}),
         ...(acimaDaCapacidade ? { corBarra: COR_BARRA_ATENCAO } : {}),
       },
       { chave: 'kgPvHa', rotulo: 'kg PV/ha', texto: ha !== null && ag.temPeso ? fmtInt(ag.pesoVivo / ha) : VAZIO },
-      { chave: 'cabHa', rotulo: 'Cab/ha', texto: ha !== null && ag.cab > 0 ? fmtNum(ag.cab / ha) : VAZIO },
-      { chave: 'pesoMedio', rotulo: 'Peso médio geral (kg)', texto: fmtNum(ag.pesoMedio) },
+      { chave: 'cabHa', rotulo: t("livestock.cabHa", "Cab/ha"), texto: ha !== null && ag.cab > 0 ? fmtNum(ag.cab / ha) : VAZIO },
+      { chave: 'pesoMedio', rotulo: t("livestock.pesoMedioGeralKg", "Peso médio geral (kg)"), texto: fmtNum(ag.pesoMedio) },
     ],
     // D-PROD-465: pasto sem capacidade diz o que falta para ter uma. D-PROD-475: com a estimada, de onde ela vem e o que
     // medir para ajustar ao pasto.
@@ -860,14 +877,14 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
  * @returns {{ texto: string, cor: string, descansoDias: number|null }}
  */
 export function statusDaArea({ areaId, cab, movimentacoes, hoje }) {
-  if (cab > 0) return { texto: 'OCUPADO', cor: COR_TEXTO, descansoDias: null };
+  if (cab > 0) return { texto: t("livestock.ocupado", "OCUPADO"), cor: COR_TEXTO, descansoDias: null };
   const id = areaId ? String(areaId) : '';
   const situacao = id
     ? calcularSituacaoPasto({ areas: [{ id }], lotes: [], movimentacoes: Array.isArray(movimentacoes) ? movimentacoes : [], agora: hoje instanceof Date ? hoje : new Date() })[id]
     : null;
   const dias = situacao?.tipo === 'descanso' && situacao.dias ? situacao.dias : null;
-  if (dias === null) return { texto: 'VAZIO', cor: COR_META, descansoDias: null };
-  return { texto: `VAZIO · descanso há ${fmtInt(dias)} ${dias === 1 ? 'dia' : 'dias'}`, cor: COR_META, descansoDias: dias };
+  if (dias === null) return { texto: t("livestock.vazio", "VAZIO"), cor: COR_META, descansoDias: null };
+  return { texto: t("livestock.vazioDescansoHaDias", { one: "VAZIO · descanso há {{dias}} dia", other: "VAZIO · descanso há {{dias}} dias" }, { count: dias, dias: fmtInt(dias) }), cor: COR_META, descansoDias: dias };
 }
 
 /**
@@ -879,11 +896,11 @@ export function statusDaArea({ areaId, cab, movimentacoes, hoje }) {
  */
 export function camposDoCartaoDaArea(area, { setor, status }) {
   return [
-    { chave: 'setor', rotulo: 'Setor', texto: cru(setor) },
+    { chave: 'setor', rotulo: t("livestock.setor", "Setor"), texto: cru(setor) },
     area.campos.hectares,
     area.campos.haPastejada,
     area.campos.pastagem,
-    { chave: 'status', rotulo: 'Status', texto: status.texto, cor: status.cor },
+    { chave: 'status', rotulo: t("livestock.status", "Status"), texto: status.texto, cor: status.cor },
     area.campos.dias,
   ];
 }
@@ -902,12 +919,12 @@ export function grupoDoItem(raw, hoje) {
     .filter((o) => o && typeof o === 'object' && Number(o.cabecas) > 0)
     .map((o) => {
       const rotulo = typeof o.rotulo === 'string' && o.rotulo.trim() ? o.rotulo.trim() : VAZIO;
-      return `${rotulo} · ${fmtInt(Number(o.cabecas))} cab`;
+      return `${rotulo} · ${t("livestock.cabecasCurto", "{{n}} cab", { n: fmtInt(Number(o.cabecas)) })}`;
     });
   return {
     modeloNovo: true,
     diasIdentificador: dias,
-    avisoIdentificador: dias !== null && dias > DIAS_AVISO_IDENTIFICADOR ? `Identificador há ${dias} dias` : null,
+    avisoIdentificador: dias !== null && dias > DIAS_AVISO_IDENTIFICADOR ? t("livestock.identificadorHaDias", "Identificador há {{dias}} dias", { dias }) : null,
     origens,
   };
 }
@@ -925,14 +942,14 @@ const montarLote = (raw, ctx) => {
   const ua = cab > 0 ? uaDoGrupo(raw) : null;
   const entrada = dataLocal(raw?.data_entrada);
   // D-PROD-435: a categoria que a pessoa cadastrou, uma vez só (nunca "pasto · oficial" + manejo).
-  const categoria = texto(categoriaDoGrupo(raw));
-  const sexo = texto(raw?.sexo);
+  const categoria = texto(categoriaDoGrupoNaTela(raw));
+  const sexo = texto(mostrarGravado(raw?.sexo));
   const pesagem = pesagemDe(raw, ctx.hoje, ctx.movimentacoes);
   const alertas = alertasDe(pesagem);
   const alertasVisiveis = alertas.filter((a) => a.nivel >= 2);
   const gravidade = alertas.reduce((m, a) => Math.max(m, a.nivel), 0);
   /** @type {Situacao} */
-  const situacao = gravidade >= 2 ? { rotulo: 'Atenção', tom: 'atencao' } : { rotulo: 'Em dia', tom: 'ok' };
+  const situacao = gravidade >= 2 ? { rotulo: t("common.atencao", "Atenção"), tom: 'atencao' } : { rotulo: t("livestock.emDia", "Em dia"), tom: 'ok' };
   const kgPvHa = pesoTotal !== null && ctx.ha !== null ? pesoTotal / ctx.ha : null;
 
   const loteOperacionalId = typeof raw?.lote_operacional_id === 'string' && raw.lote_operacional_id.trim()
@@ -940,7 +957,7 @@ const montarLote = (raw, ctx) => {
     : null;
   const loteOperacionalNome = loteOperacionalId && typeof raw?.lote_operacional_nome === 'string' && raw.lote_operacional_nome.trim()
     ? raw.lote_operacional_nome.trim()
-    : 'Sem lote';
+    : t("livestock.semLote", "Sem lote");
 
   /** @type {LoteVm} */
   const vm = {
@@ -969,7 +986,7 @@ const montarLote = (raw, ctx) => {
     aguardandoEnvio: raw?._aguardandoEnvio === true,
     ident: {
       sexo,
-      sistema: texto(raw?.sistema_produtivo),
+      sistema: texto(mostrarListaGravada(raw?.sistema_produtivo)),
       identificador: texto(raw?.identificador_nome),
       identificadorCor: raw?.identificador_cor ? String(raw.identificador_cor) : null,
       sigla: texto(raw?.identificador_sigla),
@@ -984,7 +1001,7 @@ const montarLote = (raw, ctx) => {
     valores: {},
     textos: {
       // "38 cb · 38,0 UA · VACA" (sem UA ou sem categoria, a parte some).
-      meta: juntar([`${fmtInt(cab)} cb`, ua !== null ? `${fmtNum(ua, 1)} UA` : null, categoria]),
+      meta: juntar([t("livestock.cabecasMuitoCurto", "{{n}} cb", { n: fmtInt(cab) }), ua !== null ? `${fmtNum(ua, 1)} UA` : null, categoria]),
       pesoKg: peso !== null ? `${fmtNum(peso, 1)} kg` : VAZIO,
     },
     raw,

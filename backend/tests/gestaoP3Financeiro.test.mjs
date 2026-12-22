@@ -553,7 +553,7 @@ describe('F7 — internacional, anti-coerção e limites', () => {
     for (const locale of ['fr-FR', 'pt_BR', 'PT-br', 'pt-br', 'en']) recusa(await perfil(s.e1, 'BR', 'BRL', locale), 400, 'REQUEST_VALIDATION_FAILED', 'locale_nao_suportado');
     assert.equal(await p.perfilFinanceiroEmpresa.count({ where: { cliente_id: s.c } }), 0);
     const leitura = await A.ok(A.req('GET', `/perfis-financeiros-empresa?empresa_id=${s.e1.id}`, s.token));
-    assert.deepEqual([leitura.perfil, leitura.fuso_horario, leitura.catalogo.moedas.find((m) => m.codigo === 'KWD').casas, leitura.catalogo.locales.length], [null, 'America/Sao_Paulo', 3, 8]);
+    assert.deepEqual([leitura.perfil, leitura.fuso_horario, leitura.catalogo.moedas.find((m) => m.codigo === 'KWD').casas, leitura.catalogo.locales.length], [null, 'America/Sao_Paulo', 3, 12]);
     recusa(await post(s, docSem(s.e1)), 409, 'PERFIL_FINANCEIRO_NAO_CONFIGURADO');
 
     const casos = [['PY', 'PYG', 'es-PY', 0, '1000', '1000.5'], ['JP', 'JPY', 'ja-JP', 0, '1000', '1000.1'], ['KW', 'KWD', 'en-US', 3, '10.005', '10.0005'], ['BR', 'BRL', 'pt-BR', 2, '10.05', '10.001']];

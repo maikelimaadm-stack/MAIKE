@@ -15,7 +15,7 @@ import { AppError, loteNotFound, loteDeleteBlocked, loteUpdateBlocked, setorNotF
 import { avaliarExclusaoLote, MOTIVO_CONTA_A_PAGAR, TIPO_BLOQUEADO, TIPO_FISICA, TIPO_JA_EXCLUIDO, TIPO_LOGICA } from './loteExclusaoService.js';
 import { origemDerivadaDeManejo, recusarLoteFabricadoPorManejo } from './loteOrigem.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { cancelarEntradaParaExclusao, registrarEntrada, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
+import { cancelarEntradaParaExclusao, registrarEntrada, travarAreaDaEntradaNoLedger, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { resolverOuCriarLoteOperacionalNaTransacao } from '../rebanhoLedger/rebanhoLedgerLoteOperacional.js';
 import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
@@ -23,7 +23,7 @@ import { resumoDasLinhas } from './entradaDasLinhas.js';
 import { comEspelhoDosNomesAntigos, comNomesNovos } from './nomesDaEntrada.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
-import { pagamentoDoCorpo, gerarContaAPagarDaEntrada, contaAPagarAtiva } from './contaAPagarDaEntrada.js';
+import { casasDaMoedaDaEmpresa, pagamentoDoCorpo, gerarContaAPagarDaEntrada, contaAPagarAtiva } from './contaAPagarDaEntrada.js';
 import {
   listarLotes,
   buscarLote,
@@ -37,6 +37,7 @@ import {
   MOTIVO_ORIGEM_NASCIMENTO,
   SELECAO,
 } from './loteRepository.js';
+import { deOutraFazenda, invalido } from '../gestao/gestaoComum.js';
 
 export const ENTIDADE_SEQUENCIA = 'Lote';
 
@@ -225,14 +226,21 @@ export const camposDe = (entrada) => {
 };
 
 /**
+ * D-PROD-702: setor de outra fazenda do mesmo cliente → 400 `setor_de_outra_fazenda`. O setor que a entrada já tem
+ * (`setorAtualId`) segue aceito, porque o app reenvia o cadastro inteiro na edição.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string | null | undefined} setorId
+ * @param {string} empresaId a fazenda da entrada
+ * @param {string | null} [setorAtualId]
  */
-const resolverSetor = async (tx, clienteId, setorId) => {
+const resolverSetor = async (tx, clienteId, setorId, empresaId, setorAtualId = null) => {
   if (!setorId) return { setor_id: null, setor_nome: null };
   const setor = await buscarSetor(clienteId, setorId, tx);
   if (!setor) throw setorNotFound();
+  if (setorId !== setorAtualId && deOutraFazenda(setor.empresa_id, empresaId, clienteId)) {
+    throw invalido('o setor é de outra fazenda', { field: 'setor_id', reason: 'setor_de_outra_fazenda' });
+  }
   return { setor_id: setorId, setor_nome: setor.nome };
 };
 
@@ -399,8 +407,9 @@ export const linhaDasColunas = (campos) => {
 /**
  * Etapa 2: confere a compra (forma do preço) e preenche o valor total e o valor por cabeça a partir dela.
  * @param {Record<string, unknown>} campos @param {Array<Record<string, any>>} linhas
+ * @param {number} [casas] casas da moeda da empresa (D-PROD-711)
  */
-export const conferirCompra = (campos, linhas) => {
+export const conferirCompra = (campos, linhas, casas = 2) => {
   if (campos.preco_forma !== undefined && campos.preco_forma !== null && !FORMAS_DE_PRECO.includes(String(campos.preco_forma))) {
     throw recusaEntrada('ENTRADA_PRECO_FORMA_INVALIDA', 'forma do preço: por cabeça, por @, por kg ou total', { field: 'preco_forma' });
   }
@@ -413,7 +422,7 @@ export const conferirCompra = (campos, linhas) => {
     throw recusaEntrada('ENTRADA_DIVISOR_ARROBA_INVALIDO', 'o divisor da arroba tem de ser maior que zero', { field: 'divisor_arroba' });
   }
   if (!campos.preco_forma || campos.preco_valor === undefined || campos.preco_valor === null) return {};
-  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas }));
+  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas, casas_moeda: casas }));
   if (contas.preco_total === null) {
     throw recusaEntrada('ENTRADA_PRECO_SEM_PESO', 'para o preço por @ ou por kg, informe o peso', { field: 'preco_forma' });
   }
@@ -487,9 +496,10 @@ export const criar = async (contexto, corpo) => {
   if (!doCorpo.length && !(antigas.quantidade_cabecas !== null && antigas.quantidade_cabecas !== undefined && antigas.quantidade_cabecas >= 0)) {
     throw recusaEntrada('ENTRADA_SEM_LINHAS', 'informe ao menos uma categoria com cabeças');
   }
-  Object.assign(campos, conferirCompra(campos, linhas));
+  const casas = campos.preco_forma ? await casasDaMoedaDaEmpresa(prisma, auth.clienteId, campos.empresa_id) : 2;
+  Object.assign(campos, conferirCompra(campos, linhas, casas));
   // Etapa 2: pagamento da compra (opcional) conferido antes da transação; a conta a pagar nasce nela.
-  const pagamento = pagamentoDoCorpo(entrada?.pagamento, campos, linhas);
+  const pagamento = pagamentoDoCorpo(entrada?.pagamento, campos, linhas, casas);
   // PR174-R4: cadastro só de ENTRADAS — origem de manejo (lote derivado) não é cadastrável.
   if (origemDerivadaDeManejo(campos.origem)) recusarLoteFabricadoPorManejo({ origem: campos.origem });
 
@@ -537,7 +547,10 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
         ? (typeof campos.area_atual_do_corpo === 'string' ? campos.area_atual_do_corpo : null)
         : String(campos.area_destino_id);
 
-    const setor = await resolverSetor(tx, auth.clienteId, setorId);
+    // Antes de gravar qualquer coisa: empresa → área → cocho, a ordem dos outros manejos (senão, deadlock com eles).
+    await travarAreaDaEntradaNoLedger(tx, auth.clienteId, empresaId, areaEntradaId);
+
+    const setor = await resolverSetor(tx, auth.clienteId, setorId, empresaId);
     const areaEntrada = await resolverArea(tx, auth.clienteId, areaEntradaId);
     const loteOpResolvido = await resolverOuCriarLoteOperacionalNaTransacao(tx, contexto, {
       clienteId: auth.clienteId,
@@ -699,9 +712,11 @@ export const atualizar = async (contexto, id, corpo) => {
     // com o cadastro de agora + o que mudou (as linhas não mudam por aqui).
     // Com conta a pagar ativa, nada que a conta copiou muda por aqui.
     await exigirSemContaAPagarAtiva(tx, auth.clienteId, anterior, patch);
-    if (CAMPOS_DA_COMPRA.some((k) => Object.prototype.hasOwnProperty.call(patch, k))) {
+    // D-PROD-679: só quando um valor da compra MUDOU de fato. A tela manda os campos de volta iguais; recalcular aí
+    // trocaria o total gravado de uma entrada antiga pelo arredondamento novo, sem ninguém ter mudado a compra.
+    if (CAMPOS_DA_COMPRA.some((k) => Object.prototype.hasOwnProperty.call(patch, k) && !mesmoValor(patch[k], anterior[k]))) {
       const atual = { ...comoLotePublico(anterior), ...patch };
-      Object.assign(patch, conferirCompra(atual, linhasDaEntrada(anterior)));
+      Object.assign(patch, conferirCompra(atual, linhasDaEntrada(anterior), await casasDaMoedaDaEmpresa(tx, auth.clienteId, String(anterior.empresa_id))));
     }
 
     // B4/R2 (D-PROD-146): só um vínculo de fornecedor NOVO é validado; o atual
@@ -715,7 +730,7 @@ export const atualizar = async (contexto, id, corpo) => {
         patch.setor_id === undefined || patch.setor_id === null
           ? null
           : String(patch.setor_id);
-      const setor = await resolverSetor(tx, auth.clienteId, setorId);
+      const setor = await resolverSetor(tx, auth.clienteId, setorId, String(anterior.empresa_id), anterior.setor_id ?? null);
       patch.setor_id = setor.setor_id;
       patch.setor_nome = setor.setor_nome;
     }

@@ -34,6 +34,7 @@ export const PERGUNTAS_DE_PLATAFORMA = [
   // D-PROD-461: os atalhos dos controles do sistema no iPhone também são pergunta pela plataforma.
   /\behIos\s*\(/,
   /\behAppNativo\s*\(/,
+  /\behAndroid\s*\(/,
 ];
 
 /** @param {string} texto */

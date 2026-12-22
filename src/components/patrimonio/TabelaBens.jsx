@@ -1,6 +1,7 @@
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { ROTULO_MEDIDOR, ROTULO_NATUREZA, ROTULO_PROPRIEDADE } from "@/lib/patrimonioDominio";
+import { t } from "@/lib/i18n";
 
 /**
  * Colunas da lista de Bens Patrimoniais (D-PROD-157) — resumo da listagem do
@@ -8,15 +9,15 @@ import { ROTULO_MEDIDOR, ROTULO_NATUREZA, ROTULO_PROPRIEDADE } from "@/lib/patri
  * (uma preferência antiga de coluna com "familia" é ignorada: o id não existe mais).
  */
 export const BENS_COLUNAS = [
-  { id: "numero", label: "Nº patrimonial", default: true, sortable: true, width: 90 },
-  { id: "codigo_frota", label: "Código de frota", default: true, sortable: true, width: 110 },
-  { id: "nome", label: "Bem", default: true, sortable: true, width: 200 },
-  { id: "natureza", label: "Tipo de bem", default: true, sortable: true, width: 110 },
+  { id: "numero", get label() { return t("machinery.nPatrimonial", "Nº patrimonial"); }, default: true, sortable: true, width: 90 },
+  { id: "codigo_frota", get label() { return t("machinery.codigoDeFrota", "Código de frota"); }, default: true, sortable: true, width: 110 },
+  { id: "nome", get label() { return t("machinery.bem", "Bem"); }, default: true, sortable: true, width: 200 },
+  { id: "natureza", get label() { return t("machinery.tipoDeBem", "Tipo de bem"); }, default: true, sortable: true, width: 110 },
   // D-PROD-568 (iPad): as colunas padrão cabem em 660 px; o Tipo fica opcional.
-  { id: "tipo", label: "Tipo", default: false, sortable: true, width: 200 },
-  { id: "propriedade", label: "Propriedade", default: false, sortable: true, width: 120 },
-  { id: "medidor", label: "Medidor", default: false, sortable: true, width: 140 },
-  { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
+  { id: "tipo", get label() { return t("machinery.tipo", "Tipo"); }, default: false, sortable: true, width: 200 },
+  { id: "propriedade", get label() { return t("machinery.propriedade", "Propriedade"); }, default: false, sortable: true, width: 120 },
+  { id: "medidor", get label() { return t("machinery.medidor", "Medidor"); }, default: false, sortable: true, width: 140 },
+  { id: "ativo", get label() { return t("common.ativo", "Ativo"); }, default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
 ];
 
 /** Cards: nome no título e número no topo; no celular, Código de frota, Tipo e Ativo. */

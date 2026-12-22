@@ -5,12 +5,14 @@
  * A lista abaixo é validada por `npm run gate:product-scope` contra
  * `config/mapa-manejo-scope.json`. Adicionar página fora do manifesto reprova o gate.
  */
-import MapaGeral from './pages/MapaGeral';
+import './styles/estilosDoPacoteInicial.js';
 import __Layout from './Layout.jsx';
-import { paginaSobDemanda } from './lib/paginaSobDemanda.jsx';
+import { componenteSobDemanda, paginaSobDemanda } from './lib/paginaSobDemanda.jsx';
 
-// D-PROD-304: só o Mapa Geral (a superfície primária) vem no pacote inicial; as outras
-// telas carregam quando abertas — o app abre mais rápido e usa menos memória.
+// D-PROD-304: as telas carregam quando abertas — o app abre mais rápido e usa menos memória.
+// D-PROD-701: o Mapa Geral também saiu do pacote inicial (era metade dele). Ele vem logo depois da primeira pintura, sem
+// ninguém pedir (`lib/app/precargaDoMapa.js`), ou na hora quando o endereço já é o do mapa. Sem o "Carregando…".
+const MapaGeral = componenteSobDemanda(() => import('./pages/MapaGeral'));
 // D-PROD-504: Início, a primeira aba e a tela em que o app abre (o Mapa Geral segue a superfície primária).
 const Inicio = paginaSobDemanda(() => import('./pages/Inicio'));
 const MapaCadastro = paginaSobDemanda(() => import('./pages/MapaCadastro'));

@@ -68,6 +68,9 @@ as tabelas com `cliente_id`, apaga as filhas antes das pais e só emite `DELETE 
 `DELETE FROM "Cliente" WHERE id = ... AND codigo = ...`. Se o cliente não existe, termina sem fazer nada. Termina
 mostrando 0 linhas restantes (senão, falha).
 
+Para apagar, a conexão tem de ser a do **dono das tabelas** (a das migrations): o papel do servidor não apaga a trilha de
+auditoria (D-PROD-703). Com ele, o script para antes de apagar qualquer linha.
+
 ## Riscos e cuidados
 
 - A API de produção é o alvo padrão: **sempre** rode o dry-run antes e confira `--api`.

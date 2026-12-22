@@ -1,5 +1,6 @@
 import React from "react";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronLeft = ICONE_DA_ACAO.voltar.web;
@@ -17,8 +18,8 @@ export default function CadastroWorkspaceHeader({ title, subtitle, isDetail, onB
             type="button"
             className="tb-btn tb-btn-gray tb-btn-icon w-fit -ml-1"
             onClick={onBack}
-            aria-label="Voltar"
-            title="Voltar"
+            aria-label={t("common.voltar", "Voltar")}
+            title={t("common.voltar", "Voltar")}
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>

@@ -10,6 +10,9 @@ import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE } from "@/components/lan
 import { numeroBr, textosDoMedidor } from "@/components/lancar-atividade/regrasDaTela";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { UNIDADE_DO_MEDIDOR, ehMedidorContador } from "@/lib/patrimonioDominio";
+import { diasEntre, somarDias } from "@/lib/diaCivil";
+import { decimalNoCampo, dinheiroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Número de um texto ("2,5" ou "2.5") ou número; sem número, `null`. @param {unknown} valor @returns {number|null} */
 export const numeroDoTexto = (valor) => {
@@ -24,7 +27,7 @@ export const numeroDoTexto = (valor) => {
 /** O texto do servidor ("1250.0000") no formato do campo ("1250"; "12,5"). Sem número, "". @param {unknown} valor */
 export const textoNoCampo = (valor) => {
   const n = numeroDoTexto(valor);
-  return n === null ? "" : String(n).replace(".", ",");
+  return n === null ? "" : decimalNoCampo(n);
 };
 
 /** O valor em R$ veio (o servidor tira de quem não vê custos). @param {unknown} valor */
@@ -33,7 +36,7 @@ export const temValor = (valor) => valor !== undefined && valor !== null && valo
 /** "R$ 1.250,50"; sem valor, "". @param {unknown} valor */
 export const reais = (valor) => {
   const n = numeroDoTexto(valor);
-  return n === null ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return n === null ? "" : dinheiroNaTela(n);
 };
 
 /** "1.250 h"; sem número, "—". @param {unknown} valor @param {string|null|undefined} unidade */
@@ -44,26 +47,64 @@ export const comUnidade = (valor, unidade) => {
 
 /** Os tipos da manutenção (o valor é o que o servidor grava). */
 export const TIPOS_DA_MANUTENCAO = Object.freeze([
-  { id: "CORRETIVA", rotulo: "CORRETIVA", detalhe: "Quebrou e foi consertada" },
-  { id: "PREVENTIVA", rotulo: "PREVENTIVA", detalhe: "Revisão, troca de óleo, graxa…" },
+  { id: "CORRETIVA", get rotulo() { return t("machinery.corretiva", "CORRETIVA"); }, get detalhe() { return t("machinery.quebrouEFoiConsertada", "Quebrou e foi consertada"); } },
+  { id: "PREVENTIVA", get rotulo() { return t("machinery.preventiva", "PREVENTIVA"); }, get detalhe() { return t("machinery.revisaoTrocaDeOleoGraxa", "Revisão, troca de óleo, graxa…"); } },
 ]);
 
 /** "Corretiva" / "Preventiva". @param {unknown} tipo */
-export const rotuloDoTipo = (tipo) => (String(tipo || "").toUpperCase() === "PREVENTIVA" ? "Preventiva" : "Corretiva");
+export const rotuloDoTipo = (tipo) => (String(tipo || "").toUpperCase() === "PREVENTIVA" ? t("machinery.preventiva2", "Preventiva") : t("machinery.corretiva2", "Corretiva"));
 
 /** A situação da manutenção em texto. @param {unknown} situacao */
-export const rotuloDaSituacao = (situacao) => (situacao === "CONCLUIDA" ? "Concluída" : "Aberta");
+export const rotuloDaSituacao = (situacao) => (situacao === "CONCLUIDA" ? t("machinery.concluida", "Concluída") : t("machinery.aberta", "Aberta"));
 
 /** A situação do plano: o texto e o tom da pílula. */
 export const SITUACAO_DO_PLANO = Object.freeze({
-  VENCIDO: { rotulo: "Vencido", tom: "atencao" },
-  PROXIMO: { rotulo: "Próximo", tom: "atencao" },
-  EM_DIA: { rotulo: "Em dia", tom: "ok" },
+  VENCIDO: { get rotulo() { return t("common.vencido", "Vencido"); }, tom: "atencao" },
+  PROXIMO: { get rotulo() { return t("common.proximo", "Próximo"); }, tom: "atencao" },
+  EM_DIA: { get rotulo() { return t("machinery.emDia", "Em dia"); }, tom: "ok" },
 });
 
 /** @param {unknown} situacao @returns {{ rotulo: string, tom: "ok"|"atencao"|"neutro" }} */
 export const situacaoDoPlano = (situacao) =>
-  /** @type {any} */ (SITUACAO_DO_PLANO)[String(situacao || "")] || { rotulo: "Sem data", tom: "neutro" };
+  /** @type {any} */ (SITUACAO_DO_PLANO)[String(situacao || "")] || { rotulo: t("machinery.semData", "Sem data"), tom: "neutro" };
+
+/** "Próximo": falta até 10% do intervalo (a mesma fração do servidor, `planoManutencaoService`). */
+const FRACAO_PERTO = 0.1;
+
+/**
+ * D-PROD-692 — o plano como ele está AGORA neste aparelho: a preventiva que espera envio já conta como feita e os dias
+ * são contados até hoje, não até o dia da última cópia. É a mesma conta do servidor (`situacaoDoPlano`), que volta a
+ * mandar quando a preventiva sobe. Sem `hoje`, o plano fica como veio.
+ * @param {any} plano @param {any[]} manutencoes as do bem (as que esperam envio têm `_aguardando`) @param {string|null|undefined} hoje AAAA-MM-DD
+ */
+export const planoNoAparelho = (plano, manutencoes, hoje) => {
+  if (!plano || !hoje) return plano;
+  const feita = (manutencoes || [])
+    .filter((m) => m?._aguardando && m.plano_id && String(m.plano_id) === String(plano.id) && (!plano.ultima_data || String(m.data) >= String(plano.ultima_data)))
+    .sort((a, b) => String(b.data).localeCompare(String(a.data)))[0];
+  const ultimaData = feita ? feita.data_conclusao || feita.data : plano.ultima_data;
+  const proximaData = plano.intervalo_dias && ultimaData ? somarDias(String(ultimaData), Number(plano.intervalo_dias)) || null : (plano.proxima_data ?? null);
+  const faltamDias = proximaData ? diasEntre(hoje, proximaData) : numeroDoTexto(plano.faltam_dias);
+
+  const intervalo = numeroDoTexto(plano.intervalo_medidor);
+  const leituraFeita = feita ? numeroDoTexto(feita.leitura) : null;
+  const atual = numeroDoTexto(plano.leitura_atual);
+  const leituraAtual = leituraFeita !== null && (atual === null || leituraFeita > atual) ? leituraFeita : atual;
+  const faltamMedidor = leituraFeita !== null && intervalo !== null && leituraAtual !== null ? leituraFeita + intervalo - leituraAtual : numeroDoTexto(plano.faltam_medidor);
+
+  if (faltamDias === null && faltamMedidor === null) return plano;
+  const vencido = (faltamMedidor !== null && faltamMedidor <= 0) || (faltamDias !== null && faltamDias <= 0);
+  const perto =
+    (faltamMedidor !== null && intervalo !== null && faltamMedidor <= intervalo * FRACAO_PERTO) ||
+    (faltamDias !== null && Boolean(plano.intervalo_dias) && faltamDias <= Math.ceil(Number(plano.intervalo_dias) * FRACAO_PERTO));
+  return {
+    ...plano,
+    proxima_data: proximaData,
+    faltam_dias: faltamDias,
+    faltam_medidor: faltamMedidor,
+    situacao: vencido ? "VENCIDO" : perto ? "PROXIMO" : "EM_DIA",
+  };
+};
 
 /** A ordem da lista de planos: vencido, próximo, em dia. @param {any[]} planos */
 export const planosEmOrdem = (planos) => {
@@ -79,7 +120,7 @@ export const fraseDoPlano = (plano, unidade) => {
   const un = plano?.medidor_unidade || unidade || "";
   const intervalo = [
     numeroDoTexto(plano?.intervalo_medidor) !== null ? `${numeroBr(numeroDoTexto(plano.intervalo_medidor))} ${un}`.trim() : "",
-    plano?.intervalo_dias ? `${plano.intervalo_dias} dias` : "",
+    plano?.intervalo_dias ? t("machinery.nDias", "{{n}} dias", { n: plano.intervalo_dias }) : "",
   ]
     .filter(Boolean)
     .join(" ou ");
@@ -112,11 +153,11 @@ export const bemDasTelas = (bem) => ({
 
 /** As opções do filtro de período do histórico. */
 export const PERIODOS = Object.freeze([
-  { id: "30", rotulo: "ÚLTIMOS 30 DIAS" },
-  { id: "90", rotulo: "ÚLTIMOS 90 DIAS" },
-  { id: "ano", rotulo: "ESTE ANO" },
-  { id: "12m", rotulo: "ÚLTIMOS 12 MESES" },
-  { id: "tudo", rotulo: "TUDO" },
+  { id: "30", get rotulo() { return t("machinery.ultimos30Dias", "ÚLTIMOS 30 DIAS"); } },
+  { id: "90", get rotulo() { return t("machinery.ultimos90Dias", "ÚLTIMOS 90 DIAS"); } },
+  { id: "ano", get rotulo() { return t("machinery.esteAno", "ESTE ANO"); } },
+  { id: "12m", get rotulo() { return t("machinery.ultimos12Meses", "ÚLTIMOS 12 MESES"); } },
+  { id: "tudo", get rotulo() { return t("machinery.tudo", "TUDO"); } },
 ]);
 
 /** AAAA-MM-DD menos `dias`. @param {string} hoje @param {number} dias */
@@ -236,6 +277,24 @@ export const dadosDaManutencao = (form) => ({
   itens: form.itens.filter((i) => i.produto_id && i.local_estoque_id && numeroDoTexto(i.quantidade)),
 });
 
+/**
+ * D-PROD-692 — os nomes que a manutenção leva só no aparelho, para o detalhe dela enquanto espera envio (o corpo só tem
+ * ids). As peças vão na mesma ordem dos itens.
+ * @param {any} dados o `dadosDaManutencao` @param {{ planos: any[], oficinas: Array<{ id: string, rotulo: string }>|null, produtos: any[], depositos: any[] }} listas
+ */
+export const nomesDaManutencao = (dados, { planos, oficinas, produtos, depositos }) => {
+  /** @param {any[]|null} lista @param {unknown} id */
+  const achar = (lista, id) => (id ? (lista || []).find((x) => String(x?.id) === String(id)) : null);
+  return {
+    plano_nome: achar(planos, dados.plano_id)?.nome ?? null,
+    oficina_nome: achar(oficinas, dados.oficina_id)?.rotulo ?? null,
+    itens: (dados.itens || []).map((/** @type {any} */ i) => ({
+      produto_nome: achar(produtos, i.produto_id)?.nome ?? null,
+      local_estoque_nome: achar(depositos, i.local_estoque_id)?.nome ?? null,
+    })),
+  };
+};
+
 /** O formulário do plano a partir do gravado (alterar) ou vazio (novo). @param {any} plano */
 export const formDoPlano = (plano) => ({
   nome: String(plano?.nome || ""),
@@ -264,8 +323,8 @@ export const faltasDoPlano = (form, temMedidor) => {
 
 /** A mensagem do erro do servidor, com o texto de cada recusa conhecida. */
 export const MENSAGEM_DA_RECUSA = Object.freeze({
-  manutencao_indisponivel: "A manutenção ainda não está liberada neste servidor.",
-  conclusao_pelo_concluir: "Para terminar a manutenção aberta, use \"Concluir\".",
-  plano_so_preventiva: "Só a manutenção preventiva cumpre um plano.",
-  oficina_inativa: "A oficina escolhida está inativa.",
+  get manutencao_indisponivel() { return t("machinery.aManutencaoAindaNaoEstaLiberadaNeste", "A manutenção ainda não está liberada neste servidor."); },
+  get conclusao_pelo_concluir() { return t("machinery.paraTerminarAManutencaoAbertaUseConcluir", "Para terminar a manutenção aberta, use \"Concluir\"."); },
+  get plano_so_preventiva() { return t("machinery.soAManutencaoPreventivaCumpreUmPlano", "Só a manutenção preventiva cumpre um plano."); },
+  get oficina_inativa() { return t("machinery.aOficinaEscolhidaEstaInativa", "A oficina escolhida está inativa."); },
 });

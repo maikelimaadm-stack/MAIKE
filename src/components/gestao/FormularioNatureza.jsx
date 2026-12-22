@@ -7,12 +7,13 @@ import { notifyWarning } from "@/lib/maikeNotify";
 import { AvisoGestao, CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { ROTULO_TIPO_NATUREZA, caminhoDoPai, ehTipoNatureza, listarOpcoesPaiNatureza } from "@/services/naturezaFinanceiraService";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_NATUREZA_ID = "formulario-natureza-financeira-base1";
 
 const OPCOES_TIPO = [
-  { value: "DESPESA", label: ROTULO_TIPO_NATUREZA.DESPESA },
-  { value: "RECEITA", label: ROTULO_TIPO_NATUREZA.RECEITA },
+  { value: "DESPESA", get label() { return ROTULO_TIPO_NATUREZA.DESPESA; } },
+  { value: "RECEITA", get label() { return ROTULO_TIPO_NATUREZA.RECEITA; } },
 ];
 
 /**
@@ -35,13 +36,13 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
     tipo: ehTipoNatureza(initialData?.tipo) ? initialData.tipo : "",
     nome: initialData?.nome || "",
     descricao: initialData?.descricao || "",
-    pai: initialData?.pai_id ? { id: String(initialData.pai_id), rotulo: caminhoDoPai(initialData) || "Pai atual" } : null,
+    pai: initialData?.pai_id ? { id: String(initialData.pai_id), rotulo: caminhoDoPai(initialData) || t("inventory.paiAtual", "Pai atual") } : null,
     ativo: initialData?.ativo !== false,
   }));
   const [erros, setErros] = useState(/** @type {{ tipo?: boolean, nome?: boolean }} */ ({}));
   const [abaAtiva, setAbaAtiva] = useState("identificacao");
 
-  const abas = useMemo(() => [{ id: "identificacao", label: "Identificação" }], []);
+  const abas = useMemo(() => [{ id: "identificacao", label: t("inventory.identificacao", "Identificação") }], []);
 
   const set = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
   const tipoPai = ehTipoNatureza(form.tipo) ? form.tipo : null;
@@ -59,8 +60,8 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
     const faltando = { tipo: !editando && !ehTipoNatureza(form.tipo), nome: !form.nome.trim() };
     if (faltando.tipo || faltando.nome) {
       setErros(faltando);
-      const nomes = [faltando.tipo ? "Tipo (Receita ou Despesa)" : null, faltando.nome ? "Nome" : null].filter(Boolean).join(", ");
-      notifyWarning("Atenção", `Preencha o campo obrigatório: ${nomes}.`);
+      const nomes = [faltando.tipo ? t("inventory.tipoReceitaOuDespesa", "Tipo (Receita ou Despesa)") : null, faltando.nome ? t("common.nome", "Nome") : null].filter(Boolean).join(", ");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorio", "Preencha o campo obrigatório: {{nomes}}.", { nomes }));
       return;
     }
     const comum = { nome: form.nome.trim().toUpperCase(), descricao: form.descricao, pai_id: form.pai?.id ?? null };
@@ -68,7 +69,7 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
   };
 
   return (
-    <CadastroFormShell embedded title={editando ? "Editar natureza financeira" : "Nova natureza financeira"}>
+    <CadastroFormShell embedded title={editando ? t("inventory.editarNaturezaFinanceira", "Editar natureza financeira") : t("inventory.novaNaturezaFinanceira", "Nova natureza financeira")}>
       <div className="mg-b1-record-form">
         <form id={FORMULARIO_NATUREZA_ID} onSubmit={enviar} className="b1 w-full min-h-0" noValidate data-testid="b1-form" data-densidade={DENSIDADE_BASE1}>
           <Base1PanelTabs
@@ -80,22 +81,22 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
             renderPanel={() => (
               <div className="mg-b1-form-grid w-full min-h-0">
                 {editando ? (
-                  <CampoTexto label="Tipo" span={6} value={ROTULO_TIPO_NATUREZA[form.tipo] || ""} onChange={() => {}} readOnly />
+                  <CampoTexto label={t("inventory.tipo", "Tipo")} span={6} value={ROTULO_TIPO_NATUREZA[form.tipo] || ""} onChange={() => {}} readOnly />
                 ) : (
                   <CampoSelect
-                    label="Tipo"
+                    label={t("inventory.tipo", "Tipo")}
                     required
                     span={6}
                     value={form.tipo}
                     onChange={trocarTipo}
                     options={OPCOES_TIPO}
                     readOnly={readOnly}
-                    placeholder="— Escolha Receita ou Despesa —"
-                    error={erros.tipo ? "Obrigatório: escolha Receita ou Despesa" : undefined}
+                    placeholder={t("inventory.escolhaReceitaOuDespesa", "— Escolha Receita ou Despesa —")}
+                    error={erros.tipo ? t("inventory.obrigatorioEscolhaReceitaOuDespesa", "Obrigatório: escolha Receita ou Despesa") : undefined}
                   />
                 )}
                 <CampoTexto
-                  label="Nome"
+                  label={t("common.nome", "Nome")}
                   required
                   span={6}
                   value={form.nome}
@@ -105,13 +106,13 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
                   }}
                   readOnly={readOnly}
                   maxLength={120}
-                  error={erros.nome ? "Obrigatório" : undefined}
-                  placeholder="Nome"
+                  error={erros.nome ? t("inventory.obrigatorio", "Obrigatório") : undefined}
+                  placeholder={t("common.nome", "Nome")}
                 />
                 {/* Natureza pai (D-PROD-153): paginada e pesquisada no servidor, na lista do sistema no iPhone; sem pai = raiz
                     (o ✕ do campo limpa). Só ativas do tipo do formulário; na edição o servidor tira o nó e a subárvore. */}
                 <SeletorPaginadoGestao
-                  rotulo="Natureza pai"
+                  rotulo={t("inventory.naturezaPai", "Natureza pai")}
                   testId="seletor-pai-natureza"
                   chave={["naturezas-pais", empresaId, tipoPai, excluirIdPai]}
                   buscar={(a) => listarOpcoesPaiNatureza(empresaId, { tipo: tipoPai, excluirId: excluirIdPai, ...a })}
@@ -119,24 +120,23 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
                   onChange={(o) => set("pai", o ? { id: String(o.id), rotulo: o.caminho || o.nome } : null)}
                   rotuloDaOpcao={(o) => String(o?.caminho || o?.nome || "")}
                   readOnly={readOnly}
-                  bloqueadoMotivo={!readOnly && (!tipoPai || !empresaId) ? "Escolha o tipo antes" : null}
+                  bloqueadoMotivo={!readOnly && (!tipoPai || !empresaId) ? t("inventory.escolhaOTipoAntes", "Escolha o tipo antes") : null}
                   permitirLimpar
-                  textoSemOpcoes="Nenhuma natureza ativa deste tipo para ser pai."
+                  textoSemOpcoes={t("inventory.nenhumaNaturezaAtivaDesteTipoParaSer", "Nenhuma natureza ativa deste tipo para ser pai.")}
                   span={12}
                 />
-                <CampoTexto label="Descrição" span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} />
+                <CampoTexto label={t("inventory.descricao", "Descrição")} span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} />
                 <B1ChaveRow
-                  label="Ativo"
+                  label={t("common.ativo", "Ativo")}
                   span={6}
                   checked={form.ativo}
                   onChange={readOnly || !editando ? undefined : (v) => set("ativo", v)}
                   disabled={readOnly || !editando}
-                  ariaLabel="Natureza financeira ativa"
+                  ariaLabel={t("inventory.naturezaFinanceiraAtiva", "Natureza financeira ativa")}
                 />
                 <div className="col-span-12">
                   <AvisoGestao tone="blue" testId="natureza-nota-etapas">
-                    Natureza financeira é um catálogo gerencial (não é plano de contas e não gera lançamento). A associação com Parceiros,
-                    Centros e operações será feita nas próximas etapas.
+                    {t("inventory.naturezaFinanceiraEUmCatalogoGerencialNao", "Natureza financeira é um catálogo gerencial (não é plano de contas e não gera lançamento). A associação com Parceiros, Centros e operações será feita nas próximas etapas.")}
                   </AvisoGestao>
                 </div>
               </div>

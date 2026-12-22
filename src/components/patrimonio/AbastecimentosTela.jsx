@@ -14,17 +14,20 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaAbastecimento, useEmpresaRealSelecionadaId } from "@/hooks/usePatrimonioSessao";
 import { QUERY_RAIZ_ABASTECIMENTOS as QUERY_RAIZ, useFluxoAbastecimento } from "@/hooks/useFluxoAbastecimento";
 import { useAuth } from "@/lib/AuthContext";
+import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { ehNaoEncontradoPatrimonio, mensagemErroAbastecimento } from "@/lib/patrimonioErros";
 import { formatarQuantidade, formularioVazio, rotuloDoBem, totaisConfirmados } from "@/lib/abastecimentoRegras";
 import { listEmpresas } from "@/services/empresaService";
 import { detalharAbastecimento, listarAbastecimentosPagina, listarOpcoesAbastecimento } from "@/services/abastecimentoService";
+import { excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
+import { t, tn } from "@/lib/i18n";
 
 const OPCOES_SITUACAO = [
-  { value: "TODOS", label: "Todas as situações" },
-  { value: "CONFIRMADO", label: "Confirmados" },
-  { value: "CANCELADO", label: "Cancelados" },
+  { value: "TODOS", get label() { return t("machinery.todasAsSituacoes", "Todas as situações"); } },
+  { value: "CONFIRMADO", get label() { return t("machinery.confirmados", "Confirmados"); } },
+  { value: "CANCELADO", get label() { return t("machinery.cancelados", "Cancelados"); } },
 ];
 
 /**
@@ -103,11 +106,11 @@ export default function AbastecimentosTela() {
     queryKey: [QUERY_RAIZ, "page", empresaId, bemFiltro?.id ?? null, produtoFiltro?.id ?? null, statusFiltro, dataDe, dataAte],
     fetchPage,
     duplicateLabelField: "numero",
-    searchPlaceholder: "Buscar nº ou referência…",
+    searchPlaceholder: t("machinery.buscarNOuReferencia", "Buscar nº ou referência…"),
     exportFileName: "abastecimentos.csv",
     exportColumns: ABASTECIMENTOS_COLUNAS,
     getExportFieldValue: valorDoCampoAbastecimento,
-    getRecordTitle: (item) => (item?.id ? `Abastecimento nº ${item.numero ?? ""}` : "Novo abastecimento"),
+    getRecordTitle: (item) => (item?.id ? t("machinery.abastecimentoN", "Abastecimento nº {{numero}}", { numero: item.numero ?? "" }) : t("machinery.novoAbastecimento", "Novo abastecimento")),
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (a) => [a.numero, a.referencia_externa, rotuloDoBem(a.bem), a.produto?.nome].filter((v) => v != null).join(" "),
     mapSearchSuggestion: (a) => ({ id: String(a.id), label: `Nº ${a.numero ?? ""} — ${rotuloDoBem(a.bem)}`, secondary: a.referencia_externa || undefined }),
@@ -129,6 +132,7 @@ export default function AbastecimentosTela() {
     // Gravado (ou cancelado) com a fazenda ainda selecionada: abre a consulta do registro devolvido.
     onConcluido: (registro, emp) => abrirRegistro(registro, emp),
     onNaoEncontrado: () => controller.closeForm(),
+    onGuardado: () => controller.closeForm(),
   });
   const { form, setForm, erros, limparErro, previa, previaAberta, setPreviaAberta, previando, situacaoPrevia, cancelando, setCancelando } = fluxo;
 
@@ -156,7 +160,7 @@ export default function AbastecimentosTela() {
   const detalheQuery = useQuery({
     queryKey: [QUERY_RAIZ, "detalhe", empresaId, idAberto],
     queryFn: () => detalharAbastecimento(empresaId, /** @type {string} */ (idAberto)),
-    enabled: Boolean(empresaId && idAberto && acoes.ver && !trocandoEmpresa),
+    enabled: Boolean(empresaId && idAberto && !soNoAparelho(idAberto) && acoes.ver && !trocandoEmpresa),
     staleTime: 30 * 1000,
     refetchOnWindowFocus: false,
   });
@@ -167,7 +171,7 @@ export default function AbastecimentosTela() {
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "page"] });
       closeForm();
     }
-    notifyWarning("Atenção", mensagemErroAbastecimento(detalheQuery.error, "Não foi possível abrir o abastecimento."));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroAbastecimento(detalheQuery.error, t("machinery.naoFoiPossivelAbrirOAbastecimento", "Não foi possível abrir o abastecimento.")));
   }, [detalheQuery.error]);
 
   /** Novo abastecimento: formulário em branco no "hoje" da fazenda. */
@@ -189,23 +193,41 @@ export default function AbastecimentosTela() {
     controller.recordHelpers.chrome.onSelectionChange([String(registro.id)]);
   };
 
+  /** D-PROD-691: o que só está neste aparelho não tem consulta no servidor; dá para tirar da fila. @param {any} item */
+  const abrirDaLista = async (item) => {
+    if (!soNoAparelho(item?.id)) {
+      controller.handleEdit(item);
+      return;
+    }
+    const excluir = await confirmar({
+      titulo: t("machinery.aguardandoEnvio", "Aguardando envio"),
+      descricao: t("machinery.esteAbastecimentoEstaGuardadoNesteAparelhoE", "Este abastecimento está guardado neste aparelho e sobe quando a internet voltar. Quer excluir?"),
+      textoConfirmar: t("common.excluir", "Excluir"),
+      textoCancelar: t("machinery.manter", "Manter"),
+      perigo: true,
+    });
+    if (!excluir) return;
+    await excluirDoAparelho(String(item.id)).catch((e) => notifyWarning(t("common.atencao", "Atenção"), e.message));
+    queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "page"] });
+  };
+
   // ─── Avisos e filtros ───────────────────────────────────────────────
   const listErrorMessage = useMemo(
-    () => mensagemErroAbastecimento(controller.listaQueryError, "Não foi possível carregar os abastecimentos. Verifique sua conexão e tente novamente."),
+    () => mensagemErroAbastecimento(controller.listaQueryError, t("machinery.naoFoiPossivelCarregarOsAbastecimentosVerifique", "Não foi possível carregar os abastecimentos. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
   let aviso = null;
   if (!empresaId) {
-    aviso = <AvisoGestao testId="abastecimento-sem-empresa">Selecione uma fazenda para ver e lançar abastecimentos.</AvisoGestao>;
+    aviso = <AvisoGestao testId="abastecimento-sem-empresa">{t("machinery.selecioneUmaFazendaParaVerELancar", "Selecione uma fazenda para ver e lançar abastecimentos.")}</AvisoGestao>;
   } else if (acoes.carregando) {
     aviso = (
       <AvisoGestao tone="blue" testId="abastecimento-carregando">
-        Carregando permissões…
+        {t("machinery.carregandoPermissoes", "Carregando permissões…")}
       </AvisoGestao>
     );
   } else if (!acoes.ver) {
-    aviso = <AvisoGestao testId="abastecimento-sem-permissao">Você não tem permissão para ver os abastecimentos desta fazenda.</AvisoGestao>;
+    aviso = <AvisoGestao testId="abastecimento-sem-permissao">{t("machinery.voceNaoTemPermissaoParaVerOs", "Você não tem permissão para ver os abastecimentos desta fazenda.")}</AvisoGestao>;
   }
 
   const filtros =
@@ -213,7 +235,7 @@ export default function AbastecimentosTela() {
       <div className="cadastro-b1 mg-card mb-2 p-2" data-testid="abastecimento-filtros">
         <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2">
           <SeletorPaginadoGestao
-            rotulo="Bem"
+            rotulo={t("machinery.bem", "Bem")}
             testId="abastecimento-filtro-bem"
             chave={["patrimonio", "abastecimento", "bens-filtro", empresaId]}
             buscar={({ q, cursor, limit }) => listarOpcoesAbastecimento("bens", empresaId, { q, cursor, limit, uso: "filtro" })}
@@ -221,28 +243,28 @@ export default function AbastecimentosTela() {
             onChange={(o) => setBemFiltro(o ? { id: String(o.id), rotulo: rotuloDoBem(o) } : null)}
             rotuloDaOpcao={rotuloDoBem}
             permitirLimpar
-            textoVazio="Todos os bens"
+            textoVazio={t("machinery.todosOsBens", "Todos os bens")}
             span={3}
             maiusculas={false}
           />
           <SeletorPaginadoGestao
-            rotulo="Produto"
+            rotulo={t("machinery.produto", "Produto")}
             testId="abastecimento-filtro-produto"
             chave={["patrimonio", "abastecimento", "produtos-filtro", empresaId]}
             buscar={({ q, cursor, limit }) => listarOpcoesAbastecimento("produtos-filtro", empresaId, { q, cursor, limit })}
             value={produtoFiltro}
             onChange={(o) => setProdutoFiltro(o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null)}
             permitirLimpar
-            textoVazio="Todos os produtos"
+            textoVazio={t("machinery.todosOsProdutos", "Todos os produtos")}
             span={3}
             maiusculas={false}
           />
-          <CampoDia label="De" value={dataDe} onChange={setDataDe} span={3} testId="abastecimento-filtro-de" />
-          <CampoDia label="Até" value={dataAte} onChange={setDataAte} span={3} testId="abastecimento-filtro-ate" />
+          <CampoDia label={t("common.de", "De")} value={dataDe} onChange={setDataDe} span={3} testId="abastecimento-filtro-de" />
+          <CampoDia label={t("common.ate", "Até")} value={dataAte} onChange={setDataAte} span={3} testId="abastecimento-filtro-ate" />
         </div>
         {periodoInvertido ? (
           <p role="alert" className="mt-1 text-[12px] text-[var(--ds-erro)]" data-testid="abastecimento-periodo-invertido">
-            A data final do período é anterior à inicial.
+            {t("common.aDataFinalDoPeriodoEAnterior", "A data final do período é anterior à inicial.")}
           </p>
         ) : null}
       </div>
@@ -265,14 +287,14 @@ export default function AbastecimentosTela() {
       {aviso}
       {semFuso && acoes.ver ? (
         <AvisoGestao testId="abastecimento-sem-fuso">
-          Configure o fuso horário da fazenda (Empresa → Fuso horário) antes de lançar abastecimentos.
+          {t("machinery.configureOFusoHorarioDaFazendaEmpresa", "Configure o fuso horário da fazenda (Empresa → Fuso horário) antes de lançar abastecimentos.")}
         </AvisoGestao>
       ) : null}
       {filtros}
-      {listaVazia ? <AvisoGestao testId="abastecimento-lista-vazia">Nenhum abastecimento encontrado com estes filtros.</AvisoGestao> : null}
+      {listaVazia ? <AvisoGestao testId="abastecimento-lista-vazia">{t("machinery.nenhumAbastecimentoEncontradoComEstesFiltros", "Nenhum abastecimento encontrado com estes filtros.")}</AvisoGestao> : null}
       {totais && totais.quantidade ? (
         <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]" data-testid="abastecimento-totais">
-          Confirmados na lista: {totais.quantidade}
+          {tn("machinery.confirmadosNaLista", "Confirmados na lista: {{quantidade}}", { quantidade: totais.quantidade })}
           {totais.totais.map((t) => ` · ${formatarQuantidade(t.total, t.unidade)}`).join("")}
         </p>
       ) : null}
@@ -294,7 +316,7 @@ export default function AbastecimentosTela() {
         />
       ) : (
         <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="abastecimento-detalhe-carregando" role="status">
-          {detalheQuery.isError ? "Não foi possível abrir o abastecimento." : "Carregando abastecimento…"}
+          {soNoAparelho(idAberto) ? t("machinery.esteAbastecimentoEstaGuardadoNoAparelhoAguardando", "Este abastecimento está guardado no aparelho, aguardando envio.") : detalheQuery.isError ? t("machinery.naoFoiPossivelAbrirOAbastecimento", "Não foi possível abrir o abastecimento.") : t("machinery.carregandoAbastecimento", "Carregando abastecimento…")}
         </p>
       );
     } else if (empresaId && acoes.criar) {
@@ -321,7 +343,7 @@ export default function AbastecimentosTela() {
   // Filtro da consulta como pílula na faixa do motor, não na barra (D-PROD-172).
   const filtrosDaTela =
     empresaId && acoes.ver
-      ? [{ id: "status", rotulo: "Situação", nome: "Filtrar por situação", opcoes: OPCOES_SITUACAO, valor: statusFiltro, padrao: "TODOS", onChange: setStatusFiltro, coluna: "status" }]
+      ? [{ id: "status", rotulo: t("common.situacao", "Situação"), nome: t("machinery.filtrarPorSituacao", "Filtrar por situação"), opcoes: OPCOES_SITUACAO, valor: statusFiltro, padrao: "TODOS", onChange: setStatusFiltro, coluna: "status" }]
       : [];
 
   return (
@@ -332,9 +354,9 @@ export default function AbastecimentosTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
-        workspaceTitle="Abastecimentos"
-        searchPlaceholder="Buscar nº ou referência…"
-        createLabel="Novo abastecimento"
+        workspaceTitle={t("machinery.abastecimentos", "Abastecimentos")}
+        searchPlaceholder={t("machinery.buscarNOuReferencia", "Buscar nº ou referência…")}
+        createLabel={t("machinery.novoAbastecimento", "Novo abastecimento")}
         formId={idAberto ? undefined : FORMULARIO_ABASTECIMENTO_ID}
         columnsForCardsToolbar={ABASTECIMENTOS_COLUNAS}
         controller={{ ...controller, saving: previando, openNew: abrirNovo }}
@@ -346,18 +368,18 @@ export default function AbastecimentosTela() {
         showDuplicate={false}
         showDelete={false}
         deleteDialog={{
-          title: "Cancelar abastecimento",
-          confirmText: "Cancelar",
-          descriptionOne: "Abastecimento não se exclui: use Cancelar abastecimento.",
-          descriptionMany: () => "Abastecimento não se exclui: use Cancelar abastecimento.",
+          title: t("machinery.cancelarAbastecimento", "Cancelar abastecimento"),
+          confirmText: t("common.cancelar", "Cancelar"),
+          descriptionOne: t("machinery.abastecimentoNaoSeExcluiUseCancelarAbastecimento", "Abastecimento não se exclui: use Cancelar abastecimento."),
+          descriptionMany: () => t("machinery.abastecimentoNaoSeExcluiUseCancelarAbastecimento", "Abastecimento não se exclui: use Cancelar abastecimento."),
         }}
         recordForm={conteudoRegistro}
         listSlot={
           <TabelaAbastecimentos
             rows={controller.visibleRows}
-            onEdit={controller.handleEdit}
+            onEdit={abrirDaLista}
             isLoading={controller.isLoading}
-            emptyText={empresaId ? "Nenhum abastecimento encontrado com estes filtros." : "Selecione uma fazenda"}
+            emptyText={empresaId ? t("machinery.nenhumAbastecimentoEncontradoComEstesFiltros", "Nenhum abastecimento encontrado com estes filtros.") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}

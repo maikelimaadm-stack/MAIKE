@@ -60,6 +60,8 @@
 import { diasEntre, ehDiaValido, formatarDia, somarDias } from '@/lib/diaCivil';
 import { normalizarTexto } from '@/domain/mapa/pontoCascata';
 import { saldoDoNivel } from '@/domain/suplementacao/saldoDoCocho';
+import { numeroNaTela } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
 // ── Tipos públicos ─────────────────────────────────────────────────────────
 
@@ -156,24 +158,24 @@ import { saldoDoNivel } from '@/domain/suplementacao/saldoDoCocho';
 // ── Mensagens (pt-BR, sem culpar pessoas) ──────────────────────────────────
 
 export const MENSAGENS_NIVEL = Object.freeze({
-  semLancamento: 'Nenhum lançamento registrado neste cocho.',
-  dataInvalida: 'Data do último lançamento inválida; não é possível estimar.',
-  estimativaIndisponivel: 'Estimativa de consumo indisponível',
-  motivoSemPv: 'o produto não tinha %PV no lançamento',
+  get semLancamento() { return t("livestock.nenhumLancamentoRegistradoNesteCocho", "Nenhum lançamento registrado neste cocho."); },
+  get dataInvalida() { return t("livestock.dataDoUltimoLancamentoInvalidaNaoE", "Data do último lançamento inválida; não é possível estimar."); },
+  get estimativaIndisponivel() { return t("livestock.estimativaDeConsumoIndisponivel", "Estimativa de consumo indisponível"); },
+  get motivoSemPv() { return t("livestock.oProdutoNaoTinhaPvNoLancamento", "o produto não tinha %PV no lançamento"); },
   // D-PROD-201: o produto tinha %PV, mas nenhum lote do pasto tinha peso.
-  motivoSemPeso: 'os lotes do pasto não tinham peso no lançamento',
-  motivoSemHoje: 'o dia de referência não foi informado',
-  motivoCompartilhada: 'o consumo não é rateado entre cochos que atendem os mesmos animais',
-  cicloSemQuantidade: 'Ciclo sem quantidade fornecida.',
-  limiteNaoConfigurado: 'Limite operacional não configurado.',
-  limiteNaoConfiguradoDeposito: 'Limite operacional não configurado; não há percentual.',
-  minimoNaoConfigurado: 'Estoque mínimo não configurado.',
-  unidadeNaoConfirmada: 'Unidade de alguns produtos não confirmada; o saldo em kg pode incluir itens de outra unidade.',
+  get motivoSemPeso() { return t("livestock.osLotesDoPastoNaoTinhamPeso", "os lotes do pasto não tinham peso no lançamento"); },
+  get motivoSemHoje() { return t("livestock.oDiaDeReferenciaNaoFoiInformado", "o dia de referência não foi informado"); },
+  get motivoCompartilhada() { return t("livestock.oConsumoNaoERateadoEntreCochos", "o consumo não é rateado entre cochos que atendem os mesmos animais"); },
+  get cicloSemQuantidade() { return t("livestock.cicloSemQuantidadeFornecida", "Ciclo sem quantidade fornecida."); },
+  get limiteNaoConfigurado() { return t("livestock.limiteOperacionalNaoConfigurado", "Limite operacional não configurado."); },
+  get limiteNaoConfiguradoDeposito() { return t("livestock.limiteOperacionalNaoConfiguradoNaoHaPercentual", "Limite operacional não configurado; não há percentual."); },
+  get minimoNaoConfigurado() { return t("livestock.estoqueMinimoNaoConfigurado", "Estoque mínimo não configurado."); },
+  get unidadeNaoConfirmada() { return t("livestock.unidadeDeAlgunsProdutosNaoConfirmadaO", "Unidade de alguns produtos não confirmada; o saldo em kg pode incluir itens de outra unidade."); },
   // Próximo passo nos estados neutros (detalhes do cocho e do depósito).
-  orientacaoLimite: 'Configure o limite operacional no cadastro do ponto.',
-  orientacaoSemPv: 'Cadastre o %PV do produto; a estimativa volta no próximo lançamento.',
-  orientacaoSemPeso: 'Registre uma pesagem dos lotes; a estimativa volta no próximo lançamento.',
-  orientacaoCompartilhada: 'A estimativa volta quando só um cocho com este produto atender estes animais.',
+  get orientacaoLimite() { return t("livestock.configureOLimiteOperacionalNoCadastroDo", "Configure o limite operacional no cadastro do ponto."); },
+  get orientacaoSemPv() { return t("livestock.cadastreOPvDoProdutoAEstimativa", "Cadastre o %PV do produto; a estimativa volta no próximo lançamento."); },
+  get orientacaoSemPeso() { return t("livestock.registreUmaPesagemDosLotesAEstimativa", "Registre uma pesagem dos lotes; a estimativa volta no próximo lançamento."); },
+  get orientacaoCompartilhada() { return t("livestock.aEstimativaVoltaQuandoSoUmCocho", "A estimativa volta quando só um cocho com este produto atender estes animais."); },
 });
 
 /**
@@ -195,11 +197,11 @@ const motivoSemTaxa = (evento) => {
  * @returns {{ descricao: string, textoAcessivel: string }}
  */
 export function descreverUsoDoLimite({ percentual, saldoKg, limiteKg, excessoKg }) {
-  const kg = `${formatarKgNivel(saldoKg)} de ${formatarKgNivel(limiteKg)}`;
+  const kg = t("livestock.saldoDeLimite", "{{saldo}} de {{limite}}", { saldo: formatarKgNivel(saldoKg), limite: formatarKgNivel(limiteKg) });
   const acima = excessoKg != null && excessoKg > 0 ? formatarKgNivel(excessoKg) : null;
   return {
-    descricao: `${kg} · ${acima ? `${acima} acima do limite` : 'dentro do limite'}`,
-    textoAcessivel: `${formatarPercentualNivel(percentual)} do limite operacional: ${kg}, ${acima ? `${acima} acima` : 'dentro do limite'}`,
+    descricao: `${kg} · ${acima ? t("livestock.acimaDoLimiteN", "{{acima}} acima do limite", { acima }) : t("livestock.dentroDoLimiteMinusculo", "dentro do limite")}`,
+    textoAcessivel: (acima ? t("livestock.doLimiteOperacionalAcima", "{{percentual}} do limite operacional: {{kg}}, {{acima}} acima", { percentual: formatarPercentualNivel(percentual), kg, acima }) : t("livestock.doLimiteOperacionalDentroDoLimite", "{{percentual}} do limite operacional: {{kg}}, dentro do limite", { percentual: formatarPercentualNivel(percentual), kg })),
   };
 }
 
@@ -207,7 +209,7 @@ export function descreverUsoDoLimite({ percentual, saldoKg, limiteKg, excessoKg 
 
 /** @param {number} valor @param {number} casas */
 const numeroPtBR = (valor, casas) =>
-  (Object.is(valor, -0) ? 0 : valor).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas });
+  numeroNaTela(Object.is(valor, -0) ? 0 : valor, { minimumFractionDigits: 0, maximumFractionDigits: casas });
 
 /** "150 kg", "166,67 kg", "5.000 kg" (até 2 casas, sem zeros à direita). @param {number} kg */
 export const formatarKgNivel = (kg) => `${numeroPtBR(kg, 2)} kg`;
@@ -818,7 +820,7 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
     fracaoLimiteSvg: null,
     mensagemLimite: limite == null ? MENSAGENS_NIVEL.limiteNaoConfigurado : null,
     fracaoParaSvg: 0,
-    rotuloCurto: 'Sem lançamento',
+    rotuloCurto: t("livestock.semLancamento", "Sem lançamento"),
     mensagem: MENSAGENS_NIVEL.semLancamento,
     motivo: null,
     descricao: MENSAGENS_NIVEL.semLancamento,
@@ -826,7 +828,7 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
   };
 
   if (!ultimo) {
-    n.alertas = [{ tipo: 'cocho_sem_lancamento', severidade: 'critico', titulo: 'Cocho sem lançamento', descricao: 'Não há lançamento de suplementação para este cocho.' }];
+    n.alertas = [{ tipo: 'cocho_sem_lancamento', severidade: 'critico', titulo: t("livestock.cochoSemLancamento", "Cocho sem lançamento"), descricao: t("livestock.naoHaLancamentoDeSuplementacaoParaEste", "Não há lançamento de suplementação para este cocho.") }];
     return n;
   }
 
@@ -836,7 +838,7 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
 
   if (dia == null) {
     n.estado = 'data_invalida';
-    n.rotuloCurto = 'Data inválida';
+    n.rotuloCurto = t("livestock.dataInvalida", "Data inválida");
     n.mensagem = MENSAGENS_NIVEL.dataInvalida;
     n.descricao = n.mensagem;
     return n;
@@ -859,8 +861,8 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
         ...(taxaFutura != null ? [{ evento: ultimo, taxaKgDia: taxaFutura, dia: /** @type {string} */ (hoje) }] : []),
       ];
     }
-    n.rotuloCurto = 'Lançamento futuro';
-    n.mensagem = `Lançamento com data futura (${formatarDia(dia)}); a estimativa começa nessa data.`;
+    n.rotuloCurto = t("livestock.lancamentoFuturo", "Lançamento futuro");
+    n.mensagem = t("livestock.lancamentoComDataFuturaAEstimativaComeca", "Lançamento com data futura ({{dia}}); a estimativa começa nessa data.", { dia: formatarDia(dia) });
     n.descricao = n.mensagem;
     return n;
   }
@@ -870,8 +872,8 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
     n.estado = 'ciclo_fechado';
     n.saldoKg = kgOuZero(ultimo.sobra_kg);
     n.saldoTipo = 'informado';
-    n.rotuloCurto = 'Período fechado';
-    n.mensagem = `Período fechado; sobra informada de ${formatarKgNivel(n.saldoKg)}. Não há ciclo aberto.`;
+    n.rotuloCurto = t("livestock.periodoFechado", "Período fechado");
+    n.mensagem = t("livestock.periodoFechadoSobraInformadaDeNaoHa", "Período fechado; sobra informada de {{saldoKg}}. Não há ciclo aberto.", { saldoKg: formatarKgNivel(n.saldoKg) });
     aplicarLimiteCocho(n);
     n.descricao = juntarFrases(n.mensagem, fraseLimiteCocho(n));
     n.alertas = alertaExcessoCocho(n);
@@ -913,22 +915,22 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
       n.neutro = false;
       n.fracaoParaSvg = quantizar(n.fracaoCiclo);
       n.rotuloCurto = `${Math.round(n.fracaoParaSvg * 100)}%`;
-      n.mensagem = `Restante estimado: ${formatarKgNivel(n.saldoKg)} de ${formatarKgNivel(base)} (${n.rotuloCurto}).`;
+      n.mensagem = t("livestock.restanteEstimadoDe", "Restante estimado: {{saldoKg}} de {{base}} ({{rotuloCurto}}).", { saldoKg: formatarKgNivel(n.saldoKg), base: formatarKgNivel(base), rotuloCurto: n.rotuloCurto });
     } else {
-      n.rotuloCurto = 'Sem quantidade';
+      n.rotuloCurto = t("livestock.semQuantidade", "Sem quantidade");
       n.mensagem = MENSAGENS_NIVEL.cicloSemQuantidade;
     }
   } else if (taxa == null || dias == null) {
     n.confiabilidade = 'indisponivel';
-    n.rotuloCurto = 'Sem estimativa';
+    n.rotuloCurto = t("livestock.semEstimativa", "Sem estimativa");
     n.mensagem = MENSAGENS_NIVEL.estimativaIndisponivel;
     n.motivo = taxa == null ? motivoSemTaxa(ultimo) : MENSAGENS_NIVEL.motivoSemHoje;
   } else if (compartilhamento.compartilhadoCom.length) {
     n.confiabilidade = 'compartilhada';
     n.compartilhadoCom = compartilhamento.compartilhadoCom;
     n.dataEsgotamentoConjuntoEstimada = compartilhamento.conjunto;
-    n.rotuloCurto = 'Sem estimativa';
-    n.mensagem = `Estimativa não confiável: ${n.compartilhadoCom.length + 1} cochos com o mesmo produto atendem os mesmos animais e o consumo não é rateado entre eles.`;
+    n.rotuloCurto = t("livestock.semEstimativa", "Sem estimativa");
+    n.mensagem = t("livestock.estimativaNaoConfiavelCochosComOMesmo", "Estimativa não confiável: {{nCompartilhadoCom}} cochos com o mesmo produto atendem os mesmos animais e o consumo não é rateado entre eles.", { nCompartilhadoCom: n.compartilhadoCom.length + 1 });
     n.motivo = MENSAGENS_NIVEL.motivoCompartilhada;
   } else {
     const decorridos = Math.max(0, dias);
@@ -950,9 +952,9 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
       n.fracaoParaSvg = quantizar(n.fracaoCiclo);
       n.rotuloCurto = `${Math.round(n.fracaoParaSvg * 100)}%`;
       // Mesmo percentual do ícone e do rótulo (quantizado em 1%).
-      n.mensagem = `Restante estimado: ${formatarKgNivel(n.saldoKg)} de ${formatarKgNivel(base)} (${n.rotuloCurto}).`;
+      n.mensagem = t("livestock.restanteEstimadoDe", "Restante estimado: {{saldoKg}} de {{base}} ({{rotuloCurto}}).", { saldoKg: formatarKgNivel(n.saldoKg), base: formatarKgNivel(base), rotuloCurto: n.rotuloCurto });
     } else {
-      n.rotuloCurto = 'Sem quantidade';
+      n.rotuloCurto = t("livestock.semQuantidade", "Sem quantidade");
       n.mensagem = MENSAGENS_NIVEL.cicloSemQuantidade;
     }
   }
@@ -967,14 +969,14 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
   const diasAviso = avisoConfigurado != null && avisoConfigurado >= 0 ? Math.floor(avisoConfigurado) : 1;
   if (n.confiabilidade === 'estimada' && n.saldoKg != null && (n.diasRestantesEstimados != null || n.saldoKg <= 0)) {
     if (n.saldoKg <= 0) {
-      alertas.push({ tipo: 'cocho_sem_produto', severidade: 'critico', titulo: 'Cocho sem produto', descricao: 'A cobertura estimada do cocho foi esgotada.' });
+      alertas.push({ tipo: 'cocho_sem_produto', severidade: 'critico', titulo: t("livestock.cochoSemProduto", "Cocho sem produto"), descricao: t("livestock.aCoberturaEstimadaDoCochoFoiEsgotada", "A cobertura estimada do cocho foi esgotada.") });
     } else if (n.diasRestantesEstimados != null && n.diasRestantesEstimados <= diasAviso) {
-      alertas.push({ tipo: 'cocho_baixo', severidade: 'alerta', titulo: 'Reposição próxima', descricao: `Cobertura estimada restante: ${numeroPtBR(n.diasRestantesEstimados, 1)} dia(s).` });
+      alertas.push({ tipo: 'cocho_baixo', severidade: 'alerta', titulo: t("livestock.reposicaoProxima", "Reposição próxima"), descricao: t("livestock.coberturaEstimadaRestanteDiaS", "Cobertura estimada restante: {{diasRestantesEstimados}} dia(s).", { diasRestantesEstimados: numeroPtBR(n.diasRestantesEstimados, 1) }) });
     }
   }
   // Compartilhado sem lançamento novo: nem a soma do grupo teria produto.
   if (n.confiabilidade === 'compartilhada' && hojeValido && n.dataEsgotamentoConjuntoEstimada && hoje >= n.dataEsgotamentoConjuntoEstimada) {
-    alertas.push({ tipo: 'cocho_sem_produto', severidade: 'critico', titulo: 'Cocho sem produto', descricao: `A cobertura estimada dos ${n.compartilhadoCom.length + 1} cochos que atendem estes animais foi esgotada.` });
+    alertas.push({ tipo: 'cocho_sem_produto', severidade: 'critico', titulo: t("livestock.cochoSemProduto", "Cocho sem produto"), descricao: t("livestock.aCoberturaEstimadaDosCochosQueAtendem", "A cobertura estimada dos {{nCompartilhadoCom}} cochos que atendem estes animais foi esgotada.", { nCompartilhadoCom: n.compartilhadoCom.length + 1 }) });
   }
   n.alertas = [...alertas, ...alertaExcessoCocho(n)];
   return n;
@@ -1095,25 +1097,25 @@ function fraseLimiteCocho(n) {
   if (limite == null) return null;
   if (n.ocupacaoAtualPercentual != null) {
     const acima = n.excessoAtualKg ? ` (${formatarKgNivel(n.excessoAtualKg)} acima)` : '';
-    return `Uso do limite operacional: ${formatarPercentualNivel(n.ocupacaoAtualPercentual)} de ${formatarKgNivel(limite)}${acima}.`;
+    return t("livestock.usoDoLimiteOperacionalDe", "Uso do limite operacional: {{ocupacaoAtualPercentual}} de {{limite}}{{acima}}.", { ocupacaoAtualPercentual: formatarPercentualNivel(n.ocupacaoAtualPercentual), limite: formatarKgNivel(limite), acima });
   }
   if (n.ocupacaoNoLancamentoPercentual != null) {
     const acima = n.excessoNoLancamentoKg ? ` (${formatarKgNivel(n.excessoNoLancamentoKg)} acima)` : '';
-    return `No lançamento: ${formatarPercentualNivel(n.ocupacaoNoLancamentoPercentual)} do limite operacional de ${formatarKgNivel(limite)}${acima}.`;
+    return t("livestock.noLancamentoDoLimiteOperacionalDe", "No lançamento: {{ocupacaoNoLancamentoPercentual}} do limite operacional de {{limite}}{{acima}}.", { ocupacaoNoLancamentoPercentual: formatarPercentualNivel(n.ocupacaoNoLancamentoPercentual), limite: formatarKgNivel(limite), acima });
   }
   return null;
 }
 
 /** Alerta `cocho_acima_limite` (fornecimento ou sobra acima do limite). @param {NivelCocho} n @returns {AlertaNivel[]} */
 function alertaExcessoCocho(n) {
-  const titulo = 'Acima do limite operacional';
+  const titulo = t("livestock.acimaDoLimiteOperacional", "Acima do limite operacional");
   if (n.excessoNoLancamentoKg != null && n.excessoNoLancamentoKg > 0 && n.ocupacaoNoLancamentoPercentual != null) {
-    const agora = n.excessoAtualKg == null ? '.' : n.excessoAtualKg > 0 ? `; agora ${formatarKgNivel(n.excessoAtualKg)} acima.` : '; agora dentro do limite.';
+    const agora = n.excessoAtualKg == null ? '.' : n.excessoAtualKg > 0 ? `; ${t("livestock.agoraAcima", "agora {{excesso}} acima.", { excesso: formatarKgNivel(n.excessoAtualKg) })}` : `; ${t("livestock.agoraDentroDoLimite", "agora dentro do limite.")}`;
     return [{
       tipo: 'cocho_acima_limite',
       severidade: 'alerta',
       titulo,
-      descricao: `Fornecimento acima do limite operacional: ${formatarKgNivel(n.excessoNoLancamentoKg)} (${formatarPercentualNivel(n.ocupacaoNoLancamentoPercentual)}) no lançamento${agora}`,
+      descricao: t("livestock.fornecimentoAcimaDoLimiteOperacionalNoLancamento", "Fornecimento acima do limite operacional: {{excessoNoLancamentoKg}} ({{ocupacaoNoLancamentoPercentual}}) no lançamento{{agora}}", { excessoNoLancamentoKg: formatarKgNivel(n.excessoNoLancamentoKg), ocupacaoNoLancamentoPercentual: formatarPercentualNivel(n.ocupacaoNoLancamentoPercentual), agora }),
     }];
   }
   if (n.excessoAtualKg != null && n.excessoAtualKg > 0 && n.ocupacaoAtualPercentual != null) {
@@ -1121,7 +1123,7 @@ function alertaExcessoCocho(n) {
       tipo: 'cocho_acima_limite',
       severidade: 'alerta',
       titulo,
-      descricao: `Sobra informada de ${formatarKgNivel(/** @type {number} */ (n.saldoKg))}, ${formatarKgNivel(n.excessoAtualKg)} acima do limite operacional (${formatarPercentualNivel(n.ocupacaoAtualPercentual)}).`,
+      descricao: t("livestock.sobraInformadaDeAcimaDoLimiteOperacional", "Sobra informada de {{saldoKg}}, {{excessoAtualKg}} acima do limite operacional ({{ocupacaoAtualPercentual}}).", { saldoKg: formatarKgNivel(/** @type {number} */ (n.saldoKg)), excessoAtualKg: formatarKgNivel(n.excessoAtualKg), ocupacaoAtualPercentual: formatarPercentualNivel(n.ocupacaoAtualPercentual) }),
     }];
   }
   return [];
@@ -1184,24 +1186,24 @@ export function calcularNivelDeposito({ deposito, estoqueLotes = [], produtos = 
   /** @type {string} */
   let mensagemMinimo = MENSAGENS_NIVEL.minimoNaoConfigurado;
   if (minimo != null && margemMinimoKg != null) {
-    if (margemMinimoKg < 0) mensagemMinimo = `Abaixo do mínimo de ${formatarKgNivel(minimo)} (faltam ${formatarKgNivel(-margemMinimoKg)}).`;
-    else if (margemMinimoKg === 0) mensagemMinimo = `No mínimo de ${formatarKgNivel(minimo)}.`;
-    else mensagemMinimo = `${formatarKgNivel(margemMinimoKg)} acima do mínimo de ${formatarKgNivel(minimo)}.`;
+    if (margemMinimoKg < 0) mensagemMinimo = t("livestock.abaixoDoMinimoDeFaltam", "Abaixo do mínimo de {{minimo}} (faltam {{valor}}).", { minimo: formatarKgNivel(minimo), valor: formatarKgNivel(-margemMinimoKg) });
+    else if (margemMinimoKg === 0) mensagemMinimo = t("livestock.noMinimoDe", "No mínimo de {{minimo}}.", { minimo: formatarKgNivel(minimo) });
+    else mensagemMinimo = t("livestock.acimaDoMinimoDe", "{{margemMinimoKg}} acima do mínimo de {{minimo}}.", { margemMinimoKg: formatarKgNivel(margemMinimoKg), minimo: formatarKgNivel(minimo) });
   }
 
   const principal = limite != null && ocupacaoPercentual != null
-    ? `Saldo de ${formatarKgNivel(saldoKg)}: ${formatarPercentualNivel(ocupacaoPercentual)} do limite operacional de ${formatarKgNivel(limite)}${excessoKg ? ` (${formatarKgNivel(excessoKg)} acima)` : ''}.`
-    : `Saldo de ${formatarKgNivel(saldoKg)}. ${MENSAGENS_NIVEL.limiteNaoConfiguradoDeposito}`;
+    ? (excessoKg ? t("livestock.saldoDeDoLimiteOperacionalDeAcima", "Saldo de {{saldoKg}}: {{ocupacaoPercentual}} do limite operacional de {{limite}} ({{excessoKg}} acima).", { saldoKg: formatarKgNivel(saldoKg), ocupacaoPercentual: formatarPercentualNivel(ocupacaoPercentual), limite: formatarKgNivel(limite), excessoKg: formatarKgNivel(excessoKg) }) : t("livestock.saldoDeDoLimiteOperacionalDe", "Saldo de {{saldoKg}}: {{ocupacaoPercentual}} do limite operacional de {{limite}}.", { saldoKg: formatarKgNivel(saldoKg), ocupacaoPercentual: formatarPercentualNivel(ocupacaoPercentual), limite: formatarKgNivel(limite) }))
+    : t("livestock.saldoDe", "Saldo de {{saldoKg}}. {{limiteNaoConfiguradoDeposito}}", { saldoKg: formatarKgNivel(saldoKg), limiteNaoConfiguradoDeposito: MENSAGENS_NIVEL.limiteNaoConfiguradoDeposito });
 
   /** @type {AlertaNivel[]} */
   const alertas = [];
   if (saldoKg <= 0) {
-    alertas.push({ tipo: 'deposito_sem_estoque', severidade: 'critico', titulo: 'Depósito sem produto', descricao: 'Não há saldo disponível no depósito.' });
+    alertas.push({ tipo: 'deposito_sem_estoque', severidade: 'critico', titulo: t("livestock.depositoSemProduto", "Depósito sem produto"), descricao: t("livestock.naoHaSaldoDisponivelNoDeposito", "Não há saldo disponível no depósito.") });
   } else if (abaixoMinimo) {
-    alertas.push({ tipo: 'deposito_estoque_minimo', severidade: 'alerta', titulo: 'Estoque mínimo atingido', descricao: `Saldo ${formatarKgNivel(saldoKg)} abaixo do mínimo configurado.` });
+    alertas.push({ tipo: 'deposito_estoque_minimo', severidade: 'alerta', titulo: t("livestock.estoqueMinimoAtingido", "Estoque mínimo atingido"), descricao: t("livestock.saldoAbaixoDoMinimoConfigurado", "Saldo {{saldoKg}} abaixo do mínimo configurado.", { saldoKg: formatarKgNivel(saldoKg) }) });
   }
   if (excessoKg != null && excessoKg > 0 && ocupacaoPercentual != null) {
-    alertas.push({ tipo: 'deposito_acima_limite', severidade: 'alerta', titulo: 'Acima do limite operacional', descricao: `Saldo de ${formatarKgNivel(saldoKg)}, ${formatarKgNivel(excessoKg)} acima do limite operacional (${formatarPercentualNivel(ocupacaoPercentual)}).` });
+    alertas.push({ tipo: 'deposito_acima_limite', severidade: 'alerta', titulo: t("livestock.acimaDoLimiteOperacional", "Acima do limite operacional"), descricao: t("livestock.saldoDeAcimaDoLimiteOperacional", "Saldo de {{saldoKg}}, {{excessoKg}} acima do limite operacional ({{ocupacaoPercentual}}).", { saldoKg: formatarKgNivel(saldoKg), excessoKg: formatarKgNivel(excessoKg), ocupacaoPercentual: formatarPercentualNivel(ocupacaoPercentual) }) });
   }
 
   return {
@@ -1225,7 +1227,7 @@ export function calcularNivelDeposito({ deposito, estoqueLotes = [], produtos = 
     mensagemMinimo,
     necessidadeReposicaoKg: limite != null ? Math.max(limite - saldoKg, 0) : 0,
     // Percentual BRUTO (pode passar de 100%), o mesmo número da descrição.
-    rotuloCurto: ocupacaoPercentual != null ? formatarPercentualNivel(ocupacaoPercentual) : 'Sem limite',
+    rotuloCurto: ocupacaoPercentual != null ? formatarPercentualNivel(ocupacaoPercentual) : t("livestock.semLimite", "Sem limite"),
     descricao: juntarFrases(principal, abaixoMinimo ? mensagemMinimo : null),
     alertas,
   };

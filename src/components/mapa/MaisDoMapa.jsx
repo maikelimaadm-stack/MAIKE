@@ -1,8 +1,8 @@
 /*
  * D-PROD-602 — o "+" do Mapa Geral no celular.
  *
- * No celular a régua deixou de ser um botão solto na coluna do mapa: ela é uma opção do "+" ("Medir distância"),
- * junto das ações da aba (Editar o mapa na aba Pontos, Lançar atividade na aba Atividades). O "+" usa as mesmas peças
+ * No celular a régua deixou de ser um botão solto na coluna do mapa: ela é uma opção do "+" ("Medir distância e área"),
+ * junto das ações da aba (Editar pontos na aba Pontos, Lançar atividade na aba Atividades). O "+" usa as mesmas peças
  * do "+" do editor no mapa (D-PROD-449): o véu com desfoque, as opções que sobem uma a uma e o + que vira ✕.
  * Computador e tablet continuam com os botões de sempre (MapaGeral decide pelo `useCelular`).
  */
@@ -10,6 +10,7 @@ import React from "react";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import "@/styles/editor-no-mapa.css";
+import { t } from "@/lib/i18n";
 
 /**
  * @typedef {{ id: string, texto: string, icone: any, onEscolher: () => void }} OpcaoDoMais
@@ -30,7 +31,7 @@ export default function MaisDoMapa({ opcoes }) {
       {aberto ? <div className="mk-editor-mapa__fundo mk-dial-mapa__veu mk-mapa-mais__veu" onClick={fechar} data-testid="mapa-mais-veu" /> : null}
       <div className={aberto ? "mk-mapa-mais mk-dial-mapa is-open" : "mk-mapa-mais mk-dial-mapa"} data-testid="mapa-mais">
         {aberto ? (
-          <div className="mk-editor-mapa__opcoes" role="menu" aria-label="Ações do mapa">
+          <div className="mk-editor-mapa__opcoes" role="menu" aria-label={t("maps.acoesDoMapa", "Ações do mapa")}>
             {opcoes.map((o, i) => {
               const Icone = o.icone;
               return (
@@ -45,7 +46,7 @@ export default function MaisDoMapa({ opcoes }) {
           </div>
         ) : null}
         <button type="button" className="mk-mapa-novo-ponto" data-mk-novo-ponto="" data-testid="mapa-mais-botao"
-          aria-label={aberto ? "Fechar" : "Ações do mapa"} title={aberto ? "Fechar" : "Ações do mapa"} aria-expanded={aberto} aria-haspopup="menu"
+          aria-label={aberto ? t("common.fechar", "Fechar") : t("maps.acoesDoMapa", "Ações do mapa")} title={aberto ? t("common.fechar", "Fechar") : t("maps.acoesDoMapa", "Ações do mapa")} aria-expanded={aberto} aria-haspopup="menu"
           onClick={() => setAberto((v) => !v)}>
           <IconeMais size={30} strokeWidth={2.6} aria-hidden />
         </button>

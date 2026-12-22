@@ -12,12 +12,13 @@ import {
   createBebedouro,
   updateBebedouro,
   listHistorico,
-  createHistorico,
   deleteHistorico,
   listSanidade,
   createSanidade,
   listAlertas,
 } from '@/apis/bebedouros';
+import { comOsDoAparelho, excluirDoAparelho, gravarOuGuardar, soNoAparelho } from '@/lib/offline/sincronizacao/registrosDoAparelho';
+import { TIPO_LANCAMENTO_BEBEDOURO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { getCurrentUser } from './sessionService';
 
 /**
@@ -42,7 +43,7 @@ export const atualizarBebedouro = async (id, dados) => updateBebedouro(id, dados
 
 /** @returns {Promise<any[]>} */
 export const listarHistorico = async (empresaId, bebedouroId) =>
-  filtrar(await listHistorico(), empresaId, bebedouroId);
+  filtrar(await comOsDoAparelho(TIPO_LANCAMENTO_BEBEDOURO, await listHistorico(), { paraTela: (p) => p }), empresaId, bebedouroId);
 
 /**
  * Cria um lançamento de histórico.
@@ -50,16 +51,20 @@ export const listarHistorico = async (empresaId, bebedouroId) =>
  * O responsável vem da **sessão**, não do `auth.me()` do SDK chamado dentro do
  * componente: quem sabe resolver usuário — inclusive o fallback offline — é o
  * `sessionService`.
+ *
+ * D-PROD-691: sem internet o lançamento fica no aparelho (`_aguardando`) e sobe depois.
  */
 export const criarHistorico = async (dados) => {
   const usuario = await getCurrentUser();
-  return createHistorico({
-    ...dados,
-    responsavel: dados.responsavel || usuario?.full_name || usuario?.email || null,
-  });
+  return gravarOuGuardar(
+    TIPO_LANCAMENTO_BEBEDOURO,
+    { ...dados, responsavel: dados.responsavel || usuario?.full_name || usuario?.email || null },
+    { empresaId: dados.empresa_id }
+  );
 };
 
-export const excluirHistorico = async (id) => deleteHistorico(id);
+/** O que ainda não subiu sai da fila do aparelho; o resto, do servidor. @param {string} id */
+export const excluirHistorico = async (id) => (soNoAparelho(id) ? excluirDoAparelho(id) : deleteHistorico(id));
 
 /** @returns {Promise<any[]>} */
 export const listarSanidade = async (empresaId, bebedouroId) =>

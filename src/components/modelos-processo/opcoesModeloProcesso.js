@@ -6,6 +6,7 @@
  */
 
 import { rotuloValePara } from "@/components/tipos-atividade/opcoesTipoAtividade";
+import { t } from "@/lib/i18n";
 
 export { VALE_PARA_OPCOES, VALE_PARA_PADRAO, rotuloValePara } from "@/components/tipos-atividade/opcoesTipoAtividade";
 
@@ -32,8 +33,8 @@ export const tipoServeParaModelo = (valeParaDoModelo, valeParaDoTipo) => {
  */
 export const problemaDoTipoNaEtapa = (tipo, valeParaDoModelo) => {
   if (!tipo) return "";
-  if (tipo.ativo === false) return "inativo";
-  if (!tipoServeParaModelo(valeParaDoModelo, tipo.vale_para)) return `não serve para ${rotuloValePara(valeParaDoModelo)}`;
+  if (tipo.ativo === false) return t("activities.inativo", "inativo");
+  if (!tipoServeParaModelo(valeParaDoModelo, tipo.vale_para)) return t("activities.naoServePara", "não serve para {{uso}}", { uso: rotuloValePara(valeParaDoModelo) });
   return "";
 };
 
@@ -54,5 +55,5 @@ export const limitarDias = (valor) => {
 export const textoDosDias = (dias) => {
   const n = Number(dias);
   if (!Number.isFinite(n)) return "";
-  return n === 1 ? `${n} dia` : `${n} dias`;
+  return n === 1 ? t("activities.dia", "{{n}} dia", { n }) : t("activities.dias", "{{n}} dias", { n });
 };

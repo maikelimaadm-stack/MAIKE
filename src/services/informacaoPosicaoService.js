@@ -12,6 +12,7 @@
  */
 import { editarInformacaoPosicaoNoServidor } from '@/services/loteManejoService';
 import { ehGrupoPastoCategoria } from '@/domain/lotes/manejoRebanho';
+import { t } from '@/lib/i18n';
 
 /** Campos que a tela pode mudar; o servidor recusa qualquer outro. */
 export const CAMPOS_INFORMACAO_POSICAO = Object.freeze(['nome', 'identificador_nome', 'identificador_sigla', 'identificador_cor']);
@@ -52,7 +53,7 @@ const normal = (campo, valor) => {
  */
 export const corpoInformacaoPosicao = ({ posicao, valores, empresaId }) => {
   const nome = normal('nome', valores.nome);
-  if (!nome) return { corpo: null, erro: 'Informe o nome do grupo.' };
+  if (!nome) return { corpo: null, erro: t("common.informeONomeDoGrupo", "Informe o nome do grupo.") };
   /** @type {Record<string, string|null>} */
   const mudancas = {};
   for (const campo of camposEditaveisDaPosicao(posicao)) {
@@ -64,7 +65,7 @@ export const corpoInformacaoPosicao = ({ posicao, valores, empresaId }) => {
     const novo = normal(campo, valores[campo]);
     const atual = campo === 'nome' ? (posicao?.nome ?? '') : (posicao?.[campo] ?? null);
     if (novo === atual) continue;
-    if (novo && tamanho(novo) > LIMITES[campo]) return { corpo: null, erro: `Texto longo demais (máximo ${LIMITES[campo]} caracteres).` };
+    if (novo && tamanho(novo) > LIMITES[campo]) return { corpo: null, erro: t("common.textoLongoDemaisMaximoCaracteres", "Texto longo demais (máximo {{LIMITES}} caracteres).", { LIMITES: LIMITES[campo] }) };
     mudancas[campo] = novo;
   }
   if (!Object.keys(mudancas).length) return { corpo: null, erro: null };
@@ -72,20 +73,20 @@ export const corpoInformacaoPosicao = ({ posicao, valores, empresaId }) => {
 };
 
 export const MENSAGENS_INFORMACAO_POSICAO = Object.freeze({
-  ACAO_NAO_PERMITIDA: 'Sua conta não tem permissão para editar informações do lote no mapa. Nada foi gravado.',
-  POSICAO_REBANHO_NOT_FOUND: 'Este grupo não existe mais nesta área (foi movido ou o mapa está desatualizado). Recarregue o mapa. Nada foi gravado.',
-  POSICAO_REBANHO_VAZIA: 'Este grupo não tem mais animais nesta área. Recarregue o mapa. Nada foi gravado.',
-  REBANHO_LEDGER_INATIVO: 'Esta fazenda ainda não usa o controle por posições. Edite o lote no Cadastro de Lotes. Nada foi gravado.',
-  REQUEST_VALIDATION_FAILED: 'Dados inválidos (confira o nome e os textos). Nada foi gravado.',
-  TENANT_CONTEXT_REQUIRED: 'Sua sessão expirou. Entre de novo. Nada foi gravado.',
-  REBANHO_IDENTIFICADOR_POR_COMANDO: 'Neste grupo o identificador muda pelo manejo "Identificador". Nada foi gravado.',
+  get ACAO_NAO_PERMITIDA() { return t("common.suaContaNaoTemPermissaoParaEditar", "Sua conta não tem permissão para editar informações do lote no mapa. Nada foi gravado."); },
+  get POSICAO_REBANHO_NOT_FOUND() { return t("common.esteGrupoNaoExisteMaisNestaArea", "Este grupo não existe mais nesta área (foi movido ou o mapa está desatualizado). Recarregue o mapa. Nada foi gravado."); },
+  get POSICAO_REBANHO_VAZIA() { return t("common.esteGrupoNaoTemMaisAnimaisNesta", "Este grupo não tem mais animais nesta área. Recarregue o mapa. Nada foi gravado."); },
+  get REBANHO_LEDGER_INATIVO() { return t("common.estaFazendaAindaNaoUsaOControle", "Esta fazenda ainda não usa o controle por posições. Edite o lote no Cadastro de Lotes. Nada foi gravado."); },
+  get REQUEST_VALIDATION_FAILED() { return t("common.dadosInvalidosConfiraONomeEOs", "Dados inválidos (confira o nome e os textos). Nada foi gravado."); },
+  get TENANT_CONTEXT_REQUIRED() { return t("common.suaSessaoExpirouEntreDeNovoNada", "Sua sessão expirou. Entre de novo. Nada foi gravado."); },
+  get REBANHO_IDENTIFICADOR_POR_COMANDO() { return t("common.nesteGrupoOIdentificadorMudaPeloManejo", "Neste grupo o identificador muda pelo manejo \"Identificador\". Nada foi gravado."); },
 });
 
 /** Mensagem precisa para a tela — nunca sucesso falso. */
 export const mensagemErroInformacaoPosicao = (erro) => {
   const codigo = (typeof erro?.cause?.code === 'string' && erro.cause.code) || (typeof erro?.code === 'string' && erro.code) || null;
   if (codigo && MENSAGENS_INFORMACAO_POSICAO[codigo]) return MENSAGENS_INFORMACAO_POSICAO[codigo];
-  return 'Não foi possível confirmar a gravação (conexão ou servidor). Tente de novo: repetir não duplica nada.';
+  return t("common.naoFoiPossivelConfirmarAGravacaoConexao", "Não foi possível confirmar a gravação (conexão ou servidor). Tente de novo: repetir não duplica nada.");
 };
 
 /**

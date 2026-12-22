@@ -1,9 +1,10 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Busca, GrupoMarcar, Info, RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
-import { COLUNAS_PADRAO, SECOES_LOTE, camposDaSecao } from "@/components/mapa/detalhes-lote/catalogo";
+import { COLUNAS_PADRAO, SECOES_LOTE, camposDaSecao, rotuloDaSecao } from "@/components/mapa/detalhes-lote/catalogo";
 import { usePasto, useRodapeProprio } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { useColunasLote } from "@/components/mapa/detalhes-lote/preferencias";
+import { t } from "@/lib/i18n";
 
 /** Minúsculas sem acento, para a busca achar "lotacao" em "Lotação". @param {string} t */
 const normalizar = (t) =>
@@ -48,12 +49,12 @@ export function TelaConfigurarTabela() {
 
   return (
     <>
-      <Info linhas={["Marque as colunas que a tabela mostra.", "As colunas ficam agrupadas por seção: Alertas, Lotação, Pesagem e Identificação."]} />
-      <Busca valor={busca} onMudar={setBusca} placeholder="Filtrar" rotulo="Filtrar colunas" />
+      <Info linhas={[t("livestock.marqueAsColunasQueATabelaMostra", "Marque as colunas que a tabela mostra."), t("livestock.asColunasFicamAgrupadasPorSecaoAlertas", "As colunas ficam agrupadas por seção: Alertas, Lotação, Pesagem e Identificação.")]} />
+      <Busca valor={busca} onMudar={setBusca} placeholder={t("common.filtrar", "Filtrar")} rotulo={t("livestock.filtrarColunas", "Filtrar colunas")} />
       {grupos.map((g) => (
         <GrupoMarcar
           key={g.secao}
-          titulo={g.secao}
+          titulo={rotuloDaSecao(g.secao)}
           itens={g.campos.map((c) => ({ chave: c.chave, rotulo: c.rotulo, marcado: marcadas.has(c.chave) }))}
           onAlternar={alternar}
           onAlternarTodos={() => alternarGrupo(g.campos.map((c) => c.chave))}
@@ -63,8 +64,8 @@ export function TelaConfigurarTabela() {
         ? createPortal(
             <RodapeBotoes
               itens={[
-                { rotulo: "Redefinir", onClick: () => setRascunho([...COLUNAS_PADRAO]) },
-                { rotulo: "Aplicar", tom: "verde", onClick: aplicar },
+                { rotulo: t("livestock.redefinir", "Redefinir"), onClick: () => setRascunho([...COLUNAS_PADRAO]) },
+                { rotulo: t("common.aplicar", "Aplicar"), tom: "verde", onClick: aplicar },
               ]}
             />,
             slotRodape,

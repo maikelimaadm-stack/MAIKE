@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { ChevronRight } from "lucide-react";
 import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
+import { t, tn } from "@/lib/i18n";
 
 const IconeNovo = iconeDaAcao("novo");
 const IconeDuplicar = iconeDaAcao("duplicar");
@@ -31,7 +32,10 @@ const IconeExcluir = iconeDaAcao("excluir");
  *   total: string,
  *   rotuloTotal: string,
  *   celular: boolean,
+ *   detalhe?: ((linha: any, indice: number) => React.ReactNode) | null,
  * }} props
+ *   `detalhe` (D-PROD-721): o detalhe da linha marcada (desconto, acréscimo, custo final), embaixo da tabela no
+ *   computador e depois dos campos da linha aberta no celular.
  */
 export default function GradeProdutosEntrada({
   prefixo,
@@ -49,6 +53,7 @@ export default function GradeProdutosEntrada({
   total,
   rotuloTotal,
   celular,
+  detalhe = null,
 }) {
   const podeRemover = linhas.length > 1;
   const focoRef = useRef(/** @type {string|null} */ (null));
@@ -70,7 +75,7 @@ export default function GradeProdutosEntrada({
       {falta.map(({ i, msgs }) => (
         <li key={i}>
           <button type="button" onClick={() => onSelecionar(i)}>
-            Item {i + 1}: {msgs.join("; ")}
+            {tn("inventory.item", "Item {{i}}: {{msgs}}", { i: i + 1, msgs: msgs.join("; ") })}
           </button>
         </li>
       ))}
@@ -105,14 +110,15 @@ export default function GradeProdutosEntrada({
                       {colunas.map((c) => (
                         <React.Fragment key={c.id}>{c.id === "codigo" ? null : celula(linha, i, c.id)}</React.Fragment>
                       ))}
+                      {detalhe ? detalhe(linha, i) : null}
                     </div>
                     <div className="b1-grade-lista__acoes">
                       <button type="button" disabled={!podeAdicionar} onClick={() => onDuplicar(i)} data-testid={`${prefixo}-linha-${i}-duplicar`}>
-                        <IconeDuplicar size={16} aria-hidden /> Duplicar
+                        <IconeDuplicar size={16} aria-hidden /> {t("common.duplicar", "Duplicar")}
                       </button>
                       {podeRemover ? (
-                        <button type="button" className="is-perigo" onClick={() => onRemover(i)} aria-label={`Remover o produto ${i + 1}`} data-testid={`${prefixo}-linha-${i}-remover`}>
-                          <IconeExcluir size={16} aria-hidden /> Remover
+                        <button type="button" className="is-perigo" onClick={() => onRemover(i)} aria-label={t("inventory.removerOProduto", "Remover o produto {{i}}", { i: i + 1 })} data-testid={`${prefixo}-linha-${i}-remover`}>
+                          <IconeExcluir size={16} aria-hidden /> {t("common.remover", "Remover")}
                         </button>
                       ) : null}
                     </div>
@@ -123,13 +129,13 @@ export default function GradeProdutosEntrada({
           })}
           <li className="b1-grade-lista__item">
             <button type="button" className="b1-grade-lista__linha b1-grade-lista__adicionar" disabled={!podeAdicionar} onClick={onAdicionar} data-testid={`${prefixo}-adicionar-produto`}>
-              <IconeNovo size={16} aria-hidden /> Adicionar produto
+              <IconeNovo size={16} aria-hidden /> {t("inventory.adicionarProduto", "Adicionar produto")}
             </button>
           </li>
         </ul>
         {listaDeFaltas}
         <div className="b1-grade-lista__total" data-testid={`${prefixo}-tabela-total`}>
-          <span>Itens ({linhas.length})</span>
+          <span>{tn("inventory.itens", "Itens ({{nLinhas}})", { nLinhas: linhas.length })}</span>
           <span>
             {rotuloTotal} <b data-testid={`${prefixo}-valor-total`}>{total}</b>
           </span>
@@ -140,14 +146,14 @@ export default function GradeProdutosEntrada({
 
   return (
     <div className="col-span-12 min-w-0 b1-grade">
-      <div className="b1-grade__barra" role="toolbar" aria-label="Produtos">
-        <button type="button" className="b1-grade__btn" disabled={!podeAdicionar} onClick={onAdicionar} aria-label="Adicionar produto" title="Adicionar produto" data-testid={`${prefixo}-adicionar-produto`}>
+      <div className="b1-grade__barra" role="toolbar" aria-label={t("inventory.produtos", "Produtos")}>
+        <button type="button" className="b1-grade__btn" disabled={!podeAdicionar} onClick={onAdicionar} aria-label={t("inventory.adicionarProduto", "Adicionar produto")} title={t("inventory.adicionarProduto", "Adicionar produto")} data-testid={`${prefixo}-adicionar-produto`}>
           <IconeNovo size={14} aria-hidden />
         </button>
-        <button type="button" className="b1-grade__btn" disabled={!podeAdicionar} onClick={() => onDuplicar(selecionada)} aria-label="Duplicar o produto marcado" title="Duplicar" data-testid={`${prefixo}-duplicar-produto`}>
+        <button type="button" className="b1-grade__btn" disabled={!podeAdicionar} onClick={() => onDuplicar(selecionada)} aria-label={t("inventory.duplicarOProdutoMarcado", "Duplicar o produto marcado")} title={t("common.duplicar", "Duplicar")} data-testid={`${prefixo}-duplicar-produto`}>
           <IconeDuplicar size={14} aria-hidden />
         </button>
-        <button type="button" className="b1-grade__btn" disabled={!podeRemover} onClick={() => onRemover(selecionada)} aria-label="Remover o produto marcado" title="Remover" data-testid={`${prefixo}-remover-produto`}>
+        <button type="button" className="b1-grade__btn" disabled={!podeRemover} onClick={() => onRemover(selecionada)} aria-label={t("inventory.removerOProdutoMarcado", "Remover o produto marcado")} title={t("common.remover", "Remover")} data-testid={`${prefixo}-remover-produto`}>
           <IconeExcluir size={14} aria-hidden />
         </button>
       </div>
@@ -205,9 +211,14 @@ export default function GradeProdutosEntrada({
           </tbody>
         </table>
       </div>
+      {detalhe && linhas[selecionada] ? (
+        <div className="b1-grade__detalhe mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2" role="group" aria-label={t("inventory.valoresDoItem", "Valores do item {{selecionada}}", { selecionada: selecionada + 1 })} data-testid={`${prefixo}-detalhe-marcada`}>
+          <React.Fragment key={linhas[selecionada].chave ?? selecionada}>{detalhe(linhas[selecionada], selecionada)}</React.Fragment>
+        </div>
+      ) : null}
       {listaDeFaltas}
       <div className="b1-grade__rodape" data-testid={`${prefixo}-tabela-total`}>
-        <span>Itens ({linhas.length})</span>
+        <span>{tn("inventory.itens", "Itens ({{nLinhas}})", { nLinhas: linhas.length })}</span>
         <span>
           {rotuloTotal} <b data-testid={`${prefixo}-valor-total`}>{total}</b>
         </span>

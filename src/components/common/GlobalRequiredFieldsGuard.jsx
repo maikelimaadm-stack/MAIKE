@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { t } from "@/lib/i18n";
 
 function normalizeLabel(text = "") {
   return String(text).replace(/\*/g, "").replace(/\s+/g, " ").trim();
@@ -16,7 +17,7 @@ function getFieldLabel(element) {
   const nearbyLabel = fieldWrapper?.querySelector("label");
   if (nearbyLabel) return normalizeLabel(nearbyLabel.textContent);
 
-  return normalizeLabel(element.getAttribute("placeholder") || element.getAttribute("name") || "Campo obrigatório");
+  return normalizeLabel(element.getAttribute("placeholder") || element.getAttribute("name") || t("common.campoObrigatorio", "Campo obrigatório"));
 }
 
 export default function GlobalRequiredFieldsGuard() {
@@ -30,9 +31,9 @@ export default function GlobalRequiredFieldsGuard() {
 
       const preview = uniqueLabels.slice(0, 3).join(", ");
       const extraCount = uniqueLabels.length - 3;
-      const suffix = extraCount > 0 ? ` e mais ${extraCount}` : "";
+      const suffix = extraCount > 0 ? t("common.eMais", " e mais {{extraCount}}", { extraCount }) : "";
 
-      toast.error(`Preencha os campos obrigatórios: ${preview}${suffix}.`);
+      toast.error(t("common.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios: {{preview}}{{suffix}}.", { preview, suffix }));
       pendingLabels = [];
     };
 

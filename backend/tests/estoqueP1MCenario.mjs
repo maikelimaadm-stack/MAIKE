@@ -38,7 +38,7 @@ export const estadoFisico = async (db, c) => {
     movimentos: await db.movimentacaoEstoque.findMany(w),
     produtos: await db.produto.findMany({ ...w, select: { id: true, estoque_atual: true, updatedAt: true } }),
     sequencias: await db.entidadeCodigoSequencia.findMany(w),
-    auditoria: await db.auditLog.count({ where: { cliente_id: c } }),
+    auditoria: await db.auditLog.count({ where: { cliente_id: c, entidade: { not: 'SessaoUsuario' } } }),
   }, replacer);
 };
 

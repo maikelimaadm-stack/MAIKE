@@ -13,6 +13,7 @@
  *   3. sem nada disso (o Mapa Geral sem nada aberto): o app vai para o fundo, como o botão de início — continua aberto
  *      e volta na hora, sem abrir de novo.
  */
+import { textoEmPortugues } from "@/lib/i18n";
 import { useEffect, useRef } from 'react';
 
 /**
@@ -78,7 +79,7 @@ const botaoDeFechar = (camada) => {
     (b) => b instanceof HTMLElement && !escondida(b) && !(/** @type {any} */ (b).disabled)
   );
   for (const rotulo of ROTULOS_DE_FECHAR) {
-    const achado = botoes.find((b) => (b.getAttribute('aria-label') || b.textContent || '').trim() === rotulo);
+    const achado = botoes.find((b) => textoEmPortugues(b.getAttribute('aria-label') || b.textContent).trim() === rotulo);
     if (achado) return /** @type {HTMLElement} */ (achado);
   }
   return null;

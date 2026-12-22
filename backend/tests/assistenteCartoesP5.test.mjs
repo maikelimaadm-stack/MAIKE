@@ -361,3 +361,17 @@ describe('caminho OpenAI: prévia atrás da chave (D-PROD-628)', () => {
     }
   });
 });
+
+describe('o lançamento da IA e o cartão com o mesmo request_id (D-PROD-703)', () => {
+  test('a entrada gravada pelo Confirmar fica ligada ao cartão pelo id da requisição do chat', async () => {
+    const x = await cenario();
+    const vale = await prepararCartao(x, 'lança 40 kg de ureia no galpão', entradaDe(x));
+    const r = await app.inject({ method: 'POST', url: '/assistente/lancamentos/confirmar', headers: { authorization: `Bearer ${x.token}`, 'x-request-id': 'req-do-chat-703' }, payload: { vale } });
+    assert.equal(r.json().lancado, true, r.body);
+    const linhas = await prisma().auditLog.findMany({ where: { cliente_id: x.c, request_id: 'req-do-chat-703' } });
+    const entidades = linhas.map((l) => l.entidade);
+    assert.ok(entidades.includes('EntradaEstoque') && entidades.includes(ENTIDADE_CARTAO), entidades.join());
+    const numero = await prisma().registroGlobal.findFirst({ where: { cliente_id: x.c, entidade: 'EntradaEstoque' } });
+    assert.equal(numero.request_id, 'req-do-chat-703');
+  });
+});

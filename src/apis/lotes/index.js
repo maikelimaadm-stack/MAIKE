@@ -20,6 +20,7 @@ export {
   registrarLoteOperacionalServidor,
   consultarCabecasNoPeriodoServidor,
   consultarSaldosRebanhoServidor,
+  consultarSaldosRebanhoPorDatasServidor,
   registrarTransferenciaLedgerServidor,
   editarInformacaoPosicaoServidor,
   registrarIdentificadorRebanhoServidor,

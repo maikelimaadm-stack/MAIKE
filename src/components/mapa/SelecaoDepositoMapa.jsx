@@ -30,6 +30,7 @@ import {
 } from "@/lib/maplibre/selecaoDepositoMapa.js";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
+import { t, tn } from "@/lib/i18n";
 
 const CORES_ESTADO = {
   selecionado: DEPOSITO_CORES.SELECIONADO,
@@ -205,7 +206,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           zoom: 17,
         });
       } catch (err) {
-        if (mountedRef.current) setMapError(mensagemFalhaMapa(err, "Falha ao criar o mapa."));
+        if (mountedRef.current) setMapError(mensagemFalhaMapa(err, t("inventory.falhaAoCriarOMapa", "Falha ao criar o mapa.")));
         return;
       }
       const map = created.map;
@@ -222,7 +223,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           }
           setMapReady(true);
         } catch (err) {
-          if (mountedRef.current) setMapError(err?.message || "Falha ao preparar camadas");
+          if (mountedRef.current) setMapError(err?.message || t("inventory.falhaAoPrepararCamadas", "Falha ao preparar camadas"));
         }
       };
       const onError = (e) => {
@@ -231,7 +232,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
         if (created?.erroContornado?.()) return;
         const msg = e?.error?.message || e?.message || "Erro de estilo/tiles";
         if (/style|tile|fetch|network|xhr|401|403|404/i.test(String(msg))) {
-          setMapError("Falha ao carregar o estilo ou tiles do mapa. Tente novamente.");
+          setMapError(t("inventory.falhaAoCarregarOEstiloOuTiles", "Falha ao carregar o estilo ou tiles do mapa. Tente novamente."));
         }
       };
       map.on("load", onLoad);
@@ -248,10 +249,10 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
       };
     };
 
-    const t = window.setTimeout(boot, 0);
+    const tt = window.setTimeout(boot, 0);
     return () => {
       cancelled = true;
-      window.clearTimeout(t);
+      window.clearTimeout(tt);
       disposeMap();
     };
     // cochoEstavel só define o centro inicial; mudança posterior não recria o mapa.
@@ -264,7 +265,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
     if (!cochoEstavel) return undefined;
     const el = document.createElement("div");
     el.setAttribute("role", "img");
-    el.setAttribute("aria-label", "Cocho");
+    el.setAttribute("aria-label", t("inventory.cocho", "Cocho"));
     el.style.cssText = `width:20px;height:20px;border-radius:9999px;background:${DEPOSITO_CORES.COCHO};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);`;
     const marker = new maplibregl.Marker({ element: el, anchor: "center" })
       .setLngLat([cochoEstavel.lng, cochoEstavel.lat])
@@ -290,7 +291,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
       const el = document.createElement("button");
       el.type = "button";
       el.className = "maike-deposito-marker";
-      el.setAttribute("aria-label", `Selecionar depósito ${deposito.nome_ponto || ""}`.trim());
+      el.setAttribute("aria-label", t("inventory.selecionarDeposito", "Selecionar depósito {{nome}}", { nome: deposito.nome_ponto || "" }).trim());
       el.title = String(deposito.nome_ponto || "");
       el.style.cssText =
         `display:flex;align-items:center;justify-content:center;min-width:${AREA_TOQUE_MIN_PX}px;min-height:${AREA_TOQUE_MIN_PX}px;padding:0;background:transparent;border:0;cursor:pointer;touch-action:manipulation;`;
@@ -410,16 +411,16 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
 
         {!mapReady && !mapError && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 pointer-events-none">
-            <span className="text-sm font-semibold text-[var(--ds-texto)]">Carregando mapa…</span>
+            <span className="text-sm font-semibold text-[var(--ds-texto)]">{t("inventory.carregandoMapa", "Carregando mapa…")}</span>
           </div>
         )}
 
         {mapError && (
           <div role="alert" className="absolute inset-x-4 top-1/3 z-30 mx-auto max-w-md space-y-2 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie)] p-4 shadow-[var(--ds-s2)]">
-            <p className="text-sm font-semibold text-[var(--ds-texto)]">Mapa indisponível</p>
+            <p className="text-sm font-semibold text-[var(--ds-texto)]">{t("inventory.mapaIndisponivel", "Mapa indisponível")}</p>
             <p className="text-xs text-[var(--ds-texto-2)]">{mapError}</p>
             <Button type="button" onClick={retryMap} className="w-full">
-              Tentar novamente
+              {t("common.tentarNovamente", "Tentar novamente")}
             </Button>
           </div>
         )}
@@ -428,7 +429,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           onClick={onClose}
           variant="secondary"
           size="icon"
-          aria-label="Fechar seleção de depósito"
+          aria-label={t("inventory.fecharSelecaoDeDeposito", "Fechar seleção de depósito")}
           className="ds-botao--mapa absolute left-4 z-20 h-12 w-12 rounded-full bg-white/90 shadow-[var(--ds-s2)] backdrop-blur-sm hover:bg-[var(--ds-superficie)] ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
           style={{ top: "max(1rem, env(safe-area-inset-top))" }}
         >
@@ -440,38 +441,38 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           style={{ top: "max(1rem, env(safe-area-inset-top))" }}
         >
           <div>
-            <p className="text-xs font-bold uppercase text-[var(--ds-texto)]">Selecionar depósito no mapa</p>
-            <p className="text-xs text-[var(--ds-texto-2)]">Toque em um depósito para vincular ao cocho.</p>
+            <p className="text-xs font-bold uppercase text-[var(--ds-texto)]">{t("inventory.selecionarDepositoNoMapa", "Selecionar depósito no mapa")}</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">{t("inventory.toqueEmUmDepositoParaVincularAo", "Toque em um depósito para vincular ao cocho.")}</p>
           </div>
 
           <div className="space-y-1 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-xs">
-            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-emerald-600" /> Cocho</div>
-            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-red-600" /> Depósitos</div>
-            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-blue-600" /> Selecionado</div>
+            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-emerald-600" /> {t("inventory.cocho", "Cocho")}</div>
+            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-red-600" /> {t("inventory.depositos", "Depósitos")}</div>
+            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-blue-600" /> {t("inventory.selecionado", "Selecionado")}</div>
           </div>
 
           {!cochoEstavel && (
-            <p className="text-xs text-[var(--ds-aviso-texto)]">Cocho sem coordenada válida — distância indisponível.</p>
+            <p className="text-xs text-[var(--ds-aviso-texto)]">{t("inventory.cochoSemCoordenadaValidaDistanciaIndisponivel", "Cocho sem coordenada válida — distância indisponível.")}</p>
           )}
 
-          {carregandoDados && <p className="text-xs text-[var(--ds-texto-2)]">Carregando depósitos…</p>}
+          {carregandoDados && <p className="text-xs text-[var(--ds-texto-2)]">{t("inventory.carregandoDepositos", "Carregando depósitos…")}</p>}
 
           {erroDados && (
             <div role="alert" className="space-y-1 rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-2 text-xs text-[var(--ds-erro)]">
-              <p>Falha ao carregar depósitos.</p>
+              <p>{t("inventory.falhaAoCarregarDepositos", "Falha ao carregar depósitos.")}</p>
               <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={retryDados}>
-                Tentar novamente
+                {t("common.tentarNovamente", "Tentar novamente")}
               </Button>
             </div>
           )}
 
           {!carregandoDados && !erroDados && depositos.length === 0 && (
-            <p className="text-xs text-[var(--ds-texto-2)]">Nenhum depósito ativo com coordenadas nesta empresa.</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">{t("inventory.nenhumDepositoAtivoComCoordenadasNestaEmpresa", "Nenhum depósito ativo com coordenadas nesta empresa.")}</p>
           )}
 
           {depositoSelecionadoId != null && depositoSelecionadoId !== "" && !depositoSelecionado && !carregandoDados && !erroDados && (
             <p data-testid="deposito-obsoleto" className="text-xs text-[var(--ds-aviso-texto)]">
-              O depósito vinculado não está disponível nesta empresa. Selecione um depósito no mapa.
+              {t("inventory.oDepositoVinculadoNaoEstaDisponivelNesta", "O depósito vinculado não está disponível nesta empresa. Selecione um depósito no mapa.")}
             </p>
           )}
 
@@ -479,7 +480,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
             <div data-testid="deposito-destaque" className="space-y-1 rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-xs">
               <div className="font-semibold text-[var(--ds-aviso-texto)]">{depositoEmDestaque.nome_ponto}</div>
               {distanciaMetros !== null && (
-                <div className="text-[var(--ds-aviso-texto)]">Distância: {formatDistanciaMetros(distanciaMetros)}</div>
+                <div className="text-[var(--ds-aviso-texto)]">{tn("inventory.distancia", "Distância: {{distanciaMetros}}", { distanciaMetros: formatDistanciaMetros(distanciaMetros) })}</div>
               )}
             </div>
           )}
@@ -492,14 +493,14 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>{t("common.cancelar", "Cancelar")}</Button>
             <Button
               type="button"
               size="sm"
               disabled={!depositoSelecionado || carregandoDados || erroDados}
               onClick={onClose}
             >
-              <Check className="mr-1.5 h-3.5 w-3.5" /> Confirmado
+              <Check className="mr-1.5 h-3.5 w-3.5" /> {t("inventory.confirmado", "Confirmado")}
             </Button>
           </div>
         </div>

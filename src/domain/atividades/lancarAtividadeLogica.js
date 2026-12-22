@@ -14,6 +14,8 @@
  */
 
 import { datasPrevistasDasEtapas, diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { decimalNoCampo } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Horas por dia que uma máquina pode rodar sem aviso (a leitura anterior conta os dias). */
 export const HORAS_POR_DIA_LIMITE = 24;
@@ -105,18 +107,18 @@ export const pendentesDoPasto = (grupos, areaId) => {
 export const avisoDoHorimetro = ({ inicial, final, dataAnterior = null, data = null }) => {
   if (inicial === null || final === null || !Number.isFinite(inicial) || !Number.isFinite(final)) return null;
   if (final <= inicial) {
-    return `A leitura final (${numeroBr(final)}) não é maior que a inicial (${numeroBr(inicial)}). Confira o horímetro.`;
+    return t("activities.aLeituraFinalNaoEMaiorQue", "A leitura final ({{final}}) não é maior que a inicial ({{inicial}}). Confira o horímetro.", { final: numeroBr(final), inicial: numeroBr(inicial) });
   }
   const dias = dataAnterior && data ? diasEntre(dataAnterior, data) : null;
   const uso = arredondar4(final - inicial);
   if (dias !== null && dias > 0 && uso > HORAS_POR_DIA_LIMITE * dias) {
-    return `Uso de ${numeroBr(uso)} em ${dias} ${dias === 1 ? "dia" : "dias"}: mais de ${HORAS_POR_DIA_LIMITE} h por dia desde a última leitura. Confira o horímetro.`;
+    return t("activities.usoDeEmDiasMaisDeH", { one: "Uso de {{uso}} em {{count}} dia: mais de {{HORAS_POR_DIA_LIMITE}} h por dia desde a última leitura. Confira o horímetro.", other: "Uso de {{uso}} em {{count}} dias: mais de {{HORAS_POR_DIA_LIMITE}} h por dia desde a última leitura. Confira o horímetro." }, { count: dias, uso: numeroBr(uso), HORAS_POR_DIA_LIMITE });
   }
   return null;
 };
 
 /** @param {number} n */
-const numeroBr = (n) => (Number.isFinite(n) ? String(arredondar4(n)).replace(".", ",") : "—");
+const numeroBr = (n) => (Number.isFinite(n) ? decimalNoCampo(arredondar4(n)) : "—");
 
 /**
  * Avisos de estoque ANTES de salvar: para cada insumo, a quantidade (já em unidade de estoque) contra o saldo do
@@ -135,7 +137,7 @@ export const avisosDeEstoque = (linhas, saldos) => {
     if (saldo === undefined || saldo === null || !Number.isFinite(Number(saldo))) continue;
     if (quantidade > Number(saldo) + 1e-9) {
       avisos.push(
-        `Falta estoque de ${String(l.produto_nome || "produto").toUpperCase()} em ${String(l.local_nome || "depósito").toUpperCase()}: o saldo é ${numeroBr(Number(saldo))} e o lançamento usa ${numeroBr(quantidade)}.`,
+        t("activities.faltaEstoqueDeEmOSaldoE", "Falta estoque de {{produto_nome}} em {{local_nome}}: o saldo é {{saldo}} e o lançamento usa {{quantidade}}.", { produto_nome: String(l.produto_nome || t("activities.produtoMinusculo", "produto")).toUpperCase(), local_nome: String(l.local_nome || t("activities.depositoMinusculo", "depósito")).toUpperCase(), saldo: numeroBr(Number(saldo)), quantidade: numeroBr(quantidade) }),
       );
     }
   }
@@ -212,7 +214,7 @@ export const montarRepeticao = (ultimo) => {
 };
 
 /** @param {unknown} n */
-const textoDeQuantidade = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined ? String(Number(n)).replace(".", ",") : "");
+const textoDeQuantidade = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined ? decimalNoCampo(Number(n)) : "");
 
 /**
  * O último lançamento da etapa (a lista já vem sem os excluídos, na ordem da data). Nulo se não há nenhum.
@@ -296,6 +298,8 @@ export const historicoDeLancamentos = (processos, avulsos) => {
     usuario_nome: a.usuario_nome || "",
     operador_id: a.operador_id ?? null,
     operador_nome: a.operador_nome || a.usuario_nome || "",
+    // D-PROD-691: feito neste aparelho, sem internet, e ainda não enviado.
+    ...(a._aguardando ? { _aguardando: true } : {}),
   }));
   return [...doPlanejamento, ...dosAvulsos].sort((x, y) => String(y.data).localeCompare(String(x.data)) || String(x.area_nome).localeCompare(String(y.area_nome)));
 };

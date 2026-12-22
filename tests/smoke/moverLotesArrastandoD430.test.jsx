@@ -86,6 +86,7 @@ import { fraseDoMoverLotes } from "@/domain/mapa/moverLotePorToque";
 import { MS_JUNTAR_GRUPOS, criarMarcadoresNativos } from "@/lib/mapaNativo/marcadoresNativos.js";
 import useMarcadoresGoogle from "@/components/mapa/useMarcadoresGoogle.js";
 import MapaGoogleNativo from "@/components/mapa/MapaGoogleNativo.jsx";
+import { semTraducao } from "./helpers/semTraducao";
 
 let antesGetContext;
 let antesToDataURL;
@@ -287,7 +288,7 @@ describe("MA4 — o mapa nativo do app: soltar o ícone abre a movimentação", 
 });
 
 describe("MA5 — o Mapa Geral", () => {
-  const mapaGeral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+  const mapaGeral = semTraducao(readFileSync("src/pages/MapaGeral.jsx", "utf8"));
 
   it("a faixa usa a frase do arrastar quando o mapa do app arrasta", () => {
     expect(mapaGeral).toMatch(/fraseDoMoverLotes\(Boolean\(mapaGoogleWeb\?\.arrastaLotes\)\)/);
@@ -301,8 +302,8 @@ describe("MA5 — o Mapa Geral", () => {
 });
 
 describe("MA8 — arrastar sem faixa e a movimentação sozinha (pedido de 2026-12-03)", () => {
-  const mapaGeral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
-  const detalhes = readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8");
+  const mapaGeral = semTraducao(readFileSync("src/pages/MapaGeral.jsx", "utf8"));
+  const detalhes = semTraducao(readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8"));
 
   it("no app que arrasta, mover é só arrastar: sem dois toques e sem faixa", () => {
     expect(mapaGeral).toContain("{moverPorToque && !editorAberto &&");
@@ -328,7 +329,7 @@ describe("MA8 — arrastar sem faixa e a movimentação sozinha (pedido de 2026-
 
 describe("MA6 — o botão Mover com a mesma sombra dos outros", () => {
   it("a pilha do mapa novo não recorta a sombra (overflow visível, sem a cápsula antiga)", () => {
-    const css = readFileSync("src/styles/mapa-controles-v13.css", "utf8");
+    const css = semTraducao(readFileSync("src/styles/mapa-controles-v13.css", "utf8"));
     const i = css.indexOf(".mk-mapa--v13 .mk-mapa-dir .mk13-pilha:not(#mk13a)");
     expect(i).toBeGreaterThan(-1);
     const bloco = css.slice(i, css.indexOf("}", i));
@@ -357,7 +358,7 @@ describe("MA7 — o selo de teste sem a linha dos tempos", () => {
 });
 
 describe("MA9 — no app, arrastar sem ligar o Mover (pedido de 2026-12-03)", () => {
-  const mapaGeral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+  const mapaGeral = semTraducao(readFileSync("src/pages/MapaGeral.jsx", "utf8"));
   it("o lote arrasta sempre no app e o botão Mover some lá", () => {
     // D-PROD-642: arrastar e o botão Mover só na aba Lotes
     expect(mapaGeral).toContain("const arrastaSempre = comoMover.arrastaSempre && acoesFoco.moverLotes;");
@@ -367,7 +368,7 @@ describe("MA9 — no app, arrastar sem ligar o Mover (pedido de 2026-12-03)", ()
 });
 
 describe("MA10 — saída automática no formulário de mover (pedido de 2026-12-03)", () => {
-  const form = readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8");
+  const form = semTraducao(readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8"));
   it("com a origem conhecida, mostra 'Saindo de' e só pede a entrada", () => {
     expect(form).toContain("const origemFixa = Boolean(areaOrigem?.id || lotesOriginais[0]?.area_atual_id);");
     expect(form).toContain('data-testid="mov-saida-fixa"');

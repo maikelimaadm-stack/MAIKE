@@ -52,7 +52,10 @@
 import { resolverUnidade, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
-import { consumirCustoMedio, consumirPorLote } from '../estoqueFisico/estoqueFisicoMotor.js';
+import { consumirCustoMedio, consumirPorLote, normalizarLoteDaEntrada } from '../estoqueFisico/estoqueFisicoMotor.js';
+import {
+  TIPOS_DESPESA, TIPO_PERCENTUAL, TIPO_VALOR, elegiveisDoGeral, normalizarAjuste, ratearDespesasAquisicao, valorDoAjuste,
+} from './valoresAquisicao.js';
 import {
   CASAS_CUSTO_UNITARIO, CASAS_PERCENTUAL, CASAS_QUANTIDADE, CASAS_RESIDUO, CEM, Dec, LIMITE_DINHEIRO, LIMITE_ESTOQUE, LIMITE_RESIDUO_RELATIVO, UM, ZERO,
   arredondar, casasDecimais, dec, somar, texto, unidadeMinima,
@@ -105,6 +108,11 @@ export const MAX_RATEIOS_POR_ITEM = 20;
 export const MAX_RATEIOS_ITENS_TOTAL = 1000;
 export const MAX_PARCELAS = 120;
 export const MIN_PARCELADO = 2;
+/** D-PROD-672: despesas de aquisição por documento (frete, seguro, imposto, descarga, outra). */
+export const MAX_DESPESAS = 20;
+export const COBRANCAS_DESPESA = Object.freeze(['NESTE_DOCUMENTO', 'FORA_DO_DOCUMENTO']);
+export const COBRANCA_NO_DOCUMENTO = 'NESTE_DOCUMENTO';
+export { TIPOS_DESPESA };
 
 /** Natureza exigida pela direção (PAGAR → DESPESA; RECEBER → RECEITA). */
 export const tipoNaturezaDa = (direcao) => (direcao === 'PAGAR' ? 'DESPESA' : 'RECEITA');
@@ -189,7 +197,13 @@ export const normalizarDocumento = (corpo, casas) => {
     }
     doc.valor_bruto = null;
   }
-  doc.itens = itensCorpo.map((it, indice) => normalizarItem(it, indice));
+  doc.itens = itensCorpo.map((it, indice) => normalizarItem(it, indice, casas));
+  // D-PROD-673: o lote do fabricante e a validade na linha só existem na COMPRA (na venda os lotes de onde sai são
+  // escolhidos na confirmação, ou o FEFO).
+  const comLote = doc.itens.findIndex((i) => i.lote_fabricante || i.data_validade);
+  if (comLote >= 0 && corpo.direcao !== 'PAGAR') {
+    throw invalido('na venda o lote não vai na linha: os lotes de onde sai são escolhidos na confirmação', { field: 'lote_fabricante', reason: 'lote_na_venda', colecao: 'itens', indice: comLote });
+  }
   const temMercadoria = doc.itens.some((i) => i.tipo_item === 'MERCADORIA');
   if (temMercadoria) {
     if (!presente(corpo.data_operacional)) {
@@ -205,6 +219,12 @@ export const normalizarDocumento = (corpo, casas) => {
     }
     doc.data_operacional = null;
   }
+  // D-PROD-672: desconto/acréscimo GERAL em percentual (sobre a soma dos subtotais das mercadorias) e despesas de
+  // aquisição. Sem nenhum campo novo o documento é o de antes.
+  doc.desconto_percentual = percentualGeral(corpo.desconto_percentual, 'desconto_percentual', doc.valor_desconto, 'valor_desconto', conteudo);
+  doc.acrescimo_percentual = percentualGeral(corpo.acrescimo_percentual, 'acrescimo_percentual', doc.valor_acrescimo, 'valor_acrescimo', conteudo);
+  doc.despesas = normalizarDespesas(Array.isArray(corpo.despesas) ? corpo.despesas : [], casas);
+  exigirDespesasDaCompra(doc);
   const rateiosCorpo = Array.isArray(corpo.rateios) ? corpo.rateios : [];
   const linhasDosItens = itensCorpo.map((it) => (Array.isArray(it?.rateios) ? it.rateios : []));
   // D-PROD-156: escopo e exclusões ANTES dos valores das linhas (a recusa aponta o modo, não a linha).
@@ -221,7 +241,7 @@ export const normalizarDocumento = (corpo, casas) => {
   return doc;
 };
 
-const normalizarItem = (it, indice) => {
+const normalizarItem = (it, indice, casas = 4) => {
   const extra = { colecao: 'itens', indice };
   const base = {
     ordem: indice + 1,
@@ -229,6 +249,9 @@ const normalizarItem = (it, indice) => {
     unidade: it.unidade,
     quantidade: dec(it.quantidade),
     valor_unitario: dec(it.valor_unitario),
+    // D-PROD-672: desconto e acréscimo DA LINHA (mercadoria e serviço, nas duas direções).
+    desconto: ajusteDaLinha(it.desconto, 'desconto', casas, extra),
+    acrescimo: ajusteDaLinha(it.acrescimo, 'acrescimo', casas, extra),
   };
   if (it.tipo_item === 'MERCADORIA') {
     if (!presente(it.produto_id)) throw invalido('produto_id é obrigatório para mercadoria', { field: 'produto_id', reason: 'obrigatorio', ...extra });
@@ -236,12 +259,87 @@ const normalizarItem = (it, indice) => {
     // D-PROD-288 / D-PROD-371 (UE-2): a unidade de estoque do produto (KG, L, SC, UN...), SACO ou a sigla de uma
     // conversão dele; quem confere é o plano, com o produto (`exigirUnidadeCompativel`).
     if (typeof it.unidade !== 'string' || !it.unidade.trim()) throw invalido('mercadoria usa a unidade de estoque do produto ou uma unidade de conversão dele', { field: 'unidade', reason: 'unidade_invalida', ...extra });
-    return { ...base, produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, descricao: textoLinha(it.descricao, 'descricao', {}, extra) };
+    // D-PROD-673: lote do fabricante e validade da linha (a confirmação usa estes quando o corpo não traz outros).
+    const lote = normalizarLoteDaEntrada(it.lote_fabricante, it.data_validade, { indice });
+    return {
+      ...base, produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, descricao: textoLinha(it.descricao, 'descricao', {}, extra),
+      lote_fabricante: lote.fabricante, data_validade: lote.validade,
+    };
   }
+  if (presente(it.lote_fabricante) || presente(it.data_validade)) throw invalido('serviço não tem lote', { field: 'lote_fabricante', reason: 'nao_permitido_em_servico', ...extra });
   if (presente(it.produto_id)) throw invalido('serviço não tem produto', { field: 'produto_id', reason: 'nao_permitido_em_servico', ...extra });
   if (presente(it.local_estoque_id)) throw invalido('serviço não tem local de estoque', { field: 'local_estoque_id', reason: 'nao_permitido_em_servico', ...extra });
   if (it.unidade !== 'UN') throw invalido('serviço usa a unidade UN', { field: 'unidade', reason: 'unidade_invalida', ...extra });
   return { ...base, produto_id: null, local_estoque_id: null, descricao: textoLinha(it.descricao, 'descricao', { obrigatorio: true }, extra) };
+};
+
+/**
+ * D-PROD-672: ajuste (desconto ou acréscimo) da linha do corpo: `null` = nenhum; VALOR nas casas da moeda (mais casas
+ * → 400, não arredonda calado); PERCENTUAL de 0 a 100 sobre o BRUTO da linha. A posição da linha vai nos erros.
+ * @param {any} bruto @param {string} field @param {number} casas @param {Record<string, unknown>} extra
+ */
+const ajusteDaLinha = (bruto, field, casas, extra) => {
+  try {
+    const ajuste = normalizarAjuste(bruto, field);
+    if (ajuste?.tipo === TIPO_VALOR) valorDoAjuste(ajuste, ZERO, casas, field);
+    return ajuste;
+  } catch (erro) {
+    const e = /** @type {any} */ (erro);
+    if (e?.details) e.details = { ...e.details, ...extra };
+    throw erro;
+  }
+};
+
+/**
+ * D-PROD-672: percentual do desconto/acréscimo GERAL (0 a 100, até 6 casas; zero = nenhum). Só com produtos (a base é
+ * a soma dos subtotais das mercadorias) e nunca junto do valor do mesmo ajuste.
+ * @param {unknown} valor @param {string} field @param {any} valorInformado @param {string} campoValor @param {string} conteudo
+ */
+const percentualGeral = (valor, field, valorInformado, campoValor, conteudo) => {
+  if (!presente(valor)) return null;
+  const p = dec(valor);
+  if (p.gt(CEM)) throw invalido(`${field} passa de 100`, { field, reason: 'percentual_acima_de_100' });
+  if (p.isZero()) return null;
+  if (conteudo !== 'COM_PRODUTOS') throw invalido(`${field} só existe em lançamento com produtos`, { field, reason: 'percentual_so_com_produtos' });
+  if (dec(valorInformado).gt(0)) {
+    throw invalido(`informe ${campoValor} OU ${field}, não os dois`, { field, reason: 'valor_e_percentual', campo_valor: campoValor });
+  }
+  return p;
+};
+
+/**
+ * D-PROD-672: despesas de aquisição do corpo (até 20), na escala da moeda, valor > 0.
+ * @param {any[]} lista @param {number} casas
+ */
+const normalizarDespesas = (lista, casas) =>
+  lista.map((d, indice) => {
+    const extra = { colecao: 'despesas', indice };
+    const valor = dinheiro(d.valor, 'valor', casas, extra);
+    if (!valor || !valor.gt(0)) throw invalido('o valor da despesa deve ser maior que zero', { field: 'valor', reason: 'valor_invalido', ...extra });
+    return {
+      ordem: indice + 1,
+      tipo: d.tipo,
+      descricao: textoLinha(d.descricao, 'descricao', {}, extra),
+      valor,
+      criterio: d.criterio,
+      cobranca: d.cobranca,
+      fornecedor_id: presente(d.fornecedor_id) ? d.fornecedor_id : null,
+      documento_numero: textoLinha(d.documento_numero, 'documento_numero', {}, extra),
+    };
+  });
+
+/**
+ * D-PROD-672: despesa de aquisição só existe na COMPRA (PAGAR) com ao menos uma mercadoria — é custo de estoque. A
+ * MESMA regra no corpo e no documento lido do banco (prévia e confirmação).
+ * @param {{ direcao: string, itens: any[], despesas?: any[] }} doc
+ */
+export const exigirDespesasDaCompra = (doc) => {
+  if (!doc.despesas?.length) return;
+  if (doc.direcao !== 'PAGAR' || !doc.itens.some((i) => i.tipo_item === 'MERCADORIA')) {
+    throw valoresInvalidos('despesas de aquisição (frete, seguro...) só existem na compra com mercadoria: elas entram no custo do estoque; nada foi gravado', {
+      field: 'despesas', reason: 'despesas_so_compra_com_mercadoria', direcao: doc.direcao,
+    });
+  }
 };
 
 /** Posição de uma linha do rateio POR ITEM nos erros (item e linha exatos). */
@@ -344,11 +442,28 @@ export const planejarOperacao = (doc, referencias) => {
     if (dec(v).gt(LIMITE_DINHEIRO)) throw valoresInvalidos(`${campo} acima do limite (99.999.999.999.999,9999)`, { field: campo, reason: 'valor_excede_limite' });
   }
   if (!valorBruto.gt(0)) throw valoresInvalidos('o valor bruto deve ser maior que zero', { field: 'valor_bruto', reason: 'total_nao_positivo' });
-  const valorTotal = valorBruto.minus(doc.valor_desconto).plus(doc.valor_acrescimo);
-  if (!valorTotal.gt(0)) throw valoresInvalidos('o total (bruto − desconto + acréscimo) deve ser maior que zero', { field: 'valor_total', reason: 'total_nao_positivo' });
-  if (valorTotal.gt(LIMITE_DINHEIRO)) throw valoresInvalidos('o total está acima do limite (99.999.999.999.999,9999)', { field: 'valor_total', reason: 'valor_excede_limite' });
+  // A conta do total com o desconto/acréscimo geral em VALOR, como antes. D-PROD-672: só quando nenhuma linha tem
+  // acréscimo — um acréscimo de linha pode cobrir um desconto geral maior que o bruto (a prévia da tela aceita esse
+  // documento), e aí o total é conferido só depois de todos os ajustes, mais abaixo. Sem acréscimo de linha, a recusa
+  // fica igual à de antes.
+  if (!doc.itens.some((it) => it.acrescimo)) {
+    const totalInformado = valorBruto.minus(doc.valor_desconto).plus(doc.valor_acrescimo);
+    if (!totalInformado.gt(0)) throw valoresInvalidos('o total (bruto − desconto + acréscimo) deve ser maior que zero', { field: 'valor_total', reason: 'total_nao_positivo' });
+    if (totalInformado.gt(LIMITE_DINHEIRO)) throw valoresInvalidos('o total está acima do limite (99.999.999.999.999,9999)', { field: 'valor_total', reason: 'valor_excede_limite' });
+  }
   exigirEscopoDoRateio(doc);
-  const liquidos = planejarCustoLiquido(doc, brutos, casas, referencias.produtos);
+  // D-PROD-672: despesa só na compra com mercadoria (também no documento lido do banco).
+  exigirDespesasDaCompra(doc);
+  const valores = planejarCustoLiquido(doc, brutos, casas, referencias.produtos);
+  const liquidos = valores.itens;
+  // COM_PRODUTOS: o total é a soma dos líquidos (ajustes das linhas, geral rateado e despesas do documento).
+  const valorDesconto = doc.conteudo === 'COM_PRODUTOS' ? somar(liquidos.map((i) => i.valor_desconto_rateado)) : doc.valor_desconto;
+  const valorAcrescimo = doc.conteudo === 'COM_PRODUTOS' ? somar(liquidos.map((i) => i.valor_acrescimo_rateado)) : doc.valor_acrescimo;
+  const valorTotal = valorBruto.minus(valorDesconto).plus(valorAcrescimo);
+  if (!valorTotal.gt(0)) throw valoresInvalidos('o total (bruto − desconto + acréscimo) deve ser maior que zero', { field: 'valor_total', reason: 'total_nao_positivo' });
+  for (const [campo, v] of [['valor_desconto', valorDesconto], ['valor_acrescimo', valorAcrescimo], ['valor_total', valorTotal]]) {
+    if (v.gt(LIMITE_DINHEIRO)) throw valoresInvalidos(`${campo} acima do limite (99.999.999.999.999,9999)`, { field: campo, reason: 'valor_excede_limite' });
+  }
   const porItem = doc.rateio_escopo === 'POR_ITEM';
   // GERAL: o rateio do documento, intacto (P3-01); POR_ITEM: depois do líquido (é a base de cada item).
   const rateios = porItem ? [] : planejarRateio(doc, valorTotal, casas);
@@ -366,12 +481,13 @@ export const planejarOperacao = (doc, referencias) => {
     if (item.tipo_item !== 'MERCADORIA') continue;
     const efeito = {
       item_ordem: item.ordem, indice: item.ordem - 1, produto_id: item.produto_id, local_estoque_id: item.local_estoque_id, kg: item.quantidade_estoque,
-      custo_kg: item.custo_kg, valor_liquido: item.valor_liquido,
+      // D-PROD-672: na compra o movimento leva o CUSTO (líquido + despesas cobradas fora do documento).
+      custo_kg: item.custo_kg, valor_liquido: item.valor_liquido, custo_total: item.custo_total ?? item.valor_liquido,
     };
     (doc.direcao === 'PAGAR' ? entradas : saidas).push(efeito);
   }
   const avisos = [];
-  if (doc.conteudo === 'COM_PRODUTOS' && (doc.valor_desconto.gt(0) || doc.valor_acrescimo.gt(0))) {
+  if (doc.conteudo === 'COM_PRODUTOS' && (valores.desconto_geral.gt(0) || valores.acrescimo_geral.gt(0))) {
     avisos.push({
       codigo: 'desconto_acrescimo_rateados',
       mensagem: !entradas.length && !saidas.length
@@ -379,6 +495,14 @@ export const planejarOperacao = (doc, referencias) => {
         : doc.direcao === 'PAGAR'
         ? 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal; o custo do lote é o valor líquido da mercadoria'
         : 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal (receita líquida por item); a saída do estoque continua com o custo do estoque (custo médio, ou o do lote no produto com lote)',
+    });
+  }
+  if (doc.despesas?.length) {
+    avisos.push({
+      codigo: 'despesas_no_custo',
+      mensagem: valores.despesas_externas.gt(0)
+        ? 'as despesas de aquisição foram rateadas entre as mercadorias e entram no custo do lote; as cobradas fora deste documento não entram nos títulos'
+        : 'as despesas de aquisição foram rateadas entre as mercadorias e entram no custo do lote e nos títulos deste documento',
     });
   }
   const comCusto = itens.filter((i) => i.residuo_custo !== null);
@@ -398,9 +522,23 @@ export const planejarOperacao = (doc, referencias) => {
     moeda: referencias.moeda,
     casas,
     valor_bruto: valorBruto,
-    valor_desconto: doc.valor_desconto,
-    valor_acrescimo: doc.valor_acrescimo,
+    valor_desconto: valorDesconto,
+    valor_acrescimo: valorAcrescimo,
     valor_total: valorTotal,
+    // D-PROD-672: o geral (informado em valor ou percentual), as despesas e o resumo dos valores.
+    desconto_tipo: doc.desconto_percentual ? TIPO_PERCENTUAL : TIPO_VALOR,
+    desconto_percentual: doc.desconto_percentual ?? null,
+    acrescimo_tipo: doc.acrescimo_percentual ? TIPO_PERCENTUAL : TIPO_VALOR,
+    acrescimo_percentual: doc.acrescimo_percentual ?? null,
+    valor_desconto_geral: valores.desconto_geral,
+    valor_acrescimo_geral: valores.acrescimo_geral,
+    valor_despesas_documento: valores.despesas_documento,
+    valor_despesas_externas: valores.despesas_externas,
+    despesas: valores.despesas,
+    resumo_valores: resumoDeValores({
+      direcao: doc.direcao, valor_bruto: valorBruto, valor_total: valorTotal, desconto_geral: valores.desconto_geral, acrescimo_geral: valores.acrescimo_geral,
+      despesas_documento: valores.despesas_documento, despesas_externas: valores.despesas_externas, itens,
+    }),
     rateio_escopo: doc.rateio_escopo,
     itens,
     rateios,
@@ -550,35 +688,130 @@ export const distribuirPercentuais = (total, percentuais, casas) => {
 };
 
 /**
- * Desconto/acréscimo do cabeçalho por linha, valor líquido e, na COMPRA de
- * mercadoria, custo por kg do líquido + resíduo (representabilidade).
- * SEM_PRODUTOS não tem linhas: nada a fazer.
+ * D-PROD-672 — resumo dos valores do documento (a mesma conta no plano e no detalhe gravado). `itens` com
+ * `tipo_item`, `valor_desconto_item`, `valor_acrescimo_item`, `valor_liquido`, `valor_despesas_documento` e
+ * `valor_despesas_externas`. `custo_total_aquisicao` só na compra (Σ das mercadorias: líquido + despesas de fora).
+ * @param {{ direcao: string, valor_bruto: any, valor_total: any, desconto_geral: any, acrescimo_geral: any,
+ *   despesas_documento: any, despesas_externas: any, itens: any[] }} a
+ */
+export const resumoDeValores = (a) => {
+  const itens = a.itens ?? [];
+  const merc = itens.filter((i) => i.tipo_item === 'MERCADORIA');
+  const descontosItens = somar(itens.map((i) => i.valor_desconto_item ?? ZERO));
+  const acrescimosItens = somar(itens.map((i) => i.valor_acrescimo_item ?? ZERO));
+  const liquidoProdutos = somar(merc.map((i) => dec(i.valor_liquido).minus(dec(i.valor_despesas_documento ?? ZERO))));
+  return {
+    subtotal_bruto: dec(a.valor_bruto),
+    descontos_itens: descontosItens,
+    acrescimos_itens: acrescimosItens,
+    subtotal: dec(a.valor_bruto).minus(descontosItens).plus(acrescimosItens),
+    desconto_geral: dec(a.desconto_geral),
+    acrescimo_geral: dec(a.acrescimo_geral),
+    valor_liquido_produtos: liquidoProdutos,
+    despesas_documento: dec(a.despesas_documento),
+    despesas_externas: dec(a.despesas_externas),
+    custo_total_aquisicao: a.direcao === 'PAGAR' && merc.length
+      ? somar(merc.map((i) => dec(i.valor_liquido).plus(dec(i.valor_despesas_externas ?? ZERO))))
+      : null,
+    valor_titulos: dec(a.valor_total),
+  };
+};
+
+/**
+ * Valores por linha (D-PROD-672, a ordem aprovada em `valoresAquisicao.js`) e, na COMPRA de mercadoria, custo por
+ * unidade de estoque + resíduo (representabilidade):
+ *  1. ajustes DA LINHA (valor ou % do bruto) → subtotal da linha (> 0, senão `item_liquido_nao_positivo`);
+ *  2. desconto e acréscimo GERAIS (valor, ou % da soma dos subtotais elegíveis) rateados SEPARADAMENTE só entre as
+ *     ELEGÍVEIS — as mercadorias; sem mercadoria, todas —, proporcionais ao subtotal, pelos maiores restos. Até a
+ *     etapa 03 o rateio ia a TODAS as linhas, serviços inclusive;
+ *  3. despesas de aquisição rateadas entre as mercadorias (por valor do líquido ou por quantidade): as cobradas no
+ *     documento somam no líquido da linha (e nos títulos); as de fora, só no custo;
+ *  4. colunas antigas: `valor_desconto_rateado` = desconto da linha + parte do geral; `valor_acrescimo_rateado` =
+ *     acréscimo da linha + parte do geral + despesas do documento; líquido = bruto − desconto + acréscimo (CHECK);
+ *  5. custo da compra = líquido + despesas de fora; custo por unidade = custo ÷ quantidade de estoque (8 casas).
+ * SEM_PRODUTOS não tem linhas: o geral é o valor informado.
  */
 /** @param {any} doc @param {any[]} itens @param {number} casas @param {Map<string, any>} [produtos] (D-PROD-371: a sigla de estoque nas mensagens) */
-const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
-  if (!itens.length) return [];
-  const subtotais = itens.map((i) => i.valor_total);
-  const descontos = ratearCabecalho(doc.valor_desconto, subtotais, casas);
-  const acrescimos = ratearCabecalho(doc.valor_acrescimo, subtotais, casas);
+export const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
+  if (!itens.length) {
+    return { itens: [], desconto_geral: dec(doc.valor_desconto), acrescimo_geral: dec(doc.valor_acrescimo), despesas_documento: ZERO, despesas_externas: ZERO, despesas: [] };
+  }
   const u = unidadeMinima(casas);
-  return itens.map((it, indice) => {
-    const extra = { colecao: 'itens', indice, item_ordem: it.ordem };
-    const d = descontos[indice];
-    const a = acrescimos[indice];
-    const liquido = it.valor_total.minus(d).plus(a);
-    if (!liquido.gt(0)) {
-      throw valoresInvalidos('o desconto rateado zera (ou passa) o valor desta linha; reduza o desconto ou ajuste os itens', {
-        field: 'valor_desconto', reason: 'item_liquido_nao_positivo', ...extra,
-        valor_total: texto(it.valor_total, casas), valor_desconto_rateado: texto(d, casas), valor_acrescimo_rateado: texto(a, casas), valor_liquido: texto(liquido, casas),
+  const posicao = (it, indice) => ({ colecao: 'itens', indice, item_ordem: it.ordem });
+  // 1. ajustes da linha
+  const ajustes = itens.map((it, indice) => {
+    const desconto = valorDoAjuste(it.desconto ?? null, it.valor_total, casas, 'desconto');
+    const acrescimo = valorDoAjuste(it.acrescimo ?? null, it.valor_total, casas, 'acrescimo');
+    const subtotal = it.valor_total.minus(desconto).plus(acrescimo);
+    if (!subtotal.gt(0)) {
+      throw valoresInvalidos('o desconto da linha zera (ou passa) o valor dela; reduza o desconto ou ajuste o item', {
+        field: 'desconto', reason: 'item_liquido_nao_positivo', ...posicao(it, indice),
+        valor_total: texto(it.valor_total, casas), valor_desconto_item: texto(desconto, casas), valor_acrescimo_item: texto(acrescimo, casas), subtotal: texto(subtotal, casas),
       });
     }
-    const linha = { ...it, valor_desconto_rateado: d, valor_acrescimo_rateado: a, valor_liquido: liquido, custo_kg: null, residuo_custo: null };
+    return { desconto, acrescimo, subtotal };
+  });
+  // 2. geral, só entre as elegíveis
+  const elegiveis = elegiveisDoGeral(itens);
+  const baseGeral = somar(elegiveis.map((i) => ajustes[i].subtotal));
+  const geral = (percentual, valor) => (percentual ? arredondar(baseGeral.times(percentual).dividedBy(CEM), casas) : dec(valor));
+  const descontoGeral = geral(doc.desconto_percentual, doc.valor_desconto);
+  const acrescimoGeral = geral(doc.acrescimo_percentual, doc.valor_acrescimo);
+  const nasElegiveis = (valor) => {
+    const partes = ratearCabecalho(valor, elegiveis.map((i) => ajustes[i].subtotal), casas);
+    const porLinha = itens.map(() => ZERO);
+    elegiveis.forEach((i, k) => { porLinha[i] = partes[k]; });
+    return porLinha;
+  };
+  const descontos = nasElegiveis(descontoGeral);
+  const acrescimos = nasElegiveis(acrescimoGeral);
+  const liquidosProduto = itens.map((it, indice) => it.valor_total.minus(ajustes[indice].desconto.plus(descontos[indice])).plus(ajustes[indice].acrescimo.plus(acrescimos[indice])));
+  /** Líquido da linha ≤ 0 → 422 (a linha, com o desconto e o acréscimo que couberam a ela). */
+  const exigirLiquido = (it, indice) => {
+    if (liquidosProduto[indice].gt(0)) return;
+    throw valoresInvalidos('o desconto rateado zera (ou passa) o valor desta linha; reduza o desconto ou ajuste os itens', {
+      field: 'valor_desconto', reason: 'item_liquido_nao_positivo', ...posicao(it, indice),
+      valor_total: texto(it.valor_total, casas), valor_desconto_rateado: texto(ajustes[indice].desconto.plus(descontos[indice]), casas),
+      valor_acrescimo_rateado: texto(ajustes[indice].acrescimo.plus(acrescimos[indice]), casas), valor_liquido: texto(liquidosProduto[indice], casas),
+    });
+  };
+  // 3. despesas de aquisição (só na compra com mercadoria: `exigirDespesasDaCompra`). Com despesa, todos os líquidos
+  // são conferidos antes (o rateio por valor pesa o líquido); sem despesa, linha a linha com o custo, como antes.
+  const despesas = doc.despesas ?? [];
+  if (despesas.length) itens.forEach(exigirLiquido);
+  const rateioDespesas = despesas.length
+    ? ratearDespesasAquisicao(despesas, itens.map((it, indice) => ({
+      liquido: liquidosProduto[indice], quantidade_estoque: it.quantidade_estoque ?? ZERO,
+      unidade_estoque: it.tipo_item === 'MERCADORIA' ? unidadeDeEstoqueDoItem(it, produtos.get(it.produto_id) ?? null) : null,
+      participa: it.tipo_item === 'MERCADORIA',
+    })), casas)
+    : { porLinha: [], porDespesa: [] };
+  const despesasDoc = itens.map(() => ZERO);
+  const despesasExt = itens.map(() => ZERO);
+  rateioDespesas.porDespesa.forEach((partes, k) => {
+    const alvo = despesas[k].cobranca === COBRANCA_NO_DOCUMENTO ? despesasDoc : despesasExt;
+    partes.forEach((v, i) => { alvo[i] = alvo[i].plus(v); });
+  });
+  const linhas = itens.map((it, indice) => {
+    exigirLiquido(it, indice);
+    const extra = posicao(it, indice);
+    const d = ajustes[indice].desconto.plus(descontos[indice]);
+    const a = ajustes[indice].acrescimo.plus(acrescimos[indice]).plus(despesasDoc[indice]);
+    const liquido = liquidosProduto[indice].plus(despesasDoc[indice]);
+    const linha = {
+      ...it, subtotal: ajustes[indice].subtotal, valor_desconto_item: ajustes[indice].desconto, valor_acrescimo_item: ajustes[indice].acrescimo,
+      valor_despesas_documento: despesasDoc[indice], valor_despesas_externas: despesasExt[indice],
+      valor_desconto_rateado: d, valor_acrescimo_rateado: a, valor_liquido: liquido, custo_total: null, custo_kg: null, residuo_custo: null,
+    };
     if (doc.direcao !== 'PAGAR' || it.tipo_item !== 'MERCADORIA') return linha;
     const kg = it.quantidade_estoque;
     const produto = produtos.get(it.produto_id) ?? null;
+    // D-PROD-672: o custo da compra é o líquido + as despesas cobradas fora do documento.
+    const custo = liquido.plus(despesasExt[indice]);
+    const comExternas = despesasExt[indice].gt(0) ? { custo_total: texto(custo, casas) } : {};
     // D-PROD-645: o custo por unidade de estoque da compra tem as MESMAS 8 casas da entrada manual (D-PROD-552), para a
     // mesma compra dar o mesmo custo pelas duas portas.
-    const custoKg = arredondar(liquido.dividedBy(kg), CASAS_CUSTO_UNITARIO);
+    const custoKg = arredondar(custo.dividedBy(kg), CASAS_CUSTO_UNITARIO);
     // D-PROD-177 (P1-02, M4): o custo por unidade do lote nunca é negativo (as
     // tabelas de consumo têm CHECK custo_unitario >= 0 e o banco não confere a
     // camada). Líquido > 0 e kg > 0 já o garantem; a recusa é explícita.
@@ -587,19 +820,28 @@ const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
         field: 'valor_unitario', reason: 'custo_negativo', ...extra, valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO_UNITARIO),
       });
     }
-    const acima = [['valor_total', liquido], ['valor_unitario', custoKg]].find(([, v]) => v.gt(LIMITE_ESTOQUE));
+    const acima = [['valor_total', custo], ['valor_unitario', custoKg]].find(([, v]) => v.gt(LIMITE_ESTOQUE));
     if (acima) throw excedeLimiteEstoque(acima[0], { colecao: 'itens', indice }, it, produto);
     // kg (4 casas) × custo (8) tem 12 casas: o resíduo é mostrado em `CASAS_RESIDUO` (8), e o que some nelas é zero.
-    const bruto = arredondar(liquido.minus(kg.times(custoKg)), CASAS_RESIDUO);
+    const bruto = arredondar(custo.minus(kg.times(custoKg)), CASAS_RESIDUO);
     const residuo = bruto.isZero() ? ZERO : bruto;
-    if (residuo.abs().gt(Dec.max(u, liquido.times(LIMITE_RESIDUO_RELATIVO)))) {
+    if (residuo.abs().gt(Dec.max(u, custo.times(LIMITE_RESIDUO_RELATIVO)))) {
       throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it, produto)} com 8 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores`, {
         field: 'valor_unitario', reason: 'custo_kg_nao_representavel', ...extra,
-        valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO_UNITARIO), residuo_custo: texto(residuo, CASAS_RESIDUO),
+        valor_liquido: texto(liquido, casas), ...comExternas, quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO_UNITARIO), residuo_custo: texto(residuo, CASAS_RESIDUO),
       });
     }
-    return { ...linha, custo_kg: custoKg, residuo_custo: residuo };
+    return { ...linha, custo_total: custo, custo_kg: custoKg, residuo_custo: residuo };
   });
+  return {
+    itens: linhas,
+    desconto_geral: descontoGeral,
+    acrescimo_geral: acrescimoGeral,
+    despesas_documento: somar(despesasDoc),
+    despesas_externas: somar(despesasExt),
+    // A parte de cada despesa em cada linha (ordem das linhas), para a prévia e o detalhe.
+    despesas: despesas.map((d, k) => ({ ...d, partes: rateioDespesas.porDespesa[k] })),
+  };
 };
 
 const planejarRateio = (doc, total, casas) => {

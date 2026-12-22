@@ -267,7 +267,7 @@
 .mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="verde"] { background: var(--ds-acento-anel); color: var(--ds-acento-texto); }
 .mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="vermelho"] { background: var(--ds-erro-fundo); color: var(--ds-erro); }
 .mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="azul"] { background: #eff6ff; color: #1d4ed8; }
-.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="cinza"] { background: var(--ds-superficie-2); color: #475569; }
+.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="cinza"] { background: var(--ds-superficie-2); color: var(--mkq-fixa-475569, #475569); }
 
 .mk-dp .mk-dp-dep13__nivel-cocho {
   display: flex;

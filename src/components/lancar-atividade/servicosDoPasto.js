@@ -5,6 +5,8 @@
  */
 
 import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** Um dia em milissegundos. */
 const UM_DIA = 86400000;
@@ -22,7 +24,7 @@ export const PCT_DE_CHEGOU = 98;
 const UNIDADE_CURTA = Object.freeze({ HA: "ha", HORA: "h", METRO: "m", UNIDADE: "un" });
 
 /** "por hectare" etc.: como o tipo é medido, na escolha do serviço. */
-const POR_MEDIDA = Object.freeze({ HA: "por hectare", HORA: "por hora", METRO: "por metro", UNIDADE: "por unidade" });
+const POR_MEDIDA = Object.freeze({ get HA() { return t("activities.porHectare2", "por hectare"); }, get HORA() { return t("activities.porHora2", "por hora"); }, get METRO() { return t("activities.porMetro", "por metro"); }, get UNIDADE() { return t("activities.porUnidade", "por unidade"); } });
 
 /** "ha" / "h" / "m" / "un"; sem medida conhecida, "". @param {unknown} medida */
 export const unidadeCurta = (medida) => UNIDADE_CURTA[/** @type {keyof typeof UNIDADE_CURTA} */ (String(medida || ""))] || "";
@@ -35,17 +37,17 @@ export const porMedida = (medida) => POR_MEDIDA[/** @type {keyof typeof POR_MEDI
  * @param {unknown} n @param {number} [casas]
  */
 export const numeroComCasas = (n, casas = 0) =>
-  Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas || 2 });
+  numeroNaTela(Number(n || 0), { minimumFractionDigits: casas, maximumFractionDigits: casas || 2 });
 
 /** "pede produto, máquina, mão de obra" (o que o tipo pede no lançamento); sem nada, "". @param {any} tipo */
 export const oQueOTipoPede = (tipo) => {
-  const partes = [tipo?.pede_produto ? "produto" : "", tipo?.pede_maquina ? "máquina" : "", tipo?.pede_mao_de_obra ? "mão de obra" : ""].filter(Boolean);
-  return partes.length ? `pede ${partes.join(", ")}` : "";
+  const partes = [tipo?.pede_produto ? t("machinery.produto2", "produto") : "", tipo?.pede_maquina ? t("activities.maquina3", "máquina") : "", tipo?.pede_mao_de_obra ? t("activities.maoDeObra3", "mão de obra") : ""].filter(Boolean);
+  return partes.length ? t("activities.pede2", "pede {{partes}}", { partes: partes.join(", ") }) : "";
 };
 
 /** A linha de baixo do serviço na escolha: "por hectare · pede máquina · descanso de 30 dias". @param {any} tipo */
 export const detalheDoTipo = (tipo) =>
-  [porMedida(tipo?.medido_em), oQueOTipoPede(tipo), tipo?.tem_carencia && tipo?.dias_carencia ? `descanso de ${tipo.dias_carencia} dias` : ""].filter(Boolean).join(" · ");
+  [porMedida(tipo?.medido_em), oQueOTipoPede(tipo), tipo?.tem_carencia && tipo?.dias_carencia ? t("activities.descansoDeDias", "descanso de {{dias}} dias", { dias: tipo.dias_carencia }) : ""].filter(Boolean).join(" · ");
 
 /** O nome do grupo de operação com só a primeira letra maiúscula ("ROÇAGEM" → "Roçagem"). @param {string} nome */
 export const nomeDoGrupo = (nome) => nome.charAt(0) + nome.slice(1).toLowerCase();

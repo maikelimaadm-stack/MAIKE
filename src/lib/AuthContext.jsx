@@ -33,6 +33,7 @@ import {
   sairDaSessaoNativa,
   RAZOES_DE_SESSAO_DO_PRODUTO,
   sessaoNativaGuardada,
+  sessaoGuardadaPassouDoPrazo,
 } from '@/services/sessionService';
 import { clearNativeToken } from '@/lib/auth/nativeTokenStorage';
 import { isAppNativo } from '@/config/runtimeConfig';
@@ -40,6 +41,8 @@ import { resetAppQueryCache } from '@/lib/query-client';
 import { limparEmpresaSelecionadaSessao } from '@/hooks/useEmpresaSelecionadaId';
 import { EVENTO_SESSAO_ENCERRADA } from '@/lib/auth/sessaoEncerrada';
 import { guardarAvisoDeSessaoEncerrada } from '@/services/contaService';
+import { chaveDaPessoa, usarPessoaRegional } from '@/lib/regional/preferencias';
+import { t } from '@/lib/i18n';
 
 /**
  * Estados possíveis da sessão nativa (P4.0-R1).
@@ -97,16 +100,17 @@ const AuthContext = createContext(/** @type {ValorDoAuthContext|null} */ (null))
  * Frase por razão. Texto do produto, não do provider — nada aqui vem de
  * `error.message`.
  */
-const MENSAGEM_POR_RAZAO = Object.freeze({
-  [RAZOES_DE_SESSAO_DO_PRODUTO.AUTH_REQUIRED]: 'Entre na sua conta para continuar.',
-  [RAZOES_DE_SESSAO_DO_PRODUTO.USER_NOT_REGISTERED]: 'Esta conta não tem acesso a este sistema.',
-  [RAZOES_DE_SESSAO_DO_PRODUTO.UNKNOWN]: 'Não foi possível abrir o sistema.',
-});
-
-const MENSAGEM_PADRAO = 'Não foi possível abrir o sistema.';
+const mensagemDaRazao = (/** @type {string} */ razao) => {
+  if (razao === RAZOES_DE_SESSAO_DO_PRODUTO.AUTH_REQUIRED) return t('authentication.entreNaSuaConta', 'Entre na sua conta para continuar.');
+  if (razao === RAZOES_DE_SESSAO_DO_PRODUTO.USER_NOT_REGISTERED) return t('authentication.contaSemAcesso', 'Esta conta não tem acesso a este sistema.');
+  return t('authentication.naoAbriuOSistema', 'Não foi possível abrir o sistema.');
+};
 
 /** D-PROD-426: as primeiras novas tentativas de confirmar a sessão, contadas desde a abertura sem servidor (ms). */
 export const TENTATIVAS_RAPIDAS_MS = Object.freeze([3_000, 8_000, 15_000, 30_000]);
+
+/** D-PROD-692: o app aberto renova a sessão no máximo uma vez por dia, na volta da pessoa a ele. */
+const RENOVAR_A_CADA_MS = 24 * 3600 * 1000;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -125,6 +129,8 @@ export const AuthProvider = ({ children }) => {
   const revalidandoRef = useRef(false);
   /** D-PROD-426: a confirmação em segundo plano já falhou desta vez (a volta do servidor é avisada às telas). */
   const semServidorRef = useRef(false);
+  /** Quando este app pediu a última renovação da sessão (D-PROD-692). */
+  const renovadaEmRef = useRef(Date.now());
   /** A revalidação em segundo plano, para a abertura com a sessão guardada chamá-la (é definida mais abaixo). */
   const revalidarRef = useRef(/** @type {(() => Promise<void>) | null} */ (null));
   /** D-PROD-567: o estado atual, para o aviso de sessão encerrada valer só com a sessão aberta. */
@@ -152,7 +158,7 @@ export const AuthProvider = ({ children }) => {
     } else {
       setAuthError({
         type: resultado.reason,
-        message: MENSAGEM_POR_RAZAO[resultado.reason] ?? MENSAGEM_PADRAO,
+        message: mensagemDaRazao(resultado.reason),
       });
     }
 
@@ -221,7 +227,11 @@ export const AuthProvider = ({ children }) => {
       setSessaoOffline(false);
       // `getApiErrorMessage` só devolve texto de `ApiError`, sempre do catálogo
       // público. Nada do servidor chega à tela.
-      setSessionValidationError(getApiErrorMessage(erro));
+      setSessionValidationError(
+        sessaoGuardadaPassouDoPrazo()
+          ? t("authentication.passouDoPrazoSemInternet", "Faz tempo que este aparelho não fala com o servidor. Conecte à internet para entrar. O que está em Aguardando envio continua guardado aqui.")
+          : getApiErrorMessage(erro)
+      );
       setSessionState(ESTADOS_DE_SESSAO.VALIDACAO_INDISPONIVEL);
     }
   }, []);
@@ -316,6 +326,27 @@ export const AuthProvider = ({ children }) => {
   }, [sessaoOffline, revalidarEmSegundoPlano]);
 
   /**
+   * D-PROD-692: o app que ficou aberto também respeita o prazo sem falar com o servidor. Conferido só quando a pessoa
+   * volta para ele, nunca no meio de um lançamento: acabou, pergunta ao servidor; sem resposta, a tela pede internet e a
+   * fila de envio continua guardada. No prazo, o app aproveita a volta para renovar a sessão.
+   */
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const aoVoltarParaOApp = () => {
+      if (document.visibilityState !== 'visible' || sessionStateRef.current !== ESTADOS_DE_SESSAO.AUTENTICADA) return;
+      if (sessaoGuardadaPassouDoPrazo()) {
+        void restaurarSessao();
+        return;
+      }
+      if (!isAppNativo() || Date.now() - renovadaEmRef.current < RENOVAR_A_CADA_MS) return;
+      renovadaEmRef.current = Date.now();
+      void renovarSessaoNativaAtual();
+    };
+    document.addEventListener('visibilitychange', aoVoltarParaOApp);
+    return () => document.removeEventListener('visibilitychange', aoVoltarParaOApp);
+  }, [restaurarSessao]);
+
+  /**
    * Entra com credenciais nativas.
    *
    * Repassa o erro em vez de engoli-lo: quem chama é o formulário, e é ele que
@@ -344,6 +375,11 @@ export const AuthProvider = ({ children }) => {
     setAuthError(null);
     return sessao;
   }, []);
+
+  // D-PROD-710: o idioma e a apresentação são da pessoa. Ao sair nada muda: a tela de login segue no idioma dela.
+  useEffect(() => {
+    usarPessoaRegional(chaveDaPessoa(clienteId, user?.id));
+  }, [clienteId, user?.id]);
 
   /**
    * Encerra a sessão.

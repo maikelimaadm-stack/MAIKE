@@ -1,0 +1,149 @@
+name: visual
+
+# D-PROD-690 — compara as telas com as imagens de referência (tests/visual/referencias).
+#
+# Roda num contêiner fixo de propósito: letra e suavização mudam de um computador para outro, então a referência e a
+# comparação saem sempre do mesmo lugar. Não usa banco, segredo nem internet: as respostas são simuladas.
+#
+# Ficou vermelho? Baixe o artefato `visual-relatorio` e veja antes, depois e diferença. Se a mudança foi de propósito,
+# traga as imagens da branch `visual/imagens-<número da PR>` e mande junto na mesma PR (docs/engineering/TESTES-VISUAIS.md).
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tailwind.config.js'
+      - 'postcss.config.js'
+      - 'vite.config.js'
+      - 'playwright.config.mjs'
+      - 'tests/visual/**'
+      - 'tests/smoke/fixtures/estoqueConsultaFake.js'
+      - 'tests/smoke/fixtures/lancamentosFakeCore.js'
+      - '.github/workflows/visual.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  telas:
+    name: telas
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      # A versão é a mesma do @playwright/test no package.json (conferido em testesVisuaisD690.test.js).
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Comparar com a referência
+        id: comparar
+        run: npm run test:visual
+
+      - name: Relatório com antes, depois e diferença
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-relatorio
+          path: tests/visual/.relatorio
+          include-hidden-files: true
+          retention-days: 14
+
+      # Antes de gerar de novo: a geração limpa a pasta de resultados e a diferença some com ela.
+      - name: Guardar o que saiu diferente
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diferencas
+          path: |
+            tests/visual/.resultados/**/*-actual.png
+            tests/visual/.resultados/**/*-diff.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Gerar as imagens novas (para aprovar, se a mudança foi de propósito)
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        run: npm run test:visual -- --update-snapshots=all --reporter=line
+
+      - name: Guardar as imagens novas
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-imagens-novas
+          path: tests/visual/referencias
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # O que sobrou de vermelho depois de gerar tudo é defeito de verdade (tela que não abriu), não imagem que mudou.
+      - name: Guardar a foto do que não abriu
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-falhas
+          path: tests/visual/.resultados/**/test-failed-*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # As imagens novas também saem numa branch avulsa, para quem trabalha só com o git. Este job não roda código do
+  # projeto (nem npm, nem teste): só copia os PNG do artefato. Nunca escreve na branch da PR nem na main.
+  imagens-novas:
+    name: imagens novas
+    needs: telas
+    if: ${{ failure() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Baixar as imagens
+        uses: actions/download-artifact@v4
+        with:
+          name: visual-imagens-novas
+          path: imagens/tests/visual/referencias
+
+      - name: Baixar a foto do que não abriu
+        uses: actions/download-artifact@v4
+        with:
+          pattern: visual-falhas
+          path: imagens/falhas
+
+      - name: Baixar o que saiu diferente
+        uses: actions/download-artifact@v4
+        with:
+          pattern: visual-diferencas
+          path: imagens/diferencas
+
+      - name: Mandar para a branch avulsa
+        working-directory: imagens
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          test -z "$(find . -type f ! -name '*.png')"
+          git init -q -b imagens
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Imagens novas da PR ${PR} (para conferir)"
+          git -c "credential.helper=!f() { echo username=x-access-token; echo \"password=${GH_TOKEN}\"; }; f" \
+            push -q --force "https://github.com/${GITHUB_REPOSITORY}.git" "imagens:refs/heads/visual/imagens-${PR}"

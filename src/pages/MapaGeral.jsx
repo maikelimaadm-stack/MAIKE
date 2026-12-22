@@ -8,7 +8,8 @@ import { lerChaveDoMapa } from "@/components/mapa/lerChaveDoMapa";
 import {
   bebedouroDoPonto, calcularSituacaoPasto, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
   filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea,
-  filtrarPontosReferenciaPorArea, tipoDoPontoNoFiltro, opcoesDeTipoDePonto } from "@/domain/mapa/mapaGeralDerivados";
+  filtrarPontosReferenciaPorArea, filtrarLinhasPorSetor, prazoDaTarefa, tipoDoPontoNoFiltro, opcoesDeTipoDePonto } from "@/domain/mapa/mapaGeralDerivados";
+import { areaDaPosicao } from "@/domain/mapa/setorPorPosicao";
 import { canAccessPage, canPerformAction } from "@/lib/permissions";
 import { MAPA_GERAL_ACESSO_TOTAL, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
@@ -23,7 +24,7 @@ import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@
 import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { LancLoteDialogo } from "../components/lotes/LancamentoLoteUi";
 import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE, permiteLancarAtividade } from "@/components/lancar-atividade/permissaoLancar";
-import { BotaoListaDeAtividades, BotaoNovaAtividade, JanelasDasAtividades, LegendaDasAtividades, corDaFaixa, textoDoPastoNaAba, useAtividadesDoMapa } from "@/components/mapa/AtividadesNoMapa";
+import { BotaoListaDeAtividades, BotaoNovaAtividade, LegendaDasAtividades, corDaFaixa, textoDoPastoNaAba, useAtividadesDoMapa } from "@/components/mapa/AtividadesNoMapa";
 import {
   atividadesDosPastos, etapasEmAndamento, filtrarLancamentosDoMapa, filtrarServicosDoMapa, filtroDaListaDeAtividades,
   filtroDePastoLigado, opcoesDosFiltrosDeAtividade, pastoPassaNosFiltros, resumoDasAtividades, servicosEmAndamento, tiposPorId,
@@ -62,7 +63,7 @@ import { EVENTO_SERVIDOR_DE_VOLTA } from "@/lib/app/servidorDeVolta";
 import { localizacaoDisponivel, localizacaoNativa } from "@/lib/nativo/localizacaoNativa.js";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
-import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
+import { boundsDasAreas, lerVisaoSalva, resolverIconePonto } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
 import { comoMoverLotes, fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
 import useBasemap from "../components/mapa/useBasemap";
@@ -76,11 +77,14 @@ import { acoesDoFoco, camadasDoFoco, coloracaoDoFoco, focoEmVigor, focosPermitid
 import { useAuth } from "@/lib/AuthContext";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
 import { casarNomes } from "@/domain/assistente/filtroTela";
-import { contextoWebGLPerdido, mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
+import { contextoWebGLPerdido, mensagemFalhaMapa, navegadorTemWebGL, mensagemWebglDesligado } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
 const MapaGoogleNativo = componenteSobDemanda(() => import("@/components/mapa/MapaGoogleNativo.jsx"));
@@ -91,8 +95,10 @@ const PainelResumoRebanho = componenteSobDemanda(() => import("@/components/mapa
 const DetalhesArea = componenteSobDemanda(() => import("../components/mapa/DetalhesArea"));
 const DetalhesPontoSuplementacao = componenteSobDemanda(() => import("../components/mapa/DetalhesPontoSuplementacao"));
 const DetalhesBebedouro = componenteSobDemanda(() => import("../components/bebedouros/DetalhesBebedouro"));
+const DetalhesPontoComum = componenteSobDemanda(() => import("../components/mapa/DetalhesPontoComum"));
 const TarefasMapaPanel = componenteSobDemanda(() => import("../components/mapa/TarefasMapaPanel"));
 const DetalhesTarefaMapa = componenteSobDemanda(() => import("../components/mapa/DetalhesTarefaMapa"));
+const JanelasDasAtividades = componenteSobDemanda(() => import("@/components/mapa/JanelasDasAtividades"));
 const MapaInsights = componenteSobDemanda(() => import("../components/mapa/MapaInsights"));
 /** D-PROD-471: a cor do pasto já marcado ao escolher os pastos do cocho no mapa */
 const COR_PASTO_ESCOLHIDO = '#2563eb';
@@ -101,6 +107,8 @@ const EditorNoMapa = componenteSobDemanda(() => import("@/components/mapa/Editor
 const SEM_LINHAS = Object.freeze([]);
 /** D-PROD-385: o mapa se atualiza sozinho ao voltar para a tela; não mais que uma vez neste intervalo (ms). */
 const MS_ENTRE_ATUALIZACOES = 15_000;
+/** O que o mapa relê quando ninguém diz o que mudou. D-PROD-191: a faixa da Categoria de Manejo muda o desenho do lote. */
+const CHAVES_DA_ATUALIZACAO_GERAL = Object.freeze(['lotes', 'areas', 'eventosSuplementacao', 'leiturasCocho', 'pontosSuplementacao', 'pontos', 'linhas', 'estoqueLotes', 'categoriasManejo']);
 
 
 /**
@@ -181,6 +189,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [showDetalhesPontoSupl, setShowDetalhesPontoSupl] = useState(false);
   const [selectedPontoSupl, setSelectedPontoSupl] = useState(null);
   const [showDetalhesBebedouro, setShowDetalhesBebedouro] = useState(false);
+  const [pontoComum, setPontoComum] = useState(/** @type {any} */ (null));
   const [selectedBebedouro, setSelectedBebedouro] = useState(null);
   const [showTarefas, setShowTarefas] = useState(false);
   const [tarefasContext, setTarefasContext] = useState(/** @type {{ areaId?: string, areaNome?: string, loteId?: string, loteNome?: string, pontoSuplId?: string, initialCoordinates?: any, initialDraft?: any }} */ ({}));
@@ -218,6 +227,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     setShowDetalhesArea(false);
     setShowDetalhesPontoSupl(false);
     setShowDetalhesBebedouro(false);
+    setPontoComum(null);
     setShowTarefas(false);
     setShowDetalhesTarefa(false);
     setSelecionandoLocalTarefa(false);
@@ -305,6 +315,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // Permissão EFETIVA da própria conta (mesma regra do servidor): papel real
   // (`administrador_fazenda`) ou a linha da conta pelo login. Revalida no foco e
   // a cada 30 s; sem linha/falha = nada liberado (antes: tudo, por fallback).
+  // D-PROD-726: a conta de quem usa, para "Minhas tarefas" (a mesma do painel de tarefas).
+  const usuarioId = typeof currentUser?.id === 'string' && currentUser.id ? currentUser.id : null;
   const loginAtual = currentUser?.login || currentUser?.email || null;
   const { data: permissaoAtual = null, isFetched: permissaoLida } = useQuery({
     queryKey: ['permissao-efetiva', loginAtual, currentUser?.administrador_fazenda === true],
@@ -450,6 +462,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   const camadasFoco = camadasDoFoco(focoAtivo);
   // D-PROD-642: o que dá para fazer na aba (editor, mover lotes, toque longo, toque na área, cores, resumo).
   const acoesFoco = acoesDoFoco(focoAtivo);
+  // D-PROD-726: o editor de cada aba diz o que ele mexe nela (áreas e linhas, ou pontos).
+  const rotuloDoEditor = acoesFoco.editor === 'pontos' ? t("maps.editarPontos", "Editar pontos") : t("maps.editarAreasELinhas", "Editar áreas e linhas");
   // D-PROD-642: segurar o dedo no mapa (MapLibre) abre tarefa nova SÓ na aba Tarefas.
   const toqueLongoLiberado = podeUsarTarefasMapa && acoesFoco.toqueLongoTarefa;
   // D-PROD-561: aba Atividades — a última atividade de cada pasto (cor e texto) e as janelas da aba.
@@ -457,6 +471,9 @@ export default function MapaGeral({ ativo = true } = {}) {
   const naAbaAtividadesRef = useRef(false);
   naAbaAtividadesRef.current = naAbaAtividades;
   const [janelaAtividades, setJanelaAtividades] = useState(/** @type {any} */ (null));
+  // D-PROD-701: as janelas só carregam na primeira abertura; depois ficam, para fechar com o mesmo movimento de sempre.
+  const atividadesJaAbriramRef = useRef(false);
+  if (janelaAtividades) atividadesJaAbriramRef.current = true;
 
   // ─── Preferências de camadas/filtros POR USUÁRIO (fazenda + conta + empresa) ───
   // O que o usuário escolheu (pref*) fica salvo; o que aparece no mapa é a
@@ -646,16 +663,16 @@ export default function MapaGeral({ ativo = true } = {}) {
     placeholderData: []
   });
 
-  const { data: areasBase = [], refetch: refetchAreas, isPlaceholderData: areasAindaCarregando } = useQuery(createMapaQuery('areas'));
-  const { data: pontos = [], refetch: refetchPontosRef, isPlaceholderData: pontosAindaCarregando } = useQuery(createMapaQuery('pontos'));
+  const { data: areasBase = [], isPlaceholderData: areasAindaCarregando } = useQuery(createMapaQuery('areas'));
+  const { data: pontos = [], isPlaceholderData: pontosAindaCarregando } = useQuery(createMapaQuery('pontos'));
   const { data: bebedouros = [] } = useBebedouros(empresaSelecionadaId);
   const { data: pontosSuplementacao = [], refetch: refetchPontosSupl } = useQuery(createMapaQuery('pontosSuplementacao'));
-  const { data: linhas = [], refetch: refetchLinhas, isPlaceholderData: linhasAindaCarregando } = useQuery(createMapaQuery('linhas'));
+  const { data: linhas = [], isPlaceholderData: linhasAindaCarregando } = useQuery(createMapaQuery('linhas'));
   const { data: lotesBase = [], refetch: refetchLotes } = useQuery(createMapaQuery('lotes', { staleTime: 15 * 1000, refetchOnWindowFocus: true }));
   const { data: iconesConfig = [] } = useQuery(createMapaQuery('icones', { enabled: true, staleTime: 10 * 60 * 1000 }));
   // D-PROD-191: o ícone do lote vem do código, pela faixa de idade da Categoria de
   // Manejo de cada posição; a lista fica no cache do mapa e o ícone sai offline.
-  const { data: categoriasManejo = [], refetch: refetchCategoriasManejo } = useQuery(createMapaQuery('categoriasManejo'));
+  const { data: categoriasManejo = [] } = useQuery(createMapaQuery('categoriasManejo'));
 
   useEffect(() => {
     iconesConfig.forEach((icone) => {
@@ -673,8 +690,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // entra em nada do mapa — alertas, marcadores, detalhes e insights contam igual. Mesma identidade sem excluído.
   const eventosSupl = useMemo(() => semExcluidos(eventosSuplBrutos), [eventosSuplBrutos]);
   // D-PROD-205: leituras de cocho — o farol do cocho (vermelho/verde/azul/cinza).
-  const { data: leiturasCocho = [], refetch: refetchLeiturasCocho } = useQuery(createMapaQuery('leiturasCocho'));
-  const { data: estoqueLotes = [], refetch: refetchEstoqueLotes } = useQuery(createMapaQuery('estoqueLotes'));
+  const { data: leiturasCocho = [] } = useQuery(createMapaQuery('leiturasCocho'));
+  const { data: estoqueLotes = [] } = useQuery(createMapaQuery('estoqueLotes'));
   const { data: produtos = [] } = useQuery(createMapaQuery('produtos'));
   const { data: tarefasMapa = [], refetch: refetchTarefas } = useQuery(createMapaQuery('tarefas', { enabled: !!empresaSelecionadaId && podeUsarTarefasMapa, enabledKey: podeUsarTarefasMapa ? 'on' : 'off' }));
 
@@ -700,12 +717,12 @@ export default function MapaGeral({ ativo = true } = {}) {
       navegar(`${createPageUrl('MapaCadastro')}?${volta}`, { replace: true });
     };
     if (!pedidoDoEditor.valido) {
-      desistir('Não foi possível abrir o editor do mapa: o pedido do cadastro não é válido.');
+      desistir(t("maps.naoFoiPossivelAbrirOEditorDo", "Não foi possível abrir o editor do mapa: o pedido do cadastro não é válido."));
       return;
     }
     const acao = permissaoDoPedido(pedidoDoEditor);
     if (!podeNoEditor[acao]) {
-      desistir(acao === 'editar' ? 'Você não tem permissão para editar no mapa.' : 'Você não tem permissão para cadastrar no mapa.');
+      desistir(acao === 'editar' ? t("maps.voceNaoTemPermissaoParaEditarNo", "Você não tem permissão para editar no mapa.") : t("maps.voceNaoTemPermissaoParaCadastrarNo", "Você não tem permissão para cadastrar no mapa."));
       return;
     }
     let item = null;
@@ -716,7 +733,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       item = lista.find((x) => x?.id != null && String(x.id) === id) || null;
       if (!item) {
         if (carregando) return;
-        desistir(`Não achei ${tipo === 'area' ? 'esta área' : tipo === 'linha' ? 'esta linha' : 'este ponto'} no mapa. Atualize o cadastro e tente de novo.`);
+        desistir(t("maps.naoAcheiNoMapaAtualizeOCadastro", "Não achei {{item}} no mapa. Atualize o cadastro e tente de novo.", { item: tipo === 'area' ? t("maps.estaArea", "esta área") : tipo === 'linha' ? t("maps.estaLinha", "esta linha") : t("maps.estePonto", "este ponto") }));
         return;
       }
     }
@@ -754,6 +771,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     const setor = (setorId && setores.find((s) => s.id === setorId)?.nome) || areasDoPonto[0]?.setor_nome || p.setor_nome || "";
     return [nomes.join(", "), setor].filter(Boolean).join(" · ");
   }, [areas, setores]);
+  const areaDoPontoComum = useMemo(() => (pontoComum ? areaDaPosicao(pontoComum.coordenadas, areas) : null), [pontoComum, areas]);
   const localDoPontoSupl = useMemo(() => localDoPonto(selectedPontoSupl), [localDoPonto, selectedPontoSupl]);
   // D-PROD-220: o Histórico da Área (clique no contorno) tem o setor como subtítulo, como o Detalhes do Lote.
   const setorDaAreaSelecionada = useMemo(() => {
@@ -781,11 +799,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   // dias de descanso no rótulo do foco Pastos (D-PROD-218). Chave estável
   // on/off: trocar a cor ou o foco não abre outra entrada de cache.
   const precisaMovimentacoes = modoColoracao === 'situacao_pasto';
-  const { data: movimentacoes = [], refetch: refetchMovimentacoes } = useQuery(createMapaQuery('movimentacoes', { enabled: !!empresaSelecionadaId && precisaMovimentacoes, enabledKey: precisaMovimentacoes ? 'on' : 'off' }));
+  const { data: movimentacoes = [] } = useQuery(createMapaQuery('movimentacoes', { enabled: !!empresaSelecionadaId && precisaMovimentacoes, enabledKey: precisaMovimentacoes ? 'on' : 'off' }));
   // D-PROD-221: medições de forragem só quando o modo "Forragem" está ligado.
-  const { data: medicoesForragem = [], refetch: refetchMedicoesForragem } = useQuery(createMapaQuery('medicoesForragem', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
+  const { data: medicoesForragem = [] } = useQuery(createMapaQuery('medicoesForragem', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
   // D-PROD-223: ocupação e última saída de lote por pasto, para o farol estimado pelos dias de descanso.
-  const { data: descansoPastos = [], refetch: refetchDescansoPastos } = useQuery(createMapaQuery('descansoPastos', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
+  const { data: descansoPastos = [] } = useQuery(createMapaQuery('descansoPastos', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
 
   // ─── Dados derivados ───
   const alertasMapa = useMemo(() => buildMapaAlertasSuplementacao({
@@ -827,7 +845,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!acessoTotalTelas && !permissaoAtual) return;
     const f = pedidoAssistente.filtros;
     if (!podeFiltrar) {
-      toast.warning('Seu usuário não tem permissão para usar os filtros do mapa.');
+      toast.warning(t("maps.seuUsuarioNaoTemPermissaoParaUsar", "Seu usuário não tem permissão para usar os filtros do mapa."));
       concluirPedidoAssistente();
       return;
     }
@@ -866,8 +884,8 @@ export default function MapaGeral({ ativo = true } = {}) {
     }
     if (f.colorir_por || f.setores?.length || f.tipos_cultura?.length || f.tipos_pastagem?.length) setShowAreas(true);
     const faltando = [...setor.faltando, ...categoria.faltando, ...sistema.faltando, ...pastagem.faltando];
-    if (faltando.length) toast.warning(`Não encontrei no mapa: ${faltando.join(', ')}`);
-    toast.success(Object.keys(f).length ? 'Filtro do assistente aplicado no mapa' : 'Filtros do mapa limpos');
+    if (faltando.length) toast.warning(t("maps.naoEncontreiNoMapa", "Não encontrei no mapa: {{faltando}}", { faltando: faltando.join(', ') }));
+    toast.success(Object.keys(f).length ? t("maps.filtroDoAssistenteAplicadoNoMapa", "Filtro do assistente aplicado no mapa") : t("maps.filtrosDoMapaLimpos", "Filtros do mapa limpos"));
     concluirPedidoAssistente();
   }, [pedidoAssistente, escopoFiltros, filtrosCarregados, acessoTotalTelas, permissaoAtual, podeFiltrar, podeColorir, setores, categorias, sistemasProdutivos, tiposPastagem, esperaAssistenteEsgotada, concluirPedidoAssistente]);
 
@@ -998,8 +1016,8 @@ export default function MapaGeral({ ativo = true } = {}) {
     new Set() :
     new Set(setores.filter((setor) => filtroInclui(filtroSetor, setor.id)).map((setor) => setor.nome));
     const porArea = filtrarTarefasPorArea(tarefasMapa, { filtroSetor, filtroTipoCultura: filtroTipoCulturaEmVigor, filtroTipoPastagem: filtroTipoPastagemEmVigor, areaIdsFiltrados, nomesSetores });
-    return painelFoco.filtrosDeTarefa ? filtrarTarefasDoMapa(porArea, { filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje }) : porArea;
-  }, [filtroSetor, filtroTipoCulturaEmVigor, filtroTipoPastagemEmVigor, tarefasMapa, setores, areaIdsFiltrados, painelFoco, filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje]);
+    return painelFoco.filtrosDeTarefa ? filtrarTarefasDoMapa(porArea, { filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje, usuarioId }) : porArea;
+  }, [filtroSetor, filtroTipoCulturaEmVigor, filtroTipoPastagemEmVigor, tarefasMapa, setores, areaIdsFiltrados, painelFoco, filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje, usuarioId]);
   // D-PROD-642: a lista aberta pelo cartão da aba Tarefas segue o mapa quando algum filtro (setor ou de tarefa) está
   // ligado; aberta de um pasto, lote ou cocho (contexto), o painel filtra sozinho, como antes.
   const filtroDeTarefaLigado = !filtroSemRestricao(filtroSetor) || (painelFoco.filtrosDeTarefa && (
@@ -1013,13 +1031,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   // Opções do filtro "Responsável" (das tarefas do mapa).
   const responsaveisTarefas = useMemo(() => responsaveisDasTarefas(tarefasMapa), [tarefasMapa]);
   // D-PROD-321: atrasada = o dia do prazo já passou (vencer hoje ainda não é atraso), como nos detalhes.
-  const tarefasAtrasadasNoMapa = useMemo(
-    () => tarefasMapaFiltradas.filter((t) => {
-      const prazo = String(t?.data_prevista ?? '').slice(0, 10);
-      return Boolean(prazo) && Boolean(hoje) && prazo < hoje;
-    }).length,
-    [tarefasMapaFiltradas, hoje]
-  );
+  // D-PROD-726: as que vencem hoje também são contadas.
+  const prazosNoMapa = useMemo(() => {
+    const prazos = tarefasMapaFiltradas.map((t) => prazoDaTarefa(t, hoje));
+    return { hoje: prazos.filter((p) => p === 'hoje').length, atrasadas: prazos.filter((p) => p === 'atrasadas').length };
+  }, [tarefasMapaFiltradas, hoje]);
 
   // Mapa de cores para categorias de manejo e pastagem
   const categoriasGadoCores = useMemo(() => {
@@ -1144,12 +1160,12 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!mapLibrePronta) return undefined;
     let cancelled = false;
     setMapLoadError(null);
-    const t = window.setTimeout(() => {
+    const tt = window.setTimeout(() => {
       if (cancelled || !mapRef.current || mapInstanceRef.current) return;
       // Sem WebGL (aceleração gráfica desligada no navegador) o MapLibre falha
       // com um JSON técnico: explica o que fazer em vez de mostrá-lo.
       if (!navegadorTemWebGL()) {
-        setMapLoadError(MENSAGEM_WEBGL_DESLIGADO);
+        setMapLoadError(mensagemWebglDesligado());
         return;
       }
       let created;
@@ -1190,7 +1206,7 @@ export default function MapaGeral({ ativo = true } = {}) {
         // D-PROD-294: sem internet o mapa abre com o fundo local; não é falha.
         if (created.erroContornado()) return;
         if (!map.isStyleLoaded?.() && /style|fetch|network|xhr|40\d/i.test(msg)) {
-          setMapLoadError('Falha ao carregar o estilo ou os tiles do mapa. Verifique a conexão e tente novamente.');
+          setMapLoadError(t("maps.falhaAoCarregarOEstiloOuOs", "Falha ao carregar o estilo ou os tiles do mapa. Verifique a conexão e tente novamente."));
         }
       };
       map.on('load', onLoad);
@@ -1205,7 +1221,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     }, 0);
     return () => {
       cancelled = true;
-      window.clearTimeout(t);
+      window.clearTimeout(tt);
       teardownMapInstance();
     };
   }, [teardownMapInstance, mapEpoch, mapLibrePronta]);
@@ -1330,7 +1346,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       },
       () => {
         setBuscandoPosicaoTarefa(false);
-        toast.info('Não foi possível saber onde você está: escolha o setor e o pasto da tarefa.');
+        toast.info(t("maps.naoFoiPossivelSaberOndeVoceEsta", "Não foi possível saber onde você está: escolha o setor e o pasto da tarefa."));
         abrirLancamentoTarefa(null);
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
@@ -1458,7 +1474,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // ele ficaria vivo atrás da página, pegando os toques daquele pedaço da tela.
   const falhaDoMapaGoogle = useCallback(() => {
     marcarFalhaDoMapaGoogle();
-    toast.error('O mapa do Google não abriu. Voltando ao mapa de sempre.');
+    toast.error(t("maps.oMapaDoGoogleNaoAbriuVoltando", "O mapa do Google não abriu. Voltando ao mapa de sempre."));
     window.setTimeout(async () => {
       await fecharMapaGoogleAberto();
       window.location.reload();
@@ -1487,7 +1503,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       }
       const ligado = resolverPontoReferenciaDaSuplementacao(p, pontosRef.current);
       if (ligado.registro && !ligado.ambiguo) setItemNoEditor({ tipo: 'ponto', item: ligado.registro });
-      else toast('Não achei o ponto deste cocho ou depósito para editar aqui.');
+      else toast(t("maps.naoAcheiOPontoDesteCochoOu", "Não achei o ponto deste cocho ou depósito para editar aqui."));
       return;
     }
     if (!mapaGeralPermissions.visualizar_detalhes_cochos) return;
@@ -1501,7 +1517,10 @@ export default function MapaGeral({ ativo = true } = {}) {
       setItemNoEditor({ tipo: 'ponto', item: ponto });
       return;
     }
-    if (!normalizeText(ponto?.tipo).includes("BEBEDOURO")) return;
+    if (!normalizeText(ponto?.tipo).includes("BEBEDOURO")) {
+      setPontoComum(ponto);
+      return;
+    }
 
     // Online busca a lista atual pelo service; offline reaproveita o que
     // `useBebedouros` já carregou. A UI não fala com o provider.
@@ -1572,43 +1591,35 @@ export default function MapaGeral({ ativo = true } = {}) {
     // D-PROD-430: arrastou (mapa do Google do app): um lote pego por toque antes fica solto
     setLotePego(null);
     const orig = allAreas.find((a) => a.id === areaId);
-    if (orig) {if (ptInPoly(newPos, parseVertices(orig.coordenadas?.coords))) {toast.error('Arraste para outra área');return;}}
+    if (orig) {if (ptInPoly(newPos, parseVertices(orig.coordenadas?.coords))) {toast.error(t("maps.arrasteParaOutraArea", "Arraste para outra área"));return;}}
     let dest = null;
     for (const a of allAreas) {if (a.id === areaId || !a.coordenadas?.coords || a.coordenadas.coords.length < 3) continue;if (ptInPoly(newPos, parseVertices(a.coordenadas.coords))) {dest = a;break;}}
     if (dest) abrirMovimentacaoPara(lotesNaArea, dest.id);else
-    toast.error('Solte sobre outra área');
+    toast.error(t("maps.solteSobreOutraArea", "Solte sobre outra área"));
   }, [mapaGeralPermissions.mover_lotes, abrirMovimentacaoPara]);
 
-  const executarRefreshMapa = useCallback(async (showToast = true, force = false, cacheKeys = null) => {
-    await queryClient.invalidateQueries({ queryKey: ['mapa-cache'] });
+  // D-PROD-701: cada chave é lida uma vez. As que vão ao servidor agora só são reaplicadas DEPOIS dessa leitura; antes,
+  // marcar tudo como velho no começo fazia cada uma sair duas vezes. Com `soEstas` (quem avisou sabe exatamente o que
+  // mudou), as outras chaves nem são tocadas.
+  const executarRefreshMapa = useCallback(async (showToast = true, force = false, cacheKeys = null, soEstas = false) => {
+    const chaves = new Set(cacheKeys?.length ? cacheKeys : CHAVES_DA_ATUALIZACAO_GERAL);
+    if (!soEstas) {
+      if (precisaMovimentacoes) chaves.add('movimentacoes');
+      if (modoColoracao === 'forragem') chaves.add('medicoesForragem').add('descansoPastos');
+      if (podeUsarTarefasMapa && !cacheKeys?.length) chaves.add('tarefas');
+    }
+    const reler = (/** @type {boolean} */ destas) => queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => queryKey[0] === 'mapa-cache' && chaves.has(String(queryKey[1])) === destas
+    });
 
     const refreshOptions = force ? { force: true } : {};
-    const keysToRefresh = cacheKeys?.length ? cacheKeys : ['lotes', 'areas', 'eventosSuplementacao', 'leiturasCocho', 'pontosSuplementacao', 'pontos', 'linhas', 'estoqueLotes', 'categoriasManejo'];
-    const refreshTasks = keysToRefresh.map((key) => refreshMapaCacheEntry(key, empresaSelecionadaId, refreshOptions));
-
-    if (precisaMovimentacoes && !keysToRefresh.includes('movimentacoes')) refreshTasks.push(refreshMapaCacheEntry('movimentacoes', empresaSelecionadaId, refreshOptions));
-    if (modoColoracao === 'forragem' && !keysToRefresh.includes('medicoesForragem')) refreshTasks.push(refreshMapaCacheEntry('medicoesForragem', empresaSelecionadaId, refreshOptions));
-    if (modoColoracao === 'forragem' && !keysToRefresh.includes('descansoPastos')) refreshTasks.push(refreshMapaCacheEntry('descansoPastos', empresaSelecionadaId, refreshOptions));
-    if (podeUsarTarefasMapa && !keysToRefresh.includes('tarefas') && !cacheKeys?.length) refreshTasks.push(refreshMapaCacheEntry('tarefas', empresaSelecionadaId, refreshOptions));
-    await Promise.all(refreshTasks);
-
-    const refetchTasks = [];
-    if (keysToRefresh.includes('lotes')) refetchTasks.push(refetchLotes());
-    if (keysToRefresh.includes('areas')) refetchTasks.push(refetchAreas());
-    if (keysToRefresh.includes('eventosSuplementacao')) refetchTasks.push(refetchEventosSupl());
-    if (keysToRefresh.includes('leiturasCocho')) refetchTasks.push(refetchLeiturasCocho());
-    if (keysToRefresh.includes('pontosSuplementacao')) refetchTasks.push(refetchPontosSupl());
-    if (keysToRefresh.includes('pontos')) refetchTasks.push(refetchPontosRef());
-    if (keysToRefresh.includes('linhas')) refetchTasks.push(refetchLinhas());
-    if (keysToRefresh.includes('estoqueLotes')) refetchTasks.push(refetchEstoqueLotes());
-    // D-PROD-191: a faixa da Categoria de Manejo muda o desenho do lote.
-    if (keysToRefresh.includes('categoriasManejo')) refetchTasks.push(refetchCategoriasManejo());
-    await Promise.all(refetchTasks);
-    if (precisaMovimentacoes) await refetchMovimentacoes();
-    if (modoColoracao === 'forragem') await Promise.all([refetchMedicoesForragem(), refetchDescansoPastos()]);
-    if (podeUsarTarefasMapa && (!cacheKeys?.length || keysToRefresh.includes('tarefas'))) await refetchTarefas();
-    if (showToast) toast.success('Mapa atualizado');
-  }, [empresaSelecionadaId, modoColoracao, precisaMovimentacoes, podeUsarTarefasMapa, queryClient, refetchAreas, refetchCategoriasManejo, refetchEstoqueLotes, refetchEventosSupl, refetchLeiturasCocho, refetchLinhas, refetchLotes, refetchDescansoPastos, refetchMedicoesForragem, refetchMovimentacoes, refetchPontosRef, refetchPontosSupl, refetchTarefas]);
+    await Promise.all([
+      soEstas ? null : reler(false),
+      ...[...chaves].map((key) => refreshMapaCacheEntry(key, empresaSelecionadaId, refreshOptions))
+    ]);
+    await reler(true);
+    if (showToast) toast.success(t("maps.mapaAtualizado", "Mapa atualizado"));
+  }, [empresaSelecionadaId, modoColoracao, precisaMovimentacoes, podeUsarTarefasMapa, queryClient]);
 
   // D-PROD-385: sem botão Atualizar. O mapa já lê o servidor ao abrir (createMapaQuery) e a cada gravação
   // ('atualizar-mapa'); aqui ele relê sozinho ao VOLTAR para a tela: de outro menu (`ativo`) ou com o app/aba de volta
@@ -1710,7 +1721,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       setItemNoEditor({ tipo: 'linha', item: linha });
       return;
     }
-    toast(linha?.nome || 'Linha', linha?.tipo ? { description: linha.tipo } : undefined);
+    toast(linha?.nome || t("maps.linha", "Linha"), linha?.tipo ? { description: mostrarGravado(linha.tipo) } : undefined);
   }, []);
 
   // D-PROD-602: no celular, o centralizar é em dois toques. 1º: em mim, no nível de rua. 2º, com o mapa ainda onde o
@@ -1768,7 +1779,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     selecionandoRef.current = true;
     setSelecionandoLocalTarefa(true);
     setRascunhoTarefa(draft);
-    toast.info('Toque no mapa para marcar o local da tarefa.');
+    toast.info(t("maps.toqueNoMapaParaMarcarOLocal", "Toque no mapa para marcar o local da tarefa."));
   }, [podeUsarTarefasMapa]);
 
   useEffect(() => {
@@ -1924,9 +1935,9 @@ export default function MapaGeral({ ativo = true } = {}) {
       const info = uaPorAreaMap[area.id];
       if (!info || info.ua === 0) return null;
       const ha = getAreaEfetiva(area); // Usa área efetiva!
-      const uaStr = info.ua.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const uaStr = numeroNaTela(info.ua, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
       if (ha > 0) {
-        const uaHa = (info.ua / ha).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const uaHa = numeroNaTela(info.ua / ha, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         return `${uaStr} UA (${uaHa}/ha)`;
       }
       return `${uaStr} UA`;
@@ -1934,9 +1945,9 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (modoColoracao === 'situacao_pasto') {
       const info = situacaoPastoMap[area.id];
       if (!info) return null;
-      if (info.tipo === 'vazia') return 'Sem gado';
-      if (info.tipo === 'descanso') return `Descanso ${info.dias}d`;
-      return `Ocupado ${info.dias}d`;
+      if (info.tipo === 'vazia') return t("maps.semGado", "Sem gado");
+      if (info.tipo === 'descanso') return t("maps.descansoD", "Descanso {{dias}}d", { dias: info.dias });
+      return t("maps.ocupadoD", "Ocupado {{dias}}d", { dias: info.dias });
     }
     return null;
   }, [modoColoracao, camadasFoco, uaPorAreaMap, situacaoPastoMap, getAreaEfetiva]);
@@ -1969,15 +1980,17 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [pontos]);
   // D-PROD-642: os pontos de referência seguem o setor (e os filtros de área) como os cochos; na aba Pontos, também o
   // tipo de ponto.
-  const pontosFiltrados = useMemo(() => filtrarPontosReferenciaPorArea(pontosDeReferencia, { filtroSetor, filtroAreaAtivo, areaIdsFiltrados })
+  const pontosFiltrados = useMemo(() => filtrarPontosReferenciaPorArea(pontosDeReferencia, { filtroSetor, filtroAreaAtivo, areaIdsFiltrados, areas })
     .filter((p) => filtroInclui(filtroTipoPontoEmVigor, tipoDoPontoNoFiltro(p, 'referencia'))),
-  [pontosDeReferencia, filtroSetor, filtroAreaAtivo, areaIdsFiltrados, filtroTipoPontoEmVigor]);
+  [pontosDeReferencia, filtroSetor, filtroAreaAtivo, areaIdsFiltrados, areas, filtroTipoPontoEmVigor]);
+  // D-PROD-726: a linha não guarda setor no cadastro; com o filtro ligado ficam as que passam pelo setor ou encostam nele.
+  const linhasFiltradas = useMemo(() => filtrarLinhasPorSetor(linhas, { filtroSetor, areas }), [linhas, filtroSetor, areas]);
   const opcoesTipoPonto = useMemo(() => opcoesDeTipoDePonto(pontosDeReferencia), [pontosDeReferencia]);
 
   // D-PROD-471: escolhendo o depósito de origem do cocho (no editor), o mapa mostra SÓ os depósitos
   const soDepositos = editorAberto && escolhaNoEditor?.tipo === 'deposito';
   useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncPontos(pontosFiltrados, mapaGeralPermissions.visualizar_pontos_referencia && showPontos && !soDepositos, iconesConfig, handleClickPontoReferencia);}, [pontosFiltrados, showPontos, soDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_pontos_referencia, handleClickPontoReferencia]);
-  useEffect(() => {if (mapReady) renderer.syncLinhas(linhas, mapaGeralPermissions.visualizar_linhas && showLinhas, tocarLinhaNoEditor);}, [linhas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas, tocarLinhaNoEditor]);
+  useEffect(() => {if (mapReady) renderer.syncLinhas(linhasFiltradas, mapaGeralPermissions.visualizar_linhas && showLinhas, tocarLinhaNoEditor);}, [linhasFiltradas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas, tocarLinhaNoEditor]);
   useEffect(() => {
     const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;
     if (!alvo) return;
@@ -2002,7 +2015,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     const h = async (event) => {
       // `jaBuscado` (aposEscritaNoRebanho, D-PROD-250): o servidor já foi relido com
       // force e o IndexedDB está novo; aqui só reaplica, sem repetir os GETs.
-      await executarRefreshMapa(false, !event?.detail?.jaBuscado, event?.detail?.cacheKeys || null);
+      await executarRefreshMapa(false, !event?.detail?.jaBuscado, event?.detail?.cacheKeys || null, event?.detail?.soEstas === true);
     };
     window.addEventListener('atualizar-mapa', h);
     return () => window.removeEventListener('atualizar-mapa', h);
@@ -2087,7 +2100,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           // a folha de Filtro ou de Visualização aberta (mapa-controles-v13.css, .mk-mapa--folha-do-topo).
           <MaisDoMapa opcoes={[
           ...(acoesFoco.editor && podeAbrirEditor ? [{
-            id: 'editar', texto: 'Editar o mapa', icone: podeNoEditor.novo ? ICONE_DA_ACAO.novo.web : ICONE_DA_ACAO.editar.web,
+            id: 'editar', texto: rotuloDoEditor, icone: podeNoEditor.novo ? ICONE_DA_ACAO.novo.web : ICONE_DA_ACAO.editar.web,
             onEscolher: () => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorTipos(tiposDoEditor(focoAtivo)); setEditorAberto(true); }
           }] : []),
           {
@@ -2096,7 +2109,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           }]} /> :
           <>
             {/* D-PROD-364: régua — medir distância ou área sem gravar nada, em qualquer aba. */}
-            <button type="button" className="mk-mapa-regua" aria-label="Medir no mapa" title="Medir distância ou área" data-mk-regua=""
+            <button type="button" className="mk-mapa-regua" aria-label={ICONE_DA_ACAO.medirDistancia.rotulo} title={ICONE_DA_ACAO.medirDistancia.rotulo} data-mk-regua=""
               onClick={() => {
                 // D-PROD-385: no mapa do Google, a régua mede no próprio mapa (a mesma do editor), em qualquer aba
                 // D-PROD-385: a régua mede no próprio mapa (a mesma do editor), em qualquer aba, no app e no site
@@ -2106,7 +2119,7 @@ export default function MapaGeral({ ativo = true } = {}) {
             </button>
             {acoesFoco.editor && podeAbrirEditor ?
               // D-PROD-385: o "+" abre o editor no próprio mapa (sem trocar de tela), no app e no site
-              <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
+              <button type="button" className="mk-mapa-novo-ponto" aria-label={rotuloDoEditor} title={rotuloDoEditor} data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
                 onClick={() => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorTipos(tiposDoEditor(focoAtivo)); setEditorAberto(true); }}>
                 {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
               </button> :
@@ -2142,7 +2155,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           onTocarMapa={selecionandoLocalTarefa ? (lugar) => selecionarLocalRef.current(lugar, detectarAreaPorCoordenada(lugar)) : null}
           onFalha={falhaDoMapaGoogle}
           onMapa={setMapaGoogleWeb}
-          linhas={mapaGeralPermissions.visualizar_linhas && showLinhas ? linhas : SEM_LINHAS}
+          linhas={mapaGeralPermissions.visualizar_linhas && showLinhas ? linhasFiltradas : SEM_LINHAS}
           onClickLinha={mostrarLinhaNoGoogle}
           localizacao={mapaGeralPermissions.visualizar_localizacao && showUserLocation ? userLocation : null}
           desenho={editorAberto ? desenhoNoEditor : null}
@@ -2160,8 +2173,8 @@ export default function MapaGeral({ ativo = true } = {}) {
             onClick={() => setVisualizacaoAberta((v) => !v)}
             aria-expanded={visualizacaoAberta}
             aria-haspopup="dialog"
-            aria-label="Visualização"
-            title="Visualização: tipo de mapa e camadas"
+            aria-label={t("common.visualizacao", "Visualização")}
+            title={t("common.visualizacao", "Visualização")}
             data-testid="mapa-visualizacao">
             <ICONE_DA_ACAO.visualizacao.web size={19} aria-hidden />
           </button>
@@ -2186,8 +2199,8 @@ export default function MapaGeral({ ativo = true } = {}) {
                 {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))}
               </span>
               {lotePego ?
-              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :
-              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setDragLotesEnabled(false)} data-testid="mover-lote-sair">Sair</button>
+              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">{t("common.cancelar", "Cancelar")}</button> :
+              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setDragLotesEnabled(false)} data-testid="mover-lote-sair">{t("common.sair", "Sair")}</button>
               }
             </div>
           </div>
@@ -2243,18 +2256,24 @@ export default function MapaGeral({ ativo = true } = {}) {
             ao lado já sabe onde a pessoa está. */}
         {focoAtivo === 'tarefas' && podeUsarTarefasMapa ?
         <>
-          <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo das tarefas" role="button" tabIndex={0}
-            title="Abrir a lista de tarefas" data-mk-resumo-rebanho="" data-mk-resumo-tarefas=""
+          <div className="mk-mapa-resumo mk-mapa-card" aria-label={t("maps.resumoDasTarefas", "Resumo das tarefas")} role="button" tabIndex={0}
+            title={t("maps.abrirAListaDeTarefas", "Abrir a lista de tarefas")} data-mk-resumo-rebanho="" data-mk-resumo-tarefas=""
             onClick={() => {setTarefasContext({});setFormularioTarefa(null);setAnimTelaTarefa(null);setShowTarefas(true);}}
             onKeyDown={(/** @type {React.KeyboardEvent} */ e) => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();setTarefasContext({});setFormularioTarefa(null);setAnimTelaTarefa(null);setShowTarefas(true);}}}>
             <div className="mk-mapa-resumo__item">
-              <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{tarefasMapaFiltradas.length.toLocaleString('pt-BR')}</span>
-              <span className="mk-mapa-resumo__rot">{tarefasMapaFiltradas.length === 1 ? 'tarefa aberta' : 'tarefas abertas'}</span>
+              <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numeroNaTela(tarefasMapaFiltradas.length)}</span>
+              <span className="mk-mapa-resumo__rot">{tarefasMapaFiltradas.length === 1 ? t("maps.tarefa", "tarefa") : t("maps.tarefasMinusculo", "tarefas")}</span>
             </div>
-            {tarefasAtrasadasNoMapa > 0 &&
+            {prazosNoMapa.hoje > 0 &&
             <div className="mk-mapa-resumo__item">
-                <span className="mk-mapa-resumo__num" style={{ color: 'var(--ds-erro)' }}>{tarefasAtrasadasNoMapa.toLocaleString('pt-BR')}</span>
-                <span className="mk-mapa-resumo__rot">{tarefasAtrasadasNoMapa === 1 ? 'atrasada' : 'atrasadas'}</span>
+                <span className="mk-mapa-resumo__num">{numeroNaTela(prazosNoMapa.hoje)}</span>
+                <span className="mk-mapa-resumo__rot">{t("common.hojeMinusculo", "hoje")}</span>
+              </div>
+            }
+            {prazosNoMapa.atrasadas > 0 &&
+            <div className="mk-mapa-resumo__item">
+                <span className="mk-mapa-resumo__num" style={{ color: 'var(--ds-erro)' }}>{numeroNaTela(prazosNoMapa.atrasadas)}</span>
+                <span className="mk-mapa-resumo__rot">{prazosNoMapa.atrasadas === 1 ? t("maps.atrasada", "atrasada") : t("maps.atrasadas", "atrasadas")}</span>
               </div>
             }
             <span className="mk-mapa-resumo__abrir" aria-hidden="true">
@@ -2264,69 +2283,69 @@ export default function MapaGeral({ ativo = true } = {}) {
           <button type="button" className="mk-mapa-nova-tarefa ds-botao ds-botao--principal" onClick={novaTarefaAqui} disabled={buscandoPosicaoTarefa}
             aria-busy={buscandoPosicaoTarefa || undefined} data-mk-nova-tarefa="">
             <Plus size={18} aria-hidden />
-            <span>{buscandoPosicaoTarefa ? 'Localizando…' : 'Nova tarefa'}</span>
+            <span>{buscandoPosicaoTarefa ? t("maps.localizando", "Localizando…") : t("maps.novaTarefa", "Nova tarefa")}</span>
           </button>
         </> :
         naAbaAtividades ?
         <BotaoListaDeAtividades onAbrir={() => setJanelaAtividades('lista')} resumo={resumoAtividades} /> :
         acoesFoco.resumo === 'areas' ?
         // D-PROD-642: aba Áreas — "48 áreas · 3.250 ha · 32 ocupadas · 16 livres" (das áreas que o filtro deixa).
-        <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo das áreas" data-mk-resumo-areas="">
+        <div className="mk-mapa-resumo mk-mapa-card" aria-label={t("maps.resumoDasAreas", "Resumo das áreas")} data-mk-resumo-areas="">
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{resumoDasAreas.total.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">{resumoDasAreas.total === 1 ? 'área' : 'áreas'}</span>
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numeroNaTela(resumoDasAreas.total)}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDasAreas.total === 1 ? t("maps.area3", "área") : t("common.areas", "áreas")}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDasAreas.hectares.toLocaleString('pt-BR')}<small> ha</small></span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDasAreas.hectares)}<small> ha</small></span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDasAreas.ocupadas.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">{resumoDasAreas.ocupadas === 1 ? 'ocupada' : 'ocupadas'}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDasAreas.ocupadas)}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDasAreas.ocupadas === 1 ? t("maps.ocupada2", "ocupada") : t("maps.ocupadas", "ocupadas")}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDasAreas.livres.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">{resumoDasAreas.livres === 1 ? 'livre' : 'livres'}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDasAreas.livres)}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDasAreas.livres === 1 ? t("maps.livre2", "livre") : t("maps.livres", "livres")}</span>
           </div>
         </div> :
         acoesFoco.resumo === 'pontos' ?
         // D-PROD-642: aba Pontos — os cochos, depósitos e pontos de referência que o mapa mostra (não o rebanho).
-        <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo dos pontos" data-mk-resumo-pontos="">
+        <div className="mk-mapa-resumo mk-mapa-card" aria-label={t("maps.resumoDosPontos", "Resumo dos pontos")} data-mk-resumo-pontos="">
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{resumoDosPontos.cochos.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">{resumoDosPontos.cochos === 1 ? 'cocho' : 'cochos'}</span>
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numeroNaTela(resumoDosPontos.cochos)}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDosPontos.cochos === 1 ? t("maps.cocho", "cocho") : t("maps.cochos2", "cochos")}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDosPontos.depositos.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">{resumoDosPontos.depositos === 1 ? 'depósito' : 'depósitos'}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDosPontos.depositos)}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDosPontos.depositos === 1 ? t("maps.deposito", "depósito") : t("maps.depositos2", "depósitos")}</span>
           </div>
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{resumoDosPontos.referencia.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">{resumoDosPontos.referencia === 1 ? 'ponto' : 'pontos'}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(resumoDosPontos.referencia)}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDosPontos.referencia === 1 ? t("maps.ponto2", "ponto") : t("maps.pontos2", "pontos")}</span>
           </div>
         </div> :
         <>
         {/* Resumo inferior (D-PROD-131): cartão único, números grandes e rótulos discretos */}
         {/* D-PROD-213: com permissão de ver lotes, o cartão abre o Resumo do Rebanho. */}
-        <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo do mapa"
+        <div className="mk-mapa-resumo mk-mapa-card" aria-label={t("maps.resumoDoMapa", "Resumo do mapa")}
           {...(mapaGeralPermissions.visualizar_lotes ? {
-            role: 'button', tabIndex: 0, title: 'Abrir o Resumo do Rebanho', 'data-mk-resumo-rebanho': '',
+            role: 'button', tabIndex: 0, title: t("maps.abrirOResumoDoRebanho", "Abrir o resumo do rebanho"), 'data-mk-resumo-rebanho': '',
             onClick: () => setShowResumoRebanho(true),
             onKeyDown: (/** @type {React.KeyboardEvent} */ e) => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();setShowResumoRebanho(true);}}
           } : {})}>
           {/* D-PROD-285: uma linha só — "1.319 animais · 250 kg · 12 ocupadas" (milhar pt-BR); D-PROD-642: as áreas
               contadas são as ocupadas pelos lotes do filtro. */}
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde" data-valor={totalCabecas}>{totalCabecas.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">animais</span>
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde" data-valor={totalCabecas}>{numeroNaTela(totalCabecas)}</span>
+            <span className="mk-mapa-resumo__rot">{t("maps.animais", "animais")}</span>
           </div>
           {pesoMedioGeral > 0 &&
-          <div className="mk-mapa-resumo__item" title="Peso médio">
-              <span className="mk-mapa-resumo__num">{pesoMedioGeral.toLocaleString('pt-BR')}<small> kg</small></span>
+          <div className="mk-mapa-resumo__item" title={t("maps.pesoMedio", "Peso médio")}>
+              <span className="mk-mapa-resumo__num">{numeroNaTela(pesoMedioGeral)}<small> kg</small></span>
             </div>
           }
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{areasOcupadas.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">{areasOcupadas === 1 ? 'área ocupada' : 'áreas ocupadas'}</span>
+            <span className="mk-mapa-resumo__num">{numeroNaTela(areasOcupadas)}</span>
+            <span className="mk-mapa-resumo__rot">{areasOcupadas === 1 ? t("maps.areaOcupada", "área ocupada") : t("maps.areasOcupadas2", "áreas ocupadas")}</span>
           </div>
           {mapaGeralPermissions.visualizar_lotes &&
           <span className="mk-mapa-resumo__abrir" aria-hidden="true">
@@ -2339,9 +2358,9 @@ export default function MapaGeral({ ativo = true } = {}) {
 
         {!mapaGoogle && !mapReady && mapLoadError &&
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10 max-w-md bg-[var(--ds-superficie)] px-6 py-4 rounded-[var(--ds-r-painel)] shadow-[var(--ds-s2)]">
-            <div className="font-semibold text-[var(--ds-texto)] text-sm mb-1">Mapa indisponível</div>
+            <div className="font-semibold text-[var(--ds-texto)] text-sm mb-1">{t("maps.mapaIndisponivel", "Mapa indisponível")}</div>
             <p className="text-xs text-[var(--ds-texto-2)]">{mapLoadError}</p>
-            <Button data-mk-map-action="" type="button" size="sm" className="mt-2" onClick={retryMapa}>Tentar novamente</Button>
+            <Button data-mk-map-action="" type="button" size="sm" className="mt-2" onClick={retryMapa}>{t("common.tentarNovamente", "Tentar novamente")}</Button>
           </div>
         }
 
@@ -2349,7 +2368,7 @@ export default function MapaGeral({ ativo = true } = {}) {
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10 bg-[var(--ds-superficie)] px-6 py-4 rounded-[var(--ds-r-painel)] shadow-[var(--ds-s2)]">
             <div className="flex items-center gap-3">
               <div className="animate-spin w-6 h-6 border-4 border-[var(--ds-acento)] border-t-transparent rounded-full" />
-              <span className="font-semibold text-[var(--ds-texto-2)] text-sm">Carregando mapa salvo...</span>
+              <span className="font-semibold text-[var(--ds-texto-2)] text-sm">{t("maps.carregandoMapaSalvo", "Carregando mapa salvo...")}</span>
             </div>
           </div>
         }
@@ -2392,7 +2411,7 @@ export default function MapaGeral({ ativo = true } = {}) {
               filtroTarefaPrioridade={filtroTarefaPrioridade} setFiltroTarefaPrioridade={setFiltroTarefaPrioridade}
               filtroTarefaResponsavel={filtroTarefaResponsavel} setFiltroTarefaResponsavel={setFiltroTarefaResponsavel}
               filtroTarefaPrazo={filtroTarefaPrazo} setFiltroTarefaPrazo={setFiltroTarefaPrazo}
-              responsaveisTarefa={responsaveisTarefas}
+              responsaveisTarefa={responsaveisTarefas} minhasTarefas={Boolean(usuarioId)}
               filtroAtividadeGrupo={filtroAtividadeGrupo} setFiltroAtividadeGrupo={setFiltroAtividadeGrupo}
               filtroAtividadeTipo={filtroAtividadeTipo} setFiltroAtividadeTipo={setFiltroAtividadeTipo}
               filtroAtividadeOperador={filtroAtividadeOperador} setFiltroAtividadeOperador={setFiltroAtividadeOperador}
@@ -2408,7 +2427,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       </MapaFiltrosPainel>
 
       {/* ─── Dialogs ─── */}
-      <LancLoteDialogo open={showDetalhesLote} onOpenChange={(open) => {setShowDetalhesLote(open);if (!open) refetchLotes();}} titulo={areaDoDetalhe || "Detalhes do Lote"} lotes={setorDoDetalhe ? [{ nome: setorDoDetalhe }] : undefined} largo somenteLeitura popupDesde="tablet">
+      <LancLoteDialogo open={showDetalhesLote} onOpenChange={(open) => {setShowDetalhesLote(open);if (!open) refetchLotes();}} titulo={areaDoDetalhe || t("maps.detalhesDoLote", "Detalhes do Lote")} lotes={setorDoDetalhe ? [{ nome: setorDoDetalhe }] : undefined} largo somenteLeitura popupDesde="tablet">
           {selectedLote && <DetalhesLote lotes={Array.isArray(selectedLote) ? selectedLote : [selectedLote]} posicoesFazenda={lotes} visualizacaoRebanho={visualizacaoRebanho} permissions={mapaGeralPermissions} setorNome={setorDoDetalhe} suplementacao={{ pontos: pontosSuplementacaoDecorados, eventos: eventosSupl, hoje }} onAbrirCocho={handleClickPontoSupl} onClose={() => {setShowDetalhesLote(false);refetchLotes();}} />}
       </LancLoteDialogo>
 
@@ -2417,21 +2436,27 @@ export default function MapaGeral({ ativo = true } = {}) {
       <DetalhesLote key={movimentacaoSozinha.chave} apenasMovimentacao={{ areaDestinoId: movimentacaoSozinha.destinoId }} lotes={movimentacaoSozinha.lotes} permissions={mapaGeralPermissions} onClose={() => {setMovimentacaoSozinha(null);refetchLotes();}} />
       }
 
-      <LancLoteDialogo open={showResumoRebanho && mapaGeralPermissions.visualizar_lotes} onOpenChange={setShowResumoRebanho} titulo="Resumo do Rebanho" lotes={hoje ? [{ nome: `Posição em ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}` }] : undefined} largo somenteLeitura>
+      <LancLoteDialogo open={showResumoRebanho && mapaGeralPermissions.visualizar_lotes} onOpenChange={setShowResumoRebanho} titulo={t("maps.resumoDoRebanho", "Resumo do rebanho")} lotes={hoje ? [{ nome: t("maps.posicaoEm", "Posição em {{hoje}}/{{hoje2}}/{{hoje3}}", { hoje: hoje.slice(8, 10), hoje2: hoje.slice(5, 7), hoje3: hoje.slice(0, 4) }) }] : undefined} largo somenteLeitura>
           <PainelResumoRebanho posicoes={lotes} areas={areas} categoriasManejo={categoriasManejo} hoje={hoje} />
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showDetalhesArea} onOpenChange={setShowDetalhesArea} titulo={selectedArea?.nome || "Detalhes da Área"} lotes={setorDaAreaSelecionada ? [{ nome: setorDaAreaSelecionada }] : undefined} largo somenteLeitura popupDesde="tablet">
+      <LancLoteDialogo open={showDetalhesArea} onOpenChange={setShowDetalhesArea} titulo={selectedArea?.nome || t("maps.detalhesDaArea", "Detalhes da Área")} lotes={setorDaAreaSelecionada ? [{ nome: setorDaAreaSelecionada }] : undefined} largo somenteLeitura popupDesde="tablet">
 
           {selectedArea && <DetalhesArea area={selectedArea} permissions={mapaGeralPermissions} setorNome={setorDaAreaSelecionada} eventosSuplementacao={eventosSupl} areas={areas} ocupada={ocupadaAreaSelecionada} podeAtividades={podeAtividadesNoMapa && acoesFoco.atividadesNaArea} podeForragem={acoesFoco.forragemNaArea} />}
         </LancLoteDialogo>
 
-      <LancLoteDialogo open={showDetalhesBebedouro} onOpenChange={setShowDetalhesBebedouro} titulo="Bebedouro" largo somenteLeitura popupDesde="tablet">
+      <LancLoteDialogo open={showDetalhesBebedouro} onOpenChange={setShowDetalhesBebedouro} titulo={t("maps.bebedouro", "Bebedouro")} largo somenteLeitura popupDesde="tablet">
 
           {selectedBebedouro && <DetalhesBebedouro bebedouro={selectedBebedouro} podeLancar={podeLancarBebedouro} podeExcluir={podeExcluirBebedouro} />}
         </LancLoteDialogo>
 
-      <LancLoteDialogo open={showDetalhesPontoSupl} onOpenChange={(open) => {setShowDetalhesPontoSupl(open);if (!open) {refetchEventosSupl();refetchLotes();refetchPontosSupl();}}} titulo={selectedPontoSupl?.categoria_ponto === 'DEPOSITO' ? 'Depósito de Suplementação' : 'Ponto de Suplementação'} largo somenteLeitura popupDesde="tablet">
+      {/* D-PROD-726: o ponto comum (porteira, curral, casa…): só leitura, com a área e o setor de onde ele está. */}
+      <LancLoteDialogo open={Boolean(pontoComum)} onOpenChange={(open) => {if (!open) setPontoComum(null);}} titulo={t("maps.pontoDeReferencia", "Ponto de referência")} largo somenteLeitura popupDesde="tablet">
+
+          {pontoComum && <DetalhesPontoComum ponto={pontoComum} area={areaDoPontoComum} setorNome={setores.find((s) => s.id === areaDoPontoComum?.setor_id)?.nome || areaDoPontoComum?.setor_nome || ''} imagem={resolverIconePonto(pontoComum, iconesConfig).iconUrl} />}
+        </LancLoteDialogo>
+
+      <LancLoteDialogo open={showDetalhesPontoSupl} onOpenChange={(open) => {setShowDetalhesPontoSupl(open);if (!open) {refetchEventosSupl();refetchLotes();refetchPontosSupl();}}} titulo={selectedPontoSupl?.categoria_ponto === 'DEPOSITO' ? t("maps.depositoDeSuplementacao", "Depósito de Suplementação") : t("maps.pontoDeSuplementacao", "Ponto de Suplementação")} largo somenteLeitura popupDesde="tablet">
 
           {selectedPontoSupl && <DetalhesPontoSuplementacao ponto={selectedPontoSupl} permissions={mapaGeralPermissions} subtitulo={localDoPontoSupl} subtituloDoPonto={localDoPonto} onClose={() => {setShowDetalhesPontoSupl(false);refetchEventosSupl();refetchLotes();refetchPontosSupl();}} />}
         </LancLoteDialogo>
@@ -2447,7 +2472,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           setTarefasContext({});
           if (podeUsarTarefasMapa) refetchTarefas();
         }}
-        titulo={formularioTarefa && telaTarefa === 'lista' ? formularioTarefa.tarefa ? 'Editar tarefa' : 'Nova tarefa' : telaTarefa === 'detalhes' ? 'Detalhes da tarefa' : 'Tarefas'}
+        titulo={formularioTarefa && telaTarefa === 'lista' ? formularioTarefa.tarefa ? t("maps.editarTarefa", "Editar tarefa") : t("maps.novaTarefa", "Nova tarefa") : telaTarefa === 'detalhes' ? t("maps.detalhesDaTarefa", "Detalhes da tarefa") : t("maps.tarefas", "Tarefas")}
         lotes={telaTarefa === 'lista' && localDasTarefas ? [{ nome: localDasTarefas }] : []}
         largo somenteLeitura={!(formularioTarefa && telaTarefa === 'lista')} popupDesde="tablet">
           {telaTarefa === 'detalhes' ?
@@ -2461,9 +2486,9 @@ export default function MapaGeral({ ativo = true } = {}) {
       </LancLoteDialogo>
 
       {/* D-PROD-561: as janelas da aba Atividades (lista, nova atividade e o pasto tocado). */}
-      <JanelasDasAtividades aberto={janelaAtividades} onFechar={() => setJanelaAtividades(null)} filtro={filtroDaListaAtividades} />
+      {atividadesJaAbriramRef.current ? <JanelasDasAtividades aberto={janelaAtividades} onFechar={() => setJanelaAtividades(null)} filtro={filtroDaListaAtividades} /> : null}
 
-      <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo="Insights do Mapa" largo somenteLeitura>
+      <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo={t("maps.resumoDoMapa", "Resumo do mapa")} largo somenteLeitura>
 
           <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} capacidades={capacidadesDosPastos} />
         </LancLoteDialogo>

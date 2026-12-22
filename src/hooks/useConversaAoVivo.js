@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { abrirConversaAoVivoNaFazenda, conversaAoVivoDisponivel, encerrarConversaAoVivoNoServidor } from '@/services/assistenteService';
+import { t } from '@/lib/i18n';
 
 /** @typedef {'parada'|'conectando'|'ouvindo'|'falando'} EstadoAoVivo */
 
@@ -134,7 +135,7 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
       // D-PROD-640: "disconnected" passa sozinho em rede móvel; só cai de vez em "failed"/"closed".
       pc.onconnectionstatechange = () => {
         if (['failed', 'closed'].includes(pc.connectionState) && s.pc === pc) {
-          setErro('A conversa ao vivo caiu.');
+          setErro(t("common.aConversaAoVivoCaiu", "A conversa ao vivo caiu."));
           encerrar('caiu');
         }
       };
@@ -152,7 +153,7 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
       // D-PROD-640: ela cumprimenta ao abrir, para a pessoa ouvir na hora que o som está funcionando.
       const cumprimentar = () => {
         try {
-          canal.send(JSON.stringify({ type: 'response.create', response: { instructions: 'Cumprimente em uma frase curta e diga que pode falar.' } }));
+          canal.send(JSON.stringify({ type: 'response.create', response: { instructions: "Cumprimente em uma frase curta e diga que pode falar." } }));
         } catch {
           /* canal fechado: segue sem cumprimento */
         }
@@ -162,20 +163,20 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
       // Parada: sem ninguém falar por `paradaMs`, fecha (não paga silêncio). Prazo da sessão: fecha também.
       s.relogio = setInterval(() => {
         if (!s.falando && Date.now() - s.ultimo > s.paradaMs) {
-          setErro('Encerrei a conversa ao vivo porque ficou parada.');
+          setErro(t("common.encerreiAConversaAoVivoPorqueFicou", "Encerrei a conversa ao vivo porque ficou parada."));
           encerrar('parada');
         }
       }, 1000);
       const fim = new Date(r.expira_em).getTime() - Date.now();
       s.prazo = setTimeout(() => {
-        setErro('A conversa ao vivo chegou ao tempo máximo.');
+        setErro(t("common.aConversaAoVivoChegouAoTempo", "A conversa ao vivo chegou ao tempo máximo."));
         encerrar('prazo');
       }, Math.max(5_000, Number.isFinite(fim) ? fim : 5 * 60_000));
       return true;
     } catch (e) {
       const codigo = /** @type {any} */ (e)?.code ?? '';
       setErro(
-        /permission|notallowed/i.test(String(/** @type {any} */ (e)?.name ?? '')) ? 'Libere o microfone para conversar ao vivo.' : (codigo === 'ASSISTENTE_TETO_MENSAL' || codigo === 'ASSISTENTE_LIMITE_DIARIO') ? 'O limite de uso do MAK IA foi atingido.' : 'A conversa ao vivo não conectou agora.',
+        /permission|notallowed/i.test(String(/** @type {any} */ (e)?.name ?? '')) ? t("common.libereOMicrofoneParaConversarAoVivo", "Libere o microfone para conversar ao vivo.") : (codigo === 'ASSISTENTE_TETO_MENSAL' || codigo === 'ASSISTENTE_LIMITE_DIARIO') ? t("common.oLimiteDeUsoDoMakIa", "O limite de uso do MAK IA foi atingido.") : t("common.aConversaAoVivoNaoConectouAgora", "A conversa ao vivo não conectou agora."),
       );
       if (codigo === 'ASSISTENTE_REALTIME_FORA_DO_PILOTO' || codigo === 'ASSISTENTE_REALTIME_DESLIGADO') setDisponivel(false);
       encerrar('erro');

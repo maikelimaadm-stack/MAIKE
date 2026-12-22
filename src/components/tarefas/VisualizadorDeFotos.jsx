@@ -1,5 +1,6 @@
 import React from "react";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 /**
  * Foto em tela cheia (com anterior/próxima e as miniaturas). Saiu de dentro da `FotosTarefaGaleria` (D-PROD-324)
@@ -17,7 +18,7 @@ export default function VisualizadorDeFotos({ fotos, indice, onMudar, onFechar, 
   return (
     <div
       role="dialog"
-      aria-label="Foto da tarefa"
+      aria-label={t("activities.fotoDaTarefa", "Foto da tarefa")}
       className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center"
       onClick={onFechar}
       onKeyDown={(e) => {
@@ -28,7 +29,7 @@ export default function VisualizadorDeFotos({ fotos, indice, onMudar, onFechar, 
       tabIndex={-1}
       ref={(el) => el?.focus()}
     >
-      <button type="button" onClick={onFechar} aria-label="Fechar foto" className="absolute right-4 z-10 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-colors"
+      <button type="button" onClick={onFechar} aria-label={t("activities.fecharFoto", "Fechar foto")} className="absolute right-4 z-10 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-colors"
         style={{ top: "calc(env(safe-area-inset-top, 0px) + 8px)" }}>
         <X className="w-5 h-5" />
       </button>
@@ -38,18 +39,18 @@ export default function VisualizadorDeFotos({ fotos, indice, onMudar, onFechar, 
       </div>
 
       {total > 1 && (
-        <button type="button" aria-label="Foto anterior" onClick={(e) => { e.stopPropagation(); anterior(); }} className="absolute left-4 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-colors">
+        <button type="button" aria-label={t("activities.fotoAnterior", "Foto anterior")} onClick={(e) => { e.stopPropagation(); anterior(); }} className="absolute left-4 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-colors">
           <ChevronLeft className="w-6 h-6" />
         </button>
       )}
 
       <div className="max-w-[90vw] max-h-[85vh] flex flex-col items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
-        <img src={fotos[atual]} alt={`Foto ${atual + 1}`} className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl" />
+        <img src={fotos[atual]} alt={t("activities.foto4", "Foto {{atual}}", { atual: atual + 1 })} className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl" />
         {legenda ? <span className="text-amber-200 text-xs font-medium">{legenda}</span> : null}
       </div>
 
       {total > 1 && (
-        <button type="button" aria-label="Próxima foto" onClick={(e) => { e.stopPropagation(); proxima(); }} className="absolute right-4 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-colors">
+        <button type="button" aria-label={t("activities.proximaFoto", "Próxima foto")} onClick={(e) => { e.stopPropagation(); proxima(); }} className="absolute right-4 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-colors">
           <ChevronRight className="w-6 h-6" />
         </button>
       )}

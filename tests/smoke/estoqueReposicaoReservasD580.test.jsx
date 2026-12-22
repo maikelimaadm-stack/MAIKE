@@ -161,7 +161,9 @@ describe('D-PROD-580 — aba Reposição', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Novo ponto/ }));
     const janela = await screen.findByTestId('janela-ponto-reposicao');
     await act(async () => fireEvent.click(within(janela).getByTestId('reposicao-produto')));
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /Ureia/ })));
+    // Espera a opção FORA do `act`: dentro dele, a busca desliga o ambiente de teste e qualquer redesenho vira aviso.
+    const opcaoDaLista = await screen.findByRole('option', { name: /Ureia/ });
+    await act(async () => fireEvent.click(opcaoDaLista));
     await act(async () => fireEvent.click(within(janela).getByTestId('reposicao-deposito')));
     expect(await screen.findByRole('option', { name: /Galpão insumos/ })).toBeTruthy();
     expect(screen.queryByRole('option', { name: /Tanque diesel sede/ })).toBeNull();

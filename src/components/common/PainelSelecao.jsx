@@ -3,6 +3,8 @@ import * as Popover from "@radix-ui/react-popover";
 import { Check, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { focoFicaOndeEsta } from "@/components/cadastro/base1/janelaUnica";
+import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /** Teto de opções desenhadas — listas de cadastro podem ter milhares. */
 const LIMITE = 200;
@@ -60,10 +62,10 @@ export default function PainelSelecao({
   ariaLabelLista = undefined,
   filtrarInterno = true,
   topoLista = null,
-  rotulo = "Opções",
+  rotulo = t("common.opcoes2", "Opções"),
   onCriarNovo = undefined,
-  rotuloNovo = "Cadastrar novo",
-  vazio = "Nenhuma opção",
+  rotuloNovo = t("common.cadastrarNovo", "Cadastrar novo"),
+  vazio = t("common.nenhumaOpcao", "Nenhuma opção"),
   className = "",
   ancora = undefined,
   controleRef = undefined,
@@ -193,11 +195,11 @@ export default function PainelSelecao({
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder={placeholderBusca}
-                aria-label={ariaLabelBusca || `Pesquisar ${rotulo}`}
+                aria-label={ariaLabelBusca || t("common.pesquisar", "Pesquisar {{rotulo}}", { rotulo })}
                 data-enter-livre
               />
               {busca ? (
-                <button type="button" className="mk-sel-busca__limpar b1-pq__btn" aria-label="Limpar pesquisa" title="Limpar pesquisa" onClick={() => setBusca("")}>
+                <button type="button" className="mk-sel-busca__limpar b1-pq__btn" data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")} title={t("common.limparPesquisa", "Limpar pesquisa")} onClick={() => setBusca("")}>
                   <X size={14} aria-hidden />
                 </button>
               ) : null}
@@ -219,7 +221,7 @@ export default function PainelSelecao({
           ) : null}
           {topoLista}
           <div className="mk-sel-lista b1-lista" role="listbox" aria-label={ariaLabelLista || rotulo} ref={listaRef}>
-            {!vistos.length ? <div className="mk-sel-vazio">{termo ? "Nenhum item encontrado" : vazio}</div> : null}
+            {!vistos.length ? <div className="mk-sel-vazio">{termo ? t("common.nenhumItemEncontrado", "Nenhum item encontrado") : vazio}</div> : null}
             {vistos.map((o, i) => {
               const on = o.value === valor;
               return (
@@ -245,7 +247,7 @@ export default function PainelSelecao({
           </div>
           {filtrados.length > LIMITE ? (
             <div className="mk-sel-mais">
-              Mostrando {LIMITE} de {filtrados.length.toLocaleString("pt-BR")} · refine a pesquisa
+              {tn("common.mostrandoDeRefineAPesquisa2", "Mostrando {{LIMITE}} de {{nFiltrados}} · refine a pesquisa", { LIMITE, nFiltrados: numeroNaTela(filtrados.length) })}
             </div>
           ) : null}
           {onCriarNovo && (!pesquisavel || semCaixaBusca) ? (

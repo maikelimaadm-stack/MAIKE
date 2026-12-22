@@ -10,6 +10,9 @@
 
 import { listCurvasGanho, createCurvaGanho, updateCurvaGanho, deleteCurvaGanho } from '@/apis/curvas-ganho';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { digitadoComVirgula, numeroNaTela } from '@/lib/regional/formato';
+import { mesesNaTela } from '@/lib/regional/calendario';
+import { t } from '@/lib/i18n';
 
 /** Mesma faixa e precisão do servidor (D-PROD-189/190). */
 export const GMD_MINIMO = -2;
@@ -17,26 +20,24 @@ export const GMD_MAXIMO = 3;
 /** Dias de um ano comum (fevereiro com 28), base do ganho no ano e da média. */
 export const DIAS_NO_ANO = 365;
 
+const MESES_CURTOS = Object.freeze(['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']);
+const MESES_NOMES = Object.freeze(['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']);
+
 /**
- * Os 12 meses, na ordem do calendário: campo da API, rótulo curto, nome e
+ * Os 12 meses, na ordem do calendário: campo da API, rótulo curto e nome (no idioma da pessoa) e
  * dias do mês (fevereiro com 28, ano comum). O ganho do mês usa os dias reais,
  * não 30 fixos.
  */
 export const MESES = Object.freeze(
-  /** @type {Array<[string, string, string, number]>} */ ([
-    ['jan', 'Jan', 'Janeiro', 31],
-    ['fev', 'Fev', 'Fevereiro', 28],
-    ['mar', 'Mar', 'Março', 31],
-    ['abr', 'Abr', 'Abril', 30],
-    ['mai', 'Mai', 'Maio', 31],
-    ['jun', 'Jun', 'Junho', 30],
-    ['jul', 'Jul', 'Julho', 31],
-    ['ago', 'Ago', 'Agosto', 31],
-    ['set', 'Set', 'Setembro', 30],
-    ['out', 'Out', 'Outubro', 31],
-    ['nov', 'Nov', 'Novembro', 30],
-    ['dez', 'Dez', 'Dezembro', 31],
-  ]).map(([mes, curto, nome, dias]) => Object.freeze({ campo: /** @type {string} */ (`gmd_${mes}`), curto, nome, dias })),
+  /** @type {Array<[string, number]>} */ ([
+    ['jan', 31], ['fev', 28], ['mar', 31], ['abr', 30], ['mai', 31], ['jun', 30],
+    ['jul', 31], ['ago', 31], ['set', 30], ['out', 31], ['nov', 30], ['dez', 31],
+  ]).map(([mes, dias], i) => Object.freeze({
+    campo: /** @type {string} */ (`gmd_${mes}`),
+    get curto() { return mesesNaTela(MESES_CURTOS, 'short')[i]; },
+    get nome() { return mesesNaTela(MESES_NOMES)[i]; },
+    dias,
+  })),
 );
 
 /** Os 12 campos `gmd_<mes>`, na ordem. */
@@ -80,7 +81,7 @@ export const gmdsDaCurva = (curva) => CAMPOS_GMD.map((c) => /** @type {number|un
  */
 export const formatarKg = (valor) => {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return '';
-  return (valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return numeroNaTela(valor || 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 };
 
 /**
@@ -90,7 +91,7 @@ export const formatarKg = (valor) => {
  * @returns {number|null}
  */
 export const lerGmd = (texto) => {
-  const t = String(texto ?? '').trim().replace(',', '.');
+  const t = digitadoComVirgula(String(texto ?? '').trim()).replace(',', '.');
   if (!/^-?\d+(\.\d{1,3})?$/.test(t)) return null;
   const n = Number(t);
   if (!Number.isFinite(n) || n < GMD_MINIMO || n > GMD_MAXIMO) return null;
@@ -105,7 +106,7 @@ export const lerGmd = (texto) => {
 export const formatarGmd = (valor, opcoes = {}) => {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return '';
   // `|| 0` troca o -0 (de um arredondamento negativo até zero) por 0: nunca "-0".
-  return (valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: opcoes.casasMin ?? 0, maximumFractionDigits: 3 });
+  return numeroNaTela(valor || 0, { minimumFractionDigits: opcoes.casasMin ?? 0, maximumFractionDigits: 3 });
 };
 
 /** @param {string} empresaId */
@@ -125,8 +126,8 @@ export const atualizarCurvaGanho = ({ id, dados, empresaId }) => updateCurvaGanh
 export const mensagemCurvaEmUso = (categorias) => {
   const n = Number(categorias);
   return Number.isInteger(n) && n > 0
-    ? `Esta curva está ligada a ${n} categoria(s) de manejo e não pode ser excluída.`
-    : 'Esta curva está ligada a categoria(s) de manejo e não pode ser excluída.';
+    ? t("common.estaCurvaEstaLigadaACategoriaS2", "Esta curva está ligada a {{n}} categoria(s) de manejo e não pode ser excluída.", { n })
+    : t("common.estaCurvaEstaLigadaACategoriaS", "Esta curva está ligada a categoria(s) de manejo e não pode ser excluída.");
 };
 
 /**
@@ -137,11 +138,11 @@ export const mensagemCurvaEmUso = (categorias) => {
 export const mensagemExclusaoBloqueada = (bloqueados) => {
   const emUso = bloqueados.filter((b) => b.code === API_ERROR_CODES.CURVA_GANHO_EM_USO);
   if (bloqueados.length === 1) {
-    return emUso.length ? mensagemCurvaEmUso(emUso[0].categorias) : '1 curva de ganho não pôde ser excluída.';
+    return emUso.length ? mensagemCurvaEmUso(emUso[0].categorias) : t("common.n1CurvaDeGanhoNaoPodeSer", "1 curva de ganho não pôde ser excluída.");
   }
-  const total = `${bloqueados.length} curvas de ganho não puderam ser excluídas.`;
+  const total = t("common.curvasDeGanhoNaoPuderamSerExcluidas", "{{nBloqueados}} curvas de ganho não puderam ser excluídas.", { nBloqueados: bloqueados.length });
   if (!emUso.length) return total;
-  return `${total} ${emUso.length === 1 ? '1 está ligada' : `${emUso.length} estão ligadas`} a categorias de manejo.`;
+  return t("common.estaoLigadasACategoriasDeManejo", { one: "{{total}} 1 está ligada a categorias de manejo.", other: "{{total}} {{count}} estão ligadas a categorias de manejo." }, { count: emUso.length, total });
 };
 
 /**

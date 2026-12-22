@@ -3,10 +3,15 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Loader2, Plus } from "lucide-react";
 import B1Field from "@/components/cadastro/base1/B1Field";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
+import DetalheDeValores from "@/components/valores/DetalheDeValores";
+import CamposAjuste from "@/components/valores/CamposAjuste";
+import ResumoDeValores from "@/components/valores/ResumoDeValores";
 import CadastroMotivosEstoque from "@/components/estoque/CadastroMotivosEstoque";
 import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
 import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
 import CampoLotesSaida from "@/components/estoque/CampoLotesSaida";
+import CartaoContaDoEstoque from "@/components/estoque/CartaoContaDoEstoque";
+import { useContaDoEstoque } from "@/components/estoque/useContaDoEstoque";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import GradeProdutosEntrada from "@/components/estoque/GradeProdutosEntrada";
 import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
@@ -16,10 +21,12 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import { useCelular } from "@/components/common/MobileSheet";
 import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
 import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEstoqueService";
-import { formatarReais } from "@/lib/estoqueConsultaRegras";
+import { formatarCustoUnitario, formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
+import { ehErroDaConta, mensagemErroGestao } from "@/lib/gestaoErros";
 import {
+  LIMITES_AJUSTE_VALOR,
   LIMITES_CUSTO,
   LIMITES_ENTRADA,
   LIMITES_TOTAL,
@@ -55,6 +62,10 @@ import {
   unidadeEstoqueDe,
   nomeDaUnidadeDeEstoque,
   equivalenciaDaLinha,
+  ajusteDoCampo,
+  comAjuste,
+  custoPorUnidadeDeEstoque,
+  previaDoFormulario,
   avisoDoTotalDaLinha,
   totalGravadoDaLinha,
   validarFormularioEntrada,
@@ -74,7 +85,7 @@ import {
   substituirEntradaEstoque,
   excluirTransferenciaGrupo,
   transferirVariosEntreDepositos,
-  TEXTO_PRODUTO_SEM_DEPOSITO,
+  textoProdutoSemDeposito,
 } from "@/services/estoqueEntradasService";
 import {
   MAX_ITENS_SAIDA,
@@ -92,7 +103,10 @@ import SimNao from "@/components/common/SimNao";
 import { formularioVazioAjuste, mensagemErroAjuste, montarCorpoAjuste, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
 import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesService";
 import { confirmar } from "@/lib/maikeConfirmar";
+import { limparOperacaoPersistente, operacaoPersistente } from "@/lib/operacaoPendenteEstoque";
 import B1Linha, { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { casasDaEmpresa, juntarData, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
 
@@ -102,10 +116,10 @@ export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
  * @param {{ tipo: string, documento: any } | null | undefined} edicao @param {{ tipo: string, documento: any } | null | undefined} [copia]
  */
 export const tituloDoMovimento = (edicao, copia = null) => {
-  const nome = (/** @type {string} */ t) => (t === TIPO_SAIDA ? "saída" : t === TIPO_TRANSFERENCIA ? "transferência" : "entrada");
-  if (edicao) return `Editar ${nome(edicao.tipo)} nº ${edicao.documento?.numero ?? ""}`;
-  if (copia) return `Novo movimento (cópia da ${nome(copia.tipo)} nº ${copia.documento?.numero ?? ""})`;
-  return "Novo movimento de estoque";
+  const nome = (/** @type {string} */ tipo) => (tipo === TIPO_SAIDA ? t("inventory.saida2", "saída") : tipo === TIPO_TRANSFERENCIA ? t("inventory.transferencia2", "transferência") : t("inventory.entrada2", "entrada"));
+  if (edicao) return t("inventory.editarN", "Editar {{tipo}} nº {{numero}}", { tipo: nome(edicao.tipo), numero: edicao.documento?.numero ?? "" });
+  if (copia) return t("inventory.novoMovimentoCopiaDaN", "Novo movimento (cópia da {{tipo}} nº {{numero}})", { tipo: nome(copia.tipo), numero: copia.documento?.numero ?? "" });
+  return t("inventory.novoMovimentoDeEstoque", "Novo movimento de estoque");
 };
 
 /**
@@ -115,7 +129,7 @@ export const tituloDoMovimento = (edicao, copia = null) => {
  */
 export const formularioDaCopiaEntrada = (documento, hoje) => ({ ...formularioDaEntrada(documento), data_entrada: hoje, documento_numero: "" });
 /** @param {any} documento @param {string} hoje */
-export const formularioDaCopiaSaida = (documento, hoje) => ({ ...formularioDaSaida(documento), data_saida: hoje });
+export const formularioDaCopiaSaida = (documento, hoje) => ({ ...formularioDaSaida(documento), data_saida: hoje, documento_numero: "" });
 const CHAVE_MOTIVOS = ["estoque", "motivos-entrada"];
 const CHAVE_MOTIVOS_SAIDA = ["estoque", "motivos-saida"];
 
@@ -169,27 +183,38 @@ const totalDasLinhas = (itens) => {
 };
 
 /** "Total · 2 produtos". @param {number} n */
-const rotuloTotal = (n) => `Total · ${n} ${n === 1 ? "produto" : "produtos"}`;
+const rotuloTotal = (n) => t("inventory.totalProdutos", { one: "Total · {{count}} produto", other: "Total · {{count}} produtos" }, { count: n });
 
 // D-PROD-583: a ordem da grade de itens do app de referência (local, código, produto, unidade, números, lote, validade).
 const COLUNAS_ENTRADA = [
-  { id: "deposito", titulo: "Local de estoque", largura: 170 },
-  { id: "codigo", titulo: "Código", largura: 72 },
-  { id: "produto", titulo: "Produto", largura: 220 },
-  { id: "unidade", titulo: "Unidade", largura: 110 },
-  { id: "quantidade", titulo: "Quantidade", numero: true, largura: 100 },
-  { id: "custo", titulo: "Valor unitário", numero: true, largura: 110 },
-  { id: "total", titulo: "Total", numero: true, largura: 110 },
-  { id: "sem_custo", titulo: "Sem custo", largura: 84 },
-  { id: "lote", titulo: "Lote", largura: 100 },
-  { id: "validade", titulo: "Validade", largura: 130 },
+  { id: "deposito", get titulo() { return t("inventory.localDeEstoque", "Local de estoque"); }, largura: 170 },
+  { id: "codigo", get titulo() { return t("inventory.codigo", "Código"); }, largura: 72 },
+  { id: "produto", get titulo() { return t("inventory.produto", "Produto"); }, largura: 220 },
+  { id: "unidade", get titulo() { return t("common.unidade", "Unidade"); }, largura: 110 },
+  { id: "quantidade", get titulo() { return t("inventory.quantidade", "Quantidade"); }, numero: true, largura: 100 },
+  { id: "custo", get titulo() { return t("inventory.valorUnitario", "Valor unitário"); }, numero: true, largura: 110 },
+  { id: "total", get titulo() { return t("inventory.total2", "Total"); }, numero: true, largura: 110 },
+  { id: "sem_custo", get titulo() { return t("inventory.semCusto", "Sem custo"); }, largura: 84 },
+  { id: "lote", get titulo() { return t("inventory.lote", "Lote"); }, largura: 100 },
+  { id: "validade", get titulo() { return t("inventory.validade", "Validade"); }, largura: 130 },
 ];
 
 /** "2027-03-31" → "31/03/2027". @param {string} dia */
-const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? "")) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : String(dia ?? ""));
+const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? "")) ? juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4)) : String(dia ?? ""));
 
 /** O nome de cada campo da linha na lista "Item N: ..." da grade (D-PROD-583). */
-const NOME_DO_CAMPO_ENTRADA = { produto: "produto", deposito: "local de estoque", unidade: "unidade", quantidade: "quantidade", custo: "valor unitário", total: "total", lote: "lote", validade: "validade" };
+const NOME_DO_CAMPO_ENTRADA = {
+  get produto() { return t("inventory.produto3", "produto"); },
+  get deposito() { return t("inventory.localDeEstoque2", "local de estoque"); },
+  get unidade() { return t("inventory.unidade2", "unidade"); },
+  get quantidade() { return t("inventory.quantidade4", "quantidade"); },
+  get custo() { return t("inventory.valorUnitario2", "valor unitário"); },
+  get total() { return t("inventory.total3", "total"); },
+  get lote() { return t("inventory.lote2", "lote"); },
+  get validade() { return t("inventory.validade2", "validade"); },
+  get desconto() { return t("inventory.desconto2", "desconto"); },
+  get acrescimo() { return t("inventory.acrescimo2", "acréscimo"); },
+};
 
 /**
  * O texto de uma célula da linha da ENTRADA quando ela não está marcada (D-PROD-583): o que foi digitado ou escolhido.
@@ -215,7 +240,7 @@ function textoDeEntrada(linha, coluna) {
     case "total":
       return linha.custo_zero ? "" : String(linha.total ?? "");
     case "sem_custo":
-      return linha.custo_zero ? "Sim" : "";
+      return linha.custo_zero ? t("common.sim", "Sim") : "";
     case "lote":
       return String(linha.lote ?? "");
     case "validade":
@@ -235,22 +260,22 @@ function ChaveSemCusto({ linha, indice, onMudar }) {
   const chave = (
     <SimNao
       checked={linha.custo_zero}
-      onChange={(v) => onMudar({ ...linha, custo_zero: v, custo: "", total: "" })}
-      ariaLabel={celular ? "Sem custo" : undefined}
+      onChange={(v) => onMudar({ ...linha, custo_zero: v, custo: "", total: "", ...SEM_AJUSTES_DA_LINHA })}
+      ariaLabel={celular ? t("inventory.semCusto", "Sem custo") : undefined}
       testId={`entrada-linha-${indice}-sem-custo`}
     />
   );
   if (celular) {
     return (
       <div className="col-span-12" data-b1-campo="" data-testid={`entrada-linha-${indice}-sem-custo-rotulo`}>
-        <B1Linha rotulo="Sem custo" tipo="chave">{chave}</B1Linha>
+        <B1Linha rotulo={t("inventory.semCusto", "Sem custo")} tipo="chave">{chave}</B1Linha>
       </div>
     );
   }
   return (
     <label className="mk-simnao col-span-12 flex min-h-9 items-center gap-2 text-[13px]" data-testid={`entrada-linha-${indice}-sem-custo-rotulo`}>
       {chave}
-      <span>Sem custo</span>
+      <span>{t("inventory.semCusto", "Sem custo")}</span>
     </label>
   );
 }
@@ -272,7 +297,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
     case "produto":
       return (
         <SeletorPaginadoGestao
-          rotulo="Produto"
+          rotulo={t("inventory.produto", "Produto")}
           testId={`entrada-linha-${indice}-produto`}
           chave={["estoque", "entrada-produtos", empresaId]}
           buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
@@ -287,7 +312,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
     case "unidade":
       return (
         <CampoSelect
-          label="Unidade"
+          label={t("common.unidade", "Unidade")}
           value={linha.unidade}
           onChange={(v) => onMudar({ ...linha, unidade: v })}
           options={unidades}
@@ -295,13 +320,13 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
           required
           error={e("unidade")}
           span={4}
-          placeholder={linha.produto ? undefined : "Escolha o produto"}
+          placeholder={linha.produto ? undefined : t("inventory.escolhaOProduto", "Escolha o produto")}
         />
       );
     case "deposito":
       return (
         <SeletorPaginadoGestao
-          rotulo="Local de estoque"
+          rotulo={t("inventory.localDeEstoque", "Local de estoque")}
           testId={`entrada-linha-${indice}-deposito`}
           chave={["estoque", "entrada-depositos"]}
           buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
@@ -316,7 +341,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
       return (
         <>
         <CampoNumero
-          label="Quantidade"
+          label={t("inventory.quantidade", "Quantidade")}
           value={linha.quantidade}
           onChange={(v) => onMudar(comValor(linha, "quantidade", v))}
           locale={LOCALE_ENTRADA}
@@ -335,12 +360,12 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
     case "custo":
       return (
         <CampoNumero
-          label={`Valor unitário (R$ por ${por})`}
+          label={t("inventory.valorUnitarioPor", "Valor unitário ({{valor}} por {{por}})", { valor: simboloDaEmpresa(), por })}
           value={linha.custo_zero ? "" : linha.custo}
           onChange={(v) => onMudar(comValor(linha, "custo", v))}
           locale={LOCALE_ENTRADA}
           limites={LIMITES_CUSTO}
-          casasMin={2}
+          casasMin={casasDaEmpresa()}
           readOnly={linha.custo_zero}
           required={!linha.custo_zero}
           error={e("custo")}
@@ -352,13 +377,14 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
       return (
         <>
         <CampoNumero
-          label="Valor total (R$)"
+          label={t("inventory.valorTotal2", "Valor total ({{valor}})", { valor: simboloDaEmpresa() })}
           value={linha.custo_zero ? "" : linha.total}
           onChange={(v) => onMudar(comValor(linha, "total", v))}
           locale={LOCALE_ENTRADA}
           limites={LIMITES_TOTAL}
-          casasMin={2}
+          casasMin={casasDaEmpresa()}
           readOnly={linha.custo_zero}
+          error={e("total")}
           span={4}
           testId={`entrada-linha-${indice}-total`}
         />
@@ -371,11 +397,11 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
     case "sem_custo":
       return <ChaveSemCusto linha={linha} indice={indice} onMudar={onMudar} />;
     case "lote":
-      return <CampoTexto label="Lote" value={linha.lote} onChange={(v) => onMudar({ ...linha, lote: v })} maxLength={64} span={6} error={e("lote")} required={linha.produto?.controla_lote === true} keepCase />;
+      return <CampoTexto label={t("inventory.lote", "Lote")} value={linha.lote} onChange={(v) => onMudar({ ...linha, lote: v })} maxLength={64} span={6} error={e("lote")} required={linha.produto?.controla_lote === true} keepCase />;
     case "validade":
       return (
         <CampoDia
-          label="Data de validade"
+          label={t("inventory.dataDeValidade", "Data de validade")}
           value={linha.validade}
           onChange={(v) => onMudar({ ...linha, validade: v })}
           error={e("validade")}
@@ -389,11 +415,77 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
   }
 }
 
+/**
+ * D-PROD-721 — o detalhe de valores da linha da ENTRADA: desconto e acréscimo do produto e, com tudo preenchido, o
+ * líquido e o custo final (com a parte do desconto geral e das despesas). A linha "Sem custo" não tem detalhe.
+ * @param {{ linha: any, indice: number, erros: Record<string, string>, previa: any, onMudar: (l: any) => void }} p
+ */
+function detalheDaEntrada({ linha, indice, erros, previa, onMudar }) {
+  if (linha.custo_zero) return null;
+  const conta = previa?.itens?.[indice] ?? null;
+  return (
+    <DetalheDeValores
+      prefixo={`entrada-linha-${indice}`}
+      desconto={ajusteDoCampo(linha, "desconto")}
+      acrescimo={ajusteDoCampo(linha, "acrescimo")}
+      onMudar={(campo, ajuste) => onMudar(comAjuste(linha, campo, ajuste))}
+      locale={LOCALE_ENTRADA}
+      limites={LIMITES_AJUSTE_VALOR}
+      casasMin={casasDaEmpresa()}
+      simbolo={simboloDaEmpresa()}
+      erros={{ desconto: erros[`itens.${indice}.desconto`], acrescimo: erros[`itens.${indice}.acrescimo`] }}
+      calculados={[
+        { rotulo: t("inventory.valorLiquido", "Valor líquido"), valor: conta ? formatarReais(conta.liquido) : "—", testId: `entrada-linha-${indice}-liquido` },
+        { rotulo: t("inventory.custoTotal", "Custo total"), valor: conta ? formatarReais(conta.custo_total) : "—", testId: `entrada-linha-${indice}-custo-total` },
+        ...(conta?.custo_kg ? [{ rotulo: t("inventory.custoPor", "Custo por {{unidade_estoque}}", { unidade_estoque: custoPorUnidadeDeEstoque(linha.produto?.unidade_estoque) }), valor: formatarCustoUnitario(conta.custo_kg), testId: `entrada-linha-${indice}-custo-final` }] : []),
+      ]}
+    />
+  );
+}
+
+/** O saldo de implantação não tem compra: escolhido esse motivo, os ajustes saem (o servidor recusa). */
+const SEM_AJUSTES_GERAIS = { desconto_geral: null, desconto_geral_digitado: undefined, acrescimo_geral: null, acrescimo_geral_digitado: undefined };
+const SEM_AJUSTES_DA_LINHA = { desconto: null, desconto_digitado: undefined, acrescimo: null, acrescimo_digitado: undefined };
+
+const temValor = (/** @type {unknown} */ v) => /[1-9]/.test(String(v ?? ""));
+
+/**
+ * D-PROD-721 — "Totais" da entrada: desconto e acréscimo gerais (rateados entre os produtos com custo) e o resumo, que
+ * só mostra as linhas que têm valor.
+ * @param {{ entrada: any, erros: Record<string, string>, previa: any, onMudar: (mudanca: Record<string, any>) => void }} props
+ */
+function TotaisDaEntrada({ entrada, erros, previa, onMudar }) {
+  const mudar = (/** @type {'desconto_geral'|'acrescimo_geral'} */ campo) => (/** @type {{ tipo: string, texto: string }} */ ajuste) => {
+    const novo = comAjuste(entrada, campo, ajuste);
+    onMudar({ [campo]: novo[campo], [`${campo}_digitado`]: ajuste });
+  };
+  const r = previa?.resumo ?? null;
+  const linha = (/** @type {string} */ rotulo, /** @type {string} */ campo, /** @type {string} */ sinal, /** @type {string} */ testId) =>
+    r && temValor(r[campo]) ? { rotulo, valor: `${sinal}${formatarReais(r[campo])}`, testId } : null;
+  return (
+    <>
+      <CamposAjuste rotulo={t("inventory.descontoGeral", "Desconto geral")} ajuste={ajusteDoCampo(entrada, "desconto_geral")} onMudar={mudar("desconto_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={casasDaEmpresa()} simbolo={simboloDaEmpresa()} erro={erros.desconto_geral} testId="entrada-desconto-geral" />
+      <CamposAjuste rotulo={t("inventory.acrescimoGeral", "Acréscimo geral")} ajuste={ajusteDoCampo(entrada, "acrescimo_geral")} onMudar={mudar("acrescimo_geral")} locale={LOCALE_ENTRADA} limites={LIMITES_AJUSTE_VALOR} casasMin={casasDaEmpresa()} simbolo={simboloDaEmpresa()} erro={erros.acrescimo_geral} testId="entrada-acrescimo-geral" />
+      <ResumoDeValores
+        linhas={[
+          { rotulo: t("inventory.somaDosProdutos", "Soma dos produtos"), valor: r ? formatarReais(r.subtotal_bruto) : "—", testId: "entrada-resumo-bruto" },
+          linha(t("inventory.descontosDosProdutos", "Descontos dos produtos"), "descontos_itens", "− ", "entrada-resumo-descontos"),
+          linha(t("inventory.acrescimosDosProdutos", "Acréscimos dos produtos"), "acrescimos_itens", "+ ", "entrada-resumo-acrescimos"),
+          linha(t("inventory.descontoGeral", "Desconto geral"), "desconto_geral", "− ", "entrada-resumo-desconto-geral"),
+          linha(t("inventory.acrescimoGeral", "Acréscimo geral"), "acrescimo_geral", "+ ", "entrada-resumo-acrescimo-geral"),
+          linha(t("inventory.despesas", "Despesas"), "despesas", "+ ", "entrada-resumo-despesas"),
+          { rotulo: t("inventory.custoTotalDaEntrada", "Custo total da entrada"), valor: r ? formatarReais(r.custo_total_aquisicao) : "—", testId: "entrada-resumo-custo-total", destaque: true },
+        ]}
+      />
+    </>
+  );
+}
+
 const COLUNAS_SAIDA = [
-  { id: "produto", titulo: "Produto", largura: 240 },
-  { id: "unidade", titulo: "Unidade", largura: 100 },
-  { id: "deposito", titulo: "Local de estoque", largura: 200 },
-  { id: "quantidade", titulo: "Quantidade", numero: true, largura: 120 },
+  { id: "produto", get titulo() { return t("inventory.produto", "Produto"); }, largura: 240 },
+  { id: "unidade", get titulo() { return t("common.unidade", "Unidade"); }, largura: 100 },
+  { id: "deposito", get titulo() { return t("inventory.localDeEstoque", "Local de estoque"); }, largura: 200 },
+  { id: "quantidade", get titulo() { return t("inventory.quantidade", "Quantidade"); }, numero: true, largura: 120 },
 ];
 
 /**
@@ -410,7 +502,7 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
     case "produto":
       return (
         <SeletorPaginadoGestao
-          rotulo="Produto"
+          rotulo={t("inventory.produto", "Produto")}
           testId={`saida-linha-${indice}-produto`}
           chave={["estoque", "entrada-produtos", empresaId]}
           buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
@@ -430,7 +522,7 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
     case "unidade":
       return (
         <CampoEscolhaCurta
-          label="Unidade"
+          label={t("common.unidade", "Unidade")}
           value={linha.unidade}
           onChange={(v) => onMudar({ ...linha, unidade: v })}
           options={unidades}
@@ -438,18 +530,18 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
           required
           error={e("unidade")}
           span={4}
-          placeholder={linha.produto ? undefined : "Escolha o produto"}
+          placeholder={linha.produto ? undefined : t("inventory.escolhaOProduto", "Escolha o produto")}
         />
       );
     case "deposito":
       return (
         <SeletorPaginadoGestao
-          rotulo="Local de estoque"
+          rotulo={t("inventory.localDeEstoque", "Local de estoque")}
           testId={`saida-linha-${indice}-deposito`}
           // D-PROD-550: só os depósitos com registro do produto, mesmo com saldo zero (D-PROD-531).
           chave={["estoque", "saida-depositos", linha.produto?.id ?? "", (linha.produto?.locais_estoque_ids ?? []).join(",")]}
           buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit, empresaId })}
-          textoSemOpcoes={linha.produto ? TEXTO_PRODUTO_SEM_DEPOSITO : "Escolha o produto primeiro."}
+          textoSemOpcoes={linha.produto ? textoProdutoSemDeposito() : t("inventory.escolhaOProdutoPrimeiro", "Escolha o produto primeiro.")}
           value={linha.deposito}
           onChange={(o) => onMudar({ ...linha, deposito: opcaoSimples(o), lotes: null, confirmaVencido: false })}
           obrigatorio
@@ -461,7 +553,7 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
       return (
         <>
         <CampoNumero
-          label="Quantidade"
+          label={t("inventory.quantidade", "Quantidade")}
           value={linha.quantidade}
           onChange={(v) => onMudar({ ...linha, quantidade: v })}
           locale={LOCALE_ENTRADA}
@@ -556,9 +648,17 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const [linhaEntrada, setLinhaEntrada] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));
-  const operacao = useRef(/** @type {{ conteudo: string, id: string } | null} */ (null));
+  const operacao = useRef(/** @type {{ conteudo: string, id: string, tipo: string, alvo: string } | null} */ (null));
+  const implantacao = ehImplantacao(entrada);
+  // D-PROD-724: "Gerar conta a pagar" (entrada) ou "a receber" (saída), só ao lançar (não na edição).
+  const [tentouConta, setTentouConta] = useState(false);
+  const conta = useContaDoEstoque({
+    empresaId, hoje, tipo, movimento: tipo === TIPO_SAIDA ? saida : entrada,
+    permitido: !edicao && (tipo === TIPO_SAIDA || (tipo === TIPO_ENTRADA && !implantacao)),
+  });
   // D-PROD-567: o que a tela tinha ao abrir; fechar com algo diferente disso pergunta antes de descartar.
-  const preenchido = JSON.stringify({ entrada, saida, ajuste, transf, motivoEdicao });
+  // (a `chave` das linhas é só da tela: trocar o tipo recomeça a conta com outras chaves e nada preenchido.)
+  const preenchido = JSON.stringify({ entrada, saida, ajuste, transf, motivoEdicao, conta: conta.conta }, (k, v) => (k === "chave" ? undefined : v));
   const inicial = useRef(preenchido);
 
   const editando = Boolean(edicao);
@@ -577,7 +677,6 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     })),
   });
   const saldosAjuste = saldosQueries.map((q) => q.data ?? null);
-  const implantacao = ehImplantacao(entrada);
 
   /** @param {Record<string, any>} mudanca */
   const mudarEntrada = (mudanca) => {
@@ -632,14 +731,32 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     setAjuste((f) => ({ ...f, ...mudanca }));
     setErroEnvio(null);
   };
+  /** @param {(c: any) => any} fn */
+  const mudarConta = (fn) => {
+    conta.mudar(fn);
+    setErroEnvio(null);
+  };
   /** @param {number} i @param {any} linha */
   const mudarLinhaSaida = (i, linha) => mudarSaida({ itens: saida.itens.map((l, j) => (j === i ? linha : l)) });
 
-  /** @param {string} prefixo @param {unknown} conteudo */
+  /**
+   * D-PROD-671 (J21): a `operation_id` do envio fica também no aparelho (`operacaoPersistente`): depois de recarregar a
+   * tela, o reenvio do MESMO conteúdo usa a mesma chave e o servidor devolve o replay (não lança duas vezes).
+   * @param {string} prefixo @param {unknown} conteudo
+   */
   const idDaOperacao = (prefixo, conteudo) => {
     const texto = JSON.stringify(conteudo);
-    if (!operacao.current || operacao.current.conteudo !== texto) operacao.current = { conteudo: texto, id: chaveDeOperacao(prefixo) };
+    if (!operacao.current || operacao.current.conteudo !== texto) {
+      const alvo = edicao?.documento?.id ? String(edicao.documento.id) : "novo";
+      const id = operacaoPersistente({ tipo: prefixo, empresaId, alvo, conteudo: texto, gerar: () => chaveDeOperacao(prefixo) });
+      operacao.current = { conteudo: texto, id, tipo: prefixo, alvo };
+    }
     return operacao.current.id;
+  };
+  /** D-PROD-671 (J21): gravou — a pendência sai do aparelho (o próximo lançamento igual é um fato novo). */
+  const concluida = () => {
+    if (operacao.current) limparOperacaoPersistente({ tipo: operacao.current.tipo, empresaId, alvo: operacao.current.alvo });
+    operacao.current = null;
   };
 
   const enviar = async (/** @type {React.FormEvent} */ evento) => {
@@ -648,8 +765,15 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     if (tipo === TIPO_ENTRADA || tipo === TIPO_SAIDA) {
       const { erros: achados, ok } = tipo === TIPO_ENTRADA ? validarFormularioEntrada(entrada, hoje) : validarFormularioSaida(saida, hoje);
       const faltaMotivo = editando ? erroDoMotivoDaEdicao(motivoEdicao) : null;
-      setErros(faltaMotivo ? { ...achados, motivo_edicao: faltaMotivo } : achados);
+      const faltaFornecedor = conta.ativa && tipo === TIPO_ENTRADA && !entrada.fornecedor;
+      setErros({ ...achados, ...(faltaMotivo ? { motivo_edicao: faltaMotivo } : {}), ...(faltaFornecedor ? { fornecedor: t("inventory.escolhaOFornecedorParaGerarAConta", "Escolha o fornecedor para gerar a conta a pagar.") } : {}) });
+      setTentouConta(conta.ativa);
       if (!ok || faltaMotivo) return;
+      // D-PROD-724: com a conta ligada, os dois são gravados juntos ou nenhum.
+      if (conta.ativa && !conta.preparada?.financeiro) {
+        setErroEnvio((tipo === TIPO_ENTRADA ? t("inventory.confiraAContaAPagarFaltaAlgum", "Confira a conta a pagar: falta algum dado. Nada foi gravado.") : t("inventory.confiraAContaAReceberFaltaAlgum", "Confira a conta a receber: falta algum dado. Nada foi gravado.")));
+        return;
+      }
     } else if (tipo === TIPO_AJUSTE) {
       const { erros: achados, ok } = validarFormularioAjuste(ajuste, saldosAjuste);
       setErros(achados);
@@ -661,6 +785,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     }
     setEnviando(true);
     setErroEnvio(null);
+    const comConta = (/** @type {Record<string, any>} */ corpo) => (conta.ativa && conta.preparada?.financeiro ? { ...corpo, financeiro: conta.preparada.financeiro } : corpo);
     try {
       if (edicao && tipo === TIPO_TRANSFERENCIA) {
         // D-PROD-417: editar a transferência = excluir a antiga (o estorno seguro do servidor) e lançar a nova.
@@ -674,45 +799,53 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
         }
         const id = idDaOperacao("trf", dadosDaTransferenciaVarios(transf, ""));
         await transferirVariosEntreDepositos(empresaId, dadosDaTransferenciaVarios(transf, id));
+        concluida();
         onLancado({ tipo, editada: true });
       } else if (edicao && tipo === TIPO_ENTRADA) {
         const dados = { versao: edicao.documento.versao, motivoEdicao };
         const id = idDaOperacao("ent-ed", montarCorpoEdicaoEntrada(empresaId, entrada, dados, ""));
         const editada = await substituirEntradaEstoque(String(edicao.documento.id), montarCorpoEdicaoEntrada(empresaId, entrada, dados, id));
+        concluida();
         onLancado({ tipo, entrada: editada, editada: true });
       } else if (edicao && tipo === TIPO_SAIDA) {
         const dados = { versao: edicao.documento.versao, motivoEdicao };
         const id = idDaOperacao("sai-ed", montarCorpoEdicaoSaida(empresaId, saida, dados, ""));
         const editada = await substituirSaidaEstoque(String(edicao.documento.id), montarCorpoEdicaoSaida(empresaId, saida, dados, id));
+        concluida();
         onLancado({ tipo, saida: editada, editada: true });
       } else if (tipo === TIPO_ENTRADA) {
-        const id = idDaOperacao("ent", montarCorpoEntrada(empresaId, entrada, ""));
-        const criada = await criarEntradaEstoque(montarCorpoEntrada(empresaId, entrada, id));
+        const id = idDaOperacao("ent", comConta(montarCorpoEntrada(empresaId, entrada, "")));
+        const criada = await criarEntradaEstoque(comConta(montarCorpoEntrada(empresaId, entrada, id)));
+        concluida();
         onLancado({ tipo, entrada: criada });
       } else if (tipo === TIPO_SAIDA) {
-        const id = idDaOperacao("sai", montarCorpoSaida(empresaId, saida, ""));
-        const criada = await criarSaidaEstoque(montarCorpoSaida(empresaId, saida, id));
+        const id = idDaOperacao("sai", comConta(montarCorpoSaida(empresaId, saida, "")));
+        const criada = await criarSaidaEstoque(comConta(montarCorpoSaida(empresaId, saida, id)));
+        concluida();
         onLancado({ tipo, saida: criada });
       } else if (tipo === TIPO_AJUSTE) {
         const id = idDaOperacao("aju", montarCorpoAjuste(empresaId, ajuste, "", saldosAjuste));
         const criado = await criarAjusteEstoque(montarCorpoAjuste(empresaId, ajuste, id, saldosAjuste));
+        concluida();
         onLancado({ tipo, ajuste: criado });
       } else {
         const id = idDaOperacao("trf", dadosDaTransferenciaVarios(transf, ""));
         await transferirVariosEntreDepositos(empresaId, dadosDaTransferenciaVarios(transf, id));
+        concluida();
         onLancado({ tipo });
       }
     } catch (erro) {
-      const oQue = { [TIPO_ENTRADA]: "a entrada", [TIPO_SAIDA]: "a saída", [TIPO_AJUSTE]: "o ajuste" }[tipo] ?? "a transferência";
+      const oQue = { [TIPO_ENTRADA]: t("inventory.aEntrada", "a entrada"), [TIPO_SAIDA]: t("inventory.aSaida", "a saída"), [TIPO_AJUSTE]: t("inventory.oAjuste", "o ajuste") }[tipo] ?? t("inventory.aTransferencia", "a transferência");
       const padrao = editando
-        ? `Não foi possível salvar a edição d${oQue}. Verifique a conexão e tente de novo.`
-        : `Não foi possível lançar ${oQue}. Verifique a conexão e tente de novo.`;
+        ? t("inventory.naoFoiPossivelSalvarAEdicaoD", "Não foi possível salvar a edição d{{oQue}}. Verifique a conexão e tente de novo.", { oQue })
+        : t("inventory.naoFoiPossivelLancarVerifiqueAConexao", "Não foi possível lançar {{oQue}}. Verifique a conexão e tente de novo.", { oQue });
       const vigentes = Array.isArray(edicao?.documento?.itens) ? edicao.documento.itens : [];
       if (tipo === TIPO_TRANSFERENCIA && edicao) {
         setErroEnvio(antigaExcluida.current
-          ? `A transferência antiga já foi excluída, mas a nova não foi lançada: ${mensagemErroEntrada(erro, "verifique os dados e a conexão")} Corrija e salve de novo; sem isso, o produto fica no depósito de origem.`
+          ? t("inventory.aTransferenciaAntigaJaFoiExcluidaMas", "A transferência antiga já foi excluída, mas a nova não foi lançada: {{erro}} Corrija e salve de novo; sem isso, o produto fica no depósito de origem.", { erro: mensagemErroEntrada(erro, t("inventory.verifiqueOsDadosEAConexao", "verifique os dados e a conexão")) })
           : (codigoDoServidor(erro) ? mensagemDaRecusaTransferencia(codigoDoServidor(erro), detalhesDoServidor(erro)) : padrao));
       } else if (editando) setErroEnvio(tipo === TIPO_SAIDA ? mensagemErroEdicaoSaida(erro, padrao, saida.itens, vigentes) : mensagemErroEdicaoEntrada(erro, padrao, vigentes));
+      else if (conta.ativa && ehErroDaConta(erro)) setErroEnvio(mensagemErroGestao(erro, padrao, { ...conta.contexto, comandoIdempotente: true }));
       else {
         setErroEnvio(
           tipo === TIPO_SAIDA ? mensagemErroSaida(erro, padrao, saida.itens) : tipo === TIPO_AJUSTE ? mensagemErroAjuste(erro, padrao, ajuste.itens) : mensagemErroEntrada(erro, padrao),
@@ -736,10 +869,10 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     }
     if (preenchido !== inicial.current) {
       const descartar = await confirmar({
-        titulo: editando ? "Descartar edição?" : "Descartar lançamento?",
-        descricao: editando ? "As alterações feitas aqui serão perdidas." : "O que foi preenchido neste movimento será perdido.",
-        textoConfirmar: "Descartar",
-        textoCancelar: "Continuar editando",
+        titulo: editando ? t("inventory.descartarEdicao", "Descartar edição?") : t("inventory.descartarLancamento", "Descartar lançamento?"),
+        descricao: editando ? t("inventory.asAlteracoesFeitasAquiSeraoPerdidas", "As alterações feitas aqui serão perdidas.") : t("inventory.oQueFoiPreenchidoNesteMovimentoSera", "O que foi preenchido neste movimento será perdido."),
+        textoConfirmar: t("inventory.descartar", "Descartar"),
+        textoCancelar: t("inventory.continuarEditando", "Continuar editando"),
         perigo: true,
       });
       if (!descartar) return;
@@ -755,18 +888,20 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   });
 
   const totalEntrada = tipo === TIPO_ENTRADA ? totalDasLinhas(entrada.itens) : "";
+  // D-PROD-721: a conta de descontos, acréscimos e despesas do que está na tela (a mesma do servidor).
+  const previaEntrada = tipo === TIPO_ENTRADA ? previaDoFormulario(entrada) : null;
 
   // D-PROD-568 (D-PROD-467): no celular, Cancelar e Lançar ficam só no topo (o ✕ e o ✓ da barra); o rodapé é do computador.
   const rodape = modoMotivos || celular ? null : (
     <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ds-linha)] pt-3" data-testid="movimento-acoes">
       <button type="button" className="tb-btn" onClick={() => void fecharComCuidado()} disabled={enviando} data-testid="movimento-cancelar">
-        Cancelar
+        {t("common.cancelar", "Cancelar")}
       </button>
       <button type="submit" form={FORMULARIO_NOVO_MOVIMENTO_ID} className="tb-btn tb-btn-green" disabled={enviando} data-testid="movimento-lancar">
         {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
         {editando
-          ? enviando ? "Salvando…" : "Salvar edição"
-          : enviando ? "Lançando…" : tipo === TIPO_ENTRADA ? "Lançar entrada" : tipo === TIPO_SAIDA ? "Lançar saída" : tipo === TIPO_AJUSTE ? "Lançar ajuste" : "Lançar transferência"}
+          ? enviando ? t("common.salvando", "Salvando…") : t("inventory.salvarEdicao", "Salvar edição")
+          : enviando ? t("inventory.lancando", "Lançando…") : tipo === TIPO_ENTRADA ? t("inventory.lancarEntrada", "Lançar entrada") : tipo === TIPO_SAIDA ? t("inventory.lancarSaida", "Lançar saída") : tipo === TIPO_AJUSTE ? t("inventory.lancarAjuste", "Lançar ajuste") : t("inventory.lancarTransferencia", "Lançar transferência")}
       </button>
     </div>
   );
@@ -795,27 +930,27 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
       ) : null}
       {modoMotivos === "entrada" ? (
         <CadastroMotivosEstoque
-          titulo="Motivos de entrada"
-          explicacao={'O motivo diz por que o produto entrou. "Saldo de implantação" é fixo e só vale para produto que ainda não tem movimento.'}
+          titulo={t("inventory.motivosDeEntrada", "Motivos de entrada")}
+          explicacao={t("inventory.oMotivoDizPorQueOProduto", 'O motivo diz por que o produto entrou. "Saldo de implantação" é fixo e só vale para produto que ainda não tem movimento.')}
           chave={CHAVE_MOTIVOS}
           listar={() => listarMotivosEntrada()}
           criar={criarMotivoEntrada}
           editar={editarMotivoEntrada}
           mensagemErro={mensagemErroEntrada}
-          rotuloVoltar="Voltar para a entrada"
+          rotuloVoltar={t("inventory.voltarParaAEntrada", "Voltar para a entrada")}
           testId="motivos-entrada"
           onVoltar={() => setModoMotivos(null)}
         />
       ) : modoMotivos === "saida" ? (
         <CadastroMotivosEstoque
-          titulo="Motivos de saída"
-          explicacao="O motivo diz por que o produto saiu do estoque (perda, consumo interno, doação, vencimento…). Desative o que não usa; o que já foi lançado continua com o motivo dele."
+          titulo={t("inventory.motivosDeSaida", "Motivos de saída")}
+          explicacao={t("inventory.oMotivoDizPorQueOProduto2", "O motivo diz por que o produto saiu do estoque (perda, consumo interno, doação, vencimento…). Desative o que não usa; o que já foi lançado continua com o motivo dele.")}
           chave={CHAVE_MOTIVOS_SAIDA}
           listar={() => listarMotivosSaida()}
           criar={criarMotivoSaida}
           editar={editarMotivoSaida}
           mensagemErro={(erro, padrao) => mensagemErroSaida(erro, padrao)}
-          rotuloVoltar="Voltar para a saída"
+          rotuloVoltar={t("inventory.voltarParaASaida", "Voltar para a saída")}
           testId="motivos-saida"
           onVoltar={() => setModoMotivos(null)}
         />
@@ -825,13 +960,15 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           {tipos.length > 1 && !editando ? (
             <CartaoForm testId="movimento-cartao-tipo">
               <EscolhaSegmentada
-                rotulo="Tipo de movimento"
+                rotulo={t("inventory.tipoDeMovimento", "Tipo de movimento")}
                 testId="movimento-tipo"
                 segmentado
                 opcoes={tipos.map((t) => ({ value: t.value, label: t.label }))}
                 value={tipo}
                 onChange={(v) => {
                   setTipo(v);
+                  if (v !== tipo) conta.recomecar();
+                  setTentouConta(false);
                   setErros({});
                   setErroEnvio(null);
                 }}
@@ -841,42 +978,42 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
 
           {tipo === TIPO_ENTRADA ? (
             <>
-              <CartaoForm titulo="Entrada" testId="entrada-cartao">
-                <CampoDia label="Data de entrada" value={entrada.data_entrada} onChange={(v) => mudarEntrada({ data_entrada: v })} max={hoje} required error={erros.data_entrada} span={4} testId="entrada-data" />
+              <CartaoForm titulo={t("inventory.entrada", "Entrada")} testId="entrada-cartao">
+                <CampoDia label={t("inventory.dataDeEntrada", "Data de entrada")} value={entrada.data_entrada} onChange={(v) => mudarEntrada({ data_entrada: v })} max={hoje} required error={erros.data_entrada} span={4} testId="entrada-data" />
                 <CampoEscolhaCurta
-                  label="Motivo"
+                  label={t("inventory.motivo", "Motivo")}
                   value={entrada.motivo?.id ?? ""}
                   onChange={(v) => {
                     const m = motivos.find((/** @type {any} */ x) => x.id === v) ?? null;
                     const proximo = m ? { id: m.id, nome: m.nome, natureza: m.natureza } : null;
-                    mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "", despesas: [] } : { motivo: proximo });
+                    mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "", despesas: [], ...SEM_AJUSTES_GERAIS, itens: entrada.itens.map((l) => ({ ...l, ...SEM_AJUSTES_DA_LINHA })) } : { motivo: proximo });
                   }}
                   options={opcoesDeMotivo(motivos, entrada.motivo)}
                   required
                   error={erros.motivo}
                   span={6}
-                  placeholder={motivosQuery.isLoading ? "Carregando…" : undefined}
+                  placeholder={motivosQuery.isLoading ? t("common.carregando", "Carregando…") : undefined}
                 />
                 <B1BotaoDeApoio
-                  rotulo="Motivos…"
+                  rotulo={t("inventory.motivos", "Motivos…")}
                   onClick={() => setModoMotivos("entrada")}
                   testId="entrada-gerenciar-motivos"
                   noComputador={
                     <div className="col-span-12 flex items-end md:col-span-2">
                       <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("entrada")} data-testid="entrada-gerenciar-motivos">
-                        Motivos…
+                        {t("inventory.motivos", "Motivos…")}
                       </button>
                     </div>
                   }
                 />
                 {implantacao ? (
                   <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="entrada-aviso-implantacao">
-                    Saldo de implantação: o estoque que já existia quando o produto passou a ser controlado aqui. Sem fornecedor e sem documento; só para produto que ainda não tem movimento.
+                    {t("inventory.saldoDeImplantacaoOEstoqueQueJa", "Saldo de implantação: o estoque que já existia quando o produto passou a ser controlado aqui. Sem fornecedor e sem documento; só para produto que ainda não tem movimento.")}
                   </B1TextoDeApoio>
                 ) : (
                   <>
                     <SeletorPaginadoGestao
-                      rotulo="Fornecedor"
+                      rotulo={t("inventory.fornecedor", "Fornecedor")}
                       testId="entrada-fornecedor"
                       chave={["estoque", "entrada-fornecedores", empresaId]}
                       buscar={({ q, cursor, limit }) => listarFornecedoresDaEntrada(empresaId, { q, cursor, limit })}
@@ -886,11 +1023,11 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       erro={erros.fornecedor || undefined}
                       span={8}
                     />
-                    <CampoTexto label="Documento" value={entrada.documento_numero} onChange={(v) => mudarEntrada({ documento_numero: v })} maxLength={64} span={4} error={erros.documento_numero} keepCase />
+                    <CampoTexto label={t("inventory.documento", "Documento")} value={entrada.documento_numero} onChange={(v) => mudarEntrada({ documento_numero: v })} maxLength={64} span={4} error={erros.documento_numero} keepCase />
                   </>
                 )}
                 <SeletorPaginadoGestao
-                  rotulo="Centro de resultado"
+                  rotulo={t("inventory.centroDeResultado", "Centro de resultado")}
                   testId="entrada-centro-resultado"
                   chave={["estoque", "entrada-centros-resultado", empresaId]}
                   buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
@@ -900,7 +1037,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   span={6}
                 />
                 <SeletorPaginadoGestao
-                  rotulo="Centro de custo"
+                  rotulo={t("inventory.centroDeCusto", "Centro de custo")}
                   testId="entrada-centro-custo"
                   chave={["estoque", "entrada-centros-custo", empresaId]}
                   buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
@@ -910,10 +1047,10 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   span={6}
                 />
                 {/* Celular: a Observação é o último campo da tela, num cartão só dela (como na Transferência). */}
-                {celular ? null : <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />}
+                {celular ? null : <Observacao label={t("inventory.observacao", "Observação")} value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />}
               </CartaoForm>
 
-              <CartaoForm titulo="Produtos" testId="entrada-cartao-produtos">
+              <CartaoForm titulo={t("inventory.produtos", "Produtos")} testId="entrada-cartao-produtos">
                 <GradeProdutosEntrada
                   prefixo="entrada"
                   linhas={entrada.itens}
@@ -928,30 +1065,39 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   podeAdicionar={entrada.itens.length < MAX_ITENS_ENTRADA}
                   errosDaLinha={errosDaLinhaEntrada}
                   total={totalEntrada ? formatarReais(totalEntrada) : "—"}
-                  rotuloTotal="Total da entrada"
+                  rotuloTotal={t("inventory.totalDaEntrada", "Total da entrada")}
                   celular={celular}
+                  detalhe={implantacao ? null : (linha, i) => detalheDaEntrada({ linha, indice: i, erros, previa: previaEntrada, onMudar: (l) => mudarLinha(i, l) })}
                 />
                 {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
               </CartaoForm>
 
               {/* D-PROD-580: as despesas da entrada (D-PROD-576); o saldo de implantação não tem despesas. */}
               {implantacao ? null : (
-                <CartaoForm titulo="Despesas" testId="entrada-cartao-despesas">
-                  <CamposDespesasEntrada empresaId={empresaId} linhas={entrada.despesas ?? []} onMudar={(despesas) => mudarEntrada({ despesas })} erros={erros} />
+                <CartaoForm titulo={t("inventory.despesas", "Despesas")} testId="entrada-cartao-despesas">
+                  <CamposDespesasEntrada empresaId={empresaId} linhas={entrada.despesas ?? []} onMudar={(despesas) => mudarEntrada({ despesas })} erros={erros} escolheCobranca={conta.ativa} />
                 </CartaoForm>
               )}
+              {implantacao ? null : (
+                <CartaoForm titulo={t("inventory.totais", "Totais")} testId="entrada-cartao-totais">
+                  <TotaisDaEntrada entrada={entrada} erros={erros} previa={previaEntrada} onMudar={mudarEntrada} />
+                </CartaoForm>
+              )}
+              {conta.mostrar ? (
+                <CartaoContaDoEstoque venda={false} empresaId={empresaId} conta={conta.conta} onMudar={mudarConta} perfil={conta.perfil} carregando={conta.carregando} preparada={conta.preparada} tentou={tentouConta} mostrarOutros={tentouConta && !Object.keys(erros).length} />
+              ) : null}
               {celular ? (
                 <CartaoForm testId="entrada-cartao-observacao">
-                  <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />
+                  <Observacao label={t("inventory.observacao", "Observação")} value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />
                 </CartaoForm>
               ) : null}
             </>
           ) : tipo === TIPO_SAIDA ? (
             <>
-              <CartaoForm titulo="Saída" testId="saida-cartao">
-                <CampoDia label="Data de saída" value={saida.data_saida} onChange={(v) => mudarSaida({ data_saida: v })} max={hoje} required error={erros.data_saida} span={4} testId="saida-data" />
+              <CartaoForm titulo={t("inventory.saida", "Saída")} testId="saida-cartao">
+                <CampoDia label={t("inventory.dataDeSaida", "Data de saída")} value={saida.data_saida} onChange={(v) => mudarSaida({ data_saida: v })} max={hoje} required error={erros.data_saida} span={4} testId="saida-data" />
                 <CampoEscolhaCurta
-                  label="Motivo"
+                  label={t("inventory.motivo", "Motivo")}
                   value={saida.motivo?.id ?? ""}
                   onChange={(v) => {
                     const m = motivosSaida.find((/** @type {any} */ x) => x.id === v) ?? null;
@@ -961,44 +1107,45 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   required
                   error={erros.motivo}
                   span={6}
-                  placeholder={motivosSaidaQuery.isLoading ? "Carregando…" : undefined}
+                  placeholder={motivosSaidaQuery.isLoading ? t("common.carregando", "Carregando…") : undefined}
                 />
                 <B1BotaoDeApoio
-                  rotulo="Motivos…"
+                  rotulo={t("inventory.motivos", "Motivos…")}
                   onClick={() => setModoMotivos("saida")}
                   testId="saida-gerenciar-motivos"
                   noComputador={
                     <div className="col-span-12 flex items-end md:col-span-2">
                       <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("saida")} data-testid="saida-gerenciar-motivos">
-                        Motivos…
+                        {t("inventory.motivos", "Motivos…")}
                       </button>
                     </div>
                   }
                 />
+                <CampoTexto label={t("inventory.documento", "Documento")} value={saida.documento_numero} onChange={(v) => mudarSaida({ documento_numero: v })} maxLength={64} span={4} error={erros.documento_numero} keepCase testId="saida-documento" />
                 <SeletorPaginadoGestao
-                  rotulo="Centro de resultado"
+                  rotulo={t("inventory.centroDeResultado", "Centro de resultado")}
                   testId="saida-centro-resultado"
                   chave={["estoque", "entrada-centros-resultado", empresaId]}
                   buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
                   value={saida.centro_resultado}
                   onChange={(o) => mudarSaida({ centro_resultado: opcaoSimples(o) })}
                   permitirLimpar
-                  span={6}
+                  span={4}
                 />
                 <SeletorPaginadoGestao
-                  rotulo="Centro de custo"
+                  rotulo={t("inventory.centroDeCusto", "Centro de custo")}
                   testId="saida-centro-custo"
                   chave={["estoque", "entrada-centros-custo", empresaId]}
                   buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
                   value={saida.centro_custo}
                   onChange={(o) => mudarSaida({ centro_custo: opcaoSimples(o) })}
                   permitirLimpar
-                  span={6}
+                  span={4}
                 />
-                {celular ? null : <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />}
+                {celular ? null : <Observacao label={t("inventory.observacao", "Observação")} value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />}
               </CartaoForm>
 
-              <CartaoForm titulo="Produtos" testId="saida-cartao-produtos">
+              <CartaoForm titulo={t("inventory.produtos", "Produtos")} testId="saida-cartao-produtos">
                 <TabelaProdutosMovimento
                   prefixo="saida"
                   linhas={saida.itens}
@@ -1013,7 +1160,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
                 <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
                   <B1BotaoDeApoio
-                    rotulo="Adicionar produto"
+                    rotulo={t("inventory.adicionarProduto", "Adicionar produto")}
                     onClick={() => mudarSaida({ itens: [...saida.itens, linhaVaziaSaida()] })}
                     comMais
                     disabled={saida.itens.length >= MAX_ITENS_SAIDA}
@@ -1026,18 +1173,21 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         onClick={() => mudarSaida({ itens: [...saida.itens, linhaVaziaSaida()] })}
                         data-testid="saida-adicionar-produto"
                       >
-                        <Plus size={14} aria-hidden /> Adicionar produto
+                        <Plus size={14} aria-hidden /> {t("inventory.adicionarProduto", "Adicionar produto")}
                       </button>
                     }
                   />
                 </div>
                 <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="saida-aviso-custo">
-                  Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
+                  {tn("inventory.peloCustoMedioDoProduto", "{{oQue}} pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.", { oQue: conta.mostrar ? t("inventory.naoSeDigitaValorBaixado", "Aqui não se digita valor: o estoque é baixado") : t("inventory.naoSeDigitaValorValorizada", "Não se digita valor: a saída é valorizada") })}
                 </B1TextoDeApoio>
               </CartaoForm>
+              {conta.mostrar ? (
+                <CartaoContaDoEstoque venda empresaId={empresaId} conta={conta.conta} onMudar={mudarConta} perfil={conta.perfil} carregando={conta.carregando} preparada={conta.preparada} tentou={tentouConta} mostrarOutros={tentouConta && !Object.keys(erros).length} />
+              ) : null}
               {celular ? (
                 <CartaoForm testId="saida-cartao-observacao">
-                  <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />
+                  <Observacao label={t("inventory.observacao", "Observação")} value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />
                 </CartaoForm>
               ) : null}
             </>
@@ -1048,20 +1198,20 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               hoje={hoje}
               erros={erros}
               saldos={saldosQueries}
-              observacao={<Observacao label="Observação" value={ajuste.observacao} onChange={(v) => mudarAjuste({ observacao: v })} testId="ajuste-observacao" />}
+              observacao={<Observacao label={t("inventory.observacao", "Observação")} value={ajuste.observacao} onChange={(v) => mudarAjuste({ observacao: v })} testId="ajuste-observacao" />}
               onMudar={mudarAjuste}
             />
           ) : (
             <>
-              <CartaoForm titulo="Transferência" testId="transferencia-cartao">
-                <CampoDia label="Data" value={transf.data} onChange={(v) => mudarTransf({ data: v })} max={hoje} required error={erros.data} span={4} testId="transferencia-data" />
+              <CartaoForm titulo={t("inventory.transferencia", "Transferência")} testId="transferencia-cartao">
+                <CampoDia label={t("inventory.data", "Data")} value={transf.data} onChange={(v) => mudarTransf({ data: v })} max={hoje} required error={erros.data} span={4} testId="transferencia-data" />
                 <SeletorPaginadoGestao
-                  rotulo="Local de origem"
+                  rotulo={t("inventory.localDeOrigem", "Local de origem")}
                   testId="transferencia-origem"
                   // D-PROD-550: só os depósitos com registro de todos os produtos escolhidos (D-PROD-531).
                   chave={["estoque", "transferencia-origens", transf.itens.map((l) => `${l.produto?.id ?? ""}:${(l.produto?.locais_estoque_ids ?? []).join(",")}`).join("|")]}
                   buscar={({ q, cursor, limit }) => listarOrigensDaTransferencia(transf.itens.map((l) => l.produto), { q, cursor, limit, empresaId })}
-                  textoSemOpcoes={transf.itens.filter((l) => l.produto).length > 1 ? "Nenhum depósito tem registro de todos estes produtos." : transf.itens.some((l) => l.produto) ? TEXTO_PRODUTO_SEM_DEPOSITO : undefined}
+                  textoSemOpcoes={transf.itens.filter((l) => l.produto).length > 1 ? t("inventory.nenhumDepositoTemRegistroDeTodos", "Nenhum depósito tem registro de todos estes produtos.") : transf.itens.some((l) => l.produto) ? textoProdutoSemDeposito() : undefined}
                   value={transf.origem}
                   onChange={(o) => mudarTransf({ origem: opcaoSimples(o), itens: transf.itens.map((l) => ({ ...l, lotes: null, confirmaVencido: false })) })}
                   obrigatorio
@@ -1069,7 +1219,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   span={4}
                 />
                 <SeletorPaginadoGestao
-                  rotulo="Local de destino"
+                  rotulo={t("inventory.localDeDestino", "Local de destino")}
                   testId="transferencia-destino"
                   chave={["estoque", "entrada-depositos"]}
                   buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
@@ -1081,7 +1231,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 />
               </CartaoForm>
               {/* D-PROD-421: vários produtos entre os mesmos dois depósitos (um documento, como a entrada). */}
-              <CartaoForm titulo="Produtos" testId="transferencia-cartao-produtos">
+              <CartaoForm titulo={t("inventory.produtos", "Produtos")} testId="transferencia-cartao-produtos">
                 {transf.itens.map((linha, k) => {
                   const sufixo = k === 0 ? "" : `-${k}`;
                   const unidades = unidadesDoProduto(linha.produto);
@@ -1093,7 +1243,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   return (
                     <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--ds-linha)] pb-3" data-testid={`transferencia-linha-${k}`}>
                       <SeletorPaginadoGestao
-                        rotulo="Produto"
+                        rotulo={t("inventory.produto", "Produto")}
                         testId={`transferencia-produto${sufixo}`}
                         chave={["estoque", "entrada-produtos", empresaId]}
                         buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
@@ -1112,7 +1262,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       {/* D-PROD-310: a unidade ao lado da quantidade — a de estoque e as conversões ATIVAS do produto. */}
                       {unidades.length > 1 ? (
                         <CampoEscolhaCurta
-                          label="Unidade"
+                          label={t("common.unidade", "Unidade")}
                           value={conta.unidade ?? unidades[0].value}
                           onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false })}
                           options={unidades}
@@ -1120,7 +1270,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         />
                       ) : null}
                       <CampoNumero
-                        label={`Quantidade (${conta.unidade ?? nomeDaUnidadeDeEstoque(sigla)})`}
+                        label={t("inventory.quantidade2", "Quantidade ({{unidade}})", { unidade: conta.unidade ?? nomeDaUnidadeDeEstoque(sigla) })}
                         value={linha.quantidade}
                         onChange={(v) => mudarLinha({ quantidade: v })}
                         locale={LOCALE_ENTRADA}
@@ -1133,14 +1283,14 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       {transf.itens.length > 1 ? (
                         // D-PROD-568: no celular o "Remover" fica numa linha só dele, alinhado à direita (não espremido).
                         <B1BotaoDeApoio
-                          rotulo="Remover"
+                          rotulo={t("common.remover", "Remover")}
                           tom="erro"
                           onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })}
                           testId={`transferencia-remover${sufixo}`}
                           noComputador={
                             <div className="col-span-12 flex items-end justify-end md:col-span-2 md:justify-start">
                               <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
-                                Remover
+                                {t("common.remover", "Remover")}
                               </button>
                             </div>
                           }
@@ -1148,7 +1298,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       ) : null}
                       {conta.unidade && conta.quantidade ? (
                         <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-conversao${sufixo}`}>
-                          = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
+                          = {numeroNaTela(Number(conta.quantidade), { maximumFractionDigits: 4 })} {estoque}
                         </B1TextoDeApoio>
                       ) : null}
                       {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque.
@@ -1162,7 +1312,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       />
                       {conta.unidade && linha.produto?.controla_lote ? (
                         <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
-                          As quantidades dos lotes são em {estoque} (a unidade de estoque).
+                          {tn("inventory.asQuantidadesDosLotesSaoEmA", "As quantidades dos lotes são em {{estoque}} (a unidade de estoque).", { estoque })}
                         </B1TextoDeApoio>
                       ) : null}
                       {erros[`linha-${k}-lotes`] ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta role="alert">{erros[`linha-${k}-lotes`]}</B1TextoDeApoio> : null}
@@ -1172,7 +1322,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
                 <div className="col-span-12">
                   <B1BotaoDeApoio
-                    rotulo="Adicionar produto"
+                    rotulo={t("inventory.adicionarProduto", "Adicionar produto")}
                     onClick={() => mudarTransf({ itens: [...transf.itens, linhaVaziaTransferencia()] })}
                     comMais
                     disabled={transf.itens.length >= MAX_ITENS_TRANSFERENCIA}
@@ -1185,16 +1335,16 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         onClick={() => mudarTransf({ itens: [...transf.itens, linhaVaziaTransferencia()] })}
                         data-testid="transferencia-adicionar-produto"
                       >
-                        <Plus size={14} aria-hidden /> Adicionar produto
+                        <Plus size={14} aria-hidden /> {t("inventory.adicionarProduto", "Adicionar produto")}
                       </button>
                     }
                   />
                 </div>
               </CartaoForm>
               <CartaoForm testId="transferencia-cartao-observacao">
-                <Observacao label="Observação" value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
+                <Observacao label={t("inventory.observacao", "Observação")} value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
                 <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
-                  O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.
+                  {t("inventory.oSaldoSaiDoLocalDeOrigem", "O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.")}
                 </B1TextoDeApoio>
               </CartaoForm>
             </>
@@ -1202,13 +1352,13 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
 
           {editando && tipo === TIPO_TRANSFERENCIA ? (
             <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="transferencia-aviso-edicao">
-              Ao salvar, a transferência antiga é excluída (o produto volta ao depósito de origem) e a nova é lançada com estes dados.
+              {t("inventory.aoSalvarATransferenciaAntigaEExcluida", "Ao salvar, a transferência antiga é excluída (o produto volta ao depósito de origem) e a nova é lançada com estes dados.")}
             </B1TextoDeApoio>
           ) : editando ? (
             <>
-              <CartaoForm titulo="Edição" testId="movimento-cartao-edicao">
+              <CartaoForm titulo={t("inventory.edicao", "Edição")} testId="movimento-cartao-edicao">
                 <Observacao
-                  label="Motivo da edição"
+                  label={t("inventory.motivoDaEdicao", "Motivo da edição")}
                   value={motivoEdicao}
                   onChange={(v) => {
                     setMotivoEdicao(v);
@@ -1220,9 +1370,9 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 />
                 <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="movimento-aviso-edicao">
                   {tipo === TIPO_SAIDA
-                    ? "Ao salvar, os lançamentos de estoque desta saída são desfeitos e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
-                    : "Ao salvar, os lançamentos de estoque desta entrada são desfeitos e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}
-                  O número continua o mesmo.
+                    ? t("inventory.aoSalvarOsLancamentosDeEstoqueDesta2", "Ao salvar, os lançamentos de estoque desta saída são desfeitos e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela.")
+                    : t("inventory.aoSalvarOsLancamentosDeEstoqueDesta", "Ao salvar, os lançamentos de estoque desta entrada são desfeitos e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois.")}{" "}
+                  {t("inventory.oNumeroContinuaOMesmo", "O número continua o mesmo.")}
                 </B1TextoDeApoio>
               </CartaoForm>
             </>

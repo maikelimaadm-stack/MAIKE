@@ -5,6 +5,7 @@ import { marcarLugarDaLinha, marcarNoFimDoCartao } from "@/lib/base1/lugarDaLinh
 import { ACOES_DO_MODELO, RECORTE_DA_SETA, TRACO_DA_SETA, VAZIO_DO_MODELO } from "@/lib/base1/modeloMobile";
 import { ContextoDaLinha } from "@/lib/base1/contextoDaLinha";
 import { ehCaixaDecimal, unidadeDoNome } from "@/lib/base1/unidadeDoCampo";
+import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const SetaAbrir = ICONE_DO_CONTROLE.seguinte.web;
@@ -265,7 +266,7 @@ export default function B1Linha({
   const caixaSoDeLeitura = exemplo === VAZIO_DO_MODELO.semValor;
   const unidadeEscrita = unidadeDaTela || (nomeSemUnidade && unidade.daLinha ? unidade.texto : "");
   const unidadeAoLado = Boolean(unidadeEscrita) && comEspelho && !(caixaSoDeLeitura && !espelho);
-  const mensagem = typeof erro === "string" && erro && erro !== "true" ? erro : erro ? "Campo obrigatório" : "";
+  const mensagem = typeof erro === "string" && erro && erro !== "true" ? erro : erro ? t("common.campoObrigatorio", "Campo obrigatório") : "";
   // "Obrigatório" / "Campo obrigatório" já está dito na linha (nome em vermelho + símbolo): o texto embaixo só aparece
   // quando explica outra coisa (ex.: "CNPJ inválido"). Para o leitor de tela a mensagem existe sempre.
   const mensagemVisivel = Boolean(mensagem) && !/^(campo\s+)?obrigat[óo]ri[oa]\.?$/i.test(mensagem.trim());
@@ -321,7 +322,7 @@ export default function B1Linha({
         {nomeSemUnidade ?? rotulo}
         {obrigatorio ? <span className="b1l__req">{" *"}</span> : null}
       </span>
-      {travado ? <span className="b1l__leitura">Somente leitura</span> : null}
+      {travado ? <span className="b1l__leitura">{t("common.somenteLeitura", "Somente leitura")}</span> : null}
       {detalhe ? <span className={`b1l__det${detalheAlerta ? " is-alerta" : ""}`}>{detalhe}</span> : null}
       {fechado && letrasEscritas > 0 ? <span className="b1l__det">{contagem}</span> : null}
     </Rot>
@@ -345,7 +346,7 @@ export default function B1Linha({
             {nomeDoCampo}
             {erro ? (
               // com erro a linha fica aberta: no lugar da ação, o símbolo de atenção
-              <Alerta size={18} className="b1l__alerta" aria-label="Falta preencher" />
+              <Alerta size={18} className="b1l__alerta" aria-label={t("common.faltaPreencher", "Falta preencher")} />
             ) : (
               <button type="button" className="b1l__recolher" aria-expanded={!fechado} onClick={() => setRecolhido(!fechado)}>
                 {fechado ? ACOES_DO_MODELO.expandir : ACOES_DO_MODELO.recolher}
@@ -394,7 +395,7 @@ export default function B1Linha({
             <span className="b1l__texto">{semValor ? (seta ? textoDeEscolhaVazia(vazio, Boolean(travado)) : vazio) : valor}</span>
           </span>
         )}
-        {erro && !ehLongo ? <Alerta size={18} className="b1l__alerta" aria-label="Falta preencher" /> : null}
+        {erro && !ehLongo ? <Alerta size={18} className="b1l__alerta" aria-label={t("common.faltaPreencher", "Falta preencher")} /> : null}
         {seta ? <Seta /> : null}
       </Raiz>
       {mensagem ? (
