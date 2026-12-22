@@ -408,6 +408,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // da Central: 2 colunas anuláveis sem DEFAULT em "OperacaoFinanceiraItem". Nenhuma tabela nova, índice, UNIQUE,
   // CHECK, FK, DROP, RENAME, ALTER COLUMN ou DML.
   '20270106100000_financeiro_item_lote': '4b00f6d8e9b2435954f17c0e33a58abaf419eb04dc8f31709fe59b675563666b',
+  // D-PROD-679: CONTRACT que só alarga (aplicar só pela permissão do proprietário) — os 3 custos de máquina de
+  // DECIMAL(14,2) para DECIMAL(16,4) ("DiarioMaquina".custo, "ManutencaoBem".valor_mao_de_obra e valor_terceiro), para a
+  // moeda de três casas. Nenhuma coluna removida, renomeada ou criada, nenhuma tabela criada ou apagada, nenhum DML.
+  '20270107100000_custos_maquina_quatro_casas': '369ba9e8deb3b375e641ffef1cdf087d748e299742205950635d4633c9967fdf',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -1313,6 +1317,23 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_cliente_id_operador_id_fkey" FOREIGN KEY ("cliente_id", "operador_id") REFERENCES "Fornecedor"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_cliente_id_servico_tipo_id_fkey" FOREIGN KEY ("cliente_id", "servico_tipo_id") REFERENCES "TipoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_area_feita_check" CHECK ("area_feita" IS NULL OR "area_feita" >= 0)',
+    ]),
+  }),
+  // D-PROD-679: os 3 custos de máquina com 4 casas (moeda de três casas). A mudança só ALARGA: DECIMAL(14,2) →
+  // DECIMAL(16,4), os mesmos 12 dígitos inteiros e mais 2 casas; nenhum valor muda, nenhuma coluna sai, muda de nome ou
+  // de obrigatoriedade, nenhuma tabela é criada ou apagada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa
+  // ALTER COLUMN em tabela antiga. Formato da D-PROD-552: depois da guarda (hash pinado; confere que as 2 tabelas existem
+  // e que as 3 colunas ainda são DECIMAL(14,2), e trava as 2 em ACCESS EXCLUSIVE), EXATAMENTE as 3 instruções abaixo,
+  // nesta ordem (texto pinado). A guarda só cita as 2 tabelas.
+  '20270107100000_custos_maquina_quatro_casas': Object.freeze({
+    decisao: 'D-PROD-679',
+    guarda_sha256: 'e77b122b26259835a6e71deadbd86c9a2e8c0c238e60570df84ab86f941afa3b',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['DiarioMaquina', 'ManutencaoBem']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "DiarioMaquina" ALTER COLUMN "custo" SET DATA TYPE DECIMAL(16,4)',
+      'ALTER TABLE "ManutencaoBem" ALTER COLUMN "valor_mao_de_obra" SET DATA TYPE DECIMAL(16,4)',
+      'ALTER TABLE "ManutencaoBem" ALTER COLUMN "valor_terceiro" SET DATA TYPE DECIMAL(16,4)',
     ]),
   }),
 });

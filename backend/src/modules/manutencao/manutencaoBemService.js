@@ -33,13 +33,13 @@ import { bancoTemManutencao, exigirManutencaoNoBanco, manutencaoInvalida } from 
 import { carregarBemDaManutencao, dataPura, informado, paraData, reprogramarPlano, textoDecimal, textoOuNulo } from './planoManutencaoService.js';
 import { baixarLinhas, devolverLinhas, devolverNaExclusao, exigirNadaDepois } from './saidaEstoqueRegistro.js';
 import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
+import { VALOR_ATE_4_CASAS, exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
 
 export const TIPO_MANUTENCAO_LANCAR = 'manutencao_bem_lancar';
 export const TIPO_MANUTENCAO_CORRIGIR = 'manutencao_bem_corrigir';
 export const TIPOS_MANUTENCAO = Object.freeze(['PREVENTIVA', 'CORRETIVA']);
 export const SITUACOES_MANUTENCAO = Object.freeze(['ABERTA', 'CONCLUIDA']);
 const CASAS_VALOR = 2;
-const VALOR_2_CASAS = /^\d{1,12}(\.\d{1,2})?$/;
 const CAMPOS_VALOR = Object.freeze(['valor_mao_de_obra', 'valor_terceiro']);
 
 /** A manutenção de outro tenant, excluída ou inexistente é "não encontrada" (sem oráculo). */
@@ -118,8 +118,8 @@ export const comoManutencaoPublica = (m) => {
   }));
   const somar = (/** @type {Array<string|null>} */ valores) => valores.reduce((t, v) => (v === null ? t : t.plus(new Dec(v))), new Dec(0));
   const custoPecas = somar(itens.map((/** @type {any} */ i) => i.custo));
-  const maoDeObra = textoDecimal(m.valor_mao_de_obra, CASAS_VALOR);
-  const terceiro = textoDecimal(m.valor_terceiro, CASAS_VALOR);
+  const maoDeObra = textoDinheiro(m.valor_mao_de_obra); // D-PROD-679
+  const terceiro = textoDinheiro(m.valor_terceiro);
   return {
     id: m.id,
     empresa_id: m.empresa_id,
@@ -150,7 +150,7 @@ export const comoManutencaoPublica = (m) => {
     updatedAt: m.updatedAt instanceof Date ? m.updatedAt.toISOString() : m.updatedAt,
     itens,
     custo_pecas: custoPecas.toFixed(CASAS_VALOR),
-    custo_total: somar([custoPecas.toFixed(CASAS_VALOR), maoDeObra, terceiro]).toFixed(CASAS_VALOR),
+    custo_total: textoDinheiro(somar([custoPecas.toFixed(CASAS_VALOR), maoDeObra, terceiro])),
   };
 };
 
@@ -184,8 +184,9 @@ const conferirCorpo = (e) => {
   if (!TIPOS_MANUTENCAO.includes(String(e.tipo))) throw manutencaoInvalida('tipo_invalido', `o tipo da manutenção deve ser ${TIPOS_MANUTENCAO.join(' ou ')}`, { field: 'tipo' });
   if (!textoOuNulo(e.descricao, 2000)) throw manutencaoInvalida('descricao_obrigatoria', 'diga o que foi feito na manutenção', { field: 'descricao' });
   for (const campo of CAMPOS_VALOR) {
-    if (informado(e[campo]) && !VALOR_2_CASAS.test(String(e[campo]))) {
-      throw manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo 2 casas decimais`, { field: campo });
+    // D-PROD-679: até 4 casas aqui; as casas da moeda da empresa são conferidas na transação (`exigirCasasDaMoeda`).
+    if (informado(e[campo]) && !VALOR_ATE_4_CASAS.test(String(e[campo]))) {
+      throw manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo 4 casas decimais`, { field: campo });
     }
   }
   if (informado(e.plano_id) && e.tipo !== 'PREVENTIVA') throw manutencaoInvalida('plano_so_preventiva', 'só a manutenção preventiva cumpre um plano', { field: 'plano_id' });
@@ -389,6 +390,8 @@ export const criarManutencao = async (contexto, entrada) => {
   const operationId = String(entrada.operation_id);
   const corpo = async (/** @type {any} */ tx) => {
     const empresaId = await exigirEmpresaDoTenant(tx, cli, entrada.empresa_id);
+    // D-PROD-679: mão de obra e terceiro nas casas da moeda da empresa.
+    await exigirCasasDaMoeda(tx, cli, empresaId, { valor_mao_de_obra: entrada.valor_mao_de_obra, valor_terceiro: entrada.valor_terceiro }, (campo, casas) => manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo ${casas} casas decimais na moeda da fazenda`, { field: campo, casas }));
     const bem = await carregarBemDaManutencao(tx, cli, empresaId, String(entrada.bem_id));
     const { hoje } = await hojeDaEmpresa(tx, cli, empresaId);
     conferirDatas(hoje, entrada);
@@ -474,7 +477,7 @@ export const corrigirManutencao = async (contexto, id, corpoPedido) => {
     if (!m || m.excluido_em) throw manutencaoNaoEncontrada();
     // As peças não são coluna: com elas, a repetição do mesmo pedido fica com o recibo do `operation_id`.
     const pedido = trocaItens ? null : Object.fromEntries(Object.entries(entrada).filter(([k]) => k !== 'operation_id'));
-    await exigirVersaoEsperada(tx, { clienteId: cli, entidade: 'ManutencaoBem', registro: m, versaoEsperada, rotulo: 'A manutenção', pedido: pedido ?? undefined, escalas: { valor_mao_de_obra: CASAS_VALOR, valor_terceiro: CASAS_VALOR } });
+    await exigirVersaoEsperada(tx, { clienteId: cli, entidade: 'ManutencaoBem', registro: m, versaoEsperada, rotulo: 'A manutenção', pedido: pedido ?? undefined });
     const bem = await carregarBemDaManutencao(tx, cli, m.empresa_id, m.bem_id, { exigirAtivo: false });
     const campo = (/** @type {string} */ k, /** @type {any} */ atual) => (entrada[k] !== undefined ? entrada[k] : atual);
     const junto = {
@@ -484,8 +487,8 @@ export const corrigirManutencao = async (contexto, id, corpoPedido) => {
       data_conclusao: campo('data_conclusao', dataPura(m.data_conclusao)),
       leitura: campo('leitura', textoDecimal(m.leitura)),
       oficina_id: campo('oficina_id', m.oficina_id),
-      valor_mao_de_obra: campo('valor_mao_de_obra', textoDecimal(m.valor_mao_de_obra, CASAS_VALOR)),
-      valor_terceiro: campo('valor_terceiro', textoDecimal(m.valor_terceiro, CASAS_VALOR)),
+      valor_mao_de_obra: campo('valor_mao_de_obra', textoDinheiro(m.valor_mao_de_obra)),
+      valor_terceiro: campo('valor_terceiro', textoDinheiro(m.valor_terceiro)),
       horas_parada: campo('horas_parada', textoDecimal(m.horas_parada)),
       plano_id: campo('plano_id', m.plano_id),
       observacao: campo('observacao', m.observacao),
@@ -497,6 +500,8 @@ export const corrigirManutencao = async (contexto, id, corpoPedido) => {
       throw manutencaoInvalida('conclusao_obrigatoria', 'a manutenção concluída precisa da data de conclusão', { field: 'data_conclusao' });
     }
     conferirCorpo(junto);
+    // D-PROD-679: mão de obra e terceiro nas casas da moeda da empresa.
+    await exigirCasasDaMoeda(tx, cli, m.empresa_id, { valor_mao_de_obra: junto.valor_mao_de_obra, valor_terceiro: junto.valor_terceiro }, (campo, casas) => manutencaoInvalida('valor_invalido', `o campo ${campo} tem no máximo ${casas} casas decimais na moeda da fazenda`, { field: campo, casas }));
     const { hoje } = await hojeDaEmpresa(tx, cli, m.empresa_id);
     conferirDatas(hoje, junto);
     // Sem leitura nova na correção, fica a foto gravada (tipo e unidade do medidor daquele dia), mesmo que o cadastro

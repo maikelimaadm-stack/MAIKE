@@ -229,6 +229,16 @@ describe('Diário da máquina — regras', () => {
     assert.equal(await x.saldo(x.ureia), 100);
   });
 
+  test('custo da manutenção nas casas da moeda: dinar aceita 3 casas e recusa 4 (D-PROD-679)', async () => {
+    const x = await cenario();
+    // A troca de moeda pela tela é recusada com estoque já custeado em Real; aqui a empresa já nasce no dinar.
+    await prisma().perfilFinanceiroEmpresa.create({ data: { cliente_id: x.c, empresa_id: x.e.id, pais: 'KW', moeda: 'KWD', locale: 'en-US' } });
+    const man = await x.ok(x.lancar(x.corpoBase('manutencao', { descricao: 'troca de óleo', custo: '10.125' })), 201);
+    assert.equal(man.custo, '10.125');
+    const quatro = await x.lancar(x.corpoBase('manutencao', { descricao: 'troca de óleo', custo: '10.1234' }));
+    assert.deepEqual([quatro.statusCode, razao(quatro)], [422, 'custo_invalido']);
+  });
+
   test('os tipos simples gravam: dia, parada (parou), manutenção (custo com 2 casas) e a sobra no tipo insumos', async () => {
     const x = await cenario();
     const dia = await x.ok(x.lancar(x.corpoBase('dia', { implemento_bem_id: x.grade.id, observacao: 'dia cheio', parou: true, motivo_parada: 'chuva' })), 201);
