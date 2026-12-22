@@ -122,6 +122,22 @@ describe('conversa simulada', () => {
     expect(diz('SELECT * FROM "Usuario"')).toMatch(/Não entendi/);
   });
 
+  it('pede como as pessoas pedem: o módulo já nasce com um formulário que funciona', () => {
+    const c = nova();
+    for (const f of ['Me crie um controle de lançamento de controle de pragas no meu mapa', 'controle de lançamento de controle de pragas', 'quero lançar controle de pragas', 'cria um controle de pragas pra mim']) {
+      const r = c.dizer(c.mesa(), f);
+      expect(r.resposta.fora).toBe(false);
+      expect(r.mesa.pecas[0].documento.nome).toBe('Pragas');
+      expect(r.resposta.proposta.pecas[0].falta_para_publicar).toEqual([]);
+      expect(r.resposta.nao_da.some((x) => /mapa/.test(x))).toBe(/mapa/.test(f));
+    }
+    const x = falar(c, ['Quero um controle de pragas', 'data, responsável, pasto, praga e foto']);
+    expect(rotulos(x)).toEqual(['Data', 'Responsável', 'Observações', 'Pasto', 'Praga', 'Foto']);
+    expect(x.respostas[1].nao_da).toEqual([]);
+    // O que é lançamento de verdade não vira módulo: segue para o MAK IA.
+    expect(c.dizer(c.mesa(), 'quero lançar 50 litros de diesel').resposta.fora).toBe(true);
+  });
+
   it('quem não pode abrir um cadastro não o recebe da conversa: o campo nasce como texto', () => {
     const x = falar(nova({ podeAbrir: (t) => t === 'PRODUTOS' }), ['Crie um módulo de entregas com motorista e produto']);
     expect(modulo(x).campos.map((y) => [y.rotulo, y.tipo])).toEqual([['Motorista', 'texto_curto'], ['Produto', 'vinculo']]);
@@ -130,9 +146,9 @@ describe('conversa simulada', () => {
   it('desfazer volta uma fala por vez; pedido recusado não conta como mudança', () => {
     const c = nova();
     let x = falar(c, ['Quero um controle de visitantes', 'nome, documento e hora de entrada', 'Adicione um campo de placa', 'Publique', 'desfaça']);
-    expect(rotulos(x)).toEqual(['Nome', 'Documento', 'Hora de entrada']);
+    expect(rotulos(x)).toEqual(['Data', 'Responsável', 'Observações', 'Nome', 'Documento', 'Hora de entrada']);
     x = falar(c, ['desfazer', 'desfazer'], x.mesa);
-    expect(modulo(x).campos).toEqual([]);
+    expect(rotulos(x)).toEqual(['Data', 'Responsável', 'Observações']);
     expect(x.respostas[1].nao_da).toEqual(['Não há o que desfazer.']);
   });
 

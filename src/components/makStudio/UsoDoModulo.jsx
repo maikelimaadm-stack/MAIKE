@@ -50,9 +50,10 @@ class RecusaDaLista extends Error {}
 
 /**
  * Usar um módulo criado no MAK Studio: a lista do que foi lançado e o registro aberto, com e sem internet.
- * @param {{ modulo: Disponivel, quem: Quem }} props
+ * @param {{ modulo: Disponivel, quem: Quem, lancar?: boolean, aoAbrirLancamento?: () => void, acaoDoTeste?: React.ReactNode }} props `lancar`: já abre um
+ *   lançamento novo; `acaoDoTeste`: o botão ao lado do aviso de teste
  */
-export default function UsoDoModulo({ modulo, quem }) {
+export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLancamento = () => {}, acaoDoTeste = null }) {
   const def = modulo.documento;
   const cliente = useQueryClient();
   const online = useOnline();
@@ -176,6 +177,15 @@ export default function UsoDoModulo({ modulo, quem }) {
     pode(um, "recusar") ? { key: "recusar", label: t("studio.recusar", "Recusar"), Icone: Recusar, simbolo: sfDaAcao("fechar"), onSelect: () => setPedindoMotivo({ acao: "recusar", registro: um }) } : null,
   ].flatMap((x) => (x ? [x] : [])) : [];
   const podeCriar = pode(null, "criar");
+  const { openNew } = c;
+  const lancou = useRef(false);
+  useEffect(() => {
+    if (!lancar) { lancou.current = false; return; }
+    if (lancou.current) return;
+    lancou.current = true;
+    if (podeCriar) openNew();
+    aoAbrirLancamento();
+  }, [lancar, podeCriar, openNew, aoAbrirLancamento]);
   const guardados = linhas.filter(soNesteAparelho).length;
   const pagina = /** @type {any} */ (cliente.getQueryData([...chave, c.chrome.appliedSearch, c.chromeFooter.pageSize]))?.pages?.[0];
   const completo = pagina?.completo !== false;
@@ -194,7 +204,7 @@ export default function UsoDoModulo({ modulo, quem }) {
     : pagina?.cortada ? t("studio.listaCortada", "Aqui estão os {{quantidade}} registros mais novos. Para achar os outros, use a busca.", { quantidade: numeroNaTela(linhas.length) }) : null;
   const aviso = online && !recado && quem.ambiente !== "teste" ? null : (
     <>
-      {quem.ambiente === "teste" ? <AvisoDeTeste /> : null}
+      {quem.ambiente === "teste" ? <AvisoDeTeste acao={acaoDoTeste} /> : null}
       {online ? null : <p className="mk-uso__faixa" role="status" data-testid="uso-sem-internet"><SemInternet className="h-4 w-4" aria-hidden /> <span>{avisoSemInternet(def, guardados, politica.criar === true && podeCriar)}</span></p>}
       {recado ? <p className="mk-uso__faixa" role="status" data-testid="uso-recado"><span>{recado}</span></p> : null}
     </>

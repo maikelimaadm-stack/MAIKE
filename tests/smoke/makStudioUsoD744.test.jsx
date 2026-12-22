@@ -14,7 +14,7 @@ import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 const estado = vi.hoisted(() => ({ rede: true, largura: 1280, conta: 'cli-1' }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: estado.conta, user: { id: 'u1', nome: 'Dono' } }) }));
 // A chave do servidor vem do usuário da sessão guardado no aparelho, não do AuthContext.
-vi.mock('@/services/sessionService', async (importOriginal) => ({ .../** @type {any} */ (await importOriginal()), getCachedUser: () => ({ id: 'u1', login: 'dono', mak_studio: true }) }));
+vi.mock('@/services/sessionService', async (importOriginal) => ({ .../** @type {any} */ (await importOriginal()), getCachedUser: () => ({ id: 'u1', login: 'dono', mak_studio: true, administrador_fazenda: true }) }));
 vi.mock('@/services/empresaService', async (importOriginal) => ({ .../** @type {any} */ (await importOriginal()), listEmpresas: async () => [{ id: 'emp-1', apelido: 'Demonstração', fuso_horario: 'America/Cuiaba' }] }));
 
 const cadastros = {
@@ -66,6 +66,18 @@ const digitar = (rotulo, valor) => act(async () => { const c = screen.getByLabel
 const enviar = () => act(async () => { fireEvent.submit(screen.getByTestId('uso-formulario')); });
 const guia = (nome) => clicar(screen.getByRole('tab', { name: nome }));
 const escolher = async (testId, opcao) => { await clicar(await screen.findByTestId(testId)); await clicar(await screen.findByRole(estado.largura < 768 && testId.startsWith('previa') ? 'menuitemradio' : 'option', { name: opcao })); };
+
+describe('vindo do Testar', () => {
+  it('abre o lançamento novo uma vez só, em teste, e deixa voltar ao MAK Studio', async () => {
+    const [outro] = await servidor.semear({ pecas: servidor.doModelo('checklist-de-maquinas'), ate: 'teste', alterado_em: '2026-11-16T12:00:00.000Z' });
+    await abrirTela(`/modulocriado?m=${outro}&teste=1&lancar=1`);
+    expect(await screen.findByTestId('uso-formulario')).toBeInTheDocument();
+    expect(screen.getAllByTestId('uso-em-teste')[0]).toHaveTextContent('não entra nos registros de verdade');
+    await clicar(screen.getAllByRole('button', { name: /Cancelar/ })[0]);
+    await waitFor(() => expect(screen.queryByTestId('uso-formulario')).toBeNull());
+    expect(screen.getByTestId('uso-voltar-ao-studio')).toBeInTheDocument();
+  });
+});
 
 describe('a lista', () => {
   it('mostra o que foi lançado, com a situação, a contagem e os totais do módulo', async () => {
@@ -234,6 +246,8 @@ describe('o que a revisão da tela achou', () => {
     const linhas = () => screen.getAllByTestId('uso-linha-celular');
     await waitFor(() => expect(linhas()[0]).toHaveTextContent('Precisa de atenção'));
     expect(linhas()[0]).toHaveTextContent('Ruim');
+    // Daqui em diante é só o serviço: com a tela montada, a fila a atualizaria 200 ms depois, no meio do teste.
+    cleanup();
     const { usoDoStudio } = await import('@/services/usoDoStudioService');
     const quem = { empresa_id: 'emp-1', ambiente: 'real', hoje: '2026-11-16', usuario: { id: 'u1', rotulo: 'Dono' } };
     const modulo = (await usoDoStudio.disponiveis(quem)).find((x) => x.id === id);
@@ -274,7 +288,9 @@ describe('o que a revisão da tela achou', () => {
     await abrirTela(`/modulocriado?m=${id}&teste=1`);
     expect(await screen.findByTestId('uso-em-teste')).toHaveTextContent('não entra nos registros de verdade');
     await clicar(await screen.findByRole('button', { name: 'Nova saída' }));
-    expect(within(await screen.findByTestId('uso-registro')).getByTestId('uso-em-teste')).toBeInTheDocument();
+    await screen.findByTestId('uso-registro');
+    // Uma vez só: com o registro aberto, o aviso continua no topo.
+    expect(screen.getAllByTestId('uso-em-teste')).toHaveLength(1);
   });
   it('sem resposta e sem cópia, a lista diz que não carregou, em vez de "nenhuma saída"', async () => {
     backend = instalarBackendFake(async (req) => { if (/\/studio\/(aparelho|registros)/.test(req.path)) throw new TypeError('Failed to fetch'); return (await servidor.responder(req)) ?? undefined; });

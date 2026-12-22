@@ -38,7 +38,7 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.mk-studio__abas > button[aria-selected="true"] { background: var(--ds-acento); color: var(--ds-acento-sobre); }
+.mk-studio__abas > button[aria-selected="true"], .mk-studio__abas > button[aria-current="page"] { background: var(--ds-acento); color: var(--ds-acento-sobre); }
 /* O fim rola até sair de baixo do botão do MAK IA. */
 .mk-studio__corpo { min-height: 0; flex: 1 1 auto; overflow: auto; }
 .mk-studio__corpo::after { display: block; height: 72px; content: ""; }
@@ -84,6 +84,9 @@
   font-size: 13px;
 }
 .mk-studio__aviso > span { flex: 1 1 200px; }
+/* Onde o módulo está e o passo seguinte: cor de informação, porque não há nada errado. */
+.mk-studio__passo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid var(--ds-info-borda); border-radius: 12px; background: var(--ds-info-fundo); color: var(--ds-info); font-size: 13px; }
+.mk-studio__passo > span { flex: 1 1 200px; }
 
 .mk-studio__modelo { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--ds-borda); border-radius: 12px; background: var(--ds-superficie); text-align: left; }
 .mk-studio__modelo + .mk-studio__modelo { margin-top: 8px; }
@@ -116,7 +119,8 @@
 .mk-uso__situacao { display: flex; }
 .mk-uso__nota > svg, .mk-uso__faixa > svg { flex: none; }
 .mg-b1-form-grid + .mk-uso__nota { margin-top: 14px; }
-.mk-uso__teste { margin-bottom: 8px; }
+.mk-uso__teste { flex-wrap: wrap; margin-bottom: 8px; }
+.mk-uso__teste > span { flex: 1 1 180px; }
 .mk-studio__tirar-item { align-self: end; justify-self: start; }
 .mk-uso__nota.is-erro { border-color: var(--ds-erro-borda); background: var(--ds-erro-fundo); color: var(--ds-erro); }
 .mk-uso__faixa { margin-bottom: 8px; border-color: var(--ds-info-borda); background: var(--ds-info-fundo); color: var(--ds-info); }

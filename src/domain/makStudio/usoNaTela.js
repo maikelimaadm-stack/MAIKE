@@ -59,7 +59,9 @@ export const valorNoRegistro = (c, v, { comUnidade = false } = {}) => {
   if (ehDinheiro(c)) return formatarMoeda(texto);
   const casas = casasDoCampo(/** @type {any} */ (c));
   const unidade = unidadeDoCampo(/** @type {any} */ (c));
-  return `${formatarNumero(texto, { casasMin: casas, casasMax: casas })}${unidade && (comUnidade || !String(c.rotulo).includes(`(${unidade})`)) ? ` ${unidade}` : ''}`;
+  // Três ou quatro casas é o que o tipo aceita, não o que a pessoa pediu: 12 aparece 12, e não 12,0000.
+  const casasMin = Number.isInteger(c.casas) || casas <= 2 ? casas : 0;
+  return `${formatarNumero(texto, { casasMin, casasMax: casas })}${unidade && (comUnidade || !String(c.rotulo).includes(`(${unidade})`)) ? ` ${unidade}` : ''}`;
 };
 /** @param {Record<string, any>} c */
 export const ehDinheiro = (c) => unidadeDoCampo(/** @type {any} */ (c)) === 'moeda' || (c.grandeza ?? tipoDe(c.tipo)?.grandeza) === 'dinheiro';

@@ -1,0 +1,16 @@
+import { t } from "@/lib/i18n";
+
+/**
+ * D-PROD-746 — as partes do MAK Studio. Cada uma é uma tela própria, em arquivos próprios, baixada só quando aberta
+ * (`?parte=<id>`). Para entrar, uma parte acrescenta UMA linha aqui; a página, a faixa de partes e o menu não mudam. Com uma
+ * parte só, a faixa não aparece.
+ *
+ * A tela recebe `{ barra, empresaId }` e põe `barra` no topo: no `listBanner` do Base1 ou acima do conteúdo.
+ * @typedef {{ barra: React.ReactNode, empresaId: string|null }} PropsDaParte
+ * @typedef {{ id: string, readonly rotulo: string, Tela: React.ComponentType<PropsDaParte>|null }} ParteDoStudio `Tela` nula = os módulos, que são da própria página
+ * @type {ReadonlyArray<ParteDoStudio>}
+ */
+export const PARTES_DO_STUDIO = Object.freeze([
+  { id: "modulos", get rotulo() { return t("studio.modulos", "Módulos"); }, Tela: null },
+  // Exemplo: { id: "automacoes", get rotulo() { return t("automacoes.titulo", "Automações"); }, Tela: lazy(() => import("@/components/makAutomacoes/TelaDeAutomacoes")) },
+]);
