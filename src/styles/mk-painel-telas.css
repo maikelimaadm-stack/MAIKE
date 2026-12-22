@@ -56,6 +56,11 @@
     white-space: nowrap;
   }
 
+  /* a letra dos títulos do cadastro vem deste token (base1-tipografia.css) */
+  .mk-painel .mk-painel__titulo {
+    --mk-font-title: 22px;
+  }
+
   /* o cabeçalho das telas que não são lista (Configurações, Permissões): só o título, sem o cartão em volta */
   .mk-painel .mk-painel__cab:not(#mk-p#mk-p#mk-p#mk-p) {
     padding: 6px 4px;
@@ -74,6 +79,18 @@
   .mk-painel .mg-b1-form-header:not(#mk-p#mk-p#mk-p#mk-p) {
     padding: 2px 0 10px;
     border-bottom-color: var(--ds-linha);
+    background: transparent;
+  }
+
+  /* um fio só: o grupo de campos dentro do cartão da aba ou da seção não ganha outro contorno */
+  .mk-painel :is(.b1-aba-cartao, .b1-secao__cartao) {
+    --mk-cartao-fio: none;
+  }
+
+  /* os grupos de campos começam na mesma linha do título */
+  .mk-painel .mk-gf__cartoes:not(#mk-p#mk-p#mk-p#mk-p) {
+    padding-right: 0;
+    padding-left: 0;
     background: transparent;
   }
 

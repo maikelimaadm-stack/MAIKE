@@ -159,6 +159,18 @@ const abrirRegistro = async (/** @type {import('@playwright/test').Page} */ page
   else await page.getByRole('row').filter({ hasText: texto }).first().dblclick();
 };
 
+// D-PROD-727: o cadastro aberto, a tela mais comum do modelo Base1.
+test('cadastro aberto', async ({ page }) => {
+  await page.goto('/produtos');
+  await esperarTela(page, page.getByText('Diesel S10'));
+  await abrirRegistro(page, 'Diesel S10');
+  await expect(page.locator('.mg-form-scroll').getByText('Unidade de Medida').filter({ visible: true }).first()).toBeVisible();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('produto-aberto.png');
+});
+
 // D-PROD-724: a ligação entre o Estoque e o Financeiro.
 test('saída do estoque que gera a conta a receber', async ({ page }) => {
   await telaAlta(page);
