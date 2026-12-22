@@ -9,6 +9,8 @@
  *   combustível (litros, litros por unidade e custo), as manutenções (custo e horas paradas), a depreciação gerencial
  *   do período (prévia linear do cadastro, quando o bem é depreciável) e o custo por unidade do medidor:
  *   (combustível + manutenção + depreciação) ÷ uso.
+ * - D-PROD-760: o abastecimento é um registro só (`abastecimentos`), venha do menu ou do mapa; no `diario` só ficam as
+ *   linhas de abastecimento de antes dela.
  * - D-PROD-644: as manutenções do bem (com peças, mão de obra e terceiro) entram na lista e no resumo; o registro do
  *   diário excluído (exclusão lógica) não aparece nem conta.
  * - Os valores em R$ vão em campos chamados `custo`/`custo_unitario`: o gancho das rotas de `/processos-area` tira de
@@ -227,7 +229,7 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
     prisma.abastecimentoBem.findMany({
       where: { cliente_id: cli, empresa_id: empresaId, bem_id: bem.id, status: 'CONFIRMADO', ...(noPeriodo ? { data_operacional: noPeriodo } : {}) },
       orderBy: [{ data_operacional: 'desc' }, { createdAt: 'desc' }],
-      select: { id: true, numero: true, data_operacional: true, quantidade: true, unidade: true, custo_total: true, medidor_leitura: true, produto: { select: { nome_produto: true } } },
+      select: { id: true, numero: true, data_operacional: true, quantidade: true, unidade: true, custo_total: true, medidor_leitura: true, responsavel_nome: true, area_nome: true, produto: { select: { nome_produto: true } }, maquinaServico: { select: { servico_id: true, tipo_atividade_nome: true, servico: { select: { excluido_em: true } } } } },
     }),
     prisma.servicoConcluido.findMany({ where: { cliente_id: cli, empresa_id: empresaId }, select: { servico_id: true, data: true } }),
     comManutencao
@@ -373,6 +375,10 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
       quantidade: texto(a.quantidade),
       unidade: a.unidade,
       leitura: texto(a.medidor_leitura),
+      operador_nome: a.responsavel_nome ?? null,
+      area_nome: a.area_nome ?? null,
+      servico_id: a.maquinaServico && !a.maquinaServico.servico.excluido_em ? a.maquinaServico.servico_id : null,
+      tipo_atividade_nome: a.maquinaServico && !a.maquinaServico.servico.excluido_em ? a.maquinaServico.tipo_atividade_nome : null,
       custo: texto(a.custo_total, CASAS_DINHEIRO),
     })),
   };

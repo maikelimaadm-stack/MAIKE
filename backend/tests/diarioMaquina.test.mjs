@@ -155,9 +155,12 @@ describe('Diário da máquina — estoque e idempotência', () => {
     assert.deepEqual([r.litros, r.leitura], ['80.0000', null]);
     assert.deepEqual(r.produtos.map((p) => [p.produto_nome, p.unidade, p.quantidade, p.custo]), [['Diesel', 'L', '80.0000', '480.00']]);
     assert.equal(await x.saldo(x.diesel), 420);
-    const linha = await prisma().diarioMaquinaProduto.findFirst({ where: { cliente_id: x.c } });
-    assert.equal(linha.servico_id, x.servico.id);
-    assert.equal(await prisma().abastecimentoBem.count({ where: { cliente_id: x.c } }), 0, 'não usa o abastecimento do patrimônio');
+    // D-PROD-760: um registro só, o do Patrimônio, com a atividade, quem abasteceu, o setor e a área.
+    assert.equal(await prisma().diarioMaquina.count({ where: { cliente_id: x.c } }), 0, 'o diário não guarda outra linha');
+    const a = await prisma().abastecimentoBem.findUnique({ where: { cliente_id_id: { cliente_id: x.c, id: r.id } } });
+    assert.deepEqual([a.servico_id, a.maquina_servico_id, a.responsavel_nome, a.setor_nome, a.area_nome, a.tanque_id, a.status], [x.servico.id, x.ms.id, 'João', 'SETOR', 'PASTO 1', null, 'CONFIRMADO']);
+    const lista = await x.ok(x.req('GET', `${URL_DIARIO}?empresa_id=${x.e.id}&servico_id=${x.servico.id}`));
+    assert.deepEqual(lista, [r], 'a lista do diário mostra o mesmo registro');
 
     const semLitros = await x.lancar(x.corpoBase('abastecimento', { produto_id: x.diesel.id, local_estoque_id: x.galpao.id }));
     assert.deepEqual([semLitros.statusCode, razao(semLitros)], [422, 'litros_obrigatorio']);
@@ -165,7 +168,7 @@ describe('Diário da máquina — estoque e idempotência', () => {
     assert.deepEqual([semDeposito.statusCode, razao(semDeposito)], [422, 'local_estoque_obrigatorio']);
     const falta = await x.lancar(x.corpoBase('abastecimento', { litros: '9000', produto_id: x.diesel.id, local_estoque_id: x.galpao.id }));
     assert.deepEqual([falta.statusCode, falta.json().code], [422, 'ESTOQUE_SALDO_INSUFICIENTE']);
-    assert.equal(await prisma().diarioMaquina.count({ where: { cliente_id: x.c } }), 1);
+    assert.equal(await prisma().abastecimentoBem.count({ where: { cliente_id: x.c } }), 1);
     assert.equal(await x.saldo(x.diesel), 420);
   });
 });
@@ -369,7 +372,7 @@ describe('Diário da máquina — medidor do cadastro (D-PROD-643)', () => {
     await x.ok(x.lancar(k.corpo('abastecimento', { data: '2027-06-11', litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1620' })), 201);
 
     const h = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}`));
-    assert.deepEqual(h.bem.leitura_atual, { leitura: '1620.0000', data: '2027-06-11', origem: 'DIARIO' });
+    assert.deepEqual(h.bem.leitura_atual, { leitura: '1620.0000', data: '2027-06-11', origem: 'ABASTECIMENTO' });
     assert.deepEqual([h.bem.medidor_tipo, h.resumo.unidade, h.resumo.uso], ['ODOMETRO', 'km', '600.0000']);
   });
 
@@ -384,7 +387,8 @@ describe('Diário da máquina — medidor do cadastro (D-PROD-643)', () => {
     const h = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}`));
     assert.equal(h.servicos.length, 1);
     assert.deepEqual([h.servicos[0].id, h.servicos[0].ativo, typeof h.servicos[0].saiu_em], [k.ms2.id, false, 'string']);
-    assert.deepEqual(h.diario.map((d) => d.tipo).sort(), ['abastecimento', 'dia', 'manutencao']);
+    assert.deepEqual(h.diario.map((d) => d.tipo).sort(), ['dia', 'manutencao']);
+    assert.deepEqual(h.abastecimentos.map((a) => [a.quantidade, a.unidade, a.operador_nome, a.servico_id]), [['80.0000', 'L', 'João', x.servico.id]], 'D-PROD-760: o abastecimento aparece uma vez só');
     assert.deepEqual(
       [h.resumo.uso, h.resumo.combustivel.litros, h.resumo.combustivel.litros_por_unidade, h.resumo.combustivel.custo, h.resumo.manutencao.custo, h.resumo.manutencao.horas_parada, h.resumo.custo, h.resumo.custo_unitario],
       ['400.0000', '80.0000', '0.2000', '480.00', '120.00', '2.0000', '600.00', '1.50']

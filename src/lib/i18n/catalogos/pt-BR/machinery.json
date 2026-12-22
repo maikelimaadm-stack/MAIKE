@@ -595,6 +595,7 @@
   "numeroGrandeDemais": "Número grande demais.",
   "numeroInvalidoUseVirgulaParaDecimaisEx": "Número inválido (use vírgula para decimais, ex.: 80,5).",
   "oAbastecimentoFoiCancelado": "o abastecimento foi cancelado",
+  "oAbastecimentoFoiGravadoSemALeitura": "o abastecimento foi gravado sem a leitura do medidor",
   "oAbastecimentoFoiGravadoMasNaoFoi": "O abastecimento{{numero}} foi gravado, mas não foi possível abri-lo agora. Consulte de novo ou abra pela lista; repetir o mesmo envio não grava outro.",
   "oAbastecimentoMudouDesdeQueVoceO": "O abastecimento mudou desde que você o abriu. Recarregue.",
   "oBemEstaInativoReativeOAntes": "O bem está inativo: reative-o antes de abastecer. Nada foi gravado.",

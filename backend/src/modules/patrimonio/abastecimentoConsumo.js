@@ -10,6 +10,8 @@
  * depende do medidor e da unidade: ODOMETRO + L = km/L, ODOMETRO + KG = km/kg,
  * HORIMETRO + L = L/h, HORIMETRO + KG = kg/h. Intervalo com L e KG misturados
  * não tem métrica (`unidades_misturadas`): nunca se soma litro com quilo.
+ * D-PROD-760: a máquina sem tanque cadastrado conta como um tanque só por produto (o diesel não se soma ao arla); o
+ * cheio sem leitura (medidor quebrado) soma na quantidade, mas não abre nem fecha intervalo.
  * CICLOS e SEM_MEDIDOR não têm métrica. Decimal ponta a ponta.
  */
 
@@ -94,6 +96,8 @@ export const avaliarIntervalo = (linha) => {
 const janelaDosCheios = (db, cli, empresaId, bemId, { tanqueId = null, abastecimentoId = null, de = null, ate = null, limite = 20 } = {}) => {
   const filtroBem = bemId !== null ? Prisma.sql`AND a.bem_id = ${bemId}` : Prisma.empty;
   const filtroTanque = tanqueId ? Prisma.sql`AND a.tanque_id = ${tanqueId}` : Prisma.empty;
+  /** O tanque; sem tanque, o produto naquela máquina. */
+  const tanqueOuProduto = Prisma.sql`COALESCE(a.tanque_id, 'produto:' || a.bem_id || ':' || a.produto_id)`;
   const doResultado = [
     ...(abastecimentoId ? [Prisma.sql`c.id = ${abastecimentoId}`] : []),
     ...(de ? [Prisma.sql`c.data_operacional >= ${de}::date`] : []),
@@ -102,21 +106,21 @@ const janelaDosCheios = (db, cli, empresaId, bemId, { tanqueId = null, abastecim
   const filtroId = doResultado.length ? Prisma.sql`WHERE ${Prisma.join(doResultado, ' AND ')}` : Prisma.empty;
   return db.$queryRaw`
     WITH base AS (
-      SELECT a.id, a.numero, a.bem_id, a.tanque_id, a.data_operacional, a.medidor_tipo, a.medidor_leitura, a.quantidade, a.unidade, a.tanque_cheio, a."createdAt",
+      SELECT a.id, a.numero, a.bem_id, a.tanque_id, a.produto_id, ${tanqueOuProduto} AS grupo, a.data_operacional, a.medidor_tipo, a.medidor_leitura, a.quantidade, a.unidade, a.tanque_cheio, a."createdAt",
              SUM(CASE WHEN a.unidade = 'L' THEN a.quantidade ELSE 0 END)
-               OVER (PARTITION BY a.tanque_id ORDER BY a.data_operacional, a.medidor_leitura NULLS FIRST, a."createdAt", a.id) AS acumulado_l,
+               OVER (PARTITION BY ${tanqueOuProduto} ORDER BY a.data_operacional, a.medidor_leitura NULLS FIRST, a."createdAt", a.id) AS acumulado_l,
              SUM(CASE WHEN a.unidade = 'KG' THEN a.quantidade ELSE 0 END)
-               OVER (PARTITION BY a.tanque_id ORDER BY a.data_operacional, a.medidor_leitura NULLS FIRST, a."createdAt", a.id) AS acumulado_kg
+               OVER (PARTITION BY ${tanqueOuProduto} ORDER BY a.data_operacional, a.medidor_leitura NULLS FIRST, a."createdAt", a.id) AS acumulado_kg
       FROM "AbastecimentoBem" a
       WHERE a.cliente_id = ${cli} AND a.empresa_id = ${empresaId} AND a.status = 'CONFIRMADO' ${filtroBem} ${filtroTanque}
     ), cheios AS (
       SELECT b.*, LAG(b.id) OVER w AS ant_id, LAG(b.data_operacional) OVER w AS ant_data, LAG(b.medidor_leitura) OVER w AS ant_leitura,
              LAG(b.medidor_tipo) OVER w AS ant_tipo, LAG(b.acumulado_l) OVER w AS ant_acumulado_l, LAG(b.acumulado_kg) OVER w AS ant_acumulado_kg
-      FROM base b WHERE b.tanque_cheio
-      WINDOW w AS (PARTITION BY b.tanque_id ORDER BY b.data_operacional, b.medidor_leitura NULLS FIRST, b."createdAt", b.id)
+      FROM base b WHERE b.tanque_cheio AND (b.medidor_leitura IS NOT NULL OR b.medidor_tipo = 'SEM_MEDIDOR')
+      WINDOW w AS (PARTITION BY b.grupo ORDER BY b.data_operacional, b.medidor_leitura NULLS FIRST, b."createdAt", b.id)
     )
     SELECT c.*, t.identificador AS tanque_identificador
-    FROM cheios c JOIN "TanqueBem" t ON t.cliente_id = ${cli} AND t.id = c.tanque_id
+    FROM cheios c LEFT JOIN "TanqueBem" t ON t.cliente_id = ${cli} AND t.id = c.tanque_id
     ${filtroId}
     ORDER BY c.data_operacional DESC, c.medidor_leitura DESC NULLS LAST, c."createdAt" DESC, c.id DESC
     LIMIT ${limite}`;
@@ -130,7 +134,7 @@ const janelaDosCheios = (db, cli, empresaId, bemId, { tanqueId = null, abastecim
  */
 export const intervalosDaFazenda = async (db, cli, empresaId, { bemId = null, de = null, ate, limite }) => {
   const linhas = /** @type {any[]} */ (await janelaDosCheios(db, cli, empresaId, bemId, { de, ate, limite }));
-  return linhas.map((l) => ({ bem_id: l.bem_id, tanque_id: l.tanque_id, data: diaDe(l.data_operacional), ...avaliarIntervalo(l) }));
+  return linhas.map((l) => ({ bem_id: l.bem_id, tanque_id: l.tanque_id, produto_id: l.produto_id, data: diaDe(l.data_operacional), ...avaliarIntervalo(l) }));
 };
 
 /**
@@ -147,6 +151,7 @@ export const consumoDoAbastecimento = async (db, cli, row) => {
   if (!row.tanque_cheio) {
     return { situacao: 'DADOS_INSUFICIENTES', motivo: 'nao_e_tanque_cheio', ...(metricaDoMedidor(row.medidor_tipo, row.unidade) ?? SEM_METRICA), ...vazio };
   }
+  if (row.medidor_leitura === null) return { situacao: 'DADOS_INSUFICIENTES', motivo: 'sem_leitura', ...(metricaDoMedidor(row.medidor_tipo, row.unidade) ?? SEM_METRICA), ...vazio };
   const [linha] = /** @type {any[]} */ (await janelaDosCheios(db, cli, row.empresa_id, row.bem_id, { tanqueId: row.tanque_id, abastecimentoId: row.id, limite: 1 }));
   if (!linha) throw new Error(`consumo: abastecimento ${row.id} ausente da janela do tanque`);
   return { ...avaliarIntervalo(linha), metodologia: METODOLOGIA_CONSUMO };
@@ -192,7 +197,7 @@ export const consumoDoBem = async (contexto, query) => {
       return {
         abastecimento_id: l.id,
         numero: l.numero,
-        tanque: { id: l.tanque_id, identificador: l.tanque_identificador },
+        tanque: { id: l.tanque_id ?? null, identificador: l.tanque_identificador ?? '—' },
         abastecimento_inicial_id: a.abastecimento_inicial_id,
         data_inicial: l.ant_id ? diaDe(l.ant_data) : null,
         data_final: diaDe(l.data_operacional),

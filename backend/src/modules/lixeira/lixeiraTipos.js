@@ -130,6 +130,8 @@ export const TIPOS_DA_LIXEIRA = /** @type {Readonly<Record<string, TipoDaLixeira
   ApontamentoAtividade: refazer('Atividade', todas(tela(T.LANCAR_ATIVIDADE), tela(T.LANCAR_ATIVIDADE, 'novo'))),
   ApontamentoEtapa: refazer('Atividade do planejamento', todas(tela(T.PROCESSOS_AREA), novoOuSalvar(T.PROCESSOS_AREA)), { trilha: 'ApontamentoAtividade' }),
   DiarioMaquina: refazer('Diário de máquina', todas(tela(T.LANCAR_ATIVIDADE), tela(T.LANCAR_ATIVIDADE, 'novo'))),
+  // D-PROD-760: o excluído no diário da máquina (o cancelado em Abastecimentos continua lá, à vista).
+  AbastecimentoBem: refazer('Abastecimento', todas(tela(T.LANCAR_ATIVIDADE), tela(T.LANCAR_ATIVIDADE, 'novo'))),
   ManutencaoBem: refazer('Manutenção', (aut) =>
     MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir')) && (MANUTENCAO.some((t) => telaPermite(aut, t, 'novo')) || telaPermite(aut, T.PATRIMONIO_BENS, 'salvar'))),
   PlanoManutencaoBem: refazer('Plano de manutenção', (aut) => MANUTENCAO.some((t) => telaPermite(aut, t, 'excluir')), { voltaIgual: true }),

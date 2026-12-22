@@ -595,6 +595,7 @@
   "numeroGrandeDemais": "Número demasiado grande.",
   "numeroInvalidoUseVirgulaParaDecimaisEx": "Número no válido (use coma para los decimales, ej.: 80,5).",
   "oAbastecimentoFoiCancelado": "la carga de combustible fue cancelada",
+  "oAbastecimentoFoiGravadoSemALeitura": "el abastecimiento se registró sin la lectura del medidor",
   "oAbastecimentoFoiGravadoMasNaoFoi": "La carga de combustible{{numero}} se guardó, pero no se pudo abrir ahora. Consulte de nuevo o ábrala desde la lista; repetir el mismo envío no guarda otra.",
   "oAbastecimentoMudouDesdeQueVoceO": "La carga de combustible cambió desde que usted la abrió. Vuelva a cargar la página.",
   "oBemEstaInativoReativeOAntes": "El bien está inactivo: reactívelo antes de cargar combustible. No se guardó nada.",

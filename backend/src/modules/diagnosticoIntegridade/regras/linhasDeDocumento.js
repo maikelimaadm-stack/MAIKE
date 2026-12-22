@@ -45,7 +45,8 @@ export const linhasDeDocumento = (cli) => Prisma.sql`
     FROM "AjusteEstoqueItem" i JOIN "AjusteEstoque" d ON d.cliente_id = i.cliente_id AND d.id = i.ajuste_id
    WHERE i.cliente_id = ${cli} AND i.movimentacao_estoque_id IS NOT NULL
   UNION ALL
-  SELECT 'AbastecimentoBem', b.id, b.empresa_id, b.id, b.produto_id, b.local_estoque_id, b.quantidade, 'Saída', ${ORIGEM_ABASTECIMENTO}::text,
+  -- a versão anterior de um abastecimento corrigido (D-PROD-760) guarda a saída antiga, que nasceu no registro vivo
+  SELECT 'AbastecimentoBem', b.id, b.empresa_id, COALESCE(b.versao_de_id, b.id), b.produto_id, b.local_estoque_id, b.quantidade, 'Saída', ${ORIGEM_ABASTECIMENTO}::text,
          b.movimentacao_estoque_id, b.movimentacao_estorno_id, b.status = 'CONFIRMADO', b.custo_total
     FROM "AbastecimentoBem" b WHERE b.cliente_id = ${cli} AND b.movimentacao_estoque_id IS NOT NULL
   UNION ALL

@@ -16712,4 +16712,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
 
+## D-PROD-760 — Abastecimento único: o mesmo registro no menu e no mapa (servidor)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (CONTRACT aditiva `20270109100000_abastecimento_unico`), sem CSS e sem tela nova · **Base:** D-PROD-159, D-PROD-162, D-PROD-211, D-PROD-314, D-PROD-531, D-PROD-608, D-PROD-644, D-PROD-730
+
+- **Contexto:** o abastecimento tinha dois registros, o do menu (`AbastecimentoBem`) e o do mapa (`DiarioMaquina`), com campos, regras e telas diferentes. O proprietário pediu a tela do menu igual ao lançamento do mapa. Relatório: [`MAIKE-ABASTECIMENTO-UNICO-D760-REPORT.md`](./MAIKE-ABASTECIMENTO-UNICO-D760-REPORT.md); aplicação: [`MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md`](./MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md).
+- **Decisão:** (1) **um registro só, `AbastecimentoBem`**, com a atividade (a máquina do serviço), o responsável, o setor e a área, todos opcionais. O diário lança, mostra, corrige e exclui esse registro no formato de sempre dele. (2) O corpo sem `tanque_id` é o lançamento novo: o servidor acha o tanque ou grava sem. (3) A leitura do mesmo dia não barra; medidor quebrado, salto grande e abastecimento parecido voltam para a pessoa confirmar. (4) Corrigir no próprio registro, com a saída antiga guardada fora de vista (`versao_de_id`). (5) LT, LITRO e LITROS valem como L no abastecimento; o cadastro não muda. (6) Quem lança pelo mapa também lança e corrige aqui, sem valores se não tem "ver custo".
+- **Quem lê abastecimento** usa `AbastecimentoBem` com `status = 'CONFIRMADO'` e `versao_de_id` nulo, e aceita tanque e leitura nulos. Não soma o tipo `abastecimento` do diário de novo.
+- **Alternativa recusada:** manter os dois registros e juntar na tela. Consumo, estoque, relatórios e automações teriam de somar duas fontes para sempre.
+- **Preservado:** o corpo com `tanque_id` (o aplicativo instalado), o posto externo, o cancelamento, o "só o último" do estoque (D-PROD-314) e as linhas antigas do diário.
+- **R10:** `cliente_id` em toda consulta, FKs compostas e índices com ele na frente.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. A tela vem em outra PR. Sem build.
+- **Reversão:** reverter o commit; o banco pode ficar. Runbook, §5.
+- **Testes:** `abastecimentoUnico` (novo), `diarioMaquina`, `lixeiraMaquinas`, `patrimonioP1Abastecimentos` e os das migrations.
+
 <!-- Próxima decisão: D-PROD-657 -->

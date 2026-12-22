@@ -296,6 +296,16 @@ describe('consumo por máquina', () => {
     assert.deepEqual(await ler([], [lancado('t', '2027-06-01', '1500', '80'), lancado('t', '2027-06-02', '1500', '80')]), []);
     await assert.rejects(ler([], [lancado('t', '2027-06-01', '1', '1'), lancado('t', '2027-06-02', '2', '1')], 2), (e) => e.codigo === 'CONSULTA_GRANDE_DEMAIS');
   });
+
+  test('sem tanque (D-PROD-760): cada produto é uma conta; o que entrou sem leitura no meio soma, nas pontas não', async () => {
+    const semTanque = (produto_id, d, leitura, quantidade) => ({ ...lancado(null, d, leitura, quantidade), produto_id });
+    assert.deepEqual(await ler([{ ...cheio('m', null, '1000', '1010', '100'), produto_id: 'diesel' }, { ...cheio('m', null, '1000', '1010', '5'), produto_id: 'arla' }]), [['TANQUE_CHEIO', 1, 100, 10]]);
+    assert.deepEqual(await ler([], [
+      semTanque('diesel', '2027-06-01', null, '7'), semTanque('diesel', '2027-06-02', '1500', '80'), semTanque('diesel', '2027-06-03', null, '30'),
+      semTanque('diesel', '2027-06-05', '1540', '100'), semTanque('diesel', '2027-06-06', null, '9'),
+    ]), [['ESTIMADO', 1, 130, 40]]);
+    assert.deepEqual(await ler([], [semTanque('diesel', '2027-06-01', null, '7'), semTanque('diesel', '2027-06-02', '1500', '80')]), []);
+  });
 });
 
 describe('permissão, isolamento e recusas', () => {
