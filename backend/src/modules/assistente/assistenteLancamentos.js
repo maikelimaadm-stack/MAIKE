@@ -146,11 +146,12 @@ export const lerVale = (vale, auth, agora = Date.now()) => {
 
 // ─── cartão: nomes lidos do banco, no tenant ────────────────────────────────
 
-/** O símbolo da moeda da fazenda, só enquanto o cartão é escrito (escrever é síncrono: não há mistura entre pedidos). */
-let simboloAgora = 'R$';
-/** @template T @param {string} simbolo @param {() => T} fn @returns {T} */
-const comSimbolo = (simbolo, fn) => { const antes = simboloAgora; simboloAgora = simbolo; try { return fn(); } finally { simboloAgora = antes; } };
-const MOEDA = (v) => `${simboloAgora} ${String(v).replace('.', ',')}`;
+const REAL = (/** @type {any} */ v) => `R$ ${String(v).replace('.', ',')}`;
+/** Como a fazenda escreve dinheiro, só enquanto o cartão é escrito (escrever é síncrono: não há mistura entre pedidos). */
+let dinheiroAgora = REAL;
+/** @template T @param {(v: any) => string} dinheiro @param {() => T} fn @returns {T} */
+const comDinheiro = (dinheiro, fn) => { const antes = dinheiroAgora; dinheiroAgora = dinheiro; try { return fn(); } finally { dinheiroAgora = antes; } };
+const MOEDA = (/** @type {any} */ v) => dinheiroAgora(v);
 const NUM = (v) => String(v).replace('.', ',');
 const DATA = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v));
 /** Desconto ou acréscimo: `{ tipo, valor | percentual }` (D-PROD-672). @param {any} a */
@@ -500,11 +501,12 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   return linhas;
 };
 
-/** O símbolo da moeda da fazenda, como o país dela escreve. @param {string} clienteId @param {string} empresaId */
-const simboloDaFazenda = async (clienteId, empresaId) => {
+/** Como o país da fazenda escreve a moeda dela. @param {string} clienteId @param {string} empresaId @returns {Promise<(v: any) => string>} */
+const dinheiroDaFazenda = async (clienteId, empresaId) => {
   const p = await getPrismaClient().perfilFinanceiroEmpresa.findUnique({ where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } }, select: { moeda: true, locale: true } });
-  if (!p || p.moeda === 'BRL') return 'R$';
-  try { return new Intl.NumberFormat(p.locale, { style: 'currency', currency: p.moeda }).formatToParts(1).find((x) => x.type === 'currency')?.value ?? p.moeda; } catch { return p.moeda; }
+  if (!p || p.moeda === 'BRL') return REAL;
+  const f = new Intl.NumberFormat(p.locale, { style: 'currency', currency: p.moeda, maximumFractionDigits: 8 });
+  return (v) => (/^-?\d+(\.\d+)?$/.test(String(v)) ? f.format(/** @type {any} */ (String(v))) : `${p.moeda} ${v}`);
 };
 
 /**
@@ -637,8 +639,8 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       const passo = pendentes.length + 1;
       const ordem = passo > 1 ? [{ rotulo: 'Ordem', valor: `Passo ${passo}: confirme depois do passo ${passo - 1} (${pendentes[pendentes.length - 1].titulo})` }] : [];
       const juntas = avisos.map((a) => ({ rotulo: 'No destino', valor: a }));
-      const simbolo = await simboloDaFazenda(contexto.auth.clienteId, empresaId);
-      const linhas = [...ordem, ...(registro ? [registro] : []), ...comSimbolo(simbolo, () => linhasDoPapel(papeis, pedido)), ...(extra.linhas ?? comSimbolo(simbolo, () => linhasDoCartao(semRepetirAConta(op.id, pedido), nomes, previa))), ...juntas];
+      const dinheiro = await dinheiroDaFazenda(contexto.auth.clienteId, empresaId);
+      const linhas = [...ordem, ...(registro ? [registro] : []), ...comDinheiro(dinheiro, () => linhasDoPapel(papeis, pedido)), ...(extra.linhas ?? comDinheiro(dinheiro, () => linhasDoCartao(semRepetirAConta(op.id, pedido), nomes, previa))), ...juntas];
       // Nunca se corta: o que não cabe num cartão não se confirma (D-PROD-754).
       if (linhas.length > MAX_LINHAS_DO_CARTAO) throw erro('ficou grande demais para um cartão só; divida em partes');
       const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo: pedido, n: passo, ...(papeis ? { d: papeis.ids, g: papeis.usado ? null : grupo } : {}), exp: Date.now() + VALIDADE_VALE_MS });

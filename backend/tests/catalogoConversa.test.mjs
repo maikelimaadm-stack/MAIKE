@@ -2,6 +2,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { Prisma } from '@prisma/client';
+
 import { criarApp, encerrar } from './helpers.mjs';
 import { descobrir, problemasDaConversa, resumoParaIA, semContrato } from '../../compartilhado/interacoes/index.js';
 import { CATALOGO, montarCatalogo, operacaoPermitida } from '../src/catalogoSistema/catalogoSistema.js';
@@ -48,4 +50,13 @@ test('leitor de cadastro declarado por módulo: forma conferida', () => {
   const com = (leitor) => { const m = structuredClone(base); m.cadastros[0].leitor = leitor; return () => montarCatalogo([m]); };
   assert.doesNotThrow(com({ campo: 'pivo_id', modelo: 'pivo', nome: 'nome', por_empresa: true }));
   for (const ruim of [{}, { campo: 'pivo', modelo: 'pivo', nome: 'nome', por_empresa: true }, { campo: 'pivo_id', modelo: '$queryRaw', nome: 'nome', por_empresa: true }, { campo: 'pivo_id', modelo: 'pivo', nome: 'nome' }]) assert.throws(com(ruim), /leitor inválido/);
+});
+
+test('o que se procura pelo papel existe no banco, e a reserva de um documento aponta uma operação de verdade', () => {
+  const modelos = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.name[0].toLowerCase() + m.name.slice(1), new Set(m.fields.map((f) => f.name))]));
+  const leitores = [...CATALOGO.cadastros, ...CATALOGO.modulos.flatMap((m) => m.conversa?.procuras ?? [])].filter((c) => c.leitor).map((c) => c.leitor);
+  assert.ok(leitores.length >= 2);
+  for (const l of leitores) for (const c of [l.nome, ...(l.outros_nomes ?? []), ...(l.codigos ?? []), ...(l.ativo ? [l.ativo] : []), ...(l.por_empresa ? ['empresa_id'] : [])]) assert.ok(modelos.get(l.modelo)?.has(c), `${l.modelo}.${c}`);
+  const operacoes = new Set(CATALOGO.operacoes.map((o) => o.id));
+  for (const m of CATALOGO.modulos) for (const d of Object.values(m.conversa?.operacoes ?? {})) for (const doc of d.documentos ?? []) if (doc.reserva_de) assert.ok(operacoes.has(doc.reserva_de), doc.reserva_de);
 });

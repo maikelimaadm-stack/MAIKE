@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
-import { conferirContas, conferirLeitura, decidir, descobrir, formularioDeLeitura, juntarLeituras, normalizarMensagem, problemasDaConversa, resumoParaIA, semContrato } from '../../compartilhado/interacoes/index.js';
+import { camposDaOperacao, camposDoDocumento, conferirContas, conferirLeitura, decidir, descobrir, formularioDeLeitura, juntarLeituras, normalizarMensagem, problemasDaConversa, resumoParaIA, semContrato } from '../../compartilhado/interacoes/index.js';
 import { LIMITES, emPartes, lerAviso, montarEnvios, situacaoMaisNova } from '../../compartilhado/interacoes/canais/whatsapp.js';
 import { criarSimulador } from '../../compartilhado/interacoes/canais/simulador.js';
 import { assinar, assinaturaConfere, responderDesafio } from '../src/plataforma/porta/assinaturaMeta.js';
@@ -280,4 +280,23 @@ test('confirmação: a mesma proposta executa uma vez só', () => {
   const t = { acao: 'confirmar', versao: 2, pessoa: 'ana', empresa: 'f1', canal: 'whatsapp', agora: '2026-12-22T12:00:00Z' };
   assert.equal(decidir(p, t).efeito, 'executar');
   for (const [mp, mt] of [[{ estado: 'executando' }, {}], [{ estado: 'feita' }, {}], [{ estado: 'incerta' }, {}], [{}, { versao: 1 }], [{}, { pessoa: 'beto' }], [{}, { canal: 'chat' }], [{}, { empresa: 'f2' }], [{}, { agora: '2026-12-22T12:15:00Z' }], [{}, { acao: 'apagar' }]]) assert.equal(decidir({ ...p, ...mp }, { ...t, ...mt }).efeito, 'nenhum');
+});
+
+describe('campos de um documento', () => {
+  const { nomes } = IRRIGACAO.conversa.operacoes['irrigacao.registrar'];
+  const schema = { type: 'object', required: ['numero', 'itens'], properties: { numero: { type: 'string' }, itens: { type: 'array', items: { type: 'object', required: ['quantidade', 'local_id'], properties: { quantidade: { type: 'string', pattern: '^\\d+(\\.\\d+)?$' }, local_id: { type: 'string' } } } }, conta: { type: 'object', required: ['documento'], properties: { documento: { type: 'object', required: ['parcelas', 'natureza_id'], properties: { natureza_id: { type: 'string' }, parcelas: { type: 'array', items: { type: 'object', required: ['valor'], properties: { valor: { type: 'string', pattern: '^\\d+(\\.\\d+)?$' } } } } } } } } } };
+  const modulo = (documento) => ({ ...IRRIGACAO, conversa: { ...IRRIGACAO.conversa, operacoes: { 'irrigacao.registrar': { nomes, documentos: [documento] } } } });
+  const problemas = (documento) => problemasDaConversa(modulo(documento), () => schema);
+  test('só o pedaço declarado é pedido e conta como faltando', () => {
+    const campos = camposDoDocumento(camposDaOperacao(schema, {}, 'pt-BR'), ['itens.quantidade', 'conta.documento.parcelas']);
+    assert.deepEqual(campos.map((c) => [c.id, c.campos.map((f) => f.id)]), [['itens', ['quantidade']], ['conta', ['documento']]]);
+    const r = conferirLeitura({ itens: [{ quantidade: { valor: '2', pagina: 1, trecho: '2', certeza: 'certa' } }], conta: { documento: { parcelas: [{ valor: { valor: '5', pagina: 1, trecho: '5,00', certeza: 'certa' } }] } } }, { campos, paginas: 1, escrita: { numero: 'virgula' } });
+    assert.equal(r.segura, true, JSON.stringify(r)); assert.deepEqual(r.valores.conta, { documento: { parcelas: [{ valor: '5' }] } });
+    assert.equal(conferirLeitura({ itens: [], conta: { documento: { parcelas: [] } } }, { campos, paginas: 1 }).valores.conta, undefined, 'grupo vazio não existe');
+  });
+  test('caminho que a rota não tem, chave desconhecida e reserva de si mesmo são recusados', () => {
+    const d = (extra) => ({ tipo: 'nota', formas: ['imagem'], campos: ['itens.quantidade'], ...extra });
+    assert.deepEqual(problemas(d({ conta: true, nomes: { 'pt-BR': 'nota' } })), []);
+    for (const ruim of [{ campos: ['itens.preco'] }, { campos: ['conta.parcelas'] }, { campos: ['itens.empresa_id'] }, { extra: 1 }, { reserva_de: 'irrigacao.registrar' }]) assert.ok(problemas(d(ruim)).length, JSON.stringify(ruim));
+  });
 });

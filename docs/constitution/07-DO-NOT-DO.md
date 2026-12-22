@@ -266,3 +266,10 @@ Violação exige **rollback**, não flexibilização da regra.
 > `custo_unitario` das camadas **disponíveis**, feita só pelo motor, na mesma transação do movimento que altera o poço, é
 > o mecanismo do método e não é reescrita de histórico. Texto proposto pelo agente; vale só com a aprovação explícita
 > do proprietário no merge manual (`00-CONSTITUICAO.md` §4).
+
+> **Nota proposta (D-PROD-757):** na nota D-PROD-259, "entrada por nota fiscal" e "criar título ou conta a pagar a partir
+> dela" passam a permitir, nos limites da decisão, que a foto ou o PDF de uma nota seja a origem de uma entrada manual,
+> com a conta a pagar gerada na mesma gravação (D-PROD-673), sempre conferida e confirmada por uma pessoa. Continua
+> proibido: emitir, manifestar ou cancelar nota; apurar imposto ou crédito fiscal; gravar sem a confirmação de uma pessoa;
+> criar uma segunda conta ou uma segunda entrada para a mesma nota. Texto redigido pelo agente; vale só com a aprovação
+> explícita do proprietário no merge (`00-CONSTITUICAO.md` §4).

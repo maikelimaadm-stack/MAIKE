@@ -10,6 +10,11 @@ import { acoes, linhaTela, montarTenant, opId, prisma } from './gestaoP3Cenario.
 import { definirFabricaClienteOpenAI } from '../src/modules/assistente/provedores/openaiResponses.js';
 import { definirDeposito, depositoEmMemoria } from '../src/modules/assistente/documentos/armazenamentoDocumentos.js';
 import { quemE } from '../src/modules/assistente/documentos/cadastrosDoDocumento.js';
+import { definirRede, criarRedeSimulada } from '../src/modules/canais/whatsappRede.js';
+import { configDoCanal } from '../src/modules/canais/canaisConfig.js';
+import { esquecerEstranhos, tratarFila } from '../src/modules/canais/canalFila.js';
+import { criarSimulador } from '../../compartilhado/interacoes/canais/simulador.js';
+import { assinar } from '../src/plataforma/porta/assinaturaMeta.js';
 import { comContaDaEntrada } from '../src/modules/assistente/contaDaEntrada.js';
 import { contaDoCorpo } from '../../compartilhado/interacoes/index.js';
 
@@ -58,14 +63,14 @@ const ia = ({ dados = null, chave = NA_ENTRADA, turnos = [] }) => {
     }
     const t = turnos[Math.min(pedidos.conversa.length, turnos.length - 1)]; pedidos.conversa.push(p);
     const output = typeof t === 'string' ? [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: t }] }] : t.map(([name, args], i) => ({ type: 'function_call', id: `fc_${i}`, call_id: `c${pedidos.conversa.length}_${i}`, name, arguments: JSON.stringify(args), status: 'completed' }));
-    return (async function* eventos() { yield { type: 'response.completed', response: { model: 'modelo-de-teste', status: 'completed', usage, output } }; }());
+    return (async function* eventos() { if (typeof t === 'string') yield { type: 'response.output_text.delta', delta: t }; yield { type: 'response.completed', response: { model: 'modelo-de-teste', status: 'completed', usage, output } }; }());
   } } }));
   return pedidos;
 };
 
 const chamar = (token, method, url, payload) => app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) });
-const cenario = async () => {
-  const x = await montarTenant(app);
+const cenario = async (opcoes) => {
+  const x = await montarTenant(app, opcoes);
   await prisma().fornecedor.update({ where: { id: x.e1.forn.id }, data: { cnpj: CNPJ } });
   const motivos = (await A.ok(A.req('GET', '/estoque/motivos-entrada', x.token))).items;
   ligar(x.admId);
@@ -296,6 +301,52 @@ describe('comprovante de pagamento', () => {
     const [c2] = (await perguntar(x, id2, 'sim, paguei os dois juntos', { token: outra.token })).acoes;
     assert.match(c2.linhas.find((l) => l.rotulo === 'Atenção').valor, /já foi usado/);
     assert.equal(await prisma().liquidacaoFinanceira.count({ where: { cliente_id: x.c } }), 1);
+  });
+});
+
+describe('outro país', () => {
+  test('nota em inglês e dólar: a escrita e o símbolo são os da fazenda', async () => {
+    const x = await cenario({ perfil: { pais: 'US', moeda: 'USD', locale: 'en-US' } }); const id = await enviar(x, { nome: 'invoice.jpg' });
+    const dados = { fornecedor_id: nota(x).fornecedor_id, documento_numero: v('INV-7', 'Invoice INV-7'), itens: [{ produto_id: v(x.e1.milho.nome_produto), unidade: v('KG'), quantidade: v('1234', '1,234 KG'), custo_unitario: v('1.5', '1.50') }], financeiro: { documento: { data_emissao: v('2027-06-09', 'Date 06/09/2027'), parcelas: [{ vencimento: v('2027-07-10', 'Due 07/10/2027'), valor: v('1851', '1,851.00') }] } }, papel: { total: v('1851', 'TOTAL $1,851.00'), moeda: v('USD', 'US$') } };
+    ia({ dados }); const lida = await ler(x, id);
+    assert.deepEqual([lida.segura, lida.contas.fecha, lida.avisos], [true, true, []], JSON.stringify(lida.duvidosos));
+    ia({ turnos: [preparar(corpoDe(x, lida)), 'Check it.'] });
+    const [c] = (await perguntar(x, id)).acoes; const ver = c.linhas.map((l) => `${l.rotulo}: ${l.valor}`).join('\n');
+    assert.ok(ver.includes('Conta a pagar: $1,851.00') && !ver.includes('R$'), ver);
+  });
+});
+
+describe('a nota inteira pelo WhatsApp, no simulado', () => {
+  test('foto, prévia, Confirmar tocado duas vezes, comprovante; e a foto encaminhada de novo não lança outra vez', async () => {
+    const x = await cenario(); const rede = criarRedeSimulada(); definirRede(rede); esquecerEstranhos();
+    Object.assign(process.env, { MAK_IA_WHATSAPP_MODO: 'simulado', MAK_IA_WHATSAPP_PILOTO: x.admId });
+    try {
+      const sim = criarSimulador({ conta: 'simulado', usuario: `BR.${x.admId}`, telefone: '5565977776666', inicio: Math.floor(Date.now() / 1000) - 60 });
+      const entregar = async (aviso) => { const corpo = Buffer.from(JSON.stringify(aviso)); const antes = rede.saidas.length; assert.equal((await app.inject({ method: 'POST', url: '/canais/whatsapp/aviso', payload: corpo, headers: { 'content-type': 'application/json', 'x-hub-signature-256': assinar(corpo, configDoCanal().segredo) } })).statusCode, 200); await tratarFila(app); return rede.saidas.slice(antes).map((s) => s.corpo); };
+      const texto = (c) => c.text?.body ?? c.interactive.body.text;
+      const { codigo } = (await chamar(x.token, 'POST', '/conta/whatsapp/codigo')).json();
+      assert.match(texto((await entregar(sim.texto(codigo)))[0]), /está ligado/);
+      const [e2] = [x.e2.id];
+      assert.match(texto((await entregar(sim.texto('oi'))).at(-1)), /Em qual empresa/); await entregar(sim.botao(`mak:empresa:${x.e1.id}`, 'E1')); assert.notEqual(e2, x.e1.id);
+
+      const foto = (n) => { rede.midias.set(`foto-${n}`, Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('a mesma nota')])); return sim.foto({ id: `foto-${n}`, mime: 'image/jpeg', legenda: 'lança pra mim' }); };
+      const doPapel = nota(x); const plano = (o) => Object.fromEntries(Object.entries(o).filter(([, y]) => y).map(([k, y]) => [k, Array.isArray(y) ? y.map(plano) : typeof y.valor === 'object' || !('trecho' in y) ? plano(y) : y.valor]));
+      const v2 = plano(doPapel);
+      const corpo = { ...corpoDe(x, { valores: v2, cadastros: [{ cadastro: 'parceiro', id: x.e1.forn.id, onde: [] }, { id: x.e1.sal.id, onde: ['itens[1].produto_id'] }, { id: x.e1.milho.id, onde: ['itens[2].produto_id'] }] }) };
+      ia({ dados: doPapel, turnos: [preparar(corpo), 'Preparei.'] });
+      const cartao = (await entregar(foto(1))).at(-1);
+      assert.match(texto(cartao), /E1/); assert.deepEqual(await contar(x.c), NADA);
+      const botao = cartao.interactive.action.buttons.map((b) => b.reply.id).find((b) => b.startsWith('mak:confirmar:'));
+      const toque = sim.botao(botao, 'Confirmar');
+      const feito = await entregar(sim.juntar(toque, toque)); await entregar(sim.botao(botao, 'Confirmar'));
+      assert.match(texto(feito.at(-1)), /nº/i);
+      assert.deepEqual(await contar(x.c), { entradas: 1, contas: 1, titulos: 2, movimentos: 2 });
+
+      const p = ia({ dados: doPapel, turnos: [preparar(corpo), 'Essa nota já foi lançada. É para lançar de novo?'] });
+      assert.match(texto((await entregar(foto(2))).at(-1)), /já foi lançada/);
+      assert.match(respostaDaFerramenta(p), /ja_usado/); assert.equal(p.leitura.length, 0, 'o mesmo arquivo não se paga duas vezes');
+      assert.deepEqual(await contar(x.c), { entradas: 1, contas: 1, titulos: 2, movimentos: 2 });
+    } finally { delete process.env.MAK_IA_WHATSAPP_MODO; delete process.env.MAK_IA_WHATSAPP_PILOTO; definirRede(null); }
   });
 });
 

@@ -16798,6 +16798,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** esvaziar `MAK_IA_WHATSAPP_MODO`.
 - **Testes:** `canalWhatsapp` (IA e rede de mentira) e `interacoes`.
 
+## D-PROD-757 — Da nota ao estoque e à conta a pagar, numa gravação só (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), dentro da migração ainda não aplicada da D-PROD-755, desligado por padrão · **Base:** D-PROD-672, D-PROD-673, D-PROD-753, D-PROD-754, D-PROD-755
+
+- **Decisão:** (1) nota com mercadoria tem um caminho só: a entrada do estoque com `financeiro`, que grava a entrada e a conta a pagar na mesma transação (D-PROD-673). Não se cria outra conta para a mesma nota. (2) Pela conversa, a metade financeira não se escreve: produto, quantidade, valor, desconto, despesa, fornecedor e número são copiados da entrada pelo servidor (`contaDaEntrada.js`); a pessoa informa vencimentos e rateio. A rota aceita as duas metades sem comparar uma com a outra, e aqui elas não têm como divergir. (3) Quem não lança estoque recebe a mesma nota como RASCUNHO na Central: sem estoque e sem título até alguém com a permissão confirmar. Nota de serviço também é rascunho. (4) Quem é cada nome do papel sai do cadastro de agora: vale o código impresso (CNPJ, CPF, código de barras) ou o nome igual, de um registro só. Parecido, repetido e desativado, a pessoa escolhe; o que não existe se oferece para cadastrar, só a quem pode. (5) Os totais impressos são lidos à parte e nunca vão para a rota: o cartão diz quando o lançamento não soma o que o papel soma. (6) O arquivo que já deu origem a um lançamento fica marcado, para qualquer pessoa da fazenda; usar de novo na mesma operação pede que a pessoa diga, e o cartão mostra.
+- **Sem módulo no motor:** o que se procura, em que coluna e por qual código vem do `leitor` que o módulo declara (`cadastros` ou `conversa.procuras`); os campos lidos, por caminho (`itens.quantidade`), vêm da declaração do documento.
+- **Alternativa recusada:** lançar a entrada e, depois, a conta em dois cartões. Uma queda no meio deixaria a mercadoria sem a conta, ou a conta duas vezes.
+- **Constituição:** a nota é a ORIGEM de um lançamento que já existe na tela, lida e conferida por uma pessoa. Não há emissão, manifestação, apuração de imposto nem crédito fiscal. Nota proposta em `07-DO-NOT-DO.md`; vale com a aprovação do dono no merge.
+- **Fica de fora:** item sem produto no cadastro dentro da mesma nota, devolução, e o preço de venda do produto.
+- **Reversão:** `MAK_IA_DOCUMENTOS_ENABLED=false`.
+- **Testes:** `notaFiscalConversa` (rotas e banco reais, IA de mentira), `assistenteDocumentos`, `interacoes`, `catalogoConversa`.
+
+## D-PROD-758 — Os avisos do sistema também pelo WhatsApp (desligado)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), dentro da migração ainda não aplicada da D-PROD-756, desligado por padrão · **Base:** D-PROD-731, D-PROD-756
+
+- **Decisão:** (1) não há outro motor: quem cria o aviso são as automações e quem diz quem vê o quê é a central de avisos. O canal só entrega o que a central mostraria a essa pessoa agora. (2) Nasce desligado para cada número; a pessoa liga em Minha conta (todos ou só os críticos) e para escrevendo "Parar avisos". O que já estava na central antes de ligar não é mandado. (3) No horário de silêncio nada sai, nem o crítico; categoria desligada segue desligada. (4) Vão juntos, com pelo menos 30 minutos entre uma mensagem e outra (o crítico não espera) e até 6 mensagens por dia. (5) Passadas 24 h sem conversa a Meta só aceita modelo aprovado: sem `MAK_IA_WHATSAPP_MODELO_AVISO`, nada sai. (6) Mandar não é ler: o aviso continua sem ler no sistema, e com o canal parado nada se perde.
+- **Alternativa recusada:** o WhatsApp como ação da regra de automação. Cada regra teria a própria lista de quem recebe, fora da permissão e do silêncio da central.
+- **R14/R15/R16:** a escolha dos avisos em Minha conta vem na parte visual, com fotos antes.
+- **Reversão:** esvaziar `MAK_IA_WHATSAPP_MODO`, ou cada pessoa escolher `nenhum`.
+- **Testes:** `canalWhatsapp`.
+
 ## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
 
 **Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673
