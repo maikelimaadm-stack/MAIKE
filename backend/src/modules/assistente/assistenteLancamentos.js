@@ -350,18 +350,21 @@ export const idsDoCorpo = (corpo) => {
  * Id citado que não é da fazenda = recusa: a IA não pode lançar em cadastro de outro lugar nem inventado.
  * @param {string} clienteId @param {string} empresaId @param {string} opId @param {any} corpo
  */
-const lerNomes = async (clienteId, empresaId, opId, corpo) => {
+const lerNomes = (clienteId, empresaId, opId, corpo) => nomesDosIds(clienteId, empresaId, opId, idsDoCorpo(corpo), (tipo, id) => {
+  throw erro(`não achei ${tipo} com o id ${id} nesta fazenda; consulte antes e use o id que a consulta devolver`);
+});
+/** @param {string} clienteId @param {string} empresaId @param {string} opId @param {Record<string, Set<string>>} ids @param {(tipo: string, id: string) => string} semNome */
+const nomesDosIds = async (clienteId, empresaId, opId, ids, semNome) => {
   const p = getPrismaClient();
   /** @type {Record<string, Map<string, string>>} */
   const nomes = {};
-  await Promise.all(Object.entries(idsDoCorpo(corpo)).map(async ([campo, conjunto]) => {
+  await Promise.all(Object.entries(ids).map(async ([campo, conjunto]) => {
     const leitor = LEITORES[campo];
     const lista = [...conjunto];
     nomes[campo] = new Map();
     const achados = await leitor.buscar(p, clienteId, empresaId, lista, opId);
     for (const r of achados) nomes[campo].set(r.id, leitor.rotulo(r));
-    const faltou = lista.find((id) => !nomes[campo].has(id));
-    if (faltou) throw erro(`não achei ${leitor.tipo} com o id ${faltou} nesta fazenda; consulte antes e use o id que a consulta devolver`);
+    for (const id of lista) if (!nomes[campo].has(id)) nomes[campo].set(id, semNome(leitor.tipo, id));
   }));
   // Os campos com sinônimo leem do mesmo mapa.
   for (const [campo, base] of Object.entries(SINONIMOS)) if (nomes[base]) nomes[campo] = nomes[base];
@@ -543,6 +546,27 @@ const linhasDoPapel = (papeis, pedido) => {
     { rotulo: papeis.nomes.length > 1 ? 'Arquivos' : 'Arquivo', valor: papeis.nomes.join(', ') },
     ...aPagar,
   ];
+};
+
+/**
+ * Pedidos já guardados (as propostas das automações) escritos para a pessoa conferir: o nome da operação e as linhas do
+ * cartão. Aqui o que falta não recusa: cadastro que saiu depois aparece como "não encontrado", e quem recusa é a rota.
+ * @param {string} clienteId @param {string} empresaId @param {ReadonlyArray<{ operacao: string, corpo: any }>} pedidos
+ */
+export const pedidosEmLinhas = async (clienteId, empresaId, pedidos) => {
+  if (!pedidos.length) return [];
+  /** @type {Map<string, Record<string, Set<string>>>} */
+  const porOperacao = new Map();
+  for (const { operacao, corpo } of pedidos) {
+    const ids = porOperacao.get(operacao) ?? {};
+    for (const [campo, conjunto] of Object.entries(idsDoCorpo(corpo))) ids[campo] = new Set([...(ids[campo] ?? []), ...conjunto]);
+    porOperacao.set(operacao, ids);
+  }
+  /** @type {Map<string, Record<string, Map<string, string>>>} */
+  const nomes = new Map();
+  for (const [operacao, ids] of porOperacao) nomes.set(operacao, await nomesDosIds(clienteId, empresaId, operacao, ids, (tipo) => `${tipo} não encontrado`));
+  const dinheiro = await dinheiroDaFazenda(clienteId, empresaId);
+  return comDinheiro(dinheiro, () => pedidos.map(({ operacao, corpo }) => ({ nome: tituloDe(operacao) ?? null, linhas: linhasDoCartao(corpo, nomes.get(operacao) ?? {}) })));
 };
 
 // ─── ferramentas ────────────────────────────────────────────────────────────

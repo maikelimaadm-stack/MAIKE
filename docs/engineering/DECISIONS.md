@@ -17008,4 +17008,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. Os rascunhos criados continuam no Studio.
 - **Testes:** `assistenteConstrutorStudio` (novo, com a frase exata do pedido, nas duas IAs simuladas) e `assistenteConstrutor`.
 
+## D-PROD-736 — O servidor pronto para as telas de automações dentro do MAK Studio
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-731, D-PROD-740, D-PROD-744
+
+- **Contexto:** Maike aprovou o desenho da tela de automações dentro do MAK Studio. Conferindo cada pedido da tela com o servidor de verdade, faltavam peças. Relatório: [`MAIKE-STUDIO-AUTOMACOES-SERVIDOR-D736-REPORT.md`](./MAIKE-STUDIO-AUTOMACOES-SERVIDOR-D736-REPORT.md).
+- **Ligar na hora:** a linha de uma regra só nascia na passada seguinte do agendador, até cinco minutos depois de publicar. `POST /plataforma/automacoes/ligar` recebe a definição, acerta só ela e liga ou desliga nesta fazenda. A que não está publicada para todos, ou não vale nesta fazenda, é recusada.
+- **A lista inteira:** `GET /plataforma/automacoes` devolve também `definicoes`, com rascunhos e as que estão fora do ar, e diz quando cada uma roda e o que faz.
+- **Montar com as mesmas regras:** `GET /plataforma/automacoes/montador` entrega o que a pessoa pode citar e quem pode receber. A tela aplica e confere com o mesmo código do servidor, que continua conferindo tudo ao guardar.
+- **O aviso como chega:** a simulação devolve o primeiro aviso já escrito.
+- **Proposta em palavras:** cada lançamento pronto vem com as linhas que o cartão do MAK IA mostra, com nomes no lugar dos códigos. Cadastro que saiu depois aparece como "não encontrado"; quem recusa continua sendo a rota.
+- **O aparelho só recebe o que usa:** `GET /studio/disponiveis` entregava também automações e relatórios publicados, com o documento inteiro, a quem usa os módulos. Agora só módulos e aplicativos. A lista do Studio também deixa de mostrar os dois como se fossem módulos.
+- **Alternativa recusada:** deixar a tela esperar a passada do agendador e dizer "liga em alguns minutos": a pessoa publica, vê desligada e acha que falhou.
+- **R10:** `cliente_id` da sessão em toda consulta; a definição de outro cliente não é encontrada.
+- **R14/R15/R16:** servidor, igual em todo aparelho. Sem build.
+- **Reversão:** reverter o commit. Nenhum dado muda.
+- **Testes:** `plataformaAutomacoes` (a lista com rascunho, ligar depois de publicar, repetir o pedido, outra fazenda, o que a tela recebe para montar, a proposta em linhas) e `makStudioTela`.
+
 <!-- Próxima decisão: D-PROD-657 -->

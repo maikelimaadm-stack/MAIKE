@@ -15,7 +15,7 @@ import { exigirEmpresaDoTenant } from '../../modules/gestao/gestaoComum.js';
 import { montarCatalogoDeDados } from '../catalogoDados/catalogoDados.js';
 import { montarIndicadores } from '../indicadores/contratoIndicador.js';
 import { ErroPlataforma, resolverPeriodo } from '../../../../compartilhado/plataforma/index.js';
-import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDosQueNaoVeem, pessoasAtivas } from './acesso.js';
+import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDasPessoas, nomesDosQueNaoVeem, pessoasAtivas } from './acesso.js';
 import { agendador, rodaNoDia } from './agendador.js';
 import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
@@ -108,6 +108,8 @@ export const portaMaike = Object.freeze({
   existePara: (pessoa) => existePara(oQueExiste(), pessoa),
   /** O mesmo, com as pessoas que podem receber: para conferir antes de publicar ou de simular. @param {any} pessoa */
   existeParaPublicar: async (pessoa) => ({ ...existePara(oQueExiste(), pessoa), pessoas: await pessoasAtivas(pessoa.clienteId) }),
+  /** Quem ainda usa a conta, com o nome. @param {any} pessoa */
+  pessoasDaConta: (pessoa) => nomesDasPessoas(pessoa.clienteId),
   /** @param {any} f @param {string} moeda */
   formatador: (f, moeda) => formatadorDaFazenda(f, moeda),
   /** Idioma, fuso e nome da fazenda, com quem escreve um valor nesse formato. @param {any} f @param {string} moeda */
