@@ -10,6 +10,8 @@
  *      títulos intactos); recusas (lançamento que já mexeu no estoque, outro fornecedor, versão); idempotente.
  *  I4  "Gerar conta a pagar/receber" no Estoque: a entrada (ou a saída) nasce com o lançamento já ligado, na mesma
  *      transação; sem a ação de confirmar da Central, ou com o lançamento inválido, nada é gravado (nem a entrada).
+ *  I11 D-PROD-677 (servidor das telas): a prévia do "só financeiro" (efeito NENHUM), a lista de entradas/saídas
+ *      `sem_lancamento=true` com `operacao_financeira_id` no resumo e a busca da saída pelo número do documento.
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -417,5 +419,79 @@ describe('I10 — revisão do PR (só financeiro com a entrada já lançada; avi
     const r = await A.ok(A.req('POST', '/estoque/entradas', s.token, { ...corpoEntrada(s, m, { produto: e.sal, kg: '10', custo: '2' }), financeiro: { documento } }), 201);
     assert.ok(r.lancamento_gerado?.id);
     assert.deepEqual(r.avisos?.map((a) => a.codigo), ['quantidade_diferente_do_estoque']);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('I11 — servidor das telas (D-PROD-677): prévia do só financeiro, lista para ligar, busca da saída', () => {
+  test('a prévia com efeito NENHUM é a da confirmação só financeiro: sem efeitos, sem saldo nem documento manual; não combina com vínculo', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    // venda sem saldo: a prévia comum acusa; a do só financeiro, não
+    const venda = await A.criar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '5', valor_unitario: '9' }], { direcao: 'RECEBER' }));
+    const comum = await A.ok(A.req('POST', `/operacoes-financeiras/${venda.id}/previa`, s.token, { empresa_id: e.id }));
+    assert.ok(comum.bloqueios.length > 0, 'a venda sem saldo é bloqueada na prévia comum');
+    const so = await A.ok(A.req('POST', `/operacoes-financeiras/${venda.id}/previa`, s.token, { empresa_id: e.id, efeito_estoque: 'NENHUM' }));
+    assert.deepEqual(so.bloqueios, []);
+    assert.deepEqual([so.plano.efeitos_estoque.entradas, so.plano.efeitos_estoque.saidas], [[], []]);
+    // o documento da entrada manual já lançada: a comum acusa; a do só financeiro, não (como a confirmação, I10)
+    await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg: '10', custo: '2', documento: 'NF-2000' })), 201);
+    const compra = await A.criar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '2' }], { documento_referencia: 'NF-2000' }));
+    const comumCompra = await A.ok(A.req('POST', `/operacoes-financeiras/${compra.id}/previa`, s.token, { empresa_id: e.id }));
+    assert.ok(comumCompra.bloqueios.some((b) => (b.reason ?? b.details?.reason) === 'documento_de_entrada_manual'), JSON.stringify(comumCompra.bloqueios));
+    const soCompra = await A.ok(A.req('POST', `/operacoes-financeiras/${compra.id}/previa`, s.token, { empresa_id: e.id, efeito_estoque: 'NENHUM' }));
+    assert.deepEqual(soCompra.bloqueios, []);
+    // a prévia não grava nada e a confirmação bate com ela
+    const c = await A.confirmar(s.token, compra, e.id, { efeito_estoque: 'NENHUM' });
+    assert.equal(c.efeito_estoque, 'NENHUM');
+    // com vínculo junto: recusa
+    const junto = await A.req('POST', `/operacoes-financeiras/${venda.id}/previa`, s.token, { empresa_id: e.id, efeito_estoque: 'NENHUM', vinculo_estoque_id: randomUUID() });
+    assert.equal(junto.statusCode, 409, junto.body);
+    assert.equal(motivo(junto), 'so_financeiro_com_vinculo');
+    const outro = await A.req('POST', `/operacoes-financeiras/${venda.id}/previa`, s.token, { empresa_id: e.id, efeito_estoque: 'GERA' });
+    assert.equal(outro.statusCode, 400, outro.body);
+  });
+
+  test('sem_lancamento=true: só entradas/saídas confirmadas, sem lançamento confirmado ligado e fora a implantação; o resumo traz operacao_financeira_id', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    const motivosEntrada = (await A.ok(A.req('GET', '/estoque/motivos-entrada', s.token))).items;
+    const implantacao = motivosEntrada.find((x) => x.natureza === 'SALDO_IMPLANTACAO');
+    assert.ok(implantacao, JSON.stringify(motivosEntrada.map((x) => x.natureza)));
+    // a implantação vem antes de qualquer movimento do produto
+    const impl = await A.ok(A.req('POST', '/estoque/entradas', s.token, { ...corpoEntrada(s, m, { produto: e.sal, kg: '5', custo: '2', fornecedor: null }), motivo_id: implantacao.id }), 201);
+    const livre = await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg: '50', custo: '2' })), 201);
+    const ligada = await A.ok(A.req('POST', '/estoque/entradas', s.token,
+      { ...corpoEntrada(s, m, { produto: e.sal, kg: '10', custo: '2' }), financeiro: { documento: semEmpresa(docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '2' }])) } }), 201);
+    const excluida = await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg: '1', custo: '2' })), 201);
+    await A.ok(A.req('POST', `/estoque/entradas/${excluida.id}/excluir`, s.token, { empresa_id: e.id, versao: excluida.versao, motivo: 'teste', operation_id: opId() }));
+    // o resumo da lista mostra o lançamento ligado
+    const todas = await A.ok(A.req('GET', `/estoque/entradas?empresa_id=${e.id}`, s.token));
+    assert.equal(todas.items.find((x) => x.id === ligada.id).operacao_financeira_id, ligada.lancamento_gerado.id);
+    assert.equal(todas.items.find((x) => x.id === livre.id).operacao_financeira_id, null);
+    const filtradas = await A.ok(A.req('GET', `/estoque/entradas?empresa_id=${e.id}&sem_lancamento=true`, s.token));
+    assert.deepEqual(filtradas.items.map((x) => x.id), [livre.id]);
+    assert.equal(filtradas.total ?? filtradas.items.length, 1);
+    assert.ok(![ligada.id, impl.id, excluida.id].some((id) => filtradas.items.some((x) => x.id === id)));
+    // a saída: a gerada com a venda ligada sai da lista; a busca q acha pelo documento
+    const saidaLivre = await A.ok(A.req('POST', '/estoque/saidas', s.token, corpoSaida(s, m, { produto: e.sal, kg: '2', documento: 'VD-ABC-77' })), 201);
+    const venda = semEmpresa(docCom(e, s.local, [{ produto: e.sal, quantidade: '3', valor_unitario: '9' }], { direcao: 'RECEBER' }));
+    const saidaLigada = await A.ok(A.req('POST', '/estoque/saidas', s.token, { ...corpoSaida(s, m, { produto: e.sal, kg: '3' }), financeiro: { documento: venda } }), 201);
+    const saidas = await A.ok(A.req('GET', `/estoque/saidas?empresa_id=${e.id}&sem_lancamento=true`, s.token));
+    assert.deepEqual(saidas.items.map((x) => x.id), [saidaLivre.id]);
+    const todasSaidas = await A.ok(A.req('GET', `/estoque/saidas?empresa_id=${e.id}`, s.token));
+    assert.equal(todasSaidas.items.find((x) => x.id === saidaLigada.id).operacao_financeira_id, saidaLigada.lancamento_gerado.id);
+    const busca = await A.ok(A.req('GET', `/estoque/saidas?empresa_id=${e.id}&q=abc-77`, s.token));
+    assert.deepEqual(busca.items.map((x) => x.id), [saidaLivre.id]);
+    // desligar devolve a entrada à lista
+    const lancamento = await A.ok(A.req('GET', `/operacoes-financeiras/${ligada.lancamento_gerado.id}?empresa_id=${e.id}`, s.token));
+    await A.ok(A.req('POST', `/operacoes-financeiras/${lancamento.id}/desvincular-estoque`, s.token, { empresa_id: e.id, operation_id: opId(), versao: lancamento.versao }));
+    const depois = await A.ok(A.req('GET', `/estoque/entradas?empresa_id=${e.id}&sem_lancamento=true`, s.token));
+    assert.deepEqual(depois.items.map((x) => x.id).sort(), [livre.id, ligada.id].sort());
+    // outra fazenda não vê nada desta
+    const outra = await A.ok(A.req('GET', `/estoque/entradas?empresa_id=${s.e2.id}&sem_lancamento=true`, s.token));
+    assert.equal(outra.items.length, 0);
   });
 });

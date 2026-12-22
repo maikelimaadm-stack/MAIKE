@@ -184,10 +184,13 @@ const DESCARTAR = {
   querystring: { type: 'object', required: ['empresa_id', 'versao'], additionalProperties: false, properties: { empresa_id: ID, versao: { type: 'integer', minimum: 1 } } },
 };
 const DETALHE = { params: PARAMS, querystring: SO_EMPRESA };
-/** D-PROD-671: `vinculo_estoque_id` = o documento do Estoque que a confirmação vai ligar (a prévia não simula estoque). */
+/**
+ * D-PROD-671: `vinculo_estoque_id` = o documento do Estoque que a confirmação vai ligar (a prévia não simula estoque).
+ * D-PROD-677: `efeito_estoque: 'NENHUM'` = a prévia do "só financeiro" (mesma regra da confirmação; não combina com o vínculo).
+ */
 const PREVIA = {
   params: PARAMS,
-  body: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID, vinculo_estoque_id: ID } },
+  body: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID, vinculo_estoque_id: ID, efeito_estoque: ENUM(['NENHUM']) } },
 };
 /**
  * D-PROD-282: por item de produto com lote — lote e validade (compra) ou lotes escolhidos (venda; sem eles, FEFO).

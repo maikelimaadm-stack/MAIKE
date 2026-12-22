@@ -56,6 +56,7 @@ import {
 import {
   avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, entradaManualComDocumento, lancamentoQueMexeNoEstoque, travarDocumentoDeEstoque,
   exigirLancamentoLigadoNaEdicao, lancamentoLigadoResumo,
+  filtroSemLancamento,
 } from '../estoqueFisico/documentoDeEstoque.js';
 import { lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
@@ -180,6 +181,7 @@ const comoResumo = (e) => ({
   fornecedor_id: e.fornecedor_id ?? null,
   fornecedor_nome: e.fornecedor?.nome ?? null,
   documento_numero: e.documento_numero,
+  operacao_financeira_id: e.operacao_financeira_id ?? null, // D-PROD-677
   centro_custo_id: e.centro_custo_id ?? null,
   centro_custo_nome: e.centroCusto?.nome ?? null,
   centro_resultado_id: e.centro_resultado_id ?? null,
@@ -268,6 +270,8 @@ export const listar = async (contexto, query = {}) => {
   for (const campo of ['status', 'motivo', 'motivo_id']) if (typeof query[campo] === 'string' && query[campo]) where[campo] = query[campo];
   if (typeof query.produto_id === 'string' && query.produto_id) where.itens = { some: { produto_id: query.produto_id, revisao_fim: null } };
   if (de || ate) where.data_entrada = { ...(de ? { gte: comoData(de) } : {}), ...(ate ? { lte: comoData(ate) } : {}) };
+  // D-PROD-677: só o que pode ser ligado a um lançamento da Central.
+  if (query.sem_lancamento === true) where.NOT = await filtroSemLancamento(prisma, 'entrada', cli, empresaId);
   const q = termoDeBusca(query.q);
   const busca = q ? [{ numero: { contains: q } }, { documento_numero: { contains: q, mode: 'insensitive' } }, { itens: { some: { produto: { nome_produto: { contains: q, mode: 'insensitive' } } } } }] : [];
   return listarKeyset(prisma.entradaEstoque, { where, busca, query, include: { ...INCLUIR_CABECALHO, itens: INCLUIR_ITENS }, mapItem: comoResumo });
