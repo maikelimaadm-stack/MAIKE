@@ -5,8 +5,11 @@ sem internet. Regras da pasta:
 
 - só JavaScript puro: nada de React, Prisma, Node, `window`, rede ou relógio próprio (a hora entra por parâmetro);
 - nenhuma avaliação de texto como código;
-- pode importar de `src/lib/dinheiroDecimal.js` (também puro) e de nada mais fora daqui.
+- não importa nada de `src/` nem de `backend/src/`.
 
 | Pasta | O que é |
 |---|---|
-| `makStudio/` | definições, tipos de campo, validação de registro, versões e alterações do MAK Studio |
+| `plataforma/` | conta exata, medidas, fórmulas, condições, agregações, períodos e ordem de cálculo |
+| `makStudio/` | definições (rascunho, versões, publicação), módulos, registros, aplicativos e o lado do aparelho |
+| `makStudio/servico/` | o serviço sobre a porta do sistema (`porta.js`), com um armazém em memória para teste e demonstração |
+| `makStudio/hospedeiro/maike.js` | o catálogo do MAIKE: o único arquivo do Studio que cita cadastros e lançamentos daqui |

@@ -13,14 +13,14 @@
  * `estado: 'preparado'` = o contrato existe, a peça ainda não: a definição pode citar o tipo no rascunho, mas não publica.
  */
 
-import { arredondar, comparar, paraUnidades } from '../../src/lib/dinheiroDecimal.js';
+import { decimal, lerGrandeza, unidadeCanonica } from '../plataforma/index.js';
 import { LIMITES, ehObjeto, semAcento, textoLimpo } from './constantes.js';
 
 /**
  * @typedef {Record<string, any>} Campo
- * @typedef {{ ok: true, valor: any } | { ok: false, codigo: string, mensagem: string }} Leitura
+ * @typedef {{ ok: boolean, valor?: any, codigo?: string, mensagem?: string }} Leitura
  * @typedef {{ id: string, familia: string, nome: string, base: string, indice: 'texto'|'numero'|'data'|'vinculo'|null,
- *   estado: 'funcional'|'preparado', automatico?: boolean, grandeza?: string, casas?: number,
+ *   estado: 'funcional'|'preparado', automatico?: boolean, grandeza?: string, unidade?: string, casas?: number,
  *   ler: (valor: any, campo: Campo) => Leitura }} TipoDeCampo
  */
 
@@ -57,17 +57,16 @@ const enxuto = (v) => {
 /** Casas decimais do campo (o do tipo quando a definição não diz). @param {Campo} campo @param {number} padrao */
 const casasDe = (campo, padrao) => (Number.isInteger(campo.casas) ? campo.casas : padrao);
 
+/** @param {string} a @param {string} b */
+const comparar = (a, b) => decimal.comparar(decimal.lerDecimal(a), decimal.lerDecimal(b));
+
 /** @param {{ casas: number, negativo?: boolean }} o */
 const numero = (o) => (/** @type {any} */ valor, /** @type {Campo} */ campo) => {
   const bruto = typeof valor === 'number' && Number.isSafeInteger(valor) ? String(valor) : valor;
   if (typeof bruto !== 'string' || !/^-?\d{1,14}(\.\d{1,8})?$/.test(bruto.trim())) return errado('formato', 'deve ser um número');
   const v = enxuto(bruto.trim());
   const casas = casasDe(campo, o.casas);
-  try {
-    paraUnidades(v, casas);
-  } catch {
-    return errado('casas', casas === 0 ? 'não aceita casas decimais' : `aceita até ${casas} casas decimais`);
-  }
+  if ((v.split('.')[1] ?? '').length > casas) return errado('casas', casas === 0 ? 'não aceita casas decimais' : `aceita até ${casas} casas decimais`);
   if (v.startsWith('-') && !o.negativo && campo.minimo === undefined) return errado('minimo', 'não pode ser negativo');
   if (!vazio(campo.minimo) && comparar(v, String(campo.minimo)) < 0) return errado('minimo', `deve ser no mínimo ${campo.minimo}`);
   if (!vazio(campo.maximo) && comparar(v, String(campo.maximo)) > 0) return errado('maximo', `deve ser no máximo ${campo.maximo}`);
@@ -195,16 +194,16 @@ const LISTA = [
   // Números
   { id: 'inteiro', familia: 'numero', nome: 'Número inteiro', base: 'numero', indice: 'numero', estado: 'funcional', casas: 0, ler: numero({ casas: 0, negativo: true }) },
   { id: 'decimal', familia: 'numero', nome: 'Número decimal', base: 'numero', indice: 'numero', estado: 'funcional', casas: 4, ler: numero({ casas: 4, negativo: true }) },
-  { id: 'percentual', familia: 'numero', nome: 'Percentual', base: 'numero', indice: 'numero', estado: 'funcional', casas: 2, grandeza: 'percentual', ler: numero({ casas: 2 }) },
+  { id: 'percentual', familia: 'numero', nome: 'Percentual', base: 'numero', indice: 'numero', estado: 'funcional', casas: 2, unidade: '%', ler: numero({ casas: 2 }) },
   { id: 'monetario', familia: 'numero', nome: 'Dinheiro', base: 'numero', indice: 'numero', estado: 'funcional', casas: 2, grandeza: 'dinheiro', ler: numero({ casas: 2 }) },
-  { id: 'quantidade', familia: 'numero', nome: 'Quantidade', base: 'numero', indice: 'numero', estado: 'funcional', casas: 4, grandeza: 'quantidade', ler: numero({ casas: 4 }) },
+  { id: 'quantidade', familia: 'numero', nome: 'Quantidade', base: 'numero', indice: 'numero', estado: 'funcional', casas: 4, ler: numero({ casas: 4 }) },
   { id: 'peso', familia: 'numero', nome: 'Peso', base: 'numero', indice: 'numero', estado: 'funcional', casas: 3, grandeza: 'massa', ler: numero({ casas: 3 }) },
   { id: 'area', familia: 'numero', nome: 'Área', base: 'numero', indice: 'numero', estado: 'funcional', casas: 4, grandeza: 'area', ler: numero({ casas: 4 }) },
   { id: 'volume', familia: 'numero', nome: 'Volume', base: 'numero', indice: 'numero', estado: 'funcional', casas: 4, grandeza: 'volume', ler: numero({ casas: 4 }) },
   { id: 'distancia', familia: 'numero', nome: 'Distância', base: 'numero', indice: 'numero', estado: 'funcional', casas: 3, grandeza: 'distancia', ler: numero({ casas: 3 }) },
   { id: 'horimetro', familia: 'numero', nome: 'Horímetro', base: 'numero', indice: 'numero', estado: 'funcional', casas: 1, grandeza: 'tempo', ler: numero({ casas: 1 }) },
   { id: 'quilometragem', familia: 'numero', nome: 'Quilometragem', base: 'numero', indice: 'numero', estado: 'funcional', casas: 1, grandeza: 'distancia', ler: numero({ casas: 1 }) },
-  { id: 'duracao', familia: 'data', nome: 'Duração (minutos)', base: 'numero', indice: 'numero', estado: 'funcional', casas: 0, grandeza: 'tempo', ler: numero({ casas: 0 }) },
+  { id: 'duracao', familia: 'data', nome: 'Duração (minutos)', base: 'numero', indice: 'numero', estado: 'funcional', casas: 0, grandeza: 'tempo', unidade: 'min', ler: numero({ casas: 0 }) },
   // Datas
   { id: 'data', familia: 'data', nome: 'Data', base: 'data', indice: 'data', estado: 'funcional', ler: data },
   { id: 'hora', familia: 'data', nome: 'Hora', base: 'hora', indice: 'texto', estado: 'funcional', ler: hora },
@@ -240,7 +239,7 @@ export const TIPOS = new Map(LISTA.map((t) => [t.id, Object.freeze(t)]));
 export const tipoDe = (id) => TIPOS.get(String(id));
 
 /** O catálogo de tipos para a tela do construtor e para a IA (sem as funções). */
-export const catalogoDeTipos = () => LISTA.map(({ ler: _ler, ...resto }) => ({ ...resto }));
+export const catalogoDeTipos = () => LISTA.map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'ler')));
 
 /** Tipo que a pessoa não preenche. @param {Campo} campo */
 export const campoAutomatico = (campo) => tipoDe(campo?.tipo)?.automatico === true;
@@ -248,8 +247,15 @@ export const campoAutomatico = (campo) => tipoDe(campo?.tipo)?.automatico === tr
 /** Casas decimais do campo numérico. @param {Campo} campo */
 export const casasDoCampo = (campo) => casasDe(campo, tipoDe(campo?.tipo)?.casas ?? 0);
 
-/** Grandeza do número (massa, área, dinheiro…): a unidade e a moeda na tela saem dela. @param {Campo} campo */
+/** Grandeza declarada do número (massa, área, dinheiro… ou expoentes, como `{ dinheiro: 1, volume: -1 }`). @param {Campo} campo */
 export const grandezaDoCampo = (campo) => campo?.grandeza ?? tipoDe(campo?.tipo)?.grandeza ?? null;
+
+/** Unidade em que o número é guardado: a do campo, a do tipo ou a canônica da grandeza (kg, ha, L, km, h). @param {Campo} campo */
+export const unidadeDoCampo = (campo) => {
+  if (campo?.unidade || tipoDe(campo?.tipo)?.unidade) return campo.unidade ?? tipoDe(campo.tipo)?.unidade ?? null;
+  const g = grandezaDoCampo(campo);
+  return g ? unidadeCanonica(lerGrandeza(g)) : null;
+};
 
 /**
  * Confere e limpa o valor de um campo. Vazio vira `null`; a obrigatoriedade é de quem chama.
@@ -264,7 +270,7 @@ export const lerValor = (campo, valor) => {
 };
 
 /** Resultado de conta na escala do campo, sem zeros sobrando. @param {Campo} campo @param {string} valor */
-export const naEscalaDoCampo = (campo, valor) => enxuto(arredondar(valor, casasDoCampo(campo)));
+export const naEscalaDoCampo = (campo, valor) => enxuto(decimal.escreverDecimal(decimal.lerDecimal(valor), casasDoCampo(campo)));
 
 /**
  * As linhas do índice de um valor (uma por escolha ou vínculo). Só para campo marcado como pesquisável.

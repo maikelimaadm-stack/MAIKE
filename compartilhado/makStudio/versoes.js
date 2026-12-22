@@ -6,7 +6,7 @@
  *  - `incompativel`: o que está gravado perderia o sentido. Não se publica: aposenta-se o campo e cria-se outro.
  */
 
-import { casasDoCampo, grandezaDoCampo, tipoDe } from './tipos.js';
+import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** @typedef {{ nivel: 'livre'|'atencao'|'incompativel', codigo: string, campo: string|null, mensagem: string, de?: any, para?: any }} Mudanca */
 
@@ -27,7 +27,7 @@ const compararCampo = (a, b, id) => {
     nota('atencao', 'tipo', `${nome} muda de ${ta?.nome} para ${tb?.nome}`, a.tipo, b.tipo);
   }
   if (!igual(a.alvo, b.alvo) || (a.multiplo === true && b.multiplo !== true) || (a.multiplo !== true && b.multiplo === true)) nota('incompativel', 'alvo', `${nome} passa a apontar para outro cadastro: aposente este campo e crie outro`, a.alvo, b.alvo);
-  if (grandezaDoCampo(a) !== grandezaDoCampo(b) || !igual(a.unidade, b.unidade)) nota('incompativel', 'unidade', `${nome} muda de unidade: os números antigos mudariam de sentido`, a.unidade ?? grandezaDoCampo(a), b.unidade ?? grandezaDoCampo(b));
+  if (!igual(grandezaDoCampo(a), grandezaDoCampo(b)) || unidadeDoCampo(a) !== unidadeDoCampo(b)) nota('incompativel', 'unidade', `${nome} muda de unidade: os números antigos mudariam de sentido`, unidadeDoCampo(a), unidadeDoCampo(b));
   if (casasDoCampo(b) < casasDoCampo(a)) nota('atencao', 'casas', `${nome} aceita menos casas decimais`, casasDoCampo(a), casasDoCampo(b));
   const perdidas = (a.opcoes ?? []).filter((/** @type {any} */ o) => !(b.opcoes ?? []).some((/** @type {any} */ n) => n.id === o.id));
   if (perdidas.length) nota('incompativel', 'opcao_removida', `${nome} perde a opção ${perdidas.map((/** @type {any} */ o) => o.rotulo).join(', ')}: marque como inativa em vez de apagar`);

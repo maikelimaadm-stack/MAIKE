@@ -5,7 +5,6 @@
 /** Formato do documento de definição. Sobe só com migração de formato escrita. */
 export const FORMATO_DEFINICAO = 1;
 
-export const TIPOS_DE_DEFINICAO = Object.freeze(['modulo', 'aplicativo']);
 export const SITUACOES_DA_DEFINICAO = Object.freeze(['rascunho', 'publicado', 'desativado', 'arquivado']);
 export const AMBIENTES = Object.freeze(['teste', 'real']);
 export const SITUACOES_DO_REGISTRO = Object.freeze(['aberto', 'aguardando_aprovacao', 'recusado', 'confirmado', 'cancelado']);

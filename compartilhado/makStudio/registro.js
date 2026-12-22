@@ -6,16 +6,16 @@
  * é ignorado e refeito.
  */
 
-import { somar } from '../../src/lib/dinheiroDecimal.js';
+import { ordenarDependencias } from '../plataforma/index.js';
 import { podeEditarCampo, podeVerCampo } from './acesso.js';
 import { ehObjeto, semAcento } from './constantes.js';
-import { camposVivos, dependenciasDosCalculados, dependenciasDosCampos, ordemDaConta } from './definicao.js';
-import { SEM_VALOR } from './motor.js';
-import { campoAutomatico, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
+import { camposVivos, dependenciasDosCampos } from './definicao.js';
+import { contaDoCampo, motorDe } from './motor.js';
+import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
 
 /**
  * @typedef {{ campo: string|null, linha?: string, item?: string, codigo: string, mensagem: string }} Falha
- * @typedef {{ motor: import('./motor.js').MotorDeRegras, grupos?: import('./acesso.js').GruposDaPessoa, anteriores?: Record<string, any>|null,
+ * @typedef {{ grupos?: import('./acesso.js').GruposDaPessoa, anteriores?: Record<string, any>|null,
  *   hoje: string, agora: string, horaAgora?: string, usuario?: { id: string, rotulo: string }|null, copias?: Record<string, any> }} ContextoDoRegistro
  */
 
@@ -37,10 +37,10 @@ export const valoresIniciais = (def, ctx) => Object.fromEntries(camposVivos(def)
 /**
  * Resolve um conjunto de campos (o registro, ou um item da lista): lê, esconde, calcula e cobra o obrigatório.
  * @param {Array<Record<string, any>>} campos @param {Record<string, any>} entrada @param {Record<string, any>} antes
- * @param {ContextoDoRegistro} ctx @param {{ novo: boolean, calculados?: Map<string, string[]>, onde?: { campo: string, linha: string } }} o
+ * @param {ContextoDoRegistro} ctx @param {{ novo: boolean, onde?: { campo: string, linha: string } }} o
  */
 const resolver = (campos, entrada, antes, ctx, o) => {
-  const { motor } = ctx;
+  const motor = motorDe(campos, { hoje: ctx.hoje });
   const grupos = ctx.grupos === undefined ? null : ctx.grupos;
   /** @type {Falha[]} */ const erros = [];
   /** @type {Falha[]} */ const pendencias = [];
@@ -61,7 +61,7 @@ const resolver = (campos, entrada, antes, ctx, o) => {
     if (igual(entrada[c.id], anterior) && !o.novo && c.tipo !== 'subtabela') { v[c.id] = anterior; continue; }
     if (!podeEditarCampo(c, grupos)) { erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você')); v[c.id] = anterior; continue; }
     const lido = lerValor(c, entrada[c.id]);
-    if (!lido.ok) { erros.push(falha(c, lido.codigo, lido.mensagem)); v[c.id] = anterior; continue; }
+    if (!lido.ok) { erros.push(falha(c, String(lido.codigo), String(lido.mensagem))); v[c.id] = anterior; continue; }
     if (c.somente_leitura === true && !c.copiado_de && !igual(lido.valor, o.novo ? padraoDo(c, ctx) : anterior)) { erros.push(falha(c, 'somente_leitura', 'não pode ser alterado')); v[c.id] = anterior; continue; }
     v[c.id] = lido.valor;
   }
@@ -84,26 +84,23 @@ const resolver = (campos, entrada, antes, ctx, o) => {
   }
 
   // 3. Na ordem das dependências: aparece ou não, copia, calcula.
-  const { ordem } = ordemDaConta(dependenciasDosCampos(campos, motor, o.calculados));
-  for (const id of ordem) {
+  for (const id of ordenarDependencias(dependenciasDosCampos(campos)).ordem) {
     const c = /** @type {Record<string, any>} */ (porId.get(id));
-    if (c.visivel_se !== undefined && !motor.avaliarCondicao(c.visivel_se, v)) { v[id] = null; ocultos.push(id); continue; }
+    if (c.oculto === true) { v[id] = antes[id] ?? null; continue; }
+    if (c.visivel_se !== undefined && !motor.vale(c.visivel_se, v)) { v[id] = null; ocultos.push(id); continue; }
     if (c.copiado_de && ctx.copias && Object.hasOwn(ctx.copias, id) && !o.onde) v[id] = ctx.copias[id] ?? null;
-    if (c.tipo === 'formula') {
-      const r = motor.avaliarFormula(c.formula, v);
-      if (!r.ok && !SEM_VALOR.includes(String(r.motivo))) erros.push(falha(c, 'conta', 'não pôde ser calculado'));
+    const conta = contaDoCampo(c);
+    if (conta) {
+      const r = motor.calcular(conta, v, casasDoCampo(c));
+      if (!r.ok) erros.push(falha(c, 'conta', 'não pôde ser calculado'));
       v[id] = r.ok && !vazio(r.valor) ? naEscalaDoCampo(c, String(r.valor)) : null;
-    }
-    if (c.tipo === 'totalizador') {
-      const parcelas = (Array.isArray(v[c.total.itens]) ? v[c.total.itens] : []).map((/** @type {any} */ l) => l.valores[c.total.campo]).filter((/** @type {any} */ p) => !vazio(p)).map(String);
-      v[id] = naEscalaDoCampo(c, somar(parcelas, 8));
     }
   }
 
   // 4. Obrigatórios: quem não vê o campo não é cobrado, mas o registro fica com a pendência à vista.
   for (const c of campos) {
     if (campoAutomatico(c) || ocultos.includes(c.id) || !vazio(v[c.id])) continue;
-    const cobra = c.obrigatorio === true || (c.obrigatorio_se !== undefined && motor.avaliarCondicao(c.obrigatorio_se, v));
+    const cobra = c.obrigatorio === true || (c.obrigatorio_se !== undefined && motor.vale(c.obrigatorio_se, v));
     if (!cobra) continue;
     if (podeEditarCampo(c, grupos) && c.somente_leitura !== true && c.visivel !== false) {
       if (!erros.some((e) => e.campo === (o.onde?.campo ?? c.id) && (!o.onde || (e.linha === o.onde.linha && e.item === c.id)))) erros.push(falha(c, 'obrigatorio', 'é obrigatório'));
@@ -114,22 +111,31 @@ const resolver = (campos, entrada, antes, ctx, o) => {
 
 /**
  * @param {Record<string, any>} def @param {Record<string, any>} entrada @param {ContextoDoRegistro} ctx
- * @returns {{ ok: boolean, valores: Record<string, any>, erros: Falha[], avisos: Falha[], pendencias: Falha[], ocultos: string[], pedeAprovacao: boolean }}
+ * @returns {{ ok: boolean, valores: Record<string, any>, erros: Falha[], avisos: Falha[], pendencias: Falha[], ocultos: string[], pedeAprovacao: boolean, soNoServidor: string[] }}
  */
 export const prepararRegistro = (def, entrada, ctx) => {
   const antes = ehObjeto(ctx.anteriores) ? ctx.anteriores : {};
   const campos = camposVivos(def);
-  const r = resolver(campos, ehObjeto(entrada) ? entrada : {}, antes, ctx, { novo: !ctx.anteriores, calculados: dependenciasDosCalculados(def, ctx.motor) });
+  const motor = motorDe(campos, { hoje: ctx.hoje });
+  const r = resolver(campos, ehObjeto(entrada) ? entrada : {}, antes, ctx, { novo: !ctx.anteriores });
+  // Regra que usa campo que esta pessoa não vê: aqui não há como saber o resultado; quem decide é o servidor.
+  const ocultos = new Set(campos.filter((c) => c.oculto === true).map((c) => c.id));
+  /** @type {string[]} */ const soNoServidor = [];
+  /** @param {any} quando @param {string} nome */
+  const vale = (quando, nome) => {
+    if (ocultos.size && motor.conferirCondicao(quando).dependencias.some((d) => ocultos.has(d))) { soNoServidor.push(nome); return false; }
+    return motor.vale(quando, r.valores);
+  };
   // O que já estava gravado em campo aposentado continua gravado.
   const valores = { ...antes, ...r.valores };
   /** @type {Falha[]} */ const avisos = [];
   for (const regra of def.regras ?? []) {
-    if (!ctx.motor.avaliarCondicao(regra.quando, r.valores)) continue;
+    if (!vale(regra.quando, regra.id)) continue;
     (regra.entao === 'recusar' ? r.erros : avisos).push({ campo: regra.campo ?? null, codigo: `regra:${regra.id}`, mensagem: regra.mensagem });
   }
   const a = def.fluxo?.aprovacao;
-  const pedeAprovacao = def.fluxo?.confirmacao === true && ehObjeto(a) && (a.sempre === true || (a.quando !== undefined && ctx.motor.avaliarCondicao(a.quando, r.valores)));
-  return { ok: r.erros.length === 0, valores, erros: r.erros, avisos, pendencias: r.pendencias, ocultos: r.ocultos, pedeAprovacao };
+  const pedeAprovacao = def.fluxo?.confirmacao === true && ehObjeto(a) && (a.sempre === true || (a.quando !== undefined && vale(a.quando, 'aprovacao')));
+  return { ok: r.erros.length === 0, valores, erros: r.erros, avisos, pendencias: r.pendencias, ocultos: r.ocultos, pedeAprovacao, soNoServidor };
 };
 
 /** O valor em texto simples, para título e busca. @param {Record<string, any>} campo @param {any} valor */
@@ -167,10 +173,10 @@ export const indiceDoRegistro = (def, valores) => camposVivos(def)
 
 /**
  * O pedido que cada integração receberia deste registro (a execução é do servidor, e hoje sempre simulada).
- * @param {Record<string, any>} def @param {Record<string, any>} valores @param {import('./motor.js').MotorDeRegras} motor
+ * @param {Record<string, any>} def @param {Record<string, any>} valores @param {{ hoje?: string }} [o]
  */
-export const pedidosDeIntegracao = (def, valores, motor) => (def.integracoes ?? [])
-  .filter((/** @type {any} */ x) => x.ativa !== false && (x.quando === undefined || motor.avaliarCondicao(x.quando, valores)))
+export const pedidosDeIntegracao = (def, valores, o = {}) => (def.integracoes ?? [])
+  .filter((/** @type {any} */ x) => x.ativa !== false && (x.quando === undefined || motorDe(camposVivos(def), o).vale(x.quando, valores)))
   .map((/** @type {any} */ x) => ({
     integracao_id: x.id, tipo: x.tipo,
     pedido: Object.fromEntries(Object.entries(x.liga ?? {}).map(([nome, l]) => [nome, l.fixo !== undefined ? l.fixo : valorParaIntegrar(def, l.campo, valores)])),

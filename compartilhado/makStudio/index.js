@@ -9,9 +9,7 @@ export * from './registro.js';
 export * from './versoes.js';
 export * from './alteracoes.js';
 export * from './aplicativo.js';
-
-import { conferirAplicativo } from './aplicativo.js';
-import { conferirModulo } from './definicao.js';
-
-/** @param {any} documento @param {import('./definicao.js').ContextoDaDefinicao} [contexto] */
-export const conferirDefinicao = (documento, contexto = {}) => (documento?.tipo === 'aplicativo' ? conferirAplicativo(documento, contexto) : conferirModulo(documento, contexto));
+export * from './definicoes.js';
+export * from './aparelho.js';
+export * from './fonte.js';
+export * from './construtor.js';

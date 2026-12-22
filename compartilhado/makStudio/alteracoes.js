@@ -20,7 +20,7 @@ class Recusada extends Error {
   constructor(codigo, mensagem) { super(mensagem); this.codigo = codigo; }
 }
 /** @param {string} codigo @param {string} mensagem @returns {never} */
-const recusar = (codigo, mensagem) => { throw new Recusada(codigo, mensagem); };
+export const recusar = (codigo, mensagem) => { throw new Recusada(codigo, mensagem); };
 
 /** @param {any[]} lista @param {unknown} id @param {string} oque */
 const achar = (lista, id, oque) => {
@@ -56,7 +56,7 @@ const soltarDasTelas = (def, id) => {
 };
 
 /** @param {string} chave @param {string} oque @returns {{ por: (d: any, a: any) => void, tirar: (d: any, a: any) => void }} */
-const naLista = (chave, oque) => ({
+export const naLista = (chave, oque) => ({
   por: (d, a) => {
     if (!ehObjeto(a.item) || !idValido(a.item.id)) recusar('id_invalido', `${oque} com id inválido`);
     const lista = Array.isArray(d[chave]) ? d[chave] : [];
@@ -72,8 +72,8 @@ const itens = naLista('itens', 'o item');
 const acoesRapidas = naLista('acoes_rapidas', 'a ação rápida');
 
 /** @typedef {(def: Record<string, any>, a: Alteracao, publicados: ReadonlySet<string>) => void} Operacao */
-/** @type {Record<string, Operacao>} */
-const DO_MODULO = {
+/** @type {Readonly<Record<string, Operacao>>} */
+export const OPERACOES_DO_MODULO = {
   adicionar_campo: (d, a) => {
     if (!ehObjeto(a.campo)) recusar('formato', 'falta o campo');
     const usados = d.campos.map((/** @type {any} */ c) => c.id);
@@ -97,8 +97,8 @@ const DO_MODULO = {
   },
   reativar_campo: (d, a) => {
     const i = achar(d.campos, a.campo, 'o campo');
-    const { aposentado: _a, ...campo } = d.campos[i];
-    d.campos[i] = campo;
+    d.campos[i] = { ...d.campos[i] };
+    delete d.campos[i].aposentado;
   },
   /** Mudança de tipo que não serve para o que já foi gravado: aposenta o antigo e cria outro no mesmo lugar. */
   substituir_campo: (d, a) => {
@@ -133,8 +133,8 @@ const DO_MODULO = {
   definir_integracao: integracoes.por, remover_integracao: integracoes.tirar,
   definir_grupo: grupos.por, remover_grupo: grupos.tirar,
 };
-/** @type {Record<string, Operacao>} */
-const DO_APLICATIVO = {
+/** @type {Readonly<Record<string, Operacao>>} */
+export const OPERACOES_DO_APLICATIVO = {
   definir_item: itens.por,
   remover_item: (d, a) => {
     itens.tirar(d, a);
@@ -143,24 +143,23 @@ const DO_APLICATIVO = {
   },
   definir_acao_rapida: acoesRapidas.por, remover_acao_rapida: acoesRapidas.tirar,
 };
-/** @type {Record<string, Operacao>} */
-const DOS_DOIS = {
-  definir_dados: (d, a) => { Object.assign(d, mesclar(d, a.dados, ['formato', 'tipo', 'campos', 'itens'])); for (const [k, v] of Object.entries(a.dados)) if (v === null) delete d[k]; },
+/** Valem para qualquer tipo de definição. @type {Readonly<Record<string, Operacao>>} */
+export const OPERACOES_COMUNS = {
+  definir_dados: (d, a) => { Object.assign(d, mesclar(d, a.dados, ['formato', 'tipo', 'campos', 'itens', 'offline', 'telas', 'fluxo', 'regras', 'integracoes', 'grupos_acesso'])); for (const [k, v] of Object.entries(a.dados)) if (v === null) delete d[k]; },
   definir_offline: (d, a) => { d.offline = { ...(d.offline ?? {}), ...copia(a.offline ?? {}) }; },
 };
 
-export const OPERACOES = Object.freeze({ modulo: Object.freeze([...Object.keys(DOS_DOIS), ...Object.keys(DO_MODULO)]), aplicativo: Object.freeze([...Object.keys(DOS_DOIS), ...Object.keys(DO_APLICATIVO)]) });
-
 /**
  * Aplica as alterações numa cópia: ou todas entram, ou nenhuma. Desfazer é voltar ao documento anterior.
- * @param {Record<string, any>} definicao @param {Alteracao[]} alteracoes @param {{ publicados?: Iterable<string> }} [o] `publicados`: ids de campo de qualquer versão já publicada
+ * @param {Record<string, any>} definicao @param {Alteracao[]} alteracoes
+ * @param {{ operacoes: Readonly<Record<string, Operacao>>, publicados?: Iterable<string> }} o `operacoes`: as do tipo da definição; `publicados`: ids de campo de qualquer versão já publicada
  * @returns {{ ok: true, definicao: Record<string, any>, anterior: Record<string, any>, criados: string[] } | { ok: false, problemas: ProblemaDaAlteracao[] }}
  */
-export const aplicarAlteracoes = (definicao, alteracoes, o = {}) => {
+export const aplicarNaDefinicao = (definicao, alteracoes, o) => {
   if (!Array.isArray(alteracoes) || !alteracoes.length || alteracoes.length > LIMITE_DE_OPERACOES) return { ok: false, problemas: [{ indice: 0, codigo: 'formato', mensagem: `envie de 1 a ${LIMITE_DE_OPERACOES} alterações` }] };
   const nova = copia(definicao);
   const publicados = new Set(o.publicados ?? []);
-  const aceitas = { ...DOS_DOIS, ...(nova.tipo === 'aplicativo' ? DO_APLICATIVO : DO_MODULO) };
+  const aceitas = o.operacoes;
   /** @type {string[]} */
   const criados = [];
   for (const [indice, original] of alteracoes.entries()) {

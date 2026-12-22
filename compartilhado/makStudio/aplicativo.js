@@ -5,7 +5,7 @@
  * acesso, fora da definição, para se poder tirar alguém sem publicar versão nova.
  */
 
-import { ICONES, TELAS_DO_SISTEMA } from './catalogo.js';
+import { CATALOGO_VAZIO, doCatalogo } from './catalogo.js';
 import { FORMATO_DEFINICAO, LIMITES, ehObjeto, idValido, textoLimpo } from './constantes.js';
 import { conferirOffline, politicaOffline } from './definicao.js';
 
@@ -18,10 +18,11 @@ export const aplicativoVazio = (nome) => ({ formato: FORMATO_DEFINICAO, tipo: 'a
 
 /**
  * @param {unknown} documento
- * @param {{ modulos?: ReadonlyMap<string, { nome: string, publicado: boolean }> }} [contexto]
+ * @param {{ catalogo?: import('./catalogo.js').CatalogoDoHospedeiro, modulos?: ReadonlyMap<string, { nome: string, publicado: boolean }> }} [contexto]
  * @returns {{ ok: boolean, guardavel: boolean, problemas: import('./definicao.js').Problema[] }}
  */
 export const conferirAplicativo = (documento, contexto = {}) => {
+  const { icones, telas } = contexto.catalogo ?? CATALOGO_VAZIO;
   /** @type {import('./definicao.js').Problema[]} */
   const problemas = [];
   /** @param {string} codigo @param {string} caminho @param {string} mensagem */
@@ -45,7 +46,7 @@ export const conferirAplicativo = (documento, contexto = {}) => {
   if (!String(app.nome ?? '').trim()) falta('falta', 'nome', 'falta preencher');
   texto(app.descricao, 'descricao', LIMITES.descricao);
   if (app.traducoes !== undefined && !ehObjeto(app.traducoes)) barra('formato', 'traducoes', 'deve ter as traduções por idioma');
-  if (app.icone !== undefined && !ICONES.includes(app.icone)) barra('icone_desconhecido', 'icone', 'o ícone não é do catálogo');
+  if (app.icone !== undefined && !icones.includes(app.icone)) barra('icone_desconhecido', 'icone', 'o ícone não é do catálogo');
 
   const ids = new Set();
   if (!Array.isArray(app.itens)) barra('formato', 'itens', 'deve ser uma lista');
@@ -57,11 +58,11 @@ export const conferirAplicativo = (documento, contexto = {}) => {
       if (!ehObjeto(x) || !idValido(x.id)) { barra('id_invalido', caminho, 'item com id inválido'); return; }
       soChaves(x, ['id', 'modulo', 'tela', 'rotulo', 'icone', 'traducoes'], caminho);
       texto(x.rotulo, `${caminho}.rotulo`, LIMITES.rotulo);
-      if (x.icone !== undefined && !ICONES.includes(x.icone)) barra('icone_desconhecido', `${caminho}.icone`, 'o ícone não é do catálogo');
+      if (x.icone !== undefined && !icones.includes(x.icone)) barra('icone_desconhecido', `${caminho}.icone`, 'o ícone não é do catálogo');
       if (ids.has(x.id)) barra('id_repetido', caminho, `o item ${x.id} está repetido`);
       ids.add(x.id);
       if (Boolean(x.modulo) === Boolean(x.tela)) falta('item_sem_destino', caminho, 'o item abre um módulo ou uma tela do sistema');
-      else if (x.tela && !Object.hasOwn(TELAS_DO_SISTEMA, String(x.tela))) falta('tela_desconhecida', `${caminho}.tela`, 'a tela não pode entrar num aplicativo');
+      else if (x.tela && !doCatalogo(telas, x.tela)) falta('tela_desconhecida', `${caminho}.tela`, 'a tela não pode entrar num aplicativo');
       else if (x.modulo) {
         const m = contexto.modulos?.get(String(x.modulo));
         if (!m) falta('modulo_desconhecido', `${caminho}.modulo`, 'o módulo não existe');

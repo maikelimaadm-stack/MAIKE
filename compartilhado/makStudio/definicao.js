@@ -7,15 +7,16 @@
  * Chave que não está no contrato é recusada, nunca ignorada: nada entra na definição sem ser lido por alguém.
  */
 
-import { ALVOS_NATIVOS, CATEGORIAS, ICONES, INTEGRACOES } from './catalogo.js';
+import { GRANDEZAS, lerGrandeza, ordenarDependencias } from '../plataforma/index.js';
+import { CATALOGO_VAZIO, CATEGORIAS, doCatalogo } from './catalogo.js';
 import { ACOES_DO_MODULO, FORMATO_DEFINICAO, LIMITES, ehObjeto, idValido, textoLimpo } from './constantes.js';
-import { MOTOR_AUSENTE } from './motor.js';
-import { casasDoCampo, grandezaDoCampo, lerValor, tipoDe, vazio } from './tipos.js';
+import { arvoreDoTotal, contaDoCampo, motorDe } from './motor.js';
+import { lerValor, tipoDe, vazio } from './tipos.js';
 
 /**
  * @typedef {Record<string, any>} Definicao
  * @typedef {{ codigo: string, caminho: string, mensagem: string, impede: 'rascunho'|'publicacao' }} Problema
- * @typedef {{ motor?: import('./motor.js').MotorDeRegras, modulos?: ReadonlyMap<string, { nome: string, publicado: boolean }>, proprioId?: string }} ContextoDaDefinicao
+ * @typedef {{ catalogo?: import('./catalogo.js').CatalogoDoHospedeiro, modulos?: ReadonlyMap<string, { nome: string, publicado: boolean }>, proprioId?: string }} ContextoDaDefinicao
  */
 
 const CHAVES_DO_MODULO = ['formato', 'tipo', 'nome', 'nome_plural', 'descricao', 'icone', 'categoria', 'traducoes', 'titulo', 'campos', 'telas', 'fluxo', 'regras', 'integracoes', 'grupos_acesso', 'offline'];
@@ -38,71 +39,22 @@ export const campoDe = (def, id) => (Array.isArray(def?.campos) ? def.campos.fin
 /** Campo que ganha linha no índice (filtro, ordenação ou vínculo). @param {Record<string, any>} campo */
 export const campoIndexado = (campo) => Boolean(tipoDe(campo?.tipo)?.indice) && (campo.filtro === true || campo.ordenavel === true || campo.tipo === 'vinculo');
 
-/** O que o motor precisa saber dos campos. @param {Array<Record<string, any>>} campos @returns {import('./motor.js').CamposDoMotor} */
-export const camposParaMotor = (campos) => Object.fromEntries(campos.map((c) => [c.id, {
-  tipo: c.tipo, base: tipoDe(c.tipo)?.base ?? 'desconhecida', casas: casasDoCampo(c), grandeza: grandezaDoCampo(c),
-  ...(c.tipo === 'subtabela' && Array.isArray(c.campos) ? { linhas: camposParaMotor(c.campos) } : {}),
-}]));
-
 /**
- * De que campos cada campo calculado depende, para a ordem da conta. `null` = há um círculo.
- * @param {Map<string, string[]>} dependencias campo calculado → campos citados
- * @returns {{ ordem: string[], circulo: string[]|null }}
+ * De que cada campo depende para ser resolvido: a conta, a cópia E a regra de aparecer. É a ordem em que o registro se
+ * monta. @param {Array<Record<string, any>>} campos campos vivos @returns {Record<string, string[]>}
  */
-export const ordemDaConta = (dependencias) => {
-  /** @type {string[]} */
-  const ordem = [];
-  const estado = new Map();
-  /** @param {string} id @param {string[]} trilha @returns {string[]|null} */
-  const visitar = (id, trilha) => {
-    if (estado.get(id) === 'pronto') return null;
-    if (estado.get(id) === 'aberto') return [...trilha.slice(trilha.indexOf(id)), id];
-    estado.set(id, 'aberto');
-    for (const d of dependencias.get(id) ?? []) {
-      const alvo = d.split('.')[0];
-      if (!dependencias.has(alvo)) continue;
-      const circulo = visitar(alvo, [...trilha, id]);
-      if (circulo) return circulo;
-    }
-    estado.set(id, 'pronto');
-    ordem.push(id);
-    return null;
-  };
-  for (const id of dependencias.keys()) {
-    const circulo = visitar(id, []);
-    if (circulo) return { ordem: [], circulo };
-  }
-  return { ordem, circulo: null };
-};
-
-/** Dependências dos campos calculados do registro (fórmula, total e cópia). @param {Definicao} def @param {import('./motor.js').MotorDeRegras} motor */
-export const dependenciasDosCalculados = (def, motor) => {
-  const campos = camposVivos(def);
-  const paraMotor = camposParaMotor(campos);
-  /** @type {Map<string, string[]>} */
-  const deps = new Map();
-  for (const c of campos) {
-    if (c.tipo === 'formula') deps.set(c.id, motor.validarFormula(c.formula, { campos: paraMotor }).dependencias);
-    if (c.tipo === 'totalizador' && ehObjeto(c.total)) deps.set(c.id, [`${c.total.itens}.${c.total.campo}`]);
-    if (ehObjeto(c.copiado_de)) deps.set(c.id, [String(c.copiado_de.vinculo)]);
-  }
-  return deps;
-};
-
-/**
- * De que cada campo depende para ser resolvido: a conta E a regra de aparecer. É a ordem em que o registro se monta.
- * @param {Array<Record<string, any>>} campos @param {import('./motor.js').MotorDeRegras} motor @param {Map<string, string[]>} [calculados]
- */
-export const dependenciasDosCampos = (campos, motor, calculados = new Map()) => {
-  const paraMotor = camposParaMotor(campos);
-  /** @type {Map<string, string[]>} */
-  const deps = new Map();
-  for (const c of campos) {
-    const conta = calculados.get(c.id) ?? (c.tipo === 'formula' ? motor.validarFormula(c.formula, { campos: paraMotor }).dependencias : []);
-    const aparece = c.visivel_se === undefined ? [] : motor.validarCondicao(c.visivel_se, { campos: paraMotor }).dependencias;
-    deps.set(c.id, [...conta, ...aparece]);
-  }
-  return deps;
+export const dependenciasDosCampos = (campos) => {
+  const motor = motorDe(campos);
+  const existe = new Set(campos.map((c) => c.id));
+  return Object.fromEntries(campos.map((c) => {
+    const conta = contaDoCampo(c);
+    const deps = [
+      ...(conta ? motor.conferirFormula(conta).dependencias : []),
+      ...(ehObjeto(c.copiado_de) ? [String(c.copiado_de.vinculo)] : []),
+      ...(c.visivel_se === undefined ? [] : motor.conferirCondicao(c.visivel_se).dependencias),
+    ];
+    return [c.id, [...new Set(deps)].filter((d) => existe.has(d))];
+  }));
 };
 
 /** Modelo vazio de um módulo novo. @param {string} nome @returns {Definicao} */
@@ -113,7 +65,7 @@ export const moduloVazio = (nome) => ({ formato: FORMATO_DEFINICAO, tipo: 'modul
  * @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
 export const conferirModulo = (documento, contexto = {}) => {
-  const motor = contexto.motor ?? MOTOR_AUSENTE;
+  const catalogo = contexto.catalogo ?? CATALOGO_VAZIO;
   /** @type {Problema[]} */
   const problemas = [];
   /** @param {string} codigo @param {string} caminho @param {string} mensagem */
@@ -154,7 +106,7 @@ export const conferirModulo = (documento, contexto = {}) => {
   textoCurto(def.nome_plural, 'nome_plural', LIMITES.nome);
   textoCurto(def.descricao, 'descricao', LIMITES.descricao);
   traducoes(def.traducoes, 'traducoes');
-  if (def.icone !== undefined && !ICONES.includes(def.icone)) barra('icone_desconhecido', 'icone', 'o ícone não é do catálogo');
+  if (def.icone !== undefined && !catalogo.icones.includes(def.icone)) barra('icone_desconhecido', 'icone', 'o ícone não é do catálogo');
   if (def.categoria !== undefined && !Object.hasOwn(CATEGORIAS, String(def.categoria))) barra('categoria_desconhecida', 'categoria', 'a categoria não existe');
 
   // Grupos de acesso (campos que só alguns veem)
@@ -195,7 +147,9 @@ export const conferirModulo = (documento, contexto = {}) => {
     if (campo.casas !== undefined && !(Number.isInteger(campo.casas) && campo.casas >= 0 && campo.casas <= 8 && tipo.base === 'numero')) barra('formato', `${caminho}.casas`, 'casas decimais de 0 a 8, só em número');
     if (campo.max_caracteres !== undefined && !(Number.isInteger(campo.max_caracteres) && campo.max_caracteres >= 1 && campo.max_caracteres <= LIMITES.textoLongo)) barra('formato', `${caminho}.max_caracteres`, 'limite de letras inválido');
     if (campo.limite !== undefined && !(Number.isInteger(campo.limite) && campo.limite >= 1 && campo.limite <= LIMITES.arquivosPorCampo)) barra('formato', `${caminho}.limite`, `até ${LIMITES.arquivosPorCampo} arquivos`);
-    if (campo.grandeza !== undefined && !/^[a-z_]{2,24}$/.test(String(campo.grandeza))) barra('formato', `${caminho}.grandeza`, 'grandeza inválida');
+    if (campo.grandeza !== undefined) {
+      try { lerGrandeza(campo.grandeza); } catch { barra('grandeza_desconhecida', `${caminho}.grandeza`, `a medida deve ser uma destas: ${Object.keys(GRANDEZAS).join(', ')}`); }
+    }
     if (campo.grupo_acesso !== undefined && !grupos.has(campo.grupo_acesso)) falta('grupo_desconhecido', `${caminho}.grupo_acesso`, 'o grupo de acesso não existe');
     if (naLinha && campo.grupo_acesso !== undefined) falta('grupo_na_linha', `${caminho}.grupo_acesso`, 'o grupo de acesso vale para a lista de itens inteira');
 
@@ -237,7 +191,7 @@ export const conferirModulo = (documento, contexto = {}) => {
         if (id !== contexto.proprioId && !outro) falta('alvo_desconhecido', `${caminho}.alvo`, 'o módulo relacionado não existe');
         else if (outro && !outro.publicado && id !== contexto.proprioId) falta('alvo_nao_publicado', `${caminho}.alvo`, `o módulo "${outro.nome}" ainda não foi publicado`);
       } else {
-        const nativo = Object.hasOwn(ALVOS_NATIVOS, alvo) ? ALVOS_NATIVOS[alvo] : undefined;
+        const nativo = doCatalogo(catalogo.alvos, alvo);
         if (!nativo) falta('alvo_desconhecido', `${caminho}.alvo`, 'o cadastro relacionado não existe');
         else if (nativo.estado === 'preparado') falta('alvo_preparado', `${caminho}.alvo`, `"${nativo.nome}" ainda não pode ser relacionado`);
       }
@@ -263,12 +217,12 @@ export const conferirModulo = (documento, contexto = {}) => {
         });
         // As contas do item só enxergam o próprio item.
         const doItem = campo.campos.filter((f) => ehObjeto(f) && f.aposentado !== true);
-        const paraMotor = camposParaMotor(doItem);
+        const motorDoItem = motorDe(doItem);
         doItem.forEach((f, i) => {
-          for (const k of ['visivel_se', 'obrigatorio_se']) if (f[k] !== undefined) doMotor(motor.validarCondicao(f[k], { campos: paraMotor }), `${caminho}.campos[${i}].${k}`);
-          if (f.tipo === 'formula') doMotor(motor.validarFormula(f.formula, { campos: paraMotor }), `${caminho}.campos[${i}].formula`);
+          for (const k of ['visivel_se', 'obrigatorio_se']) if (f[k] !== undefined) doMotor(motorDoItem.conferirCondicao(f[k]), `${caminho}.campos[${i}].${k}`);
+          if (f.tipo === 'formula') doMotor(motorDoItem.conferirFormula(f.formula), `${caminho}.campos[${i}].formula`);
         });
-        const { circulo } = ordemDaConta(dependenciasDosCampos(doItem, motor));
+        const circulo = ordenarDependencias(dependenciasDosCampos(doItem)).ciclo;
         if (circulo) falta('formula_em_circulo', `${caminho}.campos`, `as contas ou regras dependem uma da outra: ${circulo.join(' → ')}`);
       }
     } else if (campo.campos !== undefined) falta('campos_fora', `${caminho}.campos`, 'só lista de itens tem campos dentro');
@@ -295,46 +249,48 @@ export const conferirModulo = (documento, contexto = {}) => {
   if (vivos.filter(campoIndexado).length > LIMITES.indexados) falta('limite', 'campos', `no máximo ${LIMITES.indexados} campos com filtro, ordenação ou vínculo`);
 
   const existe = (/** @type {unknown} */ id) => vivos.some((c) => c.id === id);
-  const paraMotor = camposParaMotor(vivos);
+  const motor = motorDe(vivos);
   def.campos.forEach((campo, i) => {
     if (!ehObjeto(campo) || campo.aposentado === true) return;
     const caminho = `campos[${i}]`;
     for (const k of ['visivel_se', 'obrigatorio_se']) {
       if (campo[k] === undefined) continue;
-      const r = motor.validarCondicao(campo[k], { campos: paraMotor });
+      const r = motor.conferirCondicao(campo[k]);
       doMotor(r, `${caminho}.${k}`);
       if (r.dependencias.includes(campo.id)) falta('regra_sobre_si', `${caminho}.${k}`, 'a regra do campo não pode depender dele mesmo');
     }
-    if (campo.tipo === 'formula') doMotor(motor.validarFormula(campo.formula, { campos: paraMotor }), `${caminho}.formula`);
+    if (campo.tipo === 'formula') doMotor(motor.conferirFormula(campo.formula), `${caminho}.formula`);
     if (campo.tipo === 'totalizador') {
-      const itens = ehObjeto(campo.total) ? campoDe(def, campo.total.itens) : undefined;
-      const somado = Array.isArray(itens?.campos) ? itens.campos.find((/** @type {any} */ f) => f?.id === campo.total.campo) : undefined;
-      if (itens?.tipo !== 'subtabela' || itens.aposentado === true || tipoDe(somado?.tipo)?.base !== 'numero') falta('total_invalido', `${caminho}.total`, 'o total soma um número de uma lista de itens');
-      else soChaves(campo.total, ['itens', 'campo'], `${caminho}.total`);
+      if (!ehObjeto(campo.total)) falta('total_invalido', `${caminho}.total`, 'escolha a lista de itens e o que somar');
+      else {
+        soChaves(campo.total, ['itens', 'campo', 'operacao'], `${caminho}.total`);
+        if (campoDe(def, campo.total.itens)?.tipo !== 'subtabela') falta('total_invalido', `${caminho}.total`, 'o total sai de uma lista de itens');
+        else doMotor(motor.conferirFormula(arvoreDoTotal(campo.total)), `${caminho}.total`);
+      }
     }
     if (campo.copiado_de !== undefined) {
       const origem = ehObjeto(campo.copiado_de) ? campoDe(def, campo.copiado_de.vinculo) : undefined;
-      const dado = ALVOS_NATIVOS[String(origem?.alvo)]?.dados?.[String(campo.copiado_de?.dado)];
+      const dado = doCatalogo(doCatalogo(catalogo.alvos, origem?.alvo)?.dados, campo.copiado_de?.dado);
       if (origem?.tipo !== 'vinculo' || origem.multiplo === true || !dado || tipoDe(campo.tipo)?.base !== dado.base) falta('copia_invalida', `${caminho}.copiado_de`, 'só se copia um dado existente do cadastro escolhido');
       else soChaves(campo.copiado_de, ['vinculo', 'dado'], `${caminho}.copiado_de`);
     }
     if (campo.restrito_por !== undefined) {
       const origem = ehObjeto(campo.restrito_por) ? campoDe(def, campo.restrito_por.vinculo) : undefined;
-      const lista = ALVOS_NATIVOS[String(origem?.alvo)]?.listas?.[String(campo.restrito_por?.lista)];
+      const lista = doCatalogo(doCatalogo(catalogo.alvos, origem?.alvo)?.listas, campo.restrito_por?.lista);
       if (origem?.tipo !== 'vinculo' || !lista || campo.tipo !== 'vinculo' || campo.alvo !== lista.alvo) falta('restricao_invalida', `${caminho}.restrito_por`, 'a lista não depende do cadastro escolhido');
       else soChaves(campo.restrito_por, ['vinculo', 'lista'], `${caminho}.restrito_por`);
     }
   });
 
-  // Contas em círculo e valor protegido escapando por uma conta aberta a todos.
-  const deps = dependenciasDosCalculados(def, motor);
-  const { circulo } = ordemDaConta(dependenciasDosCampos(vivos, motor, deps));
+  // Contas em círculo, e valor protegido escapando por conta, cópia ou regra de campo aberto a todos.
+  const deps = dependenciasDosCampos(vivos);
+  const circulo = ordenarDependencias(deps).ciclo;
   if (circulo) falta('formula_em_circulo', 'campos', `as contas ou regras dependem uma da outra: ${circulo.join(' → ')}`);
-  for (const [id, citados] of deps) {
-    const meu = campoDe(def, id)?.grupo_acesso ?? null;
-    for (const d of citados) {
-      const dele = campoDe(def, d.split('.')[0])?.grupo_acesso ?? null;
-      if (dele && dele !== meu) falta('conta_expoe_campo', `campos.${id}`, `a conta usa "${campoDe(def, d.split('.')[0])?.rotulo}", que é de acesso restrito; ponha os dois no mesmo grupo`);
+  for (const c of vivos) {
+    const citados = [...(deps[c.id] ?? []), ...(c.obrigatorio_se === undefined ? [] : motor.conferirCondicao(c.obrigatorio_se).dependencias)];
+    for (const d of new Set(citados)) {
+      const outro = campoDe(def, d);
+      if (outro?.grupo_acesso && outro.grupo_acesso !== c.grupo_acesso) falta('conta_expoe_campo', `campos.${c.id}`, `"${c.rotulo}" depende de "${outro.rotulo}", que é de acesso restrito; ponha os dois no mesmo grupo`);
     }
   }
 
@@ -414,7 +370,7 @@ export const conferirModulo = (documento, contexto = {}) => {
         else {
           soChaves(a, ['sempre', 'quando'], 'fluxo.aprovacao');
           logico(a.sempre, 'fluxo.aprovacao.sempre');
-          if (a.quando !== undefined) doMotor(motor.validarCondicao(a.quando, { campos: paraMotor }), 'fluxo.aprovacao.quando');
+          if (a.quando !== undefined) doMotor(motor.conferirCondicao(a.quando), 'fluxo.aprovacao.quando');
           if (def.fluxo.confirmacao !== true) falta('aprovacao_sem_confirmacao', 'fluxo.aprovacao', 'a aprovação acontece na confirmação; ligue a confirmação');
         }
       }
@@ -430,7 +386,7 @@ export const conferirModulo = (documento, contexto = {}) => {
       soChaves(r, ['id', 'quando', 'entao', 'mensagem', 'campo'], caminho);
       if (!['recusar', 'avisar'].includes(r.entao)) barra('formato', `${caminho}.entao`, 'a regra recusa ou avisa');
       textoCurto(r.mensagem, `${caminho}.mensagem`, LIMITES.ajuda, true);
-      doMotor(motor.validarCondicao(r.quando, { campos: paraMotor }), `${caminho}.quando`);
+      doMotor(motor.conferirCondicao(r.quando), `${caminho}.quando`);
       if (r.campo !== undefined && !existe(r.campo)) falta('campo_desconhecido', `${caminho}.campo`, 'a regra aponta para um campo que não existe');
     });
   }
@@ -448,9 +404,9 @@ export const conferirModulo = (documento, contexto = {}) => {
         logico(x.ativa, `${caminho}.ativa`);
         if (vistas.has(x.id)) barra('id_repetido', caminho, `a integração ${x.id} está repetida`);
         vistas.add(x.id);
-        const decl = Object.hasOwn(INTEGRACOES, String(x.tipo)) ? INTEGRACOES[x.tipo] : undefined;
+        const decl = doCatalogo(catalogo.integracoes, x.tipo);
         if (!decl) { falta('integracao_desconhecida', `${caminho}.tipo`, 'a integração não existe'); return; }
-        if (x.quando !== undefined) doMotor(motor.validarCondicao(x.quando, { campos: paraMotor }), `${caminho}.quando`);
+        if (x.quando !== undefined) doMotor(motor.conferirCondicao(x.quando), `${caminho}.quando`);
         if (!ehObjeto(x.liga)) { falta('falta', `${caminho}.liga`, 'ligue as informações da integração aos campos'); return; }
         soChaves(x.liga, Object.keys(decl.parametros), `${caminho}.liga`);
         for (const [nome, p] of Object.entries(decl.parametros)) {
