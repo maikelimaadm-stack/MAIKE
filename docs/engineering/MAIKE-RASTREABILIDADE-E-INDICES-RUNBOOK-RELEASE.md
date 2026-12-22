@@ -47,7 +47,7 @@ erro e desfazem tudo. Os roteiros do editor SQL já rodam como dono.
 
 ```sql
 SELECT (SELECT system_identifier FROM pg_control_system()) AS sid,                                -- 7692130048193495360
-       count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 123 (recontar)
+       count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 124 (recontar)
        count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)  AS ruins        -- 0
   FROM _prisma_migrations;
 SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname IN (                    -- 0
@@ -92,11 +92,11 @@ BEGIN
   SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL),
          count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)
     INTO n_ok, n_ruim FROM _prisma_migrations;
-  IF n_ok <> 123 OR n_ruim <> 0 THEN
+  IF n_ok <> 124 OR n_ruim <> 0 THEN
     RAISE EXCEPTION 'RELEASE_BLOCKED: histórico com % concluídas e % com falha', n_ok, n_ruim;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '20270106100000_financeiro_item_lote'
-                   AND checksum = '4b00f6d8e9b2435954f17c0e33a58abaf419eb04dc8f31709fe59b675563666b'
+  IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '20270107100000_custos_maquina_quatro_casas'
+                   AND checksum = '369ba9e8deb3b375e641ffef1cdf087d748e299742205950635d4633c9967fdf'
                    AND finished_at IS NOT NULL AND rolled_back_at IS NULL) THEN
     RAISE EXCEPTION 'RELEASE_BLOCKED: a anterior não está concluída com o checksum do repositório';
   END IF;
@@ -172,7 +172,7 @@ COMMIT;
 ## 4. Depois — somente leitura
 
 ```sql
-SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 124
+SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 125
        count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)  AS ruins        -- 0
   FROM _prisma_migrations;
 SELECT c.relname, i.indisvalid, i.indisunique                                                     -- 5 linhas: t, f
@@ -233,7 +233,7 @@ Os blocos dos §2 a §5 foram extraídos deste arquivo e rodados como estão, s�
 
 - **Banco com dados** (100 mil linhas de auditoria e o volume do §1): aplicar, voltar e aplicar de novo. O conteúdo da `AuditLog` antes
   e depois tem o mesmo resumo (md5 de todas as linhas), e o arquivo físico da tabela é o mesmo: nada foi reescrito.
-- **Banco vazio:** as 124 migrations aplicadas em ordem. `prisma migrate diff` contra o `schema.prisma`: vazio.
+- **Banco vazio:** as 125 migrations aplicadas em ordem. `prisma migrate diff` contra o `schema.prisma`: vazio.
 - **Trava ocupada:** com uma transação segurando a `AuditLog`, a aplicação desistiu em 5 s, sem deixar índice, coluna, permissão nem registro.
 - **Aplicar duas vezes:** a guarda do §3 bloqueia.
 - **Código de hoje com a migration aplicada** (servidor e Prisma Client da main, sem esta PR): 258 de 258 testes de escrita e auditoria.

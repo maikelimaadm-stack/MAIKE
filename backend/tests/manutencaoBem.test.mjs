@@ -210,6 +210,22 @@ describe('Manutenção do bem — peças e estoque, sem estorno visível', () =>
   });
 });
 
+describe('Manutenção do bem — casas da moeda da empresa (D-PROD-679)', () => {
+  test('com o dinar (3 casas) aceita 10.125 e devolve 10.125; 4 casas são recusadas; com o Real segue em 2', async () => {
+    const x = await cenario();
+    const real = await x.req('POST', URL_M, x.corpoM({ valor_mao_de_obra: '10.125' }));
+    assert.deepEqual([real.statusCode, razao(real)], [422, 'valor_invalido']);
+    // A troca de moeda pela tela é recusada com estoque já custeado em Real; aqui a empresa já nasce no dinar.
+    await prisma().perfilFinanceiroEmpresa.create({ data: { cliente_id: x.c, empresa_id: x.e.id, pais: 'KW', moeda: 'KWD', locale: 'en-US' } });
+    const m = await x.ok(x.req('POST', URL_M, x.corpoM({ valor_mao_de_obra: '10.125', valor_terceiro: '0.005' })), 201);
+    assert.deepEqual([m.valor_mao_de_obra, m.valor_terceiro, m.custo_total], ['10.125', '0.005', '10.13']);
+    const gravado = await prisma().manutencaoBem.findFirst({ where: { id: m.id } });
+    assert.equal(gravado.valor_mao_de_obra.toString(), '10.125');
+    const quatro = await x.req('POST', URL_M, x.corpoM({ valor_mao_de_obra: '10.1234' }));
+    assert.deepEqual([quatro.statusCode, razao(quatro)], [422, 'valor_invalido']);
+  });
+});
+
 describe('Manutenção do bem — tenancy e antes da migration', () => {
   test('corrigir sem leitura nova mantém a foto do medidor gravada, mesmo com o cadastro do bem mudado depois', async () => {
     const x = await cenario();
