@@ -12,7 +12,7 @@
  *   diferente, nao_em, nao_contem → verdadeiro (vazio é diferente de qualquer valor); vazio → verdadeiro.
  * Texto compara sem diferenciar maiúscula; acento conta.
  */
-import { ErroPlataforma, juntar } from './erros.js';
+import { ErroPlataforma, emTexto, juntar } from './erros.js';
 import { comparar } from './decimal.js';
 import { acharCampo, ehNumerico, ehVazio, grandezaNaConta, lerDe, lerValor } from './campos.js';
 import { mesmaGrandeza } from './grandezas.js';
@@ -67,7 +67,7 @@ export const validarCondicao = (arvore, { campos, expressoes, limites = {} }) =>
       return r.problemas.length ? null : { tipo: r.tipo, grandeza: r.grandeza, opcoes: undefined };
     }
     const c = acharCampo(campos, no.campo);
-    if (!c) { erro('CAMPO_DESCONHECIDO', juntar(caminho, 'campo'), `campo desconhecido: ${no.campo}`); return null; }
+    if (!c) { erro('CAMPO_DESCONHECIDO', juntar(caminho, 'campo'), `campo desconhecido: ${emTexto(no.campo)}`); return null; }
     deps.add(no.campo);
     if (c.tipo === 'tabela') { erro('TIPO_INCOMPATIVEL', caminho, 'uma lista de linhas precisa de uma conta (soma, contagem…)'); return null; }
     return { tipo: c.tipo, grandeza: grandezaNaConta(c), opcoes: c.opcoes };
@@ -118,7 +118,7 @@ export const validarCondicao = (arvore, { campos, expressoes, limites = {} }) =>
     if (regras > lim.regras) return;
     const extras = Object.keys(no).filter((k) => !['campo', 'expressao', 'op', 'valor'].includes(k));
     if (extras.length || Object.hasOwn(no, 'campo') === Object.hasOwn(no, 'expressao')) { erro('CONDICAO_INVALIDA', caminho, 'a regra leva campo (ou expressao), op e valor'); return; }
-    if (!OPERADORES.includes(no.op)) { erro('OPERADOR_DESCONHECIDO', juntar(caminho, 'op'), `operador desconhecido: ${no.op}`); return; }
+    if (!OPERADORES.includes(no.op)) { erro('OPERADOR_DESCONHECIDO', juntar(caminho, 'op'), `operador desconhecido: ${emTexto(no.op)}`); return; }
     const a = alvo(no, caminho);
     if (!a) return;
     if (!operadoresDoTipo(a.tipo).includes(no.op)) { erro('OPERADOR_INCOMPATIVEL', juntar(caminho, 'op'), `"${no.op}" não serve para ${a.tipo}`); return; }
