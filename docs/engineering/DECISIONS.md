@@ -16586,6 +16586,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
+## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703
+
+- **Contexto:** toda exclusão era definitiva: o cadastro saía da tabela e o lançamento era desfeito sem caminho de volta. O proprietário pediu uma lixeira, com 30 dias, que valha também para a organização e não para o usuário. Relatório: [`MAIKE-LIXEIRA-D730-REPORT.md`](./MAIKE-LIXEIRA-D730-REPORT.md); aplicação: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md).
+- **Decisão:** (1) uma tabela só, `ItemLixeira`, com a cópia do que saiu. **O registro continua saindo da tabela dele**, e o documento de estoque, financeiro e rebanho continua estornado como hoje: saldo, lista, relatório, busca e MAK IA não precisam filtrar nada. (2) A cópia entra na mesma transação da exclusão, por uma função só (`guardarNaLixeira`), e o tipo precisa estar no registro fechado (`lixeiraTipos.js`). (3) Três jeitos de voltar: `COPIA` (cadastros, tarefas, mapa, rebanho: volta igual, com o mesmo id), `REFAZER` (estoque, financeiro, atividade, máquina: lançado de novo pelos comandos que já existem, com número novo, os mesmos lotes ou recusa) e `SEM_VOLTA` (ajuste de contagem). (4) Vê e restaura quem pode excluir aquele tipo naquela fazenda. (5) A trilha registra quem excluiu e quem restaurou. (6) Organização: com `guardar_30_dias`, o acesso fecha na hora, os outros usuários perdem os dados pessoais na hora, e só o dono pode voltar atrás em 30 dias; sem o campo, é como hoje. (7) Usuário não vai para a lixeira.
+- **Remoção definitiva:** pronta e testada, **desligada** (`LIXEIRA_REMOCAO_LIGADA`). Só o proprietário manda ligar. A exclusão da organização vencida termina sempre: é o prazo que o dono escolheu.
+- **Alternativa recusada:** marcar `excluido_em` em cada tabela. Pediria coluna em dezenas de tabelas e um filtro em cada consulta; uma esquecida poria o excluído de volta no saldo.
+- **Preservado:** as regras de quem pode excluir e quando; edição e substituição não vão para a lixeira; cancelamento continua visível no módulo; os textos de Privacidade e de exclusão da conta continuam verdadeiros, porque o aplicativo de hoje não manda `guardar_30_dias`.
+- **R10:** `cliente_id` em toda consulta, unique e índices com ele na frente, RLS ligado. A volta confere as chaves no mesmo cliente antes de gravar.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. A tela vem em outra PR, depois do Base1. Sem build.
+- **Reversão:** reverter o commit e, se quiser, apagar a tabela (perde o que estiver na lixeira; nada mais). Runbook, §5.
+- **Testes:** `lixeiraCopia`, `lixeira`, `lixeiraEstoque`, `lixeiraFinanceiro`, `lixeiraMaquinas`, `lixeiraRebanho` (novos). O LX8 reprova arquivo que apaga registro sem guardar, e o `lixeiraCopia` compara a lista de tabelas filhas com o banco.
+
 ## D-PROD-734 — Plataforma: base comum, catálogo de dados, indicadores e a porta (PR 1)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor e código compartilhado), sem migração e sem tela · **Base:** D-PROD-595, D-PROD-701, D-PROD-704
@@ -16609,5 +16623,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** nenhuma tela, cor ou texto muda; nada a instalar nos aparelhos.
 - **Reversão:** reverter o commit; nada é gravado.
 - **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD734` e `fronteira-plataforma`.
+
 
 <!-- Próxima decisão: D-PROD-657 -->

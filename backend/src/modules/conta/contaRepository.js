@@ -150,6 +150,10 @@ export const anonimizarUsuario = async (tx, usuario, agora) => {
 export const marcarClienteExcluido = async (tx, clienteId, agora) =>
   tx.cliente.update({ where: { id: clienteId }, data: { ativo: false, excluido_em: agora }, select: { id: true } });
 
+/** D-PROD-730 — a organização volta a abrir (as sessões de antes continuam mortas). @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId */
+export const reabrirCliente = async (tx, clienteId) =>
+  tx.cliente.update({ where: { id: clienteId }, data: { ativo: true, excluido_em: null }, select: { id: true } });
+
 /** Contagem de administradores ativos (leitura simples, para testes e telas). */
 export const contarAdministradoresAtivos = async (clienteId, tx) =>
   dbDe(tx).usuario.count({ where: { cliente_id: clienteId, papel_tenant: 'administrador', ativo: true, excluido_em: null } });

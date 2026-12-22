@@ -238,6 +238,13 @@ export const API_ERROR_CODES = Object.freeze({
   CONTA_APENAS_DONO: 'CONTA_APENAS_DONO',
   CONTA_DONO_NAO_EXCLUI: 'CONTA_DONO_NAO_EXCLUI',
   CONTA_DESTINO_INVALIDO: 'CONTA_DESTINO_INVALIDO',
+  // D-PROD-730 — lixeira de 30 dias.
+  LIXEIRA_ITEM_NOT_FOUND: 'LIXEIRA_ITEM_NOT_FOUND',
+  LIXEIRA_RESTAURE_ANTES: 'LIXEIRA_RESTAURE_ANTES',
+  LIXEIRA_NOME_EM_USO: 'LIXEIRA_NOME_EM_USO',
+  LIXEIRA_SEM_VOLTA: 'LIXEIRA_SEM_VOLTA',
+  ORGANIZACAO_NA_LIXEIRA: 'ORGANIZACAO_NA_LIXEIRA',
+  ORGANIZACAO_SEM_VOLTA: 'ORGANIZACAO_SEM_VOLTA',
   ADMIN_CLIENTE_EXCLUIDO: 'ADMIN_CLIENTE_EXCLUIDO',
 
   // D-PROD-90 — importação de áreas por arquivo. A tela age sobre cada um:
@@ -387,6 +394,12 @@ const MENSAGENS = Object.freeze({
   // Mesmo texto do servidor (`MENSAGEM_DONO_NAO_EXCLUI_CONTA`).
   get [API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI]() { return t("errors.voceEODonoDaOrganizacaoTransfira", "Você é o dono da organização. Transfira a propriedade para outro usuário ou exclua a organização antes de excluir sua conta."); },
   get [API_ERROR_CODES.CONTA_DESTINO_INVALIDO]() { return t("errors.escolhaOutroUsuarioAtivoDaOrganizacaoPara", "Escolha outro usuário ativo da organização para receber a propriedade. Nada foi alterado."); },
+  get [API_ERROR_CODES.LIXEIRA_ITEM_NOT_FOUND]() { return t("errors.esteItemNaoEstaMaisNaLixeira", "Este item não está mais na lixeira. Atualize a lista."); },
+  get [API_ERROR_CODES.LIXEIRA_RESTAURE_ANTES]() { return t("errors.oRegistroUsaOutroQueTambemEsta", "O registro usa outro que também está na lixeira. Restaure aquele antes."); },
+  get [API_ERROR_CODES.LIXEIRA_NOME_EM_USO]() { return t("errors.jaExisteOutroRegistroComOMesmoNome", "Já existe outro registro com o mesmo nome, número ou código. Nada foi restaurado."); },
+  get [API_ERROR_CODES.LIXEIRA_SEM_VOLTA]() { return t("errors.esteRegistroNaoPodeSerRestaurado", "Este registro não pode ser restaurado."); },
+  get [API_ERROR_CODES.ORGANIZACAO_NA_LIXEIRA]() { return t("errors.estaOrganizacaoFoiExcluidaODonoPode", "Esta organização foi excluída. O dono pode restaurá-la em até 30 dias."); },
+  get [API_ERROR_CODES.ORGANIZACAO_SEM_VOLTA]() { return t("errors.estaOrganizacaoNaoPodeMaisSerRestaurada", "Esta organização não pode mais ser restaurada."); },
   get [API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO]() { return t("errors.estaOrganizacaoFoiExcluidaPeloDonoDa", "Esta organização foi excluída pelo dono da organização e não pode ser reativada."); },
   get [API_ERROR_CODES.AREA_IMPORT_VALIDATION_FAILED]() { return t("errors.haAreasComPendenciaNenhumaAreaFoi", "Há áreas com pendência. Nenhuma área foi gravada."); },
   get [API_ERROR_CODES.AREA_IMPORT_LIMIT_EXCEEDED]() { return t("errors.importacaoAcimaDoLimiteDividaOArquivo", "Importação acima do limite. Divida o arquivo em partes menores."); },
@@ -515,6 +528,9 @@ const mensagemDoTipoAtividadeEmUso = (erro) => {
 /** @type {ReadonlyArray<string>} */
 const CODIGOS_COM_FRASE_DO_SERVIDOR = Object.freeze([
   API_ERROR_CODES.PROCESSO_AREA_INVALIDO,
+  API_ERROR_CODES.LIXEIRA_RESTAURE_ANTES,
+  API_ERROR_CODES.LIXEIRA_NOME_EM_USO,
+  API_ERROR_CODES.LIXEIRA_SEM_VOLTA,
   API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO,
   API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED,
   API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED,

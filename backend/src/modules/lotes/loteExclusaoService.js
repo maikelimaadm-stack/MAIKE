@@ -190,6 +190,8 @@ export const auditoriaExplicada = async (tx, clienteId, loteId, explicadas) => {
   });
   for (const l of linhas) {
     if (l.acao === 'create') continue;
+    // D-PROD-730: foi para a lixeira e voltou — a volta devolve a entrada como era.
+    if (l.acao === TIPO_LOGICA || l.acao === 'restaurar') continue;
     if (explicadas.has(l.id)) continue;
     const a = /** @type {any} */ (l.dados_anteriores);
     const n = /** @type {any} */ (l.dados_novos);

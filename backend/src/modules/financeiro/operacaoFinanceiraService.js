@@ -51,6 +51,7 @@ import { STATUS_EXCLUIDO, executarComIdempotencia, fingerprintDePayload } from '
 import { emTransacao, soPeloAlvo } from '../../shared/prisma/transacaoConcorrente.js';
 import { clausulaKeysetDesc, decodificarCursor, montarEnvelopeKeyset, normalizarLimite } from '../../shared/pagination/keysetCursor.js';
 import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { escaparCuringasLike } from '../usuarios/usuarioRepository.js';
 import { exigirEmpresaDoTenant, invalido, textoDeBusca, textoDoCorpo, travarEscopo } from '../gestao/gestaoComum.js';
@@ -90,7 +91,7 @@ export const ACAO_PROCEDENCIA_LOTE = 'operacao_financeira.retificar_procedencia'
 
 /** Transações (§8.4): rascunho 20 s; efeitos (confirmar/cancelar) 30 s. */
 const TX_RASCUNHO = { maxWait: 10000, timeout: 20000 };
-const TX_EFEITO = { maxWait: 10000, timeout: 30000 };
+export const TX_EFEITO = { maxWait: 10000, timeout: 30000 };
 /** Leitura do detalhe: um snapshot só para cabeçalho, itens e linhas (D-PROD-156). */
 const TX_LEITURA = { maxWait: 10000, timeout: 20000, isolationLevel: 'RepeatableRead' };
 
@@ -295,6 +296,8 @@ const DOCUMENTO_DUPLICADO_PELO_ALVO = soPeloAlvo(
   () => documentoDuplicado(),
   'pré-conferência do documento sob a trava financeiro:documento (chaveDocumento), em confirmar e retificar'
 );
+/** As uniques do lançamento confirmado, para o `emTransacao` de quem confirma (confirmar, retificar e a volta da lixeira). */
+export const UNICAS_DO_LANCAMENTO = Object.freeze({ documento_chave_ativa: DOCUMENTO_DUPLICADO_PELO_ALVO, direcao_parceiro: DOCUMENTO_DUPLICADO_PELO_ALVO });
 /** O estorno da liquidação (unique `(cliente_id, liquidacao_id)`): pré-conferência e conferência sem o alvo (D-PROD-253). */
 const estornoDaLiquidacao = (tx, cli, liquidacaoId) =>
   tx.liquidacaoFinanceiraEstorno.findUnique({ where: { cliente_id_liquidacao_id: { cliente_id: cli, liquidacao_id: liquidacaoId } }, select: { id: true } });
@@ -815,6 +818,44 @@ const lerDespesas = (tx, clienteId, empresaId, operacaoId) =>
 /** Linhas por item do documento (D-PROD-156), pelo índice (cliente_id, empresa_id, operacao_id). */
 const lerItemRateios = (tx, clienteId, empresaId, operacaoId) =>
   tx.operacaoFinanceiraItemRateio.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, operacao_id: operacaoId } });
+
+/**
+ * D-PROD-730 — o lançamento gravado no formato do corpo do POST (valores em texto decimal, sem arredondar), com as linhas
+ * do banco. É o que volta da lixeira: `documentoDoBanco` é a mesma leitura da confirmação, então nenhum campo fica de fora.
+ * @param {any} tx @param {string} cli @param {any} op cabeçalho gravado
+ * @returns {Promise<{ documento: Record<string, any>, itens: any[] }>}
+ */
+export const lerDocumentoComoCorpo = async (tx, cli, op) => {
+  const w = { cliente_id: cli, operacao_id: op.id };
+  const itens = await tx.operacaoFinanceiraItem.findMany({ where: w, orderBy: { ordem: 'asc' }, include: { consumos: true } });
+  const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w });
+  const titulos = await tx.tituloFinanceiro.findMany({ where: w });
+  const doc = documentoDoBanco(op, itens, rateios, titulos, await lerItemRateios(tx, cli, op.empresa_id, op.id), await lerDespesas(tx, cli, op.empresa_id, op.id));
+  const t = (/** @type {any} */ v) => (v === null || v === undefined ? null : dec(v).toFixed());
+  const ajuste = (/** @type {any} */ a) => (a ? { tipo: a.tipo, [a.tipo === TIPO_PERCENTUAL ? 'percentual' : 'valor']: t(a.informado) } : null);
+  const linha = (/** @type {any} */ r) => ({ ...r, valor: t(r.valor), percentual: t(r.percentual) });
+  return {
+    itens,
+    documento: {
+      ...doc,
+      // A declaração não é coluna: quem lançou mercadoria a fez, senão o documento não existiria.
+      efeito_fisico_confirmado: itens.some((i) => i.tipo_item === 'MERCADORIA') ? true : null,
+      valor_bruto: t(doc.valor_bruto), valor_desconto: t(doc.valor_desconto), valor_acrescimo: t(doc.valor_acrescimo),
+      desconto_percentual: t(doc.desconto_percentual), acrescimo_percentual: t(doc.acrescimo_percentual),
+      despesas: doc.despesas.map((d) => ({ ...d, valor: t(d.valor) })),
+      itens: doc.itens.map((i) => ({
+        ...i, quantidade: t(i.quantidade), valor_unitario: t(i.valor_unitario), desconto: ajuste(i.desconto), acrescimo: ajuste(i.acrescimo), rateios: i.rateios.map(linha),
+      })),
+      rateios: doc.rateios.map(linha),
+      parcelas: doc.parcelas.map((p) => ({ ...p, valor: t(p.valor) })),
+    },
+  };
+};
+/** D-PROD-730: o nome na lixeira, com o que a lista mostra (direção, número e parceiro). @param {any} op */
+const nomeNaLixeira = (op) => {
+  const direcao = op.direcao === 'PAGAR' ? 'pagar' : 'receber';
+  return `${op.status === 'RASCUNHO' ? 'Rascunho a' : 'A'} ${direcao} nº ${op.numero}: ${op.parceiro_nome}`;
+};
 
 /** Colunas do cabeçalho vindas do plano (POST e PUT). */
 const camposDoCabecalho = (doc, plano, refs) => ({
@@ -1450,10 +1491,11 @@ const exigirOrigemDaCopia = async (tx, cli, empresaId, id) => {
  * etapa 2 do rebanho por pasto × categoria), na transação da própria entrada.
  * @param {any} tx @param {any} contexto
  * @param {Record<string, any>} documento corpo do documento (sem `operation_id`)
- * @param {{ duplicadoDeId?: string|null }} [opcoes]
+ * @param {{ duplicadoDeId?: string|null, mercadoriasGravadas?: any[] }} [opcoes]
+ *   `mercadoriasGravadas` (D-PROD-730): as linhas do lançamento que está voltando da lixeira; o fator delas vale (DE-01).
  * @returns {Promise<{ op: any, plano: any }>}
  */
-export const criarRascunhoNaTransacao = async (tx, contexto, documento, { duplicadoDeId = null } = {}) => {
+export const criarRascunhoNaTransacao = async (tx, contexto, documento, { duplicadoDeId = null, mercadoriasGravadas = [] } = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const empresaId = await exigirEmpresaDoTenant(tx, cli, documento.empresa_id);
@@ -1461,7 +1503,7 @@ export const criarRascunhoNaTransacao = async (tx, contexto, documento, { duplic
   const perfil = await lerPerfil(tx, cli, empresaId);
   const casas = /** @type {number} */ (casasDaMoeda(perfil.moeda));
   const doc = normalizarDocumento({ ...documento, empresa_id: empresaId }, casas);
-  const refs = await carregarReferencias(tx, cli, empresaId, doc);
+  const refs = comPesoGravado(await carregarReferencias(tx, cli, empresaId, doc), mercadoriasGravadas);
   exigirReferencias(doc, refs, perfil);
   const plano = planejarOperacao(doc, { casas, moeda: perfil.moeda, produtos: refs.produtos });
   // §8.4: produtos ANTES da sequência do tenant (quem espera produto não segura a sequência).
@@ -1558,6 +1600,9 @@ export const descartarRascunho = async (contexto, id, query) => {
     const atual = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
     if (atual.status !== 'RASCUNHO') throw statusInvalido(atual.status, 'RASCUNHO');
     if (atual.versao !== query.versao) throw versaoConflito(atual.versao, query.versao);
+    // D-PROD-730: a linha some do banco, então o documento inteiro vai na lixeira.
+    const { documento } = await lerDocumentoComoCorpo(tx, cli, atual);
+    await guardarNaLixeira(contexto, tx, { entidade: 'OperacaoFinanceiraRascunho', id, nome: nomeNaLixeira(atual), empresaId, dados: { rascunho: true, moeda: atual.moeda, documento } });
     await apagarFilhosDoRascunho(tx, cli, empresaId, id);
     await tx.operacaoFinanceira.delete({ where: { cliente_id_id: { cliente_id: cli, id } } });
     // D-PROD-110: o recibo do POST que criou este rascunho vira marcador EXCLUIDO
@@ -1945,9 +1990,10 @@ const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
  * @param {any} tx @param {any} contexto @param {string} id
  * @param {{ empresa_id: string, versao: number, baixa_no_ato?: any, lotes_por_item?: any, vinculo_estoque_id?: string, efeito_estoque?: string }} corpo
  * @param {ReturnType<typeof lotesDaConfirmacao>} [lotesPorItem]
+ * @param {any[]} [mercadoriasGravadas] D-PROD-730: como em `criarRascunhoNaTransacao`
  * @returns {Promise<{ avisos: any[] }>}
  */
-export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem = lotesDaConfirmacao(corpo.lotes_por_item)) => {
+export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem = lotesDaConfirmacao(corpo.lotes_por_item), mercadoriasGravadas = []) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const empresaId = await exigirEmpresaDoTenant(tx, cli, corpo.empresa_id);
@@ -1978,7 +2024,7 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
   await exigirLinhasDoDocumento(tx, cli, empresaId, id);
   const perfil = await lerPerfil(tx, cli, empresaId);
   const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios, despesas);
-  const refs = await carregarReferencias(tx, cli, empresaId, doc);
+  const refs = comPesoGravado(await carregarReferencias(tx, cli, empresaId, doc), mercadoriasGravadas);
   exigirReferencias(doc, refs, perfil);
   const planoCompleto = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
   // D-PROD-671: VINCULADO = os mesmos valores, nenhum efeito de estoque (o documento do Estoque já fez o físico).
@@ -2102,7 +2148,7 @@ export const confirmar = async (contexto, id, corpo) => {
           return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, id)), ...(avisos.length ? { avisos } : {}) } };
         },
       }),
-    { documento_chave_ativa: DOCUMENTO_DUPLICADO_PELO_ALVO, direcao_parceiro: DOCUMENTO_DUPLICADO_PELO_ALVO }
+    UNICAS_DO_LANCAMENTO
   );
   return { ...r.body, replay: r.replay };
 };
@@ -3182,12 +3228,18 @@ const levarProcedencia = async (tx, contexto, { op, doc, refs, mercadorias }) =>
  * D-PROD-702 (INT-08): a compra de animais guarda a conta a pagar que ela criou (`CADANIMAIS.operacao_financeira_id`).
  * Na SUBSTITUIÇÃO a conta antiga vira CANCELADO e quem vale é a nova: o vínculo passa junto, na mesma transação; sem
  * isso a entrada ficava como se não tivesse conta (editava o valor e excluía com a conta nova aberta na Central).
+ * A entrada excluída também passa (D-PROD-730): se ela voltar da lixeira depois da conta, já aponta para a que vale.
  * @param {any} tx @param {string} cli @param {string} deId @param {string} paraId
- * @returns {Promise<string[]>} os ids das entradas que passaram à conta nova
+ * @returns {Promise<string[]>} os ids das entradas em vigor que passaram à conta nova
  */
-const levarEntradaDeAnimais = async (tx, cli, deId, paraId) => {
+export const levarEntradaDeAnimais = async (tx, cli, deId, paraId) => {
   const linhas = await tx.$queryRaw`UPDATE "CADANIMAIS" SET operacao_financeira_id = ${paraId}, "updatedAt" = (now() AT TIME ZONE 'UTC')
-    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${deId} RETURNING id`;
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${deId} RETURNING id, excluido_em`;
+  return linhas.filter((/** @type {{ excluido_em: Date|null }} */ l) => !l.excluido_em).map((/** @type {{ id: string }} */ l) => l.id);
+};
+/** D-PROD-730: as entradas de animais em vigor que apontam para esta conta. @param {any} tx @param {string} cli @param {string} id @returns {Promise<string[]>} */
+const entradasDeAnimaisDaConta = async (tx, cli, id) => {
+  const linhas = await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${cli} AND operacao_financeira_id = ${id} AND excluido_em IS NULL ORDER BY id`;
   return linhas.map((/** @type {{ id: string }} */ l) => l.id);
 };
 
@@ -3401,7 +3453,7 @@ export const retificar = async (contexto, id, corpo) => {
           return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, novo.id)), retificacao, ...(todosAvisos.length ? { avisos: todosAvisos } : {}) } };
         },
       }),
-    { documento_chave_ativa: DOCUMENTO_DUPLICADO_PELO_ALVO, direcao_parceiro: DOCUMENTO_DUPLICADO_PELO_ALVO }
+    UNICAS_DO_LANCAMENTO
   );
   return { ...r.body, replay: r.replay };
 };
@@ -3445,6 +3497,12 @@ export const excluirConfirmado = async (contexto, id, corpo) => {
         const estornos = await estornarEfeitosDoDocumento(tx, contexto, { cli, empresaId, op, mercadorias, dia: tempo?.hoje });
         await tx.tituloFinanceiro.updateMany({ where: w, data: { status: 'CANCELADO' } });
         const desvinculados = vinculado(op) ? await desvincularDoEstoque(tx, cli, id) : []; // D-PROD-671
+        // D-PROD-730: um item só, o lançamento (o estoque dele volta junto). O documento fica no banco; vai o que não fica nele.
+        const entradasDeAnimais = await entradasDeAnimaisDaConta(tx, cli, id);
+        await guardarNaLixeira(contexto, tx, {
+          entidade: ENTIDADE, id, nome: nomeNaLixeira(op), empresaId,
+          dados: { ...(desvinculados.length ? { vinculo_estoque: desvinculados[0] } : {}), ...(entradasDeAnimais.length ? { entradas_animais: entradasDeAnimais } : {}) },
+        });
         const agora = new Date();
         const excluido = await tx.operacaoFinanceira.update({
           where: { cliente_id_id: { cliente_id: cli, id } },

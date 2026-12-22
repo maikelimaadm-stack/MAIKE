@@ -256,6 +256,7 @@ describe('S04-P2 conclusão da troca', () => {
     const eventos = await prisma().auditLog.findMany({ where: { cliente_id: f.cliente.id, entidade: 'Usuario', entidade_id: f.usuario.id } });
     assert.equal(eventos.length, 1);
     assert.equal(eventos[0].usuario_id, f.usuario.id);
+    assert.equal(eventos[0].origem, 'app');
     assert.deepEqual(eventos[0].dados_novos, { troca_senha_pendente: false, sessoes_revogadas: true, origem: 'troca_senha_inicial' });
     assert.equal(JSON.stringify(eventos).includes(NOVA), false, 'auditoria sem a senha');
     assert.equal(JSON.stringify(eventos).includes(f.credenciais.senha), false);

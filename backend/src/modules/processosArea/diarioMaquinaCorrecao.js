@@ -34,7 +34,9 @@ import { carregarServico, dataPura, servicoConcluidoEm, validarBem, validarOpera
 import { SELECAO_DIARIO_EM_VIGOR, bemComMedidor, comoDiarioPublico, conferirCorpo, conferirLeituras, horasEntre, linhasDeSaida } from './diarioMaquinaService.js';
 import { exigirManutencaoNoBanco } from '../manutencao/manutencaoBanco.js';
 import { baixarLinhas, devolverLinhas, devolverNaExclusao, exigirNadaDepois } from '../manutencao/saidaEstoqueRegistro.js';
-import { exigirCasasDaMoeda } from '../../shared/casasDaMoeda.js';
+import { exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { linhasParaRefazer, nomeNaLixeira } from './dadosParaLixeira.js';
 
 export const TIPO_DIARIO_CORRIGIR = 'diario_maquina_corrigir';
 
@@ -54,12 +56,23 @@ const SELECAO_CORRECAO = Object.freeze({
   },
 });
 
-/** Decimal do banco em texto (4 casas; o custo com 2), ou nulo. @param {any} v @param {number} [casas] */
-const texto = (v, casas = 4) => (v === null || v === undefined ? null : new Dec(v.toString()).toFixed(casas));
+/** Decimal do banco em texto (4 casas), ou nulo. @param {any} v */
+const texto = (v) => (v === null || v === undefined ? null : new Dec(v.toString()).toFixed(4));
 /** O campo veio com valor. @param {unknown} v */
 const informado = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
 /** Texto aparado (até `max`) ou nulo. @param {unknown} v @param {number} max */
 const textoOuNulo = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+
+/** Como a tela chama cada tipo (o nome do item na lixeira). @type {Record<string, string>} */
+const NOME_DO_TIPO = Object.freeze({
+  dia: 'Dia de trabalho',
+  deslocamento: 'Deslocamento',
+  troca_implemento: 'Troca de implemento',
+  parada: 'Parada',
+  abastecimento: 'Abastecimento',
+  manutencao: 'Manutenção',
+  insumos: 'Insumos',
+});
 
 /**
  * O registro gravado no formato do corpo do lançamento (a base que a correção sobrescreve campo a campo).
@@ -91,7 +104,7 @@ const corpoDoRegistro = (d) => {
     tipo_manutencao: d.tipo_manutencao,
     descricao: d.descricao,
     horas_parada: texto(d.horas_parada),
-    custo: texto(d.custo, 2),
+    custo: textoDinheiro(d.custo), // D-PROD-679: as casas da moeda, sem cortar
     produtos: d.tipo === 'insumos' && linhas.length ? linhas.map((/** @type {any} */ l) => ({ produto_id: l.produto_id, quantidade: texto(l.quantidade), unidade: l.unidade })) : null,
     local_estoque_id: (d.tipo === 'insumos' || d.tipo === 'abastecimento') && linhas.length ? linhas[0].local_estoque_id : null,
     produto_id: d.tipo === 'abastecimento' && linhas.length ? linhas[0].produto_id : null,
@@ -135,7 +148,7 @@ const travarELer = async (tx, cli, id) => {
   }
   const ms = await tx.maquinaServico.findFirst({
     where: { cliente_id: cli, id: d.maquina_servico_id },
-    select: { id: true, implemento_bem_id: true, bem: { select: { nome: true } } },
+    select: { id: true, implemento_bem_id: true, tipo_atividade_nome: true, area_nome: true, bem: { select: { nome: true } } },
   });
   return { d, ms };
 };
@@ -341,6 +354,14 @@ export const excluirDiario = async (contexto, id) => {
   return emTransacao(TRANSACAO_LONGA, async (tx) => {
     const { d, ms } = await travarELer(tx, cli, id);
     const vigentes = d.produtos ?? [];
+    const { linhas, saidas } = await linhasParaRefazer(tx, cli, vigentes);
+    await guardarNaLixeira(contexto, tx, {
+      entidade: 'DiarioMaquina',
+      id: d.id,
+      nome: nomeNaLixeira([NOME_DO_TIPO[d.tipo], ms?.bem?.nome, ms?.tipo_atividade_nome, ms?.area_nome], d.data),
+      empresaId: d.empresa_id,
+      dados: { corpo: { ...corpoDoRegistro(d), maquina_servico_id: d.maquina_servico_id }, linhas, original: { usuario_id: d.usuario_id, createdAt: d.createdAt, saidas } },
+    });
     let recalculo = null;
     if (vigentes.length) {
       const servico = await carregarServico(tx, cli, d.servico_id, 'id');

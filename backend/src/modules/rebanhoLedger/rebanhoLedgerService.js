@@ -152,7 +152,7 @@ export const registrarEntrada = async (tx, contexto, lote) => {
 export const cancelarEntradaParaExclusao = async (tx, contexto, lote) => {
   const auth = exigirAuthContext(contexto?.auth);
   const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, lote.empresa_id);
-  if (!ativacao) return { ativo: false };
+  if (!ativacao) return { ativo: false, desfeito: null };
   return cancelarEntradaParaExclusaoPastoCategoria(tx, contexto, lote, ativacao);
 };
 
@@ -372,10 +372,11 @@ export const TIPOS_OPERACAO_ORIGEM_LEDGER = Object.freeze([
   'manejo_mapa_juncao_lotes',
   'manejo_mapa_baixa_rebanho',
 ]);
-export const reciboDeOrigemDoFato = async (tx, clienteId, evento, movimentacaoId) => {
+/** `status`: o da exclusão já feita, na volta da lixeira (D-PROD-730). */
+export const reciboDeOrigemDoFato = async (tx, clienteId, evento, movimentacaoId, status = 'committed') => {
   const recibos = /** @type {Array<{id: string, tipo_operacao: string}>} */ (await tx.$queryRaw`
     SELECT o.id, o.tipo_operacao FROM "OperacaoIdempotente" o
-     WHERE o.cliente_id = ${clienteId} AND o.operation_key = ${evento.operation_id} AND o.status = 'committed'
+     WHERE o.cliente_id = ${clienteId} AND o.operation_key = ${evento.operation_id} AND o.status = ${status}
        AND o.tipo_operacao = ANY(${[...TIPOS_OPERACAO_ORIGEM_LEDGER]}::text[])
        AND o.response_json->'evento'->>'id' = ${evento.id}
        AND o.response_json->'movimentacao'->>'id' = ${movimentacaoId}

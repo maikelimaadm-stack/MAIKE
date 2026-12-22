@@ -38,6 +38,7 @@ import {
   SELECAO,
 } from './loteRepository.js';
 import { deOutraFazenda, invalido } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'Lote';
 
@@ -796,6 +797,9 @@ export const elegibilidadeExclusao = async (contexto, id) => {
   });
 };
 
+/** O nome da entrada na lixeira: o rótulo dela, o número e as cabeças. @param {Record<string, any>} lote */
+const nomeNaLixeira = (lote) => [lote.rotulo, String(lote.rotulo).includes('Nº') ? null : `Nº ${lote.numero_entrada}`, `${lote.quantidade_entrada} cab.`].filter(Boolean).join(' · ');
+
 /**
  * Excluir do Cadastro (MAIKE-LOTES-R1, D-PROD-100): trava o lote, reavalia e
  * decide entre exclusão FÍSICA (sem histórico), LÓGICA (histórico só
@@ -834,6 +838,11 @@ export const excluir = async (contexto, id) => {
     // R2E-P1: no ledger a entrada é cancelada (sem fato além dela) e o cadastro vira tombstone — a posição tem FK para o lote.
     const ledger = await cancelarEntradaParaExclusao(tx, contexto, anterior);
     if (avaliacao.tipo === TIPO_LOGICA || ledger.ativo) {
+      // D-PROD-730: a linha fica (tombstone) e nada é apagado do ledger; a volta reativa o que saiu de vigor. A exclusão
+      // física abaixo só alcançaria fazenda fora do ledger, que não existe mais (etapa 3C).
+      await guardarNaLixeira(contexto, tx, {
+        entidade: 'Lote', id, nome: nomeNaLixeira(anterior), empresaId: anterior.empresa_id, dados: { desfeito: ledger.desfeito ?? null },
+      });
       const marcado = await marcarLoteExcluido(tx, auth.clienteId, id, auth.usuarioId);
       await registrarEvento(
         contexto,

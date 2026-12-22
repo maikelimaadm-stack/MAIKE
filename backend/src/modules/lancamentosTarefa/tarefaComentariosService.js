@@ -25,6 +25,7 @@ import {
 } from './tarefaComentarioRepository.js';
 import { autorDoContexto, exigirPermissaoNaTarefa, gravarHistoricoTx } from './tarefaComum.js';
 import { podeNaTarefa, tarefaSemPermissao } from './tarefaPermissoes.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const TIPO_OPERACAO_COMENTARIO = 'tarefa.comentario';
 export const TIPO_OPERACAO_ANEXO = 'tarefa.anexo';
@@ -276,6 +277,7 @@ export const excluirAnexo = async (contexto, tarefaId, anexoId) => {
     if (!anexo) throw attachmentOwnerInvalid('anexo não encontrado nesta tarefa');
     const aut = await carregarAutorizacao(contexto, tx);
     if (!podeNaTarefa(aut, 'excluir_anexo', { ehAutor: anexo.autor_id === auth.usuarioId })) throw tarefaSemPermissao('excluir_anexo', tarefaId);
+    await guardarNaLixeira(contexto, tx, { entidade: 'AnexoTarefa', id: anexoId });
     await excluirAnexoPorId(tx, auth.clienteId, anexoId);
     await registrarEvento(contexto, { acao: 'delete', entidade: 'AnexoTarefa', entidadeId: anexoId, dadosAnteriores: comoAnexoPublico(anexo) }, tx);
     const autor = await autorDoContexto(tx, auth);
