@@ -13,6 +13,8 @@ const sem = (/** @type {any} */ o, /** @type {string} */ chave) => Object.fromEn
 
 /** @param {any} e @param {import('./porta.js').Escopo} f @returns {any[]} */
 const doEscopo = (e, f) => Object.values(e.registros).filter((r) => r.definicao_id === f.definicao_id && r.ambiente === f.ambiente && r.empresa_id === f.empresa_id && !r.excluido_em);
+/** @param {any} e @param {import('./porta.js').Escopo & { sem_busca_em?: number[] }} f */
+const procuraveis = (e, f) => doEscopo(e, f).filter((r) => !f.sem_busca_em?.includes(r.versao_indice));
 /** @param {any} e @param {import('./porta.js').Recorte} f @returns {Set<string>} */
 const noRecorte = (e, f) => new Set(f.nenhum ? [] : doEscopo(e, f).filter((r) => (f.mexido_desde === null || r.alterado_em >= f.mexido_desde || f.pendentes.includes(r.situacao)) && (f.criado_por === null || r.criado_por === f.criado_por))
   .sort((a, b) => (a.alterado_em < b.alterado_em ? 1 : -1)).slice(0, f.maximo).map((r) => r.id));
@@ -48,11 +50,11 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
     criarRegistro: async (r) => { e.registros[r.id] = copia(r); },
     alterarRegistro: async (id, versao, dados) => { if (e.registros[id]?.versao !== versao) return false; Object.assign(e.registros[id], copia(dados)); return true; },
     listarRegistros: async (f) => {
-      const { registros, proximo } = consultarPeloIndice(doEscopo(e, f), f.consulta, f);
+      const { registros, proximo } = consultarPeloIndice(procuraveis(e, f), f.consulta, f);
       return { registros: copia(registros), proximo };
     },
     somarRegistros: async (f) => {
-      const { quantidade, totais } = consultarPeloIndice(doEscopo(e, f), f.consulta, { limite: 1 });
+      const { quantidade, totais } = consultarPeloIndice(procuraveis(e, f), f.consulta, { limite: 1 });
       return { quantidade, totais };
     },
     mudancasDosRegistros: async (f) => {
@@ -69,7 +71,7 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
       const todos = Object.values(e.registros).filter((r) => r.definicao_id === id && r.ambiente === ambiente && !r.excluido_em && versoes.includes(r.versao_indice));
       return { registros: copia(todos.slice(0, Math.max(0, limite))), quantos: todos.length };
     },
-    guardarIndice: async (id, dados) => { Object.assign(e.registros[id], copia(dados)); },
+    guardarIndice: async (id, versao, dados) => { if (e.registros[id]?.versao === versao) Object.assign(e.registros[id], copia(dados)); },
     proximoNumero: async (chave) => { e.numeros[chave] = (e.numeros[chave] ?? 0) + 1; return e.numeros[chave]; },
     efeitosDoRegistro: async (id) => copia(e.efeitos.filter((/** @type {any} */ x) => x.registro_id === id)),
     criarEfeito: async (x) => { if (!e.efeitos.some((/** @type {any} */ y) => y.chave === x.chave)) e.efeitos.push(copia(x)); },

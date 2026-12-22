@@ -3,7 +3,7 @@
  * de fatos. A lista é montada por pessoa, com a permissão dela no módulo e nos campos, relida a cada vez; só entram a
  * versão publicada para todos e os registros reais, nunca os de teste. SOMENTE LEITURA.
  */
-import { EVENTOS_DO_STUDIO, fonteDoModulo, linhaDaFonte } from '../../../../compartilhado/makStudio/index.js';
+import { EVENTOS_DO_STUDIO, assinaturaDoIndice, fonteDoModulo, indiceDoRegistro, linhaDaFonte } from '../../../../compartilhado/makStudio/index.js';
 import { ENTIDADE_DO_REGISTRO, recebe } from '../../../../compartilhado/makStudio/servico/index.js';
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { CATALOGO } from '../../catalogoSistema/catalogoSistema.js';
@@ -16,6 +16,13 @@ const PAGINA = 2_000;
 const CADASTROS = CATALOGO.cadastros.map((/** @type {any} */ c) => c.id);
 /** Os tipos de fato, iguais para todo módulo. */
 export const FATOS_DO_STUDIO = Object.freeze([...new Set(Object.values(EVENTOS_DO_STUDIO))]);
+/** Há registro com o índice de uma versão que o montava de outro jeito? @param {any} db @param {string} cliente_id @param {any} m */
+const indiceAtrasado = async (db, cliente_id, m) => {
+  const usadas = (await db.registroStudio.groupBy({ by: ['versao_indice'], where: { cliente_id, definicao_id: m.id, ambiente: 'real', excluido_em: null } })).map((/** @type {any} */ x) => x.versao_indice).filter((/** @type {number} */ n) => n !== m.versao);
+  if (!usadas.length) return false;
+  const docs = await db.definicaoVersao.findMany({ where: { cliente_id, definicao_id: m.id, numero: { in: usadas } }, select: { documento: true } });
+  return docs.length < usadas.length || docs.some((/** @type {any} */ v) => assinaturaDoIndice(v.documento) !== assinaturaDoIndice(m.documento));
+};
 const meiaNoite = (/** @type {string} */ dia) => new Date(`${dia}T00:00:00.000Z`);
 
 /** Os módulos que a pessoa vê nesta fazenda, com o documento em vigor. @param {any} tx @param {any} contexto @param {string} empresaId */
@@ -45,11 +52,14 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
     const ler = async ({ tx: db, clienteId, empresaId: fazenda, periodo, recorte, limite }) => {
       if (clienteId !== acesso.clienteId || fazenda !== empresaId) throw new Error('fonte do MAK Studio lida fora do cliente ou da fazenda em que foi montada');
       const ate = periodo && somarDias(periodo.ate, 1);
+      const recortes = Object.entries(recorte);
+      // Enquanto o índice de uma versão nova não fica pronto, quem confere é o próprio registro: mais lento, mas não falta nenhum.
+      const semIndice = ((periodo && noIndice) || recortes.length > 0) && (await indiceAtrasado(db, clienteId, m));
       const where = {
         cliente_id: clienteId, definicao_id: m.id, empresa_id: fazenda, ambiente: 'real', excluido_em: null, situacao: { not: 'cancelado' },
-        AND: [
+        AND: semIndice ? [] : [
           ...(periodo && noIndice ? [{ indice: { some: { campo_id: daData, data: { ...(periodo.de ? { gte: meiaNoite(periodo.de) } : {}), lt: meiaNoite(ate) } } } }] : []),
-          ...Object.entries(recorte).map(([campo_id, codigo]) => ({ indice: { some: { campo_id, codigo } } })),
+          ...recortes.map(([campo_id, codigo]) => ({ indice: { some: { campo_id, codigo } } })),
         ],
       };
       /** @type {any[]} */
@@ -61,6 +71,10 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
         for (const r of pagina) {
           const dia = daData ? r.valores[daData] : null;
           if (periodo && (!dia || dia >= ate || (periodo.de && dia < periodo.de))) continue;
+          if (semIndice && recortes.length) {
+            const doRegistro = indiceDoRegistro(m.documento, r.valores);
+            if (!recortes.every(([campo_id, codigo]) => doRegistro.some((l) => l.campo_id === campo_id && l.codigo === codigo))) continue;
+          }
           linhas.push(linhaDaFonte(m.documento, { ...r, criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos));
           if (linhas.length >= limite) return linhas;
         }

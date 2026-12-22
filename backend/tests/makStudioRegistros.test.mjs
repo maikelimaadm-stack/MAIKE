@@ -335,7 +335,14 @@ test('versão nova: o registro feito na antiga entra marcado para revisar, e os 
   recusou(await enviar(A.admin, comando(A, d, { acao: 'criar', versao_definicao: 9, valores: v })), 400, 'versao_desconhecida');
 
   const filtros = [{ campo: 'c_horimetro', op: 'maior_igual', valor: '101' }];
-  assert.equal((await listar(A, d, { filtros })).registros.length, 1, 'antes de refazer, só o novo tem o filtro');
+  assert.deepEqual([(await listar(A, d, { filtros })).registros.length, (await listar(A, d, { filtros })).indice_atrasado], [3, false], 'publicar já refaz o primeiro lote');
+  // O que não coube no lote de publicar: a lista avisa, a fonte dos relatórios lê o próprio registro, e a rota termina o serviço.
+  await prisma().registroStudioIndice.deleteMany({ where: { registro_id: { in: velhos.map((r) => r.id) } } });
+  await prisma().registroStudio.updateMany({ where: { id: { in: velhos.map((r) => r.id) } }, data: { versao_indice: 1 } });
+  const pela = await listar(A, d, { filtros });
+  assert.equal((await listar(A, d, { situacao: 'aberto,recusado' })).registros.length, 4, 'mais de uma situação');
+  recusou(await chamar(A.admin, 'GET', `/studio/registros?${consulta(A, d, { situacao: 'aberto,inventada' })}`), 400);
+  assert.deepEqual([pela.registros.length, pela.indice_atrasado], [1, true]);
   const refazer = () => chamar(A.admin, 'POST', `/studio/definicoes/${d.id}/indice`, { limite: 2 });
   assert.deepEqual([certo(await refazer()), certo(await refazer()), certo(await refazer())], [{ feitos: 2, faltam: 1 }, { feitos: 1, faltam: 0 }, { feitos: 0, faltam: 0 }]);
   const l = await listar(A, d, { filtros, ordem: 'c_horimetro', direcao: 'asc' });
@@ -408,6 +415,14 @@ describe('o módulo visto pelo resto da plataforma', () => {
     assert.deepEqual((await ler({})).map((l) => l.registro).sort(), [um.id, dois.id].sort());
     assert.deepEqual((await ler({ periodo: { de: '2026-12-01', ate: '2026-12-31' } })).map((l) => [l.registro, l.c_especie_nome, l.c_quantidade, l.c_total]), [[dois.id, 'Teca', '2', '200']]);
     assert.deepEqual((await ler({ recorte: { c_veiculo: maquina.id } })).map((l) => l.registro), [um.id]);
+    // Com o índice por refazer, o período e o recorte dão a mesma resposta, conferidos no próprio registro.
+    const guardado = await prisma().registroStudioIndice.findMany({ where: { registro_id: { in: [um.id, dois.id] } } });
+    await prisma().registroStudioIndice.deleteMany({ where: { registro_id: { in: [um.id, dois.id] } } });
+    await prisma().registroStudio.updateMany({ where: { id: { in: [um.id, dois.id] } }, data: { versao_indice: 99 } });
+    assert.deepEqual((await ler({ periodo: { de: '2026-12-01', ate: '2026-12-31' } })).map((l) => l.registro), [dois.id]);
+    assert.deepEqual((await ler({ recorte: { c_veiculo: maquina.id } })).map((l) => l.registro), [um.id]);
+    await prisma().registroStudioIndice.createMany({ data: guardado });
+    await prisma().registroStudio.updateMany({ where: { id: { in: [um.id, dois.id] } }, data: { versao_indice: 1 } });
     assert.deepEqual((await ler({ condicao: { campo: 'c_quantidade', op: 'maior', valor: '5' } })).map((l) => l.registro), [um.id]);
     await assert.rejects(ler({ clienteId: B.c }), /fora do cliente/);
 

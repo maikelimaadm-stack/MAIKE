@@ -62,6 +62,7 @@ export const criarArmazemDosRegistros = (tx, cliente_id, { sql, juntar, novoId }
     return [
       escopo(R, f), sql`r."excluido_em" IS NULL`,
       ...(situacoes.length ? [sql`r."situacao" IN (${juntar(situacoes)})`] : []),
+      ...(f.sem_busca_em?.length ? [sql`r."versao_indice" NOT IN (${juntar(f.sem_busca_em)})`] : []),
       ...palavras.map((/** @type {string} */ p) => sql`r."busca" LIKE ${`%${p.replace(/[\\%_]/g, '\\$&')}%`}`),
       ...filtros.map((/** @type {any} */ x) => {
         const dono = sql`SELECT i."registro_id" FROM "RegistroStudioIndice" i WHERE ${escopo(I, f)} AND i."campo_id" = ${x.campo}`;
@@ -182,9 +183,10 @@ export const criarArmazemDosRegistros = (tx, cliente_id, { sql, juntar, novoId }
       const where = { cliente_id, definicao_id, ambiente, excluido_em: null, versao_indice: { in: versoes } };
       return { quantos: await tx.registroStudio.count({ where }), registros: limite > 0 ? (await tx.registroStudio.findMany({ where, orderBy: { id: 'asc' }, take: Math.min(limite, POR_VEZ) })).map(registro) : [] };
     },
-    guardarIndice: async (/** @type {string} */ id, /** @type {any} */ { indice, ...dados }) => {
-      await tx.registroStudio.updateMany({ where: { cliente_id, id }, data: dados });
-      await reindexar(id, indice);
+    guardarIndice: async (/** @type {string} */ id, /** @type {number} */ versao, /** @type {any} */ { indice, ...dados }) => {
+      // Mudou depois de lido: quem mudou já guardou o índice novo.
+      const { count } = await tx.registroStudio.updateMany({ where: { cliente_id, id, versao }, data: dados });
+      if (count === 1) await reindexar(id, indice);
     },
 
     efeitosDoRegistro: async (/** @type {string} */ registro_id) => (await tx.registroStudioEfeito.findMany({ where: { cliente_id, registro_id }, orderBy: [{ criado_em: 'asc' }, { chave: 'asc' }] }))
