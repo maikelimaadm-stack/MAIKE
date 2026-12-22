@@ -331,6 +331,15 @@ const MOTIVO_CANCELAMENTO_BLOQUEADO = /** @type {Record<string, string>} */ ({
   get unidade_mudou() { return t("machinery.aUnidadeDeEstoqueDoProdutoMudou", "a unidade de estoque do Produto mudou desde o abastecimento"); },
 });
 
+/** Por que a atividade, o setor ou a área não vale (`ABASTECIMENTO_VINCULO_INVALIDO`, D-PROD-760). */
+const VINCULO_INVALIDO = /** @type {Record<string, string>} */ ({
+  get maquina_fora_do_servico() { return t("machinery.aMaquinaJaSaiuDestaAtividade", "A máquina já saiu desta atividade. Nada foi gravado."); },
+  get servico_concluido() { return t("machinery.aAtividadeJaFoiConcluida", "A atividade já foi concluída. Nada foi gravado."); },
+  get data_antes_do_servico() { return t("machinery.aDataEAntesDoInicioDaAtividade", "A data é antes do início da atividade. Nada foi gravado."); },
+  get maquina_servico_de_outra_maquina() { return t("machinery.aAtividadeEDeOutraMaquina", "A atividade é de outra máquina. Nada foi gravado."); },
+  get area_de_outro_setor() { return t("machinery.aAreaEDeOutroSetor", "A área é de outro setor. Nada foi gravado."); },
+});
+
 /**
  * Mensagem dos erros de Abastecimentos (comandos e leituras). Fecha com "Nada
  * foi gravado." onde o servidor garante que nada mudou; o resto cai em
@@ -348,6 +357,15 @@ export const mensagemErroAbastecimento = (erro, fallback) => {
       return t("machinery.abastecimentoNaoEncontradoNestaFazendaALista", "Abastecimento não encontrado nesta fazenda. A lista será atualizada.");
     case 'ABASTECIMENTO_STATUS_INVALIDO':
       return t("machinery.esteAbastecimentoJaFoiCanceladoNadaFoi", "Este abastecimento já foi cancelado. Nada foi alterado.");
+    // D-PROD-760 — o lançamento único (as duas confirmações viram pergunta na tela; aqui, para os outros caminhos).
+    case 'ABASTECIMENTO_REPETIDO':
+      return t("machinery.jaHaUmAbastecimentoParecidoNesteDia", "Já há um abastecimento parecido desta máquina neste dia (nº {{numero}}). Nada foi gravado.", { numero: details.numero ?? '' });
+    case 'ABASTECIMENTO_CORRECAO_BLOQUEADA':
+      return reason === 'posto_externo'
+        ? t("machinery.oDePostoExternoNaoSeCorrige", "O de posto externo não se corrige: cancele e lance de novo. Nada foi alterado.")
+        : t("machinery.aAtividadeJaFoiConcluidaOAbastecimento", "A atividade já foi concluída: o abastecimento dela não muda mais. Nada foi alterado.");
+    case 'ABASTECIMENTO_VINCULO_INVALIDO':
+      return VINCULO_INVALIDO[String(reason ?? '')] ?? t("machinery.aAtividadeOSetorOuAAreaNaoVale", "A atividade, o setor ou a área não vale mais. Escolha de novo. Nada foi gravado.");
     case 'ABASTECIMENTO_BEM_INELEGIVEL':
       if (reason === 'natureza_sem_tanque') return t("machinery.esteBemNaoTemTanqueDeCombustivel", "Este bem não tem tanque de combustível. Nada foi gravado.");
       return t("machinery.oBemEstaInativoReativeOAntes", "O bem está inativo: reative-o antes de abastecer. Nada foi gravado.");

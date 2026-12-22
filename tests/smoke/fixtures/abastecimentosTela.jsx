@@ -1,17 +1,16 @@
 /**
- * Peças comuns dos testes da tela Abastecimentos (D-PROD-159; fluxo por
- * PRODUTO da UX-02, D-PROD-160; Produtos aceitos do tanque e quantidade na
- * unidade do Produto da D-PROD-162): monta a PÁGINA real (motor Base1,
+ * Peças comuns dos testes da tela Abastecimentos (D-PROD-159; lançamento único
+ * da D-PROD-760): monta a PÁGINA real (motor Base1,
  * service, API, porta e nativeHttpClient reais) sobre o backend falso
  * `abastecimentosFakeCore`, e os gestos do formulário.
  * Os `vi.mock` (sessão, Mapa) ficam em cada arquivo de teste.
  */
 import React from 'react';
 import { expect } from 'vitest';
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
-import { API_FAKE, instalarBackendFake } from './gestaoBackendFake.js';
+import { API_FAKE, escolherOpcao, instalarBackendFake } from './gestaoBackendFake.js';
 import { criarEstadoAbastecimentos, rotearAbastecimentos } from './abastecimentosFakeCore.js';
 
 export const TELA = 'pat-abastecimentos';
@@ -67,9 +66,18 @@ export const escolherNoSeletor = async (raiz, testId, nome) => {
   await waitFor(() => expect(screen.queryByTestId(`${testId}-painel`)).toBeNull());
 };
 
+/** Abre o lançamento único (D-PROD-760) já com as opções lidas. */
 export const abrirNovo = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Novo abastecimento' }));
-  return screen.findByTestId('abastecimento-form');
+  return screen.findByTestId('lancamento-abastecimento');
+};
+
+/** O seletor do lançamento pelo rótulo. @param {HTMLElement} form @param {string} rotulo */
+export const seletor = (form, rotulo) => within(form).getByRole('combobox', { name: rotulo });
+
+/** Escolhe num seletor do lançamento. @param {HTMLElement} form @param {string} rotulo @param {string|RegExp} opcao */
+export const escolher = async (form, rotulo, opcao) => {
+  await escolherOpcao(seletor(form, rotulo), opcao);
 };
 
 /** Digita num campo de texto (`CampoNumero`) e sai dele. */
@@ -79,51 +87,19 @@ export const digitar = (form, testId, valor) => {
   fireEvent.blur(campo);
 };
 
-/** O radio do Produto `nome` (escolha por botões) está marcado. */
-export const esperarProdutoMarcado = async (form, nome) => {
-  await waitFor(() => expect(within(within(form).getByTestId('abastecimento-produto')).getByRole('radio', { name: nome }).getAttribute('aria-checked')).toBe('true'));
-};
-
-/** Escolhe o Produto `nome` nos botões (2..6 opções completas). */
-export const escolherProduto = async (form, nome) => {
-  const grupo = await within(form).findByTestId('abastecimento-produto');
-  fireEvent.click(within(grupo).getByRole('radio', { name: nome }));
-  await esperarProdutoMarcado(form, nome);
-};
-
-/** "Completou o tanque?" Sim/Não. */
-export const responderTanqueCheio = (form, sim) => {
-  fireEvent.click(within(within(form).getByTestId('abastecimento-tanque-cheio')).getByRole('radio', { name: sim ? 'Sim' : 'Não' }));
-};
-
-/**
- * Trator TP-02: máquina → o ÚNICO Produto aceito pelo tanque ("Diesel S10
- * granel", em L) já vem marcado (resposta completa) → local único automático →
- * quantidade (na unidade do Produto), horímetro e "Completou o tanque?".
- * Nenhuma etapa de combustível nem de fator.
- */
+/** Trator TP-02 com Diesel S10 (depósito único: já vem escolhido), litros, horímetro e "Completou o tanque". */
 export const preencherTrator = async (form, { quantidade = '80', leitura = '1.550,5', tanqueCheio = true } = {}) => {
-  await escolherNoSeletor(form, 'abastecimento-bem', /Trator TP-02/);
-  await esperarProdutoMarcado(form, 'Diesel S10 granel');
-  await waitFor(() => expect(within(form).getByTestId('abastecimento-local-auto')).toHaveTextContent('Sai do estoque: Tanque diesel sede'));
-  digitar(form, 'abastecimento-quantidade', quantidade);
-  if (leitura !== null) digitar(form, 'abastecimento-leitura', leitura);
-  if (tanqueCheio) responderTanqueCheio(form, true);
+  await escolher(form, 'Máquina', /TP-02/);
+  await escolher(form, 'Combustível', /Diesel S10 granel/i);
+  digitar(form, 'lancamento-quantidade', quantidade);
+  if (leitura !== null) digitar(form, 'lancamento-leitura', leitura);
+  if (tanqueCheio) fireEvent.click(within(form).getByRole('switch', { name: 'Completou o tanque' }));
 };
 
-/** Abre "Detalhes do estoque" da revisão (recolhido por padrão). */
-export const abrirDetalhesDoEstoque = (dialogo) => {
-  const botao = within(dialogo).getByTestId('previa-detalhes-estoque');
-  if (botao.getAttribute('aria-expanded') !== 'true') fireEvent.click(botao);
-  return within(dialogo).getByTestId('previa-detalhes-conteudo');
-};
-
-export const pedirPrevia = async (form) => {
-  await act(async () => {
-    fireEvent.click(within(form).getByTestId('abastecimento-previa'));
-  });
-  return screen.findByTestId('dialogo-previa-abastecimento');
-};
+/** O ✓ da barra: envia o formulário. @param {HTMLElement} form */
+export const salvar = (form) => act(async () => {
+  fireEvent.submit(form);
+});
 
 /** Chamadas por método + caminho. */
 export const chamadasDe = (backend, method, path) => backend.chamadas.filter((c) => c.method === method && c.path === path);

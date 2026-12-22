@@ -16,7 +16,7 @@
 
 import { nativeRequest } from '../_core/nativeHttpClient.js';
 import { UNIDADES_ESTOQUE_TANQUE } from '@/lib/patrimonioDominio';
-import { LIMITE_DE_CADASTROS_POR_LEITURA, registrarLeiturasDependentes, registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
 import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
 import { TIPO_ABASTECIMENTO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
@@ -149,7 +149,7 @@ export const TIMEOUT_COMANDO_ABASTECIMENTO_MS = 60000;
  * `produtos-do-bem` (A16): os Produtos aceitos pelos tanques ativos do bem, com
  * os tanques de cada um (D-PROD-162: sem tipo de combustível nem fator).
  */
-export const RECURSOS_OPCOES_ABASTECIMENTO = Object.freeze(['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem']);
+export const RECURSOS_OPCOES_ABASTECIMENTO = Object.freeze(['bens', 'tanques', 'produtos-filtro', 'locais', 'produtos-do-bem', 'formulario', 'medidor']);
 
 /** Filtros aceitos por recurso (query FECHADA no servidor: nada além disso vai). */
 const FILTROS_LISTA_ABASTECIMENTOS = Object.freeze([
@@ -161,6 +161,9 @@ const FILTROS_OPCOES_ABASTECIMENTO = Object.freeze(/** @type {Record<string, rea
   'produtos-filtro': ['empresa_id', 'q', 'limit', 'cursor'],
   locais: ['empresa_id', 'produto_id'],
   'produtos-do-bem': ['empresa_id', 'bem_id', 'q', 'limit', 'cursor'],
+  // D-PROD-760: tudo o que o lançamento escolhe, de uma vez, e a última leitura da máquina.
+  formulario: ['empresa_id'],
+  medidor: ['empresa_id', 'bem_id'],
 }));
 const FILTROS_CONSUMO = Object.freeze(['empresa_id', 'bem_id', 'tanque_id', 'limit']);
 
@@ -255,6 +258,13 @@ export const operacoesNativas = Object.freeze({
       { method: 'POST', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_ABASTECIMENTO_MS },
       ctx('cancelarAbastecimento', RESOURCE_ABASTECIMENTO, { id }),
     ),
+  /** D-PROD-760: corrige no próprio registro. @param {string} id @param {Record<string, unknown>} corpo */
+  abastecimentoCorrigir: (id, corpo) =>
+    nativeRequest(
+      doAbastecimento(id),
+      { method: 'PATCH', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_ABASTECIMENTO_MS },
+      ctx('corrigirAbastecimento', RESOURCE_ABASTECIMENTO, { id }),
+    ),
   /** @param {string} recurso @param {Record<string, unknown>} [filtros] */
   abastecimentoOpcoes: (recurso, filtros = {}) =>
     nativeRequest(montarCaminhoOpcoesAbastecimento(recurso, filtros), { autenticado: true }, ctx('listOpcoesAbastecimento', RESOURCE_ABASTECIMENTO, { recurso })),
@@ -268,6 +278,8 @@ export const operacoesNativas = Object.freeze({
 registrarLeiturasOffline([
   '/bens-patrimoniais?empresa_id={empresa}&ativo=true&limit=100',
   '/patrimonio-abastecimentos?empresa_id={empresa}&limit=100',
+  // D-PROD-760: o lançamento abre sem internet, no menu e no mapa.
+  '/patrimonio-abastecimentos-opcoes/formulario?empresa_id={empresa}',
 ]);
 
 // ── D-PROD-691: abastecer sem internet. ──
@@ -287,13 +299,3 @@ registrarEnvioDoAbastecimento();
 
 /** Sem a revisão do servidor (saldo e lotes), que é conferida quando subir. @param {Record<string, any>} corpo @param {{ bem_nome?: string|null }} tela */
 export const guardarAbastecimentoNativo = (corpo, tela) => gravarOuGuardar(TIPO_ABASTECIMENTO, { corpo, tela }, { empresaId: corpo.empresa_id });
-
-// O formulário: as máquinas, os produtos que cada uma aceita (com os tanques) e os depósitos de cada produto.
-registrarLeiturasDependentes(async ({ empresaId, ler }) => {
-  const itens = async (/** @type {string} */ caminho) => /** @type {any[]} */ ((await ler(caminho).catch(() => null))?.itens ?? []);
-  // 50 por página e a busca vazia: o pedido exato do seletor de máquina.
-  const bens = await itens(montarCaminhoOpcoesAbastecimento('bens', { empresa_id: empresaId, uso: 'formulario', limit: 50 }));
-  const doBem = bens.slice(0, LIMITE_DE_CADASTROS_POR_LEITURA).map((b) => montarCaminhoOpcoesAbastecimento('produtos-do-bem', { empresa_id: empresaId, bem_id: b.id, limit: 100 }));
-  const produtos = new Set((await Promise.all(doBem.map(itens))).flat().map((i) => i?.produto?.id).filter(Boolean));
-  return [...doBem, ...[...produtos].map((id) => montarCaminhoOpcoesAbastecimento('locais', { empresa_id: empresaId, produto_id: id }))];
-});
