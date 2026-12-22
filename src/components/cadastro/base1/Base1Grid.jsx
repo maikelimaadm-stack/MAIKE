@@ -379,10 +379,13 @@ export default function Base1Grid({
                 ...(isFrozen
                   ? { left: lefts[c.key] ?? leftBase, zIndex: 2, background: stickyBg(on) }
                   : {}),
+                // O botão da linha fica preso à direita: sempre à vista, mesmo com a tabela mais larga que a tela.
+                ...(c.acao ? { position: "sticky", right: 0, zIndex: 1, background: stickyBg(on) } : {}),
               }}
               className={cn(
                 onOpen && "cursor-pointer",
                 isFrozen && "is-frozen",
+                c.acao && "b1-td--acao",
                 i === frozenCount - 1 && frozenCount > 0 && "is-frozen-anchor",
                 c.align === "right" && "!text-right tabular-nums",
                 ehColunaDeNumero(c) && "b1-td--num",
@@ -490,10 +493,12 @@ export default function Base1Grid({
                   style={{
                     ...(c.width ? { width: c.width, minWidth: c.width, maxWidth: c.width } : { minWidth: 110 }),
                     ...(isFrozen ? { left: lefts[c.key] ?? leftBase, zIndex: 4 } : {}),
+                    ...(c.acao ? { position: "sticky", right: 0, zIndex: 4 } : {}),
                   }}
                   className={cn(
                     "group relative",
                     isFrozen && "is-frozen",
+                    c.acao && "b1-th--acao",
                     isAnchor && "is-frozen-anchor",
                     c.align === "right" && "!text-right",
                     ehColunaDeNumero(c) && "b1-th--num",

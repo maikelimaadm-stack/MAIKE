@@ -13,8 +13,8 @@ import "@/styles/mk-lixeira.css";
 const IconeRestaurar = ICONE_DA_ACAO.restaurar.web;
 const IconeAjuda = ICONE_DA_ACAO.ajuda.web;
 
-const REGISTRO = { id: "nome", get label() { return t("common.registro", "Registro"); }, default: true, sortable: true, width: 280 };
-const TIPO = { id: "tipo", get label() { return t("settings.lixeiraTipo", "Tipo"); }, default: true, sortable: true, width: 180 };
+const REGISTRO = { id: "nome", get label() { return t("common.registro", "Registro"); }, default: true, sortable: true, width: 270 };
+const TIPO = { id: "tipo", get label() { return t("settings.lixeiraTipo", "Tipo"); }, default: true, sortable: true, width: 170 };
 const QUEM = { id: "quem", get label() { return t("settings.lixeiraQuemExcluiu", "Quem excluiu"); }, default: true, sortable: true, width: 160 };
 const QUANDO = { id: "quando", get label() { return t("settings.lixeiraExcluidoEm", "Excluído em"); }, default: true, sortable: true, width: 150, filterKind: /** @type {const} */ ("data") };
 
@@ -24,8 +24,8 @@ export const COLUNAS_NA_LIXEIRA = [
   TIPO,
   QUEM,
   QUANDO,
-  { id: "prazo", get label() { return t("settings.lixeiraPrazoParaVoltar", "Prazo para voltar"); }, default: true, sortable: true, width: 150 },
-  { id: "voltar", get label() { return t("common.restaurar", "Restaurar"); }, default: true, sortable: false, acao: true, width: 170 },
+  { id: "prazo", get label() { return t("settings.lixeiraPrazoParaVoltar", "Prazo para voltar"); }, default: true, sortable: true, width: 160 },
+  { id: "voltar", get label() { return t("common.restaurar", "Restaurar"); }, default: true, sortable: false, acao: true, width: 130 },
 ];
 
 /** O que já voltou. */
