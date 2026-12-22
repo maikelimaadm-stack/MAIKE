@@ -4907,6 +4907,7 @@ model AutomacaoExecucao {
   duracao_ms   Int      @default(0)
   erro         String?  @db.VarChar(500)
   createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   cliente   Cliente   @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   automacao Automacao @relation(fields: [cliente_id, automacao_id], references: [cliente_id, id], onDelete: Restrict, map: "AutomacaoExecucao_automacao_fkey")

@@ -40,6 +40,7 @@ CREATE TABLE "AutomacaoExecucao" (
     "duracao_ms" INTEGER NOT NULL DEFAULT 0,
     "erro" VARCHAR(500),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "AutomacaoExecucao_pkey" PRIMARY KEY ("id")
 );
