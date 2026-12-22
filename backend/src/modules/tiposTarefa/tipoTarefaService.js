@@ -21,12 +21,12 @@ import {
   excluirTipoPorId,
 } from './tipoTarefaRepository.js';
 import {
-  contarPorTipoTarefa,
   propagarNomeTipoTarefa,
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { tipoAtividadeAtivoParaTarefa } from '../tiposAtividade/tipoAtividadeService.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -249,8 +249,8 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarTipo(auth.clienteId, id, tx);
     if (!anterior) throw tipoTarefaNotFound();
 
-    const lancamentos = await contarPorTipoTarefa(tx, auth.clienteId, id);
-    if (lancamentos > 0) {
+    const presos = await vinculosQuePrendem(tx, auth.clienteId, 'TipoTarefa', anterior); // D-PROD-770
+    if (presos.length) {
       throw grupoAtividadeDeleteBlocked('não é possível excluir tipo com lançamentos de tarefa vinculados');
     }
 

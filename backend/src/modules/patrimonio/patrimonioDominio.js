@@ -108,14 +108,16 @@ export const UNIDADES_ABASTECIMENTO = Object.freeze(['L', 'KG']);
  * ACEITA: qualquer unidade do cadastro de Produtos (L, KG e SACO). SACO guarda
  * estoque em kg (`estoqueFisicoMotor.js`), então abastece em KG.
  */
-export const UNIDADES_PRODUTO_TANQUE = Object.freeze(['L', 'KG', 'SACO']);
+export const UNIDADES_PRODUTO_TANQUE = Object.freeze(['L', 'KG', 'SACO', 'LT', 'LITRO', 'LITROS']);
+/** D-PROD-760 — as siglas do cadastro que querem dizer litro: valem como `L` no abastecimento (o cadastro não muda). */
+export const SIGLAS_DE_LITRO = Object.freeze(['L', 'LT', 'LITRO', 'LITROS']);
 /**
- * Unidade EFETIVA do estoque do Produto (a do abastecimento): `L` para L; `KG`
+ * Unidade EFETIVA do estoque do Produto (a do abastecimento): `L` para L, LT, LITRO e LITROS (D-PROD-760); `KG`
  * para KG e SACO; `null` para unidade que o tanque não aceita.
  * @param {unknown} u  `Produto.unidade_principal_estoque`
  * @returns {'L'|'KG'|null}
  */
-export const unidadeEfetivaDoEstoque = (u) => (u === 'L' ? 'L' : u === 'KG' || u === 'SACO' ? 'KG' : null);
+export const unidadeEfetivaDoEstoque = (u) => (SIGLAS_DE_LITRO.includes(/** @type {string} */ (u)) ? 'L' : u === 'KG' || u === 'SACO' ? 'KG' : null);
 
 /** Rótulo pt-BR do "Tipo de bem" (natureza) nas mensagens do servidor (o navegador tem os seus). */
 export const ROTULO_NATUREZA = Object.freeze({

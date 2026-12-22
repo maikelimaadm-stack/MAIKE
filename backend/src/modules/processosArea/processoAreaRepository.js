@@ -265,14 +265,6 @@ export const atualizarProcessoAreaPorId = async (tx, clienteId, id, dados) =>
 export const excluirProcessoAreaPorId = async (tx, clienteId, id) =>
   tx.processoArea.delete({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: { id: true } });
 
-/** Quantos processos usam este modelo. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} modeloId */
-export const contarProcessosDoModelo = async (tx, clienteId, modeloId) =>
-  tx.processoArea.count({ where: { cliente_id: clienteId, modelo_processo_id: modeloId } });
-
-/** Quantos processos estão nesta área. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} areaId */
-export const contarProcessosDaArea = async (tx, clienteId, areaId) =>
-  tx.processoArea.count({ where: { cliente_id: clienteId, area_id: areaId } });
-
 // ---------------------------------------------------------------------------
 // ATIVIDADES-D — apontamentos e situação da etapa.
 // ---------------------------------------------------------------------------
@@ -327,11 +319,3 @@ export const marcarLinhaEstornada = async (tx, clienteId, id, estornoId) =>
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id @param {any} dados */
 export const atualizarEtapaPorId = async (tx, clienteId, id, dados) =>
   tx.processoAreaEtapa.update({ where: { cliente_id_id: { cliente_id: clienteId, id } }, data: dados, select: { id: true } });
-
-/**
- * Quantos apontamentos o processo tem, contando os excluídos com produto (ATIVIDADES-E1: o histórico do estoque fica;
- * o processo só se cancela).
- * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} processoId
- */
-export const contarApontamentosDoProcesso = async (tx, clienteId, processoId) =>
-  tx.apontamentoAtividade.count({ where: { cliente_id: clienteId, etapa: { processo_area_id: processoId } } });

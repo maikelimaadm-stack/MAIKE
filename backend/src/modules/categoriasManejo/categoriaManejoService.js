@@ -23,10 +23,10 @@ import {
   buscarRegistro,
   inserirRegistro,
   atualizarRegistroPorId,
-  contarUsosDaCategoria,
   excluirRegistroPorId,
 } from './categoriaManejoRepository.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 
 
@@ -397,8 +397,10 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
-    const usos = await contarUsosDaCategoria(tx, auth.clienteId, id);
-    if (usos.grupos + usos.entradas + usos.formulacoes > 0) throw categoriaDeleteBlocked(mensagemDaCategoriaEmUso(usos), { details: usos });
+    const presos = await vinculosQuePrendem(tx, auth.clienteId, 'CategoriaManejo', existente); // D-PROD-770
+    const quantos = (/** @type {string} */ chave) => presos.find((p) => p.chave === chave)?.quantidade ?? 0;
+    const usos = { grupos: quantos('animais_no_pasto'), entradas: quantos('entradas_animais'), formulacoes: quantos('formulacoes') };
+    if (presos.length) throw categoriaDeleteBlocked(mensagemDaCategoriaEmUso(usos), { details: usos });
     await guardarNaLixeira(contexto, tx, { entidade: 'CategoriaManejo', id });
     await excluirRegistroPorId(tx, auth.clienteId, id);
     await registrarEvento(

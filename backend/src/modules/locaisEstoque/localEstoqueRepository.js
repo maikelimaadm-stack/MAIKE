@@ -93,60 +93,6 @@ export const contarLocais = async (clienteId, filtro) => {
   });
 };
 
-const CATEGORIA_DEPOSITO = 'DEPOSITO';
-
-/**
- * @param {import('@prisma/client').Prisma.TransactionClient} tx
- * @param {string} clienteId
- * @param {string} localId
- */
-export const motivoBloqueioExclusaoLocal = async (tx, clienteId, localId, nomeLocal) => {
-  const deposito = await tx.pontoSuplementacao.findFirst({
-    where: {
-      cliente_id: clienteId,
-      local_estoque_id: localId,
-      categoria_ponto: CATEGORIA_DEPOSITO,
-    },
-    select: { id: true },
-  });
-  if (deposito) return 'deposito_do_mapa';
-
-  const produto = await tx.produto.findFirst({
-    where: { cliente_id: clienteId, local_estoque: nomeLocal },
-    select: { id: true },
-  });
-  if (produto) return 'produtos_vinculados';
-
-  const movimentacao = await tx.movimentacaoEstoque.findFirst({
-    where: {
-      cliente_id: clienteId,
-      OR: [{ local_estoque_origem: localId }, { local_estoque_destino: localId }],
-    },
-    select: { id: true },
-  });
-  if (movimentacao) return 'movimentacoes_vinculadas';
-
-  const lote = await tx.estoqueLoteNota.findFirst({
-    where: {
-      cliente_id: clienteId,
-      local_estoque_id: localId,
-      quantidade_disponivel: { gt: 0 },
-    },
-    select: { id: true },
-  });
-  if (lote) return 'saldo_em_estoque';
-
-  // D-PROD-155 (§8.5): item de lançamento financeiro (rascunho inclusive) segura o
-  // local pela FK RESTRICT; 409 em vez do enganoso 403.
-  const itemFinanceiro = await tx.operacaoFinanceiraItem.findFirst({
-    where: { cliente_id: clienteId, local_estoque_id: localId },
-    select: { id: true },
-  });
-  if (itemFinanceiro) return 'lancamentos_financeiros_vinculados';
-
-  return null;
-};
-
 export const buscarLocal = async (clienteId, id, tx) => {
   const cliente = tx || getPrismaClient();
   return cliente.localEstoque.findUnique({

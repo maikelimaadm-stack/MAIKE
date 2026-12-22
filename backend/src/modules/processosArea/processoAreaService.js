@@ -35,13 +35,13 @@ import {
   atualizarProcessoAreaPorId,
   excluirProcessoAreaPorId,
   buscarFusosDasEmpresas,
-  contarApontamentosDoProcesso,
   travarProcessoArea,
 } from './processoAreaRepository.js';
 import { camposNovosPublicos, operadorPublico } from './operadorLancamento.js';
 import { andamentoDoProcesso } from './datasPrevistas.js';
 import { ZERO_F, arredF, divF, fracaoDe, somaF, somarF, vezesF } from '../../shared/fracaoExata.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
 export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
 /** No máximo 20 produtos previstos por etapa do planejamento. */
@@ -719,7 +719,7 @@ export const excluir = async (contexto, id) => {
     await travarProcessoArea(tx, auth.clienteId, id);
     const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
     if (!anterior) throw processoAreaNotFound();
-    if ((await contarApontamentosDoProcesso(tx, auth.clienteId, id)) > 0) throw processoAreaDeleteBlocked();
+    if ((await vinculosQuePrendem(tx, auth.clienteId, 'ProcessoArea', anterior)).length) throw processoAreaDeleteBlocked(); // D-PROD-770
     await guardarNaLixeira(contexto, tx, { entidade: 'ProcessoArea', id });
     await excluirProcessoAreaPorId(tx, auth.clienteId, id);
     await registrarEvento(

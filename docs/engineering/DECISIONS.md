@@ -16649,69 +16649,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada é gravado.
 - **Testes:** `plataformaMotor`, `plataformaDados` (as contas conferidas com o Saldo do Estoque e com o consumo da tela de Abastecimentos), `plataformaPorta` (repetição, corrida, falha no meio, permissão retirada, isolamento entre clientes), smoke `plataformaMotorD734` e `fronteira-plataforma`.
 
-## D-PROD-731 — Automações por regra com condição, propostas e central de avisos (PR 2)
+## D-PROD-770 — Vínculos: o servidor diz o que prende um registro, pela mesma regra que recusa a exclusão
 
-**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-591, D-PROD-734, D-PROD-750
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor e mensagens), sem migração, sem CSS e sem tela nova · **Base:** D-PROD-137, D-PROD-207, D-PROD-392, D-PROD-607, D-PROD-702, D-PROD-703, D-PROD-730
 
-- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md`](./MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md).
-- **Decisão, regra:** a automação é um documento de dados (quando, o que olhar, condição, o que fazer), guardado e publicado como qualquer definição do módulo. A linha de `Automacao` guarda só o andamento em cada fazenda. Nasce desligada.
-- **Decisão, o que ela faz:** avisar dentro do sistema ou deixar um lançamento pronto. **Automação não grava lançamento.** A proposta só vira lançamento pela rota real, com a sessão, a permissão e o recibo de quem confirmou. Só operação que cria pode ser proposta; mudar, cancelar, excluir e criar automação ficam de fora.
-- **Decisão, permissão:** roda com a permissão de quem publicou, relida na hora. Aviso e proposta guardam de que dados vieram e que campos citam, e quem não vê algum deles não vê o aviso nem a proposta.
-- **Decisão, repetição:** a situação avisa quando começa e cala enquanto dura. Há uma proposta em aberto por situação, garantido por índice no banco. O que passa do limite do dia não é marcado e sai na próxima vez.
-- **Decisão, erro:** espera crescente e, na oitava falha seguida, desliga com aviso a quem publicou e aos administradores. O texto do banco ou do código não chega à pessoa; vai para o registro do servidor.
-- **Alternativa recusada:** deixar a automação lançar sozinha com valor baixo. Pede fluxo de autorização próprio, e o proprietário vedou ação financeira automática sem ele.
-- **Reversão:** reverter o commit; as tabelas e colunas novas podem ficar.
-- **Testes:** `plataformaAutomacoesMotor`, `plataformaAutomacoes`, `plataformaDados`.
-
-## D-PROD-732 — Relatórios: definição, conta única e exportação com a permissão de quem abre (PR 3)
-
-**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-731, D-PROD-734, D-PROD-740
-
-- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md`](./MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md).
-- **Decisão, formato:** relatório é um tipo de definição (`relatorio`), com o rascunho, as versões e a publicação do ciclo comum. Nada nele é SQL ou código: campos, contas e filtros vêm de listas fechadas.
-- **Decisão, permissão:** vale a de quem abre, relida a cada pedido. Coluna que a pessoa não vê sai, com aviso de quantas; filtro, grupo ou corte por campo que ela não vê é recusado. Exportar pede a ação "exportar" na tela de origem do dado.
-- **Decisão, conta:** uma só, em `compartilhado/`, para a tela, o arquivo e o aparelho. Subtotal e total saem das linhas. Unidades ou moedas misturadas deixam a conta vazia, com o motivo; percentual e acumulado só do que se soma.
-- **Decisão, compartilhar:** o guardado é só da pessoa (`RelatorioSalvo`, até 100). Dividir é publicar como definição: não há um segundo modo de compartilhar.
-- **Decisão, arquivo:** CSV no idioma da fazenda, com texto que pareceria fórmula protegido; XLSX escrito por código próprio e pequeno, com texto sempre como texto. Até 4 MB.
-- **Decisão, limites:** 50 mil registros por leitura e um teto de trabalho (registros × colunas e fórmulas), recusados antes de calcular.
-- **Alternativas recusadas:** deixar o banco agrupar (seria uma segunda conta, sem a regra de unidade e moeda); a permissão de quem criou (o relatório viraria um jeito de ver o que não se pode); um pacote de planilhas (dependência nova para escrever cinco arquivos de texto).
-- **Fora:** PDF (não há com o que gerar), tela, envio agendado, mais de uma lista de dados no mesmo relatório.
-- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
-- **Reversão:** reverter o commit; a tabela pode ficar.
-- **Testes:** `plataformaRelatoriosMotor` e `plataformaRelatorios` (rotas reais).
-
-## D-PROD-733 — Importador de planilhas: ler, sugerir, simular e gravar pela rota do cadastro
-
-**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-308, D-PROD-600, D-PROD-607, D-PROD-734, D-PROD-750
-
-- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md`](./MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md).
-- **Decisão, gravação:** o importador **não grava cadastro**. Cada linha vai pela rota real da operação, com a sessão de quem confirmou, e com as regras, a permissão, a numeração e a trilha dela. Nada de inserir direto na tabela.
-- **Decisão, ordem:** ler → a pessoa confirma a correspondência → simular → a pessoa confirma a simulação → gravar em pedaços. Só se grava com a impressão da última simulação; mudar a correspondência ou simular de novo invalida a anterior.
-- **Decisão, repetição:** o recibo de cada linha nasce quando ela é lida e é o id do registro novo. Repetir, cair no meio ou perder a resposta não duplica. Uma importação por vez grava em cada cadastro da fazenda, e a repetição é conferida de novo na hora. Linha igual nunca entra; a de nome parecido só entra se a pessoa mandar. Atualizar cadastro que já existe está fora.
-- **Decisão, dúvida:** "05/04/2026" e "1.234" têm duas leituras. A coluna inteira decide; se ela não decidir, a pessoa escolhe. Categoria, marca, unidade ou tipo que não existe é erro da linha, nunca cadastro criado sozinho. Escolha contra o que a coluna prova é recusada.
-- **Decisão, validade:** a simulação vale um dia, e só enquanto as listas do cadastro derem o mesmo resultado. A importação que ninguém gravou vence em sete dias: não conta no limite (20 por cadastro da fazenda) nem anda, mas nada é apagado sem alguém cancelar.
-- **Decisão, limite da sessão:** cada linha conta no limite de taxa como qualquer pedido, e a importação para com um terço dele sobrando. A chamada interna não ganha exceção.
-- **Decisão, arquivo:** XLSX e CSV, 3 MB, 5.000 linhas, 60 colunas. Aberto só na memória, com teto no que descompacta; fórmula e macro nunca rodam; declaração de documento, senha e caminho para fora são recusados. O arquivo não é guardado, só as linhas lidas.
-- **Decisão, leitor próprio:** o XLSX é lido por um leitor pequeno em `compartilhado/`, para servir também ao aparelho sem internet, e só o descompactador fica na porta.
-- **Alternativas recusadas:** inserir em bloco na tabela (mais rápido, mas seria uma segunda regra de cadastro); um pacote de planilhas (dependência nova que lê muito mais do que se precisa); tudo ou nada numa transação só (5.000 cadastros não cabem no tempo de uma chamada, e uma linha ruim derrubaria as outras).
-- **Só contrato, não disponível:** estoque inicial, contagem, lotes, animais, financeiro, pastos e atividades. O envio para eles é recusado com o motivo.
-- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
-- **Reversão:** reverter o commit; as três tabelas podem ficar. O que já foi cadastrado fica como qualquer cadastro.
-- **Testes:** `plataformaImportadorLeitura` (arquivos, inclusive maliciosos, e regras puras) e `plataformaImportador` (rotas reais).
-
-## D-PROD-740 — MAK Studio: a base de definições (rascunho, versões e publicação)
-
-**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (2 tabelas novas), sem tela · **Base:** D-PROD-734, D-PROD-03
-
-- **Contexto:** o MAK Studio cria módulos e aplicativos sem programar. A definição é um documento declarativo, com campos, regras e telas de uma lista fechada; nada dela vira código, SQL ou tabela nova.
-- **Decisão:** (1) o núcleo e o serviço moram em `compartilhado/makStudio/`, sem importar nada do MAIKE, e falam com o sistema por uma porta (`backend/src/plataforma/porta/studio.js`); (2) `Definicao` guarda o rascunho e o que está publicado; `DefinicaoVersao` guarda cada documento publicado, com número e sha256, e o servidor nunca o altera; (3) `tipo` é conferido no serviço, sem lista no banco, para relatório, automação e indicador usarem a mesma base sem migração; (4) publicar para teste cria a versão, e publicar para todos só promove a que já está em teste; (5) toda gravação leva `operation_id` e a `versao` que a pessoa viu; o recibo não guarda o documento.
-- **Acesso:** tela `mak-studio` (`visualizar`, `configurar`, `publicar`). Cada módulo criado tem a própria linha, `studio:<id>`, com `grupos: { <grupo>: 'ver' | 'editar' }` para campo restrito; quem não vê o campo recebe só o aviso de que ele existe.
-- **Assistente:** três operações no catálogo, iguais para todos os tipos: `studio.definicao.criar`, `.alterar` e `.publicar`. A IA propõe; quem confirma e publica é a pessoa.
-- **Desligado:** sem `MAK_STUDIO_LIGADO_PARA`, as rotas recusam e o catálogo do assistente não mostra o Studio. Com a chave e sem a tabela, a recusa diz que falta a atualização do banco.
-- **Alternativa recusada:** uma tabela nova por módulo criado. Pediria DDL a cada publicação, com o usuário do servidor dono de tabela.
-- **Fora desta PR:** registros, formulários, listas, uso no aparelho, aplicativos na tela e item de menu.
-- **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
-- **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
+- **Contexto:** o registro já usado não pode ser excluído, e a tela dizia só um motivo, às vezes nenhum ("vínculo inválido para este tenant"). O proprietário pediu a ação Vínculos em tudo que trava na exclusão. Relatório: [`MAIKE-VINCULOS-D770-REPORT.md`](./MAIKE-VINCULOS-D770-REPORT.md).
+- **Decisão:** (1) um registro só diz o que prende cada cadastro (`vinculosTipos.js`). A exclusão pergunta a ele dentro da própria transação (`vinculosQuePrendem`) e a janela lista a partir dele: a recusa e a janela não têm como discordar. (2) Nos lançamentos, quem responde é o próprio comando de excluir, ensaiado e desfeito (`emEnsaioDesfeito`), sem copiar as regras do estoque e do financeiro. (3) `GET /vinculos/:entidade/:id` devolve os grupos com o total e os primeiros registros; `grupo` + `cursor` traz o resto. (4) Vê quem vê a tela do registro; o que é de um módulo que a pessoa não vê aparece só como quantidade.
+- **O que passa a recusar (aprovado pelo proprietário em 22/12):** marca e categoria de produto usadas em produto, e unidade de medida usada também quando o pedido não vem da tela.
+- **O que passa a explicar:** produto em formulação ou modelo, tipo de atividade em planejamento ou atividade, cultura com medição de forragem, parceiro que é operador, oficina ou fornecedor de despesa, bem com diário ou manutenção. O banco já recusava; agora é 409 com o motivo, não 403.
+- **Preservado:** nenhuma outra regra de exclusão muda; códigos, frases e detalhes que as telas já leem são os mesmos. O que só a tela confere na área e na categoria de manejo continua só na tela, e a janela mostra. Parceiro, centros, natureza e setor, que a tela só inativa, mostram onde são usados.
+- **Alternativa recusada:** ler só as chaves do banco. Perderia os vínculos guardados por nome (marca, categoria, unidade) e dentro de documento (suplementação, manejo, bebedouro), e as regras de negócio do estoque.
+- **R10:** `cliente_id` em toda consulta. **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor; a ação nas telas vem em outra PR. Sem build.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** `vinculosRegra` (novo: compara o registro com as chaves do PostgreSQL; tabela nova que aponte para um cadastro reprova até entrar) e `vinculos` (novo: a janela e a exclusão, lado a lado).
 
 ## D-PROD-750 — Uma porta só para executar uma operação do sistema (módulo único, passo 3)
 
@@ -16749,5 +16699,109 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; sem build.
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCampo` (novo), `catalogoSistemaPuro` e `catalogoSistemaGuardas`.
+
+## D-PROD-754 — O cartão da conversa mostra tudo o que vai ser gravado
+
+**Data:** 2026-12-22 · **Tipo:** correção (servidor e conversa), sem migração · **Base:** D-PROD-596, D-PROD-597, D-PROD-623, D-PROD-672, D-PROD-673
+
+- **Contexto:** o cartão parava em 20 linhas sem avisar: numa nota de 25 itens, os últimos e as parcelas sumiam. E desconto, acréscimo, frete e outras despesas, lote, validade e o lançamento financeiro gerado junto eram gravados sem aparecer. A pessoa confirmava o que não via.
+- **Decisão:** (1) nada se corta: valor comprido vira mais linhas, e o que passa de 400 linhas é recusado com o pedido de dividir. (2) O que muda o valor vem antes dos itens. (3) O campo que nenhuma linha mostra sai no fim, pelo nome dele: campo novo numa rota aparece sem ninguém editar o cartão. (4) A IA continua recebendo só as 20 primeiras linhas, porque foi ela que escreveu o pedido.
+- **Alternativa recusada:** acrescentar só os campos que faltavam. O próximo campo novo voltaria a ser gravado calado.
+- **Aplicativo antigo:** ainda mostra só 20 linhas; por isso o dinheiro e o total de itens vêm primeiro.
+- **R14/R15/R16:** mesmo desenho do cartão, só com mais linhas. No iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** reverter o commit.
+- **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
+
+## D-PROD-731 — Automações por regra com condição, propostas e central de avisos (PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-591, D-PROD-734, D-PROD-750
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md`](./MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md).
+- **Decisão, regra:** a automação é um documento de dados (quando, o que olhar, condição, o que fazer), guardado e publicado como qualquer definição do módulo. A linha de `Automacao` guarda só o andamento em cada fazenda. Nasce desligada.
+- **Decisão, o que ela faz:** avisar dentro do sistema ou deixar um lançamento pronto. **Automação não grava lançamento.** A proposta só vira lançamento pela rota real, com a sessão, a permissão e o recibo de quem confirmou. Só operação que cria pode ser proposta; mudar, cancelar, excluir e criar automação ficam de fora.
+- **Decisão, permissão:** roda com a permissão de quem publicou, relida na hora. Aviso e proposta guardam de que dados vieram e que campos citam, e quem não vê algum deles não vê o aviso nem a proposta.
+- **Decisão, repetição:** a situação avisa quando começa e cala enquanto dura. Há uma proposta em aberto por situação, garantido por índice no banco. O que passa do limite do dia não é marcado e sai na próxima vez.
+- **Decisão, erro:** espera crescente e, na oitava falha seguida, desliga com aviso a quem publicou e aos administradores. O texto do banco ou do código não chega à pessoa; vai para o registro do servidor.
+- **Alternativa recusada:** deixar a automação lançar sozinha com valor baixo. Pede fluxo de autorização próprio, e o proprietário vedou ação financeira automática sem ele.
+- **Reversão:** reverter o commit; as tabelas e colunas novas podem ficar.
+- **Testes:** `plataformaAutomacoesMotor`, `plataformaAutomacoes`, `plataformaDados`.
+
+## D-PROD-740 — MAK Studio: a base de definições (rascunho, versões e publicação)
+
+**Data:** 2026-12-22 · **Tipo:** servidor, com 2 tabelas novas (na migração da D-PROD-731), sem tela · **Base:** D-PROD-734, D-PROD-03
+
+- **Contexto:** o MAK Studio cria módulos e aplicativos sem programar. A definição é um documento declarativo, com campos, regras e telas de uma lista fechada; nada dela vira código, SQL ou tabela nova.
+- **Decisão:** (1) o núcleo e o serviço moram em `compartilhado/makStudio/`, sem importar nada do MAIKE, e falam com o sistema por uma porta (`backend/src/plataforma/porta/studio.js`); (2) `Definicao` guarda o rascunho e o que está publicado; `DefinicaoVersao` guarda cada documento publicado, com número e sha256, e o servidor nunca o altera; (3) `tipo` é conferido no serviço, sem lista no banco, para relatório, automação e indicador usarem a mesma base sem migração; (4) publicar para teste cria a versão, e publicar para todos só promove a que já está em teste; (5) toda gravação leva `operation_id` e a `versao` que a pessoa viu; o recibo não guarda o documento.
+- **Acesso:** tela `mak-studio` (`visualizar`, `configurar`, `publicar`). Cada módulo criado tem a própria linha, `studio:<id>`, com `grupos: { <grupo>: 'ver' | 'editar' }` para campo restrito; quem não vê o campo recebe só o aviso de que ele existe.
+- **Assistente:** três operações no catálogo, iguais para todos os tipos: `studio.definicao.criar`, `.alterar` e `.publicar`. A IA propõe; quem confirma e publica é a pessoa.
+- **Desligado:** sem `MAK_STUDIO_LIGADO_PARA`, as rotas recusam e o catálogo do assistente não mostra o Studio. Com a chave e sem a tabela, a recusa diz que falta a atualização do banco.
+- **Alternativa recusada:** uma tabela nova por módulo criado. Pediria DDL a cada publicação, com o usuário do servidor dono de tabela.
+- **Fora desta PR:** registros, formulários, listas, uso no aparelho, aplicativos na tela e item de menu.
+- **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
+- **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
+
+## D-PROD-732 — Relatórios: definição, conta única e exportação com a permissão de quem abre (PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-731, D-PROD-734, D-PROD-740
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md`](./MAIKE-PLATAFORMA-03-RELATORIOS-D732-REPORT.md).
+- **Decisão, formato:** relatório é um tipo de definição (`relatorio`), com o rascunho, as versões e a publicação do ciclo comum. Nada nele é SQL ou código: campos, contas e filtros vêm de listas fechadas.
+- **Decisão, permissão:** vale a de quem abre, relida a cada pedido. Coluna que a pessoa não vê sai, com aviso de quantas; filtro, grupo ou corte por campo que ela não vê é recusado. Exportar pede a ação "exportar" na tela de origem do dado.
+- **Decisão, conta:** uma só, em `compartilhado/`, para a tela, o arquivo e o aparelho. Subtotal e total saem das linhas. Unidades ou moedas misturadas deixam a conta vazia, com o motivo; percentual e acumulado só do que se soma.
+- **Decisão, compartilhar:** o guardado é só da pessoa (`RelatorioSalvo`, até 100). Dividir é publicar como definição: não há um segundo modo de compartilhar.
+- **Decisão, arquivo:** CSV no idioma da fazenda, com texto que pareceria fórmula protegido; XLSX escrito por código próprio e pequeno, com texto sempre como texto. Até 4 MB.
+- **Decisão, limites:** 50 mil registros por leitura e um teto de trabalho (registros × colunas e fórmulas), recusados antes de calcular.
+- **Alternativas recusadas:** deixar o banco agrupar (seria uma segunda conta, sem a regra de unidade e moeda); a permissão de quem criou (o relatório viraria um jeito de ver o que não se pode); um pacote de planilhas (dependência nova para escrever cinco arquivos de texto).
+- **Fora:** PDF (não há com o que gerar), tela, envio agendado, mais de uma lista de dados no mesmo relatório.
+- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
+- **Reversão:** reverter o commit; a tabela pode ficar.
+- **Testes:** `plataformaRelatoriosMotor` e `plataformaRelatorios` (rotas reais).
+
+## D-PROD-733 — Importador de planilhas: ler, sugerir, simular e gravar pela rota do cadastro
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-308, D-PROD-600, D-PROD-607, D-PROD-734, D-PROD-750
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md`](./MAIKE-PLATAFORMA-04-IMPORTADOR-D733-REPORT.md).
+- **Decisão, gravação:** o importador **não grava cadastro**. Cada linha vai pela rota real da operação, com a sessão de quem confirmou, e com as regras, a permissão, a numeração e a trilha dela. Nada de inserir direto na tabela.
+- **Decisão, ordem:** ler → a pessoa confirma a correspondência → simular → a pessoa confirma a simulação → gravar em pedaços. Só se grava com a impressão da última simulação; mudar a correspondência ou simular de novo invalida a anterior.
+- **Decisão, repetição:** o recibo de cada linha nasce quando ela é lida e é o id do registro novo. Repetir, cair no meio ou perder a resposta não duplica. Uma importação por vez grava em cada cadastro da fazenda, e a repetição é conferida de novo na hora. Linha igual nunca entra; a de nome parecido só entra se a pessoa mandar. Atualizar cadastro que já existe está fora.
+- **Decisão, dúvida:** "05/04/2026" e "1.234" têm duas leituras. A coluna inteira decide; se ela não decidir, a pessoa escolhe. Categoria, marca, unidade ou tipo que não existe é erro da linha, nunca cadastro criado sozinho. Escolha contra o que a coluna prova é recusada.
+- **Decisão, validade:** a simulação vale um dia, e só enquanto as listas do cadastro derem o mesmo resultado. A importação que ninguém gravou vence em sete dias: não conta no limite (20 por cadastro da fazenda) nem anda, mas nada é apagado sem alguém cancelar.
+- **Decisão, limite da sessão:** cada linha conta no limite de taxa como qualquer pedido, e a importação para com um terço dele sobrando. A chamada interna não ganha exceção.
+- **Decisão, arquivo:** XLSX e CSV, 3 MB, 5.000 linhas, 60 colunas. Aberto só na memória, com teto no que descompacta; fórmula e macro nunca rodam; declaração de documento, senha e caminho para fora são recusados. O arquivo não é guardado, só as linhas lidas.
+- **Decisão, leitor próprio:** o XLSX é lido por um leitor pequeno em `compartilhado/`, para servir também ao aparelho sem internet, e só o descompactador fica na porta.
+- **Alternativas recusadas:** inserir em bloco na tabela (mais rápido, mas seria uma segunda regra de cadastro); um pacote de planilhas (dependência nova que lê muito mais do que se precisa); tudo ou nada numa transação só (5.000 cadastros não cabem no tempo de uma chamada, e uma linha ruim derrubaria as outras).
+- **Só contrato, não disponível:** estoque inicial, contagem, lotes, animais, financeiro, pastos e atividades. O envio para eles é recusado com o motivo.
+- **Chave:** a mesma do módulo, `MAK_STUDIO_LIGADO_PARA`. Vazia, ninguém.
+- **Reversão:** reverter o commit; as três tabelas podem ficar. O que já foi cadastrado fica como qualquer cadastro.
+- **Testes:** `plataformaImportadorLeitura` (arquivos, inclusive maliciosos, e regras puras) e `plataformaImportador` (rotas reais).
+
+## D-PROD-735 — A tela da lixeira, a volta da organização e os 30 dias nos textos
+
+**Data:** 2026-12-22 · **Tipo:** visual e configuração (site, Android e iPhone; servidor com um campo a mais), sem migração · **Base:** D-PROD-730, D-PROD-512, D-PROD-567, D-PROD-729
+
+- **Contexto:** o servidor já guarda por 30 dias o que é excluído (D-PROD-730), mas ninguém via nem restaurava. O proprietário aprovou a imagem da tela em 22/12 ("Pode levar a lixeira").
+- **Decisão:** (1) a tela é uma lista do modelo base 1 em Administração → Lixeira: Registro, Tipo, Quem excluiu, Excluído em, Prazo para voltar e Restaurar; no celular, linhas agrupadas pelo dia. Fala sempre em "prazo para voltar", porque a remoção definitiva continua desligada. (2) Não há permissão nova: vê a tela quem pode excluir alguma coisa, e o servidor devolve só os tipos que a pessoa pode excluir. Por isso ela não aparece em Permissões e abre o módulo Administração mesmo para quem não o tem. (3) O que volta igual restaura num toque; o que é lançado de novo (estoque, financeiro, atividade, máquina) pergunta antes, porque mexe no saldo. (4) Excluir organização passa a oferecer "Guardar por 30 dias" (padrão) ou "Excluir agora, sem volta"; na volta, o dono entra com login e senha e toca em Restaurar organização. A senha fica só na memória da tela. (5) Privacidade, Termos, Excluir conta e Suporte dizem o que passou a acontecer, com vigência nova.
+- **Motor base 1 (tudo opcional):** `acao` na coluna que só tem o botão da linha (sem nome à vista, sem menu, fora dos filtros e presa à direita, para o botão estar sempre à vista), `depois` no filtro da tela (pílula depois das de coluna) e `cardsNota` (aviso curto na linha do celular). O filtro de data passa a aceitar a data com a hora.
+- **Servidor:** `GET /lixeira` devolve `total` na primeira página. A remoção definitiva, ainda desligada, espera uma hora depois do prazo, para não disputar com uma restauração no último instante.
+- **Alternativa recusada:** uma permissão "ver a lixeira". Seria mais uma coisa a marcar, e quem exclui sem querer é justamente quem precisa achar.
+- **R14/R15/R16:** a mesma tela nos três. No iPhone, a confirmação e os filtros são os do sistema, com SF Symbol `arrow.uturn.backward`. O Android recebe pela atualização automática; o iPhone, no próximo build.
+- **Fora:** ligar a remoção definitiva (`LIXEIRA_REMOCAO_LIGADA`), que pede um sim próprio do proprietário.
+- **Reversão:** reverter o commit. O servidor continua guardando.
+- **Testes:** `lixeiraTelaD735`, `minhaContaExcluirD512`, `loginTela`, `lixeira.test.mjs` e a imagem `lixeira` nos testes visuais. Relatório: [`MAIKE-LIXEIRA-TELA-D735-REPORT.md`](./MAIKE-LIXEIRA-TELA-D735-REPORT.md).
+
+## D-PROD-760 — Abastecimento único: o mesmo registro no menu e no mapa (servidor)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (CONTRACT aditiva `20270109100000_abastecimento_unico`), sem CSS e sem tela nova · **Base:** D-PROD-159, D-PROD-162, D-PROD-211, D-PROD-314, D-PROD-531, D-PROD-608, D-PROD-644, D-PROD-730
+
+- **Contexto:** o abastecimento tinha dois registros, o do menu (`AbastecimentoBem`) e o do mapa (`DiarioMaquina`), com campos, regras e telas diferentes. O proprietário pediu a tela do menu igual ao lançamento do mapa. Relatório: [`MAIKE-ABASTECIMENTO-UNICO-D760-REPORT.md`](./MAIKE-ABASTECIMENTO-UNICO-D760-REPORT.md); aplicação: [`MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md`](./MAIKE-ABASTECIMENTO-UNICO-RUNBOOK-RELEASE.md).
+- **Decisão:** (1) **um registro só, `AbastecimentoBem`**, com a atividade (a máquina do serviço), o responsável, o setor e a área, todos opcionais. O diário lança, mostra, corrige e exclui esse registro no formato de sempre dele. (2) O corpo sem `tanque_id` é o lançamento novo: o servidor acha o tanque ou grava sem. (3) A leitura do mesmo dia não barra; medidor quebrado, salto grande e abastecimento parecido voltam para a pessoa confirmar. (4) Corrigir no próprio registro, com a saída antiga guardada fora de vista (`versao_de_id`). (5) LT, LITRO e LITROS valem como L no abastecimento; o cadastro não muda. (6) Quem lança pelo mapa também lança e corrige aqui, sem valores se não tem "ver custo".
+- **Quem lê abastecimento** usa `AbastecimentoBem` com `status = 'CONFIRMADO'` e `versao_de_id` nulo, e aceita tanque e leitura nulos. Não soma o tipo `abastecimento` do diário de novo.
+- **Alternativa recusada:** manter os dois registros e juntar na tela. Consumo, estoque, relatórios e automações teriam de somar duas fontes para sempre.
+- **Preservado:** o corpo com `tanque_id` (o aplicativo instalado), o posto externo, o cancelamento, o "só o último" do estoque (D-PROD-314) e as linhas antigas do diário.
+- **R10:** `cliente_id` em toda consulta, FKs compostas e índices com ele na frente.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. A tela vem em outra PR. Sem build.
+- **Reversão:** reverter o commit; o banco pode ficar. Runbook, §5.
+- **Testes:** `abastecimentoUnico` (novo), `diarioMaquina`, `lixeiraMaquinas`, `patrimonioP1Abastecimentos` e os das migrations.
 
 <!-- Próxima decisão: D-PROD-657 -->

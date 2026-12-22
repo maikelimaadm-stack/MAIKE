@@ -158,6 +158,11 @@ const Privacidade = ({ autenticado }) => (
         até o dono da organização pedir pelo canal de suporte que sejam apagados; a partir do pedido, são apagados em
         até 30 dias.
       </p>
+      <p>
+        O que é excluído dentro do sistema, como um cadastro ou um lançamento, vai para a lixeira da organização, com o
+        nome de quem excluiu. Por 30 dias, quem tem permissão para excluir aquele tipo de registro pode vê-lo e
+        restaurá-lo. Depois desse prazo, ele não pode mais ser restaurado pelo sistema.
+      </p>
     </SecaoLegal>
 
     <SecaoLegal id="direitos" titulo="7. Seus direitos como titular">
@@ -204,7 +209,14 @@ const Privacidade = ({ autenticado }) => (
       <p className="font-semibold text-slate-800">O que acontece quando a organização é excluída:</p>
       <ul className="list-disc space-y-1.5 pl-5">
         <li>Na hora, a organização fica inativa, todos os acessos são encerrados e ninguém mais entra nela.</li>
-        <li>Na hora, os dados pessoais de todas as contas da organização são apagados ou anonimizados.</li>
+        <li>
+          O dono escolhe entre guardar a organização por 30 dias, para poder voltar atrás, ou excluir na hora, sem volta.
+        </li>
+        <li>
+          Na hora, os dados pessoais das contas da organização são apagados ou anonimizados. Se a organização ficar
+          guardada, a conta do dono é a única mantida, bloqueada, só para ele poder restaurar; no fim dos 30 dias, os
+          dados pessoais dela também são apagados ou anonimizados.
+        </li>
         <li>
           Para apagar definitivamente os dados da organização, o dono da organização pede pelo canal de suporte,{' '}
           <EmailSuporte />. Os dados são apagados em até 30 dias.

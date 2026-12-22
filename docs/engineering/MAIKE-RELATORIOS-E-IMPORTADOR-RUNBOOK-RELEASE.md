@@ -62,7 +62,7 @@ BEGIN
     RAISE EXCEPTION 'RELEASE_BLOCKED: histórico com % concluídas e % com falha', n_ok, n_ruim;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '20270125100000_automacoes_com_condicao'
-                   AND checksum = '8045e9cd056744d9b48a0aca719b23e5b0a5259147ead5e1260f5e1219abdb2f'
+                   AND checksum = 'df867f4f9fede9dd2bd73c97076c074ad432099f493b8b65aa0e9eaacce6723a'
                    AND finished_at IS NOT NULL AND rolled_back_at IS NULL) THEN
     RAISE EXCEPTION 'RELEASE_BLOCKED: a anterior não está concluída com o checksum do repositório';
   END IF;

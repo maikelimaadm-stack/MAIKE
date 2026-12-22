@@ -269,7 +269,7 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['ImportacaoLinha', 'recibo'],
   ['ModeloDeImportacao', 'documento'],
   ['RelatorioSalvo', 'documento'],
-  // D-PROD-740 (definições): sem a migration `studio_definicoes`, criar e publicar uma regra respondem 500.
+  // D-PROD-740 (definições, na mesma migration): sem ela, criar e publicar uma regra respondem 500.
   ['Definicao', 'situacao'],
   ['DefinicaoVersao', 'documento'],
   // D-PROD-592 (base de conhecimento do MAK IA): sem a migration `20261228100000_mak_conhecimento`, `/conhecimento`,
@@ -329,6 +329,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // D-PROD-730 (lixeira): toda exclusão guarda o item na lixeira na mesma transação; sem a migration `20270108100000_lixeira`,
   // qualquer exclusão responde 500. A migration vai à produção ANTES do merge.
   ['ItemLixeira', 'expira_em'],
+  // D-PROD-760 (abastecimento único): toda leitura de abastecimento traz as colunas novas; sem a migration
+  // `20270109100000_abastecimento_unico`, a lista, o detalhe e o lançamento respondem 500. A migration vai à produção ANTES do merge.
+  ['AbastecimentoBem', 'versao_de_id'],
 ]);
 
 /**

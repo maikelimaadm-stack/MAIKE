@@ -16,6 +16,7 @@ import { registrarEvento } from '../../auditoria/auditService.js';
 import { NOME_ANONIMO } from '../../conta/copiasDoNome.js';
 import { dec } from '../../financeiro/decimalFinanceiro.js';
 import { criarManutencao } from '../../manutencao/manutencaoBemService.js';
+import { confirmar } from '../../patrimonio/abastecimentoService.js';
 import { lancar } from '../../processosArea/apontamentoAtividadeService.js';
 import { lancarAvulso } from '../../processosArea/apontamentoAvulsoService.js';
 import { lancarDiario } from '../../processosArea/diarioMaquinaService.js';
@@ -98,6 +99,7 @@ const religarServico = async (contexto, tx, cli, { de, para, encerradas }) => {
   await tx.servicoConcluido.updateMany(doServico);
   await tx.diarioMaquina.updateMany(doServico);
   await tx.diarioMaquinaProduto.updateMany(doServico);
+  await tx.abastecimentoBem.updateMany(doServico); // D-PROD-760
   await tx.diarioMaquina.updateMany({ where: { cliente_id: cli, origem_servico_id: de }, data: { origem_servico_id: para } });
   if (await bancoTemManutencao(tx)) await tx.manutencaoBem.updateMany(doServico);
 
@@ -165,6 +167,16 @@ const refazerAtividade = (contexto, item, chave, ajuda) => {
   });
 };
 
+/** Quem abasteceu e quando, os do original. @param {any} tx @param {string} cli @param {string} id @param {any} original */
+const conservarAbastecimento = async (tx, cli, id, original) => {
+  const novo = await tx.abastecimentoBem.update({
+    where: { cliente_id_id: { cliente_id: cli, id } },
+    data: { criado_por_usuario_id: original.usuario_id, createdAt: new Date(original.createdAt) },
+    select: { movimentacao: { select: { valor_total: true } } },
+  });
+  return avisosDeCusto(original.saidas, [{ movimento: novo.movimentacao }]);
+};
+
 /** @type {Record<string, import('../lixeiraRefazer.js').Refazer>} */
 export const REFAZER_MAQUINAS = {
   ApontamentoAtividade: refazerAtividade,
@@ -181,7 +193,9 @@ export const REFAZER_MAQUINAS = {
         await exigirForaDaLixeira(cli, ['ApontamentoAtividade', 'ApontamentoEtapa'], d.origem_servico_id, 'a atividade');
         return lancarDiario(contexto, { ...corpo, origem_servico_id: d.origem_servico_id, confirmar_salto: true, operation_id: chave }, { ...restauracao, linhas: await comLotesDeHoje(getPrismaClient(), cli, linhas) });
       },
-      conservar: async (tx, id, { original }) => {
+      conservar: async (tx, id, { corpo, original }) => {
+        // D-PROD-760: o abastecimento antigo do diário volta já como o registro único.
+        if (corpo.tipo === 'abastecimento') return conservarAbastecimento(tx, cli, id, original);
         const excluido = await tx.diarioMaquina.findFirst({ where: { cliente_id: cli, id: item.registro_id }, select: { usuario_nome: true } });
         const novo = await tx.diarioMaquina.update({
           where: { cliente_id_id: { cliente_id: cli, id } },
@@ -190,6 +204,22 @@ export const REFAZER_MAQUINAS = {
         });
         return avisosDeCusto(original.saidas, novo.produtos);
       },
+    });
+  },
+
+  // D-PROD-760: o abastecimento excluído no diário volta como um abastecimento novo, na mesma atividade.
+  AbastecimentoBem: (contexto, item, chave, ajuda) => {
+    const cli = exigirAuthContext(contexto?.auth).clienteId;
+    return lancarDeNovo(contexto, item, ajuda, {
+      lancar: async ({ corpo }, restauracao) => {
+        const a = await getPrismaClient().abastecimentoBem.findFirst({ where: { cliente_id: cli, id: item.registro_id }, select: { servico_id: true } });
+        if (!a) throw naoEncontrado();
+        await exigirForaDaLixeira(cli, ['ApontamentoAtividade', 'ApontamentoEtapa'], a.servico_id, 'a atividade');
+        const [{ lotes }] = corpo.lotes ? await comLotesDeHoje(getPrismaClient(), cli, [{ produto_id: corpo.produto_id, local_estoque_id: corpo.local_estoque_id, quantidade: corpo.quantidade, lotes: corpo.lotes }]) : [{ lotes: undefined }];
+        const confirmado = { sem_leitura: corpo.medidor_leitura === null, confirmar_salto: true, confirmar_repetido: true };
+        return confirmar(contexto, { ...corpo, ...(lotes ? { lotes } : {}), ...confirmado, operation_id: chave }, restauracao);
+      },
+      conservar: (tx, id, { original }) => conservarAbastecimento(tx, cli, id, original),
     });
   },
 

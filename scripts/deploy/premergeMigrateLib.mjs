@@ -420,14 +420,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // RLS, 1 unique e 2 índices tenant-first, 3 CHECKs e FK RESTRICT para o Cliente. Nenhuma coluna em tabela antiga,
   // DROP, RENAME, ALTER COLUMN ou DML: nada é apagado nem reescrito.
   '20270108100000_lixeira': '36be6b906e88f2f3a4df86b417035841ed64465b0ad0d896314b96636b9ee7ec',
-  // D-PROD-740: EXPAND (aplicar só pela liberação do proprietário) — a base de definições do que se cria sem programar:
-  // tabelas novas "Definicao" e "DefinicaoVersao", com RLS, 2 uniques e 1 índice tenant-first, 4 CHECKs e FKs RESTRICT.
-  // Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
-  '20270120100000_studio_definicoes': 'be8d55d8c563c5251ce906cd4d1c4a422cb71fed7fdb8722902823e5a98f8deb',
+  // D-PROD-760: CONTRACT aditiva (aplicar só pela liberação do proprietário) — o abastecimento único: 9 colunas anuláveis em
+  // "AbastecimentoBem" (a atividade, o responsável, o setor, a área e a versão anterior), o tanque e a leitura do medidor
+  // deixam de ser obrigatórios, a observação vai a 2000 caracteres, 6 FKs RESTRICT e 6 índices não únicos pelo cliente.
+  // Nada é apagado nem reescrito; nenhum DML.
+  '20270109100000_abastecimento_unico': 'e8e4cb800a63077a0914beda3574f69463cfcde93d3652c4ea6007b6971bb6e1',
   // D-PROD-731: CONTRACT aditiva (aplicar só pela liberação do proprietário) — as automações com condição: 14 colunas
-  // com padrão ou anuláveis e 3 CHECKs em "Automacao" e "AvisoInterno" (o da ação só alarga) e 4 tabelas novas. Nenhuma
-  // linha muda; nada é apagado.
-  '20270125100000_automacoes_com_condicao': '8045e9cd056744d9b48a0aca719b23e5b0a5259147ead5e1260f5e1219abdb2f',
+  // com padrão ou anuláveis e 3 CHECKs em "Automacao" e "AvisoInterno" (o da ação só alarga) e 6 tabelas novas: a base
+  // de definições (D-PROD-740) e as 4 das automações. Nenhuma linha muda; nada é apagado.
+  '20270125100000_automacoes_com_condicao': 'df867f4f9fede9dd2bd73c97076c074ad432099f493b8b65aa0e9eaacce6723a',
   // D-PROD-732 e D-PROD-733: EXPAND (aplicar só pela liberação do proprietário) — o importador de planilhas e o relatório
   // guardado: tabelas novas "Importacao", "ImportacaoLinha", "ModeloDeImportacao" e "RelatorioSalvo", com RLS, uniques e
   // índices tenant-first, 6 CHECKs e FKs RESTRICT. Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
@@ -573,8 +574,8 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * D-PROD-703 (formato de sempre, aditivo: o bloco pinado tira do papel do servidor UPDATE, DELETE e TRUNCATE nas 4 tabelas de
  * registro; sem `alter_antigas`; no resto, 5 índices não únicos e 6 colunas anuláveis).
  * D-PROD-731 (formato de sempre, aditivo: as 14 colunas, os 3 CHECKs, o UNIQUE e o índice parcial das automações com
- * condição em 2 tabelas antigas; no resto, as 4 tabelas novas).
- * São trinta e duas.
+ * condição em 2 tabelas antigas; no resto, as 6 tabelas novas).
+ * São trinta e três.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1380,19 +1381,53 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
     literais_guarda: Object.freeze(['AuditLog', 'EventoSegurancaAdminMaike', 'AuditoriaCatalogoGlobal']),
     alter_antigas: Object.freeze([]),
   }),
+  // D-PROD-760: o abastecimento único. ADITIVA para os dados: nenhuma linha muda de valor, nenhuma coluna ou tabela sai ou
+  // muda de nome, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em tabela antiga, DROP NOT NULL, coluna
+  // alargada, CHECK trocado e FK. Depois da guarda (hash pinado; confere que as 6 tabelas existem, que nenhuma coluna nova
+  // existe, que o tanque ainda é obrigatório, que a observação ainda tem 500 e que o CHECK do medidor ainda exige a
+  // leitura, e trava "AbastecimentoBem" em ACCESS EXCLUSIVE), EXATAMENTE as 20 instruções abaixo, nesta ordem (texto pinado).
+  // O CHECK do medidor recriado só ALARGA (aceita o contador sem leitura). O resto são 6 CREATE INDEX não únicos.
+  '20270109100000_abastecimento_unico': Object.freeze({
+    decisao: 'D-PROD-760',
+    guarda_sha256: '3c31b026a51938a612d9ca71e038d2d3e0620e95b2b5894289f56bc8c61aa0d1',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['AbastecimentoBem', 'MaquinaServico', 'ApontamentoAtividade', 'Fornecedor', 'Setor', 'AreaPastagem']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "maquina_servico_id" VARCHAR(64)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "servico_id" VARCHAR(64)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "responsavel_id" VARCHAR(64)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "responsavel_nome" VARCHAR(255)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "setor_id" VARCHAR(64)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "setor_nome" VARCHAR(255)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "area_id" VARCHAR(64)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "area_nome" VARCHAR(255)',
+      'ALTER TABLE "AbastecimentoBem" ADD COLUMN "versao_de_id" VARCHAR(64)',
+      'ALTER TABLE "AbastecimentoBem" ALTER COLUMN "tanque_id" DROP NOT NULL',
+      'ALTER TABLE "AbastecimentoBem" ALTER COLUMN "observacao" SET DATA TYPE VARCHAR(2000)',
+      'ALTER TABLE "AbastecimentoBem" DROP CONSTRAINT "AbastecimentoBem_medidor_check"',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_medidor_check" CHECK (("medidor_tipo" = \'SEM_MEDIDOR\' AND "medidor_unidade" IS NULL AND "medidor_leitura" IS NULL AND "medidor_origem" IS NULL) OR ("medidor_tipo" IN (\'HORIMETRO\', \'ODOMETRO\', \'CICLOS\') AND "medidor_unidade" IS NOT NULL AND (("medidor_leitura" IS NULL AND "medidor_origem" IS NULL) OR ("medidor_leitura" IS NOT NULL AND "medidor_leitura" >= 0 AND "medidor_origem" IS NOT NULL AND "medidor_origem" = \'ABASTECIMENTO\')) AND (("medidor_tipo" = \'HORIMETRO\' AND "medidor_unidade" = \'h\') OR ("medidor_tipo" = \'ODOMETRO\' AND "medidor_unidade" = \'km\') OR ("medidor_tipo" = \'CICLOS\' AND "medidor_unidade" = \'ciclos\'))))',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_vinculos_check" CHECK (("servico_id" IS NULL) = ("maquina_servico_id" IS NULL) AND ("responsavel_id" IS NULL) = ("responsavel_nome" IS NULL) AND ("setor_id" IS NULL) = ("setor_nome" IS NULL) AND ("area_id" IS NULL) = ("area_nome" IS NULL) AND ("area_id" IS NULL OR "setor_id" IS NOT NULL) AND ("versao_de_id" IS NULL OR ("status" = \'CANCELADO\' AND "versao_de_id" <> "id")))',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_maquina_servico_fkey" FOREIGN KEY ("cliente_id", "maquina_servico_id") REFERENCES "MaquinaServico"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_servico_fkey" FOREIGN KEY ("cliente_id", "servico_id") REFERENCES "ApontamentoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_responsavel_fkey" FOREIGN KEY ("cliente_id", "responsavel_id") REFERENCES "Fornecedor"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_setor_fkey" FOREIGN KEY ("cliente_id", "setor_id") REFERENCES "Setor"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_area_fkey" FOREIGN KEY ("cliente_id", "area_id") REFERENCES "AreaPastagem"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "AbastecimentoBem" ADD CONSTRAINT "AbastecimentoBem_versao_de_fkey" FOREIGN KEY ("cliente_id", "versao_de_id") REFERENCES "AbastecimentoBem"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+    ]),
+  }),
   // D-PROD-731: as automações com condição. A mudança é ADITIVA: nenhuma linha muda de valor, nenhuma coluna ou tabela é
   // removida, renomeada ou alterada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em tabela antiga, coluna
   // obrigatória com padrão, CHECK e UNIQUE (como na D-PROD-608). Depois da guarda (hash pinado; confere que as 2 tabelas
-  // antigas e a base de definições existem, que as 14 colunas e as 4 tabelas novas não existem e que o CHECK da ação é o
+  // antigas existem, que as 14 colunas e as 6 tabelas novas não existem e que o CHECK da ação é o
   // antigo, e trava as 2 em ACCESS EXCLUSIVE), EXATAMENTE as 20 instruções abaixo, nesta ordem (texto pinado): as 14
   // colunas, uma por instrução; o CHECK da ação trocado pelo mesmo com 'regra' a mais; os 2 CHECKs novos; o UNIQUE de uma
   // automação por definição e fazenda (coluna nova, nula nas linhas de hoje) e o índice parcial dos avisos em aberto. O
-  // resto, pela allowlist EXPAND: as 4 tabelas novas com índices, FKs, CHECKs e RLS.
+  // resto, pela allowlist EXPAND: as 6 tabelas novas (a base de definições, D-PROD-740, vai junto) com índices, FKs, CHECKs e RLS.
   '20270125100000_automacoes_com_condicao': Object.freeze({
     decisao: 'D-PROD-731',
-    guarda_sha256: '161c6af0bb9c4dd9041e32d13a5f5d8327d981fc891a8e3971ada291817a3eca',
+    guarda_sha256: '07300812333a095edf5ddd92659888f157cacd5218c11c430de955ad1965cb41',
     drop: Object.freeze([]),
-    literais_guarda: Object.freeze(['Automacao', 'AvisoInterno', 'Definicao']),
+    literais_guarda: Object.freeze(['Automacao', 'AvisoInterno']),
     alter_antigas: Object.freeze([
       'ALTER TABLE "Automacao" ADD COLUMN "definicao_id" VARCHAR(64)',
       'ALTER TABLE "Automacao" ADD COLUMN "definicao_versao" INTEGER',

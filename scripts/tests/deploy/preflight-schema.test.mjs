@@ -242,6 +242,8 @@ const COLUNAS_OK = [
   { table_name: 'PropostaAutomacao', column_name: 'situacao' },
   { table_name: 'Definicao', column_name: 'situacao' },
   { table_name: 'DefinicaoVersao', column_name: 'documento' },
+  // D-PROD-760: o abastecimento único, lido com as colunas novas.
+  { table_name: 'AbastecimentoBem', column_name: 'versao_de_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

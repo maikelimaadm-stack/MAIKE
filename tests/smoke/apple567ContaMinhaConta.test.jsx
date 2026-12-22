@@ -142,7 +142,7 @@ describe("fila de envio antes de excluir", () => {
     fireEvent.click(screen.getByTestId("confirmar-excluir-organizacao"));
     await waitFor(() => expect(logoutMock).toHaveBeenCalledTimes(1));
     expect(pergunta.confirmar.mock.calls[0][0].descricao).toMatch(/^1 registro feito neste aparelho ainda não chegou/);
-    expect(rede.org).toHaveBeenCalledWith("Fazenda Boa");
+    expect(rede.org).toHaveBeenCalledWith("Fazenda Boa", { guardar30Dias: true });
   });
 });
 

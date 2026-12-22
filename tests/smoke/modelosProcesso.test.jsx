@@ -292,7 +292,7 @@ describe("ATIVIDADES-B — mensagens dos erros", () => {
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND))).toContain("não foi encontrado");
   });
 
-  it("TIPO_ATIVIDADE_DELETE_BLOCKED: a frase do servidor (etapa de modelo); sem ela, a do catálogo fala dos dois usos", () => {
+  it("TIPO_ATIVIDADE_DELETE_BLOCKED: a frase do servidor (etapa de modelo); sem ela, a do catálogo", () => {
     expect(
       getApiErrorMessage(
         doServidor(
@@ -302,7 +302,7 @@ describe("ATIVIDADES-B — mensagens dos erros", () => {
       ),
     ).toBe("Este tipo de atividade é etapa de modelo de processo e não pode ser excluído; inative-o.");
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED))).toBe(
-      "Este tipo de atividade está em uso (tipo de tarefa ou modelo de processo) e não pode ser excluído. Inative-o em vez de excluir.",
+      "Este tipo de atividade está em uso e não pode ser excluído. Inative-o em vez de excluir.",
     );
   });
 });

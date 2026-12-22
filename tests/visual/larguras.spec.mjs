@@ -16,6 +16,7 @@ const TELAS = [
   { nome: 'inicio', rota: '/inicio', texto: 'Rebanho por categoria' },
   { nome: 'produtos', rota: '/produtos', texto: 'Diesel S10' },
   { nome: 'configuracoes', rota: '/configuracoes', texto: 'Aparência' },
+  { nome: 'lixeira', rota: '/lixeira', texto: 'Sal mineral 30 kg' },
   { nome: 'lancamentos', rota: '/lancamentosfinanceiros', texto: 'FRIGORÍFICO CENTRAL' },
 ];
 

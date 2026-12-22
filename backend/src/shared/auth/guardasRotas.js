@@ -26,6 +26,7 @@ import {
 } from './autorizacaoTela.js';
 import { entidadeDaLinhaDoTempo } from '../../modules/auditoria/linhaDoTempoEntidades.js';
 import { entidadesPermitidas } from '../../modules/lixeira/lixeiraTipos.js';
+import { podeVerVinculos } from '../../modules/vinculos/vinculosTipos.js';
 import { AppError } from '../errors/AppError.js';
 
 const T = TELAS;
@@ -336,7 +337,12 @@ export const GUARDAS = Object.freeze({
   // tela (não dependem da tela de bens nem da Central); saldos = criar. O fator kg/L saiu.
   patrimonioAbastecimentos: {
     ver: porTela(T.PATRIMONIO_ABASTECIMENTOS, 'visualizar'),
-    criar: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'novo'], [T.PATRIMONIO_ABASTECIMENTOS, 'salvar']),
+    // D-PROD-760 (abastecimento único): a mesma tela no menu e no mapa. Quem lança pelo mapa também lança e corrige
+    // aqui; em Abastecimentos, corrigir pede a ação de cancelar (por dentro, a saída antiga é devolvida).
+    detalhar: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'visualizar'], [T.LANCAR_ATIVIDADE, 'visualizar']),
+    criar: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'novo'], [T.PATRIMONIO_ABASTECIMENTOS, 'salvar'], [T.LANCAR_ATIVIDADE, 'novo']),
+    corrigir: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'cancelar'], [T.LANCAR_ATIVIDADE, 'editar']),
+    formulario: porQualquer([T.PATRIMONIO_ABASTECIMENTOS, 'novo'], [T.PATRIMONIO_ABASTECIMENTOS, 'salvar'], [T.PATRIMONIO_ABASTECIMENTOS, 'cancelar'], [T.LANCAR_ATIVIDADE, 'novo'], [T.LANCAR_ATIVIDADE, 'editar']),
     cancelar: porTela(T.PATRIMONIO_ABASTECIMENTOS, 'cancelar'),
   },
   // Instalar o catálogo padrão: administrador real ou a concessão `is_admin`.
@@ -395,6 +401,13 @@ export const GUARDAS = Object.freeze({
   studio: { ver: porTela(T.MAK_STUDIO, 'visualizar'), configurar: porTela(T.MAK_STUDIO, 'configurar'), publicar: porTela(T.MAK_STUDIO, 'publicar') },
   // D-PROD-703 — linha do tempo de um registro: quem vê a tela dele.
   linhaDoTempo: { ver: linhaDoTempoVer },
+  // D-PROD-770 — o que prende um registro: quem vê a tela dele.
+  vinculos: {
+    ver: nomearGuarda(autorizar((req, aut) => {
+      const entidade = /** @type {any} */ (req.params)?.entidade;
+      return podeVerVinculos(aut, entidade) ? true : { tela: String(entidade), acao: 'visualizar' };
+    }), 'tela_da_entidade'),
+  },
   // D-PROD-730 — lixeira: quem pode excluir pelo menos um tipo de registro; o serviço só mostra e restaura os tipos dele.
   lixeira: nomearGuarda(autorizar((_req, aut) => (entidadesPermitidas(aut).length > 0 ? true : { tela: 'lixeira', acao: 'visualizar' })), 'lixeira'),
 });

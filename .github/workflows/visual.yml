@@ -23,6 +23,7 @@ on:
       - 'tests/visual/**'
       - 'tests/smoke/fixtures/estoqueConsultaFake.js'
       - 'tests/smoke/fixtures/lancamentosFakeCore.js'
+      - 'tests/smoke/fixtures/lixeiraFake.js'
       - '.github/workflows/visual.yml'
 
 permissions:

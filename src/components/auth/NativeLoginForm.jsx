@@ -27,11 +27,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
-import { getApiErrorMessage } from '@/apis/_core/ApiError';
+import { API_ERROR_CODES, getApiErrorMessage } from '@/apis/_core/ApiError';
 import ToggleSwitch from '@/components/common/ToggleSwitch';
 import TrocaSenhaObrigatoriaForm from '@/components/auth/TrocaSenhaObrigatoriaForm';
 import { isAppNativo } from '@/config/runtimeConfig';
-import { lerAvisoDeExclusao } from '@/services/contaService';
+import { lerAvisoDeExclusao, restaurarOrganizacao } from '@/services/contaService';
 import { abrirPaginaPublica } from '@/lib/nativo/abrirPaginaPublica';
 import { t } from '@/lib/i18n';
 
@@ -96,6 +96,9 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
     const texto = lerAvisoDeExclusao();
     return texto ? { texto, tom: 'info' } : null;
   }));
+  // D-PROD-735: a organização excluída que ainda pode voltar. O login e a senha que acabaram de ser conferidos ficam só
+  // na memória, para o "Restaurar organização", e saem ao mudar um campo ou ao concluir.
+  const [podeVoltar, setPodeVoltar] = useState(/** @type {null | { login: string, senha: string }} */ (null));
   const campoLogin = useRef(/** @type {HTMLInputElement | null} */ (null));
   const campoSenha = useRef(/** @type {HTMLInputElement | null} */ (null));
 
@@ -108,12 +111,42 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
     if (typeof evento.getModifierState === 'function') setCapsLock(evento.getModifierState('CapsLock'));
   };
 
+  /** @param {{ login: string, senha: string }} credenciais */
+  const abrirSessao = async (credenciais) => {
+    const sessao = await entrar({ ...credenciais, lembrar });
+    gravarPreferencias({ login: credenciais.login, lembrar });
+    setSenha('');
+    if (sessao?.trocaSenhaObrigatoria === true) {
+      setTrocaObrigatoria(true);
+      return;
+    }
+    onAutenticado(sessao);
+  };
+
+  const restaurar = async () => {
+    if (enviando || !podeVoltar) return;
+    const credenciais = podeVoltar;
+    setErro(null);
+    setEnviando(true);
+    try {
+      await restaurarOrganizacao(credenciais);
+      setPodeVoltar(null);
+      await abrirSessao(credenciais);
+    } catch (falha) {
+      setErro(getApiErrorMessage(falha));
+      if (falha?.code === API_ERROR_CODES.ORGANIZACAO_SEM_VOLTA) setPodeVoltar(null);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   const submeter = async (evento) => {
     evento.preventDefault();
     if (enviando) return;
 
     setErro(null);
     setAviso(null);
+    setPodeVoltar(null);
     // Sem `required` nativo: a regra global pinta de vermelho campo obrigatório
     // vazio antes de a pessoa digitar. A validação é aqui, no envio.
     if (!login.trim()) {
@@ -130,17 +163,14 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
     setEnviando(true);
 
     try {
-      const sessao = await entrar({ login: login.trim(), senha, lembrar });
-      gravarPreferencias({ login: login.trim(), lembrar });
+      await abrirSessao({ login: login.trim(), senha });
+    } catch (falha) {
       setSenha('');
-      if (sessao?.trocaSenhaObrigatoria === true) {
-        setTrocaObrigatoria(true);
+      if (falha?.code === API_ERROR_CODES.ORGANIZACAO_NA_LIXEIRA) {
+        setPodeVoltar({ login: login.trim(), senha });
         return;
       }
-      onAutenticado(sessao);
-    } catch (falha) {
       setErro(getApiErrorMessage(falha));
-      setSenha('');
       campoSenha.current?.focus();
     } finally {
       setEnviando(false);
@@ -225,6 +255,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                       setLogin(evento.target.value);
                       if (faltando === 'login') setFaltando(null);
                       if (erro) setErro(null);
+                      if (podeVoltar) setPodeVoltar(null);
                     }}
                     autoComplete="username"
                     autoCapitalize="none"
@@ -263,6 +294,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                       setSenha(evento.target.value);
                       if (faltando === 'senha') setFaltando(null);
                       if (erro) setErro(null);
+                      if (podeVoltar) setPodeVoltar(null);
                     }}
                     onKeyUp={verCapsLock}
                     onKeyDown={verCapsLock}
@@ -328,6 +360,25 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
               >
                 <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{aviso.texto}</span>
+              </div>
+            ) : null}
+
+            {podeVoltar ? (
+              <div
+                role="status"
+                data-testid="login-organizacao-na-lixeira"
+                className="mt-4 rounded-xl border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-3.5 py-3 text-sm text-[var(--ds-aviso-texto)]"
+              >
+                <p>{t("authentication.organizacaoExcluidaPodeVoltar", "Esta organização foi excluída e ainda pode voltar, com todos os registros. Os outros usuários são cadastrados de novo.")}</p>
+                <button
+                  type="button"
+                  onClick={restaurar}
+                  disabled={enviando}
+                  data-testid="login-restaurar-organizacao"
+                  className="ds-botao ds-botao--secundario mt-3 flex h-11 w-full items-center justify-center rounded-xl px-4 text-base font-semibold disabled:cursor-wait disabled:opacity-70"
+                >
+                  {enviando ? t("settings.lixeiraRestaurando", "Restaurando…") : t("authentication.restaurarOrganizacao", "Restaurar organização")}
+                </button>
               </div>
             ) : null}
 
