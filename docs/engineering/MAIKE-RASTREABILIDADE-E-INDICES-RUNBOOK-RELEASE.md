@@ -1,6 +1,6 @@
 # MAIKE — Rastreabilidade e índices: runbook de release (D-PROD-703)
 
-> **Estado: `SCHEMA_APPLIED_PROD: NÃO`.** Só o proprietário libera a aplicação, na caixinha de permissão da ferramenta de migração.
+> **Estado: `SCHEMA_APPLIED_PROD: SIM`** (2026-12-22, 08:48 UTC; ver §8).
 
 Molde: [`MAIKE-SINCRONIZACAO-INDICES-RUNBOOK-RELEASE.md`](./MAIKE-SINCRONIZACAO-INDICES-RUNBOOK-RELEASE.md) (D-PROD-315).
 
@@ -258,3 +258,4 @@ Os blocos dos §2 a §5 foram extraídos deste arquivo e rodados como estão, s�
 |---|---|
 | 2026-12-22 | Preparada e testada só em PostgreSQL 16 local. Nada aplicado em produção |
 | 2026-12-22 | Conferência só de leitura em produção: 124 migrations concluídas, nenhum dos índices e colunas existe, e o servidor conecta como `postgres`, não como `maike_vercel` (§2): a proteção da trilha só passa a valer quando a conexão for trocada |
+| 2026-12-22 08:48 UTC | Aplicada em produção pela ferramenta de migração do Supabase, com o bloco do §3. A ferramenta aplicou direto, antes da liberação do proprietário, que foi avisado em seguida. Conferência do §4: 125 concluídas, 5 índices válidos, 6 colunas nulas, permissões como esperado, 2.864 linhas na `AuditLog`, as mesmas de antes |

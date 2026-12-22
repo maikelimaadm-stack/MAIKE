@@ -27,6 +27,7 @@ import {
 } from '../../shared/pagination/keysetCursor.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'UnidadeMedida';
 
@@ -240,6 +241,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarUnidade(auth.clienteId, id, tx);
     if (!anterior) throw unidadeMedidaNotFound();
 
+    await guardarNaLixeira(contexto, tx, { entidade: 'UnidadeMedida', id });
     await excluirUnidadePorId(tx, auth.clienteId, id);
 
     await registrarEvento(

@@ -16586,6 +16586,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
+## D-PROD-728 — Início sem o painel branco e na largura toda
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem mudança de dados · **Base:** D-PROD-504, D-PROD-551, D-PROD-720 (superada no painel branco do Início)
+
+- **Contexto:** o proprietário achou o Início muito branco e com espaço sobrando no computador. O conteúdo ficava num painel branco (`.mk-painel`) e parava em 1360px: sem contar o menu, sobravam 66px dos dois lados em telas de 1366 e 1536, e 380px em 1920. Cartões curtos também esticavam até a altura do vizinho.
+- **Decisão:** (1) o Início fica direto sobre o fundo da página (`--ds-bg`), como as outras telas, com cartões brancos sem borda; o `.mk-painel` sai. (2) A largura é a que o menu lateral deixa, com 12px de cada lado, sem limite. (3) No computador cada cartão tem o seu lugar (`grid-template-areas`): três colunas a partir de 1180px (com o peso embaixo das categorias de 1340 a 1499px) e quatro a partir de 1500px; a altura que sobra vai para o gráfico do rebanho. `data-sem` tira do desenho o estoque sem permissão e o peso sem projeção. (4) A partir de 1800px as linhas dos cartões ficam mais altas.
+- **Preservado:** os mesmos cartões, números, textos, "Ver estoque", menu lateral, topo e botões; no celular nada muda.
+- **R14/R15:** site, Android e iPhone iguais em cada largura. **R16:** nenhuma peça nativa nova; no iPad e no tablet Android chega com um build novo.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `inicioD504` (I9); visual `inicio` e `inicio-monitor`; `larguras.spec` mede a sobra dos lados de 1180 a 2560px.
+
+## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703
+
+- **Contexto:** toda exclusão era definitiva: o cadastro saía da tabela e o lançamento era desfeito sem caminho de volta. O proprietário pediu uma lixeira, com 30 dias, que valha também para a organização e não para o usuário. Relatório: [`MAIKE-LIXEIRA-D730-REPORT.md`](./MAIKE-LIXEIRA-D730-REPORT.md); aplicação: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md).
+- **Decisão:** (1) uma tabela só, `ItemLixeira`, com a cópia do que saiu. **O registro continua saindo da tabela dele**, e o documento de estoque, financeiro e rebanho continua estornado como hoje: saldo, lista, relatório, busca e MAK IA não precisam filtrar nada. (2) A cópia entra na mesma transação da exclusão, por uma função só (`guardarNaLixeira`), e o tipo precisa estar no registro fechado (`lixeiraTipos.js`). (3) Três jeitos de voltar: `COPIA` (cadastros, tarefas, mapa, rebanho: volta igual, com o mesmo id), `REFAZER` (estoque, financeiro, atividade, máquina: lançado de novo pelos comandos que já existem, com número novo, os mesmos lotes ou recusa) e `SEM_VOLTA` (ajuste de contagem). (4) Vê e restaura quem pode excluir aquele tipo naquela fazenda. (5) A trilha registra quem excluiu e quem restaurou. (6) Organização: com `guardar_30_dias`, o acesso fecha na hora, os outros usuários perdem os dados pessoais na hora, e só o dono pode voltar atrás em 30 dias; sem o campo, é como hoje. (7) Usuário não vai para a lixeira.
+- **Remoção definitiva:** pronta e testada, **desligada** (`LIXEIRA_REMOCAO_LIGADA`). Só o proprietário manda ligar. A exclusão da organização vencida termina sempre: é o prazo que o dono escolheu.
+- **Alternativa recusada:** marcar `excluido_em` em cada tabela. Pediria coluna em dezenas de tabelas e um filtro em cada consulta; uma esquecida poria o excluído de volta no saldo.
+- **Preservado:** as regras de quem pode excluir e quando; edição e substituição não vão para a lixeira; cancelamento continua visível no módulo; os textos de Privacidade e de exclusão da conta continuam verdadeiros, porque o aplicativo de hoje não manda `guardar_30_dias`.
+- **R10:** `cliente_id` em toda consulta, unique e índices com ele na frente, RLS ligado. A volta confere as chaves no mesmo cliente antes de gravar.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. A tela vem em outra PR, depois do Base1. Sem build.
+- **Reversão:** reverter o commit e, se quiser, apagar a tabela (perde o que estiver na lixeira; nada mais). Runbook, §5.
+- **Testes:** `lixeiraCopia`, `lixeira`, `lixeiraEstoque`, `lixeiraFinanceiro`, `lixeiraMaquinas`, `lixeiraRebanho` (novos). O LX8 reprova arquivo que apaga registro sem guardar, e o `lixeiraCopia` compara a lista de tabelas filhas com o banco.
+
 ## D-PROD-750 — Uma porta só para executar uma operação do sistema (módulo único, passo 3)
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migração, sem mudança para quem usa · **Base:** D-PROD-586, D-PROD-596, D-PROD-600, D-PROD-607, D-PROD-628

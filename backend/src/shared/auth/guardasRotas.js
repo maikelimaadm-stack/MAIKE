@@ -25,6 +25,7 @@ import {
   carregarAutorizacao, somenteCampos, acaoNaoPermitida, adminOuIsAdmin, porMapa, chaveMapaDoTipo, nomearGuarda,
 } from './autorizacaoTela.js';
 import { entidadeDaLinhaDoTempo } from '../../modules/auditoria/linhaDoTempoEntidades.js';
+import { entidadesPermitidas } from '../../modules/lixeira/lixeiraTipos.js';
 import { AppError } from '../errors/AppError.js';
 
 const T = TELAS;
@@ -392,5 +393,7 @@ export const GUARDAS = Object.freeze({
   automacoes: { admin: SO_ADMIN },
   // D-PROD-703 — linha do tempo de um registro: quem vê a tela dele.
   linhaDoTempo: { ver: linhaDoTempoVer },
+  // D-PROD-730 — lixeira: quem pode excluir pelo menos um tipo de registro; o serviço só mostra e restaura os tipos dele.
+  lixeira: nomearGuarda(autorizar((_req, aut) => (entidadesPermitidas(aut).length > 0 ? true : { tela: 'lixeira', acao: 'visualizar' })), 'lixeira'),
 });
 

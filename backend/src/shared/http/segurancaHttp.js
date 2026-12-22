@@ -31,6 +31,8 @@ const inteiroEnv = (nome, padrao) => {
 export const ROTAS_ESTRITAS = Object.freeze({
   'POST /auth/login': { max: 10, timeWindow: '1 minute' },
   'POST /auth/troca-senha-inicial': { max: 10, timeWindow: '1 minute' },
+  // D-PROD-730: confere login e senha do dono, como o login.
+  'POST /conta/organizacao/restaurar': { max: 10, timeWindow: '1 minute' },
   // D-PROD-534: confere a senha atual; o mesmo teto da troca inicial.
   'POST /auth/alterar-senha': { max: 10, timeWindow: '1 minute' },
 });

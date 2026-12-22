@@ -69,6 +69,7 @@ import {
   inserirLeitura,
   excluirLeituraPorId,
 } from './leituraCochoRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const ENTIDADE = 'LeituraCocho';
 export const ESCORES = Object.freeze(['VAZIO', 'ADEQUADO', 'CHEIO']);
@@ -383,6 +384,7 @@ export const excluir = async (contexto, id) => {
     if (!existente) throw leituraCochoNotFound();
     // D-PROD-440: a trava do cocho; o reajuste que a leitura fez é desfeito (ciclo fechado → 409, nada é apagado).
     await travarCocho(tx, auth.clienteId, existente.empresa_id, existente.ponto_suplementacao_id);
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await desfazerReajusteDaLeitura(tx, contexto, { leituraId: id });
     await excluirLeituraPorId(tx, auth.clienteId, id);
     // O recibo da criação (o mesmo `operation_id` que o aparelho repete quando a resposta se perdeu) vira marcador
