@@ -904,6 +904,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   // EntradaEstoqueItem não entra nas colunas abaixo (a tabela é criada no próprio lote, D-PROD-257).
   // ATIVIDADES-E1: + as 3 dos produtos na atividade, EXPAND; a coluna excluido_em da ApontamentoAtividade também não
   // entra nas colunas abaixo (a tabela é criada no próprio lote, ATIVIDADES-D).
+  // D-PROD-730: + a ItemLixeira (lixeira de 30 dias), EXPAND.
   // D-PROD-672: + a OperacaoFinanceiraDespesa (despesas do documento financeiro), EXPAND; as 16 colunas novas da
   // OperacaoFinanceira e da OperacaoFinanceiraItem e as 12 da EntradaEstoque e da EntradaEstoqueItem não entram nas
   // colunas abaixo (as 4 tabelas são criadas no próprio lote).
@@ -911,7 +912,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
     'AbastecimentoBem', 'AbastecimentoBemConsumoLote', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'AnexoTarefa', 'ApontamentoAtividade', 'ApontamentoAtividadeItem', 'ApontamentoAtividadeItemConsumoLote', 'ApontamentoAtividadeMaoObra', 'ApontamentoAtividadeMaquina', 'ApontamentoAtividadeProduto',
     'Atividade', 'AtividadeApontamento', 'AtividadeApontamentoMaoObra', 'AtividadeApontamentoMaquina', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote',
     'AtividadeApontamentoServico', 'AtividadeArea', 'AtividadeMistura', 'AtividadeMisturaItem', 'AtividadeMisturaMovimento', 'AtividadePlantio', 'Automacao', 'AvisoInterno', 'BemPatrimonial', 'CADANIMAISLINHA', 'CADCULTURAS', 'CADCURVAGANHO', 'CADESTACOES', 'CADFORMULACAO', 'CADFORMULACAOINGREDIENTE', 'CADFORMULACAOREGRA', 'CentroCusto', 'CentroCustoResultado', 'CentroResultado',
-    'ComentarioTarefa', 'ConversaAssistente', 'ConversaoCombustivelProduto', 'DiarioMaquina', 'DiarioMaquinaProduto', 'DocumentoConhecimento', 'EntradaEstoque', 'EntradaEstoqueDespesa', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'EventoRebanho', 'FamiliaPatrimonial', 'Funcionario', 'LEITURACOCHO',
+    'ComentarioTarefa', 'ConversaAssistente', 'ConversaoCombustivelProduto', 'DiarioMaquina', 'DiarioMaquinaProduto', 'DocumentoConhecimento', 'EntradaEstoque', 'EntradaEstoqueDespesa', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'EventoRebanho', 'FamiliaPatrimonial', 'Funcionario', 'ItemLixeira', 'LEITURACOCHO',
     'LiquidacaoFinanceira', 'LiquidacaoFinanceiraEstorno', 'LoteOperacional', 'MEDICAOFORRAGEM', 'ManutencaoBem', 'ManutencaoBemItem', 'MaquinaServico', 'MedicaoBem', 'MemoriaAssistente', 'ModeloProcesso', 'ModeloProcessoEtapa', 'ModeloProcessoEtapaProduto', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'NaturezaFinanceira', 'OperacaoFinanceira', 'OperacaoFinanceiraConsumoLote', 'OperacaoFinanceiraDespesa',
     'OperacaoFinanceiraEvento', 'OperacaoFinanceiraItem', 'OperacaoFinanceiraItemRateio', 'OperacaoFinanceiraRateio', 'PartidaRebanho', 'PerfilFinanceiroEmpresa', 'PerfilMedicao',
     'PesoRebanho', 'Planejamento', 'PlanejamentoArea', 'PlanoManutencaoBem', 'PosicaoRebanho', 'ProcessoArea', 'ProcessoAreaEtapa', 'ProcessoAreaEtapaProduto', 'ProdutoReposicaoLocal', 'ProdutoUnidadeConversao', 'RebanhoLedgerAtivacao', 'RebanhoMigracaoItem', 'RebanhoMigracaoModelo', 'RebanhoPosicaoMigrada', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'Servico', 'ServicoConcluido', 'TanqueBem', 'TanqueBemCombustivel', 'TanqueBemProduto', 'TarefaAssistente', 'TarefaResponsavel', 'TipoAtividade', 'TipoCombustivel',
@@ -957,7 +958,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   assert.deepEqual(c.contract, [CONTRACT_C, CONTRACT_T, CONTRACT_D, CONTRACT_K, CONTRACT_G, CONTRACT_P, CONTRACT_V, CONTRACT_PP, CONTRACT_TT, CONTRACT_BC, CONTRACT_AB, CONTRACT_AC, CONTRACT_FA, CONTRACT_ARA, CONTRACT_EEM, CONTRACT_DT, CONTRACT_LOTE, CONTRACT_UNID, CONTRACT_EUC, CONTRACT_RA, CONTRACT_CAD, CONTRACT_CAB, CONTRACT_REN, CONTRACT_LCA, CONTRACT_AVU, CONTRACT_CCO, CONTRACT_ASA, CONTRACT_ELR, CONTRACT_MQS, CONTRACT_CMQ, CONTRACT_IVO]);
   // Todas as pastas de migration desde o manifesto da PR #174 estão nele; as 27 anteriores ficam fora por construção.
   const pastas = readdirSync('backend/prisma/migrations', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.equal(pastas.length, 125, 'D-PROD-703: + a rastreabilidade e os índices');
+  assert.equal(pastas.length, 126, 'D-PROD-730: + a lixeira; D-PROD-703: + a rastreabilidade e os índices');
   assert.deepEqual(pastas.filter((n) => n >= NOMES[0]).sort(), [...NOMES].sort());
 });
 

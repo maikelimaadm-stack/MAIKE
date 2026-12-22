@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, pastoDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { removerVencidos } from '../src/modules/lixeira/lixeiraService.js';
 import { MAX_AUTOMACOES_POR_EMPRESA, rodarAutomacoes } from '../src/modules/automacoes/automacaoService.js';
@@ -73,7 +73,7 @@ const recusa = async (pedido, status, code) => {
   assert.equal(r.json().code, code);
   return r.json();
 };
-const semHora = ({ updatedAt, updated_date, ...resto }) => resto;
+const semHora = (linha) => ({ ...linha, updatedAt: undefined, updated_date: undefined });
 const marca = (c, nome) => ok(req('POST', '/marcas', c.token, { empresa_id: c.empresa.id, nome }), 201);
 const apagarMarca = (c, m) => ok(req('DELETE', `/marcas/${m.id}`, c.token), 204);
 

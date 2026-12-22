@@ -56,6 +56,16 @@ Vê e restaura quem pode excluir aquele tipo naquela fazenda. O item de outro cl
 - **Ligar a remoção definitiva:** só com o sim do proprietário.
 - O que foi excluído antes desta versão não está na lixeira.
 
+## Limites conhecidos
+
+- Com a remoção definitiva desligada, a cópia vencida continua no banco, sem aparecer e sem voltar.
+- Aparelho sem internet com uma exclusão na fila apaga de novo o registro que outra pessoa já restaurou. Ele vai outra vez para a lixeira.
+- "Restaure antes" diz só o tipo, sem o nome, a quem não pode ver aquele tipo.
+
+## Revisão independente
+
+Uma segunda leitura do código, antes da PR, achou e esta PR já corrige: fazenda com item na lixeira não podia ser excluída; automações do dono seguiam rodando com a organização fechada; a organização que falhasse no fim do prazo segurava as outras; a compra de animais restaurada depois da conta perdia a ligação; atividade, diário, manutenção e venda não achavam o lote novo da entrada restaurada; exclusões simultâneas do mesmo anexo deixavam dois itens; nome de pessoa como nome do item. Cada um com teste, menos o último.
+
 ## Conferência
 
 @@CONF@@
