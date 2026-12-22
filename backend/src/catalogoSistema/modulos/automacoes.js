@@ -39,4 +39,14 @@ export const MODULO_AUTOMACOES = Object.freeze({
     },
   ],
   eventos: [],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Automações', en: 'Automations' },
+    sinonimos: { 'pt-BR': ['aviso', 'regra'] },
+    operacoes: {
+      'automacoes.criar': { nomes: { 'pt-BR': 'Nova automação', en: 'New automation' } },
+      'automacoes.alterar': { nomes: { 'pt-BR': 'Alterar automação', en: 'Change automation' } },
+      'automacoes.excluir': { nomes: { 'pt-BR': 'Excluir automação', en: 'Delete automation' } },
+    },
+  },
 });

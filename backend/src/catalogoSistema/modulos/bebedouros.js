@@ -27,4 +27,10 @@ export const MODULO_BEBEDOUROS = Object.freeze({
     leitura('bebedouros.historico.consultar', 'Os lançamentos feitos nos bebedouros.', '/bebedouros-historico', verBebedouros),
   ],
   eventos: [],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Bebedouros', en: 'Water troughs' },
+    sinonimos: { 'pt-BR': ['água'] },
+    operacoes: {},
+  },
 });

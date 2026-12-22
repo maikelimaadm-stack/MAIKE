@@ -20,10 +20,12 @@ const folha = () => ({
   type: 'object', additionalProperties: false, required: ['valor', 'pagina', 'trecho', 'certeza'],
   properties: { valor: { type: ['string', 'null'] }, pagina: { type: ['integer', 'null'] }, trecho: { type: ['string', 'null'] }, certeza: { type: 'string', enum: ['certa', 'duvidosa'] } },
 });
+/** Campo que aponta um cadastro: o papel traz o nome e, às vezes, o código dele (CNPJ, código de barras). Os dois vêm do papel; o id, nunca. */
+const folhaDeCadastro = () => { const f = folha(); return { ...f, required: [...f.required, 'codigo'], properties: { ...f.properties, codigo: { type: ['string', 'null'] } } }; };
 const grupo = (/** @type {readonly Campo[]} */ campos) => {
   /** @type {Record<string, any>} */
   const properties = {};
-  for (const c of campos) properties[c.id] = c.tipo === 'tabela' ? { type: 'array', items: grupo(c.campos ?? []) } : { ...folha(), description: [c.nome, ...c.sinonimos].join(', ') + (c.unidade ? ` (${c.unidade})` : '') };
+  for (const c of campos) properties[c.id] = c.tipo === 'tabela' ? { type: 'array', items: grupo(c.campos ?? []) } : c.tipo === 'grupo' ? grupo(c.campos ?? []) : { ...(c.tipo === 'registro' ? folhaDeCadastro() : folha()), description: [c.nome, ...c.sinonimos].join(', ') + (c.unidade ? ` (${c.unidade})` : '') + (c.opcoes ? `. Uma destas: ${c.opcoes.join(', ')}` : '') };
   return { type: 'object', additionalProperties: false, required: Object.keys(properties), properties };
 };
 /** O formulário da IA para um documento (JSON Schema em modo estrito). @param {readonly Campo[]} campos */
@@ -74,6 +76,7 @@ export const conferirLeitura = (leitura, { campos, paginas, escrita = {} }) => {
   /** @type {Ponto[]} */ const faltando = [];
   /** @type {string[]} */ const ignorados = [];
   /** @type {Record<string, Origem>} */ const origem = {};
+  /** O código impresso de quem se vai procurar no cadastro. @type {Record<string, string>} */ const codigos = {};
 
   const lerGrupo = (/** @type {any} */ dado, /** @type {readonly Campo[]} */ cs, /** @type {string} */ base, /** @type {number|null} */ linha) => {
     /** @type {Record<string, any>} */
@@ -90,6 +93,13 @@ export const conferirLeitura = (leitura, { campos, paginas, escrita = {} }) => {
         else if (c.obrigatorio) faltando.push({ campo: onde, linha, motivo: 'nao_encontrado' });
         continue;
       }
+      if (c.tipo === 'grupo') {
+        // Grupo vazio não está no papel: não vira valor, e os campos obrigatórios DELE só faltam se ele existir.
+        const tem = v && typeof v === 'object' && Object.values(v).some((x) => typeof x?.valor === 'string' && x.valor.trim());
+        if (tem) valores[c.id] = lerGrupo(v, c.campos ?? [], `${onde}.`, linha);
+        else if (c.obrigatorio) faltando.push({ campo: onde, linha, motivo: 'nao_encontrado' });
+        continue;
+      }
       const escrito = typeof v?.valor === 'string' ? v.valor.trim() : '';
       if (!escrito) { if (c.obrigatorio) faltando.push({ campo: onde, linha, motivo: 'nao_encontrado' }); continue; }
       // Um id do sistema nunca vem de um papel: o documento dá o nome, e quem acha o cadastro é a consulta da pessoa.
@@ -103,6 +113,9 @@ export const conferirLeitura = (leitura, { campos, paginas, escrita = {} }) => {
       const trecho = typeof v.trecho === 'string' ? v.trecho.trim().slice(0, TRECHO_MAXIMO) : '';
       const paginaCerta = Number.isInteger(v.pagina) && v.pagina >= 1 && v.pagina <= paginas;
       if (trecho && paginaCerta) origem[onde] = { pagina: v.pagina, trecho };
+      const codigo = c.tipo === 'registro' && typeof v.codigo === 'string' ? v.codigo.replace(/[^0-9A-Za-z]/g, '') : '';
+      // Código que o trecho não mostra não vale: por ele se acharia o cadastro errado.
+      if (codigo.length >= 4 && trecho.replace(/[^0-9A-Za-z]/g, '').includes(codigo)) codigos[onde] = codigo;
       const campo = c.tipo === 'registro' ? { ...c, tipo: 'texto' } : c;
       const motivo = !trecho || !paginaCerta ? 'sem_origem' : contraOTrecho(campo, escrito, trecho, escrita) ?? (v.certeza === 'certa' ? null : 'leitura_incerta');
       if (motivo) duvidosos.push({ campo: onde, linha, motivo });
@@ -110,7 +123,7 @@ export const conferirLeitura = (leitura, { campos, paginas, escrita = {} }) => {
     return valores;
   };
   const valores = lerGrupo(leitura, campos, '', null);
-  return { valores, origem, faltando, duvidosos, recusados, ignorados, segura: !faltando.length && !duvidosos.length && !recusados.length };
+  return { valores, codigos, origem, faltando, duvidosos, recusados, ignorados, segura: !faltando.length && !duvidosos.length && !recusados.length };
 };
 
 /**

@@ -76,6 +76,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // vocabulário mentiroso. E `TENANT_SCOPE_VIOLATION` seria pior que impreciso:
   // o 403 confirma que o registro existe em outro cliente, entregando
   // informação sobre dado que quem perguntou não pode ver.
+  // D-PROD-755: documentos da conversa.
+  ASSISTENTE_DOCUMENTO_NOT_FOUND: { http: 404, meaning: 'id não identifica documento desta pessoa nesta empresa' },
+  ASSISTENTE_DOCUMENTO_EM_LEITURA: { http: 409, meaning: 'o documento já está sendo lido; nada foi cobrado de novo' },
   SETOR_NOT_FOUND: { http: 404, meaning: 'id não identifica setor deste tenant' },
   // P4.2: mesmo raciocínio do anterior, para área de pastagem. São dois códigos
   // e não um `RECURSO_NAO_ENCONTRADO` genérico porque a tela reage diferente:

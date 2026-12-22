@@ -25,7 +25,7 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
+import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { CAMPO_RECIBO } from '../../catalogoSistema/contratoCatalogo.js';
 import {
   EXECUTAVEIS, METODOS_EXECUTAVEIS, buscarExecutavel, campoDoRecibo, ensaiarPedido, executarPedido, montarPedido, operacaoDePrevia, pedidoConfere, rodarPrevia,
@@ -35,12 +35,15 @@ import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
 import { OPERACOES_CONFERIDAS, REFERENCIAS_REBANHO, conferirRebanho, pastosDoCorpo } from './assistenteRebanho.js';
+import { IDIOMA_DE_RESERVA, noIdioma } from '../../../../compartilhado/interacoes/capacidades.js';
 import { MAX_LINHAS_DO_CARTAO, linhasQueFaltam, partirLinha } from './assistenteCartaoCompleto.js';
 import { mensagemDeRevogado, registrarResultado, reservarConfirmacao } from './assistenteCartoes.js';
 
 /** O chat grava pela porta comum do módulo único (D-PROD-750): mesmos métodos, mesmas operações. */
 export const METODOS_DE_LANCAMENTO = METODOS_EXECUTAVEIS;
-const LANCAVEIS = EXECUTAVEIS;
+/** O contrato de conversa de cada operação (D-PROD-753). Quem grava e não tem contrato existe no catálogo e não se lança pela conversa. */
+const CONVERSAS = new Map(CATALOGO.modulos.flatMap((m) => Object.entries(m.conversa?.operacoes ?? {})));
+const LANCAVEIS = EXECUTAVEIS.filter((op) => CONVERSAS.has(op.id));
 export const OPERACOES_LANCAVEIS = Object.freeze(LANCAVEIS.map((op) => op.id));
 
 /** O vale do cartão vale por este tempo. */
@@ -148,43 +151,8 @@ const DESPESA = Object.freeze({ FRETE: 'frete', SEGURO: 'seguro', IMPOSTO: 'impo
 const CONDICAO = Object.freeze({ AVISTA: 'à vista', PRAZO: 'a prazo', PARCELADO: 'parcelado' });
 const UNIDADE = (u) => (u === 'KG' ? 'kg' : u === 'L' ? 'L' : String(u ?? '').toLowerCase());
 
-const TITULOS = Object.freeze({
-  'estoque.entrada.confirmar': 'Entrada no estoque',
-  'estoque.saida.confirmar': 'Saída do estoque',
-  'estoque.ajuste.confirmar': 'Ajuste de inventário',
-  'estoque.entrada.excluir': 'Excluir entrada do estoque',
-  'estoque.saida.excluir': 'Excluir saída do estoque',
-  'estoque.ajuste.excluir': 'Excluir ajuste de inventário',
-  'abastecimento.confirmar': 'Abastecimento',
-  'abastecimento.cancelar': 'Cancelar abastecimento',
-  'financeiro.criar': 'Lançamento financeiro (rascunho)',
-  'financeiro.confirmar': 'Confirmar lançamento financeiro',
-  'financeiro.cancelar': 'Cancelar lançamento financeiro',
-  'financeiro.liquidar': 'Baixa de título',
-  'financeiro.estornar_liquidacao': 'Estornar baixa de título',
-  'rebanho.transferencia.confirmar': 'Transferência de pasto',
-  'rebanho.pesagem.confirmar': 'Pesagem',
-  'rebanho.nascimento.confirmar': 'Nascimento',
-  'rebanho.mudanca_categoria.confirmar': 'Mudança de categoria',
-  'rebanho.morte.confirmar': 'Morte',
-  'rebanho.abate.confirmar': 'Abate',
-  'automacoes.criar': 'Nova automação',
-  'automacoes.alterar': 'Alterar automação',
-  'automacoes.excluir': 'Excluir automação',
-  'cadastros.produto.criar': 'Novo produto',
-  'cadastros.parceiro.criar': 'Nova pessoa ou empresa',
-  'cadastros.local_estoque.criar': 'Novo depósito',
-  'cadastros.pasto.criar': 'Novo pasto',
-  'cadastros.setor.criar': 'Novo setor',
-  'cadastros.lote.criar': 'Entrada de animais',
-  'cadastros.bem.criar': 'Nova máquina ou bem',
-  'cadastros.marca.criar': 'Nova marca',
-  'cadastros.categoria.criar': 'Nova categoria de produto',
-  'cadastros.leitura_cocho.confirmar': 'Leitura de cocho',
-  'cadastros.atividade.confirmar': 'Atividade no pasto',
-  'atividades.varios_pastos.confirmar': 'Atividade em vários pastos',
-  'manutencao.confirmar': 'Manutenção de máquina',
-});
+/** O nome da operação para a pessoa, declarado pelo próprio módulo na parte `conversa` (D-PROD-753). @param {string} id */
+const tituloDe = (id) => noIdioma(CONVERSAS.get(id)?.nomes, IDIOMA_DE_RESERVA);
 const PAPEL = Object.freeze({ prestador_servico: 'prestador de serviço', funcionario: 'funcionário' });
 
 /** Tipos de operação que pedem o cartão de alerta (desfazem algo já gravado). */
@@ -298,6 +266,14 @@ const LEITORES = {
   maquina_servico_id: { tipo: 'máquina do serviço', buscar: (p, c, e, l) => p.maquinaServico.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, tipo_atividade_nome: true, operador_nome: true } }), rotulo: (r) => `${r.tipo_atividade_nome} · ${r.operador_nome}` },
   tipo_atividade_id: { tipo: 'tipo de atividade', buscar: (p, c, _e, l) => p.tipoAtividade.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
 };
+// D-PROD-753: módulo novo declara como se lê o nome do cadastro dele, sempre dentro deste tenant. Nunca troca um leitor daqui.
+for (const { leitor: l, descricao } of CATALOGO.cadastros) {
+  if (!l || Object.hasOwn(LEITORES, l.campo)) continue;
+  LEITORES[l.campo] = {
+    tipo: descricao, rotulo: (r) => String(r[l.nome]),
+    buscar: (p, c, e, ids) => p[l.modelo].findMany({ where: { cliente_id: c, ...(l.por_empresa ? { empresa_id: e } : {}), id: { in: ids } }, select: { id: true, [l.nome]: true } }),
+  };
+}
 /** Campos com outro nome que são lidos pelo mesmo leitor. */
 const SINONIMOS = Object.freeze({
   area_destino_id: 'area_id', area_origem_id: 'area_id', area_ids: 'area_id', lote_id: 'posicao_id', lotes_selecionados: 'posicao_id',
@@ -585,7 +561,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       if (!escreverRota) throw erro('lançamento indisponível agora');
       if (!e.corpo || typeof e.corpo !== 'object' || Array.isArray(e.corpo)) throw erro('corpo tem de ser um objeto');
       const { url, pedido } = montarPedido(op, { id: e.id, corpo: e.corpo, empresaId, foraDoPedido: CAMPOS_FORA_DO_CHAT });
-      const titulo = TITULOS[op.id] ?? op.descricao;
+      const titulo = tituloDe(op.id) ?? op.descricao;
       // Ids que a IA citou têm de ser deste tenant (e o cartão mostra os nomes) ANTES de rodar qualquer rota.
       const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, pedido);
 
@@ -653,7 +629,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       for (const a of pastos) if (travados.get(a)?.opId === e.operacao) travados.delete(a);
       return r;
     } catch (falha) {
-      for (const a of pastos) travados.set(a, { opId: e.operacao, titulo: TITULOS[e.operacao] ?? e.operacao });
+      for (const a of pastos) travados.set(a, { opId: e.operacao, titulo: tituloDe(e.operacao) ?? e.operacao });
       throw falha;
     }
   };

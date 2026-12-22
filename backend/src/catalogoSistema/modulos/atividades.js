@@ -33,4 +33,12 @@ export const MODULO_ATIVIDADES = Object.freeze({
   eventos: [
     { id: 'atividades.lancada', descricao: 'Uma atividade foi lançada num pasto ou centro de custo.', entidade: 'ApontamentoAtividade', origem: 'atividades.varios_pastos.confirmar' },
   ],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Atividades', en: 'Activities' },
+    sinonimos: { 'pt-BR': ['serviço no pasto'] },
+    operacoes: {
+      'atividades.varios_pastos.confirmar': { nomes: { 'pt-BR': 'Atividade em vários pastos', en: 'Activity in several pastures' } },
+    },
+  },
 });

@@ -63,6 +63,7 @@ const ORDEM_DE_LIMPEZA = [
   'memoriaAssistente',
   // D-PROD-623: a conversa do MAK IA guardada no servidor (aponta só para o Cliente).
   'conversaAssistente',
+  'documentoAssistente',
   'tarefaAssistente',
   // D-PROD-740: a versão publicada aponta para a definição (RESTRICT); as duas apontam para o Cliente.
   'definicaoVersao',

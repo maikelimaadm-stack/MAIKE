@@ -61,4 +61,17 @@ export const MODULO_REBANHO = Object.freeze({
     },
   ],
   eventos: [],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Rebanho', en: 'Herd' },
+    sinonimos: { 'pt-BR': ['gado', 'boi', 'vaca', 'bezerro'] },
+    operacoes: {
+      'rebanho.transferencia.confirmar': { nomes: { 'pt-BR': 'Transferência de pasto', en: 'Pasture transfer' }, sinonimos: { 'pt-BR': ['mudar de pasto', 'mover gado', 'transferir'] } },
+      'rebanho.pesagem.confirmar': { nomes: { 'pt-BR': 'Pesagem', en: 'Weighing' }, sinonimos: { 'pt-BR': ['pesei', 'pesar'] } },
+      'rebanho.nascimento.confirmar': { nomes: { 'pt-BR': 'Nascimento', en: 'Birth' }, sinonimos: { 'pt-BR': ['nasceu', 'nasceram'] } },
+      'rebanho.mudanca_categoria.confirmar': { nomes: { 'pt-BR': 'Mudança de categoria', en: 'Category change' } },
+      'rebanho.morte.confirmar': { nomes: { 'pt-BR': 'Morte', en: 'Death' }, sinonimos: { 'pt-BR': ['morreu', 'morreram'] } },
+      'rebanho.abate.confirmar': { nomes: { 'pt-BR': 'Abate', en: 'Slaughter' }, sinonimos: { 'pt-BR': ['abati', 'abater'] } },
+    },
+  },
 });

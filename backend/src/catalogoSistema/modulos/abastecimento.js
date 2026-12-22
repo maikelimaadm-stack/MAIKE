@@ -57,4 +57,18 @@ export const MODULO_ABASTECIMENTO = Object.freeze({
     { id: 'abastecimento.confirmado', descricao: 'Um abastecimento foi gravado e baixou o estoque.', entidade: ENTIDADE, origem: 'abastecimento.confirmar' },
     { id: 'abastecimento.cancelado', descricao: 'Um abastecimento foi cancelado e devolveu o estoque.', entidade: ENTIDADE, origem: 'abastecimento.cancelar' },
   ],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Abastecimento', en: 'Fueling' },
+    sinonimos: { 'pt-BR': ['diesel', 'combustível', 'tanque'] },
+    operacoes: {
+      'abastecimento.confirmar': { nomes: { 'pt-BR': 'Abastecimento', en: 'Fueling' }, sinonimos: { 'pt-BR': ['abastecer', 'abasteci', 'pus diesel', 'bomba'] },
+        documentos: [
+          { tipo: 'bomba_de_combustivel', formas: ['imagem'], campos: ['quantidade'] },
+          { tipo: 'horimetro', formas: ['imagem'], campos: ['medidor_leitura'] },
+        ],
+      },
+      'abastecimento.cancelar': { nomes: { 'pt-BR': 'Cancelar abastecimento', en: 'Cancel fueling' } },
+    },
+  },
 });

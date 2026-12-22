@@ -35,4 +35,16 @@ export const MODULO_MANUTENCAO = Object.freeze({
   eventos: [
     { id: 'manutencao.lancada', descricao: 'Uma manutenção foi lançada para uma máquina.', entidade: 'ManutencaoBem', origem: 'manutencao.confirmar' },
   ],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Manutenção', en: 'Maintenance' },
+    sinonimos: { 'pt-BR': ['revisão'] },
+    operacoes: {
+      'manutencao.confirmar': { nomes: { 'pt-BR': 'Manutenção de máquina', en: 'Machine maintenance' }, sinonimos: { 'pt-BR': ['troca de óleo', 'conserto', 'oficina'] },
+        documentos: [
+          { tipo: 'ordem_de_servico', formas: ['imagem', 'pdf'], campos: ['data_conclusao', 'observacao'] },
+        ],
+      },
+    },
+  },
 });

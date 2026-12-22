@@ -39,4 +39,13 @@ export const MODULO_STUDIO = Object.freeze({
     },
   ],
   eventos: [],
+  // D-PROD-753: os três seguem lançáveis pela conversa, com o cartão.
+  conversa: {
+    nomes: { 'pt-BR': 'MAK Studio', en: 'MAK Studio' },
+    operacoes: {
+      'studio.definicao.criar': { nomes: { 'pt-BR': 'Criar no MAK Studio', en: 'Create in MAK Studio' } },
+      'studio.definicao.alterar': { nomes: { 'pt-BR': 'Alterar no MAK Studio', en: 'Change in MAK Studio' } },
+      'studio.definicao.publicar': { nomes: { 'pt-BR': 'Publicar no MAK Studio', en: 'Publish in MAK Studio' } },
+    },
+  },
 });

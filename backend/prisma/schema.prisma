@@ -165,6 +165,7 @@ model Cliente {
   documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   conversasAssistente          ConversaAssistente[] // D-PROD-623
+  documentosAssistente         DocumentoAssistente[] // D-PROD-755
   tarefasAssistente            TarefaAssistente[] // D-PROD-629
   definicoes                   Definicao[] // D-PROD-740
   definicaoVersoes             DefinicaoVersao[] // D-PROD-740
@@ -5239,6 +5240,33 @@ model ConversaAssistente {
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, usuario_id, empresa_id])
+}
+
+// DocumentoAssistente — D-PROD-755. Documento mandado para a conversa (foto, PDF, planilha): o arquivo fica no depósito
+// privado (`caminho`); `leitura` é o que foi lido e conferido. Situação: recebido, lendo, lido, nao_lido (CHECK no banco).
+model DocumentoAssistente {
+  id         String    @id @default(cuid())
+  cliente_id String    @db.VarChar(64)
+  empresa_id String    @db.VarChar(64)
+  usuario_id String    @db.VarChar(64)
+  canal      String    @default("chat") @db.VarChar(16)
+  nome       String    @db.VarChar(200)
+  formato    String    @db.VarChar(16)
+  tamanho    Int
+  sha256     String    @db.VarChar(64)
+  caminho    String    @db.VarChar(300)
+  situacao   String    @default("recebido") @db.VarChar(16)
+  leitura    Json?
+  lido_em    DateTime?
+  expira_em  DateTime
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, empresa_id, usuario_id, sha256])
+  @@index([expira_em])
 }
 
 // TarefaAssistente — D-PROD-629. Tarefa longa do MAK IA (relatório por páginas): dono, empresa, prazo, cursor de

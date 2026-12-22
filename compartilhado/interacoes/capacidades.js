@@ -48,6 +48,33 @@ const sinonimosEm = (/** @type {any} */ s, /** @type {string} */ idioma) => {
 
 /** @typedef {{ id: string, nome: string, sinonimos: string[], tipo: string, obrigatorio: boolean, opcoes?: string[], minimo?: number, maximo?: number, tamanho?: number, grandeza?: any, unidade?: string, cadastro?: string, campos?: CampoDaConversa[] }} CampoDaConversa */
 
+/** O schema sem a parte "ou nulo"; alternativas de objeto (valor OU percentual) viram um grupo só, com os campos de todas. @param {any} s */
+const semNulo = (s) => {
+  const opcoes = lista(s?.anyOf).filter((x) => x?.type !== 'null');
+  if (opcoes.length > 1 && opcoes.every((o) => o?.type === 'object')) {
+    /** @type {Record<string, any>} */
+    const properties = {};
+    for (const [k, v] of opcoes.flatMap((o) => Object.entries(objeto(o.properties)))) {
+      const valores = v?.const !== undefined ? [v.const] : lista(v?.enum);
+      properties[k] = Object.hasOwn(properties, k) && valores.length ? { ...properties[k], enum: [...new Set([...properties[k].enum, ...valores])] } : valores.length ? { type: 'string', enum: valores } : v;
+    }
+    return { type: 'object', properties, required: lista(opcoes[0].required).filter((r) => opcoes.every((o) => lista(o.required).includes(r))) };
+  }
+  const base = opcoes.length ? { ...s, ...opcoes[0] } : s;
+  return Array.isArray(base?.type) ? { ...base, type: base.type.find((/** @type {string} */ t) => t !== 'null') } : base;
+};
+/** As rotas escrevem data e decimal como texto com `pattern`; o tipo sai dele, para ninguém declarar de novo. @param {string} id @param {any} s */
+const tipoDoSchema = (id, s) => {
+  if (lista(s?.enum).length) return 'opcao';
+  if (s?.type === 'integer') return 'inteiro';
+  if (s?.type === 'number') return 'decimal';
+  if (s?.type === 'boolean') return 'booleano';
+  if (/_ids?$/.test(id)) return 'registro';
+  if (s?.format === 'date' || /\\d\{4\}-\\d\{2\}-\\d\{2\}/.test(s?.pattern ?? '')) return 'data';
+  if (s?.format === 'date-time') return 'instante';
+  return /^\^-?(\(\?:)?\\d[^A-Za-z]*\\\.\\d/.test((s?.pattern ?? '').replace(/\(\?:/g, '(')) ? 'decimal' : 'texto';
+};
+
 /**
  * Os campos de uma operação: o schema da rota (fonte) mais o que a declaração acrescenta.
  * @param {any} schema o JSON Schema do corpo @param {any} ditos a parte `campos` da declaração @param {string} idioma
@@ -55,11 +82,12 @@ const sinonimosEm = (/** @type {any} */ s, /** @type {string} */ idioma) => {
  */
 export const camposDaOperacao = (schema, ditos, idioma, fora = CAMPOS_DO_SERVIDOR) => {
   const obrigatorios = new Set(lista(schema?.required));
-  return Object.entries(objeto(schema?.properties)).filter(([id]) => !fora.includes(id)).map(([id, s]) => {
+  return Object.entries(objeto(schema?.properties)).filter(([id]) => !fora.includes(id)).map(([id, bruto]) => {
+    const s = semNulo(bruto);
     const d = objeto(proprio(ditos, id));
-    const tipos = [s?.type, ...lista(s?.anyOf).map((x) => x?.type)].flat().filter((t) => t && t !== 'null');
-    const deLista = tipos[0] === 'array' && s?.items?.properties;
-    const tipo = deLista ? 'tabela' : d.tipo ?? (lista(s?.enum).length ? 'opcao' : { integer: 'inteiro', number: 'decimal', boolean: 'booleano' }[/** @type {'integer'|'number'|'boolean'} */ (tipos[0])] ?? (s?.format === 'date' ? 'data' : s?.format === 'date-time' ? 'instante' : 'texto'));
+    const deLista = s?.type === 'array' && s?.items?.properties;
+    const deGrupo = s?.type === 'object' && s?.properties;
+    const tipo = deLista ? 'tabela' : deGrupo ? 'grupo' : d.tipo ?? tipoDoSchema(id, s);
     /** @type {CampoDaConversa} */
     const campo = { id, nome: noIdioma(d.nomes, idioma) ?? id, sinonimos: sinonimosEm(d.sinonimos, idioma), tipo, obrigatorio: obrigatorios.has(id) };
     if (lista(s?.enum).length) campo.opcoes = s.enum.filter((/** @type {unknown} */ x) => x !== null);
@@ -67,7 +95,7 @@ export const camposDaOperacao = (schema, ditos, idioma, fora = CAMPOS_DO_SERVIDO
     if (typeof s?.maximum === 'number') campo.maximo = s.maximum;
     if (typeof s?.maxLength === 'number') campo.tamanho = s.maxLength;
     for (const k of /** @type {const} */ (['grandeza', 'unidade', 'cadastro'])) if (d[k] !== undefined) campo[k] = d[k];
-    if (deLista) campo.campos = camposDaOperacao(s.items, objeto(d.campos), idioma, []);
+    if (deLista || deGrupo) campo.campos = camposDaOperacao(deLista ? s.items : s, objeto(d.campos), idioma, []);
     return campo;
   });
 };

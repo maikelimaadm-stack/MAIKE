@@ -30,4 +30,10 @@ export const MODULO_MAQUINAS = Object.freeze({
     leitura('maquinas.diario.consultar', 'O diário das máquinas num serviço (servico_id ou maquina_servico_id): horas, medidor, área feita e paradas.', '/processos-area/diario-maquina', verAtividade),
   ],
   eventos: [],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Máquinas', en: 'Machines' },
+    sinonimos: { 'pt-BR': ['trator', 'caminhão'] },
+    operacoes: {},
+  },
 });

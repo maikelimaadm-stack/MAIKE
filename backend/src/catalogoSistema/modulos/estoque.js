@@ -96,4 +96,21 @@ export const MODULO_ESTOQUE = Object.freeze({
     { id: 'estoque.ajuste_confirmado', descricao: 'Um ajuste de inventário mudou o saldo.', entidade: ajuste.ENTIDADE, origem: 'estoque.ajuste.confirmar' },
     { id: 'estoque.ajuste_excluido', descricao: 'Um ajuste de inventário foi excluído.', entidade: ajuste.ENTIDADE, origem: 'estoque.ajuste.excluir' },
   ],
+  // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
+  conversa: {
+    nomes: { 'pt-BR': 'Estoque', en: 'Stock' },
+    sinonimos: { 'pt-BR': ['depósito', 'insumo', 'mercadoria'] },
+    operacoes: {
+      'estoque.entrada.confirmar': { nomes: { 'pt-BR': 'Entrada no estoque', en: 'Stock receipt' }, sinonimos: { 'pt-BR': ['chegou', 'compra', 'recebi', 'entrada de mercadoria'] },
+        documentos: [
+          { tipo: 'nota_fiscal', formas: ['imagem', 'pdf', 'planilha'], campos: ['fornecedor_id', 'documento_numero', 'data_entrada', 'itens', 'despesas', 'desconto_geral'] },
+        ],
+      },
+      'estoque.saida.confirmar': { nomes: { 'pt-BR': 'Saída do estoque', en: 'Stock issue' }, sinonimos: { 'pt-BR': ['usei', 'gastei', 'tirei', 'consumo'] } },
+      'estoque.ajuste.confirmar': { nomes: { 'pt-BR': 'Ajuste de inventário', en: 'Inventory adjustment' }, sinonimos: { 'pt-BR': ['contagem', 'inventário'] } },
+      'estoque.entrada.excluir': { nomes: { 'pt-BR': 'Excluir entrada do estoque', en: 'Delete stock receipt' } },
+      'estoque.saida.excluir': { nomes: { 'pt-BR': 'Excluir saída do estoque', en: 'Delete stock issue' } },
+      'estoque.ajuste.excluir': { nomes: { 'pt-BR': 'Excluir ajuste de inventário', en: 'Delete inventory adjustment' } },
+    },
+  },
 });

@@ -22,6 +22,7 @@ import { DEFINICOES_CATALOGO, criarExecutorCatalogo } from './assistenteCatalogo
 import { DEFINICOES_LANCAMENTO, FERRAMENTAS_COM_CARTAO, criarExecutorLancamentos } from './assistenteLancamentos.js';
 import { INSTRUCAO_CONSTRUIR, criarExecutorConstrutor, definicoesDoConstrutor } from './construtor/assistenteConstrutor.js';
 import { construtorLigado, pedidoDeConstrucao } from './construtor/construtores.js';
+import { blocoDeDocumentos } from './documentos/documentosService.js';
 import { conferirLimites, registrarUso, somarUso, somarUsoOpenAI, usoVazio } from './assistenteCusto.js';
 import { comparacaoEmSombra, interpretarTurno } from './interpretacao.js';
 import { resumoDaFazenda } from './assistenteResumo.js';
@@ -371,6 +372,7 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
   // D-PROD-617: limites, anotações (D-PROD-592) e conhecimento do produto (D-PROD-604) buscados juntos.
   // D-PROD-622: cumprimento e consulta levam o resumo da fazenda pronto (uma volta só); lançamento não precisa.
   const comResumo = TIPOS_COM_RESUMO.has(tipoDoPedido(entrada));
+  const documentos = await blocoDeDocumentos(contexto, entrada.empresa_id, /** @type {any} */ (entrada).documentos ?? []);
   const [, memorias, conhecimento, resumo] = await Promise.all([
     conferirLimites(contexto),
     memoriasParaPergunta(contexto.auth).catch(() => []),
@@ -385,7 +387,7 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
   let desfecho = 'erro';
   try {
     // Só leitura: a pergunta e o histórico seguem para o laço, nunca para o Prisma.
-    const pedido = Object.assign({}, entrada, { memorias, tempos, blocos: `${resumo}${blocoDeContexto(contextoTela)}${conhecimento}` });
+    const pedido = Object.assign({}, entrada, { memorias, tempos, blocos: `${resumo}${blocoDeContexto(contextoTela)}${conhecimento}${documentos}` });
     const resultado = await laco(pedido, opcoes, executor, cliente, uso);
     desfecho = resultado.recusada ? 'recusada' : 'respondida';
     await acertarCartoesDoTurno(contexto, entrada, resultado, opcoes.log);
@@ -515,7 +517,8 @@ const perguntarPelaOpenAI = async (contexto, entradaDoPedido, opcoes) => {
   const nota = entrada.por_voz === true ? ` ${leitura ? NOTA_VOZ_LEITURA : NOTA_VOZ_TEXTO}` : '';
   const tela = leitura && typeof entrada.tela === 'string' && entrada.tela.trim() ? ` Tela aberta: ${entrada.tela.trim().slice(0, 80)}.` : '';
   // A pergunta vai como fala da pessoa, nunca nas instruções.
-  itens.push({ role: 'user', content: `Hoje é ${base.hoje}.${tela}${nota}\n\n${entrada.pergunta}` });
+  const documentos = leitura ? await blocoDeDocumentos(contexto, entrada.empresa_id, entrada.documentos ?? []) : '';
+  itens.push({ role: 'user', content: `${documentos}Hoje é ${base.hoje}.${tela}${nota}\n\n${entrada.pergunta}` });
 
   const uso = usoVazio();
   let desfecho = 'erro';

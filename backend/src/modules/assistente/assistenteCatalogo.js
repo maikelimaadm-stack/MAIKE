@@ -136,7 +136,7 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
     catalogo_do_sistema: async () => {
       const a = await aut();
       return {
-        modulos: catalogoPermitido(a).map((m) => ({ id: m.id, nome: m.nome, descricao: m.descricao, ...porCaminho(m.operacoes) })),
+        modulos: catalogoPermitido(a).map((m) => ({ id: m.id, nome: m.nome, descricao: m.descricao, ...(m.conversa?.sinonimos?.['pt-BR'] ? { tambem: m.conversa.sinonimos['pt-BR'].join(', ') } : {}), ...porCaminho(m.operacoes) })),
         eventos: tiposPermitidos(a).map((f) => ({ tipo: f.tipo, descricao: f.descricao })),
         observacao: 'Em consultar: use consultar_sistema. Em preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). Em fora_do_chat: ainda não dá pelo chat (diga isso, sem mandar abrir tela). A tela aberta não limita: qualquer módulo vale de qualquer tela.',
       };
