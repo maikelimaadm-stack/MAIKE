@@ -14,6 +14,7 @@ import {
   listarLotesOperacionaisNativo,
   executarLoteOperacionalNativo,
   consultarSaldosRebanhoNativo,
+  consultarSaldosRebanhoPorDatasNativo,
   consultarCabecasNoPeriodoNativo,
   executarTransferenciaLedgerNativo,
   editarInformacaoPosicaoNativo,
@@ -37,6 +38,7 @@ export const listarLotesOperacionais = (empresaId, opcoes) => listarLotesOperaci
 export const executarLoteOperacional = (corpo) => executarLoteOperacionalNativo(corpo);
 export const consultarCabecasNoPeriodo = (p) => consultarCabecasNoPeriodoNativo(p);
 export const consultarSaldosRebanho = (empresaId, data) => consultarSaldosRebanhoNativo(empresaId, data);
+export const consultarSaldosRebanhoPorDatas = (empresaId, datas) => consultarSaldosRebanhoPorDatasNativo(empresaId, datas);
 export const executarTransferenciaLedger = (corpo) => executarTransferenciaLedgerNativo(corpo);
 export const editarInformacaoPosicao = (posicaoId, corpo) => editarInformacaoPosicaoNativo(posicaoId, corpo);
 export const executarIdentificadorRebanho = (corpo) => executarIdentificadorRebanhoNativo(corpo);

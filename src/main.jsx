@@ -21,6 +21,10 @@ import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
 import { ligarVoltarAndroidDs } from '@/lib/designSystem/adaptadores'
 import { App as AppNativo } from '@capacitor/app'
 import { ligarComportamentoNativoIos } from '@/lib/nativo/comportamentoNativoIos'
+import { enderecoEhDoMapa, precarregarMapaGeral } from '@/lib/app/precargaDoMapa'
+
+// D-PROD-701: abriu direto no mapa: o código dele começa a vir junto com o resto, antes da sessão.
+if (enderecoEhDoMapa(window.location.pathname)) void precarregarMapaGeral()
 
 // D-PROD-690: o erro que aparece no aparelho chega ao registro do servidor (primeiro, para pegar o que vier depois).
 ligarErrosDoApp()

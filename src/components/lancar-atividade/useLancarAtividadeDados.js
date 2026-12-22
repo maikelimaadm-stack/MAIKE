@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
 import { avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 import { TIPO_ATIVIDADE } from "@/lib/offline/sincronizacao/tiposDeEnvio";
+import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/chavesDasAtividades";
 import { useHojeDaFazenda } from "@/components/lancar-atividade/useHojeDaFazenda";
 import { algumTemCusto } from "@/components/processos-area/opcoesProcessoArea";
 import { agruparEtapasPendentes, historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
@@ -28,8 +29,7 @@ import {
   listarTiposAtividade,
 } from "@/services/tarefaCadastroService";
 
-/** Chave de todas as consultas da tela (o prefixo que as invalida juntas). */
-export const RAIZ_ATIVIDADES = "lancar-atividade";
+export { RAIZ_ATIVIDADES };
 
 /**
  * D-PROD-691 — a atividade que espera envio, no formato da lista. Vários pastos: uma linha só, com os nomes deles.

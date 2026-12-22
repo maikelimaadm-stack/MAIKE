@@ -243,7 +243,7 @@ describe("TT-02 um toque no Iniciar", () => {
     });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Feito"));
     window.removeEventListener("atualizar-mapa", ouvirMapa);
-    expect(doMapa).toEqual([{ cacheKeys: ["tarefas", "historicoTarefa"] }]);
+    expect(doMapa).toEqual([{ cacheKeys: ["tarefas", "historicoTarefa"], soEstas: true }]);
     expect(api.executarAcaoTarefa).toHaveBeenCalledTimes(1);
     const [tarefa, pedido] = api.executarAcaoTarefa.mock.calls[0];
     expect(tarefa.id).toBe("t1");

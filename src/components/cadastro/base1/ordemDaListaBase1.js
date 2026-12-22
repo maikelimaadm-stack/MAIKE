@@ -36,3 +36,6 @@ export function naOrdemDaLista(ordem, linhas, idDe) {
   for (const l of linhas) if (!vistos.has(String(idDe(l)))) saida.push(l);
   return saida;
 }
+
+/** Sem busca nem sugestão escolhida, toda linha entra. A mesma função sempre: a grade não refaz a conta (D-PROD-701). */
+export const todasCasam = () => true;

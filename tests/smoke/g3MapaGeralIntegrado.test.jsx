@@ -249,6 +249,52 @@ describe('G3-INT-2 — Atualizar relê as linhas', () => {
   });
 });
 
+describe('D-PROD-701 — cada chave é lida uma vez por atualização', () => {
+  const avisar = async (/** @type {any} */ detail) => {
+    dados.chamadas = [];
+    await act(async () => { window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail })); });
+    await assentar();
+  };
+  const chavesLidas = () => [...new Set(dados.chamadas.map(([k]) => k))].sort();
+  const forcadas = () => dados.chamadas.filter(([, force]) => force).map(([k]) => k).sort();
+
+  it('atualização geral: nenhuma chave que vai ao servidor é lida antes, e cada uma vai uma vez só', async () => {
+    await montar();
+    dados.servidor.areas = [A1];
+    await avisar(undefined);
+    expect(forcadas()).toEqual(['areas', 'categoriasManejo', 'estoqueLotes', 'eventosSuplementacao', 'leiturasCocho', 'linhas', 'lotes', 'pontos', 'pontosSuplementacao', 'tarefas']);
+    for (const k of forcadas()) {
+      expect(dados.chamadas.find(([c]) => c === k)?.[1], `${k}: a primeira leitura já é a do servidor`).toBe(true);
+    }
+    expect(ids(desenho.ultimo.areas[0])).toEqual(['a1']);
+  });
+
+  it('com `soEstas` o mapa só mexe nas chaves do aviso, e mostra o dado novo', async () => {
+    await montar();
+    dados.servidor.lotes = [LOTES[1]];
+    await avisar({ cacheKeys: ['lotes', 'areas'], soEstas: true });
+    expect(forcadas()).toEqual(['areas', 'lotes']);
+    expect(chavesLidas()).toEqual(['areas', 'lotes']);
+    await waitFor(() => expect(ids(desenho.ultimo.lotes?.[0])).toEqual(['l2']));
+  });
+
+  it('manejo já relido (`jaBuscado`): nada vai ao servidor de novo e o mapa aplica a cópia nova', async () => {
+    await montar();
+    dados.indexedDb.lotes = [LOTES[0]];
+    await avisar({ cacheKeys: ['lotes', 'areas'], jaBuscado: true, soEstas: true });
+    expect(forcadas()).toEqual([]);
+    expect(chavesLidas()).toEqual(['areas', 'lotes']);
+    await waitFor(() => expect(ids(desenho.ultimo.lotes?.[0])).toEqual(['l1']));
+  });
+
+  it('aviso com chaves e sem `soEstas` (cocho, depósito): as outras chaves continuam sendo conferidas', async () => {
+    await montar();
+    await avisar({ cacheKeys: ['estoqueLotes'] });
+    expect(forcadas()).toEqual(['estoqueLotes']);
+    expect(chavesLidas()).toEqual(expect.arrayContaining(['areas', 'lotes', 'pontos', 'produtos']));
+  });
+});
+
 describe('G3-INT-3 — coloração Ocupação pelos lotes do mapa', () => {
   it('área gravada "Disponível" com lote do mapa dentro não pinta de Disponível', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'ocupacao' });

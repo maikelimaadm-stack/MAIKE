@@ -9,6 +9,7 @@ import ResumoTarefasMapa from "@/components/tarefas/ResumoTarefasMapa";
 import { guardarFotosDaTarefa, enviarOuSepararFotos, avisoDeFotosQueNaoCouberam, EVENTO_TAREFA_COM_FOTOS_ENVIADAS } from "@/services/fotosDeTarefaAguardandoService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
+import { AVISO_DA_TAREFA_AO_MAPA } from "@/lib/tarefas/avisoDaTarefaAoMapa";
 
 /**
  * @typedef {{ tarefa: any | null, voltarParaLista: boolean }} FormularioDaTarefa
@@ -125,7 +126,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       queryClient.invalidateQueries({ queryKey: ['tarefas-mapa'] });
       queryClient.invalidateQueries({ queryKey: ['mapa-tarefas'] });
       queryClient.invalidateQueries({ queryKey: ['gestao-tarefas-unificada'] });
-      window.dispatchEvent(new CustomEvent('atualizar-mapa'));
+      window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: AVISO_DA_TAREFA_AO_MAPA }));
       // D-PROD-319: sem internet a tarefa entra na fila de envio (com o id do aparelho) e sobe sozinha.
       toast.success(
         criada?._isOffline
@@ -143,7 +144,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
         queryClient.invalidateQueries({ queryKey: ['tarefas-mapa'] });
         queryClient.invalidateQueries({ queryKey: ['mapa-tarefas'] });
         queryClient.invalidateQueries({ queryKey: ['gestao-tarefas-unificada'] });
-        window.dispatchEvent(new CustomEvent('atualizar-mapa'));
+        window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: AVISO_DA_TAREFA_AO_MAPA }));
         toast.warning(getApiErrorMessage(err));
         fecharFormulario();
         return;
@@ -182,7 +183,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       queryClient.invalidateQueries({ queryKey: ['tarefas-mapa'] });
       queryClient.invalidateQueries({ queryKey: ['mapa-tarefas'] });
       queryClient.invalidateQueries({ queryKey: ['gestao-tarefas-unificada'] });
-      window.dispatchEvent(new CustomEvent('atualizar-mapa'));
+      window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: AVISO_DA_TAREFA_AO_MAPA }));
       toast.success(
         atualizada?._isOffline
           ? `Alteração salva no aparelho${atualizada?._fotosGuardadas ? ' com as fotos' : ''} — vai ao servidor quando a internet voltar.`

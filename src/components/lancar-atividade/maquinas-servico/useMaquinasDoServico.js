@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
-import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
+import { RAIZ_ATIVIDADES, comoLista } from "@/components/lancar-atividade/chavesDasAtividades";
 import {
   concluirServico,
   corrigirRegistroDoDiario,
@@ -20,13 +20,7 @@ import { TIPO_DIARIO_MAQUINA } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { MENSAGEM_DO_REGISTRO } from "./regrasDoServico";
 import { digitadoComVirgula } from "@/lib/regional/formato";
 
-/** A lista de uma resposta (a lista, ou `{ itens }` / `{ items }`). @param {any} resposta @returns {any[]} */
-export const comoLista = (resposta) => {
-  if (Array.isArray(resposta)) return resposta;
-  if (Array.isArray(resposta?.itens)) return resposta.itens;
-  if (Array.isArray(resposta?.items)) return resposta.items;
-  return [];
-};
+export { comoLista };
 
 /** O deslocamento que ainda não subiu, com a chegada. @param {any} p @param {{ horaFim?: string|null, leituraFim?: unknown, confirmarSalto?: boolean }} chegada */
 const comAChegada = (p, chegada) => ({

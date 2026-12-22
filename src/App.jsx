@@ -26,6 +26,7 @@ import RaizDoIdioma from '@/components/app/RaizDoIdioma';
 import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
+import { precarregarMapaDepoisDaPintura } from '@/lib/app/precargaDoMapa';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
 import ErroDaTela from '@/components/common/ErroDaTela';
 
@@ -101,6 +102,11 @@ const AuthenticatedApp = () => {
     isAuthenticated && authError?.type !== 'user_not_registered';
   const showBootSplash =
     authBooting || (showMainApp && !layoutBootReady);
+
+  // D-PROD-701: a primeira tela já apareceu: o Mapa Geral vem agora, para abrir na hora (e sem internet) depois.
+  useEffect(() => {
+    if (showMainApp && layoutBootReady) precarregarMapaDepoisDaPintura();
+  }, [showMainApp, layoutBootReady]);
 
   // A ordem destes quatro ramos é o contrato da P4.0-R1, e cada posição
   // importa:

@@ -26,6 +26,7 @@ import AcoesTarefa from "./AcoesTarefa";
 import ComentariosTarefa from "./ComentariosTarefa";
 import { acoesPossiveis, estaAtrasada, formatarDuracao, normalizarStatus, tempoTrabalhadoSegundos } from "@/lib/tarefas/regrasDaTarefa";
 import { podeAgirNaTarefa, useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
+import { AVISO_DA_TAREFA_AO_MAPA } from "@/lib/tarefas/avisoDaTarefaAoMapa";
 import { acoesAguardandoDaTarefa } from "@/services/tarefasAcoesService";
 import { eventosDaFilaDeEnvio } from "@/services/sincronizacaoService";
 // Sem uso (o stub devolve null), como antes: a importação só mantém o arquivo
@@ -60,9 +61,6 @@ import "@/styles/mk-dp-tarefa.css";
  * `usePodeExcluirEventoTarefa`), seja o detalhe aberto pelo mapa ou pela
  * Gestão de Tarefas.
  */
-
-/** O que o mapa relê depois de mexer numa tarefa (editar, agir, excluir): só as tarefas e o histórico delas. */
-const CHAVES_DO_MAPA_DA_TAREFA = ["tarefas", "historicoTarefa"];
 
 /** Últimos eventos no corpo; o histórico inteiro fica no "Ver histórico". */
 const ULTIMOS_EVENTOS = 5;
@@ -396,7 +394,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       const { _fotosPerdidas: fotosPerdidas, ...semMarca } = updated ?? {};
       // D-PROD-387: soma ao que a tela já tem (sem internet, a cópia pode não ter a tarefa e a volta vir só com o mudado)
       setCurrentTarefa((antes) => ({ ...antes, ...semMarca }));
-      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
+      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: AVISO_DA_TAREFA_AO_MAPA }));
       toast.success(updated?._isOffline ? "Alteração salva no aparelho — vai ao servidor quando a internet voltar." : "Tarefa atualizada.");
       const avisoFotos = avisoDeFotosQueNaoCouberam(fotosPerdidas ?? 0);
       if (avisoFotos) toast.warning(avisoFotos);
@@ -426,7 +424,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     atualizarHistorico(atualizada.id, empresaId);
     setCurrentTarefa(atualizada);
     setAgora(Date.now());
-    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: AVISO_DA_TAREFA_AO_MAPA }));
     onSaved?.(atualizada);
   };
 
@@ -494,7 +492,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
     queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
     queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: AVISO_DA_TAREFA_AO_MAPA }));
     onExcluida?.(currentTarefa);
   };
 

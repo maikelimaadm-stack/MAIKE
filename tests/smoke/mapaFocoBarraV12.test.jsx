@@ -636,6 +636,8 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     expect(screen.getByTestId('mapa-atividades-nova')).toBeInTheDocument();
     expect(screen.queryByTestId('abrir-editor-mapa'), 'o "+" do editor é só das abas Áreas e Pontos').toBeNull();
 
+    // D-PROD-701: as janelas da aba vêm sob demanda; no app elas já estão carregadas (`precargaDoMapa`).
+    await import('@/components/mapa/JanelasDasAtividades');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resumo das atividades' })); });
     const janela = await screen.findByTestId('mapa-atividades-tela-lista');
     expect(screen.getAllByText('Atividades da fazenda').length, 'o título da lista').toBeGreaterThan(0);

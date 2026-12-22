@@ -79,7 +79,7 @@ const { default: LancarAtividade } = await import("@/pages/LancarAtividade");
 const { corpoDoAvulso, corpoDoAvulsoLote, maquinasDeEnvio } = await import("@/apis/tarefas/processoAreaNativePort");
 const { contaDaMaquina, faltandoNaMaquina } = await import("@/components/processos-area/SecoesRecursos");
 const { default: OndeFoiFeita, PASTOS_POR_VEZ_MAX } = await import("@/components/lancar-atividade/OndeFoiFeita");
-const { JanelasDasAtividades } = await import("@/components/mapa/AtividadesNoMapa");
+const { default: JanelasDasAtividades } = await import("@/components/mapa/JanelasDasAtividades");
 
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });

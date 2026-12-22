@@ -223,6 +223,7 @@ export default function Produtos() {
     link.href = URL.createObjectURL(blob);
     link.download = nomeArquivo;
     link.click();
+    URL.revokeObjectURL(link.href);
   };
 
   const handleExportEmpresaCompleta = async () => {
