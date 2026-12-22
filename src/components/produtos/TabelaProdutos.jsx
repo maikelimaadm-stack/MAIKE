@@ -99,7 +99,7 @@ function statusEstoqueProduto(item) {
 /**
  * D-PROD-497 — o produto na lista do celular, em linha (o mesmo modelo das outras listas): o nome com a situação do
  * estoque (Zerado, Estoque baixo, Inativo), o detalhe embaixo e o estoque à direita, em vermelho quando falta.
- * @param {any} item @param {string[]} [doStudio] o que os campos criados no MAK Studio dizem, no fim do detalhe (D-PROD-749)
+ * @param {any} item @param {string[]} [doStudio] o que os campos criados no MAK Studio dizem, logo depois da categoria: no fim, a linha corta antes deles (D-PROD-749)
  */
 function ProdutoLinhaCelular(item, doStudio = []) {
   const status = statusEstoqueProduto(item);
@@ -108,10 +108,10 @@ function ProdutoLinhaCelular(item, doStudio = []) {
   const unidade = unidadeDeEstoqueDoProduto(item);
   const partes = [
     item.categoria,
+    ...doStudio,
     item.marca,
     item.tipo_uso,
     item.numero_produto ? `Nº\u00A0${item.numero_produto}` : "",
-    ...doStudio,
   ]
     .map((parte) => String(parte ?? "").trim())
     .filter(Boolean);

@@ -2,7 +2,6 @@
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 test.use({ comStudio: 'campos' });
-const noCelular = () => test.info().project.name.startsWith('celular');
 const foto = async (page, nome) => { await semRolagemLateral(page); await esperarMovimento(page); await expect(page).toHaveScreenshot(nome); };
 
 test('campos em produtos: criar no studio', async ({ page }) => {
@@ -24,10 +23,11 @@ test('campos em produtos: a ficha', async ({ page }) => {
   await page.goto('/produtos');
   await esperarTela(page, page.getByText(/GLIFOSATO 480 G\/L/));
   const produto = page.getByText('Glifosato', { exact: true }).filter({ visible: true }).first();
-  if (noCelular()) await produto.click(); else await produto.dblclick();
+  await produto.dblclick();
   await esperarTela(page, page.getByTestId('b1-form-produto'));
   await page.getByRole('button', { name: /^Editar/ }).filter({ visible: true }).first().click();
-  if (noCelular()) await page.getByTestId('mais-campos').scrollIntoViewIfNeeded();
-  else await page.getByRole('tab', { name: '4. Mais campos' }).click().catch(() => page.getByTestId('mais-campos').scrollIntoViewIfNeeded());
+  // No celular e no tablet em pé as guias viram grupos, um embaixo do outro.
+  const guia = page.getByRole('tab', { name: '4. Mais campos' });
+  if (await guia.count()) await guia.click(); else await page.getByTestId('mais-campos').scrollIntoViewIfNeeded();
   await foto(page, 'campos-produtos-ficha.png');
 });
