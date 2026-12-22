@@ -32,6 +32,7 @@ import {
   loginNativo,
   restaurarSessaoNativa,
   sessaoNativaGuardadaUtilizavel,
+  sessaoNativaGuardadaVencida,
   renovarSessaoNativa,
   concluirTrocaSenhaInicialNativa,
   descartarTrocaSenhaPendenteNativa,
@@ -227,6 +228,13 @@ export const restaurarSessaoNativaAtual = () => restaurarSessaoNativa();
  * @returns {{usuario_id: string, cliente_id: string, login?: string, nome?: string}|null}
  */
 export const sessaoNativaGuardada = () => sessaoNativaGuardadaUtilizavel();
+
+/**
+ * D-PROD-692 — a sessão guardada passou do prazo máximo sem falar com o servidor? A fila de envio não é tocada.
+ *
+ * @returns {boolean}
+ */
+export const sessaoGuardadaPassouDoPrazo = () => sessaoNativaGuardadaVencida();
 
 /**
  * Renova a sessão guardada no aparelho (D-PROD-294). Nunca lança.

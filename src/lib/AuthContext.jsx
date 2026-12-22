@@ -33,6 +33,7 @@ import {
   sairDaSessaoNativa,
   RAZOES_DE_SESSAO_DO_PRODUTO,
   sessaoNativaGuardada,
+  sessaoGuardadaPassouDoPrazo,
 } from '@/services/sessionService';
 import { clearNativeToken } from '@/lib/auth/nativeTokenStorage';
 import { isAppNativo } from '@/config/runtimeConfig';
@@ -108,6 +109,9 @@ const mensagemDaRazao = (/** @type {string} */ razao) => {
 /** D-PROD-426: as primeiras novas tentativas de confirmar a sessão, contadas desde a abertura sem servidor (ms). */
 export const TENTATIVAS_RAPIDAS_MS = Object.freeze([3_000, 8_000, 15_000, 30_000]);
 
+/** D-PROD-692: o app aberto renova a sessão no máximo uma vez por dia, na volta da pessoa a ele. */
+const RENOVAR_A_CADA_MS = 24 * 3600 * 1000;
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [clienteId, setClienteId] = useState(null);
@@ -125,6 +129,8 @@ export const AuthProvider = ({ children }) => {
   const revalidandoRef = useRef(false);
   /** D-PROD-426: a confirmação em segundo plano já falhou desta vez (a volta do servidor é avisada às telas). */
   const semServidorRef = useRef(false);
+  /** Quando este app pediu a última renovação da sessão (D-PROD-692). */
+  const renovadaEmRef = useRef(Date.now());
   /** A revalidação em segundo plano, para a abertura com a sessão guardada chamá-la (é definida mais abaixo). */
   const revalidarRef = useRef(/** @type {(() => Promise<void>) | null} */ (null));
   /** D-PROD-567: o estado atual, para o aviso de sessão encerrada valer só com a sessão aberta. */
@@ -221,7 +227,11 @@ export const AuthProvider = ({ children }) => {
       setSessaoOffline(false);
       // `getApiErrorMessage` só devolve texto de `ApiError`, sempre do catálogo
       // público. Nada do servidor chega à tela.
-      setSessionValidationError(getApiErrorMessage(erro));
+      setSessionValidationError(
+        sessaoGuardadaPassouDoPrazo()
+          ? t("authentication.passouDoPrazoSemInternet", "Faz tempo que este aparelho não fala com o servidor. Conecte à internet para entrar. O que está em Aguardando envio continua guardado aqui.")
+          : getApiErrorMessage(erro)
+      );
       setSessionState(ESTADOS_DE_SESSAO.VALIDACAO_INDISPONIVEL);
     }
   }, []);
@@ -314,6 +324,27 @@ export const AuthProvider = ({ children }) => {
       window.clearInterval(intervalo);
     };
   }, [sessaoOffline, revalidarEmSegundoPlano]);
+
+  /**
+   * D-PROD-692: o app que ficou aberto também respeita o prazo sem falar com o servidor. Conferido só quando a pessoa
+   * volta para ele, nunca no meio de um lançamento: acabou, pergunta ao servidor; sem resposta, a tela pede internet e a
+   * fila de envio continua guardada. No prazo, o app aproveita a volta para renovar a sessão.
+   */
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const aoVoltarParaOApp = () => {
+      if (document.visibilityState !== 'visible' || sessionStateRef.current !== ESTADOS_DE_SESSAO.AUTENTICADA) return;
+      if (sessaoGuardadaPassouDoPrazo()) {
+        void restaurarSessao();
+        return;
+      }
+      if (!isAppNativo() || Date.now() - renovadaEmRef.current < RENOVAR_A_CADA_MS) return;
+      renovadaEmRef.current = Date.now();
+      void renovarSessaoNativaAtual();
+    };
+    document.addEventListener('visibilitychange', aoVoltarParaOApp);
+    return () => document.removeEventListener('visibilitychange', aoVoltarParaOApp);
+  }, [restaurarSessao]);
 
   /**
    * Entra com credenciais nativas.

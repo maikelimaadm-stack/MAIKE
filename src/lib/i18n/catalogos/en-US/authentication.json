@@ -31,6 +31,7 @@
   "novaIgualAoUsuario": "The new password can't be the same as the username.",
   "novaSenha": "New password",
   "novaSenhaMinimo": "The new password must have at least {{minimo}} characters.",
+  "passouDoPrazoSemInternet": "This device hasn't reached the server in a long time. Connect to the internet to sign in. Anything waiting to be sent is still saved here.",
   "pastosLotesManejosETarefasDaFazenda": "Pastures, lots, herd work and farm tasks in one place, on your computer or phone.",
   "privacidade": "Privacy",
   "regrasDaSenha": "At least {{minimo}} characters, different from the temporary password and the username.",

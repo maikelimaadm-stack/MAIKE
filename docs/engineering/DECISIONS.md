@@ -16165,6 +16165,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
 
+## D-PROD-692 — Prazo máximo de uso sem internet e preventiva completa sem internet (Campo, fase 2)
+
+**Data:** 2026-12-22 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-294, D-PROD-350, D-PROD-401, D-PROD-643, D-PROD-644, D-PROD-691
+
+- **Contexto:** (a) o app abria sem internet enquanto o token não vencesse pelo relógio do aparelho: voltar o relógio estendia o uso sem fim, e o app que ficava aberto nunca era conferido, o que pesa no aparelho perdido e no de quem saiu da fazenda; (b) a preventiva já era lançada sem internet (D-PROD-691), mas o plano dela seguia "Vencido" até subir, os dias do plano paravam no dia da última cópia, o detalhe da que esperava envio não tinha o nome do plano, da oficina e das peças, e excluí-la avisava que "as peças voltaram ao estoque".
+- **Decisão, prazo:** 30 dias sem falar com o servidor, contados da última resposta dele a este aparelho (`src/lib/auth/prazoSemServidor.js`). Fica nos 30 dias que já valiam: encurtar deixaria sem o app quem passa semanas no retiro, e com internet a conta desativada ou com a senha trocada já cai na primeira resposta. O que muda: (1) conta-se o tempo que passou, e não a data; o relógio que volta não devolve dias e cada volta de mais de uma hora gasta um dia (quem ficou com o relógio errado perde um dia, não o acesso); (2) o app que ficou aberto é conferido quando a pessoa volta para ele, nunca no meio de um lançamento; (3) no app aberto, a sessão se renova uma vez por dia nessa mesma volta; (4) a tela de sessão diz o motivo e que o que está em Aguardando envio continua guardado.
+- **A fila não se perde:** vencer o prazo só fecha a tela. Com internet, se o servidor ainda aceita a sessão, abre sem senha; senão, a pessoa entra de novo e a fila da conta sobe uma vez só. Outra conta no mesmo aparelho não vê nem envia (D-PROD-350).
+- **Decisão, preventiva:** a preventiva que espera envio já conta no plano (`planoNoAparelho`, a mesma conta do servidor) e os dias são contados até hoje; os nomes do plano, da oficina e das peças ficam só no aparelho, para o detalhe; excluir a que não subiu diz que saiu deste aparelho.
+- **Fora:** concluir manutenção já gravada e criar ou alterar plano seguem só com internet (D-PROD-691). Apagar de longe os dados de um aparelho perdido depende de ele ter internet; fica para uma decisão própria.
+- **R16:** nenhuma peça nova; vale no site, no iPhone e no Android (nas lojas, na próxima atualização do app).
+- **Reversão:** reverter o commit; a chave `maike_prazo_sem_servidor` que sobrar no aparelho não é lida por ninguém.
+- **Testes:** smoke `prazoSemServidorD692`, `preventivaSemInternetD692` (novos) e `sessaoShell` (AUTH-G7).
+
 ## D-PROD-691 — Bebedouro, atividade, diário, manutenção e abastecimento sem internet (Pilar 3)
 
 **Data:** 2026-12-21 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-295, D-PROD-337, D-PROD-429, D-PROD-643, D-PROD-644, D-PROD-655, D-PROD-656

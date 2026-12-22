@@ -41,6 +41,7 @@ const sessionService = {
   restaurarSessaoNativaAtual: vi.fn(),
   renovarSessaoNativaAtual: vi.fn(async () => false),
   sessaoNativaGuardada: vi.fn(() => null),
+  sessaoGuardadaPassouDoPrazo: vi.fn(() => false),
   sairDaSessaoNativa: vi.fn(),
   RAZOES_DE_SESSAO_DO_PRODUTO: RAZOES,
 };
@@ -64,6 +65,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   noApp = false;
   sessionService.sessaoNativaGuardada.mockReturnValue(null);
+  sessionService.sessaoGuardadaPassouDoPrazo.mockReturnValue(false);
   sessionService.verificarAutenticacao.mockResolvedValue({ autenticado: false, usuario: null, precisaAutenticar: false });
   sessionService.carregarConfiguracoesPublicas.mockResolvedValue({ ok: true, value: { id: 'app', public_settings: {} } });
   sessionService.restaurarSessaoNativaAtual.mockResolvedValue({ autenticado: false, contexto: null });
@@ -301,6 +303,29 @@ describe('AUTH — estados do AuthContext', () => {
       sessionService.restaurarSessaoNativaAtual.mockResolvedValue({ autenticado: true, contexto: GUARDADA });
       await act(async () => { window.dispatchEvent(new Event('online')); });
       await waitFor(() => expect(screen.getByTestId('offline')).toHaveTextContent('false'));
+    });
+
+    it('AUTH-G7 — D-PROD-692: o prazo sem internet acaba com o app aberto: ao voltar para ele, pede internet e não vai ao login', async () => {
+      noApp = true;
+      sessionService.sessaoNativaGuardada.mockReturnValue(GUARDADA);
+      sessionService.restaurarSessaoNativaAtual.mockResolvedValue({ autenticado: true, offline: true, contexto: GUARDADA });
+      await montarAuth();
+      const voltar = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      await voltar();
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('true');
+
+      sessionService.sessaoNativaGuardada.mockReturnValue(null);
+      sessionService.sessaoGuardadaPassouDoPrazo.mockReturnValue(true);
+      sessionService.restaurarSessaoNativaAtual.mockRejectedValue(new ApiError(API_ERROR_CODES.PROVIDER_UNAVAILABLE, { operation: 'x', resource: 'y' }));
+      await voltar();
+      await waitFor(() => expect(screen.getByTestId('estado')).toHaveTextContent('validacao_indisponivel'));
+      expect(screen.getByTestId('erro-validacao').textContent).toMatch(/Aguardando envio continua guardado/);
+
+      // Com internet de novo e a conta ainda aceita, abre sem senha.
+      sessionService.sessaoGuardadaPassouDoPrazo.mockReturnValue(false);
+      sessionService.restaurarSessaoNativaAtual.mockResolvedValue({ autenticado: true, contexto: GUARDADA });
+      await act(async () => { screen.getByText('revalidar').click(); });
+      await waitFor(() => expect(screen.getByTestId('autenticado')).toHaveTextContent('true'));
     });
 
     it('AUTH-G4 — a pessoa sai antes de o servidor responder: a resposta não traz a conta de volta', async () => {
