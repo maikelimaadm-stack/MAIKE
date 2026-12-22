@@ -3,7 +3,7 @@
  * e tema (D-PROD-690). São poucas de propósito: quem protege o desenho das peças é `componentes.spec.mjs`, e uma troca
  * de visual não pode obrigar a revisar dezenas de imagens.
  */
-import { PONTOS } from './servidorSintetico.mjs';
+import { PONTOS, WHATSAPP_LIGADO } from './servidorSintetico.mjs';
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 const TELAS = [
@@ -307,4 +307,20 @@ test('minha conta', async ({ page }) => {
   await expect(page.getByTestId('confirmar-excluir-conta')).toBeVisible();
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('minha-conta-excluir.png');
+});
+
+// D-PROD-759: a guia WhatsApp com o número ligado; no celular ela é uma linha que abre a tela.
+test('minha conta: whatsapp', async ({ page }) => {
+  await page.route('**/api/native/conta/whatsapp', (rota) => rota.fulfill({ json: WHATSAPP_LIGADO }));
+  await page.goto('/minhaconta');
+  await esperarTela(page, page.getByTestId('funcao-na-conta'));
+  const guia = page.getByRole('tab', { name: /WhatsApp/ });
+  const linha = page.getByTestId('linha-whatsapp');
+  await expect(guia.or(linha).or(page.getByTestId('whatsapp-ligar')).first()).toBeVisible();
+  if (await guia.count()) await guia.click();
+  else if (await linha.count()) await linha.click();
+  await page.getByTestId('whatsapp-pedir-codigo').scrollIntoViewIfNeeded();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('minha-conta-whatsapp.png');
 });

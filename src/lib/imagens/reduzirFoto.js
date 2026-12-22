@@ -70,11 +70,12 @@ const canvasDoNavegador = () => (typeof document === 'undefined' ? null : docume
 
 /**
  * @param {File | Blob} arquivo
- * @param {{ lado?: number, qualidade?: number, carregar?: typeof carregarNoNavegador, criarCanvas?: () => any }} [opcoes]
+ * @param {{ lado?: number, qualidade?: number, sempreJpeg?: boolean, carregar?: typeof carregarNoNavegador, criarCanvas?: () => any }} [opcoes]
  * @returns {Promise<File | Blob>}
  */
 export const reduzirFoto = async (arquivo, opcoes = {}) => {
-  const { lado = LADO_MAXIMO_FOTO, qualidade = QUALIDADE_FOTO, carregar = carregarNoNavegador, criarCanvas = canvasDoNavegador } = opcoes;
+  // `sempreJpeg`: converte mesmo que o JPEG fique maior (foto em HEIC, que o servidor não lê).
+  const { lado = LADO_MAXIMO_FOTO, qualidade = QUALIDADE_FOTO, sempreJpeg = false, carregar = carregarNoNavegador, criarCanvas = canvasDoNavegador } = opcoes;
   const tipo = String(arquivo?.type || '');
   if (!arquivo || !tipo.startsWith('image/') || tipo === 'image/svg+xml' || tipo === 'image/gif') return arquivo;
   let imagem = null;
@@ -87,13 +88,13 @@ export const reduzirFoto = async (arquivo, opcoes = {}) => {
     const { largura, altura } = dimensoesDaFoto(imagem.largura, imagem.altura, lado);
     if (!largura) return arquivo;
     const cabe = largura === imagem.largura && altura === imagem.altura;
-    if (cabe && arquivo.size <= FOTO_JA_PEQUENA) return arquivo;
+    if (!sempreJpeg && cabe && arquivo.size <= FOTO_JA_PEQUENA) return arquivo;
     canvas.width = largura;
     canvas.height = altura;
     ctx.imageSmoothingQuality = 'high';
     imagem.desenhar(ctx, largura, altura);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', qualidade));
-    if (!blob || !(blob.size > 0) || blob.size >= arquivo.size) return arquivo;
+    if (!blob || !(blob.size > 0) || (!sempreJpeg && blob.size >= arquivo.size)) return arquivo;
     const nome = String(/** @type {any} */ (arquivo).name || 'foto').replace(/\.[^.]+$/, '') + '.jpg';
     return typeof File === 'function' ? new File([blob], nome, { type: 'image/jpeg' }) : blob;
   } catch {

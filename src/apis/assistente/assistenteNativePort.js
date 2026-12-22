@@ -7,20 +7,22 @@ import { nativeRequest, nativeStream } from '../_core/nativeHttpClient.js';
 /** O servidor pode levar alguns ciclos de ferramenta: prazo maior que o padrão. */
 const PRAZO_MS = 120_000;
 
-/** @param {{ tela?: string|null, por_voz?: boolean, contexto?: Record<string, any>, empresa_id: string, pergunta: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados */
+/** @param {{ tela?: string|null, por_voz?: boolean, documentos?: string[], contexto?: Record<string, any>, empresa_id: string, pergunta: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados */
 const corpoDe = (dados) => {
   const body = { empresa_id: dados.empresa_id, pergunta: dados.pergunta };
   if (dados.tela && /^[A-Za-z0-9_-]{1,64}$/.test(dados.tela)) body.tela = dados.tela;
   if (dados.historico?.length) body.historico = dados.historico;
   // D-PROD-598: pergunta falada (a resposta vai ser lida em voz alta).
   if (dados.por_voz === true) body.por_voz = true;
+  // D-PROD-759: os documentos já lidos desta conversa.
+  if (dados.documentos?.length) body.documentos = dados.documentos;
   // D-PROD-604: o que a tela mostrava (o servidor valida, descarta se for de outra fazenda e nunca grava).
   if (dados.contexto && typeof dados.contexto === 'object' && !Array.isArray(dados.contexto)) body.contexto = dados.contexto;
   return body;
 };
 
 /**
- * @param {{ empresa_id: string, pergunta: string, tela?: string|null, por_voz?: boolean, contexto?: Record<string, any>, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados
+ * @param {{ empresa_id: string, pergunta: string, tela?: string|null, por_voz?: boolean, documentos?: string[], contexto?: Record<string, any>, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados
  * @param {{ signal?: AbortSignal }} [opcoes]
  * @returns {Promise<{ resposta: string, ferramentas: string[], recusada: boolean, acoes?: Array<{ tipo: string, tela: string, nome_tela?: string, filtros: Record<string, any>, resumo?: string, aplicar_agora?: boolean }> }>}
  */
@@ -157,3 +159,23 @@ export const encerrarConversaAoVivo = (id, motivo) =>
   /** @type {any} */ (
     nativeRequest(`/assistente/realtime/sessao/${encodeURIComponent(id)}/encerrar`, { method: 'POST', body: motivo ? { motivo } : {}, autenticado: true, timeoutMs: 10_000 }, { operation: 'encerrarConversaAoVivo', resource: 'Assistente' })
   );
+
+/**
+ * D-PROD-759 — foto, PDF e planilha na conversa. `estado` diz se o clipe aparece para esta pessoa; `enviar` guarda o arquivo
+ * (nada é lido nem pago aqui); `ler` lê os arquivos como UM documento; `remover` tira o que a pessoa mandou. Só online.
+ * @returns {Promise<{ disponivel: boolean, max_arquivos: number, max_bytes: number }>}
+ */
+export const estadoDosDocumentos = () =>
+  /** @type {any} */ (nativeRequest('/assistente/documentos/estado', { method: 'GET', autenticado: true, timeoutMs: 10_000 }, { operation: 'estadoDosDocumentos', resource: 'Assistente' }));
+
+/** @param {{ empresa_id: string, nome: string, conteudo: string }} dados `conteudo` em base64 @returns {Promise<{ id: string, nome: string, forma: string, repetido: boolean }>} */
+export const enviarDocumentoAoAssistente = (dados) =>
+  /** @type {any} */ (nativeRequest('/assistente/documentos', { method: 'POST', body: { empresa_id: dados.empresa_id, nome: dados.nome, conteudo: dados.conteudo }, autenticado: true, timeoutMs: 90_000 }, { operation: 'enviarDocumento', resource: 'Assistente' }));
+
+/** @param {{ empresa_id: string, documentos: string[] }} dados @param {{ signal?: AbortSignal }} [opcoes] @returns {Promise<any>} */
+export const lerDocumentosNoAssistente = (dados, opcoes = {}) =>
+  /** @type {any} */ (nativeRequest('/assistente/documentos/ler', { method: 'POST', body: { empresa_id: dados.empresa_id, documentos: dados.documentos }, autenticado: true, timeoutMs: 65_000, signal: opcoes.signal }, { operation: 'lerDocumento', resource: 'Assistente' }));
+
+/** @param {{ empresa_id: string, id: string }} dados @returns {Promise<{ removido: boolean }>} */
+export const removerDocumentoDoAssistente = (dados) =>
+  /** @type {any} */ (nativeRequest(`/assistente/documentos/${encodeURIComponent(dados.id)}?${new URLSearchParams({ empresa_id: dados.empresa_id })}`, { method: 'DELETE', autenticado: true, timeoutMs: 20_000 }, { operation: 'removerDocumento', resource: 'Assistente' }));
