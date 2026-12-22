@@ -2,7 +2,7 @@
  * D-PROD-602 — quatro ajustes do Mapa Geral no celular (só tela e CSS; computador e tablet não mudam).
  *  A1. Botão do olho: no celular a Visualização sai da barra e entra na pilha de cima à direita, com data-topo-simbolo;
  *      abre a mesma folha de Visualização (controlada por fora).
- *  A2. Régua dentro do "+": o "+" do mapa e o do editor levam "Medir distância"; com o pasto tocado o "+" continua;
+ *  A2. Régua dentro do "+": o "+" do mapa e o do editor levam "Medir distância e área"; com o pasto tocado o "+" continua;
  *      com a folha de Visualização ou de Filtro aberta o "+" fica escondido.
  *  A3. Centralizar em 2 toques: 1º toque no nível de rua (17, no máximo o do mapa); 2º toque, ainda no mesmo lugar,
  *      mostra a fazenda inteira sem passar do zoom que o mapa tem.
@@ -99,7 +99,7 @@ describe("A1 — botão do olho na pilha de cima, no celular", () => {
 describe("A2 — a régua dentro do \"+\"", () => {
   it("o \"+\" do mapa abre as ações, escolhe e fecha pelo véu; sem ações, não aparece", () => {
     const medir = vi.fn();
-    const { rerender, container } = render(<MaisDoMapa opcoes={[{ id: "medir", texto: "Medir distância", icone: ICONE_DA_ACAO.medirDistancia.web, onEscolher: medir }]} />);
+    const { rerender, container } = render(<MaisDoMapa opcoes={[{ id: "medir", texto: "Medir distância e área", icone: ICONE_DA_ACAO.medirDistancia.web, onEscolher: medir }]} />);
     expect(screen.queryByTestId("mapa-mais-medir")).toBeNull();
     fireEvent.click(screen.getByTestId("mapa-mais-botao"));
     expect(screen.getByTestId("mapa-mais").className).toContain("is-open");
@@ -123,14 +123,14 @@ describe("A2 — a régua dentro do \"+\"", () => {
       montar();
       expect(screen.queryByTestId("editor-regua")).toBeNull();
       fireEvent.click(screen.getByTestId("editor-mais"));
-      expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Área", "Ponto", "Linha", "Medir distância"]);
+      expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Área", "Ponto", "Linha", "Medir distância e área"]);
       expect(screen.getByTestId("editor-medir")).toBeTruthy();
     });
 
     it("sem permissão de adicionar, o \"+\" continua só com a régua", () => {
       montar({ pode: { novo: false, editar: true, excluir: true } });
       fireEvent.click(screen.getByTestId("editor-mais"));
-      expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Medir distância"]);
+      expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Medir distância e área"]);
     });
 
     it("com o pasto tocado, o \"+\" continua aparecendo e leva à régua", () => {

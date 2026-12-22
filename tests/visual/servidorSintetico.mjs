@@ -74,6 +74,9 @@ export const TAREFAS = [
   tarefa('t3', 'Limpar bebedouro', 'Pendente', '2026-11-12', '07:00', 'Urgente'),
 ];
 
+// D-PROD-726: um ponto comum e uma cerca, para o detalhe do ponto e o filtro de setor.
+export const PONTOS = [{ ...comum, id: 'pt1', numero_ponto: '1', nome: 'PORTEIRA GRANDE', sigla: 'PG', tipo: 'Porteira', cor: '#0066ff', coordenadas: { lat: base.lat + 0.0014, lng: base.lng - 0.0033 }, observacoes: 'Fica trancada à noite.' }];
+
 const item = (produto_id, nome, unidade, saldo, valor) => ({ produto_id, nome, unidade, saldo, valor });
 const RELATORIO_DO_ESTOQUE = {
   total: { valor: '40052.00' },
@@ -103,6 +106,7 @@ const LEITURAS = {
       ? { totais: String(q.get('datas')).split(',').map((data) => ({ data, total: SALDOS_DO_REBANHO[data] ?? 81 })) }
       : { total: SALDOS_DO_REBANHO[q.get('data') ?? HOJE] ?? 81 },
   '/areas-pastagem': () => AREAS,
+  '/pontos-referencia': () => PONTOS,
   '/lotes': () => LOTES,
   '/produtos': () => PRODUTOS,
   '/produtos/page': () => pagina(PRODUTOS),

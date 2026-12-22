@@ -19,6 +19,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { B1Linha, B1LinhaEscolha, B1LinhaTexto, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
 import { B1Conteudo } from "@/components/cadastro/base1/B1Linha";
 import B1ChaveRow from "@/components/cadastro/base1/B1ChaveRow";
+import { MINHAS_TAREFAS } from "@/domain/mapa/mapaGeralDerivados";
 import { t, tn } from "@/lib/i18n";
 import { mostrarGravado, mostrarListaGravada } from "@/lib/i18n/gravados";
 
@@ -99,14 +100,14 @@ export const CORES_CATEGORIA_GADO = [
 '#d946ef', '#0ea5e9', '#84cc16', '#f43f5e', '#a855f7'];
 
 export const MODOS_COLORACAO = [
-{ id: 'padrao', get label() { return t("maps.padraoCorDaArea", "Padrão (cor da área)"); } },
-{ id: 'tipo_cultura', get label() { return t("maps.tipoDeCultura", "Tipo de Cultura"); } },
+{ id: 'padrao', get label() { return t("maps.corDaArea", "Cor da área"); } },
+{ id: 'tipo_cultura', get label() { return t("maps.usoDaArea", "Uso da área"); } },
 { id: 'aproveitamento', get label() { return t("maps.aproveitamento", "Aproveitamento"); } },
 { id: 'ocupacao', get label() { return t("maps.ocupacao", "Ocupação"); } },
-{ id: 'categoria_gado', get label() { return t("maps.categoriaDeManejo", "Categoria de Manejo"); } },
-{ id: 'tipo_pastagem', get label() { return t("maps.tipoDePastagem", "Tipo de Pastagem"); } },
-{ id: 'ua_ha', get label() { return t("maps.uaPorHectare", "UA por Hectare"); } },
-{ id: 'situacao_pasto', get label() { return t("maps.situacaoDoPasto", "Situação do Pasto"); } },
+{ id: 'categoria_gado', get label() { return t("maps.categoriaDeManejo", "Categoria de manejo"); } },
+{ id: 'tipo_pastagem', get label() { return t("maps.tipoDePastagem", "Tipo de pastagem"); } },
+{ id: 'ua_ha', get label() { return t("maps.uaPorHectare", "UA por hectare"); } },
+{ id: 'situacao_pasto', get label() { return t("maps.situacaoDoPasto", "Situação do pasto"); } },
 // D-PROD-221: farol de forragem (última medição do pasto, 15 dias).
 { id: 'forragem', get label() { return t("maps.forragem", "Forragem"); } }];
 
@@ -122,17 +123,17 @@ export function camadasDoMapa({
 }) {
   return [
 
-  permissions?.visualizar_areas !== false && { id: 'areas', label: t("maps.mapaDeAreas", "Mapa de Áreas"), checked: showAreas, onChange: () => setShowAreas((v) => !v) },
-  permissions?.visualizar_nomes_areas !== false && permissions?.visualizar_areas !== false && { id: 'nomes', label: t("maps.detalhesAreas", "Detalhes Áreas"), checked: showNomesAreas, onChange: () => setShowNomesAreas((v) => !v) },
+  permissions?.visualizar_areas !== false && { id: 'areas', label: t("maps.areas", "Áreas"), checked: showAreas, onChange: () => setShowAreas((v) => !v) },
+  permissions?.visualizar_nomes_areas !== false && permissions?.visualizar_areas !== false && { id: 'nomes', label: t("maps.nomesDasAreas", "Nomes das áreas"), checked: showNomesAreas, onChange: () => setShowNomesAreas((v) => !v) },
   permissions?.visualizar_areas !== false && { id: 'hectares', label: t("maps.hectares", "Hectares"), checked: showHectaresAreas, onChange: () => setShowHectaresAreas((v) => !v) },
-  permissions?.visualizar_pontos_referencia !== false && { id: 'pontos', label: t("maps.pontosReferencia", "Pontos Referência"), checked: showPontos, onChange: () => setShowPontos((v) => !v) },
+  permissions?.visualizar_pontos_referencia !== false && { id: 'pontos', label: t("maps.pontosDeReferencia", "Pontos de referência"), checked: showPontos, onChange: () => setShowPontos((v) => !v) },
   permissions?.visualizar_tarefas !== false && { id: 'tarefas', label: t("maps.tarefas", "Tarefas"), checked: showTarefas, onChange: () => setShowTarefas((v) => !v) },
   permissions?.visualizar_lotes !== false && { id: 'lotes', label: t("maps.lotes", "Lotes"), checked: showLotes, onChange: () => setShowLotes((v) => !v) },
   permissions?.visualizar_linhas !== false && { id: 'linhas', label: t("maps.linhasCercasRios", "Linhas (cercas, rios)"), checked: showLinhas, onChange: () => setShowLinhas((v) => !v) },
   permissions?.visualizar_cochos_suplementacao !== false && { id: 'cochos', label: t("maps.cochos", "Cochos"), checked: showCochos, onChange: () => setShowCochos((v) => !v) },
   permissions?.visualizar_cochos_suplementacao !== false && { id: 'depositos', label: t("maps.depositos", "Depósitos"), checked: showDepositos, onChange: () => setShowDepositos((v) => !v) },
   permissions?.visualizar_alertas !== false && { id: 'alertas', label: t("maps.alertas", "Alertas"), checked: showAlertas, onChange: () => setShowAlertas((v) => !v) },
-  permissions?.visualizar_localizacao !== false && { id: 'localizacao', label: t("maps.localizacao", "Localização"), checked: showUserLocation, onChange: () => setShowUserLocation((v) => !v) }].
+  permissions?.visualizar_localizacao !== false && { id: 'localizacao', label: t("maps.minhaLocalizacao", "Minha localização"), checked: showUserLocation, onChange: () => setShowUserLocation((v) => !v) }].
   filter(Boolean);
 }
 
@@ -179,6 +180,8 @@ export default function MapaFiltrosAvancados({
   filtroTarefaResponsavel = 'todos', setFiltroTarefaResponsavel = undefined,
   filtroTarefaPrazo = 'todos', setFiltroTarefaPrazo = undefined,
   responsaveisTarefa = [],
+  // D-PROD-726: a opção "Minhas tarefas" do responsável (só quando a conta de quem usa é conhecida).
+  minhasTarefas = false,
   // D-PROD-642: "Ocupada / Livre" (aba Áreas) e o tipo de ponto (aba Pontos).
   filtroOcupacao = 'todas', setFiltroOcupacao = undefined,
   filtroTipoPonto = 'todos', setFiltroTipoPonto = undefined,
@@ -203,19 +206,19 @@ export default function MapaFiltrosAvancados({
   // D-PROD-642: o Setor é o filtro geral — aparece em TODAS as abas (antes valia escondido na aba Atividades).
   const mostraSetor = permissions?.visualizar_areas !== false;
 
-  // D-PROD-132: "mostrar ou não" (camadas) fica nos Filtros; o "Demarcar áreas
+  // D-PROD-132: "mostrar ou não" (camadas) fica nos Filtros; o "Colorir áreas
   // por" (cores) vai para o painel Visualização quando `mostrarCores` é false.
   const todasAsCamadas = camadasDoMapa({ showAreas, setShowAreas, showPontos, setShowPontos, showLinhas, setShowLinhas, showLotes, setShowLotes, showTarefas, setShowTarefas, showCochos, setShowCochos, showDepositos, setShowDepositos, showAlertas, setShowAlertas, showUserLocation, setShowUserLocation, showNomesAreas, setShowNomesAreas, showHectaresAreas, setShowHectaresAreas, permissions });
   const availableLayers = painel ? todasAsCamadas.filter((item) => /** @type {readonly string[]} */ (painel.camadas).includes(item.id)) : todasAsCamadas;
 
-  // D-PROD-564 (padrão do sistema): no app do iPhone que desenha a chave do sistema, "Mostrar no mapa" abre a lista
+  // D-PROD-564 (padrão do sistema): no app do iPhone que desenha a chave do sistema, "Camadas do mapa" abre a lista
   // do sistema com as mesmas camadas, cada uma com a chave liga/desliga do sistema; cada troca liga ou desliga a
   // camada na hora. No site, no Android, num app sem a chave e se o sistema não abrir: as chaves da página.
   const [camadasAbertas, setCamadasAbertas] = React.useState(false);
   const camadasNoSistema = availableLayers.length > 0 && listaComChaveDisponivel();
   const camadasNaLista = useListaDoSistema({
     aberta: camadasAbertas && camadasNoSistema,
-    titulo: t("maps.mostrarNoMapa", "Mostrar no mapa"),
+    titulo: t("maps.camadasDoMapa", "Camadas do mapa"),
     opcoes: availableLayers.map((item) => ({ id: item.id, rotulo: item.label, tipo: "chave", ligado: Boolean(item.checked) })),
     aoChavear: (id, ligado) => {
       const camada = availableLayers.find((item) => item.id === id);
@@ -331,23 +334,23 @@ export default function MapaFiltrosAvancados({
   const gruposDeFiltro = [
     mostraFiltrosDeTarefa && {
       id: "tarefas",
-      titulo: t("maps.filtrosDeTarefas", "Filtros de Tarefas"),
+      titulo: t("maps.filtrosDeTarefas", "Filtros de tarefas"),
       atributos: { "data-mk-filtros-tarefas": "" },
       campos: [
         { rotulo: t("common.situacao", "Situação"), valor: filtroTarefaStatus, mudar: (v) => setFiltroTarefaStatus?.(v), opcoes: [{ value: "todos", label: t("maps.todas", "Todas") }, { value: "Pendente", label: t("common.pendente", "Pendente") }, { value: "Em Andamento", label: t("maps.emAndamento", "Em andamento") }] },
         { rotulo: t("maps.prioridade", "Prioridade"), valor: filtroTarefaPrioridade, mudar: (v) => setFiltroTarefaPrioridade?.(v), opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...PRIORIDADES_TAREFA.map((p) => ({ value: p, label: mostrarGravado(p, "prioridade") }))] },
-        { rotulo: t("maps.responsavel", "Responsável"), valor: filtroTarefaResponsavel, mudar: (v) => setFiltroTarefaResponsavel?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...responsaveisTarefa.map((r) => ({ value: r.valor, label: r.rotulo }))] },
-        { rotulo: t("maps.prazo", "Prazo"), valor: filtroTarefaPrazo, mudar: (v) => setFiltroTarefaPrazo?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "atrasadas", label: t("maps.soAtrasadas", "Só atrasadas") }] },
+        { rotulo: t("maps.responsavel", "Responsável"), valor: filtroTarefaResponsavel, mudar: (v) => setFiltroTarefaResponsavel?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...(minhasTarefas ? [{ value: MINHAS_TAREFAS, label: t("activities.minhasTarefas", "Minhas tarefas") }] : []), ...responsaveisTarefa.map((r) => ({ value: r.valor, label: r.rotulo }))] },
+        { rotulo: t("maps.prazo", "Prazo"), valor: filtroTarefaPrazo, mudar: (v) => setFiltroTarefaPrazo?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "hoje", label: t("maps.vencemHoje", "Vencem hoje") }, { value: "atrasadas", label: t("activities.atrasadas", "Atrasadas") }] },
       ],
     },
     (mostraFiltrosDeArea || mostraSetor) && {
       id: "areas",
-      titulo: t("maps.filtrosDeAreas", "Filtros de Áreas"),
+      titulo: t("maps.filtrosDeAreas", "Filtros de áreas"),
       campos: [
         ...(mostraSetor ? [campoDoSetor] : []),
         ...(mostraFiltrosDeArea ? [
-          { rotulo: t("maps.tipoDeCultura", "Tipo de Cultura"), valor: filtroTipoCultura, mudar: setFiltroTipoCultura, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"].map((v) => ({ value: v, label: rotuloDaCor(v) }))] },
-          { rotulo: t("maps.tipoDePastagem", "Tipo de Pastagem"), valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
+          { rotulo: t("maps.usoDaArea", "Uso da área"), valor: filtroTipoCultura, mudar: setFiltroTipoCultura, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"].map((v) => ({ value: v, label: rotuloDaCor(v) }))] },
+          { rotulo: t("maps.tipoDePastagem", "Tipo de pastagem"), valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
           ...(painel ? [{ rotulo: t("maps.ocupacao", "Ocupação"), valor: filtroOcupacao, mudar: (v) => setFiltroOcupacao?.(v), opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, { value: "ocupada", label: t("maps.ocupada", "Ocupada") }, { value: "livre", label: t("maps.livre", "Livre") }] }] : []),
         ] : []),
       ],
@@ -370,7 +373,7 @@ export default function MapaFiltrosAvancados({
     },
     mostraFiltrosDePonto && {
       id: "pontos",
-      titulo: t("maps.filtrosDePontos", "Filtros de Pontos"),
+      titulo: t("maps.filtrosDePontos", "Filtros de pontos"),
       atributos: { "data-mk-filtros-pontos": "" },
       campos: [
         { rotulo: t("maps.tipoDePonto", "Tipo de ponto"), valor: filtroTipoPonto, mudar: (v) => setFiltroTipoPonto?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...tiposPonto] },
@@ -378,20 +381,20 @@ export default function MapaFiltrosAvancados({
     },
     mostraFiltrosDeLote && {
       id: "lotes",
-      titulo: t("maps.filtrosDeCategoriasDeManejo", "Filtros de Categorias de Manejo"),
+      titulo: t("maps.filtrosDeLotes", "Filtros de lotes"),
       pesos: true,
       campos: [
-        { rotulo: t("common.categoria", "Categoria"), valor: filtroCategoria, mudar: setFiltroCategoria, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...categorias.map((cat) => ({ value: cat, label: mostrarGravado(cat, "categoria") }))] },
-        { rotulo: t("maps.sistemaProdutivo", "Sistema Produtivo"), valor: filtroSistema, mudar: setFiltroSistema, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...sistemasProdutivos.map((sp) => ({ value: sp, label: mostrarListaGravada(sp) }))] },
-        { rotulo: t("maps.identificador", "Identificador"), valor: filtroIdentificador, mudar: setFiltroIdentificador, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...identificadores.map((i) => ({ value: i, label: i }))] },
-        { rotulo: t("maps.alertas", "Alertas"), valor: filtroStatus, mudar: setFiltroStatus, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "com_alerta", label: t("maps.comAlerta", "Com Alerta") }, { value: "sem_alerta", label: t("maps.semAlerta", "Sem Alerta") }] },
-        { rotulo: t("maps.tipoDeAlerta", "Tipo de Alerta"), valor: filtroAlertaTipo, mudar: setFiltroAlertaTipo, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "suplementacao_pendente", label: t("maps.suplementacao", "Suplementação") }, { value: "cocho_sem_produto", label: t("maps.cochoSemProduto", "Cocho sem produto") }, { value: "deposito_estoque_minimo", label: t("maps.estoqueMinimo", "Estoque mínimo") }] },
+        { rotulo: t("maps.categoriaDeManejo", "Categoria de manejo"), valor: filtroCategoria, mudar: setFiltroCategoria, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...categorias.map((cat) => ({ value: cat, label: mostrarGravado(cat, "categoria") }))] },
+        { rotulo: t("maps.sistemaProdutivo", "Sistema produtivo"), valor: filtroSistema, mudar: setFiltroSistema, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...sistemasProdutivos.map((sp) => ({ value: sp, label: mostrarListaGravada(sp) }))] },
+        { rotulo: t("maps.identificadorDoLote", "Identificador do lote"), valor: filtroIdentificador, mudar: setFiltroIdentificador, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...identificadores.map((i) => ({ value: i, label: i }))] },
+        { rotulo: t("maps.alertas", "Alertas"), valor: filtroStatus, mudar: setFiltroStatus, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "com_alerta", label: t("maps.comAlerta", "Com alerta") }, { value: "sem_alerta", label: t("maps.semAlerta", "Sem alerta") }] },
+        { rotulo: t("maps.tipoDeAlerta", "Tipo de alerta"), valor: filtroAlertaTipo, mudar: setFiltroAlertaTipo, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "suplementacao_pendente", label: t("maps.suplementacao", "Suplementação") }, { value: "cocho_sem_produto", label: t("maps.cochoSemProduto", "Cocho sem produto") }, { value: "deposito_estoque_minimo", label: t("maps.estoqueMinimo", "Estoque mínimo") }] },
       ],
     },
   ].filter(Boolean);
   const pesos = [
-    { rotulo: t("maps.pesoMinimoKg", "Peso Mínimo (kg)"), valor: filtroPesoMin, mudar: setFiltroPesoMin, exemplo: "Ex: 200" },
-    { rotulo: t("maps.pesoMaximoKg", "Peso Máximo (kg)"), valor: filtroPesoMax, mudar: setFiltroPesoMax, exemplo: "Ex: 500" },
+    { rotulo: t("maps.pesoMinimoKg", "Peso mínimo (kg)"), valor: filtroPesoMin, mudar: setFiltroPesoMin, exemplo: "Ex: 200" },
+    { rotulo: t("maps.pesoMaximoKg", "Peso máximo (kg)"), valor: filtroPesoMax, mudar: setFiltroPesoMax, exemplo: "Ex: 500" },
   ];
   /** O campo de filtro de marcar vários (o mesmo valor nos dois desenhos). */
   const selecao = (/** @type {{ rotulo: string, valor: any, mudar: (v: any) => void, opcoes: Array<{ value: string, label: string }> }} */ c) => (
@@ -402,13 +405,13 @@ export default function MapaFiltrosAvancados({
   const legendaDoModo = modoColoracao !== 'padrao' ? <LegendaDoModo modoColoracao={modoColoracao} /> : null;
 
   // MODELO BASE1 DO CELULAR (D-PROD-593): os grupos são cartões do modelo (título em cima), cada camada é uma linha
-  // com a chave, "Demarcar áreas por" é a linha de escolha e cada filtro é a linha com o "marcar vários" do modelo.
+  // com a chave, "Colorir áreas por" é a linha de escolha e cada filtro é a linha com o "marcar vários" do modelo.
   // Computador e tablet: o painel de sempre, abaixo.
   if (celular) {
     return (
       <div className="mk-map-filters-b1" data-testid="mapa-filtros-modelo">
         {availableLayers.length > 0 ? (
-          <B1LinhasGrupo titulo={t("maps.mostrarNoMapa", "Mostrar no mapa")} role="group" aria-label={t("maps.camadas", "Camadas")}>
+          <B1LinhasGrupo titulo={t("maps.camadasDoMapa", "Camadas do mapa")} role="group" aria-label={t("maps.camadasDoMapa", "Camadas do mapa")}>
             {chavesDaPagina ? (
               availableLayers.map((item) => (
                 <B1ChaveRow key={item.id} label={item.label} checked={Boolean(item.checked)} onChange={() => item.onChange()} controlId={`mapa-camada-${item.id}`} />
@@ -430,7 +433,7 @@ export default function MapaFiltrosAvancados({
         ) : null}
 
         {mostrarCores && permissions?.visualizar_areas !== false ? (
-          <B1LinhasGrupo titulo={t("maps.demarcarAreasPor2", "Demarcar áreas por")}>
+          <B1LinhasGrupo titulo={t("maps.colorirAreasPor", "Colorir áreas por")}>
             <B1LinhaEscolha
               rotulo={t("maps.cores", "Cores")}
               valor={modoColoracao}
@@ -476,9 +479,9 @@ export default function MapaFiltrosAvancados({
       <>
           <div className="mk-map-filter-section mk-map-filter-section--layers">
             <div className="mk-map-filter-heading">
-              <span>{t("maps.mostrarNoMapa", "Mostrar no mapa")}</span>
+              <span>{t("maps.camadasDoMapa", "Camadas do mapa")}</span>
             </div>
-            <div className="mk-map-layer-list" role="group" aria-label={t("maps.camadas", "Camadas")}>
+            <div className="mk-map-layer-list" role="group" aria-label={t("maps.camadasDoMapa", "Camadas do mapa")}>
               {!chavesDaPagina &&
             <button
               type="button"
@@ -513,7 +516,7 @@ export default function MapaFiltrosAvancados({
       {mostrarCores && permissions?.visualizar_areas !== false &&
       <div className="mk-map-filter-section mk-map-filter-section--colors">
           <div className="mb-3">
-            <span className="text-xs font-bold text-[var(--ds-texto)] uppercase">{t("maps.demarcarAreasPor", "DEMARCAR ÁREAS POR")}</span>
+            <span className="text-xs font-bold text-[var(--ds-texto)] uppercase">{t("maps.colorirAreasPor", "Colorir áreas por")}</span>
           </div>
           <div className="grid grid-cols-2 gap-1">
             {MODOS_COLORACAO.map((modo) => {
@@ -585,7 +588,7 @@ function LegendaDoModo({ modoColoracao }) {
       {modoColoracao === 'ua_ha' &&
       <>
           {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={rotuloDaCor(k)} />)}
-          <div className="text-xs text-[var(--ds-texto-3)] mt-1 italic">{t("maps.usaAreaEfetivaPastejadaEAUa", "* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)")}</div>
+          <div className="text-xs text-[var(--ds-texto-3)] mt-1 italic">{t("maps.contaSoAAreaDePasto", "Conta só a área de pasto, com a UA da fazenda")}</div>
         </>
       }
       {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={rotuloDaCor(k)} />)}

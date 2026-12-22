@@ -1,8 +1,8 @@
 /*
  * D-PROD-602 — o "+" do Mapa Geral no celular.
  *
- * No celular a régua deixou de ser um botão solto na coluna do mapa: ela é uma opção do "+" ("Medir distância"),
- * junto das ações da aba (Editar o mapa na aba Pontos, Lançar atividade na aba Atividades). O "+" usa as mesmas peças
+ * No celular a régua deixou de ser um botão solto na coluna do mapa: ela é uma opção do "+" ("Medir distância e área"),
+ * junto das ações da aba (Editar pontos na aba Pontos, Lançar atividade na aba Atividades). O "+" usa as mesmas peças
  * do "+" do editor no mapa (D-PROD-449): o véu com desfoque, as opções que sobem uma a uma e o + que vira ✕.
  * Computador e tablet continuam com os botões de sempre (MapaGeral decide pelo `useCelular`).
  */

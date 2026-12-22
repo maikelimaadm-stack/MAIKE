@@ -153,7 +153,7 @@ export const ICONE_DA_ACAO = Object.freeze({
   fixarColuna: { get rotulo() { return t("common.fixar", "Fixar"); }, web: Pin, sf: "pin" },
   visualizacao: { get rotulo() { return t("common.visualizacao", "Visualização"); }, web: Eye, sf: "eye" },
   // D-PROD-602: as ações do mapa no celular (a régua no "+" e o centralizar em 2 toques).
-  medirDistancia: { get rotulo() { return t("common.medirDistancia", "Medir distância"); }, web: Ruler, sf: "ruler" },
+  medirDistancia: { get rotulo() { return t("common.medirDistanciaEArea", "Medir distância e área"); }, web: Ruler, sf: "ruler" },
   centralizarEmMim: { get rotulo() { return t("common.centralizarNaMinhaLocalizacao", "Centralizar na minha localização"); }, web: LocateFixed, sf: "location" },
   ocultarColuna: { get rotulo() { return t("common.ocultar", "Ocultar"); }, web: EyeOff, sf: "eye.slash" },
   verTabela: { get rotulo() { return t("common.verEmTabela", "Ver em tabela"); }, web: Table2, sf: "tablecells" },

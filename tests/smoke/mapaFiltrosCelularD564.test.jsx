@@ -99,20 +99,20 @@ describe("D-PROD-564 / D-PROD-593 — filtros do mapa no celular no marcar vári
     };
     // aba Lotes: o Setor (filtro geral) e os filtros dos lotes; D-PROD-642: cultura e pastagem ficam só na aba Áreas
     render(<Painel aoCultura={aoCultura} />);
-    confereCampos(["Setor", "Categoria", "Sistema Produtivo", "Identificador", "Alertas", "Tipo de Alerta"]);
-    expect(screen.queryByRole("combobox", { name: "Tipo de Cultura" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Tipo de Pastagem" })).toBeNull();
+    confereCampos(["Setor", "Categoria de manejo", "Sistema produtivo", "Identificador do lote", "Alertas", "Tipo de alerta"]);
+    expect(screen.queryByRole("combobox", { name: "Uso da área" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Tipo de pastagem" })).toBeNull();
     cleanup();
 
     // aba Áreas: setor, uso da área, pastagem e ocupação, no mesmo marcar vários
     render(<Painel aoCultura={aoCultura} foco="areas" />);
-    confereCampos(["Setor", "Tipo de Cultura", "Tipo de Pastagem", "Ocupação"]);
+    confereCampos(["Setor", "Uso da área", "Tipo de pastagem", "Ocupação"]);
     expect(screen.queryByRole("combobox", { name: "Categoria" })).toBeNull();
 
-    const campo = screen.getByRole("combobox", { name: "Tipo de Cultura" });
+    const campo = screen.getByRole("combobox", { name: "Uso da área" });
     expect(campo.textContent).toContain("Todas");
     await tocar(campo);
-    const lista = screen.getByRole("listbox", { name: "Tipo de Cultura" });
+    const lista = screen.getByRole("listbox", { name: "Uso da área" });
     expect(lista.closest(".mk-sheet")).not.toBeNull();
     // "Todas" é o filtro sem restrição: fora da lista
     expect(within(lista).getAllByRole("option").map((i) => i.textContent)).toEqual(["Pastagem", "Agricultura", "Reserva", "App", "Infraestrutura"]);
@@ -120,15 +120,15 @@ describe("D-PROD-564 / D-PROD-593 — filtros do mapa no celular no marcar vári
     await tocar(within(lista).getByRole("option", { name: "Pastagem" }));
     expect(aoCultura).toHaveBeenLastCalledWith(["Pastagem"]);
     expect(campo.textContent).toContain("Pastagem");
-    await tocar(within(screen.getByRole("listbox", { name: "Tipo de Cultura" })).getByRole("option", { name: "Reserva" }));
+    await tocar(within(screen.getByRole("listbox", { name: "Uso da área" })).getByRole("option", { name: "Reserva" }));
     expect(aoCultura).toHaveBeenLastCalledWith(["Pastagem", "Reserva"]);
     expect(campo.textContent).toContain("Pastagem, Reserva");
-    const aberta = screen.getByRole("listbox", { name: "Tipo de Cultura" });
+    const aberta = screen.getByRole("listbox", { name: "Uso da área" });
     expect(within(aberta).getByRole("option", { name: "Reserva" }).getAttribute("aria-selected")).toBe("true");
 
     // desmarcar a última volta ao "Todas"
     await tocar(within(aberta).getByRole("option", { name: "Pastagem" }));
-    await tocar(within(screen.getByRole("listbox", { name: "Tipo de Cultura" })).getByRole("option", { name: "Reserva" }));
+    await tocar(within(screen.getByRole("listbox", { name: "Uso da área" })).getByRole("option", { name: "Reserva" }));
     expect(aoCultura).toHaveBeenLastCalledWith("todas");
     expect(campo.textContent).toContain("Todas");
   });
@@ -160,13 +160,13 @@ describe("D-PROD-564 — mostrar no mapa em chaves", () => {
     const aoLotes = vi.fn();
     render(<Painel aoLotes={aoLotes} />);
     const chaves = screen.getAllByRole("switch");
-    expect(chaves.map((c) => c.getAttribute("aria-label"))).toEqual(["Mapa de Áreas", "Detalhes Áreas", "Hectares", "Pontos Referência", "Lotes", "Linhas (cercas, rios)", "Alertas", "Localização"]);
+    expect(chaves.map((c) => c.getAttribute("aria-label"))).toEqual(["Áreas", "Nomes das áreas", "Hectares", "Pontos de referência", "Lotes", "Linhas (cercas, rios)", "Alertas", "Minha localização"]);
     const lotes = screen.getByRole("switch", { name: "Lotes" });
     expect(lotes.tagName).toBe("BUTTON");
     expect(lotes.getAttribute("type")).toBe("button");
     expect(lotes).toHaveClass("mk-chave");
     expect(lotes.getAttribute("aria-checked")).toBe("true");
-    // D-PROD-593: o nome aparece na linha do modelo (a chave dentro da linha), no cartão "Mostrar no mapa"
+    // D-PROD-593: o nome aparece na linha do modelo (a chave dentro da linha), no cartão "Camadas do mapa"
     const linha = /** @type {HTMLElement} */ (lotes.closest("[data-b1-linha]"));
     expect(linha).not.toBeNull();
     expect(linha.closest(".b1l-grupo")).not.toBeNull();

@@ -56,7 +56,7 @@ describe("Shell e controles (D-PROD-132)", () => {
     // D-PROD-326: as camadas do painel são as da aba (`painelDoFoco`).
     expect(filtros).toMatch(/const todasAsCamadas = camadasDoMapa\(/);
     expect(filtros).toMatch(/const availableLayers = painel \? todasAsCamadas\.filter/);
-    expect(filtros).toContain(">Mostrar no mapa</span>");
+    expect(filtros).toContain(">Camadas do mapa</span>");
   });
 });
 

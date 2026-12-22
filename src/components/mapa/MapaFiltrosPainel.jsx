@@ -30,8 +30,8 @@ export default function MapaFiltrosPainel({
   onOpenChange,
   children,
   side = "left",
-  titulo = t("common.filtro2", "Filtro"),
-  fecharLabel = t("maps.fecharFiltro", "Fechar filtro"),
+  titulo = t("common.filtros", "Filtros"),
+  fecharLabel = t("maps.fecharFiltros", "Fechar filtros"),
 }) {
   const [alvoFolha, setAlvoFolha] = React.useState(/** @type {HTMLElement | null} */ (null));
   const [acaoDireita, setAcaoDireita] = React.useState(/** @type {React.ReactNode} */ (null));

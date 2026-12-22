@@ -160,6 +160,23 @@ for (const [aparelho, width, height] of /** @type {[string, number, number][]} *
   });
 }
 
+// D-PROD-726: o cartão corta o que não cabe; nem o número das atrasadas nem a seta que abre a lista podem sumir.
+test('mapa: o cartão das tarefas cabe inteiro em qualquer aparelho', async ({ page }) => {
+  await page.goto('/mapageral');
+  await esperarTela(page, page.locator('canvas.maplibregl-canvas'));
+  await page.getByRole('toolbar', { name: 'Mapa' }).getByRole('button', { name: 'Tarefas' }).click();
+  const cartao = page.locator('[data-mk-resumo-tarefas]');
+  await expect(cartao).toContainText('atrasada');
+  for (const [width, height] of [[320, 568], [360, 780], [390, 844], [820, 1180], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => cartao.evaluate((el) => {
+      const fim = el.getBoundingClientRect().right;
+      return [...el.children].filter((f) => f.checkVisibility() && f.getBoundingClientRect().right > fim + 1).map((f) => f.textContent || 'seta');
+    }), { message: `cortado em ${width}×${height}`, timeout: 5000 }).toEqual([]);
+    await expect(cartao.getByText('atrasada')).toBeVisible();
+  }
+});
+
 test('registro aberto no tablet: os botões de passar de um registro a outro têm área de toque de 44px', async ({ page }) => {
   await page.goto('/lancamentosfinanceiros');
   await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));

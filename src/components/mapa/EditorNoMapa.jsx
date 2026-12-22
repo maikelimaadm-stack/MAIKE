@@ -919,7 +919,7 @@ export default function EditorNoMapa({
   const ferramentas = (
     <>
       {parado && !reguaNoMais && (
-        <button type="button" className="mk-mapa-regua" aria-label={t("maps.regua", "Régua")} title={t("maps.medirDistanciaOuArea", "Medir distância ou área")} data-testid="editor-regua" onClick={() => comecar("medir")}>
+        <button type="button" className="mk-mapa-regua" aria-label={t("maps.regua", "Régua")} title={ICONE_DA_ACAO.medirDistancia.rotulo} data-testid="editor-regua" onClick={() => comecar("medir")}>
           <Ruler size={22} aria-hidden />
         </button>
       )}
