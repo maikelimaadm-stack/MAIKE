@@ -1,0 +1,53 @@
+/**
+ * As automações dentro do MAK Studio (D-PROD-737): a lista com os lançamentos esperando, uma automação aberta e simulada, a
+ * condição no celular e a janela de publicar. As definições saem do serviço real, em memória; o andamento é inventado.
+ */
+import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
+
+test.use({ comStudio: true });
+
+const abrir = async (/** @type {import('@playwright/test').Page} */ page) => {
+  await page.goto('/makstudio?parte=automacoes');
+  await esperarTela(page, page.getByText('Produto no ponto de reposição'));
+};
+const montar = async (/** @type {import('@playwright/test').Page} */ page) => {
+  await abrir(page);
+  await page.getByText('Produto no ponto de reposição').filter({ visible: true }).first().dblclick();
+  await esperarTela(page, page.getByTestId('automacao-quando'));
+};
+
+test('automações: a lista', async ({ page }) => {
+  await abrir(page);
+  await esperarTela(page, page.getByTestId('automacao-esperando'));
+  await semRolagemLateral(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-lista.png');
+});
+
+test('automações: uma aberta e simulada', async ({ page }) => {
+  await montar(page);
+  await page.getByTestId('automacao-simular').click();
+  await esperarTela(page, page.getByText('O aviso chega assim'));
+  await page.locator('.mk-studio__corpo').evaluate((el) => { el.scrollTop = 0; });
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-aberta.png');
+  await page.getByTestId('automacao-simulacao').scrollIntoViewIfNeeded();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-simulada.png');
+});
+
+test('automações: publicar e ligar', async ({ page }) => {
+  await montar(page);
+  await page.getByTestId('automacao-publicar').click();
+  await esperarTela(page, page.getByTestId('automacao-janela-publicar'));
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-publicar.png');
+});
+
+test('automações: lançamentos prontos', async ({ page }) => {
+  await abrir(page);
+  await page.getByTestId('automacao-esperando').getByRole('button').click();
+  await esperarTela(page, page.getByTestId('automacao-proposta').first());
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-prontos.png');
+});

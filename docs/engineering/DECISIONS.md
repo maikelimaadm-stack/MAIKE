@@ -17041,4 +17041,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit. Nenhum dado muda.
 - **Testes:** `plataformaAutomacoes` (a lista com rascunho, ligar depois de publicar, repetir o pedido, outra fazenda, o que a tela recebe para montar, a proposta em linhas) e `makStudioTela`.
 
+## D-PROD-737 — A tela de automações dentro do MAK Studio
+
+**Data:** 2026-12-22 · **Tipo:** tela, sem migração · **Base:** D-PROD-731, D-PROD-736, D-PROD-746
+
+- **Contexto:** Maike pediu automações dentro do MAK Studio e aprovou o desenho. O servidor já rodava as regras; só dava para montar pela conversa. Relatório: [`MAIKE-STUDIO-AUTOMACOES-TELA-D737-REPORT.md`](./MAIKE-STUDIO-AUTOMACOES-TELA-D737-REPORT.md).
+- **O que é:** uma parte nova do Studio (`?parte=automacoes`): a lista no modelo Base1, montar em três etapas (Quando, Se, Então) com o resumo e a simulação ao lado, publicar e ligar, histórico, versões e os lançamentos prontos para confirmar.
+- **As mesmas regras do servidor:** a tela muda o documento pela lista fechada de alterações e confere com `conferirAutomacao`, o código do servidor. Nada é regra só da tela.
+- **O que a tela não desenha continua lá:** condição dentro de condição, contas de grupo e lançamento montado na conversa aparecem escritos e nunca somem ao salvar.
+- **Deixar pronto, só manutenção de máquina:** é o lançamento que se preenche com o que a regra acha. Os outros continuam pela conversa. Quem grava é a pessoa, em Confirmar e lançar, pela rota do próprio lançamento.
+- **Publicar é um passo só para quem usa:** por dentro continua teste, depois todos, depois ligar. Se a internet cai no meio, tentar de novo continua de onde parou e não cria duas.
+- **Alternativa recusada:** desenhar a regra como blocos ligados por setas. É bonito e ruim no celular, e as regras daqui têm sempre os mesmos três passos.
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone; escolhas e datas pelas peças do sistema, que no iPhone abrem as nativas. A condição abre em janela própria no celular.
+- **R18:** domínio `automation` nos três idiomas. Os nomes de dados e parte do resumo vêm do servidor, em português.
+- **Quem vê:** só quem tem o Studio ligado e é administrador; o servidor confere de novo.
+- **Reversão:** tirar a linha de `partesDoStudio.js`. As automações continuam no servidor.
+- **Testes:** `makAutomacoesD737` (da lista ao lançamento confirmado, com o serviço real das definições), `plataformaAutomacoes` (a cópia do montador que a tela usa nos testes é a do servidor) e as imagens `mak-automacoes-*`.
+
 <!-- Próxima decisão: D-PROD-657 -->

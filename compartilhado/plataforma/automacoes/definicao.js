@@ -203,7 +203,7 @@ export const conferirAutomacao = (doc, { existe }) => {
   // ENTÃO
   const marcas = (/** @type {any} */ t, /** @type {string} */ caminho) => { if (conhecidos) for (const m of marcasDoTexto(t)) if (!campos.some((c) => c.id === m)) falta('campo_desconhecido', caminho, `o texto cita um campo que não existe: {${m}}`); };
   if (!Array.isArray(doc.entao) || doc.entao.length > lim.acoes) { barra('formato', 'entao', `de 1 a ${lim.acoes} ações`); return fim(); }
-  if (!doc.entao.length) falta('falta', 'entao', 'diga o que ela faz: avisar ou deixar uma proposta');
+  if (!doc.entao.length) falta('falta', 'entao', 'diga o que ela faz: avisar ou deixar um lançamento pronto');
   const ids = new Set();
   doc.entao.forEach((/** @type {any} */ a, /** @type {number} */ i) => {
     const onde = `entao[${i}]`;

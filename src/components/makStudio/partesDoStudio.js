@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { t } from "@/lib/i18n";
 
 /**
@@ -12,5 +13,5 @@ import { t } from "@/lib/i18n";
  */
 export const PARTES_DO_STUDIO = Object.freeze([
   { id: "modulos", get rotulo() { return t("studio.modulos", "Módulos"); }, Tela: null },
-  // Exemplo: { id: "automacoes", get rotulo() { return t("automacoes.titulo", "Automações"); }, Tela: lazy(() => import("@/components/makAutomacoes/TelaDeAutomacoes")) },
+  { id: "automacoes", get rotulo() { return t("automation.automacoes", "Automações"); }, Tela: lazy(() => import("@/components/makAutomacoes/ParteDeAutomacoes")) },
 ]);
