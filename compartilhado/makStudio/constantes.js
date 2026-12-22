@@ -34,9 +34,16 @@ export const LIMITES = Object.freeze({
   profundidadeDaRegra: 8,
   arquivosPorCampo: 6,
   bytesPorArquivo: 700 * 1024,
+  /** As fotos de um envio, somadas: o servidor aceita pedidos de até 4,5 MB, e a foto cresce um terço no caminho. */
+  bytesPorEnvio: 2800 * 1024,
   letrasDoDocumento: 400 * 1000,
   versoesNaLista: 200,
   testadores: 200,
+  filtros: 12,
+  valoresNoFiltro: 50,
+  registrosPorPagina: 200,
+  opcoesDoCadastro: 2000,
+  registrosNoAparelho: 5000,
 });
 
 /** Id técnico: nasce uma vez e nunca muda. O nome que a pessoa vê é outro campo. */

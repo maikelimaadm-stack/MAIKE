@@ -16624,4 +16624,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
 - **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
 
+## D-PROD-741 — MAK Studio: registros dos módulos, no servidor e no aparelho sem internet
+
+**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (4 tabelas novas), e código do aplicativo sem tela · **Base:** D-PROD-740, D-PROD-309, D-PROD-691
+
+- **Contexto:** com a definição publicada, falta usar o módulo: preencher, listar, relacionar, aprovar e trabalhar sem sinal, para qualquer módulo, sem código novo por módulo.
+- **Decisão:** (1) o registro guarda os valores em JSON e, à parte, um índice (`RegistroStudioIndice`) só dos campos marcados para filtrar ou ordenar, em colunas por natureza (texto, número, data, código); quem filtra ou ordena é o banco, sempre dentro da organização, da empresa e do módulo; (2) um comando único (`POST /studio/registros`) cria, altera, confirma, aprova, recusa, cancela e exclui, com `operation_id` e a versão que a pessoa viu; (3) o servidor confere contra a versão em que o registro foi feito, relê cada cadastro citado e refaz as contas; o que a versão nova passou a pedir fica marcado para revisão, sem perder o registro; (4) formulário, lista e filtros saem da definição como descrição (`tela.js`, `consulta.js`), e quem desenha são os componentes que o MAIKE já tem; (5) integração (estoque, financeiro) é só pedido simulado, que o cancelamento desfaz; (6) o módulo publicado é fonte de dados da Plataforma (`studio.<id>`), por pessoa, e os fatos (`studio.registro.*`) saem do histórico.
+- **Sem internet:** nenhuma fila nova. Um tipo de envio no motor (`studio.registro`) serve para todos os módulos; a lista é a sincronização incremental, que passou a aceitar uma família de caminhos (`registrarFamiliaIncremental`); a cópia tem o nome da versão e do que a pessoa vê (`visao`), então permissão ou versão trocada não continua cópia antiga. Só quem já abriu o Studio no aparelho faz pedidos dele na sincronização. O uso é `compartilhado/makStudio/uso.js`, e `src/makStudio/porta/` o liga ao MAIKE.
+- **Acesso:** a linha do módulo (`studio:<id>`) na permissão da pessoa, conferida no serviço a cada pedido; campo restrito não aparece, não filtra, não ordena e não se altera.
+- **Limites:** 2,8 MB de fotos por envio, 5.000 registros por módulo na cópia do aparelho, 2.000 itens por cadastro. "Fotos só no Wi-Fi" e "sincronizar manualmente" existem na definição e ainda não mudam o envio: o motor não distingue a rede.
+- **Alternativa recusada:** índice GIN sobre o JSON inteiro. Não ordena, não compara número e indexaria o que ninguém filtra.
+- **Reversão:** tirar `MAK_STUDIO_LIGADO_PARA` desliga na hora; as tabelas podem ficar.
+- **Testes:** backend `makStudioRegistros`; smoke `makStudioNoCelular` (peças reais do aplicativo e rotas reais), `makStudioTela` e `makStudioSemInternet`.
+
 <!-- Próxima decisão: D-PROD-657 -->

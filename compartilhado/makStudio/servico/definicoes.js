@@ -9,6 +9,7 @@
 import { definicaoVisivel } from '../acesso.js';
 import { LIMITES, ehObjeto } from '../constantes.js';
 import { CICLO_DO_STUDIO } from '../definicoes.js';
+import { visaoDoModulo } from '../aparelho.js';
 import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
 
 /** @typedef {import('./porta.js').Acesso} Acesso @typedef {import('./porta.js').Armazem} Armazem @typedef {import('./porta.js').LinhaDaDefinicao} LinhaDaDefinicao @typedef {import('./porta.js').ResumoDaDefinicao} ResumoDaDefinicao */
@@ -219,9 +220,12 @@ export const criarServicoDeDefinicoes = (porta) => {
         .map((d) => ({ d, numero: /** @type {number} */ (ambiente === 'teste' ? d.versao_teste : d.versao_real), acoes: d.tipo === 'modulo' ? acesso.acoesDoModulo(d.id) : ['visualizar'] }))
         .filter((x) => x.acoes.includes('visualizar'));
       const versoes = new Map((await a.lerVersoes(minhas.map((x) => ({ definicao_id: x.d.id, numero: x.numero })))).map((v) => [v.definicao_id, v]));
-      const saida = minhas.filter((x) => versoes.has(x.d.id)).map(({ d, numero, acoes }) => ({
-        id: d.id, tipo: d.tipo, versao: numero, acoes, documento: definicaoVisivel(/** @type {any} */ (versoes.get(d.id)).documento, acesso.gruposDoModulo(d.id)),
-      }));
+      const saida = minhas.filter((x) => versoes.has(x.d.id)).map(({ d, numero, acoes }) => {
+        // Quem só vê um campo não pode preenchê-lo sem internet para ser recusado depois: os grupos vão junto.
+        const grupos = d.tipo === 'modulo' ? acesso.gruposDoModulo(d.id) : null;
+        const x = { id: d.id, tipo: d.tipo, versao: numero, acoes, documento: definicaoVisivel(/** @type {any} */ (versoes.get(d.id)).documento, grupos), grupos };
+        return d.tipo === 'modulo' ? { ...x, visao: visaoDoModulo(x, acesso.usuario.id) } : x;
+      });
       // O aplicativo só mostra o módulo que a própria pessoa recebeu.
       const meus = new Set(saida.filter((x) => x.tipo === 'modulo').map((x) => x.id));
       return saida.map((x) => (x.tipo === 'aplicativo' ? { ...x, documento: { ...x.documento, itens: x.documento.itens.filter((/** @type {any} */ i) => !i.modulo || meus.has(i.modulo)) } } : x));

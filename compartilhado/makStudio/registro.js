@@ -8,8 +8,8 @@
 
 import { ordenarDependencias } from '../plataforma/index.js';
 import { podeEditarCampo, podeVerCampo } from './acesso.js';
-import { ehObjeto, semAcento, iguais } from './constantes.js';
-import { camposVivos, dependenciasDosCampos } from './definicao.js';
+import { ehObjeto, semAcento, iguais, textoEstavel } from './constantes.js';
+import { campoIndexado, camposVivos, dependenciasDosCampos } from './definicao.js';
 import { contaDoCampo, motorDe } from './motor.js';
 import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
 
@@ -167,8 +167,15 @@ export const buscaDoRegistro = (def, valores, numero = null) => semAcento([
 
 /** Todas as linhas de índice do registro. @param {Record<string, any>} def @param {Record<string, any>} valores */
 export const indiceDoRegistro = (def, valores) => camposVivos(def)
-  .filter((c) => c.filtro === true || c.ordenavel === true || c.tipo === 'vinculo')
+  .filter(campoIndexado)
   .flatMap((c) => linhasDoIndice(c, valores[c.id]).map((l) => ({ campo_id: c.id, ...l })));
+
+/**
+ * O que decide título, busca e índice. Duas versões com a mesma assinatura guardam as três coisas igual: nada a refazer.
+ * @param {Record<string, any>} def
+ */
+export const assinaturaDoIndice = (def) => textoEstavel([def.nome, def.titulo ?? [], camposVivos(def).filter((c) => campoIndexado(c) || c.pesquisa === true || (def.titulo ?? []).includes(c.id))
+  .map((c) => [c.id, c.tipo, campoIndexado(c), c.pesquisa === true && podeVerCampo(c, {}), (c.opcoes ?? []).map((/** @type {any} */ o) => [o.id, o.rotulo])])]);
 
 /**
  * O pedido que cada integração receberia deste registro (a execução é do servidor, e hoje sempre simulada).

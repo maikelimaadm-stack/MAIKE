@@ -1,5 +1,5 @@
 /**
- * Rotas do MAK Studio (D-PROD-740) — as definições: rascunho, versões e publicação.
+ * Rotas do MAK Studio (D-PROD-740 e 741) — as definições (rascunho, versões e publicação) e os registros dos módulos.
  *
  *  GET   /studio/definicoes                 tudo o que existe, sem os documentos
  *  GET   /studio/definicoes/:id             a definição, o que mudaria ao publicar e as versões
@@ -11,13 +11,26 @@
  *  POST  /studio/definicoes/:id/publicar    para teste (versão nova) ou para todos (a versão testada)
  *  PUT   /studio/definicoes/:id/situacao    publicado, desativado ou arquivado
  *  PUT   /studio/definicoes/:id/acesso      empresas que recebem e quem testa
+ *  POST  /studio/definicoes/:id/indice      refaz os filtros dos registros antigos depois de publicar, um lote por vez
  *  GET   /studio/disponiveis                o que a pessoa usa numa empresa: é o que o aparelho baixa
+ *
+ *  POST  /studio/registros                  o comando único: criar, alterar, confirmar, aprovar, recusar, cancelar, excluir
+ *  GET   /studio/registros                  a lista: busca, situação, filtros, ordem, totais e página
+ *  GET   /studio/registros/:id              o registro e os pedidos de integração (simulados)
+ *  GET   /studio/registros/:id/arquivos/:arquivo_id   uma foto
+ *  GET   /studio/opcoes                     o que se pode escolher num campo de cadastro
+ *  GET   /studio/fontes                     os módulos como fonte de dados para relatório e automação, por pessoa
+ *  GET   /studio/aparelho/…/registros[/mudancas]      a lista que o celular guarda, pelo que mudou; e `…/mudancas/conferir`
+ *
+ * O módulo vai no corpo ou na consulta, porque o assistente só entende `:id` no caminho. A exceção são as rotas do
+ * aparelho: a cópia guardada no celular é achada pelo caminho, e o assistente não as usa.
+ * Quem pode o quê num registro é a linha do próprio módulo na permissão da pessoa, conferida no serviço.
  *
  * Toda gravação leva `operation_id` (repetir não faz de novo) e a `versao` que a pessoa viu (conflito em vez de
  * atropelo). Nasce desligado: quem não está na lista do servidor recebe a recusa antes de qualquer leitura.
  */
-import { AMBIENTES } from '../../../../compartilhado/makStudio/index.js';
-import { RecusaDoStudio, criarServicoDeDefinicoes } from '../../../../compartilhado/makStudio/servico/index.js';
+import { AMBIENTES, LIMITES, ORDENS_DO_REGISTRO, PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO } from '../../../../compartilhado/makStudio/index.js';
+import { RecusaDoStudio, criarServicoDeDefinicoes, criarServicoDeRegistros } from '../../../../compartilhado/makStudio/servico/index.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const NUMERO = { type: 'integer', minimum: 1, maximum: 2147483647 };
@@ -31,9 +44,25 @@ const COM_ID = objeto(['id'], { id: ID });
 /** Corpo de quem muda uma definição que já existe. @param {string[]} required @param {Record<string, any>} properties */
 const mudanca = (required, properties) => ({ params: COM_ID, body: objeto(['operation_id', 'versao', ...required], { ...GRAVA, versao: NUMERO, ...properties }) });
 
+/** Id gerado no aparelho. */
+const UUID = { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-9a-f][0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$' };
+const INSTANTE = { type: 'string', minLength: 10, maxLength: 40, pattern: '^\\d{4}-\\d{2}-\\d{2}T[0-9:.]+(Z|[+-]\\d{2}:\\d{2})$' };
+const AMBIENTE = { type: 'string', enum: [...AMBIENTES] };
+const ONDE = { modulo_id: ID, empresa_id: ID, ambiente: { ...AMBIENTE, default: 'real' } };
+const PAGINA = { limite: { type: 'integer', minimum: 1, maximum: LIMITES.registrosPorPagina, default: 50 }, cursor: { type: 'string', minLength: 1, maxLength: 600, pattern: '^[A-Za-z0-9_-]+$' } };
+const COMANDO = objeto(['operation_id', 'acao', 'modulo_id', 'versao_definicao', 'empresa_id', 'ambiente', 'registro_id'], {
+  ...GRAVA, modulo_id: ID, ambiente: AMBIENTE, acao: { type: 'string', enum: Object.keys(PERMISSAO_DA_ACAO) }, versao_definicao: NUMERO, registro_id: UUID, versao_registro: NUMERO,
+  valores: { type: 'object', maxProperties: LIMITES.campos * 2 }, motivo: { type: 'string', maxLength: 300 }, criado_no_aparelho: INSTANTE, aparelho: { type: 'string', maxLength: 64 },
+  aplicativo_id: ID, usuario_no_aparelho: ID,
+  arquivos: { type: 'array', maxItems: 40, items: objeto(['arquivo_id', 'mime', 'conteudo'], { arquivo_id: UUID, mime: { type: 'string', maxLength: 32 }, conteudo: { type: 'string', maxLength: Math.ceil(LIMITES.bytesPorArquivo / 3) * 4 } }) },
+});
+/** O teto de um pedido no servidor é 4,5 MB (as fotos vão junto, somadas até `bytesPorEnvio`). */
+const CORPO_DO_COMANDO = 4 * 1024 * 1024;
+
 /** @param {import('fastify').FastifyInstance} app @param {any} porta a porta do Studio (`porta/studio.js`) */
 export const registrarRotasDoStudio = async (app, porta) => {
   const definicoes = criarServicoDeDefinicoes(porta.sistema);
+  const registros = criarServicoDeRegistros(porta.sistema);
   /** @param {any} [guarda] */
   const de = (guarda) => ({ onRequest: [app.autenticar], preHandler: [porta.exigirLigado, ...(guarda ? [guarda] : [])] });
   const [ver, configurar, publicar] = [porta.guardas.ver, porta.guardas.configurar, porta.guardas.publicar].map(de);
@@ -65,4 +94,49 @@ export const registrarRotasDoStudio = async (app, porta) => {
   app.get('/studio/disponiveis', {
     ...de(), schema: { querystring: objeto(['empresa_id'], { empresa_id: ID, ambiente: { type: 'string', enum: [...AMBIENTES], default: 'real' } }) },
   }, responder(async (r) => ({ definicoes: await definicoes.disponiveis(r.contexto, r.query) })));
+  app.post('/studio/definicoes/:id/indice', { ...publicar, schema: { params: COM_ID, body: objeto([], { limite: { type: 'integer', minimum: 1, maximum: 500 } }) } }, responder((r) => registros.refazerIndice(r.contexto, { ...r.body, id: r.params.id })));
+
+  // Registros: a permissão é a da linha do módulo, então a guarda da rota é só a sessão e a chave do servidor.
+  app.post('/studio/registros', { ...de(), bodyLimit: CORPO_DO_COMANDO, schema: { body: COMANDO } }, responder(async (r, reply) => {
+    const feito = await registros.executar(r.contexto, r.body);
+    return reply.code(r.body.acao === 'criar' && !feito.repetido ? 201 : 200).send(feito);
+  }));
+  app.get('/studio/registros', {
+    ...de(), schema: {
+      querystring: objeto(['modulo_id', 'empresa_id'], {
+        ...ONDE, ...PAGINA, busca: { type: 'string', maxLength: 100 }, situacao: { type: 'string', enum: [...SITUACOES_DO_REGISTRO] }, filtros: { type: 'string', maxLength: 4000 },
+        ordem: { type: 'string', maxLength: 64, pattern: '^[a-z][a-z0-9_]*$', description: `campo da definição ou ${ORDENS_DO_REGISTRO.join(', ')}` }, direcao: { type: 'string', enum: ['asc', 'desc'], default: 'desc' }, com_totais: { type: 'boolean' },
+      }),
+    },
+  }, responder((r) => {
+    const { situacao, filtros, ordem, direcao, ...q } = r.query;
+    return registros.listar(r.contexto, { ...q, situacoes: situacao ? [situacao] : [], filtros: lerFiltros(filtros), ordem: ordem ? { campo: ordem, direcao } : null });
+  }));
+  app.get('/studio/registros/:id', { ...de(), schema: { params: COM_ID, querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.ler(r.contexto, { ...r.query, registro_id: r.params.id })));
+  app.get('/studio/registros/:id/arquivos/:arquivo_id', { ...de(), schema: { params: objeto(['id', 'arquivo_id'], { id: ID, arquivo_id: ID }), querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.arquivo(r.contexto, { ...r.query, registro_id: r.params.id, arquivo_id: r.params.arquivo_id })));
+  app.get('/studio/opcoes', {
+    ...de(), schema: { querystring: objeto(['modulo_id', 'empresa_id', 'campo_id'], { ...ONDE, campo_id: { type: 'string', maxLength: 100, pattern: '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$' }, busca: { type: 'string', maxLength: 100 } }) },
+  }, responder((r) => registros.opcoes(r.contexto, r.query)));
+
+  app.get('/studio/fontes', { ...de(), schema: { querystring: objeto(['empresa_id'], { empresa_id: ID }) } }, async (/** @type {any} */ r) => ({ fontes: await porta.fontes(r.contexto, r.query.empresa_id) }));
+
+  // O aparelho. `visao` é só o nome da cópia: muda quando mudam a versão ou os campos que a pessoa vê, e a cópia velha sai.
+  const doAparelho = objeto(['empresa_id', 'ambiente', 'modulo_id', 'visao'], { empresa_id: ID, ambiente: AMBIENTE, modulo_id: ID, visao: { type: 'string', pattern: '^[a-z0-9]{1,40}$' } });
+  const lista = '/studio/aparelho/:empresa_id/:ambiente/:modulo_id/:visao/registros';
+  const onde = (/** @type {any} */ { modulo_id, empresa_id, ambiente }) => ({ modulo_id, empresa_id, ambiente });
+  app.get(lista, { ...de(), schema: { params: doAparelho, querystring: objeto([], {}) } }, responder(async (r) => (await registros.mudancas(r.contexto, { ...onde(r.params), tudo: true })).itens));
+  app.get(`${lista}/mudancas`, {
+    ...de(), schema: { params: doAparelho, querystring: objeto([], { desde: INSTANTE, cursor: PAGINA.cursor, limite: { type: 'integer', minimum: 1, maximum: 2000 } }) },
+  }, responder((r) => registros.mudancas(r.contexto, { ...r.query, ...onde(r.params) })));
+  app.post(`${lista}/mudancas/conferir`, { ...de(), schema: { params: doAparelho, body: objeto(['ids'], { ids: { type: 'array', maxItems: 2000, items: ID } }) } }, responder((r) => registros.conferir(r.contexto, { ...onde(r.params), ids: r.body.ids })));
+};
+
+/** Os filtros vêm num campo só da consulta, em JSON; quem os confere é a definição. @param {string|undefined} texto */
+const lerFiltros = (texto) => {
+  if (!texto) return [];
+  try {
+    const f = JSON.parse(texto);
+    if (Array.isArray(f) && f.every((x) => x && typeof x === 'object' && !Array.isArray(x))) return f;
+  } catch { /* cai na recusa */ }
+  throw new RecusaDoStudio('filtro_invalido', 'os filtros devem ser uma lista');
 };

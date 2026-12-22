@@ -1176,7 +1176,8 @@ export const JANELA_CONFIRMADO_NA_TELA_MS = 30 * 60 * 1000;
  * Fora: o item que a tela está enviando agora (envio direto: a tela mostra a resposta).
  * @param {string} tipo
  * @returns {Promise<Array<{operationId: string, payload: unknown, estado: string, criado_em: string,
- *   tentado: boolean, tentado_em: string|null, enviado_em: string|null, progresso: Record<string, any>, resultado: unknown}>>}
+ *   tentado: boolean, tentado_em: string|null, enviado_em: string|null, progresso: Record<string, any>, resultado: unknown,
+ *   ultimo_erro: ItemDaFila['ultimo_erro']}>>}
  */
 export const registrosDoAparelhoDoTipo = async (tipo) => {
   const fila = portaDaFila();
@@ -1197,6 +1198,8 @@ export const registrosDoAparelhoDoTipo = async (tipo) => {
       enviado_em: i.estado === 'enviado' ? (i.enviado_em ?? null) : null,
       progresso: i.progresso ?? {},
       resultado: i.estado === 'enviado' ? i.resultado : undefined,
+      // D-PROD-741: por que o servidor recusou, para a tela dizer se é conflito ou recusa.
+      ultimo_erro: i.ultimo_erro ?? null,
     }));
 };
 

@@ -1,5 +1,5 @@
 /** MAK Studio — o serviço, sobre a porta do sistema. */
 export { RecusaDoStudio } from './porta.js';
-export { OPERACOES_DA_DEFINICAO, criarServicoDeDefinicoes } from './definicoes.js';
-export { criarServicoDeRegistros } from './registros.js';
+export { OPERACOES_DA_DEFINICAO, criarServicoDeDefinicoes, recebe } from './definicoes.js';
+export { ENTIDADE_DO_REGISTRO, criarServicoDeRegistros } from './registros.js';
 export { criarArmazemEmMemoria } from './armazemEmMemoria.js';

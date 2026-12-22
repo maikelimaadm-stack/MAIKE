@@ -35,3 +35,5 @@ export const TIPO_DIARIO_MAQUINA = 'maquina.diario';
 export const TIPO_MANUTENCAO = 'maquina.manutencao';
 /** D-PROD-691: abastecimento da tela Abastecimentos. */
 export const TIPO_ABASTECIMENTO = 'maquina.abastecimento';
+/** D-PROD-741: registro de qualquer módulo criado no MAK Studio (o módulo vai no payload). Igual a `TIPO_DE_ENVIO` do núcleo. */
+export const TIPO_REGISTRO_STUDIO = 'studio.registro';

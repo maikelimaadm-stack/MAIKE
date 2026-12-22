@@ -159,6 +159,10 @@ model Cliente {
   tarefasAssistente            TarefaAssistente[] // D-PROD-629
   definicoes                   Definicao[] // D-PROD-740
   definicaoVersoes             DefinicaoVersao[] // D-PROD-740
+  registrosStudio              RegistroStudio[] // D-PROD-741
+  registrosStudioIndice        RegistroStudioIndice[]
+  registrosStudioEfeitos       RegistroStudioEfeito[]
+  registrosStudioArquivos      RegistroStudioArquivo[]
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -5013,8 +5017,9 @@ model Definicao {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  cliente Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  versoes DefinicaoVersao[]
+  cliente   Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  versoes   DefinicaoVersao[]
+  registros RegistroStudio[]
 
   @@unique([cliente_id, id])
   @@index([cliente_id, tipo, situacao])
@@ -5037,4 +5042,114 @@ model DefinicaoVersao {
   definicao Definicao @relation(fields: [cliente_id, definicao_id], references: [cliente_id, id], onDelete: Restrict)
 
   @@unique([cliente_id, definicao_id, numero])
+}
+
+// RegistroStudio — D-PROD-741. Um registro de um módulo criado no MAK Studio. O id nasce no aparelho (UUID).
+// `valores` é o documento conferido pela versão da definição; `versao` sobe a cada gravação e é
+// a trava de edição ao mesmo tempo; `versao_indice` é a versão que montou título, busca e índice. `ambiente`: teste ou
+// real, que nunca se misturam. `criado_em` é a hora do aparelho em que a pessoa fez, nunca no futuro.
+model RegistroStudio {
+  id             String    @id @default(cuid())
+  cliente_id     String    @db.VarChar(64)
+  empresa_id     String    @db.VarChar(64)
+  definicao_id   String    @db.VarChar(64)
+  ambiente       String    @db.VarChar(8)
+  numero         Int
+  versao         Int       @default(1)
+  versao_criacao Int
+  versao_atual   Int
+  versao_indice  Int
+  situacao       String    @default("aberto") @db.VarChar(24)
+  valores        Json
+  titulo         String    @db.VarChar(200)
+  busca          String    @db.VarChar(4000)
+  revisar        Json      @default("[]")
+  motivo         String?   @db.VarChar(300)
+  criado_por     String    @db.VarChar(64)
+  criado_em      DateTime
+  alterado_por   String    @db.VarChar(64)
+  alterado_em    DateTime
+  excluido_em    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  cliente   Cliente                 @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  definicao Definicao               @relation(fields: [cliente_id, definicao_id], references: [cliente_id, id], onDelete: Restrict)
+  indice    RegistroStudioIndice[]
+  efeitos   RegistroStudioEfeito[]
+  arquivos  RegistroStudioArquivo[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, definicao_id, empresa_id, ambiente, numero], map: "RegistroStudio_numero_key")
+  @@index([cliente_id, definicao_id, empresa_id, ambiente, alterado_em, id], map: "RegistroStudio_alterado_idx")
+  @@index([cliente_id, definicao_id, empresa_id, ambiente, criado_em, numero], map: "RegistroStudio_criado_idx")
+}
+
+// RegistroStudioIndice — D-PROD-741. Uma linha por valor de campo marcado para filtrar, ordenar ou ligar a um cadastro:
+// é o que evita varrer o documento. Cópia do registro, refeita a cada gravação dele. Escolha e cadastro guardam o código
+// (filtro) e o nome (ordem). Os quatro índices são parciais, um por coluna de valor, e só existem na migration
+// (`RegistroStudioIndice_{numero,data,texto,codigo}_idx`): o Prisma não declara índice parcial.
+model RegistroStudioIndice {
+  id           String    @id @default(cuid())
+  cliente_id   String    @db.VarChar(64)
+  registro_id  String    @db.VarChar(64)
+  campo_id     String    @db.VarChar(64)
+  ordem        Int
+  definicao_id String    @db.VarChar(64)
+  empresa_id   String    @db.VarChar(64)
+  ambiente     String    @db.VarChar(8)
+  sequencia    Int
+  numero       Decimal?  @db.Decimal(40, 10)
+  data         DateTime?
+  texto        String?   @db.VarChar(190)
+  codigo       String?   @db.VarChar(64)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  cliente  Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  registro RegistroStudio @relation(fields: [cliente_id, registro_id], references: [cliente_id, id], onDelete: Cascade)
+
+  @@index([cliente_id, registro_id])
+}
+
+// RegistroStudioEfeito — D-PROD-741. O pedido que uma integração do módulo faria (receita, saída de estoque…). Hoje é só
+// SIMULADO: guarda-se o pedido, nenhum lançamento é criado, e cancelar o registro desfaz o pedido. `chave` impede repetir.
+model RegistroStudioEfeito {
+  id            String   @id @default(cuid())
+  cliente_id    String   @db.VarChar(64)
+  registro_id   String   @db.VarChar(64)
+  chave         String   @db.VarChar(160)
+  integracao_id String   @db.VarChar(64)
+  tipo          String   @db.VarChar(64)
+  modo          String   @db.VarChar(16)
+  estado        String   @db.VarChar(16)
+  pedido        Json
+  criado_em     DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  cliente  Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  registro RegistroStudio @relation(fields: [cliente_id, registro_id], references: [cliente_id, id], onDelete: Cascade)
+
+  @@unique([cliente_id, chave])
+  @@index([cliente_id, registro_id])
+}
+
+// RegistroStudioArquivo — D-PROD-741. A foto de um registro (até 700 KB, já reduzida pelo aparelho). O id nasce no aparelho.
+model RegistroStudioArquivo {
+  id          String   @id @default(cuid())
+  cliente_id  String   @db.VarChar(64)
+  registro_id String   @db.VarChar(64)
+  campo_id    String   @db.VarChar(64)
+  mime        String   @db.VarChar(32)
+  tamanho     Int
+  conteudo    Bytes
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cliente  Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  registro RegistroStudio @relation(fields: [cliente_id, registro_id], references: [cliente_id, id], onDelete: Cascade)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, registro_id])
 }

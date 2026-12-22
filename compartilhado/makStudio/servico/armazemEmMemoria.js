@@ -3,16 +3,19 @@
  * ao fechar. Obedece ao mesmo contrato (`porta.js`), com transação de verdade: falhou no meio, nada fica.
  */
 
-import { decimal } from '../../plataforma/index.js';
 import { semAcento, textoEstavel } from '../constantes.js';
+import { consultarPeloIndice } from '../consulta.js';
 import { RecusaDoStudio } from './porta.js';
 
 /** Como o banco: o que se lê volta igual, mas com as chaves em outra ordem. */
 const copia = (/** @type {any} */ v) => (v === undefined ? undefined : JSON.parse(textoEstavel(v)));
 const sem = (/** @type {any} */ o, /** @type {string} */ chave) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== chave));
 
-const coluna = (/** @type {any} */ l) => l?.numero ?? l?.data ?? l?.vinculo ?? l?.texto ?? null;
-const compara = (/** @type {any} */ a, /** @type {any} */ b, /** @type {boolean} */ numero) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : numero ? decimal.comparar(decimal.lerDecimal(a), decimal.lerDecimal(b)) : a < b ? -1 : 1);
+/** @param {any} e @param {import('./porta.js').Escopo} f @returns {any[]} */
+const doEscopo = (e, f) => Object.values(e.registros).filter((r) => r.definicao_id === f.definicao_id && r.ambiente === f.ambiente && r.empresa_id === f.empresa_id && !r.excluido_em);
+/** @param {any} e @param {import('./porta.js').Recorte} f @returns {Set<string>} */
+const noRecorte = (e, f) => new Set(f.nenhum ? [] : doEscopo(e, f).filter((r) => (f.mexido_desde === null || r.alterado_em >= f.mexido_desde || f.pendentes.includes(r.situacao)) && (f.criado_por === null || r.criado_por === f.criado_por))
+  .sort((a, b) => (a.alterado_em < b.alterado_em ? 1 : -1)).slice(0, f.maximo).map((r) => r.id));
 
 /** @param {{ cadastros?: Record<string, Record<string, any>>, pessoas?: string[] }} [o] `cadastros`: alvo → id → cadastro; `pessoas`: ids que existem (sem a lista, qualquer um) */
 export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
@@ -33,31 +36,41 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
     criarVersao: async (v) => { e.versoes.push(copia(v)); },
     pessoasQueExistem: async (ids) => ids.filter((id) => !pessoas || pessoas.includes(id)),
     lerCadastro: async (alvo, id) => copia(cadastros[alvo]?.[id] ?? null),
+    listarCadastro: async (alvo, _empresaId, { busca, limite }) => {
+      const todos = Object.values(cadastros[alvo] ?? {}).filter((c) => c.ativo !== false && semAcento(c.rotulo).includes(semAcento(busca)));
+      return { itens: copia(todos.slice(0, limite)), completo: todos.length <= limite };
+    },
     lerRegistro: async (id) => copia(e.registros[id] ?? null),
     criarRegistro: async (r) => { e.registros[r.id] = copia(r); },
     alterarRegistro: async (id, versao, dados) => { if (e.registros[id]?.versao !== versao) return false; Object.assign(e.registros[id], copia(dados)); return true; },
     listarRegistros: async (f) => {
-      const do_ = (/** @type {any} */ r, /** @type {string} */ campo) => r.indice.filter((/** @type {any} */ l) => l.campo_id === campo);
-      const serve = (/** @type {any} */ r) => (f.filtros ?? []).every(({ campo, op, valor }) => do_(r, campo).some((/** @type {any} */ l) => {
-        const v = coluna(l);
-        const c = compara(v, l.data && String(valor).length === 10 ? `${valor}T00:00:00.000Z` : String(valor), l.numero !== null);
-        return op === 'igual' ? c === 0 : op === 'maior_igual' ? c >= 0 : op === 'menor_igual' ? c <= 0 : op === 'em' ? valor.map(String).includes(String(v)) : false;
-      }));
-      const ordem = f.ordem ?? { campo: 'numero', direcao: 'desc' };
-      const chave = (/** @type {any} */ r) => (ordem.campo === 'numero' ? String(r.numero) : ordem.campo === 'criado_em' ? r.criado_em : ordem.campo === 'atualizado_em' ? r.alterado_em : coluna(do_(r, ordem.campo)[0]));
-      const numerica = (/** @type {any} */ r) => ordem.campo === 'numero' || (do_(r, ordem.campo)[0]?.numero ?? null) !== null;
-      const sinal = ordem.direcao === 'desc' ? -1 : 1;
-      const todos = Object.values(e.registros)
-        .filter((r) => r.definicao_id === f.definicao_id && r.ambiente === f.ambiente && r.empresa_id === f.empresa_id && !r.excluido_em && (!f.busca || semAcento(f.busca).split(' ').every((p) => r.busca.includes(p))) && serve(r))
-        .sort((a, b) => sinal * compara(chave(a), chave(b), numerica(a) && numerica(b)) || b.numero - a.numero);
+      const { registros, proximo } = consultarPeloIndice(doEscopo(e, f), f.consulta, f);
+      return { registros: copia(registros), proximo };
+    },
+    somarRegistros: async (f) => {
+      const { quantidade, totais } = consultarPeloIndice(doEscopo(e, f), f.consulta, { limite: 1 });
+      return { quantidade, totais };
+    },
+    mudancasDosRegistros: async (f) => {
+      const cabe = noRecorte(e, f);
+      const todos = Object.values(e.registros).filter((r) => r.definicao_id === f.definicao_id && r.ambiente === f.ambiente && r.empresa_id === f.empresa_id && (f.desde ? r.alterado_em >= f.desde : cabe.has(r.id)))
+        .sort((x, y) => (x.alterado_em < y.alterado_em ? -1 : x.alterado_em > y.alterado_em ? 1 : x.id < y.id ? -1 : 1));
       const inicio = f.cursor ? todos.findIndex((r) => r.id === f.cursor) + 1 : 0;
       const pagina = todos.slice(inicio, inicio + f.limite);
-      return { registros: copia(pagina), proximo: inicio + f.limite < todos.length ? pagina[pagina.length - 1].id : null };
+      return { registros: copia(pagina.filter((r) => cabe.has(r.id))), excluidos: pagina.filter((r) => !cabe.has(r.id)).map((r) => r.id), proximo: inicio + f.limite < todos.length ? pagina[pagina.length - 1].id : null };
     },
+    registrosNoRecorte: async (f) => { const cabe = noRecorte(e, f); return f.ids.filter((id) => cabe.has(id)); },
+    versoesDoIndice: async (id, ambiente) => [...new Set(Object.values(e.registros).filter((r) => r.definicao_id === id && r.ambiente === ambiente && !r.excluido_em).map((r) => r.versao_indice))],
+    registrosPorVersao: async (id, ambiente, versoes, limite) => {
+      const todos = Object.values(e.registros).filter((r) => r.definicao_id === id && r.ambiente === ambiente && !r.excluido_em && versoes.includes(r.versao_indice));
+      return { registros: copia(todos.slice(0, Math.max(0, limite))), quantos: todos.length };
+    },
+    guardarIndice: async (id, dados) => { Object.assign(e.registros[id], copia(dados)); },
     proximoNumero: async (chave) => { e.numeros[chave] = (e.numeros[chave] ?? 0) + 1; return e.numeros[chave]; },
     efeitosDoRegistro: async (id) => copia(e.efeitos.filter((/** @type {any} */ x) => x.registro_id === id)),
     criarEfeito: async (x) => { if (!e.efeitos.some((/** @type {any} */ y) => y.chave === x.chave)) e.efeitos.push(copia(x)); },
     desfazerEfeito: async (chave) => { const x = e.efeitos.find((/** @type {any} */ y) => y.chave === chave); if (x) x.estado = 'desfeito'; },
+    donoDoArquivo: async (id) => e.arquivos[id]?.registro_id ?? null,
     lerArquivo: async (id) => copia(e.arquivos[id] ?? null),
     criarArquivo: async (f) => { e.arquivos[f.id] = copia(f); },
     umaVezSo: async (tipo, operationId, conteudo, fazer) => {

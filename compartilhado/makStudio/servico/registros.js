@@ -7,9 +7,12 @@
  */
 
 import { podeVerCampo, valoresVisiveis } from '../acesso.js';
-import { iguais } from '../constantes.js';
-import { campoDe, camposVivos } from '../definicao.js';
-import { buscaDoRegistro, indiceDoRegistro, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
+import { LIMITES, iguais } from '../constantes.js';
+import { prepararConsulta } from '../consulta.js';
+import { campoDe, camposVivos, politicaOffline } from '../definicao.js';
+import { EVENTOS_DO_STUDIO } from '../fonte.js';
+import { assinaturaDoIndice, buscaDoRegistro, indiceDoRegistro, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
+import { PERMISSAO_DA_ACAO, SITUACOES_DA_ACAO } from '../tela.js';
 import { tipoDe, vazio } from '../tipos.js';
 import { recebe } from './definicoes.js';
 import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
@@ -24,63 +27,86 @@ import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
  * }} Comando
  */
 
-/** Ação → permissão pedida e situações em que cabe. */
-const REGRAS = Object.freeze({
-  criar: { permissao: 'novo', de: [] },
-  alterar: { permissao: 'editar', de: ['aberto', 'recusado'] },
-  confirmar: { permissao: 'confirmar', de: ['aberto', 'recusado'] },
-  aprovar: { permissao: 'aprovar', de: ['aguardando_aprovacao'] },
-  recusar: { permissao: 'aprovar', de: ['aguardando_aprovacao'] },
-  cancelar: { permissao: 'cancelar', de: ['confirmado', 'aguardando_aprovacao'] },
-  excluir: { permissao: 'excluir', de: ['aberto', 'recusado', 'cancelado'] },
-});
+/** Onde ficam os registros na trilha do sistema: um nome só para todos os módulos. */
+export const ENTIDADE_DO_REGISTRO = 'RegistroStudio';
+/** @typedef {{ modulo_id: string, empresa_id: string, ambiente: 'teste'|'real' }} Onde */
 
 /** @param {import('./porta.js').PortaDoSistema} porta */
 export const criarServicoDeRegistros = (porta) => {
   /** @param {any} def @param {LinhaDoRegistro} r @param {import('../acesso.js').GruposDaPessoa} grupos */
   const paraFora = (def, r, grupos) => {
-    const resto = Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'busca' && k !== 'indice'));
+    const resto = Object.fromEntries(Object.entries(r).filter(([k]) => !['busca', 'indice', 'versao_indice'].includes(k)));
     return { .../** @type {LinhaDoRegistro} */ (resto), valores: valoresVisiveis(def, r.valores, grupos), revisar: r.revisar.filter((id) => podeVerCampo(campoDe(def, id) ?? {}, grupos)) };
   };
 
   /**
-   * Relê no sistema cada cadastro citado: existe, a pessoa pode ver, e o que se copia é o valor de hoje.
+   * Relê no sistema cada cadastro citado, também dentro dos itens: existe, a pessoa pode ver, e o que se copia é o valor
+   * de hoje. O que já estava gravado e não mudou continua valendo, mesmo que o cadastro tenha saído do alcance dela.
    * @param {any} def @param {Record<string, any>} entrada @param {Record<string, any>} antes @param {Acesso} acesso @param {Armazem} a @param {string} empresaId @param {string} ambiente
    */
   const lerVinculos = async (def, entrada, antes, acesso, a, empresaId, ambiente) => {
     /** @type {Record<string, any>} */ const valores = { ...entrada };
     /** @type {Record<string, any>} */ const copias = {};
+    /** @type {any[]} */ const avisos = [];
     /** @type {Map<string, any>} */ const lidos = new Map();
-    /** @param {Record<string, any>} campo @param {any} v */
-    const um = async (campo, v) => {
+    /** @param {Record<string, any>} campo @param {string} id */
+    const achar = async (campo, id) => {
       const alvo = String(campo.alvo);
+      const chave = `${alvo}:${id}:${campo.so_nome === true}`;
+      if (!lidos.has(chave)) {
+        if (alvo.startsWith('modulo:')) {
+          const r = await a.lerRegistro(id);
+          lidos.set(chave, r && r.definicao_id === alvo.slice(7) && r.empresa_id === empresaId && r.ambiente === ambiente && !r.excluido_em && acesso.acoesDoModulo(r.definicao_id).includes('visualizar') ? { id: r.id, rotulo: r.titulo, dados: {} } : null);
+        } else lidos.set(chave, await a.lerCadastro(alvo, id, empresaId, { so_nome: campo.so_nome === true }));
+      }
+      return lidos.get(chave);
+    };
+    /** @param {Record<string, any>} campo @param {any} v @param {any} anterior @param {Record<string, any>} onde */
+    const um = async (campo, v, anterior, onde) => {
       if (!v || typeof v.id !== 'string') return v;
-      let c;
-      if (alvo.startsWith('modulo:')) {
-        const r = await a.lerRegistro(v.id);
-        c = r && r.definicao_id === alvo.slice(7) && r.empresa_id === empresaId && r.ambiente === ambiente && !r.excluido_em && acesso.acoesDoModulo(r.definicao_id).includes('visualizar') ? { id: r.id, rotulo: r.titulo, dados: {} } : null;
-      } else c = await a.lerCadastro(alvo, v.id, empresaId, { so_nome: campo.so_nome === true });
-      if (!c) throw new RecusaDoStudio('registro_invalido', `${campo.rotulo}: este cadastro não existe ou não está liberado para você`, { erros: [{ campo: campo.id, codigo: 'vinculo', mensagem: 'cadastro não encontrado' }] });
-      lidos.set(campo.id, c);
+      const ja = (Array.isArray(anterior) ? anterior : [anterior]).find((/** @type {any} */ x) => x?.id === v.id);
+      const c = await achar(campo, v.id);
+      if (!c && ja) return ja;
+      if (!c) throw new RecusaDoStudio('registro_invalido', `${campo.rotulo}: este cadastro não existe ou não está liberado para você`, { erros: [{ ...onde, codigo: 'vinculo', mensagem: 'cadastro não encontrado' }] });
+      if (c.ativo === false && !ja) avisos.push({ ...onde, codigo: 'inativo', mensagem: `${campo.rotulo}: "${c.rotulo}" está inativo no cadastro` });
       return { id: c.id, rotulo: c.rotulo };
     };
+    /** @param {Record<string, any>} campo @param {any} v @param {any} anterior @param {Record<string, any>} onde */
+    const doCampo = async (campo, v, anterior, onde) => {
+      if (campo.multiplo !== true || !Array.isArray(v)) return um(campo, v, anterior, onde);
+      const saida = [];
+      for (const x of v.slice(0, LIMITES.linhas + 1)) saida.push(await um(campo, x, anterior, onde));
+      return saida;
+    };
     for (const campo of camposVivos(def)) {
-      if (campo.tipo !== 'vinculo' || vazio(entrada[campo.id])) continue;
-      valores[campo.id] = campo.multiplo === true && Array.isArray(entrada[campo.id]) ? await Promise.all(entrada[campo.id].map((/** @type {any} */ v) => um(campo, v))) : await um(campo, entrada[campo.id]);
+      const v = entrada[campo.id];
+      if (vazio(v)) continue;
+      if (campo.tipo === 'vinculo') valores[campo.id] = await doCampo(campo, v, antes[campo.id], { campo: campo.id });
+      const doItem = campo.tipo === 'subtabela' ? (campo.campos ?? []).filter((/** @type {any} */ f) => f.tipo === 'vinculo' && f.aposentado !== true) : [];
+      if (!doItem.length || !Array.isArray(v)) continue;
+      valores[campo.id] = [];
+      for (const l of v.slice(0, LIMITES.linhas + 1)) {
+        const antiga = (Array.isArray(antes[campo.id]) ? antes[campo.id] : []).find((/** @type {any} */ x) => x.linha_id === l?.linha_id);
+        const novos = { ...(l?.valores ?? {}) };
+        for (const f of doItem) if (!vazio(novos[f.id])) novos[f.id] = await doCampo(f, novos[f.id], antiga?.valores?.[f.id], { campo: campo.id, linha: l?.linha_id, item: f.id });
+        valores[campo.id].push({ ...l, valores: novos });
+      }
     }
+    const escolhidoEm = async (/** @type {string} */ id) => { const v = valores[id] ?? (Object.hasOwn(entrada, id) ? null : antes[id]); return v && !Array.isArray(v) ? achar({ ...campoDe(def, id), so_nome: campoDe(def, id).so_nome === true }, v.id) : null; };
     for (const campo of camposVivos(def)) {
       const origem = campo.copiado_de?.vinculo;
-      if (origem && Object.hasOwn(entrada, origem)) copias[campo.id] = lidos.get(origem)?.dados?.[campo.copiado_de.dado] ?? null;
+      if (origem && Object.hasOwn(entrada, origem)) copias[campo.id] = (await escolhidoEm(origem))?.dados?.[campo.copiado_de.dado] ?? null;
       const r = campo.restrito_por;
-      const escolhido = valores[campo.id];
-      if (!r || vazio(escolhido)) continue;
-      const dono = valores[r.vinculo] ?? antes[r.vinculo];
-      const c = lidos.get(r.vinculo) ?? (dono ? await a.lerCadastro(campoDe(def, r.vinculo).alvo, dono.id, empresaId, { so_nome: true }) : null);
+      // Mudar a máquina também confere o combustível que já estava escolhido.
+      if (!r || !(Object.hasOwn(entrada, campo.id) || Object.hasOwn(entrada, r.vinculo))) continue;
+      const escolhido = Object.hasOwn(entrada, campo.id) ? valores[campo.id] : antes[campo.id];
+      if (vazio(escolhido)) continue;
+      const c = await escolhidoEm(r.vinculo);
       const aceitos = c?.listas?.[r.lista];
       const ids = (Array.isArray(escolhido) ? escolhido : [escolhido]).map((/** @type {any} */ v) => v.id);
       if (aceitos && ids.some((/** @type {string} */ id) => !aceitos.includes(id))) throw new RecusaDoStudio('registro_invalido', `${campo.rotulo} não serve para ${c.rotulo}`, { erros: [{ campo: campo.id, codigo: 'fora_da_lista', mensagem: 'não é aceito pelo cadastro escolhido' }] });
     }
-    return { valores, copias };
+    return { valores, copias, avisos };
   };
 
   /** @param {Acesso} acesso @param {Armazem} a @param {string} moduloId @param {string} empresaId @param {'teste'|'real'} ambiente @param {string} permissao */
@@ -96,30 +122,31 @@ export const criarServicoDeRegistros = (porta) => {
   };
 
   /**
-   * Foto citada pela primeira vez precisa vir junto do comando, com o conteúdo do tipo que diz ser.
-   * @param {any} def @param {Record<string, any>} valores @param {Comando} c @param {Armazem} a
+   * Foto citada pela primeira vez precisa vir junto do comando, com o conteúdo do tipo que diz ser. Devolve as novas,
+   * para guardar depois do registro. @param {any} def @param {Record<string, any>} valores @param {Comando} c @param {Armazem} a
    */
-  const guardarArquivos = async (def, valores, c, a) => {
+  const arquivosNovos = async (def, valores, c, a) => {
+    /** @type {any[]} */ const novos = [];
     const vieram = new Map((c.arquivos ?? []).map((x) => [x.arquivo_id, x]));
     for (const campo of camposVivos(def)) {
       if (tipoDe(campo.tipo)?.base !== 'arquivos') continue;
       for (const f of valores[campo.id] ?? []) {
-        const ja = await a.lerArquivo(f.arquivo_id);
-        if (ja) { if (ja.registro_id !== c.registro_id) naoAchei('o arquivo'); continue; }
+        const dono = await a.donoDoArquivo(f.arquivo_id);
+        if (dono) { if (dono !== c.registro_id) naoAchei('o arquivo'); continue; }
         const x = vieram.get(f.arquivo_id);
         const mime = x ? tipoDoConteudo(x.conteudo) : null;
         const tamanho = x ? Math.floor((x.conteudo.replace(/=+$/, '').length * 3) / 4) : 0;
         if (!x || mime !== f.mime || tamanho !== f.tamanho) throw new RecusaDoStudio('registro_invalido', `${campo.rotulo}: a foto não chegou inteira`, { erros: [{ campo: campo.id, codigo: 'arquivo', mensagem: 'a foto não chegou inteira' }] });
-        await a.criarArquivo({ id: f.arquivo_id, registro_id: c.registro_id, campo_id: campo.id, mime, tamanho, conteudo: x.conteudo });
+        novos.push({ id: f.arquivo_id, registro_id: c.registro_id, campo_id: campo.id, mime, tamanho, conteudo: x.conteudo });
       }
     }
+    return novos;
   };
 
   /** @param {Acesso} acesso @param {Comando} c @param {Armazem} a */
   const fazer = async (acesso, c, a) => {
-    const regra = Object.hasOwn(REGRAS, c.acao) ? REGRAS[c.acao] : null;
-    if (!regra) throw new RecusaDoStudio('acao_desconhecida', 'a ação não existe');
-    const { d, atual, grupos } = await abrir(acesso, a, c.modulo_id, c.empresa_id, c.ambiente, regra.permissao);
+    if (!Object.hasOwn(PERMISSAO_DA_ACAO, c.acao)) throw new RecusaDoStudio('acao_desconhecida', 'a ação não existe');
+    const { d, atual, grupos } = await abrir(acesso, a, c.modulo_id, c.empresa_id, c.ambiente, PERMISSAO_DA_ACAO[c.acao]);
     if (c.versao_definicao > atual.numero) throw new RecusaDoStudio('versao_desconhecida', 'a versão do módulo não está publicada', { versao: atual.numero });
     const feita = c.versao_definicao === atual.numero ? atual : ((await a.lerVersoes([{ definicao_id: d.id, numero: c.versao_definicao }]))[0] ?? naoAchei('a versão'));
     const def = feita.documento;
@@ -134,25 +161,27 @@ export const criarServicoDeRegistros = (porta) => {
     } else {
       if (!antes || antes.excluido_em || antes.definicao_id !== d.id || antes.empresa_id !== c.empresa_id || antes.ambiente !== c.ambiente) naoAchei('o registro');
       const r = /** @type {LinhaDoRegistro} */ (antes);
-      if (!regra.de.includes(r.situacao)) throw new RecusaDoStudio('situacao_nao_permite', 'a situação do registro não permite esta ação', { situacao: r.situacao }, 'conflito');
+      if (!SITUACOES_DA_ACAO[c.acao].includes(r.situacao)) throw new RecusaDoStudio('situacao_nao_permite', 'a situação do registro não permite esta ação', { situacao: r.situacao }, 'conflito');
       if (c.versao_registro !== r.versao) throw new RecusaDoStudio('registro_desatualizado', 'este registro foi mudado por outra pessoa', { atual: paraFora(def, r, grupos), versao: r.versao }, 'conflito');
     }
     if (['confirmar', 'aprovar', 'recusar', 'cancelar'].includes(c.acao) && def.fluxo?.confirmacao !== true) throw new RecusaDoStudio('sem_confirmacao', 'este módulo não tem confirmação');
 
     /** @type {any[]} */ let avisos = [];
+    /** @type {any[]} */ let novos = [];
     /** @type {Partial<LinhaDoRegistro>} */ let muda = {};
     const mexeNosValores = ['criar', 'alterar', 'confirmar'].includes(c.acao);
     let valores = antes?.valores ?? {};
     let pedeAprovacao = false;
 
     if (mexeNosValores) {
-      const { valores: entrada, copias } = await lerVinculos(def, c.valores ?? {}, valores, acesso, a, c.empresa_id, c.ambiente);
+      const { valores: entrada, copias, avisos: dosCadastros } = await lerVinculos(def, c.valores ?? {}, valores, acesso, a, c.empresa_id, c.ambiente);
       // A hora do registro é a do aparelho quando ela veio: feito sem internet ontem, a data padrão é ontem.
       const ctx = { grupos, anteriores: antes ? valores : null, hoje: acesso.hoje(c.empresa_id, quando), agora: quando, usuario: acesso.usuario, copias };
       const r = prepararRegistro(def, entrada, ctx);
       if (!r.ok) throw new RecusaDoStudio('registro_invalido', r.erros[0].mensagem, { erros: r.erros });
-      ({ valores, avisos, pedeAprovacao } = r);
-      await guardarArquivos(def, valores, c, a);
+      ({ valores, pedeAprovacao } = r);
+      avisos = [...r.avisos, ...dosCadastros];
+      novos = await arquivosNovos(def, valores, c, a);
       let pendentes = r.pendencias.map((p) => String(p.campo));
       if (feita.numero !== atual.numero) {
         // Feito numa versão antiga: vale como foi feito, e a versão de hoje diz o que falta completar.
@@ -176,7 +205,7 @@ export const criarServicoDeRegistros = (porta) => {
 
     const numero = antes?.numero ?? (await a.proximoNumero(`studio:${d.id}:${c.ambiente}:${c.empresa_id}`));
     const doc = atual.documento;
-    if (mexeNosValores) Object.assign(muda, { titulo: tituloDoRegistro(doc, valores, numero), busca: buscaDoRegistro(doc, valores, numero), indice: indiceDoRegistro(doc, valores), versao_atual: atual.numero });
+    if (mexeNosValores) Object.assign(muda, { titulo: tituloDoRegistro(doc, valores, numero), busca: buscaDoRegistro(doc, valores, numero), indice: indiceDoRegistro(doc, valores), versao_atual: atual.numero, versao_indice: atual.numero });
 
     /** @type {LinhaDoRegistro} */
     const depois = /** @type {any} */ ({
@@ -187,6 +216,7 @@ export const criarServicoDeRegistros = (porta) => {
     });
     if (!antes) await a.criarRegistro(depois);
     else if (!(await a.alterarRegistro(antes.id, antes.versao, { ...muda, ...autor, versao: depois.versao }))) throw new RecusaDoStudio('registro_desatualizado', 'este registro foi mudado por outra pessoa', {}, 'conflito');
+    for (const f of novos) await a.criarArquivo(f);
 
     if (depois.situacao === 'confirmado' && antes?.situacao !== 'confirmado') {
       for (const p of pedidosDeIntegracao(doc, depois.valores, { hoje: acesso.hoje(c.empresa_id, agora) })) {
@@ -199,10 +229,11 @@ export const criarServicoDeRegistros = (porta) => {
     if (c.acao === 'cancelar') for (const e of await a.efeitosDoRegistro(depois.id)) if (e.estado !== 'desfeito') await a.desfazerEfeito(e.chave);
 
     const mudou = camposVivos(doc).filter((x) => !iguais(antes?.valores[x.id], depois.valores[x.id])).map((x) => x.id);
+    const fato = c.acao === 'confirmar' && depois.situacao === 'aguardando_aprovacao' ? 'pedir_aprovacao' : c.acao;
     await a.anotar({
-      acao: c.acao, entidade: `studio:${d.id}`, id: depois.id,
+      acao: EVENTOS_DO_STUDIO[fato], entidade: ENTIDADE_DO_REGISTRO, id: depois.id,
       antes: antes ? { situacao: antes.situacao, versao: antes.versao, valores: recorte(antes.valores, mudou) } : undefined,
-      depois: { situacao: depois.situacao, versao: depois.versao, versao_definicao: feita.numero, valores: recorte(depois.valores, mudou), motivo: depois.motivo, aparelho: c.aparelho ?? null, aplicativo: c.aplicativo_id ?? null, feito_por: c.usuario_no_aparelho ?? null },
+      depois: { modulo: d.id, ambiente: depois.ambiente, situacao: depois.situacao, versao: depois.versao, versao_definicao: feita.numero, valores: recorte(depois.valores, mudou), motivo: depois.motivo, aparelho: c.aparelho ?? null, aplicativo: c.aplicativo_id ?? null, feito_por: c.usuario_no_aparelho ?? null },
     });
     return { registro_id: depois.id, versao: depois.versao, avisos };
   };
@@ -218,29 +249,123 @@ export const criarServicoDeRegistros = (porta) => {
       return { registro: paraFora(atual.documento, r, grupos), versao: resposta.versao, avisos: resposta.avisos, repetido };
     }),
 
-    /** @param {any} quem @param {{ modulo_id: string, empresa_id: string, ambiente: 'teste'|'real', busca?: string, filtros?: Array<{ campo: string, op: string, valor: any }>, ordem?: { campo: string, direcao: string }, limite?: number, cursor?: string|null }} p */
+    /** Uma página da lista; `com_totais` soma o filtro inteiro, não só a página. @param {any} quem @param {Onde & import('../consulta.js').PedidoDeConsulta & { limite?: number, cursor?: string|null }} p */
     listar: (quem, p) => porta.transacao(quem, async (a, acesso) => {
       const { atual, grupos } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
       const def = atual.documento;
-      // Filtrar por campo que não se vê seria um jeito de descobrir o valor dele.
-      for (const campo of [...(p.filtros ?? []).map((f) => f.campo), ...(p.ordem && !['numero', 'criado_em', 'atualizado_em'].includes(p.ordem.campo) ? [p.ordem.campo] : [])]) {
-        const c = campoDe(def, campo);
-        if (!c || c.aposentado === true || !podeVerCampo(c, grupos) || !tipoDe(c.tipo)?.indice || !(c.filtro || c.ordenavel || c.tipo === 'vinculo')) throw new RecusaDoStudio('filtro_invalido', 'este campo não pode ser usado para filtrar ou ordenar', { campo });
-      }
-      const r = await a.listarRegistros({ definicao_id: p.modulo_id, ambiente: p.ambiente, empresa_id: p.empresa_id, busca: p.busca, filtros: p.filtros, ordem: p.ordem ?? def.telas?.listagem?.ordem, limite: Math.min(p.limite ?? 50, 200), cursor: p.cursor });
-      return { registros: r.registros.map((x) => paraFora(def, x, grupos)), proximo: r.proximo, versao_definicao: atual.numero };
+      const r = prepararConsulta(def, grupos, p);
+      if (r.ok !== true) throw new RecusaDoStudio('filtro_invalido', r.mensagem, { campo: r.campo });
+      const onde = { definicao_id: p.modulo_id, ambiente: p.ambiente, empresa_id: p.empresa_id };
+      const { registros, proximo } = await a.listarRegistros({ ...onde, consulta: r.consulta, limite: Math.min(p.limite ?? 50, LIMITES.registrosPorPagina), cursor: p.cursor ?? null });
+      const soma = p.com_totais ? await a.somarRegistros({ ...onde, consulta: r.consulta }) : null;
+      return { registros: registros.map((x) => paraFora(def, x, grupos)), proximo, versao_definicao: atual.numero, ...(soma ?? {}) };
     }),
 
-    /** @param {any} quem @param {{ modulo_id: string, empresa_id: string, ambiente: 'teste'|'real', registro_id: string }} p */
+    /** @param {any} quem @param {Onde & { registro_id: string }} p */
     ler: (quem, p) => porta.transacao(quem, async (a, acesso) => {
       const { atual, grupos } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
-      const r = await a.lerRegistro(p.registro_id);
-      if (!r || r.excluido_em || r.definicao_id !== p.modulo_id || r.empresa_id !== p.empresa_id || r.ambiente !== p.ambiente) naoAchei('o registro');
-      const linha = /** @type {LinhaDoRegistro} */ (r);
+      const linha = await lerVivo(a, p);
       const veTudo = camposVivos(atual.documento).every((x) => podeVerCampo(x, grupos));
       return { registro: paraFora(atual.documento, linha, grupos), efeitos: veTudo ? await a.efeitosDoRegistro(linha.id) : [] };
     }),
+
+    /** Uma foto do registro, para quem vê o campo dela. @param {any} quem @param {Onde & { registro_id: string, arquivo_id: string }} p */
+    arquivo: (quem, p) => porta.transacao(quem, async (a, acesso) => {
+      const { atual, grupos } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
+      const linha = await lerVivo(a, p);
+      const f = await a.lerArquivo(p.arquivo_id);
+      const campo = f && campoDe(atual.documento, f.campo_id);
+      if (!f || f.registro_id !== linha.id || !campo || !podeVerCampo(campo, grupos)) naoAchei('o arquivo');
+      const { id, mime, tamanho, conteudo } = /** @type {any} */ (f);
+      return { id, mime, tamanho, conteudo };
+    }),
+
+    /**
+     * Os itens de um campo de cadastro que esta pessoa pode escolher; `campo_id` de item de lista vem como `lista.campo`.
+     * É também o que o aparelho guarda para preencher sem internet.
+     * @param {any} quem @param {Onde & { campo_id: string, busca?: string }} p
+     */
+    opcoes: (quem, p) => porta.transacao(quem, async (a, acesso) => {
+      const { atual, grupos } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
+      const [id, item] = p.campo_id.split('.');
+      const pai = campoDe(atual.documento, id);
+      const campo = item ? pai?.campos?.find((/** @type {any} */ f) => f.id === item) : pai;
+      if (!campo || campo.tipo !== 'vinculo' || campo.aposentado === true || pai.aposentado === true || !podeVerCampo(pai, grupos)) naoAchei('o campo');
+      const alvo = String(campo.alvo);
+      if (!alvo.startsWith('modulo:')) return a.listarCadastro(alvo, p.empresa_id, { so_nome: campo.so_nome === true, busca: p.busca, limite: LIMITES.opcoesDoCadastro });
+      if (!acesso.acoesDoModulo(alvo.slice(7)).includes('visualizar')) return { itens: [], completo: true };
+      const consulta = { palavras: /** @type {any} */ (prepararConsulta(atual.documento, grupos, { busca: p.busca })).consulta.palavras, situacoes: [], filtros: [], ordem: /** @type {const} */ ({ campo: 'numero', coluna: null, direcao: 'desc' }), totais: [] };
+      const r = await a.listarRegistros({ definicao_id: alvo.slice(7), ambiente: p.ambiente, empresa_id: p.empresa_id, consulta, limite: LIMITES.opcoesDoCadastro, cursor: null });
+      return { itens: r.registros.map((x) => ({ id: x.id, rotulo: x.titulo, ativo: x.situacao !== 'cancelado', dados: {}, listas: {} })), completo: r.proximo === null };
+    }),
+
+    /**
+     * O que mudou desde a marca do aparelho, em páginas: é como a lista do celular se mantém sem baixar tudo de novo. O
+     * recorte é o da definição (dias, só os meus); o que ainda depende de alguém vem sempre.
+     * `tudo` é a saída de emergência do aparelho que não conseguiu andar pelas páginas: os mil mais recentes de uma vez.
+     * @param {any} quem @param {Onde & { desde?: string, cursor?: string, limite?: number, tudo?: boolean }} p
+     */
+    mudancas: (quem, p) => porta.transacao(quem, async (a, acesso) => {
+      const { atual, grupos } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
+      const agora = porta.agora();
+      const recorte = recorteDoAparelho(atual.documento, p, acesso, agora);
+      if (p.tudo) return { agora, itens: (await a.mudancasDosRegistros({ ...recorte, maximo: 1000, desde: null, cursor: null, limite: 1000 })).registros.map((x) => paraFora(atual.documento, x, grupos)), excluidos: [], proximo: null, recarregar: false };
+      const r = await a.mudancasDosRegistros({ ...recorte, desde: p.desde ?? null, cursor: p.cursor ?? null, limite: Math.min(p.limite ?? 500, 500) });
+      return { agora, itens: r.registros.map((x) => paraFora(atual.documento, x, grupos)), excluidos: r.excluidos, proximo: r.proximo, recarregar: false };
+    }),
+
+    /** Dos que o aparelho guarda, os que não deve mais guardar. @param {any} quem @param {Onde & { ids: string[] }} p */
+    conferir: (quem, p) => porta.transacao(quem, async (a, acesso) => {
+      const { atual } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
+      const ficam = new Set(await a.registrosNoRecorte({ ...recorteDoAparelho(atual.documento, p, acesso, porta.agora()), ids: p.ids }));
+      return { ausentes: p.ids.filter((id) => !ficam.has(id)) };
+    }),
+
+    /**
+     * Refaz título, busca e filtros dos registros gravados numa versão que os montava de outro jeito, um lote por vez.
+     * Depois de publicar uma versão com filtro novo, chama-se até `faltam` chegar a zero; repetir não estraga nada.
+     * @param {any} quem @param {{ id: string, limite?: number }} p
+     */
+    refazerIndice: (quem, { id, limite = 300 }) => porta.transacao(quem, async (a, acesso) => {
+      if (!acesso.construtor.includes('publicar')) negarAcao();
+      const d = await a.lerDefinicao(id);
+      if (!d || d.tipo !== 'modulo') naoAchei('o módulo');
+      let feitos = 0;
+      let faltam = 0;
+      for (const ambiente of /** @type {const} */ (['teste', 'real'])) {
+        const numero = ambiente === 'teste' ? d?.versao_teste : d?.versao_real;
+        if (!numero) continue;
+        const usadas = await a.versoesDoIndice(id, ambiente);
+        const docs = new Map((await a.lerVersoes([...new Set([numero, ...usadas])].map((n) => ({ definicao_id: id, numero: n })))).map((v) => [v.numero, v.documento]));
+        const doc = docs.get(numero);
+        const velhas = usadas.filter((n) => assinaturaDoIndice(docs.get(n)) !== assinaturaDoIndice(doc));
+        if (!velhas.length) continue;
+        const lote = await a.registrosPorVersao(id, ambiente, velhas, limite - feitos);
+        for (const r of lote.registros) await a.guardarIndice(r.id, { titulo: tituloDoRegistro(doc, r.valores, r.numero), busca: buscaDoRegistro(doc, r.valores, r.numero), indice: indiceDoRegistro(doc, r.valores), versao_indice: numero });
+        feitos += lote.registros.length;
+        faltam += lote.quantos - lote.registros.length;
+      }
+      return { feitos, faltam };
+    }),
   });
+};
+
+/** @param {Armazem} a @param {Onde & { registro_id: string }} p */
+const lerVivo = async (a, p) => {
+  const r = await a.lerRegistro(p.registro_id);
+  if (!r || r.excluido_em || r.definicao_id !== p.modulo_id || r.empresa_id !== p.empresa_id || r.ambiente !== p.ambiente) naoAchei('o registro');
+  return /** @type {LinhaDoRegistro} */ (r);
+};
+
+/** @param {any} def @param {Onde} p @param {Acesso} acesso @param {string} agora */
+const recorteDoAparelho = (def, p, acesso, agora) => {
+  const { consultar, dados } = politicaOffline(def);
+  return {
+    definicao_id: p.modulo_id, empresa_id: p.empresa_id, ambiente: p.ambiente, nenhum: !consultar,
+    mexido_desde: dados.dias === null ? null : new Date(Date.parse(agora) - dados.dias * 86_400_000).toISOString(),
+    pendentes: def.fluxo?.confirmacao === true ? ['aberto', 'recusado', 'aguardando_aprovacao'] : [],
+    criado_por: dados.recorte === 'usuario' ? acesso.usuario.id : null, maximo: LIMITES.registrosNoAparelho,
+  };
 };
 
 /** O tipo pela assinatura dos primeiros bytes (texto base64), nunca pelo que o pedido diz. @param {unknown} conteudo */

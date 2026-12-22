@@ -9,7 +9,7 @@ import { LIMITES, ehObjeto, idValido, novoIdDe } from './constantes.js';
 
 /**
  * @typedef {Record<string, any> & { op: string }} Alteracao
- * @typedef {{ indice: number, codigo: string, mensagem: string }} ProblemaDaAlteracao
+ * @typedef {{ indice: number, codigo: string, mensagem: string, caminho?: string }} ProblemaDaAlteracao
  */
 
 const copia = (/** @type {any} */ v) => JSON.parse(JSON.stringify(v));
@@ -170,8 +170,10 @@ export const aplicarNaDefinicao = (definicao, alteracoes, o) => {
       aceitas[a.op](nova, a, publicados);
       if (typeof a.criado === 'string') criados.push(a.criado);
     } catch (e) {
-      if (!(e instanceof Recusada)) throw e;
-      return { ok: false, problemas: [{ indice, codigo: e.codigo, mensagem: e.message }] };
+      // O tipo de outra frente recusa com o erro dela: basta ter `codigo`. Erro sem código é falha de programa e sobe.
+      const { codigo, message, caminho } = /** @type {any} */ (e ?? {});
+      if (typeof codigo !== 'string') throw e;
+      return { ok: false, problemas: [{ indice, codigo, mensagem: message, ...(caminho ? { caminho } : {}) }] };
     }
   }
   if (nova.tipo === 'modulo' && nova.campos.length > LIMITES.campos * 2) return { ok: false, problemas: [{ indice: 0, codigo: 'limite', mensagem: 'campos demais' }] };
