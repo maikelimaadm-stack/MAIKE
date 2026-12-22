@@ -24,6 +24,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, ZERO, arredondar, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
   aplicarFaltaDeAjuste, aplicarSobraDeAjuste, controleDeLote, estornarFaltaDeAjuste, estornarSobraDeAjuste, exigirLocaisEstoque, numerarMovimentos,
@@ -485,7 +486,9 @@ export const excluir = async (contexto, id, corpo) => {
             acao: 'ajuste_estoque.excluir', entidade: ENTIDADE, entidadeId: id,
             dadosAnteriores: { status: atual.status, versao: atual.versao }, dadosNovos: { status: depois.status, versao: depois.versao, motivo_informado: true, estornos, recalculo },
           }, tx);
-          return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), recalculo } };
+          const detalhe = await carregarDetalhe(tx, cli, empresaId, id);
+          await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id, empresaId, nome: [`Ajuste ${atual.numero}`, detalhe.itens[0]?.produto_nome, detalhe.itens.length > 1 ? `mais ${detalhe.itens.length - 1}` : null].filter(Boolean).join(' · ') }); // D-PROD-730
+          return { httpStatus: 200, body: { ...detalhe, recalculo } };
         },
       }),
   );
