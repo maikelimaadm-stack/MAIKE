@@ -58,6 +58,13 @@ describe('definição do módulo', () => {
     expect(codigos(m({}, {}))).toEqual([]);
     expect(codigos(m({ unidade: 'm³' }, {}))).toEqual(['UNIDADE_INCOMPATIVEL']);
     expect(codigos(m({}, { tipo: 'peso' }))).toEqual(['UNIDADE_INCOMPATIVEL']);
+    expect(codigos(m({ unidade: 'm³' }, { unidade: 'barril' }))).toEqual(['UNIDADE_INCOMPATIVEL']);
+    expect(codigos(m({ tipo: 'horimetro' }, { tipo: 'duracao' }))).toEqual(['UNIDADE_INCOMPATIVEL']);
+    expect(codigos(m({ unidade: '!!' }, {}))).toEqual(['medida_invalida']);
+    const horas = m({ tipo: 'horimetro' }, { tipo: 'duracao' });
+    horas.campos[2].formula = { op: 'somar', args: [{ campo: 'c_a' }, { op: 'converter', args: [{ campo: 'c_b' }], para: 'h' }] };
+    expect(codigos(horas)).toEqual([]);
+    expect(S.prepararRegistro(horas, { c_a: '2.5', c_b: '90' }, ctx()).valores.c_s).toBe('4');
   });
   it('condição enxerga fotos, escolhas e vínculos', () => {
     const foto = { arquivo_id: 'a1', nome: 'x', mime: 'image/jpeg', tamanho: 10 };

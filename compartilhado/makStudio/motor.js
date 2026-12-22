@@ -5,12 +5,12 @@
  * automações) e guarda as fórmulas e condições exatamente na gramática dele: árvores de dados com campos citados pelo
  * id, nunca texto executável.
  *
- * Unidade: o motor conta na unidade canônica (kg, ha, L, km, h). Um campo guardado em outra (m³, minuto, saca) entra na
- * conta como número puro, e por isso o motor recusa somá-lo com quem está na canônica, em vez de somar errado.
+ * Unidade: o registro guarda o que a pessoa digitou, na unidade do campo, e o motor sabe qual é. Hora com minuto ou m³
+ * com litro não se somam nem se comparam sem uma conversão escrita na fórmula. Percentual e quantidade são número puro.
  */
 
 import {
-  avaliarCondicao, avaliarFormula, lerGrandeza, unidadeCanonica, validarCondicao, validarFormula,
+  avaliarCondicao, avaliarFormula, validarCondicao, validarFormula,
 } from '../plataforma/index.js';
 import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
@@ -19,13 +19,13 @@ import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo, vazio } from './
  * @typedef {{ ok: boolean, dependencias: string[], erros: Array<{ codigo: string, mensagem: string, caminho: string }> }} ResultadoDaConferencia
  */
 
-/** Grandeza que o motor pode usar: só quando o número está mesmo na unidade canônica. @param {Record<string, any>} campo */
-const grandezaNoMotor = (campo) => {
-  const g = grandezaDoCampo(campo);
-  if (!g) return undefined;
-  const canonica = unidadeCanonica(lerGrandeza(g));
-  return unidadeDoCampo(campo) === canonica ? g : undefined;
+/** A medida que o motor confere: a grandeza e a unidade em que o número foi guardado. @param {Record<string, any>} campo */
+const medidaNoMotor = (campo) => {
+  const grandeza = grandezaDoCampo(campo);
+  if (!grandeza) return {};
+  return typeof grandeza === 'string' && campoTemUnidade(campo) ? { grandeza, unidade: unidadeDoCampo(campo) ?? undefined } : { grandeza };
 };
+const campoTemUnidade = (/** @type {Record<string, any>} */ campo) => Boolean(campo?.unidade ?? tipoDe(campo?.tipo)?.unidade);
 
 /** Um campo do Studio como o motor o vê; `null` = não pode ser citado numa conta. @param {Record<string, any>} campo @returns {CampoDoMotor|null} */
 export const campoNoMotor = (campo) => {
@@ -34,7 +34,7 @@ export const campoNoMotor = (campo) => {
   switch (base) {
     case 'texto': case 'texto_longo': case 'hora': return { tipo: 'texto' };
     case 'sequencia': return { tipo: 'inteiro' };
-    case 'numero': return { tipo: casasDoCampo(campo) === 0 ? 'inteiro' : 'decimal', casas: casasDoCampo(campo), grandeza: grandezaNoMotor(campo) };
+    case 'numero': return { tipo: casasDoCampo(campo) === 0 ? 'inteiro' : 'decimal', casas: casasDoCampo(campo), ...medidaNoMotor(campo) };
     case 'data': return { tipo: 'data' };
     case 'data_hora': return { tipo: 'instante' };
     case 'logico': return { tipo: 'booleano' };

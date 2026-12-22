@@ -11,7 +11,7 @@ import { GRANDEZAS, lerGrandeza, ordenarDependencias } from '../plataforma/index
 import { CATALOGO_VAZIO, CATEGORIAS, doCatalogo } from './catalogo.js';
 import { ACOES_DO_MODULO, FORMATO_DEFINICAO, LIMITES, ehObjeto, idValido, textoLimpo } from './constantes.js';
 import { arvoreDoTotal, contaDoCampo, motorDe } from './motor.js';
-import { lerValor, tipoDe, vazio } from './tipos.js';
+import { grandezaDoCampo, lerValor, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /**
  * @typedef {Record<string, any>} Definicao
@@ -147,8 +147,9 @@ export const conferirModulo = (documento, contexto = {}) => {
     if (campo.casas !== undefined && !(Number.isInteger(campo.casas) && campo.casas >= 0 && campo.casas <= 8 && tipo.base === 'numero')) barra('formato', `${caminho}.casas`, 'casas decimais de 0 a 8, só em número');
     if (campo.max_caracteres !== undefined && !(Number.isInteger(campo.max_caracteres) && campo.max_caracteres >= 1 && campo.max_caracteres <= LIMITES.textoLongo)) barra('formato', `${caminho}.max_caracteres`, 'limite de letras inválido');
     if (campo.limite !== undefined && !(Number.isInteger(campo.limite) && campo.limite >= 1 && campo.limite <= LIMITES.arquivosPorCampo)) barra('formato', `${caminho}.limite`, `até ${LIMITES.arquivosPorCampo} arquivos`);
-    if (campo.grandeza !== undefined) {
-      try { lerGrandeza(campo.grandeza); } catch { barra('grandeza_desconhecida', `${caminho}.grandeza`, `a medida deve ser uma destas: ${Object.keys(GRANDEZAS).join(', ')}`); }
+    if (campo.grandeza !== undefined || campo.unidade !== undefined) {
+      const g = grandezaDoCampo(campo);
+      try { lerGrandeza(g, typeof g === 'string' ? unidadeDoCampo(campo) ?? undefined : undefined); } catch { barra('medida_invalida', `${caminho}.unidade`, `a medida deve ser uma destas: ${Object.keys(GRANDEZAS).join(', ')}, com uma unidade de até 16 letras`); }
     }
     if (campo.grupo_acesso !== undefined && !grupos.has(campo.grupo_acesso)) falta('grupo_desconhecido', `${caminho}.grupo_acesso`, 'o grupo de acesso não existe');
     if (naLinha && campo.grupo_acesso !== undefined) falta('grupo_na_linha', `${caminho}.grupo_acesso`, 'o grupo de acesso vale para a lista de itens inteira');
@@ -245,6 +246,8 @@ export const conferirModulo = (documento, contexto = {}) => {
     conferirCampo(campo, caminho, false);
     if (campo.substitui !== undefined && campoDe(def, campo.substitui)?.aposentado !== true) falta('substitui_invalido', `${caminho}.substitui`, 'só se substitui um campo aposentado');
   });
+  // Campo torto não entra em conta nenhuma: primeiro ele, depois as regras.
+  if (problemas.some((p) => p.impede === 'rascunho' && p.caminho.startsWith('campos['))) return fim();
   if (vivos.filter((c) => c.tipo === 'numero_automatico').length > 1) falta('repetido', 'campos', 'só um número automático por módulo');
   if (vivos.filter(campoIndexado).length > LIMITES.indexados) falta('limite', 'campos', `no máximo ${LIMITES.indexados} campos com filtro, ordenação ou vínculo`);
 
