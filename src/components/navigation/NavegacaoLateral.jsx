@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, House, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { createPageUrl } from "@/utils";
 import { flattenMenuPages, gruposDeTelas } from "@/lib/menuConfig";
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { iconeDoModulo } from "@/components/navigation/MobileModulesView";
+import { useMenuDoBotao } from "@/components/navigation/useMenuDoBotao";
 
 /** O menu suspenso do ui não declara as props (como no `Layout`, D-PROD-294). */
 /** @type {React.ComponentType<any>} */ const Conteudo = DropdownMenuContent;
@@ -33,6 +34,75 @@ export function telasDoModulo(modulo) {
     ...tela,
     secao: secaoDe.get(tela.id) || "",
   }));
+}
+
+/**
+ * O módulo do menu recolhido: o ícone abre as telas num menu ao lado. No iPad o menu é o do sistema (D-PROD-722); a tela
+ * escolhida passa pela mesma trava dos links (`aoClicarMenu`).
+ * @param {{ modulo: ModuloDoMenu & { telas: ReturnType<typeof telasDoModulo> }, atual: boolean, paginaAtualUrl: string | null,
+ *   aoClicarMenu: (event: any, destino: string) => void }} props
+ */
+function ModuloRecolhido({ modulo, atual, paginaAtualUrl, aoClicarMenu }) {
+  const navigate = useNavigate();
+  const Icone = iconeDoModulo(modulo.id);
+  const grupos = gruposDeTelas(modulo.telas);
+  const menu = useMenuDoBotao({
+    titulo: modulo.title,
+    itens: grupos.map((grupo, i) => ({
+      id: `grupo-${i}`,
+      titulo: grupo.titulo || "",
+      filhos: grupo.telas.map((tela) => ({ id: tela.id, titulo: tela.title, marcado: tela.url === paginaAtualUrl })),
+    })),
+    aoEscolher: (id) => {
+      const tela = modulo.telas.find((x) => x.id === id);
+      if (!tela) return;
+      const destino = createPageUrl(tela.url);
+      let barrado = false;
+      aoClicarMenu({ preventDefault: () => { barrado = true; } }, destino);
+      if (!barrado) navigate(destino);
+    },
+  });
+  return (
+    <DropdownMenu open={menu.aberto} onOpenChange={menu.aoMudar}>
+      <DropdownMenuTrigger asChild>
+        <button
+          ref={menu.ref}
+          type="button"
+          className="mk-ml__item mk-ml__grupo"
+          title={modulo.title}
+          aria-label={modulo.title}
+          data-modulo={modulo.id}
+          data-active={atual ? "true" : undefined}
+        >
+          <Icone aria-hidden="true" />
+          <span>{modulo.title}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <Conteudo side="right" align="start" className="mk-ml__menu w-56" data-testid={`menu-lateral-flutuante-${modulo.id}`}>
+        <Rotulo className="text-xs font-semibold">{modulo.title}</Rotulo>
+        {grupos.map((grupo, i) => (
+          <React.Fragment key={grupo.titulo || `g${i}`}>
+            {i > 0 ? <DropdownMenuSeparator /> : null}
+            {grupo.titulo ? <Rotulo className="text-[11px] text-slate-500 font-normal">{grupo.titulo}</Rotulo> : null}
+            {grupo.telas.map((tela) => {
+              const destino = createPageUrl(tela.url);
+              return (
+                <Item key={tela.id} asChild className="text-xs">
+                  <Link
+                    to={destino}
+                    onClick={(/** @type {any} */ event) => aoClicarMenu(event, destino)}
+                    aria-current={tela.url === paginaAtualUrl ? "page" : undefined}
+                  >
+                    {tela.title}
+                  </Link>
+                </Item>
+              );
+            })}
+          </React.Fragment>
+        ))}
+      </Conteudo>
+    </DropdownMenu>
+  );
 }
 
 /**
@@ -139,44 +209,7 @@ export default function NavegacaoLateral({
             if (recolhido) {
               return (
                 <li key={modulo.id} className="mk-ml__modulo">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="mk-ml__item mk-ml__grupo"
-                        title={modulo.title}
-                        aria-label={modulo.title}
-                        data-modulo={modulo.id}
-                        data-active={atual ? "true" : undefined}
-                      >
-                        <Icone aria-hidden="true" />
-                        <span>{modulo.title}</span>
-                      </button>
-                    </DropdownMenuTrigger>
-                    <Conteudo side="right" align="start" className="mk-ml__menu w-56" data-testid={`menu-lateral-flutuante-${modulo.id}`}>
-                      <Rotulo className="text-xs font-semibold">{modulo.title}</Rotulo>
-                      {grupos.map((grupo, i) => (
-                        <React.Fragment key={grupo.titulo || `g${i}`}>
-                          {i > 0 ? <DropdownMenuSeparator /> : null}
-                          {grupo.titulo ? <Rotulo className="text-[11px] text-slate-500 font-normal">{grupo.titulo}</Rotulo> : null}
-                          {grupo.telas.map((tela) => {
-                            const destino = createPageUrl(tela.url);
-                            return (
-                              <Item key={tela.id} asChild className="text-xs">
-                                <Link
-                                  to={destino}
-                                  onClick={(/** @type {any} */ event) => aoClicarMenu(event, destino)}
-                                  aria-current={tela.url === paginaAtualUrl ? "page" : undefined}
-                                >
-                                  {tela.title}
-                                </Link>
-                              </Item>
-                            );
-                          })}
-                        </React.Fragment>
-                      ))}
-                    </Conteudo>
-                  </DropdownMenu>
+                  <ModuloRecolhido modulo={modulo} atual={atual} paginaAtualUrl={paginaAtualUrl} aoClicarMenu={aoClicarMenu} />
                 </li>
               );
             }

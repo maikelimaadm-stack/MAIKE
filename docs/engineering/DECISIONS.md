@@ -16301,4 +16301,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; os documentos gravados com ajuste continuam certos no servidor.
 - **Testes:** `valoresNaTelaD721` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-entrada` e `financeiro-compra`.
 
+## D-PROD-722 — No iPad, os menus do topo e do menu lateral são os do sistema (Visual)
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-720, D-PROD-564 (R16), D-PROD-505
+
+- **Contexto:** a casca nova do tablet (D-PROD-720) abre três menus suspensos: trocar empresa no topo, a conta no pé e as telas do módulo com o menu recolhido. No app do iPad eles eram os da página, e a R16 pede o do sistema.
+- **Decisão:** `useMenuDoBotao` liga os três à ponte que já existe (`menuDoSistema.js`), com as mesmas opções na mesma ordem. O menu do sistema não tem submenu: Trocar empresa e Tema abrem as opções num segundo menu, no mesmo botão. A tela escolhida no módulo passa por `aoClicarMenu`, como os links.
+- **Preservado:** no site, no Android e num app sem a ponte, os menus são os de antes, sem mudar uma imagem.
+- **R14/R15/R16:** mesmas opções em todo lugar; no iPad, o menu é do aparelho. Não precisa de código nativo novo: chega com o próximo build do iOS ou com o pacote do app.
+- **Conferência:** a ponte é testada com um iPad de mentira; falta ver no iPad de verdade.
+- **Reversão:** reverter o commit.
+- **Testes:** `menusDoSistemaNoIpadD722` (novo), `menuLateralContaD564`, `menuDaContaD649`, `menuNavFreeze`.
+
 <!-- Próxima decisão: D-PROD-657 -->
