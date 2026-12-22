@@ -8,11 +8,11 @@ import { LIMITES } from './celulas.js';
 import { lerCsv } from './csv.js';
 import { lerXlsx } from './xlsx.js';
 
-export { ERROS_DE_CELULA, LIMITES, chaveDoTexto, textoDaCelula } from './celulas.js';
+export { ERROS_DE_CELULA, LIMITES, chaveDoTexto, cortar, semSujeira, textoDaCelula } from './celulas.js';
 export { SEPARADORES } from './csv.js';
 export { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, TIPOS_DE_CAMPO, listaDeNomes } from './valores.js';
 export { acharCabecalho, acharModelo, lerColunas, paraModelo, sugerirCorrespondencia } from './reconhecer.js';
-export { conferirCorrespondencia, conferirLinhas, repeticoes, semForca } from './conferir.js';
+export { avisosDaSimulacao, conferirCorrespondencia, conferirLinhas, repeticoes, semForca } from './conferir.js';
 
 const comeca = (/** @type {Uint8Array} */ b, /** @type {number[]} */ marca) => marca.every((x, i) => b[i] === x);
 /** @typedef {{ limites: typeof LIMITES, separador?: string|null, abrirZip: (bytes: Uint8Array) => (nome: string) => string|null }} ComoLer */

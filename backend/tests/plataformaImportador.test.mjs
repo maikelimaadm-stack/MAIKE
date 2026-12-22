@@ -6,9 +6,10 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { construirApp } from '../src/app.js';
 import { DESTINOS_PREPARADOS } from '../src/plataforma/importador/destinosPreparados.js';
-import { ABERTAS_POR_FAZENDA, criarImportador } from '../src/plataforma/importador/importador.js';
-import { criarGravacao } from '../src/plataforma/importador/gravar.js';
+import { ABERTAS_POR_CADASTRO, DIAS_ABERTA, criarImportador } from '../src/plataforma/importador/importador.js';
+import { RESERVA_DA_COTA, SIMULACAO_VALE_MS, criarGravacao } from '../src/plataforma/importador/gravar.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { montarTenant, prisma } from './gestaoP3Cenario.mjs';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
@@ -354,6 +355,116 @@ describe('gravar nunca duplica', () => {
   });
 });
 
+describe('o que muda entre a leitura, a simulação e a gravação', () => {
+  const contarCom = (q) => prisma().produto.count({ where: { cliente_id: s.c, nome_produto: { contains: q } } });
+  const comCategoria = (q, n) => `Produto;Un;Categoria\n${Array.from({ length: n }, (_, k) => `ITEM ${q} ${k};KG;Nutrição`).join('\n')}`;
+  const renomear = (de, para) => prisma().categoria.updateMany({ where: { cliente_id: s.c, nome: de }, data: { nome: para } });
+
+  test('categoria renomeada depois da simulação: antes de começar, manda simular de novo; no meio, só a linha é recusada', async (t) => {
+    t.after(() => renomear('Alimentação', 'Nutrição'));
+    const q = nomeNovo('Q');
+    const a = await ateSimular(comCategoria(q, 3));
+    await renomear('Nutrição', 'Alimentação');
+    await recusado(gravar(a.id, a.digest), 409, 'cadastro_mudou');
+    assert.equal(await contarCom(q), 0);
+    assert.deepEqual((await ok(simular(a.id))).importacao.simulacao.por_situacao, { ERRO: 3 });
+    await renomear('Alimentação', 'Nutrição');
+    const { digest } = (await ok(simular(a.id))).importacao.simulacao;
+    assert.equal((await ok(gravar(a.id, digest, { limite: 1 }))).gravadas, 1);
+    // A segunda já está no cadastro e o servidor caiu antes de marcar: é reconhecida, não recusada.
+    const [segunda] = await prisma().importacaoLinha.findMany({ where: { importacao_id: a.id, situacao: 'PRONTA' }, orderBy: { numero: 'asc' } });
+    await ok(chamar('POST', '/produtos', { empresa_id: s.e1.id, id: segunda.recibo, ...segunda.corpo }), 201);
+    await renomear('Nutrição', 'Alimentação');
+    const g = await ok(gravar(a.id, digest));
+    assert.deepEqual([g.gravadas, g.recusadas, g.terminou], [1, 1, true]);
+    const [r] = await linhas(a.id, '&situacao=RECUSADA');
+    assert.equal(r.motivos[0].codigo, 'CADASTRO_MUDOU');
+    assert.match(r.motivos[0].mensagem, /Categoria: não está no cadastro/);
+    assert.equal(await contarCom(q), 2);
+  });
+
+  test('a simulação vale um dia; depois, simula de novo', async () => {
+    const { id, digest } = await ateSimular(`Produto;Un\n${nomeNovo('V')};KG`);
+    await prisma().importacao.update({ where: { id }, data: { simulada_em: new Date(Date.now() - SIMULACAO_VALE_MS - 1000) } });
+    await recusado(gravar(id, digest), 409, 'simulacao_vencida');
+    const nova = (await ok(simular(id))).importacao.simulacao.digest;
+    assert.equal((await ok(gravar(id, nova))).gravadas, 1);
+  });
+
+  test('o servidor caiu entre o cadastro gravar e a linha ser marcada: cancelar conta a que entrou', async () => {
+    for (const [destino, texto, mapa] of [
+      ['produtos', `Produto;Un\n${nomeNovo('C1')};KG\n${nomeNovo('C2')};KG`, {}],
+      ['parceiros', `Nome;Tipo de pessoa\n${nomeNovo('C1')};Física\n${nomeNovo('C2')};Física`, { padroes: { papeis: 'cliente' } }],
+      ['maquinas', `Máquina;Tipo\n${nomeNovo('C1')};caminhonete\n${nomeNovo('C2')};caminhonete`, {}],
+    ]) {
+      const { id, digest } = await ateSimular(texto, { destino }, mapa);
+      await ok(gravar(id, digest, { limite: 1 }));
+      const { registro_id: registro } = await prisma().importacaoLinha.findFirst({ where: { importacao_id: id, situacao: 'GRAVADA' } });
+      await prisma().importacaoLinha.updateMany({ where: { importacao_id: id, situacao: 'GRAVADA' }, data: { situacao: 'PRONTA', registro_id: null } });
+      const { importacao } = await ok(chamar('POST', `${base}/${id}/cancelar`, { empresa_id: s.e1.id }));
+      assert.deepEqual([importacao.situacao, importacao.relatorio.gravadas], ['CANCELADA', 1], destino);
+      assert.deepEqual((await prisma().importacaoLinha.findMany({ where: { importacao_id: id } })).map((l) => [l.situacao, l.registro_id]), [['GRAVADA', registro]]);
+    }
+  });
+
+  test('o que ficou de fora aparece na simulação e no relatório final; "já foi importada" diz qual aba', async () => {
+    const x = montarXlsx([{ nome: 'Janeiro', linhas: [['Produto', 'Un', 'Cor'], [nomeNovo('J'), 'KG', 'azul']] }, { nome: 'Fevereiro', linhas: [['Produto', 'Un'], [nomeNovo('F'), 'KG'], [nomeNovo('F'), 'KG']] }]);
+    const { importacao, sugestao } = await enviar(x, { nome: 'a.xlsx' });
+    assert.deepEqual(importacao.avisos, []);
+    const { sugestao: janeiro } = { sugestao: await ok(chamar('GET', `${base}/${importacao.id}/sugestao?empresa_id=${s.e1.id}&aba=0`)) };
+    assert.equal(sugestao.aba, 1);
+    await ok(corresponder(importacao.id, aceitar(janeiro)));
+    const { simulacao } = (await ok(simular(importacao.id))).importacao;
+    assert.deepEqual([simulacao.avisos.length, /"Fevereiro" \(3 linhas\)/.test(simulacao.avisos[0]), /"Cor"/.test(simulacao.avisos[1])], [2, true, true]);
+    assert.deepEqual((await ok(gravar(importacao.id, simulacao.digest))).importacao.relatorio.avisos, simulacao.avisos);
+    assert.match((await enviar(x, { nome: 'a.xlsx' })).importacao.avisos.join(), /^a aba "Janeiro" deste mesmo arquivo já foi importada em \d{4}-\d\d-\d\d$/);
+    const oculta = montarXlsx([{ nome: 'A', linhas: [['x']] }], { trocar: { 'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1"><c r="A1" t="str"><v>Produto</v></c><c r="B1" t="str"><v>Un</v></c></row><row r="2" hidden="1"><c r="A2" t="str"><v>${nomeNovo('O')}</v></c><c r="B2" t="str"><v>KG</v></c></row></sheetData></worksheet>` } });
+    const o = await ateSimular(oculta, { nome: 'a.xlsx' });
+    assert.match(o.importacao.avisos[0], /ocultas.*linha 2$/);
+    assert.match(o.importacao.simulacao.avisos[0], /uma linha está oculta/);
+  });
+
+  test('emoji no corte, nulo e documento no lugar da lista não derrubam nem vazam', async () => {
+    const { importacao } = await ateSimular(`Fornecedor;Tipo de pessoa\nJoão ${nomeNovo('X')};529.982.247-25`, { destino: 'parceiros' }, { padroes: { papeis: 'cliente' } });
+    assert.ok(!JSON.stringify(await prisma().importacao.findUnique({ where: { id: importacao.id } })).includes('529'), 'o CPF fica só na linha');
+    await ateSimular(`Produto;Un;Categoria\n${nomeNovo('E')};KG;${'x'.repeat(119)}😀 abc`);
+    const { id } = await ateSimular(`Produto;Un\n${nomeNovo('N')};KG`, {}, { padroes: { observacoes: 'a\u0000b' } });
+    assert.equal((await prisma().importacaoLinha.findFirst({ where: { importacao_id: id, situacao: 'PRONTA' } })).corpo.observacoes, 'ab');
+    const { modelo } = await ok(chamar('POST', `${base}/modelos`, { empresa_id: s.e1.id, importacao_id: id, nome: ' Mês\u0000 \n atual\uD83D' }));
+    assert.equal(modelo.nome, 'Mês atual');
+    await recusado(chamar('POST', `${base}/modelos`, { empresa_id: s.e1.id, importacao_id: id, nome: '\u0000' }), 400, 'nome_invalido');
+    const { importacao: aba } = await enviar(montarXlsx([{ nome: `${'x'.repeat(59)}😀`, linhas: [['Produto', 'Un'], ['a', 'KG']] }]), { nome: `${'y'.repeat(249)}😀.xlsx` });
+    assert.equal(aba.abas[0].nome, `${'x'.repeat(59)}😀`);
+  });
+
+  test('o recibo do envio: outro separador é outro pedido, e o envio cancelado diz que foi cancelado', async () => {
+    const corpo = corpoDoEnvio('Produto,x;Un\nA,b;KG');
+    const { importacao } = await ok(chamar('POST', base, { ...corpo, separador: ',' }), 201);
+    assert.equal((await chamar('POST', base, { ...corpo, separador: ';' })).status, 409);
+    assert.equal((await ok(chamar('POST', base, { ...corpo, separador: ',' }), 201)).importacao.id, importacao.id);
+    await ok(chamar('POST', `${base}/${importacao.id}/cancelar`, { empresa_id: s.e1.id }));
+    await recusado(chamar('POST', base, { ...corpo, separador: ',' }), 409, 'importacao_cancelada');
+  });
+
+  test('o limite da sessão: a importação deixa uma parte para as outras telas da pessoa e diz quanto esperar', async (t) => {
+    const LIMITE = 30;
+    const q = nomeNovo('T');
+    const { id, digest } = await ateSimular(`Produto;Un\n${Array.from({ length: 40 }, (_, k) => `ITEM ${q} ${k};KG`).join('\n')}`);
+    const comLimite = await construirApp({ logger: false, limiteDeTaxa: true, limiteDeTaxaGlobal: LIMITE });
+    t.after(() => comLimite.close());
+    const pedir = (method, url, payload) => comLimite.inject({ method, url, headers: { authorization: `Bearer ${s.token}` }, ...(payload ? { payload } : {}) });
+    const r = await pedir('POST', `${base}/${id}/gravar`, { empresa_id: s.e1.id, simulacao: digest, confirmo: true });
+    const g = r.json();
+    assert.deepEqual([r.statusCode, g.parou, g.terminou], [200, 'limite', false], r.body);
+    assert.ok(g.gravadas >= LIMITE * (1 - RESERVA_DA_COTA) - 1 && g.gravadas < LIMITE * (1 - RESERVA_DA_COTA) + 1, `${g.gravadas}`);
+    assert.ok(g.esperar_s > 0 && g.esperar_s <= 60, `${g.esperar_s}`);
+    for (let n = 0; n < 5; n += 1) assert.equal((await pedir('GET', `/produtos?empresa_id=${s.e1.id}`)).statusCode, 200, 'a outra tela segue');
+    const fim = await ok(gravar(id, digest));
+    assert.deepEqual([fim.terminou, fim.parou, fim.esperar_s], [true, null, null]);
+    assert.equal(await contarCom(q), 40);
+  });
+});
+
 describe('permissão, isolamento e limites', () => {
   test('com o papel de produção (não é dono das tabelas): do arquivo ao cadastro, e repetir o envio', async () => {
     const texto = `Produto;Un\n${nomeNovo('RLS')};KG`;
@@ -450,8 +561,33 @@ describe('permissão, isolamento e limites', () => {
     await recusado(chamar('POST', base, corpoDoEnvio(Buffer.alloc(3 * 1024 * 1024 + 10, 65))), 400);
     await recusado(chamar('POST', base, corpoDoEnvio(Buffer.alloc(5 * 1024 * 1024, 65))), 413);
     assert.equal(await prisma().importacao.count(), 0);
-    await prisma().importacao.createMany({ data: Array.from({ length: ABERTAS_POR_FAZENDA }, () => ({ cliente_id: s.c, empresa_id: s.e1.id, destino: 'produtos', operacao: 'x', arquivo_nome: 'a', arquivo_formato: 'csv', arquivo_bytes: 1, arquivo_digest: 'x', abas: [], criado_por: 'u' })) });
-    await recusado(chamar('POST', base, corpoDoEnvio('Produto;Un\nA;KG')), 409, 'importacoes_demais');
+    await prisma().importacao.createMany({ data: Array.from({ length: ABERTAS_POR_CADASTRO }, () => ({ cliente_id: s.c, empresa_id: s.e1.id, destino: 'produtos', operacao: 'x', arquivo_nome: 'a', arquivo_formato: 'csv', arquivo_bytes: 1, arquivo_digest: 'x', abas: [], criado_por: 'u' })) });
+    const corpo = corpoDoEnvio('Produto;Un\nA;KG');
+    await recusado(chamar('POST', base, corpo), 409, 'importacoes_demais');
+    await enviar('Fornecedor;CPF\nA;52998224725', { destino: 'parceiros' });
+    await ok(chamar('POST', `${base}/${(await prisma().importacao.findFirst({ where: { destino: 'produtos' } })).id}/cancelar`, { empresa_id: s.e1.id }));
+    await ok(chamar('POST', base, corpo), 201);
+  });
+
+  test('o limite de abertas vale com muitos envios juntos', async () => {
+    const rs = await Promise.all(Array.from({ length: ABERTAS_POR_CADASTRO + 8 }, () => chamar('POST', base, corpoDoEnvio('Produto;Un\nA;KG'))));
+    assert.equal(rs.filter((r) => r.status === 201).length, ABERTAS_POR_CADASTRO);
+    assert.equal(await prisma().importacao.count(), ABERTAS_POR_CADASTRO);
+  });
+
+  test('importação vencida não conta no limite nem anda; só se cancela, e nada é apagado sozinho', async () => {
+    const { id, digest, sugestao } = await ateSimular(`Produto;Un\n${nomeNovo('V')};KG`);
+    assert.equal((await ok(chamar('GET', `${base}/${id}?empresa_id=${s.e1.id}`))).importacao.vencida, false);
+    await prisma().importacao.update({ where: { id }, data: { createdAt: new Date(Date.now() - DIAS_ABERTA * 86_400_000 - 1000) } });
+    await prisma().importacao.createMany({ data: Array.from({ length: ABERTAS_POR_CADASTRO - 1 }, () => ({ cliente_id: s.c, empresa_id: s.e1.id, destino: 'produtos', operacao: 'x', arquivo_nome: 'a', arquivo_formato: 'csv', arquivo_bytes: 1, arquivo_digest: 'x', abas: [], criado_por: 'u' })) });
+    await enviar('Produto;Un\nA;KG');
+    assert.equal((await ok(chamar('GET', `${base}/${id}?empresa_id=${s.e1.id}`))).importacao.vencida, true);
+    await recusado(gravar(id, digest), 409, 'importacao_vencida');
+    await recusado(simular(id), 409, 'importacao_vencida');
+    await recusado(corresponder(id, aceitar(sugestao)), 409, 'importacao_vencida');
+    assert.equal(await prisma().importacaoLinha.count({ where: { importacao_id: id } }), 2);
+    await ok(chamar('POST', `${base}/${id}/cancelar`, { empresa_id: s.e1.id }));
+    assert.equal(await prisma().importacaoLinha.count({ where: { importacao_id: id } }), 0);
   });
 
   test('no limite de 5.000 linhas: lê, simula e começa a gravar sem estourar o tempo', async () => {

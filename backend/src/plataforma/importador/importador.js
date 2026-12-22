@@ -8,12 +8,20 @@
  */
 import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
 import {
-  LIMITES, acharCabecalho, acharModelo, conferirCorrespondencia, conferirLinhas, lerColunas, lerPlanilha, paraModelo, sugerirCorrespondencia, textoDaCelula,
+  LIMITES, acharCabecalho, acharModelo, avisosDaSimulacao, conferirCorrespondencia, conferirLinhas, cortar, lerColunas, lerPlanilha, paraModelo, semSujeira, sugerirCorrespondencia, textoDaCelula,
 } from '../../../../compartilhado/plataforma/importador/index.js';
 import { destinoPublico } from './contratoDestino.js';
 import { DESTINOS_PREPARADOS } from './destinosPreparados.js';
 
-export const ABERTAS_POR_FAZENDA = 20;
+/** Quantas importações sem gravar cabem em cada cadastro da fazenda. */
+export const ABERTAS_POR_CADASTRO = 20;
+/**
+ * Importação que ninguém gravou vence: deixa de contar no limite e não anda mais, só pode ser cancelada. As linhas ficam no
+ * banco até alguém cancelar, porque apagar dado sozinho depende do sim do proprietário.
+ */
+export const DIAS_ABERTA = 7;
+const venceEm = (/** @type {any} */ i) => new Date(i.createdAt.getTime() + DIAS_ABERTA * 86_400_000);
+const aberta = (/** @type {any} */ i) => ['LIDA', 'MAPEADA', 'SIMULADA'].includes(i.situacao);
 export const LINHAS_DA_PREVIA = 10;
 /** Quantas linhas passam pela gravação de verdade, desfeita, na simulação; as outras passam pela conferência de campos. */
 export const LINHAS_ENSAIADAS = 5;
@@ -44,6 +52,9 @@ export const criarImportador = (porta) => {
     return { i, d };
   };
 
+  /** Vencida, só se cancela. @param {any} i */
+  const exigirNoPrazo = (i) => { if (aberta(i) && venceEm(i) <= new Date()) throw recusa('IMPORTACAO_VENCIDA', `esta importação tem mais de ${DIAS_ABERTA} dias; cancele e envie a planilha de novo`, null, { especie: 'conflito' }); };
+
   /** A situação, os totais e o relatório de uma importação. @param {any} i @param {{ por_situacao: Record<string, number>, motivos?: any[] }} [contada] */
   const publica = async (i, contada) => {
     const { por_situacao: n, motivos } = contada ?? await base.banco.contar(i);
@@ -53,7 +64,8 @@ export const criarImportador = (porta) => {
       arquivo: { nome: i.arquivo_nome, formato: i.arquivo_formato, bytes: i.arquivo_bytes }, abas: i.abas, avisos: i.avisos,
       aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia,
       simulacao: i.simulacao ? { ...i.simulacao, digest: i.simulacao_digest, em: iso(i.simulada_em) } : null,
-      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos },
+      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos, avisos: i.simulacao?.avisos ?? [] },
+      vence_em: aberta(i) ? iso(venceEm(i)) : null, vencida: aberta(i) && venceEm(i) <= new Date(),
       criado_por: i.criado_por, criado_em: iso(i.createdAt), confirmado_por: i.confirmado_por, confirmado_em: iso(i.confirmado_em), concluida_em: iso(i.concluida_em),
     };
   };
@@ -81,7 +93,7 @@ export const criarImportador = (porta) => {
   };
 
   return {
-    abrir, publica, destinoDe, destinosDe,
+    abrir, exigirNoPrazo, publica, destinoDe, destinosDe,
     destinos: (/** @type {any} */ pessoa) => ({ destinos: destinosDe(pessoa).map(destinoPublico), limites: { bytes: LIMITES.bytes, linhas: LIMITES.linhas, colunas: LIMITES.colunas, abas: LIMITES.abas } }),
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ destino: string, nome: string, conteudo: string, separador?: string|null, operation_id: string }} p */
@@ -91,18 +103,29 @@ export const criarImportador = (porta) => {
       if (!bytes) throw recusa('ARQUIVO_NAO_LIDO', 'o arquivo chegou incompleto; envie de novo', 'conteudo');
       const lida = lerPlanilha(bytes, nome, { limites: LIMITES, separador, abrirZip: base.abrirZip });
       const digest = base.digestDoArquivo(bytes);
+      const nomeDaAba = (/** @type {number|null} */ n) => lida.abas[n ?? 0]?.nome ?? '';
+      const variasAbas = lida.abas.filter((a) => a.linhas.length).length > 1;
       const antes = await base.banco.jaImportado(pessoa, { empresa_id: empresaId, destino: d.id, arquivo_digest: digest });
       const id = await base.banco.criar(contexto, {
-        operationId, limite_abertas: ABERTAS_POR_FAZENDA,
+        operationId, separador,
+        limite: {
+          abertas: ABERTAS_POR_CADASTRO, desde: new Date(Date.now() - DIAS_ABERTA * 86_400_000),
+          erro: () => recusa('IMPORTACOES_DEMAIS', `há ${ABERTAS_POR_CADASTRO} importações de ${d.nome} abertas nesta fazenda; termine ou cancele uma`, null, { especie: 'conflito' }),
+        },
         dados: {
           empresa_id: empresaId, destino: d.id, operacao: d.operacao, arquivo_nome: nomeLimpo(nome), arquivo_formato: lida.formato, arquivo_bytes: bytes.length, arquivo_digest: digest,
-          abas: lida.abas.map((a) => { const c = acharCabecalho(a.linhas, d); return { nome: a.nome, oculta: a.oculta, linhas: a.linhas.length, cabecalho: c?.linha ?? null, confianca: c?.confianca ?? null }; }),
-          avisos: [...lida.avisos, ...(antes ? [`este mesmo arquivo já foi importado em ${iso(antes.confirmado_em)?.slice(0, 10)}`] : [])],
+          abas: lida.abas.map((a) => { const c = acharCabecalho(a.linhas, d); return { nome: a.nome, oculta: a.oculta, linhas: a.linhas.length, ocultas: (a.ocultas ?? []).filter((n) => n > (c?.linha ?? 0)).length, cabecalho: c?.linha ?? null, confianca: c?.confianca ?? null }; }),
+          avisos: [
+            ...lida.avisos,
+            ...lida.abas.filter((a) => a.ocultas?.length).map((a) => `a aba "${a.nome}" tem linhas ocultas na planilha, e elas entram na importação: ${numeros(a.ocultas ?? [])}`),
+            ...antes.map((x) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${iso(x.confirmado_em)?.slice(0, 10)}`),
+          ],
         },
         linhas: lida.abas.flatMap((a, aba) => a.linhas.map((l) => ({ aba, numero: l.numero, celulas: l.celulas }))),
       });
-      if (!id) throw recusa('IMPORTACOES_DEMAIS', `há ${ABERTAS_POR_FAZENDA} importações abertas nesta fazenda; termine ou cancele uma`, null, { especie: 'conflito' });
       const i = await base.banco.abrir(pessoa, id);
+      // O recibo é de um envio que já foi cancelado: as linhas não existem mais.
+      if (i.situacao === 'CANCELADA') throw recusa('IMPORTACAO_CANCELADA', 'este envio já foi cancelado; envie a planilha de novo', null, { especie: 'conflito' });
       return { importacao: await publica(i), sugestao: await sugerir(pessoa, i, d, {}) };
     },
 
@@ -112,6 +135,7 @@ export const criarImportador = (porta) => {
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba: number, cabecalho: number, colunas: any[], padroes?: Record<string, string>, gravar_parecidas?: boolean }} p */
     corresponder: async (contexto, pessoa, empresaId, id, { aba, cabecalho, ...pedida }) => {
       const { i, d } = await abrir(pessoa, empresaId, id);
+      exigirNoPrazo(i);
       if (!i.abas[aba]) throw recusa('ABA_DESCONHECIDA', 'esta aba não existe no arquivo', 'aba');
       const linhas = await base.banco.celulas(i, aba);
       if (!linhas.some((/** @type {any} */ l) => l.numero === cabecalho)) throw recusa('CABECALHO_DESCONHECIDO', 'esta linha está vazia ou não existe na aba', 'cabecalho');
@@ -128,6 +152,7 @@ export const criarImportador = (porta) => {
      */
     simular: async (contexto, pessoa, empresaId, id, { validar, escreverRota }) => {
       const { i, d } = await abrir(pessoa, empresaId, id);
+      exigirNoPrazo(i);
       if (!['MAPEADA', 'SIMULADA'].includes(i.situacao)) throw recusa(i.situacao === 'LIDA' ? 'FALTA_CORRESPONDENCIA' : 'IMPORTACAO_FECHADA', i.situacao === 'LIDA' ? 'confirme antes a correspondência das colunas' : 'esta importação já começou a gravar ou terminou', null, { especie: 'conflito' });
       const guardadas = await base.banco.celulas(i, i.aba);
       const { linhas, nao_cadastrados: faltando } = conferirLinhas({
@@ -139,11 +164,26 @@ export const criarImportador = (porta) => {
       /** @type {Record<string, number>} */
       const contagem = {};
       for (const l of linhas) contagem[l.situacao] = (contagem[l.situacao] ?? 0) + 1;
-      const simulacao = { por_situacao: contagem, nao_cadastrados: faltando, ensaio };
+      const avisos = avisosDaSimulacao({ aba: i.aba, mapa: i.correspondencia, abas: i.abas, colunas: lerColunas(guardadas, i.cabecalho, base.documentos) });
+      const simulacao = { por_situacao: contagem, nao_cadastrados: faltando, ensaio, avisos };
       const digest = base.digest({ arquivo: i.arquivo_digest, aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia, vez: i.simulacoes + 1, corpos: linhas.map((l) => [l.numero, l.situacao, l.corpo]) });
       const ok = await base.banco.guardarSimulacao(contexto, i, { digest, simulacao, linhas: linhas.map((l) => ({ id: por.get(l.numero).id, situacao: l.situacao, corpo: l.situacao === 'PRONTA' ? l.corpo : null, motivos: l.motivos, avisos: l.avisos })) });
       if (!ok) throw recusa('IMPORTACAO_MUDOU', 'a importação mudou enquanto era conferida; simule de novo', null, { especie: 'conflito' });
       return { importacao: await publica(await base.banco.abrir(pessoa, id)) };
+    },
+
+    /**
+     * Refaz a conversão destas linhas com as listas e as regras de agora. Volta o motivo de cada uma que não daria mais o
+     * mesmo registro que a pessoa confirmou (a categoria mudou de nome, a unidade foi desativada).
+     * @param {any} contexto @param {any} pessoa @param {string} empresaId @param {any} i @param {any} d @param {any[]} linhas @returns {Promise<Map<string, import('../../../../compartilhado/plataforma/importador/conferir.js').Motivo[]>>}
+     */
+    reconferir: async (contexto, pessoa, empresaId, i, d, linhas) => {
+      if (!linhas.length) return new Map();
+      const { linhas: agora } = conferirLinhas({ linhas, cabecalho: i.cabecalho, mapa: i.correspondencia, destino: d, contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: new Map(), validar: () => [] });
+      const mudaram = linhas.map((l, n) => ({ id: l.id, recibo: l.recibo, igual: Boolean(agora[n].corpo) && base.digest(agora[n].corpo) === base.digest(l.corpo), motivos: agora[n].motivos })).filter((x) => !x.igual);
+      // A que já está no cadastro (o servidor caiu antes de marcar) só precisa ser reconhecida.
+      const jaGravadas = new Set(await base.gravados(pessoa, empresaId, d, mudaram.map((x) => x.recibo)));
+      return new Map(mudaram.filter((x) => !jaGravadas.has(x.recibo)).map((x) => /** @type {[string, any[]]} */ ([x.id, x.motivos])));
     },
 
     /** @param {any} pessoa @param {string} empresaId @param {{ destino?: string, limite?: number, antes?: string }} o */
@@ -168,8 +208,8 @@ export const criarImportador = (porta) => {
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id */
     cancelar: async (contexto, pessoa, empresaId, id) => {
-      const { i } = await abrir(pessoa, empresaId, id);
-      if (!(await base.banco.cancelar(contexto, i))) throw recusa('IMPORTACAO_FECHADA', 'esta importação já terminou, ou está gravando agora; espere alguns segundos e tente de novo', null, { especie: 'conflito' });
+      const { i, d } = await abrir(pessoa, empresaId, id);
+      if (!(await base.banco.cancelar(contexto, i, (tx, recibos) => base.gravados(pessoa, empresaId, d, recibos, tx)))) throw recusa('IMPORTACAO_FECHADA', 'esta importação já terminou, ou está gravando agora; espere alguns segundos e tente de novo', null, { especie: 'conflito' });
       return { importacao: await publica(await base.banco.abrir(pessoa, id)) };
     },
 
@@ -179,10 +219,12 @@ export const criarImportador = (porta) => {
       /** Guarda com nome a correspondência já confirmada desta importação. @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ importacao_id: string, nome: string }} p */
       salvar: async (contexto, pessoa, empresaId, { importacao_id: id, nome }) => {
         const { i, d } = await abrir(pessoa, empresaId, id);
+        const limpo = cortar(semSujeira(nome).replace(/\s+/g, ' ').trim(), 80);
+        if (!limpo) throw recusa('NOME_INVALIDO', 'dê um nome ao modelo', 'nome');
         if (!i.correspondencia || i.situacao === 'CANCELADA') throw recusa('FALTA_CORRESPONDENCIA', 'confirme antes a correspondência das colunas', null, { especie: 'conflito' });
         const documento = paraModelo(i.correspondencia, lerColunas(await base.banco.celulas(i, i.aba), i.cabecalho, base.documentos));
         if (documento.colunas.some((/** @type {any} */ c) => !c.titulo)) throw recusa('COLUNA_SEM_TITULO', 'há uma coluna sem título; o modelo acha as colunas pelo título');
-        return { modelo: modeloPublico(await base.banco.modelos.salvar(contexto, { destino: d.id, nome: nome.trim(), documento })) };
+        return { modelo: modeloPublico(await base.banco.modelos.salvar(contexto, { destino: d.id, nome: limpo, documento })) };
       },
       /** @param {any} contexto @param {any} pessoa @param {string} id */
       excluir: async (contexto, pessoa, id) => {
@@ -195,7 +237,9 @@ export const criarImportador = (porta) => {
 
 const modeloPublico = (/** @type {any} */ m) => ({ id: m.id, destino: m.destino, nome: m.nome, documento: m.documento, criado_por: m.criado_por, atualizado_em: iso(m.updatedAt) });
 /** Só o nome, sem pasta nem caractere de controle. @param {string} nome */
-const nomeLimpo = (nome) => (nome.split(/[\\/]/).pop() ?? '').replace(/[\u0000-\u001f\u007f]|[\uD800-\uDFFF]/gu, '').trim().slice(0, 255) || 'planilha';
+const nomeLimpo = (nome) => cortar(semSujeira((nome.split(/[\\/]/).pop() ?? '').replace(/[\t\n\r]/g, ' ')).trim(), 255) || 'planilha';
+/** "linhas 3, 7 e mais 4". @param {number[]} l */
+const numeros = (l) => (l.length === 1 ? `linha ${l[0]}` : `linhas ${l.slice(0, 10).join(', ')}${l.length > 10 ? ` e mais ${l.length - 10}` : ''}`);
 
 /** A aba que mais parece ser a dos dados: à vista, com títulos conhecidos e mais linhas. @param {any[]} abas */
 const abaSugerida = (abas) => abas.map((a, n) => ({ n, nota: (a.oculta ? 0 : 1e6) + (a.confianca === 'alta' ? 1e5 : 0) + a.linhas })).filter((a) => abas[a.n].linhas).sort((a, b) => b.nota - a.nota || a.n - b.n)[0]?.n ?? 0;

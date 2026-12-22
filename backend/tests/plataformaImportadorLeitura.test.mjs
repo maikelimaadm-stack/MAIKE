@@ -3,11 +3,12 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  LIMITES, acharCabecalho, acharModelo, conferirCorrespondencia, conferirLinhas, lerColunas, lerPlanilha, listaDeNomes, paraModelo, sugerirCorrespondencia, textoDaCelula,
+  LIMITES, acharCabecalho, acharModelo, avisosDaSimulacao, conferirCorrespondencia, conferirLinhas, lerColunas, lerPlanilha, listaDeNomes, paraModelo, repeticoes, sugerirCorrespondencia, textoDaCelula,
 } from '../../compartilhado/plataforma/importador/index.js';
 import { converter, formatoDaColuna, pistaDaData, pistaDoNumero } from '../../compartilhado/plataforma/importador/valores.js';
-import { formatoEhData, numeroDaPlanilha } from '../../compartilhado/plataforma/importador/xlsx.js';
-import { percorrerXml } from '../../compartilhado/plataforma/importador/xml.js';
+import { formatoEhData } from '../../compartilhado/plataforma/importador/mascaras.js';
+import { numeroDaPlanilha } from '../../compartilhado/plataforma/importador/xlsx.js';
+import { atributo, percorrerXml } from '../../compartilhado/plataforma/importador/xml.js';
 import { DESTINOS_PREPARADOS } from '../src/plataforma/importador/destinosPreparados.js';
 import { oQueFazer } from '../src/plataforma/importador/gravar.js';
 import { DESTINOS } from '../src/plataforma/porta/destinos/index.js';
@@ -70,7 +71,7 @@ describe('XLSX', () => {
     assert.deepEqual(celulas(x), [
       ['Nome', 'Valor', 'Data'],
       ['Ração & sal', { n: '12.3' }, { d: '2025-12-31' }],
-      ['Sal fino', { n: '0.0015' }, { d: '2025-12-31T12:00' }],
+      ['Sal fino', { n: '0.0015', s: 'r$' }, { d: '2025-12-31T12:00' }],
       [{ b: true }, { e: 'CALCULO' }, { e: 'DATA' }],
       ['só texto', { n: '7891234567895' }, { d: '2026-01-02' }],
     ]);
@@ -153,6 +154,76 @@ describe('arquivo malicioso', () => {
   });
 });
 
+describe('texto feito para gastar tempo ou memória', () => {
+  /** Roda e devolve o que deu, exigindo que não passe de um segundo. */
+  const depressa = (fn) => { const de = Date.now(); let r; try { r = fn(); } catch (e) { r = e.codigo ?? e; } const ms = Date.now() - de; assert.ok(ms < 1000, `${ms} ms`); return r; };
+  const aba = (dentro) => montarXlsx([{ nome: 'A', linhas: [['x']] }], { trocar: { 'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1">${dentro}</row></sheetData></worksheet>` } });
+  test('etiqueta enorme é recusada; muitas no tamanho aceito são lidas uma vez só', () => {
+    assert.equal(depressa(() => ler(aba(`<c ${'a'.repeat(80_000)}><v>1</v></c>`), 'a.xlsx')), 'ARQUIVO_RECUSADO');
+    depressa(() => ler(aba(`<c ${'a'.repeat(16_000)}><v>1</v></c>`.repeat(300)), 'a.xlsx'));
+    assert.equal(atributo(' a="1" x:b = \'2>\' c="&amp;"', 'b'), '2>');
+    assert.equal(atributo(' a="1" solto c="3"', 'c'), null, 'atributo torto encerra a etiqueta');
+  });
+  test('texto grande de célula não trava o reconhecimento nem a conversão', () => {
+    const piores = [`a${' '.repeat(1990)}1${' '.repeat(1990)}xxxxx`, `a@${'a.'.repeat(1990)}@`, '('.repeat(3990), '1 '.repeat(1990), `1${' '.repeat(1990)}abc${' '.repeat(1990)}x`, `5${'/'.repeat(3990)}`, '1.'.repeat(1990)];
+    for (const p of piores) {
+      const { linhas } = depressa(() => csv(`Produto;${p}\n${`${p};KG\n`.repeat(500)}`).abas[0]);
+      depressa(() => { for (const d of DESTINOS) sugerirCorrespondencia(lerColunas(linhas, 1, portaDoImportador.documentos), d); });
+      depressa(() => { for (const tipo of ['texto', 'codigo', 'decimal', 'dinheiro', 'data', 'booleano', 'documento', 'email', 'opcao']) for (let n = 0; n < 100; n += 1) converter({ id: 'x', nome: 'X', tipo, varios: true }, p, null, { documentos: portaDoImportador.documentos, listas: { x: listaDeNomes([]) }, moeda: 'BRL' }); });
+    }
+    assert.equal(converter({ id: 'e', nome: 'E', tipo: 'email' }, 'a.b@c.com.br', null, {}).valor, 'a.b@c.com.br');
+    assert.equal(numeroDaPlanilha('9'.repeat(1_000_000)), null);
+  });
+  test('o texto repetido conta em cada célula, e nas mescladas também', () => {
+    const cheia = Array.from({ length: 4000 }, () => Array.from({ length: 30 }, () => 'x'.repeat(4000)));
+    assert.equal((() => { try { return ler(montarXlsx([{ nome: 'A', linhas: cheia }]), 'a.xlsx'); } catch (e) { return e.codigo; } })(), 'ARQUIVO_GRANDE');
+    const limites = { ...LIMITES, letras: 100 };
+    const mesclada = montarXlsx([{ nome: 'A', linhas: [['x'.repeat(40), 'a'], [null, 'b'], [null, 'c']], extra: '<mergeCells><mergeCell ref="A1:A3"/></mergeCells>' }]);
+    assert.throws(() => ler(mesclada, 'a.xlsx', { limites }), recusa('ARQUIVO_GRANDE'));
+    assert.equal(ler(mesclada, 'a.xlsx').abas[0].linhas[2].celulas[0].length, 40);
+  });
+  test('mescla da coluna inteira anda só pelas linhas que existem, e as outras mesclas continuam valendo', () => {
+    const x = ler(montarXlsx([{ nome: 'A', linhas: [['Tipo', 'Nome', 'z'], ['Trator', 'T1', 'q'], [null, 'T2'], [null, 'T3']], extra: '<mergeCells><mergeCell ref="C2:C1048576"/><mergeCell ref="A2:A4"/><mergeCell ref="B1:C1"/></mergeCells>' }]), 'a.xlsx');
+    assert.deepEqual(celulas(x), [['Tipo', 'Nome', 'z'], ['Trator', 'T1', 'q'], ['Trator', 'T2', 'q'], ['Trator', 'T3', 'q']]);
+    assert.deepEqual(x.avisos, []);
+  });
+});
+
+describe('o que a planilha mostra e o arquivo guarda de outro jeito', () => {
+  const FORMATOS = ['General', '00000\\-000', '&quot;US$&quot; #,##0.00', '[$US$-409]#,##0.00', '[$R$-416] #,##0.00', '0.00', '0.00&quot; kg&quot;', '[$-416]00'];
+  const estilos = `<styleSheet><numFmts>${FORMATOS.map((f, n) => `<numFmt numFmtId="${200 + n}" formatCode="${f}"/>`).join('')}</numFmts><cellXfs>${FORMATOS.map((_, n) => `<xf numFmtId="${200 + n}"/>`).join('')}</cellXfs></styleSheet>`;
+  const valores = (...linha) => celulas(ler(montarXlsx([{ nome: 'A', linhas: [['t'], linha] }], { trocar: { 'xl/styles.xml': estilos } }), 'a.xlsx'))[1];
+  test('zeros do formato, moeda do formato e célula de texto sem valor', () => {
+    const v = valores({ v: '1310100', s: 1 }, { v: '10', s: 2 }, { v: '10', s: 3 }, { v: '10', s: 4 }, { v: '10', s: 5 }, { v: '10', s: 6 }, { v: '5', s: 7 }, { v: '78550000', s: 1 });
+    assert.deepEqual(v, [{ n: '1310100', t: '01310100' }, { n: '10', s: 'us$' }, { n: '10', s: 'us$' }, { n: '10', s: 'r$' }, { n: '10' }, { n: '10' }, { n: '5', t: '05' }, { n: '78550000' }]);
+    const cep = destino('parceiros').campos.find((c) => c.id === 'cep');
+    const custo = destino('parceiros').campos.find((c) => c.id === 'funcionario_custo_hora');
+    assert.equal(converter(cep, v[0], null, {}).valor, '01310100');
+    assert.equal(textoDaCelula(v[0]), '01310100');
+    assert.deepEqual(v.slice(1, 4).map((c) => converter(custo, c, null, { moeda: 'BRL' })).map((r) => r.erro?.codigo ?? r.valor), ['MOEDA_DIFERENTE', 'MOEDA_DIFERENTE', '10']);
+    assert.equal(converter(custo, v[1], null, { moeda: 'USD' }).valor, '10');
+    assert.deepEqual(celulas(ler(montarXlsx([{ nome: 'A', linhas: [['primeiro', 'b'], [{ xml: '<c r="REF" t="s"/>' }, 'c'], [{ xml: '<c r="REF" t="s"><v></v></c>' }, 'd']] }]), 'a.xlsx')), [['primeiro', 'b'], [null, 'c'], [null, 'd']]);
+  });
+  test('código com mais de 15 algarismos e texto que virou data são recusados', () => {
+    const [longo, certo] = valores({ v: '12345678901234567' }, { v: '789123456789512' });
+    for (const tipo of ['codigo', 'texto']) {
+      assert.equal(converter({ id: 'x', nome: 'X', tipo }, longo, null, {}).erro.codigo, 'CODIGO_CORTADO', tipo);
+      assert.equal(converter({ id: 'x', nome: 'X', tipo }, certo, null, {}).valor, '789123456789512');
+      assert.equal(converter({ id: 'x', nome: 'X', tipo }, { d: '2026-10-07' }, null, {}).erro.codigo, 'CODIGO_CORTADO', tipo);
+      assert.equal(converter({ id: 'x', nome: 'X', tipo }, { n: '0.123456789012345' }, null, {}).valor, '0.123456789012345');
+    }
+  });
+  test('data de texto torta e nome de aba com emoji no corte não levam lixo para o banco', () => {
+    assert.deepEqual(valores({ v: 'x\u0000y', t: 'd' }, { v: '2026-01-02T10:30:00', t: 'd' }), [{ e: 'DATA' }, { d: '2026-01-02T10:30' }]);
+    const { nome } = ler(montarXlsx([{ nome: `${'x'.repeat(59)}😀abc`, linhas: [['a']] }]), 'a.xlsx').abas[0];
+    assert.equal(nome, `${'x'.repeat(59)}😀`);
+  });
+  test('as linhas ocultas são contadas', () => {
+    const x = ler(montarXlsx([{ nome: 'A', linhas: [['x']] }], { trocar: { 'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2" hidden="1"><c r="A2"><v>2</v></c></row><row r="3" hidden="true"/></sheetData></worksheet>' } }), 'a.xlsx');
+    assert.deepEqual(x.abas[0].ocultas, [2]);
+  });
+});
+
 describe('datas e números: a coluna decide, a dúvida vai para a pessoa', () => {
   test('datas', () => {
     assert.deepEqual(['25/04/2026', '04/25/2026', '05/04/2026', '2026-04-05', '05/05/2026', '31/02/2026', 'abc', '5-abr-26', '15 de março de 2026'].map(pistaDaData), ['dma', 'mda', 'ambiguo', 'tanto_faz', 'tanto_faz', null, null, 'tanto_faz', 'tanto_faz']);
@@ -161,6 +232,11 @@ describe('datas e números: a coluna decide, a dúvida vai para a pessoa', () =>
     assert.deepEqual(f('05/04/2026', '06/04/2026'), ['ambiguo', null]);
     assert.deepEqual(f('25/04/2026', '04/25/2026'), ['misturado', null]);
     assert.deepEqual(f('2026-04-05', { d: '2026-04-05' }), ['tanto_faz', null]);
+    const g = (...c) => { const r = formatoDaColuna(c, pistaDaData); return [r.situacao, r.formato, r.trocadas]; };
+    assert.deepEqual(g({ d: '2026-05-04' }, '04/25/2026'), ['misturado', null, 1], 'CSV de fora aberto aqui: "04/05" virou 4 de maio e "04/25" ficou texto');
+    assert.deepEqual(g({ d: '2026-05-24' }, { d: '2026-05-04' }, '04/25/2026'), ['misturado', null, 2]);
+    assert.deepEqual(g({ d: '2026-05-04' }, '25/04/2026'), ['misturado', null, 1], 'o contrário também acontece');
+    assert.deepEqual(g({ d: '2026-05-24' }, '25/04/2026'), ['certo', 'dma', undefined], 'uma data de verdade depois do dia 12 mostra que não houve troca');
     const data = { id: 'd', nome: 'D', tipo: 'data' };
     assert.equal(converter(data, '05/04/2026', 'dma', {}).valor, '2026-04-05');
     assert.equal(converter(data, '05/04/2026', 'mda', {}).valor, '2026-05-04');
@@ -168,6 +244,17 @@ describe('datas e números: a coluna decide, a dúvida vai para a pessoa', () =>
     assert.equal(converter(data, '25/04/2026', 'mda', {}).erro.codigo, 'DATA_INVALIDA');
     assert.equal(converter(data, '05/04/98 10:30', 'dma', {}).valor, '1998-04-05');
     assert.equal(converter(data, { d: '2026-04-05T10:00' }, 'mda', {}).valor, '2026-04-05', 'data de verdade não depende da escolha');
+  });
+  test('nascimento e compra não são depois de hoje; o ano com dois algarismos aparece por inteiro', () => {
+    const contexto = { ultimo_dia: '2027-06-15' };
+    for (const [d, id] of [['parceiros', 'data_nascimento'], ['maquinas', 'data_aquisicao']]) {
+      const campo = destino(d).campos.find((c) => c.id === id);
+      const c = (v) => converter(campo, v, 'dma', contexto);
+      for (const v of ['25/04/45', '25/04/2045', '25-abr-45', { d: '2045-04-25' }, '16/06/2027']) assert.equal(c(v).erro?.codigo, 'DATA_NO_FUTURO', JSON.stringify(v));
+      assert.match(c('25/04/45').erro.mensagem, /quatro/);
+      assert.deepEqual(c('25/04/80'), { valor: '1980-04-25', aviso: 'o ano com dois algarismos foi lido como 1980' });
+      assert.deepEqual([c('25/04/1945'), c('15/06/2027')], [{ valor: '1945-04-25' }, { valor: '2027-06-15' }]);
+    }
   });
   test('números e dinheiro', () => {
     assert.deepEqual(['1,5', '1.5', '1.234', '1,234', '0,500', '1.234,56', '1,234.56', '1.234.567', '12', 'R$ 1.234,50', '1.2.3', 'x', '1 234,5'].map(pistaDoNumero), ['virgula', 'ponto', 'ambiguo', 'ambiguo', 'virgula', 'virgula', 'ponto', 'virgula', 'tanto_faz', 'virgula', null, null, 'virgula']);
@@ -230,6 +317,19 @@ describe('cabeçalho, sugestão e modelo', () => {
     assert.deepEqual([p[0].confianca, p[1].confianca], ['alta', 'media'], 'pelo conteúdo a confiança é menor');
     assert.deepEqual(sugerir(['Máquina', 'Horímetro', 'Ano', 'Placa'], destino('maquinas'), ['Trator', '1500', '2015', 'ABC1D23']).map((s) => s.campo), ['nome', 'leitura_inicial', 'ano_fabricacao', 'placa']);
   });
+  test('o conteúdo desmente o título: código não é nome, número de lote não é sim ou não, telefone não é responsável', () => {
+    const sugerir = (texto, d = produtos) => { const { linhas } = csv(texto).abas[0]; return sugerirCorrespondencia(lerColunas(linhas, 1, portaDoImportador.documentos), d).map((x) => [x.campo, x.confianca]); };
+    assert.deepEqual(sugerir('Item;Descrição;Un\n901;Sal mineral 80;KG\n902;Ureia;KG').map(([c]) => c), [null, 'nome_produto', 'unidade_medida']);
+    assert.deepEqual(sugerir('Item;Descrição;Un\nA-01;Sal mineral 80;KG\nA-02;Ureia;KG').map(([c]) => c), [null, 'nome_produto', 'unidade_medida']);
+    assert.deepEqual(sugerir('Item;Un\n901;KG\n902;KG')[0], ['nome_produto', 'baixa'], 'sem outra coluna, sugere com dúvida');
+    assert.deepEqual(sugerir('Produto;Descrição;Un\nSal;fino;KG\nUreia;granulada;KG').map(([c]) => c), ['nome_produto', 'descricao', 'unidade_medida']);
+    for (const lote of ['1;L-22', 'L-21;L-22', '1;1', '301;302']) { const [a, b] = lote.split(';'); assert.deepEqual(sugerir(`Produto;Un;Lote\nSal;KG;${a}\nUreia;KG;${b}`)[2], [null, null], lote); }
+    for (const lote of ['Sim;Não', '1;0', 'S;N', 'x;']) { const [a, b] = lote.split(';'); assert.deepEqual(sugerir(`Produto;Un;Lote\nSal;KG;${a}\nUreia;KG;${b}`)[2], ['controla_lote', 'alta'], lote); }
+    const p = (texto) => sugerir(texto, destino('parceiros')).map(([c]) => c);
+    assert.deepEqual(p('Fornecedor;Contato\nLoja A;(66) 99999-1234\nLoja B;66988881234'), ['nome', 'telefone']);
+    assert.deepEqual(p('Fornecedor;Contato;Telefone\nLoja A;(66) 99999-1234;(66) 3531-1234\nLoja B;66 98888-1234;(66) 3531-1235'), ['nome', null, 'telefone']);
+    assert.deepEqual(p('Fornecedor;Contato;CEP\nLoja A;Ana;78550-000\nLoja B;José;78550-001'), ['nome', 'nome_responsavel', 'cep']);
+  });
   test('o modelo acha as colunas pelo título, em outra ordem, e não serve se faltar uma', () => {
     const cols = (t) => lerColunas([{ numero: 1, celulas: t }, { numero: 2, celulas: t.map(() => 'x') }], 1);
     const documento = paraModelo({ colunas: [{ coluna: 0, campo: 'nome_produto', formato: null }, { coluna: 2, campo: 'estoque_minimo', formato: 'ponto' }], padroes: { unidade_medida: 'KG' } }, cols(['Material', 'X', 'Mínimo']));
@@ -259,6 +359,49 @@ describe('correspondência e conferência', () => {
     assert.deepEqual(p({ colunas: [NOME, UN, { coluna: 2, campo: 'estoque_minimo', formato: 'virgula' }] }), []);
     assert.deepEqual(p({ colunas: [NOME, UN, { coluna: 2, campo: 'estoque_minimo', formato: 'dma' }] }), ['FORMATO_INVALIDO']);
     assert.deepEqual(p({ colunas: [NOME, UN, { coluna: 1, campo: 'marca' }, { coluna: 2, campo: 'nome_produto' }, { coluna: 9, campo: 'marca' }, { coluna: 2, campo: 'constructor' }] }), ['COLUNA_REPETIDA', 'CAMPO_REPETIDO', 'COLUNA_DESCONHECIDA', 'CAMPO_DESCONHECIDO']);
+  });
+  test('escolha contra o que a coluna prova é problema, e a mistura com datas de verdade é explicada', () => {
+    const maquinas = destino('maquinas');
+    const listas = { tipo: listaDeNomes([{ valor: { id: 't', natureza: 'MAQUINA' }, nomes: ['Trator'] }]) };
+    const p = (data, formato, extra = []) => {
+      const colunas = lerColunas([{ numero: 1, celulas: ['Nome', 'Compra', 'Valor'] }, ...data.map((d, n) => ({ numero: n + 2, celulas: [`T${n}`, d, '1.234,50'] }))], 1);
+      return conferirCorrespondencia({ colunas: [{ coluna: 0, campo: 'nome' }, { coluna: 1, campo: 'data_aquisicao', formato }, ...extra], padroes: { tipo: 'Trator' } }, { destino: maquinas, colunas, contexto: { listas, moeda: 'BRL' } });
+    };
+    assert.deepEqual(p(['05/04/2020', '04/25/2020'], 'dma').problemas.map((x) => [x.codigo, x.coluna]), [['FORMATO_CONTRARIO', 1]]);
+    assert.deepEqual(p(['05/04/2020', '04/25/2020'], 'mda').problemas, []);
+    assert.equal(p(['05/04/2020', '04/25/2020'], null).mapa.colunas[1].formato, 'mda');
+    assert.deepEqual(p(['25/04/2020'], 'dma', [{ coluna: 2, campo: 'valor_aquisicao', formato: 'ponto' }]).problemas.map((x) => x.codigo), ['FORMATO_CONTRARIO']);
+    const misto = p([{ d: '2020-05-04' }, '04/25/2020'], null).problemas;
+    assert.equal(misto[0].codigo, 'FORMATO_MISTURADO');
+    assert.match(misto[0].mensagem, /trocados/);
+    assert.deepEqual(p([{ d: '2020-05-04' }, '04/25/2020'], 'mda').problemas, [], 'avisada, a pessoa escolhe');
+  });
+  test('avisos da simulação: outras abas, colunas soltas, linhas ocultas e datas que podem estar trocadas', () => {
+    const colunas = lerColunas([{ numero: 1, celulas: ['Nome', 'Cor', '52998224725', 'Compra', null] }, { numero: 2, celulas: ['A', 'azul', 'x', { d: '2020-05-04' }, 'z'] }, { numero: 3, celulas: ['B', null, null, '04/25/2020'] }], 1);
+    const abas = [{ nome: 'A', linhas: 3, ocultas: 2 }, { nome: 'B', linhas: 9 }, { nome: 'C', linhas: 0 }];
+    const a = avisosDaSimulacao({ aba: 0, abas, colunas, mapa: { colunas: [{ coluna: 0, campo: 'nome' }, { coluna: 3, campo: 'data_aquisicao', formato: 'mda' }] } });
+    assert.equal(a.length, 4);
+    assert.match(a[0], /só a aba "A" entra; ficam de fora: "B" \(9 linhas\)$/);
+    assert.match(a[1], /: "Cor", coluna 3, coluna 5$/, 'título que parece documento não é repetido');
+    assert.match(a[2], /2 linhas estão ocultas/);
+    assert.match(a[3], /"Compra".*trocados/);
+    assert.deepEqual(avisosDaSimulacao({ aba: 0, abas: [{ nome: 'A', linhas: 3 }], colunas: colunas.slice(0, 1), mapa: { colunas: [{ coluna: 0, campo: 'nome' }] } }), []);
+  });
+  test('o resumo do que não está no cadastro não guarda documento nem contato, e não parte emoji', () => {
+    const emoji = `${'x'.repeat(119)}😀 abc`;
+    const { nao_cadastrados: faltam } = conferir(`Nome;Un;Cat\nA;KG;529.982.247-25\nB;KG;a@b.com\nC;KG;${emoji}`, { colunas: [NOME, UN, { coluna: 2, campo: 'categoria' }] });
+    assert.deepEqual(faltam.map((f) => [f.valor, f.linhas]), [['(documento ou contato: veja nas linhas)', 2], [`${'x'.repeat(119)}😀`, 1]]);
+    const colunas = lerColunas(linhasDe('Nome;Un\nA;KG'), 1);
+    assert.deepEqual(conferirCorrespondencia({ colunas: [NOME, UN], padroes: { observacoes: ' a\u0000b\uD83D ' } }, { destino: produtos, colunas, contexto }).mapa.padroes, { observacoes: 'ab' });
+  });
+  test('máquina: só o mesmo sinal, diferente, prova que são duas', () => {
+    const { chaves } = destino('maquinas');
+    const achar = (a, b) => repeticoes(chaves({ nome: 'Toyota', ...a }), new Map(), new Map(chaves({ nome: 'TOYOTA', ...b }).map((k) => [k.chave, [{ id: 'x', rotulo: 'nº 1', distingue: k.distingue }]]))).map((x) => x.forca);
+    assert.deepEqual(achar({ placa: 'ABC1D23' }, { chassi: '9BWZZZ377VT004251' }), ['parecida'], 'um tem placa e o outro, chassi: podem ser a mesma');
+    assert.deepEqual(achar({ placa: 'ABC1D23' }, { placa: 'ABC1D24' }), []);
+    assert.deepEqual(achar({ codigo_frota: '1', placa: 'ABC1D23' }, { codigo_frota: '2', chassi: 'X' }), []);
+    assert.deepEqual(achar({}, { placa: 'ABC1D24' }), ['parecida']);
+    assert.deepEqual(achar({ placa: 'abc-1d23' }, { placa: 'ABC1D23' }), ['igual']);
   });
   test('pronta, com erro (linha e coluna), repetida no arquivo e no cadastro, cabeçalho repetido', () => {
     const existentes = new Map([['nome=UREIA', [{ id: 'x', rotulo: 'nº 7' }]]]);

@@ -24,7 +24,8 @@ export const EXECUTAVEIS = Object.freeze(CATALOGO.operacoes.filter((op) => opera
 const ID_SEGURO = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
- * @typedef {(metodo: 'POST'|'PATCH'|'DELETE', url: string, corpo: Record<string, unknown>, opcoes?: { ensaio?: boolean }) => Promise<{ statusCode: number, body: string }>} EscreverRota
+ * @typedef {{ de: number, restam: number, renova_s: number|null }} Cota o limite de taxa da sessão: quantos pedidos por janela, quantos restam e quando ela recomeça
+ * @typedef {(metodo: 'POST'|'PATCH'|'DELETE', url: string, corpo: Record<string, unknown>, opcoes?: { ensaio?: boolean }) => Promise<{ statusCode: number, body: string, cota?: Cota|null }>} EscreverRota
  */
 /**
  * D-PROD-607: roda os passos na rota real, em ordem, numa transação que volta atrás (nada fica gravado). Cada passo

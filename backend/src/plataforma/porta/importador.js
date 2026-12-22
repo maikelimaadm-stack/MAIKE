@@ -8,6 +8,7 @@ import { emEnsaioDesfeito, getPrismaClient } from '../../database/prismaClient.j
 import { formatoDaRota } from '../../modules/assistente/assistenteEnsaio.js';
 import { cnpjValido, cpfValido } from '../../modules/fornecedores/fornecedorDominio.js';
 import { montarDestinos } from '../importador/contratoDestino.js';
+import { agoraDoServidor, normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { diaDaEmpresa } from './acesso.js';
 import { DESTINOS } from './destinos/index.js';
 import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido } from './executorDeOperacoes.js';
@@ -63,6 +64,8 @@ export const portaDoImportador = Object.freeze({
       listas: await d.listas(db, { clienteId, empresaId }), documentos: DOCUMENTOS, moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL',
       // Só quem confere data precisa do fuso da fazenda; sem ele, os outros cadastros seguem.
       get hoje() { return diaDaEmpresa(/** @type {any} */ (empresa)); },
+      // O limite de nascimento e compra. Sem fuso, o dia mais adiantado do mundo: serve para achar o ano errado.
+      get ultimo_dia() { return normalizarFusoIana(empresa?.fuso_horario) ? diaDaEmpresa(/** @type {any} */ (empresa)) : new Date(agoraDoServidor().getTime() + 14 * 3_600_000).toISOString().slice(0, 10); },
     };
   },
   /**
@@ -74,6 +77,12 @@ export const portaDoImportador = Object.freeze({
     if (desta.size) for (const [k, l] of m) { const fora = l.filter((x) => !desta.has(x.id)); if (fora.length) m.set(k, fora); else m.delete(k); }
     return m;
   },
+
+  /**
+   * Destes recibos, os que já viraram registro no cadastro. `db`: a transação de quem pergunta, se houver.
+   * @param {{ clienteId: string }} pessoa @param {string} empresaId @param {import('../importador/contratoDestino.js').Destino} d @param {string[]} recibos @param {any} [db] @returns {Promise<string[]>}
+   */
+  gravados: async ({ clienteId }, empresaId, d, recibos, db = getPrismaClient()) => (recibos.length ? d.gravados(db, { clienteId, empresaId }, recibos) : []),
 
   /**
    * A conferência de campos da própria rota (tamanhos, formatos e campos aceitos), sem chamá-la: serve para todas as linhas.
@@ -107,13 +116,16 @@ export const portaDoImportador = Object.freeze({
     }
   },
 
-  /** Grava uma linha pela rota real. Queda no meio volta como 500: não dá para saber se gravou, e o recibo resolve. @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota @returns {Promise<any>} */
+  /** Grava uma linha pela rota real. Queda no meio volta como 500: não dá para saber se gravou, e o recibo resolve. `cota`: o que resta do limite da sessão. @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota @returns {Promise<any>} */
   gravarLinha: async (op, linha, escreverRota) => {
     const { url, pedido } = pedidoDaLinha(op, linha);
+    /** @type {import('./executorDeOperacoes.js').Cota|null} */
+    let cota = null;
     try {
-      return await executarPedido(op, { url, corpo: pedido }, escreverRota);
+      const r = await executarPedido(op, { url, corpo: pedido }, async (...p) => { const x = await escreverRota(...p); cota = x.cota ?? null; return x; });
+      return { ...r, cota };
     } catch {
-      return { lancado: false, status: 500, mensagem: 'o sistema não respondeu', code: null };
+      return { lancado: false, status: 500, mensagem: 'o sistema não respondeu', code: null, cota };
     }
   },
   banco: importacoesNoBanco,

@@ -2,16 +2,18 @@
  * Importador — a correspondência confirmada pela pessoa e a conferência de cada linha: pronta, repetida ou com erro.
  * Não grava e não consulta: as listas, o que já existe e a conferência da rota chegam prontos.
  */
-import { chaveDoTexto } from './celulas.js';
+import { chaveDoTexto, cortar, pareceDeGente, semSujeira } from './celulas.js';
 import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter } from './valores.js';
 
 /** @typedef {import('./reconhecer.js').Campo} Campo @typedef {import('./reconhecer.js').ColunaVista} ColunaVista @typedef {import('./xlsx.js').LinhaLida} LinhaLida */
 /** @typedef {{ codigo: string, mensagem: string, campo?: string|null, coluna?: number|null }} Motivo */
 /**
  * `igual`: o sistema recusaria, ou é a mesma coisa; `parecida`: a pessoa pode mandar gravar. `nome` completa a frase "mesmo
- * CPF da linha 12". `distingue`: com os dois lados preenchidos e diferentes (dois CNPJ), o nome igual não é repetição.
- * @typedef {{ chave: string, nome: string, forca: 'igual'|'parecida', distingue?: string|null }} ChaveDaLinha
- * @typedef {{ rotulo: string, id?: string, distingue?: string|null }} JaExiste
+ * CPF da linha 12". `distingue`: os sinais de cada lado, por nome (`{ placa, chassi }`); o nome igual só não é repetição se os
+ * dois lados têm o MESMO sinal e ele difere. Um com placa e o outro com chassi podem ser a mesma máquina.
+ * @typedef {Record<string, string>|null} Sinais
+ * @typedef {{ chave: string, nome: string, forca: 'igual'|'parecida', distingue?: Sinais }} ChaveDaLinha
+ * @typedef {{ rotulo: string, id?: string, distingue?: Sinais }} JaExiste
  */
 /**
  * @typedef {{ id: string, nome: string, campos: readonly Campo[], um_destes?: ReadonlyArray<{ campos: readonly string[], mensagem: string }>,
@@ -22,6 +24,10 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter } from './valores.js';
 
 const FORMATOS = Object.freeze({ data: FORMATOS_DE_DATA, inteiro: FORMATOS_DE_NUMERO, decimal: FORMATOS_DE_NUMERO, dinheiro: FORMATOS_DE_NUMERO });
 const NAO_CADASTRADOS = 50;
+/** No lugar do nome que parece documento, telefone ou e-mail: o resumo fica guardado, e a linha já diz onde está. */
+const ESCONDIDO = '(documento ou contato: veja nas linhas)';
+/** Como cada escrita se diz para a pessoa. */
+const ESCRITAS = Object.freeze({ dma: 'a data começa pelo dia', mda: 'a data começa pelo mês', virgula: 'a vírgula separa as casas', ponto: 'o ponto separa as casas' });
 
 /**
  * Confere a correspondência e devolve a que vale, com a escrita de cada coluna decidida pelo conteúdo quando ele prova.
@@ -49,22 +55,29 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
     const aceitos = Object.hasOwn(FORMATOS, campo.tipo) ? FORMATOS[/** @type {keyof typeof FORMATOS} */ (campo.tipo)] : null;
     if (m.formato && !aceitos?.includes(m.formato)) { falha('FORMATO_INVALIDO', 'este formato não serve para o campo'); continue; }
     const visto = aceitos ? (campo.tipo === 'data' ? coluna.data : coluna.numero) : null;
+    // Escolha contra o que a coluna prova (a de um modelo salvo, quase sempre) trocaria dia e mês sem ninguém ver.
+    if (m.formato && visto?.situacao === 'certo' && visto.formato !== m.formato) {
+      falha('FORMATO_CONTRARIO', `o conteúdo da coluna mostra que ${ESCRITAS[/** @type {keyof typeof ESCRITAS} */ (visto.formato)]}, e a escolha diz que ${ESCRITAS[/** @type {keyof typeof ESCRITAS} */ (m.formato)]}; troque a escolha ou corrija a planilha`);
+      continue;
+    }
     const formato = m.formato ?? visto?.formato ?? null;
     if (aceitos && !formato && (visto?.situacao === 'ambiguo' || visto?.situacao === 'misturado')) {
       const duvida = campo.tipo === 'data' ? 'a data começa pelo dia ou pelo mês' : 'a vírgula separa as casas ou o milhar';
-      falha(visto.situacao === 'ambiguo' ? 'FORMATO_AMBIGUO' : 'FORMATO_MISTURADO', visto.situacao === 'ambiguo' ? `não dá para saber se ${duvida}; escolha` : `a coluna mistura as duas escritas; escolha se ${duvida}, e as linhas da outra viram erro`);
+      if (visto.trocadas) falha('FORMATO_MISTURADO', `a coluna mistura textos com datas de verdade, e nas datas de verdade (${visto.trocadas}) o dia e o mês podem ter sido trocados quando o arquivo foi aberto; confira na planilha e escolha se ${duvida}`);
+      else falha(visto.situacao === 'ambiguo' ? 'FORMATO_AMBIGUO' : 'FORMATO_MISTURADO', visto.situacao === 'ambiguo' ? `não dá para saber se ${duvida}; escolha` : `a coluna mistura as duas escritas; escolha se ${duvida}, e as linhas da outra viram erro`);
     }
     mapa.push({ coluna: m.coluna, campo: m.campo, formato });
   }
   /** @type {Record<string, string>} */
   const padroes = {};
-  for (const [id, texto] of Object.entries(pedida.padroes ?? {})) {
+  for (const [id, escrito] of Object.entries(pedida.padroes ?? {})) {
+    const texto = semSujeira(escrito).trim();
     const campo = campos.get(id);
     if (!campo) { problemas.push({ codigo: 'CAMPO_DESCONHECIDO', mensagem: 'este campo não existe neste cadastro', campo: id }); continue; }
-    if (!String(texto).trim()) continue;
-    const r = converter(campo, String(texto), null, contexto);
+    if (!texto) continue;
+    const r = converter(campo, texto, null, contexto);
     if (r.erro) problemas.push({ codigo: r.erro.codigo, mensagem: `valor para todas as linhas: ${r.erro.mensagem}`, campo: id });
-    padroes[id] = String(texto).trim();
+    padroes[id] = texto;
   }
   const tem = (/** @type {string} */ id) => usados.campo.has(id) || Object.hasOwn(padroes, id);
   for (const c of destino.campos) if (c.obrigatorio && !tem(c.id)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `falta dizer qual coluna é "${c.nome}", ou um valor para todas as linhas`, campo: c.id });
@@ -109,9 +122,10 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
       if (c.erro) {
         r.motivos.push({ ...c.erro, mensagem: `${campo.nome}: ${c.erro.mensagem}`, campo: campo.id, coluna });
         if (c.erro.codigo === 'NAO_CADASTRADO' && typeof celula === 'string') {
-          const k = `${campo.id}|${chaveDoTexto(celula)}`;
+          const valor = pareceDeGente(celula) ? ESCONDIDO : cortar(celula, 120);
+          const k = `${campo.id}|${chaveDoTexto(valor)}`;
           const f = faltando.get(k);
-          if (f) f.linhas += 1; else if (faltando.size < NAO_CADASTRADOS) faltando.set(k, { campo: campo.id, valor: celula.slice(0, 120), linhas: 1 });
+          if (f) f.linhas += 1; else if (faltando.size < NAO_CADASTRADOS) faltando.set(k, { campo: campo.id, valor, linhas: 1 });
         }
         continue;
       }
@@ -149,7 +163,7 @@ export const repeticoes = (chaves, noArquivo, existentes) => {
   /** @type {Array<Motivo & { forca: string }>} */
   const achadas = [];
   for (const k of chaves) {
-    const igual = (/** @type {Map<string, JaExiste[]>} */ m) => m.get(k.chave)?.find((x) => !(k.distingue && x.distingue && k.distingue !== x.distingue));
+    const igual = (/** @type {Map<string, JaExiste[]>} */ m) => m.get(k.chave)?.find((x) => !Object.entries(k.distingue ?? {}).some(([s, v]) => v && x.distingue?.[s] && x.distingue[s] !== v));
     const cadastro = igual(existentes);
     const linha = cadastro ? null : igual(noArquivo);
     if (cadastro) achadas.push({ codigo: 'JA_CADASTRADA', mensagem: `${k.nome} de um cadastro que já existe (${cadastro.rotulo})`, forca: k.forca });
@@ -160,3 +174,26 @@ export const repeticoes = (chaves, noArquivo, existentes) => {
 };
 /** O motivo como fica guardado na linha. @param {Motivo & { forca: string }} m @returns {Motivo} */
 export const semForca = ({ codigo, mensagem }) => ({ codigo, mensagem });
+
+/**
+ * O que fica de fora ou merece um olhar antes de gravar: outras abas, colunas sem campo, linhas escondidas e datas que podem
+ * estar trocadas. Nada disso impede; em silêncio é que viraria perda.
+ * @param {{ aba: number, mapa: Correspondencia, abas: ReadonlyArray<{ nome: string, linhas: number, ocultas?: number }>, colunas: readonly ColunaVista[] }} p @returns {string[]}
+ */
+export const avisosDaSimulacao = ({ aba, mapa, abas, colunas }) => {
+  const nome = (/** @type {string} */ t, /** @type {string} */ sem) => (!t || pareceDeGente(t) ? sem : `"${cortar(t, 60)}"`);
+  const lista = (/** @type {string[]} */ l) => (l.length > 10 ? `${l.slice(0, 10).join(', ')} e mais ${l.length - 10}` : l.join(', '));
+  const avisos = [];
+  const outras = abas.filter((a, n) => n !== aba && a.linhas);
+  if (outras.length) avisos.push(`só a aba "${abas[aba].nome}" entra; ficam de fora: ${lista(outras.map((a) => `"${a.nome}" (${a.linhas} ${a.linhas === 1 ? 'linha' : 'linhas'})`))}`);
+  const ligadas = new Set(mapa.colunas.map((m) => m.coluna));
+  const soltas = colunas.filter((c) => c.cheias && !ligadas.has(c.coluna));
+  if (soltas.length) avisos.push(`colunas com dados que não foram ligadas a nenhum campo e não entram: ${lista(soltas.map((c) => nome(c.titulo, `coluna ${c.coluna + 1}`)))}`);
+  const ocultas = abas[aba].ocultas ?? 0;
+  if (ocultas) avisos.push(`${ocultas === 1 ? 'uma linha está oculta' : `${ocultas} linhas estão ocultas`} na planilha e entram mesmo assim`);
+  for (const m of mapa.colunas) {
+    const c = colunas.find((x) => x.coluna === m.coluna);
+    if (c?.data?.trocadas && FORMATOS_DE_DATA.includes(m.formato ?? '')) avisos.push(`em ${nome(c.titulo, `coluna ${c.coluna + 1}`)}, as datas de verdade (${c.data.trocadas}) podem estar com o dia e o mês trocados desde a planilha; confira antes de gravar`);
+  }
+  return avisos;
+};

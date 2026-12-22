@@ -20,9 +20,17 @@ const semEntidades = (t) => (t.includes('&') ? t.replace(/&(#x[0-9a-fA-F]{1,6}|#
 /** O nome sem o prefixo do espaço de nomes. @param {string} nome */
 const semPrefixo = (nome) => nome.slice(nome.indexOf(':') + 1);
 
-/** O valor de um atributo (sem olhar o prefixo). @param {string} atributos @param {string} nome @returns {string|null} */
+/** Bem mais do que os elementos lidos usam. A etiqueta que ninguém lê (uma lista de áreas com formatação) pode passar. */
+const ETIQUETA_MAXIMA = 16_384;
+/**
+ * O valor de um atributo (sem olhar o prefixo). Um atributo começa onde o outro acaba (`y`): a busca nunca volta atrás, e
+ * etiqueta feita só para gastar tempo para no primeiro pedaço que não é atributo.
+ * @param {string} atributos @param {string} nome @returns {string|null}
+ */
 export const atributo = (atributos, nome) => {
-  for (const m of atributos.matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) if (semPrefixo(m[1]) === nome) return semEntidades(m[2] ?? m[3]);
+  if (atributos.length > ETIQUETA_MAXIMA) throw new ErroPlataforma('ARQUIVO_RECUSADO', 'a planilha foi recusada por segurança: tem uma etiqueta grande demais');
+  const um = /\s*([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/y;
+  for (let m = um.exec(atributos); m; m = um.exec(atributos)) if (semPrefixo(m[1]) === nome) return semEntidades(m[2] ?? m[3]);
   return null;
 };
 

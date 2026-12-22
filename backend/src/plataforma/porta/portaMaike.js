@@ -55,6 +55,15 @@ const CODIGOS = Object.freeze({ invalido: 'REQUEST_VALIDATION_FAILED', proibido:
 const LEITURA = Object.freeze({ maxWait: 2000, timeout: 20000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
 const TEMPO_DA_INSTRUCAO_MS = 12_000;
 
+/**
+ * Quanto a sessão ainda pode pedir nesta janela, pelo que o limite de taxa escreveu na resposta; `null` sem limite ligado.
+ * @param {Record<string, any>} h @returns {import('./executorDeOperacoes.js').Cota|null}
+ */
+const cotaDaResposta = (h) => {
+  const [de, restam, renova] = ['x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset'].map((c) => Number(h[c] ?? NaN));
+  return Number.isFinite(de) && Number.isFinite(restam) ? { de, restam, renova_s: Number.isFinite(renova) ? renova : null } : null;
+};
+
 export const portaMaike = Object.freeze({
   /** Fontes e indicadores que existem. */
   oQueExiste,
@@ -120,7 +129,7 @@ export const portaMaike = Object.freeze({
    */
   escreverRotaDe: (request) => async (metodo, url, corpo) => {
     const r = await request.server.inject({ method: metodo, url, payload: corpo, headers: { authorization: String(request.headers.authorization ?? ''), 'x-request-id': request.contexto.requestId } });
-    return { statusCode: r.statusCode, body: r.body };
+    return { statusCode: r.statusCode, body: r.body, cota: cotaDaResposta(r.headers) };
   },
   /** O importador de planilhas: destinos, arquivo, conferência, ensaio, gravação de uma linha e as tabelas dele. */
   importador: portaDoImportador,
