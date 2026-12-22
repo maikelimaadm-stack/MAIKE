@@ -1,13 +1,11 @@
 /**
- * D-PROD-282 em todas as telas — o abastecimento do estoque com combustível que controla lote: o campo "Lote"
- * (sugestão FEFO, escolher e dividir, vencido pede confirmação) aparece depois do local; a validação recusa o vencido
- * sem confirmação; o corpo da prévia e da confirmação leva `lotes` só com a escolha manual (e nunca no posto externo);
- * a escolha entra na assinatura (mudou depois da revisão → revisar de novo); a porta deixa passar `lotes`. Produto sem
- * lote: nada muda. Formulário REAL; os services de leitura são de mentira.
+ * D-PROD-282 — o combustível que controla lote, no lançamento único do abastecimento (D-PROD-760): o campo "Lote"
+ * (sugestão FEFO, escolher e dividir) aparece depois do depósito; o corpo leva `lotes` só com a escolha manual; a porta
+ * deixa passar `lotes`. Produto sem lote: nada muda. Formulário e hook REAIS; as leituras são de mentira.
  */
-import React, { useState } from 'react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
+import React from 'react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const LOTES = vi.hoisted(() => ({
@@ -19,86 +17,85 @@ const LOTES = vi.hoisted(() => ({
 }));
 const estado = vi.hoisted(() => ({ controlaLote: true }));
 const lerLotes = vi.hoisted(() => vi.fn(async () => LOTES));
+const lancar = vi.hoisted(() => vi.fn(async () => ({ id: 'ab-1', numero: '1', quantidade: '50.0000', unidade: 'L', avisos: [] })));
 vi.mock('@/services/estoqueConsultaService', () => ({ listarLotesDisponiveis: lerLotes }));
-vi.mock('@/hooks/usePatrimonioSessao', async (importOriginal) => ({ ...(await importOriginal()), useAcoesTelaPatrimonio: () => ({ ver: false }) }));
+vi.mock('@/services/mapaCacheService', async (importOriginal) => ({ ...(await importOriginal()), refreshMapaCacheEntry: vi.fn(async () => []) }));
 vi.mock('@/services/abastecimentoService', async (importOriginal) => ({
   ...(await importOriginal()),
-  listarProdutosDoBem: vi.fn(async (_e, bemId) => ({
-    bem: { id: bemId, leitura_vigente: null },
-    itens: [{ id: 'd1', produto: { id: 'd1', nome: 'Diesel S10', unidade_principal_estoque: 'L', unidade_abastecimento: 'L', controla_lote: estado.controlaLote }, tanques: [{ id: 't1', identificador: 'Tanque', capacidade_litros: '180.0000' }], pronto: true }],
-    has_more: false, next_cursor: null, resumo: { total: 1 },
+  opcoesDoLancamento: vi.fn(async () => ({
+    maquinas: [{ id: 'b1', nome: 'Gerador', codigo_frota: 'GR-01', medidor: { tipo: 'SEM_MEDIDOR' } }],
+    responsaveis: [{ id: 'f1', nome: 'ANA' }], setores: [], areas: [],
+    atividades: [{ maquina_servico_id: 'ms1', bem_id: 'b1', nome: 'ROÇADA', area_id: null }],
+    combustiveis: [{ id: 'd1', nome: 'Diesel S10', unidade: 'L', controla_lote: estado.controlaLote, depositos: [{ id: 'l1', nome: 'Tanque da sede', disponivel: '300.0000' }] }],
   })),
-  listarOpcoesAbastecimento: vi.fn(async (recurso) => (recurso === 'locais' ? { itens: [{ local_estoque_id: 'l1', local_nome: 'Tanque da sede', disponivel: '300.0000' }] } : { itens: [] })),
+  lancarAbastecimento: lancar,
 }));
 
-import FormularioAbastecimento from '@/components/patrimonio/FormularioAbastecimento';
-import { assinaturaDoFormulario, montarCorpoPrevia, validarFormulario } from '@/lib/abastecimentoRegras';
-import { confirmarAbastecimento as confirmarApi } from '@/apis/patrimonio/patrimonioApi';
+import LancamentoAbastecimento from '@/components/patrimonio/LancamentoAbastecimento';
+import { useLancamentoAbastecimento } from '@/hooks/useLancamentoAbastecimento';
+import { lancarAbastecimento as lancarApi } from '@/apis/patrimonio/patrimonioApi';
 
+beforeEach(() => {
+  estado.controlaLote = true;
+  lerLotes.mockClear();
+  lancar.mockClear();
+});
 afterEach(() => cleanup());
 
-const BEM = { id: 'b1', nome: 'Trator', codigo_frota: 'TP-02', natureza: 'MAQUINA', medidor: { tipo: 'SEM_MEDIDOR' } };
-const FORM = { bem: BEM, produto: null, tanque_id: null, local_estoque_id: null, data_operacional: '2027-06-10', quantidade: '50', medidor_leitura: '', tanque_cheio: false, observacao: '', referencia_externa: '' };
-
-function Tela({ aoMudar }) {
-  const [form, setFormBruto] = useState(FORM);
-  // Estável, como o `setForm` da tela (useState): os efeitos do formulário dependem dele.
-  const setForm = React.useCallback((f) => setFormBruto((atual) => {
-    const novo = f(atual);
-    aoMudar?.(novo);
-    return novo;
-  }), []);
-  return (
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <FormularioAbastecimento empresaId="emp-1" form={form} setForm={setForm} hoje="2027-06-15" erros={validarFormulario(form).erros} limparErro={() => {}} previando={false} situacaoPrevia="nenhuma" onPrevia={() => {}} onReabrirPrevia={() => {}} />
-    </QueryClientProvider>
-  );
+const gravado = vi.fn();
+function Tela() {
+  const lancamento = useLancamentoAbastecimento({ empresaId: 'emp-1', hoje: '2027-06-15', maquinaServicoId: 'ms1', onGravado: gravado, onGuardado: () => {} });
+  return <LancamentoAbastecimento lancamento={lancamento} empresaId="emp-1" hoje="2027-06-15" />;
 }
+const abrir = async () => {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Tela />
+    </QueryClientProvider>,
+  );
+  const campo = await screen.findByTestId('lancamento-quantidade');
+  fireEvent.change(campo, { target: { value: '50' } });
+  return screen.getByTestId('lancamento-abastecimento');
+};
+const salvar = (/** @type {HTMLElement} */ form) => act(async () => { fireEvent.submit(form); });
 
 describe('D-PROD-282 — lote no abastecimento', () => {
-  it('produto sem lote: sem campo e sem leitura dos lotes; o corpo é o de sempre', async () => {
+  it('produto sem lote: sem campo e sem leitura dos lotes; o corpo vai sem `lotes`', async () => {
     estado.controlaLote = false;
-    let ultimo = null;
-    render(<Tela aoMudar={(f) => { ultimo = f; }} />);
-    await screen.findByTestId('abastecimento-local-auto');
-    expect(screen.queryByTestId('abastecimento-lotes')).toBeNull();
+    const form = await abrir();
+    expect(screen.queryByTestId('lancamento-lotes')).toBeNull();
+    await salvar(form);
+    await waitFor(() => expect(lancar).toHaveBeenCalledTimes(1));
+    expect(lancar.mock.calls[0][0]).toMatchObject({ bem_id: 'b1', maquina_servico_id: 'ms1', produto_id: 'd1', local_estoque_id: 'l1', quantidade: '50' });
+    expect('lotes' in lancar.mock.calls[0][0]).toBe(false);
     expect(lerLotes).not.toHaveBeenCalled();
-    expect('lotes' in montarCorpoPrevia('emp-1', ultimo)).toBe(false);
-    estado.controlaLote = true;
   });
 
-  it('com lote: sugestão FEFO; o vencido entra sem confirmação (D-PROD-550); escolher 30 NOVO + 20 VELHO manda `lotes` e muda a assinatura', async () => {
-    let ultimo = null;
-    render(<Tela aoMudar={(f) => { ultimo = f; }} />);
-    expect((await screen.findByTestId('abastecimento-lotes-sugestao')).textContent).toContain('VELHO');
-    await waitFor(() => expect(ultimo?.loteVencido).toBe(true));
-    expect(validarFormulario(ultimo).erros.lotes).toBeUndefined();
-    const antes = assinaturaDoFormulario(ultimo);
-    await act(async () => { fireEvent.click(screen.getByTestId('abastecimento-lotes-alternar')); });
-    await act(async () => { fireEvent.change(screen.getByTestId('abastecimento-lotes-qtd-cV'), { target: { value: '20' } }); });
-    await act(async () => { fireEvent.change(screen.getByTestId('abastecimento-lotes-qtd-cN'), { target: { value: '30' } }); });
-    await waitFor(() => expect(validarFormulario(ultimo).erros.lotes).toBeUndefined());
-    const corpo = montarCorpoPrevia('emp-1', ultimo);
-    expect(corpo.lotes).toEqual([{ estoque_lote_nota_id: 'cV', quantidade: '20' }, { estoque_lote_nota_id: 'cN', quantidade: '30' }]);
-    expect(assinaturaDoFormulario(ultimo)).not.toBe(antes);
-    // Posto externo: nunca leva lotes.
-    expect('lotes' in montarCorpoPrevia('emp-1', { ...ultimo, origem: 'EXTERNO', custo_total: '100' })).toBe(false);
+  it('com lote: a sugestão é o mais antigo e vai sem `lotes`', async () => {
+    const form = await abrir();
+    expect((await screen.findByTestId('lancamento-lotes-sugestao')).textContent).toContain('VELHO');
+    await salvar(form);
+    await waitFor(() => expect(lancar).toHaveBeenCalledTimes(1));
+    expect('lotes' in lancar.mock.calls[0][0]).toBe(false);
   });
 
-  it('a porta deixa passar `lotes` na confirmação (formato fechado)', async () => {
-    const base = {
-      empresa_id: 'emp-1', bem_id: 'b1', tanque_id: 't1', produto_id: 'd1', local_estoque_id: 'l1', data_operacional: '2027-06-10', quantidade: '50',
-      medidor_leitura: null, tanque_cheio: false, observacao: null, referencia_externa: null, operation_id: 'op-12345678',
-    };
-    const errado = await confirmarApi({ ...base, lotes: 'x' }).catch((e) => e);
-    expect([errado?.code, errado?.details?.campo]).toEqual(['API_INVALID_ARGUMENT', 'lotes']);
-    // Com a lista no formato certo, a validação local passa (a rede é que falha aqui, nunca o INVALID_ARGUMENT).
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('sem rede no teste'); }));
-    const r = await confirmarApi({ ...base, lotes: [{ estoque_lote_nota_id: 'cN', quantidade: '50' }] }).catch((e) => e);
-    expect(r?.code).not.toBe('API_INVALID_ARGUMENT');
-    // Posto externo com a lista: recusa local.
-    const externo = { ...base, origem: 'EXTERNO', custo_total: '100', lotes: [{ estoque_lote_nota_id: 'cN', quantidade: '50' }] };
-    delete externo.local_estoque_id;
-    expect((await confirmarApi(externo).catch((e) => e))?.details?.campo).toBe('lotes');
+  it('escolher 20 VELHO + 30 NOVO manda `lotes`', async () => {
+    const form = await abrir();
+    await screen.findByTestId('lancamento-lotes-sugestao');
+    await act(async () => { fireEvent.click(screen.getByTestId('lancamento-lotes-alternar')); });
+    await act(async () => { fireEvent.change(screen.getByTestId('lancamento-lotes-qtd-cV'), { target: { value: '20' } }); });
+    await act(async () => { fireEvent.change(screen.getByTestId('lancamento-lotes-qtd-cN'), { target: { value: '30' } }); });
+    await salvar(form);
+    await waitFor(() => expect(lancar).toHaveBeenCalledTimes(1));
+    expect(lancar.mock.calls[0][0].lotes).toEqual([{ estoque_lote_nota_id: 'cV', quantidade: '20' }, { estoque_lote_nota_id: 'cN', quantidade: '30' }]);
+  });
+
+  it('a porta recusa campo de fora do lançamento antes da rede (corpo fechado)', async () => {
+    const corpo = { empresa_id: 'emp-1', bem_id: 'b1', produto_id: 'd1', local_estoque_id: 'l1', data_operacional: '2027-06-10', quantidade: '50', medidor_leitura: null, tanque_cheio: false };
+    for (const extra of [{ tanque_id: 't1' }, { origem: 'EXTERNO' }, { fator: '0.8' }]) {
+      const erro = await lancarApi({ ...corpo, ...extra }, {}).catch((e) => e);
+      expect([erro?.code, erro?.details?.campo]).toEqual(['API_INVALID_ARGUMENT', 'corpo']);
+    }
+    expect((await lancarApi({ ...corpo, quantidade: 50 }, {}).catch((e) => e))?.details?.campo).toBe('quantidade');
   });
 });

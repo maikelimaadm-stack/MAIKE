@@ -3,26 +3,30 @@ import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import TabelaAbastecimentos, { ABASTECIMENTOS_CAMPOS_CARD, ABASTECIMENTOS_COLUNAS, ABASTECIMENTOS_STORAGE_KEY, valorDoCampoAbastecimento } from "@/components/patrimonio/TabelaAbastecimentos";
-import FormularioAbastecimento, { FORMULARIO_ABASTECIMENTO_ID } from "@/components/patrimonio/FormularioAbastecimento";
+import LancamentoAbastecimento, { FORMULARIO_LANCAMENTO_ID } from "@/components/patrimonio/LancamentoAbastecimento";
 import ConsultaAbastecimento from "@/components/patrimonio/ConsultaAbastecimento";
 import PainelConsumoBem from "@/components/patrimonio/PainelConsumoBem";
-import { DialogoCancelarAbastecimento, DialogoPreviaAbastecimento } from "@/components/patrimonio/DialogosAbastecimento";
+import { DialogoCancelarAbastecimento } from "@/components/patrimonio/DialogosAbastecimento";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import { CampoDia } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaAbastecimento, useEmpresaRealSelecionadaId } from "@/hooks/usePatrimonioSessao";
 import { QUERY_RAIZ_ABASTECIMENTOS as QUERY_RAIZ, useFluxoAbastecimento } from "@/hooks/useFluxoAbastecimento";
+import { useLancamentoAbastecimento } from "@/hooks/useLancamentoAbastecimento";
 import { useAuth } from "@/lib/AuthContext";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { ehNaoEncontradoPatrimonio, mensagemErroAbastecimento } from "@/lib/patrimonioErros";
-import { formatarQuantidade, formularioVazio, rotuloDoBem, totaisConfirmados } from "@/lib/abastecimentoRegras";
+import { ehExterno, formatarQuantidade, rotuloDoBem, totaisConfirmados } from "@/lib/abastecimentoRegras";
 import { listEmpresas } from "@/services/empresaService";
 import { detalharAbastecimento, listarAbastecimentosPagina, listarOpcoesAbastecimento } from "@/services/abastecimentoService";
 import { excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 import { t, tn } from "@/lib/i18n";
+
+/** D-PROD-771: abastecimento não se exclui (sem a ação Vínculos), mas a janela Vínculos dos outros registros o abre aqui. */
+const ABERTO_PELOS_VINCULOS = Object.freeze(["AbastecimentoBem"]);
 
 const OPCOES_SITUACAO = [
   { value: "TODOS", get label() { return t("machinery.todasAsSituacoes", "Todas as situações"); } },
@@ -36,16 +40,9 @@ const OPCOES_SITUACAO = [
  *
  * Lista keyset com filtros (bem, produto, situação, período) e busca no
  * servidor (nº, referência); coluna Quantidade = número + unidade do Produto.
- * Novo abastecimento: máquina → PRODUTO (dos "Produtos aceitos" dos tanques do
- * bem) → tanque (se > 1) → local → quantidade na unidade do Produto (L ou kg) →
- * medidor → "Completou o tanque?" → REVISÃO = prévia no servidor (sem escrita:
- * baixa EXATA na unidade do Produto, lotes FIFO, custo estimado, medidor,
- * bloqueios) → confirmação com `operation_id` persistente (duplo clique = 1
- * envio; sem resposta = resultado incerto, nunca sucesso; repetir reaproveita a
- * chave). O registro gravado é só CONSULTA: quantidade e unidade, custo FIFO
- * final, lotes, movimento e estorno, leitura, consumo; o cancelamento (ação
- * própria `cancelar`) estorna exatamente aos lotes de origem. Sem fator kg/L e
- * sem tipo de combustível (D-PROD-162).
+ * Novo abastecimento (D-PROD-760): o MESMO lançamento do mapa (`LancamentoAbastecimento`), gravado direto pelo ✓. O registro
+ * gravado abre em consulta: quantidade e unidade, custo, lotes, movimento, leitura e consumo; "Corrigir" muda o próprio
+ * registro e o cancelamento (ação própria `cancelar`) devolve o combustível aos lotes de origem.
  *
  * Salvaguardas de Gestão: sem empresa real nada é lido; trocar de empresa
  * fecha registro e diálogos e descarta respostas atrasadas.
@@ -117,24 +114,21 @@ export default function AbastecimentosTela() {
     matchRowId: (a, id) => String(a.id) === String(id),
     getRowId: (a) => String(a.id),
     findRowById: (rows, id) => rows.find((a) => String(a.id) === String(id)),
-    // O formulário não "salva": o ✓ e o botão "Revisar abastecimento" pedem a prévia.
+    // Quem grava é o próprio formulário do lançamento (`useLancamentoAbastecimento`).
     onSubmitRecord: () => {},
     // Abastecimento não se apaga: cancela com estorno (ação própria).
     onRequestDeleteMutation: () => {},
   });
 
-  // Formulário, revisão, confirmação e cancelamento: o MESMO fluxo do Lançamento de Atividades (D-PROD-211).
   const fluxo = useFluxoAbastecimento({
     empresaId,
-    hoje,
-    podeCriar: acoes.criar,
     escopo,
-    // Gravado (ou cancelado) com a fazenda ainda selecionada: abre a consulta do registro devolvido.
+    // Cancelado com a fazenda ainda selecionada: abre a consulta do registro devolvido.
     onConcluido: (registro, emp) => abrirRegistro(registro, emp),
     onNaoEncontrado: () => controller.closeForm(),
-    onGuardado: () => controller.closeForm(),
   });
-  const { form, setForm, erros, limparErro, previa, previaAberta, setPreviaAberta, previando, situacaoPrevia, cancelando, setCancelando } = fluxo;
+  const { cancelando, setCancelando } = fluxo;
+  const [gravando, setGravando] = useState(false);
 
   // Troca de empresa: nada da empresa anterior continua na tela.
   const empresaAnterior = useRef(empresaId);
@@ -157,6 +151,8 @@ export default function AbastecimentosTela() {
   // Registro aberto: a lista traz o RESUMO; a consulta usa o DETALHE.
   const registroLista = controller.editingItem;
   const idAberto = controller.showForm && registroLista?.id ? String(registroLista.id) : null;
+  /** Corrigindo o abastecimento aberto (D-PROD-760): a edição do próprio motor, com ✓ e ✕ na barra. */
+  const corrigindo = Boolean(idAberto && controller.isEditing);
   const detalheQuery = useQuery({
     queryKey: [QUERY_RAIZ, "detalhe", empresaId, idAberto],
     queryFn: () => detalharAbastecimento(empresaId, /** @type {string} */ (idAberto)),
@@ -173,12 +169,6 @@ export default function AbastecimentosTela() {
     }
     notifyWarning(t("common.atencao", "Atenção"), mensagemErroAbastecimento(detalheQuery.error, t("machinery.naoFoiPossivelAbrirOAbastecimento", "Não foi possível abrir o abastecimento.")));
   }, [detalheQuery.error]);
-
-  /** Novo abastecimento: formulário em branco no "hoje" da fazenda. */
-  const abrirNovo = () => {
-    fluxo.iniciar(formularioVazio(hoje));
-    controller.openNew();
-  };
 
   /** Mostra o detalhe devolvido pelo servidor (somente leitura). @param {any} registro @param {string} emp */
   const abrirRegistro = (registro, emp) => {
@@ -305,13 +295,24 @@ export default function AbastecimentosTela() {
   let conteudoRegistro = null;
   if (controller.showForm) {
     if (idAberto) {
-      conteudoRegistro = detalhe ? (
+      conteudoRegistro = detalhe && corrigindo ? (
+        <FormularioDoAbastecimento
+          key={`corrigir-${idAberto}-${detalhe.versao ?? 0}`}
+          empresaId={/** @type {string} */ (empresaId)}
+          hoje={hoje}
+          registro={detalhe}
+          onGravando={setGravando}
+          onGravado={(registro) => abrirRegistro(registro, String(empresaId))}
+          onGuardado={() => controller.closeForm()}
+        />
+      ) : detalhe ? (
         <ConsultaAbastecimento
           key={`${idAberto}-${detalhe.versao ?? 0}-${controller.formEpoch}`}
           detalhe={detalhe}
           fuso={fuso}
           podeCancelar={acoes.cancelar}
           onCancelar={() => setCancelando(detalhe)}
+          onCorrigir={acoes.cancelar && detalhe.status === "CONFIRMADO" && !ehExterno(detalhe) ? () => controller.setIsEditing(true) : null}
           onVerConsumo={() => setConsumoBem(detalhe.bem ?? null)}
         />
       ) : (
@@ -321,18 +322,13 @@ export default function AbastecimentosTela() {
       );
     } else if (empresaId && acoes.criar) {
       conteudoRegistro = (
-        <FormularioAbastecimento
+        <FormularioDoAbastecimento
           key={`novo-${controller.formEpoch}`}
           empresaId={empresaId}
-          form={form}
-          setForm={setForm}
           hoje={hoje}
-          erros={erros}
-          limparErro={limparErro}
-          previando={previando}
-          situacaoPrevia={situacaoPrevia}
-          onPrevia={fluxo.pedirPrevia}
-          onReabrirPrevia={() => setPreviaAberta(true)}
+          onGravando={setGravando}
+          onGravado={(registro) => abrirRegistro(registro, empresaId)}
+          onGuardado={() => controller.closeForm()}
         />
       );
     }
@@ -354,12 +350,13 @@ export default function AbastecimentosTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        registroPorTipo={ABERTO_PELOS_VINCULOS}
         workspaceTitle={t("machinery.abastecimentos", "Abastecimentos")}
         searchPlaceholder={t("machinery.buscarNOuReferencia", "Buscar nº ou referência…")}
         createLabel={t("machinery.novoAbastecimento", "Novo abastecimento")}
-        formId={idAberto ? undefined : FORMULARIO_ABASTECIMENTO_ID}
+        formId={idAberto && !corrigindo ? undefined : FORMULARIO_LANCAMENTO_ID}
         columnsForCardsToolbar={ABASTECIMENTOS_COLUNAS}
-        controller={{ ...controller, saving: previando, openNew: abrirNovo }}
+        controller={{ ...controller, saving: gravando }}
         listErrorMessage={listErrorMessage}
         recordCode={registroAtual?.numero != null ? String(registroAtual.numero) : undefined}
         listBanner={banner}
@@ -394,20 +391,6 @@ export default function AbastecimentosTela() {
         }
       />
 
-      {previa ? (
-        <DialogoPreviaAbastecimento
-          key={`previa-${previa.seq}`}
-          aberto={previaAberta && situacaoPrevia === "valida"}
-          previa={previa.resposta}
-          origem={fluxo.origemDaPrevia}
-          custoExterno={fluxo.custoExternoDaPrevia}
-          podeConfirmar={acoes.criar}
-          onFechar={() => setPreviaAberta(false)}
-          onConfirmar={fluxo.confirmarDaPrevia}
-          onConsultar={fluxo.consultarConfirmacao}
-        />
-      ) : null}
-
       {cancelando ? (
         <DialogoCancelarAbastecimento
           key={`cancelar-${cancelando.id}-${cancelando.versao}`}
@@ -423,4 +406,18 @@ export default function AbastecimentosTela() {
       </FiltrosDaTelaContext.Provider>
     </div>
   );
+}
+
+/**
+ * O lançamento único dentro da tela (novo ou corrigir).
+ * @param {{ empresaId: string, hoje: string, registro?: any, onGravando: (v: boolean) => void, onGravado: (registro: any) => void, onGuardado: () => void }} props
+ */
+function FormularioDoAbastecimento({ empresaId, hoje, registro = null, onGravando, onGravado, onGuardado }) {
+  const lancamento = useLancamentoAbastecimento({ empresaId, hoje, registro, onGravado, onGuardado });
+  const { gravando } = lancamento;
+  useEffect(() => {
+    onGravando(gravando);
+    return () => onGravando(false);
+  }, [gravando, onGravando]);
+  return <LancamentoAbastecimento lancamento={lancamento} empresaId={empresaId} hoje={hoje} />;
 }

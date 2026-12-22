@@ -56,7 +56,8 @@ export const useRegistroPedido = (c, tipos, vinculos = undefined) => {
       c.handleEdit?.(linha);
       return;
     }
-    if (c.isLoading || c.listaFetching) return;
+    // `isPending`: a lista ainda não ligou (a permissão ou a fazenda a caminho); desistir aqui perderia o pedido.
+    if (c.isLoading || c.listaFetching || c.lista?.isPending) return;
     if (pedido.busca && buscado.current !== pedido && !c.listaErro) {
       buscado.current = pedido;
       if (c.showForm) c.closeForm?.();

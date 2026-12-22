@@ -1,30 +1,22 @@
 /**
- * D-PROD-159, simplificada pela D-PROD-162 — tela Abastecimentos montada de
- * verdade (página, motor Base1, service, API, porta e nativeHttpClient reais)
- * sobre o backend falso `abastecimentosFakeCore` (códigos/field/reason reais,
- * decimais como texto, idempotência por `operation_id`). Mocks só da borda:
- * sessão e o refresh do cache do Mapa.
+ * D-PROD-159, lançamento único da D-PROD-760 — tela Abastecimentos montada de verdade (página, motor Base1, service,
+ * API, porta, fila de envio e nativeHttpClient reais) sobre o backend falso `abastecimentosFakeCore` (códigos/field/
+ * reason reais, decimais como texto, idempotência por `operation_id`). Mocks só da borda: sessão e o cache do Mapa.
  *
- *  FE1 estados: sem empresa (nada lido), carregando, sem `ver`, sem fuso, vazio,
- *      erro; nenhum botão de "Fatores kg/L";
- *  FE2 lista: filtros com a query EXATA de A1, "Carregar mais" (cursor),
- *      detalhe (quantidade + unidade, custo por L), totais por unidade;
- *  FE3 formulário: máquina → PRODUTO (dos Produtos aceitos do tanque) → local;
- *      flex; trocar o bem limpa os dependentes; leitura só em contador; texto
- *      pt-BR; "Quantidade abastecida (L)";
- *  FE4 revisão (prévia sem comando): resumo humano + baixa EXATA em L; FIFO e
- *      custo "estimativa" em "Detalhes do estoque"; valor acima do teto e
- *      saldo insuficiente com a unidade; mudar campo invalida a revisão;
- *  FE5 confirmação: corpo EXATO de A4 (sem fator nem tipo), duplo clique = 1
- *      POST, 504 → incerto e repetir com o MESMO operation_id, "Consultar" por
- *      operation_id, IDEMPOTENCY_CONFLICT, replay, invalidação de estoque/Mapa/bem;
- *  consumo L/h, kg/h e "unidades misturadas"; permissões negadas por padrão.
+ *  FE1 estados: sem empresa (nada lido), carregando, sem `ver`, sem fuso, vazio, erro;
+ *  FE2 lista: filtros com a query EXATA de A1, "Carregar mais" (cursor), detalhe, totais por unidade;
+ *  FE3 formulário: a ordem dos campos, uma escolha puxa a outra (máquina → atividade → setor, área e responsável;
+ *      combustível → depósito), setor antes de área, leitura só em contador, validação no campo;
+ *  FE4 gravar: corpo EXATO (sem tanque), um envio por vez, sem janela de revisão, o que é invalidado, a recusa no campo;
+ *  FE5 perguntas: medidor quebrado, leitura muito acima, abastecimento parecido;
+ *  FE6 corrigir no próprio registro: ✓ e ✕ da barra, só o que mudou, mesma chave ao repetir;
+ *  consumo L/h, kg/h e "unidades misturadas".
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, within, act, cleanup } from '@testing-library/react';
-import { erroServidor, escolherOpcao } from './fixtures/gestaoBackendFake.js';
+import { erroServidor, escolherOpcao, rotulosDasOpcoes } from './fixtures/gestaoBackendFake.js';
 import { acrescentarProduto, semearAbastecimento } from './fixtures/abastecimentosFakeCore.js';
-import { abrirDetalhesDoEstoque, abrirNovo, chamadasDe, digitar, escolherNoSeletor, escolherProduto, esperarProdutoMarcado, montar, pedirPrevia, permissaoCom, preencherTrator, prepararAmbiente } from './fixtures/abastecimentosTela.jsx';
+import { abrirNovo, chamadasDe, digitar, escolher, escolherNoSeletor, montar, permissaoCom, preencherTrator, prepararAmbiente, salvar, seletor } from './fixtures/abastecimentosTela.jsx';
 
 const sessao = vi.hoisted(() => ({ permissao: /** @type {any} */ (null), clienteId: 'cli-1', pendente: false }));
 
@@ -38,8 +30,6 @@ vi.mock('@/services/mapaCacheService', async (importOriginal) => ({
   ...(await importOriginal()),
   refreshMapaCacheEntry: vi.fn(async () => []),
 }));
-
-const CHAVE_PENDENTE = 'maike_lancamento_pendente:abastecimento:cli-1:operador:criar:emp-1:novo';
 
 let amb;
 
@@ -57,7 +47,7 @@ afterEach(() => {
 
 const listagens = () => chamadasDe(amb.backend, 'GET', '/patrimonio-abastecimentos');
 const confirmacoes = () => chamadasDe(amb.backend, 'POST', '/patrimonio-abastecimentos');
-const previas = () => chamadasDe(amb.backend, 'POST', '/patrimonio-abastecimentos-previa');
+const correcoes = () => amb.backend.chamadas.filter((c) => c.method === 'PATCH' && c.path.startsWith('/patrimonio-abastecimentos/'));
 const esperar = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
 const semearTrator = (extra = {}) =>
@@ -67,6 +57,21 @@ const semearTrator = (extra = {}) =>
   });
 /** Produto em KG aceito pelo tanque do trator (500 kg no local l1). */
 const aceitarKgNoTrator = () => acrescentarProduto(amb.estado, 'p6', 'Diesel pesado (kg)', { unidade: 'KG', lote: '500.0000', custo: '4.0000', tanques: [['b1', 'tq1']] });
+
+describe('D-PROD-771: o abastecimento tocado na janela Vínculos', () => {
+  it('abre na consulta dele, achado pelo número', async () => {
+    const a = await semearTrator();
+    const { pedirRegistro, registroPedido } = await import('@/lib/vinculos/vinculosBus');
+    const { destinoDoVinculo } = await import('@/lib/vinculos/textosDosVinculos');
+    const { tela, ...registro } = destinoDoVinculo({ tipo_registro: 'AbastecimentoBem', id: a.id, numero: a.numero, titulo: 'TRATOR 01' }, null);
+    expect(tela).toBe('Abastecimentos');
+    expect(registro.busca).toBe(String(a.numero));
+    pedirRegistro(registro);
+    await montar();
+    await waitFor(() => expect(amb.backend.chamadas.some((c) => c.method === 'GET' && c.path === `/patrimonio-abastecimentos/${a.id}`)).toBe(true));
+    expect(registroPedido(['AbastecimentoBem'])).toBeNull();
+  });
+});
 
 describe('FE1 — estados da tela', () => {
   it('sem empresa real: aviso e nada é lido (nem Novo; o botão "Fatores kg/L" não existe mais)', async () => {
@@ -178,7 +183,7 @@ describe('FE2 — lista, filtros e detalhe', () => {
     expect(consulta).not.toHaveTextContent(/kg\/L|Tipo de combustível|Fator/);
     expect(within(consulta).getByTestId('consulta-leitura')).toHaveTextContent('1.550,5 h');
     expect(within(consulta).getByTestId('abastecimento-consumo')).toHaveTextContent('Dados insuficientes');
-    expect(within(consulta).getByTestId('abastecimento-consumo')).toHaveTextContent('não há abastecimento anterior com tanque cheio neste tanque');
+    expect(within(consulta).getByTestId('abastecimento-consumo')).toHaveTextContent('não há abastecimento anterior com tanque cheio.');
     // Sem a ação `cancelar`: o botão não existe.
     expect(within(consulta).queryByTestId('abastecimento-cancelar')).toBeNull();
   });
@@ -197,141 +202,92 @@ describe('FE2 — lista, filtros e detalhe', () => {
   });
 });
 
-describe('FE3 — formulário', () => {
-  it('máquina → Produto (único aceito: já marcado) → local automático; sem etapa de combustível; trocar o bem limpa os dependentes', async () => {
+/** Responde às perguntas da tela e guarda os títulos. @param {(p: any) => boolean | Promise<boolean>} responder */
+const comPerguntas = async (responder) => {
+  const { registrarHostDeAvisos } = await import('@/lib/maikeConfirmar');
+  const titulos = [];
+  registrarHostDeAvisos(async (p) => {
+    titulos.push(p.titulo);
+    return responder(p);
+  });
+  return titulos;
+};
+const texto = (form, rotulo) => seletor(form, rotulo).textContent;
+
+describe('FE3 — formulário (D-PROD-760)', () => {
+  it('a ordem dos campos: data, responsável, máquina, atividade, setor, área; depois combustível, saiu de, litros, tanque, observação', async () => {
     await montar();
     const form = await abrirNovo();
-    // Sem máquina não há escolha de Produto; sem Produto a quantidade não tem unidade.
-    expect(within(form).queryByTestId('abastecimento-produto')).toBeNull();
-    expect(within(form).getByText('Quantidade abastecida')).toBeTruthy();
-    await preencherTrator(form, { tanqueCheio: false });
-    // A unidade do Produto (L) no rótulo; Produto em L não tem a dica de quilos.
-    expect(within(form).getByText('Quantidade abastecida (L)')).toBeTruthy();
-    expect(within(form).queryByTestId('abastecimento-dica-kg')).toBeNull();
-    expect(within(form).getByTestId('abastecimento-ultima-leitura')).toHaveTextContent('Última leitura: 1.520,5 h em 01/06/2026 (cadastro do bem)');
-    // O tipo de combustível NUNCA é etapa nem rótulo do formulário.
-    expect(within(form).queryByTestId('abastecimento-combustivel')).toBeNull();
-    expect(within(form).queryByRole('radio', { name: 'Diesel S10' })).toBeNull();
-    expect(within(form).queryByText('Diesel S10', { exact: true })).toBeNull();
-    expect(within(form).queryByText(/^Combustível$/)).toBeNull();
-    // Local único: sem lotes, KG nem FIFO na etapa principal.
-    expect(within(form).getByTestId('abastecimento-local-auto')).not.toHaveTextContent(/kg|lote/i);
-    expect(chamadasDe(amb.backend, 'GET', '/patrimonio-abastecimentos-opcoes/produtos-do-bem')[0].query).toEqual({ empresa_id: 'emp-1', bem_id: 'b1', limit: '100' });
-    // Troca para o flex: Produto/local/leitura somem; os dois Produtos do flex, nenhum marcado.
-    await escolherNoSeletor(form, 'abastecimento-bem', /Caminhonete flex/);
-    const grupo = await within(form).findByTestId('abastecimento-produto');
-    expect(within(grupo).getAllByRole('radio').map((r) => [r.textContent, r.getAttribute('aria-checked')])).toEqual([
-      ['Etanol hidratado', 'false'],
-      ['Gasolina comum', 'false'],
-    ]);
-    expect(within(form).queryByTestId('abastecimento-local-auto')).toBeNull();
-    expect(within(form).getByTestId('abastecimento-leitura')).toHaveValue('');
+    const rotulos = [...form.querySelectorAll('.mg-field__label')].map((l) => l.textContent.replace(/\s*\*$/, '').trim());
+    expect(rotulos).toEqual(['Data', 'Responsável', 'Máquina', 'Atividade', 'Setor', 'Área', 'Combustível', 'Saiu de', 'Litros (L)', 'Completou o tanque', 'Observação']);
+    expect(within(form).getByRole('switch', { name: 'Completou o tanque' })).toBeTruthy();
+    // Tudo veio num pedido só, sem as leituras por etapa do formulário antigo.
+    expect(chamadasDe(amb.backend, 'GET', '/patrimonio-abastecimentos-opcoes/formulario')).toHaveLength(1);
+    for (const rota of ['tanques', 'produtos-do-bem', 'locais']) expect(chamadasDe(amb.backend, 'GET', `/patrimonio-abastecimentos-opcoes/${rota}`)).toEqual([]);
+  });
+
+  it('a máquina com uma atividade aberta traz a atividade, o setor, a área e o responsável; a última leitura aparece embaixo do horímetro', async () => {
+    await montar();
+    const form = await abrirNovo();
+    expect(within(form).queryByTestId('lancamento-leitura')).toBeNull();
+    await escolher(form, 'Máquina', /TP-02/);
+    expect(texto(form, 'Atividade')).toMatch(/ROÇADA · PASTO 12 A/i);
+    expect(texto(form, 'Setor')).toMatch(/RETIRO NORTE/i);
+    expect(texto(form, 'Área')).toMatch(/PASTO 12 A/i);
+    expect(texto(form, 'Responsável')).toMatch(/ANA LIMA/i);
+    // O lugar é o da atividade: fica travado.
+    expect(seletor(form, 'Setor')).toBeDisabled();
+    expect(seletor(form, 'Área')).toBeDisabled();
+    expect(await within(form).findByText('Última leitura: 1.520,5 h em 01/06/2026')).toBeTruthy();
+    // Outra máquina, sem atividade: o lugar que veio da atividade sai com ela.
+    await escolher(form, 'Máquina', /UT-04/);
+    expect(texto(form, 'Setor')).not.toMatch(/RETIRO/i);
     expect(within(form).getByText('Odômetro (km)')).toBeTruthy();
-    await escolherProduto(form, 'Etanol hidratado');
-    await waitFor(() => expect(within(form).getByTestId('abastecimento-local-auto')).toHaveTextContent('Sai do estoque: Posto da fazenda'));
-    expect(chamadasDe(amb.backend, 'GET', '/patrimonio-abastecimentos-opcoes/produtos-do-bem').at(-1).query).toEqual({ empresa_id: 'emp-1', bem_id: 'b2', limit: '100' });
-    // As leituras antigas (tanque → combustível → produtos do tipo) e os fatores não são usados pelo formulário.
-    for (const rota of ['tanques', 'tipos', 'produtos']) expect(chamadasDe(amb.backend, 'GET', `/patrimonio-abastecimentos-opcoes/${rota}`)).toEqual([]);
-    expect(amb.backend.chamadas.filter((c) => c.path.startsWith('/patrimonio-conversoes'))).toEqual([]);
   });
 
-  it('bem sem medidor não pede leitura e o corpo leva medidor_leitura null; quantidade em texto pt-BR (0,1 → "0.1")', async () => {
+  it('sem atividade: primeiro o setor, depois só as áreas dele; trocar o setor limpa a área; nenhum dos dois é obrigatório', async () => {
     await montar();
     const form = await abrirNovo();
-    await escolherNoSeletor(form, 'abastecimento-bem', /Gerador/);
-    await esperarProdutoMarcado(form, 'Diesel S10 granel');
-    expect(within(form).queryByTestId('abastecimento-leitura')).toBeNull();
-    await waitFor(() => expect(within(form).getByTestId('abastecimento-local-auto')).toHaveTextContent('Tanque diesel sede'));
-    digitar(form, 'abastecimento-quantidade', '0,1');
-    await pedirPrevia(form);
-    expect(previas()[0].body).toEqual({
-      empresa_id: 'emp-1', bem_id: 'b3', tanque_id: 'tq3', produto_id: 'p1', local_estoque_id: 'l1',
-      data_operacional: amb.estado.hoje, quantidade: '0.1', medidor_leitura: null, tanque_cheio: false, observacao: null, referencia_externa: null,
-    });
+    expect(seletor(form, 'Área')).toBeDisabled();
+    await escolher(form, 'Setor', /RETIRO NORTE/i);
+    expect(await rotulosDasOpcoes(seletor(form, 'Área'))).toEqual([expect.stringMatching(/PASTO 12 A/i), expect.stringMatching(/PASTO 02 C/i)]);
+    await escolher(form, 'Área', /PASTO 02 C/i);
+    await escolher(form, 'Setor', /RETIRO SUL/i);
+    expect(texto(form, 'Área')).not.toMatch(/PASTO/i);
+    await salvar(form);
+    expect(within(form).queryByText(/Escolha o setor\.|Escolha a área/)).toBeNull();
   });
 
-  it('validação local antes da revisão: obrigatórios, leitura do contador, litros acima da capacidade (Produto em L) — nada é enviado', async () => {
+  it('o depósito é só o do combustível: único já vem escolhido (mesmo com saldo zero); em dois, a pessoa escolhe; combustível em quilos pede quilos', async () => {
+    amb.estado.lotes.push({ id: 'lote-Z', produto: 'p2', local: 'l1', dia: '2026-06-02', disponivel: '0.0000', custo: '6.0000' });
+    acrescentarProduto(amb.estado, 'p6', 'Diesel pesado', { unidade: 'KG' });
     await montar();
     const form = await abrirNovo();
-    await act(async () => fireEvent.click(within(form).getByTestId('abastecimento-previa')));
-    expect(await within(form).findByText('Escolha a máquina ou veículo.')).toBeTruthy();
-    expect(within(form).getByText('Informe a quantidade abastecida.')).toBeTruthy();
-    await preencherTrator(form, { quantidade: '180,0001', leitura: null });
-    await act(async () => fireEvent.click(within(form).getByTestId('abastecimento-previa')));
-    expect(await within(form).findByText('Os litros passam da capacidade nominal do tanque.')).toBeTruthy();
-    expect(within(form).getByText('Informe a leitura do medidor.')).toBeTruthy();
-    expect((await screen.findAllByText('Revise os campos destacados.')).length).toBeGreaterThan(0);
-    expect(previas()).toEqual([]);
+    await escolher(form, 'Combustível', /Diesel S10 granel/i);
+    expect(texto(form, 'Saiu de')).toMatch(/Tanque diesel sede/i);
+    await escolher(form, 'Combustível', /Gasolina/i);
+    expect(await rotulosDasOpcoes(seletor(form, 'Saiu de'))).toHaveLength(2);
+    await escolher(form, 'Combustível', /Diesel pesado/i);
+    expect(within(form).getByText('Quilos (kg)')).toBeTruthy();
   });
-});
 
-describe('FE4 — revisão (prévia)', () => {
-  it('revisão SEM comando: resumo humano e baixa EXATA em L; FIFO e custo "estimativa" em Detalhes do estoque; mudar campo invalida', async () => {
+  it('o que falta aparece no campo e nada é enviado', async () => {
     await montar();
     const form = await abrirNovo();
-    await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
+    await salvar(form);
+    for (const frase of ['Escolha quem abasteceu.', 'Escolha a máquina ou veículo.', 'Escolha o combustível.', 'Informe a quantidade abastecida.']) expect(await within(form).findByText(frase)).toBeTruthy();
+    await preencherTrator(form, { quantidade: '0', leitura: '1.400' });
+    await salvar(form);
+    expect(await within(form).findByText('Informe uma quantidade maior que zero.')).toBeTruthy();
+    expect(within(form).getByText('Menor que a última leitura (1.520,5 h em 01/06/2026).')).toBeTruthy();
+    expect(within(form).queryByText('Escolha quem abasteceu.')).toBeNull();
     expect(confirmacoes()).toEqual([]);
-    expect(previas()).toHaveLength(1);
-    expect(within(dialogo).getByRole('heading', { name: 'Revisar abastecimento' })).toBeTruthy();
-    expect(within(dialogo).getByTestId('previa-resumo')).toHaveTextContent('TP-02 — Trator TP-02 · Diesel S10 granel · 80 L. Baixa de 80,0000 L do estoque em Tanque diesel sede.');
-    expect(within(dialogo).getByTestId('previa-baixa')).toHaveTextContent('80,0000 L');
-    expect(within(dialogo).queryByTestId('previa-dica-kg')).toBeNull();
-    const detalhes = abrirDetalhesDoEstoque(dialogo);
-    expect(within(detalhes).getByTestId('previa-capacidade')).toHaveTextContent('conferida (Produto em litros)');
-    expect(within(detalhes).getByTestId('previa-custo')).toHaveTextContent(/R\$\s425,00 \(R\$\s5,3125\/L\)/);
-    expect(within(detalhes).getByTestId('previa-custo')).toHaveTextContent('estimativa; o custo final é calculado na confirmação');
-    expect(within(detalhes).getByTestId('previa-saldo')).toHaveTextContent('150,0000 L');
-    const linhas = within(within(detalhes).getByTestId('previa-fatias')).getAllByRole('row');
-    expect(linhas.map((l) => l.textContent)).toEqual([
-      expect.stringMatching(/Lote de.*Quantidade \(L\).*Custo\/L.*Valor/),
-      expect.stringMatching(/01\/06\/2026.*50,0000.*5,20.*260,00/),
-      expect.stringMatching(/03\/06\/2026.*30,0000.*5,50.*165,00/),
-    ]);
-    expect(dialogo).not.toHaveTextContent(/kg\/L|Fator|Tipo de combustível/);
-    expect(within(dialogo).getByTestId('abastecimento-confirmar')).toHaveTextContent('Confirmar abastecimento');
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Voltar' }));
-    await waitFor(() => expect(screen.queryByTestId('dialogo-previa-abastecimento')).toBeNull());
-    expect(within(form).getByTestId('abastecimento-reabrir-previa')).toHaveTextContent('Voltar à revisão');
-    digitar(form, 'abastecimento-quantidade', '81');
-    expect(await within(form).findByTestId('abastecimento-previa-invalidada')).toHaveTextContent('Os dados mudaram desde a revisão: revise de novo antes de confirmar.');
-    expect(within(form).queryByTestId('abastecimento-reabrir-previa')).toBeNull();
-  });
-
-  it('valor acima do teto do estoque (bloqueio de quantidade do servidor): a revisão não mostra a quantidade como baixa', async () => {
-    amb.estado.lotes.find((l) => l.id === 'lote-A').custo = '9999999999.0000';
-    await montar();
-    const form = await abrirNovo();
-    await preencherTrator(form, { quantidade: '2', tanqueCheio: false });
-    const dialogo = await pedirPrevia(form);
-    expect(within(dialogo).getByTestId('previa-bloqueios').querySelector('[data-codigo="OPERACAO_VALORES_INVALIDOS"]')).toBeTruthy();
-    expect(within(dialogo).getByTestId('previa-resumo')).toHaveTextContent('Nada foi gravado: confira abaixo o que impede a confirmação.');
-    expect(within(dialogo).getByTestId('previa-resumo')).not.toHaveTextContent(/Baixa de/);
-    expect(within(dialogo).getByTestId('previa-baixa')).toHaveTextContent(/^—$/);
-    // O que foi digitado continua à vista, na unidade do Produto.
-    expect(within(dialogo).getByTestId('previa-quantidade')).toHaveTextContent('2 L');
-    expect(within(dialogo).queryByTestId('abastecimento-confirmar')).toBeNull();
-  });
-
-  it('saldo insuficiente: bloqueio legível na unidade do Produto (L), sem Confirmar; a baixa pedida continua visível', async () => {
-    await montar();
-    const form = await abrirNovo();
-    await preencherTrator(form, { quantidade: '160', tanqueCheio: false });
-    const dialogo = await pedirPrevia(form);
-    const bloqueios = within(dialogo).getByTestId('previa-bloqueios');
-    expect(bloqueios).toHaveTextContent('Saldo insuficiente deste Produto neste local: disponível 150 L, pedido 160 L.');
-    expect(bloqueios).not.toHaveTextContent('Nada foi gravado');
-    expect(within(dialogo).getByTestId('previa-baixa')).toHaveTextContent('160,0000 L');
-    expect(within(dialogo).queryByTestId('abastecimento-confirmar')).toBeNull();
   });
 });
 
-describe('FE5 — confirmação idempotente', () => {
-  it('corpo EXATO de A4; duplo clique = 1 POST; toast; abre a consulta; invalida estoque, Mapa e bem', async () => {
+describe('FE4 — gravar (D-PROD-760)', () => {
+  it('grava direto, sem janela de revisão: corpo EXATO sem tanque, um envio só, abre a consulta e invalida estoque, Mapa e bem', async () => {
     const { refreshMapaCacheEntry } = await import('@/services/mapaCacheService');
-    const eventos = [];
-    const ouvir = (ev) => eventos.push(ev.detail);
-    window.addEventListener('atualizar-mapa', ouvir);
     let soltar;
     amb.estado.atraso = new Promise((r) => {
       soltar = r;
@@ -341,183 +297,166 @@ describe('FE5 — confirmação idempotente', () => {
     qc.setQueryData(['saldo-deposito', 'emp-1'], []);
     const form = await abrirNovo();
     await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
-    const botao = within(dialogo).getByTestId('abastecimento-confirmar');
-    await act(async () => {
-      fireEvent.click(botao);
-      fireEvent.click(botao);
-    });
-    expect(botao).toBeDisabled();
-    expect(botao).toHaveTextContent('Confirmando…');
+    await salvar(form);
+    await salvar(form);
     await act(async () => {
       soltar();
       amb.estado.atraso = null;
     });
-    expect(await screen.findByTestId('abastecimento-consulta')).toBeTruthy();
+    const consulta = await screen.findByTestId('abastecimento-consulta');
     expect(confirmacoes()).toHaveLength(1);
     expect(confirmacoes()[0].body).toEqual({
-      empresa_id: 'emp-1', bem_id: 'b1', tanque_id: 'tq1', produto_id: 'p1', local_estoque_id: 'l1',
-      data_operacional: amb.estado.hoje, quantidade: '80', medidor_leitura: '1550.5', tanque_cheio: true, observacao: null, referencia_externa: null,
-      operation_id: expect.stringMatching(/^lanc-[A-Za-z0-9_.:-]{8,123}$/),
+      empresa_id: 'emp-1', bem_id: 'b1', produto_id: 'p1', local_estoque_id: 'l1', data_operacional: amb.estado.hoje, quantidade: '80', medidor_leitura: '1550.5',
+      tanque_cheio: true, observacao: null, maquina_servico_id: 'ms1', responsavel_id: 'f1', setor_id: 's1', area_id: 'a1', operation_id: expect.any(String),
     });
-    expect(await screen.findByText('Abastecimento nº 1 confirmado: 80,0000 L baixados do estoque.')).toBeTruthy();
-    expect(screen.getByTestId('consulta-quantidade')).toHaveTextContent('80,0000 L');
+    expect(chamadasDe(amb.backend, 'POST', '/patrimonio-abastecimentos-previa')).toEqual([]);
+    expect(await screen.findByText('Nº 1: 80,0000 L.')).toBeTruthy();
+    expect(within(consulta).getByTestId('consulta-responsavel')).toHaveTextContent('ANA LIMA');
+    expect(within(consulta).getByTestId('consulta-atividade')).toHaveTextContent('ROÇADA');
+    expect(within(consulta).getByTestId('consulta-lugar')).toHaveTextContent('RETIRO NORTE · PASTO 12 A');
     expect(refreshMapaCacheEntry).toHaveBeenCalledWith('estoqueLotes', 'emp-1', { force: true });
-    expect(refreshMapaCacheEntry).toHaveBeenCalledWith('movimentacaoEstoque', 'emp-1', { force: true });
-    expect(eventos).toEqual([{ cacheKeys: ['estoqueLotes'] }]);
-    // Detalhe do bem (leitura do medidor) e consultas de estoque das telas antigas invalidados.
     expect(qc.getQueryState(['bens-patrimoniais', 'detalhe', 'emp-1', 'b1']).isInvalidated).toBe(true);
     expect(qc.getQueryState(['saldo-deposito', 'emp-1']).isInvalidated).toBe(true);
-    expect(window.localStorage.getItem(CHAVE_PENDENTE)).toBeNull();
-    // Estoque baixado EXATAMENTE em 80 L pelos lotes (FIFO: 50 do A + 30 do B), sem conversão.
+    // 80 L pelos lotes, do mais antigo: 50 do A + 30 do B.
     expect(amb.estado.lotes.filter((l) => l.produto === 'p1').map((l) => l.disponivel)).toEqual(['0.0000', '70.0000']);
-    expect(amb.estado.produtos.find((p) => p.id === 'p1').estoque_atual).toBe('70.0000');
-    window.removeEventListener('atualizar-mapa', ouvir);
   });
 
-  it('504 = resultado incerto (nunca sucesso); "Repetir o mesmo envio" reaproveita o operation_id e vira replay', async () => {
-    amb.estado.proxima = 'gravar-e-perder';
+  it('máquina sem medidor e sem tanque cadastrado: não pede leitura e grava sem tanque; quantidade em pt-BR (0,1 → "0.1")', async () => {
+    amb.estado.tanques.b3 = [];
     await montar();
     const form = await abrirNovo();
-    await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
-    expect(await within(dialogo).findByTestId('resultado-incerto')).toHaveTextContent('Resultado incerto');
-    expect(screen.queryByText(/confirmado:/)).toBeNull();
-    expect(JSON.parse(window.localStorage.getItem(CHAVE_PENDENTE)).operation_id).toBe(confirmacoes()[0].body.operation_id);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-repetir-envio')));
-    expect(await screen.findByText('Abastecimento nº 1 confirmado: 80,0000 L baixados do estoque. (envio repetido: nada foi duplicado)')).toBeTruthy();
-    expect(confirmacoes()).toHaveLength(2);
-    expect(confirmacoes()[1].body.operation_id).toBe(confirmacoes()[0].body.operation_id);
-    expect(amb.estado.abastecimentos).toHaveLength(1);
+    await escolher(form, 'Máquina', /GR-01/);
+    await escolher(form, 'Responsável', /BRUNO/i);
+    await escolher(form, 'Combustível', /Diesel S10 granel/i);
+    expect(within(form).queryByTestId('lancamento-leitura')).toBeNull();
+    digitar(form, 'lancamento-quantidade', '0,1');
+    await salvar(form);
+    const consulta = await screen.findByTestId('abastecimento-consulta');
+    expect(confirmacoes()[0].body).toMatchObject({ bem_id: 'b3', responsavel_id: 'f2', quantidade: '0.1', medidor_leitura: null, maquina_servico_id: null, setor_id: null, area_id: null });
+    // O que o registro não tem não vira linha com traço.
+    for (const rotulo of ['Tanque', 'Referência externa', 'Centro de custo']) expect(within(consulta).queryByText(rotulo)).toBeNull();
   });
 
-  it('"Consultar" depois do incerto procura pelo operation_id: achou → abre; não achou → pode repetir', async () => {
-    amb.estado.proxima = { status: 504, body: { message: 'gateway timeout' } };
-    await montar();
-    let form = await abrirNovo();
-    await preencherTrator(form);
-    let dialogo = await pedirPrevia(form);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
-    await within(dialogo).findByTestId('resultado-incerto');
-    const chave = confirmacoes()[0].body.operation_id;
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-consultar-resultado')));
-    expect(await within(dialogo).findByTestId('consulta-resultado')).toHaveTextContent('O envio não foi gravado. Você pode repetir o mesmo envio.');
-    expect(listagens().at(-1).query).toMatchObject({ empresa_id: 'emp-1', operation_id: chave });
-    // A pendência continua: o próximo envio repete a MESMA chave e grava.
-    amb.estado.proxima = 'gravar-e-perder';
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-repetir-envio')));
-    await within(dialogo).findByTestId('resultado-incerto');
-    expect(confirmacoes()[1].body.operation_id).toBe(chave);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-consultar-resultado')));
-    expect(await screen.findByTestId('abastecimento-consulta')).toBeTruthy();
-    expect(window.localStorage.getItem(CHAVE_PENDENTE)).toBeNull();
-    expect(confirmacoes()).toHaveLength(2);
-  });
-
-  it('FE-02: "Consultar" acha o envio mas o detalhe falha → a pendência FICA e repetir manda a MESMA chave (replay; o estoque não é baixado duas vezes)', async () => {
-    amb.estado.proxima = 'gravar-e-perder';
+  it('a recusa do servidor aparece no campo, o que foi digitado fica e nada é gravado', async () => {
     await montar();
     const form = await abrirNovo();
-    await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
-    await within(dialogo).findByTestId('resultado-incerto');
-    const chave = confirmacoes()[0].body.operation_id;
-    let falhou = false;
-    amb.falhar = (req) => {
-      if (!falhou && req.method === 'GET' && /^\/patrimonio-abastecimentos\/ab-/.test(req.path)) {
-        falhou = true;
-        return erroServidor(503, 'PROVIDER_UNAVAILABLE');
-      }
-      return null;
-    };
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-consultar-resultado')));
-    const consulta = await within(dialogo).findByTestId('consulta-resultado');
-    expect(falhou).toBe(true);
-    expect(JSON.parse(window.localStorage.getItem(CHAVE_PENDENTE) ?? 'null')?.operation_id).toBe(chave);
-    expect(consulta).toHaveTextContent(
-      'O abastecimento nº 1 foi gravado, mas não foi possível abri-lo agora. Consulte de novo ou abra pela lista; repetir o mesmo envio não grava outro.',
-    );
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-repetir-envio')));
-    expect(await screen.findByText('Abastecimento nº 1 confirmado: 80,0000 L baixados do estoque. (envio repetido: nada foi duplicado)')).toBeTruthy();
-    expect(confirmacoes()).toHaveLength(2);
-    expect(confirmacoes()[1].body.operation_id).toBe(chave);
-    expect(amb.estado.abastecimentos).toHaveLength(1);
-    expect(amb.estado.lotes.filter((l) => l.produto === 'p1').map((l) => l.disponivel)).toEqual(['0.0000', '70.0000']);
-    expect(window.localStorage.getItem(CHAVE_PENDENTE)).toBeNull();
-  });
-
-  it('FE-03: sem localStorage gravável (cota cheia) a chave do envio sem resposta fica em memória e repetir manda a MESMA chave (nada duplicado)', async () => {
-    const gravar = Storage.prototype.setItem;
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (k, v) {
-      if (String(k).startsWith('maike_lancamento_pendente')) throw new DOMException('cheio', 'QuotaExceededError');
-      return gravar.call(this, k, v);
-    });
-    amb.estado.proxima = 'gravar-e-perder';
-    await montar();
-    const form = await abrirNovo();
-    await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
-    await within(dialogo).findByTestId('resultado-incerto');
-    expect(window.localStorage.getItem(CHAVE_PENDENTE)).toBeNull();
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-repetir-envio')));
-    expect(await screen.findByText('Abastecimento nº 1 confirmado: 80,0000 L baixados do estoque. (envio repetido: nada foi duplicado)')).toBeTruthy();
-    expect(confirmacoes()).toHaveLength(2);
-    expect(confirmacoes()[1].body.operation_id).toBe(confirmacoes()[0].body.operation_id);
-    expect(amb.estado.abastecimentos).toHaveLength(1);
-  });
-
-  it('FE-06: o mesmo envio ainda em processamento (409 IDEMPOTENCY_IN_PROGRESS) continua incerto: Consultar e "Repetir o mesmo envio" à vista, mesma chave', async () => {
-    let n = 0;
-    amb.falhar = (req) => {
-      if (req.method !== 'POST' || req.path !== '/patrimonio-abastecimentos') return null;
-      n += 1;
-      if (n === 1) return { status: 504, body: { message: 'gateway timeout' } };
-      if (n === 2) return erroServidor(409, 'IDEMPOTENCY_IN_PROGRESS', { details: { operation_id: req.body?.operation_id } });
-      return null;
-    };
-    await montar();
-    const form = await abrirNovo();
-    await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
-    await within(dialogo).findByTestId('resultado-incerto');
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-repetir-envio')));
-    expect(await within(dialogo).findByTestId('consulta-resultado')).toHaveTextContent('O mesmo envio ainda está sendo processado. Aguarde e consulte.');
-    expect(within(dialogo).getByTestId('resultado-incerto')).toBeTruthy();
-    expect(within(dialogo).queryByTestId('erro-envio')).toBeNull();
-    expect(within(dialogo).getByTestId('botao-consultar-resultado')).toBeTruthy();
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('botao-repetir-envio')));
-    expect(await screen.findByText(/Abastecimento nº 1 confirmado: 80,0000 L baixados do estoque\./)).toBeTruthy();
-    const chaves = confirmacoes().map((c) => c.body.operation_id);
-    expect(chaves).toHaveLength(3);
-    expect(new Set(chaves).size).toBe(1);
-    expect(amb.estado.abastecimentos).toHaveLength(1);
-  });
-
-  it('IDEMPOTENCY_CONFLICT com mensagem própria; 422 ABASTECIMENTO_PRODUTO_NAO_ACEITO aponta para os Produtos aceitos em Bens', async () => {
-    amb.estado.proxima = erroServidor(409, 'IDEMPOTENCY_CONFLICT', { details: { operation_id: 'x', tipo_operacao: 'confirmar_abastecimento_bem' } });
-    await montar();
-    const form = await abrirNovo();
-    await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
-    expect(await within(dialogo).findByTestId('erro-envio')).toHaveTextContent(
-      'Este envio usa uma chave já usada por outro conteúdo. Recarregue e envie de novo. Nada foi gravado.',
-    );
-    // Recusa definitiva libera a pendência.
-    expect(window.localStorage.getItem(CHAVE_PENDENTE)).toBeNull();
-    // Resposta forçada (o estado do fake não muda: as opções relidas continuam as mesmas e a revisão segue aberta).
-    amb.estado.proxima = erroServidor(422, 'ABASTECIMENTO_PRODUTO_NAO_ACEITO', { field: 'produto_id', reason: 'nao_aceito_pelo_tanque', details: { field: 'produto_id', reason: 'nao_aceito_pelo_tanque' } });
-    await act(async () => fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar')));
-    await waitFor(() =>
-      expect(within(dialogo).getByTestId('erro-envio')).toHaveTextContent(
-        'O tanque escolhido não aceita este Produto. Marque o Produto nos Produtos aceitos do tanque em Bens Patrimoniais. Nada foi gravado.',
-      ),
-    );
+    await preencherTrator(form, { quantidade: '160' });
+    await salvar(form);
+    expect(await within(form).findByText(/Saldo insuficiente/)).toBeTruthy();
+    expect(within(form).getByTestId('lancamento-quantidade')).toHaveValue('160');
     expect(amb.estado.abastecimentos).toEqual([]);
+    // Corrigida, grava com um código novo.
+    digitar(form, 'lancamento-quantidade', '100');
+    await salvar(form);
+    await screen.findByTestId('abastecimento-consulta');
+    expect(amb.estado.abastecimentos).toHaveLength(1);
+  });
+});
+
+describe('FE5 — o que pede certeza vira pergunta (D-PROD-760)', () => {
+  it('sem a leitura: pergunta se o medidor está quebrado; "Voltar" marca o campo; confirmando, grava com sem_leitura', async () => {
+    let resposta = false;
+    const titulos = await comPerguntas(() => resposta);
+    await montar();
+    const form = await abrirNovo();
+    await preencherTrator(form, { leitura: null });
+    await salvar(form);
+    expect(titulos).toEqual(['Gravar sem a leitura?']);
+    expect(await within(form).findByText('Informe a leitura do medidor.')).toBeTruthy();
+    expect(confirmacoes()).toEqual([]);
+    resposta = true;
+    await salvar(form);
+    await screen.findByTestId('abastecimento-consulta');
+    expect(confirmacoes()[0].body).toMatchObject({ medidor_leitura: null, sem_leitura: true });
+  });
+
+  it('leitura muito acima e abastecimento parecido: cada confirmação volta com a marca dela, e só uma vez grava', async () => {
+    await semearTrator({ data_operacional: amb.estado.hoje, quantidade: '80', medidor_leitura: '1530.5' });
+    amb.estado.saltoAcimaDe = '100';
+    amb.estado.lotes.find((l) => l.id === 'lote-B').disponivel = '500.0000';
+    amb.estado.produtos.find((p) => p.id === 'p1').estoque_atual = '500.0000';
+    const titulos = await comPerguntas(() => true);
+    await montar();
+    const form = await abrirNovo();
+    await preencherTrator(form, { leitura: '2.000' });
+    await salvar(form);
+    await waitFor(() => expect(amb.estado.abastecimentos).toHaveLength(2));
+    expect(titulos).toEqual(['Leitura muito acima da última', 'Já há um abastecimento parecido']);
+    expect(confirmacoes().map((c) => [c.body.confirmar_salto, c.body.confirmar_repetido])).toEqual([[undefined, undefined], [true, undefined], [true, true]]);
+  });
+
+  it('dizer que não: nada é gravado e o formulário fica como estava', async () => {
+    amb.estado.saltoAcimaDe = '100';
+    await comPerguntas(() => false);
+    await montar();
+    const form = await abrirNovo();
+    await preencherTrator(form, { leitura: '2.000' });
+    await salvar(form);
+    expect(amb.estado.abastecimentos).toEqual([]);
+    expect(within(form).getByTestId('lancamento-leitura')).toHaveValue('2.000');
+  });
+});
+
+describe('FE6 — corrigir no próprio registro (D-PROD-760)', () => {
+  const abrirCorrecao = async () => {
+    sessao.permissao = permissaoCom({ novo: true, cancelar: true });
+    await semearAbastecimento(amb.estado, {
+      bem_id: 'b1', produto_id: 'p1', local_estoque_id: 'l1', data_operacional: '2026-06-10', quantidade: '80', medidor_leitura: '1550.5', responsavel_id: 'f1', maquina_servico_id: 'ms1', setor_id: 's1', area_id: 'a1',
+    });
+    await montar();
+    fireEvent.doubleClick(await screen.findByTestId('abastecimento-bem-ab-1'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Corrigir abastecimento' }));
+    return screen.findByTestId('lancamento-abastecimento');
+  };
+
+  it('manda só o que mudou, com a versão; o registro é o mesmo e o saldo acompanha', async () => {
+    const form = await abrirCorrecao();
+    expect(within(form).getByTestId('lancamento-quantidade')).toHaveValue('80');
+    digitar(form, 'lancamento-quantidade', '85');
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Salvar' })[0]));
+    await waitFor(() => expect(screen.getByTestId('consulta-quantidade')).toHaveTextContent('85,0000 L'));
+    expect(correcoes().map((c) => [c.path, c.body])).toEqual([['/patrimonio-abastecimentos/ab-1', { empresa_id: 'emp-1', versao: 1, quantidade: '85', operation_id: expect.stringMatching(/^corrigir-/) }]]);
+    expect(amb.estado.abastecimentos).toHaveLength(1);
+    expect(amb.estado.lotes.filter((l) => l.produto === 'p1').map((l) => l.disponivel)).toEqual(['0.0000', '65.0000']);
+  });
+
+  it('o ✕ da barra volta à consulta sem gravar; sem mudar nada, o ✓ não manda nada', async () => {
+    const form = await abrirCorrecao();
+    await salvar(form);
+    expect(await screen.findByText('O abastecimento continua como estava.')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Corrigir abastecimento' }));
+    digitar(await screen.findByTestId('lancamento-abastecimento'), 'lancamento-quantidade', '99');
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]));
+    expect(await screen.findByTestId('consulta-quantidade')).toHaveTextContent('80,0000 L');
+    expect(correcoes()).toEqual([]);
+  });
+
+  it('sem resposta: repetir a mesma correção usa a MESMA chave (não corrige duas vezes)', async () => {
+    const form = await abrirCorrecao();
+    digitar(form, 'lancamento-quantidade', '85');
+    amb.estado.proxima = 'gravar-e-perder';
+    await salvar(form);
+    await salvar(form);
+    await waitFor(() => expect(screen.getByTestId('consulta-quantidade')).toHaveTextContent('85,0000 L'));
+    expect(correcoes()).toHaveLength(2);
+    expect(correcoes()[1].body).toEqual(correcoes()[0].body);
+    expect(amb.estado.abastecimentos[0].versao).toBe(2);
+  });
+
+  it('sem a ação cancelar não há "Corrigir"; o registro antigo do posto externo também não se corrige', async () => {
+    await semearTrator();
+    await montar();
+    fireEvent.doubleClick(await screen.findByTestId('abastecimento-bem-ab-1'));
+    await screen.findByTestId('abastecimento-consulta');
+    expect(screen.queryByRole('button', { name: 'Corrigir abastecimento' })).toBeNull();
+    cleanup();
+    sessao.permissao = permissaoCom({ novo: true, cancelar: true });
+    await semearAbastecimento(amb.estado, { bem_id: 'b1', tanque_id: 'tq1', produto_id: 'p1', origem: 'EXTERNO', custo_total: '100', data_operacional: '2026-06-11', quantidade: '10', medidor_leitura: '1560.5' });
+    await montar();
+    fireEvent.doubleClick(await screen.findByTestId('abastecimento-bem-ab-2'));
+    const consulta = await screen.findByTestId('abastecimento-consulta');
+    expect(within(consulta).getByTestId('consulta-origem')).toHaveTextContent('Posto externo');
+    expect(screen.queryByRole('button', { name: 'Corrigir abastecimento' })).toBeNull();
   });
 });
 
@@ -583,106 +522,5 @@ describe('Consumo do bem (D-PROD-162, P-03: métrica pela unidade do Produto)', 
     expect(within(consulta).getByTestId('abastecimento-consumo')).toHaveTextContent('Consumo não se aplica');
     fireEvent.click(within(consulta).getByTestId('abastecimento-ver-consumo-bem'));
     expect(await screen.findByTestId('consumo-nao-aplica')).toHaveTextContent('Consumo não se aplica a este medidor.');
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════
-// D-PROD-211 — origem (estoque da fazenda × posto externo) e o snapshot do medidor
-describe('FE6 — origem e snapshot do medidor (D-PROD-211)', () => {
-  /** Escolhe a origem no formulário. @param {HTMLElement} form @param {'Estoque da fazenda'|'Posto externo'} nome */
-  const escolherOrigem = (form, nome) => fireEvent.click(within(within(form).getByTestId('abastecimento-origem')).getByRole('radio', { name: nome }));
-
-  it('padrão = Estoque da fazenda: o corpo é o de sempre (sem origem, custo nem apontamento); a consulta mostra origem, centro de custo e o snapshot', async () => {
-    // Um abastecimento anterior com leitura: a próxima tem anterior de ABASTECIMENTO (intervalo confiável).
-    await semearTrator();
-    await montar();
-    const form = await abrirNovo();
-    expect(within(within(form).getByTestId('abastecimento-origem')).getByRole('radio', { name: 'Estoque da fazenda' }).getAttribute('aria-checked')).toBe('true');
-    // Nunca se pergunta o tipo de medidor nem o centro de custo.
-    expect(within(form).queryByText(/Centro de custo/i)).toBeNull();
-    expect(within(form).queryByText(/Tipo de medidor/i)).toBeNull();
-    await preencherTrator(form);
-    const dialogo = await pedirPrevia(form);
-    const corpo = previas().at(-1).body;
-    for (const k of ['origem', 'custo_total', 'apontamento_id', 'atividade_id']) expect(corpo).not.toHaveProperty(k);
-    expect(corpo.local_estoque_id).toBe('l1');
-    expect(within(dialogo).getByTestId('previa-leitura-anterior')).toHaveTextContent('1.530,5 h');
-    expect(within(dialogo).getByTestId('previa-medidor-delta')).toHaveTextContent('20 h');
-    expect(within(dialogo).getByTestId('previa-intervalo-confiavel')).toHaveTextContent('Sim');
-    await act(async () => {
-      fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar'));
-    });
-    const consulta = await screen.findByTestId('abastecimento-consulta');
-    expect(within(consulta).getByTestId('consulta-origem')).toHaveTextContent('Estoque da fazenda');
-    expect(within(consulta).getByTestId('consulta-centro-custo')).toHaveTextContent('Frota');
-    // D-PROD-383: a atividade e o lançamento saíram da consulta.
-    expect(within(consulta).queryByTestId('consulta-atividade')).toBeNull();
-    expect(within(consulta).queryByTestId('consulta-lancamento')).toBeNull();
-    expect(within(consulta).getByTestId('consulta-leitura-anterior')).toHaveTextContent('1.530,5 h');
-    expect(within(consulta).getByTestId('consulta-medidor-delta')).toHaveTextContent('20 h');
-    expect(within(consulta).getByTestId('consulta-intervalo-confiavel')).toHaveTextContent('Sim');
-  });
-
-  it('Posto externo: some o local de estoque, pede o valor total da nota (obrigatório, 2 casas); corpo com origem e custo_total e SEM local; nada sai do estoque', async () => {
-    await montar();
-    const form = await abrirNovo();
-    await preencherTrator(form);
-    escolherOrigem(form, 'Posto externo');
-    await waitFor(() => expect(within(form).queryByTestId('abastecimento-local-auto')).toBeNull());
-    expect(within(form).getByTestId('abastecimento-externo-nota')).toHaveTextContent('não sai do estoque');
-    expect(within(form).getByText('Valor total da nota (R$)')).toBeTruthy();
-    // Sem o valor: a validação local barra, nada vai ao servidor.
-    await act(async () => {
-      fireEvent.click(within(form).getByTestId('abastecimento-previa'));
-    });
-    expect(await within(form).findByText('Informe o valor total da nota do posto.')).toBeTruthy();
-    expect(previas()).toHaveLength(0);
-    digitar(form, 'abastecimento-custo-total', '1,234');
-    await act(async () => {
-      fireEvent.click(within(form).getByTestId('abastecimento-previa'));
-    });
-    expect(await within(form).findByText('No máximo 2 casas decimais (centavos).')).toBeTruthy();
-    expect(previas()).toHaveLength(0);
-    digitar(form, 'abastecimento-custo-total', '452,8');
-    const dialogo = await pedirPrevia(form);
-    const corpo = previas().at(-1).body;
-    expect(corpo).toMatchObject({ origem: 'EXTERNO', custo_total: '452.8', bem_id: 'b1', tanque_id: 'tq1', produto_id: 'p1', quantidade: '80' });
-    expect(corpo).not.toHaveProperty('local_estoque_id');
-    expect(within(dialogo).getByTestId('previa-origem')).toHaveTextContent('Posto externo');
-    expect(within(dialogo).getByTestId('previa-valor-nota').textContent).toMatch(/R\$\s452,80/);
-    expect(within(dialogo).getByTestId('previa-resumo')).toHaveTextContent('Posto externo: sem baixa do estoque');
-    expect(within(dialogo).queryByTestId('previa-local')).toBeNull();
-    expect(within(dialogo).queryByTestId('previa-baixa')).toBeNull();
-    expect(within(dialogo).queryByTestId('previa-detalhes-estoque')).toBeNull();
-    const loteAntes = amb.estado.lotes.find((l) => l.id === 'lote-A').disponivel;
-    await act(async () => {
-      fireEvent.click(within(dialogo).getByTestId('abastecimento-confirmar'));
-    });
-    const consulta = await screen.findByTestId('abastecimento-consulta');
-    const enviado = confirmacoes().at(-1).body;
-    expect(Object.keys(enviado).sort()).toEqual(
-      ['bem_id', 'custo_total', 'data_operacional', 'empresa_id', 'medidor_leitura', 'observacao', 'operation_id', 'origem', 'produto_id', 'quantidade', 'referencia_externa', 'tanque_cheio', 'tanque_id'].sort(),
-    );
-    expect(amb.estado.lotes.find((l) => l.id === 'lote-A').disponivel).toBe(loteAntes);
-    expect(within(consulta).getByTestId('consulta-origem')).toHaveTextContent('Posto externo');
-    expect(within(consulta).getByTestId('consulta-custo').textContent).toMatch(/R\$\s452,80/);
-    expect(within(consulta).getByText('— (posto externo)')).toBeTruthy();
-    expect(within(consulta).queryByTestId('consulta-movimento')).toBeNull();
-  });
-
-  it('voltar para Estoque da fazenda limpa o valor da nota e o local volta a ser escolhido', async () => {
-    await montar();
-    const form = await abrirNovo();
-    await preencherTrator(form);
-    escolherOrigem(form, 'Posto externo');
-    digitar(form, 'abastecimento-custo-total', '100');
-    escolherOrigem(form, 'Estoque da fazenda');
-    expect(within(form).queryByTestId('abastecimento-custo-total')).toBeNull();
-    await waitFor(() => expect(within(form).getByTestId('abastecimento-local-auto')).toHaveTextContent('Sai do estoque: Tanque diesel sede'));
-    await pedirPrevia(form);
-    const corpo = previas().at(-1).body;
-    expect(corpo.local_estoque_id).toBe('l1');
-    expect(corpo).not.toHaveProperty('custo_total');
-    expect(corpo).not.toHaveProperty('origem');
   });
 });

@@ -16,7 +16,7 @@ import {
   novoOperationIdDoDiario,
 } from "@/services/maquinasServicoService";
 import { alterarNoAparelho, avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
-import { TIPO_DIARIO_MAQUINA } from "@/lib/offline/sincronizacao/tiposDeEnvio";
+import { TIPO_ABASTECIMENTO, TIPO_DIARIO_MAQUINA } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { MENSAGEM_DO_REGISTRO } from "./regrasDoServico";
 import { digitadoComVirgula } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
@@ -33,6 +33,24 @@ const comAChegada = (p, chegada) => ({
     ...(chegada.confirmarSalto ? { confirmar_salto: true } : {}),
   },
 });
+
+/** O abastecimento que ainda não subiu (D-PROD-760), no formato do diário. @param {any} p @param {string} fazenda */
+const abastecimentoNoDiario = (p, fazenda) =>
+  p?.corpo?.empresa_id === fazenda && p.corpo.maquina_servico_id
+    ? {
+        tipo: "abastecimento",
+        maquina_servico_id: p.corpo.maquina_servico_id,
+        bem_id: p.corpo.bem_id,
+        data: p.corpo.data_operacional,
+        litros: p.corpo.quantidade,
+        leitura: p.corpo.medidor_leitura,
+        operador_id: p.corpo.responsavel_id,
+        operador_nome: p.tela?.responsavel_nome ?? null,
+        produto_id: p.corpo.produto_id,
+        produto_nome: p.tela?.produto?.nome ?? null,
+        observacao: p.corpo.observacao,
+      }
+    : null;
 
 /**
  * Os dados das máquinas do serviço da fazenda (artefato: AZ): as máquinas de todos os serviços (`escala`), o diário
@@ -53,7 +71,7 @@ export function useMaquinasDoServico(fazenda) {
   const queryClient = useQueryClient();
   const ligado = Boolean(fazenda);
   const escala = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda], queryFn: () => listarMaquinasDoServico(fazenda).then(comoLista), enabled: ligado });
-  const diario = useQuery({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda], queryFn: () => listarDiarioDasMaquinas(fazenda).then(comoLista).then((lista) => comOsDoAparelho(TIPO_DIARIO_MAQUINA, lista, { paraTela: (p) => (p?.tela?.empresa_id === fazenda ? p.corpo : null) })), enabled: ligado });
+  const diario = useQuery({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda], queryFn: () => listarDiarioDasMaquinas(fazenda).then(comoLista).then((lista) => comOsDoAparelho(TIPO_DIARIO_MAQUINA, lista, { paraTela: (p) => (p?.tela?.empresa_id === fazenda ? p.corpo : null) })).then((lista) => comOsDoAparelho(TIPO_ABASTECIMENTO, lista, { paraTela: (p) => abastecimentoNoDiario(p, fazenda), doResultado: () => [] })), enabled: ligado });
   const conclusoes = useQuery({ queryKey: [RAIZ_ATIVIDADES, "servicos-concluidos", fazenda], queryFn: () => listarServicosConcluidos(fazenda).then(comoLista), enabled: ligado });
 
   const reler = () => {
@@ -122,6 +140,7 @@ export function useMaquinasDoServico(fazenda) {
   });
 
   return {
+    reler,
     corrigirRegistro,
     excluirRegistro,
     fecharDesloc,

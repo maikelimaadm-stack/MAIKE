@@ -268,10 +268,13 @@ const maiuscula = (/** @type {string} */ s) => `${s.charAt(0).toUpperCase()}${s.
 const TELAS = Object.freeze(/** @type {Record<string, string>} */ ({
   Produto: "Produtos", Categoria: "Categorias", TipoTarefa: "TiposTarefa", TipoAtividade: "TiposAtividade", ModeloProcesso: "ModelosProcesso", CategoriaManejo: "CategoriasManejo",
   Formulacao: "Formulacoes", CentroCusto: "CentrosCusto", CentroResultado: "CentrosResultado", NaturezaFinanceira: "NaturezasFinanceiras", Setor: "CadastroSetores",
-  BemPatrimonial: "BensPatrimoniais", ProcessoArea: "ProcessosArea", EntradaAnimais: "CadastroLotes", OperacaoFinanceira: "LancamentosFinanceiros",
+  BemPatrimonial: "BensPatrimoniais", AbastecimentoBem: "Abastecimentos", ProcessoArea: "ProcessosArea", EntradaAnimais: "CadastroLotes", OperacaoFinanceira: "LancamentosFinanceiros",
   AreaPastagem: "MapaCadastro", PontoSuplementacao: "MapaCadastro", Bebedouro: "MapaCadastro",
   MovimentacaoEstoque: "Estoque", EntradaEstoque: "Estoque", SaidaEstoque: "Estoque", AjusteEstoque: "Estoque",
 }));
+
+/** Os que a tela acha pelo número, não pelo nome. */
+const BUSCA_PELO_NUMERO = new Set(["OperacaoFinanceira", "AbastecimentoBem"]);
 
 /**
  * Para onde a linha leva: a tela e o registro a abrir nela. `null` = só mostra (outra fazenda, ou sem tela própria).
@@ -285,5 +288,5 @@ export const destinoDoVinculo = (item, empresaId) => {
   if (!tela || !item.id) return null;
   const numero = texto(item.numero) || null;
   const aba = tela !== "MapaCadastro" ? undefined : item.tipo_registro === "AreaPastagem" ? "areas" : "pontos";
-  return { tela, aba, tipo: item.tipo_registro, id: String(item.id), busca: item.tipo_registro === "OperacaoFinanceira" ? numero : texto(item.titulo) || null, numero };
+  return { tela, aba, tipo: item.tipo_registro, id: String(item.id), busca: BUSCA_PELO_NUMERO.has(item.tipo_registro) ? numero : texto(item.titulo) || null, numero };
 };

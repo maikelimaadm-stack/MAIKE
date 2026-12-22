@@ -263,7 +263,25 @@ describe("ATIVIDADES-C — formulário Novo", () => {
     formularioNovo();
     escolherModelo("REFORMA COMPLETA DE PASTAGEM");
     const opcoes = opcoesDeArea();
-    expect(opcoes).toEqual(["PASTO 1 · RETIRO", "PASTO 2 · RETIRO"]);
+    expect(opcoes).toEqual(["PASTO 1", "PASTO 2"]);
+  });
+
+  it("primeiro o setor: as áreas são as dele, e trocar o setor mantém as já marcadas (D-PROD-761)", () => {
+    const areas = [...AREAS, { ...AREAS[0], id: "a9", nome: "PASTO 9", setor_nome: "SEDE" }];
+    formularioNovo({ areas });
+    expect(screen.getByRole("combobox", { name: "Setor" })).toBeDisabled();
+    escolherModelo("REFORMA COMPLETA DE PASTAGEM");
+    expect(screen.getByRole("combobox", { name: /^Áreas/ })).toBeDisabled();
+    const escolherSetor = (/** @type {string} */ nome) => {
+      fireEvent.click(screen.getByRole("combobox", { name: "Setor" }));
+      fireEvent.click(screen.getByRole("option", { name: nome }));
+    };
+    escolherSetor("RETIRO");
+    expect(opcoesDeArea()).toEqual(["PASTO 1", "PASTO 2"]);
+    marcarArea("PASTO 1");
+    escolherSetor("SEDE");
+    expect(opcoesDeArea()).toEqual(["PASTO 1 · RETIRO", "PASTO 9"]);
+    expect(screen.getByRole("combobox", { name: /^Áreas/ })).toHaveValue("PASTO 1 · RETIRO");
   });
 
   it("antes de salvar, as etapas com a data prevista (reforma a partir de 05/01/2027) e o fim previsto", () => {
@@ -282,7 +300,7 @@ describe("ATIVIDADES-C — formulário Novo", () => {
     formularioNovo({ onSubmit });
     escolherModelo("REFORMA COMPLETA DE PASTAGEM");
     expect(screen.queryByTestId("processo-area-area-trabalhada")).toBeNull();
-    marcarArea("PASTO 1 · RETIRO");
+    marcarArea("PASTO 1");
     expect(screen.getByTestId("processo-area-area-trabalhada")).toHaveProperty("value", "20");
     fireEvent.change(screen.getByTestId("processo-area-area-trabalhada"), { target: { value: "12,5" } });
     fireEvent.change(screen.getByTestId("processo-area-data-inicio"), { target: { value: "2027-01-05" } });
@@ -294,7 +312,7 @@ describe("ATIVIDADES-C — formulário Novo", () => {
       area_trabalhada_ha: 12.5,
     });
 
-    marcarArea("PASTO 2 · RETIRO");
+    marcarArea("PASTO 2");
     expect(screen.queryByTestId("processo-area-area-trabalhada")).toBeNull();
     enviar();
     expect(corpoDeCriacao(onSubmit.mock.calls[1][0])).toEqual({
@@ -308,7 +326,7 @@ describe("ATIVIDADES-C — formulário Novo", () => {
     const onSubmit = vi.fn();
     formularioNovo({ onSubmit });
     escolherModelo("REFORMA COMPLETA DE PASTAGEM");
-    marcarArea("PASTO 1 · RETIRO");
+    marcarArea("PASTO 1");
     fireEvent.change(screen.getByTestId("processo-area-area-trabalhada"), { target: { value: "21" } });
     fireEvent.change(screen.getByTestId("processo-area-data-inicio"), { target: { value: "2027-01-05" } });
     enviar();
