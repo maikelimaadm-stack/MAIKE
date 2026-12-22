@@ -148,6 +148,17 @@ describe('conversa simulada', () => {
     expect(c.mudar(so, 'aplicativo', [{ op: 'definir_dados', dados: { nome: 'X' } }]).problemas[0].mensagem).toBe('aqui só há o módulo');
   });
 
+  it('começa em branco ou de um modelo, e o módulo já gravado ganha o aplicativo dele sem mudar', () => {
+    const c = nova();
+    expect(c.paraGuardar(c.doModelo(modelos[1])).map((p) => p.documento.tipo)).toEqual(['modulo', 'aplicativo']);
+    const branco = c.comAplicativo(c.emBranco('Visitas'));
+    expect(branco.pecas.map((p) => [p.documento.tipo, p.documento.nome, p.documento.itens?.[0].modulo])).toEqual([['modulo', 'Visitas', undefined], ['aplicativo', 'Visitas', 'modelo:principal']]);
+    const gravado = c.abrir([{ chave: 'modulo', id: 'mod1', versao: 4, documento: structuredClone(modelos[0].pecas[0].documento) }]);
+    const mesa = c.comAplicativo(gravado);
+    expect(c.paraGuardar(mesa)).toMatchObject([{ chave: 'aplicativo', documento: { nome: 'Saída de madeira', itens: [{ modulo: 'mod1' }] } }]);
+    expect(c.comAplicativo(mesa)).toBe(mesa);
+  });
+
   it('diz quando a frase não é sobre montar módulo, para o assistente de sempre responder', () => {
     const c = nova();
     const criada = c.dizer(c.mesa(), 'Crie um aplicativo de saída de madeira').mesa;

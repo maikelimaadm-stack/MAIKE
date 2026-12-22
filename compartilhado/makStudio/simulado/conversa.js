@@ -19,6 +19,8 @@ import { camposNovos, lerCriacao, lerFrase, lerResposta, partirFrases } from './
 
 const AVISO = 'Conversa simulada: frases reconhecidas por regras escritas, sem inteligência artificial.';
 const construtorDe = (/** @type {any} */ doc) => (doc.tipo === 'aplicativo' ? CONSTRUTOR_DO_APLICATIVO : CONSTRUTOR_DO_MODULO);
+/** O aplicativo de um módulo só: abre nele e já lança. @param {string} nome @param {string} modulo o id, ou `modelo:<chave>` */
+const appDoModulo = (nome, modulo) => ({ ...CONSTRUTOR_DO_APLICATIVO.vazia(nome), itens: [{ id: 'a_principal', modulo, rotulo: nome }], tela_inicial: 'a_principal', acoes_rapidas: [{ id: 'q_novo', item: 'a_principal', acao: 'novo' }] });
 /** @param {Partial<Mesa>} [o] @returns {Mesa} */
 const mesaNova = (o = {}) => ({ pecas: [], publicados: {}, gravadas: {}, ultimo: null, espera: null, antes: null, modelo: null, ...o });
 
@@ -101,7 +103,7 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
     }
     const nome = pedido.nome || 'Módulo novo';
     r.entendi.push(`Criei o ${pedido.aplicativo ? 'aplicativo' : 'módulo'} "${nome}"`);
-    const app = { ...CONSTRUTOR_DO_APLICATIVO.vazia(nome), itens: [{ id: 'a_principal', modulo: 'modelo:principal', rotulo: nome }], tela_inicial: 'a_principal', acoes_rapidas: [{ id: 'q_novo', item: 'a_principal', acao: 'novo' }], ...(pedido.offline ? { funcionamento: 'offline' } : {}) };
+    const app = { ...appDoModulo(nome, 'modelo:principal'), ...(pedido.offline ? { funcionamento: 'offline' } : {}) };
     const mesa = mesaNova({ pecas: [{ chave: 'principal', documento: CONSTRUTOR_DO_MODULO.vazia(nome) }, ...(pedido.aplicativo ? [{ chave: 'aplicativo', documento: app }] : [])] });
     if (!pedido.campos.length) { r.perguntas.push('Que informações cada registro deve ter? Por exemplo: data, responsável, quantidade e foto.'); return { ...mesa, espera: { tipo: 'campos' } }; }
     return aplicar(mesa, camposNovos(/** @type {any} */ (daMesa(mesa)), pedido.campos), r);
@@ -160,6 +162,16 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
       const feito = naPeca(mesa, tipo, alteracoes);
       return feito.problemas.length ? feito : { mesa: { ...feito.mesa, antes: mesa }, problemas: [] };
     },
+    /** Põe na mesa o aplicativo do módulo que já está nela. @param {Mesa} mesa @returns {Mesa} */
+    comAplicativo: (mesa) => {
+      const m = mesa.pecas.find((p) => p.documento.tipo === 'modulo');
+      if (!m || mesa.pecas.some((p) => p.documento.tipo === 'aplicativo')) return mesa;
+      return { ...mesa, pecas: [...mesa.pecas, { chave: 'aplicativo', documento: appDoModulo(String(m.documento.nome), m.id ?? `modelo:${m.chave}`) }], antes: mesa };
+    },
+    /** Uma mesa com um módulo em branco. @param {string} nome @returns {Mesa} */
+    emBranco: (nome) => mesaNova({ pecas: [{ chave: 'principal', documento: CONSTRUTOR_DO_MODULO.vazia(nome) }] }),
+    /** Uma mesa com um modelo pronto. @param {Modelo} modelo @returns {Mesa} */
+    doModelo: (modelo) => mesaNova({ pecas: pecasDoModelo(modelo), modelo: modelo.id }),
     /** O que mandar para o serviço quando a PESSOA apertar Guardar (`guardarPecas`): só rascunho, sem publicar. @param {Mesa} mesa @returns {Peca[]} */
     paraGuardar: (mesa) => mesa.pecas.filter((p) => p.id === undefined || p.alteracoes?.length),
   });
