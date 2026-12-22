@@ -21,11 +21,24 @@ const requireDaqui = createRequire(import.meta.url);
 const fabricaDoFastify = () => createRequire(requireDaqui.resolve('fastify'))('@fastify/ajv-compiler')();
 
 /**
+ * A fábrica, ou `null` se o pacote não for achado onde o servidor roda (empacotamento diferente): o servidor então sobe
+ * com o padrão do Fastify, mais devagar e com a mesma validação, em vez de não subir.
+ */
+const fabricaOuNada = () => {
+  try {
+    return fabricaDoFastify();
+  } catch {
+    return null;
+  }
+};
+
+/**
  * @param {{ naPartida?: boolean }} [opcoes] `naPartida`: compila tudo já (os testes conferem todos os schemas)
  * @returns {any} a opção `schemaController` do Fastify
  */
 export const validadoresSobDemanda = ({ naPartida = false } = {}) => {
-  const fabrica = fabricaDoFastify();
+  const fabrica = fabricaOuNada();
+  if (!fabrica) return undefined;
   return {
     compilersFactory: {
       buildValidator: (/** @type {any} */ externos, /** @type {any} */ opcoesDoAjv) => {

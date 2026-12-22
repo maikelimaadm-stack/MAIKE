@@ -16464,4 +16464,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit. Nada gravado muda; a chave no aparelho fica sem uso.
 - **Testes:** smoke `regionalD711` (novo) e backend `regionalD711` (novo): Brasil comparado com a conta antiga, e uma fazenda fictícia no Brasil, Paraguai, Argentina, Estados Unidos e Austrália.
 
+## D-PROD-701 — Partida do servidor, abertura do app e leituras repetidas (Engenharia, PR 1)
+
+**Data:** 2026-12-22 · **Tipo:** desempenho (servidor e cliente), sem migração, sem CSS novo e sem mudança visual · **Base:** D-PROD-122, D-PROD-191, D-PROD-250, D-PROD-304, D-PROD-385, D-PROD-440, D-PROD-504
+
+- **Contexto:** a auditoria mediu 3,5 s para o servidor responder depois de uma pausa, contra 0,08 s acordado; metade do pacote inicial era o Mapa Geral, embora o app abra no Início; voltar ao mapa lia as mesmas listas duas vezes. Medidas e limites: [`MAIKE-ENGENHARIA-01-DESEMPENHO-D701-REPORT.md`](./MAIKE-ENGENHARIA-01-DESEMPENHO-D701-REPORT.md).
+- **Decisão, partida:** (1) cada validador de rota é montado no primeiro uso (`validadoresSobDemanda.js`), com o mesmo compilador e as mesmas recusas; um teste monta todos, porque um schema errado já não derruba a partida; se o pacote não for achado, o servidor sobe com o padrão do Fastify; (2) os pacotes de IA só carregam quando o assistente é usado.
+- **Decisão, trava da área:** o manejo trava a área com `FOR NO KEY UPDATE`: segue um manejo por vez, mas lançar tarefa, medição ou apontamento no pasto não espera mais. O cadastro da entrada de animais pede a área antes da primeira gravação (empresa → área → cocho), porque com a trava mais leve a ordem antiga fechava um ciclo com outro manejo. A renumeração de áreas continua com `FOR UPDATE`.
+- **Decisão, rebanho:** o peso projetado usa busca binária e somas acumuladas, com o mesmo resultado; `GET /rebanho/saldos` aceita `datas` (1 a 31 dias) e devolve o total de cada um. `data` continua igual, para o app já instalado.
+- **Decisão, app:** (1) o Mapa Geral sai do pacote inicial e vem sozinho depois da primeira pintura (na hora, se o endereço é o dele), com nova tentativa quando o sinal volta; os estilos ficam onde estavam; (2) cada lista do mapa é lida uma vez por atualização, e um manejo só relê o que vem do rebanho (as garantias da D-PROD-250 valem); (3) o gráfico do Início faz uma chamada no lugar de sete; (4) a tabela ordena com um comparador só, na mesma ordem.
+- **Carga:** `scripts/performance/carga/` gera dados inventados em banco local e mede as consultas e a API. Fora da CI.
+- **Fora:** índices do banco (PR 2, com migração), lista inteira de camadas do estoque e de planejamentos (muda contrato), leitura repetida de permissões, letras do `index.html`, cache dos arquivos do site.
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. As mudanças do app chegam ao iPhone com build novo. Nenhuma peça nova.
+- **Reversão:** reverter o commit; nada gravado muda.
+- **Testes:** backend `validadoresSobDemanda`, `pesoProjetadoReferencia` e `travaDaAreaNoManejo` (novos), `rebanhoModeloNovoLeitura`; smoke `ordemDaGradeD701`, `precargaDoMapaD701`, `serieDoInicioD701` e `telaSobDemandaD701` (novos), `atualizacaoAposManejo` e `g3MapaGeralIntegrado`; `carga-guard`.
+
 <!-- Próxima decisão: D-PROD-657 -->
