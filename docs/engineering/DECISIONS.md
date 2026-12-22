@@ -16293,12 +16293,56 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Numeração:** número da faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda. O número não está no `migration.sql`, então o checksum não muda.
 
-- **Contexto:** etapa 06 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01 (seção M, decisão Y7). Relatório: [`ESTOQUE-FINANCEIRO-06-D673-REPORT.md`](./ESTOQUE-FINANCEIRO-06-D673-REPORT.md).
+- **Contexto:** etapa 06 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01 (seção M, decisão Y7). Relatório: [`ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md`](./ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md).
 - **Decisão:** (1) **lote na linha (Y7):** a linha de mercadoria da COMPRA na Central guarda `lote_fabricante` e `data_validade` (rascunho, detalhe); a confirmação e a retificação por substituição usam o da linha quando o corpo não traz o item em `lotes_por_item` (o do corpo vale); na venda e no serviço a linha recusa lote (400 `lote_na_venda` / `nao_permitido_em_servico`); (2) **só financeiro:** a confirmação aceita `efeito_estoque: "NENHUM"` — a compra/venda com mercadoria confirma os títulos sem mexer no estoque (NENHUM gravado), sem exigir a ação do Estoque; não combina com `vinculo_estoque_id` nem com lotes (409 `OPERACAO_VINCULO_ESTOQUE_INVALIDO`); cancelar/excluir não estornam nada; não se retifica (motivo `so_financeiro`: cancele e lance de novo); a entrada manual do mesmo documento não é recusada; (3) **ligar depois:** `POST /operacoes-financeiras/:id/vincular-estoque` (guarda de confirmar, idempotente, versão conferida) liga a entrada (compra) ou a saída (venda) manual ao lançamento só financeiro, com as mesmas conferências da confirmação ligada e a ação do Estoque da direção; o lançamento vira VINCULADO; estoque e títulos não mudam; (4) **gerar a pagar/receber no Estoque:** a criação da entrada (e da saída) manual aceita `financeiro: { documento, baixa_no_ato? }` (o documento do POST da Central sem `empresa_id` e `direcao`): na MESMA transação a Central cria e confirma o lançamento já ligado (VINCULADO); exige a ação de confirmar da Central; qualquer recusa desfaz tudo, inclusive a entrada; a resposta traz `lancamento_gerado`.
 - **Escolhas desta etapa:** o "gerar" usa o documento completo que a tela monta (natureza, parcelas, condição) em vez de deduzir do Estoque — a Central continua sendo a única que valida o financeiro; valores e quantidades do lançamento ligado não são conferidos contra o documento do Estoque (etapa 07); o lote informado numa linha mantida pela retificação NO_LUGAR não muda a camada (o lote da compra confirmada é do Estoque; etapa 07); a operação de ligar depois fica fora do chat do MAK IA (não entra no catálogo).
 - **Migration (EXPAND; aplicada em produção em 2026-12-22 pela permissão do proprietário (ferramenta de migração), antes do merge; conferido: 123/0, checksum, 2 colunas, linhas iguais — sem ela a Central responde 500):** `20270106100000_financeiro_item_lote` — `OperacaoFinanceiraItem.lote_fabricante` VARCHAR(64) e `data_validade` DATE, anuláveis, sem DEFAULT. Nenhuma tabela nova, índice, CHECK, UNIQUE, FK ou DML; nenhuma linha existente muda.
 - **R16:** sem tela nova; vale para web, Android e iPhone quando a frente Visual usar os campos (contratos em `contratos-campos-estoque-financeiro.md`).
 - **Reversão:** reverter o merge; as 2 colunas ficam e são ignoradas pelo código antigo. Reversão do banco: `ALTER TABLE "OperacaoFinanceiraItem" DROP COLUMN "lote_fabricante", DROP COLUMN "data_validade"`.
 - **Testes:** `estoqueFinanceiroIntegracao` (novo), `estoqueFinanceiroVinculos`, `travaAjustesEdicao`, `gestaoP3*`, `estoqueEntrada*`, `estoqueSaida*`, `estoqueLoteTodasTelas`, `financeiro*`, `assistenteLancamentos*`, deploy (`premerge-migrate` com B89a/b/c, preflight), testes de lista de migrations, `typecheck:backend`.
+
+## D-PROD-674 — Estoque × Financeiro, etapa 07: regras únicas de editar, desligar e excluir com vínculo
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor), sem migration e sem visual novo · **Base:** D-PROD-671, D-PROD-673, D-PROD-158
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** etapa 07 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01 (J18). Relatório: [`ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md`](./ESTOQUE-FINANCEIRO-06-09-D673-REPORT.md) (seção da etapa 07).
+- **Decisão — a tabela única:**
+
+| Lançamento | Retificar | Cancelar / excluir | Desligar | Documento do Estoque ligado |
+|---|---|---|---|---|
+| GERA (mexeu no estoque) | como sempre (no lugar ou substituição com estorno) | estorna o estoque | — | — |
+| VINCULADO | substituição só financeira: o mesmo efeito, ligado ao mesmo documento (fornecedor e produtos conferidos de novo); não troca compra por venda (`vinculado_direcao`); sem lotes | só o financeiro e o vínculo | `POST /operacoes-financeiras/:id/desvincular-estoque` → NENHUM, títulos intactos | não se exclui enquanto ligado; a edição mantém o fornecedor (entrada) e os produtos do lançamento (409 `produto_do_lancamento_removido` / `outro_parceiro_do_lancamento`); quantidades podem mudar |
+| NENHUM (só financeiro) | substituição só financeira, sem a permissão do Estoque | só o financeiro | — (liga com `vincular-estoque`) | — |
+
+- **Quantidade:** ligar (confirmação ligada, ligar depois, retificação do ligado, gerar pelo Estoque) com a quantidade de um produto (unidade de estoque) diferente da do documento do Estoque **grava e avisa** (`avisos[quantidade_diferente_do_estoque]`); nunca bloqueia (a nota pode cobrir entrega parcial).
+- **Escolhas:** o desligar exige a ação do Estoque da direção (J16) e a de confirmar da Central; fica fora do chat do MAK IA. A substituição só financeira nunca usa o modo NO_LUGAR (não há movimento a manter).
+- **R16:** sem tela nova; vale para web, Android e iPhone quando a frente Visual usar as rotas.
+- **Reversão:** reverter o merge (sem banco).
+- **Testes:** `estoqueFinanceiroIntegracao` (I5–I7), `estoqueFinanceiroVinculos`, `gestaoP3*`, `estoqueEntrada*`, `estoqueSaida*`.
+
+## D-PROD-675 — Estoque × Financeiro, etapa 08: consulta por documento, resultado da venda e lançamento ligado no detalhe
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, só leitura), sem migration e sem visual novo · **Base:** D-PROD-418, D-PROD-671, D-PROD-673
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Contexto:** etapa 08 do plano da auditoria (J9, J25 e os detalhes com vínculos). A moeda e o formato do Estoque (J22) ficam com a frente de Internacionalização, como combinado no plano único; textos de tela ficam com a frente Visual.
+- **Decisão:** (1) **J9:** na consulta por documento do Estoque (`GET /estoque/documentos`), os movimentos de efeito de um lançamento da Central (`compra_financeiro`/`venda_financeiro`) são UM documento (`tipo_documento: "financeiro"`, número = o do lançamento, todos os produtos dentro); o `id` continua o do primeiro movimento (a tela abre o detalhe do movimento, como no avulso; nada na tela precisa mudar); os estornos seguem avulsos; (2) **J25:** o detalhe da venda CONFIRMADA com mercadoria traz `resultado_venda` (`receita_mercadorias`, `custo_mercadorias`, `resultado`), só leitura: custo dos movimentos de saída não estornados (GERA) ou das linhas da saída manual ligada (VINCULADO); null na compra, no só financeiro e fora de CONFIRMADO; (3) o detalhe da entrada e da saída manual traz `lancamento_financeiro` (id, número, situação, direção, situação financeira pelos títulos: EM_ABERTO, PARCIAL, QUITADO, SEM_FINANCEIRO; quantidade de parcelas e quitadas), sem valores (quem só tem o Estoque não vê o financeiro).
+- **R16:** sem tela nova; os campos ficam prontos para a frente Visual.
+- **Reversão:** reverter o merge (sem banco).
+- **Testes:** `estoqueFinanceiroIntegracao` (I8), `estoqueConsulta`, `depositoCancelarTransferencia`, `gestaoP3UnidadeLitros` (campo novo fora do hash, conferido).
+
+## D-PROD-676 — Estoque × Financeiro, etapa 09: fechamento (regressão, concorrência e permissões)
+
+**Data:** 2026-12-22 · **Tipo:** testes e documentação, sem migration e sem visual · **Base:** D-PROD-670 a D-PROD-675
+
+**Numeração:** faixa reservada às etapas do Estoque × Financeiro (670–679). O marcador não muda.
+
+- **Decisão:** a integração Estoque × Financeiro fica coberta de ponta a ponta: regressão das suítes do Financeiro (`gestaoP3*`, `financeiro*`) e do Estoque (`estoqueEntrada*`, `estoqueSaida*`, `estoqueConsulta`, `estoqueLoteTodasTelas`, `estoqueP0MotorUnico`), o MAK IA (`assistenteLancamentos*`), permissões (J16 em todas as ações com vínculo: confirmar, cancelar, excluir, retificar, ligar, desligar, gerar) e concorrência no vínculo (dois "ligar depois" no mesmo documento: um só liga, sob a trava do vínculo).
+- **Desempenho:** as rotas novas fazem um número fixo de leituras por chamada (o aviso de quantidade é um `GROUP BY` por documento; o resultado da venda, uma leitura por lançamento); nenhuma varredura por tenant.
+- **O que fica para depois (fora do plano da auditoria):** direito "ver custo" no Estoque (Y6, adiado); ajuste de inventário com produto repetido (Y8, mantido proibido); lote numa linha mantida pela retificação no lugar de um lançamento GERA.
+- **Testes:** `estoqueFinanceiroIntegracao` (I9) e as suítes acima.
 
 <!-- Próxima decisão: D-PROD-657 -->

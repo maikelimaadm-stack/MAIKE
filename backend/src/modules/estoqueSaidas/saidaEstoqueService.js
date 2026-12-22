@@ -42,6 +42,7 @@ import { aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../es
 import { exigirEmpresaDoTenant, invalido } from '../gestao/gestaoComum.js';
 import {
   avisoDeSemelhantes, chaveNormalizadaDoDocumento, documentosSemelhantes, lancamentoQueMexeNoEstoque, saidaManualComDocumento, travarDocumentoDeEstoque,
+  exigirLancamentoLigadoNaEdicao, lancamentoLigadoResumo,
 } from '../estoqueFisico/documentoDeEstoque.js';
 import { comoData, diaDe, diaDoCorpo, listarKeyset, termoDeBusca } from '../patrimonio/patrimonioComum.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
@@ -136,6 +137,7 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     excluida_por_usuario_id: s.excluida_por_usuario_id,
     motivo_exclusao: s.motivo_exclusao,
     operacao_financeira_id: s.operacao_financeira_id ?? null, // D-PROD-671: o lançamento da Central ligado (sem valores)
+    lancamento_financeiro: await lancamentoLigadoResumo(db, cli, s.operacao_financeira_id), // D-PROD-675: número e situação, sem valores
     eventos: s.eventos.map((v) => ({
       id: v.id, tipo: v.tipo, modo: modoDoEvento(v), versao_anterior: v.versao_anterior, versao_nova: v.versao_nova, motivo: v.motivo, usuario_id: v.usuario_id, criado_em: iso(v.createdAt),
     })),
@@ -557,6 +559,8 @@ const substituir = async (tx, contexto, e) => {
     if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo', { indice });
     return quantidadeDeEstoque(item, p, indice);
   });
+  // D-PROD-674: ligada a um lançamento confirmado, a edição mantém os produtos dele.
+  await exigirLancamentoLigadoNaEdicao(tx, cli, atual, { lado: 'saida', produtoIds: nova.itens.map((i) => i.produto_id) });
   const fisicoAtual = { motivo_id: atual.motivo_id, data_saida: diaDe(atual.data_saida), centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null };
   const linhasAtuais = vigentes.map(linhaDoSnapshot);
   if (mesmaVersaoFisica(fisicoAtual, linhasAtuais, nova)) {

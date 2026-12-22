@@ -65,6 +65,8 @@ const CAMPOS_D672 = new Set([
   'efeito_estoque', 'vinculo_estoque',
   // D-PROD-673 (etapa 06): o lote e a validade da linha da compra (neutro: nulo, sem lote na linha).
   'lote_fabricante', 'data_validade',
+  // D-PROD-675 (etapa 08): o resultado da venda (só leitura, derivado do que já estava gravado).
+  'resultado_venda',
 ]);
 /** @param {string} k @param {any} v */
 const neutroD672 = (k, v) => {
@@ -73,6 +75,7 @@ const neutroD672 = (k, v) => {
   if (k === 'despesas') return Array.isArray(v) && v.length === 0;
   if (k === 'efeito_estoque') return v === 'GERA';
   if (k === 'vinculo_estoque') return false;
+  if (k === 'resultado_venda') return true;
   if (k === 'resumo_valores' || k === 'subtotal' || k === 'custo_total' || k === 'valor_desconto_geral' || k === 'valor_acrescimo_geral') return true;
   return new Prisma.Decimal(v.toString()).isZero();
 };

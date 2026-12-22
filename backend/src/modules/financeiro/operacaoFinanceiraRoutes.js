@@ -42,7 +42,7 @@ import {
 } from './operacaoFinanceiraPlano.js';
 import { CRITERIO_QUANTIDADE, CRITERIO_VALOR, TIPOS_AJUSTE } from './valoresAquisicao.js';
 import {
-  LIMITE_LISTA_MAXIMO, LIMITE_LISTA_PADRAO, SITUACOES_LISTA, cancelar, confirmar, criarRascunho, descartarRascunho, detalhar, elegibilidade, estornarLiquidacao,
+  LIMITE_LISTA_MAXIMO, LIMITE_LISTA_PADRAO, SITUACOES_LISTA, cancelar, confirmar, criarRascunho, descartarRascunho, desvincularEstoque, detalhar, elegibilidade, estornarLiquidacao,
   excluirConfirmado, listar, previa, registrarLiquidacao, retificar, substituirRascunho, vincularEstoque,
 } from './operacaoFinanceiraService.js';
 import { definirPerfil, obterPerfil } from './perfilFinanceiroService.js';
@@ -233,6 +233,14 @@ const VINCULAR_ESTOQUE = {
     required: ['empresa_id', 'operation_id', 'versao', 'vinculo_estoque_id'],
     additionalProperties: false,
     properties: { empresa_id: ID, operation_id: OPERATION_ID, versao: { type: 'integer', minimum: 1 }, vinculo_estoque_id: ID },
+  },
+};
+/** D-PROD-674: desfazer o vínculo (o lançamento fica só financeiro; nada é cancelado). */
+const DESVINCULAR_ESTOQUE = {
+  params: PARAMS,
+  body: {
+    type: 'object', required: ['empresa_id', 'operation_id', 'versao'], additionalProperties: false,
+    properties: { empresa_id: ID, operation_id: OPERATION_ID, versao: { type: 'integer', minimum: 1 } },
   },
 };
 const CANCELAR = {
@@ -455,6 +463,8 @@ export const registrarOperacaoFinanceiraRoutes = async (app) => {
   // D-PROD-673: "a mercadoria entrou/saiu depois" — liga o documento do Estoque ao lançamento só no financeiro.
   app.post('/operacoes-financeiras/:id/vincular-estoque', { ...auth, preHandler: [g.confirmar], schema: VINCULAR_ESTOQUE }, async (request) =>
     vincularEstoque(ctx(request), idDe(request), corpo(request)));
+  app.post('/operacoes-financeiras/:id/desvincular-estoque', { ...auth, preHandler: [g.confirmar], schema: DESVINCULAR_ESTOQUE }, async (request) =>
+    desvincularEstoque(ctx(request), idDe(request), corpo(request)));
   app.post('/operacoes-financeiras/:id/cancelar', { ...auth, preHandler: [g.cancelar], schema: CANCELAR }, async (request) =>
     cancelar(ctx(request), idDe(request), corpo(request)));
   // D-PROD-158: elegibilidade (fonte única), retificação e exclusão lógica do confirmado.

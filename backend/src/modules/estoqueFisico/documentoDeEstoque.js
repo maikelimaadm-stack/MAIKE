@@ -14,6 +14,7 @@
  *    o mesmo documento em paralelo nunca passam as duas.
  */
 import { travarEscopo } from '../gestao/gestaoComum.js';
+import { AppError } from '../../shared/errors/AppError.js';
 
 /** @param {any} tx @param {string} cli @param {string} empresaId @param {string} chave */
 export const travarDocumentoDeEstoque = (tx, cli, empresaId, chave) => travarEscopo(tx, `estoque:documento:${cli}:${empresaId}:${chave}`);
@@ -159,3 +160,48 @@ export const documentosSemelhantes = async (tx, cli, empresaId, a) => {
 export const avisoDeSemelhantes = (lista) => (lista.length
   ? [{ codigo: 'documento_semelhante', mensagem: 'há documento parecido com este já lançado; confira se não é a mesma nota (o lançamento foi gravado)', semelhantes: lista }]
   : []);
+
+/**
+ * D-PROD-674 (etapa 07) — a edição da entrada/saída manual LIGADA a um lançamento confirmado da Central mantém o que o
+ * vínculo exige: cada produto de mercadoria do lançamento continua nas linhas novas e, na entrada, o fornecedor (quando
+ * informado) é o do lançamento. Quantidades podem mudar (o lançamento só avisa a diferença). Sem vínculo ativo, nada
+ * muda. 409 `ENTRADA_ESTOQUE_VINCULADA` / `SAIDA_ESTOQUE_VINCULADA`, nada gravado.
+ * @param {any} tx @param {string} cli @param {any} atual o documento travado
+ * @param {{ lado: 'entrada'|'saida', produtoIds: string[], fornecedorId?: string|null }} novo
+ */
+export const exigirLancamentoLigadoNaEdicao = async (tx, cli, atual, { lado, produtoIds, fornecedorId = null }) => {
+  if (!atual.operacao_financeira_id) return;
+  const op = await tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: atual.operacao_financeira_id } }, select: { numero: true, status: true, parceiro_id: true } });
+  if (!op || op.status !== 'CONFIRMADO') return;
+  const codigo = lado === 'entrada' ? 'ENTRADA_ESTOQUE_VINCULADA' : 'SAIDA_ESTOQUE_VINCULADA';
+  const rotulo = lado === 'entrada' ? 'esta entrada' : 'esta saída';
+  if (lado === 'entrada' && fornecedorId && fornecedorId !== op.parceiro_id) {
+    throw new AppError(codigo, `${rotulo} está ligada ao lançamento financeiro nº ${op.numero}, de outro fornecedor; desligue o lançamento antes; nada foi gravado`, {
+      details: { field: 'fornecedor_id', reason: 'outro_parceiro_do_lancamento', lancamento_numero: op.numero },
+    });
+  }
+  const itens = await tx.operacaoFinanceiraItem.findMany({ where: { cliente_id: cli, operacao_id: atual.operacao_financeira_id, tipo_item: 'MERCADORIA' }, select: { produto_id: true, ordem: true } });
+  const novos = new Set(produtoIds);
+  const fora = itens.find((i) => !novos.has(i.produto_id));
+  if (fora) {
+    throw new AppError(codigo, `${rotulo} está ligada ao lançamento financeiro nº ${op.numero}, que tem um produto que sairia dela; desligue o lançamento antes; nada foi gravado`, {
+      details: { field: 'itens', reason: 'produto_do_lancamento_removido', lancamento_numero: op.numero, produto_id: fora.produto_id },
+    });
+  }
+};
+
+/**
+ * D-PROD-675 — o lançamento da Central ligado ao documento do Estoque, no detalhe da entrada/saída: número, situação e
+ * a situação financeira pelos títulos (sem valores: quem só tem o Estoque não vê o financeiro). Sem vínculo: null.
+ * @param {any} db @param {string} cli @param {string|null|undefined} operacaoId
+ */
+export const lancamentoLigadoResumo = async (db, cli, operacaoId) => {
+  if (!operacaoId) return null;
+  const op = await db.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: operacaoId } }, select: { id: true, numero: true, status: true, direcao: true } });
+  if (!op) return null;
+  const titulos = await db.tituloFinanceiro.findMany({ where: { cliente_id: cli, operacao_id: operacaoId }, select: { status: true } });
+  const vivos = titulos.filter((t) => t.status !== 'CANCELADO');
+  const quitados = vivos.filter((t) => t.status === 'QUITADO').length;
+  const situacao = op.status !== 'CONFIRMADO' ? 'SEM_FINANCEIRO' : !vivos.length || quitados === vivos.length ? 'QUITADO' : quitados || vivos.some((t) => t.status === 'PARCIAL') ? 'PARCIAL' : 'EM_ABERTO';
+  return { id: op.id, numero: op.numero, status: op.status, direcao: op.direcao, situacao_financeira: situacao, parcelas: vivos.length, parcelas_quitadas: quitados };
+};

@@ -5,7 +5,7 @@
  *  I1  lote e validade na LINHA da compra: o rascunho guarda, o detalhe mostra, a confirmação usa o da linha (o corpo,
  *      quando traz, vale); na venda e no serviço a linha não aceita lote.
  *  I2  "só financeiro": a compra com mercadoria confirma sem mexer no estoque (NENHUM), sem a permissão do Estoque; não
- *      combina com vínculo nem lotes; não se retifica; o cancelamento não estorna nada.
+ *      combina com vínculo nem lotes; o cancelamento não estorna nada.
  *  I3  "ligar depois": a entrada manual registrada depois liga ao lançamento só financeiro (vira VINCULADO; estoque e
  *      títulos intactos); recusas (lançamento que já mexeu no estoque, outro fornecedor, versão); idempotente.
  *  I4  "Gerar conta a pagar/receber" no Estoque: a entrada (ou a saída) nasce com o lançamento já ligado, na mesma
@@ -105,7 +105,7 @@ describe('I1 — lote e validade na linha da compra', () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('I2 — "só financeiro" (efeito NENHUM)', () => {
-  test('confirma sem mexer no estoque, sem a permissão do Estoque; não se retifica; o cancelamento não estorna nada', async () => {
+  test('confirma sem mexer no estoque, sem a permissão do Estoque; retificável; o cancelamento não estorna nada', async () => {
     const s = await montarTenant(app);
     const e = s.e1;
     // usuário só do Financeiro (sem a ação de entrada do Estoque)
@@ -125,9 +125,9 @@ describe('I2 — "só financeiro" (efeito NENHUM)', () => {
     // a entrada manual do mesmo documento NÃO é recusada (o natural é registrar a entrada e ligar)
     const m = await motivosDe(s);
     await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg: '10', custo: '3', documento: 'NF-300' })), 201);
-    // não se retifica (a substituição mexeria no estoque que ele nunca movimentou)
-    const eleg = await A.ok(A.req('GET', `/operacoes-financeiras/${c.id}/elegibilidade?empresa_id=${e.id}`, s.token));
-    assert.ok(eleg.editar.motivos.some((x) => x.codigo === 'so_financeiro'), JSON.stringify(eleg.editar));
+    // D-PROD-674: retificável (substituição só financeira) e excluível, sem nada físico a provar
+    const eleg = await A.ok(A.req('GET', `/operacoes-financeiras/${c.id}/elegibilidade?empresa_id=${e.id}`, so.token));
+    assert.equal(eleg.editar.permitido, true, JSON.stringify(eleg.editar));
     // cancelar sem a permissão do Estoque: só o financeiro
     const antes = await fotoEstoque(s.c);
     const cancelado = await A.ok(A.cancelarReq(so.token, c.id, e.id));
@@ -235,5 +235,164 @@ describe('I4 — "Gerar conta a pagar/receber" no Estoque (o lançamento nasce l
     assert.equal(codigo(r), 'OPERACAO_VINCULO_ESTOQUE_INVALIDO');
     assert.equal(motivo(r), 'produto_fora_do_documento');
     assert.equal(await foto(s.c), antes, 'nem a entrada nem o lançamento');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// D-PROD-674 (etapa 07): editar, desligar e conferir quantidade com vínculo.
+const retificarReq = (s, c, doc, extra = {}) =>
+  A.req('POST', `/operacoes-financeiras/${c.id}/retificar`, s.token, { ...doc, versao: c.versao, motivo: 'corrigir valor', operation_id: opId(), ...extra });
+const ligadaA = async (s, m, { kg = '20', custo = '5', documento = 'NF-700' } = {}) => {
+  const e = s.e1;
+  const entrada = await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg, custo, documento })), 201);
+  const doc = docCom(e, s.local, [{ produto: e.sal, quantidade: kg, valor_unitario: custo }], { documento_referencia: documento });
+  const c = await A.confirmar(s.token, await A.criar(s.token, doc), e.id, { vinculo_estoque_id: entrada.id });
+  return { entrada, doc, c };
+};
+
+/*
+ * D-PROD-674 (etapa 07)
+ *  I5  retificar o ligado e o só financeiro: substituição só financeira (o mesmo efeito; o ligado continua ligado ao
+ *      mesmo documento, conferido de novo); outro fornecedor, troca de direção e lotes recusados.
+ *  I6  desligar: o lançamento vira só financeiro, a entrada fica sem vínculo (e pode ser ligada de novo).
+ *  I7  quantidade diferente do documento: grava e avisa; a entrada ligada não perde o produto do lançamento.
+ */
+describe('I5 — retificar o lançamento que não mexeu no estoque (substituição só financeira)', () => {
+  test('o ligado se retifica: continua ligado (ao documento novo), estoque intacto; outro fornecedor, troca de direção e lotes recusados', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    const { entrada, doc, c } = await ligadaA(s, m);
+    const antesEstoque = await fotoEstoque(s.c);
+    const novoPreco = docCom(e, s.local, [{ produto: e.sal, quantidade: '20', valor_unitario: '6' }], { documento_referencia: 'NF-700' });
+    // recusas primeiro (nada gravado)
+    const antes = await foto(s.c);
+    assert.equal(motivo(await retificarReq(s, c, { ...novoPreco, parceiro_id: e.prest.id })), 'outro_parceiro');
+    const venda = await retificarReq(s, c, docCom(e, s.local, [{ produto: e.sal, quantidade: '20', valor_unitario: '6' }], { direcao: 'RECEBER' }));
+    assert.equal(venda.statusCode, 409, venda.body);
+    assert.ok(JSON.stringify(venda.json()).includes('vinculado_direcao'), venda.body);
+    const comLotes = await retificarReq(s, c, novoPreco, { lotes_por_item: [{ item_ordem: 1, lote_fabricante: 'L' }] });
+    assert.equal(motivo(comLotes), 'lotes_sem_estoque', comLotes.body);
+    assert.equal(await foto(s.c), antes, 'nada gravado pelas recusas');
+    // a correção do preço
+    const r = await A.ok(retificarReq(s, c, novoPreco));
+    assert.equal(r.retificacao.modo, 'SUBSTITUICAO');
+    assert.equal(r.efeito_estoque, 'VINCULADO');
+    assert.deepEqual(r.vinculo_estoque, { tipo: 'entrada', id: entrada.id, numero: entrada.numero });
+    assert.deepEqual(r.titulos.map((t) => t.valor), ['120.00']);
+    assert.equal((await prisma().entradaEstoque.findUnique({ where: { id: entrada.id } })).operacao_financeira_id, r.id);
+    assert.equal(await fotoEstoque(s.c), antesEstoque, 'nada no estoque mudou');
+    void doc;
+  });
+
+  test('o só financeiro se retifica sem a permissão do Estoque e continua só financeiro', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    const so = await contaCom(s);
+    const c = await A.confirmar(so.token, await A.criar(so.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '3', valor_unitario: '3' }])), e.id, { efeito_estoque: 'NENHUM' });
+    const antes = await fotoEstoque(s.c);
+    const r = await A.ok(A.req('POST', `/operacoes-financeiras/${c.id}/retificar`, so.token,
+      { ...docCom(e, s.local, [{ produto: e.sal, quantidade: '4', valor_unitario: '3' }]), versao: c.versao, motivo: 'eram 4', operation_id: opId() }));
+    assert.equal(r.efeito_estoque, 'NENHUM');
+    assert.deepEqual(r.titulos.map((t) => t.valor), ['12.00']);
+    assert.equal(await fotoEstoque(s.c), antes);
+  });
+});
+
+describe('I6 — desligar o lançamento do documento do Estoque', () => {
+  test('o ligado vira só financeiro (títulos intactos); a entrada fica sem vínculo e pode ser excluída; o não ligado recusa', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    const { entrada, c } = await ligadaA(s, m, { documento: 'NF-800' });
+    const corpo = { empresa_id: e.id, operation_id: opId(), versao: c.versao };
+    const r = await A.ok(A.req('POST', `/operacoes-financeiras/${c.id}/desvincular-estoque`, s.token, corpo));
+    assert.equal(r.efeito_estoque, 'NENHUM');
+    assert.equal(r.vinculo_estoque, null);
+    assert.deepEqual(r.titulos.map((t) => [t.status, t.valor]), c.titulos.map((t) => [t.status, t.valor]));
+    assert.equal((await prisma().entradaEstoque.findUnique({ where: { id: entrada.id } })).operacao_financeira_id, null);
+    assert.equal((await A.ok(A.req('POST', `/operacoes-financeiras/${c.id}/desvincular-estoque`, s.token, corpo))).replay, true);
+    assert.equal(motivo(await A.req('POST', `/operacoes-financeiras/${c.id}/desvincular-estoque`, s.token, { ...corpo, operation_id: opId(), versao: r.versao })), 'nao_vinculado');
+    // e pode ligar de novo (só financeiro → ligar depois)
+    const relig = await A.ok(vincular(s, r, entrada.id));
+    assert.equal(relig.efeito_estoque, 'VINCULADO');
+  });
+});
+
+describe('I7 — quantidade diferente avisa; a entrada ligada não perde o produto do lançamento', () => {
+  test('ligar com quantidade diferente grava e avisa; editar a entrada ligada sem o produto é recusado, mudar a quantidade passa', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    const entrada = await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg: '20', custo: '5', documento: 'NF-900' })), 201);
+    const d = await A.criar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '18', valor_unitario: '5' }], { documento_referencia: 'NF-900' }));
+    const c = await A.confirmar(s.token, d, e.id, { vinculo_estoque_id: entrada.id });
+    assert.equal(c.efeito_estoque, 'VINCULADO');
+    assert.deepEqual(c.avisos?.map((a) => [a.codigo, a.quantidade_lancamento, a.quantidade_documento]), [['quantidade_diferente_do_estoque', '18.0000', '20.0000']]);
+    const editar = (itens) => A.req('PATCH', `/estoque/entradas/${entrada.id}`, s.token, {
+      ...corpoEntrada(s, m, { produto: e.sal, documento: 'NF-900' }), itens, versao: entrada.versao, motivo_edicao: 'conferência', operation_id: `ed-${randomUUID()}`,
+    });
+    const antes = await foto(s.c);
+    const semProduto = await editar([{ produto_id: e.milho.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade: '20', custo_unitario: '5' }]);
+    assert.equal(semProduto.statusCode, 409, semProduto.body);
+    assert.equal(codigo(semProduto), 'ENTRADA_ESTOQUE_VINCULADA');
+    assert.equal(motivo(semProduto), 'produto_do_lancamento_removido');
+    assert.equal(await foto(s.c), antes, 'nada gravado');
+    await A.ok(editar([{ produto_id: e.sal.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade: '18', custo_unitario: '5' }]));
+    assert.equal(await estoque(e.sal), '18.0000');
+  });
+});
+
+/*
+ * D-PROD-675 (etapa 08)
+ *  I8  a compra/venda da Central é UM documento na consulta do Estoque (J9), com o número do lançamento; a venda
+ *      confirmada mostra o custo das mercadorias e o resultado (J25); o detalhe da entrada mostra o lançamento ligado
+ *      (número e situação, sem valores).
+ */
+describe('I8 — consulta por documento, resultado da venda e lançamento ligado no detalhe', () => {
+  test('compra com 2 produtos = 1 documento; venda com custo e resultado; entrada mostra o lançamento ligado', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    const compra = await A.criarConfirmar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '2' }, { produto: e.milho, quantidade: '5', valor_unitario: '4' }]));
+    const docs = (await A.ok(A.req('GET', `/estoque/documentos?empresa_id=${e.id}`, s.token))).items;
+    const daCompra = docs.filter((d) => d.lancamento_origem_id === compra.id);
+    assert.equal(daCompra.length, 1, JSON.stringify(docs));
+    assert.equal(daCompra[0].tipo_documento, 'financeiro');
+    assert.equal(daCompra[0].numero, compra.numero);
+    assert.equal(daCompra[0].itens.length, 2);
+    assert.equal(compra.resultado_venda, null, 'compra não tem resultado de venda');
+    // venda GERA: custo pelo custo médio (2/kg) → receita 10×5 = 50, custo 20, resultado 30
+    const venda = await A.criarConfirmar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '5' }], { direcao: 'RECEBER' }));
+    assert.deepEqual(venda.resultado_venda, { receita_mercadorias: '50.00', custo_mercadorias: '20.00', resultado: '30.00' });
+    // entrada ligada: o detalhe mostra o lançamento (número e situação)
+    const { entrada, c } = await ligadaA(s, m, { documento: 'NF-950' });
+    const det = await A.ok(A.req('GET', `/estoque/entradas/${entrada.id}?empresa_id=${e.id}`, s.token));
+    assert.deepEqual(det.lancamento_financeiro, { id: c.id, numero: c.numero, status: 'CONFIRMADO', direcao: 'PAGAR', situacao_financeira: 'EM_ABERTO', parcelas: 1, parcelas_quitadas: 0 });
+  });
+});
+
+/*
+ * D-PROD-676 (etapa 09) — fechamento
+ *  I9  concorrência: dois lançamentos só financeiro ligando a MESMA entrada ao mesmo tempo → um liga, o outro é
+ *      recusado (documento_ja_vinculado); a entrada fica com um vínculo só.
+ */
+describe('I9 — concorrência no vínculo', () => {
+  test('dois "ligar depois" na mesma entrada ao mesmo tempo: exatamente um liga', async () => {
+    const s = await montarTenant(app);
+    const m = await motivosDe(s);
+    const e = s.e1;
+    const entrada = await A.ok(A.req('POST', '/estoque/entradas', s.token, corpoEntrada(s, m, { produto: e.sal, kg: '10', custo: '1' })), 201);
+    const a = await A.confirmar(s.token, await A.criar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '1' }])), e.id, { efeito_estoque: 'NENHUM' });
+    const b = await A.confirmar(s.token, await A.criar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '1' }])), e.id, { efeito_estoque: 'NENHUM' });
+    const [ra, rb] = await Promise.all([vincular(s, a, entrada.id), vincular(s, b, entrada.id)]);
+    const codigos = [ra.statusCode, rb.statusCode].sort();
+    assert.deepEqual(codigos, [200, 409], `${ra.body} | ${rb.body}`);
+    const perdedor = ra.statusCode === 409 ? ra : rb;
+    assert.equal(motivo(perdedor), 'documento_ja_vinculado');
+    const ganhador = ra.statusCode === 200 ? a : b;
+    assert.equal((await prisma().entradaEstoque.findUnique({ where: { id: entrada.id } })).operacao_financeira_id, ganhador.id);
+    const ligados = await prisma().operacaoFinanceira.count({ where: { cliente_id: s.c, efeito_estoque: 'VINCULADO' } });
+    assert.equal(ligados, 1);
   });
 });
