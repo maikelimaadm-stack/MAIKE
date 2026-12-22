@@ -144,6 +144,14 @@ const traduzirVolta = (item) => (erro) => {
   throw erro;
 };
 
+/** "Restaure antes" só dá o nome do outro item a quem pode vê-lo na lixeira. @param {any} aut @returns {(erro: unknown) => never} */
+const semNomeDeQuemNaoVe = (aut) => (erro) => {
+  const entidade = erro instanceof AppError && erro.code === 'LIXEIRA_RESTAURE_ANTES' ? /** @type {any} */ (erro.details)?.entidade : null;
+  const tipo = entidade ? tipoDaLixeira(entidade) : null;
+  if (!tipo || tipo.pode(aut)) throw erro;
+  throw new AppError('LIXEIRA_RESTAURE_ANTES', `Restaure antes: ${tipo.rotulo.toLowerCase()}. Peça a quem tem permissão.`, { cause: erro, details: { entidade } });
+};
+
 /** Marca o item como restaurado e registra quem fez. @param {any} contexto @param {any} tx @param {any} item @param {string|null} comoId */
 const concluir = async (contexto, tx, item, comoId) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -213,7 +221,7 @@ export const restaurar = async (contexto, id) => {
 
   if (item.modo === MODOS.REFAZER) {
     // O comando do módulo abre a própria transação; a chave fixa do item faz a repetição devolver o mesmo lançamento.
-    const refeito = await REFAZER[item.entidade](contexto, item, `lixeira-${item.id}`, AJUDA);
+    const refeito = await REFAZER[item.entidade](contexto, item, `lixeira-${item.id}`, AJUDA).catch(semNomeDeQuemNaoVe(aut));
     const final = await emTransacao(TX, async (tx) => {
       const atual = await travarItem(tx, auth.clienteId, id);
       return atual?.situacao === 'NA_LIXEIRA' ? concluir(contexto, tx, atual, refeito.id) : atual;
@@ -236,7 +244,7 @@ export const restaurar = async (contexto, id) => {
       });
     }
     return { item: await concluir(contexto, tx, atual, null), avisos, repetido: false };
-  }).catch(traduzirVolta(item));
+  }).catch(traduzirVolta(item)).catch(semNomeDeQuemNaoVe(aut));
   return resposta(contexto, feito.item, feito);
 };
 

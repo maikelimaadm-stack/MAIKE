@@ -21,6 +21,7 @@ import { lancarAvulso } from '../../processosArea/apontamentoAvulsoService.js';
 import { lancarDiario } from '../../processosArea/diarioMaquinaService.js';
 import { bancoTemManutencao } from '../../manutencao/manutencaoBanco.js';
 import { bancoTemMaquinasServico } from '../../processosArea/maquinasServicoBanco.js';
+import { comLotesDeHoje } from './loteDeHoje.js';
 
 /** @typedef {import('../lixeiraRefazer.js').Ajuda} Ajuda */
 /** @typedef {import('../../processosArea/dadosParaLixeira.js').Restauracao} Restauracao */
@@ -155,7 +156,7 @@ const refazerAtividade = (contexto, item, chave, ajuda) => {
       const tela = etapa_id ? TELAS.PROCESSOS_AREA : TELAS.LANCAR_ATIVIDADE;
       const podeLancar = telaPermite(aut, tela, 'novo') || (Boolean(etapa_id) && telaPermite(aut, tela, 'salvar'));
       if (!telaPermite(aut, tela, 'excluir') || !podeLancar) throw acaoNaoPermitida({ tela: tela.tela, acao: 'restaurar', tipo: item.entidade });
-      const entrada = { ...corpo, operation_id: chave };
+      const entrada = { ...corpo, produtos: await comLotesDeHoje(getPrismaClient(), cli, corpo.produtos), operation_id: chave };
       if (!etapa_id) return lancarAvulso(contexto, entrada, restauracao);
       await exigirForaDaLixeira(cli, ['ProcessoArea'], processo_id, 'o planejamento');
       return lancar(contexto, processo_id, etapa_id, entrada, restauracao);
@@ -178,7 +179,7 @@ export const REFAZER_MAQUINAS = {
         if (!d) throw naoEncontrado();
         await exigirForaDaLixeira(cli, ['ApontamentoAtividade', 'ApontamentoEtapa'], d.servico_id, 'a atividade');
         await exigirForaDaLixeira(cli, ['ApontamentoAtividade', 'ApontamentoEtapa'], d.origem_servico_id, 'a atividade');
-        return lancarDiario(contexto, { ...corpo, origem_servico_id: d.origem_servico_id, confirmar_salto: true, operation_id: chave }, { ...restauracao, linhas });
+        return lancarDiario(contexto, { ...corpo, origem_servico_id: d.origem_servico_id, confirmar_salto: true, operation_id: chave }, { ...restauracao, linhas: await comLotesDeHoje(getPrismaClient(), cli, linhas) });
       },
       conservar: async (tx, id, { original }) => {
         const excluido = await tx.diarioMaquina.findFirst({ where: { cliente_id: cli, id: item.registro_id }, select: { usuario_nome: true } });
@@ -197,7 +198,7 @@ export const REFAZER_MAQUINAS = {
     return lancarDeNovo(contexto, item, ajuda, {
       lancar: async ({ corpo }, restauracao) => {
         await exigirForaDaLixeira(cli, ['PlanoManutencaoBem'], corpo.plano_id, 'o plano de manutenção');
-        return criarManutencao(contexto, { ...corpo, operation_id: chave }, restauracao);
+        return criarManutencao(contexto, { ...corpo, itens: await comLotesDeHoje(getPrismaClient(), cli, corpo.itens), operation_id: chave }, restauracao);
       },
       conservar: async (tx, id, { corpo, original }) => {
         const excluido = await tx.manutencaoBem.findFirst({ where: { cliente_id: cli, id: item.registro_id }, select: { usuario_nome: true } });

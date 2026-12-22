@@ -329,7 +329,7 @@ export const rodarAutomacoes = async (opcoes = {}) => {
   const prazo = Date.now() + (opcoes.tempo_ms ?? 40_000);
   const agora = await agoraDoBanco(prisma);
   const devidas = await prisma.automacao.findMany({
-    where: { ativo: true, OR: [{ gatilho: 'evento' }, { gatilho: 'agenda', proxima_em: { lte: agora } }] },
+    where: { ativo: true, cliente: { ativo: true }, OR: [{ gatilho: 'evento' }, { gatilho: 'agenda', proxima_em: { lte: agora } }] },
     orderBy: [{ ultima_em: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
     take: limite,
     select: { id: true, cliente_id: true },

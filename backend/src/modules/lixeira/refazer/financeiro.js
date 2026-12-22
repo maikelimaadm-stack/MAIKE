@@ -16,6 +16,7 @@ import {
   EFEITO_NENHUM, EFEITO_VINCULADO, TIPO_CRIAR, TX_EFEITO, UNICAS_DO_LANCAMENTO, confirmarNaTransacao, criarRascunhoNaTransacao, efeitoEstoqueDe, lerDocumentoComoCorpo,
   levarEntradaDeAnimais,
 } from '../../financeiro/operacaoFinanceiraService.js';
+import { comLotesDeHoje } from './loteDeHoje.js';
 
 const TELA = TELAS.LANCAMENTOS_FINANCEIROS;
 
@@ -53,8 +54,8 @@ const lotesDeAntes = async (tx, cli, op, mercadorias) => {
     });
   }
   const comLote = new Set((await tx.produto.findMany({ where: { cliente_id: cli, id: { in: mercadorias.map((i) => i.produto_id) }, controla_lote: true }, select: { id: true } })).map((/** @type {any} */ p) => p.id));
-  return mercadorias.filter((i) => comLote.has(i.produto_id) && i.consumos.length)
-    .map((i) => ({ item_ordem: i.ordem, lotes: i.consumos.map((/** @type {any} */ c) => ({ estoque_lote_nota_id: c.estoque_lote_nota_id, quantidade: dec(c.quantidade).toFixed() })) }));
+  return comLotesDeHoje(tx, cli, mercadorias.filter((i) => comLote.has(i.produto_id) && i.consumos.length)
+    .map((i) => ({ item_ordem: i.ordem, lotes: i.consumos.map((/** @type {any} */ c) => ({ estoque_lote_nota_id: c.estoque_lote_nota_id, quantidade: dec(c.quantidade).toFixed() })) })));
 };
 
 /**

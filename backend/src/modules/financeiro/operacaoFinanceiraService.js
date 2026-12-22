@@ -3228,13 +3228,14 @@ const levarProcedencia = async (tx, contexto, { op, doc, refs, mercadorias }) =>
  * D-PROD-702 (INT-08): a compra de animais guarda a conta a pagar que ela criou (`CADANIMAIS.operacao_financeira_id`).
  * Na SUBSTITUIÇÃO a conta antiga vira CANCELADO e quem vale é a nova: o vínculo passa junto, na mesma transação; sem
  * isso a entrada ficava como se não tivesse conta (editava o valor e excluía com a conta nova aberta na Central).
+ * A entrada excluída também passa (D-PROD-730): se ela voltar da lixeira depois da conta, já aponta para a que vale.
  * @param {any} tx @param {string} cli @param {string} deId @param {string} paraId
- * @returns {Promise<string[]>} os ids das entradas que passaram à conta nova
+ * @returns {Promise<string[]>} os ids das entradas em vigor que passaram à conta nova
  */
 export const levarEntradaDeAnimais = async (tx, cli, deId, paraId) => {
   const linhas = await tx.$queryRaw`UPDATE "CADANIMAIS" SET operacao_financeira_id = ${paraId}, "updatedAt" = (now() AT TIME ZONE 'UTC')
-    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${deId} AND excluido_em IS NULL RETURNING id`;
-  return linhas.map((/** @type {{ id: string }} */ l) => l.id);
+    WHERE cliente_id = ${cli} AND operacao_financeira_id = ${deId} RETURNING id, excluido_em`;
+  return linhas.filter((/** @type {{ excluido_em: Date|null }} */ l) => !l.excluido_em).map((/** @type {{ id: string }} */ l) => l.id);
 };
 /** D-PROD-730: as entradas de animais em vigor que apontam para esta conta. @param {any} tx @param {string} cli @param {string} id @returns {Promise<string[]>} */
 const entradasDeAnimaisDaConta = async (tx, cli, id) => {

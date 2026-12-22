@@ -118,7 +118,10 @@ export const registrarAutomacaoRoutes = async (app) => {
     }
     // D-PROD-730: a conta do dono da organização excluída há 30 dias.
     try {
-      if (Date.now() - inicio < 50_000) await concluirOrganizacoesVencidas({ requestId: request.contexto.requestId });
+      if (Date.now() - inicio < 50_000) {
+        const { falhas } = await concluirOrganizacoesVencidas({ requestId: request.contexto.requestId });
+        for (const f of falhas) request.log.warn({ err: f.erro, cliente_id: f.cliente_id }, 'fim do prazo de uma organização excluída falhou; tenta de novo na próxima rodada');
+      }
     } catch (erro) {
       request.log.warn({ err: erro }, 'fim do prazo das organizações excluídas não rodou');
     }

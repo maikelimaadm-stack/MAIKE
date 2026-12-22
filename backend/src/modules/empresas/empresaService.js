@@ -350,9 +350,10 @@ export const configurarVisualizacaoRebanho = async (contexto, id, entrada) => {
  * solto e ficariam ÓRFÃOS — fora de toda tela, sem como reatribuir.
  * `RebanhoLedgerAtivacao` fica de fora: a empresa nasce ativada e a ativação
  * vazia sai junto (PR174-R5). `AuditLog` também (D-PROD-703): a trilha não é dado
- * da empresa, e a própria criação dela já deixa uma linha; a exclusão a mantém.
+ * da empresa, e a própria criação dela já deixa uma linha; a exclusão a mantém. A lixeira (D-PROD-730) também: o que já
+ * foi excluído não prende a fazenda.
  */
-const FORA_DOS_VINCULOS = Object.freeze(['Empresa', 'RebanhoLedgerAtivacao', 'AuditLog']);
+const FORA_DOS_VINCULOS = Object.freeze(['Empresa', 'RebanhoLedgerAtivacao', 'AuditLog', 'ItemLixeira']);
 const MODELOS_DA_EMPRESA = Object.freeze(
   Prisma.dmmf.datamodel.models
     .filter((m) => !FORA_DOS_VINCULOS.includes(m.name))

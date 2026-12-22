@@ -15,6 +15,7 @@ import { MODO_LOTE } from '../../estoqueFisico/estoqueFisicoMotor.js';
 import { buscarRegistroPosteriorValendo } from '../../estoqueFisico/movimentoPosterior.js';
 import { TIPO_CRIAR as CRIAR_SAIDA } from '../../estoqueSaidas/saidaEstoqueRegras.js';
 import { criar as criarSaida } from '../../estoqueSaidas/saidaEstoqueService.js';
+import { loteDeHoje } from './loteDeHoje.js';
 import { SELECT_CONVERSOES, resolverUnidade, unidadeEstoqueEfetiva } from '../../produtos/produtoUnidadesConversao.js';
 
 /** Número como a pessoa lê, sem zeros à direita. @param {any} v */
@@ -99,24 +100,6 @@ const avisosDoModulo = (corpo) => (corpo.avisos ?? []).map((/** @type {any} */ a
 /** @param {any} doc @param {string} artigo */
 const avisoDoFinanceiro = (doc, artigo) => (doc.operacao_financeira_id ? [`${artigo} voltou sem a ligação com o lançamento financeiro.`] : []);
 
-/**
- * O lote de hoje: se ele saiu com a entrada que o trouxe e essa entrada voltou pela lixeira, é o lote da entrada nova.
- * @param {string} clienteId @param {string} loteId @returns {Promise<string>}
- */
-const loteDeHoje = async (clienteId, loteId) => {
-  const db = getPrismaClient();
-  const linha = await db.entradaEstoqueItem.findFirst({
-    where: { cliente_id: clienteId, estoque_lote_nota_id: loteId, movimentacao_estorno_id: { not: null } }, select: { entrada_id: true, ordem: true },
-  });
-  const voltou = linha && await db.itemLixeira.findFirst({
-    where: { cliente_id: clienteId, entidade: 'EntradaEstoque', registro_id: linha.entrada_id, situacao: 'RESTAURADO' }, select: { restaurado_como_id: true },
-  });
-  const nova = voltou?.restaurado_como_id && await db.entradaEstoqueItem.findFirst({
-    where: { cliente_id: clienteId, entrada_id: voltou.restaurado_como_id, ordem: linha.ordem }, orderBy: { revisao_inicio: 'desc' }, select: { estoque_lote_nota_id: true },
-  });
-  return nova && nova.estoque_lote_nota_id ? loteDeHoje(clienteId, nova.estoque_lote_nota_id) : loteId;
-};
-
 /** @type {Record<string, import('../lixeiraRefazer.js').Refazer>} */
 export const REFAZER_ESTOQUE = {
   EntradaEstoque: async (contexto, item, chave) => {
@@ -183,7 +166,7 @@ export const REFAZER_ESTOQUE = {
       const { unidade, quantidade } = quantidadeDaLinha(i, avisos);
       // Produto com lote: sai dos mesmos lotes de antes (escolhidos ou sugeridos), nunca de outros em silêncio.
       const lotes = i.movimento.modo_saida_fifo === MODO_LOTE ? [] : null;
-      if (lotes) for (const f of i.movimento.lotes_consumidos ?? []) lotes.push({ estoque_lote_nota_id: await loteDeHoje(clienteId, f.lote_id), quantidade: f.quantidade });
+      if (lotes) for (const f of i.movimento.lotes_consumidos ?? []) lotes.push({ estoque_lote_nota_id: await loteDeHoje(getPrismaClient(), clienteId, f.lote_id), quantidade: f.quantidade });
       itens.push({ produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, unidade, quantidade, ...(lotes ? { lotes } : {}) });
     }
     const corpo = {

@@ -261,6 +261,27 @@ describe('LF3 — venda', () => {
     assert.equal(motivo(semSaldo), 'lote_sem_saldo');
     assert.equal(await foto(s.c), antes);
   });
+
+  test('a venda e a entrada do Estoque que trouxe o lote saíram: restaurada a entrada, a venda volta no lote novo', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    await comLote(s, e.sal);
+    const motivoCompra = (await A.ok(A.req('GET', '/estoque/motivos-entrada', s.token))).items.find((m) => m.nome === 'Compra').id;
+    const entrada = await A.ok(A.req('POST', '/estoque/entradas', s.token, {
+      empresa_id: e.id, operation_id: opId(), motivo_id: motivoCompra, data_entrada: new Date().toISOString().slice(0, 10),
+      itens: [{ produto_id: e.sal.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade: '20', custo_unitario: '2', lote_fabricante: 'L-1', data_validade: '2029-01-01' }],
+    }), 201);
+    const lote = async () => prisma().estoqueLoteNota.findFirst({ where: { cliente_id: s.c, lote_fabricante: 'L-1', quantidade_disponivel: { gt: 0 } } });
+    const antigo = await lote();
+    const d = await A.criarConfirmar(s.token, venda(s, e, e.sal, '15'), { lotes_por_item: [{ item_ordem: 1, lotes: [{ estoque_lote_nota_id: antigo.id, quantidade: '15' }] }] });
+    const fisico = await camadas(e.sal);
+    await excluir(s, d, e);
+    await A.ok(A.req('POST', `/estoque/entradas/${entrada.id}/excluir`, s.token, { empresa_id: e.id, versao: entrada.versao, motivo: 'engano', operation_id: opId() }));
+    await restaurar(s, (await A.ok(A.req('GET', '/lixeira', s.token))).itens.find((i) => i.tipo === 'EntradaEstoque'));
+    assert.notEqual((await lote()).id, antigo.id);
+    await restaurar(s, await itemDe(s, d.id));
+    assert.deepEqual(await camadas(e.sal), fisico);
+  });
 });
 
 describe('LF4 — ligações com o Estoque e com a compra de animais', () => {
@@ -332,7 +353,7 @@ describe('LF4 — ligações com o Estoque e com a compra de animais', () => {
     await p.entradaAnimais.updateMany({ where: { id: lote.id }, data: { excluido_em: new Date() } });
     const sem = await restaurar(s, await itemDe(s, r.item.restaurado_como_id));
     assert.deepEqual(sem.avisos, ['A entrada de animais desta conta foi excluída ou já tem outra conta: o lançamento voltou sem a ligação com ela.']);
-    assert.equal(await conta(), r.item.restaurado_como_id, 'a entrada excluída não ganha conta em vigor');
+    assert.equal(await conta(), sem.item.restaurado_como_id, 'se a entrada voltar depois, já aponta para a conta que vale');
   });
 });
 

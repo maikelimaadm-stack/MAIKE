@@ -11,6 +11,7 @@ import { TELAS, acaoNaoPermitida, acessoTotal, chaveMapaDoTipo, exigirExclusaoMo
 import { AppError } from '../../../shared/errors/AppError.js';
 import { emTransacao } from '../../../shared/prisma/transacaoConcorrente.js';
 import { getPrismaClient } from '../../../database/prismaClient.js';
+import { contaAPagarAtiva } from '../../lotes/contaAPagarDaEntrada.js';
 import { devolverOrigemDoNascimento } from '../../lotes/origemNascimentoExclusao.js';
 import { buscarLote, desmarcarLoteExcluido } from '../../lotes/loteRepository.js';
 import { TIPO_MOVIMENTO_IDENTIFICADOR } from '../../rebanhoLedger/rebanhoLedgerIdentificador.js';
@@ -83,6 +84,7 @@ export const REFAZER_REBANHO = {
     if (!lote?.excluido_em) throw semVolta('esta entrada não está mais excluída no cadastro.');
     await desmarcarLoteExcluido(tx, clienteId, lote.id);
     if (dados?.desfeito) await devolverEntrada(tx, contexto, { lote, desfeito: dados.desfeito });
-    return lote.operacao_financeira_id ? ['A conta a pagar desta compra não volta junto: confira na Central de Lançamentos.'] : [];
+    const semConta = lote.operacao_financeira_id && !(await contaAPagarAtiva(tx, clienteId, lote.operacao_financeira_id));
+    return semConta ? ['A conta a pagar desta compra não volta junto: confira na Central de Lançamentos.'] : [];
   }),
 };

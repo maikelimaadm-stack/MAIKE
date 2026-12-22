@@ -70,7 +70,7 @@ const cenario = async () => {
     }), 201);
   await entrar(ureia, 'KG', '500', '2');
   await entrar(herbicida, 'L', '10', '40', 'A', '2027-07-01');
-  await entrar(herbicida, 'L', '10', '50', 'B', '2028-07-01');
+  const entradaB = await entrar(herbicida, 'L', '10', '50', 'B', '2028-07-01');
   await entrar(diesel, 'L', '500', '6');
   const saldo = async (p) => Number((await prisma().produto.findUnique({ where: { id: p.id } })).estoque_atual);
   const lote = async (nome) => prisma().estoqueLoteNota.findFirst({ where: { cliente_id: c, produto_id: herbicida.id, lote_fabricante: nome } });
@@ -140,7 +140,7 @@ const cenario = async () => {
     return pedir((await autenticarNoApp(app, { login, senha: 'senha-de-teste-1' })).corpo.token);
   };
   return {
-    adm, c, e, req, ok, ureia, herbicida, diesel, galpao, saldo, lote, entrar, conferenciaLimpa, tipo, pasto, trator, grade, tanque, joao, oficina, horimetro,
+    adm, c, e, req, ok, entradaB, ureia, herbicida, diesel, galpao, saldo, lote, entrar, conferenciaLimpa, tipo, pasto, trator, grade, tanque, joao, oficina, horimetro,
     atividadeCheia, avulso, simples, noServico, processo, lixeira, restaurar, comPermissao,
   };
 };
@@ -222,6 +222,22 @@ describe('lixeira — atividade avulsa', () => {
     assert.equal(antes.usuario_id, x.adm.usuario.id);
     const trilha = await prisma().auditLog.findFirst({ where: { cliente_id: x.c, acao: 'restaurar', entidade: 'ApontamentoAtividade' } });
     assert.notEqual(trilha.usuario_id, x.adm.usuario.id, 'quem restaurou fica na auditoria');
+  });
+
+  test('a entrada que trouxe o lote também saiu: restaurada a entrada, a atividade volta no lote novo', async () => {
+    const x = await cenario();
+    const a = await x.avulso();
+    const antigo = await x.lote('B');
+    await x.ok(x.req('DELETE', `${AVULSOS}/${a.id}`), 204);
+    const { versao } = await x.ok(x.req('GET', `/estoque/entradas/${x.entradaB.id}?empresa_id=${x.e.id}`));
+    await x.ok(x.req('POST', `/estoque/entradas/${x.entradaB.id}/excluir`, { empresa_id: x.e.id, versao, motivo: 'engano', operation_id: op() }));
+    const itens = await x.lixeira();
+    const item = (tipo) => itens.find((i) => i.tipo === tipo).id;
+    await x.ok(x.restaurar(item('EntradaEstoque')));
+    await x.ok(x.restaurar(item('ApontamentoAtividade')));
+    const novo = await prisma().estoqueLoteNota.findFirst({ where: { cliente_id: x.c, lote_fabricante: 'B', status: 'Disponivel' } });
+    assert.notEqual(novo.id, antigo.id);
+    assert.equal(Number(novo.quantidade_disponivel), 7);
   });
 
   test('o que não deixa voltar: estoque, lote, medidor, fator e unidade do tipo; nada gravado e o item continua', async () => {

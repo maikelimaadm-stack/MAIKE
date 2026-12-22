@@ -251,10 +251,12 @@ export const concluirOrganizacoesVencidas = async (contexto, { agora = new Date(
   const prisma = getPrismaClient();
   const vencidas = await prisma.usuario.findMany({
     where: { excluido_em: null, cliente: { excluido_em: { lte: new Date(agora.getTime() - DIAS_NA_LIXEIRA * DIA_MS) } } },
-    select: { id: true, cliente_id: true }, orderBy: { id: 'asc' }, take: limite,
+    select: { id: true, cliente_id: true }, orderBy: [{ cliente: { excluido_em: 'asc' } }, { id: 'asc' }], take: limite,
   });
   let concluidas = 0;
+  const falhas = /** @type {Array<{ cliente_id: string, erro: unknown }>} */ ([]);
   for (const { id, cliente_id: clienteId } of vencidas) {
+    // Cada organização na sua vez: a que falhar fica para a próxima rodada e não segura as outras.
     concluidas += await prisma.$transaction(async (tx) => {
       const cliente = await travarCliente(tx, clienteId);
       const conta = await buscarUsuarioDaConta(tx, clienteId, id);
@@ -264,9 +266,12 @@ export const concluirOrganizacoesVencidas = async (contexto, { agora = new Date(
       await removerCopiasDoNome(tx, clienteId, [pessoa]);
       await registrarEventoDeSistema(contexto, clienteId, { acao: 'excluir_conta', entidade: 'Usuario', entidadeId: id, dadosNovos: { excluido_em: agora.toISOString(), origem: 'fim_do_prazo_da_organizacao' } }, tx);
       return 1;
-    }, TRANSACAO_LONGA);
+    }, TRANSACAO_LONGA).catch((erro) => {
+      falhas.push({ cliente_id: clienteId, erro });
+      return 0;
+    });
   }
-  return { concluidas };
+  return { concluidas, falhas };
 };
 
 /**

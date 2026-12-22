@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, pastoDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { removerVencidos } from '../src/modules/lixeira/lixeiraService.js';
+import { MAX_AUTOMACOES_POR_EMPRESA, rodarAutomacoes } from '../src/modules/automacoes/automacaoService.js';
 import { concluirOrganizacoesVencidas } from '../src/modules/conta/contaService.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -272,6 +273,33 @@ describe('LX3 — o que vai junto e o que estava ligado', () => {
     await ok(restaurar(c.token, (await lixeira(c.token))[0]));
     assert.equal((await prisma().automacao.findUnique({ where: { id: a.id } })).ativo, false);
     assert.equal((await prisma().avisoInterno.findUnique({ where: { id: aviso.id } })).automacao_id, a.id);
+
+    await ok(req('DELETE', `/automacoes/${a.id}`, c.token, { empresa_id: c.empresa.id, operation_id: 'automacao-3' }));
+    const base = { cliente_id: c.cli, empresa_id: c.empresa.id, gatilho: 'agenda', agenda_hora: 6, acao: 'aviso_reposicao', parametros: {}, criado_por: c.usuario.id };
+    await prisma().automacao.createMany({ data: Array.from({ length: MAX_AUTOMACOES_POR_EMPRESA }, (_, i) => ({ ...base, nome: `A${i}` })) });
+    await recusa(restaurar(c.token, (await lixeira(c.token))[0]), 409, 'LIXEIRA_SEM_VOLTA');
+  });
+
+  test('a fazenda sai mesmo com itens na lixeira; o que era dela pede a fazenda antes', async () => {
+    const c = await conta();
+    const f = await ok(req('POST', '/empresas', c.token, { nome: 'Retiro', apelido: 'RET', tipo_pessoa: 'Pessoa Física' }), 201);
+    const m = await ok(req('POST', '/marcas', c.token, { nome: 'ANGUS', empresa_id: f.id }), 201);
+    await ok(req('DELETE', `/marcas/${m.id}`, c.token), 204);
+    await ok(req('DELETE', `/empresas/${f.id}`, c.token), 204);
+    const itens = await lixeira(c.token);
+    assert.deepEqual(itens.map((i) => i.tipo), ['Empresa', 'Marca']);
+    await recusa(restaurar(c.token, itens[1]), 409, 'LIXEIRA_RESTAURE_ANTES');
+    await ok(restaurar(c.token, itens[0]));
+    await ok(restaurar(c.token, itens[1]));
+    assert.equal((await prisma().marca.findUnique({ where: { id: m.id } })).empresa_id, f.id);
+  });
+
+  test('três pedidos juntos para excluir o mesmo anexo deixam um item só', async () => {
+    const c = await conta();
+    const anexo = await prisma().registroAnexo.create({ data: { cliente_id: c.cli, entidade: 'Lote', entidade_id: 'x', nome_original: 'foto.jpg', storage_key: 'k-foto', mime_type: 'image/jpeg', tamanho_bytes: 1, criado_por: c.usuario.id } });
+    const r = await Promise.all([1, 2, 3].map(() => req('DELETE', `/registros-anexo/${anexo.id}`, c.token)));
+    assert.equal(r.filter((x) => x.statusCode < 300).length, 1, r.map((x) => x.body).join());
+    assert.equal((await lixeira(c.token)).length, 1);
   });
 
   test('leitura de cocho: é lançada de novo; a antiga continua fora', async () => {
@@ -310,6 +338,16 @@ describe('LX4 — quem vê o quê', () => {
     await recusa(restaurar(dasMarcas.token, itemCategoria), 403, 'ACAO_NAO_PERMITIDA');
     const r = await ok(restaurar(dasMarcas.token, itemMarca));
     assert.equal(r.item.restaurado_por.nome, 'Colega da Silva');
+
+    // O que falta restaurar antes: o nome só aparece para quem pode ver aquele tipo.
+    const g = await ok(req('POST', '/grupos-atividade', c.token, { nome_grupo: 'SEGREDO' }), 201);
+    const t = await ok(req('POST', '/tipos-tarefa', c.token, { nome_tipo: 'RONDA', grupo_atividade_id: g.id }), 201);
+    await ok(req('DELETE', `/tipos-tarefa/${t.id}`, c.token), 204);
+    await ok(req('DELETE', `/grupos-atividade/${g.id}`, c.token), 204);
+    const [, itemTipo] = await lixeira(c.token);
+    const dosTipos = await colega(c, { modulos_permitidos: ['suporte-mapa'], permissoes_telas: [linha('suporte-mapa', 'sup-tipos-tarefa', { excluir: true })] });
+    const antes = await recusa(restaurar(dosTipos.token, itemTipo), 409, 'LIXEIRA_RESTAURE_ANTES');
+    assert.ok(!JSON.stringify(antes).includes('SEGREDO'));
   });
 
   test('outra organização não vê nem restaura', async () => {
@@ -438,15 +476,41 @@ describe('LX7 — a organização excluída', () => {
     const c = await conta();
     const outra = await conta();
     await ok(excluir(c, { guardar_30_dias: true }));
-    assert.deepEqual(await concluirOrganizacoesVencidas(SISTEMA), { concluidas: 0 }, 'dentro do prazo não sai');
+    assert.deepEqual(await concluirOrganizacoesVencidas(SISTEMA), { concluidas: 0, falhas: [] }, 'dentro do prazo não sai');
     await prisma().cliente.update({ where: { id: c.cli }, data: { excluido_em: new Date(Date.now() - 31 * DIA) } });
     await recusa(entrar(c.credenciais), 401, 'AUTH_INVALID_CREDENTIALS');
     await recusa(voltar(c.credenciais), 401, 'AUTH_INVALID_CREDENTIALS');
-    assert.deepEqual(await concluirOrganizacoesVencidas(SISTEMA), { concluidas: 1 });
-    assert.deepEqual(await concluirOrganizacoesVencidas(SISTEMA), { concluidas: 0 });
+    assert.deepEqual(await concluirOrganizacoesVencidas(SISTEMA), { concluidas: 1, falhas: [] });
+    assert.deepEqual(await concluirOrganizacoesVencidas(SISTEMA), { concluidas: 0, falhas: [] });
     const dono = await prisma().usuario.findUnique({ where: { id: c.usuario.id } });
     assert.deepEqual([dono.nome, dono.ativo, dono.login], ['Usuário removido', false, `removido-${dono.id}`]);
     assert.equal((await entrar(outra.credenciais)).statusCode, 200, 'a outra organização não é tocada');
+  });
+
+  test('a que falha no fim do prazo não segura as outras', async () => {
+    const [a, b] = [await conta(), await conta()];
+    for (const [c, dias] of [[a, 40], [b, 31]]) {
+      await ok(excluir(c, { guardar_30_dias: true }));
+      await prisma().cliente.update({ where: { id: c.cli }, data: { excluido_em: new Date(Date.now() - dias * DIA) } });
+    }
+    await prisma().$executeRawUnsafe(`CREATE FUNCTION trava_teste_lixeira() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha de teste'; END $$`);
+    await prisma().$executeRawUnsafe(`CREATE TRIGGER trava_teste_lixeira BEFORE UPDATE ON "Usuario" FOR EACH ROW WHEN (OLD.id = '${a.usuario.id}') EXECUTE FUNCTION trava_teste_lixeira()`);
+    try {
+      const r = await concluirOrganizacoesVencidas(SISTEMA);
+      assert.deepEqual([r.concluidas, r.falhas.map((f) => f.cliente_id)], [1, [a.cli]]);
+    } finally {
+      await prisma().$executeRawUnsafe('DROP FUNCTION trava_teste_lixeira() CASCADE');
+    }
+    assert.equal((await concluirOrganizacoesVencidas(SISTEMA)).concluidas, 1, 'na próxima rodada ela sai');
+  });
+
+  test('enquanto está fechada, as automações do dono não rodam; se ele volta atrás, rodam de novo', async () => {
+    const c = await conta();
+    await ok(req('POST', '/automacoes', c.token, { empresa_id: c.empresa.id, operation_id: 'automacao-1', nome: 'Avisar', gatilho: 'evento', eventos: ['estoque.entrada_confirmada'], acao: 'aviso_eventos' }), 201);
+    await ok(excluir(c, { guardar_30_dias: true }));
+    assert.deepEqual(await rodarAutomacoes(), { rodadas: 0, avisos: 0, erros: 0, puladas: 0 });
+    await ok(voltar(c.credenciais));
+    assert.equal((await rodarAutomacoes()).rodadas, 1);
   });
 });
 

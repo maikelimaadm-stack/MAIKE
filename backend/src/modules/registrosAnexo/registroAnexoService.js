@@ -90,7 +90,9 @@ export const excluirPorId = async (contexto, id) => {
       throw acaoNaoPermitida({ anexo: existente.entidade, exige: ['acesso_total'] });
     }
     await guardarNaLixeira(contexto, tx, { entidade: existente.entidade === ENTIDADE_DA_TELA ? 'RegistroAnexo' : 'RegistroAnexoGeral', id });
-    await excluir(tx, auth.clienteId, id);
+    // Dois pedidos juntos: quem chegou depois não apaga nada e não deixa uma segunda cópia na lixeira.
+    const { count } = await excluir(tx, auth.clienteId, id);
+    if (count !== 1) throw new AppError('ATTACHMENT_OWNER_INVALID', 'anexo não encontrado');
     await registrarEvento(
       contexto,
       { acao: 'delete', entidade: 'RegistroAnexo', entidadeId: id, dadosAnteriores: comoPublico(existente) },

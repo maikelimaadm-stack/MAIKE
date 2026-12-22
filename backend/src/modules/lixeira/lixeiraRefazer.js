@@ -9,6 +9,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { MAX_AUTOMACOES_POR_EMPRESA } from '../automacoes/automacaoService.js';
 import { criar as criarLeitura } from '../leiturasCocho/leituraCochoService.js';
 import { REFAZER_ESTOQUE } from './refazer/estoque.js';
 import { REFAZER_FINANCEIRO } from './refazer/financeiro.js';
@@ -31,6 +32,7 @@ const linhaGuardada = async (contexto, item, tabela) => {
 export const REFAZER = {
   LeituraCocho: async (contexto, item, chave) => {
     const l = await linhaGuardada(contexto, item, 'LEITURACOCHO');
+    if (!l) return { id: null }; // outro pedido igual acabou de restaurar
     const criada = /** @type {any} */ (await criarLeitura(contexto, {
       operation_id: chave,
       empresa_id: l.empresa_id,
@@ -55,6 +57,10 @@ export const REFAZER = {
 
 /** @type {Record<string, (tx: any, clienteId: string, item: any) => Promise<void>>} */
 export const CONFERENCIAS = {
+  Automacao: async (tx, clienteId, item) => {
+    const total = await tx.automacao.count({ where: { cliente_id: clienteId, empresa_id: item.empresa_id } });
+    if (total >= MAX_AUTOMACOES_POR_EMPRESA) throw new AppError('LIXEIRA_SEM_VOLTA', `Não dá para restaurar: a fazenda já tem ${MAX_AUTOMACOES_POR_EMPRESA} automações. Exclua uma antes.`);
+  },
   // Só o último registro do bebedouro pode ser excluído; só volta se nenhum entrou depois.
   BebedouroHistorico: async (tx, clienteId, item) => {
     const [r] = await tx.$queryRaw`

@@ -226,4 +226,6 @@ export const removerCopiasDoNome = async (tx, clienteId, pessoas) => {
   await trocarNosJsons(tx, clienteId, { tabela: 'MovimentacaoMapa', colunas: ['dados'] }, procurados);
   // D-PROD-730: a cópia do que está na lixeira volta sem o nome de quem saiu.
   await trocarNosJsons(tx, clienteId, { tabela: 'ItemLixeira', colunas: ['dados'] }, procurados);
+  // Registro da tarefa sem título: o nome do item é a descrição, que nesses eventos é a pessoa.
+  if (textos.length > 0) await tx.itemLixeira.updateMany({ where: { cliente_id: clienteId, entidade: 'HistoricoLancamentoTarefa', nome: { in: textos } }, data: { nome: NOME_ANONIMO } });
 };
