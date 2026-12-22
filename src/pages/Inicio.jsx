@@ -47,6 +47,7 @@ import {
 import { numeroNaTela } from '@/lib/regional/formato';
 
 const STALE = 60_000;
+const STALE_DA_SERIE = 5 * STALE;
 
 /** @param {{ titulo: string, legenda?: React.ReactNode, children: React.ReactNode, testId: string, largo?: 'dois'|'todo' }} p */
 function Cartao({ titulo, legenda, children, testId, largo = undefined }) {
@@ -191,7 +192,8 @@ export default function Inicio() {
     queryKey: ['inicio', 'serie', empresaId, diaIsoAtras(0)],
     queryFn: () => lerSerieDoRebanho(empresaId),
     enabled: ligado,
-    staleTime: STALE,
+    // Os dias passados quase não mudam, e todo manejo já marca o Início como velho (D-PROD-701).
+    staleTime: STALE_DA_SERIE,
   });
   const areas = useQuery({ queryKey: ['inicio', 'areas', empresaId], queryFn: lerAreasDoInicio, enabled: ligado, staleTime: STALE });
   const estoque = useQuery({

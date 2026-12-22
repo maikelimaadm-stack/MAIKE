@@ -65,7 +65,7 @@ vi.mock("@/services/tarefaCadastroService", async (orig) => ({
 }));
 
 const { default: DetalhesArea } = await import("@/components/mapa/DetalhesArea");
-const { JanelasDasAtividades } = await import("@/components/mapa/AtividadesNoMapa");
+const { default: JanelasDasAtividades } = await import("@/components/mapa/JanelasDasAtividades");
 
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });

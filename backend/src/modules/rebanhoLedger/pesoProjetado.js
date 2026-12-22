@@ -29,8 +29,27 @@ export const KG_POR_ARROBA = 30;
 export const HORIZONTE_OBJETIVO_DIAS = 1095;
 
 const DIA_MS = 86_400_000;
-const msDoDia = (dia) => Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, Number(dia.slice(8, 10)));
-const diaDeMs = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** Dias guardados por conversão: folga de sobra para o histórico de uma fazenda; cheio, esvazia (nunca cresce sem fim). */
+const MAX_DIAS_GUARDADOS = 20_000;
+/**
+ * Guarda o resultado de uma conversão pura. Texto ↔ data era o que mais pesava aqui: os mesmos dias são convertidos
+ * dezenas de milhares de vezes por leitura.
+ * @template K, V @param {(chave: K) => V} converter @returns {(chave: K) => V}
+ */
+const guardando = (converter) => {
+  /** @type {Map<K, V>} */
+  const guardados = new Map();
+  return (chave) => {
+    const pronto = guardados.get(chave);
+    if (pronto !== undefined) return pronto;
+    const valor = converter(chave);
+    if (guardados.size >= MAX_DIAS_GUARDADOS) guardados.clear();
+    guardados.set(chave, valor);
+    return valor;
+  };
+};
+const msDoDia = guardando((/** @type {string} */ dia) => Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, Number(dia.slice(8, 10))));
+const diaDeMs = guardando((/** @type {number} */ ms) => new Date(ms).toISOString().slice(0, 10));
 export const somarDias = (dia, n) => diaDeMs(msDoDia(dia) + n * DIA_MS);
 export const diasEntre = (de, ate) => Math.round((msDoDia(ate) - msDoDia(de)) / DIA_MS);
 const ultimoDiaDoMes = (ano, mes0) => diaDeMs(Date.UTC(ano, mes0 + 1, 0));
@@ -95,6 +114,24 @@ const combinar = (pares) => {
 const ordemDoEvento = (ev) => `${ev.dia}|${ev.registrado_em}|${ev.id}`;
 
 /**
+ * Quantos dos `n` primeiros itens vêm antes do alvo, numa lista já em ordem (busca binária).
+ * @param {number} n @param {(i: number) => boolean} vemAntes
+ */
+const quantosAntes = (n, vemAntes) => {
+  let a = 0;
+  let b = n;
+  while (a < b) {
+    const meio = (a + b) >> 1;
+    if (vemAntes(meio)) a = meio + 1;
+    else b = meio;
+  }
+  return a;
+};
+
+/** Os itens estão em ordem por este campo? @param {any[]} lista @param {string} campo */
+const emOrdem = (lista, campo) => lista.every((x, i) => i === 0 || lista[i - 1][campo] <= x[campo]);
+
+/**
  * Projetor sobre os dados já carregados (puro: testável sem banco).
  *
  * Programação dinâmica na ordem dos fatos: cada peso gravado recebe, uma vez, o
@@ -129,7 +166,12 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
   }
   const porChave = (a, b) => (a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0);
   todos.sort(porChave);
-  for (const lista of pesosPorPosicao.values()) lista.sort(porChave);
+  /** Listas em que a busca binária vale: por dia e por fato (o normal; senão, a varredura de sempre). @type {Map<string, boolean>} */
+  const buscavel = new Map();
+  for (const [posicaoId, lista] of pesosPorPosicao) {
+    lista.sort(porChave);
+    buscavel.set(posicaoId, emOrdem(lista, 'dia') && emOrdem(lista, 'ordem'));
+  }
   /** @type {Map<string, Array<any>>} */
   const partidasPorPosicao = new Map();
   for (const x of partidas) {
@@ -138,6 +180,13 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
     const lista = partidasPorPosicao.get(x.posicao_id) ?? [];
     lista.push({ ...x, ordem: ordemDoEvento(ev) });
     partidasPorPosicao.set(x.posicao_id, lista);
+  }
+  /** Saldo acumulado de cada posição, na ordem dos fatos. @type {Map<string, {ordens: string[], somas: number[]}>} */
+  const acumulados = new Map();
+  for (const [posicaoId, lista] of partidasPorPosicao) {
+    lista.sort((a, b) => (a.ordem < b.ordem ? -1 : a.ordem > b.ordem ? 1 : 0));
+    let soma = 0;
+    acumulados.set(posicaoId, { ordens: lista.map((x) => x.ordem), somas: lista.map((x) => (soma += x.delta)) });
   }
 
   const categoriaDe = (posicaoId) => {
@@ -149,6 +198,11 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
   /** Último peso da posição até o momento (inclusive, ou estritamente antes de `antesDe`). */
   const ultimoPeso = (posicaoId, momento) => {
     const lista = pesosPorPosicao.get(posicaoId) ?? [];
+    if (buscavel.get(posicaoId)) {
+      // Fato estritamente anterior a `antesDe` nunca é o próprio evento (a ordem termina no id dele).
+      const n = quantosAntes(lista.length, (i) => (momento.antesDe ? lista[i].ordem < momento.antesDe : lista[i].dia <= momento.dia));
+      return n > 0 ? lista[n - 1] : null;
+    }
     for (let i = lista.length - 1; i >= 0; i -= 1) {
       const w = lista[i];
       if (momento.antesDe ? w.ordem < momento.antesDe && w.evento_id !== momento.eventoId : w.dia <= momento.dia) return w;
@@ -157,10 +211,11 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
   };
 
   const saldoAntes = (posicaoId, ev) => {
+    const acumulado = acumulados.get(posicaoId);
+    if (!acumulado) return 0;
     const ordem = ordemDoEvento(ev);
-    let s = 0;
-    for (const x of partidasPorPosicao.get(posicaoId) ?? []) if (x.evento_id !== ev.id && x.ordem < ordem) s += x.delta;
-    return s;
+    const n = quantosAntes(acumulado.ordens.length, (i) => acumulado.ordens[i] < ordem);
+    return n > 0 ? acumulado.somas[n - 1] : 0;
   };
 
   const gravadoDe = (w) => (w.peso === null || w.peso === undefined ? null : Number(w.peso));

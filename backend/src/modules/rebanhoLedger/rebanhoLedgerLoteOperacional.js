@@ -468,7 +468,7 @@ const publicasDosGrupos = async (tx, clienteId, posicoes, areas) => {
  * Núcleo transacional de `POST /rebanho/comandos/lote-operacional`.
  * Ordem canônica de travas (alinhada a D-PROD-440 em todo o ledger):
  *   Empresa (FOR SHARE via ativacaoTravadaDaEmpresa)
- *   → AreaPastagem (FOR UPDATE, ORDER BY id)
+ *   → AreaPastagem (FOR NO KEY UPDATE, ORDER BY id)
  *   → Cochos (travarCochosDasAreas)
  *   → PosicaoRebanho (FOR UPDATE, ORDER BY id)
  *   → LoteOperacional (FOR NO KEY UPDATE, ORDER BY id — nunca conflita com FOR KEY SHARE de FKs).

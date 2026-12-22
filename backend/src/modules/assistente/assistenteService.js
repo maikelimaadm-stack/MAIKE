@@ -15,8 +15,6 @@
  * de ferramenta podem ser trocados pelo ambiente.
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS, criarExecutor } from './assistenteFerramentas.js';
@@ -257,9 +255,13 @@ const EM_ORDEM = new Set(['aplicar_filtro_tela', 'preparar_lancamento']);
 const naoConfigurado = () =>
   new AppError('ASSISTENTE_NAO_CONFIGURADO', 'o assistente não está configurado neste servidor (falta a chave da API)');
 
-const criarCliente = () => {
+/** O SDK só é carregado quando o assistente é usado: a partida do servidor não paga por ele. */
+const carregarAnthropic = async () => (await import('@anthropic-ai/sdk')).default;
+
+const criarCliente = async () => {
   if (fabricaDeTeste) return fabricaDeTeste();
   if (!process.env.ANTHROPIC_API_KEY) throw naoConfigurado();
+  const Anthropic = await carregarAnthropic();
   // Chave da organização (sem workspace) exige o cabeçalho com o workspace a usar.
   const workspace = String(process.env.ANTHROPIC_WORKSPACE_ID ?? '').trim();
   return new Anthropic({
@@ -347,7 +349,7 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
       return doCatalogo.tem(nome) ? doCatalogo.executar(nome, e) : base.executar(nome, e);
     },
   };
-  const cliente = criarCliente();
+  const cliente = await criarCliente();
   // D-PROD-604: o que a tela mostrava (pista, nunca fato; outra empresa ou antigo é descartado). Nada disso é gravado.
   const visto = validarContexto(entrada.contexto, { empresaId: entrada.empresa_id });
   const contextoTela = visto.valido ? visto.contexto : null;
@@ -505,7 +507,7 @@ const perguntarPelaOpenAI = async (contexto, entradaDoPedido, opcoes) => {
   let enviado = '';
   let rodadaAberta = false;
   try {
-    const cliente = criarClienteOpenAI({ timeoutMs: PRAZO_TOTAL_MS });
+    const cliente = await criarClienteOpenAI({ timeoutMs: PRAZO_TOTAL_MS });
     const resultado = leitura
       ? await lacoOpenAI({ entrada, itens, config, cliente, uso, tempos, opcoes, previa, executor: executorDeLeitura(contexto, entrada.empresa_id, base, opcoes, previa) }, {
           aoAbrir: (pedido) => {
@@ -759,7 +761,8 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
         resposta = await cliente.beta.messages.create(params, opcoesPedido);
       }
     } catch (erro) {
-      if (erro instanceof Anthropic.AuthenticationError) throw naoConfigurado();
+      const { AuthenticationError } = await carregarAnthropic();
+      if (erro instanceof AuthenticationError) throw naoConfigurado();
       throw new AppError('ASSISTENTE_INDISPONIVEL', 'o assistente não respondeu agora; tente de novo em instantes', { cause: erro });
     }
     somarUso(uso, resposta);

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { naOrdemDaLista } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { naOrdemDaLista, todasCasam } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { useCadastroListaChromeState } from "@/hooks/useCadastroListaChromeState";
 import { useCadastroListaPagination } from "@/hooks/useCadastroListaPagination";
 import { useCadastroCardsPrefs } from "@/hooks/useCadastroCardsPrefs";
@@ -217,13 +217,10 @@ export function useCadastroBase1Controller(config) {
       .map((row) => config.mapSearchSuggestion(row));
   }, [lista.items, chrome.searchInput, config]);
 
-  const matchesSearch = useCallback(
-    (item) => {
-      if (searchPickId) return config.matchRowId(item, searchPickId);
-      return true;
-    },
-    [searchPickId, config],
-  );
+  // D-PROD-701: sem sugestão escolhida a função é sempre a mesma. `config` nasce a cada desenho da tela, e uma função
+  // nova a cada vez fazia a grade filtrar e ordenar tudo de novo.
+  const casaComAEscolhida = useCallback((item) => config.matchRowId(item, searchPickId), [searchPickId, config]);
+  const matchesSearch = searchPickId ? casaComAEscolhida : todasCasam;
 
   const handleEdit = useCallback(
     (item) => {

@@ -10,7 +10,6 @@
  * Exatamente UM desfecho por chamada: o primeiro evento final vence; fluxo que acaba sem evento final é falha.
  */
 
-import OpenAI from 'openai';
 import { AppError } from '../../../shared/errors/AppError.js';
 
 export const HOST_OPENAI = 'https://api.openai.com/v1';
@@ -32,12 +31,15 @@ const indisponivel = (causa) =>
   new AppError('ASSISTENTE_INDISPONIVEL', 'o assistente não respondeu agora; tente de novo em instantes', causa ? { cause: causa } : undefined);
 
 /**
+ * O SDK só é carregado aqui, na primeira pergunta: a partida do servidor não paga por ele.
  * @param {{ timeoutMs: number }} op
+ * @returns {Promise<any>}
  */
-export const criarClienteOpenAI = ({ timeoutMs }) => {
+export const criarClienteOpenAI = async ({ timeoutMs }) => {
   if (fabricaDeTeste) return fabricaDeTeste();
   const apiKey = String(process.env.OPENAI_API_KEY ?? '').trim();
   if (!apiKey) throw naoConfigurado();
+  const { default: OpenAI } = await import('openai');
   return new OpenAI({ apiKey, baseURL: HOST_OPENAI, maxRetries: 0, timeout: timeoutMs });
 };
 

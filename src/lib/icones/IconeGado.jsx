@@ -1,12 +1,12 @@
 import React from "react";
-import { ANIMAIS_SVG } from "@/assets/icones/lotes/animais";
+import { BOI_SVG } from "@/assets/icones/lotes/boi";
 
 /**
  * D-PROD-565 — o ícone do gado (Manejo): o mesmo boi do mapa (o desenho do proprietário, `macho-37-mais`), em
  * `currentColor`, do tamanho de um ícone do Lucide. O Lucide e os símbolos do iPhone não têm boi; a pegada era de
  * cachorro e gato ("o ícone tem que condizer com o que realmente é").
  */
-const FONTE = ANIMAIS_SVG["macho-37-mais"];
+const FONTE = BOI_SVG;
 const VIEWBOX = /viewBox="([^"]+)"/.exec(FONTE)?.[1] ?? "0 0 1000 1000";
 const CAMINHOS = [...FONTE.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
 

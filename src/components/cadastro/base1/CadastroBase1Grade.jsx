@@ -12,6 +12,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { EVENTO_FILTRAR_POR_CAMPO } from "@/components/cadastro/base1/filtroPorCampoBus";
 import { casaNoFiltroColuna, tipoFiltroDaColuna } from "@/components/cadastro/base1/cadastroColunaFiltroLogic";
+import { compararOpcao, compararTexto } from "@/components/cadastro/base1/compararTextoBase1";
 import { MgCheck } from "@/components/cadastro/base1/Base1Ui";
 import { focoFicaOndeEsta, trocaJanela } from "@/components/cadastro/base1/janelaUnica";
 import {
@@ -296,7 +297,7 @@ export default function CadastroBase1Grade({
       } else {
         const av = String(rawA ?? "").toLowerCase();
         const bv = String(rawB ?? "").toLowerCase();
-        cmp = av.localeCompare(bv, "pt-BR", { numeric: true });
+        cmp = compararTexto(av, bv);
       }
       return sortConfig.direction === "asc" ? cmp : -cmp;
     });
@@ -564,15 +565,17 @@ export default function CadastroBase1Grade({
   };
 
   const hasActiveFilter = (id) => (filtrosColunas[id] || []).length > 0;
+  // Só a janela de filtro antiga usa estas opções; com os filtros do cabeçalho não há por que montar (D-PROD-701).
   const columnOptions = useMemo(() => {
     const o = {};
+    if (referenceHeaders) return o;
     dataCols.forEach((c) => {
       o[c.id] = [...new Set(rows.map((m) => getFieldValue(m, c.id)).filter(Boolean))].sort((a, b) =>
-        String(a).localeCompare(String(b), "pt-BR"),
+        compararOpcao(String(a), String(b)),
       );
     });
     return o;
-  }, [rows, dataCols, getFieldValue]);
+  }, [rows, dataCols, getFieldValue, referenceHeaders]);
 
   const renderFilterPopover = (colunaId) => {
     const options = columnOptions[colunaId] || [];

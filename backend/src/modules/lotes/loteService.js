@@ -15,7 +15,7 @@ import { AppError, loteNotFound, loteDeleteBlocked, loteUpdateBlocked, setorNotF
 import { avaliarExclusaoLote, MOTIVO_CONTA_A_PAGAR, TIPO_BLOQUEADO, TIPO_FISICA, TIPO_JA_EXCLUIDO, TIPO_LOGICA } from './loteExclusaoService.js';
 import { origemDerivadaDeManejo, recusarLoteFabricadoPorManejo } from './loteOrigem.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { cancelarEntradaParaExclusao, registrarEntrada, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
+import { cancelarEntradaParaExclusao, registrarEntrada, travarAreaDaEntradaNoLedger, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { resolverOuCriarLoteOperacionalNaTransacao } from '../rebanhoLedger/rebanhoLedgerLoteOperacional.js';
 import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
@@ -538,6 +538,9 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       campos.area_destino_id === undefined || campos.area_destino_id === null
         ? (typeof campos.area_atual_do_corpo === 'string' ? campos.area_atual_do_corpo : null)
         : String(campos.area_destino_id);
+
+    // Antes de gravar qualquer coisa: empresa → área → cocho, a ordem dos outros manejos (senão, deadlock com eles).
+    await travarAreaDaEntradaNoLedger(tx, auth.clienteId, empresaId, areaEntradaId);
 
     const setor = await resolverSetor(tx, auth.clienteId, setorId);
     const areaEntrada = await resolverArea(tx, auth.clienteId, areaEntradaId);

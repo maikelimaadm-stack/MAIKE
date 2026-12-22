@@ -9,6 +9,7 @@ vêm do **código**, pela chave **sexo + faixa de idade** da Categoria de Manejo
 | --- | --- |
 | `quadradinho.js` | A moldura branca (card + ponteira), a geometria do card e o tamanho do marcador no mapa |
 | `animais.js` | Os 10 animais (fêmea e macho × 5 faixas), as cores de fêmea e macho, a borda e o tamanho por faixa |
+| `boi.js` | O desenho do macho de 37 meses ou mais, que também é o ícone do Manejo no menu |
 | `mistos.js` | Os 4 mistos, a cor de misto, a borda da vaca no misto, a composição automática, os nomes e a tabela de mistos |
 | `index.js` | A cascata que escolhe o desenho e a montagem do SVG (não precisa mexer para mudar aparência) |
 

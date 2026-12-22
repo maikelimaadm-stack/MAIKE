@@ -55,6 +55,7 @@ import {
   registrarEntradaPastoCategoria,
 } from './rebanhoLedgerPastoCategoria.js';
 import { listarPosicoesPastoCategoria } from './rebanhoLedgerLeituraModeloNovo.js';
+import { travarCochosDasAreas } from '../suplementacaoEventos/passagensCocho.js';
 
 export { COMANDO_LEDGER, ativacaoDaEmpresa, dataOperacionalValida, diaDe } from './rebanhoLedgerNucleo.js';
 export { definirFalhaInjetadaLedger } from './rebanhoLedgerNucleo.js';
@@ -111,6 +112,18 @@ export const travarAreasDoLoteNoLedger = async (tx, clienteId, loteId) => {
   if (!lote || !ativacao) return;
   // As posições da entrada são os grupos com partidas desta origem.
   await travarAreas(tx, clienteId, lote.empresa_id, (await posicoesDaOrigem(tx, clienteId, loteId)).map((p) => p.area_id));
+};
+
+/**
+ * Cadastro da entrada: trava empresa → área → cocho ANTES da primeira gravação, a mesma ordem dos outros manejos.
+ * Sem isto o cadastro gravava a entrada, pegava a numeração (uma linha por organização, segurada até o fim da
+ * transação) e só então pedia a área: um manejo com a área na mão e esperando a numeração fechava o ciclo (40P01).
+ * Empresa sem ativação: nada a travar aqui (`registrarEntrada` recusa a entrada inteira).
+ */
+export const travarAreaDaEntradaNoLedger = async (tx, clienteId, empresaId, areaId) => {
+  if (!areaId || !(await ativacaoTravadaDaEmpresa(tx, clienteId, empresaId))) return;
+  await travarAreas(tx, clienteId, empresaId, [areaId]);
+  await travarCochosDasAreas(tx, clienteId, [areaId]);
 };
 
 // ─── Entrada (cadastro de lote numa empresa ativada) ───────────────────────
@@ -423,6 +436,42 @@ export const saldosNaData = async (contexto, { empresa_id: empresaId, data, area
   const porArea = {};
   for (const l of comSaldo) porArea[l.area_id] = { area_id: l.area_id, area_nome: l.area_nome, total: (porArea[l.area_id]?.total ?? 0) + l.saldo };
   return { data, posicoes: comSaldo, areas: Object.values(porArea), total: comSaldo.reduce((t, l) => t + l.saldo, 0) };
+};
+
+/** Máximo de datas num pedido de totais. */
+export const MAX_DATAS_DOS_TOTAIS = 31;
+
+/**
+ * O total de cabeças da fazenda (ou de uma área) no fim de cada dia pedido, na ordem do pedido, numa consulta só. É o
+ * `total` de `saldosNaData`, sem posições nem peso: o gráfico do Início pedia um dia por vez para usar só ele.
+ * @param {any} contexto
+ * @param {{ empresa_id: string, datas: string, area_id?: string }} filtros `datas`: dias AAAA-MM-DD separados por vírgula
+ */
+export const totaisNasDatas = async (contexto, { empresa_id: empresaId, datas, area_id: areaId }) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const dias = String(datas ?? '').split(',');
+  if (dias.length > MAX_DATAS_DOS_TOTAIS) throw invalido(`peça no máximo ${MAX_DATAS_DOS_TOTAIS} datas`, { field: 'datas' });
+  if (dias.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || !dataOperacionalValida(d))) {
+    throw invalido('datas deve ter dias AAAA-MM-DD de calendário real, separados por vírgula', { field: 'datas' });
+  }
+  if (new Set(dias).size !== dias.length) throw invalido('a mesma data foi pedida mais de uma vez', { field: 'datas' });
+  const prisma = getPrismaClient();
+  if (!(await ativacaoParaLeitura(prisma, auth.clienteId, empresaId))) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
+  const linhas = /** @type {Array<{dia: string, total: number}>} */ (
+    await prisma.$queryRaw`
+      WITH movimento AS MATERIALIZED (
+        SELECT x.data_operacional, SUM(x.delta) AS delta
+          FROM "PartidaRebanho" x
+          JOIN "PosicaoRebanho" p ON p.cliente_id = x.cliente_id AND p.id = x.posicao_id
+         WHERE x.cliente_id = ${auth.clienteId} AND x.ativa AND p.empresa_id = ${empresaId}
+           ${areaId ? Prisma.sql`AND p.area_id = ${areaId}` : Prisma.empty}
+         GROUP BY x.data_operacional
+      )
+      SELECT d.dia, (SELECT COALESCE(SUM(m.delta), 0) FROM movimento m WHERE m.data_operacional <= d.dia::date)::int AS total
+        FROM unnest(${dias}::text[]) AS d(dia)`
+  );
+  const porDia = new Map(linhas.map((l) => [l.dia, l.total]));
+  return { totais: dias.map((data) => ({ data, total: porDia.get(data) ?? 0 })) };
 };
 
 /**
