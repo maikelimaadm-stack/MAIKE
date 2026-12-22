@@ -134,3 +134,65 @@
   color: var(--ds-botao-off-texto) !important;
   box-shadow: none !important;
 }
+
+/* Celular: o nome do campo à esquerda e o valor à direita, na mesma linha. */
+.mk-conta__escolha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mk-conta__escolha > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* D-PROD-759 — WhatsApp: o campo ou o texto à esquerda e a ação dele à direita; no celular, um embaixo do outro. */
+.mk-conta__lado {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .mk-conta__lado {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .mk-conta__lado > .mk-conta__lado-campo {
+    flex: 0 1 65%;
+    min-width: 0;
+  }
+
+  .mk-conta__lado > p.mk-conta__lado-campo {
+    flex: 1 1 auto;
+  }
+}
+
+/* O código a mandar pelo WhatsApp: grande, para conferir letra por letra. */
+.mk-conta__codigo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--ds-borda);
+  border-radius: var(--ds-r-card);
+  background: var(--ds-superficie-2);
+}
+
+.mk-conta__codigo-texto {
+  margin: 4px 0;
+  color: var(--ds-texto);
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  user-select: all;
+}
