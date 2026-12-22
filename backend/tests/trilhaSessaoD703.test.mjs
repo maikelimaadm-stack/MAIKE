@@ -165,6 +165,7 @@ describe('a administração do produto aparece na trilha do cliente', () => {
       ['administracao_maike.cliente_reativar', 'Cliente', t.cliente.id, null, { ativo: false }, { ativo: true, por: POR }],
       ['administracao_maike.usuario_senha_reemitir', 'Usuario', t.usuario.id, null, null, { senha_redefinida: true, troca_senha_pendente: true, sessoes_revogadas: true, por: POR }],
     ]);
+    assert.deepEqual([...new Set(linhas.map((l) => l.origem))], ['administracao'], 'a origem diz que foi a administração, não o sistema sozinho');
     const adminId = (await prisma().adminPrincipalMaike.findFirst()).id;
     const texto = JSON.stringify(linhas);
     for (const oculto of [reemitida.json().senha_temporaria, adminId, 'Fulano', dono.senha]) assert.ok(!texto.includes(oculto), oculto);
