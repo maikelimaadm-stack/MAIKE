@@ -19,7 +19,8 @@
  *   5. reversão pelo motor certificado + exclusão física do fato
  *      (`excluirMovimentoDoLedger`);
  *   6. nascimento: a origem dos filhotes sai do cadastro junto (exclusão
- *      lógica, `excluirOrigemDoNascimento`, D-PROD-702).
+ *      lógica, `excluirOrigemDoNascimento`, D-PROD-702);
+ *   7. o retrato do fato, tirado antes do passo 5, vai para a lixeira de 30 dias (D-PROD-730).
  *
  * Nada vem do cliente além de `operation_id` e `motivo` (o schema da rota
  * recusa qualquer outro campo: delta, saldo, cliente_id, empresa_id...).
@@ -32,6 +33,8 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { ehMovimentoDoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { excluirMovimentoDoLedger } from '../rebanhoLedger/rebanhoLedgerExclusao.js';
+import { diaBr, retratarMovimento } from '../rebanhoLedger/rebanhoLedgerRestauracao.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { excluirOrigemDoNascimento } from '../lotes/origemNascimentoExclusao.js';
 import { SITUACAO_CANCELADO } from './movimentacaoMapaCancelamentoService.js';
 
@@ -66,6 +69,15 @@ const exigirExcluivel = (mov) => {
   }
 };
 
+/** O nome na lixeira: tipo, cabeças, grupo (com o destino) e data, como na lista do mapa. @param {any} d `dados` do movimento */
+const nomeNaLixeira = (d) => {
+  const grupo = texto(d.lote);
+  const pasto = texto(d.area_origem_nome);
+  const onde = [pasto && !grupo?.includes(pasto) ? pasto : null, grupo].filter(Boolean).join(' · ');
+  const destino = texto(d.area_destino_nome);
+  return [d.tipo, d.quantidade_animais > 0 ? `${d.quantidade_animais} cab.` : null, `${onde}${destino ? ` → ${destino}` : ''}`, diaBr(d.data_movimentacao)].filter(Boolean).join(' · ');
+};
+
 /**
  * @param {{auth: import('../../shared/auth/authContext.js').AuthContext, requestId: string}} contexto
  * @param {string} id
@@ -91,10 +103,14 @@ export const excluir = async (contexto, id, entrada) => {
         const mov = await buscarMovimento(tx, auth.clienteId, id, true);
         if (!mov) await recusarAusente(tx, auth.clienteId, id);
         exigirExcluivel(mov);
+        const retrato = await retratarMovimento(tx, auth.clienteId, mov);
         const r = await excluirMovimentoDoLedger(tx, contexto, mov, motivo, operationKey);
         if (r.evento_tipo === 'NASCIMENTO') {
           await excluirOrigemDoNascimento(tx, contexto, { empresaId: mov.empresa_id, eventoId: String(mov.dados.efeito_servidor.evento_id), movimentacaoId: id, motivo });
         }
+        await guardarNaLixeira(contexto, tx, {
+          entidade: 'MovimentacaoMapa', id, nome: nomeNaLixeira(mov.dados), empresaId: mov.empresa_id, dados: { ...retrato, posicoes_removidas: r.posicoes_removidas },
+        });
         return {
           httpStatus: 200,
           body: { excluida: true, movimentacao_id: id, tipo: mov.dados?.tipo ?? null, evento_tipo: r.evento_tipo, efeitos: r.efeitos, posicoes_removidas: r.posicoes_removidas },
