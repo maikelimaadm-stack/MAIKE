@@ -246,7 +246,7 @@ As camadas do mapa (tiles) não mudam com o tema.
 - O script inline de `index.html` aplica o tema antes do primeiro desenho (a tela não pisca). Mudou a chave ou os valores
   em `src/lib/tema`? Mude lá também; o teste confere.
 - Com `'sistema'`, o tema acompanha a troca do aparelho na hora. Uma troca em outra aba chega por `storage`.
-- O seletor Sistema / Claro / Escuro está no menu do usuário (avatar), igual no celular e no computador.
+- O seletor Sistema / Claro / Escuro está em Configurações › Aparência e, no celular, também na folha da Conta (D-PROD-729).
 - No código: `useTema()` devolve `{ preferencia, trocar }`. Para CSS que precisa de regra só do escuro, use
   `html[data-tema="escuro"] …` — mas o normal é só usar tokens. O `dark:` do Tailwind segue o mesmo `data-tema`.
 - Classes de cor fixa do Tailwind (`bg-white`, `text-[#16a34a]`…) em componentes antigos têm o par escuro em
@@ -260,7 +260,7 @@ As camadas do mapa (tiles) não mudam com o tema.
 - [ ] No celular, todo botão com papel: `<Button>` pela variante; `<button>` solto com `ds-botao` e o papel; vermelho
       sempre `ds-botao--perigo`.
 - [ ] Sem gradiente, sem `inset`, sem brilho. Vidro só se for barra flutuante.
-- [ ] Conferida nos dois temas (menu do usuário → Escuro) e no celular.
+- [ ] Conferida nos dois temas (Configurações → Aparência → Escuro) e no celular.
 - [ ] Nada pergunta se é app ou site (R14).
 
 ## Testes

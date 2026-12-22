@@ -67,8 +67,9 @@ const noCelular = () => {
   );
 };
 
-/** Computador: abre uma seção da coluna da esquerda. */
-const irPara = async (secao) => fireEvent.click(await screen.findByTestId(`secao-${secao}`));
+/** Computador (D-PROD-729): abre uma das guias. */
+const GUIAS = { dados: /Dados e senha/, organizacao: /Organização/, excluir: /Excluir minha conta/ };
+const irPara = async (/** @type {keyof typeof GUIAS} */ guia) => fireEvent.click(await screen.findByRole("tab", { name: GUIAS[guia] }));
 
 /** Marca "Entendo e quero excluir" e digita a confirmação da conta. */
 const prepararExclusaoDaConta = async (texto) => {
@@ -85,6 +86,7 @@ const escolherDestino = async (nomeDestino) => {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   logoutMock.mockReset();
   Object.values(rede).forEach((f) => f.mockReset());
   window.sessionStorage.clear();
@@ -174,7 +176,7 @@ describe("Minha conta (D-PROD-512)", () => {
     rede.situacao.mockResolvedValue(situacaoDono());
     rede.org.mockResolvedValue({ organizacao_excluida: true });
     montar();
-    await irPara("excluir");
+    await irPara("organizacao");
     const confirmar = await screen.findByTestId("confirmar-excluir-organizacao");
     expect(confirmar.disabled).toBe(true);
     fireEvent.change(screen.getByTestId("campo-nome-organizacao"), { target: { value: "Fazenda Boa" } });
@@ -190,19 +192,20 @@ describe("Minha conta (D-PROD-512)", () => {
     rede.situacao.mockResolvedValue(situacaoDono());
     montar();
     await irPara("organizacao");
-    expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Maria");
+    expect(await screen.findByTestId("dono-organizacao")).toHaveValue("Maria");
     expect(screen.getByTestId("voce-e-dono").textContent).toBe("Você é o dono");
     expect(screen.getByTestId("botao-transferir-propriedade")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Novo dono" })).toBeTruthy();
-    await irPara("excluir");
-    expect(await screen.findByTestId("confirmar-excluir-organizacao")).toBeTruthy();
+    // D-PROD-729: a exclusão da organização fica junto do que é da organização, e não junto da exclusão da conta.
+    expect(screen.getByTestId("confirmar-excluir-organizacao").closest("[data-b1-painel]")?.getAttribute("data-b1-painel")).toBe("organizacao");
+    expect(screen.getByTestId("confirmar-excluir-conta").closest("[data-b1-painel]")?.getAttribute("data-b1-painel")).toBe("excluir");
   });
 
   it("admin não-dono não vê excluir organização nem transferir, mas vê quem é o dono", async () => {
     rede.situacao.mockResolvedValue(situacaoNaoDono());
     montar();
     await irPara("organizacao");
-    expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Carlos");
+    expect(await screen.findByTestId("dono-organizacao")).toHaveValue("Carlos");
     expect(screen.queryByTestId("voce-e-dono")).toBeNull();
     expect(screen.queryByTestId("botao-transferir-propriedade")).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Novo dono" })).toBeNull();
@@ -331,7 +334,7 @@ describe("Minha conta (D-PROD-512)", () => {
   it("usuário comum: nenhum texto visível da tela usa a palavra 'fazenda' (em nenhuma seção, nas duas larguras)", async () => {
     rede.situacao.mockResolvedValue(situacaoNaoDono({ administrador_fazenda: false }));
     montar();
-    for (const secao of ["perfil", "senha", "organizacao", "excluir"]) {
+    for (const secao of /** @type {const} */ (["dados", "organizacao", "excluir"])) {
       await irPara(secao);
       expect(document.body.textContent).not.toMatch(/fazenda/i);
     }
@@ -345,7 +348,7 @@ describe("Minha conta (D-PROD-512)", () => {
   it("dono: nenhum texto visível usa 'fazenda' além do nome digitado da organização", async () => {
     rede.situacao.mockResolvedValue(situacaoDono({ organizacao_nome: "Sítio Boa" }));
     montar();
-    for (const secao of ["perfil", "senha", "organizacao", "excluir"]) {
+    for (const secao of /** @type {const} */ (["dados", "organizacao", "excluir"])) {
       await irPara(secao);
       expect(document.body.textContent).not.toMatch(/fazenda/i);
     }

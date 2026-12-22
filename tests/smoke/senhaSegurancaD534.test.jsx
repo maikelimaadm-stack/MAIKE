@@ -102,10 +102,11 @@ const noCelular = () => {
   );
 };
 
-/** Computador: abre a seção Senha e segurança. */
-const abrirSeguranca = async () => fireEvent.click(await screen.findByTestId("secao-senha"));
+/** Computador (D-PROD-729): a senha e os outros aparelhos ficam na primeira guia. */
+const abrirSeguranca = async () => fireEvent.click(await screen.findByRole("tab", { name: /Dados e senha/ }));
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   midiaOriginal = window.matchMedia;
   Object.values(rede).forEach((f) => f.mockReset());
   Object.values(toastMock).forEach((f) => f.mockReset());
