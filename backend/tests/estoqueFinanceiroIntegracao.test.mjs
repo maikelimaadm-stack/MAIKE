@@ -50,10 +50,7 @@ const corpoSaida = (s, m, { produto, kg = '10', documento = null }) => ({
   itens: [{ produto_id: produto.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade: kg }],
 });
 /** O documento do lançamento SEM empresa_id e direcao (o "Gerar a pagar/receber" do Estoque). */
-const semEmpresa = (doc) => {
-  const { empresa_id: _e, direcao: _d, ...resto } = doc;
-  return resto;
-};
+const semEmpresa = (doc) => Object.fromEntries(Object.entries(doc).filter(([k]) => k !== 'empresa_id' && k !== 'direcao'));
 const vincular = (s, d, vinculoId, extra = {}) =>
   A.req('POST', `/operacoes-financeiras/${d.id}/vincular-estoque`, s.token, { empresa_id: s.e1.id, operation_id: opId(), versao: d.versao, vinculo_estoque_id: vinculoId, ...extra });
 const FIN = { visualizar: true, novo: true, salvar: true, editar: true, excluir: true, confirmar: true, cancelar: true };

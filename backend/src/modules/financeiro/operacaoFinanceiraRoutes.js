@@ -157,7 +157,7 @@ const DOC_OBRIGATORIOS = ['empresa_id', 'direcao', 'conteudo', 'condicao', 'parc
  * manual, na mesma transação. O mesmo documento do POST, sem `empresa_id` (é a da entrada) e sem `direcao` (compra na
  * entrada, venda na saída); `baixa_no_ato` como na confirmação.
  */
-const { empresa_id: _empresaDoDoc, direcao: _direcaoDoDoc, ...DOC_SEM_EMPRESA } = DOC_PROPS;
+const DOC_SEM_EMPRESA = Object.fromEntries(Object.entries(DOC_PROPS).filter(([k]) => k !== 'empresa_id' && k !== 'direcao'));
 export const FINANCEIRO_LIGADO_AO_ESTOQUE = Object.freeze({
   type: 'object',
   required: ['documento'],
