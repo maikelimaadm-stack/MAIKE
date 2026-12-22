@@ -24,7 +24,7 @@ Rotas, todas de leitura: `GET /plataforma/fontes`, `GET /plataforma/indicadores`
 - Custo por hectare, custo por arroba e margens não entram (motivo na decisão).
 - Horas paradas somam as manutenções do cadastro do bem e as do diário da máquina. Os dois registros não têm ligação: a mesma parada lançada nos dois lugares conta duas vezes.
 - A média do rebanho vem somada do banco, por dia; as outras leituras são linha a linha.
-- Leitura acima de 50.000 linhas ou de 12 segundos é recusada com o motivo. Falta medir com volume de produção antes dos relatórios.
+- Leitura acima de 50.000 linhas ou de 12 segundos é recusada com o motivo. Medido num banco de teste com 40 mil lotes de estoque e 60 mil movimentos de rebanho: valor em estoque em 0,4 s, mortalidade com comparação em 0,2 s, 20 indicadores comparados com o ano anterior em 0,8 s.
 - Unidade fora da tabela do motor (barril, saca) só se junta com ela mesma e não tem conversão.
 
 ## Código existente que mudou
@@ -43,3 +43,7 @@ Uma segunda leitura do código, feita sem ver as conclusões da primeira, achou 
 - UA por hectare contava gado de curral e de lavoura sobre a área só de pastagem;
 - contas a pagar e média do rebanho parariam de responder quando a fazenda passasse de 50.000 linhas;
 - somar centenas de divisões estourava; quilo de uma lista somava com litro de outra; leitura demorada saía como "outra pessoa alterou".
+
+## Conferência
+
+Na nuvem, contra PostgreSQL 16: suíte inteira do servidor (4 partes, como na CI), 1.373 testes das travas, suíte das telas, build e tamanho do app. Nada foi medido em aparelho nem em produção.
