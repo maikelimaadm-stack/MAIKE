@@ -248,6 +248,75 @@
       "eventos": [],
       "tipos_aceitos": []
     },
+    "atividades.consultar": {
+      "rota": "GET /processos-area/avulsos",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "lancarAtividade",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAR_ATIVIDADE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "atividades.servicos_concluidos.consultar": {
+      "rota": "GET /processos-area/servicos-concluidos",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "lancarAtividade",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAR_ATIVIDADE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "atividades.varios_pastos.confirmar": {
+      "rota": "POST /processos-area/avulsos/lote",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "lancarAtividade",
+        "criar"
+      ],
+      "exige": [
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.area_ids",
+        "corpo.data",
+        "corpo.empresa_id",
+        "corpo.operation_id",
+        "corpo.tipo_atividade_id"
+      ],
+      "eventos": [
+        "atividades.lancada"
+      ],
+      "tipos_aceitos": []
+    },
     "automacoes.alterar": {
       "rota": "PATCH /automacoes/:id",
       "registrada": true,
@@ -337,6 +406,38 @@
         "corpo.empresa_id",
         "corpo.operation_id"
       ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "bebedouros.consultar": {
+      "rota": "GET /bebedouros",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": null,
+      "exige": [
+        [
+          "BEBEDOUROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "bebedouros.historico.consultar": {
+      "rota": "GET /bebedouros-historico",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": null,
+      "exige": [
+        [
+          "BEBEDOUROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [],
       "eventos": [],
       "tipos_aceitos": []
     },
@@ -1463,6 +1564,177 @@
       "obrigatorios": [
         "caminho.id",
         "corpo.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "manutencao.confirmar": {
+      "rota": "POST /manutencoes-bem",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "manutencaoBem",
+        "criar"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
+          "novo"
+        ],
+        [
+          "PATRIMONIO_BENS",
+          "salvar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.bem_id",
+        "corpo.data",
+        "corpo.descricao",
+        "corpo.empresa_id",
+        "corpo.operation_id",
+        "corpo.tipo"
+      ],
+      "eventos": [
+        "manutencao.lancada"
+      ],
+      "tipos_aceitos": []
+    },
+    "manutencao.consultar": {
+      "rota": "GET /manutencoes-bem",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "manutencaoBem",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
+          "visualizar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "manutencao.planos.consultar": {
+      "rota": "GET /planos-manutencao-bem",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "manutencaoBem",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
+          "visualizar"
+        ],
+        [
+          "LANCAR_ATIVIDADE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "maquinas.consultar": {
+      "rota": "GET /bens-patrimoniais",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioBens",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "maquinas.detalhar": {
+      "rota": "GET /bens-patrimoniais/:id",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioBens",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "maquinas.diario.consultar": {
+      "rota": "GET /processos-area/diario-maquina",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "lancarAtividade",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAR_ATIVIDADE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "maquinas.em_servico.consultar": {
+      "rota": "GET /processos-area/maquinas-servico",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "lancarAtividade",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAR_ATIVIDADE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
       ],
       "eventos": [],
       "tipos_aceitos": []
