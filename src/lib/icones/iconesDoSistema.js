@@ -107,7 +107,7 @@ import {
   ClipboardList,
   History,
   Sprout,
-  Link2,
+  Link,
 } from "lucide-react";
 import IconeGado from "@/lib/icones/IconeGado";
 import { t } from "@/lib/i18n";
@@ -133,7 +133,7 @@ export const ICONE_DA_ACAO = Object.freeze({
   duplicar: { get rotulo() { return t("common.duplicar", "Duplicar"); }, web: Copy, sf: "doc.on.doc" },
   excluir: { get rotulo() { return t("common.excluir", "Excluir"); }, web: Trash2, sf: "trash" },
   // D-PROD-771: o que usa este registro (e por isso ele não pode ser excluído).
-  vinculos: { get rotulo() { return t("common.vinculos", "Vínculos"); }, web: Link2, sf: "link" },
+  vinculos: { get rotulo() { return t("common.vinculos", "Vínculos"); }, web: Link, sf: "link" },
   fechar: { get rotulo() { return t("common.fecharCancelar", "Fechar / cancelar"); }, web: X, sf: "xmark" },
   voltar: { get rotulo() { return t("common.voltar", "Voltar"); }, web: ChevronLeft, sf: "chevron.left" },
   buscar: { get rotulo() { return t("common.buscar2", "Buscar"); }, web: Search, sf: "magnifyingglass" },

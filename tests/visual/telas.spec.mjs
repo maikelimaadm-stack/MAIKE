@@ -21,16 +21,19 @@ for (const { nome, rota, texto } of TELAS) {
   });
 }
 
-// D-PROD-771: a ação Vínculos do produto marcado (na barra do computador; no celular, no botão redondo) e a janela dela.
+// D-PROD-771: a ação Vínculos do produto marcado (na barra do computador; no celular, em Mais opções) e a janela dela.
 test('vínculos do produto', async ({ page }) => {
   await page.goto('/produtos');
   await esperarTela(page, page.getByText('Glifosato'));
-  const cartao = page.getByRole('button', { name: 'Selecionar Glifosato' }).or(page.getByRole('checkbox', { name: 'Selecionar Glifosato' })).filter({ visible: true });
-  if (await cartao.count()) await cartao.first().click();
-  else await page.getByRole('row').filter({ hasText: 'Glifosato' }).first().getByLabel('Selecionar linha').click();
-  const redondo = page.locator('.mk-dial__fab').filter({ visible: true });
-  if (await redondo.count()) await redondo.click();
-  const acao = page.getByRole('button', { name: 'Vínculos' }).filter({ visible: true }).first();
+  const celular = test.info().project.name.startsWith('celular');
+  let acao = page.getByRole('button', { name: 'Vínculos', exact: true });
+  if (celular) {
+    // No celular um toque na linha marca, e as ações do marcado ficam no "Mais opções".
+    await page.getByText('Glifosato').filter({ visible: true }).first().click();
+    await page.getByRole('button', { name: 'Mais opções' }).filter({ visible: true }).first().click();
+    acao = page.getByRole('menuitem', { name: 'Vínculos', exact: true });
+  } else await page.getByRole('row').filter({ hasText: 'Glifosato' }).first().getByLabel('Selecionar linha').click();
+  acao = acao.filter({ visible: true }).first();
   await expect(acao).toBeEnabled();
   await semRolagemLateral(page);
   await esperarMovimento(page);
