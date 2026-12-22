@@ -15,7 +15,7 @@ import { CAPACIDADE_DO_TIPO, NUMERO, achatar, comoNasce, lerNumero, limpar, part
 /**
  * @typedef {{ para: 'modulo'|'aplicativo', alteracoes: any[], entendi: string }} Passo
  * @typedef {{ tipo: 'opcoes', campo: string } | { tipo: 'campos' }} Espera  a pergunta que ficou no ar
- * @typedef {{ passos: Passo[], perguntas: string[], naoDa: string[], espera?: Espera|null, ultimo?: string|null }} Lido
+ * @typedef {{ passos: Passo[], perguntas: string[], naoDa: string[], espera?: Espera|null, ultimo?: string|null, fora?: boolean }} Lido  `fora`: a frase não é sobre montar módulo
  * @typedef {{ def: Record<string, any>, app: Record<string, any>|null, ultimo: string|null, secao?: string, vocabulario: ReturnType<typeof import('../construtor.js').CONSTRUTOR_DO_MODULO.vocabulario> }} Mesa
  */
 
@@ -70,8 +70,8 @@ const campoNovo = (mesa, dito, usados) => {
   const campo = { id: novoIdDe(nome, usados), ...(semCadastro ? { tipo: 'texto_curto' } : nasce), rotulo: nome, ...(obrigatorio ? { obrigatorio: true } : {}) };
   if (opcoes.length) { /** @type {string[]} */ const ids = []; campo.opcoes = opcoes.map((r) => { const id = novoIdDe(r, ids, 'o'); ids.push(id); return { id, rotulo: r }; }); }
   usados.push(campo.id);
-  const oque = campo.tipo === 'vinculo' ? `, do cadastro de ${mesa.vocabulario.cadastros.find((x) => x.id === campo.alvo)?.nome.toLowerCase()}` : ` (${tipoDe(campo.tipo)?.nome.toLowerCase()})`;
-  return { campo, frase: `campo "${nome}"${oque}${obrigatorio ? ', obrigatório' : ''}`, faltamOpcoes: ['lista', 'situacao'].includes(campo.tipo) && !opcoes.length };
+  const oque = campo.tipo === 'vinculo' ? ` (${mesa.vocabulario.cadastros.find((x) => x.id === campo.alvo)?.nome})` : ` (${tipoDe(campo.tipo)?.nome.toLowerCase()})`;
+  return { campo, frase: `campo ${nome}${oque}${obrigatorio ? ', obrigatório' : ''}`, faltamOpcoes: ['lista', 'situacao'].includes(campo.tipo) && !opcoes.length };
 };
 const idsUsados = (/** @type {Mesa} */ mesa) => (mesa.def.campos ?? []).map((/** @type {any} */ c) => c.id);
 
@@ -82,7 +82,7 @@ export const camposNovos = (mesa, ditos, { antes_de = null, secao = mesa.secao }
   for (const dito of ditos) {
     try {
       const { campo, frase, faltamOpcoes } = campoNovo(mesa, dito, usados);
-      saida.passos.push({ para: 'modulo', alteracoes: [{ op: 'adicionar_campo', campo, ...(antes_de ? { antes_de } : {}), ...(secao ? { secao } : {}) }], entendi: `Incluir o ${frase}` });
+      saida.passos.push({ para: 'modulo', alteracoes: [{ op: 'adicionar_campo', campo, ...(antes_de ? { antes_de } : {}), ...(secao ? { secao } : {}) }], entendi: `Incluí o ${frase}` });
       saida.ultimo = campo.id;
       if (faltamOpcoes && !saida.espera) { saida.espera = { tipo: 'opcoes', campo: campo.id }; saida.perguntas.push(`Quais são as opções de "${campo.rotulo}"?`); }
     } catch (e) {
@@ -130,7 +130,7 @@ const contaNova = (mesa, nome, a, conta, b) => {
   if (ja && ja.tipo !== 'formula') recusar(`"${ja.rotulo}" já existe e é preenchido à mão. Dê outro nome para a conta.`);
   if (ja) return um(`"${ja.rotulo}" passa a ser ${texto}`, [{ op: 'alterar_campo', campo: ja.id, dados: { formula } }], ja.id);
   const id = novoIdDe(rotulo(nome), idsUsados(mesa));
-  return um(`Calcular "${rotulo(nome)}" = ${texto}`, [{ op: 'adicionar_campo', campo: { id, tipo: 'formula', rotulo: rotulo(nome), ...(typeof grandeza === 'string' ? { grandeza } : {}), ...(grupo ? { grupo_acesso: grupo } : {}), formula }, ...(mesa.secao ? { secao: mesa.secao } : {}) }], id);
+  return um(`Criei a conta "${rotulo(nome)}" = ${texto}`, [{ op: 'adicionar_campo', campo: { id, tipo: 'formula', rotulo: rotulo(nome), ...(typeof grandeza === 'string' ? { grandeza } : {}), ...(grupo ? { grupo_acesso: grupo } : {}), formula }, ...(mesa.secao ? { secao: mesa.secao } : {}) }], id);
 };
 
 const EFEITOS = [
@@ -170,7 +170,7 @@ const FRASES = [
     : um('Sem internet, não se cria nem se altera', [{ op: 'definir_offline', offline: { criar: false, editar: false } }]))],
   [/\b(offline|sem internet|sem sinal)\b/, (m) => ({
     passos: [
-      { para: 'modulo', entendi: 'Consultar, criar e alterar sem internet', alteracoes: [{ op: 'definir_offline', offline: { consultar: true, criar: true, editar: true, pesquisar: true, anexos: true, gps: true } }] },
+      { para: 'modulo', entendi: 'Dá para consultar, criar e alterar sem internet', alteracoes: [{ op: 'definir_offline', offline: { consultar: true, criar: true, editar: true, pesquisar: true, anexos: true, gps: true } }] },
       ...(m.app ? [{ para: /** @type {const} */ ('aplicativo'), entendi: 'O aplicativo guarda primeiro no aparelho', alteracoes: [{ op: 'definir_dados', dados: { funcionamento: 'offline' } }] }] : []),
     ], perguntas: [], naoDa: [],
   })],
@@ -190,7 +190,7 @@ const FRASES = [
     const alvo = EFEITOS.find((x) => x.r.test(achatar(frase)));
     const ativas = (m.def.integracoes ?? []).filter((/** @type {any} */ x) => x.ativa !== false && (!alvo || x.tipo === alvo.tipo || (/financeir/.test(achatar(frase)) && x.tipo.startsWith('financeiro.'))));
     if (!ativas.length) return recusar('Este módulo não tem essa integração ligada.');
-    return um('Desligar a integração', ativas.map((/** @type {any} */ item) => ({ op: 'definir_integracao', item: { ...item, ativa: false } })));
+    return um('Desliguei a integração', ativas.map((/** @type {any} */ item) => ({ op: 'definir_integracao', item: { ...item, ativa: false } })));
   }],
   [/\b(?:ger|cri|lanc|abr|dar|de)\w*\s+(?:uma |um )?(receita|despesa|conta a pagar|saida (?:de|no) estoque|baixa (?:de|no) estoque|tarefa de manutencao)\b/, (m, _g, frase) => efeitoNovo(m, achatar(frase))],
 
@@ -198,7 +198,7 @@ const FRASES = [
   [new RegExp(String.raw`(?:quando|se)\s+(.+?)\s+${PASSAR}\s+${NUMERO}.*\b(?:aprovacao|confirmacao|aprovar)\b`), (m, g) => aprovar(m, g(1), g(2), g(3))],
   [new RegExp(String.raw`\b(?:aprovacao|confirmacao)\b.*?\b(?:quando|se)\s+(.+?)\s+${PASSAR}\s+${NUMERO}`), (m, g) => aprovar(m, g(1), g(2), g(3))],
   [new RegExp(String.raw`\b(?:aprovacao|confirmacao)\b.*?\b(?:acima de|maior que|mais de)\s+${NUMERO}`), (m, g) => aprovar(m, '', g(1), g(2))],
-  [/^(?:tir|retir|remov|desativ|deslig)\w*\s+(?:a )?aprovacao\b/, (m) => um('Tirar a aprovação', [{ op: 'definir_fluxo', fluxo: null }, ...(m.def.fluxo?.confirmacao ? [{ op: 'definir_fluxo', fluxo: { confirmacao: true } }] : [])])],
+  [/^(?:tir|retir|remov|desativ|deslig)\w*\s+(?:a )?aprovacao\b/, (m) => um('Tirei a aprovação', [{ op: 'definir_fluxo', fluxo: null }, ...(m.def.fluxo?.confirmacao ? [{ op: 'definir_fluxo', fluxo: { confirmacao: true } }] : [])])],
   [/\b(?:confirmacao|aprovacao) (?:do|da|de um) (?:gerente|chefe|dono|administrador|supervisor)\b|\bsempre (?:pedir|pedindo|com) aprovacao\b/, () => um('Todo registro confirmado espera a aprovação de quem tem essa permissão', [{ op: 'definir_fluxo', fluxo: { confirmacao: true, aprovacao: { sempre: true } } }])],
   [new RegExp(String.raw`^avis\w*\s+(?:quando|se)\s+(.+?)\s+${PASSAR}\s+${NUMERO}`), (m, g) => limitar(m, 'avisar', g(1), g(2), g(3))],
   [new RegExp(String.raw`^(?:nao (?:deixe|permita|aceite)|recuse(?: quando| se)?)\s+(.+?)\s+${PASSAR}\s+${NUMERO}`), (m, g) => limitar(m, 'recusar', g(1), g(2), g(3))],
@@ -235,7 +235,7 @@ const FRASES = [
     const c = campoDito(m, g(1));
     const usam = quemUsa(m.def, c.id);
     if (usam.length) return perguntar(`"${c.rotulo}" é usado em ${usam.join(' e ')}. Tire ou mude isso primeiro.`);
-    return um(`Tirar "${c.rotulo}"; se já houver registro, os valores antigos continuam guardados`, [{ op: 'remover_campo', campo: c.id }]);
+    return um(`Tirei "${c.rotulo}"; se já houver registro, os valores antigos continuam guardados`, [{ op: 'remover_campo', campo: c.id }]);
   }],
   [/^(?:tra(?:ga|zer)|volt\w*|reativ\w*)\s+(?:de volta\s+|com\s+)?(.+?)(?:\s+de volta)?$/, (m, g) => {
     const c = (m.def.campos ?? []).find((/** @type {any} */ x) => x.aposentado === true && achatar(x.rotulo) === achatar(limpar(g(1))));
@@ -253,24 +253,26 @@ const quemUsa = (def, id) => {
     ...((def.regras ?? []).some(cita) ? ['uma regra'] : []), ...(cita(def.fluxo) ? ['aprovação'] : []), ...((def.integracoes ?? []).some(cita) ? ['uma integração'] : []),
   ];
 };
+/** "10000.5" → "10.000,5". @param {string} v */
+const comPontos = (v) => { const [i, f] = v.split('.'); return `${i.replace(/\B(?=(\d{3})+$)/g, '.')}${f ? `,${f}` : ''}`; };
 /** @param {Mesa} mesa @param {string} dito @param {string} n @param {string|undefined} vezes */
 const aprovar = (mesa, dito, n, vezes) => {
   const [c, valor] = [deQueNumero(mesa, dito), lerNumero(n, vezes && achatar(vezes)) ?? perguntar('Qual é o limite, em número?')];
-  return um(`Pedir aprovação quando "${c.rotulo}" passar de ${valor}`, [{ op: 'definir_fluxo', fluxo: { confirmacao: true, aprovacao: { quando: { campo: c.id, op: 'maior', valor } } } }], c.id);
+  return um(`Vai pedir aprovação quando "${c.rotulo}" passar de ${comPontos(valor)}`, [{ op: 'definir_fluxo', fluxo: { confirmacao: true, aprovacao: { quando: { campo: c.id, op: 'maior', valor } } } }], c.id);
 };
 /** @param {Mesa} mesa @param {'avisar'|'recusar'} entao @param {string} dito @param {string} n @param {string|undefined} vezes */
 const limitar = (mesa, entao, dito, n, vezes) => {
   const [c, valor] = [deQueNumero(mesa, dito), lerNumero(n, vezes && achatar(vezes)) ?? perguntar('Qual é o limite, em número?')];
   const mensagem = `${c.rotulo} acima de ${valor.replace('.', ',')}`;
   const id = novoIdDe(`${entao} ${c.rotulo}`, (mesa.def.regras ?? []).filter((/** @type {any} */ r) => r.quando?.campo !== c.id || r.entao !== entao).map((/** @type {any} */ r) => r.id), 'r');
-  return um(`${entao === 'avisar' ? 'Avisar' : 'Recusar'} quando "${c.rotulo}" passar de ${valor}`, [{ op: 'definir_regra', item: { id, quando: { campo: c.id, op: 'maior', valor }, entao, mensagem, campo: c.id } }], c.id);
+  return um(`Vai ${entao} quando "${c.rotulo}" passar de ${comPontos(valor)}`, [{ op: 'definir_regra', item: { id, quando: { campo: c.id, op: 'maior', valor }, entao, mensagem, campo: c.id } }], c.id);
 };
 /** @param {Mesa} _mesa @param {Record<string, any>} c @param {string[]} ditas @returns {Lido} */
 const opcoesNovas = (_mesa, c, ditas) => {
   if (!c.opcoes && !['opcao', 'opcoes'].includes(String(tipoDe(c.tipo)?.base))) return recusar(`"${c.rotulo}" não é uma lista de opções.`);
   const novas = ditas.map(rotulo).filter((r) => !(c.opcoes ?? []).some((/** @type {any} */ o) => achatar(o.rotulo) === achatar(r)));
   if (!novas.length) return recusar(`"${c.rotulo}" já tem ${ditas.length > 1 ? 'essas opções' : 'essa opção'}.`);
-  return um(`Opções de "${c.rotulo}": ${novas.join(', ')}`, novas.map((r) => ({ op: 'adicionar_opcao', campo: c.id, opcao: { rotulo: r } })), c.id);
+  return um(`Incluí em "${c.rotulo}": ${novas.join(', ')}`, novas.map((r) => ({ op: 'adicionar_opcao', campo: c.id, opcao: { rotulo: r } })), c.id);
 };
 
 const EXEMPLOS = 'Tente frases como "adicione um campo de motorista", "coloque a data antes do veículo" ou "peça aprovação acima de 10 mil".';
@@ -287,7 +289,7 @@ const lerUma = (mesa, frase) => {
       throw e;
     }
   }
-  return { passos: [], perguntas: [], naoDa: [`Não entendi "${frase}". ${EXEMPLOS}`] };
+  return { passos: [], perguntas: [], naoDa: [`Não entendi "${frase}". ${EXEMPLOS}`], fora: true };
 };
 
 /** Um pedido pode trazer várias frases; ponto e quebra de linha separam, menos o ponto de "10.000". @param {string} texto */

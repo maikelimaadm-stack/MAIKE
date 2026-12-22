@@ -213,11 +213,11 @@ export const criarServicoDeDefinicoes = (porta) => {
       });
     }),
 
-    /** A definição com o que mudaria ao publicar e as versões que ela tem. @param {any} quem @param {string} id */
+    /** A definição com o que mudaria ao publicar, os campos já publicados (que só se aposentam) e as versões que ela tem. @param {any} quem @param {string} id */
     abrir: (quem, id) => porta.transacao(quem, async (a, acesso) => {
       exigir(acesso, 'visualizar');
-      const definicao = await ler(a, id);
-      return { definicao, publicacao: ciclo.paraPublicar(definicao.rascunho, (await a.ultimaVersao(id))?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id) };
+      const [definicao, ultima] = [await ler(a, id), await a.ultimaVersao(id)];
+      return { definicao, publicados: publicados(ultima), publicacao: ciclo.paraPublicar(definicao.rascunho, ultima?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id) };
     }),
 
     /** O que mudou entre duas versões: sem `de`, desde a última publicada; sem `ate`, até o rascunho. @param {any} quem @param {{ id: string, de?: number, ate?: number }} p */

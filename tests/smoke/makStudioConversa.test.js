@@ -134,4 +134,26 @@ describe('conversa simulada', () => {
     expect(modulo(x).campos.find((y) => y.id === 'c_obs').aposentado).toBe(true);
     expect(c.paraGuardar(mesa)).toEqual([]);
   });
+
+  it('a mudança feita na tela usa o mesmo caminho: entra na mesma proposta, pode ser desfeita e o que não dá volta com o motivo', () => {
+    const c = nova();
+    const criada = c.dizer(c.mesa(), 'Crie um aplicativo de saída de madeira').mesa;
+    const x = c.mudar(criada, 'modulo', [{ op: 'alterar_campo', campo: 'c_destino', dados: { rotulo: 'Serraria' } }]);
+    expect(x.problemas).toEqual([]);
+    expect(campo(x, 'Serraria').id).toBe('c_destino');
+    expect(modulo({ mesa: c.dizer(x.mesa, 'desfaça').mesa })).toEqual(modulo({ mesa: criada }));
+    const ruim = c.mudar(criada, 'modulo', [{ op: 'alterar_campo', campo: 'c_nada', dados: { rotulo: 'X' } }]);
+    expect([ruim.mesa, ruim.problemas.length]).toEqual([criada, 1]);
+    const so = c.dizer(c.mesa(), 'Crie um módulo de visitas com nome').mesa;
+    expect(c.mudar(so, 'aplicativo', [{ op: 'definir_dados', dados: { nome: 'X' } }]).problemas[0].mensagem).toBe('aqui só há o módulo');
+  });
+
+  it('diz quando a frase não é sobre montar módulo, para o assistente de sempre responder', () => {
+    const c = nova();
+    const criada = c.dizer(c.mesa(), 'Crie um aplicativo de saída de madeira').mesa;
+    const fora = (mesa, frase) => c.dizer(mesa, frase).resposta.fora;
+    expect([c.mesa(), criada].map((m) => fora(m, 'Quantas cabeças tenho hoje?'))).toEqual([true, true]);
+    expect(['Lança 50 kg de ureia no galpão', 'Adicione um campo de comprador', 'Publique', 'Retire o campo que não existe', 'desfaça'].map((f) => fora(criada, f))).toEqual([true, false, false, false, false]);
+    expect(fora(c.mesa(), 'Crie um módulo de visitas')).toBe(false);
+  });
 });

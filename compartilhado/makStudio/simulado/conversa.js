@@ -15,7 +15,7 @@ import { camposNovos, lerCriacao, lerFrase, lerResposta, partirFrases } from './
 
 /** @typedef {import('../modelos.js').Peca} Peca @typedef {import('../modelos.js').Modelo} Modelo @typedef {import('./interprete.js').Espera} Espera */
 /** @typedef {{ pecas: Peca[], publicados: Record<string, string[]>, gravadas: Record<string, any>, ultimo: string|null, espera: Espera|null, antes: Mesa|null, modelo: string|null }} Mesa */
-/** @typedef {{ simulado: true, entendi: string[], perguntas: string[], nao_da: string[], modelo: string|null, proposta: ReturnType<typeof verProposta>|null }} Resposta */
+/** @typedef {{ simulado: true, entendi: string[], perguntas: string[], nao_da: string[], modelo: string|null, fora: boolean, proposta: ReturnType<typeof verProposta>|null }} Resposta */
 
 const AVISO = 'Conversa simulada: frases reconhecidas por regras escritas, sem inteligência artificial.';
 const construtorDe = (/** @type {any} */ doc) => (doc.tipo === 'aplicativo' ? CONSTRUTOR_DO_APLICATIVO : CONSTRUTOR_DO_MODULO);
@@ -59,20 +59,29 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
   /** Modelo cujas palavras aparecem no pedido. @param {string} frase */
   const modeloDito = (frase) => { const ditas = new Set(achatar(frase).split(/[^a-z0-9]+/)); return modelos.find((m) => m.palavras.some((p) => ditas.has(p))) ?? null; };
 
+  /** As alterações de uma peça, já conferidas: ou a mesa nova, ou por que não deu. @param {Mesa} mesa @param {string} tipo @param {any[]} alteracoes @returns {{ mesa: Mesa, problemas: any[] }} */
+  const naPeca = (mesa, tipo, alteracoes) => {
+    const i = mesa.pecas.findIndex((p) => p.documento.tipo === tipo);
+    const p = mesa.pecas[i];
+    if (!p) return { mesa, problemas: [{ mensagem: tipo === 'aplicativo' ? 'aqui só há o módulo' : 'não há módulo aberto' }] };
+    const c = construtorDe(p.documento);
+    const feito = c.aplicar(p.documento, alteracoes, { publicados: mesa.publicados[p.chave] ?? [] });
+    if (feito.ok !== true) return { mesa, problemas: feito.problemas };
+    const problemas = c.conferir(feito.definicao, { catalogo, modulos }).problemas.filter((x) => x.impede === 'rascunho');
+    if (problemas.length) return { mesa, problemas };
+    const guardar = p.id === undefined ? p.alteracoes : [...(p.alteracoes ?? []), ...alteracoes];
+    return { mesa: { ...mesa, pecas: mesa.pecas.map((x, n) => (n === i ? { ...x, documento: feito.definicao, ...(guardar ? { alteracoes: guardar } : {}) } : x)) }, problemas: [] };
+  };
+
   /** Aplica os passos, um a um: o que não passa na conferência não entra e é dito. @param {Mesa} mesa @param {import('./interprete.js').Lido} lido @param {Resposta} r @returns {Mesa} */
   const aplicar = (mesa, lido, r) => {
     let nova = mesa;
     r.perguntas.push(...lido.perguntas);
     r.nao_da.push(...lido.naoDa);
     for (const passo of lido.passos) {
-      const i = nova.pecas.findIndex((p) => p.documento.tipo === passo.para);
-      const p = nova.pecas[i];
-      const c = construtorDe(p.documento);
-      const feito = c.aplicar(p.documento, passo.alteracoes, { publicados: nova.publicados[p.chave] ?? [] });
-      const problemas = feito.ok === true ? c.conferir(feito.definicao, { catalogo, modulos }).problemas.filter((x) => x.impede === 'rascunho') : feito.problemas;
-      if (feito.ok !== true || problemas.length) { r.nao_da.push(`${passo.entendi}: não deu, ${problemas[0].mensagem}.`); continue; }
-      const alteracoes = p.id === undefined ? p.alteracoes : [...(p.alteracoes ?? []), ...passo.alteracoes];
-      nova = { ...nova, pecas: nova.pecas.map((x, n) => (n === i ? { ...x, documento: feito.definicao, ...(alteracoes ? { alteracoes } : {}) } : x)) };
+      const feito = naPeca(nova, passo.para, passo.alteracoes);
+      if (feito.problemas.length) { r.nao_da.push(`Isso não deu: ${feito.problemas[0].mensagem}.`); continue; }
+      nova = feito.mesa;
       r.entendi.push(passo.entendi);
     }
     return { ...nova, ultimo: lido.ultimo ?? nova.ultimo, espera: lido.espera ?? null };
@@ -84,14 +93,14 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
     const modelo = pedido.campos.length ? null : modeloDito(frase);
     if (modelo) {
       r.modelo = modelo.id;
-      r.entendi.push(`Usar o modelo pronto "${modelo.nome}": ${modelo.descricao}`);
+      r.entendi.push(`Usei o modelo pronto ${modelo.nome}. ${modelo.descricao.replace(/\.$/, '')}`);
       const pecas = pecasDoModelo(modelo);
       const mesa = mesaNova({ pecas, modelo: modelo.id });
       const lida = daMesa(mesa);
       return pedido.offline && lida ? aplicar(mesa, lerFrase(lida, 'funcione sem internet'), r) : mesa;
     }
     const nome = pedido.nome || 'Módulo novo';
-    r.entendi.push(`Criar o ${pedido.aplicativo ? 'aplicativo' : 'módulo'} "${nome}"`);
+    r.entendi.push(`Criei o ${pedido.aplicativo ? 'aplicativo' : 'módulo'} "${nome}"`);
     const app = { ...CONSTRUTOR_DO_APLICATIVO.vazia(nome), itens: [{ id: 'a_principal', modulo: 'modelo:principal', rotulo: nome }], tela_inicial: 'a_principal', acoes_rapidas: [{ id: 'q_novo', item: 'a_principal', acao: 'novo' }], ...(pedido.offline ? { funcionamento: 'offline' } : {}) };
     const mesa = mesaNova({ pecas: [{ chave: 'principal', documento: CONSTRUTOR_DO_MODULO.vazia(nome) }, ...(pedido.aplicativo ? [{ chave: 'aplicativo', documento: app }] : [])] });
     if (!pedido.campos.length) { r.perguntas.push('Que informações cada registro deve ter? Por exemplo: data, responsável, quantidade e foto.'); return { ...mesa, espera: { tipo: 'campos' } }; }
@@ -101,7 +110,7 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
   /** @param {Mesa} mesa @param {Resposta} r */
   const responder = (mesa, r) => ({ mesa, resposta: { ...r, proposta: mesa.pecas.length ? verProposta(mesa, { catalogo, modulos, hoje }) : null } });
   /** @returns {Resposta} */
-  const vazia = () => ({ simulado: true, entendi: [], perguntas: [], nao_da: [], modelo: null, proposta: null });
+  const vazia = () => ({ simulado: true, entendi: [], perguntas: [], nao_da: [], modelo: null, fora: false, proposta: null });
 
   return Object.freeze({
     aviso: AVISO,
@@ -120,23 +129,36 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
       const r = vazia();
       if (/^\s*(desfa[cç]a|desfazer|volte atr[aá]s|cancele o [uú]ltimo)\b/iu.test(texto)) {
         if (!mesa.antes) { r.nao_da.push('Não há o que desfazer.'); return responder(mesa, r); }
-        r.entendi.push('Desfazer a última mudança');
+        r.entendi.push('Desfiz a última mudança');
         return responder(mesa.antes, r);
       }
       let nova = mesa;
+      let [frases, fora] = [0, 0];
       const lida = daMesa(mesa, secao);
       const resposta = lida && lerResposta(lida, mesa.espera, texto);
       if (resposta) nova = aplicar(mesa, resposta, r);
       else for (const frase of partirFrases(texto)) {
+        frases += 1;
         const pedido = lerCriacao(frase);
         const agora = daMesa(nova, secao);
         // "Crie uma tela de…" no meio de uma proposta que já existe seria outra coisa: uma por vez.
         if (pedido && !agora) { nova = comecar(pedido, frase, r); continue; }
-        if (!agora) { r.perguntas.push('O que você quer criar? Por exemplo: "crie um módulo de entrega de ferramentas com data, responsável e foto".'); break; }
+        if (!agora) { r.perguntas.push('O que você quer criar? Por exemplo: "crie um módulo de entrega de ferramentas com data, responsável e foto".'); fora = frases; break; }
         if (pedido) { r.nao_da.push('Já há uma proposta aberta. Guarde ou descarte esta antes de começar outra.'); continue; }
-        nova = aplicar(nova, lerFrase(agora, frase), r);
+        const lido = lerFrase(agora, frase);
+        if (lido.fora) fora += 1;
+        nova = aplicar(nova, lido, r);
       }
+      r.fora = frases > 0 && fora === frases;
       return responder(nova.pecas === mesa.pecas ? { ...nova, antes: mesa.antes } : { ...nova, antes: mesa.pecas.length ? mesa : null }, r);
+    },
+    /**
+     * A mudança feita na tela, sem conversa, pelo mesmo caminho. @param {Mesa} mesa @param {'modulo'|'aplicativo'} tipo @param {any[]} alteracoes
+     * @returns {{ mesa: Mesa, problemas: any[] }}
+     */
+    mudar: (mesa, tipo, alteracoes) => {
+      const feito = naPeca(mesa, tipo, alteracoes);
+      return feito.problemas.length ? feito : { mesa: { ...feito.mesa, antes: mesa }, problemas: [] };
     },
     /** O que mandar para o serviço quando a PESSOA apertar Guardar (`guardarPecas`): só rascunho, sem publicar. @param {Mesa} mesa @returns {Peca[]} */
     paraGuardar: (mesa) => mesa.pecas.filter((p) => p.id === undefined || p.alteracoes?.length),

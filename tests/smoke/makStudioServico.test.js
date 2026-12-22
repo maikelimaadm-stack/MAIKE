@@ -76,7 +76,7 @@ describe('definições', () => {
     d = (await defs.alterar(dono, { id: d.id, versao: d.versao, alteracoes: [{ op: 'adicionar_campo', campo: { tipo: 'inteiro', rotulo: 'Nota' } }] })).definicao;
     expect(await defs.comparar(dono, { id: d.id, de: 1 })).toMatchObject({ mudancas: [{ codigo: 'novo', campo: 'c_nota' }] });
     expect(await defs.comparar(dono, { id: d.id })).toEqual(await defs.comparar(dono, { id: d.id, de: 1 }));
-    expect(await defs.abrir(dono, d.id)).toMatchObject({ publicacao: { ok: true }, versoes: [{ numero: 1, criado_por: 'u1' }] });
+    expect(await defs.abrir(dono, d.id)).toMatchObject({ publicacao: { ok: true }, publicados: checklist().campos.map((c) => c.id), versoes: [{ numero: 1, criado_por: 'u1' }] });
     expect(await recusa(defs.comparar(dono, { id: d.id, de: 1, ate: 7 }))).toBe('nao_encontrado');
     expect(await recusa(defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: ['e9'], testadores: [] }))).toBe('nao_encontrado');
     expect(await recusa(defs.definirAcesso(dono, { id: d.id, versao: d.versao, empresas: null, testadores: ['u9'] }))).toBe('nao_encontrado');
