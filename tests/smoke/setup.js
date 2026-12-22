@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 /**
@@ -26,6 +27,11 @@ vi.mock('@/api/base44Client', async () => {
   const { createBase44Stub } = await import('./base44Stub.js');
   return { base44: createBase44Stub() };
 });
+
+// O `findBy`/`waitFor` desiste em 1 s por padrão, e com a máquina da CI carregada a tela às vezes leva mais que isso
+// (D-PROD-704). Só alonga a espera de quem ainda não achou: teste que passa não fica mais lento, e o que falha de verdade
+// continua falhando.
+configure({ asyncUtilTimeout: 5000 });
 
 const erros = [];
 const rejeicoes = [];

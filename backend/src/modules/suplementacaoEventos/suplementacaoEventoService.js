@@ -116,7 +116,7 @@ const criarNaTransacao = async (contexto, auth, entrada, idDoAparelho) => {
 export const criarEmLote = async (contexto, registros) => {
   const auth = exigirAuthContext(contexto?.auth);
   if (!Array.isArray(registros) || registros.length === 0) {
-    throw new AppError('VALIDATION_FAILED', 'lista vazia');
+    throw new AppError('REQUEST_VALIDATION_FAILED', 'lista vazia');
   }
   for (const entrada of registros) rejeitarReservadosDaSuplementacao(entrada);
   // D-PROD-437: cada evento passa pela conferência da sobra antes de qualquer gravação.
