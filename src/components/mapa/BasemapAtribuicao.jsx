@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Info } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 /** Acima disto, o texto completo fica atrás do ⓘ "Fontes de dados". */
 const LIMITE_TEXTO_CURTO = 48;
@@ -38,7 +39,7 @@ export default function BasemapAtribuicao({ atribuicao, className = "" }) {
       {atribuicao ? (
         <div data-testid="basemap-atribuicao" className={`mk-atrib ${className}`}>
           {aberto ? (
-            <div id="basemap-fontes-dados" role="region" aria-label="Fontes de dados do mapa" className="mk-atrib__fontes">
+            <div id="basemap-fontes-dados" role="region" aria-label={t("maps.fontesDeDadosDoMapa", "Fontes de dados do mapa")} className="mk-atrib__fontes">
               {atribuicao}
             </div>
           ) : null}
@@ -53,10 +54,10 @@ export default function BasemapAtribuicao({ atribuicao, className = "" }) {
                   className="mk-atrib__info"
                   aria-expanded={aberto}
                   aria-controls="basemap-fontes-dados"
-                  title="Fontes de dados"
+                  title={t("maps.fontesDeDados", "Fontes de dados")}
                   onClick={() => setAberto((v) => !v)}>
                   <Info size={11} aria-hidden />
-                  {doGoogle ? "Google" : "Fontes de dados"}
+                  {doGoogle ? t("maps.google", "Google") : t("maps.fontesDeDados", "Fontes de dados")}
                 </button>
               </>
             ) : (

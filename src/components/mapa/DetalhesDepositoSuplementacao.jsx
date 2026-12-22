@@ -32,12 +32,14 @@ import { textoDaUnidadeDigitada } from "@/lib/unidadeLancamentoRegras";
 import "@/styles/mk-dp-deposito.css";
 import "@/styles/mk-dp-historico.css";
 import "@/styles/mk-dp-deposito-v13.css";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 const FILTROS_DEPOSITO = [
-  { valor: "todos", rotulo: "Todos os registros" },
-  { valor: "entradas", rotulo: "Entradas" },
-  { valor: "saidas", rotulo: "Saídas" },
-  { valor: "suplementacao", rotulo: "Suplementação" },
+  { valor: "todos", get rotulo() { return t("livestock.todosOsRegistros", "Todos os registros"); } },
+  { valor: "entradas", get rotulo() { return t("livestock.entradas", "Entradas"); } },
+  { valor: "saidas", get rotulo() { return t("livestock.saidas", "Saídas"); } },
+  { valor: "suplementacao", get rotulo() { return t("livestock.suplementacao", "Suplementação"); } },
 ];
 
 
@@ -247,7 +249,7 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
       const pesoPorSaco = foraDoKg ? 0 : Number(produto?.peso_por_saco_kg || 0);
       const current = mapa.get(lote.produto_id) || {
         produto_id: lote.produto_id,
-        produto_nome: produto?.nome_produto || lote.produto_nome || "Produto sem nome",
+        produto_nome: produto?.nome_produto || lote.produto_nome || t("livestock.produtoSemNome", "Produto sem nome"),
         saldo: 0,
         saldoSacos: 0,
         unidadeConfirmada: Boolean(produto),
@@ -299,15 +301,15 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
           ? nomesResolvidos.join(", ")
           : Array.isArray(cocho.area_vinculada_nomes) && cocho.area_vinculada_nomes.length > 0
             ? cocho.area_vinculada_nomes.join(", ")
-            : cocho.area_vinculada_nome || "Sem pasto vinculado";
+            : cocho.area_vinculada_nome || t("livestock.semPastoVinculado", "Sem pasto vinculado");
         const nivelCocho = calcularNivelCocho({ ponto: cocho, eventos, hoje, pontos: pontosSuplementacao });
         const farol = farolDoCocho({ leituras, pontoId: cocho.id, hoje });
         return {
           id: cocho.id,
-          nome: String(cocho.nome_ponto || "Cocho"),
+          nome: String(cocho.nome_ponto || t("livestock.cocho", "Cocho")),
           meta: [pastosAtendidos, cocho.produto_padrao].filter(Boolean).join(" · "),
           fracao: nivelCocho.fracaoParaSvg,
-          nivelTexto: /%$/.test(String(nivelCocho.rotuloCurto)) ? `nível ${nivelCocho.rotuloCurto}` : String(nivelCocho.rotuloCurto || ""),
+          nivelTexto: /%$/.test(String(nivelCocho.rotuloCurto)) ? t("livestock.nivel", "nível {{nivel}}", { nivel: nivelCocho.rotuloCurto }) : String(nivelCocho.rotuloCurto || ""),
           farol: { hex: farol.hex, cor: farol.cor, curto: rotuloCurtoDoFarol(farol.rotulo), texto: descreverFarol(farol) },
           ponto: cocho,
         };
@@ -320,9 +322,9 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
 
   const abas = useMemo(
     () => [
-      { id: "detalhes", rotulo: "Detalhes" },
-      { id: "informacoes", rotulo: "Informações" },
-      ...(podeHistorico ? [{ id: "historico", rotulo: "Histórico" }] : []),
+      { id: "detalhes", rotulo: t("livestock.detalhes2", "Detalhes") },
+      { id: "informacoes", rotulo: t("livestock.informacoes", "Informações") },
+      ...(podeHistorico ? [{ id: "historico", rotulo: t("common.historico", "Histórico") }] : []),
     ],
     [podeHistorico],
   );
@@ -388,8 +390,8 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
   /** @type {import("./detalhes-lote/blocos").Pilula[]} */
   const pilulas = [];
   if (permissions.movimentar_depositos !== false) {
-    pilulas.push({ rotulo: "Entrada", icone: IconeEntradaDeposito, onClick: () => abrirTransferencia("entrada") });
-    pilulas.push({ rotulo: "Saída", icone: IconeSaidaDeposito, onClick: () => abrirTransferencia("saida") });
+    pilulas.push({ rotulo: t("livestock.entrada", "Entrada"), icone: IconeEntradaDeposito, onClick: () => abrirTransferencia("entrada") });
+    pilulas.push({ rotulo: t("livestock.saida", "Saída"), icone: IconeSaidaDeposito, onClick: () => abrirTransferencia("saida") });
   }
 
   // Os produtos entram: sem eles a unidade dos lotes não é conhecida e o litro cairia no kg no primeiro quadro.
@@ -404,8 +406,8 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
     <>
       <CascaDetalhe
         className="mk-dp-deposito mk-dp--suplementacao-organizada"
-        titulo={deposito.nome_ponto || "Depósito"}
-        sub={subtitulo || deposito.local_estoque_nome || "Depósito"}
+        titulo={deposito.nome_ponto || t("livestock.deposito2", "Depósito")}
+        sub={subtitulo || deposito.local_estoque_nome || t("livestock.deposito2", "Depósito")}
         chaveTela={`aba:${aba}`}
         anim={animAba || anim}
         cabecalhoDoCorpo={
@@ -414,7 +416,7 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
             ativa={aba}
             onMudar={irAba}
             idBase={idBaseAbas}
-            rotulo="Seções do depósito"
+            rotulo={t("livestock.secoesDoDeposito", "Seções do depósito")}
           />
         }
         propsDoCorpo={{ role: "tabpanel", id: idsAba.painel, "aria-labelledby": idsAba.aba }}
@@ -422,7 +424,7 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
       >
         {loadingInicial ? (
           <Vazio icone={Loader2} className="mk-dp-deposito__carregando" role="status">
-            Carregando detalhes do depósito...
+            {t("livestock.carregandoDetalhesDoDeposito", "Carregando detalhes do depósito...")}
           </Vazio>
         ) : aba === "detalhes" ? (
           <>
@@ -438,11 +440,11 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
               }}
             />
 
-            <SecaoDetalhe id={idTituloSaldo} titulo="Saldo por produto" className="mk-dp-deposito__saldo">
+            <SecaoDetalhe id={idTituloSaldo} titulo={t("livestock.saldoPorProduto", "Saldo por produto")} className="mk-dp-deposito__saldo">
               <Cartao role="group" aria-labelledby={idTituloSaldo}>
                 {semSaldo ? (
                   // Seção vazia dentro do detalhe: a linha fraca do v12 (`v11-row--fraco`).
-                  <Linha className="mk-dp-deposito__linha--fraca" rotulo="Sem saldo disponível neste depósito." />
+                  <Linha className="mk-dp-deposito__linha--fraca" rotulo={t("livestock.semSaldoDisponivelNesteDeposito", "Sem saldo disponível neste depósito.")} />
                 ) : (
                   <>
                     {saldosAgrupados.emKg.map((item) => (
@@ -451,7 +453,7 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
                     {saldosAgrupados.emLitros.length > 0 ? (
                       <div role="group" aria-labelledby={idGrupoLitros} className="mk-dp-deposito__litros">
                         <p id={idGrupoLitros} className="mk-dp-deposito__litros-tit">
-                          {saldosAgrupados.emLitros.every((item) => item.unidade === "L") ? "Em litros (fora do saldo em kg)" : "Em litros ou outra unidade (fora do saldo em kg)"}
+                          {saldosAgrupados.emLitros.every((item) => item.unidade === "L") ? t("livestock.emLitrosForaDoSaldoEmKg", "Em litros (fora do saldo em kg)") : t("livestock.emLitrosOuOutraUnidadeForaDo", "Em litros ou outra unidade (fora do saldo em kg)")}
                         </p>
                         {saldosAgrupados.emLitros.map((item) => (
                           <LinhaSaldoProduto key={item.produto_id} item={item} />
@@ -461,21 +463,21 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
                   </>
                 )}
               </Cartao>
-              {notaMinimo ? <p className="mk-dp-dep13__nota">Abaixo do mínimo o mapa avisa para repor.</p> : null}
+              {notaMinimo ? <p className="mk-dp-dep13__nota">{t("livestock.abaixoDoMinimoOMapaAvisaPara", "Abaixo do mínimo o mapa avisa para repor.")}</p> : null}
             </SecaoDetalhe>
           </>
         ) : aba === "informacoes" ? (
           <>
             <SecaoDetalhe
-              titulo={cochos.length > 0 ? `Pastos atendidos · ${cochos.length} ${cochos.length === 1 ? "cocho" : "cochos"}` : "Pastos atendidos"}
+              titulo={cochos.length > 0 ? t("livestock.pastosAtendidosCochos", { one: "Pastos atendidos · {{count}} cocho", other: "Pastos atendidos · {{count}} cochos" }, { count: cochos.length }) : t("livestock.pastosAtendidos", "Pastos atendidos")}
               className="mk-dp-deposito__pastos"
             >
               {cochos.length === 0 ? (
                 <Cartao>
-                  <Linha className="mk-dp-deposito__linha--fraca" rotulo="Nenhum cocho vinculado a este depósito." />
+                  <Linha className="mk-dp-deposito__linha--fraca" rotulo={t("livestock.nenhumCochoVinculadoAEsteDeposito", "Nenhum cocho vinculado a este depósito.")} />
                 </Cartao>
               ) : (
-                <ListaItens rotulo="Pastos atendidos">
+                <ListaItens rotulo={t("livestock.pastosAtendidos", "Pastos atendidos")}>
                   {cochos.map((c) => (
                     <Item
                       key={c.id}
@@ -511,16 +513,16 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
               )}
             </SecaoDetalhe>
 
-            <SecaoDetalhe id={idTituloInfo} titulo="Informações do depósito">
+            <SecaoDetalhe id={idTituloInfo} titulo={t("livestock.informacoesDoDeposito", "Informações do depósito")}>
               <Cartao role="group" aria-labelledby={idTituloInfo}>
                 <Grade>
-                  <Celula rotulo="Número" valor={deposito.numero_ponto || VAZIO} />
-                  <Celula rotulo="Sigla" valor={deposito.sigla || VAZIO} />
-                  <Celula rotulo="Tipo" valor={deposito.tipo || VAZIO} />
-                  <Celula rotulo="Local de estoque" valor={deposito.local_estoque_nome || VAZIO} />
-                  <Celula rotulo="Produto padrão" valor={deposito.produto_padrao || VAZIO} />
+                  <Celula rotulo={t("livestock.numero", "Número")} valor={deposito.numero_ponto || VAZIO} />
+                  <Celula rotulo={t("livestock.sigla", "Sigla")} valor={deposito.sigla || VAZIO} />
+                  <Celula rotulo={t("livestock.tipo", "Tipo")} valor={mostrarGravado(deposito.tipo) || VAZIO} />
+                  <Celula rotulo={t("livestock.localDeEstoque", "Local de estoque")} valor={deposito.local_estoque_nome || VAZIO} />
+                  <Celula rotulo={t("livestock.produtoPadrao", "Produto padrão")} valor={deposito.produto_padrao || VAZIO} />
                 </Grade>
-                <Linha rotulo="Observações" valor={deposito.observacoes || VAZIO} quebra />
+                <Linha rotulo={t("common.observacoes", "Observações")} valor={deposito.observacoes || VAZIO} quebra />
               </Cartao>
             </SecaoDetalhe>
           </>
@@ -529,17 +531,17 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
             <FiltroHistorico opcoes={FILTROS_DEPOSITO} valor={filtroHistorico} onMudar={setFiltroHistorico} />
             {loadingMovimentacoes && movimentacoes.length === 0 ? (
               <div role="status" className="mk-dp-hist__estado">
-                Carregando histórico...
+                {t("livestock.carregandoHistorico", "Carregando histórico...")}
               </div>
             ) : erroMovimentacoes && movimentacoes.length === 0 ? (
               <div role="alert" className="mk-dp-hist__estado">
-                Não foi possível carregar o histórico.
+                {t("livestock.naoFoiPossivelCarregarOHistorico", "Não foi possível carregar o histórico.")}
               </div>
             ) : diasDoHistorico.length > 0 ? (
-              <LinhaDoTempoDeposito dias={diasDoHistorico} rotulo="Histórico do depósito" />
+              <LinhaDoTempoDeposito dias={diasDoHistorico} rotulo={t("livestock.historicoDoDeposito", "Histórico do depósito")} />
             ) : (
               <Vazio icone={History}>
-                {filtroHistorico === "todos" ? "Nenhum registro ainda." : "Nenhum registro deste tipo neste depósito."}
+                {filtroHistorico === "todos" ? t("livestock.nenhumRegistroAinda", "Nenhum registro ainda.") : t("livestock.nenhumRegistroDesteTipoNesteDeposito", "Nenhum registro deste tipo neste depósito.")}
               </Vazio>
             )}
           </div>
@@ -566,7 +568,9 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
           setShowTransferencia(aberto);
           if (!aberto) setEdicaoTransferencia(null);
         }}
-        titulo={`${edicaoTransferencia ? "Editar " : ""}${transferDirection === "entrada" ? "Entrada no Depósito" : "Saída do Depósito"}`}
+        titulo={edicaoTransferencia
+          ? transferDirection === "entrada" ? t("livestock.editarEntradaNoDeposito", "Editar Entrada no Depósito") : t("livestock.editarSaidaDoDeposito", "Editar Saída do Depósito")
+          : transferDirection === "entrada" ? t("livestock.entradaNoDeposito", "Entrada no Depósito") : t("livestock.saidaDoDeposito", "Saída do Depósito")}
         lotes={[{ nome: deposito.nome_ponto }]}
         largo
       >
@@ -607,11 +611,11 @@ function LinhaSaldoProduto({ item, totalKg = 0 }) {
     VAZIO
   ) : (
     <>
-      {`${formatDecimal(item.saldoSacos || 0)} sacos`}
+      {t("livestock.sacos2", "{{saldoSacos}} sacos", { saldoSacos: formatDecimal(item.saldoSacos || 0) })}
       {!item.unidadeConfirmada ? (
         <>
           {" · "}
-          <span className="mk-dp-deposito__alerta">unidade não confirmada</span>
+          <span className="mk-dp-deposito__alerta">{t("livestock.unidadeNaoConfirmada", "unidade não confirmada")}</span>
         </>
       ) : null}
     </>
@@ -690,7 +694,7 @@ function destinoDaSaida(mov, cochosPorId) {
   if (mov?.tipo_detalhado === "suplementacao") {
     const cocho = mov.ponto_suplementacao_id != null ? cochosPorId.get(mov.ponto_suplementacao_id) : null;
     const para = cocho?.nome_ponto || mov.area_vinculada_nome || "";
-    return para ? `Suplementação · ${para}` : "Suplementação";
+    return para ? t("livestock.suplementacao2", "Suplementação · {{para}}", { para }) : t("livestock.suplementacao", "Suplementação");
   }
   return mov?.local_destino || VAZIO;
 }
@@ -721,36 +725,36 @@ function cartaoDaMovimentacao(mov, { localEstoqueId, produtosPorId, cochosPorId,
   // D-PROD-313: digitada numa unidade de conversão (D-PROD-310) → "3 SC" no lugar dos sacos pelo peso do cadastro.
   const digitada = textoDaUnidadeDigitada(mov);
   const linhas = [
-    entrada ? { rotulo: "Origem", valor: mov?.local_origem || VAZIO } : { rotulo: "Destino", valor: destinoDaSaida(mov, cochosPorId) },
-    { rotulo: "Produto", valor: nomeDoProduto || VAZIO },
-    { rotulo: `Quantidade (${unidade})`, valor: fmtNumero(mov?.quantidade ?? 0, 2) },
+    entrada ? { rotulo: t("livestock.origem2", "Origem"), valor: mov?.local_origem || VAZIO } : { rotulo: t("livestock.destino", "Destino"), valor: destinoDaSaida(mov, cochosPorId) },
+    { rotulo: t("livestock.produto", "Produto"), valor: nomeDoProduto || VAZIO },
+    { rotulo: t("livestock.quantidade3", "Quantidade ({{unidade}})", { unidade }), valor: fmtNumero(mov?.quantidade ?? 0, 2) },
     digitada
-      ? { rotulo: "Digitado como", valor: digitada }
-      : { rotulo: "Sacos", valor: pesoPorSaco > 0 ? fmtNumero(kgParaSacos(mov?.quantidade, pesoPorSaco), 2) : VAZIO },
+      ? { rotulo: t("livestock.digitadoComo", "Digitado como"), valor: digitada }
+      : { rotulo: t("livestock.sacos", "Sacos"), valor: pesoPorSaco > 0 ? fmtNumero(kgParaSacos(mov?.quantidade, pesoPorSaco), 2) : VAZIO },
   ];
   const observacoes = typeof mov?.observacoes === "string" ? mov.observacoes.trim() : "";
-  if (observacoes) linhas.push({ rotulo: "Observações", valor: observacoes });
+  if (observacoes) linhas.push({ rotulo: t("common.observacoes", "Observações"), valor: observacoes });
   // v13 (cartão curto): a quantidade com sinal à direita (verde na entrada, vermelho na saída),
   // os sacos embaixo dela, e na linha de baixo do título o produto com a origem/destino.
   const qtdTexto = `${entrada ? "+" : "−"}${fmtNumero(mov?.quantidade ?? 0, 2).replace(/,00$/, "")} ${unidade}`;
-  const sacos = digitada || (pesoPorSaco > 0 ? `${fmtNumero(kgParaSacos(mov?.quantidade, pesoPorSaco), 2)} sacos` : null);
-  const lugar = entrada ? (mov?.local_origem ? `de ${mov.local_origem}` : "") : destinoDaSaida(mov, cochosPorId);
+  const sacos = digitada || (pesoPorSaco > 0 ? t("livestock.sacos3", "{{sacos}} sacos", { sacos: fmtNumero(kgParaSacos(mov?.quantidade, pesoPorSaco), 2) }) : null);
+  const lugar = entrada ? (mov?.local_origem ? t("inventory.de3", "de {{local}}", { local: mov.local_origem }) : "") : destinoDaSaida(mov, cochosPorId);
   const resumo = [nomeDoProduto, lugar && lugar !== VAZIO ? lugar : ""].filter(Boolean).join(" · ") || VAZIO;
   return {
     chave: `mov-${mov?.id ?? "sem-id"}`,
     dia: diaDaMovimentacao(mov),
     Icone: entrada ? IconeEntradaDeposito : IconeSaidaDeposito,
-    titulo: `${entrada ? "Entrada no depósito" : "Saída do depósito"}${mov?._aguardandoEnvio ? " · aguardando envio" : ""}`,
+    titulo: `${entrada ? t("livestock.entradaNoDeposito2", "Entrada no depósito") : t("livestock.saidaDoDeposito2", "Saída do depósito")}${mov?._aguardandoEnvio ? ` · ${t("livestock.aguardandoEnvio2", "aguardando envio")}` : ""}`,
     linhas,
     curto: {
       tom: entrada ? "entrada" : "saida",
       quantidade: qtdTexto,
       sacos,
       resumo,
-      rotuloQuantidade: `${entrada ? "Entraram" : "Saíram"} ${fmtNumero(mov?.quantidade ?? 0, 2)} ${unidade}${sacos ? `, ${sacos}` : ""}`,
+      rotuloQuantidade: `${entrada ? t("livestock.entraram", "Entraram") : t("livestock.sairam", "Saíram")} ${fmtNumero(mov?.quantidade ?? 0, 2)} ${unidade}${sacos ? `, ${sacos}` : ""}`,
       resto: [
-        ...(mov?._aguardandoEnvio ? [{ rotulo: "Situação", valor: "Aguardando envio (feito sem internet)" }] : []),
-        ...(observacoes ? [{ rotulo: "Observações", valor: observacoes }] : []),
+        ...(mov?._aguardandoEnvio ? [{ rotulo: t("common.situacao", "Situação"), valor: t("livestock.aguardandoEnvioFeitoSemInternet", "Aguardando envio (feito sem internet)") }] : []),
+        ...(observacoes ? [{ rotulo: t("common.observacoes", "Observações"), valor: observacoes }] : []),
       ],
     },
     ...(acaoDeCancelar && transferenciaCancelavelAqui(mov, localEstoqueId) ? { acoes: acaoDeCancelar(mov) } : {}),

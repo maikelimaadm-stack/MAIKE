@@ -9,6 +9,7 @@ import {
   lancamentoAguardandoParaEditar,
 } from "@/services/suplementacaoService";
 import { updateMapaCachedData } from "@/services/mapaCacheService";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-298 — o lançamento feito sem internet que ainda não subiu: "Editar" (abre o formulário
@@ -26,7 +27,7 @@ export default function AcoesDoLancamentoAguardando({ evento, onEditar }) {
     try {
       onEditar(await lancamentoAguardandoParaEditar(evento));
     } catch (erro) {
-      notifyError("Não dá para editar", /** @type {any} */ (erro)?.message);
+      notifyError(t("livestock.naoDaParaEditar", "Não dá para editar"), /** @type {any} */ (erro)?.message);
     } finally {
       setOcupado(false);
     }
@@ -38,15 +39,15 @@ export default function AcoesDoLancamentoAguardando({ evento, onEditar }) {
     const dependentes = await dependentesDoLancamentoAguardando(evento);
     if (dependentes.length) {
       notifyError(
-        "Exclua primeiro o lançamento mais recente",
-        `Só o último lançamento deste cocho pode ser excluído. Exclua antes: ${dependentes.map((d) => d.rotulo).join("; ")}.`
+        t("livestock.excluaPrimeiroOLancamentoMaisRecente", "Exclua primeiro o lançamento mais recente"),
+        t("livestock.soOUltimoLancamentoDesteCochoPode", "Só o último lançamento deste cocho pode ser excluído. Exclua antes: {{dependentes}}.", { dependentes: dependentes.map((d) => d.rotulo).join("; ") })
       );
       return;
     }
     const ok = await confirmar({
-      titulo: "Excluir este lançamento?",
-      descricao: "Ele ainda não chegou ao sistema e sai só deste celular. Nada vai para o banco.",
-      textoConfirmar: "Excluir",
+      titulo: t("livestock.excluirEsteLancamento", "Excluir este lançamento?"),
+      descricao: t("livestock.eleAindaNaoChegouAoSistemaE", "Ele ainda não chegou ao sistema e sai só deste celular. Nada vai para o banco."),
+      textoConfirmar: t("common.excluir", "Excluir"),
       perigo: true,
     });
     if (!ok) return;
@@ -61,9 +62,9 @@ export default function AcoesDoLancamentoAguardando({ evento, onEditar }) {
             (q.queryKey[0] === "mapa-cache" && ["eventosSuplementacao", "estoqueLotes"].includes(q.queryKey[1]))),
       });
       window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: ["eventosSuplementacao", "estoqueLotes"] } }));
-      notifySuccess("Lançamento excluído");
+      notifySuccess(t("livestock.lancamentoExcluido", "Lançamento excluído"));
     } catch (erro) {
-      notifyError("Não foi possível excluir", /** @type {any} */ (erro)?.message);
+      notifyError(t("livestock.naoFoiPossivelExcluir", "Não foi possível excluir"), /** @type {any} */ (erro)?.message);
     } finally {
       setOcupado(false);
     }
@@ -71,12 +72,12 @@ export default function AcoesDoLancamentoAguardando({ evento, onEditar }) {
 
   return (
     <>
-      <span className="mk-dp-c13-chip" data-testid="lancamento-aguardando-envio">aguardando envio</span>
-      <Acao onClick={editar} disabled={ocupado} aria-label="Editar o lançamento que aguarda envio">
-        Editar
+      <span className="mk-dp-c13-chip" data-testid="lancamento-aguardando-envio">{t("livestock.aguardandoEnvio2", "aguardando envio")}</span>
+      <Acao onClick={editar} disabled={ocupado} aria-label={t("livestock.editarOLancamentoQueAguardaEnvio", "Editar o lançamento que aguarda envio")}>
+        {t("common.editar", "Editar")}
       </Acao>
-      <Acao tom="perigo" onClick={excluir} disabled={ocupado} aria-label="Excluir o lançamento que aguarda envio">
-        Excluir
+      <Acao tom="perigo" onClick={excluir} disabled={ocupado} aria-label={t("livestock.excluirOLancamentoQueAguardaEnvio", "Excluir o lançamento que aguarda envio")}>
+        {t("common.excluir", "Excluir")}
       </Acao>
     </>
   );

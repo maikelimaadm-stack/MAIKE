@@ -1,5 +1,6 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { LIMITES_ARQUIVO } from "./importacaoAreas.js";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-367 — KMZ (o KML compactado que o Google Earth e outros apps de mapa exportam). O KMZ é um ZIP com um `.kml` dentro
@@ -18,15 +19,15 @@ export function kmlDoKmz(bytes) {
       filter: (f) => /\.kml$/i.test(f.name) && !f.name.startsWith("__MACOSX/") && f.originalSize <= LIMITES_ARQUIVO.maxBytes,
     });
   } catch {
-    return { ok: false, erro: "Não foi possível abrir o KMZ (arquivo compactado danificado)." };
+    return { ok: false, erro: t("common.naoFoiPossivelAbrirOKmzArquivo", "Não foi possível abrir o KMZ (arquivo compactado danificado).") };
   }
   const nomes = Object.keys(pastas);
-  if (!nomes.length) return { ok: false, erro: "O KMZ não tem um arquivo .kml dentro (ou o .kml passa do tamanho máximo)." };
+  if (!nomes.length) return { ok: false, erro: t("common.oKmzNaoTemUmArquivoKml", "O KMZ não tem um arquivo .kml dentro (ou o .kml passa do tamanho máximo).") };
   // O KML principal: `doc.kml` na raiz; senão, o da raiz; senão, o primeiro.
   const raiz = nomes.filter((n) => !n.includes("/"));
   const nomeKml = nomes.find((n) => /^doc\.kml$/i.test(n)) || raiz[0] || nomes[0];
   const conteudo = pastas[nomeKml];
-  if (conteudo.length > LIMITES_ARQUIVO.maxBytes) return { ok: false, erro: "O KML dentro do KMZ passa do tamanho máximo. Divida o arquivo." };
+  if (conteudo.length > LIMITES_ARQUIVO.maxBytes) return { ok: false, erro: t("common.oKmlDentroDoKmzPassaDo", "O KML dentro do KMZ passa do tamanho máximo. Divida o arquivo.") };
   return { ok: true, nomeKml, texto: strFromU8(conteudo) };
 }
 

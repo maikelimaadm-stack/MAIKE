@@ -17,12 +17,13 @@ import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import { LancLoteForm, LancLoteGrade, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao } from "@/components/lotes/LancLotePadrao";
 import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 const AVALIACAO_AGUA_TYPES = new Set(["Análise da água", "Contaminação", "Inspeção", "Tratamento da água"]);
 const PRODUTO_TYPES = new Set(["Tratamento da água", "Aplicação de produto", "Limpeza", "Abastecimento"]);
 const MANUTENCAO_TYPES = new Set(["Manutenção", "Vazamento", "Troca de boia", "Troca de encanamento"]);
 const QUALIDADES_DA_AGUA = ["Boa", "Média", "Ruim"];
-const SEM_CADASTRO = "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadastro para registrar lançamentos. Nada foi gravado.";
 
 /**
  * Lançamento no bebedouro, no desenho dos lançamentos de manejo do lote
@@ -103,11 +104,11 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
     onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: ["bebedouro-historico", empresaId, bebedouro.id] });
       queryClient.invalidateQueries({ queryKey: ["bebedouro-historico-all", empresaId] });
-      toast.success(r?._aguardando ? "Lançamento guardado no aparelho. Sobe quando a internet voltar." : "Lançamento registrado.");
+      toast.success(r?._aguardando ? t("livestock.lancamentoGuardadoNoAparelhoSobeQuandoA", "Lançamento guardado no aparelho. Sobe quando a internet voltar.") : t("livestock.lancamentoRegistrado", "Lançamento registrado."));
       onSaved?.();
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, "Não foi possível registrar o lançamento. Nada foi gravado."));
+      toast.error(getApiErrorMessage(error, t("livestock.naoFoiPossivelRegistrarOLancamentoNada", "Não foi possível registrar o lançamento. Nada foi gravado.")));
     }
   });
 
@@ -116,7 +117,7 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
     e.preventDefault();
     if (mutation.isPending) return;
     if (!temCadastro) {
-      toast.error(SEM_CADASTRO);
+      toast.error(t("livestock.pontoSemCadastroDeBebedouroCadastreO2", "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadastro para registrar lançamentos. Nada foi gravado."));
       return;
     }
     mutation.mutate();
@@ -125,35 +126,35 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
   return (
     <LancLoteForm onSubmit={enviar} data-permissao-explicita="" data-testid="form-lancamento-bebedouro">
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
-      <Cartao titulo="Lançamento" testId="bebedouro-cartao-lancamento">
+      <Cartao titulo={t("livestock.lancamento", "Lançamento")} testId="bebedouro-cartao-lancamento">
       <LancLoteGrade>
-        <LancField label="Data" required>
+        <LancField label={t("livestock.data", "Data")} required>
           <B1DatePicker value={form.data_lancamento} onChange={(v) => setForm((f) => ({ ...f, data_lancamento: v }))} className={LL_CTL} required />
         </LancField>
-        <LancField label="Hora">
+        <LancField label={t("livestock.hora", "Hora")}>
           {/* D-PROD-568 (item 12): o campo de hora no desenho do campo de data; no iPhone abre a roda do sistema. */}
           <B1HoraPicker value={form.hora_lancamento} onChange={(v) => setForm((f) => ({ ...f, hora_lancamento: v }))} className={LL_CTL} />
         </LancField>
-        <LancField label="Tipo" required>
+        <LancField label={t("livestock.tipo", "Tipo")} required>
           <B1Select value={form.tipo_lancamento} onChange={(e) => setForm({ ...form, tipo_lancamento: e.target.value })} className={LL_CTL}>
-            {BEBEDOURO_HISTORICO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+            {BEBEDOURO_HISTORICO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{mostrarGravado(tipo, "bebedouro")}</option>)}
           </B1Select>
         </LancField>
-        <LancField label="Status" required>
+        <LancField label={t("livestock.status", "Status")} required>
           <B1Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={LL_CTL}>
-            {BEBEDOURO_HISTORICO_STATUS.map((status) => <option key={status} value={status}>{status}</option>)}
+            {BEBEDOURO_HISTORICO_STATUS.map((status) => <option key={status} value={status}>{mostrarGravado(status)}</option>)}
           </B1Select>
         </LancField>
       </LancLoteGrade>
       </Cartao>
 
       {showProduto ? (
-        <Cartao titulo="Produto">
+        <Cartao titulo={t("livestock.produto", "Produto")}>
         <LancLoteGrade>
-          <LancField label="Produto utilizado">
+          <LancField label={t("livestock.produtoUtilizado", "Produto utilizado")}>
             <Input value={form.produto_utilizado} onChange={(e) => setForm({ ...form, produto_utilizado: e.target.value })} className={`${LL_CTL} uppercase`} />
           </LancField>
-          <LancField label="Quantidade">
+          <LancField label={t("livestock.quantidade", "Quantidade")}>
             <Input type="number" step="0.01" inputMode="decimal" value={form.quantidade_utilizada} onChange={(e) => setForm({ ...form, quantidade_utilizada: e.target.value })} className={LL_CTL} />
           </LancField>
         </LancLoteGrade>
@@ -162,14 +163,14 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
 
       {showAvaliacaoAgua ? (
         // Sem caixa dentro da caixa (como no manejo): o "da água" vai para o rótulo de cada campo.
-        <Cartao titulo="Água">
+        <Cartao titulo={t("livestock.agua", "Água")}>
         <LancLoteGrade>
-          <LancField label="Escore da água">
+          <LancField label={t("livestock.escoreDaAgua", "Escore da água")}>
             <Input type="number" step="0.1" inputMode="decimal" value={form.escore_agua} onChange={(e) => setForm({ ...form, escore_agua: e.target.value })} className={LL_CTL} />
           </LancField>
-          <LancField label="Qualidade da água">
+          <LancField label={t("livestock.qualidadeDaAgua", "Qualidade da água")}>
             <B1Select value={form.qualidade_agua} onChange={(e) => setForm({ ...form, qualidade_agua: e.target.value })} className={LL_CTL}>
-              {QUALIDADES_DA_AGUA.map((item) => <option key={item} value={item}>{item}</option>)}
+              {QUALIDADES_DA_AGUA.map((item) => <option key={item} value={item}>{mostrarGravado(item, "agua")}</option>)}
             </B1Select>
           </LancField>
         </LancLoteGrade>
@@ -178,17 +179,17 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
 
       <Cartao>
       {showCusto ? (
-        <LancField label="Custo">
+        <LancField label={t("livestock.custo", "Custo")}>
           <Input type="number" step="0.01" inputMode="decimal" value={form.custo} onChange={(e) => setForm({ ...form, custo: e.target.value })} className={LL_CTL} />
         </LancField>
       ) : null}
 
-      <LancField label="Observação">
+      <LancField label={t("livestock.observacao", "Observação")}>
         <Textarea value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} rows={2} className={`${LL_CTL} uppercase`} />
       </LancField>
       </Cartao>
 
-      <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Lançamento" textoEnviando="Salvando..." enviando={mutation.isPending} />
+      <LancLoteRodape onCancelar={onCancel} textoAcao={t("livestock.registrarLancamento", "Registrar Lançamento")} textoEnviando={t("livestock.salvando", "Salvando...")} enviando={mutation.isPending} />
     </LancLoteForm>
   );
 }

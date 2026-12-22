@@ -1,5 +1,6 @@
 import React from "react";
 import { MESES, formatarGmd } from "@/services/curvaGanhoCadastroService";
+import { t } from "@/lib/i18n";
 
 const LARGURA = 360;
 const ALTURA = 112;
@@ -28,7 +29,7 @@ export default function GraficoCurvaGanho({ valores, className }) {
   const zero = y(0);
 
   const descricao = MESES.map((m, i) =>
-    numeros[i] === null ? `${m.nome}: sem valor` : `${m.nome}: ${formatarGmd(numeros[i])} kg/dia`,
+    numeros[i] === null ? t("livestock.semValor", "{{nome}}: sem valor", { nome: m.nome }) : `${m.nome}: ${formatarGmd(numeros[i])} kg/dia`,
   ).join("; ");
 
   return (
@@ -36,7 +37,7 @@ export default function GraficoCurvaGanho({ valores, className }) {
       viewBox={`0 0 ${LARGURA} ${ALTURA}`}
       className={className}
       role="img"
-      aria-label={`Curva de ganho por mês. ${descricao}`}
+      aria-label={t("livestock.curvaDeGanhoPorMes", "Curva de ganho por mês. {{descricao}}", { descricao })}
       data-testid="grafico-curva-ganho"
     >
       <line x1={0} x2={LARGURA} y1={zero} y2={zero} strokeWidth={1} style={{ stroke: "var(--ds-borda-forte)" }} />
@@ -69,7 +70,7 @@ export default function GraficoCurvaGanho({ valores, className }) {
               style={{ fill: v < 0 ? "var(--ds-erro)" : "var(--ds-acento-texto)" }}
               data-testid={`barra-${m.campo}`}
             >
-              <title>{`${m.nome}: ${formatarGmd(v)} kg/dia`}</title>
+              <title>{t("livestock.kgDia2", "{{nome}}: {{v}} kg/dia", { nome: m.nome, v: formatarGmd(v) })}</title>
             </rect>
             {rotulo}
           </React.Fragment>

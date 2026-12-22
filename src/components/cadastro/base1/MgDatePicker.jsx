@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { painelCalendarioCentralVendas } from "./B1CalendarioDoSistema";
 import { diasAntesDoMes, lerDataDigitada, mascaraDaData, mesEAno, mesesNaTela, modeloDaData, semanaNaTela } from "@/lib/regional/calendario";
 import { diaNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Calendar = ICONE_DA_ACAO.escolherData.web;
@@ -70,13 +71,13 @@ function PainelMgDpPadrao({ cursor, setCursor, view, setView, sel, today, pick }
   return (
     <>
       <div className="mg-dp-header">
-        <button type="button" className="mg-dp-nav" aria-label="Anterior" onClick={() => nav(-1)}>
+        <button type="button" className="mg-dp-nav" aria-label={t("common.anterior", "Anterior")} onClick={() => nav(-1)}>
           <ChevronLeft />
         </button>
         <button type="button" className="mg-dp-title" onClick={() => setView(view === "days" ? "months" : "years")}>
           {title}
         </button>
-        <button type="button" className="mg-dp-nav" aria-label="Próximo" onClick={() => nav(1)}>
+        <button type="button" className="mg-dp-nav" aria-label={t("common.proximo", "Próximo")} onClick={() => nav(1)}>
           <ChevronRight />
         </button>
       </div>
@@ -275,7 +276,7 @@ export function MgDatePicker({
               type="button"
               tabIndex={-1}
               className="mg-dp-icon"
-              aria-label="Abrir calendário"
+              aria-label={t("common.abrirCalendario", "Abrir calendário")}
               disabled={disabled}
               onClick={() => setOpen(!open)}
             >

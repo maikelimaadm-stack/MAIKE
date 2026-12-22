@@ -37,6 +37,8 @@ import {
 import { COCHO_DESCOBERTO_SVG } from "@/assets/icones/cocho-descoberto";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /** Ações padrão com o ícone da biblioteca única (R17): Editar é o lápis de todo o sistema. */
 const IconeNovo = ICONE_DA_ACAO.novo.web;
@@ -45,11 +47,11 @@ const IconeExcluir = ICONE_DA_ACAO.excluir.web;
 const IconeImportar = ICONE_DA_ACAO.importar.web;
 
 const TIPOS_ENTIDADE = [
-  { value: "Ponto", label: "Ponto de Referência" },
-  { value: "Area", label: "Área/Polígono" },
-  { value: "Linha", label: "Linha/Estrada" },
-  { value: "Prioridade Tarefa", label: "Prioridade de Tarefa" },
-  { value: "Icone Menu Mobile", label: "Ícone Menu Mobile" }
+  { value: "Ponto", get label() { return t("settings.pontoDeReferencia", "Ponto de Referência"); } },
+  { value: "Area", get label() { return t("settings.areaPoligono", "Área/Polígono"); } },
+  { value: "Linha", get label() { return t("settings.linhaEstrada", "Linha/Estrada"); } },
+  { value: "Prioridade Tarefa", get label() { return t("settings.prioridadeDeTarefa", "Prioridade de Tarefa"); } },
+  { value: "Icone Menu Mobile", get label() { return t("settings.iconeMenuMobile", "Ícone Menu Mobile"); } }
 ];
 
 const CATEGORIAS_SUGERIDAS = {
@@ -59,6 +61,9 @@ const CATEGORIAS_SUGERIDAS = {
   "Prioridade Tarefa": PRIORIDADES_TAREFA,
   "Icone Menu Mobile": ["Dashboard", "Mapa Geral Manejo", "Lançamentos Tarefas", "Lançamento Pesagens"]
 };
+
+/** A prioridade da tarefa tem tradução própria ("Média" não é a do aproveitamento). @param {string} tipo @returns {"prioridade" | undefined} */
+const assuntoDoTipo = (tipo) => (tipo === "Prioridade Tarefa" ? "prioridade" : undefined);
 
 /** Só os tipos oferecidos entram na lista (D-PROD-191: linha antiga de "Lote" fica de fora). */
 const TIPOS_OFERECIDOS = new Set(TIPOS_ENTIDADE.map((tipo) => tipo.value));
@@ -115,10 +120,10 @@ export default function GerenciadorIcones() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ICONES_QUERY_KEY });
       resetForm();
-      toast.success('✅ Ícone cadastrado!');
+      toast.success(t("settings.iconeCadastrado", "✅ Ícone cadastrado!"));
     },
     // Sem isto a falha era silenciosa e o cadastro parecia "não salvar" (D-PROD-79).
-    onError: (error) => toast.error(getApiErrorMessage(error, 'Não foi possível cadastrar o ícone.'))
+    onError: (error) => toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelCadastrarOIcone", "Não foi possível cadastrar o ícone.")))
   });
 
   const updateIconeMutation = useMutation({
@@ -127,20 +132,20 @@ export default function GerenciadorIcones() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ICONES_QUERY_KEY });
       resetForm();
-      toast.success('✅ Ícone atualizado!');
+      toast.success(t("settings.iconeAtualizado", "✅ Ícone atualizado!"));
     },
     // Sem isto a falha era silenciosa e o cadastro parecia "não salvar" (D-PROD-79).
-    onError: (error) => toast.error(getApiErrorMessage(error, 'Não foi possível atualizar o ícone.'))
+    onError: (error) => toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelAtualizarOIcone", "Não foi possível atualizar o ícone.")))
   });
 
   const deleteIconeMutation = useMutation({
     mutationFn: (id) => desativarIcone(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ICONES_QUERY_KEY });
-      toast.success('✅ Ícone removido!');
+      toast.success(t("settings.iconeRemovido", "✅ Ícone removido!"));
     },
     // Sem isto a falha era silenciosa e o cadastro parecia "não salvar" (D-PROD-79).
-    onError: (error) => toast.error(getApiErrorMessage(error, 'Não foi possível remover o ícone.'))
+    onError: (error) => toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelRemoverOIcone", "Não foi possível remover o ícone.")))
   });
 
   const resetForm = () => {
@@ -164,9 +169,9 @@ export default function GerenciadorIcones() {
     try {
       const file_url = await enviarArquivo(await redimensionarParaIcone(file));
       setFormData({ ...formData, icone_url: file_url });
-      toast.success('✅ Imagem carregada!');
+      toast.success(t("settings.imagemCarregada", "✅ Imagem carregada!"));
     } catch (error) {
-      toast.error(getApiErrorMessage(error, 'Não foi possível carregar a imagem.'));
+      toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelCarregarAImagem", "Não foi possível carregar a imagem.")));
     } finally {
       setUploadingFile(false);
     }
@@ -178,9 +183,9 @@ export default function GerenciadorIcones() {
       const arquivo = new File([COCHO_DESCOBERTO_SVG], "cocho-descoberto.svg", { type: "image/svg+xml" });
       const url = await enviarArquivo(arquivo);
       setFormData((anterior) => ({ ...anterior, icone_url: url }));
-      toast.success("Modelo carregado. Salve o cadastro para aplicar.");
+      toast.success(t("settings.modeloCarregadoSalveOCadastroParaAplicar", "Modelo carregado. Salve o cadastro para aplicar."));
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Não foi possível carregar o modelo de cocho."));
+      toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelCarregarOModeloDe2", "Não foi possível carregar o modelo de cocho.")));
     } finally {
       setUploadingFile(false);
     }
@@ -192,9 +197,9 @@ export default function GerenciadorIcones() {
       const arquivo = new File([svgIconeTarefa(formData.categoria)], "tarefa-prioridade.svg", { type: "image/svg+xml" });
       const url = await enviarArquivo(arquivo);
       setFormData((anterior) => ({ ...anterior, icone_url: url }));
-      toast.success("Modelo carregado. Salve o cadastro para aplicar.");
+      toast.success(t("settings.modeloCarregadoSalveOCadastroParaAplicar", "Modelo carregado. Salve o cadastro para aplicar."));
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Não foi possível carregar o modelo de tarefa."));
+      toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelCarregarOModeloDe", "Não foi possível carregar o modelo de tarefa.")));
     } finally {
       setUploadingFile(false);
     }
@@ -204,7 +209,7 @@ export default function GerenciadorIcones() {
     e.preventDefault();
     
     if (!formData.tipo_entidade || !formData.categoria) {
-      toast.error('Preencha tipo e categoria!');
+      toast.error(t("settings.preenchaTipoECategoria", "Preencha tipo e categoria!"));
       return;
     }
 
@@ -247,7 +252,7 @@ export default function GerenciadorIcones() {
       <div className="flex items-center justify-between gap-3 px-1">
         <h2 className="flex min-w-0 items-center gap-2 text-[17px] font-semibold text-[color:var(--ds-texto)]">
           <Image className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-          <span className="truncate">Gerenciamento de Ícones</span>
+          <span className="truncate">{t("settings.gerenciamentoDeIcones", "Gerenciamento de Ícones")}</span>
         </h2>
         <Button
           onClick={() => setShowDialog(true)}
@@ -255,7 +260,7 @@ export default function GerenciadorIcones() {
           className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
         >
           <IconeNovo className="w-4 h-4" />
-          Novo Ícone
+          {t("settings.novoIcone", "Novo Ícone")}
         </Button>
       </div>
 
@@ -269,7 +274,7 @@ export default function GerenciadorIcones() {
               {iconesDoTipo.length === 0 ? (
                 <div className="mk-fm__linha" style={{ cursor: "default" }}>
                   <span className="mk-fm__textos">
-                    <span className="mk-fm__sub">Nenhum ícone cadastrado</span>
+                    <span className="mk-fm__sub">{t("settings.nenhumIconeCadastrado", "Nenhum ícone cadastrado")}</span>
                   </span>
                 </div>
               ) : (
@@ -277,18 +282,18 @@ export default function GerenciadorIcones() {
                   <div key={icone.id} className="mk-fm__linha" style={{ cursor: "default" }}>
                     <span className="mk-fm__icone" aria-hidden="true">
                       {icone.icone_url ? (
-                        <img src={icone.icone_url} alt={icone.categoria} className="h-[26px] w-[26px] object-contain" />
+                        <img src={icone.icone_url} alt={mostrarGravado(icone.categoria, assuntoDoTipo(icone.tipo_entidade))} className="h-[26px] w-[26px] object-contain" />
                       ) : (
                         <span
                           className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[10px] font-bold text-white"
                           style={{ backgroundColor: icone.cor_padrao || CORES_PADRAO[0] }}
                         >
-                          {icone.categoria.substring(0, 2)}
+                          {mostrarGravado(icone.categoria, assuntoDoTipo(icone.tipo_entidade)).substring(0, 2)}
                         </span>
                       )}
                     </span>
                     <span className="mk-fm__textos">
-                      <span className="mk-fm__nome">{icone.categoria}</span>
+                      <span className="mk-fm__nome">{mostrarGravado(icone.categoria, assuntoDoTipo(icone.tipo_entidade))}</span>
                       {icone.descricao && (
                         <span className="mk-fm__sub truncate">{icone.descricao}</span>
                       )}
@@ -297,7 +302,7 @@ export default function GerenciadorIcones() {
                       variant="ghost"
                       size="icon"
                       onClick={() => handleEdit(icone)}
-                      aria-label={`Editar ícone ${icone.categoria}`}
+                      aria-label={t("settings.editarIcone2", "Editar ícone {{categoria}}", { categoria: mostrarGravado(icone.categoria, assuntoDoTipo(icone.tipo_entidade)) })}
                       className="ds-botao--icone h-8 w-8 shrink-0 rounded-full text-[color:var(--ds-texto-2)]"
                     >
                       <IconeEditar className="w-4 h-4" />
@@ -306,11 +311,11 @@ export default function GerenciadorIcones() {
                       variant="ghost"
                       size="icon"
                       onClick={async () => {
-                        if (await confirmarExclusao(`Remover ícone ${icone.categoria}?`, { textoConfirmar: "Remover" })) {
+                        if (await confirmarExclusao(t("settings.removerIcone2", "Remover ícone {{categoria}}?", { categoria: mostrarGravado(icone.categoria, assuntoDoTipo(icone.tipo_entidade)) }), { textoConfirmar: t("common.remover", "Remover") })) {
                           deleteIconeMutation.mutate(icone.id);
                         }
                       }}
-                      aria-label={`Remover ícone ${icone.categoria}`}
+                      aria-label={t("settings.removerIcone", "Remover ícone {{categoria}}", { categoria: mostrarGravado(icone.categoria, assuntoDoTipo(icone.tipo_entidade)) })}
                       className="ds-botao--perigo ds-botao--icone h-8 w-8 shrink-0 rounded-full text-[color:var(--ds-erro)]"
                     >
                       <IconeExcluir className="w-4 h-4" />
@@ -326,8 +331,8 @@ export default function GerenciadorIcones() {
       {iconesOferecidos.length === 0 && (
         <div className="py-8 text-center text-[color:var(--ds-texto-2)]">
           <Image className="w-10 h-10 mx-auto mb-3 opacity-50" aria-hidden="true" />
-          <p className="text-sm">Nenhum ícone cadastrado</p>
-          <p className="text-xs">Clique em "Novo Ícone" para começar</p>
+          <p className="text-sm">{t("settings.nenhumIconeCadastrado", "Nenhum ícone cadastrado")}</p>
+          <p className="text-xs">{t("settings.cliqueEmNovoIconeParaComecar", "Clique em \"Novo Ícone\" para começar")}</p>
         </div>
       )}
 
@@ -335,18 +340,18 @@ export default function GerenciadorIcones() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-sm">
-              {editingIcone ? 'Editar Ícone' : 'Cadastrar Novo Ícone'}
+              {editingIcone ? t("settings.editarIcone", "Editar Ícone") : t("settings.cadastrarNovoIcone", "Cadastrar Novo Ícone")}
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">Tipo de Entidade *</Label>
+              <Label className="text-xs">{t("settings.tipoDeEntidade", "Tipo de Entidade *")}</Label>
               <Select
                 value={formData.tipo_entidade}
                 onValueChange={(v) => setFormData({ ...formData, tipo_entidade: v, categoria: "" })}
               >
                 <SelectTrigger className="h-8 text-xs">
-                  <SelectValue placeholder="Selecione o tipo" />
+                  <SelectValue placeholder={t("settings.selecioneOTipo", "Selecione o tipo")} />
                 </SelectTrigger>
                 <SelectContent>
                   {TIPOS_ENTIDADE.map(tipo => (
@@ -360,18 +365,18 @@ export default function GerenciadorIcones() {
 
             {formData.tipo_entidade && (
               <div className="space-y-1">
-                <Label className="text-xs">Categoria *</Label>
+                <Label className="text-xs">{t("settings.categoria", "Categoria *")}</Label>
                 <Select
                   value={sugestaoDaCategoria(formData.tipo_entidade, formData.categoria)}
                   onValueChange={(v) => setFormData({ ...formData, categoria: v })}
                 >
                   <SelectTrigger className="h-8 text-xs">
-                    <SelectValue placeholder="Selecione a categoria" />
+                    <SelectValue placeholder={t("settings.selecioneACategoria", "Selecione a categoria")} />
                   </SelectTrigger>
                   <SelectContent>
                     {CATEGORIAS_SUGERIDAS[formData.tipo_entidade]?.map(cat => (
                       <SelectItem key={cat} value={cat} className="text-xs">
-                        {cat}
+                        {mostrarGravado(cat, assuntoDoTipo(formData.tipo_entidade))}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -379,7 +384,7 @@ export default function GerenciadorIcones() {
                 <Input
                   value={formData.categoria}
                   onChange={(e) => setFormData({ ...formData, categoria: e.target.value })}
-                  placeholder="Ou digite uma nova categoria"
+                  placeholder={t("settings.ouDigiteUmaNovaCategoria", "Ou digite uma nova categoria")}
                   className="h-8 text-xs uppercase mt-1"
                 />
               </div>
@@ -387,16 +392,16 @@ export default function GerenciadorIcones() {
 
             <>
               <div className="space-y-1">
-                <Label className="text-xs">Ícone Principal (Mapa)</Label>
-                <p className="text-xs text-[color:var(--ds-texto-2)]">Imagens ou SVG vetorial estático (SVG até 512 KB).</p>
+                <Label className="text-xs">{t("settings.iconePrincipalMapa", "Ícone Principal (Mapa)")}</Label>
+                <p className="text-xs text-[color:var(--ds-texto-2)]">{t("settings.imagensOuSvgVetorialEstaticoSvgAte", "Imagens ou SVG vetorial estático (SVG até 512 KB).")}</p>
                 {formData.tipo_entidade === "Ponto" && formData.categoria.trim().toUpperCase() === "COCHO" && (
                   <Button type="button" variant="outline" size="sm" disabled={uploadingFile} onClick={usarCochoModelo}>
-                    Usar modelo de cocho SVG
+                    {t("settings.usarModeloDeCochoSvg", "Usar modelo de cocho SVG")}
                   </Button>
                 )}
                 {formData.tipo_entidade === "Prioridade Tarefa" && formData.categoria && (
                   <Button type="button" variant="outline" size="sm" disabled={uploadingFile} onClick={usarTarefaModelo}>
-                    Usar modelo de tarefa SVG
+                    {t("settings.usarModeloDeTarefaSvg", "Usar modelo de tarefa SVG")}
                   </Button>
                 )}
                 <div className="flex gap-2">
@@ -410,13 +415,13 @@ export default function GerenciadorIcones() {
                   {uploadingFile && (
                     <div className="text-xs text-[color:var(--ds-texto-2)] flex items-center">
                       <IconeImportar className="w-3 h-3 mr-1 animate-pulse" />
-                      Enviando...
+                      {t("settings.enviando", "Enviando...")}
                     </div>
                   )}
                 </div>
                 {formData.icone_url && (
                   <div className="flex items-center gap-2 mt-2">
-                    <img src={formData.icone_url} alt="Preview" className="w-10 h-10 object-contain border border-[color:var(--ds-borda)] rounded-xl" />
+                    <img src={formData.icone_url} alt={t("settings.preview", "Preview")} className="w-10 h-10 object-contain border border-[color:var(--ds-borda)] rounded-xl" />
                     <Button
                       type="button"
                       variant="outline"
@@ -424,18 +429,18 @@ export default function GerenciadorIcones() {
                       onClick={() => setFormData({ ...formData, icone_url: "" })}
                       className="h-8 text-xs"
                     >
-                      Remover
+                      {t("common.remover", "Remover")}
                     </Button>
                   </div>
                 )}
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs">Sub Ícone (Informações/Detalhes)</Label>
-                <p className="text-xs text-[color:var(--ds-texto-2)]">Imagens ou SVG vetorial estático (SVG até 512 KB).</p>
+                <Label className="text-xs">{t("settings.subIconeInformacoesDetalhes", "Sub Ícone (Informações/Detalhes)")}</Label>
+                <p className="text-xs text-[color:var(--ds-texto-2)]">{t("settings.imagensOuSvgVetorialEstaticoSvgAte", "Imagens ou SVG vetorial estático (SVG até 512 KB).")}</p>
                 {formData.tipo_entidade === "Ponto" && formData.categoria.trim().toUpperCase() === "COCHO" && (
                   <Button type="button" variant="outline" size="sm" disabled={uploadingFile} onClick={usarCochoModelo}>
-                    Usar modelo de cocho SVG
+                    {t("settings.usarModeloDeCochoSvg", "Usar modelo de cocho SVG")}
                   </Button>
                 )}
                 <div className="flex gap-2">
@@ -449,9 +454,9 @@ export default function GerenciadorIcones() {
                       try {
                         const file_url = await enviarArquivo(await redimensionarParaIcone(file));
                         setFormData({ ...formData, sub_icone_url: file_url });
-                        toast.success('✅ Sub ícone carregado!');
+                        toast.success(t("settings.subIconeCarregado", "✅ Sub ícone carregado!"));
                       } catch (error) {
-                        toast.error(getApiErrorMessage(error, 'Não foi possível carregar o sub ícone.'));
+                        toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelCarregarOSubIcone", "Não foi possível carregar o sub ícone.")));
                       } finally {
                         setUploadingFile(false);
                       }
@@ -462,7 +467,7 @@ export default function GerenciadorIcones() {
                 </div>
                 {formData.sub_icone_url && (
                   <div className="flex items-center gap-2 mt-2">
-                    <img src={formData.sub_icone_url} alt="Preview Sub" className="w-10 h-10 object-contain border border-[color:var(--ds-borda)] rounded-xl" />
+                    <img src={formData.sub_icone_url} alt={t("settings.previewSub", "Preview Sub")} className="w-10 h-10 object-contain border border-[color:var(--ds-borda)] rounded-xl" />
                     <Button
                       type="button"
                       variant="outline"
@@ -470,7 +475,7 @@ export default function GerenciadorIcones() {
                       onClick={() => setFormData({ ...formData, sub_icone_url: "" })}
                       className="h-8 text-xs"
                     >
-                      Remover
+                      {t("common.remover", "Remover")}
                     </Button>
                   </div>
                 )}
@@ -478,7 +483,7 @@ export default function GerenciadorIcones() {
             </>
 
             <div className="space-y-1">
-              <Label className="text-xs">Cor Padrão</Label>
+              <Label className="text-xs">{t("settings.corPadrao", "Cor Padrão")}</Label>
               <div className="flex gap-2 items-center">
                 <Input
                   type="color"
@@ -501,11 +506,11 @@ export default function GerenciadorIcones() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Descrição</Label>
+              <Label className="text-xs">{t("settings.descricao", "Descrição")}</Label>
               <Textarea
                 value={formData.descricao}
                 onChange={(e) => setFormData({ ...formData, descricao: e.target.value })}
-                placeholder="Descrição da categoria..."
+                placeholder={t("settings.descricaoDaCategoria", "Descrição da categoria...")}
                 className="text-xs uppercase"
                 rows={2}
               />
@@ -513,10 +518,10 @@ export default function GerenciadorIcones() {
 
             <div className="flex justify-end gap-2 pt-2 border-t">
               <Button type="button" variant="outline" onClick={resetForm} size="sm" className="h-9 rounded-full px-4 text-[13px]">
-                Cancelar
+                {t("common.cancelar", "Cancelar")}
               </Button>
               <Button type="submit" size="sm" className="h-9 rounded-full px-4 text-[13px] font-semibold">
-                Salvar
+                {t("common.salvar", "Salvar")}
               </Button>
             </div>
           </form>

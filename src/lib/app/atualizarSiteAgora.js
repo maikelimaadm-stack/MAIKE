@@ -5,6 +5,7 @@ import { temCampoMexido } from '@/lib/app/camposMexidos';
 import { confirmar } from '@/lib/maikeConfirmar';
 import { notifyWarning } from '@/lib/maikeNotify';
 import { sincronizarTudo, temAlgoEsperando } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
+import { t } from '@/lib/i18n';
 
 /** Quanto espera o envio do que estava na fila antes de recarregar. */
 const ESPERA_DO_ENVIO_MS = 8_000;
@@ -22,15 +23,15 @@ const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine =
  */
 export const atualizarSiteAgora = async ({ recarregar = () => window.location.reload() } = {}) => {
   if (semInternet()) {
-    notifyWarning('Sem internet agora', 'Atualize quando a internet voltar. Nada do que você fez se perde.');
+    notifyWarning(t("common.semInternetAgora", "Sem internet agora"), t("common.atualizeQuandoAInternetVoltarNadaDo", "Atualize quando a internet voltar. Nada do que você fez se perde."));
     return 'sem-internet';
   }
   if (temCampoMexido()) {
     const seguir = await confirmar({
-      titulo: 'Há dados não salvos',
-      descricao: 'Atualizar agora apaga o que foi digitado e ainda não foi salvo nesta janela. Salve primeiro, ou atualize assim mesmo.',
-      textoConfirmar: 'Atualizar assim mesmo',
-      textoCancelar: 'Voltar',
+      titulo: t("common.haDadosNaoSalvos", "Há dados não salvos"),
+      descricao: t("common.atualizarAgoraApagaOQueFoiDigitado", "Atualizar agora apaga o que foi digitado e ainda não foi salvo nesta janela. Salve primeiro, ou atualize assim mesmo."),
+      textoConfirmar: t("common.atualizarAssimMesmo", "Atualizar assim mesmo"),
+      textoCancelar: t("common.voltar", "Voltar"),
     });
     if (!seguir) return 'desistiu';
   }

@@ -2,6 +2,7 @@ import React from "react";
 import "@/styles/mk-dp-historico.css";
 import "@/styles/mk-dp-tl-acoes.css";
 import "@/styles/mk-dp-deposito-v13.css";
+import { t } from "@/lib/i18n";
 
 /**
  * Linha do tempo do DEPÓSITO no desenho v13: o mesmo trilho com um ponto por dia da linha do
@@ -13,7 +14,7 @@ import "@/styles/mk-dp-deposito-v13.css";
  *
  * @param {{ dias: Array<{ chave: string, rotulo: string, cartoes: Array<any> }>, rotulo?: string }} props
  */
-export default function LinhaDoTempoDeposito({ dias, rotulo = "Histórico do depósito" }) {
+export default function LinhaDoTempoDeposito({ dias, rotulo = t("inventory.historicoDoDeposito", "Histórico do depósito") }) {
   const lista = Array.isArray(dias) ? dias : [];
   return (
     <ol className="mk-dp-tl mk-dp-tl--curto mk-dp-dep13__tl" aria-label={rotulo}>

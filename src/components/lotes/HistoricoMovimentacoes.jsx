@@ -33,6 +33,7 @@ import {
   entradasNaArea,
   filtrarRegistrosDeLote,
   fluxoNaArea,
+  rotuloDoFluxo,
   idDoGrupoDoRegistro,
   ordenarItensDoHistorico,
   recortarPelaFronteira,
@@ -40,6 +41,8 @@ import {
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { linhasParaContar } from "@/domain/suplementacao/passagensDoCocho";
 import { casasDaEmpresa, comSimbolo, dataHoraNaTela, dataNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
+import { t, textoEmPortugues, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 // `ui/card` é forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Card = CardUi;
@@ -51,25 +54,26 @@ const MolduraSimples = ({ children }) => <div className="mk-hist">{children}</di
 /** @param {{ children?: React.ReactNode, className?: string }} props */
 const CorpoSimples = ({ children }) => <div className="mk-hist__corpo">{children}</div>;
 
-const CORES_TIPO = {
-  "Transferência de Área": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Morte": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Nascimento": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Abate": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Mudança de Categoria": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Pesagem": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Renomear Lote": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Junção de Lotes": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Identificador": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Nutrição": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Medicamento": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Sanidade": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Vacinação": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Vermifugação": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Tratamento": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Inseminação": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-  "Exame": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
-};
+/** O tipo gravado (chave) no idioma da tela; tipo fora da lista aparece como veio. */
+const ROTULO_DO_TIPO = Object.freeze(/** @type {Record<string, string>} */ ({
+  get "Transferência de Área"() { return t("livestock.transferenciaDeArea", "Transferência de Área"); },
+  get "Morte"() { return t("livestock.morte", "Morte"); },
+  get "Nascimento"() { return t("livestock.nascimento", "Nascimento"); },
+  get "Abate"() { return t("maps.abate", "Abate"); },
+  get "Mudança de Categoria"() { return t("livestock.mudancaDeCategoria", "Mudança de Categoria"); },
+  get "Pesagem"() { return t("livestock.pesagem", "Pesagem"); },
+  get "Renomear Lote"() { return t("livestock.renomearLote2", "Renomear Lote"); },
+  get "Junção de Lotes"() { return t("livestock.juncaoDeLotes", "Junção de Lotes"); },
+  get "Identificador"() { return t("livestock.identificador", "Identificador"); },
+  get "Nutrição"() { return t("livestock.nutricao", "Nutrição"); },
+  get "Medicamento"() { return t("livestock.medicamento", "Medicamento"); },
+  get "Sanidade"() { return t("livestock.sanidade", "Sanidade"); },
+  get "Vacinação"() { return t("livestock.vacinacao", "Vacinação"); },
+  get "Vermifugação"() { return t("livestock.vermifugacao", "Vermifugação"); },
+  get "Tratamento"() { return t("livestock.tratamento", "Tratamento"); },
+  get "Inseminação"() { return t("livestock.inseminacao", "Inseminação"); },
+  get "Exame"() { return t("livestock.exame", "Exame"); },
+}));
 
 
 
@@ -120,17 +124,18 @@ const formatHistoricoObservacoes = (item) => {
  * testes usam com as palavras de lá) e é dito aqui em termos de exclusão.
  */
 const TEXTO_SEM_EXCLUSAO = new Map([
-  [MENSAGEM_LEGADO_SEM_PROVA, 'Registro antigo sem comprovação individual de efeito — exclusão indisponível'],
-  [MENSAGEM_JUNCAO_LEGADA, 'Junção antiga, feita pelo navegador sem comprovação de efeito — não pode ser excluída com segurança'],
-  ['Cancelamento não disponível para este tipo.', 'Exclusão não disponível para este tipo.'],
+  [MENSAGEM_LEGADO_SEM_PROVA, () => t("livestock.registroAntigoSemComprovacaoIndividualDeEfeitoExclusao", "Registro antigo sem comprovação individual de efeito — exclusão indisponível")],
+  [MENSAGEM_JUNCAO_LEGADA, () => t("livestock.juncaoAntigaFeitaPeloNavegadorSemComprovacaoDe", "Junção antiga, feita pelo navegador sem comprovação de efeito — não pode ser excluída com segurança")],
+  ['Cancelamento não disponível para este tipo.', () => t("livestock.exclusaoNaoDisponivelParaEsteTipo", "Exclusão não disponível para este tipo.")],
 ]);
 /** Motivo (em termos de exclusão) de um movimento ativo sem a ação; nunca fala em cancelamento. */
 export const motivoSemExclusao = (mov) => {
   const texto = motivoSemCancelamento(mov);
   if (!texto) return null;
-  const traduzido = TEXTO_SEM_EXCLUSAO.get(texto);
-  if (traduzido) return traduzido;
-  return /cancel|estorn/i.test(texto) ? 'Exclusão não disponível para este registro.' : texto;
+  const emPortugues = textoEmPortugues(texto);
+  const traduzido = TEXTO_SEM_EXCLUSAO.get(emPortugues);
+  if (traduzido) return traduzido();
+  return /cancel|estorn/i.test(emPortugues) ? t("livestock.exclusaoNaoDisponivelParaEsteRegistro", "Exclusão não disponível para este registro.") : texto;
 };
 
 const formatDateTime = (iso) => {
@@ -140,7 +145,7 @@ const formatDateTime = (iso) => {
 };
 
 /** "Ocorrência" do card: o dia do fato, ou a ausência dita com todas as letras. */
-const textoDaOcorrencia = (dia) => (dia ? formatDateOnly(dia) : 'Data da ocorrência não informada');
+const textoDaOcorrencia = (dia) => (dia ? formatDateOnly(dia) : t("livestock.dataDaOcorrenciaNaoInformada", "Data da ocorrência não informada"));
 
 const movimentoComoItem = (mov, areasRaw, doServidor) => {
   const ordem = chaveDoMovimento(mov, { doServidor });
@@ -150,7 +155,7 @@ const movimentoComoItem = (mov, areasRaw, doServidor) => {
   registrado_em: ordem.reg,
   uniqueId: `mov-${mov.id}`,
   source: 'movimentacao',
-  sourceLabel: 'Movimentação',
+  sourceLabel: t("livestock.movimentacao", "Movimentação"),
   id: mov.id,
   lote: mov.lote,
   lote_key: mov.lote_id || normalize(mov.lote),
@@ -285,7 +290,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       uniqueId: `supl-${item.id}`,
       ...comOrdem(item.data_lancamento, item.created_date, `supl-${item.id}`),
       source: 'suplementacao',
-      sourceLabel: 'Nutrição',
+      sourceLabel: t("livestock.nutricao", "Nutrição"),
       lote: item.lote_nome,
       lote_key: idDoGrupoDoRegistro(item) || normalize(item.lote_nome),
       legado: comoLegado(vinculo),
@@ -294,7 +299,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       tipo: 'Nutrição',
       tipo_exibicao: 'Nutrição',
       quantidade: item.cabecas_na_area,
-      observacoes: `${item.produto || 'Produto'} • Consumo período: ${(item.consumo_total_lote_periodo_kg || 0).toFixed(1)} kg • ${(item.consumo_por_cabeca_dia_kg || 0).toFixed(3)} kg/cab/dia${item.dias_periodo ? ` • ${item.dias_periodo} dia(s)` : ' • Em aberto'}`,
+      observacoes: `${item.produto || t("livestock.produto", "Produto")} • ${t("livestock.consumoPeriodoKgKgCabDia", "Consumo período: {{consumo}} kg • {{porCabeca}} kg/cab/dia", { consumo: (item.consumo_total_lote_periodo_kg || 0).toFixed(1), porCabeca: (item.consumo_por_cabeca_dia_kg || 0).toFixed(3) })} • ${item.dias_periodo ? t("livestock.diaS", "{{dias}} dia(s)", { dias: item.dias_periodo }) : t("livestock.emAberto", "Em aberto")}`,
       canEdit: false,
     }));
 
@@ -309,7 +314,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       uniqueId: `med-${item.id}`,
       ...comOrdem(item.data_aplicacao, item.created_date, `med-${item.id}`),
       source: 'medicamento',
-      sourceLabel: 'Medicamento',
+      sourceLabel: t("livestock.medicamento", "Medicamento"),
       lote: item.lote_nome,
       lote_key: idDoGrupoDoRegistro(item) || normalize(item.lote_nome),
       legado: comoLegado(vinculo),
@@ -318,7 +323,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       tipo: 'Medicamento',
       tipo_exibicao: 'Medicamento',
       quantidade: item.quantidade_animais,
-      observacoes: `${item.produto_nome || 'Medicamento'} • ${item.quantidade_aplicada || 0} ${item.unidade_medida || ''} por animal • Custo total ${comSimbolo((item.custo_total || 0).toFixed(casasDaEmpresa()))}`,
+      observacoes: `${item.produto_nome || t("livestock.medicamento", "Medicamento")} • ${t("livestock.porAnimalCustoTotal", "{{quantidade}} {{unidade}} por animal • Custo total {{custo}}", { quantidade: item.quantidade_aplicada || 0, unidade: item.unidade_medida || '', custo: comSimbolo((item.custo_total || 0).toFixed(casasDaEmpresa())) })}`,
       canEdit: false,
     }));
 
@@ -333,7 +338,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       uniqueId: `san-${item.id}`,
       ...comOrdem(item.data_evento, item.created_date, `san-${item.id}`),
       source: 'sanidade',
-      sourceLabel: 'Sanidade',
+      sourceLabel: t("livestock.sanidade", "Sanidade"),
       lote: item.lote,
       lote_key: idDoGrupoDoRegistro(item) || normalize(item.lote),
       legado: comoLegado(vinculo),
@@ -341,7 +346,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       created_at: item.created_date || item.data_evento,
       tipo: 'Sanidade',
       tipo_exibicao: item.tipo_evento || 'Sanidade',
-      observacoes: `${item.produto_usado || 'Sem produto'}${item.dosagem ? ` • ${item.dosagem}` : ''}${item.observacoes ? ` • ${item.observacoes}` : ''}`,
+      observacoes: `${item.produto_usado || t("livestock.semProduto", "Sem produto")}${item.dosagem ? ` • ${item.dosagem}` : ''}${item.observacoes ? ` • ${item.observacoes}` : ''}`,
       canEdit: false,
     }));
 
@@ -356,7 +361,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       uniqueId: `mt-${item.id}`,
       ...comOrdem(item.data_evento, item.created_date, `mt-${item.id}`),
       source: 'manejo_tecnico',
-      sourceLabel: 'Manejo Técnico',
+      sourceLabel: t("livestock.manejoTecnico", "Manejo Técnico"),
       lote: item.nome_lote,
       lote_key: idDoGrupoDoRegistro(item) || normalize(item.nome_lote),
       legado: comoLegado(vinculo),
@@ -390,8 +395,8 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
   const carregando = consultaHabilitada && (movimentacoesQuery.isPending || (registrosQuery.isPending && !!empresaSelecionadaId));
   const titulo =
     escopoEfetivo === ESCOPO_AREA
-      ? `Histórico da Área${areaNome ? ` ${areaNome}` : ''}`
-      : `Histórico do${loteNomes.length > 1 ? 's' : ''} Lote${loteNomes.length > 1 ? 's' : ''}`;
+      ? t("livestock.historicoDaArea", "Histórico da Área{{valor}}", { valor: areaNome ? ` ${areaNome}` : '' })
+      : (loteNomes.length > 1 ? t("livestock.historicoDosLotes", "Histórico dos Lotes") : t("livestock.historicoDoLote", "Histórico do Lote"));
 
   // D-PROD-117: dentro do diálogo do lote (LancLoteDialogo) o título vai para o
   // cabeçalho do diálogo — um cabeçalho só, sem cartão dentro.
@@ -407,10 +412,10 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
   const Corpo = noDialogo ? CorpoSimples : CardContent;
 
   const seletorDeEscopo = areaId && lotesEmFoco.length > 0 && (
-    <div className="flex gap-1" role="group" aria-label="Escopo do histórico">
+    <div className="flex gap-1" role="group" aria-label={t("livestock.escopoDoHistorico", "Escopo do histórico")}>
       {[
-        [ESCOPO_AREA, 'Área'],
-        [ESCOPO_LOTES, 'Lotes atuais'],
+        [ESCOPO_AREA, t("activities.area", "Área")],
+        [ESCOPO_LOTES, t("livestock.lotesAtuais", "Lotes atuais")],
       ].map(([valor, rotulo]) => (
         <Button
           key={valor}
@@ -432,8 +437,8 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       {seletorDeEscopo}
       <p className="mk-hist__desc">
         {escopoEfetivo === ESCOPO_AREA
-          ? 'Entradas, saídas e manejos registrados nesta área, inclusive de lotes que já saíram.'
-          : 'Registros dos lotes desta área pelo identificador, em qualquer área por onde passaram.'}
+          ? t("livestock.entradasSaidasEManejosRegistradosNestaArea", "Entradas, saídas e manejos registrados nesta área, inclusive de lotes que já saíram.")
+          : t("livestock.registrosDosLotesDestaAreaPeloIdentificador", "Registros dos lotes desta área pelo identificador, em qualquer área por onde passaram.")}
       </p>
     </div>
   ) : (
@@ -447,8 +452,8 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       </div>
       <p className="text-[11px] text-[color:var(--ds-texto-2)]">
         {escopoEfetivo === ESCOPO_AREA
-          ? 'Entradas, saídas e manejos registrados nesta área, inclusive de lotes que já saíram.'
-          : 'Registros dos lotes desta área pelo identificador, em qualquer área por onde passaram.'}
+          ? t("livestock.entradasSaidasEManejosRegistradosNestaArea", "Entradas, saídas e manejos registrados nesta área, inclusive de lotes que já saíram.")
+          : t("livestock.registrosDosLotesDestaAreaPeloIdentificador", "Registros dos lotes desta área pelo identificador, em qualquer área por onde passaram.")}
       </p>
     </CardHeader>
   );
@@ -456,25 +461,23 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
   const avisoDeOrigem = origem === 'cache' && (
     <div role="status" className="mx-2 mt-2 rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">
       {primeiraPagina?.falha
-        ? `Não foi possível consultar o servidor (${primeiraPagina.falha}). `
-        : 'Sem conexão. '}
-      <strong>Histórico offline parcial</strong>: {movimentacoesVisiveis.length} movimentaç{movimentacoesVisiveis.length === 1 ? 'ão salva' : 'ões salvas'} neste aparelho
-      {formatDateTime(primeiraPagina?.atualizadoEm) ? `, atualizado em ${formatDateTime(primeiraPagina.atualizadoEm)}` : ', sem data de atualização'}
-      ; cópia parcial ordenada pelas datas disponíveis no aparelho (data da ocorrência gravada e hora de cadastro), que pode
-      diferir da ordem do servidor; podem estar desatualizadas
+        ? t("livestock.naoFoiPossivelConsultarOServidor", "Não foi possível consultar o servidor ({{falha}}). ", { falha: primeiraPagina.falha })
+        : t("livestock.semConexao", "Sem conexão. ")}
+      <strong>{t("livestock.historicoOfflineParcial", "Histórico offline parcial")}</strong>{tn("livestock.movimentacoesSalvasNesteAparelho", { one: ": {{count}} movimentação salva neste aparelho", other: ": {{count}} movimentações salvas neste aparelho" }, { count: movimentacoesVisiveis.length })}
+      {formatDateTime(primeiraPagina?.atualizadoEm) ? t("livestock.atualizadoEm", ", atualizado em {{atualizadoEm}}", { atualizadoEm: formatDateTime(primeiraPagina.atualizadoEm) }) : t("livestock.semDataDeAtualizacao", ", sem data de atualização")}
+      {t("livestock.copiaParcialOrdenadaPelasDatasDisponiveisNo", "; cópia parcial ordenada pelas datas disponíveis no aparelho (data da ocorrência gravada e hora de cadastro), que pode diferir da ordem do servidor; podem estar desatualizadas")}
       {primeiraPagina?.brutos >= LIMITE_CACHE_MOVIMENTACOES
-        ? ` e limitadas às ${LIMITE_CACHE_MOVIMENTACOES} mais recentes da conta`
+        ? t("livestock.eLimitadasAsMaisRecentesDaConta", " e limitadas às {{LIMITE_CACHE_MOVIMENTACOES}} mais recentes da conta", { LIMITE_CACHE_MOVIMENTACOES })
         : ''}
-      . A lista será atualizada quando a conexão voltar.
+      {t("livestock.aListaSeraAtualizadaQuandoAConexao", ". A lista será atualizada quando a conexão voltar.")}
     </div>
   );
 
   const avisoDeCobertura = historico.outrasFontes > 0 && (
     <div role="note" data-testid="aviso-cobertura" className="mx-2 mt-2 rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] px-2 py-1.5 text-[11px] text-[color:var(--ds-texto-2)]">
-      Nutrição, medicamentos, sanidade e manejo técnico vêm dos registros salvos neste aparelho e são ordenados junto com as
-      movimentações carregadas.
+      {t("livestock.nutricaoMedicamentosSanidadeEManejoTecnicoVem", "Nutrição, medicamentos, sanidade e manejo técnico vêm dos registros salvos neste aparelho e são ordenados junto com as movimentações carregadas.")}
       {historico.adiados > 0
-        ? ` ${historico.adiados} registro${historico.adiados === 1 ? '' : 's'} mais antigo${historico.adiados === 1 ? '' : 's'} aparece${historico.adiados === 1 ? '' : 'm'} ao carregar mais movimentações.`
+        ? t("livestock.registrosMaisAntigosAparecemAoCarregarMais", { one: " {{count}} registro mais antigo aparece ao carregar mais movimentações.", other: " {{count}} registros mais antigos aparecem ao carregar mais movimentações." }, { count: historico.adiados })
         : ''}
     </div>
   );
@@ -485,8 +488,8 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-[11px] text-[color:var(--ds-texto-2)]">
         <span>
           {origem === 'servidor' && totalServidor !== null
-            ? `Movimentações: ${movimentacoesVisiveis.length} de ${totalServidor}`
-            : `Movimentações em cache: ${movimentacoesVisiveis.length}`}
+            ? t("livestock.movimentacoesDe", "Movimentações: {{nMovimentacoesVisiveis}} de {{totalServidor}}", { nMovimentacoesVisiveis: movimentacoesVisiveis.length, totalServidor })
+            : t("livestock.movimentacoesEmCache", "Movimentações em cache: {{nMovimentacoesVisiveis}}", { nMovimentacoesVisiveis: movimentacoesVisiveis.length })}
         </span>
         {movimentacoesQuery.hasNextPage && (
           <Button
@@ -497,13 +500,13 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
             disabled={movimentacoesQuery.isFetchingNextPage}
             onClick={() => movimentacoesQuery.fetchNextPage()}
           >
-            {movimentacoesQuery.isFetchingNextPage ? 'Carregando...' : 'Carregar mais'}
+            {movimentacoesQuery.isFetchingNextPage ? t("common.carregando2", "Carregando...") : t("livestock.carregarMais", "Carregar mais")}
           </Button>
         )}
       </div>
       {movimentacoesQuery.isFetchNextPageError && (
         <div role="alert" className="px-1 pt-1 text-[11px] text-[color:var(--ds-erro)]">
-          Não foi possível carregar a próxima página. {getApiErrorMessage(movimentacoesQuery.error, '')}
+          {tn("livestock.naoFoiPossivelCarregarAProximaPagina", "Não foi possível carregar a próxima página. {{error}}", { error: getApiErrorMessage(movimentacoesQuery.error, '') })}
         </div>
       )}
     </>
@@ -518,7 +521,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         {cabecalho(null)}
         {noAparelho}
         <Corpo className="p-4">
-          <div role="status" className="text-center text-sm text-[color:var(--ds-texto-2)]">Carregando histórico...</div>
+          <div role="status" className="text-center text-sm text-[color:var(--ds-texto-2)]">{t("livestock.carregandoHistorico", "Carregando histórico...")}</div>
         </Corpo>
       </Moldura>
     );
@@ -531,10 +534,10 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         {noAparelho}
         <Corpo className="p-4">
           <div role="alert" className="space-y-2 py-6 text-center text-sm text-[color:var(--ds-texto-2)]">
-            <div>Não foi possível carregar o histórico.</div>
-            <div className="text-[11px] text-[color:var(--ds-texto-2)]">{getApiErrorMessage(movimentacoesQuery.error, 'Tente novamente em instantes.')}</div>
+            <div>{t("livestock.naoFoiPossivelCarregarOHistorico", "Não foi possível carregar o histórico.")}</div>
+            <div className="text-[11px] text-[color:var(--ds-texto-2)]">{getApiErrorMessage(movimentacoesQuery.error, t("livestock.tenteNovamenteEmInstantes", "Tente novamente em instantes."))}</div>
             <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => movimentacoesQuery.refetch()}>
-              Tentar novamente
+              {t("common.tentarNovamente", "Tentar novamente")}
             </Button>
           </div>
         </Corpo>
@@ -552,8 +555,8 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         <Corpo className="p-4">
           <div className="text-center py-8 text-[color:var(--ds-texto-2)] text-sm">
             {semCacheNoAparelho
-              ? 'Este aparelho ainda não tem movimentações salvas para consulta sem conexão.'
-              : 'Nenhum lançamento encontrado'}
+              ? t("livestock.esteAparelhoAindaNaoTemMovimentacoesSalvas", "Este aparelho ainda não tem movimentações salvas para consulta sem conexão.")
+              : t("livestock.nenhumLancamentoEncontrado2", "Nenhum lançamento encontrado")}
           </div>
           {/* Página só com registros que o mapa não mostra: o "Carregar mais" continua aqui. */}
           {movimentacoesQuery.hasNextPage && rodapeDaLista}
@@ -574,7 +577,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
             {historicoVisivel.map((item) => {
               const tipoExibicao = item.tipo_exibicao || item.tipo;
 
-              const tipoFluxo = item.source === 'movimentacao' ? fluxoNaArea(item.raw, escopoEfetivo === ESCOPO_AREA ? areaId : null) : item.sourceLabel;
+              const tipoFluxo = item.source === 'movimentacao' ? rotuloDoFluxo(fluxoNaArea(item.raw, escopoEfetivo === ESCOPO_AREA ? areaId : null)) : item.sourceLabel;
 
               return (
                 <div key={item.uniqueId} className="border rounded-[var(--ds-r-card)] p-2.5 space-y-1 border-[color:var(--ds-linha)] hover:bg-[var(--ds-superficie-suave)]">
@@ -582,10 +585,10 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="inline-flex items-center rounded-[var(--ds-r-pill)] border px-2.5 py-0.5 font-semibold text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
-                          {item.ocorrencia ? formatDateOnly(item.ocorrencia) : 'Sem data'}
+                          {item.ocorrencia ? formatDateOnly(item.ocorrencia) : t("livestock.semData", "Sem data")}
                         </span>
                         <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
-                          {tipoExibicao}
+                          {ROTULO_DO_TIPO[tipoExibicao] ?? mostrarGravado(tipoExibicao)}
                         </Badge>
                         <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {tipoFluxo}
@@ -593,37 +596,37 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
                         {item.legado && (
                           <span className="inline-flex items-center">
                             <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-aviso-texto)] border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)]">
-                              Vínculo pelo nome
+                              {t("livestock.vinculoPeloNome", "Vínculo pelo nome")}
                             </Badge>
                             {/* D-PROD-568 (item 13): a explicação abre no toque (antes só no `title`). */}
-                            <DicaTocavel titulo="Vínculo pelo nome" dica="Registro antigo sem identificador de lote: vínculo feito pelo nome." />
+                            <DicaTocavel titulo={t("livestock.vinculoPeloNome", "Vínculo pelo nome")} dica={t("livestock.registroAntigoSemIdentificadorDeLoteVinculo", "Registro antigo sem identificador de lote: vínculo feito pelo nome.")} />
                           </span>
                         )}
                       </div>
 
-                      <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{item.lote || 'Sem lote'}</div>
+                      <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{item.lote || t("livestock.semLote", "Sem lote")}</div>
 
                       <div className="space-y-0.5 text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">
-                        {!!item.quantidade && <div><strong>Quantidade:</strong> {item.quantidade} cab</div>}
-                        <div data-testid="ocorrencia"><strong>Ocorrência:</strong> {textoDaOcorrencia(item.ocorrencia)}</div>
-                        <div data-testid="registrado-em"><strong>Registrado em:</strong> {formatDateTime(item.registrado_em) || 'não informado'}</div>
+                        {!!item.quantidade && <div><strong>{t("livestock.quantidade2", "Quantidade:")}</strong> {item.quantidade} cab</div>}
+                        <div data-testid="ocorrencia"><strong>{t("livestock.ocorrencia", "Ocorrência:")}</strong> {textoDaOcorrencia(item.ocorrencia)}</div>
+                        <div data-testid="registrado-em"><strong>{t("livestock.registradoEm", "Registrado em:")}</strong> {formatDateTime(item.registrado_em) || t("livestock.naoInformado", "não informado")}</div>
                         {item.tipo === 'Transferência de Área' && (
-                          <div><strong>Trajeto:</strong> {item.area_origem_nome || '-'} → {item.area_destino_nome || '-'}</div>
+                          <div><strong>{t("livestock.trajeto2", "Trajeto:")}</strong> {item.area_origem_nome || '-'} → {item.area_destino_nome || '-'}</div>
                         )}
-                        {!!item.peso_medio && <div><strong>Peso médio:</strong> {item.peso_medio} kg</div>}
+                        {!!item.peso_medio && <div><strong>{t("livestock.pesoMedio", "Peso médio:")}</strong> {item.peso_medio} kg</div>}
                         {item.linhas_descritas?.length > 0 && (
                           <ul className="list-disc pl-4 space-y-0.5 break-words" data-testid="linhas-do-manejo">
                             {item.linhas_descritas.map((texto, i) => <li key={i}>{texto}</li>)}
                           </ul>
                         )}
-                        {item.participantes?.length > 1 && <div><strong>Lotes envolvidos:</strong> {item.participantes.length}</div>}
+                        {item.participantes?.length > 1 && <div><strong>{t("livestock.lotesEnvolvidos", "Lotes envolvidos:")}</strong> {item.participantes.length}</div>}
                         {item.matrizes?.length > 0 && (
-                          <div data-testid="matrizes-do-nascimento"><strong>Lotes de matrizes da categoria na área:</strong> {item.matrizes.length} (referência da categoria; não identifica a mãe individual)</div>
+                          <div data-testid="matrizes-do-nascimento"><strong>{t("livestock.lotesDeMatrizesDaCategoriaNaArea", "Lotes de matrizes da categoria na área:")}</strong> {tn("livestock.referenciaDaCategoriaNaoIdentificaAMae", "{{nMatrizes}} (referência da categoria; não identifica a mãe individual)", { nMatrizes: item.matrizes.length })}</div>
                         )}
-                        <div><strong>Origem:</strong> {item.sourceLabel}</div>
-                        {!!item.observacoes && <div className="break-words"><strong>Detalhes:</strong> {formatHistoricoObservacoes(item)}</div>}
+                        <div><strong>{t("livestock.origem", "Origem:")}</strong> {item.sourceLabel}</div>
+                        {!!item.observacoes && <div className="break-words"><strong>{t("livestock.detalhes", "Detalhes:")}</strong> {formatHistoricoObservacoes(item)}</div>}
                         {item.source === 'suplementacao' && (
-                          <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Nutrição: para excluir, use o histórico do cocho.</div>
+                          <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">{t("livestock.nutricaoParaExcluirUseOHistoricoDo", "Nutrição: para excluir, use o histórico do cocho.")}</div>
                         )}
                         {item.source === 'movimentacao' && motivoSemExclusao(item.raw) && (
                           <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">{motivoSemExclusao(item.raw)}</div>

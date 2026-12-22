@@ -35,6 +35,7 @@ import { TIPO_ABASTECIMENTO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { comOsDoAparelho } from './lancamentosNoAparelhoService.js';
 import { enviarComPendencia, lerPendenciaLancamento, limparPendenciaLancamento } from './operacaoFinanceiraService.js';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'AbastecimentoBem';
 
@@ -42,7 +43,7 @@ const RESOURCE = 'AbastecimentoBem';
 export const POR_PAGINA_ABASTECIMENTOS = 100;
 
 /** `AGUARDANDO` só existe neste aparelho (D-PROD-691): o servidor ainda não recebeu. */
-export const ROTULO_STATUS_ABASTECIMENTO = Object.freeze({ CONFIRMADO: 'Confirmado', CANCELADO: 'Cancelado', AGUARDANDO: 'Aguardando envio' });
+export const ROTULO_STATUS_ABASTECIMENTO = Object.freeze({ get CONFIRMADO() { return t("machinery.confirmado", "Confirmado"); }, get CANCELADO() { return t("machinery.cancelado2", "Cancelado"); }, get AGUARDANDO() { return t("machinery.aguardandoEnvio", "Aguardando envio"); } });
 
 /** Ações com pendência de `operation_id` (alvo: 'novo' ou o id do abastecimento). */
 export const ACAO_CONFIRMAR = 'criar';
@@ -103,20 +104,17 @@ const armazenamentoDaPendencia = /** @type {Storage} */ (
 /** @param {Storage|null|undefined} storage */
 const storageDaPendencia = (storage) => (storage === undefined ? armazenamentoDaPendencia : storage);
 
-const MENSAGEM_DESCARTE =
-  'Há um envio anterior deste abastecimento sem resposta do servidor — ele pode ter sido gravado. Consulte a lista antes.\n\n' +
-  'Descartar e enviar: abandona o envio anterior e envia este conteúdo.\nManter: nada é enviado agora; repita aquele envio para concluí-lo sem duplicar.';
+const mensagemDescarte = () =>
+  t("machinery.haUmEnvioAnteriorDesteAbastecimentoSem", "Há um envio anterior deste abastecimento sem resposta do servidor — ele pode ter sido gravado. Consulte a lista antes.\n\nDescartar e enviar: abandona o envio anterior e envia este conteúdo.\nManter: nada é enviado agora; repita aquele envio para concluí-lo sem duplicar.");
 
-const MENSAGEM_NOVO_ENVIO =
-  'Há um envio IGUAL a este sem resposta do servidor — ele pode ter sido gravado. Consulte a lista antes.\n\n' +
-  'Enviar como novo: grava OUTRO abastecimento (outra baixa de estoque).\n' +
-  'Manter: nada é enviado agora; consulte a lista ou repita aquele envio ("Repetir o mesmo envio") para concluí-lo sem duplicar.';
+const mensagemNovoEnvio = () =>
+  t("machinery.haUmEnvioIgualAEsteSem", "Há um envio IGUAL a este sem resposta do servidor — ele pode ter sido gravado. Consulte a lista antes.\n\nEnviar como novo: grava OUTRO abastecimento (outra baixa de estoque).\nManter: nada é enviado agora; consulte a lista ou repita aquele envio (\"Repetir o mesmo envio\") para concluí-lo sem duplicar.");
 
 /** Perguntas com textos de ABASTECIMENTO (ignoram a mensagem genérica da Central). */
 const perguntarDescarte = () =>
-  confirmar({ titulo: 'Envio anterior sem resposta', descricao: MENSAGEM_DESCARTE, textoConfirmar: 'Descartar e enviar', textoCancelar: 'Manter', perigo: true });
+  confirmar({ titulo: t("machinery.envioAnteriorSemResposta", "Envio anterior sem resposta"), descricao: mensagemDescarte(), textoConfirmar: t("machinery.descartarEEnviar", "Descartar e enviar"), textoCancelar: t("machinery.manter", "Manter"), perigo: true });
 const perguntarNovoEnvio = () =>
-  confirmar({ titulo: 'Envio igual sem resposta', descricao: MENSAGEM_NOVO_ENVIO, textoConfirmar: 'Enviar como novo', textoCancelar: 'Manter', perigo: true });
+  confirmar({ titulo: t("machinery.envioIgualSemResposta", "Envio igual sem resposta"), descricao: mensagemNovoEnvio(), textoConfirmar: t("machinery.enviarComoNovo", "Enviar como novo"), textoCancelar: t("machinery.manter", "Manter"), perigo: true });
 
 /** @param {unknown} v */
 const textoOuIndefinido = (v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);

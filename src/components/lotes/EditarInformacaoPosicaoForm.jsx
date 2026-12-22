@@ -8,7 +8,9 @@ import LancField from "@/components/cadastro/base1/LancField";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { mensagemErroInformacaoPosicao, salvarInformacaoPosicao, valoresDaPosicao } from "@/services/informacaoPosicaoService";
 import { ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
-import { categoriaDoGrupo, nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { categoriaDoGrupo, categoriaDoGrupoNaTela, nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { t } from "@/lib/i18n";
+import { mostrarGravado, mostrarListaGravada } from "@/lib/i18n/gravados";
 
 const FL = LancField;
 /** O Input do shadcn não declara as props nativas no JSDoc. */
@@ -53,8 +55,8 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
     setErro(null);
     try {
       const r = await salvarInformacaoPosicao({ posicao, valores, empresaId: empresaSelecionadaId, ...(enviar ? { enviar } : {}) });
-      if (!r.alterados?.length) toast.info("Nada mudou. Nada foi gravado.");
-      else toast.success("Informações do grupo salvas.");
+      if (!r.alterados?.length) toast.info(t("livestock.nadaMudouNadaFoiGravado", "Nada mudou. Nada foi gravado."));
+      else toast.success(t("livestock.informacoesDoGrupoSalvas", "Informações do grupo salvas."));
       onSalvo(r.posicao ?? posicao);
     } catch (e) {
       const mensagem = e?.mensagemTela || mensagemErroInformacaoPosicao(e);
@@ -68,25 +70,25 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
   return (
     <LancLoteForm onSubmit={(e) => { e.preventDefault(); handleSalvar(); }}>
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
-      <Cartao titulo="Informações do grupo">
+      <Cartao titulo={t("livestock.informacoesDoGrupo", "Informações do grupo")}>
       <Nota data-testid="info-posicao-alvo">
-        Grupo: <strong>{nomeDoGrupo(posicao)}</strong> · Área: <strong>{texto(posicao.area_atual_nome)}</strong> · {posicao.quantidade_cabecas ?? 0} cab
+        {t("livestock.grupo", "Grupo:")} <strong>{nomeDoGrupo(posicao)}</strong> {t("livestock.area", "· Área:")} <strong>{texto(posicao.area_atual_nome)}</strong> · {posicao.quantidade_cabecas ?? 0} cab
       </Nota>
 
-      <fieldset className="mk-ll__grade" aria-label="Informações do grupo (editáveis)">
-        <FL label="Nome do grupo" required>
-          <Input value={valores.nome} onChange={mudar("nome")} className={LL_CTL} aria-label="Nome do grupo" />
+      <fieldset className="mk-ll__grade" aria-label={t("livestock.informacoesDoGrupoEditaveis", "Informações do grupo (editáveis)")}>
+        <FL label={t("livestock.nomeDoGrupo", "Nome do grupo")} required>
+          <Input value={valores.nome} onChange={mudar("nome")} className={LL_CTL} aria-label={t("livestock.nomeDoGrupo", "Nome do grupo")} />
         </FL>
         {!modeloNovo && <>
-        <FL label="Identificador (nome)">
-          <Input value={valores.identificador_nome} onChange={mudar("identificador_nome")} className={LL_CTL} aria-label="Identificador (nome)" />
+        <FL label={t("livestock.identificadorNome", "Identificador (nome)")}>
+          <Input value={valores.identificador_nome} onChange={mudar("identificador_nome")} className={LL_CTL} aria-label={t("livestock.identificadorNome", "Identificador (nome)")} />
         </FL>
-        <FL label="Identificador (sigla)">
-          <Input value={valores.identificador_sigla} onChange={mudar("identificador_sigla")} className={LL_CTL} aria-label="Identificador (sigla)" />
+        <FL label={t("livestock.identificadorSigla", "Identificador (sigla)")}>
+          <Input value={valores.identificador_sigla} onChange={mudar("identificador_sigla")} className={LL_CTL} aria-label={t("livestock.identificadorSigla", "Identificador (sigla)")} />
         </FL>
-        <FL label="Identificador (cor)">
-          <B1Select value={valores.identificador_cor} onChange={mudar("identificador_cor")} className={LL_CTL} aria-label="Identificador (cor)">
-            <option value="">Sem cor</option>
+        <FL label={t("livestock.identificadorCor", "Identificador (cor)")}>
+          <B1Select value={valores.identificador_cor} onChange={mudar("identificador_cor")} className={LL_CTL} aria-label={t("livestock.identificadorCor", "Identificador (cor)")}>
+            <option value="">{t("livestock.semCor", "Sem cor")}</option>
             {corAtualForaDaLista && <option value={valores.identificador_cor}>{valores.identificador_cor}</option>}
             {CORES_DISPONIVEIS.map((c) => <option key={c.cor} value={c.cor}>{c.nome}</option>)}
           </B1Select>
@@ -95,28 +97,28 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
       </fieldset>
       </Cartao>
 
-      <Cartao titulo={modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"}>
-      <fieldset className="mk-ll__grade" aria-label={modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"} data-testid="info-posicao-somente-leitura">
+      <Cartao titulo={modeloNovo ? t("livestock.dadosDoGrupoSomenteLeitura", "Dados do grupo (somente leitura)") : t("livestock.origemECadastroDaEntradaSomenteLeitura", "Origem e cadastro da entrada (somente leitura)")}>
+      <fieldset className="mk-ll__grade" aria-label={modeloNovo ? t("livestock.dadosDoGrupoSomenteLeitura", "Dados do grupo (somente leitura)") : t("livestock.origemECadastroDaEntradaSomenteLeitura", "Origem e cadastro da entrada (somente leitura)")} data-testid="info-posicao-somente-leitura">
         <dl className="mk-lt__dados">
-          {!modeloNovo && <><dt>Nº do lote</dt><dd>{texto(posicao.numero_lote)}</dd></>}
-          <dt>Categoria</dt><dd>{texto(categoriaDoGrupo(posicao))}</dd>
-          <dt>Sexo</dt><dd>{texto(posicao.sexo)}</dd>
-          {posicao.categoria_manejo_nome && categoriaDoGrupo(posicao) !== String(posicao.categoria_manejo_nome).trim() && <><dt>Categoria de manejo</dt><dd>{texto(posicao.categoria_manejo_nome)}</dd></>}
-          <dt>Cabeças</dt><dd>{texto(posicao.quantidade_cabecas)}</dd>
-          <dt>Peso médio (kg)</dt><dd>{texto(posicao.peso_medio_kg)}</dd>
-          <dt>Sistema produtivo</dt><dd>{texto(posicao.sistema_produtivo)}</dd>
-          <dt>Data de entrada</dt><dd>{dataBr(posicao.data_entrada)}</dd>
+          {!modeloNovo && <><dt>{t("livestock.nDoLote", "Nº do lote")}</dt><dd>{texto(posicao.numero_lote)}</dd></>}
+          <dt>{t("common.categoria", "Categoria")}</dt><dd>{texto(categoriaDoGrupoNaTela(posicao))}</dd>
+          <dt>{t("livestock.sexo", "Sexo")}</dt><dd>{texto(mostrarGravado(posicao.sexo))}</dd>
+          {posicao.categoria_manejo_nome && categoriaDoGrupo(posicao) !== String(posicao.categoria_manejo_nome).trim() && <><dt>{t("livestock.categoriaDeManejo", "Categoria de manejo")}</dt><dd>{texto(posicao.categoria_manejo_nome)}</dd></>}
+          <dt>{t("livestock.cabecas", "Cabeças")}</dt><dd>{texto(posicao.quantidade_cabecas)}</dd>
+          <dt>{t("livestock.pesoMedioKg", "Peso médio (kg)")}</dt><dd>{texto(posicao.peso_medio_kg)}</dd>
+          <dt>{t("livestock.sistemaProdutivo", "Sistema produtivo")}</dt><dd>{texto(mostrarListaGravada(posicao.sistema_produtivo))}</dd>
+          <dt>{t("livestock.dataDeEntrada", "Data de entrada")}</dt><dd>{dataBr(posicao.data_entrada)}</dd>
         </dl>
       </fieldset>
       <Nota alerta>
         {modeloNovo
-          ? "Muda só o nome deste grupo nesta área. O identificador muda pelo manejo Identificador. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria."
-          : "Muda só este grupo nesta área. Não altera o Cadastro de Lotes, o saldo nem o histórico. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria. Se o nome for trocado depois no Cadastro de Lotes, ele volta a valer para os grupos desta entrada."}
+          ? t("livestock.mudaSoONomeDesteGrupoNesta", "Muda só o nome deste grupo nesta área. O identificador muda pelo manejo Identificador. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria.")
+          : t("livestock.mudaSoEsteGrupoNestaAreaNao", "Muda só este grupo nesta área. Não altera o Cadastro de Lotes, o saldo nem o histórico. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria. Se o nome for trocado depois no Cadastro de Lotes, ele volta a valer para os grupos desta entrada.")}
       </Nota>
       {erro && <p role="alert" className="mk-ll__texto text-[color:var(--ds-erro)]">{erro}</p>}
       </Cartao>
 
-      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao="Salvar" textoEnviando="Salvando..." enviando={enviando} />
+      <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao={t("common.salvar", "Salvar")} textoEnviando={t("livestock.salvando", "Salvando...")} enviando={enviando} />
     </LancLoteForm>
   );
 }

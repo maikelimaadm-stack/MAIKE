@@ -10,6 +10,7 @@ import { render, screen, fireEvent, cleanup, act } from "@testing-library/react"
 import { readFileSync } from "node:fs";
 import MobileSheet from "@/components/common/MobileSheet";
 import { useLancLoteDialogo, LancLoteDialogo, LancLoteForm, LancLoteRodape, LancLoteItem, LancLoteSegmento } from "@/components/lotes/LancamentoLoteUi";
+import { semTraducao } from "./helpers/semTraducao";
 
 afterEach(cleanup);
 
@@ -75,7 +76,7 @@ describe("LancLoteDialogo (D-PROD-115)", () => {
   });
 
   it("D-PROD-440 (fatia 4): o Mover não pede a sobra do cocho (a etapa de fechamento do consumo saiu)", () => {
-    const fonte = readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8");
+    const fonte = semTraducao(readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8"));
     expect(fonte).not.toMatch(/Sobra no cocho \(kg\)|saldoFisicoMaximo|fechamento_consumo|Fechar Consumos e Continuar/);
   });
 
@@ -124,7 +125,7 @@ describe("LancLoteDialogo (D-PROD-115)", () => {
 
   it("D-PROD-116: as listas dos lançamentos de lote são as do cadastro (B1Select), não o Select genérico", () => {
     for (const f of ["Abate", "Morte", "Nascimento", "Pesagem", "MudancaCategoria", "MovimentacaoLote"]) {
-      const fonte = readFileSync(`src/components/lotes/Formulario${f}.jsx`, "utf8");
+      const fonte = semTraducao(readFileSync(`src/components/lotes/Formulario${f}.jsx`, "utf8"));
       expect(fonte, f).not.toMatch(/@\/components\/ui\/select/);
       // D-PROD-433/434: Pesagem, Morte e Nascimento não têm mais lista (linhas e botões de escolha).
       if (!["Pesagem", "Morte", "Nascimento"].includes(f)) expect(fonte, f).toMatch(/<B1Select\b/);
@@ -154,21 +155,21 @@ describe("LancLoteDialogo (D-PROD-115)", () => {
   });
 
   it("D-PROD-117: históricos do lote abrem no diálogo padrão e a suplementação não repete o título", () => {
-    const detalhes = readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8");
+    const detalhes = semTraducao(readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8"));
     expect(detalhes).toMatch(/<LancLoteDialogo[^>]*titulo="Histórico de Movimentação"[^>]*somenteLeitura/);
     expect(detalhes).toMatch(/<LancLoteDialogo[^>]*titulo="Histórico de Suplementação"[^>]*somenteLeitura/);
-    const supl = readFileSync("src/components/suplementacao/HistoricoSuplementacaoLote.jsx", "utf8");
+    const supl = semTraducao(readFileSync("src/components/suplementacao/HistoricoSuplementacaoLote.jsx", "utf8"));
     expect(supl).not.toMatch(/Histórico de Suplementação - /);
     expect(supl).not.toMatch(/@\/components\/ui\/select/);
   });
 
   it("os lançamentos de lote não têm mais cartão com cabeçalho próprio (sem cabeçalho duplicado)", () => {
     for (const f of ["Abate", "Morte", "Nascimento", "Pesagem", "MudancaCategoria", "MovimentacaoLote"]) {
-      const fonte = readFileSync(`src/components/lotes/Formulario${f}.jsx`, "utf8");
+      const fonte = semTraducao(readFileSync(`src/components/lotes/Formulario${f}.jsx`, "utf8"));
       expect(fonte, f).not.toMatch(/<CardHeader|<CardTitle/);
       expect(fonte, f).toMatch(/LancLoteRodape/);
     }
-    const detalhes = readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8");
+    const detalhes = semTraducao(readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8"));
     for (const t of ["Registrar Morte", "Registrar Saída", "Registrar Nascimento", "Registrar Pesagem", "Mudança de Categoria", "Mover Lotes"]) {
       expect(detalhes, t).toMatch(new RegExp(`<LancLoteDialogo(?:(?!</?LancLoteDialogo)[\\s\\S])*?titulo="${t}"`));
     }

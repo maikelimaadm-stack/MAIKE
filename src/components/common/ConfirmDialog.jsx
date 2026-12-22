@@ -3,6 +3,7 @@ import { Trash2, X } from "lucide-react";
 import { Dialog, DialogPortal } from "@/components/ui/dialog";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 /**
  * Pedido de confirmação — sempre no centro da tela.
@@ -15,11 +16,11 @@ import { cn } from "@/lib/utils";
 export default function ConfirmDialog({
   open,
   onOpenChange,
-  title = "Confirme a exclusão",
-  description = "Tem certeza que deseja excluir este item? Esta ação não pode ser desfeita.",
+  title = t("common.confirmeAExclusao", "Confirme a exclusão"),
+  description = t("common.temCertezaQueDesejaExcluirEsteItem", "Tem certeza que deseja excluir este item? Esta ação não pode ser desfeita."),
   onConfirm,
-  confirmText = "Excluir",
-  cancelText = "Cancelar",
+  confirmText = t("common.excluir", "Excluir"),
+  cancelText = t("common.cancelar", "Cancelar"),
   variant = "default",
   soInformar = false,
 }) {

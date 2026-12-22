@@ -16,10 +16,11 @@
  *   massa seca (kg MS/ha) = matéria verde × MS% ÷ 100.
  */
 import { digitadoComVirgula } from "../../lib/regional/formato.js";
+import { t } from "../../lib/i18n/estado.js";
 
 export const METODOS = Object.freeze(['REGUA', 'OLHO']);
 export const SITUACOES = Object.freeze(['RAPADO', 'DESCANSO', 'PRONTO', 'PASSOU']);
-export const ROTULO_SITUACAO = Object.freeze({ RAPADO: 'Rapado', DESCANSO: 'Descanso', PRONTO: 'Pronto', PASSOU: 'Passou do ponto' });
+export const ROTULO_SITUACAO = Object.freeze({ get RAPADO() { return t("livestock.rapado", "Rapado"); }, get DESCANSO() { return t("livestock.descanso", "Descanso"); }, get PRONTO() { return t("livestock.pronto", "Pronto"); }, get PASSOU() { return t("livestock.passouDoPonto", "Passou do ponto"); } });
 /** Acima de entrada × FATOR_PASSOU o pasto "passou do ponto" (decisão do proprietário: 20%). */
 export const FATOR_PASSOU = 1.2;
 export const LEITURA_MAXIMA_CM = 500;

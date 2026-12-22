@@ -10,6 +10,7 @@ import { guardarFotosDaTarefa, enviarOuSepararFotos, avisoDeFotosQueNaoCouberam,
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
 import { AVISO_DA_TAREFA_AO_MAPA } from "@/lib/tarefas/avisoDaTarefaAoMapa";
+import { t } from "@/lib/i18n";
 
 /**
  * @typedef {{ tarefa: any | null, voltarParaLista: boolean }} FormularioDaTarefa
@@ -116,7 +117,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       const criada = await criarTarefa({
         ...payload,
         historico_evento: 'Criação',
-        historico_descricao: 'Tarefa criada pelo mapa.',
+        historico_descricao: "Tarefa criada pelo mapa.",
         historico_data_evento: new Date().toISOString(),
       });
       const fotosGuardadas = paraGuardar.length ? await guardarFotosDaTarefa(criada.id, paraGuardar) : 0;
@@ -130,10 +131,10 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       // D-PROD-319: sem internet a tarefa entra na fila de envio (com o id do aparelho) e sobe sozinha.
       toast.success(
         criada?._isOffline
-          ? `Tarefa salva no aparelho${criada?._fotosGuardadas ? ' com as fotos' : ''} — vai ao servidor quando a internet voltar.`
+          ? (criada?._fotosGuardadas ? t("activities.tarefaSalvaNoAparelhoComAsFotos", "Tarefa salva no aparelho com as fotos — vai ao servidor quando a internet voltar.") : t("activities.tarefaSalvaNoAparelhoVaiAoServidor", "Tarefa salva no aparelho — vai ao servidor quando a internet voltar."))
           : criada?._fotosGuardadas
-            ? 'Tarefa criada! As fotos ficaram no celular e sobem quando a internet firmar.'
-            : 'Tarefa criada!'
+            ? t("activities.tarefaCriadaAsFotosFicaramNoCelular", "Tarefa criada! As fotos ficaram no celular e sobem quando a internet firmar.")
+            : t("activities.tarefaCriada", "Tarefa criada!")
       );
       const perdidasNaCriacao = avisoDeFotosQueNaoCouberam(criada?._fotosPerdidas ?? 0);
       if (perdidasNaCriacao) toast.warning(perdidasNaCriacao);
@@ -149,7 +150,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
         fecharFormulario();
         return;
       }
-      toast.error(`Erro ao salvar tarefa: ${getApiErrorMessage(err, 'Tente novamente')}`);
+      toast.error(t("activities.erroAoSalvarTarefa", "Erro ao salvar tarefa: {{err}}", { err: getApiErrorMessage(err, t("activities.tenteNovamente", "Tente novamente")) }));
     }
   });
 
@@ -162,7 +163,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       // Concluir…). Por segurança, o status nunca vai na edição.
       const { status: _semStatus, ...semStatus } = payload;
       const evento = mudouLocal ? 'Mudança de Local' : 'Edição';
-      const descricao = mudouLocal ? 'Local da tarefa alterado pelo mapa.' : 'Tarefa atualizada pelo mapa.';
+      const descricao = mudouLocal ? "Local da tarefa alterado pelo mapa." : "Tarefa atualizada pelo mapa.";
       const atualizada = await atualizarTarefa(
         id,
         {
@@ -186,17 +187,17 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: AVISO_DA_TAREFA_AO_MAPA }));
       toast.success(
         atualizada?._isOffline
-          ? `Alteração salva no aparelho${atualizada?._fotosGuardadas ? ' com as fotos' : ''} — vai ao servidor quando a internet voltar.`
+          ? (atualizada?._fotosGuardadas ? t("activities.alteracaoSalvaNoAparelhoComAsFotos", "Alteração salva no aparelho com as fotos — vai ao servidor quando a internet voltar.") : t("activities.alteracaoSalvaNoAparelhoVaiAoServidor", "Alteração salva no aparelho — vai ao servidor quando a internet voltar."))
           : atualizada?._fotosGuardadas
-            ? 'Tarefa atualizada! As fotos ficaram no celular e sobem quando a internet firmar.'
-            : 'Tarefa atualizada!'
+            ? t("activities.tarefaAtualizadaAsFotosFicaramNoCelular", "Tarefa atualizada! As fotos ficaram no celular e sobem quando a internet firmar.")
+            : t("activities.tarefaAtualizada2", "Tarefa atualizada!")
       );
       const perdidasNaEdicao = avisoDeFotosQueNaoCouberam(atualizada?._fotosPerdidas ?? 0);
       if (perdidasNaEdicao) toast.warning(perdidasNaEdicao);
       fecharFormulario();
     },
     onError: (err) => {
-      toast.error(`Erro ao atualizar tarefa: ${err?.message || 'Tente novamente'}`);
+      toast.error(t("activities.erroAoAtualizarTarefa", "Erro ao atualizar tarefa: {{message}}", { message: err?.message || t("activities.tenteNovamente", "Tente novamente") }));
     }
   });
 
@@ -256,7 +257,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
     return (
       <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-4 flex items-center gap-3">
         <div className="animate-spin w-5 h-5 border-2 border-[var(--ds-acento)] border-t-transparent rounded-full" />
-        <span className="text-xs font-medium text-[var(--ds-texto)]">Carregando tarefas...</span>
+        <span className="text-xs font-medium text-[var(--ds-texto)]">{t("activities.carregandoTarefas", "Carregando tarefas...")}</span>
       </div>
     );
   }
@@ -264,7 +265,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
   return (
     <ResumoTarefasMapa
       tarefas={tarefas}
-      titulo="Tarefas"
+      titulo={t("activities.tarefas", "Tarefas")}
       sub={panelSubtitulo}
       hoje={hoje}
       fuso={fuso}

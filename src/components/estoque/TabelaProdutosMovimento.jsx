@@ -2,6 +2,7 @@ import React from "react";
 import { X } from "lucide-react";
 import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
 import { B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-285 — a lista de produtos do "Novo movimento" do Estoque no MESMO desenho da tabela "Áreas" do cadastro de
@@ -32,8 +33,8 @@ export default function TabelaProdutosMovimento({ prefixo, linhas, colunas, celu
       <button
         type="button"
         className="tb-btn tb-btn-icon"
-        aria-label={`Remover o produto ${i + 1}`}
-        title="Tirar do movimento"
+        aria-label={t("inventory.removerOProduto", "Remover o produto {{i}}", { i: i + 1 })}
+        title={t("inventory.tirarDoMovimento", "Tirar do movimento")}
         onClick={() => onRemover(i)}
         data-testid={`${prefixo}-linha-${i}-remover`}
       >
@@ -52,8 +53,8 @@ export default function TabelaProdutosMovimento({ prefixo, linhas, colunas, celu
           return (
             <li key={linha.chave ?? i} className="min-w-0" data-testid={`${prefixo}-linha-${i}`}>
               <B1TituloInterno
-                titulo={`Produto ${i + 1}`}
-                acao={podeRemover ? { rotulo: "Tirar", tom: "erro", onClick: () => onRemover(i), ariaLabel: `Remover o produto ${i + 1}`, titulo: "Tirar do movimento", testId: `${prefixo}-linha-${i}-remover` } : null}
+                titulo={t("inventory.produto2", "Produto {{i}}", { i: i + 1 })}
+                acao={podeRemover ? { rotulo: t("inventory.tirar", "Tirar"), tom: "erro", onClick: () => onRemover(i), ariaLabel: t("inventory.removerOProduto", "Remover o produto {{i}}", { i: i + 1 }), titulo: t("inventory.tirarDoMovimento", "Tirar do movimento"), testId: `${prefixo}-linha-${i}-remover` } : null}
               />
               {colunas.map((c) => (
                 <React.Fragment key={c.id}>{celula(linha, i, c.id)}</React.Fragment>
@@ -81,7 +82,7 @@ export default function TabelaProdutosMovimento({ prefixo, linhas, colunas, celu
                 {c.titulo}
               </th>
             ))}
-            <th scope="col" className="b1-tipo-tabela__acoes" aria-label="Tirar" />
+            <th scope="col" className="b1-tipo-tabela__acoes" aria-label={t("inventory.tirar", "Tirar")} />
           </tr>
         </thead>
         <tbody>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 
 import { canalDoApp } from "@/lib/app/canalDoApp";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-381 — o selo "TESTE" no canto da tela do APK de teste: quem usa sabe que está na versão de teste (as
@@ -35,7 +36,7 @@ export default function SeloDeTeste() {
   return (
     <div
       data-testid="selo-de-teste"
-      aria-label="Versão de teste"
+      aria-label={t("common.versaoDeTeste", "Versão de teste")}
       style={{
         position: "fixed",
         left: "50%",
@@ -52,7 +53,7 @@ export default function SeloDeTeste() {
         boxShadow: "0 1px 3px rgba(0,0,0,0.35)",
       }}
     >
-      {numero ? `TESTE ${numero}` : "TESTE"}
+      {numero ? t("common.teste2", "TESTE {{numero}}", { numero }) : t("common.teste", "TESTE")}
     </div>
   );
 }

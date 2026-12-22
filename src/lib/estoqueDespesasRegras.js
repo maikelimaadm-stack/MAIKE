@@ -5,6 +5,7 @@
  */
 
 import { deUnidades, lerNumeroLocal, paraUnidades, somar } from './dinheiroDecimal.js';
+import { t } from '@/lib/i18n';
 
 export const LOCALE_DESPESA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 /** O mesmo teto do servidor (`MAX_DESPESAS`). */
@@ -14,22 +15,22 @@ export const LIMITES_DESPESA = Object.freeze({ inteiros: 14, casas: 4 });
 export const TAMANHO_DESCRICAO_DESPESA = 120;
 
 export const TIPOS_DESPESA = Object.freeze([
-  { value: 'FRETE', label: 'Frete' },
-  { value: 'SEGURO', label: 'Seguro' },
-  { value: 'IMPOSTO', label: 'Imposto' },
-  { value: 'DESCARGA', label: 'Descarga' },
-  { value: 'OUTRA', label: 'Outra' },
+  { value: 'FRETE', get label() { return t("inventory.frete", "Frete"); } },
+  { value: 'SEGURO', get label() { return t("inventory.seguro", "Seguro"); } },
+  { value: 'IMPOSTO', get label() { return t("inventory.imposto", "Imposto"); } },
+  { value: 'DESCARGA', get label() { return t("inventory.descarga", "Descarga"); } },
+  { value: 'OUTRA', get label() { return t("inventory.outra", "Outra"); } },
 ]);
 
 export const CRITERIOS_DESPESA = Object.freeze([
-  { value: 'VALOR', label: 'Pelo valor' },
-  { value: 'QUANTIDADE', label: 'Pela quantidade' },
+  { value: 'VALOR', get label() { return t("inventory.peloValor", "Pelo valor"); } },
+  { value: 'QUANTIDADE', get label() { return t("inventory.pelaQuantidade", "Pela quantidade"); } },
 ]);
 
 /** @param {string} tipo */
 export const rotuloDoTipoDespesa = (tipo) => TIPOS_DESPESA.find((t) => t.value === tipo)?.label ?? String(tipo ?? '');
 /** @param {string} criterio */
-export const rotuloDoCriterio = (criterio) => (criterio === 'QUANTIDADE' ? 'Rateio pela quantidade' : 'Rateio pelo valor');
+export const rotuloDoCriterio = (criterio) => (criterio === 'QUANTIDADE' ? t("inventory.rateioPelaQuantidade", "Rateio pela quantidade") : t("inventory.rateioPeloValor", "Rateio pelo valor"));
 
 const tamanho = (/** @type {unknown} */ t) => [...String(t ?? '').trim()].length;
 /**
@@ -40,8 +41,8 @@ const tamanho = (/** @type {unknown} */ t) => [...String(t ?? '').trim()].length
 export const COBRANCA_NESTE_DOCUMENTO = 'NESTE_DOCUMENTO';
 export const COBRANCA_FORA = 'FORA_DO_DOCUMENTO';
 export const COBRANCAS_DESPESA = Object.freeze([
-  { value: COBRANCA_NESTE_DOCUMENTO, label: 'Neste lançamento' },
-  { value: COBRANCA_FORA, label: 'À parte (só no custo)' },
+  { value: COBRANCA_NESTE_DOCUMENTO, get label() { return t("inventory.nesteLancamento", "Neste lançamento"); } },
+  { value: COBRANCA_FORA, get label() { return t("inventory.aParteSoNoCusto", "À parte (só no custo)"); } },
 ]);
 const lerValor = (/** @type {string} */ texto, /** @type {ContextoDespesa} */ c = {}) => lerNumeroLocal(texto, c.locale ?? LOCALE_DESPESA, c.limites ?? LIMITES_DESPESA);
 
@@ -86,16 +87,16 @@ export const validarDespesas = (linhas, c = {}) => {
   /** @type {Record<string, string>} */
   const erros = {};
   const lista = Array.isArray(linhas) ? linhas : [];
-  if (lista.length > MAX_DESPESAS) erros.despesas = `No máximo ${MAX_DESPESAS} despesas por entrada.`;
+  if (lista.length > MAX_DESPESAS) erros.despesas = t("inventory.noMaximoDespesasPorEntrada", "No máximo {{MAX_DESPESAS}} despesas por entrada.", { MAX_DESPESAS });
   lista.forEach((d, i) => {
     const p = `despesas.${i}.`;
-    if (!TIPOS_DESPESA.some((t) => t.value === d.tipo)) erros[`${p}tipo`] = 'Escolha o tipo.';
+    if (!TIPOS_DESPESA.some((t) => t.value === d.tipo)) erros[`${p}tipo`] = t("inventory.escolhaOTipo2", "Escolha o tipo.");
     const valor = lerValor(d.valor, c);
-    if (!valor.ok) erros[`${p}valor`] = valor.motivo === 'vazio' ? 'Informe o valor.' : casas ? `Valor inválido (até ${casas} casas decimais).` : 'Valor inválido (esta moeda não tem casas decimais).';
-    else if (!/[1-9]/.test(String(valor.valor))) erros[`${p}valor`] = 'O valor deve ser maior que zero.';
-    if (d.tipo === 'OUTRA' && !tamanho(d.descricao)) erros[`${p}descricao`] = 'Descreva a despesa.';
-    if (tamanho(d.descricao) > TAMANHO_DESCRICAO_DESPESA) erros[`${p}descricao`] = `No máximo ${TAMANHO_DESCRICAO_DESPESA} caracteres.`;
-    if (tamanho(d.documento_numero) > 64) erros[`${p}documento_numero`] = 'No máximo 64 caracteres.';
+    if (!valor.ok) erros[`${p}valor`] = valor.motivo === 'vazio' ? t("inventory.informeOValor", "Informe o valor.") : casas ? t("common.valorInvalidoAteCasasDecimais", "Valor inválido (até {{casas}} casas decimais).", { casas }) : t("common.valorInvalidoEstaMoedaNaoTemCasas", "Valor inválido (esta moeda não tem casas decimais).");
+    else if (!/[1-9]/.test(String(valor.valor))) erros[`${p}valor`] = t("inventory.oValorDeveSerMaiorQueZero", "O valor deve ser maior que zero.");
+    if (d.tipo === 'OUTRA' && !tamanho(d.descricao)) erros[`${p}descricao`] = t("inventory.descrevaADespesa", "Descreva a despesa.");
+    if (tamanho(d.descricao) > TAMANHO_DESCRICAO_DESPESA) erros[`${p}descricao`] = t("inventory.noMaximoCaracteres", "No máximo {{TAMANHO_DESCRICAO_DESPESA}} caracteres.", { TAMANHO_DESCRICAO_DESPESA });
+    if (tamanho(d.documento_numero) > 64) erros[`${p}documento_numero`] = t("inventory.noMaximo64Caracteres", "No máximo 64 caracteres.");
   });
   return erros;
 };

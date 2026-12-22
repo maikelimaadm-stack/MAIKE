@@ -24,6 +24,7 @@ import {
 import { CODIGO_ENVIO_PENDENTE, codigoDoServidor, ehRecusaDefinitiva, ehResultadoIncerto } from "@/services/operacaoFinanceiraService";
 import SimNao from "@/components/common/SimNao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { t, tn } from "@/lib/i18n";
 
 /** Campo de texto das janelas (motivo do cancelamento): o desenho do campo do motor Base1. */
 export const CTL_DIALOGO = "b1-janela__ctl";
@@ -83,11 +84,10 @@ export function AvisoEnvioAbastecimento({ estado, onRepetir = null, onConsultar 
     return (
       <div role="alert" data-testid="resultado-incerto" className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]">
         <p className="flex items-center gap-1.5 font-semibold">
-          <AlertTriangle size={16} aria-hidden /> Resultado incerto — consulte antes de repetir
+          <AlertTriangle size={16} aria-hidden /> {t("machinery.resultadoIncertoConsulteAntesDeRepetir", "Resultado incerto — consulte antes de repetir")}
         </p>
         <p className="mt-1 break-words">
-          Não recebemos a resposta do servidor: {objeto} PODE ter sido gravado. Consulte antes. Se repetir, o MESMO envio é reaproveitado e o estoque não é
-          baixado duas vezes.
+          {tn("machinery.naoRecebemosARespostaDoServidorPode", "Não recebemos a resposta do servidor: {{objeto}} PODE ter sido gravado. Consulte antes. Se repetir, o MESMO envio é reaproveitado e o estoque não é baixado duas vezes.", { objeto })}
         </p>
         {estado.consulta ? (
           <p className="mt-1 break-words font-medium" data-testid="consulta-resultado">
@@ -97,12 +97,12 @@ export function AvisoEnvioAbastecimento({ estado, onRepetir = null, onConsultar 
         <div className="mt-2 flex flex-wrap gap-2">
           {onConsultar ? (
             <button type="button" className={BOTAO_SECUNDARIO} onClick={onConsultar} data-testid="botao-consultar-resultado">
-              Consultar
+              {t("machinery.consultar", "Consultar")}
             </button>
           ) : null}
           {onRepetir ? (
             <button type="button" className={BOTAO_SECUNDARIO} onClick={onRepetir} data-testid="botao-repetir-envio">
-              Repetir o mesmo envio
+              {t("machinery.repetirOMesmoEnvio", "Repetir o mesmo envio")}
             </button>
           ) : null}
         </div>
@@ -153,11 +153,11 @@ function derivarPrevia(previa, origem, custoExterno) {
   const quantidade = plano?.quantidade ? formatarQuantidadeCurta(plano.quantidade, unidadeEstoque) : "—";
   const valorDaNota = plano?.custo_total ?? custoExterno;
   const snapshot = medidor?.leitura ? snapshotDoMedidor(plano) : null;
-  let resumo = "Nada foi gravado: confira abaixo o que impede a confirmação.";
+  let resumo = t("machinery.nadaFoiGravadoConfiraAbaixoOQue", "Nada foi gravado: confira abaixo o que impede a confirmação.");
   if (externo && !bloqueios.length && plano) {
-    resumo = `${rotuloDoBem(plano.bem)} · ${plano.produto?.nome ?? "Produto"} · ${quantidade}. Posto externo: sem baixa do estoque${valorDaNota ? `; nota de ${formatarCusto(valorDaNota)}` : ""}.`;
+    resumo = (valorDaNota ? t("machinery.postoExternoSemBaixaDoEstoqueNota", "{{bem}} · {{nome}} · {{quantidade}}. Posto externo: sem baixa do estoque; nota de {{valorDaNota}}.", { bem: rotuloDoBem(plano.bem), nome: plano.produto?.nome ?? t("machinery.produto", "Produto"), quantidade, valorDaNota: formatarCusto(valorDaNota) }) : t("machinery.postoExternoSemBaixaDoEstoque", "{{bem}} · {{nome}} · {{quantidade}}. Posto externo: sem baixa do estoque.", { bem: rotuloDoBem(plano.bem), nome: plano.produto?.nome ?? t("machinery.produto", "Produto"), quantidade }));
   } else if (baixa) {
-    resumo = `${rotuloDoBem(plano.bem)} · ${plano.produto?.nome ?? "Produto"} · ${quantidade}. Baixa de ${formatarQuantidade(baixa, unidadeEstoque)} do estoque em ${plano.local_estoque?.nome ?? "local"}.`;
+    resumo = t("machinery.baixaDeDoEstoqueEm", "{{bem}} · {{nome}} · {{quantidade}}. Baixa de {{baixa}} do estoque em {{nome2}}.", { bem: rotuloDoBem(plano.bem), nome: plano.produto?.nome ?? t("machinery.produto", "Produto"), quantidade, baixa: formatarQuantidade(baixa, unidadeEstoque), nome2: plano.local_estoque?.nome ?? t("machinery.local", "local") });
   }
   return { plano, bloqueios, fifo, fatias, medidor, unidade, unidadeEstoque, porUnidade, dicaDaUnidade, externo, baixa, quantidade, valorDaNota, snapshot, resumo };
 }
@@ -185,30 +185,30 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
         </p>
       ) : null}
       <dl className="min-w-0" data-testid="previa-dados">
-        <Linha rotulo="Máquina/Veículo" testId="previa-bem" valor={rotuloDoBem(plano?.bem) || "—"} />
-        <Linha rotulo="Produto" testId="previa-produto" valor={plano?.produto?.nome ?? "—"} />
-        <Linha rotulo="Quantidade" testId="previa-quantidade" valor={quantidade} />
+        <Linha rotulo={t("machinery.maquinaVeiculo", "Máquina/Veículo")} testId="previa-bem" valor={rotuloDoBem(plano?.bem) || "—"} />
+        <Linha rotulo={t("machinery.produto", "Produto")} testId="previa-produto" valor={plano?.produto?.nome ?? "—"} />
+        <Linha rotulo={t("machinery.quantidade2", "Quantidade")} testId="previa-quantidade" valor={quantidade} />
         {medidor?.leitura ? (
-          <Linha rotulo="Leitura do medidor" testId="previa-leitura" valor={`${formatarLeitura(medidor.leitura)}${unidade ? ` ${unidade}` : ""}`} />
+          <Linha rotulo={t("machinery.leituraDoMedidor", "Leitura do medidor")} testId="previa-leitura" valor={`${formatarLeitura(medidor.leitura)}${unidade ? ` ${unidade}` : ""}`} />
         ) : null}
         {snapshot ? (
           <>
-            <Linha rotulo="Leitura anterior" testId="previa-leitura-anterior" valor={snapshot.anterior ? `${formatarLeitura(snapshot.anterior)}${unidade ? ` ${unidade}` : ""}` : "—"} />
-            <Linha rotulo="Avanço do medidor" testId="previa-medidor-delta" valor={snapshot.delta ? `${formatarLeitura(snapshot.delta)}${unidade ? ` ${unidade}` : ""}` : "—"} />
-            <Linha rotulo="Intervalo confiável" testId="previa-intervalo-confiavel" valor={textoDoIntervaloConfiavel(snapshot)} />
+            <Linha rotulo={t("machinery.leituraAnterior", "Leitura anterior")} testId="previa-leitura-anterior" valor={snapshot.anterior ? `${formatarLeitura(snapshot.anterior)}${unidade ? ` ${unidade}` : ""}` : "—"} />
+            <Linha rotulo={t("machinery.avancoDoMedidor", "Avanço do medidor")} testId="previa-medidor-delta" valor={snapshot.delta ? `${formatarLeitura(snapshot.delta)}${unidade ? ` ${unidade}` : ""}` : "—"} />
+            <Linha rotulo={t("machinery.intervaloConfiavel", "Intervalo confiável")} testId="previa-intervalo-confiavel" valor={textoDoIntervaloConfiavel(snapshot)} />
           </>
         ) : null}
-        <Linha rotulo="Completou o tanque" testId="previa-tanque-cheio" valor={plano?.tanque_cheio ? "Sim" : "Não"} />
-        <Linha rotulo="Data" testId="previa-data" valor={formatarDiaAbastecimento(plano?.data_operacional)} />
+        <Linha rotulo={t("machinery.completouOTanque", "Completou o tanque")} testId="previa-tanque-cheio" valor={plano?.tanque_cheio ? t("common.sim", "Sim") : t("common.nao", "Não")} />
+        <Linha rotulo={t("machinery.data", "Data")} testId="previa-data" valor={formatarDiaAbastecimento(plano?.data_operacional)} />
         {externo ? (
           <>
-            <Linha rotulo="Origem" testId="previa-origem" valor="Posto externo (sem baixa do estoque)" />
-            <Linha rotulo="Valor total da nota" testId="previa-valor-nota" valor={valorDaNota ? formatarCusto(valorDaNota) : "—"} />
+            <Linha rotulo={t("machinery.origem", "Origem")} testId="previa-origem" valor={t("machinery.postoExternoSemBaixaDoEstoque2", "Posto externo (sem baixa do estoque)")} />
+            <Linha rotulo={t("machinery.valorTotalDaNota", "Valor total da nota")} testId="previa-valor-nota" valor={valorDaNota ? formatarCusto(valorDaNota) : "—"} />
           </>
         ) : (
           <>
-            <Linha rotulo="Sai do estoque" testId="previa-local" valor={plano?.local_estoque?.nome ?? "—"} />
-            <Linha rotulo="Baixa do estoque" testId="previa-baixa" valor={baixa ? formatarQuantidade(baixa, unidadeEstoque) : "—"} />
+            <Linha rotulo={t("machinery.saiDoEstoque", "Sai do estoque")} testId="previa-local" valor={plano?.local_estoque?.nome ?? "—"} />
+            <Linha rotulo={t("machinery.baixaDoEstoque", "Baixa do estoque")} testId="previa-baixa" valor={baixa ? formatarQuantidade(baixa, unidadeEstoque) : "—"} />
           </>
         )}
       </dl>
@@ -221,13 +221,13 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
           onClick={() => setDetalhesAbertos((v) => !v)}
           data-testid="previa-detalhes-estoque"
         >
-          {detalhesAbertos ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Detalhes do estoque
+          {tn("machinery.detalhesDoEstoque", "{{valor}} Detalhes do estoque", { valor: detalhesAbertos ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden /> })}
         </button>
         {detalhesAbertos ? (
           <div className="mt-1 min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-2" data-testid="previa-detalhes-conteudo">
             <dl className="min-w-0">
               <Linha
-                rotulo="Tanque"
+                rotulo={t("machinery.tanque", "Tanque")}
                 testId="previa-tanque"
                 valor={
                   plano?.tanque
@@ -237,44 +237,44 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
               />
               {plano?.tanque ? (
                 <Linha
-                  rotulo="Capacidade do tanque"
+                  rotulo={t("machinery.capacidadeDoTanque", "Capacidade do tanque")}
                   testId="previa-capacidade"
                   valor={
                     plano.confere_capacidade
-                      ? "conferida (Produto em litros)"
+                      ? t("machinery.conferidaProdutoEmLitros", "conferida (Produto em litros)")
                       : unidadeEstoque === "KG"
-                        ? "não conferida (Produto em quilos: a capacidade é em litros)"
-                        : "não conferida"
+                        ? t("machinery.naoConferidaProdutoEmQuilosACapacidade", "não conferida (Produto em quilos: a capacidade é em litros)")
+                        : t("machinery.naoConferida", "não conferida")
                   }
                 />
               ) : null}
               <Linha
-                rotulo="Custo estimado"
+                rotulo={t("machinery.custoEstimado", "Custo estimado")}
                 testId="previa-custo"
                 valor={
                   fifo?.custo_total_estimado ? (
                     <>
                       {formatarCusto(fifo.custo_total_estimado)}
                       {fifo.custo_unitario_estimado && porUnidade ? ` (${formatarCusto(fifo.custo_unitario_estimado)}/${porUnidade})` : ""}
-                      <span className="block text-[11px] font-normal text-[var(--ds-texto-2)]">estimativa; o custo final é calculado na confirmação</span>
+                      <span className="block text-[11px] font-normal text-[var(--ds-texto-2)]">{t("machinery.estimativaOCustoFinalECalculadoNa", "estimativa; o custo final é calculado na confirmação")}</span>
                     </>
                   ) : (
                     "—"
                   )
                 }
               />
-              {plano?.estoque ? <Linha rotulo="Saldo no local" testId="previa-saldo" valor={formatarQuantidade(plano.estoque.saldo_local, plano.estoque.unidade)} /> : null}
+              {plano?.estoque ? <Linha rotulo={t("machinery.saldoNoLocal", "Saldo no local")} testId="previa-saldo" valor={formatarQuantidade(plano.estoque.saldo_local, plano.estoque.unidade)} /> : null}
             </dl>
             {fatias.length ? (
               <div className="mt-2 min-w-0 overflow-x-auto">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Lotes consumidos (FIFO)</p>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{t("machinery.lotesConsumidosFifo", "Lotes consumidos (FIFO)")}</p>
                 <table className="w-full text-[12px]" data-testid="previa-fatias">
                   <thead>
                     <tr className="text-left text-[var(--ds-texto-2)]">
-                      <th className="py-1 pr-2">Lote de</th>
-                      <th className="py-1 pr-2 text-right">{porUnidade ? `Quantidade (${porUnidade})` : "Quantidade"}</th>
-                      <th className="py-1 pr-2 text-right">{porUnidade ? `Custo/${porUnidade}` : "Custo"}</th>
-                      <th className="py-1 text-right">Valor</th>
+                      <th className="py-1 pr-2">{t("machinery.loteDe", "Lote de")}</th>
+                      <th className="py-1 pr-2 text-right">{porUnidade ? t("machinery.quantidade3", "Quantidade ({{porUnidade}})", { porUnidade }) : t("machinery.quantidade2", "Quantidade")}</th>
+                      <th className="py-1 pr-2 text-right">{porUnidade ? t("machinery.custo2", "Custo/{{porUnidade}}", { porUnidade }) : t("machinery.custo", "Custo")}</th>
+                      <th className="py-1 text-right">{t("machinery.valor", "Valor")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -296,7 +296,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
       )}
       {bloqueios.length ? (
         <div role="alert" data-testid="previa-bloqueios" className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
-          <p className="font-semibold">Não dá para confirmar agora:</p>
+          <p className="font-semibold">{t("machinery.naoDaParaConfirmarAgora", "Não dá para confirmar agora:")}</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {bloqueios.map((/** @type {any} */ b, /** @type {number} */ k) => (
               <li key={k} className="break-words" data-codigo={b?.code}>
@@ -343,7 +343,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
  * }} props
  */
 export function DialogoPreviaAbastecimento({ aberto, previa, origem = null, custoExterno = null, podeConfirmar, onFechar, onConfirmar, onConsultar }) {
-  const { estado, disparar, setEstado } = useEnvioAbastecimento(onConfirmar, "Não foi possível confirmar o abastecimento. Nada foi gravado.");
+  const { estado, disparar, setEstado } = useEnvioAbastecimento(onConfirmar, t("machinery.naoFoiPossivelConfirmarOAbastecimentoNada", "Não foi possível confirmar o abastecimento. Nada foi gravado."));
   const enviando = estado.fase === "enviando";
   const { plano, bloqueios, resumo } = derivarPrevia(previa, origem, custoExterno);
 
@@ -357,7 +357,7 @@ export function DialogoPreviaAbastecimento({ aberto, previa, origem = null, cust
       aberto={aberto}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo="Revisar abastecimento"
+      titulo={t("machinery.revisarAbastecimento", "Revisar abastecimento")}
       descricao={resumo}
       descricaoProps={{ "data-testid": "previa-resumo" }}
       testId="dialogo-previa-abastecimento"
@@ -368,7 +368,7 @@ export function DialogoPreviaAbastecimento({ aberto, previa, origem = null, cust
           {podeConfirmar && !bloqueios.length && plano ? (
             <button type="button" className={BOTAO_PRIMARIO} disabled={enviando} data-testid="abastecimento-confirmar" onClick={() => disparar(null)}>
               {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-              {enviando ? "Confirmando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : "Confirmar abastecimento"}
+              {enviando ? t("machinery.confirmando", "Confirmando…") : estado.fase === "incerto" ? t("machinery.repetirOMesmoEnvio", "Repetir o mesmo envio") : t("machinery.confirmarAbastecimento", "Confirmar abastecimento")}
             </button>
           ) : null}
         </>
@@ -397,7 +397,7 @@ const textoDoPonto = (ponto, unidade) =>
 export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnviar, onConsultar }) {
   const [motivo, setMotivo] = useState("");
   const [ciente, setCiente] = useState(false);
-  const { estado, disparar, setEstado } = useEnvioAbastecimento(onEnviar, "Não foi possível cancelar o abastecimento. Nada foi alterado.");
+  const { estado, disparar, setEstado } = useEnvioAbastecimento(onEnviar, t("machinery.naoFoiPossivelCancelarOAbastecimentoNada", "Não foi possível cancelar o abastecimento. Nada foi alterado."));
   const enviando = estado.fase === "enviando";
   const motivoLimpo = motivo.trim();
   const motivoCurto = motivoLimpo.length > 0 && motivoLimpo.length < 3;
@@ -410,8 +410,8 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
   const externo = ehExterno(registro);
   const textoDepois =
     !depois || depois.origem === "CADASTRO"
-      ? `para a leitura do cadastro${depois?.leitura ? `, ${textoDoPonto(depois, unidade)}` : ""}`
-      : `para ${textoDoPonto(depois, unidade)}`;
+      ? `${t("machinery.paraALeituraDoCadastro", "para a leitura do cadastro")}${depois?.leitura ? `, ${textoDoPonto(depois, unidade)}` : ""}`
+      : t("machinery.paraPonto", "para {{ponto}}", { ponto: textoDoPonto(depois, unidade) });
 
   const consultar = async () => {
     const texto = await onConsultar();
@@ -427,14 +427,12 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
       descricao={
         externo ? (
           <>
-            Abastecimento no posto externo ({formatarQuantidade(registro?.quantidade, registro?.unidade)} de {registro?.produto?.nome ?? "produto"}): não houve baixa
-            do estoque, então nada volta ao estoque. Ele deixa de contar no consumo e nos custos e continua no histórico como cancelado; nada é apagado.
+            {tn("machinery.abastecimentoNoPostoExternoDeNaoHouve", "Abastecimento no posto externo ({{quantidade}} de {{nome}}): não houve baixa do estoque, então nada volta ao estoque. Ele deixa de contar no consumo e nos custos e continua no histórico como cancelado; nada é apagado.", { quantidade: formatarQuantidade(registro?.quantidade, registro?.unidade), nome: registro?.produto?.nome ?? t("machinery.produto2", "produto") })}
           </>
         ) : (
           <>
-            O cancelamento estorna a baixa: o estoque volta aos lotes de origem ({formatarQuantidade(registro?.quantidade, registro?.unidade)} de{" "}
-            {registro?.produto?.nome ?? "produto"}); se houve outros movimentos do produto no depósito depois, o custo médio deles é recalculado. O
-            abastecimento continua no histórico como cancelado; nada é apagado.
+            {tn("machinery.oCancelamentoEstornaABaixaOEstoque", "O cancelamento estorna a baixa: o estoque volta aos lotes de origem ({{quantidade}} de{{valor}}", { quantidade: formatarQuantidade(registro?.quantidade, registro?.unidade), valor: " " })}
+            {tn("machinery.seHouveOutrosMovimentosDoProdutoNo", "{{nome}}); se houve outros movimentos do produto no depósito depois, o custo médio deles é recalculado. O abastecimento continua no histórico como cancelado; nada é apagado.", { nome: registro?.produto?.nome ?? t("machinery.produto2", "produto") })}
           </>
         )
       }
@@ -445,7 +443,7 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
           <BotaoVoltar onClick={onFechar} disabled={enviando} />
           <button type="button" className={BOTAO_PERIGO} disabled={enviando || bloqueado} data-testid="cancelamento-enviar" onClick={() => disparar(motivoLimpo)}>
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Cancelando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : "Cancelar abastecimento"}
+            {enviando ? t("machinery.cancelando", "Cancelando…") : estado.fase === "incerto" ? t("machinery.repetirOMesmoEnvio", "Repetir o mesmo envio") : t("machinery.cancelarAbastecimento", "Cancelar abastecimento")}
           </button>
         </>
       }
@@ -457,22 +455,22 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
       ) : null}
       {efeito?.muda ? (
         <p role="status" data-testid="cancelamento-aviso-medidor" className="min-w-0 break-words rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]">
-          A leitura operacional do medidor passará de {antes ?? "—"} {textoDepois}.
+          {tn("machinery.aLeituraOperacionalDoMedidorPassaraDe", "A leitura operacional do medidor passará de {{antes}} {{textoDepois}}.", { antes: antes ?? "—", textoDepois })}
         </p>
       ) : null}
       <label className="b1-janela__rotulo">
-        Motivo (obrigatório, de 3 a 500 caracteres)
+        {t("machinery.motivoObrigatorioDe3A500Caracteres", "Motivo (obrigatório, de 3 a 500 caracteres)")}
         <textarea
           className={CTL_DIALOGO}
           value={motivo}
           maxLength={500}
           onChange={(e) => setMotivo(e.target.value)}
-          aria-label="Motivo do cancelamento"
+          aria-label={t("machinery.motivoDoCancelamento", "Motivo do cancelamento")}
           data-testid="cancelamento-motivo"
           disabled={enviando}
         />
       </label>
-      {motivoCurto ? <p className="text-[12px] text-[var(--ds-erro)]">Informe pelo menos 3 caracteres.</p> : null}
+      {motivoCurto ? <p className="text-[12px] text-[var(--ds-erro)]">{t("machinery.informePeloMenos3Caracteres", "Informe pelo menos 3 caracteres.")}</p> : null}
       <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
         <SimNao
           className="mt-0.5 shrink-0 accent-[var(--ds-erro)]"
@@ -484,8 +482,8 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
         />
         <span className="min-w-0 break-words">
           {externo
-            ? "Estou ciente: este abastecimento do posto externo deixa de contar no consumo e nos custos."
-            : "Estou ciente: o estoque baixado volta aos lotes de origem e este abastecimento deixa de contar no consumo."}
+            ? t("machinery.estouCienteEsteAbastecimentoDoPostoExterno", "Estou ciente: este abastecimento do posto externo deixa de contar no consumo e nos custos.")
+            : t("machinery.estouCienteOEstoqueBaixadoVoltaAos", "Estou ciente: o estoque baixado volta aos lotes de origem e este abastecimento deixa de contar no consumo.")}
         </span>
       </label>
       <AvisoEnvioAbastecimento estado={estado} objeto="o cancelamento" onConsultar={consultar} onRepetir={bloqueado ? null : () => disparar(motivoLimpo)} />

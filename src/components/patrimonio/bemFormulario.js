@@ -16,6 +16,7 @@
 import { comparar, lerNumeroLocal, paraTextoDeEdicao, somar } from '@/lib/dinheiroDecimal';
 import { MAX_PRODUTOS_POR_TANQUE, UNIDADES_ESTOQUE_TANQUE, campoAplicavel, capacidadesDaNatureza, ehMedidorContador, ehNatureza } from '@/lib/patrimonioDominio';
 import { lerInteiro, textoDoInteiro } from '@/components/patrimonio/PatrimonioFormParts';
+import { t } from '@/lib/i18n';
 
 export const LOCALE_BEM = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
 
@@ -30,8 +31,8 @@ export const LIMITES_BEM = Object.freeze({
 export const LIMITE_TANQUES_ATIVOS = 10;
 
 /** D-PROD-297 — o produto do implemento (no cadastro do bem): opções e limites (o servidor confere de novo). */
-export const OPCOES_USA_PRODUTO = [{ value: 'SIM', label: 'Sim' }, { value: 'NAO', label: 'Não' }];
-export const OPCOES_UNIDADE_CAPACIDADE = [{ value: 'L', label: 'Litros' }, { value: 'KG', label: 'Quilos' }];
+export const OPCOES_USA_PRODUTO = [{ value: 'SIM', get label() { return t("common.sim", "Sim"); } }, { value: 'NAO', get label() { return t("common.nao", "Não"); } }];
+export const OPCOES_UNIDADE_CAPACIDADE = [{ value: 'L', get label() { return t("inventory.litros", "Litros"); } }, { value: 'KG', get label() { return t("inventory.quilos", "Quilos"); } }];
 export const LIMITES_CAPACIDADE = Object.freeze({ casas: 4, inteiros: 6 });
 export const CAPACIDADE_MAXIMA = '100000';
 
@@ -299,15 +300,15 @@ const validarParametrosDepreciacao = (e, erros) => {
   const dp = e.depreciacao;
   const aq = lerDecimal(e.aquisicao.valor_aquisicao, LIMITES_BEM.DINHEIRO);
   const inc = lerDecimal(e.aquisicao.custo_incorporacao, LIMITES_BEM.DINHEIRO);
-  if (!aq.ok) erros['aquisicao.valor_aquisicao'] = 'Valor em reais, até 2 casas decimais';
-  else if (aq.valor === null) erros['aquisicao.valor_aquisicao'] = 'Informe o valor de aquisição para depreciar';
-  if (!inc.ok) erros['aquisicao.custo_incorporacao'] = 'Valor em reais, até 2 casas decimais';
+  if (!aq.ok) erros['aquisicao.valor_aquisicao'] = t("inventory.valorEmReaisAte2CasasDecimais", "Valor em reais, até 2 casas decimais");
+  else if (aq.valor === null) erros['aquisicao.valor_aquisicao'] = t("inventory.informeOValorDeAquisicaoParaDepreciar", "Informe o valor de aquisição para depreciar");
+  if (!inc.ok) erros['aquisicao.custo_incorporacao'] = t("inventory.valorEmReaisAte2CasasDecimais", "Valor em reais, até 2 casas decimais");
   const vida = vidaEmMeses(dp);
-  if (!vida.ok || vida.meses === null) erros['depreciacao.vida'] = dp.vidaUnidade === 'ANOS' ? 'Anos: número inteiro de 1 a 100' : 'Meses: número inteiro de 1 a 1200';
-  if (!dp.data_inicio_depreciacao) erros['depreciacao.data_inicio_depreciacao'] = 'Informe o início da depreciação';
+  if (!vida.ok || vida.meses === null) erros['depreciacao.vida'] = dp.vidaUnidade === 'ANOS' ? t("inventory.anosNumeroInteiroDe1A100", "Anos: número inteiro de 1 a 100") : t("inventory.mesesNumeroInteiroDe1A1200", "Meses: número inteiro de 1 a 1200");
+  if (!dp.data_inicio_depreciacao) erros['depreciacao.data_inicio_depreciacao'] = t("inventory.informeOInicioDaDepreciacao", "Informe o início da depreciação");
   else {
     const base = e.aquisicao.data_disponibilidade || e.aquisicao.data_aquisicao;
-    if (diaAntes(dp.data_inicio_depreciacao, base)) erros['depreciacao.data_inicio_depreciacao'] = 'O início não pode ser antes da disponibilidade (ou da aquisição)';
+    if (diaAntes(dp.data_inicio_depreciacao, base)) erros['depreciacao.data_inicio_depreciacao'] = t("inventory.oInicioNaoPodeSerAntesDa", "O início não pode ser antes da disponibilidade (ou da aquisição)");
   }
   const custoBase = aq.ok && aq.valor !== null ? somar([aq.valor, inc.ok ? inc.valor : null], 2) : null;
   /** @type {string|null} */
@@ -316,13 +317,13 @@ const validarParametrosDepreciacao = (e, erros) => {
   let percentual = null;
   if (dp.residual_modo === 'VALOR') {
     const r = lerDecimal(dp.valor_residual, LIMITES_BEM.DINHEIRO);
-    if (!r.ok || r.valor === null) erros['depreciacao.valor_residual'] = 'Informe o valor residual (pode ser zero)';
-    else if (custoBase !== null && comparar(r.valor, custoBase) > 0) erros['depreciacao.valor_residual'] = 'O residual não pode passar do custo (aquisição + incorporação)';
+    if (!r.ok || r.valor === null) erros['depreciacao.valor_residual'] = t("inventory.informeOValorResidualPodeSerZero", "Informe o valor residual (pode ser zero)");
+    else if (custoBase !== null && comparar(r.valor, custoBase) > 0) erros['depreciacao.valor_residual'] = t("inventory.oResidualNaoPodePassarDoCusto", "O residual não pode passar do custo (aquisição + incorporação)");
     else valorResidual = r.valor;
   } else {
     const r = lerDecimal(dp.residual_percentual, LIMITES_BEM.PERCENTUAL);
-    if (!r.ok || r.valor === null) erros['depreciacao.residual_percentual'] = 'Informe o percentual residual (pode ser zero)';
-    else if (comparar(r.valor, '100') > 0) erros['depreciacao.residual_percentual'] = 'Percentual de 0 a 100';
+    if (!r.ok || r.valor === null) erros['depreciacao.residual_percentual'] = t("inventory.informeOPercentualResidualPodeSerZero", "Informe o percentual residual (pode ser zero)");
+    else if (comparar(r.valor, '100') > 0) erros['depreciacao.residual_percentual'] = t("inventory.percentualDe0A100", "Percentual de 0 a 100");
     else percentual = r.valor;
   }
   return {
@@ -347,11 +348,11 @@ export const validarBem = (e, ctx) => {
   const cap = capacidadesDaNatureza(natureza);
   const aplica = (/** @type {string} */ campo) => campoAplicavel(natureza, campo);
 
-  if (!e.nome.trim()) erros.nome = 'Obrigatório';
-  if (!ehNatureza(natureza)) erros.natureza = 'Escolha o tipo de bem';
-  if (!e.tipo?.id) erros.tipo = 'Escolha o tipo';
+  if (!e.nome.trim()) erros.nome = t("inventory.obrigatorio", "Obrigatório");
+  if (!ehNatureza(natureza)) erros.natureza = t("inventory.escolhaOTipoDeBem2", "Escolha o tipo de bem");
+  if (!e.tipo?.id) erros.tipo = t("inventory.escolhaOTipo3", "Escolha o tipo");
   const codigo = normalizarCodigoFrota(e.codigo_frota);
-  if (codigo && (codigo.length > 16 || !PADRAO_CODIGO_FROTA.test(codigo))) erros.codigo_frota = 'Letras e números, separados por espaço ou hífen (ex.: TP-02)';
+  if (codigo && (codigo.length > 16 || !PADRAO_CODIGO_FROTA.test(codigo))) erros.codigo_frota = t("inventory.letrasENumerosSeparadosPorEspacoOu", "Letras e números, separados por espaço ou hífen (ex.: TP-02)");
 
   const anos = /** @type {Array<[keyof EstadoBem, number, number]>} */ ([
     ['ano_fabricacao', 1900, 2100],
@@ -359,31 +360,31 @@ export const validarBem = (e, ctx) => {
   ]);
   if (aplica('ano_conclusao')) anos.push(['ano_conclusao', 1800, 2100]);
   for (const [campo, min, max] of anos) {
-    if (!lerInteiro(/** @type {string} */ (e[campo]), { min, max }).ok) erros[campo] = `Ano de ${min} a ${max}`;
+    if (!lerInteiro(/** @type {string} */ (e[campo]), { min, max }).ok) erros[campo] = t("machinery.anoDeA", "Ano de {{min}} a {{max}}", { min, max });
   }
-  if (aplica('placa') && e.placa.trim() && !PADRAO_PLACA.test(normalizarPlaca(e.placa))) erros.placa = 'Use ABC-1234 ou o Mercosul ABC1D23';
-  if (aplica('renavam') && e.renavam.trim() && !PADRAO_RENAVAM.test(e.renavam.trim())) erros.renavam = 'De 9 a 11 dígitos';
-  if (aplica('chassi') && e.chassi.trim() && !PADRAO_CHASSI.test(e.chassi.trim().toUpperCase())) erros.chassi = '17 letras e números (sem I, O e Q)';
+  if (aplica('placa') && e.placa.trim() && !PADRAO_PLACA.test(normalizarPlaca(e.placa))) erros.placa = t("inventory.useAbc1234OuOMercosulAbc1d23", "Use ABC-1234 ou o Mercosul ABC1D23");
+  if (aplica('renavam') && e.renavam.trim() && !PADRAO_RENAVAM.test(e.renavam.trim())) erros.renavam = t("inventory.de9A11Digitos", "De 9 a 11 dígitos");
+  if (aplica('chassi') && e.chassi.trim() && !PADRAO_CHASSI.test(e.chassi.trim().toUpperCase())) erros.chassi = t("inventory.n17LetrasENumerosSemIO", "17 letras e números (sem I, O e Q)");
   if (aplica('potencia_cv')) {
     const pot = lerDecimal(e.potencia_cv, LIMITES_BEM.MEDIDA);
-    if (!pot.ok || (pot.valor !== null && comparar(pot.valor, '0') <= 0)) erros.potencia_cv = 'Número maior que zero, até 4 casas decimais';
+    if (!pot.ok || (pot.valor !== null && comparar(pot.valor, '0') <= 0)) erros.potencia_cv = t("inventory.numeroMaiorQueZeroAte4Casas", "Número maior que zero, até 4 casas decimais");
   }
-  if (usaCustoDeUso(natureza) && !lerDecimal(e.custo_uso_unitario, LIMITES_BEM.MEDIDA).ok) erros.custo_uso_unitario = 'Zero ou mais, até 4 casas decimais';
+  if (usaCustoDeUso(natureza) && !lerDecimal(e.custo_uso_unitario, LIMITES_BEM.MEDIDA).ok) erros.custo_uso_unitario = t("inventory.zeroOuMaisAte4CasasDecimais", "Zero ou mais, até 4 casas decimais");
   if (natureza === 'IMPLEMENTO' && e.usa_produto === 'SIM') {
     const capTanque = lerDecimal(e.capacidade, LIMITES_CAPACIDADE);
     if (!capTanque.ok || capTanque.valor === null || comparar(capTanque.valor, '0') <= 0 || comparar(capTanque.valor, CAPACIDADE_MAXIMA) > 0) {
-      erros.capacidade = 'Quanto cabe no tanque (maior que zero, até 100.000)';
+      erros.capacidade = t("inventory.quantoCabeNoTanqueMaiorQueZero", "Quanto cabe no tanque (maior que zero, até 100.000)");
     }
   }
 
   if (cap && cap.medidor !== 'PROIBIDO') {
     const tipo = e.medidor.tipo;
-    if (!tipo && cap.medidor === 'OBRIGATORIO') erros['medidor.tipo'] = 'Escolha o medidor (ou "Sem medidor")';
+    if (!tipo && cap.medidor === 'OBRIGATORIO') erros['medidor.tipo'] = t("inventory.escolhaOMedidorOuSemMedidor", "Escolha o medidor (ou \"Sem medidor\")");
     if (ehMedidorContador(tipo)) {
       const ini = lerDecimal(e.medidor.leitura_inicial, LIMITES_BEM.MEDIDA);
-      if (!ini.ok || ini.valor === null) erros['medidor.leitura_inicial'] = 'Informe a leitura inicial (zero ou mais, até 4 casas)';
-      if (!e.medidor.data_leitura) erros['medidor.data_leitura'] = 'Informe a data da leitura';
-      else if (diaAntes(ctx.hoje, e.medidor.data_leitura)) erros['medidor.data_leitura'] = 'A data da leitura não pode ser futura';
+      if (!ini.ok || ini.valor === null) erros['medidor.leitura_inicial'] = t("inventory.informeALeituraInicialZeroOuMais", "Informe a leitura inicial (zero ou mais, até 4 casas)");
+      if (!e.medidor.data_leitura) erros['medidor.data_leitura'] = t("inventory.informeADataDaLeitura", "Informe a data da leitura");
+      else if (diaAntes(ctx.hoje, e.medidor.data_leitura)) erros['medidor.data_leitura'] = t("inventory.aDataDaLeituraNaoPodeSer", "A data da leitura não pode ser futura");
       if (mostraLeituraAtual(e, ctx)) {
         const atual = lerDecimal(e.medidor.leitura_atual, LIMITES_BEM.MEDIDA);
         const original = ctx.medidorOriginal;
@@ -397,13 +398,13 @@ export const validarBem = (e, ctx) => {
         // ajuste de verdade (leitura ou data mudadas), como no servidor; editar outro campo passa.
         const ajustando =
           e.medidor.data_leitura !== original.data_leitura || (atual.ok && atual.valor !== null && comparar(atual.valor, original.leitura_atual) !== 0);
-        if (!atual.ok || atual.valor === null) erros['medidor.leitura_atual'] = 'Informe a leitura atual (até 4 casas)';
-        else if (ini.ok && ini.valor !== null && comparar(atual.valor, ini.valor) < 0) erros['medidor.leitura_atual'] = 'A leitura atual não pode ser menor que a inicial';
+        if (!atual.ok || atual.valor === null) erros['medidor.leitura_atual'] = t("inventory.informeALeituraAtualAte4Casas", "Informe a leitura atual (até 4 casas)");
+        else if (ini.ok && ini.valor !== null && comparar(atual.valor, ini.valor) < 0) erros['medidor.leitura_atual'] = t("inventory.aLeituraAtualNaoPodeSerMenor2", "A leitura atual não pode ser menor que a inicial");
         else if (operacional && typeof operacional.leitura === 'string' && ajustando && comparar(atual.valor, operacional.leitura) < 0) {
-          erros['medidor.leitura_atual'] = 'A leitura atual não pode ser menor que a registrada pelo último abastecimento';
+          erros['medidor.leitura_atual'] = t("inventory.aLeituraAtualNaoPodeSerMenor", "A leitura atual não pode ser menor que a registrada pelo último abastecimento");
         }
         else if (corrigindo && inicial !== null && comparar(atual.valor, inicial) !== 0) {
-          erros['medidor.leitura_atual'] = 'Na correção do cadastro a leitura atual é a própria leitura inicial: salve a correção e registre a nova leitura depois';
+          erros['medidor.leitura_atual'] = t("inventory.naCorrecaoDoCadastroALeituraAtual", "Na correção do cadastro a leitura atual é a própria leitura inicial: salve a correção e registre a nova leitura depois");
         }
       }
     }
@@ -411,35 +412,35 @@ export const validarBem = (e, ctx) => {
 
   if (cap?.tanques) {
     const vistos = new Map();
-    e.tanques.forEach((t, i) => {
-      const ident = t.identificador.trim().replace(/\s+/g, ' ');
-      if (!ident) erros[`tanques.${i}.identificador`] = 'Obrigatório';
+    e.tanques.forEach((tt, i) => {
+      const ident = tt.identificador.trim().replace(/\s+/g, ' ');
+      if (!ident) erros[`tanques.${i}.identificador`] = t("inventory.obrigatorio", "Obrigatório");
       else {
         const chave = ident.toLocaleLowerCase('pt-BR');
-        if (vistos.has(chave)) erros[`tanques.${i}.identificador`] = 'Outro tanque deste bem já usa este identificador';
+        if (vistos.has(chave)) erros[`tanques.${i}.identificador`] = t("inventory.outroTanqueDesteBemJaUsaEste", "Outro tanque deste bem já usa este identificador");
         vistos.set(chave, i);
       }
       // P-01: o tanque pode ficar sem Produto aceito (a tela avisa); o teto é por tanque (P-02).
-      const ids = t.produtos.map((p) => p.id);
-      if (new Set(ids).size !== ids.length) erros[`tanques.${i}.produtos`] = 'O mesmo Produto aparece mais de uma vez';
-      else if (ids.length > LIMITE_PRODUTOS_POR_TANQUE) erros[`tanques.${i}.produtos`] = `No máximo ${LIMITE_PRODUTOS_POR_TANQUE} Produtos aceitos por tanque`;
-      if (!t.ativo) return;
-      const capacidade = lerDecimal(t.capacidade, LIMITES_BEM.MEDIDA);
-      if (!capacidade.ok || capacidade.valor === null || comparar(capacidade.valor, '0') <= 0) erros[`tanques.${i}.capacidade`] = 'Litros, maior que zero, até 4 casas decimais';
+      const ids = tt.produtos.map((p) => p.id);
+      if (new Set(ids).size !== ids.length) erros[`tanques.${i}.produtos`] = t("inventory.oMesmoProdutoApareceMaisDeUma", "O mesmo Produto aparece mais de uma vez");
+      else if (ids.length > LIMITE_PRODUTOS_POR_TANQUE) erros[`tanques.${i}.produtos`] = t("inventory.noMaximoProdutosAceitosPorTanque", "No máximo {{LIMITE_PRODUTOS_POR_TANQUE}} Produtos aceitos por tanque", { LIMITE_PRODUTOS_POR_TANQUE });
+      if (!tt.ativo) return;
+      const capacidade = lerDecimal(tt.capacidade, LIMITES_BEM.MEDIDA);
+      if (!capacidade.ok || capacidade.valor === null || comparar(capacidade.valor, '0') <= 0) erros[`tanques.${i}.capacidade`] = t("inventory.litrosMaiorQueZeroAte4Casas", "Litros, maior que zero, até 4 casas decimais");
     });
-    if (e.tanques.filter((t) => t.ativo).length > LIMITE_TANQUES_ATIVOS) erros.tanques = `No máximo ${LIMITE_TANQUES_ATIVOS} tanques ativos`;
+    if (e.tanques.filter((t) => t.ativo).length > LIMITE_TANQUES_ATIVOS) erros.tanques = t("inventory.noMaximoTanquesAtivos", "No máximo {{LIMITE_TANQUES_ATIVOS}} tanques ativos", { LIMITE_TANQUES_ATIVOS });
   }
 
   const aq = e.aquisicao;
-  if (!lerDecimal(aq.valor_aquisicao, LIMITES_BEM.DINHEIRO).ok) erros['aquisicao.valor_aquisicao'] = 'Valor em reais, até 2 casas decimais';
-  if (!lerDecimal(aq.custo_incorporacao, LIMITES_BEM.DINHEIRO).ok) erros['aquisicao.custo_incorporacao'] = 'Valor em reais, até 2 casas decimais';
-  if (diaAntes(aq.data_disponibilidade, aq.data_aquisicao)) erros['aquisicao.data_disponibilidade'] = 'Não pode ser antes da aquisição';
+  if (!lerDecimal(aq.valor_aquisicao, LIMITES_BEM.DINHEIRO).ok) erros['aquisicao.valor_aquisicao'] = t("inventory.valorEmReaisAte2CasasDecimais", "Valor em reais, até 2 casas decimais");
+  if (!lerDecimal(aq.custo_incorporacao, LIMITES_BEM.DINHEIRO).ok) erros['aquisicao.custo_incorporacao'] = t("inventory.valorEmReaisAte2CasasDecimais", "Valor em reais, até 2 casas decimais");
+  if (diaAntes(aq.data_disponibilidade, aq.data_aquisicao)) erros['aquisicao.data_disponibilidade'] = t("inventory.naoPodeSerAntesDaAquisicao", "Não pode ser antes da aquisição");
   // D-PROD-567: aquisição não é futura (hoje da fazenda) e a garantia não termina antes dela.
-  if (diaAntes(ctx?.hoje, aq.data_aquisicao)) erros['aquisicao.data_aquisicao'] = 'Não pode ser futura';
-  if (diaAntes(aq.garantia_ate, aq.data_aquisicao)) erros['aquisicao.garantia_ate'] = 'Garantia antes da aquisição';
+  if (diaAntes(ctx?.hoje, aq.data_aquisicao)) erros['aquisicao.data_aquisicao'] = t("inventory.naoPodeSerFutura", "Não pode ser futura");
+  if (diaAntes(aq.garantia_ate, aq.data_aquisicao)) erros['aquisicao.garantia_ate'] = t("inventory.garantiaAntesDaAquisicao", "Garantia antes da aquisição");
 
   if (e.depreciacao.depreciavel) {
-    if (e.propriedade !== 'PROPRIO') erros['depreciacao.depreciavel'] = 'Só bens próprios são depreciados: ajuste a propriedade ou desligue a depreciação';
+    if (e.propriedade !== 'PROPRIO') erros['depreciacao.depreciavel'] = t("inventory.soBensPropriosSaoDepreciadosAjusteA", "Só bens próprios são depreciados: ajuste a propriedade ou desligue a depreciação");
     validarParametrosDepreciacao(e, erros);
   }
   return erros;

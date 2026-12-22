@@ -29,6 +29,7 @@ export { default as B1ChaveRow } from "./B1ChaveRow";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { focoFicaOndeEsta } from "./janelaUnica";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DO_CONTROLE.marcado.web;
@@ -118,15 +119,15 @@ export function ViewSwitch({ value, onChange, recordDisabled, cardsDisabled }) {
     </button>
   );
   return (
-    <div className="view-seg" role="group" aria-label="Modo de visualização">
-      {item("record", "Registro", FileText, recordDisabled, "Abrir modo registro")}
-      {item("table", "Tabela", Table2, false, "Grade em tabela")}
+    <div className="view-seg" role="group" aria-label={t("common.modoDeVisualizacao", "Modo de visualização")}>
+      {item("record", t("common.registro", "Registro"), FileText, recordDisabled, t("common.abrirModoRegistro", "Abrir modo registro"))}
+      {item("table", t("common.tabela", "Tabela"), Table2, false, t("common.gradeEmTabela", "Grade em tabela"))}
       {item(
         "cards",
-        "Cartões",
+        t("common.cartoes", "Cartões"),
         LayoutGrid,
         cardsDisabled,
-        cardsDisabled ? "Modo cartões indisponível" : "Ver em cartões",
+        cardsDisabled ? t("common.modoCartoesIndisponivel", "Modo cartões indisponível") : t("common.verEmCartoes", "Ver em cartões"),
       )}
     </div>
   );

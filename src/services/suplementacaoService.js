@@ -56,6 +56,7 @@ import {
 } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { comLancamentosAguardandoEnvio, lancamentoAguardandoComoEvento } from '@/services/lancamentoCochoAguardandoService';
 import { TIPO_LANCAMENTO_COCHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { t } from '@/lib/i18n';
 
 const novaOperationId = () =>
   typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -65,7 +66,7 @@ const exigirConexaoParaComando = () => {
     throw new ApiError(API_ERROR_CODES.INVALID_ARGUMENT, {
       operation: 'registrarLancamento',
       resource: 'Suplementacao',
-      details: { motivo: 'offline_comando_composto', mensagem: 'Lançamento requer conexão para confirmar.' },
+      details: { motivo: 'offline_comando_composto', mensagem: t("livestock.lancamentoRequerConexaoParaConfirmar", "Lançamento requer conexão para confirmar.") },
     });
   }
 };
@@ -404,7 +405,7 @@ export const prepararFechamentoPeriodo = async ({ evento, diasPeriodo, sobraFina
  */
 export const aplicarFechamentoPeriodo = async (preparado, { onProgress } = {}) => {
   await updateEvento(preparado.eventoId, preparado.patchEvento);
-  onProgress?.('Atualizando lotes do período...');
+  onProgress?.(t("livestock.atualizandoLotesDoPeriodo", "Atualizando lotes do período..."));
   await Promise.all(preparado.patchesDeLote.map(({ id, patch }) => updateLoteSuplementacao(id, patch)));
 };
 
@@ -606,7 +607,7 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
   } catch (erro) {
     if (movimentacao) {
       /** @type {any} */ (erro).saidaFeita = movimentacao;
-      /** @type {any} */ (erro).mensagemDaFila = 'A baixa no estoque já foi feita: toque em "Tentar de novo" — o lançamento é refeito com o que o cocho tem agora, e o estoque não baixa outra vez.';
+      /** @type {any} */ (erro).mensagemDaFila = t("livestock.aBaixaNoEstoqueJaFoiFeita", "A baixa no estoque já foi feita: toque em \"Tentar de novo\" — o lançamento é refeito com o que o cocho tem agora, e o estoque não baixa outra vez.");
     }
     throw erro;
   }
@@ -684,7 +685,7 @@ registrarTipoDeEnvio({
     ...(p?.saida?.local_origem_id ? [`estoque:${p.saida.local_origem_id}`] : []),
     ...pastosDoLancamento(p).map((a) => `rebanho:area:${a}`),
   ],
-  rotulo: (p) => `Lançamento · ${p?.evento?.ponto_nome ?? 'cocho'}`,
+  rotulo: (p) => t("livestock.lancamento3", "Lançamento · {{ponto_nome}}", { ponto_nome: p?.evento?.ponto_nome ?? t("livestock.cocho2", "cocho") }),
   atualiza: ['eventosSuplementacao', 'suplementacaoLote', 'movimentacaoEstoque', 'estoqueLotes'],
   enviar: executarLancamentoDoCocho,
   reajustar: reajustarLancamentoDoCocho,
@@ -796,7 +797,7 @@ const naoDaMais = (mensagem) => {
 export const alterarLancamentoDoCocho = async (operationId, dados, opcoes = {}) => {
   const payload = await payloadComDevolucaoPrevia(dados);
   const ok = await alterarNaFila(operationId, payload, { rotulo: opcoes.rotulo });
-  if (!ok) throw naoDaMais('Este lançamento já está subindo ou já chegou ao sistema: não dá mais para editar aqui. Se precisar, exclua o lançamento depois que ele aparecer como enviado.');
+  if (!ok) throw naoDaMais(t("livestock.esteLancamentoJaEstaSubindoOuJa", "Este lançamento já está subindo ou já chegou ao sistema: não dá mais para editar aqui. Se precisar, exclua o lançamento depois que ele aparecer como enviado."));
   return { aguardandoEnvio: true, evento: lancamentoAguardandoComoEvento(payload, operationId, new Date().toISOString()), fechamento: 'aguardando' };
 };
 
@@ -816,21 +817,21 @@ export const dependentesDoLancamentoAguardando = async (evento) =>
 export const excluirLancamentoAguardando = async (evento) => {
   const opId = String(evento?._operationId ?? '');
   const situacao = await situacaoNaFila(opId);
-  if (situacao === 'confirmando') throw naoDaMais('Este lançamento está sendo enviado agora. Espere confirmar para excluir.');
-  if (situacao === 'enviado') throw naoDaMais('Este lançamento já chegou ao sistema. Atualize a tela e use "Excluir lançamento".');
+  if (situacao === 'confirmando') throw naoDaMais(t("livestock.esteLancamentoEstaSendoEnviadoAgoraEspere2", "Este lançamento está sendo enviado agora. Espere confirmar para excluir."));
+  if (situacao === 'enviado') throw naoDaMais(t("livestock.esteLancamentoJaChegouAoSistemaAtualize2", "Este lançamento já chegou ao sistema. Atualize a tela e use \"Excluir lançamento\"."));
   // D-PROD-311: recusado depois de a baixa do estoque ter sido feita — excluir daqui deixaria a
   // baixa no servidor sem lançamento. A pessoa usa "Tentar de novo" (ou descarta em
   // Sincronização, que explica a baixa já feita).
   const registro = situacao ? await registroNaFila(opId) : null;
   if (registro?.progresso?.saida_feita) {
-    throw naoDaMais('A baixa deste lançamento já foi feita no estoque. Use "Tentar de novo" em Sincronização (ou descarte lá, sabendo que a baixa fica).');
+    throw naoDaMais(t("livestock.aBaixaDesteLancamentoJaFoiFeita2", "A baixa deste lançamento já foi feita no estoque. Use \"Tentar de novo\" em Sincronização (ou descarte lá, sabendo que a baixa fica)."));
   }
   // D-PROD-311: só o último lançamento do cocho sai (o seguinte depende deste).
   const dependentes = situacao ? await dependentesNaFila(opId) : [];
   if (dependentes.length) {
-    throw naoDaMais(`Só o último lançamento deste cocho pode ser excluído. Exclua antes: ${dependentes.map((d) => d.rotulo).join('; ')}.`);
+    throw naoDaMais(t("livestock.soOUltimoLancamentoDesteCochoPode", "Só o último lançamento deste cocho pode ser excluído. Exclua antes: {{dependentes}}.", { dependentes: dependentes.map((d) => d.rotulo).join('; ') }));
   }
-  if (situacao && !(await descartarDaFila(opId))) throw naoDaMais('Não foi possível excluir este lançamento agora.');
+  if (situacao && !(await descartarDaFila(opId))) throw naoDaMais(t("livestock.naoFoiPossivelExcluirEsteLancamentoAgora", "Não foi possível excluir este lançamento agora."));
 };
 
 /**
@@ -841,18 +842,18 @@ export const excluirLancamentoAguardando = async (evento) => {
  */
 export const lancamentoAguardandoParaEditar = async (evento) => {
   const registro = await registroNaFila(String(evento?._operationId ?? ''));
-  if (!registro) throw naoDaMais('Este lançamento já chegou ao sistema. Atualize a tela.');
+  if (!registro) throw naoDaMais(t("livestock.esteLancamentoJaChegouAoSistemaAtualize", "Este lançamento já chegou ao sistema. Atualize a tela."));
   if (!registro.podeAlterar) {
     throw naoDaMais(
       registro.progresso?.saida_feita
-        ? 'A baixa deste lançamento já foi feita no estoque: não dá mais para editar. Use "Tentar de novo" em Sincronização.'
-        : 'Este lançamento está sendo enviado agora. Espere confirmar.'
+        ? t("livestock.aBaixaDesteLancamentoJaFoiFeita", "A baixa deste lançamento já foi feita no estoque: não dá mais para editar. Use \"Tentar de novo\" em Sincronização.")
+        : t("livestock.esteLancamentoEstaSendoEnviadoAgoraEspere", "Este lançamento está sendo enviado agora. Espere confirmar.")
     );
   }
   // D-PROD-311: só o último lançamento do cocho se edita (o seguinte foi feito em cima deste).
   const dependentes = await dependentesNaFila(registro.operationId);
   if (dependentes.length) {
-    throw naoDaMais(`Só o último lançamento deste cocho pode ser editado. Exclua antes: ${dependentes.map((d) => d.rotulo).join('; ')}.`);
+    throw naoDaMais(t("livestock.soOUltimoLancamentoDesteCochoPode2", "Só o último lançamento deste cocho pode ser editado. Exclua antes: {{dependentes}}.", { dependentes: dependentes.map((d) => d.rotulo).join('; ') }));
   }
   return { operationId: registro.operationId, payload: registro.payload };
 };

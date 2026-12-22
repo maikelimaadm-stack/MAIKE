@@ -9,64 +9,65 @@ import { formatarMoeda } from '@/lib/dinheiroDecimal';
 import { formatarQuantidadeCurta } from '@/lib/abastecimentoRegras';
 import { textoDaUnidadeDigitada } from '@/lib/unidadeLancamentoRegras';
 import { dataHoraNaTela, juntarData } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
 /** Origem do movimento (`origem_sistema` do motor) → rótulo da tela. */
 export const ROTULO_ORIGEM = Object.freeze(
   /** @type {Record<string, string>} */ ({
-    operacao_financeira: 'Compra ou venda',
-    abastecimento_patrimonio: 'Abastecimento',
-    apontamento_atividade: 'Atividade',
-    suplementacao: 'Suplementação',
-    deposito: 'Transferência',
-    entrada_estoque: 'Entrada de estoque',
-    saida_estoque: 'Saída de estoque',
-    ajuste_estoque: 'Ajuste de inventário',
+    get operacao_financeira() { return t("inventory.compraOuVenda", "Compra ou venda"); },
+    get abastecimento_patrimonio() { return t("common.abastecimento", "Abastecimento"); },
+    get apontamento_atividade() { return t("inventory.atividade", "Atividade"); },
+    get suplementacao() { return t("inventory.suplementacao", "Suplementação"); },
+    get deposito() { return t("inventory.transferencia", "Transferência"); },
+    get entrada_estoque() { return t("inventory.entradaDeEstoque", "Entrada de estoque"); },
+    get saida_estoque() { return t("inventory.saidaDeEstoque", "Saída de estoque"); },
+    get ajuste_estoque() { return t("inventory.ajusteDeInventario", "Ajuste de inventário"); },
     // ATIVIDADES-E1: o produto gasto num apontamento de processo (Processos → Lançar).
-    processo_area: 'Planejamento',
-    manual: 'Manual',
+    get processo_area() { return t("inventory.planejamento", "Planejamento"); },
+    get manual() { return t("inventory.manual", "Manual"); },
   }),
 );
 
 /** Opções do filtro "Origem" (a ordem é a da tela). */
 export const OPCOES_ORIGEM = Object.freeze([
-  { value: '', label: 'Todas as origens' },
-  ...Object.entries(ROTULO_ORIGEM).map(([value, label]) => ({ value, label })),
+  { value: '', get label() { return t("inventory.todasAsOrigens", "Todas as origens"); } },
+  ...Object.keys(ROTULO_ORIGEM).map((value) => ({ value, get label() { return ROTULO_ORIGEM[value]; } })),
 ]);
 
 export const OPCOES_TIPO = Object.freeze([
-  { value: '', label: 'Entradas e saídas' },
-  { value: 'Entrada', label: 'Entradas' },
-  { value: 'Saída', label: 'Saídas' },
+  { value: '', get label() { return t("inventory.entradasESaidas", "Entradas e saídas"); } },
+  { value: 'Entrada', get label() { return t("inventory.entradas", "Entradas"); } },
+  { value: 'Saída', get label() { return t("inventory.saidas", "Saídas"); } },
 ]);
 
 const ROTULO_DETALHADO = Object.freeze(
   /** @type {Record<string, string>} */ ({
-    compra_financeiro: 'Compra',
-    venda_financeiro: 'Venda',
-    estorno_compra: 'Exclusão da compra',
-    estorno_venda: 'Exclusão da venda',
-    abastecimento_patrimonio: 'Abastecimento',
-    estorno_abastecimento: 'Exclusão do abastecimento',
-    apontamento_atividade: 'Atividade',
-    estorno_apontamento_atividade: 'Exclusão da atividade',
-    suplementacao: 'Suplementação',
-    transferencia_enviada: 'Transferência (saída)',
-    transferencia_recebida: 'Transferência (entrada)',
+    get compra_financeiro() { return t("inventory.compra", "Compra"); },
+    get venda_financeiro() { return t("inventory.venda", "Venda"); },
+    get estorno_compra() { return t("inventory.exclusaoDaCompra", "Exclusão da compra"); },
+    get estorno_venda() { return t("inventory.exclusaoDaVenda", "Exclusão da venda"); },
+    get abastecimento_patrimonio() { return t("common.abastecimento", "Abastecimento"); },
+    get estorno_abastecimento() { return t("inventory.exclusaoDoAbastecimento", "Exclusão do abastecimento"); },
+    get apontamento_atividade() { return t("inventory.atividade", "Atividade"); },
+    get estorno_apontamento_atividade() { return t("inventory.exclusaoDaAtividade", "Exclusão da atividade"); },
+    get suplementacao() { return t("inventory.suplementacao", "Suplementação"); },
+    get transferencia_enviada() { return t("inventory.transferenciaSaida", "Transferência (saída)"); },
+    get transferencia_recebida() { return t("inventory.transferenciaEntrada", "Transferência (entrada)"); },
     // D-PROD-268
-    estorno_suplementacao: 'Exclusão do lançamento do cocho',
-    estorno_transferencia_enviada: 'Exclusão da transferência (volta à origem)',
-    estorno_transferencia_recebida: 'Exclusão da transferência (saída do destino)',
-    estorno_entrada_revisao: 'Correção da entrada',
-    estorno_entrada_exclusao: 'Exclusão da entrada',
-    saida_manual: 'Saída manual',
-    estorno_saida_manual: 'Exclusão da saída',
-    ajuste_sobra: 'Ajuste: sobra',
-    ajuste_falta: 'Ajuste: falta',
-    estorno_ajuste_sobra: 'Exclusão do ajuste (sobra)',
-    estorno_ajuste_falta: 'Exclusão do ajuste (falta)',
+    get estorno_suplementacao() { return t("inventory.exclusaoDoLancamentoDoCocho", "Exclusão do lançamento do cocho"); },
+    get estorno_transferencia_enviada() { return t("inventory.exclusaoDaTransferenciaVoltaAOrigem", "Exclusão da transferência (volta à origem)"); },
+    get estorno_transferencia_recebida() { return t("inventory.exclusaoDaTransferenciaSaidaDoDestino", "Exclusão da transferência (saída do destino)"); },
+    get estorno_entrada_revisao() { return t("inventory.correcaoDaEntrada", "Correção da entrada"); },
+    get estorno_entrada_exclusao() { return t("inventory.exclusaoDaEntrada", "Exclusão da entrada"); },
+    get saida_manual() { return t("inventory.saidaManual", "Saída manual"); },
+    get estorno_saida_manual() { return t("inventory.exclusaoDaSaida", "Exclusão da saída"); },
+    get ajuste_sobra() { return t("inventory.ajusteSobra", "Ajuste: sobra"); },
+    get ajuste_falta() { return t("inventory.ajusteFalta", "Ajuste: falta"); },
+    get estorno_ajuste_sobra() { return t("inventory.exclusaoDoAjusteSobra", "Exclusão do ajuste (sobra)"); },
+    get estorno_ajuste_falta() { return t("inventory.exclusaoDoAjusteFalta", "Exclusão do ajuste (falta)"); },
     // ATIVIDADES-E1
-    saida_processo_area: 'Planejamento',
-    estorno_saida_processo_area: 'Exclusão do planejamento',
+    get saida_processo_area() { return t("inventory.planejamento", "Planejamento"); },
+    get estorno_saida_processo_area() { return t("inventory.exclusaoDoPlanejamento", "Exclusão do planejamento"); },
   }),
 );
 
@@ -74,25 +75,24 @@ const ROTULO_DETALHADO = Object.freeze(
 export const rotuloDoMovimento = (m) => {
   const d = m?.tipo_detalhado ?? '';
   if (ROTULO_DETALHADO[d]) return ROTULO_DETALHADO[d];
-  if (d.startsWith('entrada_')) return 'Entrada de estoque';
-  return ROTULO_ORIGEM[m?.origem_sistema ?? ''] ?? (m?.tipo === 'Saída' ? 'Saída' : 'Entrada');
+  if (d.startsWith('entrada_')) return t("inventory.entradaDeEstoque", "Entrada de estoque");
+  return ROTULO_ORIGEM[m?.origem_sistema ?? ''] ?? (m?.tipo === 'Saída' ? t("inventory.saida", "Saída") : t("inventory.entrada", "Entrada"));
 };
 
 /**
  * D-PROD-273 (fatia 2): o movimento excluído (original 'Estornada') e o estorno dele somem da lista; o filtro
  * "Mostrar excluídos" os traz de volta, marcados pelo servidor (`excluido`). Sem par completo, a situação de sempre.
  */
-export const ROTULO_EXCLUIDO = "Excluído";
 export const OPCOES_EXCLUIDOS = Object.freeze([
-  { value: "", label: "Não" },
-  { value: "sim", label: "Sim" },
+  { value: "", get label() { return t("common.nao", "Não"); } },
+  { value: "sim", get label() { return t("common.sim", "Sim"); } },
 ]);
 
 /**
  * Situação do movimento. D-PROD-581: para quem usa, excluir é excluir — o movimento excluído (e o registro interno que
  * desfaz o saldo, que nem chega à lista) lê "Excluído", nunca "Estornada" ou "Estorno". @param {any} m
  */
-export const rotuloSituacao = (m) => (m?.excluido === true || m?.status === "Estornada" || m?.estorno ? ROTULO_EXCLUIDO : "Ativa");
+export const rotuloSituacao = (m) => (m?.excluido === true || m?.status === "Estornada" || m?.estorno ? t("inventory.excluido", "Excluído") : t("inventory.ativa", "Ativa"));
 
 /** @param {string|null|undefined} dia AAAA-MM-DD → DD/MM/AAAA */
 export const formatarDia = (dia) => {

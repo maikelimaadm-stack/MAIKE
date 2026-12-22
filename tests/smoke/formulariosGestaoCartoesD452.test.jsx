@@ -17,11 +17,12 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { CartaoForm } from "@/components/gestao/GestaoFormParts";
+import { semTraducao } from "./helpers/semTraducao";
 
 afterEach(() => cleanup());
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 
 const TELAS = [
   "src/components/patrimonio/FormularioAbastecimento.jsx",

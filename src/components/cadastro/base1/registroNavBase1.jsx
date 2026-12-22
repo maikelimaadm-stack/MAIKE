@@ -1,6 +1,7 @@
 import React from "react";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { IconBtn } from "./Base1Ui";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
@@ -65,19 +66,19 @@ export function NavegacaoDoRegistro({ info }) {
   const fim = navDisabled || index >= total - 1;
   return (
     <span className={entra ? "b1-reg-nav" : "b1-reg-nav b1-reg-nav--fica"} data-testid="cadastro-record-nav">
-      <IconBtn size="sm" aria-label="Primeiro registro" disabled={inicio} onClick={() => onGo(0)}>
+      <IconBtn size="sm" aria-label={t("common.primeiroRegistro", "Primeiro registro")} disabled={inicio} onClick={() => onGo(0)}>
         <ChevronsLeft className="h-4 w-4" />
       </IconBtn>
-      <IconBtn size="sm" aria-label="Registro anterior" disabled={inicio} onClick={() => onGo(index - 1)}>
+      <IconBtn size="sm" aria-label={t("common.registroAnterior", "Registro anterior")} disabled={inicio} onClick={() => onGo(index - 1)}>
         <ChevronLeft className="h-4 w-4" />
       </IconBtn>
       <span className="mg-b1-record-nav">
         {index + 1}/{total}
       </span>
-      <IconBtn size="sm" aria-label="Próximo registro" disabled={fim} onClick={() => onGo(index + 1)}>
+      <IconBtn size="sm" aria-label={t("common.proximoRegistro", "Próximo registro")} disabled={fim} onClick={() => onGo(index + 1)}>
         <ChevronRight className="h-4 w-4" />
       </IconBtn>
-      <IconBtn size="sm" aria-label="Último registro" disabled={fim} onClick={() => onGo(total - 1)}>
+      <IconBtn size="sm" aria-label={t("common.ultimoRegistro", "Último registro")} disabled={fim} onClick={() => onGo(total - 1)}>
         <ChevronsRight className="h-4 w-4" />
       </IconBtn>
     </span>

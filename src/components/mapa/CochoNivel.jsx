@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { COCHO_DESCOBERTO_FORMA as forma, geometriaNivelCocho, COCHO_APARENCIA } from "@/assets/icones/cocho-descoberto";
+import { t } from "@/lib/i18n";
 
 /**
  * O nível varia dentro do SVG escolhido para o modelo de cocho.
@@ -10,7 +11,7 @@ import { COCHO_DESCOBERTO_FORMA as forma, geometriaNivelCocho, COCHO_APARENCIA }
  *
  * @param {{ percent?: number, label?: string, neutro?: boolean, rotuloNeutro?: string }} props
  */
-export default function CochoNivel({ percent = 0, label = "Nível estimado do cocho", neutro = false, rotuloNeutro = "Sem estimativa" }) {
+export default function CochoNivel({ percent = 0, label = t("livestock.nivelEstimadoDoCocho", "Nível estimado do cocho"), neutro = false, rotuloNeutro = t("livestock.semEstimativa", "Sem estimativa") }) {
   const instanceId = useId().replace(/:/g, "");
   const clipId = `cocho-${instanceId}`;
   const { fracao, nivel, preenchimento } = geometriaNivelCocho(neutro ? 0 : percent);

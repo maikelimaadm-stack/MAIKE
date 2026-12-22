@@ -5,6 +5,7 @@ import ReposicaoEstoque from "@/components/estoque/ReposicaoEstoque";
 import ReservasEstoque from "@/components/estoque/ReservasEstoque";
 import SaldoEstoque from "@/components/estoque/SaldoEstoque";
 import { useAcoesTelaEstoque, useEmpresaRealSelecionadaId } from "@/hooks/useEstoqueSessao";
+import { t } from "@/lib/i18n";
 
 /**
  * Estoque da fazenda selecionada. Uma tela, duas abas Base1: Saldo (produto × depósito, das camadas disponíveis) e
@@ -22,7 +23,7 @@ export default function EstoqueTela() {
 
   if (acoes.carregando) return null;
   if (!acoes.ver) {
-    return <AvisoGestao testId="estoque-sem-permissao">Você não tem permissão para consultar o estoque.</AvisoGestao>;
+    return <AvisoGestao testId="estoque-sem-permissao">{t("inventory.voceNaoTemPermissaoParaConsultarO", "Você não tem permissão para consultar o estoque.")}</AvisoGestao>;
   }
   return <EstoqueDaFazenda key={empresaId ?? "sem-empresa"} empresaId={empresaId} podeLancar={acoes.entrada} podeSaida={acoes.saida} podeAjuste={acoes.ajuste} />;
 }

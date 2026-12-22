@@ -10,6 +10,7 @@
  */
 
 import { CHAVE_EMPRESA_SELECIONADA } from '@/lib/empresa/empresaSelecionada';
+import { t } from '@/lib/i18n';
 
 /**
  * @typedef {{ titulo: string, descricao: string, textoConfirmar: string, perigo: boolean }} PedidoDeTroca
@@ -21,15 +22,15 @@ export function planoDaTrocaDeEmpresa({ registroAberto, registroEmEdicao, naoEnv
   return {
     confirmar: registroEmEdicao
       ? {
-          titulo: 'Trocar de empresa?',
-          descricao: 'O registro aberto tem alterações que ainda não foram salvas. Ao trocar de empresa, elas são descartadas.',
-          textoConfirmar: 'Trocar e descartar',
+          titulo: t("settings.trocarDeEmpresa", "Trocar de empresa?"),
+          descricao: t("settings.oRegistroAbertoTemAlteracoesQueAinda", "O registro aberto tem alterações que ainda não foram salvas. Ao trocar de empresa, elas são descartadas."),
+          textoConfirmar: t("settings.trocarEDescartar", "Trocar e descartar"),
           perigo: true,
         }
       : null,
     fecharRegistro: Boolean(registroAberto),
     aviso: pendentes
-      ? `${pendentes === 1 ? '1 registro aguarda' : `${pendentes} registros aguardam`} envio e ${pendentes === 1 ? 'segue' : 'seguem'} para a empresa em que ${pendentes === 1 ? 'foi feito' : 'foram feitos'}.`
+      ? t("settings.registrosAguardamEnvioESeguemParaA", { one: "1 registro aguarda envio e segue para a empresa em que foi feito.", other: "{{count}} registros aguardam envio e seguem para a empresa em que foram feitos." }, { count: pendentes })
       : null,
   };
 }
@@ -69,5 +70,5 @@ export function esquecerLeiturasDaEmpresa(queryClient, empresaAnterior) {
 export function avisoDeTrocaEmOutraAba(evento) {
   if (!evento || evento.key !== CHAVE_EMPRESA_SELECIONADA) return null;
   if (!evento.newValue || !evento.oldValue || evento.newValue === evento.oldValue) return null;
-  return 'A empresa foi trocada em outra aba e esta aba passou a mostrar a mesma empresa.';
+  return t("settings.aEmpresaFoiTrocadaEmOutraAba", "A empresa foi trocada em outra aba e esta aba passou a mostrar a mesma empresa.");
 }

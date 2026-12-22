@@ -4,6 +4,7 @@ import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { BotaoFiltro } from "./blocos";
+import { t } from "@/lib/i18n";
 
 /**
  * Seletor de filtro do histórico (padrão da aba Histórico do pasto):
@@ -18,7 +19,7 @@ import { BotaoFiltro } from "./blocos";
  *   rotulo?: string,
  * }} props
  */
-export default function FiltroHistorico({ opcoes, valor, onMudar, rotulo = "Mostrar" }) {
+export default function FiltroHistorico({ opcoes, valor, onMudar, rotulo = t("livestock.mostrar", "Mostrar") }) {
   const celular = useCelular();
   const [aberta, setAberta] = React.useState(false);
   const botao = React.useRef(/** @type {HTMLButtonElement | null} */ (null));

@@ -1,6 +1,7 @@
 import React from "react";
 import { Droplets, AlertTriangle, Wrench, DollarSign } from "lucide-react";
 import { casasDaEmpresa, comSimbolo, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 function CardMini({ label, value, IconComponent, color = "text-[color:var(--ds-texto)]" }) {
   return (
@@ -23,11 +24,11 @@ export default function BebedouroResumoCards({ bebedouros = [], historico = [], 
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-      <CardMini label="Total" value={bebedouros.length} IconComponent={Droplets} color="text-[color:var(--ds-info)]" />
-      <CardMini label="Ativos" value={ativos} IconComponent={Droplets} color="text-[color:var(--ds-acento-texto)]" />
-      <CardMini label="Manutenção" value={manutencao} IconComponent={Wrench} color="text-[color:var(--ds-aviso-texto)]" />
-      <CardMini label="Alertas" value={alertas.length} IconComponent={AlertTriangle} color="text-[color:var(--ds-erro)]" />
-      <CardMini label="Custos acumulados" value={comSimbolo(numeroNaTela(custo, { minimumFractionDigits: casasDaEmpresa() }))} IconComponent={DollarSign} color="text-[color:var(--ds-texto)]" />
+      <CardMini label={t("livestock.total", "Total")} value={bebedouros.length} IconComponent={Droplets} color="text-[color:var(--ds-info)]" />
+      <CardMini label={t("livestock.ativos", "Ativos")} value={ativos} IconComponent={Droplets} color="text-[color:var(--ds-acento-texto)]" />
+      <CardMini label={t("common.manutencao", "Manutenção")} value={manutencao} IconComponent={Wrench} color="text-[color:var(--ds-aviso-texto)]" />
+      <CardMini label={t("livestock.alertas", "Alertas")} value={alertas.length} IconComponent={AlertTriangle} color="text-[color:var(--ds-erro)]" />
+      <CardMini label={t("livestock.custosAcumulados", "Custos acumulados")} value={comSimbolo(numeroNaTela(custo, { minimumFractionDigits: casasDaEmpresa() }))} IconComponent={DollarSign} color="text-[color:var(--ds-texto)]" />
     </div>
   );
 }

@@ -27,6 +27,7 @@ import { registrarPassadaExtra } from '@/lib/offline/sincronizacao/gatilhosDeSin
 import { classificarFalhaDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { eIdDoAparelho, novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
 import { atualizarTarefa, criarTarefa, enviarAnexo } from '@/services/tarefasMapaService';
+import { t } from '@/lib/i18n';
 
 /** Campos de controle do armazenamento antigo (não vão ao servidor). */
 const CONTROLE = ['_offlineId', '_action', '_offlineTimestamp', '_id_do_aparelho', '_fotos_enviadas', '_tentativas', '_ultimo_erro'];
@@ -64,13 +65,13 @@ const enviarUma = async (item) => {
   if (atual._action === 'update') {
     if (!corpo.id) return; // sem o registro a editar: nada a enviar (fica guardada)
     const { id, ...resto } = corpo;
-    await atualizarTarefa(id, { ...resto, historico_evento: 'Edição', historico_descricao: 'Tarefa atualizada pelo mapa (sem internet).' });
+    await atualizarTarefa(id, { ...resto, historico_evento: 'Edição', historico_descricao: "Tarefa atualizada pelo mapa (sem internet)." });
   } else {
     await criarTarefa({
       ...corpo,
       id: atual._id_do_aparelho,
       historico_evento: 'Criação',
-      historico_descricao: 'Tarefa criada pelo mapa (sem internet).',
+      historico_descricao: "Tarefa criada pelo mapa (sem internet).",
       historico_data_evento: atual._offlineTimestamp || new Date().toISOString(),
     });
   }
@@ -110,7 +111,7 @@ export const enviarTarefasGuardadasNoAparelho = async () => {
         await putPendingTarefa({
           ...atual,
           _tentativas: Number(atual._tentativas ?? 0) + 1,
-          _ultimo_erro: { mensagem: String(/** @type {any} */ (erro)?.message || 'Não foi possível enviar.').slice(0, 300), em: new Date().toISOString() },
+          _ultimo_erro: { mensagem: String(/** @type {any} */ (erro)?.message || t("sync.naoFoiPossivelEnviar", "Não foi possível enviar.")).slice(0, 300), em: new Date().toISOString() },
         }).catch(() => undefined);
       }
     }
@@ -140,12 +141,12 @@ export const listarTarefasGuardadasNoAparelho = async () => {
     const fotos = Array.isArray(item._fotos_enviadas) ? item._fotos_enviadas.length : (await getTarefaImagesOfflineSemArquivos(item._offlineId).catch(() => [])).length;
     lista.push({
       chave: item._offlineId,
-      titulo: String(item.titulo || 'Tarefa'),
+      titulo: String(item.titulo || t("activities.tarefa3", "Tarefa")),
       operacao: /** @type {'create'|'update'} */ (item._action === 'update' ? 'update' : 'create'),
       criado_em: item._offlineTimestamp ?? null,
       situacao: /** @type {'aguardando'|'atencao'} */ (tentativas >= TENTATIVAS_DA_TAREFA_GUARDADA || (item._action === 'update' && !item.id) ? 'atencao' : 'aguardando'),
       tentativas,
-      motivo: item._action === 'update' && !item.id ? 'Não dá para saber qual tarefa esta alteração muda.' : (item._ultimo_erro?.mensagem ?? null),
+      motivo: item._action === 'update' && !item.id ? t("activities.naoDaParaSaberQualTarefaEsta", "Não dá para saber qual tarefa esta alteração muda.") : (item._ultimo_erro?.mensagem ?? null),
       ultimaTentativaEm: item._ultimo_erro?.em ?? null,
       fotos,
       dados: semControle(item),

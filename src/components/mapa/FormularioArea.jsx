@@ -32,6 +32,8 @@ import { listarCulturas } from "@/services/culturaCadastroService";
 import { culturasParaArea, rotuloCultura } from "@/domain/areas/culturaDaArea";
 import { ALTURA_MAXIMA_CM, DIAS_DESCANSO_MAXIMO, formatarAlturaCm, lerAlturaCm, lerDiasDescanso } from "@/domain/pastagem/parametrosManejo";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 // Listas e regras compartilhadas com a importação por arquivo (D-PROD-90).
 const CORES_DISPONIVEIS = CORES_CADASTRO;
@@ -170,9 +172,9 @@ export default function FormularioArea({
         coordenadas: { coords: toPersistedCoords(coordenadasGPS || coordenadas), cor: data.cor },
       });
     },
-    onSuccess: (gravada) => { toast.success(item ? "Área atualizada!" : "Área cadastrada!"); onSave(gravada); },
+    onSuccess: (gravada) => { toast.success(item ? t("inventory.areaAtualizada", "Área atualizada!") : t("inventory.areaCadastrada", "Área cadastrada!")); onSave(gravada); },
     // O motivo vem do servidor quando ele diz qual é (outra pessoa alterou a área, nome repetido, sem permissão…).
-    onError: (erro) => { toast.error(getApiErrorMessage(erro, item ? "Erro ao atualizar área" : "Erro ao cadastrar área")); },
+    onError: (erro) => { toast.error(getApiErrorMessage(erro, item ? t("inventory.erroAoAtualizarArea", "Erro ao atualizar área") : t("inventory.erroAoCadastrarArea", "Erro ao cadastrar área"))); },
   });
 
   useEffect(() => {
@@ -216,7 +218,7 @@ export default function FormularioArea({
     if (missing.length) {
       setInvalidFields(missing);
       const outra = pendencias.find((p) => !/^(Informe|Escolha)/.test(p.mensagem));
-      toast.error(outra ? outra.mensagem : "Preencha os campos obrigatórios.");
+      toast.error(outra ? outra.mensagem : t("inventory.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios."));
       return;
     }
 
@@ -232,12 +234,12 @@ export default function FormularioArea({
     ];
     if (parametrosInvalidos.length) {
       setInvalidFields(parametrosInvalidos);
-      toast.error(`Parâmetros do pasto: alturas em cm, maiores que 0 e até ${ALTURA_MAXIMA_CM}, com 1 casa; dias de descanso de 1 a ${DIAS_DESCANSO_MAXIMO}.`);
+      toast.error(t("inventory.parametrosDoPastoAlturasEmCmMaiores", "Parâmetros do pasto: alturas em cm, maiores que 0 e até {{ALTURA_MAXIMA_CM}}, com 1 casa; dias de descanso de 1 a {{DIAS_DESCANSO_MAXIMO}}.", { ALTURA_MAXIMA_CM, DIAS_DESCANSO_MAXIMO }));
       return;
     }
     if (entradaPasto != null && saidaPasto != null && saidaPasto >= entradaPasto) {
       setInvalidFields(["altura_saida_cm"]);
-      toast.error("A altura de saída do pasto precisa ser menor que a de entrada.");
+      toast.error(t("inventory.aAlturaDeSaidaDoPastoPrecisa", "A altura de saída do pasto precisa ser menor que a de entrada."));
       return;
     }
 
@@ -245,14 +247,14 @@ export default function FormularioArea({
     const inspected = inspectVertices(rawCoords);
     if (Array.isArray(rawCoords) && inspected.invalidCount > 0) {
       toast.error(
-        `Não é possível salvar: ${inspected.invalidCount} vértice(s) inválido(s) na geometria. Corrija no mapa antes de sobrescrever.`
+        t("inventory.naoEPossivelSalvarVerticeSInvalido", "Não é possível salvar: {{invalidCount}} vértice(s) inválido(s) na geometria. Corrija no mapa antes de sobrescrever.", { invalidCount: inspected.invalidCount })
       );
       return;
     }
     const coords = inspected.vertices.length ? inspected.vertices : parseVertices(rawCoords);
     const polyCheck = validatePolygonForSave(coords);
     if (!polyCheck.ok && formData.tipo_cultura !== "Infraestrutura") {
-      toast.error(polyCheck.reason || "Polígono inválido");
+      toast.error(polyCheck.reason || t("inventory.poligonoInvalido", "Polígono inválido"));
       return;
     }
     let tamanhoHectares = 0;
@@ -289,20 +291,20 @@ export default function FormularioArea({
   const infraestrutura = formData.tipo_cultura === "Infraestrutura";
   const comCadastroDeCultura = culturasOferecidas.length > 0 && usoExploraArea(formData.tipo_cultura);
   const culturaEscolhida = culturasOferecidas.find((c) => c.id === formData.cultura_id) || (item?.cultura?.id === formData.cultura_id ? item.cultura : null);
-  const textoDaCultura = culturaEscolhida ? rotuloCultura(culturaEscolhida) : String(formData.tipo_pastagem || "");
+  const textoDaCultura = culturaEscolhida ? rotuloCultura(culturaEscolhida) : formData.cultura_id ? String(formData.tipo_pastagem || "") : mostrarGravado(String(formData.tipo_pastagem || ""));
   // Área ligada a uma cultura, sem a lista do cadastro na tela (sem permissão ou erro): o campo fica travado com o
   // nome da cultura, e a cultura gravada não é tocada.
   const culturaTravada = !comCadastroDeCultura && Boolean(formData.cultura_id) && usoExploraArea(formData.tipo_cultura);
   const dicaDaCultura =
     comCadastroDeCultura && !formData.cultura_id && formData.tipo_pastagem
-      ? `Cultura anterior: ${String(formData.tipo_pastagem).toUpperCase()} — escolha a do cadastro`
+      ? t("inventory.culturaAnteriorEscolhaADoCadastro", "Cultura anterior: {{tipo_pastagem}} — escolha a do cadastro", { tipo_pastagem: mostrarGravado(String(formData.tipo_pastagem)).toUpperCase() })
       : culturaTravada
-        ? "Cultura do cadastro de Culturas"
+        ? t("inventory.culturaDoCadastroDeCulturas", "Cultura do cadastro de Culturas")
         : undefined;
   const bloqueado = readOnly || createAreaMutation.isPending;
-  const erro = (campo) => (invalidFields.includes(campo) ? "Obrigatório" : undefined);
+  const erro = (campo) => (invalidFields.includes(campo) ? t("inventory.obrigatorio", "Obrigatório") : undefined);
   /** D-PROD-223: parâmetro do pasto inválido (não é campo obrigatório). */
-  const erroParametro = (campo, texto = "Inválido") => (invalidFields.includes(campo) ? texto : undefined);
+  const erroParametro = (campo, texto = t("inventory.invalido", "Inválido")) => (invalidFields.includes(campo) ? texto : undefined);
   const nomeDoSetor = setores.find((s) => s.id === formData.setor_id)?.nome || formData.setor_nome || "";
 
   return (
@@ -316,11 +318,11 @@ export default function FormularioArea({
     >
       {!infraestrutura && (
         <>
-          <B1Field label="Área total (ha)" required span={larg(3)} hasValue={Boolean(formData.area_total)} locked error={erro("area_total")}>
+          <B1Field label={t("inventory.areaTotalHa", "Área total (ha)")} required span={larg(3)} hasValue={Boolean(formData.area_total)} locked error={erro("area_total")}>
             <input type="text" value={formData.area_total} readOnly className={B1_FIELD_CTL_CLS} />
           </B1Field>
           <B1Field
-            label="Área pastejada ou arável (ha)"
+            label={t("inventory.areaPastejadaOuAravelHa", "Área pastejada ou arável (ha)")}
             required
             span={larg(3)}
             hasValue={Boolean(formData.area_pastejada)}
@@ -340,7 +342,7 @@ export default function FormularioArea({
         </>
       )}
 
-      <B1Field label="Nome" required span={larg(infraestrutura ? 8 : 4)} hasValue={Boolean(formData.nome)} locked={readOnly} error={erro("nome")}>
+      <B1Field label={t("common.nome", "Nome")} required span={larg(infraestrutura ? 8 : 4)} hasValue={Boolean(formData.nome)} locked={readOnly} error={erro("nome")}>
         <input
           type="text"
           value={formData.nome}
@@ -350,7 +352,7 @@ export default function FormularioArea({
         />
       </B1Field>
 
-      <B1Field label="Sigla" span={larg(infraestrutura ? 4 : 2)} hasValue={Boolean(formData.sigla)} locked={readOnly}>
+      <B1Field label={t("inventory.sigla", "Sigla")} span={larg(infraestrutura ? 4 : 2)} hasValue={Boolean(formData.sigla)} locked={readOnly}>
         <input
           type="text"
           value={formData.sigla}
@@ -361,12 +363,12 @@ export default function FormularioArea({
         />
       </B1Field>
 
-      <B1Field label="Setor" required span={larg(4)} hasValue={Boolean(formData.setor_id)} locked={readOnly} error={erro("setor_id")}>
+      <B1Field label={t("inventory.setor", "Setor")} required span={larg(4)} hasValue={Boolean(formData.setor_id)} locked={readOnly} error={erro("setor_id")}>
         {readOnly ? (
           <input type="text" readOnly value={nomeDoSetor.toUpperCase()} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
-            aria-label="Setor"
+            aria-label={t("inventory.setor", "Setor")}
             value={formData.setor_id || ""}
             onChange={(e) => {
               const setor = setores.find((s) => s.id === e.target.value);
@@ -386,12 +388,12 @@ export default function FormularioArea({
         )}
       </B1Field>
 
-      <B1Field label="Tipo de uso" required span={larg(4)} hasValue={Boolean(formData.tipo_cultura)} locked={readOnly}>
+      <B1Field label={t("inventory.tipoDeUso", "Tipo de uso")} required span={larg(4)} hasValue={Boolean(formData.tipo_cultura)} locked={readOnly}>
         {readOnly ? (
-          <input type="text" readOnly value={String(formData.tipo_cultura || "").toUpperCase()} className={B1_FIELD_CTL_CLS} />
+          <input type="text" readOnly value={mostrarGravado(String(formData.tipo_cultura || "")).toUpperCase()} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
-            aria-label="Tipo de uso"
+            aria-label={t("inventory.tipoDeUso", "Tipo de uso")}
             value={formData.tipo_cultura}
             onChange={(e) => {
               const v = e.target.value;
@@ -408,7 +410,7 @@ export default function FormularioArea({
           >
             {TIPOS_USO.map((tipo) => (
               <option key={tipo} value={tipo}>
-                {tipo}
+                {mostrarGravado(tipo)}
               </option>
             ))}
           </B1Select>
@@ -417,7 +419,7 @@ export default function FormularioArea({
 
       {infraestrutura ? (
         <B1Field
-          label="Tipo de infraestrutura"
+          label={t("inventory.tipoDeInfraestrutura", "Tipo de infraestrutura")}
           required
           span={larg(4)}
           hasValue={Boolean(formData.tipo_infraestrutura)}
@@ -425,10 +427,10 @@ export default function FormularioArea({
           error={erro("tipo_infraestrutura")}
         >
           {readOnly ? (
-            <input type="text" readOnly value={String(formData.tipo_infraestrutura || "").toUpperCase()} className={B1_FIELD_CTL_CLS} />
+            <input type="text" readOnly value={mostrarGravado(String(formData.tipo_infraestrutura || "")).toUpperCase()} className={B1_FIELD_CTL_CLS} />
           ) : (
             <B1Select
-              aria-label="Tipo de infraestrutura"
+              aria-label={t("inventory.tipoDeInfraestrutura", "Tipo de infraestrutura")}
               value={formData.tipo_infraestrutura || ""}
               onChange={(e) => handleChange("tipo_infraestrutura", e.target.value)}
               className={B1_FIELD_CTL_CLS}
@@ -437,7 +439,7 @@ export default function FormularioArea({
             >
               {TIPOS_INFRAESTRUTURA.map((tipo) => (
                 <option key={tipo} value={tipo}>
-                  {tipo}
+                  {mostrarGravado(tipo)}
                 </option>
               ))}
             </B1Select>
@@ -446,7 +448,7 @@ export default function FormularioArea({
       ) : (
         <>
           <B1Field
-            label={comCadastroDeCultura || culturaTravada ? "Cultura" : "Tipo de cultura"}
+            label={comCadastroDeCultura || culturaTravada ? t("inventory.cultura", "Cultura") : t("inventory.tipoDeCultura", "Tipo de cultura")}
             required={usoExploraArea(formData.tipo_cultura)}
             span={larg(4)}
             hasValue={Boolean(comCadastroDeCultura ? formData.cultura_id || formData.tipo_pastagem : formData.tipo_pastagem)}
@@ -455,10 +457,10 @@ export default function FormularioArea({
             dica={readOnly ? undefined : dicaDaCultura}
           >
             {readOnly || culturaTravada ? (
-              <input type="text" readOnly aria-label="Cultura" value={textoDaCultura.toUpperCase()} className={B1_FIELD_CTL_CLS} />
+              <input type="text" readOnly aria-label={t("inventory.cultura", "Cultura")} value={textoDaCultura.toUpperCase()} className={B1_FIELD_CTL_CLS} />
             ) : comCadastroDeCultura ? (
               <B1Select
-                aria-label="Cultura"
+                aria-label={t("inventory.cultura", "Cultura")}
                 value={formData.cultura_id || ""}
                 onChange={(e) => {
                   const escolhida = culturasOferecidas.find((c) => c.id === e.target.value);
@@ -478,7 +480,7 @@ export default function FormularioArea({
               </B1Select>
             ) : (
               <B1Select
-                aria-label="Tipo de cultura"
+                aria-label={t("inventory.tipoDeCultura", "Tipo de cultura")}
                 value={formData.tipo_pastagem || ""}
                 onChange={(e) => handleChange("tipo_pastagem", e.target.value)}
                 className={B1_FIELD_CTL_CLS}
@@ -488,19 +490,19 @@ export default function FormularioArea({
                 {usoExploraArea(formData.tipo_cultura) ? null : <option value="" />}
                 {TIPOS_CULTURAS.map((tipo) => (
                   <option key={tipo} value={tipo}>
-                    {tipo}
+                    {mostrarGravado(tipo)}
                   </option>
                 ))}
               </B1Select>
             )}
           </B1Field>
 
-          <B1Field label="Aproveitamento" span={larg(4)} hasValue={Boolean(formData.aproveitamento)} locked={readOnly}>
+          <B1Field label={t("inventory.aproveitamento", "Aproveitamento")} span={larg(4)} hasValue={Boolean(formData.aproveitamento)} locked={readOnly}>
             {readOnly ? (
-              <input type="text" readOnly value={String(formData.aproveitamento || "").toUpperCase()} className={B1_FIELD_CTL_CLS} />
+              <input type="text" readOnly value={mostrarGravado(String(formData.aproveitamento || "")).toUpperCase()} className={B1_FIELD_CTL_CLS} />
             ) : (
               <B1Select
-                aria-label="Aproveitamento"
+                aria-label={t("inventory.aproveitamento", "Aproveitamento")}
                 value={formData.aproveitamento}
                 onChange={(e) => handleChange("aproveitamento", e.target.value)}
                 className={B1_FIELD_CTL_CLS}
@@ -509,7 +511,7 @@ export default function FormularioArea({
               >
                 {APROVEITAMENTO.map((tipo) => (
                   <option key={tipo} value={tipo}>
-                    {tipo}
+                    {mostrarGravado(tipo)}
                   </option>
                 ))}
               </B1Select>
@@ -520,26 +522,26 @@ export default function FormularioArea({
             <>
               {/* MODELO BASE1 DO CELULAR (D-PROD-593): no celular, o título interno do cartão. */}
               <B1TituloInterno
-                titulo="Parâmetros do pasto (opcional — vazio usa os da cultura)"
+                titulo={t("inventory.parametrosDoPastoOpcionalVazioUsaOs", "Parâmetros do pasto (opcional — vazio usa os da cultura)")}
                 testId="parametros-do-pasto-titulo"
                 noComputador={
                   <div className="col-span-12 pt-1 text-xs font-semibold text-[var(--ds-texto-2)]" data-testid="parametros-do-pasto-titulo">
-                    Parâmetros do pasto (opcional — vazio usa os da cultura)
+                    {t("inventory.parametrosDoPastoOpcionalVazioUsaOs", "Parâmetros do pasto (opcional — vazio usa os da cultura)")}
                   </div>
                 }
               />
               <B1Field
-                label="Altura de entrada (cm)"
+                label={t("inventory.alturaDeEntradaCm", "Altura de entrada (cm)")}
                 span={larg(4)}
                 hasValue={String(formData.altura_entrada_cm ?? "").trim() !== ""}
                 locked={readOnly}
                 error={erroParametro("altura_entrada_cm")}
-                dica={culturaEscolhida?.altura_entrada_cm != null ? `Da cultura: ${formatarAlturaCm(culturaEscolhida.altura_entrada_cm)} cm` : undefined}
+                dica={culturaEscolhida?.altura_entrada_cm != null ? t("inventory.daCulturaCm2", "Da cultura: {{altura_entrada_cm}} cm", { altura_entrada_cm: formatarAlturaCm(culturaEscolhida.altura_entrada_cm) }) : undefined}
               >
                 <input
                   type="text"
                   inputMode="decimal"
-                  aria-label="Altura de entrada do pasto (cm)"
+                  aria-label={t("inventory.alturaDeEntradaDoPastoCm", "Altura de entrada do pasto (cm)")}
                   value={formData.altura_entrada_cm}
                   onChange={(e) => handleChange("altura_entrada_cm", e.target.value)}
                   placeholder={culturaEscolhida?.altura_entrada_cm != null ? formatarAlturaCm(culturaEscolhida.altura_entrada_cm) : ""}
@@ -549,17 +551,17 @@ export default function FormularioArea({
                 />
               </B1Field>
               <B1Field
-                label="Altura de saída (cm)"
+                label={t("inventory.alturaDeSaidaCm", "Altura de saída (cm)")}
                 span={larg(4)}
                 hasValue={String(formData.altura_saida_cm ?? "").trim() !== ""}
                 locked={readOnly}
-                error={erroParametro("altura_saida_cm", "Menor que a entrada")}
-                dica={culturaEscolhida?.altura_saida_cm != null ? `Da cultura: ${formatarAlturaCm(culturaEscolhida.altura_saida_cm)} cm` : undefined}
+                error={erroParametro("altura_saida_cm", t("inventory.menorQueAEntrada", "Menor que a entrada"))}
+                dica={culturaEscolhida?.altura_saida_cm != null ? t("inventory.daCulturaCm", "Da cultura: {{altura_saida_cm}} cm", { altura_saida_cm: formatarAlturaCm(culturaEscolhida.altura_saida_cm) }) : undefined}
               >
                 <input
                   type="text"
                   inputMode="decimal"
-                  aria-label="Altura de saída do pasto (cm)"
+                  aria-label={t("inventory.alturaDeSaidaDoPastoCm", "Altura de saída do pasto (cm)")}
                   value={formData.altura_saida_cm}
                   onChange={(e) => handleChange("altura_saida_cm", e.target.value)}
                   placeholder={culturaEscolhida?.altura_saida_cm != null ? formatarAlturaCm(culturaEscolhida.altura_saida_cm) : ""}
@@ -569,17 +571,17 @@ export default function FormularioArea({
                 />
               </B1Field>
               <B1Field
-                label="Dias de descanso"
+                label={t("inventory.diasDeDescanso", "Dias de descanso")}
                 span={larg(4)}
                 hasValue={String(formData.dias_descanso ?? "").trim() !== ""}
                 locked={readOnly}
                 error={erroParametro("dias_descanso", "De 1 a 365")}
-                dica={culturaEscolhida?.dias_descanso != null ? `Da cultura: ${culturaEscolhida.dias_descanso} dias` : undefined}
+                dica={culturaEscolhida?.dias_descanso != null ? t("inventory.daCulturaDias", "Da cultura: {{dias_descanso}} dias", { dias_descanso: culturaEscolhida.dias_descanso }) : undefined}
               >
                 <input
                   type="text"
                   inputMode="numeric"
-                  aria-label="Dias de descanso do pasto"
+                  aria-label={t("inventory.diasDeDescansoDoPasto", "Dias de descanso do pasto")}
                   value={formData.dias_descanso}
                   onChange={(e) => handleChange("dias_descanso", e.target.value)}
                   placeholder={culturaEscolhida?.dias_descanso != null ? String(culturaEscolhida.dias_descanso) : ""}
@@ -593,7 +595,7 @@ export default function FormularioArea({
         </>
       )}
 
-      <B1Field label="Cor no mapa" span={larg(4)} hasValue={Boolean(formData.cor)} locked={readOnly}>
+      <B1Field label={t("inventory.corNoMapa", "Cor no mapa")} span={larg(4)} hasValue={Boolean(formData.cor)} locked={readOnly}>
         <div className="flex w-full min-w-0 items-center gap-2">
           <span aria-hidden className="inline-block h-3 w-3 shrink-0 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: formData.cor }} />
           {readOnly ? (
@@ -605,7 +607,7 @@ export default function FormularioArea({
             />
           ) : (
             <B1Select
-              aria-label="Cor no mapa"
+              aria-label={t("inventory.corNoMapa", "Cor no mapa")}
               value={formData.cor}
               onChange={(e) => handleChange("cor", e.target.value)}
               className={B1_FIELD_CTL_CLS}
@@ -622,7 +624,7 @@ export default function FormularioArea({
         </div>
       </B1Field>
 
-      <B1Field label="Observação" span={12} hasValue={Boolean(formData.observacoes)} locked={readOnly}>
+      <B1Field label={t("inventory.observacao", "Observação")} span={12} hasValue={Boolean(formData.observacoes)} locked={readOnly}>
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
@@ -634,7 +636,7 @@ export default function FormularioArea({
 
       {registro ? null : (
         <div className="col-span-12">
-          <CadastroFormActions onCancel={onCancel} submitLabel="Salvar" isSubmitting={createAreaMutation.isPending} />
+          <CadastroFormActions onCancel={onCancel} submitLabel={t("common.salvar", "Salvar")} isSubmitting={createAreaMutation.isPending} />
         </div>
       )}
     </form>

@@ -28,6 +28,7 @@
 import { TOLERANCIA_REAJUSTE } from './reajustePorMedicao.js';
 import { saldoEstimadoNoDia, ritmoNoDia } from './saldoDoCocho.js';
 import { COCHO_PRECISA } from './lancamentoDoisPassos.js';
+import { t } from '@/lib/i18n';
 
 export const SITUACAO_LEITURA = Object.freeze({ DENTRO: 'DENTRO', MENOS: 'MENOS', MAIS: 'MAIS' });
 /** Menos sal do que a conta (comeu mais rápido). */
@@ -35,14 +36,14 @@ export const MOTIVOS_MENOS = Object.freeze(['MAIS_ANIMAIS', 'PASTO_FRACO', 'PERD
 /** Mais sal do que a conta (comeu menos). */
 export const MOTIVOS_MAIS = Object.freeze(['AGUA_LONGE', 'PASTO_BOM', 'COCHO_RUIM', 'GADO_SAIU', 'OUTRO']);
 export const ROTULO_MOTIVO = Object.freeze({
-  MAIS_ANIMAIS: 'Mais animais',
-  PASTO_FRACO: 'Pasto fraco',
-  PERDA: 'Chuva/perda',
-  AGUA_LONGE: 'Água longe',
-  PASTO_BOM: 'Pasto bom',
-  COCHO_RUIM: 'Cocho sujo/molhado',
-  GADO_SAIU: 'Gado saiu',
-  OUTRO: 'Outro',
+  get MAIS_ANIMAIS() { return t("livestock.maisAnimais", "Mais animais"); },
+  get PASTO_FRACO() { return t("livestock.pastoFraco", "Pasto fraco"); },
+  get PERDA() { return t("livestock.chuvaPerda", "Chuva/perda"); },
+  get AGUA_LONGE() { return t("livestock.aguaLonge", "Água longe"); },
+  get PASTO_BOM() { return t("livestock.pastoBom", "Pasto bom"); },
+  get COCHO_RUIM() { return t("livestock.cochoSujoMolhado", "Cocho sujo/molhado"); },
+  get GADO_SAIU() { return t("livestock.gadoSaiu", "Gado saiu"); },
+  get OUTRO() { return t("livestock.outro", "Outro"); },
 });
 
 /** O limite do desvio em % (15). Arredondado para não herdar o erro de 0,15 × 100. */
@@ -215,26 +216,26 @@ export const avaliarLeitura = ({ sobraKg, esperadoKg = null, baseKg = null, ritm
  */
 export const validarLeitura = ({ sobraKg, dia, hoje = null, cochoPrecisa = null, motivo = null, avaliacao = null }) => {
   if (sobraKg === null || sobraKg === undefined || (typeof sobraKg === 'string' && !sobraKg.trim())) {
-    return { ok: false, campo: 'sobra_estimada_kg', mensagem: 'Informe a sobra no cocho (kg).' };
+    return { ok: false, campo: 'sobra_estimada_kg', mensagem: t("livestock.informeASobraNoCochoKg", "Informe a sobra no cocho (kg).") };
   }
   const sobra = typeof sobraKg === 'number' || typeof sobraKg === 'string' ? num(sobraKg) : null;
   if (sobra === null || sobra < 0) {
-    return { ok: false, campo: 'sobra_estimada_kg', mensagem: 'A sobra precisa ser um número maior ou igual a zero.' };
+    return { ok: false, campo: 'sobra_estimada_kg', mensagem: t("livestock.aSobraPrecisaSerUmNumeroMaior", "A sobra precisa ser um número maior ou igual a zero.") };
   }
-  const t = typeof dia === 'string' && dia.length === 10 ? msDoDia(dia) : null;
+  const tt = typeof dia === 'string' && dia.length === 10 ? msDoDia(dia) : null;
   const h = typeof hoje === 'string' ? msDoDia(hoje) : null;
-  if (t === null || (h !== null && t > h)) {
-    return { ok: false, campo: 'data_leitura', mensagem: 'A data da leitura não pode ser futura.' };
+  if (tt === null || (h !== null && tt > h)) {
+    return { ok: false, campo: 'data_leitura', mensagem: t("livestock.aDataDaLeituraNaoPodeSer", "A data da leitura não pode ser futura.") };
   }
   if (cochoPrecisa !== null && cochoPrecisa !== undefined && cochoPrecisa !== '' && !COCHO_PRECISA.includes(/** @type {string} */ (cochoPrecisa))) {
-    return { ok: false, campo: 'cocho_precisa', mensagem: 'Escolha o que o cocho precisa: Nada, Limpar ou Consertar.' };
+    return { ok: false, campo: 'cocho_precisa', mensagem: t("livestock.escolhaOQueOCochoPrecisaNada", "Escolha o que o cocho precisa: Nada, Limpar ou Consertar.") };
   }
   if (avaliacao?.motivoObrigatorio) {
     if (motivo === null || motivo === undefined || motivo === '') {
-      return { ok: false, campo: 'motivo_desvio', mensagem: 'Escolha o motivo da diferença.' };
+      return { ok: false, campo: 'motivo_desvio', mensagem: t("livestock.escolhaOMotivoDaDiferenca", "Escolha o motivo da diferença.") };
     }
     if (!(avaliacao.motivos ?? []).includes(/** @type {string} */ (motivo))) {
-      return { ok: false, campo: 'motivo_desvio', mensagem: 'Motivo não vale para esta diferença.' };
+      return { ok: false, campo: 'motivo_desvio', mensagem: t("livestock.motivoNaoValeParaEstaDiferenca", "Motivo não vale para esta diferença.") };
     }
   }
   return { ok: true };

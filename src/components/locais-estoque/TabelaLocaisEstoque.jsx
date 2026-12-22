@@ -3,15 +3,16 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { t } from "@/lib/i18n";
 
 export const LOCAIS_ESTOQUE_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, align: "left", width: 60 },
-  { id: "nome", label: "Nome", default: true, sortable: true, align: "left", width: 220 },
-  { id: "capacidade", label: "Capacidade", default: true, sortable: true, align: "left", width: 150 },
-  { id: "descricao", label: "Descrição", default: true, sortable: false, align: "left", width: 250 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, align: "left", width: 220 },
+  { id: "capacidade", get label() { return t("inventory.capacidade", "Capacidade"); }, default: true, sortable: true, align: "left", width: 150 },
+  { id: "descricao", get label() { return t("inventory.descricao", "Descrição"); }, default: true, sortable: false, align: "left", width: 250 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     align: "center",
@@ -53,7 +54,7 @@ export default function TabelaLocaisEstoque(props) {
       getFieldValue={getLocalEstoqueFieldValue}
       renderCell={renderCell}
       defaultSortKey="nome"
-      emptyText="Nenhum local encontrado"
+      emptyText={t("inventory.nenhumLocalEncontrado", "Nenhum local encontrado")}
       isLoading={props.isLoading}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}

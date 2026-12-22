@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMenuDoBotao } from "@/components/navigation/useMenuDoBotao";
+import { t } from "@/lib/i18n";
 
 /** O menu suspenso do ui não declara as props (como no `Layout`, D-PROD-294). */
 /** @type {React.ComponentType<any>} */ const Conteudo = DropdownMenuContent;
@@ -27,7 +28,7 @@ import { useMenuDoBotao } from "@/components/navigation/useMenuDoBotao";
  */
 export default function SeletorDeEmpresa({ empresas, empresaSelecionada, empresaNome, aoTrocarEmpresa }) {
   const menu = useMenuDoBotao({
-    titulo: "Trocar empresa",
+    titulo: t("common.trocarEmpresa", "Trocar empresa"),
     itens: [{ id: "empresas", titulo: "", filhos: empresas.map((e) => ({ id: String(e.id), titulo: e.apelido || e.nome || "", marcado: e.id === empresaSelecionada })) }],
     aoEscolher: (id) => {
       const escolhida = empresas.find((e) => String(e.id) === id);
@@ -38,13 +39,13 @@ export default function SeletorDeEmpresa({ empresas, empresaSelecionada, empresa
   return (
     <DropdownMenu open={menu.aberto} onOpenChange={menu.aoMudar}>
       <DropdownMenuTrigger asChild>
-        <button ref={menu.ref} type="button" className="mk-topo__empresa" title="Trocar empresa" aria-label={`Trocar empresa: ${empresaNome}`} data-testid="topo-empresa">
+        <button ref={menu.ref} type="button" className="mk-topo__empresa" title={t("common.trocarEmpresa", "Trocar empresa")} aria-label={t("settings.trocarEmpresa2", "Trocar empresa: {{empresaNome}}", { empresaNome })} data-testid="topo-empresa">
           <span>{empresaNome}</span>
           <ChevronsUpDown aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <Conteudo side="bottom" align="start" className="w-64" data-testid="topo-empresas">
-        <Rotulo className="text-xs text-slate-500 font-normal">Trocar empresa</Rotulo>
+        <Rotulo className="text-xs text-slate-500 font-normal">{t("common.trocarEmpresa", "Trocar empresa")}</Rotulo>
         {empresas.map((empresa) => (
           <ItemMarcado
             key={empresa.id}

@@ -47,29 +47,30 @@ import { LOCALES_FINANCEIROS, comparar, ehCanonico } from '@/lib/dinheiroDecimal
 import { CASAS_DA_MOEDA, PAISES, ROTULO_DO_LOCALE } from '@/lib/regional/paises';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 import { paginaDeDepositosDoProduto } from '@/lib/depositosDoProduto';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'OperacaoFinanceira';
 
 export const DIRECOES = Object.freeze(['PAGAR', 'RECEBER']);
 export const CONDICOES = Object.freeze(['AVISTA', 'PRAZO', 'PARCELADO']);
-export const ROTULO_DIRECAO = Object.freeze({ PAGAR: 'A pagar', RECEBER: 'A receber' });
-export const ROTULO_CONTEUDO = Object.freeze({ COM_PRODUTOS: 'Com produtos', SEM_PRODUTOS: 'Sem produtos' });
-export const ROTULO_CONDICAO = Object.freeze({ AVISTA: 'À vista', PRAZO: 'A prazo', PARCELADO: 'Parcelado' });
-export const ROTULO_STATUS = Object.freeze({ RASCUNHO: 'Rascunho', CONFIRMADO: 'Confirmado', CANCELADO: 'Cancelado' });
+export const ROTULO_DIRECAO = Object.freeze({ get PAGAR() { return t("finance.aPagar2", "A pagar"); }, get RECEBER() { return t("finance.aReceber2", "A receber"); } });
+export const ROTULO_CONTEUDO = Object.freeze({ get COM_PRODUTOS() { return t("finance.comProdutos", "Com produtos"); }, get SEM_PRODUTOS() { return t("finance.semProdutos", "Sem produtos"); } });
+export const ROTULO_CONDICAO = Object.freeze({ get AVISTA() { return t("finance.aVista", "À vista"); }, get PRAZO() { return t("finance.aPrazo", "A prazo"); }, get PARCELADO() { return t("finance.parcelado", "Parcelado"); } });
+export const ROTULO_STATUS = Object.freeze({ get RASCUNHO() { return t("finance.rascunho", "Rascunho"); }, get CONFIRMADO() { return t("finance.confirmado", "Confirmado"); }, get CANCELADO() { return t("finance.cancelado", "Cancelado"); } });
 /**
  * Filtro "Situação do registro" (D-PROD-158): OPERACIONAIS (padrão — sem
  * excluídos nem versões substituídas por correção), EXCLUIDOS ou TODOS.
  */
 export const SITUACOES_LISTA = Object.freeze(['OPERACIONAIS', 'EXCLUIDOS', 'TODOS']);
-export const ROTULO_SITUACAO = Object.freeze({ OPERACIONAIS: 'Operacionais', EXCLUIDOS: 'Excluídos', TODOS: 'Todos' });
+export const ROTULO_SITUACAO = Object.freeze({ get OPERACIONAIS() { return t("finance.operacionais", "Operacionais"); }, get EXCLUIDOS() { return t("finance.excluidos", "Excluídos"); }, get TODOS() { return t("common.todos", "Todos"); } });
 export const ROTULO_STATUS_TITULO = Object.freeze({
-  PREVISTO: 'Previsto',
-  ABERTO: 'Aberto',
-  PARCIAL: 'Parcial',
-  QUITADO: 'Quitado',
-  CANCELADO: 'Cancelado',
+  get PREVISTO() { return t("finance.previsto", "Previsto"); },
+  get ABERTO() { return t("finance.aberto", "Aberto"); },
+  get PARCIAL() { return t("finance.parcial", "Parcial"); },
+  get QUITADO() { return t("finance.quitado", "Quitado"); },
+  get CANCELADO() { return t("finance.cancelado", "Cancelado"); },
 });
-export const ROTULO_METODO = Object.freeze({ DINHEIRO: 'Dinheiro', TRANSFERENCIA: 'Transferência', CARTAO: 'Cartão', PIX: 'Pix', OUTRO: 'Outro' });
+export const ROTULO_METODO = Object.freeze({ get DINHEIRO() { return t("finance.dinheiro", "Dinheiro"); }, get TRANSFERENCIA() { return t("finance.transferencia", "Transferência"); }, get CARTAO() { return t("finance.cartao", "Cartão"); }, get PIX() { return t("finance.pix", "Pix"); }, get OUTRO() { return t("finance.outro", "Outro"); } });
 
 /** Catálogo de reserva (o servidor manda o seu em `catalogo`; este só cobre resposta antiga). */
 export const CATALOGO_PADRAO = Object.freeze({
@@ -77,7 +78,10 @@ export const CATALOGO_PADRAO = Object.freeze({
   paises: Object.freeze(Object.keys(PAISES)),
   locales: LOCALES_FINANCEIROS,
 });
-export const ROTULO_PAIS = Object.freeze(Object.fromEntries(Object.entries(PAISES).map(([codigo, p]) => [codigo, p.nome])));
+/** O nome do país no idioma da tela (lido na hora). */
+export const ROTULO_PAIS = /** @type {Readonly<Record<string, string>>} */ (Object.freeze(
+  Object.defineProperties({}, Object.fromEntries(Object.entries(PAISES).map(([codigo, p]) => [codigo, { enumerable: true, get: () => p.nome }]))),
+));
 export const ROTULO_LOCALE = ROTULO_DO_LOCALE;
 /** Padrões EXPLICADOS do onboarding (§7): Brasil, Real, português do Brasil. */
 export const PERFIL_PADRAO = Object.freeze({ pais: 'BR', moeda: 'BRL', locale: 'pt-BR' });
@@ -253,14 +257,11 @@ export const limparPendenciaLancamento = (escopo, acao, empresaId, alvo, storage
   }
 };
 
-const MENSAGEM_DESCARTE =
-  'Há um envio anterior desta ação sem resposta do servidor — ele pode ter sido gravado. Consulte o documento antes.\n\n' +
-  'Descartar e enviar: abandona o envio anterior e envia este conteúdo.\nManter: reenvie o MESMO conteúdo para concluir com segurança.';
+const mensagemDescarte = () =>
+  t("finance.haUmEnvioAnteriorDestaAcaoSem", "Há um envio anterior desta ação sem resposta do servidor — ele pode ter sido gravado. Consulte o documento antes.\n\nDescartar e enviar: abandona o envio anterior e envia este conteúdo.\nManter: reenvie o MESMO conteúdo para concluir com segurança.");
 
-const MENSAGEM_NOVO_ENVIO =
-  'Há um envio anterior IGUAL a este, desta mesma ação, sem resposta do servidor — ele pode ter sido gravado. Consulte o lançamento antes.\n\n' +
-  'Enviar como novo: grava um NOVO registro, além do anterior.\n' +
-  'Manter: nada é enviado agora; consulte o lançamento ou repita aquele envio ("Repetir o mesmo envio") para concluí-lo sem duplicar.';
+const mensagemNovoEnvio = () =>
+  t("finance.haUmEnvioAnteriorIgualAEste", "Há um envio anterior IGUAL a este, desta mesma ação, sem resposta do servidor — ele pode ter sido gravado. Consulte o lançamento antes.\n\nEnviar como novo: grava um NOVO registro, além do anterior.\nManter: nada é enviado agora; consulte o lançamento ou repita aquele envio (\"Repetir o mesmo envio\") para concluí-lo sem duplicar.");
 
 /**
  * Ações em que o MESMO conteúdo no mesmo alvo pode ser um fato NOVO e legítimo:
@@ -290,19 +291,19 @@ export const enviarComPendencia = async (p) => {
   const storage = p.storage === undefined ? armazenamentoPadrao() : p.storage;
   const confirmarDescarte =
     p.confirmarDescarte ??
-    ((mensagem) => confirmar({ titulo: 'Envio anterior sem resposta', descricao: mensagem, textoConfirmar: 'Descartar e enviar', textoCancelar: 'Manter', perigo: true }));
+    ((mensagem) => confirmar({ titulo: t("finance.envioAnteriorSemResposta", "Envio anterior sem resposta"), descricao: mensagem, textoConfirmar: t("finance.descartarEEnviar", "Descartar e enviar"), textoCancelar: t("finance.manter", "Manter"), perigo: true }));
   // Fechar a pergunta = "Manter": nada sai (nem chave reaproveitada, nem fato a mais).
   const confirmarNovoEnvio =
     p.confirmarNovoEnvio ??
-    ((mensagem) => confirmar({ titulo: 'Envio igual sem resposta', descricao: mensagem, textoConfirmar: 'Enviar como novo', textoCancelar: 'Manter', perigo: true }));
+    ((mensagem) => confirmar({ titulo: t("finance.envioIgualSemResposta", "Envio igual sem resposta"), descricao: mensagem, textoConfirmar: t("finance.enviarComoNovo", "Enviar como novo"), textoCancelar: t("finance.manter", "Manter"), perigo: true }));
   const conteudo = JSON.stringify(p.conteudo);
   let pendencia = lerPendenciaLancamento(p.escopo, p.acao, p.empresaId, p.alvo, storage);
   if (pendencia && pendencia.conteudo !== conteudo) {
-    const descartar = await confirmarDescarte(MENSAGEM_DESCARTE);
+    const descartar = await confirmarDescarte(mensagemDescarte());
     if (!descartar) throw Object.assign(new Error('envio anterior pendente'), { code: CODIGO_ENVIO_PENDENTE });
     pendencia = null;
   } else if (pendencia && !p.retentativa && ACOES_REPETIVEIS.has(p.acao)) {
-    const novo = await confirmarNovoEnvio(MENSAGEM_NOVO_ENVIO);
+    const novo = await confirmarNovoEnvio(mensagemNovoEnvio());
     if (!novo) throw Object.assign(new Error('envio anterior pendente'), { code: CODIGO_ENVIO_PENDENTE });
     pendencia = null;
   }

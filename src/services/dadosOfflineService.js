@@ -19,6 +19,7 @@ import { esquecerRespostasDoTenant } from '@/lib/offline/respostasOffline';
 import { isAppNativo } from '@/config/runtimeConfig';
 import { listEmpresas } from '@/services/empresaService';
 import { lerEmpresaSelecionadaIdArmazenada, persistirEmpresaSelecionada } from '@/hooks/useEmpresaSelecionadaId';
+import { t } from '@/lib/i18n';
 
 const PREFIXO = 'maike_dados_offline_em:';
 /** D-PROD-301: como foi cada parte na última baixa (mapa, cadastros, telas). */
@@ -212,7 +213,7 @@ const baixarJa = async ({ empresaId, aoAvancar }) => {
 
   // Mapa: 6 leituras por vez (antes, uma de cada vez deixava o preparo lento).
   let feitasMapa = 0;
-  aoAvancar?.({ etapa: 'mapa', titulo: 'Mapa', feitas: 0, total: CACHE_KEYS.length });
+  aoAvancar?.({ etapa: 'mapa', titulo: t("common.mapa", "Mapa"), feitas: 0, total: CACHE_KEYS.length });
   const filaMapa = [...CACHE_KEYS];
   const trabalharMapa = async () => {
     while (filaMapa.length) {
@@ -220,7 +221,7 @@ const baixarJa = async ({ empresaId, aoAvancar }) => {
       const r = await refreshMapaCacheEntryDetalhado(cacheKey, empresaId, { force: true });
       if (r.erro && r.erro !== 'SEM_CAPACIDADE') falhasMapa += 1;
       feitasMapa += 1;
-      aoAvancar?.({ etapa: 'mapa', titulo: 'Mapa', feitas: feitasMapa, total: CACHE_KEYS.length });
+      aoAvancar?.({ etapa: 'mapa', titulo: t("common.mapa", "Mapa"), feitas: feitasMapa, total: CACHE_KEYS.length });
     }
   };
   await naVezDaSincronia(() => Promise.all(Array.from({ length: 6 }, trabalharMapa)));
@@ -232,14 +233,14 @@ const baixarJa = async ({ empresaId, aoAvancar }) => {
   // leituras de cada módulo) carregam todas aqui, antes de baixar.
   await carregarTodasAsPortas();
   const cadastros = await naVezDaSincronia(() =>
-    baixarEntidadesParaOffline((p) => aoAvancar?.({ etapa: 'cadastros', titulo: 'Cadastros', feitas: p.feitas, total: p.total }))
+    baixarEntidadesParaOffline((p) => aoAvancar?.({ etapa: 'cadastros', titulo: t("sync.cadastros", "Cadastros"), feitas: p.feitas, total: p.total }))
   );
   if (!mesmaConta()) return contaTrocou();
   falhas += cadastros.falhas.length;
   marcarPartes({ cadastros: { em: Date.now(), total: Number(cadastros.total) || 0, falhas: cadastros.falhas.length } }, tenant);
 
   const telas = await naVezDaSincronia(() =>
-    baixarLeiturasDasTelas(empresaId, (p) => aoAvancar?.({ etapa: 'telas', titulo: 'Telas do sistema', feitas: p.feitas, total: p.total }))
+    baixarLeiturasDasTelas(empresaId, (p) => aoAvancar?.({ etapa: 'telas', titulo: t("sync.telasDoSistema", "Telas do sistema"), feitas: p.feitas, total: p.total }))
   );
   if (!mesmaConta()) return contaTrocou();
   falhas += telas.falhas;

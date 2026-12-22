@@ -66,19 +66,18 @@ import {
 import PassoEncontrouCocho, { ContadorDias, PASSO1_INICIAL } from "./PassoEncontrouCocho";
 import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
 import { dataNaTela, decimalNoCampo, juntarData, numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
-/** D-PROD-268 — 409 LANCAMENTO_DESATUALIZADO do comando de lançamento. */
+/** D-PROD-268 — 409 LANCAMENTO_DESATUALIZADO do comando de lançamento (em português, como referência; na tela sai pelo `t()`). */
 export const MENSAGEM_LANCAMENTO_DESATUALIZADO = "O cocho mudou (um lançamento foi excluído ou registrado em outra tela). Confira e salve de novo.";
 /**
  * D-PROD-268 — 409 SUPLEMENTACAO_REGISTRO_CANCELADO no reenvio: este lançamento JÁ foi gravado e
  * depois cancelado em outra tela (o estoque já voltou). A operação acabou: a chave é descartada.
+ * (Em português, como referência; na tela sai pelo `t()`.)
  */
 export const MENSAGEM_LANCAMENTO_JA_CANCELADO = "Este lançamento já tinha sido salvo e foi excluído em outra tela; o estoque já voltou ao depósito. Nada foi gravado agora. Confira o cocho e, se for o caso, lance de novo.";
 /** A sugestão de quantidade quando há sugestão (`motivo` null). @typedef {Extract<ReturnType<typeof sugestaoDeQuantidade>, { sugeridoKg: number }>} SugestaoPronta */
 /** A recusa do passo 1. @typedef {Extract<import("@/domain/suplementacao/lancamentoDoisPassos").ResultadoPasso1, { ok: false }>} RecusaPasso1 */
-
-/** D-PROD-439 — data do abastecimento depois de hoje na fazenda (o servidor também recusa, fatia 1). */
-export const MENSAGEM_DATA_FUTURA = "A data do abastecimento não pode ser posterior a hoje na fazenda: só se lança abastecimento já feito.";
 
 /**
  * Lançamento de suplementação no cocho, no desenho do lançamento de manejo do lote (D-PROD-222): quem abre
@@ -562,25 +561,25 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       return toast.error(recusa.erro);
     }
     const campos = resultadoPasso1.campos;
-    if (!formulacoes.length) return toast.error("Não há formulação ativa nesta fazenda. Cadastre uma em Formulações antes de lançar.");
-    if (!formulacaoSelecionada) return toast.error("Selecione a formulação.");
-    if (unidadeDigitada && String(formData.quantidade_digitada ?? "").trim() && !quantidadeDigitadaCanonica) return toast.error("Quantidade inválida (até 4 casas decimais).");
-    if (quantidadeKg <= 0) return toast.error("Informe a quantidade colocada.");
-    if (totalCabecas <= 0) return toast.error("Não há cabeças ativas nas áreas vinculadas.");
+    if (!formulacoes.length) return toast.error(t("livestock.naoHaFormulacaoAtivaNestaFazendaCadastre", "Não há formulação ativa nesta fazenda. Cadastre uma em Formulações antes de lançar."));
+    if (!formulacaoSelecionada) return toast.error(t("livestock.selecioneAFormulacao", "Selecione a formulação."));
+    if (unidadeDigitada && String(formData.quantidade_digitada ?? "").trim() && !quantidadeDigitadaCanonica) return toast.error(t("livestock.quantidadeInvalidaAte4CasasDecimais", "Quantidade inválida (até 4 casas decimais)."));
+    if (quantidadeKg <= 0) return toast.error(t("livestock.informeAQuantidadeColocada", "Informe a quantidade colocada."));
+    if (totalCabecas <= 0) return toast.error(t("livestock.naoHaCabecasAtivasNasAreasVinculadas", "Não há cabeças ativas nas áreas vinculadas."));
     if (depositoVinculado?.local_estoque_id && !produtosDaEmpresa.some((p) => String(p.id) === String(formulacaoSelecionada.produto_id))) {
-      return toast.error("O produto da formulação não foi encontrado no cadastro de Produtos.");
+      return toast.error(t("livestock.oProdutoDaFormulacaoNaoFoiEncontrado", "O produto da formulação não foi encontrado no cadastro de Produtos."));
     }
     // Com a baixa desta operação já feita (salvar de novo após falha), o saldo lido pode já estar sem ela.
-    if (!operacaoRef.current?.saida && depositoVinculado?.local_estoque_id && quantidadeKg > 0 && quantidadeKg > saldoNoDeposito) return toast.error("Saldo insuficiente no depósito vinculado.");
+    if (!operacaoRef.current?.saida && depositoVinculado?.local_estoque_id && quantidadeKg > 0 && quantidadeKg > saldoNoDeposito) return toast.error(t("livestock.saldoInsuficienteNoDepositoVinculado", "Saldo insuficiente no depósito vinculado."));
     // D-PROD-282: produto com lote — a soma dos lotes escolhidos e a confirmação do lote vencido, antes de gravar.
     const pendenciaLote = !operacaoRef.current?.saida && depositoVinculado?.local_estoque_id && quantidadeKg > 0
       ? pendenciaDoLote({ produto: produtoSelecionado, ...escolhaLote })
       : "";
     if (pendenciaLote) return toast.error(pendenciaLote);
 
-    if (loadingUltimoEvento) return toast.error("Aguarde: carregando o último lançamento deste cocho.");
+    if (loadingUltimoEvento) return toast.error(t("livestock.aguardeCarregandoOUltimoLancamentoDesteCocho", "Aguarde: carregando o último lançamento deste cocho."));
     // D-PROD-439: sem data futura (o servidor também recusa, fatia 1).
-    if (situacaoData === "futura") return toast.error(MENSAGEM_DATA_FUTURA);
+    if (situacaoData === "futura") return toast.error(t("livestock.aDataDoAbastecimentoNaoPodeSer", "A data do abastecimento não pode ser posterior a hoje na fazenda: só se lança abastecimento já feito."));
     // D-PROD-201: lançamento fora de ordem fechava o período ERRADO (o mais novo, com 1 dia).
     const erroData = erroDeDataDoLancamento({
       dataLancamento: formData.data_lancamento,
@@ -591,7 +590,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
     if (ultimoEvento) {
       const saldoFisicoMaximo = (ultimoEvento.quantidade_total_kg || 0) + (ultimoEvento.sobra_kg || 0);
       if (campos.sobra_medida_kg > saldoFisicoMaximo) {
-        return toast.error("A sobra informada é maior que o total fisicamente disponível no período anterior.");
+        return toast.error(t("livestock.aSobraInformadaEMaiorQueO", "A sobra informada é maior que o total fisicamente disponível no período anterior."));
       }
     }
 
@@ -609,7 +608,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       const deveBaixarDeposito = depositoVinculado?.local_estoque_id && produtoSelecionado && quantidadeKg > 0;
       const totalPassos = (deveBaixarDeposito ? 1 : 0) + 1;
       let passoAtual = 0;
-      setProgresso({ show: true, atual: 0, total: totalPassos, mensagem: "Iniciando lançamento..." });
+      setProgresso({ show: true, atual: 0, total: totalPassos, mensagem: t("livestock.iniciandoLancamento", "Iniciando lançamento...") });
 
       // D-PROD-296: a baixa vai junto do lançamento, num registro só do motor de sincronização
       // (com internet, na hora; sem internet, sobe depois sem duplicar). Aqui só se monta o corpo.
@@ -622,7 +621,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       if (operacao.saida && operacao.chaveSaida !== chaveSaidaAtual) {
         // A baixa desta operação JÁ foi feita com outros valores: baixar de novo duplicaria o estoque.
         setProgresso({ show: false, atual: 0, total: 0, mensagem: "" });
-        toast.error(`A baixa no estoque deste lançamento já foi feita (${operacao.saida.resumo}). Volte a quantidade, o produto e a data para esses valores e salve de novo para concluir.`);
+        toast.error(t("livestock.aBaixaNoEstoqueDesteLancamentoJa", "A baixa no estoque deste lançamento já foi feita ({{resumo}}). Volte a quantidade, o produto e a data para esses valores e salve de novo para concluir.", { resumo: operacao.saida.resumo }));
         return;
       }
       if (deveBaixarDeposito && operacao.saida) {
@@ -645,7 +644,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
           return;
         }
 
-        setProgresso({ show: true, atual: ++passoAtual, total: totalPassos, mensagem: "Baixando saldo do depósito..." });
+        setProgresso({ show: true, atual: ++passoAtual, total: totalPassos, mensagem: t("livestock.baixandoSaldoDoDeposito", "Baixando saldo do depósito...") });
         saidaCorpo = montarCorpoDaSaidaSuplementacao({
           empresaId: empresaSelecionadaId,
           produto: produtoSelecionado,
@@ -667,7 +666,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
         });
       }
 
-      setProgresso({ show: true, atual: ++passoAtual, total: totalPassos, mensagem: "Criando evento de suplementação..." });
+      setProgresso({ show: true, atual: ++passoAtual, total: totalPassos, mensagem: t("livestock.criandoEventoDeSuplementacao", "Criando evento de suplementação...") });
       // D-PROD-310: o histórico antigo lê `quantidade_sacos` e `peso_por_saco_kg`; na unidade SACO, eles continuam.
       const quantidadeDigitada = unidadeDigitada && quantidadeDigitadaCanonica ? Number(quantidadeDigitadaCanonica) : null;
       const sacosLancamento = unidadeDigitada === "SACO" ? quantidadeDigitada : null;
@@ -784,14 +783,14 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
             dataFim: closingDateForPreviousPeriod,
           };
         } else {
-          toast.warning("Datas inconsistentes — período anterior não foi fechado.");
+          toast.warning(t("livestock.datasInconsistentesPeriodoAnteriorNaoFoiFechado", "Datas inconsistentes — período anterior não foi fechado."));
         }
       }
       let resultado;
       try {
         // D-PROD-443: o local do depósito do cocho — palpite da devolução da sobra na visão do estoque sem internet.
         const dadosDoLancamento = { saida: saidaCorpo, evento: eventoPayload, lotes: lotesPayload, eventoAnterior: ultimoEvento ?? null, fechamento, localDepositoId: depositoVinculado?.local_estoque_id ?? null };
-        const rotuloDaFila = `Lançamento · ${ponto.nome_ponto ?? "cocho"}`;
+        const rotuloDaFila = t("livestock.lancamento2", "Lançamento · {{nome_ponto}}", { nome_ponto: ponto.nome_ponto ?? t("livestock.cocho2", "cocho") });
         resultado = opEmEdicao
           ? await alterarLancamentoDoCocho(opEmEdicao, dadosDoLancamento, { rotulo: rotuloDaFila })
           : await registrarLancamentoDoCocho(dadosDoLancamento, { operationId, rotulo: rotuloDaFila });
@@ -802,7 +801,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
           operacao.saida = {
             movimentacao: feita,
             corpo: saidaCorpo,
-            resumo: `${formatDecimal(quantidadeKg, 2)} kg de ${nomeProduto} em ${formatDateBR(formData.data_lancamento)}`,
+            resumo: t("livestock.kgDeEm", "{{quantidadeKg}} kg de {{nomeProduto}} em {{data_lancamento}}", { quantidadeKg: formatDecimal(quantidadeKg, 2), nomeProduto, data_lancamento: formatDateBR(formData.data_lancamento) }),
           };
           operacao.chaveSaida = chaveSaidaAtual;
           baixaFeitaNestaTentativa = true;
@@ -815,7 +814,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       if (alertaVencido) toast.warning(alertaVencido);
       if (resultado.fechamento === "falhou") {
         // `toast.warn` não existe no sonner (D-PROD-201): o lançamento JÁ está gravado.
-        toast.warning("Falha ao fechar o período anterior, mas o lançamento foi salvo.");
+        toast.warning(t("livestock.falhaAoFecharOPeriodoAnteriorMas", "Falha ao fechar o período anterior, mas o lançamento foi salvo."));
       }
       operacaoRef.current = null;
 
@@ -832,8 +831,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       queryClient.setQueryData(["eventos-recentes-ponto", empresaSelecionadaId, ponto?.id], (current = []) => [novoEvento, ...current].slice(0, 12));
       queryClient.invalidateQueries({ predicate: (query) => Array.isArray(query.queryKey) && (["eventos-ponto", "ultimo-evento-ponto", "eventos-recentes-ponto", "lotes-nota-suplementacao", "mapa-eventos-supl", "movimentacoes", "produtos", "suplementacao-ponto", "saldo-deposito", "movimentacoes-deposito-detalhe", "mapa-eventosSuplementacao"].includes(query.queryKey[0]) || (query.queryKey[0] === "mapa-cache" && query.queryKey[1] === "eventosSuplementacao")) });
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
-      setProgresso({ show: true, atual: totalPassos, total: totalPassos, mensagem: "Concluído!" });
-      toast.success(opEmEdicao ? "Lançamento corrigido." : "Suplementação registrada com sucesso.");
+      setProgresso({ show: true, atual: totalPassos, total: totalPassos, mensagem: t("livestock.concluido", "Concluído!") });
+      toast.success(opEmEdicao ? t("livestock.lancamentoCorrigido", "Lançamento corrigido.") : t("livestock.suplementacaoRegistradaComSucesso", "Suplementação registrada com sucesso."));
       setTimeout(() => {
         setProgresso({ show: false, atual: 0, total: 0, mensagem: "" });
         onCancel();
@@ -848,7 +847,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
         // baixa (já estornada) nem o fechamento do anterior. Uma nova tentativa é outra operação.
         operacaoRef.current = null;
         queryClient.invalidateQueries({ predicate: (query) => Array.isArray(query.queryKey) && ["ultimo-evento-ponto", "eventos-recentes-ponto", "eventos-ponto", "lotes-nota-suplementacao", "saldo-deposito", "movimentacoes", "produtos"].includes(query.queryKey[0]) });
-        toast.error(MENSAGEM_LANCAMENTO_JA_CANCELADO);
+        toast.error(t("livestock.esteLancamentoJaTinhaSidoSalvoE", "Este lançamento já tinha sido salvo e foi excluído em outra tela; o estoque já voltou ao depósito. Nada foi gravado agora. Confira o cocho e, se for o caso, lance de novo."));
         return;
       }
       const desatualizado = codigoErro === "LANCAMENTO_DESATUALIZADO";
@@ -856,11 +855,11 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
         queryClient.invalidateQueries({ predicate: (query) => Array.isArray(query.queryKey) && ["ultimo-evento-ponto", "eventos-recentes-ponto", "eventos-ponto"].includes(query.queryKey[0]) });
       }
       const motivo = desatualizado
-        ? MENSAGEM_LANCAMENTO_DESATUALIZADO
-        : getApiErrorMessage(error, "Não foi possível registrar a suplementação.");
+        ? t("livestock.oCochoMudouUmLancamentoFoiExcluido", "O cocho mudou (um lançamento foi excluído ou registrado em outra tela). Confira e salve de novo.")
+        : getApiErrorMessage(error, t("livestock.naoFoiPossivelRegistrarASuplementacao", "Não foi possível registrar a suplementação."));
       toast.error(
         operacao.saida
-          ? `${motivo} A baixa no estoque ${baixaFeitaNestaTentativa ? "foi registrada" : "já estava registrada"}: clique em salvar de novo para concluir — o estoque não será baixado outra vez.`
+          ? (baixaFeitaNestaTentativa ? t("livestock.aBaixaNoEstoqueFoiRegistradaClique", "{{motivo}} A baixa no estoque foi registrada: clique em salvar de novo para concluir — o estoque não será baixado outra vez.", { motivo }) : t("livestock.aBaixaNoEstoqueJaEstavaRegistrada", "{{motivo}} A baixa no estoque já estava registrada: clique em salvar de novo para concluir — o estoque não será baixado outra vez.", { motivo }))
           : motivo,
       );
     }
@@ -885,13 +884,13 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
           <LancLoteAviso tom="neutro" data-testid="suplementacao-progresso">
             <div className="flex items-center justify-between gap-2">
               <span role="status" aria-live="polite">
-                <strong className="font-semibold">Salvando...</strong> {progresso.mensagem}
+                <strong className="font-semibold">{t("livestock.salvando", "Salvando...")}</strong> {progresso.mensagem}
               </span>
               <span className="text-[11px] text-[color:var(--ds-texto-2)]">{progresso.atual}/{progresso.total}</span>
             </div>
             <div
               role="progressbar"
-              aria-label="Progresso do salvamento"
+              aria-label={t("livestock.progressoDoSalvamento", "Progresso do salvamento")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(percentualProgresso)}
@@ -907,8 +906,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       <fieldset disabled={salvando} className="mk-ll m-0 min-w-0 border-0 p-0">
         {semFormulacao ? (
           <LancLoteAviso tom="ambar" role="alert" data-testid="suplementacao-sem-formulacao">
-            Não há formulação ativa nesta fazenda: o lançamento precisa de uma. Cadastre em{" "}
-            <a href={createPageUrl("Formulacoes")} className="font-semibold underline">Formulações</a> (menu Manejo) o produto pronto ou a batelada e o consumo (% PV ou g/cab/dia).
+            {tn("livestock.naoHaFormulacaoAtivaNestaFazendaO", "Não há formulação ativa nesta fazenda: o lançamento precisa de uma. Cadastre em{{valor}}", { valor: " " })}
+            <a href={createPageUrl("Formulacoes")} className="font-semibold underline">{t("livestock.formulacoes", "Formulações")}</a> {t("livestock.menuManejoOProdutoProntoOuA", "(menu Manejo) o produto pronto ou a batelada e o consumo (% PV ou g/cab/dia).")}
           </LancLoteAviso>
         ) : null}
 
@@ -918,16 +917,16 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
           <>
             {/* Voltar ao passo 1 (o que encontrou no cocho), com o que foi informado nele. */}
             {/* D-PROD-565 (R16): o voltar do passo é só a seta, à esquerda, sem a palavra "Voltar". */}
-            <button type="button" className="mk-ll__opcao mk-ll__opcao--voltar" aria-label="Voltar ao passo 1: o que encontrou no cocho" onClick={() => setPasso(1)} data-testid="suplementacao-voltar-passo1">
+            <button type="button" className="mk-ll__opcao mk-ll__opcao--voltar" aria-label={t("livestock.voltarAoPasso1OQueEncontrou", "Voltar ao passo 1: o que encontrou no cocho")} onClick={() => setPasso(1)} data-testid="suplementacao-voltar-passo1">
               <ChevronLeft size={18} aria-hidden className="mk-ll__opcao-seta" />
               <span>{textoDoPasso1(camposPasso1)}</span>
             </button>
 
             {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
-            <Cartao titulo="Abastecimento" testId="suplementacao-cartao-abastecimento">
-            <LancField label="Data do abastecimento" required>
+            <Cartao titulo={t("common.abastecimento", "Abastecimento")} testId="suplementacao-cartao-abastecimento">
+            <LancField label={t("livestock.dataDoAbastecimento", "Data do abastecimento")} required>
               <B1DatePicker
-                aria-label="Data em que o sal foi colocado no cocho"
+                aria-label={t("livestock.dataEmQueOSalFoiColocado", "Data em que o sal foi colocado no cocho")}
                 value={formData.data_lancamento}
                 onChange={(v) => {
                   dataLancamentoEditada.current = true;
@@ -940,7 +939,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               <LancLoteAviso tom="ambar" data-testid="suplementacao-atrasado">{avisoAtrasado(formData.data_lancamento)}</LancLoteAviso>
             ) : null}
 
-            <LancField label="Formulação" required>
+            <LancField label={t("livestock.formulacao", "Formulação")} required>
               <B1Select
                 value={formData.formulacao_id}
                 onChange={(e) => {
@@ -963,7 +962,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
 
             {ehHoje ? (
               <ContadorDias
-                rotulo="Volto ao cocho em quantos dias?"
+                rotulo={t("livestock.voltoAoCochoEmQuantosDias", "Volto ao cocho em quantos dias?")}
                 valor={diasVoltarCampo}
                 onChange={(v) => setDiasVoltarTexto(v)}
                 min={DIAS_VOLTAR_MIN}
@@ -973,14 +972,14 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
             ) : null}
             </Cartao>
 
-            <Cartao titulo="Quantidade" testId="suplementacao-cartao-quantidade">
+            <Cartao titulo={t("livestock.quantidade", "Quantidade")} testId="suplementacao-cartao-quantidade">
             {sugestao ? (
               <LancLoteAviso tom="neutro" data-testid="suplementacao-sugestao">
                 <div className="flex items-center justify-between gap-2">
                   <span>
-                    Sugestão: <strong className="font-semibold">{textoDaSugestao(sugestao)}</strong>
+                    {t("livestock.sugestao", "Sugestão:")} <strong className="font-semibold">{textoDaSugestao(sugestao)}</strong>
                   </span>
-                  <button type="button" className="mk-ll__btn mk-ll__btn--cinza" onClick={usarSugestao}>Usar sugestão</button>
+                  <button type="button" className="mk-ll__btn mk-ll__btn--cinza" onClick={usarSugestao}>{t("livestock.usarSugestao", "Usar sugestão")}</button>
                 </div>
                 <div className="text-[11px] text-[color:var(--ds-texto-2)]" data-testid="suplementacao-sugestao-origem">{textoOrigemDaSugestao(sugestao)}</div>
                 {sugestao.aviso ? <div data-testid="suplementacao-sugestao-aviso">{sugestao.aviso}</div> : null}
@@ -990,7 +989,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
             <LancLoteGrade className="items-start">
               {/* D-PROD-310: a unidade ao lado da quantidade (kg e as conversões do cadastro do produto); o estoque é em kg. */}
               {opcoesUnidade.length > 1 ? (
-                <LancField label="Unidade">
+                <LancField label={t("common.unidade", "Unidade")}>
                   <B1Select value={unidadeDigitada || unidadeDeEstoqueDoProduto(produtoSelecionado)} onChange={(e) => trocarUnidade(e.target.value)} className={LL_CTL}>
                     {opcoesUnidade.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
@@ -1000,12 +999,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               ) : null}
               <div className="flex min-w-0 flex-col gap-1">
                 {unidadeDigitada ? (
-                  <LancField label="Quantidade colocada" required>
-                    <Input type="text" inputMode="decimal" aria-label="Quantidade colocada" value={formData.quantidade_digitada} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_digitada: e.target.value }))} className={LL_CTL} placeholder="0" data-testid="suplementacao-quantidade-digitada" />
+                  <LancField label={t("livestock.quantidadeColocada", "Quantidade colocada")} required>
+                    <Input type="text" inputMode="decimal" aria-label={t("livestock.quantidadeColocada", "Quantidade colocada")} value={formData.quantidade_digitada} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_digitada: e.target.value }))} className={LL_CTL} placeholder="0" data-testid="suplementacao-quantidade-digitada" />
                   </LancField>
                 ) : (
-                  <LancField label="Quantidade colocada" required>
-                    <Input type="text" inputMode="decimal" aria-label="Quantidade colocada" value={formData.quantidade_total_kg} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_total_kg: e.target.value }))} className={LL_CTL} placeholder="0,00" data-testid="suplementacao-quantidade-kg" />
+                  <LancField label={t("livestock.quantidadeColocada", "Quantidade colocada")} required>
+                    <Input type="text" inputMode="decimal" aria-label={t("livestock.quantidadeColocada", "Quantidade colocada")} value={formData.quantidade_total_kg} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_total_kg: e.target.value }))} className={LL_CTL} placeholder="0,00" data-testid="suplementacao-quantidade-kg" />
                   </LancField>
                 )}
                 {unidadeDigitada && quantidadeDigitadaCanonica ? (
@@ -1038,12 +1037,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               <Nota data-testid="suplementacao-lotes-em-estoque">{avisoLotesEmEstoque(produtoSelecionado)}</Nota>
             ) : null}
             {depositoVinculado?.local_estoque_id && formulacaoSelecionada && produtoSelecionado && saldoNoDeposito <= 0 ? (
-              <LancLoteAviso tom="vermelho" data-testid="suplementacao-sem-saldo">Produto sem saldo disponível neste depósito/local de estoque.</LancLoteAviso>
+              <LancLoteAviso tom="vermelho" data-testid="suplementacao-sem-saldo">{t("livestock.produtoSemSaldoDisponivelNesteDepositoLocal", "Produto sem saldo disponível neste depósito/local de estoque.")}</LancLoteAviso>
             ) : null}
             </Cartao>
 
             <Cartao>
-            <LancField label="Observações">
+            <LancField label={t("common.observacoes", "Observações")}>
               <Textarea value={formData.observacoes} onChange={(e) => setFormData((prev) => ({ ...prev, observacoes: e.target.value }))} className={LL_CTL} rows={3} />
             </LancField>
             </Cartao>
@@ -1060,8 +1059,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
         cancelarDesabilitado={salvando}
         tipoAcao="button"
         onAcao={() => (passo === 1 ? continuar() : handleSalvar())}
-        textoAcao={passo === 1 ? "Continuar" : "Salvar novo ciclo"}
-        textoEnviando="Registrando..."
+        textoAcao={passo === 1 ? t("livestock.continuar", "Continuar") : t("livestock.salvarNovoCiclo", "Salvar novo ciclo")}
+        textoEnviando={t("livestock.registrando2", "Registrando...")}
         enviando={salvando}
         disabled={passo === 1 ? false : !botaoHabilitado}
       />
@@ -1105,16 +1104,16 @@ const kgCurto = (v) => numeroNaTela(Number(v || 0), { maximumFractionDigits: 2 }
  * @param {import("@/domain/suplementacao/lancamentoDoisPassos").CamposPasso1 | null} c
  */
 function textoDoPasso1(c) {
-  if (!c) return "O que encontrou no cocho";
-  const partes = [`Sobra no cocho: ${kgCurto(c.sobra_medida_kg)} kg`];
+  if (!c) return t("livestock.oQueEncontrouNoCocho", "O que encontrou no cocho");
+  const partes = [t("livestock.sobraNoCochoKg2", "Sobra no cocho: {{sobra}} kg", { sobra: kgCurto(c.sobra_medida_kg) })];
   if (c.sobra_medida_kg === 0) {
-    partes.push(c.vazio_dias ? `acabou há ${c.vazio_dias} ${c.vazio_dias === 1 ? "dia" : "dias"}` : "acabou hoje");
+    partes.push(c.vazio_dias ? t("livestock.acabouHaDias", { one: "acabou há {{count}} dia", other: "acabou há {{count}} dias" }, { count: c.vazio_dias }) : t("livestock.acabouHoje", "acabou hoje"));
   } else if (c.sobra_descartada_kg) {
-    partes.push(`Descarte ${kgCurto(c.sobra_descartada_kg)} kg${c.sobra_motivo_descarte ? ` (${ROTULO_MOTIVO_DESCARTE[c.sobra_motivo_descarte]})` : ""}`);
+    partes.push(t("livestock.descarteKg", "Descarte {{descarte}} kg{{valor}}", { descarte: kgCurto(c.sobra_descartada_kg), valor: c.sobra_motivo_descarte ? ` (${ROTULO_MOTIVO_DESCARTE[c.sobra_motivo_descarte]})` : "" }));
   } else if (c.sobra_devolvida_estoque_kg) {
-    partes.push(`Devolver ao estoque ${kgCurto(c.sobra_devolvida_estoque_kg)} kg`);
+    partes.push(t("livestock.devolverAoEstoqueKg", "Devolver ao estoque {{sobra_devolvida_estoque_kg}} kg", { sobra_devolvida_estoque_kg: kgCurto(c.sobra_devolvida_estoque_kg) }));
   } else {
-    partes.push("Manter no cocho");
+    partes.push(t("livestock.manterNoCocho", "Manter no cocho"));
   }
   if (c.cocho_precisa && c.cocho_precisa !== "NADA") partes.push(ROTULO_COCHO_PRECISA[c.cocho_precisa]);
   return partes.join(" · ");
@@ -1125,7 +1124,7 @@ function textoDoPasso1(c) {
  * @param {{ sacos: number|null, sugeridoKg: number }} s
  */
 const textoDaSugestao = (s) =>
-  s.sacos != null ? `${s.sacos} ${s.sacos === 1 ? "saco" : "sacos"} (${kgCurto(s.sugeridoKg)} kg)` : `${kgCurto(s.sugeridoKg)} kg`;
+  s.sacos != null ? t("livestock.sacosKg", { one: "{{count}} saco ({{kg}} kg)", other: "{{count}} sacos ({{kg}} kg)" }, { count: s.sacos, kg: kgCurto(s.sugeridoKg) }) : `${kgCurto(s.sugeridoKg)} kg`;
 
 /**
  * D-PROD-439 — a quantidade em kg (a sugestão) na unidade escolhida, no formato do campo (vírgula, até 4 casas,
@@ -1221,17 +1220,17 @@ const brDe = (dia) => juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0,
  */
 export function erroDeDataDoLancamento({ dataLancamento, dataFimAnterior, ultimaData }) {
   const nova = diaDe(dataLancamento);
-  if (!nova) return "Informe a data do abastecimento.";
+  if (!nova) return t("livestock.informeADataDoAbastecimento", "Informe a data do abastecimento.");
   const ultima = diaDe(ultimaData);
   if (ultima && nova < ultima) {
-    return `A data do abastecimento (${brDe(nova)}) é anterior ao último abastecimento deste cocho (${brDe(ultima)}). Lançamentos fora de ordem não são aceitos.`;
+    return t("livestock.aDataDoAbastecimentoEAnteriorAo", "A data do abastecimento ({{nova}}) é anterior ao último abastecimento deste cocho ({{ultima}}). Lançamentos fora de ordem não são aceitos.", { nova: brDe(nova), ultima: brDe(ultima) });
   }
   const fim = diaDe(dataFimAnterior);
   if (fim && ultima && fim < ultima) {
-    return `O fim do consumo anterior (${brDe(fim)}) não pode ser antes do último abastecimento (${brDe(ultima)}).`;
+    return t("livestock.oFimDoConsumoAnteriorNaoPode2", "O fim do consumo anterior ({{fim}}) não pode ser antes do último abastecimento ({{ultima}}).", { fim: brDe(fim), ultima: brDe(ultima) });
   }
   if (fim && fim > nova) {
-    return `O fim do consumo anterior (${brDe(fim)}) não pode ser depois do novo abastecimento (${brDe(nova)}).`;
+    return t("livestock.oFimDoConsumoAnteriorNaoPode", "O fim do consumo anterior ({{fim}}) não pode ser depois do novo abastecimento ({{nova}}).", { fim: brDe(fim), nova: brDe(nova) });
   }
   return null;
 }

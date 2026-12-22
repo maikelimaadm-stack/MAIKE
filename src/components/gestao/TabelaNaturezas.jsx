@@ -4,18 +4,19 @@ import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBa
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { ROTULO_TIPO_NATUREZA } from "@/services/naturezaFinanceiraService";
+import { t } from "@/lib/i18n";
 
 export const NATUREZAS_STORAGE_KEY = "colunas_naturezas_financeiras_v2";
 
 export const NATUREZAS_COLUNAS = [
-  { id: "numero", label: "Código", default: true, sortable: true, width: 70 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 90 },
-  { id: "caminho", label: "Natureza", default: true, sortable: true, width: 300 },
-  { id: "nome", label: "Nome", default: false, sortable: true, width: 220 },
+  { id: "numero", get label() { return t("finance.codigo", "Código"); }, default: true, sortable: true, width: 70 },
+  { id: "tipo", get label() { return t("finance.tipo", "Tipo"); }, default: true, sortable: true, width: 90 },
+  { id: "caminho", get label() { return t("finance.natureza2", "Natureza"); }, default: true, sortable: true, width: 300 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: false, sortable: true, width: 220 },
   // D-PROD-568 (iPad): o pai já aparece no caminho da Natureza.
-  { id: "pai", label: "Pai", default: false, sortable: true, width: 220 },
-  { id: "descricao", label: "Descrição", default: false, sortable: true, width: 260 },
-  { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
+  { id: "pai", get label() { return t("finance.pai", "Pai"); }, default: false, sortable: true, width: 220 },
+  { id: "descricao", get label() { return t("finance.descricao", "Descrição"); }, default: false, sortable: true, width: 260 },
+  { id: "ativo", get label() { return t("common.ativo", "Ativo"); }, default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
 ];
 
 /**

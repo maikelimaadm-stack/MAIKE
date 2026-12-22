@@ -16,6 +16,7 @@ import {
   limitarContador,
   quantidadeInicialDoDestino,
 } from "@/domain/suplementacao/lancamentoDoisPassos";
+import { t } from "@/lib/i18n";
 
 /**
  * O que o passo 1 guarda (texto como foi digitado; as contas e as recusas são do domínio, `validarPasso1`).
@@ -26,11 +27,11 @@ import {
 export const PASSO1_INICIAL = Object.freeze({ sobraKg: "", destino: "", quantidadeDestinoKg: "", motivoDescarte: "", vazioDias: "0", cochoPrecisa: "NADA" });
 
 const OPCOES_DESTINO = [
-  { value: DESTINO_SOBRA.MANTER, label: "Manter no cocho" },
-  { value: DESTINO_SOBRA.DESCARTE, label: "Descarte" },
-  { value: DESTINO_SOBRA.DEVOLVER, label: "Devolver ao estoque" },
+  { value: DESTINO_SOBRA.MANTER, get label() { return t("livestock.manterNoCocho", "Manter no cocho"); } },
+  { value: DESTINO_SOBRA.DESCARTE, get label() { return t("livestock.descarte", "Descarte"); } },
+  { value: DESTINO_SOBRA.DEVOLVER, get label() { return t("livestock.devolverAoEstoque", "Devolver ao estoque"); } },
 ];
-const OPCOES_COCHO_PRECISA = COCHO_PRECISA.map((v) => ({ value: v, label: ROTULO_COCHO_PRECISA[v] }));
+const OPCOES_COCHO_PRECISA = COCHO_PRECISA.map((v) => ({ value: v, get label() { return ROTULO_COCHO_PRECISA[v]; } }));
 
 /**
  * Contador "− e +" montado com o que o lançamento já usa: os botões das escolhas (`mk-ll__seg-op`) e o `Input`
@@ -43,7 +44,7 @@ export function ContadorDias({ rotulo, valor, onChange, min, max, testId }) {
   return (
     <LancField label={rotulo}>
       <div className="flex items-center gap-1">
-        <button type="button" className="mk-ll__seg-op mk-lt__contador-bt" aria-label="Diminuir" title="Diminuir" disabled={n <= min} onClick={() => onChange(String(n - 1))}>
+        <button type="button" className="mk-ll__seg-op mk-lt__contador-bt" aria-label={t("livestock.diminuir", "Diminuir")} title={t("livestock.diminuir", "Diminuir")} disabled={n <= min} onClick={() => onChange(String(n - 1))}>
           −
         </button>
         <Input
@@ -56,7 +57,7 @@ export function ContadorDias({ rotulo, valor, onChange, min, max, testId }) {
           className={cn(LL_CTL, "text-center")}
           data-testid={testId}
         />
-        <button type="button" className="mk-ll__seg-op mk-lt__contador-bt" aria-label="Aumentar" title="Aumentar" disabled={n >= max} onClick={() => onChange(String(n + 1))}>
+        <button type="button" className="mk-ll__seg-op mk-lt__contador-bt" aria-label={t("livestock.aumentar", "Aumentar")} title={t("livestock.aumentar", "Aumentar")} disabled={n >= max} onClick={() => onChange(String(n + 1))}>
           +
         </button>
       </div>
@@ -93,12 +94,12 @@ export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null
   // D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título.
   return (
     <>
-      <Cartao titulo="O que encontrou no cocho" testId="suplementacao-cartao-cocho">
-      <LancField label="Sobra no cocho (kg)" required error={erroCampo === "sobraKg"}>
+      <Cartao titulo={t("livestock.oQueEncontrouNoCocho", "O que encontrou no cocho")} testId="suplementacao-cartao-cocho">
+      <LancField label={t("livestock.sobraNoCochoKg", "Sobra no cocho (kg)")} required error={erroCampo === "sobraKg"}>
         <Input
           type="text"
           inputMode="decimal"
-          aria-label="Sobra no cocho (kg)"
+          aria-label={t("livestock.sobraNoCochoKg", "Sobra no cocho (kg)")}
           value={valores.sobraKg}
           onChange={(e) => mudarSobra(e.target.value)}
           className={LL_CTL}
@@ -108,24 +109,24 @@ export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null
       </LancField>
 
       {temSobra ? (
-        <LancLoteSegmento rotulo="Destino da sobra" required opcoes={OPCOES_DESTINO} valor={valores.destino} onChange={mudarDestino} />
+        <LancLoteSegmento rotulo={t("livestock.destinoDaSobra", "Destino da sobra")} required opcoes={OPCOES_DESTINO} valor={valores.destino} onChange={mudarDestino} />
       ) : null}
 
       {temSobra && valores.destino === DESTINO_SOBRA.DESCARTE ? (
         <LancLoteGrade className="items-start">
-          <LancField label="Quantidade descartada (kg)" required error={erroCampo === "quantidadeDestinoKg"}>
+          <LancField label={t("livestock.quantidadeDescartadaKg", "Quantidade descartada (kg)")} required error={erroCampo === "quantidadeDestinoKg"}>
             <Input
               type="text"
               inputMode="decimal"
-              aria-label="Quantidade descartada (kg)"
+              aria-label={t("livestock.quantidadeDescartadaKg", "Quantidade descartada (kg)")}
               value={valores.quantidadeDestinoKg}
               onChange={(e) => onMudar({ quantidadeDestinoKg: e.target.value })}
               className={LL_CTL}
             />
           </LancField>
-          <LancField label="Motivo do descarte" required error={erroCampo === "motivoDescarte"}>
+          <LancField label={t("livestock.motivoDoDescarte", "Motivo do descarte")} required error={erroCampo === "motivoDescarte"}>
             <B1Select value={valores.motivoDescarte} onChange={(e) => onMudar({ motivoDescarte: e.target.value })} className={LL_CTL}>
-              <option value="">Selecione</option>
+              <option value="">{t("common.selecione", "Selecione")}</option>
               {MOTIVOS_DESCARTE.map((m) => (
                 <option key={m} value={m}>{ROTULO_MOTIVO_DESCARTE[m]}</option>
               ))}
@@ -135,11 +136,11 @@ export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null
       ) : null}
 
       {temSobra && valores.destino === DESTINO_SOBRA.DEVOLVER ? (
-        <LancField label="Quantidade devolvida (kg)" required error={erroCampo === "quantidadeDestinoKg"}>
+        <LancField label={t("livestock.quantidadeDevolvidaKg", "Quantidade devolvida (kg)")} required error={erroCampo === "quantidadeDestinoKg"}>
           <Input
             type="text"
             inputMode="decimal"
-            aria-label="Quantidade devolvida (kg)"
+            aria-label={t("livestock.quantidadeDevolvidaKg", "Quantidade devolvida (kg)")}
             value={valores.quantidadeDestinoKg}
             onChange={(e) => onMudar({ quantidadeDestinoKg: e.target.value })}
             className={LL_CTL}
@@ -149,7 +150,7 @@ export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null
 
       {acabou ? (
         <ContadorDias
-          rotulo="Acabou há quantos dias?"
+          rotulo={t("livestock.acabouHaQuantosDias", "Acabou há quantos dias?")}
           valor={valores.vazioDias}
           onChange={(v) => onMudar({ vazioDias: v })}
           min={0}
@@ -160,7 +161,7 @@ export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null
       </Cartao>
 
       <Cartao>
-        <LancLoteSegmento rotulo="O cocho precisa de" opcoes={OPCOES_COCHO_PRECISA} valor={valores.cochoPrecisa} onChange={(v) => onMudar({ cochoPrecisa: v })} />
+        <LancLoteSegmento rotulo={t("livestock.oCochoPrecisaDe", "O cocho precisa de")} opcoes={OPCOES_COCHO_PRECISA} valor={valores.cochoPrecisa} onChange={(v) => onMudar({ cochoPrecisa: v })} />
       </Cartao>
     </>
   );

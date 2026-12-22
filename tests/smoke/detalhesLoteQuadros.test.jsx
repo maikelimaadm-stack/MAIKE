@@ -14,6 +14,7 @@ import { RodapePilulas } from "@/components/mapa/detalhes-lote/blocos";
 import PainelPasto from "@/components/mapa/detalhes-lote/PainelPasto";
 import { montarModeloDetalhes } from "@/components/mapa/detalhes-lote/catalogo";
 import { readFileSync } from "node:fs";
+import { semTraducao } from "./helpers/semTraducao";
 
 // O conteúdo da aba Lotes é de outra peça (LOTES); aqui só a casca importa.
 vi.mock("@/components/mapa/detalhes-lote/AbaLotes", async () => {
@@ -23,7 +24,7 @@ vi.mock("@/components/mapa/detalhes-lote/AbaLotes", async () => {
 
 afterEach(cleanup);
 
-const fonte = readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8");
+const fonte = semTraducao(readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8"), "'");
 
 const grupos = (pesar, historico) => [
   { titulo: "Manejos", itens: [{ nome: "Pesar", Icone: Scale, onClick: pesar }] },
@@ -58,7 +59,7 @@ describe("Detalhes do Lote: Manejos e Históricos em quadros (D-PROD-119)", () =
 
   it("D-PROD-124: sem \"Categoria Oficial\" no lote nem \"Sistemas Reprodutivos\"/\"Lotes:\" na área", () => {
     // Os campos v12 do lote e da área (cartões, grade e tabela) são da aba Lotes/Detalhes (peça LOTES).
-    const catalogo = readFileSync("src/components/mapa/detalhes-lote/catalogo.js", "utf8");
+    const catalogo = semTraducao(readFileSync("src/components/mapa/detalhes-lote/catalogo.js", "utf8"));
     for (const f of [fonte, catalogo]) expect(f).not.toContain("Categoria Oficial");
     expect(catalogo).not.toMatch(/Sistemas Reprodutivos|Lotes:/);
   });
@@ -74,11 +75,11 @@ describe("Detalhes do Lote: Manejos e Históricos em quadros (D-PROD-119)", () =
   });
 
   it("v13: casca — abas com traço verde, seletor compacto e rodapé com a ação principal em verde", () => {
-    const css = readFileSync("src/styles/mk-dp-casca-v13.css", "utf8");
+    const css = semTraducao(readFileSync("src/styles/mk-dp-casca-v13.css", "utf8"));
     expect(css).toMatch(/\.mk-dp-aba\.is-on::after \{[^}]*background: var\(--ds-acento\);/);
     expect(css).toMatch(/\.mk-dp-pilula \{[^}]*height: 44px;[^}]*border-radius: 13px;/);
     expect(css).toMatch(/\.mk-dp-pilula:is\(\.is-principal, :has\(> svg\.mk-dp-icone-lancar\)\) \{[^}]*background: var\(--ds-acento\);/);
-    expect(readFileSync("src/components/mapa/detalhes-lote/RodapePasto.jsx", "utf8")).toMatch(/chave: "manejos"[^}]*principal: true/);
+    expect(semTraducao(readFileSync("src/components/mapa/detalhes-lote/RodapePasto.jsx", "utf8"))).toMatch(/chave: "manejos"[^}]*principal: true/);
     render(<RodapePilulas itens={[{ rotulo: "Pesar", icone: Scale }, { rotulo: "Manejos", principal: true }]} />);
     expect(screen.getByRole("button", { name: "Manejos" }).className).toContain("is-principal");
     expect(screen.getByRole("button", { name: "Pesar" }).className).not.toContain("is-principal");
@@ -99,7 +100,7 @@ describe("Detalhes do Lote: Manejos e Históricos em quadros (D-PROD-119)", () =
   });
 
   it("v13: 2 colunas em todos os modos (mobile, tablet e desktop) com o ícone à esquerda; desabilitado a 45%", () => {
-    const css = readFileSync("src/styles/acoes-lote-modulos.css", "utf8");
+    const css = semTraducao(readFileSync("src/styles/acoes-lote-modulos.css", "utf8"));
     expect(css).toMatch(/\.mk-al__quadros:not\(#mk-padrao\) \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*gap: 8px;/);
     expect(css).toMatch(/\.mk-al__quadro:not\(#mk-padrao\) \{[^}]*flex-direction: row;[^}]*min-height: 72px;[^}]*border-radius: 14px;[^}]*background: var\(--ds-superficie\) !important;/);
     expect(css).toMatch(/\.mk-al__icone[^{]*\{[^}]*background: #ecfaff;/);

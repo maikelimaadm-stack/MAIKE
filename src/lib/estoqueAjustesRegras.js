@@ -14,13 +14,14 @@ import { comparar, lerNumeroLocal, multiplicarArredondar, subtrair } from '@/lib
 import { formatarQtd } from '@/lib/estoqueConsultaRegras';
 import { LIMITES_ENTRADA, LOCALE_ENTRADA, emUnidadeDeEstoque, unidadeEstoqueDe } from '@/lib/estoqueEntradasRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
+import { t } from '@/lib/i18n';
 
 export const MAX_ITENS_AJUSTE = 100;
-export const ROTULO_STATUS_AJUSTE = Object.freeze({ CONFIRMADA: 'Confirmado', EXCLUIDA: 'Excluído' });
+export const ROTULO_STATUS_AJUSTE = Object.freeze({ get CONFIRMADA() { return t("inventory.confirmado", "Confirmado"); }, get EXCLUIDA() { return t("inventory.excluido", "Excluído"); } });
 export const SOBRA = 'SOBRA';
 export const FALTA = 'FALTA';
 export const SEM_DIFERENCA = 'SEM_DIFERENCA';
-export const ROTULO_TIPO_AJUSTE = Object.freeze(/** @type {Record<string, string>} */ ({ [SOBRA]: 'Sobra', [FALTA]: 'Falta', [SEM_DIFERENCA]: 'Sem diferença' }));
+export const ROTULO_TIPO_AJUSTE = Object.freeze(/** @type {Record<string, string>} */ ({ get [SOBRA]() { return t("inventory.sobra", "Sobra"); }, get [FALTA]() { return t("inventory.falta", "Falta"); }, get [SEM_DIFERENCA]() { return t("inventory.semDiferenca", "Sem diferença"); } }));
 
 /** @typedef {{ produto_id: string, local_estoque_id: string, unidade_estoque: string, saldo: string, custo_medio: string|null }} SaldoDoDeposito */
 
@@ -96,26 +97,26 @@ export const validarFormularioAjuste = (form, saldos = []) => {
   /** @type {Record<string, string>} */
   const erros = {};
   const itens = Array.isArray(form.itens) ? form.itens : [];
-  if (!itens.length) erros.itens = 'Inclua ao menos um produto.';
-  if (itens.length > MAX_ITENS_AJUSTE) erros.itens = `No máximo ${MAX_ITENS_AJUSTE} produtos por ajuste.`;
+  if (!itens.length) erros.itens = t("inventory.incluaAoMenosUmProduto", "Inclua ao menos um produto.");
+  if (itens.length > MAX_ITENS_AJUSTE) erros.itens = t("inventory.noMaximoProdutosPorAjuste", "No máximo {{MAX_ITENS_AJUSTE}} produtos por ajuste.", { MAX_ITENS_AJUSTE });
   const pares = new Map();
   itens.forEach((/** @type {any} */ l, i) => {
     const p = `itens.${i}.`;
-    if (!l.produto?.id) erros[`${p}produto`] = 'Escolha o produto.';
-    if (!l.deposito?.id) erros[`${p}deposito`] = 'Escolha o depósito.';
-    if (!l.unidade) erros[`${p}unidade`] = 'Escolha a unidade.';
+    if (!l.produto?.id) erros[`${p}produto`] = t("inventory.escolhaOProduto2", "Escolha o produto.");
+    if (!l.deposito?.id) erros[`${p}deposito`] = t("inventory.escolhaODeposito", "Escolha o depósito.");
+    if (!l.unidade) erros[`${p}unidade`] = t("inventory.escolhaAUnidade", "Escolha a unidade.");
     const contado = lerDecimal(l.contado);
-    if (!contado.ok) erros[`${p}contado`] = contado.motivo === 'vazio' ? 'Informe o saldo contado (pode ser 0).' : 'Quantidade inválida (até 4 casas decimais).';
+    if (!contado.ok) erros[`${p}contado`] = contado.motivo === 'vazio' ? t("inventory.informeOSaldoContadoPodeSer0", "Informe o saldo contado (pode ser 0).") : t("inventory.quantidadeInvalidaAte4CasasDecimais", "Quantidade inválida (até 4 casas decimais).");
     // D-PROD-550: sem o saldo do depósito lido, a pessoa não viu a diferença (nem se pede o custo da sobra).
-    if (l.produto?.id && l.deposito?.id && !saldos[i]) erros[`${p}deposito`] = 'O saldo deste depósito ainda não foi lido. Espere ou tente de novo.';
+    if (l.produto?.id && l.deposito?.id && !saldos[i]) erros[`${p}deposito`] = t("inventory.oSaldoDesteDepositoAindaNaoFoi", "O saldo deste depósito ainda não foi lido. Espere ou tente de novo.");
     if (precisaCusto(l, saldos[i])) {
       const custo = lerDecimal(l.custo);
-      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Este depósito não tem saldo: informe o custo da sobra.' : 'Valor inválido (até 4 casas decimais).';
-      else if (/^0(\.0*)?$/.test(custo.valor)) erros[`${p}custo`] = 'O custo da sobra deve ser maior que zero.';
+      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? t("inventory.esteDepositoNaoTemSaldoInformeO2", "Este depósito não tem saldo: informe o custo da sobra.") : t("inventory.valorInvalidoAte4CasasDecimais", "Valor inválido (até 4 casas decimais).");
+      else if (/^0(\.0*)?$/.test(custo.valor)) erros[`${p}custo`] = t("inventory.oCustoDaSobraDeveSerMaior", "O custo da sobra deve ser maior que zero.");
     }
     if (l.produto?.id && l.deposito?.id) {
       const chave = `${l.produto.id}|${l.deposito.id}`;
-      if (pares.has(chave)) erros[`${p}produto`] = 'Este produto já está neste depósito em outra linha.';
+      if (pares.has(chave)) erros[`${p}produto`] = t("inventory.esteProdutoJaEstaNesteDepositoEm", "Este produto já está neste depósito em outra linha.");
       pares.set(chave, i);
     }
   });
@@ -145,26 +146,24 @@ export const montarCorpoAjuste = (empresaId, form, operationId, saldos = []) => 
 export const ajusteDoMovimento = (m) => {
   if (m?.documento?.tipo === 'AJUSTE_ESTOQUE' && m.documento.id) return { id: String(m.documento.id), numero: String(m.documento.numero ?? ''), rotulo: String(m.documento.rotulo ?? '') };
   if (m?.origem_sistema === 'ajuste_estoque' && typeof m.lancamento_origem_id === 'string' && m.lancamento_origem_id) {
-    return { id: m.lancamento_origem_id, numero: '', rotulo: 'Ajuste de inventário' };
+    return { id: m.lancamento_origem_id, numero: '', rotulo: t("inventory.ajusteDeInventario", "Ajuste de inventário") };
   }
   return null;
 };
 
 // ─── mensagens ──────────────────────────────────────────────────────────────
 
-const NADA = 'Nada foi gravado.';
-
 const INVALIDO = /** @type {Record<string, string>} */ ({
-  unidade_incompativel: 'A unidade escolhida não combina com o estoque do produto.',
-  peso_por_saco_ausente: 'O produto não tem o peso do saco cadastrado: informe em quilos.',
-  par_duplicado: 'O mesmo produto aparece duas vezes no mesmo depósito.',
-  produto_inexistente: 'O produto não existe nesta fazenda.',
-  produto_inativo: 'O produto está inativo.',
-  local_inexistente: 'O depósito não existe.',
-  centro_custo_inexistente: 'O centro de custo não existe nesta fazenda.',
-  centro_custo_inativo: 'O centro de custo está inativo.',
-  centro_resultado_inexistente: 'O centro de resultado não existe nesta fazenda.',
-  centro_resultado_inativo: 'O centro de resultado está inativo.',
+  get unidade_incompativel() { return t("inventory.aUnidadeEscolhidaNaoCombinaComO", "A unidade escolhida não combina com o estoque do produto."); },
+  get peso_por_saco_ausente() { return t("inventory.oProdutoNaoTemOPesoDo", "O produto não tem o peso do saco cadastrado: informe em quilos."); },
+  get par_duplicado() { return t("inventory.oMesmoProdutoApareceDuasVezesNo", "O mesmo produto aparece duas vezes no mesmo depósito."); },
+  get produto_inexistente() { return t("inventory.oProdutoNaoExisteNestaFazenda", "O produto não existe nesta fazenda."); },
+  get produto_inativo() { return t("inventory.oProdutoEstaInativo", "O produto está inativo."); },
+  get local_inexistente() { return t("inventory.oDepositoNaoExiste", "O depósito não existe."); },
+  get centro_custo_inexistente() { return t("inventory.oCentroDeCustoNaoExisteNesta", "O centro de custo não existe nesta fazenda."); },
+  get centro_custo_inativo() { return t("inventory.oCentroDeCustoEstaInativo", "O centro de custo está inativo."); },
+  get centro_resultado_inexistente() { return t("inventory.oCentroDeResultadoNaoExisteNesta", "O centro de resultado não existe nesta fazenda."); },
+  get centro_resultado_inativo() { return t("inventory.oCentroDeResultadoEstaInativo", "O centro de resultado está inativo."); },
 });
 
 /** Linha (1-based) e nomes a partir de `details.indice`/`details.item_ordem`. @param {Record<string, any>} details @param {any[]} itens */
@@ -186,35 +185,35 @@ export const mensagemErroAjuste = (erro, padrao, itens = []) => {
   if (recalculo) return recalculo;
   const { code, field, reason, details } = lerErroGestao(erro);
   const linha = linhaDoErro(details, itens);
-  const naLinha = linha ? ` (linha ${linha.numero}${linha.produto && linha.deposito ? `: ${linha.produto} em ${linha.deposito}` : ''})` : '';
+  const naLinha = linha ? (linha.produto && linha.deposito ? ` ${t("inventory.linhaProdutoEmDeposito", "(linha {{numero}}: {{produto}} em {{deposito}})", { numero: linha.numero, produto: linha.produto, deposito: linha.deposito })}` : ` ${t("inventory.linhaEntreParenteses", "(linha {{numero}})", { numero: linha.numero })}`) : '';
   switch (code) {
     case 'AJUSTE_ESTOQUE_NOT_FOUND':
-      return 'Ajuste não encontrado nesta fazenda. A lista será atualizada.';
+      return t("inventory.ajusteNaoEncontradoNestaFazendaALista", "Ajuste não encontrado nesta fazenda. A lista será atualizada.");
     case 'AJUSTE_ESTOQUE_INVALIDO':
-      if (reason === 'nada_a_alterar') return 'Nada mudou na observação.';
+      if (reason === 'nada_a_alterar') return t("inventory.nadaMudouNaObservacao", "Nada mudou na observação.");
       if (reason === 'custo_obrigatorio_sem_saldo') {
-        return `Este depósito não tem saldo${linha?.produto ? ` de ${linha.produto}` : ' deste produto'}; informe o custo da sobra${linha ? ` (linha ${linha.numero})` : ''}. ${NADA}`;
+        return t("inventory.esteDepositoNaoTemSaldoInformeO", "Este depósito não tem saldo{{valor}}; informe o custo da sobra{{valor2}}. Nada foi gravado.", { valor: linha?.produto ? t("inventory.de", " de {{produto}}", { produto: linha.produto }) : t("inventory.desteProduto", " deste produto"), valor2: linha ? t("inventory.linha", " (linha {{numero}})", { numero: linha.numero }) : '' });
       }
-      return `${INVALIDO[String(reason)] ?? `O ajuste foi recusado (${field ?? 'dados inválidos'}).`}${naLinha ? ` Confira a${naLinha.slice(2, -1)}.` : ''} ${NADA}`;
+      return (naLinha ? t("inventory.confiraANadaFoiGravado", "{{INVALIDO}} Confira a{{valor}}. Nada foi gravado.", { INVALIDO: INVALIDO[String(reason)] ?? t("inventory.oAjusteFoiRecusado", "O ajuste foi recusado ({{field}}).", { field: field ?? t("inventory.dadosInvalidos", "dados inválidos") }), valor: naLinha.slice(2, -1) }) : t("inventory.nadaFoiGravado", "{{INVALIDO}} Nada foi gravado.", { INVALIDO: INVALIDO[String(reason)] ?? t("inventory.oAjusteFoiRecusado", "O ajuste foi recusado ({{field}}).", { field: field ?? t("inventory.dadosInvalidos", "dados inválidos") }) }));
     case 'AJUSTE_ESTOQUE_MOVIMENTO_POSTERIOR':
-      return 'Um produto deste ajuste já teve outro movimento no depósito depois dele: o ajuste não pode ser excluído. Para corrigir, faça uma nova contagem. Nada foi alterado.';
+      return t("inventory.umProdutoDesteAjusteJaTeveOutro", "Um produto deste ajuste já teve outro movimento no depósito depois dele: o ajuste não pode ser excluído. Para corrigir, faça uma nova contagem. Nada foi alterado.");
     case 'AJUSTE_ESTOQUE_STATUS_INVALIDO':
-      return 'Este ajuste já foi excluído. Nada foi alterado.';
+      return t("inventory.esteAjusteJaFoiExcluidoNadaFoi", "Este ajuste já foi excluído. Nada foi alterado.");
     case 'AJUSTE_ESTOQUE_VERSAO_CONFLITO':
-      return 'O ajuste mudou desde que foi aberto (ou outra operação mexeu no mesmo estoque). Feche e abra de novo. Nada foi alterado.';
+      return t("inventory.oAjusteMudouDesdeQueFoiAberto", "O ajuste mudou desde que foi aberto (ou outra operação mexeu no mesmo estoque). Feche e abra de novo. Nada foi alterado.");
     case 'AJUSTE_ESTOQUE_EDICAO_FISICA_NAO_SUPORTADA':
-      return 'Só a observação se edita. Para mudar a contagem ou os centros, exclua o ajuste e faça outro.';
+      return t("inventory.soAObservacaoSeEditaParaMudar", "Só a observação se edita. Para mudar a contagem ou os centros, exclua o ajuste e faça outro.");
     case 'ESTOQUE_SALDO_INSUFICIENTE':
-      return `O saldo mudou enquanto você contava${naLinha}. Confira o saldo atual e envie de novo. ${NADA}`;
+      return t("inventory.oSaldoMudouEnquantoVoceContavaConfira", "O saldo mudou enquanto você contava{{naLinha}}. Confira o saldo atual e envie de novo. Nada foi gravado.", { naLinha });
     case 'OPERACAO_VALORES_INVALIDOS':
-      if (reason === 'valor_excede_limite_estoque') return `A quantidade ou o valor passa do limite do estoque${naLinha}. ${NADA}`;
-      return `Quantidade ou custo inválidos${naLinha}. ${NADA}`;
+      if (reason === 'valor_excede_limite_estoque') return t("inventory.aQuantidadeOuOValorPassaDo", "A quantidade ou o valor passa do limite do estoque{{naLinha}}. Nada foi gravado.", { naLinha });
+      return t("inventory.quantidadeOuCustoInvalidosNadaFoiGravado", "Quantidade ou custo inválidos{{naLinha}}. Nada foi gravado.", { naLinha });
     case 'ESTOQUE_LOCAL_INVALIDO':
-      return `O depósito não existe mais ou está inativo. ${NADA}`;
+      return t("inventory.oDepositoNaoExisteMaisOuEsta", "O depósito não existe mais ou está inativo. Nada foi gravado.");
     case 'EMPRESA_FUSO_NAO_CONFIGURADO':
-      return `O fuso horário da fazenda não está configurado (Empresa). ${NADA}`;
+      return t("inventory.oFusoHorarioDaFazendaNaoEsta", "O fuso horário da fazenda não está configurado (Empresa). Nada foi gravado.");
     case 'IDEMPOTENCY_CONFLICT':
-      return `Esta operação já foi enviada com outro conteúdo. Feche a janela e abra de novo. ${NADA}`;
+      return t("inventory.estaOperacaoJaFoiEnviadaComOutro", "Esta operação já foi enviada com outro conteúdo. Feche a janela e abra de novo. Nada foi gravado.");
     default:
       return getApiErrorMessage(erro, padrao);
   }

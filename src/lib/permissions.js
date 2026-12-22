@@ -1,22 +1,23 @@
+import { t, textoEmPortugues } from "./i18n/estado.js";
 export const ACTION_KEYS = ["visualizar", "novo", "salvar", "editar", "excluir", "importar", "exportar"];
 
 export const ACTION_LABELS = {
-  visualizar: "visualizar",
-  novo: "criar novos registros",
-  salvar: "salvar alterações",
-  editar: "editar registros",
-  excluir: "excluir registros",
-  importar: "importar dados",
-  exportar: "exportar dados",
-  confirmar: "confirmar lançamentos",
-  liquidar: "registrar pagamentos e recebimentos",
-  estornar_liquidacao: "estornar baixas",
-  cancelar: "cancelar lançamentos",
-  inativar: "inativar ou reativar registros",
+  get visualizar() { return t("settings.permissaoVisualizar", "visualizar"); },
+  get novo() { return t("settings.permissaoNovo", "criar novos registros"); },
+  get salvar() { return t("settings.salvarAlteracoes", "salvar alterações"); },
+  get editar() { return t("settings.permissaoEditar", "editar registros"); },
+  get excluir() { return t("settings.permissaoExcluir", "excluir registros"); },
+  get importar() { return t("settings.permissaoImportar", "importar dados"); },
+  get exportar() { return t("settings.permissaoExportar", "exportar dados"); },
+  get confirmar() { return t("settings.confirmarLancamentos", "confirmar lançamentos"); },
+  get liquidar() { return t("settings.permissaoLiquidar", "registrar pagamentos e recebimentos"); },
+  get estornar_liquidacao() { return t("settings.permissaoEstornarliquidacao", "estornar baixas"); },
+  get cancelar() { return t("settings.cancelarLancamentos", "cancelar lançamentos"); },
+  get inativar() { return t("settings.permissaoInativar", "inativar ou reativar registros"); },
   // D-PROD-257 — Estoque → Entradas.
-  entrada: "lançar e excluir entradas de estoque",
+  get entrada() { return t("settings.lancarEExcluirEntradasDeEstoque", "lançar e excluir entradas de estoque"); },
   // ATIVIDADES-F1 — Manejo → Processos.
-  ver_custo: "ver custos (R$)",
+  get ver_custo() { return t("settings.permissaoVerCusto", "ver custos (R$)"); },
 };
 
 /**
@@ -122,9 +123,10 @@ export const canPerformAction = (permission, pageId, moduleId, action) => {
 
 const createBasePagePermission = (moduleId, moduleTitle, page, defaultValue) => ({
   modulo_id: moduleId,
-  modulo_nome: moduleTitle,
+  // Nome gravado: sempre em português, seja qual for o idioma de quem libera.
+  modulo_nome: textoEmPortugues(moduleTitle),
   tela_id: page.id,
-  tela_nome: page.title,
+  tela_nome: textoEmPortugues(page.title),
   visualizar: defaultValue,
   novo: defaultValue,
   salvar: defaultValue,
@@ -144,9 +146,9 @@ export const createRestrictedPagePermission = (moduleId, moduleTitle, page) =>
 
 /**
  * D-PROD-710: a trava da tela lê o verbo do botão, e em outro idioma o verbo é outro. Os verbos em português valem
- * sempre (parte das telas ainda não foi traduzida) e os do idioma da tela se somam a eles; em português nada muda
+ * sempre (o que o servidor escreve chega em português) e os do idioma da tela se somam a eles; em português nada muda
  * ("Quitar" é pagar em português e remover em espanhol). O servidor decide de qualquer forma (403).
- * O idioma vem de quem chama: este arquivo não importa nada, porque os testes do servidor o carregam no Node.
+ * O idioma vem de quem chama. Daqui só sai import relativo e sem React: os testes do servidor carregam este arquivo no Node.
  * @type {Record<string, readonly [RegExp, string][]>}
  */
 const VERBOS_POR_IDIOMA = {
@@ -184,4 +186,14 @@ export const detectPermissionAction = (text = "", idioma = "pt-BR") => {
     .toLowerCase();
   const verbos = idioma === "pt-BR" ? VERBOS_POR_IDIOMA["pt-BR"] : [...(VERBOS_POR_IDIOMA[idioma] ?? []), ...VERBOS_POR_IDIOMA["pt-BR"]];
   return verbos.find(([padrao]) => padrao.test(normalized))?.[1] ?? null;
+};
+
+/**
+ * A ação que um botão da tela pede, pelo rótulo dele. O rótulo traduzido volta ao português antes: "Pagar título" em
+ * espanhol é "Quitar título", que não apaga nada, e só o português dele diz isso.
+ * @param {string} rotulo @param {string} idioma
+ */
+export const acaoDoRotulo = (rotulo, idioma) => {
+  const original = textoEmPortugues(rotulo);
+  return detectPermissionAction(original, original === String(rotulo).trim() ? idioma : "pt-BR");
 };

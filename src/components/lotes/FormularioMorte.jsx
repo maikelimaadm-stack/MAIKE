@@ -5,8 +5,17 @@ import LancField from "@/components/cadastro/base1/LancField";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, CartaoSimples } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
-export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desconhecida", "Outra"];
+/** `value` é o que se grava; `label`, o que se lê. */
+export const CAUSAS_MORTE = [
+  { value: "Doença", get label() { return t("livestock.doenca", "Doença"); } },
+  { value: "Acidente", get label() { return t("livestock.acidente", "Acidente"); } },
+  { value: "Predador", get label() { return t("livestock.predador", "Predador"); } },
+  { value: "Natural", get label() { return t("livestock.natural", "Natural"); } },
+  { value: "Desconhecida", get label() { return t("livestock.desconhecida", "Desconhecida"); } },
+  { value: "Outra", get label() { return t("inventory.outra", "Outra"); } },
+];
 
 /**
  * R2D-P1 (D-PROD-105): UMA confirmação = UM envio com todas as categorias
@@ -28,15 +37,15 @@ export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = f
   const handleSubmit = (e) => {
     e.preventDefault();
     const erroData = conferirDataDoManejo(data, hoje);
-    if (erroData) { notifyWarning("Atenção", erroData); return; }
-    if (!causa) { notifyWarning("Atenção", "Escolha a causa da morte"); return; }
+    if (erroData) { notifyWarning(t("common.atencao", "Atenção"), erroData); return; }
+    if (!causa) { notifyWarning(t("common.atencao", "Atenção"), t("livestock.escolhaACausaDaMorte", "Escolha a causa da morte")); return; }
     // D-PROD-567 (D-PROD-538 aqui): quantidade só inteira, > 0 e até o total; nada é cortado em silêncio.
     const conferido = conferirQuantidadesMarcadas(marcados, (g) => marcadas[g.chave]);
-    if (conferido.erro) { notifyWarning("Atenção", conferido.erro); return; }
+    if (conferido.erro) { notifyWarning(t("common.atencao", "Atenção"), conferido.erro); return; }
     const validas = conferido.validos.map((v) => v.grupo);
     const quantidadeDe = new Map(conferido.validos.map((v) => [v.grupo.chave, v.quantidade]));
     const juntas = mesmaFaixaParcial(validas, (g) => quantidadeDe.get(g.chave));
-    if (juntas) { notifyWarning("Atenção", `Lance ${juntas.join(" e ")} em vezes separadas`); return; }
+    if (juntas) { notifyWarning(t("common.atencao", "Atenção"), t("livestock.lanceEmVezesSeparadas", "Lance {{juntas}} em vezes separadas", { juntas: juntas.join(" e ") })); return; }
     if (enviando) return;
     onSubmit({
       data_ocorrencia: data,
@@ -51,24 +60,24 @@ export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = f
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} min={minData} max={hoje} />
+      <CardData rotulo={t("livestock.dataDaOcorrencia", "Data da Ocorrência")} value={data} onChange={setData} min={minData} max={hoje} />
       {/* D-PROD-569: a causa é campo de escolha, como nos cadastros (menu suspenso padrão), não botões. */}
       <CartaoSimples>
-        <LancField label="Causa" required>
+        <LancField label={t("livestock.causa", "Causa")} required>
           <B1Select value={causa} onChange={(e) => setCausa(e.target.value)} className={LL_CTL}>
-            {CAUSAS_MORTE.map((c) => <option key={c} value={c}>{c}</option>)}
+            {CAUSAS_MORTE.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </B1Select>
         </LancField>
       </CartaoSimples>
-      <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="morte-categorias">
+      <CartaoSimples titulo={t("livestock.categorias", "Categorias")} className="mk-mv__cats" data-testid="morte-categorias">
         {grupos.map((g) => (
           <LinhaCategoria key={g.chave} verbo="Baixar" categoria={g.nome} total={g.total} marcada={marcadas[g.chave] !== undefined}
             onMarcar={(sim) => marcar(g.chave, sim)} quantidade={marcadas[g.chave] ?? ""} onQuantidade={(v) => setMarcadas((m) => ({ ...m, [g.chave]: v }))} />
         ))}
-        <Resumo rotulo="Baixa" testId="morte-resumo">{total} cab</Resumo>
+        <Resumo rotulo={t("livestock.baixa", "Baixa")} testId="morte-resumo">{total} cab</Resumo>
       </CartaoSimples>
       <CardObservacoes value={observacoes} onChange={setObservacoes} />
-      <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Mortes" enviando={enviando} textoEnviando="Registrando…" />
+      <LancLoteRodape onCancelar={onCancel} textoAcao={t("livestock.registrarMortes", "Registrar Mortes")} enviando={enviando} textoEnviando={t("livestock.registrando", "Registrando…")} />
     </LancLoteForm>
   );
 }

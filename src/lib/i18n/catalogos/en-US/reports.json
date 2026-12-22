@@ -1,0 +1,13 @@
+{
+  "busca": "Search: {{busca}}",
+  "campo": "Field",
+  "codigo": "Code: {{codigo}}",
+  "emitidoEm": "Issued on",
+  "filtrosAplicadosNaTela": "Filters applied on screen",
+  "impressoEm": "Printed on {{geradoEm}}",
+  "logo": "Logo {{titulo}}",
+  "maike": "MAIKE · {{titulo}}",
+  "nenhumRegistroEncontradoComOsFiltrosAtuais": "No records found with the current filters.",
+  "totalDeRegistros": "Total records",
+  "valor": "Amount"
+}

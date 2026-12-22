@@ -26,6 +26,7 @@
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
 import { capimDaCultura } from './catalogoCapins';
 import { epocaDaCalibracao } from './situacaoDoCapim';
+import { t } from '@/lib/i18n';
 
 /** Quanto a densidade de partida pesa na calibração (em "amostras"). */
 export const PESO_DA_PARTIDA = 2;
@@ -39,15 +40,15 @@ export const CRESCIMENTO_MAXIMO = 500;
  * Ordem importa: o primeiro que casar com a espécie/nome vale.
  */
 export const GRUPOS_FORRAGEM = Object.freeze([
-  Object.freeze({ grupo: 'CYNODON', rotulo: 'Cynodon (Tifton, Coastcross, Estrela)', padrao: /cynodon|tifton|coastcross|estrela/, densidade: 180 }),
-  Object.freeze({ grupo: 'HUMIDICOLA', rotulo: 'Brachiaria humidicola', padrao: /humidicola|\btupi\b|quicuio/, densidade: 150 }),
-  Object.freeze({ grupo: 'DECUMBENS', rotulo: 'Brachiaria decumbens', padrao: /decumbens|basilisk/, densidade: 130 }),
-  Object.freeze({ grupo: 'ELEFANTE', rotulo: 'Capim-elefante', padrao: /pennisetum|cenchrus|elefante|napier|capiacu|kurumi/, densidade: 60 }),
-  Object.freeze({ grupo: 'PANICUM', rotulo: 'Panicum (Mombaça, Tanzânia, Zuri, Massai…)', padrao: /megathyrsus|panicum|maximus|mombaca|tanzania|zuri|massai|tamani|quenia|colonia/, densidade: 80 }),
-  Object.freeze({ grupo: 'BRACHIARIA', rotulo: 'Brachiaria (Marandu, Xaraés, Piatã…)', padrao: /urochloa|brachiaria|braquiaria|brizantha|marandu|xaraes|piata|paiaguas|ruziziensis|ipypora|integra|mulato|sabia/, densidade: 120 }),
-  Object.freeze({ grupo: 'LEGUMINOSA', rotulo: 'Leguminosa', padrao: /stylosanthes|estilosantes|leguminosa|amendoim|arachis|leucena|guandu/, densidade: 100 }),
+  Object.freeze({ grupo: 'CYNODON', get rotulo() { return t("livestock.cynodonTiftonCoastcrossEstrela", "Cynodon (Tifton, Coastcross, Estrela)"); }, padrao: /cynodon|tifton|coastcross|estrela/, densidade: 180 }),
+  Object.freeze({ grupo: 'HUMIDICOLA', get rotulo() { return t("livestock.brachiariaHumidicola", "Brachiaria humidicola"); }, padrao: /humidicola|\btupi\b|quicuio/, densidade: 150 }),
+  Object.freeze({ grupo: 'DECUMBENS', get rotulo() { return t("livestock.brachiariaDecumbens", "Brachiaria decumbens"); }, padrao: /decumbens|basilisk/, densidade: 130 }),
+  Object.freeze({ grupo: 'ELEFANTE', get rotulo() { return t("livestock.capimElefante", "Capim-elefante"); }, padrao: /pennisetum|cenchrus|elefante|napier|capiacu|kurumi/, densidade: 60 }),
+  Object.freeze({ grupo: 'PANICUM', get rotulo() { return t("livestock.panicumMombacaTanzaniaZuriMassai", "Panicum (Mombaça, Tanzânia, Zuri, Massai…)"); }, padrao: /megathyrsus|panicum|maximus|mombaca|tanzania|zuri|massai|tamani|quenia|colonia/, densidade: 80 }),
+  Object.freeze({ grupo: 'BRACHIARIA', get rotulo() { return t("livestock.brachiariaMaranduXaraesPiata", "Brachiaria (Marandu, Xaraés, Piatã…)"); }, padrao: /urochloa|brachiaria|braquiaria|brizantha|marandu|xaraes|piata|paiaguas|ruziziensis|ipypora|integra|mulato|sabia/, densidade: 120 }),
+  Object.freeze({ grupo: 'LEGUMINOSA', get rotulo() { return t("livestock.leguminosa", "Leguminosa"); }, padrao: /stylosanthes|estilosantes|leguminosa|amendoim|arachis|leucena|guandu/, densidade: 100 }),
 ]);
-export const GRUPO_GENERICO = Object.freeze({ grupo: 'GENERICO', rotulo: 'Pastagem tropical', padrao: null, densidade: 100 });
+export const GRUPO_GENERICO = Object.freeze({ grupo: 'GENERICO', get rotulo() { return t("livestock.pastagemTropical", "Pastagem tropical"); }, padrao: null, densidade: 100 });
 /** @param {unknown} v @returns {number|null} */
 const numero = (v) => {
   if (v === null || v === undefined || v === '') return null;

@@ -8,6 +8,8 @@
  */
 
 import { categoriaDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
+import { t } from '@/lib/i18n';
+import { mostrarGravado } from '@/lib/i18n/gravados';
 
 export const NASCIMENTO = 'Nascimento';
 export const JUNCAO = 'Junção de Lotes';
@@ -243,41 +245,47 @@ export const descreverLinhasDoMovimento = (mov) => {
   const linhas = Array.isArray(mov?.linhas) ? mov.linhas : [];
   if (mov?.tipo === NASCIMENTO) {
     return linhas.map(
-      (l) => `${l.quantidade} ${l.sexo === 'Macho' ? 'macho(s)' : 'fêmea(s)'} de ${l.categoria_mae} → ${l.categoria_filhote}${l.peso_medio_kg ? ` (${kg(l.peso_medio_kg)})` : ''}${l.lote_criado ? ' · lote novo' : ''}`
+      (l) => {
+        const vars = { quantidade: l.quantidade, categoria_mae: mostrarGravado(l.categoria_mae, 'categoria'), categoria_filhote: mostrarGravado(l.categoria_filhote, 'categoria') };
+        const nascidos = l.sexo === 'Macho'
+          ? t("livestock.machosDeCategoria", "{{quantidade}} macho(s) de {{categoria_mae}} → {{categoria_filhote}}", vars)
+          : t("livestock.femeasDeCategoria", "{{quantidade}} fêmea(s) de {{categoria_mae}} → {{categoria_filhote}}", vars);
+        return `${nascidos}${l.peso_medio_kg ? ` (${kg(l.peso_medio_kg)})` : ''}${l.lote_criado ? t("livestock.loteNovoNoFim", " · lote novo") : ''}`;
+      }
     );
   }
   if (mov?.tipo === PESAGEM) {
     return linhas.map(
-      (l) => `${l.lote_nome} (${l.quantidade_cabecas} cab): ${kg(l.peso_anterior_kg)} → ${kg(l.peso_novo_kg)}${typeof l.ganho_kg === 'number' ? ` (${l.ganho_kg >= 0 ? '+' : ''}${kg(l.ganho_kg)})` : ''}`
+      (l) => t("livestock.cab3", "{{lote_nome}} ({{quantidade_cabecas}} cab): {{peso_anterior_kg}} → {{peso_novo_kg}}{{valor}}", { lote_nome: l.lote_nome, quantidade_cabecas: l.quantidade_cabecas, peso_anterior_kg: kg(l.peso_anterior_kg), peso_novo_kg: kg(l.peso_novo_kg), valor: typeof l.ganho_kg === 'number' ? ` (${l.ganho_kg >= 0 ? '+' : ''}${kg(l.ganho_kg)})` : '' })
     );
   }
   if (mov?.tipo === JUNCAO) {
     const j = mov.juncao || {};
-    const saida = linhas.map((l) => `${l.nome} (${l.quantidade} cab${typeof l.peso_medio_kg === 'number' ? `, ${kg(l.peso_medio_kg)}` : ', peso desconhecido'}) → ${j.principal?.nome || mov.lote || 'lote principal'}`);
+    const saida = linhas.map((l) => (typeof l.peso_medio_kg === 'number' ? t("livestock.cab2", "{{nome}} ({{quantidade}} cab, {{peso_medio_kg}}) → {{nome2}}", { nome: l.nome, quantidade: l.quantidade, peso_medio_kg: kg(l.peso_medio_kg), nome2: j.principal?.nome || mov.lote || t("livestock.lotePrincipal", "lote principal") }) : t("livestock.cabPesoDesconhecido", "{{nome}} ({{quantidade}} cab, peso desconhecido) → {{nome2}}", { nome: l.nome, quantidade: l.quantidade, nome2: j.principal?.nome || mov.lote || t("livestock.lotePrincipal", "lote principal") })));
     if (j.principal) {
-      saida.push(`${j.principal.nome}: ${j.principal.quantidade_antes} → ${j.principal.quantidade_depois} cab`);
-      saida.push(j.politica_peso === 'media_ponderada' ? `Peso médio: ${kg(j.principal.peso_antes_kg)} → ${kg(j.principal.peso_depois_kg)}` : 'Peso médio não demonstrável (algum lote sem peso): ficou sem peso');
+      saida.push(t("livestock.cab", "{{nome}}: {{quantidade_antes}} → {{quantidade_depois}} cab", { nome: j.principal.nome, quantidade_antes: j.principal.quantidade_antes, quantidade_depois: j.principal.quantidade_depois }));
+      saida.push(j.politica_peso === 'media_ponderada' ? t("livestock.pesoMedioAntesEDepois", "Peso médio: {{antes}} → {{depois}}", { antes: kg(j.principal.peso_antes_kg), depois: kg(j.principal.peso_depois_kg) }) : t("livestock.pesoMedioNaoDemonstravelAlgumLoteSem", "Peso médio não demonstrável (algum lote sem peso): ficou sem peso"));
     }
     return saida;
   }
   if ((mov?.tipo === MORTE || mov?.tipo === ABATE) && linhas.length && linhas.every((l) => Array.isArray(l?.distribuicao))) {
     return linhas.map((l) => {
-      const dist = l.distribuicao.map((d) => `${d.nome} ${d.quantidade} cab`).join(', ');
+      const dist = l.distribuicao.map((d) => t("livestock.nomeQuantidadeCab", "{{nome}} {{quantidade}} cab", { nome: d.nome, quantidade: d.quantidade })).join(', ');
       const extra =
         mov.tipo === MORTE
-          ? l.causa_morte ? ` · causa: ${l.causa_morte}` : ''
+          ? l.causa_morte ? t("livestock.causaNoFim", " · causa: {{causa}}", { causa: mostrarGravado(l.causa_morte) }) : ''
           : [
-              typeof l.peso_vivo_total_kg === 'number' ? `peso vivo total ${kg(l.peso_vivo_total_kg)}` : null,
-              typeof l.peso_carcaca_total_kg === 'number' ? `carcaça total ${kg(l.peso_carcaca_total_kg)}` : null,
-              l.destino ? `destino: ${l.destino}${l.destino_nome ? ` (${l.destino_nome})` : ''}` : null,
-            ].filter(Boolean).map((t) => ` · ${t}`).join('');
-      return `${l.quantidade} de ${l.categoria} → ${dist}${extra}`;
+              typeof l.peso_vivo_total_kg === 'number' ? t("livestock.pesoVivoTotal", "peso vivo total {{peso}}", { peso: kg(l.peso_vivo_total_kg) }) : null,
+              typeof l.peso_carcaca_total_kg === 'number' ? t("livestock.carcacaTotal", "carcaça total {{peso}}", { peso: kg(l.peso_carcaca_total_kg) }) : null,
+              l.destino ? t("livestock.destinoDaBaixa", "destino: {{destino}}", { destino: `${mostrarGravado(l.destino)}${l.destino_nome ? ` (${l.destino_nome})` : ''}` }) : null,
+            ].filter(Boolean).map((parte) => ` · ${parte}`).join('');
+      return t("livestock.quantidadeDeCategoriaPara", "{{quantidade}} de {{categoria}} → {{para}}", { quantidade: l.quantidade, categoria: mostrarGravado(l.categoria, 'categoria'), para: `${dist}${extra}` });
     });
   }
   if (mov?.tipo === MUDANCA_CATEGORIA) {
     return linhas.map((l) => {
-      const partes = (l.partes || []).map((p) => (p.modo === 'total' ? `${p.quantidade} no mesmo lote` : `${p.quantidade} para lote novo`)).join(', ');
-      return `${l.quantidade} de ${l.categoria_atual} → ${l.categoria_nova}${l.categoria_manejo_nome ? ` (${l.categoria_manejo_nome})` : ''}${partes ? ` · ${partes}` : ''}`;
+      const partes = (l.partes || []).map((p) => (p.modo === 'total' ? t("livestock.noMesmoLote", "{{quantidade}} no mesmo lote", { quantidade: p.quantidade }) : t("livestock.paraLoteNovo", "{{quantidade}} para lote novo", { quantidade: p.quantidade }))).join(', ');
+      return t("livestock.quantidadeDeCategoriaPara", "{{quantidade}} de {{categoria}} → {{para}}", { quantidade: l.quantidade, categoria: mostrarGravado(l.categoria_atual, 'categoria'), para: `${mostrarGravado(l.categoria_nova, 'categoria')}${l.categoria_manejo_nome ? ` (${l.categoria_manejo_nome})` : ''}${partes ? ` · ${partes}` : ''}` });
     });
   }
   return [];

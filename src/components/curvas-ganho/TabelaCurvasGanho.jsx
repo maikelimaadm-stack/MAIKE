@@ -4,6 +4,7 @@ import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBa
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { MESES, formatarGmd, formatarKg, gmdsDaCurva, resumoDaCurva } from "@/services/curvaGanhoCadastroService";
 import { dataHoraNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * Chave das preferências de colunas. `_v2` desde a D-PROD-194: as colunas por
@@ -14,23 +15,23 @@ import { dataHoraNaTela } from "@/lib/regional/formato";
 export const CURVAS_GANHO_STORAGE_KEY = "colunas_largura_curvas_ganho_v2";
 
 export const CURVAS_GANHO_COLUNAS = [
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 240 },
-  { id: "media_dia", label: "Média (kg/dia)", default: true, sortable: true, width: 140, align: "right" },
-  { id: "ganho_ano", label: "Ganho no ano (kg)", default: true, sortable: true, width: 160, align: "right" },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 240 },
+  { id: "media_dia", get label() { return t("livestock.mediaKgDia", "Média (kg/dia)"); }, default: true, sortable: true, width: 140, align: "right" },
+  { id: "ganho_ano", get label() { return t("livestock.ganhoNoAnoKg", "Ganho no ano (kg)"); }, default: true, sortable: true, width: 160, align: "right" },
   // Os 12 meses (D-PROD-194): ocultos por padrão, ligados pela configuração de colunas.
-  ...MESES.map((m) => ({ id: m.campo, label: `${m.curto} (kg/dia)`, default: false, sortable: true, width: 110, align: "right" })),
-  { id: "observacoes", label: "Observações", default: false, sortable: true, width: 260 },
+  ...MESES.map((m) => ({ id: m.campo, get label() { return t("livestock.kgDia3", "{{curto}} (kg/dia)", { curto: m.curto }); }, default: false, sortable: true, width: 110, align: "right" })),
+  { id: "observacoes", get label() { return t("common.observacoes", "Observações"); }, default: false, sortable: true, width: 260 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     width: 100,
     align: "center",
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
-  { id: "updated_date", label: "Atualizado em", default: false, sortable: true, width: 170 },
+  { id: "created_date", get label() { return t("common.criadoEm", "Criado em"); }, default: false, sortable: true, width: 170 },
+  { id: "updated_date", get label() { return t("common.atualizadoEm", "Atualizado em"); }, default: false, sortable: true, width: 170 },
 ];
 
 const COLUNAS_GMD = new Set(MESES.map((m) => m.campo));
@@ -96,7 +97,7 @@ export const compararCurvasParaOrdenar = (a, b, colId) => {
 };
 
 /** @param {{ rows?: any[], emptyText?: string, [prop: string]: any }} props */
-export default function TabelaCurvasGanho({ rows = [], emptyText = "Nenhuma curva de ganho encontrada", ...props }) {
+export default function TabelaCurvasGanho({ rows = [], emptyText = t("livestock.nenhumaCurvaDeGanhoEncontrada", "Nenhuma curva de ganho encontrada"), ...props }) {
   /** @type {any} */
   const Grade = CadastroBase1Grade;
 

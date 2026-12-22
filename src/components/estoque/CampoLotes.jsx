@@ -7,6 +7,7 @@ import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/Ap
 import "@/styles/lancar-atividade.css";
 import { LinhaItem, Resumo, Nota } from "@/components/lotes/LancLotePadrao";
 import { decimalNoCampo, digitadoComVirgula, juntarData, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /** AAAA-MM-DD → dd/mm/aaaa. @param {string} dia */
 const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}/.test(dia) ? juntarData(dia.slice(8, 10), dia.slice(5, 7), dia.slice(0, 4)) : dia);
@@ -48,14 +49,14 @@ const MAX_FRASE_SERVIDOR = 200;
  * @returns {{ tipo: "sem-internet" | "servidor", texto: string }}
  */
 export const avisoSemLista = (erro, online = typeof navigator === "undefined" || navigator.onLine !== false) => {
-  const fim = "Ao salvar, sai do lote que vence primeiro.";
+  const fim = t("livestock.aoSalvarSaiDoLoteQueVence", "Ao salvar, sai do lote que vence primeiro.");
   const e = /** @type {any} */ (erro);
   const semRede = !online || !erro || e?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE || (!isApiError(erro) && e instanceof TypeError);
-  if (semRede) return { tipo: "sem-internet", texto: `Sem a lista dos lotes agora (sem internet). ${fim}` };
+  if (semRede) return { tipo: "sem-internet", texto: t("livestock.semAListaDosLotesAgoraSem", "Sem a lista dos lotes agora (sem internet). {{fim}}", { fim }) };
   const bruta = typeof e?.cause?.message === "string" ? e.cause.message.trim() : "";
-  const frase = bruta && bruta.length <= MAX_FRASE_SERVIDOR && !/[\r\n<>]/.test(bruta) ? bruta : getApiErrorMessage(erro, "Erro no servidor.");
+  const frase = bruta && bruta.length <= MAX_FRASE_SERVIDOR && !/[\r\n<>]/.test(bruta) ? bruta : getApiErrorMessage(erro, t("livestock.erroNoServidor", "Erro no servidor."));
   const motivo = `${frase.charAt(0).toUpperCase()}${frase.slice(1)}`.replace(/[.\s]+$/, "");
-  return { tipo: "servidor", texto: `O servidor não mandou a lista dos lotes: ${motivo}. ${fim}` };
+  return { tipo: "servidor", texto: t("livestock.oServidorNaoMandouAListaDos", "O servidor não mandou a lista dos lotes: {{motivo}}. {{fim}}", { motivo, fim }) };
 };
 
 /**
@@ -110,14 +111,14 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   }, [vencidoAgora, erroAgora, produto?.controla_lote]);
   if (!produto?.controla_lote) return null;
   if (!localId) {
-    return <p className={`${className} mk-lt__nota`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
+    return <p className={`${className} mk-lt__nota`} data-testid={`${testId}-sem-deposito`}>{t("livestock.escolhaODepositoParaVerOsLotes", "Escolha o depósito para ver os lotes.")}</p>;
   }
   // D-PROD-550: a unidade de estoque do cadastro (UN, SC, LT…), não só L ou kg.
   const unidade = !data?.unidade || data.unidade === "KG" ? "kg" : String(data.unidade);
   const manual = Array.isArray(escolha);
   const sugestao = sugestaoFefo(lotes, total);
   const erro = mantem || semLista ? "" : erroDaEscolha(escolha, total, lotes);
-  const nome = (/** @type {any} */ l) => l?.lote_fabricante ?? (l?._daLinha ? "Lote já usado nesta linha" : "Sem lote");
+  const nome = (/** @type {any} */ l) => l?.lote_fabricante ?? (l?._daLinha ? t("livestock.loteJaUsadoNestaLinha", "Lote já usado nesta linha") : t("livestock.semLote", "Sem lote"));
   const qtdManual = (/** @type {string} */ id) => escolha?.find((f) => f.id === id)?.quantidade ?? "";
   const mudarQtd = (/** @type {string} */ id, /** @type {string} */ valor) => {
     const outros = (escolha ?? []).filter((f) => f.id !== id);
@@ -129,7 +130,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   return (
     <div className={`${className} mk-lotes`} data-testid={testId}>
       <div className="mk-lotes__topo">
-        <span className="mk-lotes__tit">Lote</span>
+        <span className="mk-lotes__tit">{t("livestock.lote", "Lote")}</span>
         <button
           type="button"
           className="mk-ati__link"
@@ -137,26 +138,26 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
           onClick={() => onMudar({ lotes: manual ? null : sugestao.fatias.map((f) => ({ id: f.id, quantidade: decimalNoCampo(f.quantidade) })), confirmaVencido: false })}
           data-testid={`${testId}-alternar`}
         >
-          {manual ? "Voltar para automático" : "Escolher lotes"}
+          {manual ? t("livestock.voltarParaAutomatico", "Voltar para automático") : t("livestock.escolherLotes", "Escolher lotes")}
         </button>
       </div>
-      {isLoading ? <Nota>Lendo os lotes…</Nota> : null}
+      {isLoading ? <Nota>{t("livestock.lendoOsLotes", "Lendo os lotes…")}</Nota> : null}
       {semLista ? (
         <>
           <Nota data-testid={`${testId}-sem-lista`} data-tipo={avisoSemLista(error).tipo}>{avisoSemLista(error).texto}</Nota>
           <button type="button" className="mk-ati__link" disabled={isFetching} onClick={() => { refetch(); }} data-testid={`${testId}-tentar-de-novo`}>
-            {isFetching ? "Lendo os lotes…" : "Tentar de novo"}
+            {isFetching ? t("livestock.lendoOsLotes", "Lendo os lotes…") : t("livestock.tentarDeNovo", "Tentar de novo")}
           </button>
         </>
       ) : null}
-      {!isLoading && !semLista && !lotes.length ? <Nota alerta data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</Nota> : null}
+      {!isLoading && !semLista && !lotes.length ? <Nota alerta data-testid={`${testId}-vazio`}>{t("livestock.nenhumLoteComSaldoNesteDeposito", "Nenhum lote com saldo neste depósito.")}</Nota> : null}
       {mantem ? (
         <Nota testId={`${testId}-mantidos`}>{mantidos}</Nota>
       ) : null}
       {!manual && !mantem && lotes.length ? (
         sugestao.fatias.length ? (
           <div className="mk-ati__auto" data-testid={`${testId}-sugestao`}>
-            <span className="mk-ati__auto-tit">Automático pelo vencimento</span>
+            <span className="mk-ati__auto-tit">{t("livestock.automaticoPeloVencimento", "Automático pelo vencimento")}</span>
             {sugestao.fatias.map((f) => {
               const l = lotes.find((x) => x.id === f.id);
               return (
@@ -167,7 +168,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
             })}
           </div>
         ) : (
-          <Nota testId={`${testId}-sugestao`}>Informe a quantidade para ver de qual lote sai.</Nota>
+          <Nota testId={`${testId}-sugestao`}>{t("livestock.informeAQuantidadeParaVerDeQual", "Informe a quantidade para ver de qual lote sai.")}</Nota>
         )
       ) : null}
       {manual ? (
@@ -177,11 +178,11 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
               key={l.id}
               className="mk-ati__lote"
               nome={nome(l)}
-              sub={l.data_validade ? `${l.vencido ? "Vencido em" : "Vence"} ${diaBr(l.data_validade)}` : "Sem validade"}
+              sub={l.data_validade ? l.vencido ? t("livestock.vencidoEm", "Vencido em {{dia}}", { dia: diaBr(l.data_validade) }) : t("livestock.venceEm", "Vence {{dia}}", { dia: diaBr(l.data_validade) }) : t("livestock.semValidade", "Sem validade")}
               subClasse={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}
               alerta={Boolean(l.vencido)}
               total={fmt(l.quantidade_disponivel)}
-              totalRotulo={`saldo do lote ${fmt(l.quantidade_disponivel)} ${unidade}`}
+              totalRotulo={t("inventory.saldoDoLote", "saldo do lote {{saldo}}", { saldo: `${fmt(l.quantidade_disponivel)} ${unidade}` })}
             >
               <input
                 type="text"
@@ -191,12 +192,12 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
                 disabled={desabilitado}
                 onChange={(e) => mudarQtd(l.id, textoDaQuantidadeDoLote(e.target.value))}
                 placeholder="0"
-                aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`.trim()}
+                aria-label={t("inventory.quantidadeDoLoteN", "Quantidade do lote {{lote}}", { lote: l.lote_fabricante ?? "" }).trim()}
                 data-testid={`${testId}-qtd-${l.id}`}
               />
             </LinhaItem>
           ))}
-          <Resumo rotulo="Usando" testId={`${testId}-usando`}>{`${fmt(soma)} de ${fmt(total)} ${unidade}`}</Resumo>
+          <Resumo rotulo={t("livestock.usando", "Usando")} testId={`${testId}-usando`}>{t("livestock.de", "{{soma}} de {{total}} {{unidade}}", { soma: fmt(soma), total: fmt(total), unidade })}</Resumo>
         </div>
       ) : null}
       {erro ? <Nota alerta testId={`${testId}-erro`}>{erro}</Nota> : null}

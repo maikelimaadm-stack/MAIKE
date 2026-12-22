@@ -10,6 +10,7 @@ import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
 import { ACOES_DO_MODELO, VAZIO_DO_MODELO } from "@/lib/base1/modeloMobile";
 import { useLinhaDoModelo } from "@/lib/base1/contextoDaLinha";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 // R17: os ícones vêm da biblioteca única.
 const Check = ICONE_DO_CONTROLE.marcado.web;
 const Search = ICONE_DA_ACAO.buscar.web;
@@ -46,7 +47,7 @@ const LIMITE = 100;
  *   rodape?: import('react').ReactNode, acao?: { rotulo: string, onAcao: (termo: string) => void },
  *   aoLimpar?: (() => void)|null, textoLimpar?: string, obrigatorio?: boolean }} props
  */
-export default function B1Escolha({ aberto, onFechar, ancora, titulo, valor, opcoes, onEscolher, semPesquisa = false, textoVazio = "Nada para escolher", testId, direto = "menu", onBusca, carregando = false, rodape = null, acao = undefined, aoLimpar = null, textoLimpar = ACOES_DO_MODELO.limpar, obrigatorio = undefined }) {
+export default function B1Escolha({ aberto, onFechar, ancora, titulo, valor, opcoes, onEscolher, semPesquisa = false, textoVazio = t("common.nadaParaEscolher", "Nada para escolher"), testId, direto = "menu", onBusca, carregando = false, rodape = null, acao = undefined, aoLimpar = null, textoLimpar = ACOES_DO_MODELO.limpar, obrigatorio = undefined }) {
   const celular = useCelular();
   // Limpar: só o campo opcional (o que a linha diz, ou o que a tela passar) e só quando há o que limpar.
   const daLinha = useLinhaDoModelo();
@@ -115,7 +116,7 @@ export default function B1Escolha({ aberto, onFechar, ancora, titulo, valor, opc
     ...(pelaPesquisa ? { pesquisa: true } : {}),
     opcoes: opcoes.map((o) => ({ id: o.id, rotulo: o.rotulo, detalhe: o.detalhe || null, busca: o.busca, desativada: o.desativada })),
     marcados: valor ? [valor] : [],
-    dica: "Pesquisar",
+    dica: t("common.pesquisar2", "Pesquisar"),
     vazio: textoVazio,
     acao: acao?.rotulo,
     aoAcao: acao ? (/** @type {string} */ t) => { acao.onAcao(t); fechar(); } : undefined,
@@ -145,14 +146,14 @@ export default function B1Escolha({ aberto, onFechar, ancora, titulo, valor, opc
                     setBusca(e.target.value);
                     onBusca?.(e.target.value);
                   }}
-                  placeholder="Pesquisar"
-                  aria-label={`Pesquisar ${titulo.toLowerCase()}`}
+                  placeholder={t("common.pesquisar2", "Pesquisar")}
+                  aria-label={t("common.pesquisar3", "Pesquisar {{titulo}}", { titulo: titulo.toLowerCase() })}
                   data-testid={testId ? `${testId}-busca-lista` : undefined}
                 />
                 {busca ? (
                   <button
                     type="button"
-                    aria-label="Limpar pesquisa"
+                    data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")}
                     onClick={() => {
                       setBusca("");
                       onBusca?.("");
@@ -191,9 +192,9 @@ export default function B1Escolha({ aberto, onFechar, ancora, titulo, valor, opc
                 ))}
               </div>
             ) : (
-              <div className="b1l-vazio">{carregando ? "Carregando…" : termo ? VAZIO_DO_MODELO.nadaAchado : textoVazio}</div>
+              <div className="b1l-vazio">{carregando ? t("common.carregando", "Carregando…") : termo ? VAZIO_DO_MODELO.nadaAchado : textoVazio}</div>
             )}
-            {achadas.length > LIMITE ? <div className="b1l-nota">Mostrando {LIMITE} de {numeroNaTela(achadas.length)} · refine a pesquisa</div> : null}
+            {achadas.length > LIMITE ? <div className="b1l-nota">{tn("common.mostrandoDeRefineAPesquisa", "Mostrando {{LIMITE}} de {{nAchadas}} · refine a pesquisa", { LIMITE, nAchadas: numeroNaTela(achadas.length) })}</div> : null}
             {rodape}
           </div>
         </MobileSheet>
@@ -220,9 +221,9 @@ export function B1BuscaDaLista({ valor, onMudar, rotulo, testId }) {
   return (
     <label className="b1l-busca">
       <Search size={17} aria-hidden />
-      <input value={valor} onChange={(e) => onMudar(e.target.value)} placeholder="Pesquisar" aria-label={`Pesquisar ${rotulo.toLowerCase()}`} data-testid={testId} />
+      <input value={valor} onChange={(e) => onMudar(e.target.value)} placeholder={t("common.pesquisar2", "Pesquisar")} aria-label={t("common.pesquisar", "Pesquisar {{rotulo}}", { rotulo: rotulo.toLowerCase() })} data-testid={testId} />
       {valor ? (
-        <button type="button" aria-label="Limpar pesquisa" onClick={() => onMudar("")}>
+        <button type="button" data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")} onClick={() => onMudar("")}>
           <X size={14} />
         </button>
       ) : null}
@@ -234,7 +235,7 @@ export function B1BuscaDaLista({ valor, onMudar, rotulo, testId }) {
  * O cartão com as opções. `varias`: dá para marcar mais de uma.
  * @param {{ rotulo: string, varias?: boolean, vazio?: string, testId?: string, children: import('react').ReactNode }} props
  */
-export function B1OpcoesDaLista({ rotulo, varias = false, vazio = "Nada para escolher", testId, children }) {
+export function B1OpcoesDaLista({ rotulo, varias = false, vazio = t("common.nadaParaEscolher", "Nada para escolher"), testId, children }) {
   const tem = React.Children.toArray(children).length > 0;
   if (!tem) return <div className="b1l-vazio">{vazio}</div>;
   return (

@@ -5,6 +5,7 @@
  * O estoque interno SEMPRE opera em KG.
  */
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * Converte sacos para kg.
@@ -48,7 +49,7 @@ export function formatQuantidadeComUnidade(kg, pesoPorSaco) {
   if (pesoSaco > 0) {
     const sacos = kgParaSacos(kgNum, pesoSaco);
     const sacosFormatado = numeroNaTela(sacos, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    return `${kgFormatado} kg (${sacosFormatado} sacos)`;
+    return t("livestock.kgSacos", "{{kgFormatado}} kg ({{sacosFormatado}} sacos)", { kgFormatado, sacosFormatado });
   }
   return `${kgFormatado} kg`;
 }

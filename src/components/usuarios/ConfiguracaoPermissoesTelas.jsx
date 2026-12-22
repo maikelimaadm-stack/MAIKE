@@ -4,15 +4,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { ACTION_KEYS, createRestrictedPagePermission, extraActionKeysOf, getPagePermission } from "@/lib/permissions";
 import { MAPA_GERAL_PERMISSION_GROUPS, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
+import { t, tn } from "@/lib/i18n";
 
 const ACTION_LABELS = {
-  visualizar: "VER",
-  novo: "NOVO",
-  salvar: "SALVAR",
-  editar: "EDITAR",
-  excluir: "EXCLUIR",
-  importar: "IMPORTAR",
-  exportar: "EXPORTAR",
+  get visualizar() { return t("settings.ver", "VER"); },
+  get novo() { return t("settings.novo", "NOVO"); },
+  get salvar() { return t("settings.salvar", "SALVAR"); },
+  get editar() { return t("settings.editar", "EDITAR"); },
+  get excluir() { return t("settings.excluir", "EXCLUIR"); },
+  get importar() { return t("settings.importar", "IMPORTAR"); },
+  get exportar() { return t("settings.exportar", "EXPORTAR"); },
 };
 
 /**
@@ -27,15 +28,15 @@ const CheckboxAcaoExtra = /** @type {any} */ (Checkbox);
 
 /** Ações extras (D-PROD-155; D-PROD-157 `inativar`; D-PROD-200 atividades) — só aparecem na tela que as declara. */
 const EXTRA_ACTION_LABELS = {
-  confirmar: "CONFIRMAR LANÇAMENTO",
-  liquidar: "REGISTRAR PAGAMENTO/RECEBIMENTO",
-  estornar_liquidacao: "ESTORNAR BAIXA",
-  cancelar: "CANCELAR LANÇAMENTO",
-  inativar: "INATIVAR/REATIVAR",
-  reabrir: "REABRIR ATIVIDADE",
-  lancar_apontamento: "LANÇAR APONTAMENTO",
-  editar_apontamento: "EDITAR APONTAMENTO",
-  cancelar_apontamento: "CANCELAR APONTAMENTO",
+  get confirmar() { return t("settings.confirmarLancamento", "CONFIRMAR LANÇAMENTO"); },
+  get liquidar() { return t("settings.registrarPagamentoRecebimento", "REGISTRAR PAGAMENTO/RECEBIMENTO"); },
+  get estornar_liquidacao() { return t("settings.estornarBaixa", "ESTORNAR BAIXA"); },
+  get cancelar() { return t("settings.cancelarLancamento", "CANCELAR LANÇAMENTO"); },
+  get inativar() { return t("settings.inativarReativar", "INATIVAR/REATIVAR"); },
+  get reabrir() { return t("settings.reabrirAtividade", "REABRIR ATIVIDADE"); },
+  get lancar_apontamento() { return t("settings.lancarApontamento", "LANÇAR APONTAMENTO"); },
+  get editar_apontamento() { return t("settings.editarApontamento", "EDITAR APONTAMENTO"); },
+  get cancelar_apontamento() { return t("settings.cancelarApontamento", "CANCELAR APONTAMENTO"); },
 };
 
 /**
@@ -46,7 +47,7 @@ const EXTRA_ACTION_LABELS = {
  */
 const EXTRA_ACTION_LABELS_POR_TELA = {
   "pat-abastecimentos": {
-    cancelar: "CANCELAR/ESTORNAR ABASTECIMENTO",
+    get cancelar() { return t("settings.cancelarEstornarAbastecimento", "CANCELAR/ESTORNAR ABASTECIMENTO"); },
   },
 };
 
@@ -58,10 +59,10 @@ const rotuloDaAcaoExtra = (pageId, action) => EXTRA_ACTION_LABELS_POR_TELA[pageI
  * lançamento; Abastecimentos sobre o abastecimento; Bens Patrimoniais sobre o cadastro.
  */
 const TITULO_DAS_ACOES_EXTRAS = {
-  "ges-lancamentos-financeiros": "Ações do lançamento",
-  "pat-abastecimentos": "Ações do abastecimento",
+  get "ges-lancamentos-financeiros"() { return t("settings.acoesDoLancamento", "Ações do lançamento"); },
+  get "pat-abastecimentos"() { return t("settings.acoesDoAbastecimento", "Ações do abastecimento"); },
 };
-const tituloDasAcoesExtras = (pageId) => TITULO_DAS_ACOES_EXTRAS[pageId] ?? "Ações do cadastro";
+const tituloDasAcoesExtras = (pageId) => TITULO_DAS_ACOES_EXTRAS[pageId] ?? t("settings.acoesDoCadastro", "Ações do cadastro");
 
 /** Bloco de dentro do cartão da tela: a mesma linha fina das listas agrupadas (D-PROD-555). */
 const BLOCO = "border-t border-[color:var(--ds-linha)] px-4 py-3";
@@ -131,7 +132,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
     }
 
     if (mobileMenuIds.filter((id) => idsDeTelasDoMenu.has(id)).length >= 4) {
-      toast.error("Selecione no máximo 4 telas para o menu mobile.");
+      toast.error(t("settings.selecioneNoMaximo4TelasParaO", "Selecione no máximo 4 telas para o menu mobile."));
       return;
     }
 
@@ -158,8 +159,8 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
   // e o texto aparece em caixa normal (os rótulos guardados continuam os mesmos; só o desenho muda).
   return (
     <div className="mk-fm">
-      <section className="mk-fm__secao" aria-label="Módulos Permitidos">
-        <div className="mk-fm__titulo">Módulos Permitidos *</div>
+      <section className="mk-fm__secao" aria-label={t("settings.modulosPermitidos2", "Módulos Permitidos")}>
+        <div className="mk-fm__titulo">{t("settings.modulosPermitidos", "Módulos Permitidos *")}</div>
         <div className="mk-fm__grupo">
           {modules.map((module) => (
             <label key={module.id} className="mk-fm__linha">
@@ -168,7 +169,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
               </span>
               {modulosPermitidos.includes(module.id) && (
                 <Badge variant="outline" tom="ok">
-                  Liberado
+                  {t("settings.liberado", "Liberado")}
                 </Badge>
               )}
               <Checkbox
@@ -181,8 +182,8 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
       </section>
 
       {BOTOES_DO_MENU_MOBILE_LIGADOS && modulesAtivos.length > 0 && (
-        <section className="mk-fm__secao" aria-label="Botões do menu mobile">
-          <div className="mk-fm__titulo">Botões do menu mobile (até 4)</div>
+        <section className="mk-fm__secao" aria-label={t("settings.botoesDoMenuMobile", "Botões do menu mobile")}>
+          <div className="mk-fm__titulo">{t("settings.botoesDoMenuMobileAte4", "Botões do menu mobile (até 4)")}</div>
           <div className="mk-fm__grupo">
             {paginasMobile.map((page) => (
               <label key={page.id} className="mk-fm__linha">
@@ -203,7 +204,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
         <section key={module.id} className="mk-fm__secao" aria-label={module.title}>
           <div className="mk-fm__titulo flex items-center justify-between gap-2">
             <div>{module.title}</div>
-            <Badge variant="outline">{module.pages.length} TELAS</Badge>
+            <Badge variant="outline">{tn("settings.telas", "{{nPages}} TELAS", { nPages: module.pages.length })}</Badge>
           </div>
 
           {module.pages.map((page) => {
@@ -216,7 +217,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                   <span className="mk-fm__textos">
                     <span className="mk-fm__nome font-semibold">{page.title}</span>
                   </span>
-                  <span className="text-[15px] text-[color:var(--ds-texto-2)]">{page.soVisualizar ? "Usar" : "Visualizar"}</span>
+                  <span className="text-[15px] text-[color:var(--ds-texto-2)]">{page.soVisualizar ? t("settings.usar", "Usar") : t("settings.visualizar", "Visualizar")}</span>
                   <Checkbox
                     checked={permission.visualizar}
                     onCheckedChange={(checked) => handlePagePermission(module, page, "visualizar", checked)}
@@ -244,7 +245,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                   <div data-testid={`acoes-extras-${page.id}`} className={`${BLOCO} space-y-2 ${bloqueada ? "opacity-50" : ""}`}>
                     <div>
                       <p className="text-[15px] font-semibold text-[color:var(--ds-texto)]">{tituloDasAcoesExtras(page.id)}</p>
-                      <p className="mk-fm__sub">Cada ação é liberada à parte; nenhuma vem ligada.</p>
+                      <p className="mk-fm__sub">{t("settings.cadaAcaoELiberadaAParteNenhuma", "Cada ação é liberada à parte; nenhuma vem ligada.")}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {extraActionKeysOf(page.id).map((action) => (
@@ -264,8 +265,8 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                 {page.id === "pec-mapa-geral" && (
                   <div className={`${BLOCO} space-y-3 ${bloqueada ? "opacity-50" : ""}`}>
                     <div>
-                      <p className="text-[15px] font-semibold text-[color:var(--ds-texto)]">Permissões internas do Mapa Geral</p>
-                      <p className="mk-fm__sub">Ao liberar a tela, tudo continua bloqueado; abaixo você escolhe o que o usuário vê e faz dentro dela.</p>
+                      <p className="text-[15px] font-semibold text-[color:var(--ds-texto)]">{t("settings.permissoesInternasDoMapaGeral", "Permissões internas do Mapa Geral")}</p>
+                      <p className="mk-fm__sub">{t("settings.aoLiberarATelaTudoContinuaBloqueado", "Ao liberar a tela, tudo continua bloqueado; abaixo você escolhe o que o usuário vê e faz dentro dela.")}</p>
                     </div>
 
                     {MAPA_GERAL_PERMISSION_GROUPS.map((group) => (

@@ -19,6 +19,7 @@ import {
   validarFormulacao,
 } from "@/services/formulacaoCadastroService";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_FORMULACAO_ID = "formulario-formulacao-base1";
 
@@ -164,11 +165,11 @@ export default function FormularioFormulacao({
     if (!r.corpo) {
       setErros(r.erros);
       notifyWarning(
-        "Atenção",
+        t("common.atencao", "Atenção"),
         r.erros.ingredientes ||
           (emGramas
-            ? "Confira os campos marcados: g/cab/dia maior que 0 (padrão e regras que consomem), kg por batida maior que 0 e nada repetido."
-            : `Confira os campos marcados: %PV de 0 a ${formatarNumero(PV_MAXIMO)}%, kg por batida maior que 0 e nada repetido.`),
+            ? t("inventory.confiraOsCamposMarcadosGCabDia", "Confira os campos marcados: g/cab/dia maior que 0 (padrão e regras que consomem), kg por batida maior que 0 e nada repetido.")
+            : t("inventory.confiraOsCamposMarcadosPvDe0", "Confira os campos marcados: %PV de 0 a {{PV_MAXIMO}}%, kg por batida maior que 0 e nada repetido.", { PV_MAXIMO: formatarNumero(PV_MAXIMO) })),
       );
       return;
     }
@@ -184,19 +185,19 @@ export default function FormularioFormulacao({
       data-testid="b1-form-formulacao"
       data-densidade={DENSIDADE_BASE1}
     >
-      <B1Field label="Nome" required span={8} hasValue={Boolean(formData.nome.trim())} locked={readOnly} disabled={travado} error={erros.nome}>
+      <B1Field label={t("common.nome", "Nome")} required span={8} hasValue={Boolean(formData.nome.trim())} locked={readOnly} disabled={travado} error={erros.nome}>
         <input
           type="text"
           value={formData.nome}
           onChange={(e) => mudarCampo("nome", e.target.value.toUpperCase())}
-          placeholder="Ex.: Sal mineral 80 / proteinado da seca"
+          placeholder={t("inventory.exSalMineral80ProteinadoDaSeca", "Ex.: Sal mineral 80 / proteinado da seca")}
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
 
-      <B1Field label="Tipo" required span={4} hasValue locked={readOnly} disabled={travado} error={erros.tipo}>
+      <B1Field label={t("inventory.tipo", "Tipo")} required span={4} hasValue locked={readOnly} disabled={travado} error={erros.tipo}>
         {readOnly ? (
           <input type="text" readOnly value={rotuloDoTipo(formData.tipo)} className={B1_FIELD_CTL_CLS} />
         ) : (
@@ -211,7 +212,7 @@ export default function FormularioFormulacao({
       </B1Field>
 
       <B1Field
-        label={batelada ? "Produto misturado (vai ao cocho)" : "Produto (vai ao cocho)"}
+        label={batelada ? t("inventory.produtoMisturadoVaiAoCocho", "Produto misturado (vai ao cocho)") : t("inventory.produtoVaiAoCocho", "Produto (vai ao cocho)")}
         required
         span={6}
         hasValue={Boolean(formData.produto_id)}
@@ -221,7 +222,7 @@ export default function FormularioFormulacao({
         dica={
           readOnly ? undefined : (
             <p className="b1-campo-dica text-[11px]">
-              {batelada ? "Cadastre antes em Produtos o produto da mistura; é ele que o lançamento baixa do estoque." : "O produto comprado pronto que vai ao cocho."}
+              {batelada ? t("inventory.cadastreAntesEmProdutosOProdutoDa", "Cadastre antes em Produtos o produto da mistura; é ele que o lançamento baixa do estoque.") : t("inventory.oProdutoCompradoProntoQueVaiAo", "O produto comprado pronto que vai ao cocho.")}
             </p>
           )
         }
@@ -230,7 +231,7 @@ export default function FormularioFormulacao({
           <input type="text" readOnly value={nomeDoProduto(formData.produto_id) || initialData?.produto_nome || ""} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select value={formData.produto_id} onChange={(e) => mudarCampo("produto_id", e.target.value)} className={B1_FIELD_CTL_CLS} pesquisa="sempre" maiusculas>
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {opcoesProduto.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -241,7 +242,7 @@ export default function FormularioFormulacao({
       </B1Field>
 
       {/* D-PROD-210: UMA base do consumo por formulação; trocar limpa os valores da base antiga. */}
-      <B1Field label="Base do consumo" required span={3} hasValue locked={readOnly} disabled={travado}>
+      <B1Field label={t("inventory.baseDoConsumo", "Base do consumo")} required span={3} hasValue locked={readOnly} disabled={travado}>
         {readOnly ? (
           <input type="text" readOnly value={rotuloDaBase(formData.base_consumo)} className={B1_FIELD_CTL_CLS} />
         ) : (
@@ -250,7 +251,7 @@ export default function FormularioFormulacao({
             onChange={(e) => atualizar((prev) => trocarBaseDoConsumo(prev, e.target.value), ["percentual_pv_padrao", "consumo_objetivo_g_cab_dia", "regras"])}
             className={B1_FIELD_CTL_CLS}
             semOpcaoVazia
-            aria-label="Base do consumo"
+            aria-label={t("inventory.baseDoConsumo", "Base do consumo")}
           >
             {BASES_CONSUMO.map((b) => (
               <option key={b.valor} value={b.valor}>
@@ -263,7 +264,7 @@ export default function FormularioFormulacao({
 
       {emGramas ? (
         <B1Field
-          label="Consumo padrão (g/cab/dia)"
+          label={t("inventory.consumoPadraoGCabDia", "Consumo padrão (g/cab/dia)")}
           required
           span={3}
           hasValue={Boolean(formData.consumo_objetivo_g_cab_dia.trim())}
@@ -272,7 +273,7 @@ export default function FormularioFormulacao({
           error={erros.consumo_objetivo_g_cab_dia}
           dica={
             <p className="b1-campo-dica text-[11px]" data-testid="formulacao-g-padrao-kg">
-              {equivalenteEmKg(formData.consumo_objetivo_g_cab_dia) || "Gramas por cabeça por dia (ex.: 80; 1500 = 1,5 kg)"}
+              {equivalenteEmKg(formData.consumo_objetivo_g_cab_dia) || t("inventory.gramasPorCabecaPorDiaEx80", "Gramas por cabeça por dia (ex.: 80; 1500 = 1,5 kg)")}
             </p>
           }
         >
@@ -285,12 +286,12 @@ export default function FormularioFormulacao({
             maxLength={10}
             className={CTL_NUMERO}
             readOnly={readOnly}
-            aria-label="Consumo padrão em gramas por cabeça por dia"
+            aria-label={t("inventory.consumoPadraoEmGramasPorCabecaPor", "Consumo padrão em gramas por cabeça por dia")}
           />
         </B1Field>
       ) : (
         <B1Field
-          label="% PV padrão"
+          label={t("inventory.pvPadrao", "% PV padrão")}
           required
           span={3}
           hasValue={Boolean(formData.percentual_pv_padrao.trim())}
@@ -300,10 +301,10 @@ export default function FormularioFormulacao({
           dica={
             readOnly ? undefined : (
               <p className="b1-campo-dica text-[11px]">
-                % do peso vivo por cabeça/dia (ex.: 0,1)
+                {t("inventory.doPesoVivoPorCabecaDiaEx", "% do peso vivo por cabeça/dia (ex.: 0,1)")}
                 {formData.consumo_objetivo_g_cab_dia.trim() ? (
                   <span className="block" data-testid="formulacao-g-referencia">
-                    Referência: {formData.consumo_objetivo_g_cab_dia} g/cab/dia (não entra na conta)
+                    {tn("inventory.referenciaGCabDiaNaoEntraNa", "Referência: {{consumo_objetivo_g_cab_dia}} g/cab/dia (não entra na conta)", { consumo_objetivo_g_cab_dia: formData.consumo_objetivo_g_cab_dia })}
                   </span>
                 ) : null}
               </p>
@@ -319,14 +320,14 @@ export default function FormularioFormulacao({
             maxLength={8}
             className={CTL_NUMERO}
             readOnly={readOnly}
-            aria-label="Percentual do peso vivo padrão"
+            aria-label={t("inventory.percentualDoPesoVivoPadrao", "Percentual do peso vivo padrão")}
           />
         </B1Field>
       )}
 
       {/* D-PROD-206: faixa do farol de consumo no fechamento do período (vazio = 15%). */}
       <B1Field
-        label="Faixa de tolerância (%)"
+        label={t("inventory.faixaDeTolerancia", "Faixa de tolerância (%)")}
         span={3}
         hasValue={Boolean(String(formData.faixa_tolerancia_percentual ?? "").trim())}
         locked={readOnly}
@@ -342,12 +343,12 @@ export default function FormularioFormulacao({
           maxLength={6}
           className={CTL_NUMERO}
           readOnly={readOnly}
-          aria-label="Faixa de tolerância do consumo, em porcentagem do esperado"
+          aria-label={t("inventory.faixaDeToleranciaDoConsumoEmPorcentagem", "Faixa de tolerância do consumo, em porcentagem do esperado")}
         />
       </B1Field>
 
       {/* D-PROD-288: consumo mínimo e máximo do cocho (%PV); vieram do cadastro do produto. */}
-      {/** @type {Array<["consumo_minimo_pv" | "consumo_maximo_pv", string]>} */ ([["consumo_minimo_pv", "%PV mínimo"], ["consumo_maximo_pv", "%PV máximo"]]).map(([campo, rotulo]) => (
+      {/** @type {Array<["consumo_minimo_pv" | "consumo_maximo_pv", string]>} */ ([["consumo_minimo_pv", t("inventory.pvMinimo", "%PV mínimo")], ["consumo_maximo_pv", t("inventory.pvMaximo", "%PV máximo")]]).map(([campo, rotulo]) => (
         <B1Field
           key={campo}
           label={rotulo}
@@ -365,7 +366,7 @@ export default function FormularioFormulacao({
             maxLength={8}
             className={CTL_NUMERO}
             readOnly={readOnly}
-            aria-label={`${rotulo} do consumo, em porcentagem do peso vivo`}
+            aria-label={t("inventory.doConsumoEmPorcentagemDoPesoVivo", "{{rotulo}} do consumo, em porcentagem do peso vivo", { rotulo })}
             data-testid={`formulacao-${campo}`}
           />
         </B1Field>
@@ -374,11 +375,11 @@ export default function FormularioFormulacao({
       <section className="col-span-12" aria-labelledby="formulacao-regras-titulo" data-testid="formulacao-regras">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p id="formulacao-regras-titulo" className="text-[13px] font-medium text-[var(--ds-texto)]">
-            Regras por categoria <span className="text-[11px] font-normal text-[var(--ds-texto-2)]">{emGramas ? "(exceções ao g/cab/dia padrão)" : "(exceções ao % PV padrão)"}</span>
+            {t("inventory.regrasPorCategoria", "Regras por categoria")} <span className="text-[11px] font-normal text-[var(--ds-texto-2)]">{emGramas ? t("inventory.excecoesAoGCabDiaPadrao", "(exceções ao g/cab/dia padrão)") : t("inventory.excecoesAoPvPadrao", "(exceções ao % PV padrão)")}</span>
           </p>
           {readOnly ? null : (
             <B1BotaoDeApoio
-              rotulo="Adicionar regra"
+              rotulo={t("inventory.adicionarRegra", "Adicionar regra")}
               onClick={() => atualizar((prev) => ({ ...prev, regras: [...prev.regras, { categoria_manejo_id: "", consome: false, percentual_pv: "", g_cab_dia: "" }] }), ["regras"])}
               comMais
               disabled={travado}
@@ -391,7 +392,7 @@ export default function FormularioFormulacao({
                   disabled={travado}
                   data-testid="formulacao-regra-adicionar"
                 >
-                  <Plus aria-hidden className="h-3.5 w-3.5" /> Adicionar regra
+                  <Plus aria-hidden className="h-3.5 w-3.5" /> {t("inventory.adicionarRegra", "Adicionar regra")}
                 </button>
               }
             />
@@ -399,14 +400,14 @@ export default function FormularioFormulacao({
         </div>
         {formData.regras.length === 0 ? (
           <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="formulacao-sem-regras">
-            {emGramas ? "Sem exceção: todas as categorias consomem o g/cab/dia padrão." : "Sem exceção: todas as categorias consomem o % PV padrão."}
+            {emGramas ? t("inventory.semExcecaoTodasAsCategoriasConsomemO2", "Sem exceção: todas as categorias consomem o g/cab/dia padrão.") : t("inventory.semExcecaoTodasAsCategoriasConsomemO", "Sem exceção: todas as categorias consomem o % PV padrão.")}
           </p>
         ) : (
           <div className="space-y-2">
             {formData.regras.map((regra, n) => (
               <div key={n} className="grid grid-cols-12 gap-3 items-start" data-testid={`formulacao-regra-${n}`}>
                 <B1Field
-                  label="Categoria de Manejo"
+                  label={t("inventory.categoriaDeManejo", "Categoria de Manejo")}
                   required
                   span={6}
                   hasValue={Boolean(regra.categoria_manejo_id)}
@@ -421,10 +422,10 @@ export default function FormularioFormulacao({
                       value={regra.categoria_manejo_id}
                       onChange={(e) => mudarRegra(n, { categoria_manejo_id: e.target.value })}
                       className={B1_FIELD_CTL_CLS}
-                      aria-label={`Categoria da regra ${n + 1}`}
+                      aria-label={t("inventory.categoriaDaRegra", "Categoria da regra {{n}}", { n: n + 1 })}
                       maiusculas
                     >
-                      <option value="">Selecione</option>
+                      <option value="">{t("common.selecione", "Selecione")}</option>
                       {opcoesCategoria.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -434,16 +435,16 @@ export default function FormularioFormulacao({
                   )}
                 </B1Field>
                 <B1ChaveRow
-                  label="Consome?"
+                  label={t("inventory.consome", "Consome?")}
                   span={2}
                   checked={regra.consome}
                   onChange={readOnly ? undefined : (/** @type {boolean} */ v) => mudarRegra(n, { consome: v, percentual_pv: v ? regra.percentual_pv : "", g_cab_dia: v ? regra.g_cab_dia ?? "" : "" })}
                   disabled={travado}
-                  ariaLabel={`Consome (regra ${n + 1})`}
+                  ariaLabel={t("inventory.consomeRegra", "Consome (regra {{n}})", { n: n + 1 })}
                 />
                 {regra.consome && emGramas ? (
                   <B1Field
-                    label="g/cab/dia"
+                    label={t("inventory.gCabDia", "g/cab/dia")}
                     required
                     span={3}
                     hasValue={Boolean(String(regra.g_cab_dia ?? "").trim())}
@@ -465,7 +466,7 @@ export default function FormularioFormulacao({
                       maxLength={10}
                       className={CTL_NUMERO}
                       readOnly={readOnly}
-                      aria-label={`Gramas por cabeça por dia da regra ${n + 1}`}
+                      aria-label={t("inventory.gramasPorCabecaPorDiaDaRegra", "Gramas por cabeça por dia da regra {{n}}", { n: n + 1 })}
                     />
                   </B1Field>
                 ) : regra.consome ? (
@@ -487,11 +488,11 @@ export default function FormularioFormulacao({
                       maxLength={8}
                       className={CTL_NUMERO}
                       readOnly={readOnly}
-                      aria-label={`Percentual do peso vivo da regra ${n + 1}`}
+                      aria-label={t("inventory.percentualDoPesoVivoDaRegra", "Percentual do peso vivo da regra {{n}}", { n: n + 1 })}
                     />
                   </B1Field>
                 ) : (
-                  <B1TextoDeApoio classeNoComputador="col-span-12 md:col-span-3 self-center text-[12px] text-[var(--ds-texto-2)]">Não consome esta formulação.</B1TextoDeApoio>
+                  <B1TextoDeApoio classeNoComputador="col-span-12 md:col-span-3 self-center text-[12px] text-[var(--ds-texto-2)]">{t("inventory.naoConsomeEstaFormulacao", "Não consome esta formulação.")}</B1TextoDeApoio>
                 )}
                 {readOnly ? null : (
                   <div className="col-span-12 md:col-span-1 self-center">
@@ -500,8 +501,8 @@ export default function FormularioFormulacao({
                       className="tb-btn tb-btn-icon"
                       onClick={() => atualizar((prev) => ({ ...prev, regras: prev.regras.filter((_, k) => k !== n) }), ["regras"])}
                       disabled={travado}
-                      aria-label={`Remover regra ${n + 1}`}
-                      title="Remover regra"
+                      aria-label={t("inventory.removerRegra2", "Remover regra {{n}}", { n: n + 1 })}
+                      title={t("inventory.removerRegra", "Remover regra")}
                     >
                       <Trash2 aria-hidden className="h-4 w-4" />
                     </button>
@@ -517,11 +518,11 @@ export default function FormularioFormulacao({
         <section className="col-span-12" aria-labelledby="formulacao-ingredientes-titulo" data-testid="formulacao-ingredientes">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p id="formulacao-ingredientes-titulo" className="text-[13px] font-medium text-[var(--ds-texto)]">
-              Ingredientes (kg por batida)
+              {t("inventory.ingredientesKgPorBatida", "Ingredientes (kg por batida)")}
             </p>
             {readOnly ? null : (
               <B1BotaoDeApoio
-                rotulo="Adicionar ingrediente" onClick={() => atualizar((prev) => ({ ...prev, ingredientes: [...prev.ingredientes, { produto_id: "", quantidade_kg: "" }] }), ["ingredientes"])} comMais disabled={travado} testId="formulacao-ingrediente-adicionar"
+                rotulo={t("inventory.adicionarIngrediente", "Adicionar ingrediente")} onClick={() => atualizar((prev) => ({ ...prev, ingredientes: [...prev.ingredientes, { produto_id: "", quantidade_kg: "" }] }), ["ingredientes"])} comMais disabled={travado} testId="formulacao-ingrediente-adicionar"
                 noComputador={
                   <button
                     type="button"
@@ -530,7 +531,7 @@ export default function FormularioFormulacao({
                     disabled={travado}
                     data-testid="formulacao-ingrediente-adicionar"
                   >
-                    <Plus aria-hidden className="h-3.5 w-3.5" /> Adicionar ingrediente
+                    <Plus aria-hidden className="h-3.5 w-3.5" /> {t("inventory.adicionarIngrediente", "Adicionar ingrediente")}
                   </button>
                 }
               />
@@ -545,7 +546,7 @@ export default function FormularioFormulacao({
             {formData.ingredientes.map((ing, n) => (
               <div key={n} className="grid grid-cols-12 gap-3 items-start" data-testid={`formulacao-ingrediente-${n}`}>
                 <B1Field
-                  label="Produto"
+                  label={t("inventory.produto", "Produto")}
                   required
                   span={6}
                   hasValue={Boolean(ing.produto_id)}
@@ -560,11 +561,11 @@ export default function FormularioFormulacao({
                       value={ing.produto_id}
                       onChange={(e) => mudarIngrediente(n, { produto_id: e.target.value })}
                       className={B1_FIELD_CTL_CLS}
-                      aria-label={`Produto do ingrediente ${n + 1}`}
+                      aria-label={t("inventory.produtoDoIngrediente", "Produto do ingrediente {{n}}", { n: n + 1 })}
                       pesquisa="sempre"
                       maiusculas
                     >
-                      <option value="">Selecione</option>
+                      <option value="">{t("common.selecione", "Selecione")}</option>
                       {opcoesProduto.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -591,7 +592,7 @@ export default function FormularioFormulacao({
                     maxLength={12}
                     className={CTL_NUMERO}
                     readOnly={readOnly}
-                    aria-label={`kg do ingrediente ${n + 1}`}
+                    aria-label={t("inventory.kgDoIngrediente", "kg do ingrediente {{n}}", { n: n + 1 })}
                   />
                 </B1Field>
                 <p className="col-span-6 md:col-span-2 self-center text-[12px] tabular-nums text-[var(--ds-texto)]" data-testid={`formulacao-ingrediente-${n}-percentual`}>
@@ -604,8 +605,8 @@ export default function FormularioFormulacao({
                       className="tb-btn tb-btn-icon"
                       onClick={() => atualizar((prev) => ({ ...prev, ingredientes: prev.ingredientes.filter((_, k) => k !== n) }), ["ingredientes"])}
                       disabled={travado}
-                      aria-label={`Remover ingrediente ${n + 1}`}
-                      title="Remover ingrediente"
+                      aria-label={t("inventory.removerIngrediente2", "Remover ingrediente {{n}}", { n: n + 1 })}
+                      title={t("inventory.removerIngrediente", "Remover ingrediente")}
                     >
                       <Trash2 aria-hidden className="h-4 w-4" />
                     </button>
@@ -615,7 +616,7 @@ export default function FormularioFormulacao({
             ))}
           </div>
           <p className="mt-2 text-[13px] text-[var(--ds-texto)]">
-            Total da batida:{" "}
+            {tn("inventory.totalDaBatida", "Total da batida:{{valor}}", { valor: " " })}
             <span className="font-medium tabular-nums" data-testid="formulacao-total-batida">
               {formatarNumero(batida.totalKg, { casasMax: 3 })} kg
             </span>
@@ -624,19 +625,19 @@ export default function FormularioFormulacao({
       ) : null}
 
       <B1ChaveRow
-        label="Ativo"
+        label={t("common.ativo", "Ativo")}
         span={4}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (/** @type {boolean} */ v) => mudarCampo("ativo", v)}
         disabled={travado}
-        ariaLabel="Formulação ativa"
+        ariaLabel={t("inventory.formulacaoAtiva", "Formulação ativa")}
       />
 
-      <B1Field label="Observações" span={12} hasValue={Boolean(formData.observacoes.trim())} locked={readOnly} disabled={travado}>
+      <B1Field label={t("common.observacoes", "Observações")} span={12} hasValue={Boolean(formData.observacoes.trim())} locked={readOnly} disabled={travado}>
         <textarea
           value={formData.observacoes}
           onChange={(e) => mudarCampo("observacoes", e.target.value.toUpperCase())}
-          placeholder="Observações da formulação"
+          placeholder={t("inventory.observacoesDaFormulacao", "Observações da formulação")}
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
@@ -646,14 +647,14 @@ export default function FormularioFormulacao({
 
       {!toolbarActions ? (
         <div className="col-span-12">
-          <CadastroFormActions onCancel={onCancel} submitLabel={isExistingRecord ? "Atualizar" : "Salvar"} isSubmitting={isSubmitting} />
+          <CadastroFormActions onCancel={onCancel} submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")} isSubmitting={isSubmitting} />
         </div>
       ) : null}
     </form>
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Formulação" : "Nova Formulação"}>
+    <CadastroFormShell embedded={embedded} title={isEditing ? t("inventory.editarFormulacao", "Editar Formulação") : t("inventory.novaFormulacao", "Nova Formulação")}>
       {formBody}
     </CadastroFormShell>
   );

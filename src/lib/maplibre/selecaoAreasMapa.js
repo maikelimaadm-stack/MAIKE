@@ -12,6 +12,7 @@ import {
 import { versaoVista } from "@/lib/offline/versaoVista";
 import { corExibidaNoMapa } from "./estiloAreas.js";
 import { safeCentroid } from "./taskLocationPicker.js";
+import { t } from "@/lib/i18n";
 
 export const SELECAO_SOURCE_IDS = Object.freeze({
   AREAS: "m2b2-areas",
@@ -102,9 +103,9 @@ export function buildColorBatchPayload(area, novaCor) {
  */
 export function planRenumeracao(areas, selectedIds, start) {
   const ids = new Set([...selectedIds].map(String));
-  if (ids.size === 0) return { ok: false, reason: "Selecione áreas no mapa" };
+  if (ids.size === 0) return { ok: false, reason: t("maps.selecioneAreasNoMapa", "Selecione áreas no mapa") };
   if (!Number.isFinite(start) || start < 0) {
-    return { ok: false, reason: "Número inicial inválido" };
+    return { ok: false, reason: t("maps.numeroInicialInvalido", "Número inicial inválido") };
   }
 
   const ocupados = new Set(
@@ -125,7 +126,7 @@ export function planRenumeracao(areas, selectedIds, start) {
     if (ocupados.has(numero)) {
       return {
         ok: false,
-        reason: `Conflito: código ${numero} já existe em outra área. Nada foi aplicado.`,
+        reason: t("maps.conflitoCodigoJaExisteEmOutraArea", "Conflito: código {{numero}} já existe em outra área. Nada foi aplicado.", { numero }),
       };
     }
     plan.push({ id: String(selecionadas[i].id), numero_area: numero });
@@ -196,7 +197,7 @@ export function buildSelecaoAreasCollection(areas) {
       id,
       properties: {
         id,
-        nome: area.nome || area.numero_area || "ÁREA",
+        nome: area.nome || area.numero_area || t("maps.area2", "ÁREA"),
         fill: corExibidaNoMapa(cor),
         cor,
         labelLat: center?.lat ?? null,

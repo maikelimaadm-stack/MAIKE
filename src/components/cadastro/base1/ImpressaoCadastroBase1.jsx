@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { cabecalhoDaEmpresa, formatarDataHora } from "@/lib/estoqueRelatorioRegras";
 import { useEmpresaDaFolhaImpressa } from "@/hooks/useEmpresaDaFolhaImpressa";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * Monta o texto da linha de filtros no topo da folha impressa.
@@ -10,11 +11,11 @@ import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
  */
 export function textoFiltrosImpressaoCadastro({ busca, filtersActive, codigo, modo }) {
   if (modo === "registro") {
-    return codigo ? `Código: ${codigo}` : "";
+    return codigo ? t("reports.codigo", "Código: {{codigo}}", { codigo }) : "";
   }
   return [
-    busca ? `Busca: ${busca}` : "",
-    filtersActive ? "Filtros aplicados na tela" : "",
+    busca ? t("reports.busca", "Busca: {{busca}}", { busca }) : "",
+    filtersActive ? t("reports.filtrosAplicadosNaTela", "Filtros aplicados na tela") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -66,7 +67,7 @@ export function FolhaCadastroBase1({
     >
       <header className="er-topo">
         <div className="er-logo">
-          {logo ? <img src={logo} alt={`Logo ${cab.titulo}`} /> : null}
+          {logo ? <img src={logo} alt={t("reports.logo", "Logo {{titulo}}", { titulo: cab.titulo })} /> : null}
         </div>
         <div className="er-empresa">
           <b>{cab.titulo}</b>
@@ -74,7 +75,7 @@ export function FolhaCadastroBase1({
           {cab.endereco ? <span>{cab.endereco}</span> : null}
         </div>
         <div className="er-emissao">
-          Emitido em <b>{formatarDataHora(geradoEm)}</b>
+          {t("reports.emitidoEm", "Emitido em")} <b>{formatarDataHora(geradoEm)}</b>
         </div>
         <h2 className="er-titulo">{titulo}</h2>
         {filtrosTexto ? <p className="er-filtros">{filtrosTexto}</p> : null}
@@ -89,8 +90,8 @@ export function FolhaCadastroBase1({
             </colgroup>
             <thead>
               <tr>
-                <th>Campo</th>
-                <th>Valor</th>
+                <th>{t("reports.campo", "Campo")}</th>
+                <th>{t("reports.valor", "Valor")}</th>
               </tr>
             </thead>
             <tbody>
@@ -107,7 +108,7 @@ export function FolhaCadastroBase1({
           </table>
         </section>
       ) : linhas.length === 0 ? (
-        <p className="er-vazio">Nenhum registro encontrado com os filtros atuais.</p>
+        <p className="er-vazio">{t("reports.nenhumRegistroEncontradoComOsFiltrosAtuais", "Nenhum registro encontrado com os filtros atuais.")}</p>
       ) : (
         <>
           <section className="er-sec" style={{ breakInside: "auto" }}>
@@ -134,15 +135,15 @@ export function FolhaCadastroBase1({
           </section>
 
           <div className="er-total">
-            <span>Total de registros</span>
+            <span>{t("reports.totalDeRegistros", "Total de registros")}</span>
             <b>{linhas.length}</b>
           </div>
         </>
       )}
 
       <footer className="er-rod">
-        <span>MAIKE · {titulo}</span>
-        <span>Impresso em {formatarDataHora(geradoEm)}</span>
+        <span>{tn("reports.maike", "MAIKE · {{titulo}}", { titulo })}</span>
+        <span>{tn("reports.impressoEm", "Impresso em {{geradoEm}}", { geradoEm: formatarDataHora(geradoEm) })}</span>
       </footer>
     </article>
   );

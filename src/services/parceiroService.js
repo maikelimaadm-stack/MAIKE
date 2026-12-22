@@ -7,17 +7,18 @@
 import { listParceirosPage, createParceiro, updateParceiro } from '@/apis/parceiros';
 import { camposAlterados, exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 import { comparar, ehCanonico } from '@/lib/dinheiroDecimal';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'Parceiro';
 
 export const PAPEIS_PARCEIRO = Object.freeze([
-  Object.freeze({ id: 'fornecedor', label: 'Fornecedor' }),
-  Object.freeze({ id: 'cliente', label: 'Cliente' }),
-  Object.freeze({ id: 'prestador_servico', label: 'Prestador de serviço' }),
-  Object.freeze({ id: 'transportador', label: 'Transportador' }),
+  Object.freeze({ id: 'fornecedor', get label() { return t("finance.fornecedor", "Fornecedor"); } }),
+  Object.freeze({ id: 'cliente', get label() { return t("finance.cliente", "Cliente"); } }),
+  Object.freeze({ id: 'prestador_servico', get label() { return t("finance.prestadorDeServico", "Prestador de serviço"); } }),
+  Object.freeze({ id: 'transportador', get label() { return t("finance.transportador", "Transportador"); } }),
   // D-PROD-208: o funcionário da fazenda é um PAPEL do parceiro (a mão de obra do Lançamento de Atividades).
-  Object.freeze({ id: 'funcionario', label: 'Funcionário' }),
-  Object.freeze({ id: 'outros', label: 'Outros' }),
+  Object.freeze({ id: 'funcionario', get label() { return t("finance.funcionario", "Funcionário"); } }),
+  Object.freeze({ id: 'outros', get label() { return t("common.outros", "Outros"); } }),
 ]);
 
 /** O papel que mostra (e envia) os dados do funcionário. */
@@ -28,9 +29,9 @@ export const PAPEL_FUNCIONARIO = 'funcionario';
  * escolha é Mensalista, Diarista ou Terceirizado (TERCEIRIZADO no lugar de TAREFEIRO).
  */
 export const TIPOS_FUNCIONARIO = Object.freeze([
-  Object.freeze({ value: 'MENSALISTA', label: 'Mensalista' }),
-  Object.freeze({ value: 'DIARISTA', label: 'Diarista' }),
-  Object.freeze({ value: 'TERCEIRIZADO', label: 'Terceirizado' }),
+  Object.freeze({ value: 'MENSALISTA', get label() { return t("finance.mensalista", "Mensalista"); } }),
+  Object.freeze({ value: 'DIARISTA', get label() { return t("finance.diarista", "Diarista"); } }),
+  Object.freeze({ value: 'TERCEIRIZADO', get label() { return t("finance.terceirizado", "Terceirizado"); } }),
 ]);
 
 /** @param {unknown} tipo @returns {string} */

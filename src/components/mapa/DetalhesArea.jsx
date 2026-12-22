@@ -10,6 +10,7 @@ import AbaDetalhesDaArea from "./detalhes-area/AbaDetalhesDaArea";
 import PainelForragemArea from "@/components/pastagem/PainelForragemArea";
 import { Abas, RodapePilulas, idsDaAba } from "./detalhes-lote/blocos";
 import AtividadesDaArea, { usePendentesDoPasto } from "./detalhes-area/AtividadesDaArea";
+import { t } from "@/lib/i18n";
 
 /**
  * Detalhes da área no Mapa Geral (D-PROD-94a, D-PROD-220, D-PROD-254), no desenho do Detalhes do Lote: cabeçalho com o
@@ -57,9 +58,9 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
   }
 
   const abas = [
-    { id: "detalhes", rotulo: "Detalhes" },
-    ...(forragem ? [{ id: "forragem", rotulo: "Forragem" }] : []),
-    ...(curral ? [{ id: "abate", rotulo: "Abate" }] : []),
+    { id: "detalhes", rotulo: t("maps.detalhes", "Detalhes") },
+    ...(forragem ? [{ id: "forragem", rotulo: t("maps.forragem", "Forragem") }] : []),
+    ...(curral ? [{ id: "abate", rotulo: t("maps.abate", "Abate") }] : []),
   ];
   const abaAtual = abas.some((a) => a.id === aba) ? aba : "detalhes";
   const ordem = abas.map((a) => a.id);
@@ -75,7 +76,7 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
   if (podeAtividades) {
     pilulas.push({
       chave: "atividades",
-      rotulo: "Atividades",
+      rotulo: t("maps.atividades", "Atividades"),
       icone: ClipboardList,
       principal: true,
       selo: pendentes.pendentes || null,
@@ -84,24 +85,24 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
         setAnim("empurrar");
         setTelaAtividades(true);
       },
-      title: area.nome ? `Atividades do pasto ${area.nome}` : "Atividades do pasto",
+      title: area.nome ? t("maps.atividadesDoPasto2", "Atividades do pasto {{nome}}", { nome: area.nome }) : t("maps.atividadesDoPasto", "Atividades do pasto"),
       testId: "area-pilula-atividades",
     });
   }
   if (historicoDaArea) {
     pilulas.push({
       chave: "completo",
-      rotulo: "Histórico completo",
+      rotulo: t("maps.historicoCompleto", "Histórico completo"),
       icone: History,
       onClick: () => setCompletoAberto(true),
-      title: area.nome ? `Histórico completo da área: ${area.nome}` : "Histórico completo da área",
+      title: area.nome ? t("maps.historicoCompletoDaArea2", "Histórico completo da área: {{nome}}", { nome: area.nome }) : t("maps.historicoCompletoDaArea", "Histórico completo da área"),
     });
   }
-  const rodape = pilulas.length ? <RodapePilulas itens={pilulas} rotulo="Ações da área" /> : null;
+  const rodape = pilulas.length ? <RodapePilulas itens={pilulas} rotulo={t("maps.acoesDaArea", "Ações da área")} /> : null;
 
   // Histórico completo da área (movimentação de animais, com o "Excluir movimentação" do administrador), por cima.
   const completo = historicoDaArea ? (
-    <LancLoteDialogo open={completoAberto} onOpenChange={setCompletoAberto} titulo="Histórico da Área" largo somenteLeitura>
+    <LancLoteDialogo open={completoAberto} onOpenChange={setCompletoAberto} titulo={t("maps.historicoDaArea", "Histórico da Área")} largo somenteLeitura>
       {/* Sem condição: fechado, o Radix não monta o conteúdo (nem consulta). */}
       <HistoricoMovimentacoes lotes={[]} areaId={area.id} />
     </LancLoteDialogo>
@@ -117,12 +118,12 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
   return (
     <>
       <CascaDetalhe
-        titulo={area.nome || "Detalhes da Área"}
+        titulo={area.nome || t("maps.detalhesDaArea", "Detalhes da Área")}
         sub={setorNome}
         chaveTela={`aba:${abaAtual}`}
         anim={anim}
         rodape={rodape}
-        cabecalhoDoCorpo={abas.length > 1 ? <Abas abas={abas} ativa={abaAtual} onMudar={irAba} idBase={idBase} rotulo="Seções da área" /> : null}
+        cabecalhoDoCorpo={abas.length > 1 ? <Abas abas={abas} ativa={abaAtual} onMudar={irAba} idBase={idBase} rotulo={t("maps.secoesDaArea", "Seções da área")} /> : null}
         propsDoCorpo={abas.length > 1 ? { role: "tabpanel", id: ids.painel, "aria-labelledby": ids.aba } : undefined}
       >
         {corpo}

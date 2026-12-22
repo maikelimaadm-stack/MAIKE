@@ -1,6 +1,8 @@
 import { ClipboardList, Droplet, Droplets, Eye, FlaskConical, Sparkles, TestTube, TriangleAlert, Wrench } from "lucide-react";
 import { VAZIO, rotuloDoDia } from "@/components/mapa/detalhes-lote/historicoDoPasto";
 import { casasDaEmpresa, comSimbolo, dataNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 /*
  * Lançamentos do bebedouro na tela. O resumo do detalhe (os últimos, pela data
@@ -73,7 +75,7 @@ export const statusForaDoNormal = (item) => (temTexto(item?.status) && item.stat
  */
 export function diaDoLancamento(valor) {
   const dia = String(valor ?? "").trim().split("T")[0];
-  if (!dia) return "Sem data";
+  if (!dia) return t("livestock.semData", "Sem data");
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia);
   if (m) return juntarData(m[3], m[2], m[1]);
   const data = new Date(String(valor));
@@ -94,16 +96,16 @@ export function diaDoLancamento(valor) {
  */
 export function linhasDoLancamento(item, { comHora = false, comStatus = true } = {}) {
   const linhas = [];
-  if (comHora && temTexto(item?.hora_lancamento)) linhas.push({ rotulo: "Hora", valor: String(item.hora_lancamento) });
-  linhas.push({ rotulo: "Descrição", valor: textoOuVazio(item?.descricao) });
-  if (temTexto(item?.responsavel)) linhas.push({ rotulo: "Registrado por", valor: String(item.responsavel) });
+  if (comHora && temTexto(item?.hora_lancamento)) linhas.push({ rotulo: t("livestock.hora", "Hora"), valor: String(item.hora_lancamento) });
+  linhas.push({ rotulo: t("livestock.descricao", "Descrição"), valor: textoOuVazio(item?.descricao) });
+  if (temTexto(item?.responsavel)) linhas.push({ rotulo: t("livestock.registradoPor", "Registrado por"), valor: String(item.responsavel) });
   const status = statusForaDoNormal(item);
-  if (comStatus && status) linhas.push({ rotulo: "Status", valor: status });
-  if (numeroValido(item?.custo)) linhas.push({ rotulo: "Custo", valor: fmtMoeda(item.custo) });
-  if (temTexto(item?.produto_utilizado)) linhas.push({ rotulo: "Produto", valor: String(item.produto_utilizado) });
-  if (temTexto(item?.quantidade_utilizada)) linhas.push({ rotulo: "Quantidade", valor: fmtNumeroLivre(item.quantidade_utilizada) });
-  if (temTexto(item?.qualidade_agua)) linhas.push({ rotulo: "Qualidade da água", valor: String(item.qualidade_agua) });
-  if (temTexto(item?.escore_agua)) linhas.push({ rotulo: "Escore da água", valor: fmtNumeroLivre(item.escore_agua) });
+  if (comStatus && status) linhas.push({ rotulo: t("livestock.status", "Status"), valor: mostrarGravado(status) });
+  if (numeroValido(item?.custo)) linhas.push({ rotulo: t("livestock.custo", "Custo"), valor: fmtMoeda(item.custo) });
+  if (temTexto(item?.produto_utilizado)) linhas.push({ rotulo: t("livestock.produto", "Produto"), valor: String(item.produto_utilizado) });
+  if (temTexto(item?.quantidade_utilizada)) linhas.push({ rotulo: t("livestock.quantidade", "Quantidade"), valor: fmtNumeroLivre(item.quantidade_utilizada) });
+  if (temTexto(item?.qualidade_agua)) linhas.push({ rotulo: t("livestock.qualidadeDaAgua", "Qualidade da água"), valor: mostrarGravado(String(item.qualidade_agua), "agua") });
+  if (temTexto(item?.escore_agua)) linhas.push({ rotulo: t("livestock.escoreDaAgua", "Escore da água"), valor: fmtNumeroLivre(item.escore_agua) });
   return linhas;
 }
 
@@ -134,7 +136,7 @@ export function diasDoHistorico(lista) {
     grupo.cartoes.push({
       chave: String(item?.id ?? `lancamento-${i}`),
       Icone: ICONE_DO_TIPO[item?.tipo_lancamento] || ClipboardList,
-      titulo: item?.tipo_lancamento || "Lançamento",
+      titulo: mostrarGravado(item?.tipo_lancamento, "bebedouro") || t("livestock.lancamento", "Lançamento"),
       linhas: linhasDoLancamento(item),
     });
   });

@@ -8,6 +8,7 @@
  * Env `VITE_*` só é lida em `src/config/runtimeConfig.js` (referência estática).
  */
 import { getMapSatelliteStyleUrl } from "@/config/runtimeConfig";
+import { t } from "@/lib/i18n";
 
 export const BASEMAP_IDS = Object.freeze({
   RUAS: "ruas",
@@ -49,7 +50,7 @@ export function isValidStyleUrl(url) {
 /** @type {BasemapProvider} */
 export const PROVIDER_RUAS = Object.freeze({
   id: BASEMAP_IDS.RUAS,
-  label: "Mapa",
+  get label() { return t("common.mapa", "Mapa"); },
   styleUrl: OPENFREEMAP_LIBERTY_STYLE_URL,
   attribution: ATRIBUICAO_RUAS,
   configured: true,
@@ -64,13 +65,13 @@ export function getSatelliteProvider() {
   const configured = isValidStyleUrl(styleUrl);
   return Object.freeze({
     id: BASEMAP_IDS.SATELITE,
-    label: "Satélite",
+    label: t("maps.satelite", "Satélite"),
     styleUrl: configured ? styleUrl : null,
-    attribution: configured ? "Satélite (estilo contratado)" : "",
+    attribution: configured ? t("maps.sateliteEstiloContratado", "Satélite (estilo contratado)") : "",
     configured,
     unavailableReason: configured
       ? null
-      : "Satélite não configurado. Defina VITE_MAP_SATELLITE_STYLE_URL com um style URL licenciado.",
+      : t("maps.sateliteNaoConfiguradoDefinaViteMapSatellite", "Satélite não configurado. Defina VITE_MAP_SATELLITE_STYLE_URL com um style URL licenciado."),
   });
 }
 
@@ -93,7 +94,7 @@ export function resolveBasemapProvider(id) {
  * @returns {string}
  */
 export function mensagemSateliteNaoConfigurado() {
-  return "Satélite não configurado";
+  return t("maps.sateliteNaoConfigurado", "Satélite não configurado");
 }
 
 /** Centro inicial (Brasil central — alinhado ao editor legado). */

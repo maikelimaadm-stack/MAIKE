@@ -7,14 +7,15 @@ import { VistaResumo } from "@/components/mapa/detalhes-lote/VistaResumo";
 import { VistaLote } from "@/components/mapa/detalhes-lote/VistaLote";
 import { VistaLista } from "@/components/mapa/detalhes-lote/VistaLista";
 import "@/styles/mk-dp-lotes.css";
+import { t } from "@/lib/i18n";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/useEstadoLotes').Vista} Vista */
 
 /** @type {Array<{ valor: Vista, rotulo: string }>} */
 const OPCOES_VISTA = [
-  { valor: "resumo", rotulo: "Resumo" },
-  { valor: "lote", rotulo: "Lote" },
-  { valor: "lista", rotulo: "Lista" },
+  { valor: "resumo", get rotulo() { return t("common.resumo", "Resumo"); } },
+  { valor: "lote", get rotulo() { return t("livestock.lote", "Lote"); } },
+  { valor: "lista", get rotulo() { return t("livestock.lista", "Lista"); } },
 ];
 
 /**
@@ -28,12 +29,12 @@ export function AbaLotes() {
   // Só anima a troca feita pelo usuário (a entrada na aba já é animada pela casca).
   const [trocou, setTrocou] = React.useState(false);
 
-  if (!modelo?.lotes?.length) return <Vazio icone={Beef}>Nenhum lote neste pasto agora.</Vazio>;
+  if (!modelo?.lotes?.length) return <Vazio icone={Beef}>{t("livestock.nenhumLoteNestePastoAgora", "Nenhum lote neste pasto agora.")}</Vazio>;
 
   return (
     <>
       <Segmentado
-        rotulo="Ver como"
+        rotulo={t("livestock.verComo", "Ver como")}
         opcoes={OPCOES_VISTA}
         valor={vista}
         onMudar={(v) => {

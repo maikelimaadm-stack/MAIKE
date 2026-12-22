@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { listEmpresas } from "@/services/empresaService";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { useCelular } from "@/components/common/MobileSheet";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { estoqueAbaixoDoMinimo, formatarEstoqueDoProduto, unidadeDeEstoqueDoProduto } from "@/lib/produtoEstoqueExibicao";
+import { dataNaTela, horaNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * Ficha do produto (para ver e imprimir). D-PROD-568 (R16): a janela do sistema (B1Janela, tela cheia no celular), com o
@@ -46,14 +46,14 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
     <B1Janela
       aberto={open}
       onFechar={onClose}
-      titulo="Ficha do produto"
+      titulo={t("inventory.fichaDoProduto", "Ficha do produto")}
       testId="ficha-produto"
       className={celular ? "b1-janela--tela-cheia" : ""}
       contentProps={{ className: celular ? "b1-janela__camada--tela-cheia" : "" }}
       rodape={
         podeImprimirEExportar() ? (
           <button type="button" className="tb-btn tb-btn-green min-h-11 print:hidden" onClick={handlePrint}>
-            Imprimir
+            {t("common.imprimir", "Imprimir")}
           </button>
         ) : null
       }
@@ -97,14 +97,14 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
           {empresa?.logotipo_url ? (
             <img
               src={empresa.logotipo_url}
-              alt={empresa.apelido || empresa.nome || "Logo"}
+              alt={empresa.apelido || empresa.nome || t("inventory.logo2", "Logo")}
               className="h-16 print:h-20 object-contain"
             />
           ) : (
             <div />
           )}
           <div className="text-right">
-            <h1 className="text-2xl font-bold">{empresa?.nome || empresa?.apelido || "Empresa"}</h1>
+            <h1 className="text-2xl font-bold">{empresa?.nome || empresa?.apelido || t("inventory.empresa", "Empresa")}</h1>
             {empresa?.apelido && empresa.apelido !== empresa.nome && (
               <p className="text-sm">{empresa.apelido}</p>
             )}
@@ -118,27 +118,27 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
         </div>
 
         <div className="mb-6">
-          <h2 className="text-xl font-bold text-center">FICHA DE PRODUTO</h2>
+          <h2 className="text-xl font-bold text-center">{t("inventory.fichaDeProduto", "FICHA DE PRODUTO")}</h2>
         </div>
 
         {/* Nome do Produto */}
         <div className="mb-6">
-          <p className="text-xs text-[var(--ds-texto-2)] uppercase">Nome do Produto</p>
+          <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("inventory.nomeDoProduto", "Nome do Produto")}</p>
           <p className="font-bold text-2xl border-b-2 border-[var(--ds-linha)]">{produto.nome_produto}</p>
         </div>
 
         {/* Códigos e Categoria */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div>
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Código Interno</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("inventory.codigoInterno", "Código Interno")}</p>
             <p className="font-semibold border-b border-[var(--ds-linha)]">{produto.codigo_interno || '-'}</p>
           </div>
           <div>
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Código de Barras</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("inventory.codigoDeBarras", "Código de Barras")}</p>
             <p className="font-semibold font-mono border-b border-[var(--ds-linha)]">{produto.codigo_barras || '-'}</p>
           </div>
           <div>
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Categoria</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("common.categoria", "Categoria")}</p>
             <p className="font-semibold border-b border-[var(--ds-linha)]">{produto.categoria || '-'}</p>
           </div>
         </div>
@@ -146,7 +146,7 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
         {/* Descrição */}
         {produto.descricao && (
           <div className="mb-6">
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Descrição</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("inventory.descricao", "Descrição")}</p>
             <p className="border border-[var(--ds-linha)] p-3 rounded min-h-[60px]">{produto.descricao}</p>
           </div>
         )}
@@ -154,7 +154,7 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
         {/* Unidade */}
         <div className="grid grid-cols-4 gap-4 mb-6">
           <div>
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Unidade</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("common.unidade", "Unidade")}</p>
             <p className="font-bold text-lg border-b border-[var(--ds-linha)]">{produto.unidade_medida}</p>
           </div>
         </div>
@@ -162,16 +162,16 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
         {/* Estoque */}
         <div className="grid grid-cols-2 gap-4 mb-6">
           <div className={estoqueAbaixoMinimo ? 'bg-[var(--ds-aviso-fundo)] p-3 rounded' : ''}>
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Estoque Atual</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("inventory.estoqueAtual2", "Estoque Atual")}</p>
             <p className={`font-bold text-2xl ${estoqueAbaixoMinimo ? 'text-[var(--ds-aviso-texto)]' : 'text-[var(--ds-texto)]'}`}>
               {formatarEstoqueDoProduto(produto.estoque_atual)} {unidadeDoEstoque}
             </p>
             {estoqueAbaixoMinimo && (
-              <p className="text-xs text-[var(--ds-aviso-texto)] font-semibold mt-1">Estoque abaixo do mínimo</p>
+              <p className="text-xs text-[var(--ds-aviso-texto)] font-semibold mt-1">{t("inventory.estoqueAbaixoDoMinimo", "Estoque abaixo do mínimo")}</p>
             )}
           </div>
           <div>
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Estoque Mínimo</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("inventory.estoqueMinimo", "Estoque Mínimo")}</p>
             <p className="font-bold text-2xl">{formatarEstoqueDoProduto(produto.estoque_minimo)} {unidadeDoEstoque}</p>
           </div>
         </div>
@@ -179,15 +179,15 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
         {/* Observações */}
         {produto.observacoes && (
           <div className="mb-6">
-            <p className="text-xs text-[var(--ds-texto-2)] uppercase">Observações</p>
+            <p className="text-xs text-[var(--ds-texto-2)] uppercase">{t("common.observacoes", "Observações")}</p>
             <p className="border border-[var(--ds-linha)] p-3 rounded min-h-[60px]">{produto.observacoes}</p>
           </div>
         )}
 
         {/* Rodapé customizado */}
         <div className="page-footer hidden print:flex">
-          <span>Página 1 de 1</span>
-          <span>Impresso em: {format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}</span>
+          <span>{t("inventory.pagina1De1", "Página 1 de 1")}</span>
+          <span>{t("inventory.impressoEmAs", "Impresso em: {{data}} às {{hora}}", { data: dataNaTela(new Date(), { day: "2-digit", month: "2-digit", year: "numeric" }), hora: horaNaTela(new Date(), { hour: "2-digit", minute: "2-digit" }) })}</span>
         </div>
       </div>
     </B1Janela>

@@ -13,6 +13,7 @@ import { reduzirFoto } from "@/lib/imagens/reduzirFoto";
 import { LIMITE_DAS_FOTOS_NA_TAREFA, avisoDeFotosDemais, conferirFotoEscolhida, tamanhoNaTarefa } from "@/lib/imagens/fotosDaTarefa";
 import { mensagemDaRecusa } from "./AcoesTarefa";
 import { diaEMesNaTela, horaNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /*
  * D-PROD-398 (Fatia 3) — comentários da tarefa: texto, foto e áudio.
@@ -32,9 +33,6 @@ export const CHAVE_COMENTARIOS = "comentarios-tarefa";
 /** Espera depois de um evento da fila para reler os comentários (os eventos seguidos viram uma releitura). */
 const ESPERA_DOS_EVENTOS_MS = 200;
 export const MAX_ANEXOS_POR_COMENTARIO = 3;
-export const AVISO_FEITO = "Feito";
-export const AVISO_GUARDADO = "Salvo no aparelho, envia quando tiver internet";
-const SEM_INTERNET_EXCLUIR = "Sem internet: só dá para excluir com internet.";
 
 /** Endereço local para mostrar o arquivo antes de enviar ("" onde o navegador não cria). @param {Blob} arquivo */
 const urlDaPrevia = (arquivo) => (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(arquivo) : "");
@@ -65,7 +63,7 @@ const quando = (valor) => {
   if (Number.isNaN(d.getTime())) return "";
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${diaEMesNaTela(dd, mm)} às ${horaNaTela(d, { hour: "2-digit", minute: "2-digit" })}`;
+  return t("activities.as3", "{{dia}} às {{hora}}", { dia: diaEMesNaTela(dd, mm), hora: horaNaTela(d, { hour: "2-digit", minute: "2-digit" }) });
 };
 
 const useOnline = () => {
@@ -153,7 +151,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
   /** @param {AnexoNovo} anexo */
   const juntarAnexo = (anexo) => {
     if (anexos.length >= MAX_ANEXOS_POR_COMENTARIO) {
-      toast.error(`No máximo ${MAX_ANEXOS_POR_COMENTARIO} anexos por comentário.`);
+      toast.error(t("activities.noMaximoAnexosPorComentario", "No máximo {{MAX_ANEXOS_POR_COMENTARIO}} anexos por comentário.", { MAX_ANEXOS_POR_COMENTARIO }));
       return;
     }
     setAnexos((antes) => [...antes, anexo].slice(0, MAX_ANEXOS_POR_COMENTARIO));
@@ -163,7 +161,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
     if (!audio?.blob) return;
     const cabe = cabemNoComentario([...anexos.map((a) => a.tamanhoBlob), Number(audio.tamanho_bytes) || 0]);
     if (!cabe.cabe) {
-      toast.error("O áudio não cabe junto com os outros anexos. Envie em outro comentário.");
+      toast.error(t("activities.oAudioNaoCabeJuntoComOs", "O áudio não cabe junto com os outros anexos. Envie em outro comentário."));
       return;
     }
     juntarAnexo({
@@ -183,7 +181,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
     maxSegundos: 180,
     maxBytes: 2 * 1024 * 1024,
     aoTerminarSozinho: (audio) => {
-      if (audio) toast.info("A gravação parou sozinha no limite de 3 minutos.");
+      if (audio) toast.info(t("activities.aGravacaoParouSozinhaNoLimiteDe", "A gravação parou sozinha no limite de 3 minutos."));
       audioPronto(audio);
     },
   });
@@ -195,7 +193,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
       return;
     }
     if (cheio) {
-      toast.error(`No máximo ${MAX_ANEXOS_POR_COMENTARIO} anexos por comentário.`);
+      toast.error(t("activities.noMaximoAnexosPorComentario", "No máximo {{MAX_ANEXOS_POR_COMENTARIO}} anexos por comentário.", { MAX_ANEXOS_POR_COMENTARIO }));
       return;
     }
     await gravador.iniciar();
@@ -209,7 +207,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
     const aceitas = [];
     for (const arquivo of escolhidas) {
       if (anexos.length + aceitas.length >= MAX_ANEXOS_POR_COMENTARIO) {
-        toast.error(`No máximo ${MAX_ANEXOS_POR_COMENTARIO} anexos por comentário.`);
+        toast.error(t("activities.noMaximoAnexosPorComentario", "No máximo {{MAX_ANEXOS_POR_COMENTARIO}} anexos por comentário.", { MAX_ANEXOS_POR_COMENTARIO }));
         break;
       }
       const conferida = conferirFotoEscolhida(arquivo);
@@ -258,14 +256,14 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
           : {}),
       });
       const estado = resposta?.estado === "aguardando" ? "aguardando" : "enviado";
-      toast.success(estado === "aguardando" ? AVISO_GUARDADO : AVISO_FEITO);
+      toast.success(estado === "aguardando" ? t("activities.salvoNoAparelhoEnviaQuandoTiverInternet", "Salvo no aparelho, envia quando tiver internet") : t("activities.feito", "Feito"));
       setTexto("");
       anexos.forEach((a) => soltarPrevia(a.previa));
       setAnexos([]);
       await queryClient.invalidateQueries({ queryKey: [CHAVE_COMENTARIOS, tarefaId] });
       onComentou?.(estado);
     } catch (erro) {
-      toast.error(mensagemDaRecusa(erro, "Não deu para enviar. Tente de novo."));
+      toast.error(mensagemDaRecusa(erro, t("activities.naoDeuParaEnviarTenteDeNovo", "Não deu para enviar. Tente de novo.")));
     } finally {
       setEnviando(false);
     }
@@ -283,19 +281,19 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
   const excluirAnexo = async (anexo) => {
     if (excluindo) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      toast.error(SEM_INTERNET_EXCLUIR);
+      toast.error(t("activities.semInternetSoDaParaExcluirCom", "Sem internet: só dá para excluir com internet."));
       return;
     }
-    const ok = await confirmarExclusao(anexo?.tipo === "audio" ? "Excluir este áudio?" : "Excluir esta foto?");
+    const ok = await confirmarExclusao(anexo?.tipo === "audio" ? t("activities.excluirEsteAudio", "Excluir este áudio?") : t("activities.excluirEstaFoto", "Excluir esta foto?"));
     if (!ok) return;
     setExcluindo(String(anexo.id));
     try {
       await excluirAnexoTarefa(tarefaId, anexo.id);
-      toast.success(AVISO_FEITO);
+      toast.success(t("activities.feito", "Feito"));
       await queryClient.invalidateQueries({ queryKey: [CHAVE_COMENTARIOS, tarefaId] });
       onComentou?.("enviado");
     } catch (erro) {
-      toast.error(mensagemDaRecusa(erro, "Não deu para excluir. Tente de novo."));
+      toast.error(mensagemDaRecusa(erro, t("activities.naoDeuParaExcluirTenteDeNovo", "Não deu para excluir. Tente de novo.")));
     } finally {
       setExcluindo(null);
     }
@@ -308,8 +306,8 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
         type="button"
         onClick={() => excluirAnexo(anexo)}
         disabled={!online || excluindo != null}
-        title={!online ? SEM_INTERNET_EXCLUIR : undefined}
-        aria-label={anexo.tipo === "audio" ? "Excluir áudio" : "Excluir foto"}
+        title={!online ? t("activities.semInternetSoDaParaExcluirCom", "Sem internet: só dá para excluir com internet.") : undefined}
+        aria-label={anexo.tipo === "audio" ? t("activities.excluirAudio", "Excluir áudio") : t("activities.excluirFoto", "Excluir foto")}
         className="ds-botao ds-botao--icone ds-botao--perigo flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ds-superficie)] text-[var(--ds-erro)] shadow-[var(--ds-s1)] disabled:opacity-40"
       >
         {excluindo === String(anexo.id) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
@@ -317,29 +315,29 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
     ) : null;
 
   const nomeDoAutor = (/** @type {any} */ c) =>
-    String(c?.autor_nome || "").trim() || (c?._aguardando || (acesso?.usuarioId && c?.autor_id === acesso.usuarioId) ? acesso?.nomeUsuario || "Você" : "Sem nome");
+    String(c?.autor_nome || "").trim() || (c?._aguardando || (acesso?.usuarioId && c?.autor_id === acesso.usuarioId) ? acesso?.nomeUsuario || t("activities.voce", "Você") : t("activities.semNome", "Sem nome"));
 
   let lista;
   if (isLoading) {
     lista = (
       <p role="status" className="px-1 py-2 text-sm text-[var(--ds-texto-3)]">
-        Carregando comentários...
+        {t("activities.carregandoComentarios", "Carregando comentários...")}
       </p>
     );
   } else if (isError && !comentarios.length) {
     lista = (
       <div role="alert" className="flex items-center justify-between gap-2 px-1 py-2 text-sm text-[var(--ds-texto-2)]">
-        <span>Não foi possível carregar os comentários.</span>
+        <span>{t("activities.naoFoiPossivelCarregarOsComentarios", "Não foi possível carregar os comentários.")}</span>
         <button type="button" onClick={() => refetch()} className="font-semibold text-[var(--ds-acento-texto)] underline">
-          Tentar de novo
+          {t("activities.tentarDeNovo", "Tentar de novo")}
         </button>
       </div>
     );
   } else if (!comentarios.length) {
-    lista = <p className="px-1 py-2 text-sm text-[var(--ds-texto-3)]">Nenhum comentário ainda.</p>;
+    lista = <p className="px-1 py-2 text-sm text-[var(--ds-texto-3)]">{t("activities.nenhumComentarioAinda", "Nenhum comentário ainda.")}</p>;
   } else {
     lista = (
-      <ul className="flex flex-col gap-2" aria-label="Comentários da tarefa">
+      <ul className="flex flex-col gap-2" aria-label={t("activities.comentariosDaTarefa", "Comentários da tarefa")}>
         {comentarios.map((c, i) => {
           const anexosDoComentario = Array.isArray(c?.anexos) ? c.anexos : [];
           const fotos = anexosDoComentario.filter((a) => a?.tipo === "foto" && a?.url);
@@ -350,7 +348,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
                 <span className="text-sm font-semibold text-[var(--ds-texto)]">{nomeDoAutor(c)}</span>
                 <span>{quando(c?.created_date || c?.createdAt)}</span>
                 {c?._aguardando || c?._atencao ? (
-                  <span className="rounded-full bg-[var(--ds-aviso-fundo)] px-2 py-0.5 text-xs font-semibold text-[var(--ds-aviso-texto)]">{c?._atencao ? "Precisa de atenção" : "Aguardando envio"}</span>
+                  <span className="rounded-full bg-[var(--ds-aviso-fundo)] px-2 py-0.5 text-xs font-semibold text-[var(--ds-aviso-texto)]">{c?._atencao ? t("activities.precisaDeAtencao", "Precisa de atenção") : t("activities.aguardandoEnvio", "Aguardando envio")}</span>
                 ) : null}
               </div>
               {c?.texto ? <p className="mt-1 whitespace-pre-line break-words text-[15px] text-[var(--ds-texto)]">{c.texto}</p> : null}
@@ -361,10 +359,10 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
                       <button
                         type="button"
                         onClick={() => setFotosAbertas({ fotos: fotos.map((x) => x.url), indice: j })}
-                        aria-label={`Abrir foto ${j + 1} do comentário`}
+                        aria-label={t("activities.abrirFotoDoComentario", "Abrir foto {{j}} do comentário", { j: j + 1 })}
                         className="h-full w-full overflow-hidden rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)]"
                       >
-                        <img src={f.url} alt={f.nome || `Foto ${j + 1}`} className="h-full w-full object-cover" />
+                        <img src={f.url} alt={f.nome || t("activities.foto2", "Foto {{j}}", { j: j + 1 })} className="h-full w-full object-cover" />
                       </button>
                       <div className="absolute right-1 top-1">{botaoExcluir(f, c)}</div>
                     </div>
@@ -373,7 +371,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               ) : null}
               {audios.map((a, j) => (
                 <div key={a.id ?? `a-${j}`} className="mt-2 flex items-center gap-2">
-                  <audio controls preload="none" src={a.url} className="h-10 min-w-0 flex-1" aria-label={`Áudio${a.duracao_segundos ? ` de ${relogio(a.duracao_segundos)}` : ""}`}>
+                  <audio controls preload="none" src={a.url} className="h-10 min-w-0 flex-1" aria-label={(a.duracao_segundos ? t("activities.audioDe", "Áudio de {{duracao_segundos}}", { duracao_segundos: relogio(a.duracao_segundos) }) : t("activities.audio2", "Áudio"))}>
                     <track kind="captions" />
                   </audio>
                   {a.duracao_segundos ? <span className="text-xs text-[var(--ds-texto-3)]">{relogio(a.duracao_segundos)}</span> : null}
@@ -400,21 +398,21 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             rows={2}
-            aria-label="Escreva um comentário"
-            placeholder="Escreva aqui"
+            aria-label={t("activities.escrevaUmComentario", "Escreva um comentário")}
+            placeholder={t("activities.escrevaAqui", "Escreva aqui")}
             className="w-full resize-y rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 text-base text-[var(--ds-texto)] focus:border-[var(--ds-acento)] focus:outline-none"
           />
 
           {anexos.length ? (
-            <ul className="flex flex-wrap gap-2" aria-label="Anexos do comentário">
+            <ul className="flex flex-wrap gap-2" aria-label={t("activities.anexosDoComentario", "Anexos do comentário")}>
               {anexos.map((a) => (
                 <li key={a.chave} className="relative">
                   {a.tipo === "foto" ? (
-                    <img src={a.previa || undefined} alt="Foto para enviar" className="h-16 w-16 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] object-cover" />
+                    <img src={a.previa || undefined} alt={t("activities.fotoParaEnviar", "Foto para enviar")} className="h-16 w-16 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] object-cover" />
                   ) : (
                     <span className="flex h-16 items-center gap-1 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] px-3 text-sm text-[var(--ds-texto)]">
                       <Mic className="h-4 w-4" aria-hidden />
-                      {`Áudio ${relogio(a.duracao_segundos ?? 0)}`}
+                      {t("activities.audio", "Áudio {{duracao_segundos}}", { duracao_segundos: relogio(a.duracao_segundos ?? 0) })}
                     </span>
                   )}
                   <button
@@ -423,7 +421,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
                       soltarPrevia(a.previa);
                       setAnexos((antes) => antes.filter((x) => x.chave !== a.chave));
                     }}
-                    aria-label={a.tipo === "foto" ? "Tirar a foto" : "Tirar o áudio"}
+                    aria-label={a.tipo === "foto" ? t("activities.tirarAFoto2", "Tirar a foto") : t("activities.tirarOAudio", "Tirar o áudio")}
                     className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ds-erro)] text-[var(--ds-superficie)] shadow-[var(--ds-s1)]"
                   >
                     <X className="h-4 w-4" aria-hidden />
@@ -439,14 +437,14 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
             </p>
           ) : null}
 
-          <input ref={entradaFoto} type="file" accept="image/*" multiple className="hidden" onChange={escolherFotos} aria-label="Escolher foto do comentário" />
+          <input ref={entradaFoto} type="file" accept="image/*" multiple className="hidden" onChange={escolherFotos} aria-label={t("activities.escolherFotoDoComentario", "Escolher foto do comentário")} />
           <div className="flex items-stretch gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => entradaFoto.current?.click()}
               disabled={enviando || gravador.gravando || cheio}
-              aria-label="Foto"
+              aria-label={t("activities.foto", "Foto")}
               className="ds-botao--icone h-14 w-14 shrink-0 rounded-full [&_svg]:size-6"
             >
               <Camera aria-hidden />
@@ -456,7 +454,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               variant="outline"
               onClick={tocarMicrofone}
               disabled={enviando || (!gravador.gravando && cheio)}
-              aria-label={gravador.gravando ? `Parar gravação ${relogio(gravador.segundos)}` : "Gravar áudio"}
+              aria-label={gravador.gravando ? t("activities.pararGravacao", "Parar gravação {{segundos}}", { segundos: relogio(gravador.segundos) }) : t("activities.gravarAudio", "Gravar áudio")}
               aria-pressed={gravador.gravando}
               className={
                 gravador.gravando
@@ -480,14 +478,14 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               className="h-14 flex-1 rounded-[var(--ds-r-pill)] text-lg font-bold [&_svg]:size-5"
             >
               {enviando ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
-              <span>Enviar</span>
+              <span>{t("activities.enviar", "Enviar")}</span>
             </Button>
           </div>
           {gravador.gravando ? (
             <div className="flex items-center justify-between text-sm text-[var(--ds-texto-2)]">
-              <span>Gravando... toque no quadrado para parar.</span>
+              <span>{t("activities.gravandoToqueNoQuadradoParaParar", "Gravando... toque no quadrado para parar.")}</span>
               <button type="button" onClick={gravador.cancelar} className="font-semibold text-[var(--ds-texto-3)] underline">
-                Descartar
+                {t("activities.descartar", "Descartar")}
               </button>
             </div>
           ) : null}

@@ -28,6 +28,7 @@ import {
   listarProdutosParaProcesso,
   listarTiposAtividade,
 } from "@/services/tarefaCadastroService";
+import { t } from "@/lib/i18n";
 
 export { RAIZ_ATIVIDADES };
 
@@ -211,7 +212,7 @@ export function useLancarAtividadeDados(fazenda) {
     onSuccess: (resposta) => {
       invalidar();
       if (avisarGuardado(resposta)) return;
-      notifySuccess("Sucesso", "Lançamento gravado.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.lancamentoGravado", "Lançamento gravado."));
     },
   });
 
@@ -221,9 +222,9 @@ export function useLancarAtividadeDados(fazenda) {
       soNoAparelho(item.id) ? excluirDoAparelho(item.id) : item.origem === "planejamento" ? excluirApontamento({ processoId: item.processo.id, apontamentoId: item.id }) : excluirAvulso(item.id),
     onSuccess: () => {
       invalidar();
-      notifySuccess("Sucesso", "Lançamento excluído.");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("activities.lancamentoExcluido", "Lançamento excluído."));
     },
-    onError: (err) => notifyError("Não foi possível excluir", getApiErrorMessage(err, "Tente de novo.")),
+    onError: (err) => notifyError(t("activities.naoFoiPossivelExcluir", "Não foi possível excluir"), getApiErrorMessage(err, t("activities.tenteDeNovo", "Tente de novo."))),
   });
 
   return {

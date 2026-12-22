@@ -1,3 +1,4 @@
+import { t } from "./i18n/estado.js";
 /**
  * menuConfig.js — SSOT de navegação do produto.
  *
@@ -7,71 +8,71 @@
 export const DEFAULT_MENU = [
   {
     id: "mapa",
-    title: "Mapa",
+    get title() { return t("common.mapa", "Mapa"); },
     icon: "Map",
     submenu: [
-      { id: "pec-mapa-geral", title: "Mapa Geral", url: "MapaGeral" },
-      { id: "pec-mapa-cadastro", title: "Cadastro do Mapa", url: "MapaCadastro" },
+      { id: "pec-mapa-geral", get title() { return t("navigation.mapaGeral", "Mapa Geral"); }, url: "MapaGeral" },
+      { id: "pec-mapa-cadastro", get title() { return t("navigation.cadastroDoMapa", "Cadastro do Mapa"); }, url: "MapaCadastro" },
     ],
   },
   {
     // D-PROD-564: as telas do dia a dia primeiro ("Rotina"), depois os cadastros.
     id: "manejo",
-    title: "Manejo",
+    get title() { return t("navigation.manejo", "Manejo"); },
     icon: "IconeGado",
     submenu: [
-      { id: "pec-lotes", title: "Entrada de animais", url: "CadastroLotes", secao: "Rotina" },
+      { id: "pec-lotes", get title() { return t("navigation.entradaDeAnimais", "Entrada de animais"); }, url: "CadastroLotes", get secao() { return t("navigation.rotina", "Rotina"); } },
       // D-PROD-540 — Atividades: as lançadas de todos os pastos, com "+ Nova" (pasto → os quadros do pasto).
-      { id: "pec-lancar-atividade", title: "Atividades", url: "LancarAtividade", secao: "Rotina" },
+      { id: "pec-lancar-atividade", get title() { return t("navigation.atividades", "Atividades"); }, url: "LancarAtividade", get secao() { return t("navigation.rotina", "Rotina"); } },
       // ATIVIDADES-C — Processos: um modelo de processo aplicado nas áreas, com a data de início (o planejamento).
-      { id: "pec-processos", title: "Planejamento", url: "ProcessosArea", secao: "Rotina" },
-      { id: "pec-bebedouros", title: "Bebedouros", url: "Bebedouros", secao: "Rotina" },
-      { id: "pec-setores", title: "Setores", url: "CadastroSetores", secao: "Cadastros" },
-      { id: "pec-categorias-manejo", title: "Categorias de Manejo", url: "CategoriasManejo", secao: "Cadastros" },
+      { id: "pec-processos", get title() { return t("navigation.planejamento", "Planejamento"); }, url: "ProcessosArea", get secao() { return t("navigation.rotina", "Rotina"); } },
+      { id: "pec-bebedouros", get title() { return t("navigation.bebedouros", "Bebedouros"); }, url: "Bebedouros", get secao() { return t("navigation.rotina", "Rotina"); } },
+      { id: "pec-setores", get title() { return t("navigation.setores", "Setores"); }, url: "CadastroSetores", get secao() { return t("sync.cadastros", "Cadastros"); } },
+      { id: "pec-categorias-manejo", get title() { return t("navigation.categoriasDeManejo", "Categorias de Manejo"); }, url: "CategoriasManejo", get secao() { return t("sync.cadastros", "Cadastros"); } },
       // D-PROD-188 — Estações da fazenda (tabela CADESTACOES).
-      { id: "pec-estacoes", title: "Estações", url: "Estacoes", secao: "Cadastros" },
+      { id: "pec-estacoes", get title() { return t("common.estacoes", "Estações"); }, url: "Estacoes", get secao() { return t("sync.cadastros", "Cadastros"); } },
       // D-PROD-215 — Culturas (forrageiras e lavouras; tabela CADCULTURAS).
-      { id: "pec-culturas", title: "Culturas", url: "Culturas", secao: "Cadastros" },
+      { id: "pec-culturas", get title() { return t("navigation.culturas", "Culturas"); }, url: "Culturas", get secao() { return t("sync.cadastros", "Cadastros"); } },
       // D-PROD-189 — Curvas de Ganho de Peso (tabela CADCURVAGANHO).
-      { id: "pec-curvas-ganho", title: "Curvas de Ganho", url: "CurvasGanho", secao: "Cadastros" },
+      { id: "pec-curvas-ganho", get title() { return t("navigation.curvasDeGanho", "Curvas de Ganho"); }, url: "CurvasGanho", get secao() { return t("sync.cadastros", "Cadastros"); } },
       // D-PROD-203 — Formulações de suplemento (produto pronto ou batelada; tabela CADFORMULACAO).
-      { id: "pec-formulacoes", title: "Formulações", url: "Formulacoes", secao: "Cadastros" },
+      { id: "pec-formulacoes", get title() { return t("navigation.formulacoes", "Formulações"); }, url: "Formulacoes", get secao() { return t("sync.cadastros", "Cadastros"); } },
     ],
   },
   {
     // D-PROD-564: o estoque (a consulta primeiro) e, depois, o que descreve as atividades.
     id: "suporte-mapa",
-    title: "Suporte do Mapa",
+    get title() { return t("navigation.suporteDoMapa", "Suporte do Mapa"); },
     icon: "Boxes",
     submenu: [
       // D-PROD-255 — Estoque (Saldo e Movimentos, só consulta).
-      { id: "sup-estoque", title: "Estoque", url: "Estoque", secao: "Estoque" },
-      { id: "sup-produtos", title: "Produtos", url: "Produtos", secao: "Estoque" },
-      { id: "sup-locais", title: "Locais de Estoque", url: "LocaisEstoque", secao: "Estoque" },
-      { id: "sup-categorias", title: "Categorias de Produto", url: "Categorias", secao: "Estoque" },
-      { id: "sup-marcas", title: "Marcas", url: "Marcas", secao: "Estoque" },
-      { id: "sup-unidades", title: "Unidades de Medida", url: "UnidadesMedida", secao: "Estoque" },
+      { id: "sup-estoque", get title() { return t("common.estoque", "Estoque"); }, url: "Estoque", get secao() { return t("common.estoque", "Estoque"); } },
+      { id: "sup-produtos", get title() { return t("navigation.produtos", "Produtos"); }, url: "Produtos", get secao() { return t("common.estoque", "Estoque"); } },
+      { id: "sup-locais", get title() { return t("navigation.locaisDeEstoque", "Locais de Estoque"); }, url: "LocaisEstoque", get secao() { return t("common.estoque", "Estoque"); } },
+      { id: "sup-categorias", get title() { return t("navigation.categoriasDeProduto", "Categorias de Produto"); }, url: "Categorias", get secao() { return t("common.estoque", "Estoque"); } },
+      { id: "sup-marcas", get title() { return t("navigation.marcas", "Marcas"); }, url: "Marcas", get secao() { return t("common.estoque", "Estoque"); } },
+      { id: "sup-unidades", get title() { return t("navigation.unidadesDeMedida", "Unidades de Medida"); }, url: "UnidadesMedida", get secao() { return t("common.estoque", "Estoque"); } },
       // ATIVIDADES-A — id novo de propósito: as linhas antigas `sup-tipos-atividade` (D-PROD-383) continuam inertes.
-      { id: "sup-tipos-de-atividade", title: "Tipos de Atividade", url: "TiposAtividade", secao: "Atividades" },
+      { id: "sup-tipos-de-atividade", get title() { return t("navigation.tiposDeAtividade", "Tipos de Atividade"); }, url: "TiposAtividade", get secao() { return t("navigation.atividades", "Atividades"); } },
       // ATIVIDADES-B — Modelos de processo (as etapas de um serviço), ao lado dos tipos de atividade.
-      { id: "sup-modelos-de-processo", title: "Modelos de Processo", url: "ModelosProcesso", secao: "Atividades" },
-      { id: "sup-grupos-atividades", title: "Grupos de Atividades", url: "GruposAtividades", secao: "Atividades" },
-      { id: "sup-tipos-tarefa", title: "Tipos de Tarefa", url: "TiposTarefa", secao: "Atividades" },
+      { id: "sup-modelos-de-processo", get title() { return t("navigation.modelosDeProcesso", "Modelos de Processo"); }, url: "ModelosProcesso", get secao() { return t("navigation.atividades", "Atividades"); } },
+      { id: "sup-grupos-atividades", get title() { return t("navigation.gruposDeAtividades", "Grupos de Atividades"); }, url: "GruposAtividades", get secao() { return t("navigation.atividades", "Atividades"); } },
+      { id: "sup-tipos-tarefa", get title() { return t("navigation.tiposDeTarefa", "Tipos de Tarefa"); }, url: "TiposTarefa", get secao() { return t("navigation.atividades", "Atividades"); } },
     ],
   },
   {
     // D-PROD-146 — Gestão Rural P1: cadastros. D-PROD-564: o lançamento (dia a dia) primeiro.
     id: "gestao-rural",
-    title: "Gestão Rural",
+    get title() { return t("navigation.gestaoRural", "Gestão Rural"); },
     icon: "Banknote",
     submenu: [
       // D-PROD-155 — Gestão Rural P3-01: Central Única de Lançamentos (documento gerencial nativo).
-      { id: "ges-lancamentos-financeiros", title: "Lançamentos Financeiros", url: "LancamentosFinanceiros", secao: "Rotina" },
-      { id: "ges-parceiros", title: "Parceiros", url: "Parceiros", secao: "Cadastros" },
-      { id: "ges-centros-custo", title: "Centros de Custo", url: "CentrosCusto", secao: "Cadastros" },
-      { id: "ges-centros-resultado", title: "Centros de Resultado", url: "CentrosResultado", secao: "Cadastros" },
+      { id: "ges-lancamentos-financeiros", get title() { return t("navigation.lancamentosFinanceiros", "Lançamentos Financeiros"); }, url: "LancamentosFinanceiros", get secao() { return t("navigation.rotina", "Rotina"); } },
+      { id: "ges-parceiros", get title() { return t("navigation.parceiros", "Parceiros"); }, url: "Parceiros", get secao() { return t("sync.cadastros", "Cadastros"); } },
+      { id: "ges-centros-custo", get title() { return t("navigation.centrosDeCusto", "Centros de Custo"); }, url: "CentrosCusto", get secao() { return t("sync.cadastros", "Cadastros"); } },
+      { id: "ges-centros-resultado", get title() { return t("navigation.centrosDeResultado", "Centros de Resultado"); }, url: "CentrosResultado", get secao() { return t("sync.cadastros", "Cadastros"); } },
       // D-PROD-153 — Gestão Rural P2: catálogo gerencial (não é plano de contas nem lançamento).
-      { id: "ges-naturezas-financeiras", title: "Naturezas Financeiras", url: "NaturezasFinanceiras", secao: "Cadastros" },
+      { id: "ges-naturezas-financeiras", get title() { return t("navigation.naturezasFinanceiras", "Naturezas Financeiras"); }, url: "NaturezasFinanceiras", get secao() { return t("sync.cadastros", "Cadastros"); } },
     ],
   },
   {
@@ -82,22 +83,22 @@ export const DEFAULT_MENU = [
     // D-PROD-169 — sem família na tela ("Tipo de bem" + Tipo); Produtos aceitos em L, KG ou SACO (SACO abastece em kg).
     // D-PROD-564: o abastecimento (dia a dia) primeiro.
     id: "patrimonio",
-    title: "Patrimônio e Frota",
+    get title() { return t("common.patrimonioEFrota", "Patrimônio e Frota"); },
     icon: "Truck",
     submenu: [
-      { id: "pat-abastecimentos", title: "Abastecimentos", url: "Abastecimentos" },
-      { id: "pat-bens-patrimoniais", title: "Bens Patrimoniais", url: "BensPatrimoniais" },
+      { id: "pat-abastecimentos", get title() { return t("navigation.abastecimentos", "Abastecimentos"); }, url: "Abastecimentos" },
+      { id: "pat-bens-patrimoniais", get title() { return t("navigation.bensPatrimoniais", "Bens Patrimoniais"); }, url: "BensPatrimoniais" },
     ],
   },
   {
     id: "administracao",
-    title: "Administração",
+    get title() { return t("common.administracao", "Administração"); },
     icon: "Settings",
     submenu: [
-      { id: "adm-empresa", title: "Empresa", url: "Empresa" },
-      { id: "adm-usuarios", title: "Usuários", url: "Usuarios" },
-      { id: "adm-permissoes", title: "Permissões", url: "Permissoes" },
-      { id: "adm-configuracoes", title: "Configurações Gerais", url: "ConfiguracoesGerais" },
+      { id: "adm-empresa", get title() { return t("navigation.empresa", "Empresa"); }, url: "Empresa" },
+      { id: "adm-usuarios", get title() { return t("navigation.usuarios", "Usuários"); }, url: "Usuarios" },
+      { id: "adm-permissoes", get title() { return t("navigation.permissoes", "Permissões"); }, url: "Permissoes" },
+      { id: "adm-configuracoes", get title() { return t("navigation.configuracoesGerais", "Configurações Gerais"); }, url: "ConfiguracoesGerais" },
     ],
   },
 ];
@@ -122,7 +123,7 @@ const MODULO_PERMISSAO_MAK_IA = Object.freeze({
   icon: 'Sparkles',
   pages: [{
     id: PERMISSAO_CHAT_MAK_IA.tela,
-    title: 'Chat do MAK IA',
+    get title() { return t("navigation.chatDoMakIa", "Chat do MAK IA"); },
     icon: 'Sparkles',
     moduleId: PERMISSAO_CHAT_MAK_IA.modulo,
     moduleTitle: 'MAK IA',
@@ -168,7 +169,7 @@ export const getAllPages = (menuItems = DEFAULT_MENU) =>
     id: page.id,
     title: page.title,
     url: page.url,
-    categoria: page.moduleTitle || "Geral",
+    categoria: page.moduleTitle || t("inventory.geral", "Geral"),
   }));
 
 export const findMenuItemByUrl = (menuItems = DEFAULT_MENU, url = "") =>

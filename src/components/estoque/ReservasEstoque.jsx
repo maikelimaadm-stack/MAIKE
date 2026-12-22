@@ -8,19 +8,20 @@ import AbasEstoque from "@/components/estoque/AbasEstoque";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { formatarDia, formatarQtd, semAcento } from "@/lib/estoqueConsultaRegras";
 import { listarReservasEstoque } from "@/services/estoqueConsultaService";
+import { t, tn } from "@/lib/i18n";
 
 const OPCOES_SITUACAO = [
-  { value: "TODOS", label: "Todos os insumos" },
-  { value: "FALTA", label: "Vai faltar" },
+  { value: "TODOS", get label() { return t("inventory.todosOsInsumos", "Todos os insumos"); } },
+  { value: "FALTA", get label() { return t("inventory.vaiFaltar2", "Vai faltar"); } },
 ];
 const NO_OP = () => {};
 const COLUNAS = [
-  { id: "produto_nome", label: "Produto" },
-  { id: "saldo", label: "Saldo" },
-  { id: "reservado", label: "Reservado" },
-  { id: "disponivel", label: "Disponível" },
-  { id: "falta", label: "Falta" },
-  { id: "proxima_data", label: "Próxima etapa" },
+  { id: "produto_nome", get label() { return t("inventory.produto", "Produto"); } },
+  { id: "saldo", get label() { return t("inventory.saldo", "Saldo"); } },
+  { id: "reservado", get label() { return t("inventory.reservado", "Reservado"); } },
+  { id: "disponivel", get label() { return t("inventory.disponivel2", "Disponível"); } },
+  { id: "falta", get label() { return t("inventory.falta", "Falta"); } },
+  { id: "proxima_data", get label() { return t("inventory.proximaEtapa2", "Próxima etapa"); } },
 ];
 const temValor = (/** @type {unknown} */ v) => /[1-9]/.test(String(v ?? ""));
 /** @param {any} l @param {string} id */
@@ -54,11 +55,11 @@ export default function ReservasEstoque({ empresaId, aba, onAba }) {
     queryKey: ["estoque", "reservas", empresaId, situacao],
     fetchPage,
     duplicateLabelField: "produto_nome",
-    searchPlaceholder: "Buscar insumo…",
+    searchPlaceholder: t("inventory.buscarInsumo", "Buscar insumo…"),
     exportFileName: "estoque-reservas.csv",
     exportColumns: COLUNAS,
     getExportFieldValue: valorDoCampo,
-    getRecordTitle: (item) => String(item?.produto_nome ?? "Reserva"),
+    getRecordTitle: (item) => String(item?.produto_nome ?? t("inventory.reserva", "Reserva")),
     getRecordCode: () => undefined,
     getSearchHaystack: (item) => `${item?.produto_nome ?? ""} ${item?.produto_codigo ?? ""}`,
     mapSearchSuggestion: (item) => ({ id: String(item.id), label: String(item.produto_nome ?? ""), secondary: String(item.produto_codigo ?? "") }),
@@ -70,21 +71,21 @@ export default function ReservasEstoque({ empresaId, aba, onAba }) {
   });
 
   const filtrosDaTela = useMemo(
-    () => [{ id: "situacao", rotulo: "Situação", nome: "Filtrar pela situação", opcoes: OPCOES_SITUACAO, valor: situacao, padrao: "TODOS", onChange: setSituacao }],
+    () => [{ id: "situacao", rotulo: t("common.situacao", "Situação"), nome: t("inventory.filtrarPelaSituacao", "Filtrar pela situação"), opcoes: OPCOES_SITUACAO, valor: situacao, padrao: "TODOS", onChange: setSituacao }],
     [situacao],
   );
   const linhas = (controller.visibleRows ?? []).filter((/** @type {any} */ l) => controller.matchesSearch(l));
   const listErrorMessage = useMemo(
-    () => getApiErrorMessage(controller.listaQueryError, "Não foi possível carregar as reservas. Verifique sua conexão e tente novamente."),
+    () => getApiErrorMessage(controller.listaQueryError, t("inventory.naoFoiPossivelCarregarAsReservasVerifique", "Não foi possível carregar as reservas. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
   const lista = (
     <div className="min-w-0 px-1 py-2 text-[13px]" data-testid="reservas-lista">
-      {controller.isLoading ? <p>Carregando…</p> : null}
+      {controller.isLoading ? <p>{t("common.carregando", "Carregando…")}</p> : null}
       {!controller.isLoading && !linhas.length ? (
         <p className="text-[var(--ds-texto-2)]" data-testid="reservas-vazia">
-          {empresaId ? (situacao === "FALTA" ? "Nenhum insumo vai faltar para o planejamento." : "Nenhum insumo reservado: o planejamento não tem etapas em aberto com produto.") : "Selecione uma fazenda"}
+          {empresaId ? (situacao === "FALTA" ? t("inventory.nenhumInsumoVaiFaltarParaOPlanejamento", "Nenhum insumo vai faltar para o planejamento.") : t("inventory.nenhumInsumoReservadoOPlanejamentoNaoTem", "Nenhum insumo reservado: o planejamento não tem etapas em aberto com produto.")) : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
         </p>
       ) : null}
       <ul className={linhas.length ? "divide-y divide-[var(--ds-linha)] rounded-[var(--ds-r-campo)] bg-[var(--ds-bg)] px-3" : ""}>
@@ -93,20 +94,20 @@ export default function ReservasEstoque({ empresaId, aba, onAba }) {
             <button type="button" className="block w-full min-w-0 py-2.5 text-left" onClick={() => setAberto(l)} data-testid={`reservas-abrir-${l.id}`}>
               <div className="flex flex-wrap justify-between gap-x-2 font-semibold">
                 <span className="min-w-0 truncate">{l.produto_nome}</span>
-                <span className="tabular-nums">Disponível {formatarQtd(l.disponivel, l.unidade)}</span>
+                <span className="tabular-nums">{tn("inventory.disponivel", "Disponível {{disponivel}}", { disponivel: formatarQtd(l.disponivel, l.unidade) })}</span>
               </div>
               <div className="flex flex-wrap justify-between gap-x-2 text-[12px] text-[var(--ds-texto-2)]">
-                <span>Saldo {formatarQtd(l.saldo, l.unidade)} · reservado {formatarQtd(l.reservado, l.unidade)}</span>
-                <span>{l.proxima_data ? `Próxima etapa ${formatarDia(l.proxima_data)}` : ""}</span>
+                <span>{tn("inventory.saldoReservado", "Saldo {{saldo}} · reservado {{reservado}}", { saldo: formatarQtd(l.saldo, l.unidade), reservado: formatarQtd(l.reservado, l.unidade) })}</span>
+                <span>{l.proxima_data ? t("inventory.proximaEtapa", "Próxima etapa {{proxima_data}}", { proxima_data: formatarDia(l.proxima_data) }) : ""}</span>
               </div>
               {temValor(l.falta) ? (
                 <p className="mt-1 text-[12px] font-semibold text-[var(--ds-erro)]" data-testid={`reservas-falta-${l.id}`}>
-                  Vai faltar {formatarQtd(l.falta, l.unidade)}
+                  {tn("inventory.vaiFaltar", "Vai faltar {{falta}}", { falta: formatarQtd(l.falta, l.unidade) })}
                 </p>
               ) : null}
               {l.linhas_sem_conversao ? (
                 <p className="mt-1 text-[12px] text-[var(--ds-aviso-texto)]">
-                  {l.linhas_sem_conversao === 1 ? "1 etapa" : `${l.linhas_sem_conversao} etapas`} com dose numa unidade sem conversão para o estoque (fora da conta).
+                  {tn("inventory.etapasComDoseNumaUnidadeSemConversao", { one: "1 etapa com dose numa unidade sem conversão para o estoque (fora da conta).", other: "{{count}} etapas com dose numa unidade sem conversão para o estoque (fora da conta)." }, { count: l.linhas_sem_conversao })}
                 </p>
               ) : null}
             </button>
@@ -119,8 +120,8 @@ export default function ReservasEstoque({ empresaId, aba, onAba }) {
   return (
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
-        workspaceTitle="Estoque"
-        searchPlaceholder="Buscar insumo…"
+        workspaceTitle={t("common.estoque", "Estoque")}
+        searchPlaceholder={t("inventory.buscarInsumo", "Buscar insumo…")}
         columnsForCardsToolbar={COLUNAS}
         controller={{ ...controller, saving: false }}
         listErrorMessage={listErrorMessage}
@@ -136,7 +137,7 @@ export default function ReservasEstoque({ empresaId, aba, onAba }) {
       <B1Janela
         aberto={Boolean(aberto)}
         onFechar={() => setAberto(null)}
-        titulo={aberto ? `Reservas — ${aberto.produto_nome}` : "Reservas"}
+        titulo={aberto ? t("inventory.reservas2", "Reservas — {{produto_nome}}", { produto_nome: aberto.produto_nome }) : t("inventory.reservas", "Reservas")}
         testId="janela-reservas-produto"
         className={celular ? "b1-janela--tela-cheia" : ""}
         contentProps={{ className: celular ? "b1-janela__camada--tela-cheia" : "" }}
@@ -144,20 +145,20 @@ export default function ReservasEstoque({ empresaId, aba, onAba }) {
         {aberto ? (
           <div className="min-w-0 text-[13px]" data-testid="reservas-detalhe">
             <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]">
-              Saldo {formatarQtd(aberto.saldo, aberto.unidade)} · reservado {formatarQtd(aberto.reservado, aberto.unidade)} · disponível {formatarQtd(aberto.disponivel, aberto.unidade)}
+              {tn("inventory.saldoReservadoDisponivel", "Saldo {{saldo}} · reservado {{reservado}} · disponível {{disponivel}}", { saldo: formatarQtd(aberto.saldo, aberto.unidade), reservado: formatarQtd(aberto.reservado, aberto.unidade), disponivel: formatarQtd(aberto.disponivel, aberto.unidade) })}
             </p>
             <ul className="divide-y divide-[var(--ds-linha)] rounded-[var(--ds-r-campo)] bg-[var(--ds-bg)] px-3">
               {(aberto.reservas ?? []).map((/** @type {any} */ r) => (
                 <li key={`${r.etapa_id}-${r.processo_area_id}`} className="py-2.5" data-testid={`reserva-${r.etapa_id}`}>
                   <div className="flex flex-wrap justify-between gap-x-2 font-semibold">
                     <span className="min-w-0 truncate">{r.area_nome}</span>
-                    <span className="tabular-nums">{r.sem_conversao ? "Sem conversão" : formatarQtd(r.reservado, aberto.unidade)}</span>
+                    <span className="tabular-nums">{r.sem_conversao ? t("inventory.semConversao", "Sem conversão") : formatarQtd(r.reservado, aberto.unidade)}</span>
                   </div>
                   <div className="flex flex-wrap justify-between gap-x-2 text-[12px] text-[var(--ds-texto-2)]">
                     <span>{[r.tipo_atividade_nome, r.modelo_processo_nome].filter(Boolean).join(" · ")}</span>
-                    <span>{r.data_prevista ? formatarDia(r.data_prevista) : "Sem data"}</span>
+                    <span>{r.data_prevista ? formatarDia(r.data_prevista) : t("inventory.semData", "Sem data")}</span>
                   </div>
-                  {r.atrasada ? <p className="mt-1 text-[12px] font-semibold text-[var(--ds-erro)]">Etapa atrasada</p> : null}
+                  {r.atrasada ? <p className="mt-1 text-[12px] font-semibold text-[var(--ds-erro)]">{t("inventory.etapaAtrasada", "Etapa atrasada")}</p> : null}
                 </li>
               ))}
             </ul>

@@ -6,11 +6,12 @@
  * ainda é a atual. `AuthContext` escuta, sai neste aparelho (a fila de envio continua guardada) e a tela de login
  * abre com "Sua sessão terminou. Entre de novo.". Nunca lança.
  */
+import { t } from '@/lib/i18n';
 
 export const EVENTO_SESSAO_ENCERRADA = 'sessao-encerrada';
 
 /** Texto que a tela de login mostra depois que o servidor encerrou a sessão. */
-export const TEXTO_SESSAO_ENCERRADA = 'Sua sessão terminou. Entre de novo.';
+export const textoSessaoEncerrada = () => t("authentication.suaSessaoTerminouEntreDeNovo", "Sua sessão terminou. Entre de novo.");
 
 export const avisarSessaoEncerrada = () => {
   if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;

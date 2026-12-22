@@ -25,6 +25,7 @@ import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { listEmpresas } from "@/services/empresaService";
+import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "parceiros-gestao";
 
@@ -69,16 +70,16 @@ export default function Parceiros() {
     queryKey: [QUERY_RAIZ, "page", empresaId, situacao],
     fetchPage,
     duplicateLabelField: "nome",
-    searchPlaceholder: "Buscar parceiros…",
+    searchPlaceholder: t("finance.buscarParceiros", "Buscar parceiros…"),
     exportFileName: "parceiros.csv",
     exportColumns: PARCEIROS_COLUNAS,
     getExportFieldValue: getParceiroFieldValue,
-    getRecordTitle: (item) => (item?.id ? item.nome || "Parceiro" : "Novo parceiro"),
+    getRecordTitle: (item) => (item?.id ? item.nome || t("finance.parceiro", "Parceiro") : t("inventory.novoParceiro", "Novo parceiro")),
     getRecordCode: (item) => (item?.numero_cadastro ? String(item.numero_cadastro) : undefined),
     getSearchHaystack: (p) => [p.nome, p.razao_social, p.numero_cadastro, p.cpf, p.cnpj, p.cidade].filter(Boolean).join(" "),
     mapSearchSuggestion: (p) => ({
       id: String(p.id),
-      label: p.nome || "Parceiro",
+      label: p.nome || t("finance.parceiro", "Parceiro"),
       secondary: p.numero_cadastro ? `Nº ${p.numero_cadastro}` : undefined,
     }),
     matchRowId: (p, id) => String(p.id) === String(id),
@@ -102,14 +103,14 @@ export default function Parceiros() {
   empresaAtual.current = empresaId;
   /** @param {{ empresaId?: string|null } | undefined} v */
   const daEmpresaAtual = (v) => Boolean(v) && v.empresaId === empresaAtual.current;
-  const avisarEmpresaAnterior = () => notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
+  const avisarEmpresaAnterior = () => notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("finance.aGravacaoFeitaNaEmpresaAnteriorFoi", "A gravação feita na empresa anterior foi concluída."));
 
   const tratarErro = (err, fallback, v) => {
     if (ehNaoEncontradoGestao(err) && daEmpresaAtual(v)) {
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
       controller.recordHelpers.closeForm();
     }
-    notifyWarning("Atenção", mensagemErroGestao(err, fallback));
+    notifyWarning(t("common.atencao", "Atenção"), mensagemErroGestao(err, fallback));
   };
 
   const mostrarRegistro = (registro) => {
@@ -131,9 +132,9 @@ export default function Parceiros() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Parceiro criado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.parceiroCriado", "Parceiro criado"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível salvar o parceiro.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelSalvarOParceiro", "Não foi possível salvar o parceiro."), v),
   });
 
   const updateMutation = useMutation({
@@ -147,14 +148,14 @@ export default function Parceiros() {
       }
       if (!alterado) {
         controller.setIsEditing(false);
-        notifyInfo("Sem alterações", "Nada foi alterado.");
+        notifyInfo(t("finance.semAlteracoes", "Sem alterações"), t("finance.nadaFoiAlterado", "Nada foi alterado."));
         return;
       }
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
       mostrarRegistro(registro);
-      notifySuccess("Sucesso", "Parceiro atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.parceiroAtualizado", "Parceiro atualizado"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível salvar o parceiro.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelSalvarOParceiro", "Não foi possível salvar o parceiro."), v),
   });
 
   const inativarMutation = useMutation({
@@ -167,12 +168,12 @@ export default function Parceiros() {
       if (controller.showForm && ok.some((id) => String(id) === String(controller.editingItem?.id))) {
         controller.recordHelpers.closeForm();
       }
-      if (ok.length) notifySuccess("Sucesso", ok.length === 1 ? "Parceiro inativado" : `${ok.length} parceiros inativados`);
+      if (ok.length) notifySuccess(t("common.sucesso", "Sucesso"), ok.length === 1 ? t("finance.parceiroInativado", "Parceiro inativado") : t("finance.parceirosInativados", "{{nOk}} parceiros inativados", { nOk: ok.length }));
       if (falhas.length) {
-        notifyError("Atenção", falhas.length === 1 ? mensagemErroGestao(falhas[0].erro, "Não foi possível inativar o parceiro.") : `${falhas.length} parceiros não puderam ser inativados. ${mensagemErroGestao(falhas[0].erro, "")}`.trim());
+        notifyError(t("common.atencao", "Atenção"), falhas.length === 1 ? mensagemErroGestao(falhas[0].erro, t("finance.naoFoiPossivelInativarOParceiro", "Não foi possível inativar o parceiro.")) : t("finance.parceirosNaoPuderamSerInativados", "{{n}} parceiros não puderam ser inativados. {{motivo}}", { n: falhas.length, motivo: mensagemErroGestao(falhas[0].erro, "") }).trim());
       }
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível inativar.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelInativar", "Não foi possível inativar."), v),
   });
 
   const reativarMutation = useMutation({
@@ -182,14 +183,14 @@ export default function Parceiros() {
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
       if (!daEmpresaAtual(v)) return avisarEmpresaAnterior();
       if (registro && typeof registro === "object") mostrarRegistro(registro);
-      notifySuccess("Sucesso", "Parceiro reativado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("finance.parceiroReativado", "Parceiro reativado"));
     },
-    onError: (err, v) => tratarErro(err, "Não foi possível reativar.", v),
+    onError: (err, v) => tratarErro(err, t("finance.naoFoiPossivelReativar", "Não foi possível reativar."), v),
   });
 
   submitRef.current = async (data) => {
     if (!podeGravar) {
-      notifyWarning("Atenção", "Selecione uma empresa antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("finance.selecioneUmaEmpresaAntesDeGravar", "Selecione uma empresa antes de gravar."));
       return;
     }
     const original = controller.editingItem;
@@ -197,9 +198,9 @@ export default function Parceiros() {
       if (!acoes.editar) return;
       if (original.ativo !== false && /** @type {any} */ (data).ativo === false) {
         const ok = await confirmar({
-          titulo: "Inativar parceiro",
-          descricao: "Inativar este parceiro? Ele deixa de ser oferecido para novos vínculos; o histórico continua.",
-          textoConfirmar: "Inativar",
+          titulo: t("finance.inativarParceiro", "Inativar parceiro"),
+          descricao: t("finance.inativarEsteParceiroEleDeixaDeSer", "Inativar este parceiro? Ele deixa de ser oferecido para novos vínculos; o histórico continua."),
+          textoConfirmar: t("finance.inativar", "Inativar"),
           perigo: true,
         });
         if (!ok) return;
@@ -220,7 +221,7 @@ export default function Parceiros() {
   const podeReativar = acoes.editar && podeGravar && controller.showForm && registroAtual?.id && registroAtual.ativo === false;
 
   const listErrorMessage = useMemo(
-    () => mensagemErroGestao(controller.listaQueryError, "Não foi possível carregar os parceiros. Verifique sua conexão e tente novamente."),
+    () => mensagemErroGestao(controller.listaQueryError, t("finance.naoFoiPossivelCarregarOsParceirosVerifique", "Não foi possível carregar os parceiros. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
@@ -228,11 +229,11 @@ export default function Parceiros() {
   if (!empresaId) {
     aviso = (
       <AvisoGestao testId="gestao-sem-empresa">
-        Selecione uma empresa no topo da tela para ver e gravar parceiros.
+        {t("finance.selecioneUmaEmpresaNoTopoDaTela4", "Selecione uma empresa no topo da tela para ver e gravar parceiros.")}
       </AvisoGestao>
     );
   } else if (!acoes.carregando && !acoes.ver) {
-    aviso = <AvisoGestao testId="gestao-sem-permissao">Você não tem permissão para visualizar Parceiros.</AvisoGestao>;
+    aviso = <AvisoGestao testId="gestao-sem-permissao">{t("finance.voceNaoTemPermissaoParaVisualizarParceiros", "Você não tem permissão para visualizar Parceiros.")}</AvisoGestao>;
   }
 
   const filtrosDaTela = [filtroSituacaoDaTela(situacao, setSituacao)];
@@ -244,8 +245,8 @@ export default function Parceiros() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
-        workspaceTitle="Parceiros"
-        searchPlaceholder="Buscar parceiros…"
+        workspaceTitle={t("finance.parceiros", "Parceiros")}
+        searchPlaceholder={t("finance.buscarParceiros", "Buscar parceiros…")}
         formId={FORMULARIO_PARCEIRO_ID}
         columnsForCardsToolbar={PARCEIROS_COLUNAS}
         controller={{ ...controller, saving }}
@@ -258,14 +259,14 @@ export default function Parceiros() {
         showDelete={podeGravar && acoes.editar}
         additionalMoreActions={
           podeReativar
-            ? [{ key: "reativar", label: "Reativar parceiro", onSelect: () => reativarMutation.mutate({ empresaId: /** @type {string} */ (empresaId), id: String(registroAtual.id) }) }]
+            ? [{ key: "reativar", label: t("finance.reativarParceiro", "Reativar parceiro"), onSelect: () => reativarMutation.mutate({ empresaId: /** @type {string} */ (empresaId), id: String(registroAtual.id) }) }]
             : null
         }
         deleteDialog={{
-          title: "Inativar parceiro",
-          confirmText: "Inativar",
-          descriptionOne: "Inativar este parceiro? Nada é apagado: ele sai das novas escolhas e pode ser reativado.",
-          descriptionMany: (n) => `Inativar ${n} parceiros? Nada é apagado: eles saem das novas escolhas e podem ser reativados.`,
+          title: t("finance.inativarParceiro", "Inativar parceiro"),
+          confirmText: t("finance.inativar", "Inativar"),
+          descriptionOne: t("finance.inativarEsteParceiroNadaEApagadoEle", "Inativar este parceiro? Nada é apagado: ele sai das novas escolhas e pode ser reativado."),
+          descriptionMany: (n) => t("finance.inativarParceirosNadaEApagadoElesSaem", "Inativar {{n}} parceiros? Nada é apagado: eles saem das novas escolhas e podem ser reativados.", { n }),
         }}
         recordForm={
           <FormularioParceiro
@@ -282,7 +283,7 @@ export default function Parceiros() {
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
-            emptyText={empresaId ? "Nenhum parceiro encontrado" : "Selecione uma empresa"}
+            emptyText={empresaId ? t("finance.nenhumParceiroEncontrado", "Nenhum parceiro encontrado") : t("finance.selecioneUmaEmpresa", "Selecione uma empresa")}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}

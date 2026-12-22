@@ -28,6 +28,7 @@ import { listarProdutosDaEmpresa } from "@/services/produtoService";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "formulacoes";
 
@@ -73,13 +74,13 @@ export default function Formulacoes() {
     exportFileName: "formulacoes.csv",
     exportColumns: FORMULACOES_COLUNAS,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getFormulacaoFieldValue(item, colId),
-    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || "Formulação" : "Nova formulação"),
+    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || t("inventory.formulacao", "Formulação") : t("inventory.novaFormulacao2", "Nova formulação")),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ e) =>
       [e.nome, e.produto_nome, e.observacoes].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ e) => ({
       id: String(e.id),
-      label: e.nome || "Formulação",
+      label: e.nome || t("inventory.formulacao", "Formulação"),
       secondary: e.produto_nome || undefined,
     }),
     matchRowId: (/** @type {any} */ e, /** @type {string} */ id) => String(e.id) === String(id),
@@ -112,7 +113,7 @@ export default function Formulacoes() {
   /** @param {string|null|undefined} id */
   const daEmpresaAtual = (id) => Boolean(id) && id === empresaAtual.current;
   const avisarEmpresaAnterior = () =>
-    notifyInfo("Gravação concluída", "A gravação feita na fazenda anterior foi concluída.");
+    notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("common.aGravacaoFeitaNaFazendaAnteriorFoi", "A gravação feita na fazenda anterior foi concluída."));
   const invalidar = () => {
     queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
     // O lançamento de suplementação lê as ativas com chave própria.
@@ -138,9 +139,9 @@ export default function Formulacoes() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Formulação cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.formulacaoCadastrada", "Formulação cadastrada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a formulação.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarAFormulacao", "Não foi possível salvar a formulação."))),
   });
 
   const updateMutation = useMutation({
@@ -160,9 +161,9 @@ export default function Formulacoes() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Formulação atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.formulacaoAtualizada", "Formulação atualizada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a formulação.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarAFormulacao", "Não foi possível salvar a formulação."))),
   });
 
   const deleteMutation = useMutation({
@@ -181,19 +182,19 @@ export default function Formulacoes() {
         }
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Formulação excluída" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("inventory.formulacaoExcluida", "Formulação excluída") });
       }
       if (bloqueados.length) {
         // Formulação já usada em lançamento: inativar em vez de excluir.
-        notifyError("Atenção", mensagemExclusaoBloqueada(bloqueados));
+        notifyError(t("common.atencao", "Atenção"), mensagemExclusaoBloqueada(bloqueados));
       }
     },
-    onError: (err) => notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+    onError: (err) => notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (/** @type {any} */ data) => {
     if (!empresaId) {
-      notifyWarning("Atenção", "Selecione uma fazenda antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("common.selecioneUmaFazendaAntesDeGravar", "Selecione uma fazenda antes de gravar."));
       return;
     }
     if (controller.editingItem?.id) {
@@ -213,14 +214,14 @@ export default function Formulacoes() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as formulações. Verifique sua conexão e tente novamente.",
+        t("inventory.naoFoiPossivelCarregarAsFormulacoesVerifique", "Não foi possível carregar as formulações. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
 
   const aviso = empresaId ? null : (
     <AvisoGestao testId="formulacoes-sem-fazenda">
-      Selecione uma fazenda no topo da tela para ver e cadastrar formulações.
+      {t("inventory.selecioneUmaFazendaNoTopoDaTela", "Selecione uma fazenda no topo da tela para ver e cadastrar formulações.")}
     </AvisoGestao>
   );
 
@@ -228,8 +229,8 @@ export default function Formulacoes() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Formulações"
-      searchPlaceholder="Buscar formulações…"
+      workspaceTitle={t("inventory.formulacoes", "Formulações")}
+      searchPlaceholder={t("inventory.buscarFormulacoes", "Buscar formulações…")}
       formId={FORMULARIO_FORMULACAO_ID}
       columnsForCardsToolbar={FORMULACOES_COLUNAS}
       controller={screenController}
@@ -240,9 +241,9 @@ export default function Formulacoes() {
       showEdit={podeGravar}
       showDelete={podeGravar}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir esta formulação?",
-        descriptionMany: (/** @type {number} */ n) => `Deseja realmente excluir ${n} formulações selecionadas?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("inventory.desejaRealmenteExcluirEstaFormulacao", "Deseja realmente excluir esta formulação?"),
+        descriptionMany: (/** @type {number} */ n) => t("inventory.desejaRealmenteExcluirFormulacoesSelecionadas", "Deseja realmente excluir {{n}} formulações selecionadas?", { n }),
       }}
       recordForm={
         <FormularioFormulacao
@@ -262,7 +263,7 @@ export default function Formulacoes() {
       listSlot={
         <TabelaFormulacoes
           rows={controller.visibleRows}
-          emptyText={empresaId ? "Nenhuma formulação encontrada" : "Selecione uma fazenda"}
+          emptyText={empresaId ? t("inventory.nenhumaFormulacaoEncontrada", "Nenhuma formulação encontrada") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
           onEdit={controller.handleEdit}
           onDelete={controller.handleRequestDelete}
           isLoading={controller.isLoading}

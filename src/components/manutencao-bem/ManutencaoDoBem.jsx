@@ -11,6 +11,7 @@ import TelaConcluirManutencao from "./TelaConcluirManutencao";
 import TelaPlanoManutencao from "./TelaPlanoManutencao";
 import { RAIZ_DO_BEM, useManutencaoDoBem } from "./useManutencaoDoBem";
 import { MENSAGEM_DA_RECUSA, dadosDaManutencao, formDaManutencao, nomesDaManutencao } from "./regrasDaManutencao";
+import { t } from "@/lib/i18n";
 
 /**
  * @typedef {{ nome: "lista" } | { nome: "lancar" } | { nome: "detalhe", id: string } | { nome: "corrigir", id: string, versao?: string } | { nome: "concluir", id: string } | { nome: "plano", id: string|null }} TelaDaManutencao
@@ -83,7 +84,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onGravar={(d) =>
           dados.lancar.mutate(
             { ...d, maquina_servico_id: maquinaServicoId, tela: nomesDaManutencao(d, { planos: dados.planos, oficinas, produtos, depositos }) },
-            { onSuccess: () => ir({ nome: "lista" }), onError: (e) => setErro(mensagemDoErro(e, "Não foi possível lançar a manutenção.")) },
+            { onSuccess: () => ir({ nome: "lista" }), onError: (e) => setErro(mensagemDoErro(e, t("machinery.naoFoiPossivelLancarAManutencao", "Não foi possível lançar a manutenção."))) },
           )
         }
       />
@@ -103,15 +104,15 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onVoltar={() => ir({ nome: "lista" })}
         onGravar={(form) => {
           if (plano && !permissoes.editar) return;
-          const fim = { onSuccess: () => ir({ nome: "lista" }), onError: (/** @type {unknown} */ e) => setErro(mensagemDoErro(e, "Não foi possível gravar o plano.")) };
+          const fim = { onSuccess: () => ir({ nome: "lista" }), onError: (/** @type {unknown} */ e) => setErro(mensagemDoErro(e, t("machinery.naoFoiPossivelGravarOPlano", "Não foi possível gravar o plano."))) };
           if (plano) dados.alterarPlano.mutate({ id: String(plano.id), dados: form }, fim);
           else dados.criarPlano.mutate(form, fim);
         }}
         onExcluir={
           plano && permissoes.excluir
             ? async () => {
-                const ok = await confirmarExclusao("As manutenções que cumpriram o plano continuam.", { titulo: "Excluir o plano de preventiva?", textoConfirmar: "Excluir" });
-                if (ok) dados.excluirPlano.mutate(String(plano.id), { onSuccess: () => ir({ nome: "lista" }), onError: (e) => setErro(mensagemDoErro(e, "Não foi possível excluir o plano.")) });
+                const ok = await confirmarExclusao(t("machinery.asManutencoesQueCumpriramOPlanoContinuam", "As manutenções que cumpriram o plano continuam."), { titulo: t("machinery.excluirOPlanoDePreventiva", "Excluir o plano de preventiva?"), textoConfirmar: t("common.excluir", "Excluir") });
+                if (ok) dados.excluirPlano.mutate(String(plano.id), { onSuccess: () => ir({ nome: "lista" }), onError: (e) => setErro(mensagemDoErro(e, t("machinery.naoFoiPossivelExcluirOPlano", "Não foi possível excluir o plano."))) });
               }
             : null
         }
@@ -138,14 +139,14 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onGravar={(_d, form) => {
           const campos = corpoDaCorrecaoDaManutencao(dadosDaManutencao(formDaManutencao(registro, hoje)), dadosDaManutencao(form));
           if (!Object.keys(campos).length) {
-            notifyInfo("Sem alterações", "Nada foi alterado.");
+            notifyInfo(t("machinery.semAlteracoes", "Sem alterações"), t("machinery.nadaFoiAlterado", "Nada foi alterado."));
             ir({ nome: "detalhe", id: String(registro.id) });
             return;
           }
           dados.corrigir.mutate(
             // D-PROD-702: a versão de quando a tela abriu; se outra pessoa corrigiu no meio, o servidor recusa e avisa.
             { id: String(registro.id), campos: tela.versao ? { ...campos, versao_esperada: tela.versao } : campos },
-            { onSuccess: () => ir({ nome: "detalhe", id: String(registro.id) }), onError: (e) => setErro(mensagemDoErro(e, "Não foi possível corrigir a manutenção.")) },
+            { onSuccess: () => ir({ nome: "detalhe", id: String(registro.id) }), onError: (e) => setErro(mensagemDoErro(e, t("machinery.naoFoiPossivelCorrigirAManutencao", "Não foi possível corrigir a manutenção."))) },
           );
         }}
       />
@@ -165,7 +166,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onGravar={(form) =>
           dados.concluir.mutate(
             { id: String(registro.id), dados: form },
-            { onSuccess: () => ir({ nome: "detalhe", id: String(registro.id) }), onError: (e) => setErro(mensagemDoErro(e, "Não foi possível concluir a manutenção.")) },
+            { onSuccess: () => ir({ nome: "detalhe", id: String(registro.id) }), onError: (e) => setErro(mensagemDoErro(e, t("machinery.naoFoiPossivelConcluirAManutencao", "Não foi possível concluir a manutenção."))) },
           )
         }
       />
@@ -184,11 +185,11 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onCorrigir={() => ir({ nome: "corrigir", id: String(registro.id), versao: registro.updatedAt })}
         onConcluir={() => ir({ nome: "concluir", id: String(registro.id) })}
         onExcluir={async () => {
-          const ok = await confirmarExclusao(registro._aguardando ? "Ela ainda não subiu: sai só deste aparelho." : "As peças voltam ao estoque. A manutenção sai do histórico da máquina.", { titulo: "Excluir a manutenção?", textoConfirmar: "Excluir" });
+          const ok = await confirmarExclusao(registro._aguardando ? t("machinery.elaAindaNaoSubiuSaiSoDeste", "Ela ainda não subiu: sai só deste aparelho.") : t("machinery.asPecasVoltamAoEstoqueAManutencao", "As peças voltam ao estoque. A manutenção sai do histórico da máquina."), { titulo: t("machinery.excluirAManutencao", "Excluir a manutenção?"), textoConfirmar: t("common.excluir", "Excluir") });
           if (!ok) return;
           dados.excluir.mutate(String(registro.id), {
             onSuccess: () => ir({ nome: "lista" }),
-            onError: (e) => notifyError("Não foi possível excluir", mensagemDoErro(e, "Tente de novo.")),
+            onError: (e) => notifyError(t("machinery.naoFoiPossivelExcluir", "Não foi possível excluir"), mensagemDoErro(e, t("machinery.tenteDeNovo", "Tente de novo."))),
           });
         }}
       />
@@ -201,7 +202,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
       manutencoes={dados.manutencoes}
       planos={dados.planos}
       carregando={dados.carregando}
-      erroDeLeitura={dados.erroDeLeitura ? mensagemDoErro(dados.erroDeLeitura, "Não foi possível ler as manutenções.") : null}
+      erroDeLeitura={dados.erroDeLeitura ? mensagemDoErro(dados.erroDeLeitura, t("machinery.naoFoiPossivelLerAsManutencoes", "Não foi possível ler as manutenções.")) : null}
       permissoes={permissoes}
       sub={subDaTela}
       onVoltar={onVoltar}

@@ -20,6 +20,7 @@ import {
 import { cancelarTransferenciaGrupo, comandoTransferenciaEntreLocais, comandoTransferenciaVarios } from '@/apis/movimentacoes-estoque';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 import { paginaDeDepositosDoProduto, paginaDeDepositosDosProdutos } from '@/lib/depositosDoProduto';
+import { t } from '@/lib/i18n';
 
 const RESOURCE = 'EntradaEstoque';
 export const POR_PAGINA_ENTRADAS = 100;
@@ -149,7 +150,7 @@ export const listarOrigensDaTransferencia = async (produtos, opts = {}) => {
 };
 
 /** D-PROD-567: o aviso da lista de depósitos do produto quando ela vem vazia (sem busca). */
-export const TEXTO_PRODUTO_SEM_DEPOSITO = "Este produto ainda não tem registro em nenhum depósito.";
+export const textoProdutoSemDeposito = () => t("inventory.esteProdutoAindaNaoTemRegistroEm", "Este produto ainda não tem registro em nenhum depósito.");
 
 // ─── D-PROD-259 ─────────────────────────────────────────────────────────────
 

@@ -63,6 +63,7 @@ import { naVezDaSincronia } from './vezDaSincronia.js';
 import { API_ERROR_CODES, getApiErrorMessage } from '@/apis/_core/ApiError';
 import { copiaComoNaFila, criarFilaDoAparelho, criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
 import { usaSQLite } from '../../armazenamento/plataforma.js';
+import { t } from '@/lib/i18n';
 
 /** @typedef {import('./filaDeEnvio.js').ItemDaFila} ItemDaFila */
 /** @typedef {import('./filaDeEnvio.js').PortaDaFila} PortaDaFila */
@@ -454,7 +455,7 @@ export const classificarFalhaDeEnvio = (erro) => {
  * @param {unknown} erro
  */
 const resumoDoErro = (erro) => {
-  const base = getApiErrorMessage(erro, /** @type {any} */ (erro)?.message || 'O servidor recusou este registro.');
+  const base = getApiErrorMessage(erro, /** @type {any} */ (erro)?.message || t("sync.oServidorRecusouEsteRegistro", "O servidor recusou este registro."));
   const extra = /** @type {any} */ (erro)?.mensagemDaFila;
   return {
     codigo: String(/** @type {any} */ (erro)?.cause?.code ?? /** @type {any} */ (erro)?.code ?? 'ERRO'),
@@ -516,7 +517,7 @@ const rotuloDe = (def, payload) => {
 };
 
 const erroSemInternet = (/** @type {string} */ tipo) => {
-  const erro = new Error('Este registro precisa de internet para ser salvo.');
+  const erro = new Error(t("sync.esteRegistroPrecisaDeInternetParaSer", "Este registro precisa de internet para ser salvo."));
   /** @type {any} */ (erro).code = API_ERROR_CODES.PROVIDER_UNAVAILABLE;
   /** @type {any} */ (erro).tipo = tipo;
   return erro;
@@ -912,7 +913,7 @@ const passada = async () => {
     if (perdida) {
       await precisaDeAtencao(item, {
         codigo: 'REFERENCIA_DESCARTADA',
-        mensagem: 'Este registro dependia de outro que foi descartado da fila.',
+        mensagem: t("sync.esteRegistroDependiaDeOutroQueFoi", "Este registro dependia de outro que foi descartado da fila."),
         em: new Date(agora()).toISOString(),
       });
       continue;
@@ -928,7 +929,7 @@ const passada = async () => {
     const naoMontou = (erro) =>
       precisaDeAtencao(/** @type {ItemDaFila} */ (item), {
         codigo: erro instanceof ErroDeReferencia ? 'REFERENCIA_SEM_VALOR' : 'MIGRACAO_FALHOU',
-        mensagem: 'Não foi possível montar este registro para envio.',
+        mensagem: t("sync.naoFoiPossivelMontarEsteRegistroPara", "Não foi possível montar este registro para envio."),
         em: new Date(agora()).toISOString(),
       });
     // Confere antes de tomar o item (com o payload leve): o que não dá para montar vai para "precisa de atenção"
@@ -977,7 +978,7 @@ const passada = async () => {
       // A foto ou o áudio guardado não abre no aparelho: a pessoa decide ("Tentar de novo" ou "Excluir").
       await precisaDeAtencao(item, {
         codigo: 'ARQUIVO_ILEGIVEL',
-        mensagem: 'Não foi possível ler a foto ou o áudio deste registro no aparelho.',
+        mensagem: t("sync.naoFoiPossivelLerAFotoOu", "Não foi possível ler a foto ou o áudio deste registro no aparelho."),
         em: new Date(agora()).toISOString(),
       });
       continue;
@@ -1022,7 +1023,7 @@ const passada = async () => {
         // Antes nada era gravado e a fila ficava "aguardando" sem explicação.
         await gravarSeAindaNaFila({
           ...item,
-          ultimo_erro: { codigo: 'SESSAO_VENCIDA', mensagem: 'O acesso deste celular venceu: saia e entre de novo para enviar.', em: new Date(agora()).toISOString(), falha: 'sessao' },
+          ultimo_erro: { codigo: 'SESSAO_VENCIDA', mensagem: t("sync.oAcessoDesteCelularVenceuSaiaE", "O acesso deste celular venceu: saia e entre de novo para enviar."), em: new Date(agora()).toISOString(), falha: 'sessao' },
         });
         emitir();
         return fim();

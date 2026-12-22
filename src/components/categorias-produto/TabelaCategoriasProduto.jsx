@@ -7,20 +7,21 @@ import {
 } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { t } from "@/lib/i18n";
 
 export const CATEGORIAS_PRODUTO_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 280 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 280 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     align: "center",
     width: 80,
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "descricao", label: "Descrição", default: false, sortable: false, width: 220 },
+  { id: "descricao", get label() { return t("inventory.descricao", "Descrição"); }, default: false, sortable: false, width: 220 },
 ];
 
 const categoriaCombinaBuscaExport = (categoria, query) => {
@@ -276,7 +277,7 @@ export default function TabelaCategoriasProduto(props) {
                 e.stopPropagation();
                 toggleExpand(item.id);
               }}
-              aria-label={isExp ? "Esconder subcategorias" : "Mostrar subcategorias"}
+              aria-label={isExp ? t("inventory.esconderSubcategorias", "Esconder subcategorias") : t("inventory.mostrarSubcategorias", "Mostrar subcategorias")}
               aria-expanded={Boolean(isExp)}
               // D-PROD-568: alvo de 44 pt (as margens negativas não crescem a linha da tabela) e cores pelos tokens.
               className="-my-2.5 -ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ds-texto-2)] hover:bg-[var(--ds-superficie-2)]"
@@ -288,7 +289,7 @@ export default function TabelaCategoriasProduto(props) {
           )}
           <span
             className={`uppercase ${item.ativo === false ? "text-[var(--ds-texto-3)] line-through" : ""} ${!item.categoria_pai_id || item._hierarquiaAnomala ? "font-semibold" : ""} ${destacar ? "rounded px-0.5 ring-2 ring-[var(--ds-acento)]" : ""}`}
-            title={item._hierarquiaAnomala ? "Hierarquia inconsistente — exibido como raiz" : undefined}
+            title={item._hierarquiaAnomala ? t("inventory.hierarquiaInconsistenteExibidoComoRaiz", "Hierarquia inconsistente — exibido como raiz") : undefined}
           >
             {item.nome || "–"}
           </span>
@@ -313,7 +314,7 @@ export default function TabelaCategoriasProduto(props) {
       <div className="flex min-w-0 flex-col gap-0.5" style={{ paddingLeft: `${(item._depth || 0) * 16}px` }} data-testid="categoria-cartao" data-nivel={item._depth || 0}>
         <span className="ds-linha__titulo">
           <span className={`ds-linha__nome${inativa ? " is-inativo line-through" : ""}${item._depth ? "" : " font-semibold"}`}>{item.nome || "–"}</span>
-          {inativa ? <span className="b1-tag-inativo">Inativo</span> : null}
+          {inativa ? <span className="b1-tag-inativo">{t("common.inativo", "Inativo")}</span> : null}
         </span>
         {detalhe ? <span className="ds-linha__detalhe">{detalhe}</span> : null}
       </div>
@@ -329,7 +330,7 @@ export default function TabelaCategoriasProduto(props) {
       getFieldValue={getCategoriaProdutoFieldValue}
       renderCell={renderCell}
       defaultSortKey="numero"
-      emptyText="Nenhuma categoria encontrada"
+      emptyText={t("inventory.nenhumaCategoriaEncontrada", "Nenhuma categoria encontrada")}
       isLoading={props.isLoading}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}

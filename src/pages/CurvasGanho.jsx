@@ -26,6 +26,7 @@ import {
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { QUERY_OPCOES_CURVAS_GANHO_CATEGORIA } from "@/hooks/useOpcoesCurvaGanhoCategoria";
+import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "curvas-ganho";
 
@@ -57,13 +58,13 @@ export default function CurvasGanho() {
     exportFileName: "curvas-ganho.csv",
     exportColumns: CURVAS_GANHO_COLUNAS,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getCurvaGanhoFieldValue(item, colId),
-    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || "Curva de ganho" : "Nova curva de ganho"),
+    getRecordTitle: (/** @type {any} */ item) => (item?.id ? item.nome || t("livestock.curvaDeGanho", "Curva de ganho") : t("livestock.novaCurvaDeGanho2", "Nova curva de ganho")),
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ e) =>
       [e.nome, e.observacoes].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ e) => ({
       id: String(e.id),
-      label: e.nome || "Curva de ganho",
+      label: e.nome || t("livestock.curvaDeGanho", "Curva de ganho"),
       secondary: undefined,
     }),
     matchRowId: (/** @type {any} */ e, /** @type {string} */ id) => String(e.id) === String(id),
@@ -96,7 +97,7 @@ export default function CurvasGanho() {
   /** @param {string|null|undefined} id */
   const daEmpresaAtual = (id) => Boolean(id) && id === empresaAtual.current;
   const avisarEmpresaAnterior = () =>
-    notifyInfo("Gravação concluída", "A gravação feita na fazenda anterior foi concluída.");
+    notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("common.aGravacaoFeitaNaFazendaAnteriorFoi", "A gravação feita na fazenda anterior foi concluída."));
   const invalidar = () => {
     queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
     // D-PROD-195: o seletor de curva da Categoria de Manejo tem chave própria.
@@ -122,9 +123,9 @@ export default function CurvasGanho() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Curva de ganho cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("livestock.curvaDeGanhoCadastrada", "Curva de ganho cadastrada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a curva de ganho.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("livestock.naoFoiPossivelSalvarACurvaDe", "Não foi possível salvar a curva de ganho."))),
   });
 
   const updateMutation = useMutation({
@@ -144,9 +145,9 @@ export default function CurvasGanho() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Curva de ganho atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("livestock.curvaDeGanhoAtualizada", "Curva de ganho atualizada"));
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a curva de ganho.")),
+    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("livestock.naoFoiPossivelSalvarACurvaDe", "Não foi possível salvar a curva de ganho."))),
   });
 
   const deleteMutation = useMutation({
@@ -165,19 +166,19 @@ export default function CurvasGanho() {
         }
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Curva de ganho excluída" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("livestock.curvaDeGanhoExcluida", "Curva de ganho excluída") });
       }
       if (bloqueados.length) {
         // D-PROD-195: curva ligada a categoria de manejo diz quantas a usam.
-        notifyError("Atenção", mensagemExclusaoBloqueada(bloqueados));
+        notifyError(t("common.atencao", "Atenção"), mensagemExclusaoBloqueada(bloqueados));
       }
     },
-    onError: (err) => notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+    onError: (err) => notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (/** @type {any} */ data) => {
     if (!empresaId) {
-      notifyWarning("Atenção", "Selecione uma fazenda antes de gravar.");
+      notifyWarning(t("common.atencao", "Atenção"), t("common.selecioneUmaFazendaAntesDeGravar", "Selecione uma fazenda antes de gravar."));
       return;
     }
     if (controller.editingItem?.id) {
@@ -197,14 +198,14 @@ export default function CurvasGanho() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as curvas de ganho. Verifique sua conexão e tente novamente.",
+        t("livestock.naoFoiPossivelCarregarAsCurvasDe2", "Não foi possível carregar as curvas de ganho. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
 
   const aviso = empresaId ? null : (
     <AvisoGestao testId="curvas-ganho-sem-fazenda">
-      Selecione uma fazenda no topo da tela para ver e cadastrar curvas de ganho.
+      {t("livestock.selecioneUmaFazendaNoTopoDaTela2", "Selecione uma fazenda no topo da tela para ver e cadastrar curvas de ganho.")}
     </AvisoGestao>
   );
 
@@ -212,8 +213,8 @@ export default function CurvasGanho() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Curvas de Ganho"
-      searchPlaceholder="Buscar curvas de ganho…"
+      workspaceTitle={t("livestock.curvasDeGanho", "Curvas de Ganho")}
+      searchPlaceholder={t("livestock.buscarCurvasDeGanho", "Buscar curvas de ganho…")}
       formId={FORMULARIO_CURVA_GANHO_ID}
       columnsForCardsToolbar={CURVAS_GANHO_COLUNAS}
       controller={screenController}
@@ -224,9 +225,9 @@ export default function CurvasGanho() {
       showEdit={podeGravar}
       showDelete={podeGravar}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir esta curva de ganho?",
-        descriptionMany: (/** @type {number} */ n) => `Deseja realmente excluir ${n} curvas de ganho selecionadas?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("livestock.desejaRealmenteExcluirEstaCurvaDeGanho", "Deseja realmente excluir esta curva de ganho?"),
+        descriptionMany: (/** @type {number} */ n) => t("livestock.desejaRealmenteExcluirCurvasDeGanhoSelecionadas", "Deseja realmente excluir {{n}} curvas de ganho selecionadas?", { n }),
       }}
       recordForm={
         <FormularioCurvaGanho
@@ -244,7 +245,7 @@ export default function CurvasGanho() {
       listSlot={
         <TabelaCurvasGanho
           rows={controller.visibleRows}
-          emptyText={empresaId ? "Nenhuma curva de ganho encontrada" : "Selecione uma fazenda"}
+          emptyText={empresaId ? t("livestock.nenhumaCurvaDeGanhoEncontrada", "Nenhuma curva de ganho encontrada") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
           onEdit={controller.handleEdit}
           onDelete={controller.handleRequestDelete}
           isLoading={controller.isLoading}

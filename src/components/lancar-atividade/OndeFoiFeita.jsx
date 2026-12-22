@@ -9,6 +9,7 @@ import { LancLoteAdicionar } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { numeroBr, q4 } from "@/components/lancar-atividade/regrasDaTela";
+import { t, tn } from "@/lib/i18n";
 
 /** O servidor aceita de 2 a 20 pastos num lançamento em lote (D-PROD-560). */
 export const PASTOS_POR_VEZ_MAX = 20;
@@ -31,8 +32,8 @@ export const ONDE_SEM_AREAS = "sem_areas";
 
 /** As duas opções de onde foi feita. */
 const OPCOES_ONDE = Object.freeze([
-  { id: ONDE_COM_AREAS, rotulo: "Com áreas" },
-  { id: ONDE_SEM_AREAS, rotulo: "Sem áreas" },
+  { id: ONDE_COM_AREAS, get rotulo() { return t("activities.comAreas", "Com áreas"); } },
+  { id: ONDE_SEM_AREAS, get rotulo() { return t("activities.semAreas", "Sem áreas"); } },
 ]);
 
 const SEM_SETOR = "__sem_setor__";
@@ -44,7 +45,7 @@ export const haDoPasto = (area) => (Number(area?.tamanho_hectares) > 0 ? Number(
 export const notaDosPastos = (areas) => {
   const n = areas.length;
   const total = q4(areas.reduce((t, a) => t + (haDoPasto(a) ?? 0), 0));
-  return `${n} ${n === 1 ? "pasto" : "pastos"}, ${numeroBr(total)} ha no total.`;
+  return t("activities.pastosHaNoTotal", { one: "{{count}} pasto, {{total}} ha no total.", other: "{{count}} pastos, {{total}} ha no total." }, { count: n, total: numeroBr(total) });
 };
 
 /**
@@ -52,7 +53,7 @@ export const notaDosPastos = (areas) => {
  */
 export function SegmentoOnde({ valor, onMudar, travado = false }) {
   return (
-    <div className="mk-ati-sa__seg" role="radiogroup" aria-label="Onde foi feita" data-testid="atividade-onde">
+    <div className="mk-ati-sa__seg" role="radiogroup" aria-label={t("activities.ondeFoiFeita", "Onde foi feita")} data-testid="atividade-onde">
       {OPCOES_ONDE.map((o) => (
         <button
           key={o.id}
@@ -101,7 +102,7 @@ export default function OndeFoiFeita({
   if (centroId && !opcoesCentro.some((o) => o.id === String(centroId))) opcoesCentro.unshift({ id: String(centroId), rotulo: String(centroNome || "—").toUpperCase(), detalhe: null });
   const atual = opcoesCentro.find((o) => o.id === String(centroId));
   return (
-    <Cartao titulo="Onde foi feita" testId="atividade-onde-cartao">
+    <Cartao titulo={t("activities.ondeFoiFeita", "Onde foi feita")} testId="atividade-onde-cartao">
       {travado && onde === ONDE_SEM_AREAS ? null : <SegmentoOnde valor={onde} onMudar={onOnde} travado={travado} />}
       <div className="mk-ati-sa__seg-corpo">
         {onde === ONDE_COM_AREAS ? (
@@ -113,7 +114,7 @@ export default function OndeFoiFeita({
                     {String(a.nome || "").toUpperCase()}
                     {haDoPasto(a) !== null ? <span className="mk-ati-sa__pilula-ha">{numeroBr(haDoPasto(a))} ha</span> : null}
                     {!travado ? (
-                      <button type="button" className="mk-ati-sa__pilula-tirar" aria-label={`Tirar ${a.nome}`} onClick={() => onAreaIds(areaIds.filter((id) => String(id) !== String(a.id)))}>
+                      <button type="button" className="mk-ati-sa__pilula-tirar" aria-label={t("activities.tirar2", "Tirar {{nome}}", { nome: a.nome })} onClick={() => onAreaIds(areaIds.filter((id) => String(id) !== String(a.id)))}>
                         <X size={12} aria-hidden />
                       </button>
                     ) : null}
@@ -122,32 +123,32 @@ export default function OndeFoiFeita({
               </div>
             ) : (
               <div className={`mk-ati-sa__vazio${erroPastos ? " is-erro" : ""}`} data-testid="atividade-pastos-vazio">
-                Escolha um ou mais pastos.
+                {t("activities.escolhaUmOuMaisPastos", "Escolha um ou mais pastos.")}
               </div>
             )}
-            {!travado ? <LancLoteAdicionar onClick={() => setFolha(true)} testId="atividade-add-pasto">Pasto</LancLoteAdicionar> : null}
+            {!travado ? <LancLoteAdicionar onClick={() => setFolha(true)} testId="atividade-add-pasto">{t("activities.pasto", "Pasto")}</LancLoteAdicionar> : null}
             {escolhidas.length ? <Nota testId="atividade-pastos-nota">{notaDosPastos(escolhidas)}</Nota> : null}
             {avisoPastos ? <Nota alerta testId="atividade-pastos-aviso">{avisoPastos}</Nota> : null}
           </>
         ) : (
           <>
             {travado ? (
-              <CampoEscolha rotulo="Centro de custo" travado textoTravado={atual?.rotulo || String(centroNome || "—").toUpperCase()} valor={String(centroId || "")} opcoes={[]} onEscolher={() => {}} testId="atividade-centro-custo-travado" />
+              <CampoEscolha rotulo={t("activities.centroDeCusto", "Centro de custo")} travado textoTravado={atual?.rotulo || String(centroNome || "—").toUpperCase()} valor={String(centroId || "")} opcoes={[]} onEscolher={() => {}} testId="atividade-centro-custo-travado" />
             ) : (
               <CampoEscolha
-                rotulo="Centro de custo"
+                rotulo={t("activities.centroDeCusto", "Centro de custo")}
                 obrigatorio
                 valor={String(centroId || "")}
                 opcoes={opcoesCentro}
                 onEscolher={(id) => onCentro({ id, nome: centros.find((c) => String(c.id) === id)?.nome || "" })}
-                vazio={carregandoCentros ? "Carregando…" : "Escolher o centro de custo"}
+                vazio={carregandoCentros ? t("common.carregando", "Carregando…") : t("activities.escolherOCentroDeCusto", "Escolher o centro de custo")}
                 erro={erroCentro}
                 testId="atividade-centro-custo"
-                dica="Pesquisar centro de custo…"
-                textoVazio="Nenhum centro de custo ativo"
+                dica={t("activities.pesquisarCentroDeCusto", "Pesquisar centro de custo…")}
+                textoVazio={t("activities.nenhumCentroDeCustoAtivo", "Nenhum centro de custo ativo")}
               />
             )}
-            {notaDaMaquina ? <Nota testId="atividade-centro-da-maquina">Veio da máquina {notaDaMaquina}. Dá para trocar na lista.</Nota> : null}
+            {notaDaMaquina ? <Nota testId="atividade-centro-da-maquina">{tn("activities.veioDaMaquinaDaParaTrocarNa", "Veio da máquina {{notaDaMaquina}}. Dá para trocar na lista.", { notaDaMaquina })}</Nota> : null}
           </>
         )}
       </div>
@@ -158,7 +159,7 @@ export default function OndeFoiFeita({
 
 /** "SETOR · 12 ha" (o detalhe da linha na lista do sistema; a pesquisa do sistema acha pelo setor). @param {any} a */
 export const detalheDoPasto = (a) => {
-  const setor = a?.setor_id ? String(a.setor_nome || "Setor").toUpperCase() : "Sem setor";
+  const setor = a?.setor_id ? String(a.setor_nome || t("activities.setor", "Setor")).toUpperCase() : t("activities.semSetor", "Sem setor");
   return haDoPasto(a) !== null ? `${setor} · ${numeroBr(haDoPasto(a))} ha` : setor;
 };
 
@@ -176,7 +177,7 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
   const setores = [];
   for (const a of ativas) {
     const id = a.setor_id ? String(a.setor_id) : SEM_SETOR;
-    if (!setores.some((s) => s.id === id)) setores.push({ id, nome: id === SEM_SETOR ? "Sem setor" : String(a.setor_nome || "Setor").toUpperCase() });
+    if (!setores.some((s) => s.id === id)) setores.push({ id, nome: id === SEM_SETOR ? t("activities.semSetor", "Sem setor") : String(a.setor_nome || t("activities.setor", "Setor")).toUpperCase() });
   }
   setores.sort((x, y) => (x.id === SEM_SETOR ? 1 : y.id === SEM_SETOR ? -1 : x.nome.localeCompare(y.nome, "pt-BR", { numeric: true })));
   const termo = busca.trim();
@@ -193,36 +194,36 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
   const celular = useCelular();
   const noSistema = useListaDoSistema({
     aberta: celular,
-    titulo: "Pastos",
+    titulo: t("activities.pastos", "Pastos"),
     multipla: true,
-    dica: "Pesquisar pasto…",
-    vazio: "Nenhum pasto",
+    dica: t("activities.pesquisarPasto2", "Pesquisar pasto…"),
+    vazio: t("activities.nenhumPasto", "Nenhum pasto"),
     opcoes: [...ativas]
       .sort((x, y) => String(x.nome || "").localeCompare(String(y.nome || ""), "pt-BR", { numeric: true }))
       .map((a) => ({ id: String(a.id), rotulo: String(a.nome || "").toUpperCase(), detalhe: detalheDoPasto(a), desativada: noLimite && !marcado(a) })),
     marcados: marcados.map(String),
-    rodape: noLimite ? `Dá para escolher até ${PASTOS_POR_VEZ_MAX} pastos de uma vez.` : undefined,
+    rodape: noLimite ? t("activities.daParaEscolherAtePastosDeUma", "Dá para escolher até {{PASTOS_POR_VEZ_MAX}} pastos de uma vez.", { PASTOS_POR_VEZ_MAX }) : undefined,
     aoMarcar: (ids) => onMarcados(ids.slice(0, PASTOS_POR_VEZ_MAX)),
     aoFechar: onFechar,
   });
   if (noSistema) return null;
   return (
-    <MobileSheet open onClose={onFechar} label="Pastos" title="Pastos">
+    <MobileSheet open onClose={onFechar} label={t("activities.pastos", "Pastos")} title={t("activities.pastos", "Pastos")}>
       <B1FolhaDeLista>
-        <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo="pasto" />
+        <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo={t("activities.pasto2", "pasto")} />
         {setores.length > 1 ? (
           <>
-            <div className="b1l-secao">Setor</div>
-            <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label="Setor">
-              <button type="button" role="radio" aria-checked={!setor} className={`mk-mv__setor${!setor ? " is-on" : ""}`} onClick={() => setSetor("")}>Todos</button>
+            <div className="b1l-secao">{t("activities.setor", "Setor")}</div>
+            <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label={t("activities.setor", "Setor")}>
+              <button type="button" role="radio" aria-checked={!setor} className={`mk-mv__setor${!setor ? " is-on" : ""}`} onClick={() => setSetor("")}>{t("common.todos", "Todos")}</button>
               {setores.map((s) => (
                 <button key={s.id} type="button" role="radio" aria-checked={s.id === setor} className={`mk-mv__setor${s.id === setor ? " is-on" : ""}`} onClick={() => setSetor(s.id)}>{s.nome}</button>
               ))}
             </div>
           </>
         ) : null}
-        {noLimite ? <Nota testId="atividade-pastos-limite">Dá para escolher até {PASTOS_POR_VEZ_MAX} pastos de uma vez.</Nota> : null}
-        <B1OpcoesDaLista rotulo="Pastos" varias vazio={termo ? "Nenhum resultado" : "Nenhum pasto"} testId="atividade-pastos-lista">
+        {noLimite ? <Nota testId="atividade-pastos-limite">{tn("activities.daParaEscolherAtePastosDeUma", "Dá para escolher até {{PASTOS_POR_VEZ_MAX}} pastos de uma vez.", { PASTOS_POR_VEZ_MAX })}</Nota> : null}
+        <B1OpcoesDaLista rotulo={t("activities.pastos", "Pastos")} varias vazio={termo ? t("common.nenhumResultado", "Nenhum resultado") : t("activities.nenhumPasto", "Nenhum pasto")} testId="atividade-pastos-lista">
           {lista.map((a) => (
             <B1OpcaoDaLista
               key={a.id}
@@ -238,7 +239,7 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
       </B1FolhaDeLista>
       <div className="mk-ati-sa__pronto">
         <button type="button" className="ds-botao ds-botao--principal" onClick={onFechar} data-testid="atividade-pastos-pronto">
-          Pronto{marcados.length ? ` (${marcados.length})` : ""}
+          {tn("activities.pronto", "Pronto{{valor}}", { valor: marcados.length ? ` (${marcados.length})` : "" })}
         </button>
       </div>
     </MobileSheet>

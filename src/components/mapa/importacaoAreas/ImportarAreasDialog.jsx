@@ -35,6 +35,8 @@ import { API_ERROR_CODES, getApiErrorMessage, hasApiErrorCode } from "@/apis/_co
 import PreviaImportacaoMapa from "./PreviaImportacaoMapa";
 import LinhaImportacao, { ROTULOS, SEM_PENDENCIAS, pendenciasDaLinha } from "./LinhaImportacao";
 import SeletorImportacao from "./SeletorImportacao";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 // Componentes shadcn (forwardRef sem tipos de props no checkJs legado): o
 // alias `any` evita dívida nova no gate:types sem mexer nos componentes base.
@@ -211,18 +213,18 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     void confirmar(
       tipo === "desconhecido"
         ? {
-            titulo: "O resultado ainda é desconhecido",
+            titulo: t("maps.oResultadoAindaEDesconhecido", "O resultado ainda é desconhecido"),
             descricao:
-              "O resultado ainda é desconhecido; áreas podem já ter sido criadas. Se sair agora, a verificação com a mesma chave se perde e esta tela não poderá confirmar o que aconteceu — confira a lista de áreas antes de importar de novo.",
-            textoConfirmar: "Sair sem confirmar",
-            textoCancelar: "Continuar verificando",
+              t("maps.oResultadoAindaEDesconhecidoAreasPodem", "O resultado ainda é desconhecido; áreas podem já ter sido criadas. Se sair agora, a verificação com a mesma chave se perde e esta tela não poderá confirmar o que aconteceu — confira a lista de áreas antes de importar de novo."),
+            textoConfirmar: t("maps.sairSemConfirmar", "Sair sem confirmar"),
+            textoCancelar: t("maps.continuarVerificando", "Continuar verificando"),
             perigo: true,
           }
         : {
-            titulo: "Há áreas que ainda não foram importadas",
-            descricao: `${gravadas.size} área(s) de lotes anteriores já foram gravadas e continuam gravadas. ${restantesImportaveis} área(s) restantes ainda não foram gravadas e as edições delas serão perdidas.`,
-            textoConfirmar: "Sair mesmo assim",
-            textoCancelar: "Cancelar",
+            titulo: t("maps.haAreasQueAindaNaoForamImportadas", "Há áreas que ainda não foram importadas"),
+            descricao: t("maps.areaSDeLotesAnterioresJaForam", "{{size}} área(s) de lotes anteriores já foram gravadas e continuam gravadas. {{restantesImportaveis}} área(s) restantes ainda não foram gravadas e as edições delas serão perdidas.", { size: gravadas.size, restantesImportaveis }),
+            textoConfirmar: t("maps.sairMesmoAssim", "Sair mesmo assim"),
+            textoCancelar: t("common.cancelar", "Cancelar"),
             perigo: true,
           }
     ).then((ok) => {
@@ -270,13 +272,13 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     }
     if (lido.contagem.areas === 0) {
       setErroArquivo(
-        `Nenhum polígono importável: ${lido.contagem.ignorados} ponto(s)/linha(s) ignorado(s) e ${lido.contagem.invalidos} elemento(s) inválido(s). ` +
+        t("maps.nenhumPoligonoImportavelPontoSLinhaS", "Nenhum polígono importável: {{ignorados}} ponto(s)/linha(s) ignorado(s) e {{invalidos}} elemento(s) inválido(s). ", { ignorados: lido.contagem.ignorados, invalidos: lido.contagem.invalidos }) +
           (lido.itens.find((i) => i.situacao === "invalido")?.motivo ?? "")
       );
       return;
     }
     const novas = lido.itens.filter((i) => i.situacao === "area").map(linhaDoItem);
-    setArquivo({ nome: nomeArquivo || "Texto colado", tamanho, formato: lido.formato === "kml" ? "KML" : "GeoJSON" });
+    setArquivo({ nome: nomeArquivo || t("maps.textoColado", "Texto colado"), tamanho, formato: lido.formato === "kml" ? "KML" : "GeoJSON" });
     setLeitura(lido);
     setEmpresaDoArquivo(empresaAtual);
     setLinhas(novas);
@@ -290,11 +292,11 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     if (!file) return;
     // D-PROD-567: no iPhone o seletor abre sem filtro; a extensão é conferida aqui (igual em todo lugar).
     if (!EXTENSOES_DO_SELETOR.some((ext) => String(file.name ?? "").toLowerCase().endsWith(ext))) {
-      setErroArquivo("Escolha um arquivo .kml, .kmz, .geojson ou .json");
+      setErroArquivo(t("maps.escolhaUmArquivoKmlKmzGeojsonOu", "Escolha um arquivo .kml, .kmz, .geojson ou .json"));
       return;
     }
     if (file.size > LIMITES_ARQUIVO.maxBytes) {
-      setErroArquivo(`Arquivo de ${formatarBytes(file.size)}: o máximo é ${formatarBytes(LIMITES_ARQUIVO.maxBytes)}. Divida o arquivo.`);
+      setErroArquivo(t("maps.arquivoDeOMaximoEDividaO", "Arquivo de {{size}}: o máximo é {{maxBytes}}. Divida o arquivo.", { size: formatarBytes(file.size), maxBytes: formatarBytes(LIMITES_ARQUIVO.maxBytes) }));
       return;
     }
     try {
@@ -310,7 +312,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
       }
       processarTexto(file.name, await file.text(), file.size);
     } catch {
-      setErroArquivo("Não foi possível ler o arquivo.");
+      setErroArquivo(t("maps.naoFoiPossivelLerOArquivo", "Não foi possível ler o arquivo."));
     }
   };
 
@@ -458,17 +460,17 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     ? linhasSelecionadas.filter((l) => pendenciasServidor(l.ref).length > 0).length
     : 0;
   const bloqueios = [];
-  if (!online) bloqueios.push("Sem conexão: a importação precisa do servidor. O rascunho fica nesta tela enquanto ela estiver aberta.");
-  if (empresaMudou) bloqueios.push("A empresa selecionada mudou depois que o arquivo foi lido. Recomece a importação.");
-  if (selecionadas.size === 0) bloqueios.push("Selecione ao menos uma área.");
+  if (!online) bloqueios.push(t("maps.semConexaoAImportacaoPrecisaDoServidor", "Sem conexão: a importação precisa do servidor. O rascunho fica nesta tela enquanto ela estiver aberta."));
+  if (empresaMudou) bloqueios.push(t("maps.aEmpresaSelecionadaMudouDepoisQueO", "A empresa selecionada mudou depois que o arquivo foi lido. Recomece a importação."));
+  if (selecionadas.size === 0) bloqueios.push(t("maps.selecioneAoMenosUmaArea", "Selecione ao menos uma área."));
   if (selecionadas.size > maxPorLote) {
-    bloqueios.push(`Selecione no máximo ${maxPorLote} áreas por importação (há ${selecionadas.size}). Importe o restante em seguida.`);
+    bloqueios.push(t("maps.selecioneNoMaximoAreasPorImportacaoHa", "Selecione no máximo {{maxPorLote}} áreas por importação (há {{size}}). Importe o restante em seguida.", { maxPorLote, size: selecionadas.size }));
   }
-  if (pendentesNaSelecao > 0) bloqueios.push(`${pendentesNaSelecao} área(s) selecionada(s) com pendência. Corrija ou desmarque.`);
+  if (pendentesNaSelecao > 0) bloqueios.push(t("maps.areaSSelecionadaSComPendenciaCorrija", "{{pendentesNaSelecao}} área(s) selecionada(s) com pendência. Corrija ou desmarque.", { pendentesNaSelecao }));
   if (!conferenciaAtual && pendentesNaSelecao === 0 && selecionadas.size > 0) {
-    bloqueios.push("Confira a seleção no servidor antes de importar.");
+    bloqueios.push(t("maps.confiraASelecaoNoServidorAntesDe", "Confira a seleção no servidor antes de importar."));
   }
-  if (reprovadosNoServidor > 0) bloqueios.push(`${reprovadosNoServidor} área(s) reprovada(s) na conferência do servidor.`);
+  if (reprovadosNoServidor > 0) bloqueios.push(t("maps.areaSReprovadaSNaConferenciaDo", "{{reprovadosNoServidor}} área(s) reprovada(s) na conferência do servidor.", { reprovadosNoServidor }));
   const podeConferir =
     online && !empresaMudou && selecionadas.size > 0 && selecionadas.size <= maxPorLote && pendentesNaSelecao === 0 && estado === "livre";
   const podeImportar = bloqueios.length === 0 && estado === "livre";
@@ -486,11 +488,11 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
       const reprovadas = (r?.itens ?? []).filter((i) => !i.ok).length;
       setMensagem(
         reprovadas > 0
-          ? { tipo: "aviso", texto: `${reprovadas} área(s) com pendência no servidor. Nada foi gravado.` }
-          : { tipo: "ok", texto: `${r?.validas ?? itensDaSelecao.length} área(s) prontas para importar. Nada foi gravado ainda.` }
+          ? { tipo: "aviso", texto: t("maps.areaSComPendenciaNoServidorNada", "{{reprovadas}} área(s) com pendência no servidor. Nada foi gravado.", { reprovadas }) }
+          : { tipo: "ok", texto: t("maps.areaSProntasParaImportarNadaFoi", "{{validas}} área(s) prontas para importar. Nada foi gravado ainda.", { validas: r?.validas ?? itensDaSelecao.length }) }
       );
     } catch (erro) {
-      setMensagem({ tipo: "erro", texto: getApiErrorMessage(erro, "Não foi possível conferir no servidor.") });
+      setMensagem({ tipo: "erro", texto: getApiErrorMessage(erro, t("maps.naoFoiPossivelConferirNoServidor", "Não foi possível conferir no servidor.")) });
     } finally {
       setEstado("livre");
     }
@@ -524,7 +526,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
   };
 
   const MENSAGEM_DESCONHECIDO =
-    "Resultado desconhecido: não houve resposta confirmando a gravação. As áreas deste lote podem já ter sido criadas. Use “Verificar e concluir”: o reenvio usa a mesma chave e o mesmo conteúdo — se já foi gravado, o servidor devolve o resultado sem duplicar.";
+    t("maps.resultadoDesconhecidoNaoHouveRespostaConfirmandoA", "Resultado desconhecido: não houve resposta confirmando a gravação. As áreas deste lote podem já ter sido criadas. Use “Verificar e concluir”: o reenvio usa a mesma chave e o mesmo conteúdo — se já foi gravado, o servidor devolve o resultado sem duplicar.");
 
   /** Envia (ou reenvia) exatamente o pedido congelado. */
   const executarGravacao = async (pedido, eraDesconhecido) => {
@@ -546,14 +548,14 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
         setEstado("livre");
         setMensagem({
           tipo: "erro",
-          texto: `Nenhuma área deste lote foi gravada: o servidor recusou o lote antes de gravar. ${getApiErrorMessage(erro, "")}`.trim(),
+          texto: t("maps.nenhumaAreaDesteLoteFoiGravadaO", "Nenhuma área deste lote foi gravada: o servidor recusou o lote antes de gravar. {{erro}}", { erro: getApiErrorMessage(erro, "") }).trim(),
         });
         return;
       }
       if (tipo === "nao_processada" && !eraDesconhecido) {
         setPendente(null);
         setEstado("livre");
-        setMensagem({ tipo: "erro", texto: `${getApiErrorMessage(erro, "Sessão inválida.")} O lote não foi enviado.` });
+        setMensagem({ tipo: "erro", texto: t("maps.oLoteNaoFoiEnviado", "{{erro}} O lote não foi enviado.", { erro: getApiErrorMessage(erro, t("maps.sessaoInvalida", "Sessão inválida.")) }) });
         return;
       }
       setEstado("desconhecido");
@@ -561,7 +563,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
         tipo: "aviso",
         texto:
           tipo === "nao_processada"
-            ? "A sessão expirou antes de confirmar. Entre de novo e use “Verificar e concluir”. As áreas deste lote podem já ter sido criadas."
+            ? t("maps.aSessaoExpirouAntesDeConfirmarEntre", "A sessão expirou antes de confirmar. Entre de novo e use “Verificar e concluir”. As áreas deste lote podem já ter sido criadas.")
             : MENSAGEM_DESCONHECIDO,
       });
       return;
@@ -593,10 +595,10 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     confirmandoRef.current = true;
     const qtd = selecionadas.size;
     void confirmar({
-      titulo: `Gravar ${qtd} área(s)?`,
-      descricao: `A gravação é tudo ou nada: ou as ${qtd} áreas selecionadas são criadas, ou nenhuma é. Áreas não selecionadas, pontos e linhas do arquivo não são gravados. Nenhuma área existente é alterada.`,
-      textoConfirmar: "Gravar áreas",
-      textoCancelar: "Cancelar",
+      titulo: t("maps.gravarAreaS", "Gravar {{qtd}} área(s)?", { qtd }),
+      descricao: t("maps.aGravacaoETudoOuNadaOu", "A gravação é tudo ou nada: ou as {{qtd}} áreas selecionadas são criadas, ou nenhuma é. Áreas não selecionadas, pontos e linhas do arquivo não são gravados. Nenhuma área existente é alterada.", { qtd }),
+      textoConfirmar: t("maps.gravarAreas", "Gravar áreas"),
+      textoCancelar: t("common.cancelar", "Cancelar"),
     }).then(async (ok) => {
       confirmandoRef.current = false;
       if (ok) await enviarRef.current();
@@ -635,12 +637,12 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
         <DialogContent className="w-[calc(100vw-16px)] max-w-6xl max-h-[94vh] overflow-y-auto overflow-x-hidden p-3 sm:p-4 [&>*]:min-w-0">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm">
-              <Upload className="h-4 w-4 text-[var(--ds-acento-texto)]" /> Importar áreas (KML ou GeoJSON)
+              <Upload className="h-4 w-4 text-[var(--ds-acento-texto)]" /> {t("maps.importarAreasKmlOuGeojson", "Importar áreas (KML ou GeoJSON)")}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              {etapa === "arquivo" && "Etapa 1 de 3 — escolha o arquivo. Nada é gravado nesta etapa."}
-              {etapa === "conferencia" && "Etapa 2 de 3 — confira e complete os dados. Só o botão final grava."}
-              {etapa === "resultado" && "Etapa 3 de 3 — resultado da importação."}
+              {etapa === "arquivo" && t("maps.etapa1De3EscolhaOArquivo", "Etapa 1 de 3 — escolha o arquivo. Nada é gravado nesta etapa.")}
+              {etapa === "conferencia" && t("maps.etapa2De3ConfiraEComplete", "Etapa 2 de 3 — confira e complete os dados. Só o botão final grava.")}
+              {etapa === "resultado" && t("maps.etapa3De3ResultadoDaImportacao", "Etapa 3 de 3 — resultado da importação.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -663,9 +665,9 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 }`}
               >
                 <FileText className="h-8 w-8 text-[var(--ds-texto-3)]" />
-                <p className="text-xs text-[var(--ds-texto)]">Arraste o arquivo aqui ou</p>
+                <p className="text-xs text-[var(--ds-texto)]">{t("maps.arrasteOArquivoAquiOu", "Arraste o arquivo aqui ou")}</p>
                 <Button type="button" size="sm" onClick={() => inputRef.current?.click()}>
-                  Escolher arquivo
+                  {t("maps.escolherArquivo", "Escolher arquivo")}
                 </Button>
                 <input
                   ref={inputRef}
@@ -676,20 +678,20 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   onChange={(e) => lerArquivo(e.target.files?.[0])}
                 />
                 <p className="text-xs text-[var(--ds-texto-2)]">
-                  Aceita .kml e .kmz, .geojson e .json com GeoJSON. Até {formatarBytes(LIMITES_ARQUIVO.maxBytes)} e{" "}
-                  {LIMITES_ARQUIVO.maxElementos} elementos. Só polígonos viram áreas; pontos e linhas são ignorados.
+                  {tn("maps.aceitaKmlEKmzGeojsonEJson", "Aceita .kml e .kmz, .geojson e .json com GeoJSON. Até {{maxBytes}} e{{valor}}", { maxBytes: formatarBytes(LIMITES_ARQUIVO.maxBytes), valor: " " })}
+                  {tn("maps.elementosSoPoligonosViramAreasPontosE", "{{maxElementos}} elementos. Só polígonos viram áreas; pontos e linhas são ignorados.", { maxElementos: LIMITES_ARQUIVO.maxElementos })}
                 </p>
               </div>
 
               <button type="button" className="text-xs text-[var(--ds-acento-texto)] underline max-md:min-h-11 max-md:text-sm" onClick={() => setMostrarColar((v) => !v)}>
-                {mostrarColar ? "Esconder" : "Ou colar o conteúdo do arquivo"}
+                {mostrarColar ? t("maps.esconder", "Esconder") : t("maps.ouColarOConteudoDoArquivo", "Ou colar o conteúdo do arquivo")}
               </button>
               {mostrarColar && (
                 <div className="space-y-2">
                   <Textarea
                     value={textoColado}
                     onChange={(e) => setTextoColado(e.target.value)}
-                    placeholder="Cole aqui um KML (<kml>…) ou um GeoJSON ({ &quot;type&quot;: &quot;FeatureCollection&quot; …})"
+                    placeholder={t("maps.coleAquiUmKmlKmlOuUm", "Cole aqui um KML (<kml>…) ou um GeoJSON ({ \"type\": \"FeatureCollection\" …})")}
                     className="h-32 font-mono text-xs"
                   />
                   <Button
@@ -700,7 +702,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                     disabled={!textoColado.trim()}
                     onClick={() => processarTexto(null, textoColado, new Blob([textoColado]).size)}
                   >
-                    Ler texto colado
+                    {t("maps.lerTextoColado", "Ler texto colado")}
                   </Button>
                 </div>
               )}
@@ -715,19 +717,19 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 <div data-testid="importacao-resumo-arquivo" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 text-xs">
                   <div className="font-semibold text-[var(--ds-texto)]">{arquivo.nome}</div>
                   <div className="text-[var(--ds-texto-2)]">
-                    {arquivo.formato} · {formatarBytes(arquivo.tamanho)} · {leitura.contagem.elementos} elemento(s):{" "}
-                    {leitura.contagem.areas} área(s), {leitura.contagem.ignorados} ignorado(s) (ponto/linha),{" "}
-                    {leitura.contagem.invalidos} inválido(s)
+                    {tn("maps.elementoS", "{{formato}} · {{tamanho}} · {{elementos}} elemento(s):{{valor}}", { formato: arquivo.formato, tamanho: formatarBytes(arquivo.tamanho), elementos: leitura.contagem.elementos, valor: " " })}
+                    {tn("maps.areaSIgnoradoSPontoLinha", "{{areas}} área(s), {{ignorados}} ignorado(s) (ponto/linha),{{valor}}", { areas: leitura.contagem.areas, ignorados: leitura.contagem.ignorados, valor: " " })}
+                    {tn("maps.invalidoS", "{{invalidos}} inválido(s)", { invalidos: leitura.contagem.invalidos })}
                   </div>
                   {leitura.avisosDoArquivo.map((a) => (
                     <div key={a} className="text-[var(--ds-aviso-texto)]">{a}</div>
                   ))}
                   <div className="mt-2 flex justify-end gap-2">
                     <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={reiniciarSeguro}>
-                      Trocar arquivo
+                      {t("maps.trocarArquivo", "Trocar arquivo")}
                     </Button>
                     <Button type="button" size="sm" onClick={() => setEtapa("conferencia")}>
-                      Conferir áreas
+                      {t("maps.conferirAreas", "Conferir áreas")}
                     </Button>
                   </div>
                 </div>
@@ -736,7 +738,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               {/* a saída visível da etapa 1 (no iPhone, tocar fora da janela não é óbvio) */}
               <div data-testid="importacao-acoes-arquivo" className="flex justify-end border-t pt-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => fechar(false)}>
-                  Cancelar
+                  {t("common.cancelar", "Cancelar")}
                 </Button>
               </div>
             </div>
@@ -748,32 +750,32 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-2 text-xs text-[var(--ds-erro)]">
                   <AlertTriangle className="h-4 w-4" />
                   {estado === "desconhecido"
-                    ? "A empresa selecionada mudou, mas a verificação pendente continua na empresa do arquivo. Conclua a verificação antes de recomeçar."
-                    : "A empresa selecionada mudou. Esta conferência não vale mais e a gravação está bloqueada."}
+                    ? t("maps.aEmpresaSelecionadaMudouMasAVerificacao", "A empresa selecionada mudou, mas a verificação pendente continua na empresa do arquivo. Conclua a verificação antes de recomeçar.")
+                    : t("maps.aEmpresaSelecionadaMudouEstaConferenciaNao", "A empresa selecionada mudou. Esta conferência não vale mais e a gravação está bloqueada.")}
                   {!operacaoEmAberto && (
                     <Button type="button" size="sm" variant="outline" className="h-6 text-xs" onClick={reiniciarSeguro}>
-                      Recomeçar
+                      {t("maps.recomecar", "Recomeçar")}
                     </Button>
                   )}
                 </div>
               )}
               {!online && (
                 <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-xs text-[var(--ds-aviso-texto)]">
-                  Sem conexão. Você pode continuar ajustando a tabela; conferir e importar voltam quando a conexão voltar.
+                  {t("maps.semConexaoVocePodeContinuarAjustandoA", "Sem conexão. Você pode continuar ajustando a tabela; conferir e importar voltam quando a conexão voltar.")}
                 </div>
               )}
 
               <div data-testid="importacao-contadores" className="flex min-w-0 flex-wrap gap-1 text-xs">
                 {[
-                  ["Identificados", contadores.identificados, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto)]"],
-                  ["Áreas", contadores.areas, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto)]"],
-                  ["Gravadas", contadores.gravadas, "bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)]"],
-                  ["Válidas", contadores.validas, "bg-[var(--ds-acento-anel)] text-[var(--ds-acento-texto)]"],
-                  ["Pendentes", contadores.pendentes, "bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]"],
-                  ["Possíveis duplicadas", contadores.duplicados, "bg-orange-100 text-orange-800"],
-                  ["Inválidos", contadores.invalidos, "bg-[var(--ds-erro-fundo)] text-[var(--ds-erro)]"],
-                  ["Ignorados (ponto/linha)", contadores.ignorados, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]"],
-                  ["Selecionadas", selecionadas.size, "bg-[var(--ds-info-fundo)] text-[var(--ds-info)]"],
+                  [t("maps.identificados", "Identificados"), contadores.identificados, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto)]"],
+                  [t("maps.areas", "Áreas"), contadores.areas, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto)]"],
+                  [t("maps.gravadas", "Gravadas"), contadores.gravadas, "bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)]"],
+                  [t("maps.validas", "Válidas"), contadores.validas, "bg-[var(--ds-acento-anel)] text-[var(--ds-acento-texto)]"],
+                  [t("activities.pendentes", "Pendentes"), contadores.pendentes, "bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]"],
+                  [t("maps.possiveisDuplicadas", "Possíveis duplicadas"), contadores.duplicados, "bg-orange-100 text-orange-800"],
+                  [t("maps.invalidos2", "Inválidos"), contadores.invalidos, "bg-[var(--ds-erro-fundo)] text-[var(--ds-erro)]"],
+                  [t("maps.ignoradosPontoLinha2", "Ignorados (ponto/linha)"), contadores.ignorados, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]"],
+                  [t("maps.selecionadas", "Selecionadas"), selecionadas.size, "bg-[var(--ds-info-fundo)] text-[var(--ds-info)]"],
                 ].map(([rotulo, valor, cls]) => (
                   <span key={rotulo} className={`rounded-[var(--ds-r-campo)] px-2 py-0.5 ${cls}`}>
                     {rotulo}: <strong data-testid={`contador-${rotulo}`}>{valor}</strong>
@@ -788,12 +790,12 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
 
                 <div className="min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 lg:order-1" data-testid="importacao-massa">
                   <div className="mb-1 text-xs font-semibold text-[var(--ds-texto)]">
-                    Preencher em massa nas {selecionadas.size} área(s) selecionada(s)
+                    {tn("maps.preencherEmMassaNasAreaSSelecionada", "Preencher em massa nas {{size}} área(s) selecionada(s)", { size: selecionadas.size })}
                   </div>
                   <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
                     <label className="text-xs text-[var(--ds-texto-2)]">
-                      Setor
-                      <SeletorImportacao aria-label="Setor em massa" className={selectClass} value={massa.setor_id ?? ""} onChange={(e) => setMassa((m) => ({ ...m, setor_id: e.target.value }))}>
+                      {t("maps.setor", "Setor")}
+                      <SeletorImportacao aria-label={t("maps.setorEmMassa", "Setor em massa")} className={selectClass} value={massa.setor_id ?? ""} onChange={(e) => setMassa((m) => ({ ...m, setor_id: e.target.value }))}>
                         <option value="">—</option>
                         {setores.map((s) => (
                           <option key={s.id} value={s.id}>{s.nome}</option>
@@ -801,44 +803,44 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                       </SeletorImportacao>
                     </label>
                     <label className="text-xs text-[var(--ds-texto-2)]">
-                      Tipo de uso
-                      <SeletorImportacao aria-label="Tipo de uso em massa" className={selectClass} value={massa.tipo_cultura ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_cultura: e.target.value }))}>
+                      {t("maps.tipoDeUso3", "Tipo de uso")}
+                      <SeletorImportacao aria-label={t("maps.tipoDeUsoEmMassa", "Tipo de uso em massa")} className={selectClass} value={massa.tipo_cultura ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_cultura: e.target.value }))}>
                         <option value="">—</option>
                         {TIPOS_USO.map((t) => (
-                          <option key={t} value={t}>{t}</option>
+                          <option key={t} value={t}>{mostrarGravado(t)}</option>
                         ))}
                       </SeletorImportacao>
                     </label>
                     <label className="text-xs text-[var(--ds-texto-2)]">
-                      Tipo de cultura
-                      <SeletorImportacao aria-label="Tipo de cultura em massa" className={selectClass} value={massa.tipo_pastagem ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_pastagem: e.target.value }))}>
+                      {t("maps.tipoDeCultura2", "Tipo de cultura")}
+                      <SeletorImportacao aria-label={t("maps.tipoDeCulturaEmMassa", "Tipo de cultura em massa")} className={selectClass} value={massa.tipo_pastagem ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_pastagem: e.target.value }))}>
                         <option value="">—</option>
                         {TIPOS_CULTURAS.map((t) => (
-                          <option key={t} value={t}>{t}</option>
+                          <option key={t} value={t}>{mostrarGravado(t)}</option>
                         ))}
                       </SeletorImportacao>
                     </label>
                     <label className="text-xs text-[var(--ds-texto-2)]">
-                      Infraestrutura
-                      <SeletorImportacao aria-label="Infraestrutura em massa" className={selectClass} value={massa.tipo_infraestrutura ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_infraestrutura: e.target.value }))}>
+                      {t("maps.infraestrutura", "Infraestrutura")}
+                      <SeletorImportacao aria-label={t("maps.infraestruturaEmMassa", "Infraestrutura em massa")} className={selectClass} value={massa.tipo_infraestrutura ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_infraestrutura: e.target.value }))}>
                         <option value="">—</option>
                         {TIPOS_INFRAESTRUTURA.map((t) => (
-                          <option key={t} value={t}>{t}</option>
+                          <option key={t} value={t}>{mostrarGravado(t)}</option>
                         ))}
                       </SeletorImportacao>
                     </label>
                     <label className="text-xs text-[var(--ds-texto-2)]">
-                      Aproveitamento
-                      <SeletorImportacao aria-label="Aproveitamento em massa" className={selectClass} value={massa.aproveitamento ?? ""} onChange={(e) => setMassa((m) => ({ ...m, aproveitamento: e.target.value }))}>
+                      {t("maps.aproveitamento", "Aproveitamento")}
+                      <SeletorImportacao aria-label={t("maps.aproveitamentoEmMassa", "Aproveitamento em massa")} className={selectClass} value={massa.aproveitamento ?? ""} onChange={(e) => setMassa((m) => ({ ...m, aproveitamento: e.target.value }))}>
                         <option value="">—</option>
                         {APROVEITAMENTO.map((t) => (
-                          <option key={t} value={t}>{t}</option>
+                          <option key={t} value={t}>{mostrarGravado(t)}</option>
                         ))}
                       </SeletorImportacao>
                     </label>
                     <label className="text-xs text-[var(--ds-texto-2)]">
-                      Cor
-                      <SeletorImportacao aria-label="Cor em massa" className={selectClass} value={massa.cor ?? ""} onChange={(e) => setMassa((m) => ({ ...m, cor: e.target.value }))}>
+                      {t("maps.cor", "Cor")}
+                      <SeletorImportacao aria-label={t("maps.corEmMassa", "Cor em massa")} className={selectClass} value={massa.cor ?? ""} onChange={(e) => setMassa((m) => ({ ...m, cor: e.target.value }))}>
                         <option value="">—</option>
                         {CORES_DISPONIVEIS.map((c) => (
                           <option key={c.cor} value={c.cor}>{c.nome}</option>
@@ -846,10 +848,10 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                       </SeletorImportacao>
                     </label>
                     <label className="col-span-2 text-xs text-[var(--ds-texto-2)]">
-                      Área pastejada/arável (ha)
+                      {t("maps.areaPastejadaAravelHa", "Área pastejada/arável (ha)")}
                       <div className="flex gap-1">
                         <SeletorImportacao
-                          aria-label="Modo da área pastejada em massa"
+                          aria-label={t("maps.modoDaAreaPastejadaEmMassa", "Modo da área pastejada em massa")}
                           className={selectClass}
                           value={massa.area_pastejada === "__total__" ? "__total__" : massa.area_pastejada ? "__valor__" : ""}
                           onChange={(e) =>
@@ -857,12 +859,12 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                           }
                         >
                           <option value="">—</option>
-                          <option value="__total__">Igual à área total de cada uma</option>
-                          <option value="__valor__">Valor fixo</option>
+                          <option value="__total__">{t("maps.igualAAreaTotalDeCadaUma", "Igual à área total de cada uma")}</option>
+                          <option value="__valor__">{t("maps.valorFixo", "Valor fixo")}</option>
                         </SeletorImportacao>
                         {massa.area_pastejada && massa.area_pastejada !== "__total__" && (
                           <Input
-                            aria-label="Valor da área pastejada em massa"
+                            aria-label={t("maps.valorDaAreaPastejadaEmMassa", "Valor da área pastejada em massa")}
                             className="h-7 w-24 text-xs max-md:h-11 max-md:text-sm"
                             value={massa.area_pastejada}
                             onChange={(e) => setMassa((m) => ({ ...m, area_pastejada: e.target.value }))}
@@ -873,22 +875,22 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1">
                     <Button type="button" size="sm" className="h-7 text-xs" disabled={travado || selecionadas.size === 0 || camposEmMassaPreenchidos().length === 0} onClick={pedirAplicacaoEmMassa}>
-                      Aplicar à seleção
+                      {t("maps.aplicarASelecao", "Aplicar à seleção")}
                     </Button>
-                    <span className="mx-1 text-xs text-[var(--ds-texto-2)]">Nomes vazios:</span>
-                    <Input aria-label="Prefixo para nomes vazios" className="h-7 w-24 text-xs uppercase max-md:h-11 max-md:text-sm" value={prefixoNome} onChange={(e) => setPrefixoNome(e.target.value)} />
+                    <span className="mx-1 text-xs text-[var(--ds-texto-2)]">{t("maps.nomesVazios", "Nomes vazios:")}</span>
+                    <Input aria-label={t("maps.prefixoParaNomesVazios", "Prefixo para nomes vazios")} className="h-7 w-24 text-xs uppercase max-md:h-11 max-md:text-sm" value={prefixoNome} onChange={(e) => setPrefixoNome(e.target.value)} />
                     <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={travado} onClick={numerarNomesVazios}>
-                      Numerar
+                      {t("maps.numerar", "Numerar")}
                     </Button>
                   </div>
                   {conflitoMassa && (
                     <div role="alert" className="mt-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-xs text-[var(--ds-aviso-texto)]">
-                      {conflitoMassa.qtd} área(s) selecionada(s) já têm valor próprio em{" "}
+                      {tn("maps.areaSSelecionadaSJaTemValor", "{{qtd}} área(s) selecionada(s) já têm valor próprio em{{valor}}", { qtd: conflitoMassa.qtd, valor: " " })}
                       {conflitoMassa.campos.map((c) => ROTULOS[c]).join(", ")}.
                       <div className="mt-1 flex gap-1">
-                        <Button type="button" size="sm" className="h-6 text-xs" onClick={() => aplicarEmMassa(true)}>Sobrescrever</Button>
-                        <Button type="button" size="sm" variant="outline" className="h-6 text-xs" onClick={() => aplicarEmMassa(false)}>Manter valores próprios</Button>
-                        <Button type="button" size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setConflitoMassa(null)}>Cancelar</Button>
+                        <Button type="button" size="sm" className="h-6 text-xs" onClick={() => aplicarEmMassa(true)}>{t("maps.sobrescrever", "Sobrescrever")}</Button>
+                        <Button type="button" size="sm" variant="outline" className="h-6 text-xs" onClick={() => aplicarEmMassa(false)}>{t("maps.manterValoresProprios", "Manter valores próprios")}</Button>
+                        <Button type="button" size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setConflitoMassa(null)}>{t("common.cancelar", "Cancelar")}</Button>
                       </div>
                     </div>
                   )}
@@ -896,26 +898,26 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               </div>
 
               <div className="flex flex-wrap items-center gap-1 text-xs">
-                <Button type="button" size="sm" variant="outline" className="h-6 text-xs" disabled={travado} onClick={() => selecionarTodas(true)}>Marcar todas</Button>
-                <Button type="button" size="sm" variant="outline" className="h-6 text-xs" disabled={travado} onClick={() => selecionarTodas(false)}>Desmarcar todas</Button>
-                <Button type="button" size="sm" variant="outline" className="h-6 text-xs" disabled={travado} onClick={selecionarSoValidas}>Só as sem pendência</Button>
+                <Button type="button" size="sm" variant="outline" className="h-6 text-xs" disabled={travado} onClick={() => selecionarTodas(true)}>{t("maps.marcarTodas", "Marcar todas")}</Button>
+                <Button type="button" size="sm" variant="outline" className="h-6 text-xs" disabled={travado} onClick={() => selecionarTodas(false)}>{t("maps.desmarcarTodas", "Desmarcar todas")}</Button>
+                <Button type="button" size="sm" variant="outline" className="h-6 text-xs" disabled={travado} onClick={selecionarSoValidas}>{t("maps.soAsSemPendencia", "Só as sem pendência")}</Button>
               </div>
 
               <div className="max-h-[42vh] min-w-0 overflow-auto rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
                 <table className="w-full min-w-[960px] text-xs" data-testid="importacao-tabela">
                   <thead className="sticky top-0 z-10 bg-[var(--ds-superficie-2)] text-left text-xs text-[var(--ds-texto-2)]">
                     <tr>
-                      <th className="p-1"><span className="sr-only">Selecionar</span></th>
-                      <th className="p-1">Origem</th>
-                      <th className="p-1">Nome *</th>
-                      <th className="p-1">Setor *</th>
-                      <th className="p-1">Tipo de uso *</th>
-                      <th className="p-1">Área total (ha)</th>
-                      <th className="p-1">Pastejada/arável (ha)</th>
-                      <th className="p-1">Cultura / Infraestrutura</th>
-                      <th className="p-1">Aproveit.</th>
-                      <th className="p-1">Cor</th>
-                      <th className="p-1">Situação</th>
+                      <th className="p-1"><span className="sr-only">{t("common.selecionar2", "Selecionar")}</span></th>
+                      <th className="p-1">{t("maps.origem", "Origem")}</th>
+                      <th className="p-1">{t("maps.nome", "Nome *")}</th>
+                      <th className="p-1">{t("maps.setor2", "Setor *")}</th>
+                      <th className="p-1">{t("maps.tipoDeUso2", "Tipo de uso *")}</th>
+                      <th className="p-1">{t("maps.areaTotalHa", "Área total (ha)")}</th>
+                      <th className="p-1">{t("maps.pastejadaAravelHa", "Pastejada/arável (ha)")}</th>
+                      <th className="p-1">{t("maps.culturaInfraestrutura", "Cultura / Infraestrutura")}</th>
+                      <th className="p-1">{t("maps.aproveit", "Aproveit.")}</th>
+                      <th className="p-1">{t("maps.cor", "Cor")}</th>
+                      <th className="p-1">{t("common.situacao", "Situação")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -943,7 +945,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               {naoImportaveis.length > 0 && (
                 <details className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 text-xs" data-testid="importacao-nao-importaveis">
                   <summary className="cursor-pointer text-[var(--ds-texto)]">
-                    {naoImportaveis.length} elemento(s) não importável(is) — ver motivo
+                    {tn("maps.elementoSNaoImportavelIsVerMotivo", "{{nNaoImportaveis}} elemento(s) não importável(is) — ver motivo", { nNaoImportaveis: naoImportaveis.length })}
                   </summary>
                   <ul className="mt-1 space-y-0.5">
                     {naoImportaveis.map((i) => (
@@ -983,19 +985,19 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
 
               <div data-testid="importacao-acoes" className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-[var(--ds-superficie)] pt-2">
                 <Button type="button" variant="outline" size="sm" disabled={estado === "gravando"} onClick={() => fechar(false)}>
-                  Cancelar
+                  {t("common.cancelar", "Cancelar")}
                 </Button>
                 <Button type="button" variant="outline" size="sm" disabled={estado !== "livre"} onClick={reiniciarSeguro}>
-                  <RotateCcw className="mr-1 h-3 w-3" /> Outro arquivo
+                  <RotateCcw className="mr-1 h-3 w-3" /> {t("maps.outroArquivo", "Outro arquivo")}
                 </Button>
                 {estado === "desconhecido" ? (
                   <Button type="button" size="sm" disabled={!online} onClick={verificarEConcluir}>
-                    Verificar e concluir
+                    {t("maps.verificarEConcluir", "Verificar e concluir")}
                   </Button>
                 ) : (
                   <>
                     <Button type="button" variant="outline" size="sm" disabled={!podeConferir} onClick={conferirSelecao}>
-                      {estado === "conferindo" ? "Conferindo…" : `Conferir seleção (${selecionadas.size})`}
+                      {estado === "conferindo" ? t("maps.conferindo", "Conferindo…") : t("maps.conferirSelecao", "Conferir seleção ({{size}})", { size: selecionadas.size })}
                     </Button>
                     <Button
                       type="button"
@@ -1004,7 +1006,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                       title={bloqueios[0] ?? ""}
                       onClick={pedirGravacao}
                     >
-                      {estado === "gravando" ? "Gravando…" : `Importar ${selecionadas.size} área(s)`}
+                      {estado === "gravando" ? t("maps.gravando", "Gravando…") : t("maps.importarAreaS", "Importar {{size}} área(s)", { size: selecionadas.size })}
                     </Button>
                   </>
                 )}
@@ -1017,22 +1019,20 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               <div role="status" className="flex items-center gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-acento)] bg-[var(--ds-acento-anel)] p-2 text-[var(--ds-acento-texto)]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
-                  Lote {resultado.lote}: {resultado.gravadas} área(s) gravada(s) de uma vez.
-                  {resultado.replay ? " A gravação já tinha sido concluída antes; nada foi duplicado." : ""}
+                  {tn("maps.loteAreaSGravadaSDeUma", "Lote {{lote}}: {{gravadas}} área(s) gravada(s) de uma vez.", { lote: resultado.lote, gravadas: resultado.gravadas })}
+                  {resultado.replay ? t("maps.aGravacaoJaTinhaSidoConcluidaAntes", " A gravação já tinha sido concluída antes; nada foi duplicado.") : ""}
                 </span>
               </div>
               <div data-testid="importacao-acumulado" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 text-[var(--ds-texto)]">
                 <div>
-                  Arquivo: <strong>{leitura?.contagem?.elementos ?? 0}</strong> elemento(s) · áreas importáveis: <strong>{linhas.length}</strong>
+                  {t("maps.arquivo", "Arquivo:")} <strong>{leitura?.contagem?.elementos ?? 0}</strong> {t("maps.elementoSAreasImportaveis", "elemento(s) · áreas importáveis:")} <strong>{linhas.length}</strong>
                 </div>
                 <div>
-                  Já gravadas: <strong data-testid="acumulado-gravadas">{gravadas.size}</strong> em {lotes.length} lote(s) ·
-                  restantes: <strong data-testid="acumulado-restantes">{restantesImportaveis}</strong> · inválidos:{" "}
-                  {leitura?.contagem?.invalidos ?? 0} · ignorados (ponto/linha): {leitura?.contagem?.ignorados ?? 0}
+                  {t("maps.jaGravadas", "Já gravadas:")} <strong data-testid="acumulado-gravadas">{gravadas.size}</strong> {tn("maps.emLoteSRestantes", "em {{nLotes}} lote(s) · restantes:", { nLotes: lotes.length })} <strong data-testid="acumulado-restantes">{restantesImportaveis}</strong> {tn("maps.invalidos", "· inválidos:{{valor}}", { valor: " " })}
+                  {tn("maps.ignoradosPontoLinha", "{{invalidos}} · ignorados (ponto/linha): {{ignorados}}", { invalidos: leitura?.contagem?.invalidos ?? 0, ignorados: leitura?.contagem?.ignorados ?? 0 })}
                 </div>
                 <div className="text-xs text-[var(--ds-texto-2)]">
-                  Cada confirmação grava até {maxPorLote} áreas e é tudo-ou-nada só dentro dela. Lotes já gravados não são
-                  desfeitos por uma confirmação seguinte.
+                  {tn("maps.cadaConfirmacaoGravaAteAreasEE", "Cada confirmação grava até {{maxPorLote}} áreas e é tudo-ou-nada só dentro dela. Lotes já gravados não são desfeitos por uma confirmação seguinte.", { maxPorLote })}
                 </div>
               </div>
               <div className="max-h-[40vh] overflow-auto rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
@@ -1040,10 +1040,10 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   <thead className="bg-[var(--ds-superficie-2)] text-left text-xs text-[var(--ds-texto-2)]">
                     <tr>
                       <th className="p-1">Nº</th>
-                      <th className="p-1">Nome</th>
-                      <th className="p-1">Setor</th>
-                      <th className="p-1 text-right">Área (ha)</th>
-                      <th className="p-1">Origem</th>
+                      <th className="p-1">{t("common.nome", "Nome")}</th>
+                      <th className="p-1">{t("maps.setor", "Setor")}</th>
+                      <th className="p-1 text-right">{t("maps.areaHa", "Área (ha)")}</th>
+                      <th className="p-1">{t("maps.origem", "Origem")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1061,14 +1061,14 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               </div>
               <div className="flex flex-wrap justify-end gap-2 border-t pt-2">
                 <Button type="button" variant="outline" size="sm" onClick={reiniciarSeguro}>
-                  Importar outro arquivo
+                  {t("maps.importarOutroArquivo", "Importar outro arquivo")}
                 </Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => fechar(false)}>
-                  Ver áreas cadastradas
+                  {t("maps.verAreasCadastradas", "Ver áreas cadastradas")}
                 </Button>
                 {restantesImportaveis > 0 && (
                   <Button type="button" size="sm" onClick={continuarComRestantes}>
-                    Continuar com áreas restantes ({restantesImportaveis})
+                    {tn("maps.continuarComAreasRestantes", "Continuar com áreas restantes ({{restantesImportaveis}})", { restantesImportaveis })}
                   </Button>
                 )}
               </div>

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Categoria oficial DERIVADA de uma categoria de manejo — MAIKE-CATEGORIA-MANEJO-ENXUGAR.
  *
@@ -15,10 +16,10 @@
  * e a categoria oficial de cada sexo nela.
  */
 export const FAIXAS_CATEGORIA_OFICIAL = Object.freeze([
-  Object.freeze({ de: 0, ate: 12, MACHO: 'Bezerro 0 a 12 meses', FEMEA: 'Bezerra 0 a 12 meses' }),
-  Object.freeze({ de: 13, ate: 24, MACHO: 'Garrote 13 a 24 meses', FEMEA: 'Novilha 13 a 24 meses' }),
-  Object.freeze({ de: 25, ate: 36, MACHO: 'Boi 25 a 36 meses', FEMEA: 'Vaca 25 a 36 meses' }),
-  Object.freeze({ de: 37, ate: null, MACHO: 'Touro + 36 meses', FEMEA: 'Vaca + 36 meses' }),
+  Object.freeze({ de: 0, ate: 12, MACHO: "Bezerro 0 a 12 meses", FEMEA: "Bezerra 0 a 12 meses" }),
+  Object.freeze({ de: 13, ate: 24, MACHO: "Garrote 13 a 24 meses", FEMEA: "Novilha 13 a 24 meses" }),
+  Object.freeze({ de: 25, ate: 36, MACHO: "Boi 25 a 36 meses", FEMEA: "Vaca 25 a 36 meses" }),
+  Object.freeze({ de: 37, ate: null, MACHO: "Touro + 36 meses", FEMEA: "Vaca + 36 meses" }),
 ]);
 
 /** As 8 categorias oficiais, na ordem do servidor (`CATEGORIAS_OFICIAIS`): faixa a faixa, macho e fêmea. */
@@ -84,11 +85,11 @@ export const derivaCategoriaOficial = (categoria, oficial) => {
  * delas; toda faixa cabe inteira numa faixa oficial (0–8 e 9–12 → 0–12).
  */
 export const FAIXAS_IDADE_CATEGORIA_MANEJO = Object.freeze([
-  Object.freeze({ rotulo: '0 a 8 meses', idade_minima_meses: 0, idade_maxima_meses: 8 }),
-  Object.freeze({ rotulo: '9 a 12 meses', idade_minima_meses: 9, idade_maxima_meses: 12 }),
-  Object.freeze({ rotulo: '13 a 24 meses', idade_minima_meses: 13, idade_maxima_meses: 24 }),
-  Object.freeze({ rotulo: '25 a 36 meses', idade_minima_meses: 25, idade_maxima_meses: 36 }),
-  Object.freeze({ rotulo: 'Maior que 36 meses', idade_minima_meses: 37, idade_maxima_meses: null }),
+  Object.freeze({ get rotulo() { return t("livestock.n0A8Meses", "0 a 8 meses"); }, idade_minima_meses: 0, idade_maxima_meses: 8 }),
+  Object.freeze({ get rotulo() { return t("livestock.n9A12Meses", "9 a 12 meses"); }, idade_minima_meses: 9, idade_maxima_meses: 12 }),
+  Object.freeze({ get rotulo() { return t("livestock.n13A24Meses", "13 a 24 meses"); }, idade_minima_meses: 13, idade_maxima_meses: 24 }),
+  Object.freeze({ get rotulo() { return t("livestock.n25A36Meses", "25 a 36 meses"); }, idade_minima_meses: 25, idade_maxima_meses: 36 }),
+  Object.freeze({ get rotulo() { return t("livestock.maiorQue36Meses", "Maior que 36 meses"); }, idade_minima_meses: 37, idade_maxima_meses: null }),
 ]);
 
 /**
@@ -122,9 +123,9 @@ export const rotuloFaixaIdade = (categoria) => {
   if (faixa) return faixa.rotulo;
   const vazio = (v) => v === null || v === undefined || String(v).trim() === '';
   if (vazio(minima) && vazio(maxima)) return '';
-  if (vazio(maxima)) return `A partir de ${String(minima).trim()} meses`;
-  if (vazio(minima)) return `Até ${String(maxima).trim()} meses`;
-  return `${String(minima).trim()} a ${String(maxima).trim()} meses`;
+  if (vazio(maxima)) return t("livestock.aPartirDeMeses", "A partir de {{minima}} meses", { minima: String(minima).trim() });
+  if (vazio(minima)) return t("livestock.ateMeses", "Até {{maxima}} meses", { maxima: String(maxima).trim() });
+  return t("livestock.aMeses", "{{minima}} a {{maxima}} meses", { minima: String(minima).trim(), maxima: String(maxima).trim() });
 };
 
 /**

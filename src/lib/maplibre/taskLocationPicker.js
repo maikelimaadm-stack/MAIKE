@@ -11,6 +11,7 @@ import {
   latLngToLngLat,
 } from "@/lib/geografia/coords.js";
 import { corExibidaNoMapa } from "./estiloAreas.js";
+import { t } from "@/lib/i18n";
 
 export const TASK_PICKER_SOURCE_IDS = Object.freeze({
   AREAS: "m2b1-areas",
@@ -160,7 +161,7 @@ export function buildTaskPickerAreasCollection(areas) {
       id,
       properties: {
         id,
-        nome: area.nome || area.numero_area || "ÁREA",
+        nome: area.nome || area.numero_area || t("maps.area2", "ÁREA"),
         fill: corExibidaNoMapa(cor),
         cor,
       },

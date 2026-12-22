@@ -23,6 +23,7 @@ import FormularioLocalEstoque, {
   FORMULARIO_LOCAL_ESTOQUE_ID,
 } from "@/components/locais-estoque/FormularioLocalEstoque";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
+import { t } from "@/lib/i18n";
 
 const LOCAIS_STORAGE_KEY = "colunas_locais_estoque";
 
@@ -48,19 +49,19 @@ export default function LocaisEstoque() {
     offlineEntity: "LocalEstoque",
     fetchPage: fetchLocaisPage,
     duplicateLabelField: "nome",
-    searchPlaceholder: "Buscar locais…",
+    searchPlaceholder: t("inventory.buscarLocais", "Buscar locais…"),
     exportFileName: "locais-estoque.csv",
     exportColumns: LOCAIS_ESTOQUE_COLUNAS,
     getExportFieldValue: getLocalEstoqueFieldValue,
     getRecordTitle: (item) =>
-      item?.id ? item.nome || "Local" : "Novo local de estoque",
+      item?.id ? item.nome || t("inventory.local", "Local") : t("inventory.novoLocalDeEstoque", "Novo local de estoque"),
     getRecordCode: (item) =>
       item?.numero_local != null ? String(item.numero_local) : undefined,
     getSearchHaystack: (l) =>
       [l.nome, l.descricao, l.capacidade, l.numero_local].filter(Boolean).join(" "),
     mapSearchSuggestion: (l) => ({
       id: String(l.id),
-      label: l.nome || "Local",
+      label: l.nome || t("inventory.local", "Local"),
       secondary: l.numero_local ? `Nº ${l.numero_local}` : undefined,
     }),
     matchRowId: (l, id) => String(l.id) === String(id),
@@ -108,10 +109,10 @@ export default function LocaisEstoque() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Local cadastrado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.localCadastrado", "Local cadastrado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o local.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarOLocal", "Não foi possível salvar o local."))),
   });
 
   const updateMutation = useMutation({
@@ -122,10 +123,10 @@ export default function LocaisEstoque() {
       queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
       invalidateMapa();
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Local atualizado");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.localAtualizado", "Local atualizado"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o local.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarOLocal", "Não foi possível salvar o local."))),
   });
 
   const deleteMutation = useMutation({
@@ -142,19 +143,19 @@ export default function LocaisEstoque() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Local excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("inventory.localExcluido", "Local excluído") });
       }
       if (bloqueados.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           bloqueados.length === 1
-            ? "1 local não pôde ser excluído: existem registros vinculados."
-            : `${bloqueados.length} locais não puderam ser excluídos: existem registros vinculados.`,
+            ? t("inventory.n1LocalNaoPodeSerExcluidoExistem", "1 local não pôde ser excluído: existem registros vinculados.")
+            : t("inventory.locaisNaoPuderamSerExcluidosExistemRegistros", "{{nBloqueados}} locais não puderam ser excluídos: existem registros vinculados.", { nBloqueados: bloqueados.length }),
         );
       }
     },
     onError: (err) =>
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (data) => {
@@ -177,24 +178,24 @@ export default function LocaisEstoque() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os locais. Verifique sua conexão e tente novamente.",
+        t("inventory.naoFoiPossivelCarregarOsLocaisVerifique", "Não foi possível carregar os locais. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Locais de estoque"
-      searchPlaceholder="Buscar locais…"
+      workspaceTitle={t("inventory.locaisDeEstoque", "Locais de estoque")}
+      searchPlaceholder={t("inventory.buscarLocais", "Buscar locais…")}
       formId={FORMULARIO_LOCAL_ESTOQUE_ID}
       columnsForCardsToolbar={LOCAIS_ESTOQUE_COLUNAS}
       controller={{ ...controller, saving }}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
       deleteDialog={{
-        title: "Confirmar exclusão",
-        descriptionOne: "Deseja excluir este local?",
-        descriptionMany: (n) => `Deseja excluir ${n} locais selecionados?`,
+        title: t("common.confirmarExclusao", "Confirmar exclusão"),
+        descriptionOne: t("inventory.desejaExcluirEsteLocal", "Deseja excluir este local?"),
+        descriptionMany: (n) => t("inventory.desejaExcluirLocaisSelecionados", "Deseja excluir {{n}} locais selecionados?", { n }),
       }}
       recordForm={
         <FormularioLocalEstoque

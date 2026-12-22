@@ -7,6 +7,7 @@ import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 import SimNao from "@/components/common/SimNao";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { decimalNoCampo, soDecimal } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * ATIVIDADES-E2 — as seções "Máquinas" e "Mão de obra" do Lançar.
@@ -237,10 +238,10 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
     setLinhas((lista) => lista.map((l, j) => (j === k ? { ...l, ...patch } : l)));
   };
   return (
-    <section className="col-span-12 min-w-0" aria-label="Máquinas" data-testid="lancar-etapa-maquinas">
-      <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Máquinas</p>
-      <p className={`mb-2 ${TEXTO_FRACO}`}>Digite só a leitura final: a inicial vem da última leitura da máquina.</p>
-      {linhas.length === 0 ? <p className={TEXTO_FRACO}>Nenhuma máquina.</p> : null}
+    <section className="col-span-12 min-w-0" aria-label={t("activities.maquinas", "Máquinas")} data-testid="lancar-etapa-maquinas">
+      <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">{t("activities.maquinas", "Máquinas")}</p>
+      <p className={`mb-2 ${TEXTO_FRACO}`}>{t("activities.digiteSoALeituraFinalAInicial", "Digite só a leitura final: a inicial vem da última leitura da máquina.")}</p>
+      {linhas.length === 0 ? <p className={TEXTO_FRACO}>{t("activities.nenhumaMaquina", "Nenhuma máquina.")}</p> : null}
       <div className="space-y-2">
         {linhas.map((l, k) => {
           const conta = contaDaMaquina(l, leituras.get(String(l.bem_id)));
@@ -248,7 +249,7 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
           const unidade = conta.unidade;
           return (
             <div key={l.chave} className={CARTAO} data-testid={`lancar-etapa-maquina-${k}`}>
-              <B1Field label="Máquina" required span={6} hasValue={Boolean(l.bem_id)} disabled={enviando} error={invalidos.includes(`maquinas.${k}.bem`) ? "Escolha a máquina" : undefined}>
+              <B1Field label={t("activities.maquina", "Máquina")} required span={6} hasValue={Boolean(l.bem_id)} disabled={enviando} error={invalidos.includes(`maquinas.${k}.bem`) ? t("activities.escolhaAMaquina", "Escolha a máquina") : undefined}>
                 <B1Select
                   value={l.bem_id}
                   onChange={(e) => {
@@ -256,12 +257,12 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                     mudar(k, { bem_id: e.target.value, bem_nome: b?.nome || "", leitura_inicial: "", confirmar_salto: false });
                   }}
                   className={B1_FIELD_CTL_CLS}
-                  aria-label={`Máquina ${k + 1}`}
+                  aria-label={t("activities.maquina2", "Máquina {{k}}", { k: k + 1 })}
                   pesquisa="sempre"
                   maiusculas
                   disabled={enviando}
                 >
-                  <option value="">Selecione</option>
+                  <option value="">{t("common.selecione", "Selecione")}</option>
                   {opcoesComGravada(maquinas, l.bem_id, l.bem_nome, nomeComFrota).map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -269,7 +270,7 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                   ))}
                 </B1Select>
               </B1Field>
-              <B1Field label="Implemento" span={5} hasValue={Boolean(l.implemento_bem_id)} disabled={enviando}>
+              <B1Field label={t("activities.implemento", "Implemento")} span={5} hasValue={Boolean(l.implemento_bem_id)} disabled={enviando}>
                 <B1Select
                   value={l.implemento_bem_id}
                   onChange={(e) => {
@@ -277,12 +278,12 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                     mudar(k, { implemento_bem_id: e.target.value, implemento_nome: i?.nome || "" });
                   }}
                   className={B1_FIELD_CTL_CLS}
-                  aria-label={`Implemento da máquina ${k + 1}`}
+                  aria-label={t("activities.implementoDaMaquina", "Implemento da máquina {{k}}", { k: k + 1 })}
                   pesquisa="sempre"
                   maiusculas
                   disabled={enviando}
                 >
-                  <option value="">Nenhum</option>
+                  <option value="">{t("activities.nenhum2", "Nenhum")}</option>
                   {opcoesComGravada(implementos, l.implemento_bem_id, l.implemento_nome, nomeComFrota).map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -294,8 +295,8 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                 <button
                   type="button"
                   className={BOTAO_TIRAR}
-                  aria-label={`Tirar a máquina ${k + 1}`}
-                  title="Tirar máquina"
+                  aria-label={t("activities.tirarAMaquina", "Tirar a máquina {{k}}", { k: k + 1 })}
+                  title={t("activities.tirarMaquina", "Tirar máquina")}
                   disabled={enviando}
                   onClick={() => {
                     limparInvalido("maquinas.");
@@ -307,12 +308,12 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
               </div>
               {conta.precisaInicial ? (
                 <B1Field
-                  label={unidade ? `Leitura inicial (${unidade})` : "Leitura inicial"}
+                  label={unidade ? t("activities.leituraInicial4", "Leitura inicial ({{unidade}})", { unidade }) : t("activities.leituraInicial3", "Leitura inicial")}
                   required
                   span={6}
                   hasValue={Boolean(l.leitura_inicial)}
                   disabled={enviando}
-                  error={invalidos.includes(`maquinas.${k}.inicial`) ? "Informe a leitura inicial" : undefined}
+                  error={invalidos.includes(`maquinas.${k}.inicial`) ? t("activities.informeALeituraInicial", "Informe a leitura inicial") : undefined}
                 >
                   <input
                     type="text"
@@ -322,23 +323,23 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                     className={CTL_NUMERO}
                     disabled={enviando}
                     autoComplete="off"
-                    aria-label={`Leitura inicial da máquina ${k + 1}`}
+                    aria-label={t("activities.leituraInicialDaMaquina", "Leitura inicial da máquina {{k}}", { k: k + 1 })}
                     data-testid={`lancar-etapa-maquina-${k}-inicial`}
                   />
                 </B1Field>
               ) : (
                 <div className="col-span-6 min-w-0 self-center text-[13px] tabular-nums" data-testid={`lancar-etapa-maquina-${k}-inicial-auto`}>
-                  <span className={TEXTO_FRACO}>Leitura inicial: </span>
+                  <span className={TEXTO_FRACO}>{t("activities.leituraInicial2", "Leitura inicial:")} </span>
                   {carregando ? "…" : conta.automatica !== null ? `${textoDoNumero(conta.automatica)} ${unidade}`.trim() : "—"}
                 </div>
               )}
               <B1Field
-                label={unidade ? `Leitura final (${unidade})` : "Leitura final"}
+                label={unidade ? t("activities.leituraFinal3", "Leitura final ({{unidade}})", { unidade }) : t("activities.leituraFinal2", "Leitura final")}
                 required
                 span={6}
                 hasValue={Boolean(l.leitura_final)}
                 disabled={enviando}
-                error={invalidos.includes(`maquinas.${k}.final`) ? "Maior que a inicial" : undefined}
+                error={invalidos.includes(`maquinas.${k}.final`) ? t("activities.maiorQueAInicial", "Maior que a inicial") : undefined}
               >
                 <input
                   type="text"
@@ -348,13 +349,13 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                   className={CTL_NUMERO}
                   disabled={enviando}
                   autoComplete="off"
-                  aria-label={`Leitura final da máquina ${k + 1}`}
+                  aria-label={t("activities.leituraFinalDaMaquina", "Leitura final da máquina {{k}}", { k: k + 1 })}
                   data-testid={`lancar-etapa-maquina-${k}-final`}
                 />
               </B1Field>
               {conta.uso !== null && conta.uso > 0 ? (
                 <p className={`col-span-12 ${TEXTO_FRACO}`} data-testid={`lancar-etapa-maquina-${k}-uso`}>
-                  Uso: {textoDoNumero(conta.uso)} {unidade}
+                  {tn("activities.uso", "Uso: {{uso}} {{unidade}}", { uso: textoDoNumero(conta.uso), unidade })}
                 </p>
               ) : null}
               {conta.saltoGrande ? (
@@ -368,13 +369,13 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                     testId={`lancar-etapa-maquina-${k}-salto`}
                   />
                   <span className="min-w-0">
-                    O uso passa do salto máximo ({textoDoNumero(conta.teto)} {unidade}). Confirmo a leitura.
+                    {tn("activities.oUsoPassaDoSaltoMaximoConfirmo", "O uso passa do salto máximo ({{teto}} {{unidade}}). Confirmo a leitura.", { teto: textoDoNumero(conta.teto), unidade })}
                   </span>
                 </label>
               ) : null}
               {invalidos.includes(`maquinas.${k}.salto`) ? (
                 <p role="alert" className="col-span-12 text-[12px] text-red-700">
-                  Confira a leitura e confirme o salto.
+                  {t("activities.confiraALeituraEConfirmeOSalto", "Confira a leitura e confirme o salto.")}
                 </p>
               ) : null}
             </div>
@@ -383,7 +384,7 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
       </div>
       {podeIncluir ? (
         <B1BotaoDeApoio
-          rotulo="Pôr máquina"
+          rotulo={t("activities.porMaquina", "Pôr máquina")}
           onClick={() =>
             setLinhas((lista) => [
               ...lista,
@@ -406,7 +407,7 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
               }
               data-testid="lancar-etapa-maquina-incluir"
             >
-              <Plus size={16} aria-hidden /> Pôr máquina
+              <Plus size={16} aria-hidden /> {t("activities.porMaquina", "Pôr máquina")}
             </button>
           }
         />
@@ -428,13 +429,13 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
     setLinhas((lista) => lista.map((l, j) => (j === k ? { ...l, ...patch } : l)));
   };
   return (
-    <section className="col-span-12 min-w-0" aria-label="Mão de obra" data-testid="lancar-etapa-mao-de-obra">
-      <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Mão de obra</p>
-      {linhas.length === 0 ? <p className={TEXTO_FRACO}>Ninguém.</p> : null}
+    <section className="col-span-12 min-w-0" aria-label={t("activities.maoDeObra", "Mão de obra")} data-testid="lancar-etapa-mao-de-obra">
+      <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">{t("activities.maoDeObra", "Mão de obra")}</p>
+      {linhas.length === 0 ? <p className={TEXTO_FRACO}>{t("activities.ninguem", "Ninguém.")}</p> : null}
       <div className="space-y-2">
         {linhas.map((l, k) => (
           <div key={l.chave} className={CARTAO} data-testid={`lancar-etapa-pessoa-${k}`}>
-            <B1Field label="Pessoa" required span={12} hasValue={Boolean(l.parceiro_id)} disabled={enviando} error={invalidos.includes(`mao_de_obra.${k}.pessoa`) ? "Escolha a pessoa" : undefined}>
+            <B1Field label={t("activities.pessoa", "Pessoa")} required span={12} hasValue={Boolean(l.parceiro_id)} disabled={enviando} error={invalidos.includes(`mao_de_obra.${k}.pessoa`) ? t("activities.escolhaAPessoa", "Escolha a pessoa") : undefined}>
               <B1Select
                 value={l.parceiro_id}
                 onChange={(e) => {
@@ -443,12 +444,12 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
                   mudar(k, { parceiro_id: e.target.value, parceiro_nome: p?.nome || "", unidade: p?.funcionario_tipo === "DIARISTA" ? "DIARIA" : "HORA" });
                 }}
                 className={B1_FIELD_CTL_CLS}
-                aria-label={`Pessoa ${k + 1}`}
+                aria-label={t("activities.pessoa2", "Pessoa {{k}}", { k: k + 1 })}
                 pesquisa="sempre"
                 maiusculas
                 disabled={enviando}
               >
-                <option value="">Selecione</option>
+                <option value="">{t("common.selecione", "Selecione")}</option>
                 {opcoesComGravada(funcionarios, l.parceiro_id, l.parceiro_nome, (f) => String(f.nome || "").toUpperCase()).map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -456,25 +457,25 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
                 ))}
               </B1Select>
             </B1Field>
-            <B1Field label="Em" required span={5} hasValue disabled={enviando}>
+            <B1Field label={t("activities.em", "Em")} required span={5} hasValue disabled={enviando}>
               <B1Select
                 value={l.unidade}
                 onChange={(e) => mudar(k, { unidade: e.target.value === "DIARIA" ? "DIARIA" : "HORA" })}
                 className={B1_FIELD_CTL_CLS}
-                aria-label={`Horas ou diárias da pessoa ${k + 1}`}
+                aria-label={t("activities.horasOuDiariasDaPessoa", "Horas ou diárias da pessoa {{k}}", { k: k + 1 })}
                 disabled={enviando}
               >
-                <option value="HORA">Horas</option>
-                <option value="DIARIA">Diárias</option>
+                <option value="HORA">{t("activities.horas", "Horas")}</option>
+                <option value="DIARIA">{t("activities.diarias", "Diárias")}</option>
               </B1Select>
             </B1Field>
             <B1Field
-              label={l.unidade === "DIARIA" ? "Diárias" : "Horas"}
+              label={l.unidade === "DIARIA" ? t("activities.diarias", "Diárias") : t("activities.horas", "Horas")}
               required
               span={6}
               hasValue={Boolean(l.quantidade)}
               disabled={enviando}
-              error={invalidos.includes(`mao_de_obra.${k}.quantidade`) ? (l.unidade === "DIARIA" ? `De 0 a ${DIARIAS_MAX}` : "Maior que zero") : undefined}
+              error={invalidos.includes(`mao_de_obra.${k}.quantidade`) ? (l.unidade === "DIARIA" ? t("activities.de0A", "De 0 a {{maximo}}", { maximo: DIARIAS_MAX }) : t("activities.maiorQueZero", "Maior que zero")) : undefined}
             >
               <input
                 type="text"
@@ -484,7 +485,7 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
                 className={CTL_NUMERO}
                 disabled={enviando}
                 autoComplete="off"
-                aria-label={`Quantidade da pessoa ${k + 1}`}
+                aria-label={t("activities.quantidadeDaPessoa", "Quantidade da pessoa {{k}}", { k: k + 1 })}
                 data-testid={`lancar-etapa-pessoa-${k}-quantidade`}
               />
             </B1Field>
@@ -492,8 +493,8 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
               <button
                 type="button"
                 className={BOTAO_TIRAR}
-                aria-label={`Tirar a pessoa ${k + 1}`}
-                title="Tirar pessoa"
+                aria-label={t("activities.tirarAPessoa", "Tirar a pessoa {{k}}", { k: k + 1 })}
+                title={t("activities.tirarPessoa", "Tirar pessoa")}
                 disabled={enviando}
                 onClick={() => {
                   limparInvalido("mao_de_obra.");
@@ -508,7 +509,7 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
       </div>
       {podeIncluir ? (
         <B1BotaoDeApoio
-          rotulo="Pôr pessoa"
+          rotulo={t("activities.porPessoa", "Pôr pessoa")}
           onClick={() => setLinhas((lista) => [...lista, { chave: novaChave("pessoa"), parceiro_id: "", parceiro_nome: "", unidade: "HORA", quantidade: "" }])}
           comMais
           disabled={enviando || linhas.length >= MAO_DE_OBRA_MAX}
@@ -521,7 +522,7 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
               onClick={() => setLinhas((lista) => [...lista, { chave: novaChave("pessoa"), parceiro_id: "", parceiro_nome: "", unidade: "HORA", quantidade: "" }])}
               data-testid="lancar-etapa-pessoa-incluir"
             >
-              <Plus size={16} aria-hidden /> Pôr pessoa
+              <Plus size={16} aria-hidden /> {t("activities.porPessoa", "Pôr pessoa")}
             </button>
           }
         />
@@ -537,6 +538,6 @@ export const textoDaMaquina = (m) =>
 /** "JOÃO: 1 diária" / "ANA: 6,5 h". @param {any} p */
 export const textoDaPessoa = (p) => {
   const q = Number(p?.quantidade);
-  const quanto = p?.unidade === "DIARIA" ? `${textoDoNumero(q)} ${q === 1 ? "diária" : "diárias"}` : `${textoDoNumero(q)} h`;
+  const quanto = p?.unidade === "DIARIA" ? t("activities.diarias2", { one: "{{quantidade}} diária", other: "{{quantidade}} diárias" }, { count: q, quantidade: textoDoNumero(q) }) : `${textoDoNumero(q)} h`;
   return `${String(p?.parceiro_nome || "—").toUpperCase()}: ${quanto}`;
 };

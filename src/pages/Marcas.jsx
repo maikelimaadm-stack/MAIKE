@@ -18,6 +18,7 @@ import TabelaMarcas, { MARCAS_COLUNAS, getMarcaFieldValue } from "@/components/m
 import FormularioMarca, { FORMULARIO_MARCA_ID } from "@/components/marcas/FormularioMarca";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { t } from "@/lib/i18n";
 
 const MARCAS_STORAGE_KEY = "colunas_marcas_v1";
 
@@ -46,16 +47,16 @@ export default function Marcas() {
     offlineEmpresaId: empresaId,
     fetchPage: fetchMarcasPage,
     duplicateLabelField: "nome",
-    searchPlaceholder: "Buscar marcas…",
+    searchPlaceholder: t("inventory.buscarMarcas", "Buscar marcas…"),
     exportFileName: "marcas.csv",
     exportColumns: MARCAS_COLUNAS,
     getExportFieldValue: getMarcaFieldValue,
-    getRecordTitle: (item) => (item?.id ? item.nome || "Marca" : "Nova marca"),
+    getRecordTitle: (item) => (item?.id ? item.nome || t("inventory.marca", "Marca") : t("inventory.novaMarca2", "Nova marca")),
     getRecordCode: (item) => (item?.numero_marca ? String(item.numero_marca) : undefined),
     getSearchHaystack: (m) => [m.nome, m.descricao, m.numero_marca].filter(Boolean).join(" "),
     mapSearchSuggestion: (m) => ({
       id: String(m.id),
-      label: m.nome || "Marca",
+      label: m.nome || t("inventory.marca", "Marca"),
       secondary: m.numero_marca ? `Nº ${m.numero_marca}` : m.descricao || undefined,
     }),
     matchRowId: (m, id) => String(m.id) === String(id),
@@ -80,10 +81,10 @@ export default function Marcas() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Marca criada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.marcaCriada", "Marca criada"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a marca.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarAMarca", "Não foi possível salvar a marca."))),
   });
 
   const updateMutation = useMutation({
@@ -99,10 +100,10 @@ export default function Marcas() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Marca atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.marcaAtualizada", "Marca atualizada"));
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a marca.")),
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarAMarca", "Não foi possível salvar a marca."))),
   });
 
   const deleteMutation = useMutation({
@@ -119,19 +120,19 @@ export default function Marcas() {
         controller.recordHelpers.closeForm();
       }
       if (excluidas.length) {
-        notifyExclusoesEmpilhadas(excluidas.length, { singular: "Registro excluído" });
+        notifyExclusoesEmpilhadas(excluidas.length, { singular: t("inventory.registroExcluido", "Registro excluído") });
       }
       if (falhas.length) {
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           falhas.length === 1
-            ? "1 marca não pôde ser excluída."
-            : `${falhas.length} marcas não puderam ser excluídas.`,
+            ? t("inventory.n1MarcaNaoPodeSerExcluida", "1 marca não pôde ser excluída.")
+            : t("inventory.marcasNaoPuderamSerExcluidas", "{{nFalhas}} marcas não puderam ser excluídas.", { nFalhas: falhas.length }),
         );
       }
     },
     onError: (err) =>
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir.")),
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir."))),
   });
 
   submitRef.current = (data) => {
@@ -153,7 +154,7 @@ export default function Marcas() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as marcas. Verifique sua conexão e tente novamente.",
+        t("inventory.naoFoiPossivelCarregarAsMarcasVerifique", "Não foi possível carregar as marcas. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -162,18 +163,18 @@ export default function Marcas() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Marcas"
-      searchPlaceholder="Buscar marcas…"
+      workspaceTitle={t("inventory.marcas", "Marcas")}
+      searchPlaceholder={t("inventory.buscarMarcas", "Buscar marcas…")}
       formId={FORMULARIO_MARCA_ID}
       columnsForCardsToolbar={MARCAS_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
       deleteDialog={{
-        title: "Confirme a exclusão",
-        descriptionOne: "Excluir este registro de marca? A ação fica registrada na auditoria.",
+        title: t("common.confirmeAExclusao", "Confirme a exclusão"),
+        descriptionOne: t("inventory.excluirEsteRegistroDeMarcaAAcao", "Excluir este registro de marca? A ação fica registrada na auditoria."),
         descriptionMany: (n) =>
-          `Excluir ${n} registros de marca? A ação fica registrada na auditoria.`,
+          t("inventory.excluirRegistrosDeMarcaAAcaoFica", "Excluir {{n}} registros de marca? A ação fica registrada na auditoria.", { n }),
       }}
       recordForm={
         <FormularioMarca

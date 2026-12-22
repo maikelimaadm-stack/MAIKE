@@ -2,6 +2,7 @@ import React from "react";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { IconBtn } from "./Base1Ui";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Bookmark = ICONE_DO_CONTROLE.marcaDoRegistro.web;
@@ -56,7 +57,7 @@ export default function CadastroRecordHeader({
         <span className="ml-auto flex items-center gap-1 shrink-0">
           <IconBtn
             size="sm"
-            aria-label="Primeiro registro"
+            aria-label={t("common.primeiroRegistro", "Primeiro registro")}
             disabled={navDisabled || atStart}
             onClick={() => onGo(0)}
           >
@@ -64,7 +65,7 @@ export default function CadastroRecordHeader({
           </IconBtn>
           <IconBtn
             size="sm"
-            aria-label="Registro anterior"
+            aria-label={t("common.registroAnterior", "Registro anterior")}
             disabled={navDisabled || atStart}
             onClick={() => onGo(index - 1)}
           >
@@ -75,7 +76,7 @@ export default function CadastroRecordHeader({
           </span>
           <IconBtn
             size="sm"
-            aria-label="Próximo registro"
+            aria-label={t("common.proximoRegistro", "Próximo registro")}
             disabled={navDisabled || atEnd}
             onClick={() => onGo(index + 1)}
           >
@@ -83,7 +84,7 @@ export default function CadastroRecordHeader({
           </IconBtn>
           <IconBtn
             size="sm"
-            aria-label="Último registro"
+            aria-label={t("common.ultimoRegistro", "Último registro")}
             disabled={navDisabled || atEnd}
             onClick={() => onGo(total - 1)}
           >

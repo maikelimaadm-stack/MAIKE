@@ -14,16 +14,17 @@
  * Bens, "Natureza" passa a se chamar "Tipo de bem" (mesma lista fixa).
  */
 import { simboloDaEmpresa } from "./regional/formato.js";
+import { t } from "@/lib/i18n";
 
 export const NATUREZAS_PATRIMONIO = Object.freeze(['BENFEITORIA', 'MAQUINA', 'VEICULO', 'IMPLEMENTO', 'EQUIPAMENTO', 'OUTRO']);
 
 export const ROTULO_NATUREZA = Object.freeze({
-  BENFEITORIA: 'Benfeitoria',
-  MAQUINA: 'Máquina',
-  VEICULO: 'Veículo',
-  IMPLEMENTO: 'Implemento',
-  EQUIPAMENTO: 'Equipamento',
-  OUTRO: 'Outro',
+  get BENFEITORIA() { return t("machinery.benfeitoria", "Benfeitoria"); },
+  get MAQUINA() { return t("machinery.maquina", "Máquina"); },
+  get VEICULO() { return t("machinery.veiculo", "Veículo"); },
+  get IMPLEMENTO() { return t("machinery.implemento", "Implemento"); },
+  get EQUIPAMENTO() { return t("machinery.equipamento", "Equipamento"); },
+  get OUTRO() { return t("machinery.outro", "Outro"); },
 });
 
 /** @param {unknown} v @returns {v is 'BENFEITORIA'|'MAQUINA'|'VEICULO'|'IMPLEMENTO'|'EQUIPAMENTO'|'OUTRO'} */
@@ -71,10 +72,10 @@ export const SELO_UNIDADE_DO_PRODUTO = Object.freeze({
 export const MEDIDOR_TIPOS = Object.freeze(['SEM_MEDIDOR', 'HORIMETRO', 'ODOMETRO', 'CICLOS']);
 
 export const ROTULO_MEDIDOR = Object.freeze({
-  SEM_MEDIDOR: 'Sem medidor',
-  HORIMETRO: 'Horímetro',
-  ODOMETRO: 'Odômetro',
-  CICLOS: 'Contador de ciclos',
+  get SEM_MEDIDOR() { return t("machinery.semMedidor", "Sem medidor"); },
+  get HORIMETRO() { return t("machinery.horimetro", "Horímetro"); },
+  get ODOMETRO() { return t("machinery.odometro", "Odômetro"); },
+  get CICLOS() { return t("machinery.contadorDeCiclos", "Contador de ciclos"); },
 });
 
 /** Unidade fixa de cada medidor (nunca derivada de unidade física). */
@@ -96,10 +97,10 @@ export const ehMedidorContador = (tipo) => typeof tipo === 'string' && MEDIDORES
 export const PROPRIEDADES = Object.freeze(['PROPRIO', 'TERCEIRO', 'ARRENDADO', 'CEDIDO']);
 
 export const ROTULO_PROPRIEDADE = Object.freeze({
-  PROPRIO: 'Próprio',
-  TERCEIRO: 'De terceiro',
-  ARRENDADO: 'Arrendado',
-  CEDIDO: 'Cedido',
+  get PROPRIO() { return t("machinery.proprio", "Próprio"); },
+  get TERCEIRO() { return t("machinery.deTerceiro", "De terceiro"); },
+  get ARRENDADO() { return t("machinery.arrendado", "Arrendado"); },
+  get CEDIDO() { return t("machinery.cedido", "Cedido"); },
 });
 
 export const RESIDUAL_MODOS = Object.freeze(['VALOR', 'PERCENTUAL']);
@@ -108,7 +109,7 @@ export const ROTULO_RESIDUAL_MODO = Object.freeze({
   get VALOR() {
     return `Valor (${simboloDaEmpresa()})`;
   },
-  PERCENTUAL: 'Percentual (%)',
+  get PERCENTUAL() { return t("machinery.percentual", "Percentual (%)"); },
 });
 
 export const METODOS_DEPRECIACAO = Object.freeze(['LINEAR']);

@@ -32,6 +32,7 @@ import {
   notifySuccess,
   notifyWarning,
 } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 const STORAGE_KEY = "colunas_cadastro_lotes";
 
@@ -85,9 +86,9 @@ export default function CadastroLotes() {
     exportColumns: COLUNAS_DISPONIVEIS,
     getExportFieldValue: getLoteFieldValue,
     getRecordTitle: (/** @type {any} */ item) => {
-      if (item?._isDuplicate) return "Duplicar entrada de animais";
-      if (item?.id) return rotuloDoRegistro(item) || item.numero_entrada || "Entrada de animais";
-      return "Nova entrada de animais";
+      if (item?._isDuplicate) return t("livestock.duplicarEntradaDeAnimais", "Duplicar entrada de animais");
+      if (item?.id) return rotuloDoRegistro(item) || item.numero_entrada || t("livestock.entradaDeAnimais", "Entrada de animais");
+      return t("livestock.novaEntradaDeAnimais", "Nova entrada de animais");
     },
     getRecordCode: (/** @type {any} */ item) =>
       item?.numero_entrada ? String(item.numero_entrada) : undefined,
@@ -105,7 +106,7 @@ export default function CadastroLotes() {
         .join(" "),
     mapSearchSuggestion: (/** @type {any} */ lote) => ({
       id: String(lote.id),
-      label: rotuloDoRegistro(lote) || lote.numero_entrada || "Entrada de animais",
+      label: rotuloDoRegistro(lote) || lote.numero_entrada || t("livestock.entradaDeAnimais", "Entrada de animais"),
       secondary: lote.numero_entrada ? String(lote.numero_entrada) : undefined,
     }),
     matchRowId: (/** @type {any} */ lote, id) => String(lote.id) === String(id),
@@ -134,17 +135,17 @@ export default function CadastroLotes() {
     };
     if (controller.showForm && controller.isEditing) {
       confirmar({
-        titulo: "Abrir a lista filtrada?",
-        descricao: "A entrada de animais está em edição. Descartar as alterações para abrir a lista com o filtro do assistente?",
-        textoConfirmar: "Descartar e abrir",
-        textoCancelar: "Continuar editando",
+        titulo: t("livestock.abrirAListaFiltrada", "Abrir a lista filtrada?"),
+        descricao: t("livestock.aEntradaDeAnimaisEstaEmEdicao", "A entrada de animais está em edição. Descartar as alterações para abrir a lista com o filtro do assistente?"),
+        textoConfirmar: t("livestock.descartarEAbrir", "Descartar e abrir"),
+        textoCancelar: t("livestock.continuarEditando", "Continuar editando"),
       }).then((ok) => {
         if (ok) {
           prepararLista();
           return;
         }
         concluirPedidoDoAssistente();
-        notifyWarning("Filtro do assistente não aplicado: a entrada de animais continua aberta.");
+        notifyWarning(t("livestock.filtroDoAssistenteNaoAplicadoAEntrada", "Filtro do assistente não aplicado: a entrada de animais continua aberta."));
       });
       return;
     }
@@ -154,8 +155,8 @@ export default function CadastroLotes() {
     ({ faltando, vazio }) => {
       setFiltroParaLista(null);
       concluirPedidoDoAssistente();
-      if (faltando.length) notifyWarning(`Não encontrei na lista: ${faltando.join(", ")}`);
-      notifySuccess(vazio ? "Filtros da lista limpos" : "Filtro do assistente aplicado na lista");
+      if (faltando.length) notifyWarning(t("livestock.naoEncontreiNaLista", "Não encontrei na lista: {{faltando}}", { faltando: faltando.join(", ") }));
+      notifySuccess(vazio ? t("livestock.filtrosDaListaLimpos", "Filtros da lista limpos") : t("livestock.filtroDoAssistenteAplicadoNaLista", "Filtro do assistente aplicado na lista"));
     },
     [concluirPedidoDoAssistente],
   );
@@ -216,13 +217,13 @@ export default function CadastroLotes() {
         controller.recordHelpers.closeForm();
       }
       if (anexoFalhou) {
-        notifyWarning("Atenção", "Entrada salva, mas o anexo não foi enviado. Envie de novo pelo Anexos da entrada.");
+        notifyWarning(t("common.atencao", "Atenção"), t("livestock.entradaSalvaMasOAnexoNaoFoi", "Entrada salva, mas o anexo não foi enviado. Envie de novo pelo Anexos da entrada."));
         return;
       }
-      notifySuccess("Sucesso", "Entrada de animais cadastrada");
+      notifySuccess(t("common.sucesso", "Sucesso"), t("livestock.entradaDeAnimaisCadastrada", "Entrada de animais cadastrada"));
     },
     onError: (err) => {
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a entrada de animais."));
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("livestock.naoFoiPossivelSalvarAEntradaDe", "Não foi possível salvar a entrada de animais.")));
     },
   });
 
@@ -257,28 +258,28 @@ export default function CadastroLotes() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", correcao ? "Entrada de animais corrigida" : "Entrada de animais atualizada");
+      notifySuccess(t("common.sucesso", "Sucesso"), correcao ? t("livestock.entradaDeAnimaisCorrigida", "Entrada de animais corrigida") : t("livestock.entradaDeAnimaisAtualizada", "Entrada de animais atualizada"));
     },
     // Recusa: o formulário continua aberto em edição, com o que foi digitado.
     onError: (err) => {
       queryClient.invalidateQueries({ queryKey: ["lote-correcao-entrada"] });
       const corpo = /** @type {any} */ (err)?.cause;
       if (corpo?.code === "LOTE_CORRECAO_ENTRADA_BLOQUEADA") {
-        notifyWarning("Correção recusada", `A entrada não pode ser corrigida: ${mensagemDoMotivoCorrecao(corpo?.details?.motivo)}.`);
+        notifyWarning(t("livestock.correcaoRecusada", "Correção recusada"), t("livestock.aEntradaNaoPodeSerCorrigida", "A entrada não pode ser corrigida: {{motivo}}.", { motivo: mensagemDoMotivoCorrecao(corpo?.details?.motivo) }));
         return;
       }
       if (corpo?.code === "REGISTRO_VERSAO_CONFLITO") {
         // D-PROD-316: outra pessoa alterou o lote depois que ele foi aberto: a mensagem diz quem e
         // quando, e a lista é relida para o próximo "abrir" já vir com o que está no servidor.
         invalidateLotesComMapa();
-        notifyWarning("Entrada alterada por outra pessoa", getApiErrorMessage(err, "A entrada foi alterada depois que você a abriu. Abra de novo e refaça a alteração."));
+        notifyWarning(t("livestock.entradaAlteradaPorOutraPessoa", "Entrada alterada por outra pessoa"), getApiErrorMessage(err, t("livestock.aEntradaFoiAlteradaDepoisQueVoce", "A entrada foi alterada depois que você a abriu. Abra de novo e refaça a alteração.")));
         return;
       }
       if (corpo?.code === "LOTE_ESTADO_CONFLITO") {
-        notifyWarning("Entrada alterada", "A entrada mudou desde que foi aberta. Recarregue o registro e refaça a correção.");
+        notifyWarning(t("livestock.entradaAlterada", "Entrada alterada"), t("livestock.aEntradaMudouDesdeQueFoiAberta", "A entrada mudou desde que foi aberta. Recarregue o registro e refaça a correção."));
         return;
       }
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível atualizar a entrada de animais."));
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("livestock.naoFoiPossivelAtualizarAEntradaDe", "Não foi possível atualizar a entrada de animais.")));
     },
   });
 
@@ -299,11 +300,11 @@ export default function CadastroLotes() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Entrada de animais excluída" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: t("livestock.entradaDeAnimaisExcluida", "Entrada de animais excluída") });
       }
       if (bloqueados.length) {
         if (bloqueados.every((b) => b.motivo === "offline")) {
-          notifyWarning("Sem conexão", "Exclusão de entrada de animais só com conexão: nada foi enviado nem guardado para depois.");
+          notifyWarning(t("common.semConexao", "Sem conexão"), t("livestock.exclusaoDeEntradaDeAnimaisSoCom", "Exclusão de entrada de animais só com conexão: nada foi enviado nem guardado para depois."));
           return;
         }
         const soBloqueio = bloqueados.every(
@@ -313,19 +314,19 @@ export default function CadastroLotes() {
         );
         const motivo = bloqueados.find((b) => b.motivo)?.motivo;
         notifyError(
-          "Atenção",
+          t("common.atencao", "Atenção"),
           soBloqueio
             ? bloqueados.length === 1
-              ? `Esta entrada não pôde ser excluída. ${mensagemDoMotivoExclusao(motivo)}`
-              : `${bloqueados.length} entradas não puderam ser excluídas. ${mensagemDoMotivoExclusao(motivo)}`
-            : "Algumas entradas não puderam ser excluídas.",
+              ? t("livestock.estaEntradaNaoPodeSerExcluida", "Esta entrada não pôde ser excluída. {{motivo}}", { motivo: mensagemDoMotivoExclusao(motivo) })
+              : t("livestock.entradasNaoPuderamSerExcluidas", "{{nBloqueados}} entradas não puderam ser excluídas. {{motivo}}", { nBloqueados: bloqueados.length, motivo: mensagemDoMotivoExclusao(motivo) })
+            : t("livestock.algumasEntradasNaoPuderamSerExcluidas", "Algumas entradas não puderam ser excluídas."),
         );
       }
     },
     onError: (err) => {
       controller.setDeleteState({ open: false, ids: [] });
       if (hasApiErrorCode(err, API_ERROR_CODES.LOTE_DELETE_BLOCKED)) return;
-      notifyError("Atenção", getApiErrorMessage(err, "Não foi possível excluir."));
+      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("common.naoFoiPossivelExcluir", "Não foi possível excluir.")));
     },
   });
 
@@ -352,7 +353,7 @@ export default function CadastroLotes() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar as entradas de animais. Verifique sua conexão e tente novamente.",
+        t("livestock.naoFoiPossivelCarregarAsEntradasDe", "Não foi possível carregar as entradas de animais. Verifique sua conexão e tente novamente."),
       ),
     [controller.listaQueryError],
   );
@@ -361,7 +362,7 @@ export default function CadastroLotes() {
   const attachLabel =
     (editingRecord?.id ? rotuloDoRegistro(editingRecord) : "") ||
     editingRecord?.numero_entrada ||
-    (controller.showForm && !editingRecord?.id ? "Nova entrada de animais" : "Entrada de animais");
+    (controller.showForm && !editingRecord?.id ? t("livestock.novaEntradaDeAnimais", "Nova entrada de animais") : t("livestock.entradaDeAnimais", "Entrada de animais"));
 
   const openAttachments = () => {
     if (controller.editingItem?.id) {
@@ -375,8 +376,8 @@ export default function CadastroLotes() {
 
   const avisarHistorico = useCallback((acao) => {
     notifyWarning(
-      "Entrada com histórico",
-      `Esta entrada já tem movimentação, manejo ou registro depois dela: não pode ser ${acao} pelo Cadastro.`,
+      t("livestock.entradaComHistorico", "Entrada com histórico"),
+      t("livestock.estaEntradaJaTemMovimentacaoManejoOu", "Esta entrada já tem movimentação, manejo ou registro depois dela: não pode ser {{acao}} pelo Cadastro.", { acao }),
     );
   }, []);
 
@@ -427,17 +428,17 @@ export default function CadastroLotes() {
       const ids = controller.chrome.selectedIds.map(String);
       if (!ids.length) return;
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        notifyWarning("Sem conexão", "Exclusão de entrada de animais só com conexão: nada foi enviado nem guardado para depois.");
+        notifyWarning(t("common.semConexao", "Sem conexão"), t("livestock.exclusaoDeEntradaDeAnimaisSoCom", "Exclusão de entrada de animais só com conexão: nada foi enviado nem guardado para depois."));
         return;
       }
       const avaliacoes = await consultarExclusaoDeLotes(ids);
       const bloqueados = avaliacoes.filter((a) => a.tipo === TIPOS_EXCLUSAO.BLOQUEADO);
       if (bloqueados.length === ids.length) {
         notifyWarning(
-          "Entrada não pode ser excluída",
+          t("livestock.entradaNaoPodeSerExcluida", "Entrada não pode ser excluída"),
           ids.length === 1
             ? mensagemDoMotivoExclusao(bloqueados[0].motivo)
-            : `Nenhuma das ${ids.length} entradas pode ser excluída. ${mensagemDoMotivoExclusao(bloqueados[0].motivo)}`,
+            : t("livestock.nenhumaDasEntradasPodeSerExcluida", "Nenhuma das {{nIds}} entradas pode ser excluída. {{motivo}}", { nIds: ids.length, motivo: mensagemDoMotivoExclusao(bloqueados[0].motivo) }),
         );
         return;
       }
@@ -449,8 +450,8 @@ export default function CadastroLotes() {
   return (
     <>
       <CadastroBase1Screen
-        workspaceTitle="Entrada de animais"
-        searchPlaceholder="Buscar entradas…"
+        workspaceTitle={t("livestock.entradaDeAnimais", "Entrada de animais")}
+        searchPlaceholder={t("livestock.buscarEntradas", "Buscar entradas…")}
         formId={FORMULARIO_LOTE_ID}
         attachDisabledReason=""
         columnsForCardsToolbar={COLUNAS_DISPONIVEIS}
@@ -460,7 +461,7 @@ export default function CadastroLotes() {
         additionalMoreActions={[
           {
             key: "anexos",
-            label: "Anexos",
+            label: t("common.anexos", "Anexos"),
             icon: <Paperclip className="h-4 w-4" aria-hidden />,
             hidden: !controller.showForm,
             whileEditing: true,
@@ -468,14 +469,14 @@ export default function CadastroLotes() {
           },
         ]}
         deleteDialog={{
-          title: "Confirmar exclusão",
+          title: t("common.confirmarExclusao", "Confirmar exclusão"),
           descriptionOne: exclusaoLogica
-            ? `Deseja realmente excluir esta entrada de animais? ${TEXTO_CONFIRMACAO_LOGICA}`
-            : "Deseja realmente excluir esta entrada de animais?",
+            ? t("livestock.desejaRealmenteExcluirEstaEntradaDeAnimais2", "Deseja realmente excluir esta entrada de animais? A entrada sairá do Cadastro e dos saldos atuais; movimentos cancelados ficarão preservados para auditoria.")
+            : t("livestock.desejaRealmenteExcluirEstaEntradaDeAnimais", "Deseja realmente excluir esta entrada de animais?"),
           descriptionMany: (n) =>
             exclusaoLogica
-              ? `Deseja realmente excluir ${n} entradas selecionadas? ${TEXTO_CONFIRMACAO_LOGICA} Entradas que não puderem sair serão informadas.`
-              : `Deseja realmente excluir ${n} entradas selecionadas? Entradas que não puderem sair serão informadas.`,
+              ? t("livestock.desejaRealmenteExcluirEntradasSelecionadasAEntrada", "Deseja realmente excluir {{n}} entradas selecionadas? A entrada sairá do Cadastro e dos saldos atuais; movimentos cancelados ficarão preservados para auditoria. Entradas que não puderem sair serão informadas.", { n })
+              : t("livestock.desejaRealmenteExcluirEntradasSelecionadasEntradasQue", "Deseja realmente excluir {{n}} entradas selecionadas? Entradas que não puderem sair serão informadas.", { n }),
         }}
         recordForm={
           <FormularioLote

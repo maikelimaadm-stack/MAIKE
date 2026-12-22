@@ -13,25 +13,26 @@ import {
   rotuloDoMovimento,
   rotuloSituacao,
 } from "@/lib/estoqueConsultaRegras";
+import { t } from "@/lib/i18n";
 
 export const MOVIMENTOS_ESTOQUE_STORAGE_KEY = "colunas_estoque_movimentos_v2";
 
 /** Kardex: Data | Nº | Produto | Tipo | Depósito | Quantidade | Saldo. O resto é opcional. */
 export const MOVIMENTOS_ESTOQUE_COLUNAS = [
-  { id: "data", label: "Data", default: true, sortable: true, width: 101 },
+  { id: "data", get label() { return t("inventory.data", "Data"); }, default: true, sortable: true, width: 101 },
   { id: "numero", label: "Nº", default: true, sortable: true, width: 80 },
-  { id: "produto", label: "Produto", default: true, sortable: true, width: 200 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 190 },
-  { id: "deposito", label: "Depósito", default: true, sortable: true, width: 200 },
-  { id: "quantidade", label: "Quantidade", default: true, sortable: true, align: "right", width: 130 },
-  { id: "saldo_depois", label: "Saldo", default: true, sortable: true, align: "right", width: 120 },
-  { id: "situacao", label: "Situação", default: true, sortable: true, width: 110 },
-  { id: "valor_unitario", label: "Custo", default: false, sortable: true, align: "right", width: 110 },
-  { id: "valor_total", label: "Valor", default: false, sortable: true, align: "right", width: 120 },
-  { id: "origem", label: "Origem", default: false, sortable: true, width: 150 },
+  { id: "produto", get label() { return t("inventory.produto", "Produto"); }, default: true, sortable: true, width: 200 },
+  { id: "tipo", get label() { return t("inventory.tipo", "Tipo"); }, default: true, sortable: true, width: 190 },
+  { id: "deposito", get label() { return t("inventory.deposito", "Depósito"); }, default: true, sortable: true, width: 200 },
+  { id: "quantidade", get label() { return t("inventory.quantidade", "Quantidade"); }, default: true, sortable: true, align: "right", width: 130 },
+  { id: "saldo_depois", get label() { return t("inventory.saldo", "Saldo"); }, default: true, sortable: true, align: "right", width: 120 },
+  { id: "situacao", get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 110 },
+  { id: "valor_unitario", get label() { return t("inventory.custo", "Custo"); }, default: false, sortable: true, align: "right", width: 110 },
+  { id: "valor_total", get label() { return t("inventory.valor3", "Valor"); }, default: false, sortable: true, align: "right", width: 120 },
+  { id: "origem", get label() { return t("inventory.origem2", "Origem"); }, default: false, sortable: true, width: 150 },
   // D-PROD-390: do cadastro ATUAL do produto (opcionais).
-  { id: "categoria", label: "Categoria", default: false, sortable: true, width: 170 },
-  { id: "codigo", label: "Código", default: false, sortable: true, width: 100 },
+  { id: "categoria", get label() { return t("common.categoria", "Categoria"); }, default: false, sortable: true, width: 170 },
+  { id: "codigo", get label() { return t("inventory.codigo", "Código"); }, default: false, sortable: true, width: 100 },
 ];
 
 /**

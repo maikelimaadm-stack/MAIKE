@@ -45,9 +45,10 @@ import MapaFiltrosPainel, { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } fr
 import MapaFiltroSelecao from "@/components/mapa/MapaFiltroSelecao";
 import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
 import LegacyRecordToolbar from "@/components/lotes/LegacyRecordToolbar";
+import { semTraducao } from "./helpers/semTraducao";
 
 const RAIZ = path.resolve(__dirname, "../..");
-const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+const ler = (/** @type {string} */ f) => semTraducao(fs.readFileSync(path.join(RAIZ, f), "utf8"));
 
 /** Todos os `.jsx`/`.js` de `src`, com o caminho a partir da raiz. */
 function arquivosDeSrc(dir = "src") {

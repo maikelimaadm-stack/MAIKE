@@ -1,5 +1,6 @@
 import React from "react";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
@@ -10,8 +11,8 @@ const X = ICONE_DA_ACAO.fechar.web;
  */
 export default function CadastroFormActions({
   onCancel,
-  submitLabel = "Salvar",
-  cancelLabel = "Cancelar",
+  submitLabel = t("common.salvar", "Salvar"),
+  cancelLabel = t("common.cancelar", "Cancelar"),
   isSubmitting = false,
   extra = null,
 }) {

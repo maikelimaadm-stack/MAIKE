@@ -5,6 +5,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { conferirDocumento, detalheDoDocumento, rotuloDoDocumento } from "@/lib/vinculoEstoqueRegras";
 import { listarEntradasEstoque } from "@/services/estoqueEntradasService";
 import { listarSaidasEstoque } from "@/services/estoqueSaidasService";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-724 — escolhe o documento do Estoque que já moveu a mercadoria: a ENTRADA na compra, a SAÍDA na venda. A lista
@@ -25,7 +26,7 @@ export default function EscolhaDocumentoEstoque({ empresaId, registro, value, on
   return (
     <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 [--b1-colunas:1]">
       <SeletorPaginadoGestao
-        rotulo={venda ? "Saída do Estoque" : "Entrada do Estoque"}
+        rotulo={venda ? t("inventory.saidaDoEstoque", "Saída do Estoque") : t("inventory.entradaDoEstoque", "Entrada do Estoque")}
         obrigatorio
         span={12}
         testId={testId}
@@ -38,7 +39,7 @@ export default function EscolhaDocumentoEstoque({ empresaId, registro, value, on
         value={value ? { id: String(value.id), rotulo: celular ? nome : [nome, detalhe].filter(Boolean).join(" · ") } : null}
         rotuloDaOpcao={(o) => rotuloDoDocumento(o, direcao)}
         detalheDaOpcao={(o) => detalheDoDocumento(o, locale)}
-        textoSemOpcoes={venda ? "Nenhuma saída com este produto para ligar." : "Nenhuma entrada com este produto para ligar."}
+        textoSemOpcoes={venda ? t("inventory.nenhumaSaidaComEsteProdutoParaLigar", "Nenhuma saída com este produto para ligar.") : t("inventory.nenhumaEntradaComEsteProdutoParaLigar", "Nenhuma entrada com este produto para ligar.")}
         maiusculas={false}
         comNumero={false}
         readOnly={desabilitado}

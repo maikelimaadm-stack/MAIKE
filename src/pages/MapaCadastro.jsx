@@ -29,13 +29,12 @@ import * as mapaService from "@/services/mapaService";
 import { invalidarCachesDoMapa } from "../components/mapa/invalidarCachesMapa";
 import { ABA_DO_TIPO, ENDERECO_DO_LOTE_DE_PONTOS, enderecoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
-
-const TITULO = "Cadastro de Áreas, Pontos e Linhas";
+import { t } from "@/lib/i18n";
 
 const ABAS = [
-  { id: "areas", label: "Áreas" },
-  { id: "pontos", label: "Pontos" },
-  { id: "linhas", label: "Linhas" },
+  { id: "areas", get label() { return t("maps.areas", "Áreas"); } },
+  { id: "pontos", get label() { return t("maps.pontos", "Pontos"); } },
+  { id: "linhas", get label() { return t("maps.linhas", "Linhas"); } },
 ];
 
 /** Abas do cadastro, no desenho das abas do motor (D-PROD-174). */
@@ -43,7 +42,7 @@ function AbasCadastroMapa({ ativa, onTrocar }) {
   return (
     <div className="b1-panel-tabs-root b1-abas-fora mk-cadastro-mapa__abas">
       <div className="b1-panel-tabs-rail">
-        <div className="b1-panel-tabs-strip" role="tablist" aria-label="Tipo de cadastro">
+        <div className="b1-panel-tabs-strip" role="tablist" aria-label={t("maps.tipoDeCadastro", "Tipo de cadastro")}>
           {ABAS.map((aba) => (
             <button
               key={aba.id}
@@ -131,11 +130,11 @@ export default function MapaCadastro() {
       for (const id of ids) {
         try {
           await mapaService.excluirArea(id, empresaSelecionadaId);
-          toast.success("Área excluída!");
+          toast.success(t("maps.areaExcluida", "Área excluída!"));
         } catch (error) {
           // Decisão por código estável, nunca por substring da mensagem.
           if (hasApiErrorCode(error, API_ERROR_CODES.MAPA_DELETE_BLOCKED)) toast.error(getApiErrorMessage(error));
-          else toast.error(getApiErrorMessage(error, "Erro ao excluir área"));
+          else toast.error(getApiErrorMessage(error, t("maps.erroAoExcluirArea", "Erro ao excluir área")));
         }
       }
       invalidarAreas();
@@ -157,9 +156,9 @@ export default function MapaCadastro() {
       for (const id of ids) {
         try {
           await mapaService.excluirPontoComCascata(id, empresaSelecionadaId, itens.find((item) => String(item.id) === String(id)) || null);
-          toast.success("Ponto excluído!");
+          toast.success(t("maps.pontoExcluido", "Ponto excluído!"));
         } catch (error) {
-          toast.error(getApiErrorMessage(error, "Erro ao excluir ponto"));
+          toast.error(getApiErrorMessage(error, t("maps.erroAoExcluirPonto", "Erro ao excluir ponto")));
         }
       }
       invalidarPontos();
@@ -172,9 +171,9 @@ export default function MapaCadastro() {
       for (const id of ids) {
         try {
           await mapaService.excluirLinha(id);
-          toast.success("Linha excluída!");
+          toast.success(t("maps.linhaExcluida", "Linha excluída!"));
         } catch (error) {
-          toast.error(getApiErrorMessage(error, "Erro ao excluir linha"));
+          toast.error(getApiErrorMessage(error, t("maps.erroAoExcluirLinha", "Erro ao excluir linha")));
         }
       }
       invalidarLinhas();
@@ -238,7 +237,7 @@ export default function MapaCadastro() {
       {abaAtiva === "areas" ? (
         <TelaCadastroMapa
           key="areas"
-          titulo={TITULO}
+          titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["areas", empresaSelecionadaId, "cadastro"]}
           carregar={carregarAreas}
@@ -248,10 +247,10 @@ export default function MapaCadastro() {
           celula={celulaDaArea}
           comparar={comparaArea}
           chaveColunas="colunas_cadastro_areas_b1"
-          buscaPlaceholder="Buscar áreas…"
-          vazio="Nenhuma área encontrada"
+          buscaPlaceholder={t("maps.buscarAreas", "Buscar áreas…")}
+          vazio={t("maps.nenhumaAreaEncontrada", "Nenhuma área encontrada")}
           arquivoCsv="areas.csv"
-          rotuloDoItem={(item) => item.nome || "Área"}
+          rotuloDoItem={(item) => item.nome || t("maps.area", "Área")}
           codigoDoItem={(item) => item.numero_area || item.sigla || undefined}
           textoDeBusca={(item) => [item.nome, item.sigla, item.numero_area, item.setor_nome, item.tipo_cultura, item.tipo_pastagem].filter(Boolean).join(" ")}
           formId={FORMULARIO_AREA_ID}
@@ -272,18 +271,18 @@ export default function MapaCadastro() {
           )}
           onNovo={() => handleNovoItem("area")}
           acoes={({ selecionados, registro }) => [
-            { key: "editar-no-mapa", label: "Editar no mapa", hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "area") },
-            { key: "selecionar-no-mapa", label: "Selecionar no mapa", hidden: Boolean(registro), onSelect: () => setShowSelecaoMapa(true) },
-            { key: "importar", label: "Importar áreas", hidden: Boolean(registro), onSelect: () => setShowImportarAreas(true) },
-            { key: "definir-setor", label: "Definir setor", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "setor", areas: selecionados }) },
-            { key: "definir-cor", label: "Definir cor", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "cor", areas: selecionados }) },
-            { key: "reatribuir-codigos", label: "Reatribuir códigos", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "renumerar", areas: selecionados, todasAreas: areasDaLista() }) },
+            { key: "editar-no-mapa", label: t("maps.editarNoMapa", "Editar no mapa"), hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "area") },
+            { key: "selecionar-no-mapa", label: t("maps.selecionarNoMapa", "Selecionar no mapa"), hidden: Boolean(registro), onSelect: () => setShowSelecaoMapa(true) },
+            { key: "importar", label: t("maps.importarAreas", "Importar áreas"), hidden: Boolean(registro), onSelect: () => setShowImportarAreas(true) },
+            { key: "definir-setor", label: t("maps.definirSetor", "Definir setor"), hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "setor", areas: selecionados }) },
+            { key: "definir-cor", label: t("maps.definirCor2", "Definir cor"), hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "cor", areas: selecionados }) },
+            { key: "reatribuir-codigos", label: t("maps.reatribuirCodigos2", "Reatribuir códigos"), hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "renumerar", areas: selecionados, todasAreas: areasDaLista() }) },
           ]}
           excluir={excluirAreas}
           dialogoExcluir={{
-            title: "Confirmar exclusão",
-            descriptionOne: "Tem certeza que deseja excluir esta área? Esta ação não pode ser desfeita.",
-            descriptionMany: (n) => `Tem certeza que deseja excluir ${n} áreas? Esta ação não pode ser desfeita.`,
+            title: t("common.confirmarExclusao", "Confirmar exclusão"),
+            descriptionOne: t("maps.temCertezaQueDesejaExcluirEstaArea", "Tem certeza que deseja excluir esta área? Esta ação não pode ser desfeita."),
+            descriptionMany: (n) => t("maps.temCertezaQueDesejaExcluirAreasEsta", "Tem certeza que deseja excluir {{n}} áreas? Esta ação não pode ser desfeita.", { n }),
           }}
         />
       ) : null}
@@ -291,7 +290,7 @@ export default function MapaCadastro() {
       {abaAtiva === "pontos" ? (
         <TelaCadastroMapa
           key="pontos"
-          titulo={TITULO}
+          titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["pontos", empresaSelecionadaId, "cadastro"]}
           carregar={carregarPontos}
@@ -301,10 +300,10 @@ export default function MapaCadastro() {
           celula={celulaDoPonto}
           comparar={comparaPonto}
           chaveColunas="colunas_cadastro_pontos_b1"
-          buscaPlaceholder="Buscar pontos…"
-          vazio="Nenhum ponto encontrado"
+          buscaPlaceholder={t("maps.buscarPontos", "Buscar pontos…")}
+          vazio={t("maps.nenhumPontoEncontrado", "Nenhum ponto encontrado")}
           arquivoCsv="pontos.csv"
-          rotuloDoItem={(item) => valorDoPonto(item, "nome") || "Ponto"}
+          rotuloDoItem={(item) => valorDoPonto(item, "nome") || t("maps.ponto", "Ponto")}
           codigoDoItem={(item) => valorDoPonto(item, "codigo") || valorDoPonto(item, "sigla") || undefined}
           textoDeBusca={(item) => ["codigo", "nome", "sigla", "tipo", "categoria", "setor", "areas"].map((c) => valorDoPonto(item, c)).filter(Boolean).join(" ")}
           formId={FORMULARIO_PONTO_ID}
@@ -326,15 +325,15 @@ export default function MapaCadastro() {
           onNovo={() => handleNovoItem("ponto")}
           rotuloNovo="Novo"
           acoes={({ registro }) => [
-            { key: "editar-no-mapa", label: "Editar posição no mapa", hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "ponto") },
+            { key: "editar-no-mapa", label: t("maps.editarPosicaoNoMapa", "Editar posição no mapa"), hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "ponto") },
             // D-PROD-405: o lote de pontos é o do editor do Mapa Geral (a mesma regra, o mesmo mapa do app e do site)
-            { key: "cadastrar-em-lote", label: "Cadastrar em lote", hidden: Boolean(registro), onSelect: () => navigate(`${createPageUrl("MapaGeral")}?${ENDERECO_DO_LOTE_DE_PONTOS}`) },
+            { key: "cadastrar-em-lote", label: t("maps.cadastrarEmLote", "Cadastrar em lote"), hidden: Boolean(registro), onSelect: () => navigate(`${createPageUrl("MapaGeral")}?${ENDERECO_DO_LOTE_DE_PONTOS}`) },
           ]}
           excluir={excluirPontos}
           dialogoExcluir={{
-            title: "Confirmar exclusão",
-            descriptionOne: "Tem certeza que deseja excluir este ponto? Esta ação não pode ser desfeita.",
-            descriptionMany: (n) => `Tem certeza que deseja excluir ${n} pontos? Esta ação não pode ser desfeita.`,
+            title: t("common.confirmarExclusao", "Confirmar exclusão"),
+            descriptionOne: t("maps.temCertezaQueDesejaExcluirEstePonto", "Tem certeza que deseja excluir este ponto? Esta ação não pode ser desfeita."),
+            descriptionMany: (n) => t("maps.temCertezaQueDesejaExcluirPontosEsta", "Tem certeza que deseja excluir {{n}} pontos? Esta ação não pode ser desfeita.", { n }),
           }}
         />
       ) : null}
@@ -342,7 +341,7 @@ export default function MapaCadastro() {
       {abaAtiva === "linhas" ? (
         <TelaCadastroMapa
           key="linhas"
-          titulo={TITULO}
+          titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["linhas", empresaSelecionadaId, "cadastro"]}
           carregar={carregarLinhas}
@@ -352,10 +351,10 @@ export default function MapaCadastro() {
           celula={celulaDaLinha}
           comparar={comparaLinha}
           chaveColunas="colunas_cadastro_linhas_b1"
-          buscaPlaceholder="Buscar linhas…"
-          vazio="Nenhuma linha encontrada"
+          buscaPlaceholder={t("maps.buscarLinhas", "Buscar linhas…")}
+          vazio={t("maps.nenhumaLinhaEncontrada", "Nenhuma linha encontrada")}
           arquivoCsv="linhas.csv"
-          rotuloDoItem={(item) => item.nome || "Linha"}
+          rotuloDoItem={(item) => item.nome || t("maps.linha", "Linha")}
           codigoDoItem={(item) => item.numero_linha || item.sigla || undefined}
           textoDeBusca={(item) => [item.nome, item.sigla, item.numero_linha, item.tipo, item.observacoes].filter(Boolean).join(" ")}
           formId={FORMULARIO_LINHA_ID}
@@ -376,13 +375,13 @@ export default function MapaCadastro() {
           )}
           onNovo={() => handleNovoItem("linha")}
           acoes={({ registro }) => [
-            { key: "editar-no-mapa", label: "Editar traçado no mapa", hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "linha") },
+            { key: "editar-no-mapa", label: t("maps.editarTracadoNoMapa", "Editar traçado no mapa"), hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "linha") },
           ]}
           excluir={excluirLinhas}
           dialogoExcluir={{
-            title: "Confirmar exclusão",
-            descriptionOne: "Tem certeza que deseja excluir esta linha? Esta ação não pode ser desfeita.",
-            descriptionMany: (n) => `Tem certeza que deseja excluir ${n} linhas? Esta ação não pode ser desfeita.`,
+            title: t("common.confirmarExclusao", "Confirmar exclusão"),
+            descriptionOne: t("maps.temCertezaQueDesejaExcluirEstaLinha", "Tem certeza que deseja excluir esta linha? Esta ação não pode ser desfeita."),
+            descriptionMany: (n) => t("maps.temCertezaQueDesejaExcluirLinhasEsta", "Tem certeza que deseja excluir {{n}} linhas? Esta ação não pode ser desfeita.", { n }),
           }}
         />
       ) : null}

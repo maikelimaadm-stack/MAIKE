@@ -9,26 +9,27 @@ import {
   textoDoAtraso,
 } from "@/components/processos-area/opcoesProcessoArea";
 import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const PROCESSOS_AREA_STORAGE_KEY = "colunas_largura_processos_area";
 
 export const PROCESSOS_AREA_COLUNAS = [
-  { id: "area_nome", label: "Área", default: true, sortable: true, width: 180 },
-  { id: "setor_nome", label: "Setor", default: true, sortable: true, width: 150 },
-  { id: "modelo_processo_nome", label: "Modelo", default: true, sortable: true, width: 240 },
-  { id: "data_inicio", label: "Início", default: true, sortable: true, width: 110 },
-  { id: "proxima_etapa", label: "Próxima etapa", default: true, sortable: true, width: 240 },
-  { id: "atraso_dias", label: "Atraso", default: true, sortable: true, width: 100, align: "right" },
-  { id: "fim_previsto", label: "Fim previsto", default: true, sortable: true, width: 120 },
-  { id: "situacao", label: "Situação", default: true, sortable: true, width: 110 },
-  { id: "area_trabalhada_ha", label: "Área trabalhada", default: false, sortable: true, width: 130, align: "right" },
-  { id: "motivo_cancelamento", label: "Motivo do cancelamento", default: false, sortable: true, width: 240 },
-  { id: "observacao", label: "Observação", default: false, sortable: true, width: 240 },
+  { id: "area_nome", get label() { return t("activities.area", "Área"); }, default: true, sortable: true, width: 180 },
+  { id: "setor_nome", get label() { return t("activities.setor", "Setor"); }, default: true, sortable: true, width: 150 },
+  { id: "modelo_processo_nome", get label() { return t("activities.modelo", "Modelo"); }, default: true, sortable: true, width: 240 },
+  { id: "data_inicio", get label() { return t("activities.inicioDaTarefa", "Início"); }, default: true, sortable: true, width: 110 },
+  { id: "proxima_etapa", get label() { return t("activities.proximaEtapa2", "Próxima etapa"); }, default: true, sortable: true, width: 240 },
+  { id: "atraso_dias", get label() { return t("activities.atraso", "Atraso"); }, default: true, sortable: true, width: 100, align: "right" },
+  { id: "fim_previsto", get label() { return t("activities.fimPrevisto", "Fim previsto"); }, default: true, sortable: true, width: 120 },
+  { id: "situacao", get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 110 },
+  { id: "area_trabalhada_ha", get label() { return t("activities.areaTrabalhada", "Área trabalhada"); }, default: false, sortable: true, width: 130, align: "right" },
+  { id: "motivo_cancelamento", get label() { return t("activities.motivoDoCancelamento", "Motivo do cancelamento"); }, default: false, sortable: true, width: 240 },
+  { id: "observacao", get label() { return t("activities.observacao", "Observação"); }, default: false, sortable: true, width: 240 },
 ];
 
 /** ATIVIDADES-F1 — só aparecem para quem tem `ver_custo` (o servidor não manda o custo aos outros). */
 export const PROCESSOS_AREA_COLUNAS_CUSTO = [
-  { id: "custo_total", label: "Custo", default: true, sortable: true, width: 130, align: "right" },
+  { id: "custo_total", get label() { return t("activities.custo", "Custo"); }, default: true, sortable: true, width: 130, align: "right" },
   { id: "custo_por_ha", get label() { return `${simboloDaEmpresa()}/ha`; }, default: true, sortable: true, width: 110, align: "right" },
 ];
 
@@ -96,7 +97,7 @@ export default function TabelaProcessosArea({
       renderCell={(item, colId) => getProcessoAreaFieldValue(item, colId) || "–"}
       compararParaOrdenar={compararProcessosParaOrdenar}
       defaultSortKey="area_nome"
-      emptyText={props.emptyText ?? "Nenhum planejamento encontrado"}
+      emptyText={props.emptyText ?? t("activities.nenhumPlanejamentoEncontrado", "Nenhum planejamento encontrado")}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

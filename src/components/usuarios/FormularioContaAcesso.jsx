@@ -4,6 +4,7 @@ import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { toast } from "sonner";
+import { t } from "@/lib/i18n";
 
 export const FORMULARIO_CONTA_ACESSO_ID = "formulario-conta-acesso-base1";
 
@@ -51,7 +52,7 @@ export default function FormularioContaAcesso({
     }
     if (invalid.length) {
       setInvalidFields(invalid);
-      toast.error("Preencha os campos obrigatórios. A senha precisa ter pelo menos 8 caracteres.");
+      toast.error(t("inventory.preenchaOsCamposObrigatoriosASenhaPrecisa", "Preencha os campos obrigatórios. A senha precisa ter pelo menos 8 caracteres."));
       return;
     }
 
@@ -75,7 +76,7 @@ export default function FormularioContaAcesso({
   const fieldError = (name) => (invalidFields.includes(name) ? "invalid" : undefined);
 
   const loginField = isEditing ? (
-    <B1Field label="Login (imutável)" locked>
+    <B1Field label={t("inventory.loginImutavel", "Login (imutável)")} locked>
       <input
         type="text"
         readOnly
@@ -85,12 +86,12 @@ export default function FormularioContaAcesso({
       />
     </B1Field>
   ) : (
-    <B1Field label="Login (usuário)" required error={fieldError("login")} disabled={readOnly} hasValue={Boolean(form.login)}>
+    <B1Field label={t("inventory.loginUsuario", "Login (usuário)")} required error={fieldError("login")} disabled={readOnly} hasValue={Boolean(form.login)}>
       <input
         type="text"
         value={form.login}
         onChange={(e) => handleChange("login", e.target.value)}
-        placeholder="Identificador de entrada"
+        placeholder={t("inventory.identificadorDeEntrada", "Identificador de entrada")}
         className={B1_FIELD_CTL_CLS}
         autoComplete="off"
         readOnly={readOnly}
@@ -102,16 +103,16 @@ export default function FormularioContaAcesso({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={isEditing ? "Editar conta" : "Nova conta"}
-      subtitle="Login e senha da entrada do MAK Gestão. Permissões de menu ficam em Administração › Permissões."
+      title={isEditing ? t("inventory.editarConta", "Editar conta") : t("inventory.novaConta", "Nova conta")}
+      subtitle={t("inventory.loginESenhaDaEntradaDoMak", "Login e senha da entrada do MAK Gestão. Permissões de menu ficam em Administração › Permissões.")}
     >
       <form id={FORMULARIO_CONTA_ACESSO_ID} onSubmit={handleSubmit} className="b1 mg-b1-form-grid w-full min-h-0" data-densidade={DENSIDADE_BASE1}>
-        <B1Field label="Nome" required error={fieldError("nome")} disabled={readOnly}>
+        <B1Field label={t("common.nome", "Nome")} required error={fieldError("nome")} disabled={readOnly}>
           <input
             type="text"
             value={form.nome}
             onChange={(e) => handleChange("nome", e.target.value)}
-            placeholder="Nome de exibição"
+            placeholder={t("inventory.nomeDeExibicao", "Nome de exibição")}
             className={B1_FIELD_CTL_CLS}
             readOnly={readOnly}
             disabled={readOnly}
@@ -119,12 +120,12 @@ export default function FormularioContaAcesso({
         </B1Field>
         {loginField}
         {!isEditing ? (
-          <B1Field label="Senha inicial" required error={fieldError("senha")} disabled={readOnly}>
+          <B1Field label={t("inventory.senhaInicial", "Senha inicial")} required error={fieldError("senha")} disabled={readOnly}>
             <input
               type="password"
               value={form.senha}
               onChange={(e) => handleChange("senha", e.target.value)}
-              placeholder="Mínimo 8 caracteres"
+              placeholder={t("inventory.minimo8Caracteres", "Mínimo 8 caracteres")}
               className={B1_FIELD_CTL_CLS}
               autoComplete="new-password"
               readOnly={readOnly}
@@ -132,12 +133,12 @@ export default function FormularioContaAcesso({
             />
           </B1Field>
         ) : (
-          <B1Field label="Nova senha (opcional)" error={fieldError("nova_senha")} disabled={readOnly}>
+          <B1Field label={t("inventory.novaSenhaOpcional", "Nova senha (opcional)")} error={fieldError("nova_senha")} disabled={readOnly}>
             <input
               type="password"
               value={form.nova_senha}
               onChange={(e) => handleChange("nova_senha", e.target.value)}
-              placeholder="Deixe em branco para manter"
+              placeholder={t("inventory.deixeEmBrancoParaManter", "Deixe em branco para manter")}
               className={B1_FIELD_CTL_CLS}
               autoComplete="new-password"
               readOnly={readOnly}
@@ -146,12 +147,12 @@ export default function FormularioContaAcesso({
           </B1Field>
         )}
         {isEditing && ehPropriaConta && form.nova_senha ? (
-          <B1Field label="Senha atual" required error={fieldError("senha_atual")} disabled={readOnly}>
+          <B1Field label={t("inventory.senhaAtual", "Senha atual")} required error={fieldError("senha_atual")} disabled={readOnly}>
             <input
               type="password"
               value={form.senha_atual}
               onChange={(e) => handleChange("senha_atual", e.target.value)}
-              placeholder="Necessária para trocar a sua senha"
+              placeholder={t("inventory.necessariaParaTrocarASuaSenha", "Necessária para trocar a sua senha")}
               className={B1_FIELD_CTL_CLS}
               autoComplete="current-password"
               readOnly={readOnly}
@@ -161,7 +162,7 @@ export default function FormularioContaAcesso({
         ) : null}
         {isEditing ? (
           <B1ChaveRow
-            label="Conta ativa"
+            label={t("inventory.contaAtiva", "Conta ativa")}
             span={6}
             checked={form.ativo}
             onChange={(checked) => handleChange("ativo", checked)}
@@ -172,7 +173,7 @@ export default function FormularioContaAcesso({
           <div className="col-span-12">
             <CadastroFormActions
               onCancel={onCancel}
-              submitLabel={isEditing ? "Salvar conta" : "Criar conta"}
+              submitLabel={isEditing ? t("inventory.salvarConta", "Salvar conta") : t("inventory.criarConta", "Criar conta")}
               isSubmitting={isSubmitting}
             />
           </div>

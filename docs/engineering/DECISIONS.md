@@ -16505,4 +16505,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `temaEscuroLegivelD725` (novo: reprova texto escuro fixo sobre fundo do tema), `vinculoEstoqueD724`, `larguras.spec` (mede a área de toque no navegador) e as imagens.
 
+## D-PROD-712 — O app em inglês e espanhol, com o banco em português (Internacionalização, PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (cliente), sem migração e sem mudança visual · **Base:** D-PROD-710, D-PROD-711, D-PROD-567
+
+- **Contexto:** a D-PROD-710 pôs o motor e traduziu as Configurações; o resto das telas seguia em português. Guia: [`I18N.md`](./I18N.md); relatório: [`MAIKE-I18N-03-TRADUCOES-D712-REPORT.md`](./MAIKE-I18N-03-TRADUCOES-D712-REPORT.md).
+- **Decisão:** (1) o texto das telas passa por `t()`, com inglês (`en-US`) e espanhol (`es-419`) completos no `gate:i18n`; (2) o português continua escrito no código e é o que se vê em pt-BR, sem mudar uma letra; (3) **o que se grava fica em português fixo**: situação, tipo, categoria oficial, motivo automático e frase do histórico não seguem o idioma de quem lançou, senão o mesmo dado teria três nomes no banco; a tela os traduz ao mostrar (`mostrarGravado`, `src/lib/i18n/gravados.js`); (4) nenhuma regra lê o texto traduzido: a peça que só tem o rótulo (permissão do botão, voltar, vibração, topo do iPhone) compara com `textoEmPortugues()`, e o CSS que procurava `aria-label="Limpar"` usa também `data-limpar`; (5) `estado.js` separa o motor do React, para as regras que os testes do servidor carregam; (6) `npm run i18n:envolver` passou a montar frase com variável, plural e trecho em negrito.
+- **Peso:** português não baixa catálogo nenhum. Inglês e espanhol são um arquivo cada, do próprio pacote, baixado só por quem escolhe o idioma, e guardado para abrir sem internet.
+- **Fora:** mensagens do servidor, cartões e voz do MAK IA, páginas legais, frases já gravadas no histórico, campos em acre e libra, textos do pacote nativo. Falta a revisão de um falante nativo.
+- **Alternativa recusada:** guardar um código no lugar do texto gravado. É o certo a longo prazo, mas pede migração em dezenas de colunas e troca em todos os aparelhos ao mesmo tempo.
+- **R14/R15/R16:** igual no site, Android e iPhone. Nenhuma peça, cor ou medida nova; as imagens de referência não mudam. No iPhone, só com build novo.
+- **Reversão:** reverter o commit. Nada gravado muda.
+- **Testes:** smoke `telasNosIdiomasD712` (o mesmo lançamento nos três idiomas: tela traduzida, total igual e corpo idêntico no envio), `permissaoNosIdiomasD712` (a casca de verdade em cada idioma: quem só vê não salva, edita nem exclui, e quem pode continua podendo), `gravadosD712` (o mapa cobre as listas fixas e o português sai igual), `textoNoTopoD712` (nenhum módulo prende o texto no idioma em que foi carregado) e `frasesD712` (os pedaços de frase que as telas recortam existem nos três idiomas, e o desenho do lote não muda com o idioma); a suíte inteira roda em português sem mudar o que espera ler.
+
 <!-- Próxima decisão: D-PROD-657 -->

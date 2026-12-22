@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
 import { localizacaoDisponivel, localizacaoNativa } from "@/lib/nativo/localizacaoNativa.js";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-302 — a localização do aparelho no Mapa Geral: GPS de verdade, sempre
@@ -58,8 +59,8 @@ const deGeolocation = (pos) => ({
 /** @param {GeolocationPositionError|null|undefined} erro */
 export const mensagemDoErroGps = (erro, aparelho = temMouse() ? "computador" : "celular") => {
   // D-PROD-405: no computador a permissão é do navegador (não "do celular")
-  if (erro?.code === 1) return aparelho === "computador" ? "Permita a localização do MAK Gestão no navegador." : "Permita a localização do MAK Gestão nas configurações do celular.";
-  if (erro?.code === 2) return aparelho === "computador" ? "Não foi possível obter a localização deste computador." : "Não foi possível obter o GPS. Ligue a localização do celular.";
+  if (erro?.code === 1) return aparelho === "computador" ? t("maps.permitaALocalizacaoDoMakGestaoNo", "Permita a localização do MAK Gestão no navegador.") : t("maps.permitaALocalizacaoDoMakGestaoNas", "Permita a localização do MAK Gestão nas configurações do celular.");
+  if (erro?.code === 2) return aparelho === "computador" ? t("maps.naoFoiPossivelObterALocalizacaoDeste", "Não foi possível obter a localização deste computador.") : t("maps.naoFoiPossivelObterOGpsLigue", "Não foi possível obter o GPS. Ligue a localização do celular.");
   return null; // tempo esgotado: o GPS continua tentando, sem aviso
 };
 
@@ -145,7 +146,7 @@ export function useLocalizacaoNoMapa({ mapInstanceRef, ativo, aoErro, centrarEm 
         aceitar(nova);
       },
       (erro) => {
-        const msg = mensagemDoErroGps(erro) || "Não foi possível obter a localização. Tente de novo em um lugar aberto.";
+        const msg = mensagemDoErroGps(erro) || t("maps.naoFoiPossivelObterALocalizacaoTente", "Não foi possível obter a localização. Tente de novo em um lugar aberto.");
         aoErroRef.current?.(msg);
       },
       OPCOES_GPS

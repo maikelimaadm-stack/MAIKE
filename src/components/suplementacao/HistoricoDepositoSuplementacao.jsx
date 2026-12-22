@@ -13,6 +13,7 @@ import { comSaldoSemExcluidos } from "@/lib/estoqueSaldoSemExcluidos";
 import { textoDaUnidadeDigitada } from "@/lib/unidadeLancamentoRegras";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 function formatObsKgPtBR(obs) {
   if (!obs) return "";
@@ -24,9 +25,9 @@ function formatObsKgPtBR(obs) {
 
 function getLabelTipoDetalhado(tipo) {
   const map = {
-    transferencia_recebida: "Entrada (transferência)",
-    transferencia_enviada: "Saída (transferência)",
-    suplementacao: "Saída (suplementação)",
+    transferencia_recebida: t("livestock.entradaTransferencia", "Entrada (transferência)"),
+    transferencia_enviada: t("livestock.saidaTransferencia", "Saída (transferência)"),
+    suplementacao: t("livestock.saidaSuplementacao", "Saída (suplementação)"),
   };
   return map[tipo] || tipo || "-";
 }
@@ -141,21 +142,21 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
   const handleDelete = async (movimentacao, index) => {
     // Fail-closed (D-PROD-94a): reversão de transferência em várias chamadas do
     // navegador, sem transação. Nenhuma chamada sai daqui enquanto suspensa.
-    if (!CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO) return toast.info(MENSAGEM_ESTORNO_SUSPENSO);
-    if (index !== 0) return toast.error("Exclua primeiro o último lançamento.");
+    if (!CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO) return toast.info(t("livestock.exclusaoTemporariamenteIndisponivel", "Exclusão temporariamente indisponível."));
+    if (index !== 0) return toast.error(t("livestock.excluaPrimeiroOUltimoLancamento", "Exclua primeiro o último lançamento."));
     if (!["transferencia_recebida", "transferencia_enviada"].includes(movimentacao.tipo_detalhado)) {
-      return toast.error("Lançamento de nutrição não é excluído pelo histórico do depósito.");
+      return toast.error(t("livestock.lancamentoDeNutricaoNaoEExcluidoPelo", "Lançamento de nutrição não é excluído pelo histórico do depósito."));
     }
-    if (!(await confirmarExclusao("Excluir este lançamento e reverter a transferência?"))) return;
+    if (!(await confirmarExclusao(t("livestock.excluirEsteLancamentoEReverterATransferencia", "Excluir este lançamento e reverter a transferência?")))) return;
 
     setDeletingId(movimentacao.id);
     try {
       await excluirTransferenciaDeposito({ movimentacao });
       queryClient.invalidateQueries({ predicate: (query) => Array.isArray(query.queryKey) && ["historico-deposito", "saldo-deposito", "movimentacoes-deposito-detalhe", "estoque-lotes-transferencia", "mapa-estoque-lotes", "movimentacoes"].includes(query.queryKey[0]) });
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
-      toast.success("Transferência excluída.");
+      toast.success(t("livestock.transferenciaExcluida", "Transferência excluída."));
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Não foi possível excluir."));
+      toast.error(getApiErrorMessage(error, t("common.naoFoiPossivelExcluir", "Não foi possível excluir.")));
     } finally {
       setDeletingId(null);
     }
@@ -164,18 +165,18 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
   // Erro sem nada guardado: o estado de erro do Histórico de Movimentação (não "nenhum registro").
   const falhou = isError && movimentacoes.length === 0;
   const contagem = isLoading || falhou ? null : movimentacoes.length;
-  const noDialogo = useTituloDoHistorico("Histórico do Depósito", contagem);
+  const noDialogo = useTituloDoHistorico(t("livestock.historicoDoDeposito3", "Histórico do Depósito"), contagem);
   // Fora do diálogo (sem cabeçalho para o título), o título fica na barra.
-  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[color:var(--ds-texto)]">{`Histórico do Depósito${contagem != null ? ` (${contagem})` : ""}`}</h3>;
+  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[color:var(--ds-texto)]">{t("livestock.historicoDoDeposito2", "Histórico do Depósito{{valor}}", { valor: contagem != null ? ` (${contagem})` : "" })}</h3>;
 
   if (isLoading) return <MolduraHistorico barra={barra} estado={<EstadoHistorico tipo="carregando" />} />;
 
   if (falhou) return <MolduraHistorico barra={barra} estado={<EstadoHistorico tipo="erro" erro={error} onTentarDeNovo={() => refetch()} />} />;
 
-  if (movimentacoes.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico>Nenhum registro encontrado</EstadoHistorico>} />;
+  if (movimentacoes.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico>{t("common.nenhumRegistroEncontrado", "Nenhum registro encontrado")}</EstadoHistorico>} />;
 
   const aviso = !CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO ? (
-    <div role="note" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">{MENSAGEM_ESTORNO_SUSPENSO}</div>
+    <div role="note" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">{t("livestock.exclusaoTemporariamenteIndisponivel", "Exclusão temporariamente indisponível.")}</div>
   ) : null;
 
   return (
@@ -189,7 +190,7 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
         const dataDisplay = formatDateBR(movimentacao.data_movimentacao);
 
         const destinoLabel = movimentacao.tipo_detalhado === "suplementacao"
-          ? "Suplementação"
+          ? t("livestock.suplementacao", "Suplementação")
           : (movimentacao.local_destino || "-");
 
         return (
@@ -199,30 +200,30 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
               <>
                 <SeloHistorico tom="data">{dataDisplay}</SeloHistorico>
                 <SeloHistorico>{getLabelTipoDetalhado(movimentacao.tipo_detalhado)}</SeloHistorico>
-                {movimentacao._aguardandoEnvio ? <SeloHistorico>Aguardando envio</SeloHistorico> : null}
+                {movimentacao._aguardandoEnvio ? <SeloHistorico>{t("livestock.aguardandoEnvio", "Aguardando envio")}</SeloHistorico> : null}
               </>
             }
-            titulo={movimentacao.produto_nome || "Produto"}
+            titulo={movimentacao.produto_nome || t("livestock.produto", "Produto")}
             rodape={
               CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO ? (
                 <AcaoHistorico destrutiva disabled={index !== 0 || deletingId === movimentacao.id || !ehMovimentoDeposito} onClick={() => handleDelete(movimentacao, index)}>
-                  Excluir
+                  {t("common.excluir", "Excluir")}
                 </AcaoHistorico>
               ) : null
             }
           >
-            <LinhaHistorico rotulo="Quantidade kg">{formatKg(movimentacao.quantidade || 0)}</LinhaHistorico>
-            <LinhaHistorico rotulo="Unidade">{movimentacao.unidade_medida || "KG"}</LinhaHistorico>
-            {textoDaUnidadeDigitada(movimentacao) ? <LinhaHistorico rotulo="Digitado como">{textoDaUnidadeDigitada(movimentacao)}</LinhaHistorico> : null}
-            <LinhaHistorico rotulo="Origem">{movimentacao.local_origem || movimentacao.local_estoque_origem || "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Destino">{destinoLabel}</LinhaHistorico>
-            <LinhaHistorico rotulo="Saldo antes">{movimentacao.saldo_antes != null ? formatKg(movimentacao.saldo_antes) : "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Saldo depois">{movimentacao.saldo_depois != null ? formatKg(movimentacao.saldo_depois) : "-"}</LinhaHistorico>
-            <LinhaHistorico rotulo="Valor total">{moeda(movimentacao.valor_total)}</LinhaHistorico>
-            <LinhaHistorico rotulo="Custo médio">{moeda(movimentacao.custo_medio_depois)}</LinhaHistorico>
-            {movimentacao.observacoes ? <LinhaHistorico rotulo="Observações">{formatObsKgPtBR(movimentacao.observacoes)}</LinhaHistorico> : null}
-            {CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO && index !== 0 && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Somente o último lançamento pode ser excluído.</div>}
-            {ehNutricao && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Lançamento de nutrição: consulta apenas; a exclusão é feita no cocho.</div>}
+            <LinhaHistorico rotulo={t("livestock.quantidadeKg2", "Quantidade kg")}>{formatKg(movimentacao.quantidade || 0)}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("common.unidade", "Unidade")}>{movimentacao.unidade_medida || t("livestock.kg", "KG")}</LinhaHistorico>
+            {textoDaUnidadeDigitada(movimentacao) ? <LinhaHistorico rotulo={t("livestock.digitadoComo", "Digitado como")}>{textoDaUnidadeDigitada(movimentacao)}</LinhaHistorico> : null}
+            <LinhaHistorico rotulo={t("livestock.origem2", "Origem")}>{movimentacao.local_origem || movimentacao.local_estoque_origem || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.destino", "Destino")}>{destinoLabel}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.saldoAntes", "Saldo antes")}>{movimentacao.saldo_antes != null ? formatKg(movimentacao.saldo_antes) : "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.saldoDepois", "Saldo depois")}>{movimentacao.saldo_depois != null ? formatKg(movimentacao.saldo_depois) : "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.valorTotal3", "Valor total")}>{moeda(movimentacao.valor_total)}</LinhaHistorico>
+            <LinhaHistorico rotulo={t("livestock.custoMedio", "Custo médio")}>{moeda(movimentacao.custo_medio_depois)}</LinhaHistorico>
+            {movimentacao.observacoes ? <LinhaHistorico rotulo={t("common.observacoes", "Observações")}>{formatObsKgPtBR(movimentacao.observacoes)}</LinhaHistorico> : null}
+            {CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO && index !== 0 && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">{t("livestock.somenteOUltimoLancamentoPodeSerExcluido", "Somente o último lançamento pode ser excluído.")}</div>}
+            {ehNutricao && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">{t("livestock.lancamentoDeNutricaoConsultaApenasAExclusao", "Lançamento de nutrição: consulta apenas; a exclusão é feita no cocho.")}</div>}
           </CartaoHistorico>
         );
       })}

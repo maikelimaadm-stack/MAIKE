@@ -21,9 +21,10 @@ describe("verbo do botão por idioma", () => {
   });
 
   it("a casca pergunta pelo idioma da tela, e a regra não importa nada (o servidor a carrega nos testes)", () => {
-    const chamadas = readFileSync("src/Layout.jsx", "utf8").match(/detectPermissionAction\([^;]*;/g) ?? [];
+    const chamadas = readFileSync("src/Layout.jsx", "utf8").match(/acaoDoRotulo\([^;]*;/g) ?? [];
     expect(chamadas.length).toBeGreaterThan(0);
     for (const c of chamadas) expect(c).toContain("idiomaAtual()");
-    expect(readFileSync("src/lib/permissions.js", "utf8")).not.toMatch(/^import /m);
+    // Só a função de texto, sem React nem alias: o Node abre este arquivo direto.
+    expect(readFileSync("src/lib/permissions.js", "utf8").match(/^import .*$/gm)).toEqual(['import { t, textoEmPortugues } from "./i18n/estado.js";']);
   });
 });

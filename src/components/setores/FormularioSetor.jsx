@@ -5,6 +5,8 @@ import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
 import B1Select from "@/components/cadastro/base1/B1Select";
+import { t } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 export const FORMULARIO_SETOR_ID = "formulario-setor-base1";
 
@@ -59,7 +61,7 @@ export default function FormularioSetor({
     const missingFields = REQUIRED_FIELDS.filter((field) => isEmptyValue(form[field]));
     if (missingFields.length > 0) {
       setInvalidFields(missingFields);
-      notifyWarning("Atenção", "Preencha os campos obrigatórios.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios."));
       return;
     }
     onSubmit(form);
@@ -77,38 +79,38 @@ export default function FormularioSetor({
       data-densidade={DENSIDADE_BASE1}
     >
       <B1Field
-        label="Nome do Setor/Fazenda"
+        label={t("inventory.nomeDoSetorFazenda2", "Nome do Setor/Fazenda")}
         required
         span={6}
         hasValue={Boolean(form.nome?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={form.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Nome do setor / fazenda"
+          placeholder={t("inventory.nomeDoSetorFazenda", "Nome do setor / fazenda")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Sigla"
+        label={t("inventory.sigla", "Sigla")}
         required
         span={3}
         hasValue={Boolean(form.sigla?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("sigla") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("sigla") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={form.sigla}
           onChange={(e) => handleChange("sigla", e.target.value)}
-          placeholder="Sigla"
+          placeholder={t("inventory.sigla", "Sigla")}
           className={`${B1_FIELD_CTL_CLS} uppercase font-mono`}
           maxLength={10}
           autoComplete="off"
@@ -116,16 +118,16 @@ export default function FormularioSetor({
         />
       </B1Field>
       <B1Field
-        label="Tipo"
+        label={t("inventory.tipo", "Tipo")}
         required
         span={3}
         hasValue={Boolean(form.tipo)}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("tipo") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("tipo") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         {readOnly ? (
-          <input type="text" value={form.tipo} className={B1_FIELD_CTL_CLS} readOnly tabIndex={-1} />
+          <input type="text" value={mostrarGravado(form.tipo)} className={B1_FIELD_CTL_CLS} readOnly tabIndex={-1} />
         ) : (
           <B1Select
             value={form.tipo}
@@ -134,24 +136,24 @@ export default function FormularioSetor({
           >
             {TIPOS_SETOR.map((tipo) => (
               <option key={tipo} value={tipo}>
-                {tipo}
+                {mostrarGravado(tipo)}
               </option>
             ))}
           </B1Select>
         )}
       </B1Field>
-      <B1Field label="Responsável" span={4} hasValue={Boolean(form.responsavel?.trim())} locked={readOnly} disabled={readOnly}>
+      <B1Field label={t("inventory.responsavel", "Responsável")} span={4} hasValue={Boolean(form.responsavel?.trim())} locked={readOnly} disabled={readOnly}>
         <input
           type="text"
           value={form.responsavel}
           onChange={(e) => handleChange("responsavel", e.target.value)}
-          placeholder="Responsável"
+          placeholder={t("inventory.responsavel", "Responsável")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
-      <B1Field label="Telefone" span={4} hasValue={Boolean(form.telefone?.trim())} locked={readOnly} disabled={readOnly}>
+      <B1Field label={t("inventory.telefone", "Telefone")} span={4} hasValue={Boolean(form.telefone?.trim())} locked={readOnly} disabled={readOnly}>
         <input
           type="text"
           value={form.telefone}
@@ -163,7 +165,7 @@ export default function FormularioSetor({
         />
       </B1Field>
       <B1Field
-        label="Área Total (ha)"
+        label={t("inventory.areaTotalHa2", "Área Total (ha)")}
         span={4}
         hasValue={form.area_total !== "" && form.area_total != null}
         locked={readOnly}
@@ -181,7 +183,7 @@ export default function FormularioSetor({
         />
       </B1Field>
       <B1Field
-        label="Capacidade (animais)"
+        label={t("inventory.capacidadeAnimais", "Capacidade (animais)")}
         span={4}
         hasValue={form.capacidade_animais !== "" && form.capacidade_animais != null}
         locked={readOnly}
@@ -199,51 +201,51 @@ export default function FormularioSetor({
         />
       </B1Field>
       <B1Field
-        label="Endereço"
+        label={t("inventory.endereco", "Endereço")}
         required
         span={8}
         hasValue={Boolean(form.endereco?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("endereco") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("endereco") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={form.endereco}
           onChange={(e) => handleChange("endereco", e.target.value)}
-          placeholder="Endereço completo"
+          placeholder={t("inventory.enderecoCompleto", "Endereço completo")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Cidade"
+        label={t("inventory.cidade", "Cidade")}
         required
         span={4}
         hasValue={Boolean(form.cidade?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("cidade") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("cidade") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={form.cidade}
           onChange={(e) => handleChange("cidade", e.target.value)}
-          placeholder="Cidade"
+          placeholder={t("inventory.cidade", "Cidade")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Estado"
+        label={t("inventory.estado", "Estado")}
         required
         span={4}
         hasValue={Boolean(form.estado?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("estado") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("estado") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         {readOnly ? (
           <input type="text" value={form.estado} className={B1_FIELD_CTL_CLS} readOnly tabIndex={-1} />
@@ -253,7 +255,7 @@ export default function FormularioSetor({
             onChange={(e) => handleChange("estado", e.target.value)}
             className={selectClass}
           >
-            <option value="">Selecione</option>
+            <option value="">{t("common.selecione", "Selecione")}</option>
             {ESTADOS_BR.map((uf) => (
               <option key={uf} value={uf}>
                 {uf}
@@ -263,15 +265,15 @@ export default function FormularioSetor({
         )}
       </B1Field>
       <B1ChaveRow
-        label="Setor Ativo"
+        label={t("inventory.setorAtivo2", "Setor Ativo")}
         span={4}
         checked={form.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={readOnly}
-        ariaLabel="Setor ativo"
+        ariaLabel={t("inventory.setorAtivo", "Setor ativo")}
       />
       <B1Field
-        label="Observações"
+        label={t("common.observacoes", "Observações")}
         span={12}
         multiline
         hasValue={Boolean(form.observacoes?.trim())}
@@ -281,7 +283,7 @@ export default function FormularioSetor({
         <textarea
           value={form.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="Observações gerais..."
+          placeholder={t("inventory.observacoesGerais2", "Observações gerais...")}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[4rem]`}
           rows={2}
           readOnly={readOnly}
@@ -291,7 +293,7 @@ export default function FormularioSetor({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={initialData?.id ? "Atualizar" : "Salvar"}
+            submitLabel={initialData?.id ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting}
           />
         </div>

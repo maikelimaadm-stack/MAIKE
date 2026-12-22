@@ -1,5 +1,6 @@
 import React from "react";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 /** O ícone da ação Voltar, da biblioteca única (R17). */
 const IconeVoltar = ICONE_DA_ACAO.voltar.web;
@@ -12,7 +13,7 @@ const IconeVoltar = ICONE_DA_ACAO.voltar.web;
  *
  * @param {{ onClick: () => void, disabled?: boolean, rotulo?: string, testId?: string, className?: string }} props
  */
-export default function BotaoVoltar({ onClick, disabled = false, rotulo = "Voltar", testId, className = "" }) {
+export default function BotaoVoltar({ onClick, disabled = false, rotulo = t("common.voltar", "Voltar"), testId, className = "" }) {
   return (
     <button
       type="button"

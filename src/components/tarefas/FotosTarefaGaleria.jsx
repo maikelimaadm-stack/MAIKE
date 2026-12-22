@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { X, ImageOff, ZoomIn } from "lucide-react";
 import VisualizadorDeFotos from "./VisualizadorDeFotos";
+import { t } from "@/lib/i18n";
 
 /** Texto do selo e da legenda da foto guardada no aparelho (D-PROD-324). */
-export const ROTULO_FOTO_GUARDADA = "Aguardando envio";
+export const rotuloDaFotoGuardada = () => t("activities.aguardandoEnvio", "Aguardando envio");
 
 /**
  * Galeria de fotos para tarefas com a foto em tela cheia.
@@ -21,7 +22,7 @@ export default function FotosTarefaGaleria({ tarefa, compact = false, guardadas 
   // Suporta ambos os campos (novo: fotos, legado: anexos_urls)
   const enviadas = [...(tarefa?.fotos || []), ...(tarefa?.anexos_urls || [])].filter(Boolean);
   const todas = [...enviadas, ...guardadas.map((g) => g.url)];
-  const legendas = [...enviadas.map(() => null), ...guardadas.map(() => ROTULO_FOTO_GUARDADA)];
+  const legendas = [...enviadas.map(() => null), ...guardadas.map(() => rotuloDaFotoGuardada())];
 
   if (!todas.length) return null;
 
@@ -30,7 +31,7 @@ export default function FotosTarefaGaleria({ tarefa, compact = false, guardadas 
       <div className="border border-slate-200 rounded-lg bg-white shadow-sm p-2 space-y-2">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wide">
-            Fotos <span className="text-slate-400 font-normal">({todas.length})</span>
+            {t("common.fotos", "Fotos")} <span className="text-slate-400 font-normal">({todas.length})</span>
           </p>
         </div>
 
@@ -42,12 +43,12 @@ export default function FotosTarefaGaleria({ tarefa, compact = false, guardadas 
                 <button
                   type="button"
                   onClick={() => setAberta(idx)}
-                  aria-label={`Abrir foto ${idx + 1}${guardada ? " (aguardando envio)" : ""}`}
+                  aria-label={(guardada ? t("activities.abrirFotoAguardandoEnvio", "Abrir foto {{idx}} (aguardando envio)", { idx: idx + 1 }) : t("activities.abrirFoto2", "Abrir foto {{idx}}", { idx: idx + 1 }))}
                   className={`relative w-full h-full rounded-md overflow-hidden border bg-slate-100 group hover:border-emerald-400 transition-all ${guardada ? "border-amber-400 border-2" : "border-slate-200"}`}
                 >
                   <img
                     src={url}
-                    alt={`Foto ${idx + 1}`}
+                    alt={t("activities.foto3", "Foto {{idx}}", { idx: idx + 1 })}
                     className="w-full h-full object-cover"
                     onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
                   />
@@ -58,7 +59,7 @@ export default function FotosTarefaGaleria({ tarefa, compact = false, guardadas 
                     <ZoomIn className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />
                   </div>
                   {guardada ? (
-                    <span className="absolute bottom-0 left-0 right-0 bg-amber-500/90 text-white text-[9px] font-semibold text-center leading-tight py-0.5">{ROTULO_FOTO_GUARDADA}</span>
+                    <span className="absolute bottom-0 left-0 right-0 bg-amber-500/90 text-white text-[9px] font-semibold text-center leading-tight py-0.5">{rotuloDaFotoGuardada()}</span>
                   ) : (
                     <span className="absolute bottom-0.5 right-1 text-[9px] text-white/80 font-medium drop-shadow">{idx + 1}</span>
                   )}
@@ -67,7 +68,7 @@ export default function FotosTarefaGaleria({ tarefa, compact = false, guardadas 
                   <button
                     type="button"
                     onClick={() => onExcluirGuardada(guardada.chave)}
-                    aria-label={`Excluir foto ${idx + 1} (aguardando envio)`}
+                    aria-label={t("activities.excluirFotoAguardandoEnvio", "Excluir foto {{idx}} (aguardando envio)", { idx: idx + 1 })}
                     className="absolute -top-1.5 -right-1.5 bg-black/70 text-white rounded-full w-6 h-6 flex items-center justify-center shadow"
                   >
                     <X className="w-3.5 h-3.5" />

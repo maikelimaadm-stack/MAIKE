@@ -9,6 +9,9 @@
 import { somarUa } from '@/domain/pastagem/unidadeAnimal';
 import { diasEntre } from '@/lib/diaCivil';
 import { comSimbolo, dataPorExtenso, numeroNaTela } from '@/lib/regional/formato';
+import { idiomaAtual, t } from '@/lib/i18n';
+import { IDIOMA_PADRAO } from '@/lib/i18n/idiomas';
+import { mostrarGravado } from '@/lib/i18n/gravados';
 
 const num = (/** @type {unknown} */ v) => {
   const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
@@ -19,7 +22,7 @@ const ordemPt = (/** @type {string} */ a, /** @type {string} */ b) => a.localeCo
 
 /** Nome da categoria de um grupo do rebanho (a de manejo; sem ela, a do cadastro). */
 export const categoriaDoGrupo = (/** @type {any} */ item) =>
-  String(item?.categoria_manejo_nome || item?.categoria || '').trim() || 'Sem categoria';
+  String(item?.categoria_manejo_nome || mostrarGravado(item?.categoria, 'categoria') || '').trim() || t("common.semCategoria", "Sem categoria");
 
 /**
  * Cabeças por categoria, da maior para a menor. Passando de `limite`, o resto vira "Outras".
@@ -41,7 +44,7 @@ export const rebanhoPorCategoria = (itens, limite = 6) => {
     .sort((a, b) => b.cabecas - a.cabecas || ordemPt(a.nome, b.nome));
   if (lista.length <= limite) return lista;
   const resto = lista.slice(limite - 1).reduce((t, c) => t + c.cabecas, 0);
-  return [...lista.slice(0, limite - 1), { nome: 'Outras', cabecas: resto }];
+  return [...lista.slice(0, limite - 1), { nome: t("common.outras", "Outras"), cabecas: resto }];
 };
 
 /** @param {any[]} itens */
@@ -128,7 +131,7 @@ export const caminhoDaSerie = (pontos, { largura, altura, escala = null }) => {
  * @param {{ data: string }|undefined} ultimo
  * @param {string} hoje AAAA-MM-DD
  */
-export const rotuloDoUltimoPonto = (ultimo, hoje) => (ultimo?.data && ultimo.data === hoje ? 'hoje' : diaCurto(ultimo?.data ?? null));
+export const rotuloDoUltimoPonto = (ultimo, hoje) => (ultimo?.data && ultimo.data === hoje ? t("livestock.hoje", "hoje") : diaCurto(ultimo?.data ?? null));
 
 /**
  * D-PROD-567 (item 5): o intervalo real da variação do rebanho — " no mês" quando vai de 30 dias atrás até hoje;
@@ -140,16 +143,16 @@ export const periodoDaVariacao = (pontos) => {
   if (!Array.isArray(pontos) || pontos.length < 2) return null;
   const dias = diasEntre(pontos[0].data, pontos[pontos.length - 1].data);
   if (dias == null) return null;
-  if (dias >= 30) return ' no mês';
-  return dias === 1 ? ' em 1 dia' : ` em ${dias} dias`;
+  if (dias >= 30) return t("common.noMes", " no mês");
+  return t("common.emDias", { one: " em {{count}} dia", other: " em {{count}} dias" }, { count: dias });
 };
 
 /** As quatro faixas do pasto, na ordem da barra, com o nome que a pessoa lê. */
 export const FAIXAS_DE_OCUPACAO = Object.freeze([
-  { status: 'Disponível', nome: 'Em descanso', cor: 'var(--mk-inicio-descanso)' },
-  { status: 'Médio', nome: 'Médio', cor: 'var(--mk-inicio-medio)' },
-  { status: 'Alto', nome: 'Alto', cor: 'var(--mk-inicio-alto)' },
-  { status: 'Sobrepastoreado', nome: 'Acima da capacidade', cor: 'var(--mk-inicio-acima)' },
+  { status: 'Disponível', get nome() { return t("common.emDescanso", "Em descanso"); }, cor: 'var(--mk-inicio-descanso)' },
+  { status: 'Médio', get nome() { return t("common.ocupacaoMedia", "Médio"); }, cor: 'var(--mk-inicio-medio)' },
+  { status: 'Alto', get nome() { return t("common.ocupacaoAlta", "Alto"); }, cor: 'var(--mk-inicio-alto)' },
+  { status: 'Sobrepastoreado', get nome() { return t("common.acimaDaCapacidade", "Acima da capacidade"); }, cor: 'var(--mk-inicio-acima)' },
 ]);
 
 /**
@@ -185,7 +188,7 @@ export const ocupacaoDosPastos = (areas, empresaId, grupos = []) => {
       const { ua, medidos } = somarUa(porArea.get(a.id) || []);
       return {
         id: a.id,
-        nome: String(a.nome || a.nome_area || 'Pasto'),
+        nome: String(a.nome || a.nome_area || t("livestock.pasto3", "Pasto")),
         carga: capacidade > 0 && medidos > 0 ? ua / capacidade : null,
         uaPorHa: hectares > 0 && medidos > 0 ? ua / hectares : null,
       };
@@ -204,7 +207,7 @@ export const ocupacaoDosPastos = (areas, empresaId, grupos = []) => {
  */
 export const resumoDoEstoque = (relatorio, produtos, empresaId, limite = 5) => {
   const categorias = (Array.isArray(relatorio?.categorias) ? relatorio.categorias : [])
-    .map((c) => ({ nome: String(c.categoria || 'Sem categoria'), valor: num(c.valor), produtos: num(c.produtos) }))
+    .map((c) => ({ nome: String(c.categoria || t("common.semCategoria", "Sem categoria")), valor: num(c.valor), produtos: num(c.produtos) }))
     .filter((c) => c.valor > 0)
     .sort((a, b) => b.valor - a.valor || ordemPt(a.nome, b.nome));
   const porValor =
@@ -212,7 +215,7 @@ export const resumoDoEstoque = (relatorio, produtos, empresaId, limite = 5) => {
       ? categorias
       : [
           ...categorias.slice(0, limite - 1),
-          { nome: 'Outros', valor: categorias.slice(limite - 1).reduce((t, c) => t + c.valor, 0), produtos: 0 },
+          { nome: t("common.outros", "Outros"), valor: categorias.slice(limite - 1).reduce((t, c) => t + c.valor, 0), produtos: 0 },
         ];
   /** @type {Map<string, { nome: string, unidade: string, saldo: number }>} */
   const saldoPorProduto = new Map();
@@ -230,7 +233,7 @@ export const resumoDoEstoque = (relatorio, produtos, empresaId, limite = 5) => {
     if (minimo <= 0) continue;
     const s = saldoPorProduto.get(p.id);
     const saldo = s ? s.saldo : 0;
-    const nome = s?.nome || String(p.nome_produto || p.nome || 'Produto');
+    const nome = s?.nome || String(p.nome_produto || p.nome || t("inventory.produto", "Produto"));
     const unidade = s?.unidade || '';
     if (saldo <= 0) alertas.push({ nome, situacao: 'zerado', saldo: 0, unidade });
     else if (saldo < minimo) alertas.push({ nome, situacao: 'abaixo', saldo, unidade });
@@ -358,5 +361,5 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 export const diaCurto = (/** @type {string|null} */ iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   if (!m) return '';
-  return `${Number(m[3])} de ${MESES[Number(m[2]) - 1]}`;
+  return idiomaAtual() === IDIOMA_PADRAO ? `${Number(m[3])} de ${MESES[Number(m[2]) - 1]}` : dataPorExtenso(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { day: 'numeric', month: 'short' });
 };

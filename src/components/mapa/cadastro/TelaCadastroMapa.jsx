@@ -7,6 +7,7 @@ import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
+import { t, textoEmPortugues } from "@/lib/i18n";
 
 /**
  * Uma aba do Cadastro de Áreas, Pontos e Linhas no motor Base1 (D-PROD-174): barra, faixa de filtros,
@@ -60,7 +61,7 @@ export default function TelaCadastroMapa({
   formId,
   formulario,
   onNovo,
-  rotuloNovo = "Novo",
+  rotuloNovo = t("common.novo", "Novo"),
   acoes,
   excluir,
   dialogoExcluir,
@@ -159,7 +160,8 @@ export default function TelaCadastroMapa({
   const acoesDisponiveis = acoes({ selecionados, registro });
   const alvoEdicao = registro || (selecionados.length === 1 ? selecionados[0] : null);
   const editarMapa = alvoEdicao ? acoes({ selecionados, registro: alvoEdicao }).find((acao) => acao.key === "editar-no-mapa" && !acao.hidden) : null;
-  const rotuloGeometria = editarMapa?.label.includes("posição") ? "Editar posição" : editarMapa?.label.includes("traçado") ? "Editar traçado" : "Editar área";
+  const nomeDaEdicao = textoEmPortugues(editarMapa?.label);
+  const rotuloGeometria = nomeDaEdicao.includes("posição") ? t("maps.editarPosicao", "Editar posição") : nomeDaEdicao.includes("traçado") ? t("maps.editarTracado", "Editar traçado") : t("maps.editarArea", "Editar área");
 
   return (
     <CadastroBase1Screen
@@ -169,7 +171,7 @@ export default function TelaCadastroMapa({
       formId={formId}
       columnsForCardsToolbar={colunas}
       controller={screenController}
-      listErrorMessage="Não foi possível carregar a lista. Verifique sua conexão e tente novamente."
+      listErrorMessage={t("maps.naoFoiPossivelCarregarAListaVerifiqueSua", "Não foi possível carregar a lista. Verifique sua conexão e tente novamente.")}
       recordCode={registro && codigoDoItem ? codigoDoItem(registro) : undefined}
       listBanner={controller.showForm ? null : abas}
       showDuplicate={false}
@@ -178,15 +180,15 @@ export default function TelaCadastroMapa({
         <Menu.Root modal={false}>
           {/* O menu pode desmontar ao abrir o editor; não deve bloquear a página. */}
           <Menu.Trigger asChild>
-            <PillBtn type="button" tone="gray" disabled={salvando} aria-label="Editar" title="Editar">
+            <PillBtn type="button" tone="gray" disabled={salvando} aria-label={t("common.editar", "Editar")} title={t("common.editar", "Editar")}>
               <Pencil className="h-4 w-4" aria-hidden="true" />
-              <span>Editar</span><ChevronDown className="h-3 w-3" aria-hidden="true" />
+              <span>{t("common.editar", "Editar")}</span><ChevronDown className="h-3 w-3" aria-hidden="true" />
             </PillBtn>
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Content align="start" sideOffset={6} className="z-[100] min-w-48 rounded-[var(--ds-r-janela)] bg-[var(--ds-superficie)] p-1.5 text-[15px] text-[var(--ds-texto)] shadow-[var(--ds-s2)]">
               <Menu.Item className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[var(--ds-r-campo)] px-3 outline-none focus:bg-[var(--ds-superficie-2)]" onSelect={() => controller.handleEditSelected()}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />Editar detalhes
+                <Pencil className="h-4 w-4" aria-hidden="true" />{t("maps.editarDetalhes", "Editar detalhes")}
               </Menu.Item>
               {editarMapa ? (
                 <Menu.Item disabled={salvando || editarMapa.disabled} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[var(--ds-r-campo)] px-3 outline-none focus:bg-[var(--ds-superficie-2)] data-[disabled]:text-[var(--ds-texto-3)]" onSelect={editarMapa.onSelect}>
@@ -199,7 +201,7 @@ export default function TelaCadastroMapa({
       ) : null}
       extraToolbarNoFlutuante={alvoEdicao && !controller.isEditing && !salvando ? [
         // D-PROD-491: no celular, "Editar ▾" vira as duas ações do botão flutuante, ao lado de Novo e Excluir.
-        { key: "editar-detalhes", label: "Editar detalhes", icon: <Pencil aria-hidden="true" />, onSelect: () => controller.handleEditSelected() },
+        { key: "editar-detalhes", label: t("maps.editarDetalhes", "Editar detalhes"), icon: <Pencil aria-hidden="true" />, onSelect: () => controller.handleEditSelected() },
         ...(editarMapa && !editarMapa.disabled
           ? [{ key: "editar-mapa", label: rotuloGeometria, icon: <MapPinned aria-hidden="true" />, onSelect: editarMapa.onSelect }]
           : []),
@@ -207,7 +209,7 @@ export default function TelaCadastroMapa({
       additionalMoreActions={acoesDisponiveis.flatMap((acao) => acao.key !== "editar-no-mapa" ? [acao] : (
         controller.isEditing && editarMapa ? [{
           ...acao,
-          label: `${acao.label} — salve ou cancele os detalhes primeiro`,
+          label: t("maps.salveOuCanceleOsDetalhesPrimeiro", "{{label}} — salve ou cancele os detalhes primeiro", { label: acao.label }),
           icon: <MapPinned className="h-4 w-4" aria-hidden="true" />,
           whileEditing: true,
           disabled: true,

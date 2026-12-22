@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, Loader2, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
 import { baixarDadosParaOffline, estaSemInternet, garantirEmpresaSelecionada } from '@/services/dadosOfflineService';
+import { t } from '@/lib/i18n';
 
 /** Baixando há este tempo, "Abrir assim mesmo" já aparece (rede lenta não prende a pessoa). */
 export const ABRIR_ASSIM_MESMO_APOS_MS = 12_000;
@@ -10,9 +11,9 @@ export const ABRIR_ASSIM_MESMO_APOS_MS = 12_000;
 export const LIMITE_DO_PREPARO_MS = 60_000;
 
 const ETAPAS = [
-  { id: 'mapa', titulo: 'Mapa, áreas e lotes' },
-  { id: 'cadastros', titulo: 'Cadastros' },
-  { id: 'telas', titulo: 'Telas do sistema' },
+  { id: 'mapa', get titulo() { return t("sync.mapaAreasELotes", "Mapa, áreas e lotes"); } },
+  { id: 'cadastros', get titulo() { return t("sync.cadastros", "Cadastros"); } },
+  { id: 'telas', get titulo() { return t("sync.telasDoSistema", "Telas do sistema"); } },
 ];
 
 /**
@@ -101,9 +102,9 @@ export default function PreparoDoApp({ aoConcluir }) {
   return (
     <div className="fixed inset-0 z-[2000] flex flex-col items-center justify-center bg-[var(--ds-bg)] px-6" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <img src="/brand/mak-gestao-logo.png" alt="MAK Gestão" className="mb-6 h-24 w-auto" />
-      <h1 className="text-center text-lg font-semibold text-[var(--ds-texto)]">Preparando o app para usar no campo</h1>
+      <h1 className="text-center text-lg font-semibold text-[var(--ds-texto)]">{t("sync.preparandoOAppParaUsarNoCampo", "Preparando o app para usar no campo")}</h1>
       <p className="mt-1 max-w-xs text-center text-sm text-[var(--ds-texto-2)]">
-        Só desta vez: baixando os dados para o app funcionar também sem internet.
+        {t("sync.soDestaVezBaixandoOsDadosPara", "Só desta vez: baixando os dados para o app funcionar também sem internet.")}
       </p>
 
       <ul className="mt-6 w-full max-w-xs space-y-2.5">
@@ -135,7 +136,7 @@ export default function PreparoDoApp({ aoConcluir }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percentual}
-          aria-label="Andamento do preparo"
+          aria-label={t("sync.andamentoDoPreparo", "Andamento do preparo")}
         >
           <div className="h-full bg-[var(--ds-acento)] transition-all" style={{ width: `${percentual}%` }} />
         </div>
@@ -144,21 +145,21 @@ export default function PreparoDoApp({ aoConcluir }) {
       {situacao === 'sem-internet' && (
         <p className="mt-6 flex max-w-xs items-center gap-2 text-sm text-[var(--ds-aviso-texto)]" role="status">
           <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Sem internet. Conecte para preparar o app.
+          {t("sync.semInternetConecteParaPrepararOApp", "Sem internet. Conecte para preparar o app.")}
         </p>
       )}
       {situacao === 'parcial' && (
         <p className="mt-6 max-w-xs text-center text-sm text-[var(--ds-aviso-texto)]" role="status">
           {esgotou
-            ? 'O preparo está demorando mais que o normal. Tente de novo ou abra assim mesmo.'
-            : `${falhas === 1 ? '1 parte não veio' : `${falhas} partes não vieram`}. Tente de novo ou abra assim mesmo.`}
+            ? t("sync.oPreparoEstaDemorandoMaisQueO", "O preparo está demorando mais que o normal. Tente de novo ou abra assim mesmo.")
+            : t("sync.partesNaoVieramTenteDeNovoOu", { one: "1 parte não veio. Tente de novo ou abra assim mesmo.", other: "{{count}} partes não vieram. Tente de novo ou abra assim mesmo." }, { count: falhas })}
         </p>
       )}
 
       {situacao === 'baixando' && demorou && (
         <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
           <Button type="button" variant="outline" onClick={aoConcluir}>
-            Abrir assim mesmo
+            {t("sync.abrirAssimMesmo", "Abrir assim mesmo")}
           </Button>
         </div>
       )}
@@ -166,10 +167,10 @@ export default function PreparoDoApp({ aoConcluir }) {
       {situacao !== 'baixando' && (
         <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
           <Button type="button" className="bg-[var(--ds-primario)] text-[var(--ds-primario-sobre)] hover:bg-[var(--ds-primario-hover)]" onClick={() => preparar()}>
-            Tentar de novo
+            {t("sync.tentarDeNovo", "Tentar de novo")}
           </Button>
           <Button type="button" variant="outline" onClick={aoConcluir}>
-            Abrir assim mesmo
+            {t("sync.abrirAssimMesmo", "Abrir assim mesmo")}
           </Button>
         </div>
       )}

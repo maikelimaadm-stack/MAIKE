@@ -10,6 +10,7 @@
  */
 
 import { SF_DO_ICONE_WEB, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 /** @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu */
 
@@ -18,14 +19,14 @@ import { SF_DO_ICONE_WEB, sfDaAcao } from "@/lib/icones/iconesDoSistema";
  * D-PROD-497: no celular os cartões são desenhados em linhas, e o menu chama a forma pelo que ela é: "Lista".
  */
 export const FORMAS_DE_VER = Object.freeze([
-  { valor: "table", titulo: "Tabela", simbolo: sfDaAcao("verTabela") },
-  { valor: "cards", titulo: "Lista", simbolo: sfDaAcao("verLista") },
-  { valor: "record", titulo: "Registro", simbolo: sfDaAcao("verRegistro") },
+  { valor: "table", get titulo() { return t("common.tabela", "Tabela"); }, simbolo: sfDaAcao("verTabela") },
+  { valor: "cards", get titulo() { return t("navigation.lista", "Lista"); }, simbolo: sfDaAcao("verLista") },
+  { valor: "record", get titulo() { return t("common.registro", "Registro"); }, simbolo: sfDaAcao("verRegistro") },
 ]);
 
 /** O nome do item no menu do celular, quando é outro (D-PROD-497: os cartões do celular são a lista em linhas). */
 export const ROTULO_NO_CELULAR = Object.freeze({
-  "card-fields": "Campos da lista",
+  get "card-fields"() { return t("common.camposDaLista", "Campos da lista"); },
 });
 
 /** O símbolo do sistema de cada item que a lista põe no menu (pela chave do item), da biblioteca única (D-PROD-565). */
@@ -123,7 +124,7 @@ export function itensDoMenuDaLista({ formaDeVer = "table", formas = null, acoesD
   if (disponiveis.length >= 2) {
     secoes.push({
       id: "secao:ver",
-      titulo: "Ver como",
+      titulo: t("navigation.verComo", "Ver como"),
       emLinha: true,
       filhos: disponiveis.map((f) => ({
         id: `${PREFIXO.ver}${f.valor}`,

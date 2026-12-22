@@ -33,6 +33,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { semTraducao } from './helpers/semTraducao';
 
 const h = vi.hoisted(() => ({
   usuario: null,
@@ -404,7 +405,7 @@ describe('CT-6 — recusa definitiva no POST', () => {
 describe('CT-7 — a porta antiga continua fechada', () => {
   it('o componente, o hook e o serviço novos não usam a política de estorno nem a reversão do navegador', () => {
     for (const arquivo of ['src/components/mapa/deposito/CancelarTransferenciaDeposito.jsx', 'src/components/mapa/deposito/usePodeCancelarLancamentosEstoque.js', 'src/services/suplementacaoEstoqueService.js', 'src/components/mapa/DetalhesDepositoSuplementacao.jsx']) {
-      const fonte = readFileSync(resolve(process.cwd(), arquivo), 'utf8');
+      const fonte = semTraducao(readFileSync(resolve(process.cwd(), arquivo), 'utf8'));
       expect(fonte.includes('politicaEstorno'), arquivo).toBe(false);
       expect(/excluirTransferencia/.test(fonte), arquivo).toBe(false);
     }

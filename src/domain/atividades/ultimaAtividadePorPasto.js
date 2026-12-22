@@ -10,6 +10,7 @@
  */
 
 import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { t } from "@/lib/i18n";
 
 /** Dias até onde o pasto fica verde. */
 export const DIAS_RECENTE = 30;
@@ -58,7 +59,7 @@ export const ultimaAtividadePorPasto = (historico, hoje) => {
  * @param {UltimaAtividade|null|undefined} ultima
  */
 export const textoDaUltimaAtividade = (ultima) => {
-  if (!ultima) return "Nada lançado";
+  if (!ultima) return t("activities.nadaLancado", "Nada lançado");
   const quando = ultima.dias === 0 ? "hoje" : `${ultima.dias} ${ultima.dias === 1 ? "dia" : "dias"}`;
   return `${ultima.tipo_nome} · ${quando}`;
 };

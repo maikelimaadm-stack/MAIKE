@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { fusosDeOutrosPaises } from "@/lib/regional/fusos";
+import { t } from "@/lib/i18n";
 export const FORMULARIO_EMPRESA_ID = "formulario-empresa-base1";
 
 const ESTADOS = [
@@ -21,8 +22,8 @@ const ESTADOS = [
 ];
 
 const TIPO_OPTIONS = [
-  { value: "Física", label: "Pessoa Física" },
-  { value: "Jurídica", label: "Pessoa Jurídica" },
+  { value: "Física", get label() { return t("inventory.pessoaFisica", "Pessoa Física"); } },
+  { value: "Jurídica", get label() { return t("inventory.pessoaJuridica", "Pessoa Jurídica"); } },
 ];
 
 const UF_OPTIONS = ESTADOS.map((uf) => ({ value: uf, label: uf }));
@@ -32,34 +33,34 @@ const UF_OPTIONS = ESTADOS.map((uf) => ({ value: uf, label: uf }));
  * Escolha explícita do usuário (nunca inferido da UF). Brasil sem horário de verão.
  */
 export const FUSOS_BRASIL = Object.freeze([
-  { value: "America/Noronha", label: "UTC−2 · Fernando de Noronha" },
-  { value: "America/Sao_Paulo", label: "UTC−3 · São Paulo / Brasília (Sul, Sudeste, GO, DF)" },
-  { value: "America/Bahia", label: "UTC−3 · Bahia" },
-  { value: "America/Fortaleza", label: "UTC−3 · Fortaleza (CE, RN, PB, PI, MA)" },
-  { value: "America/Recife", label: "UTC−3 · Recife (PE)" },
-  { value: "America/Maceio", label: "UTC−3 · Maceió (AL, SE)" },
-  { value: "America/Belem", label: "UTC−3 · Belém (PA leste, AP)" },
-  { value: "America/Santarem", label: "UTC−3 · Santarém (PA oeste)" },
-  { value: "America/Araguaina", label: "UTC−3 · Araguaína (TO)" },
-  { value: "America/Cuiaba", label: "UTC−4 · Cuiabá (MT)" },
-  { value: "America/Campo_Grande", label: "UTC−4 · Campo Grande (MS)" },
-  { value: "America/Porto_Velho", label: "UTC−4 · Porto Velho (RO)" },
-  { value: "America/Boa_Vista", label: "UTC−4 · Boa Vista (RR)" },
-  { value: "America/Manaus", label: "UTC−4 · Manaus (AM)" },
-  { value: "America/Eirunepe", label: "UTC−5 · Eirunepé (AM oeste)" },
-  { value: "America/Rio_Branco", label: "UTC−5 · Rio Branco (AC)" },
+  { value: "America/Noronha", get label() { return t("inventory.utc2FernandoDeNoronha", "UTC−2 · Fernando de Noronha"); } },
+  { value: "America/Sao_Paulo", get label() { return t("inventory.utc3SaoPauloBrasiliaSulSudeste", "UTC−3 · São Paulo / Brasília (Sul, Sudeste, GO, DF)"); } },
+  { value: "America/Bahia", get label() { return t("inventory.utc3Bahia", "UTC−3 · Bahia"); } },
+  { value: "America/Fortaleza", get label() { return t("inventory.utc3FortalezaCeRnPbPi", "UTC−3 · Fortaleza (CE, RN, PB, PI, MA)"); } },
+  { value: "America/Recife", get label() { return t("inventory.utc3RecifePe", "UTC−3 · Recife (PE)"); } },
+  { value: "America/Maceio", get label() { return t("inventory.utc3MaceioAlSe", "UTC−3 · Maceió (AL, SE)"); } },
+  { value: "America/Belem", get label() { return t("inventory.utc3BelemPaLesteAp", "UTC−3 · Belém (PA leste, AP)"); } },
+  { value: "America/Santarem", get label() { return t("inventory.utc3SantaremPaOeste", "UTC−3 · Santarém (PA oeste)"); } },
+  { value: "America/Araguaina", get label() { return t("inventory.utc3AraguainaTo", "UTC−3 · Araguaína (TO)"); } },
+  { value: "America/Cuiaba", get label() { return t("inventory.utc4CuiabaMt", "UTC−4 · Cuiabá (MT)"); } },
+  { value: "America/Campo_Grande", get label() { return t("inventory.utc4CampoGrandeMs", "UTC−4 · Campo Grande (MS)"); } },
+  { value: "America/Porto_Velho", get label() { return t("inventory.utc4PortoVelhoRo", "UTC−4 · Porto Velho (RO)"); } },
+  { value: "America/Boa_Vista", get label() { return t("inventory.utc4BoaVistaRr", "UTC−4 · Boa Vista (RR)"); } },
+  { value: "America/Manaus", get label() { return t("inventory.utc4ManausAm", "UTC−4 · Manaus (AM)"); } },
+  { value: "America/Eirunepe", get label() { return t("inventory.utc5EirunepeAmOeste", "UTC−5 · Eirunepé (AM oeste)"); } },
+  { value: "America/Rio_Branco", get label() { return t("inventory.utc5RioBrancoAc", "UTC−5 · Rio Branco (AC)"); } },
 ]);
 
 const opcoesDeFuso = (atual) => {
   // D-PROD-711: os do Brasil primeiro, como sempre; depois os dos outros países.
-  const base = [{ value: "", label: "Não configurado" }, ...FUSOS_BRASIL, ...fusosDeOutrosPaises()];
+  const base = [{ value: "", label: t("inventory.naoConfigurado", "Não configurado") }, ...FUSOS_BRASIL, ...fusosDeOutrosPaises()];
   return atual && !base.some((f) => f.value === atual) ? [...base, { value: atual, label: atual }] : base;
 };
 
 const PANEL_TABS = [
-  { id: "documentos", label: "Documentos" },
-  { id: "contato", label: "Contato e endereço" },
-  { id: "outros", label: "Observações e logotipo" },
+  { id: "documentos", get label() { return t("inventory.documentos", "Documentos"); } },
+  { id: "contato", get label() { return t("inventory.contatoEEndereco", "Contato e endereço"); } },
+  { id: "outros", get label() { return t("inventory.observacoesELogotipo", "Observações e logotipo"); } },
 ];
 
 const emptyForm = () => ({
@@ -128,7 +129,7 @@ export default function FormularioEmpresa({
   const salvarFuso = async () => {
     if (!onSalvarFuso || !fusoAlterado || salvandoFuso) return;
     if (fusoExigeMotivo && motivoFuso.trim().length < 3) {
-      notifyWarning("Atenção", "Informe o motivo da troca do fuso horário.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.informeOMotivoDaTrocaDoFuso", "Informe o motivo da troca do fuso horário."));
       return;
     }
     setSalvandoFuso(true);
@@ -154,9 +155,9 @@ export default function FormularioEmpresa({
       initialData?._isOffline ||
       String(initialData?.id || "").startsWith("offline_")
     ) {
-      return "Atribuído após sincronizar";
+      return t("inventory.atribuidoAposSincronizar", "Atribuído após sincronizar");
     }
-    return "Automático ao salvar";
+    return t("inventory.automaticoAoSalvar", "Automático ao salvar");
   };
 
   const handleLogoUpload = async (e) => {
@@ -166,9 +167,9 @@ export default function FormularioEmpresa({
     try {
       const file_url = await enviarArquivo(file);
       handleChange("logotipo_url", file_url);
-      toast.success("Logotipo enviado com sucesso!");
+      toast.success(t("inventory.logotipoEnviadoComSucesso", "Logotipo enviado com sucesso!"));
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Não foi possível enviar o logotipo."));
+      toast.error(getApiErrorMessage(error, t("inventory.naoFoiPossivelEnviarOLogotipo", "Não foi possível enviar o logotipo.")));
     } finally {
       setUploadingLogo(false);
       if (logoInputRef.current) logoInputRef.current.value = "";
@@ -183,7 +184,7 @@ export default function FormularioEmpresa({
       if (!formData.apelido?.trim()) missing.push("apelido");
       if (!formData.nome?.trim()) missing.push("nome");
       setInvalidFields(missing);
-      notifyWarning("Atenção", "Preencha Apelido e Nome/Razão Social.");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaApelidoENomeRazaoSocial", "Preencha Apelido e Nome/Razão Social."));
       return;
     }
     const dataToSubmit = projetarPayloadEmpresa({
@@ -208,48 +209,48 @@ export default function FormularioEmpresa({
   const renderDocumentos = () => (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2">
       {readOnly && isExistingRecord ? (
-        <B1Field label="Nº da Empresa" span={3} hasValue locked disabled>
+        <B1Field label={t("inventory.nDaEmpresa", "Nº da Empresa")} span={3} hasValue locked disabled>
           <input type="text" readOnly value={numeroLabel()} className={`${B1_FIELD_CTL_CLS} bg-[color:var(--ds-superficie-2)]`} />
         </B1Field>
       ) : null}
       <B1Field
-        label="Apelido"
+        label={t("inventory.apelido", "Apelido")}
         required
         span={3}
         hasValue={Boolean(formData.apelido?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("apelido") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("apelido") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.apelido}
           onChange={(e) => handleChange("apelido", e.target.value)}
-          placeholder="Fazenda Palmital"
+          placeholder={t("inventory.fazendaPalmital", "Fazenda Palmital")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Nome/Razão Social"
+        label={t("inventory.nomeRazaoSocial", "Nome/Razão Social")}
         required
         span={4}
         hasValue={Boolean(formData.nome?.trim())}
         locked={readOnly}
         disabled={readOnly}
-        error={invalidFields.includes("nome") ? "Obrigatório" : undefined}
+        error={invalidFields.includes("nome") ? t("inventory.obrigatorio", "Obrigatório") : undefined}
       >
         <input
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="Nome completo"
+          placeholder={t("inventory.nomeCompleto", "Nome completo")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Tipo"
+        label={t("inventory.tipo", "Tipo")}
         required
         span={2}
         hasValue={Boolean(formData.tipo_pessoa)}
@@ -261,7 +262,7 @@ export default function FormularioEmpresa({
           onChange={readOnly ? () => {} : (v) => handleChange("tipo_pessoa", v)}
           options={TIPO_OPTIONS}
           disabled={readOnly}
-          ariaLabel="Tipo de pessoa"
+          ariaLabel={t("inventory.tipoDePessoa", "Tipo de pessoa")}
         />
       </B1Field>
       {formData.tipo_pessoa === "Física" ? (
@@ -283,7 +284,7 @@ export default function FormularioEmpresa({
             />
           </B1Field>
           <B1Field
-            label="RG"
+            label={t("inventory.rg", "RG")}
             span={8}
             hasValue={Boolean(formData.rg?.trim())}
             locked={readOnly}
@@ -318,7 +319,7 @@ export default function FormularioEmpresa({
             />
           </B1Field>
           <B1Field
-            label="Inscrição Estadual"
+            label={t("inventory.inscricaoEstadual", "Inscrição Estadual")}
             span={8}
             hasValue={Boolean(formData.inscricao_estadual?.trim())}
             locked={readOnly}
@@ -341,7 +342,7 @@ export default function FormularioEmpresa({
   const renderContato = () => (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2">
       <B1Field
-        label="Telefone"
+        label={t("inventory.telefone", "Telefone")}
         span={4}
         hasValue={Boolean(formData.telefone?.trim())}
         locked={readOnly}
@@ -357,7 +358,7 @@ export default function FormularioEmpresa({
         />
       </B1Field>
       <B1Field
-        label="E-mail"
+        label={t("inventory.eMail", "E-mail")}
         span={8}
         hasValue={Boolean(formData.email?.trim())}
         locked={readOnly}
@@ -367,13 +368,13 @@ export default function FormularioEmpresa({
           type="email"
           value={formData.email}
           onChange={(e) => handleChange("email", e.target.value)}
-          placeholder="exemplo@email.com"
+          placeholder={t("inventory.exemploEmailCom", "exemplo@email.com")}
           className={B1_FIELD_CTL_CLS}
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Endereço completo"
+        label={t("inventory.enderecoCompleto", "Endereço completo")}
         span={12}
         hasValue={Boolean(formData.endereco?.trim())}
         locked={readOnly}
@@ -383,13 +384,13 @@ export default function FormularioEmpresa({
           type="text"
           value={formData.endereco}
           onChange={(e) => handleChange("endereco", e.target.value)}
-          placeholder="Rua, número, bairro"
+          placeholder={t("inventory.ruaNumeroBairro", "Rua, número, bairro")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
       <B1Field
-        label="Cidade"
+        label={t("inventory.cidade", "Cidade")}
         span={4}
         hasValue={Boolean(formData.cidade?.trim())}
         locked={readOnly}
@@ -399,22 +400,22 @@ export default function FormularioEmpresa({
           type="text"
           value={formData.cidade}
           onChange={(e) => handleChange("cidade", e.target.value)}
-          placeholder="Cidade"
+          placeholder={t("inventory.cidade", "Cidade")}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
-      <B1Field label="Estado/UF" span={4} hasValue={Boolean(formData.estado)} locked={readOnly} disabled={readOnly}>
+      <B1Field label={t("inventory.estadoUf", "Estado/UF")} span={4} hasValue={Boolean(formData.estado)} locked={readOnly} disabled={readOnly}>
         <MgSelect
           value={formData.estado}
           onChange={readOnly ? () => {} : (v) => handleChange("estado", v)}
           options={UF_OPTIONS}
           disabled={readOnly}
-          ariaLabel="Estado"
+          ariaLabel={t("inventory.estado", "Estado")}
         />
       </B1Field>
       <B1Field
-        label="CEP"
+        label={t("inventory.cep", "CEP")}
         span={4}
         hasValue={Boolean(formData.cep?.trim())}
         locked={readOnly}
@@ -430,7 +431,7 @@ export default function FormularioEmpresa({
         />
       </B1Field>
       <B1Field
-        label="Fuso horário da fazenda"
+        label={t("inventory.fusoHorarioDaFazenda", "Fuso horário da fazenda")}
         span={isExistingRecord ? 8 : 12}
         hasValue={Boolean(formData.fuso_horario)}
         locked={readOnly}
@@ -441,7 +442,7 @@ export default function FormularioEmpresa({
           onChange={readOnly ? () => {} : (v) => handleChange("fuso_horario", v)}
           options={opcoesDeFuso(formData.fuso_horario)}
           disabled={readOnly}
-          ariaLabel="Fuso horário da fazenda"
+          ariaLabel={t("inventory.fusoHorarioDaFazenda", "Fuso horário da fazenda")}
         />
       </B1Field>
       {isExistingRecord && !readOnly ? (
@@ -451,20 +452,20 @@ export default function FormularioEmpresa({
               type="text"
               value={motivoFuso}
               onChange={(e) => setMotivoFuso(e.target.value)}
-              placeholder="Motivo da troca do fuso"
-              aria-label="Motivo da troca do fuso"
+              placeholder={t("inventory.motivoDaTrocaDoFuso", "Motivo da troca do fuso")}
+              aria-label={t("inventory.motivoDaTrocaDoFuso", "Motivo da troca do fuso")}
               maxLength={500}
               className={B1_FIELD_CTL_CLS}
             />
           ) : null}
           <PillBtn type="button" onClick={salvarFuso} disabled={!fusoAlterado || salvandoFuso || !onSalvarFuso}>
-            {salvandoFuso ? "Salvando fuso…" : "Salvar fuso"}
+            {salvandoFuso ? t("inventory.salvandoFuso", "Salvando fuso…") : t("inventory.salvarFuso", "Salvar fuso")}
           </PillBtn>
         </div>
       ) : null}
       <B1TextoDeApoio classeNoComputador="col-span-12 text-xs text-[color:var(--ds-texto-2)]">
-        O fuso define o &quot;hoje&quot; da fazenda: manejos com data posterior a hoje são recusados. Sem fuso, novos manejos ficam bloqueados.
-        {isExistingRecord ? " Só o administrador altera; a troca fica registrada." : ""}
+        {t("inventory.oFusoDefineOHojeDaFazenda", "O fuso define o \"hoje\" da fazenda: manejos com data posterior a hoje são recusados. Sem fuso, novos manejos ficam bloqueados.")}
+        {isExistingRecord ? t("inventory.soOAdministradorAlteraATrocaFica", " Só o administrador altera; a troca fica registrada.") : ""}
       </B1TextoDeApoio>
     </div>
   );
@@ -472,7 +473,7 @@ export default function FormularioEmpresa({
   const renderOutros = () => (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2">
       <B1Field
-        label="Observações"
+        label={t("common.observacoes", "Observações")}
         span={12}
         hasValue={Boolean(formData.observacoes?.trim())}
         locked={readOnly}
@@ -481,19 +482,19 @@ export default function FormularioEmpresa({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="Observações gerais…"
+          placeholder={t("inventory.observacoesGerais", "Observações gerais…")}
           rows={3}
           className={`${B1_FIELD_CTL_CLS} min-h-[72px] resize-y uppercase`}
           readOnly={readOnly}
         />
       </B1Field>
       <div className="col-span-12">
-        <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">Logotipo</span>
+        <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">{t("inventory.logotipo", "Logotipo")}</span>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           {formData.logotipo_url ? (
             <img
               src={formData.logotipo_url}
-              alt="Logotipo"
+              alt={t("inventory.logotipo", "Logotipo")}
               className="h-16 max-w-[160px] object-contain border rounded p-1 bg-white"
             />
           ) : null}
@@ -514,7 +515,7 @@ export default function FormularioEmpresa({
                 onClick={() => logoInputRef.current?.click()}
               >
                 <Upload className="h-4 w-4" aria-hidden />
-                {uploadingLogo ? "Enviando…" : formData.logotipo_url ? "Alterar" : "Enviar"}
+                {uploadingLogo ? t("inventory.enviando", "Enviando…") : formData.logotipo_url ? t("inventory.alterar", "Alterar") : t("inventory.enviar", "Enviar")}
               </PillBtn>
               {formData.logotipo_url ? (
                 <PillBtn
@@ -524,7 +525,7 @@ export default function FormularioEmpresa({
                   onClick={() => handleChange("logotipo_url", "")}
                 >
                   <X className="h-4 w-4" aria-hidden />
-                  Remover
+                  {t("common.remover", "Remover")}
                 </PillBtn>
               ) : null}
             </>
@@ -562,7 +563,7 @@ export default function FormularioEmpresa({
         <div className="col-span-12">
           <CadastroFormActions
             onCancel={onCancel}
-            submitLabel={isExistingRecord ? "Atualizar" : "Salvar"}
+            submitLabel={isExistingRecord ? t("common.atualizar", "Atualizar") : t("common.salvar", "Salvar")}
             isSubmitting={isSubmitting || uploadingLogo}
           />
         </div>
@@ -573,7 +574,7 @@ export default function FormularioEmpresa({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={isExistingRecord ? "Editar Empresa" : "Nova Empresa"}
+      title={isExistingRecord ? t("inventory.editarEmpresa", "Editar Empresa") : t("inventory.novaEmpresa", "Nova Empresa")}
     >
       <div className={embedded ? "mg-b1-record-form" : undefined}>{formBody}</div>
     </CadastroFormShell>

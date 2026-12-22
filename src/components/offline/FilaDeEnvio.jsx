@@ -5,6 +5,7 @@ import { enviarAgora, tentarEnviarDeNovo, descartarRegistroNaoEnviado, dependent
 import { confirmar } from '@/lib/maikeConfirmar';
 import { notifyError } from '@/lib/maikeNotify';
 import { dataHoraNaTela, dataNaTela, horaNaTela } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
 const quando = (iso) => {
   const d = new Date(iso);
@@ -27,14 +28,18 @@ export const horaDoItem = (iso, agora = new Date()) => {
 const ACAO = 'ds-botao mk-sinc__acao';
 
 const SITUACAO = {
-  aguardando: 'Aguardando envio',
-  confirmando: 'Enviado — esperando a confirmação do sistema',
-  esperando: 'Esperando outro registro subir antes',
-  atencao: 'Precisa de atenção',
+  get aguardando() { return t("sync.aguardandoEnvio", "Aguardando envio"); },
+  get confirmando() { return t("sync.enviadoEsperandoAConfirmacaoDoSistema", "Enviado — esperando a confirmação do sistema"); },
+  get esperando() { return t("sync.esperandoOutroRegistroSubirAntes", "Esperando outro registro subir antes"); },
+  get atencao() { return t("sync.precisaDeAtencao", "Precisa de atenção"); },
 };
 
 /** A etiqueta curta à direita da linha (D-PROD-526). */
-const ETIQUETA = { aguardando: 'Na fila', confirmando: 'Confirmando', esperando: 'Esperando' };
+const ETIQUETA = {
+  get aguardando() { return t("sync.naFila", "Na fila"); },
+  get confirmando() { return t("sync.confirmando", "Confirmando"); },
+  get esperando() { return t("sync.esperando", "Esperando"); },
+};
 
 /**
  * D-PROD-295 / D-PROD-328 — "Envio": a FILA ÚNICA do que foi feito sem internet e ainda não chegou ao sistema,
@@ -53,7 +58,7 @@ export default function FilaDeEnvio() {
   const [fechados, setFechados] = useState(/** @type {string[]} */ ([]));
 
   if (fila.aguardando === 0 && fila.atencao === 0) {
-    return <p className="mk-sinc__vazio">Tudo enviado: nenhum registro esperando.</p>;
+    return <p className="mk-sinc__vazio">{t("sync.tudoEnviadoNenhumRegistroEsperando", "Tudo enviado: nenhum registro esperando.")}</p>;
   }
 
   /** Uma falha nunca fica muda: a pessoa vê o aviso e a fila é relida. */
@@ -62,7 +67,7 @@ export default function FilaDeEnvio() {
     try {
       await acao();
     } catch {
-      notifyError('Não foi possível concluir agora', 'Tente de novo em instantes. O registro continua guardado neste celular.');
+      notifyError(t("sync.naoFoiPossivelConcluirAgora", "Não foi possível concluir agora"), t("sync.tenteDeNovoEmInstantesORegistro", "Tente de novo em instantes. O registro continua guardado neste celular."));
     } finally {
       setOcupado(false);
       fila.recarregar();
@@ -76,17 +81,17 @@ export default function FilaDeEnvio() {
     try {
       dependentes = await dependentesDoRegistro(item.id);
     } catch {
-      notifyError('Não foi possível excluir agora', 'Tente de novo em instantes. O registro continua guardado neste celular.');
+      notifyError(t("sync.naoFoiPossivelExcluirAgora", "Não foi possível excluir agora"), t("sync.tenteDeNovoEmInstantesORegistro", "Tente de novo em instantes. O registro continua guardado neste celular."));
       return;
     }
     if (dependentes.length) {
-      notifyError('Exclua primeiro o mais recente', `Este registro tem outro depois dele que depende dele. Exclua antes: ${dependentes.map((d) => d.rotulo).join('; ')}.`);
+      notifyError(t("sync.excluaPrimeiroOMaisRecente", "Exclua primeiro o mais recente"), t("sync.esteRegistroTemOutroDepoisDeleQue", "Este registro tem outro depois dele que depende dele. Exclua antes: {{dependentes}}.", { dependentes: dependentes.map((d) => d.rotulo).join('; ') }));
       return;
     }
     const ok = await confirmar({
-      titulo: 'Excluir este registro?',
-      descricao: `"${item.rotulo}" não vai chegar ao sistema.${item.avisoAoExcluir ? ` ${item.avisoAoExcluir}` : ''} Isso não pode ser desfeito.`,
-      textoConfirmar: 'Excluir',
+      titulo: t("sync.excluirEsteRegistro", "Excluir este registro?"),
+      descricao: t("sync.naoVaiChegarAoSistemaIssoNao", "\"{{rotulo}}\" não vai chegar ao sistema.{{valor}} Isso não pode ser desfeito.", { rotulo: item.rotulo, valor: item.avisoAoExcluir ? ` ${item.avisoAoExcluir}` : '' }),
+      textoConfirmar: t("common.excluir", "Excluir"),
       perigo: true,
     });
     if (ok) await executar(() => descartarRegistroNaoEnviado(item.id));
@@ -109,7 +114,7 @@ export default function FilaDeEnvio() {
           type="button"
           className="mk-sinc__linha"
           aria-expanded={mostrando}
-          aria-label={`${item.rotulo}: ${SITUACAO[item.estado] ?? item.estado}. ${mostrando ? 'Fechar detalhes' : 'Ver detalhes'}`}
+          aria-label={`${item.rotulo}: ${SITUACAO[item.estado] ?? item.estado}. ${mostrando ? t("sync.fecharDetalhes", "Fechar detalhes") : t("inventory.verDetalhes", "Ver detalhes")}`}
           onClick={() => setAberto(mostrando ? null : item.id)}
         >
           <span className="mk-sinc__hora">{horaDoItem(item.criado_em)}</span>
@@ -120,7 +125,7 @@ export default function FilaDeEnvio() {
           {emAtencao ? null : enviando ? (
             <span className="mk-sinc__chip" data-tipo="enviando">
               <Loader2 size={12} className="animate-spin" aria-hidden />
-              Enviando
+              {t("common.enviando", "Enviando")}
             </span>
           ) : (
             <span className="mk-sinc__chip" data-tipo={item.estado}>
@@ -132,22 +137,22 @@ export default function FilaDeEnvio() {
 
         {mostrando && (
           <>
-            <dl className="mk-sinc__detalhes" aria-label={`Detalhes de ${item.rotulo}`}>
-              <dt>Situação</dt>
+            <dl className="mk-sinc__detalhes" aria-label={t("sync.detalhesDe", "Detalhes de {{rotulo}}", { rotulo: item.rotulo })}>
+              <dt>{t("common.situacao", "Situação")}</dt>
               <dd>{SITUACAO[item.estado] ?? item.estado}</dd>
-              <dt>Feito em</dt>
+              <dt>{t("sync.feitoEm", "Feito em")}</dt>
               <dd>{quando(item.criado_em)}</dd>
-              <dt>Tentativas com erro</dt>
+              <dt>{t("sync.tentativasComErro", "Tentativas com erro")}</dt>
               <dd>{item.tentativas || 0}</dd>
               {item.ultimaTentativaEm && (
                 <>
-                  <dt>Última tentativa</dt>
+                  <dt>{t("sync.ultimaTentativa", "Última tentativa")}</dt>
                   <dd>{quando(item.ultimaTentativaEm)}</dd>
                 </>
               )}
               {item.motivo && (
                 <>
-                  <dt>O que aconteceu</dt>
+                  <dt>{t("sync.oQueAconteceu", "O que aconteceu")}</dt>
                   <dd>{item.motivo}</dd>
                 </>
               )}
@@ -161,12 +166,12 @@ export default function FilaDeEnvio() {
             <div className="mk-sinc__acoes">
               <button type="button" className={`${ACAO} ds-botao--perigo`} data-perigo="" disabled={ocupado} onClick={() => excluir(item)}>
                 <Trash2 size={14} aria-hidden />
-                Excluir
+                {t("common.excluir", "Excluir")}
               </button>
               {item.podeTentar && (
                 <button type="button" className={`${ACAO} ds-botao--secundario`} data-principal="" disabled={ocupado || fila.enviando} onClick={() => executar(() => tentarEnviarDeNovo(item.id))}>
                   <RotateCcw size={14} aria-hidden />
-                  Tentar de novo
+                  {t("sync.tentarDeNovo", "Tentar de novo")}
                 </button>
               )}
             </div>
@@ -209,17 +214,17 @@ export default function FilaDeEnvio() {
   return (
     <>
       {fila.atencao > 0 &&
-        grupo({ id: 'atencao', nome: 'Precisa de atenção', itens: atencao, conta: fila.atencao, icone: <AlertTriangle size={15} /> })}
+        grupo({ id: 'atencao', nome: t("sync.precisaDeAtencao", "Precisa de atenção"), itens: atencao, conta: fila.atencao, icone: <AlertTriangle size={15} /> })}
       {(fila.aguardando > 0 || aguardando.length > 0) &&
         grupo({
           id: 'aguardando',
-          nome: 'Aguardando envio',
+          nome: t("sync.aguardandoEnvio", "Aguardando envio"),
           itens: aguardando,
           conta: Math.max(fila.aguardando, aguardando.length),
           icone: <CloudUpload size={15} />,
           acao: (
             <button type="button" className="mk-sinc__enviar" disabled={ocupado || fila.enviando} onClick={() => executar(enviarAgora)}>
-              {fila.enviando ? 'Enviando…' : 'Enviar agora'}
+              {fila.enviando ? t("sync.enviando", "Enviando…") : t("sync.enviarAgora", "Enviar agora")}
             </button>
           ),
         })}

@@ -20,6 +20,8 @@ import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { nutricaoAguardandoEnvio } from "@/services/sincronizacaoService";
 import SimNao from "@/components/common/SimNao";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado } from "@/lib/i18n/gravados";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -42,69 +44,67 @@ import { numeroNaTela } from "@/lib/regional/formato";
 
 /** Mensagens em português para as recusas estáveis do servidor (nada foi alterado). */
 export const MENSAGENS_RECUSA = Object.freeze({
-  EXCLUSAO_JA_REALIZADA: "Esta movimentação já foi excluída.",
-  EXCLUSAO_MOVIMENTO_LEGADO: "Registro anterior ao controle por posições: fica no histórico e não pode ser excluído. Registre a correção como um manejo novo. Nada foi alterado.",
+  get EXCLUSAO_JA_REALIZADA() { return t("livestock.estaMovimentacaoJaFoiExcluida", "Esta movimentação já foi excluída."); },
+  get EXCLUSAO_MOVIMENTO_LEGADO() { return t("livestock.registroAnteriorAoControlePorPosicoesFica", "Registro anterior ao controle por posições: fica no histórico e não pode ser excluído. Registre a correção como um manejo novo. Nada foi alterado."); },
   // No mapa só existe exclusão (pedido do proprietário): nenhum texto fala em cancelamento.
-  EXCLUSAO_MOVIMENTO_CANCELADO: "Esta movimentação é de um registro antigo e não pode ser excluída. Nada foi alterado.",
-  EXCLUSAO_REFERENCIA_DOCUMENTAL: "Há registros de outros módulos que citam esta movimentação. Trate-os antes. Nada foi alterado.",
-  REBANHO_CANCELAMENTO_VINCULO_POSTERIOR: "Há lançamentos de outros módulos (tarefa, suplementação, sanidade...) ligados a esta movimentação. Trate-os antes. Nada foi alterado.",
+  get EXCLUSAO_MOVIMENTO_CANCELADO() { return t("livestock.estaMovimentacaoEDeUmRegistroAntigo", "Esta movimentação é de um registro antigo e não pode ser excluída. Nada foi alterado."); },
+  get EXCLUSAO_REFERENCIA_DOCUMENTAL() { return t("livestock.haRegistrosDeOutrosModulosQueCitam", "Há registros de outros módulos que citam esta movimentação. Trate-os antes. Nada foi alterado."); },
+  get REBANHO_CANCELAMENTO_VINCULO_POSTERIOR() { return t("livestock.haLancamentosDeOutrosModulosTarefaSuplementacao", "Há lançamentos de outros módulos (tarefa, suplementação, sanidade...) ligados a esta movimentação. Trate-os antes. Nada foi alterado."); },
   // D-PROD-311: nada depois, na origem nem no destino — exclui-se sempre o mais recente primeiro.
-  REBANHO_EXCLUSAO_REGISTRO_POSTERIOR: "Há registro posterior na origem ou no destino desta movimentação. Exclua primeiro o mais recente. Nada foi alterado.",
-  CANCELAMENTO_SALDO_HISTORICO_NEGATIVO: "Um registro posterior usa estas cabeças. Exclua-o antes, do mais recente para o mais antigo. Nada foi alterado.",
-  REBANHO_DEPENDENCIA_FATO_SEM_SALDO: "Uma pesagem ou nascimento posterior depende deste registro. Exclua-o antes, do mais recente para o mais antigo. Nada foi alterado.",
-  REBANHO_PESO_DEPENDENCIA_CAUSAL: "Um registro posterior calculou o peso a partir deste. Exclua-o antes, do mais recente para o mais antigo. Nada foi alterado.",
-  CANCELAMENTO_EFEITO_NAO_COMPROVADO: "Não há prova de que esta movimentação gerou o registro do rebanho. Nada foi alterado.",
-  CANCELAMENTO_JA_REALIZADO: "Esta movimentação já foi excluída. Nada foi alterado.",
+  get REBANHO_EXCLUSAO_REGISTRO_POSTERIOR() { return t("livestock.haRegistroPosteriorNaOrigemOuNo", "Há registro posterior na origem ou no destino desta movimentação. Exclua primeiro o mais recente. Nada foi alterado."); },
+  get CANCELAMENTO_SALDO_HISTORICO_NEGATIVO() { return t("livestock.umRegistroPosteriorUsaEstasCabecasExclua", "Um registro posterior usa estas cabeças. Exclua-o antes, do mais recente para o mais antigo. Nada foi alterado."); },
+  get REBANHO_DEPENDENCIA_FATO_SEM_SALDO() { return t("livestock.umaPesagemOuNascimentoPosteriorDependeDeste", "Uma pesagem ou nascimento posterior depende deste registro. Exclua-o antes, do mais recente para o mais antigo. Nada foi alterado."); },
+  get REBANHO_PESO_DEPENDENCIA_CAUSAL() { return t("livestock.umRegistroPosteriorCalculouOPesoA", "Um registro posterior calculou o peso a partir deste. Exclua-o antes, do mais recente para o mais antigo. Nada foi alterado."); },
+  get CANCELAMENTO_EFEITO_NAO_COMPROVADO() { return t("livestock.naoHaProvaDeQueEstaMovimentacao", "Não há prova de que esta movimentação gerou o registro do rebanho. Nada foi alterado."); },
+  get CANCELAMENTO_JA_REALIZADO() { return t("livestock.estaMovimentacaoJaFoiExcluidaNadaFoi", "Esta movimentação já foi excluída. Nada foi alterado."); },
   // D-PROD-266: a exclusão não é mais só do administrador (permissão do mapa).
-  TENANT_ADMIN_REQUIRED: "Você não tem permissão para excluir movimentações.",
-  ACAO_NAO_PERMITIDA: "Você não tem permissão para excluir movimentações.",
-  IDEMPOTENCY_CONFLICT: "Esta exclusão já foi enviada com outro motivo. Feche e abra de novo para recomeçar.",
-  IDEMPOTENCY_EFEITO_EXCLUIDO: "Esta operação já foi excluída. Feche e abra de novo.",
+  get TENANT_ADMIN_REQUIRED() { return t("livestock.voceNaoTemPermissaoParaExcluirMovimentacoes", "Você não tem permissão para excluir movimentações."); },
+  get ACAO_NAO_PERMITIDA() { return t("livestock.voceNaoTemPermissaoParaExcluirMovimentacoes", "Você não tem permissão para excluir movimentações."); },
+  get IDEMPOTENCY_CONFLICT() { return t("livestock.estaExclusaoJaFoiEnviadaComOutro", "Esta exclusão já foi enviada com outro motivo. Feche e abra de novo para recomeçar."); },
+  get IDEMPOTENCY_EFEITO_EXCLUIDO() { return t("livestock.estaOperacaoJaFoiExcluidaFecheE", "Esta operação já foi excluída. Feche e abra de novo."); },
 });
 
 const diaBR = (d) => String(d ?? "").slice(0, 10).split("-").reverse().join("/");
 /** D-PROD-311: o que bloqueia, no nome que a pessoa conhece. */
 const NOMES_DE_BLOQUEADOR = Object.freeze({
-  SuplementacaoLote: "Nutrição",
-  SuplementacaoEvento: "Nutrição",
-  AplicacaoMedicamento: "Medicamento",
-  EventoSanitario: "Sanidade",
-  ManejoTecnicoRebanho: "Manejo técnico",
-  MovimentacaoPecuaria: "Movimentação",
-  LancamentoTarefa: "Tarefa",
-  TRANSFERENCIA: "Movimentação",
-  JUNCAO: "Junção",
-  IDENTIFICADOR: "Identificador",
-  PESAGEM: "Pesagem",
-  NASCIMENTO: "Nascimento",
-  MORTE: "Morte",
+  get SuplementacaoLote() { return t("livestock.nutricao", "Nutrição"); },
+  get SuplementacaoEvento() { return t("livestock.nutricao", "Nutrição"); },
+  get AplicacaoMedicamento() { return t("livestock.medicamento", "Medicamento"); },
+  get EventoSanitario() { return t("livestock.sanidade", "Sanidade"); },
+  get ManejoTecnicoRebanho() { return t("livestock.manejoTecnico2", "Manejo técnico"); },
+  get MovimentacaoPecuaria() { return t("livestock.movimentacao", "Movimentação"); },
+  get LancamentoTarefa() { return t("activities.tarefa3", "Tarefa"); },
+  get TRANSFERENCIA() { return t("livestock.movimentacao", "Movimentação"); },
+  get JUNCAO() { return t("livestock.juncao2", "Junção"); },
+  get IDENTIFICADOR() { return t("livestock.identificador", "Identificador"); },
+  get PESAGEM() { return t("livestock.pesagem", "Pesagem"); },
+  get NASCIMENTO() { return t("livestock.nascimento", "Nascimento"); },
+  get MORTE() { return t("livestock.morte", "Morte"); },
 });
 const nomeDoBloqueador = (b) =>
-  NOMES_DE_BLOQUEADOR[b?.evento_tipo] ?? NOMES_DE_BLOQUEADOR[b?.tipo] ?? (b?.tipo === "EventoRebanho" ? "Movimentação" : String(b?.tipo ?? "Registro"));
+  NOMES_DE_BLOQUEADOR[b?.evento_tipo] ?? NOMES_DE_BLOQUEADOR[b?.tipo] ?? (b?.tipo === "EventoRebanho" ? t("livestock.movimentacao", "Movimentação") : String(b?.tipo ?? t("common.registro", "Registro")));
 /** Recusa com o detalhe do servidor (data/área/peso) quando houver. */
 export const mensagemDeRecusa = (codigo, detalhes) => {
   const d = detalhes && typeof detalhes === "object" ? detalhes : null;
   if (codigo === "CANCELAMENTO_SALDO_HISTORICO_NEGATIVO" && d?.data) {
-    return `Excluir deixaria saldo negativo em ${d.area_nome ?? "uma área"} no dia ${diaBR(d.data)}. Exclua antes o registro posterior que usa estas cabeças. Nada foi alterado.`;
+    return t("livestock.excluirDeixariaSaldoNegativoEmNoDia", "Excluir deixaria saldo negativo em {{area_nome}} no dia {{data}}. Exclua antes o registro posterior que usa estas cabeças. Nada foi alterado.", { area_nome: d.area_nome ?? t("livestock.umaArea", "uma área"), data: diaBR(d.data) });
   }
   if (codigo === "REBANHO_DEPENDENCIA_FATO_SEM_SALDO" && d?.data) {
     return d.tipo === "NASCIMENTO"
-      ? `O nascimento do dia ${diaBR(d.data)} ficaria sem as matrizes registradas nele. Exclua-o antes. Nada foi alterado.`
-      : `A pesagem do dia ${diaBR(d.data)} ficaria numa posição sem cabeças. Exclua-a antes. Nada foi alterado.`;
+      ? t("livestock.oNascimentoDoDiaFicariaSemAs", "O nascimento do dia {{data}} ficaria sem as matrizes registradas nele. Exclua-o antes. Nada foi alterado.", { data: diaBR(d.data) })
+      : t("livestock.aPesagemDoDiaFicariaNumaPosicao", "A pesagem do dia {{data}} ficaria numa posição sem cabeças. Exclua-a antes. Nada foi alterado.", { data: diaBR(d.data) });
   }
   if (codigo === "REBANHO_PESO_DEPENDENCIA_CAUSAL" && d?.data) {
     const kg = (v) => (v === null || v === undefined ? "desconhecido" : `${numeroNaTela(Number(v))} kg`);
-    return `O registro do dia ${diaBR(d.data)} calculou o peso a partir deste (registrado ${kg(d.peso_registrado_kg)}; passaria a ${kg(d.peso_recalculado_kg)}). Exclua-o antes. Nada foi alterado.`;
+    return t("livestock.oRegistroDoDiaCalculouOPeso", "O registro do dia {{data}} calculou o peso a partir deste (registrado {{peso_registrado_kg}}; passaria a {{peso_recalculado_kg}}). Exclua-o antes. Nada foi alterado.", { data: diaBR(d.data), peso_registrado_kg: kg(d.peso_registrado_kg), peso_recalculado_kg: kg(d.peso_recalculado_kg) });
   }
   if ((codigo === "REBANHO_CANCELAMENTO_VINCULO_POSTERIOR" || codigo === "EXCLUSAO_REFERENCIA_DOCUMENTAL" || codigo === "REBANHO_EXCLUSAO_REGISTRO_POSTERIOR") && Array.isArray(d?.bloqueadores) && d.bloqueadores.length) {
-    const lista = d.bloqueadores.slice(0, 3).map((b) => `${nomeDoBloqueador(b)}${b.data ? ` de ${diaBR(b.data)}` : ""}`).join(", ");
+    const lista = d.bloqueadores.slice(0, 3).map((b) => (b.data ? t("livestock.bloqueadorDeData", "{{nome}} de {{data}}", { nome: nomeDoBloqueador(b), data: diaBR(b.data) }) : nomeDoBloqueador(b))).join(", ");
     return `${MENSAGENS_RECUSA[codigo]} (${lista}${d.bloqueadores.length > 3 ? "..." : ""})`;
   }
-  return MENSAGENS_RECUSA[codigo] || "Não foi possível excluir. Nada foi alterado.";
+  return MENSAGENS_RECUSA[codigo] || t("livestock.naoFoiPossivelExcluirNadaFoiAlterado", "Não foi possível excluir. Nada foi alterado.");
 };
 
-/** Texto genérico quando o motivo cru do servidor fala em cancelamento/estorno. */
-export const MOTIVO_EXCLUSAO_INDISPONIVEL = "Exclusão indisponível. Nada foi alterado.";
 /**
  * Motivo cru do servidor (`e.motivo`) como o mapa mostra: só exclusão, nunca
  * cancelamento/estorno (o vocabulário do servidor não muda).
@@ -112,7 +112,7 @@ export const MOTIVO_EXCLUSAO_INDISPONIVEL = "Exclusão indisponível. Nada foi a
  */
 export const motivoDoServidorNoMapa = (motivo) => {
   if (typeof motivo !== "string" || !motivo.trim()) return null;
-  return /cancel|estorn/i.test(motivo) ? MOTIVO_EXCLUSAO_INDISPONIVEL : motivo;
+  return /cancel|estorn/i.test(motivo) ? t("livestock.exclusaoIndisponivelNadaFoiAlterado", "Exclusão indisponível. Nada foi alterado.") : motivo;
 };
 
 /** Código do servidor preservado no `cause` do ApiError (corpo da resposta). */
@@ -171,13 +171,13 @@ export const descreverEfeito = (efeito) => {
   // D-PROD-435: nome antigo do servidor vinha "Pasto · Categoria"; o pasto não se repete.
   const area = efeito?.area_nome ? String(efeito.area_nome) : "";
   const nome = efeito?.nome ? String(efeito.nome).replace(area ? `${area} · ` : /^$/, "") : "";
-  const onde = [nome, area].filter(Boolean).join(" · ") || "Posição";
+  const onde = [nome, area].filter(Boolean).join(" · ") || t("livestock.posicao", "Posição");
   const partes = [];
   const delta = Number(efeito?.delta_desfeito ?? 0);
-  if (delta !== 0) partes.push(`${delta > 0 ? "+" : ""}${delta} cab (fica ${efeito?.quantidade_depois ?? 0})`);
-  if (efeito?.peso_revertido) partes.push(`peso volta a ${efeito?.peso_depois_kg === null || efeito?.peso_depois_kg === undefined ? "desconhecido" : `${numeroNaTela(Number(efeito.peso_depois_kg))} kg`}`);
-  if (efeito?.removida) partes.push("posição criada por este registro deixa de existir");
-  return `${onde}: ${partes.join(" · ") || "sem alteração de saldo"}`;
+  if (delta !== 0) partes.push(t("livestock.cabFica", "{{valor}}{{delta}} cab (fica {{quantidade_depois}})", { valor: delta > 0 ? "+" : "", delta, quantidade_depois: efeito?.quantidade_depois ?? 0 }));
+  if (efeito?.peso_revertido) partes.push(efeito?.peso_depois_kg === null || efeito?.peso_depois_kg === undefined ? t("livestock.pesoVoltaADesconhecido", "peso volta a desconhecido") : t("livestock.pesoVoltaAKg", "peso volta a {{kg}} kg", { kg: numeroNaTela(Number(efeito.peso_depois_kg)) }));
+  if (efeito?.removida) partes.push(t("livestock.posicaoCriadaPorEsteRegistroDeixaDeExistir", "posição criada por este registro deixa de existir"));
+  return `${onde}: ${partes.join(" · ") || t("livestock.semAlteracaoDeSaldo", "sem alteração de saldo")}`;
 };
 
 /** Limpa caches do TENANT + EMPRESA: cópias offline, listas do mapa e consultas. */
@@ -321,15 +321,15 @@ export const motivoCurtoDoBloqueio = (e) => {
   const d = e.detalhes && typeof e.detalhes === "object" ? e.detalhes : null;
   const dependente = ["CANCELAMENTO_SALDO_HISTORICO_NEGATIVO", "REBANHO_DEPENDENCIA_FATO_SEM_SALDO", "REBANHO_PESO_DEPENDENCIA_CAUSAL"].includes(e.codigo);
   const base = dependente
-    ? "Existe pesagem/manejo posterior dependente; exclua o lançamento dependente primeiro."
-    : (e.codigo && e.codigo in MENSAGENS_RECUSA ? mensagemDeRecusa(e.codigo, d) : motivoDoServidorNoMapa(e.motivo)) || "Exclusão indisponível.";
+    ? t("livestock.existePesagemManejoPosteriorDependenteExcluaO", "Existe pesagem/manejo posterior dependente; exclua o lançamento dependente primeiro.")
+    : (e.codigo && e.codigo in MENSAGENS_RECUSA ? mensagemDeRecusa(e.codigo, d) : motivoDoServidorNoMapa(e.motivo)) || t("livestock.exclusaoIndisponivel", "Exclusão indisponível.");
   if (!dependente) return base;
   const extra = [
     d?.tipo ? String(d.tipo).toLowerCase() : null,
-    d?.data ? `em ${diaBR(d.data)}` : null,
+    d?.data ? t("livestock.emData", "em {{data}}", { data: diaBR(d.data) }) : null,
     d?.area_nome ? `(${d.area_nome})` : null,
   ].filter(Boolean).join(" ");
-  return extra ? `${base} Bloqueador: ${extra}.` : base;
+  return extra ? t("livestock.bloqueador", "{{base}} Bloqueador: {{extra}}.", { base, extra }) : base;
 };
 
 /**
@@ -456,11 +456,11 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
     if (!valor && enviando) return;
     if (!valor && desconhecido) {
       pedirConfirmacao({
-        titulo: "Exclusão sem confirmação",
-        descricao: "O servidor ainda não confirmou esta exclusão. A operação fica guardada e será reenviada com a mesma chave quando você abrir de novo. Fechar mesmo assim?",
-        textoConfirmar: "Fechar",
+        titulo: t("livestock.exclusaoSemConfirmacao", "Exclusão sem confirmação"),
+        descricao: t("livestock.oServidorAindaNaoConfirmouEstaExclusao", "O servidor ainda não confirmou esta exclusão. A operação fica guardada e será reenviada com a mesma chave quando você abrir de novo. Fechar mesmo assim?"),
+        textoConfirmar: t("common.fechar", "Fechar"),
         // Sem isto o host mostra "Cancelar": no mapa só se fala em exclusão.
-        textoCancelar: "Voltar",
+        textoCancelar: t("common.voltar", "Voltar"),
       }).then((ok) => {
         if (!ok) return;
         queryClient.invalidateQueries({ queryKey: ["historico-movimentacoes"] });
@@ -504,7 +504,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
     try {
       await excluirMovimentacaoMapa(movimento.id, { operation_id: chaveRef.current, motivo: motivo.trim() });
       limparPendente(escopo, movimento.id);
-      toast.success("Movimentação excluída.");
+      toast.success(t("livestock.movimentacaoExcluida", "Movimentação excluída."));
       setDesconhecido(false);
       setAberto(false);
       setExcluida(true);
@@ -517,7 +517,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
         limparPendente(escopo, movimento.id);
         setDesconhecido(false);
         setAberto(false);
-        toast.success("Esta movimentação já não existe.");
+        toast.success(t("livestock.estaMovimentacaoJaNaoExiste", "Esta movimentação já não existe."));
         setExcluida(true);
         await limparCaches(queryClient, movimento);
         onExcluido?.();
@@ -545,19 +545,19 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
    * @type {{rotulo: string, habilitado: boolean, motivo: string|null, tentarDeNovo?: boolean, destrutivo?: boolean}}
    */
   const estado = (() => {
-    if (!online) return { rotulo: "Exclusão indisponível", habilitado: false, motivo: "Sem conexão: a exclusão só é feita online e não entra na fila offline." };
-    if (pendenciasNaFila.length) return { rotulo: "Exclusão bloqueada", habilitado: false, motivo: "Há operação offline ainda não sincronizada para este registro. Sincronize antes de excluir." };
-    if (filaFalhou) return { rotulo: "Não foi possível verificar", habilitado: false, motivo: "Não foi possível ler a fila offline deste aparelho. Nada foi alterado.", tentarDeNovo: true };
-    if (!filaVaziaConfirmada) return { rotulo: "Verificando exclusão…", habilitado: false, motivo: null };
+    if (!online) return { rotulo: t("livestock.exclusaoIndisponivel2", "Exclusão indisponível"), habilitado: false, motivo: t("livestock.semConexaoAExclusaoSoEFeita2", "Sem conexão: a exclusão só é feita online e não entra na fila offline.") };
+    if (pendenciasNaFila.length) return { rotulo: t("livestock.exclusaoBloqueada", "Exclusão bloqueada"), habilitado: false, motivo: t("livestock.haOperacaoOfflineAindaNaoSincronizadaPara", "Há operação offline ainda não sincronizada para este registro. Sincronize antes de excluir.") };
+    if (filaFalhou) return { rotulo: t("livestock.naoFoiPossivelVerificar", "Não foi possível verificar"), habilitado: false, motivo: t("livestock.naoFoiPossivelLerAFilaOffline2", "Não foi possível ler a fila offline deste aparelho. Nada foi alterado."), tentarDeNovo: true };
+    if (!filaVaziaConfirmada) return { rotulo: t("livestock.verificandoExclusao", "Verificando exclusão…"), habilitado: false, motivo: null };
     // Resultado anterior desconhecido: reabrir reenvia a MESMA operação (a fila já foi conferida acima).
-    if (lerPendente(escopo, movimento.id)) return { rotulo: "Excluir movimentação", habilitado: true, motivo: "Exclusão anterior sem confirmação do servidor: abra para reenviar a mesma operação.", destrutivo: true };
-    if (semPermissaoNoServidor) return { rotulo: "Exclusão bloqueada", habilitado: false, motivo: MENSAGENS_RECUSA.ACAO_NAO_PERMITIDA };
-    if (elegibilidade.isError) return { rotulo: "Não foi possível verificar", habilitado: false, motivo: "A conferência no servidor falhou. Nada foi alterado.", tentarDeNovo: true };
+    if (lerPendente(escopo, movimento.id)) return { rotulo: t("livestock.excluirMovimentacao", "Excluir movimentação"), habilitado: true, motivo: t("livestock.exclusaoAnteriorSemConfirmacaoDoServidorAbra", "Exclusão anterior sem confirmação do servidor: abra para reenviar a mesma operação."), destrutivo: true };
+    if (semPermissaoNoServidor) return { rotulo: t("livestock.exclusaoBloqueada", "Exclusão bloqueada"), habilitado: false, motivo: MENSAGENS_RECUSA.ACAO_NAO_PERMITIDA };
+    if (elegibilidade.isError) return { rotulo: t("livestock.naoFoiPossivelVerificar", "Não foi possível verificar"), habilitado: false, motivo: t("livestock.aConferenciaNoServidorFalhouNadaFoi", "A conferência no servidor falhou. Nada foi alterado."), tentarDeNovo: true };
     // Releitura em voo: nunca expor a resposta antiga (potencialmente verde).
-    if (!e || !elegibilidade.isSuccess || elegibilidade.isFetching) return { rotulo: "Verificando exclusão…", habilitado: false, motivo: null };
-    if (!e.elegivel) return { rotulo: "Exclusão bloqueada", habilitado: false, motivo: motivoCurtoDoBloqueio(e) };
-    if (e.pode_excluir !== true) return { rotulo: "Exclusão bloqueada", habilitado: false, motivo: MENSAGENS_RECUSA.TENANT_ADMIN_REQUIRED };
-    return { rotulo: "Excluir movimentação", habilitado: true, motivo: null, destrutivo: true };
+    if (!e || !elegibilidade.isSuccess || elegibilidade.isFetching) return { rotulo: t("livestock.verificandoExclusao", "Verificando exclusão…"), habilitado: false, motivo: null };
+    if (!e.elegivel) return { rotulo: t("livestock.exclusaoBloqueada", "Exclusão bloqueada"), habilitado: false, motivo: motivoCurtoDoBloqueio(e) };
+    if (e.pode_excluir !== true) return { rotulo: t("livestock.exclusaoBloqueada", "Exclusão bloqueada"), habilitado: false, motivo: MENSAGENS_RECUSA.TENANT_ADMIN_REQUIRED };
+    return { rotulo: t("livestock.excluirMovimentacao", "Excluir movimentação"), habilitado: true, motivo: null, destrutivo: true };
   })();
   const idMotivo = `motivo-bloqueio-${movimento.id}`;
 
@@ -593,7 +593,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
               if (elegibilidade.isError || !filaFalhou) elegibilidade.refetch();
             }}
           >
-            Verificar de novo
+            {t("livestock.verificarDeNovo", "Verificar de novo")}
           </Button>
         )}
       </div>
@@ -605,56 +605,56 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
       <B1Janela
         aberto={aberto}
         onFechar={() => fechar(false)}
-        titulo="Excluir movimentação"
+        titulo={t("livestock.excluirMovimentacao", "Excluir movimentação")}
         descricao={
           <>
-              {movimento.tipo} · {movimento.lote || "Sem lote"}
-              {movimento.quantidade_animais ? ` · ${movimento.quantidade_animais} cab` : ""}
-              {movimento.data_movimentacao ? ` · ${diaBR(movimento.data_movimentacao)}` : ""}. A exclusão é definitiva: o registro sai do histórico e os saldos voltam ao que eram. Para corrigir, lance depois a operação certa.
+              {mostrarGravado(movimento.tipo)} · {movimento.lote || t("livestock.semLote", "Sem lote")}
+              {movimento.quantidade_animais ? ` · ${t("livestock.cabecasCurto", "{{n}} cab", { n: movimento.quantidade_animais })}` : ""}
+              {tn("livestock.aExclusaoEDefinitivaORegistroSai", "{{valor}}. A exclusão é definitiva: o registro sai do histórico e os saldos voltam ao que eram. Para corrigir, lance depois a operação certa.", { valor: movimento.data_movimentacao ? ` · ${diaBR(movimento.data_movimentacao)}` : "" })}
           </>
         }
       >
 
           {!online && (
-            <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">Sem conexão. A exclusão só é feita online e não entra na fila offline.</div>
+            <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">{t("livestock.semConexaoAExclusaoSoEFeita", "Sem conexão. A exclusão só é feita online e não entra na fila offline.")}</div>
           )}
           {pendenciasNaFila.length > 0 && (
             <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
-              Há operação feita sem internet (neste registro ou nutrição desta fazenda) ainda não sincronizada. Sincronize antes de excluir.
+              {t("livestock.haOperacaoFeitaSemInternetNesteRegistro", "Há operação feita sem internet (neste registro ou nutrição desta fazenda) ainda não sincronizada. Sincronize antes de excluir.")}
             </div>
           )}
           {filaFalhou && (
             <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-erro)]">
-              Não foi possível ler a fila offline deste aparelho. A exclusão fica bloqueada até a leitura dar certo. Nada foi alterado.
+              {t("livestock.naoFoiPossivelLerAFilaOffline", "Não foi possível ler a fila offline deste aparelho. A exclusão fica bloqueada até a leitura dar certo. Nada foi alterado.")}
             </div>
           )}
-          {online && (elegibilidade.isFetching || pendencias.isFetching) && <div role="status" className="text-sm text-[color:var(--ds-texto-2)]">Conferindo no servidor...</div>}
+          {online && (elegibilidade.isFetching || pendencias.isFetching) && <div role="status" className="text-sm text-[color:var(--ds-texto-2)]">{t("livestock.conferindoNoServidor", "Conferindo no servidor...")}</div>}
           {semPermissaoNoServidor && (
             <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">{MENSAGENS_RECUSA.ACAO_NAO_PERMITIDA}</div>
           )}
           {elegibilidade.isError && !semPermissaoNoServidor && (
-            <div role="alert" className="text-sm text-[color:var(--ds-erro)]">Não foi possível conferir agora. Tente novamente.</div>
+            <div role="alert" className="text-sm text-[color:var(--ds-erro)]">{t("livestock.naoFoiPossivelConferirAgoraTenteNovamente", "Não foi possível conferir agora. Tente novamente.")}</div>
           )}
           {e && !e.elegivel && !desconhecido && (
             <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
-              {(e.codigo && e.codigo in MENSAGENS_RECUSA ? mensagemDeRecusa(e.codigo, e.detalhes) : null) || motivoDoServidorNoMapa(e.motivo) || "Exclusão indisponível."}
+              {(e.codigo && e.codigo in MENSAGENS_RECUSA ? mensagemDeRecusa(e.codigo, e.detalhes) : null) || motivoDoServidorNoMapa(e.motivo) || t("livestock.exclusaoIndisponivel", "Exclusão indisponível.")}
             </div>
           )}
           {(e?.elegivel || desconhecido) && (
             <div className="space-y-2">
               <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] px-2 py-1.5 text-xs text-[color:var(--ds-texto)]">
-                <div className="font-semibold">Efeito ao excluir</div>
+                <div className="font-semibold">{t("livestock.efeitoAoExcluir", "Efeito ao excluir")}</div>
                 {(e?.efeitos || []).map((efeito) => (
                   <div key={efeito.posicao_id}>{descreverEfeito(efeito)}</div>
                 ))}
               </div>
               <label className="mk-simnao flex items-start gap-2 text-xs text-[color:var(--ds-texto)]">
                 <SimNao checked={confirmado} disabled={enviando || desconhecido} onChange={setConfirmado} className="mt-0.5" />
-                <span>Entendo que a exclusão é definitiva e não pode ser desfeita.</span>
+                <span>{t("livestock.entendoQueAExclusaoEDefinitivaE", "Entendo que a exclusão é definitiva e não pode ser desfeita.")}</span>
               </label>
               {desconhecido && (
                 <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
-                  Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
+                  {t("livestock.semConfirmacaoDoServidorAExclusaoPode", "Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.")}
                 </div>
               )}
               {recusa && (
@@ -664,10 +664,10 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
               )}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" disabled={enviando} onClick={() => fechar(false)}>
-                  Voltar
+                  {t("common.voltar", "Voltar")}
                 </Button>
                 <Button type="button" variant="destructive" size="sm" disabled={!podeEnviar} onClick={confirmar}>
-                  {enviando ? "Excluindo..." : desconhecido ? "Tentar de novo" : "Excluir definitivamente"}
+                  {enviando ? t("livestock.excluindo", "Excluindo...") : desconhecido ? t("livestock.tentarDeNovo", "Tentar de novo") : t("livestock.excluirDefinitivamente", "Excluir definitivamente")}
                 </Button>
               </div>
             </div>

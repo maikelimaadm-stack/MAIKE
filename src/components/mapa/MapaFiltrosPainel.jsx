@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import MobileSheet, { MobileSheetPortalCtx, useCelular } from "@/components/common/MobileSheet";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
+import { t } from "@/lib/i18n";
 
 /** Slot do canto direito do cabeçalho (ex.: limpar filtros). */
 export const MapaFiltrosHeaderRightCtx = React.createContext(
@@ -29,8 +30,8 @@ export default function MapaFiltrosPainel({
   onOpenChange,
   children,
   side = "left",
-  titulo = "Filtro",
-  fecharLabel = "Fechar filtro",
+  titulo = t("common.filtro2", "Filtro"),
+  fecharLabel = t("maps.fecharFiltro", "Fechar filtro"),
 }) {
   const [alvoFolha, setAlvoFolha] = React.useState(/** @type {HTMLElement | null} */ (null));
   const [acaoDireita, setAcaoDireita] = React.useState(/** @type {React.ReactNode} */ (null));
@@ -48,14 +49,14 @@ export default function MapaFiltrosPainel({
         className="mk-map-filter-folha mk-fm-folha"
         headerStart={
           limpar?.ativo ? (
-            <button type="button" className="mk-sheet__limpar" aria-label="Limpar filtros" onClick={limpar.limpar}>
-              Limpar
+            <button type="button" className="mk-sheet__limpar" aria-label={t("common.limparFiltros", "Limpar filtros")} onClick={limpar.limpar}>
+              {t("common.limpar", "Limpar")}
             </button>
           ) : null
         }
         // Cada toque já vale no mapa; o ✓ só conclui.
         headerAction={
-          <button type="button" className="mk-sheet__new mk-sheet__new--salvar" aria-label="Concluir" title="Concluir" onClick={() => onOpenChange(false)}>
+          <button type="button" className="mk-sheet__new mk-sheet__new--salvar" aria-label={t("common.concluir", "Concluir")} title={t("common.concluir", "Concluir")} onClick={() => onOpenChange(false)}>
             <Check size={22} aria-hidden />
           </button>
         }

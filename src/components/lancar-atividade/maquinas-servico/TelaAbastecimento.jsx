@@ -6,6 +6,7 @@ import { CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
 import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import { rodapeDeGravar } from "./pecas";
 import { COMBUSTIVEL, numeroDe, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
+import { t } from "@/lib/i18n";
 
 /**
  * "Abastecimento" da máquina do serviço (artefato: $ve): o combustível (os produtos de diesel, gasolina, etanol e
@@ -67,44 +68,44 @@ export default function TelaAbastecimento({ item, op, produtos, depositos, sub, 
   };
 
   return (
-    <CascaDetalhe titulo="Abastecimento" sub={sub} onVoltar={onVoltar} chaveTela={`abast-${item.id}`} anim="empurrar" rodape={rodapeDeGravar({ rotulo: "Lançar", enviando, onClick: gravar })} data-testid="atividade-tela-abastecimento">
+    <CascaDetalhe titulo={t("common.abastecimento", "Abastecimento")} sub={sub} onVoltar={onVoltar} chaveTela={`abast-${item.id}`} anim="empurrar" rodape={rodapeDeGravar({ rotulo: t("machinery.lancar", "Lançar"), enviando, onClick: gravar })} data-testid="atividade-tela-abastecimento">
       <div className="mk-atp mk-atp--form">
-        <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
-        <Cartao titulo="Abastecimento">
+        <CardData rotulo={t("machinery.data", "Data")} value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
+        <Cartao titulo={t("common.abastecimento", "Abastecimento")}>
           <CampoEscolha
-            rotulo="Combustível"
+            rotulo={t("machinery.combustivel", "Combustível")}
             obrigatorio
             valor={form.produto_id}
             opcoes={opcoesDeProduto}
             onEscolher={escolherProduto}
-            vazio="Escolher o combustível"
+            vazio={t("machinery.escolherOCombustivel", "Escolher o combustível")}
             erro={erros.includes("produto")}
             testId="abast-produto"
           />
-          <CampoNumero rotulo="Litros" valor={form.litros} onMudar={(v) => mudar({ litros: v })} erro={erros.includes("litros")} testId="abast-litros" />
+          <CampoNumero rotulo={t("machinery.litros", "Litros")} valor={form.litros} onMudar={(v) => mudar({ litros: v })} erro={erros.includes("litros")} testId="abast-litros" />
           <CampoEscolha
-            rotulo="Saiu de"
+            rotulo={t("machinery.saiuDe", "Saiu de")}
             obrigatorio
             valor={form.local_estoque_id}
             opcoes={opcoesDeDeposito}
             onEscolher={(v) => mudar({ local_estoque_id: v })}
-            vazio="Escolher o tanque ou depósito"
+            vazio={t("machinery.escolherOTanqueOuDeposito", "Escolher o tanque ou depósito")}
             erro={erros.includes("deposito")}
             testId="abast-deposito"
           />
-          <CampoNumero rotulo="Leitura do medidor (opcional)" valor={form.leitura} onMudar={(v) => mudar({ leitura: v })} testId="abast-leitura" />
+          <CampoNumero rotulo={t("machinery.leituraDoMedidorOpcional", "Leitura do medidor (opcional)")} valor={form.leitura} onMudar={(v) => mudar({ leitura: v })} testId="abast-leitura" />
         </Cartao>
-        <Cartao titulo="Quem abasteceu">
+        <Cartao titulo={t("machinery.quemAbasteceu", "Quem abasteceu")}>
           <CampoEscolha
-            rotulo="Operador"
+            rotulo={t("machinery.operador", "Operador")}
             obrigatorio
             valor={form.operador_id}
             opcoes={op.pessoas}
             onEscolher={(v) => mudar({ operador_id: v, operador_nome: op.pessoas.find((p) => p.id === v)?.rotulo || "" })}
-            vazio="Escolher"
+            vazio={t("common.escolher", "Escolher")}
             erro={erros.includes("operador")}
             testId="abast-operador"
-            textoVazio={TEXTO_SEM_FUNCIONARIO}
+            textoVazio={t("machinery.nenhumFuncionarioNestaFazendaCadastreEmParceiros", "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário.")}
           />
         </Cartao>
         {erro ? <Nota alerta>{erro}</Nota> : null}

@@ -42,6 +42,7 @@ import {
   calcularRateioFIFO,
   parseNumber,
 } from '@/components/suplementacao/estoqueSuplementacaoUtils';
+import { t } from '@/lib/i18n';
 
 /** @deprecated Numeração exclusiva do backend; mantido só para leituras legadas de UI. */
 export const obterProximoNumeroDeMovimentacao = async () => {
@@ -57,7 +58,7 @@ const exigirConexaoParaComando = () => {
     throw new ApiError(API_ERROR_CODES.INVALID_ARGUMENT, {
       operation: 'comandoEstoque',
       resource: 'EstoqueSuplementacao',
-      details: { motivo: 'offline_comando_composto', mensagem: 'Lançamento requer conexão para confirmar.' },
+      details: { motivo: 'offline_comando_composto', mensagem: t("livestock.lancamentoRequerConexaoParaConfirmar", "Lançamento requer conexão para confirmar.") },
     });
   }
 };
@@ -72,7 +73,7 @@ registrarTipoDeEnvio({
   versao: 1,
   offline: true,
   recursos: (p) => [`estoque:${p?.local_origem_id ?? ''}`, `estoque:${p?.local_destino_id ?? ''}`],
-  rotulo: (p) => `Transferência ${p?.local_origem_nome ?? 'origem'} → ${p?.local_destino_nome ?? 'destino'}`,
+  rotulo: (p) => t("livestock.transferencia", "Transferência {{local_origem_nome}} → {{local_destino_nome}}", { local_origem_nome: p?.local_origem_nome ?? t("livestock.origem4", "origem"), local_destino_nome: p?.local_destino_nome ?? t("livestock.destino2", "destino") }),
   atualiza: ['movimentacaoEstoque', 'estoqueLotes'],
   enviar: (p, { operationId }) => comandoTransferenciaEntreLocais({ ...p, operation_id: operationId }),
 });
@@ -222,7 +223,7 @@ export const registrarTransferenciaEntreLocais = async ({
       throw new ApiError(API_ERROR_CODES.INVALID_ARGUMENT, {
         operation: 'alterarTransferenciaEntreLocais',
         resource: 'EstoqueSuplementacao',
-        details: { motivo: 'transferencia_nao_editavel', mensagem: 'Esta transferência já está subindo ou já chegou ao sistema: não dá mais para editar.' },
+        details: { motivo: 'transferencia_nao_editavel', mensagem: t("livestock.estaTransferenciaJaEstaSubindoOuJa", "Esta transferência já está subindo ou já chegou ao sistema: não dá mais para editar.") },
       });
     }
     return { aguardandoEnvio: true, operation_id: edicao, committed: false, replay: false, rateio: validacao.rateio };
@@ -344,15 +345,15 @@ const indisponivel = (mensagem) => {
  */
 export const descartarTransferenciaAguardando = async (operationId) => {
   const situacao = await situacaoNaFila(operationId);
-  if (situacao === 'confirmando') throw indisponivel('Esta transferência está sendo enviada agora. Espere confirmar para excluir.');
-  if (situacao === 'enviado') throw indisponivel('Esta transferência já chegou ao sistema. Atualize a tela.');
+  if (situacao === 'confirmando') throw indisponivel(t("livestock.estaTransferenciaEstaSendoEnviadaAgoraEspere2", "Esta transferência está sendo enviada agora. Espere confirmar para excluir."));
+  if (situacao === 'enviado') throw indisponivel(t("livestock.estaTransferenciaJaChegouAoSistemaAtualize", "Esta transferência já chegou ao sistema. Atualize a tela."));
   // D-PROD-311: o que veio depois no mesmo estoque (outra transferência, o lançamento de cocho
   // que tirou dele) depende desta: exclui-se primeiro o mais recente.
   const dependentes = situacao ? await dependentesNaFila(operationId) : [];
   if (dependentes.length) {
-    throw indisponivel(`Esta transferência tem registro posterior no mesmo estoque. Exclua antes: ${dependentes.map((d) => d.rotulo).join('; ')}.`);
+    throw indisponivel(t("livestock.estaTransferenciaTemRegistroPosteriorNoMesmo", "Esta transferência tem registro posterior no mesmo estoque. Exclua antes: {{dependentes}}.", { dependentes: dependentes.map((d) => d.rotulo).join('; ') }));
   }
-  if (situacao && !(await descartarDaFila(operationId))) throw indisponivel('Não foi possível excluir esta transferência agora.');
+  if (situacao && !(await descartarDaFila(operationId))) throw indisponivel(t("livestock.naoFoiPossivelExcluirEstaTransferenciaAgora", "Não foi possível excluir esta transferência agora."));
 };
 
 /**
@@ -361,12 +362,12 @@ export const descartarTransferenciaAguardando = async (operationId) => {
  */
 export const transferenciaAguardandoPodeEditar = async (operationId) => {
   const registro = await registroNaFila(operationId);
-  if (!registro) throw indisponivel('Esta transferência já chegou ao sistema. Atualize a tela.');
-  if (!registro.podeAlterar) throw indisponivel('Esta transferência está sendo enviada agora. Espere confirmar.');
+  if (!registro) throw indisponivel(t("livestock.estaTransferenciaJaChegouAoSistemaAtualize", "Esta transferência já chegou ao sistema. Atualize a tela."));
+  if (!registro.podeAlterar) throw indisponivel(t("livestock.estaTransferenciaEstaSendoEnviadaAgoraEspere", "Esta transferência está sendo enviada agora. Espere confirmar."));
   // D-PROD-311: o que veio depois no mesmo estoque foi feito contando com esta.
   const dependentes = await dependentesNaFila(operationId);
   if (dependentes.length) {
-    throw indisponivel(`Esta transferência tem registro posterior no mesmo estoque. Exclua antes: ${dependentes.map((d) => d.rotulo).join('; ')}.`);
+    throw indisponivel(t("livestock.estaTransferenciaTemRegistroPosteriorNoMesmo", "Esta transferência tem registro posterior no mesmo estoque. Exclua antes: {{dependentes}}.", { dependentes: dependentes.map((d) => d.rotulo).join('; ') }));
   }
   return true;
 };
@@ -407,7 +408,7 @@ registrarTipoDeEnvio({
   versao: 1,
   offline: true,
   recursos: (p) => [`estoque:${p?.estorno?.origem ?? ''}`, `estoque:${p?.estorno?.destino ?? ''}`],
-  rotulo: (p) => `Excluir transferência ${p?.estorno?.origem_nome ?? ''} → ${p?.estorno?.destino_nome ?? ''}`.trim(),
+  rotulo: (p) => t("livestock.excluirATransferenciaDePara", "Excluir transferência {{origem}} → {{destino}}", { origem: p?.estorno?.origem_nome ?? '', destino: p?.estorno?.destino_nome ?? '' }).trim(),
   atualiza: ['movimentacaoEstoque', 'estoqueLotes'],
   enviar: async (p, { operationId }) => {
     try {
@@ -436,11 +437,11 @@ export const cancelarTransferenciaSemInternet = async ({ movimento, empresaId, m
   const destino = movimento?.local_estoque_destino ?? null;
   const pendentes = await pendentesNosRecursos([origem, destino].filter(Boolean).map((l) => `estoque:${l}`));
   if (pendentes.length) {
-    throw indisponivel(`Há registro feito depois desta transferência no mesmo estoque, aguardando envio. Exclua antes: ${pendentes.map((d) => d.rotulo).join('; ')}.`);
+    throw indisponivel(t("livestock.haRegistroFeitoDepoisDestaTransferenciaNo", "Há registro feito depois desta transferência no mesmo estoque, aguardando envio. Exclua antes: {{pendentes}}.", { pendentes: pendentes.map((d) => d.rotulo).join('; ') }));
   }
   const posterior = await movimentoPosteriorNoHistorico(movimento, empresaId);
   if (posterior) {
-    throw indisponivel('Depois desta transferência houve outra movimentação deste produto no mesmo estoque. Exclua primeiro a mais recente.');
+    throw indisponivel(t("livestock.depoisDestaTransferenciaHouveOutraMovimentacaoDeste", "Depois desta transferência houve outra movimentação deste produto no mesmo estoque. Exclua primeiro a mais recente."));
   }
   const r = await enviarOuGuardar(
     TIPO_CANCELAMENTO_TRANSFERENCIA,

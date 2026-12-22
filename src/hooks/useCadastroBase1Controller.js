@@ -8,6 +8,7 @@ import { clearCadastroListaFiltersAndSearch } from "@/lib/cadastroListaClearFilt
 import { prepareCadastroDuplicate } from "@/components/cadastro/base1/cadastroDuplicateHelpers";
 import { exportCadastroCsv } from "@/components/cadastro/base1/cadastroExportCsv";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { t } from "@/lib/i18n";
 
 /**
  * Superfície consumida por `CadastroBase1Screen` (keyset ou hierárquico full-list).
@@ -337,8 +338,8 @@ export function useCadastroBase1Controller(config) {
   const exportCsv = useCallback(() => {
     if (lista.serverHasMore || lista.janelaCheia) {
       notifyWarning(
-        "Atenção",
-        "Exporta só a janela carregada. Refine a busca para reduzir o conjunto antes de exportar tudo.",
+        t("common.atencao", "Atenção"),
+        t("common.exportaSoAJanelaCarregadaRefineA", "Exporta só a janela carregada. Refine a busca para reduzir o conjunto antes de exportar tudo."),
       );
     }
     exportCadastroCsv(
@@ -357,8 +358,8 @@ export function useCadastroBase1Controller(config) {
     onLoadMore: () => {
       if (lista.janelaCheia) {
         notifyWarning(
-          "Atenção",
-          "Janela máxima no navegador. Refine a busca para continuar navegando em escala.",
+          t("common.atencao", "Atenção"),
+          t("common.janelaMaximaNoNavegadorRefineABusca", "Janela máxima no navegador. Refine a busca para continuar navegando em escala."),
         );
         return;
       }

@@ -13,6 +13,7 @@
  */
 import { ehAppNativo } from "@/lib/nativo/plataforma";
 import { Geolocation } from "@capacitor/geolocation";
+import { t } from "@/lib/i18n";
 
 /** Códigos do plugin que o navegador chama de "permissão negada" (code 1). */
 const CODIGOS_PERMISSAO_NEGADA = new Set(["0003", "0008"]);
@@ -37,7 +38,7 @@ const erroDoNavegador = (erroDoPlugin) => {
   else if (numero && CODIGOS_TEMPO_ESGOTADO.has(numero)) code = 3;
   const message = typeof erroDoPlugin?.message === "string" && erroDoPlugin.message.trim()
     ? erroDoPlugin.message
-    : "Não foi possível obter a localização.";
+    : t("common.naoFoiPossivelObterALocalizacao", "Não foi possível obter a localização.");
   return { code, message, ...CONSTANTES_DO_ERRO };
 };
 

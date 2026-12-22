@@ -3,6 +3,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { registrarHostDeAvisos } from "@/lib/maikeConfirmar";
 import { EVENTO_EXCLUSAO_BLOQUEADA } from "@/lib/deleteDialogBus";
 import { confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
+import { t } from "@/lib/i18n";
 
 /**
  * Mostra as confirmações (`confirmar`) e os avisos de exclusão bloqueada
@@ -24,7 +25,7 @@ export default function MaikeAvisosHost() {
   React.useEffect(() => {
     const aoBloquear = (/** @type {any} */ e) => {
       const { title, description } = e.detail || {};
-      const pedido = { titulo: title, descricao: description, textoConfirmar: "Entendi", soInformar: true };
+      const pedido = { titulo: title, descricao: description, textoConfirmar: t("common.entendi", "Entendi"), soInformar: true };
       if (confirmarNoIphone(pedido)) return;
       setFila((f) => [...f, { pedido, resolver: () => {} }]);
     };
@@ -46,10 +47,10 @@ export default function MaikeAvisosHost() {
       open
       onOpenChange={(v) => !v && responder(false)}
       onConfirm={() => responder(true)}
-      title={pedido.titulo || (pedido.perigo ? "Confirme a exclusão" : "Confirmação")}
+      title={pedido.titulo || (pedido.perigo ? t("common.confirmeAExclusao", "Confirme a exclusão") : t("common.confirmacao", "Confirmação"))}
       description={pedido.descricao}
-      confirmText={pedido.textoConfirmar || (pedido.perigo ? "Excluir" : "Confirmar")}
-      cancelText={pedido.textoCancelar || "Cancelar"}
+      confirmText={pedido.textoConfirmar || (pedido.perigo ? t("common.excluir", "Excluir") : t("common.confirmar", "Confirmar"))}
+      cancelText={pedido.textoCancelar || t("common.cancelar", "Cancelar")}
       variant={pedido.perigo ? "destructive" : "default"}
       soInformar={pedido.soInformar}
     />

@@ -4,32 +4,33 @@ import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBa
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { formatarAlturaCm, rotuloTipoCultura } from "@/services/culturaCadastroService";
 import { dataHoraNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const CULTURAS_STORAGE_KEY = "colunas_largura_culturas";
 
 export const CULTURAS_COLUNAS = [
-  { id: "codigo", label: "Código", default: true, sortable: true, width: 100 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 260 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 130 },
-  { id: "especie", label: "Espécie", default: true, sortable: true, width: 190 },
-  { id: "cultivar", label: "Cultivar", default: false, sortable: true, width: 150 },
-  { id: "altura_entrada_cm", label: "Entrada (cm)", default: true, sortable: true, width: 120, align: "right" },
-  { id: "altura_saida_cm", label: "Saída (cm)", default: true, sortable: true, width: 110, align: "right" },
-  { id: "dias_descanso", label: "Dias de descanso", default: true, sortable: true, width: 140, align: "right" },
+  { id: "codigo", get label() { return t("activities.codigo", "Código"); }, default: true, sortable: true, width: 100 },
+  { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 260 },
+  { id: "tipo", get label() { return t("activities.tipo", "Tipo"); }, default: true, sortable: true, width: 130 },
+  { id: "especie", get label() { return t("activities.especie", "Espécie"); }, default: true, sortable: true, width: 190 },
+  { id: "cultivar", get label() { return t("activities.cultivar", "Cultivar"); }, default: false, sortable: true, width: 150 },
+  { id: "altura_entrada_cm", get label() { return t("activities.entradaCm", "Entrada (cm)"); }, default: true, sortable: true, width: 120, align: "right" },
+  { id: "altura_saida_cm", get label() { return t("activities.saidaCm", "Saída (cm)"); }, default: true, sortable: true, width: 110, align: "right" },
+  { id: "dias_descanso", get label() { return t("activities.diasDeDescanso", "Dias de descanso"); }, default: true, sortable: true, width: 140, align: "right" },
   // MAIKE-UA-FORRAGEM: densidade da régua (kg MS/ha por cm); oculta por padrão (não muda a preferência salva).
-  { id: "kg_ms_por_cm", label: "kg MS/ha por cm", default: false, sortable: true, width: 140, align: "right" },
-  { id: "observacoes", label: "Observações", default: false, sortable: true, width: 300 },
+  { id: "kg_ms_por_cm", get label() { return t("activities.kgMsHaPorCm", "kg MS/ha por cm"); }, default: false, sortable: true, width: 140, align: "right" },
+  { id: "observacoes", get label() { return t("common.observacoes", "Observações"); }, default: false, sortable: true, width: 300 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     width: 100,
     align: "center",
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
-  { id: "updated_date", label: "Atualizado em", default: false, sortable: true, width: 170 },
+  { id: "created_date", get label() { return t("common.criadoEm", "Criado em"); }, default: false, sortable: true, width: 170 },
+  { id: "updated_date", get label() { return t("common.atualizadoEm", "Atualizado em"); }, default: false, sortable: true, width: 170 },
 ];
 
 /** @param {string | null | undefined} data */
@@ -92,7 +93,7 @@ export const textoBuscaCultura = (item) =>
   [item.codigo, item.nome, rotuloTipoCultura(item.tipo), item.especie, item.cultivar, item.observacoes].filter(Boolean).join(" ");
 
 /** @param {{ rows?: any[], emptyText?: string, [prop: string]: any }} props */
-export default function TabelaCulturas({ rows = [], emptyText = "Nenhuma cultura encontrada", ...props }) {
+export default function TabelaCulturas({ rows = [], emptyText = t("activities.nenhumaCulturaEncontrada", "Nenhuma cultura encontrada"), ...props }) {
   /** @type {any} */
   const Grade = CadastroBase1Grade;
 

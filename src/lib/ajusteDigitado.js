@@ -4,6 +4,7 @@
  * (`{ tipo: 'VALOR', valor }` | `{ tipo: 'PERCENTUAL', percentual }`). Sem `Number` em nenhuma conta.
  */
 import { lerNumeroLocal, paraTextoDeEdicao, paraUnidades } from '@/lib/dinheiroDecimal';
+import { t } from '@/lib/i18n';
 
 export const AJUSTE_EM_VALOR = 'VALOR';
 export const AJUSTE_EM_PERCENTUAL = 'PERCENTUAL';
@@ -45,11 +46,11 @@ export const lerAjusteDigitado = (digitado, locale, limites) => {
   const r = lerNumeroLocal(String(digitado?.texto), locale, percentual ? LIMITES_DO_PERCENTUAL : { ...limites, inteiros: Math.min(limites.inteiros, INTEIROS_DO_AJUSTE) });
   if (!r.ok) {
     const casas = percentual ? CASAS_DO_PERCENTUAL : limites.casas;
-    return { ajuste: null, erro: percentual ? `Percentual inválido (até ${casas} casas decimais).` : casas ? `Valor inválido (até ${casas} casas decimais).` : 'Valor inválido (esta moeda não tem casas decimais).' };
+    return { ajuste: null, erro: percentual ? t("common.percentualInvalidoAteCasasDecimais", "Percentual inválido (até {{casas}} casas decimais).", { casas }) : casas ? t("common.valorInvalidoAteCasasDecimais", "Valor inválido (até {{casas}} casas decimais).", { casas }) : t("common.valorInvalidoEstaMoedaNaoTemCasas", "Valor inválido (esta moeda não tem casas decimais).") };
   }
   const v = String(r.valor);
   if (!/[1-9]/.test(v)) return { ajuste: null, erro: null };
   if (!percentual) return { ajuste: { tipo: AJUSTE_EM_VALOR, valor: v }, erro: null };
-  if (paraUnidades(v, CASAS_DO_PERCENTUAL) > 100n * 10n ** BigInt(CASAS_DO_PERCENTUAL)) return { ajuste: null, erro: 'O percentual vai de 0 a 100.' };
+  if (paraUnidades(v, CASAS_DO_PERCENTUAL) > 100n * 10n ** BigInt(CASAS_DO_PERCENTUAL)) return { ajuste: null, erro: t("common.oPercentualVaiDe0A100", "O percentual vai de 0 a 100.") };
   return { ajuste: { tipo: AJUSTE_EM_PERCENTUAL, percentual: v }, erro: null };
 };

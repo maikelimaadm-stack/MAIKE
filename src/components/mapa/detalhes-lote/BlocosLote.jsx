@@ -3,9 +3,7 @@ import DicaTocavel from "@/components/common/DicaTocavel";
 import { Aviso, Cartao, Celula, Chip, Grade, Linha, SecaoDetalhe } from "@/components/mapa/detalhes-lote/blocos";
 import { IconeCategoria } from "@/components/mapa/detalhes-lote/pecas";
 import { VAZIO, camposDoLote, fmtDataCurta, fmtNum } from "@/components/mapa/detalhes-lote/catalogo";
-
-/** D-PROD-429: o grupo mexido por um manejo feito sem internet que ainda espera envio. */
-const AVISO_AGUARDANDO_ENVIO = "Manejo feito sem internet aguardando envio: os números já contam com ele.";
+import { t, tn, textoEmPortugues } from "@/lib/i18n";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').LoteVm} LoteVm */
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').CampoTexto} CampoTexto */
@@ -16,7 +14,7 @@ const AVISO_AGUARDANDO_ENVIO = "Manejo feito sem internet aguardando envio: os n
  * @param {{ situacao: Situacao }} props
  */
 export function ChipSituacao({ situacao }) {
-  return <Chip tom={situacao?.tom === "atencao" ? "atencao" : "ok"}>{situacao?.rotulo || "Em dia"}</Chip>;
+  return <Chip tom={situacao?.tom === "atencao" ? "atencao" : "ok"}>{situacao?.rotulo || t("livestock.emDia", "Em dia")}</Chip>;
 }
 
 /**
@@ -90,8 +88,8 @@ export function PartesDoCartao({ campos }) {
  */
 export function BarrasParticipacao({ cab, ua, curto = false, cor = null }) {
   const itens = [
-    { chave: "partCab", rotulo: curto ? "% cabeças" : "% das cabeças do pasto", dica: "% das cabeças do pasto", c: cab },
-    { chave: "partUA", rotulo: curto ? "% da UA" : "% da UA do pasto", dica: "% da UA do pasto", c: ua },
+    { chave: "partCab", rotulo: curto ? t("livestock.cabecas2", "% cabeças") : t("livestock.dasCabecasDoPasto", "% das cabeças do pasto"), dica: t("livestock.dasCabecasDoPasto", "% das cabeças do pasto"), c: cab },
+    { chave: "partUA", rotulo: curto ? t("livestock.daUa", "% da UA") : t("livestock.daUaDoPasto", "% da UA do pasto"), dica: t("livestock.daUaDoPasto", "% da UA do pasto"), c: ua },
   ];
   return (
     <span className="mk-dp-part" data-participacao="">
@@ -156,7 +154,7 @@ export function ExtrasDoGrupo({ lote }) {
       ) : null}
       {grupo.origens.length ? (
         <Linha
-          rotulo="De onde vieram"
+          rotulo={t("livestock.deOndeVieram", "De onde vieram")}
           quebra
           data-testid="de-onde-vieram"
           valor={grupo.origens.map((o, i) => <span key={i} style={{ display: "block" }}>{o}</span>)}
@@ -186,10 +184,10 @@ export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = fa
   const origem = porChave(pesagem, "origem");
   const temOrigem = Boolean(origem && origem.texto && origem.texto !== VAZIO);
   const secoes = [
-    { titulo: "Lotação", campos: lotacao.filter((c) => !["peso", "ocupacao", "partCab", "partUA"].includes(c.chave || "")) },
-    { titulo: "Pesagem", campos: [...lotacao.filter((c) => c.chave === "peso"), ...pesagem.filter((c) => !chavesProjecao.has(c.chave || "") && !(temOrigem && c.chave === "origem"))] },
-    { titulo: "Projeção de peso", campos: pesagem.filter((c) => chavesProjecao.has(c.chave || "") && c.chave !== "projMeses") },
-    { titulo: "Identificação", campos: camposDoLote(lote, "Identificação").filter((c) => (c.chave !== "categoria" || lote.categoria === VAZIO) && (c.chave !== "sexo" || lote.sexo === VAZIO) && !(c.chave === "manejo" && c.texto === lote.categoria)) },
+    { titulo: t("livestock.lotacao", "Lotação"), campos: lotacao.filter((c) => !["peso", "ocupacao", "partCab", "partUA"].includes(c.chave || "")) },
+    { titulo: t("livestock.pesagem", "Pesagem"), campos: [...lotacao.filter((c) => c.chave === "peso"), ...pesagem.filter((c) => !chavesProjecao.has(c.chave || "") && !(temOrigem && c.chave === "origem"))] },
+    { titulo: t("livestock.projecaoDePeso", "Projeção de peso"), campos: pesagem.filter((c) => chavesProjecao.has(c.chave || "") && c.chave !== "projMeses") },
+    { titulo: t("livestock.identificacao", "Identificação"), campos: camposDoLote(lote, "Identificação").filter((c) => (c.chave !== "categoria" || lote.categoria === VAZIO) && (c.chave !== "sexo" || lote.sexo === VAZIO) && !(c.chave === "manejo" && c.texto === lote.categoria)) },
   ];
   return (
     <div className="mk-dp-lote-organizado mk-dp-lote13">
@@ -199,9 +197,10 @@ export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = fa
         sub={sub || undefined}
         chip={<ChipSituacao situacao={lote.situacao} />}
       />
+      {/* D-PROD-429: o grupo mexido por um manejo feito sem internet que ainda espera envio. */}
       {lote.aguardandoEnvio ? (
         <Aviso tom="neutro">
-          <span data-testid="aviso-aguardando-envio">{AVISO_AGUARDANDO_ENVIO}</span>
+          <span data-testid="aviso-aguardando-envio">{t("livestock.manejoFeitoSemInternetAguardandoEnvioOs", "Manejo feito sem internet aguardando envio: os números já contam com ele.")}</span>
         </Aviso>
       ) : null}
       {lote.alertas.map((a) => (
@@ -216,29 +215,29 @@ export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = fa
           className="mk-dp-lote-organizado__secao"
         >
           {/* Etiqueta na linha do título (fora do h3: o nome da seção continua "Pesagem"). */}
-          {titulo === "Pesagem" && temOrigem ? (
-            <Chip tom={origem?.texto === "MEDIDO" ? "ok" : "atencao"} className="mk-dp-l13__origem" title={origem?.dica || undefined}>
-              Origem: {origem?.texto}
+          {textoEmPortugues(titulo) === "Pesagem" && temOrigem ? (
+            <Chip tom={textoEmPortugues(origem?.texto) === "MEDIDO" ? "ok" : "atencao"} className="mk-dp-l13__origem" title={origem?.dica || undefined}>
+              {tn("livestock.origem3", "Origem: {{texto}}", { texto: origem?.texto })}
             </Chip>
           ) : null}
           <Cartao>
-            {titulo === "Lotação" ? (
+            {textoEmPortugues(titulo) === "Lotação" ? (
               <div className="mk-dp-l13__barras">
                 <BarrasParticipacao cab={porChave(lotacao, "partCab")} ua={porChave(lotacao, "partUA")} />
               </div>
             ) : null}
             <GradeDoLote campos={campos} />
-            {titulo === "Identificação" ? <ExtrasDoGrupo lote={lote} /> : null}
-            {titulo === "Projeção de peso" ? (
+            {textoEmPortugues(titulo) === "Identificação" ? <ExtrasDoGrupo lote={lote} /> : null}
+            {textoEmPortugues(titulo) === "Projeção de peso" ? (
               <div className="mk-dp-projecao-mensal">
-                <h4>Projeção de fim de mês</h4>
+                <h4>{t("livestock.projecaoDeFimDeMes", "Projeção de fim de mês")}</h4>
                 {lote.projecao?.projecao_mensal?.length ? (
                   <Grade>
                     {lote.projecao.projecao_mensal.slice(0, 3).map((mes) => (
                       <Celula textoAutomatico key={mes.dia} rotulo={fmtDataCurta(mes.dia)} valor={`${fmtNum(mes.peso_kg, 0)} kg`} />
                     ))}
                   </Grade>
-                ) : <Linha rotulo="Peso projetado (kg)" valor={VAZIO} />}
+                ) : <Linha rotulo={t("livestock.pesoProjetadoKg", "Peso projetado (kg)")} valor={VAZIO} />}
               </div>
             ) : null}
           </Cartao>

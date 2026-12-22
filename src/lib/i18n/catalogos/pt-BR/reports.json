@@ -1,0 +1,13 @@
+{
+  "busca": "Busca: {{busca}}",
+  "campo": "Campo",
+  "codigo": "Código: {{codigo}}",
+  "emitidoEm": "Emitido em",
+  "filtrosAplicadosNaTela": "Filtros aplicados na tela",
+  "impressoEm": "Impresso em {{geradoEm}}",
+  "logo": "Logo {{titulo}}",
+  "maike": "MAIKE · {{titulo}}",
+  "nenhumRegistroEncontradoComOsFiltrosAtuais": "Nenhum registro encontrado com os filtros atuais.",
+  "totalDeRegistros": "Total de registros",
+  "valor": "Valor"
+}

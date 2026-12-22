@@ -7,6 +7,7 @@ import { numeroNoCampo } from "@/components/lancar-atividade/regrasDaTela";
 import { depositosDosProdutos } from "@/lib/depositosDoProduto";
 import { BotaoTirarProduto, IconeMais, rodapeDeGravar } from "./pecas";
 import { litrosBr, numeroDe } from "./regrasDoServico";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * "Receita da calda" ou "Carga do implemento" (artefato: Pve): a data, o volume do tanque (só na calda, até a
@@ -74,47 +75,47 @@ export default function TelaReceita({ termo, ultima, produtos, depositos, deposi
 
   return (
     <CascaDetalhe
-      titulo={termo === "calda" ? "Receita da calda" : "Carga do implemento"}
+      titulo={termo === "calda" ? t("machinery.receitaDaCalda2", "Receita da calda") : t("machinery.cargaDoImplemento", "Carga do implemento")}
       sub={sub}
       onVoltar={onVoltar}
       chaveTela="receita"
       anim="empurrar"
-      rodape={rodapeDeGravar({ rotulo: `Lançar a ${termo}`, enviando, onClick: gravar })}
+      rodape={rodapeDeGravar({ rotulo: t("machinery.lancarA", "Lançar a {{termo}}", { termo }), enviando, onClick: gravar })}
       data-testid="atividade-tela-receita"
     >
       <div className="mk-atp mk-atp--form">
-        <CardData rotulo="Data" value={data} max={hoje || undefined} onChange={setData} />
-        <Cartao titulo={termo === "calda" ? "Calda" : "De onde sai"}>
-          {termo === "calda" ? <CampoNumero rotulo="Volume do tanque (L)" valor={volume} onMudar={setVolume} erro={erros.includes("volume")} testId="receita-volume" /> : null}
-          {erros.includes("volume") ? <Nota alerta>O tanque só cabe {litrosBr(capacidade)}.</Nota> : null}
+        <CardData rotulo={t("machinery.data", "Data")} value={data} max={hoje || undefined} onChange={setData} />
+        <Cartao titulo={termo === "calda" ? t("machinery.calda", "Calda") : t("machinery.deOndeSai", "De onde sai")}>
+          {termo === "calda" ? <CampoNumero rotulo={t("machinery.volumeDoTanqueL", "Volume do tanque (L)")} valor={volume} onMudar={setVolume} erro={erros.includes("volume")} testId="receita-volume" /> : null}
+          {erros.includes("volume") ? <Nota alerta>{tn("machinery.oTanqueSoCabe", "O tanque só cabe {{capacidade}}.", { capacidade: litrosBr(capacidade) })}</Nota> : null}
           <CampoEscolha
-            rotulo="Sai de"
+            rotulo={t("machinery.saiDe", "Sai de")}
             obrigatorio
             valor={deposito}
             opcoes={opcoesDeDeposito}
             onEscolher={setDeposito}
-            vazio="Escolher o depósito"
+            vazio={t("machinery.escolherODeposito", "Escolher o depósito")}
             erro={erros.includes("deposito")}
             testId="receita-deposito"
           />
         </Cartao>
-        <Cartao titulo={`Produtos (por ${termo})`}>
+        <Cartao titulo={t("machinery.produtosPor", "Produtos (por {{termo}})", { termo })}>
           {linhas.map((l) => (
             <Embrulho key={l.k} className={`mk-atp__receita-campos${erros.includes(`linha-${l.k}`) ? " is-erro" : ""}`}>
               <CampoEscolha
-                rotulo="Produto"
+                rotulo={t("machinery.produto", "Produto")}
                 obrigatorio
                 erro={erros.includes(`linha-${l.k}`) && !l.produto_id}
                 valor={l.produto_id}
                 opcoes={opcoesDeProduto}
                 onEscolher={(id) => mudarLinha(l.k, { produto_id: id, unidade: (produtos || []).find((p) => String(p.id) === id)?.unidade_estoque || "" })}
-                vazio="Escolher o produto"
+                vazio={t("machinery.escolherOProduto", "Escolher o produto")}
                 testId="receita-produto"
-                dica="Pesquisar produto…"
+                dica={t("machinery.pesquisarProduto", "Pesquisar produto…")}
               />
               <Embrulho className="mk-atp__receita-qtd">
                 <CampoNumero
-                  rotulo={`Quantidade${l.unidade ? ` (${String(l.unidade).toLowerCase()})` : ""}`}
+                  rotulo={t("machinery.quantidade", "Quantidade{{valor}}", { valor: l.unidade ? ` (${String(l.unidade).toLowerCase()})` : "" })}
                   valor={l.quantidade}
                   onMudar={(v) => mudarLinha(l.k, { quantidade: v })}
                   testId="receita-quantidade"
@@ -130,12 +131,12 @@ export default function TelaReceita({ termo, ultima, produtos, depositos, deposi
             testId="receita-mais-produto"
           >
             <IconeMais />
-            Adicionar produto
+            {t("machinery.adicionarProduto", "Adicionar produto")}
           </BotaoDeTexto>
-          {erros.some((e) => e.startsWith("linha-")) ? <Nota alerta>Confira os produtos marcados.</Nota> : null}
+          {erros.some((e) => e.startsWith("linha-")) ? <Nota alerta>{t("machinery.confiraOsProdutosMarcados", "Confira os produtos marcados.")}</Nota> : null}
         </Cartao>
         <Nota>
-          Depois, cada &quot;+1 {termo} igual&quot; repete {termo === "calda" ? "esta receita" : "esta carga"}.
+          {termo === "calda" ? tn("machinery.depoisCada1IgualRepeteEstaReceita", "Depois, cada \"+1 {{termo}} igual\" repete esta receita.", { termo }) : tn("machinery.depoisCada1IgualRepeteEstaCarga", "Depois, cada \"+1 {{termo}} igual\" repete esta carga.", { termo })}
         </Nota>
         {erro ? <Nota alerta>{erro}</Nota> : null}
       </div>

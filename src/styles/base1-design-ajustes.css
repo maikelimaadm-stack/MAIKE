@@ -1848,11 +1848,11 @@ body.b1-tela .b1-fr-sheet__limpar {
   background-size: 16px 16px !important;
 }
 
-.cadastro-b1 .mg-field:is(.mg-field--locked, .mg-field--disabled) :is(.mk-ac-chev, .b1-select-btn__c, .mg-dp-icon, button[aria-label="Limpar"], button[aria-label="Limpar pesquisa"]):not(#mk-padrao) {
+.cadastro-b1 .mg-field:is(.mg-field--locked, .mg-field--disabled) :is(.mk-ac-chev, .b1-select-btn__c, .mg-dp-icon, button:is([aria-label="Limpar"], [data-limpar="campo"]), button:is([aria-label="Limpar pesquisa"], [data-limpar="pesquisa"])):not(#mk-padrao) {
   display: none !important;
 }
 
-.cadastro-b1 .mg-field__control button:is([aria-label="Limpar"], [aria-label="Limpar pesquisa"]):not(#mk-padrao):not(#mk-b) {
+.cadastro-b1 .mg-field__control button:is(:is([aria-label="Limpar"], [data-limpar="campo"]), :is([aria-label="Limpar pesquisa"], [data-limpar="pesquisa"])):not(#mk-padrao):not(#mk-b) {
   right: 8px !important;
   width: 28px !important;
   height: 28px !important;
@@ -1860,16 +1860,16 @@ body.b1-tela .b1-fr-sheet__limpar {
   color: var(--ds-texto-forte) !important;
 }
 
-.cadastro-b1 .mg-field__control button:is([aria-label="Limpar"], [aria-label="Limpar pesquisa"]):not(#mk-padrao):not(#mk-b) svg {
+.cadastro-b1 .mg-field__control button:is(:is([aria-label="Limpar"], [data-limpar="campo"]), :is([aria-label="Limpar pesquisa"], [data-limpar="pesquisa"])):not(#mk-padrao):not(#mk-b) svg {
   width: 16px !important;
   height: 16px !important;
 }
 
-.cadastro-b1 .mk-sel-campo:has(button[aria-label="Limpar"], button[aria-label="Limpar pesquisa"]) .b1-select-btn__c:not(#mk-padrao) {
+.cadastro-b1 .mk-sel-campo:has(button:is([aria-label="Limpar"], [data-limpar="campo"]), button:is([aria-label="Limpar pesquisa"], [data-limpar="pesquisa"])) .b1-select-btn__c:not(#mk-padrao) {
   display: none !important;
 }
 
-.cadastro-b1 .mk-sel-campo:has(button[aria-label="Limpar"], button[aria-label="Limpar pesquisa"]) .b1-select-btn:not(#mk-padrao) {
+.cadastro-b1 .mk-sel-campo:has(button:is([aria-label="Limpar"], [data-limpar="campo"]), button:is([aria-label="Limpar pesquisa"], [data-limpar="pesquisa"])) .b1-select-btn:not(#mk-padrao) {
   padding-right: 40px !important;
 }
 

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Regras de bloqueio de exclusão (extraídas em P1.2).
  *
@@ -12,58 +13,58 @@
 
 
 export const ENTITY_LABELS = {
-  Empresa: "empresa",
-  Setor: "setor",
-  AreaPastagem: "área",
-  CategoriaManejo: "categoria de manejo",
-  Produto: "produto",
-  Lote: "lote",
-  UnidadeMedida: "unidade de medida",
-  Categoria: "categoria",
-  LocalEstoque: "local de estoque",
-  PontoSuplementacao: "ponto de suplementação",
-  Bebedouro: "bebedouro",
-  GrupoAtividade: "grupo de atividades",
-  TipoTarefa: "tipo de tarefa",
-  TipoAtividade: "tipo de atividade",
-  ModeloProcesso: "modelo de processo",
-  ProcessoArea: "processo",
+  get Empresa() { return t("common.empresaMinusculo", "empresa"); },
+  get Setor() { return t("common.setorMinusculo", "setor"); },
+  get AreaPastagem() { return t("common.areaMinusculo", "área"); },
+  get CategoriaManejo() { return t("common.categoriaDeManejoMinusculo", "categoria de manejo"); },
+  get Produto() { return t("common.produtoMinusculo", "produto"); },
+  get Lote() { return t("common.loteMinusculo", "lote"); },
+  get UnidadeMedida() { return t("common.unidadeDeMedidaMinusculo", "unidade de medida"); },
+  get Categoria() { return t("common.categoriaMinusculo", "categoria"); },
+  get LocalEstoque() { return t("common.localDeEstoqueMinusculo", "local de estoque"); },
+  get PontoSuplementacao() { return t("common.pontoDeSuplementacao", "ponto de suplementação"); },
+  get Bebedouro() { return t("common.bebedouroMinusculo", "bebedouro"); },
+  get GrupoAtividade() { return t("common.grupoDeAtividadesMinusculo", "grupo de atividades"); },
+  get TipoTarefa() { return t("common.tipoDeTarefaMinusculo", "tipo de tarefa"); },
+  get TipoAtividade() { return t("common.tipoDeAtividadeMinusculo", "tipo de atividade"); },
+  get ModeloProcesso() { return t("common.modeloDeProcessoMinusculo", "modelo de processo"); },
+  get ProcessoArea() { return t("common.processoMinusculo", "processo"); },
 };
 
 const EMPRESA_DEPENDENCIES = [
-  { entity: "Setor", fields: ["empresa_id"], label: "setores" },
-  { entity: "AreaPastagem", fields: ["empresa_id"], label: "áreas" },
-  { entity: "Lote", fields: ["empresa_id"], label: "lotes" },
-  { entity: "MovimentacaoPecuaria", fields: ["empresa_id"], label: "movimentações pecuárias" },
-  { entity: "MovimentacaoMapa", fields: ["empresa_id"], label: "movimentações do mapa" },
-  { entity: "Produto", fields: ["empresa_id"], label: "produtos" },
-  { entity: "MovimentacaoEstoque", fields: ["empresa_id"], label: "movimentações de estoque" },
-  { entity: "SuplementacaoEvento", fields: ["empresa_id"], label: "lançamentos de suplementação" },
-  { entity: "SuplementacaoLote", fields: ["empresa_id"], label: "lotes de suplementação" },
-  { entity: "PontoSuplementacao", fields: ["empresa_id"], label: "pontos de suplementação" },
-  { entity: "LancamentoTarefa", fields: ["empresa_id"], label: "lançamentos de tarefas" },
-  { entity: "HistoricoLancamentoTarefa", fields: ["empresa_id"], label: "históricos de tarefas" },
-  { entity: "ManejoTecnicoRebanho", fields: ["empresa_id"], label: "manejos técnicos" },
+  { entity: "Setor", fields: ["empresa_id"], get label() { return t("common.setores", "setores"); } },
+  { entity: "AreaPastagem", fields: ["empresa_id"], get label() { return t("common.areas", "áreas"); } },
+  { entity: "Lote", fields: ["empresa_id"], get label() { return t("common.lotes", "lotes"); } },
+  { entity: "MovimentacaoPecuaria", fields: ["empresa_id"], get label() { return t("common.movimentacoesPecuarias", "movimentações pecuárias"); } },
+  { entity: "MovimentacaoMapa", fields: ["empresa_id"], get label() { return t("common.movimentacoesDoMapa", "movimentações do mapa"); } },
+  { entity: "Produto", fields: ["empresa_id"], get label() { return t("common.produtos", "produtos"); } },
+  { entity: "MovimentacaoEstoque", fields: ["empresa_id"], get label() { return t("common.movimentacoesDeEstoque", "movimentações de estoque"); } },
+  { entity: "SuplementacaoEvento", fields: ["empresa_id"], get label() { return t("common.lancamentosDeSuplementacao", "lançamentos de suplementação"); } },
+  { entity: "SuplementacaoLote", fields: ["empresa_id"], get label() { return t("common.lotesDeSuplementacao", "lotes de suplementação"); } },
+  { entity: "PontoSuplementacao", fields: ["empresa_id"], get label() { return t("common.pontosDeSuplementacao", "pontos de suplementação"); } },
+  { entity: "LancamentoTarefa", fields: ["empresa_id"], get label() { return t("common.lancamentosDeTarefas", "lançamentos de tarefas"); } },
+  { entity: "HistoricoLancamentoTarefa", fields: ["empresa_id"], get label() { return t("common.historicosDeTarefas", "históricos de tarefas"); } },
+  { entity: "ManejoTecnicoRebanho", fields: ["empresa_id"], get label() { return t("common.manejosTecnicos", "manejos técnicos"); } },
 ];
 
 export const DELETE_RULES = {
   Empresa: EMPRESA_DEPENDENCIES,
   Setor: [
-    { entity: "AreaPastagem", fields: ["setor_id"], valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome"] }], label: "áreas" },
-    { entity: "LancamentoTarefa", valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome"] }], label: "lançamentos de tarefas" },
-    { entity: "MovimentacaoMapa", fields: ["setor_id", "setor_origem_id", "setor_destino_id"], valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome", "setor_origem_nome", "setor_destino_nome", "transferencia_origem", "transferencia_destino"] }], label: "movimentações do mapa" },
-    { entity: "MovimentacaoPecuaria", fields: ["setor_id", "setor_origem_id", "setor_destino_id"], valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome", "setor_origem_nome", "setor_destino_nome", "transferencia_origem", "transferencia_destino"] }], label: "movimentações pecuárias" },
+    { entity: "AreaPastagem", fields: ["setor_id"], valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome"] }], get label() { return t("common.areas", "áreas"); } },
+    { entity: "LancamentoTarefa", valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome"] }], get label() { return t("common.lancamentosDeTarefas", "lançamentos de tarefas"); } },
+    { entity: "MovimentacaoMapa", fields: ["setor_id", "setor_origem_id", "setor_destino_id"], valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome", "setor_origem_nome", "setor_destino_nome", "transferencia_origem", "transferencia_destino"] }], get label() { return t("common.movimentacoesDoMapa", "movimentações do mapa"); } },
+    { entity: "MovimentacaoPecuaria", fields: ["setor_id", "setor_origem_id", "setor_destino_id"], valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome", "setor_origem_nome", "setor_destino_nome", "transferencia_origem", "transferencia_destino"] }], get label() { return t("common.movimentacoesPecuarias", "movimentações pecuárias"); } },
   ],
   AreaPastagem: [
-    { entity: "Lote", fields: ["area_destino_id", "area_atual_id"], label: "lotes" },
-    { entity: "MovimentacaoMapa", fields: ["area_id", "area_origem_id", "area_destino_id"], label: "movimentações do mapa" },
-    { entity: "MovimentacaoPecuaria", fields: ["area_origem_id", "area_destino_id"], label: "movimentações pecuárias" },
-    { entity: "SuplementacaoEvento", fields: ["area_id"], arrayFields: ["area_ids"], label: "lançamentos de suplementação" },
-    { entity: "PontoSuplementacao", fields: ["area_vinculada_id"], arrayFields: ["area_vinculada_ids"], label: "pontos de suplementação" },
-    { entity: "LancamentoTarefa", fields: ["area_id"], label: "lançamentos de tarefas" },
-    { entity: "ManejoTecnicoRebanho", fields: ["area_id"], label: "manejos técnicos" },
+    { entity: "Lote", fields: ["area_destino_id", "area_atual_id"], get label() { return t("common.lotes", "lotes"); } },
+    { entity: "MovimentacaoMapa", fields: ["area_id", "area_origem_id", "area_destino_id"], get label() { return t("common.movimentacoesDoMapa", "movimentações do mapa"); } },
+    { entity: "MovimentacaoPecuaria", fields: ["area_origem_id", "area_destino_id"], get label() { return t("common.movimentacoesPecuarias", "movimentações pecuárias"); } },
+    { entity: "SuplementacaoEvento", fields: ["area_id"], arrayFields: ["area_ids"], get label() { return t("common.lancamentosDeSuplementacao", "lançamentos de suplementação"); } },
+    { entity: "PontoSuplementacao", fields: ["area_vinculada_id"], arrayFields: ["area_vinculada_ids"], get label() { return t("common.pontosDeSuplementacao", "pontos de suplementação"); } },
+    { entity: "LancamentoTarefa", fields: ["area_id"], get label() { return t("common.lancamentosDeTarefas", "lançamentos de tarefas"); } },
+    { entity: "ManejoTecnicoRebanho", fields: ["area_id"], get label() { return t("common.manejosTecnicos", "manejos técnicos"); } },
     // Bebedouro aponta para o pasto pelo id principal e pela lista de áreas.
-    { entity: "Bebedouro", fields: ["pasto_id"], arrayFields: ["area_vinculada_ids"], label: "bebedouros" },
+    { entity: "Bebedouro", fields: ["pasto_id"], arrayFields: ["area_vinculada_ids"], get label() { return t("common.bebedouros", "bebedouros"); } },
   ],
   // Categoria de manejo: o vínculo real é o id (`Lote.categoria_manejo_id` /
   // `categoria_manejo_entrada_id`); o nome cobre os registros que só guardaram o
@@ -71,56 +72,56 @@ export const DELETE_RULES = {
   // compartilhada por toda categoria da mesma faixa oficial e por lotes de
   // outras categorias, e travava qualquer exclusão (hotfix D-PROD-186).
   CategoriaManejo: [
-    { entity: "Lote", fields: ["categoria_manejo_id", "categoria_manejo_entrada_id"], label: "lotes" },
-    { entity: "Lote", valueMatches: [{ sourceField: "nome", targetFields: ["categoria_manejo_nome", "categoria_manejo_entrada_nome", "categoria", "categoria_entrada"] }], label: "lotes" },
-    { entity: "MovimentacaoPecuaria", valueMatches: [{ sourceField: "nome", targetFields: ["categoria_animal", "categoria_nova", "transferencia_origem", "transferencia_destino"] }], label: "movimentações pecuárias" },
-    { entity: "ManejoTecnicoRebanho", valueMatches: [{ sourceField: "nome", targetFields: ["categoria"] }], label: "manejos técnicos" },
-    { entity: "SuplementacaoLote", valueMatches: [{ sourceField: "nome", targetFields: ["categoria"] }], label: "lotes de suplementação" },
+    { entity: "Lote", fields: ["categoria_manejo_id", "categoria_manejo_entrada_id"], get label() { return t("common.lotes", "lotes"); } },
+    { entity: "Lote", valueMatches: [{ sourceField: "nome", targetFields: ["categoria_manejo_nome", "categoria_manejo_entrada_nome", "categoria", "categoria_entrada"] }], get label() { return t("common.lotes", "lotes"); } },
+    { entity: "MovimentacaoPecuaria", valueMatches: [{ sourceField: "nome", targetFields: ["categoria_animal", "categoria_nova", "transferencia_origem", "transferencia_destino"] }], get label() { return t("common.movimentacoesPecuarias", "movimentações pecuárias"); } },
+    { entity: "ManejoTecnicoRebanho", valueMatches: [{ sourceField: "nome", targetFields: ["categoria"] }], get label() { return t("common.manejosTecnicos", "manejos técnicos"); } },
+    { entity: "SuplementacaoLote", valueMatches: [{ sourceField: "nome", targetFields: ["categoria"] }], get label() { return t("common.lotesDeSuplementacao", "lotes de suplementação"); } },
   ],
   Produto: [
-    { entity: "MovimentacaoEstoque", fields: ["produto_id"], label: "movimentações de estoque" },
-    { entity: "SuplementacaoEvento", fields: ["produto_id"], label: "lançamentos de suplementação" },
-    { entity: "ManejoTecnicoRebanho", valueMatches: [{ sourceField: "nome_produto", targetFields: ["produto", "produto_utilizado"] }], label: "manejos técnicos" },
-    { entity: "PontoSuplementacao", valueMatches: [{ sourceField: "nome_produto", targetFields: ["produto_padrao"] }], label: "pontos de suplementação" },
+    { entity: "MovimentacaoEstoque", fields: ["produto_id"], get label() { return t("common.movimentacoesDeEstoque", "movimentações de estoque"); } },
+    { entity: "SuplementacaoEvento", fields: ["produto_id"], get label() { return t("common.lancamentosDeSuplementacao", "lançamentos de suplementação"); } },
+    { entity: "ManejoTecnicoRebanho", valueMatches: [{ sourceField: "nome_produto", targetFields: ["produto", "produto_utilizado"] }], get label() { return t("common.manejosTecnicos", "manejos técnicos"); } },
+    { entity: "PontoSuplementacao", valueMatches: [{ sourceField: "nome_produto", targetFields: ["produto_padrao"] }], get label() { return t("common.pontosDeSuplementacao", "pontos de suplementação"); } },
   ],
   Lote: [
-    { entity: "MovimentacaoMapa", fields: ["lote_id"], label: "movimentações do mapa" },
-    { entity: "SuplementacaoLote", fields: ["lote_id"], label: "lotes de suplementação" },
-    { entity: "MovimentacaoPecuaria", fields: ["lote_id"], label: "movimentações pecuárias" },
-    { entity: "ManejoTecnicoRebanho", fields: ["lote_id"], label: "manejos técnicos" },
+    { entity: "MovimentacaoMapa", fields: ["lote_id"], get label() { return t("common.movimentacoesDoMapa", "movimentações do mapa"); } },
+    { entity: "SuplementacaoLote", fields: ["lote_id"], get label() { return t("common.lotesDeSuplementacao", "lotes de suplementação"); } },
+    { entity: "MovimentacaoPecuaria", fields: ["lote_id"], get label() { return t("common.movimentacoesPecuarias", "movimentações pecuárias"); } },
+    { entity: "ManejoTecnicoRebanho", fields: ["lote_id"], get label() { return t("common.manejosTecnicos", "manejos técnicos"); } },
   ],
   UnidadeMedida: [
-    { entity: "Produto", valueMatches: [{ sourceField: "sigla", targetFields: ["unidade_medida"] }], label: "produtos" },
-    { entity: "MovimentacaoEstoque", valueMatches: [{ sourceField: "sigla", targetFields: ["unidade_medida"] }], label: "movimentações de estoque" },
-    { entity: "ManejoTecnicoRebanho", valueMatches: [{ sourceField: "sigla", targetFields: ["unidade"] }], label: "manejos técnicos" },
+    { entity: "Produto", valueMatches: [{ sourceField: "sigla", targetFields: ["unidade_medida"] }], get label() { return t("common.produtos", "produtos"); } },
+    { entity: "MovimentacaoEstoque", valueMatches: [{ sourceField: "sigla", targetFields: ["unidade_medida"] }], get label() { return t("common.movimentacoesDeEstoque", "movimentações de estoque"); } },
+    { entity: "ManejoTecnicoRebanho", valueMatches: [{ sourceField: "sigla", targetFields: ["unidade"] }], get label() { return t("common.manejosTecnicos", "manejos técnicos"); } },
   ],
   Categoria: [
-    { entity: "Produto", valueMatches: [{ sourceField: "nome", targetFields: ["categoria"] }], label: "produtos" },
+    { entity: "Produto", valueMatches: [{ sourceField: "nome", targetFields: ["categoria"] }], get label() { return t("common.produtos", "produtos"); } },
   ],
   LocalEstoque: [
-    { entity: "Produto", valueMatches: [{ sourceField: "nome", targetFields: ["local_estoque"] }], label: "produtos" },
-    { entity: "MovimentacaoEstoque", valueMatches: [{ sourceField: "nome", targetFields: ["local_origem", "local_destino", "local_estoque_origem", "local_estoque_destino"] }], label: "movimentações de estoque" },
-    { entity: "PontoSuplementacao", valueMatches: [{ sourceField: "nome", targetFields: ["local_estoque_nome"] }], label: "pontos de suplementação" },
+    { entity: "Produto", valueMatches: [{ sourceField: "nome", targetFields: ["local_estoque"] }], get label() { return t("common.produtos", "produtos"); } },
+    { entity: "MovimentacaoEstoque", valueMatches: [{ sourceField: "nome", targetFields: ["local_origem", "local_destino", "local_estoque_origem", "local_estoque_destino"] }], get label() { return t("common.movimentacoesDeEstoque", "movimentações de estoque"); } },
+    { entity: "PontoSuplementacao", valueMatches: [{ sourceField: "nome", targetFields: ["local_estoque_nome"] }], get label() { return t("common.pontosDeSuplementacao", "pontos de suplementação"); } },
   ],
   // Espelho da trava do servidor (`pontoSuplementacaoService.excluir`), que é a
   // autoridade: a exclusão pelo mapa pergunta a elegibilidade ao servidor.
   PontoSuplementacao: [
-    { entity: "LeituraCocho", fields: ["ponto_suplementacao_id"], label: "leituras de cocho" },
-    { entity: "SuplementacaoEvento", fields: ["ponto_suplementacao_id"], label: "lançamentos de suplementação" },
-    { entity: "LancamentoTarefa", fields: ["ponto_suplementacao_id"], label: "lançamentos de tarefas" },
-    { entity: "MovimentacaoEstoque", fields: ["ponto_suplementacao_id", "deposito_id"], label: "movimentações de estoque" },
+    { entity: "LeituraCocho", fields: ["ponto_suplementacao_id"], get label() { return t("common.leiturasDeCocho", "leituras de cocho"); } },
+    { entity: "SuplementacaoEvento", fields: ["ponto_suplementacao_id"], get label() { return t("common.lancamentosDeSuplementacao", "lançamentos de suplementação"); } },
+    { entity: "LancamentoTarefa", fields: ["ponto_suplementacao_id"], get label() { return t("common.lancamentosDeTarefas", "lançamentos de tarefas"); } },
+    { entity: "MovimentacaoEstoque", fields: ["ponto_suplementacao_id", "deposito_id"], get label() { return t("common.movimentacoesDeEstoque", "movimentações de estoque"); } },
   ],
   GrupoAtividade: [
-    { entity: "TipoTarefa", fields: ["grupo_atividade_id"], label: "tipos de tarefa" },
-    { entity: "LancamentoTarefa", fields: ["grupo_atividade_id"], label: "lançamentos de tarefas" },
-    { entity: "TipoAtividade", fields: ["grupo_atividade_id"], label: "tipos de atividade" },
+    { entity: "TipoTarefa", fields: ["grupo_atividade_id"], get label() { return t("common.tiposDeTarefa", "tipos de tarefa"); } },
+    { entity: "LancamentoTarefa", fields: ["grupo_atividade_id"], get label() { return t("common.lancamentosDeTarefas", "lançamentos de tarefas"); } },
+    { entity: "TipoAtividade", fields: ["grupo_atividade_id"], get label() { return t("common.tiposDeAtividade", "tipos de atividade"); } },
   ],
   TipoTarefa: [
-    { entity: "LancamentoTarefa", fields: ["tipo_tarefa_id"], label: "lançamentos de tarefas" },
+    { entity: "LancamentoTarefa", fields: ["tipo_tarefa_id"], get label() { return t("common.lancamentosDeTarefas", "lançamentos de tarefas"); } },
   ],
   // ATIVIDADES-A: o tipo de tarefa que "gera atividade" segura o tipo de atividade (o servidor também barra).
   TipoAtividade: [
-    { entity: "TipoTarefa", fields: ["tipo_atividade_id"], label: "tipos de tarefa" },
+    { entity: "TipoTarefa", fields: ["tipo_atividade_id"], get label() { return t("common.tiposDeTarefa", "tipos de tarefa"); } },
   ],
 };
 
@@ -174,13 +175,13 @@ export const evaluateDeleteBlock = ({ entityName, id, currentRecord, recordsByEn
     }).length;
 
     if (linkedCount > 0) {
-      const entityLabel = ENTITY_LABELS[entityName] || 'registro';
-      const registroTexto = linkedCount === 1 ? '1 registro vinculado' : `${linkedCount} registros vinculados`;
+      const entityLabel = ENTITY_LABELS[entityName] || t("common.registroMinusculo", "registro");
+      const registroTexto = linkedCount === 1 ? t("common.n1RegistroVinculado", "1 registro vinculado") : t("common.registrosVinculados", "{{linkedCount}} registros vinculados", { linkedCount });
       return {
         blocked: true,
         label: rule.label,
         linkedCount,
-        message: `Não é possível excluir este ${entityLabel} porque existem ${registroTexto} em ${rule.label}.`,
+        message: t("common.naoEPossivelExcluirEstePorqueExistem", "Não é possível excluir este {{entityLabel}} porque existem {{registroTexto}} em {{label}}.", { entityLabel, registroTexto, label: rule.label }),
       };
     }
   }

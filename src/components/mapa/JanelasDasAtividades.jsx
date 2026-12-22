@@ -13,6 +13,7 @@ import AtividadesNoPasto, { TelaDaLancada } from "@/components/lancar-atividade/
 import NovaAtividade from "@/components/lancar-atividade/NovaAtividade";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import { nomesDaMaquina, opcoesDoServico, useMaquinasDoServico } from "@/components/lancar-atividade/maquinas-servico";
+import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const Seta = ICONE_DO_CONTROLE.seguinte.web;
@@ -27,7 +28,7 @@ const Seta = ICONE_DO_CONTROLE.seguinte.web;
  * @param {{ aberto: null | "lista" | "nova" | { area: any }, onFechar: () => void, filtro?: FiltroDaLista | null }} props
  */
 export default function JanelasDasAtividades({ aberto, onFechar, filtro = null }) {
-  const titulo = aberto === "lista" ? "Atividades da fazenda" : aberto === "nova" ? "Nova atividade" : aberto ? aberto.area?.nome || "Atividades" : "";
+  const titulo = aberto === "lista" ? t("activities.atividadesDaFazenda", "Atividades da fazenda") : aberto === "nova" ? t("activities.novaAtividade", "Nova atividade") : aberto ? aberto.area?.nome || t("activities.atividades", "Atividades") : "";
   return (
     <LancLoteDialogo open={Boolean(aberto)} onOpenChange={(v) => (v ? null : onFechar())} titulo={titulo} largo somenteLeitura popupDesde="tablet">
       {aberto ? <ConteudoDasAtividades aberto={aberto} onFechar={onFechar} filtro={filtro} /> : null}
@@ -73,14 +74,14 @@ function ListaDoMapa({ dados, fazenda, onFechar, filtroDoMapa }) {
   const eu = usuario?.id ? `usuario:${usuario.id}` : "";
   const servicos = (soOsMeus ? emAndamento.filter((/** @type {any} */ m) => String(m.operador_id) === eu) : emAndamento).map((/** @type {any} */ m) => {
     const area = (dados.areas || []).find((/** @type {any} */ a) => String(a.id) === String(m.area_id)) || { id: m.area_id, nome: "" };
-    const tipo = (dados.tipos || []).find((/** @type {any} */ t) => String(t.id) === String(m.tipo_atividade_id));
+    const tipo = (dados.tipos || []).find((/** @type {any} */ x) => String(x.id) === String(m.tipo_atividade_id));
     const { maq, imp } = nomesDaMaquina(m, op);
     return {
       m,
       area,
       // O serviço do planejamento é a etapa; o sem planejamento, o tipo (como o painel do pasto o abre).
       chave: String(m.servico_id).startsWith("etapa:") ? String(m.servico_id) : String(m.tipo_atividade_id),
-      titulo: `${String(tipo?.nome || "Serviço").toUpperCase()} · ${area.nome || ""}`,
+      titulo: `${String(tipo?.nome || t("activities.servico", "Serviço")).toUpperCase()} · ${area.nome || ""}`,
       sub: `${maq}${imp ? ` + ${imp}` : ""} · ${String(m.operador_nome || "").toUpperCase()}`,
     };
   });
@@ -113,12 +114,12 @@ function ListaDoMapa({ dados, fazenda, onFechar, filtroDoMapa }) {
   }
   return (
     <>
-      <CascaDetalhe titulo="Atividades da fazenda" onVoltar={onFechar} chaveTela="lista" anim={anim} data-testid="mapa-atividades-tela-lista">
+      <CascaDetalhe titulo={t("activities.atividadesDaFazenda", "Atividades da fazenda")} onVoltar={onFechar} chaveTela="lista" anim={anim} data-testid="mapa-atividades-tela-lista">
         <div className="mk-atp" data-testid="meus-servicos">
           <div className="mk-atp__titulo-linha">
-            <div className="mk-atp__titulo">{soOsMeus ? "Meus serviços" : "Serviços em andamento"}</div>
+            <div className="mk-atp__titulo">{soOsMeus ? t("activities.meusServicos", "Meus serviços") : t("activities.servicosEmAndamento", "Serviços em andamento")}</div>
             <button type="button" className="mk-atp__botao" onClick={() => setSoOsMeus((v) => !v)} data-testid="meus-servicos-alternar">
-              {soOsMeus ? "Ver todos" : "Só os meus"}
+              {soOsMeus ? t("activities.verTodos", "Ver todos") : t("activities.soOsMeus", "Só os meus")}
             </button>
           </div>
           {servicos.length ? (
@@ -134,9 +135,9 @@ function ListaDoMapa({ dados, fazenda, onFechar, filtroDoMapa }) {
               ))}
             </div>
           ) : (
-            <div className="mk-atp__vazio">{soOsMeus ? "Nenhum serviço com você de responsável." : "Nenhum serviço em andamento com máquina."}</div>
+            <div className="mk-atp__vazio">{soOsMeus ? t("activities.nenhumServicoComVoceDeResponsavel", "Nenhum serviço com você de responsável.") : t("activities.nenhumServicoEmAndamentoComMaquina", "Nenhum serviço em andamento com máquina.")}</div>
           )}
-          <div className="mk-atp__titulo">Lançamentos</div>
+          <div className="mk-atp__titulo">{t("activities.lancamentos", "Lançamentos")}</div>
         </div>
         <ListaDeLancadas
           itens={itens}

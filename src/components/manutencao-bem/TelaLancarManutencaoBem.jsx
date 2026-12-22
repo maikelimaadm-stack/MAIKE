@@ -11,6 +11,7 @@ import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoP
 import { unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
 import { TIPOS_DA_MANUTENCAO, dadosDaManutencao, faltasDaManutencao, formDaManutencao, medidorDoBem, pecaVazia, temValor } from "./regrasDaManutencao";
 import { simboloDaEmpresa } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-644 — LANÇAR (ou CORRIGIR) a manutenção do bem: a data, o tipo (corretiva ou preventiva), o que foi feito, o
@@ -45,10 +46,10 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
 
   const opcoesDeProduto = (produtos || []).map((p) => ({ id: String(p.id), rotulo: String(p.nome || "").toUpperCase(), detalhe: [p.codigo, p.unidade_estoque].filter(Boolean).join(" · ") || null }));
   const opcoesDePlano = [
-    { id: "", rotulo: "NENHUM", detalhe: "Não cumpre um plano" },
+    { id: "", rotulo: t("machinery.nenhum2", "NENHUM"), detalhe: t("machinery.naoCumpreUmPlano", "Não cumpre um plano") },
     ...(planos || []).filter((p) => p?.ativo !== false || String(p.id) === form.plano_id).map((p) => ({ id: String(p.id), rotulo: String(p.nome || "").toUpperCase(), detalhe: null })),
   ];
-  const opcoesDeOficina = oficinas ? [{ id: "", rotulo: "NENHUMA", detalhe: "Feita na fazenda" }, ...oficinas] : null;
+  const opcoesDeOficina = oficinas ? [{ id: "", rotulo: t("machinery.nenhuma2", "NENHUMA"), detalhe: t("machinery.feitaNaFazenda", "Feita na fazenda") }, ...oficinas] : null;
 
   const mudarPeca = (/** @type {number} */ n, /** @type {Partial<ReturnType<typeof pecaVazia>>} */ m) => setForm((f) => ({ ...f, itens: f.itens.map((i, k) => (k === n ? { ...i, ...m } : i)) }));
   const escolherProduto = (/** @type {number} */ n, /** @type {string} */ id) => {
@@ -65,59 +66,59 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
 
   return (
     <CascaDetalhe
-      titulo={corrigindo ? "Corrigir manutenção" : "Lançar manutenção"}
+      titulo={corrigindo ? t("machinery.corrigirManutencao", "Corrigir manutenção") : t("machinery.lancarManutencao", "Lançar manutenção")}
       sub={sub || String(bem?.nome || "").toUpperCase()}
       onVoltar={onVoltar}
       chaveTela={`manutencao-${registro?.id || "nova"}`}
       anim="empurrar"
-      rodape={rodapeDeGravar({ rotulo: corrigindo ? "Gravar" : "Lançar", enviando, onClick: gravar })}
+      rodape={rodapeDeGravar({ rotulo: corrigindo ? t("machinery.gravar", "Gravar") : t("machinery.lancar", "Lançar"), enviando, onClick: gravar })}
       data-testid="tela-lancar-manutencao-bem"
     >
       <div className="mk-atp mk-atp--form">
-        <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
-        <Cartao titulo="Manutenção">
+        <CardData rotulo={t("machinery.data", "Data")} value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
+        <Cartao titulo={t("common.manutencao", "Manutenção")}>
           <CampoEscolha
-            rotulo="Tipo"
+            rotulo={t("machinery.tipo", "Tipo")}
             obrigatorio
             valor={form.tipo}
             opcoes={[...TIPOS_DA_MANUTENCAO]}
             onEscolher={(v) => mudar({ tipo: v, plano_id: v === "PREVENTIVA" ? form.plano_id : "" })}
-            vazio="Escolher"
+            vazio={t("common.escolher", "Escolher")}
             erro={erros.includes("tipo")}
             testId="manutencao-tipo"
             semPesquisa
           />
           <CampoTexto
-            rotulo="O que foi feito"
+            rotulo={t("machinery.oQueFoiFeito", "O que foi feito")}
             valor={form.descricao}
             onMudar={(v) => mudar({ descricao: v })}
             erro={erros.includes("descricao")}
             testId="manutencao-descricao"
-            placeholder="Ex.: troca do filtro de óleo"
+            placeholder={t("machinery.exTrocaDoFiltroDeOleo", "Ex.: troca do filtro de óleo")}
           />
           {form.tipo === "PREVENTIVA" && (planos || []).length ? (
-            <CampoEscolha rotulo="Plano que cumpre" valor={form.plano_id} opcoes={opcoesDePlano} onEscolher={(v) => mudar({ plano_id: v })} vazio="Nenhum" testId="manutencao-plano" semPesquisa />
+            <CampoEscolha rotulo={t("machinery.planoQueCumpre", "Plano que cumpre")} valor={form.plano_id} opcoes={opcoesDePlano} onEscolher={(v) => mudar({ plano_id: v })} vazio={t("machinery.nenhum", "Nenhum")} testId="manutencao-plano" semPesquisa />
           ) : null}
           {medidor ? (
-            <CampoNumero rotulo={`Leitura do ${medidor.cartao.toLowerCase()} (${medidor.unidade})`} placeholder="Opcional" valor={form.leitura} onMudar={(v) => mudar({ leitura: v })} testId="manutencao-leitura" />
+            <CampoNumero rotulo={t("machinery.leituraDo", "Leitura do {{cartao}} ({{unidade}})", { cartao: medidor.cartao.toLowerCase(), unidade: medidor.unidade })} placeholder={t("machinery.opcional", "Opcional")} valor={form.leitura} onMudar={(v) => mudar({ leitura: v })} testId="manutencao-leitura" />
           ) : null}
           {opcoesDeOficina ? (
-            <CampoEscolha rotulo="Oficina" valor={form.oficina_id} opcoes={opcoesDeOficina} onEscolher={(v) => mudar({ oficina_id: v })} vazio="Nenhuma" testId="manutencao-oficina" dica="Pesquisar oficina…" />
+            <CampoEscolha rotulo={t("machinery.oficina", "Oficina")} valor={form.oficina_id} opcoes={opcoesDeOficina} onEscolher={(v) => mudar({ oficina_id: v })} vazio={t("machinery.nenhuma", "Nenhuma")} testId="manutencao-oficina" dica={t("machinery.pesquisarOficina", "Pesquisar oficina…")} />
           ) : null}
         </Cartao>
 
         {!corrigindo ? (
-          <Cartao titulo="Situação">
-            <LinhaDaChave nome="Já terminou" nota="Desligado, fica aberta até “Concluir”" testId="manutencao-terminou">
-              <ToggleSwitch checked={form.concluida} onChange={(v) => mudar({ concluida: Boolean(v), data_conclusao: v ? form.data_conclusao || hoje || "" : "" })} ariaLabel="Já terminou" />
+          <Cartao titulo={t("common.situacao", "Situação")}>
+            <LinhaDaChave nome={t("machinery.jaTerminou", "Já terminou")} nota={t("machinery.desligadoFicaAbertaAteConcluir", "Desligado, fica aberta até “Concluir”")} testId="manutencao-terminou">
+              <ToggleSwitch checked={form.concluida} onChange={(v) => mudar({ concluida: Boolean(v), data_conclusao: v ? form.data_conclusao || hoje || "" : "" })} ariaLabel={t("machinery.jaTerminou", "Já terminou")} />
             </LinhaDaChave>
-            {form.concluida ? null : <Nota>Aberta: a máquina aparece “em manutenção” ao entrar num serviço.</Nota>}
+            {form.concluida ? null : <Nota>{t("machinery.abertaAMaquinaApareceEmManutencaoAo", "Aberta: a máquina aparece “em manutenção” ao entrar num serviço.")}</Nota>}
           </Cartao>
         ) : null}
         {form.concluida ? (
-          <CardData rotulo="Terminou em" value={form.data_conclusao} min={form.data || undefined} max={hoje || undefined} onChange={(v) => mudar({ data_conclusao: v })}>
-            {erros.includes("data_conclusao") ? <Nota alerta>Informe quando terminou.</Nota> : null}
-            {erros.includes("conclusao_antes") ? <Nota alerta>O fim não pode ser antes da data da manutenção.</Nota> : null}
+          <CardData rotulo={t("machinery.terminouEm", "Terminou em")} value={form.data_conclusao} min={form.data || undefined} max={hoje || undefined} onChange={(v) => mudar({ data_conclusao: v })}>
+            {erros.includes("data_conclusao") ? <Nota alerta>{t("machinery.informeQuandoTerminou", "Informe quando terminou.")}</Nota> : null}
+            {erros.includes("conclusao_antes") ? <Nota alerta>{t("machinery.oFimNaoPodeSerAntesDa", "O fim não pode ser antes da data da manutenção.")}</Nota> : null}
           </CardData>
         ) : null}
 
@@ -125,34 +126,34 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
           const produto = produtoDe(peca.produto_id);
           const unidades = unidadesDoProduto(produto);
           return (
-            <Cartao key={`peca-${n}`} titulo={`Peça ${n + 1}`} testId="manutencao-peca">
+            <Cartao key={`peca-${n}`} titulo={t("machinery.peca", "Peça {{n}}", { n: n + 1 })} testId="manutencao-peca">
                 <CampoEscolha
-                  rotulo="Produto"
+                  rotulo={t("machinery.produto", "Produto")}
                   obrigatorio
                   valor={peca.produto_id}
                   opcoes={opcoesDeProduto}
                   onEscolher={(id) => escolherProduto(n, id)}
-                  vazio="Escolher o produto"
+                  vazio={t("machinery.escolherOProduto", "Escolher o produto")}
                   erro={erros.includes(`peca-${n}-produto`)}
                   testId={`manutencao-peca-${n}-produto`}
-                  dica="Pesquisar produto…"
-                  textoVazio="Nenhum produto ativo"
+                  dica={t("machinery.pesquisarProduto", "Pesquisar produto…")}
+                  textoVazio={t("machinery.nenhumProdutoAtivo", "Nenhum produto ativo")}
                 />
                 <CampoEscolha
-                  rotulo="Saiu de"
+                  rotulo={t("machinery.saiuDe", "Saiu de")}
                   obrigatorio
                   travado={!produto}
-                  textoTravado="Escolha o produto"
+                  textoTravado={t("inventory.escolhaOProduto", "Escolha o produto")}
                   valor={peca.local_estoque_id}
                   opcoes={depositosDaPeca(peca.produto_id, originais.get(String(peca.produto_id)) || "")}
                   onEscolher={(id) => mudarPeca(n, { local_estoque_id: id })}
-                  vazio="Escolher o depósito"
+                  vazio={t("machinery.escolherODeposito", "Escolher o depósito")}
                   erro={erros.includes(`peca-${n}-deposito`)}
                   testId={`manutencao-peca-${n}-deposito`}
-                  textoVazio="Nenhum depósito tem este produto"
+                  textoVazio={t("machinery.nenhumDepositoTemEsteProduto", "Nenhum depósito tem este produto")}
                 />
                 <CampoEscolha
-                  rotulo="Unidade"
+                  rotulo={t("common.unidade", "Unidade")}
                   travado={!produto || unidades.length <= 1}
                   textoTravado={peca.unidade || "—"}
                   valor={peca.unidade}
@@ -162,7 +163,7 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
                   semPesquisa
                 />
                 <CampoNumero
-                  rotulo={`Quantidade${peca.unidade ? ` (${peca.unidade})` : ""}`}
+                  rotulo={t("machinery.quantidade", "Quantidade{{valor}}", { valor: peca.unidade ? ` (${peca.unidade})` : "" })}
                   obrigatorio
                   valor={peca.quantidade}
                   onMudar={(v) => mudarPeca(n, { quantidade: v })}
@@ -173,19 +174,19 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
             </Cartao>
           );
         })}
-        <Cartao titulo={form.itens.length ? null : "Peças do estoque"}>
-          {form.itens.length ? null : <Nota>Nenhuma peça. As peças saem do estoque e entram no custo da máquina.</Nota>}
+        <Cartao titulo={form.itens.length ? null : t("machinery.pecasDoEstoque", "Peças do estoque")}>
+          {form.itens.length ? null : <Nota>{t("machinery.nenhumaPecaAsPecasSaemDoEstoque", "Nenhuma peça. As peças saem do estoque e entram no custo da máquina.")}</Nota>}
           <LancLoteAdicionar onClick={() => setForm((f) => ({ ...f, itens: [...f.itens, pecaVazia()] }))} testId="manutencao-adicionar-peca">
-            Adicionar peça
+            {t("machinery.adicionarPeca", "Adicionar peça")}
           </LancLoteAdicionar>
         </Cartao>
 
-        <Cartao titulo={mostraValores ? "Parada e valores" : "Parada"}>
-          <CampoNumero rotulo="Horas parada" placeholder="Opcional" valor={form.horas_parada} onMudar={(v) => mudar({ horas_parada: v })} testId="manutencao-horas" />
+        <Cartao titulo={mostraValores ? t("machinery.paradaEValores", "Parada e valores") : t("machinery.parada2", "Parada")}>
+          <CampoNumero rotulo={t("machinery.horasParada", "Horas parada")} placeholder={t("machinery.opcional", "Opcional")} valor={form.horas_parada} onMudar={(v) => mudar({ horas_parada: v })} testId="manutencao-horas" />
           {mostraValores ? (
             <>
-              <CampoNumero rotulo={`Mão de obra (${simboloDaEmpresa()})`} placeholder="Opcional" valor={form.valor_mao_de_obra} onMudar={(v) => mudar({ valor_mao_de_obra: v })} testId="manutencao-mao-de-obra" />
-              <CampoNumero rotulo={`Serviço de terceiro (${simboloDaEmpresa()})`} placeholder="Opcional" valor={form.valor_terceiro} onMudar={(v) => mudar({ valor_terceiro: v })} testId="manutencao-terceiro" />
+              <CampoNumero rotulo={t("machinery.maoDeObra", "Mão de obra ({{valor}})", { valor: simboloDaEmpresa() })} placeholder={t("machinery.opcional", "Opcional")} valor={form.valor_mao_de_obra} onMudar={(v) => mudar({ valor_mao_de_obra: v })} testId="manutencao-mao-de-obra" />
+              <CampoNumero rotulo={t("machinery.servicoDeTerceiro", "Serviço de terceiro ({{valor}})", { valor: simboloDaEmpresa() })} placeholder={t("machinery.opcional", "Opcional")} valor={form.valor_terceiro} onMudar={(v) => mudar({ valor_terceiro: v })} testId="manutencao-terceiro" />
             </>
           ) : null}
         </Cartao>

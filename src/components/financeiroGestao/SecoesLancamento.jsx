@@ -41,6 +41,7 @@ import { notifyWarning } from "@/lib/maikeNotify";
 import { B1BotaoDeApoio, B1TextoDeApoio, B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
 import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
 import { useCelular } from "@/components/common/MobileSheet";
+import { t, textoEmPortugues, tn } from "@/lib/i18n";
 
 /**
  * @typedef {{ empresaId: string|null, locale: string, moeda: string, casas: number, readOnly: boolean,
@@ -100,19 +101,19 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
   return (
     <div data-testid={`item-${indice}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Item {indice + 1}</p>
+        <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">{tn("finance.item4", "Item {{indice}}", { indice: indice + 1 })}</p>
         {!readOnly ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {total > 1 ? (
               <>
-                <button type="button" className={BOTAO_ICONE} aria-label={`Mover item ${indice + 1} para cima`} title="Mover para cima" disabled={indice === 0} onClick={() => mover(-1)}>
+                <button type="button" className={BOTAO_ICONE} aria-label={t("finance.moverItemParaCima", "Mover item {{indice}} para cima", { indice: indice + 1 })} title={t("finance.moverParaCima", "Mover para cima")} disabled={indice === 0} onClick={() => mover(-1)}>
                   <ChevronUp size={16} aria-hidden />
                 </button>
                 <button
                   type="button"
                   className={BOTAO_ICONE}
-                  aria-label={`Mover item ${indice + 1} para baixo`}
-                  title="Mover para baixo"
+                  aria-label={t("finance.moverItemParaBaixo", "Mover item {{indice}} para baixo", { indice: indice + 1 })}
+                  title={t("finance.moverParaBaixo", "Mover para baixo")}
                   disabled={indice === total - 1}
                   onClick={() => mover(1)}
                 >
@@ -120,7 +121,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
                 </button>
               </>
             ) : null}
-            <button type="button" className={BOTAO_REMOVER} aria-label={`Remover item ${indice + 1}`} title={`Remover item ${indice + 1}`} onClick={remover}>
+            <button type="button" className={BOTAO_REMOVER} aria-label={t("finance.removerItem", "Remover item {{indice}}", { indice: indice + 1 })} title={t("finance.removerItem", "Remover item {{indice}}", { indice: indice + 1 })} onClick={remover}>
               <Trash2 size={16} aria-hidden />
             </button>
           </div>
@@ -129,7 +130,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
       <div className="grid grid-cols-12 gap-3">
         <EscolhaSegmentada
           largo
-          rotulo={`Tipo do item ${indice + 1}`}
+          rotulo={t("finance.tipoDoItem", "Tipo do item {{indice}}", { indice: indice + 1 })}
           value={item.tipo_item}
           readOnly={readOnly}
           onChange={(tipo) =>
@@ -140,14 +141,14 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
             )
           }
           opcoes={[
-            { value: "MERCADORIA", label: "Mercadoria" },
-            { value: "SERVICO", label: "Serviço" },
+            { value: "MERCADORIA", label: t("finance.mercadoria", "Mercadoria") },
+            { value: "SERVICO", label: t("finance.servico", "Serviço") },
           ]}
         />
         {mercadoria ? (
           <>
             <SeletorPaginadoGestao
-              rotulo="Produto"
+              rotulo={t("finance.produto", "Produto")}
               obrigatorio
               span={6}
               testId={`seletor-produto-${indice}`}
@@ -159,17 +160,17 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
               rotuloDaOpcao={rotuloProduto}
               detalheDaOpcao={(o) =>
                 o?.unidade_principal_estoque === "SACO" && o?.peso_por_saco_kg
-                  ? `saco de ${formatarNumero(String(o.peso_por_saco_kg), { locale, casasMax: 4 })} kg`
+                  ? t("finance.sacoDeKg", "saco de {{peso}} kg", { peso: formatarNumero(String(o.peso_por_saco_kg), { locale, casasMax: 4 }) })
                   : produtoEmLitros(o)
-                    ? "estoque em litros (L)"
+                    ? t("finance.estoqueEmLitros", "estoque em litros (L)")
                     : siglaDeEstoqueDoCadastro(unidadeDeEstoqueDoProduto(o))
-                      ? `estoque em ${siglaDeEstoqueDoCadastro(unidadeDeEstoqueDoProduto(o))}`
+                      ? t("finance.estoqueEmUnidade", "estoque em {{unidade}}", { unidade: siglaDeEstoqueDoCadastro(unidadeDeEstoqueDoProduto(o)) })
                       : null
               }
               onChange={(o) => alterar(alteracaoAoEscolherProduto(item, o, direcao))}
             />
             <SeletorPaginadoGestao
-              rotulo="Local de estoque"
+              rotulo={t("finance.localDeEstoque", "Local de estoque")}
               obrigatorio
               span={6}
               testId={`seletor-local-${indice}`}
@@ -183,12 +184,12 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
             />
             {venda && produtoId && !readOnly ? (
               <div className="col-span-12 min-w-0 text-[12px] text-[var(--ds-texto-2)]" data-testid={`saldos-item-${indice}`}>
-                {saldos.isLoading ? "Carregando saldo desta empresa…" : null}
-                {saldos.isError ? <span className="text-[var(--ds-erro)]">Não foi possível ler o saldo. A confirmação confere de novo.</span> : null}
+                {saldos.isLoading ? t("finance.carregandoSaldoDestaEmpresa", "Carregando saldo desta empresa…") : null}
+                {saldos.isError ? <span className="text-[var(--ds-erro)]">{t("finance.naoFoiPossivelLerOSaldoA", "Não foi possível ler o saldo. A confirmação confere de novo.")}</span> : null}
                 {saldos.data ? (
                   saldos.data.length ? (
                     <span className="flex flex-wrap gap-1.5">
-                      <span>Saldo desta empresa:</span>
+                      <span>{t("finance.saldoDestaEmpresa", "Saldo desta empresa:")}</span>
                       {saldos.data.map((s) => (
                         <button
                           key={s.local_estoque_id}
@@ -201,17 +202,17 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
                       ))}
                     </span>
                   ) : (
-                    "Sem saldo deste produto nesta empresa."
+                    t("finance.semSaldoDesteProdutoNestaEmpresa", "Sem saldo deste produto nesta empresa.")
                   )
                 ) : null}
               </div>
             ) : null}
-            <B1Field label="Unidade" span={4} hasValue locked={readOnly} disabled={readOnly} error={erroDe(`${base}.unidade`)}>
-              <B1Select aria-label={`Unidade do item ${indice + 1}`} value={item.unidade} onChange={(e) => alterar({ unidade: e.target.value })} disabled={readOnly} className={B1_FIELD_CTL_CLS}>
+            <B1Field label={t("common.unidade", "Unidade")} span={4} hasValue locked={readOnly} disabled={readOnly} error={erroDe(`${base}.unidade`)}>
+              <B1Select aria-label={t("finance.unidadeDoItem", "Unidade do item {{indice}}", { indice: indice + 1 })} value={item.unidade} onChange={(e) => alterar({ unidade: e.target.value })} disabled={readOnly} className={B1_FIELD_CTL_CLS}>
                 <option value={siglaEstoque}>{siglaEstoque}</option>
                 {siglaEstoque !== "L" ? (
                   <>
-                    {(aceitaSaco || item.unidade === "SACO") && !conversoes.some((c) => c.sigla === "SACO") ? <option value="SACO">Saco</option> : null}
+                    {(aceitaSaco || item.unidade === "SACO") && !conversoes.some((c) => c.sigla === "SACO") ? <option value="SACO">{t("finance.saco", "Saco")}</option> : null}
                     {item.unidade === "L" && !conversoes.some((c) => c.sigla === "L") ? <option value="L">L</option> : null}
                   </>
                 ) : null}
@@ -223,7 +224,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
           </>
         ) : (
           <CampoTexto
-            label="Descrição do serviço"
+            label={t("finance.descricaoDoServico", "Descrição do serviço")}
             required
             span={8}
             value={item.descricao}
@@ -234,7 +235,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
           />
         )}
         <CampoNumero
-          label="Quantidade"
+          label={t("finance.quantidade", "Quantidade")}
           sufixo={mercadoria ? item.unidade : "UN"}
           required
           span={4}
@@ -247,7 +248,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
           testId={`item-${indice}-quantidade`}
         />
         <CampoNumero
-          label="Valor unitário"
+          label={t("finance.valorUnitario", "Valor unitário")}
           required
           span={4}
           locale={locale}
@@ -259,7 +260,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
           testId={`item-${indice}-valor-unitario`}
         />
         <CampoNumero
-          label="Valor total"
+          label={t("finance.valorTotal", "Valor total")}
           sufixo={simbolo}
           span={4}
           locale={locale}
@@ -273,7 +274,7 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
         />
         {totalDiferente ? (
           <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`item-${indice}-total-gravado`}>
-            Será gravado {formatarMoeda(resumoItem.subtotal, { locale, moeda, casas })}: o valor unitário é gravado com 6 casas.
+            {tn("finance.seraGravadoOValorUnitarioEGravado", "Será gravado {{subtotal}}: o valor unitário é gravado com 6 casas.", { subtotal: formatarMoeda(resumoItem.subtotal, { locale, moeda, casas }) })}
           </B1TextoDeApoio>
         ) : null}
         {erroDe(`${base}.subtotal`) ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe(`${base}.subtotal`)}</B1TextoDeApoio> : null}
@@ -294,27 +295,27 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
           readOnly={readOnly}
           erros={{ desconto: erroDe(`${base}.desconto`), acrescimo: erroDe(`${base}.acrescimo`) }}
           calculados={[
-            { rotulo: "Valor líquido", valor: comLiquido ? formatarMoeda(conta.valor_liquido, { locale, moeda, casas }) : "—", testId: `item-${indice}-valor-liquido` },
+            { rotulo: t("finance.valorLiquido", "Valor líquido"), valor: comLiquido ? formatarMoeda(conta.valor_liquido, { locale, moeda, casas }) : "—", testId: `item-${indice}-valor-liquido` },
             ...(comLiquido && conta.custo_kg && !venda
               ? [
-                  { rotulo: "Custo total", valor: formatarMoeda(conta.custo_total, { locale, moeda, casas }), testId: `item-${indice}-custo-total` },
-                  { rotulo: `Custo por ${unidadeEstoque}`, valor: formatarMoeda(conta.custo_kg, { locale, moeda, casas, casasMax: 8 }), testId: `item-${indice}-custo-final` },
+                  { rotulo: t("finance.custoTotal", "Custo total"), valor: formatarMoeda(conta.custo_total, { locale, moeda, casas }), testId: `item-${indice}-custo-total` },
+                  { rotulo: t("finance.custoPor", "Custo por {{unidadeEstoque}}", { unidadeEstoque }), valor: formatarMoeda(conta.custo_kg, { locale, moeda, casas, casasMax: 8 }), testId: `item-${indice}-custo-final` },
                 ]
               : []),
           ]}
         />
         {comLote ? (
           <>
-            <CampoTexto label="Lote" span={6} keepCase value={item.lote} onChange={(v) => alterar({ lote: v })} maxLength={64} readOnly={readOnly} error={erroDe(`${base}.lote`)} testId={`item-${indice}-lote`} />
-            <CampoDia label="Data de validade" span={6} value={item.validade} onChange={(v) => alterar({ validade: v })} readOnly={readOnly} error={erroDe(`${base}.validade`)} testId={`item-${indice}-validade`} />
+            <CampoTexto label={t("finance.lote", "Lote")} span={6} keepCase value={item.lote} onChange={(v) => alterar({ lote: v })} maxLength={64} readOnly={readOnly} error={erroDe(`${base}.lote`)} testId={`item-${indice}-lote`} />
+            <CampoDia label={t("finance.dataDeValidade", "Data de validade")} span={6} value={item.validade} onChange={(v) => alterar({ validade: v })} readOnly={readOnly} error={erroDe(`${base}.validade`)} testId={`item-${indice}-validade`} />
           </>
         ) : null}
         {mercadoria && resumoItem?.kg ? (
           <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`item-${indice}-kg`}>
-            {ctx.efeitoEstoque && ctx.efeitoEstoque !== EFEITO_GERA ? "Na unidade de estoque" : direcao === "PAGAR" ? "Entra no estoque" : "Sai do estoque"}: {formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} {unidadeEstoque}
-            {item.unidade === "SACO" && !conversoes.some((c) => c.sigla === "SACO") ? " (convertido pelo peso do saco)" : ""}
+            {ctx.efeitoEstoque && ctx.efeitoEstoque !== EFEITO_GERA ? t("finance.naUnidadeDeEstoque", "Na unidade de estoque") : direcao === "PAGAR" ? t("finance.entraNoEstoque", "Entra no estoque") : t("finance.saiDoEstoque", "Sai do estoque")}: {formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} {unidadeEstoque}
+            {item.unidade === "SACO" && !conversoes.some((c) => c.sigla === "SACO") ? t("finance.convertidoPeloPesoDoSaco", " (convertido pelo peso do saco)") : ""}
             {conversoes.some((c) => c.sigla === item.unidade) && item.quantidade ? ` (${item.quantidade} ${item.unidade} = ${formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} ${unidadeEstoque})` : ""}
-            {faltaSaldo ? <strong className="ml-1 text-[var(--ds-aviso-texto)]">— acima do saldo deste local ({formatarNumero(saldoDoLocal.disponivel_kg, { locale, casasMax: 4 })} {unidadeEstoque})</strong> : null}
+            {faltaSaldo ? <strong className="ml-1 text-[var(--ds-aviso-texto)]">{tn("finance.acimaDoSaldoDesteLocal", "— acima do saldo deste local ({{disponivel_kg}} {{unidadeEstoque}})", { disponivel_kg: formatarNumero(saldoDoLocal.disponivel_kg, { locale, casasMax: 4 }), unidadeEstoque })}</strong> : null}
           </B1TextoDeApoio>
         ) : null}
       </div>
@@ -333,7 +334,7 @@ export function SecaoItens({ form, resumo, ctx, setForm }) {
   const removerItem = (/** @type {number} */ i) => setForm((f) => removerItemDoFormulario(f, i));
   const moverItem = (/** @type {number} */ i, /** @type {number} */ delta) => setForm((f) => moverItemDoFormulario(f, i, delta));
   const adicionar = (/** @type {string} */ tipo) => {
-    if (form.itens.length >= MAX_ITENS) return notifyWarning("Atenção", `No máximo ${MAX_ITENS} itens por lançamento.`);
+    if (form.itens.length >= MAX_ITENS) return notifyWarning(t("common.atencao", "Atenção"), t("finance.noMaximoItensPorLancamento", "No máximo {{MAX_ITENS}} itens por lançamento.", { MAX_ITENS }));
     setForm((f) => adicionarItemAoFormulario(f, tipo));
   };
   return (
@@ -357,22 +358,22 @@ export function SecaoItens({ form, resumo, ctx, setForm }) {
       {!ctx.readOnly ? (
         <div className="col-span-12 flex flex-wrap gap-2">
           <B1BotaoDeApoio
-            rotulo="Mercadoria"
+            rotulo={t("finance.mercadoria", "Mercadoria")}
             onClick={() => adicionar("MERCADORIA")}
             comMais
             noComputador={
               <button type="button" className={BOTAO_LINHA} onClick={() => adicionar("MERCADORIA")}>
-                <Plus size={14} aria-hidden /> Mercadoria
+                <Plus size={14} aria-hidden /> {t("finance.mercadoria", "Mercadoria")}
               </button>
             }
           />
           <B1BotaoDeApoio
-            rotulo="Serviço"
+            rotulo={t("finance.servico", "Serviço")}
             onClick={() => adicionar("SERVICO")}
             comMais
             noComputador={
               <button type="button" className={BOTAO_LINHA} onClick={() => adicionar("SERVICO")}>
-                <Plus size={14} aria-hidden /> Serviço
+                <Plus size={14} aria-hidden /> {t("finance.servico", "Serviço")}
               </button>
             }
           />
@@ -384,13 +385,13 @@ export function SecaoItens({ form, resumo, ctx, setForm }) {
 
 /** @param {string|null} diferenca @param {{ locale: string, moeda: string, casas: number }} c */
 const estadoDiferenca = (diferenca, c) => {
-  if (diferenca == null) return { estado: /** @type {'pendente'} */ ("pendente"), texto: "Preencha os valores para conferir a soma." };
+  if (diferenca == null) return { estado: /** @type {'pendente'} */ ("pendente"), texto: t("finance.preenchaOsValoresParaConferirASoma", "Preencha os valores para conferir a soma.") };
   const cmp = comparar(diferenca, "0");
-  if (cmp === 0) return { estado: /** @type {'fechado'} */ ("fechado"), texto: "Fechado: a soma é igual ao total." };
+  if (cmp === 0) return { estado: /** @type {'fechado'} */ ("fechado"), texto: t("finance.fechadoASomaEIgualAoTotal", "Fechado: a soma é igual ao total.") };
   const abs = diferenca.replace("-", "");
   return cmp > 0
-    ? { estado: /** @type {'falta'} */ ("falta"), texto: `Falta ${formatarMoeda(abs, c)} para fechar o total.` }
-    : { estado: /** @type {'sobra'} */ ("sobra"), texto: `Sobra ${formatarMoeda(abs, c)} acima do total.` };
+    ? { estado: /** @type {'falta'} */ ("falta"), texto: t("finance.faltaParaFecharOTotal", "Falta {{abs}} para fechar o total.", { abs: formatarMoeda(abs, c) }) }
+    : { estado: /** @type {'sobra'} */ ("sobra"), texto: t("finance.sobraAcimaDoTotal", "Sobra {{abs}} acima do total.", { abs: formatarMoeda(abs, c) }) };
 };
 
 /**
@@ -405,7 +406,7 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
     setForm((f) => ({ ...f, rateios: f.rateios.map((/** @type {any} */ r, /** @type {number} */ k) => (k === i ? { ...r, ...patch } : r)) }));
   const remover = (/** @type {number} */ i) => setForm((f) => ({ ...f, rateios: f.rateios.filter((/** @type {any} */ _, /** @type {number} */ k) => k !== i) }));
   const adicionar = () => {
-    if (form.rateios.length >= MAX_RATEIOS) return notifyWarning("Atenção", `No máximo ${MAX_RATEIOS} linhas de rateio.`);
+    if (form.rateios.length >= MAX_RATEIOS) return notifyWarning(t("common.atencao", "Atenção"), t("finance.noMaximoLinhasDeRateio", "No máximo {{MAX_RATEIOS}} linhas de rateio.", { MAX_RATEIOS }));
     setForm((f) => {
       // A linha que era "100% automática" passa a ter o valor visível (editável).
       const primeira = f.rateios.length === 1 && resumo.rateio.valores[0] && f.rateio_modo === "VALOR" && !f.rateios[0].valor
@@ -420,31 +421,31 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
   let indicador;
   if (form.rateio_modo === "PERCENTUAL") {
     const soma = resumo.rateio.somaPercentual;
-    if (umaLinha) indicador = { estado: /** @type {'fechado'} */ ("fechado"), texto: "Uma linha: 100% automático." };
-    else if (!soma) indicador = { estado: /** @type {'pendente'} */ ("pendente"), texto: "Preencha os percentuais para conferir a soma." };
+    if (umaLinha) indicador = { estado: /** @type {'fechado'} */ ("fechado"), texto: t("finance.umaLinha100Automatico", "Uma linha: 100% automático.") };
+    else if (!soma) indicador = { estado: /** @type {'pendente'} */ ("pendente"), texto: t("finance.preenchaOsPercentuaisParaConferirASoma2", "Preencha os percentuais para conferir a soma.") };
     else {
       const cmp = comparar(soma, "100");
       indicador =
         cmp === 0
-          ? { estado: /** @type {'fechado'} */ ("fechado"), texto: "Fechado: os percentuais somam 100%." }
+          ? { estado: /** @type {'fechado'} */ ("fechado"), texto: t("finance.fechadoOsPercentuaisSomam100", "Fechado: os percentuais somam 100%.") }
           : cmp < 0
-            ? { estado: /** @type {'falta'} */ ("falta"), texto: `Falta ${formatarNumero(subtrair("100", soma, 6), { locale, casasMax: 6 })}% para 100%.` }
-            : { estado: /** @type {'sobra'} */ ("sobra"), texto: `Sobra ${formatarNumero(subtrair(soma, "100", 6), { locale, casasMax: 6 })}% acima de 100%.` };
+            ? { estado: /** @type {'falta'} */ ("falta"), texto: t("finance.faltaPara100", "Falta {{soma}}% para 100%.", { soma: formatarNumero(subtrair("100", soma, 6), { locale, casasMax: 6 }) }) }
+            : { estado: /** @type {'sobra'} */ ("sobra"), texto: t("finance.sobraAcimaDe100", "Sobra {{soma}}% acima de 100%.", { soma: formatarNumero(subtrair(soma, "100", 6), { locale, casasMax: 6 }) }) };
     }
   } else {
-    indicador = umaLinha && resumo.total ? { estado: /** @type {'fechado'} */ ("fechado"), texto: "Uma linha: 100% do total automático." } : estadoDiferenca(resumo.rateio.diferenca, c);
+    indicador = umaLinha && resumo.total ? { estado: /** @type {'fechado'} */ ("fechado"), texto: t("finance.umaLinha100DoTotalAutomatico", "Uma linha: 100% do total automático.") } : estadoDiferenca(resumo.rateio.diferenca, c);
   }
 
   return (
     <>
       <EscolhaSegmentada
-        rotulo="Modo do rateio"
+        rotulo={t("finance.modoDoRateio", "Modo do rateio")}
         value={form.rateio_modo}
         readOnly={readOnly}
         onChange={(modo) => setForm((f) => ({ ...f, rateio_modo: modo }))}
         opcoes={[
-          { value: "VALOR", label: "Por valor" },
-          { value: "PERCENTUAL", label: "Por percentual" },
+          { value: "VALOR", label: t("finance.porValor", "Por valor") },
+          { value: "PERCENTUAL", label: t("finance.porPercentual", "Por percentual") },
         ]}
       />
       {form.rateios.map((/** @type {any} */ r, /** @type {number} */ i) => {
@@ -453,13 +454,13 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
         return (
           <div key={r.chave} data-testid={`rateio-${i}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
             <B1TituloInterno
-              titulo={`Linha ${i + 1}`}
-              acao={!readOnly && form.rateios.length > 1 ? { rotulo: "Tirar", tom: "erro", onClick: () => remover(i), ariaLabel: `Remover linha ${i + 1} do rateio`, titulo: `Remover linha ${i + 1} do rateio` } : null}
+              titulo={t("finance.linha2", "Linha {{i}}", { i: i + 1 })}
+              acao={!readOnly && form.rateios.length > 1 ? { rotulo: t("finance.tirar", "Tirar"), tom: "erro", onClick: () => remover(i), ariaLabel: t("finance.removerLinhaDoRateio", "Remover linha {{i}} do rateio", { i: i + 1 }), titulo: t("finance.removerLinhaDoRateio", "Remover linha {{i}} do rateio", { i: i + 1 }) } : null}
               noComputador={
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {i + 1}</p>
+                  <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">{tn("finance.linha2", "Linha {{i}}", { i: i + 1 })}</p>
                   {!readOnly && form.rateios.length > 1 ? (
-                    <button type="button" className={BOTAO_REMOVER} aria-label={`Remover linha ${i + 1} do rateio`} title={`Remover linha ${i + 1} do rateio`} onClick={() => remover(i)}>
+                    <button type="button" className={BOTAO_REMOVER} aria-label={t("finance.removerLinhaDoRateio", "Remover linha {{i}} do rateio", { i: i + 1 })} title={t("finance.removerLinhaDoRateio", "Remover linha {{i}} do rateio", { i: i + 1 })} onClick={() => remover(i)}>
                       <Trash2 size={16} aria-hidden />
                     </button>
                   ) : null}
@@ -468,7 +469,7 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
             />
             <div className="grid grid-cols-12 gap-3">
               <SeletorPaginadoGestao
-                rotulo={tipoNatureza === "RECEITA" ? "Natureza (receita)" : "Natureza (despesa)"}
+                rotulo={tipoNatureza === "RECEITA" ? t("finance.naturezaReceita", "Natureza (receita)") : t("finance.naturezaDespesa", "Natureza (despesa)")}
                 obrigatorio
                 span={12}
                 testId={`seletor-natureza-${i}`}
@@ -481,7 +482,7 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
                 onChange={(o) => alterar(i, { natureza: o ? { id: String(o.id), rotulo: String(o.caminho || o.nome || "") } : null })}
               />
               <SeletorPaginadoGestao
-                rotulo="Centro de custo"
+                rotulo={t("finance.centroDeCusto", "Centro de custo")}
                 span={6}
                 testId={`seletor-centro-custo-${i}`}
                 chave={["centros-custo", empresaId]}
@@ -489,12 +490,12 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
                 value={r.centro_custo}
                 readOnly={readOnly}
                 permitirLimpar
-                textoVazio="— Nenhum —"
+                textoVazio={t("finance.nenhum", "— Nenhum —")}
                 erro={erroDe(`${base}.centro_custo`)}
                 onChange={(o) => alterar(i, { centro_custo: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null })}
               />
               <SeletorPaginadoGestao
-                rotulo="Centro de resultado"
+                rotulo={t("finance.centroDeResultado", "Centro de resultado")}
                 span={6}
                 testId={`seletor-centro-resultado-${i}`}
                 chave={["centros-resultado", empresaId]}
@@ -502,17 +503,17 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
                 value={r.centro_resultado}
                 readOnly={readOnly}
                 permitirLimpar
-                textoVazio="— Nenhum —"
+                textoVazio={t("finance.nenhum", "— Nenhum —")}
                 erro={erroDe(`${base}.centro_resultado`)}
                 onChange={(o) => alterar(i, { centro_resultado: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null })}
               />
               {form.rateio_modo === "PERCENTUAL" ? (
                 <>
                   {umaLinha ? (
-                    <ValorCalculado label="Percentual" span={6} valor="100% (automático)" testId={`rateio-${i}-percentual-auto`} />
+                    <ValorCalculado label={t("finance.percentual", "Percentual")} span={6} valor="100% (automático)" testId={`rateio-${i}-percentual-auto`} />
                   ) : (
                     <CampoNumero
-                      label="Percentual"
+                      label={t("finance.percentual", "Percentual")}
                       sufixo="%"
                       required
                       span={6}
@@ -525,14 +526,14 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
                       testId={`rateio-${i}-percentual`}
                     />
                   )}
-                  <ValorCalculado label="Valor calculado" span={6} valor={valorCalculado ? formatarMoeda(valorCalculado, c) : "—"} testId={`rateio-${i}-valor-calculado`} />
+                  <ValorCalculado label={t("finance.valorCalculado", "Valor calculado")} span={6} valor={valorCalculado ? formatarMoeda(valorCalculado, c) : "—"} testId={`rateio-${i}-valor-calculado`} />
                 </>
               ) : umaLinha ? (
-                <ValorCalculado label="Valor" span={6} valor={valorCalculado ? `${formatarMoeda(valorCalculado, c)} (100% automático)` : "— (100% do total)"} testId={`rateio-${i}-valor-auto`} />
+                <ValorCalculado label={t("finance.valor", "Valor")} span={6} valor={valorCalculado ? t("finance.n100Automatico", "{{valor}} (100% automático)", { valor: formatarMoeda(valorCalculado, c) }) : t("finance.n100DoTotal", "— (100% do total)")} testId={`rateio-${i}-valor-auto`} />
               ) : (
                 <>
                   <CampoNumero
-                    label="Valor"
+                    label={t("finance.valor", "Valor")}
                     required
                     span={6}
                     locale={locale}
@@ -545,7 +546,7 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
                     testId={`rateio-${i}-valor`}
                   />
                   <ValorCalculado
-                    label="Percentual (informativo)"
+                    label={t("finance.percentualInformativo", "Percentual (informativo)")}
                     span={6}
                     valor={resumo.rateio.percentuaisInformativos[i] ? `${formatarNumero(resumo.rateio.percentuaisInformativos[i], { locale, casasMin: 2, casasMax: 2 })}%` : "—"}
                   />
@@ -560,10 +561,10 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
       {!readOnly ? (
         <div className="col-span-12">
           <B1BotaoDeApoio
-            rotulo="Linha de rateio" onClick={adicionar} comMais
+            rotulo={t("finance.linhaDeRateio", "Linha de rateio")} onClick={adicionar} comMais
             noComputador={
               <button type="button" className={BOTAO_LINHA} onClick={adicionar}>
-                <Plus size={14} aria-hidden /> Linha de rateio
+                <Plus size={14} aria-hidden /> {t("finance.linhaDeRateio", "Linha de rateio")}
               </button>
             }
           />
@@ -583,32 +584,32 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
  * @returns {IndicadorItem}
  */
 const indicadorDoItem = (conf, modo, nLinhas, c) => {
-  if (!nLinhas) return { estado: "pendente", texto: "Sem linha: inclua pelo menos uma classificação neste item.", curto: "sem classificação" };
+  if (!nLinhas) return { estado: "pendente", texto: t("finance.semLinhaIncluaPeloMenosUmaClassificacao", "Sem linha: inclua pelo menos uma classificação neste item."), curto: t("finance.semClassificacao2", "sem classificação") };
   if (modo === "PERCENTUAL") {
-    if (nLinhas === 1) return { estado: "fechado", texto: "Uma linha: 100% do líquido do item, automático.", curto: "diferença 0%" };
+    if (nLinhas === 1) return { estado: "fechado", texto: t("finance.umaLinha100DoLiquidoDoItem", "Uma linha: 100% do líquido do item, automático."), curto: t("finance.diferenca0", "diferença 0%") };
     const soma = conf?.somaPercentual;
-    if (!soma) return { estado: "pendente", texto: "Preencha os percentuais para conferir a soma do item.", curto: "diferença —" };
+    if (!soma) return { estado: "pendente", texto: t("finance.preenchaOsPercentuaisParaConferirASoma", "Preencha os percentuais para conferir a soma do item."), curto: t("finance.diferenca3", "diferença —") };
     const cmp = comparar(soma, "100");
     if (cmp < 0) {
       const falta = formatarNumero(subtrair("100", soma, 6), { locale: c.locale, casasMax: 6 });
-      return { estado: "falta", texto: `Falta ${falta}% para 100% neste item.`, curto: `diferença ${falta}%` };
+      return { estado: "falta", texto: t("finance.faltaPara100NesteItem", "Falta {{falta}}% para 100% neste item.", { falta }), curto: t("finance.diferenca5", "diferença {{falta}}%", { falta }) };
     }
     if (cmp > 0) {
       const sobra = formatarNumero(subtrair(soma, "100", 6), { locale: c.locale, casasMax: 6 });
-      return { estado: "sobra", texto: `Sobra ${sobra}% acima de 100% neste item.`, curto: `diferença ${sobra}%` };
+      return { estado: "sobra", texto: t("finance.sobraAcimaDe100NesteItem", "Sobra {{sobra}}% acima de 100% neste item.", { sobra }), curto: t("finance.diferenca4", "diferença {{sobra}}%", { sobra }) };
     }
-    if (!conf?.fecha) return { estado: "pendente", texto: "Os percentuais somam 100%, mas alguma linha ficaria com valor zero ou falta o líquido do item.", curto: "diferença —" };
-    return { estado: "fechado", texto: "Fechado: os percentuais somam 100% do líquido do item.", curto: "diferença 0%" };
+    if (!conf?.fecha) return { estado: "pendente", texto: t("finance.osPercentuaisSomam100MasAlgumaLinha", "Os percentuais somam 100%, mas alguma linha ficaria com valor zero ou falta o líquido do item."), curto: t("finance.diferenca3", "diferença —") };
+    return { estado: "fechado", texto: t("finance.fechadoOsPercentuaisSomam100DoLiquido", "Fechado: os percentuais somam 100% do líquido do item."), curto: t("finance.diferenca0", "diferença 0%") };
   }
-  if (nLinhas === 1 && conf?.liquido) return { estado: "fechado", texto: "Uma linha: 100% do líquido do item, automático.", curto: `diferença ${formatarMoeda("0", c)}` };
+  if (nLinhas === 1 && conf?.liquido) return { estado: "fechado", texto: t("finance.umaLinha100DoLiquidoDoItem", "Uma linha: 100% do líquido do item, automático."), curto: t("finance.diferenca2", "diferença {{c}}", { c: formatarMoeda("0", c) }) };
   const dif = conf?.diferenca;
-  if (dif == null) return { estado: "pendente", texto: "Preencha os valores para conferir com o líquido do item.", curto: "diferença —" };
+  if (dif == null) return { estado: "pendente", texto: t("finance.preenchaOsValoresParaConferirComO", "Preencha os valores para conferir com o líquido do item."), curto: t("finance.diferenca3", "diferença —") };
   const cmp = comparar(dif, "0");
-  if (cmp === 0) return { estado: "fechado", texto: "Fechado: a soma é igual ao líquido do item.", curto: `diferença ${formatarMoeda("0", c)}` };
+  if (cmp === 0) return { estado: "fechado", texto: t("finance.fechadoASomaEIgualAoLiquido", "Fechado: a soma é igual ao líquido do item."), curto: t("finance.diferenca2", "diferença {{c}}", { c: formatarMoeda("0", c) }) };
   const abs = formatarMoeda(dif.replace("-", ""), c);
   return cmp > 0
-    ? { estado: "falta", texto: `Falta ${abs} para fechar o líquido do item.`, curto: `diferença ${abs}` }
-    : { estado: "sobra", texto: `Sobra ${abs} acima do líquido do item.`, curto: `diferença ${abs}` };
+    ? { estado: "falta", texto: t("finance.faltaParaFecharOLiquidoDoItem", "Falta {{abs}} para fechar o líquido do item.", { abs }), curto: t("finance.diferenca", "diferença {{abs}}", { abs }) }
+    : { estado: "sobra", texto: t("finance.sobraAcimaDoLiquidoDoItem", "Sobra {{abs}} acima do líquido do item.", { abs }), curto: t("finance.diferenca", "diferença {{abs}}", { abs }) };
 };
 
 const CAMPOS_DA_LINHA = ["natureza", "centro_custo", "centro_resultado", "valor", "percentual"];
@@ -624,7 +625,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
   const { empresaId, locale, moeda, casas, readOnly, erroDe } = ctx;
   const c = { locale, moeda, casas };
   const tipoNatureza = form.direcao === "RECEBER" ? "RECEITA" : "DESPESA";
-  const rotuloNatureza = tipoNatureza === "RECEITA" ? "Natureza (receita)" : "Natureza (despesa)";
+  const rotuloNatureza = tipoNatureza === "RECEITA" ? t("finance.naturezaReceita", "Natureza (receita)") : t("finance.naturezaDespesa", "Natureza (despesa)");
   const conferido = resumo.rateioItens;
   const [recolhidos, setRecolhidos] = useState(() => /** @type {Set<string>} */ (new Set()));
   const [painelTodos, setPainelTodos] = useState(false);
@@ -643,7 +644,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
     alterarLinhas(chave, (ls) => ls.map((l, k) => (k === j ? { ...l, ...patch } : l)));
   const removerLinha = (/** @type {string} */ chave, /** @type {number} */ j) => alterarLinhas(chave, (ls) => ls.filter((_, k) => k !== j));
   const adicionarLinha = (/** @type {string} */ chave, /** @type {number} */ k) => {
-    if (linhasDoItem(form, chave).length >= MAX_RATEIOS_POR_ITEM) return notifyWarning("Atenção", `No máximo ${MAX_RATEIOS_POR_ITEM} linhas de rateio por item.`);
+    if (linhasDoItem(form, chave).length >= MAX_RATEIOS_POR_ITEM) return notifyWarning(t("common.atencao", "Atenção"), t("finance.noMaximoLinhasDeRateioPorItem", "No máximo {{MAX_RATEIOS_POR_ITEM}} linhas de rateio por item.", { MAX_RATEIOS_POR_ITEM }));
     const valorAuto = conferido?.porItem[k]?.valores[0] ?? null;
     alterarLinhas(chave, (ls) => {
       // A linha que era "100% automática" passa a ter o valor que estava À VISTA
@@ -668,9 +669,9 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
     if (temDadosPorItem(form)) {
       const n = form.itens.length;
       const ok = await confirmar({
-        titulo: "Aplicar a todos os itens",
-        descricao: `Cada um dos ${n} ${n === 1 ? "item" : "itens"} passa a ter uma linha só (100% do líquido) com esta classificação. As classificações atuais por item serão substituídas. Continuar?`,
-        textoConfirmar: "Aplicar a todos",
+        titulo: t("finance.aplicarATodosOsItens", "Aplicar a todos os itens"),
+        descricao: t("finance.cadaUmDosItensPassaATer", { one: "Cada um dos {{count}} item passa a ter uma linha só (100% do líquido) com esta classificação. As classificações atuais por item serão substituídas. Continuar?", other: "Cada um dos {{count}} itens passa a ter uma linha só (100% do líquido) com esta classificação. As classificações atuais por item serão substituídas. Continuar?" }, { count: n }),
+        textoConfirmar: t("finance.aplicarATodos", "Aplicar a todos"),
       });
       if (!ok) return;
     }
@@ -682,38 +683,37 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
   /** @type {{ estado: 'fechado'|'falta'|'sobra'|'pendente', texto: string }} */
   let indicadorTotal;
   const difTotal = conferido?.diferencaTotal ?? null;
-  if (difTotal == null) indicadorTotal = { estado: "pendente", texto: `Total: ${fechados} de ${form.itens.length} itens fechados. Preencha todos os itens para conferir a soma com o total.` };
+  if (difTotal == null) indicadorTotal = { estado: "pendente", texto: t("finance.totalDeItensFechadosPreenchaTodosOs", "Total: {{fechados}} de {{nItens}} itens fechados. Preencha todos os itens para conferir a soma com o total.", { fechados, nItens: form.itens.length }) };
   else if (comparar(difTotal, "0") === 0 && conferido?.fecha) {
-    indicadorTotal = { estado: "fechado", texto: `Fechado: a soma de todos os itens é igual ao total (${resumo.total ? formatarMoeda(resumo.total, c) : "—"}).` };
-  } else if (comparar(difTotal, "0") === 0) indicadorTotal = { estado: "pendente", texto: `Total: ${fechados} de ${form.itens.length} itens fechados. Confira os itens marcados.` };
+    indicadorTotal = { estado: "fechado", texto: t("finance.fechadoASomaDeTodosOsItens", "Fechado: a soma de todos os itens é igual ao total ({{valor}}).", { valor: resumo.total ? formatarMoeda(resumo.total, c) : "—" }) };
+  } else if (comparar(difTotal, "0") === 0) indicadorTotal = { estado: "pendente", texto: t("finance.totalDeItensFechadosConfiraOsItens", "Total: {{fechados}} de {{nItens}} itens fechados. Confira os itens marcados.", { fechados, nItens: form.itens.length }) };
   else {
     const abs = formatarMoeda(difTotal.replace("-", ""), c);
     indicadorTotal =
       comparar(difTotal, "0") > 0
-        ? { estado: "falta", texto: `Total: falta ${abs} para fechar (${fechados} de ${form.itens.length} itens fechados).` }
-        : { estado: "sobra", texto: `Total: sobra ${abs} acima do total (${fechados} de ${form.itens.length} itens fechados).` };
+        ? { estado: "falta", texto: t("finance.totalFaltaParaFecharDeItensFechados", "Total: falta {{abs}} para fechar ({{fechados}} de {{nItens}} itens fechados).", { abs, fechados, nItens: form.itens.length }) }
+        : { estado: "sobra", texto: t("finance.totalSobraAcimaDoTotalDeItens", "Total: sobra {{abs}} acima do total ({{fechados}} de {{nItens}} itens fechados).", { abs, fechados, nItens: form.itens.length }) };
   }
 
   return (
     <>
       <EscolhaSegmentada
-        rotulo="Modo do rateio (vale para todos os itens)"
+        rotulo={t("finance.modoDoRateioValeParaTodosOs", "Modo do rateio (vale para todos os itens)")}
         value={form.rateio_modo}
         readOnly={readOnly}
         onChange={(modo) => setForm((f) => ({ ...f, rateio_modo: modo }))}
         opcoes={[
-          { value: "VALOR", label: "Por valor" },
-          { value: "PERCENTUAL", label: "Por percentual" },
+          { value: "VALOR", label: t("finance.porValor", "Por valor") },
+          { value: "PERCENTUAL", label: t("finance.porPercentual", "Por percentual") },
         ]}
       />
       <B1TextoDeApoio classeNoComputador="col-span-12 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
-        Cada item é classificado sobre o seu valor líquido (subtotal − desconto rateado + acréscimo rateado). É só classificação gerencial: não cria
-        título nem mexe no estoque.
+        {t("finance.cadaItemEClassificadoSobreOSeu", "Cada item é classificado sobre o seu valor líquido (subtotal − desconto rateado + acréscimo rateado). É só classificação gerencial: não cria título nem mexe no estoque.")}
       </B1TextoDeApoio>
       {!readOnly ? (
         <div className="col-span-12 flex min-w-0 flex-wrap gap-2">
           <button type="button" className={BOTAO_LINHA} aria-expanded={painelTodos} onClick={() => setPainelTodos((v) => !v)} data-testid="abrir-aplicar-todos">
-            <ListChecks size={14} aria-hidden /> Aplicar classificação a todos os itens
+            <ListChecks size={14} aria-hidden /> {t("finance.aplicarClassificacaoATodosOsItens", "Aplicar classificação a todos os itens")}
           </button>
           {form.itens.length > 1 ? (
             <button
@@ -722,14 +722,14 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
               onClick={() => setRecolhidos(algumAberto ? new Set(form.itens.map((/** @type {any} */ i) => String(i.chave))) : new Set())}
               data-testid="rateio-itens-recolher-todos"
             >
-              {algumAberto ? "Recolher todos" : "Expandir todos"}
+              {algumAberto ? t("finance.recolherTodos", "Recolher todos") : t("finance.expandirTodos", "Expandir todos")}
             </button>
           ) : null}
         </div>
       ) : null}
       {painelTodos && !readOnly ? (
         <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-dashed border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-3" data-testid="aplicar-todos-painel">
-          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Mesma classificação para todos os itens</p>
+          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">{t("finance.mesmaClassificacaoParaTodosOsItens", "Mesma classificação para todos os itens")}</p>
           <div className="grid grid-cols-12 gap-3">
             <SeletorPaginadoGestao
               rotulo={rotuloNatureza}
@@ -743,32 +743,32 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
               onChange={(o) => setTodos((t) => ({ ...t, natureza: o ? { id: String(o.id), rotulo: String(o.caminho || o.nome || "") } : null }))}
             />
             <SeletorPaginadoGestao
-              rotulo="Centro de custo"
+              rotulo={t("finance.centroDeCusto", "Centro de custo")}
               span={6}
               testId="seletor-centro-custo-todos"
               chave={["centros-custo", empresaId]}
               buscar={(a) => buscarOpcoesLancamento("centros-custo", empresaId, a)}
               value={todos.centro_custo}
               permitirLimpar
-              textoVazio="— Nenhum —"
+              textoVazio={t("finance.nenhum", "— Nenhum —")}
               onChange={(o) => setTodos((t) => ({ ...t, centro_custo: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null }))}
             />
             <SeletorPaginadoGestao
-              rotulo="Centro de resultado"
+              rotulo={t("finance.centroDeResultado", "Centro de resultado")}
               span={6}
               testId="seletor-centro-resultado-todos"
               chave={["centros-resultado", empresaId]}
               buscar={(a) => buscarOpcoesLancamento("centros-resultado", empresaId, a)}
               value={todos.centro_resultado}
               permitirLimpar
-              textoVazio="— Nenhum —"
+              textoVazio={t("finance.nenhum", "— Nenhum —")}
               onChange={(o) => setTodos((t) => ({ ...t, centro_resultado: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null }))}
             />
             <div className="col-span-12 flex min-w-0 flex-wrap items-center gap-2">
               <button type="button" className={BOTAO_LINHA} disabled={!todos.natureza} onClick={aplicarATodos} data-testid="aplicar-classificacao-todos">
-                Aplicar a todos os itens
+                {t("finance.aplicarATodosOsItens", "Aplicar a todos os itens")}
               </button>
-              <span className="min-w-0 break-words text-[12px] text-[var(--ds-texto-2)]">Cada item fica com uma linha de 100% (o líquido do item).</span>
+              <span className="min-w-0 break-words text-[12px] text-[var(--ds-texto-2)]">{t("finance.cadaItemFicaComUmaLinhaDe", "Cada item fica com uma linha de 100% (o líquido do item).")}</span>
             </div>
           </div>
         </div>
@@ -780,10 +780,10 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
         const erroItem = erroDe(`${base}.rateio`);
         const comErro = Boolean(erroItem) || linhas.some((_, j) => CAMPOS_DA_LINHA.some((campo) => erroDe(`${base}.rateios.${j}.${campo}`)));
         const aberto = !recolhidos.has(item.chave) || comErro || itemComErroServidor === item.chave;
-        const nome = item.tipo_item === "SERVICO" ? String(item.descricao ?? "").trim() || "Serviço" : item.produto?.rotulo || "Mercadoria sem produto";
+        const nome = item.tipo_item === "SERVICO" ? String(item.descricao ?? "").trim() || t("finance.servico", "Serviço") : item.produto?.rotulo || t("finance.mercadoriaSemProduto", "Mercadoria sem produto");
         const indicador = indicadorDoItem(conf, form.rateio_modo, linhas.length, c);
         // A soma que não fecha já está no indicador (falta/sobra): o texto só repetiria.
-        const erroRepetido = (indicador.estado === "falta" || indicador.estado === "sobra") && (erroItem === ERRO_SOMA_ITEM_VALOR || erroItem === ERRO_SOMA_ITEM_PERCENTUAL);
+        const erroRepetido = (indicador.estado === "falta" || indicador.estado === "sobra") && [ERRO_SOMA_ITEM_VALOR, ERRO_SOMA_ITEM_PERCENTUAL].includes(textoEmPortugues(erroItem));
         const umaLinha = linhas.length === 1;
         return (
           <div key={item.chave} data-testid={`rateio-item-${k}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)]">
@@ -796,10 +796,10 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
               data-testid={`rateio-item-${k}-cabecalho`}
             >
               <span className="min-w-0 break-words text-[12px] font-semibold uppercase text-[var(--ds-texto)]">
-                Item {k + 1} · {nome}
+                {tn("finance.item3", "Item {{k}} · {{nome}}", { k: k + 1, nome })}
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--ds-texto-2)]">
-                <span data-testid={`rateio-item-${k}-liquido`}>líquido {conf?.liquido ? formatarMoeda(conf.liquido, c) : "—"}</span>
+                <span data-testid={`rateio-item-${k}-liquido`}>{tn("finance.liquido2", "líquido {{valor}}", { valor: conf?.liquido ? formatarMoeda(conf.liquido, c) : "—" })}</span>
                 <span
                   data-testid={`rateio-item-${k}-diferenca-curta`}
                   data-estado={indicador.estado}
@@ -819,17 +819,17 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                   return (
                     <div key={r.chave} data-testid={prefixo} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2">
                       <B1TituloInterno
-                        titulo={`Linha ${j + 1}`}
-                        acao={!readOnly && linhas.length > 1 ? { rotulo: "Tirar", tom: "erro", onClick: () => removerLinha(item.chave, j), ariaLabel: `Remover linha ${j + 1} do item ${k + 1}`, titulo: `Remover linha ${j + 1} do item ${k + 1}` } : null}
+                        titulo={t("finance.linha", "Linha {{j}}", { j: j + 1 })}
+                        acao={!readOnly && linhas.length > 1 ? { rotulo: t("finance.tirar", "Tirar"), tom: "erro", onClick: () => removerLinha(item.chave, j), ariaLabel: t("finance.removerLinhaDoItem", "Remover linha {{j}} do item {{k}}", { j: j + 1, k: k + 1 }), titulo: t("finance.removerLinhaDoItem", "Remover linha {{j}} do item {{k}}", { j: j + 1, k: k + 1 }) } : null}
                         noComputador={
                           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-[11px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {j + 1}</p>
+                            <p className="text-[11px] font-semibold uppercase text-[var(--ds-texto-2)]">{tn("finance.linha", "Linha {{j}}", { j: j + 1 })}</p>
                             {!readOnly && linhas.length > 1 ? (
                               <button
                                 type="button"
                                 className={BOTAO_REMOVER}
-                                aria-label={`Remover linha ${j + 1} do item ${k + 1}`}
-                                title={`Remover linha ${j + 1} do item ${k + 1}`}
+                                aria-label={t("finance.removerLinhaDoItem", "Remover linha {{j}} do item {{k}}", { j: j + 1, k: k + 1 })}
+                                title={t("finance.removerLinhaDoItem", "Remover linha {{j}} do item {{k}}", { j: j + 1, k: k + 1 })}
                                 onClick={() => removerLinha(item.chave, j)}
                               >
                                 <Trash2 size={16} aria-hidden />
@@ -853,7 +853,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                           onChange={(o) => alterarLinha(item.chave, j, { natureza: o ? { id: String(o.id), rotulo: String(o.caminho || o.nome || "") } : null })}
                         />
                         <SeletorPaginadoGestao
-                          rotulo="Centro de custo"
+                          rotulo={t("finance.centroDeCusto", "Centro de custo")}
                           span={6}
                           testId={`seletor-centro-custo-item-${k}-${j}`}
                           chave={["centros-custo", empresaId]}
@@ -862,11 +862,11 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                           readOnly={readOnly}
                           erro={erroDe(`${b}.centro_custo`)}
                           permitirLimpar
-                          textoVazio="— Nenhum —"
+                          textoVazio={t("finance.nenhum", "— Nenhum —")}
                           onChange={(o) => alterarLinha(item.chave, j, { centro_custo: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null })}
                         />
                         <SeletorPaginadoGestao
-                          rotulo="Centro de resultado"
+                          rotulo={t("finance.centroDeResultado", "Centro de resultado")}
                           span={6}
                           testId={`seletor-centro-resultado-item-${k}-${j}`}
                           chave={["centros-resultado", empresaId]}
@@ -875,16 +875,16 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                           readOnly={readOnly}
                           erro={erroDe(`${b}.centro_resultado`)}
                           permitirLimpar
-                          textoVazio="— Nenhum —"
+                          textoVazio={t("finance.nenhum", "— Nenhum —")}
                           onChange={(o) => alterarLinha(item.chave, j, { centro_resultado: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null })}
                         />
                         {form.rateio_modo === "PERCENTUAL" ? (
                           <>
                             {umaLinha ? (
-                              <ValorCalculado label="Percentual" span={6} valor="100% (automático)" testId={`${prefixo}-percentual-auto`} />
+                              <ValorCalculado label={t("finance.percentual", "Percentual")} span={6} valor="100% (automático)" testId={`${prefixo}-percentual-auto`} />
                             ) : (
                               <CampoNumero
-                                label="Percentual"
+                                label={t("finance.percentual", "Percentual")}
                                 sufixo="%"
                                 required
                                 span={6}
@@ -897,19 +897,19 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                                 testId={`${prefixo}-percentual`}
                               />
                             )}
-                            <ValorCalculado label="Valor calculado" span={6} valor={valorCalculado ? formatarMoeda(valorCalculado, c) : "—"} testId={`${prefixo}-valor-calculado`} />
+                            <ValorCalculado label={t("finance.valorCalculado", "Valor calculado")} span={6} valor={valorCalculado ? formatarMoeda(valorCalculado, c) : "—"} testId={`${prefixo}-valor-calculado`} />
                           </>
                         ) : umaLinha ? (
                           <ValorCalculado
-                            label="Valor"
+                            label={t("finance.valor", "Valor")}
                             span={12}
-                            valor={valorCalculado ? `${formatarMoeda(valorCalculado, c)} (100% do líquido)` : "— (100% do líquido do item)"}
+                            valor={valorCalculado ? t("finance.n100DoLiquido", "{{valor}} (100% do líquido)", { valor: formatarMoeda(valorCalculado, c) }) : t("finance.n100DoLiquidoDoItem", "— (100% do líquido do item)")}
                             testId={`${prefixo}-valor-auto`}
                           />
                         ) : (
                           <>
                             <CampoNumero
-                              label="Valor"
+                              label={t("finance.valor", "Valor")}
                               required
                               span={6}
                               locale={locale}
@@ -922,7 +922,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                               testId={`${prefixo}-valor`}
                             />
                             <ValorCalculado
-                              label="% do líquido do item"
+                              label={t("finance.doLiquidoDoItem", "% do líquido do item")}
                               span={6}
                               valor={conf?.percentuaisInformativos[j] ? `${formatarNumero(conf.percentuaisInformativos[j], { locale, casasMin: 2, casasMax: 2 })}%` : "—"}
                             />
@@ -941,13 +941,13 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                 {!readOnly ? (
                   <div className="col-span-12">
                     <B1BotaoDeApoio
-                      rotulo="Adicionar linha"
+                      rotulo={t("finance.adicionarLinha", "Adicionar linha")}
                       onClick={() => adicionarLinha(item.chave, k)}
                       comMais
                       testId={`rateio-item-${k}-adicionar`}
                       noComputador={
                         <button type="button" className={BOTAO_LINHA} onClick={() => adicionarLinha(item.chave, k)} data-testid={`rateio-item-${k}-adicionar`}>
-                          <Plus size={14} aria-hidden /> Adicionar linha
+                          <Plus size={14} aria-hidden /> {t("finance.adicionarLinha", "Adicionar linha")}
                         </button>
                       }
                     />
@@ -981,13 +981,13 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
     if (celular) {
       return (
         <div className="col-span-12 min-w-0" data-testid="parcela-avista">
-          <B1LinhaValor rotulo="1 parcela" detalhe={`Vence na emissão (${formatarDia(form.data_emissao, locale)})`} valor={total} />
+          <B1LinhaValor rotulo={t("finance.n1Parcela", "1 parcela")} detalhe={t("finance.venceNaEmissao", "Vence na emissão ({{data_emissao}})", { data_emissao: formatarDia(form.data_emissao, locale) })} valor={total} />
         </div>
       );
     }
     return (
       <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3 text-[13px]" data-testid="parcela-avista">
-        1 parcela de <strong>{total}</strong>, vencendo na emissão ({formatarDia(form.data_emissao, locale)}).
+        {tn("finance.n1ParcelaVencendoNaEmissao", "1 parcela de {{total}}, vencendo na emissão ({{data_emissao}}).", { total: <strong>{total}</strong>, data_emissao: formatarDia(form.data_emissao, locale) })}
       </div>
     );
   }
@@ -995,7 +995,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
     return (
       <>
         <CampoDia
-          label="Vencimento"
+          label={t("finance.vencimento", "Vencimento")}
           required
           span={6}
           value={form.prazo_vencimento ?? ""}
@@ -1005,7 +1005,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
           error={erroDe("prazo_vencimento")}
           testId="prazo-vencimento"
         />
-        <ValorCalculado label="Valor da parcela única" span={6} valor={total} testId="prazo-valor" />
+        <ValorCalculado label={t("finance.valorDaParcelaUnica", "Valor da parcela única")} span={6} valor={total} testId="prazo-valor" />
       </>
     );
   }
@@ -1036,7 +1036,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
     setForm((f) => ({ ...f, parcelas: f.parcelas.map((/** @type {any} */ p, /** @type {number} */ k) => (k === i ? { ...p, ...patch } : p)) }));
   const remover = (/** @type {number} */ i) => setForm((f) => ({ ...f, parcelas: f.parcelas.filter((/** @type {any} */ _, /** @type {number} */ k) => k !== i) }));
   const adicionar = () => {
-    if (form.parcelas.length >= MAX_PARCELAS) return notifyWarning("Atenção", `No máximo ${MAX_PARCELAS} parcelas.`);
+    if (form.parcelas.length >= MAX_PARCELAS) return notifyWarning(t("common.atencao", "Atenção"), t("finance.noMaximoParcelas", "No máximo {{MAX_PARCELAS}} parcelas.", { MAX_PARCELAS }));
     setForm((f) => ({ ...f, parcelas: [...f.parcelas, parcelaVazia(f.parcelas[f.parcelas.length - 1]?.vencimento ?? f.data_emissao, "")] }));
   };
 
@@ -1044,13 +1044,13 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
     <>
       {!readOnly ? (
         <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-dashed border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-3" data-testid="gerador-parcelas">
-          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Gerar parcelas</p>
+          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">{t("finance.gerarParcelas", "Gerar parcelas")}</p>
           <div className="grid grid-cols-12 gap-3">
-            <CampoTexto label="Nº de parcelas" span={3} value={form.gerador.quantidade} onChange={(v) => setGerador("quantidade", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
-            <CampoDia label="1º vencimento" span={3} value={form.gerador.primeiro_vencimento} min={form.data_emissao} onChange={(v) => setGerador("primeiro_vencimento", v)} testId="gerador-primeiro-vencimento" />
-            <CampoTexto label="Intervalo (dias)" span={3} value={form.gerador.intervalo} onChange={(v) => setGerador("intervalo", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
+            <CampoTexto label={t("finance.nDeParcelas", "Nº de parcelas")} span={3} value={form.gerador.quantidade} onChange={(v) => setGerador("quantidade", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
+            <CampoDia label={t("finance.n1Vencimento", "1º vencimento")} span={3} value={form.gerador.primeiro_vencimento} min={form.data_emissao} onChange={(v) => setGerador("primeiro_vencimento", v)} testId="gerador-primeiro-vencimento" />
+            <CampoTexto label={t("finance.intervaloDias", "Intervalo (dias)")} span={3} value={form.gerador.intervalo} onChange={(v) => setGerador("intervalo", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
             <CampoNumero
-              label="Entrada (opcional)"
+              label={t("finance.entradaOpcional", "Entrada (opcional)")}
               span={3}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
@@ -1061,9 +1061,9 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
             />
             <div className="col-span-12 flex flex-wrap items-center gap-2">
               <button type="button" className={BOTAO_LINHA} onClick={gerar}>
-                Gerar parcelas
+                {t("finance.gerarParcelas", "Gerar parcelas")}
               </button>
-              <span className="text-[12px] text-[var(--ds-texto-2)]">A entrada vence na emissão; o resto do arredondamento fica na última parcela.</span>
+              <span className="text-[12px] text-[var(--ds-texto-2)]">{t("finance.aEntradaVenceNaEmissaoOResto", "A entrada vence na emissão; o resto do arredondamento fica na última parcela.")}</span>
             </div>
             {erroGerador ? (
               <p role="alert" className="col-span-12 text-[12px] text-[var(--ds-erro)]">
@@ -1077,15 +1077,15 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
         <div key={p.chave} data-testid={`parcela-${i}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
           <div className="grid grid-cols-12 items-end gap-3">
             <B1TituloInterno
-              titulo={`Parcela ${i + 1}/${form.parcelas.length}`}
+              titulo={t("finance.parcela3", "Parcela {{i}}/{{nParcelas}}", { i: i + 1, nParcelas: form.parcelas.length })}
               noComputador={
                 <p className="col-span-12 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">
-                  Parcela {i + 1}/{form.parcelas.length}
+                  {tn("finance.parcela3", "Parcela {{i}}/{{nParcelas}}", { i: i + 1, nParcelas: form.parcelas.length })}
                 </p>
               }
             />
             <CampoDia
-              label="Vencimento"
+              label={t("finance.vencimento", "Vencimento")}
               required
               span={6}
               value={p.vencimento}
@@ -1096,7 +1096,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
               testId={`parcela-${i}-vencimento`}
             />
             <CampoNumero
-              label="Valor"
+              label={t("finance.valor", "Valor")}
               required
               span={5}
               locale={locale}
@@ -1110,7 +1110,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
             />
             {!readOnly ? (
               <div className="col-span-12 flex justify-end md:col-span-1">
-                <button type="button" className={BOTAO_REMOVER} aria-label={`Remover parcela ${i + 1}`} title={`Remover parcela ${i + 1}`} onClick={() => remover(i)}>
+                <button type="button" className={BOTAO_REMOVER} aria-label={t("finance.removerParcela", "Remover parcela {{i}}", { i: i + 1 })} title={t("finance.removerParcela", "Remover parcela {{i}}", { i: i + 1 })} onClick={() => remover(i)}>
                   <Trash2 size={16} aria-hidden />
                 </button>
               </div>
@@ -1121,7 +1121,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
       {!form.parcelas.length ? (
         <div className="col-span-12">
           <AvisoGestao tone="blue" testId="parcelas-vazias">
-            Use “Gerar parcelas” (ou adicione as parcelas uma a uma). O parcelado tem de 2 a {MAX_PARCELAS} parcelas.
+            {tn("finance.useGerarParcelasOuAdicioneAsParcelas", "Use “Gerar parcelas” (ou adicione as parcelas uma a uma). O parcelado tem de 2 a {{MAX_PARCELAS}} parcelas.", { MAX_PARCELAS })}
           </AvisoGestao>
         </div>
       ) : null}
@@ -1130,12 +1130,12 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
       {!readOnly ? (
         <div className="col-span-12">
           <B1BotaoDeApoio
-            rotulo="Parcela"
+            rotulo={t("finance.parcela", "Parcela")}
             onClick={adicionar}
             comMais
             noComputador={
               <button type="button" className={BOTAO_LINHA} onClick={adicionar}>
-                <Plus size={14} aria-hidden /> Parcela
+                <Plus size={14} aria-hidden /> {t("finance.parcela", "Parcela")}
               </button>
             }
           />

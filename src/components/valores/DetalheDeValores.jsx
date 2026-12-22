@@ -4,6 +4,7 @@ import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import CamposAjuste from "@/components/valores/CamposAjuste";
 import { temAjusteDigitado } from "@/lib/ajusteDigitado";
+import { t, tn } from "@/lib/i18n";
 
 /**
  * D-PROD-721 — o detalhe de valores de UM produto, o mesmo na entrada do Estoque e no lançamento financeiro: desconto
@@ -24,14 +25,14 @@ export default function DetalheDeValores({ prefixo, desconto, acrescimo, onMudar
     <>
       {obrigado ? null : (
         <B1BotaoDeApoio
-          rotulo={aberto ? "Recolher desconto e acréscimo" : "Desconto e acréscimo"}
+          rotulo={aberto ? t("finance.recolherDescontoEAcrescimo", "Recolher desconto e acréscimo") : t("finance.descontoEAcrescimo2", "Desconto e acréscimo")}
           onClick={() => setAbriu(!aberto)}
           comMais={!aberto}
           testId={`${prefixo}-detalhe-abrir`}
           noComputador={
             <div className="col-span-12">
               <button type="button" className="tb-btn" aria-expanded={aberto} onClick={() => setAbriu(!aberto)} data-testid={`${prefixo}-detalhe-abrir`}>
-                {aberto ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />} Desconto e acréscimo
+                {tn("finance.descontoEAcrescimo", "{{valor}} Desconto e acréscimo", { valor: aberto ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden /> })}
               </button>
             </div>
           }
@@ -39,8 +40,8 @@ export default function DetalheDeValores({ prefixo, desconto, acrescimo, onMudar
       )}
       {aberto ? (
         <>
-          <CamposAjuste rotulo="Desconto" ajuste={desconto} onMudar={(a) => onMudar("desconto", a)} locale={locale} limites={limites} casasMin={casasMin} simbolo={simbolo} readOnly={readOnly} erro={erros.desconto} testId={`${prefixo}-desconto`} />
-          <CamposAjuste rotulo="Acréscimo" ajuste={acrescimo} onMudar={(a) => onMudar("acrescimo", a)} locale={locale} limites={limites} casasMin={casasMin} simbolo={simbolo} readOnly={readOnly} erro={erros.acrescimo} testId={`${prefixo}-acrescimo`} />
+          <CamposAjuste rotulo={t("finance.desconto", "Desconto")} ajuste={desconto} onMudar={(a) => onMudar("desconto", a)} locale={locale} limites={limites} casasMin={casasMin} simbolo={simbolo} readOnly={readOnly} erro={erros.desconto} testId={`${prefixo}-desconto`} />
+          <CamposAjuste rotulo={t("finance.acrescimo", "Acréscimo")} ajuste={acrescimo} onMudar={(a) => onMudar("acrescimo", a)} locale={locale} limites={limites} casasMin={casasMin} simbolo={simbolo} readOnly={readOnly} erro={erros.acrescimo} testId={`${prefixo}-acrescimo`} />
         </>
       ) : null}
       {aberto ? calculados.map((c) => <ValorCalculado key={c.testId} label={c.rotulo} valor={c.valor} span={4} testId={c.testId} />) : null}

@@ -14,6 +14,7 @@ import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 import { periodoDoAtalho } from "@/lib/periodoDosAtalhos";
 import { B1DatePicker } from "./MgDatePicker";
 import { diaEMesNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const ArrowUpDown = ICONE_DA_ACAO.ordenar.web;
@@ -62,7 +63,7 @@ export const ContagemNomesContext = React.createContext(nomesDaContagem(undefine
 
 /** Rótulo do filtro na faixa: a situação vira "Situação" (pergunta simples), o resto usa o nome da coluna. */
 const rotuloDoFiltro = (/** @type {{ label: string; cellKind?: string } | undefined} */ col) =>
-  col?.cellKind === "ativo-badge" || col?.cellKind === "situacao" ? "Situação" : col?.label ?? "";
+  col?.cellKind === "ativo-badge" || col?.cellKind === "situacao" ? t("common.situacao", "Situação") : col?.label ?? "";
 
 const LIMITE_OPCOES = 100;
 const MAX_AUTOMATICOS = 4;
@@ -70,9 +71,6 @@ const COLLATOR = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base"
 
 /** O id da opção "Sem condição" no menu da condição (a chave dela é vazia). */
 const SEM_CONDICAO = "#sem";
-
-/** Aviso do período invertido (o mesmo texto que as telas usavam fora da faixa). */
-export const TEXTO_PERIODO_INVERTIDO = "A data final do período é anterior à inicial.";
 
 /** @param {string} dia aaaa-mm-dd → dd/mm no ano corrente, dd/mm/aaaa nos outros */
 const diaCurto = (dia) => {
@@ -89,8 +87,8 @@ export function textoDoPeriodo(de, ate) {
   const a = diaCurto(de);
   const b = diaCurto(ate);
   if (a && b) return `${a} – ${b}`;
-  if (a) return `desde ${a}`;
-  if (b) return `até ${b}`;
+  if (a) return t("common.desdeA", "desde {{a}}", { a });
+  if (b) return t("common.ateB", "até {{b}}", { b });
   return "";
 }
 
@@ -104,7 +102,7 @@ const limparFiltroDaTela = (f) => {
 };
 
 /** @param {string} v */
-const rotuloDoValor = (v) => (v === "" || v === "-" || v === "–" ? "Sem informação" : v);
+const rotuloDoValor = (v) => (v === "" || v === "-" || v === "–" ? t("common.semInformacao", "Sem informação") : v);
 
 /**
  * D-PROD-564 — o proprietário: "não precisa aparecer o que está sendo filtrado, tipo [...] 'Categoria manejo: Bezerra'".
@@ -130,11 +128,11 @@ export function opcoesDeOrdenacao(colunas) {
     if (c.sortable === false) continue;
     const tipo = tipoFiltroDaColuna(c.id, c);
     if (tipo === "num") {
-      opcoes.push({ key: c.id, dir: "asc", label: `${c.label} (menor primeiro)` });
-      opcoes.push({ key: c.id, dir: "desc", label: `${c.label} (maior primeiro)` });
+      opcoes.push({ key: c.id, dir: "asc", label: t("common.menorPrimeiro", "{{label}} (menor primeiro)", { label: c.label }) });
+      opcoes.push({ key: c.id, dir: "desc", label: t("common.maiorPrimeiro", "{{label}} (maior primeiro)", { label: c.label }) });
     } else if (tipo === "data") {
-      opcoes.push({ key: c.id, dir: "desc", label: `${c.label} (mais recente)` });
-      opcoes.push({ key: c.id, dir: "asc", label: `${c.label} (mais antiga)` });
+      opcoes.push({ key: c.id, dir: "desc", label: t("common.maisRecente", "{{label}} (mais recente)", { label: c.label }) });
+      opcoes.push({ key: c.id, dir: "asc", label: t("common.maisAntiga", "{{label}} (mais antiga)", { label: c.label }) });
     } else {
       opcoes.push({ key: c.id, dir: "asc", label: `${c.label} (A → Z)` });
       opcoes.push({ key: c.id, dir: "desc", label: `${c.label} (Z → A)` });
@@ -222,7 +220,7 @@ const regraValida = (f) => Boolean(f && f.op && String(f.v1 || "").trim() !== ""
 export function textoDaRegra(f, tipo) {
   if (!regraValida(f) || !f) return "";
   const rot = (operadoresParaTipo(tipo).find(([k]) => k === f.op) || [])[1] || f.op || "";
-  return f.op === "entre" ? `entre ${f.v1} e ${f.v2}` : `${rot.toLowerCase()} ${f.v1}`;
+  return f.op === "entre" ? t("settings.entreDoisValores", "entre {{v1}} e {{v2}}", { v1: f.v1, v2: f.v2 }) : `${rot.toLowerCase()} ${f.v1}`;
 }
 
 /**
@@ -322,7 +320,7 @@ function LinhaDaJanela({ rotulo, on, onClick, conta = "", cor = "", unica = fals
  * @param {{ valor: string, onChange: (v: string) => void, onLimpar: () => void, onEnter?: () => void, placeholder?: string, rotulo?: string,
  *   tipo?: string, modo?: string, condicao?: React.ReactNode, depois?: React.ReactNode }} props
  */
-function CampoDaJanela({ valor, onChange, onLimpar, onEnter = undefined, placeholder = "Pesquisar…", rotulo = "Pesquisar", tipo = "text", modo = undefined, condicao = null, depois = null }) {
+function CampoDaJanela({ valor, onChange, onLimpar, onEnter = undefined, placeholder = t("common.pesquisar4", "Pesquisar…"), rotulo = t("common.pesquisar2", "Pesquisar"), tipo = "text", modo = undefined, condicao = null, depois = null }) {
   return (
     <div className="b1-fr-campos">
       <div className="b1-pq">
@@ -342,7 +340,7 @@ function CampoDaJanela({ valor, onChange, onLimpar, onEnter = undefined, placeho
           aria-label={rotulo}
         />
         {valor ? (
-          <button type="button" className="b1-pq__btn b1-pq__x" tabIndex={-1} aria-label="Limpar pesquisa" title="Limpar pesquisa" onClick={onLimpar}>
+          <button type="button" className="b1-pq__btn b1-pq__x" tabIndex={-1} data-limpar="pesquisa" aria-label={t("common.limparPesquisa", "Limpar pesquisa")} title={t("common.limparPesquisa", "Limpar pesquisa")} onClick={onLimpar}>
             <X size={14} aria-hidden />
           </button>
         ) : null}
@@ -384,7 +382,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
   const [opAberto, setOpAberto] = useState(false);
   const ehData = tipo === "data";
   const txt = (/** @type {string} */ v) => {
-    if (v === "" || v === "-" || v === "–") return "Sem informação";
+    if (v === "" || v === "-" || v === "–") return t("common.semInformacao", "Sem informação");
     return ehCor ? corNomes?.[v.toLowerCase()] ?? v : v;
   };
 
@@ -420,7 +418,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
   if (visiveis.length > LIMITE_OPCOES) {
     const qtdMarcados = marcadosSet ? visiveis.filter((v) => marcadosSet.has(v)).length : 0;
     const limite = Math.max(LIMITE_OPCOES, qtdMarcados);
-    maisOpcoes = `Mostrando ${limite} de ${numeroNaTela(visiveis.length)} — digite para encontrar`;
+    maisOpcoes = t("common.mostrandoDeDigiteParaEncontrar", "Mostrando {{limite}} de {{nVisiveis}} — digite para encontrar", { limite, nVisiveis: numeroNaTela(visiveis.length) });
     visiveis = visiveis.slice(0, limite);
   }
 
@@ -489,7 +487,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
     ancora: () => botaoDaCondicao.current,
     opcoes: ops.map(([k, rot]) => ({ id: k || SEM_CONDICAO, rotulo: rot })),
     marcado: op || SEM_CONDICAO,
-    titulo: "Condição",
+    titulo: t("common.condicao", "Condição"),
     aoEscolher: (id) => escolherCondicao(id === SEM_CONDICAO ? "" : id),
     aoFechar: fecharCondicoes,
   });
@@ -499,9 +497,9 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
       ref={botaoDaCondicao}
       type="button"
       role="combobox"
-      aria-label="Condição"
+      aria-label={t("common.condicao", "Condição")}
       aria-haspopup="menu"
-      title={op ? `Condição: ${rotuloOp(op)}` : "Condição"}
+      title={op ? t("common.condicao2", "Condição: {{op}}", { op: rotuloOp(op) }) : t("common.condicao", "Condição")}
       aria-expanded={opAberto}
       className={cn("b1-pq__cond b1-fr-regra__sel", op && "is-on")}
       onClick={() => setOpAberto((a) => !a)}
@@ -527,8 +525,8 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
               onAplicar(limpo());
             }
           }}
-          placeholder="Até"
-          aria-label="Até"
+          placeholder={t("common.ate", "Até")}
+          aria-label={t("common.ate", "Até")}
         />
       </div>
     ) : null;
@@ -538,7 +536,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
       aberto={condicoesNaPagina}
       aoFechar={fecharCondicoes}
       ancora={() => botaoDaCondicao.current}
-      rotulo="Condição"
+      rotulo={t("common.condicao", "Condição")}
       opcoes={ops.map(([k, rot]) => ({ id: k || SEM_CONDICAO, rotulo: rot }))}
       marcado={op || SEM_CONDICAO}
       aoEscolher={(id) => escolherCondicao(id === SEM_CONDICAO ? "" : id)}
@@ -563,8 +561,8 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
           valor={valorDoCampo}
           tipo={usaValor && ehData ? "date" : "text"}
           modo={usaValor && tipo === "num" ? "decimal" : undefined}
-          placeholder={op === "entre" ? "De" : op ? `${rotuloOp(op)}…` : "Pesquisar…"}
-          rotulo={op === "entre" ? "De" : "Pesquisar"}
+          placeholder={op === "entre" ? t("common.de", "De") : op ? `${rotuloOp(op)}…` : t("common.pesquisar4", "Pesquisar…")}
+          rotulo={op === "entre" ? t("common.de", "De") : t("common.pesquisar2", "Pesquisar")}
           onChange={(v) => {
             if (usaValor) setRasc((r) => ({ ...r, v1: ehData ? brDeIso(v) : v }));
             else setBusca(v);
@@ -589,11 +587,11 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
             className="mk-sel-op b1-fr-op b1-fr-op--todos"
             onClick={() => setRasc((r) => ({ ...r, valores: null }))}
           >
-            <span className="b1-fr-op__txt">Todos</span>
+            <span className="b1-fr-op__txt">{t("common.todos", "Todos")}</span>
             <CaixaDaLinha />
           </button>
         ) : null}
-        {visiveis.length === 0 ? <div className="mk-sel-vazio">Nenhum resultado</div> : null}
+        {visiveis.length === 0 ? <div className="mk-sel-vazio">{t("common.nenhumResultado", "Nenhum resultado")}</div> : null}
         {visiveis.map((v) => (
           <LinhaDaJanela
             key={v || "∅"}
@@ -608,7 +606,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
       </div>
       {semRodape ? null : (
         <div className="b1-fr-acoes">
-          <button type="button" className="b1-fr-acoes__x" title="Cancelar" aria-label="Cancelar" onClick={onCancelar}>
+          <button type="button" className="b1-fr-acoes__x" title={t("common.cancelar", "Cancelar")} aria-label={t("common.cancelar", "Cancelar")} onClick={onCancelar}>
             <X size={16} aria-hidden />
           </button>
           <div className="b1-fr-acoes__meio">
@@ -616,7 +614,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
               {conta}
             </span>
           </div>
-          <button type="button" className="mk-btn-ok b1-fr-acoes__aplicar" title="Aplicar" aria-label="Aplicar" onClick={() => onAplicar(limpo())}>
+          <button type="button" className="mk-btn-ok b1-fr-acoes__aplicar" title={t("common.aplicar", "Aplicar")} aria-label={t("common.aplicar", "Aplicar")} onClick={() => onAplicar(limpo())}>
             <Check size={16} aria-hidden />
           </button>
         </div>
@@ -671,18 +669,18 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
   return (
     <>
       <div className="b1-fr-periodo" role="group" aria-label={filtro.rotulo}>
-        {campo("De", de, setDe, "de")}
-        {campo("Até", ate, setAte, "ate")}
+        {campo(t("common.de", "De"), de, setDe, "de")}
+        {campo(t("common.ate", "Até"), ate, setAte, "ate")}
       </div>
-      <div className="b1-fr-periodo__atalhos" role="group" aria-label="Atalhos de período">
-        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("hoje")}>Hoje</button>
-        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("7d")}>7 dias</button>
-        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("mes")}>Este mês</button>
-        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("mesPassado")}>Mês passado</button>
+      <div className="b1-fr-periodo__atalhos" role="group" aria-label={t("common.atalhosDePeriodo", "Atalhos de período")}>
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("hoje")}>{t("common.hoje", "Hoje")}</button>
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("7d")}>{t("common.n7Dias", "7 dias")}</button>
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("mes")}>{t("common.esteMes", "Este mês")}</button>
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("mesPassado")}>{t("common.mesPassado", "Mês passado")}</button>
       </div>
       {invertido ? (
         <p role="alert" className="b1-fr-periodo__erro" data-testid={tid ? `${tid}-invertido` : undefined}>
-          {TEXTO_PERIODO_INVERTIDO}
+          {t("common.aDataFinalDoPeriodoEAnterior", "A data final do período é anterior à inicial.")}
         </p>
       ) : null}
       {semRodape ? (
@@ -695,12 +693,12 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
               setAte("");
             }}
           >
-            Limpar datas
+            {t("common.limparDatas", "Limpar datas")}
           </button>
         ) : null
       ) : (
         <div className="b1-fr-acoes">
-          <button type="button" className="b1-fr-acoes__x" title="Cancelar" aria-label="Cancelar" onClick={onCancelar}>
+          <button type="button" className="b1-fr-acoes__x" title={t("common.cancelar", "Cancelar")} aria-label={t("common.cancelar", "Cancelar")} onClick={onCancelar}>
             <X size={16} aria-hidden />
           </button>
           <div className="b1-fr-acoes__meio">
@@ -713,15 +711,15 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
                   setAte("");
                 }}
               >
-                Limpar datas
+                {t("common.limparDatas", "Limpar datas")}
               </button>
             ) : null}
           </div>
           <button
             type="button"
             className="mk-btn-ok b1-fr-acoes__aplicar"
-            title="Aplicar"
-            aria-label="Aplicar"
+            title={t("common.aplicar", "Aplicar")}
+            aria-label={t("common.aplicar", "Aplicar")}
             disabled={invertido}
             onClick={aplicar}
           >
@@ -906,7 +904,7 @@ export default function FiltrosRapidos({
 
   const ordemAtual =
     ordens.find((o) => o.key === sort.key && o.dir === (sort.direction === "desc" ? "desc" : "asc"))?.label ??
-    `${porId.get(sort.key)?.label ?? "Ordenar"} ${sort.direction === "desc" ? "↓" : "↑"}`;
+    `${porId.get(sort.key)?.label ?? t("common.ordenar", "Ordenar")} ${sort.direction === "desc" ? "↓" : "↑"}`;
   const telaFora = daTela.filter(filtroDaTelaAtivo);
   const temFiltro = Object.keys(filters).length > 0 || telaFora.length > 0;
   const limparTudo = () => {
@@ -915,7 +913,7 @@ export default function FiltrosRapidos({
   };
   /** Valor do filtro da tela em palavras (período: "03/11 – 17/11"; sem datas, "Qualquer data"). @param {FiltroDaTela} f */
   const rotuloAtual = (f) =>
-    f.tipo === "periodo" ? textoDoPeriodo(f.de, f.ate) || "Qualquer data" : f.opcoes.find((o) => o.value === f.valor)?.label ?? f.valor;
+    f.tipo === "periodo" ? textoDoPeriodo(f.de, f.ate) || t("common.qualquerData", "Qualquer data") : f.opcoes.find((o) => o.value === f.valor)?.label ?? f.valor;
   const termoTela = buscaTela.trim().toLowerCase();
   /**
    * Lista de escolha única de um filtro da tela (pílula e folha do celular), com "Pesquisar…" acima de 8 opções.
@@ -926,9 +924,9 @@ export default function FiltrosRapidos({
     const visiveis = pesquisavel && termoTela ? f.opcoes.filter((o) => o.label.toLowerCase().includes(termoTela)) : f.opcoes;
     return (
       <>
-        {pesquisavel ? <CampoDaJanela valor={buscaTela} onChange={setBuscaTela} onLimpar={() => setBuscaTela("")} rotulo={`Pesquisar ${f.rotulo.toLowerCase()}`} /> : null}
+        {pesquisavel ? <CampoDaJanela valor={buscaTela} onChange={setBuscaTela} onLimpar={() => setBuscaTela("")} rotulo={t("common.pesquisar", "Pesquisar {{rotulo}}", { rotulo: f.rotulo.toLowerCase() })} /> : null}
         <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-label={f.rotulo}>
-          {visiveis.length === 0 ? <div className="mk-sel-vazio">Nenhum resultado</div> : null}
+          {visiveis.length === 0 ? <div className="mk-sel-vazio">{t("common.nenhumResultado", "Nenhum resultado")}</div> : null}
           {visiveis.map((o) => (
             <LinhaDaJanela key={o.value} rotulo={o.label} unica on={o.value === f.valor} onClick={() => escolher(o.value)} />
           ))}
@@ -1022,7 +1020,7 @@ export default function FiltrosRapidos({
               className="b1-fr-chip__btn"
               aria-haspopup="dialog"
               aria-expanded={aberta}
-              aria-label={ativo ? `${rotulo}: filtrado` : rotulo || id}
+              aria-label={ativo ? t("common.filtrado", "{{rotulo}}: filtrado", { rotulo }) : rotulo || id}
               title={ativo && valor ? `${rotulo}: ${valor}` : rotulo || id}
             >
               <span className="b1-fr-chip__rot">{rotulo}</span>
@@ -1045,8 +1043,8 @@ export default function FiltrosRapidos({
           <button
             type="button"
             className="b1-fr-chip__x"
-            aria-label={`Tirar filtro de ${rotulo}`}
-            title={`Tirar filtro de ${rotulo}`}
+            aria-label={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo })}
+            title={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo })}
             onClick={(e) => {
               e.stopPropagation();
               onFilterChange(id, null);
@@ -1113,8 +1111,8 @@ export default function FiltrosRapidos({
           <button
             type="button"
             className="b1-fr-chip__x"
-            aria-label={`Tirar filtro de ${f.rotulo}`}
-            title={`Tirar filtro de ${f.rotulo}`}
+            aria-label={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo: f.rotulo })}
+            title={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo: f.rotulo })}
             onClick={(e) => {
               e.stopPropagation();
               limparFiltroDaTela(f);
@@ -1187,9 +1185,9 @@ export default function FiltrosRapidos({
     abrirEscolha(
       {
         titulo: rotuloDoFiltro(col) || id,
-        opcoes: [{ id: "#todos", rotulo: "Todos" }, ...unicos.map((v) => ({ id: `v:${v}`, rotulo: txt(v) }))],
+        opcoes: [{ id: "#todos", rotulo: t("common.todos", "Todos") }, ...unicos.map((v) => ({ id: `v:${v}`, rotulo: txt(v) }))],
         marcados: [f ? (so !== null ? `v:${so}` : "") : "#todos"].filter(Boolean),
-        acao: "Mais opções",
+        acao: t("common.maisOpcoes", "Mais opções"),
         aoAcao: folhaDoFiltro,
         aoEscolher: (escolhido) => {
           if (escolhido === "#todos") onFilterChange(id, null);
@@ -1213,11 +1211,11 @@ export default function FiltrosRapidos({
   /** O "Limpar" do cabeçalho da folha (no lugar do ✕, só com filtro ligado): tira o filtro e fecha. @param {() => void} aoTocar */
   const botaoLimpar = (aoTocar) => (
     <button type="button" className="mk-sheet__limpar" onClick={aoTocar}>
-      Limpar
+      {t("common.limpar", "Limpar")}
     </button>
   );
   /** @param {() => void} aoTocar @param {string} rotulo */
-  const botaoOk = (aoTocar, rotulo = "Aplicar") => (
+  const botaoOk = (aoTocar, rotulo = t("common.aplicar", "Aplicar")) => (
     <button type="button" className="mk-sheet__new mk-btn-ok" aria-label={rotulo} title={rotulo} onClick={aoTocar}>
       <Check aria-hidden />
     </button>
@@ -1234,15 +1232,15 @@ export default function FiltrosRapidos({
     let inicio = null;
     let aoFechar = voltarAoMenu;
     if (folha === "menu") {
-      titulo = "Filtros";
+      titulo = t("common.filtros", "Filtros");
       aside = conta;
       aoFechar = fecharFolhas;
       acao = (
         <button
           type="button"
           className="mk-sheet__new"
-          aria-label="Adicionar filtro"
-          title="Adicionar filtro"
+          aria-label={t("common.adicionarFiltro", "Adicionar filtro")}
+          title={t("common.adicionarFiltro", "Adicionar filtro")}
           onClick={() => {
             setBuscaCampo("");
             abrirFolha("mais", true);
@@ -1253,16 +1251,16 @@ export default function FiltrosRapidos({
       );
       if (temFiltro) inicio = botaoLimpar(limparTudo);
       const itens = [
-        { id: "#ordem", rotulo: "Ordenar", valor: ordemAtual, ativo: false },
+        { id: "#ordem", rotulo: t("common.ordenar", "Ordenar"), valor: ordemAtual, ativo: false },
         ...daTela.map((f) => ({ id: `#tela:${f.id}`, rotulo: f.rotulo, valor: rotuloAtual(f), ativo: filtroDaTelaAtivo(f) })),
         ...naFaixa.map((id) => {
           const info = infoDoFiltro(id);
-          return { id, rotulo: info.rotulo, valor: info.valor || "Todos", ativo: info.ativo };
+          return { id, rotulo: info.rotulo, valor: info.valor || t("common.todos", "Todos"), ativo: info.ativo };
         }),
       ];
       corpo = (
         <>
-          <div className="mk-sel-lista b1-lista b1-fr-lista" role="list" aria-label="Filtros">
+          <div className="mk-sel-lista b1-lista b1-fr-lista" role="list" aria-label={t("common.filtros", "Filtros")}>
             {itens.map((it) => (
               <div key={it.id} className={cn("b1-fr-nav-linha", it.ativo && "is-on")} role="listitem">
                 <button
@@ -1281,8 +1279,8 @@ export default function FiltrosRapidos({
                   <button
                     type="button"
                     className="b1-fr-nav__x"
-                    aria-label={`Tirar filtro de ${it.rotulo}`}
-                    title={`Tirar filtro de ${it.rotulo}`}
+                    aria-label={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo: it.rotulo })}
+                    title={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo: it.rotulo })}
                     onClick={() => tirarFiltroCelular(it.id)}
                   >
                     <X size={14} aria-hidden />
@@ -1294,11 +1292,11 @@ export default function FiltrosRapidos({
         </>
       );
     } else if (folha === "ordem") {
-      titulo = "Ordenar";
-      aside = "Escolha quem vem primeiro";
+      titulo = t("common.ordenar", "Ordenar");
+      aside = t("common.escolhaQuemVemPrimeiro", "Escolha quem vem primeiro");
       acao = botaoOk(voltarAoMenu);
       corpo = (
-        <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label="Ordenar">
+        <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label={t("common.ordenar", "Ordenar")}>
           {ordens.map((o) => (
             <LinhaDaJanela
               key={`${o.key}:${o.dir}`}
@@ -1347,13 +1345,13 @@ export default function FiltrosRapidos({
           : null;
       }
     } else if (folha === "mais") {
-      titulo = "Filtros rápidos";
-      aside = "Marque o que aparece na faixa";
+      titulo = t("common.filtrosRapidos", "Filtros rápidos");
+      aside = t("common.marqueOQueApareceNaFaixa", "Marque o que aparece na faixa");
       acao = botaoOk(voltarAoMenu);
       corpo = (
         <>
           {camposDoMais.length > 8 ? <CampoDaJanela valor={buscaCampo} onChange={setBuscaCampo} onLimpar={() => setBuscaCampo("")} /> : null}
-          <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label="Filtros rápidos">
+          <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label={t("common.filtrosRapidos", "Filtros rápidos")}>
             {camposDoMais
               .filter((c) => !termoCampo || rotuloDoFiltro(c).toLowerCase().includes(termoCampo))
               .map((c) => (
@@ -1401,17 +1399,17 @@ export default function FiltrosRapidos({
             type="button"
             className="b1-fr-add"
             aria-haspopup="dialog"
-            aria-label="Adicionar ou tirar filtros"
+            aria-label={t("common.adicionarOuTirarFiltros", "Adicionar ou tirar filtros")}
             onClick={() => abrirFolha("mais", false)}
           >
             <Plus size={14} aria-hidden />
-            <span>Filtro</span>
+            <span>{t("common.filtro2", "Filtro")}</span>
           </button>
-          <div className="b1-fr__chips" role="toolbar" aria-label="Filtros rápidos">
+          <div className="b1-fr__chips" role="toolbar" aria-label={t("common.filtrosRapidos", "Filtros rápidos")}>
             {temFiltro ? (
               <button type="button" className="b1-fr-add" onClick={limparTudo}>
                 <X size={14} aria-hidden />
-                <span>Limpar</span>
+                <span>{t("common.limpar", "Limpar")}</span>
               </button>
             ) : null}
             {[...daTela]
@@ -1438,7 +1436,7 @@ export default function FiltrosRapidos({
                       <button
                         type="button"
                         className="b1-fr-chip__x"
-                        aria-label={`Tirar filtro de ${f.rotulo}`}
+                        aria-label={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo: f.rotulo })}
                         onClick={() => limparFiltroDaTela(f)}
                       >
                         <X size={13} aria-hidden />
@@ -1457,7 +1455,7 @@ export default function FiltrosRapidos({
                       type="button"
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
-                      aria-label={ativo ? `${rotulo}: filtrado` : rotulo}
+                      aria-label={ativo ? t("common.filtrado", "{{rotulo}}: filtrado", { rotulo }) : rotulo}
                       onClick={() => tocarNaColuna(id)}
                     >
                       <span className="b1-fr-chip__rot">{rotulo}</span>
@@ -1468,7 +1466,7 @@ export default function FiltrosRapidos({
                       <button
                         type="button"
                         className="b1-fr-chip__x"
-                        aria-label={`Tirar filtro de ${rotulo}`}
+                        aria-label={t("common.tirarFiltroDe", "Tirar filtro de {{rotulo}}", { rotulo })}
                         onClick={() => onFilterChange(id, null)}
                       >
                         <X size={13} aria-hidden />
@@ -1488,25 +1486,25 @@ export default function FiltrosRapidos({
             setAberto((a) => trocaJanela(a, "#mais", o));
             setBuscaCampo("");
           }}
-          rotulo="Filtros rápidos"
+          rotulo={t("common.filtrosRapidos", "Filtros rápidos")}
           trigger={
             <button
               type="button"
               className={cn("b1-fr-add", maisAberto && "is-open")}
               aria-haspopup="dialog"
               aria-expanded={maisAberto}
-              aria-label="Adicionar ou tirar filtros"
-              title="Adicionar ou tirar filtros"
+              aria-label={t("common.adicionarOuTirarFiltros", "Adicionar ou tirar filtros")}
+              title={t("common.adicionarOuTirarFiltros", "Adicionar ou tirar filtros")}
             >
               <Plus size={14} aria-hidden />
-              <span>Filtro</span>
+              <span>{t("common.filtro2", "Filtro")}</span>
             </button>
           }
         >
           {camposDoMais.length > 8 ? (
             <CampoDaJanela valor={buscaCampo} onChange={setBuscaCampo} onLimpar={() => setBuscaCampo("")} />
           ) : null}
-          <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label="Filtros rápidos">
+          <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label={t("common.filtrosRapidos", "Filtros rápidos")}>
             {camposDoMais
               .filter((c) => !termoCampo || rotuloDoFiltro(c).toLowerCase().includes(termoCampo))
               .map((c) => (
@@ -1520,8 +1518,8 @@ export default function FiltrosRapidos({
             type="button"
             className="b1-fr__seta b1-fr__seta--ini"
             tabIndex={-1}
-            aria-label="Ver filtros anteriores"
-            title="Ver filtros anteriores"
+            aria-label={t("common.verFiltrosAnteriores", "Ver filtros anteriores")}
+            title={t("common.verFiltrosAnteriores", "Ver filtros anteriores")}
             onClick={(e) => {
               e.stopPropagation();
               rolarFaixa(-1);
@@ -1533,7 +1531,7 @@ export default function FiltrosRapidos({
             ref={chipsRef}
             className="b1-fr__chips"
             role="toolbar"
-            aria-label="Filtros rápidos"
+            aria-label={t("common.filtrosRapidos", "Filtros rápidos")}
             onScroll={medirFaixa}
             onWheel={rodaNaFaixa}
             onPointerDown={iniciarArrasto}
@@ -1551,24 +1549,24 @@ export default function FiltrosRapidos({
               <JanelaDaFaixa
                 open={ordemAberta}
                 onOpenChange={(o) => setAberto((a) => trocaJanela(a, "#ordem", o))}
-                rotulo="Ordenar"
+                rotulo={t("common.ordenar", "Ordenar")}
                 trigger={
                   <button
                     type="button"
                     className="b1-fr-chip__btn"
                     aria-haspopup="dialog"
                     aria-expanded={ordemAberta}
-                    aria-label="Ordenar"
-                    title={ordemAtual ? `Ordenar: ${ordemAtual}` : "Ordenar"}
+                    aria-label={t("common.ordenar", "Ordenar")}
+                    title={ordemAtual ? t("common.ordenar2", "Ordenar: {{ordemAtual}}", { ordemAtual }) : t("common.ordenar", "Ordenar")}
                   >
                     <ArrowUpDown className="b1-fr-chip__ic" size={14} aria-hidden />
                     {/* D-PROD-564: a pílula diz só o nome; a ordem escolhida fica no título e no ✓ da janela */}
-                    <span className="b1-fr-chip__rot">Ordenar</span>
+                    <span className="b1-fr-chip__rot">{t("common.ordenar", "Ordenar")}</span>
                     <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />
                   </button>
                 }
               >
-                <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label="Ordenar">
+                <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label={t("common.ordenar", "Ordenar")}>
                   {ordens.map((o) => (
                     <LinhaDaJanela
                       key={`${o.key}:${o.dir}`}
@@ -1592,8 +1590,8 @@ export default function FiltrosRapidos({
             type="button"
             className="b1-fr__seta b1-fr__seta--fim"
             tabIndex={-1}
-            aria-label="Ver mais filtros"
-            title="Ver mais filtros"
+            aria-label={t("common.verMaisFiltros", "Ver mais filtros")}
+            title={t("common.verMaisFiltros", "Ver mais filtros")}
             onClick={(e) => {
               e.stopPropagation();
               rolarFaixa(1);
@@ -1608,7 +1606,7 @@ export default function FiltrosRapidos({
         {/* No celular o "Limpar" já é o primeiro chip da faixa; o link repetido embaixo sai (D-PROD-503). */}
         {temFiltro && !celular ? (
           <button type="button" className="b1-fr__limpar" onClick={limparTudo}>
-            Limpar filtros
+            {t("common.limparFiltros", "Limpar filtros")}
           </button>
         ) : null}
       </div>

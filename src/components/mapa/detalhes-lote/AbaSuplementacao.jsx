@@ -8,6 +8,7 @@ import { numeroBR, percentualDoNivel, suplementacaoDoPasto } from "./suplementac
 import "@/styles/mk-dp-supl-v13.css";
 import AcoesCochoPasto from "./AcoesCochoPasto";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 /*
  * Aba Suplementação do Detalhes do Lote v12 (D-PROD-218 — número definitivo
@@ -46,7 +47,7 @@ export function ReguaDoDesvio({ regua }) {
       </div>
       <div className="mk-dp-supl-regua__escala" aria-hidden="true">
         <span style={{ left: `${regua.inicio}%` }}>{`-${faixa}%`}</span>
-        <span style={{ left: "50%" }}>meta</span>
+        <span style={{ left: "50%" }}>{t("livestock.meta", "meta")}</span>
         <span style={{ left: `${regua.fim}%` }}>{`+${faixa}%`}</span>
       </div>
     </div>
@@ -62,7 +63,7 @@ const GRAF = { w: 342, h: 96, esq: 8, dir: 8, topo: 10, base: 74 };
  */
 export function GraficoEsperadoReal({ serie }) {
   const pontos = Array.isArray(serie) ? serie : [];
-  if (pontos.length < 2) return <p className="mk-dp-supl-graf__vazio">Ainda sem períodos fechados para comparar.</p>;
+  if (pontos.length < 2) return <p className="mk-dp-supl-graf__vazio">{t("livestock.aindaSemPeriodosFechadosParaComparar", "Ainda sem períodos fechados para comparar.")}</p>;
   const valores = pontos.flatMap((p) => (p.esperado !== null ? [p.real, p.esperado] : [p.real]));
   const min = Math.min(...valores);
   const max = Math.max(...valores);
@@ -77,10 +78,10 @@ export function GraficoEsperadoReal({ serie }) {
   return (
     <figure className="mk-dp-supl-graf">
       <figcaption>
-        <span className="mk-dp-supl-graf__titulo">Esperado × real (g/cab/dia)</span>
+        <span className="mk-dp-supl-graf__titulo">{t("livestock.esperadoRealGCabDia", "Esperado × real (g/cab/dia)")}</span>
         <span className="mk-dp-supl-graf__legenda" aria-hidden="true">
-          <span><i data-serie="esperado" />esperado</span>
-          <span><i data-serie="real" />real</span>
+          <span><i data-serie="esperado" />{t("livestock.esperado", "esperado")}</span>
+          <span><i data-serie="real" />{t("livestock.real", "real")}</span>
         </span>
       </figcaption>
       <svg viewBox={`0 0 ${GRAF.w} ${GRAF.h}`} aria-hidden="true" focusable="false">
@@ -100,7 +101,7 @@ export function GraficoEsperadoReal({ serie }) {
       <ol className="mk-dp-supl-graf__dados">
         {pontos.map((p) => (
           <li key={p.chave}>
-            {`${p.rotulo}: real ${numeroBR(p.real, 0)} g${p.esperado !== null ? `, esperado ${numeroBR(p.esperado, 0)} g` : ""}`}
+            {(p.esperado !== null ? t("livestock.realGEsperadoG", "{{rotulo}}: real {{real}} g, esperado {{esperado}} g", { rotulo: p.rotulo, real: numeroBR(p.real, 0), esperado: numeroBR(p.esperado, 0) }) : t("livestock.realG", "{{rotulo}}: real {{real}} g", { rotulo: p.rotulo, real: numeroBR(p.real, 0) }))}
           </li>
         ))}
       </ol>
@@ -126,7 +127,7 @@ export default function AbaSuplementacao() {
 
   const onAbrirCocho = permissoes.detalhesCocho && typeof dados.onAbrirCocho === "function" ? dados.onAbrirCocho : null;
 
-  if (!primeiro) return <Vazio icone={Package}>Nenhum cocho neste pasto.</Vazio>;
+  if (!primeiro) return <Vazio icone={Package}>{t("livestock.nenhumCochoNestePasto", "Nenhum cocho neste pasto.")}</Vazio>;
 
   return (
     <>
@@ -158,8 +159,8 @@ export default function AbaSuplementacao() {
         </Grade>
       </Cartao>
 
-      <TituloBloco>Cochos do pasto</TituloBloco>
-      <ListaItens rotulo="Cochos do pasto">
+      <TituloBloco>{t("livestock.cochosDoPasto", "Cochos do pasto")}</TituloBloco>
+      <ListaItens rotulo={t("livestock.cochosDoPasto", "Cochos do pasto")}>
         {visao.cochos.map((c) => {
           const pct = percentualDoNivel(c.nivel);
           return (

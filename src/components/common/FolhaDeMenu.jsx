@@ -4,6 +4,7 @@ import { ICONE_WEB_DO_SF } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import MobileSheet from "@/components/common/MobileSheet";
 import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
+import { t } from "@/lib/i18n";
 
 /**
  * D-PROD-495 — o menu do celular é uma folha só, no modelo do Design System: cor cheia (sem vidro), as linhas em
@@ -171,7 +172,7 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
           </label>
         ) : null}
         {filtro ? null : cabecalho}
-        {filtro && secoes.length === 0 ? <div className="mk-fm__nota">Nada encontrado.</div> : null}
+        {filtro && secoes.length === 0 ? <div className="mk-fm__nota">{t("navigation.nadaEncontrado", "Nada encontrado.")}</div> : null}
         {secoes.map((secao) => {
           // A seção com ✓ é uma escolha (como "Ver como" e "Tema"): os itens são de rádio, para o leitor de tela.
           const escolha = secao.itens.some((item) => typeof item.marcado === "boolean");

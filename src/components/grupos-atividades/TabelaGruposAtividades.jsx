@@ -3,22 +3,23 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { dataHoraNaTela } from "@/lib/regional/formato";
+import { t } from "@/lib/i18n";
 
 export const GRUPOS_ATIVIDADES_COLUNAS = [
-  { id: "nome_grupo", label: "Nome", default: true, sortable: true, width: 220 },
+  { id: "nome_grupo", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 220 },
   {
     id: "ativo",
-    label: "Ativo",
+    get label() { return t("common.ativo", "Ativo"); },
     default: true,
     sortable: true,
     width: 100,
     align: "center",
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
-  { id: "descricao", label: "Descrição", default: true, sortable: true, width: 240 },
-  { id: "observacoes", label: "Observações", default: true, sortable: true, width: 240 },
-  { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
-  { id: "updated_date", label: "Atualizado em", default: true, sortable: true, width: 170 },
+  { id: "descricao", get label() { return t("activities.descricao", "Descrição"); }, default: true, sortable: true, width: 240 },
+  { id: "observacoes", get label() { return t("common.observacoes", "Observações"); }, default: true, sortable: true, width: 240 },
+  { id: "created_date", get label() { return t("common.criadoEm", "Criado em"); }, default: false, sortable: true, width: 170 },
+  { id: "updated_date", get label() { return t("common.atualizadoEm", "Atualizado em"); }, default: true, sortable: true, width: 170 },
 ];
 
 const formatarDataHora = (data) => {
@@ -50,7 +51,7 @@ export default function TabelaGruposAtividades(props) {
       getFieldValue={getGrupoAtividadeFieldValue}
       renderCell={renderCell}
       defaultSortKey="nome_grupo"
-      emptyText="Nenhum grupo encontrado"
+      emptyText={t("activities.nenhumGrupoEncontrado", "Nenhum grupo encontrado")}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

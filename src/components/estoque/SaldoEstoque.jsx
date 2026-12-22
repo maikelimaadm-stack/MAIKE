@@ -18,14 +18,15 @@ import TabelaSaldoEstoque, {
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { listarDepositosDoFiltro, listarSaldoEstoque, obterRelatorioEstoqueAtual } from "@/services/estoqueConsultaService";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { t } from "@/lib/i18n";
 
 const OPCOES_SALDO = [
-  { value: "COM", label: "Com saldo" },
-  { value: "TODOS", label: "Com e sem saldo" },
+  { value: "COM", get label() { return t("inventory.comSaldo", "Com saldo"); } },
+  { value: "TODOS", get label() { return t("inventory.comESemSaldo", "Com e sem saldo"); } },
 ];
 
 /** Opções do filtro de depósito: "Todos" + os depósitos. @param {Array<{ id: string, nome: string }>} depositos */
-export const opcoesDeDeposito = (depositos) => [{ value: "", label: "Todos os depósitos" }, ...depositos.map((d) => ({ value: d.id, label: d.nome }))];
+export const opcoesDeDeposito = (depositos) => [{ value: "", label: t("inventory.todosOsDepositos", "Todos os depósitos") }, ...depositos.map((d) => ({ value: d.id, label: d.nome }))];
 
 const NO_OP = () => {};
 
@@ -67,11 +68,11 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
     queryKey: ["estoque", "saldo", empresaId, depositoId, saldoFiltro],
     fetchPage,
     duplicateLabelField: "produto_nome",
-    searchPlaceholder: "Buscar saldos…",
+    searchPlaceholder: t("inventory.buscarSaldos", "Buscar saldos…"),
     exportFileName: "estoque-saldo.csv",
     exportColumns: SALDO_ESTOQUE_COLUNAS,
     getExportFieldValue: valorDoCampoSaldo,
-    getRecordTitle: (item) => String(item?.produto_nome ?? "Saldo"),
+    getRecordTitle: (item) => String(item?.produto_nome ?? t("inventory.saldo", "Saldo")),
     getRecordCode: () => undefined,
     getSearchHaystack: (item) => textoBuscaSaldo(item),
     mapSearchSuggestion: (item) => ({ id: String(item.id), label: String(item.produto_nome ?? ""), secondary: String(item.local_estoque_nome ?? "") }),
@@ -92,12 +93,12 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
   /** O ⚡ da linha (grade e cards). @param {any} linha */
   const renderAcoesDaLinha = (linha) => (
     <B1MenuAcoesDaLinha
-      rotulo={`Ações do saldo de ${linha.produto_nome} em ${linha.local_estoque_nome}`}
+      rotulo={t("inventory.acoesDoSaldoDeEm", "Ações do saldo de {{produto_nome}} em {{local_estoque_nome}}", { produto_nome: linha.produto_nome, local_estoque_nome: linha.local_estoque_nome })}
       titulo={String(linha.produto_nome ?? "")}
       subtitulo={String(linha.local_estoque_nome ?? "")}
       grupos={[[
-        { key: "movimentos", label: "Ver movimentos", onSelect: () => abrir(linha) },
-        ...(linha.controla_lote ? [{ key: "lotes", label: "Ver lotes e validade", onSelect: () => setLotesDe(linha) }] : []),
+        { key: "movimentos", label: t("inventory.verMovimentos", "Ver movimentos"), onSelect: () => abrir(linha) },
+        ...(linha.controla_lote ? [{ key: "lotes", label: t("inventory.verLotesEValidade", "Ver lotes e validade"), onSelect: () => setLotesDe(linha) }] : []),
       ]]}
       testId={`saldo-acoes-${linha.id}`}
     />
@@ -105,8 +106,8 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
 
   const filtrosDaTela = useMemo(
     () => [
-      { id: "deposito", rotulo: "Depósito", nome: "Filtrar por depósito", opcoes: opcoesDeDeposito(depositos), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
-      { id: "saldo", rotulo: "Saldo", nome: "Filtrar por saldo", opcoes: OPCOES_SALDO, valor: saldoFiltro, padrao: "COM", onChange: setSaldoFiltro },
+      { id: "deposito", rotulo: t("inventory.deposito", "Depósito"), nome: t("inventory.filtrarPorDeposito", "Filtrar por depósito"), opcoes: opcoesDeDeposito(depositos), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
+      { id: "saldo", rotulo: t("inventory.saldo", "Saldo"), nome: t("inventory.filtrarPorSaldo", "Filtrar por saldo"), opcoes: OPCOES_SALDO, valor: saldoFiltro, padrao: "COM", onChange: setSaldoFiltro },
     ],
     [depositos, depositoId, saldoFiltro],
   );
@@ -121,7 +122,7 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
     try {
       setImpressao(await obterRelatorioEstoqueAtual(empresaId, { q: busca, localId: depositoId || null, somenteComSaldo: saldoFiltro !== "TODOS" }));
     } catch (erro) {
-      toast.error(getApiErrorMessage(erro, "Não foi possível gerar o relatório para imprimir. Verifique sua conexão e tente novamente."));
+      toast.error(getApiErrorMessage(erro, t("inventory.naoFoiPossivelGerarORelatorioPara", "Não foi possível gerar o relatório para imprimir. Verifique sua conexão e tente novamente.")));
     } finally {
       setGerando(false);
     }
@@ -129,15 +130,15 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
   const fimDaImpressao = useCallback(() => setImpressao(null), []);
 
   const listErrorMessage = useMemo(
-    () => getApiErrorMessage(controller.listaQueryError, "Não foi possível carregar o saldo do estoque. Verifique sua conexão e tente novamente."),
+    () => getApiErrorMessage(controller.listaQueryError, t("inventory.naoFoiPossivelCarregarOSaldoDo", "Não foi possível carregar o saldo do estoque. Verifique sua conexão e tente novamente.")),
     [controller.listaQueryError],
   );
 
   return (
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
-        workspaceTitle="Estoque"
-        searchPlaceholder="Buscar saldos…"
+        workspaceTitle={t("common.estoque", "Estoque")}
+        searchPlaceholder={t("inventory.buscarSaldos", "Buscar saldos…")}
         columnsForCardsToolbar={SALDO_ESTOQUE_COLUNAS}
         controller={{ ...controller, saving: false }}
         listErrorMessage={listErrorMessage}
@@ -152,7 +153,7 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
         listSlot={
           <TabelaSaldoEstoque
             rows={controller.visibleRows}
-            emptyText={empresaId ? "Nenhum saldo encontrado com estes filtros." : "Selecione uma fazenda"}
+            emptyText={empresaId ? t("inventory.nenhumSaldoEncontradoComEstesFiltros", "Nenhum saldo encontrado com estes filtros.") : t("common.selecioneUmaFazenda", "Selecione uma fazenda")}
             onOpen={abrir}
             renderAcoesDaLinha={renderAcoesDaLinha}
             isLoading={controller.isLoading}

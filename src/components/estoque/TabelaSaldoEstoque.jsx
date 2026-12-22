@@ -3,6 +3,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { comparar, ehCanonico, somar } from "@/lib/dinheiroDecimal";
 import { formatarCustoUnitario, formatarQtd, formatarReais } from "@/lib/estoqueConsultaRegras";
+import { t, tn } from "@/lib/i18n";
 
 /** Chave nova a cada mudança do conjunto de colunas (uma preferência antiga não ressuscita coluna que saiu). */
 export const SALDO_ESTOQUE_STORAGE_KEY = "colunas_estoque_saldo_v2";
@@ -13,13 +14,13 @@ export const SALDO_ESTOQUE_STORAGE_KEY = "colunas_estoque_saldo_v2";
  * Valor = Σ(quantidade da camada × custo da camada).
  */
 export const SALDO_ESTOQUE_COLUNAS = [
-  { id: "produto", label: "Produto", default: true, sortable: true, width: 240 },
-  { id: "deposito", label: "Depósito", default: true, sortable: true, width: 200 },
-  { id: "quantidade", label: "Quantidade", default: true, sortable: true, align: "right", width: 130 },
-  { id: "custo", label: "Custo", default: true, sortable: true, align: "right", width: 120 },
-  { id: "valor", label: "Valor", default: true, sortable: true, align: "right", width: 130 },
-  { id: "codigo", label: "Código", default: false, sortable: true, width: 100 },
-  { id: "camadas", label: "Camadas", default: false, sortable: true, align: "right", width: 100 },
+  { id: "produto", get label() { return t("inventory.produto", "Produto"); }, default: true, sortable: true, width: 240 },
+  { id: "deposito", get label() { return t("inventory.deposito", "Depósito"); }, default: true, sortable: true, width: 200 },
+  { id: "quantidade", get label() { return t("inventory.quantidade", "Quantidade"); }, default: true, sortable: true, align: "right", width: 130 },
+  { id: "custo", get label() { return t("inventory.custo", "Custo"); }, default: true, sortable: true, align: "right", width: 120 },
+  { id: "valor", get label() { return t("inventory.valor3", "Valor"); }, default: true, sortable: true, align: "right", width: 130 },
+  { id: "codigo", get label() { return t("inventory.codigo", "Código"); }, default: false, sortable: true, width: 100 },
+  { id: "camadas", get label() { return t("inventory.camadas", "Camadas"); }, default: false, sortable: true, align: "right", width: 100 },
 ];
 
 /** Os filtros da faixa são os da tela (depósito, saldo); nada automático por coluna. */
@@ -61,9 +62,9 @@ export const compararSaldoParaOrdenar = (a, b, colId) => {
 /** @param {any} item */
 export const textoBuscaSaldo = (item) => [item.produto_nome, item.produto_codigo, item.local_estoque_nome].filter(Boolean).join(" ");
 
-const SEM_CATEGORIA = "Sem categoria";
+const semCategoria = () => t("inventory.semCategoria", "Sem categoria");
 /** @param {any} item */
-const categoriaDe = (item) => String(item?.categoria || SEM_CATEGORIA);
+const categoriaDe = (item) => String(item?.categoria || semCategoria());
 /** Subcategoria (quando há) na frente do depósito: "Herbicidas · Galpão sede". @param {any} item */
 const textoDaSegundaLinha = (item) => [item?.subcategoria, item?.local_estoque_nome].filter(Boolean).join(" · ");
 
@@ -75,7 +76,7 @@ const textoDaSegundaLinha = (item) => [item?.subcategoria, item?.local_estoque_n
 export const compararSaldoEmCartoes = (a, b, colId) => {
   const ca = categoriaDe(a);
   const cb = categoriaDe(b);
-  if (ca !== cb) return Number(ca === SEM_CATEGORIA) - Number(cb === SEM_CATEGORIA) || ca.localeCompare(cb, "pt-BR");
+  if (ca !== cb) return Number(ca === semCategoria()) - Number(cb === semCategoria()) || ca.localeCompare(cb, "pt-BR");
   const proprio = compararSaldoParaOrdenar(a, b, colId);
   if (proprio !== null) return proprio;
   return valorDoCampoSaldo(a, colId).localeCompare(valorDoCampoSaldo(b, colId), "pt-BR", { numeric: true })
@@ -103,7 +104,7 @@ export const separadorDosCartoesSaldo = (linhas, completo) => {
       <div className="flex flex-col gap-2">
         {!anterior && completo ? (
           <div className="mg-card flex items-baseline justify-between gap-3 px-4 py-3" data-testid="saldo-cartoes-total">
-            <span className="min-w-0 truncate text-[12.5px] text-[var(--ds-texto-3)]">Valor em estoque · {linhas.length} {linhas.length === 1 ? "item" : "itens"}</span>
+            <span className="min-w-0 truncate text-[12.5px] text-[var(--ds-texto-3)]">{tn("inventory.valorEmEstoqueItens", { one: "Valor em estoque · {{count}} item", other: "Valor em estoque · {{count}} itens" }, { count: linhas.length })}</span>
             <b className="shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums">{formatarReais(valorDe(linhas))}</b>
           </div>
         ) : null}
@@ -136,7 +137,7 @@ export const corpoDoCartaoSaldo = (item) => {
         <span className={numero}>{valorDoCampoSaldo(item, "valor") || "–"}</span>
       </div>
       <div className={linha}>
-        <span className={apagado}>Custo médio</span>
+        <span className={apagado}>{t("inventory.custoMedio2", "Custo médio")}</span>
         <span className={numero}>{valorDoCampoSaldo(item, "custo") || "–"}</span>
       </div>
     </div>

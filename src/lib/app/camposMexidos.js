@@ -7,6 +7,7 @@
  *
  * Na dúvida responde "sim": quem pergunta (o "Atualizar agora" do aviso de versão) pede a confirmação da pessoa.
  */
+import { textoEmPortugues } from "@/lib/i18n";
 
 /** @type {Set<HTMLInputElement | HTMLTextAreaElement>} */
 const mexidos = new Set();
@@ -23,8 +24,8 @@ const ehCampoDigitado = (el) =>
 const ehBuscaOuFiltro = (el) =>
   el.type === 'search' ||
   el.getAttribute('role') === 'searchbox' ||
-  DE_BUSCA.test(el.getAttribute('placeholder') || '') ||
-  DE_BUSCA.test(el.getAttribute('aria-label') || '');
+  DE_BUSCA.test(textoEmPortugues(el.getAttribute('placeholder'))) ||
+  DE_BUSCA.test(textoEmPortugues(el.getAttribute('aria-label')));
 
 /** @param {Event} evento */
 const anotar = (evento) => {

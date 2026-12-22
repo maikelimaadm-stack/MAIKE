@@ -23,13 +23,15 @@ import { createRestrictedPagePermission } from "@/lib/permissions";
 import { getUserDisplayName, isExcludedSystemUser } from "@/lib/userDisplayName";
 import LancField from "@/components/cadastro/base1/LancField";
 import SimNao from "@/components/common/SimNao";
+import { t } from "@/lib/i18n";
 
 // D-PROD-595: os módulos do menu e as permissões sem tela (chat do MAK IA).
-const MENU_MODULES = getPermissionModules(DEFAULT_MENU);
+// Na hora do uso, não ao carregar o arquivo: o título sai no idioma da tela.
+const modulosDoMenu = () => getPermissionModules(DEFAULT_MENU);
 const RESTRICTED_MAPA_GERAL_PERMISSIONS = Object.fromEntries(
   Object.keys(DEFAULT_MAPA_GERAL_PERMISSIONS).map((key) => [key, false])
 );
-const RESTRICTED_PAGE_PERMISSIONS = MENU_MODULES.flatMap((module) =>
+const permissoesFechadas = () => modulosDoMenu().flatMap((module) =>
   module.pages.map((page) => createRestrictedPagePermission(module.id, module.title, page))
 );
 
@@ -37,7 +39,7 @@ const createInitialFormData = (initialData) => ({
   user_email: initialData?.user_email || initialData?.email || "",
   user_nome: initialData?.user_nome || initialData?.nome || initialData?.full_name || "",
   modulos_permitidos: initialData?.modulos_permitidos || [],
-  permissoes_telas: initialData?.permissoes_telas || RESTRICTED_PAGE_PERMISSIONS,
+  permissoes_telas: initialData?.permissoes_telas || permissoesFechadas(),
   mobile_menu_ids: initialData?.mobile_menu_ids || [],
   is_admin: initialData?.is_admin || false,
   // R2: a mesma regra da aplicação (servidor e mapa). Antes o formulário
@@ -51,6 +53,7 @@ const createInitialFormData = (initialData) => ({
 export default function FormularioUsuario({ onSubmit, onCancel, initialData, usuarios }) {
   const [formData, setFormData] = useState(createInitialFormData(initialData));
 
+  const modulos = useMemo(modulosDoMenu, []);
   const usuariosDisponiveis = useMemo(
     () => usuarios.filter((user) => user.email && !isExcludedSystemUser(user)),
     [usuarios]
@@ -64,12 +67,12 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
     e.preventDefault();
 
     if (!formData.user_email?.trim()) {
-      toast.error("Selecione um usuário.");
+      toast.error(t("inventory.selecioneUmUsuario2", "Selecione um usuário."));
       return;
     }
 
     if (!formData.user_nome?.trim()) {
-      toast.error("Informe o nome do usuário.");
+      toast.error(t("inventory.informeONomeDoUsuario", "Informe o nome do usuário."));
       return;
     }
 
@@ -80,10 +83,10 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
     <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
       <CadastroFormShell
         embedded
-        title={initialData?.user_email ? "Editar permissões" : "Configurar permissões de usuário"}
+        title={initialData?.user_email ? t("inventory.editarPermissoes", "Editar permissões") : t("inventory.configurarPermissoesDeUsuario", "Configurar permissões de usuário")}
       >
           <form onSubmit={handleSubmit} className="space-y-3">
-            <FL label="Usuário" required>
+            <FL label={t("inventory.usuario", "Usuário")} required>
               <Select
                 value={formData.user_email}
                 onValueChange={(value) => {
@@ -97,7 +100,7 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
                 disabled={!!initialData?.user_email}
               >
                 <SelectTrigger className={`${SELECT_CLS} uppercase`}>
-                  <SelectValue placeholder="Selecione um usuário" />
+                  <SelectValue placeholder={t("inventory.selecioneUmUsuario", "Selecione um usuário")} />
                 </SelectTrigger>
                 <SelectContent>
                   {usuariosDisponiveis.map((user) => (
@@ -109,22 +112,22 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
               </Select>
             </FL>
 
-            <FL label="Nome do usuário" required>
+            <FL label={t("inventory.nomeDoUsuario", "Nome do usuário")} required>
               <input
                 type="text"
                 value={formData.user_nome}
                 onChange={(e) => handleChange("user_nome", e.target.value.toUpperCase())}
                 className={NOME_INPUT_CLS}
-                placeholder="Nome exibido no sistema"
+                placeholder={t("inventory.nomeExibidoNoSistema", "Nome exibido no sistema")}
                 style={{ textTransform: "uppercase" }}
               />
             </FL>
 
             {/* D-PROD-555: o nível de acesso é um grupo da lista de ajustes, nas cores do tema. */}
-            <section className="mk-fm__secao" aria-label="Nível de acesso">
+            <section className="mk-fm__secao" aria-label={t("inventory.nivelDeAcesso2", "Nível de acesso")}>
               <div className="mk-fm__titulo flex items-center gap-2">
                 <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                NÍVEL DE ACESSO
+                {t("inventory.nivelDeAcesso", "NÍVEL DE ACESSO")}
               </div>
 
               <div className="mk-fm__grupo">
@@ -132,36 +135,36 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
                   <SimNao
                     checked={Boolean(formData.is_admin)}
                     onChange={(v) => handleChange("is_admin", v)}
-                    ariaLabel="Administrador"
+                    ariaLabel={t("inventory.administrador2", "Administrador")}
                     caixa={<Checkbox checked={formData.is_admin} onCheckedChange={(checked) => handleChange("is_admin", checked)} />}
                   />
                   <div className="mk-fm__textos">
                     <div className="flex items-center gap-2">
                       <Badge tom="info">
                         <Shield className="w-3 h-3" aria-hidden="true" />
-                        <span className={CAIXA_NORMAL}>ADMINISTRADOR</span>
+                        <span className={CAIXA_NORMAL}>{t("inventory.administrador", "ADMINISTRADOR")}</span>
                       </Badge>
                     </div>
-                    <p className={`mk-fm__sub mt-1 ${CAIXA_NORMAL}`}>ACESSO TOTAL A MÓDULOS, TELAS, AÇÕES E MENU MOBILE</p>
+                    <p className={`mk-fm__sub mt-1 ${CAIXA_NORMAL}`}>{t("inventory.acessoTotalAModulosTelasAcoesE", "ACESSO TOTAL A MÓDULOS, TELAS, AÇÕES E MENU MOBILE")}</p>
                   </div>
                 </label>
               </div>
             </section>
 
             {!formData.is_admin && (
-              <ConfiguracaoPermissoesTelas formData={formData} onChange={handleChange} modules={MENU_MODULES} />
+              <ConfiguracaoPermissoesTelas formData={formData} onChange={handleChange} modules={modulos} />
             )}
 
             <div className="space-y-1 rounded-2xl border border-[color:var(--ds-info-borda)] bg-[color:var(--ds-info-fundo)] px-4 py-3 text-[13px] text-[color:var(--ds-texto)]">
               <p className={CAIXA_NORMAL}>
-                IMPORTANTE: NOVOS USUÁRIOS COMEÇAM COM TUDO BLOQUEADO.
+                {t("inventory.importanteNovosUsuariosComecamComTudoBloqueado", "IMPORTANTE: NOVOS USUÁRIOS COMEÇAM COM TUDO BLOQUEADO.")}
               </p>
               <p className={CAIXA_NORMAL}>
-                DEPOIS VOCÊ LIBERA MÓDULOS, TELAS, AÇÕES E BOTÕES DO MENU MOBILE CONFORME PRECISAR.
+                {t("inventory.depoisVoceLiberaModulosTelasAcoesE", "DEPOIS VOCÊ LIBERA MÓDULOS, TELAS, AÇÕES E BOTÕES DO MENU MOBILE CONFORME PRECISAR.")}
               </p>
             </div>
 
-            <CadastroFormActions onCancel={onCancel} submitLabel="Salvar permissões" />
+            <CadastroFormActions onCancel={onCancel} submitLabel={t("inventory.salvarPermissoes", "Salvar permissões")} />
           </form>
       </CadastroFormShell>
     </motion.div>

@@ -1,4 +1,5 @@
 import { canAccessPage } from '@/lib/permissions';
+import { t } from '@/lib/i18n';
 
 export const DEFAULT_MAPA_GERAL_PERMISSIONS = {
   visualizar_areas: true,
@@ -40,56 +41,56 @@ export const DEFAULT_MAPA_GERAL_PERMISSIONS = {
 
 export const MAPA_GERAL_PERMISSION_GROUPS = [
   {
-    title: 'Camadas e painéis',
+    get title() { return t("maps.camadasEPaineis", "Camadas e painéis"); },
     items: [
-      { key: 'visualizar_areas', label: 'Ver áreas / pastos' },
-      { key: 'visualizar_nomes_areas', label: 'Ver nomes das áreas' },
-      { key: 'visualizar_lotes', label: 'Ver lotes de gado' },
-      { key: 'visualizar_pontos_referencia', label: 'Ver pontos de referência' },
-      { key: 'visualizar_linhas', label: 'Ver linhas / cercas' },
-      { key: 'visualizar_cochos_suplementacao', label: 'Ver cochos / depósitos' },
-      { key: 'visualizar_alertas', label: 'Ver alertas' },
-      { key: 'visualizar_localizacao', label: 'Ver minha localização' },
-      { key: 'visualizar_filtros_camadas', label: 'Ver filtros e camadas' },
-      { key: 'visualizar_insights', label: 'Ver insights' },
-      { key: 'visualizar_tarefas', label: 'Ver tarefas no mapa' },
+      { key: 'visualizar_areas', get label() { return t("maps.verAreasPastos", "Ver áreas / pastos"); } },
+      { key: 'visualizar_nomes_areas', get label() { return t("maps.verNomesDasAreas", "Ver nomes das áreas"); } },
+      { key: 'visualizar_lotes', get label() { return t("maps.verLotesDeGado", "Ver lotes de gado"); } },
+      { key: 'visualizar_pontos_referencia', get label() { return t("maps.verPontosDeReferencia", "Ver pontos de referência"); } },
+      { key: 'visualizar_linhas', get label() { return t("maps.verLinhasCercas", "Ver linhas / cercas"); } },
+      { key: 'visualizar_cochos_suplementacao', get label() { return t("maps.verCochosDepositos", "Ver cochos / depósitos"); } },
+      { key: 'visualizar_alertas', get label() { return t("maps.verAlertas", "Ver alertas"); } },
+      { key: 'visualizar_localizacao', get label() { return t("maps.verMinhaLocalizacao", "Ver minha localização"); } },
+      { key: 'visualizar_filtros_camadas', get label() { return t("maps.verFiltrosECamadas", "Ver filtros e camadas"); } },
+      { key: 'visualizar_insights', get label() { return t("maps.verInsights", "Ver insights"); } },
+      { key: 'visualizar_tarefas', get label() { return t("maps.verTarefasNoMapa", "Ver tarefas no mapa"); } },
     ],
   },
   {
-    title: 'Lotes de gado',
+    get title() { return t("maps.lotesDeGado", "Lotes de gado"); },
     items: [
-      { key: 'visualizar_detalhes_lotes', label: 'Abrir detalhes do lote' },
-      { key: 'mover_lotes', label: 'Mover lotes' },
-      { key: 'pesar_lotes', label: 'Pesar lotes' },
-      { key: 'mudar_categoria_lotes', label: 'Mudar categoria' },
-      { key: 'registrar_nascimento', label: 'Registrar nascimento' },
-      { key: 'registrar_morte', label: 'Registrar morte' },
-      { key: 'registrar_abate', label: 'Registrar abate' },
-      { key: 'renomear_lotes', label: 'Renomear lote' },
-      { key: 'juntar_lotes', label: 'Juntar lotes' },
-      { key: 'visualizar_historico_movimentacoes_lote', label: 'Ver histórico de movimentações' },
-      { key: 'visualizar_historico_suplementacao_lote', label: 'Ver histórico de suplementação' },
+      { key: 'visualizar_detalhes_lotes', get label() { return t("maps.abrirDetalhesDoLote", "Abrir detalhes do lote"); } },
+      { key: 'mover_lotes', get label() { return t("maps.moverLotes", "Mover lotes"); } },
+      { key: 'pesar_lotes', get label() { return t("maps.pesarLotes", "Pesar lotes"); } },
+      { key: 'mudar_categoria_lotes', get label() { return t("maps.mudarCategoria", "Mudar categoria"); } },
+      { key: 'registrar_nascimento', get label() { return t("maps.registrarNascimento", "Registrar nascimento"); } },
+      { key: 'registrar_morte', get label() { return t("maps.registrarMorte", "Registrar morte"); } },
+      { key: 'registrar_abate', get label() { return t("maps.registrarAbate", "Registrar abate"); } },
+      { key: 'renomear_lotes', get label() { return t("maps.renomearLote", "Renomear lote"); } },
+      { key: 'juntar_lotes', get label() { return t("maps.juntarLotes", "Juntar lotes"); } },
+      { key: 'visualizar_historico_movimentacoes_lote', get label() { return t("maps.verHistoricoDeMovimentacoes", "Ver histórico de movimentações"); } },
+      { key: 'visualizar_historico_suplementacao_lote', get label() { return t("maps.verHistoricoDeSuplementacao", "Ver histórico de suplementação"); } },
       // D-PROD-266
-      { key: 'excluir_movimentacoes_lote', label: 'Excluir movimentações do lote' },
+      { key: 'excluir_movimentacoes_lote', get label() { return t("maps.excluirMovimentacoesDoLote", "Excluir movimentações do lote"); } },
     ],
   },
   {
-    title: 'Cochos e depósitos',
+    get title() { return t("maps.cochosEDepositos", "Cochos e depósitos"); },
     items: [
-      { key: 'visualizar_detalhes_cochos', label: 'Abrir detalhes de cocho / depósito' },
-      { key: 'lancar_suplementacao', label: 'Lançar suplementação' },
-      { key: 'movimentar_depositos', label: 'Fazer entrada / saída em depósito' },
-      { key: 'visualizar_historico_cocho', label: 'Ver histórico de cocho / depósito' },
+      { key: 'visualizar_detalhes_cochos', get label() { return t("maps.abrirDetalhesDeCochoDeposito", "Abrir detalhes de cocho / depósito"); } },
+      { key: 'lancar_suplementacao', get label() { return t("maps.lancarSuplementacao", "Lançar suplementação"); } },
+      { key: 'movimentar_depositos', get label() { return t("maps.fazerEntradaSaidaEmDeposito", "Fazer entrada / saída em depósito"); } },
+      { key: 'visualizar_historico_cocho', get label() { return t("maps.verHistoricoDeCochoDeposito", "Ver histórico de cocho / depósito"); } },
       // D-PROD-268
       // O texto visível é de EXCLUSÃO (o proprietário: "não tenho cancelamentos, tenho exclusão"); a chave não muda.
-      { key: 'cancelar_lancamentos_estoque', label: 'Excluir lançamento de cocho e transferência de depósito' },
+      { key: 'cancelar_lancamentos_estoque', get label() { return t("maps.excluirLancamentoDeCochoETransferenciaDe", "Excluir lançamento de cocho e transferência de depósito"); } },
     ],
   },
   {
-    title: 'Pastos',
+    get title() { return t("maps.pastos", "Pastos"); },
     items: [
       // D-PROD-219
-      { key: 'medir_forragem', label: 'Lançar medição de forragem' },
+      { key: 'medir_forragem', get label() { return t("maps.lancarMedicaoDeForragem", "Lançar medição de forragem"); } },
     ],
   },
 ];

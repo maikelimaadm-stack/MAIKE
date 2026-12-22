@@ -2,6 +2,7 @@ import React from "react";
 import { toast } from "sonner";
 import MaikeToastCard from "@/components/common/MaikeToastCard";
 import { hapticaDoAviso } from "@/lib/nativo/hapticaIos";
+import { t } from "@/lib/i18n";
 
 /**
  * Notificações no modelo Base1 (cartão branco + ícone).
@@ -58,11 +59,11 @@ export function notifyInfo(title, description) {
 export function notifyExclusoesEmpilhadas(count, opts = {}) {
   const n = Math.max(0, Number(count) || 0);
   if (!n) return;
-  const singular = opts.singular ?? "Registro excluído";
+  const singular = opts.singular ?? t("inventory.registroExcluido", "Registro excluído");
   const delayMs = opts.delayMs ?? 320;
   for (let i = 0; i < n; i += 1) {
     window.setTimeout(() => {
-      notifySuccess("Sucesso", singular);
+      notifySuccess(t("common.sucesso", "Sucesso"), singular);
     }, i * delayMs);
   }
 }

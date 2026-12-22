@@ -10,6 +10,7 @@ import {
 import "@/styles/mk-detalhes-pasto.css";
 import "@/styles/mk-dp-casca-v13.css";
 import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { t } from "@/lib/i18n";
 
 /*
  * Peças visuais do Detalhes do Lote v12 (D-PROD-218). Puras: só props, sem
@@ -179,7 +180,7 @@ const temBadgeAba = (badge) => badge != null && badge !== "" && badge !== false 
  * CSS também esconde o badge abaixo de 768 px).
  * @param {{ abas: AbaDef[], ativa: string, onMudar: (id: string) => void, idBase?: string, rotulo?: string, className?: string }} props
  */
-export function Abas({ abas, ativa, onMudar, idBase, rotulo = "Seções do pasto", className }) {
+export function Abas({ abas, ativa, onMudar, idBase, rotulo = t("livestock.secoesDoPasto", "Seções do pasto"), className }) {
   const idAuto = React.useId();
   const base = idBase || `mk-dp-${idAuto.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const botoes = React.useRef(/** @type {Record<string, HTMLButtonElement | null>} */({}));
@@ -252,7 +253,7 @@ export function CabecalhoProprio({ titulo, sub, onVoltar, children, className })
   return (
     <div className={cls("mk-dp-cab", className)}>
       {onVoltar ? (
-        <button type="button" className="mk-dp-redondo mk-dp-cab__voltar" aria-label="Voltar" title="Voltar" onClick={onVoltar}>
+        <button type="button" className="mk-dp-redondo mk-dp-cab__voltar" aria-label={t("common.voltar", "Voltar")} title={t("common.voltar", "Voltar")} onClick={onVoltar}>
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
       ) : null}
@@ -606,7 +607,7 @@ export function Kpis({ itens, colunas, distribuicao, textoAutomatico = false, cl
  * `onMarcarTodos` ganha a `CaixaMarcar` e a faixa inteira marca/desmarca.
  * @param {{ titulo?: React.ReactNode, marcacao?: boolean | EstadoCaixa | null, onMarcarTodos?: () => void, rotuloTodos?: string, rotulo?: string, children?: React.ReactNode, className?: string }} props
  */
-export function ListaItens({ titulo, marcacao, onMarcarTodos, rotuloTodos = "Selecionar todos", rotulo, children, className }) {
+export function ListaItens({ titulo, marcacao, onMarcarTodos, rotuloTodos = t("common.selecionarTodos", "Selecionar todos"), rotulo, children, className }) {
   const temCab = titulo != null && titulo !== "" && titulo !== false;
   return (
     <div className={cls("mk-dp-itens", className)}>
@@ -677,7 +678,7 @@ export function Item({
   return (
     <li className={cls("mk-dp-item", toque && "is-toque", className)} onClick={toque ? () => onClick() : undefined}>
       {onMarcar ? (
-        <CaixaMarcar estado={marcado} rotulo={rotuloMarcar || (nome ? `Selecionar ${nome}` : "Selecionar")} onAlternar={onMarcar} />
+        <CaixaMarcar estado={marcado} rotulo={rotuloMarcar || (nome ? t("livestock.selecionar", "Selecionar {{nome}}", { nome }) : t("common.selecionar2", "Selecionar"))} onAlternar={onMarcar} />
       ) : null}
       {toque ? (
         // O clique (mouse ou teclado) sobe até o <li>, que chama onClick uma vez só.
@@ -703,14 +704,14 @@ export function NavLote({ titulo, posicao, total, sub, onAnterior, onProximo, cl
   const semProximo = !(posicao < total);
   return (
     <div className={cls("mk-dp-nav", className)}>
-      <button type="button" className="mk-dp-redondo" aria-label="Lote anterior" title="Lote anterior" disabled={semAnterior} onClick={onAnterior}>
+      <button type="button" className="mk-dp-redondo" aria-label={t("livestock.loteAnterior", "Lote anterior")} title={t("livestock.loteAnterior", "Lote anterior")} disabled={semAnterior} onClick={onAnterior}>
         <ChevronLeft size={20} aria-hidden="true" />
       </button>
       <div className="mk-dp-nav__meio" aria-live="polite">
         <strong className="mk-dp-nav__titulo">{titulo}</strong>
-        <span className="mk-dp-nav__sub">{sub ?? `${posicao} de ${total}`}</span>
+        <span className="mk-dp-nav__sub">{sub ?? t("livestock.de4", "{{posicao}} de {{total}}", { posicao, total })}</span>
       </div>
-      <button type="button" className="mk-dp-redondo" aria-label="Próximo lote" title="Próximo lote" disabled={semProximo} onClick={onProximo}>
+      <button type="button" className="mk-dp-redondo" aria-label={t("livestock.proximoLote", "Próximo lote")} title={t("livestock.proximoLote", "Próximo lote")} disabled={semProximo} onClick={onProximo}>
         <ChevronRight size={20} aria-hidden="true" />
       </button>
     </div>
@@ -741,7 +742,7 @@ export function Info({ linhas, children, className }) {
  * Busca com lupa (14 px no desktop; 16 px abaixo de 1024 px, sem zoom no iOS).
  * @param {{ valor: string, onMudar: (valor: string) => void, placeholder?: string, rotulo?: string, className?: string }} props
  */
-export function Busca({ valor, onMudar, placeholder = "Filtrar", rotulo, className }) {
+export function Busca({ valor, onMudar, placeholder = t("common.filtrar", "Filtrar"), rotulo, className }) {
   return (
     <label className={cls("mk-dp-busca", className)}>
       <Search size={18} aria-hidden="true" />
@@ -836,7 +837,7 @@ BotaoFiltro.displayName = "BotaoFiltro";
  * Rodapé de pílulas (36 px; 40 px no celular e na tela de toque; até 220 px, ícone 16 px). Desabilitada: `.is-off` + `disabled`.
  * @param {{ itens: Pilula[], rotulo?: string, className?: string }} props
  */
-export function RodapePilulas({ itens, rotulo = "Ações", className }) {
+export function RodapePilulas({ itens, rotulo = t("common.acoes", "Ações"), className }) {
   const lista = Array.isArray(itens) ? itens : [];
   return (
     <div className={cls("mk-dp-rodape", "mk-dp-rodape--pilulas", className)} role="group" aria-label={rotulo}>

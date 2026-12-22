@@ -8,6 +8,7 @@ import { LIMITES, arredondar, lerNumeroLocal, multiplicarArredondar, paraTextoDe
 import { LIMITES_CUSTO, LIMITES_ENTRADA, LIMITES_TOTAL, LOCALE_ENTRADA, TIPO_ENTRADA } from '@/lib/estoqueEntradasRegras';
 import { AJUSTE_EM_PERCENTUAL, ajusteParaCampo } from '@/lib/ajusteDigitado';
 import { COBRANCA_NESTE_DOCUMENTO, LIMITES_DESPESA, LOCALE_DESPESA } from '@/lib/estoqueDespesasRegras';
+import { t } from '@/lib/i18n';
 import { calcularResumo, comValorDoItem, conversaoDoProduto, formularioVazio, itemVazio, montarDocumento } from '@/components/financeiroGestao/lancamentoModelo';
 
 /** O que a pessoa informa da conta. `valores`: na venda, o preço de cada linha, pela chave dela. @param {string} hoje */
@@ -143,10 +144,10 @@ const NO_CARTAO = /^(rateio|rateios\.|parcelas|prazo_vencimento|total$|data_emis
  */
 export const errosForaDoCartao = (form, erros, venda) => {
   const textos = Object.entries(erros).flatMap(([chave, texto]) => {
-    if (chave === 'itens') return ['Os produtos estão sem custo: não há o que pagar. Desligue a conta.'];
+    if (chave === 'itens') return [t("finance.osProdutosEstaoSemCustoNaoHa", "Os produtos estão sem custo: não há o que pagar. Desligue a conta.")];
     if (NO_CARTAO.test(chave) || (venda && /^itens\.\d+\.valor_/.test(chave))) return [];
     const m = /^itens\.(\d+)\./.exec(chave);
-    const nome = m ? form.itens[Number(m[1])]?.produto?.rotulo || `Produto ${Number(m[1]) + 1}` : '';
+    const nome = m ? form.itens[Number(m[1])]?.produto?.rotulo || t("finance.produtoN", "Produto {{numero}}", { numero: Number(m[1]) + 1 }) : '';
     return [nome ? `${nome}: ${texto}` : texto];
   });
   return [...new Set(textos)];

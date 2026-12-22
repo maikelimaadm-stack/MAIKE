@@ -10,6 +10,7 @@ import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
 
 import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
 import { VAZIO_DO_MODELO } from "@/lib/base1/modeloMobile";
+import { t } from "@/lib/i18n";
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -210,7 +211,7 @@ export default function B1MultiSelecao({
           title={rotulo}
           // Cada toque já marca; o ✓ só conclui, como o "Concluir" da lista do sistema.
           headerAction={
-            <button type="button" className="mk-sheet__new mk-sheet__new--salvar" aria-label="Concluir" title="Concluir" onClick={() => setOpen(false)}>
+            <button type="button" className="mk-sheet__new mk-sheet__new--salvar" aria-label={t("common.concluir", "Concluir")} title={t("common.concluir", "Concluir")} onClick={() => setOpen(false)}>
               <Check size={22} aria-hidden />
             </button>
           }

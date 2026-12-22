@@ -11,7 +11,7 @@ import Chave from "@/components/ui/chave";
 import { listaComChaveDisponivel, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { filtroSemRestricao } from "@/lib/mapaFiltroSelecao";
 import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPainel";
-import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
+import { MARCA_OLHO, legendaForragem } from "@/domain/pastagem/farolForragem";
 import { painelDoFoco } from "@/lib/mapaFoco";
 import { PRIORIDADES_TAREFA } from "@/lib/tarefas/prioridade";
 import { OPCOES_PERIODO, OPCOES_SITUACAO, OPCOES_ULTIMA } from "@/domain/atividades/filtrosAtividadesMapa";
@@ -19,6 +19,8 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { B1Linha, B1LinhaEscolha, B1LinhaTexto, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
 import { B1Conteudo } from "@/components/cadastro/base1/B1Linha";
 import B1ChaveRow from "@/components/cadastro/base1/B1ChaveRow";
+import { t, tn } from "@/lib/i18n";
+import { mostrarGravado, mostrarListaGravada } from "@/lib/i18n/gravados";
 
 // Cores por tipo de cultura
 export const CORES_TIPO_CULTURA = {
@@ -63,22 +65,50 @@ export const CORES_SITUACAO_PASTO = {
   'Ocupado - Crítico (> 90d)': '#ef4444'
 };
 
+/** As chaves das cores acima (o valor gravado ou a faixa calculada) no idioma da tela. */
+const ROTULO_DA_COR = Object.freeze(/** @type {Record<string, string>} */ ({
+  get "Pastagem"() { return t("maps.pastagem", "Pastagem"); },
+  get "Agricultura"() { return t("maps.agricultura", "Agricultura"); },
+  get "Reserva"() { return t("maps.reservaDeArea", "Reserva"); },
+  get "Infraestrutura"() { return t("maps.infraestrutura", "Infraestrutura"); },
+  get "Alta"() { return t("maps.altaAproveitamento", "Alta"); },
+  get "Média"() { return t("maps.mediaAproveitamento", "Média"); },
+  get "Baixa"() { return t("maps.baixaAproveitamento", "Baixa"); },
+  get "Disponível"() { return t("inventory.disponivel2", "Disponível"); },
+  get "Médio"() { return t("maps.medioOcupacao", "Médio"); },
+  get "Alto"() { return t("maps.altoOcupacao", "Alto"); },
+  get "Sobrepastoreado"() { return t("maps.sobrepastoreado", "Sobrepastoreado"); },
+  get "Sem gado"() { return t("maps.semGado", "Sem gado"); },
+  get "Sublotação (< 0,8 UA/ha)"() { return t("maps.sublotacao08UaHa", "Sublotação (< 0,8 UA/ha)"); },
+  get "Moderada (0,8 - 1,2 UA/ha)"() { return t("maps.moderada0812UaHa", "Moderada (0,8 - 1,2 UA/ha)"); },
+  get "Ideal (1,2 - 1,8 UA/ha)"() { return t("maps.ideal1218UaHa", "Ideal (1,2 - 1,8 UA/ha)"); },
+  get "Alta (1,8 - 2,4 UA/ha)"() { return t("maps.alta1824UaHa", "Alta (1,8 - 2,4 UA/ha)"); },
+  get "Superlotação (> 2,4 UA/ha)"() { return t("maps.superlotacao24UaHa", "Superlotação (> 2,4 UA/ha)"); },
+  get "Vazio - Sem histórico"() { return t("maps.vazioSemHistorico", "Vazio - Sem histórico"); },
+  get "Vazio - Em descanso"() { return t("maps.vazioEmDescanso", "Vazio - Em descanso"); },
+  get "Ocupado - Normal"() { return t("maps.ocupadoNormal", "Ocupado - Normal"); },
+  get "Ocupado - Atenção (> 45d)"() { return t("maps.ocupadoAtencao45d", "Ocupado - Atenção (> 45d)"); },
+  get "Ocupado - Crítico (> 90d)"() { return t("maps.ocupadoCritico90d", "Ocupado - Crítico (> 90d)"); },
+}));
+/** Chave sem rótulo (ex.: APP) aparece como é. @param {string} chave */
+export const rotuloDaCor = (chave) => ROTULO_DA_COR[chave] ?? chave;
+
 // Cores por categoria de gado
 export const CORES_CATEGORIA_GADO = [
 '#8b5cf6', '#ec4899', '#f97316', '#14b8a6', '#6366f1',
 '#d946ef', '#0ea5e9', '#84cc16', '#f43f5e', '#a855f7'];
 
 export const MODOS_COLORACAO = [
-{ id: 'padrao', label: 'Padrão (cor da área)' },
-{ id: 'tipo_cultura', label: 'Tipo de Cultura' },
-{ id: 'aproveitamento', label: 'Aproveitamento' },
-{ id: 'ocupacao', label: 'Ocupação' },
-{ id: 'categoria_gado', label: 'Categoria de Manejo' },
-{ id: 'tipo_pastagem', label: 'Tipo de Pastagem' },
-{ id: 'ua_ha', label: 'UA por Hectare' },
-{ id: 'situacao_pasto', label: 'Situação do Pasto' },
+{ id: 'padrao', get label() { return t("maps.padraoCorDaArea", "Padrão (cor da área)"); } },
+{ id: 'tipo_cultura', get label() { return t("maps.tipoDeCultura", "Tipo de Cultura"); } },
+{ id: 'aproveitamento', get label() { return t("maps.aproveitamento", "Aproveitamento"); } },
+{ id: 'ocupacao', get label() { return t("maps.ocupacao", "Ocupação"); } },
+{ id: 'categoria_gado', get label() { return t("maps.categoriaDeManejo", "Categoria de Manejo"); } },
+{ id: 'tipo_pastagem', get label() { return t("maps.tipoDePastagem", "Tipo de Pastagem"); } },
+{ id: 'ua_ha', get label() { return t("maps.uaPorHectare", "UA por Hectare"); } },
+{ id: 'situacao_pasto', get label() { return t("maps.situacaoDoPasto", "Situação do Pasto"); } },
 // D-PROD-221: farol de forragem (última medição do pasto, 15 dias).
-{ id: 'forragem', label: 'Forragem' }];
+{ id: 'forragem', get label() { return t("maps.forragem", "Forragem"); } }];
 
 /**
  * Camadas que o usuário pode ligar/desligar, conforme as permissões.
@@ -92,17 +122,17 @@ export function camadasDoMapa({
 }) {
   return [
 
-  permissions?.visualizar_areas !== false && { id: 'areas', label: 'Mapa de Áreas', checked: showAreas, onChange: () => setShowAreas((v) => !v) },
-  permissions?.visualizar_nomes_areas !== false && permissions?.visualizar_areas !== false && { id: 'nomes', label: 'Detalhes Áreas', checked: showNomesAreas, onChange: () => setShowNomesAreas((v) => !v) },
-  permissions?.visualizar_areas !== false && { id: 'hectares', label: 'Hectares', checked: showHectaresAreas, onChange: () => setShowHectaresAreas((v) => !v) },
-  permissions?.visualizar_pontos_referencia !== false && { id: 'pontos', label: 'Pontos Referência', checked: showPontos, onChange: () => setShowPontos((v) => !v) },
-  permissions?.visualizar_tarefas !== false && { id: 'tarefas', label: 'Tarefas', checked: showTarefas, onChange: () => setShowTarefas((v) => !v) },
-  permissions?.visualizar_lotes !== false && { id: 'lotes', label: 'Lotes', checked: showLotes, onChange: () => setShowLotes((v) => !v) },
-  permissions?.visualizar_linhas !== false && { id: 'linhas', label: 'Linhas (cercas, rios)', checked: showLinhas, onChange: () => setShowLinhas((v) => !v) },
-  permissions?.visualizar_cochos_suplementacao !== false && { id: 'cochos', label: 'Cochos', checked: showCochos, onChange: () => setShowCochos((v) => !v) },
-  permissions?.visualizar_cochos_suplementacao !== false && { id: 'depositos', label: 'Depósitos', checked: showDepositos, onChange: () => setShowDepositos((v) => !v) },
-  permissions?.visualizar_alertas !== false && { id: 'alertas', label: 'Alertas', checked: showAlertas, onChange: () => setShowAlertas((v) => !v) },
-  permissions?.visualizar_localizacao !== false && { id: 'localizacao', label: 'Localização', checked: showUserLocation, onChange: () => setShowUserLocation((v) => !v) }].
+  permissions?.visualizar_areas !== false && { id: 'areas', label: t("maps.mapaDeAreas", "Mapa de Áreas"), checked: showAreas, onChange: () => setShowAreas((v) => !v) },
+  permissions?.visualizar_nomes_areas !== false && permissions?.visualizar_areas !== false && { id: 'nomes', label: t("maps.detalhesAreas", "Detalhes Áreas"), checked: showNomesAreas, onChange: () => setShowNomesAreas((v) => !v) },
+  permissions?.visualizar_areas !== false && { id: 'hectares', label: t("maps.hectares", "Hectares"), checked: showHectaresAreas, onChange: () => setShowHectaresAreas((v) => !v) },
+  permissions?.visualizar_pontos_referencia !== false && { id: 'pontos', label: t("maps.pontosReferencia", "Pontos Referência"), checked: showPontos, onChange: () => setShowPontos((v) => !v) },
+  permissions?.visualizar_tarefas !== false && { id: 'tarefas', label: t("maps.tarefas", "Tarefas"), checked: showTarefas, onChange: () => setShowTarefas((v) => !v) },
+  permissions?.visualizar_lotes !== false && { id: 'lotes', label: t("maps.lotes", "Lotes"), checked: showLotes, onChange: () => setShowLotes((v) => !v) },
+  permissions?.visualizar_linhas !== false && { id: 'linhas', label: t("maps.linhasCercasRios", "Linhas (cercas, rios)"), checked: showLinhas, onChange: () => setShowLinhas((v) => !v) },
+  permissions?.visualizar_cochos_suplementacao !== false && { id: 'cochos', label: t("maps.cochos", "Cochos"), checked: showCochos, onChange: () => setShowCochos((v) => !v) },
+  permissions?.visualizar_cochos_suplementacao !== false && { id: 'depositos', label: t("maps.depositos", "Depósitos"), checked: showDepositos, onChange: () => setShowDepositos((v) => !v) },
+  permissions?.visualizar_alertas !== false && { id: 'alertas', label: t("maps.alertas", "Alertas"), checked: showAlertas, onChange: () => setShowAlertas((v) => !v) },
+  permissions?.visualizar_localizacao !== false && { id: 'localizacao', label: t("maps.localizacao", "Localização"), checked: showUserLocation, onChange: () => setShowUserLocation((v) => !v) }].
   filter(Boolean);
 }
 
@@ -185,7 +215,7 @@ export default function MapaFiltrosAvancados({
   const camadasNoSistema = availableLayers.length > 0 && listaComChaveDisponivel();
   const camadasNaLista = useListaDoSistema({
     aberta: camadasAbertas && camadasNoSistema,
-    titulo: "Mostrar no mapa",
+    titulo: t("maps.mostrarNoMapa", "Mostrar no mapa"),
     opcoes: availableLayers.map((item) => ({ id: item.id, rotulo: item.label, tipo: "chave", ligado: Boolean(item.checked) })),
     aoChavear: (id, ligado) => {
       const camada = availableLayers.find((item) => item.id === id);
@@ -277,8 +307,8 @@ export default function MapaFiltrosAvancados({
       <button
         type="button"
         className="mk-map-panel-close"
-        aria-label="Limpar filtros"
-        title="Limpar filtros"
+        aria-label={t("common.limparFiltros", "Limpar filtros")}
+        title={t("common.limparFiltros", "Limpar filtros")}
         disabled={!temFiltroAtivo}
         onClick={limparFiltros}
       >
@@ -295,30 +325,30 @@ export default function MapaFiltrosAvancados({
   }, [setLimpar, temFiltroAtivo, limparFiltros]);
 
   // Os filtros de cada grupo (a mesma lista no computador e no celular; muda só o desenho).
-  const opcoesDoSetor = [{ value: "todos", label: "Todos" }, ...setores.map((setor) => ({ value: setor.id, label: setor.nome }))];
-  const campoDoSetor = { rotulo: "Setor", valor: filtroSetor, mudar: setFiltroSetor, opcoes: opcoesDoSetor };
+  const opcoesDoSetor = [{ value: "todos", label: t("common.todos", "Todos") }, ...setores.map((setor) => ({ value: setor.id, label: setor.nome }))];
+  const campoDoSetor = { rotulo: t("maps.setor", "Setor"), valor: filtroSetor, mudar: setFiltroSetor, opcoes: opcoesDoSetor };
   /** @type {Array<{ id: string, titulo: string, atributos?: Record<string, string>, campos: Array<{ rotulo: string, valor: any, mudar: (v: any) => void, opcoes: Array<{ value: string, label: string }> }>, pesos?: boolean }>} */
   const gruposDeFiltro = [
     mostraFiltrosDeTarefa && {
       id: "tarefas",
-      titulo: "Filtros de Tarefas",
+      titulo: t("maps.filtrosDeTarefas", "Filtros de Tarefas"),
       atributos: { "data-mk-filtros-tarefas": "" },
       campos: [
-        { rotulo: "Situação", valor: filtroTarefaStatus, mudar: (v) => setFiltroTarefaStatus?.(v), opcoes: [{ value: "todos", label: "Todas" }, { value: "Pendente", label: "Pendente" }, { value: "Em Andamento", label: "Em andamento" }] },
-        { rotulo: "Prioridade", valor: filtroTarefaPrioridade, mudar: (v) => setFiltroTarefaPrioridade?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...PRIORIDADES_TAREFA.map((p) => ({ value: p, label: p }))] },
-        { rotulo: "Responsável", valor: filtroTarefaResponsavel, mudar: (v) => setFiltroTarefaResponsavel?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...responsaveisTarefa.map((r) => ({ value: r.valor, label: r.rotulo }))] },
-        { rotulo: "Prazo", valor: filtroTarefaPrazo, mudar: (v) => setFiltroTarefaPrazo?.(v), opcoes: [{ value: "todos", label: "Todos" }, { value: "atrasadas", label: "Só atrasadas" }] },
+        { rotulo: t("common.situacao", "Situação"), valor: filtroTarefaStatus, mudar: (v) => setFiltroTarefaStatus?.(v), opcoes: [{ value: "todos", label: t("maps.todas", "Todas") }, { value: "Pendente", label: t("common.pendente", "Pendente") }, { value: "Em Andamento", label: t("maps.emAndamento", "Em andamento") }] },
+        { rotulo: t("maps.prioridade", "Prioridade"), valor: filtroTarefaPrioridade, mudar: (v) => setFiltroTarefaPrioridade?.(v), opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...PRIORIDADES_TAREFA.map((p) => ({ value: p, label: mostrarGravado(p, "prioridade") }))] },
+        { rotulo: t("maps.responsavel", "Responsável"), valor: filtroTarefaResponsavel, mudar: (v) => setFiltroTarefaResponsavel?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...responsaveisTarefa.map((r) => ({ value: r.valor, label: r.rotulo }))] },
+        { rotulo: t("maps.prazo", "Prazo"), valor: filtroTarefaPrazo, mudar: (v) => setFiltroTarefaPrazo?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "atrasadas", label: t("maps.soAtrasadas", "Só atrasadas") }] },
       ],
     },
     (mostraFiltrosDeArea || mostraSetor) && {
       id: "areas",
-      titulo: "Filtros de Áreas",
+      titulo: t("maps.filtrosDeAreas", "Filtros de Áreas"),
       campos: [
         ...(mostraSetor ? [campoDoSetor] : []),
         ...(mostraFiltrosDeArea ? [
-          { rotulo: "Tipo de Cultura", valor: filtroTipoCultura, mudar: setFiltroTipoCultura, opcoes: [{ value: "todas", label: "Todas" }, ...["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"].map((t) => ({ value: t, label: t }))] },
-          { rotulo: "Tipo de Pastagem", valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: "Todas" }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
-          ...(painel ? [{ rotulo: "Ocupação", valor: filtroOcupacao, mudar: (v) => setFiltroOcupacao?.(v), opcoes: [{ value: "todas", label: "Todas" }, { value: "ocupada", label: "Ocupada" }, { value: "livre", label: "Livre" }] }] : []),
+          { rotulo: t("maps.tipoDeCultura", "Tipo de Cultura"), valor: filtroTipoCultura, mudar: setFiltroTipoCultura, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"].map((v) => ({ value: v, label: rotuloDaCor(v) }))] },
+          { rotulo: t("maps.tipoDePastagem", "Tipo de Pastagem"), valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
+          ...(painel ? [{ rotulo: t("maps.ocupacao", "Ocupação"), valor: filtroOcupacao, mudar: (v) => setFiltroOcupacao?.(v), opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, { value: "ocupada", label: t("maps.ocupada", "Ocupada") }, { value: "livre", label: t("maps.livre", "Livre") }] }] : []),
         ] : []),
       ],
     },
@@ -326,42 +356,42 @@ export default function MapaFiltrosAvancados({
     // o período, depois o que foi feito (grupo e tipo) e quem fez (operador e máquina). O mesmo desenho dos outros grupos.
     mostraFiltrosDeAtividade && {
       id: "atividades",
-      titulo: "Filtros de atividades",
+      titulo: t("maps.filtrosDeAtividades", "Filtros de atividades"),
       atributos: { "data-mk-filtros-atividades": "" },
       campos: [
-        { rotulo: "Situação", valor: filtroAtividadeSituacao, mudar: (v) => setFiltroAtividadeSituacao?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_SITUACAO] },
-        { rotulo: "Última atividade", valor: filtroAtividadeUltima, mudar: (v) => setFiltroAtividadeUltima?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_ULTIMA] },
-        { rotulo: "Período", valor: filtroAtividadePeriodo, mudar: (v) => setFiltroAtividadePeriodo?.(v), opcoes: [{ value: "todos", label: "Todo o período" }, ...OPCOES_PERIODO] },
-        { rotulo: "Grupo de atividade", valor: filtroAtividadeGrupo, mudar: (v) => setFiltroAtividadeGrupo?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.grupos] },
-        { rotulo: "Tipo de atividade", valor: filtroAtividadeTipo, mudar: (v) => setFiltroAtividadeTipo?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.tipos] },
-        { rotulo: "Operador", valor: filtroAtividadeOperador, mudar: (v) => setFiltroAtividadeOperador?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.operadores] },
-        { rotulo: "Máquina", valor: filtroAtividadeMaquina, mudar: (v) => setFiltroAtividadeMaquina?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...opcoesAtividade.maquinas] },
+        { rotulo: t("common.situacao", "Situação"), valor: filtroAtividadeSituacao, mudar: (v) => setFiltroAtividadeSituacao?.(v), opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...OPCOES_SITUACAO] },
+        { rotulo: t("maps.ultimaAtividade", "Última atividade"), valor: filtroAtividadeUltima, mudar: (v) => setFiltroAtividadeUltima?.(v), opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...OPCOES_ULTIMA] },
+        { rotulo: t("maps.periodo", "Período"), valor: filtroAtividadePeriodo, mudar: (v) => setFiltroAtividadePeriodo?.(v), opcoes: [{ value: "todos", label: t("maps.todoOPeriodo", "Todo o período") }, ...OPCOES_PERIODO] },
+        { rotulo: t("maps.grupoDeAtividade", "Grupo de atividade"), valor: filtroAtividadeGrupo, mudar: (v) => setFiltroAtividadeGrupo?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...opcoesAtividade.grupos] },
+        { rotulo: t("maps.tipoDeAtividade", "Tipo de atividade"), valor: filtroAtividadeTipo, mudar: (v) => setFiltroAtividadeTipo?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...opcoesAtividade.tipos] },
+        { rotulo: t("maps.operador", "Operador"), valor: filtroAtividadeOperador, mudar: (v) => setFiltroAtividadeOperador?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...opcoesAtividade.operadores] },
+        { rotulo: t("maps.maquina", "Máquina"), valor: filtroAtividadeMaquina, mudar: (v) => setFiltroAtividadeMaquina?.(v), opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...opcoesAtividade.maquinas] },
       ],
     },
     mostraFiltrosDePonto && {
       id: "pontos",
-      titulo: "Filtros de Pontos",
+      titulo: t("maps.filtrosDePontos", "Filtros de Pontos"),
       atributos: { "data-mk-filtros-pontos": "" },
       campos: [
-        { rotulo: "Tipo de ponto", valor: filtroTipoPonto, mudar: (v) => setFiltroTipoPonto?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...tiposPonto] },
+        { rotulo: t("maps.tipoDePonto", "Tipo de ponto"), valor: filtroTipoPonto, mudar: (v) => setFiltroTipoPonto?.(v), opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...tiposPonto] },
       ],
     },
     mostraFiltrosDeLote && {
       id: "lotes",
-      titulo: "Filtros de Categorias de Manejo",
+      titulo: t("maps.filtrosDeCategoriasDeManejo", "Filtros de Categorias de Manejo"),
       pesos: true,
       campos: [
-        { rotulo: "Categoria", valor: filtroCategoria, mudar: setFiltroCategoria, opcoes: [{ value: "todas", label: "Todas" }, ...categorias.map((cat) => ({ value: cat, label: cat }))] },
-        { rotulo: "Sistema Produtivo", valor: filtroSistema, mudar: setFiltroSistema, opcoes: [{ value: "todos", label: "Todos" }, ...sistemasProdutivos.map((sp) => ({ value: sp, label: sp }))] },
-        { rotulo: "Identificador", valor: filtroIdentificador, mudar: setFiltroIdentificador, opcoes: [{ value: "todos", label: "Todos" }, ...identificadores.map((i) => ({ value: i, label: i }))] },
-        { rotulo: "Alertas", valor: filtroStatus, mudar: setFiltroStatus, opcoes: [{ value: "todos", label: "Todos" }, { value: "com_alerta", label: "Com Alerta" }, { value: "sem_alerta", label: "Sem Alerta" }] },
-        { rotulo: "Tipo de Alerta", valor: filtroAlertaTipo, mudar: setFiltroAlertaTipo, opcoes: [{ value: "todos", label: "Todos" }, { value: "suplementacao_pendente", label: "Suplementação" }, { value: "cocho_sem_produto", label: "Cocho sem produto" }, { value: "deposito_estoque_minimo", label: "Estoque mínimo" }] },
+        { rotulo: t("common.categoria", "Categoria"), valor: filtroCategoria, mudar: setFiltroCategoria, opcoes: [{ value: "todas", label: t("maps.todas", "Todas") }, ...categorias.map((cat) => ({ value: cat, label: mostrarGravado(cat, "categoria") }))] },
+        { rotulo: t("maps.sistemaProdutivo", "Sistema Produtivo"), valor: filtroSistema, mudar: setFiltroSistema, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...sistemasProdutivos.map((sp) => ({ value: sp, label: mostrarListaGravada(sp) }))] },
+        { rotulo: t("maps.identificador", "Identificador"), valor: filtroIdentificador, mudar: setFiltroIdentificador, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, ...identificadores.map((i) => ({ value: i, label: i }))] },
+        { rotulo: t("maps.alertas", "Alertas"), valor: filtroStatus, mudar: setFiltroStatus, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "com_alerta", label: t("maps.comAlerta", "Com Alerta") }, { value: "sem_alerta", label: t("maps.semAlerta", "Sem Alerta") }] },
+        { rotulo: t("maps.tipoDeAlerta", "Tipo de Alerta"), valor: filtroAlertaTipo, mudar: setFiltroAlertaTipo, opcoes: [{ value: "todos", label: t("common.todos", "Todos") }, { value: "suplementacao_pendente", label: t("maps.suplementacao", "Suplementação") }, { value: "cocho_sem_produto", label: t("maps.cochoSemProduto", "Cocho sem produto") }, { value: "deposito_estoque_minimo", label: t("maps.estoqueMinimo", "Estoque mínimo") }] },
       ],
     },
   ].filter(Boolean);
   const pesos = [
-    { rotulo: "Peso Mínimo (kg)", valor: filtroPesoMin, mudar: setFiltroPesoMin, exemplo: "Ex: 200" },
-    { rotulo: "Peso Máximo (kg)", valor: filtroPesoMax, mudar: setFiltroPesoMax, exemplo: "Ex: 500" },
+    { rotulo: t("maps.pesoMinimoKg", "Peso Mínimo (kg)"), valor: filtroPesoMin, mudar: setFiltroPesoMin, exemplo: "Ex: 200" },
+    { rotulo: t("maps.pesoMaximoKg", "Peso Máximo (kg)"), valor: filtroPesoMax, mudar: setFiltroPesoMax, exemplo: "Ex: 500" },
   ];
   /** O campo de filtro de marcar vários (o mesmo valor nos dois desenhos). */
   const selecao = (/** @type {{ rotulo: string, valor: any, mudar: (v: any) => void, opcoes: Array<{ value: string, label: string }> }} */ c) => (
@@ -378,7 +408,7 @@ export default function MapaFiltrosAvancados({
     return (
       <div className="mk-map-filters-b1" data-testid="mapa-filtros-modelo">
         {availableLayers.length > 0 ? (
-          <B1LinhasGrupo titulo="Mostrar no mapa" role="group" aria-label="Camadas">
+          <B1LinhasGrupo titulo={t("maps.mostrarNoMapa", "Mostrar no mapa")} role="group" aria-label={t("maps.camadas", "Camadas")}>
             {chavesDaPagina ? (
               availableLayers.map((item) => (
                 <B1ChaveRow key={item.id} label={item.label} checked={Boolean(item.checked)} onChange={() => item.onChange()} controlId={`mapa-camada-${item.id}`} />
@@ -386,8 +416,8 @@ export default function MapaFiltrosAvancados({
             ) : (
               // D-PROD-564: no app do iPhone, as camadas abrem na lista do sistema com as chaves do sistema (R16).
               <B1Linha
-                rotulo="Camadas"
-                valor={`${ligadas} de ${availableLayers.length}`}
+                rotulo={t("maps.camadas", "Camadas")}
+                valor={t("maps.ligadasDeTotal", "{{ligadas}} de {{total}}", { ligadas, total: availableLayers.length })}
                 cinza
                 seta="abrir"
                 aoTocar={() => setCamadasAbertas(true)}
@@ -400,9 +430,9 @@ export default function MapaFiltrosAvancados({
         ) : null}
 
         {mostrarCores && permissions?.visualizar_areas !== false ? (
-          <B1LinhasGrupo titulo="Demarcar áreas por">
+          <B1LinhasGrupo titulo={t("maps.demarcarAreasPor2", "Demarcar áreas por")}>
             <B1LinhaEscolha
-              rotulo="Cores"
+              rotulo={t("maps.cores", "Cores")}
               valor={modoColoracao}
               opcoes={MODOS_COLORACAO.map((m) => ({ id: m.id, rotulo: m.label }))}
               onEscolher={setModoColoracao}
@@ -446,9 +476,9 @@ export default function MapaFiltrosAvancados({
       <>
           <div className="mk-map-filter-section mk-map-filter-section--layers">
             <div className="mk-map-filter-heading">
-              <span>Mostrar no mapa</span>
+              <span>{t("maps.mostrarNoMapa", "Mostrar no mapa")}</span>
             </div>
-            <div className="mk-map-layer-list" role="group" aria-label="Camadas">
+            <div className="mk-map-layer-list" role="group" aria-label={t("maps.camadas", "Camadas")}>
               {!chavesDaPagina &&
             <button
               type="button"
@@ -458,9 +488,9 @@ export default function MapaFiltrosAvancados({
               data-testid="mapa-camadas-do-sistema"
               onClick={() => setCamadasAbertas(true)}>
                   <span className="mk-chave-linha__txt">
-                    <span className="mk-chave-linha__nome mk-map-layer-row__txt">Camadas</span>
+                    <span className="mk-chave-linha__nome mk-map-layer-row__txt">{t("maps.camadas", "Camadas")}</span>
                   </span>
-                  <span className="mk-map-layer-row__txt">{`${ligadas} de ${availableLayers.length}`}</span>
+                  <span className="mk-map-layer-row__txt">{t("maps.de", "{{ligadas}} de {{nAvailableLayers}}", { ligadas, nAvailableLayers: availableLayers.length })}</span>
                 </button>
             }
               {/* D-PROD-564: cada camada é uma linha "nome · chave" (o interruptor único do sistema). */}
@@ -483,7 +513,7 @@ export default function MapaFiltrosAvancados({
       {mostrarCores && permissions?.visualizar_areas !== false &&
       <div className="mk-map-filter-section mk-map-filter-section--colors">
           <div className="mb-3">
-            <span className="text-xs font-bold text-[var(--ds-texto)] uppercase">DEMARCAR ÁREAS POR</span>
+            <span className="text-xs font-bold text-[var(--ds-texto)] uppercase">{t("maps.demarcarAreasPor", "DEMARCAR ÁREAS POR")}</span>
           </div>
           <div className="grid grid-cols-2 gap-1">
             {MODOS_COLORACAO.map((modo) => {
@@ -506,7 +536,7 @@ export default function MapaFiltrosAvancados({
           {/* Legenda do modo ativo */}
           {legendaDoModo &&
         <div className="mt-3 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] p-2.5 space-y-1">
-              <div className="text-xs font-bold text-[var(--ds-texto-2)] uppercase mb-1">Legenda</div>
+              <div className="text-xs font-bold text-[var(--ds-texto-2)] uppercase mb-1">{t("maps.legenda", "Legenda")}</div>
               {legendaDoModo}
             </div>
         }
@@ -547,21 +577,21 @@ export default function MapaFiltrosAvancados({
 function LegendaDoModo({ modoColoracao }) {
   return (
     <>
-      {modoColoracao === 'tipo_cultura' && Object.entries(CORES_TIPO_CULTURA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-      {modoColoracao === 'aproveitamento' && Object.entries(CORES_APROVEITAMENTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-      {modoColoracao === 'ocupacao' && Object.entries(CORES_OCUPACAO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-      {modoColoracao === 'categoria_gado' && <div className="text-xs text-[var(--ds-texto-3)]">Cada categoria de manejo terá uma cor distinta</div>}
-      {modoColoracao === 'tipo_pastagem' && <div className="text-xs text-[var(--ds-texto-3)]">Cada tipo de pastagem terá uma cor distinta</div>}
+      {modoColoracao === 'tipo_cultura' && Object.entries(CORES_TIPO_CULTURA).map(([k, c]) => <LegendaItem key={k} cor={c} label={rotuloDaCor(k)} />)}
+      {modoColoracao === 'aproveitamento' && Object.entries(CORES_APROVEITAMENTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={rotuloDaCor(k)} />)}
+      {modoColoracao === 'ocupacao' && Object.entries(CORES_OCUPACAO).map(([k, c]) => <LegendaItem key={k} cor={c} label={rotuloDaCor(k)} />)}
+      {modoColoracao === 'categoria_gado' && <div className="text-xs text-[var(--ds-texto-3)]">{t("maps.cadaCategoriaDeManejoTeraUmaCor", "Cada categoria de manejo terá uma cor distinta")}</div>}
+      {modoColoracao === 'tipo_pastagem' && <div className="text-xs text-[var(--ds-texto-3)]">{t("maps.cadaTipoDePastagemTeraUmaCor", "Cada tipo de pastagem terá uma cor distinta")}</div>}
       {modoColoracao === 'ua_ha' &&
       <>
-          {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-          <div className="text-xs text-[var(--ds-texto-3)] mt-1 italic">* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)</div>
+          {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={rotuloDaCor(k)} />)}
+          <div className="text-xs text-[var(--ds-texto-3)] mt-1 italic">{t("maps.usaAreaEfetivaPastejadaEAUa", "* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)")}</div>
         </>
       }
-      {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-      {modoColoracao === 'forragem' && Object.entries(LEGENDA_FORRAGEM).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-      {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">{MARCA_OLHO} Tom mais claro: avaliado no olho</div>}
-      {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura</div>}
+      {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={rotuloDaCor(k)} />)}
+      {modoColoracao === 'forragem' && Object.entries(legendaForragem()).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
+      {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">{tn("maps.tomMaisClaroAvaliadoNoOlho", "{{MARCA_OLHO}} Tom mais claro: avaliado no olho", { MARCA_OLHO })}</div>}
+      {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">{t("maps.estimadoTomBemClaroSemMedicaoRecente", "(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura")}</div>}
     </>
   );
 }

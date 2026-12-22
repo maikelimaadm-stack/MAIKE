@@ -15,6 +15,7 @@
 import { emUnidadeDeEstoque, equivalenciaDaConversao, paraCampo } from '@/lib/estoqueEntradasRegras';
 import { lerNumeroLocal } from '@/lib/dinheiroDecimal';
 import { numeroNaTela, sinalDecimal } from '@/lib/regional/formato';
+import { t } from '@/lib/i18n';
 
 /**
  * A unidade de estoque do produto (D-PROD-371): a sigla real, aparada e em maiúsculas; KG para o SACO legado (guarda kg)
@@ -64,7 +65,7 @@ export const opcoesDeUnidade = (produto, { uso = null, gravado = null, rotuloEst
   const estoque = unidadeDeEstoqueDoProduto(produto);
   const lista = conversoesComGravado(produto, uso, gravado);
   return [
-    { value: estoque, label: rotuloEstoque === 'sigla' ? estoque : estoque === 'L' ? 'Litros (L)' : estoque === 'KG' ? 'Quilos (kg)' : estoque },
+    { value: estoque, label: rotuloEstoque === 'sigla' ? estoque : estoque === 'L' ? t("common.litrosL", "Litros (L)") : estoque === 'KG' ? t("common.quilosKg", "Quilos (kg)") : estoque },
     ...lista.map((c) => ({ value: c.sigla, label: `${c.sigla} (${c.equivalencia})` })),
   ];
 };
@@ -132,7 +133,7 @@ export const corpoDaUnidade = (unidade, quantidadeCanonica) =>
 export const emEstoqueNoCampo = (canonico) => (canonico == null ? '' : paraCampo(canonico));
 
 /** A frase dos lotes com a unidade de conversão: os lotes são na unidade de estoque. @param {any} produto */
-export const avisoLotesEmEstoque = (produto) => `As quantidades dos lotes são em ${rotuloDoEstoque(produto)} (a unidade de estoque).`;
+export const avisoLotesEmEstoque = (produto) => t("common.asQuantidadesDosLotesSaoEmA", "As quantidades dos lotes são em {{produto}} (a unidade de estoque).", { produto: rotuloDoEstoque(produto) });
 
 /**
  * D-PROD-313 — a quantidade como foi DIGITADA ("3 SC", "2,5 CX") a partir de um registro gravado (movimento do estoque

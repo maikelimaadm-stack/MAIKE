@@ -57,8 +57,9 @@ import DicaTocavel from "@/components/common/DicaTocavel";
 import { GradeCampos } from "@/components/mapa/detalhes-lote/pecas";
 import FormularioAbate from "@/components/lotes/FormularioAbate";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { semTraducao } from "./helpers/semTraducao";
 
-const ler = (/** @type {string} */ p) => readFileSync(resolve(process.cwd(), p), "utf8");
+const ler = (/** @type {string} */ p) => semTraducao(readFileSync(resolve(process.cwd(), p), "utf8"), p.endsWith("DetalhesLote.jsx") ? "'" : undefined);
 
 const comoTela = (/** @type {boolean} */ celular) =>
   vi.stubGlobal("matchMedia", (/** @type {string} */ consulta) => ({

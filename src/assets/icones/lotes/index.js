@@ -53,6 +53,7 @@ import {
   TABELA_MISTOS,
   TAMANHO_MISTO,
 } from "./mistos";
+import { t } from "@/lib/i18n";
 
 export { CARD_FRAC, FAIXA_CONTAGEM, FOLGA_LATERAL, FOLGA_TOPO, LARGURA_MARCADOR_PX } from "./quadradinho";
 export { BORDA_PADRAO, COR_FEMEA, COR_MACHO, TAMANHO_POR_FAIXA } from "./animais";
@@ -85,7 +86,8 @@ export const FAIXA_SEM_IDADE = "Maior que 36 meses";
 // ─── Faixas, figuras e categorias ───────────────────────────────────────────
 
 const FAIXAS = FAIXAS_IDADE_CATEGORIA_MANEJO.map((f, ordem) => ({
-  rotulo: f.rotulo,
+  // O nome fixo da faixa, chave do desenho e do tamanho: não segue o idioma da tela.
+  rotulo: Object.keys(TAMANHO_POR_FAIXA)[ordem],
   de: f.idade_minima_meses,
   ate: f.idade_maxima_meses,
   ordem,
@@ -161,7 +163,7 @@ const faixaPorIdade = (meses) => FAIXAS.find((f) => meses >= f.de && (f.ate === 
 const faixaDaCategoria = (categoria) => {
   if (!categoria) return null;
   const exata = faixaIdadeDaLista(categoria.idade_minima_meses, categoria.idade_maxima_meses);
-  if (exata) return exata.rotulo;
+  if (exata) return FAIXAS[FAIXAS_IDADE_CATEGORIA_MANEJO.indexOf(exata)].rotulo;
   const minima = mesesDe(categoria.idade_minima_meses);
   const maxima = mesesDe(categoria.idade_maxima_meses);
   if (Number.isNaN(minima) || Number.isNaN(maxima)) return null;
@@ -275,7 +277,7 @@ const mistoDeclarado = (combos) => {
 };
 
 /** @param {Animal} a */
-const rotuloAnimal = (a) => `${a.sexo === "FEMEA" ? "Fêmea" : "Macho"} ${a.faixa}`;
+const rotuloAnimal = (a) => `${a.sexo === "FEMEA" ? t("livestock.femea", "Fêmea") : t("livestock.macho", "Macho")} ${a.faixa}`;
 
 /**
  * @param {IconeLote['nivel']} nivel @param {string} cor @param {Animal[]} animais
@@ -302,7 +304,7 @@ const montar = (nivel, cor, animais, misto, cabecas) => ({
 const ultimoRecurso = (itens, combos) => {
   const p = predominante(combos);
   if (p) return animalDe(p);
-  const porSexo = combinacoes(itens.filter((i) => i.sexo).map((i) => ({ ...i, faixa: FAIXA_SEM_IDADE })));
+  const porSexo = combinacoes(itens.filter((i) => i.sexo).map((i) => ({ ...i, faixa: t("livestock.maiorQue36Meses", "Maior que 36 meses") })));
   const s = predominante(porSexo);
   return s ? animalDe(s) : /** @type {Animal} */ (animalDaFigura(FIGURA_ULTIMO_RECURSO));
 };
@@ -390,7 +392,7 @@ const lerSvg = (texto, nome) => {
     vaca: /\bdata-vaca="1"/.test(m[1]),
   }));
   if (!raiz || caixa.length !== 4 || caixa.some((n) => !Number.isFinite(n)) || caixa[2] <= 0 || caixa[3] <= 0 || fim < 0 || !paths.length || paths.some((p) => !p.d)) {
-    throw new Error(`Ícone de lote inválido: ${nome}`);
+    throw new Error(t("livestock.iconeDeLoteInvalido", "Ícone de lote inválido: {{nome}}", { nome }));
   }
   return { largura: caixa[2], altura: caixa[3], interno: texto.slice(raiz[0].length, fim), paths };
 };
