@@ -110,8 +110,13 @@ Apartação (curral): mover primeiro e organizar no destino, tudo numa resposta:
 const ASSUNTO_REBANHO = /\b(gado|rebanho|bois?|vacas?|novilh\w*|bezerr\w*|garrot\w*|tour[oa]s?|cabe[çc]as?|transfer\w*|mand[aeo]\w*|jog[aeo]\w*|pes(ag|ar|ei|ou|e)\w*|apart\w*|curral|categoria\w*|morr\w*|morte|abat\w*|nasc\w*|lotes?|arrobas?|piquetes?|invernadas?|mangas?)\b/i;
 
 /**
+ * O pedido de um turno, como as regras sem IA o leem. `construir` (D-PROD-751) é decidido no servidor, nunca vem do corpo.
+ * @typedef {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }>, construir?: boolean }} PedidoDoTurno
+ */
+
+/**
  * D-PROD-620 — o pedido (ou a conversa recente) é do rebanho? (D-PROD-621: lançamento só leva se for do rebanho ou sem assunto.)
- * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
+ * @param {PedidoDoTurno} entrada
  */
 export const pedidoDoRebanho = (entrada) => instrucoesDoPedido(entrada).includes(INSTRUCAO_REBANHO);
 
@@ -140,7 +145,7 @@ const ESPECIALISTAS = [
 /**
  * D-PROD-621 — as instruções de módulo que vão neste pedido, sempre na mesma ordem (rebanho, estoque, abastecimento,
  * financeiro) para o cache reaproveitar. Conversa não leva nenhuma; lançamento sem assunto reconhecido leva todas.
- * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
+ * @param {PedidoDoTurno} entrada
  */
 export const instrucoesDoPedido = (entrada) => {
   const tipo = tipoDoPedido(entrada);
@@ -211,7 +216,7 @@ const RESPOSTA_CURTA = (t) => String(t ?? '').trim().split(/\s+/).filter(Boolean
  * D-PROD-617 — tipo do pedido, decidido no servidor sem IA (instantâneo).
  * conversa: cumprimento/resumo; consulta: pergunta sobre dados; analise: conta ou comparação;
  * lancamento: um lançamento ou cadastro; complexo: vários passos, apartação, desfazer ou corrigir.
- * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
+ * @param {PedidoDoTurno} entrada
  * @returns {'conversa' | 'consulta' | 'analise' | 'lancamento' | 'complexo'}
  */
 export const tipoDoPedido = (entrada) => {
@@ -245,7 +250,7 @@ export const ESFORCO_DO_TIPO = Object.freeze({ conversa: 'low', consulta: 'low',
 /**
  * D-PROD-611/617 — quanto o modelo pensa em cada chamada, pelo tipo do pedido (`tipoDoPedido`).
  * Perto do fim do prazo cai um degrau, para a resposta caber nos 60 s da função.
- * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
+ * @param {PedidoDoTurno} entrada
  * @param {number} restanteMs
  * @returns {'low' | 'medium' | 'high'}
  */
