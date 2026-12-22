@@ -2,7 +2,7 @@
 
 - **Tarefa:** programa de engenharia, PR 4 (qualidade e testes)
 - **Branch:** `claude/engenharia-04-qualidade`
-- **PR:** (a preencher)
+- **PR:** #788
 
 Sem migração, sem mudança visual e sem regra de negócio nova.
 
