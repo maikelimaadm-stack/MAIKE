@@ -246,6 +246,8 @@ describe('o que a revisão da tela achou', () => {
     const linhas = () => screen.getAllByTestId('uso-linha-celular');
     await waitFor(() => expect(linhas()[0]).toHaveTextContent('Precisa de atenção'));
     expect(linhas()[0]).toHaveTextContent('Ruim');
+    // Daqui em diante é só o serviço: com a tela montada, a fila a atualizaria 200 ms depois, no meio do teste.
+    cleanup();
     const { usoDoStudio } = await import('@/services/usoDoStudioService');
     const quem = { empresa_id: 'emp-1', ambiente: 'real', hoje: '2026-11-16', usuario: { id: 'u1', rotulo: 'Dono' } };
     const modulo = (await usoDoStudio.disponiveis(quem)).find((x) => x.id === id);
