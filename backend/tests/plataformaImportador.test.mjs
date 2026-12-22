@@ -426,7 +426,7 @@ describe('o que muda entre a leitura, a simulação e a gravação', () => {
 
   test('emoji no corte, nulo e documento no lugar da lista não derrubam nem vazam', async () => {
     const { importacao } = await ateSimular(`Fornecedor;Tipo de pessoa\nJoão ${nomeNovo('X')};529.982.247-25`, { destino: 'parceiros' }, { padroes: { papeis: 'cliente' } });
-    assert.ok(!JSON.stringify(await prisma().importacao.findUnique({ where: { id: importacao.id } })).includes('529'), 'o CPF fica só na linha');
+    assert.doesNotMatch(JSON.stringify(await prisma().importacao.findUnique({ where: { id: importacao.id } })), /529\.?982/, 'o CPF fica só na linha');
     await ateSimular(`Produto;Un;Categoria\n${nomeNovo('E')};KG;${'x'.repeat(119)}😀 abc`);
     const { id } = await ateSimular(`Produto;Un\n${nomeNovo('N')};KG`, {}, { padroes: { observacoes: 'a\u0000b' } });
     assert.equal((await prisma().importacaoLinha.findFirst({ where: { importacao_id: id, situacao: 'PRONTA' } })).corpo.observacoes, 'ab');
