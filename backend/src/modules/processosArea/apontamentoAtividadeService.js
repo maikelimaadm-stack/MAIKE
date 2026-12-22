@@ -78,6 +78,8 @@ import {
 } from './apontamentoRecursos.js';
 import { operadorDoLancamento } from './operadorLancamento.js';
 import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
+import { dadosDoApontamento, nomeNaLixeira } from './dadosParaLixeira.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 /** ATIVIDADES-E1: no máximo 20 linhas de produto por lançamento. */
 export const PRODUTOS_POR_APONTAMENTO_MAX = 20;
@@ -467,8 +469,9 @@ const comoRetrato = (a) => ({
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} etapaId
  * @param {{data: string, quantidade?: number|null, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string, operador_id?: string|null, operador_nome?: string|null}} entrada
+ * @param {import('./dadosParaLixeira.js').Restauracao|null} [restauracao] D-PROD-730: a volta da lixeira
  */
-export const lancar = async (contexto, processoId, etapaId, entrada) => {
+export const lancar = async (contexto, processoId, etapaId, entrada, restauracao = null) => {
   const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
   const comLinhas = temLinhas(entrada.produtos) || temLinhas(entrada.maquinas) || temLinhas(entrada.mao_de_obra);
   if (comLinhas && !entrada.operation_id) throw processoAreaInvalido('operation_id_obrigatorio');
@@ -517,6 +520,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
       const movimentos = await lancarLinhas(tx, contexto, auth.clienteId, { processo, etapa, apontamentoId: id, dia: entrada.data, novas, preparo });
       await numerarMovimentos(tx, auth.clienteId, movimentos);
     }
+    await restauracao?.aoGravar(tx, id);
     return {
       acao: 'create',
       entidade: 'ApontamentoAtividade',
@@ -668,6 +672,17 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
     const { etapa, apontamento } = apontamentoDoProcesso(processo, apontamentoId);
     // D-PROD-700: com registro em vigor no diário da máquina, recusa; sem ele, as máquinas saem do serviço.
     const { ehServico, maquinasEncerradas } = await encerrarServicoAoExcluir(tx, auth.clienteId, apontamento.id);
+    await guardarNaLixeira(contexto, tx, {
+      entidade: 'ApontamentoAtividade',
+      id: apontamento.id,
+      nome: nomeNaLixeira([etapa.tipo_atividade_nome, processo.area_nome], apontamento.data),
+      empresaId: processo.empresa_id,
+      dados: {
+        processo_id: processo.id,
+        etapa_id: etapa.id,
+        ...(await dadosDoApontamento(tx, auth.clienteId, apontamento, { onde: { concluiu_etapa: Boolean(apontamento.concluiu_etapa) }, maquinasEncerradas })),
+      },
+    });
     // ATIVIDADES-E1/E2: sem linha de produto, máquina ou mão de obra (nunca teve), sai de verdade. Com linha, é LÓGICO:
     // o histórico do estoque e do custo fica.
     const linhas = (await contarLinhasDoApontamento(tx, auth.clienteId, apontamento.id)) + (await contarRecursosDoApontamento(tx, auth.clienteId, apontamento.id));
