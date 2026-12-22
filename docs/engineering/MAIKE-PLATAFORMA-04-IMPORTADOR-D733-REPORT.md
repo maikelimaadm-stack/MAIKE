@@ -1,7 +1,7 @@
 # Plataforma — importador de planilhas (D-PROD-733)
 
 - **Tarefa:** módulo único, importador
-- **Branch:** `claude/plataforma-03-importador`
+- **Branch:** `claude/plataforma-03-relatorios`
 
 Com migração (só cria três tabelas), sem tela nova e sem mudança visual. Só para quem está em `MAK_STUDIO_LIGADO_PARA`.
 
@@ -87,7 +87,6 @@ Vinte pontos, todos confirmados com prova antes de corrigir, e cada um com teste
 
 **Por que a chamada interna continua contando no limite.** Dava para marcar a chamada dentro do servidor, de um jeito que ninguém de fora imita (como a origem da D-PROD-703), e tirá-la da conta. Foi recusado: uma chamada de gravação faz até cem cadastros, e sem contar eles o limite da sessão valeria cem vezes mais para quem repetisse a chamada. As chamadas do MAK IA também contam. O limite geral não mudou.
 
-## Falta para abrir a PR
+## Falta
 
-- Pôr as três tabelas nos inventários de `scripts/ops/sql-editor/` e em `scripts/deploy/premergeMigrateLib.mjs`, com a data final. Até lá, `sqlEditorBootstrap` acusa as tabelas a mais.
-- A tela.
+- A tela, que vem com a do MAK Studio.

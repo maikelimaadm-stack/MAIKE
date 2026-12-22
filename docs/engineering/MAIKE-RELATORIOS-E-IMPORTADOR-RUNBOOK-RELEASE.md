@@ -19,7 +19,7 @@ RLS ligado, política só para `maike_vercel`, sem acesso de `anon` e `authentic
 
 **Ordem com o merge:** aplicar **antes**: o preflight do deploy exige as quatro tabelas. O código que já está no ar as ignora.
 
-**Se outra migração entrar antes:** refazer as contagens (128 e 129) e o nome e o SHA-256 da anterior.
+**Ordem com a do MAK Studio (registros):** ela entra antes desta e não depende dela, nem esta dela. A guarda aceita o histórico com ela (129 concluídas) ou sem ela (128), e recusa se já houver migração de data posterior. Se qualquer outra entrar antes, refazer as contagens.
 
 ## 1. Trava e duração
 
@@ -29,7 +29,7 @@ RLS ligado, política só para `maike_vercel`, sem acesso de `anon` e `authentic
 
 ```sql
 SELECT (SELECT system_identifier FROM pg_control_system()) AS sid,                                -- 7692130048193495360
-       count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 128 (recontar)
+       count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 129, com a do MAK Studio; 128 sem ela
        count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)  AS ruins        -- 0
   FROM _prisma_migrations;
 SELECT to_regclass('public."Importacao"'), to_regclass('public."RelatorioSalvo"');                 -- nulo, nulo
@@ -58,13 +58,16 @@ BEGIN
   SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL),
          count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)
     INTO n_ok, n_ruim FROM _prisma_migrations;
-  IF n_ok <> 128 OR n_ruim <> 0 THEN
+  IF n_ok NOT IN (128, 129) OR n_ruim <> 0 THEN
     RAISE EXCEPTION 'RELEASE_BLOCKED: histórico com % concluídas e % com falha', n_ok, n_ruim;
+  END IF;
+  IF EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name > '20270130100000_relatorios_e_importador') THEN
+    RAISE EXCEPTION 'RELEASE_BLOCKED: já há migration posterior';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '20270125100000_automacoes_com_condicao'
                    AND checksum = 'df867f4f9fede9dd2bd73c97076c074ad432099f493b8b65aa0e9eaacce6723a'
                    AND finished_at IS NOT NULL AND rolled_back_at IS NULL) THEN
-    RAISE EXCEPTION 'RELEASE_BLOCKED: a anterior não está concluída com o checksum do repositório';
+    RAISE EXCEPTION 'RELEASE_BLOCKED: a das automações não está concluída com o checksum do repositório';
   END IF;
 END $guarda$;
 
@@ -249,7 +252,7 @@ COMMIT;
 ## 4. Depois, somente leitura
 
 ```sql
-SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- 129
+SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,  -- uma a mais que no §2
        count(*) FILTER (WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)  AS ruins        -- 0
   FROM _prisma_migrations;
 SELECT c.relname, c.relrowsecurity,                                                                -- 4 linhas, t, t, f
@@ -282,6 +285,8 @@ O registro em `_prisma_migrations` fica, e uma migração nova formaliza a volta
 
 - aplicar: concluída, 129 no histórico, tabelas vazias, RLS ligado, sem acesso de `anon`;
 - aplicar de novo: recusada pela guarda, sem mudar nada;
+- com a migração de registros do MAK Studio entre as duas (129 antes): aplicada, 130 no histórico;
+- com uma migração de data posterior já no histórico: recusada, sem criar nada;
 - `prisma migrate diff` contra o `schema.prisma`: sem diferença;
 - volta: as tabelas saem e a estrutura do banco fica igual à de antes, linha por linha.
 
