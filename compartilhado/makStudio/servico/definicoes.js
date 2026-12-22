@@ -105,7 +105,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       exigirGuardavel(documento, await contexto(a, id));
       const d = { id, tipo: documento.tipo, nome: String(documento.nome ?? ''), situacao: 'rascunho', rascunho: documento, versao: 1, versao_teste: null, versao_real: null, acesso: { empresas: null, testadores: [] } };
       await a.criarDefinicao(d, acesso.usuario.id);
-      await a.anotar({ acao: 'criar', entidade: 'definicao', id, depois: { nome: d.nome, tipo: d.tipo } });
+      await a.anotar({ acao: 'definicao.criar', entidade: 'Definicao', id, depois: { nome: d.nome, tipo: d.tipo } });
       return { id, versao: 1 };
     }),
 
@@ -116,7 +116,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       exigirGuardavel(nova, await contexto(a, id));
       const mudancas = emResumo(ciclo.comparar(d.rascunho, nova));
       const feito = await gravar(a, acesso, d, versao, { rascunho: nova, nome: String(nova.nome ?? '') });
-      await a.anotar({ acao: 'alterar', entidade: 'definicao', id, depois: { alteracoes: alteracoes.length, mudancas: mudancas.map((m) => m.mensagem).slice(0, 20) } });
+      await a.anotar({ acao: 'definicao.alterar', entidade: 'Definicao', id, depois: { alteracoes: alteracoes.length, mudancas: mudancas.map((m) => m.mensagem).slice(0, 20) } });
       return { ...feito, mudancas };
     }),
 
@@ -131,8 +131,8 @@ export const criarServicoDeDefinicoes = (porta) => {
 
     /** Desfazer, colar ou voltar a uma versão: troca o rascunho inteiro. */
     trocarRascunho: comando('rascunho', 'configurar', async (a, acesso, /** @type {{ operation_id: string, empresa_id?: string, id: string, versao: number, documento?: any, da_versao?: number }} */ { id, versao, documento, da_versao }) => {
-      if ((documento === undefined) === (da_versao === undefined)) throw new RecusaDoStudio('definicao_invalida', 'envie o documento ou a versão para voltar');
       const d = await ler(a, id);
+      if ((documento === undefined) === (da_versao === undefined)) throw new RecusaDoStudio('definicao_invalida', 'envie o documento ou a versão para voltar');
       const antigo = da_versao === undefined ? documento : ((await a.lerVersoes([{ definicao_id: id, numero: da_versao }]))[0] ?? naoAchei('a versão')).documento;
       if (!ehObjeto(antigo) || antigo.tipo !== d.tipo) throw new RecusaDoStudio('definicao_invalida', 'o documento não é deste tipo');
       // Campo criado depois da versão antiga continua na definição, aposentado: há registro com ele.
@@ -144,7 +144,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       exigirGuardavel(novo, await contexto(a, id));
       const mudancas = emResumo(ciclo.comparar(d.rascunho, novo));
       const feito = await gravar(a, acesso, d, versao, { rascunho: novo, nome: String(novo.nome ?? '') });
-      await a.anotar({ acao: 'trocar_rascunho', entidade: 'definicao', id, depois: { da_versao: da_versao ?? null } });
+      await a.anotar({ acao: 'definicao.trocar_rascunho', entidade: 'Definicao', id, depois: { da_versao: da_versao ?? null } });
       return { ...feito, mudancas };
     }),
 
@@ -157,7 +157,7 @@ export const criarServicoDeDefinicoes = (porta) => {
         if (!v) throw new RecusaDoStudio('sem_teste', 'publique primeiro para teste');
         if ((v.documento.integracoes ?? []).some((/** @type {any} */ x) => x.ativa !== false)) throw new RecusaDoStudio('integracao_so_simulada', 'as integrações ainda são simuladas; desligue-as para publicar para todos');
         const feito = await gravar(a, acesso, d, versao, { versao_real: v.numero, situacao: 'publicado' });
-        await a.anotar({ acao: 'publicar', entidade: 'definicao', id, depois: { versao: v.numero, para } });
+        await a.anotar({ acao: 'definicao.publicar', entidade: 'Definicao', id, depois: { versao: v.numero, para } });
         return { ...feito, numero: v.numero };
       }
       const anterior = await a.ultimaVersao(id);
@@ -168,7 +168,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       // Primeiro a trava da definição, depois a versão: dois publicando ao mesmo tempo, um só passa.
       const feito = await gravar(a, acesso, d, versao, { versao_teste: numero, situacao: 'publicado' });
       await a.criarVersao({ definicao_id: id, numero, documento: copia(d.rascunho), criado_por: acesso.usuario.id, criado_em: porta.agora() });
-      await a.anotar({ acao: 'publicar', entidade: 'definicao', id, depois: { versao: numero, para } });
+      await a.anotar({ acao: 'definicao.publicar', entidade: 'Definicao', id, depois: { versao: numero, para } });
       return { ...feito, numero, mudancas: emResumo(r.mudancas) };
     }),
 
@@ -176,7 +176,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       const d = await ler(a, id);
       if (!['publicado', 'desativado', 'arquivado'].includes(situacao) || (situacao !== 'arquivado' && d.versao_teste === null)) throw new RecusaDoStudio('situacao_invalida', 'a definição ainda não tem versão publicada');
       const feito = await gravar(a, acesso, d, versao, { situacao });
-      await a.anotar({ acao: 'situacao', entidade: 'definicao', id, antes: { situacao: d.situacao }, depois: { situacao } });
+      await a.anotar({ acao: 'definicao.situacao', entidade: 'Definicao', id, antes: { situacao: d.situacao }, depois: { situacao } });
       return feito;
     }),
 
@@ -188,7 +188,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       if ((await a.pessoasQueExistem(quem)).length !== quem.length) naoAchei('a pessoa');
       const d = await ler(a, id);
       const feito = await gravar(a, acesso, d, versao, { acesso: { empresas: empresas && [...new Set(empresas)], testadores: quem } });
-      await a.anotar({ acao: 'acesso', entidade: 'definicao', id, antes: { empresas: d.acesso.empresas, testadores: d.acesso.testadores.length }, depois: { empresas, testadores: quem.length } });
+      await a.anotar({ acao: 'definicao.acesso', entidade: 'Definicao', id, antes: { empresas: d.acesso.empresas, testadores: d.acesso.testadores.length }, depois: { empresas, testadores: quem.length } });
       return feito;
     }),
 
@@ -202,13 +202,12 @@ export const criarServicoDeDefinicoes = (porta) => {
       return { definicao, publicacao: ciclo.paraPublicar(definicao.rascunho, (await a.ultimaVersao(id))?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id) };
     }),
 
-    /** O que mudou entre duas versões; sem `ate`, até o rascunho. @param {any} quem @param {{ id: string, de: number, ate?: number }} p */
+    /** O que mudou entre duas versões: sem `de`, desde a última publicada; sem `ate`, até o rascunho. @param {any} quem @param {{ id: string, de?: number, ate?: number }} p */
     comparar: (quem, { id, de, ate }) => porta.transacao(quem, async (a, acesso) => {
       exigir(acesso, 'visualizar');
       const d = await ler(a, id);
-      const lidas = await a.lerVersoes([de, ate].filter((n) => n !== undefined).map((numero) => ({ definicao_id: id, numero: /** @type {number} */ (numero) })));
-      const doc = (/** @type {number} */ n) => (lidas.find((v) => v.numero === n) ?? naoAchei('a versão')).documento;
-      return { mudancas: ciclo.comparar(doc(de), ate === undefined ? d.rascunho : doc(ate)) };
+      const doc = async (/** @type {number|undefined} */ n) => ((n === undefined ? await a.ultimaVersao(id) : (await a.lerVersoes([{ definicao_id: id, numero: n }]))[0]) ?? naoAchei('a versão')).documento;
+      return { mudancas: ciclo.comparar(await doc(de), ate === undefined ? d.rascunho : await doc(ate)) };
     }),
 
     /**

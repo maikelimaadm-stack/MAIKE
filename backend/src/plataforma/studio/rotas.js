@@ -3,7 +3,7 @@
  *
  *  GET   /studio/definicoes                 tudo o que existe, sem os documentos
  *  GET   /studio/definicoes/:id             a definição, o que mudaria ao publicar e as versões
- *  GET   /studio/definicoes/:id/comparar    o que mudou entre duas versões (sem `ate`, até o rascunho)
+ *  GET   /studio/definicoes/:id/comparar    o que mudou: `de` (sem ele, a última publicada) até `ate` (sem ele, o rascunho)
  *  POST  /studio/definicoes/simular         confere um documento ou alterações, sem guardar
  *  POST  /studio/definicoes                 cria (documento, ou tipo e nome, com alterações por cima)
  *  PATCH /studio/definicoes/:id             altera o rascunho pela lista fechada de alterações
@@ -47,7 +47,7 @@ export const registrarRotasDoStudio = async (app, porta) => {
 
   app.get('/studio/definicoes', { ...ver, schema: { querystring: objeto([], {}) } }, responder(async (r) => ({ definicoes: await definicoes.listar(r.contexto) })));
   app.get('/studio/definicoes/:id', { ...ver, schema: { params: COM_ID, querystring: objeto([], {}) } }, responder((r) => definicoes.abrir(r.contexto, r.params.id)));
-  app.get('/studio/definicoes/:id/comparar', { ...ver, schema: { params: COM_ID, querystring: objeto(['de'], { de: NUMERO, ate: NUMERO }) } }, responder((r) => definicoes.comparar(r.contexto, { ...r.query, id: r.params.id })));
+  app.get('/studio/definicoes/:id/comparar', { ...ver, schema: { params: COM_ID, querystring: objeto([], { de: NUMERO, ate: NUMERO }) } }, responder((r) => definicoes.comparar(r.contexto, { ...r.query, id: r.params.id })));
   app.post('/studio/definicoes/simular', { ...configurar, schema: { body: objeto([], { id: ID, ...NASCER }) } }, responder((r) => definicoes.simular(r.contexto, r.body)));
 
   app.post('/studio/definicoes', { ...configurar, schema: { body: objeto(['operation_id'], { ...GRAVA, ...NASCER }) } }, responder(async (r, reply) => {

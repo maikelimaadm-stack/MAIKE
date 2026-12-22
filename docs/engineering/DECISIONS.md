@@ -16586,4 +16586,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
+## D-PROD-740 — MAK Studio: a base de definições (rascunho, versões e publicação)
+
+**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (2 tabelas novas), sem tela · **Base:** D-PROD-730, D-PROD-03
+
+- **Contexto:** o MAK Studio cria módulos e aplicativos sem programar. A definição é um documento declarativo, com campos, regras e telas de uma lista fechada; nada dela vira código, SQL ou tabela nova.
+- **Decisão:** (1) o núcleo e o serviço moram em `compartilhado/makStudio/`, sem importar nada do MAIKE, e falam com o sistema por uma porta (`backend/src/plataforma/porta/studio.js`); (2) `Definicao` guarda o rascunho e o que está publicado; `DefinicaoVersao` guarda cada documento publicado, com número e sha256, e o servidor nunca o altera; (3) `tipo` é conferido no serviço, sem lista no banco, para relatório, automação e indicador usarem a mesma base sem migração; (4) publicar para teste cria a versão, e publicar para todos só promove a que já está em teste; (5) toda gravação leva `operation_id` e a `versao` que a pessoa viu; o recibo não guarda o documento.
+- **Acesso:** tela `mak-studio` (`visualizar`, `configurar`, `publicar`). Cada módulo criado tem a própria linha, `studio:<id>`, com `grupos: { <grupo>: 'ver' | 'editar' }` para campo restrito; quem não vê o campo recebe só o aviso de que ele existe.
+- **Assistente:** três operações no catálogo, iguais para todos os tipos: `studio.definicao.criar`, `.alterar` e `.publicar`. A IA propõe; quem confirma e publica é a pessoa.
+- **Desligado:** sem `MAK_STUDIO_LIGADO_PARA`, as rotas recusam e o catálogo do assistente não mostra o Studio. Com a chave e sem a tabela, a recusa diz que falta a atualização do banco.
+- **Alternativa recusada:** uma tabela nova por módulo criado. Pediria DDL a cada publicação, com o usuário do servidor dono de tabela.
+- **Fora desta PR:** registros, formulários, listas, uso no aparelho, aplicativos na tela e item de menu.
+- **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
+- **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
+
 <!-- Próxima decisão: D-PROD-657 -->

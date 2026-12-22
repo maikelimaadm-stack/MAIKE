@@ -27,15 +27,15 @@ export const MODULO_STUDIO = Object.freeze({
     { id: 'studio.definicao.abrir', tipo: 'leitura', descricao: 'Abre uma definição: o rascunho, o que falta para publicar, o que mudaria e as versões.', rota: { metodo: 'GET', url: '/studio/definicoes/:id' }, permissao: perm('ver', 'visualizar') },
     {
       id: 'studio.definicao.criar', tipo: 'edicao', descricao: 'Cria uma definição em rascunho: mande o documento, ou o tipo e o nome, com alterações por cima se quiser. Não publica.',
-      rota: { metodo: 'POST', url: '/studio/definicoes' }, permissao: perm('configurar', 'configurar'), recibo: recibo(OPERACOES_DA_DEFINICAO.criar), auditoria: ['criar'],
+      rota: { metodo: 'POST', url: '/studio/definicoes' }, permissao: perm('configurar', 'configurar'), recibo: recibo(OPERACOES_DA_DEFINICAO.criar), auditoria: ['definicao.criar'],
     },
     {
       id: 'studio.definicao.alterar', tipo: 'edicao', descricao: 'Muda o rascunho por uma lista de alterações, com a versão que foi lida. Quem usa a versão publicada não vê a mudança.',
-      rota: { metodo: 'PATCH', url: '/studio/definicoes/:id' }, permissao: perm('configurar', 'configurar'), recibo: recibo(OPERACOES_DA_DEFINICAO.alterar), auditoria: ['alterar'],
+      rota: { metodo: 'PATCH', url: '/studio/definicoes/:id' }, permissao: perm('configurar', 'configurar'), recibo: recibo(OPERACOES_DA_DEFINICAO.alterar), auditoria: ['definicao.alterar'],
     },
     {
       id: 'studio.definicao.publicar', tipo: 'edicao', descricao: 'Publica: para teste, cria uma versão nova; para todos, promove a versão que já está em teste.',
-      rota: { metodo: 'POST', url: '/studio/definicoes/:id/publicar' }, permissao: perm('publicar', 'publicar'), recibo: recibo(OPERACOES_DA_DEFINICAO.publicar), auditoria: ['publicar'],
+      rota: { metodo: 'POST', url: '/studio/definicoes/:id/publicar' }, permissao: perm('publicar', 'publicar'), recibo: recibo(OPERACOES_DA_DEFINICAO.publicar), auditoria: ['definicao.publicar'],
     },
   ],
   eventos: [],

@@ -119,8 +119,8 @@ describe('definições', () => {
     const versoes = await prisma().definicaoVersao.findMany({ where: { definicao_id: d.id }, orderBy: { numero: 'asc' } });
     assert.equal(versoes.length, 3);
     for (const v of versoes) assert.equal(v.sha256, createHash('sha256').update(textoEstavel(v.documento)).digest('hex'));
-    const trilha = await prisma().auditLog.findMany({ where: { cliente_id: A.c, entidade: 'definicao', entidade_id: d.id }, orderBy: { createdAt: 'asc' } });
-    assert.deepEqual(trilha.map((l) => l.acao), ['criar', 'publicar', 'alterar', 'publicar', 'publicar', 'trocar_rascunho', 'publicar']);
+    const trilha = await prisma().auditLog.findMany({ where: { cliente_id: A.c, entidade: 'Definicao', entidade_id: d.id }, orderBy: { createdAt: 'asc' } });
+    assert.deepEqual(trilha.map((l) => l.acao), ['criar', 'publicar', 'alterar', 'publicar', 'publicar', 'trocar_rascunho', 'publicar'].map((x) => `definicao.${x}`));
     assert.ok(trilha.every((l) => l.usuario_id === A.usuario.id));
   });
 
