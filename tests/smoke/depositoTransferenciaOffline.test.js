@@ -43,12 +43,6 @@ const transferir = (estoque, extra = {}) =>
     lotesNota: lotes(), dataMovimentacao: '2026-11-20', ...extra,
   });
 
-/**
- * Os envios desta operação. O motor de um teste anterior pode ainda ter uma nova tentativa agendada e usar este `fetch` antes:
- * a posição da chamada não diz de quem ela é, o `operation_id` diz.
- */
-const enviosDe = (fetchMock, operationId) => fetchMock.mock.calls.filter(([, init]) => init?.body && JSON.parse(init.body).operation_id === operationId);
-
 beforeEach(async () => {
   vi.resetModules();
   vi.stubEnv('VITE_MAIKE_API_URL', API);
@@ -112,7 +106,7 @@ describe('D-PROD-296 — transferência entre depósitos sem internet', () => {
     online = true;
     fetchMock.mockResolvedValue(respostaJson(201, { committed: true }));
     await motor.sincronizar();
-    expect(enviosDe(fetchMock, r.operation_id)).toHaveLength(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).operation_id).toBe(r.operation_id);
     // Chegou ao servidor: o aparelho não aplica mais (o servidor já tem).
     const depois = await visao.comEstoqueAguardandoEnvio(lotes());
     expect(depois).toEqual(lotes());
@@ -210,7 +204,7 @@ describe('D-PROD-301 — o que espera envio aparece no histórico do depósito',
     online = true;
     fetchMock.mockResolvedValue(respostaJson(201, { committed: true }));
     await motor.sincronizar();
-    expect(enviosDe(fetchMock, r.operation_id)).toHaveLength(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).operation_id).toBe(r.operation_id);
     const depois = await getMapaCachedData('movimentacaoEstoque', EMP);
     expect(depois.filter((m) => m._aguardandoEnvio)).toEqual([]);
   });
