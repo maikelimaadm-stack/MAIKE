@@ -7,13 +7,14 @@ import { describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Dec, arredondar, dec, piso, somar } from '../src/modules/financeiro/decimalFinanceiro.js';
-import { distribuirPercentuais, maioresRestos, ratearCabecalho } from '../src/modules/financeiro/operacaoFinanceiraPlano.js';
+import { distribuirPercentuais, maioresRestos, planejarCustoLiquido, ratearCabecalho } from '../src/modules/financeiro/operacaoFinanceiraPlano.js';
 import { consumirCustoMedio, consumirPorLote, ordenarFefo, ordenarFifo } from '../src/modules/estoqueFisico/estoqueFisicoMotor.js';
 import { efeitoComDespesas, ratearDespesas } from '../src/modules/estoqueEntradas/entradaEstoqueRegras.js';
 import { converterQuantidade } from '../src/modules/produtos/produtoUnidadesConversao.js';
 import { repartirProporcional } from '../src/modules/rebanhoLedger/proporcional.js';
 import * as tela from '../../src/lib/rateioCabecalho.js';
 import * as dd from '../../src/lib/dinheiroDecimal.js';
+import { normalizarAjuste } from '../src/modules/financeiro/valoresAquisicao.js';
 import { paraTodo } from './gerador.mjs';
 
 const T = Date.UTC(2027, 0, 1);
@@ -74,6 +75,66 @@ describe('dinheiro: distribuição', () => {
       const q = linhas[i].quantidade_estoque; const e = efeitoComDespesas({ quantidadeEstoque: q, custoKg: arredondar(linhas[i].valor_total.dividedBy(q), 8), valorTotal: linhas[i].valor_total }, p);
       assert.ok(e.custoKg.times(q).minus(e.valorMovimento).abs().lte(q.times('0.000000005')));
     });
+  });
+});
+
+describe('compra: desconto, acréscimo e despesas (D-PROD-672)', () => {
+  /** Texto do valor nas casas pedidas, ou nulo. */
+  const t = (x, casas) => (x === null || x === undefined ? null : dec(x).toFixed(casas));
+  paraTodo('servidor = tela em cada linha, no custo e na recusa; Σ líquido = bruto − descontos + acréscimos + despesas do documento', (g) => {
+    const casas = g.um([0, 2, 3]);
+    const valor = (max) => g.decimal(max, casas).toFixed(casas);
+    const positivo = (max) => new Dec(g.int(1, max * 10 ** casas)).dividedBy(new Dec(10).pow(casas)).toFixed(casas);
+    const pct = (max) => g.decimal(max, 6).toFixed(6);
+    const ajuste = (base) => (g.chance(0.6) ? null : g.chance(0.5) ? { tipo: 'PERCENTUAL', percentual: pct(g.chance(0.05) ? 100 : 30) } : { tipo: 'VALOR', valor: valor(Math.max(1, Number(base) * 0.4)) });
+    const itens = g.lista(1, 12, (i) => {
+      const bruto = positivo(5000);
+      const mercadoria = g.chance(0.75);
+      return {
+        ordem: i + 1, tipo_item: mercadoria ? 'MERCADORIA' : 'SERVICO', valor_total: bruto, desconto: ajuste(bruto), acrescimo: ajuste(bruto),
+        quantidade_estoque: mercadoria ? g.decimal(3000, 4).plus('0.0001').toFixed(4) : null, unidade_estoque: mercadoria ? 'KG' : null,
+      };
+    });
+    const direcao = g.um(['PAGAR', 'PAGAR', 'RECEBER']);
+    const temMercadoria = itens.some((i) => i.tipo_item === 'MERCADORIA');
+    const despesas = direcao === 'PAGAR' && temMercadoria && g.chance(0.5)
+      ? g.lista(1, 4, () => ({ valor: positivo(800), criterio: g.um(['VALOR', 'QUANTIDADE']), cobranca: g.um(['NESTE_DOCUMENTO', 'FORA_DO_DOCUMENTO']) })) : [];
+    const geral = { valor_desconto: '0', valor_acrescimo: '0', desconto_percentual: null, acrescimo_percentual: null };
+    if (g.chance(0.5)) Object.assign(geral, g.chance(0.5) ? { desconto_percentual: pct(40) } : { valor_desconto: valor(900) });
+    if (g.chance(0.4)) Object.assign(geral, g.chance(0.5) ? { acrescimo_percentual: pct(40) } : { valor_acrescimo: valor(900) });
+
+    const daTela = tela.ratearCabecalho({ direcao, casas, ...geral, despesas, itens });
+    const zeroPct = (p) => (p && dec(p).gt(0) ? dec(p) : null);
+    /** @type {any} */
+    let doServidor = null;
+    let recusa = null;
+    try {
+      doServidor = planejarCustoLiquido(
+        { direcao, valor_desconto: dec(geral.valor_desconto), valor_acrescimo: dec(geral.valor_acrescimo), desconto_percentual: zeroPct(geral.desconto_percentual), acrescimo_percentual: zeroPct(geral.acrescimo_percentual), despesas: despesas.map((d) => ({ ...d, valor: dec(d.valor) })) },
+        itens.map((i, k) => ({ ...i, produto_id: `p${k}`, valor_total: dec(i.valor_total), quantidade_estoque: i.quantidade_estoque === null ? null : dec(i.quantidade_estoque), desconto: normalizarAjuste(i.desconto, 'desconto'), acrescimo: normalizarAjuste(i.acrescimo, 'acrescimo') })),
+        casas,
+      );
+    } catch (e) {
+      if (!e.details) throw e;
+      recusa = e.details;
+    }
+    // O teto do valor de estoque é regra só do servidor: a tela não o confere.
+    if (recusa && !['item_liquido_nao_positivo', 'custo_kg_nao_representavel'].includes(recusa.reason)) return;
+    if (recusa || daTela.erro) {
+      assert.deepEqual([daTela.erro?.field, daTela.erro?.reason, daTela.erro?.details.indice], [recusa?.field, recusa?.reason, recusa?.indice], 'a mesma recusa, na mesma linha');
+      return;
+    }
+    doServidor.itens.forEach((l, i) => {
+      const x = daTela.itens[i];
+      for (const campo of ['valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas', 'valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'custo_total']) {
+        assert.equal(x[campo], t(l[campo], casas), `${campo} da linha ${i + 1}`);
+      }
+      assert.equal(x.custo_kg, t(l.custo_kg, 8), `custo por unidade da linha ${i + 1}`);
+      assert.ok(dec(l.valor_liquido).gt(0));
+    });
+    const soma = (campo) => somar(doServidor.itens.map((l) => l[campo]));
+    assert.ok(soma('valor_liquido').eq(soma('valor_total').minus(soma('valor_desconto_item')).minus(doServidor.desconto_geral).plus(soma('valor_acrescimo_item')).plus(doServidor.acrescimo_geral).plus(doServidor.despesas_documento)), 'nada some no rateio');
+    assert.ok(doServidor.despesas_documento.plus(doServidor.despesas_externas).eq(somar(despesas.map((d) => dec(d.valor)))), 'a despesa inteira foi rateada');
   });
 });
 
