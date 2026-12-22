@@ -211,7 +211,7 @@ test.describe('no monitor', () => {
   test('o Início ocupa a largura toda', async ({ page }) => {
     await page.goto('/inicio');
     await esperarTela(page, page.getByText('Rebanho por categoria'));
-    for (const [width, height] of [[1180, 820], [1366, 768], [1499, 850], [1500, 850], [1536, 730], [1920, 950], [2560, 1300]]) {
+    for (const [width, height] of [[1180, 820], [1339, 768], [1340, 768], [1366, 768], [1499, 850], [1500, 850], [1536, 730], [1920, 950], [2560, 1300]]) {
       await page.setViewportSize({ width, height });
       await expect.poll(() => page.evaluate(() => {
         const lados = (/** @type {string} */ s) => /** @type {Element} */ (document.querySelector(s)).getBoundingClientRect();

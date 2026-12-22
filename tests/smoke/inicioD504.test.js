@@ -200,7 +200,7 @@ describe('D-PROD-504 — tela Início', () => {
     // Todo desenho da grade usa só os cartões que estão na tela, e usa todos eles.
     const todos = ['serie', 'hoje', 'categorias', 'pastos', 'estoque', 'peso'];
     const grades = [...css.matchAll(/\.mk-inicio__grade(?:\[data-sem="([^"]+)"\])? \{[^}]*grid-template-areas:([^;]+);/g)];
-    expect(grades).toHaveLength(8);
+    expect(grades).toHaveLength(10);
     for (const [, sem = '', areas] of grades) {
       const fora = sem.split(' ').filter(Boolean);
       expect([...new Set(areas.match(/[a-z]+/g))].sort()).toEqual(todos.filter((c) => !fora.includes(c)).sort());

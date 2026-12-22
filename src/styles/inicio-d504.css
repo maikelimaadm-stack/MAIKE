@@ -93,6 +93,17 @@
     grid-template-areas: "serie serie hoje" "categorias pastos pastos";
   }
 }
+/* notebook: o peso cabe embaixo das categorias, e nenhum cartão estica até a altura do vizinho */
+@media (min-width: 1340px) and (max-width: 1499px) {
+  .mk-inicio__grade {
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "serie serie hoje" "categorias pastos estoque" "peso pastos estoque";
+  }
+  .mk-inicio__grade[data-sem="peso"] {
+    grid-template-rows: auto auto;
+    grid-template-areas: "serie serie hoje" "categorias pastos estoque";
+  }
+}
 @media (min-width: 1500px) {
   .mk-inicio__grade {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -200,6 +211,11 @@
 .mk-inicio__medidor { grid-column: 1 / -1; position: relative; height: 8px; margin: 9px 0 8px; background: var(--mk-inicio-trilho); border-radius: 999px; }
 .mk-inicio__medidor i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--ds-acento); }
 .mk-inicio__medidor u { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ds-texto-2); border-radius: 999px; }
+
+@media (min-width: 1340px) and (max-width: 1499px) {
+  .mk-inicio__serie-fig { grid-template-rows: minmax(130px, 1fr) auto; }
+  .mk-inicio__grade:not([data-sem]) .mk-inicio__pesos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
 
 /* Monitor largo: as linhas respiram um pouco mais, para a tela não terminar na metade */
 @media (min-width: 1800px) {
