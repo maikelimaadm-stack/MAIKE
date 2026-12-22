@@ -16712,4 +16712,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
 
+## D-PROD-735 — A tela da lixeira, a volta da organização e os 30 dias nos textos
+
+**Data:** 2026-12-22 · **Tipo:** visual e configuração (site, Android e iPhone; servidor com um campo a mais), sem migração · **Base:** D-PROD-730, D-PROD-512, D-PROD-567, D-PROD-729
+
+- **Contexto:** o servidor já guarda por 30 dias o que é excluído (D-PROD-730), mas ninguém via nem restaurava. O proprietário aprovou a imagem da tela em 22/12 ("Pode levar a lixeira").
+- **Decisão:** (1) a tela é uma lista do modelo base 1 em Administração → Lixeira: Registro, Tipo, Quem excluiu, Excluído em, Prazo para voltar e Restaurar; no celular, linhas agrupadas pelo dia. Fala sempre em "prazo para voltar", porque a remoção definitiva continua desligada. (2) Não há permissão nova: vê a tela quem pode excluir alguma coisa, e o servidor devolve só os tipos que a pessoa pode excluir. Por isso ela não aparece em Permissões e abre o módulo Administração mesmo para quem não o tem. (3) O que volta igual restaura num toque; o que é lançado de novo (estoque, financeiro, atividade, máquina) pergunta antes, porque mexe no saldo. (4) Excluir organização passa a oferecer "Guardar por 30 dias" (padrão) ou "Excluir agora, sem volta"; na volta, o dono entra com login e senha e toca em Restaurar organização. A senha fica só na memória da tela. (5) Privacidade, Termos, Excluir conta e Suporte dizem o que passou a acontecer, com vigência nova.
+- **Motor base 1 (tudo opcional):** `acao` na coluna que só tem o botão da linha (sem nome à vista, sem menu e fora dos filtros), `depois` no filtro da tela (pílula depois das de coluna) e `cardsNota` (aviso curto na linha do celular). O filtro de data passa a aceitar a data com a hora.
+- **Servidor:** `GET /lixeira` devolve `total` na primeira página. A remoção definitiva, ainda desligada, espera uma hora depois do prazo, para não disputar com uma restauração no último instante.
+- **Alternativa recusada:** uma permissão "ver a lixeira". Seria mais uma coisa a marcar, e quem exclui sem querer é justamente quem precisa achar.
+- **R14/R15/R16:** a mesma tela nos três. No iPhone, a confirmação e os filtros são os do sistema, com SF Symbol `arrow.uturn.backward`. O Android recebe pela atualização automática; o iPhone, no próximo build.
+- **Fora:** ligar a remoção definitiva (`LIXEIRA_REMOCAO_LIGADA`), que pede um sim próprio do proprietário.
+- **Reversão:** reverter o commit. O servidor continua guardando.
+- **Testes:** `lixeiraTelaD735`, `minhaContaExcluirD512`, `loginTela`, `lixeira.test.mjs` e a imagem `lixeira` nos testes visuais. Relatório: [`MAIKE-LIXEIRA-TELA-D735-REPORT.md`](./MAIKE-LIXEIRA-TELA-D735-REPORT.md).
+
 <!-- Próxima decisão: D-PROD-657 -->

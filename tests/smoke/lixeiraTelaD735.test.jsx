@@ -124,6 +124,30 @@ describe('D-PROD-735 — a tela da lixeira no computador', () => {
     expect(screen.getAllByTestId('b1-row')).toHaveLength(9);
   });
 
+  it('dois cliques abrem o registro, só leitura, com o Restaurar', async () => {
+    await montar();
+    fireEvent.doubleClick(linha('Roçadeira costal'));
+    const ficha = await screen.findByTestId('lixeira-ficha');
+    expect([...ficha.querySelectorAll('input')].map((i) => [i.value, i.readOnly])).toEqual([
+      ['Roçadeira costal', true], ['Bem', true], ['Dono', true], [expect.stringMatching(/^05\/11\/2026 /), true], ['19 dias', true],
+    ]);
+    fireEvent.click(within(ficha).getByTestId('lixeira-restaurar-x7'));
+    await waitFor(() => expect(screen.queryByTestId('lixeira-ficha')).toBeNull());
+    expect(restauradas()).toEqual(['/lixeira/x7/restaurar']);
+  });
+
+  it('"Restaurados" mostra quem restaurou, sem o botão', async () => {
+    Object.assign(itens[7], { situacao: 'RESTAURADO', pode_restaurar: false, dias_restantes: null, restaurado_em: '2026-11-14T12:00:00.000Z', restaurado_por: { id: 'u1', nome: 'Dono' } });
+    await montar();
+    fireEvent.click(screen.getByRole('combobox', { name: 'Filtrar por situação' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Restaurados' }));
+    await waitFor(() => expect(screen.getAllByTestId('b1-row')).toHaveLength(1));
+    expect(within(linha('Campo Bom')).getByText('Dono')).toBeTruthy();
+    expect(screen.getByText('1 item restaurado')).toBeTruthy();
+    expect(screen.queryByTestId('lixeira-restaurar-x8')).toBeNull();
+    expect(lidas().at(-1).query).toMatchObject({ situacao: 'restaurados' });
+  });
+
   it('o que não volta não tem Restaurar', async () => {
     await montar();
     expect(screen.queryByTestId('lixeira-restaurar-x4')).toBeNull();

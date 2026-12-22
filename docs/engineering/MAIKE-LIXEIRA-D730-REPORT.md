@@ -52,7 +52,7 @@ Vê e restaura quem pode excluir aquele tipo naquela fazenda. O item de outro cl
 
 ## O que falta
 
-- **Tela**, em site, iPhone e Android, num menu que já existe, com os textos de Privacidade e de Excluir organização: PR 2, depois do Base1 na main.
+- **Tela**, em site, iPhone e Android, com os textos de Privacidade e de Excluir organização: ver [o relatório da tela](./MAIKE-LIXEIRA-TELA-D735-REPORT.md).
 - **Ligar a remoção definitiva:** só com o sim do proprietário.
 - O que foi excluído antes desta versão não está na lixeira.
 
