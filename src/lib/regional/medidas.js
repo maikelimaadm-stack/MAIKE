@@ -125,3 +125,14 @@ export const medidaNaTela = (valor, unidadeGravada, opcoes = { minimumFractionDi
   const n = para === unidadeGravada ? Number(valor) : Number(converterMedida(valor, unidadeGravada, para, opcoes.maximumFractionDigits ?? 4));
   return `${numeroNaTela(n, opcoes)} ${UNIDADES[para].simbolo}`;
 };
+
+/**
+ * Distância medida no mapa: metros inteiros até 1 km e quilômetros daí em diante (pés e milhas no imperial).
+ * @param {number} metros @param {{ soMenor?: boolean }} [opcoes] `soMenor`: nunca passa para km ou milha (o lado de um desenho)
+ */
+export const distanciaNaTela = (metros, { soMenor = false } = {}) => {
+  const m = metros > 0 ? metros : 0;
+  const imperial = sistemaDeMedidas() === 'imperial';
+  const naMaior = imperial ? m >= 1609.344 : m >= 1000;
+  return naMaior && !soMenor ? medidaNaTela(m / 1000, 'km', { maximumFractionDigits: 2 }) : medidaNaTela(imperial ? m : Math.round(m), 'm', { maximumFractionDigits: 0 });
+};

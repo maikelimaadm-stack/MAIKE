@@ -45,7 +45,7 @@ import {
   usarFormatoDaEmpresa,
 } from "@/lib/regional/formato";
 import { fusosDeOutrosPaises, horaDoFuso } from "@/lib/regional/fusos";
-import { ARROBAS, UNIDADES, converterMedida, medidaNaTela, sistemaDeMedidas } from "@/lib/regional/medidas";
+import { ARROBAS, UNIDADES, converterMedida, distanciaNaTela, medidaNaTela, sistemaDeMedidas } from "@/lib/regional/medidas";
 import { CASAS_DA_MOEDA, LOCALES_DO_PERFIL, PAISES, sugestaoDoPais } from "@/lib/regional/paises";
 import { reiniciarPreferenciasRegionais, salvarPreferenciaRegional, usarPessoaRegional } from "@/lib/regional/preferencias";
 import { CATALOGO_PADRAO, ROTULO_LOCALE, ROTULO_PAIS } from "@/services/operacaoFinanceiraService";
@@ -339,10 +339,13 @@ describe("medidas", () => {
 
   it("métrico no Brasil e na Austrália; imperial nos Estados Unidos; a pessoa pode trocar", () => {
     expect(medidaNaTela(1250.5, "ha")).toBe("1.250,50 ha");
+    expect([distanciaNaTela(0), distanciaNaTela(999.6), distanciaNaTela(1234.5), distanciaNaTela(1234.5, { soMenor: true })]).toEqual(["0 m", "1.000 m", "1,23 km", "1.235 m"]);
     empresaDe("AU");
     expect(sistemaDeMedidas()).toBe("metrico");
     empresaDe("US");
     expect(medidaNaTela(100, "ha")).toBe("247.11 ac");
+    // a régua do mapa
+    expect([distanciaNaTela(0), distanciaNaTela(100), distanciaNaTela(1609.344), distanciaNaTela(3218.688, { soMenor: true })]).toEqual(["0 ft", "328 ft", "1 mi", "10,560 ft"]);
     usarPessoaRegional("c1:u1");
     salvarPreferenciaRegional("medidas", "metrico");
     expect(medidaNaTela(100, "ha")).toBe("100.00 ha");

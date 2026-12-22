@@ -2,7 +2,7 @@
  * D-PROD-386/388 — regras puras do relatório "Estoque atual": números no padrão brasileiro, o cabeçalho da empresa,
  * a porcentagem do resumo e o texto dos filtros. Os números chegam do servidor como texto decimal com ponto ("1234.5000").
  */
-import { dataNaTela, dinheiroNaTela, horaNaTela, numeroNaTela } from "./regional/formato.js";
+import { casasDaEmpresa, dataNaTela, dinheiroNaTela, horaNaTela, numeroNaTela } from "./regional/formato.js";
 
 /** @param {unknown} texto */
 const numero = (texto) => {
@@ -14,7 +14,7 @@ const numero = (texto) => {
 export const formatarSaldo = (texto) => numeroNaTela(numero(texto), { maximumFractionDigits: 4 });
 
 /** Valor com 2 casas, sem o símbolo ("13.515,00"): o "(R$)" fica no título da coluna. @param {unknown} texto */
-export const formatarValor = (texto) => numeroNaTela(numero(texto), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const formatarValor = (texto) => numeroNaTela(numero(texto), { minimumFractionDigits: casasDaEmpresa(), maximumFractionDigits: casasDaEmpresa() });
 
 /** Valor com o símbolo ("R$ 13.515,00"), para subtotal e total. @param {unknown} texto */
 export const formatarReais = (texto) => dinheiroNaTela(numero(texto));
