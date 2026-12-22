@@ -5,6 +5,7 @@ import { useCamposEmUso } from "./CamposEmUso";
 import { avisoDaAprovacao, envioParado } from "@/domain/makStudio/usoNaTela";
 import { usoDoStudio } from "@/services/usoDoStudioService";
 import { ICONE_DA_ACAO, ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
+import { useCelular } from "@/components/common/MobileSheet";
 import { t } from "@/lib/i18n";
 import { entradaInicial, formularioDoRegistro } from "../../../compartilhado/makStudio/tela.js";
 
@@ -26,6 +27,7 @@ const SEM_ACOES = /** @type {string[]} */ ([]);
  */
 export default function RegistroDoModulo({ modulo, quem, registro, editando, formId, aoSalvar }) {
   const def = modulo.documento;
+  const celular = useCelular();
   const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ ({}));
   const [copias, setCopias] = useState(/** @type {Record<string, any>} */ ({}));
   const [secao, setSecao] = useState("");
@@ -72,7 +74,8 @@ export default function RegistroDoModulo({ modulo, quem, registro, editando, for
   const parado = envioParado(registro) ? registro._motivo || t("studio.envioParado", "O servidor não aceitou a última mudança. Corrija e salve de novo, ou descarte em Sincronização.") : null;
   return (
     <div className="mk-uso__registro" data-testid="uso-registro">
-      {quem.ambiente === "teste" ? <AvisoDeTeste /> : null}
+      {/* No tablet e no computador o aviso já está no topo, também com o registro aberto. */}
+      {celular && quem.ambiente === "teste" ? <AvisoDeTeste /> : null}
       {registro && !editando ? <div className="mk-uso__situacao"><SeloDoRegistro registro={registro} /></div> : null}
       {parado || motivo ? (
         <p className="mk-uso__nota is-erro" role="status">

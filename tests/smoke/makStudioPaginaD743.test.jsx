@@ -156,9 +156,9 @@ describe('em branco, como na primeira vez de verdade', () => {
     await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('&teste=1&lancar=1'));
     const [criado] = await servidor.defs.listar(servidor.EU);
     expect([criado.nome, criado.versao_teste, criado.versao_real]).toEqual(['Controle de madeira', 1, null]);
-    // O rótulo fica como foi digitado, e o código sai dele.
+    // O rótulo fica como foi digitado, e o código sai dele; o tipo nasce do nome.
     const { definicao } = await servidor.defs.abrir(servidor.EU, criado.id);
-    expect(definicao.rascunho.campos.map((c) => [c.id, c.rotulo])).toEqual([['c_data', 'Data'], ['c_quantidade', 'Quantidade'], ['c_responsavel', 'Responsável']]);
+    expect(definicao.rascunho.campos.map((c) => [c.id, c.rotulo, c.tipo])).toEqual([['c_data', 'Data', 'data'], ['c_quantidade', 'Quantidade', 'quantidade'], ['c_responsavel', 'Responsável', 'vinculo']]);
   });
 });
 

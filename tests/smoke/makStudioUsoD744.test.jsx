@@ -286,7 +286,9 @@ describe('o que a revisão da tela achou', () => {
     await abrirTela(`/modulocriado?m=${id}&teste=1`);
     expect(await screen.findByTestId('uso-em-teste')).toHaveTextContent('não entra nos registros de verdade');
     await clicar(await screen.findByRole('button', { name: 'Nova saída' }));
-    expect(within(await screen.findByTestId('uso-registro')).getByTestId('uso-em-teste')).toBeInTheDocument();
+    await screen.findByTestId('uso-registro');
+    // Uma vez só: com o registro aberto, o aviso continua no topo.
+    expect(screen.getAllByTestId('uso-em-teste')).toHaveLength(1);
   });
   it('sem resposta e sem cópia, a lista diz que não carregou, em vez de "nenhuma saída"', async () => {
     backend = instalarBackendFake(async (req) => { if (/\/studio\/(aparelho|registros)/.test(req.path)) throw new TypeError('Failed to fetch'); return (await servidor.responder(req)) ?? undefined; });

@@ -16984,7 +16984,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão, faixa do próximo passo:** com o módulo salvo, uma faixa diz onde ele está (rascunho, em teste, publicado) e traz o botão que anda: Testar e lançar, Lançar em teste, Abrir e lançar. Desativado, arquivado ou com mudança por guardar, não aparece.
 - **Decisão, Testar leva a lançar:** depois de pôr em teste, abre o módulo com um lançamento novo (`&teste=1&lancar=1`, uma vez só). O aviso de teste ganha "Voltar ao MAK Studio".
 - **Decisão, Publicar sem teste não recusa:** oferece o teste. A regra do servidor não muda: para todos só vai versão testada.
-- **Decisão, em branco:** abre em Campos.
+- **Decisão, em branco:** abre em Campos. Campo novo nasce com o tipo do nome, o mesmo palpite da conversa (Data vira data, Quantidade vira número), até a pessoa escolher o tipo.
+- **Conserto junto:** a caixa de confirmação do sistema estava sem fundo desde a D-PROD-641 (a regra que tira o fundo de `.cadastro-b1` pegava a caixa), e o texto se misturava com a tela de trás. Volta o fundo que ela já tinha.
 - **Decisão, conversa simulada:** entende "Me crie um controle de…", "quero lançar…" e "controle de…"; sem os campos ditos, começa com data, responsável e observações, e pergunta o resto. Pedido de mostrar no mapa é dito que ainda não dá.
 - **Decisão, moldura:** `partesDoStudio.js` lista as partes do Studio; cada uma é uma tela em arquivos próprios, baixada ao abrir (`?parte=<id>`). Com uma só, a faixa de partes não aparece.
 - **R14/R15/R16:** a mesma tela no site, iPhone e Android; no aplicativo vale depois da próxima versão da loja.
