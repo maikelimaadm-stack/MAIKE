@@ -12,6 +12,8 @@ import { somarDias } from '@/lib/diaCivil';
 import { situacaoDoPlano } from '../../backend/src/modules/manutencao/planoManutencaoService.js';
 
 const avisos = vi.hoisted(() => ({ sucesso: vi.fn() }));
+// O cliente do banco só existe gerado; aqui a conta do servidor precisa apenas do Decimal dele.
+vi.mock('@prisma/client', async () => ({ PrismaClient: class {}, Prisma: { Decimal: /** @type {any} */ (await import('@prisma/client/runtime/library')).Decimal } }));
 vi.mock('@/lib/maikeNotify', async (orig) => ({ .../** @type {any} */ (await orig()), notifySuccess: avisos.sucesso, notifyInfo: vi.fn(), notifyError: vi.fn() }));
 vi.mock('@/lib/maikeConfirmar', async (orig) => ({ .../** @type {any} */ (await orig()), confirmarExclusao: vi.fn(async () => true) }));
 
