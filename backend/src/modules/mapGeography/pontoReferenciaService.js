@@ -1,7 +1,7 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
-import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
+import { exigirVersaoEsperada, pedidoJaAplicado, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
@@ -21,6 +21,7 @@ import {
 } from '../bebedouros/bebedouroRepository.js';
 import { erroBebedouroComHistorico, comoPublico as comoBebedouroPublico } from '../bebedouros/bebedouroService.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoReferencia';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -169,7 +170,8 @@ export const atualizar = async (contexto, id, entrada) => {
 
     const campos = camposDe(entrada);
     await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
-    const registro = Object.keys(campos).length
+    // D-PROD-703: edição que não muda nada não toca a linha (a versão e o "alterado por" do conflito ficam certos).
+    const registro = Object.keys(campos).length && !pedidoJaAplicado(anterior, campos)
       ? await atualizarPontoPorId(tx, auth.clienteId, id, campos)
       : anterior;
 
@@ -212,8 +214,20 @@ export const excluir = async (contexto, id) => {
       else if (bebedouro.ativo === false) destino.push({ bebedouro, acao: 'desligar' });
       else throw erroBebedouroComHistorico(bebedouro.id, motivos);
     }
+    // Os que ficam saem do ponto antes; o que ainda está ligado a ele na hora da cópia é o que vai junto para a lixeira.
+    destino.sort((a, b) => Number(a.acao === 'excluir') - Number(b.acao === 'excluir'));
+    const desligados = destino.filter((d) => d.acao === 'desligar').map((d) => d.bebedouro.id);
+    let guardado = false;
+    const guardar = async () => {
+      if (guardado) return;
+      guardado = true;
+      await guardarNaLixeira(contexto, tx, {
+        entidade: 'PontoReferencia', id, ligacoes: desligados.length ? [{ tabela: 'Bebedouro', ids: desligados, de: { ponto_referencia_id: null }, para: { ponto_referencia_id: id } }] : [],
+      });
+    };
     for (const { bebedouro, acao } of destino) {
       if (acao === 'excluir') {
+        await guardar();
         await excluirBebedouroPorId(tx, auth.clienteId, bebedouro.id);
         await registrarEvento(
           contexto,
@@ -236,6 +250,7 @@ export const excluir = async (contexto, id) => {
       }
     }
 
+    await guardar();
     await excluirPontoPorId(tx, auth.clienteId, id);
     const publico = comoPontoPublico(anterior);
     await registrarEvento(

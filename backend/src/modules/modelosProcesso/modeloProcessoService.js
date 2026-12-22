@@ -27,6 +27,7 @@ import {
 } from './modeloProcessoRepository.js';
 import { diasPrevistosDasEtapas, duracaoPrevista } from './diasPrevistos.js';
 import { contarProcessosDoModelo } from '../processosArea/processoAreaRepository.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const DIAS_APOS_ANTERIOR_MAX = 365;
@@ -210,6 +211,7 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarModeloProcesso(auth.clienteId, id, tx);
     if (!anterior) throw modeloProcessoNotFound();
     if ((await contarProcessosDoModelo(tx, auth.clienteId, id)) > 0) throw modeloProcessoDeleteBlocked();
+    await guardarNaLixeira(contexto, tx, { entidade: 'ModeloProcesso', id });
     await excluirModeloProcessoPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

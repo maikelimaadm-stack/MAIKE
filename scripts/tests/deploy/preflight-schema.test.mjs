@@ -216,6 +216,11 @@ const COLUNAS_OK = [
   { table_name: 'SaidaEstoque', column_name: 'documento_numero' },
   // D-PROD-673: lote e validade na linha do lançamento.
   { table_name: 'OperacaoFinanceiraItem', column_name: 'lote_fabricante' },
+  // D-PROD-703: a rastreabilidade da trilha e a base original do plano de manutenção.
+  { table_name: 'AuditLog', column_name: 'aparelho_id' },
+  { table_name: 'PlanoManutencaoBem', column_name: 'base_data' },
+  // D-PROD-730: a lixeira, que toda exclusão grava.
+  { table_name: 'ItemLixeira', column_name: 'expira_em' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

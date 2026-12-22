@@ -84,6 +84,26 @@ export const buscarUsuarioAtivoPorLogin = async (login) => {
 };
 
 /**
+ * D-PROD-730 — o DONO de organização excluída que ainda está no prazo de voltar atrás (as outras contas já saíram).
+ * @param {string} login @param {Date} excluidaDepoisDe
+ */
+export const buscarDonoDeOrganizacaoNaLixeira = async (login, excluidaDepoisDe) => {
+  const loginNormalizado = login.trim().toLowerCase();
+  if (!loginNormalizado) return null;
+  const candidatos = await getPrismaClient().usuario.findMany({
+    where: {
+      login: { equals: loginNormalizado, mode: 'insensitive' },
+      ativo: true,
+      excluido_em: null,
+      cliente: { ativo: false, excluido_em: { gt: excluidaDepoisDe } },
+    },
+    select: { id: true, cliente_id: true, senha_hash: true, cliente: { select: { nome: true, excluido_em: true, dono_usuario_id: true } } },
+    take: 2,
+  });
+  return candidatos.length === 1 && candidatos[0].cliente.dono_usuario_id === candidatos[0].id ? candidatos[0] : null;
+};
+
+/**
  * @param {string} clienteId
  * @param {string} usuarioId
  */

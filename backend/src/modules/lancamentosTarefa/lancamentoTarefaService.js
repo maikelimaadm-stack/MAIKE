@@ -66,6 +66,7 @@ import {
 import { tempoTrabalhadoDosEventos } from './tempoTrabalhadoTarefa.js';
 import { deOutraFazenda, exigirEmpresaDoCadastro, invalido } from '../gestao/gestaoComum.js';
 import { exigirPontoSuplementacaoDaFazenda } from '../gestao/ligacoesDaFazenda.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export { comoLancamentoPublico, comoHistoricoPublico, tempoTrabalhadoDosEventos };
 
@@ -562,7 +563,10 @@ export const atualizar = async (contexto, id, entrada) => {
       const { compat } = await gravarResponsaveisTx(contexto, tx, auth, atual, idsResponsaveis, { autor, historico: true });
       Object.assign(dados, compat);
     }
-    if (Object.keys(dados).length > 0) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
+    // D-PROD-703: edição que não muda nada não toca a linha (a versão da tarefa e o "alterado por" do conflito ficam certos).
+    // Com responsáveis no pedido a gravação sempre acontece: a lista deles mora em outra tabela e é a versão da tarefa que
+    // avisa os aparelhos.
+    if (Object.keys(dados).length > 0 && !(idsResponsaveis === null && pedidoJaAplicado(atual, dados))) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
 
     // D-PROD-392: mudou o prazo (data e/ou hora) → "Prazo alterado" (de X para Y).
     const prazoAntes = textoDoPrazo(anterior.data_prevista, anterior.hora_prevista);
@@ -623,6 +627,7 @@ export const excluir = async (contexto, id) => {
       tx.comentarioTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),
       tx.anexoTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),
     ]);
+    await guardarNaLixeira(contexto, tx, { entidade: 'LancamentoTarefa', id });
     await excluirLancamentoPorId(tx, auth.clienteId, id);
 
     for (const a of anexos) await registrarEvento(contexto, { acao: 'delete', entidade: 'AnexoTarefa', entidadeId: a.id, dadosAnteriores: { id: a.id, tarefa_id: id } }, tx);
@@ -750,6 +755,7 @@ export const excluirHistorico = async (contexto, id) => {
     const anterior = await buscarHistorico(auth.clienteId, id, tx);
     if (!anterior) throw attachmentOwnerInvalid();
 
+    await guardarNaLixeira(contexto, tx, { entidade: 'HistoricoLancamentoTarefa', id });
     await excluirHistoricoPorId(tx, auth.clienteId, id);
 
     await registrarEvento(

@@ -16508,6 +16508,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** backend `diagnosticoIntegridade`, `diagnosticoIntegridadeCenarios`, `integridadeFazenda` e `manutencaoMedidor` (novos), `r2eR3IntegridadeFatos`, `entradaAnimaisCompraFinanceiro`; smoke `manutencaoBemTelas`, `categoriaManejoCurvaGanho`, `categoriaManejoCriacaoOnline`.
 
+## D-PROD-703 — Trilha: filtro único, entradas registradas, só o que mudou, linha do tempo e trilha só de acréscimo (Engenharia, PR 3)
+
+**Data:** 2026-12-22 · **Tipo:** dados (servidor) com migração (CONTRACT `20270107110000_rastreabilidade_e_indices`), sem CSS e sem tela nova · **Base:** D-PROD-162, D-PROD-315, D-PROD-534, D-PROD-700, D-PROD-702
+
+- **Contexto:** a trilha guardava dois retratos inteiros por edição, tinha gravações por fora do serviço comum, não registrava entradas no sistema e não dizia a fazenda, a origem nem o aparelho. O papel do servidor podia apagá-la. Detalhes e medidas: [`MAIKE-ENGENHARIA-03-RASTREABILIDADE-D703-REPORT.md`](./MAIKE-ENGENHARIA-03-RASTREABILIDADE-D703-REPORT.md); aplicação e volta: [`MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md`](./MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md).
+- **Decisão, filtro único:** toda linha passa por `filtroDaTrilha.js`: segredo sai, documento e conta saem mascarados, imagem ou arquivo vira tamanho e impressão. O assistente (cartões, cotações, conversa ao vivo e extrato) grava pelo mesmo serviço.
+- **Decisão, entradas:** a entrada e a recusa em conta ativa ficam na trilha, com limite por conta e hora, sem senha, IP nem o texto digitado. Login que não existe não gera linha e a resposta não revela a diferença.
+- **Decisão, só o que mudou:** na edição de sete entidades, em lista fechada, a linha guarda só os campos que mudaram. Criação e exclusão continuam inteiras; as entidades cujo passado é refeito a partir do retrato ficam fora.
+- **Decisão, linha do tempo:** `GET /registros-globais/:entidade/:registroId/linha-do-tempo`, só leitura, com a permissão da tela que já mostra o registro e a prova de que ele é da fazenda pedida. Os valores só saem para quem tem acesso total.
+- **Decisão, administração:** a ação da administração do produto sobre um cliente aparece também na trilha dele, na mesma transação.
+- **Decisão, rótulos:** `AuditLog` ganha `empresa_id`, `origem` (`app`, `ia`, `automacao`, `administracao`, `sistema`), `operacao_id` e `aparelho_id`. Só o servidor marca a origem. São rótulos: não decidem cliente nem permissão.
+- **Decisão, só de acréscimo:** o papel do servidor perde `UPDATE`, `DELETE` e `TRUNCATE` nas quatro tabelas de trilha; resta alterar os dois retratos da `AuditLog`, que a exclusão de conta usa para tirar o nome da pessoa. Sem prazo de guarda.
+- **Decisão, plano de manutenção:** o plano guarda a base informada (`base_leitura`, `base_data`) e volta a ela quando a única manutenção é excluída.
+- **Decisão, índices:** cinco índices com `cliente_id` primeiro, medidos com e sem eles.
+- **Preservado:** nenhuma linha antiga foi apagada ou reescrita; plano e linha antigos seguem como eram.
+- **Ordem:** a migração entra antes do código. O código anterior funciona igual com ela aplicada.
+- **R14/R15/R16:** o servidor vale na hora para site, Android e iPhone. Nenhuma peça nova.
+- **Reversão:** reverter o commit; a volta do banco está no runbook (§5).
+- **Testes:** backend `trilhaFiltroD703`, `trilhaEdicaoD703`, `trilhaSessaoD703`, `linhaDoTempoD703`, `rastreabilidadeTrilha`, `rastreabilidadeIndicesMigration`, `manutencaoBem`; deploy `migrations`, `premerge-migrate`, `alvo-banco`, `preflight-schema`.
+
 ## D-PROD-704 — Qualidade: sorteio nas contas, varredura das rotas, fluxos inteiros e travas novas (Engenharia, PR 4)
 
 **Data:** 2026-12-22 · **Tipo:** testes e travas da CI, com três correções no servidor; sem migração e sem tela · **Base:** D-PROD-137, D-PROD-314, D-PROD-672, D-PROD-701, D-PROD-702
@@ -16576,5 +16596,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **iOS:** as telas são as mesmas; as barras, os menus e as listas do aparelho continuam nativos. Aparece no app com um build novo. No iPhone deitado (667px) as listas passam a abrir em linhas, como em pé.
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `base1PainelD727` (novo); visual `telas` com as imagens novas e `larguras` com 700px.
+
+## D-PROD-730 — Lixeira de 30 dias: o que foi excluído pode voltar (servidor)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor) com migração (EXPAND `20270108100000_lixeira`), sem CSS e sem tela nova · **Base:** D-PROD-557, D-PROD-567, D-PROD-644, D-PROD-702, D-PROD-703
+
+- **Contexto:** toda exclusão era definitiva: o cadastro saía da tabela e o lançamento era desfeito sem caminho de volta. O proprietário pediu uma lixeira, com 30 dias, que valha também para a organização e não para o usuário. Relatório: [`MAIKE-LIXEIRA-D730-REPORT.md`](./MAIKE-LIXEIRA-D730-REPORT.md); aplicação: [`MAIKE-LIXEIRA-RUNBOOK-RELEASE.md`](./MAIKE-LIXEIRA-RUNBOOK-RELEASE.md).
+- **Decisão:** (1) uma tabela só, `ItemLixeira`, com a cópia do que saiu. **O registro continua saindo da tabela dele**, e o documento de estoque, financeiro e rebanho continua estornado como hoje: saldo, lista, relatório, busca e MAK IA não precisam filtrar nada. (2) A cópia entra na mesma transação da exclusão, por uma função só (`guardarNaLixeira`), e o tipo precisa estar no registro fechado (`lixeiraTipos.js`). (3) Três jeitos de voltar: `COPIA` (cadastros, tarefas, mapa, rebanho: volta igual, com o mesmo id), `REFAZER` (estoque, financeiro, atividade, máquina: lançado de novo pelos comandos que já existem, com número novo, os mesmos lotes ou recusa) e `SEM_VOLTA` (ajuste de contagem). (4) Vê e restaura quem pode excluir aquele tipo naquela fazenda. (5) A trilha registra quem excluiu e quem restaurou. (6) Organização: com `guardar_30_dias`, o acesso fecha na hora, os outros usuários perdem os dados pessoais na hora, e só o dono pode voltar atrás em 30 dias; sem o campo, é como hoje. (7) Usuário não vai para a lixeira.
+- **Remoção definitiva:** pronta e testada, **desligada** (`LIXEIRA_REMOCAO_LIGADA`). Só o proprietário manda ligar. A exclusão da organização vencida termina sempre: é o prazo que o dono escolheu.
+- **Alternativa recusada:** marcar `excluido_em` em cada tabela. Pediria coluna em dezenas de tabelas e um filtro em cada consulta; uma esquecida poria o excluído de volta no saldo.
+- **Preservado:** as regras de quem pode excluir e quando; edição e substituição não vão para a lixeira; cancelamento continua visível no módulo; os textos de Privacidade e de exclusão da conta continuam verdadeiros, porque o aplicativo de hoje não manda `guardar_30_dias`.
+- **R10:** `cliente_id` em toda consulta, unique e índices com ele na frente, RLS ligado. A volta confere as chaves no mesmo cliente antes de gravar.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. A tela vem em outra PR, depois do Base1. Sem build.
+- **Reversão:** reverter o commit e, se quiser, apagar a tabela (perde o que estiver na lixeira; nada mais). Runbook, §5.
+- **Testes:** `lixeiraCopia`, `lixeira`, `lixeiraEstoque`, `lixeiraFinanceiro`, `lixeiraMaquinas`, `lixeiraRebanho` (novos). O LX8 reprova arquivo que apaga registro sem guardar, e o `lixeiraCopia` compara a lista de tabelas filhas com o banco.
 
 <!-- Próxima decisão: D-PROD-657 -->

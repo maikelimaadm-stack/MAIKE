@@ -21,6 +21,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { AppError } from '../../shared/errors/AppError.js';
+import { anotarFazendaConferida } from '../../shared/request/fazendaDaRequisicao.js';
 
 export const TAMANHO_MAXIMO_FUSO = 64;
 
@@ -118,6 +119,7 @@ export const fusoDaEmpresa = async (tx, clienteId, empresaId) => {
  */
 export const hojeDaEmpresa = async (tx, clienteId, empresaId) => {
   const fuso = await fusoDaEmpresa(tx, clienteId, empresaId);
+  anotarFazendaConferida(empresaId); // D-PROD-703: a fazenda é deste cliente (senão a linha de cima recusa)
   return { hoje: diaNoFuso(agoraDoServidor(), fuso), fuso };
 };
 

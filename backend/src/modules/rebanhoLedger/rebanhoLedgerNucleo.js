@@ -24,7 +24,7 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirDiaNaoFuturo, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { documentoComoPublico } from '../../shared/jsonDocument/jsonDocumentPublic.js';
-import { registrarEvento } from '../auditoria/auditService.js';
+import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditService.js';
 
 export const COMANDO_LEDGER = 'rebanho_ledger';
 export const TIPOS_EVENTO = Object.freeze({
@@ -205,6 +205,21 @@ export const travarPosicoes = async (tx, clienteId, ids) => {
   await tx.$queryRaw`SELECT id FROM "PosicaoRebanho" WHERE cliente_id = ${clienteId} AND id = ANY(${ordenados}::text[]) ORDER BY id FOR UPDATE`;
   const ps = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: ordenados } } });
   return new Map(ps.map((p) => [p.id, p]));
+};
+
+/**
+ * D-PROD-730 — as colunas de uma cópia da lixeira que a tabela ainda tem: a criada depois da exclusão fica com o padrão
+ * dela, a que saiu do banco é ignorada. Os nomes vêm do catálogo do PostgreSQL.
+ * @param {any} tx @param {string} tabela @param {Array<Record<string, unknown>>} linhas
+ */
+export const colunasDaCopia = async (tx, tabela, linhas) => {
+  const chaves = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
+  const nomes = /** @type {Array<{nome: string}>} */ (await tx.$queryRaw`
+    SELECT a.attname::text AS nome FROM pg_catalog.pg_attribute a
+      JOIN pg_catalog.pg_class f ON f.oid = a.attrelid AND f.relname = ${tabela}
+      JOIN pg_catalog.pg_namespace n ON n.oid = f.relnamespace AND n.nspname = current_schema()
+     WHERE a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = '' AND a.attname::text = ANY(${chaves}::text[])`);
+  return Prisma.join(nomes.map((c) => Prisma.raw(`"${c.nome}"`)));
 };
 
 // ─── Motor temporal (quantidade) ───────────────────────────────────────────
@@ -444,10 +459,10 @@ export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaM
 
 export const auditarPosicoes = async (contexto, tx, clienteId, ids, antes) => {
   const depois = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: [...new Set(ids)] } } });
-  for (const p of depois) {
+  await registrarEventosEmLote(contexto, depois.map((p) => {
     const a = antes.get(p.id);
-    await registrarEvento(contexto, { acao: a ? 'update' : 'create', entidade: 'PosicaoRebanho', entidadeId: p.id, dadosAnteriores: a ? comoPosicaoPublica(a) : undefined, dadosNovos: comoPosicaoPublica(p) }, tx);
-  }
+    return { acao: a ? 'update' : 'create', entidade: 'PosicaoRebanho', entidadeId: p.id, dadosAnteriores: a ? comoPosicaoPublica(a) : undefined, dadosNovos: comoPosicaoPublica(p) };
+  }), tx);
   return new Map(depois.map((p) => [p.id, p]));
 };
 

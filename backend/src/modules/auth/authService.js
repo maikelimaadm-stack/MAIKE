@@ -19,7 +19,8 @@ import bcrypt from 'bcryptjs';
 import { env } from '../../config/env.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { PAPEL_ADMIN_TENANT } from '../../shared/auth/exigirAdminTenant.js';
-import { buscarPapelENomeTenant, buscarPapelTenant, buscarUsuarioAtivoPorLogin } from './authRepository.js';
+import { buscarDonoDeOrganizacaoNaLixeira, buscarPapelENomeTenant, buscarPapelTenant, buscarUsuarioAtivoPorLogin } from './authRepository.js';
+import { DIA_MS, DIAS_NA_LIXEIRA } from '../lixeira/lixeiraTipos.js';
 import { epocaDe } from '../../shared/auth/sessaoEpoca.js';
 
 /** Custo do bcrypt. 10 é o equilíbrio usual entre segurança e latência. */
@@ -51,6 +52,28 @@ const normalizarEntrada = (entrada) => {
   };
 };
 
+/** @param {string} login */
+const donoNaLixeira = (login) => buscarDonoDeOrganizacaoNaLixeira(login, new Date(Date.now() - DIAS_NA_LIXEIRA * DIA_MS));
+
+/** @param {{ cliente: { nome: string, excluido_em: Date|null } }} dono */
+const organizacaoNaLixeira = (dono) =>
+  new AppError('ORGANIZACAO_NA_LIXEIRA', 'esta organização foi excluída e ainda pode ser restaurada', {
+    details: { organizacao_nome: dono.cliente.nome, pode_voltar_ate: new Date(Number(dono.cliente.excluido_em) + DIAS_NA_LIXEIRA * DIA_MS).toISOString() },
+  });
+
+/**
+ * D-PROD-730 — login e senha do dono da organização excluída, para restaurá-la. A mesma recusa do login para tudo o mais.
+ * @param {{ login?: unknown, senha?: unknown }} entrada
+ * @returns {Promise<{ clienteId: string, usuarioId: string }>}
+ */
+export const autenticarDonoNaLixeira = async (entrada) => {
+  const { login, senha } = normalizarEntrada(entrada);
+  const dono = login ? await donoNaLixeira(login) : null;
+  const confere = await bcrypt.compare(senha || ' ', dono?.senha_hash || HASH_DESCARTAVEL);
+  if (!dono || !senha || !confere) throw new AppError('AUTH_INVALID_CREDENTIALS', FALHA_DE_CREDENCIAL);
+  return { clienteId: dono.cliente_id, usuarioId: dono.id };
+};
+
 /**
  * Autentica e devolve o material do `auth_context`.
  *
@@ -58,9 +81,13 @@ const normalizarEntrada = (entrada) => {
  * `trocaSenhaPendente` (S04-P2): a senha conferiu, mas é a temporária do
  * primeiro acesso. Quem chama NÃO pode emitir a sessão normal nesse caso.
  *
+ * `aoRecusar` (D-PROD-703): recebe a conta quando ela existe e a senha não conferiu, para a trilha. O erro é o mesmo nos
+ * dois casos e não leva a conta.
+ * @param {{ aoRecusar?: (conta: { clienteId: string, usuarioId: string }) => void }} [opcoes]
+ *
  * @returns {Promise<{clienteId: string, usuarioId: string, login: string, nome: string, clienteSessaoEpoca: number, usuarioSessaoEpoca: number, trocaSenhaPendente: boolean}>}
  */
-export const autenticar = async (entrada) => {
+export const autenticar = async (entrada, opcoes = {}) => {
   const { login, senha } = normalizarEntrada(entrada);
 
   if (!login || !senha) {
@@ -69,11 +96,16 @@ export const autenticar = async (entrada) => {
 
   const usuario = await buscarUsuarioAtivoPorLogin(login);
 
+  // D-PROD-730: o dono da organização excluída que ainda pode voltar. Só quem acerta a senha dele fica sabendo.
+  const naLixeira = usuario ? null : await donoNaLixeira(login);
+
   // Roda sempre — inclusive sem usuário — para não vazar existência pelo tempo.
-  const hashParaComparar = usuario?.senha_hash || HASH_DESCARTAVEL;
+  const hashParaComparar = usuario?.senha_hash || naLixeira?.senha_hash || HASH_DESCARTAVEL;
   const senhaConfere = await bcrypt.compare(senha, hashParaComparar);
 
+  if (naLixeira && senhaConfere) throw organizacaoNaLixeira(naLixeira);
   if (!usuario || !senhaConfere) {
+    if (usuario) opcoes.aoRecusar?.({ clienteId: usuario.cliente_id, usuarioId: usuario.id });
     throw new AppError('AUTH_INVALID_CREDENTIALS', FALHA_DE_CREDENCIAL);
   }
 

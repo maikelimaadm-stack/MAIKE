@@ -13,6 +13,8 @@
 import { randomUUID } from 'node:crypto';
 
 import { idDoAparelhoDe } from '../idempotency/idDoAparelho.js';
+import { comFazendaDaRequisicao } from './fazendaDaRequisicao.js';
+import { origemDaRequisicao } from './origemDaRequisicao.js';
 
 /**
  * MAIKE-ID-GLOBAL — cabeçalho com o UUID do aparelho (gerado uma vez por
@@ -44,12 +46,29 @@ export const normalizarRequestId = (bruto) => {
  */
 export const normalizarAparelhoId = (bruto) => idDoAparelhoDe(bruto);
 
+const OPERACAO_VALIDA = /^[\x20-\x7E]{1,128}$/;
+
 /**
+ * D-PROD-703 — o `operation_id` do comando (a chave de idempotência que o app gera), para a trilha juntar tudo o que a mesma
+ * operação gravou. Só rótulo, como o `x-request-id`: ausente ou fora do formato vira `null`.
+ * @param {unknown} corpo o corpo já conferido pelo schema da rota
+ * @returns {string|null}
+ */
+export const operacaoDoCorpo = (corpo) => {
+  const id = corpo && typeof corpo === 'object' ? /** @type {Record<string, unknown>} */ (corpo).operation_id : null;
+  return typeof id === 'string' && OPERACAO_VALIDA.test(id) ? id : null;
+};
+
+/**
+ * `origem` NÃO é parâmetro: vem da cadeia interna do servidor, nunca da requisição (`origemDaRequisicao.js`).
  * @param {{requestId?: unknown, aparelhoId?: unknown, auth?: import('../auth/authContext.js').AuthContext | null}} entrada
  */
 export const criarRequestContext = ({ requestId, aparelhoId, auth = null } = {}) => ({
   requestId: normalizarRequestId(requestId),
   aparelhoId: normalizarAparelhoId(aparelhoId),
+  origem: origemDaRequisicao(),
+  /** @type {string|null} */
+  operacaoId: null,
   auth,
 });
 
@@ -66,5 +85,10 @@ export const registrarRequestContext = (app) => {
       aparelhoId: request.headers[CABECALHO_APARELHO],
     });
     reply.header('x-request-id', request.contexto.requestId);
+  });
+  // D-PROD-703: com o corpo já conferido. Em callback, para a cadeia assíncrona seguir até o handler.
+  app.addHook('preHandler', (request, _reply, seguir) => {
+    request.contexto.operacaoId = operacaoDoCorpo(request.body);
+    comFazendaDaRequisicao(seguir);
   });
 };

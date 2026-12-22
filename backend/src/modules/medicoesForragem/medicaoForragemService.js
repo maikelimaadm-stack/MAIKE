@@ -36,6 +36,7 @@ import {
 } from './medicaoForragemRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { ocupacaoDiariaDosPastos, ocupacaoPorPasto } from '../rebanhoLedger/rebanhoLedgerOcupacaoPasto.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export { METODOS, SITUACOES };
 const ENTIDADE = 'MedicaoForragem';
@@ -319,6 +320,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const existente = await buscarMedicao(tx, auth.clienteId, id);
     if (!existente) throw medicaoForragemNotFound();
+    await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id });
     await excluirMedicaoPorId(tx, auth.clienteId, id);
     await registrarEvento(contexto, { acao: 'delete', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: comoMedicaoPublica(existente) }, tx);
   });

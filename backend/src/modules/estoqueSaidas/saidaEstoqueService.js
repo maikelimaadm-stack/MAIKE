@@ -33,6 +33,7 @@ import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idem
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { lancarLigadoAoEstoqueNaTransacao } from '../financeiro/operacaoFinanceiraService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
   aplicarSaidaDocumentada, estornarSaidaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
@@ -472,7 +473,9 @@ export const excluir = async (contexto, id, corpo) => {
             acao: 'saida_estoque.excluir', entidade: ENTIDADE, entidadeId: id,
             dadosAnteriores: { status: atual.status, versao: atual.versao }, dadosNovos: { status: depois.status, versao: depois.versao, motivo_informado: true, estornos, recalculo },
           }, tx);
-          return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), recalculo } };
+          const detalhe = await carregarDetalhe(tx, cli, empresaId, id);
+          await guardarNaLixeira(contexto, tx, { entidade: ENTIDADE, id, empresaId, nome: [`Saída ${atual.numero}`, detalhe.motivo_nome].filter(Boolean).join(' · ') }); // D-PROD-730
+          return { httpStatus: 200, body: { ...detalhe, recalculo } };
         },
       }),
   );

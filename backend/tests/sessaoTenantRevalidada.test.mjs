@@ -37,6 +37,7 @@ describe('sessão de tenant revalidada no banco', () => {
     const token = (await autenticarNoApp(app, t.credenciais)).corpo.token;
     assert.ok(token, "login deve devolver token");
     const db = getPrismaClient();
+    await db.auditLog.deleteMany({ where: { cliente_id: t.cliente.id } }); // a linha do login (D-PROD-703) prende a conta pela FK
     await db.usuario.delete({ where: { id: t.usuario.id } });
     await db.cliente.delete({ where: { id: t.cliente.id } });
     for (const url of ['/lotes', '/auth/contexto', '/usuarios', '/categorias-manejo']) {

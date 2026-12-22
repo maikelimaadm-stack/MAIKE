@@ -358,7 +358,8 @@ const eventoDaEntradaDoLote = (ev, loteId) => ev.tipo === TIPOS_EVENTO.ENTRADA &
  * @param {Contexto} contexto
  * @param {any} lote
  * @param {Ativacao} ativacao
- * @returns {Promise<{ativo: true, posicoes: number}>}
+ * @returns {Promise<{ativo: true, posicoes: number, desfeito: { eventos: string[], partidas: string[], pesos: string[] }}>} `desfeito`: o
+ *   que foi desativado, para a volta da lixeira (D-PROD-730)
  */
 export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lote, ativacao) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -402,6 +403,8 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
     }
   }
   if (partidas.length) await tx.partidaRebanho.updateMany({ where: { cliente_id: clienteId, id: { in: partidas.map((p) => p.id) } }, data: { ativa: false } });
+  /** @type {string[]} */
+  const pesosDesativados = [];
   for (const ev of eventos) {
     // Peso do evento nos grupos: o da entrada própria sai; o da ativação agregada só sai no grupo em que ela era só desta origem.
     let grupos = tocadas;
@@ -410,7 +413,11 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
       const compartilhadas = new Set(outras.map((o) => o.posicao_id));
       grupos = tocadas.filter((id) => !compartilhadas.has(id));
     }
-    if (grupos.length) await tx.pesoRebanho.updateMany({ where: { cliente_id: clienteId, evento_id: ev.id, posicao_id: { in: grupos } }, data: { ativa: false } });
+    if (grupos.length) {
+      const pesos = await tx.pesoRebanho.findMany({ where: { cliente_id: clienteId, evento_id: ev.id, posicao_id: { in: grupos }, ativa: true }, select: { id: true } });
+      pesosDesativados.push(...pesos.map((w) => w.id));
+      await tx.pesoRebanho.updateMany({ where: { cliente_id: clienteId, evento_id: ev.id, posicao_id: { in: grupos } }, data: { ativa: false } });
+    }
   }
   await validarEReprojetarPorOrigem(tx, clienteId, tocadas, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'excluir a entrada deixaria saldo negativo numa data; nada foi alterado', (n) => n);
   const diaMin = eventos.map((ev) => diaDoBanco(ev.data_operacional)).sort()[0];
@@ -426,7 +433,7 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
       areaIds: grupos.map((g) => g.area_id), dias: proprios.map((ev) => diaDoBanco(ev.data_operacional)), origem: { tipo: 'evento_rebanho', id: proprios[0].id },
     });
   }
-  return { ativo: true, posicoes: tocadas.length };
+  return { ativo: true, posicoes: tocadas.length, desfeito: { eventos: proprios.map((ev) => ev.id), partidas: partidas.map((p) => p.id), pesos: pesosDesativados } };
 };
 
 // ─── Transferência ─────────────────────────────────────────────────────────
@@ -1178,7 +1185,7 @@ export const editarInformacaoPastoCategoria = async (tx, contexto, posicaoId, pa
     acao: 'update',
     entidade: 'PosicaoRebanho',
     entidadeId: posicaoId,
-    dadosAnteriores: { ...publicaAntes, campos_alterados: Object.keys(mudancas) },
+    dadosAnteriores: publicaAntes,
     dadosNovos: { ...publicaDepois, comando: 'editar_informacao_posicao' },
   }, tx);
   return { alterados: Object.keys(mudancas), posicao: publicaDepois };

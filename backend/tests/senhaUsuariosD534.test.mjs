@@ -101,7 +101,7 @@ describe('D-PROD-534 o administrador redefine a senha em Usuários', () => {
     assert.equal(r.json().code, 'USUARIO_NOT_FOUND');
     assert.equal(await hashDe(outra.usuario.id), antes);
     assert.equal((await contexto(tokOutra)).statusCode, 200, 'a sessão da outra organização segue');
-    assert.equal(await prisma().auditLog.count({ where: { entidade_id: outra.usuario.id } }), 0);
+    assert.equal(await prisma().auditLog.count({ where: { entidade_id: outra.usuario.id, entidade: { not: 'SessaoUsuario' } } }), 0);
   });
 
   test('RS-04 confirmação diferente, senha curta, campo extra e a própria conta: 400 e nada muda', async () => {
@@ -158,7 +158,7 @@ describe('D-PROD-534 Minha conta: Alterar senha', () => {
     assert.equal((await login(t.credenciais)).statusCode, 401);
     assert.equal((await login({ login: t.credenciais.login, senha: SENHA_NOVA })).statusCode, 200);
 
-    const [ev] = await prisma().auditLog.findMany({ where: { cliente_id: t.cliente.id, entidade_id: t.usuario.id } });
+    const [ev] = await prisma().auditLog.findMany({ where: { cliente_id: t.cliente.id, entidade: 'Usuario', entidade_id: t.usuario.id } });
     assert.deepEqual(ev.dados_novos, { senha_alterada: true, outras_sessoes_revogadas: true, origem: 'minha_conta_alterar_senha' });
   });
 
@@ -175,7 +175,7 @@ describe('D-PROD-534 Minha conta: Alterar senha', () => {
     assert.equal(igual.statusCode, 400);
     assert.equal(await hashDe(t.usuario.id), antes);
     assert.equal((await contexto(tok)).statusCode, 200, 'nenhuma recusa derruba a sessão');
-    assert.equal(await prisma().auditLog.count({ where: { cliente_id: t.cliente.id } }), 0);
+    assert.equal(await prisma().auditLog.count({ where: { cliente_id: t.cliente.id, entidade: { not: 'SessaoUsuario' } } }), 0);
   });
 
   test('MA-03 sem sessão 401; o corpo não escolhe conta nem tenant (400)', async () => {
@@ -213,7 +213,7 @@ describe('D-PROD-534 Minha conta: Sair dos outros aparelhos', () => {
     assert.equal(p.exp - p.iat, 8 * 3600, 'sem lembrar, o TTL comum');
     assert.equal(await hashDe(t.usuario.id), hashAntes);
     assert.equal((await login(t.credenciais)).statusCode, 200);
-    const [ev] = await prisma().auditLog.findMany({ where: { cliente_id: t.cliente.id, entidade_id: t.usuario.id } });
+    const [ev] = await prisma().auditLog.findMany({ where: { cliente_id: t.cliente.id, entidade: 'Usuario', entidade_id: t.usuario.id } });
     assert.deepEqual(ev.dados_novos, { outras_sessoes_revogadas: true, origem: 'minha_conta_sair_outros_aparelhos' });
   });
 
@@ -223,7 +223,7 @@ describe('D-PROD-534 Minha conta: Sair dos outros aparelhos', () => {
     const ctx = { requestId: 'teste-so-02', auth: { clienteId: t.cliente.id, usuarioId: t.usuario.id, login: t.credenciais.login } };
     await assert.rejects(sairDosOutrosAparelhos(ctx, { cliente: 0, usuario: 3 }), (e) => e.code === 'TENANT_CONTEXT_REQUIRED');
     assert.equal((await prisma().usuario.findUnique({ where: { id: t.usuario.id } })).sessao_epoca, 4, 'a época não andou');
-    assert.equal(await prisma().auditLog.count({ where: { cliente_id: t.cliente.id } }), 0);
+    assert.equal(await prisma().auditLog.count({ where: { cliente_id: t.cliente.id, entidade: { not: 'SessaoUsuario' } } }), 0);
     // Conta desativada também não avança.
     await prisma().usuario.update({ where: { id: t.usuario.id }, data: { ativo: false } });
     await assert.rejects(sairDosOutrosAparelhos(ctx, { cliente: 0, usuario: 4 }), (e) => e.code === 'TENANT_CONTEXT_REQUIRED');

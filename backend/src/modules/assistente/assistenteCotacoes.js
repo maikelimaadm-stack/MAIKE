@@ -21,6 +21,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirEmpresaDoTenant, travarEscopo } from '../gestao/gestaoComum.js';
+import { gravarNaTrilha } from './assistenteTrilha.js';
 
 export const ENTIDADE_COTACAO = 'AssistenteCotacao';
 export const ENTIDADE_CONSENTIMENTO = 'CotacaoConsentimento';
@@ -68,17 +69,8 @@ export const definirAdaptadorCanal = (canal, fn) => {
   adaptadores = { ...adaptadores, [canal]: fn ?? ADAPTADORES_PADRAO[/** @type {keyof typeof ADAPTADORES_PADRAO} */ (canal)] };
 };
 
-/** @param {string} clienteId @param {string|null} usuarioId @param {string} entidade @param {string} id @param {string} acao @param {any} dados */
-const linha = (clienteId, usuarioId, entidade, id, acao, dados) => ({
-  cliente_id: clienteId,
-  usuario_id: usuarioId,
-  acao,
-  entidade,
-  entidade_id: id,
-  dados_anteriores: null,
-  dados_novos: dados,
-  request_id: 'assistente-cotacao',
-});
+/** Uma linha do livro da cotação. @param {import('./assistenteTrilha.js').QuemGrava} por @param {string} cotacaoId @param {string} acao @param {any} dados @param {any} [tx] */
+const gravar = (por, cotacaoId, acao, dados, tx) => gravarNaTrilha(por, { entidade: ENTIDADE_COTACAO, id: cotacaoId, acao, dados }, tx);
 
 const SELECIONA = { acao: true, usuario_id: true, dados_novos: true, createdAt: true, id: true };
 
@@ -117,7 +109,7 @@ export const minutaPara = (c, f, referencia) =>
   ].join('\n');
 
 /** @param {any} contexto */
-const quem = (contexto) => ({ clienteId: contexto.auth.clienteId, usuarioId: contexto.auth.usuarioId });
+const quem = (contexto) => ({ clienteId: contexto.auth.clienteId, usuarioId: contexto.auth.usuarioId, requestId: contexto.requestId });
 
 /** Consentimento vigente (o último registro vale). @param {any} db @param {string} clienteId @param {string} fornecedorId @param {string} canal */
 const consentimentoVigente = async (db, clienteId, fornecedorId, canal) => {
@@ -135,14 +127,17 @@ const consentimentoVigente = async (db, clienteId, fornecedorId, canal) => {
  */
 export const registrarConsentimento = async (contexto, e) => {
   if (!ligado()) throw desligado();
-  const { clienteId, usuarioId } = quem(contexto);
+  const { clienteId } = quem(contexto);
   if (!CANAIS.includes(e.canal)) throw invalido('canal', 'canal desconhecido');
   const prisma = getPrismaClient();
   const empresaId = await exigirEmpresaDoTenant(prisma, clienteId, e.empresa_id);
   const f = await prisma.fornecedor.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId, id: e.fornecedor_id }, select: { id: true } });
   if (!f) throw invalido('fornecedor_id', 'fornecedor não encontrado nesta empresa');
-  await prisma.auditLog.create({
-    data: linha(clienteId, usuarioId, ENTIDADE_CONSENTIMENTO, `${f.id}|${e.canal}`, e.aceito ? ACOES_CONSENTIMENTO.aceito : ACOES_CONSENTIMENTO.revogado, { empresa_id: empresaId, canal: e.canal }),
+  await gravarNaTrilha(quem(contexto), {
+    entidade: ENTIDADE_CONSENTIMENTO,
+    id: `${f.id}|${e.canal}`,
+    acao: e.aceito ? ACOES_CONSENTIMENTO.aceito : ACOES_CONSENTIMENTO.revogado,
+    dados: { empresa_id: empresaId, canal: e.canal },
   });
   return { fornecedor_id: f.id, canal: e.canal, aceito: !!e.aceito };
 };
@@ -154,7 +149,7 @@ export const registrarConsentimento = async (contexto, e) => {
  */
 export const criarCotacao = async (contexto, e) => {
   if (!ligado()) throw desligado();
-  const { clienteId, usuarioId } = quem(contexto);
+  const { clienteId } = quem(contexto);
   if (!CANAIS.includes(e.canal)) throw invalido('canal', 'canal desconhecido');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.validade))) throw invalido('validade', 'validade no formato AAAA-MM-DD');
   if (!Array.isArray(e.itens) || !e.itens.length || e.itens.length > MAX_ITENS) throw invalido('itens', `de 1 a ${MAX_ITENS} itens`);
@@ -173,7 +168,7 @@ export const criarCotacao = async (contexto, e) => {
     itens: e.itens.map((i) => ({ descricao: String(i.descricao).slice(0, 200), quantidade: Number(i.quantidade), unidade: String(i.unidade).slice(0, 20) })),
     fornecedores: ids.map((fid) => ({ id: fid, nome: /** @type {any} */ (lista.find((f) => f.id === fid)).nome })),
   };
-  await prisma.auditLog.create({ data: linha(clienteId, usuarioId, ENTIDADE_COTACAO, id, ACOES_COTACAO.criada, dados) });
+  await gravar(quem(contexto), id, ACOES_COTACAO.criada, dados);
   return {
     id,
     minutas: dados.fornecedores.map((f, n) => ({ fornecedor_id: f.id, referencia: referenciaDe(id, n + 1), texto: minutaPara(dados, f, referenciaDe(id, n + 1)) })),
@@ -200,29 +195,28 @@ export const aprovarCotacao = async (contexto, cotacaoId, e) => {
       if (c.aprovada.operation_id === e.operation_id) return;
       throw new AppError('ASSISTENTE_COTACAO_JA_APROVADA', 'esta cotação já foi aprovada');
     }
-    await tx.auditLog.create({ data: linha(clienteId, usuarioId, ENTIDADE_COTACAO, cotacaoId, ACOES_COTACAO.aprovada, { operation_id: e.operation_id }) });
+    await gravar(quem(contexto), cotacaoId, ACOES_COTACAO.aprovada, { operation_id: e.operation_id }, tx);
     for (const [n, f] of c.fornecedores.entries()) {
-      await tx.auditLog.create({
-        data: linha(clienteId, usuarioId, ENTIDADE_COTACAO, cotacaoId, ACOES_COTACAO.envio, {
-          envio_id: randomUUID(),
-          fornecedor_id: f.id,
-          canal: c.canal,
-          referencia: referenciaDe(cotacaoId, n + 1),
-          estado: 'pendente',
-        }),
-      });
+      await gravar(quem(contexto), cotacaoId, ACOES_COTACAO.envio, {
+        envio_id: randomUUID(),
+        fornecedor_id: f.id,
+        canal: c.canal,
+        referencia: referenciaDe(cotacaoId, n + 1),
+        estado: 'pendente',
+      }, tx);
     }
   });
-  await entregarPendentes(clienteId, cotacaoId);
+  await entregarPendentes(clienteId, cotacaoId, contexto.requestId);
   return verCotacao(contexto, cotacaoId);
 };
 
 /**
  * Entrega os envios pendentes de uma cotação (também roda pelo agendador). `enviando` é gravado sob trava antes de chamar
  * o canal; quem chega depois não envia de novo.
- * @param {string} clienteId @param {string} cotacaoId
+ * @param {string} clienteId @param {string} cotacaoId @param {string} [requestId] a chamada que causou a entrega
  */
-export const entregarPendentes = async (clienteId, cotacaoId) => {
+export const entregarPendentes = async (clienteId, cotacaoId, requestId = randomUUID()) => {
+  const servidor = { clienteId, usuarioId: null, requestId };
   const prisma = getPrismaClient();
   const armados = canaisArmados();
   /** @type {Array<{ envio: any, minuta: string }>} */
@@ -242,11 +236,11 @@ export const entregarPendentes = async (clienteId, cotacaoId) => {
       else if (!armados.has(envio.canal)) motivo = 'canal_desarmado';
       if (motivo) {
         if (envio.motivo !== motivo) {
-          await tx.auditLog.create({ data: linha(clienteId, null, ENTIDADE_COTACAO, cotacaoId, ACOES_COTACAO.envio, { envio_id: envio.envio_id, estado: 'pendente', motivo }) });
+          await gravar(servidor, cotacaoId, ACOES_COTACAO.envio, { envio_id: envio.envio_id, estado: 'pendente', motivo }, tx);
         }
         continue;
       }
-      await tx.auditLog.create({ data: linha(clienteId, null, ENTIDADE_COTACAO, cotacaoId, ACOES_COTACAO.envio, { envio_id: envio.envio_id, estado: 'enviando', motivo: null }) });
+      await gravar(servidor, cotacaoId, ACOES_COTACAO.envio, { envio_id: envio.envio_id, estado: 'enviando', motivo: null }, tx);
       aEnviar.push({ envio, minuta: minutaPara(c, f, envio.referencia) });
     }
   });
@@ -260,7 +254,7 @@ export const entregarPendentes = async (clienteId, cotacaoId) => {
       // Indisponível antes de sair: volta a pendente (pode ir por outro canal). Qualquer outra falha: incerto (revisão).
       fim = erro instanceof CanalIndisponivel ? { estado: 'pendente', motivo: 'canal_indisponivel' } : { estado: 'incerto', motivo: 'falha_no_envio' };
     }
-    await prisma.auditLog.create({ data: linha(clienteId, null, ENTIDADE_COTACAO, cotacaoId, ACOES_COTACAO.envio, { envio_id: envio.envio_id, ...fim }) });
+    await gravar(servidor, cotacaoId, ACOES_COTACAO.envio, { envio_id: envio.envio_id, ...fim });
   }
   return { tentados: aEnviar.length };
 };
@@ -284,9 +278,9 @@ export const trocarCanal = async (contexto, cotacaoId, envioId, e) => {
       throw new AppError('ASSISTENTE_COTACAO_ENVIO_NAO_PENDENTE', 'este envio já saiu ou está em revisão; trocar o canal poderia duplicar a mensagem', { details: { estado: envio.estado } });
     }
     if (!(await consentimentoVigente(tx, clienteId, envio.fornecedor_id, e.canal))) throw new AppError('ASSISTENTE_COTACAO_SEM_CONSENTIMENTO', 'o fornecedor não consentiu receber por este canal');
-    await tx.auditLog.create({ data: linha(clienteId, usuarioId, ENTIDADE_COTACAO, cotacaoId, ACOES_COTACAO.envio, { envio_id: envioId, canal: e.canal, motivo: null }) });
+    await gravar(quem(contexto), cotacaoId, ACOES_COTACAO.envio, { envio_id: envioId, canal: e.canal, motivo: null }, tx);
   });
-  await entregarPendentes(clienteId, cotacaoId);
+  await entregarPendentes(clienteId, cotacaoId, contexto.requestId);
   return verCotacao(contexto, cotacaoId);
 };
 
@@ -328,7 +322,7 @@ export const extrairCampos = (texto) => {
  */
 export const registrarResposta = async (contexto, e) => {
   if (!ligado()) throw desligado();
-  const { clienteId, usuarioId } = quem(contexto);
+  const { clienteId } = quem(contexto);
   const prisma = getPrismaClient();
   await exigirEmpresaDoTenant(prisma, clienteId, e.empresa_id);
   const ref = (REF.exec(String(e.texto)) ?? REF.exec(String(e.citada ?? '')))?.[0]?.toUpperCase();
@@ -354,7 +348,7 @@ export const registrarResposta = async (contexto, e) => {
     if (repetida) return { cotacao_id: cotacaoId, envio_id: envio.envio_id, repetida: true, ...repetida };
     const extraido = extrairCampos(e.texto);
     const dados = { envio_id: envio.envio_id, fornecedor_id: envio.fornecedor_id, hash, ...extraido };
-    await tx.auditLog.create({ data: linha(clienteId, usuarioId, ENTIDADE_COTACAO, cotacaoId, ACOES_COTACAO.resposta, dados) });
+    await gravar(quem(contexto), cotacaoId, ACOES_COTACAO.resposta, dados, tx);
     return { cotacao_id: cotacaoId, repetida: false, ...dados };
   });
 };
@@ -392,8 +386,9 @@ export const verCotacao = async (contexto, cotacaoId) => {
 
 /**
  * Agendador: tenta de novo os envios pendentes das cotações aprovadas nas últimas 72 h. Incertos ficam para revisão.
+ * @param {{ requestId?: string }} [opcoes] a passada do agendador
  */
-export const entregarTodasPendentes = async () => {
+export const entregarTodasPendentes = async ({ requestId } = {}) => {
   if (!ligado()) return { tentados: 0 };
   const prisma = getPrismaClient();
   const aprovadas = await prisma.auditLog.findMany({
@@ -401,6 +396,6 @@ export const entregarTodasPendentes = async () => {
     select: { cliente_id: true, entidade_id: true },
   });
   let tentados = 0;
-  for (const a of aprovadas) if (a.entidade_id) tentados += (await entregarPendentes(a.cliente_id, a.entidade_id)).tentados;
+  for (const a of aprovadas) if (a.entidade_id) tentados += (await entregarPendentes(a.cliente_id, a.entidade_id, requestId)).tentados;
   return { tentados };
 };

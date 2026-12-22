@@ -183,6 +183,7 @@ const pegarTarefas = async (prisma, agora, limite) => {
       WHERE id IN (
         SELECT id FROM "TarefaAssistente"
         WHERE (estado = 'pendente' OR (estado = 'executando' AND lease_ate < ${agora}))
+          AND EXISTS (SELECT 1 FROM "Cliente" c WHERE c.id = "TarefaAssistente".cliente_id AND c.ativo)
         ORDER BY "createdAt", id
         LIMIT ${limite}
         FOR UPDATE SKIP LOCKED

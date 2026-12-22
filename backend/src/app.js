@@ -49,6 +49,7 @@ import { registrarAssistenteRoutes } from './modules/assistente/assistenteRoutes
 import { registrarEnsaioDeLancamento } from './modules/assistente/assistenteEnsaio.js';
 import { registrarEtiquetaRoutes } from './modules/etiquetas/etiquetaRoutes.js';
 import { registrarAutomacaoRoutes } from './modules/automacoes/automacaoRoutes.js';
+import { registrarLixeiraRoutes } from './modules/lixeira/lixeiraRoutes.js';
 import { registrarConhecimentoRoutes } from './modules/conhecimento/conhecimentoRoutes.js';
 import { registrarLoteRoutes } from './modules/lotes/loteRoutes.js';
 import { registrarCategoriaRoutes } from './modules/categorias/categoriaRoutes.js';
@@ -91,6 +92,7 @@ import { registrarBebedouroSanidadeRoutes } from './modules/bebedourosSanidade/b
 import { registrarBebedouroAlertaRoutes } from './modules/bebedourosAlertas/bebedouroAlertaRoutes.js';
 import { registrarRegistroAnexoRoutes } from './modules/registrosAnexo/registroAnexoRoutes.js';
 import { registrarIdGlobalRoutes } from './modules/idGlobal/idGlobalRoutes.js';
+import { registrarLinhaDoTempoRoutes } from './modules/auditoria/linhaDoTempoRoutes.js';
 import { registrarArquivoUploadRoutes } from './modules/arquivos/arquivoUploadRoutes.js';
 import { registrarReferenciasRoutes } from './modules/referencias/referenciasRoutes.js';
 import { registrarCatalogoGlobalRoutes } from './modules/catalogoGlobal/catalogoGlobalRoutes.js';
@@ -286,6 +288,7 @@ export const construirApp = async (opcoes = {}) => {
   // D-PROD-230 — Assistente só de leitura (perguntas sobre os dados da fazenda; não grava nada).
   await app.register(registrarAssistenteRoutes);
   await app.register(registrarEtiquetaRoutes); // D-PROD-590: o que uma etiqueta QR/NFC abre
+  await app.register(registrarLixeiraRoutes); // D-PROD-730: lixeira de 30 dias
   await app.register(registrarAutomacaoRoutes); // D-PROD-591: automações e avisos internos do MAK IA
   await app.register(registrarConhecimentoRoutes); // D-PROD-592: base de conhecimento e anotações do MAK IA
   await app.register(registrarLoteRoutes);
@@ -338,6 +341,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarBebedouroAlertaRoutes);
   await app.register(registrarRegistroAnexoRoutes);
   await app.register(registrarIdGlobalRoutes); // MAIKE-ID-GLOBAL: leitura do número de cada lançamento
+  await app.register(registrarLinhaDoTempoRoutes); // D-PROD-703: o que aconteceu com um registro, somente leitura
   await app.register(registrarArquivoUploadRoutes);
   await app.register(registrarReferenciasRoutes);
   await app.register(registrarCatalogoGlobalRoutes);

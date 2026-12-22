@@ -22,8 +22,11 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from './authContext.js';
 import {
   TELAS, porQualquer, porTela, porTodas, apenasAdminTenant, autorizar, telaPermite, acessoTotal,
-  carregarAutorizacao, somenteCampos, acaoNaoPermitida, adminOuIsAdmin, porMapa, chaveMapaDoTipo,
+  carregarAutorizacao, somenteCampos, acaoNaoPermitida, adminOuIsAdmin, porMapa, chaveMapaDoTipo, nomearGuarda,
 } from './autorizacaoTela.js';
+import { entidadeDaLinhaDoTempo } from '../../modules/auditoria/linhaDoTempoEntidades.js';
+import { entidadesPermitidas } from '../../modules/lixeira/lixeiraTipos.js';
+import { AppError } from '../errors/AppError.js';
 
 const T = TELAS;
 /** Criar/alterar/excluir pela tela do cadastro, com telas extras (cadastro rápido). */
@@ -163,6 +166,13 @@ const referenciasDaEntidade = autorizar((req, aut) => {
   if (alvo && (telaPermite(aut, alvo, 'editar') || telaPermite(aut, alvo, 'salvar'))) return true;
   return { referencias: entidade ?? null };
 });
+
+/** D-PROD-703 — a tela é a da entidade pedida; fora da lista fechada, 404 (a lista não é segredo, o registro é). */
+const linhaDoTempoVer = nomearGuarda(autorizar((req, aut) => {
+  const alvo = entidadeDaLinhaDoTempo(/** @type {any} */ (req.params)?.entidade);
+  if (!alvo) throw new AppError('REGISTRO_GLOBAL_NOT_FOUND', 'registro não encontrado nesta fazenda');
+  return telaPermite(aut, alvo.tela, 'visualizar') ? true : { tela: alvo.tela.tela, acao: 'visualizar' };
+}), 'tela_da_entidade');
 
 export const GUARDAS = Object.freeze({
   // ── Mapa Geral: suplementação, cochos/depósitos e estoque ──
@@ -381,5 +391,9 @@ export const GUARDAS = Object.freeze({
   semTela: SO_ADMIN,
   // D-PROD-599 — automações do MAK IA: a regra fala pela empresa toda, só o administrador do tenant.
   automacoes: { admin: SO_ADMIN },
+  // D-PROD-703 — linha do tempo de um registro: quem vê a tela dele.
+  linhaDoTempo: { ver: linhaDoTempoVer },
+  // D-PROD-730 — lixeira: quem pode excluir pelo menos um tipo de registro; o serviço só mostra e restaura os tipos dele.
+  lixeira: nomearGuarda(autorizar((_req, aut) => (entidadesPermitidas(aut).length > 0 ? true : { tela: 'lixeira', acao: 'visualizar' })), 'lixeira'),
 });
 

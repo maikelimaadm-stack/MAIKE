@@ -10,7 +10,7 @@
  */
 
 import { exigirAuthContext, lerEpocasDaSessao } from '../../shared/auth/authContext.js';
-import { tenantContextRequired } from '../../shared/errors/AppError.js';
+import { ehAppError, tenantContextRequired } from '../../shared/errors/AppError.js';
 import {
   TTL_TROCA_SENHA_SEGUNDOS,
   chaveTrocaSenhaInicial,
@@ -19,6 +19,7 @@ import {
 } from '../../shared/auth/trocaSenhaInicial.js';
 import { autenticar, dadosDaContaNoContexto, montarPayloadDeSessao, ttlDaSessao } from './authService.js';
 import { concluirTrocaSenhaInicial } from './trocaSenhaInicialService.js';
+import { esperarERegistrarRecusa, registrarEntrada } from './registroDeSessao.js';
 import { SENHA_MAXIMA, SENHA_MINIMA, alterarPropriaSenha, sairDosOutrosAparelhos } from './senhaContaService.js';
 
 const LOGIN_SCHEMA = {
@@ -87,7 +88,13 @@ const SAIR_OUTROS_SCHEMA = RENOVAR_SCHEMA;
 export const registrarAuthRoutes = async (app) => {
   app.post('/auth/login', { schema: LOGIN_SCHEMA }, async (request, reply) => {
     const { lembrar = false, ...credenciais } = /** @type {{ login: string, senha: string, lembrar?: boolean }} */ (request.body);
-    const identidade = await autenticar(credenciais);
+    /** @type {{ clienteId: string, usuarioId: string } | null} */
+    let contaRecusada = null;
+    const identidade = await autenticar(credenciais, { aoRecusar: (conta) => { contaRecusada = conta; } }).catch(async (erro) => {
+      if (ehAppError(erro) && erro.code === 'AUTH_INVALID_CREDENTIALS') await esperarERegistrarRecusa(request.contexto, contaRecusada, request.log);
+      throw erro;
+    });
+    await registrarEntrada(request.contexto, identidade, { manterConectado: lembrar === true, log: request.log });
 
     // S04-P2: senha temporária do primeiro acesso. A senha conferiu, mas a
     // sessão normal NÃO nasce aqui: só um token restrito, de chave e escopo
@@ -138,6 +145,8 @@ export const registrarAuthRoutes = async (app) => {
     async (request, reply) => {
       const resultado = await concluirTrocaSenhaInicial(request.contexto.trocaSenha, request.body, {
         requestId: request.contexto.requestId,
+        origem: request.contexto.origem,
+        aparelhoId: request.contexto.aparelhoId,
       });
       return reply.header('Cache-Control', 'no-store').status(200).send(resultado);
     }

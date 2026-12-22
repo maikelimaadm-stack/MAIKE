@@ -93,7 +93,8 @@ describe('Exclusão de conta — cópias do nome e do login', () => {
       data: { cliente_id: x.c, operation_key: 'k1', tipo_operacao: 'teste', fingerprint: 'f', status: 'concluida', response_json: { movimentacao: { usuario_responsavel: x.login, valor: '1.50' }, criado_por: { id: f.peao.id, nome: 'Peão Rebatizado' } } },
     });
     const mapa = await x.p.movimentacaoMapa.create({ data: { ...x.base, dados: { situacao: 'cancelado', cancelamento: { por_login: x.login, motivo: 'erro' } } } });
-    const contar = async () => [await x.p.auditLog.count({ where: { cliente_id: x.c, acao: { not: 'excluir_conta' } } }), await x.p.movimentacaoEstoque.count({ where: { cliente_id: x.c } }), await x.p.operacaoIdempotente.count({ where: { cliente_id: x.c } })];
+    // D-PROD-703: o login feito entre as duas contagens também deixa linha; aqui só contam as dos registros.
+    const contar = async () => [await x.p.auditLog.count({ where: { cliente_id: x.c, acao: { not: 'excluir_conta' }, entidade: { not: 'SessaoUsuario' } } }), await x.p.movimentacaoEstoque.count({ where: { cliente_id: x.c } }), await x.p.operacaoIdempotente.count({ where: { cliente_id: x.c } })];
     const antes = await contar();
 
     const tok = (await autenticarNoApp(app, f.peao.credenciais)).corpo.token;

@@ -412,9 +412,19 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // DECIMAL(14,2) para DECIMAL(16,4) ("DiarioMaquina".custo, "ManutencaoBem".valor_mao_de_obra e valor_terceiro), para a
   // moeda de três casas. Nenhuma coluna removida, renomeada ou criada, nenhuma tabela criada ou apagada, nenhum DML.
   '20270107100000_custos_maquina_quatro_casas': '369ba9e8deb3b375e641ffef1cdf087d748e299742205950635d4633c9967fdf',
+  // D-PROD-703: CONTRACT aditiva (aplicar só pela permissão do proprietário) — a trilha de auditoria só cresce (o papel do
+  // servidor perde UPDATE, DELETE e TRUNCATE em 4 tabelas de registro), 4 colunas anuláveis em "AuditLog", 2 em
+  // "PlanoManutencaoBem" e 5 índices não únicos, tenant primeiro (R10). Nada é apagado nem reescrito; nenhum DML.
+  '20270107110000_rastreabilidade_e_indices': 'bdd48cb01d1a965bb9790d099c55a2b666100bd983fe56765f9296b348c99f21',
+  // D-PROD-730: EXPAND (aplicar só pela liberação do proprietário) — a lixeira de 30 dias: tabela nova "ItemLixeira", com
+  // RLS, 1 unique e 2 índices tenant-first, 3 CHECKs e FK RESTRICT para o Cliente. Nenhuma coluna em tabela antiga,
+  // DROP, RENAME, ALTER COLUMN ou DML: nada é apagado nem reescrito.
+  '20270108100000_lixeira': '36be6b906e88f2f3a4df86b417035841ed64465b0ad0d896314b96636b9ee7ec',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-730 (lixeira): RLS/REVOKE da tabela nova ItemLixeira (mesmo corpo, lista nova).
+  'eb4b2b808365b18dd0bd048378fcc3d13bb04530e36bdb1153e235c90b8c66e4',
   // D-PROD-672 (valores da compra na Central): RLS/REVOKE da tabela nova OperacaoFinanceiraDespesa (mesmo corpo, lista nova).
   '22b9fe5c6278f614437d2e313723db2732f56db8afd964ea32cd37e35f76d5f5',
   // D-PROD-644 (manutenção do bem): RLS/REVOKE das tabelas novas PlanoManutencaoBem, ManutencaoBem e ManutencaoBemItem (mesmo corpo, lista nova).
@@ -541,8 +551,10 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * D-PROD-552 (formato de sempre, sem DROP TABLE e sem resto: o custo do estoque com 8 casas) e D-PROD-560 (formato de
  * sempre, aditivo: o lançamento sem áreas e a máquina sem horas; no resto, só o índice) e D-PROD-574 (formato de sempre,
  * sem DROP TABLE e sem resto: os 2 DROP INDEX do par da entrada e da saída) e D-PROD-608 (formato de sempre, aditivo: as
- * 7 colunas, as 3 FKs e o CHECK das máquinas do serviço em tabela antiga; no resto, as 4 tabelas novas e os índices).
- * São vinte e nove.
+ * 7 colunas, as 3 FKs e o CHECK das máquinas do serviço em tabela antiga; no resto, as 4 tabelas novas e os índices) e
+ * D-PROD-703 (formato de sempre, aditivo: o bloco pinado tira do papel do servidor UPDATE, DELETE e TRUNCATE nas 4 tabelas de
+ * registro; sem `alter_antigas`; no resto, 5 índices não únicos e 6 colunas anuláveis).
+ * São trinta.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1335,6 +1347,18 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "ManutencaoBem" ALTER COLUMN "valor_mao_de_obra" SET DATA TYPE DECIMAL(16,4)',
       'ALTER TABLE "ManutencaoBem" ALTER COLUMN "valor_terceiro" SET DATA TYPE DECIMAL(16,4)',
     ]),
+  }),
+  // D-PROD-703: a trilha de auditoria só cresce. É ADITIVA para os dados: nenhuma linha muda, nenhuma coluna, tabela,
+  // índice ou constraint sai, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa REVOKE e GRANT (e continua
+  // recusando): aqui eles só existem dentro do bloco DO pinado, que é a 1ª instrução. O bloco só age se o papel
+  // `maike_vercel` existir e não for o dono da tabela, e só cita as 4 tabelas de registro. Sem DROP e sem
+  // `alter_antigas`: o resto (5 CREATE INDEX não únicos e 6 ADD COLUMN anuláveis, sem DEFAULT) passa pela allowlist EXPAND.
+  '20270107110000_rastreabilidade_e_indices': Object.freeze({
+    decisao: 'D-PROD-703',
+    guarda_sha256: 'e81a29868132879ccbc39ba9ea5b3d4b43243ad74b0279198ba0ba220e102d82',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['AuditLog', 'EventoSegurancaAdminMaike', 'AuditoriaCatalogoGlobal']),
+    alter_antigas: Object.freeze([]),
   }),
 });
 

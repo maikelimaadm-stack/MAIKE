@@ -25,11 +25,14 @@ const lotes = () => [
 ];
 
 let online = true;
+/** O motor de cada teste: o módulo é recarregado a cada um, e o anterior continua vivo com o envio que agendou. */
+let motorDoTeste = null;
 
 const carregar = async () => {
   (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.sintetico', { lembrar: true });
   (await import('@/lib/offline/offlineTenant')).setOfflineTenant('cli_1');
   const motor = await import('@/lib/offline/sincronizacao/motorDeSincronizacao');
+  motorDoTeste = motor;
   motor.definirSessaoDaFila({ cliente_id: 'cli_1', usuario_id: 'usr_1' });
   const estoque = await import('@/services/suplementacaoEstoqueService');
   const visao = await import('@/services/estoqueAguardandoEnvioService');
@@ -57,6 +60,9 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  // Sem dono, o motor não envia nada: o envio agendado por este teste não dispara dentro do seguinte.
+  motorDoTeste?.definirSessaoDaFila(null);
+  motorDoTeste = null;
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

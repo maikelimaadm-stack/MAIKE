@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirEmpresaDoTenant, travarEscopo } from '../gestao/gestaoComum.js';
+import { gravarNaTrilha, gravarVariosNaTrilha } from './assistenteTrilha.js';
 
 export const CONECTOR = Object.freeze({
   id: 'extrato_bancario',
@@ -38,18 +39,6 @@ const ligado = () => String(process.env.MAK_IA_CONECTORES_ENABLED ?? '').trim() 
 const desligado = () => new AppError('ASSISTENTE_CONECTORES_DESLIGADOS', 'os conectores do assistente não estão ligados neste servidor');
 const invalido = (campo, msg) => new AppError('REQUEST_VALIDATION_FAILED', msg, { details: { field: campo } });
 const sha = (s) => createHash('sha256').update(s).digest('hex');
-
-/** @param {string} clienteId @param {string|null} usuarioId @param {string} entidade @param {string} id @param {string} acao @param {any} dados */
-const linha = (clienteId, usuarioId, entidade, id, acao, dados) => ({
-  cliente_id: clienteId,
-  usuario_id: usuarioId,
-  acao,
-  entidade,
-  entidade_id: id,
-  dados_anteriores: null,
-  dados_novos: dados,
-  request_id: 'conector-extrato',
-});
 
 /** Apelido da conta: curto e sem número de conta. @param {unknown} apelido */
 export const conferirApelido = (apelido) => {
@@ -160,13 +149,16 @@ export const autorizarConector = async (contexto, e) => {
   const empresaId = await exigirEmpresaDoTenant(prisma, clienteId, e.empresa_id);
   const dias = Math.min(CONECTOR.validade_max_dias, Math.max(1, Math.floor(Number(e.dias ?? 30))));
   const expira = new Date(Date.now() + dias * 86_400_000);
-  await prisma.auditLog.create({
-    data: linha(clienteId, usuarioId, ENTIDADE_AUTORIZACAO, `${empresaId}|${CONECTOR.id}`, e.autorizar ? 'conector.autorizado' : 'conector.revogado', {
+  await gravarNaTrilha({ clienteId, usuarioId, requestId: contexto.requestId }, {
+    entidade: ENTIDADE_AUTORIZACAO,
+    id: `${empresaId}|${CONECTOR.id}`,
+    acao: e.autorizar ? 'conector.autorizado' : 'conector.revogado',
+    dados: {
       conector: CONECTOR.id,
       versao: CONECTOR.versao,
       escopo: [...CONECTOR.escopo],
       ...(e.autorizar ? { expira_em: expira.toISOString() } : {}),
-    }),
+    },
   });
   return { conector: CONECTOR.id, autorizado: !!e.autorizar, ...(e.autorizar ? { expira_em: expira.toISOString() } : {}) };
 };
@@ -236,22 +228,22 @@ export const importarExtrato = async (contexto, e) => {
     );
     const novos = lancamentos.filter((l) => !ja.has(id(l.chave)));
     const sugestoes = await sugerir(tx, clienteId, empresaId, novos);
-    for (const [i, l] of novos.entries()) {
-      const s = sugestoes[i];
-      await tx.auditLog.create({
-        data: linha(clienteId, usuarioId, ENTIDADE_EXTRATO, id(l.chave), 'conector.lancamento', {
-          conector: CONECTOR.id,
-          versao: CONECTOR.versao,
-          conta_apelido: apelido,
-          data: l.data,
-          valor: l.valor,
-          moeda: 'BRL',
-          descricao: l.descricao,
-          conciliacao: s.estado,
-          titulo_id: s.titulo_id,
-        }),
-      });
-    }
+    await gravarVariosNaTrilha({ clienteId, usuarioId, requestId: contexto.requestId }, novos.map((l, i) => ({
+      entidade: ENTIDADE_EXTRATO,
+      id: id(l.chave),
+      acao: 'conector.lancamento',
+      dados: {
+        conector: CONECTOR.id,
+        versao: CONECTOR.versao,
+        conta_apelido: apelido,
+        data: l.data,
+        valor: l.valor,
+        moeda: 'BRL',
+        descricao: l.descricao, // o filtro da trilha mascara documento, conta e e-mail de terceiro
+        conciliacao: sugestoes[i].estado,
+        titulo_id: sugestoes[i].titulo_id,
+      },
+    })), tx);
     return {
       conector: CONECTOR.id,
       importados: novos.length,

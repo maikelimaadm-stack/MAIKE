@@ -384,8 +384,10 @@ export const conferirLeituras = async (tx, cli, bem, dia, { inicial, final }, { 
  * Lançar um registro no diário da máquina do serviço. Idempotente por `operation_id`.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {Record<string, any>} entrada
+ * @param {import('./dadosParaLixeira.js').Restauracao|null} [restauracao] D-PROD-730: a volta da lixeira. A exclusão não
+ *   desfaz a troca de implemento, então a volta também não mexe na máquina do serviço.
  */
-export const lancarDiario = async (contexto, entrada) => {
+export const lancarDiario = async (contexto, entrada, restauracao = null) => {
   const auth = exigirAuthContext(contexto?.auth);
   await exigirMaquinasServicoNoBanco(getPrismaClient());
   const tipo = conferirCorpo(entrada);
@@ -440,7 +442,7 @@ export const lancarDiario = async (contexto, entrada) => {
     );
     const implementoId = informado(entrada.implemento_bem_id) ? String(entrada.implemento_bem_id) : null;
     if (implementoId) await validarBem(tx, cli, empresaId, implementoId, 'implemento', 'implemento_bem_id');
-    if (tipo === 'troca_implemento' && implementoId === ms.implemento_bem_id) {
+    if (tipo === 'troca_implemento' && implementoId === ms.implemento_bem_id && !restauracao) {
       throw maquinaServicoInvalido('implemento_igual', 'a máquina já está com este implemento', { field: 'implemento_bem_id' });
     }
     const destinoId = informado(entrada.destino_implemento_id) ? String(entrada.destino_implemento_id) : null;
@@ -455,7 +457,7 @@ export const lancarDiario = async (contexto, entrada) => {
     const rotulo = [servico.tipo_atividade_nome, servico.area_nome, ms.bem?.nome].filter(Boolean).join(' · ');
     const processo = { id: null, empresa_id: empresaId, area_nome: servico.area_nome, modelo_processo_nome: null, avulso: true };
     const etapa = { id: null, ordem: null, tipo_atividade_nome: servico.tipo_atividade_nome, tipoAtividade: { pede_produto: true } };
-    const novas = linhasPedidas(etapa, linhasDeSaida(tipo, entrada));
+    const novas = linhasPedidas(etapa, restauracao?.linhas ?? linhasDeSaida(tipo, entrada));
     const preparo = novas.length ? await prepararEstoque(tx, cli, processo, etapa, novas, []) : null;
 
     const horaInicio = informado(entrada.hora_inicio) ? String(entrada.hora_inicio) : null;
@@ -505,7 +507,7 @@ export const lancarDiario = async (contexto, entrada) => {
       select: { id: true },
     });
 
-    if (tipo === 'troca_implemento') {
+    if (tipo === 'troca_implemento' && !restauracao) {
       await tx.maquinaServico.update({ where: { cliente_id_id: { cliente_id: cli, id: ms.id } }, data: { implemento_bem_id: implementoId }, select: { id: true } });
     }
 
@@ -525,7 +527,7 @@ export const lancarDiario = async (contexto, entrada) => {
           origem: { operacaoId: id, motivo },
           numeroMovimento: numeroMovimentoProvisorio(),
           contextoErro: { field: tipo === 'abastecimento' ? 'produto_id' : 'produtos', indice },
-          lotes: null,
+          lotes: linha.lotes ?? null,
         });
         movimentos.push(r.movimento.id);
         await tx.diarioMaquinaProduto.create({
@@ -548,6 +550,7 @@ export const lancarDiario = async (contexto, entrada) => {
       }
       await numerarMovimentos(tx, cli, movimentos);
     }
+    await restauracao?.aoGravar(tx, id);
 
     await registrarEvento(
       contexto,
