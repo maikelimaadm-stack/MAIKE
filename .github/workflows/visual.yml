@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'src/**'
+      - 'compartilhado/**'
       - 'public/**'
       - 'index.html'
       - 'package.json'
@@ -23,6 +24,7 @@ on:
       - 'tests/visual/**'
       - 'tests/smoke/fixtures/estoqueConsultaFake.js'
       - 'tests/smoke/fixtures/lancamentosFakeCore.js'
+      - 'tests/apoio/servidorDoStudio.js'
       - '.github/workflows/visual.yml'
 
 permissions:

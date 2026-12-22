@@ -1,0 +1,108 @@
+import React, { useState } from "react";
+import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
+import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
+import AbaAplicativo from "./AbaAplicativo";
+import AbaCampos from "./AbaCampos";
+import AbaRegras from "./AbaRegras";
+import AbaVersoes from "./AbaVersoes";
+import PreviaDoFormulario from "./PreviaDoFormulario";
+import SeloDaSituacao from "./SeloDaSituacao";
+import { Botao, Nota } from "./PecasDoStudio";
+import useChatDaTela from "@/hooks/useChatDaTela";
+import { usePublishMobileShell } from "@/lib/mobileShellContext";
+import { ROTULO_DA_SITUACAO, efeitosLigados } from "@/domain/makStudio/textosDoStudio";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { avisar, confirmar } from "@/lib/maikeConfirmar";
+import { notifySuccess } from "@/lib/maikeNotify";
+import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
+
+const Testar = ICONE_DA_ACAO.testar.web;
+const Publicar = ICONE_DA_ACAO.publicar.web;
+const ABAS = [
+  { id: "previa", get rotulo() { return t("studio.previa", "Prévia"); } },
+  { id: "campos", get rotulo() { return t("studio.campos", "Campos"); } },
+  { id: "regras", get rotulo() { return t("studio.regras", "Regras"); } },
+  { id: "aplicativo", get rotulo() { return t("studio.aplicativo", "Aplicativo"); } },
+  { id: "versoes", get rotulo() { return t("studio.versoes", "Versões"); } },
+];
+
+/**
+ * O que está sendo criado ou mudado: o nome, a situação, Testar e Publicar, e as cinco abas.
+ * @param {{ mesa: import("./useMesaDoStudio").MesaDoStudio, empresaId: string|null, usuario: { id: string, rotulo: string }, secao: string, aoMudarSecao: (id: string) => void, aoVoltar: () => void }} props
+ */
+export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMudarSecao, aoVoltar }) {
+  const [aba, setAba] = useState("previa");
+  const chat = useChatDaTela();
+  const { modulo, aplicativo } = mesa;
+  const nome = String((modulo ?? aplicativo)?.nome ?? t("studio.novoModulo", "Novo módulo"));
+  const situacao = mesa.conjunto?.linha.situacao ?? "rascunho";
+  usePublishMobileShell({ editing: false, migalha: nome, subtitle: ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
+  const abas = ABAS.filter((a) => modulo || !["campos", "regras"].includes(a.id));
+
+  const publicar = async (/** @type {"teste"|"todos"} */ para) => {
+    if (para === "todos") {
+      const efeitos = efeitosLigados(modulo);
+      if (efeitos.length) {
+        const ver = await confirmar({
+          titulo: t("studio.aindaSimulada", "Ainda não dá para publicar para todos"), textoConfirmar: t("studio.verRegras", "Ver em Regras"),
+          descricao: t("studio.aindaSimuladaNota", "O que este módulo faz em outros módulos ainda é só simulado. Desligue em Regras, teste de novo e publique."),
+        });
+        if (ver) setAba("regras");
+        return;
+      }
+      const ok = await confirmar({
+        titulo: t("studio.publicarPergunta", "Publicar {{nome}}?", { nome }), textoConfirmar: t("studio.publicar", "Publicar"),
+        descricao: t("studio.publicarNota", "A versão testada passa a valer para todas as pessoas que têm acesso a ele."),
+      });
+      if (!ok) return;
+    }
+    const r = await mesa.publicar(para);
+    if (!r.ok) { await avisar(para === "todos" ? t("studio.naoPubliquei", "Não foi publicado") : t("studio.naoFoiParaTeste", "Não foi para teste"), r.mensagem ?? ""); return; }
+    if (r.numero == null) notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
+    else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} publicada para todos", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} em teste", { numero: r.numero }));
+  };
+  const guardar = async () => {
+    const r = await mesa.guardar();
+    if (r.lancado) notifySuccess(t("studio.rascunhoSalvo", "Rascunho salvo"));
+    else await avisar(t("studio.naoGuardei", "Não foi guardado"), r.mensagem ?? "");
+  };
+
+  return (
+    <CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}>
+      <div className={cn("mk-studio", chat.aberto && "is-com-chat")} data-testid="studio-detalhe">
+        <div className="mk-studio__topo">
+          <h2 className="mk-studio__nome">{nome}</h2>
+          <SeloDaSituacao situacao={situacao} />
+          <div className="mk-studio__acoes">
+            <button type="button" className="tb-btn tb-btn-gray" onClick={() => publicar("teste")} disabled={mesa.guardando || !modulo} data-testid="studio-testar">
+              <Testar className="h-4 w-4" aria-hidden /> {t("studio.testar", "Testar")}
+            </button>
+            <button type="button" className="tb-btn tb-btn-gray" onClick={() => publicar("todos")} disabled={mesa.guardando || !modulo} data-testid="studio-publicar">
+              <Publicar className="h-4 w-4" aria-hidden /> {t("studio.publicar", "Publicar")}
+            </button>
+          </div>
+        </div>
+        {mesa.pendente && !chat.aberto ? (
+          <div className="mk-studio__aviso" role="status" data-testid="studio-pendente">
+            <span>{t("studio.naoGuardado", "Há mudanças que ainda não foram guardadas.")}</span>
+            <Botao rotulo={t("studio.descartar", "Descartar")} onClick={mesa.descartar} disabled={mesa.guardando} />
+            <button type="button" className="tb-btn tb-btn-green" onClick={guardar} disabled={mesa.guardando} data-testid="studio-guardar">{mesa.guardando ? t("common.salvando", "Salvando…") : t("studio.salvarRascunho", "Salvar rascunho")}</button>
+          </div>
+        ) : null}
+        <div className="mk-studio__abas" role="tablist" aria-label={t("studio.partesDoModulo", "Partes do módulo")}>
+          {abas.map((a) => <button key={a.id} type="button" role="tab" id={`studio-aba-${a.id}`} aria-selected={aba === a.id} aria-controls="studio-corpo" onClick={() => setAba(a.id)}>{a.rotulo}</button>)}
+        </div>
+        <div className="mk-studio__corpo" role="tabpanel" id="studio-corpo" aria-labelledby={`studio-aba-${aba}`}>
+          {aba === "previa" ? (modulo
+            ? <PreviaDoFormulario definicao={modulo} novos={mesa.novos} hoje={mesa.hoje} usuario={usuario} secao={secao} aoMudarSecao={aoMudarSecao} />
+            : <div className="mk-studio__cartao"><Nota>{aplicativo ? t("studio.aplicativoSemModulo", "Este aplicativo junta mais de um módulo. A prévia de cada um fica no próprio módulo.") : t("studio.digaOQueCriar", "Diga na conversa o que você quer criar. A prévia aparece aqui.")}</Nota></div>) : null}
+          {aba === "campos" ? <AbaCampos mesa={mesa} /> : null}
+          {aba === "regras" ? <AbaRegras mesa={mesa} /> : null}
+          {aba === "aplicativo" ? <AbaAplicativo mesa={mesa} /> : null}
+          {aba === "versoes" ? <AbaVersoes mesa={mesa} empresaId={empresaId} /> : null}
+        </div>
+      </div>
+    </CadastroWorkspace>
+  );
+}

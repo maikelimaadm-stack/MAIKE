@@ -17,7 +17,9 @@ import {
   ArrowLeftRight,
   CirclePause,
   Package,
+  FlaskConical,
   Fuel,
+  MessageCircle,
   NotebookPen,
   Route,
   Wrench,
@@ -203,6 +205,11 @@ export const ICONE_DA_ACAO = Object.freeze({
   listaDeAtividades: { get rotulo() { return t("common.listaDeAtividades", "Lista de atividades"); }, web: ClipboardList, sf: "list.clipboard" },
   historico: { get rotulo() { return t("common.historico", "Histórico"); }, web: History, sf: "clock.arrow.circlepath" },
   etapaPlanejada: { get rotulo() { return t("common.etapaDoPlanejamento", "Etapa do planejamento"); }, web: CalendarCheck, sf: "calendar.badge.checkmark" },
+  // D-PROD-743: o MAK Studio.
+  testar: { get rotulo() { return t("studio.testar", "Testar"); }, web: FlaskConical, sf: "testtube.2" },
+  publicar: { get rotulo() { return t("studio.publicar", "Publicar"); }, web: Upload, sf: "square.and.arrow.up" },
+  criarPelaConversa: { get rotulo() { return t("studio.criarPelaConversa", "Criar pela conversa"); }, web: MessageCircle, sf: "bubble.left" },
+  usarModelo: { get rotulo() { return t("studio.usarUmModeloPronto", "Usar um modelo pronto"); }, web: Copy, sf: "doc.on.doc" },
   atividadeLancada: { get rotulo() { return t("common.atividadeLancada", "Atividade lançada"); }, web: Sprout, sf: "leaf" },
 });
 

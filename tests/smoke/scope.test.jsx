@@ -78,8 +78,8 @@ describe('escopo do produto', () => {
     // +1 Culturas (D-PROD-215); +1 Estoque (D-PROD-255); −3 Tipos de Atividade, Lançamento de Atividades e Serviços
     // (D-PROD-383); +1 Tipos de Atividade (ATIVIDADES-A: voltou com cadastro novo); +1 Modelos de Processo (ATIVIDADES-B);
     // +1 Processos (ATIVIDADES-C); +1 Início (D-PROD-504); +1 Minha conta (D-PROD-512); +1 Atividades (D-PROD-540);
-    // +1 Configurações (D-PROD-650).
-    expect(scope.allowedPages).toHaveLength(36);
+    // +1 Configurações (D-PROD-650); +1 MAK Studio (D-PROD-743).
+    expect(scope.allowedPages).toHaveLength(37);
   });
 
   it('D-PROD-208: a tela Funcionários saiu (o funcionário é papel do parceiro)', () => {

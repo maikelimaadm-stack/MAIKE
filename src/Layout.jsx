@@ -54,7 +54,7 @@ import useDeslizarParaVoltar, { useDeslizarParaFechar } from "@/hooks/useDesliza
 import PermissionAlertDialog from "@/components/common/PermissionAlertDialog";
 import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
-import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
+import { DEFAULT_MENU, PAGINA_DO_STUDIO, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
 import { ACTION_LABELS, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
 import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
@@ -431,8 +431,10 @@ function LayoutShell({ children, currentPageName }) {
   const isAdminUser = React.useMemo(() => ehAdministrador(user), [user]);
   const podeVerPagina = React.useCallback(
     (pageId, moduleId) =>
-      (!PAGINAS_SO_ADMINISTRADOR.includes(pageId) || isAdminUser) && canAccessPage(normalizedPermissions, pageId, moduleId),
-    [isAdminUser, normalizedPermissions]
+      (!PAGINAS_SO_ADMINISTRADOR.includes(pageId) || isAdminUser) &&
+      // D-PROD-743: o MAK Studio só existe para quem o servidor ligou.
+      (pageId !== PAGINA_DO_STUDIO || user?.mak_studio === true) && canAccessPage(normalizedPermissions, pageId, moduleId),
+    [isAdminUser, normalizedPermissions, user]
   );
 
   /**
@@ -633,6 +635,10 @@ function LayoutShell({ children, currentPageName }) {
   } else if (mobileRecord?.editing) {
     mobileTitle = mobileRecord.title || mobileTitle;
     // Mantém a fazenda visível quando o registro não manda subtítulo.
+    mobileSubtitle = mobileRecord.subtitle || empresaNome;
+  } else if (mobileRecord?.migalha) {
+    // D-PROD-743: a tela aberta dentro de outra (o módulo no MAK Studio) diz o nome dela.
+    mobileTitle = mobileRecord.migalha;
     mobileSubtitle = mobileRecord.subtitle || empresaNome;
   }
 
@@ -873,14 +879,14 @@ function LayoutShell({ children, currentPageName }) {
           <button
             type="button"
             className="mk-mhdr__main"
-            data-topo-toque={!mobileRecord?.editing && empresas.length > 0 ? "" : undefined}
-            onClick={() => !mobileRecord?.editing && empresas.length > 0 && setEmpresaSheetOpen(true)}
-            aria-label={mobileRecord?.editing ? mobileTitle : t("common.trocarEmpresa", "Trocar empresa")}>
+            data-topo-toque={!mobileRecord?.editing && !mobileRecord?.migalha && empresas.length > 0 ? "" : undefined}
+            onClick={() => !mobileRecord?.editing && !mobileRecord?.migalha && empresas.length > 0 && setEmpresaSheetOpen(true)}
+            aria-label={mobileRecord?.editing || mobileRecord?.migalha ? mobileTitle : t("common.trocarEmpresa", "Trocar empresa")}>
             <span className="mk-mhdr__title">{mobileTitle}</span>
             <span className="mk-mhdr__sub">
               {/* D-PROD-526: enquanto sincroniza, o subtítulo vira "Sincronizando · 62%". */}
               <SubtituloDoTopo><span>{mobileSubtitle}</span>
-              {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}</SubtituloDoTopo>
+              {!mobileRecord?.editing && !mobileRecord?.migalha && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}</SubtituloDoTopo>
             </span>
           </button>
           {acaoDoTopo}
@@ -904,6 +910,12 @@ function LayoutShell({ children, currentPageName }) {
               <span className="mk-topo__divisor" aria-hidden="true">/</span>
               {naInicio ?
             <span className="mk-topo__tela" data-testid="topo-tela">{t("common.inicio", "Início")}</span> :
+            mobileRecord?.migalha ?
+            <>
+                  <button type="button" className="mk-topo__tela" data-testid="topo-tela" onClick={() => mobileRecord.onBack?.()}>{telaNoTopo?.title}</button>
+                  <span className="mk-topo__divisor" aria-hidden="true">/</span>
+                  <h1 className="mk-topo__tela" data-testid="topo-migalha">{mobileRecord.migalha}</h1>
+                </> :
             <h1 className="mk-topo__tela" data-testid="topo-tela">{telaNoTopo?.title}</h1>}
             </> :
           null}

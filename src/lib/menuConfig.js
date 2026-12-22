@@ -100,6 +100,7 @@ export const DEFAULT_MENU = [
       { id: "adm-configuracoes", get title() { return t("navigation.mapaEIcones", "Mapa e ícones"); }, url: "ConfiguracoesGerais", get secao() { return t("sync.cadastros", "Cadastros"); } },
       { id: "adm-usuarios", get title() { return t("navigation.usuarios", "Usuários"); }, url: "Usuarios", get secao() { return t("navigation.acesso", "Acesso"); } },
       { id: "adm-permissoes", get title() { return t("navigation.permissoes", "Permissões"); }, url: "Permissoes", get secao() { return t("navigation.acesso", "Acesso"); } },
+      { id: "adm-mak-studio", title: "MAK Studio", url: "MakStudio", get secao() { return t("navigation.construir", "Construir"); } },
     ],
   },
 ];
@@ -108,7 +109,10 @@ export const DEFAULT_MENU = [
  * Telas que só o administrador da fazenda vê no menu e abre (D-PROD-77). O
  * backend já recusa as ações (403); aqui elas nem aparecem para os demais.
  */
-export const PAGINAS_SO_ADMINISTRADOR = Object.freeze(['adm-usuarios', 'adm-permissoes', 'adm-configuracoes']);
+export const PAGINAS_SO_ADMINISTRADOR = Object.freeze(['adm-usuarios', 'adm-permissoes', 'adm-configuracoes', 'adm-mak-studio']);
+
+/** D-PROD-743 — a tela de criar módulos: além do administrador, só quem o servidor ligou (`mak_studio` na sessão). */
+export const PAGINA_DO_STUDIO = 'adm-mak-studio';
 
 /**
  * D-PROD-595 — chat do MAK IA como permissão. Não é tela do menu (não aparece no menu lateral nem no do
@@ -133,7 +137,11 @@ const MODULO_PERMISSAO_MAK_IA = Object.freeze({
 });
 
 /** Módulos da tela de Permissões: os do menu e as permissões sem tela (D-PROD-595). */
-export const getPermissionModules = (menuItems = DEFAULT_MENU) => [...getMenuModules(menuItems), MODULO_PERMISSAO_MAK_IA];
+export const getPermissionModules = (menuItems = DEFAULT_MENU) => [
+  // O MAK Studio não se libera por aqui: é do administrador, e só quando o servidor o liga (D-PROD-743).
+  ...getMenuModules(menuItems).map((m) => ({ ...m, pages: m.pages.filter((/** @type {{ id: string }} */ p) => p.id !== PAGINA_DO_STUDIO) })),
+  MODULO_PERMISSAO_MAK_IA,
+];
 
 /** @param {any[]} [menuItems] */
 export const flattenMenuPages = (menuItems = DEFAULT_MENU) => {

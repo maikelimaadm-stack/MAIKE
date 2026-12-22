@@ -16626,6 +16626,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado depende dele.
 - **Testes:** smoke `makStudioConversa` e `makStudioNoCelular` (os dois aplicativos, do pedido à versão nova, com o código real do aplicativo); backend `makStudioRegistros` (os dois modelos no banco).
 
+## D-PROD-743 — MAK Studio: a tela de criar módulos e aplicativos
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração (usa as rotas de D-PROD-740) · **Base:** D-PROD-740, D-PROD-742, D-PROD-564, D-PROD-597
+
+- **Contexto:** o servidor já cria, testa e publica módulos; faltava a tela. O proprietário aprovou a imagem da tela (lista, prévia e conversa, no computador e no celular).
+- **Decisão, lugar:** Administração, grupo "Construir", página `MakStudio`. Só aparece para o administrador, e só quando o servidor o liga: a sessão traz `mak_studio` (`MAK_STUDIO_LIGADO_PARA`). Sem a chave, o item some do menu, o endereço não abre e a tela Permissões não o oferece.
+- **Decisão, tela:** a lista é o motor Base1 de sempre, com o módulo e o aplicativo feito só com ele numa linha só. Aberto um item, o endereço diz qual (`?definicao=<id>`, `?novo=1`), e há cinco abas: Prévia, Campos, Regras, Aplicativo e Versões. A prévia usa os mesmos campos dos formulários do sistema, não consulta cadastro nenhum e não grava.
+- **Decisão, conversa:** a tela aberta pode responder o chat do MAK IA (`domain/assistente/conversaDaTela.js`) antes do servidor. O que ela não reconhece segue para o assistente de sempre. O cartão é o mesmo dos lançamentos; só o Confirmar guarda o rascunho, e publicar é sempre um toque à parte. Aqui a conversa ainda é a simulada (D-PROD-742), sem chamada paga.
+- **Decisão, topo:** a tela pode dizer o nome do que está aberto (`migalha` em `usePublishMobileShell`): no computador ele vem depois do nome da tela, que passa a ser o caminho de volta; no celular vira o título.
+- **Publicar:** para todos, só a versão que já foi testada e sem integração simulada ligada; a tela explica antes de chamar o servidor.
+- **Fora desta entrega:** a tela de usar o módulo publicado (os registros). O serviço dela existe e está testado; o desenho é o próximo a aprovar.
+- **R14/R15/R16:** iPhone e Android usam a mesma tela, com o menu suspenso e a folha do sistema; no iPhone a conversa segue desligada (D-PROD-230), então criar é pelo modelo ou em branco. Vale no aplicativo depois da próxima versão da loja.
+- **Reversão:** tirar a chave do servidor esconde a tela na hora; ou reverter o commit.
+- **Testes:** smoke `makStudioPaginaD743` (da lista à versão publicada, com o serviço real), `makStudioMenuD743`; imagens em `tests/visual/makStudio.spec.mjs`.
+
 ## D-PROD-728 — Início sem o painel branco e na largura toda
 
 **Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem mudança de dados · **Base:** D-PROD-504, D-PROD-551, D-PROD-720 (superada no painel branco do Início)

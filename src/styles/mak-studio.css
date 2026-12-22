@@ -1,0 +1,100 @@
+/* D-PROD-743 — MAK Studio: só o que as peças do sistema não têm. Cores e medidas dos tokens; os campos, as guias, os botões
+   e a tabela são os de sempre. */
+.mk-studio {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+}
+/* O chat aberto no computador ocupa a direita da tela (400 px): a prévia cabe ao lado, em vez de ficar embaixo dele. */
+@media (min-width: 1100px) {
+  .mk-studio.is-com-chat { padding-right: 392px; }
+}
+.mk-studio__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.mk-studio__nome {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ds-texto);
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-studio__acoes { display: flex; gap: 8px; margin-left: auto; }
+
+/* As abas: a faixa cinza com a opção em verde, a mesma das escolhas dos lançamentos. */
+.mk-studio__abas { display: flex; flex: none; gap: 4px; padding: 4px; overflow-x: auto; border-radius: 12px; background: var(--ds-segmento-trilho); scrollbar-width: none; }
+.mk-studio__abas > button {
+  flex: 1 0 auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ds-texto-forte);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.mk-studio__abas > button[aria-selected="true"] { background: var(--ds-acento); color: var(--ds-acento-sobre); }
+.mk-studio__corpo { min-height: 0; flex: 1 1 auto; overflow: auto; }
+.mk-studio .mk-studio__previa { --b1-colunas: 2; }
+
+/* O campo que entrou agora: contorno verde e a etiqueta ao lado do nome. */
+.mk-studio .mg-field.mk-studio__novo { outline: 1.5px solid var(--ds-acento-texto); outline-offset: -1px; }
+.mk-studio__etiqueta {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ds-acento) 14%, transparent);
+  color: var(--ds-acento-texto);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Cartão com linhas: campos, regras, versões. */
+.mk-studio__cartao { padding: 16px 18px; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
+.mk-studio__cartao + .mk-studio__cartao { margin-top: 12px; }
+.mk-studio__cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.mk-studio__cab h3 { margin: 0; color: var(--ds-texto); font-size: 15px; font-weight: 700; }
+.mk-studio__linhas { margin: 0; padding: 0; list-style: none; }
+.mk-studio__linha { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--ds-linha); }
+.mk-studio__linha:first-child { border-top: 0; }
+.mk-studio__texto { min-width: 0; flex: 1 1 auto; }
+.mk-studio__texto > b { display: block; overflow-wrap: anywhere; color: var(--ds-texto); font-size: 14px; font-weight: 600; }
+.mk-studio__texto > span { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-studio__nota { margin: 0; color: var(--ds-texto-2); font-size: 13px; }
+.mk-studio__nota + .mk-studio__nota { margin-top: 6px; }
+
+/* A proposta que ainda não foi guardada, com o chat fechado (ou no iPhone, que não tem o chat). */
+.mk-studio__aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--ds-aviso-borda);
+  border-radius: 12px;
+  background: var(--ds-aviso-fundo);
+  color: var(--ds-aviso-texto);
+  font-size: 13px;
+}
+.mk-studio__aviso > span { flex: 1 1 200px; }
+
+.mk-studio__modelo { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--ds-borda); border-radius: 12px; background: var(--ds-superficie); text-align: left; }
+.mk-studio__modelo + .mk-studio__modelo { margin-top: 8px; }
+.mk-studio__modelo:disabled { opacity: 0.6; }
+.mk-studio__modelo > b { display: block; color: var(--ds-texto); font-size: 14px; font-weight: 600; }
+.mk-studio__modelo > span { color: var(--ds-texto-2); font-size: 12.5px; }
+
+@media (max-width: 767px) {
+  .mk-studio { gap: 10px; padding: 0 12px 12px; }
+  /* O nome e a situação já estão no cabeçalho do celular. */
+  .mk-studio__nome, .mk-studio__topo > [data-testid="studio-situacao"] { display: none; }
+  .mk-studio__acoes { width: 100%; margin-left: 0; }
+  .mk-studio__acoes > button { flex: 1 1 0; }
+  .mk-studio__abas > button { min-height: 44px; }
+  .mk-studio__corpo { padding-bottom: 88px; }
+}

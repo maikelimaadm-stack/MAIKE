@@ -12,7 +12,8 @@ import d9 from "./en-US/navigation.json";
 import d10 from "./en-US/reports.json";
 import d11 from "./en-US/settings.json";
 import d12 from "./en-US/status.json";
-import d13 from "./en-US/sync.json";
+import d13 from "./en-US/studio.json";
+import d14 from "./en-US/sync.json";
 
 export default {
   activities: d0,
@@ -28,5 +29,6 @@ export default {
   reports: d10,
   settings: d11,
   status: d12,
-  sync: d13,
+  studio: d13,
+  sync: d14,
 };

@@ -85,6 +85,20 @@
   color: var(--ds-texto-2);
 }
 
+/* D-PROD-743: com algo aberto dentro da tela, o nome da tela é o caminho de volta. */
+button.mk-topo__tela {
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.mk-topo__tela:hover {
+  color: var(--ds-texto);
+}
+
 .mk-topo__acoes {
   display: flex;
   flex: 0 0 auto;

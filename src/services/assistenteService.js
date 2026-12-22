@@ -3,6 +3,8 @@
  */
 import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, cancelarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente, carregarConversaDoAssistente, novaConversaDoAssistente, estadoConversaAoVivo, abrirConversaAoVivo, encerrarConversaAoVivo } from '@/apis/assistente';
 import { montarContextoDaTela } from '@/domain/assistente/contextoDaTela';
+import { conversaDaTela, valeDaTela } from '@/domain/assistente/conversaDaTela';
+import { t } from '@/lib/i18n';
 
 /** Fuso do aparelho (IANA), ou nada. */
 const fusoDoAparelho = () => {
@@ -32,10 +34,13 @@ export const perguntarAssistente = (dados) => perguntarAoAssistente(comContexto(
  * Resposta aparecendo enquanto é escrita. Se o fluxo falhar ANTES de chegar qualquer
  * coisa (rede, proxy que não deixa passar), repete pela rota sem fluxo. Cancelado por
  * quem chamou, não repete.
+ * D-PROD-743: a tela aberta responde primeiro, quando a frase é dela (MAK Studio).
  * @param {Parameters<typeof perguntarAoAssistente>[0]} dadosDaTela
  * @param {{ aoTexto?: (t: string) => void, aoFerramenta?: (nome: string) => void, aoAcao?: (acao: any) => void, signal?: AbortSignal }} [opcoes]
  */
 export const perguntarAssistenteAoVivo = async (dadosDaTela, opcoes = {}) => {
+  const daTela = conversaDaTela()?.dizer(String(dadosDaTela?.pergunta ?? ''));
+  if (daTela) return daTela;
   const dados = comContexto(dadosDaTela);
   try {
     return await perguntarAoAssistenteAoVivo(dados, opcoes);
@@ -48,11 +53,23 @@ export const perguntarAssistenteAoVivo = async (dadosDaTela, opcoes = {}) => {
   }
 };
 
-/** D-PROD-596 — grava o lançamento que a pessoa conferiu no cartão. @param {string} vale */
-export const confirmarLancamento = (vale) => confirmarLancamentoDoAssistente({ vale });
+/**
+ * D-PROD-596 — grava o lançamento que a pessoa conferiu no cartão. @param {string} vale
+ * @returns {Promise<{ lancado?: boolean, mensagem?: string, registro?: { numero?: any } }>}
+ */
+export const confirmarLancamento = (vale) => {
+  if (!valeDaTela(vale)) return confirmarLancamentoDoAssistente({ vale });
+  const tela = conversaDaTela();
+  return tela ? tela.confirmar() : Promise.resolve({ lancado: false, mensagem: t("studio.abraDeNovoOMakStudio", "Abra de novo o MAK Studio e peça outra vez. Nada foi gravado.") });
+};
 
 /** D-PROD-628 — cancelar o cartão também no servidor (outra aba não confirma mais). Nunca lança erro. @param {string} vale */
-export const cancelarLancamento = (vale) => (vale ? cancelarLancamentoDoAssistente({ vale }).catch(() => ({ cancelado: false })) : Promise.resolve({ cancelado: false }));
+export const cancelarLancamento = (vale) => {
+  if (!valeDaTela(vale)) return cancelarNoServidor(vale);
+  conversaDaTela()?.cancelar();
+  return Promise.resolve({ cancelado: true });
+};
+const cancelarNoServidor = (/** @type {string} */ vale) => (vale ? cancelarLancamentoDoAssistente({ vale }).catch(() => ({ cancelado: false })) : Promise.resolve({ cancelado: false }));
 
 /** D-PROD-599 — os avisos das automações da fazenda (mais novos primeiro). @param {string} empresaId */
 export const listarAvisos = (empresaId) => listarAvisosDoAssistente({ empresa_id: empresaId, limite: 20 });

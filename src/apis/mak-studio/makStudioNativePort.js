@@ -6,7 +6,8 @@
  */
 
 import { nativeRequest } from '../_core/nativeHttpClient.js';
-import { API_ERROR_CODES, ApiError } from '../_core/ApiError.js';
+import { API_ERROR_CODES } from '../_core/ApiError.js';
+import { comMotivo } from './motivoDoServidor.js';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { registrarLeiturasDependentes } from '@/lib/offline/leiturasOffline';
 import { esquecerResposta, lerResposta, listarCaminhosGuardados } from '@/lib/offline/respostasOffline';
@@ -27,18 +28,6 @@ const caminhoDisponiveis = (/** @type {Onde} */ { empresa_id, ambiente }) => `/s
 const caminhoDaLista = (/** @type {OndeNoModulo & { visao: string }} */ { empresa_id, ambiente, modulo_id, visao }) => `/studio/aparelho/${[empresa_id, ambiente, modulo_id, visao].map(encodeURIComponent).join('/')}/registros`;
 const caminhoDasOpcoes = (/** @type {OndeNoModulo & { campo_id: string, busca?: string }} */ { modulo_id, empresa_id, ambiente, campo_id, busca }) => `/studio/opcoes?${consulta({ modulo_id, empresa_id, ambiente, campo_id, busca })}`;
 
-/**
- * O servidor diz o motivo em `details.motivo` e a frase pronta para a pessoa; a fila guarda os dois.
- * @param {unknown} erro
- */
-const comMotivo = (erro) => {
-  const { code, cause, details, operation, resource } = /** @type {any} */ (erro) ?? {};
-  const motivo = cause?.details?.motivo;
-  if (typeof motivo !== 'string') return erro;
-  const novo = new ApiError(code, { operation, resource, details, cause: { ...cause, code: motivo } });
-  const frase = typeof cause.message === 'string' ? cause.message.trim() : '';
-  return frase ? Object.assign(novo, { mensagemDaFila: `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`.replace(/\.\.$/, '.') }) : novo;
-};
 /** @param {string} caminho @param {Record<string, any>} opcoes @param {string} operacao @returns {Promise<any>} */
 const pedir = (caminho, opcoes, operacao) => nativeRequest(caminho, { ...opcoes, autenticado: true }, ctx(operacao)).catch((e) => { throw comMotivo(e); });
 /** Leitura que pode ser feita sem internet: sem cópia guardada, `null`. @param {string} caminho @param {string} operacao */

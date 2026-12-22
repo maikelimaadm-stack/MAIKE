@@ -22,7 +22,7 @@ const codigoDe = (rel) =>
 describe('ADM — menu administrativo pelo papel do servidor', () => {
   it('ADM-01 Usuários, Permissões e Mapa e ícones são só do administrador', () => {
     const adm = DEFAULT_MENU.find((m) => m.id === 'administracao').submenu.map((p) => p.id);
-    for (const id of ['adm-usuarios', 'adm-permissoes', 'adm-configuracoes']) {
+    for (const id of ['adm-usuarios', 'adm-permissoes', 'adm-configuracoes', 'adm-mak-studio']) {
       expect(adm).toContain(id);
       expect(PAGINAS_SO_ADMINISTRADOR).toContain(id);
     }

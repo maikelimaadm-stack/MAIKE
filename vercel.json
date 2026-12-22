@@ -503,6 +503,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/makstudio/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/MakStudio/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/parceiros/",
       "destination": "/index.html"
     },
@@ -556,6 +564,14 @@
     },
     {
       "source": "/Usuarios/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/makstudio",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/MakStudio",
       "destination": "/index.html"
     },
     {
