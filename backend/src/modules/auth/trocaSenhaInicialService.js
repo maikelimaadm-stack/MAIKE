@@ -57,7 +57,7 @@ export const exigirContaComTrocaPendente = async (sessao) => {
 /**
  * @param {{clienteId: string, usuarioId: string, login: string, epocas: {cliente: number, usuario: number}}} sessao
  * @param {{senha_atual?: unknown, nova_senha?: unknown}} entrada
- * @param {{requestId: string}} ctx
+ * @param {{requestId: string, origem?: string, aparelhoId?: string|null}} ctx
  */
 export const concluirTrocaSenhaInicial = async (sessao, entrada, ctx) => {
   const conta = await exigirContaComTrocaPendente(sessao);
@@ -100,7 +100,7 @@ export const concluirTrocaSenhaInicial = async (sessao, entrada, ctx) => {
     // S04-P1: época nova derruba o próprio token restrito e qualquer outro.
     await revogarSessoesUsuario(tx, sessao.clienteId, sessao.usuarioId);
     await registrarEvento(
-      { auth: { clienteId: sessao.clienteId, usuarioId: sessao.usuarioId, login: sessao.login }, requestId: ctx.requestId },
+      { auth: { clienteId: sessao.clienteId, usuarioId: sessao.usuarioId, login: sessao.login }, ...ctx },
       {
         acao: 'update',
         entidade: 'Usuario',
