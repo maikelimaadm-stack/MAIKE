@@ -44,6 +44,7 @@ CREATE TABLE "DefinicaoVersao" (
     "sha256" VARCHAR(64) NOT NULL,
     "criado_por" VARCHAR(64) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "DefinicaoVersao_pkey" PRIMARY KEY ("id")
 );

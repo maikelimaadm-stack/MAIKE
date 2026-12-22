@@ -5031,6 +5031,7 @@ model DefinicaoVersao {
   sha256       String   @db.VarChar(64)
   criado_por   String   @db.VarChar(64)
   createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   cliente   Cliente   @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   definicao Definicao @relation(fields: [cliente_id, definicao_id], references: [cliente_id, id], onDelete: Restrict)
