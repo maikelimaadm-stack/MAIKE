@@ -198,6 +198,7 @@ export default function CategoriasManejo() {
 
   return (
     <CadastroBase1Screen
+      vinculos="CategoriaManejo"
       workspaceTitle={t("livestock.categoriasDeManejo", "Categorias de manejo")}
       searchPlaceholder={t("common.buscarCategorias", "Buscar categorias…")}
       formId={FORMULARIO_CATEGORIA_MANEJO_ID}

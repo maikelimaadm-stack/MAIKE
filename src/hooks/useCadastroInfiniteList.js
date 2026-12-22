@@ -129,6 +129,8 @@ export function useCadastroInfiniteList({
     total,
     limit,
     isLoading: query.isLoading,
+    /** Nada chegou ainda, nem começou: a lista desligada (permissão ou fazenda a caminho) também conta. */
+    isPending: query.isPending,
     isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,

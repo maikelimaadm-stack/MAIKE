@@ -14,6 +14,7 @@ import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t } from "@/lib/i18n";
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheAjuste = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "ajuste", empresaId, id];
@@ -176,6 +177,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
     rodape = (
       <>
         <button type="button" className="tb-btn" onClick={abrirEdicao} data-testid="ajuste-editar">{t("inventory.editarObservacao", "Editar observação")}</button>
+        <button type="button" className="tb-btn" onClick={() => abrirVinculos({ entidade: "AjusteEstoque", id: String(d.id) })} data-testid="ajuste-vinculos">{t("common.vinculos", "Vínculos")}</button>
         <button type="button" className="tb-btn tb-btn-red" onClick={() => { setMotivo(""); setErro(null); setModo("excluir"); }} data-testid="ajuste-excluir">{t("inventory.excluirAjuste", "Excluir ajuste")}</button>
       </>
     );

@@ -245,6 +245,7 @@ export default function Parceiros() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        vinculos="Fornecedor"
         workspaceTitle={t("finance.parceiros", "Parceiros")}
         searchPlaceholder={t("finance.buscarParceiros", "Buscar parceiros…")}
         formId={FORMULARIO_PARCEIRO_ID}

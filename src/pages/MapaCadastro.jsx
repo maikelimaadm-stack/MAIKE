@@ -29,6 +29,7 @@ import * as mapaService from "@/services/mapaService";
 import { invalidarCachesDoMapa } from "../components/mapa/invalidarCachesMapa";
 import { ABA_DO_TIPO, ENDERECO_DO_LOTE_DE_PONTOS, enderecoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
+import { TIPOS_DO_PONTO, vinculosDoPonto } from "@/lib/vinculos/vinculosDaLinha";
 import { t } from "@/lib/i18n";
 
 const ABAS = [
@@ -237,6 +238,7 @@ export default function MapaCadastro() {
       {abaAtiva === "areas" ? (
         <TelaCadastroMapa
           key="areas"
+          vinculos="AreaPastagem"
           titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["areas", empresaSelecionadaId, "cadastro"]}
@@ -290,6 +292,8 @@ export default function MapaCadastro() {
       {abaAtiva === "pontos" ? (
         <TelaCadastroMapa
           key="pontos"
+          vinculos={vinculosDoPonto}
+          registroPorTipo={TIPOS_DO_PONTO}
           titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["pontos", empresaSelecionadaId, "cadastro"]}

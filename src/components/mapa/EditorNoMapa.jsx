@@ -18,7 +18,7 @@ import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { areaHectares, comprimentoMetros, perimetroMetros, validateLineForSave, validatePolygonForSave } from "@/lib/geografia/medidas.js";
 import { anelSeAutoIntersecta } from "@/lib/geografia/topologia.js";
 import { parseVertices, stripClosingVertex, toPersistedCoords } from "@/lib/geografia/coords.js";
-import { atualizarArea, atualizarLinha, excluirArea, excluirLinha, excluirPontoComCascata } from "@/services/mapaService";
+import { atualizarArea, atualizarLinha, excluirArea, excluirLinha, excluirPontoComCascata, pontoComLigacoes } from "@/services/mapaService";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
 import { versaoVista } from "@/lib/offline/versaoVista";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -30,12 +30,15 @@ import { useVoltar } from "@/lib/app/botaoVoltar";
 import { CLASSE_PAINEL_EDITOR, CLASSE_PAINEL_ESCOLHENDO, usePainelDoMapa } from "@/lib/painelDoMapa";
 import { numeroNaTela } from "@/lib/regional/formato";
 import { distanciaNaTela } from "@/lib/regional/medidas";
+import { vinculosDoPonto } from "@/lib/vinculos/vinculosDaLinha";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t, tn } from "@/lib/i18n";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
 /** O que o Mapa Geral relê depois de cada gravação daqui: só o que mudou (e não as doze leituras do mapa). */
 const RELER = { area: ["areas"], linha: ["linhas"], ponto: ["pontos", "pontosSuplementacao"] };
 const TUDO_LIBERADO = Object.freeze({ novo: true, editar: true, excluir: true });
+const Vinculos = ICONE_DA_ACAO.vinculos.web;
 /** D-PROD-408: o zoom (do MapLibre) com que o ponto pedido pelo Cadastro do Mapa abre na mira. */
 const ZOOM_DO_PONTO_PEDIDO = 18;
 
@@ -583,6 +586,18 @@ export default function EditorNoMapa({
       setSalvando(false);
     }
   };
+  /** D-PROD-771: o que prende o pasto, ou o cocho, depósito ou bebedouro ligado ao ponto. @param {string} tipo @param {any} item */
+  const verVinculos = async (tipo, item) => {
+    if (tipo === "area") return abrirVinculos({ entidade: "AreaPastagem", id: String(item.id), nome: item.nome ?? null });
+    try {
+      const alvo = vinculosDoPonto(await pontoComLigacoes(item, empresaId));
+      if (alvo) abrirVinculos(alvo);
+      else toast.info(t("maps.pontoSemVinculos", "Nada impede a exclusão deste ponto."));
+    } catch (erro) {
+      toast.error(getApiErrorMessage(erro, t("common.vincErroAoLer", "Não foi possível ler os vínculos agora.")));
+    }
+    return undefined;
+  };
   const excluindoAgoraRef = useRef(false);
   const excluir = async ({ tipo, item }) => {
     if (excluindoAgoraRef.current) return;
@@ -1019,6 +1034,9 @@ export default function EditorNoMapa({
           ) : (
             <Bloco icone={<PenLine size={24} aria-hidden />} texto={tocado.tipo === "area" ? t("maps.editarForma", "Editar forma") : t("maps.editarTracado", "Editar traçado")} onClick={() => { const t = tocado; onLimparItemTocado(); editarForma(t.tipo, t.item); }} />
           ))}
+          {pode?.excluir && tocado.tipo !== "linha" && (
+            <Bloco icone={<Vinculos size={24} aria-hidden />} texto={t("common.vinculos", "Vínculos")} onClick={() => { const { tipo, item } = tocado; onLimparItemTocado(); void verVinculos(tipo, maisNovo(tipo, item)); }} />
+          )}
           {pode?.excluir && (
             <Bloco icone={<Trash2 size={24} aria-hidden />} texto={t("common.excluir", "Excluir")} perigo onClick={() => { const t = tocado; onLimparItemTocado(); pedirExclusao({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
           )}

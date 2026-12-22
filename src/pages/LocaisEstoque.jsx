@@ -185,6 +185,7 @@ export default function LocaisEstoque() {
 
   return (
     <CadastroBase1Screen
+      vinculos="LocalEstoque"
       workspaceTitle={t("inventory.locaisDeEstoque", "Locais de estoque")}
       searchPlaceholder={t("inventory.buscarLocais", "Buscar locais…")}
       formId={FORMULARIO_LOCAL_ESTOQUE_ID}

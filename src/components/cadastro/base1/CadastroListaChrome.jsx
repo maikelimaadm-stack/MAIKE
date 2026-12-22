@@ -34,6 +34,7 @@ const Pencil = ICONE_DA_ACAO.editar.web;
 const Trash2 = ICONE_DA_ACAO.excluir.web;
 const FilterX = ICONE_DA_ACAO.limparFiltros.web;
 const Copy = ICONE_DA_ACAO.duplicar.web;
+const Vinculos = ICONE_DA_ACAO.vinculos.web;
 const Paperclip = ICONE_DA_ACAO.anexar.web;
 const Columns3 = ICONE_DA_ACAO.colunas.web;
 const LayoutGrid = ICONE_DA_ACAO.layoutDosCartoes.web;
@@ -55,7 +56,7 @@ const Table2 = ICONE_DA_ACAO.verTabela.web;
 const FileText = ICONE_DA_ACAO.verRegistro.web;
 
 /** O símbolo do sistema das ações dos marcados no menu "Mais opções" (D-PROD-564). */
-const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), excluir: sfDaAcao("excluir"), restaurar: sfDaAcao("restaurar") }); // D-PROD-565
+const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), vinculos: sfDaAcao("vinculos"), excluir: sfDaAcao("excluir"), restaurar: sfDaAcao("restaurar") }); // D-PROD-565
 
 /**
  * Chrome de listagem estilo Modelo Base1 (frota/equipamentos — CONTROLE-DE-ESTOQUE).
@@ -70,6 +71,7 @@ const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar:
  * @param {() => void} [props.onEdit]
  * @param {() => void} [props.onDelete]
  * @param {() => void} [props.onDuplicate]
+ * @param {() => void} [props.onVinculos] (D-PROD-771) o que usa o registro marcado; só com um marcado
  * @param {string} [props.createLabel]
  * @param {string} [props.searchValue]
  * @param {(v: string) => void} [props.onSearchChange]
@@ -137,6 +139,7 @@ export default function CadastroListaChrome({
   onEdit,
   onDelete,
   onDuplicate,
+  onVinculos = undefined,
   createLabel = t("common.novo", "Novo"),
   searchValue = "",
   onSearchChange,
@@ -209,6 +212,7 @@ export default function CadastroListaChrome({
     onEdit && oneSelected ? { key: "editar", label: t("common.editar", "Editar"), icon: <Pencil />, onSelect: onEdit } : null,
     onDuplicate && oneSelected ? { key: "duplicar", label: t("common.duplicar", "Duplicar"), icon: <Copy />, onSelect: onDuplicate } : null,
     ...(extraToolbarNoFlutuante ?? []),
+    onVinculos && oneSelected ? { key: "vinculos", label: t("common.vinculos", "Vínculos"), icon: <Vinculos />, onSelect: onVinculos } : null,
     onDelete && anySelected ? { key: "excluir", label: t("common.excluir", "Excluir"), icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
   ].filter(Boolean));
   // Lugar da faixa de filtros rápidos (a grade desenha nela por portal — D-PROD-164).
@@ -704,7 +708,7 @@ export default function CadastroListaChrome({
           </PillBtn>
         ) : null}
         {extraToolbar}
-        {onEdit || onDuplicate || onDelete ? (
+        {onEdit || onDuplicate || onVinculos || onDelete ? (
           <FluidSlot open={anySelected} className="mg-fluid-slot--cluster">
             <div className="mg-fluid-slot__cluster">
               {onEdit ? (
@@ -733,6 +737,20 @@ export default function CadastroListaChrome({
                   className={cn("mg-act-ic mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden />
+                </PillBtn>
+              ) : null}
+              {onVinculos ? (
+                <PillBtn
+                  type="button"
+                  tone="gray"
+                  onClick={onVinculos}
+                  disabled={!oneSelected}
+                  tabIndex={showListPrimaryToolbar && oneSelected ? undefined : -1}
+                  data-testid="b1-vinculos"
+                  className={cn("mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
+                >
+                  <Vinculos className="h-3.5 w-3.5" aria-hidden />
+                  <span>{t("common.vinculos", "Vínculos")}</span>
                 </PillBtn>
               ) : null}
               {onDelete ? (

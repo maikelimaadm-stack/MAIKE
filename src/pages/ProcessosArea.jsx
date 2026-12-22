@@ -649,6 +649,7 @@ export default function ProcessosArea() {
   return (
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
+        vinculos="ProcessoArea"
         workspaceTitle={t("activities.planejamento", "Planejamento")}
         searchPlaceholder={t("activities.buscarPlanejamentos", "Buscar planejamentos…")}
         formId={FORMULARIO_PROCESSO_AREA_ID}

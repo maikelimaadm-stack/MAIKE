@@ -20,6 +20,7 @@ import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionServ
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { numeroNaTela } from "@/lib/regional/formato";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
 
@@ -255,6 +256,10 @@ export default function Bebedouros() {
         {...listBindings.listFooter.chromeFooter}
         onNew={null}
         onEdit={handleEditSelected}
+        onVinculos={() => {
+          const id = inRecord ? detalhe?.id : chrome.selectedIds[0];
+          if (id) abrirVinculos({ entidade: "Bebedouro", id: String(id) });
+        }}
         onDelete={null}
         onPrint={podeImprimirEExportar() ? () => window.print() : undefined}
         cardsModeAvailable

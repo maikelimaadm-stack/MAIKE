@@ -222,6 +222,7 @@ export default function Categorias() {
 
   return (
     <CadastroBase1Screen
+      vinculos="Categoria"
       workspaceTitle={t("common.categoriasDeProdutos", "Categorias de produtos")}
       searchPlaceholder={t("common.buscarCategorias", "Buscar categorias…")}
       createLabel={t("common.novo", "Novo")}

@@ -464,7 +464,7 @@ describe("Rodapé: andamento da tarefa · Editar · Excluir (D-PROD-398)", () =>
     await esperarEventos();
     expect(botoesDoAndamento()).toEqual(["Concluir", "Pausar", "Cancelar tarefa"]);
     const grupo = screen.getByRole("group", { name: "Ações da tarefa" });
-    expect(within(grupo).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Excluir"]);
+    expect(within(grupo).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Vínculos", "Excluir"]);
     expect(grupo.querySelector("svg.lucide-square-pen")).toBeTruthy();
     for (const nome of ["Editar", "Excluir"]) expect(pilula(nome).disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "Registrar evento" })).toBeNull();
@@ -574,7 +574,7 @@ describe("Outras aberturas e CSS", () => {
     expect(document.querySelector(".mk-ll-dlg.is-desktop > .mk-ll > .mk-dp")).toBeTruthy();
     expect(document.querySelector(".mk-ll-dlg__titulo")?.textContent).toBe("Consertar cerca");
     expect(document.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("Detalhes da tarefa");
-    expect(within(screen.getByRole("group", { name: "Ações da tarefa" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Excluir"]);
+    expect(within(screen.getByRole("group", { name: "Ações da tarefa" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Vínculos", "Excluir"]);
     await esperarEventos();
   });
 

@@ -538,6 +538,7 @@
   "pontoDeReferencia": "Reference point",
   "pontoDeSuplementacao": "Supplementation point",
   "pontoExcluido": "Point deleted!",
+  "pontoSemVinculos": "Nothing prevents this point from being deleted.",
   "pontos": "Points",
   "pontos2": "points",
   "pontosDeAlerta": "Alert points ({{nPontosComAlerta}})",

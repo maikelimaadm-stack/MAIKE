@@ -150,6 +150,7 @@ export default function GruposAtividades() {
 
   return (
     <CadastroBase1Screen
+      vinculos="GrupoAtividade"
       workspaceTitle={t("activities.gruposDeAtividades", "Grupos de atividades")}
       searchPlaceholder={t("activities.buscarGrupos", "Buscar grupos…")}
       formId={FORMULARIO_GRUPO_ATIVIDADE_ID}
