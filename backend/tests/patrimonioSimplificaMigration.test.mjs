@@ -326,10 +326,10 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
       ['ProdutoUnidadeConversao', true, false],
       // D-PROD-731: o lançamento que a automação deixa pronto, vazia, com RLS e sem FORCE.
       ['PropostaAutomacao', true, false],
-      // D-PROD-732: o relatório que a pessoa guarda só para ela, vazia, com RLS e sem FORCE.
-      ['RelatorioSalvo', true, false],
       // D-PROD-741: os registros do MAK Studio com as fotos, os efeitos e o índice deles, vazias, com RLS e sem FORCE.
       ['RegistroStudio', true, false], ['RegistroStudioArquivo', true, false], ['RegistroStudioEfeito', true, false], ['RegistroStudioIndice', true, false],
+      // D-PROD-732: o relatório que a pessoa guarda só para ela, vazia, com RLS e sem FORCE.
+      ['RelatorioSalvo', true, false],
       // D-PROD-400: as 3 tabelas da migração do modelo do rebanho nascem no GREEN; D-PROD-411: e saem com a CONTRACT da
       // etapa 3B-2 (não ficam no fim).
       ['SaidaEstoque', true, false], ['SaidaEstoqueEvento', true, false], ['SaidaEstoqueItem', true, false],
