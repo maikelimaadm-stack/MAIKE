@@ -25,6 +25,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { opcoesCentros, opcoesParceiros } from '../financeiro/operacaoFinanceiraOpcoesService.js';
+import { FINANCEIRO_LIGADO_AO_ESTOQUE, recusarCoercaoFinanceira } from '../financeiro/operacaoFinanceiraRoutes.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { criar, detalhar, editar, excluir, listar, opcoesLocais, opcoesProdutos, reavaliarDespesas } from './entradaEstoqueService.js';
 import { CRITERIOS_RATEIO, MAX_DESPESAS, MAX_ITENS, NATUREZAS, PADRAO_CUSTO, PADRAO_DECIMAL, PADRAO_OPERATION_ID, TIPOS_DESPESA, recusarCoercaoEntrada } from './entradaEstoqueRegras.js';
@@ -104,6 +105,7 @@ const CRIAR = {
       itens: { type: 'array', minItems: 1, maxItems: MAX_ITENS, items: ITEM },
       despesas: DESPESAS,
       desconto_geral: AJUSTE, acrescimo_geral: AJUSTE, // D-PROD-672
+      financeiro: FINANCEIRO_LIGADO_AO_ESTOQUE, // D-PROD-673: "Gerar conta a pagar" (o lançamento nasce ligado)
     },
   },
 };
@@ -188,6 +190,7 @@ export const registrarEntradaEstoqueRoutes = async (app) => {
   const autenticado = { onRequest: [app.autenticar] };
   app.addHook('preValidation', async (request) => {
     recusarCoercaoEntrada(request.body);
+    recusarCoercaoFinanceira(/** @type {any} */ (request.body)?.financeiro?.documento); // D-PROD-673
   });
 
   app.get('/estoque/entradas', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) => listar(ctx(request), consulta(request)));

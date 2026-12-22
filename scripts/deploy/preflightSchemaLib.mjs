@@ -301,6 +301,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['OperacaoFinanceira', 'efeito_estoque'],
   ['EntradaEstoque', 'operacao_financeira_id'],
   ['SaidaEstoque', 'documento_numero'],
+  // D-PROD-673 (lote na linha do lançamento): sem a migration `20270106100000_financeiro_item_lote`, a Central (leitura,
+  // rascunho e confirmação) responde 500. A migration vai à produção ANTES do merge.
+  ['OperacaoFinanceiraItem', 'lote_fabricante'],
 ]);
 
 /**

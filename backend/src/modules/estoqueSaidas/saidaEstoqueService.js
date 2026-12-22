@@ -31,6 +31,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
+import { lancarLigadoAoEstoqueNaTransacao } from '../financeiro/operacaoFinanceiraService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
@@ -240,7 +241,9 @@ export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const saida = normalizarCriacao(corpo);
-  const fingerprint = fingerprintDePayload(fingerprintDaCriacao(saida));
+  // D-PROD-673: "Gerar conta a receber" — o lançamento da Central nasce ligado a esta saída, na mesma transação.
+  const financeiro = corpo.financeiro ?? null;
+  const fingerprint = fingerprintDePayload({ ...fingerprintDaCriacao(saida), ...(financeiro ? { financeiro } : {}) });
   const r = await emTransacao(
     TRANSACAO_LONGA,
     (tx) =>
@@ -315,8 +318,10 @@ export const criar = async (contexto, corpo) => {
             },
           });
           await registrarEvento(contexto, { acao: 'saida_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(cabecalho, linhas) }, tx);
+          // D-PROD-673: a venda gerada já ligada (VINCULADO: títulos sim, estoque não — a saída já baixou).
+          const lancamento = financeiro ? await lancarLigadoAoEstoqueNaTransacao(tx, contexto, { empresaId, lado: 'saida', documentoEstoqueId: id, financeiro }) : null;
           const avisos = await avisosDoDocumento(tx, cli, empresaId, saida.documento_numero, id);
-          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(avisos.length ? { avisos } : {}) } };
+          return { httpStatus: 201, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(lancamento ? { lancamento_gerado: lancamento } : {}), ...(avisos.length ? { avisos } : {}) } };
         },
       }),
     // D-PROD-253: o mapa do `emTransacao` é `{ erro, conferir }` (o molde do `criar` das Entradas). Nenhuma unique

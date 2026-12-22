@@ -63,6 +63,8 @@ const CAMPOS_D672 = new Set([
   'desconto_informado', 'acrescimo_informado',
   // D-PROD-671 (etapa 05): o efeito no estoque do lançamento e o documento do Estoque ligado (neutro: GERA, sem vínculo).
   'efeito_estoque', 'vinculo_estoque',
+  // D-PROD-673 (etapa 06): o lote e a validade da linha da compra (neutro: nulo, sem lote na linha).
+  'lote_fabricante', 'data_validade',
 ]);
 /** @param {string} k @param {any} v */
 const neutroD672 = (k, v) => {
