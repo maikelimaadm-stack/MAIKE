@@ -92,6 +92,7 @@ import SimNao from "@/components/common/SimNao";
 import { formularioVazioAjuste, mensagemErroAjuste, montarCorpoAjuste, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
 import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesService";
 import { confirmar } from "@/lib/maikeConfirmar";
+import { limparOperacaoPersistente, operacaoPersistente } from "@/lib/operacaoPendenteEstoque";
 import B1Linha, { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
@@ -556,7 +557,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const [linhaEntrada, setLinhaEntrada] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));
-  const operacao = useRef(/** @type {{ conteudo: string, id: string } | null} */ (null));
+  const operacao = useRef(/** @type {{ conteudo: string, id: string, tipo: string, alvo: string } | null} */ (null));
   // D-PROD-567: o que a tela tinha ao abrir; fechar com algo diferente disso pergunta antes de descartar.
   const preenchido = JSON.stringify({ entrada, saida, ajuste, transf, motivoEdicao });
   const inicial = useRef(preenchido);
@@ -635,11 +636,24 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   /** @param {number} i @param {any} linha */
   const mudarLinhaSaida = (i, linha) => mudarSaida({ itens: saida.itens.map((l, j) => (j === i ? linha : l)) });
 
-  /** @param {string} prefixo @param {unknown} conteudo */
+  /**
+   * D-PROD-671 (J21): a `operation_id` do envio fica também no aparelho (`operacaoPersistente`): depois de recarregar a
+   * tela, o reenvio do MESMO conteúdo usa a mesma chave e o servidor devolve o replay (não lança duas vezes).
+   * @param {string} prefixo @param {unknown} conteudo
+   */
   const idDaOperacao = (prefixo, conteudo) => {
     const texto = JSON.stringify(conteudo);
-    if (!operacao.current || operacao.current.conteudo !== texto) operacao.current = { conteudo: texto, id: chaveDeOperacao(prefixo) };
+    if (!operacao.current || operacao.current.conteudo !== texto) {
+      const alvo = edicao?.documento?.id ? String(edicao.documento.id) : "novo";
+      const id = operacaoPersistente({ tipo: prefixo, empresaId, alvo, conteudo: texto, gerar: () => chaveDeOperacao(prefixo) });
+      operacao.current = { conteudo: texto, id, tipo: prefixo, alvo };
+    }
     return operacao.current.id;
+  };
+  /** D-PROD-671 (J21): gravou — a pendência sai do aparelho (o próximo lançamento igual é um fato novo). */
+  const concluida = () => {
+    if (operacao.current) limparOperacaoPersistente({ tipo: operacao.current.tipo, empresaId, alvo: operacao.current.alvo });
+    operacao.current = null;
   };
 
   const enviar = async (/** @type {React.FormEvent} */ evento) => {
@@ -674,32 +688,39 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
         }
         const id = idDaOperacao("trf", dadosDaTransferenciaVarios(transf, ""));
         await transferirVariosEntreDepositos(empresaId, dadosDaTransferenciaVarios(transf, id));
+        concluida();
         onLancado({ tipo, editada: true });
       } else if (edicao && tipo === TIPO_ENTRADA) {
         const dados = { versao: edicao.documento.versao, motivoEdicao };
         const id = idDaOperacao("ent-ed", montarCorpoEdicaoEntrada(empresaId, entrada, dados, ""));
         const editada = await substituirEntradaEstoque(String(edicao.documento.id), montarCorpoEdicaoEntrada(empresaId, entrada, dados, id));
+        concluida();
         onLancado({ tipo, entrada: editada, editada: true });
       } else if (edicao && tipo === TIPO_SAIDA) {
         const dados = { versao: edicao.documento.versao, motivoEdicao };
         const id = idDaOperacao("sai-ed", montarCorpoEdicaoSaida(empresaId, saida, dados, ""));
         const editada = await substituirSaidaEstoque(String(edicao.documento.id), montarCorpoEdicaoSaida(empresaId, saida, dados, id));
+        concluida();
         onLancado({ tipo, saida: editada, editada: true });
       } else if (tipo === TIPO_ENTRADA) {
         const id = idDaOperacao("ent", montarCorpoEntrada(empresaId, entrada, ""));
         const criada = await criarEntradaEstoque(montarCorpoEntrada(empresaId, entrada, id));
+        concluida();
         onLancado({ tipo, entrada: criada });
       } else if (tipo === TIPO_SAIDA) {
         const id = idDaOperacao("sai", montarCorpoSaida(empresaId, saida, ""));
         const criada = await criarSaidaEstoque(montarCorpoSaida(empresaId, saida, id));
+        concluida();
         onLancado({ tipo, saida: criada });
       } else if (tipo === TIPO_AJUSTE) {
         const id = idDaOperacao("aju", montarCorpoAjuste(empresaId, ajuste, "", saldosAjuste));
         const criado = await criarAjusteEstoque(montarCorpoAjuste(empresaId, ajuste, id, saldosAjuste));
+        concluida();
         onLancado({ tipo, ajuste: criado });
       } else {
         const id = idDaOperacao("trf", dadosDaTransferenciaVarios(transf, ""));
         await transferirVariosEntreDepositos(empresaId, dadosDaTransferenciaVarios(transf, id));
+        concluida();
         onLancado({ tipo });
       }
     } catch (erro) {

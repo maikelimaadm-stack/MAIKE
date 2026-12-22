@@ -399,6 +399,11 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // desconto_geral_informado, valor_desconto_geral, acrescimo_geral_tipo, acrescimo_geral_informado,
   // valor_acrescimo_geral). Nenhuma tabela nova, índice, CHECK, DROP, RENAME, ALTER COLUMN ou DML.
   '20270104110000_estoque_entrada_ajustes': '7f21ec09d468d629465c531470bbdd312bb2c6173c8b0e977907d9d86abf0e4e',
+  // D-PROD-671: EXPAND (aplicar só com o GO escrito do proprietário) — vínculos Estoque × Financeiro: 6 colunas
+  // anuláveis sem DEFAULT em 3 tabelas antigas ("OperacaoFinanceira": efeito_estoque; "EntradaEstoque": documento_chave,
+  // operacao_financeira_id; "SaidaEstoque": documento_chave, documento_numero, operacao_financeira_id) e 4 índices NÃO
+  // únicos tenant-first. Nenhuma tabela nova, UNIQUE, CHECK, FK, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270105100000_estoque_financeiro_vinculos': 'aa0a2b56ac3d27f4040d64b0538876fa2f7e0d1eb3f91315fef79c28cbc0944e',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

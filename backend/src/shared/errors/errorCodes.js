@@ -129,6 +129,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   OPERACAO_STATUS_INVALIDO: { http: 409, meaning: 'a situação do lançamento não permite esta ação (details.status); nada foi gravado' },
   OPERACAO_VERSAO_CONFLITO: { http: 409, meaning: 'o rascunho mudou desde a leitura (versão diferente); recarregue; nada foi gravado' },
   OPERACAO_DOCUMENTO_DUPLICADO: { http: 409, meaning: 'já existe lançamento CONFIRMADO com este documento para o mesmo parceiro e direção nesta empresa, ou (reason documento_de_entrada_manual, D-PROD-261) o lançamento com produtos tem o documento de uma entrada manual confirmada; nada foi gravado' },
+  OPERACAO_VINCULO_ESTOQUE_INVALIDO: { http: 409, meaning: 'D-PROD-671: o documento do Estoque informado em vinculo_estoque_id não pode ser ligado a este lançamento (details.reason: inexistente, outra direção, outro parceiro, já ligado, sem mercadoria, produto fora do documento, retificação de lançamento vinculado); nada foi gravado' },
   OPERACAO_RATEIO_INVALIDO: { http: 422, meaning: 'rateio inválido (soma, linha duplicada ou linha com valor zero; details.reason); nada foi gravado' },
   OPERACAO_PARCELAS_INVALIDAS: { http: 422, meaning: 'parcelas inválidas (soma, quantidade, vencimento ou valor; details.reason); nada foi gravado' },
   OPERACAO_REFERENCIA_INVALIDA: { http: 422, meaning: 'parceiro, natureza, centro, produto, local ou método recusado (details.field/reason); nada foi gravado' },
@@ -198,6 +199,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ENTRADA_ESTOQUE_STATUS_INVALIDO: { http: 409, meaning: 'a situação da entrada não permite esta ação (details.status); nada foi alterado' },
   ENTRADA_ESTOQUE_VERSAO_CONFLITO: { http: 409, meaning: 'a entrada mudou desde a leitura (versão diferente); recarregue; nada foi alterado' },
   ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE: { http: 409, meaning: 'já existe entrada confirmada ou lançamento confirmado com produtos com este documento nesta fazenda (details.reason); nada foi gravado' },
+  ENTRADA_ESTOQUE_VINCULADA: { http: 409, meaning: 'D-PROD-671: a entrada está ligada a um lançamento confirmado da Central (details.lancamento_numero); cancele ou exclua o lançamento antes; nada foi alterado' },
   // OBSOLETO (D-PROD-271): a edição física existe (SUBSTITUICAO); o backend não responde mais este código.
   // Fica no catálogo porque a tela atual (`src/lib/estoqueEntradasRegras.js`) ainda o traduz.
   ENTRADA_ESTOQUE_EDICAO_FISICA_NAO_SUPORTADA: { http: 409, meaning: 'OBSOLETO (D-PROD-271): não é mais respondido; a edição física é a substituição' },
@@ -212,6 +214,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   SAIDA_ESTOQUE_INVALIDA: { http: 422, meaning: 'saída recusada (details.field/reason: motivo, produto, depósito, unidade, quantidade ou centro); nada foi gravado' },
   SAIDA_ESTOQUE_STATUS_INVALIDO: { http: 409, meaning: 'a situação da saída não permite esta ação (details.status); nada foi alterado' },
   SAIDA_ESTOQUE_VERSAO_CONFLITO: { http: 409, meaning: 'a saída mudou desde a leitura (versão diferente); recarregue; nada foi alterado' },
+  SAIDA_ESTOQUE_DOCUMENTO_CONFLITANTE: { http: 409, meaning: 'D-PROD-671: já existe saída confirmada ou venda confirmada com produtos (que baixou o estoque) com este documento nesta fazenda (details.reason); nada foi gravado' },
+  SAIDA_ESTOQUE_VINCULADA: { http: 409, meaning: 'D-PROD-671: a saída está ligada a um lançamento confirmado da Central (details.lancamento_numero); cancele ou exclua o lançamento antes; nada foi alterado' },
   // OBSOLETO (D-PROD-271): a edição física existe (SUBSTITUICAO); o backend não responde mais este código.
   // Fica no catálogo porque a tela atual (`src/lib/estoqueSaidasRegras.js`) ainda o traduz.
   SAIDA_ESTOQUE_EDICAO_FISICA_NAO_SUPORTADA: { http: 409, meaning: 'OBSOLETO (D-PROD-271): não é mais respondido; a edição física é a substituição' },

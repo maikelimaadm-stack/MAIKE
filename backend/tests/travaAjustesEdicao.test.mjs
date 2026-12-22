@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import { criarApp, limparBanco, encerrar } from './helpers.mjs';
-import { acoes, codigo, docCom, foto, montarTenant, motivo, opId, prisma } from './gestaoP3Cenario.mjs';
+import { acoes, codigo, docCom, docSem, foto, montarTenant, motivo, opId, prisma } from './gestaoP3Cenario.mjs';
 import { montarAbastecimento } from './patrimonioP1AbastecimentoCenario.mjs';
 import { ajusteAusenteNaEdicao } from '../src/modules/financeiro/travaAjustesEdicao.js';
 
@@ -27,6 +27,10 @@ const MOTIVO = 'ajustes_ausentes_na_edicao';
 
 describe('T0 — regra pura (D-PROD-670)', () => {
   test('documento, linha por ordem, linha a menos e chave explícita', () => {
+    // D-PROD-671: troca explícita para sem produtos não exige chave de linha; a do documento continua exigida
+    assert.equal(ajusteAusenteNaEdicao({ documento: [], linhas: [['desconto']] }, { conteudo: 'SEM_PRODUTOS' }), null);
+    assert.deepEqual(ajusteAusenteNaEdicao({ documento: ['despesas'], linhas: [['desconto']] }, { conteudo: 'SEM_PRODUTOS' }), { field: 'despesas' });
+    assert.deepEqual(ajusteAusenteNaEdicao({ documento: [], linhas: [['desconto']] }, { conteudo: 'COM_PRODUTOS', itens: [{}] }), { field: 'desconto', indice: 0 });
     const g = { documento: ['despesas'], linhas: [[], ['desconto']] };
     assert.deepEqual(ajusteAusenteNaEdicao(g, { itens: [{}, { desconto: null }] }), { field: 'despesas' });
     assert.equal(ajusteAusenteNaEdicao(g, { despesas: [], itens: [{}, { desconto: null }] }), null);
@@ -144,6 +148,21 @@ describe('T2 — Financeiro, PUT: tirar explicitamente passa; legado segue como 
     await prisma().operacaoFinanceira.update({ where: { id: d.id }, data: { desconto_tipo: null, acrescimo_tipo: null } });
     const r = await A.ok(put(s, d, { ...corpo, descricao: 'LEGADO EDITADO' }));
     assert.deepEqual([r.versao, r.valor_total, r.descricao], [d.versao + 1, '950.00', 'LEGADO EDITADO']);
+  });
+});
+
+describe('T2b — Financeiro, PUT: trocar para sem produtos (D-PROD-671)', () => {
+  test('com desconto na linha: a troca explícita para SEM_PRODUTOS passa; com produtos e sem a chave segue recusada', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    const p1 = await novoProduto(s, e);
+    const d = await A.criar(s.token, doc(e, s.local, [item(p1, '100', '10', { desconto: PCT('10') })], { total: '900.00' }));
+    const antes = await foto(s.c);
+    const omitiu = await put(s, d, doc(e, s.local, [item(p1, '100', '10')], { total: '1000.00' }));
+    assert.deepEqual([omitiu.statusCode, motivo(omitiu)], [422, 'ajustes_ausentes_na_edicao'], omitiu.body);
+    assert.equal(await foto(s.c), antes, 'nada gravado');
+    const r = await A.ok(put(s, d, docSem(e)));
+    assert.deepEqual([r.conteudo, r.itens.length, r.valor_total], ['SEM_PRODUTOS', 0, '500.00']);
   });
 });
 

@@ -3632,6 +3632,10 @@ model OperacaoFinanceira {
   /// NULL = documento anterior (nenhuma).
   valor_despesas_documento  Decimal?  @db.Decimal(18, 4)
   valor_despesas_externas   Decimal?  @db.Decimal(18, 4)
+  /// D-PROD-671 (Estoque × Financeiro, etapa 05): GERA (a confirmação movimenta o estoque) | VINCULADO (a mercadoria
+  /// já entrou/saiu por uma entrada/saída manual ligada a este lançamento; nada de estoque aqui) | NENHUM (sem
+  /// mercadoria). Gravado na confirmação. NULL = documento anterior ou rascunho: com mercadoria lê-se GERA.
+  efeito_estoque            String?   @db.VarChar(12)
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -4382,6 +4386,12 @@ model EntradaEstoque {
   acrescimo_geral_tipo      String?   @db.VarChar(12)
   acrescimo_geral_informado Decimal?  @db.Decimal(18, 6)
   valor_acrescimo_geral     Decimal?  @db.Decimal(18, 4)
+  /// D-PROD-671 (Estoque × Financeiro, etapa 05): chave normalizada do documento (maiúsculas, sem espaços nem
+  /// pontuação, sem zeros à esquerda) para o aviso de documentos semelhantes. Nulo nas entradas anteriores.
+  documento_chave           String?   @db.VarChar(64)
+  /// D-PROD-671: o lançamento da Central ligado a esta entrada (a compra que paga a mercadoria que entrou por aqui;
+  /// o lançamento fica com efeito_estoque = VINCULADO e não mexe no estoque). Sem FK no banco (EXPAND); a API confere.
+  operacao_financeira_id    String?   @db.VarChar(64)
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -4404,6 +4414,8 @@ model EntradaEstoque {
   @@index([cliente_id, fornecedor_id])
   @@index([cliente_id, empresa_id, centro_custo_id])
   @@index([cliente_id, empresa_id, centro_resultado_id])
+  @@index([cliente_id, empresa_id, documento_chave])
+  @@index([cliente_id, operacao_financeira_id])
 }
 
 /// D-PROD-259 — cadastro de motivos de entrada do estoque, por cliente. `natureza` SALDO_IMPLANTACAO (o motivo
@@ -4607,6 +4619,12 @@ model SaidaEstoque {
   excluida_em               DateTime?
   excluida_por_usuario_id   String?   @db.VarChar(64)
   motivo_exclusao           String?   @db.VarChar(500)
+  /// D-PROD-671 (Estoque × Financeiro, etapa 05): o documento da saída (como na entrada) e a chave normalizada dele.
+  documento_numero          String?   @db.VarChar(64)
+  documento_chave           String?   @db.VarChar(64)
+  /// D-PROD-671: o lançamento da Central (venda) ligado a esta saída; o lançamento fica com efeito_estoque =
+  /// VINCULADO e não baixa o estoque de novo. Sem FK no banco (EXPAND); a API confere.
+  operacao_financeira_id    String?   @db.VarChar(64)
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -4625,6 +4643,8 @@ model SaidaEstoque {
   @@index([cliente_id, motivo_id])
   @@index([cliente_id, empresa_id, centro_custo_id])
   @@index([cliente_id, empresa_id, centro_resultado_id])
+  @@index([cliente_id, empresa_id, documento_chave])
+  @@index([cliente_id, operacao_financeira_id])
 }
 
 /// D-PROD-264 — uma linha por produto e depósito. `custo_unitario` = custo médio por unidade de estoque (kg ou L)
