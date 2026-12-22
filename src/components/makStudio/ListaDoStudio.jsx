@@ -8,6 +8,7 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { fraseDaRecusa, listarDoStudio } from "@/services/makStudioService";
 import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { useCelular } from "@/components/common/MobileSheet";
 import { t } from "@/lib/i18n";
 import { semAcento } from "../../../compartilhado/makStudio/constantes.js";
 
@@ -42,6 +43,7 @@ export default function ListaDoStudio({ abrir, comecar, barra = null }) {
     abrir(/** @type {LinhaDoStudio} */ (linha));
     return true;
   };
+  const celular = useCelular();
   const itens = [
     ...(chat.existe ? [{ id: "conversa", titulo: t("studio.criarPelaConversa", "Criar pela conversa"), simbolo: sfDaAcao("criarPelaConversa") }] : []),
     { id: "modelo", titulo: t("studio.usarUmModeloPronto", "Usar um modelo pronto"), simbolo: sfDaAcao("usarModelo") },
@@ -84,7 +86,7 @@ export default function ListaDoStudio({ abrir, comecar, barra = null }) {
           />
         )}
       />
-      <MenuSuspensoNaPagina aberto={naPagina} aoFechar={fechar} ancora={botaoNovo} rotulo={t("common.novo", "Novo")} itens={itens} aoEscolher={escolher} alinhar="start" testId="studio-menu-novo" />
+      <MenuSuspensoNaPagina aberto={naPagina} aoFechar={fechar} ancora={botaoNovo} rotulo={t("common.novo", "Novo")} itens={itens} aoEscolher={escolher} alinhar={celular ? "end" : "start"} testId="studio-menu-novo" />
     </>
   );
 }
