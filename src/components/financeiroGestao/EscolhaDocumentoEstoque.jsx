@@ -19,7 +19,7 @@ export default function EscolhaDocumentoEstoque({ empresaId, registro, value, on
   const produtoId = (Array.isArray(registro?.itens) ? registro.itens : []).find((/** @type {any} */ i) => i?.tipo_item === "MERCADORIA")?.produto_id ?? null;
   const { erro, avisos } = conferirDocumento(registro, value, { locale });
   return (
-    <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2">
+    <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 [--b1-colunas:1]">
       <SeletorPaginadoGestao
         rotulo={venda ? "Saída do Estoque" : "Entrada do Estoque"}
         obrigatorio
@@ -36,6 +36,7 @@ export default function EscolhaDocumentoEstoque({ empresaId, registro, value, on
         detalheDaOpcao={(o) => detalheDoDocumento(o, locale)}
         textoSemOpcoes={venda ? "Nenhuma saída com este produto para ligar." : "Nenhuma entrada com este produto para ligar."}
         maiusculas={false}
+        comNumero={false}
         readOnly={desabilitado}
         permitirLimpar
         erro={erro || undefined}

@@ -44,7 +44,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 
 /**
  * @typedef {{ empresaId: string|null, locale: string, moeda: string, casas: number, readOnly: boolean,
- *   erroDe: (chave: string) => string|undefined, loteFixo?: boolean, efeitoEstoque?: string|null }} ContextoSecao
+ *   erroDe: (chave: string) => string|undefined, efeitoEstoque?: string|null }} ContextoSecao
  */
 
 const BOTAO_LINHA =
@@ -93,9 +93,8 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
   // O total digitado não cabe exatamente em quantidade × unitário (6 casas): diz o que será gravado.
   const totalLido = item.origem_valor === "total" ? lerNumeroLocal(item.valor_total, locale, limitesDinheiro) : null;
   const totalDiferente = Boolean(totalLido?.ok && resumoItem?.subtotal && comparar(String(totalLido.valor), resumoItem.subtotal) !== 0);
-  const loteSoLeitura = readOnly || ctx.loteFixo === true;
   // D-PROD-724: lote e validade na linha da compra; somem só quando o cadastro diz que o produto não controla lote.
-  const comLote = mercadoria && !venda && Boolean(produtoId) && (item.produto?.controla_lote !== false || Boolean(item.lote || item.validade)) && !(loteSoLeitura && !item.lote && !item.validade);
+  const comLote = mercadoria && !venda && Boolean(produtoId) && (item.produto?.controla_lote !== false || Boolean(item.lote || item.validade)) && !(readOnly && !item.lote && !item.validade);
   const comLiquido = Boolean(conta && comparar(conta.valor_liquido, "0") > 0);
 
   return (
@@ -306,8 +305,8 @@ function LinhaItem({ item, indice, total, resumoItem, conta = null, direcao, ctx
         />
         {comLote ? (
           <>
-            <CampoTexto label="Lote" span={6} keepCase value={item.lote} onChange={(v) => alterar({ lote: v })} maxLength={64} readOnly={loteSoLeitura} error={erroDe(`${base}.lote`)} testId={`item-${indice}-lote`} />
-            <CampoDia label="Data de validade" span={6} value={item.validade} onChange={(v) => alterar({ validade: v })} readOnly={loteSoLeitura} error={erroDe(`${base}.validade`)} testId={`item-${indice}-validade`} />
+            <CampoTexto label="Lote" span={6} keepCase value={item.lote} onChange={(v) => alterar({ lote: v })} maxLength={64} readOnly={readOnly} error={erroDe(`${base}.lote`)} testId={`item-${indice}-lote`} />
+            <CampoDia label="Data de validade" span={6} value={item.validade} onChange={(v) => alterar({ validade: v })} readOnly={readOnly} error={erroDe(`${base}.validade`)} testId={`item-${indice}-validade`} />
           </>
         ) : null}
         {mercadoria && resumoItem?.kg ? (

@@ -296,9 +296,11 @@ export function DialogoConfirmacao({ aberto, registro, previa: previaInicial, pe
     >
       {comEscolha ? (
         <div className="space-y-2" data-testid="confirmacao-estoque">
-          <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2">
+          {/* Uma coluna só: na janela, a grade de quatro cortava os nomes. */}
+          <div className="b1 mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 [--b1-colunas:1]">
             <EscolhaSegmentada
               rotulo="Estoque"
+              segmentado
               testId="confirmacao-estoque-efeito"
               value={efeito}
               readOnly={enviando}

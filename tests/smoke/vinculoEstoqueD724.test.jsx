@@ -245,6 +245,49 @@ describe('Lançamentos financeiros', () => {
     expect(enviados(/\/confirmar$/)[0].lotes_por_item).toEqual([expect.objectContaining({ item_ordem: 1, lote_fabricante: 'L-77', data_validade: '2027-03-31' })]);
   });
 
+  const compraComLote = () => {
+    const corpo = mercadoria('PAGAR');
+    return semearDocumento(estado, { ...corpo, itens: [{ ...corpo.itens[0], lote_fabricante: 'L-77', data_validade: '2027-03-31' }] }, { confirmar: true });
+  };
+  const corrigir = async (doc) => {
+    await abrirCentral(doc);
+    await clicar(screen.getByRole('button', { name: 'Editar' }));
+    await screen.findByTestId('faixa-correcao');
+  };
+
+  it('a correção troca só o lote: a tela diz que o estoque muda e manda o lote novo (D-PROD-678)', async () => {
+    rotearEstoque = (req) => (req.path === '/estoque/lotes-disponiveis' ? { status: 200, body: { controla_lote: true, controla_validade: true, lotes: [] } } : undefined);
+    const doc = compraComLote();
+    await corrigir(doc);
+    await digitar('item-0-lote', 'L-88');
+    expect(screen.getByTestId('previsao-correcao')).toHaveTextContent('item 1: lote');
+    await clicar(screen.getByTestId('botao-salvar-correcao'));
+    const dialogo = await screen.findByTestId('dialogo-retificacao');
+    expect(dialogo).toHaveTextContent('O estoque muda');
+    await waitFor(() => expect(within(dialogo).getByTestId('confirmacao-lote-1-lote')).toHaveValue('L-88'));
+    await clicar(within(dialogo).getByTestId('dialogo-retificacao-enviar'));
+    fireEvent.change(within(dialogo).getByTestId('dialogo-retificacao-motivo'), { target: { value: 'lote errado' } });
+    await clicar(within(dialogo).getByTestId('dialogo-retificacao-enviar'));
+    await waitFor(() => expect(enviados(/\/retificar$/)).toHaveLength(1));
+    const [corpo] = enviados(/\/retificar$/);
+    expect(corpo.itens[0]).toMatchObject({ lote_fabricante: 'L-88', data_validade: '2027-03-31' });
+    expect(corpo.lotes_por_item).toEqual([expect.objectContaining({ item_ordem: 1, lote_fabricante: 'L-88', data_validade: '2027-03-31' })]);
+  });
+
+  it('o lote já usado não troca, e a tela diz o motivo; apagado, ele não sai em silêncio', async () => {
+    const doc = compraComLote();
+    estado.dependencias[doc.id] = [{ codigo: 'lote_consumido', mensagem: 'x', entidade: 'EstoqueLoteNota', id: 'l1', item_ordem: 1 }];
+    await corrigir(doc);
+    await digitar('item-0-lote', '');
+    await clicar(screen.getByTestId('botao-salvar-correcao'));
+    expect(await screen.findByText(/o lote não pode ficar em branco/)).toBeTruthy();
+    await digitar('item-0-lote', 'L-88');
+    expect(screen.getAllByText(/já foi usada no estoque/).length).toBeGreaterThan(0);
+    await clicar(screen.getByTestId('botao-salvar-correcao'));
+    expect(screen.queryByTestId('dialogo-retificacao')).toBeNull();
+    expect(enviados(/\/retificar$/)).toHaveLength(0);
+  });
+
   it('venda confirmada mostra a receita, o custo e o resultado, também negativo', async () => {
     const doc = semearDocumento(estado, mercadoria('RECEBER'), { confirmar: true });
     Object.assign(doc, { efeito_estoque: 'GERA', resultado_venda: { receita_mercadorias: '200.00', custo_mercadorias: '250.50', resultado: '-50.50' } });

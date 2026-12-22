@@ -382,7 +382,8 @@ export const comPesoGravado = (form, d) => {
  * @param {any} d detalhe do confirmado aberto
  * @param {any} formulario
  * @param {ReturnType<typeof calcularResumo>} resumo
- * @returns {{ muda: boolean, diferencas: Array<{ item: number|null, campo: string }> }}
+ * @returns {{ muda: boolean, diferencas: Array<{ item: number|null, campo: string }>, apagados: Array<{ item: number, campo: string }> }} `apagados`:
+ *   lote ou validade que a pessoa apagou da linha
  */
 export const mudancasFisicas = (d, formulario, resumo) => {
   const antigos = (Array.isArray(d?.itens) ? d.itens : []).filter((/** @type {any} */ i) => i?.tipo_item === 'MERCADORIA');
@@ -393,7 +394,9 @@ export const mudancasFisicas = (d, formulario, resumo) => {
     .filter((/** @type {{ item: any }} */ x) => x.item.tipo_item === 'MERCADORIA');
   /** @type {Array<{ item: number|null, campo: string }>} */
   const diferencas = [];
-  if (!antigos.length && !novos.length) return { muda: false, diferencas };
+  /** @type {Array<{ item: number, campo: string }>} */
+  const apagados = [];
+  if (!antigos.length && !novos.length) return { muda: false, diferencas, apagados };
   if (d?.direcao !== form.direcao) diferencas.push({ item: null, campo: 'direcao' });
   if (t(d?.data_operacional).slice(0, 10) !== String(form.data_operacional ?? '')) diferencas.push({ item: null, campo: 'data_operacional' });
   const compra = d?.direcao === 'PAGAR' && form.direcao === 'PAGAR';
@@ -419,8 +422,16 @@ export const mudancasFisicas = (d, formulario, resumo) => {
     if (!mesmoDecimal(antigo.fator_kg, fator)) dif('fator');
     // D-PROD-672: o custo do lote é o líquido + as despesas cobradas à parte (`custo_total`; sem ele, o líquido).
     if (compra && !mesmoDecimal(antigo.custo_total ?? antigo.valor_liquido, resumo.custos?.[k] ?? resumo.liquidos?.[k] ?? null)) dif('custo');
+    // D-PROD-678: outro lote ou outra validade também refaz a entrada. Só conta o preenchido: apagar não tira do estoque.
+    if (compra) {
+      for (const [campo, gravado] of [['lote', t(antigo.lote_fabricante).trim()], ['validade', t(antigo.data_validade).slice(0, 10)]]) {
+        const digitado = t(item[campo]).trim();
+        if (digitado && digitado !== gravado) dif(campo);
+        else if (!digitado && gravado) apagados.push({ item: ordem, campo });
+      }
+    }
   }
-  return { muda: diferencas.length > 0, diferencas };
+  return { muda: diferencas.length > 0, diferencas, apagados };
 };
 
 const ROTULO_MUDANCA_FISICA = /** @type {Record<string, string>} */ ({
@@ -434,6 +445,8 @@ const ROTULO_MUDANCA_FISICA = /** @type {Record<string, string>} */ ({
   unidade: 'unidade',
   quantidade: 'quantidade',
   fator: 'peso por saco',
+  lote: 'lote',
+  validade: 'data de validade',
   custo: 'custo (valor líquido da mercadoria: preço, desconto, acréscimo ou despesa)',
 });
 

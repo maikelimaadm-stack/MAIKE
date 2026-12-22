@@ -562,6 +562,8 @@ const assinaturaFisica = (doc) => JSON.stringify({
     doc.direcao === 'PAGAR' ? naEscala(i.valor_liquido, 4) : null,
     // D-PROD-672: despesas cobradas fora do documento também são custo do lote.
     doc.direcao === 'PAGAR' ? naEscala(i.valor_despesas_externas ?? '0', 4) : null,
+    // D-PROD-678: outro lote ou outra validade na compra também é físico.
+    ...(doc.direcao === 'PAGAR' ? [i.lote_fabricante ?? null, i.data_validade ?? null] : []),
   ]),
 });
 

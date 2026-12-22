@@ -420,15 +420,15 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
           {(porItem ? [] : rateios).map((/** @type {any} */ r) => (
             <div key={r.ordem} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-rateio-${r.ordem}`}>
               <div className="grid grid-cols-12 gap-3">
-                <Dado rotulo={`Natureza ${r.ordem}`} span="col-span-12 md:col-span-4">
+                <Dado rotulo={`Natureza ${r.ordem}`} span="col-span-12 md:col-span-6 xl:col-span-4">
                   <span className="uppercase">{r.natureza_nome || "—"}</span>
                 </Dado>
-                <Dado rotulo="Centro de custo">{r.centro_custo_nome || "—"}</Dado>
-                <Dado rotulo="Centro de resultado">{r.centro_resultado_nome || "—"}</Dado>
-                <Dado rotulo="Valor" span="col-span-6 md:col-span-1">
+                <Dado rotulo="Centro de custo" span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_custo_nome || "—"}</Dado>
+                <Dado rotulo="Centro de resultado" span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_resultado_nome || "—"}</Dado>
+                <Dado rotulo="Valor" span="col-span-6 md:col-span-3 xl:col-span-2">
                   {dinheiro(r.valor)}
                 </Dado>
-                <Dado rotulo="%" span="col-span-6 md:col-span-1">
+                <Dado rotulo="%" span="col-span-6 md:col-span-3 xl:col-span-2">
                   {r.percentual
                     ? `${formatarNumero(r.percentual, { locale, casasMin: 2, casasMax: 6 })}%`
                     : d.valor_total && r.valor

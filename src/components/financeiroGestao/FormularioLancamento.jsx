@@ -40,7 +40,7 @@ import { LIMITES, comparar, formatarMoeda, simboloDaMoeda } from "@/lib/dinheiro
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo, notifyWarning } from "@/lib/maikeNotify";
 import { ROTULO_METODO, buscarOpcoesLancamento } from "@/services/operacaoFinanceiraService";
-import { EFEITO_NENHUM, EFEITO_VINCULADO, documentoLigado, efeitoNoEstoque, mexeuNoEstoque } from "@/lib/vinculoEstoqueRegras";
+import { EFEITO_NENHUM, EFEITO_VINCULADO, documentoLigado, efeitoNoEstoque } from "@/lib/vinculoEstoqueRegras";
 import SimNao from "@/components/common/SimNao";
 import { useCelular } from "@/components/common/MobileSheet";
 
@@ -252,11 +252,10 @@ export default function FormularioLancamento({
     if (tentou || !/^Obrigatório|^Escolha|^Informe|^Inclua|^Descreva|^Confirme/.test(e)) return e;
     return undefined;
   };
-  // D-PROD-724: corrigir o lançamento ligado (ou só no financeiro) nunca mexe no estoque; no que mexeu, o lote é do
-  // movimento feito e só muda junto com ele (o diálogo da correção pede).
+  // D-PROD-724: corrigir o lançamento ligado (ou só no financeiro) nunca mexe no estoque.
   const efeitoAntes = corrigindo ? efeitoNoEstoque(initialData) : null;
   const semEstoque = efeitoAntes === EFEITO_VINCULADO || efeitoAntes === EFEITO_NENHUM;
-  const ctx = { empresaId, locale, moeda, casas, readOnly, erroDe, loteFixo: corrigindo && mexeuNoEstoque(initialData), efeitoEstoque: efeitoAntes };
+  const ctx = { empresaId, locale, moeda, casas, readOnly, erroDe, efeitoEstoque: efeitoAntes };
   const errosDasDespesas = Object.fromEntries(Object.keys(resumo.erros).filter((k) => k.startsWith("despesas")).map((k) => [k, erroDe(k) ?? ""]));
   const set = (/** @type {string} */ campo, /** @type {unknown} */ valor) => setForm((f) => ({ ...f, [campo]: valor }));
 
@@ -385,7 +384,7 @@ export default function FormularioLancamento({
   // mesma assinatura física do servidor) para o diálogo dizer o efeito; se o
   // servidor já disse que o estoque não pode mudar, o formulário não envia o
   // que ele recusaria.
-  const fisico = useMemo(() => (!corrigindo ? null : semEstoque ? { muda: false, diferencas: [] } : mudancasFisicas(initialData, form, resumo)), [corrigindo, semEstoque, initialData, form, resumo]);
+  const fisico = useMemo(() => (!corrigindo ? null : semEstoque ? { muda: false, diferencas: [], apagados: [] } : mudancasFisicas(initialData, form, resumo)), [corrigindo, semEstoque, initialData, form, resumo]);
   const textoDoEstoqueNaCorrecao = semEstoque
     ? `Esta correção não mexe no estoque: o lançamento ${efeitoAntes === EFEITO_VINCULADO ? `está ligado à ${documentoLigado(initialData)}` : "é só do financeiro"}.`
     : fisico?.muda
@@ -399,6 +398,12 @@ export default function FormularioLancamento({
     if (readOnly || ocupado) return;
     if (!validar()) return;
     if (corrigindo) {
+      // D-PROD-678: o servidor não tira o lote de uma entrada que não muda; apagado na linha, os dois ficariam diferentes.
+      if (fisico && !fisico.muda && fisico.apagados.length) {
+        const { item, campo } = fisico.apagados[0];
+        notifyWarning("Atenção", `No item ${item}, ${campo === "lote" ? "o lote" : "a data de validade"} não pode ficar em branco: a mercadoria entrou no estoque com ${campo === "lote" ? "ele" : "ela"}. Informe o certo ou volte ao que era.`);
+        return;
+      }
       if (fisicoBloqueado && fisico) {
         notifyWarning(
           "Atenção",

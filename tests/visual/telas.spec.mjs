@@ -58,7 +58,7 @@ const telaAlta = async (/** @type {import('@playwright/test').Page} */ page) => 
 /** Preencher rola a tela até cada campo, e a parada varia uns pixels: a foto sai sempre do começo. */
 const voltarAoComeco = async (/** @type {import('@playwright/test').Page} */ page) =>
   page.evaluate(() => {
-    for (const el of document.querySelectorAll('*')) if (el.scrollTop) el.scrollTo({ top: 0, behavior: 'instant' });
+    for (const el of document.querySelectorAll('*')) if (el.scrollTop || el.scrollLeft) el.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   });
 
 test('entrada do estoque com desconto e frete', async ({ page }) => {
@@ -112,7 +112,7 @@ test('compra com produtos no financeiro', async ({ page }) => {
 /** Escolhe num seletor de lista (no celular, a lista abre numa folha). */
 const escolher = async (/** @type {import('@playwright/test').Page} */ page, /** @type {string} */ campo, /** @type {RegExp} */ nome) => {
   await page.getByTestId(campo).click();
-  await page.getByTestId(`${campo}-painel`).getByRole('option', { name: nome }).click();
+  await page.getByRole('option', { name: nome }).filter({ visible: true }).first().click();
 };
 /** Abre o registro da lista: dois cliques na linha do computador; no celular, o cartão. */
 const abrirRegistro = async (/** @type {import('@playwright/test').Page} */ page, /** @type {string} */ texto) => {

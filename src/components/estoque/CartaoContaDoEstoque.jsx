@@ -92,6 +92,7 @@ export default function CartaoContaDoEstoque({ venda, empresaId, conta, onMudar,
             onChange={(o) => mudar({ parceiro: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null })}
           />
         ) : null}
+        <CampoDia label="Emissão" required span={6} value={form.data_emissao} onChange={(v) => mudar({ data_emissao: v })} error={erroDe("data_emissao")} testId="conta-emissao" />
         {venda
           ? form.itens.map((/** @type {any} */ item, /** @type {number} */ i) => {
               const total = item.origem_valor === "total" ? item.valor_total : resumo.itens[i]?.subtotal ? formatarNumero(resumo.itens[i].subtotal, { locale, casasMin: casas, casasMax: casas }) : "";
@@ -105,7 +106,6 @@ export default function CartaoContaDoEstoque({ venda, empresaId, conta, onMudar,
               );
             })
           : null}
-        <CampoDia label="Emissão" required span={6} value={form.data_emissao} onChange={(v) => mudar({ data_emissao: v })} error={erroDe("data_emissao")} testId="conta-emissao" />
         <EscolhaSegmentada rotulo="Condição" testId="conta-condicao" value={conta.condicao} onChange={(v) => mudar({ condicao: v })} opcoes={CONDICOES} />
         <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
         <ValorCalculado label={`Total (${moeda})`} span={12} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="conta-total" />
