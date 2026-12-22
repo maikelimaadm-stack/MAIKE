@@ -188,8 +188,8 @@
   height: 19px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #e7f6f9;
-  color: #0a7a8f;
+  background: var(--mkq-e7f6f9, #e7f6f9);
+  color: var(--mkq-0a7a8f, #0a7a8f);
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -279,7 +279,7 @@
 }
 
 .mk-dp .mk-dp-link {
-  color: #0a7a8f;
+  color: var(--mkq-0a7a8f, #0a7a8f);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -394,7 +394,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #1f2937;
+  color: var(--mkq-fixa-1f2937, #1f2937);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
@@ -621,7 +621,7 @@
   min-height: 28px;
   padding: 0 4px;
   border-radius: 6px;
-  color: #0a7a8f;
+  color: var(--mkq-0a7a8f, #0a7a8f);
   font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
@@ -666,9 +666,9 @@
 }
 
 .mk-dp .mk-dp-aviso--neutro {
-  border: 1px solid #bfe7ef;
-  background: #e7f6f9;
-  color: #155e6c;
+  border: 1px solid var(--mkq-bfe7ef, #bfe7ef);
+  background: var(--mkq-e7f6f9, #e7f6f9);
+  color: var(--mkq-155e6c, #155e6c);
 }
 
 .mk-dp .mk-dp-nota {

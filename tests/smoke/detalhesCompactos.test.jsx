@@ -157,8 +157,9 @@ describe("DC-2 — densidade, toque, contraste e texto livre", () => {
     expect(regra(css, ".mk-dp .mk-dp-pilula:not(#mk-padrao)")).toMatch(/min-width: 0;/);
   });
 
+  // D-PROD-725: no claro a cor é a mesma; no escuro a ponte `--mkq-*` dá a cor do tema.
   it("teal do link, da ação e do número da aba com contraste AA (4,5:1)", () => {
-    for (const s of [".mk-dp .mk-dp-link", ".mk-dp .mk-dp-acao", ".mk-dp .mk-dp-aba__badge"]) expect(regra(css, s), s).toMatch(/color:\s*#0a7a8f;/);
+    for (const s of [".mk-dp .mk-dp-link", ".mk-dp .mk-dp-acao", ".mk-dp .mk-dp-aba__badge"]) expect(regra(css, s), s).toMatch(/color:\s*var\(--mkq-0a7a8f, #0a7a8f\);/);
     expect(css).not.toMatch(/#0e8fa6/i);
   });
 
