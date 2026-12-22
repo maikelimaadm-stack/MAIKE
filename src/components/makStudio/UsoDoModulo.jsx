@@ -5,6 +5,7 @@ import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import JanelaDoMotivo from "./JanelaDoMotivo";
 import RegistroDoModulo from "./RegistroDoModulo";
 import TabelaDoModulo, { colunasDaTabela, textoDaCelula } from "./TabelaDoModulo";
+import { useCelular } from "@/components/common/MobileSheet";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { avisoSemInternet, nomeDesteRegistro, nomesDoRegistro, semAUnidade, soNesteAparelho, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
@@ -54,6 +55,7 @@ export default function UsoDoModulo({ modulo, quem }) {
   const def = modulo.documento;
   const cliente = useQueryClient();
   const online = useOnline();
+  const celular = useCelular();
   const politica = useMemo(() => /** @type {Record<string, any>} */ (usoDoStudio.politica(modulo, quem)), [modulo, quem]);
   const nomes = useMemo(() => nomesDoRegistro(def), [def]);
   const lista = useMemo(() => listaDoModulo(def, modulo.grupos ?? null), [def, modulo]);
@@ -167,6 +169,9 @@ export default function UsoDoModulo({ modulo, quem }) {
     return { id, rotulo: semAUnidade(campo?.rotulo), texto: valorNoRegistro(campo, soma, { comUnidade: true }) };
   }) : [];
 
+  const aviso = online ? null : (
+    <p className="mk-uso__faixa" role="status" data-testid="uso-sem-internet"><SemInternet className="h-4 w-4" aria-hidden /> <span>{avisoSemInternet(def, guardados, politica.criar === true && podeCriar)}</span></p>
+  );
   return (
     <div className="mk-uso" data-permissao-explicita="" data-testid="uso-do-modulo">
       <CadastroBase1Screen
@@ -183,9 +188,7 @@ export default function UsoDoModulo({ modulo, quem }) {
         recordMigalha
         recordSubtitulo={online ? undefined : { texto: t("common.semInternet", "Sem internet"), semInternet: true }}
         resumoExtra={totais.length ? totais.map((x) => <span key={x.id}>{x.rotulo} <b>{x.texto}</b></span>) : null}
-        listBanner={online ? null : (
-          <p className="mk-uso__faixa" role="status" data-testid="uso-sem-internet"><SemInternet className="h-4 w-4" aria-hidden /> <span>{avisoSemInternet(def, guardados, politica.criar === true && podeCriar)}</span></p>
-        )}
+        listBanner={celular ? null : aviso}
         recordForm={c.showForm ? <RegistroDoModulo key={`${c.formEpoch}:${registro?.id ?? "novo"}:${c.isEditing ? "e" : "v"}`} modulo={modulo} quem={quem} registro={registro} editando={c.isEditing} formId={FORMULARIO} aoSalvar={salvar} /> : null}
         permissaoExplicita
         showCreate={podeCriar}
@@ -202,6 +205,9 @@ export default function UsoDoModulo({ modulo, quem }) {
           descriptionMany: (n) => t("studio.excluirVarios", { one: "{{count}} registro sai da lista.", other: "{{count}} registros saem da lista." }, { count: n }),
         }}
         listSlot={(
+          <>
+          {/* No celular o aviso fica entre os filtros e a lista; com um registro aberto, quem diz é o topo. */}
+          {celular ? aviso : null}
           <TabelaDoModulo
             definicao={def}
             lista={lista}
@@ -223,6 +229,7 @@ export default function UsoDoModulo({ modulo, quem }) {
             cardsPerRow={c.cardsPrefs.cardsPerRow}
             configureColumnsAnchorRef={c.configureColumnsAnchorRef}
           />
+          </>
         )}
       />
       {pedindoMotivo ? (
