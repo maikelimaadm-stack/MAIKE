@@ -36,6 +36,20 @@ export const motivoDaRecusa = (erro) => { const m = /** @type {any} */ (erro)?.c
 export const fraseDaRecusa = (erro, padrao) => /** @type {any} */ (erro)?.mensagemDaFila ?? padrao;
 
 /**
+ * O servidor refaz os filtros dos registros antigos em lotes: o primeiro sai junto da publicação e os outros vão por aqui,
+ * sem segurar a tela. Se parar no meio, a lista avisa e a próxima publicação continua. @param {string} id
+ */
+export const terminarIndice = async (id) => {
+  try {
+    for (let faltam = Infinity; faltam > 0;) {
+      const r = await definicoesDoStudio.refazerIndice(id);
+      if (!(r.faltam < faltam)) return;
+      faltam = r.faltam;
+    }
+  } catch { /* a publicação já valeu */ }
+};
+
+/**
  * Publica o conjunto: primeiro o módulo, depois o aplicativo que o usa. Peça sem mudança fica como está.
  * @param {Conjunto} conjunto @param {'teste'|'todos'} para @param {string|null} empresaId @returns {Promise<{ numero: number|null }>} a versão do módulo
  */
@@ -47,6 +61,7 @@ export const publicarConjunto = async (conjunto, para, empresaId) => {
     try {
       const r = await definicoesDoStudio.publicar({ operation_id: `${operacao}.${chave}`, ...(empresaId ? { empresa_id: empresaId } : {}), id: definicao.id, versao: definicao.versao, para });
       numero ??= r.numero;
+      if (r.indice && r.indice.faltam !== 0) void terminarIndice(definicao.id);
     } catch (e) {
       if (motivoDaRecusa(e) !== 'sem_mudanca') throw e;
     }

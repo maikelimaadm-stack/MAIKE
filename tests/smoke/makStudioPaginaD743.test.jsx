@@ -165,6 +165,20 @@ describe('mudar na tela', () => {
     expect(screen.getByTestId('studio-em-uso')).toHaveTextContent('Por enquanto, só o administrador da fazenda usa');
   });
 
+  it('depois de publicar, os lotes que faltam do índice vão até o fim, e param se nada anda', async () => {
+    const { definicoesDoStudio } = await import('@/apis/mak-studio');
+    const { terminarIndice } = await import('@/services/makStudioService');
+    const respostas = [5, 2, 0, 9, 9];
+    const pedido = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ feitos: 1, faltam: respostas.shift() }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    try {
+      await terminarIndice('d1');
+      expect(pedido).toHaveBeenCalledTimes(3);
+      await terminarIndice('d1');
+      expect(pedido).toHaveBeenCalledTimes(5);
+      expect(typeof definicoesDoStudio.refazerIndice).toBe('function');
+    } finally { pedido.mockRestore(); }
+  });
+
   it('as abas Regras, Aplicativo e Versões abrem com o que está guardado', async () => {
     await abrirTela(`/makstudio?definicao=${id}`);
     await clicar(await screen.findByRole('tab', { name: 'Regras' }));

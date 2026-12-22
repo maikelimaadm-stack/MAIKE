@@ -62,7 +62,7 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     ['GET', /^\/studio\/disponiveis$/, async (_id, _c, q) => ({ definicoes: await defs.disponiveis(EU, { ambiente: 'real', ...onde(q) }) })],
     ['GET', /^\/studio\/opcoes$/, (_id, _c, q) => registros.opcoes(EU, onde(q))],
     ['POST', /^\/studio\/registros$/, (_id, c) => registros.executar(EU, c)],
-    ['GET', /^\/studio\/registros$/, (_id, _c, q) => { const { situacao, filtros, ordem, direcao, limite, com_totais: _t, ...o } = onde(q); return registros.listar(EU, { ...o, limite: Number(limite ?? 50), situacoes: situacao ? [situacao] : [], filtros: filtros ? JSON.parse(filtros) : [], ordem: ordem ? { campo: ordem, direcao: direcao ?? 'desc' } : null }); }],
+    ['GET', /^\/studio\/registros$/, (_id, _c, q) => { const { situacao, filtros, ordem, direcao, limite, com_totais: _t, ...o } = onde(q); return registros.listar(EU, { ...o, limite: Number(limite ?? 50), situacoes: situacao ? situacao.split(',') : [], filtros: filtros ? JSON.parse(filtros) : [], ordem: ordem ? { campo: ordem, direcao: direcao ?? 'desc' } : null }); }],
     ['GET', /^\/studio\/registros\/([^/]+)$/, (id, _c, q) => registros.ler(EU, { ...onde(q), registro_id: id })],
     ['GET', /^\/studio\/registros\/([^/]+)\/arquivos\/([^/]+)$/, (id, _c, q, arquivo) => registros.arquivo(EU, { ...onde(q), registro_id: id, arquivo_id: arquivo })],
     ['GET', /^\/studio\/aparelho\/([^/]+)\/([^/]+)\/([^/]+)\/[^/]+\/registros$/, async (empresa_id, _c, _q, ambiente, modulo_id) => (await registros.mudancas(EU, /** @type {any} */ ({ empresa_id, ambiente, modulo_id, tudo: true }))).itens],

@@ -23,6 +23,8 @@ export const definicoesDoStudio = Object.freeze({
   alterar: ({ id, ...p }) => pedir(de(id), 'alterarDefinicaoStudio', { method: 'PATCH', body: p }),
   /** @param {{ operation_id: string, empresa_id?: string, id: string, versao: number, para: 'teste'|'todos' }} p */
   publicar: ({ id, ...p }) => pedir(`${de(id)}/publicar`, 'publicarDefinicaoStudio', { method: 'POST', body: p }),
+  /** Mais um lote dos filtros dos registros antigos, depois de publicar. @param {string} id @returns {Promise<{ feitos: number, faltam: number }>} */
+  refazerIndice: (id) => pedir(`${de(id)}/indice`, 'indiceDefinicaoStudio', { method: 'POST', body: {} }),
   /** Volta o rascunho a uma versão. @param {{ operation_id: string, empresa_id?: string, id: string, versao: number, da_versao: number }} p */
   voltar: ({ id, ...p }) => pedir(`${de(id)}/rascunho`, 'voltarDefinicaoStudio', { method: 'PUT', body: p }),
   /** @param {{ operation_id: string, empresa_id?: string, id: string, versao: number, situacao: 'publicado'|'desativado'|'arquivado' }} p */
