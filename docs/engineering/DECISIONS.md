@@ -16431,4 +16431,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `valoresNaTelaD721` e `menusDoSistemaNoIpadD722`.
 
+## D-PROD-724 — Estoque × Financeiro, etapas 05 a 09: ligar compra e venda ao Estoque nas telas (Visual)
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem rota nova · **Base:** D-PROD-671, D-PROD-673 a 675, D-PROD-677, D-PROD-678, D-PROD-721, D-PROD-723
+
+- **Contexto:** o servidor já aceitava o lançamento só no financeiro, a ligação com a entrada ou a saída que já existe e a conta gerada pelo Estoque, mas nenhuma tela mostrava isso.
+- **Decisão, em Lançamentos financeiros:** (1) a confirmação com mercadoria pergunta o que acontece com o estoque: "Dar entrada agora" (como sempre, e o padrão), "Já entrou" (escolhe a entrada; na venda, a saída) ou "Só no financeiro"; a prévia é refeita a cada escolha; (2) quando o servidor recusa porque a nota já está numa entrada manual, a janela oferece ligar a ela; (3) no lançamento confirmado, a seção "Estoque" diz o que ele fez e tem "Ligar ao estoque" ou "Desligar do estoque"; (4) lote e validade ficam na linha da compra e a confirmação já vem com eles; na correção eles também mudam, e a tela diz o motivo quando o lote já foi usado (D-PROD-678); (5) a venda confirmada mostra receita, custo e resultado; (6) os avisos de documento parecido e de quantidade diferente aparecem e não bloqueiam.
+- **Decisão, em Estoque:** (1) a entrada e a saída novas têm "Gerar conta a pagar" ou "a receber", desligado por padrão e só para quem confirma lançamentos; (2) produto, quantidade, valor, desconto e despesa vêm do movimento e a pessoa informa só o que falta (vencimentos e natureza; na venda, também o cliente e o preço); (3) a conta é montada pelo mesmo modelo da Central (`contaDoEstoque.js` usa `lancamentoModelo`), sem segunda conta; (4) os dois são gravados juntos ou nenhum; (5) a saída ganha "Documento"; (6) o detalhe da entrada e da saída diz a conta ligada e a situação dela, sem valores.
+- **Dinheiro:** nas telas novas, a moeda e o formato são os do perfil financeiro da empresa, nunca "R$" fixo. Os campos antigos do Estoque ficam para a Internacionalização.
+- **Total apagado ou inválido:** a conta não sai e o movimento não é gravado (a regra da D-PROD-723 vale também aqui).
+- **Preservado:** os menus, os botões e os campos que já existiam. Nenhum menu novo.
+- **R14/R15:** iguais no site, no Android e no iPhone; no celular os campos são as linhas do modelo, com o menu do sistema.
+- **Listas dentro de janelas no celular:** a folha de lista aberta por um campo de `B1Janela` nasce dentro da janela (`MobileSheetPortalCtx`). Fora dela a lista aparecia e não recebia o toque. Vale para todas as janelas do motor; o Escape com a lista aberta fecha só a lista.
+- **R16:** nenhuma peça nativa nova. Chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit; os lançamentos já ligados continuam certos no servidor.
+- **Testes:** `vinculoEstoqueD724` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-saida-conta`, `financeiro-ligar-estoque`, `financeiro-venda` e `estoque-entrada`.
+
 <!-- Próxima decisão: D-PROD-657 -->

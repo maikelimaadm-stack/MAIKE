@@ -813,7 +813,7 @@ describe('D-PROD-264 — Saída: formulário', () => {
     await waitFor(() => expect(posts('/estoque/saidas')).toHaveLength(1));
     const corpo = posts('/estoque/saidas')[0].body;
     expect(corpo).toEqual({
-      empresa_id: 'emp-1', operation_id: corpo.operation_id, motivo_id: 'ms-perda', data_saida: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      empresa_id: 'emp-1', operation_id: corpo.operation_id, motivo_id: 'ms-perda', data_saida: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), documento_numero: null,
       centro_custo_id: 'cc1', centro_resultado_id: 'cr1', observacao: 'sacos rasgados',
       itens: [
         { produto_id: 'p-ureia', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade: '12.5' },
@@ -1342,7 +1342,7 @@ describe('D-PROD-271 — edição completa da saída', () => {
     const corpo = patches()[0].body;
     expect(corpo).toEqual({
       empresa_id: 'emp-1', operation_id: corpo.operation_id, versao: 1, motivo_edicao: 'pesagem refeita',
-      motivo_id: 'ms-perda', data_saida: '2026-11-12', centro_custo_id: null, centro_resultado_id: 'cr1', observacao: 'sacos rasgados',
+      motivo_id: 'ms-perda', data_saida: '2026-11-12', centro_custo_id: null, centro_resultado_id: 'cr1', observacao: 'sacos rasgados', documento_numero: null,
       itens: [{ produto_id: 'p-ureia', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade: '40' }],
     });
     expect(corpo.operation_id).toMatch(/^sai-ed-/);

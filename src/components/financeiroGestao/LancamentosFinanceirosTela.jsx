@@ -23,6 +23,9 @@ import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, lerErroGestao, mensagemErroGestao } from "@/lib/gestaoErros";
 import { notifyInfo, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { mensagemDeLoteVencido } from "@/lib/estoqueLotesRegras";
+import { EFEITO_VINCULADO, documentoLigado, efeitoNoEstoque, mensagensDosAvisos, mexeuNoEstoque, nomeDoDocumento } from "@/lib/vinculoEstoqueRegras";
+import DialogoLigarEstoque from "@/components/financeiroGestao/DialogoLigarEstoque";
+import { comLotesNaLinha } from "@/components/financeiroGestao/lancamentoModelo";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import {
@@ -31,6 +34,7 @@ import {
   ROTULO_SITUACAO,
   SITUACOES_LISTA,
   cancelarLancamento,
+  ligarLancamentoAoEstoque,
   confirmarLancamento,
   descartarRascunho,
   ehRecusaDefinitiva,
@@ -474,8 +478,20 @@ export default function LancamentosFinanceirosTela() {
    * @param {any} registro @param {string} emp
    */
   const avisarEstoqueAlterado = (registro, emp) => {
+    // D-PROD-724: também o ligado e o só financeiro (o detalhe da entrada/saída mostra o lançamento ligado).
     if (!temMercadoria(registro)) return;
     void invalidarEstoque(queryClient, emp);
+  };
+
+  /**
+   * D-PROD-724: o que o servidor gravou e pediu para conferir (nunca bloqueia): lote vencido, documento parecido e
+   * quantidade diferente do Estoque. @param {any} r
+   */
+  const mostrarAvisos = (r) => {
+    // D-PROD-282: o servidor nunca recusa lote vencido na venda; quando saiu de um, avisa.
+    const alertaVencido = mensagemDeLoteVencido(r?.avisos);
+    if (alertaVencido) notifyWarning("Lote vencido", alertaVencido);
+    for (const a of mensagensDosAvisos(r?.avisos, { locale: perfilUi.locale, itens: r?.itens, direcao: r?.direcao })) notifyWarning(a.titulo, a.texto);
   };
 
   /**
@@ -505,7 +521,7 @@ export default function LancamentosFinanceirosTela() {
     invalidarLista();
     if (novo) {
       const resolvida = resolverPendenciaConsultada({ escopo, acao, empresaId: emp, alvo, detalhe: novo, liquidacoesAntes: extra.liquidacoesAntes });
-      if (resolvida && (acao === "confirmar" || acao === "cancelar" || acao === "excluir")) avisarEstoqueAlterado(novo, emp);
+      if (resolvida && (acao === "confirmar" || acao === "cancelar" || acao === "excluir" || acao === "vincular" || acao === "desvincular")) avisarEstoqueAlterado(novo, emp);
       if (acao === "retificar") {
         setDialogo(null);
         if (!resolvida) {
@@ -699,7 +715,7 @@ export default function LancamentosFinanceirosTela() {
     abrirRegistro(r, emp);
     setDialogo(null);
     const mensagem = substituiu
-      ? `Lançamento ${numeroDe(r)} corrigido: a versão anterior foi desfeita e os efeitos novos foram registrados (versão ${r?.versao ?? "—"})`
+      ? `Lançamento ${numeroDe(r)} corrigido: ${mexeuNoEstoque(r) || !temMercadoria(r) ? "a versão anterior foi desfeita e os efeitos novos foram registrados" : "as parcelas foram refeitas e o estoque não mudou"} (versão ${r?.versao ?? "—"})`
       : `Lançamento ${numeroDe(r)} corrigido (versão ${r?.versao ?? "—"}); o estoque não mudou`;
     notifySuccess("Sucesso", r?.replay ? `${mensagem} (envio repetido: nada foi duplicado)` : mensagem);
   };
@@ -799,8 +815,8 @@ export default function LancamentosFinanceirosTela() {
           ocupado={ocupado}
           onSubmit={controller.handleSubmit}
           retificacao={{ efeitoFisicoPermitido: correcao.efeitoFisicoPermitido, motivos: correcao.motivos }}
-          onRetificar={({ doc, mudaEstoque, diferencas, mercadorias }) =>
-            setDialogo({ tipo: "retificar", registro: correcao.detalhe, versao: correcao.versao, doc, mudaEstoque, diferencas, mercadorias })
+          onRetificar={({ doc, semEstoque, mudaEstoque, diferencas, mercadorias }) =>
+            setDialogo({ tipo: "retificar", registro: correcao.detalhe, versao: correcao.versao, doc, semEstoque, mudaEstoque, diferencas, mercadorias })
           }
           erroServidor={erroDoFormulario}
         />
@@ -836,13 +852,15 @@ export default function LancamentosFinanceirosTela() {
           perfil={perfilUi}
           fuso={fuso}
           hoje={hoje}
-          acoes={{ liquidar: acoes.liquidar, estornar: acoes.estornar, cancelar: acoes.cancelar, excluir: Boolean(acoes.excluir) && podeGravar }}
+          acoes={{ liquidar: acoes.liquidar, estornar: acoes.estornar, cancelar: acoes.cancelar, excluir: Boolean(acoes.excluir) && podeGravar, ligarEstoque: Boolean(acoes.confirmar) && podeGravar }}
           ocupado={ocupado}
           onLiquidar={(titulo) => setDialogo({ tipo: "liquidar", registro: detalhe, titulo })}
           onEstornar={(liquidacao, titulo) => setDialogo({ tipo: "estornar", registro: detalhe, liquidacao, titulo })}
           onCancelar={() => setDialogo({ tipo: "cancelar", registro: detalhe })}
           onExcluir={() => void iniciarExclusao(String(detalhe.id))}
           onAbrirLancamento={(id) => void abrirLancamento(id)}
+          onLigarEstoque={() => setDialogo({ tipo: "ligar-estoque", registro: detalhe })}
+          onDesligarEstoque={() => setDialogo({ tipo: "desligar-estoque", registro: detalhe })}
         />
       );
     }
@@ -965,14 +983,13 @@ export default function LancamentosFinanceirosTela() {
           podeLiquidar={Boolean(acoes.liquidar)}
           onFechar={fecharDialogo}
           onConsultar={() => consultarDepoisDeIncerto("confirmar", String(dialogo.registro.id))}
-          onConfirmar={async ({ baixa_no_ato, lotes_por_item }, { retentativa }) => {
+          onPrever={(estoque) => previaLancamento(emp, String(dialogo.registro.id), estoque)}
+          onConfirmar={async ({ baixa_no_ato, lotes_por_item, estoque }, { retentativa }) => {
             try {
-              const r = await confirmarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, baixa_no_ato, lotes_por_item, escopo, retentativa });
+              const r = await confirmarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, baixa_no_ato, lotes_por_item, estoque, escopo, retentativa });
               avisarEstoqueAlterado(r, emp);
               concluirComando(r, emp, baixa_no_ato ? "Lançamento confirmado e baixa registrada" : "Lançamento confirmado");
-              // D-PROD-282: o servidor nunca recusa lote vencido na venda; quando saiu de um, avisa.
-              const alertaVencido = mensagemDeLoteVencido(/** @type {any} */ (r)?.avisos);
-              if (alertaVencido) notifyWarning("Lote vencido", alertaVencido);
+              mostrarAvisos(r);
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;
@@ -1031,7 +1048,11 @@ export default function LancamentosFinanceirosTela() {
           aberto
           testId="dialogo-cancelamento"
           titulo="Cancelar lançamento"
-          descricao="Cancela os títulos e desfaz os efeitos no estoque. Só é possível sem baixas ativas e com a mercadoria ainda disponível. Informe o motivo."
+          descricao={
+            mexeuNoEstoque(dialogo.registro)
+              ? "Cancela os títulos e desfaz os efeitos no estoque. Só é possível sem baixas ativas e com a mercadoria ainda disponível. Informe o motivo."
+              : `Cancela os títulos${efeitoNoEstoque(dialogo.registro) === EFEITO_VINCULADO ? ` e desliga o lançamento da ${documentoLigado(dialogo.registro)}, que continua no Estoque` : ""}. O estoque não muda. Só é possível sem baixas ativas. Informe o motivo.`
+          }
           rotuloBotao="Cancelar lançamento"
           contexto={contextoMoeda}
           conteudo={
@@ -1059,6 +1080,50 @@ export default function LancamentosFinanceirosTela() {
           }}
         />
       ) : null}
+      {dialogo?.tipo === "ligar-estoque" ? (
+        <DialogoLigarEstoque
+          empresaId={emp}
+          registro={dialogo.registro}
+          contexto={{ ...contextoMoeda, direcao: dialogo.registro?.direcao ?? null }}
+          onFechar={fecharDialogo}
+          onConsultar={() => consultarDepoisDeIncerto("vincular", String(dialogo.registro.id))}
+          onLigar={async (documentoId, { retentativa }) => {
+            try {
+              const r = await ligarLancamentoAoEstoque(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, documentoId, escopo, retentativa });
+              avisarEstoqueAlterado(r, emp);
+              concluirComando(r, emp, `Lançamento ligado à ${documentoLigado(r) || nomeDoDocumento(dialogo.registro?.direcao)}`);
+              mostrarAvisos(r);
+            } catch (err) {
+              reagirAoErro(err, emp);
+              throw err;
+            }
+          }}
+        />
+      ) : null}
+      {dialogo?.tipo === "desligar-estoque" ? (
+        <DialogoAcao
+          aberto
+          testId="dialogo-desligar-estoque"
+          titulo="Desligar do estoque"
+          descricao={`O lançamento deixa de estar ligado à ${documentoLigado(dialogo.registro)} e fica só no financeiro. Os títulos, as baixas e o estoque não mudam. Você pode ligar de novo quando quiser.`}
+          rotuloBotao="Desligar do estoque"
+          comMotivo={false}
+          perigo={false}
+          contexto={{ ...contextoMoeda, direcao: dialogo.registro?.direcao ?? null }}
+          onFechar={fecharDialogo}
+          onConsultar={() => consultarDepoisDeIncerto("desvincular", String(dialogo.registro.id))}
+          onEnviar={async (_motivo, { retentativa }) => {
+            try {
+              const r = await ligarLancamentoAoEstoque(emp, String(dialogo.registro.id), { versao: dialogo.registro.versao, documentoId: null, escopo, retentativa });
+              avisarEstoqueAlterado(r, emp);
+              concluirComando(r, emp, "Lançamento desligado do estoque");
+            } catch (err) {
+              reagirAoErro(err, emp);
+              throw err;
+            }
+          }}
+        />
+      ) : null}
       {dialogo?.tipo === "retificar" ? (
         // D-PROD-306: com o estoque mudando (substituição), o diálogo pede o lote como a confirmação.
         <DialogoRetificacao
@@ -1078,6 +1143,10 @@ export default function LancamentosFinanceirosTela() {
                   O estoque muda: {dialogo.registro?.direcao === "PAGAR" ? "a entrada anterior é desfeita e uma nova entrada" : "a saída anterior é desfeita e uma nova saída"} é
                   registrada. O lançamento continua com o MESMO número, numa versão nova; a versão anterior fica no histórico.
                 </li>
+              ) : dialogo.semEstoque ? (
+                <li className="break-words" data-testid="dialogo-retificacao-estoque">
+                  O estoque não muda: {efeitoNoEstoque(dialogo.registro) === EFEITO_VINCULADO ? `o lançamento continua ligado à ${documentoLigado(dialogo.registro)}` : "o lançamento é só do financeiro"}.
+                </li>
               ) : (
                 <li className="break-words" data-testid="dialogo-retificacao-estoque">
                   O estoque não muda: lotes e movimentos continuam os mesmos. É a previsão da tela; quem decide é o servidor, ao gravar (se ele refizer o
@@ -1096,11 +1165,9 @@ export default function LancamentosFinanceirosTela() {
           onConsultar={() => consultarDepoisDeIncerto("retificar", String(dialogo.registro.id), { docId: String(dialogo.registro.id), registroAntes: dialogo.registro })}
           onEnviar={async (motivo, { retentativa }, { lotes_por_item }) => {
             try {
-              const r = await retificarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.versao, doc: dialogo.doc, motivo, lotes_por_item, escopo, retentativa });
+              const r = await retificarLancamento(emp, String(dialogo.registro.id), { versao: dialogo.versao, doc: comLotesNaLinha(dialogo.doc, lotes_por_item), motivo, lotes_por_item, escopo, retentativa });
               concluirCorrecao(r, emp, dialogo.registro);
-              // D-PROD-306: como na confirmação, o servidor nunca recusa lote vencido na venda; quando saiu de um, avisa.
-              const alertaVencido = mensagemDeLoteVencido(/** @type {any} */ (r)?.avisos);
-              if (alertaVencido) notifyWarning("Lote vencido", alertaVencido);
+              mostrarAvisos(r);
             } catch (err) {
               if (daEmpresaAtual({ empresaId: emp })) entregarErroAoFormulario(err);
               reagirAoErro(err, emp);
@@ -1126,7 +1193,11 @@ export default function LancamentosFinanceirosTela() {
                   return `${n === 1 ? "A parcela é cancelada" : `As ${n} parcelas são canceladas`} (nenhuma tem baixa).`;
                 })()}
               </li>
-              {temMercadoria(dialogo.registro) ? (
+              {temMercadoria(dialogo.registro) && !mexeuNoEstoque(dialogo.registro) ? (
+                <li className="break-words">
+                  O estoque não muda{efeitoNoEstoque(dialogo.registro) === EFEITO_VINCULADO ? `: a ${documentoLigado(dialogo.registro)} continua no Estoque, sem o lançamento` : ""}.
+                </li>
+              ) : temMercadoria(dialogo.registro) ? (
                 <li className="break-words font-medium">
                   {dialogo.registro?.direcao === "PAGAR" ? "A entrada" : "A saída"} da mercadoria sai do estoque como excluída.
                 </li>
@@ -1146,7 +1217,7 @@ export default function LancamentosFinanceirosTela() {
               if (!daEmpresaAtual({ empresaId: emp })) return avisarEmpresaAnterior();
               abrirRegistro(r, emp);
               setDialogo(null);
-              notifySuccess("Sucesso", r?.replay ? "Lançamento excluído (envio repetido: nada foi duplicado)" : "Lançamento excluído: títulos cancelados e estoque desfeito");
+              notifySuccess("Sucesso", r?.replay ? "Lançamento excluído (envio repetido: nada foi duplicado)" : `Lançamento excluído: títulos cancelados${mexeuNoEstoque(dialogo.registro) ? " e estoque desfeito" : ""}`);
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;

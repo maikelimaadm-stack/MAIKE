@@ -10,6 +10,8 @@ export {
   previaOperacaoFinanceira,
   confirmarOperacaoFinanceira,
   cancelarOperacaoFinanceira,
+  vincularEstoqueOperacaoFinanceira,
+  desvincularEstoqueOperacaoFinanceira,
   getElegibilidadeOperacaoFinanceira,
   retificarOperacaoFinanceira,
   excluirOperacaoFinanceira,

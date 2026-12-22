@@ -63,6 +63,9 @@ export const itemVazio = (tipo = 'MERCADORIA') => ({
   origem_valor: 'unitario',
   desconto: ajusteEmBranco(),
   acrescimo: ajusteEmBranco(),
+  // D-PROD-724: lote e validade da mercadoria comprada (D-PROD-673); a confirmação já vem com eles.
+  lote: '',
+  validade: '',
 });
 
 /** @returns {any} */
@@ -169,6 +172,8 @@ export const formularioDoDetalhe = (d, ctx) => {
     origem_valor: 'unitario',
     desconto: ajusteParaCampo(i.desconto, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
     acrescimo: ajusteParaCampo(i.acrescimo, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
+    lote: t(i.lote_fabricante),
+    validade: t(i.data_validade).slice(0, 10),
   }));
   // D-PROD-721: o geral como foi informado. `valor_desconto`/`valor_acrescimo` do cabeçalho somam também os ajustes das
   // linhas e as despesas (D-PROD-672); o servidor antigo, sem os campos novos, só tem os do cabeçalho.
@@ -259,6 +264,8 @@ export const formularioDeDuplicacao = (d, ctx) => {
     ...form,
     documento_referencia: '',
     efeito_fisico_confirmado: false,
+    // D-PROD-724: o lote é da mercadoria que chegou naquela nota; a da cópia tem o seu.
+    itens: form.itens.map((/** @type {any} */ i) => ({ ...i, lote: '', validade: '' })),
     // D-PROD-721: a cópia leva as despesas sem o número da fatura delas (a fatura da cópia é outra).
     despesas: form.despesas.map((/** @type {any} */ x) => ({ ...x, documento_numero: '' })),
   };
@@ -375,7 +382,8 @@ export const comPesoGravado = (form, d) => {
  * @param {any} d detalhe do confirmado aberto
  * @param {any} formulario
  * @param {ReturnType<typeof calcularResumo>} resumo
- * @returns {{ muda: boolean, diferencas: Array<{ item: number|null, campo: string }> }}
+ * @returns {{ muda: boolean, diferencas: Array<{ item: number|null, campo: string }>, apagados: Array<{ item: number, campo: string }> }} `apagados`:
+ *   lote ou validade que a pessoa apagou da linha
  */
 export const mudancasFisicas = (d, formulario, resumo) => {
   const antigos = (Array.isArray(d?.itens) ? d.itens : []).filter((/** @type {any} */ i) => i?.tipo_item === 'MERCADORIA');
@@ -386,7 +394,9 @@ export const mudancasFisicas = (d, formulario, resumo) => {
     .filter((/** @type {{ item: any }} */ x) => x.item.tipo_item === 'MERCADORIA');
   /** @type {Array<{ item: number|null, campo: string }>} */
   const diferencas = [];
-  if (!antigos.length && !novos.length) return { muda: false, diferencas };
+  /** @type {Array<{ item: number, campo: string }>} */
+  const apagados = [];
+  if (!antigos.length && !novos.length) return { muda: false, diferencas, apagados };
   if (d?.direcao !== form.direcao) diferencas.push({ item: null, campo: 'direcao' });
   if (t(d?.data_operacional).slice(0, 10) !== String(form.data_operacional ?? '')) diferencas.push({ item: null, campo: 'data_operacional' });
   const compra = d?.direcao === 'PAGAR' && form.direcao === 'PAGAR';
@@ -412,8 +422,16 @@ export const mudancasFisicas = (d, formulario, resumo) => {
     if (!mesmoDecimal(antigo.fator_kg, fator)) dif('fator');
     // D-PROD-672: o custo do lote é o líquido + as despesas cobradas à parte (`custo_total`; sem ele, o líquido).
     if (compra && !mesmoDecimal(antigo.custo_total ?? antigo.valor_liquido, resumo.custos?.[k] ?? resumo.liquidos?.[k] ?? null)) dif('custo');
+    // D-PROD-678: outro lote ou outra validade também refaz a entrada. Só conta o preenchido: apagar não tira do estoque.
+    if (compra) {
+      for (const [campo, gravado] of [['lote', t(antigo.lote_fabricante).trim()], ['validade', t(antigo.data_validade).slice(0, 10)]]) {
+        const digitado = t(item[campo]).trim();
+        if (digitado && digitado !== gravado) dif(campo);
+        else if (!digitado && gravado) apagados.push({ item: ordem, campo });
+      }
+    }
   }
-  return { muda: diferencas.length > 0, diferencas };
+  return { muda: diferencas.length > 0, diferencas, apagados };
 };
 
 const ROTULO_MUDANCA_FISICA = /** @type {Record<string, string>} */ ({
@@ -427,6 +445,8 @@ const ROTULO_MUDANCA_FISICA = /** @type {Record<string, string>} */ ({
   unidade: 'unidade',
   quantidade: 'quantidade',
   fator: 'peso por saco',
+  lote: 'lote',
+  validade: 'data de validade',
   custo: 'custo (valor líquido da mercadoria: preço, desconto, acréscimo ou despesa)',
 });
 
@@ -455,6 +475,7 @@ export const mercadoriasDaCorrecao = (form, resumo) => {
     if (item?.tipo_item !== 'MERCADORIA' || !item.produto?.id || !item.local?.id || kg == null) return [];
     return [{
       item_ordem: k + 1, produto_id: String(item.produto.id), produto_nome: t(item.produto.rotulo), local_estoque_id: String(item.local.id), local_nome: t(item.local.rotulo), kg: t(kg),
+      ...(levaLote(form, item) && (item.lote || item.validade) ? { lote: t(item.lote).trim(), validade: t(item.validade) } : {}),
     }];
   });
 };
@@ -623,6 +644,29 @@ export const comValorDoItem = (item, campo, texto, { locale, casas }, mostrado =
   if (!total.ok) novo.valor_unitario = '';
   else if (q.ok && ehPositivo(q.valor)) novo.valor_unitario = paraTextoDeEdicao(dividirArredondar(total.valor, q.valor, LIMITES.PRECO.casas), locale, { casasMin: 0, casasMax: LIMITES.PRECO.casas });
   return novo;
+};
+
+const TAMANHO_LOTE = 64;
+/** D-PROD-724: o lote e a validade só existem na linha de mercadoria da COMPRA (na venda, quem escolhe é a confirmação). @param {any} form @param {any} item */
+export const levaLote = (form, item) => form?.direcao === 'PAGAR' && item?.tipo_item === 'MERCADORIA';
+
+/**
+ * D-PROD-724: a correção de compra que muda o estoque pede o lote no diálogo; a linha do documento leva o mesmo lote
+ * (senão ela guardaria o de antes). @param {any} doc @param {any[]|undefined} lotesPorItem
+ */
+export const comLotesNaLinha = (doc, lotesPorItem) => {
+  const compra = (Array.isArray(lotesPorItem) ? lotesPorItem : []).filter((l) => l?.lote_fabricante);
+  if (doc?.direcao !== 'PAGAR' || !compra.length || !Array.isArray(doc.itens)) return doc;
+  return {
+    ...doc,
+    itens: doc.itens.map((/** @type {any} */ i, /** @type {number} */ k) => {
+      const l = compra.find((x) => x.item_ordem === k + 1);
+      if (!l) return i;
+      // A validade apagada no diálogo sai também da linha: a de antes não pode ficar.
+      const { data_validade: _antes, ...linha } = i;
+      return { ...linha, lote_fabricante: l.lote_fabricante, ...(l.data_validade ? { data_validade: l.data_validade } : {}) };
+    }),
+  };
 };
 
 /** As despesas valem para este formulário? Só a compra com mercadoria (o servidor recusa as outras). @param {any} form */
@@ -966,6 +1010,10 @@ export const calcularResumo = (form, ctx) => {
         }
       }
       if (subtotal && comparar(subtotal, LIMITE_ESTOQUE) > 0) e.subtotal = 'Mercadoria acima do limite do estoque (9.999.999.999,9999)';
+      if (levaLote(form, item)) {
+        if (t(item.lote).trim().length > TAMANHO_LOTE) e.lote = `No máximo ${TAMANHO_LOTE} caracteres`;
+        if (item.validade && !ehDiaValido(item.validade)) e.validade = 'Data de validade inválida';
+      }
     } else if (!item.descricao.trim()) {
       e.descricao = 'Descreva o serviço';
     }
@@ -1277,6 +1325,10 @@ export const montarDocumento = (form, resumo, { edicao = false } = {}) => {
       if (item.tipo_item === 'MERCADORIA') {
         linha.produto_id = item.produto?.id;
         linha.local_estoque_id = item.local?.id;
+        if (levaLote(form, item)) {
+          if (t(item.lote).trim()) linha.lote_fabricante = t(item.lote).trim();
+          if (item.validade) linha.data_validade = item.validade;
+        }
       }
       const d = item.descricao.trim();
       if (d) linha.descricao = d;

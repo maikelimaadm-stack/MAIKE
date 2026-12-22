@@ -10,6 +10,8 @@ import CadastroMotivosEstoque from "@/components/estoque/CadastroMotivosEstoque"
 import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
 import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
 import CampoLotesSaida from "@/components/estoque/CampoLotesSaida";
+import CartaoContaDoEstoque from "@/components/estoque/CartaoContaDoEstoque";
+import { useContaDoEstoque } from "@/components/estoque/useContaDoEstoque";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import GradeProdutosEntrada from "@/components/estoque/GradeProdutosEntrada";
 import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
@@ -22,6 +24,7 @@ import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEst
 import { formatarCustoUnitario, formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
+import { ehErroDaConta, mensagemErroGestao } from "@/lib/gestaoErros";
 import {
   LIMITES_AJUSTE_VALOR,
   LIMITES_CUSTO,
@@ -124,7 +127,7 @@ export const tituloDoMovimento = (edicao, copia = null) => {
  */
 export const formularioDaCopiaEntrada = (documento, hoje) => ({ ...formularioDaEntrada(documento), data_entrada: hoje, documento_numero: "" });
 /** @param {any} documento @param {string} hoje */
-export const formularioDaCopiaSaida = (documento, hoje) => ({ ...formularioDaSaida(documento), data_saida: hoje });
+export const formularioDaCopiaSaida = (documento, hoje) => ({ ...formularioDaSaida(documento), data_saida: hoje, documento_numero: "" });
 const CHAVE_MOTIVOS = ["estoque", "motivos-entrada"];
 const CHAVE_MOTIVOS_SAIDA = ["estoque", "motivos-saida"];
 
@@ -633,8 +636,16 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));
   const operacao = useRef(/** @type {{ conteudo: string, id: string, tipo: string, alvo: string } | null} */ (null));
+  const implantacao = ehImplantacao(entrada);
+  // D-PROD-724: "Gerar conta a pagar" (entrada) ou "a receber" (saída), só ao lançar (não na edição).
+  const [tentouConta, setTentouConta] = useState(false);
+  const conta = useContaDoEstoque({
+    empresaId, hoje, tipo, movimento: tipo === TIPO_SAIDA ? saida : entrada,
+    permitido: !edicao && (tipo === TIPO_SAIDA || (tipo === TIPO_ENTRADA && !implantacao)),
+  });
   // D-PROD-567: o que a tela tinha ao abrir; fechar com algo diferente disso pergunta antes de descartar.
-  const preenchido = JSON.stringify({ entrada, saida, ajuste, transf, motivoEdicao });
+  // (a `chave` das linhas é só da tela: trocar o tipo recomeça a conta com outras chaves e nada preenchido.)
+  const preenchido = JSON.stringify({ entrada, saida, ajuste, transf, motivoEdicao, conta: conta.conta }, (k, v) => (k === "chave" ? undefined : v));
   const inicial = useRef(preenchido);
 
   const editando = Boolean(edicao);
@@ -653,7 +664,6 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     })),
   });
   const saldosAjuste = saldosQueries.map((q) => q.data ?? null);
-  const implantacao = ehImplantacao(entrada);
 
   /** @param {Record<string, any>} mudanca */
   const mudarEntrada = (mudanca) => {
@@ -708,6 +718,11 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     setAjuste((f) => ({ ...f, ...mudanca }));
     setErroEnvio(null);
   };
+  /** @param {(c: any) => any} fn */
+  const mudarConta = (fn) => {
+    conta.mudar(fn);
+    setErroEnvio(null);
+  };
   /** @param {number} i @param {any} linha */
   const mudarLinhaSaida = (i, linha) => mudarSaida({ itens: saida.itens.map((l, j) => (j === i ? linha : l)) });
 
@@ -737,8 +752,15 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     if (tipo === TIPO_ENTRADA || tipo === TIPO_SAIDA) {
       const { erros: achados, ok } = tipo === TIPO_ENTRADA ? validarFormularioEntrada(entrada, hoje) : validarFormularioSaida(saida, hoje);
       const faltaMotivo = editando ? erroDoMotivoDaEdicao(motivoEdicao) : null;
-      setErros(faltaMotivo ? { ...achados, motivo_edicao: faltaMotivo } : achados);
+      const faltaFornecedor = conta.ativa && tipo === TIPO_ENTRADA && !entrada.fornecedor;
+      setErros({ ...achados, ...(faltaMotivo ? { motivo_edicao: faltaMotivo } : {}), ...(faltaFornecedor ? { fornecedor: "Escolha o fornecedor para gerar a conta a pagar." } : {}) });
+      setTentouConta(conta.ativa);
       if (!ok || faltaMotivo) return;
+      // D-PROD-724: com a conta ligada, os dois são gravados juntos ou nenhum.
+      if (conta.ativa && !conta.preparada?.financeiro) {
+        setErroEnvio(`Confira a conta a ${tipo === TIPO_ENTRADA ? "pagar" : "receber"}: falta algum dado. Nada foi gravado.`);
+        return;
+      }
     } else if (tipo === TIPO_AJUSTE) {
       const { erros: achados, ok } = validarFormularioAjuste(ajuste, saldosAjuste);
       setErros(achados);
@@ -750,6 +772,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     }
     setEnviando(true);
     setErroEnvio(null);
+    const comConta = (/** @type {Record<string, any>} */ corpo) => (conta.ativa && conta.preparada?.financeiro ? { ...corpo, financeiro: conta.preparada.financeiro } : corpo);
     try {
       if (edicao && tipo === TIPO_TRANSFERENCIA) {
         // D-PROD-417: editar a transferência = excluir a antiga (o estorno seguro do servidor) e lançar a nova.
@@ -778,13 +801,13 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
         concluida();
         onLancado({ tipo, saida: editada, editada: true });
       } else if (tipo === TIPO_ENTRADA) {
-        const id = idDaOperacao("ent", montarCorpoEntrada(empresaId, entrada, ""));
-        const criada = await criarEntradaEstoque(montarCorpoEntrada(empresaId, entrada, id));
+        const id = idDaOperacao("ent", comConta(montarCorpoEntrada(empresaId, entrada, "")));
+        const criada = await criarEntradaEstoque(comConta(montarCorpoEntrada(empresaId, entrada, id)));
         concluida();
         onLancado({ tipo, entrada: criada });
       } else if (tipo === TIPO_SAIDA) {
-        const id = idDaOperacao("sai", montarCorpoSaida(empresaId, saida, ""));
-        const criada = await criarSaidaEstoque(montarCorpoSaida(empresaId, saida, id));
+        const id = idDaOperacao("sai", comConta(montarCorpoSaida(empresaId, saida, "")));
+        const criada = await criarSaidaEstoque(comConta(montarCorpoSaida(empresaId, saida, id)));
         concluida();
         onLancado({ tipo, saida: criada });
       } else if (tipo === TIPO_AJUSTE) {
@@ -809,6 +832,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           ? `A transferência antiga já foi excluída, mas a nova não foi lançada: ${mensagemErroEntrada(erro, "verifique os dados e a conexão")} Corrija e salve de novo; sem isso, o produto fica no depósito de origem.`
           : (codigoDoServidor(erro) ? mensagemDaRecusaTransferencia(codigoDoServidor(erro), detalhesDoServidor(erro)) : padrao));
       } else if (editando) setErroEnvio(tipo === TIPO_SAIDA ? mensagemErroEdicaoSaida(erro, padrao, saida.itens, vigentes) : mensagemErroEdicaoEntrada(erro, padrao, vigentes));
+      else if (conta.ativa && ehErroDaConta(erro)) setErroEnvio(mensagemErroGestao(erro, padrao, { ...conta.contexto, comandoIdempotente: true }));
       else {
         setErroEnvio(
           tipo === TIPO_SAIDA ? mensagemErroSaida(erro, padrao, saida.itens) : tipo === TIPO_AJUSTE ? mensagemErroAjuste(erro, padrao, ajuste.itens) : mensagemErroEntrada(erro, padrao),
@@ -930,6 +954,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 value={tipo}
                 onChange={(v) => {
                   setTipo(v);
+                  if (v !== tipo) conta.recomecar();
+                  setTentouConta(false);
                   setErros({});
                   setErroEnvio(null);
                 }}
@@ -1036,7 +1062,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               {/* D-PROD-580: as despesas da entrada (D-PROD-576); o saldo de implantação não tem despesas. */}
               {implantacao ? null : (
                 <CartaoForm titulo="Despesas" testId="entrada-cartao-despesas">
-                  <CamposDespesasEntrada empresaId={empresaId} linhas={entrada.despesas ?? []} onMudar={(despesas) => mudarEntrada({ despesas })} erros={erros} />
+                  <CamposDespesasEntrada empresaId={empresaId} linhas={entrada.despesas ?? []} onMudar={(despesas) => mudarEntrada({ despesas })} erros={erros} escolheCobranca={conta.ativa} />
                 </CartaoForm>
               )}
               {implantacao ? null : (
@@ -1044,6 +1070,9 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   <TotaisDaEntrada entrada={entrada} erros={erros} previa={previaEntrada} onMudar={mudarEntrada} />
                 </CartaoForm>
               )}
+              {conta.mostrar ? (
+                <CartaoContaDoEstoque venda={false} empresaId={empresaId} conta={conta.conta} onMudar={mudarConta} perfil={conta.perfil} carregando={conta.carregando} preparada={conta.preparada} tentou={tentouConta} mostrarOutros={tentouConta && !Object.keys(erros).length} />
+              ) : null}
               {celular ? (
                 <CartaoForm testId="entrada-cartao-observacao">
                   <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />
@@ -1079,6 +1108,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                     </div>
                   }
                 />
+                <CampoTexto label="Documento" value={saida.documento_numero} onChange={(v) => mudarSaida({ documento_numero: v })} maxLength={64} span={4} error={erros.documento_numero} keepCase testId="saida-documento" />
                 <SeletorPaginadoGestao
                   rotulo="Centro de resultado"
                   testId="saida-centro-resultado"
@@ -1087,7 +1117,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   value={saida.centro_resultado}
                   onChange={(o) => mudarSaida({ centro_resultado: opcaoSimples(o) })}
                   permitirLimpar
-                  span={6}
+                  span={4}
                 />
                 <SeletorPaginadoGestao
                   rotulo="Centro de custo"
@@ -1097,7 +1127,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   value={saida.centro_custo}
                   onChange={(o) => mudarSaida({ centro_custo: opcaoSimples(o) })}
                   permitirLimpar
-                  span={6}
+                  span={4}
                 />
                 {celular ? null : <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />}
               </CartaoForm>
@@ -1136,9 +1166,12 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   />
                 </div>
                 <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="saida-aviso-custo">
-                  Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
+                  {conta.mostrar ? "Aqui não se digita valor: o estoque é baixado" : "Não se digita valor: a saída é valorizada"} pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
                 </B1TextoDeApoio>
               </CartaoForm>
+              {conta.mostrar ? (
+                <CartaoContaDoEstoque venda empresaId={empresaId} conta={conta.conta} onMudar={mudarConta} perfil={conta.perfil} carregando={conta.carregando} preparada={conta.preparada} tentou={tentouConta} mostrarOutros={tentouConta && !Object.keys(erros).length} />
+              ) : null}
               {celular ? (
                 <CartaoForm testId="saida-cartao-observacao">
                   <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />

@@ -1,5 +1,5 @@
 import React from "react";
-import { Ban, HandCoins, History, Trash2, Undo2 } from "lucide-react";
+import { Ban, HandCoins, History, Link2, Trash2, Undo2, Unlink } from "lucide-react";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import { AvisoGestao, SecaoForm } from "@/components/gestao/GestaoFormParts";
 import { formatarMoeda, formatarNumero, percentualDe } from "@/lib/dinheiroDecimal";
@@ -14,6 +14,7 @@ import {
   unidadeDeEstoque,
 } from "@/components/financeiroGestao/RateioItensLancamento";
 import { COBRANCAS_DESPESA, rotuloDoTipoDespesa } from "@/lib/estoqueDespesasRegras";
+import { EFEITO_GERA, EFEITO_NENHUM, EFEITO_VINCULADO, documentoLigado, efeitoNoEstoque, mexeuNoEstoque, nomeDoDocumento } from "@/lib/vinculoEstoqueRegras";
 import { consolidarRateio, escopoDoRateio } from "@/lib/rateioPorItem";
 import { situacaoDoLancamento, tituloVencido } from "@/components/financeiroGestao/lancamentoModelo";
 import {
@@ -40,6 +41,9 @@ const ACOES_HISTORICO = /** @type {Record<string, string>} */ ({
   // D-PROD-158
   "operacao_financeira.retificar": "Lançamento corrigido",
   "operacao_financeira.excluir": "Lançamento excluído",
+  // D-PROD-724 (D-PROD-673 e 674)
+  "operacao_financeira.vincular_estoque": "Ligado ao Estoque",
+  "operacao_financeira.desvincular_estoque": "Desligado do Estoque",
 });
 
 /** Rótulo do selo de situação do registro (D-PROD-158: excluído e substituído têm selo próprio). */
@@ -50,10 +54,10 @@ export const ROTULO_SITUACAO_REGISTRO = /** @type {Record<string, string>} */ ({
   VENCIDO: "Vencido",
 });
 
-/** Tipo/modo de um evento de revisão. @param {any} e */
-const rotuloDoEvento = (e) => {
+/** Tipo/modo de um evento de revisão. @param {any} e @param {boolean} [semEstoque] o lançamento é ligado ao Estoque ou só financeiro */
+const rotuloDoEvento = (e, semEstoque = false) => {
   if (e?.tipo === "EXCLUSAO") return "Exclusão";
-  if (e?.modo === "SUBSTITUICAO") return "Correção com substituição (estoque refeito)";
+  if (e?.modo === "SUBSTITUICAO") return semEstoque ? "Correção com substituição (estoque mantido)" : "Correção com substituição (estoque refeito)";
   if (e?.modo === "NO_LUGAR") return "Correção no lugar (estoque mantido)";
   return "Correção";
 };
@@ -139,16 +143,17 @@ const consolidadoDoDetalhe = (d, casas) => {
  *   perfil: { locale: string, moeda: string, moeda_casas: number },
  *   fuso: string|null,
  *   hoje?: string,
- *   acoes: { liquidar?: boolean, estornar?: boolean, cancelar?: boolean, excluir?: boolean },
+ *   acoes: { liquidar?: boolean, estornar?: boolean, cancelar?: boolean, excluir?: boolean, ligarEstoque?: boolean },
  *   onLiquidar: (titulo: any) => void,
  *   onEstornar: (liquidacao: any, titulo: any) => void,
  *   onCancelar: () => void,
  *   onExcluir?: (() => void) | null,
  *   onAbrirLancamento?: ((id: string) => void) | null,
+ *   onLigarEstoque?: (() => void) | null, onDesligarEstoque?: (() => void) | null,
  *   ocupado?: boolean,
  * }} props
  */
-export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hojeDaTela = undefined, acoes, onLiquidar, onEstornar, onCancelar, onExcluir = null, onAbrirLancamento = null, ocupado = false }) {
+export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hojeDaTela = undefined, acoes, onLiquidar, onEstornar, onCancelar, onExcluir = null, onAbrirLancamento = null, onLigarEstoque = null, onDesligarEstoque = null, ocupado = false }) {
   const locale = perfil.locale;
   // D-PROD-567: hoje da fazenda, para marcar a parcela vencida.
   const hoje = hojeDaTela || hojeNoFuso(fuso);
@@ -166,6 +171,13 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
   // ela não é baixa, não se estorna e não conta como baixa ativa.
   const algumaBaixaAtiva = titulos.some((t) => (t.liquidacoes ?? []).some((/** @type {any} */ l) => !ehLinhaDeEstorno(l) && !l.estornada));
   const situacao = situacaoDoLancamento(d);
+  // D-PROD-724: o que o lançamento fez no estoque (deu entrada/saída, está ligado a um documento ou é só financeiro).
+  const efeito = efeitoNoEstoque(d);
+  const comMercadoria = efeito !== null;
+  const mexeu = mexeuNoEstoque(d);
+  const ligado = documentoLigado(d);
+  const desfeito = mexeu ? "Os títulos foram cancelados e os efeitos no estoque, desfeitos." : "Os títulos foram cancelados. O estoque não mudou.";
+  const venda = d.resultado_venda && typeof d.resultado_venda === "object" ? d.resultado_venda : null;
   const eventos = Array.isArray(d.eventos) ? d.eventos.slice(0, 50) : [];
   const exclusao = d.exclusao && typeof d.exclusao === "object" ? d.exclusao : null;
   const substituidoPor = d.substituido_por && typeof d.substituido_por === "object" && d.substituido_por.id ? d.substituido_por : null;
@@ -197,7 +209,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                     onClick={onExcluir}
                     disabled={ocupado}
                     data-testid="botao-excluir-lancamento"
-                    title="Lançado por engano: cancela os títulos, desfaz o estoque e tira o lançamento da lista operacional (fica no filtro Excluídos)"
+                    title="Lançado por engano: cancela os títulos, desfaz o que ele fez no estoque e tira o lançamento da lista operacional (fica no filtro Excluídos)"
                   >
                     <Trash2 size={16} aria-hidden /> Excluir lançamento
                   </button>
@@ -225,7 +237,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                   {exclusao?.motivo || d.motivo_cancelamento || "—"}.
                 </p>
                 <p className="mt-1 break-words">
-                  Lançamento lançado por engano: os títulos foram cancelados e os efeitos no estoque, desfeitos. Ele não aparece na lista operacional — só no filtro “Excluídos”.
+                  Lançamento lançado por engano. {desfeito} Ele não aparece na lista operacional — só no filtro “Excluídos”.
                 </p>
               </AvisoGestao>
             </div>
@@ -234,8 +246,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
               <AvisoGestao testId="aviso-substituido">
                 <p className="break-words">
                   Versão anterior, substituída por correção em {formatarInstante(d.retificado_em, locale, fuso)}
-                  {substituidoPor?.numero != null ? `: o lançamento atual é o nº ${substituidoPor.numero}` : ""}. Os títulos desta versão foram cancelados e
-                  os efeitos no estoque, desfeitos.
+                  {substituidoPor?.numero != null ? `: o lançamento atual é o nº ${substituidoPor.numero}` : ""}. {desfeito}
                 </p>
                 {linkVersao(substituidoPor?.id, "Ver lançamento atual", "link-lancamento-atual")}
               </AvisoGestao>
@@ -243,8 +254,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
           ) : d.status === "CANCELADO" ? (
             <div className="col-span-12">
               <AvisoGestao testId="aviso-cancelado">
-                Cancelado em {formatarInstante(d.cancelado_em, locale, fuso)} por {quem(d.cancelado_por)}. Motivo: {d.motivo_cancelamento || "—"}. Os títulos foram
-                cancelados e os efeitos de estoque, desfeitos.
+                Cancelado em {formatarInstante(d.cancelado_em, locale, fuso)} por {quem(d.cancelado_por)}. Motivo: {d.motivo_cancelamento || "—"}. {desfeito}
               </AvisoGestao>
             </div>
           ) : null}
@@ -252,8 +262,8 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             <div className="col-span-12 min-w-0">
               <AvisoGestao tone="blue" testId="aviso-substitui">
                 <p className="break-words">
-                  Este lançamento é a versão {d.versao ?? "—"}, corrigida: substitui a versão anterior{substitui.numero != null ? ` (nº ${substitui.numero})` : ""}, cujos
-                  efeitos foram desfeitos.
+                  Este lançamento é a versão {d.versao ?? "—"}, corrigida: substitui a versão anterior{substitui.numero != null ? ` (nº ${substitui.numero})` : ""}
+                  {mexeu || !comMercadoria ? ", cujos efeitos foram desfeitos." : "."}
                 </p>
                 {linkVersao(substitui.id, "Ver versão anterior", "link-versao-anterior")}
               </AvisoGestao>
@@ -286,9 +296,49 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             </Dado>
           </div>
 
+          {/* D-PROD-724: a ligação com o Estoque (só no confirmado; ligar e desligar não mudam títulos nem estoque). */}
+          {confirmado && comMercadoria ? (
+            <>
+              <SecaoForm titulo="Estoque" />
+              <div className="col-span-12 flex min-w-0 flex-wrap items-center gap-3" data-testid="consulta-estoque">
+                <p className="min-w-0 flex-1 basis-60 break-words text-[13px]" data-testid="consulta-estoque-texto">
+                  {efeito === EFEITO_VINCULADO
+                    ? `A mercadoria ${pagar ? "entrou" : "saiu"} pela ${ligado || `${nomeDoDocumento(d.direcao)} do Estoque`}.`
+                    : efeito === EFEITO_NENHUM
+                      ? `Só no financeiro: este lançamento não ${pagar ? "deu entrada" : "deu saída"} no estoque.`
+                      : `Este lançamento ${pagar ? "deu entrada" : "deu saída"} no estoque.`}
+                </p>
+                {efeito === EFEITO_NENHUM && acoes.ligarEstoque && onLigarEstoque ? (
+                  <button type="button" className={`${BOTAO} ds-botao--principal border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)] hover:bg-[color-mix(in_srgb,var(--ds-acento)_20%,transparent)]`} onClick={onLigarEstoque} disabled={ocupado} data-testid="botao-ligar-estoque">
+                    <Link2 size={16} aria-hidden /> Ligar ao estoque
+                  </button>
+                ) : null}
+                {efeito === EFEITO_VINCULADO && acoes.ligarEstoque && onDesligarEstoque ? (
+                  <button type="button" className={`${BOTAO} ds-botao--secundario border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]`} onClick={onDesligarEstoque} disabled={ocupado} data-testid="botao-desligar-estoque">
+                    <Unlink size={16} aria-hidden /> Desligar do estoque
+                  </button>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+
+          {/* D-PROD-724: o resultado da venda (D-PROD-675), só leitura: a receita das mercadorias menos o custo delas. */}
+          {venda ? (
+            <>
+              <SecaoForm titulo="Resultado da venda" />
+              <div className="col-span-12 grid grid-cols-12 gap-3" data-testid="consulta-resultado-venda">
+                <Dado rotulo="Receita das mercadorias" span="col-span-6 md:col-span-4">{dinheiro(venda.receita_mercadorias)}</Dado>
+                <Dado rotulo="Custo das mercadorias" span="col-span-6 md:col-span-4">{dinheiro(venda.custo_mercadorias)}</Dado>
+                <Dado rotulo="Resultado" span="col-span-12 md:col-span-4">
+                  <span data-testid="consulta-resultado-venda-valor" className={`font-semibold ${String(venda.resultado ?? "").startsWith("-") ? "text-[var(--ds-erro)]" : ""}`}>{dinheiro(venda.resultado)}</span>
+                </Dado>
+              </div>
+            </>
+          ) : null}
+
           {itens.length ? (
             <>
-              <SecaoForm titulo="Itens e efeitos no estoque" />
+              <SecaoForm titulo={mexeu ? "Itens e efeitos no estoque" : "Itens"} />
               {itens.map((/** @type {any} */ i) => (
                 <div key={i.id ?? i.ordem} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-item-${i.ordem}`}>
                   <div className="grid grid-cols-12 gap-3">
@@ -302,6 +352,8 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                       {i.quantidade_estoque && i.unidade === "SACO" ? ` (${formatarNumero(i.quantidade_estoque, { locale, casasMax: 4 })} kg)` : ""}
                     </Dado>
                     <Dado rotulo="Valor unitário">{formatarNumero(i.valor_unitario, { locale, casasMin: c.casas, casasMax: 6 })}</Dado>
+                    {i.lote_fabricante ? <Dado rotulo="Lote">{i.lote_fabricante}</Dado> : null}
+                    {i.data_validade ? <Dado rotulo="Validade">{formatarDia(i.data_validade, locale)}</Dado> : null}
                     {/* Custo de aquisição líquido: subtotal, desconto/acréscimo rateados, líquido e, na compra, o custo do lote. */}
                     <div className="col-span-12 min-w-0">
                       <ValoresRateadosDoItem item={i} c={c} prefixo={`consulta-item-${i.ordem}`} />
@@ -311,7 +363,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                         <ClassificacaoDoItem linhas={i.rateios} c={c} testId={`consulta-item-${i.ordem}-classificacao`} />
                       </div>
                     ) : null}
-                    {i.tipo_item === "MERCADORIA" ? (
+                    {i.tipo_item === "MERCADORIA" && efeito === EFEITO_GERA ? (
                       <Dado rotulo="Efeito no estoque" span="col-span-12">
                         <span className="text-[12px] font-normal">
                           {/* D-PROD-645: sem ids internos nem "FIFO": o que aconteceu no estoque e, na venda, os lotes usados. */}
@@ -368,15 +420,15 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
           {(porItem ? [] : rateios).map((/** @type {any} */ r) => (
             <div key={r.ordem} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-rateio-${r.ordem}`}>
               <div className="grid grid-cols-12 gap-3">
-                <Dado rotulo={`Natureza ${r.ordem}`} span="col-span-12 md:col-span-4">
+                <Dado rotulo={`Natureza ${r.ordem}`} span="col-span-12 md:col-span-6 xl:col-span-4">
                   <span className="uppercase">{r.natureza_nome || "—"}</span>
                 </Dado>
-                <Dado rotulo="Centro de custo">{r.centro_custo_nome || "—"}</Dado>
-                <Dado rotulo="Centro de resultado">{r.centro_resultado_nome || "—"}</Dado>
-                <Dado rotulo="Valor" span="col-span-6 md:col-span-1">
+                <Dado rotulo="Centro de custo" span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_custo_nome || "—"}</Dado>
+                <Dado rotulo="Centro de resultado" span="col-span-6 md:col-span-3 xl:col-span-2">{r.centro_resultado_nome || "—"}</Dado>
+                <Dado rotulo="Valor" span="col-span-6 md:col-span-3 xl:col-span-2">
                   {dinheiro(r.valor)}
                 </Dado>
-                <Dado rotulo="%" span="col-span-6 md:col-span-1">
+                <Dado rotulo="%" span="col-span-6 md:col-span-3 xl:col-span-2">
                   {r.percentual
                     ? `${formatarNumero(r.percentual, { locale, casasMin: 2, casasMax: 6 })}%`
                     : d.valor_total && r.valor
@@ -495,7 +547,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                     data-testid={`evento-revisao-${k}`}
                   >
                     <p className="break-words font-semibold">
-                      {rotuloDoEvento(e)} · versão {e.versao_anterior ?? "—"} → {e.versao_nova ?? "—"}
+                      {rotuloDoEvento(e, comMercadoria && !mexeu)} · versão {e.versao_anterior ?? "—"} → {e.versao_nova ?? "—"}
                     </p>
                     <p className="break-words">
                       {formatarInstante(e.em, locale, fuso)} · {quem(e.por)} · lançamento nº {e.numero_original ?? d.numero ?? "—"}
