@@ -420,14 +420,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // RLS, 1 unique e 2 índices tenant-first, 3 CHECKs e FK RESTRICT para o Cliente. Nenhuma coluna em tabela antiga,
   // DROP, RENAME, ALTER COLUMN ou DML: nada é apagado nem reescrito.
   '20270108100000_lixeira': '36be6b906e88f2f3a4df86b417035841ed64465b0ad0d896314b96636b9ee7ec',
-  // D-PROD-740: EXPAND (aplicar só pela liberação do proprietário) — a base de definições do que se cria sem programar:
-  // tabelas novas "Definicao" e "DefinicaoVersao", com RLS, 2 uniques e 1 índice tenant-first, 4 CHECKs e FKs RESTRICT.
-  // Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
-  '20270120100000_studio_definicoes': 'be8d55d8c563c5251ce906cd4d1c4a422cb71fed7fdb8722902823e5a98f8deb',
   // D-PROD-731: CONTRACT aditiva (aplicar só pela liberação do proprietário) — as automações com condição: 14 colunas
-  // com padrão ou anuláveis e 3 CHECKs em "Automacao" e "AvisoInterno" (o da ação só alarga) e 4 tabelas novas. Nenhuma
-  // linha muda; nada é apagado.
-  '20270125100000_automacoes_com_condicao': '8045e9cd056744d9b48a0aca719b23e5b0a5259147ead5e1260f5e1219abdb2f',
+  // com padrão ou anuláveis e 3 CHECKs em "Automacao" e "AvisoInterno" (o da ação só alarga) e 6 tabelas novas: a base
+  // de definições (D-PROD-740) e as 4 das automações. Nenhuma linha muda; nada é apagado.
+  '20270125100000_automacoes_com_condicao': 'df867f4f9fede9dd2bd73c97076c074ad432099f493b8b65aa0e9eaacce6723a',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -567,7 +563,7 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * D-PROD-703 (formato de sempre, aditivo: o bloco pinado tira do papel do servidor UPDATE, DELETE e TRUNCATE nas 4 tabelas de
  * registro; sem `alter_antigas`; no resto, 5 índices não únicos e 6 colunas anuláveis).
  * D-PROD-731 (formato de sempre, aditivo: as 14 colunas, os 3 CHECKs, o UNIQUE e o índice parcial das automações com
- * condição em 2 tabelas antigas; no resto, as 4 tabelas novas).
+ * condição em 2 tabelas antigas; no resto, as 6 tabelas novas).
  * São trinta e duas.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
@@ -1377,16 +1373,16 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   // D-PROD-731: as automações com condição. A mudança é ADITIVA: nenhuma linha muda de valor, nenhuma coluna ou tabela é
   // removida, renomeada ou alterada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em tabela antiga, coluna
   // obrigatória com padrão, CHECK e UNIQUE (como na D-PROD-608). Depois da guarda (hash pinado; confere que as 2 tabelas
-  // antigas e a base de definições existem, que as 14 colunas e as 4 tabelas novas não existem e que o CHECK da ação é o
+  // antigas existem, que as 14 colunas e as 6 tabelas novas não existem e que o CHECK da ação é o
   // antigo, e trava as 2 em ACCESS EXCLUSIVE), EXATAMENTE as 20 instruções abaixo, nesta ordem (texto pinado): as 14
   // colunas, uma por instrução; o CHECK da ação trocado pelo mesmo com 'regra' a mais; os 2 CHECKs novos; o UNIQUE de uma
   // automação por definição e fazenda (coluna nova, nula nas linhas de hoje) e o índice parcial dos avisos em aberto. O
-  // resto, pela allowlist EXPAND: as 4 tabelas novas com índices, FKs, CHECKs e RLS.
+  // resto, pela allowlist EXPAND: as 6 tabelas novas (a base de definições, D-PROD-740, vai junto) com índices, FKs, CHECKs e RLS.
   '20270125100000_automacoes_com_condicao': Object.freeze({
     decisao: 'D-PROD-731',
-    guarda_sha256: '161c6af0bb9c4dd9041e32d13a5f5d8327d981fc891a8e3971ada291817a3eca',
+    guarda_sha256: '07300812333a095edf5ddd92659888f157cacd5218c11c430de955ad1965cb41',
     drop: Object.freeze([]),
-    literais_guarda: Object.freeze(['Automacao', 'AvisoInterno', 'Definicao']),
+    literais_guarda: Object.freeze(['Automacao', 'AvisoInterno']),
     alter_antigas: Object.freeze([
       'ALTER TABLE "Automacao" ADD COLUMN "definicao_id" VARCHAR(64)',
       'ALTER TABLE "Automacao" ADD COLUMN "definicao_versao" INTEGER',

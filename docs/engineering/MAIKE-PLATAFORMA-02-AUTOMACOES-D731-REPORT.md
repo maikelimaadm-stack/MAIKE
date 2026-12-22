@@ -38,9 +38,9 @@ As rotas estão no topo de `backend/src/plataforma/rotasDaCentral.js`.
 
 ## Banco
 
-Duas migrações, só acrescentam. `20270120100000_studio_definicoes` (EXPAND) cria `Definicao` e `DefinicaoVersao`. `20270125100000_automacoes_com_condicao` (CONTRACT aditivo, `D-PROD-731`) cria `AutomacaoExecucao`, `PropostaAutomacao`, `AvisoDaPessoa` e `PreferenciaDeAviso`, põe colunas com padrão em `Automacao` e `AvisoInterno`, e a lista de ações aceitas ganha `regra`. Não apagam nem mudam linha gravada.
+Uma migração, só acrescenta: `20270125100000_automacoes_com_condicao` (CONTRACT aditivo, `D-PROD-731`; leva junto a base de definições, `D-PROD-740`). Cria `Definicao`, `DefinicaoVersao`, `AutomacaoExecucao`, `PropostaAutomacao`, `AvisoDaPessoa` e `PreferenciaDeAviso`, põe colunas com padrão em `Automacao` e `AvisoInterno`, e a lista de ações aceitas ganha `regra`. Não apaga nem muda linha gravada.
 
-Vão para produção **antes** do merge, com a liberação do proprietário. Aplicação, conferência, volta e ensaio em `MAIKE-AUTOMACOES-RUNBOOK-RELEASE.md`.
+Vai para produção **antes** do merge, com a liberação do proprietário. Aplicação, conferência, volta e ensaio em `MAIKE-AUTOMACOES-RUNBOOK-RELEASE.md`.
 
 ## Revisão antes da PR
 

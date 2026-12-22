@@ -1,5 +1,6 @@
 -- AUTOMAÇÕES COM CONDIÇÃO — a automação passa a rodar uma regra publicada, com condição; nasce o histórico das
--- rodadas, a proposta que uma pessoa confirma e a central de avisos (lido, arquivado, adiado, preferências).
+-- rodadas, a proposta que uma pessoa confirma e a central de avisos (lido, arquivado, adiado, preferências). Junto vem a
+-- base de definições: onde fica guardado o que se cria sem programar, com rascunho, versões e publicação.
 -- Aplicar só com o GO escrito do proprietário (o runner pede a decisão exata). O número da decisão fica FORA deste
 -- arquivo de propósito: renumerar a decisão nunca muda o checksum.
 --
@@ -7,19 +8,22 @@
 -- valor, nenhuma coluna ou tabela é removida, renomeada ou alterada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND
 -- recusa, em tabela antiga, coluna obrigatória com padrão, CHECK e UNIQUE. Nesta ordem:
 --   1. guarda (falha fechada antes de tocar em qualquer coisa): lock_timeout 5s e statement_timeout 120s locais à
---      transação, a trava consultiva do runner de migrations (72707369), o estado esperado (as 2 tabelas antigas e a
---      base de definições existem; as 14 colunas e as 4 tabelas novas não existem; o CHECK da ação ainda é o antigo) e
---      as 2 tabelas antigas travadas em ACCESS EXCLUSIVE até o COMMIT;
+--      transação, a trava consultiva do runner de migrations (72707369), o estado esperado (as 2 tabelas antigas existem;
+--      as 14 colunas e as 6 tabelas novas não existem; o CHECK da ação ainda é o antigo) e as 2 tabelas antigas travadas em ACCESS EXCLUSIVE até o COMMIT;
 --   2. as instruções pinadas em tabela antiga, uma por instrução:
 --      - "Automacao": 4 colunas novas (anuláveis ou com padrão constante); o CHECK da ação sai e volta com o mesmo nome,
 --        aceitando também 'regra' (só alarga); o CHECK novo "regra aponta para uma versão, e só ela"; o UNIQUE de uma
 --        automação por definição e fazenda (as linhas de hoje têm a definição nula: não colidem);
 --      - "AvisoInterno": 10 colunas novas (anuláveis ou com padrão constante), o CHECK da prioridade e o índice parcial
 --        dos avisos em aberto;
---   3. o resto, pela allowlist EXPAND: as 4 tabelas novas ("AutomacaoExecucao", "PropostaAutomacao", "AvisoDaPessoa" e
---      "PreferenciaDeAviso"), com índices tenant-first, FKs compostas RESTRICT, CHECKs e RLS.
+--   3. o resto, pela allowlist EXPAND: as 6 tabelas novas, com índices tenant-first, FKs compostas RESTRICT, CHECKs e RLS:
+--      - "Definicao": uma linha por definição; `rascunho` é o documento em edição; `versao` é a trava de edição ao mesmo
+--        tempo; `versao_teste` e `versao_real` são os números publicados;
+--      - "DefinicaoVersao": o documento publicado, por número; o servidor só acrescenta, nunca altera; a FK leva o cliente
+--        junto: versão de um cliente não aponta para a definição de outro;
+--      - "AutomacaoExecucao", "PropostaAutomacao", "AvisoDaPessoa" e "PreferenciaDeAviso".
 --
--- Reversão operacional (não executada em produção): DROP TABLE das 4 tabelas novas; as colunas novas podem ficar.
+-- Reversão operacional (não executada em produção): DROP TABLE das 6 tabelas novas; as colunas novas podem ficar.
 
 -- Guarda: falha fechada se o banco não estiver no estado que a fatia conhece.
 DO $$
@@ -29,9 +33,8 @@ BEGIN
   PERFORM set_config('lock_timeout', '5s', true);
   PERFORM set_config('statement_timeout', '120s', true);
   PERFORM pg_advisory_xact_lock(72707369);
-  IF to_regclass('public."Automacao"') IS NULL OR to_regclass('public."AvisoInterno"') IS NULL
-     OR to_regclass('public."Definicao"') IS NULL THEN
-    RAISE EXCEPTION 'automacoes_com_condicao: tabela ausente (automação, aviso ou definição): schema fora do esperado; nada foi alterado';
+  IF to_regclass('public."Automacao"') IS NULL OR to_regclass('public."AvisoInterno"') IS NULL THEN
+    RAISE EXCEPTION 'automacoes_com_condicao: tabela ausente (automação ou aviso): schema fora do esperado; nada foi alterado';
   END IF;
   SELECT count(*) INTO n FROM information_schema.columns
    WHERE table_schema = 'public'
@@ -42,7 +45,8 @@ BEGIN
   IF n <> 0 THEN
     RAISE EXCEPTION 'automacoes_com_condicao: colunas novas já presentes na automação ou no aviso: migration já aplicada ou schema fora do esperado; nada foi alterado';
   END IF;
-  IF to_regclass('public."AutomacaoExecucao"') IS NOT NULL OR to_regclass('public."PropostaAutomacao"') IS NOT NULL
+  IF to_regclass('public."Definicao"') IS NOT NULL OR to_regclass('public."DefinicaoVersao"') IS NOT NULL
+     OR to_regclass('public."AutomacaoExecucao"') IS NOT NULL OR to_regclass('public."PropostaAutomacao"') IS NOT NULL
      OR to_regclass('public."AvisoDaPessoa"') IS NOT NULL OR to_regclass('public."PreferenciaDeAviso"') IS NOT NULL THEN
     RAISE EXCEPTION 'automacoes_com_condicao: tabelas novas já presentes: migration já aplicada ou schema fora do esperado; nada foi alterado';
   END IF;
@@ -84,6 +88,93 @@ ALTER TABLE "AvisoInterno" ADD CONSTRAINT "AvisoInterno_prioridade_check" CHECK 
 -- Uma automação por definição e fazenda; os avisos em aberto, que o agendador procura a cada passada.
 CREATE UNIQUE INDEX "Automacao_cliente_id_definicao_id_empresa_id_key" ON "Automacao"("cliente_id", "definicao_id", "empresa_id");
 CREATE INDEX "AvisoInterno_em_aberto_idx" ON "AvisoInterno"("cliente_id", "automacao_id") WHERE "resolvido_em" IS NULL;
+
+-- CreateTable
+CREATE TABLE "Definicao" (
+    "id" TEXT NOT NULL,
+    "cliente_id" VARCHAR(64) NOT NULL,
+    "tipo" VARCHAR(24) NOT NULL,
+    "nome" VARCHAR(120) NOT NULL,
+    "situacao" VARCHAR(16) NOT NULL DEFAULT 'rascunho',
+    "rascunho" JSONB NOT NULL,
+    "versao" INTEGER NOT NULL DEFAULT 1,
+    "versao_teste" INTEGER,
+    "versao_real" INTEGER,
+    "acesso" JSONB NOT NULL DEFAULT '{}',
+    "criado_por" VARCHAR(64) NOT NULL,
+    "alterado_por" VARCHAR(64) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Definicao_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "DefinicaoVersao" (
+    "id" TEXT NOT NULL,
+    "cliente_id" VARCHAR(64) NOT NULL,
+    "definicao_id" VARCHAR(64) NOT NULL,
+    "numero" INTEGER NOT NULL,
+    "documento" JSONB NOT NULL,
+    "sha256" VARCHAR(64) NOT NULL,
+    "criado_por" VARCHAR(64) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "DefinicaoVersao_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "Definicao_cliente_id_tipo_situacao_idx" ON "Definicao"("cliente_id", "tipo", "situacao");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Definicao_cliente_id_id_key" ON "Definicao"("cliente_id", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "DefinicaoVersao_cliente_id_definicao_id_numero_key" ON "DefinicaoVersao"("cliente_id", "definicao_id", "numero");
+
+-- AddForeignKey
+ALTER TABLE "Definicao" ADD CONSTRAINT "Definicao_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DefinicaoVersao" ADD CONSTRAINT "DefinicaoVersao_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DefinicaoVersao" ADD CONSTRAINT "DefinicaoVersao_cliente_id_definicao_id_fkey" FOREIGN KEY ("cliente_id", "definicao_id") REFERENCES "Definicao"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+
+-- Domínio das definições: o serviço valida antes; o banco é a última barreira.
+ALTER TABLE "Definicao" ADD CONSTRAINT "Definicao_situacao_check" CHECK ("situacao" IN ('rascunho', 'publicado', 'desativado', 'arquivado'));
+
+ALTER TABLE "Definicao" ADD CONSTRAINT "Definicao_versao_check" CHECK ("versao" >= 1 AND ("situacao" NOT IN ('publicado', 'desativado') OR "versao_teste" IS NOT NULL));
+
+ALTER TABLE "Definicao" ADD CONSTRAINT "Definicao_documento_check" CHECK (jsonb_typeof("rascunho") = 'object' AND jsonb_typeof("acesso") = 'object');
+
+ALTER TABLE "DefinicaoVersao" ADD CONSTRAINT "DefinicaoVersao_documento_check" CHECK ("numero" >= 1 AND jsonb_typeof("documento") = 'object');
+
+-- Supabase Data API: mesmo padrão das migrations anteriores — REVOKE de
+-- anon/authenticated, RLS ligado sem FORCE e política só para o papel do backend.
+DO $$
+DECLARE
+  tbl text;
+  pol_name constant text := 'maike_backend_all';
+  tabelas constant text[] := ARRAY['Definicao', 'DefinicaoVersao'];
+BEGIN
+  FOREACH tbl IN ARRAY tabelas
+  LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+      EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon', tbl);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+      EXECUTE format('REVOKE ALL ON TABLE public.%I FROM authenticated', tbl);
+    END IF;
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'maike_vercel') THEN
+      EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', pol_name, tbl);
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO maike_vercel USING (true) WITH CHECK (true)', pol_name, tbl);
+    END IF;
+  END LOOP;
+END $$;
 
 -- CreateTable
 CREATE TABLE "AutomacaoExecucao" (
