@@ -735,7 +735,7 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
 
 /**
  * @param {object} props
- * @param {Array<{ id: string; label: string; sortable?: boolean; cellKind?: string; filterKind?: 'texto'|'num'|'data'; corNomes?: Readonly<Record<string, string>> }>} props.columns
+ * @param {Array<{ id: string; label: string; sortable?: boolean; cellKind?: string; filterKind?: 'texto'|'num'|'data'; corNomes?: Readonly<Record<string, string>>; filtroRapido?: boolean }>} props.columns
  * @param {object[]} props.rows todas as linhas carregadas (antes dos filtros)
  * @param {(colId: string) => object[]} [props.rowsFor] linhas que passam pela busca e pelos OUTROS filtros (contagem de cada opção)
  * @param {(linha: object, id: string) => unknown} props.getFieldValue
