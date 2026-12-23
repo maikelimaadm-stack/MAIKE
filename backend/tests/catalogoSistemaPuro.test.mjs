@@ -277,10 +277,10 @@ describe('Catálogo do sistema — chave do Mapa Geral e corpo fixo (D-PROD-597)
   });
 
   test('cada comando do rebanho sai pela chave dele no Mapa Geral', () => {
-    assert.deepEqual(ids(catalogoPermitido(peao({ pesar_lotes: true }))), ['rebanho.pesagem.confirmar']);
-    assert.deepEqual(ids(catalogoPermitido(peao({ mover_lotes: true, registrar_morte: true }))), ['rebanho.morte.confirmar', 'rebanho.transferencia.confirmar']);
-    assert.deepEqual(catalogoPermitido(peao({})), []);
-    assert.deepEqual(catalogoPermitido(peao({ pesar_lotes: 'sim' })), [], 'só true vale');
+    assert.deepEqual(ids(catalogoPermitido(peao({ pesar_lotes: true }))), ['rebanho.grupos.consultar', 'rebanho.pesagem.confirmar']);
+    assert.deepEqual(ids(catalogoPermitido(peao({ mover_lotes: true, registrar_morte: true }))), ['rebanho.grupos.consultar', 'rebanho.morte.confirmar', 'rebanho.transferencia.confirmar']);
+    assert.deepEqual(ids(catalogoPermitido(peao({}))), ['rebanho.grupos.consultar'], 'quem vê o mapa vê os grupos');
+    assert.deepEqual(ids(catalogoPermitido(peao({ pesar_lotes: 'sim' }))), ['rebanho.grupos.consultar'], 'só true vale');
     const semVer = { ...peao({ pesar_lotes: true }), registro: { ...peao({ pesar_lotes: true }).registro, permissoes_telas: [] } };
     assert.deepEqual(catalogoPermitido(semVer), [], 'sem ver o Mapa Geral, nada');
   });

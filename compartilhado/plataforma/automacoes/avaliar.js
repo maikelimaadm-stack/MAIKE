@@ -21,7 +21,7 @@ const MISTURADAS = new Set(['UNIDADES_MISTURADAS', 'MOEDAS_MISTURADAS']);
 
 /**
  * As situações em que a condição vale.
- * @param {any} doc  definição conferida @param {Array<Record<string, any>>} linhas  `_id` = o registro @param {{ existe: OQueExiste, hoje: string }} o
+ * @param {any} doc  definição conferida @param {Array<Record<string, any>>} linhas  `_id` = a linha; `_registro` = o registro dela, quando ele tem várias @param {{ existe: OQueExiste, hoje: string }} o
  * @returns {Situacao[]}
  */
 export const encontrar = (doc, linhas, { existe, hoje }) => {
@@ -52,7 +52,7 @@ export const encontrar = (doc, linhas, { existe, hoje }) => {
   }
   const daChave = olhar?.fonte ? doMapa(existe.fontes, olhar.fonte)?.chave : null;
   return linhas.filter((l) => serve(l)).map((l) => ({
-    chave: l._id ?? JSON.stringify((daChave ?? []).map((c) => l[c] ?? null)), registro_id: l._id ?? null,
+    chave: l._id ?? JSON.stringify((daChave ?? []).map((c) => l[c] ?? null)), registro_id: l._registro ?? l._id ?? null,
     valores: Object.fromEntries(campos.map((c) => [c.id, l[c.id] ?? null])),
   }));
 };

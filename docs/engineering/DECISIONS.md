@@ -17764,3 +17764,19 @@ Sem migração.
 - **Ida e volta da planilha de correção:** o apóstrofo que os nossos arquivos põem antes de "=", "+", "-" ou "@" sai na leitura (o telefone "+55…" não volta com ele), e o relatório por linha diz quais células são número de verdade (`numeros`), para a tela devolver "1.234" sem dúvida.
 - **"Entre" com os valores trocados** é acusado ao montar automação, relatório ou módulo. O que já está publicado assim continua abrindo, e como antes não acontece.
 - **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.
+
+## D-PROD-808 — Rebanho e Financeiro começam uma automação
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, D-PROD-731, D-PROD-798
+
+- **Fatos novos:** transferência, pesagem, nascimento, mudança de categoria, morte e abate; no Financeiro, lançamento confirmado, lançamento cancelado e conta paga ou recebida.
+- **Um tipo da entidade é um fato:** os seis do rebanho gravam o mesmo registro (`EventoRebanho`) com a mesma ação na trilha. O catálogo passa a dizer `onde` (o campo e o valor que os separam), e a central confere o tipo no registro de origem. O fato sem tipo não convive com os que têm.
+- **O fato pode ser sobre outro registro:** a trilha da baixa é do lançamento; `registro` diz em que campo dela está a baixa. Assim "só o que acabou de acontecer" acha o pagamento, e não o lançamento inteiro. O pago na hora de confirmar também conta: a mesma linha da trilha dá os dois fatos (`tambem`).
+- **Lista nova, "Acontecimentos do rebanho":** uma linha por acontecimento e grupo, com pasto, setor, categoria, cabeças, se entrou ou saiu, peso, causa da morte e destino do abate. O livro guarda as cabeças por origem; aqui elas se juntam, para "morreram 5" ser uma linha. A baixa com duas causas dá uma linha por causa, com as cabeças de cada uma; a que não fecha com o livro fica inteira, sem causa. A pesagem, que não mexe em cabeças, também aparece. Cancelado não entra.
+- **O que não é mudança de categoria:** dar um identificador ou trocar o lote operacional grava uma mudança de grupo com o mesmo tipo (`dados.comando`). Não dispara a automação nem aparece na lista.
+- **Um registro, várias linhas:** a linha leva `_id` próprio e `_registro` (o acontecimento). O aviso aponta para o acontecimento, e a mesma linha não avisa duas vezes.
+- **Quem vê:** o módulo Rebanho ganhou a leitura dos grupos, com a permissão do Mapa Geral ou dos Lotes. Quem não os vê não escolhe nem recebe esses fatos.
+- **"Entre" trocado já publicado:** abrir um relatório ou rodar uma automação publicados assim volta a passar (`publicado`); só quem monta ou publica é avisado. Corrige o que a D-PROD-806 deixou rígido demais.
+- **De fora:** a compra de animais e a leitura de cocho, que ainda não têm fato próprio; a tarefa concluída, cuja trilha não a separa de outra mudança.
+- **Reversão:** reverter o commit. Regra publicada com um fato novo para de rodar e avisa quem cuida dela.
+- **Testes:** `automacoesDoRebanho`, contra PostgreSQL e pelas rotas do Mapa Geral.

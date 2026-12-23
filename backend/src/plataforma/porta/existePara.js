@@ -23,7 +23,7 @@ export const existePara = ({ catalogo, indicadores }, pessoa) => {
       return campos?.length ? [[f.id, { nome: f.nome, modulo: f.modulo, natureza: f.natureza, data: f.data ?? null, datas: datasDaFonte(f), ...(f.periodo_livre ? { periodo_livre: true } : {}), registro: f.registro ?? f.modelo ?? null, chave: f.chave ?? null, campos: campos.map(paraMostrar) }]] : [];
     })),
     fatos: Object.fromEntries([
-      ...(pessoa ? pessoa.fatos() : FATOS).map((/** @type {any} */ f) => [f.tipo, { nome: f.descricao, modulo: f.modulo, registro: f.entidade, ...(DESFAZEM.has(f.tipo) ? { desfaz: true } : {}) }]),
+      ...(pessoa ? pessoa.fatos() : FATOS).map((/** @type {any} */ f) => [f.tipo, { nome: f.descricao, modulo: f.modulo, registro: f.registro?.entidade ?? f.entidade, ...(DESFAZEM.has(f.tipo) ? { desfaz: true } : {}) }]),
       // Os dos módulos criados vêm com o módulo, que já é só o que a pessoa vê.
       ...[...catalogo.values()].flatMap((f) => f.fatos ?? []).map((/** @type {any} */ { tipo, ...f }) => [tipo, f]),
     ]),

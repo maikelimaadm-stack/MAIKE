@@ -19,7 +19,8 @@
  *   ler     — junto do `caminho`: transforma o que veio da coluna (campo criado no MAK Studio, dentro de `extras`);
  *   liga    — campo de outra fonte, achado pelo id que `por` traz. Só o vê quem vê a outra fonte; só exporta quem a exporta.
  * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios); com
- * `por_registro`, também sabe devolver só os registros pedidos, cada um com o `_id`;
+ * `por_registro`, também sabe devolver só os registros pedidos, cada um com o `_id`. Quando um registro rende várias linhas
+ * (a morte que pegou dois grupos), o `_id` é da linha e `_registro` diz de qual registro ela é (D-PROD-808);
  * `chave` diz que campos juntos identificam uma linha (sem ela, a automação só usa a fonte agrupada).
  *
  * As dos módulos criados no MAK Studio não passam por aqui: nascem por pessoa, já sem o que ela não vê, e no lugar de `exige`

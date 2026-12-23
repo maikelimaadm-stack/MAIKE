@@ -119,10 +119,10 @@ export const camposDaFonteUsados = (doc, existe, acao) => {
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
- * @param {any} doc @param {{ existe: OQueExiste }} contexto
+ * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean }} contexto  `publicado`: a que já foi publicada segue rodando, mesmo com o "entre" trocado
  * @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
-export const conferirAutomacao = (doc, { existe }) => {
+export const conferirAutomacao = (doc, { existe, publicado = false }) => {
   const lim = LIMITES_AUTOMACAO;
   /** @type {Problema[]} */
   const problemas = [];
@@ -215,7 +215,7 @@ export const conferirAutomacao = (doc, { existe }) => {
   const conhecidos = campos.length > 0;
   if (doc.se !== null && doc.se !== undefined) {
     if (!ehObjeto(doc.se)) barra('formato', 'se', 'condição inválida');
-    else if (conhecidos) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(campos), acusarTrocados: true }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
+    else if (conhecidos) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(campos), acusarTrocados: !publicado }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
   } else if (olhar && olhar.so_do_fato !== true && !(fonte && olhar.periodo)) falta('falta', 'se', 'diga a condição: sem ela, avisaria de tudo');
 
   // ENTÃO

@@ -19,7 +19,7 @@
  * Quem abre vê com a própria permissão: a coluna que ela não vê sai, e o relatório que filtra ou agrupa por ela é recusado.
  */
 import { AGREGACOES, TIPOS_COMPARACAO, agregacoesDoTipo, ehNumerico, validarCondicao, validarFormula } from '../index.js';
-import { camposDoMotor, conferirLeitura, doMapa, limitaData } from '../leitura.js';
+import { camposDoMotor, conferirLeitura, doMapa, limitaData, nomeDoRecorte } from '../leitura.js';
 import { grandezaDoCampo } from '../campos.js';
 import { conferirGrafico } from './grafico.js';
 
@@ -168,9 +168,9 @@ export const agrupado = (doc) => lista(doc?.grupos).length > 0 || lista(doc?.col
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
- * @param {any} doc @param {{ existe: OQueExiste }} contexto @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
+ * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean }} contexto  `publicado`: o que já foi publicado segue abrindo, mesmo com o "entre" trocado, que hoje se acusa em quem monta @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
-export const conferirRelatorio = (doc, { existe }) => {
+export const conferirRelatorio = (doc, { existe, publicado = false }) => {
   const lim = LIMITES_RELATORIO;
   /** @type {Problema[]} */
   const problemas = [];
@@ -207,7 +207,7 @@ export const conferirRelatorio = (doc, { existe }) => {
   const achar = (/** @type {any} */ id) => fonte?.campos.find((c) => c.id === id);
   if (doc.se !== null && doc.se !== undefined) {
     if (!ehObjeto(doc.se)) barra('formato', 'se', 'condição inválida');
-    else if (fonte) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(fonte.campos), acusarTrocados: true }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
+    else if (fonte) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(fonte.campos), acusarTrocados: !publicado }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
   }
 
   const ids = new Set();
@@ -299,7 +299,7 @@ export const conferirRelatorio = (doc, { existe }) => {
       const achado = doMapa(existe.indicadores, id);
       if (!achado) falta('dados_desconhecidos', `indicadores[${i}]`, `este indicador não existe ou você não pode ver: ${id}`);
       else if (achado.com_periodo && fonte?.data && !doc.periodo) falta('periodo', `indicadores[${i}]`, `diga o período do relatório: sem ele, "${achado.nome}" seria de outro período`);
-      else for (const k of Object.keys(ehObjeto(doc.recorte) ? doc.recorte : {})) if (!achado.recortes.includes(k)) falta('recorte', `indicadores[${i}]`, `"${achado.nome}" não pode ser recortado por ${k}`);
+      else for (const k of Object.keys(ehObjeto(doc.recorte) ? doc.recorte : {})) if (!achado.recortes.includes(k)) falta('recorte', `indicadores[${i}]`, `"${achado.nome}" não se separa por ${nomeDoRecorte(k).toLowerCase()}: tire este indicador do alto, ou olhe todos`);
     }
   });
   if (new Set(doc.indicadores).size !== doc.indicadores.length) barra('repetido', 'indicadores', 'indicador repetido');
