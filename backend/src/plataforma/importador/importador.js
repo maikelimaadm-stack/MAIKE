@@ -205,7 +205,7 @@ export const criarImportador = (porta) => {
     /** As linhas com o motivo de cada uma: é o relatório por linha. @param {any} pessoa @param {string} empresaId @param {string} id @param {{ situacao?: string, depois?: number, limite?: number }} o */
     linhas: async (pessoa, empresaId, id, { situacao, depois = 0, limite = 100 }) => {
       const { i } = await abrir(pessoa, empresaId, id);
-      const linhas = await base.banco.linhas(i, { situacao: situacao === 'FORA' ? { in: DE_FORA } : situacao, depois, limite: limite + 1 });
+      const linhas = await base.banco.linhas(i, { situacoes: situacao === 'FORA' ? DE_FORA : situacao ? [situacao] : null, depois, limite: limite + 1 });
       const pagina = linhas.slice(0, limite);
       return {
         linhas: pagina.map((/** @type {any} */ l) => ({ numero: l.numero, situacao: l.situacao, celulas: l.celulas.map(textoDaCelula), motivos: l.motivos, avisos: l.avisos, registro_id: l.registro_id })),
