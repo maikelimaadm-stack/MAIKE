@@ -301,6 +301,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // como unidade de produção padrão (reconhecida pela FK; o módulo da unidade
   // nunca consulta TipoAtividade). O front já conhece o código (P1.4).
   // D-PROD-200 — também a FK da Atividade (unidade de produção herdada do tipo).
+  UNIDADE_MEDIDA_RENAME_BLOCKED: { http: 409, meaning: 'sigla de unidade usada em produtos que não pode virar a nova (details.reason: unidade_do_sistema, sigla_longa, sigla_ja_no_produto); nada foi gravado' },
   UNIDADE_MEDIDA_DELETE_BLOCKED: {
     http: 409,
     meaning: 'unidade de medida usada em produtos, movimentações de estoque ou manejos técnicos (details.vinculo, details.quantidade; D-PROD-770); inative em vez de excluir; nada foi apagado',
@@ -369,7 +370,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   AREA_PASTAGEM_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'área com processo (aberto ou cancelado) não pode ser excluída (desativada); exclua o processo antes',
+    meaning: 'área com processo (aberto ou cancelado) ou com gado dentro não pode ser excluída (desativada); a mensagem diz qual dos dois',
   },
   PROCESSO_AREA_NOT_FOUND: {
     http: 404,
@@ -618,6 +619,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // D-PROD-440 (cocho, fatia 4) — a leitura reajustou a passagem de quem saiu num ciclo que já fechou.
   LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO: { http: 409, meaning: 'a leitura reajustou o consumo de quem saiu do pasto e o ciclo do cocho já fechou (details.suplementacao_evento_id); a exclusão desfaria um fechamento; nada foi apagado' },
   LOTE_NOT_FOUND: { http: 404, meaning: 'id não identifica lote deste tenant' },
+  CATEGORIA_MANEJO_COM_ANIMAIS: { http: 409, meaning: 'o sexo ou a faixa de idade mudaria a categoria oficial dos animais que estão no pasto com esta categoria de manejo (details.cabecas); nada foi gravado' },
   CATEGORIA_MANEJO_NOT_FOUND: { http: 404, meaning: 'id não identifica categoria de manejo deste tenant' },
   LOTE_DELETE_BLOCKED: {
     http: 409,

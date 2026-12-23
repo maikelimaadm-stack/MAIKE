@@ -4,6 +4,7 @@ import { MobileSheetPortalCtx } from "@/components/common/MobileSheet";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
+import { usePermissaoExplicita } from "@/components/common/PermissaoExplicita";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const X = ICONE_DA_ACAO.fechar.web;
@@ -60,6 +61,7 @@ export default function B1Janela({
   acoesDoTitulo = null,
   antesDoTitulo = null,
 }) {
+  const marcaDaPermissao = usePermissaoExplicita();
   const [folhas, setFolhas] = React.useState(/** @type {HTMLElement | null} */ (null));
   const fechar = () => {
     if (!podeFechar) return;
@@ -86,6 +88,7 @@ export default function B1Janela({
           }}
           data-testid={testId}
           {...(descricao ? {} : { "aria-describedby": undefined })}
+          {...marcaDaPermissao}
           {...contentProps}
           className={cn("b1ref cadastro-b1 b1-janela__camada fixed inset-0 z-[71] flex items-center justify-center p-3 outline-none", contentProps.className)}
         >

@@ -25,6 +25,7 @@ import FormularioLocalEstoque, {
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
 import { somarEdicao } from "@/lib/offline/somarEdicao";
+import { alteradoPorOutraPessoa, versaoVista } from "@/lib/offline/versaoVista";
 import { t } from "@/lib/i18n";
 
 const LOCAIS_STORAGE_KEY = "colunas_locais_estoque";
@@ -120,10 +121,13 @@ export default function LocaisEstoque() {
       notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarOLocal", "Não foi possível salvar o local."))),
   });
 
+  /** O registro aberto também conta: ele pode não estar na lista (outro filtro ou página), e sem o nome de antes o mapa não é renomeado. */
+  const locaisConhecidos = controller.editingItem?.id ? [controller.editingItem, ...controller.visibleRows] : controller.visibleRows;
+
   const updateMutation = useMutation({
-    /** @param {{ id: string, data: object }} vars */
-    mutationFn: ({ id, data }) =>
-      atualizarLocal({ id, dados: data, locais: controller.visibleRows }),
+    /** @param {{ id: string, data: object, oldData?: object }} vars */
+    mutationFn: ({ id, data, oldData }) =>
+      atualizarLocal({ id, dados: { ...data, ...versaoVista(oldData) }, locais: locaisConhecidos }),
     onSuccess: ({ atualizado }, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
       invalidateMapa();
@@ -135,13 +139,16 @@ export default function LocaisEstoque() {
       controller.setIsEditing(false);
       notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.localAtualizado", "Local atualizado"));
     },
-    onError: (err) =>
-      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarOLocal", "Não foi possível salvar o local."))),
+    onError: (err) => {
+      // Relê a lista: abrir de novo já traz o que a outra pessoa gravou.
+      if (alteradoPorOutraPessoa(err)) queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarOLocal", "Não foi possível salvar o local.")));
+    },
   });
 
   const deleteMutation = useMutation({
     /** @param {string[]} ids */
-    mutationFn: (ids) => excluirLocais(ids, { locais: controller.visibleRows }),
+    mutationFn: (ids) => excluirLocais(ids, { locais: locaisConhecidos }),
     onSuccess: ({ excluidos, bloqueados }) => {
       queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
       controller.chrome.setSelectedIds([]);
@@ -170,7 +177,7 @@ export default function LocaisEstoque() {
 
   submitRef.current = (data) => {
     if (controller.editingItem?.id) {
-      updateMutation.mutate({ id: controller.editingItem.id, data });
+      updateMutation.mutate({ id: controller.editingItem.id, data, oldData: controller.editingItem });
     } else {
       createMutation.mutate(data);
     }

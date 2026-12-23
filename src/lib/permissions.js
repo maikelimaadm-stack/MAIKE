@@ -16,6 +16,8 @@ export const ACTION_LABELS = {
   get inativar() { return t("settings.permissaoInativar", "inativar ou reativar registros"); },
   // D-PROD-257 — Estoque → Entradas.
   get entrada() { return t("settings.lancarEExcluirEntradasDeEstoque", "lançar e excluir entradas de estoque"); },
+  get saida() { return t("settings.permissaoSaida", "lançar e excluir saídas de estoque"); },
+  get ajuste() { return t("settings.permissaoAjuste", "ajustar o inventário"); },
   // ATIVIDADES-F1 — Manejo → Processos.
   get ver_custo() { return t("settings.permissaoVerCusto", "ver custos (R$)"); },
 };
@@ -104,27 +106,75 @@ export const canAccessModule = (permission, moduleId) => {
 };
 
 /**
- * D-PROD-735 — a lixeira não tem permissão própria: vê quem pode excluir alguma coisa, e o servidor só devolve os tipos
- * que a pessoa pode excluir (espelho de `entidadesPermitidas`, em `lixeiraTipos.js`).
+ * D-PROD-735 — a lixeira não tem permissão própria: vê quem pode desfazer alguma exclusão, e o servidor só devolve os
+ * tipos que a pessoa pode excluir. Espelho de `entidadesPermitidas` (`lixeiraTipos.js`), conferido por
+ * `backend/tests/lixeiraMenuParidade.test.mjs`. Lista FECHADA: tela sem nada na lixeira (Setores, Centros, Naturezas,
+ * Abastecimentos) não abre o menu, ainda que tenha "excluir".
  */
 export const TELA_DA_LIXEIRA = "adm-lixeira";
-const ACOES_DE_EXCLUIR = Object.freeze({
-  // No estoque a exclusão segue a ação de lançar; nos bens e no rascunho financeiro, a de editar ou salvar.
-  "sup-estoque": Object.freeze(["entrada", "saida", "ajuste"]),
-  "pat-bens-patrimoniais": Object.freeze(["excluir", "editar", "salvar"]),
-  "ges-lancamentos-financeiros": Object.freeze(["excluir", "salvar"]),
+const EXCLUIR = Object.freeze([["excluir"]]);
+/** módulo → tela → alternativas: basta uma, com todas as ações dela. */
+const TELAS_COM_LIXEIRA = Object.freeze({
+  administracao: { "adm-empresa": EXCLUIR },
+  mapa: { "pec-mapa-cadastro": EXCLUIR },
+  manejo: {
+    "pec-lotes": EXCLUIR,
+    "pec-categorias-manejo": EXCLUIR,
+    "pec-bebedouros": EXCLUIR,
+    "pec-estacoes": EXCLUIR,
+    "pec-curvas-ganho": EXCLUIR,
+    "pec-formulacoes": EXCLUIR,
+    "pec-culturas": EXCLUIR,
+    "pec-processos": EXCLUIR,
+    "pec-lancar-atividade": EXCLUIR,
+  },
+  "suporte-mapa": {
+    "sup-produtos": EXCLUIR,
+    "sup-categorias": EXCLUIR,
+    "sup-marcas": EXCLUIR,
+    "sup-unidades": EXCLUIR,
+    "sup-locais": EXCLUIR,
+    "sup-tipos-tarefa": EXCLUIR,
+    "sup-tipos-de-atividade": EXCLUIR,
+    "sup-modelos-de-processo": EXCLUIR,
+    "sup-grupos-atividades": EXCLUIR,
+    // No estoque a exclusão segue a ação de lançar.
+    "sup-estoque": [["entrada"], ["saida"], ["ajuste"]],
+  },
+  "gestao-tarefas": { "gt-lancamentos": [["excluir"], ["editar"]] },
+  "gestao-rural": {
+    "ges-parceiros": EXCLUIR,
+    // O rascunho pede salvar, ou editar e novo; o lançamento confirmado volta pelo comando de lançar.
+    "ges-lancamentos-financeiros": [["salvar"], ["editar", "novo"], ["cancelar", "excluir", "confirmar", "novo"]],
+  },
+  patrimonio: { "pat-bens-patrimoniais": [["excluir"], ["editar"], ["salvar"]] },
 });
+/** Lançar qualquer manejo do rebanho: com "excluir movimentação do lote", desfaz a exclusão dela. */
+const LANCAR_REBANHO = Object.freeze(["mover_lotes", "registrar_morte", "registrar_abate", "registrar_nascimento", "pesar_lotes", "mudar_categoria_lotes", "renomear_lotes", "juntar_lotes"]);
 
 /** @param {any} permission */
 export const podeVerLixeira = (permission) => {
   const normalized = normalizePermissionRecord(permission);
   if (!normalized) return false;
   if (normalized.is_admin === true) return true;
-  return normalized.permissoes_telas.some(
-    (linha) =>
-      linha?.visualizar === true &&
-      normalized.modulos_permitidos.includes(linha.modulo_id) &&
-      (ACOES_DE_EXCLUIR[/** @type {keyof typeof ACOES_DE_EXCLUIR} */ (linha.tela_id)] ?? ["excluir"]).some((acao) => linha[acao] === true),
+  /** @param {string} modulo @param {string} tela a linha da tela, se a pessoa a vê */
+  const linhaDe = (modulo, tela) => {
+    const linha = normalized.modulos_permitidos.includes(modulo) ? normalized.permissoes_telas.find((/** @type {any} */ l) => l?.tela_id === tela) : null;
+    return linha?.visualizar === true ? linha : null;
+  };
+  for (const [modulo, telas] of Object.entries(TELAS_COM_LIXEIRA)) {
+    for (const [tela, alternativas] of Object.entries(telas)) {
+      const linha = linhaDe(modulo, tela);
+      if (linha && alternativas.some((acoes) => acoes.every((acao) => linha[acao] === true))) return true;
+    }
+  }
+  // As exclusões feitas no Mapa Geral (cocho, forragem, movimentação do lote) seguem as permissões do mapa.
+  const mapa = linhaDe("mapa", "pec-mapa-geral") ? normalized.mapa_geral_permissoes : null;
+  if (!mapa || typeof mapa !== "object" || Array.isArray(mapa)) return false;
+  return (
+    mapa.lancar_suplementacao === true ||
+    mapa.medir_forragem === true ||
+    (mapa.excluir_movimentacoes_lote === true && LANCAR_REBANHO.some((chave) => mapa[chave] === true))
   );
 };
 
@@ -146,6 +196,15 @@ export const canPerformAction = (permission, pageId, moduleId, action) => {
   if (action === "visualizar") return true;
   return getPagePermission(normalized, pageId)?.[action] === true;
 };
+
+/**
+ * A ação que o rótulo de um botão pede está liberada? Como `canPerformAction`, menos em "Salvar": o servidor aceita
+ * criar com "novo" OU "salvar" e editar com "editar" OU "salvar" (`cadastro()` em `guardasRotas.js`), então quem tem uma
+ * das três chega ao servidor, que confere a gravação exata.
+ * @param {any} permission @param {string} pageId @param {string} moduleId @param {string} action
+ */
+export const acaoDoBotaoPermitida = (permission, pageId, moduleId, action) =>
+  (action === "salvar" ? ["salvar", "novo", "editar"] : [action]).some((acao) => canPerformAction(permission, pageId, moduleId, acao));
 
 const createBasePagePermission = (moduleId, moduleTitle, page, defaultValue) => ({
   modulo_id: moduleId,

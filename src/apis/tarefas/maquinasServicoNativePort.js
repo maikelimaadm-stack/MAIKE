@@ -192,6 +192,8 @@ export const registrarEnvioDoDiario = () =>
     independente: true,
     rotulo: (p) => ['Diário da máquina', p?.tela?.bem_nome, String(p?.corpo?.data ?? '').split('-').reverse().join('/')].filter(Boolean).join(' · '),
     consultas: ['lancar-atividade'],
+    // O que saiu do depósito: o mapa e o Estoque releem o saldo quando o registro sobe.
+    atualiza: ['movimentacaoEstoque', 'estoqueLotes'],
     enviar: async (p, { operationId }) => {
       const registro = await nativeRequest(DIARIO, { method: 'POST', autenticado: true, body: { ...p.corpo, operation_id: operationId } }, ctx('lancarDiaDaMaquina'));
       // A troca de implemento vale também na máquina do serviço. Se cair entre as duas, o reenvio repete sem duplicar.

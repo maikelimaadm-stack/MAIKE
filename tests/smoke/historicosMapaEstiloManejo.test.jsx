@@ -167,6 +167,18 @@ describe("Histórico do depósito no desenho do manejo (D-PROD-222)", () => {
     expect(linhas(cartao).slice(0, 3)).toEqual(["Quantidade kg: 75,00 kg", "Unidade: KG", "Digitado como: 3 SC"]);
   });
 
+  it("a devolução do cocho e os outros movimentos têm nome, nunca o texto interno", async () => {
+    const mov = (id, extra) => ({ id, empresa_id: EMP, tipo_movimentacao: "Entrada", local_estoque_destino: "local-1", produto_nome: id, quantidade: 1, data_movimentacao: "2026-11-04", created_date: "2026-11-04T12:00:00.000Z", ...extra });
+    cache.dados.movimentacaoEstoque = [
+      mov("DEVOLVIDO", { tipo_detalhado: "devolucao_suplementacao", origem_sistema: "suplementacao" }),
+      mov("COMPRADO", { tipo_detalhado: "compra_financeiro", origem_sistema: "operacao_financeira" }),
+      mov("PERDIDO", { tipo_detalhado: "saida_manual", origem_sistema: "saida_estoque", tipo_movimentacao: "Saída", local_estoque_destino: null, local_estoque_origem: "local-1" }),
+    ];
+    noDialogo("Histórico do Depósito", "Depósito Sede", <HistoricoDepositoSuplementacao deposito={{ id: "dep-1", local_estoque_id: "local-1" }} />);
+    await screen.findByText("DEVOLVIDO");
+    expect(cartoes().map((c) => c.querySelectorAll(".flex-wrap > *")[1].textContent)).toEqual(["Entrada (devolução do cocho)", "Compra", "Saída manual"]);
+  });
+
   it("sem movimentação: o vazio do manejo e o título sem contagem", async () => {
     cache.dados.movimentacaoEstoque = [];
     noDialogo("Histórico do Depósito", "Depósito Sede", <HistoricoDepositoSuplementacao deposito={{ id: "dep-1", local_estoque_id: "local-1" }} />);

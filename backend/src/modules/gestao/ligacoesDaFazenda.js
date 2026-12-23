@@ -70,3 +70,42 @@ export const exigirPontoSuplementacaoDaFazenda = async (tx, clienteId, { pontoId
   if (!ponto) throw invalido('cocho não encontrado neste cliente', { field, reason: 'ponto_inexistente' });
   if (deOutraFazenda(ponto.empresa_id, empresaId, clienteId)) throw invalido('o cocho é de outra fazenda', { field, reason: 'ponto_de_outra_fazenda' });
 };
+
+/**
+ * Depósito de origem do cocho (deste cliente, da mesma fazenda e DEPÓSITO de verdade) e local de estoque do depósito
+ * (deste cliente; local não é de uma fazenda só). Como nas outras ligações, o que o registro já cita segue aceito.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {string} clienteId
+ * @param {{ dados: Record<string, unknown>, existente?: Record<string, unknown>|null }} p
+ */
+export const exigirDepositoELocalDoPonto = async (tx, clienteId, { dados, existente = null }) => {
+  const { deposito_origem_id: depositoId, local_estoque_id: localId } = dados;
+  exigirIdOuVazio(depositoId, 'deposito_origem_id');
+  exigirIdOuVazio(localId, 'local_estoque_id');
+  if (depositoId && depositoId !== existente?.deposito_origem_id) {
+    const field = 'deposito_origem_id';
+    const deposito = await tx.pontoSuplementacao.findFirst({ where: { cliente_id: clienteId, id: String(depositoId) }, select: { empresa_id: true, categoria_ponto: true } });
+    if (!deposito || String(deposito.categoria_ponto ?? '').toUpperCase() !== 'DEPOSITO') throw invalido('depósito não encontrado neste cliente', { field, reason: 'deposito_inexistente' });
+    if (deOutraFazenda(deposito.empresa_id, dados.empresa_id ?? existente?.empresa_id, clienteId)) throw invalido('o depósito é de outra fazenda', { field, reason: 'deposito_de_outra_fazenda' });
+  }
+  if (localId && localId !== existente?.local_estoque_id) {
+    const local = await tx.localEstoque.findFirst({ where: { cliente_id: clienteId, id: String(localId) }, select: { id: true } });
+    if (!local) throw invalido('local de estoque não encontrado neste cliente', { field: 'local_estoque_id', reason: 'local_inexistente' });
+  }
+};
+
+/**
+ * O ponto do mapa a que o bebedouro pertence.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {string} clienteId
+ * @param {{ dados: Record<string, unknown>, existente?: Record<string, unknown>|null }} p
+ */
+export const exigirPontoDoMapaDaFazenda = async (tx, clienteId, { dados, existente = null }) => {
+  const field = 'ponto_referencia_id';
+  const pontoId = dados[field];
+  exigirIdOuVazio(pontoId, field);
+  if (!pontoId || pontoId === existente?.[field]) return;
+  const ponto = await tx.pontoReferencia.findFirst({ where: { cliente_id: clienteId, id: String(pontoId) }, select: { empresa_id: true } });
+  if (!ponto) throw invalido('ponto do mapa não encontrado neste cliente', { field, reason: 'ponto_inexistente' });
+  if (deOutraFazenda(ponto.empresa_id, dados.empresa_id ?? existente?.empresa_id, clienteId)) throw invalido('o ponto do mapa é de outra fazenda', { field, reason: 'ponto_de_outra_fazenda' });
+};

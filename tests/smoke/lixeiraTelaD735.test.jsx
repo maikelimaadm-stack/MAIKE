@@ -175,13 +175,13 @@ describe('D-PROD-735 — a tela da lixeira no celular', () => {
 });
 
 describe('D-PROD-735 — quem vê a lixeira', () => {
-  const linhaDeTela = (/** @type {any} */ p) => ({ modulos_permitidos: ['cadastros'], permissoes_telas: [{ modulo_id: 'cadastros', tela_id: 'cad-produtos', visualizar: true, ...p }] });
+  const linhaDeTela = (/** @type {any} */ p) => ({ modulos_permitidos: ['suporte-mapa'], permissoes_telas: [{ modulo_id: 'suporte-mapa', tela_id: 'sup-produtos', visualizar: true, ...p }] });
   it('quem pode excluir alguma coisa; quem só vê, não', () => {
     expect(podeVerLixeira({ is_admin: true })).toBe(true);
     expect(canAccessPage(linhaDeTela({ excluir: true }), TELA_DA_LIXEIRA, 'administracao')).toBe(true);
     expect(podeVerLixeira(linhaDeTela({ editar: true }))).toBe(false);
     expect(podeVerLixeira({ ...linhaDeTela({ excluir: true }), modulos_permitidos: [] })).toBe(false);
-    expect(podeVerLixeira({ modulos_permitidos: ['s'], permissoes_telas: [{ modulo_id: 's', tela_id: 'sup-estoque', visualizar: true, saida: true }] })).toBe(true);
+    expect(podeVerLixeira({ modulos_permitidos: ['suporte-mapa'], permissoes_telas: [{ modulo_id: 'suporte-mapa', tela_id: 'sup-estoque', visualizar: true, saida: true }] })).toBe(true);
   });
   it('está no menu e não entra na tela de Permissões', () => {
     const doMenu = JSON.stringify(DEFAULT_MENU.map((m) => m.submenu?.map((s) => s.id)));

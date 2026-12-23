@@ -221,7 +221,7 @@ describe("D-PROD-568 — item 19: etapas e custo por pasto em lista no celular",
     const processos = [
       { id: "p1", area_id: "a1", area_nome: "Pasto 1", area_tamanho_ha: 10, custo: { total: 1000, produtos: 600, maquinas: 300, mao_de_obra: 100, linhas_sem_custo: 0 } },
     ];
-    render(<DialogoCustoPorPasto aberto processos={processos} onFechar={() => {}} />);
+    render(<DialogoCustoPorPasto aberto processos={processos} avulsos={[]} onFechar={() => {}} />);
     const linha = screen.getByTestId("custo-por-pasto-celular-0");
     expect(linha.textContent).toContain("Pasto 1");
     expect(linha.textContent).toMatch(/\/ha/);

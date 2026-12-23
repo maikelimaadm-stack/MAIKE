@@ -9,6 +9,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ChevronLeft, LogIn } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useVoltar } from '@/lib/app/botaoVoltar';
 import { DATA_VIGENCIA, EMAIL_SUPORTE, NOME_PRODUTO, ehMarcadorPendente } from '@/lib/legal/infoLegal';
 
 /** Ordem e rótulos da navegação entre as páginas. */
@@ -58,6 +59,8 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
     if (typeof window !== 'undefined' && window.history.state?.idx > 0) navigate(-1);
     else navigate('/');
   };
+  // O voltar do Android faz o mesmo que o ‹ da página.
+  useVoltar(voltar);
 
   return (
     <div

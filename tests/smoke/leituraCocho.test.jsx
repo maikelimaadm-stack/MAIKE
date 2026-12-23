@@ -270,6 +270,13 @@ describe('D-PROD-205 / D-PROD-441 — formulário de leitura', () => {
     expect(screen.getByTestId('leitura-esperado')).toHaveTextContent('esperado ~148,0 kg');
   });
 
+  it('a leitura do mesmo dia do abastecimento não vira ponto (a regra do servidor): a conta segue da base', async () => {
+    dados.cache.eventosSuplementacao = [EVENTO_ABERTO];
+    dados.cache.leiturasCocho = [L('l-7', '2026-11-09', 'VAZIO', { sobra_estimada_kg: 20, desvio_percentual: -90 })];
+    await montar();
+    expect(screen.getByTestId('leitura-esperado')).toHaveTextContent('esperado ~273,6 kg');
+  });
+
   it('D-PROD-296 sem internet: a leitura fica no aparelho ("aguardando envio"), entra no cache e nenhum aviso de "sem conexão"', async () => {
     servico.registrar.mockImplementation(async (corpo) => ({ leitura: { ...corpo, id: 'aguardando:op-1', _aguardandoEnvio: true, _operationId: 'op-1' }, aguardandoEnvio: true }));
     await montar();

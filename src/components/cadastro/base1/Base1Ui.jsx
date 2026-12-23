@@ -30,6 +30,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import { cn } from "@/lib/utils";
 import { focoFicaOndeEsta } from "./janelaUnica";
 import { t } from "@/lib/i18n";
+import { usePermissaoExplicita } from "@/components/common/PermissaoExplicita";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DO_CONTROLE.marcado.web;
@@ -164,6 +165,7 @@ export function B1Popover({
   onCloseAutoFocus = focoFicaOndeEsta,
 }) {
   const menuAnchored = Boolean(anchorRect);
+  const marcaDaPermissao = usePermissaoExplicita();
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {ancoraRef ? <PopoverAnchor virtualRef={/** @type {any} */ (ancoraRef)} /> : null}
@@ -184,6 +186,7 @@ export function B1Popover({
       ) : null}
       {trigger ? <PopoverTrigger asChild>{trigger}</PopoverTrigger> : null}
       <PopoverContent
+        {...marcaDaPermissao}
         align={align}
         sideOffset={6}
         onOpenAutoFocus={onOpenAutoFocus}

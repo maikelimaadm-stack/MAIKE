@@ -23,6 +23,7 @@ import { canonicoDigitado, conversaoEscolhida, opcoesDeUnidade, quantidadeEmEsto
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { listEmpresas } from "@/services/empresaService";
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { motivoDaEspera } from "@/lib/offline/sincronizacao/motorDeSincronizacao";
@@ -280,6 +281,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
         refreshMapaCacheEntry("estoqueLotes", empresaSelecionadaId, { force: true }),
       ]).catch(() => {});
       invalidarCachesDoMapa(queryClient, ["estoque-lotes-transferencia", "saldo-deposito", "cochos-vinculados-deposito", "lotes-nota-suplementacao", "mapa-pontos-supl", "movimentacoes", "produtos", "historico-deposito", "movimentacoes-deposito-detalhe"]);
+      void invalidarEstoque(queryClient);
     };
 
     setSaving(true);

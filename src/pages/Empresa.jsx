@@ -174,15 +174,17 @@ export default function Empresa() {
   const salvarFuso = useCallback(
     async (/** @type {{fuso_horario: string, motivo?: string}} */ dados) => {
       const id = controller.editingItem?.id;
-      if (!id) return;
+      if (!id) return false;
       try {
         const atualizada = await empresaService.configurarFusoHorarioEmpresa(String(id), dados);
         mesclarEmpresaNaLista(atualizada);
         controller.setEditingItem({ ...(controller.editingItem ?? {}), ...(atualizada ?? {}) });
         void queryClient.invalidateQueries({ queryKey: ["empresas"] });
         notifySuccess(t("common.sucesso", "Sucesso"), t("settings.fusoHorarioDaFazendaSalvo", "Fuso horário da fazenda salvo."));
+        return true;
       } catch (error) {
         notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(error, t("settings.naoFoiPossivelSalvarOFusoHorario", "Não foi possível salvar o fuso horário.")));
+        return false;
       }
     },
     [controller, mesclarEmpresaNaLista, queryClient],

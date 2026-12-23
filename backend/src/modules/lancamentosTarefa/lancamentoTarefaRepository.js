@@ -133,11 +133,15 @@ export const excluirLancamentoPorId = async (tx, clienteId, id) =>
     select: { id: true },
   });
 
-/** @param {import('@prisma/client').Prisma.TransactionClient} tx */
-export const propagarNomeTipoTarefa = async (tx, clienteId, tipoId, nomeTipo) =>
+/**
+ * O nome e o grupo da tarefa são os do tipo dela: mudou no tipo, mudam nas tarefas.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId
+ * @param {{ id: string, nome_tipo: string, grupo_atividade_id: string, grupo_atividade_nome: string }} tipo o tipo já gravado
+ */
+export const propagarTipoTarefa = async (tx, clienteId, tipo) =>
   tx.lancamentoTarefa.updateMany({
-    where: { cliente_id: clienteId, tipo_tarefa_id: tipoId },
-    data: { tipo_tarefa_nome: nomeTipo },
+    where: { cliente_id: clienteId, tipo_tarefa_id: tipo.id },
+    data: { tipo_tarefa_nome: tipo.nome_tipo, grupo_atividade_id: tipo.grupo_atividade_id, grupo_atividade_nome: tipo.grupo_atividade_nome },
   });
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx */

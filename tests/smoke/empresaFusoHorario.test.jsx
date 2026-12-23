@@ -8,7 +8,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor, act } from "@testing-library/react";
 
 vi.mock("@/services/arquivoService", () => ({ enviarArquivo: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -57,12 +57,14 @@ describe("D-PROD-124 — fuso horário da Empresa", () => {
     const { default: FormularioEmpresa } = await import("@/components/empresa/FormularioEmpresa");
     const onSubmit = vi.fn();
     const onSalvarFuso = vi.fn(async () => {});
-    render(<FormularioEmpresa initialData={{ id: "e1", numero_empresa: 1, apelido: "A", nome: "B", tipo_pessoa: "Jurídica", fuso_horario: null }} readOnly={false} toolbarActions onSubmit={onSubmit} onSalvarFuso={onSalvarFuso} />);
+    const ficha = (fuso) => <FormularioEmpresa initialData={{ id: "e1", numero_empresa: 1, apelido: "A", nome: "B", tipo_pessoa: "Jurídica", fuso_horario: fuso }} readOnly={false} toolbarActions onSubmit={onSubmit} onSalvarFuso={onSalvarFuso} />;
+    const { rerender } = render(ficha(null));
     abrirContato();
     expect(screen.getByRole("button", { name: "Salvar fuso" })).toBeDisabled();
     escolherFuso("UTC−5 · Rio Branco (AC)");
     fireEvent.click(screen.getByRole("button", { name: "Salvar fuso" }));
     await waitFor(() => expect(onSalvarFuso).toHaveBeenCalledWith({ fuso_horario: "America/Rio_Branco" }));
+    rerender(ficha("America/Rio_Branco")); // a página troca o registro pelo gravado
     fireEvent.submit(screen.getByTestId("b1-form-empresa"));
     expect("fuso_horario" in onSubmit.mock.calls[0][0]).toBe(false);
   });
@@ -80,6 +82,52 @@ describe("D-PROD-124 — fuso horário da Empresa", () => {
     fireEvent.change(screen.getByLabelText("Motivo da troca do fuso"), { target: { value: "fazenda fica em MT" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar fuso" }));
     await waitFor(() => expect(onSalvarFuso).toHaveBeenCalledWith({ fuso_horario: "America/Cuiaba", motivo: "fazenda fica em MT" }));
+  });
+
+  it("Salvar da ficha com o fuso trocado grava o fuso antes do resto; se o fuso não gravar, o resto espera", async () => {
+    const { default: FormularioEmpresa } = await import("@/components/empresa/FormularioEmpresa");
+    const onSubmit = vi.fn();
+    const onSalvarFuso = vi.fn(async () => false);
+    render(<FormularioEmpresa initialData={{ id: "e1", numero_empresa: 1, apelido: "A", nome: "B", tipo_pessoa: "Jurídica", fuso_horario: "America/Sao_Paulo" }} readOnly={false} toolbarActions onSubmit={onSubmit} onSalvarFuso={onSalvarFuso} />);
+    abrirContato();
+    escolherFuso("UTC−4 · Cuiabá (MT)");
+    const enviar = () => act(async () => { fireEvent.submit(screen.getByTestId("b1-form-empresa")); });
+    await enviar(); // sem o motivo
+    expect(onSalvarFuso).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Motivo da troca do fuso"), { target: { value: "fazenda fica em MT" } });
+    await enviar(); // o servidor recusou
+    expect(onSalvarFuso).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+    onSalvarFuso.mockResolvedValue(true);
+    await enviar();
+    expect(onSalvarFuso).toHaveBeenLastCalledWith({ fuso_horario: "America/Cuiaba", motivo: "fazenda fica em MT" });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("quem não é administrador salva o resto, e o campo volta ao fuso gravado", async () => {
+    const { notifyWarning } = await import("@/lib/maikeNotify");
+    const { default: FormularioEmpresa } = await import("@/components/empresa/FormularioEmpresa");
+    const onSubmit = vi.fn();
+    render(<FormularioEmpresa initialData={{ id: "e1", numero_empresa: 1, apelido: "A", nome: "B", tipo_pessoa: "Jurídica", fuso_horario: "America/Sao_Paulo" }} readOnly={false} toolbarActions onSubmit={onSubmit} />);
+    abrirContato();
+    escolherFuso("UTC−4 · Cuiabá (MT)");
+    await act(async () => { fireEvent.submit(screen.getByTestId("b1-form-empresa")); });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(notifyWarning.mock.calls.at(-1)[1]).toBe("O fuso horário continua o mesmo: só o administrador altera.");
+    expect(screen.getByRole("combobox", { name: /Fuso horário da fazenda/ }).textContent).toMatch(/São Paulo/);
+  });
+
+  it("empresa gravada sem estado continua sem estado ao salvar; a ficha nova sugere MT", async () => {
+    const { default: FormularioEmpresa } = await import("@/components/empresa/FormularioEmpresa");
+    const onSubmit = vi.fn();
+    const { unmount } = render(<FormularioEmpresa initialData={{ id: "e1", numero_empresa: 1, apelido: "A", nome: "B", tipo_pessoa: "Jurídica", estado: null }} readOnly={false} toolbarActions onSubmit={onSubmit} />);
+    fireEvent.submit(screen.getByTestId("b1-form-empresa"));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].estado).toBeNull();
+    unmount();
+    render(<FormularioEmpresa initialData={null} readOnly={false} toolbarActions onSubmit={onSubmit} />);
+    abrirContato();
+    expect(screen.getByRole("combobox", { name: "Estado" }).textContent).toMatch(/MT/);
   });
 
   it("somente leitura: sem ação de salvar fuso", async () => {

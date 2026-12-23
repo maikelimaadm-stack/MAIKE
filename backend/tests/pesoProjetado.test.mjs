@@ -193,3 +193,63 @@ describe('projetor', () => {
   });
 });
 
+describe('desde quando o gado está sem pesar (a posição é do pasto, a pesagem é do gado)', () => {
+  /** Fatos na ordem: [tipo, dia, partidas {posição: delta}, entradas por destino?]. */
+  const montar = (fatos) => {
+    const eventos = new Map();
+    const pesos = [];
+    const partidas = [];
+    const posicoes = new Map();
+    fatos.forEach(([tipo, dia, deltas, destinos], i) => {
+      const id = `f${i}`;
+      const descritor = Object.entries(destinos ?? {}).map(([destino, entradas]) => ({ destino_posicao_id: destino, entradas }));
+      eventos.set(id, { id, tipo, dia, registrado_em: `2026-01-01T00:00:0${i}.000Z`, dados: { pesos_derivados: descritor } });
+      for (const [pos, delta] of Object.entries(deltas)) {
+        posicoes.set(pos, { categoria_manejo_id: null });
+        if (tipo !== 'PESAGEM') partidas.push({ posicao_id: pos, evento_id: id, dia, delta });
+        if (tipo === 'PESAGEM' || destinos?.[pos]) pesos.push({ posicao_id: pos, evento_id: id, dia, peso: 400, medido: tipo === 'PESAGEM' });
+      }
+    });
+    return criarProjetor({ posicoes, categorias: new Map(), eventos, pesos, partidas });
+  };
+  const compra = (q) => [{ q, posicao_id: null, peso_informado: 400 }];
+  const de = (posicao_id, q) => [{ q, posicao_id, peso_informado: null }];
+
+  test('pesado há 100 dias e mudado de pasto ontem: a data da pesagem vai junto', () => {
+    const p = montar([
+      ['ENTRADA', '2026-06-01', { A: 10 }, { A: compra(10) }],
+      ['PESAGEM', '2026-09-14', { A: 0 }],
+      ['TRANSFERENCIA', '2026-12-22', { A: -10, B: 10 }, { B: de('A', 10) }],
+    ]);
+    assert.deepEqual(p.semPesarDesde('B', '2026-12-23'), { dia: '2026-09-14', pesagem: true });
+    assert.deepEqual(p.semPesarDesde('A', '2026-08-01'), { dia: '2026-06-01', pesagem: false }, 'sem pesagem vale a entrada');
+  });
+
+  test('a mesma posição usada de novo: a pesagem do gado que saiu não vale para o que chegou', () => {
+    const p = montar([
+      ['ENTRADA', '2026-06-01', { B: 10 }, { B: compra(10) }],
+      ['PESAGEM', '2026-08-01', { B: 0 }],
+      ['TRANSFERENCIA', '2026-10-01', { B: -10, C: 10 }, { C: de('B', 10) }],
+      ['ENTRADA', '2026-12-22', { B: 5 }, { B: compra(5) }],
+    ]);
+    assert.deepEqual(p.semPesarDesde('B', '2026-12-23'), { dia: '2026-12-22', pesagem: false });
+    assert.deepEqual(p.semPesarDesde('C', '2026-12-23'), { dia: '2026-08-01', pesagem: true });
+  });
+
+  test('grupos que se juntam: vale a data da maior parte', () => {
+    const p = montar([
+      ['ENTRADA', '2026-06-01', { A: 30 }, { A: compra(30) }],
+      ['ENTRADA', '2026-07-01', { B: 20 }, { B: compra(20) }],
+      ['PESAGEM', '2026-09-14', { A: 0 }],
+      ['TRANSFERENCIA', '2026-10-01', { A: -5, B: 5 }, { B: de('A', 5) }],
+      ['TRANSFERENCIA', '2026-10-02', { A: -25, D: 25 }, { D: de('A', 25) }],
+      ['TRANSFERENCIA', '2026-10-03', { B: -24, D: 24 }, { D: de('B', 24) }],
+    ]);
+    assert.deepEqual(p.semPesarDesde('B', '2026-12-23'), { dia: '2026-07-01', pesagem: false });
+    assert.deepEqual(p.semPesarDesde('D', '2026-12-23'), { dia: '2026-09-14', pesagem: true });
+  });
+
+  test('sem fato nenhum: nada', () => {
+    assert.equal(montar([]).semPesarDesde('X', null), null);
+  });
+});

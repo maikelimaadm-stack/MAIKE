@@ -56,7 +56,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT, resolverEscopoId } from '../sequencias/entidadeCodigoService.js';
 import { garantirLinhaDaSequencia } from '../sequencias/entidadeCodigoRepository.js';
-import { AppError, areaNotFound, setorNotFound, culturaNotFound, areaPastagemDeleteBlocked } from '../../shared/errors/AppError.js';
+import { AppError, areaNotFound, setorNotFound, culturaNotFound, areaPastagemComGado, areaPastagemDeleteBlocked } from '../../shared/errors/AppError.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 import { buscarSetor } from '../setores/setorRepository.js';
 import { alturaDoCorpo, diasDescansoDoCorpo, exigirAlturasCoerentes, COLUNAS_CRESCIMENTO } from '../culturas/culturaService.js';
@@ -484,7 +484,9 @@ export const atualizarNaTransacao = async (contexto, tx, id, entrada) => {
   const { versaoEsperada } = separarVersaoEsperada(entrada);
   // D-PROD-344: com a versão que a pessoa viu, a linha fica travada e a versão é conferida (como no lote, D-PROD-316):
   // duas pessoas editando a mesma área sem internet não apagam mais a edição uma da outra em silêncio.
-  if (versaoEsperada) await tx.$queryRaw`SELECT id FROM "AreaPastagem" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR NO KEY UPDATE`;
+  // Excluir (desativar) trava igual: um manejo que esteja pondo gado aqui termina antes da conferência, ou começa depois e
+  // encontra o pasto inativo (a mesma trava de `travarAreas`).
+  if (versaoEsperada || entrada?.ativo === false) await tx.$queryRaw`SELECT id FROM "AreaPastagem" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR NO KEY UPDATE`;
   const anterior = await buscarArea(auth.clienteId, id, tx);
   if (!anterior) throw areaNotFound();
   await exigirVersaoEsperada(tx, {
@@ -499,8 +501,14 @@ export const atualizarNaTransacao = async (contexto, tx, id, entrada) => {
 
   const campos = camposDe(entrada);
   // ATIVIDADES-C: excluir área é desativar (não há DELETE). Área com processo (aberto ou cancelado) não sai.
-  if (campos.ativo === false && anterior.ativo !== false && (await vinculosQuePrendem(tx, auth.clienteId, 'AreaPastagem', anterior)).length) {
-    throw areaPastagemDeleteBlocked();
+  // Com gado dentro também não: o mapa esconde o lote de pasto inativo, e as cabeças sumiam da vista.
+  if (campos.ativo === false && anterior.ativo !== false) {
+    const presos = await vinculosQuePrendem(tx, auth.clienteId, 'AreaPastagem', anterior);
+    if (presos.some((p) => p.chave === 'animais_no_pasto')) {
+      const { _sum } = await tx.posicaoRebanho.aggregate({ where: { cliente_id: auth.clienteId, area_id: id }, _sum: { quantidade_cabecas: true } });
+      throw areaPastagemComGado(_sum.quantidade_cabecas ?? 0);
+    }
+    if (presos.length) throw areaPastagemDeleteBlocked();
   }
   // D-PROD-223: com as duas alturas próprias (a nova ou a gravada), a de saída é menor.
   exigirAlturasCoerentes(

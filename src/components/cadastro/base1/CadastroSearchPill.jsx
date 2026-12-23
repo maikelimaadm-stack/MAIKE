@@ -109,7 +109,7 @@ export default function CadastroSearchPill({
   };
 
   return (
-    <div className="mg-search-pill-wrap" ref={wrapRef}>
+    <div data-permissao-explicita="" className="mg-search-pill-wrap" ref={wrapRef}>
       <div className={cn("mg-search-pill", active && "is-active")} role="search">
         <Search className="mg-search-pill-icon" aria-hidden />
         <input

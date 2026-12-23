@@ -241,6 +241,8 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
 
   const [formData, setFormData] = useState(() => {
     const source = tarefa?.data ? { ...tarefa.data, id: tarefa.id } : initialDraft?.data ? { ...initialDraft.data, id: initialDraft.id } : tarefa || initialDraft || {};
+    // Só a tarefa nova nasce com o lugar de onde o formulário foi aberto; a edição mostra o que a tarefa tem.
+    const lugar = source.id ? {} : { areaId, areaNome, loteId, loteNome, pontoSuplId };
     return {
       id: source.id || "",
       titulo: source.titulo || "",
@@ -269,12 +271,12 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
       responsavel: source.responsavel || "",
       responsavel_geral: source.responsavel_geral || source.solicitante || "",
       observacoes: source.observacoes || "",
-      area_id: source.area_id || areaId || "",
-      area_nome: source.area_nome || areaNome || "",
+      area_id: source.area_id || lugar.areaId || "",
+      area_nome: source.area_nome || lugar.areaNome || "",
       // Etapa 5 (D-PROD-412): a tarefa fica no grupo do pasto (`posicao_id`); o `loteId` do mapa é o id do grupo.
-      posicao_id: source.posicao_id || loteId || "",
-      lote_nome: source.posicao_nome || source.lote_nome || loteNome || "",
-      ponto_suplementacao_id: source.ponto_suplementacao_id || pontoSuplId || "",
+      posicao_id: source.posicao_id || lugar.loteId || "",
+      lote_nome: source.posicao_nome || source.lote_nome || lugar.loteNome || "",
+      ponto_suplementacao_id: source.ponto_suplementacao_id || lugar.pontoSuplId || "",
       coordenadas: source.coordenadas || initialCoordinates || null,
       fotos: source.fotos || []
     };
@@ -665,8 +667,8 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           setFormData((prev) => ({
             ...prev,
             coordenadas: coords,
-            area_id: area?.id || prev.area_id,
-            area_nome: area?.nome || prev.area_nome,
+            area_id: area?.id || "",
+            area_nome: area?.nome || "",
             setor_nome: area?.setor_nome || prev.setor_nome
           }));
         }} />

@@ -19,6 +19,7 @@ import {
   rotuloDaQuantidadeFeita,
   temPasto,
 } from "@/components/lancar-atividade/regrasDaTela";
+import { unidadeCurta } from "@/components/lancar-atividade/servicosDoPasto";
 import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
@@ -103,12 +104,13 @@ const textoDoProduto = (p) => {
 
 /**
  * A máquina no detalhe da lançada: "TRATOR 1 + GRADE — JOÃO · GRADAGEM · 12 ha — 1.200 → 1.208 h (8 h)". O que ela fez
- * (operador, serviço e área) só aparece quando foi lançado; as horas só com a leitura final.
- * @param {any} m
+ * (operador, serviço e área) só aparece quando foi lançado, na unidade em que a atividade é medida; as horas só com a
+ * leitura final.
+ * @param {any} m @param {unknown} [medidoEm] a medida da atividade (`HA`, `METRO`…)
  */
-export const textoDaMaquinaDaLancada = (m) => {
+export const textoDaMaquinaDaLancada = (m, medidoEm = "HA") => {
   const nome = `${String(m?.bem_nome || "—").toUpperCase()}${m?.implemento_nome ? ` + ${String(m.implemento_nome).toUpperCase()}` : ""}`;
-  const area = m?.area_feita !== null && m?.area_feita !== undefined && m?.area_feita !== "" ? `${numeroBr(Number(String(m.area_feita).replace(",", ".")))} ha` : "";
+  const area = m?.area_feita !== null && m?.area_feita !== undefined && m?.area_feita !== "" ? `${numeroBr(Number(String(m.area_feita).replace(",", ".")))} ${unidadeCurta(medidoEm || "HA")}`.trim() : "";
   const feito = [m?.operador_nome, m?.servico_nome, area].filter(Boolean).map(String).join(" · ");
   const horas = m?.leitura_final !== null && m?.leitura_final !== undefined && m?.leitura_final !== "" ? textoDaMaquina(m).split(": ").slice(1).join(": ") : "";
   return [nome, feito, horas].filter(Boolean).join(" — ");
@@ -127,7 +129,7 @@ export function DetalheDaLancada({ item, erro = null }) {
     { rotulo: t("activities.operadorResponsavel", "Operador responsável"), valor: String(item.operador_nome || item.usuario_nome || "—").toUpperCase() },
     { rotulo: rotuloDaQuantidadeFeita(item, temPasto(item)), valor: Number(item.quantidade) > 0 ? quantidadeDaLancada(item) : t("activities.naoInformada", "Não informada") },
     { rotulo: t("activities.produtos", "Produtos"), valor: (item.produtos ?? []).map(textoDoProduto).join("\n") || t("activities.nenhum2", "Nenhum") },
-    { rotulo: t("activities.maquinas", "Máquinas"), valor: (item.maquinas ?? []).map(textoDaMaquinaDaLancada).join("\n") || t("machinery.nenhuma", "Nenhuma") },
+    { rotulo: t("activities.maquinas", "Máquinas"), valor: (item.maquinas ?? []).map((/** @type {any} */ m) => textoDaMaquinaDaLancada(m, item.medido_em)).join("\n") || t("machinery.nenhuma", "Nenhuma") },
     { rotulo: t("activities.maoDeObra", "Mão de obra"), valor: (item.mao_de_obra ?? []).map(textoDaPessoa).join("\n") || t("activities.ninguem2", "Ninguém") },
     ...(item.observacao ? [{ rotulo: t("activities.observacao", "Observação"), valor: String(item.observacao) }] : []),
   ];

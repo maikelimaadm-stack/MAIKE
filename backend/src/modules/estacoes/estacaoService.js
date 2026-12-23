@@ -168,6 +168,19 @@ const exigirSemSobreposicao = async (tx, clienteId, empresaId, inicio, fim, igno
 const travarFazenda = (tx, clienteId, empresaId) => travarEscopo(tx, `estacoes:${clienteId}:${empresaId}`);
 
 /**
+ * A mesma regra para a estação que volta da lixeira: se ela volta ativa, nenhuma outra ativa pode encostar no período.
+ * Deixa a fazenda travada até o fim da transação.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId
+ * @param {{ id: string, empresa_id: string, data_inicio: string, data_fim: string, ativo?: boolean }} estacao
+ */
+export const exigirPeriodoLivreParaVoltar = async (tx, clienteId, estacao) => {
+  if (estacao.ativo === false) return;
+  await travarFazenda(tx, clienteId, estacao.empresa_id);
+  const dia = (/** @type {string} */ v) => new Date(`${String(v).slice(0, 10)}T00:00:00.000Z`);
+  await exigirSemSobreposicao(tx, clienteId, estacao.empresa_id, dia(estacao.data_inicio), dia(estacao.data_fim), estacao.id);
+};
+
+/**
  * @template T
  * @param {() => Promise<T>} executar
  * @returns {Promise<T>}

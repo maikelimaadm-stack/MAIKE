@@ -241,7 +241,8 @@ describe('PR — produtos', () => {
 
     const progresso = [];
     const r = await produtoSvc.importarProdutos([{}, {}, {}], (p) => progresso.push(p.atual));
-    expect(r).toEqual({ importados: 2, falhas: 1, total: 3 });
+    expect(r).toMatchObject({ importados: 2, falhas: 1, total: 3 });
+    expect(r.recusados).toEqual([{ indice: 1, erro: expect.any(String) }]);
     expect(progresso).toEqual([1, 2, 3]);
   });
 });
@@ -325,8 +326,26 @@ describe('CSV — importação e exportação de produtos', () => {
   it('CSV4 — arquivo só com cabeçalho não produz nada', () => {
     expect(csv.parseCsvDeProdutos(CABECALHO, { empresaId: EMPRESA })).toEqual({
       validos: [],
+      origens: [],
       erros: [],
     });
+  });
+
+  it('CSV9 — a planilha exportada volta igual com ponto e vírgula, aspas e quebra de linha no texto', () => {
+    const produtos = [
+      { nome_produto: 'RAÇÃO', codigo_interno: 'R1', descricao: 'GRÃO; MOÍDO', unidade_medida: 'KG', preco_custo: 2.5, estoque_minimo: 10, observacoes: 'LINHA 1\nLINHA 2' },
+      { nome_produto: 'CANO 3/4"', descricao: '"AZUL"; 6 M', unidade_medida: 'UN', preco_custo: 30 },
+    ];
+    const { validos, erros, origens } = csv.parseCsvDeProdutos(csv.montarCsvDeProdutos(produtos).replace(/\n(?=CANO)/, '\r\n'), { empresaId: EMPRESA });
+    expect(erros).toEqual([]);
+    expect(validos).toMatchObject(produtos);
+    expect(origens.map((o) => o.linha)).toEqual([2, 3]);
+  });
+
+  it('CSV10 — a planilha de erros mantém as colunas no lugar; aspa nunca fechada vira erro da linha', () => {
+    const { erros } = csv.parseCsvDeProdutos(`${CABECALHO}\n;C1;;;"GRÃO; MOÍDO";KG;1;2;0;0;\nSAL;;;;"ABERTA;KG;;;;;`, { empresaId: EMPRESA });
+    expect(erros.map((e) => e.linha)).toEqual([2, 3]);
+    expect(csv.montarCsvDeErros(erros).split('\n')[1]).toBe('2;Nome obrigatório;;C1;;;"GRÃO; MOÍDO";KG;1;2;0;0;');
   });
 
   it('CSV5 — template e exportação preservam BOM e separador', () => {

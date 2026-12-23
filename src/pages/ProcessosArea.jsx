@@ -24,6 +24,7 @@ import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPas
 import { DialogoProdutosPrevistos } from "@/components/processos-area/ProdutosPrevistos";
 import LancarEtapaNaTela from "@/components/processos-area/LancarEtapaNaTela";
 import { DialogoPularEtapa, resumoDoApontamento } from "@/components/processos-area/DialogosEtapa";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import {
   ATRASO_FILTRO_OPCOES,
@@ -39,6 +40,7 @@ import {
   listarModelosProcesso,
   listarProcessosArea,
   listarAreasDaFazenda,
+  listarAvulsos,
   criarProcessosArea,
   atualizarProcessoArea,
   cancelarProcesso,
@@ -132,6 +134,14 @@ export default function ProcessosArea() {
   );
   const [erroDialogoEtapa, setErroDialogoEtapa] = useState(/** @type {string|null} */ (null));
 
+  // O "Custo por pasto" soma também as atividades sem planejamento: lidas quando a janela abre.
+  const avulsosQuery = useQuery({
+    queryKey: [QUERY_RAIZ, empresaId, "avulsos"],
+    queryFn: () => listarAvulsos({ empresaId: String(empresaId) }),
+    enabled: Boolean(empresaId) && vendoCustoPorPasto,
+    retry: false,
+  });
+
   const chaveTodos = useMemo(() => [QUERY_RAIZ, empresaId, "todos"], [empresaId]);
   const lerTodos = useCallback(
     () =>
@@ -162,6 +172,12 @@ export default function ProcessosArea() {
     queryFn: () => listarAreasDaFazenda(/** @type {string} */ (empresaId)),
     enabled: Boolean(empresaId),
   });
+
+  const avulsosComArea = useMemo(() => {
+    if (avulsosQuery.isError) return null;
+    const tamanhos = new Map(areas.map((/** @type {any} */ a) => [String(a.id), a.tamanho_hectares]));
+    return avulsosQuery.data?.map((/** @type {any} */ a) => ({ ...a, area_tamanho_ha: tamanhos.get(String(a.area_id)) ?? null }));
+  }, [avulsosQuery.isError, avulsosQuery.data, areas]);
 
   // ATIVIDADES-F1 — as colunas de custo só para quem o servidor mandou o custo (permissão `ver_custo`).
   const mostrarCusto = algumTemCusto(todos);
@@ -387,6 +403,8 @@ export default function ProcessosArea() {
     },
     onMutate: () => setErroDialogoEtapa(null),
     onSuccess: (/** @type {any} */ atualizado, vars) => {
+      // Lançar, corrigir ou excluir a atividade mexe nos produtos do depósito: o saldo é relido.
+      if (["lancar", "editar", "excluir"].includes(vars.tipo)) void invalidarEstoque(queryClient, vars.empresaId);
       if (!daEmpresaAtual(vars.empresaId)) {
         invalidar();
         avisarEmpresaAnterior();
@@ -713,7 +731,7 @@ export default function ProcessosArea() {
         }
       />
       {vendoCustoPorPasto ? (
-        <DialogoCustoPorPasto aberto processos={todos} onFechar={() => setVendoCustoPorPasto(false)} />
+        <DialogoCustoPorPasto aberto processos={todos} avulsos={avulsosComArea} onFechar={() => setVendoCustoPorPasto(false)} />
       ) : null}
       {cancelando ? (
         <DialogoCancelarProcesso

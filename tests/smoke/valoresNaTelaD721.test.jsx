@@ -135,6 +135,17 @@ describe('lançamento financeiro', () => {
     expect(comValorDoItem(i, 'valor_total', '24,00', CTX, '24,00')).toBe(i); // só saiu do campo
   });
 
+  it('D-PROD-828: o total digitado vale ao centavo, vai no corpo só quando o unitário não o refaz, e volta como digitado', () => {
+    const form = (total) => compra([comValorDoItem(item({ quantidade: '100.000' }), 'valor_total', total, CTX)]);
+    const quebrado = calcularResumo(form('77.777,77'), CTX);
+    expect([quebrado.itens[0].valor_unitario, quebrado.itens[0].subtotal, quebrado.itens[0].valor_total]).toEqual(['0.777778', '77777.77', '77777.77']);
+    expect(montarDocumento(form('77.777,77'), quebrado).itens[0]).toMatchObject({ valor_unitario: '0.777778', valor_total: '77777.77' });
+    expect(montarDocumento(form('2.000,00'), calcularResumo(form('2.000,00'), CTX)).itens[0]).not.toHaveProperty('valor_total');
+    const gravado = (valor_total) => formularioDoDetalhe({ conteudo: 'COM_PRODUTOS', direcao: 'PAGAR', itens: [{ id: 'i1', ordem: 1, tipo_item: 'MERCADORIA', produto_id: 'p1', produto_nome: 'UREIA', local_estoque_id: 'd1', local_estoque_nome: 'SEDE', unidade: 'KG', quantidade: '100000.0000', valor_unitario: '0.777778', valor_total }], rateios: [], titulos: [] }, CTX).itens[0];
+    expect([gravado('77777.77').origem_valor, gravado('77777.77').valor_total]).toEqual(['total', '77.777,77']);
+    expect(gravado('77777.80').origem_valor).toBe('unitario');
+  });
+
   it('D-PROD-723: total apagado ou inválido não salva o unitário de antes', () => {
     const base = item({ quantidade: '2', valor_unitario: '50' });
     const invalido = comValorDoItem(base, 'valor_total', '100,123', CTX, '100,00');

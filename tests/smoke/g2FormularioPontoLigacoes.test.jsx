@@ -205,6 +205,24 @@ describe('FormularioPonto — ligações (G2)', () => {
     expect(svc.atualizarBebedouro).toHaveBeenCalledWith('b1', { ativo: false, status: 'Inativo' });
   });
 
+  it('F6b — bebedouro alterado por outra pessoa depois de aberto: nada é gravado; sem isso, a versão vista vai no pedido', async () => {
+    const beb = { id: 'b1', empresa_id: 'emp-1', ponto_referencia_id: 'p1', nome: 'BEB', capacidade_litros: 1000, ativo: true, updated_date: '2026-12-01T10:00:00.000Z' };
+    const ponto = { id: 'p1', empresa_id: 'emp-1', nome: 'BEB', tipo: 'BEBEDOURO', setor_id: 's1', area_vinculada_ids: ['a1'] };
+    svc.listarTodosBebedouros.mockResolvedValue([beb]);
+    const onSave = await montar(ponto);
+    await waitFor(() => expect(campo('Capacidade de água (litros)').value).toBe('1000'));
+    svc.listarTodosBebedouros.mockResolvedValue([{ ...beb, capacidade_litros: 5000, updated_date: '2026-12-02T10:00:00.000Z' }]);
+    await enviar();
+    await act(async () => {});
+    expect(svc.atualizarPonto).not.toHaveBeenCalled();
+    expect(svc.atualizarBebedouro).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+    svc.listarTodosBebedouros.mockResolvedValue([beb]);
+    await enviar();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(svc.atualizarBebedouro).toHaveBeenCalledWith('b1', expect.objectContaining({ versao_esperada: beb.updated_date }));
+  });
+
   it('F7 — depósito novo leva o local no mesmo POST (sem local órfão se o depósito falhar)', async () => {
     const onSave = await montar({ id: 'p1', empresa_id: 'emp-1', nome: 'DEP NOVO', tipo: 'DEPÓSITO', setor_id: 's1', capacidade_cocho_kg: '100', estoque_minimo_kg: '10' });
     await waitFor(() => expect(campo('Limite do depósito (kg)').value).toBe('100'));
@@ -270,5 +288,28 @@ describe('FormularioPonto — ligações (G2)', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(svc.criarPontoSuplementacao).not.toHaveBeenCalled();
     expect(svc.atualizarPontoSuplementacao.mock.calls.at(-1)[0]).toBe('d1');
+  });
+
+  it('F11 — prazo salvo como 0 (alerta desligado) e estoque mínimo 0 abrem como 0 e continuam 0 ao salvar', async () => {
+    const cocho = { id: 'c1', empresa_id: 'emp-1', status: 'Ativo', nome_ponto: 'COCHO 1', categoria_ponto: 'COCHO', setor_id: 's1', area_vinculada_ids: ['a1'], area_vinculada_id: 'a1', deposito_origem_id: 'd1', capacidade_cocho_kg: 100, metragem_cocho_m: 5, cobertura_cocho: 'Coberto', dias_alerta_reposicao: 0, alerta_sem_lancamento_dias: 0 };
+    const deposito = { id: 'd1', empresa_id: 'emp-1', status: 'Ativo', nome_ponto: 'DEP 1', categoria_ponto: 'DEPOSITO', local_estoque_id: 'loc1', setor_id: 's1', capacidade_cocho_kg: 100, estoque_minimo_kg: 0 };
+    svc.listarTodosPontosSuplementacao.mockResolvedValue([cocho, deposito]);
+    svc.listarTodosBebedouros.mockResolvedValue([
+      { id: 'b1', empresa_id: 'emp-1', ponto_referencia_id: 'p1', nome: 'AGUADA', capacidade_litros: 1000, dias_limpeza_personalizado: 0, dias_inspecao_personalizado: 0, ativo: true },
+    ]);
+    const salvar = async (/** @type {any} */ item, /** @type {string} */ rotulo, /** @type {string} */ valor) => {
+      const onSave = await montar(item);
+      await waitFor(() => expect(campo(rotulo).value).toBe(valor));
+      await enviar();
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      cleanup();
+    };
+    const lugar = { empresa_id: 'emp-1', setor_id: 's1', area_vinculada_ids: ['a1'], area_vinculada_id: 'a1' };
+    await salvar({ ...lugar, id: 'p1', nome: 'AGUADA', tipo: 'BEBEDOURO' }, 'Capacidade de água (litros)', '1000');
+    expect(svc.atualizarBebedouro).toHaveBeenCalledWith('b1', expect.objectContaining({ dias_limpeza_personalizado: 0, dias_inspecao_personalizado: 0 }));
+    await salvar({ ...lugar, id: 'p2', nome: 'COCHO 1', tipo: 'COCHO' }, 'Limite do cocho (kg)', '100');
+    expect(svc.atualizarPontoSuplementacao).toHaveBeenCalledWith('c1', expect.objectContaining({ dias_alerta_reposicao: 0, alerta_sem_lancamento_dias: 0 }));
+    await salvar({ empresa_id: 'emp-1', setor_id: 's1', id: 'p3', nome: 'DEP 1', tipo: 'DEPÓSITO' }, 'Limite do depósito (kg)', '100');
+    expect(svc.atualizarPontoSuplementacao).toHaveBeenCalledWith('d1', expect.objectContaining({ estoque_minimo_kg: 0 }));
   });
 });

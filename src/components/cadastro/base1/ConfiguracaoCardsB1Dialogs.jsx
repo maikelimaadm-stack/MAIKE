@@ -38,7 +38,7 @@ function CardsB1DialogShell({ open, onFechar, titulo, children, onAplicar, testI
 
   if (celular) {
     return (
-      <MobileSheet open onClose={onFechar} label={titulo} title={titulo} className="mk-config-sheet" headerAction={
+      <MobileSheet permissaoExplicita open onClose={onFechar} label={titulo} title={titulo} className="mk-config-sheet" headerAction={
         <button type="button" className="mk-sheet__new" aria-label={t("common.aplicar", "Aplicar")} title={t("common.aplicar", "Aplicar")} onClick={onAplicar}><Check aria-hidden /></button>
       }>
         <div className="cadastro-b1 mk-config-body" data-testid={testId}>
@@ -52,7 +52,7 @@ function CardsB1DialogShell({ open, onFechar, titulo, children, onAplicar, testI
   }
 
   return createPortal(
-    <div className={cn("b1ref cadastro-b1", portalSkin && "b1-portal-compras")}>
+    <div data-permissao-explicita="" className={cn("b1ref cadastro-b1", portalSkin && "b1-portal-compras")}>
       <div className="mdl" data-testid={testId}>
         <div className="mdlc mk-config-dialog" role="dialog" aria-modal="true" aria-label={titulo}>
           <div className="mdl-h">

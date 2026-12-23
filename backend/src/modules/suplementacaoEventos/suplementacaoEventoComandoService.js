@@ -79,6 +79,7 @@ import { CAMPO_FATORES_APRENDIDOS, aprenderFatoresNoFechamento } from './fatorDo
 import { aplicarPatchDoEvento } from './suplementacaoEventoService.js';
 import { exigirCamposDoPatchDoLote, gravarPatchDoLote } from '../suplementacaoLotes/suplementacaoLoteService.js';
 import { FUSO_RESERVA } from '../leiturasCocho/leituraCochoService.js';
+import { baseDoEvento } from './passagensDoCocho.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { metricasPorAnimalDia, passagensDoCiclo, sincronizarPassagensDoCiclo } from './passagensCocho.js';
 import { reajustarNoAbastecimento } from './reajusteCocho.js';
@@ -499,6 +500,13 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
             throw new AppError('DATA_ANTERIOR_AO_ULTIMO_ABASTECIMENTO', `Já existe abastecimento em ${diaBrasileiro(ultimaData)}. Para corrigir, edite aquele lançamento.`, {
               details: { field: 'data_lancamento', reason: 'data_anterior_ao_ultimo_abastecimento', ultimo_evento_id: ultimo.id, ultima_data: ultimaData },
             });
+          }
+          // A conta da tela: não sobra mais do que o cocho tinha (o que foi colocado e o que ficou da vez anterior). Sem ela,
+          // a devolução criava no depósito um saldo que nunca existiu.
+          const base = ultimo ? baseDoEvento(ultimo.dados) : null;
+          const medida = numeroOuZero(eventoGravado.sobra_medida_kg);
+          if (base !== null && medida > base + 0.01) {
+            throw invalido('sobra_medida_kg', 'sobra_maior_que_o_cocho', `a sobra de ${medida} kg é maior que os ${base} kg que havia no cocho; nada foi gravado`, { base_kg: base });
           }
         }
 

@@ -7,7 +7,7 @@
  */
 import React from "react";
 import { describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import MobileModulesView, { ICONE_MODULO } from "@/components/navigation/MobileModulesView";
 import { nomeDoIcone } from "@/lib/icones/iconesDoSistema";
@@ -42,5 +42,23 @@ describe("D-PROD-509 — ícones dos Módulos", () => {
     const cards = container.querySelectorAll(".mk-mods__tile");
     expect(cards.length).toBe(DEFAULT_MENU.length);
     for (const card of cards) expect(card.querySelector(".mk-mods__badge svg")).toBeTruthy();
+  });
+
+  it("a busca de tela acha sem o acento e sem ligar para maiúscula", () => {
+    render(
+      <MemoryRouter>
+        <MobileModulesView
+          menuItems={[{ id: "financeiro", title: "Financeiro", submenu: [{ id: "a", title: "Lançamentos", url: "A" }, { id: "b", title: "Contas", url: "B" }] }]}
+          moduloId={null}
+          onModulo={() => {}}
+          moduloAtualId={null}
+          paginaAtualUrl={null}
+          onAbrirTela={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Buscar tela"), { target: { value: " LANCAmentos" } });
+    expect(screen.getByRole("link", { name: /Lançamentos/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Contas/ })).toBeNull();
   });
 });

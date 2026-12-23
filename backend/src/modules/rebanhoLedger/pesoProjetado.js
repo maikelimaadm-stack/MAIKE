@@ -232,12 +232,15 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
     return { peso: base === null ? null : base + ganhoNoPeriodo(curvaDe(posicaoId), w.dia, momento.dia), base: { ...w, valor: base } };
   };
 
+  /** O descritor do peso derivado deste destino, ou nada (peso direto). @param {any} w */
+  const descritorDe = (w) => (Array.isArray(w.ev?.dados?.pesos_derivados) ? w.ev.dados.pesos_derivados : []).find((d) => d?.destino_posicao_id === w.posicao_id);
+
   // DP: o valor de cada base, na ordem dos fatos. Há descritor para o destino →
   // recalcula SEMPRE (inclusive com `medido`: o núcleo marca medido olhando só as
   // entradas, mas o gravado mistura o saldo anterior com o peso REGISTRADO dele).
   for (const w of todos) {
     const gravado = gravadoDe(w);
-    const desc = (Array.isArray(w.ev?.dados?.pesos_derivados) ? w.ev.dados.pesos_derivados : []).find((d) => d?.destino_posicao_id === w.posicao_id);
+    const desc = descritorDe(w);
     if (!desc) { w.valor = gravado; continue; }
     const antes = { antesDe: w.ordem, eventoId: w.ev.id, dia: w.dia };
     const pares = [];
@@ -251,6 +254,34 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
     const v = combinar(pares);
     w.valor = v === null ? gravado : v;
   }
+
+  // Desde quando o gado está sem pesar: a pesagem dele ou, sem pesagem, a entrada (compra, nascimento, abertura, ou o
+  // peso informado na mudança de categoria). A posição é do PASTO e volta a ser usada por outro gado; por isso a data
+  // vai junto com as cabeças a cada mudança de pasto ou de categoria. Grupos que se juntam: vale a da maior parte.
+  for (const w of todos) {
+    if (w.ev.tipo === 'PESAGEM') { w.semPesarDesde = { dia: w.dia, pesagem: true }; continue; }
+    const antes = { antesDe: w.ordem, eventoId: w.ev.id, dia: w.dia };
+    const daEntrada = { dia: w.dia, pesagem: false };
+    const partes = [];
+    const s = saldoAntes(w.posicao_id, w.ev);
+    if (s > 0) partes.push([s, ultimoPeso(w.posicao_id, antes)?.semPesarDesde]);
+    const entradas = descritorDe(w)?.entradas;
+    if (Array.isArray(entradas)) for (const e of entradas) partes.push([Number(e?.q) || 0, e?.posicao_id ? ultimoPeso(e.posicao_id, antes)?.semPesarDesde : daEntrada]);
+    /** @type {Map<string, { desde: {dia: string, pesagem: boolean}, cabecas: number }>} */
+    const porData = new Map();
+    for (const [q, desde] of partes) {
+      if (!desde || !(q > 0)) continue;
+      const chave = `${desde.dia}|${desde.pesagem}`;
+      porData.set(chave, { desde, cabecas: (porData.get(chave)?.cabecas ?? 0) + q });
+    }
+    const maior = [...porData.values()].sort((a, b) => b.cabecas - a.cabecas || (a.desde.dia < b.desde.dia ? -1 : 1))[0];
+    w.semPesarDesde = maior?.desde ?? daEntrada;
+  }
+  /**
+   * @param {string} posicaoId @param {string|null} hoje AAAA-MM-DD
+   * @returns {{dia: string, pesagem: boolean}|null} `pesagem`: a data é de uma pesagem (senão, da entrada)
+   */
+  const semPesarDesde = (posicaoId, hoje) => ultimoPeso(posicaoId, { dia: hoje ?? '9999-12-31' })?.semPesarDesde ?? null;
 
   /**
    * Resumo público da projeção de uma posição em `hoje`.
@@ -318,7 +349,7 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
     };
   };
 
-  return { projetarNoMomento, resumo };
+  return { projetarNoMomento, resumo, semPesarDesde };
 };
 
 const diaIso = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));

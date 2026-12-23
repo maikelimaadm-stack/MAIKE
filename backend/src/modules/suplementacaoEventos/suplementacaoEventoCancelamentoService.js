@@ -266,9 +266,13 @@ const mesmaQuantidade = (kg, valor) => {
 const areasDoLancamento = (dados) =>
   [...new Set([dados?.area_id, ...(Array.isArray(dados?.area_ids) ? dados.area_ids : [])].filter((v) => typeof v === 'string' && v))].sort();
 
+/** Registros do mapa em que o gado continua onde estava. */
+const TIPOS_SEM_GADO_MOVIDO = ['Pesagem', 'Renomeação de Lote'];
+
 /**
  * Recusa `gado_movimentado` se há MovimentacaoMapa ativa gravada depois de N nas áreas dele
- * (origem, destino, área ou qualquer linha).
+ * (origem, destino, área ou qualquer linha). Pesagem e renomeação de lote ficam de fora: nenhuma cabeça sai do lugar nem
+ * troca de grupo. O identificador e o lote novo contam, porque trocam o grupo (e a passagem no cocho).
  * @param {any} tx @param {string} cli @param {string} empresaId @param {any} N @param {string[]} areas
  */
 const exigirGadoParado = async (tx, cli, empresaId, N, areas) => {
@@ -276,6 +280,7 @@ const exigirGadoParado = async (tx, cli, empresaId, N, areas) => {
   const [mov] = /** @type {any[]} */ (await tx.$queryRaw`SELECT m.id FROM "MovimentacaoMapa" m
     WHERE m.cliente_id = ${cli} AND m.empresa_id = ${empresaId} AND m."createdAt" > ${N.createdAt}
       AND COALESCE(m.dados->>'situacao', '') <> ${SITUACAO_CANCELADO}
+      AND COALESCE(m.dados->>'tipo', '') <> ALL(${TIPOS_SEM_GADO_MOVIDO}::text[])
       AND (m.dados->>'area_origem_id' = ANY(${areas}::text[]) OR m.dados->>'area_destino_id' = ANY(${areas}::text[]) OR m.dados->>'area_id' = ANY(${areas}::text[])
         OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(m.dados->'linhas') = 'array' THEN m.dados->'linhas' ELSE '[]'::jsonb END) l
                    WHERE l->>'area_origem_id' = ANY(${areas}::text[]) OR l->>'area_destino_id' = ANY(${areas}::text[])))

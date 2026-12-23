@@ -30,6 +30,7 @@
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { exigirVersaoEsperada, separarVersaoEsperada, travarParaEditar } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { AppError, setorNotFound } from '../../shared/errors/AppError.js';
@@ -305,10 +306,13 @@ export const atualizar = async (contexto, id, entrada) => {
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {
+    const { versaoEsperada, resto } = separarVersaoEsperada(entrada);
+    await travarParaEditar(tx, 'Setor', auth.clienteId, id);
     const anterior = await buscarSetor(auth.clienteId, id, tx);
     if (!anterior) throw setorNotFound();
 
-    const campos = camposDe(entrada);
+    const campos = camposDe(resto);
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'Setor', registro: anterior, versaoEsperada, rotulo: 'o setor', pedido: campos });
     const extras = await extrasParaGravar(tx, contexto, 'setor', entrada, { id, empresa_id: anterior.empresa_id });
     const dados = { ...campos, ...extras.dados };
     const registro = Object.keys(dados).length

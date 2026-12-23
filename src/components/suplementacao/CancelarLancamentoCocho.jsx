@@ -10,6 +10,7 @@ import { cancelarLancamentoCocho, cancelarLancamentoCochoSemInternet, consultarE
 import { refreshMapaCacheEntry, updateMapaCachedData } from "@/services/mapaCacheService";
 import { CANCELAMENTO_COCHO_HABILITADO } from "@/domain/estornos/politicaEstorno";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { confirmar as pedirConfirmacao } from "@/lib/maikeConfirmar";
 import { mensagemRecalculoDaExclusao } from "@/lib/gestaoErros";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
@@ -175,6 +176,7 @@ const recarregar = async (queryClient, evento) => {
     "lotes-nota-suplementacao", "movimentacoes", "produtos", "saldo-deposito", "movimentacoes-deposito-detalhe", "mapa-eventosSuplementacao",
     "historico-movimentacoes", "elegibilidade-cancelamento-cocho", "estoqueLotes",
   ]);
+  void invalidarEstoque(queryClient);
   window.dispatchEvent(new CustomEvent("atualizar-mapa"));
 };
 

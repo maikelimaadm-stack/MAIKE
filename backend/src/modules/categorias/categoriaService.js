@@ -23,6 +23,7 @@ import {
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
+import { renomearCategoriaNosProdutos } from '../produtos/nomesNoProduto.js';
 
 export const ENTIDADE_SEQUENCIA = 'Categoria';
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
@@ -204,6 +205,7 @@ export const atualizar = async (contexto, id, entrada) => {
 
     if (nomeAlterado && registro.nome) {
       await propagarNomePaiParaFilhas(tx, auth.clienteId, id, registro.nome);
+      await renomearCategoriaNosProdutos(tx, auth.clienteId, { de: anterior.nome, para: registro.nome });
     }
 
     const publica = comoCategoriaPublica(registro);

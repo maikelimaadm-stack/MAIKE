@@ -1756,3 +1756,30 @@ describe('Editar mantém o lote de onde saiu', () => {
     expect(posts(TRANSF)[0].body.itens[0].lotes).toEqual([{ estoque_lote_nota_id: 'lb', quantidade: '100' }]);
   });
 });
+
+describe('só com a ação "entrada", dentro do Layout (a trava por rótulo não vale no menu ⚡ nem nas janelas)', () => {
+  const montarNoLayout = async () => {
+    const { default: Pagina } = await import('@/pages/Estoque.jsx');
+    const { default: Layout } = await import('@/Layout');
+    const { BootSplashProvider } = await import('@/lib/bootSplashContext');
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/estoque']}>
+          <BootSplashProvider><Layout currentPageName="Estoque"><Pagina /></Layout></BootSplashProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('estoque-aba-movimentos', {}, { timeout: 5000 }));
+  };
+  it.each([false, true])('exclui a entrada pelo ⚡ da linha (celular: %s)', async (noCelular) => {
+    celular(noCelular);
+    await montarNoLayout();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ações do movimento nº 108' }, { timeout: 5000 }));
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Excluir' }));
+    const janela = await screen.findByTestId('janela-entrada-estoque');
+    digitar(await within(janela).findByTestId('entrada-exclusao-motivo'), 'lançada por engano');
+    await act(async () => fireEvent.click(within(janela).getByTestId('entrada-confirmar-exclusao')));
+    await waitFor(() => expect(posts('/estoque/entradas/e1/excluir')).toHaveLength(1));
+    expect(screen.queryByText(/Você não tem permissão para/)).toBeNull();
+  });
+});

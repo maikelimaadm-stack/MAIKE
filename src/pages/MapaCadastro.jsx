@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { cn } from "@/lib/utils";
@@ -12,6 +11,7 @@ import ImportarAreasDialog from "../components/mapa/importacaoAreas/ImportarArea
 import SelecaoAreasMapa from "../components/mapa/SelecaoAreasMapa";
 import TelaCadastroMapa from "../components/mapa/cadastro/TelaCadastroMapa";
 import AcoesEmLoteAreas from "../components/mapa/cadastro/AcoesEmLoteAreas";
+import { excluirVarios } from "../components/mapa/cadastro/excluirVarios";
 import {
   COLUNAS_AREAS,
   COLUNAS_LINHAS,
@@ -127,17 +127,15 @@ export default function MapaCadastro() {
   }, [queryClient]);
 
   const excluirAreas = useCallback(
-    async (ids) => {
-      for (const id of ids) {
-        try {
-          await mapaService.excluirArea(id, empresaSelecionadaId);
-          toast.success(t("maps.areaExcluida", "Área excluída!"));
-        } catch (error) {
-          // Decisão por código estável, nunca por substring da mensagem.
-          if (hasApiErrorCode(error, API_ERROR_CODES.MAPA_DELETE_BLOCKED)) toast.error(getApiErrorMessage(error));
-          else toast.error(getApiErrorMessage(error, t("maps.erroAoExcluirArea", "Erro ao excluir área")));
-        }
-      }
+    async (ids, itens) => {
+      await excluirVarios({
+        ids,
+        itens,
+        excluir: (id) => mapaService.excluirArea(id, empresaSelecionadaId),
+        excluido: t("maps.areaExcluida", "Área excluída!"),
+        // Decisão por código estável, nunca por substring da mensagem.
+        motivo: (error) => (hasApiErrorCode(error, API_ERROR_CODES.MAPA_DELETE_BLOCKED) ? getApiErrorMessage(error) : getApiErrorMessage(error, t("maps.erroAoExcluirArea", "Erro ao excluir área"))),
+      });
       invalidarAreas();
     },
     [empresaSelecionadaId, invalidarAreas],
@@ -154,29 +152,27 @@ export default function MapaCadastro() {
 
   const excluirPontos = useCallback(
     async (ids, itens) => {
-      for (const id of ids) {
-        try {
-          await mapaService.excluirPontoComCascata(id, empresaSelecionadaId, itens.find((item) => String(item.id) === String(id)) || null);
-          toast.success(t("maps.pontoExcluido", "Ponto excluído!"));
-        } catch (error) {
-          toast.error(getApiErrorMessage(error, t("maps.erroAoExcluirPonto", "Erro ao excluir ponto")));
-        }
-      }
+      await excluirVarios({
+        ids,
+        itens,
+        excluir: (id, item) => mapaService.excluirPontoComCascata(id, empresaSelecionadaId, item),
+        excluido: t("maps.pontoExcluido", "Ponto excluído!"),
+        motivo: (error) => getApiErrorMessage(error, t("maps.erroAoExcluirPonto", "Erro ao excluir ponto")),
+      });
       invalidarPontos();
     },
     [empresaSelecionadaId, invalidarPontos],
   );
 
   const excluirLinhas = useCallback(
-    async (ids) => {
-      for (const id of ids) {
-        try {
-          await mapaService.excluirLinha(id);
-          toast.success(t("maps.linhaExcluida", "Linha excluída!"));
-        } catch (error) {
-          toast.error(getApiErrorMessage(error, t("maps.erroAoExcluirLinha", "Erro ao excluir linha")));
-        }
-      }
+    async (ids, itens) => {
+      await excluirVarios({
+        ids,
+        itens,
+        excluir: (id) => mapaService.excluirLinha(id),
+        excluido: t("maps.linhaExcluida", "Linha excluída!"),
+        motivo: (error) => getApiErrorMessage(error, t("maps.erroAoExcluirLinha", "Erro ao excluir linha")),
+      });
       invalidarLinhas();
     },
     [invalidarLinhas],
@@ -242,6 +238,7 @@ export default function MapaCadastro() {
           titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["areas", empresaSelecionadaId, "cadastro"]}
+          empresaId={empresaSelecionadaId}
           carregar={carregarAreas}
           habilitado={!!empresaSelecionadaId}
           colunas={COLUNAS_AREAS}
@@ -297,6 +294,7 @@ export default function MapaCadastro() {
           titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["pontos", empresaSelecionadaId, "cadastro"]}
+          empresaId={empresaSelecionadaId}
           carregar={carregarPontos}
           habilitado={!!empresaSelecionadaId}
           colunas={COLUNAS_PONTOS}
@@ -348,6 +346,7 @@ export default function MapaCadastro() {
           titulo={t("maps.cadastroDeAreasPontosELinhas", "Cadastro de Áreas, Pontos e Linhas")}
           abas={abas}
           queryKey={["linhas", empresaSelecionadaId, "cadastro"]}
+          empresaId={empresaSelecionadaId}
           carregar={carregarLinhas}
           habilitado={!!empresaSelecionadaId}
           colunas={COLUNAS_LINHAS}

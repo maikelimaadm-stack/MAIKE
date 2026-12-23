@@ -253,7 +253,14 @@ const aplicarPendentes = (items, operacoes) => {
   operacoes.forEach((operacao) => {
     // D-PROD-337: a edição ou exclusão que o servidor RECUSOU não vale mais nas listas (ela espera a pessoa decidir na
     // janela Sincronização). Antes o valor recusado continuava pintado por cima do servidor, como se estivesse salvo.
-    if (operacao.operation !== "create" && operacao.quarentena?.codigo === CODIGO_RECUSADO_PELO_SERVIDOR) return;
+    // O mesmo vale para o CADASTRO recusado: ele não existe no servidor, então sai das listas e dos campos de escolha
+    // (só a cópia que o aparelho montou; se o servidor mandou um registro com esse id, é o dele que vale).
+    if (operacao.quarentena?.codigo === CODIGO_RECUSADO_PELO_SERVIDOR) {
+      if (operacao.operation !== "create") return;
+      const i = proximo.findIndex((item) => item?.id === operacao.data?.id && item?._isOffline);
+      if (i >= 0) proximo.splice(i, 1);
+      return;
+    }
     if (operacao.operation === "create") {
       // D-PROD-307: o registro criado offline também fica no cache: sem isto aparecia duas vezes.
       const i = proximo.findIndex((item) => item?.id === operacao.data?.id);
@@ -749,6 +756,21 @@ export const createOfflineEntityAdapter = ({
     ) ?? null;
 
   /**
+   * O cadastro deste registro que o servidor RECUSOU (ex.: nome repetido) e espera a pessoa. O servidor não o tem:
+   * editar corrige o próprio cadastro na fila e excluir o tira dela, em vez de voltar "não encontrado".
+   * @param {string} recordId @param {string|null|undefined} tenantId
+   */
+  const criacaoRecusadaDe = async (recordId, tenantId) =>
+    (await porta.listarFila()).find(
+      (item) =>
+        item.entity_name === entityName &&
+        item.operation === "create" &&
+        item.data?.id === recordId &&
+        item.quarentena?.codigo === CODIGO_RECUSADO_PELO_SERVIDOR &&
+        (tenantId === undefined || (item.cliente_id ?? null) === tenantId)
+    ) ?? null;
+
+  /**
    * D-PROD-316: edição deste registro ainda na fila (não retida). Com ela, a próxima edição entra
    * nela em vez de ir direto ao servidor (ordem e versão preservadas).
    * @param {string} nome @param {string} recordId @param {string|null|undefined} tenantId
@@ -891,6 +913,19 @@ export const createOfflineEntityAdapter = ({
       const { [CAMPO_VERSAO_ESPERADA]: versaoEsperada, ...dados } = dadosRecebidos ?? {};
       const empresaId = empresaIdParaEntidade(catalogoTenant, dados);
       const tenantId = tenantDe(tenantScoped);
+
+      // Cadastro recusado: a correção entra nele e ele volta a tentar, com ou sem internet.
+      // Com um evento do histórico em cada um (D-PROD-387), ele só volta a tentar e a edição segue abaixo, logo atrás.
+      const recusada = await criacaoRecusadaDe(recordId, tenantId);
+      if (recusada && doisEventos(dados, recusada.data)) {
+        await porta.atualizarNaFila(recusada.id, { quarentena: null, tentativas_com_erro: 0 });
+      } else if (recusada) {
+        const corrigido = { ...somarEdicao(recusada.data, dados), id: recordId, updated_date: new Date().toISOString(), _isOffline: true };
+        await porta.atualizarNaFila(recusada.id, { data: corrigido, quarentena: null, tentativas_com_erro: 0 });
+        emitirMudancaDeFila();
+        if (estaOnline()) pedirPassadaNaVez();
+        return corrigido;
+      }
 
       // D-PROD-308: com internet, mas a criação deste registro ainda está na fila (a rede caiu
       // ao criar): a edição entra na criação, em vez de ir a um servidor que pode não tê-lo.
@@ -1073,6 +1108,8 @@ export const createOfflineEntityAdapter = ({
     // Sem fila e sem remoção otimista: falha (offline, timeout, 4xx, 5xx)
     // propaga com cache e fila intactos; só o sucesso definitivo limpa o cache.
     adapter.delete = async (recordId) => {
+      const recusada = await criacaoRecusadaDe(recordId, tenantDe(tenantScoped));
+      if (recusada) return void (await excluirDaFilaDeEntidades(recusada.id));
       // D-PROD-308: a criação ainda na fila vai primeiro; se não subir, não exclui (o servidor
       // ainda não tem o registro, e a criação o recriaria depois).
       if (await criacaoPendenteDe(recordId, tenantDe(tenantScoped))) {
@@ -1096,6 +1133,10 @@ export const createOfflineEntityAdapter = ({
     adapter.delete = async (recordId) => {
       const empresaId = empresaIdParaEntidade(catalogoTenant);
       const tenantId = tenantDe(tenantScoped);
+
+      // Cadastro recusado: nunca chegou ao servidor, sai da fila com o que vinha atrás dele.
+      const recusada = await criacaoRecusadaDe(recordId, tenantId);
+      if (recusada) return void (await excluirDaFilaDeEntidades(recusada.id));
 
       // D-PROD-308: criação ainda na fila → caminho da fila (abaixo), mesmo com internet.
       if (estaOnline() && !(await criacaoPendenteDe(recordId, tenantId))) {

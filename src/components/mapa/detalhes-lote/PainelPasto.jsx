@@ -111,7 +111,7 @@ export default function PainelPasto({
       areaNome: dados?.areaNome || modelo?.area?.nome || "",
       setorNome: dados?.setorNome ?? setorNome ?? "",
       lotesDoPasto: Array.isArray(dados?.lotesDoPasto) ? dados.lotesDoPasto : [],
-      movimentacoes: Array.isArray(dados?.movimentacoes) ? dados.movimentacoes : [],
+      descansos: Array.isArray(dados?.descansos) ? dados.descansos : [],
       empresaId: dados?.empresaId ?? null,
       suplementacao: dados?.suplementacao ?? null,
       onAbrirCocho: dados?.onAbrirCocho ?? null,

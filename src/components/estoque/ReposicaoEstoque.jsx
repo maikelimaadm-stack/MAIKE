@@ -13,6 +13,7 @@ import { formatarQtd, semAcento } from "@/lib/estoqueConsultaRegras";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { excluirReposicaoEstoque, listarDepositosDoFiltro, listarReposicaoEstoque } from "@/services/estoqueConsultaService";
 import { t, tn } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 const OPCOES_SITUACAO = [
   { value: "TODOS", get label() { return t("inventory.todosOsPontos", "Todos os pontos"); } },
@@ -159,6 +160,8 @@ export default function ReposicaoEstoque({ empresaId, aba, onAba, podeAjuste }) 
   );
 
   return (
+    // O ponto de reposição segue a ação `ajuste` do servidor.
+    <AreaPermissaoExplicita>
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         workspaceTitle={t("common.estoque", "Estoque")}
@@ -179,5 +182,6 @@ export default function ReposicaoEstoque({ empresaId, aba, onAba, podeAjuste }) 
       />
       <JanelaPontoReposicao empresaId={empresaId} alvo={janela} onFechar={() => setJanela(null)} />
     </FiltrosDaTelaContext.Provider>
+    </AreaPermissaoExplicita>
   );
 }

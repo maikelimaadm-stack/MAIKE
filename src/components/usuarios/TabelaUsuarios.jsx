@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Shield, User, Lock } from "lucide-react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { getPermissionDisplayName } from "@/lib/userDisplayName";
+import { permissaoDoUsuario } from "@/services/sessionService";
 import { t } from "@/lib/i18n";
 
 export const USUARIOS_LIST_COLUNAS = [
@@ -33,33 +34,34 @@ export default function TabelaUsuarios({
   resetFiltersKey,
   onFiltersActiveChange,
 }) {
-  const getPermissaoUsuario = (userEmail) => permissoes.find((item) => item.user_email === userEmail);
+  const getPermissaoUsuario = (userEmail) => permissaoDoUsuario(permissoes, userEmail);
 
-  const getResumoAcesso = (userEmail) => {
-    const permissao = getPermissaoUsuario(userEmail);
-    if (!permissao) {
+  // G-16: a mesma regra de `permissaoEfetiva`: o administrador da fazenda entra em tudo; sem linha, em nada.
+  const temAcessoTotal = (usuario) =>
+    usuario?.papel_tenant === "administrador" || Boolean(getPermissaoUsuario(usuario?.email)?.is_admin);
+
+  const getResumoAcesso = (usuario) => {
+    const permissao = getPermissaoUsuario(usuario?.email);
+    if (temAcessoTotal(usuario)) {
       return { modulos: t("common.todos", "Todos"), telas: t("activities.todas", "Todas") };
     }
-    if (permissao.is_admin) {
-      return { modulos: t("common.todos", "Todos"), telas: t("activities.todas", "Todas") };
-    }
-    const telasVisiveis = (permissao.permissoes_telas || []).filter((item) => item.visualizar !== false).length;
+    const telasVisiveis = (permissao?.permissoes_telas || []).filter((item) => item.visualizar !== false).length;
     return {
-      modulos: String(permissao.modulos_permitidos?.length || 0),
+      modulos: String(permissao?.modulos_permitidos?.length || 0),
       telas: String(telasVisiveis),
     };
   };
 
   const getFieldValue = (usuario, colId) => {
     const permissao = getPermissaoUsuario(usuario.email);
-    const resumo = getResumoAcesso(usuario.email);
+    const resumo = getResumoAcesso(usuario);
     if (colId === "usuario") return getPermissionDisplayName(permissao, usuario);
     if (colId === "email") return usuario.email || "";
     if (colId === "perfil") return usuario.role === "admin" ? t("settings.admin", "Admin") : t("settings.usuario", "Usuário");
     if (colId === "nivel") {
-      if (permissao?.is_admin) return t("settings.administrador", "Administrador");
+      if (temAcessoTotal(usuario)) return t("settings.administrador", "Administrador");
       if (permissao) return t("settings.restrito", "Restrito");
-      return t("settings.acessoTotalPadrao", "Acesso total padrão");
+      return t("settings.semAcesso", "Sem acesso");
     }
     if (colId === "modulos") return resumo.modulos;
     if (colId === "telas") return resumo.telas;
@@ -69,7 +71,7 @@ export default function TabelaUsuarios({
   const renderCell = (usuario, colId) => {
     const permissao = getPermissaoUsuario(usuario.email);
     const isCurrentUser = currentUser?.email === usuario.email;
-    const resumo = getResumoAcesso(usuario.email);
+    const resumo = getResumoAcesso(usuario);
 
     if (colId === "usuario") {
       return (
@@ -96,7 +98,7 @@ export default function TabelaUsuarios({
       );
     }
     if (colId === "nivel") {
-      if (permissao?.is_admin) {
+      if (temAcessoTotal(usuario)) {
         return (
           <Badge variant="secondary" tom="info">
             <Shield className="w-3 h-3" />
@@ -114,7 +116,7 @@ export default function TabelaUsuarios({
       }
       return (
         <Badge variant="outline" tom="aviso">
-          {t("settings.acessoTotalPadrao", "Acesso total padrão")}
+          {t("settings.semAcesso", "Sem acesso")}
         </Badge>
       );
     }
@@ -209,7 +211,7 @@ export default function TabelaUsuarios({
             usuarios.map((usuario) => {
               const permissao = getPermissaoUsuario(usuario.email);
               const isCurrentUser = currentUser?.email === usuario.email;
-              const resumo = getResumoAcesso(usuario.email);
+              const resumo = getResumoAcesso(usuario);
               const rowId = usuario.id || usuario.email;
 
               return (

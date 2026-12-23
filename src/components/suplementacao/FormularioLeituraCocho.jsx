@@ -76,6 +76,7 @@ const cicloAbertoDoCocho = ({ ponto, eventos }) => {
  * O último ponto medido até o `dia`: o `saldo_ponto` do evento ou a leitura do cocho FORA da tolerância
  * (`leituraEhPontoMedido`) que o aparelho já tem e o evento em cache ainda não reflete (aguardando envio, ou o evento
  * não foi relido); vence a do dia mais recente (empate: a leitura). Nada até o dia → null (a conta parte da base).
+ * A do DIA do abastecimento não conta, como no servidor (`leiturasDoCiclo`): só pela data não se sabe se foi antes dele.
  * @param {{ ciclo: CicloDaLeitura, leituras: any[], pontoId: unknown, dia: string }} p
  * @returns {{ dia: string, kg: number } | null}
  */
@@ -83,7 +84,7 @@ const pontoMedidoAte = ({ ciclo, leituras, pontoId, dia }) => {
   const doEvento = ciclo.saldoPonto && ciclo.saldoPonto.dia <= dia ? ciclo.saldoPonto : null;
   const leitura = leiturasDoPonto(leituras, pontoId).find((l) => {
     const d = diaDe(l.data_leitura);
-    return d >= ciclo.inicio && d <= dia && leituraEhPontoMedido(l);
+    return d > ciclo.inicio && d <= dia && leituraEhPontoMedido(l);
   });
   const daLeitura = leitura ? { dia: diaDe(leitura.data_leitura), kg: Number(leitura.sobra_estimada_kg) } : null;
   if (!daLeitura) return doEvento;

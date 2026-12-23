@@ -96,7 +96,8 @@ function mapInitialToForm(initialData) {
     email: initialData.email ?? "",
     endereco: initialData.endereco ?? "",
     cidade: initialData.cidade ?? "",
-    estado: initialData.estado ?? "MT",
+    // Empresa gravada sem estado continua sem: o "MT" é só a sugestão da ficha nova.
+    estado: initialData.estado ?? "",
     cep: initialData.cep ?? "",
     observacoes: initialData.observacoes ?? "",
     logotipo_url: initialData.logotipo_url ?? "",
@@ -126,16 +127,21 @@ export default function FormularioEmpresa({
   const fusoInicial = initialData?.fuso_horario ?? "";
   const fusoAlterado = isExistingRecord && formData.fuso_horario !== fusoInicial && Boolean(formData.fuso_horario);
   const fusoExigeMotivo = fusoAlterado && Boolean(fusoInicial);
+  const enviando = useRef(false);
+  /** @returns {Promise<boolean>} o fuso foi gravado */
   const salvarFuso = async () => {
-    if (!onSalvarFuso || !fusoAlterado || salvandoFuso) return;
+    if (!onSalvarFuso || !fusoAlterado || salvandoFuso) return false;
     if (fusoExigeMotivo && motivoFuso.trim().length < 3) {
+      setActivePanel("contato");
       notifyWarning(t("common.atencao", "Atenção"), t("inventory.informeOMotivoDaTrocaDoFuso", "Informe o motivo da troca do fuso horário."));
-      return;
+      return false;
     }
     setSalvandoFuso(true);
     try {
-      await onSalvarFuso({ fuso_horario: formData.fuso_horario, ...(fusoExigeMotivo ? { motivo: motivoFuso.trim() } : {}) });
+      const gravou = await onSalvarFuso({ fuso_horario: formData.fuso_horario, ...(fusoExigeMotivo ? { motivo: motivoFuso.trim() } : {}) });
+      if (gravou === false) return false;
       setMotivoFuso("");
+      return true;
     } finally {
       setSalvandoFuso(false);
     }
@@ -176,9 +182,9 @@ export default function FormularioEmpresa({
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (readOnly) return;
+    if (readOnly || enviando.current) return;
     if (!formData.apelido?.trim() || !formData.nome?.trim()) {
       const missing = [];
       if (!formData.apelido?.trim()) missing.push("apelido");
@@ -203,6 +209,21 @@ export default function FormularioEmpresa({
       cep: formData.cep?.toUpperCase(),
       observacoes: formData.observacoes?.toUpperCase(),
     }, { criacao: !isExistingRecord });
+    // O fuso muda por rota própria: o Salvar da ficha grava os dois, ou devolve o campo ao que está gravado.
+    if (salvandoFuso) {
+      // O "Salvar fuso" já está a caminho.
+    } else if (fusoAlterado && onSalvarFuso) {
+      enviando.current = true;
+      const gravou = await salvarFuso().finally(() => {
+        enviando.current = false;
+      });
+      if (!gravou) return;
+    } else if (isExistingRecord && formData.fuso_horario !== fusoInicial) {
+      if (fusoAlterado) {
+        notifyWarning(t("common.atencao", "Atenção"), t("inventory.fusoNaoMudouSoOAdministrador", "O fuso horário continua o mesmo: só o administrador altera."));
+      }
+      setFormData((prev) => ({ ...prev, fuso_horario: fusoInicial }));
+    }
     onSubmit(dataToSubmit);
   };
 

@@ -21,7 +21,7 @@ import {
   excluirTipoPorId,
 } from './tipoTarefaRepository.js';
 import {
-  propagarNomeTipoTarefa,
+  propagarTipoTarefa,
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { tipoAtividadeAtivoParaTarefa } from '../tiposAtividade/tipoAtividadeService.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
@@ -218,8 +218,8 @@ export const atualizar = async (contexto, id, entrada) => {
       ? await atualizarTipoPorId(tx, auth.clienteId, id, campos)
       : anterior;
 
-    if (campos.nome_tipo && campos.nome_tipo !== anterior.nome_tipo) {
-      await propagarNomeTipoTarefa(tx, auth.clienteId, id, String(registro.nome_tipo));
+    if (registro.nome_tipo !== anterior.nome_tipo || registro.grupo_atividade_id !== anterior.grupo_atividade_id) {
+      await propagarTipoTarefa(tx, auth.clienteId, registro);
     }
 
     const publico = comoTipoPublico(registro);

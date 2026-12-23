@@ -11,30 +11,9 @@
  * Com a fazenda, também força o refresh do cache do Mapa e dispara o evento "atualizar-mapa".
  */
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
+import { ehConsultaDeEstoque } from "@/lib/consultasDeEstoque";
 
-/** Primeiro pedaço das chaves antigas do Mapa e da suplementação. */
-const CHAVES_ANTIGAS = [
-  "estoque-lotes-transferencia",
-  "saldo-deposito",
-  "lotes-nota-suplementacao",
-  "movimentacoes",
-  "historico-deposito",
-  "movimentacoes-deposito-detalhe",
-  "mapa-estoque-lotes",
-];
-
-/**
- * A consulta mostra algo do estoque físico?
- * @param {unknown} chave
- */
-export const ehConsultaDeEstoque = (chave) => {
-  if (!Array.isArray(chave)) return false;
-  const [a, b] = chave;
-  if (a === "estoque" || a === "produtos") return true;
-  if (CHAVES_ANTIGAS.includes(/** @type {string} */ (a))) return true;
-  if (a === "lancamentos-financeiros-gestao" && (b === "opcoes" || b === "saldos")) return true;
-  return a === "mapa-cache" && b === "estoqueLotes";
-};
+export { ehConsultaDeEstoque };
 
 /**
  * @param {{ invalidateQueries: (filtro: { predicate: (q: { queryKey: unknown }) => boolean }) => Promise<unknown> }} queryClient

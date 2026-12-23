@@ -58,6 +58,7 @@ describe("M3 — setas do calendário respeitam o limite", () => {
     const onChange = vi.fn();
     render(<B1DatePicker value="2027-06-14" max="2027-06-15" onChange={onChange} data-testid="dia" />);
     const campo = screen.getByTestId("dia");
+    fireEvent.click(campo); // a seta só anda com o calendário aberto
     fireEvent.keyDown(campo, { key: "ArrowDown" });
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.keyDown(campo, { key: "ArrowUp" });

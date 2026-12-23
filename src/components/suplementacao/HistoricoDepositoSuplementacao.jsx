@@ -11,6 +11,7 @@ import { CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO, MENSAGEM_ESTORNO_SUSPEN
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { comSaldoSemExcluidos } from "@/lib/estoqueSaldoSemExcluidos";
 import { textoDaUnidadeDigitada } from "@/lib/unidadeLancamentoRegras";
+import { rotuloDoMovimento } from "@/lib/estoqueConsultaRegras";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 import { dinheiroNaTela, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
@@ -23,13 +24,15 @@ function formatObsKgPtBR(obs) {
   });
 }
 
-function getLabelTipoDetalhado(tipo) {
+/** Os tipos do cocho e da transferência na frase deste histórico; os outros (compra, saída, ajuste…), como na tela do Estoque. */
+function getLabelTipoDetalhado(mov) {
   const map = {
     transferencia_recebida: t("livestock.entradaTransferencia", "Entrada (transferência)"),
     transferencia_enviada: t("livestock.saidaTransferencia", "Saída (transferência)"),
     suplementacao: t("livestock.saidaSuplementacao", "Saída (suplementação)"),
+    devolucao_suplementacao: t("livestock.entradaDevolucaoDoCocho", "Entrada (devolução do cocho)"),
   };
-  return map[tipo] || tipo || "-";
+  return map[mov.tipo_detalhado] || rotuloDoMovimento({ tipo_detalhado: mov.tipo_detalhado, origem_sistema: mov.origem_sistema, tipo: mov.tipo_movimentacao });
 }
 
 /**
@@ -199,7 +202,7 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
             selos={
               <>
                 <SeloHistorico tom="data">{dataDisplay}</SeloHistorico>
-                <SeloHistorico>{getLabelTipoDetalhado(movimentacao.tipo_detalhado)}</SeloHistorico>
+                <SeloHistorico>{getLabelTipoDetalhado(movimentacao)}</SeloHistorico>
                 {movimentacao._aguardandoEnvio ? <SeloHistorico>{t("livestock.aguardandoEnvio", "Aguardando envio")}</SeloHistorico> : null}
               </>
             }

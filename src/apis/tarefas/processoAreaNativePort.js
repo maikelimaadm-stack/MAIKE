@@ -322,6 +322,8 @@ export const registrarEnvioDaAtividade = () =>
     independente: true,
     rotulo: (p) => [p?.tela?.tipo_nome || 'Atividade', p?.tela?.onde_nome, String(p?.corpo?.data ?? '').split('-').reverse().join('/')].filter(Boolean).join(' · '),
     consultas: ['lancar-atividade'],
+    // O que saiu do depósito: o mapa e o Estoque releem o saldo quando o registro sobe.
+    atualiza: ['movimentacaoEstoque', 'estoqueLotes'],
     enviar: (p, { operationId }) => enviarAtividade(p, operationId),
   });
 registrarEnvioDaAtividade();
@@ -393,15 +395,16 @@ export const processoAreaPort = Object.freeze({
 
   // ── ATIVIDADES-E1: as opções do formulário (produtos ativos da fazenda; depósitos ativos). ──
 
-  /** @param {string} empresaId @param {string} [q] */
-  opcoesProdutos: (empresaId, q) =>
+  /** @param {string} empresaId @param {string|null} [cursor] */
+  opcoesProdutos: (empresaId, cursor = null) =>
     nativeRequest(
-      `${CAMINHO}/opcoes/produtos?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(q ? { q } : {}) }).toString()}`,
+      `${CAMINHO}/opcoes/produtos?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(cursor ? { cursor: String(cursor) } : {}) }).toString()}`,
       { autenticado: true },
       ctx('opcoesProdutosProcessoArea')
     ),
 
-  opcoesLocais: () => nativeRequest(`${CAMINHO}/opcoes/locais?limit=100`, { autenticado: true }, ctx('opcoesLocaisProcessoArea')),
+  /** @param {string|null} [cursor] */
+  opcoesLocais: (cursor = null) => nativeRequest(`${CAMINHO}/opcoes/locais?${new URLSearchParams({ limit: '100', ...(cursor ? { cursor: String(cursor) } : {}) }).toString()}`, { autenticado: true }, ctx('opcoesLocaisProcessoArea')),
 
   // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura inicial da máquina na data. ──
 

@@ -2,6 +2,7 @@ import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroRapidoSheet from "@/components/common/CadastroRapidoSheet";
 import FormularioSetor, { FORMULARIO_SETOR_ID } from "@/components/setores/FormularioSetor";
+import { invalidarSetores } from "@/components/setores/invalidarSetores";
 import { criarSetor } from "@/services/setorService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
@@ -20,11 +21,7 @@ export default function CadastroRapidoSetor({ open, onClose, empresaId, nomeInic
     setSalvando(true);
     try {
       const criado = await criarSetor(dados, { empresaId });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["setores"] }),
-        queryClient.invalidateQueries({ queryKey: ["setores-por-area"] }),
-        queryClient.invalidateQueries({ queryKey: ["areas-por-setor"] }),
-      ]);
+      await invalidarSetores(queryClient);
       notifySuccess(t("common.sucesso", "Sucesso"), t("maps.setorCadastrado", "Setor cadastrado"));
       onCreated(criado);
       onClose();

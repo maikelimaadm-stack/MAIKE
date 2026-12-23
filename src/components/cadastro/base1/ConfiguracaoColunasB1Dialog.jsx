@@ -181,6 +181,7 @@ export default function ConfiguracaoColunasB1Dialog({
     };
     return (
       <MobileSheet
+        permissaoExplicita
         open
         onClose={onFechar}
         label={titulo}
@@ -367,7 +368,7 @@ export default function ConfiguracaoColunasB1Dialog({
   );
 
   return createPortal(
-    <div className={cn("b1ref cadastro-b1", portalSkin && "b1-portal-compras")}>
+    <div data-permissao-explicita="" className={cn("b1ref cadastro-b1", portalSkin && "b1-portal-compras")}>
       <div className="mdl">
         <div className="mdlc mk-config-dialog" ref={dialogo} role="dialog" aria-modal="true" aria-label={titulo}>
           <div className="mdl-h">

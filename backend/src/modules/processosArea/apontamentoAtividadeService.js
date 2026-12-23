@@ -78,6 +78,7 @@ import {
 } from './apontamentoRecursos.js';
 import { operadorDoLancamento } from './operadorLancamento.js';
 import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
+import { exigirDataAteOsRegistros } from './servicoAoMudarData.js';
 import { dadosDoApontamento, nomeNaLixeira } from './dadosParaLixeira.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
@@ -572,6 +573,7 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
     const concluiu = entrada.concluiu_etapa !== undefined ? entrada.concluiu_etapa === true : apontamento.concluiu_etapa;
     const outros = etapa.apontamentos.filter((a) => a.id !== apontamento.id);
     validarApontamento({ processo, etapa, outros, hoje, data, quantidade, concluiu, medidoEm: apontamento.medido_em });
+    await exigirDataAteOsRegistros(tx, auth.clienteId, apontamento.id, comoDataPura(apontamento.data), data);
     // Sem `produtos` no corpo, as linhas ficam: a data delas é a do apontamento, então a data não muda.
     if (!trocaProdutos && vigentes.length && data !== comoDataPura(apontamento.data)) {
       throw processoAreaInvalido('data_com_produto', { etapa: etapa.ordem, etapa_id: etapa.id });

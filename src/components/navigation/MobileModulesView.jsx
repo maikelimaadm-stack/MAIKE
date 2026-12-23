@@ -6,6 +6,7 @@ import { ChevronRight, Folder, Search, X } from "lucide-react";
 import { ICONE_DO_MODULO } from "@/lib/icones/iconesDoSistema";
 import { createPageUrl } from "@/utils";
 import { flattenMenuPages, gruposDeTelas } from "@/lib/menuConfig";
+import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
 import { t } from "@/lib/i18n";
 
 /**
@@ -23,7 +24,7 @@ export const iconeDoModulo = (/** @type {string | null | undefined} */ id) =>
     (id && ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (id)]) || Folder
   );
 
-const contarTelas = (n) => `${n} ${n === 1 ? "tela" : "telas"}`;
+const contarTelas = (/** @type {number} */ n) => t("navigation.contagemDeTelas", { one: "{{count}} tela", other: "{{count}} telas" }, { count: n });
 
 /**
  * Tela de Módulos do celular — aberta pela aba "Módulos" da barra inferior ou
@@ -55,7 +56,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
   React.useEffect(() => liberarTela, []);
   // D-PROD-427: o voltar do Android: de um módulo para todos os módulos; de todos os módulos, fecha.
   useVoltar(() => onVoltar?.(), { ativo: Boolean(onVoltar), camada: raizRef });
-  const termo = busca.trim().toLowerCase();
+  const termo = busca.trim();
 
   const modulos = React.useMemo(
     () =>
@@ -77,7 +78,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
   const modulo = moduloId ? modulos.find((m) => m.id === moduloId) || null : null;
   const resultados = termo
     ? modulos.flatMap((m) =>
-        m.pages.filter((p) => p.title.toLowerCase().includes(termo)).map((p) => ({ ...p, moduleTitle: m.title })),
+        m.pages.filter((p) => achaNaPesquisa(p.title, termo)).map((p) => ({ ...p, moduleTitle: m.title })),
       )
     : [];
 

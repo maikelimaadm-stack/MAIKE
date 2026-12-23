@@ -11,3 +11,6 @@ export const versaoVista = (registro) =>
   registro && !registro._isOffline && typeof registro.updated_date === 'string' && registro.updated_date
     ? { versao_esperada: registro.updated_date }
     : {};
+
+/** A gravação foi recusada porque outra pessoa alterou o registro depois que esta o abriu? @param {any} erro */
+export const alteradoPorOutraPessoa = (erro) => erro?.code === 'REGISTRO_VERSAO_CONFLITO';
