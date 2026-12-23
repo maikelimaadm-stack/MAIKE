@@ -9,7 +9,7 @@
 import { ordenarDependencias } from '../plataforma/index.js';
 import { podeEditarCampo, podeVerCampo } from './acesso.js';
 import { ehObjeto, semAcento, iguais, textoEstavel } from './constantes.js';
-import { campoIndexado, camposVivos, dependenciasDosCampos } from './definicao.js';
+import { campoDe, campoIndexado, camposVivos, dependenciasDosCampos } from './definicao.js';
 import { contaDoCampo, motorDe } from './motor.js';
 import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
 
@@ -163,6 +163,17 @@ export const mudancasSemPermissao = (def, entrada, antigos, grupos) => {
     const eram = new Map(linhas(antes[c.id]).map((l) => [l.linha_id, l.valores]));
     return linhas(entrada[c.id]).flatMap((l) => presos.filter((/** @type {any} */ f) => mudou(f, l.valores?.[f.id], eram.get(l.linha_id)?.[f.id], !eram.has(l.linha_id))).map((/** @type {any} */ f) => falha(f, { campo: c.id, linha: l.linha_id, item: f.id })));
   });
+};
+
+/**
+ * A versão de hoje, com os campos que a `antiga` ainda usava e que foram retirados depois: a restrição que o campo tinha ao
+ * sair vale para quem chega com a versão antiga.
+ * @param {Record<string, any>} hoje @param {Record<string, any>} antiga @returns {Record<string, any>}
+ */
+export const comRetirados = (hoje, antiga) => {
+  const vivos = camposVivos(hoje);
+  const retirados = camposVivos(antiga).filter((c) => !vivos.some((x) => x.id === c.id)).map((c) => ({ ...(campoDe(hoje, String(c.id)) ?? c), aposentado: false }));
+  return { ...hoje, campos: [...vivos, ...retirados] };
 };
 
 /**

@@ -147,6 +147,34 @@ describe('no serviço', () => {
     expect(await recusa(gravar(semGrupo, { c_registro: '1', c_dose: '3' }, { versao: 1 }))).toBe('extras_invalidos');
     expect(await recusa(gravar(dono, { c_registro: '1' }, { versao: 2 }))).toBe('extras_invalidos');
   });
+  it('o cadastro que o campo põe sozinho é relido: vale o nome de hoje, e o de fora não entra', async () => {
+    const com = (padrao, o = {}) => { const d = camposDoProduto(); Object.assign(d.campos.find((c) => c.id === 'c_fornecedor'), { padrao, ...o }); return d; };
+    const d = await publicada(com({ id: 'f1', rotulo: 'mentira' }));
+    expect((await gravar(dono, { c_registro: '1' })).guardar).toMatchObject({ c_fornecedor: { id: 'f1', rotulo: 'Agro Sul' } });
+    expect((await gravar(dono, { c_registro: '1', c_fornecedor: null })).guardar).not.toHaveProperty('c_fornecedor');
+    expect((await gravar(dono, { c_registro: '2' }, { novo: false, antes: { c_registro: '1' } })).guardar).toEqual({ c_registro: '2' });
+    const troca = async (x, numero, dados) => {
+      const { definicao } = await defs.alterar(dono, { id: d.id, versao: x.versao, alteracoes: [{ op: 'alterar_campo', campo: 'c_fornecedor', dados }] });
+      return [await paraTodos(definicao.id), numero];
+    };
+    const [d2] = await troca(d, 2, { padrao: { id: 'de-outro-cliente', rotulo: 'Forjado' } });
+    expect((await gravar(dono, { c_registro: '1' }, { versao: 2 })).guardar).toEqual({ c_registro: '1' });
+    await troca(d2, 3, { obrigatorio: true });
+    expect(await recusa(gravar(dono, { c_registro: '1' }, { versao: 3 }))).toBe('extras_invalidos');
+  });
+  it('campo que virou restrito e depois foi retirado segue restrito para quem chega com a versão antiga', async () => {
+    const d = await publicada();
+    const { definicao } = await defs.alterar(dono, { id: d.id, versao: d.versao, alteracoes: [{ op: 'alterar_campo', campo: 'c_fornecedor', dados: { grupo_acesso: 'g_custo' } }] });
+    const d2 = await paraTodos(definicao.id);
+    await paraTodos((await defs.alterar(dono, { id: d.id, versao: d2.versao, alteracoes: [{ op: 'remover_campo', campo: 'c_fornecedor' }] })).definicao.id);
+    const antes = { c_registro: '1', c_fornecedor: { id: 'f2', rotulo: 'Agro Norte' } };
+    const semGrupo = acesso({ gruposDoModulo: () => ({}) });
+    expect(await recusa(gravar(semGrupo, { c_fornecedor: { id: 'f1' } }, { novo: false, antes }))).toBe('extras_invalidos');
+    const r = await gravar(dono, { c_fornecedor: { id: 'f1' } }, { novo: false, antes });
+    expect(r.guardar).toMatchObject({ c_fornecedor: { id: 'f1', rotulo: 'Agro Sul' } });
+    expect(r.mudanca.antes['Fornecedor principal']).toBe('(acesso restrito)');
+    expect(JSON.stringify(r.mudanca)).not.toContain('Agro');
+  });
   it('desativada, os campos somem da tela, e o que já estava a caminho entra', async () => {
     const d = await publicada();
     await defs.mudarSituacao(dono, { id: d.id, versao: d.versao, situacao: 'desativado' });

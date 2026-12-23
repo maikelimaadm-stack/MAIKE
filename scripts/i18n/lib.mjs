@@ -13,6 +13,7 @@ export const DOMINIOS = Object.freeze([
   'reports', 'settings', 'validation', 'notifications', 'errors', 'status', 'sync', 'units', 'countries',
   'studio', // D-PROD-743
   'automation', // D-PROD-737
+  'importer', // D-PROD-739
 ]);
 export const IDIOMAS_TRADUZIDOS = Object.freeze(['en-US', 'es-419']);
 export const PASTA_CATALOGOS = 'src/lib/i18n/catalogos';

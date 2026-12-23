@@ -97,3 +97,32 @@ export const lerVinculos = async (def, entrada, antes, acesso, a, empresaId, amb
   }
   return { valores, copias, avisos };
 };
+
+/**
+ * A mesma definição, com o cadastro que ela põe sozinha num registro novo relido como se a pessoa o tivesse escolhido. O que
+ * não existe mais, é de outra fazenda ou não está liberado sai: o campo começa vazio.
+ * @param {any} def @param {Record<string, any>} entrada @param {boolean} novo @param {Acesso} acesso @param {Armazem} a @param {string} empresaId @param {string} ambiente
+ */
+export const comPadroesRelidos = async (def, entrada, novo, acesso, a, empresaId, ambiente) => {
+  const temPadrao = (/** @type {Record<string, any>} */ c) => c.tipo === 'vinculo' && c.aposentado !== true && !vazio(c.padrao) && typeof c.padrao === 'object';
+  /** @param {any} onde @param {Record<string, any>} campo @param {Record<string, any>} junto */
+  const reler = async (onde, campo, junto) => {
+    try {
+      const { valores } = await lerVinculos(onde, { ...junto, [campo.id]: campo.padrao }, {}, acesso, a, empresaId, ambiente);
+      return { ...campo, padrao: valores[campo.id] };
+    } catch (e) {
+      if (!(e instanceof RecusaDoStudio)) throw e;
+      return { ...campo, padrao: null };
+    }
+  };
+  const campos = [];
+  for (const c of def.campos ?? []) {
+    if (temPadrao(c) && novo && entrada[c.id] === undefined) campos.push(await reler(def, c, entrada));
+    else if (c.tipo === 'subtabela' && c.aposentado !== true && Array.isArray(entrada[c.id]) && (c.campos ?? []).some(temPadrao)) {
+      const doItem = [];
+      for (const f of c.campos) doItem.push(temPadrao(f) ? await reler({ campos: [{ ...f, restrito_por: undefined }] }, f, {}) : f);
+      campos.push({ ...c, campos: doItem });
+    } else campos.push(c);
+  }
+  return { ...def, campos };
+};

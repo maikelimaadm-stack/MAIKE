@@ -9,11 +9,10 @@
 
 import { TIPO_EXTENSAO, campoExtra, chaveDaExtensao, extrasParaGuardar, extrasVisiveis, moduloDaExtensao, mudancaDosExtras } from '../extensao.js';
 import { iguais } from '../constantes.js';
-import { camposVivos } from '../definicao.js';
-import { foraDaRegra, mudancasSemPermissao, prepararRegistro } from '../registro.js';
+import { comRetirados, foraDaRegra, mudancasSemPermissao, prepararRegistro } from '../registro.js';
 import { podeVerCampo } from '../acesso.js';
 import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
-import { lerVinculos } from './vinculos.js';
+import { comPadroesRelidos, lerVinculos } from './vinculos.js';
 
 /** @typedef {import('./porta.js').Acesso} Acesso @typedef {import('./porta.js').Armazem} Armazem @typedef {import('./porta.js').LinhaDaDefinicao} LinhaDaDefinicao @typedef {import('./porta.js').LinhaDaVersao} LinhaDaVersao */
 /** @typedef {{ d: LinhaDaDefinicao, atual: LinhaDaVersao, grupos: import('../acesso.js').GruposDaPessoa, acesso: Acesso, alvo: string }} ExtensaoAberta */
@@ -55,14 +54,16 @@ export const prepararExtras = async (a, x, p) => {
   // Desativada depois de a pessoa preencher: o valor fica guardado, sem aparecer. Fora da fazenda, nunca esteve no formulário.
   if (!daFazenda(x, p.empresaId)) throw new RecusaDoStudio('extras_indisponiveis', 'os campos a mais deste cadastro não estão em uso nesta fazenda');
   const [def, defAtual] = [moduloDaExtensao(feita.documento), moduloDaExtensao(atual.documento)];
-  const negados = feita === atual ? [] : mudancasSemPermissao(defAtual, p.valores, p.novo ? null : p.antes, grupos);
+  // Campo preenchido na versão antiga e retirado depois segue com a restrição de quando saiu, aqui e no histórico.
+  const comOsDeAntes = feita === atual ? defAtual : comRetirados(defAtual, def);
+  const negados = feita === atual ? [] : mudancasSemPermissao(comOsDeAntes, p.valores, p.novo ? null : p.antes, grupos);
   if (negados.length) invalidos(negados);
 
   // Cadastro de todas as fazendas: o que ele cita também é de todas, e o dia é o da primeira fazenda da conta.
   const fazenda = p.empresaId ?? acesso.fazendaPadrao();
   const { valores: entrada } = await lerVinculos(def, p.valores, p.antes, acesso, a, fazenda, 'real');
   const ctx = { grupos, anteriores: p.novo ? null : p.antes, hoje: acesso.hoje(fazenda, p.agora), agora: p.agora, usuario: acesso.usuario };
-  const r = prepararRegistro(def, entrada, ctx);
+  const r = prepararRegistro(await comPadroesRelidos(def, p.valores, p.novo, acesso, a, fazenda, 'real'), entrada, ctx);
   if (!r.ok) invalidos(r.erros);
   let { valores } = r;
   if (feita !== atual) {
@@ -73,11 +74,9 @@ export const prepararExtras = async (a, x, p) => {
     valores = { ...valores, ...hoje.valores };
   }
   const guardar = extrasParaGuardar(valores);
-  // Campo preenchido na versão antiga e retirado depois também aparece no histórico.
-  const retirados = camposVivos(feita.documento).filter((c) => !campoExtra(atual.documento, String(c.id)));
   return {
     guardar, mudou: !iguais(guardar ?? {}, extrasParaGuardar(p.antes) ?? {}),
-    mudanca: mudancaDosExtras({ campos: [...camposVivos(atual.documento), ...retirados] }, p.antes, valores, { so_nomes: p.so_nomes }),
+    mudanca: mudancaDosExtras(comOsDeAntes, p.antes, valores, { so_nomes: p.so_nomes }),
   };
 };
 
