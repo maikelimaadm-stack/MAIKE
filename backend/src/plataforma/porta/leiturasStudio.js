@@ -25,13 +25,18 @@ const indiceAtrasado = async (db, cliente_id, m) => {
 };
 const meiaNoite = (/** @type {string} */ dia) => new Date(`${dia}T00:00:00.000Z`);
 
-/** Os módulos que a pessoa vê nesta fazenda, com o documento em vigor. @param {any} tx @param {any} contexto @param {string} empresaId */
+/**
+ * Os módulos que a pessoa vê nesta fazenda, com o documento em vigor. Sem fazenda (montar ou publicar, que valem para o
+ * cliente inteiro), os que ela vê em alguma. @param {any} tx @param {any} contexto @param {string|null} empresaId
+ */
 const modulosDe = async (tx, contexto, empresaId) => {
-  const acesso = acessoDoStudio(await lerAcesso(contexto, tx));
+  const pessoa = await lerAcesso(contexto, tx);
+  const acesso = acessoDoStudio(pessoa);
+  const onde = empresaId ? [empresaId] : pessoa.empresas.map((e) => e.id);
   if (!studioLigadoPara(acesso.usuario.id) || !(await temTabelasDoStudio(tx))) return { acesso, modulos: [] };
   const cliente_id = acesso.clienteId;
   const definicoes = (await tx.definicao.findMany({ where: { cliente_id, tipo: 'modulo', situacao: 'publicado', versao_real: { not: null } }, select: { id: true, tipo: true, nome: true, situacao: true, versao: true, versao_teste: true, versao_real: true, acesso: true }, orderBy: [{ nome: 'asc' }, { id: 'asc' }] }))
-    .filter((/** @type {any} */ d) => recebe(d, acesso, empresaId, 'real') && acesso.acoesDoModulo(d.id).includes('visualizar'));
+    .filter((/** @type {any} */ d) => onde.some((e) => recebe(d, acesso, e, 'real')) && acesso.acoesDoModulo(d.id).includes('visualizar'));
   const versoes = definicoes.length ? await tx.definicaoVersao.findMany({ where: { cliente_id, OR: definicoes.map((/** @type {any} */ d) => ({ definicao_id: d.id, numero: d.versao_real })) }, select: { definicao_id: true, numero: true, documento: true } }) : [];
   return { acesso, modulos: definicoes.map((/** @type {any} */ d) => ({ id: d.id, versao: d.versao_real, documento: versoes.find((/** @type {any} */ v) => v.definicao_id === d.id)?.documento })).filter((/** @type {any} */ m) => m.documento) };
 };
@@ -39,7 +44,8 @@ const modulosDe = async (tx, contexto, empresaId) => {
 /**
  * As fontes `studio.<id>` de uma pessoa numa fazenda, no contrato das fontes calculadas. Os cancelados ficam de fora.
  * Não levam `exige`: a lista já é só do que ela pode ver, e a leitura só vale para o cliente e a fazenda em que nasceu.
- * @param {any} tx @param {any} contexto @param {string} empresaId
+ * Sem fazenda, servem para conferir um documento, nunca para ler. `exportavel`: ela pode tirar os registros do sistema.
+ * @param {any} tx @param {any} contexto @param {string|null} empresaId
  */
 export const fontesDoStudio = async (tx, contexto, empresaId) => {
   const { acesso, modulos } = await modulosDe(tx, contexto, empresaId);
@@ -82,7 +88,7 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
         depois = pagina[pagina.length - 1].id;
       }
     };
-    return Object.freeze({ ...fonte, ler });
+    return Object.freeze({ ...fonte, exportavel: acesso.acoesDoModulo(m.id).includes('exportar'), ler });
   });
 };
 

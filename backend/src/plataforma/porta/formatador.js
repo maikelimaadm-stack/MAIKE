@@ -4,7 +4,7 @@
  */
 import { LOCALES, casasDaMoeda, localeSuportado } from '../../modules/financeiro/financeiroCatalogo.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
-import { ehNumerico, lerGrandeza } from '../../../../compartilhado/plataforma/index.js';
+import { ehNumerico, lerGrandeza, unidadeEscrita } from '../../../../compartilhado/plataforma/index.js';
 import { unidadeDoValor } from '../automacoes/situacoes.js';
 
 const CASAS_NO_TEXTO = 2;
@@ -21,7 +21,7 @@ export const criarFormatador = ({ locale, moeda, fuso }) => {
       const casas = dinheiro ? casasDaMoeda(qual) ?? 2 : Math.min(campo.casas ?? 0, CASAS_NO_TEXTO);
       // O número vai como texto: a conta exata não passa por ponto flutuante.
       const numero = new Intl.NumberFormat(locale, { ...latino, ...(dinheiro && casasDaMoeda(qual) !== null ? { style: 'currency', currency: qual, minimumFractionDigits: casas } : {}), maximumFractionDigits: casas }).format(/** @type {any} */ (String(valor)));
-      const unidade = dinheiro ? '' : unidadeDoValor(campo, linha);
+      const unidade = dinheiro ? '' : unidadeEscrita(unidadeDoValor(campo, linha));
       return unidade ? `${numero} ${unidade}` : numero;
     }
     if (campo.tipo === 'data') return dia.format(new Date(`${valor}T00:00:00Z`));

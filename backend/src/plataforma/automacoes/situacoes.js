@@ -42,7 +42,7 @@ const porModulo = (fatos, existe) => {
  */
 export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], hoje = f.hoje, sem_limite = false }) => {
   const { olhar } = doc;
-  const { catalogo, indicadores } = porta.oQueExiste();
+  const { catalogo, indicadores } = porta.oQueExiste(pessoa);
   const achar = (/** @type {any[]} */ linhas) => {
     const situacoes = encontrar(doc, linhas, { existe, hoje });
     if (!sem_limite && situacoes.length > LIMITE_DE_SITUACOES) throw new ErroPlataforma('CONDICAO_LARGA', `${situacoes.length} registros ao mesmo tempo; aperte a condição (até ${LIMITE_DE_SITUACOES})`);

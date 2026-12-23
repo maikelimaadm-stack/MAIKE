@@ -51,7 +51,7 @@ export const portaDoStudio = Object.freeze({
       // O que uma automação ou um relatório pode citar é o que ESTA pessoa vê e faz: quem publica não passa da própria permissão.
       /** @type {Promise<any>|null} */
       let existe = null;
-      const contextoDaPessoa = async () => ({ existe: await (existe ??= portaMaike.existeParaPublicar(g.acesso)) });
+      const contextoDaPessoa = async () => ({ existe: await (existe ??= portaMaike.comModulos(g.acesso, contexto, null, g.tx).then(portaMaike.existeParaPublicar)) });
       return fazer({ ...criarArmazemDoBanco({ ...g, listarCadastro: listar }, PECAS), contexto: contextoDaPessoa }, acessoDoStudio(g.acesso));
     }),
   }),

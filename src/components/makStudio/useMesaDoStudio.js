@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirConjunto, faltaTestar, fraseDaRecusa, guardarRascunho, listarDoStudio, publicarConjunto } from "@/services/makStudioService";
+import { CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
 import { CHAVE_DO_USO } from "@/services/usoDoStudioService";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { hojeNoFuso } from "@/lib/diaCivil";
@@ -78,7 +79,7 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     try {
       const feitas = await guardarRascunho({ operacao: operacao.current, empresaId, pecas });
       const id = linha?.id ?? (feitas.find((f) => f.definicao.tipo === "modulo") ?? feitas[0]).definicao.id;
-      await Promise.all([CHAVE_DO_STUDIO, CHAVE_DO_USO].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
+      await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
       aoGuardar(id);
       return { lancado: true, id };
     } catch (e) {
@@ -139,7 +140,7 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     } catch (e) {
       return { ok: false, motivo: "recusado", mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
     } finally {
-      await Promise.all([CHAVE_DO_STUDIO, CHAVE_DO_USO].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
+      await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
       setGuardando(false);
     }
   })()), [linha, guardar, empresaId, cliente]);

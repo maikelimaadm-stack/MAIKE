@@ -45,7 +45,7 @@ const queCabem = (fatos, leitura, limite) => {
 const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora, TEMPO_DA_REGRA_MS, async (/** @type {any} */ g) => {
   const inicio = Date.now();
   const { linha, doc, contexto } = g;
-  const pessoa = await porta.pessoa(contexto);
+  const pessoa = await porta.pessoaComModulos(contexto, linha.empresa_id);
   if (!pessoa.ativo) throw new ErroPlataforma('REGRA_NAO_VALE', 'quem publicou a automação está inativo');
   const existe = porta.existePara(pessoa);
   exigirQueValha(doc, existe);

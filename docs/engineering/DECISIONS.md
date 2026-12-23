@@ -17151,3 +17151,19 @@ Sem migração.
 Sem migração.
 
 <!-- Próxima decisão: D-PROD-657 -->
+
+## D-PROD-773 — Relatórios e automações enxergam os módulos criados no MAK Studio
+
+**Data:** 2026-12-23 · **Tipo:** servidor e três ajustes pequenos na tela, sem migração · **Base:** D-PROD-741, D-PROD-736 a D-PROD-739
+
+- **Contexto:** os módulos criados já saíam como fonte de dados (`fontesDoStudio`), mas só na rota do Studio. A lista de dados dos relatórios e das automações era fixa, igual para todos, e não os incluía. Maike pediu "conexão com outras coisas".
+- **Decisão:** a lista fixa continua a mesma. Os módulos criados vêm com a PESSOA: `pessoaComModulos(contexto, empresaId)` lê do banco, a cada pedido, os que ela vê naquela fazenda, já sem os campos restritos, e `oQueExiste(pessoa)` junta os dois. Nada disso fica guardado entre pedidos. Sem fazenda (montar e publicar valem para o cliente inteiro), entram os que ela vê em alguma; essa lista confere, mas não lê.
+- **Quem não tem o Studio ligado** não paga consulta nenhuma e vê o mesmo de antes.
+- **Permissão:** abrir pede ver o módulo; exportar pede a ação "exportar" do módulo (`exportavel`, no lugar do `exige` das fontes fixas). Aviso e proposta feitos com dados de um módulo só chegam a quem o vê, com aqueles campos. A automação roda com a permissão de quem publicou, relida na hora.
+- **Só o que vale:** registro real, não cancelado, da versão publicada para todos.
+- **Em palavras:** a situação sai como a pessoa lê ("Espera aprovação"), e a lista de opções vira escolha na condição. Os códigos que ligam uma coisa a outra levam `interno` e não aparecem na tela; a conversa e o recorte continuam a usá-los. Renomear uma opção que uma regra cita para a regra com o motivo, em vez de ela deixar de achar em silêncio.
+- **Módulo fora do ar:** o relatório não abre, e a automação falha, espera e para com aviso, como já acontecia com permissão perdida.
+- **Fica de fora:** disparar no momento em que o registro é criado (a central de eventos ainda não recebe os fatos do Studio), indicadores sobre módulos criados, e gravar em Estoque ou Financeiro.
+- **R14/R15/R16:** a mesma tela no site, iPhone e Android; o servidor vale para todos no dia da publicação.
+- **Reversão:** reverter o commit. Relatório e regra que citam um módulo deixam de abrir e de rodar, sem perder nada.
+- **Testes:** `makStudioFontes` contra PostgreSQL, e o caminho na tela em `makRelatoriosTelaD738` e `makAutomacoesD737`.

@@ -7,6 +7,7 @@
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
+import { FONTE_DO_MODULO } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 import { TIPO_DE_DEFINICAO_AUTOMACAO, conferirAutomacao, resumirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
 
@@ -18,7 +19,7 @@ const NADA = { agora: { total: 0, exemplos: [], aviso: null }, historico: null, 
 /** @param {{ agora?: string, simulacao?: any, propostas?: any[] }} [o] `simulacao`: o que Simular responde a um documento que confere */
 export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z', simulacao = NADA, propostas = [] } = {}) => {
   const armazem = criarArmazemEmMemoria();
-  const existe = { ...EXISTE, pessoas: PESSOAS.map((p) => p.id) };
+  const existe = { ...EXISTE, fontes: { ...EXISTE.fontes, ...FONTE_DO_MODULO }, pessoas: PESSOAS.map((p) => p.id) };
   let n = 0;
   let recibo = 0;
   const defs = criarServicoDeDefinicoes(/** @type {any} */ ({

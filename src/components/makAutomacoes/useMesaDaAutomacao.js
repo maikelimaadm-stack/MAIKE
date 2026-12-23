@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirAutomacao, fraseDaRecusa, guardarAutomacao, lerMontador, publicarAutomacao, simularAutomacao } from "@/services/makAutomacoesService";
+import { CHAVE_DAS_AUTOMACOES } from "@/domain/makStudio/chaves";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { t } from "@/lib/i18n";
 import { aplicarNaAutomacao, camposDaRegra, conferirAutomacao } from "../../../compartilhado/plataforma/automacoes/index.js";
 
-export const CHAVE_DAS_AUTOMACOES = "mak-automacoes";
+export { CHAVE_DAS_AUTOMACOES };
 const semInternet = () => t("automation.confiraAInternet", "Confira a internet e tente de novo.");
 const frase = (/** @type {string} */ m) => `${m.charAt(0).toUpperCase()}${m.slice(1)}`;
 
