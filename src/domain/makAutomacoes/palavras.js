@@ -37,9 +37,10 @@ const OPCOES = Object.freeze({
   ABERTA: () => t('automation.aberta', 'Aberta'), CONCLUIDA: () => t('automation.concluida', 'Concluída'),
   EM_DIA: () => t('automation.emDia', 'Em dia'), PROXIMO: () => t('automation.proximo', 'Perto de vencer'), VENCIDO: () => t('automation.vencido', 'Vencido'),
 });
-/** Só para mostrar: o que se guarda e se compara é o valor gravado. @param {unknown} v @returns {string} */
-export const nomeDaOpcao = (v) => {
+/** Só para mostrar: o que se guarda e se compara é o valor gravado. A opção que a pessoa escreveu fica como ela escreveu. @param {unknown} v @param {{ opcoes_da_pessoa?: boolean }|null} [campo] @returns {string} */
+export const nomeDaOpcao = (v, campo = null) => {
   const s = String(v ?? '');
+  if (campo?.opcoes_da_pessoa) return s;
   if (Object.hasOwn(OPCOES, s)) return OPCOES[s]();
   if (!/^[A-Z][A-Z_]{3,}$/.test(s)) return s;
   const limpo = s.replace(/_/g, ' ').toLowerCase();

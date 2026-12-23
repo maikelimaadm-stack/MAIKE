@@ -33,8 +33,8 @@ const VALORES = /** @type {Record<string, any[]>} */ ({
   'rebanho.cabecas': ['1284', null, null, null, 'cab', 0], 'estoque.valor': ['386910', null, null, 'BRL', null, 2],
 });
 
-/** @param {{ agora?: string, pode?: any, descricoes?: Record<string, string> }} [o] */
-export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z', pode = { ver: true, montar: true, publicar: true } } = {}) => {
+/** `linhas` e `doIndicador`: o que muda nos dados inventados, por lista e por indicador. @param {{ agora?: string, pode?: any, linhas?: Record<string, any[]>, doIndicador?: Record<string, any>, exportavel?: (id: string) => boolean, descricoes?: Record<string, string> }} [o] */
+export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z', pode = { ver: true, montar: true, publicar: true }, linhas: outras = {}, doIndicador = {}, exportavel = () => true } = {}) => {
   const armazem = criarArmazemEmMemoria();
   const existe = /** @type {any} */ ({ ...EXISTE, fontes: { ...EXISTE.fontes, ...FONTE_DO_MODULO } });
   let n = 0;
@@ -50,7 +50,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
   const indicador = (/** @type {string} */ id, /** @type {string|null} */ comparar) => {
     const [valor = null, antes = null, variacao = null, moeda = null, unidade = null, casas = 0] = VALORES[id] ?? [];
     const comPeriodo = existe.indicadores[id]?.com_periodo !== false;
-    return { id, nome: existe.indicadores[id]?.nome ?? id, situacao: valor === null ? 'SEM_VALOR' : 'OK', valor, casas, unidade, moeda, periodo: comPeriodo ? PERIODO : null, comparacao: comparar && comPeriodo ? { periodo: ANTERIOR, valor: antes, variacao_percentual: variacao } : null, avisos: [] };
+    return { id, nome: existe.indicadores[id]?.nome ?? id, situacao: valor === null ? 'SEM_VALOR' : 'OK', valor, casas, unidade, moeda, periodo: comPeriodo ? PERIODO : null, comparacao: comparar && comPeriodo ? { periodo: ANTERIOR, valor: antes, variacao_percentual: variacao } : null, avisos: [], ...doIndicador[id] };
   };
   /** O que vale para todos, por definição. @type {Map<string, any>} */ const valendo = new Map();
   const publicar = async (/** @type {string} */ id, /** @type {any} */ c) => { if (c.para === 'todos') valendo.set(id, structuredClone((await defs.abrir(EU, id)).definicao.rascunho)); return defs.publicar(EU, { ...c, id }); };
@@ -62,7 +62,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const r = conferirRelatorio(doc, { existe });
     if (!r.ok) recusar(r.problemas[0].mensagem);
     const de = LINHAS[doc.fonte];
-    const linhas = de?.agora() ?? [];
+    const linhas = outras[doc.fonte] ?? de?.agora() ?? [];
     const pronto = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
     return {
       id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? PERIODO : null, comparacao: doc.comparar ? ANTERIOR : null,
@@ -80,7 +80,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     meus.set(qual, { id: qual, documento });
     return { id: qual, nome: documento.nome, documento };
   };
-  const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.` });
+  const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.`, exportavel: exportavel(id) });
 
   /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
   const rotas = [

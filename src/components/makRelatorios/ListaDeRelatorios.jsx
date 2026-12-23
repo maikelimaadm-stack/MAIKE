@@ -67,9 +67,10 @@ export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar }) {
     const items = linhas.filter((l) => semAcento(l.nome).includes(termo));
     return { items, next_cursor: null, has_more: false, total: items.length, limit };
   }, [cliente, empresaId]);
+  const valor = useCallback((/** @type {LinhaDoRelatorio} */ l, /** @type {string} */ coluna) => valorDoRelatorio({ ...l, dados: fontes?.[l.fonte ?? ""]?.nome ?? "" }, coluna), [fontes]);
   const c = useCadastroBase1Controller({
     storageKey: "colunas_mak_relatorios", columnIds: RELATORIOS_COLUNAS.map((x) => x.id), queryKey: [CHAVE_DOS_RELATORIOS, "lista", empresaId], fetchPage,
-    duplicateLabelField: "nome", searchPlaceholder: buscar, exportFileName: "relatorios.csv", exportColumns: RELATORIOS_COLUNAS, getExportFieldValue: valorDoRelatorio,
+    duplicateLabelField: "nome", searchPlaceholder: buscar, exportFileName: "relatorios.csv", exportColumns: RELATORIOS_COLUNAS, getExportFieldValue: valor,
     getRecordTitle: (l) => l?.nome ?? "", getRecordCode: () => undefined, getSearchHaystack: (l) => l.nome, mapSearchSuggestion: (l) => ({ id: l.id, label: l.nome }),
     matchRowId: (l, id) => l.id === id, getRowId: (l) => l.id, findRowById: (linhas, id) => linhas.find((l) => l.id === id),
     onSubmitRecord: nada, onRequestDeleteMutation: nada,

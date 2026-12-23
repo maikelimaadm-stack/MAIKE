@@ -35,10 +35,11 @@ import { acoesPossiveis, escolherCadastro } from './tela.js';
  *   referenciar: (operationId: string, caminho: string) => string,
  *   enviar: (tipo: string, envio: any, empresaId: string) => Promise<{ estado: 'enviado'|'aguardando', operationId: string, resultado?: any }>,
  *   recusa: (erro: unknown) => Recusa|null,
- *   corrigir: (operationId: string, envio: any) => Promise<{ estado: 'enviado'|'aguardando', resultado?: any }|{ estado: 'recusado', recusa: Recusa }|null>,
- *   descartar: (operationId: string) => Promise<boolean>,
+ *   corrigir: (operationId: string, envio: any, juntando: string[]) => Promise<{ estado: 'enviado'|'aguardando', resultado?: any }|{ estado: 'recusado', recusa: Recusa }|null>,
+ *   descartar: (operationId: string, juntando: string[]) => Promise<boolean>,
  * }} PortaDoAparelho
- *   `corrigir`: troca o conteúdo de um envio que o servidor recusou, no mesmo lugar da fila, e tenta de novo; `null` = não dá mais
+ *   `corrigir`: troca o conteúdo de um envio que o servidor recusou, no mesmo lugar da fila, e tenta de novo; `null` = não dá mais.
+ *   `juntando`: os envios que esperavam atrás dele e saem da fila com ele
  *   `recusa`: o "não" do servidor, ou `null` quando o erro é outra coisa e deve subir
  */
 
@@ -163,16 +164,19 @@ export const criarUsoDoStudio = (porta) => {
       // O servidor recusou o último envio deste registro. O que vier depois esperaria atrás dele para sempre: a correção toma o lugar dele.
       const parado = envioParado(registro) ? registro._operacao : null;
       const soAqui = parado && !registro.versao;
-      if (soAqui && acao === 'excluir') return (await porta.descartar(parado)) ? { ok: true, estado: /** @type {const} */ ('enviado'), registro_id: registro.id, registro: null, avisos: [] } : nao('envio_parado', 'há outra mudança deste registro na fila; resolva em Sincronização');
+      const doRegistro = parado ? (await daFila(m, q)).filter((i) => i.estado !== 'enviado' && i.payload.registro_id === registro.id) : [];
+      const juntando = doRegistro.map((i) => i.operationId).filter((id) => id !== parado);
+      if (soAqui && acao === 'excluir') return (await porta.descartar(parado, juntando)) ? { ok: true, estado: /** @type {const} */ ('enviado'), registro_id: registro.id, registro: null, avisos: [] } : nao('envio_parado', 'há outra mudança deste registro na fila; resolva em Sincronização');
       if (soAqui && acao !== 'alterar') return nao('envio_parado', 'corrija e salve este registro antes');
-      if (soAqui) {
-        // O servidor nunca teve este registro: a correção é o lançamento inteiro de novo.
-        const antes = await porta.conteudoDaFila(parado);
-        acao = 'criar';
-        entrada = { ...antes?.valores, ...entrada };
-        copias = { ...antes?.copias, ...copias };
+      // O servidor nunca teve este registro: a correção é o lançamento inteiro de novo.
+      if (soAqui) acao = 'criar';
+      if (parado && ['criar', 'alterar', 'confirmar'].includes(acao)) {
+        // O que já tinha sido digitado e não subiu vai junto, com a correção por cima.
+        const antes = await Promise.all(doRegistro.map((i) => porta.conteudoDaFila(i.operationId)));
+        entrada = Object.assign({}, ...antes.map((a) => a?.valores), entrada);
+        copias = Object.assign({}, ...antes.map((a) => a?.copias), copias);
         const citadas = JSON.stringify(entrada);
-        arquivos = [...(antes?.arquivos ?? []), ...arquivos].filter((f) => citadas.includes(f.arquivo_id));
+        arquivos = [...antes.flatMap((a) => a?.arquivos ?? []), ...arquivos].filter((f) => citadas.includes(f.arquivo_id));
       }
       const agora = porta.agora();
       const mexe = ['criar', 'alterar', 'confirmar'].includes(acao);
@@ -189,7 +193,7 @@ export const criarUsoDoStudio = (porta) => {
         agora, aparelho: porta.aparelho(), usuario_id: q.usuario.id, aplicativo_id: q.aplicativo?.id ?? null,
       }, { pendentes: parado ? [] : await daFila(m, q), referenciar: porta.referenciar });
       if (parado) {
-        const r = await porta.corrigir(parado, envio);
+        const r = await porta.corrigir(parado, envio, juntando);
         if (!r) return nao('envio_parado', 'há outra mudança deste registro na fila; resolva em Sincronização');
         if (r.estado === 'recusado') return nao(r.recusa.codigo, r.recusa.mensagem, r.recusa.detalhes);
         return { ok: true, estado: r.estado, registro_id: envio.registro_id, registro: r.estado === 'enviado' ? r.resultado?.registro ?? null : null, avisos: r.estado === 'enviado' ? r.resultado?.avisos ?? [] : [] };

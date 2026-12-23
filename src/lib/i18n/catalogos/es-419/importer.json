@@ -125,5 +125,13 @@
   "venceu": "Venció",
   "venceuNota": "Esta importación estuvo abierta demasiado tiempo. Cancélala y envía la planilla de nuevo.",
   "verEm": "Ver en {{tela}}",
-  "virgulaNasCasas": "Coma en los decimales: 1.234,56"
+  "virgulaNasCasas": "Coma en los decimales: 1.234,56",
+  "arquivoNaoAbriu": "No se pudo abrir el archivo. Descárguelo en el dispositivo, ciérrelo en otros programas y elíjalo de nuevo.",
+  "arquivoVazio": "El archivo está vacío.",
+  "faltaColuna": "Vincule al menos una columna de la planilla.",
+  "faltaValor": "{{campo}}: ponga el valor o quite el campo.",
+  "naoGravou": "No se pudo guardar",
+  "naoLeuLugar": "No se pudo cambiar y quedó como estaba. {{motivo}}",
+  "pausando": "Pausando…",
+  "soNumero": "Escriba solo el número."
 }

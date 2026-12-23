@@ -307,14 +307,15 @@ function LayoutShell({ children, currentPageName }) {
       const registro = shellMobile.record;
       const plano = planoDaTrocaDeEmpresa({
         registroAberto: Boolean(registro),
-        registroEmEdicao: Boolean(registro?.editing),
+        registroEmEdicao: Boolean(registro?.editing || registro?.pendente),
         naoEnviados,
       });
       if (plano.confirmar) {
         const ok = await confirmar(plano.confirmar);
         if (!ok) return;
       }
-      if (plano.fecharRegistro) registro?.onBack?.();
+      // Já confirmado aqui: a tela não pergunta de novo.
+      if (plano.fecharRegistro) { if (registro?.pendente) registro.onBack?.({ descartar: true }); else registro?.onBack?.(); }
       const anterior = empresaSelecionada;
       isChangingEmpresa.current = true;
       persistirEmpresaSelecionada(empresaId);

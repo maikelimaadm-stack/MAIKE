@@ -11,8 +11,8 @@ import { numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
 const Planilha = ICONE_DA_ACAO.planilha.web;
-/** O tipo pela extensão não basta: o iPhone e alguns navegadores só acham o arquivo pelo tipo completo. */
-const ACEITA = ".xlsx,.xlsm,.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** O tipo pela extensão não basta: o iPhone e alguns navegadores só acham o arquivo pelo tipo completo, e o CSV chega com o tipo do Excel no Windows e com outro nome no Android. */
+const ACEITA = ".xlsx,.xlsm,.csv,.tsv,.txt,text/csv,text/comma-separated-values,text/plain,text/tab-separated-values,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MEGA = 1024 * 1024;
 
 /** Para qual cadastro e qual arquivo. Enviar só lê a planilha. @param {{ empresaId: string, aoEnviar: (id: string) => void, aoFechar: () => void }} props */

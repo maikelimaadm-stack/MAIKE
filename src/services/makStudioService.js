@@ -2,6 +2,7 @@
  * MAK Studio (D-PROD-743) — o que a tela de criar usa. A peça é um módulo ou um aplicativo; o conjunto é o que a pessoa
  * abre: o módulo e, quando há, o aplicativo feito com ele.
  */
+import { API_ERROR_CODES, hasApiErrorCode } from '@/apis/_core/ApiError';
 import { definicoesDoStudio } from '@/apis/mak-studio';
 import { linhasDoStudio } from '@/domain/makStudio/listaDoStudio';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
@@ -38,6 +39,8 @@ export const guardarAlteracoes = ({ operacao, empresaId, ...p }) => definicoesDo
 
 /** O motivo da recusa do servidor. @param {unknown} erro @returns {string|null} */
 export const motivoDaRecusa = (erro) => { const m = /** @type {any} */ (erro)?.cause?.details?.motivo; return typeof m === 'string' ? m : null; };
+/** A internet caiu ou o servidor não respondeu: pode ter gravado mesmo assim. @param {unknown} erro */
+export const ficouSemResposta = (erro) => hasApiErrorCode(erro, API_ERROR_CODES.PROVIDER_UNAVAILABLE);
 /** A frase do servidor, pronta para a pessoa; sem ela, `padrao`. @param {unknown} erro @param {string} padrao @returns {string} */
 export const fraseDaRecusa = (erro, padrao) => /** @type {any} */ (erro)?.mensagemDaFila ?? padrao;
 

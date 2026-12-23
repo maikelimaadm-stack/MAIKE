@@ -4,6 +4,7 @@ import B1Janela from "@/components/cadastro/base1/B1Janela";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos";
+import { exportCadastroCsv } from "@/components/cadastro/base1/cadastroExportCsv";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { useCelular } from "@/components/common/MobileSheet";
 import { Resumo } from "@/components/makAutomacoes/PecasDaAutomacao";
@@ -12,9 +13,11 @@ import { CHAVE_DOS_RELATORIOS } from "./useMesaDoRelatorio";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
 import { nomeDaArea, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
-import { indicadorNaTela, porcento } from "@/domain/makRelatorios/valores";
+import { avisosDoIndicador, indicadorNaTela, porcento } from "@/domain/makRelatorios/valores";
 import { fraseDaRecusa, indicadoresDaFazenda } from "@/services/makRelatoriosService";
+import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { avisar } from "@/lib/maikeConfirmar";
 import { t } from "@/lib/i18n";
 import { semAcento } from "../../../compartilhado/makStudio/constantes.js";
 
@@ -29,6 +32,7 @@ const FILTROS = ["area"];
 const PADRAO = "mes_ate_hoje";
 const NAO = "nao";
 const nada = () => {};
+const Atencao = ICONE_DO_STATUS.erro.web;
 const variacaoDe = (/** @type {any} */ i) => i.comparacao?.variacao_percentual ?? null;
 
 /** @param {any} i @param {string} coluna */
@@ -42,14 +46,21 @@ export function valorDoIndicador(i, coluna) {
     default: return "";
   }
 }
+/** O valor, com o sinal de atenção quando há algo a saber; o texto inteiro está na janela. @param {{ i: any }} props */
+const Valor = ({ i }) => {
+  const avisos = avisosDoIndicador(i).join(" ");
+  return <b>{avisos ? <span role="img" aria-label={avisos} title={avisos}><Atencao className="mr-1 inline h-3.5 w-3.5" aria-hidden /></span> : null}{valorDoIndicador(i, "valor") || "–"}</b>;
+};
 /** @param {any} i @param {string} coluna */
-const celula = (i, coluna) => (coluna === "variacao" && variacaoDe(i) !== null ? <Variacao id={i.id} variacao={variacaoDe(i)} /> : coluna === "valor" ? <b>{valorDoIndicador(i, coluna) || "–"}</b> : valorDoIndicador(i, coluna) || "–");
+const celula = (i, coluna) => (coluna === "variacao" && variacaoDe(i) !== null ? <Variacao id={i.id} variacao={variacaoDe(i)} /> : coluna === "valor" ? <Valor i={i} /> : valorDoIndicador(i, coluna) || "–");
+/** O arquivo leva só o que ela pode exportar, como nos relatórios. @param {any} i */
+const podeSair = (i) => i.exportavel !== false;
 /** O que não acumula no período mostra o que há agora. @param {any} i */
 const detalhe = (i) => (!i.periodo ? t("reports.situacaoDeAgora", "Situação de agora") : valorDoIndicador(i, "antes") ? t("reports.antesValor", "Antes: {{valor}}", { valor: valorDoIndicador(i, "antes") }) : nomeDaArea(i.modulo));
 /** @param {any} i */
 const LinhaCelular = (i) => (
   <div className="ds-linha__conteudo" data-testid="studio-linha-celular">
-    <span className="ds-linha__texto"><span className="ds-linha__titulo"><span className="ds-linha__nome">{i.nome}</span></span><span className="ds-linha__detalhe">{detalhe(i)}</span></span>
+    <span className="ds-linha__texto"><span className="ds-linha__titulo"><span className="ds-linha__nome">{i.nome}</span></span><span className="ds-linha__detalhe">{[detalhe(i), ...avisosDoIndicador(i)].join(" · ")}</span></span>
     <span className="ds-linha__valor mk-rel__lado"><b>{valorDoIndicador(i, "valor") || "–"}</b><Variacao id={i.id} variacao={variacaoDe(i)} /></span>
   </div>
 );
@@ -80,6 +91,12 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
     onSubmitRecord: nada, onRequestDeleteMutation: nada,
   });
   const abrirMarcado = () => { const i = c.recordNavRows.find((/** @type {any} */ x) => x.id === c.chrome.selectedIds[0]) ?? c.recordNavRows[0]; if (i) setAberto(i); return Boolean(i); };
+  const exportar = async () => {
+    const fora = c.visibleRows.filter((/** @type {any} */ i) => !podeSair(i)).length;
+    if (fora && fora === c.visibleRows.length) { await avisar(t("reports.naoSaiu", "Não deu para gerar"), t("reports.indicadoresSemExportar", "Você pode ver estes indicadores, mas não exportar.")); return; }
+    exportCadastroCsv("indicadores.csv", INDICADORES_COLUNAS, c.visibleRows.filter(podeSair), valorDoIndicador);
+    if (fora) await avisar(t("reports.exportado", "Arquivo pronto"), t("reports.indicadoresForaDoArquivo", { one: "{{count}} indicador ficou de fora: você pode ver, mas não exportar.", other: "{{count}} indicadores ficaram de fora: você pode ver, mas não exportar." }, { count: fora }));
+  };
   const filtros = useMemo(() => /** @type {any[]} */ ([
     { id: "periodo", rotulo: t("automation.periodo", "Período"), nome: t("reports.escolherPeriodo", "Escolher o período"), opcoes: opcoesDePeriodo(periodo), valor: periodo.tipo, padrao: PADRAO, onChange: (/** @type {string} */ v) => setPeriodo(periodoDoTipo(v, periodo, hojeNoFuso(undefined))) },
     ...(periodo.tipo === "intervalo" ? [{ id: "datas", tipo: "periodo", rotulo: t("reports.datas", "Datas"), nome: t("reports.escolherDatas", "Escolher as datas"), de: periodo.de, ate: periodo.ate, testId: "indicadores-datas", onChange: (/** @type {{ de: string, ate: string }} */ { de, ate }) => setPeriodo(de && ate ? { tipo: "intervalo", de, ate } : { tipo: PADRAO }) }] : []),
@@ -91,7 +108,7 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
         workspaceTitle="MAK Studio" searchPlaceholder={buscar} columnsForCardsToolbar={INDICADORES_COLUNAS}
         controller={{ ...c, saving: false, handleEdit: setAberto, handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
         listErrorMessage={fraseDaRecusa(c.listaQueryError, invertido ? t("reports.periodoInvertido", "O fim vem antes do começo.") : t("reports.indicadoresNaoCarregaram", "Não foi possível carregar os indicadores. Confira a internet e tente de novo."))}
-        recordForm={null} showCreate={false} showEdit={false} showDelete={false} showDuplicate={false} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
+        recordForm={null} onExportCsv={() => void exportar()} showCreate={false} showEdit={false} showDelete={false} showDuplicate={false} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
         contagemNomes={{ um: t("reports.indicadorMinusculo", "indicador"), varios: t("reports.indicadoresMinusculo", "indicadores") }} listBanner={alto([periodoNaTela(periodo), comparacao === NAO ? "" : t("reports.comparandoCom", "comparando com: {{qual}}", { qual: nomeDaComparacao(comparacao).toLowerCase() })].filter(Boolean).join(", "))}
         listSlot={(
           <CadastroBase1Grade
@@ -109,6 +126,7 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
             { rotulo: t("reports.valor", "Valor"), valor: valorDoIndicador(aberto, "valor") || t("reports.semValor", "Sem dados") },
             ...(aberto.periodo ? [{ rotulo: t("automation.periodo", "Período"), valor: periodoNaTela(periodo) }] : [{ rotulo: t("automation.periodo", "Período"), valor: t("reports.situacaoDeAgora", "Situação de agora") }]),
             ...(valorDoIndicador(aberto, "antes") ? [{ rotulo: t("reports.contaAntes", "Antes"), valor: [valorDoIndicador(aberto, "antes"), valorDoIndicador(aberto, "variacao")].filter(Boolean).join(" · ") }] : []),
+            ...(avisosDoIndicador(aberto).length ? [{ rotulo: t("reports.atencao", "Atenção"), valor: avisosDoIndicador(aberto).join(" ") }] : []),
             { rotulo: t("reports.comoSeCalcula", "Como se calcula"), valor: String(aberto.descricao ?? "") },
           ]} />
         </B1Janela>

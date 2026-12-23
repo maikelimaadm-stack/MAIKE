@@ -4,11 +4,12 @@ import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { Selo } from "@/components/financeiroGestao/ConsultaLancamento";
+import { Nota } from "@/components/makStudio/PecasDoStudio";
 import { Campos } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { PERIODOS_DA_TELA, nomeDoPeriodo } from "@/domain/makAutomacoes/palavras";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
 import { ROTULO_DA_SITUACAO, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
-import { indicadorNaTela, porcento, sentidoDaVariacao } from "@/domain/makRelatorios/valores";
+import { avisosDoIndicador, indicadorNaTela, notasDoRelatorio, porcento, sentidoDaVariacao } from "@/domain/makRelatorios/valores";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { t } from "@/lib/i18n";
@@ -38,15 +39,15 @@ export const opcoesDePeriodo = (atual) => [
   { value: "intervalo", label: t("reports.escolherDatas", "Escolher as datas") },
 ];
 
-/** O período escolhido ao ver; "escolher as datas" abre a janela. @param {{ periodo: any, onChange: (periodo: any) => void }} props */
-export function PilulaDePeriodo({ periodo, onChange }) {
+/** O período escolhido ao ver; "escolher as datas" abre a janela. @param {{ periodo: any, data?: string, onChange: (periodo: any) => void }} props `data`: por qual ele vale, quando há mais de uma */
+export function PilulaDePeriodo({ periodo, data = "", onChange }) {
   const [datas, setDatas] = useState(/** @type {any} */ (null));
   const rotulo = t("automation.periodo", "Período");
   const escolher = (/** @type {string} */ tipo) => { const novo = periodoDoTipo(tipo, periodo, hojeNoFuso(undefined)); if (tipo === "intervalo") setDatas(novo); else onChange(novo); };
   const invertido = datas && datas.de > datas.ate;
   return (
     <>
-      <Pilula rotulo={rotulo} valor={periodoNaTela(periodo)} comData testId="relatorio-periodo" aoEscolher={escolher} itens={opcoesDePeriodo(periodo).map((o) => ({ id: o.value, titulo: o.value === periodo.tipo ? periodoNaTela(periodo) : o.label, marcado: o.value === periodo.tipo }))} />
+      <Pilula rotulo={rotulo} valor={data ? t("reports.periodoEData", "{{periodo}}, por {{data}}", { periodo: periodoNaTela(periodo), data }) : periodoNaTela(periodo)} comData testId="relatorio-periodo" aoEscolher={escolher} itens={opcoesDePeriodo(periodo).map((o) => ({ id: o.value, titulo: o.value === periodo.tipo ? periodoNaTela(periodo) : o.label, marcado: o.value === periodo.tipo }))} />
       {datas ? (
         <B1Janela
           aberto onFechar={() => setDatas(null)} titulo={rotulo} testId="relatorio-janela-datas"
@@ -93,10 +94,17 @@ export const CartoesDeIndicadores = ({ indicadores }) => (indicadores.length ? (
         <span>{i.nome}</span>
         <div><b>{indicadorNaTela(i) || t("reports.semValor", "Sem dados")}</b><Variacao id={i.id} variacao={i.comparacao?.variacao_percentual} /></div>
         {(i.comparacao?.valor ?? null) !== null ? <small>{t("reports.antesValor", "Antes: {{valor}}", { valor: indicadorNaTela(i, i.comparacao.valor) })}</small> : null}
+        {avisosDoIndicador(i).map((a) => <small key={a} className="mk-studio__nota">{a}</small>)}
       </li>
     ))}
   </ul>
 ) : null);
+
+/** Embaixo da tabela: o que ficou fora da conta e o que não se soma. @param {{ resultado: any }} props */
+export const NotasDoRelatorio = ({ resultado }) => {
+  const notas = notasDoRelatorio(resultado);
+  return notas.length ? <div data-testid="relatorio-notas">{notas.map((n) => <Nota key={n}>{n}</Nota>)}</div> : null;
+};
 
 /** O que foi escolhido, com o ✕. @param {{ nome: string, tirar: () => void, children?: React.ReactNode }} props */
 export const Marca = ({ nome, tirar, children = null }) => (

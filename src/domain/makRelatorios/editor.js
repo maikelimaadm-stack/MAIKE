@@ -6,16 +6,17 @@
  * coluna da unidade: litro não se soma com quilo, então o agrupamento por unidade entra e sai sozinho.
  */
 import { agregacoesDoTipo, ehNumerico } from '../../../compartilhado/plataforma/index.js';
+import { comData } from '@/domain/makStudio/documento';
+import { datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
 import { DERIVADAS, LIMITES_RELATORIO, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
-import { camposParaEscolher } from '@/domain/makAutomacoes/editor';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto */
 
 export const REGISTRO = '#registro';
 /** Contar linhas não olha campo nenhum. */
 export const QUANTOS = '#';
-/** Os códigos internos não dizem nada a quem lê. @param {readonly CampoVisto[]} campos */
-const paraVer = (campos) => camposParaEscolher(campos).filter((c) => !c.id.endsWith('_id'));
+/** Os códigos internos não dizem nada a quem lê. A data com hora fica: numa coluna ela serve, só não numa condição. @param {readonly CampoVisto[]} campos */
+const paraVer = (campos) => campos.filter((c) => !c.cadastro && !c.interno && !c.id.endsWith('_id'));
 /** Existem para quem quiser incluir, mas não abrem o relatório. */
 const SO_DEPOIS = Object.freeze(['origem', 'detalhe', 'motivo', 'documento', 'numero', 'lancamento', 'frota', 'emissao', 'uso', 'categoria_oficial', 'custo_unitario']);
 const TEXTOS_NO_COMECO = 4;
@@ -41,25 +42,40 @@ const idLivre = (base, usados) => { let id = doTamanho(base); for (let n = 2; us
 export const opcoesDeDados = (existe) => Object.entries(existe.fontes).map(([id, f]) => ({ value: id, label: f.nome })).sort((a, b) => a.label.localeCompare(b.label));
 /** Contas a vencer se olham para a frente; o que já aconteceu, no mês. */
 const periodoInicial = (/** @type {string} */ fonte) => (fonte === 'financeiro.titulos' ? { tipo: 'proximos_dias', dias: 7 } : { tipo: 'mes_ate_hoje' });
-/** Trocar de lista recomeça o que depende dela, já com colunas que mostram alguma coisa. @param {any} doc @param {OQueExiste} existe @param {string} fonte @returns {any[]} */
+/** O documento com a data do período escrita, quando a lista pede. @param {any} doc @param {OQueExiste|null} existe */
+export const comDataEscrita = (doc, existe) => {
+  const f = existe && doc.periodo && !doc.periodo.campo ? fonteDo(doc, existe) : null;
+  return f?.periodo_livre && datasDoPeriodo(f).length ? { ...doc, periodo: comData(f, doc.periodo) } : doc;
+};
+/** Escolher a mesma lista não muda nada; trocar recomeça o que depende dela, já com colunas que mostram alguma coisa. @param {any} doc @param {OQueExiste} existe @param {string} fonte @returns {any[]} */
 export const escolherDados = (doc, existe, fonte) => {
   const f = existe.fontes[fonte];
+  if (!f || doc.fonte === fonte) return [];
   const campos = paraVer(f.campos).filter((c) => !SO_DEPOIS.includes(c.id) && !f.campos.some((/** @type {any} */ x) => x.unidade_de === c.id));
   const [numeros, textos] = [campos.filter((c) => ehNumerico(c.tipo)), campos.filter((c) => !ehNumerico(c.tipo))];
   const vistos = [...textos.slice(0, TEXTOS_NO_COMECO), ...numerosDoComeco(numeros)];
   const usados = new Set();
-  const colunas = vistos.map((c) => ({ id: idLivre(c.id, usados), campo: c.id }));
+  const colunas = vistos.map((c) => colunaDaLista(c, usados));
   const doDia = colunas.find((c) => c.campo === f.data);
   return [
-    { op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo: f.data ? doc.periodo ?? periodoInicial(fonte) : null, comparar: null }, { op: 'escolher_indicadores', ids: [] },
+    { op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo: f.data ? comData(f, doc.periodo ?? periodoInicial(fonte)) : null, comparar: null }, { op: 'escolher_indicadores', ids: [] },
     { op: 'definir_colunas', colunas },
     ...(doDia ? [{ op: 'ordenar', por: [{ coluna: doDia.id, sentido: 'decresce' }] }] : []),
   ];
 };
-/** Pode escolher período? E pode ficar sem? @param {any} doc @param {OQueExiste} existe */
-export const periodoDo = (doc, existe) => { const f = fonteDo(doc, existe); return { tem: Boolean(f?.data), livre: f?.natureza !== 'fato' }; };
-/** @param {string} tipo @param {any} [atual] @param {string} [hoje] */
-export const periodoDoTipo = (tipo, atual = null, hoje = '') => (!tipo ? null : COM_DIAS.includes(tipo) ? { tipo, dias: atual?.dias ?? 30 } : tipo === 'intervalo' ? { tipo, de: atual?.de ?? hoje, ate: atual?.ate ?? hoje } : { tipo });
+/**
+ * Pode escolher período? E pode ficar sem? `datas`: por quais ele pode valer. A lista que perdeu a data ainda mostra o período que
+ * ficou no documento, para dar como tirar. @param {any} doc @param {OQueExiste} existe @returns {{ tem: boolean, livre: boolean, datas: CampoVisto[] }}
+ */
+export const periodoDo = (doc, existe) => {
+  const f = fonteDo(doc, existe);
+  const datas = f ? datasDoPeriodo(f).map((id) => /** @type {CampoVisto} */ (f.campos.find((/** @type {any} */ c) => c.id === id))) : [];
+  return { tem: datas.length > 0 || Boolean(doc?.periodo), livre: f?.natureza !== 'fato' || f.periodo_livre === true || !datas.length || limitaData(doc?.se, String(f.data)), datas };
+};
+/** A data por onde ele vale continua a mesma. @param {string} tipo @param {any} [atual] @param {string} [hoje] */
+export const periodoDoTipo = (tipo, atual = null, hoje = '') => (!tipo ? null : {
+  tipo, ...(COM_DIAS.includes(tipo) ? { dias: atual?.dias ?? 30 } : tipo === 'intervalo' ? { de: atual?.de ?? hoje, ate: atual?.ate ?? hoje } : {}), ...(atual?.campo ? { campo: atual.campo } : {}),
+});
 const semDependentes = (/** @type {any[]} */ colunas, /** @type {Set<string>} */ fora) => {
   for (const c of colunas) if (DERIVADAS.some((k) => fora.has(c[k])) || (c.formula && [...citados(c.formula)].some((x) => fora.has(x)))) fora.add(c.id);
   return colunas.filter((c) => !fora.has(c.id));
@@ -76,10 +92,16 @@ export const daParaComparar = (doc, existe) => Boolean(doc.periodo) && !(doc.gru
 // ── As linhas ──
 /** Os campos de unidade que o agrupamento precisa ter por causa das contas. @param {any} doc @param {OQueExiste} existe @returns {string[]} */
 const unidadesPedidas = (doc, existe) => [...new Set((doc.colunas ?? []).flatMap((/** @type {any} */ c) => { const de = c.conta !== undefined && c.conta !== 'contagem_distinta' ? achar(doc, existe, c.campo) : null; return de?.unidade_de && !ehDinheiro(de) ? [de.unidade_de] : []; }))];
-/** Os grupos que a pessoa escolheu: a unidade que entrou sozinha não aparece. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
-export const gruposVistos = (doc, existe) => { const sozinhas = unidadesPedidas(doc, existe); return (doc.grupos ?? []).filter((/** @type {any} */ g) => !sozinhas.includes(g.campo)); };
+/** Os grupos que a pessoa escolheu: a unidade que entrou sozinha não aparece. Sem outro grupo, foi ela que a escolheu. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+export const gruposVistos = (doc, existe) => {
+  const [sozinhas, grupos] = [unidadesPedidas(doc, existe), doc.grupos ?? []];
+  const outros = grupos.filter((/** @type {any} */ g) => !sozinhas.includes(g.campo));
+  return outros.length ? outros : grupos;
+};
 /** O agrupamento com as unidades certas. @param {any} doc @param {OQueExiste} existe @param {any[]} grupos os da pessoa @param {any[]} colunas @returns {any[]} */
 const comUnidades = (doc, existe, grupos, colunas) => (!grupos.length ? grupos : [...grupos, ...unidadesPedidas({ ...doc, colunas }, existe).filter((u) => !grupos.some((g) => g.campo === u)).map((campo) => ({ campo }))]);
+/** Com um grupo só à vista não há o que subtotalizar, e a chave some da tela: o subtotal sai junto. @param {any} doc @param {OQueExiste} existe @param {any[]} grupos @param {any[]} colunas @returns {any[]} */
+const semSubtotalPreso = (doc, existe, grupos, colunas) => (doc.subtotais && gruposVistos({ ...doc, grupos, colunas }, existe).length < 2 ? [{ op: 'mostrar', subtotais: false }] : []);
 /** @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
 export const camposDeGrupo = (doc, existe) => {
   const usados = (doc.grupos ?? []).map((/** @type {any} */ g) => g.campo);
@@ -90,9 +112,14 @@ const idsUsados = (/** @type {any[]} */ grupos, /** @type {any[]} */ colunas) =>
 const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome.length > TITULO ? `${campo.nome.slice(0, TITULO - 1).trimEnd()}…` : campo.nome } : {});
 const seSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && !camposDeSaldo.includes(c.id);
 /** Somar leitura de medidor ou peso médio não quer dizer nada: começam pela média. */
-const camposDeSaldo = Object.freeze(['peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias']);
+const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias']);
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
 const contaInicial = (c) => (seSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
+
+/** As colunas da lista em que a soma no fim diz alguma coisa. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+const colunasQueSomam = (doc, existe) => doc.colunas.filter((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return Boolean(de && seSoma(de)); });
+/** Numa lista, o que se soma já vem com a soma no fim. @param {CampoVisto} c @param {Set<string>} usados */
+const colunaDaLista = (c, usados) => ({ id: idLivre(c.id, usados), campo: c.id, ...(seSoma(c) ? { total: 'soma' } : {}) });
 
 /**
  * Troca os grupos da pessoa. Do registro para o grupo, os números viram soma e o resto sai; de volta, as contas viram os
@@ -103,7 +130,7 @@ export const agruparPor = (doc, existe, grupos) => {
   if (!grupos.length) {
     const campos = [...new Set([...gruposVistos(doc, existe).map((g) => g.campo), ...doc.colunas.map((/** @type {any} */ c) => c.campo).filter(Boolean)])].filter((c) => achar(doc, existe, c));
     const usados = new Set();
-    return [{ op: 'agrupar', grupos: [] }, { op: 'definir_periodo', periodo: doc.periodo, comparar: null }, { op: 'definir_colunas', colunas: campos.map((campo) => ({ id: idLivre(campo, usados), campo, ...(seSoma(/** @type {any} */ (achar(doc, existe, campo))) ? { total: 'soma' } : {}) })) }, { op: 'ordenar', por: [] }];
+    return [{ op: 'agrupar', grupos: [] }, { op: 'definir_periodo', periodo: doc.periodo, comparar: null }, { op: 'definir_colunas', colunas: campos.map((campo) => colunaDaLista(/** @type {any} */ (achar(doc, existe, campo)), usados)) }, { op: 'ordenar', por: [] }];
   }
   let { colunas } = doc;
   if (!era) {
@@ -111,11 +138,13 @@ export const agruparPor = (doc, existe, grupos) => {
     colunas = doc.colunas.flatMap((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return de && ehNumerico(de.tipo) ? [{ id: idLivre(`total_${de.id}`, usados), ...nomeDa(contaInicial(de), de), conta: contaInicial(de), campo: de.id }] : []; });
     if (!colunas.length) colunas = [{ id: idLivre('quantos', usados), conta: 'contagem' }];
   }
-  const todos = comUnidades(doc, existe, grupos, colunas);
+  // O primeiro grupo é o do subtotal: a unidade que a pessoa não vê fica depois dos dela.
+  const vistos = gruposVistos({ ...doc, grupos, colunas }, existe);
+  const todos = comUnidades(doc, existe, [...vistos, ...grupos.filter((g) => !vistos.includes(g))], colunas);
   const porData = todos.some((g) => achar(doc, existe, g.campo)?.tipo === 'data');
   const [primeira] = colunas;
   return [
-    { op: 'agrupar', grupos: todos },
+    { op: 'agrupar', grupos: todos }, ...semSubtotalPreso(doc, existe, todos, colunas),
     ...(porData && doc.comparar ? mudarPeriodo({ ...doc, colunas }, doc.periodo, null) : []),
     ...(era ? [] : [{ op: 'definir_colunas', colunas }, { op: 'ordenar', por: porData ? [{ coluna: idDoGrupo(todos[0]), sentido: 'cresce' }] : [{ coluna: primeira.id, sentido: 'decresce' }] }]),
     ...(era && doc.ordenar.some((/** @type {any} */ o) => !idsUsados(todos, colunas).has(o.coluna)) ? [{ op: 'ordenar', por: [] }] : []),
@@ -130,7 +159,7 @@ const comColunas = (doc, existe, colunas) => {
   const vistos = gruposVistos(doc, existe);
   const grupos = comUnidades(doc, existe, vistos, colunas);
   const mudou = JSON.stringify(grupos) !== JSON.stringify(doc.grupos);
-  return [...(mudou ? [{ op: 'agrupar', grupos }] : []), { op: 'definir_colunas', colunas }];
+  return [...(mudou ? [{ op: 'agrupar', grupos }] : []), { op: 'definir_colunas', colunas }, ...semSubtotalPreso(doc, existe, grupos, colunas)];
 };
 /** A coluna de onde esta sai, até chegar na que olha um campo. @param {any[]} colunas @param {any} c @returns {any} */
 const origemDa = (colunas, c) => { const de = DERIVADAS.find((k) => c?.[k] !== undefined); return de ? origemDa(colunas, colunas.find((x) => x.id === c[de])) : c; };
@@ -227,10 +256,20 @@ export const renomearColuna = (doc, id, nome) => {
 export const opcoesDeOrdem = (doc, existe) => {
   const daOrdem = new Set(doc.colunas.filter((/** @type {any} */ c) => c.acumulado !== undefined).map((/** @type {any} */ c) => c.id));
   semDependentes(doc.colunas, daOrdem);
-  const sozinhas = unidadesPedidas(doc, existe);
-  return colunasDoRelatorio(doc, existe).filter((c) => !daOrdem.has(c.id) && !(c.grupo && sozinhas.includes(String(c.campo)))).map((c) => ({ value: c.id, label: c.nome }));
+  const vistos = gruposVistos(doc, existe).map((g) => g.campo);
+  return colunasDoRelatorio(doc, existe).filter((c) => !daOrdem.has(c.id) && !(c.grupo && !vistos.includes(c.campo))).map((c) => ({ value: c.id, label: c.nome }));
 };
+/** O total no fim: na lista ele só existe nas colunas que têm uma conta. `cabe` falso: não há o que somar. @param {any} doc @param {OQueExiste} existe */
+export const totalDo = (doc, existe) => {
+  const [emGrupo, comConta] = [agrupado(doc), doc.colunas.some((/** @type {any} */ c) => c.total)];
+  return { ligado: doc.totais !== false && (emGrupo || comConta), cabe: emGrupo || comConta || colunasQueSomam(doc, existe).length > 0 };
+};
+/** Ligar o total numa lista sem conta nenhuma põe a soma no que se soma. @param {any} doc @param {OQueExiste} existe @param {boolean} totais @returns {any[]} */
+export const mostrarTotal = (doc, existe, totais) => [
+  { op: 'mostrar', totais },
+  ...(totais && !totalDo({ ...doc, totais }, existe).ligado ? colunasQueSomam(doc, existe).map((c) => ({ op: 'coluna', coluna: { ...c, total: 'soma' } })) : []),
+];
 /** Os indicadores que cabem neste relatório. @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
 export const indicadoresQueCabem = (doc, existe) => Object.entries(existe.indicadores)
-  .filter(([id, i]) => !doc.indicadores.includes(id) && !(i.com_periodo && fonteDo(doc, existe)?.data && !doc.periodo) && Object.keys(doc.recorte ?? {}).every((k) => i.recortes.includes(k)))
+  .filter(([id, i]) => !doc.indicadores.includes(id) && !(i.com_periodo && !doc.periodo && periodoDo(doc, existe).datas.length) && Object.keys(doc.recorte ?? {}).every((k) => i.recortes.includes(k)))
   .map(([id, i]) => ({ value: id, label: i.nome })).sort((a, b) => a.label.localeCompare(b.label));

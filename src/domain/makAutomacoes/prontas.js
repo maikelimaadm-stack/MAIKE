@@ -8,8 +8,9 @@ const avisar = (/** @type {string} */ titulo, /** @type {string} */ texto, /** @
 export const PRONTAS = Object.freeze([
   {
     id: 'contas-a-vencer', get nome() { return t('automation.prontaContas', 'Contas que vencem em 3 dias'); }, get descricao() { return t('automation.prontaContasNota', 'Todo dia de manhã, o que vence e para quem.'); },
+    // Hoje e os três dias seguintes.
     alteracoes: () => [
-      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: { tipo: 'proximos_dias', dias: 3 } },
+      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: { tipo: 'proximos_dias', dias: 4 } },
       { op: 'definir_condicao', condicao: { e: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'situacao', op: 'em', valor: ['ABERTO', 'PARCIAL'] }] } },
       avisar(t('automation.prontaContas', 'Contas que vencem em 3 dias'), '{parceiro}: {saldo} · {vencimento}', 'financeiro', { prioridade: 'alta' }),
     ],

@@ -33,6 +33,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
 import { perguntarAssistenteAoVivo, confirmarLancamento, cancelarLancamento, carregarConversa } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
+import { CHAVE_DAS_AUTOMACOES, CHAVE_DOS_RELATORIOS } from '@/domain/makStudio/chaves';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
 import EsferaMakIA from '@/components/assistente/EsferaMakIA';
 import useConversaAoVivo from '@/hooks/useConversaAoVivo';
@@ -630,6 +631,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     try {
       const r = await confirmarLancamento(cartao.vale);
       if (r?.lancado) {
+        // O que a conversa criou ou mudou aparece na tela aberta, sem sair e voltar: automação e relatório sempre, o resto do Studio quando o cartão é dele.
+        for (const chave of [CHAVE_DAS_AUTOMACOES, CHAVE_DOS_RELATORIOS]) void consultas?.invalidateQueries({ queryKey: [chave] });
         const numero = r.registro?.numero;
         const mensagem = numero !== undefined && numero !== null && numero !== '' ? `nº ${numero}` : '';
         const noStudio = noStudioValido(r.no_studio);

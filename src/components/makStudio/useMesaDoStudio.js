@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { abrirConjunto, faltaTestar, fraseDaRecusa, guardarRascunho, listarDoStudio, publicarConjunto } from "@/services/makStudioService";
+import { abrirConjunto, faltaTestar, ficouSemResposta, fraseDaRecusa, guardarRascunho, listarDoStudio, publicarConjunto } from "@/services/makStudioService";
 import { CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
 import { CHAVE_DO_USO } from "@/services/usoDoStudioService";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { t } from "@/lib/i18n";
+import { useFilaDeGravacao } from "./useFilaDeGravacao";
 import { camposNovosDesde } from "@/domain/makStudio/textosDoStudio";
 import { CATALOGO_DO_MAIKE } from "../../../compartilhado/makStudio/hospedeiro/maike.js";
 import { MODELOS_DO_MAIKE } from "../../../compartilhado/makStudio/hospedeiro/modelos/index.js";
@@ -50,12 +51,19 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
   const atual = useRef(estado);
   /** O mesmo código enquanto a proposta é a mesma: repetir depois de uma queda não cria de novo. */
   const operacao = useRef(/** @type {string|null} */ (null));
-  const [guardando, setGuardando] = useState(false);
+  /** O que foi mandado criar e ficou sem resposta: pode já existir no servidor. */
+  const semResposta = useRef(/** @type {{ operacao: string, pecas: any[] }|null} */ (null));
   const por = useCallback((/** @type {typeof estado} */ novo) => { atual.current = novo; operacao.current = null; setEstado(novo); }, []);
 
+  /** Uma gravação por vez: a mudança feita enquanto outra grava espera a vez e parte do que ela deixou. */
+  const { naVez, guardando } = useFilaDeGravacao();
+  const linhaRef = useRef(linha);
+  linhaRef.current = linha;
+
   // Chegou do servidor (abriu, guardou, publicou): a mesa recomeça do que está gravado.
-  const recomecar = useCallback((/** @type {Conjunto|null} */ c) => por(c ? { mesa: conversaRef.current.abrir(gravadas(c)), base: c.pecas.find((p) => p.chave === "modulo")?.definicao.rascunho ?? null } : { mesa: conversaRef.current.mesa(), base: null }), [por]);
-  useEffect(() => { recomecar(gravado); }, [gravado, linha?.id, recomecar]);
+  const deOnde = useRef(/** @type {Conjunto|null|undefined} */ (undefined));
+  const recomecar = useCallback((/** @type {Conjunto|null} */ c) => { deOnde.current = c; semResposta.current = null; por(c ? { mesa: conversaRef.current.abrir(gravadas(c)), base: c.pecas.find((p) => p.chave === "modulo")?.definicao.rascunho ?? null } : { mesa: conversaRef.current.mesa(), base: null }); }, [por]);
+  useEffect(() => { if (gravado !== deOnde.current) recomecar(gravado); }, [gravado, linha?.id, recomecar]);
 
   /** A primeira proposta de algo novo é a base: o que vier depois aparece como novo. @param {Mesa} mesa */
   const aceitar = useCallback((mesa) => {
@@ -71,29 +79,44 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
 
   const pendentes = conversa.paraGuardar(estado.mesa);
   /** @returns {Promise<{ lancado: boolean, mensagem?: string, id?: string }>} */
-  const guardar = useCallback(async () => {
+  const guardarAgora = useCallback(async () => {
+    /** @param {string} codigo @param {any[]} enviadas */
+    const enviar = async (codigo, enviadas) => {
+      const feitas = await guardarRascunho({ operacao: codigo, empresaId, pecas: enviadas });
+      semResposta.current = null;
+      por({ mesa: conversaRef.current.guardado(atual.current.mesa, enviadas, feitas), base: atual.current.base });
+      return (feitas.find((f) => f.definicao.tipo === "modulo") ?? feitas[0]).definicao.id;
+    };
+    const perdida = semResposta.current;
+    let criado = /** @type {string|null} */ (null);
+    // O que foi mandado criar e ficou sem resposta vai de novo igual, com o mesmo código: se já nasceu, não nasce outro. O resto vai como mudança.
+    if (perdida && perdida.operacao !== operacao.current) {
+      try { criado = await enviar(perdida.operacao, perdida.pecas); } catch (e) {
+        if (ficouSemResposta(e)) return { lancado: false, mensagem: t("studio.naoDeuParaGuardar", "Não deu para guardar agora. Confira a internet e tente de novo.") };
+        semResposta.current = null;
+      }
+    }
     const pecas = conversaRef.current.paraGuardar(atual.current.mesa);
-    if (!pecas.length) return { lancado: false, mensagem: t("studio.nadaParaGuardar", "Não há mudança para guardar.") };
-    operacao.current ??= novoIdDoAparelho();
-    setGuardando(true);
+    if (!pecas.length && !criado) return { lancado: false, mensagem: t("studio.nadaParaGuardar", "Não há mudança para guardar.") };
+    const codigo = operacao.current ??= novoIdDoAparelho();
     try {
-      const feitas = await guardarRascunho({ operacao: operacao.current, empresaId, pecas });
-      const id = linha?.id ?? (feitas.find((f) => f.definicao.tipo === "modulo") ?? feitas[0]).definicao.id;
+      const feito = pecas.length ? await enviar(codigo, pecas) : criado;
+      const id = String(linhaRef.current?.id ?? criado ?? feito);
       await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
       aoGuardar(id);
       return { lancado: true, id };
     } catch (e) {
+      if (ficouSemResposta(e) && pecas.some((p) => p.id === undefined)) semResposta.current = { operacao: codigo, pecas };
       return { lancado: false, mensagem: fraseDaRecusa(e, t("studio.naoDeuParaGuardar", "Não deu para guardar agora. Confira a internet e tente de novo.")) };
-    } finally {
-      setGuardando(false);
     }
-  }, [empresaId, linha, cliente, aoGuardar]);
+  }, [empresaId, por, cliente, aoGuardar]);
+  const guardar = useCallback(() => naVez(guardarAgora), [naVez, guardarAgora]);
 
   /**
    * Mudanças feitas na tela, todas ou nenhuma. Sem proposta da conversa no ar, já ficam guardadas; com ela, entram na mesma
    * proposta. @param {ReadonlyArray<readonly ["modulo"|"aplicativo", any[]]>} partes @returns {Promise<string|null>} o que impediu
    */
-  const mudarJuntos = useCallback(async (partes) => {
+  const mudarJuntos = useCallback((partes) => naVez(async () => {
     const antes = atual.current;
     const tinhaProposta = conversaRef.current.paraGuardar(antes.mesa).length > 0;
     let mesa = antes.mesa;
@@ -104,13 +127,14 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     }
     aceitar(mesa);
     if (tinhaProposta) return null;
-    const feito = await guardar();
+    const feito = await guardarAgora();
     if (feito.lancado) return null;
-    por(antes);
+    // Só esta mudança sai: o que a conversa pôs na mesa enquanto isso continua.
+    if (atual.current.mesa === mesa) por(antes);
     // O servidor pode ter gravado sem conseguir responder, ou outra pessoa mudou: a mesa recomeça do que está lá.
     await cliente.invalidateQueries({ queryKey: [CHAVE_DO_STUDIO] });
     return feito.mensagem ?? null;
-  }, [aceitar, guardar, por, cliente]);
+  }), [aceitar, naVez, guardarAgora, por, cliente]);
   const mudar = useCallback((/** @type {"modulo"|"aplicativo"} */ tipo, /** @type {any[]} */ alteracoes) => mudarJuntos([[tipo, alteracoes]]), [mudarJuntos]);
 
   /** Começa algo novo: em branco, de um modelo, ou o aplicativo do módulo que está aberto. @param {(c: typeof conversa, mesa: Mesa) => Mesa} fazer */
@@ -121,14 +145,13 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
    * @returns {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, modulo?: string, emTeste?: boolean, motivo?: string, mensagem?: string }>} `numero` nulo = nada mudou;
    *   `emTeste`: há uma versão do `modulo` só para testar
    */
-  const publicar = useCallback(async (/** @type {"teste"|"todos"} */ para) => /** @type {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, modulo?: string, emTeste?: boolean, motivo?: string, mensagem?: string }>} */ ((async () => {
-    let id = linha?.id;
+  const publicar = useCallback(async (/** @type {"teste"|"todos"} */ para) => /** @type {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, modulo?: string, emTeste?: boolean, motivo?: string, mensagem?: string }>} */ (naVez(async () => {
+    let id = linhaRef.current?.id;
     if (conversaRef.current.paraGuardar(atual.current.mesa).length) {
-      const g = await guardar();
+      const g = await guardarAgora();
       if (!g.lancado) return { ok: false, motivo: "recusado", mensagem: g.mensagem ?? "" };
       id = g.id;
     }
-    setGuardando(true);
     try {
       const esta = (await listarDoStudio()).linhas.find((l) => l.id === id);
       if (!esta) return { ok: false, motivo: "recusado", mensagem: t("studio.naoAcheiOModulo", "Não achei este módulo. Volte para a lista e abra de novo.") };
@@ -141,9 +164,8 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
       return { ok: false, motivo: "recusado", mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
     } finally {
       await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
-      setGuardando(false);
     }
-  })()), [linha, guardar, empresaId, cliente]);
+  })), [naVez, guardarAgora, empresaId, cliente]);
 
   const modulo = daMesa(estado.mesa, "modulo");
   return {

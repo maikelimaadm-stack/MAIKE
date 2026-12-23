@@ -13,7 +13,7 @@ import { camposVivos } from './definicao.js';
 import { CICLO_DO_STUDIO } from './definicoes.js';
 
 /**
- * @typedef {{ chave: string, documento: Record<string, any>, id?: string, versao?: number, alteracoes?: any[] }} Peca
+ * @typedef {{ chave: string, documento: Record<string, any>, id?: string, versao?: number, alteracoes?: any[], passos?: any[] }} Peca
  *   sem `id`: nasce; com `id` e `versao`: já existe, e só as `alteracoes` são gravadas
  * @typedef {{ id: string, nome: string, descricao: string, categoria: string, palavras: readonly string[], pecas: readonly Peca[] }} Modelo
  */

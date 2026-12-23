@@ -17226,6 +17226,24 @@ Sem migração.
 - **Reversão:** reverter o commit. Relatório ou regra que já use `periodo.campo` pede para escolher o período de novo.
 - **Testes:** `plataformaAutomacoes`, `plataformaRelatorios`, `plataformaImportador`, `makStudioFontes`, contra PostgreSQL.
 
+## D-PROD-778 — As telas de automações, relatórios, indicadores e importar planilha: nada do que se montou se perde
+
+**Data:** 2026-12-23 · **Tipo:** tela, com três campos novos em respostas do servidor; sem migração e sem mudar o estilo · **Base:** D-PROD-737, D-PROD-738, D-PROD-739, D-PROD-777
+
+- **Contexto:** a outra metade da revisão das quatro abas: o que dava errado na tela. Relatório: [`MAIKE-STUDIO-TELAS-D778-REPORT.md`](./MAIKE-STUDIO-TELAS-D778-REPORT.md).
+- **O guardado mudou por fora** (outra pessoa, a conversa): sem mudança de quem está montando, a tela acompanha; com mudança, o montado fica, a tela diz, e a pessoa escolhe "Ficar com a minha" ou "Carregar a versão atual". Salvar por cima sem ver, nunca. Uma peça só (`useRascunho`) para automação e relatório.
+- **Publicar sem mudança própria confere se o rascunho é o que a pessoa viu.** Custa uma leitura a mais.
+- **Criação que ficou sem resposta é repetida igual** antes da mudança feita depois dela: não nascem duas.
+- **Trocar de fazenda pergunta antes** quando há o que se perder, também nas telas que não usam o cabeçalho de edição (`pendente`).
+- **Por qual data o período vale** aparece no rótulo e se escolhe. No módulo criado a data vai sempre escrita no documento.
+- **Regra em horário fixo começa olhando ontem**; o que vence, para a frente; a que nasce de um fato, hoje.
+- **"Confira a internet" só quando ninguém respondeu.** Recusa mostra o motivo dela.
+- **Importar:** trocar de aba ou de linha de títulos só vale depois de lida; "tudo entrou" só com a importação concluída; conferência que caiu no meio desliga o Gravar.
+- **Exportar lista** protege contra fórmula em toda lista de cadastro, e indicador só sai para quem pode exportar o que a conta usa.
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com as peças que já existem.
+- **Reversão:** reverter o commit. O que foi guardado continua valendo.
+- **Testes:** `makAutomacoesD737`, `makRelatoriosTelaD738`, `makRelatoriosDominioD738`, `makImportadorTelaD739`, `plataformaRelatorios`.
+
 ## D-PROD-780 — Relatório, automação com condição e campos novos num cadastro, criados pela conversa do MAK IA
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-731, D-PROD-732, D-PROD-748, D-PROD-751, D-PROD-762, D-PROD-775
@@ -17241,3 +17259,14 @@ Sem migração.
 - **R14/R15/R16:** igual no site e no Android, porque é do servidor; no iPhone a conversa segue desligada (D-PROD-230).
 - **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. Os rascunhos continuam no Studio.
 - **Testes:** `assistenteConstrutorPlataforma` (novo), do pedido ao relatório aberto, à regra ligada e ao campo no produto, com IA simulada; e `assistenteConstrutorStudio`.
+
+## D-PROD-776 — MAK Studio: unidade da saída no Estoque, mudança que sumia e envio recusado que prendia a fila
+
+**Data:** 2026-12-23 · **Tipo:** correção (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-741, D-PROD-743, D-PROD-744, D-PROD-775
+
+- **Contexto:** a revisão do Studio inteiro achou 60 erros, provados com teste. Estes são os que gravam errado ou perdem o que a pessoa fez; os outros vêm na PR seguinte. Em produção, nenhuma saída tinha sido feita pelo Studio.
+- **Unidade:** um total ou uma conta sem unidade própria entra no Estoque na unidade dos campos que soma (5 t saíam como "5 KG"). Campo em kg com conta em t só publica se a conta tiver o fator escrito (× 1000). Conta que não dá número (uma data, um texto) não publica.
+- **Saída restaurada:** a saída excluída e restaurada pela lixeira volta com outro código; cancelar o registro segue até ela e continua recusando enquanto ela valer.
+- **Montar:** uma gravação por vez, na ordem dos pedidos (`useFilaDeGravacao`); o que mudou enquanto gravava parte do que ficou no servidor. Criação sem resposta é repetida igual, com o mesmo código, e o resto vai como mudança: não nasce um segundo módulo. Descartar um módulo que nascia não derruba a tela.
+- **Fila:** o que espera atrás de um envio recusado aparece como "precisa de atenção", com o motivo. O formulário volta com o que foi digitado, e a correção leva junto as mudanças que esperavam, que saem da fila só depois de ela gravar (`alterarNaFila` com `juntando`; quem não foi citado continua impedindo, como antes).
+- **Prova:** `makStudioErros.test.mjs`, `makStudioErrosNaMontagemD776.test.jsx`, `makStudioErrosNaFilaD776.test.jsx`.

@@ -14,7 +14,7 @@ import { automacaoVazia } from "../../../compartilhado/plataforma/automacoes/ind
 
 const querSair = () => confirmar({ titulo: t("automation.sairSemSalvar", "Sair sem salvar?"), descricao: t("automation.sairSemSalvarNota", "As mudanças que ainda não foram salvas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
 
-/** A automação do endereço, com a mesa dela. @param {{ id: string|null, nova: any, empresaId: string, aoGuardar: (id: string) => void, aoVoltar: () => void, aoArquivar: () => void, pendente: React.MutableRefObject<boolean> }} props */
+/** A automação do endereço, com a mesa dela. @param {{ id: string|null, nova: any, empresaId: string, aoGuardar: (id: string) => void, aoVoltar: (o?: { descartar?: boolean }) => void, aoArquivar: () => void, pendente: React.MutableRefObject<boolean> }} props */
 function Aberta({ id, nova, empresaId, aoGuardar, aoVoltar, aoArquivar, pendente }) {
   const mesa = useMesaDaAutomacao({ id, nova, empresaId, aoGuardar });
   pendente.current = mesa.pendente && Boolean(mesa.gravada || mesa.doc?.quando);
@@ -39,7 +39,7 @@ export default function ParteDeAutomacoes({ barra, empresaId }) {
   };
 
   if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
-  if (!parte.naLista) return <Aberta key={`${empresaId}.${parte.id ?? "nova"}`} id={parte.id} nova={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={() => void parte.voltar()} aoArquivar={parte.paraALista} />;
+  if (!parte.naLista) return <Aberta key={`${empresaId}.${parte.id ?? "nova"}`} id={parte.id} nova={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={(o) => void parte.voltar(o)} aoArquivar={parte.paraALista} />;
   return (
     <>
       <ListaDeAutomacoes barra={barra} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} />

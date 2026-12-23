@@ -56,7 +56,7 @@ export const indicadorExportavel = (id, { indicadores, catalogo, permite }) => i
 /** A lista para a tela e para a IA: o que é, como se calcula, e por onde se recorta. */
 export const listarIndicadores = ({ indicadores, catalogo, permite }) => [...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite })).map((i) => ({
   id: i.id, modulo: i.modulo, nome: i.nome, descricao: i.descricao, versao: i.versao, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || null), casas: i.casas,
-  periodo_padrao: i.periodo?.padrao ?? null, recortes: recortesDo(i, catalogo),
+  periodo_padrao: i.periodo?.padrao ?? null, recortes: recortesDo(i, catalogo), exportavel: indicadorExportavel(i.id, { indicadores, catalogo, permite }),
   parametros: Object.entries(i.parametros ?? {}).map(([id, p]) => ({ id, nome: p.nome, padrao: p.padrao, minimo: p.minimo, maximo: p.maximo })),
 }));
 
