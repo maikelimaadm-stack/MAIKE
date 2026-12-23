@@ -17,7 +17,7 @@ import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { simularRelatorio } from '../../../plataforma/relatorios/simular.js';
 import { pedidosEmLinhas } from '../assistenteLancamentos.js';
 import { CONTAS, contaEmPalavras } from './contaEmPalavras.js';
-import { comoFica, comum, conferirCom } from './construtorStudio.js';
+import { comoFica, comum, conferirCom, copiaDe } from './construtorStudio.js';
 import { numerosComoTexto } from './escritaDoStudio.js';
 import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 
@@ -46,14 +46,18 @@ const MAX_DADOS = 60;
 const dadosDoVocabulario = (v, { ctx }, daDefinicao) => {
   const pedidos = [...new Set([...(ctx.dados ?? []), ...(daDefinicao ? [daDefinicao] : [])])];
   const campos = v.dados.filter((/** @type {any} */ f) => pedidos.includes(f.id));
-  const faltam = pedidos.filter((id) => !campos.some((/** @type {any} */ f) => f.id === id));
+  // O que um lançamento pede: `studio.<módulo>.criar`, por exemplo.
+  const lancamentos = (v.operacoes ?? []).filter((/** @type {any} */ o) => pedidos.includes(o.id));
+  const faltam = pedidos.filter((id) => ![...campos, ...lancamentos].some((/** @type {any} */ f) => f.id === id));
   return {
     ...(ctx.dados?.length ? {} : { dados: v.dados.slice(0, MAX_DADOS).map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome })), como_ver_os_campos: 'chame de novo com dados: [ids das listas que vai usar, até 3]; vêm os campos de cada uma' }),
-    ...(campos.length ? { campos_de: campos } : {}),
+    ...(campos.length ? { campos_de: campos } : {}), ...(lancamentos.length ? { campos_do_lancamento: lancamentos } : {}),
     ...(faltam.length ? { nao_achei: faltam } : {}),
     operadores: v.operadores,
   };
 };
+/** @param {any} d */
+const copiar = (d) => ({ definicao: { ...structuredClone(d), nome: copiaDe(d.nome) } });
 const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).slice(0, MAX_DADOS).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
 const enxutos = (/** @type {any[]} */ indicadores) => indicadores.map((i) => ({ id: i.id, nome: i.nome, ...(i.com_periodo ? { com_periodo: true } : {}), ...(i.recortes.length ? { recortes: i.recortes } : {}) }));
 
@@ -120,6 +124,7 @@ const linhasDoRelatorio = (d, nomes) => {
   return [
     ...(d.descricao ? [{ rotulo: 'Descrição', valor: d.descricao }] : []),
     ...resumirRelatorio(d, nomes).flatMap((l) => (l.rotulo === 'Colunas' ? (d.colunas ?? []).map((/** @type {any} */ c) => ({ rotulo: `Coluna ${nome(c.id)}`, valor: colunaEmPalavras(c, fonte, nome) })) : [l])),
+    ...(d.painel === true ? [{ rotulo: 'Painel', valor: 'aparece no painel desta lista de dados' }] : []),
     ...(d.totais === false ? [{ rotulo: 'Total', valor: 'sem linha de total' }] : []),
   ];
 };
@@ -135,7 +140,7 @@ const linhasDaProposta = async (a, { ctx, nomes }, comCampos) => {
       if (typeof v === 'boolean') return v ? 'Sim' : 'Não';
       return String(c?.opcoes?.find((/** @type {any} */ o) => o.id === v)?.nome ?? v?.rotulo ?? v ?? '');
     };
-    return Object.entries(ehObjeto(a.corpo) ? a.corpo : {}).map(([k, v]) => ({ rotulo: noModulo.campos[k]?.nome ?? k, valor: escrever(noModulo.campos[k], v) }));
+    return Object.entries(ehObjeto(a.corpo) ? a.corpo : {}).map(([k, v]) => ({ rotulo: `Preenche ${noModulo.campos[k]?.nome ?? k}`, valor: escrever(noModulo.campos[k], v) }));
   }
   const corpo = Object.entries(ehObjeto(a.corpo) ? a.corpo : {});
   const fixo = Object.fromEntries(corpo.filter(([, v]) => constante(v)));
@@ -187,6 +192,7 @@ const COMO_ESCREVER_RELATORIO = Object.freeze({
   unidade: 'quantidade e dinheiro têm a unidade noutro campo (unidade_de): para somar quantidade, agrupe também por esse campo.',
   filtro: '{ "campo": "direcao", "op": "igual", "valor": "PAGAR" }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Opção se escreve como veio no campo; número vai em texto.',
   periodo: 'lista com campo_do_periodo pede periodo: { "tipo": "mes_atual" }, { "tipo": "ultimos_dias", "dias": 30 } ou { "tipo": "intervalo", "de": "2026-01-01", "ate": "2026-06-30" }.',
+  grafico: 'só em relatório agrupado: colunas, barras, linha (ao longo do tempo: agrupe a data por mes ou dia) ou pizza (parte de um total). "Um gráfico de…" é um relatório com definir_grafico; para aparecer no painel, mostrar com painel: true.',
 });
 const EXEMPLO_RELATORIO = Object.freeze([
   { op: 'definir_dados', dados: { nome: 'Gastos por fornecedor' } }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', periodo: { tipo: 'mes_atual' } },
@@ -205,14 +211,14 @@ export const CONSTRUTOR_RELATORIO = ligarConstrutor({
     return {
       ...(ctx.dados?.length ? {} : { como_escrever: COMO_ESCREVER_RELATORIO, exemplo: EXEMPLO_RELATORIO, indicadores: enxutos(v.indicadores), periodos: v.periodos, comparacoes: v.comparacoes, ja_existem: jaExistem(c, TIPO_RELATORIO) }),
       ...dadosDoVocabulario(v, c, ctx.atual?.fonte), contas: v.contas,
-      nao_da: ['Gráfico, juntar duas listas de dados num relatório só e mandar o relatório por mensagem: ainda não dá.', 'Publicar para todos pela conversa: só na tela do MAK Studio, em Relatórios.'],
+      nao_da: ['Juntar duas listas de dados num relatório só e mandar o relatório por mensagem: ainda não dá.', 'Publicar para todos pela conversa: só na tela do MAK Studio, em Relatórios.'],
     };
   },
 }, {
-  descricao: 'relatório montado do jeito da pessoa sobre os dados do sistema e dos módulos criados: filtros, grupos, somas, contas, comparação com outro período; abre na tela e sai em planilha.',
-  ...comum(RELATORIO, contexto), normalizar: normalizarRelatorio,
+  descricao: 'relatório montado do jeito da pessoa sobre os dados do sistema e dos módulos criados: filtros, grupos, somas, contas, gráfico, comparação com outro período; abre na tela e sai em planilha.',
+  ...comum(RELATORIO, contexto), copiar, normalizar: normalizarRelatorio,
   resumir: async (d, ctx) => linhasRelatorio(d, await contexto(ctx)),
-  mudancas: mudancasCom(linhasRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], indicadores: ['No alto'] }),
+  mudancas: mudancasCom(linhasRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicadores: ['No alto'] }),
   simular: async (d, ctx) => {
     const { linhas, avisos } = await simularRelatorio({ ...(await paraLer(ctx)), documento: d });
     return { linhas: [...linhas, comoFica('rascunho no MAK Studio, em Relatórios: só quem monta vê, até você publicar')], avisos };
@@ -225,6 +231,7 @@ const COMO_ESCREVER_AUTOMACAO = Object.freeze({
   escolha: 'situação que dura ou vence (saldo baixo, conta vencendo, manutenção atrasada): no_horario, uma vez por dia. Coisa que acaba de acontecer: quando_acontecer, com so_do_fato para olhar só aquele registro, ou olhar_so_o_fato para só dizer o que aconteceu.',
   condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }.',
   aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]).',
+  lancamento: 'propor com proposta: { "titulo": "Entrega de {c_cliente}", "operacao": um de lancamentos_que_deixa_prontos, "corpo": { "c_cliente": { "campo": "c_cliente" }, "c_data": { "hoje": true }, "c_obs": { "texto": "Pedido de {c_cliente}" }, "c_situacao": "o_novo" } }. Para ver os campos de um lançamento, chame de novo com o id dele em dados. O que se repete ("toda segunda deixa pronto o checklist") é no_horario com olhar_so_o_fato.',
 });
 const EXEMPLO_AUTOMACAO = Object.freeze([
   { op: 'definir_dados', dados: { nome: 'Contas que vencem' } }, { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: { tipo: 'proximos_dias', dias: 3 } },
@@ -245,7 +252,7 @@ export const CONSTRUTOR_REGRA = ligarConstrutor({
       ...(ctx.dados?.length ? {} : {
         como_escrever: COMO_ESCREVER_AUTOMACAO, exemplo: EXEMPLO_AUTOMACAO, fatos: v.fatos.map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome, ...(f.registro_de.length ? { registro_de: f.registro_de } : {}) })),
         indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome })), categorias: v.categorias, prioridades: v.prioridades, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
-        lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => o.id), pessoas: (await portaMaike.pessoasDaConta(c.pessoa)).slice(0, MAX_DADOS),
+        lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => ({ id: o.id, nome: o.nome, ...(o.impede ? { nao_da_porque: `"${o.impede}" é obrigatório e só se preenche na tela` } : {}) })), pessoas: (await portaMaike.pessoasDaConta(c.pessoa)).slice(0, MAX_DADOS),
       }),
       ...dadosDoVocabulario(v, c, ctx.atual?.olhar?.fonte), contas: v.contas,
       nao_da: ['Lançar sozinha: ela só avisa ou deixa um lançamento pronto para uma pessoa confirmar.', 'Mandar por WhatsApp, e-mail ou mensagem: o aviso é dentro do sistema.', 'Publicar e ligar pela conversa: só na tela do MAK Studio, em Automações.'],
@@ -253,7 +260,7 @@ export const CONSTRUTOR_REGRA = ligarConstrutor({
   },
 }, {
   descricao: 'automação com condição: na hora marcada ou quando algo acontece, olha os dados, confere a condição e avisa ou deixa um lançamento pronto. Não lança nada sozinha nem manda mensagem para fora.',
-  ...comum(AUTOMACAO, contexto), normalizar: normalizarAutomacao,
+  ...comum(AUTOMACAO, contexto), copiar, normalizar: normalizarAutomacao,
   resumir: async (d, ctx) => linhasDaAutomacao(d, await contexto(ctx)),
   mudancas: mudancasCom(linhasDaAutomacao, compararAutomacoes, { nome: ['Nome'], descricao: ['Descrição'], quando: ['Quando'], olhar: ['O que olha', 'Junta por'], se: ['Se'], entao: ['Avisa', 'Deixa pronto', 'Texto', 'Preenche', 'Fixo'], repetir: ['Repete'] }),
   simular: async (d, ctx) => {

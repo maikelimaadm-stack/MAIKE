@@ -142,8 +142,8 @@ describe('onde não há conta, não há zero', () => {
     const f = (formula) => { const d = doc(g('pizza', 'f')); return { ...d, colunas: [...d.colunas, { id: 'f', nome: 'Conta', formula }] }; };
     const [m3, n, perda] = ['m3', 'n', 'perda'].map((campo) => ({ campo }));
     const soma = (formula) => seSomaNoGrafico(f(formula).colunas, 'f');
-    assert.deepEqual([{ op: 'dividir', args: [m3, n] }, { op: 'multiplicar', args: [m3, n] }, { op: 'somar', args: [m3, { valor: '1' }] }, { op: 'absoluto', args: [m3] }].map(soma), [false, false, false, false]);
-    assert.deepEqual([{ op: 'subtrair', args: [m3, perda] }, { op: 'dividir', args: [m3, { valor: '2' }] }, { op: 'multiplicar', args: [{ valor: '2' }, { op: 'arredondar', args: [m3], casas: 1 }] }].map(soma), [true, true, true]);
+    assert.deepEqual([{ op: 'dividir', args: [m3, n] }, { op: 'multiplicar', args: [m3, n] }, { op: 'somar', args: [m3, { valor: '1' }] }, { op: 'absoluto', args: [m3] }, { op: 'arredondar', args: [m3], casas: 1 }].map(soma), [false, false, false, false, false]);
+    assert.deepEqual([{ op: 'subtrair', args: [m3, perda] }, { op: 'dividir', args: [m3, { valor: '2' }] }, { op: 'multiplicar', args: [{ valor: '2' }, { op: 'negativo', args: [m3] }] }].map(soma), [true, true, true]);
     assert.deepEqual(erros(f({ op: 'dividir', args: [m3, n] })), ['grafico.colunas:grafico']);
   });
   test('maiúscula não faz outra barra', () => {

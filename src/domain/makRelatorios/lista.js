@@ -3,7 +3,7 @@
  *
  * `chave` diz de onde ele vem: `g:<id>` guardado só por ela, `d:<id>` definição de todos.
  * @typedef {import('./palavras.js').SituacaoDoRelatorio} SituacaoDoRelatorio
- * @typedef {{ id: string, nome: string, descricao: string, fonte: string|null, periodo: any, comparar: string|null, situacao: SituacaoDoRelatorio, motivo: string|null }} LinhaDoRelatorio
+ * @typedef {{ id: string, nome: string, descricao: string, fonte: string|null, periodo: any, comparar: string|null, situacao: SituacaoDoRelatorio, motivo: string|null, painel: { grupo: string|null, por_tempo: boolean }|null }} LinhaDoRelatorio
  */
 /** @param {any} d um montado @returns {SituacaoDoRelatorio} */
 export const situacaoDo = (d) => {
@@ -12,7 +12,9 @@ export const situacaoDo = (d) => {
   return d.versao_real !== null ? 'todos' : 'teste';
 };
 /** @param {string} id @param {any} c o que o servidor diz dele @param {SituacaoDoRelatorio} situacao @returns {LinhaDoRelatorio} */
-const linha = (id, c, situacao) => ({ id, nome: c.nome, descricao: c.descricao ?? '', fonte: c.fonte ?? null, periodo: c.periodo ?? null, comparar: c.comparar ?? null, situacao, motivo: c.abre ? null : c.motivo ?? null });
+const linha = (id, c, situacao) => ({ id, nome: c.nome, descricao: c.descricao ?? '', fonte: c.fonte ?? null, periodo: c.periodo ?? null, comparar: c.comparar ?? null, situacao, motivo: c.abre ? null : c.motivo ?? null, painel: c.painel ?? null });
+/** O que aparece no painel desta lista de dados: o que ela guardou e o que vale para todos. @param {readonly LinhaDoRelatorio[]} linhas @param {string} fonte */
+export const doPainel = (linhas, fonte) => linhas.filter((l) => l.painel && l.fonte === fonte && !l.motivo && ['so_eu', 'todos'].includes(l.situacao));
 
 /** @param {{ publicados: any[], meus: any[], montados?: any[] }} r @returns {LinhaDoRelatorio[]} */
 export const linhasDosRelatorios = ({ publicados, meus, montados = [] }) => {

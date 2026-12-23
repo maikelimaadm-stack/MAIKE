@@ -5,6 +5,7 @@
  */
 import { TIPOS_COMPARACAO, agregacoesDoTipo } from '../index.js';
 import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
+import { nomeDoRecorte } from '../leitura.js';
 import { ALTERACOES_DA_AUTOMACAO, OPERACOES_DA_AUTOMACAO, aplicarNaAutomacao } from './alteracoes.js';
 import { CATEGORIAS, CONTAS_DO_GRUPO, DESTINOS, PRIORIDADES, REPETICOES, TIPO_AUTOMACAO, automacaoVazia, camposDaRegra, conferirAutomacao, doMapa, horasDo } from './definicao.js';
 
@@ -27,6 +28,7 @@ export const resumirAutomacao = (d, nomes) => {
         : lista((quando.fatos ?? []).map((/** @type {string} */ t) => doMapa(nomes.fatos, t)?.nome ?? t)),
     }]),
     ...(!olhar ? [] : [{ rotulo: 'O que olha', valor: [daFonte?.nome ?? doMapa(nomes.indicadores, olhar.indicador)?.nome ?? olhar.fonte ?? olhar.indicador, olhar.so_do_fato ? 'só o registro do fato' : '', periodoEmPalavras(olhar.periodo, daFonte)].filter(Boolean).join(', ') }]),
+    ...(Object.keys(olhar?.recorte ?? {}).length ? [{ rotulo: 'Só de um', valor: lista(Object.keys(olhar.recorte).map(nomeDoRecorte)) }] : []),
     ...(olhar?.agrupar ? [{ rotulo: 'Junta por', valor: `${lista(olhar.agrupar.campos.map(deCampo)) || 'tudo'}: ${lista(olhar.agrupar.contas.map((/** @type {any} */ c) => c.nome || c.id))}` }] : []),
     ...(d.se ? [{ rotulo: 'Se', valor: condicaoEmPalavras(d.se, campos) }] : []),
     ...(d.entao ?? []).map((/** @type {any} */ a) => (a.tipo === 'propor'

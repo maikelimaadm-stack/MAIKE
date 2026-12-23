@@ -18,6 +18,12 @@ const CONTAS = Object.freeze(/** @type {Record<string, () => string>} */ ({
 /** @param {string} conta */
 export const nomeDaConta = (conta) => CONTAS[conta]?.() ?? conta;
 
+const GRAFICOS = Object.freeze(/** @type {Record<string, () => string>} */ ({
+  colunas: () => t('reports.graficoColunas', 'Colunas'), barras: () => t('reports.graficoBarras', 'Barras'), linha: () => t('reports.graficoLinha', 'Linha'), pizza: () => t('reports.graficoPizza', 'Pizza'),
+}));
+/** @param {string} tipo */
+export const nomeDoGrafico = (tipo) => GRAFICOS[tipo]?.() ?? t('reports.semGrafico', 'Sem gráfico');
+
 /** @param {string|null|undefined} c */
 export const nomeDaComparacao = (c) => (c === 'periodo_anterior' ? t('reports.periodoAnterior', 'Período anterior') : c === 'mesmo_periodo_ano_anterior' ? t('reports.mesmoPeriodoDoAno', 'Mesmo período do ano anterior') : t('reports.naoComparar', 'Não comparar'));
 

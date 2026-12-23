@@ -14,7 +14,7 @@ export const LIMITE_DE_SITUACOES = 1000;
 
 /** A regra ainda vale para quem a criou? Sem permissão, ou citando o que não existe mais, não roda. @param {any} doc @param {any} existe */
 export const exigirQueValha = (doc, existe) => {
-  const { ok, problemas } = conferirAutomacao(doc, { existe });
+  const { ok, problemas } = conferirAutomacao(doc, { existe, publicado: true });
   if (!ok) throw new ErroPlataforma('REGRA_NAO_VALE', problemas[0].mensagem, problemas[0].caminho);
 };
 
@@ -75,7 +75,7 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
     condicao: olhar.agrupar ? null : doc.se ?? null,
   });
   if (!registros) return tudo(achar(linhas));
-  const dosFatos = (/** @type {Fato[]} */ lista) => { const ids = new Set(lista.map((x) => x.entidade_id)); return achar(linhas.filter((/** @type {any} */ l) => ids.has(l._id))); };
+  const dosFatos = (/** @type {Fato[]} */ lista) => { const ids = new Set(lista.map((x) => x.entidade_id)); return achar(linhas.filter((/** @type {any} */ l) => ids.has(l._registro ?? l._id))); };
   return { moeda: f.moeda, situacoes: dosFatos(fatos), dosFatos };
 };
 

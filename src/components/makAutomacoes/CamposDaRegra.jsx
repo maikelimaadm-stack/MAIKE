@@ -4,9 +4,9 @@ import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
-import { DE_LISTA, SEM_VALOR, camposParaEscolher, operadoresDaTela, regraNova, trocarOperador } from "@/domain/makAutomacoes/editor";
+import { DE_LISTA, SEM_VALOR, camposComparaveis, camposParaEscolher, comparacaoDa, comparacoesDaTela, lerComparacao, regraNova, trocarOperador } from "@/domain/makAutomacoes/editor";
 import { Escolha } from "./PecasDaAutomacao";
-import { nomeDaOpcao, nomeDoOperador } from "@/domain/makAutomacoes/palavras";
+import { nomeDaOpcao, nomeDoOperador, nomeDoOperadorDeCampo } from "@/domain/makAutomacoes/palavras";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
@@ -54,6 +54,15 @@ function DataDaRegra({ valor, onChange }) {
   );
 }
 
+/** De um valor até outro, os dois valendo. @param {{ campo: any, valor: any, onChange: (v: string[]) => void }} props */
+function Entre({ campo, valor, onChange }) {
+  const [de, ate] = Array.isArray(valor) ? valor : ["", ""];
+  const partes = /** @type {const} */ ([["de", t("reports.de", "De"), String(de ?? ""), (/** @type {string} */ v) => onChange([v, ate]), 2], ["ate", t("reports.ate", "Até"), String(ate ?? ""), (/** @type {string} */ v) => onChange([de, v]), 3]]);
+  return partes.map(([id, rotulo, v, por, span]) => (campo.tipo === "data"
+    ? <B1Field key={id} label={rotulo} span={span} hasValue={Boolean(v)}><B1DatePicker value={v} onChange={(/** @type {string} */ x) => { if (x) por(x); }} className={B1_FIELD_CTL_CLS} /></B1Field>
+    : <NumeroDaRegra key={id} label={rotulo} valor={v} casas={campo.tipo === "inteiro" ? 0 : Math.min(campo.casas ?? 2, 4)} comSinal teclado={PODE_SER_NEGATIVO.test(campo.id) ? "text" : "decimal"} span={span} onChange={por} testId={`automacao-valor-${id}`} />));
+}
+
 /**
  * Uma condição: o campo, a comparação e o valor, com o controle que serve ao tipo do campo.
  * @param {{ regra: any, campos: readonly any[], onChange: (regra: any) => void }} props
@@ -64,8 +73,15 @@ export default function CamposDaRegra({ regra, campos, onChange }) {
   const rotulo = t("automation.valor", "Valor");
   const por = (/** @type {any} */ valor) => onChange({ ...regra, valor });
   const opcoes = (campo?.opcoes ?? []).map((/** @type {string} */ o) => ({ value: o, label: nomeDaOpcao(o, campo) }));
+  const { comCampo } = lerComparacao(comparacaoDa(regra));
+  const comparar = (/** @type {string} */ qual) => {
+    const nova = lerComparacao(qual);
+    onChange(nova.comCampo ? { campo: regra.campo, op: nova.op, valor: comCampo ? regra.valor : { campo: camposComparaveis(regra.campo, campos)[0].id } } : trocarOperador(regra, nova.op, campo?.tipo));
+  };
   const valor = () => {
     if (!campo || SEM_VALOR.includes(regra.op)) return null;
+    if (comCampo) return <Escolha label={t("automation.outroCampo", "Outro campo")} value={regra.valor.campo} onChange={(id) => por({ campo: id })} span={5} options={camposComparaveis(regra.campo, campos).map((c) => ({ value: c.id, label: c.nome }))} />;
+    if (regra.op === "entre") return <Entre campo={campo} valor={regra.valor} onChange={por} />;
     if (campo.tipo === "booleano") return <Escolha label={rotulo} value={regra.valor === false ? "nao" : "sim"} onChange={(v) => por(v === "sim")} span={5} options={[{ value: "sim", label: t("common.sim", "Sim") }, { value: "nao", label: t("common.nao", "Não") }]} />;
     if (campo.tipo === "data") return <DataDaRegra valor={regra.valor} onChange={por} />;
     if (DE_LISTA.includes(regra.op)) return <B1Field label={rotulo} span={5} hasValue={Boolean(regra.valor?.length)}><B1MultiSelecao maiusculas={false} rotulo={rotulo} opcoes={opcoes} valor={regra.valor ?? []} onChange={por} /></B1Field>;
@@ -76,7 +92,7 @@ export default function CamposDaRegra({ regra, campos, onChange }) {
   return (
     <>
       <Escolha label={t("automation.campo", "Campo")} value={regra.campo ?? ""} onChange={(id) => onChange(regraNova(/** @type {any} */ (escolhas.find((c) => c.id === id))))} span={4} options={escolhas.map((c) => ({ value: c.id, label: c.nome }))} />
-      <Escolha label={t("automation.comparacao", "Comparação")} value={regra.op ?? ""} onChange={(op) => onChange(trocarOperador(regra, op, campo?.tipo))} span={3} options={operadoresDaTela(campo?.tipo ?? "texto").map((op) => ({ value: op, label: nomeDoOperador(op, campo?.tipo ?? "texto") }))} />
+      <Escolha label={t("automation.comparacao", "Comparação")} value={comparacaoDa(regra)} onChange={comparar} span={3} options={(campo ? comparacoesDaTela(campo.id, campos) : [regra.op]).map((x) => { const c = lerComparacao(x); return { value: x, label: (c.comCampo ? nomeDoOperadorDeCampo : nomeDoOperador)(c.op, campo?.tipo ?? "texto") }; })} />
       {valor()}
     </>
   );

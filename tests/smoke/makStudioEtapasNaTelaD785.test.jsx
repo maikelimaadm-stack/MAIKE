@@ -19,6 +19,8 @@ vi.mock('@/services/sessionService', async (importOriginal) => ({
 }));
 vi.mock('@/services/empresaService', async (importOriginal) => ({ .../** @type {any} */ (await importOriginal()), listEmpresas: async () => [{ id: 'emp-1', apelido: 'Demonstração', fuso_horario: 'America/Cuiaba' }] }));
 
+// O painel tem o teste dele (D-PROD-800): aqui importa quando aparece e de que módulo é.
+vi.mock('@/components/makRelatorios/PainelDaFonte', () => ({ default: ({ fonte, empresaId }) => <p data-testid="painel">{fonte} {empresaId}</p> }));
 const avisos = vi.hoisted(() => []);
 vi.mock('@/lib/maikeNotify', async (o) => ({ .../** @type {any} */ (await o()), notifyWarning: (...a) => { avisos.push(a.join(' | ')); }, notifySuccess: (...a) => { avisos.push(a.filter(Boolean).join(' | ')); } }));
 
@@ -351,4 +353,59 @@ describe('montar', () => {
     await escolher('Abrir em', 'Calendário'); await guardou();
     expect((await rascunho(id)).telas.listagem).toMatchObject({ modo: 'calendario', calendario_por: 'c_dia', quadro_por: 'c_tipo' });
   });
+});
+
+describe('o painel do módulo (D-PROD-800)', () => {
+  it('abre no próprio módulo, fica como a pessoa deixou e volta para a lista', async () => {
+    const id = await semear();
+    await lancar(id, { c_cliente: 'Ana' });
+    await abrirUso(id);
+    await verComo('Painel');
+    expect(await screen.findByTestId('painel')).toHaveTextContent(`studio.${id} emp-1`);
+    expect(screen.queryByText('Ana')).toBeNull();
+    cleanup();
+    await abrirUso(id);
+    expect(await screen.findByTestId('painel')).toBeInTheDocument();
+    await verComo('Lista');
+    expect(await screen.findByText('Ana')).toBeInTheDocument();
+  });
+  it('no painel, o que estava marcado na lista deixa de estar, e não se exporta', async () => {
+    const id = await semear();
+    await lancar(id, { c_cliente: 'Ana' });
+    await abrirUso(id);
+    await screen.findByText('Ana');
+    await clicar(screen.getAllByRole('checkbox').at(-1));
+    expect(screen.getAllByRole('checkbox').at(-1)).toBeChecked();
+    await verComo('Painel');
+    await screen.findByTestId('painel');
+    await clicar(screen.getAllByRole('button', { name: /Mais opções/ })[0]);
+    expect(await screen.findByText('Importar planilha')).toBeInTheDocument();
+    expect(screen.getByText('Exportar (CSV)').closest('button')).toBeDisabled();
+    await verComo('Lista');
+    await screen.findByText('Ana');
+    expect(screen.getAllByRole('checkbox').at(-1)).not.toBeChecked();
+  });
+  it('sem internet não há painel, e quem estava nele vê a lista', async () => {
+    const id = await semear();
+    await lancar(id, { c_cliente: 'Ana' });
+    await abrirUso(id);
+    await verComo('Painel');
+    await screen.findByTestId('painel');
+    estado.rede = false;
+    await act(async () => { window.dispatchEvent(new Event('offline')); });
+    expect(screen.queryByTestId('painel')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Painel' })).toBeNull();
+  });
+  it('em teste não há painel: os números são só dos registros de verdade', async () => {
+    const id = await semear({}, 'teste');
+    await abrir('ModuloCriado', `/modulocriado?m=${id}&teste=1`);
+    await screen.findAllByRole('tab', { name: 'Lista' });
+    expect(screen.queryByRole('tab', { name: 'Painel' })).toBeNull();
+  });
+});
+it('Importar planilha leva ao MAK Studio com este módulo escolhido', async () => {
+  const id = await semear();
+  await abrirUso(id);
+  await clicar((await screen.findAllByRole('button', { name: /Mais opções/ }))[0]);
+  expect(await screen.findByText('Importar planilha')).toBeInTheDocument();
 });

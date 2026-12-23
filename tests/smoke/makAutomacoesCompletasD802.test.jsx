@@ -1,0 +1,122 @@
+/** D-PROD-802 — a automação completa pela tela: juntar e somar, várias ações, várias horas e dias do mês. */
+import React from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import EXISTE from '../apoio/montadorDasAutomacoes.js';
+import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
+import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
+import EtapaQuando from '@/components/makAutomacoes/EtapaQuando';
+import EtapaSe from '@/components/makAutomacoes/EtapaSe';
+import { acertarAcoes, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
+import { quandoEmPalavras } from '@/domain/makAutomacoes/palavras';
+import { aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
+
+const existe = /** @type {any} */ (EXISTE);
+const fazer = (doc, alteracoes) => { const r = /** @type {any} */ (aplicarNaAutomacao(doc, alteracoes)); if (!r.ok) throw new Error(JSON.stringify(r)); return r.definicao; };
+const problemas = (doc) => conferirAutomacao(doc, { existe }).problemas.map((p) => p.mensagem);
+const olhando = (fonte) => { const d = fazer(automacaoVazia('Teste'), [{ op: 'no_horario', hora: 7 }]); const e = fazer(d, escolherOlhar(d, existe, `f:${fonte}`)); return fazer(e, acertarAcoes(e, existe)); };
+afterEach(cleanup);
+
+describe('juntar e somar', () => {
+  it('em toda lista de dados, começa com contas que o servidor aceita, e volta a um caso por registro', () => {
+    for (const fonte of Object.keys(existe.fontes)) {
+      const d = olhando(fonte);
+      const junto = d.olhar.agrupar ? d : fazer(d, comecarAJuntar(d, existe));
+      const pronto = fazer(junto, [...acertarAcoes(junto, existe), { op: 'definir_condicao', condicao: { campo: 'quantos', op: 'maior', valor: '1' } }]);
+      expect([fonte, problemas(pronto)]).toEqual([fonte, []]);
+      expect('agrupar' in fazer(pronto, juntarPor(pronto, existe, null)).olhar).toBe(false);
+    }
+  });
+  it('a lista que só se lê somada agora aparece, e já nasce somada', () => {
+    const valores = opcoesDoOlhar({ quando: { tipo: 'horario' } }, existe).map((o) => o.value);
+    expect(Object.keys(existe.fontes).every((f) => valores.includes(`f:${f}`))).toBe(true);
+    const so = Object.entries(existe.fontes).filter(([, f]) => !f.registro && !f.chave?.length).map(([id]) => id);
+    for (const f of so) expect([f, Boolean(olhando(f).olhar.agrupar)]).toEqual([f, true]);
+  });
+  it('somar quantidade traz a unidade junto; a condição do que sumiu sai, e a outra fica', () => {
+    const d = fazer(olhando('estoque.camadas'), [{ op: 'definir_condicao', condicao: { e: [{ campo: 'quantidade', op: 'menor', valor: '5' }, { campo: 'produto', op: 'contem', valor: 'DIESEL' }] } }]);
+    const junto = fazer(d, juntarPor(d, existe, { campos: ['produto'], contas: [contaNova(d, existe, 'soma', 'quantidade')] }));
+    expect(junto.olhar.agrupar).toEqual({ campos: ['produto', 'unidade'], contas: [{ id: 'soma_quantidade', nome: existe.fontes['estoque.camadas'].campos.find((c) => c.id === 'quantidade').nome, conta: 'soma', campo: 'quantidade' }] });
+    expect(junto.se).toEqual({ campo: 'produto', op: 'contem', valor: 'DIESEL' });
+    expect(camposDaRegra(junto, existe).map((c) => c.id)).toEqual(['produto', 'unidade', 'soma_quantidade']);
+  });
+  it('trocar a conta por outra que também dá número mantém a condição; virar dia, não', () => {
+    const d = olhando('patrimonio.abastecimentos');
+    const junto = fazer(d, juntarPor(d, existe, { campos: ['bem'], contas: [contaNova(d, existe, 'soma', 'quantidade')] }));
+    const com = fazer(junto, [{ op: 'definir_condicao', condicao: { campo: 'soma_quantidade', op: 'maior', valor: '500' } }]);
+    const { contas } = com.olhar.agrupar;
+    const media = fazer(com, juntarPor(com, existe, { ...com.olhar.agrupar, contas: trocarConta(com, existe, contas, 0, 'media', 'quantidade') }));
+    expect([media.olhar.agrupar.contas[0], media.se]).toEqual([expect.objectContaining({ id: 'soma_quantidade', conta: 'media' }), com.se]);
+    expect(problemas({ ...media, entao: [] }).filter((p) => /soma_quantidade/.test(p))).toEqual([]);
+    const dia = trocarConta(com, existe, contas, 0, 'maximo', 'data');
+    expect(dia[0].id).not.toBe('soma_quantidade');
+    expect(juntarPor(com, existe, { ...com.olhar.agrupar, contas: dia })).toContainEqual({ op: 'definir_condicao', condicao: null });
+  });
+  it('de "quando acontecer" para só o horário, a condição do fato sai junto', () => {
+    const d = { ...automacaoVazia('Teste'), quando: { tipo: 'evento', evento: 'manejo.concluido' }, olhar: null, se: { campo: 'x', op: 'preenchido' } };
+    expect(trocarGatilho(d, existe, 'horario')).toContainEqual({ op: 'definir_condicao', condicao: null });
+    expect(trocarGatilho({ ...d, se: null }, existe, 'horario').some((a) => a.op === 'definir_condicao')).toBe(false);
+  });
+  it('toda conta oferecida serve ao campo, e o nome dela nunca é o de um campo da lista', () => {
+    const d = olhando('patrimonio.abastecimentos');
+    const campos = existe.fontes['patrimonio.abastecimentos'].campos.map((c) => c.id);
+    for (const conta of contasDaTela(d, existe)) for (const campo of conta === 'contagem' ? [undefined] : camposDaConta(d, existe, conta).map((c) => c.id)) {
+      const nova = contaNova(d, existe, conta, campo);
+      expect(campos).not.toContain(nova.id);
+      const junto = fazer(d, juntarPor(d, existe, { campos: ['bem'], contas: [nova] }));
+      expect([conta, campo, conferirAutomacao({ ...junto, entao: [], se: null }, { existe }).problemas.filter((p) => p.caminho.startsWith('olhar'))]).toEqual([conta, campo, []]);
+    }
+  });
+});
+
+describe('a tela', () => {
+  let doc;
+  const clicar = (el) => act(async () => { fireEvent.click(el); });
+  const Tela = ({ Etapa, inicio }) => {
+    const [d, setD] = React.useState(inicio);
+    doc = d;
+    const mudar = (/** @type {any[]} */ a, acertar = false) => { let novo = a.length ? fazer(d, a) : d; if (acertar) { const mais = acertarAcoes(novo, existe); if (mais.length) novo = fazer(novo, mais); } setD(novo); };
+    return <Etapa mesa={/** @type {any} */ ({ doc: d, existe, campos: camposDaRegra(d, existe), pessoas: [] })} mudar={mudar} />;
+  };
+  const lista = (nome) => screen.getByRole('combobox', { name: nome });
+  const naLista = async (opcao) => clicar(within(await screen.findByRole('dialog', { name: 'Horas' })).getByText(opcao));
+
+  it('juntar por máquina com a soma e a média, e desligar', async () => {
+    render(<Tela Etapa={EtapaSe} inicio={olhando('patrimonio.abastecimentos')} />);
+    await clicar(screen.getByRole('switch', { name: 'Juntar e somar' }));
+    expect(doc.olhar.agrupar.contas.map((c) => c.conta)).toEqual(['contagem', 'soma']);
+    await clicar(screen.getByTestId('automacao-mais-conta'));
+    await escolherOpcao(screen.getAllByRole('combobox', { name: 'Conta' }).at(-1), 'Maior');
+    expect(doc.olhar.agrupar.contas.map((c) => c.conta)).toEqual(['contagem', 'soma', 'maximo']);
+    await escolherOpcao(screen.getAllByRole('combobox', { name: 'Conta' })[0], 'Tirar esta conta');
+    expect(doc.olhar.agrupar.contas.map((c) => c.conta)).toEqual(['soma', 'maximo']);
+    expect(problemas(doc)).toEqual([]);
+    await clicar(screen.getByRole('switch', { name: 'Juntar e somar' }));
+    expect(doc.olhar.agrupar).toBeUndefined();
+  });
+  it('vários avisos e um lançamento pronto na mesma automação', async () => {
+    render(<Tela Etapa={EtapaEntao} inicio={olhando('patrimonio.preventivas')} />);
+    await clicar(screen.getByTestId('automacao-mais-aviso'));
+    await clicar(screen.getByTestId('automacao-mais-pronto'));
+    expect(doc.entao.map((a) => a.tipo)).toEqual(['avisar', 'avisar', 'propor']);
+    expect(new Set(doc.entao.map((a) => a.id)).size).toBe(3);
+    expect(screen.queryByTestId('automacao-acao')).toBeNull();
+    await clicar(screen.getByRole('button', { name: 'Tirar a ação 1' }));
+    await clicar(screen.getByRole('button', { name: 'Tirar a ação 1' }));
+    expect(doc.entao.map((a) => a.tipo)).toEqual(['propor']);
+  });
+  it('várias horas no dia, e dias do mês no lugar dos da semana', async () => {
+    render(<Tela Etapa={EtapaQuando} inicio={olhando('financeiro.titulos')} />);
+    await clicar(lista(/Horas/));
+    await naLista('17:00');
+    expect(doc.quando).toEqual({ tipo: 'horario', hora: 7, mais_horas: [17] });
+    await naLista('05:00');
+    expect(doc.quando).toEqual({ tipo: 'horario', hora: 5, mais_horas: [7, 17] });
+    await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }); });
+    await escolherOpcao(lista('Em que dias'), 'Dias do mês');
+    expect(doc.quando.dias_do_mes).toEqual([1]);
+    expect(quandoEmPalavras(doc.quando)).toBe('Dia 1 de cada mês, às 5h, 7h e 17h');
+    await escolherOpcao(lista('Em que dias'), 'Dias da semana');
+    expect(doc.quando).toEqual({ tipo: 'horario', hora: 5, mais_horas: [7, 17] });
+  });
+});

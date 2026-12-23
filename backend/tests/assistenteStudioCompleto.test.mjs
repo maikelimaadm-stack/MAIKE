@@ -173,6 +173,35 @@ describe('a conversa monta tudo o que o Studio aceita', () => {
     assert.deepEqual(pecas.campos.map((c) => [c.rotulo, c.obrigatorio === true]), [['Medida', true], ['Quantas', false], ['Largura', false]]);
   });
 
+  test('um igual a outro (D-PROD-830): vem tudo menos o que é só do original, com o nome novo e o que muda', async () => {
+    await confirmar((await pedir(ROMANEIO)).acao);
+    const d = await ultima();
+    await confirmar((await pedir([add({ tipo: 'vinculo', alvo: `modulo:${d.id}`, rotulo: 'Volta de' }), { op: 'remover_campo', campo: 'c_entrega' }, { op: 'remover_regra', id: 'r_falta_a_data_da_entrega' }], { id: d.id })).acao);
+    const original = await ultima();
+    const { acao, l } = await pedir([{ op: 'definir_dados', dados: { nome: 'Romaneio de gado' } }, add({ tipo: 'inteiro', rotulo: 'Cabeças' })], { copiar_de: d.id });
+    assert.deepEqual([l['Cópia de'], l.Nome], ['Romaneio de madeira; o original não muda, e os lançamentos dele não vêm', 'Romaneio de gado']);
+    assert.match(l['Fica de fora'], /^Volta de: aponta para o próprio original/);
+    assert.match(l.Cabeças, /inteiro/i);
+    assert.ok(l.Placa && l['Regra 1'] && l['Colunas da lista']);
+    await confirmar(acao);
+    const nova = await ultima();
+    assert.notEqual(nova.id, d.id);
+    assert.deepEqual([nova.nome, nova.situacao, nova.rascunho.campos.some((c) => c.id === 'c_volta_de' || c.aposentado)], ['Romaneio de gado', 'rascunho', false]);
+    assert.deepEqual((await prisma().definicao.findUnique({ where: { cliente_id_id: { cliente_id: x.c, id: d.id } } })).rascunho, original.rascunho);
+    // Regra que citava o campo que ficou de fora: volta à IA pelo nome, e ela tira na mesma proposta.
+    await confirmar((await pedir([{ op: 'definir_regra', item: { id: 'r_volta', quando: { campo: 'c_volta_de', op: 'nao_vazio' }, entao: 'avisar', mensagem: 'É uma volta' } }], { id: d.id })).acao);
+    const presa = antiga([propor([], { copiar_de: d.id }), final()]);
+    await perguntar('copia');
+    assert.match(JSON.stringify(presa.voltou(0).problemas), /regras/);
+    assert.equal((await pedir([{ op: 'remover_regra', id: 'r_volta' }], { copiar_de: d.id })).l.Nome, 'Cópia de Romaneio de madeira');
+    await confirmar((await pedir([{ op: 'remover_regra', id: 'r_volta' }], { id: d.id })).acao);
+    // Sem mudar nada, nasce "Cópia de"; o mesmo nome do original é recusado, e copiar não se mistura com mudar.
+    assert.equal((await pedir([], { copiar_de: d.id })).l.Nome, 'Cópia de Romaneio de madeira');
+    const recusa = async (alteracoes, extra) => { const ia = antiga([propor(alteracoes, extra), final()]); await perguntar('copia'); return JSON.stringify(ia.voltou(0)); };
+    assert.match(await recusa([{ op: 'definir_dados', dados: { nome: 'Romaneio de madeira' } }], { copiar_de: d.id }), /já existe/);
+    assert.match(await recusa([], { copiar_de: d.id, id: d.id }), /não vai com id/);
+  });
+
   test('o vocabulário ensina tudo isso e ainda cabe na resposta', async () => {
     const ia = antiga([usar('vocabulario_construcao', { tipo: 'modulo' }), final()]);
     await perguntar('monta um controle no studio');

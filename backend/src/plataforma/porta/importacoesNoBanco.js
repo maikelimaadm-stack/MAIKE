@@ -17,6 +17,11 @@ const ABERTAS = /** @type {const} */ (['LIDA', 'MAPEADA', 'SIMULADA']);
 const onde = (/** @type {any} */ i) => ({ cliente_id_id: { cliente_id: i.cliente_id, id: i.id } });
 const daImportacao = (/** @type {any} */ i) => ({ cliente_id: i.cliente_id, importacao_id: i.id });
 
+/** O cadastro que a linha pronta vai mudar anda junto do corpo dela: a coluna do registro só se preenche depois de gravar. */
+const ALVO = '$muda';
+const comOAlvo = (/** @type {any} */ { alvo, ...l }) => (alvo ? { ...l, corpo: { ...l.corpo, [ALVO]: alvo } } : l);
+const semOAlvo = (/** @type {any} */ l) => { const { [ALVO]: alvo = null, ...corpo } = l.corpo ?? {}; return { ...l, corpo: l.corpo && corpo, alvo }; };
+
 export const importacoesNoBanco = Object.freeze({
   /**
    * Guarda a planilha lida. O mesmo envio repetido devolve a mesma importação. O limite de abertas é por cadastro (quem só
@@ -55,10 +60,10 @@ export const importacoesNoBanco = Object.freeze({
   /** As células de uma aba, na ordem da planilha. @param {any} i @param {number} aba @returns {Promise<any[]>} */
   celulas: (i, aba) => getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), aba }, orderBy: { numero: 'asc' }, select: { id: true, numero: true, celulas: true, recibo: true } }),
   /** @param {any} i @param {{ situacoes?: readonly string[]|null, depois?: number, limite: number }} o @returns {Promise<any[]>} */
-  linhas: (i, { situacoes = null, depois = 0, limite }) => getPrismaClient().importacaoLinha.findMany({
+  linhas: async (i, { situacoes = null, depois = 0, limite }) => (await getPrismaClient().importacaoLinha.findMany({
     where: { ...daImportacao(i), aba: i.aba ?? 0, numero: { gt: Math.max(depois, i.cabecalho ?? 0) }, ...(situacoes ? { situacao: { in: [...situacoes] } } : {}) },
     orderBy: { numero: 'asc' }, take: limite, select: { id: true, numero: true, situacao: true, celulas: true, corpo: true, motivos: true, avisos: true, recibo: true, registro_id: true, tentativas: true },
-  }),
+  })).map(semOAlvo),
   /** Quantas linhas em cada situação, e os motivos que mais aparecem. @param {any} i */
   contar: async (i) => {
     const db = getPrismaClient();
@@ -70,7 +75,11 @@ export const importacoesNoBanco = Object.freeze({
         FROM "ImportacaoLinha" l CROSS JOIN LATERAL jsonb_array_elements(l.motivos) m
        WHERE l.cliente_id = ${i.cliente_id} AND l.importacao_id = ${i.id} AND l.aba = ${i.aba} AND l.numero > ${i.cabecalho}
        GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1, 2, 3 LIMIT 30`));
-    return { por_situacao: Object.fromEntries(grupos.map((g) => [g.situacao, g._count._all])), motivos };
+    // A linha nova vira o registro do próprio recibo; a que mudou guarda o do cadastro que já existia.
+    const [mudadas] = i.correspondencia?.atualizar ? /** @type {any[]} */ (await db.$queryRaw(Prisma.sql`
+      SELECT count(*)::int AS atualizadas, count(*) FILTER (WHERE avisos @> '[{"codigo":"JA_IGUAL"}]'::jsonb)::int AS iguais
+        FROM "ImportacaoLinha" WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND aba = ${i.aba} AND situacao = 'GRAVADA' AND registro_id IS DISTINCT FROM recibo::text`)) : [{ atualizadas: 0, iguais: 0 }];
+    return { por_situacao: Object.fromEntries(grupos.map((g) => [g.situacao, g._count._all])), motivos, ...mudadas };
   },
 
   /** O mesmo de uma página do histórico, numa consulta só e sem os motivos. @param {{ clienteId: string }} pessoa @param {string[]} ids @returns {Promise<Map<string, Record<string, number>>>} */
@@ -95,7 +104,7 @@ export const importacoesNoBanco = Object.freeze({
 
   /**
    * O resultado da simulação, linha por linha. Só entra se ninguém mudou a importação enquanto ela era conferida.
-   * @param {any} contexto @param {any} i como foi lida antes de conferir @param {{ digest: string, simulacao: any, linhas: Array<{ id: string, situacao: string, corpo: any, motivos: any[], avisos: any[] }> }} p @returns {Promise<boolean>}
+   * @param {any} contexto @param {any} i como foi lida antes de conferir @param {{ digest: string, simulacao: any, linhas: Array<{ id: string, situacao: string, corpo: any, alvo?: string|null, motivos: any[], avisos: any[] }> }} p @returns {Promise<boolean>}
    */
   guardarSimulacao: (contexto, i, { digest, simulacao, linhas }) => emGravacao(contexto, async ({ tx, anotar }) => {
     const { count } = await tx.importacao.updateMany({
@@ -106,7 +115,7 @@ export const importacoesNoBanco = Object.freeze({
     for (let n = 0; n < linhas.length; n += BLOCO) {
       await tx.$executeRaw(Prisma.sql`
         UPDATE "ImportacaoLinha" l SET situacao = d.situacao, corpo = NULLIF(d.corpo, 'null'::jsonb), motivos = d.motivos, avisos = d.avisos, "updatedAt" = now()
-          FROM jsonb_to_recordset(${JSON.stringify(linhas.slice(n, n + BLOCO))}::jsonb) AS d(id text, situacao text, corpo jsonb, motivos jsonb, avisos jsonb)
+          FROM jsonb_to_recordset(${JSON.stringify(linhas.slice(n, n + BLOCO).map(comOAlvo))}::jsonb) AS d(id text, situacao text, corpo jsonb, motivos jsonb, avisos jsonb)
          WHERE l.cliente_id = ${i.cliente_id} AND l.importacao_id = ${i.id} AND l.id = d.id`);
     }
     await anotar({ acao: 'importacao.simular', entidade: 'Importacao', id: i.id, depois: simulacao.por_situacao });

@@ -1,10 +1,13 @@
 /** Importar setores (retiro, sede, fazenda arrendada): a operação é a do cadastro de setor. */
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
-import { TETO_DE_CADASTROS, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 const PROPRIO = 'Próprio';
 /** @param {any} s */
 const chaves = (s) => nomeParecido(s.nome);
+
+/** Os números como o cadastro os recebe. @param {Record<string, any>} v */
+const corpoDoSetor = ({ area_total: area, capacidade_animais: capacidade, ...resto }) => ({ ...resto, ...(area === undefined ? {} : { area_total: Number(area) }), ...(capacidade === undefined ? {} : { capacidade_animais: Number(capacidade) }) });
 
 export const DESTINO_SETORES = Object.freeze({
   id: 'setores',
@@ -32,9 +35,10 @@ export const DESTINO_SETORES = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.setor, onde, recibos),
   chaves,
+  mudar: mudarPelaTela({ url: '/setores', telas: ['SETORES'], tabela: 'setor', nome: 'nome', identifica: ['nome'], montar: (v) => ({ corpo: corpoDoSetor(v) }), empresaNoPedido: false }),
   /** @param {Record<string, any>} v */
-  montar: ({ area_total: area, capacidade_animais: capacidade, ...resto }) => ({
-    corpo: { ...resto, tipo: resto.tipo ?? PROPRIO, ...(area === undefined ? {} : { area_total: Number(area) }), ...(capacidade === undefined ? {} : { capacidade_animais: Number(capacidade) }) },
-    avisos: resto.tipo ? [] : ['sem tipo na planilha: entra como "Próprio", e dá para trocar depois no cadastro'],
+  montar: (v) => ({
+    corpo: { ...corpoDoSetor(v), tipo: v.tipo ?? PROPRIO },
+    avisos: v.tipo ? [] : ['sem tipo na planilha: entra como "Próprio", e dá para trocar depois no cadastro'],
   }),
 });

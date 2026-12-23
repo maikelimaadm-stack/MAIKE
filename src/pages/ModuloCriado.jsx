@@ -14,6 +14,7 @@ import { useQuemUsa } from "@/hooks/useQuemUsa";
 import { ehAdministrador, getCachedUser } from "@/services/sessionService";
 import { t } from "@/lib/i18n";
 import { ondeRoda } from "@/lib/nativo/ondeRoda";
+import { destinoDoModulo } from "@/domain/makImportador/palavras";
 import { createPageUrl } from "@/utils";
 
 const todosOsCriados = (/** @type {any[]} */ todos) => todos;
@@ -41,9 +42,10 @@ export default function ModuloCriado() {
   // Abre o lançamento uma vez só: depois disso o endereço é o da lista, e o Voltar não o abre de novo.
   const aoAbrirLancamento = useCallback(() => { const p = new URLSearchParams(search); p.delete("lancar"); navegar(`?${p}`, { replace: true }); }, [search, navegar]);
   const conta = getCachedUser();
-  const noStudio = ambiente === "teste" && conta?.mak_studio === true && ehAdministrador(conta)
+  const montaNoStudio = conta?.mak_studio === true && ehAdministrador(conta);
+  const noStudio = ambiente === "teste" && montaNoStudio
     ? <Botao rotulo={t("studio.voltarAoStudio", "Voltar ao MAK Studio")} onClick={() => navegar(`${createPageUrl("MakStudio")}?definicao=${encodeURIComponent(String(id))}`)} testId="uso-voltar-ao-studio" /> : null;
-  if (modulo && empresaId) return <UsoDoModulo key={`${modulo.id}:${ambiente}:${empresaId}`} modulo={modulo} quem={quem} lancar={parametros.has("lancar")} aoAbrirLancamento={aoAbrirLancamento} acaoDoTeste={noStudio} />;
+  if (modulo && empresaId) return <UsoDoModulo key={`${modulo.id}:${ambiente}:${empresaId}`} modulo={modulo} quem={quem} lancar={parametros.has("lancar")} aoAbrirLancamento={aoAbrirLancamento} acaoDoTeste={noStudio} aoImportar={montaNoStudio && ambiente === "real" ? () => navegar(`${createPageUrl("MakStudio")}?parte=importar&para=${encodeURIComponent(destinoDoModulo(modulo.id))}`) : undefined} />;
   if (!id && aplicativo && empresaId) return <InicioDoAplicativo key={`${aplicativo.id}:${ambiente}:${empresaId}`} aplicativo={aplicativo} disponiveis={modulos.data ?? []} quem={quem} />;
   // Acabou de ir para teste ou de ser publicado: a lista guardada ainda é a de antes, e a nova está chegando.
   const carregando = modulos.isLoading || modulos.isFetching;

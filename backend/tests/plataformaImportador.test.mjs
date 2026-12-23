@@ -116,6 +116,8 @@ describe('os três destinos, do arquivo ao cadastro', () => {
     assert.deepEqual((await linhas(importacao.id, '&situacao=FORA')).map((l) => l.numero), porLinha.filter((l) => l.situacao !== 'PRONTA').map((l) => l.numero));
     assert.deepEqual(porLinha.map((l) => [l.numero, l.situacao, l.motivos[0]?.codigo ?? null]), [[5, 'PRONTA', null], [6, 'PRONTA', null], [7, 'DUPLICADA', 'REPETIDA_NO_ARQUIVO'], [8, 'ERRO', 'NAO_CADASTRADO'], [9, 'ERRO', 'VAZIO'], [10, 'DUPLICADA', 'JA_CADASTRADA']]);
     assert.equal(porLinha[3].motivos[0].coluna, 3);
+    // Quais células são número de verdade: a planilha de correção não pode devolver "1.234" em dúvida.
+    assert.deepEqual(porLinha.map((l) => l.numeros), [[0, 5, 6], [0, 6], [0], [0], [0], [0]]);
 
     const g = await ok(gravar(importacao.id, i.simulacao.digest));
     assert.deepEqual([g.gravadas, g.recusadas, g.terminou, g.importacao.situacao], [2, 0, true, 'CONCLUIDA']);

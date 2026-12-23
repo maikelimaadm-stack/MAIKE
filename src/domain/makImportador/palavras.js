@@ -1,5 +1,6 @@
 /** Importar planilha na tela (D-PROD-739): as situações da importação e das linhas, e o que se diz de cada cadastro. */
 import { t } from '@/lib/i18n';
+import { urlDoModuloCriado } from '@/lib/menuConfig';
 
 /** `espera`: a pessoa ainda não mandou gravar; `faltou`: gravou uma parte e parou. @typedef {'espera'|'faltou'|'concluida'|'cancelada'|'venceu'} SituacaoDaImportacao */
 export const ROTULO_DA_SITUACAO = Object.freeze({
@@ -26,12 +27,19 @@ const CONTADOS = Object.freeze({
   produtos: (count) => t('importer.nProdutos', { one: '{{count}} produto', other: '{{count}} produtos' }, { count }),
   parceiros: (count) => t('importer.nParceiros', { one: '{{count}} parceiro', other: '{{count}} parceiros' }, { count }),
   maquinas: (count) => t('importer.nMaquinas', { one: '{{count}} máquina', other: '{{count}} máquinas' }, { count }),
+  setores: (count) => t('importer.nSetores', { one: '{{count}} setor', other: '{{count}} setores' }, { count }),
+  depositos: (count) => t('importer.nDepositos', { one: '{{count}} depósito', other: '{{count}} depósitos' }, { count }),
 });
 /** @param {string} destino @param {number} count */
 export const contado = (destino, count) => CONTADOS[destino]?.(count) ?? t('importer.nRegistros', { one: '{{count}} registro', other: '{{count}} registros' }, { count });
 
-/** A tela onde o cadastro está. @type {Readonly<Record<string, string>>} */
-export const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais' });
+/** @type {Readonly<Record<string, string>>} */
+const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais', setores: 'CadastroSetores', depositos: 'LocaisEstoque' });
+const DE_MODULO = 'm_';
+/** O módulo criado como cadastro que recebe planilha. @param {string} id */
+export const destinoDoModulo = (id) => `${DE_MODULO}${id}`;
+/** A tela onde o que entrou está: a do cadastro, ou a do módulo criado. @param {string} destino @returns {string|null} */
+export const telaDoDestino = (destino) => TELA_DO_CADASTRO[destino] ?? (destino.startsWith(DE_MODULO) ? urlDoModuloCriado(destino.slice(DE_MODULO.length)) : null);
 
 /** @typedef {'pronta'|'gravada'|'existe'|'repetida'|'erro'|'recusada'} SituacaoDaLinha */
 export const ROTULO_DA_LINHA = Object.freeze({

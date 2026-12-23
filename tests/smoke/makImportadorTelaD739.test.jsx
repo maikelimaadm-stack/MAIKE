@@ -177,7 +177,18 @@ describe('conferir e gravar', () => {
     expect(linhas()[1]).toMatch(/^6Sal brancoJá existeMesmo nome de um cadastro que já existe \(nº 12\)/);
     expect(linhas()[2]).toMatch(/^7Milho moídoRepetidaMesmo nome da linha 3/);
     expect(screen.getByTestId('importacao-avisos')).toHaveTextContent('Unidade de medida "ROLO" não está no cadastro: 1 linha');
+    const salvos = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b) => { salvos.push(b); return 'blob:x'; }, revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await clicar(screen.getByTestId('importacao-baixar-fora'));
+    await waitFor(() => expect(salvos).toHaveLength(1));
+    const csv = await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsText(salvos[0]); });
+    const saiu = csv.replace('\ufeff', '').trim().split('\r\n');
+    expect(saiu).toHaveLength(4);
+    expect(saiu[0]).toMatch(/;O que corrigir$/);
+    expect(saiu[1]).toMatch(/Fio de nylon.*ROLO.*não está no cadastro/);
     await clicar(screen.getByRole('radio', { name: 'Prontas' }));
+    expect(screen.queryByTestId('importacao-baixar-fora')).toBeNull();
     await waitFor(() => expect(linhas()[0]).toMatch(/^2Sal mineral 80KGNutrição300/));
     expect(servidor.cadastro).toHaveLength(1);
   });
@@ -544,4 +555,70 @@ it('a unidade cadastrada em outra tela aparece ao voltar para a planilha', async
   await clicar(screen.getByTestId('avancar-do-aparelho'));
   await aberta();
   await waitFor(async () => expect(await listaDasUnidades()).toContain('SC'));
+});
+
+describe('o que foi criado no MAK Studio (D-PROD-796)', () => {
+  beforeEach(() => comecarCom({ comModulos: true }));
+  const VISITAS = ['Quando;Saída;Talhão;Nota (0 a 10);Foto', '20/12/2026 08:30;10h15;T1;8;a.jpg', '21/12/2026 14:00;;T2;11;'].join('\n');
+  const escolher = async (nome) => {
+    await clicar((await screen.findAllByRole('button', { name: /Nova importação/ }))[0]);
+    const janela = await screen.findByTestId('importacao-janela-nova');
+    await escolherOpcao(await within(janela).findByRole('combobox', { name: 'Cadastro' }), nome);
+    return janela;
+  };
+
+  it('um módulo criado recebe a planilha, com data e hora, e no fim leva para a tela dele', async () => {
+    await abrirTela();
+    const janela = await escolher('Visitas técnicas');
+    await act(async () => { fireEvent.change(within(janela).getByTestId('importacao-arquivo'), { target: { files: [new File([VISITAS], 'visitas.csv', { type: 'text/csv' })] } }); });
+    await aberta();
+    expect(texto(await screen.findByTestId('importacao-em-palavras'))).toMatch(/Até 2 registros.*Quando, Saída, Talhão, Nota \(0 a 10\).*Os registros entram abertos, para alguém confirmar\./);
+    expect(texto(screen.getByTestId('importacao-colunas'))).toMatch(/Foto se põe na tela, depois de importar/);
+    await clicar(screen.getByTestId('importacao-conferir'));
+    await clicar(await screen.findByTestId('importacao-gravar'));
+    expect(texto(await screen.findByRole('alertdialog'))).toMatch(/Entram em Visitas técnicas/);
+    await noDialogo('Gravar');
+    expect(texto(await screen.findByTestId('importacao-andamento'))).toMatch(/Entrou em Visitas técnicas: 1 registro/);
+    expect(servidor.cadastro.at(-1).valores).toEqual({ c_quando: '2026-12-20T08:30', c_saida: '10:15', c_lugar: 'T1', c_nota: '8' });
+    await clicar(await screen.findByTestId('importacao-ver'));
+    expect(endereco()).toMatch(/ModuloCriado\?m=d1$/i);
+  });
+
+  it('quem vem do módulo chega com ele escolhido, e fechar não abre a janela de novo', async () => {
+    await abrirTela('/makstudio?parte=importar&para=m_d1');
+    const janela = await screen.findByTestId('importacao-janela-nova');
+    await waitFor(() => expect(texto(within(janela).getByRole('combobox', { name: 'Cadastro' }))).toBe('Visitas técnicas'));
+    await act(async () => { fireEvent.change(within(janela).getByTestId('importacao-arquivo'), { target: { files: [new File([VISITAS], 'visitas.csv', { type: 'text/csv' })] } }); });
+    await aberta();
+    expect(endereco()).not.toContain('para=');
+  });
+  it('data com hora igual para todas vai pelo campo do sistema e aparece como a pessoa lê', async () => {
+    await abrirTela();
+    const janela = await escolher('Visitas técnicas');
+    await act(async () => { fireEvent.change(within(janela).getByTestId('importacao-arquivo'), { target: { files: [new File(['Talhão\nT1\nT2'], 'v.csv', { type: 'text/csv' })] } }); });
+    await aberta();
+    const campo = await screen.findByTestId('importacao-igual-valor');
+    const entrada = campo.matches('input') ? campo : campo.querySelector('input');
+    expect(entrada).toHaveAttribute('type', 'datetime-local');
+    await act(async () => { fireEvent.change(entrada, { target: { value: '2026-12-05T07:45' } }); });
+    expect(texto(screen.getByTestId('importacao-previa'))).toMatch(/05\/12\/2026 07:45/);
+    await clicar(screen.getByTestId('importacao-conferir'));
+    await screen.findByTestId('importacao-gravar');
+    expect([...servidor.importacoes.values()][0].correspondencia.padroes).toEqual({ c_quando: '2026-12-05T07:45' });
+  });
+
+  it('o que não aceita planilha diz por quê e não deixa enviar; a planilha com os títulos sai pronta para preencher', async () => {
+    const salvos = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b) => { salvos.push(b); return 'blob:x'; }, revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await abrirTela();
+    const janela = await escolher('Checklists');
+    expect(texto(within(janela).getByTestId('importacao-impede'))).toMatch(/Ainda não dá para importar: "Fotos" é obrigatório/);
+    expect(within(janela).getByTestId('importacao-escolher')).toBeDisabled();
+    expect(within(janela).queryByTestId('importacao-baixar-modelo')).toBeNull();
+    await escolherOpcao(within(janela).getByRole('combobox', { name: 'Cadastro' }), 'Visitas técnicas');
+    await clicar(within(janela).getByTestId('importacao-baixar-modelo'));
+    const lido = await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsText(salvos[0]); });
+    expect(lido.replace('\ufeff', '').trim()).toBe('Quando;Saída;Talhão;Nota (0 a 10)');
+  });
 });

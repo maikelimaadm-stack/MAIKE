@@ -86,7 +86,7 @@ describe('a lista', () => {
 describe('ver', () => {
   beforeEach(async () => { await servidor.semear(documentoPronto('combustivel'), 'todos'); await abrirTela(); await abrirDaLista('Combustível por máquina'); });
   it('traz a tabela, o total, os indicadores e com que dias compara', async () => {
-    const linha = (await screen.findByText('TRATOR TP-02')).closest('tr');
+    const linha = (await screen.findByText('TRATOR TP-02', { selector: 'td' })).closest('tr');
     expect(texto(linha)).toBe('TRATOR TP-021.240 LR$ 7.564,0032,4%R$ 6.750,00+12,1%');
     expect(texto(screen.getByTestId('relatorio-total'))).toBe('Total3.830 LR$ 23.363,00100,0%R$ 22.915,00+2,0%');
     const cartao = within(screen.getByTestId('relatorio-indicadores')).getByText('Custo de combustível').closest('li');
@@ -96,10 +96,10 @@ describe('ver', () => {
     expect(screen.getByText('5 linhas, de 5 registros')).toBeInTheDocument();
   });
   it('trocar o período ou a ordem muda o que se vê, e não o que está guardado', async () => {
-    await screen.findByText('TRATOR TP-02');
+    await screen.findByText('TRATOR TP-02', { selector: 'td' });
     await escolherNoMenu('relatorio-periodo', 'Mês passado');
     await waitFor(() => expect(servidor.pedidos.at(-1).ajustes).toEqual({ periodo: { tipo: 'mes_anterior' }, comparar: 'periodo_anterior' }));
-    await screen.findByText('TRATOR TP-02');
+    await screen.findByText('TRATOR TP-02', { selector: 'td' });
     await clicar(screen.getByRole('button', { name: /^Quantidade/ }));
     await waitFor(() => expect(servidor.pedidos.at(-1).documento.ordenar).toEqual([{ coluna: 'total_quantidade', sentido: 'decresce' }]));
     expect(screen.queryByTestId('relatorio-pendente')).toBeNull();
@@ -109,14 +109,14 @@ describe('ver', () => {
     expect(servidor.gravacoes.filter((g) => !g.includes('publicar') && g !== 'POST /studio/definicoes')).toEqual([]);
   });
   it('escolher as datas pede as duas, e o fim não vem antes do começo', async () => {
-    await screen.findByText('TRATOR TP-02');
+    await screen.findByText('TRATOR TP-02', { selector: 'td' });
     await escolherNoMenu('relatorio-periodo', 'Escolher as datas');
     const janela = await screen.findByTestId('relatorio-janela-datas');
     await clicar(within(janela).getByRole('button', { name: 'Aplicar' }));
     await waitFor(() => expect(servidor.pedidos.at(-1).ajustes.periodo).toMatchObject({ tipo: 'intervalo', de: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) }));
   });
   it('baixa a planilha com o que está na tela', async () => {
-    await screen.findByText('TRATOR TP-02');
+    await screen.findByText('TRATOR TP-02', { selector: 'td' });
     const criar = vi.fn(() => 'blob:x');
     Object.assign(URL, { createObjectURL: criar, revokeObjectURL: vi.fn() });
     const nomes = [];
@@ -137,7 +137,7 @@ describe('o que vale para todos', () => {
     const { definicao } = await servidor.defs.abrir(servidor.EU, id);
     await servidor.defs.trocarRascunho(servidor.EU, { operation_id: 'mudou-rascunho', id, versao: definicao.versao, documento: { ...definicao.rascunho, nome: 'Rascunho novo', periodo: { tipo: 'mes_anterior' }, ordenar: [] } });
     await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
-    await screen.findByText('TRATOR TP-02');
+    await screen.findByText('TRATOR TP-02', { selector: 'td' });
     expect(screen.getByText(/Este é o que todos abrem/)).toBeInTheDocument();
     expect(servidor.pedidos.at(-1)).toMatchObject({ id, ajustes: { periodo: { tipo: 'mes_ate_hoje' }, comparar: 'periodo_anterior' } });
     await escolherNoMenu('relatorio-periodo', 'Mês passado');
@@ -154,7 +154,7 @@ describe('o que vale para todos', () => {
     documento.indicadores = [...documento.indicadores, 'coisa.que_nao_ve'];
     servidor.meus.set('meu_1', { id: 'meu_1', documento });
     await abrirTela('/makstudio?parte=relatorios&relatorio=g%3Ameu_1');
-    await screen.findByText('TRATOR TP-02');
+    await screen.findByText('TRATOR TP-02', { selector: 'td' });
     expect(screen.getByText(/^1 coluna não aparece/)).toBeInTheDocument();
     await aba('Montar');
     expect(screen.getByTestId('relatorio-problemas')).toBeInTheDocument();
@@ -181,6 +181,36 @@ describe('montar', () => {
     await waitFor(() => expect(endereco()).toMatch(/relatorio=g%3Ameu_/));
     expect([...servidor.meus.values()][0].documento).toMatchObject({ nome: 'Diesel por máquina', fonte: 'patrimonio.abastecimentos', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] });
     expect(servidor.gravacoes).toEqual(['POST /plataforma/relatorios/meus']);
+  });
+  it('conta própria: custo por litro calculado, mudado depois, e só as primeiras linhas (D-PROD-804)', async () => {
+    await abrirTela();
+    await comecar();
+    await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Abastecimentos');
+    await escolherNoMenu('relatorio-mais-grupo', 'Máquina ou veículo');
+    await escolherNoMenu('relatorio-mais-coluna', 'Conta própria…');
+    const janela = await screen.findByTestId('relatorio-janela-conta');
+    await escolherOpcao(within(janela).getByRole('combobox', { name: 'Pegar' }), 'Custo');
+    await escolherOpcao(within(janela).getByRole('combobox', { name: 'Com' }), 'Quantidade');
+    expect(within(janela).getByTestId('relatorio-conta-fica')).toHaveTextContent('A coluna fica: Custo por Quantidade');
+    await clicar(within(janela).getByTestId('relatorio-conta-pronta'));
+    expect(colunas()).toEqual(['QuantidadeSoma', 'CustoSoma', 'Custo por QuantidadeConta própria']);
+    await clicar(screen.getByRole('button', { name: 'Custo por Quantidade' }));
+    await clicar(await screen.findByTestId('relatorio-mudar-conta'));
+    const outra = await screen.findByTestId('relatorio-janela-conta');
+    await escolherOpcao(within(outra).getByRole('combobox', { name: 'Conta' }), '× vezes');
+    await escolherOpcao(within(outra).getByRole('combobox', { name: 'Com' }), 'Um número');
+    expect(within(outra).getByTestId('relatorio-conta-pronta')).toBeDisabled();
+    expect(within(outra).getByTestId('relatorio-conta-problema')).toHaveTextContent('Diga os dois lados da conta.');
+    await digitar(within(outra).getByTestId('relatorio-conta-numero-b'), '1,5');
+    await digitar(within(outra).getByTestId('relatorio-conta-titulo'), 'Custo com margem');
+    await clicar(within(outra).getByTestId('relatorio-conta-pronta'));
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Quantas linhas' }), 'As 5 primeiras');
+    expect(screen.queryByTestId('relatorio-problemas')).toBeNull();
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(servidor.meus.size).toBe(1));
+    const { documento } = [...servidor.meus.values()][0];
+    expect(documento.limite).toBe(5);
+    expect(documento.colunas[2]).toEqual({ id: 'conta', nome: 'Custo com margem', formula: { op: 'multiplicar', args: [{ campo: documento.colunas[1].id }, { valor: '1.5' }] } });
   });
   it('um módulo criado no MAK Studio serve de dados, sem mostrar os códigos (D-PROD-773)', async () => {
     await abrirTela();
@@ -447,6 +477,14 @@ describe('exportar as listas', () => {
   const conteudo = () => new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.readAsText(arquivo); });
   const exportar = async () => { await clicar((await screen.findAllByRole('button', { name: /Mais opções/ }))[0]); await clicar(await screen.findByText('Exportar (CSV)')); };
 
+  it('duplicar abre outro igual com outro nome, e a lista não muda', async () => {
+    await servidor.semear(documentoPronto('combustivel'), 'todos');
+    await abrirTela();
+    await clicar(await naLista('Combustível por máquina'));
+    await clicar((await screen.findAllByRole('button', { name: /Mais opções/ }))[0]);
+    await clicar(await screen.findByText('Duplicar'));
+    expect(await screen.findByRole('heading', { name: 'Combustível por máquina (cópia)' })).toBeTruthy();
+  });
   it('a lista de relatórios sai com o nome dos dados', async () => {
     await servidor.semear(documentoPronto('combustivel'), 'todos');
     await abrirTela();

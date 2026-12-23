@@ -4,6 +4,7 @@ import { aplicarNoRelatorio, conferirRelatorio, relatorioVazio } from '../../../
 
 const dados = (/** @type {string} */ fonte, /** @type {any} */ periodo = null, /** @type {string|null} */ comparar = null) => [{ op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo, comparar }];
 const maior = (/** @type {string} */ coluna) => ({ op: 'ordenar', por: [{ coluna, sentido: 'decresce' }] });
+const desenho = (/** @type {string} */ tipo, /** @type {string[]} */ colunas) => ({ op: 'definir_grafico', grafico: { tipo, colunas } });
 const soma = (/** @type {string} */ campo, /** @type {string} */ nome) => ({ id: `total_${campo}`, nome, conta: 'soma', campo });
 
 /** @type {ReadonlyArray<{ id: string, nome: string, descricao: string, alteracoes: () => any[] }>} */
@@ -13,7 +14,7 @@ export const PRONTOS = Object.freeze([
     alteracoes: () => [
       ...dados('patrimonio.abastecimentos', { tipo: 'mes_ate_hoje' }, 'periodo_anterior'), { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
       { op: 'definir_colunas', colunas: [soma('quantidade', t('reports.quantidade', 'Quantidade')), soma('custo', t('reports.custo', 'Custo')), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
-      maior('total_custo'), { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
+      maior('total_custo'), desenho('colunas', ['total_custo']), { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
     ],
   },
   {
@@ -27,7 +28,7 @@ export const PRONTOS = Object.freeze([
     id: 'gastos-por-fornecedor', get nome() { return t('reports.prontoGastos', 'Gastos por fornecedor'); }, get descricao() { return t('reports.prontoGastosNota', 'O que foi pago no mês passado, do maior para o menor.'); },
     alteracoes: () => [
       ...dados('financeiro.baixas', { tipo: 'mes_anterior' }, 'periodo_anterior'), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: [{ campo: 'parceiro' }] },
-      { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor')), { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] }, maior('total_valor'),
+      { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor')), { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] }, maior('total_valor'), desenho('barras', ['total_valor']),
     ],
   },
   {

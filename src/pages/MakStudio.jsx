@@ -112,7 +112,7 @@ function ModulosDoStudio({ barra }) {
       const mudou = r.entendi.length > 0 && Boolean(modulo || aplicativo);
       const falta = (r.proposta?.pecas ?? []).flatMap((p) => p.falta_para_publicar.map((x) => x.mensagem));
       const frases = [...r.entendi, ...r.nao_da, ...r.perguntas].map((f) => (/[.?!]$/.test(f) ? f : `${f}.`));
-      return { resposta: frases.join(" ") || t("studio.naoEntendi", "Não entendi. Por enquanto entendo só pedidos simples, como \"Adicione um campo de comprador\"."), acoes: mudou ? [cartaoDaProposta({ modulo, aplicativo, base, falta })] : [] };
+      return { resposta: frases.join(" ") || t("studio.naoEntendi", "Não entendi. Por enquanto entendo só pedidos simples, como \"Adicione um campo de comprador\"."), acoes: mudou ? [cartaoDaProposta({ modulo, aplicativo, base, falta, ligados: m.nasce ? null : m.efeitosLigados })] : [] };
     },
     confirmar: () => atual.current.mesa.guardar(),
     cancelar: () => atual.current.mesa.descartar(),

@@ -39,7 +39,7 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
     {
       name: 'propor_construcao',
       description:
-        'Cria ou muda uma definição (automação, relatório, módulo…) por uma lista de alterações do vocabulario_construcao. O sistema confere, simula e mostra à pessoa um cartão com Confirmar. NÃO grava. Para mudar uma que já existe, mande id (de uma consulta) e só o que muda. Para ajustar a proposta que ainda está esperando na conversa, mande continuar = true e só o ajuste. Se voltar com problemas, corrija e mande a lista inteira de novo.',
+        'Cria ou muda uma definição (automação, relatório, módulo…) por uma lista de alterações do vocabulario_construcao. O sistema confere, simula e mostra à pessoa um cartão com Confirmar. NÃO grava. Para mudar uma que já existe, mande id (de uma consulta) e só o que muda. Para ajustar a proposta que ainda está esperando na conversa, mande continuar = true e só o ajuste. Para fazer um igual a outro ("um igual ao de pragas, só que para formiga"), mande copiar_de com o id do que já existe, o nome novo e só o que muda. Se voltar com problemas, corrija e mande a lista inteira de novo.',
       input_schema: {
         type: 'object',
         additionalProperties: false,
@@ -48,6 +48,7 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
           tipo,
           id: ID,
           continuar: { type: 'boolean' },
+          copiar_de: { ...ID, description: 'cria um novo a partir de outro do mesmo tipo; o original não muda' },
           alteracoes: { type: 'array', maxItems: MAX_ALTERACOES, items: { type: 'object', required: ['op'], properties: { op: { type: 'string' } } } },
           resumo: { type: 'string', minLength: 1, maxLength: 200, description: 'uma frase curta do que vai ser criado ou mudado' },
         },
@@ -171,30 +172,34 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
     propor_construcao: async (/** @type {any} */ e) => {
       const c = /** @type {import('./contratoConstrutor.js').Construtor} */ (construtores.get(e.tipo));
       if (e.id && e.continuar) throw erro('mande id OU continuar, nunca os dois');
-      if (!e.alteracoes.length) throw erro('mande ao menos uma alteração');
+      if (e.copiar_de && (e.id || e.continuar)) throw erro('copiar_de cria um novo: não vai com id nem continuar');
+      if (e.copiar_de && !c.copiar) throw erro(`${c.nome}: não dá para copiar`);
+      if (!e.alteracoes.length && !e.copiar_de) throw erro('mande ao menos uma alteração');
       const pendente = e.continuar === true ? await esperando(c) : null;
       const pedidas = c.normalizar ? c.normalizar(e.alteracoes) : e.alteracoes;
-      const id = e.id ?? pendente?.id ?? (pendente ? null : (await c.acharId?.(pedidas, await ctxDe())) ?? null);
+      const id = e.id ?? pendente?.id ?? (pendente || e.copiar_de ? null : (await c.acharId?.(pedidas, await ctxDe())) ?? null);
       const op = await exigirPermissao(c, Boolean(id));
       const registro = id ? await carregar(c, id) : null;
       const gravada = registro ? /** @type {any} */ (c).deRegistro(registro) : null;
-      const partida = pendente ? /** @type {any} */ (c).deCorpo(pendente.corpo, registro) : gravada ?? c.vazia();
+      const original = e.copiar_de ? /** @type {any} */ (c).deRegistro(await carregar(c, e.copiar_de)) : null;
+      const copia = original ? /** @type {any} */ (c).copiar(original, e.copiar_de) : null;
+      const partida = copia ? copia.definicao : pendente ? /** @type {any} */ (c).deCorpo(pendente.corpo, registro) : gravada ?? c.vazia();
 
       const devolver = (/** @type {import('./contratoConstrutor.js').Problema[]} */ problemas) => ({
         proposto: false,
         problemas: problemas.slice(0, MAX_PROBLEMAS),
         observacao: 'Nada foi mostrado à pessoa. Corrija e mande a lista inteira de novo; se a correção depender dela, pergunte.',
       });
-      const { alteracoes, problemas: naoServem } = c.completar ? c.completar(partida, pedidas, registro) : { alteracoes: pedidas };
+      const { alteracoes, problemas: naoServem } = c.completar && pedidas.length ? c.completar(partida, pedidas, registro) : { alteracoes: pedidas };
       if (naoServem) return devolver(naoServem);
-      const r = c.aplicar(partida, alteracoes, registro);
+      const r = alteracoes.length ? c.aplicar(partida, alteracoes, registro) : { ok: /** @type {const} */ (true), definicao: partida };
       if (r.ok !== true) return devolver(r.problemas);
       const ctx = await ctxDe(id);
       const { problemas } = await c.conferir(r.definicao, ctx);
       const barram = problemas.filter((p) => p.impede !== 'publicacao');
       if (barram.length) return devolver(barram);
 
-      const resumo = await c.resumir(r.definicao, ctx);
+      const resumo = [...(original ? [{ rotulo: 'Cópia de', valor: `${original.nome}; ${copia.fica ?? 'o original não muda'}` }] : []), ...(copia?.fora?.length ? [{ rotulo: 'Fica de fora', valor: `${copia.fora.join(', ')}: aponta para o próprio original; inclua de novo depois, se precisar` }] : []), ...await c.resumir(r.definicao, ctx)];
       const mudancas = !gravada ? null : c.mudancas ? await c.mudancas(gravada, r.definicao, ctx) : mudancasDoResumo(await c.resumir(gravada, ctx), resumo);
       if (mudancas && !mudancas.length) throw erro('do jeito que está pedido, nada muda');
       /** @type {{ linhas: any[], avisos?: string[] }} */

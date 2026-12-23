@@ -278,6 +278,13 @@ describe('condições', () => {
       assert.equal(erro(arvore), codigo, JSON.stringify(arvore));
       assert.throws(() => vale(arvore, {}), ErroPlataforma);
     }
+    // "Entre" trocado: quem monta é avisado; o que já está publicado abre como antes, só não acontece.
+    const aoMontar = (arvore) => validarCondicao(arvore, { campos: CAMPOS, acusarTrocados: true }).erros.map((e) => e.mensagem);
+    for (const [campo, valor] of [['peso', ['101', '100']], ['entrada', ['2026-12-31', '2026-01-01']], ['entrada', [{ hoje: true, dias: 7 }, { hoje: true }]]]) {
+      assert.deepEqual(aoMontar(r(campo, 'entre', valor)), ['"entre" leva primeiro o menor e depois o maior']);
+      assert.deepEqual([aoMontar(r(campo, 'entre', [...valor].reverse())), validarCondicao(r(campo, 'entre', valor), { campos: CAMPOS }).ok], [[], true]);
+    }
+    assert.deepEqual([aoMontar(r('peso', 'entre', ['5', '5'])), aoMontar(r('peso', 'entre', ['900', { campo: 'peso' }]))], [[], []]);
     let funda = r('peso', 'vazio');
     for (let i = 0; i < 7; i += 1) funda = { nao: funda };
     assert.equal(erro(funda), 'LIMITE_EXCEDIDO');

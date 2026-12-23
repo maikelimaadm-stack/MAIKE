@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
@@ -16,7 +16,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { useIdaEVolta } from "./useIdaEVolta";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
-import { CHAVE_DAS_AUTOMACOES } from "@/domain/makStudio/chaves";
+import { CHAVE_DAS_AUTOMACOES, CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
 import { quandoSobe } from "@/domain/makStudio/aplicativoNaTela";
 import { chaveDasColunas } from "@/domain/makStudio/lista";
 import { efeitosLigados } from "@/domain/makStudio/textosDoStudio";
@@ -38,6 +38,7 @@ import { passagensPossiveis } from "../../../compartilhado/makStudio/etapas.js";
 import { buscaDoRegistro } from "../../../compartilhado/makStudio/registro.js";
 import { acoesPossiveis, listaDoModulo, visoesDoModulo } from "../../../compartilhado/makStudio/tela.js";
 
+const PainelDaFonte = lazy(() => import("@/components/makRelatorios/PainelDaFonte"));
 /** @typedef {import("@/services/usoDoStudioService").Disponivel} Disponivel @typedef {import("@/services/usoDoStudioService").Quem} Quem */
 const SemInternet = ICONE_DO_STATUS.semInternet.web;
 const Confirmar = ICONE_DA_ACAO.salvar.web;
@@ -70,10 +71,10 @@ class RecusaDaLista extends Error {}
 
 /**
  * Usar um módulo criado no MAK Studio: a lista do que foi lançado e o registro aberto, com e sem internet.
- * @param {{ modulo: Disponivel, quem: Quem, lancar?: boolean, aoAbrirLancamento?: () => void, acaoDoTeste?: React.ReactNode }} props `lancar`: já abre um
- *   lançamento novo; `acaoDoTeste`: o botão ao lado do aviso de teste
+ * @param {{ modulo: Disponivel, quem: Quem, lancar?: boolean, aoAbrirLancamento?: () => void, acaoDoTeste?: React.ReactNode, aoImportar?: () => void }} props `lancar`: já abre um
+ *   lançamento novo; `acaoDoTeste`: o botão ao lado do aviso de teste; `aoImportar`: leva à planilha deste módulo, para quem a abre
  */
-export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLancamento = () => {}, acaoDoTeste = null }) {
+export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLancamento = () => {}, acaoDoTeste = null, aoImportar }) {
   const def = modulo.documento;
   const cliente = useQueryClient();
   const online = useOnline();
@@ -93,7 +94,9 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
   const [visao, setVisao] = useState(() => lerVisao(modulo.id));
   const [pedida] = useState(visao.visao ?? lista.modo);
   const forma = visao.visao ?? lista.modo;
-  const especial = forma === "quadro" && visoes.quadro.length ? "quadro" : forma === "calendario" && visoes.calendario.length ? "calendario" : null;
+  // Os números e gráficos vêm do servidor, só do que é de verdade.
+  const temPainel = online && quem.ambiente === "real";
+  const especial = forma === "painel" && temPainel ? "painel" : forma === "quadro" && visoes.quadro.length ? "quadro" : forma === "calendario" && visoes.calendario.length ? "calendario" : null;
   const campoDaVisao = (/** @type {"quadro"|"calendario"} */ qual) => { const aceitos = visoes[qual]; return String(([visao[`${qual}_por`], lista[`${qual}_por`]].map((id) => aceitos.find((c) => c.id === id)).find(Boolean) ?? aceitos[0])?.id); };
   const verComo = (/** @type {import("@/domain/makStudio/visoes").VisaoGuardada} */ nova) => { const v = { ...visao, ...nova }; setVisao(v); guardarVisao(modulo.id, v); };
   const ida = useIdaEVolta();
@@ -108,8 +111,8 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
   // Deixa no aparelho o que o módulo usa sem internet.
   useEffect(() => { if (online && politica.consultar) void Promise.resolve(usoDoStudio.preparar?.({ empresa_id: quem.empresa_id, ambiente: quem.ambiente })).catch(() => {}); }, [online, politica, quem.empresa_id, quem.ambiente]);
   const comEfeito = quem.ambiente === "real" && efeitosLigados(def).length > 0;
-  // Confirmar ou cancelar também muda o que ficou pronto em outro módulo.
-  const recarregar = useCallback(() => Promise.all([chave, ...(comEfeito ? [[CHAVE_DAS_AUTOMACOES]] : [])].map((queryKey) => cliente.invalidateQueries({ queryKey }))), [cliente, chave, comEfeito]);
+  // Confirmar ou cancelar também muda o que ficou pronto em outro módulo; e o painel conta o que acabou de ser lançado.
+  const recarregar = useCallback(() => Promise.all([chave, [CHAVE_DOS_RELATORIOS, "painel"], ...(comEfeito ? [[CHAVE_DAS_AUTOMACOES]] : [])].map((queryKey) => cliente.invalidateQueries({ queryKey }))), [cliente, chave, comEfeito]);
   // Um envio que subiu, voltou ou parou muda a lista.
   const fila = useFilaDeEnvio();
   const antes = useRef({ itens: fila.itens, online });
@@ -394,7 +397,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           onViewModeChange: (/** @type {string} */ modo) => { if (modo === "table" || modo === "cards") verComo({ visao: modo === "cards" ? "cartoes" : "tabela" }); c.onViewModeChange(modo); },
           searchSuggestions: sugestoes, handleSearchSuggestionPick: escolherSugestao,
           // Sem a permissão de exportar, o botão não aparece; o administrador tem todas.
-          exportCsv: modulo.acoes.includes("exportar") ? exportar : undefined,
+          exportCsv: modulo.acoes.includes("exportar") && especial !== "painel" ? exportar : undefined,
           chromeFooter: { ...c.chromeFooter, onPageSizeChange: undefined, onLoadMore: undefined },
         }}
         listErrorMessage={naoAbriu(c.listaQueryError)}
@@ -415,7 +418,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           <PillBtn key={key} tone="gray" className="mg-act-ic mg-toolbar__action--wide" onClick={onSelect} disabled={salvando} aria-label={label} title={label} data-testid={`uso-${key}`}><Icone className="h-4 w-4" aria-hidden /></PillBtn>
         )) : null}
         extraToolbarNoFlutuante={(salvando ? [] : acoes).map(({ key, label, Icone, onSelect }) => ({ key, label, icon: <Icone />, onSelect }))}
-        additionalMoreActions={um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : []}
+        additionalMoreActions={[...(aoImportar && podeCriar && online ? [{ key: "importar-planilha", label: t("importer.importarPlanilha", "Importar planilha"), simbolo: sfDaAcao("importar"), onSelect: aoImportar }] : []), ...(um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : [])]}
         deleteDialog={{
           title: t("studio.excluirPergunta", "Excluir?"), descriptionOne: um ? t("studio.excluirUm", "{{nome}} sai da lista.", { nome: nomeDesteRegistro(def, um) }) : "",
           descriptionMany: (n) => t("studio.excluirVarios", { one: "{{count}} registro sai da lista.", other: "{{count}} registros saem da lista." }, { count: n }),
@@ -425,11 +428,15 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           {/* No celular o aviso fica entre os filtros e a lista; com um registro aberto, quem diz é o topo. */}
           {celular ? aviso : null}
           <BarraDeVisoes
-            formas={[{ id: "lista", campos: [] }, ...(["quadro", "calendario"]).flatMap((id) => { const qual = /** @type {"quadro"|"calendario"} */ (id); return visoes[qual].length ? [{ id: qual, campos: visoes[qual] }] : []; })]}
-            atual={especial ?? "lista"} campo={especial && campoDaVisao(especial)}
-            aoTrocar={(qual, campo) => verComo(qual === "lista" ? { visao: c.chrome.viewMode === "cards" ? "cartoes" : "tabela" } : { visao: qual, ...(campo ? { [`${qual}_por`]: campo } : {}) })}
+            formas={[{ id: "lista", campos: [] }, ...(["quadro", "calendario"]).flatMap((id) => { const qual = /** @type {"quadro"|"calendario"} */ (id); return visoes[qual].length ? [{ id: qual, campos: visoes[qual] }] : []; }), ...(temPainel ? [{ id: /** @type {const} */ ("painel"), campos: [] }] : [])]}
+            atual={especial ?? "lista"} campo={especial && especial !== "painel" ? campoDaVisao(especial) : null}
+            aoTrocar={(qual, campo) => {
+              // No painel não se vê registro nenhum: os marcados na lista deixam de estar.
+              if (qual === "painel") c.chrome.onSelectionChange([]);
+              verComo(qual === "lista" ? { visao: c.chrome.viewMode === "cards" ? "cartoes" : "tabela" } : { visao: qual, ...(campo ? { [`${qual}_por`]: campo } : {}) });
+            }}
           />
-          <TabelaDoModulo
+          {especial === "painel" ? <Suspense fallback={null}><PainelDaFonte fonte={`studio.${modulo.id}`} empresaId={quem.empresa_id} /></Suspense> : <TabelaDoModulo
             key={`${preferencias}:${lista.ordem.campo}:${lista.ordem.direcao}`}
             definicao={def}
             lista={lista}
@@ -454,7 +461,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
             corpoProprio={especial === "quadro" ? ({ rows, selected, onToggle }) => (
               <QuadroDoModulo definicao={def} lista={completo ? lista : { ...lista, totais: [] }} campoId={campoDaVisao("quadro")} linhas={rows} marcados={selected} aoMarcar={onToggle} aoAbrir={c.handleEdit} destinos={destinosNoQuadro} aoMover={moverNoQuadro} vazio={semRegistros(def)} />
             ) : especial === "calendario" ? ({ rows }) => <CalendarioDoModulo definicao={def} lista={lista} campoId={campoDaVisao("calendario")} linhas={rows} hoje={quem.hoje} fuso={quem.fuso} aoAbrir={c.handleEdit} /> : undefined}
-          />
+          />}
           </>
         )}
       />

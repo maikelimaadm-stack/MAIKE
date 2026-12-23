@@ -8,14 +8,19 @@ import { Segmento } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { Botao, paradoEnquanto } from "@/components/makStudio/PecasDoStudio";
 import { Numeros, Olhe, SeloDaLinha } from "./PecasDaImportacao";
 import { CHAVE_DO_IMPORTADOR, semInternet } from "./useMesaDaImportacao";
-import { campoDoNome, valorDaCelula } from "@/domain/makImportador/colunas";
+import { campoDoNome, planilhaDeFora, valorDaCelula } from "@/domain/makImportador/colunas";
 import { ROTULO_DA_LINHA, frase, motivoDaLinha, situacaoDaLinha } from "@/domain/makImportador/palavras";
-import { fraseDaRecusa, linhasDaImportacao } from "@/services/makImportadorService";
+import { fraseDaRecusa, linhasDaImportacao, linhasDeFora } from "@/services/makImportadorService";
+import { baixarArquivo } from "@/lib/baixarArquivo";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { avisar } from "@/lib/maikeConfirmar";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { sinalDecimal } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
 /** @typedef {{ mesa: import("./useMesaDaImportacao").MesaDaImportacao }} PropsDoPasso */
 const NADA_MARCADO = /** @type {Set<string>} */ (new Set());
+const Baixar = ICONE_DA_ACAO.exportar.web;
 const nada = () => {};
 /** Além do nome, quantos campos da linha pronta aparecem. */
 const CAMPOS_NA_LISTA = 5;
@@ -30,6 +35,7 @@ const contas = (i) => i.simulacao?.por_situacao ?? {};
 function Linhas({ mesa, empresaId, quais, total }) {
   const celular = useCelular();
   const { id, importacao, entra, sugestao } = mesa;
+  const [baixando, setBaixando] = useState(false);
   const consulta = useInfiniteQuery({
     queryKey: [CHAVE_DO_IMPORTADOR, "linhas", empresaId, id, importacao.simulacao?.digest ?? null, quais], initialPageParam: 0, retry: false, refetchOnWindowFocus: false,
     queryFn: ({ pageParam }) => linhasDaImportacao(empresaId, id, quais, pageParam), getNextPageParam: (/** @type {any} */ u) => u.proxima ?? undefined,
@@ -43,7 +49,18 @@ function Linhas({ mesa, empresaId, quais, total }) {
   const deNovo = falhou ? <Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void (linhas.length ? consulta.fetchNextPage() : consulta.refetch())} disabled={consulta.isFetching} testId="importacao-linhas-de-novo" /> : null;
   const observacao = (/** @type {any} */ l) => frase(l.avisos.map((/** @type {any} */ a) => a.mensagem).join("; "));
   const outros = entra.filter((e) => e !== nome).slice(0, CAMPOS_NA_LISTA);
-  const pe = <div className="mk-rel__pe"><span>{quais === "FORA" ? t("importer.nDeFora", { one: "{{count}} linha fica de fora", other: "{{count}} linhas ficam de fora" }, { count: total }) : t("importer.nLinhas", { one: "{{count}} linha", other: "{{count}} linhas" }, { count: total })}{falhou && linhas.length ? ` · ${falhou}` : ""}</span>{deNovo ?? mais}</div>;
+  const baixarDeFora = async () => {
+    setBaixando(true);
+    try {
+      baixarArquivo(`${importacao.arquivo.nome.replace(/\.[^.]+$/, "")} - ${t("importer.corrigir", "corrigir")}.csv`, "text/csv;charset=utf-8", planilhaDeFora(sugestao, await linhasDeFora(empresaId, id), sinalDecimal() === "," ? ";" : ","));
+    } catch (e) {
+      await avisar(t("importer.naoBaixou", "Não deu para baixar"), fraseDaRecusa(e, semInternet()));
+    } finally {
+      setBaixando(false);
+    }
+  };
+  const baixar = quais === "FORA" && linhas.length && podeImprimirEExportar() ? <button type="button" className="mk-aut__mais" onClick={() => void baixarDeFora()} disabled={baixando} data-testid="importacao-baixar-fora"><Baixar className="h-4 w-4" aria-hidden /> {baixando ? t("reports.baixando", "Baixando…") : t("importer.baixarParaCorrigir", "Baixar para corrigir")}</button> : null;
+  const pe = <div className="mk-rel__pe"><span>{quais === "FORA" ? t("importer.nDeFora", { one: "{{count}} linha fica de fora", other: "{{count}} linhas ficam de fora" }, { count: total }) : t("importer.nLinhas", { one: "{{count}} linha", other: "{{count}} linhas" }, { count: total })}{falhou && linhas.length ? ` · ${falhou}` : ""}</span>{deNovo ?? mais}{baixar}</div>;
 
   if (celular) {
     return (

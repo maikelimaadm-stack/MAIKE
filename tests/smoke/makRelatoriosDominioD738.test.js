@@ -1,7 +1,7 @@
 /** D-PROD-738 — montar um relatório pelos toques da tela: cada escolha deixa um documento que o servidor aceita. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { agruparPor, camposDeColuna, comDataEscrita, contasDa, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
+import { agruparPor, camposDeColuna, comDataEscrita, contasDa, contasQueSaem, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
 import { comData, mesmoDocumento } from '@/domain/makStudio/documento';
 import { PRONTOS, documentoPronto, prontosQueServem } from '@/domain/makRelatorios/prontos';
 import { linhasDosRelatorios } from '@/domain/makRelatorios/lista';
@@ -182,6 +182,29 @@ describe('por qual data o período vale', () => {
 });
 
 describe('grupos, subtotal e total', () => {
+  it('a conta própria atravessa o agrupamento quando o sentido fica, e a que não fica é dita antes (D-PROD-804)', () => {
+    const d = de('patrimonio.abastecimentos');
+    const f = (id, op, a, b) => ({ id, nome: id, formula: { op, args: [a, b] } });
+    const com = { ...d, colunas: [{ id: 'quantidade', campo: 'quantidade' }, { id: 'custo', campo: 'custo' }, f('preco', 'dividir', { campo: 'custo' }, { campo: 'quantidade' }), f('dobro', 'multiplicar', { valor: '2' }, { campo: 'custo' }), f('vezes', 'multiplicar', { campo: 'custo' }, { campo: 'quantidade' }), f('mais_um', 'somar', { campo: 'custo' }, { valor: '1' })] };
+    const ida = agruparPor(com, existe, [{ campo: 'bem' }]);
+    expect(contasQueSaem(com, ida)).toEqual(['vezes', 'mais_um']);
+    const g = fazer(com, ida);
+    expect([problemas(g), g.colunas.filter((c) => c.formula).map((c) => [c.nome, c.formula.args])]).toEqual([[], [['preco', [{ campo: 'total_custo' }, { campo: 'total_quantidade' }]], ['dobro', [{ valor: '2' }, { campo: 'total_custo' }]]]]);
+    const volta = agruparPor(g, existe, []);
+    expect(contasQueSaem(g, volta)).toEqual([]);
+    const l = fazer(g, volta);
+    expect([problemas(l), l.colunas.find((c) => c.nome === 'preco').formula]).toEqual([[], com.colunas[2].formula]);
+    // Trocar de grupo já agrupado não mexe em coluna nenhuma.
+    expect(contasQueSaem(g, agruparPor(g, existe, [{ campo: 'local' }]))).toEqual([]);
+  });
+  it('na lista, tirar a coluna não tira a conta que usa o mesmo campo; no grupo, tira', () => {
+    const d = de('patrimonio.abastecimentos');
+    const preco = { id: 'preco', nome: 'Preço', formula: { op: 'dividir', args: [{ campo: 'custo' }, { campo: 'quantidade' }] } };
+    const com = { ...d, colunas: [{ id: 'quantidade', campo: 'quantidade' }, { id: 'custo', campo: 'custo' }, preco] };
+    expect(fazer(com, tirarColuna(com, existe, 'custo').alteracoes).colunas.map((c) => c.id)).toEqual(['quantidade', 'preco']);
+    const g = fazer(com, agruparPor(com, existe, [{ campo: 'bem' }]));
+    expect(fazer(g, tirarColuna(g, existe, 'total_custo').alteracoes).colunas.map((c) => c.id)).toEqual(['total_quantidade']);
+  });
   it('juntar só pela unidade: o grupo aparece na tela, na ordem e na tabela', () => {
     const d = de('patrimonio.abastecimentos');
     const g = fazer(d, agruparPor(d, existe, [{ campo: 'unidade' }]));

@@ -139,7 +139,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, hoje: /** @type {string} */ (hoje), limite: limite + 1, ...(registros ? { registros } : {}) });
     const proprios = lidos.filter((c) => !c.conta && !c.liga);
     for (let i = 0; i < brutas.length; i += PAGINA) {
-      const lote = brutas.slice(i, i + PAGINA).map((r) => Object.fromEntries([...(com_id ? [['_id', r._id]] : []), ...proprios.map((c) => [c.id, c.ler ? c.ler(r[/** @type {string} */ (c.caminho)]) : valorDoBanco(c, r[c.id])])]));
+      const lote = brutas.slice(i, i + PAGINA).map((r) => Object.fromEntries([...(com_id ? [['_id', r._id], ...(r._registro ? [['_registro', r._registro]] : [])] : []), ...proprios.map((c) => [c.id, c.ler ? c.ler(r[/** @type {string} */ (c.caminho)]) : valorDoBanco(c, r[c.id])])]));
       if (ligacoes.length) await trazerLigados(lote);
       lote.forEach(receber);
     }

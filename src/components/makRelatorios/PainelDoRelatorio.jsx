@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Resumo } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { Cartao, Nota } from "@/components/makStudio/PecasDoStudio";
+import GraficoDoRelatorio from "./GraficoDoRelatorio";
 import { NotasDoRelatorio } from "./PecasDoRelatorio";
 import { TabelaDaPrevia } from "./TabelaDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
@@ -43,7 +44,7 @@ export default function PainelDoRelatorio({ mesa, empresaId }) {
       <Cartao titulo={t("reports.previa", "Prévia")} acao={<small className="mk-studio__nota">{t("reports.comOsDadosDeAgora", "Com os dados de agora")}</small>} testId="relatorio-previa">
         {previa.error ? <Nota>{fraseDaRecusa(previa.error, semInternet())}</Nota>
           : !previa.data ? <Nota>{falta ? t("reports.previaQuandoPronto", "Aparece quando não faltar nada.") : t("reports.fazendoAsContas", "Fazendo as contas…")}</Nota>
-            : previa.data.linhas.length ? <><TabelaDaPrevia resultado={previa.data} /><NotasDoRelatorio resultado={previa.data} /></> : <Nota>{t("reports.nadaNoPeriodo", "Nada encontrado com este período e estas condições")}</Nota>}
+            : previa.data.linhas.length ? <>{previa.data.grafico ? <GraficoDoRelatorio grafico={previa.data.grafico} colunas={previa.data.colunas} /> : null}<TabelaDaPrevia resultado={previa.data} /><NotasDoRelatorio resultado={previa.data} /></> : <Nota>{t("reports.nadaNoPeriodo", "Nada encontrado com este período e estas condições")}</Nota>}
       </Cartao>
     </aside>
   );

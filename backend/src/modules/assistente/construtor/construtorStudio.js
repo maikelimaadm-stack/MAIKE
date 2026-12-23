@@ -11,7 +11,7 @@
 
 import { TELAS, telaPermite } from '../../../shared/auth/autorizacaoTela.js';
 import {
-  CATEGORIAS, CONSTRUTOR_DO_APLICATIVO, CONSTRUTOR_DO_MODULO, TIPOS_DA_EXTENSAO, TIPO_EXTENSAO, camposVivos, compararExtensoes, compararVersoes, extensaoVazia, semAcento, tipoDe,
+  CATEGORIAS, CONSTRUTOR_DO_APLICATIVO, CONSTRUTOR_DO_MODULO, LIMITES, TIPOS_DA_EXTENSAO, TIPO_EXTENSAO, camposVivos, compararExtensoes, compararVersoes, extensaoVazia, ligarAosDaqui, pecasDaCopia, semAcento, tipoDe,
 } from '../../../../../compartilhado/makStudio/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { efeitoDeVerdade } from '../../../plataforma/porta/efeitosDoStudio.js';
@@ -105,6 +105,8 @@ export const gravacaoDe = (tipo) => ({
   deRegistro: (/** @type {any} */ r) => r.definicao.rascunho,
   corpo: (/** @type {any} */ d, /** @type {any} */ { registro, alteracoes }) => (registro ? { versao: registro.definicao.versao, alteracoes } : { documento: d }),
 });
+/** @param {unknown} nome */
+export const copiaDe = (nome) => [...`Cópia de ${nome ?? ''}`].slice(0, LIMITES.nome).join('').trimEnd();
 /** @param {any} peca @param {(ctx: any) => any} lerContexto */
 export const comum = (peca, lerContexto = contexto) => {
   const aplicar = (/** @type {any} */ d, /** @type {any[]} */ alteracoes, /** @type {any} */ registro) => peca.aplicar(d, alteracoes, { publicados: registro?.publicados ?? [] });
@@ -157,10 +159,16 @@ const semRepetirOsItens = (/** @type {readonly any[]} */ lista) => {
 const MODULO = Object.freeze({ ...CONSTRUTOR_DO_MODULO, alteracoes: semRepetirOsItens(CONSTRUTOR_DO_MODULO.alteracoes), vazia: () => CONSTRUTOR_DO_MODULO.vazia(''), conferir: conferirCom(CONSTRUTOR_DO_MODULO), vocabulario: vocabularioCom(CONSTRUTOR_DO_MODULO, true), simular: simularCom(CONSTRUTOR_DO_MODULO) });
 const APLICATIVO = Object.freeze({ ...CONSTRUTOR_DO_APLICATIVO, vazia: () => CONSTRUTOR_DO_APLICATIVO.vazia(''), conferir: conferirCom(CONSTRUTOR_DO_APLICATIVO), vocabulario: vocabularioCom(CONSTRUTOR_DO_APLICATIVO, false), simular: simularCom(CONSTRUTOR_DO_APLICATIVO) });
 
+/** Copiar é o mesmo que na tela (D-PROD-811). O campo que aponta para o próprio controle fica de fora: a cópia ainda não existe para ele apontar. @param {any} d @param {string} id */
+const copiarModulo = (d, id) => {
+  const pecas = pecasDaCopia([{ chave: 'copia', id, documento: d }], copiaDe(d.nome));
+  const { pecas: [{ documento }], sobras } = ligarAosDaqui({ pecas, fora: [{ chave: 'copia', nome: '' }], sobras: [], problemas: [] }, {});
+  return { definicao: documento, fora: sobras.map((x) => x.nome), fica: 'o original não muda, e os lançamentos dele não vêm' };
+};
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_MODULO = ligarConstrutor(MODULO, {
   descricao: 'controle, cadastro, ficha ou checklist novo, com os campos, as contas e as regras que a pessoa quiser; funciona no computador e no celular, também sem internet.',
-  ...comCompletar(CONSTRUTOR_DO_MODULO), resumir: resumirModulo, mudancas: mudancasDoModulo, atual: atualDoModulo,
+  ...comCompletar(CONSTRUTOR_DO_MODULO), resumir: resumirModulo, mudancas: mudancasDoModulo, atual: atualDoModulo, copiar: copiarModulo,
 });
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_APLICATIVO = ligarConstrutor(APLICATIVO, {

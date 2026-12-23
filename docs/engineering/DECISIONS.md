@@ -17612,6 +17612,17 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-830 — A conversa do MAK IA usa o que relatórios e automações ganharam
+
+**Data:** 2026-12-23 · **Tipo:** servidor e texto de um cartão, sem migração · **Base:** D-PROD-780, D-PROD-798, D-PROD-799, D-PROD-803, D-PROD-813
+
+- **Contexto:** relatório passou a ter gráfico e painel, e automação a reagir ao que acontece num módulo criado, a deixar pronto um registro nele e a rodar só pelo horário. A conversa ainda dizia que gráfico não dava, e a IA não via que campos um módulo pede.
+- **Decisão:** gráfico e painel têm linha própria no cartão, também quando saem. Os lançamentos que a automação deixa prontos vão à IA com o nome; os campos de cada um, só quando ela pede, pelo mesmo `dados` das listas. O módulo com campo obrigatório que só se preenche na tela já vem com o motivo.
+- **Decisão:** no cartão, o que a automação preenche num módulo aparece como "Preenche" e o nome do campo, sem código, com o antes e o depois ao mudar.
+- **Um igual a outro:** `propor_construcao` aceita `copiar_de`, para controle, relatório e automação. Usa a cópia de D-PROD-811: sem campo retirado, sem lançamentos, e o original não muda. O campo que aponta para o próprio controle fica de fora, e o cartão diz.
+- **Cartão da tela do Studio:** diz "fica pronta" ou "só simulada" pelo que o servidor já lança de verdade nesta conta, não pelo catálogo. Módulo ainda não salvo não afirma nenhum dos dois.
+- **R10:** nada muda em quem pode. A automação continua sem lançar sozinha.
+
 ## D-PROD-815 — A conversa do MAK IA acompanha etapas, quadro, calendário, assinatura e listas de itens
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-810, D-PROD-785, D-PROD-812
@@ -17622,6 +17633,49 @@ Sem migração.
 - **Decisão, o que cabe:** a resposta que ensina a IA nunca é cortada no meio. Passando do tamanho, sai primeiro o exemplo; por último, cada campo vira uma linha, e a IA é avisada de onde ver o resto.
 - **Assinatura:** quem assina faz isso na tela; a conversa não assina por ninguém.
 - **R10:** nada muda em quem pode.
+
+- **Contexto:** Maike pediu o Studio completo. A importação só conhecia os campos de fábrica de três cadastros. Relatório das quatro abas: [`MAIKE-STUDIO-COMPLETO-ABAS-D796-REPORT.md`](./MAIKE-STUDIO-COMPLETO-ABAS-D796-REPORT.md).
+- **Decisão:** cada módulo criado e publicado vira um destino, com a ação "importar" dele, e os campos criados entram nos cinco cadastros (setores e depósitos passam a ser destinos). Quem grava é o serviço dos registros, com a mesma conferência de um lançamento feito à mão.
+- **Vínculo:** a planilha traz o nome ou o código; o importador acha o cadastro, e o que não acha ou acha em dobro fica reprovado na linha, nunca escolhido por conta própria.
+- **O que falta e o que sobra:** a data obrigatória com valor inicial "hoje" tem de vir na planilha, porque a de quem importa seria errada; a que não é obrigatória entra com aviso. O valor de um campo que não vale para a linha fica de fora, com aviso. A repetição se confere pelo que fica gravado, sem contar o campo que a planilha não trouxe.
+- **Quem abre a planilha:** se o módulo tem campo que a pessoa não vê, ela só abre a importação que ela mesma enviou, porque as células trazem tudo.
+- **R10:** o destino, a fazenda e o que ela vê vêm da sessão. **Reversão:** reverter o commit. O que foi importado são registros comuns.
+- **Testes:** `plataformaImportadorStudio`.
+
+## D-PROD-804 — Conta própria no relatório, primeiras linhas, duplicar e corrigir a planilha
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-738, D-PROD-739, D-PROD-737
+
+- **Conta própria:** uma coluna que sai de duas, ou de uma e um número (dividir, multiplicar, somar, subtrair, por cento, dias entre datas). É a fórmula que o servidor já calcula; a tela só escolhe os lados. Quilo com dinheiro é recusado com o motivo, antes de fechar a janela.
+- **Uma conta por coluna:** a conta maior se faz com outra coluna em cima desta. A que veio da conversa com mais de um passo continua valendo e a tela não a desmancha.
+- **Total no fim:** só entra sozinho no que se soma. Preço vezes quantidade, sim; um dividido pelo outro, não.
+- **Quantas linhas:** todas ou as 5, 10, 20, 50 ou 100 primeiras. O total continua sendo de tudo, como já era.
+- **Duplicar:** automação e relatório abrem uma cópia que só existe depois de salvar. A cópia não vai para o painel.
+- **Baixar para corrigir:** as linhas de fora saem numa planilha com os mesmos títulos e o motivo na última coluna. Texto que a planilha leria como conta sai com apóstrofo na frente.
+- **Revisão antes de entrar** (vale para as D-PROD-799 a 804), corrigido com teste:
+  - trocar a conta de "Juntar e somar" por outra que também dá número mantém a condição e o texto que a citam; quando uma condição sai, a tela avisa;
+  - de "quando acontecer" para só o horário, a condição do fato sai junto, em vez de ficar escondida impedindo de publicar;
+  - no registro pronto, o valor de um campo que saiu do módulo é dito e dá para tirar;
+  - no painel, a pagar e a receber nunca se somam: o alto só conta e cada gráfico separa os dois; moedas diferentes dizem isso, e não "0"; lançar no módulo refaz os números; e, com o painel aberto, nenhum registro fica marcado nem se exporta;
+  - a conta própria atravessa "juntar por" quando o sentido fica (custo por quantidade vira a soma de um pela soma da outra); a que mudaria de sentido sai, com pergunta antes; mudar a conta tira o total que não serve mais; e na lista tirar uma coluna não tira a conta que usa o mesmo campo.
+- **R10:** nada muda no servidor nem nas permissões: a cópia e a planilha saem do que a pessoa já via. **Reversão:** reverter o commit.
+- **Testes:** `makContaPropriaD804`, `makRelatoriosTelaD738`, `makAutomacoesD737`, `makImportadorTelaD739`.
+- **Dentro do módulo:** quem usa um módulo criado troca a lista pelo painel dele, só com internet e só com registros de verdade; e quem monta no MAK Studio vai dali à planilha com o módulo já escolhido.
+- **Etapas (D-PROD-785):** passar de etapa dispara a automação que espera aquele campo mudar. A etapa não vem da planilha nem do registro que a automação deixa pronto: todo registro começa na primeira.
+
+## D-PROD-805 — Os avisos das automações têm tela
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-737 (a central de avisos do servidor, que não tinha tela)
+
+- **O que faltava:** o servidor já guardava, por pessoa, aviso lido, adiado e arquivado, os assuntos desligados e o horário de silêncio. Só o sino da conversa mostrava os últimos vinte, sem nada para fazer com eles.
+- **Onde fica:** em Automações. A faixa diz quantos são novos e quantos são críticos; "Avisos" também está no menu, com ou sem novos.
+- **Abrir:** leva ao registro do módulo criado, ao registro do sistema quando a tela dele sabe abrir (o mesmo caminho dos Vínculos), ou aos lançamentos prontos. Sem registro, o aviso só informa.
+- **Adiar:** amanhã, 3, 7 ou 30 dias; volta às 6h e conta como novo outra vez.
+- **O que me avisa:** um interruptor por assunto e o horário de silêncio. O crítico aparece sempre. Vale para a pessoa em todas as fazendas dela.
+- **iPhone (R16):** os assuntos abrem na lista do sistema, com a chave do sistema; se o app instalado não a tiver, valem as chaves da página.
+- **Marcar todos como lidos** alcança também os que a janela ainda não carregou.
+- **R10:** nada muda no servidor: a cada consulta ele relê o que a pessoa pode ver. **Reversão:** reverter o commit.
+- **Testes:** `makAvisosD805`; o servidor, em `plataformaAutomacoes`.
 
 ## D-PROD-822 — Estoque e pecuária: nome novo chega a quem usa, e o servidor recusa o que não combina
 
@@ -17709,3 +17763,37 @@ Sem migração.
 - **Setores:** o botão Excluir sai, porque o servidor nunca deixou excluir setor e o botão só dava erro. Para tirar de uso há Inativo.
 - **Páginas legais:** no celular, o topo respeita a área do relógio e da câmera.
 - **Reversão:** reverter o commit.
+
+## D-PROD-806 — A planilha também muda o que já existe
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração (a tela vem depois) · **Base:** D-PROD-739, D-PROD-796
+
+- **O que muda:** a correspondência aceita `atualizar`. A linha que acha o cadastro dela passa a mudá-lo; a que não acha entra como nova, se tiver tudo o que é obrigatório. Sem marcar, nada muda: o que já existe continua de fora.
+- **Quem é quem:** primeiro o código, o documento ou o nome igual; sem nenhum, o único com o mesmo nome a menos de acento e maiúscula. Mais de um cadastro que serve, a linha fica de fora e diz por quê.
+- **Só o que a planilha traz:** coluna que não veio e célula vazia não mexem em nada. O valor padrão de quem é novo (o tipo do setor, o "sem medidor") não entra por cima, nem o "valor para todas as linhas", que também não serve para achar quem já existe. O nome só troca quando o cadastro foi achado por outra coisa.
+- **O que não se troca:** a leitura do medidor e a compra da máquina, que têm história; o papel do parceiro se soma ao que ele já tem; os campos criados que a planilha não traz ficam.
+- **Como grava:** pela rota de editar da tela, com a permissão, a trilha e as regras dela. Num módulo criado, pelo comando de alterar, na versão em que o registro está.
+- **O que a pessoa viu é o que muda:** o cadastro escolhido entra na impressão da conferência. Se na hora de gravar ele não for mais o mesmo, a linha é recusada.
+- **Num módulo criado, a conferência já diz** o registro que não muda mais (confirmado, ou à espera de aprovação), o valor que não vale para ele e o campo que deixa de valer com a mudança. Só vai no pedido o que muda, e por isso o campo que a pessoa não vê não impede a mudança dela.
+- **Já igual:** a linha que não muda nada conta à parte (`iguais`), e a que gravou antes de o servidor cair é reconhecida assim.
+- **Módulo criado** só entra quando o registro tem nome próprio; num controle por data, dois dias iguais não são o mesmo registro.
+- **R10:** quem não pode editar o cadastro não recebe a opção, e não confere nem grava a planilha que outra pessoa preparou: a linha nunca vira cadastro novo. **Reversão:** reverter o commit; o que já mudou fica, com o antes na trilha.
+- **Ida e volta da planilha de correção:** o apóstrofo que os nossos arquivos põem antes de "=", "+", "-" ou "@" sai na leitura (o telefone "+55…" não volta com ele), e o relatório por linha diz quais células são número de verdade (`numeros`), para a tela devolver "1.234" sem dúvida.
+- **"Entre" com os valores trocados** é acusado ao montar automação, relatório ou módulo. O que já está publicado assim continua abrindo, e como antes não acontece.
+- **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.
+
+## D-PROD-808 — Rebanho e Financeiro começam uma automação
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, D-PROD-731, D-PROD-798
+
+- **Fatos novos:** transferência, pesagem, nascimento, mudança de categoria, morte e abate; no Financeiro, lançamento confirmado, lançamento cancelado e conta paga ou recebida.
+- **Um tipo da entidade é um fato:** os seis do rebanho gravam o mesmo registro (`EventoRebanho`) com a mesma ação na trilha. O catálogo passa a dizer `onde` (o campo e o valor que os separam), e a central confere o tipo no registro de origem. O fato sem tipo não convive com os que têm.
+- **O fato pode ser sobre outro registro:** a trilha da baixa é do lançamento; `registro` diz em que campo dela está a baixa. Assim "só o que acabou de acontecer" acha o pagamento, e não o lançamento inteiro. O pago na hora de confirmar também conta: a mesma linha da trilha dá os dois fatos (`tambem`).
+- **Lista nova, "Acontecimentos do rebanho":** uma linha por acontecimento e grupo, com pasto, setor, categoria, cabeças, se entrou ou saiu, peso, causa da morte e destino do abate. O livro guarda as cabeças por origem; aqui elas se juntam, para "morreram 5" ser uma linha. A baixa com duas causas dá uma linha por causa, com as cabeças de cada uma; a que não fecha com o livro fica inteira, sem causa. A pesagem, que não mexe em cabeças, também aparece. Cancelado não entra.
+- **O que não é mudança de categoria:** dar um identificador ou trocar o lote operacional grava uma mudança de grupo com o mesmo tipo (`dados.comando`). Não dispara a automação nem aparece na lista.
+- **Um registro, várias linhas:** a linha leva `_id` próprio e `_registro` (o acontecimento). O aviso aponta para o acontecimento, e a mesma linha não avisa duas vezes.
+- **Quem vê:** o módulo Rebanho ganhou a leitura dos grupos, com a permissão do Mapa Geral ou dos Lotes. Quem não os vê não escolhe nem recebe esses fatos.
+- **"Entre" trocado já publicado:** abrir um relatório ou rodar uma automação publicados assim volta a passar (`publicado`); só quem monta ou publica é avisado. Corrige o que a D-PROD-806 deixou rígido demais.
+- **De fora:** a compra de animais e a leitura de cocho, que ainda não têm fato próprio; a tarefa concluída, cuja trilha não a separa de outra mudança.
+- **Reversão:** reverter o commit. Regra publicada com um fato novo para de rodar e avisa quem cuida dela.
+- **Testes:** `automacoesDoRebanho`, contra PostgreSQL e pelas rotas do Mapa Geral.

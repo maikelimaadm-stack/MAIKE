@@ -88,6 +88,20 @@ describe('a lista', () => {
     expect(servidor.gravacoes).toEqual([]);
   });
 
+  it('duplicar começa outra igual, com outro nome, sem gravar nada até salvar', async () => {
+    await servidor.semear(documentoPronto('ponto-de-reposicao'), { publicada: true, linha: { ativo: true } });
+    await abrirTela();
+    await clicar((await screen.findByText('Produto no ponto de reposição')).closest('tr'));
+    await clicar((await screen.findAllByRole('button', { name: /Mais opções/ }))[0]);
+    await clicar(await screen.findByText('Duplicar'));
+    const tela = await screen.findByTestId('automacao-detalhe');
+    expect(within(tela).getByRole('heading', { name: 'Produto no ponto de reposição (cópia)' })).toBeTruthy();
+    expect(endereco()).toContain('nova=1');
+    expect(servidor.gravacoes).toEqual([]);
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await waitFor(() => expect(servidor.gravacoes).toEqual(['POST /studio/definicoes']));
+  });
+
   it('lançamento pronto: o que foi recusado continua com o motivo, e confirmar tira da lista', async () => {
     ligarServidor({ propostas: [{ ...PROPOSTA, recusa: 'a máquina está inativa' }, { ...PROPOSTA, id: 'prop-2', titulo: 'Revisão de Trator 03' }] });
     await abrirTela();
@@ -131,10 +145,11 @@ describe('montar', () => {
   it('em branco: escolher os dados já escreve um aviso que serve; a condição vira a regra guardada', async () => {
     await abrirTela();
     const tela = await comecar(null);
+    await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saldo do estoque por lote');
+    // Com dados e sem condição, ela avisaria de tudo: a tela não deixa publicar.
     await clicar(screen.getByTestId('automacao-publicar'));
     await noDialogo(/Ok|Entendi|Fechar/i);
     expect(screen.queryByTestId('automacao-janela-publicar')).toBeNull();
-    await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saldo do estoque por lote');
     await digitar(screen.getByTestId('automacao-nome'), 'Saldo alto');
     await clicar(screen.getByTestId('automacao-condicao-mais'));
     await escolherOpcao(screen.getByRole('combobox', { name: /Campo/ }), 'Saldo');
