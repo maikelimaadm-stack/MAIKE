@@ -29,6 +29,7 @@ export const resumirRelatorio = (d, nomes) => {
     ...(recorte.length ? [{ rotulo: 'Só de', valor: lista(recorte) }] : []),
     ...(d.se ? [{ rotulo: 'Filtro', valor: condicaoEmPalavras(d.se, fonte?.campos ?? []) }] : []),
     ...(grupos.length ? [{ rotulo: 'Agrupa por', valor: `${lista(grupos)}${d.subtotais ? ', com subtotal' : ''}` }] : []),
+    ...(d.cruzar ? [{ rotulo: 'Cruza', valor: `uma coluna para cada ${nome(d.cruzar).toLowerCase()}${colunas.find((c) => c.id === d.cruzar)?.por ? `, ${POR[/** @type {string} */ (colunas.find((c) => c.id === d.cruzar)?.por)]}` : ''}` }] : []),
     { rotulo: 'Colunas', valor: lista(colunas.filter((c) => !c.grupo).map((c) => c.nome)) || 'nenhuma ainda' },
     ...(d.ordenar?.length ? [{ rotulo: 'Ordem', valor: lista(d.ordenar.map((/** @type {any} */ o) => `${nome(o.coluna)}, ${o.sentido === 'decresce' ? 'do maior para o menor' : 'do menor para o maior'}`)) }] : []),
     ...(d.limite ? [{ rotulo: 'Mostra', valor: `só as ${d.limite} primeiras linhas; o total é de tudo` }] : []),
@@ -56,7 +57,7 @@ export const criarConstrutorDoRelatorio = ({ nomes, simular }) => Object.freeze(
 });
 
 export const compararRelatorios = criarComparar({
-  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', painel: 'se aparece no painel',
+  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', cruzar: 'o que vira coluna', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', painel: 'se aparece no painel',
 });
 
 /** O tipo para o ciclo comum das definições. */

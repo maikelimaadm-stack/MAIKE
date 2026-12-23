@@ -1,0 +1,77 @@
+/**
+ * O relatório cruzado (D-PROD-841): um dos grupos vira colunas. "Custo por máquina, uma coluna para cada mês". Chave opcional do
+ * documento, com o id de um dos grupos:
+ *
+ *   cruzar?: 'data_mes'
+ *
+ * Não há conta nova: cada célula, cada total de linha e cada total de coluna sai do mesmo montador, sobre as linhas dele. Por
+ * isso a média do total é a média de tudo, e nunca a média das médias.
+ */
+import { ErroPlataforma } from '../index.js';
+import { LIMITES_DO_CRUZAMENTO, idDoGrupo } from './colunas.js';
+
+/** @typedef {import('./montar.js').RelatorioPronto} RelatorioPronto @typedef {import('./montar.js').LinhaPronta} LinhaPronta */
+
+const semCaixa = (/** @type {any} */ v) => (typeof v === 'string' ? v.toLocaleLowerCase('pt-BR') : v ?? null);
+/** A coluna de uma medida num valor do grupo. O valor vai no id: a largura que a pessoa deu a "julho" não passa para agosto. @param {string} medida @param {any} valor */
+export const idCruzado = (medida, valor) => `${medida}::${JSON.stringify(semCaixa(valor))}`;
+
+/**
+ * As linhas que o gráfico desenha: sem cruzar, com a coluna de volta como grupo. "As 2 primeiras" vale para as linhas da
+ * tabela, e não para cada célula: ficam só as que a tabela mostra, na ordem dela.
+ * @param {any} doc @param {any} dados @param {any} o @param {RelatorioPronto} pronto o cruzado
+ * @param {(doc: any, dados: any, o: any) => RelatorioPronto} montar @returns {RelatorioPronto}
+ */
+export const planoDoCruzado = (doc, dados, o, pronto, montar) => {
+  const plano = montar({ ...doc, cruzar: undefined, limite: null, subtotais: false }, dados, o);
+  const ids = doc.grupos.map(idDoGrupo).filter((/** @type {string} */ id) => id !== doc.cruzar);
+  const chave = (/** @type {LinhaPronta} */ l) => JSON.stringify(ids.map((/** @type {string} */ id) => semCaixa(l.valores[id])));
+  const lugar = new Map(pronto.linhas.map((l, i) => [chave(l), i]));
+  const onde = (/** @type {LinhaPronta} */ l) => /** @type {number} */ (lugar.get(chave(l)));
+  return { ...plano, linhas: plano.linhas.filter((l) => lugar.has(chave(l))).sort((a, b) => onde(a) - onde(b)), cortadas: pronto.cortadas };
+};
+/** A coluna conta por si (o total, ou a de um relatório sem cruzar)? A célula de um mês já está dentro do total dela. @param {{ cruza?: { total?: boolean } }} c */
+export const contaPorSi = (c) => !c.cruza || c.cruza.total === true;
+
+/**
+ * @param {any} doc com `cruzar` conferido @param {any} dados @param {any} o
+ * @param {(doc: any, dados: any, o: any) => RelatorioPronto} montar o montador de sempre
+ * @returns {RelatorioPronto}
+ */
+export const montarCruzado = (doc, dados, o, montar) => {
+  const { cruzar, grafico: _g, ...resto } = doc;
+  const deCima = doc.grupos.filter((/** @type {any} */ g) => idDoGrupo(g) === cruzar);
+  const doLado = doc.grupos.filter((/** @type {any} */ g) => idDoGrupo(g) !== cruzar);
+  const sem = { ...resto, subtotais: false };
+  const porLinha = montar({ ...sem, grupos: doLado, ordenar: doc.ordenar.filter((/** @type {any} */ x) => x.coluna !== cruzar) }, dados, o);
+  const porColuna = montar({ ...sem, grupos: deCima, ordenar: [{ coluna: cruzar, sentido: 'cresce' }], limite: null, totais: false }, dados, o);
+  const de = /** @type {any} */ (porColuna.colunas.find((c) => c.id === cruzar));
+  const medidas = porLinha.colunas.filter((c) => !c.grupo);
+  const cabem = Math.floor(LIMITES_DO_CRUZAMENTO.colunas / medidas.length);
+  if (porColuna.linhas.length > cabem) throw new ErroPlataforma('CRUZAMENTO_GRANDE', `"${de.nome}" tem ${porColuna.linhas.length} valores, e cabem ${cabem} colunas. Use um período menor, um filtro, ou junte a data por mês ou por ano`);
+  const celulas = montar({ ...sem, grupos: [...doLado, ...deCima], ordenar: [], limite: null, totais: false }, dados, o);
+
+  const ids = doLado.map(idDoGrupo);
+  const chave = (/** @type {LinhaPronta} */ l) => JSON.stringify(ids.map((/** @type {string} */ id) => semCaixa(l.valores[id])));
+  /** @type {Map<string, LinhaPronta[]>} */
+  const daLinha = new Map();
+  for (const c of celulas.linhas) { const k = chave(c); const g = daLinha.get(k); if (g) g.push(c); else daLinha.set(k, [c]); }
+  /** Põe as medidas de uma célula na linha, na coluna do valor dela. @param {LinhaPronta} em @param {LinhaPronta} celula */
+  const por = (em, celula) => {
+    for (const m of medidas) {
+      const id = idCruzado(m.id, celula.valores[cruzar]);
+      em.valores[id] = celula.valores[m.id] ?? null;
+      for (const parte of /** @type {const} */ (['motivos', 'unidades', 'vazios'])) if (celula[parte][m.id] !== undefined) /** @type {any} */ (em[parte])[id] = celula[parte][m.id];
+    }
+  };
+  for (const l of porLinha.linhas) daLinha.get(chave(l))?.forEach((c) => por(l, c));
+  if (porLinha.total) porColuna.linhas.forEach((c) => por(/** @type {LinhaPronta} */ (porLinha.total), c));
+  return {
+    ...porLinha,
+    colunas: [
+      ...porLinha.colunas.filter((c) => c.grupo),
+      ...porColuna.linhas.flatMap((c) => medidas.map((m) => ({ ...m, id: idCruzado(m.id, c.valores[cruzar]), cruza: { coluna: m.id, de, valor: c.valores[cruzar] ?? null, so: medidas.length === 1 } }))),
+      ...(doc.totais ? medidas.map((m) => ({ ...m, cruza: { coluna: m.id, de, total: true, so: medidas.length === 1 } })) : []),
+    ],
+  };
+};

@@ -10,6 +10,8 @@ const NOMES = Object.freeze(/** @type {Record<string, string>} */ ({
   KM_POR_KG: 'Km por quilo', TANQUE_CHEIO: 'Tanque cheio', ESTIMADO: 'Estimado', dia: 'Dia de trabalho', deslocamento: 'Deslocamento', troca_implemento: 'Troca de implemento',
   parada: 'Parada', abastecimento: 'Abastecimento', manutencao: 'Manutenção', insumos: 'Insumos', PREVENTIVA: 'Preventiva', CORRETIVA: 'Corretiva', ABERTA: 'Aberta',
   CONCLUIDA: 'Concluída', EM_DIA: 'Em dia', PROXIMO: 'Perto de vencer', VENCIDO: 'Vencido', ENTROU: 'Entrou', SAIU: 'Saiu',
+  VAZIO: 'Vazio', ADEQUADO: 'Adequado', CHEIO: 'Cheio', BOA: 'Boa', REPARO: 'Precisa de reparo', QUEBRADA: 'Quebrada', NADA: 'Nada', LIMPAR: 'Limpar', CONSERTAR: 'Consertar',
+  MAIS_ANIMAIS: 'Mais animais', PASTO_FRACO: 'Pasto fraco', PERDA: 'Perda', AGUA_LONGE: 'Água longe', PASTO_BOM: 'Pasto bom', COCHO_RUIM: 'Cocho ruim', GADO_SAIU: 'O gado saiu',
 }));
 /** Os códigos com nome próprio. */
 export const OPCOES_COM_NOME = Object.freeze(Object.keys(NOMES));

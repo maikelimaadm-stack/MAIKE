@@ -6,6 +6,8 @@ import { ehNumerico, validarFormula } from '../index.js';
 import { camposDoMotor, doMapa } from '../leitura.js';
 import { grandezaDoCampo } from '../campos.js';
 
+/** O relatório cruzado: quantos números por coluna, e quantas colunas ao todo (três anos de meses). */
+export const LIMITES_DO_CRUZAMENTO = Object.freeze({ medidas: 3, colunas: 60 });
 /** Totais que uma coluna da lista aceita. */
 export const TOTAIS_DA_LISTA = Object.freeze(['soma', 'media', 'minimo', 'maximo', 'contagem']);
 /** Colunas que nascem de outra coluna. */
@@ -19,7 +21,7 @@ const ID = /^[a-z][a-z0-9_]{0,39}$/;
 
 /**
  * @typedef {import('../automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('../automacoes/definicao.js').Problema} Problema
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, por?: string, grupo?: boolean, campo?: string, total?: string, composta?: boolean, porcento?: 'parte'|'variacao' }} ColunaPronta  `porcento`: o número é uma porcentagem, e de quê
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, por?: string, grupo?: boolean, campo?: string, total?: string, composta?: boolean, porcento?: 'parte'|'variacao', cruza?: { coluna: string, de: any, valor?: any, total?: boolean, so: boolean } }} ColunaPronta  `cruza`: a coluna de um relatório cruzado, com a medida e o valor do grupo que a fez; `porcento`: o número é uma porcentagem, e de quê
  */
 const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const lista = (/** @type {any} */ v) => (Array.isArray(v) ? v : []);

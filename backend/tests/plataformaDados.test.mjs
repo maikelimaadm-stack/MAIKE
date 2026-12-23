@@ -92,6 +92,9 @@ before(async () => {
     await prisma().produtoReposicaoLocal.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, produto_id: x.diesel.id, local_estoque_id: x.local.id, ponto_reposicao: '9000', estoque_maximo: '9500' } });
     await prisma().planoManutencaoBem.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, bem_id: bem.id, nome: 'Troca de óleo', intervalo_dias: 30, ultima_data: dia('2027-01-01'), usuario_id: 'u', usuario_nome: 'U' } });
   }
+  const cocho = await prisma().pontoSuplementacao.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, numero_ponto: '1', nome_ponto: 'Cocho 1', capacidade_cocho_kg: '300', metragem_cocho_m: '4' } });
+  await prisma().leituraCocho.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, ponto_suplementacao_id: cocho.id, data_leitura: dia('2027-06-10'), escore: 'VAZIO', estrutura: 'BOA', sobra_estimada_kg: '12.5', desvio_percentual: '-20' } });
+  await prisma().bebedouro.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, nome: 'Bebedouro 1', tipo: 'Australiano', capacidade_litros: '5000' } });
   const grupo = await prisma().grupoAtividade.create({ data: { cliente_id: s.c, nome_grupo: 'Geral' } });
   const tipo = await prisma().tipoTarefa.create({ data: { cliente_id: s.c, nome_tipo: 'Geral', grupo_atividade_id: grupo.id, grupo_atividade_nome: 'Geral' } });
   await prisma().lancamentoTarefa.createMany({
@@ -110,9 +113,9 @@ const naFazenda = (fn, x = s, empresa = x.e1.id) => portaMaike.emLeitura({ clien
 const fonte = (id) => portaMaike.oQueExiste().catalogo.get(id);
 
 describe('leitura das fontes', () => {
-  test('as 23 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
+  test('as 27 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
     const { catalogo } = portaMaike.oQueExiste();
-    assert.equal(catalogo.size, 23);
+    assert.equal(catalogo.size, 27);
     const vazias = [];
     for (const f of catalogo.values()) {
       const campos = f.campos.map((c) => c.id);
@@ -315,7 +318,7 @@ describe('consumo por máquina', () => {
 describe('permissão, isolamento e recusas', () => {
   test('cada pessoa vê só as fontes, os campos e os indicadores das telas dela', async () => {
     const ver = async (token) => (await ok(req('GET', '/plataforma/fontes', token))).fontes;
-    assert.equal((await ver(s.token)).length, 23);
+    assert.equal((await ver(s.token)).length, 27);
     assert.deepEqual((await ver(s.leitor.token)).map((f) => f.id), ['patrimonio.abastecimentos', 'patrimonio.consumo', 'patrimonio.consumo_por_maquina']);
     assert.ok(!JSON.stringify(await ver(s.token)).includes('caminho'), 'o caminho no banco não sai');
     const { indicadores } = await valores({ ids: 'patrimonio.litros_por_hora,financeiro.a_pagar,estoque.valor' }, s.leitor.token);
@@ -323,6 +326,18 @@ describe('permissão, isolamento e recusas', () => {
     const nada = await s.conta(null);
     assert.deepEqual(await ver(nada.token), []);
     assert.deepEqual((await ok(req('GET', '/plataforma/indicadores', nada.token))).indicadores, []);
+  });
+
+  test('o preço da compra de animais é de quem abre as entradas: quem só vê o mapa vê as cabeças (D-PROD-842)', async () => {
+    const campos = async (modulo_id, tela_id) => {
+      const u = await s.conta({ modulos_permitidos: [modulo_id], permissoes_telas: [{ modulo_id, tela_id, visualizar: true }] });
+      return (await ok(req('GET', '/plataforma/fontes', u.token))).fontes.find((f) => f.id === 'rebanho.entradas')?.campos.map((c) => c.id) ?? [];
+    };
+    const [mapa, entradas] = [await campos('mapa', 'pec-mapa-geral'), await campos('manejo', 'pec-lotes')];
+    const preco = ['valor', 'frete', 'comissao', 'outras', 'custo', 'custo_por_cabeca', 'custo_por_arroba'];
+    assert.equal(mapa.includes('cabecas'), true);
+    assert.deepEqual(mapa.filter((id) => preco.includes(id)), []);
+    assert.deepEqual(entradas.filter((id) => preco.includes(id)), preco);
   });
 
   test('sem ver custo, o valor da manutenção não existe para a pessoa', async () => {

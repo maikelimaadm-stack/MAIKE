@@ -25,11 +25,11 @@ import { grandezaDoCampo } from '../campos.js';
 import { conferirGrafico } from './grafico.js';
 import { conferirIndicador } from './indicador.js';
 import {
-  DERIVADAS, TOTAIS_DA_LISTA, agrupado, bemFormada, camposDasColunas, citados, colunasDoRelatorio, depoisDaOrdem, especieDa, idDoGrupo, seSoma,
+  DERIVADAS, LIMITES_DO_CRUZAMENTO, TOTAIS_DA_LISTA, agrupado, bemFormada, camposDasColunas, citados, colunasDoRelatorio, depoisDaOrdem, especieDa, idDoGrupo, seSoma,
 } from './colunas.js';
 
 export {
-  CASAS_DA_MEDIA, DERIVADAS, TOTAIS_DA_LISTA, agrupado, camposDasColunas, citados, colunasDoRelatorio, comMoeda, contaDasLinhas, depoisDaOrdem, especieDa, formulaDaColuna, idDoGrupo, seSoma,
+  CASAS_DA_MEDIA, DERIVADAS, LIMITES_DO_CRUZAMENTO, TOTAIS_DA_LISTA, agrupado, camposDasColunas, citados, colunasDoRelatorio, comMoeda, contaDasLinhas, depoisDaOrdem, especieDa, formulaDaColuna, idDoGrupo, seSoma,
 } from './colunas.js';
 
 /** @typedef {import('../automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('../automacoes/definicao.js').Problema} Problema @typedef {import('./colunas.js').ColunaPronta} ColunaPronta */
@@ -79,7 +79,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
 
   if (!ehObjeto(doc) || doc.tipo !== TIPO_RELATORIO || doc.formato !== FORMATO_RELATORIO) { barra('formato', '', 'não é um relatório deste formato'); return fim(); }
   if (fundoDemais(doc)) { barra('limite', '', 'o relatório tem partes dentro de partes demais'); return fim(); }
-  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador'], '');
+  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador', 'cruzar'], '');
   for (const k of ['icone', 'categoria']) if (doc[k] !== undefined && (typeof doc[k] !== 'string' || doc[k].length > lim.titulo)) barra('formato', k, `${k}: um texto de até ${lim.titulo} letras`);
   if (typeof doc.nome !== 'string') barra('formato', 'nome', 'o nome deve ser texto');
   else if (!doc.nome.trim()) falta('falta', 'nome', 'falta o nome');
@@ -191,6 +191,15 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
   });
   if (doc.grafico !== undefined && doc.grafico !== null) conferirGrafico(doc.grafico, doc, colunasDoRelatorio(doc, existe), { barra, falta });
   if (doc.indicador !== undefined && doc.indicador !== null) conferirIndicador(doc, existe, { barra, falta });
+  if (doc.cruzar !== undefined && doc.cruzar !== null) {
+    const { cruzar } = doc;
+    if (typeof cruzar !== 'string') barra('formato', 'cruzar', 'cruzar é o id de um dos grupos');
+    else if (!doc.grupos.some((/** @type {any} */ g) => ehObjeto(g) && idDoGrupo(g) === cruzar)) falta('cruzar', 'cruzar', 'para virar colunas, o campo precisa estar entre os grupos');
+    else if (doc.grupos.length < 2) falta('cruzar', 'cruzar', 'diga também uma linha para cada quê: só um grupo não cruza com nada');
+    if (doc.subtotais === true) falta('cruzar', 'subtotais', 'cruzado, o total de cada linha já está na última coluna: tire o subtotal');
+    if (soDepois.size) falta('cruzar', 'colunas', 'o acumulado depende da ordem das linhas e não cruza: tire esta coluna');
+    if (doc.colunas.length > LIMITES_DO_CRUZAMENTO.medidas) falta('cruzar', 'colunas', `cruzado, cabem até ${LIMITES_DO_CRUZAMENTO.medidas} números em cada coluna`);
+  }
   if (doc.subtotais === true && doc.grupos.length < 2) falta('grupo', 'subtotais', 'subtotal pede dois grupos ou mais');
   doc.indicadores.forEach((/** @type {any} */ id, /** @type {number} */ i) => {
     if (typeof id !== 'string') barra('formato', `indicadores[${i}]`, 'o indicador é um código');

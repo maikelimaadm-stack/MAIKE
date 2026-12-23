@@ -29,7 +29,21 @@ const texto = (v) => /** @type {Celula} */ ({ t: 's', v });
 export const tabelaDoRelatorio = ({ colunas, linhas, total }, { casasDaMoeda, moeda, instante, locale }) => {
   const todas = total ? [...linhas, total] : linhas;
   const mes = new Intl.DateTimeFormat(locale, { numberingSystem: 'latn', calendar: 'gregory', timeZone: 'UTC', month: '2-digit', year: 'numeric' });
+  const dia = new Intl.DateTimeFormat(locale, { numberingSystem: 'latn', calendar: 'gregory', timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' });
+  /** Um valor que não é número, como se lê. @param {any} v @param {any} c */
+  const escrever = (v, c) => {
+    if (c.tipo === 'data') return String(v).length === 10 ? dia.format(new Date(`${v}T00:00:00Z`)) : String(v).length === 7 ? mes.format(new Date(`${v}-01T00:00:00Z`)) : String(v);
+    if (c.tipo === 'booleano') return v ? 'sim' : 'não';
+    return c.tipo === 'instante' ? instante(v) : c.tipo === 'opcao' ? nomeDaOpcao(v, c) : String(v);
+  };
   const contagem = (/** @type {import('./montar.js').LinhaPronta} */ l, /** @type {import('./definicao.js').ColunaPronta} */ c) => l.tipo === 'total' && c.total === 'contagem';
+  /** O título de uma coluna cruzada é o valor do grupo que a fez; com mais de um número, diz qual. @param {import('./definicao.js').ColunaPronta} c */
+  const nomeDa = (c) => {
+    if (!c.cruza) return c.nome;
+    const { de, valor, total, so } = c.cruza;
+    const v = total ? 'Total' : valor === null ? `Sem ${de.nome.toLowerCase()}` : escrever(valor, de);
+    return so ? v : `${v}: ${c.nome}`;
+  };
   // A unidade vai no título quando é uma só; quando muda de linha para linha, ganha uma coluna ao lado.
   const partes = colunas.map((c) => {
     const numero = ehNumerico(c.tipo);
@@ -46,7 +60,7 @@ export const tabelaDoRelatorio = ({ colunas, linhas, total }, { casasDaMoeda, mo
     const valor = (/** @type {import('./montar.js').LinhaPronta} */ l) => enxuto(String(l.valores[c.id]), minimo(l));
     // Uma coluna, um número de casas: o da linha que precisa de mais.
     const casas = numero ? todas.reduce((m, l) => ((l.valores[c.id] ?? null) === null || contagem(l, c) ? m : Math.max(m, casasDe(valor(l)))), 0) : 0;
-    return { c, porExtenso, valor, casas, titulo: uma && !naTela ? `${c.nome} (${porExtenso(uma)})` : c.nome, ao_lado: vistas.size > 1 && !naTela };
+    return { c, porExtenso, valor, casas, titulo: uma && !naTela ? `${nomeDa(c)} (${porExtenso(uma)})` : nomeDa(c), nome: nomeDa(c), ao_lado: vistas.size > 1 && !naTela };
   });
   const celula = (/** @type {typeof partes[number]} */ { c, valor, casas }, /** @type {import('./montar.js').LinhaPronta} */ l) => {
     const v = l.valores[c.id] ?? null;
@@ -54,13 +68,11 @@ export const tabelaDoRelatorio = ({ colunas, linhas, total }, { casasDaMoeda, mo
     if (contagem(l, c)) return texto(`${v} com valor`);
     if (ehNumerico(c.tipo)) return /** @type {Celula} */ ({ t: 'n', v: valor(l), casas });
     if (c.tipo === 'data' && String(v).length === 10) return /** @type {Celula} */ ({ t: 'd', v });
-    if (c.tipo === 'data') return texto(String(v).length === 7 ? mes.format(new Date(`${v}-01T00:00:00Z`)) : String(v));
-    if (c.tipo === 'booleano') return texto(v ? 'sim' : 'não');
-    return texto(c.tipo === 'instante' ? instante(v) : c.tipo === 'opcao' ? nomeDaOpcao(v, /** @type {any} */ (c)) : String(v));
+    return texto(escrever(v, c));
   };
   const NOME = { linha: null, subtotal: 'Subtotal', total: 'Total' };
   return {
-    cabecalho: partes.flatMap((p) => (p.ao_lado ? [p.titulo, `${p.c.nome}: unidade`] : [p.titulo])),
+    cabecalho: partes.flatMap((p) => (p.ao_lado ? [p.titulo, `${p.nome}: unidade`] : [p.titulo])),
     linhas: todas.map((l) => {
       const celulas = partes.flatMap((p) => (p.ao_lado ? [celula(p, l), l.unidades[p.c.id] ? texto(p.porExtenso(l.unidades[p.c.id])) : null] : [celula(p, l)]));
       const rotulo = NOME[l.tipo];

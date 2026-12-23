@@ -74,7 +74,8 @@ export const montarFontes = (catalogo = CATALOGO) => {
       chaves.set(chave, ev.id);
       const tambem = (ev.tambem ?? []).flatMap((id) => buscarOperacao(id, catalogo)?.auditoria ?? []);
       if (tambem.length !== (ev.tambem ?? []).length) problemas.push(`${ev.id}: outra origem sem exatamente uma ação de auditoria`);
-      fontes.push(Object.freeze({ tipo: ev.id, modulo: m.id, descricao: ev.descricao, entidade: ev.entidade, acao: acoes[0], acoes: Object.freeze([acoes[0], ...tambem]), ...(ev.onde ? { onde: Object.freeze({ ...ev.onde }) } : {}), ...(ev.registro ? { registro: Object.freeze({ ...ev.registro }) } : {}), origem: origem.id, leituras: Object.freeze(leituras) }));
+      // Quem vê: quem lê o módulo ou, quando o fato diz, quem tem a tela dele (D-PROD-842).
+      fontes.push(Object.freeze({ tipo: ev.id, modulo: m.id, descricao: ev.descricao, entidade: ev.entidade, acao: acoes[0], acoes: Object.freeze([acoes[0], ...tambem]), ...(ev.onde ? { onde: Object.freeze({ ...ev.onde }) } : {}), ...(ev.registro ? { registro: Object.freeze({ ...ev.registro }) } : {}), origem: origem.id, leituras: Object.freeze(ev.exige ? [{ permissao: { exige: ev.exige } }] : leituras) }));
     }
   }
   if (problemas.length) throw new Error(`Central de eventos inválida:\n - ${problemas.join('\n - ')}`);
