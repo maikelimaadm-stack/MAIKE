@@ -11,7 +11,7 @@ import { LIMITES, iguais, novoIdDe, semAcento } from '../../../compartilhado/mak
 import { camposVivos } from '../../../compartilhado/makStudio/definicao.js';
 import { ondeSeUsa } from '../../../compartilhado/makStudio/ondeSeUsa.js';
 import { camposDaBusca } from '../../../compartilhado/makStudio/registro.js';
-import { campoAutomatico, casasDoCampo, grandezaDoCampo, lerValor, tipoDe, unidadeDoCampo, vazio } from '../../../compartilhado/makStudio/tipos.js';
+import { campoAutomatico, casasDoCampo, ehDocumento, grandezaDoCampo, lerValor, tipoDe, unidadeDoCampo, vazio } from '../../../compartilhado/makStudio/tipos.js';
 import { GRANDEZAS, UNIDADES, unidadeEscrita } from '../../../compartilhado/plataforma/grandezas.js';
 
 /** @typedef {Record<string, any>} Campo @typedef {Record<string, any>} Definicao */
@@ -74,7 +74,7 @@ export const oQueCabe = (c) => {
   const [b, sozinho] = [base(c), campoAutomatico(/** @type {any} */ (c))];
   return {
     varias: b === 'opcoes', limites: ['numero', 'data'].includes(b) && !sozinho, casas: b === 'numero' && (tipoDe(c.tipo)?.casas !== 0 || casasDoCampo(/** @type {any} */ (c)) !== 0),
-    letras: b === 'texto' || b === 'texto_longo', fotos: c.tipo === 'foto', leitura: !sozinho && !c.copiado_de && !['arquivos', 'gps', 'linhas'].includes(b), multiplo: c.tipo === 'vinculo',
+    letras: b === 'texto' || b === 'texto_longo', fotos: c.tipo === 'foto' || ehDocumento(/** @type {any} */ (c)), leitura: !sozinho && !c.copiado_de && !['arquivos', 'gps', 'linhas'].includes(b), multiplo: c.tipo === 'vinculo',
     condicao: !sozinho && !c.copiado_de, filtro: Boolean(tipoDe(c.tipo)?.indice), ordem: Boolean(tipoDe(c.tipo)?.indice) && !['opcoes', 'logico'].includes(b), busca: ['texto', 'texto_longo', 'opcao', 'opcoes', 'vinculo', 'data', 'numero'].includes(b),
   };
 };

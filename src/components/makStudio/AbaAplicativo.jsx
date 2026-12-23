@@ -87,7 +87,7 @@ function SemInternet({ def, doModulo, parado, mudar }) {
     <Cartao titulo={t("studio.semInternet", "Sem internet")} testId="studio-sem-internet">
       <Linhas>
         {doModulo ? ACOES.map((k) => chave(k, ROTULO_DA_ACAO_OFFLINE[k])) : null}
-        {chave("arquivos_so_wifi", t("studio.fotosSoNoWifi", "Fotos só no Wi-Fi"), t("studio.fotosSoNoWifiNota", "O registro sobe e a foto espera. O iPhone e o computador não dizem o tipo de internet: neles, a foto sobe em qualquer uma."))}
+        {chave("arquivos_so_wifi", t("studio.arquivosSoNoWifi", "Fotos e documentos só no Wi-Fi"), t("studio.arquivosSoNoWifiNota", "O registro sobe e o arquivo espera. O iPhone e o computador não dizem o tipo de internet: neles, o arquivo sobe em qualquer uma."))}
       </Linhas>
       <div className="b1 mg-b1-form-grid" style={uma}>
         <CampoSelect label={t("studio.quandoEnviar", "Quando enviar")} value={offline.sincronizar} onChange={(v) => por({ sincronizar: v })} readOnly={parado} span={12} options={[{ value: "automatica", label: t("studio.sozinhoQuandoHouverSinal", "Sozinho, quando houver sinal") }, { value: "manual", label: t("studio.soComEnviarAgora", "Só quando a pessoa tocar em Enviar agora") }]} />

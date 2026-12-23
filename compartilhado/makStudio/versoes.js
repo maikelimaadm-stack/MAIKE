@@ -7,7 +7,7 @@
  */
 
 import { iguais } from './constantes.js';
-import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
+import { casasDoCampo, ehDocumento, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** @typedef {{ nivel: 'livre'|'atencao'|'incompativel', codigo: string, campo: string|null, mensagem: string, de?: any, para?: any }} Mudanca */
 
@@ -27,7 +27,8 @@ const compararCampo = (a, b, id) => {
   if (a.aposentado === true && b.aposentado !== true) nota('livre', 'reativado', `${nome} volta a aparecer`);
   const [ta, tb] = [tipoDe(a.tipo), tipoDe(b.tipo)];
   if (a.tipo !== b.tipo) {
-    if (ta?.base !== tb?.base || ta?.automatico !== tb?.automatico) { nota('incompativel', 'tipo', `${nome} muda de ${ta?.nome} para ${tb?.nome}: aposente este campo e crie outro`, a.tipo, b.tipo); return m; }
+    // O campo de foto não lê um PDF já guardado; o de documento lê a foto.
+    if (ta?.base !== tb?.base || ta?.automatico !== tb?.automatico || (ehDocumento(a) && !ehDocumento(b))) { nota('incompativel', 'tipo', `${nome} muda de ${ta?.nome} para ${tb?.nome}: aposente este campo e crie outro`, a.tipo, b.tipo); return m; }
     nota('atencao', 'tipo', `${nome} muda de ${ta?.nome} para ${tb?.nome}`, a.tipo, b.tipo);
   }
   if (!iguais(a.alvo, b.alvo) || (a.multiplo === true && b.multiplo !== true) || (a.multiplo !== true && b.multiplo === true)) nota('incompativel', 'alvo', `${nome} passa a apontar para outro cadastro: aposente este campo e crie outro`, a.alvo, b.alvo);

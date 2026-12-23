@@ -8,6 +8,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
 import CampoDeAssinatura from "./CampoDeAssinatura";
+import DocumentosEmUso from "./DocumentosEmUso";
 import { CodigoEmUso, PontoEmUso } from "./PontoECodigo";
 import { comoFrase, fraseDaFalha } from "@/domain/makStudio/frasesDoUso";
 import { valorNoRegistro } from "@/domain/makStudio/usoNaTela";
@@ -328,6 +329,7 @@ export function useCamposEmUso(uso) {
   return useMemo(() => ({
     cadastro: (campo, onChange) => <CadastroEmUso campo={campo} onChange={onChange} uso={uso} />,
     fotos: (campo, onChange) => <FotosEmUso campo={campo} onChange={onChange} uso={uso} />,
+    documentos: (campo, onChange) => <DocumentosEmUso campo={campo} onChange={onChange} uso={uso} />,
     assinatura: (campo, onChange) => <CampoDeAssinatura campo={campo} onChange={onChange} uso={uso} />,
     posicao: (campo, onChange) => <PosicaoEmUso campo={campo} onChange={onChange} uso={uso} />,
     ponto: (campo, onChange) => <PontoDoAparelho campo={campo} onChange={onChange} uso={uso} />,

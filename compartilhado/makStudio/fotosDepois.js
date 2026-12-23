@@ -1,20 +1,22 @@
 /**
  * MAK Studio — "fotos só no Wi-Fi": o registro sobe e as fotos dele vão depois, num envio próprio.
  *
+ * O documento (D-PROD-818) segue a mesma regra da foto.
+ *
  * O comando diz que fotos ainda vêm (`arquivos_depois`). O servidor grava o registro sem elas e o deixa para revisar no campo da
  * foto: enquanto ela não chega, ninguém confirma o registro. A assinatura é pequena e nunca se separa.
  */
 
 import { iguais } from './constantes.js';
 import { camposVivos } from './definicao.js';
-import { vazio } from './tipos.js';
+import { ehDocumento, vazio } from './tipos.js';
 
 /** @param {any} v @returns {any[]} */
 const fotos = (v) => (Array.isArray(v) ? v : []);
 /** As fotos de `a`, mais as de `b` que faltam nela. @param {any} a @param {any} b @returns {any[]} */
 export const juntarFotos = (a, b) => [...fotos(a), ...fotos(b).filter((x) => !fotos(a).some((y) => y?.arquivo_id === x?.arquivo_id))];
-/** @param {Record<string, any>} def */
-export const camposDeFoto = (def) => camposVivos(def).filter((c) => c.tipo === 'foto');
+/** Os campos cujo arquivo pode ir depois: fotos e documentos. @param {Record<string, any>} def */
+export const camposDeFoto = (def) => camposVivos(def).filter((c) => c.tipo === 'foto' || ehDocumento(c));
 
 /**
  * O registro sem as fotos que ainda vêm, e a definição que não as cobra.

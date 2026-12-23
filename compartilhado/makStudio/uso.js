@@ -35,6 +35,7 @@ import { acoesPossiveis, escolherCadastro, soOQueExiste } from './tela.js';
  *   consultar: (o: Record<string, any>) => Promise<any>,
  *   registro: (o: { empresa_id: string, ambiente: string, modulo_id: string, registro_id: string }) => Promise<any|null>,
  *   foto: (o: { empresa_id: string, ambiente: string, modulo_id: string, registro_id: string, arquivo_id: string }) => Promise<any>,
+ *   baixar?: (o: { empresa_id: string, ambiente: string, modulo_id: string, registro_id: string, arquivo_id: string }) => Promise<any>,
  *   fila: () => Promise<Array<import('./aparelho.js').ItemDaFila>>,
  *   conteudoDaFila: (operationId: string) => Promise<any>,
  *   referenciar: (operationId: string, caminho: string) => string,
@@ -193,11 +194,11 @@ export const criarUsoDoStudio = (porta) => {
       return { valor: { arquivo_id, nome, mime: conteudo.type, tamanho: conteudo.size }, arquivo: { arquivo_id, mime: conteudo.type, conteudo } };
     },
 
-    /** A foto: a que ainda está na fila, ou a do servidor. @param {Disponivel} m @param {Quem} q @param {string} registroId @param {string} arquivoId */
-    foto: async (m, q, registroId, arquivoId) => {
+    /** A foto ou o documento: o que ainda está na fila, ou o do servidor. @param {Disponivel} m @param {Quem} q @param {string} registroId @param {string} arquivoId @param {{ baixar?: boolean }} [o] `baixar`: como arquivo a guardar, não como imagem da tela */
+    foto: async (m, q, registroId, arquivoId, { baixar = false } = {}) => {
       const guardada = (await daFila(m, q)).find((i) => i.estado !== 'enviado' && i.payload.arquivos?.some((/** @type {any} */ f) => f.arquivo_id === arquivoId));
       if (guardada) return (await porta.conteudoDaFila(guardada.operationId))?.arquivos?.find((/** @type {any} */ f) => f.arquivo_id === arquivoId) ?? null;
-      return porta.foto({ ...onde(q), modulo_id: m.id, registro_id: registroId, arquivo_id: arquivoId });
+      return (baixar && porta.baixar ? porta.baixar : porta.foto)({ ...onde(q), modulo_id: m.id, registro_id: registroId, arquivo_id: arquivoId });
     },
 
     /** Os envios deste módulo que ainda estão no aparelho, contados por registro, e o que os segura. @param {Disponivel} m @param {Quem} q */
@@ -236,7 +237,7 @@ export const criarUsoDoStudio = (porta) => {
       if (!porta.online()) {
         const pede = SEM_INTERNET[/** @type {keyof typeof SEM_INTERNET} */ (acao)];
         if (!pede || p[pede] !== true) return nao('sem_internet', 'esta ação só pode ser feita com internet');
-        if (arquivos.length && p.anexos !== true) return nao('sem_internet', 'neste módulo, foto e assinatura só com internet', { fotos: true });
+        if (arquivos.length && p.anexos !== true) return nao('sem_internet', 'neste módulo, foto, documento e assinatura só com internet', { fotos: true });
       }
       const itens = await daFila(m, q);
       const fotosEsperando = registro ? itens.filter((i) => soFotos(i) && i.estado !== 'enviado' && i.payload.registro_id === registro.id) : [];
@@ -282,7 +283,7 @@ export const criarUsoDoStudio = (porta) => {
         if (p.ok !== true) return nao(p.codigo, p.mensagem, p.detalhes);
       }
       const bytes = arquivos.reduce((t, f) => t + (f.conteudo?.size ?? 0), 0);
-      if (bytes > LIMITES.bytesPorEnvio) return nao('fotos_grandes', 'as fotos juntas passam do tamanho aceito num envio; salve com menos fotos e acrescente as outras depois', { bytes, maximo: LIMITES.bytesPorEnvio });
+      if (bytes > LIMITES.bytesPorEnvio) return nao('fotos_grandes', 'os arquivos juntos passam do tamanho aceito num envio; salve com menos fotos ou documentos e acrescente os outros depois', { bytes, maximo: LIMITES.bytesPorEnvio });
       if (['recusar', 'cancelar'].includes(acao) && !String(motivo ?? '').trim()) return nao('falta_motivo', 'escreva o motivo');
 
       const comum = { modulo: m, ...onde(q), registro: registro ?? { id: porta.novoId() }, agora, aparelho: porta.aparelho(), usuario_id: q.usuario.id, aplicativo_id: q.aplicativo?.id ?? null };

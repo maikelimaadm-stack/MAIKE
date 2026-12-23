@@ -7,7 +7,7 @@ import { condicaoEmPalavras, valorNaTela } from './textosDoStudio';
 import { valorNoRegistro } from './usoNaTela';
 import { LIMITES } from '../../../compartilhado/makStudio/constantes.js';
 import { campoDe, etapasDe } from '../../../compartilhado/makStudio/definicao.js';
-import { casasDoCampo, tipoDe, vazio } from '../../../compartilhado/makStudio/tipos.js';
+import { casasDoCampo, ehDocumento, tipoDe, vazio } from '../../../compartilhado/makStudio/tipos.js';
 
 /** @typedef {import('../../../compartilhado/makStudio/registro.js').Falha} Falha */
 
@@ -26,6 +26,7 @@ const FORMATO = {
 /** O limite como se lê no registro. @param {Record<string, any>} c @param {any} v */
 const limite = (c, v) => (tipoDe(c.tipo)?.base === 'data' ? valorNaTela(c, v) : valorNoRegistro(c, String(v), { comUnidade: true }));
 
+const quantosArquivos = (/** @type {Record<string, any>} */ c) => Math.min(Number(c.limite) || LIMITES.arquivosPorCampo, LIMITES.arquivosPorCampo);
 /** @type {Record<string, (campo: string, c: Record<string, any>) => string>} */
 const FALHAS = {
   obrigatorio: (campo) => t('studio.falhaObrigatorio', '{{campo}} é obrigatório', { campo }),
@@ -41,8 +42,10 @@ const FALHAS = {
   periodo: (campo) => t('studio.falhaPeriodo', '{{campo}}: o fim vem antes do começo', { campo }),
   opcao: (campo) => t('studio.falhaOpcao', '{{campo}} tem uma opção que não é da lista', { campo }),
   quantidade: (campo, c) => (tipoDe(c.tipo)?.base === 'linhas' ? t('studio.falhaItens', '{{campo}} aceita até {{quantidade}} itens', { campo, quantidade: LIMITES.linhas })
-    : t('studio.falhaFotos', { one: '{{campo}} aceita até {{count}} foto', other: '{{campo}} aceita até {{count}} fotos' }, { campo, count: Math.min(Number(c.limite) || LIMITES.arquivosPorCampo, LIMITES.arquivosPorCampo) })),
-  arquivo: (campo) => t('studio.falhaFoto', '{{campo}}: uma foto não foi aceita. Tire ou escolha outra', { campo }),
+    : ehDocumento(c) ? t('studio.falhaDocumentos', { one: '{{campo}} aceita até {{count}} documento', other: '{{campo}} aceita até {{count}} documentos' }, { campo, count: quantosArquivos(c) })
+      : t('studio.falhaFotos', { one: '{{campo}} aceita até {{count}} foto', other: '{{campo}} aceita até {{count}} fotos' }, { campo, count: quantosArquivos(c) })),
+  arquivo: (campo, c) => (ehDocumento(c) ? t('studio.falhaDocumento', '{{campo}}: um documento não foi aceito. Escolha um PDF, uma planilha (XLSX ou CSV) ou uma imagem', { campo })
+    : t('studio.falhaFoto', '{{campo}}: uma foto não foi aceita. Tire ou escolha outra', { campo })),
   conta: (campo) => t('studio.falhaConta', '{{campo}} não pôde ser calculado', { campo }),
   somente_leitura: (campo) => t('studio.falhaSoLeitura', '{{campo}} não pode ser alterado', { campo }),
   sem_permissao_campo: (campo) => t('studio.falhaPermissaoCampo', '{{campo}} não pode ser alterado por você', { campo }),
@@ -64,9 +67,9 @@ const RECUSAS = {
   sem_permissao: () => t('studio.recusaPermissao', 'Você não tem permissão para esta ação'),
   situacao_nao_permite: () => t('studio.recusaSituacao', 'A situação do registro não permite esta ação'),
   registro_desatualizado: () => t('studio.recusaDesatualizado', 'Este registro foi mudado por outra pessoa'),
-  sem_internet: (d) => (d.fotos ? t('studio.recusaFotoSemInternet', 'Neste módulo, foto e assinatura só com internet') : t('studio.recusaSemInternet', 'Esta ação só pode ser feita com internet')),
+  sem_internet: (d) => (d.fotos ? t('studio.recusaArquivoSemInternet', 'Neste módulo, foto, documento e assinatura só com internet') : t('studio.recusaSemInternet', 'Esta ação só pode ser feita com internet')),
   envio_parado: (d) => (d.corrigir ? t('studio.recusaCorrijaAntes', 'Corrija e salve este registro antes') : t('studio.recusaEnvioParado', 'Há outra mudança deste registro na fila. Resolva em Sincronização')),
-  fotos_grandes: () => t('studio.recusaFotosGrandes', 'As fotos juntas passam do tamanho aceito num envio. Salve com menos fotos e acrescente as outras depois'),
+  fotos_grandes: () => t('studio.recusaArquivosGrandes', 'Os arquivos juntos passam do tamanho aceito num envio. Salve com menos fotos ou documentos e acrescente os outros depois'),
   falta_motivo: () => t('studio.escrevaOMotivo', 'Escreva o motivo.'),
   sem_etapas: () => t('studio.recusaSemEtapas', 'Este módulo não tem mais etapas'),
   etapa_desconhecida: () => t('studio.recusaEtapaQueSaiu', 'Essa etapa não existe mais neste módulo'),

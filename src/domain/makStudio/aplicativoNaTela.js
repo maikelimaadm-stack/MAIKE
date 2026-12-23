@@ -54,7 +54,7 @@ export const numerosDeHoje = (modulo, resumo, { hoje, fuso }) => {
 /** Depois de salvar: quando o que ficou no aparelho sobe. @param {{ espera?: 'pessoa'|'wifi'|null, fotos_depois?: number }} r */
 export const quandoSobe = (r) => (r.espera === 'pessoa' ? t('studio.sobeQuandoMandar', 'Sobe quando você tocar em Enviar agora.')
   : r.espera === 'wifi' ? t('studio.sobeNoWifi', 'Sobe quando o aparelho estiver no Wi-Fi.')
-    : r.fotos_depois ? t('studio.fotosSobemNoWifi', 'As fotos sobem quando o aparelho estiver no Wi-Fi.') : t('studio.sobeSozinho', 'Sobe quando o sinal voltar.'));
+    : r.fotos_depois ? t('studio.arquivosSobemNoWifi', 'Os arquivos sobem quando o aparelho estiver no Wi-Fi.') : t('studio.sobeSozinho', 'Sobe quando o sinal voltar.'));
 
 /**
  * Em que pé está a sincronização do aplicativo, e o que a pessoa pode mandar.
@@ -68,7 +68,7 @@ export const sincronizacaoEmPalavras = (resumos, online) => {
     pessoa ? t('studio.esperamVoceEnviar', { one: '{{count}} registro espera você tocar em Enviar agora.', other: '{{count}} registros esperam você tocar em Enviar agora.' }, { count: pessoa })
       : enviar ? online ? t('studio.registrosEnviando', { one: 'Enviando {{count}} registro.', other: 'Enviando {{count}} registros.' }, { count: enviar })
         : t('studio.registrosSobemDepois', { one: '{{count}} registro sobe quando o sinal voltar.', other: '{{count}} registros sobem quando o sinal voltar.' }, { count: enviar }) : '',
-    fotos ? t('studio.fotosEsperamWifi', { one: '{{count}} foto espera o Wi-Fi.', other: '{{count}} fotos esperam o Wi-Fi.' }, { count: fotos }) : '',
+    fotos ? t('studio.arquivosEsperamWifi', { one: '{{count}} arquivo espera o Wi-Fi.', other: '{{count}} arquivos esperam o Wi-Fi.' }, { count: fotos }) : '',
   ].filter(Boolean);
   if (!frases.length) frases.push(t('studio.tudoEnviado', 'Tudo enviado.'));
   if (!online) frases.unshift(t('studio.semInternetPonto', 'Sem internet.'));

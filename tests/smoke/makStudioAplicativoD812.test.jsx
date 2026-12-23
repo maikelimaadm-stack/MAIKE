@@ -158,7 +158,7 @@ describe('o início do aplicativo', () => {
     await abrir(`/modulocriado?m=${saidas}&a=${app}&lancar=1`);
     await lancar('Caio');
     const { quandoSobe } = await import('@/domain/makStudio/aplicativoNaTela');
-    expect([{ espera: 'pessoa' }, { espera: 'wifi' }, { fotos_depois: 1 }, {}].map(quandoSobe)).toEqual(['Sobe quando você tocar em Enviar agora.', 'Sobe quando o aparelho estiver no Wi-Fi.', 'As fotos sobem quando o aparelho estiver no Wi-Fi.', 'Sobe quando o sinal voltar.']);
+    expect([{ espera: 'pessoa' }, { espera: 'wifi' }, { fotos_depois: 1 }, {}].map(quandoSobe)).toEqual(['Sobe quando você tocar em Enviar agora.', 'Sobe quando o aparelho estiver no Wi-Fi.', 'Os arquivos sobem quando o aparelho estiver no Wi-Fi.', 'Sobe quando o sinal voltar.']);
     await waitFor(() => expect(texto('uso-envio')).toContain('1 registro espera você tocar em Enviar agora.'));
     cleanup();
     await abrir(`/modulocriado?a=${app}`);
@@ -195,7 +195,7 @@ describe('montar o aplicativo', () => {
     await escolher('Abre primeiro', 'Visita');
     await act(async () => { const c = screen.getByTestId('studio-aplicativo-nome'); fireEvent.change(c, { target: { value: 'Dia a dia' } }); fireEvent.blur(c); });
     await waitFor(async () => expect((await lido(app)).rascunho).toMatchObject({ nome: 'Dia a dia', icone: 'patrimonio', acoes_rapidas: [{ item: 'a_principal', acao: 'novo' }, { acao: 'novo' }] }));
-    await clicar(screen.getByRole('switch', { name: 'Fotos só no Wi-Fi' })); await parou();
+    await clicar(screen.getByRole('switch', { name: 'Fotos e documentos só no Wi-Fi' })); await parou();
     await escolher('Quando enviar', 'Só quando a pessoa tocar em Enviar agora');
     expect((await lido(app)).rascunho.offline).toEqual({ arquivos_so_wifi: true, sincronizar: 'manual' });
     await clicar(screen.getByTestId('studio-testar'));
@@ -217,7 +217,7 @@ describe('montar o aplicativo', () => {
     await daAba(id);
     await escolher('O que fica no aparelho', 'Só os que a pessoa lançou');
     await escolher('Por quanto tempo', 'Últimos 7 dias');
-    await clicar(screen.getByRole('switch', { name: 'Fotos só no Wi-Fi' })); await parou();
+    await clicar(screen.getByRole('switch', { name: 'Fotos e documentos só no Wi-Fi' })); await parou();
     expect((await lido(id)).rascunho.offline).toEqual({ dados: { recorte: 'usuario', dias: 7 }, arquivos_so_wifi: true });
     await escolher('Por quanto tempo', 'Sem limite de dias');
     expect((await lido(id)).rascunho.offline.dados).toEqual({ recorte: 'usuario', dias: null });

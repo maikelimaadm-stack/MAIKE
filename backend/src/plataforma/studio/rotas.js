@@ -18,7 +18,8 @@
  *  GET   /studio/registros                  a lista: busca, situação, filtros, ordem, totais e página
  *  GET   /studio/registros/:id              o registro e os pedidos de integração (simulados)
  *  GET   /studio/registros/:id/historico    o que aconteceu com o registro, só com os campos que a pessoa vê
- *  GET   /studio/registros/:id/arquivos/:arquivo_id   uma foto
+ *  GET   /studio/registros/:id/arquivos/:arquivo_id   uma foto, em texto, para a tela mostrar
+ *  GET   /studio/registros/:id/arquivos/:arquivo_id/baixar   uma foto ou um documento, sempre como arquivo a guardar
  *  GET|POST /studio/registros/:id/comentarios             os comentários do registro, e escrever um (D-PROD-817)
  *  DELETE /studio/comentarios/:id           apaga o próprio comentário
  *  GET   /studio/pessoas                    quem usa o módulo, para marcar
@@ -35,7 +36,7 @@
  * Toda gravação leva `operation_id` (repetir não faz de novo) e a `versao` que a pessoa viu (conflito em vez de
  * atropelo). Nasce desligado: quem não está na lista do servidor recebe a recusa antes de qualquer leitura.
  */
-import { AMBIENTES, LIMITES, ORDENS_DO_REGISTRO, PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO } from '../../../../compartilhado/makStudio/index.js';
+import { AMBIENTES, LIMITES, ORDENS_DO_REGISTRO, PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, semAcento } from '../../../../compartilhado/makStudio/index.js';
 import { RecusaDoStudio, criarServicoDeComentarios, criarServicoDeDefinicoes, criarServicoDeRegistros, criarServicoDeVisoes } from '../../../../compartilhado/makStudio/servico/index.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -67,9 +68,9 @@ const COMANDO = objeto(['operation_id', 'acao', 'modulo_id', 'versao_definicao',
   valores: { type: 'object', maxProperties: LIMITES.campos * 2 }, motivo: { type: 'string', maxLength: 300 }, etapa: ID, criado_no_aparelho: INSTANTE, aparelho: { type: 'string', maxLength: 64, pattern: '^[^\\u0000-\\u001f]*$' },
   aplicativo_id: ID, usuario_no_aparelho: ID,
   arquivos_depois: { type: 'array', maxItems: 40, items: UUID },
-  arquivos: { type: 'array', maxItems: 40, items: objeto(['arquivo_id', 'mime', 'conteudo'], { arquivo_id: UUID, mime: { type: 'string', maxLength: 32 }, conteudo: { type: 'string', maxLength: Math.ceil(LIMITES.bytesPorArquivo / 3) * 4 } }) },
+  arquivos: { type: 'array', maxItems: 40, items: objeto(['arquivo_id', 'mime', 'conteudo'], { arquivo_id: UUID, mime: { type: 'string', maxLength: 100 }, conteudo: { type: 'string', maxLength: Math.ceil(LIMITES.bytesPorDocumento / 3) * 4 } }) },
 });
-/** O teto de um pedido no servidor é 4,5 MB (as fotos vão junto, somadas até `bytesPorEnvio`). */
+/** O teto de um pedido no servidor é 4,5 MB (os arquivos vão junto, somados até `bytesPorEnvio`). */
 const CORPO_DO_COMANDO = 4 * 1024 * 1024;
 
 /** @param {import('fastify').FastifyInstance} app @param {any} porta a porta do Studio (`porta/studio.js`) */
@@ -153,6 +154,13 @@ export const registrarRotasDoStudio = async (app, porta) => {
   app.delete('/studio/visoes/:id', { ...de(), schema: { params: COM_ID, body: objeto([...GRAVA_NO_MODULO, 'versao'], { ...NO_MODULO, versao: NUMERO }) } }, responder((r) => visoes.apagar(r.contexto, { ...r.body, visao_id: r.params.id })));
 
   app.get('/studio/registros/:id/arquivos/:arquivo_id', { ...de(), schema: { params: objeto(['id', 'arquivo_id'], { id: ID, arquivo_id: ID }), querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.arquivo(r.contexto, { ...r.query, registro_id: r.params.id, arquivo_id: r.params.arquivo_id })));
+  // Nunca aberto dentro do site: o navegador só o guarda, com o tipo que os bytes disseram ao entrar, e não tenta adivinhar outro.
+  app.get('/studio/registros/:id/arquivos/:arquivo_id/baixar', { ...de(), schema: { params: objeto(['id', 'arquivo_id'], { id: ID, arquivo_id: ID }), querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder(async (r, reply) => {
+    const f = await registros.arquivo(r.contexto, { ...r.query, registro_id: r.params.id, arquivo_id: r.params.arquivo_id });
+    return reply.header('content-type', f.mime).header('x-content-type-options', 'nosniff').header('cache-control', 'no-store')
+      .header('content-disposition', `attachment; filename="${semAcento(f.nome).replace(/[^a-z0-9. _()-]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(f.nome).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`)
+      .send(Buffer.from(f.conteudo, 'base64'));
+  }));
   app.get('/studio/opcoes', {
     ...de(), schema: { querystring: objeto(['modulo_id', 'empresa_id', 'campo_id'], { ...ONDE, campo_id: { type: 'string', maxLength: 100, pattern: '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$' }, busca: { type: 'string', maxLength: 100 } }) },
   }, responder((r) => registros.opcoes(r.contexto, r.query)));

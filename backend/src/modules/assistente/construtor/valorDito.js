@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { AppError } from '../../../shared/errors/AppError.js';
 import { diaEHoraNoFuso } from '../../lancamentosTarefa/tarefaRegras.js';
 import {
-  campoAutomatico, campoIndexado, camposVivos as vivos, ehObjeto, fonteDoModulo, grandezaDoCampo, operadoresDoFiltro, semAcento, textoDoValor, tipoDe, unidadeDoCampo, vazio,
+  campoAutomatico, campoIndexado, camposVivos as vivos, ehDocumento, ehObjeto, fonteDoModulo, grandezaDoCampo, operadoresDoFiltro, semAcento, textoDoValor, tipoDe, unidadeDoCampo, vazio,
 } from '../../../../../compartilhado/makStudio/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../../compartilhado/makStudio/hospedeiro/maike.js';
 
@@ -68,7 +68,7 @@ export const valorEscrito = (c, v, r) => {
   if (base === 'periodo') return [v.de, v.ate].map((x) => String(x).split('-').reverse().join('/')).join(' a ');
   if (base === 'gps') return `${v.lat}, ${v.lng}`;
   if (c.tipo === 'assinatura') return 'assinado';
-  if (base === 'arquivos') return `${v.length} ${v.length === 1 ? 'foto' : 'fotos'}`;
+  if (base === 'arquivos') { const nome = ehDocumento(c) ? 'documento' : 'foto'; return `${v.length} ${nome}${v.length === 1 ? '' : 's'}`; }
   if (base === 'linhas') return v.map((/** @type {any} */ l) => camposVivos(c).map((f) => [f.rotulo, valorEscrito(f, l.valores?.[f.id], r)]).filter(([, x]) => x).map((x) => x.join(': ')).join(', ')).join('; ');
   return textoDoValor(c, v);
 };
@@ -125,7 +125,7 @@ export const criarLeitorDeCampos = ({ daFazenda, opcoesDe }) => {
     const base = tipoDe(c.tipo)?.base;
     const caminho = pai ? `${pai}.${c.id}` : c.id;
     if (campoAutomatico(c) || (c.copiado_de && !pai)) throw erro(`${c.rotulo} é preenchido sozinho; não mande`);
-    if (base === 'arquivos') throw erro(`${c.rotulo}: ${c.tipo === 'assinatura' ? 'assinatura se faz' : 'foto se põe'} na tela, abrindo o lançamento`);
+    if (base === 'arquivos') throw erro(`${c.rotulo}: ${c.tipo === 'assinatura' ? 'assinatura se faz' : ehDocumento(c) ? 'documento se põe' : 'foto se põe'} na tela, abrindo o lançamento`);
     if (base === 'numero') return numeroDito(v);
     if (base === 'logico') return logicoDito(v);
     if (base === 'data') return semAcento(v) === 'hoje' ? hoje : v;

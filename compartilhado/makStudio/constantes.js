@@ -36,7 +36,9 @@ export const LIMITES = Object.freeze({
   profundidadeDaRegra: 8,
   arquivosPorCampo: 6,
   bytesPorArquivo: 700 * 1024,
-  /** As fotos de um envio, somadas: o servidor aceita pedidos de até 4,5 MB, e a foto cresce um terço no caminho. */
+  /** O documento não se reduz como a foto: 2,5 MB viram 3,4 MB no caminho, e ainda cabem num envio com o resto do registro. */
+  bytesPorDocumento: 2560 * 1024,
+  /** Os arquivos de um envio, somados: o servidor aceita pedidos de até 4,5 MB, e o arquivo cresce um terço no caminho. */
   bytesPorEnvio: 2800 * 1024,
   letrasDoDocumento: 400 * 1000,
   versoesNaLista: 200,

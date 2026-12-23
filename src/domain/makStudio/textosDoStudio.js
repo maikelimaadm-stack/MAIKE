@@ -7,7 +7,7 @@ import { cartaoDaTela } from '@/domain/assistente/conversaDaTela';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { camposVivos, politicaOffline } from '../../../compartilhado/makStudio/definicao.js';
 import { ondeSeUsa } from '../../../compartilhado/makStudio/ondeSeUsa.js';
-import { tipoDe, unidadeDoCampo } from '../../../compartilhado/makStudio/tipos.js';
+import { ehDocumento, tipoDe, unidadeDoCampo } from '../../../compartilhado/makStudio/tipos.js';
 
 /** @typedef {import('./listaDoStudio').SituacaoDaLinha} SituacaoDaLinha */
 /** @type {Record<SituacaoDaLinha, string>} */
@@ -46,7 +46,7 @@ export const ROTULO_DA_ACAO_OFFLINE = {
   get editar() { return t('studio.alterar', 'Alterar'); },
   get excluir() { return t('common.excluir', 'Excluir'); },
   get confirmar() { return t('common.confirmar', 'Confirmar'); },
-  get anexos() { return t('studio.fotos', 'Fotos'); },
+  get anexos() { return t('studio.fotosEDocumentos', 'Fotos e documentos'); },
   get gps() { return t('studio.posicao', 'Posição'); },
 };
 
@@ -71,6 +71,7 @@ export const valorNaTela = (c, v) => {
   if (tipo?.base === 'data_hora') { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : horaDaFazenda(d); }
   if (tipo?.base === 'periodo') return [v.de, v.ate].filter(Boolean).map((x) => diaNaTela(String(x))).join(' – ');
   // A assinatura e a foto se veem no registro; na lista, só se há.
+  if (tipo?.base === 'arquivos' && ehDocumento(/** @type {any} */ (c))) return v.map((/** @type {any} */ x) => x?.nome ?? '').filter(Boolean).join(', ');
   if (tipo?.base === 'arquivos') return tipo.id === 'assinatura' ? (v.length ? t('studio.assinado', 'Assinado') : '') : v.length ? String(v.length) : '';
   if (Array.isArray(v)) return v.map((x) => valorNaTela(c, x)).join(', ');
   return c?.opcoes?.find((/** @type {any} */ o) => o.id === v)?.rotulo ?? String(v?.rotulo ?? v);

@@ -1,10 +1,12 @@
 /** MAK Studio (D-PROD-744) — o que a tela de usar um módulo criado chama. */
 import { reduzirFoto } from '@/lib/imagens/reduzirFoto';
-import { conferirFotoEscolhida } from '@/lib/imagens/fotosDaTarefa';
-import { comoDataUrl } from '@/lib/arquivos/conteudoBinario';
+import { conferirFotoEscolhida, emMegas } from '@/lib/imagens/fotosDaTarefa';
+import { bytesDoBlob, bytesParaBase64, comoDataUrl } from '@/lib/arquivos/conteudoBinario';
+import { baixarArquivo } from '@/lib/baixarArquivo';
 import { operacoesDoStudio } from '@/apis/mak-studio';
 import { usoDoStudio } from '@/makStudio/porta/usoNoMaike.js';
 import { LIMITES } from '../../compartilhado/makStudio/constantes.js';
+import { IMAGEM, nomeDoArquivo, tipoDoConteudo } from '../../compartilhado/makStudio/arquivos.js';
 import { DEFAULT_MENU, findMenuItemByUrl } from '@/lib/menuConfig';
 import { canAccessPage } from '@/lib/permissions';
 import { ehAdministrador, getCachedUser, permissaoEfetivaGuardada } from '@/services/sessionService';
@@ -74,4 +76,34 @@ export const prepararFoto = async (arquivo) => {
     if (foto.size <= LIMITES.bytesPorArquivo) return { ok: true, foto, nome: String(arquivo.name || 'foto.jpg').slice(0, 120) };
   }
   return { ok: false, motivo: t('studio.fotoGrande', 'Esta foto é grande demais mesmo depois de reduzida. Tire de novo ou escolha outra.') };
+};
+
+/**
+ * Confere um documento escolhido pelos bytes dele; imagem passa pela mesma redução da foto.
+ * @param {File} arquivo @returns {Promise<{ ok: true, foto: File|Blob, nome: string }|{ ok: false, motivo: string }>}
+ */
+export const prepararDocumento = async (arquivo) => {
+  const nome = String(arquivo.name || '');
+  // Reduzida, a imagem vira JPEG: o nome acompanha.
+  const comoFoto = async (/** @type {File} */ imagem) => { const r = await prepararFoto(imagem); return r.ok ? { ...r, nome: nomeDoArquivo(nome.replace(/\.(jpe?g|png|webp)$/i, ''), r.foto.type) } : r; };
+  if (String(arquivo.type).startsWith('image/') || /\.(jpe?g|png|webp|hei[cf])$/i.test(nome)) return comoFoto(arquivo);
+  if (arquivo.size > LIMITES.bytesPorDocumento) return { ok: false, motivo: t('studio.documentoGrande', '"{{nome}}" tem {{tamanho}}, e o limite é {{limite}}. Diminua o arquivo ou divida em partes.', { nome, tamanho: emMegas(arquivo.size), limite: emMegas(LIMITES.bytesPorDocumento) }) };
+  const bytes = await bytesDoBlob(arquivo);
+  const mime = tipoDoConteudo(bytesParaBase64(bytes));
+  // Todo texto solto pareceria uma tabela: aqui o nome também conta.
+  if (!mime || (mime === 'text/csv' && !/\.csv$/i.test(nome))) return { ok: false, motivo: t('studio.documentoOutroTipo', '"{{nome}}" não é um arquivo aceito. Escolha um PDF, uma planilha (XLSX ou CSV) ou uma imagem.', { nome }) };
+  const certo = new File([/** @type {ArrayBuffer} */ (bytes.buffer)], nome, { type: mime });
+  return IMAGEM.test(mime) ? comoFoto(certo) : { ok: true, foto: certo, nome: nomeDoArquivo(nome, mime) };
+};
+
+/**
+ * Entrega um documento do registro ao navegador, para guardar; nada se abre no site. Falso quando ele não está ao alcance.
+ * @param {{ modulo: Disponivel, quem: Quem, registroId: string|null, novas?: { get: (id: string) => any } }} uso @param {{ arquivo_id: string, nome: string, mime: string }} arquivo
+ */
+export const baixarDocumento = async ({ modulo, quem, registroId, novas }, arquivo) => {
+  const nova = novas?.get(arquivo.arquivo_id);
+  const r = nova ? { conteudo: nova } : registroId ? await usoDoStudio.foto(modulo, quem, registroId, arquivo.arquivo_id, { baixar: true }).catch(() => null) : null;
+  if (!r?.conteudo) return false;
+  baixarArquivo(nomeDoArquivo(arquivo.nome, arquivo.mime), 'application/octet-stream', r.conteudo);
+  return true;
 };

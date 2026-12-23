@@ -3,7 +3,7 @@ import { t } from '@/lib/i18n';
 import { opcoesComCor, situacaoDoRegistro, valorNoRegistro } from './usoNaTela';
 import { campoDe, camposVivos } from '../../../compartilhado/makStudio/definicao.js';
 import { formularioDoRegistro } from '../../../compartilhado/makStudio/tela.js';
-import { tipoDe, vazio } from '../../../compartilhado/makStudio/tipos.js';
+import { ehDocumento, tipoDe, vazio } from '../../../compartilhado/makStudio/tipos.js';
 
 /**
  * @typedef {{ arquivo_id: string, mime: string }} Arquivo
@@ -43,7 +43,8 @@ export const fichaDoRegistro = (def, registro, contexto, ambiente) => {
     return {
       id: s.id, rotulo: s.rotulo,
       campos: todos.filter((c) => !c.itens).map((c) => {
-        const arquivos = tipoDe(c.tipo)?.base === 'arquivos' && !vazio(c.valor) ? c.valor : null;
+        // O documento não se desenha na folha: vai o nome dele.
+        const arquivos = tipoDe(c.tipo)?.base === 'arquivos' && !ehDocumento(c) && !vazio(c.valor) ? c.valor : null;
         return { id: c.id, rotulo: c.rotulo, texto: arquivos ? '' : c.controle === 'numero_automatico' ? String(c.valor ?? '') : noPapel(campoDe(def, c.id), c.valor), arquivos, assinatura: c.controle === 'assinatura', ...(opcoesComCor(c, c.valor) ? { comCor: { campo: c, valor: c.valor } } : {}) };
       }),
       listas: todos.filter((c) => c.itens).map((c) => listaDaFicha(def, c, aVista)),

@@ -6,12 +6,11 @@
  * nunca grava nem publica. Quando o MAK IA assumir, este arquivo sai e o resto (alterações, conferência, prévia) fica.
  */
 
-import { CAPACIDADES } from '../catalogo.js';
 import { novoIdDe } from '../constantes.js';
 import { campoDe, camposVivos } from '../definicao.js';
 import { motorDe } from '../motor.js';
 import { campoAutomatico, grandezaDoCampo, tipoDe, unidadeDoCampo } from '../tipos.js';
-import { CAPACIDADE_DO_TIPO, NUMERO, achatar, comoNasce, lerNumero, limpar, partirLista, rotulo } from './palavras.js';
+import { NUMERO, achatar, comoNasce, lerNumero, limpar, partirLista, rotulo } from './palavras.js';
 
 /**
  * @typedef {{ para: 'modulo'|'aplicativo', alteracoes: any[], entendi: string }} Passo
@@ -61,10 +60,6 @@ const campoNovo = (mesa, dito, usados) => {
   const repetido = camposVivos(mesa.def).find((c) => achatar(c.rotulo) === achatar(nome));
   if (repetido) recusar(`Já existe o campo "${repetido.rotulo}".`);
   const nasce = opcoes.length ? { tipo: 'lista', filtro: true } : comoNasce(nome);
-  if (tipoDe(nasce.tipo)?.estado === 'preparado') {
-    const c = CAPACIDADES[/** @type {keyof typeof CAPACIDADES} */ (CAPACIDADE_DO_TIPO[/** @type {keyof typeof CAPACIDADE_DO_TIPO} */ (nasce.tipo)])];
-    recusar(`"${nome}" ainda não dá: ${c.nome.toLowerCase()} não está pronta. Por enquanto, dá para ${c.alternativa}.`);
-  }
   // Cadastro que esta pessoa não pode abrir vira texto: a conversa não passa por cima da permissão.
   const semCadastro = nasce.tipo === 'vinculo' && !mesa.vocabulario.cadastros.some((x) => x.id === nasce.alvo);
   /** @type {Record<string, any>} */

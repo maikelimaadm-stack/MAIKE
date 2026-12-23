@@ -11,7 +11,7 @@ import { INTEIROS_NA_TELA, tecladoDoNumero } from "@/domain/makStudio/lerNumero"
 import { condicaoEmPalavras } from "@/domain/makStudio/textosDoStudio";
 import { t } from "@/lib/i18n";
 import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
-import { tipoDe } from "../../../compartilhado/makStudio/tipos.js";
+import { ehDocumento, tipoDe } from "../../../compartilhado/makStudio/tipos.js";
 
 const NENHUM = "#sem";
 /** A escolha em que "nenhum" também é uma opção: a lista do sistema não mostra a vazia. @param {{ options: Array<{ value: string, label: string }>, value: string, onChange: (v: string) => void } & Record<string, any>} props */
@@ -55,7 +55,7 @@ export default function AjustesDoCampo({ campo, ajustes: a, por, opcoes, definic
       {cabe.casas ? <CampoSelect label={t("studio.casasDecimais", "Casas decimais")} value={a.casas} onChange={chave("casas")} options={Array.from({ length: Math.max(6, casas) + 1 }, (_, n) => ({ value: String(n), label: String(n) }))} span={12} /> : null}
       {unidades.length > 1 ? <Escolha label={t("studio.unidade", "Unidade")} value={a.unidade} onChange={chave("unidade")} options={unidades} readOnly={emUso} dica={emUso ? t("studio.unidadeEmUso", "O campo já está em uso, e os números guardados mudariam de sentido. Para trocar, retire este campo e crie outro.") : undefined} /> : null}
       {cabe.letras ? texto(t("studio.maximoDeLetras", "Máximo de letras"), "letras", { inputMode: "numeric", maxLength: 4 }) : null}
-      {cabe.fotos ? <CampoSelect label={t("studio.quantasFotos", "Quantas fotos")} value={a.fotos || String(LIMITES.arquivosPorCampo)} onChange={(/** @type {string} */ v) => por({ fotos: v === String(LIMITES.arquivosPorCampo) ? "" : v })} options={Array.from({ length: LIMITES.arquivosPorCampo }, (_, n) => ({ value: String(n + 1), label: n ? t("studio.ateQuantas", "Até {{quantas}}", { quantas: n + 1 }) : t("studio.umaFoto", "Só uma") }))} span={12} /> : null}
+      {cabe.fotos ? <CampoSelect label={ehDocumento(campo) ? t("studio.quantosDocumentos", "Quantos documentos") : t("studio.quantasFotos", "Quantas fotos")} value={a.fotos || String(LIMITES.arquivosPorCampo)} onChange={(/** @type {string} */ v) => por({ fotos: v === String(LIMITES.arquivosPorCampo) ? "" : v })} options={Array.from({ length: LIMITES.arquivosPorCampo }, (_, n) => ({ value: String(n + 1), label: n ? t("studio.ateQuantas", "Até {{quantas}}", { quantas: n + 1 }) : ehDocumento(campo) ? t("studio.umDocumento", "Só um") : t("studio.umaFoto", "Só uma") }))} span={12} /> : null}
       {cabe.multiplo ? (emUso || usado
         ? <CampoTexto label={t("studio.variasEscolhas", "Aceita várias escolhas")} value={a.multiplo ? t("common.sim", "Sim") : t("common.nao", "Não")} onChange={() => {}} readOnly span={12} dica={emUso ? t("studio.variasEmUso", "O campo já está em uso. Para trocar, retire este campo e crie outro.") : t("studio.variasUsado", "Outra parte do módulo usa este campo com uma escolha só.")} />
         : <B1CampoChave label={t("studio.variasEscolhas", "Aceita várias escolhas")} span={12} checked={a.multiplo} onChange={chave("multiplo")} />) : null}

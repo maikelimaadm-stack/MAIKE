@@ -20,7 +20,7 @@ export const CONTROLES = Object.freeze({
 });
 
 /** Tipos guardados como outro, com o controle próprio. @type {Readonly<Record<string, string>>} */
-const CONTROLE_PROPRIO = Object.freeze({ assinatura: 'assinatura', ponto_geografico: 'ponto', codigo_lido: 'codigo' });
+const CONTROLE_PROPRIO = Object.freeze({ assinatura: 'assinatura', documento: 'documentos', anexo: 'documentos', ponto_geografico: 'ponto', codigo_lido: 'codigo' });
 
 /** Situações em que cada ação cabe: a mesma tabela vale no servidor. */
 export const SITUACOES_DA_ACAO = Object.freeze({

@@ -24,14 +24,14 @@ export default function FaixaDeEnvio({ sincronizacao: s, soWifi = false, online 
     setOcupado(true);
     try { await enviarDoStudio(s.ids, { fotos }); } finally { setOcupado(false); void cliente.invalidateQueries({ queryKey: [CHAVE_DO_USO] }); }
   };
-  const semSaber = soWifi && online && tipoDeRede() === "desconhecida" ? ` ${t("studio.redeDesconhecida", "Este aparelho não diz se está no Wi-Fi: as fotos sobem em qualquer internet.")}` : "";
+  const semSaber = soWifi && online && tipoDeRede() === "desconhecida" ? ` ${t("studio.redeNaoDita", "Este aparelho não diz se está no Wi-Fi: fotos e documentos sobem em qualquer internet.")}` : "";
   return (
     <div className="mk-studio__passo" role="status" data-testid="uso-envio">
       <span>{s.texto}{semSaber}</span>
       {s.enviar || s.fotos ? (
         <div className="mk-studio__conta-acoes">
           {s.enviar ? <Botao rotulo={t("sync.enviarAgora", "Enviar agora")} onClick={() => void enviar(false)} disabled={ocupado} testId="uso-enviar-agora" /> : null}
-          {s.fotos ? <Botao rotulo={t("studio.enviarFotosAgora", "Enviar as fotos agora")} onClick={() => void enviar(true)} disabled={ocupado} testId="uso-enviar-fotos" /> : null}
+          {s.fotos ? <Botao rotulo={t("studio.enviarArquivosAgora", "Enviar os arquivos agora")} onClick={() => void enviar(true)} disabled={ocupado} testId="uso-enviar-fotos" /> : null}
         </div>
       ) : null}
     </div>

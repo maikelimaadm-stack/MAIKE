@@ -14,13 +14,14 @@
  */
 
 import { decimal, lerGrandeza, unidadeCanonica } from '../plataforma/index.js';
+import { DOCUMENTO, IMAGEM, bytesDoTipo, nomeDoArquivo } from './arquivos.js';
 import { LIMITES, cortar, ehObjeto, semAcento, textoLimpo } from './constantes.js';
 
 /**
  * @typedef {Record<string, any>} Campo
  * @typedef {{ ok: boolean, valor?: any, codigo?: string, mensagem?: string }} Leitura
  * @typedef {{ id: string, familia: string, nome: string, base: string, indice: 'texto'|'numero'|'data'|'codigo'|null,
- *   estado: 'funcional'|'preparado', automatico?: boolean, grandeza?: string, unidade?: string, casas?: number,
+ *   estado: 'funcional'|'preparado', apelido?: string, automatico?: boolean, grandeza?: string, unidade?: string, casas?: number,
  *   ler: (valor: any, campo: Campo, anterior?: any) => Leitura }} TipoDeCampo
  */
 
@@ -149,9 +150,10 @@ const arquivos = (aceitos, teto = LIMITES.arquivosPorCampo) => (/** @type {any} 
   for (const a of valor) {
     if (!ehObjeto(a) || typeof a.arquivo_id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(a.arquivo_id)) return errado('formato', 'tem um arquivo inválido');
     if (typeof a.mime !== 'string' || !aceitos.test(a.mime)) return errado('arquivo', 'tem um arquivo de tipo não aceito');
-    if (!Number.isInteger(a.tamanho) || a.tamanho < 1 || a.tamanho > LIMITES.bytesPorArquivo) return errado('arquivo', 'tem um arquivo grande demais');
+    if (!Number.isInteger(a.tamanho) || a.tamanho < 1 || a.tamanho > bytesDoTipo(a.mime)) return errado('arquivo', 'tem um arquivo grande demais');
+    const nome = aceitos === DOCUMENTO ? nomeDoArquivo(a.nome, a.mime) : String(a.nome ?? '');
     // A mesma foto duas vezes é uma foto só.
-    if (!lidos.some((l) => l.arquivo_id === a.arquivo_id)) lidos.push({ arquivo_id: a.arquivo_id, nome: textoLimpo(String(a.nome ?? '')) ? cortar(String(a.nome ?? ''), 120) : '', mime: a.mime, tamanho: a.tamanho });
+    if (!lidos.some((l) => l.arquivo_id === a.arquivo_id)) lidos.push({ arquivo_id: a.arquivo_id, nome: textoLimpo(nome) ? cortar(nome, 120) : '', mime: a.mime, tamanho: a.tamanho });
   }
   const max = Math.min(Number(campo.limite) || teto, teto);
   return lidos.length > max ? errado('quantidade', `aceita até ${max} arquivo${max > 1 ? 's' : ''}`) : certo(lidos);
@@ -183,7 +185,6 @@ const linhas = (valor) => {
 };
 
 const automatico = () => errado('automatico', 'é preenchido pelo sistema');
-const preparado = () => errado('tipo_preparado', 'ainda não pode ser usado');
 
 const URL_WEB = /^https?:\/\/[^\s<>"']{3,}$/i;
 /** @type {TipoDeCampo[]} */
@@ -226,10 +227,11 @@ const LISTA = [
   // Vínculos (o cadastro de destino vai em `alvo`)
   { id: 'vinculo', familia: 'vinculo', nome: 'Cadastro relacionado', base: 'vinculo', indice: 'codigo', estado: 'funcional', ler: vinculo },
   // Arquivos e lugar
-  { id: 'foto', familia: 'arquivo', nome: 'Fotografia', base: 'arquivos', indice: null, estado: 'funcional', ler: arquivos(/^image\/(jpeg|png|webp)$/) },
+  { id: 'foto', familia: 'arquivo', nome: 'Fotografia', base: 'arquivos', indice: null, estado: 'funcional', ler: arquivos(IMAGEM) },
   { id: 'assinatura', familia: 'arquivo', nome: 'Assinatura', base: 'arquivos', indice: null, estado: 'funcional', ler: arquivos(/^image\/png$/, 1) },
-  { id: 'documento', familia: 'arquivo', nome: 'Documento', base: 'arquivos', indice: null, estado: 'preparado', ler: preparado },
-  { id: 'anexo', familia: 'arquivo', nome: 'Anexo', base: 'arquivos', indice: null, estado: 'preparado', ler: preparado },
+  { id: 'documento', familia: 'arquivo', nome: 'Documento', base: 'arquivos', indice: null, estado: 'funcional', ler: arquivos(DOCUMENTO) },
+  // O mesmo que Documento: fica para a definição que já o cita, e não se oferece.
+  { id: 'anexo', familia: 'arquivo', nome: 'Anexo', base: 'arquivos', indice: null, estado: 'funcional', apelido: 'documento', ler: arquivos(DOCUMENTO) },
   { id: 'gps', familia: 'lugar', nome: 'Posição GPS', base: 'gps', indice: null, estado: 'funcional', ler: gps },
   { id: 'ponto_geografico', familia: 'lugar', nome: 'Ponto marcado no mapa', base: 'gps', indice: null, estado: 'funcional', ler: gps },
   { id: 'codigo_lido', familia: 'texto', nome: 'Código lido (barras ou QR)', base: 'texto', indice: 'texto', estado: 'funcional', ler: texto({ max: LIMITES.textoCurto }) },
@@ -249,6 +251,9 @@ export const NAO_SE_SOMAM = Object.freeze(['percentual', 'horimetro', 'quilometr
 
 /** O catálogo de tipos para a tela do construtor e para a IA (sem as funções). */
 export const catalogoDeTipos = () => LISTA.map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'ler')));
+
+/** Guarda documento (PDF, planilha ou imagem)? @param {Campo} campo */
+export const ehDocumento = (campo) => campo?.tipo === 'documento' || campo?.tipo === 'anexo';
 
 /** Tipo que a pessoa não preenche. @param {Campo} campo */
 export const campoAutomatico = (campo) => tipoDe(campo?.tipo)?.automatico === true;
