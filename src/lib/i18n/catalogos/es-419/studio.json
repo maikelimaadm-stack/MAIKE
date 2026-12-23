@@ -1022,5 +1022,6 @@
   "deOndeSai": "De dónde sale: {{nome}}",
   "escrevoAqui": "Lo escribo aquí, igual para todos",
   "efeitoRascunho": "está en Finanzas como borrador; falta confirmarlo allí",
-  "campoDeCadaItem": "{{campo}} (de cada ítem de {{lista}})"
+  "campoDeCadaItem": "{{campo}} (de cada ítem de {{lista}})",
+  "visaoPainel": "Panel"
 }

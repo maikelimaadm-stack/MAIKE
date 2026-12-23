@@ -32,6 +32,8 @@
   "enviandoOQueVoceFezEAtualizando": "Sending what you did and updating the data. You can keep using the app.",
   "enviarAgora": "Send now",
   "esperaATarefaChegarAoSistema": "Waits for the task to reach the system.",
+  "esperaOWifi": "Waiting for Wi-Fi.",
+  "esperaVoceEnviar": "Waiting for you to tap Send now.",
   "esperando": "Waiting",
   "esperandoOutroRegistroSubirAntes": "Waiting for another record to upload first",
   "estaExclusaoSoPodeSerFeitaCom": "This deletion can only be done with internet, on its own screen.",
@@ -117,7 +119,5 @@
   "ultima": "Last",
   "ultimaTentativa": "Last attempt",
   "versaoNovaDoAppPronta": "New app version ready",
-  "voceJaEstaUsandoAVersaoNova": "You are already using the new version.",
-  "esperaOWifi": "Waiting for Wi-Fi.",
-  "esperaVoceEnviar": "Waiting for you to tap Send now."
+  "voceJaEstaUsandoAVersaoNova": "You are already using the new version."
 }

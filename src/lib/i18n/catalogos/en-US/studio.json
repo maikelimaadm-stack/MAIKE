@@ -1022,5 +1022,6 @@
   "deOndeSai": "Where it comes from: {{nome}}",
   "escrevoAqui": "I write it here, the same for all",
   "efeitoRascunho": "it is in Finance as a draft; it still needs to be confirmed there",
-  "campoDeCadaItem": "{{campo}} (from each item in {{lista}})"
+  "campoDeCadaItem": "{{campo}} (from each item in {{lista}})",
+  "visaoPainel": "Dashboard"
 }

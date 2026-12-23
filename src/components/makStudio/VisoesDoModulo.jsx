@@ -7,15 +7,15 @@ import { t } from "@/lib/i18n";
 
 const Camera = ICONE_DA_ACAO.tirarFoto.web;
 const Seta = ICONE_DO_CONTROLE.setaAbaixo.web;
-/** @typedef {"lista"|"quadro"|"calendario"} Visao */
+/** @typedef {"lista"|"quadro"|"calendario"|"painel"} Visao */
 
 /**
- * Lista, quadro ou calendário, e por qual campo. Com uma forma só, não há o que escolher.
+ * Lista, quadro, calendário ou painel, e por qual campo. Com uma forma só, não há o que escolher.
  * @param {{ formas: Array<{ id: Visao, campos: Record<string, any>[] }>, atual: Visao, campo: string|null, aoTrocar: (visao: Visao, campo?: string) => void }} props
  */
 export function BarraDeVisoes({ formas, atual, campo, aoTrocar }) {
   if (formas.length < 2) return null;
-  const nome = { lista: t("studio.visaoLista", "Lista"), quadro: t("studio.visaoQuadro", "Quadro"), calendario: t("studio.visaoCalendario", "Calendário") };
+  const nome = { lista: t("studio.visaoLista", "Lista"), quadro: t("studio.visaoQuadro", "Quadro"), calendario: t("studio.visaoCalendario", "Calendário"), painel: t("studio.visaoPainel", "Painel") };
   const campos = formas.find((f) => f.id === atual)?.campos ?? [];
   const porQual = campos.find((c) => c.id === campo);
   return (

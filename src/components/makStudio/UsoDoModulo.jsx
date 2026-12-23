@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
@@ -38,6 +38,7 @@ import { passagensPossiveis } from "../../../compartilhado/makStudio/etapas.js";
 import { buscaDoRegistro } from "../../../compartilhado/makStudio/registro.js";
 import { acoesPossiveis, listaDoModulo, visoesDoModulo } from "../../../compartilhado/makStudio/tela.js";
 
+const PainelDaFonte = lazy(() => import("@/components/makRelatorios/PainelDaFonte"));
 /** @typedef {import("@/services/usoDoStudioService").Disponivel} Disponivel @typedef {import("@/services/usoDoStudioService").Quem} Quem */
 const SemInternet = ICONE_DO_STATUS.semInternet.web;
 const Confirmar = ICONE_DA_ACAO.salvar.web;
@@ -93,7 +94,9 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
   const [visao, setVisao] = useState(() => lerVisao(modulo.id));
   const [pedida] = useState(visao.visao ?? lista.modo);
   const forma = visao.visao ?? lista.modo;
-  const especial = forma === "quadro" && visoes.quadro.length ? "quadro" : forma === "calendario" && visoes.calendario.length ? "calendario" : null;
+  // Os números e gráficos vêm do servidor, só do que é de verdade.
+  const temPainel = online && quem.ambiente === "real";
+  const especial = forma === "painel" && temPainel ? "painel" : forma === "quadro" && visoes.quadro.length ? "quadro" : forma === "calendario" && visoes.calendario.length ? "calendario" : null;
   const campoDaVisao = (/** @type {"quadro"|"calendario"} */ qual) => { const aceitos = visoes[qual]; return String(([visao[`${qual}_por`], lista[`${qual}_por`]].map((id) => aceitos.find((c) => c.id === id)).find(Boolean) ?? aceitos[0])?.id); };
   const verComo = (/** @type {import("@/domain/makStudio/visoes").VisaoGuardada} */ nova) => { const v = { ...visao, ...nova }; setVisao(v); guardarVisao(modulo.id, v); };
   const ida = useIdaEVolta();
@@ -425,11 +428,11 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           {/* No celular o aviso fica entre os filtros e a lista; com um registro aberto, quem diz é o topo. */}
           {celular ? aviso : null}
           <BarraDeVisoes
-            formas={[{ id: "lista", campos: [] }, ...(["quadro", "calendario"]).flatMap((id) => { const qual = /** @type {"quadro"|"calendario"} */ (id); return visoes[qual].length ? [{ id: qual, campos: visoes[qual] }] : []; })]}
-            atual={especial ?? "lista"} campo={especial && campoDaVisao(especial)}
+            formas={[{ id: "lista", campos: [] }, ...(["quadro", "calendario"]).flatMap((id) => { const qual = /** @type {"quadro"|"calendario"} */ (id); return visoes[qual].length ? [{ id: qual, campos: visoes[qual] }] : []; }), ...(temPainel ? [{ id: /** @type {const} */ ("painel"), campos: [] }] : [])]}
+            atual={especial ?? "lista"} campo={especial && especial !== "painel" ? campoDaVisao(especial) : null}
             aoTrocar={(qual, campo) => verComo(qual === "lista" ? { visao: c.chrome.viewMode === "cards" ? "cartoes" : "tabela" } : { visao: qual, ...(campo ? { [`${qual}_por`]: campo } : {}) })}
           />
-          <TabelaDoModulo
+          {especial === "painel" ? <Suspense fallback={null}><PainelDaFonte fonte={`studio.${modulo.id}`} empresaId={quem.empresa_id} /></Suspense> : <TabelaDoModulo
             key={`${preferencias}:${lista.ordem.campo}:${lista.ordem.direcao}`}
             definicao={def}
             lista={lista}
@@ -454,7 +457,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
             corpoProprio={especial === "quadro" ? ({ rows, selected, onToggle }) => (
               <QuadroDoModulo definicao={def} lista={completo ? lista : { ...lista, totais: [] }} campoId={campoDaVisao("quadro")} linhas={rows} marcados={selected} aoMarcar={onToggle} aoAbrir={c.handleEdit} destinos={destinosNoQuadro} aoMover={moverNoQuadro} vazio={semRegistros(def)} />
             ) : especial === "calendario" ? ({ rows }) => <CalendarioDoModulo definicao={def} lista={lista} campoId={campoDaVisao("calendario")} linhas={rows} hoje={quem.hoje} fuso={quem.fuso} aoAbrir={c.handleEdit} /> : undefined}
-          />
+          />}
           </>
         )}
       />
