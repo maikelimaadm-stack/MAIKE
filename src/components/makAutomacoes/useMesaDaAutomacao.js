@@ -28,6 +28,10 @@ export function useMesaDaAutomacao({ id, nova, empresaId, aoGuardar }) {
   const operacao = useRef(/** @type {string|null} */ (null));
   const [ocupada, setOcupada] = useState(/** @type {null|"guardar"|"simular"|"publicar"} */ (null));
   const [simulada, setSimulada] = useState(/** @type {{ doc: any, resultado: any }|null} */ (null));
+  /** Enquanto grava, o rascunho não muda: o que fosse mexido agora se perderia quando a resposta chegasse. */
+  const gravando = ocupada === "guardar" || ocupada === "publicar";
+  const travado = useRef(false);
+  travado.current = gravando;
   const por = useCallback((/** @type {any} */ d) => { atual.current = d; operacao.current = null; setDoc(d); }, []);
   useEffect(() => { if (gravada) por(gravada.definicao.rascunho); }, [gravada, por]);
 
@@ -38,7 +42,7 @@ export function useMesaDaAutomacao({ id, nova, empresaId, aoGuardar }) {
 
   /** Muda o rascunho da tela pela lista fechada de alterações. @param {any[]} alteracoes @returns {any} o documento novo */
   const mudar = useCallback((alteracoes) => {
-    if (!alteracoes.length) return atual.current;
+    if (!alteracoes.length || travado.current) return atual.current;
     const r = /** @type {any} */ (aplicarNaAutomacao(atual.current, alteracoes));
     if (r.ok) por(r.definicao);
     return atual.current;
@@ -102,7 +106,7 @@ export function useMesaDaAutomacao({ id, nova, empresaId, aoGuardar }) {
   }, [aoGuardar, cliente, empresaId, guardar, id, pendente]);
 
   return {
-    id, doc, existe, pessoas: montador.data?.pessoas ?? [], campos, problemas, gravada, pendente, ocupada,
+    id, doc, existe, pessoas: montador.data?.pessoas ?? [], campos, problemas, gravada, pendente, ocupada, gravando,
     carregando: montador.isPending || (Boolean(id) && (aberta.isPending || !doc)), erro: montador.error ?? (aberta.data ? null : aberta.error),
     tentarDeNovo: () => { void montador.refetch(); if (id) void aberta.refetch(); },
     /** A simulação vale enquanto o rascunho é o mesmo. */

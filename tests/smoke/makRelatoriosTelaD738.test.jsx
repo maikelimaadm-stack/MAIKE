@@ -15,7 +15,7 @@ import { documentoPronto } from '@/domain/makRelatorios/prontos';
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
 vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await importOriginal()), getCurrentUser: vi.fn(async () => ({ login: 'dono', cliente_id: 'cli-1', role: 'admin' })), carregarPermissaoEfetiva: vi.fn(async () => null) }));
 
-let servidor; let backend; let cair;
+let servidor; let backend; let cair; let segurar;
 beforeEach(async () => {
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
   window.localStorage.clear();
@@ -25,9 +25,11 @@ beforeEach(async () => {
   (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.teste');
   servidor = criarServidorDosRelatorios();
   cair = null;
+  segurar = null;
   backend = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
     const r = await servidor.responder(req);
+    await segurar?.(req);
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
     return r ?? undefined;
   });
@@ -173,6 +175,20 @@ describe('montar', () => {
     expect(todas[0]).toMatchObject({ situacao: 'publicado', versao_real: 1 });
     expect(servidor.meus.size).toBe(0);
   });
+  it('enquanto guarda, nada muda; o que foi guardado é o que fica', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    let soltar = () => {};
+    segurar = (req) => (req.method === 'POST' && req.path === '/plataforma/relatorios/meus' ? new Promise((r) => { soltar = r; }) : null);
+    await digitar(screen.getByTestId('relatorio-nome'), 'Nome um');
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(screen.getByTestId('relatorio-nome').closest('[inert]')).not.toBeNull());
+    await digitar(screen.getByTestId('relatorio-nome'), 'Nome dois');
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(endereco()).toContain('relatorio='));
+    expect(await screen.findByRole('heading', { name: 'Nome um' })).toBeInTheDocument();
+    expect([...servidor.meus.values()].map((m) => m.nome ?? m.documento?.nome)).toEqual(['Nome um']);
+  });
   it('sair com mudança pergunta, também no Voltar do aparelho', async () => {
     await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
     await abrirTela();
@@ -204,6 +220,17 @@ describe('montar', () => {
     await comecar('Combustível por máquina');
     expect(screen.getByTestId('relatorio-guardar')).toBeInTheDocument();
     expect(screen.queryByTestId('relatorio-publicar')).toBeNull();
+  });
+  it('quem publica e não monta: publica o rascunho pronto, e não cria um de todos', async () => {
+    servidor = criarServidorDosRelatorios({ pode: { ver: true, montar: false, publicar: true } });
+    await servidor.semear(documentoPronto('contas-da-semana'));
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    expect(screen.queryByTestId('relatorio-publicar')).toBeNull();
+    cleanup();
+    await abrirTela();
+    await abrirDaLista('Contas a pagar da semana');
+    expect(screen.getByTestId('relatorio-publicar')).toBeInTheDocument();
   });
 });
 

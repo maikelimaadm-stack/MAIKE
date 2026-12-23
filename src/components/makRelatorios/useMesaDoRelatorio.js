@@ -28,6 +28,10 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
   /** O mesmo código enquanto o rascunho é o mesmo: repetir depois de uma queda não cria de novo. */
   const operacao = useRef(/** @type {string|null} */ (null));
   const [ocupada, setOcupada] = useState(/** @type {null|"guardar"|"publicar"} */ (null));
+  /** Enquanto grava, o rascunho não muda: o que fosse mexido agora se perderia quando a resposta chegasse. */
+  const gravando = ocupada !== null;
+  const travado = useRef(false);
+  travado.current = gravando;
   const por = useCallback((/** @type {any} */ d) => { atual.current = d; operacao.current = null; setDoc(d); }, []);
   useEffect(() => { if (gravado) por(gravado.documento); }, [gravado, por]);
 
@@ -37,7 +41,7 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
 
   /** Muda o rascunho da tela pela lista fechada de alterações. @param {any[]} alteracoes */
   const mudar = useCallback((alteracoes) => {
-    if (!alteracoes.length) return;
+    if (!alteracoes.length || travado.current) return;
     const r = /** @type {any} */ (aplicarNoRelatorio(atual.current, alteracoes));
     if (r.ok) por(r.definicao);
   }, [por]);
@@ -59,7 +63,7 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
   };
 
   return {
-    chave, doc, existe, problemas, gravado, pendente, ocupada, pode: montador.data?.pode ?? { ver: false, montar: false, publicar: false },
+    chave, doc, existe, problemas, gravado, pendente, ocupada, gravando, pode: montador.data?.pode ?? { ver: false, montar: false, publicar: false },
     campos: doc && existe ? fonteDo(doc, existe)?.campos ?? [] : [],
     carregando: montador.isPending || (Boolean(chave) && (aberto.isPending || !doc)), erro: montador.error ?? (aberto.data ? null : aberto.error),
     tentarDeNovo: () => { void montador.refetch(); if (chave) void aberto.refetch(); },

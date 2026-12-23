@@ -5,7 +5,7 @@ import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { useCelular } from "@/components/common/MobileSheet";
-import { Botao, Cartao, Linha, Linhas } from "@/components/makStudio/PecasDoStudio";
+import { Botao, Cartao, Linha, Linhas, paradoEnquanto } from "@/components/makStudio/PecasDoStudio";
 import VersoesDaDefinicao from "@/components/makStudio/VersoesDaDefinicao";
 import AbaVer, { useVerRelatorio } from "./AbaVer";
 import { EtapaDados, EtapaMostrar, EtapaOrdem } from "./EtapasDoRelatorio";
@@ -89,7 +89,9 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
   // Guardado e sem mudança: não há o que guardar. O de todos sempre pode virar uma cópia só dela.
   const guardarAqui = !guardado || mesa.pendente ? <button type="button" className="tb-btn tb-btn-gray" onClick={() => void guardar()} disabled={ocupada} data-testid="relatorio-guardar"><SoEu className="h-4 w-4" aria-hidden /> {mesa.ocupada === "guardar" ? t("common.salvando", "Salvando…") : guardado ? t("common.salvar", "Salvar") : celular ? t("reports.soParaMim", "Só para mim") : t("reports.guardarSoParaMim", "Guardar só para mim")}</button> : null;
   const publicada = definicao && situacao === "todos" && mesa.gravado?.publicacao?.igual && !mesa.pendente;
-  const publicarAqui = mesa.pode.publicar && !publicada ? <button type="button" className="tb-btn tb-btn-gray" onClick={() => void semFalta().then((ok) => { if (ok) setPublicando(true); })} disabled={ocupada} data-testid="relatorio-publicar"><Publicar className="h-4 w-4" aria-hidden /> {celular ? t("reports.paraTodos", "Para todos") : t("reports.publicarParaTodos", "Publicar para todos")}</button> : null;
+  // Publicar o rascunho de outra pessoa não pede montar; criar ou mudar o de todos, sim.
+  const podePublicar = mesa.pode.publicar && (mesa.pode.montar || Boolean(definicao && !mesa.pendente));
+  const publicarAqui = podePublicar && !publicada ? <button type="button" className="tb-btn tb-btn-gray" onClick={() => void semFalta().then((ok) => { if (ok) setPublicando(true); })} disabled={ocupada} data-testid="relatorio-publicar"><Publicar className="h-4 w-4" aria-hidden /> {celular ? t("reports.paraTodos", "Para todos") : t("reports.publicarParaTodos", "Publicar para todos")}</button> : null;
 
   return (
     <CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}>
@@ -110,7 +112,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
         </div>
         <div className="mk-studio__corpo" role="tabpanel" id="relatorio-corpo" aria-labelledby={`relatorio-aba-${aba}`}>
           {aba === "ver" ? <AbaVer mesa={mesa} ver={ver} /> : null}
-          {aba === "montar" ? <div className="mk-aut__mesa"><div className="mk-aut__etapas"><EtapaDados mesa={mesa} /><EtapaMostrar mesa={mesa} /><EtapaOrdem mesa={mesa} /></div><PainelDoRelatorio mesa={mesa} empresaId={empresaId} /></div> : null}
+          {aba === "montar" ? <div className="mk-aut__mesa"><div className="mk-aut__etapas" {...paradoEnquanto(mesa.gravando)}><EtapaDados mesa={mesa} /><EtapaMostrar mesa={mesa} /><EtapaOrdem mesa={mesa} /></div><PainelDoRelatorio mesa={mesa} empresaId={empresaId} /></div> : null}
           {aba === "versoes" && definicao ? (
             <VersoesDaDefinicao
               gravada={mesa.gravado} pendente={mesa.pendente} travada={ocupada} testId="relatorio-versoes" aoArquivar={aoSair} aoMudar={() => cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] })}

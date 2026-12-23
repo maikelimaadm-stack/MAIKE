@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { B1Switch } from "@/components/cadastro/base1/Base1Ui";
-import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
+import { Botao, Nota, paradoEnquanto } from "@/components/makStudio/PecasDoStudio";
 import AbaHistorico from "./AbaHistorico";
 import AbaVersoesDaAutomacao from "./AbaVersoesDaAutomacao";
 import EtapaEntao from "./EtapaEntao";
@@ -112,7 +112,7 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
         <div className="mk-studio__corpo" role="tabpanel" id="automacao-corpo" aria-labelledby={`automacao-aba-${aba}`}>
           {aba === "montar" ? (
             <div className="mk-aut__mesa">
-              <div className="mk-aut__etapas"><EtapaQuando mesa={mesa} mudar={mudar} /><EtapaSe mesa={mesa} mudar={mudar} /><EtapaEntao mesa={mesa} mudar={mudar} /></div>
+              <div className="mk-aut__etapas" {...paradoEnquanto(mesa.gravando)}><EtapaQuando mesa={mesa} mudar={mudar} /><EtapaSe mesa={mesa} mudar={mudar} /><EtapaEntao mesa={mesa} mudar={mudar} /></div>
               <PainelDaAutomacao mesa={mesa} />
             </div>
           ) : null}
