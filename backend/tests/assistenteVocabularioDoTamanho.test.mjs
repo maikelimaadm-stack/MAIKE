@@ -93,6 +93,13 @@ describe('pelo nome, no relatório e na automação', () => {
     assert.deepEqual(r.colunas.map((c) => c.campo ?? c.formula.args[0].campo), ['cabecas', 'c_total', 'Valor', 'total_do_dia']);
   });
 
+  test('na lista sem grupo, a conta é entre os campos da linha, mesmo com uma coluna de mesmo nome', () => {
+    const colunas = [{ id: 'c_cabecas', nome: 'Cabeças', campo: 'Cabeças' }, { id: 'c_dobro', nome: 'Dobro', formula: { op: 'multiplicar', args: [{ campo: 'Cabeças' }, { valor: 2 }] } }];
+    const daConta = (...a) => relatorio({ op: 'escolher_dados', fonte: 'rebanho.a' }, ...a, { op: 'definir_colunas', colunas }).at(-1).colunas[1].formula.args[0].campo;
+    assert.equal(daConta(), 'cabecas');
+    assert.equal(daConta({ op: 'agrupar', grupos: ['Pasto'] }), 'c_cabecas');
+  });
+
   test('ao mudar um relatório guardado, a coluna dele pelo nome', () => {
     const guardado = { tipo: 'relatorio', fonte: 'rebanho.a', colunas: [{ id: 'c1', nome: 'Total', conta: 'soma', campo: 'cabecas' }, { id: 'c2', nome: 'Quantos', conta: 'contagem' }] };
     const r = comOsCodigosDaPlataforma(guardado, normalizarRelatorio([

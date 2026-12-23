@@ -4,6 +4,7 @@
  * a conferência devolve. Puro.
  */
 import { ehObjeto, semAcento } from '../../../../../compartilhado/makStudio/index.js';
+import { agrupado } from '../../../../../compartilhado/plataforma/relatorios/definicao.js';
 import { TIPO_RELATORIO } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { nomeDaOpcao } from '../../../../../compartilhado/plataforma/opcoes.js';
 
@@ -50,6 +51,11 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
   const doPedido = (v) => { const id = nomes.some((/** @type {any} */ x) => x.id === v) ? v : codigoDe(v, proprios); return id === v ? daLista(v) : id; };
   const noTexto = (/** @type {any} */ t) => (typeof t === 'string' ? t.replace(/\{([^{}]+)\}/g, (_, n) => `{${doPedido(n)}}`) : t);
 
+  const ultima = (/** @type {string} */ op) => alteracoes.filter((a) => a?.op === op).at(-1);
+  const colunas = [ultima('definir_colunas')?.colunas ?? partida?.colunas ?? [], alteracoes.filter((a) => a?.op === 'coluna').map((a) => a.coluna)].flat();
+  /** A conta de um relatório agrupado é entre as colunas dele; a de uma lista, entre os campos de cada linha. */
+  const naFormula = agrupado({ grupos: ultima('agrupar')?.grupos ?? partida?.grupos, colunas }) ? doPedido : daLista;
+
   /** @param {any} no @param {(v: any) => any} campoDe @returns {any} */
   const andar = (no, campoDe) => {
     if (Array.isArray(no)) return no.map((x) => andar(x, campoDe));
@@ -58,7 +64,7 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       if (CITA.has(k) && typeof v === 'string') return [k, campoDe(v)];
       if (CITA_COLUNA.has(k) && typeof v === 'string') return [k, doPedido(v)];
       if (CITA_VARIOS.has(k) && Array.isArray(v)) return [k, v.map((x) => (typeof x === 'string' ? campoDe(x) : andar(x, campoDe)))];
-      return [k, andar(v, k === 'formula' ? doPedido : campoDe)];
+      return [k, andar(v, k === 'formula' ? naFormula : campoDe)];
     }));
     return novo.op !== undefined && typeof novo.campo === 'string' && novo.valor !== undefined ? { ...novo, valor: opcaoDe(novo.valor, campos.find((/** @type {any} */ c) => c.id === novo.campo)) } : novo;
   };
