@@ -227,6 +227,7 @@ const semearRelatorios = async () => {
   await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
   await servidor.semear(montar('Entradas de estoque por fornecedor', 'estoque.movimentos', { tipo: 'mes_anterior' }, 'mesmo_periodo_ano_anterior', ...por('fornecedor', soma('valor', 'Valor'))), 'todos');
   await servidor.semear(montar('Rebanho por pasto e categoria', 'rebanho.grupos', null, null, ...por('pasto', soma('cabecas', 'Cabeças'))));
+  await servidor.semear(montar('Gasto com diesel no mês', 'patrimonio.abastecimentos', mes, null, ...por('bem', soma('custo', 'Custo')), { op: 'definir_indicador', indicador: { coluna: 'total_custo', meta: { valor: '25000', quando: 'ate' } } }), 'so_eu');
   await servidor.semear(montar('Tarefas por responsável', 'tarefas.lancamentos', null, null, ...por('responsavel', { id: 'quantos', conta: 'contagem' })), 'so_eu');
   return servidor;
 };

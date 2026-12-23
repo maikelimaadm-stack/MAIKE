@@ -57,7 +57,7 @@ export const comDataEscrita = (doc, existe) => {
 export const escolherOlhar = (doc, existe, escolha) => {
   if (!escolha) return [{ op: 'olhar_so_o_fato' }];
   const id = escolha.slice(2);
-  if (escolha.startsWith('i:')) return [{ op: 'olhar_indicador', indicador: id, ...(existe.indicadores[id]?.com_periodo ? { periodo: { tipo: 'mes_atual' } } : {}) }];
+  if (escolha.startsWith('i:')) return [{ op: 'olhar_indicador', indicador: id, ...(existe.indicadores[id]?.com_periodo ? { periodo: existe.indicadores[id].periodo_padrao ?? { tipo: 'mes_atual' } } : {}) }];
   if (podeSoDoFato(doc, existe, id)) return [{ op: 'olhar_dados', fonte: id, so_do_fato: true }];
   const olhar = { fonte: id, ...(existe.fontes[id]?.natureza === 'fato' ? { periodo: periodoInicial(doc, existe.fontes[id]) } : {}) };
   const novo = { ...doc, olhar, se: null };

@@ -83,3 +83,20 @@ test('relatórios: os indicadores', async ({ page }) => {
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-indicador.png');
 });
+
+test('relatórios: o indicador que a pessoa criou, com meta', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios&ver=indicadores');
+  await esperarTela(page, page.getByText('Custo de combustível'));
+  await page.getByText('Gasto com diesel no mês').filter({ visible: true }).first().dblclick();
+  await esperarTela(page, page.getByTestId('indicador-janela'));
+  await page.mouse.move(2, 2);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-indicador-meta.png');
+  await page.getByTestId('indicador-relatorio').click();
+  await page.getByRole('tab', { name: 'Montar' }).click();
+  await esperarTela(page, page.getByTestId('relatorio-ordem'));
+  await page.getByText('Valor da meta').first().scrollIntoViewIfNeeded();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-indicador-montar.png');
+});
