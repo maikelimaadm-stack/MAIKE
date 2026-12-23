@@ -7,8 +7,10 @@ import { ACOES_DO_CONSTRUTOR } from '../../../../compartilhado/makStudio/index.j
 import { TIPO_RELATORIO } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { travarEscopo } from '../../modules/gestao/gestaoComum.js';
+import { Prisma } from '@prisma/client';
 import { TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { temTabelasDoStudio } from './acessoStudio.js';
 import { emGravacao } from './gravacao.js';
 
 /** Quantos uma pessoa guarda. */
@@ -29,6 +31,24 @@ const publicados = async (pessoa, empresaId, ambiente, id) => {
   if (!minhas.length) return [];
   const versoes = new Map((await db.definicaoVersao.findMany({ where: { cliente_id: pessoa.clienteId, OR: minhas }, select: { definicao_id: true, numero: true, documento: true } })).map((v) => [v.definicao_id, v]));
   return minhas.flatMap((m) => { const v = versoes.get(m.definicao_id); return v ? [{ id: m.definicao_id, versao: v.numero, documento: /** @type {any} */ (v.documento) }] : []; });
+};
+
+/**
+ * Os publicados que viraram indicador e chegam nesta fazenda; sem fazenda (montar ou publicar), os de qualquer uma do cliente.
+ * @param {any} db @param {any} pessoa @param {string|null} empresaId @returns {Promise<Array<{ id: string, documento: any }>>}
+ */
+export const relatoriosComIndicador = async (db, pessoa, empresaId) => {
+  if (!(await temTabelasDoStudio(db))) return [];
+  const vivas = await db.definicao.findMany({ where: { cliente_id: pessoa.clienteId, tipo: TIPO_RELATORIO, situacao: 'publicado', versao_real: { not: null } }, select: { id: true, situacao: true, versao_teste: true, versao_real: true, acesso: true }, orderBy: { id: 'asc' } });
+  if (!vivas.length) return [];
+  const onde = empresaId ? [empresaId] : (await db.empresa.findMany({ where: { cliente_id: pessoa.clienteId }, select: { id: true } })).map((/** @type {any} */ e) => e.id);
+  const minhas = vivas.filter((/** @type {any} */ d) => onde.some((/** @type {string} */ e) => recebe(d, quemRecebe(pessoa, e), e, 'real')));
+  if (!minhas.length) return [];
+  const versoes = await db.definicaoVersao.findMany({
+    where: { cliente_id: pessoa.clienteId, OR: minhas.map((/** @type {any} */ d) => ({ definicao_id: d.id, numero: d.versao_real })), documento: { path: ['indicador', 'coluna'], not: Prisma.AnyNull } },
+    select: { definicao_id: true, documento: true }, orderBy: { definicao_id: 'asc' },
+  });
+  return versoes.map((/** @type {any} */ v) => ({ id: v.definicao_id, documento: v.documento }));
 };
 
 /** O que a pessoa pode com o que é de todos: ver o que está em rascunho, montar e publicar. @param {any} pessoa */

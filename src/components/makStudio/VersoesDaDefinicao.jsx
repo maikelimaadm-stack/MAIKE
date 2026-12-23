@@ -1,9 +1,13 @@
 import React, { useState } from "react";
-import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
+import B1Janela from "@/components/cadastro/base1/B1Janela";
+import { Botao, Cartao, Linha, Linhas, Mudancas, Nota } from "./PecasDoStudio";
+import { compararVersoesDaPeca } from "@/services/makStudioService";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
-import { dataHoraNaTela } from "@/lib/regional/formato";
+import { useHoraDaFazenda } from "@/hooks/useFusoDaFazenda";
 import { t } from "@/lib/i18n";
+
+const TUDO = Object.freeze({ montar: true, publicar: true });
 
 /**
  * As versões publicadas de uma definição que não é módulo (automação, relatório), a volta a uma delas e tirar de uso.
@@ -11,11 +15,13 @@ import { t } from "@/lib/i18n";
  *   gravada: { definicao: any, publicacao: any, versoes: any[] }|null, pendente: boolean, travada: boolean, testId: string,
  *   porta: { voltar: (definicao: any, numero: number) => Promise<unknown>, situacao: (definicao: any, s: 'desativado'|'arquivado') => Promise<unknown>, frase: (e: unknown) => string },
  *   textos: { voltar: (numero: number) => string, tirar: string, tirarDetalhe: string, arquivar: string, arquivarDetalhe: string },
- *   aoMudar: () => Promise<unknown>, aoArquivar: () => void,
- * }} props
+ *   aoMudar: () => Promise<unknown>, aoArquivar: () => void, empresaId: string, pode?: { montar: boolean, publicar: boolean },
+ * }} props `pode`: quem só vê não ganha botão que o servidor recusaria
  */
-export default function VersoesDaDefinicao({ gravada, pendente, travada, testId, porta, textos, aoMudar, aoArquivar }) {
+export default function VersoesDaDefinicao({ gravada, pendente, travada, testId, porta, textos, aoMudar, aoArquivar, empresaId, pode = TUDO }) {
+  const hora = useHoraDaFazenda(empresaId);
   const [ocupado, setOcupado] = useState(false);
+  const [vendo, setVendo] = useState(/** @type {{ numero: number, mudancas: any[] }|null} */ (null));
   const titulo = t("automation.versoes", "Versões");
   if (!gravada?.definicao) return <Cartao titulo={titulo}><Nota>{t("automation.semVersoes", "As versões aparecem depois de publicar.")}</Nota></Cartao>;
   const { definicao, publicacao, versoes } = gravada;
@@ -33,6 +39,10 @@ export default function VersoesDaDefinicao({ gravada, pendente, travada, testId,
       await aoMudar();
       setOcupado(false);
     }
+  };
+  const ver = async (/** @type {number} */ numero) => {
+    setOcupado(true);
+    try { setVendo({ numero, mudancas: await compararVersoesDaPeca(/** @type {any} */ ({ definicao }), { de: numero }) }); } catch (e) { notifyWarning(t("studio.naoDeuParaComparar", "Não deu para comparar"), porta.frase(e)); } finally { setOcupado(false); }
   };
   const voltar = async (/** @type {number} */ numero) => {
     const ok = await confirmar({ titulo: t("automation.voltarPara", "Voltar para a versão {{numero}}?", { numero }), descricao: textos.voltar(numero), textoConfirmar: t("common.voltar", "Voltar") });
@@ -56,19 +66,29 @@ export default function VersoesDaDefinicao({ gravada, pendente, travada, testId,
             {versoes.map((v) => (
               <Linha
                 key={v.numero} nome={t("automation.versaoNumero", "Versão {{numero}}", { numero: v.numero })}
-                detalhe={[dataHoraNaTela(new Date(v.criado_em), { dateStyle: "short", timeStyle: "short" }), v.numero === definicao.versao_real && definicao.situacao === "publicado" ? t("automation.emUso", "em uso") : ""].filter(Boolean).join(" · ")}
-                lado={<Botao rotulo={t("common.voltar", "Voltar")} onClick={() => void voltar(v.numero)} disabled={travado || (v.numero === versoes[0].numero && publicacao.igual)} />}
+                detalhe={[hora(v.criado_em), v.numero === definicao.versao_real && definicao.situacao === "publicado" ? t("automation.emUso", "em uso") : ""].filter(Boolean).join(" · ")}
+                lado={(
+                  <div className="flex gap-2">
+                    <Botao rotulo={t("automation.oQueMudou", "O que mudou")} onClick={() => void ver(v.numero)} disabled={ocupado || (v.numero === versoes[0].numero && publicacao.igual)} />
+                    {pode.montar ? <Botao rotulo={t("common.voltar", "Voltar")} onClick={() => void voltar(v.numero)} disabled={travado || (v.numero === versoes[0].numero && publicacao.igual)} /> : null}
+                  </div>
+                )}
               />
             ))}
           </Linhas>
         ) : <Nota>{t("automation.semVersoes", "As versões aparecem depois de publicar.")}</Nota>}
       </Cartao>
-      <Cartao titulo={t("automation.uso", "Uso")}>
+      {vendo ? (
+        <B1Janela aberto onFechar={() => setVendo(null)} titulo={t("studio.mudouDesde", "O que mudou desde a versão {{numero}}", { numero: vendo.numero })} testId={`${testId}-mudancas`}>
+          <Mudancas mudancas={vendo.mudancas} vazio={t("studio.nadaMudou", "Nada mudou.")} />
+        </B1Janela>
+      ) : null}
+      {pode.publicar ? <Cartao titulo={t("automation.uso", "Uso")}>
         <Linhas>
           {definicao.situacao === "publicado" && definicao.versao_real !== null ? <Linha nome={t("automation.tirarDeUso", "Tirar de uso")} detalhe={textos.tirarDetalhe} lado={<Botao rotulo={t("automation.tirarDeUso", "Tirar de uso")} onClick={() => void tirar()} disabled={travado} />} /> : null}
           <Linha nome={t("automation.arquivar", "Arquivar")} detalhe={textos.arquivarDetalhe} lado={<Botao rotulo={t("automation.arquivar", "Arquivar")} onClick={() => void arquivar()} disabled={travado} />} />
         </Linhas>
-      </Cartao>
+      </Cartao> : null}
     </>
   );
 }

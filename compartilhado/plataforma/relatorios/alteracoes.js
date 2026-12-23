@@ -3,12 +3,14 @@
  * Cada operação só escreve a parte que ela nomeia; quem diz se ficou certo é a conferência.
  */
 import { copia, criarAplicar, ehObjeto, recusar } from '../alteracoes.js';
+import { idDoGrupo } from './definicao.js';
 
 /** Uma lista de objetos, ou a recusa: o resto da lista de alterações conta com isso. @param {any} v @param {string} oque */
 const listaDe = (v, oque) => { if (!Array.isArray(v) || !v.every(ehObjeto)) recusar(`${oque}: envie uma lista`); return v; };
 const colunasDe = (/** @type {any} */ d) => (Array.isArray(d.colunas) ? d.colunas : []);
 const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => {
   d.ordenar = (d.ordenar ?? []).filter((/** @type {any} */ o) => !ids.includes(o?.coluna));
+  if (ids.includes(d.indicador?.coluna)) delete d.indicador;
   if (!Array.isArray(d.grafico?.colunas)) return;
   const colunas = d.grafico.colunas.filter((/** @type {string} */ x) => !ids.includes(x));
   if (colunas.length) d.grafico = { ...d.grafico, colunas }; else delete d.grafico;
@@ -17,7 +19,7 @@ const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => {
 /** @type {Readonly<Record<string, (d: any, a: any) => void>>} */
 export const OPERACOES_DO_RELATORIO = Object.freeze({
   escolher_dados: (d, a) => {
-    if (d.fonte !== a.fonte) delete d.grafico;
+    if (d.fonte !== a.fonte) { delete d.grafico; delete d.indicador; delete d.cruzar; }
     if (d.fonte !== a.fonte) Object.assign(d, { se: null, recorte: {}, grupos: [], colunas: [], ordenar: [], subtotais: false });
     // A data escolhida era da outra lista.
     if (d.fonte !== a.fonte && d.periodo?.campo) { const { campo: _sai, ...periodo } = d.periodo; d.periodo = periodo; }
@@ -26,7 +28,19 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
   definir_periodo: (d, a) => { d.periodo = a.periodo ?? null; d.comparar = a.comparar ?? null; },
   recortar: (d, a) => { d.recorte = a.recorte ?? {}; },
   definir_condicao: (d, a) => { d.se = a.condicao ?? null; },
-  agrupar: (d, a) => { d.grupos = listaDe(a.grupos ?? [], 'grupos'); if (d.grupos.length < 2) d.subtotais = false; if (!d.grupos.length) delete d.grafico; },
+  agrupar: (d, a) => {
+    d.grupos = listaDe(a.grupos ?? [], 'grupos');
+    if (d.cruzar && (d.grupos.length < 2 || !d.grupos.some((/** @type {any} */ g) => idDoGrupo(g) === d.cruzar))) delete d.cruzar;
+    if (d.grupos.length < 2) d.subtotais = false;
+    if (!d.grupos.length) delete d.grafico;
+  },
+  cruzar: (d, a) => {
+    if (a.grupo === null || a.grupo === undefined) { delete d.cruzar; return; }
+    d.cruzar = a.grupo;
+    d.subtotais = false;
+    // O que virou coluna já vem na ordem dele, e não ordena as linhas.
+    d.ordenar = (d.ordenar ?? []).filter((/** @type {any} */ o) => o?.coluna !== a.grupo);
+  },
   definir_colunas: (d, a) => {
     listaDe(a.colunas, 'colunas');
     const ficam = new Set(a.colunas.map((/** @type {any} */ c) => c?.id));
@@ -51,6 +65,7 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
   ordenar: (d, a) => { d.ordenar = listaDe(a.por ?? [], 'por'); },
   mostrar: (d, a) => { for (const k of ['totais', 'subtotais', 'limite']) if (a[k] !== undefined) d[k] = a[k]; if (a.painel === true) d.painel = true; else if (a.painel !== undefined) delete d.painel; },
   definir_grafico: (d, a) => { if (a.grafico === null || a.grafico === undefined) delete d.grafico; else d.grafico = copia(a.grafico); },
+  definir_indicador: (d, a) => { if (a.indicador === null || a.indicador === undefined) delete d.indicador; else d.indicador = copia(a.indicador); },
   escolher_indicadores: (d, a) => { if (!Array.isArray(a.ids ?? [])) recusar('ids: envie uma lista'); d.indicadores = a.ids ?? []; },
 });
 
@@ -62,12 +77,14 @@ export const ALTERACOES_DO_RELATORIO = Object.freeze([
   { op: 'recortar', descricao: 'Só os registros de um cadastro (o id dele)', exemplo: { recorte: { bem_id: 'id-do-bem' } } },
   { op: 'definir_condicao', descricao: 'O filtro: regras { campo, op, valor } em grupos e, ou, nao; nulo tira', exemplo: { condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } } },
   { op: 'agrupar', descricao: 'Uma linha por grupo; data aceita por dia, mes ou ano. Lista vazia volta a uma linha por registro', exemplo: { grupos: [{ campo: 'parceiro' }, { campo: 'vencimento', por: 'mes' }] } },
+  { op: 'cruzar', descricao: 'Um dos grupos vira colunas: "custo por máquina, uma coluna para cada mês". Leva o id do grupo (o campo, ou campo_mes e campo_ano para a data junta); nulo volta tudo a linhas. Pede outro grupo para as linhas, sem subtotal nem acumulado, e até 3 números', exemplo: { grupo: 'vencimento_mes' } },
   { op: 'definir_colunas', descricao: 'Troca todas as colunas, na ordem. Na lista: { id, campo, total? } ou { id, nome, formula, total? }. No agrupado: { id, conta, campo?, peso? } (soma, media, media_ponderada, contagem, contagem_distinta, minimo, maximo), { id, nome, formula } entre as colunas de antes, e { id, percentual | acumulado | anterior | variacao: id de uma coluna de antes }', exemplo: { colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }, { id: 'parte', nome: '% do total', percentual: 'total' }] } },
   { op: 'coluna', descricao: 'Cria ou troca uma coluna, no mesmo lugar ou antes de outra', exemplo: { coluna: { id: 'quantos', nome: 'Títulos', conta: 'contagem' }, antes_de: 'total' } },
   { op: 'remover_coluna', descricao: 'Tira uma coluna', exemplo: { id: 'parte' } },
   { op: 'ordenar', descricao: 'A ordem das linhas: coluna ou campo de grupo, cresce ou decresce', exemplo: { por: [{ coluna: 'total', sentido: 'decresce' }] } },
   { op: 'mostrar', descricao: 'Total no fim, subtotal do primeiro grupo e só as primeiras linhas (nulo = todas; o total continua sendo de tudo). `painel`: aparece no painel dessa lista de dados', exemplo: { totais: true, subtotais: false, limite: 20, painel: true } },
   { op: 'definir_grafico', descricao: 'Desenha o relatório agrupado: colunas, barras, linha (para datas) ou pizza (uma coluna que se soma). O primeiro grupo é o eixo; com dois, o segundo separa as cores de uma coluna só. Nulo tira', exemplo: { grafico: { tipo: 'colunas', colunas: ['total'] } } },
+  { op: 'definir_indicador', descricao: 'O total de uma coluna vira um indicador da pessoa, com o filtro e o período deste relatório, para ver na lista de indicadores e usar em automação. `meta`: { valor, quando: ate (não passar) ou a_partir (chegar lá) }. Nulo tira', exemplo: { indicador: { coluna: 'total', meta: { valor: '5000', quando: 'ate' } } } },
   { op: 'escolher_indicadores', descricao: 'Até 6 indicadores oficiais no alto, no mesmo período', exemplo: { ids: ['estoque.valor'] } },
 ]);
 

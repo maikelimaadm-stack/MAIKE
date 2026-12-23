@@ -41,13 +41,14 @@ export const relatoriosDoStudio = Object.freeze({
   /** @param {{ operation_id: string, empresa_id?: string, id: string, versao: number, documento: any }} p */
   trocar: ({ id, ...p }) => pedir(`/studio/definicoes${de(id)}/rascunho`, 'trocarRascunhoDoRelatorio', { method: 'PUT', body: p }),
 
-  /** Os indicadores que a pessoa vê, com a conta por extenso. */
-  indicadores: async () => /** @type {any[]} */ ((await pedir('/plataforma/indicadores', 'listarIndicadores')).indicadores),
-  /** @param {string} empresaId @param {string[]} ids até 20 @param {any} periodo @param {string|null} comparar */
-  valores: async (empresaId, ids, periodo, comparar) => {
+  /** Os indicadores que a pessoa vê, com a conta por extenso, e os que ela criou nesta fazenda. @param {string} empresaId */
+  indicadores: async (empresaId) => /** @type {any[]} */ ((await pedir(`/plataforma/indicadores?${new URLSearchParams({ empresa_id: empresaId })}`, 'listarIndicadores')).indicadores),
+  /** @param {string} empresaId @param {string[]} ids até 20 @param {any} periodo @param {string|null} comparar @param {Record<string, string>} [recorte] */
+  valores: async (empresaId, ids, periodo, comparar, recorte = {}) => {
     const q = new URLSearchParams({ empresa_id: empresaId, ids: ids.join(',') });
     if (periodo) { q.set('periodo', periodo.tipo); for (const k of ['dias', 'de', 'ate']) if (periodo[k]) q.set(k, String(periodo[k])); }
     if (comparar) q.set('comparar', comparar);
+    for (const [campo, id] of Object.entries(recorte)) q.set(campo, id);
     return /** @type {any[]} */ ((await pedir(`/plataforma/indicadores/valores?${q}`, 'valoresDosIndicadores', { timeoutMs: TEMPO_DO_RELATORIO_MS })).indicadores);
   },
 });

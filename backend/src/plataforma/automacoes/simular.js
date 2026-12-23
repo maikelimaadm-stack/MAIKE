@@ -7,7 +7,7 @@
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
 import { camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, horasDo, oQueFalta } from '../../../../compartilhado/plataforma/automacoes/index.js';
-import { exigirQueValha, lerSituacoes } from './situacoes.js';
+import { exigirQueValha, lerSituacoes, origemDaRegra } from './situacoes.js';
 
 export const DIAS_DOS_FATOS = 30;
 export const DIAS_REFEITOS = 7;
@@ -34,7 +34,7 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
   const contar = (/** @type {any[]} */ novas, /** @type {any} */ formatar) => (avisar ? montarAvisos(avisar, novas, { campos, formatar }).length : 0);
 
   const recentes = doc.quando.tipo === 'fato' ? await porta.agendador.fatosRecentes(contexto, { empresaId, tipos: doc.quando.fatos, dias: DIAS_DOS_FATOS }) : null;
-  const usados = avisar && doc.olhar ? { fonte: doc.olhar.fonte ?? `indicador:${doc.olhar.indicador}`, campos: camposDaFonteUsados(doc, existe, avisar) } : { fonte: porta.ORIGEM_FATOS, campos: doc.quando.fatos ?? [] };
+  const usados = avisar && doc.olhar ? { fonte: origemDaRegra(doc, porta, pessoa), campos: camposDaFonteUsados(doc, existe, avisar) } : { fonte: porta.ORIGEM_FATOS, campos: doc.quando.fatos ?? [] };
   const semVer = avisar?.para.quem === 'pessoas' ? await porta.quemNaoVe(pessoa, empresaId, avisar.para.pessoas, usados) : [];
   return porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const formatar = await porta.formatador(f, f.moeda);

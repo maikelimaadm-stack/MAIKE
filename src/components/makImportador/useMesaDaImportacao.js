@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { comModelo, oQueEntra, oQueFalta, oQueFaltaDosValores, paraConferir, rascunhoDa } from "@/domain/makImportador/colunas";
+import { comModelo, comOsQueExistem, naoPodeMudar, oQueEntra, oQueFalta, oQueFaltaDosValores, paraConferir, rascunhoDa } from "@/domain/makImportador/colunas";
 import { frase, situacaoDa } from "@/domain/makImportador/palavras";
 import { abrirImportacao, cancelarImportacao, conferirPlanilha, fraseDaRecusa, gravarPedaco, guardarModelo, motivoDaRecusa, sugerirColunas } from "@/services/makImportadorService";
 import { t } from "@/lib/i18n";
@@ -118,7 +118,8 @@ export function useMesaDaImportacao({ id, empresaId }) {
       const nova = await cliente.fetchQuery(pedidoDaSugestao(qual));
       de.current = `${nova.aba}.${nova.cabecalho}`;
       setLugar(qual);
-      setRascunho(rascunhoDa(nova, importacao));
+      // Mudar ou deixar de fora quem já existe é escolha da pessoa, não da aba.
+      setRascunho((r) => { const n = rascunhoDa(nova, importacao); return r && r.atualizar !== n.atualizar ? comOsQueExistem(n, r.atualizar, nova.destino) : n; });
       setMexeu(true);
       setProblemas([]);
     } catch (e) {
@@ -167,6 +168,7 @@ export function useMesaDaImportacao({ id, empresaId }) {
 
   return {
     id, importacao, sugestao, rascunho, situacao, mexeu, falta, problemas, ocupada, esperando, pausando, lendo, naoLeu,
+    semPoderMudar: naoPodeMudar(rascunho, sugestao?.destino ?? {}),
     entra: rascunho && sugestao ? oQueEntra(rascunho, sugestao.destino) : [],
     carregando: aberta.isPending || (Boolean(importacao) && importacao.situacao !== "CANCELADA" && !rascunho), erro: aberta.error ?? (rascunho ? null : sugerida.error),
     tentarDeNovo: () => { void aberta.refetch(); if (sugerida.isError) void sugerida.refetch(); },

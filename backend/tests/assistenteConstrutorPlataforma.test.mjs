@@ -17,6 +17,9 @@ const { montarTenant, prisma } = await import('./gestaoP3Cenario.mjs');
 const { antiga, final, linhas, usar } = await import('./iaFalsaDoConstrutor.mjs');
 const { MAX_RESULTADO_CHARS_PADRAO, definirFabricaClienteAssistente } = await import('../src/modules/assistente/assistenteService.js');
 const { contaEmPalavras } = await import('../src/modules/assistente/construtor/contaEmPalavras.js');
+const { CONSTRUTOR_REGRA, CONSTRUTOR_RELATORIO } = await import('../src/modules/assistente/construtor/construtorPlataforma.js');
+const { CONSTRUTOR_APLICATIVO, CONSTRUTOR_CAMPOS, CONSTRUTOR_MODULO } = await import('../src/modules/assistente/construtor/construtorStudio.js');
+const { LEVA_NA_AUTOMACAO, LEVA_NO_RELATORIO, LEVA_NO_STUDIO } = await import('../src/modules/assistente/construtor/oQueCadaUmaLeva.js');
 
 const fetchOriginal = globalThis.fetch;
 /** @type {any} */
@@ -172,6 +175,53 @@ describe('relatório', () => {
   });
 });
 
+describe('nada do que a IA mandou some calado (D-PROD-832)', () => {
+  const base = (...mais) => [{ op: 'definir_nome', nome: 'Contas' }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', periodo: 'mes_atual' }, { op: 'definir_colunas', colunas: ['parceiro', 'valor'] }, ...mais];
+
+  test('filtro, ordem e gráfico escritos soltos entram no relatório', async () => {
+    const solto = await cartao('relatorio', base({ op: 'definir_condicao', campo: 'direcao', operador: '=', valor: 'PAGAR' }, { op: 'ordenar', coluna: 'valor', sentido: 'desc' }));
+    const l = linhas(solto.acao);
+    assert.deepEqual([l.Filtro, l.Ordem, l.Dados], ['Pagar ou receber é A pagar', 'Valor, do maior para o menor', 'Contas a pagar e a receber, este mês'], JSON.stringify(solto.volta));
+    const emLista = await cartao('relatorio', base({ op: 'definir_condicao', condicao: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'valor', op: '>', valor: 10.5 }] }));
+    assert.equal(linhas(emLista.acao).Filtro, 'Pagar ou receber é A pagar e Valor maior que 10,5', JSON.stringify(emLista.volta));
+    const desenho = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Por mês' }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', tipo: 'ano_atual' }, { op: 'agrupar', grupos: [{ campo: 'vencimento', por: 'mês' }] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] }, { op: 'definir_grafico', tipo: 'coluna', colunas: 'Total' }]);
+    assert.equal(linhas(desenho.acao).Gráfico, 'colunas, de Total', JSON.stringify(desenho.volta));
+  });
+
+  test('o que não se entende volta com o que a alteração leva, sem cartão', async () => {
+    for (const [tipo, alteracoes, espera] of [
+      ['relatorio', base({ op: 'definir_condicao', campo: 'direcao', valor: 'PAGAR' }), /definir_condicao: não leva "campo", "valor"; falta "condicao"/],
+      ['relatorio', base({ op: 'mostrar', painel: true, cor: 'verde' }), /mostrar: não leva "cor"/],
+      ['relatorio', base({ op: 'definir_condicao' }), /falta "condicao"/],
+      ['automacao', [{ op: 'definir_nome', nome: 'X' }, { op: 'no_horario', hora: 7, fuso: 'Cuiabá' }], /no_horario: não leva "fuso"/],
+    ]) {
+      const { volta, acao } = await cartao(tipo, alteracoes);
+      assert.equal(acao, undefined);
+      assert.match(volta.problemas[0].mensagem, espera);
+      assert.equal(volta.problemas[0].indice, alteracoes.length - 1);
+    }
+  });
+
+  test('hora e dia escritos como se fala', async () => {
+    const aviso = { op: 'avisar', aviso: { titulo: 'Reunião', texto: 'Às oito' } };
+    const { volta, acao } = await cartao('automacao', [{ op: 'definir_nome', nome: 'Reunião' }, { op: 'no_horario', hora: '07:00', mais_horas: '17h', dias: ['segunda-feira', 'Terça', 5] }, { op: 'olhar_so_o_fato' }, aviso]);
+    assert.equal(linhas(acao).Quando, 'segunda, terça e sexta, às 07h e 17h', JSON.stringify(volta));
+    // Hora quebrada não vira outra hora sem a pessoa saber.
+    assert.match(JSON.stringify((await cartao('automacao', [{ op: 'definir_nome', nome: 'R' }, { op: 'no_horario', hora: '07:30' }, { op: 'olhar_so_o_fato' }, aviso])).volta.problemas), /quando\.hora/);
+  });
+
+  test('toda alteração que se ensina está na lista do que cada uma leva, e o exemplo dela passa', () => {
+    for (const [construtor, leva] of [[CONSTRUTOR_RELATORIO, LEVA_NO_RELATORIO], [CONSTRUTOR_REGRA, LEVA_NA_AUTOMACAO], [CONSTRUTOR_MODULO, LEVA_NO_STUDIO], [CONSTRUTOR_APLICATIVO, LEVA_NO_STUDIO], [CONSTRUTOR_CAMPOS, LEVA_NO_STUDIO]]) {
+      for (const a of construtor.alteracoes) {
+        assert.ok(leva[a.op], `${construtor.tipo}: ${a.op}`);
+        const [precisa, pode] = leva[a.op];
+        const veio = Object.keys(a.exemplo);
+        assert.deepEqual([veio.filter((k) => ![...precisa, ...pode].includes(k)), precisa.filter((k) => !veio.includes(k))], [[], []], `${construtor.tipo}: ${a.op} ${JSON.stringify(a.exemplo)}`);
+      }
+    }
+  });
+});
+
 describe('automação com condição', () => {
   const VENCEM = [
     { op: 'definir_dados', nome: 'Contas que vencem' },
@@ -250,14 +300,15 @@ describe('automação com condição', () => {
     await perguntar('quando entrar um pedido, deixa a entrega pronta');
     const [v, pedidos] = [ia.voltou(0), ia.voltou(1)];
     assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO && ia.tamanho(1) < MAX_RESULTADO_CHARS_PADRAO, `${ia.tamanho(0)} ${ia.tamanho(1)}`);
-    const nasceu = v.fatos.find((f) => f.registro_de?.includes(F));
-    assert.ok(nasceu, JSON.stringify(v.fatos.slice(-4)));
-    assert.equal(v.lancamentos_que_deixa_prontos.find((o) => o.id === OP).nome, 'Lançar em Entregas');
-    assert.match(v.lancamentos_que_deixa_prontos.find((o) => o.id === `studio.${assinado}.criar`).nao_da_porque, /Foto do bem.*na tela/);
+    // Com três controles já não cabe por extenso: cada um vai numa linha (D-PROD-833).
+    const linha = (chave, id) => v[chave].find((l) => l.startsWith(id));
+    assert.match(linha('fatos', F), /\(criado\|alterado\|excluido\): Pedidos/);
+    assert.match(linha('lancamentos_que_deixa_prontos', OP), /: Lançar em Entregas$/);
+    assert.match(linha('lancamentos_que_deixa_prontos', `studio.${assinado}.criar`), /nao_da_porque.*Foto do bem.*na tela/);
     assert.match(JSON.stringify(pedidos.campos_do_lancamento), /c_quem\*: Quem recebe.*o_aberta=Aberta/);
 
     const { volta, acao } = await cartao('automacao', [
-      { op: 'definir_dados', dados: { nome: 'Entrega do pedido' } }, { op: 'quando_acontecer', fatos: [nasceu.id] }, { op: 'olhar_dados', fonte: F, so_do_fato: true },
+      { op: 'definir_dados', dados: { nome: 'Entrega do pedido' } }, { op: 'quando_acontecer', fatos: [`${F}.criado`] }, { op: 'olhar_dados', fonte: F, so_do_fato: true },
       { op: 'propor', proposta: { titulo: 'Entrega de {c_cliente}', operacao: OP, corpo: { c_quem: { texto: '{c_cliente}' }, c_dia: { hoje: true }, c_situacao: 'o_aberta' } } },
     ]);
     assert.equal(volta.proposto, true, JSON.stringify(volta));
@@ -280,6 +331,48 @@ describe('automação com condição', () => {
     // O que o módulo exige e falta volta à IA pelo nome.
     const falta = await cartao('automacao', [{ op: 'definir_dados', dados: { nome: 'X' } }, { op: 'no_horario', hora: 6 }, { op: 'olhar_so_o_fato' }, { op: 'propor', proposta: { titulo: 'X', operacao: OP, corpo: { c_situacao: 'o_nada' } } }]);
     assert.match(JSON.stringify(falta.volta), /Quem recebe/);
+  });
+
+  test('o cadastro citado pelo código aparece pelo nome; código inventado ou trocado volta à IA', async () => {
+    const [sal, racao] = [await produto('Sal mineral'), await produto('Ração')];
+    const criado = async (documento) => {
+      const { definicao } = certo(await chamar('POST', '/studio/definicoes', x.token, { operation_id: `op-${randomUUID()}`, documento: { formato: 1, tipo: 'modulo', ...documento } }), 201);
+      await publicar(definicao);
+      return definicao.id;
+    };
+    const uso = await criado({ nome: 'Usos', campos: [{ id: 'c_produto', tipo: 'vinculo', alvo: 'produto', rotulo: 'Insumo', obrigatorio: true }] });
+    const [F, OP] = [`studio.${uso}`, `studio.${uso}.criar`];
+
+    const DE_UM = [{ op: 'definir_nome', nome: 'Só o sal' }, { op: 'escolher_dados', fonte: 'cadastros.produtos' }, { op: 'definir_colunas', colunas: ['nome'] }];
+    const um = await cartao('relatorio', [...DE_UM, { op: 'recortar', recorte: { produto_id: sal.id } }]);
+    assert.equal(linhas(um.acao)['Só de'], 'Produto: Sal mineral', JSON.stringify(um.volta));
+    assert.equal((await confirmar(um.acao.vale)).lancado, true);
+    const d = (await definicoes()).at(-1);
+    assert.equal(d.rascunho.recorte.produto_id, sal.id);
+    const troca = await cartao('relatorio', [{ op: 'recortar', recorte: { produto_id: racao.id } }], { id: d.id });
+    assert.equal(linhas(troca.acao)['Só de'], 'Produto: Sal mineral → Produto: Ração');
+    assert.equal(linhas(troca.acao).Também, undefined);
+
+    const filtrado = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Usos do sal' }, { op: 'escolher_dados', fonte: F }, { op: 'definir_colunas', colunas: ['c_produto_nome'] }, { op: 'definir_condicao', condicao: { ou: [{ campo: 'c_produto', op: 'em', valor: [sal.id, racao.id] }, { campo: 'c_produto', op: 'vazio' }] } }]);
+    assert.equal(linhas(filtrado.acao).Filtro, 'Insumo é um de Sal mineral e Ração ou Insumo está vazio', JSON.stringify(filtrado.volta));
+
+    for (const alteracoes of [[...DE_UM, { op: 'definir_nome', nome: 'Outro' }, { op: 'recortar', recorte: { produto_id: 'nao_existe' } }], [{ op: 'definir_nome', nome: 'X' }, { op: 'escolher_dados', fonte: F }, { op: 'definir_colunas', colunas: ['c_produto_nome'] }, { op: 'definir_condicao', condicao: { campo: 'c_produto', op: 'igual', valor: 'Sal mineral' } }]]) {
+      const { volta, acao } = await cartao('relatorio', alteracoes);
+      assert.deepEqual([acao, volta.problemas?.[0]?.codigo], [undefined, 'cadastro_nao_achado'], JSON.stringify(volta));
+    }
+
+    const regra = (id, rotulo) => [
+      { op: 'definir_dados', dados: { nome: 'Sal do mês' } }, { op: 'no_horario', hora: 7, mais_horas: [17], dias_do_mes: [1, 31] },
+      { op: 'olhar_dados', fonte: 'cadastros.produtos', recorte: { produto_id: sal.id } }, { op: 'definir_condicao', condicao: { campo: 'nome', op: 'nao_vazio' } },
+      { op: 'avisar', aviso: { titulo: 'Conferir o sal', texto: '{nome}' } }, { op: 'propor', proposta: { titulo: 'Uso de {nome}', operacao: OP, corpo: { c_produto: { id, rotulo } } } },
+    ];
+    const { volta, acao } = await cartao('automacao', regra(racao.id, 'ração'));
+    const l = linhas(acao);
+    assert.deepEqual([l.Quando, l['Só de'], l['Preenche Insumo (ação 2)']], ['dia 1 e 31 de cada mês, às 07h e 17h', 'Produto: Sal mineral', 'Ração'], JSON.stringify([volta, acao?.linhas]));
+    assert.ok(![sal.id, racao.id].some((t) => JSON.stringify(acao.linhas).includes(t)), JSON.stringify(acao.linhas));
+    assert.equal((await cartao('automacao', regra('nao_existe', 'Ração'))).volta.problemas?.[0]?.codigo, 'cadastro_nao_achado');
+    const trocado = (await cartao('automacao', regra(racao.id, 'Sal mineral'))).volta.problemas?.[0];
+    assert.deepEqual([trocado?.codigo, /é de "Ração", e não de "Sal mineral"/.test(trocado?.mensagem)], ['cadastro_trocado', true]);
   });
 
   test('quem não é administrador não monta automação', async () => {
@@ -360,6 +453,7 @@ test('a conta escrita como se lê', () => {
     [{ op: 'dividir', args: [{ op: 'multiplicar', args: [c('a'), c('b')] }, c('d')] }, 'A × B ÷ D'],
     [{ op: 'arredondar', args: [c('a')], casas: 2 }, 'A, arredondado para 2 casas decimais'], [{ op: 'percentual', args: [c('a'), c('b')] }, 'A em % de B'],
     [{ agregar: 'soma', tabela: 'itens', valor: c('a') }, 'soma de A'], [{ agregar: 'soma', tabela: 'itens', valor: c('a'), onde: { campo: 'b', op: 'vazio' } }, 'soma de A, só quando a condição valer'], [{ op: 'dias_entre', args: [c('a'), { hoje: true }] }, 'dias entre A e hoje'], [{ op: 'somar_dias', args: [c('a'), { valor: '30' }] }, 'A mais 30 dias'],
+    [{ op: 'somar_dias', args: [c('a'), { valor: '-1' }] }, 'A menos 1 dia'], [{ op: 'somar_dias', args: [c('a'), { op: 'negativo', args: [c('b')] }] }, 'A menos B dias'],
   ];
   for (const [no, texto] of casos) assert.equal(ler(no), texto);
 });

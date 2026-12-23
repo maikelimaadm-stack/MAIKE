@@ -14,6 +14,7 @@
  *   subtotais (do primeiro grupo), totais, limite (só as primeiras linhas; o total continua sendo de tudo)
  *   indicadores: até 6 oficiais, no mesmo período, no alto do relatório
  *   grafico?: { tipo, colunas }   o mesmo resultado desenhado (`grafico.js`)
+ *   indicador?: { coluna, meta? }   o total desta coluna entra na lista de indicadores (`indicador.js`)
  *   painel?: true   aparece no painel dessa lista de dados, para quem pode abrir
  *
  * Quem abre vê com a própria permissão: a coluna que ela não vê sai, e o relatório que filtra ou agrupa por ela é recusado.
@@ -22,132 +23,31 @@ import { AGREGACOES, TIPOS_COMPARACAO, agregacoesDoTipo, ehNumerico, validarCond
 import { camposDoMotor, conferirLeitura, doMapa, limitaData, nomeDoRecorte } from '../leitura.js';
 import { grandezaDoCampo } from '../campos.js';
 import { conferirGrafico } from './grafico.js';
+import { conferirIndicador } from './indicador.js';
+import {
+  DERIVADAS, LIMITES_DO_CRUZAMENTO, TOTAIS_DA_LISTA, agrupado, bemFormada, camposDasColunas, citados, colunasDoRelatorio, depoisDaOrdem, especieDa, idDoGrupo, seSoma,
+} from './colunas.js';
 
+export {
+  CASAS_DA_MEDIA, DERIVADAS, LIMITES_DO_CRUZAMENTO, TOTAIS_DA_LISTA, agrupado, camposDasColunas, citados, colunasDoRelatorio, comMoeda, contaDasLinhas, depoisDaOrdem, especieDa, formulaDaColuna, idDoGrupo, seSoma,
+} from './colunas.js';
+
+/** @typedef {import('../automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('../automacoes/definicao.js').Problema} Problema @typedef {import('./colunas.js').ColunaPronta} ColunaPronta */
 export const FORMATO_RELATORIO = 1;
 export const TIPO_RELATORIO = 'relatorio';
 export const PARTES_DA_DATA = Object.freeze(['dia', 'mes', 'ano']);
 export const SENTIDOS = Object.freeze(['cresce', 'decresce']);
 export const LIMITES_RELATORIO = Object.freeze({ colunas: 40, grupos: 5, ordenar: 5, indicadores: 6, nome: 120, titulo: 60, texto: 600, linhas: 10_000, casas: 6 });
-/** Totais que uma coluna da lista aceita. */
-export const TOTAIS_DA_LISTA = Object.freeze(['soma', 'media', 'minimo', 'maximo', 'contagem']);
-/** Colunas que nascem de outra coluna. */
-export const DERIVADAS = Object.freeze(['percentual', 'acumulado', 'anterior', 'variacao']);
-/** Casas da média de um campo que não tem casas (cabeças, dias). */
-export const CASAS_DA_MEDIA = 2;
-const ESPECIES = Object.freeze(['campo', 'conta', 'formula', ...DERIVADAS]);
-const MOEDA = '__moeda';
 const NIVEIS = 40;
-const ID = /^[a-z][a-z0-9_]{0,39}$/;
 
-/**
- * @typedef {import('../automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('../automacoes/definicao.js').Problema} Problema
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, por?: string, grupo?: boolean, campo?: string, total?: string, composta?: boolean, porcento?: 'parte'|'variacao' }} ColunaPronta  `porcento`: o número é uma porcentagem, e de quê
- */
 const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const lista = (/** @type {any} */ v) => (Array.isArray(v) ? v : []);
 
 /** @param {string} [nome] */
 export const relatorioVazio = (nome = '') => ({ formato: FORMATO_RELATORIO, tipo: TIPO_RELATORIO, nome, descricao: '', fonte: null, periodo: null, comparar: null, recorte: {}, se: null, grupos: [], colunas: [], ordenar: [], subtotais: false, totais: true, limite: null, indicadores: [] });
 
-/** O que uma coluna é: `campo`, `conta`, `formula`, `percentual`… @param {any} c */
-export const especieDa = (c) => {
-  const achadas = ESPECIES.filter((k) => c?.[k] !== undefined && !(k === 'campo' && c.conta !== undefined));
-  return achadas.length === 1 ? achadas[0] : null;
-};
-const TEXTOS = Object.freeze(['nome', 'campo', 'peso', 'conta', 'total', ...DERIVADAS]);
-/** Tem a forma de uma coluna: id e uma coisa só, com texto onde é texto. O id não pode ser nome que o JavaScript já usa. @param {any} c */
-const bemFormada = (c) => ehObjeto(c) && especieDa(c) !== null && typeof c.id === 'string' && ID.test(c.id) && !(c.id in Object.prototype) && !c.id.endsWith(MOEDA)
-  && TEXTOS.every((k) => c[k] === undefined || typeof c[k] === 'string') && (c.formula === undefined || ehObjeto(c.formula));
-/** Os campos que uma fórmula ou condição cita. @param {any} no @param {Set<string>} [achados] @returns {Set<string>} */
-export const citados = (no, achados = new Set()) => {
-  if (no && typeof no === 'object') { if (typeof no.campo === 'string') achados.add(no.campo); Object.values(no).forEach((x) => citados(x, achados)); }
-  return achados;
-};
-/** As colunas que só se conhecem depois da ordem das linhas: o acumulado e o que sai dele. @param {any[]} colunas @returns {Set<string>} */
-export const depoisDaOrdem = (colunas) => {
-  /** @type {Set<string>} */
-  const r = new Set();
-  for (const c of colunas) if (c?.acumulado !== undefined || DERIVADAS.some((k) => r.has(c?.[k])) || (c?.formula !== undefined && [...citados(c.formula)].some((x) => r.has(x)))) r.add(c.id);
-  return r;
-};
-/** Só o que se soma tem parte do total e acumulado: média de médias não é nada. @param {any[]} colunas @param {string} id @returns {boolean} */
-export const seSoma = (colunas, id) => {
-  const c = colunas.find((x) => x?.id === id);
-  if (c?.conta !== undefined) return c.conta === 'soma' || c.conta === 'contagem';
-  const de = c?.percentual ?? c?.acumulado ?? c?.anterior;
-  return de !== undefined ? seSoma(colunas.slice(0, colunas.indexOf(c)), de) : c?.formula !== undefined;
-};
 /** Fundo demais: nenhuma definição de gente chega perto, e quem desce sem limite derruba o servidor. @param {any} no @param {number} [resta] @returns {boolean} */
 const fundoDemais = (no, resta = NIVEIS) => Boolean(no) && typeof no === 'object' && (resta === 0 || Object.values(no).some((x) => fundoDemais(x, resta - 1)));
-
-/** Uma conta sobre a lista `linhas`. @param {string} conta @param {any} valor  fórmula da linha @param {any} [peso] */
-export const contaDasLinhas = (conta, valor, peso) => (conta === 'contagem' ? { agregar: 'contagem', tabela: 'linhas' } : { agregar: conta, tabela: 'linhas', valor, ...(conta === 'media_ponderada' ? { peso } : {}) });
-/** A conta de uma coluna de grupo. @param {any} c */
-export const formulaDaColuna = (c) => contaDasLinhas(c.conta, { campo: c.campo }, { campo: c.peso });
-/** O campo da linha que leva o grupo: a data por mês é outro valor que a data. @param {{ campo: string, por?: string }} g */
-export const idDoGrupo = (g) => (g.por && g.por !== 'dia' ? `${g.campo}_${g.por}` : g.campo);
-
-/** Para uma conta entre colunas: a moeda de cada coluna de dinheiro vai em `<coluna>__moeda`, para real nunca se juntar com dólar. */
-export const comMoeda = (/** @type {string} */ id) => `${id}${MOEDA}`;
-/** @param {ColunaPronta[]} colunas */
-export const camposDasColunas = (colunas) => camposDoMotor(colunas.filter((c) => !c.grupo).map((c) => (grandezaDoCampo(/** @type {any} */ (c)).dinheiro ? { ...c, unidade_de: comMoeda(c.id) } : c)));
-
-const DA_CONTA = Object.freeze(/** @type {Record<string, string>} */ ({ soma: 'soma', media: 'média', media_ponderada: 'média ponderada', minimo: 'menor', maximo: 'maior', contagem_distinta: 'quantos diferentes' }));
-/** O título de quem não escreveu um. @param {any} c @param {string|null} especie @param {string|undefined} de  o nome do campo ou da coluna de origem */
-const tituloPadrao = (c, especie, de) => {
-  if (especie === 'conta') return c.conta === 'contagem' ? 'Quantos' : `${de ?? c.campo} (${DA_CONTA[c.conta] ?? c.conta})`;
-  if (especie === 'percentual') return `${de} (% do total)`;
-  if (especie === 'variacao') return `${de} (variação %)`;
-  return especie === 'acumulado' ? `${de} (acumulado)` : especie === 'anterior' ? `${de} (antes)` : de ?? c.id;
-};
-
-const doCampo = (/** @type {CampoVisto} */ c) => Object.fromEntries(['tipo', 'casas', 'grandeza', 'unidade', 'unidade_de', 'opcoes_da_pessoa'].flatMap((k) => (/** @type {any} */ (c)[k] === undefined || /** @type {any} */ (c)[k] === null ? [] : [[k, /** @type {any} */ (c)[k]]])));
-
-/**
- * As colunas prontas para calcular e mostrar, na ordem da tela: primeiro os grupos, depois as colunas. O que não se
- * entende fica de fora (a conferência diz por quê).
- * @param {any} doc @param {OQueExiste} existe @returns {ColunaPronta[]}
- */
-export const colunasDoRelatorio = (doc, existe) => {
-  const fonte = doMapa(existe.fontes, doc?.fonte);
-  if (!fonte) return [];
-  const daFonte = camposDoMotor(fonte.campos);
-  const achar = (/** @type {any} */ id) => fonte.campos.find((c) => c.id === id);
-  /** @type {ColunaPronta[]} */
-  const prontas = lista(doc.grupos).flatMap((g) => {
-    const c = achar(g?.campo);
-    return c ? [{ id: idDoGrupo(g), nome: c.nome, grupo: true, campo: c.id, .../** @type {any} */ (doCampo(c)), ...(g.por ? { por: g.por } : {}) }] : [];
-  });
-  const emGrupo = lista(doc.grupos).length > 0 || lista(doc.colunas).some((c) => c?.conta !== undefined);
-  for (const c of lista(doc.colunas)) {
-    if (!bemFormada(c)) continue;
-    const especie = /** @type {string} */ (especieDa(c));
-    const base = { id: c.id, nome: c.nome || tituloPadrao(c, especie, achar(c.campo)?.nome ?? prontas.find((x) => x.id === c[especie])?.nome) };
-    if (especie === 'campo') { const de = achar(c.campo); if (de) prontas.push({ ...base, campo: de.id, .../** @type {any} */ (doCampo(de)), ...(c.total ? { total: c.total } : {}) }); continue; }
-    if (especie === 'conta') {
-      const de = achar(c.campo);
-      const r = validarFormula(formulaDaColuna(c), { campos: { linhas: { tipo: 'tabela', campos: daFonte } } });
-      if (!r.ok) continue;
-      prontas.push({ ...base, tipo: /** @type {string} */ (r.tipo), grandeza: r.grandeza, ...(r.tipo === 'decimal' ? { casas: de?.casas ?? CASAS_DA_MEDIA } : {}), ...(de?.unidade_de && !c.conta.startsWith('contagem') ? { unidade_de: de.unidade_de } : {}) });
-      continue;
-    }
-    if (especie === 'formula') {
-      const r = validarFormula(c.formula, { campos: emGrupo ? camposDasColunas(prontas) : daFonte });
-      if (!r.ok) continue;
-      // O dobro de um saldo continua em quilo ou litro, o da linha. Litro por hora misturado não tem nome: não se acumula.
-      const marcas = Object.entries(r.marcas);
-      const daLinha = marcas.length === 1 && marcas[0][1] === 1 && !Object.keys(r.grandeza ?? {}).length ? marcas[0][0] : null;
-      const casas = c.casas ?? (r.grandeza?.dinheiro ? 4 : 2);
-      prontas.push({ ...base, tipo: /** @type {string} */ (r.tipo), grandeza: r.grandeza, ...(r.tipo === 'decimal' ? { casas } : {}), ...(daLinha ? { unidade_de: daLinha } : {}), ...(marcas.length && !daLinha ? { composta: true } : {}), ...(c.total ? { total: c.total } : {}) });
-      continue;
-    }
-    const de = prontas.find((x) => x.id === c[especie] && !x.grupo);
-    if (!de) continue;
-    if (especie === 'percentual' || especie === 'variacao') prontas.push({ ...base, tipo: 'decimal', casas: c.casas ?? 1, porcento: especie === 'variacao' ? 'variacao' : 'parte' });
-    else prontas.push({ ...de, ...base });
-  }
-  return prontas;
-};
 
 /** Campos da fonte que o relatório lê. @param {any} doc @param {(id: string) => CampoVisto|undefined} achar @returns {string[]} */
 export const camposUsados = (doc, achar) => {
@@ -162,8 +62,6 @@ export const camposUsados = (doc, achar) => {
   for (const id of [...usados]) { const u = achar(id)?.unidade_de; if (u) usados.add(u); }
   return [...usados].filter((id) => achar(id)).sort();
 };
-/** Uma linha por grupo (ou uma só, com o total de tudo)? @param {any} doc */
-export const agrupado = (doc) => lista(doc?.grupos).length > 0 || lista(doc?.colunas).some((c) => c?.conta !== undefined);
 
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
@@ -181,7 +79,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
 
   if (!ehObjeto(doc) || doc.tipo !== TIPO_RELATORIO || doc.formato !== FORMATO_RELATORIO) { barra('formato', '', 'não é um relatório deste formato'); return fim(); }
   if (fundoDemais(doc)) { barra('limite', '', 'o relatório tem partes dentro de partes demais'); return fim(); }
-  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel'], '');
+  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador', 'cruzar'], '');
   for (const k of ['icone', 'categoria']) if (doc[k] !== undefined && (typeof doc[k] !== 'string' || doc[k].length > lim.titulo)) barra('formato', k, `${k}: um texto de até ${lim.titulo} letras`);
   if (typeof doc.nome !== 'string') barra('formato', 'nome', 'o nome deve ser texto');
   else if (!doc.nome.trim()) falta('falta', 'nome', 'falta o nome');
@@ -292,6 +190,16 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
     else if (soDepois.has(o.coluna)) falta('ordenar', `ordenar[${i}]`, 'o acumulado depende da ordem: ordene por outra coluna');
   });
   if (doc.grafico !== undefined && doc.grafico !== null) conferirGrafico(doc.grafico, doc, colunasDoRelatorio(doc, existe), { barra, falta });
+  if (doc.indicador !== undefined && doc.indicador !== null) conferirIndicador(doc, existe, { barra, falta });
+  if (doc.cruzar !== undefined && doc.cruzar !== null) {
+    const { cruzar } = doc;
+    if (typeof cruzar !== 'string') barra('formato', 'cruzar', 'cruzar é o id de um dos grupos');
+    else if (!doc.grupos.some((/** @type {any} */ g) => ehObjeto(g) && idDoGrupo(g) === cruzar)) falta('cruzar', 'cruzar', 'para virar colunas, o campo precisa estar entre os grupos');
+    else if (doc.grupos.length < 2) falta('cruzar', 'cruzar', 'diga também uma linha para cada quê: só um grupo não cruza com nada');
+    if (doc.subtotais === true) falta('cruzar', 'subtotais', 'cruzado, o total de cada linha já está na última coluna: tire o subtotal');
+    if (soDepois.size) falta('cruzar', 'colunas', 'o acumulado depende da ordem das linhas e não cruza: tire esta coluna');
+    if (doc.colunas.length > LIMITES_DO_CRUZAMENTO.medidas) falta('cruzar', 'colunas', `cruzado, cabem até ${LIMITES_DO_CRUZAMENTO.medidas} números em cada coluna`);
+  }
   if (doc.subtotais === true && doc.grupos.length < 2) falta('grupo', 'subtotais', 'subtotal pede dois grupos ou mais');
   doc.indicadores.forEach((/** @type {any} */ id, /** @type {number} */ i) => {
     if (typeof id !== 'string') barra('formato', `indicadores[${i}]`, 'o indicador é um código');
@@ -333,5 +241,6 @@ export const paraQuemAbre = (doc, existe) => {
   // O gráfico segue as colunas que ficaram; sem nenhuma, sobra a tabela.
   const desenha = lista(doc.grafico?.colunas).filter((id) => !fora.has(id));
   const grafico = doc.grafico ? { grafico: desenha.length ? { ...doc.grafico, colunas: desenha } : null } : {};
-  return { doc: escondidas ? { ...doc, colunas, indicadores, ...grafico, ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
+  const proprio = doc.indicador && fora.has(doc.indicador.coluna) ? { indicador: null } : {};
+  return { doc: escondidas ? { ...doc, colunas, indicadores, ...grafico, ...proprio, ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
 };

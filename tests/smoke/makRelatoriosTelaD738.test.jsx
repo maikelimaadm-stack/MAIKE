@@ -28,6 +28,7 @@ beforeEach(async () => {
   segurar = null;
   backend = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
+    if (req.path === '/bens-patrimoniais') return { status: 200, body: { items: [{ id: 'bem-1', nome: 'TRATOR 01' }], has_more: false, next_cursor: null } };
     const r = await servidor.responder(req);
     await segurar?.(req);
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
@@ -512,7 +513,95 @@ describe('exportar as listas', () => {
   });
 });
 
+describe('publicar de novo o que é só dela (D-PROD-807)', () => {
+  const publicar = async (trocar) => {
+    await clicar(await screen.findByTestId('relatorio-publicar'));
+    const janela = within(await screen.findByTestId('relatorio-janela-publicar'));
+    if (trocar !== undefined) { await janela.findByTestId('relatorio-ja-existe'); if (!trocar) await clicar(janela.getByRole('switch', { name: 'Trocar o que já existe' })); }
+    await clicar(janela.getByTestId('relatorio-confirmar-publicar'));
+    await waitFor(() => expect(endereco()).toMatch(/relatorio=d%3A/));
+  };
+  const guardado = async () => { await clicar(await screen.findByTestId('relatorio-guardar')); await waitFor(() => expect(endereco()).toMatch(/relatorio=g%3A/)); return endereco(); };
+  it.each([[true, 1], [false, 2]])('trocar o que já existe: %s', async (trocar, quantos) => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    const meu = await guardado();
+    await publicar();
+    cleanup();
+    await abrirTela(`/makstudio${meu}`);
+    await screen.findByTestId('relatorio-detalhe');
+    await publicar(trocar);
+    const todas = await servidor.defs.listar(servidor.EU);
+    expect(todas).toHaveLength(quantos);
+    expect(todas.every((d) => d.situacao === 'publicado')).toBe(true);
+    expect(servidor.meus.size).toBe(1);
+  });
+  it('trocado mas não publicado, por queda da internet: tentar de novo segue de onde parou', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    const meu = await guardado();
+    await publicar();
+    cleanup();
+    await abrirTela(`/makstudio${meu}`);
+    await screen.findByTestId('relatorio-detalhe');
+    // Uma mudança, para a troca ter o que gravar.
+    await aba('Montar');
+    await clicar(screen.getAllByRole('switch', { name: /Mostrar no painel/ })[0]);
+    await clicar(await screen.findByTestId('relatorio-publicar'));
+    const janela = within(await screen.findByTestId('relatorio-janela-publicar'));
+    await janela.findByTestId('relatorio-ja-existe');
+    cair = (req) => req.method === 'POST' && req.path.endsWith('/publicar');
+    servidor.gravacoes.length = 0;
+    await clicar(janela.getByTestId('relatorio-confirmar-publicar'));
+    await waitFor(() => expect(cair).toBeNull());
+    await noDialogo('Entendi');
+    await publicar(true);
+    expect(servidor.gravacoes.filter((g) => g.includes('rascunho'))).toHaveLength(1);
+    expect(await servidor.defs.listar(servidor.EU)).toHaveLength(1);
+  });
+});
+
+describe('de uma máquina só (D-PROD-809)', () => {
+  it('escolhe a máquina na aba de montar, e a tabela e os indicadores são pedidos só dela', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    await aba('Montar');
+    await escolherNoMenu('relatorio-so-de-mais', 'Máquina ou bem');
+    await clicar(await screen.findByTestId('relatorio-so-de-bem_id'));
+    await clicar(await screen.findByText('TRATOR 01'));
+    await aba('Ver');
+    await waitFor(() => expect(servidor.pedidos.at(-1).documento.recorte).toEqual({ bem_id: 'bem-1' }));
+  });
+});
+
 describe('os indicadores', () => {
+  it('de uma máquina só: escolhe na janela, e o valor é o dela, no mesmo período', async () => {
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    const custo = await naLista('Custo de combustível');
+    await act(async () => { fireEvent.doubleClick(custo); });
+    await clicar(within(await screen.findByTestId('indicador-janela')).getByTestId('indicador-bem_id'));
+    await clicar(await screen.findByText('TRATOR 01'));
+    await waitFor(() => expect(backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').at(-1).query).toMatchObject({ ids: 'patrimonio.custo_combustivel', bem_id: 'bem-1' }));
+    expect(backend.chamadas.at(-1).query.periodo).toBeUndefined();
+    await waitFor(() => expect(texto(screen.getByTestId('indicador-janela'))).toContain('R$ 23.363,00'));
+  });
+  it('escolher o período já traz quantos dias, e vale para todos', async () => {
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    await naLista('Custo de combustível');
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Escolher o período' }), 'Últimos 180 dias');
+    await waitFor(() => expect(backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').at(-1).query).toMatchObject({ periodo: 'ultimos_dias', dias: '180' }));
+    await waitFor(async () => expect(texto(await naLista('Custo de combustível'))).toContain('Últimos 180 dias'));
+  });
+  it('tirar as datas volta ao período de cada um', async () => {
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    await naLista('Custo de combustível');
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Escolher o período' }), 'Escolher as datas');
+    const ultimo = () => backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').at(-1).query;
+    await waitFor(() => expect(ultimo().periodo).toBe('intervalo'));
+    await clicar(screen.getByRole('button', { name: 'Tirar filtro de Datas' }));
+    await waitFor(async () => expect(texto(await naLista('Custo de combustível'))).toContain('Últimos 90 dias'));
+    expect(screen.queryByRole('button', { name: 'Tirar filtro de Datas' })).toBeNull();
+  });
   it('o aviso do valor aparece na lista e por extenso na janela', async () => {
     servidor = criarServidorDosRelatorios({ doIndicador: { 'patrimonio.custo_combustivel': { avisos: [{ codigo: 'PERIODO_COMECA_EM', desde: '2026-11-03' }] } } });
     await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
@@ -525,10 +614,12 @@ describe('os indicadores', () => {
     await abrirTela();
     await clicar(await screen.findByRole('radio', { name: 'Indicadores' }));
     const custo = await naLista('Custo de combustível');
-    expect(texto(custo)).toContain('MáquinasR$ 23.363,00R$ 22.915,00+2,0%');
+    expect(texto(custo)).toContain('MáquinasR$ 23.363,00Últimos 90 diasR$ 22.915,00+2,0%');
     expect(custo.querySelector('.is-ruim')).not.toBeNull();
     expect((await naLista('Recebido no período')).querySelector('.is-bom')).not.toBeNull();
     expect((await naLista('Pago no período')).querySelector('.is-bom, .is-ruim')).toBeNull();
+    // Sem escolha, cada um vem no período dele, e a coluna diz qual (D-PROD-807).
+    expect(backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').every((c) => !c.query.periodo)).toBe(true);
     // Até 20 por pedido.
     const pedidos = backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').map((c) => c.query.ids.split(',').length);
     expect(pedidos).toEqual([20, Object.keys(servidor.existe.indicadores).length - 20]);

@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 export default function PassoGravar({ mesa }) {
   const celular = useCelular();
   const { importacao, situacao, ocupada, esperando } = mesa;
-  const { gravadas, por_gravar: faltam, repetidas, com_erro: erros, recusadas } = importacao.relatorio;
+  const { gravadas, atualizadas = 0, iguais = 0, por_gravar: faltam, repetidas, com_erro: erros, recusadas } = importacao.relatorio;
   const total = gravadas + faltam;
   const parte = total ? Math.round((gravadas / total) * 100) : 0;
   const fora = repetidas + erros + recusadas;
@@ -34,6 +34,8 @@ export default function PassoGravar({ mesa }) {
           { rotulo: t("importer.gravadas", "Gravadas"), valor: gravadas, tom: "bom" }, { rotulo: celular ? t("importer.repetidas", "Repetidas") : t("importer.jaExistiam", "Já existiam ou repetidas"), valor: repetidas }, { rotulo: t("importer.comErro", "Com erro"), valor: erros + recusadas, tom: "ruim" },
         ]} />
       )}
+      {atualizadas > iguais ? <Nota>{t("importer.mudaram", { one: "{{count}} mudou quem já estava no cadastro.", other: "{{count}} mudaram quem já estava no cadastro." }, { count: atualizadas - iguais })}</Nota> : null}
+      {iguais ? <Nota>{t("importer.jaEstavamIguais", { one: "{{count}} já estava igual: nada mudou nela.", other: "{{count}} já estavam iguais: nada mudou nelas." }, { count: iguais })}</Nota> : null}
       {nota ? <Nota>{nota}</Nota> : null}
     </div>
   );

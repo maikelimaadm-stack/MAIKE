@@ -17612,6 +17612,43 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-833 — O MAK IA lê inteiro o que pode usar, seja quantos controles a conta tiver
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-751, D-PROD-780, D-PROD-808, D-PROD-832
+
+- **O erro:** cada controle publicado põe na conversa uma lista de dados, três fatos ou mais e um lançamento. Com cinco controles, a resposta da automação passava do limite e era cortada no meio: sumiam as listas de dados, os operadores e o que não dá para fazer, e a IA montava sem ver. No módulo, isso acontecia perto de quarenta.
+- **Agora cabe sempre** (`oQueCabe.js`): primeiro o mesmo em menos letras, uma linha por item, com os três fatos de um controle juntos; depois saem os exemplos; por último as listas mais longas encolhem, e a resposta diz de qual veio quanto.
+- **O que não veio se acha:** `vocabulario_construcao` ganhou `procurar`, por parte do nome, sem acento nem plural. Com o id de uma definição, acha também os campos dela, por inteiro. O corte calado em sessenta itens saiu.
+- **Pelo nome, também no relatório e na automação** (`peloNomeDaPlataforma.js`): lista de dados, fato, indicador, campo, opção ("Morte"), campo do lançamento pronto e o que o próprio pedido batizou. Só quando um, e só um, tem aquele nome. Vale também na conta que não se guarda.
+- **Como se fala:** "mês passado", "últimos 7 dias"; a conta do grupo sem id; título que cita um campo é um aviso por registro.
+- **Qualquer consulta da conversa:** passando do teto, a lista volta com menos itens inteiros e o total de verdade, e o texto longo com o maior começo que cabe. Antes a resposta era partida no meio. O mesmo corte, do outro provedor, dizia um total menor quando a lista era cortada mais de uma vez, e deixava só 500 letras de um procedimento.
+- **O catálogo:** os fatos viram `{ tipo: descrição }`, e ele volta a ter folga.
+- **No cartão:** "Junta por" diz a conta de cada coluna (soma de Cabeças), e não só o nome dela.
+- **Reversão:** reverter o commit. Nada guardado muda de formato.
+- **Testes:** `assistenteVocabularioDoTamanho`, `assistenteConstrutorPlataforma`, `assistenteOpenAILeitura`, com IA simulada.
+
+## D-PROD-832 — Nada do que o MAK IA pede ao Studio some calado
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-762, D-PROD-780, D-PROD-810
+
+- **Contexto:** a alteração escrita com algo fora do lugar era aceita sem ele. Um filtro solto ao lado do nome da operação dava um relatório sem filtro, e um "obrigatório" ao lado do campo dava um campo que não era, com um cartão que parecia certo.
+- **Decisão:** cada alteração tem a lista do que leva. O que sobra ou falta volta à IA com o nome, sem cartão. Vale para relatório, automação, módulo, aplicativo e campos novos de um cadastro.
+- **Decisão, o que se acerta:** só o que não deixa dúvida: condição solta ou em lista, período pelo nome, ordem pela coluna, "07:00" e "segunda-feira", e o que muda num campo escrito ao lado dele. Hora quebrada não vira outra hora: volta.
+- **Decisão, pelo nome:** no controle, campo, cadastro, tipo e grupo podem vir pelo nome que a pessoa lê ("Talhão", "Preço"). Só quando um, e só um, tem aquele nome; dentro de um item, o campo do item vem primeiro. O nome que serve para dois volta à IA.
+- **Junto:** no cartão, a opção de uma condição sai com o nome do próprio campo, mesmo quando dois campos têm opções de mesmo código; casas com vírgula e dia por extenso (01/12/2026).
+- **Testes:** `assistenteConstrutorPlataforma`, `assistenteStudioCompleto`. Um deles confere que toda alteração ensinada à IA está na lista e que o exemplo dela passa.
+
+## D-PROD-831 — O cadastro citado pelo código aparece pelo nome no cartão do MAK IA, e tem de existir
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-762, D-PROD-780, D-PROD-803, D-PROD-830
+
+- **Contexto:** um relatório "só do trator azul" saía no cartão como "Só de: Bem (código interno)"; na automação, o recorte nem aparecia. Num módulo criado, o cadastro que já vem preenchido saía como "preenchido", e a regra que compara um cadastro mostrava o código dele. A pessoa confirmava sem saber de qual.
+- **Decisão:** o servidor lê o nome no banco, na fazenda da conversa e com a permissão da pessoa, e escreve no cartão: recorte, condição, valor que já vem e o que a automação deixa pronto. O nome que a IA escreve ao lado do código não vai para o cartão.
+- **Decisão:** código que não é de nenhum cadastro, ou que é de outro que não o que a IA disse, volta para ela com o motivo, sem cartão. O que já estava guardado não barra uma mudança: a definição vale para a conta e pode citar o cadastro de outra fazenda; aparece como "não encontrado nesta fazenda".
+- **Junto:** número e data que já vêm no campo saem como se escreve aqui (1,5; 23/12/2026), e o campo de várias escolhas aceita as opções pelo nome.
+- **R10:** a leitura usa a mesma porta e a mesma permissão das telas; nada muda em quem pode.
+- **Testes:** `assistenteConstrutorPlataforma`, `assistenteStudioCompleto`.
+
 ## D-PROD-830 — A conversa do MAK IA usa o que relatórios e automações ganharam
 
 **Data:** 2026-12-23 · **Tipo:** servidor e texto de um cartão, sem migração · **Base:** D-PROD-780, D-PROD-798, D-PROD-799, D-PROD-803, D-PROD-813
@@ -17782,6 +17819,32 @@ Sem migração.
 - **"Entre" com os valores trocados** é acusado ao montar automação, relatório ou módulo. O que já está publicado assim continua abrindo, e como antes não acontece.
 - **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.
 
+## D-PROD-840 — O indicador que a pessoa cria
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração (a tela vem depois) · **Base:** D-PROD-732, D-PROD-738, D-PROD-800
+
+- **Decisão, sem definição nova:** um indicador próprio é um relatório com a chave `indicador: { coluna, meta? }`, como o painel é um relatório com `painel: true`. O número é o total daquela coluna, com o filtro, o recorte e o período do relatório, e nunca discorda dele. Publicar, versionar e dar permissão são os do relatório.
+- **Que coluna serve:** a que tem um total: conta (soma, média, quantos), conta entre colunas, ou coluna da lista com total. Parte do total, acumulado, variação e conta com "se" entre colunas não servem, e a conferência diz.
+- **Quem vê:** o publicado vale para quem abre o relatório naquela fazenda e entra na lista, no alto dos relatórios e nas automações. O guardado só para a pessoa aparece só na lista dela.
+- **Meta:** `ate` (não passar) ou `a_partir` (chegar lá), no período do próprio indicador. Com outro período escolhido, separado por uma máquina, produto ou depósito, ou em outra moeda, a meta não se mostra. Meta zero ou negativa não tem porcentagem. A automação ganha o campo Meta ("valor maior que a meta"), e quem o cita fica no período do relatório: publicar com outro é recusado, e a que já roda para com o motivo.
+- **Unidades:** quilo com litro não dá um número. Quem recusa é o motor, como no relatório: o zero e a contagem não contam como outra unidade. O cálculo só acha a unidade a mostrar.
+- **Comparação:** a mesma do relatório: o mês que ainda corre compara com o mesmo trecho de antes, a não ser que já haja registro para a frente. Litro contra quilo não se compara. O relatório cujo período não tem anterior (começa no ano 1026) fica sem comparação, e não derruba os outros da lista.
+- **Limite aceito:** quem monta uma automação vê os indicadores de qualquer fazenda do cliente, como já é com os módulos. Se o relatório não chega à fazenda em que ela roda, ela para e diz por quê.
+- **Aviso antigo não muda de dono:** o relatório pode trocar de lista sem mudar de código. O aviso e a proposta guardam, junto do código do indicador, a marca dos dados que a conta usou; se os dados mudam, os avisos de antes deixam de aparecer, em vez de abrir com a permissão dos dados novos.
+- **Meta com casas:** vale também para o que se conta inteiro ("1,5").
+- **Rotas:** `GET /plataforma/indicadores` aceita `empresa_id`, e com ela traz os da pessoa. Sem ela, responde como antes.
+- **Reversão:** reverter o commit; a chave fica no documento e volta a ser recusada só ao montar. **Testes:** `plataformaIndicadorDaPessoa`, contra PostgreSQL.
+
+**A tela (2026-12-23):**
+
+- **Onde se cria:** "Novo", na lista de indicadores, ou a chave "Usar como indicador" na etapa 3 do relatório, com "O total de", "Meta" e "Valor da meta". Guardar e publicar são os do relatório.
+- **Agrupar não perde o indicador:** ele passa para a coluna que mede o mesmo, com a meta. Se nenhuma mede, fica o primeiro total, sem ela.
+- **Lista:** a coluna Meta só existe para quem tem um indicador com meta, e não some no meio de uma busca. Cor só onde o sentido é certo: passou do "não passar de", ou chegou no "chegar a".
+- **Relatório pesado:** os criados são pedidos à parte dos do sistema, de cinco em cinco. O que não responde fica sem valor, com o motivo, e o resto da lista aparece.
+- **Trocar o de todos depois de uma queda:** se a troca já foi guardada e a publicação caiu, tentar de novo segue de onde parou (D-PROD-807).
+- **"Só de um" sem o Estoque:** quem vê o cadastro, mas não o Estoque, escolhe da lista do cadastro. Com um produto escolhido, a lista de depósitos nunca vem inteira, porque só valem os que têm o produto (D-PROD-809).
+- **Testes:** `makIndicadorProprioD840`, `makRelatoriosTelaD738`, `makSoDeUmD809`, e as fotos `mak-relatorios-indicador-meta` e `mak-relatorios-indicador-montar`.
+
 ## D-PROD-808 — Rebanho e Financeiro começam uma automação
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, D-PROD-731, D-PROD-798
@@ -17797,3 +17860,73 @@ Sem migração.
 - **De fora:** a compra de animais e a leitura de cocho, que ainda não têm fato próprio; a tarefa concluída, cuja trilha não a separa de outra mudança.
 - **Reversão:** reverter o commit. Regra publicada com um fato novo para de rodar e avisa quem cuida dela.
 - **Testes:** `automacoesDoRebanho`, contra PostgreSQL e pelas rotas do Mapa Geral.
+
+## D-PROD-807 — Simulação, indicadores, painéis e versões: o que a segunda revisão achou
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-734, 737, 738 e 800
+
+- **A simulação diz o que sabe:** por acontecimento, quem olha outros dados ou só deixa pronto lê quantas vezes teria rodado, e não "não teria avisado"; quem olha só o que acabou de acontecer lê os casos dos últimos dias, e não "se rodasse agora".
+- **Cada indicador no período dele:** a lista abre assim (natalidade em doze meses, litros por hora em noventa dias), e uma coluna diz o período. Escolher um período vale para todos. "Últimos dias" já vem com quantos. Na janela, dá para ver o de uma máquina, de um produto ou de um depósito só, onde a conta permite; com o produto escolhido, só os depósitos que têm aquele produto.
+- **Painel:** o guardado e o publicado com o mesmo nome aparecem uma vez, o da pessoa. O que olha para a frente, ou entre duas datas, fica no período dele, escrito no título. Enquanto refaz as contas, o número antigo aparece apagado. Erro tem "Tentar novamente", e a escolha da lista continua no alto.
+- **Publicar de novo o que é só dela** oferece trocar o de todos com o mesmo nome e os mesmos dados, como versão nova. Desligado, ficam os dois.
+- **A hora é a da fazenda** na lista, no histórico e nas versões das automações e dos relatórios.
+- **Histórico:** sem a lista carregada, não diz mais que nunca rodou; com cem, diz que há mais.
+- **Quem só vê** não ganha Voltar, Tirar de uso nem Arquivar (R10: o servidor já recusava).
+- **Reversão:** reverter o commit. **Testes:** `makSegundaRevisaoD807` e `makRelatoriosTelaD738`.
+- **Rebanho e Financeiro na tela (D-PROD-808):** os nomes dos fatos novos nos três idiomas, duas automações prontas (morte no rebanho, pagamento grande) e um relatório pronto (mortes por causa).
+
+## D-PROD-809 — De um só, e o que mudou desde uma versão
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-731, 732, 738 e 807
+
+- **"Só de um":** a automação e o relatório ganham o que o indicador já tinha: escolher uma máquina, um produto ou um depósito na lista. Vai no recorte que o servidor já aceitava, e só aparece onde a lista ou o indicador se separa por isso.
+- **Depósito com produto escolhido** lista só os que têm aquele produto, mesmo com saldo zero; trocar o produto tira o depósito que não o tem.
+- **Guarda-se o código, mostra-se o nome,** lido da lista do cadastro. Quem não vê o cadastro lê "O escolhido antes", e pode tirar.
+- **As listas são as de quem só vê o estoque:** produto e depósito vêm da consulta, e não das telas de lançar, que pediriam permissão de entrada ou de saída.
+- **A escolha não se perde** ao trocar o gatilho da automação, quando a lista continua a mesma.
+- **O que mudou:** nas versões de automações e relatórios, ver o que mudou desde uma delas até o rascunho, como nos módulos.
+- **Reversão:** reverter o commit; definição com recorte continua valendo.
+
+## D-PROD-816 — MAK Studio: o campo que é uma data tirada de outra
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-784, D-PROD-740
+
+- **Contexto:** a conta do Studio só dava número. Vencimento, fim da carência e próxima revisão eram digitados à mão, e ficavam errados quando a data de origem mudava.
+- **Decisão:** tipo novo `data_calculada` (base e índice de data), com a conta em `formula`. Usa o motor que já existe (`somar_dias`); nada é executado. Serve em módulo, dentro de um item e em campo a mais de cadastro. Filtra, ordena, entra em calendário, condição, relatório e automação como qualquer data.
+- **Montar:** "A partir de" (uma data do módulo), quantos dias (um número ou um campo) e se é antes ou depois. A janela mostra em palavras e com um exemplo. O dia de hoje não é oferecido como origem: a data mudaria a cada vez que se salva.
+- **Começar de onde se está:** no quadro, cada coluna em que se pode começar ganha um "+" (a opção da coluna, ou só a primeira etapa); no calendário, "Novo neste dia". Só para quem pode criar e preencher aquele campo.
+- **Recusas:** conta que não dá data (`conta_sem_data`), círculo, e valor que vem de fora. Data fora do calendário não grava e aponta o campo.
+- **Quantidade × preço é dinheiro:** a tela passa a gravar a conta assim, como a conversa e os modelos já faziam. Antes o total saía sem R$ e não servia ao Financeiro.
+- **Segunda volta de erros (35, todos com teste que falhava antes):** núcleo e servidor (13), montar (13), usar com e sem internet (9). Os graves: nome comprido com emoji no corte nunca gravava; valor de campo restrito e já retirado aparecia no efeito do registro; tipo trocado e campo retirado no mesmo rascunho passava pela publicação; abrir e salvar uma conta trocava a medida dela (R$ por m³ × R$, kg por t); pedido na conversa durante uma gravação sumia; ligação desligada se religava ao mudar os campos dela; registro com mais de 90 dias mudado sem internet perdia os outros campos na tela; foto ainda sendo preparada ficava de fora do Salvar; o nome de um registro guardado no aparelho podia mostrar um campo que virou restrito.
+- **Novas recusas:** campo retirado que mudou de tipo não publica (`retirado_mudado`); passar de etapa não apaga conta que deixa de fechar; caractere nulo e cursor adulterado são 400, e não erro do sistema; aprovar ou recusar um registro com mudança minha parada na fila pede para resolver antes, em vez de jogá-la fora.
+- **Em aberto, sem dano hoje:** o vínculo guarda o nome do dia, também quando o campo que dá esse nome vira restrito depois; módulo desativado ainda aparece para ser escolhido em outro; data com hora usa o relógio do aparelho na lista e o da fazenda no calendário.
+- **Alternativa recusada:** deixar o "Campo calculado" dar número ou data conforme a conta. Trocar a conta mudaria o tipo do que já está gravado.
+- **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
+- **Prova:** `makStudioDataCalculadaD816.test.jsx`, `makStudioNucleo.test.js`, `makStudioVoltaDoisNucleo.test.js`, `makStudioVoltaDoisMontar.test.jsx`, `makStudioVoltaDoisUso.test.jsx`, `makStudioVoltaDois.test.mjs`.
+
+## D-PROD-841 — Relatório cruzado
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-732, 738 e 799
+
+- **O que é:** um dos grupos vira colunas. "Custo por máquina, uma coluna para cada mês." O documento ganha a chave opcional `cruzar`, com o id de um dos grupos (`data_mes`). Sem ela, nada muda.
+- **Nenhuma conta nova:** cada célula, o total de cada linha e o total de cada coluna saem do mesmo montador, sobre as linhas dele. A média do total é a média de todos os registros, e nunca a média das médias. Litro com quilo e real com dólar continuam sem se juntar.
+- **Ordem e limite** são das linhas, pelo total delas. As colunas vêm na ordem do valor (os meses, do mais antigo para o mais novo), e o registro sem valor vai em "Sem data".
+- **Até três números por coluna e sessenta colunas ao todo.** Passou disso, a recusa diz quantos valores há e o que fazer, em vez de cortar em silêncio.
+- **Fora do cruzado:** subtotal (o total de cada linha já está no fim) e acumulado (depende da ordem das linhas).
+- **O gráfico e o indicador** são os do relatório sem cruzar. Com "só as primeiras", o gráfico desenha as mesmas linhas da tabela, com todas as colunas delas.
+- **No cartão da conversa e na folha "Sobre" da planilha** vale o total de cada linha: a mesma medida não se repete por mês sem dizer qual é.
+- **Permissão:** a mesma. O campo que a pessoa não vê não vira coluna, e o relatório é recusado como já era.
+- **Conversa do MAK IA:** a alteração `cruzar` vale também lá, e o cartão mostra "Cruza".
+- **Reversão:** reverter o commit; um relatório guardado com `cruzar` volta a ser recusado como chave desconhecida, sem perder dado.
+
+## D-PROD-842 — Compra de animais e leitura de cocho
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, 731 e 808
+
+- **Dois fatos novos:** entraram animais na fazenda e um cocho foi lido. Com eles, uma automação pode avisar da compra cara, do cocho vazio ou do que precisa de conserto.
+- **A entrada aponta para o acontecimento** no livro do rebanho, que ela já gravava na mesma transação. A que só abriu o livro com o saldo antigo (`dados.ativacao`) não é chegada de ninguém e não dispara. Corrigir uma entrada não dispara de novo.
+- **Quem vê o fato pode não ser quem lê o módulo dele:** entrada e leitura se lançam pelos Cadastros, e quem as vê é quem vê o rebanho ou o mapa. O evento do catálogo passa a aceitar `exige`, conferido como a permissão das operações.
+- **Lista nova, "Compras e entradas de animais":** uma linha por entrada, com fornecedor, origem, categorias, cabeças, peso, quebra, arrobas, valor, despesas e custo por cabeça e por arroba. As contas de peso são as da tela da entrada. Sem preço, o custo fica vazio, e não zero; sem o peso da origem, a quebra também. Nascimento cria uma origem na mesma tabela e fica de fora.
+- **O preço é de quem abre as entradas:** quem só vê o mapa vê cabeças e peso, e os campos de dinheiro não existem para ele.
+- **Também viram listas:** cochos, leituras de cocho e bebedouros, com a permissão do mapa.
+- **Reversão:** reverter o commit. Regra publicada com um destes fatos para de rodar e avisa quem cuida dela; relatório sobre uma destas listas deixa de abrir, sem perder o que foi montado.

@@ -64,10 +64,12 @@ export const moverEtapa = (def, id, passo) => {
 };
 /** @param {Definicao} def @param {Passagem|null} antes a que se está mudando @param {Passagem} depois @returns {{ alteracoes: any[] }|{ problema: string }} */
 export const salvarPassagem = (def, antes, depois) => {
-  const outras = (etapasDe(def)?.passagens ?? []).filter((p) => !(antes && p.de === antes.de && p.para === antes.para));
+  const todas = etapasDe(def)?.passagens ?? [];
+  const lugar = antes ? todas.findIndex((p) => p.de === antes.de && p.para === antes.para) : -1;
+  const outras = todas.filter((_, i) => i !== lugar);
   if (depois.de === depois.para) return { problema: t('studio.passagemMesmoLugar', 'Escolha duas etapas diferentes.') };
   if (outras.some((p) => p.de === depois.de && p.para === depois.para)) return { problema: t('studio.passagemRepetida', 'Esta passagem já está na lista.') };
-  return { alteracoes: [{ op: 'definir_etapas', etapas: { passagens: [...outras, depois] } }] };
+  return { alteracoes: [{ op: 'definir_etapas', etapas: { passagens: lugar < 0 ? [...todas, depois] : todas.map((p, i) => (i === lugar ? depois : p)) } }] };
 };
 /** @param {Definicao} def @param {Passagem} p */
 export const retirarPassagem = (def, p) => [{ op: 'definir_etapas', etapas: semVazia((etapasDe(def)?.passagens ?? []).filter((x) => x.de !== p.de || x.para !== p.para)) }];

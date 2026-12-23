@@ -47,14 +47,11 @@ export function PontoEmUso({ campo, onChange, marcando, marcar }) {
 /** O leitor do próprio navegador; o iPhone e parte dos computadores não têm, e ali se digita. */
 const leitor = () => (typeof window === "undefined" ? null : /** @type {any} */ (window).BarcodeDetector ?? null);
 
-/** Código de barras ou QR: digitado ou lido de uma foto tirada agora, no próprio aparelho. @param {{ campo: any, onChange: (v: any) => void }} props */
-export function CodigoEmUso({ campo, onChange }) {
+/** Código de barras ou QR: digitado ou lido de uma foto tirada agora, no próprio aparelho. @param {{ campo: any, onChange: (v: any) => void, aoComecar?: (leitura: Promise<unknown>) => void }} props */
+export function CodigoEmUso({ campo, onChange, aoComecar = undefined }) {
   const camera = useRef(/** @type {HTMLInputElement|null} */ (null));
   const [lendo, setLendo] = useState(false);
-  const ler = async (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
-    const foto = e.target.files?.[0];
-    e.target.value = "";
-    if (!foto) return;
+  const ler = async (/** @type {File} */ foto) => {
     setLendo(true);
     const achados = await createImageBitmap(foto).then((x) => new (leitor())().detect(x)).catch(() => []);
     setLendo(false);
@@ -62,12 +59,17 @@ export function CodigoEmUso({ campo, onChange }) {
     if (codigo) onChange(codigo.slice(0, 255));
     else await avisar(t("studio.codigoNaoLido", "O código não foi lido"), t("studio.codigoNaoLidoNota", "Tire a foto mais de perto, com o código inteiro e sem reflexo, ou digite o código."));
   };
+  const lerFoto = (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+    const foto = e.target.files?.[0];
+    e.target.value = "";
+    if (foto) aoComecar ? aoComecar(ler(foto)) : void ler(foto);
+  };
   return (
     <CaixaComBotoes campo={campo} texto={String(campo.valor ?? "")} digitar={onChange}>
       {campo.editavel && leitor() ? (
         <>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => camera.current?.click()} disabled={lendo} data-testid={`uso-${campo.id}-ler`}>{lendo ? t("studio.lendoCodigo", "Lendo…") : t("studio.lerComACamera", "Ler com a câmera")}</button>
-          <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={ler} aria-label={t("studio.lerComACamera", "Ler com a câmera")} data-testid={`uso-${campo.id}-foto`} />
+          <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={lerFoto} aria-label={t("studio.lerComACamera", "Ler com a câmera")} data-testid={`uso-${campo.id}-foto`} />
         </>
       ) : null}
     </CaixaComBotoes>

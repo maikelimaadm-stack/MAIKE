@@ -5,6 +5,7 @@ import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { NumeroDaRegra } from "./CamposDaRegra";
 import { useCondicoes } from "./Condicoes";
 import { Escolha, Etapa } from "./PecasDaAutomacao";
+import SoDeUm, { separaPor } from "@/components/makRelatorios/SoDeUm";
 import { camposDaConta, camposParaJuntar, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, mudarLeitura, olharEscolhido, opcoesDoOlhar, periodoDoOlhar, podeSoDoFato, soSeLeSomada, trocarConta } from "@/domain/makAutomacoes/editor";
 import { PERIODOS_DA_TELA, nomeDoPeriodo } from "@/domain/makAutomacoes/palavras";
 import { comData } from "@/domain/makStudio/documento";
@@ -78,6 +79,7 @@ export default function EtapaSe({ mesa, mudar }) {
   // A condição que sobrou de antes continua à vista, para dar como tirar.
   const olhaNada = !olhar && doc.quando?.tipo === "horario" && !doc.se;
   const { agrupar = null } = olhar ?? {};
+  const porQuais = separaPor(fonte ? fonte.campos.filter((/** @type {any} */ c) => c.cadastro).map((/** @type {any} */ c) => c.id) : existe.indicadores[olhar?.indicador ?? ""]?.recortes);
   return (
     <>
       <Etapa numero={2} titulo={t("automation.se", "Se")} nota={t("automation.oQueElaProcura", "o que ela procura")} testId="automacao-se" depois={olhaNada ? null : depois}>
@@ -88,6 +90,7 @@ export default function EtapaSe({ mesa, mudar }) {
         {olhar?.fonte && podeSoDoFato(doc, existe, olhar.fonte) ? (
           <B1ChaveRow label={t("automation.soODoFato", "Só o que acabou de ser lançado")} checked={olhar.so_do_fato === true} span={12} onChange={(/** @type {boolean} */ v) => mudar(mudarLeitura(doc, v ? { so_do_fato: true, periodo: null } : { so_do_fato: false, periodo: comData(fonte, { tipo: "hoje" }) }))} />
         ) : null}
+        {olhar ? <SoDeUm key={escolhido} aceitos={porQuais} recorte={olhar.recorte ?? {}} empresaId={mesa.empresaId} onChange={(r) => mudar(mudarLeitura(doc, { recorte: Object.keys(r).length ? r : null }))} testId="automacao-so-de" /> : null}
         {daParaJuntar ? <JuntarESomar doc={doc} existe={existe} agrupar={agrupar} mudar={(alteracoes) => mudar(alteracoes, true)} /> : null}
         {olhaNada ? null : naGrade}
       </Etapa>

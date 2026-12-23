@@ -34,7 +34,12 @@ export const contaEmPalavras = (no, nome, condicao = () => 'a condição valer')
     case 'se': return `${junto(a)} se ${condicao(no.condicao)}, senão ${junto(b)}`;
     case 'se_vazio': return `${junto(a)}, ou ${junto(b)} se estiver vazio`;
     case 'dias_entre': return `dias entre ${junto(a)} e ${junto(b)}`;
-    case 'somar_dias': return `${junto(a)} mais ${junto(b)} dias`;
+    case 'somar_dias': {
+      // Dias antes vêm como número negativo, ou como o contrário de uma conta.
+      const antes = b?.op === 'negativo' ? b.args?.[0] : /^-\d/.test(String(b?.valor ?? '')) ? { valor: String(b.valor).slice(1) } : null;
+      const quantos = junto(antes ?? b);
+      return `${junto(a)} ${antes ? 'menos' : 'mais'} ${quantos} ${quantos === '1' ? 'dia' : 'dias'}`;
+    }
     case 'converter': return `${junto(a)} em ${no.para}`;
     case 'em_unidade': return `${junto(a)}, lido como ${no.unidade ?? no.grandeza}`;
     default: return a === undefined ? 'conta própria' : ler(a);

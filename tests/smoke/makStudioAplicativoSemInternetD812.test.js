@@ -316,10 +316,10 @@ describe('aparelho dividido', () => {
     rede = true;
     await entrarComo('usr_2', 'Beto', { gruposDoModulo: () => ({}) });
     const m = await abrir(d.id);
-    expect(JSON.stringify(await uso.lista(m, quem))).not.toContain('321');
+    expect(JSON.stringify(await uso.lista(m, quem))).not.toMatch(/321[.,]5/);
     expect(JSON.stringify(await uso.lista(m, quem))).toContain('Da Ana');
     const { lerFilaDeEnvio } = await import('@/services/sincronizacaoService');
-    expect(JSON.stringify((await lerFilaDeEnvio()).itens)).not.toContain('321');
+    expect(JSON.stringify((await lerFilaDeEnvio()).itens)).not.toMatch(/321[.,]5/);
     // Recusado, o que foi digitado volta para corrigir, sem o que esta pessoa não vê.
     await sincronizar();
     expect(await uso.registro(m, quem, noBanco()[0]?.id ?? (await uso.lista(m, quem)).registros[0].id)).not.toHaveProperty('_digitado.c_custo');

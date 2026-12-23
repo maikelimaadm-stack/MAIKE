@@ -283,6 +283,45 @@ describe('calendário e fotos', () => {
     await clicar(within(screen.getByTestId('calendario-registro')).getByRole('button'));
     expect(await screen.findByTestId('uso-formulario')).toBeInTheDocument();
   });
+  it('começa um registro já no dia, na coluna ou na primeira etapa', async () => {
+    const id = await semear();
+    await lancar(id, { c_cliente: 'Ana', c_tipo: 'o_a', c_dia: '2026-12-10' });
+    await abrirUso(id);
+    await screen.findByText('Ana');
+    const comeco = async (testId) => {
+      await clicar(await screen.findByTestId(testId));
+      const formulario = await screen.findByTestId('uso-formulario');
+      const cliente = within(formulario).getByRole('textbox', { name: /Cliente/ });
+      expect(cliente).toHaveValue('');
+      return { formulario, cliente };
+    };
+    await verComo('Quadro');
+    expect([!!screen.queryByTestId('quadro-novo-o_pedido'), !!screen.queryByTestId('quadro-novo-o_cortado')]).toEqual([true, false]);
+    await clicar(screen.getByTestId('uso-visao-campo'));
+    await clicar(await screen.findByRole('menuitemradio', { name: 'Tipo' }));
+    const { formulario, cliente } = await comeco('quadro-novo-o_b');
+    expect(within(formulario).getByRole('combobox', { name: 'Tipo' })).toHaveTextContent('Serrada');
+    fireEvent.change(cliente, { target: { value: 'Bia' } });
+    await clicar(screen.getAllByRole('button', { name: 'Salvar' })[0]);
+    await waitFor(async () => expect((await noServidor(id)).Bia?.valores).toMatchObject({ c_tipo: 'o_b', c_etapa: 'o_pedido' }));
+  });
+  it('no calendário, o novo já vem com o dia escolhido; campo só de leitura não tem o botão', async () => {
+    const { hojeNoFuso } = await import('@/lib/diaCivil');
+    const id = await semear({ telas: { listagem: { modo: 'calendario', calendario_por: 'c_dia' } } });
+    await lancar(id, { c_cliente: 'Ana' });
+    await abrirUso(id);
+    await clicar(await screen.findByTestId('calendario-novo'));
+    const formulario = await screen.findByTestId('uso-formulario');
+    fireEvent.change(within(formulario).getByRole('textbox', { name: /Cliente/ }), { target: { value: 'Bia' } });
+    await clicar(screen.getAllByRole('button', { name: 'Salvar' })[0]);
+    await waitFor(async () => expect((await noServidor(id)).Bia?.valores.c_dia).toBe(hojeNoFuso('America/Cuiaba')));
+    cleanup();
+    const outro = await semear({ telas: { listagem: { modo: 'calendario', calendario_por: 'c_dia' } }, campos: documento().campos.map((c) => (c.id === 'c_dia' ? { ...c, somente_leitura: true } : c)) });
+    await lancar(outro, { c_cliente: 'Ana' });
+    await abrirUso(outro);
+    await screen.findByTestId('uso-calendario');
+    expect(screen.queryByTestId('calendario-novo')).toBeNull();
+  });
   it('no celular, o calendário do sistema com a lista do dia', async () => {
     estado.largura = 390;
     const { hojeNoFuso } = await import('@/lib/diaCivil');

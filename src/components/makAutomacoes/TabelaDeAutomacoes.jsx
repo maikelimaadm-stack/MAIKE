@@ -4,7 +4,7 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { useCelular } from "@/components/common/MobileSheet";
 import { SeloDaAutomacao } from "./PecasDaAutomacao";
 import { ROTULO_DA_SITUACAO, fazEmPalavras, quandoEmPalavras } from "@/domain/makAutomacoes/palavras";
-import { dataHoraNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
 /** @typedef {import("@/domain/makAutomacoes/lista").LinhaDaAutomacao} LinhaDaAutomacao */
@@ -19,24 +19,23 @@ export const AUTOMACOES_COLUNAS = [
   { id: "casos", get label() { return t("automation.casosAgora", "Casos agora"); }, default: true, sortable: true, align: "right", width: 120, filterKind: /** @type {const} */ ("num") },
 ];
 const FILTROS = ["situacao", "quando", "faz"];
-const instante = (/** @type {string|null} */ v) => (v ? dataHoraNaTela(new Date(v), { dateStyle: "short", timeStyle: "short" }) : "");
 
-/** @param {LinhaDaAutomacao} l @param {string} coluna */
-export function valorDaAutomacao(l, coluna) {
+/** @param {(v: string|null) => string} hora como a fazenda escreve a hora dela @returns {(l: LinhaDaAutomacao, coluna: string) => string} */
+export const valorDaAutomacao = (hora) => (l, coluna) => {
   switch (coluna) {
     case "nome": return l.nome;
     case "quando": return quandoEmPalavras(l.quando);
     case "faz": return fazEmPalavras(l.faz);
     case "situacao": return ROTULO_DA_SITUACAO[l.situacao];
-    case "ultima": return instante(l.ultima_em);
+    case "ultima": return hora(l.ultima_em);
     // Por fato, ela roda a cada passada: a próxima vez é a do próximo fato.
-    case "proxima": return l.quando?.tipo === "fato" ? "" : instante(l.proxima_em);
+    case "proxima": return l.quando?.tipo === "fato" ? "" : hora(l.proxima_em);
     case "casos": return l.casos === null ? "" : numeroNaTela(l.casos);
     default: return "";
   }
-}
-/** @param {LinhaDaAutomacao} l @param {string} coluna */
-const celula = (l, coluna) => (coluna === "situacao" ? <span title={l.erro ?? undefined}><SeloDaAutomacao situacao={l.situacao} /></span> : valorDaAutomacao(l, coluna) || "–");
+};
+/** @param {(l: LinhaDaAutomacao, coluna: string) => string} valor @returns {(l: LinhaDaAutomacao, coluna: string) => React.ReactNode} */
+const celula = (valor) => (l, coluna) => (coluna === "situacao" ? <span title={l.erro ?? undefined}><SeloDaAutomacao situacao={l.situacao} /></span> : valor(l, coluna) || "–");
 
 /** @param {LinhaDaAutomacao} l */
 function LinhaCelular(l) {
@@ -58,12 +57,12 @@ const comparar = (a, b, coluna) => {
   return null;
 };
 
-/** @param {any} props */
-export default function TabelaDeAutomacoes({ linhas, ...props }) {
+/** @param {any} props `valor`: o de cada coluna, em texto */
+export default function TabelaDeAutomacoes({ linhas, valor, ...props }) {
   const celular = useCelular();
   return (
     <CadastroBase1Grade
-      rows={linhas} columns={AUTOMACOES_COLUNAS} storageKey="colunas_mak_automacoes" droppableId="colunas-mak-automacoes" getFieldValue={valorDaAutomacao} renderCell={celula}
+      rows={linhas} columns={AUTOMACOES_COLUNAS} storageKey="colunas_mak_automacoes" droppableId="colunas-mak-automacoes" getFieldValue={valor} renderCell={celula(valor)}
       defaultSortKey="nome" quickFilterIds={FILTROS} compararParaOrdenar={comparar} emptyText={t("automation.nenhuma", "Nenhuma automação ainda")} cardsTitleColId="nome" cardsBody={celular ? LinhaCelular : undefined}
       {...props}
       {...BASE1_LISTA_INTEGRADA_VISUAL.grade}

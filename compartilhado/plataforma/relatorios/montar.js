@@ -9,6 +9,7 @@ import { ErroPlataforma, compilarFormula, ehNumerico } from '../index.js';
 import { ZERO, comparar, ehZero, escreverDecimal, lerDecimal, somar } from '../decimal.js';
 import { grandezaDoCampo } from '../campos.js';
 import { camposDoMotor, doMapa } from '../leitura.js';
+import { montarCruzado, planoDoCruzado } from './cruzar.js';
 import { CASAS_DA_MEDIA, agrupado, camposDasColunas, citados, colunasDoRelatorio, comMoeda, contaDasLinhas, depoisDaOrdem, especieDa, formulaDaColuna, idDoGrupo } from './definicao.js';
 
 /** @typedef {import('./definicao.js').ColunaPronta} ColunaPronta @typedef {import('./definicao.js').OQueExiste} OQueExiste */
@@ -65,7 +66,11 @@ const PERCENTUAL = entreDois('percentual');
  * @param {{ existe: OQueExiste, hoje: string }} o
  * @returns {RelatorioPronto}
  */
-export const montarRelatorio = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
+export const montarRelatorio = (doc, dados, o) => (doc.cruzar ? montarCruzado(doc, dados, o, montarPlano) : montarPlano(doc, dados, o));
+/** O que o gráfico desenha deste relatório pronto. @param {any} doc @param {{ linhas: Linhas, anteriores?: Linhas|null }} dados @param {{ existe: OQueExiste, hoje: string }} o @param {RelatorioPronto} pronto */
+export const planoDoGrafico = (doc, dados, o, pronto) => (doc.cruzar ? planoDoCruzado(doc, dados, o, pronto, montarPlano) : pronto);
+/** @type {typeof montarRelatorio} */
+const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
   const colunas = colunasDoRelatorio(doc, existe);
   const daColuna = new Map(colunas.map((c) => [c.id, c]));
   const daFonte = camposDoMotor(/** @type {any} */ (doMapa(existe.fontes, doc.fonte)).campos);
@@ -116,7 +121,7 @@ export const montarRelatorio = (doc, { linhas, anteriores = null }, { existe, ho
     const total = comTotal.length ? nova('total') : null;
     for (const c of total ? comTotal : []) {
       // Contar uma coluna é contar as linhas em que ela está preenchida.
-      if (c.total === 'contagem') { total.valores[c.id] = String(prontas.filter((l) => l.valores[c.id] !== null).length); continue; }
+      if (c.total === 'contagem') { total.valores[c.id] = String(prontas.filter((l) => (l.valores[c.id] ?? '') !== '').length); continue; }
       const pronta = /** @type {ColunaPronta} */ (daColuna.get(c.id));
       const casas = pronta.tipo === 'decimal' ? pronta.casas ?? 4 : pronta.tipo === 'inteiro' && c.total === 'media' ? CASAS_DA_MEDIA : 0;
       const r = compilarFormula(contaDasLinhas(c.total, c.formula ?? { campo: c.campo }), dasLinhas, { hoje, casas })({ linhas });

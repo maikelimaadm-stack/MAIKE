@@ -49,7 +49,7 @@ describe('central de eventos — sem banco (D-PROD-588)', () => {
     const rebanho = CATALOGO.modulos.findIndex((m) => m.id === 'rebanho');
     const com = (mexer) => { const c = structuredClone({ modulos: CATALOGO.modulos }); mexer(c.modulos[rebanho]); return { modulos: c.modulos, operacoes: c.modulos.flatMap((m) => m.operacoes.map((op) => ({ ...op, modulo: m.id }))) }; };
     const erra = (mexer, trecho) => assert.throws(() => montarFontes(com(mexer)), (e) => e instanceof Error && e.message.includes(trecho));
-    assert.equal(FONTES.filter((f) => f.entidade === 'EventoRebanho').length, 6);
+    assert.equal(FONTES.filter((f) => f.entidade === 'EventoRebanho').length, 7);
     erra((m) => { delete m.eventos[0].onde; }, 'mesma entidade e ação');
     erra((m) => { delete m.eventos.at(-1).onde; }, 'mesma entidade e ação');
     erra((m) => { m.eventos[1].onde = { ...m.eventos[0].onde }; }, 'mesma entidade e ação');

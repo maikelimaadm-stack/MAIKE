@@ -57,13 +57,13 @@ export const comDataEscrita = (doc, existe) => {
 export const escolherOlhar = (doc, existe, escolha) => {
   if (!escolha) return [{ op: 'olhar_so_o_fato' }];
   const id = escolha.slice(2);
-  if (escolha.startsWith('i:')) return [{ op: 'olhar_indicador', indicador: id, ...(existe.indicadores[id]?.com_periodo ? { periodo: { tipo: 'mes_atual' } } : {}) }];
+  if (escolha.startsWith('i:')) return [{ op: 'olhar_indicador', indicador: id, ...(existe.indicadores[id]?.com_periodo ? { periodo: existe.indicadores[id].periodo_padrao ?? { tipo: 'mes_atual' } } : {}) }];
   if (podeSoDoFato(doc, existe, id)) return [{ op: 'olhar_dados', fonte: id, so_do_fato: true }];
   const olhar = { fonte: id, ...(existe.fontes[id]?.natureza === 'fato' ? { periodo: periodoInicial(doc, existe.fontes[id]) } : {}) };
   const novo = { ...doc, olhar, se: null };
   return [{ op: 'olhar_dados', ...olhar }, ...(soSeLeSomada(novo, existe) ? comecarAJuntar(novo, existe) : [])];
 };
-/** Mudar o período, ou olhar só o registro do fato, sem trocar de lista. @param {any} doc @param {{ periodo?: any, so_do_fato?: boolean }} parte @returns {any[]} */
+/** Mudar o período, ou olhar só o registro do fato, sem trocar de lista. @param {any} doc @param {{ periodo?: any, so_do_fato?: boolean, recorte?: Record<string, string>|null }} parte @returns {any[]} */
 export const mudarLeitura = (doc, parte) => {
   const { agrupar, ...olhar } = { ...doc.olhar, ...parte };
   const limpo = Object.fromEntries(Object.entries(olhar).filter(([, v]) => v !== undefined && v !== false && v !== null));
@@ -135,11 +135,13 @@ export const comecarAJuntar = (doc, existe) => {
 export const soSeLeSomada = (doc, existe) => { const f = doMapa(existe.fontes, doc?.olhar?.fonte); return Boolean(f) && !f.registro && !f.chave?.length; };
 
 // ── Quando ──
+/** A mesma lista, lida de novo sem "só o do fato": a máquina, o produto ou o depósito escolhido continua. @param {any} doc o de antes @param {OQueExiste} existe @param {any} depois @returns {any[]} */
+const relerSemOFato = (doc, existe, depois) => escolherOlhar(depois, existe, olharEscolhido(doc)).map((o) => (o.op === 'olhar_dados' && doc.olhar.recorte ? { ...o, recorte: doc.olhar.recorte } : o));
 /** Trocar o gatilho leva junto o que só servia ao antigo. @param {any} doc @param {OQueExiste} existe @param {'fato'|'horario'} tipo @returns {any[]} */
 export const trocarGatilho = (doc, existe, tipo) => {
   if (tipo === 'horario') {
     // "Hoje" servia ao fato, que roda na hora; de manhã ainda não há nada de hoje.
-    const semPeriodo = doc.olhar?.so_do_fato ? escolherOlhar({ quando: { tipo: 'horario' } }, existe, olharEscolhido(doc))
+    const semPeriodo = doc.olhar?.so_do_fato ? relerSemOFato(doc, existe, { quando: { tipo: 'horario' } })
       : doc.olhar?.periodo?.tipo === 'hoje' && doc.olhar.fonte ? mudarLeitura(doc, { periodo: { ...doc.olhar.periodo, tipo: 'ontem' } }) : [];
     // Sem nada para olhar não há condição: a que falava do fato ficaria escondida, impedindo de publicar.
     return [{ op: 'no_horario', hora: 7 }, ...semPeriodo, ...(!doc.olhar && doc.se ? [{ op: 'definir_condicao', condicao: null }] : [])];
@@ -150,7 +152,7 @@ export const trocarGatilho = (doc, existe, tipo) => {
 export const escolherFatos = (doc, existe, fatos) => {
   const novo = { ...doc, quando: { tipo: 'fato', fatos } };
   const so = doc.olhar?.so_do_fato === true && !podeSoDoFato(novo, existe, doc.olhar.fonte);
-  return [{ op: 'quando_acontecer', fatos }, ...(so ? escolherOlhar(novo, existe, olharEscolhido(doc)) : [])];
+  return [{ op: 'quando_acontecer', fatos }, ...(so ? relerSemOFato(doc, existe, novo) : [])];
 };
 
 // ── Se ──

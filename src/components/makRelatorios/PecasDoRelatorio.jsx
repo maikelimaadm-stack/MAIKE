@@ -8,6 +8,7 @@ import { Nota } from "@/components/makStudio/PecasDoStudio";
 import { Campos } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { PERIODOS_DA_TELA, nomeDoPeriodo } from "@/domain/makAutomacoes/palavras";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
+import { valorDoIndicador } from "@/domain/makRelatorios/indicador";
 import { ROTULO_DA_SITUACAO, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { avisosDoIndicador, indicadorNaTela, notasDoRelatorio, porcento, sentidoDaVariacao } from "@/domain/makRelatorios/valores";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
@@ -39,6 +40,17 @@ export const opcoesDePeriodo = (atual) => [
   { value: "intervalo", label: t("reports.escolherDatas", "Escolher as datas") },
 ];
 
+/** Quantos dias dá para escolher de uma vez; outro número, pelas datas. */
+const DIAS = Object.freeze({ ultimos_dias: [7, 30, 90, 180, 365], proximos_dias: [7, 30, 90] });
+/** O valor de um período nestas escolhas. @param {any} p @returns {string} */
+export const escolhaDoPeriodo = (p) => (!p ? "" : Object.hasOwn(DIAS, p.tipo) ? `${p.tipo}:${p.dias}` : p.tipo);
+/** As opções para quem só vê: "últimos dias" já com quantos. @param {any} atual */
+export const escolhasDePeriodo = (atual) => opcoesDePeriodo(atual).flatMap((o) => {
+  const dias = DIAS[/** @type {keyof typeof DIAS} */ (o.value)];
+  if (!dias) return [o];
+  return [...new Set([...dias, ...(atual?.tipo === o.value ? [atual.dias] : [])])].sort((a, b) => a - b).map((n) => ({ value: `${o.value}:${n}`, label: periodoNaTela({ tipo: o.value, dias: n }) }));
+});
+
 /** O período escolhido ao ver; "escolher as datas" abre a janela. @param {{ periodo: any, data?: string, onChange: (periodo: any) => void }} props `data`: por qual ele vale, quando há mais de uma */
 export function PilulaDePeriodo({ periodo, data = "", onChange }) {
   const [datas, setDatas] = useState(/** @type {any} */ (null));
@@ -47,7 +59,7 @@ export function PilulaDePeriodo({ periodo, data = "", onChange }) {
   const invertido = datas && datas.de > datas.ate;
   return (
     <>
-      <Pilula rotulo={rotulo} valor={data ? t("reports.periodoEData", "{{periodo}}, por {{data}}", { periodo: periodoNaTela(periodo), data }) : periodoNaTela(periodo)} comData testId="relatorio-periodo" aoEscolher={escolher} itens={opcoesDePeriodo(periodo).map((o) => ({ id: o.value, titulo: o.value === periodo.tipo ? periodoNaTela(periodo) : o.label, marcado: o.value === periodo.tipo }))} />
+      <Pilula rotulo={rotulo} valor={data ? t("reports.periodoEData", "{{periodo}}, por {{data}}", { periodo: periodoNaTela(periodo), data }) : periodoNaTela(periodo)} comData testId="relatorio-periodo" aoEscolher={escolher} itens={escolhasDePeriodo(periodo).map((o) => ({ id: o.value, titulo: o.value === periodo.tipo ? periodoNaTela(periodo) : o.label, marcado: o.value === escolhaDoPeriodo(periodo) }))} />
       {datas ? (
         <B1Janela
           aberto onFechar={() => setDatas(null)} titulo={rotulo} testId="relatorio-janela-datas"
@@ -94,6 +106,7 @@ export const CartoesDeIndicadores = ({ indicadores }) => (indicadores.length ? (
         <span>{i.nome}</span>
         <div><b>{indicadorNaTela(i) || t("reports.semValor", "Sem dados")}</b><Variacao id={i.id} variacao={i.comparacao?.variacao_percentual} /></div>
         {(i.comparacao?.valor ?? null) !== null ? <small>{t("reports.antesValor", "Antes: {{valor}}", { valor: indicadorNaTela(i, i.comparacao.valor) })}</small> : null}
+        {i.meta ? <small>{t("reports.metaValor", "Meta: {{valor}}", { valor: valorDoIndicador(i, "meta") })}</small> : null}
         {avisosDoIndicador(i).map((a) => <small key={a} className="mk-studio__nota">{a}</small>)}
       </li>
     ))}

@@ -20,6 +20,7 @@ import { lerVale } from '../assistenteLancamentos.js';
 import { carregarConversa, cartoesPendentes, revogarPendentesDaConversa } from '../assistenteConversa.js';
 import { MAX_ALTERACOES, linhasDoConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 import { CONSTRUTORES } from './construtores.js';
+import { queCabe, queTem } from './oQueCabe.js';
 import { DEFINICOES_DOS_REGISTROS, INSTRUCAO_REGISTROS, NOMES_DOS_REGISTROS, criarExecutorDosRegistros } from './registrosDoStudio.js';
 
 const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
@@ -33,8 +34,8 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
   return [
     {
       name: 'vocabulario_construcao',
-      description: `O que dá para criar pela conversa (${[...construtores.values()].map((c) => `${c.tipo}: ${c.descricao}`).join(' ')}) e com que peças: as alterações aceitas, com os campos de cada uma, e os fatos, dados e opções que ESTA pessoa pode usar. Para mudar uma que já existe, mande também o id: ela volta em atual. Relatório e automação: a resposta traz as listas de dados pelo nome; chame de novo com dados (até 3 ids) para ver os campos. Chame antes de propor_construcao; o que não vier aqui não existe.`,
-      input_schema: { type: 'object', additionalProperties: false, required: ['tipo'], properties: { tipo, id: ID, dados: { type: 'array', maxItems: 3, items: { type: 'string', maxLength: 120 } } } },
+      description: `O que dá para criar pela conversa (${[...construtores.values()].map((c) => `${c.tipo}: ${c.descricao}`).join(' ')}) e com que peças: as alterações aceitas, com os campos de cada uma, e os fatos, dados e opções que ESTA pessoa pode usar. Para mudar uma que já existe, mande também o id: ela volta em atual. Relatório e automação: a resposta traz as listas de dados pelo nome; chame de novo com dados (até 3 ids) para ver os campos. Se disser que não veio tudo, chame de novo com procurar (uma parte do nome). Chame antes de propor_construcao; o que não vier aqui não existe.`,
+      input_schema: { type: 'object', additionalProperties: false, required: ['tipo'], properties: { tipo, id: ID, dados: { type: 'array', maxItems: 3, items: { type: 'string', maxLength: 120 } }, procurar: { type: 'string', minLength: 2, maxLength: 80, description: 'só as listas de dados, fatos, cadastros, lançamentos e definições com estas palavras no nome; com id, também os campos dela, por inteiro' } } },
     },
     {
       name: 'propor_construcao',
@@ -59,27 +60,6 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
   ];
 };
 export const NOMES_CONSTRUTOR = Object.freeze(['vocabulario_construcao', 'propor_construcao', ...NOMES_DOS_REGISTROS]);
-
-/** O que a IA lê de uma vez: acima disto a resposta seria cortada no meio, e ela leria uma lista pela metade. */
-const LETRAS = 14_500;
-/** Um campo numa linha, para quem tem muitos: "c_praga: Praga (lista: o_formiga, o_lagarta)". @param {any} c @returns {string} */
-const campoCurto = (c) => {
-  const dentro = Array.isArray(c.opcoes) ? c.opcoes.slice(0, 12).map((/** @type {any} */ o) => o.id) : Array.isArray(c.campos) ? c.campos.map(campoCurto) : [];
-  return `${c.id}: ${c.rotulo} (${c.tipo}${c.aposentado ? ', retirado' : ''}${dentro.length ? `: ${dentro.join(', ')}` : ''})`;
-};
-/** Tira do vocabulário o que menos faz falta até caber; por último, os detalhes de cada campo. O que saiu é dito. @param {any} v */
-export const queCabe = (v) => {
-  const cabe = () => JSON.stringify(v).length <= LETRAS;
-  const tirar = (/** @type {string} */ k) => { if (!cabe()) v = Object.fromEntries(Object.entries(v).filter(([x]) => x !== k)); };
-  ['exemplo', 'icones', ...(v.atual ? ['categorias', 'ja_existem', 'nao_da'] : [])].forEach(tirar);
-  if (cabe() || !Array.isArray(v.atual?.campos)) return v;
-  v = { ...v, atual: { ...v.atual, campos: v.atual.campos.map(campoCurto) }, observacao: 'São muitos campos: de cada um vai só o código, o nome, o tipo e as opções. Para ver o resto, consultar_sistema com studio.definicao.abrir.' };
-  tirar('tipos');
-  if (cabe()) return v;
-  const { campos, ...resto } = v.atual;
-  while (!cabe() && campos.length) { campos.pop(); v = { ...v, atual: { ...resto, campos }, observacao: 'São campos demais para uma resposta: faltam os últimos. Para ver todos, consultar_sistema com studio.definicao.abrir.' }; }
-  return v;
-};
 
 /** D-PROD-751 — vai junto só quando o pedido é de criar ou mudar uma definição e a pessoa tem algum construtor. */
 export const INSTRUCAO_CONSTRUIR = `Instrução de criação. Para criar ou mudar o que o vocabulario_construcao listar, use vocabulario_construcao e propor_construcao, e não formato_lancamento nem preparar_lancamento (nem automacoes.criar); o resto, e excluir, continuam por preparar_lancamento. Traduza o pedido em alterações da lista; o que a lista não tem, diga em uma frase que ainda não dá e proponha o mais próximo. Falta algo que muda o resultado (que fato, que hora, que campo é obrigatório)? Pergunte uma vez, com opções, antes de propor. Voltou com problemas: corrija você mesmo e proponha de novo; só pergunte se depender da pessoa. Com o cartão na tela, diga em uma ou duas frases o que ele faz e o que a simulação mostrou, e peça para conferir e tocar em Confirmar. Se a pessoa pedir ajuste antes de confirmar, proponha com continuar = true. Nunca diga que criou, ligou ou publicou: só a pessoa confirma.`;
@@ -118,7 +98,7 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
     lidas.set(operacao, achada);
     return achada;
   };
-  const ctxDe = async (/** @type {string | null} */ id = null, /** @type {{ dados?: string[], atual?: any }} */ extra = {}) => ({ contexto, empresaId, autorizacao: await aut(), id, ler, ...extra });
+  const ctxDe = async (/** @type {string | null} */ id = null, /** @type {{ dados?: string[], atual?: any, antes?: any }} */ extra = {}) => ({ contexto, empresaId, autorizacao: await aut(), id, ler, ...extra });
 
   /** @param {import('./contratoConstrutor.js').Construtor} c @param {boolean} alterando */
   const exigirPermissao = async (c, alterando) => {
@@ -158,8 +138,10 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
   const ferramentas = {
     vocabulario_construcao: async (/** @type {any} */ e) => {
       const c = /** @type {import('./contratoConstrutor.js').Construtor} */ (construtores.get(e.tipo));
+      if (e.procurar && e.dados?.length) throw erro('mande procurar OU dados: procurar acha o id, e dados mostra os campos dele');
       const registro = e.id ? await carregar(c, e.id) : null;
       const atual = registro ? atualDe(c, registro) : null;
+      if (e.procurar) return queCabe({ tipo: c.tipo, procurei: e.procurar, ...queTem(await c.vocabulario(await ctxDe(e.id ?? null, { atual })), e.procurar, atual) });
       return queCabe({
         tipo: c.tipo,
         // Quem volta para ver os campos de uma lista já leu as alterações.
@@ -190,11 +172,11 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
         problemas: problemas.slice(0, MAX_PROBLEMAS),
         observacao: 'Nada foi mostrado à pessoa. Corrija e mande a lista inteira de novo; se a correção depender dela, pergunte.',
       });
-      const { alteracoes, problemas: naoServem } = c.completar && pedidas.length ? c.completar(partida, pedidas, registro) : { alteracoes: pedidas };
+      const ctx = await ctxDe(id, { antes: gravada ?? original });
+      const { alteracoes, problemas: naoServem } = c.completar && pedidas.length ? await c.completar(partida, pedidas, registro, ctx) : { alteracoes: pedidas };
       if (naoServem) return devolver(naoServem);
       const r = alteracoes.length ? c.aplicar(partida, alteracoes, registro) : { ok: /** @type {const} */ (true), definicao: partida };
       if (r.ok !== true) return devolver(r.problemas);
-      const ctx = await ctxDe(id);
       const { problemas } = await c.conferir(r.definicao, ctx);
       const barram = problemas.filter((p) => p.impede !== 'publicacao');
       if (barram.length) return devolver(barram);

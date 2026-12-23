@@ -79,6 +79,9 @@ export const resolverPeriodo = (p, hoje) => {
 };
 
 /** Comparações possíveis entre períodos. */
+/** O mesmo pedido de período, e não só as mesmas datas hoje. @param {any} a @param {any} b */
+export const mesmoPeriodo = (a, b) => ['tipo', 'dias', 'de', 'ate'].every((k) => (a[k] ?? null) === (b[k] ?? null));
+
 export const TIPOS_COMPARACAO = Object.freeze(['periodo_anterior', 'mesmo_periodo_ano_anterior']);
 
 /** O mesmo dia `n` meses antes; 31 num mês de 30 (ou 29/02) vira o último dia do mês. */

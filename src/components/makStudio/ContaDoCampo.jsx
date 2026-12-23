@@ -7,7 +7,7 @@ import CondicaoDoCampo, { Cabecalho, CondicaoPropria, Dentro, LINHA_TODA } from 
 import { Botao, Nota } from "./PecasDoStudio";
 import { INTEIROS_NA_TELA, tecladoDoNumero } from "@/domain/makStudio/lerNumero";
 import { MONTADA, condicaoNaTela, condicaoPronta, montada, operadoresDoCampo, regraVazia } from "@/domain/makStudio/condicao";
-import { CASAS_DA_CONTA, HOJE, LIMITE_DE_PARCELAS, PARTES, UM_NUMERO, arvoreDaConta, camposDaConta, comVazioValendoZero, contaEmPalavras, contaNaTela, contaPronta, converterNaConta, medidaDaConta, parcelaVazia, parteNova } from "@/domain/makStudio/conta";
+import { CASAS_DA_CONTA, HOJE, LIMITE_DE_PARCELAS, PARTES, UM_NUMERO, arvoreDaConta, arvoreDaData, camposDaConta, comVazioValendoZero, contaEmPalavras, contaNaTela, contaPronta, converterNaConta, medidaDaConta, parcelaVazia, parteNova } from "@/domain/makStudio/conta";
 import { valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { t } from "@/lib/i18n";
@@ -28,15 +28,41 @@ const baseDe = (/** @type {Record<string, any>} */ c) => tipoDe(c.tipo)?.base;
 /** @param {{ rotulo: string, valor: string, aoMudar: (v: string) => void, casas?: number }} props */
 const Numero = ({ rotulo, valor, aoMudar, casas = CASAS_DA_CONTA }) => <CampoNumero label={rotulo} value={valor} onChange={aoMudar} locale={/** @type {any} */ (undefined)} limites={{ ...LIMITES_DO_NUMERO, casas }} teclado={tecladoDoNumero({ tipo: "decimal" })} required span={12} />;
 
-/** Uma data da conta: um campo ou hoje, e quantos dias depois. @param {{ rotulo: string, data: DataDaConta, campos: Campos, aoMudar: (d: DataDaConta) => void }} props */
-function Data({ rotulo, data, campos, aoMudar }) {
+/**
+ * Uma data da conta: um campo ou hoje, e quantos dias depois ou antes.
+ * @param {{ rotulo: string, data: DataDaConta, campos: Campos, aoMudar: (d: DataDaConta) => void, semHoje?: boolean }} props `semHoje`: hoje muda a cada vez que se salva, e só fica onde já estava
+ */
+function Data({ rotulo, data, campos, aoMudar, semHoje = false }) {
   const numeros = campos.filter((c) => baseDe(c) === "numero");
   const { dias } = data;
+  const hoje = semHoje && data.campo !== HOJE ? [] : [{ value: HOJE, label: t("studio.oDiaDeHoje", "O dia de hoje") }];
   return (
     <>
-      <CampoSelect label={rotulo} value={data.campo} onChange={(/** @type {string} */ v) => aoMudar({ ...data, campo: v })} options={[...campos.filter((c) => baseDe(c) === "data").map((c) => ({ value: c.id, label: c.rotulo })), { value: HOJE, label: t("studio.oDiaDeHoje", "O dia de hoje") }]} placeholder={t("studio.escolha", "Escolha")} required span={12} />
+      <CampoSelect label={rotulo} value={data.campo} onChange={(/** @type {string} */ v) => aoMudar({ ...data, campo: v })} options={[...campos.filter((c) => baseDe(c) === "data").map((c) => ({ value: c.id, label: c.rotulo })), ...hoje]} placeholder={t("studio.escolha", "Escolha")} required span={12} />
       <CampoSelect label={t("studio.somarDias", "Somar dias")} value={dias ? dias.campo : "nao"} onChange={(/** @type {string} */ v) => aoMudar({ ...data, dias: v === "nao" ? null : { ...parcelaVazia(), campo: v } })} span={12} options={[{ value: "nao", label: t("common.nao", "Não") }, { value: UM_NUMERO, label: t("studio.umNumero", "Um número fixo") }, ...numeros.map((c) => ({ value: c.id, label: c.rotulo }))]} />
       {dias?.campo === UM_NUMERO ? <Numero rotulo={t("studio.quantosDias", "Quantos dias")} valor={dias.numero} casas={0} aoMudar={(numero) => aoMudar({ ...data, dias: { ...dias, numero } })} /> : null}
+      {dias ? <CampoSelect label={t("studio.antesOuDepois", "Antes ou depois")} value={data.antes ? "antes" : "depois"} onChange={(/** @type {string} */ v) => aoMudar({ ...data, antes: v === "antes" })} options={[{ value: "depois", label: t("studio.diasDepois", "Dias depois") }, { value: "antes", label: t("studio.diasAntes", "Dias antes") }]} span={12} /> : null}
+    </>
+  );
+}
+
+/**
+ * A conta de um campo que é uma data: de que dia ela sai, quantos dias depois ou antes, e como fica.
+ * @param {{ data: DataDaConta, campos: Campos, aoMudar: (d: DataDaConta) => void }} props `campos`: os que ela pode citar
+ */
+export function DataDoCampo({ data, campos, aoMudar }) {
+  const pronta = arvoreDaData(data, campos);
+  const hoje = hojeNoFuso(undefined);
+  // Com um número fixo de dias, o exemplo já diz que dia dá.
+  const exemplo = "arvore" in pronta && data.dias?.campo === UM_NUMERO ? motorDe([...campos], { hoje }).calcular(pronta.arvore, { [data.campo]: hoje }, 0) : null;
+  const dia = (/** @type {string} */ v) => valorNoRegistro({ tipo: "data", rotulo: "" }, v);
+  return (
+    <>
+      <Data rotulo={t("studio.deQueDataSai", "A partir de")} data={data} campos={campos} aoMudar={aoMudar} semHoje />
+      <div className="mk-studio__conta" style={LINHA_TODA} role="status" data-testid="studio-data-frase">
+        <Nota>{"arvore" in pronta ? `= ${contaEmPalavras(pronta.arvore, campos)}` : t("studio.escolhaADataEOsDias", "Escolha a data e os dias para ver como fica.")}</Nota>
+        {exemplo?.ok && exemplo.valor ? <Nota>{t("studio.exemploDaData", "Com o dia {{dia}}, fica {{resultado}}.", { dia: dia(hoje), resultado: dia(exemplo.valor) })}</Nota> : null}
+      </div>
     </>
   );
 }

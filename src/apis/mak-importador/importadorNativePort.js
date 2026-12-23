@@ -38,8 +38,10 @@ export const importadorDoStudio = Object.freeze({
   cancelar: (empresaId, id) => enviar(`${de(id)}/cancelar`, 'cancelarImportacao', { empresa_id: empresaId }),
   /** @param {string} empresaId @param {string} id @param {{ situacao: string, depois: number, limite: number }} o @returns {Promise<{ linhas: any[], proxima: number|null }>} */
   linhas: (empresaId, id, o) => pedir(`${de(id)}/linhas${busca({ empresa_id: empresaId, ...o })}`, 'lerLinhasDaImportacao'),
-  /** @param {string} empresaId @param {string} destino @returns {Promise<{ modelos: any[] }>} */
+  /** Sem `destino`, os de todos os cadastros que ela importa. @param {string} empresaId @param {string} [destino] @returns {Promise<{ modelos: any[] }>} */
   modelos: (empresaId, destino) => pedir(`/modelos${busca({ empresa_id: empresaId, destino })}`, 'listarModelosDeImportacao'),
   /** @param {{ empresa_id: string, importacao_id: string, nome: string }} p */
   guardarModelo: (p) => enviar('/modelos', 'guardarModeloDeImportacao', p),
+  /** @param {string} empresaId @param {string} id */
+  excluirModelo: (empresaId, id) => pedir(`/modelos${de(id)}${busca({ empresa_id: empresaId })}`, 'excluirModeloDeImportacao', { method: 'DELETE' }),
 });

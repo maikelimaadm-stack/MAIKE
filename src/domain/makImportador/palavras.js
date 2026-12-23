@@ -61,10 +61,11 @@ export const motivoDaLinha = (l) => frase(l.motivos.map((/** @type {any} */ m) =
   return escrito ? `${m.mensagem} ("${escrito.length > LETRAS_DO_ESCRITO ? `${escrito.slice(0, LETRAS_DO_ESCRITO)}…` : escrito}")` : m.mensagem;
 }).join('; '));
 
-/** O que falta para conferir, uma frase por coisa. @param {{ semColuna: string[], comoLer: string[], emBranco: string[], nenhumaColuna: boolean }} falta @returns {string[]} */
-export const faltaEmPalavras = ({ semColuna, comoLer, emBranco, nenhumaColuna }) => [
+/** O que falta para conferir, uma frase por coisa. @param {{ semColuna: string[], comoLer: string[], emBranco: string[], nenhumaColuna: boolean, quemE?: string[] }} falta @returns {string[]} */
+export const faltaEmPalavras = ({ semColuna, comoLer, emBranco, nenhumaColuna, quemE = [] }) => [
+  ...(quemE.length ? [t('importer.faltaQuemE', 'Para achar quem já existe, ligue a coluna de {{campos}}.', { campos: quemE.join(t('importer.ou', ' ou ')) })] : []),
   ...semColuna.map((campo) => t('importer.faltaCampo', '{{campo}}: escolha a coluna ou ponha um valor igual para todas as linhas.', { campo })),
-  ...(nenhumaColuna && !semColuna.length ? [t('importer.faltaColuna', 'Ligue pelo menos uma coluna da planilha.')] : []),
+  ...(nenhumaColuna && !semColuna.length && !quemE.length ? [t('importer.faltaColuna', 'Ligue pelo menos uma coluna da planilha.')] : []),
   ...comoLer.map((coluna) => t('importer.faltaComoLer', '{{coluna}}: escolha como ler.', { coluna })),
   ...emBranco.map((campo) => t('importer.faltaValor', '{{campo}}: ponha o valor ou tire o campo.', { campo })),
 ];

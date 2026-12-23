@@ -8,7 +8,8 @@
  * pedir em `dados`.
  */
 
-import { ehObjeto, novoIdDe } from '../../../../../compartilhado/makStudio/index.js';
+import { ehObjeto } from '../../../../../compartilhado/makStudio/index.js';
+import { TIPOS_PERIODO } from '../../../../../compartilhado/plataforma/periodos.js';
 import { condicaoEmPalavras } from '../../../../../compartilhado/plataforma/palavras.js';
 import { TIPO_RELATORIO, colunasDoRelatorio, compararRelatorios, criarConstrutorDoRelatorio, resumirRelatorio } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { TIPO_AUTOMACAO, camposDaRegra, compararAutomacoes, criarConstrutorDaAutomacao, resumirAutomacao } from '../../../../../compartilhado/plataforma/automacoes/index.js';
@@ -16,9 +17,12 @@ import { simulacaoEmLinhas, simularAutomacao } from '../../../plataforma/automac
 import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { simularRelatorio } from '../../../plataforma/relatorios/simular.js';
 import { pedidosEmLinhas } from '../assistenteLancamentos.js';
+import { NA_PLATAFORMA } from './cadastrosCitados.js';
 import { CONTAS, contaEmPalavras } from './contaEmPalavras.js';
 import { comoFica, comum, conferirCom, copiaDe } from './construtorStudio.js';
-import { numerosComoTexto } from './escritaDoStudio.js';
+import { normalizarAutomacao, normalizarRelatorio } from './escritaDaPlataforma.js';
+import { LEVA_NA_AUTOMACAO, LEVA_NO_RELATORIO, semSumirNada } from './oQueCadaUmaLeva.js';
+import { comOsCodigosDaPlataforma } from './peloNomeDaPlataforma.js';
 import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 
 /** @typedef {import('./contratoConstrutor.js').Linha} Linha @typedef {import('./contratoConstrutor.js').ContextoDoConstrutor} ContextoDoConstrutor */
@@ -40,8 +44,13 @@ const contexto = (ctx) => {
 };
 /** Quem lê os dados é a pessoa, na fazenda da conversa. @param {ContextoDoConstrutor} ctx */
 const paraLer = async (ctx) => ({ porta: portaMaike, pessoa: await portaMaike.pessoaComModulos(ctx.contexto, ctx.empresaId), empresaId: ctx.empresaId });
+/** O que a peça confere e, se ela deixar passar, os cadastros citados pelo código. @param {(d: any, c: any) => { problemas: any[] }} conferir */
+const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any} */ c) => {
+  const { problemas } = conferir(d, c);
+  if (problemas.some((p) => p.impede !== 'publicacao')) return { problemas };
+  return { problemas: [...await NA_PLATAFORMA.naoAchados(d, await paraLer(c.ctx), c.ctx.antes, c.nomes), ...problemas] };
+};
 
-const MAX_DADOS = 60;
 /** As listas pelo nome e, das pedidas (ou da que a definição já usa), os campos. @param {any} v @param {any} c @param {string|undefined} [daDefinicao] */
 const dadosDoVocabulario = (v, { ctx }, daDefinicao) => {
   const pedidos = [...new Set([...(ctx.dados ?? []), ...(daDefinicao ? [daDefinicao] : [])])];
@@ -50,57 +59,18 @@ const dadosDoVocabulario = (v, { ctx }, daDefinicao) => {
   const lancamentos = (v.operacoes ?? []).filter((/** @type {any} */ o) => pedidos.includes(o.id));
   const faltam = pedidos.filter((id) => ![...campos, ...lancamentos].some((/** @type {any} */ f) => f.id === id));
   return {
-    ...(ctx.dados?.length ? {} : { dados: v.dados.slice(0, MAX_DADOS).map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome })), como_ver_os_campos: 'chame de novo com dados: [ids das listas que vai usar, até 3]; vêm os campos de cada uma' }),
+    ...(ctx.dados?.length ? {} : { dados: v.dados.map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome })), como_ver_os_campos: 'chame de novo com dados: [ids das listas que vai usar, até 3]; vêm os campos de cada uma' }),
     ...(campos.length ? { campos_de: campos } : {}), ...(lancamentos.length ? { campos_do_lancamento: lancamentos } : {}),
     ...(faltam.length ? { nao_achei: faltam } : {}),
     operadores: v.operadores,
   };
 };
+/** Os códigos no lugar dos nomes, com o que esta pessoa vê. @param {any} partida @param {any[]} alteracoes @param {any} _registro @param {ContextoDoConstrutor} ctx */
+const completar = async (partida, alteracoes, _registro, ctx) => ({ alteracoes: comOsCodigosDaPlataforma(partida, alteracoes, (await contexto(ctx)).existe) });
 /** @param {any} d */
 const copiar = (d) => ({ definicao: { ...structuredClone(d), nome: copiaDe(d.nome) } });
-const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).slice(0, MAX_DADOS).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
+const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
 const enxutos = (/** @type {any[]} */ indicadores) => indicadores.map((i) => ({ id: i.id, nome: i.nome, ...(i.com_periodo ? { com_periodo: true } : {}), ...(i.recortes.length ? { recortes: i.recortes } : {}) }));
-
-// ─── o jeito de escrever da IA ───────────────────────────────────────────────
-
-/** A caixa que cada alteração leva; a IA às vezes escreve o conteúdo solto ao lado do `op`. @param {any} a @param {Readonly<Record<string, string>>} caixas @param {readonly string[]} fora */
-const naCaixa = (a, caixas, fora = []) => {
-  const caixa = Object.hasOwn(caixas, String(a.op)) ? caixas[a.op] : null;
-  if (!caixa || a[caixa] !== undefined) return a;
-  const dentro = Object.entries(a).filter(([k]) => k !== 'op' && !fora.includes(k));
-  return dentro.length ? { op: a.op, ...Object.fromEntries(Object.entries(a).filter(([k]) => fora.includes(k))), [caixa]: Object.fromEntries(dentro) } : a;
-};
-const comNome = (/** @type {any} */ a) => (a.op === 'definir_nome' ? { op: 'definir_dados', dados: { nome: a.nome } } : a);
-/** Coluna escrita só com o campo, ou sem id. @param {any} c @param {string[]} usados */
-const acertarColuna = (c, usados) => {
-  const o = typeof c === 'string' ? { campo: c } : c;
-  if (!ehObjeto(o)) return o;
-  const id = o.id ?? novoIdDe(String(o.nome ?? o.campo ?? o.conta ?? 'coluna'), usados, 'c');
-  usados.push(id);
-  return { ...o, id, ...(o.formula === undefined ? {} : { formula: numerosComoTexto(o.formula) }) };
-};
-/** @param {any[]} alteracoes */
-const normalizarRelatorio = (alteracoes) => alteracoes.map((bruta) => {
-  if (!ehObjeto(bruta)) return bruta;
-  const a = naCaixa(comNome({ ...bruta }), { definir_dados: 'dados', coluna: 'coluna' }, ['antes_de']);
-  if (a.op === 'agrupar' && Array.isArray(a.grupos)) a.grupos = a.grupos.map((/** @type {any} */ g) => (typeof g === 'string' ? { campo: g } : g));
-  if (a.op === 'definir_colunas' && Array.isArray(a.colunas)) {
-    const usados = a.colunas.map((/** @type {any} */ c) => c?.id).filter(Boolean);
-    a.colunas = a.colunas.map((/** @type {any} */ c) => acertarColuna(c, usados));
-  }
-  if (a.op === 'coluna') a.coluna = acertarColuna(a.coluna, []);
-  if (a.op === 'definir_condicao') a.condicao = numerosComoTexto(a.condicao);
-  return a;
-});
-/** @param {any[]} alteracoes */
-const normalizarAutomacao = (alteracoes) => alteracoes.map((bruta) => {
-  if (!ehObjeto(bruta)) return bruta;
-  const a = naCaixa(comNome({ ...bruta }), { definir_dados: 'dados', avisar: 'aviso', propor: 'proposta' });
-  if (a.op === 'definir_condicao') a.condicao = numerosComoTexto(a.condicao);
-  if (a.op === 'quando_acontecer' && typeof a.fatos === 'string') a.fatos = [a.fatos];
-  if (a.op === 'avisar' && typeof a.aviso?.para === 'string') a.aviso = { ...a.aviso, para: { quem: a.aviso.para } };
-  return a;
-});
 
 // ─── o cartão, em palavras ───────────────────────────────────────────────────
 
@@ -116,14 +86,20 @@ const colunaEmPalavras = (c, fonte, coluna) => {
   if (c.variacao) return `variação % de ${coluna(c.variacao)}`;
   return `${campo(c.campo)}${total}`;
 };
-/** @param {any} d @param {any} nomes @returns {Linha[]} */
-const linhasDoRelatorio = (d, nomes) => {
+/** O nome do cadastro no lugar do código dele, e "Só de" com quem é. @param {Linha[]} linhas @param {string} soDe @param {string} depoisDe @returns {Linha[]} */
+const comSoDe = (linhas, soDe, depoisDe) => linhas.filter((l) => l.rotulo !== 'Só de').flatMap((l) => [
+  ['Filtro', 'Se'].includes(l.rotulo) ? { ...l, valor: l.valor.replace(/ \(código(?: interno)?\)/g, '') } : l,
+  ...(soDe && l.rotulo === depoisDe ? [{ rotulo: 'Só de', valor: soDe }] : []),
+]);
+/** @param {any} cru @param {any} c @returns {Promise<Linha[]>} */
+const linhasDoRelatorio = async (cru, { ctx, nomes }) => {
+  const { d, soDe } = await NA_PLATAFORMA.comOsNomes(cru, await paraLer(ctx), nomes);
   const prontas = new Map(colunasDoRelatorio(d, nomes).map((c) => [c.id, c.nome]));
   const fonte = Object.hasOwn(nomes.fontes, String(d.fonte)) ? nomes.fontes[d.fonte] : null;
   const nome = (/** @type {string} */ id) => prontas.get(id) ?? id;
   return [
     ...(d.descricao ? [{ rotulo: 'Descrição', valor: d.descricao }] : []),
-    ...resumirRelatorio(d, nomes).flatMap((l) => (l.rotulo === 'Colunas' ? (d.colunas ?? []).map((/** @type {any} */ c) => ({ rotulo: `Coluna ${nome(c.id)}`, valor: colunaEmPalavras(c, fonte, nome) })) : [l])),
+    ...comSoDe(resumirRelatorio(d, nomes), soDe, 'Dados').flatMap((l) => (l.rotulo === 'Colunas' ? (d.colunas ?? []).map((/** @type {any} */ c) => ({ rotulo: `Coluna ${nome(c.id)}`, valor: colunaEmPalavras(c, fonte, nome) })) : [l])),
     ...(d.painel === true ? [{ rotulo: 'Painel', valor: 'aparece no painel desta lista de dados' }] : []),
     ...(d.totais === false ? [{ rotulo: 'Total', valor: 'sem linha de total' }] : []),
   ];
@@ -151,16 +127,21 @@ const linhasDaProposta = async (a, { ctx, nomes }, comCampos) => {
   const [escrito] = Object.keys(fixo).length ? await pedidosEmLinhas(ctx.contexto.auth.clienteId, ctx.empresaId, [{ operacao: a.operacao, corpo: fixo }]) : [];
   return [...(vem.length ? [{ rotulo: 'Preenche com', valor: vem.join('; ') }] : []), ...(escrito?.linhas ?? []).map((/** @type {Linha} */ l) => ({ rotulo: `Fixo: ${l.rotulo}`, valor: l.valor }))];
 };
-/** @param {any} d @param {any} c @returns {Promise<Linha[]>} */
-const linhasDaAutomacao = async (d, c) => {
+/** @param {any} cru @param {any} c @returns {Promise<Linha[]>} */
+const linhasDaAutomacao = async (cru, c) => {
+  const { d, soDe } = await NA_PLATAFORMA.comOsNomes(cru, await paraLer(c.ctx), c.nomes);
   const campos = camposDaRegra(d, c.nomes);
   const comCampos = (/** @type {any} */ t) => String(t ?? '').replace(/\{([a-z][a-z0-9_]*)\}/g, (_, id) => `[${campos.find((x) => x.id === id)?.nome ?? id}]`);
   const acoes = d.entao ?? [];
+  const fonte = c.nomes.fontes[String(d.olhar?.fonte)] ?? null;
+  const doCampo = (/** @type {string} */ id) => fonte?.campos.find((/** @type {any} */ x) => x.id === id)?.nome ?? id;
   let n = -1;
   /** @type {Linha[]} */
   const linhas = d.descricao ? [{ rotulo: 'Descrição', valor: d.descricao }] : [];
   const pessoas = acoes.some((/** @type {any} */ a) => a.para?.quem === 'pessoas') ? await portaMaike.pessoasDaConta(c.pessoa) : [];
-  for (const l of resumirAutomacao(d, c.nomes)) {
+  for (const l of comSoDe(resumirAutomacao(d, c.nomes), soDe, 'O que olha')) {
+    // Somar ou contar muda o aviso: a conta do grupo aparece por inteiro, e não só o nome que a IA deu.
+    if (l.rotulo === 'Junta por') { linhas.push({ ...l, valor: `${(d.olhar.agrupar.campos ?? []).map(doCampo).join(' e ') || 'tudo junto'}: ${(d.olhar.agrupar.contas ?? []).map((/** @type {any} */ x) => `${x.nome} (${colunaEmPalavras(x, fonte, doCampo)})`).join(', ')}` }); continue; }
     if (!['Avisa', 'Deixa pronto'].includes(l.rotulo)) { linhas.push(l); continue; }
     n += 1;
     const a = acoes[n];
@@ -186,25 +167,26 @@ const mudancasCom = (resumir, comparar, rotulos) => async (/** @type {any} */ an
 
 // ─── as duas peças ───────────────────────────────────────────────────────────
 
-const RELATORIO = criarConstrutorDoRelatorio({ nomes: () => portaMaike.nomesPara(undefined) });
+const RELATORIO = semSumirNada(criarConstrutorDoRelatorio({ nomes: () => portaMaike.nomesPara(undefined) }), LEVA_NO_RELATORIO);
 const COMO_ESCREVER_RELATORIO = Object.freeze({
   coluna: 'id em letras minúsculas e nome curto, do jeito da pessoa. Relatório agrupado só leva coluna com conta, formula ou derivada; lista só leva coluna com campo ou formula.',
   unidade: 'quantidade e dinheiro têm a unidade noutro campo (unidade_de): para somar quantidade, agrupe também por esse campo.',
   filtro: '{ "campo": "direcao", "op": "igual", "valor": "PAGAR" }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Opção se escreve como veio no campo; número vai em texto.',
   periodo: 'lista com campo_do_periodo pede periodo: { "tipo": "mes_atual" }, { "tipo": "ultimos_dias", "dias": 30 } ou { "tipo": "intervalo", "de": "2026-01-01", "ate": "2026-06-30" }.',
+  cruzar: '"uma coluna para cada mês", "por máquina em cada mês": agrupe pelos dois e use cruzar com o id do grupo que vira coluna (data_mes quando a data é por mes). Até 3 números, sem subtotal nem acumulado.',
   grafico: 'só em relatório agrupado: colunas, barras, linha (ao longo do tempo: agrupe a data por mes ou dia) ou pizza (parte de um total). "Um gráfico de…" é um relatório com definir_grafico; para aparecer no painel, mostrar com painel: true.',
+  indicador: 'número que a pessoa quer acompanhar ("quanto gasto de diesel por mês", "minha meta é 5 mil"): um relatório com definir_indicador, na coluna do total; a meta é opcional. Publicado, serve também para automação: valor maior que o campo meta.',
 });
 const EXEMPLO_RELATORIO = Object.freeze([
   { op: 'definir_dados', dados: { nome: 'Gastos por fornecedor' } }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', periodo: { tipo: 'mes_atual' } },
   { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: [{ campo: 'parceiro' }] },
   { op: 'definir_colunas', colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }, { id: 'parte', nome: '% do total', percentual: 'total' }] }, { op: 'ordenar', por: [{ coluna: 'total', sentido: 'decresce' }] },
 ]);
-const linhasRelatorio = (/** @type {any} */ d, /** @type {any} */ c) => linhasDoRelatorio(d, c.nomes);
 
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_RELATORIO = ligarConstrutor({
   ...RELATORIO,
-  conferir: conferirCom(RELATORIO),
+  conferir: comOsCadastros(conferirCom(RELATORIO)),
   vocabulario: (/** @type {any} */ c) => {
     const v = RELATORIO.vocabulario(c);
     const { ctx } = c;
@@ -216,20 +198,20 @@ export const CONSTRUTOR_RELATORIO = ligarConstrutor({
   },
 }, {
   descricao: 'relatório montado do jeito da pessoa sobre os dados do sistema e dos módulos criados: filtros, grupos, somas, contas, gráfico, comparação com outro período; abre na tela e sai em planilha.',
-  ...comum(RELATORIO, contexto), copiar, normalizar: normalizarRelatorio,
-  resumir: async (d, ctx) => linhasRelatorio(d, await contexto(ctx)),
-  mudancas: mudancasCom(linhasRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicadores: ['No alto'] }),
+  ...comum(RELATORIO, contexto), copiar, completar, normalizar: normalizarRelatorio,
+  resumir: async (d, ctx) => linhasDoRelatorio(d, await contexto(ctx)),
+  mudancas: mudancasCom(linhasDoRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], cruzar: ['Cruza'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicador: ['Indicador'], indicadores: ['No alto'] }),
   simular: async (d, ctx) => {
     const { linhas, avisos } = await simularRelatorio({ ...(await paraLer(ctx)), documento: d });
     return { linhas: [...linhas, comoFica('rascunho no MAK Studio, em Relatórios: só quem monta vê, até você publicar')], avisos };
   },
 });
 
-const AUTOMACAO = criarConstrutorDaAutomacao({ nomes: () => portaMaike.nomesPara(undefined) });
+const AUTOMACAO = semSumirNada(criarConstrutorDaAutomacao({ nomes: () => portaMaike.nomesPara(undefined) }), LEVA_NA_AUTOMACAO);
 const COMO_ESCREVER_AUTOMACAO = Object.freeze({
   partes: 'quando (quando_acontecer ou no_horario), o que olha (olhar_dados ou olhar_indicador), a condição e o que faz (avisar ou propor).',
   escolha: 'situação que dura ou vence (saldo baixo, conta vencendo, manutenção atrasada): no_horario, uma vez por dia. Coisa que acaba de acontecer: quando_acontecer, com so_do_fato para olhar só aquele registro, ou olhar_so_o_fato para só dizer o que aconteceu.',
-  condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }.',
+  condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Com agrupar, compara o grupo: só o que está em campos e contas; para somar só uma parte (só as mortes), ponha aquele campo também em campos.',
   aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]).',
   lancamento: 'propor com proposta: { "titulo": "Entrega de {c_cliente}", "operacao": um de lancamentos_que_deixa_prontos, "corpo": { "c_cliente": { "campo": "c_cliente" }, "c_data": { "hoje": true }, "c_obs": { "texto": "Pedido de {c_cliente}" }, "c_situacao": "o_novo" } }. Para ver os campos de um lançamento, chame de novo com o id dele em dados. O que se repete ("toda segunda deixa pronto o checklist") é no_horario com olhar_so_o_fato.',
 });
@@ -239,7 +221,7 @@ const EXEMPLO_AUTOMACAO = Object.freeze([
   { op: 'avisar', aviso: { titulo: 'Contas que vencem em 3 dias', texto: '{parceiro}: {saldo} em {vencimento}', categoria: 'financeiro', juntar: true } },
 ]);
 const SO_ADMINISTRADOR = Object.freeze({ codigo: 'so_administrador', caminho: '', mensagem: 'só o administrador cuida das automações', impede: 'rascunho' });
-const conferirAutomacao = conferirCom(AUTOMACAO);
+const conferirAutomacao = comOsCadastros(conferirCom(AUTOMACAO));
 
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_REGRA = ligarConstrutor({
@@ -251,18 +233,18 @@ export const CONSTRUTOR_REGRA = ligarConstrutor({
     return {
       ...(ctx.dados?.length ? {} : {
         como_escrever: COMO_ESCREVER_AUTOMACAO, exemplo: EXEMPLO_AUTOMACAO, fatos: v.fatos.map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome, ...(f.registro_de.length ? { registro_de: f.registro_de } : {}) })),
-        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome })), categorias: v.categorias, prioridades: v.prioridades, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
-        lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => ({ id: o.id, nome: o.nome, ...(o.impede ? { nao_da_porque: `"${o.impede}" é obrigatório e só se preenche na tela` } : {}) })), pessoas: (await portaMaike.pessoasDaConta(c.pessoa)).slice(0, MAX_DADOS),
+        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome })), categorias: v.categorias, prioridades: v.prioridades, periodos: TIPOS_PERIODO, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
+        lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => ({ id: o.id, nome: o.nome, ...(o.impede ? { nao_da_porque: `"${o.impede}" é obrigatório e só se preenche na tela` } : {}) })), pessoas: await portaMaike.pessoasDaConta(c.pessoa),
       }),
       ...dadosDoVocabulario(v, c, ctx.atual?.olhar?.fonte), contas: v.contas,
-      nao_da: ['Lançar sozinha: ela só avisa ou deixa um lançamento pronto para uma pessoa confirmar.', 'Mandar por WhatsApp, e-mail ou mensagem: o aviso é dentro do sistema.', 'Publicar e ligar pela conversa: só na tela do MAK Studio, em Automações.'],
+      nao_da: ['Rodar em hora quebrada (7h30): é sempre em hora cheia, até seis por dia. Pergunte se serve a hora mais perto.', 'Lançar sozinha: ela só avisa ou deixa um lançamento pronto para uma pessoa confirmar.', 'Mandar por WhatsApp, e-mail ou mensagem: o aviso é dentro do sistema.', 'Publicar e ligar pela conversa: só na tela do MAK Studio, em Automações.'],
     };
   },
 }, {
   descricao: 'automação com condição: na hora marcada ou quando algo acontece, olha os dados, confere a condição e avisa ou deixa um lançamento pronto. Não lança nada sozinha nem manda mensagem para fora.',
-  ...comum(AUTOMACAO, contexto), copiar, normalizar: normalizarAutomacao,
+  ...comum(AUTOMACAO, contexto), copiar, completar, normalizar: normalizarAutomacao,
   resumir: async (d, ctx) => linhasDaAutomacao(d, await contexto(ctx)),
-  mudancas: mudancasCom(linhasDaAutomacao, compararAutomacoes, { nome: ['Nome'], descricao: ['Descrição'], quando: ['Quando'], olhar: ['O que olha', 'Junta por'], se: ['Se'], entao: ['Avisa', 'Deixa pronto', 'Texto', 'Preenche', 'Fixo'], repetir: ['Repete'] }),
+  mudancas: mudancasCom(linhasDaAutomacao, compararAutomacoes, { nome: ['Nome'], descricao: ['Descrição'], quando: ['Quando'], olhar: ['O que olha', 'Só de', 'Junta por'], se: ['Se'], entao: ['Avisa', 'Deixa pronto', 'Texto', 'Preenche', 'Fixo'], repetir: ['Repete'] }),
   simular: async (d, ctx) => {
     const { linhas, avisos } = simulacaoEmLinhas(await simularAutomacao({ ...(await paraLer(ctx)), contexto: ctx.contexto, doc: d }));
     return { linhas: [...linhas, comoFica('rascunho no MAK Studio, em Automações: não roda nem avisa ninguém até você publicar e ligar')], avisos };

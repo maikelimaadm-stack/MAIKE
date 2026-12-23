@@ -1,5 +1,5 @@
 /** Relatório — o arquivo para levar: CSV ou planilha. Mesma conta da tela, sem página: vão todas as linhas. */
-import { escreverCsv, partesDoXlsx, resumirRelatorio, tabelaDoRelatorio } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { contaPorSi, escreverCsv, partesDoXlsx, resumirRelatorio, tabelaDoRelatorio } from '../../../../compartilhado/plataforma/relatorios/index.js';
 
 export const FORMATOS = Object.freeze(['csv', 'xlsx']);
 /** A hospedagem não entrega resposta maior que 4,5 MB. */
@@ -24,7 +24,7 @@ const sobre = (r, existe) => {
     ['Registros lidos', String(r.registros)],
     ...(r.cortadas ? [['Linhas que não aparecem', `${r.cortadas} (o total é de todas)`]] : []),
     ...(r.escondidas ? [['Colunas que não aparecem', `${r.escondidas}, por falta de permissão`]] : []),
-    ...r.colunas.filter((/** @type {any} */ c) => r.total?.vazios[c.id]).map((/** @type {any} */ c) => [`Sem valor em "${c.nome}"`, `${r.total.vazios[c.id]} registros ficaram fora desta conta`]),
+    ...r.colunas.filter((/** @type {any} */ c) => contaPorSi(c) && r.total?.vazios[c.id]).map((/** @type {any} */ c) => [`Sem valor em "${c.nome}"`, `${r.total.vazios[c.id]} registros ficaram fora desta conta`]),
     ...(r.indicadores_fora ? [['Indicadores que não saem', `${r.indicadores_fora}, por falta de permissão para exportar`]] : []),
     ...r.indicadores.map((/** @type {any} */ i) => [i.periodo ? `${i.nome}, ${dia(i.periodo.de)} a ${dia(i.periodo.ate)}` : i.nome, i.valor === null ? 'sem valor' : r.regional.formatar({ tipo: 'decimal', casas: i.casas, ...(i.moeda ? { grandeza: 'dinheiro', unidade_de: 'u' } : { unidade: undefined }) }, i.valor, { u: i.moeda }) + (i.moeda || !i.unidade ? '' : ` ${i.unidade}`)]),
   ];

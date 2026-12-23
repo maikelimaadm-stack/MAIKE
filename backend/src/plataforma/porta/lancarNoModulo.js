@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { campoAutomatico, camposVivos, casasDoCampo, etapasDe, grandezaDoCampo, podeEditarCampo, podeVerCampo, textoDoValor, tipoDe, tituloDoRegistro, unidadeDoCampo, vazio } from '../../../../compartilhado/makStudio/index.js';
+import { campoAutomatico, camposVivos, casasDoCampo, cortar, etapasDe, grandezaDoCampo, podeEditarCampo, podeVerCampo, textoDoValor, tipoDe, tituloDoRegistro, unidadeDoCampo, vazio } from '../../../../compartilhado/makStudio/index.js';
 import { ErroPlataforma, lerGrandeza, unidadeCanonica } from '../../../../compartilhado/plataforma/index.js';
 import { escreverDecimal, lerDecimal } from '../../../../compartilhado/plataforma/decimal.js';
 import { CRIAR_REGISTRO, seLeDeUmaCelula } from './destinos/camposDoStudio.js';
@@ -45,12 +45,13 @@ export const lancamentoDe = (documento, grupos) => {
 /** Os módulos em que a pessoa pode lançar, nesta fazenda. @param {any} pessoa com `fontesCriadas` @returns {Map<string, { id: string, versao: number, documento: any, grupos: any, campos: Record<string, any>, impede: string|null }>} */
 export const modulosParaLancar = (pessoa) => new Map((pessoa?.fontesCriadas ?? []).filter((/** @type {any} */ f) => f.lancar).map((/** @type {any} */ f) => [f.lancar.id, f.lancar]));
 
-/** @param {any} db @param {any} pessoa @param {any} c @param {string} id @param {string} empresa_id @returns {Promise<{ id: string, rotulo: string }>} */
-const apontar = async (db, pessoa, c, id, empresa_id) => {
+/** O que o campo aponta, com o nome de hoje; vazio quando não existe ou a pessoa não vê. @param {any} db @param {any} pessoa @param {any} c @param {string} id @param {string} empresa_id @returns {Promise<{ id: string, rotulo: string }>} */
+export const nomeDoApontado = async (db, pessoa, c, id, empresa_id) => {
   const alvo = String(c.alvo);
   if (!alvo.startsWith('modulo:')) return { id, rotulo: (await lerCadastro(db, pessoa, alvo, id, empresa_id, { so_nome: c.so_nome === true }))?.rotulo ?? '' };
-  const m = (pessoa.fontesCriadas ?? []).find((/** @type {any} */ f) => f.id === `studio.${alvo.slice('modulo:'.length)}`);
-  const r = m?.documento ? await db.registroStudio.findFirst({ where: { cliente_id: pessoa.clienteId, empresa_id, id, ambiente: 'real', excluido_em: null }, select: { numero: true, valores: true } }) : null;
+  const definicao_id = alvo.slice('modulo:'.length);
+  const m = (pessoa.fontesCriadas ?? []).find((/** @type {any} */ f) => f.id === `studio.${definicao_id}`);
+  const r = m?.documento ? await db.registroStudio.findFirst({ where: { cliente_id: pessoa.clienteId, empresa_id, definicao_id, id, ambiente: 'real', excluido_em: null }, select: { numero: true, valores: true } }) : null;
   return { id, rotulo: r ? tituloDoRegistro(m.documento, r.valores, r.numero) : '' };
 };
 /** O que veio dos dados, como o registro guarda: casas do campo, tamanho do texto, cadastro com o nome. O que veio vazio fica de fora. */
@@ -58,8 +59,8 @@ const comoGuarda = async (/** @type {any} */ db, /** @type {any} */ pessoa, /** 
   if (v === null || v === undefined || v === '') return null;
   switch (ESPECIE[baseDe(c)]) {
     case 'numero': return escreverDecimal(lerDecimal(v), casasDoCampo(c));
-    case 'texto': { const t = String(v).trim(); return t.slice(0, Math.min(Number(c.max_caracteres) || Infinity, baseDe(c) === 'texto_longo' ? 4000 : 255)); }
-    case 'vinculo': { const x = await apontar(db, pessoa, c, typeof v === 'object' ? v.id : String(v), empresaId); return c.multiplo === true ? [x] : x; }
+    case 'texto': { const t = String(v).trim(); return cortar(t, Math.min(Number(c.max_caracteres) || Infinity, baseDe(c) === 'texto_longo' ? 4000 : 255)); }
+    case 'vinculo': { const x = await nomeDoApontado(db, pessoa, c, typeof v === 'object' ? v.id : String(v), empresaId); return c.multiplo === true ? [x] : x; }
     default: return v;
   }
 };

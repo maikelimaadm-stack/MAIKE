@@ -55,7 +55,7 @@ const ONDE = { modulo_id: ID, empresa_id: ID, ambiente: { ...AMBIENTE, default: 
 const PAGINA = { limite: { type: 'integer', minimum: 1, maximum: LIMITES.registrosPorPagina, default: 50 }, cursor: { type: 'string', minLength: 1, maxLength: 600, pattern: '^[A-Za-z0-9_-]+$' } };
 const COMANDO = objeto(['operation_id', 'acao', 'modulo_id', 'versao_definicao', 'empresa_id', 'ambiente', 'registro_id'], {
   ...GRAVA, modulo_id: ID, ambiente: AMBIENTE, acao: { type: 'string', enum: Object.keys(PERMISSAO_DA_ACAO) }, versao_definicao: NUMERO, registro_id: UUID, versao_registro: NUMERO,
-  valores: { type: 'object', maxProperties: LIMITES.campos * 2 }, motivo: { type: 'string', maxLength: 300 }, etapa: ID, criado_no_aparelho: INSTANTE, aparelho: { type: 'string', maxLength: 64 },
+  valores: { type: 'object', maxProperties: LIMITES.campos * 2 }, motivo: { type: 'string', maxLength: 300 }, etapa: ID, criado_no_aparelho: INSTANTE, aparelho: { type: 'string', maxLength: 64, pattern: '^[^\\u0000-\\u001f]*$' },
   aplicativo_id: ID, usuario_no_aparelho: ID,
   arquivos_depois: { type: 'array', maxItems: 40, items: UUID },
   arquivos: { type: 'array', maxItems: 40, items: objeto(['arquivo_id', 'mime', 'conteudo'], { arquivo_id: UUID, mime: { type: 'string', maxLength: 32 }, conteudo: { type: 'string', maxLength: Math.ceil(LIMITES.bytesPorArquivo / 3) * 4 } }) },

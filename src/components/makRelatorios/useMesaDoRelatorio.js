@@ -4,12 +4,15 @@ import { abrirRelatorio, fraseDaRecusa, guardarParaMim, lerMontador, publicarRel
 import { acertarGrafico, comDataEscrita, fonteDo } from "@/domain/makRelatorios/editor";
 import { frase } from "@/domain/makStudio/documento";
 import { useRascunho } from "@/components/makStudio/useRascunho";
-import { CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
+import { CHAVE_DOS_RELATORIOS, CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
 import { t } from "@/lib/i18n";
 import { aplicarNoRelatorio, conferirRelatorio } from "../../../compartilhado/plataforma/relatorios/index.js";
 
 export { CHAVE_DOS_RELATORIOS };
 export const semInternet = () => t("automation.confiraAInternet", "Confira a internet e tente de novo.");
+
+/** Um relatório mudou: também para as automações, que olham o que virou indicador. @param {import("@tanstack/react-query").QueryClient} cliente */
+export const avisarQueMudou = (cliente) => Promise.all([[CHAVE_DOS_RELATORIOS], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
 
 /** O que dá para citar e o que ela pode: muda pouco, e serve à lista e ao editor. */
 export const useMontadorDoRelatorio = () => useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "montador"], queryFn: lerMontador, staleTime: 5 * 60 * 1000 });
@@ -59,7 +62,7 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
     } catch (e) {
       return { ok: false, mensagem: fraseDaRecusa(e, semInternet()) };
     } finally {
-      await cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] });
+      await avisarQueMudou(cliente);
       // Guardou o que está na tela: o que o servidor devolve é o mesmo relatório, com o nome já aparado.
       const novo = deu && qual === chave ? cliente.getQueryData([CHAVE_DOS_RELATORIOS, "aberto", chave]) : null;
       if (novo && novo !== base) assumir(novo);
@@ -69,13 +72,14 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
   };
 
   return {
-    chave, doc, existe, problemas, gravado: base, pendente, mudouPorFora: rascunho.mudouPorFora, ocupada, gravando, pode: montador.data?.pode ?? { ver: false, montar: false, publicar: false },
+    chave, empresaId, doc, existe, problemas, gravado: base, pendente, mudouPorFora: rascunho.mudouPorFora, ocupada, gravando, pode: montador.data?.pode ?? { ver: false, montar: false, publicar: false },
     campos: doc && existe ? fonteDo(doc, existe)?.campos ?? [] : [],
     carregando: montador.isPending || (Boolean(chave) && (aberto.isPending || !doc)), erro: montador.error ?? (aberto.data ? null : aberto.error),
     tentarDeNovo: () => { void montador.refetch(); if (chave) void aberto.refetch(); },
     mudar,
     guardar: () => gravar("guardar", () => comOperacao("meu", (p) => guardarParaMim({ ...p, empresaId, chave }))),
-    publicar: () => gravar("publicar", (aoCriar) => comOperacao("todos", (p) => publicarRelatorio({ ...p, empresaId, aberto: base, pendente, aoCriar }))),
+    /** @param {string|null} [noLugarDe] */
+    publicar: (noLugarDe = null) => gravar("publicar", (aoCriar) => comOperacao(noLugarDe ? "troca" : "todos", (p) => publicarRelatorio({ ...p, empresaId, aberto: base, pendente, aoCriar, noLugarDe }))),
     descartar: rascunho.descartar, manter: rascunho.manter,
   };
 }

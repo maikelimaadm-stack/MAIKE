@@ -56,3 +56,7 @@ export const Nota = ({ children }) => <p className="mk-studio__nota">{children}<
 
 /** O que não aceita toque nem tecla enquanto algo é gravado. @param {boolean} sim @returns {any} */
 export const paradoEnquanto = (sim) => (sim ? { inert: "", "aria-busy": true } : {});
+
+const primeiraMaiuscula = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** O que mudou de uma versão para outra. @param {{ mudancas: any[], vazio: string }} props */
+export const Mudancas = ({ mudancas, vazio }) => (mudancas.length ? <Linhas>{mudancas.map((m, i) => <Linha key={i} nome={primeiraMaiuscula(m.mensagem)} detalhe={m.nivel === "incompativel" ? t("studio.impedePublicar", "Impede publicar") : null} />)}</Linhas> : <Nota>{vazio}</Nota>);

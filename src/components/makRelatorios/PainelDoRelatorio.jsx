@@ -41,7 +41,7 @@ export default function PainelDoRelatorio({ mesa, empresaId }) {
         <EmPalavras mesa={mesa} />
         {falta ? <ul className="mk-aut__falta" data-testid="relatorio-problemas">{[...new Set(problemas.map((p) => p.mensagem))].slice(0, 5).map((m) => <li key={m}><Atencao className="h-4 w-4" aria-hidden /> {m}</li>)}</ul> : null}
       </Cartao>
-      <Cartao titulo={t("reports.previa", "Prévia")} acao={<small className="mk-studio__nota">{t("reports.comOsDadosDeAgora", "Com os dados de agora")}</small>} testId="relatorio-previa">
+      <Cartao titulo={t("reports.previa", "Prévia")} acao={<small className="mk-studio__nota">{previa.isPlaceholderData || (falta && previa.data) ? t("reports.antesDaMudanca", "De antes da última mudança") : t("reports.comOsDadosDeAgora", "Com os dados de agora")}</small>} testId="relatorio-previa">
         {previa.error ? <Nota>{fraseDaRecusa(previa.error, semInternet())}</Nota>
           : !previa.data ? <Nota>{falta ? t("reports.previaQuandoPronto", "Aparece quando não faltar nada.") : t("reports.fazendoAsContas", "Fazendo as contas…")}</Nota>
             : previa.data.linhas.length ? <>{previa.data.grafico ? <GraficoDoRelatorio grafico={previa.data.grafico} colunas={previa.data.colunas} /> : null}<TabelaDaPrevia resultado={previa.data} /><NotasDoRelatorio resultado={previa.data} /></> : <Nota>{t("reports.nadaNoPeriodo", "Nada encontrado com este período e estas condições")}</Nota>}

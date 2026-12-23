@@ -28,7 +28,7 @@ export const existePara = ({ catalogo, indicadores }, pessoa) => {
       ...[...catalogo.values()].flatMap((f) => f.fatos ?? []).map((/** @type {any} */ { tipo, ...f }) => [tipo, f]),
     ]),
     indicadores: Object.fromEntries([...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite })).map((i) => [i.id, {
-      nome: i.nome, modulo: i.modulo, tipo: i.tipo, casas: i.casas === 'moeda' ? 2 : i.casas, grandeza: i.grandeza, com_periodo: Boolean(i.periodo), recortes: recortesDo(i, catalogo).map((r) => r.campo),
+      nome: i.nome, modulo: i.modulo, tipo: i.tipo, casas: i.casas === 'moeda' ? 2 : i.casas, grandeza: i.grandeza, com_periodo: Boolean(i.periodo), recortes: recortesDo(i, catalogo).map((r) => r.campo), ...(i.proprio ? { proprio: true, ...(i.periodo ? { periodo_padrao: i.periodo.padrao } : {}), ...(i.objetivo ? { meta: i.objetivo } : {}) } : {}),
     }])),
     operacoes: Object.fromEntries([
       ...PROPONIVEIS.filter((op) => !pessoa || pessoa.podeFazer(op)).map((op) => [op.id, {

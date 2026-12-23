@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { MenuSuspensoNaPagina, useMenuSuspenso } from "@/components/common/MenuSuspenso";
@@ -7,6 +7,7 @@ import JanelaDePropostas, { LancamentosEsperando, usePropostas } from "./JanelaD
 import TabelaDeAutomacoes, { AUTOMACOES_COLUNAS, valorDaAutomacao } from "./TabelaDeAutomacoes";
 import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
+import { useHoraDaFazenda } from "@/hooks/useFusoDaFazenda";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { fraseDaRecusa, ligarAutomacao, listarAutomacoes } from "@/services/makAutomacoesService";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
@@ -28,6 +29,8 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
   const [avisos, setAvisos] = useState(false);
   const prontas = usePropostas(empresaId).data?.length ?? 0;
   const novos = useAvisosNovos(empresaId).data;
+  const hora = useHoraDaFazenda(empresaId);
+  const valor = useMemo(() => valorDaAutomacao(hora), [hora]);
   const buscar = t("automation.buscar", "Buscar automações…");
   const nova = t("automation.nova", "Nova");
   const fetchPage = useCallback(async (/** @type {{ limit: number, q?: string }} */ { limit, q }) => {
@@ -38,7 +41,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
   }, [cliente, empresaId]);
   const c = useCadastroBase1Controller({
     storageKey: "colunas_mak_automacoes", columnIds: AUTOMACOES_COLUNAS.map((x) => x.id), queryKey: [CHAVE_DAS_AUTOMACOES, "lista", empresaId], fetchPage,
-    duplicateLabelField: "nome", searchPlaceholder: buscar, exportFileName: "automacoes.csv", exportColumns: AUTOMACOES_COLUNAS, getExportFieldValue: valorDaAutomacao,
+    duplicateLabelField: "nome", searchPlaceholder: buscar, exportFileName: "automacoes.csv", exportColumns: AUTOMACOES_COLUNAS, getExportFieldValue: valor,
     getRecordTitle: (l) => l?.nome ?? "", getRecordCode: () => undefined, getSearchHaystack: (l) => l.nome, mapSearchSuggestion: (l) => ({ id: l.id, label: l.nome }),
     matchRowId: (l, id) => l.id === id, getRowId: (l) => l.id, findRowById: (linhas, id) => linhas.find((l) => l.id === id),
     onSubmitRecord: nada, onRequestDeleteMutation: nada,
@@ -92,6 +95,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
         listSlot={(
           <TabelaDeAutomacoes
             linhas={c.visibleRows}
+            valor={valor}
             onOpen={(/** @type {LinhaDaAutomacao} */ l) => abrir(l.id)}
             isLoading={c.isLoading}
             showConfigColunas={c.showConfigColunas}

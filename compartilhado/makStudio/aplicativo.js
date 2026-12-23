@@ -89,6 +89,11 @@ export const conferirAplicativo = (documento, contexto = {}) => {
   return fim();
 };
 
+/** @param {{ recorte: string, dias: number|null }} modulo @param {any} app */
+const menosDados = (modulo, app) => ({
+  recorte: app?.recorte === 'usuario' ? 'usuario' : modulo.recorte,
+  dias: typeof app?.dias !== 'number' ? modulo.dias : modulo.dias === null ? app.dias : Math.min(modulo.dias, app.dias),
+});
 /**
  * O que vale sem internet para um módulo dentro do aplicativo: só o que os DOIS permitem.
  * @param {Record<string, any>} app @param {Record<string, any>} modulo
@@ -100,7 +105,8 @@ export const offlineNoAplicativo = (app, modulo) => {
   return {
     ...Object.fromEntries(Object.entries(doModulo).map(([k, v]) => [k, typeof v === 'boolean' && k !== 'arquivos_so_wifi' ? v && proprio[k] !== false : v])),
     arquivos_so_wifi: doModulo.arquivos_so_wifi || proprio.arquivos_so_wifi === true,
-    dados: { ...doModulo.dados, ...(proprio.dados ?? {}) },
+    // Quem escolhe o que desce é o módulo; o aplicativo só diminui. Dizer mais faria a lista parecer inteira sem estar.
+    dados: menosDados(doModulo.dados, proprio.dados),
     sincronizar: proprio.sincronizar ?? doModulo.sincronizar,
     ligado: true,
   };

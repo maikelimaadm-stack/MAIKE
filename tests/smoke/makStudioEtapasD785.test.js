@@ -90,6 +90,18 @@ describe('quem pode passar', () => {
   });
 });
 
+describe('o que a etapa nova passa a exigir', () => {
+  const d = modulo(); d.grupos_acesso = [...d.grupos_acesso, { id: 'g_gestao', nome: 'Gestão' }];
+  d.campos = [...d.campos, { id: 'c_nota', tipo: 'texto_curto', rotulo: 'Nota', grupo_acesso: 'g_gestao', obrigatorio_se: { campo: 'c_etapa', op: 'igual', valor: 'o_cortado' } }];
+  const passar = (grupos) => S.passarDeEtapa(d, { situacao: 'aberto', valores: { c_cliente: 'Ana', c_etapa: 'o_pedido' } }, 'o_cortado', { acoes: TODAS, grupos, hoje: '2026-12-22', agora: '2026-12-22T12:00:00.000Z' });
+  it('impede só quem pode preencher; quem só vê o campo passa e é avisado, e quem não vê não fica sabendo', () => {
+    expect(passar(null)).toMatchObject({ ok: false, codigo: 'registro_invalido', detalhes: { erros: [{ campo: 'c_nota' }] } });
+    expect(passar({ g_gestao: 'editar' })).toMatchObject({ ok: false, codigo: 'registro_invalido' });
+    expect(passar({ g_gestao: 'ver' })).toMatchObject({ ok: true, avisos: [{ campo: 'c_nota', codigo: 'obrigatorio' }] });
+    expect(passar({})).toMatchObject({ ok: true, avisos: [] });
+  });
+});
+
 describe('o serviço', () => {
   let regs; let defs; let armazem; let n;
   const pessoa = (o = {}) => ({ clienteId: 'cli1', usuario: { id: 'u1', rotulo: 'Ana' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true, acoesDoModulo: () => TODAS, gruposDoModulo: () => null, hoje: (_e, i) => i.slice(0, 10), ...o });

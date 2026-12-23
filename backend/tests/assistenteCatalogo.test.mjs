@@ -158,7 +158,7 @@ describe('assistente religado no catálogo (D-PROD-589)', () => {
     assert.equal((await perguntar(x, corpo.token)).statusCode, 200);
     assert.equal(resultado(pedidos[1]).is_error, true);
     const cat = JSON.parse(resultado(pedidos[2]).content);
-    assert.deepEqual([cat.modulos, cat.eventos], [[], []]);
+    assert.deepEqual([cat.modulos, cat.eventos], [[], {}]);
   });
 
   test('catalogo_do_sistema e eventos_recentes para o administrador; o fluxo também consulta', async () => {

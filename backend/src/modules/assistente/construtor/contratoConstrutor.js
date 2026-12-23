@@ -42,7 +42,7 @@ import { validarEntrada } from '../assistenteFiltros.js';
  * @typedef {Record<string, any>} Definicao
  * @typedef {{ codigo: string, mensagem: string, caminho?: string, indice?: number, impede?: 'rascunho' | 'publicacao' }} Problema
  * @typedef {{ rotulo: string, valor: string }} Linha
- * @typedef {{ contexto: any, empresaId: string, autorizacao: any, id?: string | null, ler?: (operacao: string) => Promise<any>, dados?: string[], atual?: Definicao | null }} ContextoDoConstrutor `id` e `atual`: a definição que está sendo mudada; `dados`: as listas de dados que a IA quer ver por inteiro; `ler`: uma leitura do catálogo, com a permissão da pessoa
+ * @typedef {{ contexto: any, empresaId: string, autorizacao: any, id?: string | null, ler?: (operacao: string) => Promise<any>, dados?: string[], atual?: Definicao | null, antes?: Definicao | null }} ContextoDoConstrutor `id` e `atual`: a definição que está sendo mudada; `antes`: a gravada, ou a que se copia, ao conferir; `dados`: as listas de dados que a IA quer ver por inteiro; `ler`: uma leitura do catálogo, com a permissão da pessoa
  * @typedef {{ registro: any, alteracoes: any[] }} OrigemDoCorpo
  * @typedef {Linha[] | { linhas: Linha[], avisos?: string[] }} Simulacao
  * @typedef {{ op: string, descricao: string, campos?: any, exemplo?: Record<string, any> }} AlteracaoDeclarada
@@ -53,7 +53,7 @@ import { validarEntrada } from '../assistenteFiltros.js';
  *   alteracoes: readonly AlteracaoDeclarada[],
  *   vazia: () => Definicao,
  *   normalizar?: (alteracoes: any[]) => any[],
- *   completar?: (definicao: Definicao, alteracoes: any[], registro?: any) => { alteracoes: any[], problemas?: Problema[] },
+ *   completar?: (definicao: Definicao, alteracoes: any[], registro: any, ctx: ContextoDoConstrutor) => { alteracoes: any[], problemas?: Problema[] } | Promise<{ alteracoes: any[], problemas?: Problema[] }>,
  *   aplicar: (definicao: Definicao, alteracoes: any[], registro?: any) => { ok: true, definicao: Definicao } | { ok: false, problemas: Problema[] },
  *   conferir: (definicao: Definicao, ctx: ContextoDoConstrutor) => { problemas: Problema[] } | Promise<{ problemas: Problema[] }>,
  *   copiar?: (definicao: Definicao, id: string) => { definicao: Definicao, fora?: string[], fica?: string },

@@ -8,7 +8,7 @@
 
 import { decimal } from '../plataforma/index.js';
 import { podeVerCampo } from './acesso.js';
-import { LIMITES, semAcento } from './constantes.js';
+import { LIMITES, cortar, semAcento, textoLimpo } from './constantes.js';
 import { campoDe, campoIndexado } from './definicao.js';
 import { buscaDoRegistro, indiceDoRegistro } from './registro.js';
 import { textoDoIndice, tipoDe, vazio } from './tipos.js';
@@ -33,7 +33,7 @@ export const operadoresDoFiltro = (campo) => {
 
 /** As palavras que a busca procura, todas, em qualquer ordem; no meio delas, um sinal sozinho ("·", "-") não conta. @param {unknown} texto @returns {string[]} */
 export const palavrasDaBusca = (texto) => {
-  const partes = semAcento(texto).slice(0, 100).split(' ').filter(Boolean);
+  const partes = cortar(semAcento(texto), 100).split(' ').filter((p) => p && textoLimpo(p));
   const palavras = partes.filter((p) => /[\p{L}\p{N}]/u.test(p));
   return (palavras.length ? palavras : partes).slice(0, 8);
 };
@@ -49,10 +49,10 @@ const valorDoFiltro = (campo, v) => {
     const texto = base === 'data' ? `${v}T00:00:00.000Z` : v;
     if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2}))?$/.test(v) || (base === 'data') !== (v.length === 10)) return null;
     const d = new Date(texto);
-    return Number.isNaN(d.getTime()) || (base === 'data' && d.toISOString().slice(0, 10) !== v) ? null : d.toISOString();
+    return Number.isNaN(d.getTime()) || d.getUTCFullYear() > 9999 || (base === 'data' && d.toISOString().slice(0, 10) !== v) ? null : d.toISOString();
   }
   if (base === 'logico') return typeof v === 'boolean' ? (v ? 'sim' : 'nao') : null;
-  if (typeof v !== 'string' || !v || v.length > 255) return null;
+  if (typeof v !== 'string' || !v || v.length > 255 || !textoLimpo(v)) return null;
   return indice === 'codigo' ? (/^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null) : textoDoIndice(campo, v);
 };
 

@@ -14,7 +14,8 @@ import { useCondicoes } from "@/components/makAutomacoes/Condicoes";
 import { Campos, Escolha, Etapa } from "@/components/makAutomacoes/PecasDaAutomacao";
 import JanelaDaConta from "./JanelaDaConta";
 import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
-import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, colunasDoGrafico, contasDa, contasQueSaem, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeDados, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna } from "@/domain/makRelatorios/editor";
+import SoDeUm, { separaPor } from "./SoDeUm";
+import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, colunasDoGrafico, contasDa, contasQueSaem, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarIndicador, mudarPeriodo, opcoesDeDados, opcoesDeIndicador, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna, virarIndicador } from "@/domain/makRelatorios/editor";
 import { CONTA_PROPRIA, lerConta, operacoesPossiveis, partesPossiveis } from "@/domain/makRelatorios/conta";
 import { comData } from "@/domain/makStudio/documento";
 import { nomeDaComparacao, nomeDaConta, nomeDoGrafico, periodoNaTela } from "@/domain/makRelatorios/palavras";
@@ -24,7 +25,7 @@ import { confirmar } from "@/lib/maikeConfirmar";
 import { t } from "@/lib/i18n";
 import { ehNumerico } from "../../../compartilhado/plataforma/index.js";
 import { dataDoPeriodo } from "../../../compartilhado/plataforma/leitura.js";
-import { LIMITES_DO_GRAFICO, LIMITES_RELATORIO, TIPOS_DE_GRAFICO, colunasDoRelatorio } from "../../../compartilhado/plataforma/relatorios/index.js";
+import { LIMITES_DO_GRAFICO, LIMITES_RELATORIO, TIPOS_DE_GRAFICO, colunasDoIndicador, colunasDoRelatorio } from "../../../compartilhado/plataforma/relatorios/index.js";
 
 const Mais = ICONE_DA_ACAO.novo.web;
 const Tirar = ICONE_DA_ACAO.fechar.web;
@@ -51,7 +52,10 @@ export function EtapaDados({ mesa }) {
   const comDatas = periodo.datas.length > 0;
   const comDias = comDatas && (tipo === "ultimos_dias" || tipo === "proximos_dias");
   const { naGrade, depois, janela } = useCondicoes({ condicao: doc.se, campos, onChange: (condicao) => mudar([{ op: "definir_condicao", condicao }]), testId: "relatorio-condicao" });
-  const recortes = Object.keys(doc.recorte ?? {});
+  const recorte = doc.recorte ?? {};
+  const aceitos = separaPor((fonteDo(doc, existe)?.campos ?? []).filter((/** @type {any} */ c) => c.cadastro).map((/** @type {any} */ c) => c.id));
+  // O que foi montado na conversa por outro cadastro só dá para ver e tirar.
+  const recortes = Object.keys(recorte).filter((k) => !separaPor([k]).length);
   const soDe = recortes.length ? <div className="mk-rel__grupos">{recortes.map((k) => <Marca key={k} nome={t("reports.soDeUm", "Só de um: {{nome}}", { nome: String(campos.find((c) => c.id === k)?.nome ?? k) })} tirar={() => mudar([{ op: "recortar", recorte: Object.fromEntries(Object.entries(doc.recorte).filter(([x]) => x !== k)) }])} />)}</div> : null;
   const fonte = fonteDo(doc, existe);
   const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, comData(fonte, p), doc.comparar));
@@ -69,6 +73,7 @@ export function EtapaDados({ mesa }) {
         {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => mudar(mudarPeriodo(doc, doc.periodo, v === NENHUM ? null : v))} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
         {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ ...doc.periodo, dias: Math.min(Number(v), 3660) }); }} /> : null}
         {comDatas && tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
+        {doc.fonte ? <SoDeUm key={doc.fonte} aceitos={aceitos} recorte={recorte} empresaId={mesa.empresaId} onChange={(r) => mudar([{ op: "recortar", recorte: r }])} testId="relatorio-so-de" span={4} /> : null}
         {naGrade}
       </Etapa>
       {janela}
@@ -231,6 +236,32 @@ function DoGrafico({ mesa: { doc, existe, mudar } }) {
   );
 }
 
+const SEM_META = "sem";
+/** O total de uma coluna na lista de indicadores, com a meta (D-PROD-840). @param {PropsDaEtapa} props */
+function DoIndicador({ mesa }) {
+  const { doc, existe, mudar } = mesa;
+  const ligado = Boolean(doc.indicador);
+  const ligar = virarIndicador(doc, existe);
+  if (!ligado && !ligar.length) return null;
+  const colunas = opcoesDeIndicador(doc, existe);
+  const coluna = colunasDoIndicador(doc, existe).find((c) => c.id === doc.indicador?.coluna);
+  const meta = doc.indicador?.meta ?? null;
+  // A meta começa no zero, e quem monta escreve o valor.
+  const porMeta = (/** @type {string} */ quando) => mudar(mudarIndicador(doc, { meta: quando === SEM_META ? null : { valor: meta?.valor ?? "0", quando } }));
+  return (
+    <>
+      <B1ChaveRow label={t("reports.usarComoIndicador", "Usar como indicador")} checked={ligado} span={12} onChange={(/** @type {boolean} */ v) => mudar(v ? ligar : [{ op: "definir_indicador", indicador: null }])} />
+      {ligado ? (
+        <>
+          <Escolha label={t("reports.oTotalDe", "O total de")} value={coluna?.id ?? ""} required span={4} onChange={(v) => mudar(mudarIndicador(doc, { coluna: v }))} options={[...(coluna ? [] : [{ value: "", label: t("reports.escolha", "Escolha") }]), ...colunas]} />
+          <Escolha label={t("reports.meta", "Meta")} value={meta?.quando ?? SEM_META} span={4} onChange={porMeta} options={[{ value: SEM_META, label: t("reports.semMeta", "Sem meta") }, { value: "ate", label: t("reports.naoPassarDe", "Não passar de") }, { value: "a_partir", label: t("reports.chegarA", "Chegar a") }]} />
+          {meta ? <NumeroDaRegra label={t("reports.valorDaMeta", "Valor da meta")} valor={meta.valor} casas={Math.min(coluna?.casas ?? 2, 6)} comSinal teclado="text" span={4} testId="relatorio-indicador-valor" onChange={(v) => { if (v !== "") mudar(mudarIndicador(doc, { meta: { ...meta, valor: v } })); }} /> : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /** A ordem, os totais e o que vai no alto. @param {PropsDaEtapa} props */
 export function EtapaOrdem({ mesa }) {
   const celular = useCelular();
@@ -263,6 +294,7 @@ export function EtapaOrdem({ mesa }) {
       <Escolha label={t("reports.quantasLinhas", "Quantas linhas")} value={String(doc.limite ?? NENHUM)} onChange={(v) => mudar([{ op: "mostrar", limite: v === NENHUM ? null : Number(v) }])} span={4} options={[{ value: NENHUM, label: t("reports.todasAsLinhas", "Todas") }, ...[...new Set([...PRIMEIRAS, ...(doc.limite ? [doc.limite] : [])])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: t("reports.asPrimeiras", { one: "Só a primeira", other: "As {{count}} primeiras" }, { count: n }) }))]} />
       <DoGrafico mesa={mesa} />
       <B1ChaveRow label={t("reports.noPainelDe", "Mostrar no painel de {{nome}}", { nome: existe.fontes[doc.fonte]?.nome ?? "" })} checked={doc.painel === true} span={12} onChange={(/** @type {boolean} */ painel) => mudar([{ op: "mostrar", painel }])} />
+      <DoIndicador mesa={mesa} />
     </Etapa>
   );
 }

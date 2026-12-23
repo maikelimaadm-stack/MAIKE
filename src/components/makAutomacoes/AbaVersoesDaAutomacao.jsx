@@ -10,7 +10,7 @@ export default function AbaVersoesDaAutomacao({ mesa, empresaId, aoArquivar }) {
   const cliente = useQueryClient();
   return (
     <VersoesDaDefinicao
-      gravada={mesa.gravada} pendente={mesa.pendente} travada={Boolean(mesa.ocupada)} testId="automacao-versoes" aoArquivar={aoArquivar} aoMudar={() => cliente.invalidateQueries({ queryKey: [CHAVE_DAS_AUTOMACOES] })}
+      gravada={mesa.gravada} pendente={mesa.pendente} travada={Boolean(mesa.ocupada)} testId="automacao-versoes" empresaId={empresaId} aoArquivar={aoArquivar} aoMudar={() => cliente.invalidateQueries({ queryKey: [CHAVE_DAS_AUTOMACOES] })}
       porta={{ voltar: (d, numero) => voltarParaVersao(d, numero, empresaId), situacao: (d, s) => mudarSituacao(d, s, empresaId), frase: (e) => fraseDaRecusa(e, t("automation.confiraAInternet", "Confira a internet e tente de novo.")) }}
       textos={{
         voltar: (numero) => t("automation.voltarNota", "O rascunho passa a ser o da versão {{numero}}. O que está rodando não muda até você publicar.", { numero }),

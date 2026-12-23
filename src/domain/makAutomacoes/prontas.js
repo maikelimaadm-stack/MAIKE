@@ -56,6 +56,21 @@ export const PRONTAS = Object.freeze([
     ],
   },
   {
+    id: 'morte-no-rebanho', get nome() { return t('automation.prontaMorte', 'Morte no rebanho'); }, get descricao() { return t('automation.prontaMorteNota', 'Avisa na hora, com o pasto e a causa.'); },
+    alteracoes: () => [
+      { op: 'quando_acontecer', fatos: ['rebanho.morte_registrada'] }, { op: 'olhar_dados', fonte: 'rebanho.acontecimentos', so_do_fato: true },
+      avisar(t('automation.prontaMorteTitulo', 'Morte em {{pasto}}', { pasto: '{pasto}' }), '{cabecas} · {categoria_oficial} · {causa}', 'pecuaria', { prioridade: 'alta', juntar: false }),
+    ],
+  },
+  {
+    id: 'pagamento-grande', get nome() { return t('automation.prontaPagamento', 'Pagamento acima de 5 mil'); }, get descricao() { return t('automation.prontaPagamentoNota', 'Avisa logo depois da baixa, com quem recebeu.'); },
+    alteracoes: () => [
+      { op: 'quando_acontecer', fatos: ['financeiro.baixado'] }, { op: 'olhar_dados', fonte: 'financeiro.baixas', so_do_fato: true },
+      { op: 'definir_condicao', condicao: { e: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'valor', op: 'maior', valor: '5000' }] } },
+      avisar(t('automation.prontaPagamentoTitulo', 'Pagamento grande'), '{parceiro}: {valor} · {data}', 'financeiro', { juntar: false }),
+    ],
+  },
+  {
     id: 'mortalidade-alta', get nome() { return t('automation.prontaMortalidade', 'Mortalidade acima de 1% no mês'); }, get descricao() { return t('automation.prontaMortalidadeNota', 'Toda segunda, com o mês anterior ao lado.'); },
     alteracoes: () => [
       { op: 'no_horario', hora: 7, dias: [1] }, { op: 'olhar_indicador', indicador: 'rebanho.mortalidade', periodo: { tipo: 'mes_atual' } }, { op: 'definir_condicao', condicao: { campo: 'valor', op: 'maior', valor: '1' } },

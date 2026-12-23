@@ -20,6 +20,7 @@ const { CONSTRUTOR_DO_MODULO, conferirModulo } = await import('../../compartilha
 const { CATALOGO_DO_MAIKE } = await import('../../compartilhado/makStudio/hospedeiro/maike.js');
 const { campoEmPalavras, mudancasDoModulo } = await import('../src/modules/assistente/construtor/studioEmPalavras.js');
 const { contaEmPalavras } = await import('../src/modules/assistente/construtor/contaEmPalavras.js');
+const { comOsCodigos } = await import('../src/modules/assistente/construtor/peloNome.js');
 const { completarCom, normalizar } = await import('../src/modules/assistente/construtor/escritaDoStudio.js');
 
 const fetchOriginal = globalThis.fetch;
@@ -202,6 +203,115 @@ describe('a conversa monta tudo o que o Studio aceita', () => {
     assert.match(await recusa([], { copiar_de: d.id, id: d.id }), /não vai com id/);
   });
 
+  test('o cadastro que a definição cita aparece pelo nome e tem de existir (D-PROD-831)', async () => {
+    const [sal, racao] = await Promise.all(['Sal mineral', 'Ração'].map((nome_produto, i) => prisma().produto.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, numero_produto: String(9100 + i), nome_produto, unidade_principal_estoque: 'KG' } })));
+    const montar = (nome, padrao, valor) => [
+      { op: 'definir_dados', dados: { nome } },
+      add({ tipo: 'vinculo', alvo: 'produto', rotulo: 'Insumo', padrao }),
+      add({ tipo: 'decimal', rotulo: 'Dose', minimo: '0.5', maximo: '10', padrao: '1.5' }),
+      add({ tipo: 'lista_multipla', rotulo: 'Turnos', padrao: ['Manhã', 'Tarde'], opcoes: [{ rotulo: 'Manhã' }, { rotulo: 'Tarde' }] }),
+      add({ tipo: 'texto_curto', rotulo: 'Motivo', visivel_se: { campo: 'c_insumo', op: 'em', valor: [valor] } }),
+      { op: 'definir_regra', item: { quando: { e: [{ campo: 'c_insumo', op: 'igual', valor }, { campo: 'c_dose', op: 'maior', valor: '5' }] }, entao: 'avisar', mensagem: 'Dose alta' } },
+    ];
+    const { acao, l } = await pedir(montar('Trato', { id: sal.id, rotulo: 'Sal mineral' }, racao.id));
+    assert.match(l.Insumo, /já vem com: Sal mineral/);
+    assert.match(l.Motivo, /aparece se Insumo é um de Ração/);
+    assert.match(l['Regra 1'], /quando Insumo é Ração e Dose maior que 5/);
+    assert.match(l.Dose, /já vem com: 1,5; no mínimo 0,5; no máximo 10/);
+    assert.match(l.Turnos, /já vem com: Manhã, Tarde/);
+    assert.ok(![sal.id, racao.id].some((id) => JSON.stringify(l).includes(id)), JSON.stringify(l));
+    await confirmar(acao);
+    const d = await ultima();
+    assert.equal(d.rascunho.campos[0].padrao.id, sal.id);
+    // Uma escolha só, num campo de várias, também vira lista.
+    const so = await pedir([{ op: 'alterar_campo', campo: 'c_turnos', dados: { padrao: 'Tarde' } }], { id: d.id });
+    assert.match(so.l.Turnos, /já vem com: Manhã, Tarde → .*já vem com: Tarde$/);
+    // Trocar só o cadastro aparece, com o antes e o depois.
+    const troca = await pedir([{ op: 'alterar_campo', campo: 'c_insumo', dados: { padrao: { id: racao.id, rotulo: 'Ração' } } }], { id: d.id });
+    assert.match(troca.l.Insumo, /já vem com: Sal mineral → .*já vem com: Ração/);
+
+    for (const [padrao, valor, codigo] of [[{ id: 'nao_existe', rotulo: 'Sal' }, sal.id, 'cadastro_nao_achado'], [{ id: sal.id, rotulo: 'Ração' }, sal.id, 'cadastro_trocado'], [null, 'Ração', 'cadastro_nao_achado']]) {
+      const ia = antiga([propor(montar(`Outro ${codigo} ${valor}`, padrao, valor)), final()]);
+      assert.equal((await perguntar('monta um controle no studio')).acoes?.[0], undefined);
+      assert.equal(ia.voltou(0).problemas?.[0]?.codigo, codigo, JSON.stringify(ia.voltou(0)));
+    }
+  });
+
+  test('o que a IA pôs fora do lugar entra ou volta; nunca some (D-PROD-832)', async () => {
+    const base = [{ op: 'definir_dados', dados: { nome: 'Rondas' } }, add({ tipo: 'data', rotulo: 'Data' }), add({ tipo: 'texto_curto', rotulo: 'Quem' })];
+    const { l } = await pedir([...base, { op: 'alterar_campo', campo: 'c_quem', obrigatorio: true, ajuda: 'Nome de quem fez' }, { op: 'definir_titulo', titulo: 'c_quem' }]);
+    assert.match(l.Quem, /obrigatório; ajuda: Nome de quem fez/);
+    assert.equal(l['Nome de cada lançamento'], 'Quem');
+    for (const [ultima_, espera] of [[add({ tipo: 'foto', rotulo: 'Foto' }, { obrigatorio: true }), /adicionar_campo: não leva "obrigatorio"/], [{ op: 'definir_titulo' }, /definir_titulo: falta "campos"/]]) {
+      const ia = antiga([propor([...base, ultima_]), final()]);
+      assert.equal((await perguntar('monta um controle no studio')).acoes?.[0], undefined);
+      assert.match(ia.voltou(0).problemas[0].mensagem, espera);
+      assert.equal(ia.voltou(0).problemas[0].indice, 3);
+    }
+  });
+
+  test('a data que sai de outra: vencimento e fim da carência (D-PROD-816)', async () => {
+    const { acao, l } = await pedir([
+      { op: 'definir_dados', dados: { nome: 'Aplicações' } },
+      add({ tipo: 'data', rotulo: 'Aplicada em', obrigatorio: true }),
+      add({ tipo: 'inteiro', rotulo: 'Carência' }),
+      add({ tipo: 'data_calculada', rotulo: 'Liberado em', formula: { op: 'somar_dias', args: ['c_aplicada_em', 'c_carencia'] }, filtro: true }),
+      add({ tipo: 'data_calculada', rotulo: 'Avisar em', formula: { op: 'somar_dias', args: ['c_aplicada_em', -2] } }),
+      { op: 'definir_telas', telas: { listagem: { modo: 'calendario', calendario_por: 'c_liberado_em' } } },
+    ]);
+    assert.match(l['Liberado em'], /Aplicada em mais Carência dias/);
+    assert.match(l['Avisar em'], /Aplicada em menos 2 dias/);
+    await confirmar(acao);
+    assert.equal(conferirModulo((await ultima()).rascunho, { catalogo: CATALOGO_DO_MAIKE, existem: [], modulos: new Map() }).problemas.length, 0);
+  });
+
+  test('campo, cadastro, tipo e grupo pelo nome, e condição com sinal, entram de primeira (D-PROD-832)', async () => {
+    const { acao, l } = await pedir([
+      { op: 'definir_nome', nome: 'Entregas de insumo' },
+      add({ tipo: 'data', rotulo: 'Data' }), add({ tipo: 'vinculo', alvo: 'talhão', rotulo: 'Talhão' }), add({ tipo: 'vinculo', alvo: 'máquinas', rotulo: 'Trator' }),
+      add({ tipo: 'texto', rotulo: 'Placa', copiado_de: { vinculo: 'Trator', dado: 'placa' } }),
+      // "Quantidade" existe no item e fora dele: a conta do item usa a do item.
+      add({ tipo: 'numero', rotulo: 'Quantidade' }),
+      add({ tipo: 'itens', rotulo: 'Produtos', campos: [{ tipo: 'numero', rotulo: 'Quantidade' }, { tipo: 'moeda', rotulo: 'Preço' }, { tipo: 'formula', rotulo: 'Valor', formula: { op: '*', args: ['Quantidade', 'Preço'] } }] }),
+      add({ tipo: 'total', rotulo: 'Total', total: { itens: 'Produtos', campo: 'Valor', operacao: 'soma' }, grupo_acesso: 'Preços' }),
+      { op: 'definir_grupo', item: { nome: 'Preços' } },
+      { op: 'definir_regra', item: { quando: [{ campo: 'Quantidade', operador: '>', valor: 100 }], entao: 'bloquear', mensagem: 'Demais' } },
+      { op: 'alterar_campo_do_item', lista: 'Produtos', campo: 'Preço', dados: { obrigatorio: true } },
+      { op: 'definir_titulo', campos: ['Data', 'Talhão'] },
+      { op: 'definir_telas', telas: { listagem: { colunas: ['Data', 'Total'], ordem: '-Data', filtros_rapidos: ['Talhão'] } } },
+      { op: 'definir_offline', offline: false },
+    ]);
+    assert.match(l.Talhão, /escolhido em Área ou pasto/);
+    assert.match(l.Placa, /vem preenchido de Trator: Placa/);
+    assert.match(l.Total, /soma de Valor em Produtos; só quem é do grupo Preços vê/);
+    assert.equal(l['Regra 1'], 'não deixa gravar quando Quantidade maior que 100: Demais');
+    assert.deepEqual([l['Nome de cada lançamento'], l['Colunas da lista'], l['Ordem da lista'], l['Filtros à mão']], ['Data · Talhão', 'Data, Total', 'Data, do mais novo para o mais antigo', 'Talhão']);
+    assert.match(l['Sem internet'], /^só consulta/);
+    await confirmar(acao);
+    const { rascunho: d } = await ultima();
+    const campo = (id) => d.campos.find((c) => c.id === id);
+    assert.deepEqual(campo('c_produtos').campos.find((c) => c.id === 'c_valor').formula.args, [{ campo: 'c_quantidade' }, { campo: 'c_preco' }]);
+    assert.equal(campo('c_produtos').campos.find((c) => c.id === 'c_preco').obrigatorio, true);
+    assert.deepEqual([campo('c_talhao').alvo, campo('c_trator').alvo, d.regras[0].quando.campo], ['area', 'bem_patrimonial', 'c_quantidade']);
+  });
+
+  test('campo de mesmo código no item e fora dele: cada condição olha o cadastro do seu', async () => {
+    const quem = { cliente_id: x.c, empresa_id: x.e1.id };
+    const p = await prisma().produto.create({ data: { ...quem, numero_produto: '9200', nome_produto: 'Adubo', unidade_principal_estoque: 'KG' } });
+    const s = await prisma().setor.create({ data: { ...quem, numero_setor: '91', nome: 'Setor Norte' } });
+    const { l } = await pedir([
+      { op: 'definir_dados', dados: { nome: 'Rateio' } }, add({ tipo: 'vinculo', alvo: 'produto', rotulo: 'Cadastro' }),
+      add({ tipo: 'texto_curto', rotulo: 'Obs', visivel_se: { campo: 'c_cadastro', op: 'igual', valor: p.id } }),
+      add({ tipo: 'subtabela', rotulo: 'Partes', campos: [{ tipo: 'vinculo', alvo: 'setor', rotulo: 'Cadastro' }, { tipo: 'texto_curto', rotulo: 'Nota', visivel_se: { campo: 'c_cadastro', op: 'igual', valor: s.id } }] }),
+    ]);
+    assert.match(l.Obs, /aparece se Cadastro é Adubo/);
+  });
+
+  test('nome que serve para dois não é escolhido por conta própria', () => {
+    const campos = [{ id: 'c_a', rotulo: 'Peso' }, { id: 'c_b', rotulo: 'peso' }, { id: 'c_c', rotulo: 'Data', aposentado: true }, { id: 'c_d', rotulo: 'Data' }];
+    assert.deepEqual(comOsCodigos({ op: 'definir_titulo', campos: ['Peso', 'Data', 'c_a'] }, campos, []).campos, ['Peso', 'c_d', 'c_a']);
+  });
+
   test('o vocabulário ensina tudo isso e ainda cabe na resposta', async () => {
     const ia = antiga([usar('vocabulario_construcao', { tipo: 'modulo' }), final()]);
     await perguntar('monta um controle no studio');
@@ -272,6 +382,12 @@ describe('nada entra sem aparecer no cartão', () => {
     const antes = campoEmPalavras(campo, outros);
     for (const [k, v] of Object.entries(casos)) if (v !== null) assert.notEqual(campoEmPalavras({ ...campo, [k]: v }, outros), antes, k);
   });
+  test('opção de mesmo código em dois campos: cada uma com o nome dela; casas e dia como se escreve', () => {
+    const campos = [{ id: 'c_a', tipo: 'lista', rotulo: 'A', opcoes: [{ id: 'o_x', rotulo: 'Norte' }] }, { id: 'c_b', tipo: 'lista', rotulo: 'B', opcoes: [{ id: 'o_x', rotulo: 'Sul' }] }, { id: 'c_peso', tipo: 'peso', rotulo: 'Peso' }, { id: 'c_dia', tipo: 'data', rotulo: 'Dia' }];
+    const visivel_se = { e: [{ campo: 'c_a', op: 'igual', valor: 'o_x' }, { campo: 'c_b', op: 'em', valor: ['o_x'] }, { campo: 'c_peso', op: 'maior', valor: '10.5' }, { campo: 'c_dia', op: 'menor', valor: '2026-12-01' }] };
+    assert.match(campoEmPalavras({ id: 'c_t', tipo: 'texto_curto', rotulo: 'T', visivel_se }, campos), /aparece se A é Norte e B é um de Sul e Peso maior que 10,5 e Dia menor que 01\/12\/2026/);
+  });
+
   test('cada parte da definição que muda aparece, com nome próprio ou pelo Studio', () => {
     const antes = { formato: 1, tipo: 'modulo', nome: 'X', categoria: 'outros', titulo: [], campos: [campo, ...outros], telas: { listagem: { colunas: [{ campo: 'c_a' }] } } };
     const mudancas = [

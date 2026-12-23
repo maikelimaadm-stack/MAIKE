@@ -8,7 +8,7 @@ import { podeVerCampo } from './acesso.js';
 import { camposVivos } from './definicao.js';
 import { campoNoMotor, valoresNoMotor } from './motor.js';
 import { comEtapa, textoDoValor } from './registro.js';
-import { grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
+import { campoCalculado, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** Fatos fixos, iguais para todo módulo: o módulo vai como filtro, não no nome. */
 export const EVENTOS_DO_STUDIO = Object.freeze({
@@ -77,7 +77,7 @@ export const dataDoFato = (def, grupos) => camposDeFora(def, grupos).find((c) =>
 export const colunasDosCampos = (documento, grupos, cadastros = []) => {
   const ids = new Set(camposVivos(documento).map((c) => c.id));
   return camposDeFora(documento, grupos).flatMap((c) => {
-    const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c, documento.campos)), ...medida(c), ...(['formula', 'totalizador'].includes(c.tipo) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
+    const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c, documento.campos)), ...medida(c), ...(campoCalculado(c) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
     if (temHora(c)) return ids.has(`${c.id}_dia`) ? [base] : [base, { id: `${c.id}_dia`, nome: `${c.rotulo} (dia)`, tipo: 'data' }];
     if (!temNome(c)) return [base];
     const nomes = [...new Set((c.opcoes ?? []).map((/** @type {any} */ o) => o.rotulo))];

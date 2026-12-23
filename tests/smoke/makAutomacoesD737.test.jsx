@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { acertarAcoes, camposParaEscolher, escolherOlhar, juntarAvisos, operadoresDaTela, periodoDoOlhar, podeSoDoFato, regraEmPalavras, regraNova, trocarGatilho, trocarOperador } from '@/domain/makAutomacoes/editor';
+import { acertarAcoes, camposParaEscolher, escolherFatos, escolherOlhar, juntarAvisos, operadoresDaTela, periodoDoOlhar, podeSoDoFato, regraEmPalavras, regraNova, trocarGatilho, trocarOperador } from '@/domain/makAutomacoes/editor';
 import { nomeDaOpcao } from '@/domain/makAutomacoes/palavras';
 import { documentoPronto } from '@/domain/makAutomacoes/prontas';
 
@@ -243,6 +243,11 @@ describe('depois de publicada', () => {
     await clicar(screen.getByRole('tab', { name: 'Versões' }));
     const versoes = await screen.findByTestId('automacao-versoes');
     await waitFor(() => expect(versoes).toHaveTextContent('Versão 2'));
+    // A última é igual ao que está na tela: não há o que comparar.
+    expect(within(versoes).getAllByRole('button', { name: 'O que mudou' })[0]).toBeDisabled();
+    await clicar(within(versoes).getAllByRole('button', { name: 'O que mudou' })[1]);
+    expect(await screen.findByTestId('automacao-versoes-mudancas')).toHaveTextContent('Muda o nome');
+    await clicar(within(screen.getByTestId('automacao-versoes-mudancas')).getByRole('button', { name: /Fechar/ }));
     await clicar(within(versoes).getAllByRole('button', { name: 'Voltar' })[1]);
     await noDialogo('Voltar');
     await screen.findByText('O rascunho tem mudanças que ainda não foram publicadas.');
@@ -402,6 +407,11 @@ describe('do toque para a regra (D-PROD-778)', () => {
     expect(periodo(horario, 'financeiro.titulos')).toEqual({ tipo: 'proximos_dias', dias: 3 });
     expect(periodo(fato('manutencao.lancada'), 'patrimonio.abastecimentos')).toEqual({ tipo: 'hoje' });
     expect(trocarGatilho({ ...fato('manutencao.lancada'), olhar: { fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'hoje' } } }, existe, 'horario').at(-1)).toMatchObject({ op: 'olhar_dados', periodo: { tipo: 'ontem' } });
+  });
+  it('sair do registro do fato lê a mesma lista de novo, sem perder a máquina escolhida', () => {
+    const doc = { ...fato('abastecimento.confirmado'), olhar: { fonte: 'patrimonio.abastecimentos', so_do_fato: true, recorte: { bem_id: 'b1' } } };
+    expect(trocarGatilho(doc, existe, 'horario').find((o) => o.op === 'olhar_dados')).toEqual({ op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'ontem' }, recorte: { bem_id: 'b1' } });
+    expect(escolherFatos(doc, existe, ['manutencao.lancada']).at(-1)).toEqual({ op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'hoje' }, recorte: { bem_id: 'b1' } });
   });
   it('contas que vencem em 3 dias pega o terceiro dia', () => expect(documentoPronto('contas-a-vencer').olhar.periodo).toEqual({ tipo: 'proximos_dias', dias: 4 }));
   it('o fato que desfaz, sozinho, não oferece só o que acabou de ser lançado', () => {
