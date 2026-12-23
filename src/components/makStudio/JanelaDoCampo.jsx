@@ -5,7 +5,7 @@ import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
 import CondicaoDoCampo, { condicaoPronta } from "./CondicaoDoCampo";
 import ContaDoCampo, { contaNaTela, contaPronta } from "./ContaDoCampo";
-import { arvoreDaConta, camposDaCondicao, camposParaConta, contaVazia, escolhaDaCondicao, medidaDaConta, parcelasDaConta } from "@/domain/makStudio/montagem";
+import { CASAS_DA_CONTA, arvoreDaConta, camposDaCondicao, camposParaConta, contaVazia, escolhaDaCondicao, medidaDaConta, parcelasDaConta } from "@/domain/makStudio/montagem";
 import { condicaoEmPalavras } from "@/domain/makStudio/textosDoStudio";
 import { paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
@@ -23,6 +23,8 @@ const palpite = (nome, cadastros) => {
   const serve = TIPOS.some((x) => x.value === tipo) && (tipo !== "vinculo" || cadastros.some((c) => c.value === alvo));
   return serve ? { tipo, alvo: alvo ?? "", jeito } : { tipo: "texto_curto", alvo: "", jeito: {} };
 };
+/** O número guardado, inteiro: arredondar aqui mudaria a conta de quem só trocou o nome. */
+const naEdicao = (/** @type {string} */ n) => paraTextoDeEdicao(n, undefined, { casasMax: CASAS_DA_CONTA });
 const igual = (/** @type {any} */ a, /** @type {any} */ b) => JSON.stringify(a) === JSON.stringify(b);
 const linhas = (/** @type {string} */ s) => [...new Set(s.split("\n").map((x) => x.trim()).filter(Boolean))];
 
@@ -74,10 +76,10 @@ export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = u
   const daCondicao = definicao ? camposDaCondicao(definicao, campo?.id) : [];
   // A conta ou a condição que esta tela não sabe montar fica como está, e em palavras.
   const contaDeAntes = campo?.formula ? parcelasDaConta(campo.formula) : null;
-  const [conta, setConta] = useState(() => contaNaTela(contaDeAntes ?? contaVazia(), (n) => paraTextoDeEdicao(n)));
+  const [conta, setConta] = useState(() => contaNaTela(contaDeAntes ?? contaVazia(), naEdicao));
   const [escolha, setEscolha] = useState(() => {
     const e = escolhaDaCondicao(campo?.visivel_se, daCondicao);
-    return e && tipoDe(daCondicao.find((c) => c.id === e.campo)?.tipo)?.base === "numero" ? { ...e, valor: paraTextoDeEdicao(e.valor) } : e ?? { campo: "", op: "", valor: "" };
+    return e && tipoDe(daCondicao.find((c) => c.id === e.campo)?.tipo)?.base === "numero" ? { ...e, valor: naEdicao(e.valor) } : e ?? { campo: "", op: "", valor: "" };
   });
   const propria = Boolean(campo?.visivel_se) && !escolha.campo;
   const [aparece, setAparece] = useState(campo?.visivel_se ? "condicao" : "sempre");

@@ -2,12 +2,12 @@ import React from "react";
 import { CampoSelect } from "@/components/gestao/GestaoFormParts";
 import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
 import { Botao, Nota } from "./PecasDoStudio";
-import { LIMITE_DE_PARCELAS, arvoreDaConta, contaEmPalavras } from "@/domain/makStudio/montagem";
+import { CASAS_DA_CONTA, INTEIROS_NA_TELA, LIMITE_DE_PARCELAS, arvoreDaConta, contaEmPalavras } from "@/domain/makStudio/montagem";
 import { lerNumeroLocal } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
 
 const UM_NUMERO = "#numero";
-const LIMITES_DO_NUMERO = { casas: 6, inteiros: 14 };
+const LIMITES_DO_NUMERO = { casas: CASAS_DA_CONTA, inteiros: INTEIROS_NA_TELA };
 /** O número escrito, com ponto, ou "" enquanto não serve. @param {string} texto */
 const lido = (texto) => { const r = lerNumeroLocal(texto, undefined, LIMITES_DO_NUMERO); return r.ok ? r.valor : ""; };
 /** @typedef {{ sinal: string, campo: string, numero: string }} ParcelaNaTela `numero` como foi digitado; `campo` = "#numero" quando é um número escrito */

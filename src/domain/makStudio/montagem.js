@@ -8,9 +8,15 @@ import { t } from '@/lib/i18n';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { novoIdDe } from '../../../compartilhado/makStudio/constantes.js';
 import { camposVivos, dependenciasDosCampos } from '../../../compartilhado/makStudio/definicao.js';
-import { motorDe } from '../../../compartilhado/makStudio/motor.js';
-import { grandezaDoCampo, tipoDe, unidadeDoCampo } from '../../../compartilhado/makStudio/tipos.js';
+import { campoNoMotor, motorDe } from '../../../compartilhado/makStudio/motor.js';
+import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo } from '../../../compartilhado/makStudio/tipos.js';
 import { lerGrandeza } from '../../../compartilhado/plataforma/grandezas.js';
+
+/** Casas que um número fixo da conta aceita, e as partes inteiras de qualquer número escrito aqui. */
+export const CASAS_DA_CONTA = 8;
+export const INTEIROS_NA_TELA = 14;
+/** Dá para mostrar e guardar de volta igual? O que não dá fica como está, em vez de sair arredondado. @param {string} n @param {number} casas */
+const cabeNaTela = (n, casas) => { const m = /^-?(\d+)(?:\.(\d+))?$/.exec(n); return m !== null && m[1].length <= INTEIROS_NA_TELA && (m[2] ?? '').replace(/0+$/, '').length <= casas; };
 
 /** @typedef {Record<string, any>} Campo */
 /** @typedef {{ sinal: string, campo: string, numero: string }} Parcela `campo` vazio = um número escrito (`numero`, com ponto) */
@@ -39,7 +45,7 @@ export const arvoreDaConta = (parcelas) => parcelas.reduce((/** @type {any} */ a
 export const parcelasDaConta = (arvore) => {
   const folha = (/** @type {any} */ no, /** @type {string} */ sinal) => {
     if (typeof no?.campo === 'string' && Object.keys(no).length === 1) return { sinal, campo: no.campo, numero: '' };
-    if (typeof no?.valor === 'string' && Object.keys(no).length === 1) return { sinal, campo: '', numero: no.valor };
+    if (typeof no?.valor === 'string' && Object.keys(no).length === 1 && cabeNaTela(no.valor, CASAS_DA_CONTA)) return { sinal, campo: '', numero: no.valor };
     return null;
   };
   if (!Object.hasOwn(SINAIS, String(arvore?.op)) || !Array.isArray(arvore.args) || arvore.args.length < 2) return null;
@@ -56,7 +62,7 @@ export const contaEmPalavras = (arvore, campos) => {
   if (!parcelas) return t('studio.contaPropria', 'conta própria');
   const forte = (/** @type {string} */ s) => s === 'multiplicar' || s === 'dividir';
   return parcelas.reduce((texto, p, i) => {
-    const nome = p.campo ? String(campos.find((c) => c.id === p.campo)?.rotulo ?? t('studio.campoRetirado', 'campo retirado')) : formatarNumero(p.numero);
+    const nome = p.campo ? String(campos.find((c) => c.id === p.campo)?.rotulo ?? t('studio.campoRetirado', 'campo retirado')) : formatarNumero(p.numero, { casasMax: CASAS_DA_CONTA });
     if (!i) return nome;
     const anterior = parcelas[i - 1].sinal;
     return `${forte(p.sinal) && anterior && !forte(anterior) ? `(${texto})` : texto} ${SINAIS[/** @type {keyof typeof SINAIS} */ (p.sinal)]} ${nome}`;
@@ -93,7 +99,9 @@ const NOME_DO_OPERADOR = {
 };
 /** Que comparações fazem sentido para o campo, na ordem da lista. @param {Campo|undefined} c @returns {Array<{ value: string, label: string }>} */
 export const operadoresDoCampo = (c) => {
-  const base = tipoDe(c?.tipo)?.base;
+  // O que o motor não lê (período, posição no mapa) não serve de condição.
+  if (!c || !campoNoMotor(c)) return [];
+  const base = tipoDe(c.tipo)?.base;
   const ops = base === 'logico' ? ['igual'] : base === 'opcao' ? ['igual', 'diferente', 'nao_vazio', 'vazio'] : base === 'numero' ? ['maior', 'menor', 'igual', 'nao_vazio', 'vazio'] : base === 'opcoes' || base === 'arquivos' || base === 'linhas' ? [] : ['nao_vazio', 'vazio'];
   return ops.map((value) => ({ value, label: NOME_DO_OPERADOR[/** @type {keyof typeof NOME_DO_OPERADOR} */ (value)] }));
 };
@@ -105,6 +113,7 @@ export const camposDaCondicao = (def, menos) => camposVivos(def).filter((c) => c
 export const escolhaDaCondicao = (cond, campos) => {
   const c = campos.find((x) => x.id === cond?.campo);
   if (!c || !operadoresDoCampo(c).some((o) => o.value === cond.op) || (cond.valor !== undefined && typeof cond.valor === 'object')) return null;
+  if (tipoDe(c.tipo)?.base === 'numero' && !semValor(cond.op) && !cabeNaTela(String(cond.valor), casasDoCampo(/** @type {any} */ (c)))) return null;
   return { campo: c.id, op: cond.op, valor: semValor(cond.op) ? '' : typeof cond.valor === 'boolean' ? (cond.valor ? 'sim' : 'nao') : String(cond.valor ?? '') };
 };
 /** @param {{ campo: string, op: string, valor: any }} f `valor` já lido: número com ponto, id da opção, "sim"/"nao" @param {readonly Campo[]} campos */

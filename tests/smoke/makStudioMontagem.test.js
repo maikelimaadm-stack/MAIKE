@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { arvoreDaConta, camposParaConta, condicaoEscolhida, contaEmPalavras, dadosQueFaltam, escolhaDaCondicao, medidaDaConta, moverParte, novaParte, parcelasDaConta, retirarParte, trazerDado } from '@/domain/makStudio/montagem';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import JanelaDoCampo from '@/components/makStudio/JanelaDoCampo';
+import { arvoreDaConta, camposDaCondicao, camposParaConta, condicaoEscolhida, contaEmPalavras, dadosQueFaltam, escolhaDaCondicao, medidaDaConta, moverParte, novaParte, parcelasDaConta, retirarParte, trazerDado } from '@/domain/makStudio/montagem';
 import { aplicarNaDefinicao, OPERACOES_COMUNS, OPERACOES_DO_MODULO } from '../../compartilhado/makStudio/alteracoes.js';
 import { conferirModulo, moduloVazio } from '../../compartilhado/makStudio/definicao.js';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
@@ -41,6 +44,29 @@ it('condição: vai e volta; a composta fica fora', () => {
   expect(sim).toEqual({ campo: 'c_pago', op: 'igual', valor: true });
   expect(escolhaDaCondicao(sim, CAMPOS)).toEqual({ campo: 'c_pago', op: 'igual', valor: 'sim' });
   expect(escolhaDaCondicao({ e: [sim] }, CAMPOS)).toBeNull();
+});
+
+it('número guardado não sai arredondado: ou volta igual, ou fica como está', () => {
+  const conta = (valor) => ({ op: 'multiplicar', args: [{ campo: 'c_preco' }, { valor }] });
+  expect(arvoreDaConta(parcelasDaConta(conta('0.12345678')))).toEqual(conta('0.12345678'));
+  expect(contaEmPalavras(conta('0.12345678'), CAMPOS)).toBe('Preço × 0,12345678');
+  expect(parcelasDaConta(conta('0.123456789'))).toBeNull();
+  const cond = (valor) => ({ campo: 'c_preco', op: 'maior', valor });
+  expect([escolhaDaCondicao(cond('10.25'), CAMPOS)?.valor, escolhaDaCondicao(cond('10.123456789'), CAMPOS)]).toEqual(['10.25', null]);
+});
+
+it('trocar só o nome não mexe na conta nem na condição guardadas', async () => {
+  const campo = { id: 'c_taxa', tipo: 'formula', rotulo: 'Taxa', formula: { op: 'multiplicar', args: [{ campo: 'c_preco' }, { valor: '0.12345678' }] }, grandeza: 'dinheiro', visivel_se: { campo: 'c_preco', op: 'maior', valor: '10.123456789' } };
+  const salvar = vi.fn(async () => null);
+  render(createElement(JanelaDoCampo, { campo, definicao: def({ campos: [...CAMPOS, campo] }), secoes: [], modulos: new Map(), salvar, aoFechar: () => {} }));
+  fireEvent.change(screen.getByTestId('studio-campo-nome'), { target: { value: 'Taxa nova' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); });
+  expect(salvar).toHaveBeenCalledWith([{ op: 'alterar_campo', campo: 'c_taxa', dados: { rotulo: 'Taxa nova' } }]);
+});
+
+it('só vira condição o campo que o motor lê', () => {
+  const campos = [...CAMPOS, { id: 'c_quando', tipo: 'periodo', rotulo: 'Período' }, { id: 'c_onde', tipo: 'gps', rotulo: 'Posição' }];
+  expect(camposDaCondicao(def({ campos })).map((c) => c.id)).toEqual(CAMPOS.map((c) => c.id));
 });
 
 it('partes: a primeira divisão leva os campos junto, e juntar não perde nenhum', () => {

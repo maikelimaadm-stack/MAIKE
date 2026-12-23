@@ -1,13 +1,13 @@
 import React from "react";
 import { CampoSelect } from "@/components/gestao/GestaoFormParts";
 import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
-import { condicaoEscolhida, operadoresDoCampo, semValor } from "@/domain/makStudio/montagem";
+import { INTEIROS_NA_TELA, condicaoEscolhida, operadoresDoCampo, semValor } from "@/domain/makStudio/montagem";
 import { lerNumeroLocal } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
 import { casasDoCampo, tipoDe } from "../../../compartilhado/makStudio/tipos.js";
 
 /** @typedef {{ campo: string, op: string, valor: string }} Escolha `valor` como está na tela */
-const limitesDe = (/** @type {Record<string, any>|undefined} */ c) => ({ casas: c ? casasDoCampo(/** @type {any} */ (c)) : 2, inteiros: 14 });
+const limitesDe = (/** @type {Record<string, any>|undefined} */ c) => ({ casas: c ? casasDoCampo(/** @type {any} */ (c)) : 2, inteiros: INTEIROS_NA_TELA });
 
 /** A condição pronta para guardar, ou `null` se falta escolher alguma coisa. @param {Escolha} f @param {ReadonlyArray<Record<string, any>>} campos */
 export const condicaoPronta = (f, campos) => {
