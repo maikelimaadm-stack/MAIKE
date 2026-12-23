@@ -230,7 +230,7 @@ export const atualizar = async (contexto, id, entrada) => {
       : anterior;
     // A marca que mudou de fazenda não leva os produtos da fazenda antiga.
     if (registro.nome !== anterior.nome && registro.empresa_id === anterior.empresa_id) {
-      await renomearMarcaNosProdutos(tx, auth.clienteId, { empresaId: anterior.empresa_id, de: anterior.nome, para: registro.nome });
+      await renomearMarcaNosProdutos(tx, contexto, { empresaId: anterior.empresa_id, de: anterior.nome, para: registro.nome });
     }
 
     const publica = comoMarcaPublica(registro);

@@ -205,7 +205,7 @@ export const atualizar = async (contexto, id, entrada) => {
 
     if (nomeAlterado && registro.nome) {
       await propagarNomePaiParaFilhas(tx, auth.clienteId, id, registro.nome);
-      await renomearCategoriaNosProdutos(tx, auth.clienteId, { de: anterior.nome, para: registro.nome });
+      await renomearCategoriaNosProdutos(tx, contexto, { de: anterior.nome, para: registro.nome });
     }
 
     const publica = comoCategoriaPublica(registro);

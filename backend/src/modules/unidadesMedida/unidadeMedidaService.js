@@ -219,7 +219,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const registro = Object.keys(campos).length
       ? await atualizarUnidadePorId(tx, auth.clienteId, id, campos)
       : anterior;
-    if (registro.sigla !== anterior.sigla) await renomearUnidadeNosProdutos(tx, auth.clienteId, { de: anterior.sigla, para: registro.sigla });
+    if (registro.sigla !== anterior.sigla) await renomearUnidadeNosProdutos(tx, contexto, { de: anterior.sigla, para: registro.sigla });
 
     const publica = comoUnidadePublica(registro);
 

@@ -100,3 +100,44 @@ test('unidade em uso: KG, sigla longa e sigla que o produto já tem são recusad
   assert.deepEqual((await prisma().unidadeMedida.findMany({ where: { cliente_id: x.c }, orderBy: { sigla: 'asc' } })).map((u) => u.sigla), ['KG', 'L', 'SC']);
   await x.chamar('PATCH', `/unidades-medida/${livre.id}`, { sigla: 'LITRO' }, 200);
 });
+
+test('unidade: a peça já lançada numa manutenção acompanha, e corrigir só a data continua valendo', async () => {
+  const x = await cenario();
+  const u = await x.criar('/unidades-medida', { sigla: 'FR', descricao: 'FRASCO' });
+  const p = await x.produto({ unidade_medida: 'FR' });
+  const local = await prisma().localEstoque.create({ data: { cliente_id: x.c, numero_local: String(++seq + 5000), nome: 'GALPÃO' } });
+  const motivo = (await x.chamar('GET', '/estoque/motivos-entrada', null, 200)).json().items.find((m) => m.nome === 'Compra').id;
+  await x.criar('/estoque/entradas', {
+    empresa_id: x.e.id, operation_id: `op-${randomUUID()}`, motivo_id: motivo, data_entrada: '2027-06-01',
+    itens: [{ produto_id: p.id, local_estoque_id: local.id, unidade: 'FR', quantidade: '10', custo_unitario: '2' }],
+  });
+  const familia = await prisma().familiaPatrimonial.create({ data: { cliente_id: x.c, codigo: `F_${++seq}`, nome: `Máquinas ${seq}`, natureza: 'MAQUINA' } });
+  const tipo = await prisma().tipoPatrimonial.create({ data: { cliente_id: x.c, familia_id: familia.id, codigo: `T_${++seq}`, nome: 'Trator' } });
+  const bem = await prisma().bemPatrimonial.create({ data: { cliente_id: x.c, empresa_id: x.e.id, numero: `B-${++seq}`, nome: 'Trator', natureza: 'MAQUINA', familia_id: familia.id, tipo_id: tipo.id, medidor_tipo: 'HORIMETRO', medidor_unidade: 'h', medidor_leitura_inicial: '1000', medidor_leitura_atual: '1000', medidor_data_leitura: new Date('2027-01-01T00:00:00Z'), medidor_origem: 'CADASTRO_INICIAL' } });
+  const m = await x.criar('/manutencoes-bem', {
+    empresa_id: x.e.id, bem_id: bem.id, tipo: 'CORRETIVA', descricao: 'Troca do filtro', data: '2027-06-10', operation_id: `op-${randomUUID()}`,
+    itens: [{ produto_id: p.id, local_estoque_id: local.id, quantidade: '2', unidade: 'FR' }],
+  });
+  await x.chamar('PATCH', `/unidades-medida/${u.id}`, { sigla: 'FRA' }, 200);
+  await x.chamar('PATCH', `/manutencoes-bem/${m.id}`, { operation_id: `op-${randomUUID()}`, data: '2027-06-11' }, 200);
+  assert.deepEqual([...new Set((await prisma().manutencaoBemItem.findMany({ where: { cliente_id: x.c } })).map((i) => i.unidade))], ['FRA']);
+  assert.equal(Number((await x.lido(p.id)).estoque_atual), 8);
+});
+
+test('a ficha do produto aberta antes da troca é recusada, e não devolve o nome antigo; quem abriu depois salva', async () => {
+  const x = await cenario();
+  const cat = await x.criar('/categorias', { nome: 'SAL' });
+  const m = await x.criar('/marcas', { empresa_id: x.e.id, nome: 'TORTUGA' });
+  const u = await x.criar('/unidades-medida', { sigla: 'FR', descricao: 'FRASCO' });
+  const p = await x.produto({ categoria: 'SAL', marca: 'TORTUGA', unidade_medida: 'KG', unidades_conversao: [{ sigla: 'FR', operacao: 'MULTIPLICA', fator: 5 }] });
+  const ficha = async () => { const r = (await x.chamar('GET', '/produtos', null, 200)).json(); return (Array.isArray(r) ? r : r.items).find((i) => i.id === p.id); };
+  for (const [url, novo] of [[`/categorias/${cat.id}`, { nome: 'SAL MINERAL' }], [`/marcas/${m.id}`, { nome: 'DSM' }], [`/unidades-medida/${u.id}`, { sigla: 'FRA' }]]) {
+    const { categoria, marca, unidades_conversao, updated_date } = await ficha();
+    const salvar = { categoria, marca, unidades_conversao: unidades_conversao.map(({ sigla, operacao, fator }) => ({ sigla, operacao, fator })), nome_produto: 'NOME NOVO', versao_esperada: updated_date };
+    await x.chamar('PATCH', url, novo, 200);
+    assert.equal((await x.chamar('PATCH', `/produtos/${p.id}`, salvar, 409)).json().code, 'REGISTRO_VERSAO_CONFLITO', url);
+  }
+  const { categoria, marca, unidades_conversao, updated_date } = await ficha();
+  assert.deepEqual([categoria, marca, unidades_conversao[0].sigla], ['SAL MINERAL', 'DSM', 'FRA']);
+  await x.chamar('PATCH', `/produtos/${p.id}`, { categoria, marca, nome_produto: 'NOME NOVO', versao_esperada: updated_date }, 200);
+});
