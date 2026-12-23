@@ -139,7 +139,13 @@ const comAsFotosQueEsperam = (def, antes, i, grupos) => {
 /** O que se digitou, sem o que é de um campo que esta pessoa não vê: num aparelho dividido, pode ter sido outra. @param {any} def @param {Record<string, any>|undefined} valores @param {any} grupos */
 const soOQueVe = (def, valores, grupos) => Object.fromEntries(Object.entries(valores ?? {}).filter(([id]) => podeVerCampo(campoDe(def, id) ?? {}, grupos)));
 /** O registro que a cópia daqui não tem, como estava ao ser mexido. O que o servidor diz que não existe não volta. @param {any} def @param {ItemDaFila} i @param {any} grupos */
-const deAntes = (def, i, grupos) => (i.payload._antes && i.ultimo_erro?.codigo !== 'nao_encontrado' ? { ...i.payload._antes, valores: soOQueVe(def, i.payload._antes.valores, grupos) } : undefined);
+const deAntes = (def, i, grupos) => {
+  const antes = i.payload._antes;
+  if (!antes || i.ultimo_erro?.codigo === 'nao_encontrado') return undefined;
+  const valores = soOQueVe(def, antes.valores, grupos);
+  // O nome guardado pode trazer um campo que deixou de ser visto: sai de novo do que se vê hoje.
+  return { ...antes, valores, titulo: tituloDoRegistro(def, valores, antes.numero ?? null) };
+};
 
 /**
  * A lista como a pessoa espera ver: o que veio do servidor mais o que ela fez aqui e ainda não subiu. Não altera nada

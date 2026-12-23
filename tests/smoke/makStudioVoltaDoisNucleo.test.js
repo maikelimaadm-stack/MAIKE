@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  camposPublicados, compararVersoes, aplicarAlteracoes, buscaDoRegistro, conferirModulo, escolherCadastro, impedemPublicar, lerValor, linhasDoIndice, moduloVazio, offlineNoAplicativo, palavrasDaBusca, passarDeEtapa, prepararConsulta, prepararRegistro, tituloDoRegistro,
+  camposPublicados, compararVersoes, aplicarAlteracoes, buscaDoRegistro, comOsDoAparelho, conferirModulo, escolherCadastro, impedemPublicar, lerValor, linhasDoIndice, moduloVazio, offlineNoAplicativo, palavrasDaBusca, passarDeEtapa, prepararConsulta, prepararRegistro, tituloDoRegistro,
 } from '../../compartilhado/makStudio/index.js';
 
 const M = (campos, extra = {}) => ({ ...moduloVazio('Teste'), campos, ...extra });
@@ -58,6 +58,13 @@ describe('definição malformada', () => {
 });
 
 describe('uso', () => {
+  it('o registro guardado no aparelho não mostra no nome um campo que virou restrito', () => {
+    const def = M([NOME, { id: 'c_preco', tipo: 'texto_curto', rotulo: 'Preço', grupo_acesso: 'g_dono' }], { titulo: ['c_nome'] });
+    const _antes = { id: 'r1', numero: 3, versao: 2, situacao: 'aberto', titulo: 'Ana · 9000', valores: { c_nome: 'Ana', c_preco: '9000' } };
+    const envio = { operationId: 'op1', estado: 'atencao', criado_em: CTX.agora, ultimo_erro: { codigo: 'sem_permissao' }, payload: { registro_id: 'r1', acao: 'alterar', valores: { c_nome: 'Bia' }, _antes } };
+    const [r] = comOsDoAparelho(def, [], [envio], { hoje: CTX.hoje, grupos: {} });
+    expect([r.titulo, r.valores]).toEqual(['Ana', { c_nome: 'Ana' }]);
+  });
   it('passar de etapa não apaga em silêncio a data calculada que deixou de fechar', () => {
     const def = M([
       { id: 'c_dia', tipo: 'data', rotulo: 'Dia' }, { id: 'c_dias', tipo: 'inteiro', rotulo: 'Dias' },
