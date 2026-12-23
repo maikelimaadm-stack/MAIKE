@@ -545,6 +545,49 @@ describe('o modelo guardado', () => {
   });
 });
 
+describe('mudar quem já está no cadastro (D-PROD-806)', () => {
+  const LISTA = 'Descrição;Mínimo\nSal branco;40\nMilho novo;10';
+  const escolher = async (nome) => escolherOpcao(screen.getByRole('combobox', { name: 'Se já estiver no cadastro' }), nome);
+  it('muda o que a planilha traz, diz quantas mudam, e o novo sem o obrigatório fica de fora com o motivo', async () => {
+    await abrirTela();
+    await enviar(LISTA);
+    await aberta();
+    expect(texto(screen.getByTestId('importacao-falta'))).toContain('Unidade de medida: escolha a coluna');
+    await escolher('Mudar com o que a planilha traz');
+    // O obrigatório que falta deixa de ser pedido: um valor igual para todas passaria por cima do que cada um tem.
+    expect(screen.queryByTestId('importacao-igual')).toBeNull();
+    expect(texto(screen.getByTestId('importacao-falta'))).not.toContain('Unidade de medida');
+    await conferir();
+    expect(screen.getByTestId('importacao-avisos')).toHaveTextContent('1 linha muda quem já está no cadastro');
+    expect(linhas().join()).toMatch(/É novo, e a planilha não traz "Unidade de medida"/i);
+    await clicar(screen.getByTestId('importacao-gravar'));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('1 muda quem já está no cadastro');
+    await noDialogo('Gravar');
+    await waitFor(() => expect(screen.getByTestId('importacao-andamento').parentElement).toHaveTextContent('1 mudou quem já estava no cadastro'));
+    expect(servidor.cadastro).toEqual([{ id: 'p12', nome_produto: expect.any(String), numero: 12, estoque_minimo: '40' }]);
+  });
+  it('sem a coluna que diz quem é, avisa e não confere; voltar para deixar de fora pede o obrigatório de novo', async () => {
+    await abrirTela();
+    await enviar(LISTA);
+    await aberta();
+    await escolher('Mudar com o que a planilha traz');
+    await escolherOpcao(campoDa('Descrição'), 'Não trazer');
+    expect(texto(screen.getByTestId('importacao-falta'))).toContain('ligue a coluna de Nome do produto ou Código de barras');
+    await clicar(screen.getByTestId('importacao-conferir'));
+    await noDialogo(/Entendi|OK|Fechar/);
+    expect(servidor.gravacoes.filter((g) => g.includes('correspondencia'))).toEqual([]);
+    await escolher('Deixar de fora');
+    expect(screen.getAllByTestId('importacao-igual')).toHaveLength(2);
+  });
+  it('quem não pode editar o cadastro não vê a escolha', async () => {
+    servidor.semMudar();
+    await abrirTela();
+    await enviar(LISTA);
+    await aberta();
+    expect(screen.queryByRole('combobox', { name: 'Se já estiver no cadastro' })).toBeNull();
+  });
+});
+
 it('a unidade cadastrada em outra tela aparece ao voltar para a planilha', async () => {
   await abrirSemeada('enviada', 'Descrição\nSal');
   const listaDasUnidades = async () => { const { rotulosDasOpcoes } = await import('./fixtures/gestaoBackendFake.js'); return rotulosDasOpcoes(within(screen.getByTestId('importacao-igual')).getByRole('combobox')); };

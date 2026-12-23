@@ -114,7 +114,9 @@ export default function PassoConferir({ mesa, empresaId }) {
   const [vendo, setVendo] = useState(/** @type {"FORA"|"DENTRO"|null} */ (null));
   const qual = vendo ?? (fora ? "FORA" : "DENTRO");
   const campos = new Map((mesa.sugestao?.destino.campos ?? []).map((/** @type {any} */ c) => [c.id, c.nome]));
+  const mudam = (gravou ? relatorio.atualizadas : importacao.simulacao?.atualizam) ?? 0;
   const avisos = [
+    ...(mudam ? [gravou ? t("importer.mudaram", { one: "{{count}} mudou quem já estava no cadastro.", other: "{{count}} mudaram quem já estava no cadastro." }, { count: mudam }) : t("importer.vaoMudar", { one: "{{count}} linha muda quem já está no cadastro. Veja qual em Prontas, na coluna Observação.", other: "{{count}} linhas mudam quem já está no cadastro. Veja quais em Prontas, na coluna Observação." }, { count: mudam })] : []),
     ...(importacao.simulacao?.nao_cadastrados ?? []).map((/** @type {any} */ x) => t("importer.naoCadastrado", { one: "{{campo}} \"{{valor}}\" não está no cadastro: {{count}} linha", other: "{{campo}} \"{{valor}}\" não está no cadastro: {{count}} linhas" }, { campo: campos.get(x.campo) ?? x.campo, valor: x.valor, count: x.linhas })),
     ...(importacao.simulacao?.avisos ?? []).map(frase),
   ];
@@ -129,7 +131,7 @@ export default function PassoConferir({ mesa, empresaId }) {
       <div className="mk-rel__troca">
         <Segmento rotulo={t("importer.quaisLinhas", "Quais linhas")} value={qual} onChange={(v) => setVendo(/** @type {any} */ (v))} testId="importacao-quais" opcoes={[{ value: "FORA", label: gravou ? t("importer.ficaramDeFora", "Ficaram de fora") : t("importer.ficamDeFora", "Ficam de fora") }, { value: "DENTRO", label: gravou ? t("importer.gravadas", "Gravadas") : t("importer.prontas", "Prontas") }]} />
         {gravou ? null : <small>{t("importer.nadaGravadoAinda", "Nada foi gravado ainda. Só as prontas entram.")}</small>}
-        {situacao === "espera" && (repetidas || rascunho?.parecidas) ? <span className="mk-aut__ligada mk-imp__parecidas">{t("importer.gravarParecidas", "Gravar também as de nome parecido")}<B1Switch checked={Boolean(rascunho?.parecidas)} onChange={(/** @type {boolean} */ v) => void trocarParecidas(v)} disabled={Boolean(mesa.ocupada)} ariaLabel={t("importer.gravarParecidas", "Gravar também as de nome parecido")} testId="importacao-parecidas" /></span> : null}
+        {situacao === "espera" && !rascunho?.atualizar && (repetidas || rascunho?.parecidas) ? <span className="mk-aut__ligada mk-imp__parecidas">{t("importer.gravarParecidas", "Gravar também as de nome parecido")}<B1Switch checked={Boolean(rascunho?.parecidas)} onChange={(/** @type {boolean} */ v) => void trocarParecidas(v)} disabled={Boolean(mesa.ocupada)} ariaLabel={t("importer.gravarParecidas", "Gravar também as de nome parecido")} testId="importacao-parecidas" /></span> : null}
       </div>
       <Linhas mesa={mesa} empresaId={empresaId} quais={qual === "FORA" ? "FORA" : gravou ? "GRAVADA" : "PRONTA"} total={qual === "FORA" ? fora : prontas} />
     </div>

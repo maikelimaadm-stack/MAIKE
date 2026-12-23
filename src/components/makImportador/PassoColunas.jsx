@@ -11,7 +11,7 @@ import { Campos, Escolha, Resumo } from "@/components/makAutomacoes/PecasDaAutom
 import { Cartao, paradoEnquanto } from "@/components/makStudio/PecasDoStudio";
 import { Olhe } from "./PecasDaImportacao";
 import { CHAVE_DO_IMPORTADOR } from "./useMesaDaImportacao";
-import { duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, numeroEscrito, numeroParaGuardar, tipoDoCampoNaTela, tituloDaColuna, valorDaCelula } from "@/domain/makImportador/colunas";
+import { comOsQueExistem, duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, numeroEscrito, numeroParaGuardar, tipoDoCampoNaTela, tituloDaColuna, valorDaCelula } from "@/domain/makImportador/colunas";
 import { COMO_LER, contado, faltaEmPalavras, frase } from "@/domain/makImportador/palavras";
 import { listarModelos } from "@/services/makImportadorService";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
@@ -28,6 +28,8 @@ const CTL = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case");
 const NAO = "#nao";
 const LINHAS_DA_PREVIA = 5;
 const COLUNAS_DA_PREVIA = 4;
+/** O que fazer com quem já está no cadastro. */
+const [DEIXAR, MUDAR] = ["deixar", "mudar"];
 const DE_NUMERO = ["inteiro", "decimal", "dinheiro"];
 /** @typedef {{ mesa: import("./useMesaDaImportacao").MesaDaImportacao }} PropsDoPasso */
 
@@ -44,12 +46,19 @@ function QualPlanilha({ mesa }) {
   const celular = useCelular();
   const { importacao, sugestao, rascunho } = mesa;
   const comLinhas = importacao.abas.map((/** @type {any} */ a, /** @type {number} */ i) => ({ value: String(i), label: a.nome, linhas: a.linhas })).filter((/** @type {any} */ a) => a.linhas);
+  const { muda } = sugestao.destino;
   const linhas = sugestao.primeiras.some((/** @type {any} */ l) => l.numero === rascunho?.cabecalho) ? sugestao.primeiras : [...sugestao.primeiras, { numero: rascunho?.cabecalho, celulas: [] }];
   const campos = (
     <>
         <CampoTexto label={t("importer.cadastro", "Cadastro")} value={importacao.destino_nome} onChange={() => {}} readOnly keepCase span={4} />
         <Escolha label={t("importer.aba", "Aba")} value={String(rascunho?.aba)} onChange={(v) => void mesa.trocarLugar({ aba: Number(v) })} span={4} options={comLinhas} />
         <Escolha label={t("importer.linhaDosTitulos", "Linha dos títulos")} value={String(rascunho?.cabecalho)} onChange={(v) => void mesa.trocarLugar({ aba: Number(rascunho?.aba), cabecalho: Number(v) })} span={4} options={linhas.map((/** @type {any} */ l) => ({ value: String(l.numero), label: [l.numero, l.celulas.join(", ")].filter(Boolean).join(": ") }))} />
+        {muda ? (
+          <Escolha
+            label={t("importer.seJaExistir", "Se já estiver no cadastro")} value={rascunho?.atualizar ? MUDAR : DEIXAR} span={12} onChange={(v) => mesa.mudar((r) => comOsQueExistem(r, v === MUDAR, sugestao.destino))}
+            options={[{ value: DEIXAR, label: t("importer.deixarDeFora", "Deixar de fora") }, { value: MUDAR, label: t("importer.mudarComAPlanilha", "Mudar com o que a planilha traz") }]}
+          />
+        ) : null}
     </>
   );
   const titulo = t("importer.planilha", "Planilha");
@@ -71,7 +80,7 @@ function LinhaDaColuna({ mesa, c }) {
   const escolhaDoCampo = (
     <B1Select aria-label={rotulo} value={ligada?.campo ?? NAO} onChange={(/** @type {any} */ e) => mudar((r) => ligar(r, c.coluna, e.target.value === NAO ? "" : e.target.value))} className={CTL} semOpcaoVazia>
       <option value={NAO}>{t("importer.naoTrazer", "Não trazer")}</option>
-      {campos.map((/** @type {any} */ x) => <option key={x.id} value={x.id}>{x.obrigatorio ? `${x.nome} *` : x.nome}</option>)}
+      {campos.map((/** @type {any} */ x) => <option key={x.id} value={x.id}>{x.obrigatorio && !rascunho?.atualizar ? `${x.nome} *` : x.nome}</option>)}
     </B1Select>
   );
   const comoLer = duvida ? (
@@ -184,14 +193,15 @@ function Painel({ mesa }) {
   const fora = sugestao.colunas.filter((/** @type {any} */ c) => c.cheias && !rascunho?.colunas[c.coluna]);
   const lista = (/** @type {string[]} */ l) => l.join(", ") || "–";
   const frases = [
-    ...faltaEmPalavras(falta), ...problemas, ...importacao.avisos.map(frase), ...(sugestao.destino.depois ? [`${frase(sugestao.destino.depois)}.`] : []),
+    ...faltaEmPalavras(falta), ...problemas, ...importacao.avisos.map(frase),
+    ...(rascunho?.atualizar ? [t("importer.vazioNaoMuda", "Coluna que não vier e célula vazia não mudam nada. O nome só muda quando quem já existe foi achado por outra coluna.")] : []), ...(sugestao.destino.depois ? [`${frase(sugestao.destino.depois)}.`] : []),
   ];
   const naPrevia = entra.slice(0, COLUNAS_DA_PREVIA);
   return (
     <aside className="mk-aut__painel">
       <Cartao titulo={t("importer.emPalavras", "Em palavras")} testId="importacao-em-palavras">
         <Resumo linhas={[
-          { rotulo: t("importer.cadastra", "Cadastra"), valor: t("importer.ate", "Até {{quantos}}", { quantos: contado(importacao.destino, sugestao.linhas) }) },
+          { rotulo: rascunho?.atualizar ? t("importer.mudaOuCadastra", "Muda ou cadastra") : t("importer.cadastra", "Cadastra"), valor: t("importer.ate", "Até {{quantos}}", { quantos: contado(importacao.destino, sugestao.linhas) }) },
           { rotulo: t("importer.traz", "Traz"), valor: lista(entra.map((e) => e.campo.nome)) },
           ...(fora.length ? [{ rotulo: t("importer.ficaFora", "Fora"), valor: lista(fora.map(tituloDaColuna)) }] : []),
         ]} />

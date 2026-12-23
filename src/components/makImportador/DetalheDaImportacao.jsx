@@ -84,7 +84,8 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
     if (r.terminou) notifySuccess(t("importer.terminou", "Importação concluída")); else if (!r.ok) await avisar(["GRAVANDO", "CONCLUIDA"].includes(r.agora?.situacao) ? t("importer.parou", "A gravação parou") : t("importer.naoGravou", "Não deu para gravar"), r.mensagem ?? "");
   };
   const comecarAGravar = async () => {
-    const ok = await confirmar({ titulo: t("importer.gravarPergunta", "Gravar {{quantos}}?", { quantos: contado(importacao.destino, prontas) }), descricao: importacao.destino_criado ? t("importer.gravarNotaModulo", "Entram em {{nome}}. Depois disso, cada um se corrige ou se exclui na própria tela.", { nome: importacao.destino_nome }) : t("importer.gravarNota", "Entram no cadastro da fazenda. Depois disso, cada um se corrige ou se exclui na própria tela."), textoConfirmar: t("importer.gravar", "Gravar") });
+    const mudam = importacao.simulacao?.atualizam ?? 0;
+    const ok = await confirmar({ titulo: t("importer.gravarPergunta", "Gravar {{quantos}}?", { quantos: contado(importacao.destino, prontas) }), descricao: mudam ? t("importer.gravarNotaMuda", { one: "{{count}} muda quem já está no cadastro: o que a planilha traz fica no lugar do que está lá. O histórico guarda como era.", other: "{{count}} mudam quem já está no cadastro: o que a planilha traz fica no lugar do que está lá. O histórico guarda como era." }, { count: mudam }) : importacao.destino_criado ? t("importer.gravarNotaModulo", "Entram em {{nome}}. Depois disso, cada um se corrige ou se exclui na própria tela.", { nome: importacao.destino_nome }) : t("importer.gravarNota", "Entram no cadastro da fazenda. Depois disso, cada um se corrige ou se exclui na própria tela."), textoConfirmar: t("importer.gravar", "Gravar") });
     if (!ok) return;
     setPasso("gravar");
     await gravar();

@@ -3,8 +3,9 @@
  * grava; quem confirma é o servidor, em `conferirPlanilha`.
  *
  * @typedef {{ campo: string, formato: string|null }} Ligada
- * @typedef {{ aba: number, cabecalho: number, colunas: Record<number, Ligada>, padroes: Record<string, string>, parecidas: boolean }} Rascunho
- *   `colunas`: pela posição na planilha, só as que entram; `padroes`: o valor igual para todas as linhas, por campo (vazio enquanto a pessoa não escolhe)
+ * @typedef {{ aba: number, cabecalho: number, colunas: Record<number, Ligada>, padroes: Record<string, string>, parecidas: boolean, atualizar: boolean }} Rascunho
+ *   `colunas`: pela posição na planilha, só as que entram; `padroes`: o valor igual para todas as linhas, por campo (vazio enquanto a pessoa não escolhe);
+ *   `atualizar`: a linha de quem já está no cadastro muda o que está lá
  */
 import { acharModelo } from '../../../compartilhado/plataforma/importador/reconhecer.js';
 import { chaveDoTexto } from '../../../compartilhado/plataforma/importador/celulas.js';
@@ -56,6 +57,7 @@ const valoresGuardados = (padroes, destino) => Object.fromEntries(Object.entries
 
 /** Obrigatório sem coluna já aparece com o lugar do valor igual para todas. @param {Rascunho} r @param {any} destino @returns {Rascunho} */
 const comOsObrigatorios = (r, destino) => {
+  if (r.atualizar) return r;
   const usados = new Set(Object.values(r.colunas).map((c) => c.campo));
   const faltam = destino.campos.filter((/** @type {any} */ c) => c.obrigatorio && !usados.has(c.id) && !(c.id in r.padroes));
   return faltam.length ? { ...r, padroes: { ...r.padroes, ...Object.fromEntries(faltam.map((/** @type {any} */ c) => [c.id, ''])) } } : r;
@@ -66,8 +68,14 @@ export const rascunhoDa = (sugestao, importacao) => {
   const { aba, cabecalho, colunas, modelo, destino } = sugestao;
   const confirmada = importacao.aba === aba && importacao.cabecalho === cabecalho ? importacao.correspondencia : null;
   const de = confirmada ?? modelo ?? { colunas: colunas.filter((/** @type {any} */ c) => c.sugestao.campo).map((/** @type {any} */ c) => ({ coluna: c.coluna, campo: c.sugestao.campo })) };
-  return comOsObrigatorios({ aba, cabecalho, colunas: ligadas(de.colunas, destino, colunas), padroes: valoresGuardados(de.padroes, destino), parecidas: confirmada?.gravar_parecidas === true }, destino);
+  return comOsObrigatorios({ aba, cabecalho, colunas: ligadas(de.colunas, destino, colunas), padroes: valoresGuardados(de.padroes, destino), parecidas: confirmada?.gravar_parecidas === true, atualizar: confirmada?.atualizar === true }, destino);
 };
+
+/**
+ * O que fazer com quem já está no cadastro. Para mudar, o obrigatório que a planilha não traz deixa de ser pedido: um valor igual para todas passaria por cima
+ * do que cada um tem. @param {Rascunho} r @param {boolean} atualizar @param {any} destino @returns {Rascunho}
+ */
+export const comOsQueExistem = (r, atualizar, destino) => comOsObrigatorios({ ...r, atualizar, ...(atualizar ? { parecidas: false, padroes: Object.fromEntries(Object.entries(r.padroes).filter(([, v]) => v.trim())) } : {}) }, destino);
 
 /** Liga a coluna ao campo, ou deixa de trazer. O campo sai de onde estava: cada um vem de um lugar só. @param {Rascunho} r @param {number} coluna @param {string} campo vazio = não trazer @returns {Rascunho} */
 export const ligar = (r, coluna, campo) => {
@@ -118,12 +126,15 @@ export const comModelo = (r, modelo, destino, colunas = []) => comOsObrigatorios
 
 /** @param {{ titulo: string, coluna: number }} c */
 export const tituloDaColuna = (c) => c.titulo || t('importer.colunaSemTitulo', 'Coluna {{numero}}', { numero: c.coluna + 1 });
-/** O que ainda falta para conferir, antes de perguntar ao servidor. @param {Rascunho} r @param {any} sugestao @returns {{ semColuna: string[], comoLer: string[] }} os nomes dos campos e os títulos das colunas */
+/** O que ainda falta para conferir, antes de perguntar ao servidor. @param {Rascunho} r @param {any} sugestao @returns {{ semColuna: string[], comoLer: string[], quemE?: string[] }} os nomes dos campos e os títulos das colunas; `quemE`: falta uma destas para achar quem já existe */
 export const oQueFalta = (r, sugestao) => {
   const { campos } = sugestao.destino;
   const usados = new Set(Object.values(r.colunas).map((c) => c.campo));
+  const identifica = r.atualizar ? sugestao.destino.muda?.identifica ?? [] : [];
+  const nomeDo = (/** @type {string} */ id) => campos.find((/** @type {any} */ c) => c.id === id)?.nome ?? id;
   return {
-    semColuna: campos.filter((/** @type {any} */ c) => c.obrigatorio && !usados.has(c.id) && !r.padroes[c.id]?.trim()).map((/** @type {any} */ c) => c.nome),
+    ...(identifica.length && !identifica.some((/** @type {string} */ id) => usados.has(id)) ? { quemE: identifica.map(nomeDo) } : {}),
+    semColuna: r.atualizar ? [] : campos.filter((/** @type {any} */ c) => c.obrigatorio && !usados.has(c.id) && !r.padroes[c.id]?.trim()).map((/** @type {any} */ c) => c.nome),
     comoLer: sugestao.colunas.filter((/** @type {any} */ c) => { const l = r.colunas[c.coluna]; return l && !l.formato && duvidaDaColuna(c, campos.find((/** @type {any} */ x) => x.id === l.campo)); }).map(tituloDaColuna),
   };
 };
@@ -135,7 +146,7 @@ export const oQueFaltaDosValores = (r, sugestao) => ({
 
 /** @param {Rascunho} r o que vai para o servidor */
 export const paraConferir = (r) => ({
-  aba: r.aba, cabecalho: r.cabecalho, gravar_parecidas: r.parecidas,
+  aba: r.aba, cabecalho: r.cabecalho, gravar_parecidas: r.parecidas, ...(r.atualizar ? { atualizar: true } : {}),
   colunas: Object.entries(r.colunas).map(([coluna, c]) => ({ coluna: Number(coluna), campo: c.campo, ...(c.formato ? { formato: c.formato } : {}) })),
   padroes: Object.fromEntries(Object.entries(r.padroes).filter(([, v]) => v.trim())),
 });
