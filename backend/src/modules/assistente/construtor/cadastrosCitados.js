@@ -85,17 +85,19 @@ const comNomes = (d, nomes, escrever) => {
 
 /** O mesmo caminho lê e troca: o que um campo já traz preenchido, e o cadastro com que uma condição compara. @param {any} d @param {(c: any, id: any, caminho: string, dito?: string) => any} trocar @returns {any} */
 const noModulo = (d, trocar) => {
-  const campos = (d.campos ?? []).flatMap((/** @type {any} */ c) => [c, ...(Array.isArray(c?.campos) ? c.campos : [])]).filter((/** @type {any} */ c) => c?.tipo === 'vinculo');
+  const camposDe = (/** @type {any} */ c) => (Array.isArray(c?.campos) ? c.campos : []);
   const padrao = (/** @type {any} */ c) => { const um = (/** @type {any} */ v) => (doLancamento(v) ? { ...v, rotulo: trocar(c, v.id, `campos.${c.id}.padrao`, v.rotulo) } : v); return Array.isArray(c.padrao) ? c.padrao.map(um) : um(c.padrao); };
-  /** @param {any} v @returns {any} */
-  const andar = (v) => {
-    if (Array.isArray(v)) return v.map(andar);
+  /** Um campo do item pode ter o código de um de fora e apontar outro cadastro: vale o de dentro. @param {any} v @param {any[]} campos os do lugar, do mais perto para o mais longe @returns {any} */
+  const andar = (v, campos) => {
+    if (Array.isArray(v)) return v.map((x) => andar(x, campos));
     if (!ehObjeto(v)) return v;
-    const c = COMPARAM.has(v.op) && campos.find((/** @type {any} */ x) => x.id === v.campo);
-    if (c) return { ...v, valor: Array.isArray(v.valor) ? v.valor.map((/** @type {any} */ x) => trocar(c, x, `condicao.${c.id}`)) : trocar(c, v.valor, `condicao.${c.id}`) };
-    return { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, andar(x)])), ...(v.tipo === 'vinculo' && !vazio(v.padrao) ? { padrao: padrao(v) } : {}) };
+    const c = COMPARAM.has(v.op) ? campos.find((x) => x?.id === v.campo) : null;
+    if (c?.tipo === 'vinculo') return { ...v, valor: Array.isArray(v.valor) ? v.valor.map((/** @type {any} */ x) => trocar(c, x, `condicao.${c.id}`)) : trocar(c, v.valor, `condicao.${c.id}`) };
+    const daqui = v.tipo === 'subtabela' ? camposDe(v) : typeof v.tabela === 'string' ? camposDe(campos.find((x) => x?.id === v.tabela)) : [];
+    const dentro = daqui.length ? [...daqui, ...campos] : campos;
+    return { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, andar(x, dentro)])), ...(v.tipo === 'vinculo' && !vazio(v.padrao) ? { padrao: padrao(v) } : {}) };
   };
-  return andar(d);
+  return andar(d, d.campos ?? []);
 };
 /** @param {any} d @returns {Citado[]} */
 const citadosNoModulo = (d) => {

@@ -280,6 +280,18 @@ describe('a conversa monta tudo o que o Studio aceita', () => {
     assert.deepEqual([campo('c_talhao').alvo, campo('c_trator').alvo, d.regras[0].quando.campo], ['area', 'bem_patrimonial', 'c_quantidade']);
   });
 
+  test('campo de mesmo código no item e fora dele: cada condição olha o cadastro do seu', async () => {
+    const quem = { cliente_id: x.c, empresa_id: x.e1.id };
+    const p = await prisma().produto.create({ data: { ...quem, numero_produto: '9200', nome_produto: 'Adubo', unidade_principal_estoque: 'KG' } });
+    const s = await prisma().setor.create({ data: { ...quem, numero_setor: '91', nome: 'Setor Norte' } });
+    const { l } = await pedir([
+      { op: 'definir_dados', dados: { nome: 'Rateio' } }, add({ tipo: 'vinculo', alvo: 'produto', rotulo: 'Cadastro' }),
+      add({ tipo: 'texto_curto', rotulo: 'Obs', visivel_se: { campo: 'c_cadastro', op: 'igual', valor: p.id } }),
+      add({ tipo: 'subtabela', rotulo: 'Partes', campos: [{ tipo: 'vinculo', alvo: 'setor', rotulo: 'Cadastro' }, { tipo: 'texto_curto', rotulo: 'Nota', visivel_se: { campo: 'c_cadastro', op: 'igual', valor: s.id } }] }),
+    ]);
+    assert.match(l.Obs, /aparece se Cadastro é Adubo/);
+  });
+
   test('nome que serve para dois não é escolhido por conta própria', () => {
     const campos = [{ id: 'c_a', rotulo: 'Peso' }, { id: 'c_b', rotulo: 'peso' }, { id: 'c_c', rotulo: 'Data', aposentado: true }, { id: 'c_d', rotulo: 'Data' }];
     assert.deepEqual(comOsCodigos({ op: 'definir_titulo', campos: ['Peso', 'Data', 'c_a'] }, campos, []).campos, ['Peso', 'c_d', 'c_a']);
