@@ -14,7 +14,7 @@
  */
 
 import { decimal, lerGrandeza, unidadeCanonica } from '../plataforma/index.js';
-import { LIMITES, ehObjeto, semAcento, textoLimpo } from './constantes.js';
+import { LIMITES, cortar, ehObjeto, semAcento, textoLimpo } from './constantes.js';
 
 /**
  * @typedef {Record<string, any>} Campo
@@ -93,7 +93,8 @@ const hora = (valor) => (typeof valor === 'string' && /^([01]\d|2[0-3]):[0-5]\d$
 const dataHora = (valor) => {
   if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(valor)) return errado('formato', 'deve ser data e hora');
   const d = new Date(valor);
-  return Number.isNaN(d.getTime()) || !diaExiste(valor.slice(0, 10)) ? errado('formato', 'deve ser data e hora') : certo(d.toISOString());
+  // Em UTC o dia pode ser outro, e o banco não guarda o ano 10000.
+  return Number.isNaN(d.getTime()) || !diaExiste(valor.slice(0, 10)) || !diaExiste(d.toISOString().slice(0, 10)) ? errado('formato', 'deve ser data e hora') : certo(d.toISOString());
 };
 /** @param {any} valor */
 const periodo = (valor) => {
@@ -126,7 +127,7 @@ const simNao = (valor) => (typeof valor === 'boolean' ? certo(valor) : errado('f
 /** @param {any} v */
 const umVinculo = (v) => {
   if (!ehObjeto(v) || typeof v.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(v.id)) return null;
-  return { id: v.id, rotulo: typeof v.rotulo === 'string' && textoLimpo(v.rotulo) ? v.rotulo.trim().slice(0, 200) : '' };
+  return { id: v.id, rotulo: typeof v.rotulo === 'string' && textoLimpo(v.rotulo) ? cortar(v.rotulo.trim(), 200) : '' };
 };
 /** @param {any} valor @param {Campo} campo */
 const vinculo = (valor, campo) => {
@@ -150,7 +151,7 @@ const arquivos = (aceitos, teto = LIMITES.arquivosPorCampo) => (/** @type {any} 
     if (typeof a.mime !== 'string' || !aceitos.test(a.mime)) return errado('arquivo', 'tem um arquivo de tipo não aceito');
     if (!Number.isInteger(a.tamanho) || a.tamanho < 1 || a.tamanho > LIMITES.bytesPorArquivo) return errado('arquivo', 'tem um arquivo grande demais');
     // A mesma foto duas vezes é uma foto só.
-    if (!lidos.some((l) => l.arquivo_id === a.arquivo_id)) lidos.push({ arquivo_id: a.arquivo_id, nome: String(a.nome ?? '').slice(0, 120), mime: a.mime, tamanho: a.tamanho });
+    if (!lidos.some((l) => l.arquivo_id === a.arquivo_id)) lidos.push({ arquivo_id: a.arquivo_id, nome: textoLimpo(String(a.nome ?? '')) ? cortar(String(a.nome ?? ''), 120) : '', mime: a.mime, tamanho: a.tamanho });
   }
   const max = Math.min(Number(campo.limite) || teto, teto);
   return lidos.length > max ? errado('quantidade', `aceita até ${max} arquivo${max > 1 ? 's' : ''}`) : certo(lidos);
@@ -234,6 +235,7 @@ const LISTA = [
   { id: 'codigo_lido', familia: 'texto', nome: 'Código lido (barras ou QR)', base: 'texto', indice: 'texto', estado: 'funcional', ler: texto({ max: LIMITES.textoCurto }) },
   // Avançados
   { id: 'formula', familia: 'avancado', nome: 'Campo calculado', base: 'numero', indice: 'numero', estado: 'funcional', casas: 2, automatico: true, ler: automatico },
+  { id: 'data_calculada', familia: 'avancado', nome: 'Data calculada', base: 'data', indice: 'data', estado: 'funcional', automatico: true, ler: automatico },
   { id: 'totalizador', familia: 'avancado', nome: 'Total dos itens', base: 'numero', indice: 'numero', estado: 'funcional', casas: 2, automatico: true, ler: automatico },
   { id: 'subtabela', familia: 'avancado', nome: 'Lista de itens', base: 'linhas', indice: null, estado: 'funcional', ler: linhas },
 ];
@@ -248,6 +250,11 @@ export const catalogoDeTipos = () => LISTA.map((t) => Object.fromEntries(Object.
 
 /** Tipo que a pessoa não preenche. @param {Campo} campo */
 export const campoAutomatico = (campo) => tipoDe(campo?.tipo)?.automatico === true;
+
+/** Tipo que sai de uma conta (número ou data). @param {Campo} campo */
+export const campoCalculado = (campo) => campoAutomatico(campo) && campo.tipo !== 'numero_automatico';
+/** Tipo cuja conta a pessoa monta em `formula`. @param {unknown} tipo */
+export const levaFormula = (tipo) => tipo === 'formula' || tipo === 'data_calculada';
 
 /**
  * Casas decimais do campo numérico. O total que não diz as suas tem, pelo menos, as do campo que soma: por isso `campos`, os
@@ -285,8 +292,11 @@ export const lerValor = (campo, valor, anterior) => {
 /** Resultado de conta com as casas do campo, sem zeros sobrando; `null` = maior do que o banco guarda. @param {string} valor @param {number} casas @returns {string|null} */
 export const contaParaGuardar = (valor, casas) => (/^-?\d{1,30}(\.|$)/.test(valor) ? enxuto(decimal.escreverDecimal(decimal.lerDecimal(valor), casas)) : null);
 
+/** A data de uma conta, ou `null` fora do que um campo de data aceita. @param {unknown} valor */
+export const dataParaGuardar = (valor) => (typeof valor === 'string' && diaExiste(valor) ? valor : null);
+
 /** Texto como o índice o guarda: sem acento e minúsculo, para achar do jeito que se digita. @param {Campo} campo @param {any} v */
-export const textoDoIndice = (campo, v) => (tipoDe(campo.tipo)?.base === 'texto' ? semAcento(v) : String(v)).slice(0, 190);
+export const textoDoIndice = (campo, v) => cortar(tipoDe(campo.tipo)?.base === 'texto' ? semAcento(v) : String(v), 190);
 
 /**
  * As linhas do índice de um valor (uma por escolha ou vínculo). Escolha e cadastro guardam o código, para filtrar, e o
@@ -304,6 +314,6 @@ export const linhasDoIndice = (campo, valor) => {
     if (tipo.indice === 'data') return { ordem, ...nada, data: tipo.base === 'data' ? `${v}T00:00:00.000Z` : String(v) };
     if (tipo.indice === 'texto') return { ordem, ...nada, texto: textoDoIndice(campo, v) };
     const [codigo, nome] = tipo.base === 'vinculo' ? [v.id, v.rotulo] : typeof v === 'boolean' ? (v ? ['sim', 'sim'] : ['nao', 'nao']) : [String(v), opcaoDo(campo, v)?.rotulo ?? v];
-    return { ordem, ...nada, codigo, texto: semAcento(nome).slice(0, 190) };
+    return { ordem, ...nada, codigo, texto: cortar(semAcento(nome), 190) };
   });
 };

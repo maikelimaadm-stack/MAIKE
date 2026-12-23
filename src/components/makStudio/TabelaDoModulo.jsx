@@ -11,7 +11,7 @@ import { linhaDoCelular, nomesDoRegistro, opcoesComCor, situacaoDoRegistro, valo
 import { t } from "@/lib/i18n";
 import { campoDe, camposVivos } from "../../../compartilhado/makStudio/definicao.js";
 import { CONTROLES } from "../../../compartilhado/makStudio/tela.js";
-import { tipoDe } from "../../../compartilhado/makStudio/tipos.js";
+import { tipoDe, vazio } from "../../../compartilhado/makStudio/tipos.js";
 
 export const SITUACAO = "_situacao";
 /** Largura de cada coluna pelo que ela mostra; o nome comprido pede um pouco mais. Num notebook, nove colunas cabem sem rolar. @type {Record<string, number>} */
@@ -86,10 +86,11 @@ export default function TabelaDoModulo({ definicao, lista, colunas, linhas, stor
       if (qual === "numero" || controle === "numero_automatico") return porNumero;
       if (qual === "criado_em") return String(a.criado_em ?? "").localeCompare(String(b.criado_em ?? "")) || porNumero;
       if (qual === "atualizado_em") return String(a.alterado_em ?? a.criado_em ?? "").localeCompare(String(b.alterado_em ?? b.criado_em ?? "")) || porNumero;
+      if (!["numero", "data", "data_hora", "hora"].includes(String(controle))) return null;
       const [x, y] = [a.valores?.[qual], b.valores?.[qual]];
-      if (controle === "numero") return Number(x ?? -Infinity) - Number(y ?? -Infinity) || porNumero;
-      if (controle === "data" || controle === "data_hora" || controle === "hora") return String(x ?? "").localeCompare(String(y ?? "")) || porNumero;
-      return null;
+      // Sem preencher fica no fim nos dois sentidos, como no servidor.
+      if (vazio(x) !== vazio(y)) return (direcao === "desc" ? -1 : 1) * (Number(vazio(x)) - Number(vazio(y)));
+      return (vazio(x) ? 0 : controle === "numero" ? Number(x) - Number(y) : String(x).localeCompare(String(y))) || porNumero;
     };
     if (grupo) {
       const [x, y] = [texto(a, grupo), texto(b, grupo)];

@@ -36,7 +36,8 @@ import { palavrasDaBusca } from "../../../compartilhado/makStudio/consulta.js";
 import { campoDe, etapasDe } from "../../../compartilhado/makStudio/definicao.js";
 import { passagensPossiveis } from "../../../compartilhado/makStudio/etapas.js";
 import { buscaDoRegistro } from "../../../compartilhado/makStudio/registro.js";
-import { acoesPossiveis, listaDoModulo, visoesDoModulo } from "../../../compartilhado/makStudio/tela.js";
+import { campoAutomatico } from "../../../compartilhado/makStudio/tipos.js";
+import { acoesPossiveis, entradaInicial, listaDoModulo, visoesDoModulo } from "../../../compartilhado/makStudio/tela.js";
 
 const PainelDaFonte = lazy(() => import("@/components/makRelatorios/PainelDaFonte"));
 /** @typedef {import("@/services/usoDoStudioService").Disponivel} Disponivel @typedef {import("@/services/usoDoStudioService").Quem} Quem */
@@ -233,6 +234,8 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
       if (!r.ok) { await avisar(naoFeito, comoFrase(fraseDaRecusa(def, r))); return null; }
       // A ação seguinte sobre o mesmo registro parte da versão nova; um lançamento novo não precisa esperar a lista.
       if (pedido.registro) await recarregar(); else void recarregar();
+      // Guardado aqui, quem diz como ele ficou é o aparelho: a busca de agora pode não o trazer mais na lista.
+      if (r.estado === "aguardando" && pedido.registro && pedido.acao !== "excluir") r.registro = await usoDoStudio.registro(modulo, quem, pedido.registro.id).catch(() => null);
       if (r.estado === "aguardando") notifySuccess(nomes.feminino ? t("studio.guardadaNoAparelho", "Guardada no aparelho") : t("studio.guardadoNoAparelho", "Guardado no aparelho"), quandoSobe(r));
       else notifySuccess(feito, r.fotos_depois ? quandoSobe(r) : undefined);
       for (const a of r.avisos ?? []) notifyWarning(t("common.atencao", "Atenção"), comoFrase(fraseDaFalha(def, a)));
@@ -264,12 +267,28 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
     openNew();
     setEditingItem(/** @type {any} */ ({ _comeco: comeco }));
   });
-  /** A planilha sai como a lista está: as colunas à vista, na ordem delas, e as linhas que passaram pelos filtros, na ordem da tela. */
+  /** Um registro novo que já nasce no dia, ou na coluna, em que a pessoa tocou. @param {Record<string, any>} entrada */
+  const incluirCom = (entrada) => { setVindo(null); openNew(); setEditingItem(/** @type {any} */ ({ _comeco: { entrada } })); };
+  /** Quem está aqui preenche este campo num registro novo? O que uma condição ainda esconde nele não seria gravado. @param {string} campoId */
+  const preenche = (campoId) => { const x = campoDe(def, campoId); const novo = () => ({ valores: entradaInicial(def, { hoje: quem.hoje, fuso: quem.fuso, agora: new Date().toISOString(), usuario: quem.usuario, grupos: modulo.grupos ?? null }) }); return pode(null, "criar") && x && !campoAutomatico(x) && !x.copiado_de && x.oculto !== true && x.visivel !== false && x.somente_leitura !== true && podeEditarCampo(x, modulo.grupos ?? null) && apareceNoRegistro(def, x, novo(), quem.hoje) ? x : null; };
+  /** @param {string} coluna */
+  const incluirNoQuadro = (coluna) => {
+    const campo = campoDaVisao("quadro");
+    // Etapa se passa, não se escolhe: tudo começa na primeira.
+    if (etapasDe(def)?.campo === campo) return coluna === etapasDe(def)?.inicial && pode(null, "criar") ? () => incluirCom({}) : null;
+    const x = coluna === SEM_VALOR ? null : preenche(campo);
+    return x && x.opcoes?.some((/** @type {any} */ o) => o.id === coluna && o.inativa !== true) ? () => incluirCom({ [campo]: coluna }) : null;
+  };
+  /** A planilha e a folha saem como a lista está: as colunas à vista, na ordem delas, e as linhas que passaram pelos filtros, na ordem da tela. */
+  const colunasAVista = () => {
+    const { colunasOrdem, colunasVisiveis } = loadCadastroBase1ColumnPrefs(preferencias, colunas);
+    const porId = new Map(colunas.map((x) => [x.id, x]));
+    return colunasOrdem.filter((id) => colunasVisiveis.includes(id)).flatMap((id) => porId.get(id) ?? []);
+  };
+  const linhasAVista = () => { const naLista = new Map(linhas.map((r) => [r.id, r])); return (mostradas ?? linhas).flatMap((r) => naLista.get(r.id) ?? []); };
   const exportar = () => {
     if (!completo || pagina?.cortada) notifyWarning(t("common.atencao", "Atenção"), recado ?? t("studio.exportaSoOsDaqui", "Vão só os registros que estão neste aparelho."));
-    const { colunasOrdem, colunasVisiveis } = loadCadastroBase1ColumnPrefs(preferencias, colunas);
-    const [porId, naLista] = [new Map(colunas.map((x) => [x.id, x])), new Map(linhas.map((r) => [r.id, r]))];
-    exportCadastroCsv(`${lista.nome}.csv`, colunasOrdem.filter((id) => colunasVisiveis.includes(id)).flatMap((id) => porId.get(id) ?? []), (mostradas ?? linhas).flatMap((r) => naLista.get(r.id) ?? []), (r, id) => textoDaCelula(def, r, id));
+    exportCadastroCsv(`${lista.nome}.csv`, colunasAVista(), linhasAVista(), (r, id) => textoDaCelula(def, r, id));
   };
   const excluir = async (/** @type {string[]} */ ids) => {
     const quais = ids.map((id) => linhas.find((x) => x.id === id) ?? (registro?.id === id ? registro : null)).filter(Boolean);
@@ -398,6 +417,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           searchSuggestions: sugestoes, handleSearchSuggestionPick: escolherSugestao,
           // Sem a permissão de exportar, o botão não aparece; o administrador tem todas.
           exportCsv: modulo.acoes.includes("exportar") && especial !== "painel" ? exportar : undefined,
+          printData: { ...c.printData, get columns() { return colunasAVista(); }, get rows() { return linhasAVista(); } },
           chromeFooter: { ...c.chromeFooter, onPageSizeChange: undefined, onLoadMore: undefined },
         }}
         listErrorMessage={naoAbriu(c.listaQueryError)}
@@ -406,7 +426,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
         recordSubtitulo={online ? undefined : { texto: t("common.semInternet", "Sem internet"), semInternet: true }}
         resumoExtra={totais.length ? totais.map((x) => <span key={x.id}>{x.rotulo} <b>{x.texto}</b></span>) : null}
         listBanner={celular ? null : aviso}
-        recordForm={c.showForm ? <RegistroDoModulo key={`${c.formEpoch}:${registro?.id ?? "novo"}:${c.isEditing ? "e" : "v"}`} modulo={modulo} quem={quem} registro={registro} editando={c.isEditing} formId={FORMULARIO} aoSalvar={salvar} destinos={registro ? paraOnde(registro) : []} aoPassar={(etapa) => void passar([registro], etapa)} ocupado={salvando} online={online} comeco={/** @type {any} */ (c.editingItem)?._comeco ?? null} volta={volta && { nome: volta.nome, aoVoltar: ida.voltar }} aoIr={irPara} /> : null}
+        recordForm={c.showForm ? <RegistroDoModulo key={`${c.formEpoch}:${registro?.id ?? "novo"}:${c.isEditing ? "e" : "v"}`} modulo={modulo} quem={quem} registro={registro} editando={c.isEditing} formId={FORMULARIO} aoSalvar={salvar} aoEsperar={umaPorVez} destinos={registro ? paraOnde(registro) : []} aoPassar={(etapa) => void passar([registro], etapa)} ocupado={salvando} online={online} comeco={/** @type {any} */ (c.editingItem)?._comeco ?? null} volta={volta && { nome: volta.nome, aoVoltar: ida.voltar }} aoIr={irPara} /> : null}
         permissaoExplicita
         showCreate={podeCriar}
         showEdit={!um || pode(um, "alterar")}
@@ -459,8 +479,8 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
             configureColumnsAnchorRef={c.configureColumnsAnchorRef}
             foto={foto}
             corpoProprio={especial === "quadro" ? ({ rows, selected, onToggle }) => (
-              <QuadroDoModulo definicao={def} lista={completo ? lista : { ...lista, totais: [] }} campoId={campoDaVisao("quadro")} linhas={rows} marcados={selected} aoMarcar={onToggle} aoAbrir={c.handleEdit} destinos={destinosNoQuadro} aoMover={moverNoQuadro} vazio={semRegistros(def)} />
-            ) : especial === "calendario" ? ({ rows }) => <CalendarioDoModulo definicao={def} lista={lista} campoId={campoDaVisao("calendario")} linhas={rows} hoje={quem.hoje} fuso={quem.fuso} aoAbrir={c.handleEdit} /> : undefined}
+              <QuadroDoModulo definicao={def} lista={completo ? lista : { ...lista, totais: [] }} campoId={campoDaVisao("quadro")} linhas={rows} marcados={selected} aoMarcar={onToggle} aoAbrir={c.handleEdit} destinos={destinosNoQuadro} aoMover={moverNoQuadro} aoIncluir={incluirNoQuadro} vazio={semRegistros(def)} />
+            ) : especial === "calendario" ? ({ rows }) => <CalendarioDoModulo definicao={def} lista={lista} campoId={campoDaVisao("calendario")} linhas={rows} hoje={quem.hoje} fuso={quem.fuso} aoAbrir={c.handleEdit} aoIncluir={preenche(campoDaVisao("calendario"))?.tipo === "data" ? (dia) => incluirCom({ [campoDaVisao("calendario")]: dia }) : null} /> : undefined}
           />}
           </>
         )}

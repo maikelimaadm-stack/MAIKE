@@ -17,6 +17,7 @@ describe('definição do módulo', () => {
     for (const t of S.catalogoDeTipos()) {
       const extra = { lista: 1, lista_multipla: 1, situacao: 1, categoria: 1, classificacao: 1 }[t.id] ? { opcoes: [{ id: 'o_um', rotulo: 'Um' }] }
         : t.id === 'vinculo' ? { alvo: 'produto' } : t.id === 'formula' ? { formula: { op: 'somar', args: [{ valor: '1' }, { valor: '2' }] } }
+          : t.id === 'data_calculada' ? { formula: { op: 'somar_dias', args: [{ hoje: true }, { valor: '2' }] } }
           : t.id === 'subtabela' ? { campos: [{ id: 'i_n', tipo: 'inteiro', rotulo: 'N' }] } : t.id === 'totalizador' ? { total: { itens: 'c_lista', campo: 'i_n' } } : {};
       const campos = [{ id: 'c_x', tipo: t.id, rotulo: 'X', ...extra }, { id: 'c_lista', tipo: 'subtabela', rotulo: 'L', campos: [{ id: 'i_n', tipo: 'inteiro', rotulo: 'N' }] }];
       expect([t.id, codigos({ ...S.moduloVazio('Teste'), campos })]).toEqual([t.id, t.estado === 'preparado' ? ['tipo_preparado'] : []]);

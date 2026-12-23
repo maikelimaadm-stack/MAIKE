@@ -18,7 +18,12 @@ const compararCampo = (a, b, id) => {
   const nome = b.rotulo ?? a.rotulo ?? id;
   /** @param {Mudanca['nivel']} nivel @param {string} codigo @param {string} mensagem @param {any} [de] @param {any} [para] */
   const nota = (nivel, codigo, mensagem, de, para) => m.push({ nivel, codigo, campo: id, mensagem, de, para });
-  if (a.aposentado !== true && b.aposentado === true) { nota('atencao', 'aposentado', `${nome} deixa de aparecer; os valores antigos continuam guardados`); return m; }
+  if (a.aposentado !== true && b.aposentado === true) {
+    nota('atencao', 'aposentado', `${nome} deixa de aparecer; os valores antigos continuam guardados`);
+    // Retirado já mudado, ele voltaria depois de outro tipo, sem ninguém comparar com o que está gravado.
+    if (compararCampo({ ...a, aposentado: true }, b, id).some((x) => x.nivel === 'incompativel')) nota('incompativel', 'retirado_mudado', `${nome} foi retirado já com outro tipo, medida, cadastro ou opções: volte esse campo ao que estava publicado e retire de novo`);
+    return m;
+  }
   if (a.aposentado === true && b.aposentado !== true) nota('livre', 'reativado', `${nome} volta a aparecer`);
   const [ta, tb] = [tipoDe(a.tipo), tipoDe(b.tipo)];
   if (a.tipo !== b.tipo) {

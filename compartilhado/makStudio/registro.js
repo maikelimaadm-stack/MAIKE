@@ -8,10 +8,10 @@
 
 import { ordenarDependencias } from '../plataforma/index.js';
 import { podeEditarCampo, podeVerCampo } from './acesso.js';
-import { ehObjeto, semAcento, iguais, textoEstavel } from './constantes.js';
+import { cortar, ehObjeto, semAcento, iguais, textoEstavel } from './constantes.js';
 import { campoDe, campoIndexado, camposVivos, dependenciasDosCampos, etapasDe, ligadasAItens } from './definicao.js';
 import { contaDoCampo, motorDe, unidadeGuardada } from './motor.js';
-import { campoAutomatico, casasDoCampo, contaParaGuardar, lerValor, linhasDoIndice, tipoDe, vazio } from './tipos.js';
+import { campoAutomatico, casasDoCampo, contaParaGuardar, dataParaGuardar, lerValor, linhasDoIndice, tipoDe, vazio } from './tipos.js';
 
 /**
  * @typedef {{ campo: string|null, linha?: string, item?: string, codigo: string, mensagem: string }} Falha
@@ -135,7 +135,7 @@ const resolver = (campos, entrada, antes, ctx, o) => {
     if (conta) {
       const casas = casasDoCampo(c, campos);
       const r = motor.calcular(conta, v, casas);
-      v[id] = r.ok && !vazio(r.valor) ? contaParaGuardar(String(r.valor), casas) : null;
+      v[id] = r.ok && !vazio(r.valor) ? (c.tipo === 'data_calculada' ? dataParaGuardar(r.valor) : contaParaGuardar(String(r.valor), casas)) : null;
       if (!r.ok || (!vazio(r.valor) && v[id] === null)) erros.push(falha(c, 'conta', 'não pôde ser calculado'));
     }
   }
@@ -264,7 +264,7 @@ export const tituloDoRegistro = (def, valores, numero = null) => {
     const c = camposVivos(def).find((x) => x.id === id);
     return c?.tipo === 'numero_automatico' ? (numero === null ? '' : String(numero)) : c ? textoDoValor(c, valores[id]) : '';
   }).filter(Boolean);
-  return (partes.join(' · ') || (numero === null ? String(def.nome ?? '') : `${def.nome} ${numero}`)).slice(0, 200);
+  return cortar(partes.join(' · ') || (numero === null ? String(def.nome ?? '') : `${def.nome} ${numero}`), 200);
 };
 
 /**
@@ -278,9 +278,9 @@ export const camposDaBusca = (def) => {
 };
 
 /** O texto em que a busca procura: nunca inclui campo de acesso restrito. @param {Record<string, any>} def @param {Record<string, any>} valores @param {number|null} [numero] */
-export const buscaDoRegistro = (def, valores, numero = null) => semAcento([
+export const buscaDoRegistro = (def, valores, numero = null) => cortar(semAcento([
   numero ?? '', ...camposDaBusca(def).map((c) => textoDoValor(c, comEtapa(def, valores)[c.id])),
-].join(' ')).slice(0, 4000);
+].join(' ')), 4000);
 
 /** Todas as linhas de índice do registro. @param {Record<string, any>} def @param {Record<string, any>} valores */
 export const indiceDoRegistro = (def, valores) => camposVivos(def)

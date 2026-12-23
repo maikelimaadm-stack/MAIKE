@@ -256,6 +256,11 @@ export const criarUsoDoStudio = (porta) => {
       if (soAqui && acao !== 'alterar') return nao('envio_parado', 'corrija e salve este registro antes', { corrigir: true });
       // O que foi digitado e o servidor recusou não pode sair da fila por causa de uma etapa.
       if (parado && acao === 'passar' && doRegistro.some((i) => i.payload.acao !== 'passar')) return nao('envio_parado', 'corrija e salve este registro antes', { corrigir: true });
+      // Esperando aprovação não se corrige: aprovar por cima jogaria fora, calado, o que foi digitado aqui.
+      if (parado && ['aprovar', 'recusar'].includes(acao)) {
+        const digitado = await Promise.all(doRegistro.map((i) => porta.conteudoDaFila(i.operationId)));
+        if (digitado.some((d) => Object.keys(d?.valores ?? {}).length)) return nao('envio_parado', 'há outra mudança deste registro na fila; resolva em Sincronização');
+      }
       // O servidor nunca teve este registro: a correção é o lançamento inteiro de novo.
       if (soAqui) acao = 'criar';
       if (parado && ['criar', 'alterar', 'confirmar'].includes(acao)) {
@@ -319,6 +324,8 @@ export const criarUsoDoStudio = (porta) => {
         entrada = comEstas(new Set([...depois, ...idsDe(novas)]));
         arquivos = separa ? outros : arquivos;
       }
+      // Sem o que a pessoa só vê daqui (o estado do envio), que é refeito a cada leitura.
+      if (registro?.versao) espera = { ...espera, _antes: Object.fromEntries(Object.entries(registro).filter(([k]) => !k.startsWith('_'))) };
       const desistir = async (/** @type {ReturnType<typeof nao>} */ x) => { for (const id of guardadas) await porta.descartar(id, []); return x; };
       const envio = montarEnvio({ ...comum, acao, ...(mexe ? { valores: entrada, copias, arquivos } : {}), arquivos_depois: depois, espera, motivo, etapa }, { pendentes: parado ? [] : itens, referenciar: porta.referenciar });
       /** O que a tela diz depois: o registro com as fotos que ainda vão, e por que ele não subiu já. @param {any} r */

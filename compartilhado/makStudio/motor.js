@@ -12,7 +12,7 @@
 import {
   avaliarCondicao, avaliarFormula, converterGrandeza, unidadeCanonica, validarCondicao, validarFormula,
 } from '../plataforma/index.js';
-import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
+import { casasDoCampo, grandezaDoCampo, levaFormula, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /**
  * @typedef {import('../plataforma/campos.js').Campo} CampoDoMotor
@@ -75,7 +75,7 @@ export const arvoreDoTotal = (total) => ({
   args: [{ agregar: total?.operacao ?? 'soma', tabela: total?.itens, ...(total?.campo ? { valor: { campo: total.campo } } : {}) }, { valor: '0' }],
 });
 /** A conta de um campo calculado, ou `null`. @param {Record<string, any>} campo */
-export const contaDoCampo = (campo) => (campo?.tipo === 'formula' ? campo.formula : campo?.tipo === 'totalizador' ? arvoreDoTotal(campo.total) : null);
+export const contaDoCampo = (campo) => (levaFormula(campo?.tipo) ? campo.formula : campo?.tipo === 'totalizador' ? arvoreDoTotal(campo.total) : null);
 
 /** Os números escritos dentro de uma conta; o que se compara numa condição não é fator de nada. @param {any} no @returns {string[]} */
 const numerosEscritos = (no) => {

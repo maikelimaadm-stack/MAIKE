@@ -5,10 +5,10 @@ import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
 import AjustesDoCampo from "./AjustesDoCampo";
 import OpcoesDoCampo from "./OpcoesDoCampo";
-import { Botao } from "./PecasDoStudio";
+import { Botao, Nota } from "./PecasDoStudio";
 import CondicaoDoCampo, { condicaoPronta } from "./CondicaoDoCampo";
-import ContaDoCampo, { contaNaTela, contaPronta } from "./ContaDoCampo";
-import { CASAS_DA_CONTA, arvoreDaConta, camposDaCondicao, camposParaConta, campoComONome, contaVazia, escolhaDaCondicao, medidaDaConta, parcelasDaConta } from "@/domain/makStudio/montagem";
+import ContaDoCampo, { DataDoCampo, contaNaTela, contaPronta } from "./ContaDoCampo";
+import { CASAS_DA_CONTA, arvoreDaConta, arvoreDaData, camposDaCondicao, camposParaConta, campoComONome, contaVazia, dadosDaConta, dataNaTela, dataVazia, escolhaDaCondicao, medidaDaConta, parcelasDaConta } from "@/domain/makStudio/montagem";
 import { GRUPO_NOVO, ajustesNaTela, alteracoesDaLista, alteracoesDasOpcoes, arrumarOpcoes, dadosDosAjustes, grupoNovo, opcoesDoTexto, opcoesNaTela, quemVeDepois, temOpcoes as temOpcoesNoTipo } from "@/domain/makStudio/campoCompleto";
 import { condicaoEmPalavras } from "@/domain/makStudio/textosDoStudio";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
@@ -89,7 +89,10 @@ export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = u
   const numeros = definicao ? camposParaConta(definicao, campo?.id) : [];
   const daCondicao = definicao ? camposDaCondicao(definicao, campo?.id).filter(umaEscolha) : [];
   // A conta ou a condição que esta tela não sabe montar fica como está, e em palavras.
-  const contaDeAntes = campo?.formula ? parcelasDaConta(campo.formula) : null;
+  const contaDeAntes = campo?.tipo === "formula" && campo.formula ? parcelasDaConta(campo.formula) : null;
+  const dataDeAntes = campo?.tipo === "data_calculada" ? dataNaTela(campo.formula, naEdicao) : null;
+  const [dataDaConta, setDataDaConta] = useState(() => dataDeAntes ?? dataVazia());
+  const temData = numeros.some((c) => tipoDe(c.tipo)?.base === "data");
   const [conta, setConta] = useState(() => contaNaTela(contaDeAntes ?? contaVazia(), naEdicao));
   const [escolha, setEscolha] = useState(() => condicaoNaTela(campo?.visivel_se, daCondicao));
   const propria = Boolean(campo?.visivel_se) && !escolha.campo;
@@ -108,7 +111,7 @@ export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = u
     ...Object.entries(CATALOGO_DO_MAIKE.alvos).filter(([, a]) => a.estado === "funcional").map(([value, a]) => ({ value, label: a.nome })),
     ...[...modulos].filter(([, m]) => m.publicado).map(([id, m]) => ({ value: `modulo:${id}`, label: m.nome })),
   ];
-  const oferecidos = TIPOS.filter((x) => (numeros.length || x.value !== "formula") && (!aceitos || aceitos.includes(x.value)));
+  const oferecidos = TIPOS.filter((x) => (numeros.length || x.value !== "formula") && (temData || x.value !== "data_calculada") && (!aceitos || aceitos.includes(x.value)));
   const tipos = campo && !oferecidos.some((x) => x.value === campo.tipo) ? [...oferecidos, { value: campo.tipo, label: tipoDe(campo.tipo)?.nome ?? campo.tipo }] : oferecidos;
 
   const partes = [...(secao ? [] : [{ value: "", label: t("studio.outrosDados", "Outros dados") }]), ...secoes.map((s) => ({ value: s.id, label: s.rotulo }))];
@@ -145,10 +148,15 @@ export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = u
     if (f.tipo === "formula" && (!campo || contaDeAntes)) {
       const pronta = contaPronta(conta);
       if (!pronta) { setErro(t("studio.completeAConta", "Complete a conta: falta escolher um valor.")); return; }
-      montado.formula = arvoreDaConta(pronta);
-      const medida = medidaDaConta(montado.formula, numeros);
+      const arvore = arvoreDaConta(pronta);
+      const medida = medidaDaConta(arvore, numeros);
       if ("problema" in medida) { setErro(medida.problema); return; }
-      for (const k of /** @type {const} */ (["grandeza", "unidade"])) if (campo || medida[k]) montado[k] = medida[k];
+      Object.assign(montado, dadosDaConta(campo, arvore, medida, numeros));
+    }
+    if (f.tipo === "data_calculada" && (!campo || dataDeAntes)) {
+      const pronta = arvoreDaData(dataDaConta, numeros);
+      if ("problema" in pronta) { setErro(pronta.problema); return; }
+      montado.formula = pronta.arvore;
     }
     if (aparece === "condicao" && !propria) {
       montado.visivel_se = condicaoPronta(escolha, daCondicao);
@@ -225,6 +233,7 @@ export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = u
           {f.tipo === "formula" ? (!campo || contaDeAntes
             ? <ContaDoCampo parcelas={conta} campos={numeros} aoMudar={setConta} casas={Number(ajustes.casas)} />
             : <p className="mk-studio__nota" style={{ gridColumn: "1 / -1" }}>{t("studio.contaDaConversa", "Esta conta foi montada pela conversa ou por um modelo. Para mudar, peça na conversa.")}</p>) : null}
+          {f.tipo === "data_calculada" ? (!campo || dataDeAntes ? <DataDoCampo data={dataDaConta} campos={numeros} aoMudar={setDataDaConta} /> : <div style={{ gridColumn: "1 / -1" }}><Nota>{t("studio.contaDaConversa", "Esta conta foi montada pela conversa ou por um modelo. Para mudar, peça na conversa.")}</Nota></div>) : null}
           {temOpcoes && f.lista ? <OpcoesDoCampo opcoes={f.lista} aoMudar={por("lista")} /> : null}
           {temOpcoes && !f.lista ? (
             <>

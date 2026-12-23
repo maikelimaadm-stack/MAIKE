@@ -11,6 +11,7 @@ import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 
 const Passar = ICONE_DA_ACAO.trocarImplemento.web;
+const Novo = ICONE_DA_ACAO.novo.web;
 /** Mais do que isso numa coluna pesa no aparelho e ninguém lê: o resto vem a pedido. */
 const POR_COLUNA = 50;
 
@@ -18,9 +19,10 @@ const POR_COLUNA = 50;
  * O que foi lançado em colunas: uma por etapa, ou por opção de uma lista. No computador se arrasta; em todo lugar, o menu
  * do cartão passa para outra coluna. Quem confere se pode é quem grava.
  * @param {{ definicao: Record<string, any>, lista: any, campoId: string, linhas: any[], marcados: Set<string>, aoMarcar: (id: string) => void, aoAbrir: (r: any) => void,
- *   destinos: (r: any) => Array<{ id: string, rotulo: string }>, aoMover: (r: any, para: string) => Promise<unknown>, vazio: string }} props `destinos`: para onde esta pessoa pode levar o registro
+ *   destinos: (r: any) => Array<{ id: string, rotulo: string }>, aoMover: (r: any, para: string) => Promise<unknown>, vazio: string, aoIncluir?: ((coluna: string) => (() => void)|null) }} props `destinos`: para onde esta pessoa pode levar o registro;
+ *   `aoIncluir`: abre um registro novo já nesta coluna; `null` onde não se começa
  */
-export default function QuadroDoModulo({ definicao, lista, campoId, linhas, marcados, aoMarcar, aoAbrir, destinos, aoMover, vazio }) {
+export default function QuadroDoModulo({ definicao, lista, campoId, linhas, marcados, aoMarcar, aoAbrir, destinos, aoMover, vazio, aoIncluir = () => null }) {
   const celular = useCelular();
   /** Onde a pessoa soltou, até a gravação responder: sem isso o cartão voltaria e sairia de novo. */
   const [movidos, setMovidos] = useState(/** @type {Record<string, string>} */ ({}));
@@ -41,12 +43,19 @@ export default function QuadroDoModulo({ definicao, lista, campoId, linhas, marc
       />
     ) : null;
   };
-  const cabeca = (/** @type {typeof colunas[number]} */ c) => (
-    <div className="mk-studio__texto" style={{ flex: "none", padding: "2px 4px 8px" }}>
-      <div className="flex items-center justify-between gap-2"><SeloDaCor cor={c.cor} rotulo={c.rotulo} /><span aria-label={quantosRegistros(c.registros.length)} data-testid={`quadro-conta-${c.id}`}>{c.registros.length}</span></div>
-      {c.registros.length && c.somas.length ? <span data-testid={`quadro-soma-${c.id}`}>{c.somas.map((s) => `${s.rotulo} ${s.texto}`).join(" · ")}</span> : null}
-    </div>
-  );
+  const cabeca = (/** @type {typeof colunas[number]} */ c) => {
+    const incluir = aoIncluir(c.id);
+    const nome = t("studio.novoEm", "Novo em {{coluna}}", { coluna: c.rotulo });
+    return (
+      <div className="mk-studio__texto" style={{ flex: "none", padding: "2px 4px 8px" }}>
+        <div className="flex items-center gap-2">
+          <SeloDaCor cor={c.cor} rotulo={c.rotulo} /><span style={{ marginLeft: "auto" }} aria-label={quantosRegistros(c.registros.length)} data-testid={`quadro-conta-${c.id}`}>{c.registros.length}</span>
+          {incluir ? <button type="button" className="tb-btn tb-btn-icon" aria-label={nome} title={nome} onClick={incluir} data-testid={`quadro-novo-${c.id}`}><Novo className="h-4 w-4" aria-hidden /></button> : null}
+        </div>
+        {c.registros.length && c.somas.length ? <span data-testid={`quadro-soma-${c.id}`}>{c.somas.map((s) => `${s.rotulo} ${s.texto}`).join(" · ")}</span> : null}
+      </div>
+    );
+  };
   const mais = (/** @type {typeof colunas[number]} */ c) => {
     const limite = limites[c.id] ?? POR_COLUNA;
     return c.registros.length > limite ? <button type="button" className="tb-btn tb-btn-gray" onClick={() => setLimites((l) => ({ ...l, [c.id]: limite + POR_COLUNA }))}>{t("studio.mostrarMais", "Mostrar mais {{quantidade}}", { quantidade: Math.min(POR_COLUNA, c.registros.length - limite) })}</button> : null;

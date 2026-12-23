@@ -3,8 +3,10 @@
  * coisa. Quem confere é o núcleo, o mesmo do servidor; aqui só se traduz o caminho do problema para a aba e a linha da tela.
  */
 import { t } from '@/lib/i18n';
+import { informacoesDoEfeito } from './efeitos';
 import { nomeDoEfeito } from './textosDoStudio';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
+import { camposVivos } from '../../../compartilhado/makStudio/definicao.js';
 import { CICLO_DO_STUDIO } from '../../../compartilhado/makStudio/definicoes.js';
 import { REFERENCIA, modulosDasPecas } from '../../../compartilhado/makStudio/modelos.js';
 
@@ -51,7 +53,7 @@ const emPalavras = ({ codigo, caminho, mensagem }, campo) => {
 };
 
 /**
- * @param {{ pecas: readonly Peca[], modulos: ReadonlyMap<string, { nome: string, publicado: boolean }>, quebram?: readonly any[], efeitosLigados?: readonly string[] }} o
+ * @param {{ pecas: readonly Peca[], modulos: ReadonlyMap<string, { nome: string, publicado: boolean, paraTodos?: boolean }>, quebram?: readonly any[], efeitosLigados?: readonly string[] }} o
  *   `quebram`: o que o servidor achou de incompatível com a versão publicada; `efeitosLigados`: em que outros módulos já se lança de verdade
  * @returns {Pendencia[]}
  */
@@ -65,5 +67,11 @@ export const oQueFalta = ({ pecas, modulos, quebram = [], efeitosLigados = [] })
   const daVersao = quebram.map((m) => { const id = String(m.campo ?? '').split('.'); return /** @type {Pendencia} */ ({ texto: frase(m.mensagem), aba: 'campos', alvo: id[1] ? `studio-item-${id[1]}` : id[0] ? `studio-campo-${id[0]}` : null }); });
   const simulados = pecas.flatMap((p) => p.documento.integracoes ?? []).filter((x) => x.ativa !== false && !efeitosLigados.includes(x.tipo))
     .map((x) => /** @type {Pendencia} */ ({ texto: t('studio.efeitoSoSimulado', '"{{nome}}" ainda é só simulada. Dá para testar assim; para publicar, desligue.', { nome: nomeDoEfeito(x.tipo) }), aba: 'regras', alvo: 'studio-efeitos', soParaTodos: true }));
-  return [...new Map([...lista, ...daVersao, ...simulados].map((x) => [x.texto, x])).values()];
+  // O que o servidor só cobra ao publicar para todos: a informação que o destino ligado exige, e a ligação obrigatória com um módulo ainda em teste.
+  const doDestino = pecas.flatMap((p) => (p.documento.integracoes ?? []).filter((/** @type {any} */ x) => x.ativa !== false && efeitosLigados.includes(x.tipo))
+    .flatMap((/** @type {any} */ x) => informacoesDoEfeito(p.documento, x.tipo).filter((i) => CATALOGO_DO_MAIKE.integracoes[x.tipo].parametros[i.id].para_lancar && x.liga?.[i.id] === undefined)
+      .map((i) => /** @type {Pendencia} */ ({ texto: `${nomeDoEfeito(x.tipo)}: ${t('studio.escolhaOCampoDe', 'Escolha o campo de {{nome}}.', { nome: i.nome })}`, aba: 'regras', alvo: 'studio-efeitos', soParaTodos: true }))));
+  const soEmTeste = pecas.flatMap((p) => camposVivos(p.documento).flatMap((c) => [{ c, item: false }, ...camposVivos(c).map((f) => ({ c: f, item: true }))]).filter(({ c }) => c.tipo === 'vinculo' && c.obrigatorio === true && String(c.alvo).slice(7) !== p.id && modulos.get(String(c.alvo).slice(7))?.publicado === true && modulos.get(String(c.alvo).slice(7))?.paraTodos === false)
+    .map(({ c, item }) => /** @type {Pendencia} */ ({ texto: t('studio.ligadoSoEmTeste', '"{{campo}}" é obrigatório e aponta para "{{modulo}}", que está só em teste. Publique aquele primeiro.', { campo: c.rotulo, modulo: String(modulos.get(String(c.alvo).slice(7))?.nome) }), aba: 'campos', alvo: `studio-${item ? 'item' : 'campo'}-${c.id}`, soParaTodos: true })));
+  return [...new Map([...lista, ...daVersao, ...doDestino, ...soEmTeste, ...simulados].map((x) => [x.texto, x])).values()];
 };

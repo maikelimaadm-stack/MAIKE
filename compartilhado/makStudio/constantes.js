@@ -85,6 +85,9 @@ export const ehObjeto = (v) => v !== null && typeof v === 'object' && !Array.isA
 /** Texto sem caractere de controle (fora quebra de linha e tabulação). @param {string} v */
 export const textoLimpo = (v) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(v) && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(v);
 
+/** Os primeiros `max` caracteres, sem partir um emoji ao meio: o banco recusa a metade. @param {string} v @param {number} max */
+export const cortar = (v, max) => v.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
+
 /**
  * Texto igual para conteúdo igual, em qualquer ordem de chave: o banco guarda o JSON com as chaves reordenadas.
  * @param {any} v @returns {string}
