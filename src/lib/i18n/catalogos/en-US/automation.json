@@ -38,7 +38,7 @@
   "avisos": "Alerts",
   "avisosAdiados": "Snoozed",
   "avisosArquivados": "Archived",
-  "avisosNovos": "New",
+  "avisosNovos": "Unread",
   "avisosTodos": "All",
   "avisouN_one": "{{count}} alert",
   "avisouN_other": "{{count}} alerts",
