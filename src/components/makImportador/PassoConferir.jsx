@@ -114,7 +114,7 @@ export default function PassoConferir({ mesa, empresaId }) {
   const [vendo, setVendo] = useState(/** @type {"FORA"|"DENTRO"|null} */ (null));
   const qual = vendo ?? (fora ? "FORA" : "DENTRO");
   const campos = new Map((mesa.sugestao?.destino.campos ?? []).map((/** @type {any} */ c) => [c.id, c.nome]));
-  const mudam = (gravou ? relatorio.atualizadas : importacao.simulacao?.atualizam) ?? 0;
+  const mudam = (gravou ? (relatorio.atualizadas ?? 0) - (relatorio.iguais ?? 0) : importacao.simulacao?.atualizam) ?? 0;
   const avisos = [
     ...(mudam ? [gravou ? t("importer.mudaram", { one: "{{count}} mudou quem já estava no cadastro.", other: "{{count}} mudaram quem já estava no cadastro." }, { count: mudam }) : t("importer.vaoMudar", { one: "{{count}} linha muda quem já está no cadastro. Veja qual em Prontas, na coluna Observação.", other: "{{count}} linhas mudam quem já está no cadastro. Veja quais em Prontas, na coluna Observação." }, { count: mudam })] : []),
     ...(importacao.simulacao?.nao_cadastrados ?? []).map((/** @type {any} */ x) => t("importer.naoCadastrado", { one: "{{campo}} \"{{valor}}\" não está no cadastro: {{count}} linha", other: "{{campo}} \"{{valor}}\" não está no cadastro: {{count}} linhas" }, { campo: campos.get(x.campo) ?? x.campo, valor: x.valor, count: x.linhas })),

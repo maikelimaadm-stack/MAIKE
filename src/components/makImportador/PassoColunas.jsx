@@ -153,6 +153,7 @@ function Colunas({ mesa, empresaId }) {
   const servem = modelosQueServem(modelos.data ?? [], sugestao);
   const usados = new Set([...Object.values(rascunho?.colunas ?? {}).map((c) => c.campo), ...Object.keys(rascunho?.padroes ?? {})]);
   const livres = campos.filter((/** @type {any} */ c) => !usados.has(c.id));
+  const valorIgual = rascunho?.atualizar ? t("importer.valorIgualNasNovas", "Valor igual para as linhas novas") : t("importer.valorIgual", "Valor igual para todas as linhas");
   const usar = t("importer.usarUmModelo", "Usar um modelo");
   const escolherModelo = servem.length ? (
     <MenuSuspenso className={celular ? "b1l-secao__acao" : "tb-btn tb-btn-gray"} rotulo={usar} titulo={usar} testId="importacao-modelos" icone={celular ? usar : <>{usar} <Seta className="h-4 w-4" aria-hidden /></>} menu={{ itens: servem.map((m) => ({ id: m.id, titulo: m.nome })), aoEscolher: (id) => mesa.usarModelo(servem.find((m) => m.id === id)) }} />
@@ -161,11 +162,11 @@ function Colunas({ mesa, empresaId }) {
   const iguais = Object.entries(rascunho?.padroes ?? {}).map(([id, valor]) => ({ campo: campos.find((/** @type {any} */ c) => c.id === id), valor })).filter((x) => x.campo);
   const depois = (
     <>
-      {iguais.length ? <p className="mk-aut__legenda">{t("importer.igualEmTodas", "Igual em todas as linhas")}</p> : null}
+      {iguais.length ? <p className="mk-aut__legenda">{rascunho?.atualizar ? t("importer.igualNasNovas", "Igual nas linhas novas; quem já está no cadastro não muda por aqui") : t("importer.igualEmTodas", "Igual em todas as linhas")}</p> : null}
       {iguais.map(({ campo, valor }) => <IgualParaTodas key={campo.id} mesa={mesa} campo={campo} valor={valor} />)}
       {livres.length ? (
         <div className="mk-aut__depois">
-          <MenuSuspenso className="mk-aut__mais" rotulo={t("importer.valorIgual", "Valor igual para todas as linhas")} titulo={t("importer.valorIgual", "Valor igual para todas as linhas")} alinhar="start" testId="importacao-valor-igual" icone={<><Mais className="h-4 w-4" aria-hidden /> {t("importer.valorIgual", "Valor igual para todas as linhas")}</>} menu={{ itens: livres.map((/** @type {any} */ c) => ({ id: c.id, titulo: c.nome })), aoEscolher: (id) => mesa.mudar((r) => igualParaTodas(r, id, "")) }} />
+          <MenuSuspenso className="mk-aut__mais" rotulo={valorIgual} titulo={valorIgual} alinhar="start" testId="importacao-valor-igual" icone={<><Mais className="h-4 w-4" aria-hidden /> {valorIgual}</>} menu={{ itens: livres.map((/** @type {any} */ c) => ({ id: c.id, titulo: c.nome })), aoEscolher: (id) => mesa.mudar((r) => igualParaTodas(r, id, "")) }} />
         </div>
       ) : null}
     </>

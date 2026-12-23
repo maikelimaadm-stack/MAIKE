@@ -579,6 +579,22 @@ describe('mudar quem já está no cadastro (D-PROD-806)', () => {
     await escolher('Deixar de fora');
     expect(screen.getAllByTestId('importacao-igual')).toHaveLength(2);
   });
+  it('o valor igual é só das linhas novas, e a linha que não muda nada conta à parte', async () => {
+    await abrirTela();
+    await enviar(LISTA);
+    await aberta();
+    await escolher('Mudar com o que a planilha traz');
+    await clicar(screen.getByTestId('importacao-valor-igual'));
+    expect(screen.getByTestId('importacao-colunas')).toHaveTextContent('Valor igual para as linhas novas');
+    await clicar(document.body);
+    servidor.cadastro[0].nome_produto = 'Sal branco';
+    servidor.cadastro[0].estoque_minimo = '40';
+    await conferir();
+    await clicar(screen.getByTestId('importacao-gravar'));
+    await noDialogo('Gravar');
+    await waitFor(() => expect(screen.getByTestId('importacao-andamento').parentElement).toHaveTextContent('1 já estava igual: nada mudou nela'));
+    expect(screen.getByTestId('importacao-andamento').parentElement).not.toHaveTextContent('mudou quem já estava');
+  });
   it('quem não pode editar o cadastro não vê a escolha', async () => {
     servidor.semMudar();
     await abrirTela();

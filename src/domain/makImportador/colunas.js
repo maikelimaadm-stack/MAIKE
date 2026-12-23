@@ -72,8 +72,8 @@ export const rascunhoDa = (sugestao, importacao) => {
 };
 
 /**
- * O que fazer com quem já está no cadastro. Para mudar, o obrigatório que a planilha não traz deixa de ser pedido: um valor igual para todas passaria por cima
- * do que cada um tem. @param {Rascunho} r @param {boolean} atualizar @param {any} destino @returns {Rascunho}
+ * O que fazer com quem já está no cadastro. Para mudar, o obrigatório que a planilha não traz deixa de ser pedido: só faz falta a quem é novo, e
+ * a conferência diz. @param {Rascunho} r @param {boolean} atualizar @param {any} destino @returns {Rascunho}
  */
 export const comOsQueExistem = (r, atualizar, destino) => comOsObrigatorios({ ...r, atualizar, ...(atualizar ? { parecidas: false, padroes: Object.fromEntries(Object.entries(r.padroes).filter(([, v]) => v.trim())) } : {}) }, destino);
 

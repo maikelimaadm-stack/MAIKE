@@ -70,7 +70,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     jaImportado: async (/** @type {any} */ _p, /** @type {any} */ p) => [...importacoes.values()].filter((i) => i.arquivo_digest === p.arquivo_digest && ['GRAVANDO', 'CONCLUIDA'].includes(i.situacao)),
     celulas: async (/** @type {any} */ i, /** @type {number} */ aba) => da(i).filter((l) => l.aba === aba),
     linhas: async (/** @type {any} */ i, /** @type {any} */ { situacoes = null, depois = 0, limite }) => daAba(i).filter((l) => l.numero > depois && (!situacoes || situacoes.includes(l.situacao))).slice(0, limite),
-    contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [], atualizadas: daAba(i).filter((l) => l.situacao === 'GRAVADA' && l.alvo).length }),
+    contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [], atualizadas: daAba(i).filter((l) => l.situacao === 'GRAVADA' && l.alvo).length, iguais: daAba(i).filter((l) => l.avisos.some((/** @type {any} */ a) => a.codigo === 'JA_IGUAL')).length }),
     contarVarias: async (/** @type {any} */ _p, /** @type {string[]} */ ids) => new Map(ids.map((id) => { const { LIDA: _l, ...c } = contar(importacoes.get(id)); return [id, c]; })),
     mapear: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ p) => { Object.assign(importacoes.get(i.id), p, { situacao: 'MAPEADA', simulacao: null, simulacao_digest: null }); for (const l of da(i)) Object.assign(l, { situacao: 'LIDA', corpo: null, motivos: [], avisos: [] }); return true; },
     guardarSimulacao: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ { digest, simulacao, linhas: conferidas }) => {
@@ -100,7 +100,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
       contexto: async () => ({ listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
       diaNaFazenda: async (/** @type {any} */ _p, /** @type {any} */ _e, /** @type {Date} */ i) => i.toISOString().slice(0, 10),
       existentes: async () => { const m = new Map(); for (const p of cadastro.filter((x) => x.nome_produto)) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
-      gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _d, /** @type {any} */ { corpo, alvo }) => { if (!alvo) return rota.gravar(corpo); Object.assign(cadastro.find((p) => p.id === alvo), corpo); return { lancado: true, status: 200, registro: { id: alvo }, cota: null }; },
+      gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _d, /** @type {any} */ { corpo, alvo }) => { if (!alvo) return rota.gravar(corpo); const p = cadastro.find((x) => x.id === alvo); const igual = Object.entries(corpo).every(([k, v]) => p[k] === v); Object.assign(p, corpo); return { lancado: true, igual, status: 200, registro: { id: alvo }, cota: null }; },
     },
   };
   const importador = criarImportador(porta);
