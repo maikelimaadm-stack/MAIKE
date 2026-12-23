@@ -17207,6 +17207,24 @@ Sem migração.
 - **Reversão:** reverter o commit. Relatório ou regra que já use `periodo.campo` pede para escolher o período de novo.
 - **Testes:** `plataformaAutomacoes`, `plataformaRelatorios`, `plataformaImportador`, `makStudioFontes`, contra PostgreSQL.
 
+## D-PROD-778 — As telas de automações, relatórios, indicadores e importar planilha: nada do que se montou se perde
+
+**Data:** 2026-12-23 · **Tipo:** tela, com três campos novos em respostas do servidor; sem migração e sem mudar o estilo · **Base:** D-PROD-737, D-PROD-738, D-PROD-739, D-PROD-777
+
+- **Contexto:** a outra metade da revisão das quatro abas: o que dava errado na tela. Relatório: [`MAIKE-STUDIO-TELAS-D778-REPORT.md`](./MAIKE-STUDIO-TELAS-D778-REPORT.md).
+- **O guardado mudou por fora** (outra pessoa, a conversa): sem mudança de quem está montando, a tela acompanha; com mudança, o montado fica, a tela diz, e a pessoa escolhe "Ficar com a minha" ou "Carregar a versão atual". Salvar por cima sem ver, nunca. Uma peça só (`useRascunho`) para automação e relatório.
+- **Publicar sem mudança própria confere se o rascunho é o que a pessoa viu.** Custa uma leitura a mais.
+- **Criação que ficou sem resposta é repetida igual** antes da mudança feita depois dela: não nascem duas.
+- **Trocar de fazenda pergunta antes** quando há o que se perder, também nas telas que não usam o cabeçalho de edição (`pendente`).
+- **Por qual data o período vale** aparece no rótulo e se escolhe. No módulo criado a data vai sempre escrita no documento.
+- **Regra em horário fixo começa olhando ontem**; o que vence, para a frente; a que nasce de um fato, hoje.
+- **"Confira a internet" só quando ninguém respondeu.** Recusa mostra o motivo dela.
+- **Importar:** trocar de aba ou de linha de títulos só vale depois de lida; "tudo entrou" só com a importação concluída; conferência que caiu no meio desliga o Gravar.
+- **Exportar lista** protege contra fórmula em toda lista de cadastro, e indicador só sai para quem pode exportar o que a conta usa.
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com as peças que já existem.
+- **Reversão:** reverter o commit. O que foi guardado continua valendo.
+- **Testes:** `makAutomacoesD737`, `makRelatoriosTelaD738`, `makRelatoriosDominioD738`, `makImportadorTelaD739`, `plataformaRelatorios`.
+
 ## D-PROD-780 — Relatório, automação com condição e campos novos num cadastro, criados pela conversa do MAK IA
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-731, D-PROD-732, D-PROD-748, D-PROD-751, D-PROD-762, D-PROD-775

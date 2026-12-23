@@ -52,6 +52,7 @@ export default function JanelaDePropostas({ empresaId, de, aoFechar }) {
   return (
     <B1Janela aberto onFechar={aoFechar} podeFechar={!ocupada} titulo={t("automation.lancamentosProntos", "Lançamentos prontos")} testId="automacao-janela-propostas">
       {lista.error && !lista.data ? <><Nota>{fraseDaRecusa(lista.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void lista.refetch()} /></> : null}
+      {lista.isPending ? <Nota>{t("common.carregando", "Carregando…")}</Nota> : null}
       {lista.data && !lista.data.length ? <Nota>{t("automation.nadaPronto", "Nenhum lançamento esperando.")}</Nota> : null}
       {(lista.data ?? []).map((p) => (
         <section key={p.id} className="mk-aut__proposta" data-testid="automacao-proposta">

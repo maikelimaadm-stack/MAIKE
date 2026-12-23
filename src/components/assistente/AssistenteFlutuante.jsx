@@ -29,6 +29,7 @@
  * D-PROD-759 — o clipe: foto, PDF ou planilha vai junto com a mensagem. Só aparece para quem está no piloto de documentos.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
 import { perguntarAssistenteAoVivo, confirmarLancamento, cancelarLancamento, carregarConversa } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
@@ -179,6 +180,7 @@ const navegarPadrao = (url) => window.location.assign(url);
  * @param {{ empresaId: string|null, tela?: string|null, comNavInferior?: boolean, navegar?: (url: string) => void }} props
  */
 export default function AssistenteFlutuante({ empresaId, tela = null, comNavInferior = false, navegar = navegarPadrao }) {
+  const consultas = React.useContext(QueryClientContext);
   const [aberto, setAberto] = useState(false);
   // Lido na volta da resposta: fechado o painel, a resposta falada não toca (não haveria como calá-la).
   const abertoRef = useRef(false);
@@ -619,6 +621,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     try {
       const r = await confirmarLancamento(cartao.vale);
       if (r?.lancado) {
+        // O que a conversa criou ou mudou no MAK Studio aparece na tela aberta, sem sair e voltar.
+        void consultas?.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('mak-') });
         const numero = r.registro?.numero;
         const mensagem = numero !== undefined && numero !== null && numero !== '' ? `nº ${numero}` : '';
         mudarCartao(indiceFala, indiceCartao, { estado: 'lancado', mensagem });

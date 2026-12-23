@@ -10,7 +10,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { acertarAcoes } from '@/domain/makAutomacoes/editor';
+import { acertarAcoes, camposParaEscolher, escolherOlhar, juntarAvisos, operadoresDaTela, periodoDoOlhar, podeSoDoFato, regraEmPalavras, regraNova, trocarGatilho, trocarOperador } from '@/domain/makAutomacoes/editor';
+import { nomeDaOpcao } from '@/domain/makAutomacoes/palavras';
 import { documentoPronto } from '@/domain/makAutomacoes/prontas';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -44,10 +45,12 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 const clicar = (el) => act(async () => { fireEvent.click(el); });
 const digitar = (el, value) => act(async () => { fireEvent.change(el, { target: { value } }); });
 const Endereco = () => { const ir = useNavigate(); return <><output data-testid="endereco">{useLocation().search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /></>; };
+let consultas;
 const abrirTela = async (endereco = '/makstudio?parte=automacoes') => {
   const { default: MakStudio } = await import('@/pages/MakStudio');
   const { default: AvisosHost } = await import('@/components/common/MaikeAvisosHost');
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  consultas = cliente;
   render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}><MakStudio /><AvisosHost /><Endereco /></QueryClientProvider></MemoryRouter>);
 };
 const endereco = () => screen.getByTestId('endereco').textContent;
@@ -153,7 +156,7 @@ describe('montar', () => {
     await clicar(screen.getByTestId('automacao-salvar'));
     await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
     const { rascunho } = (await servidor.defs.abrir(servidor.EU, 'aut_1')).definicao;
-    expect(rascunho).toMatchObject({ olhar: { fonte: 'studio.mod_madeira', periodo: { tipo: 'hoje' } }, se: { campo: 'c_especie_nome', op: 'igual', valor: 'Teca' }, entao: [{ texto: '{c_responsavel_nome}: {c_quantidade}, {c_data}' }] });
+    expect(rascunho).toMatchObject({ olhar: { fonte: 'studio.mod_madeira', periodo: { tipo: 'ontem', campo: 'c_data' } }, se: { campo: 'c_especie_nome', op: 'igual', valor: 'Teca' }, entao: [{ texto: '{c_responsavel_nome}: {c_quantidade}, {c_data}' }] });
   });
 
   it('enquanto salva, nada muda; o que foi salvo é o que fica', async () => {
@@ -245,5 +248,146 @@ describe('depois de publicada', () => {
     expect(historico).toHaveTextContent('1 aviso · 2 lançamentos prontos');
     await clicar(screen.getByTestId('automacao-ligar'));
     await waitFor(() => expect(screen.getByTestId('automacao-ligar')).toHaveAttribute('aria-checked', 'false'));
+  });
+});
+
+describe('nada do que a pessoa montou se perde (D-PROD-778)', () => {
+  const deOutraPessoa = async (id, mudanca) => {
+    const { definicao } = await servidor.defs.abrir(servidor.EU, id);
+    await servidor.defs.trocarRascunho(servidor.EU, { operation_id: `outra-${mudanca.nome}`, id, versao: definicao.versao, documento: { ...definicao.rascunho, ...mudanca } });
+  };
+  const semeada = async (o) => { const id = await servidor.semear(documentoPronto('tarefa-atrasada'), o); await abrirTela(`/makstudio?parte=automacoes&automacao=${id}`); await screen.findByTestId('automacao-detalhe'); return id; };
+  const nome = () => screen.getByTestId('automacao-nome');
+  const guardado = async (id) => (await servidor.defs.abrir(servidor.EU, id)).definicao;
+
+  it('outra pessoa guardou antes: a recusa não apaga o montado, e dá para carregar o de agora', async () => {
+    const id = await semeada();
+    await digitar(nome(), 'O meu nome');
+    await deOutraPessoa(id, { nome: 'O nome dela' });
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await noDialogo(/Ok|Entendi|Fechar/i);
+    const aviso = await screen.findByTestId('automacao-mudou-por-fora');
+    expect(nome()).toHaveValue('O meu nome');
+    expect((await guardado(id)).rascunho.nome).toBe('O nome dela');
+    await clicar(within(aviso).getByRole('button', { name: 'Carregar a versão atual' }));
+    await noDialogo('Carregar');
+    expect(nome()).toHaveValue('O nome dela');
+    expect(screen.queryByTestId('automacao-pendente')).toBeNull();
+  });
+  it('ou ficar com a dela: aí salvar vale', async () => {
+    const id = await semeada();
+    await digitar(nome(), 'O meu nome');
+    await deOutraPessoa(id, { nome: 'O nome dela' });
+    await act(async () => { await consultas.invalidateQueries({ queryKey: ['mak-automacoes'] }); });
+    await clicar(within(await screen.findByTestId('automacao-mudou-por-fora')).getByRole('button', { name: 'Ficar com a minha' }));
+    await clicar(await screen.findByTestId('automacao-salvar'));
+    await waitFor(async () => expect((await guardado(id)).rascunho.nome).toBe('O meu nome'));
+    await waitFor(() => expect(screen.queryByTestId('automacao-pendente')).toBeNull());
+  });
+  it('sem mudança dela a tela acompanha o que a conversa fez, e publicar não leva o que ela não viu', async () => {
+    const id = await semeada();
+    await deOutraPessoa(id, { nome: 'Pela conversa' });
+    await act(async () => { await consultas.invalidateQueries({ queryKey: ['mak-automacoes'] }); });
+    await waitFor(() => expect(nome()).toHaveValue('Pela conversa'));
+    await deOutraPessoa(id, { nome: 'Trocada escondido' });
+    await publicar();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Alguém mudou esta automação');
+    expect((await guardado(id)).situacao).toBe('rascunho');
+  });
+  it('a resposta de criar se perde e a pessoa muda algo: salvar de novo não cria duas', async () => {
+    await abrirTela();
+    await comecar('Tarefa atrasada');
+    cair = (req) => req.method === 'POST' && req.path === '/studio/definicoes';
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await noDialogo(/Ok|Entendi|Fechar/i);
+    await digitar(nome(), 'Outro nome');
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
+    expect(await servidor.defs.listar(servidor.EU)).toHaveLength(1);
+    expect((await guardado('aut_1')).rascunho.nome).toBe('Outro nome');
+  });
+  it('trocar para Deixar pronto e voltar traz o aviso como estava', async () => {
+    await abrirTela();
+    await comecar('Revisão de máquina vencida');
+    await clicar(within(screen.getByTestId('automacao-acao')).getByRole('radio', { name: 'Avisar' }));
+    await digitar(screen.getByTestId('automacao-titulo'), 'Escrevi este aviso');
+    await clicar(within(screen.getByTestId('automacao-acao')).getByRole('radio', { name: 'Deixar pronto' }));
+    expect(screen.getByTestId('automacao-descricao').value).toMatch(/^Revisão de \{.+\}$/);
+    await clicar(within(screen.getByTestId('automacao-acao')).getByRole('radio', { name: 'Avisar' }));
+    expect(screen.getByTestId('automacao-titulo')).toHaveValue('Escrevi este aviso');
+  });
+  it('a lista não veio: a publicada não vira rascunho, e publicar espera saber se está ligada', async () => {
+    const semLista = { ligada: true };
+    const id = await servidor.semear(documentoPronto('tarefa-atrasada'), { publicada: true, linha: { ativo: false } });
+    const original = segurar;
+    segurar = async (req) => { await original?.(req); if (semLista.ligada && req.method === 'GET' && req.path === '/plataforma/automacoes') throw new TypeError('Failed to fetch'); };
+    await abrirTela(`/makstudio?parte=automacoes&automacao=${id}`);
+    const aviso = await screen.findByTestId('automacao-sem-lista');
+    expect(screen.queryByText('Rascunho')).toBeNull();
+    await clicar(screen.getByTestId('automacao-publicar'));
+    await noDialogo(/Ok|Entendi|Fechar/i);
+    expect(screen.queryByTestId('automacao-janela-publicar')).toBeNull();
+    semLista.ligada = false;
+    await clicar(within(aviso).getByRole('button', { name: 'Tentar novamente' }));
+    await waitFor(() => expect(screen.getByTestId('automacao-ligar')).toHaveAttribute('aria-checked', 'false'));
+    await clicar(screen.getByTestId('automacao-publicar'));
+    expect(within(await screen.findByTestId('automacao-janela-publicar')).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  });
+  it('recusa com motivo do sistema não manda conferir a internet', async () => {
+    await abrirTela();
+    await comecar('Tarefa atrasada');
+    const { fraseDaRecusa } = await import('@/services/makAutomacoesService');
+    const { ApiError } = await import('@/apis/_core/ApiError');
+    expect(fraseDaRecusa(new ApiError('API_PROVIDER_UNAVAILABLE', {}), 'Confira a internet')).toBe('Confira a internet');
+    expect(fraseDaRecusa(new ApiError('ACAO_NAO_PERMITIDA', {}), 'Confira a internet')).not.toMatch(/internet/i);
+  });
+});
+
+describe('do toque para a regra (D-PROD-778)', () => {
+  const horario = { quando: { tipo: 'horario', hora: 7 } };
+  const fato = (...fatos) => ({ quando: { tipo: 'fato', fatos } });
+  const modulo = { nome: 'Cargas', modulo: 'studio', natureza: 'cadastro', data: null, datas: ['criado_em_dia', 'c_saida'], periodo_livre: true, registro: null, chave: ['registro_id'], campos: [{ id: 'criado_em_dia', nome: 'Criado em', tipo: 'data' }, { id: 'c_saida', nome: 'Saída', tipo: 'data' }, { id: 'criado_em', nome: 'Criado (hora)', tipo: 'instante' }, { id: 'c_tipo', nome: 'Tipo', tipo: 'opcao', opcoes: ['PAGAR'], opcoes_da_pessoa: true }] };
+  const existe = { ...EXISTE, fontes: { ...EXISTE.fontes, 'studio.cargas': modulo } };
+
+  it('de manhã ela olha ontem; o que vence, para a frente; no fato, hoje', () => {
+    const periodo = (doc, fonte) => escolherOlhar(doc, existe, `f:${fonte}`)[0].periodo;
+    expect(periodo(horario, 'patrimonio.abastecimentos')).toEqual({ tipo: 'ontem' });
+    expect(periodo(horario, 'financeiro.titulos')).toEqual({ tipo: 'proximos_dias', dias: 3 });
+    expect(periodo(fato('manutencao.lancada'), 'patrimonio.abastecimentos')).toEqual({ tipo: 'hoje' });
+    expect(trocarGatilho({ ...fato('manutencao.lancada'), olhar: { fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'hoje' } } }, existe, 'horario').at(-1)).toMatchObject({ op: 'olhar_dados', periodo: { tipo: 'ontem' } });
+  });
+  it('contas que vencem em 3 dias pega o terceiro dia', () => expect(documentoPronto('contas-a-vencer').olhar.periodo).toEqual({ tipo: 'proximos_dias', dias: 4 }));
+  it('o fato que desfaz, sozinho, não oferece só o que acabou de ser lançado', () => {
+    expect(podeSoDoFato(fato('abastecimento.confirmado'), existe, 'patrimonio.abastecimentos')).toBe(true);
+    expect(podeSoDoFato(fato('abastecimento.cancelado'), existe, 'patrimonio.abastecimentos')).toBe(false);
+  });
+  it('módulo criado sem data obrigatória ainda deixa escolher o período, e por qual data; o período preso dá para tirar', () => {
+    const p = periodoDoOlhar({ ...horario, olhar: { fonte: 'studio.cargas' } }, existe);
+    expect([p.tem, p.livre, p.datas.map((d) => d.id)]).toEqual([true, true, ['criado_em_dia', 'c_saida']]);
+    const semData = { ...existe, fontes: { 'studio.cargas': { ...modulo, datas: [] } } };
+    expect(periodoDoOlhar({ ...horario, olhar: { fonte: 'studio.cargas', periodo: { tipo: 'hoje', campo: 'c_saida' } } }, semData)).toMatchObject({ tem: true, livre: true });
+  });
+  it('data com hora só pergunta se está preenchida; data nova já nasce com Hoje', () => {
+    expect(operadoresDaTela('instante')).toEqual(['nao_vazio', 'vazio']);
+    expect(regraNova(camposParaEscolher(modulo.campos).find((c) => c.tipo === 'instante'))).toEqual({ campo: 'criado_em', op: 'nao_vazio' });
+    expect(trocarOperador({ campo: 'c_saida', op: 'vazio' }, 'menor', 'data')).toEqual({ campo: 'c_saida', op: 'menor', valor: { hoje: true } });
+  });
+  it('um aviso só não fica com o código do campo no título', () => {
+    const doc = { nome: 'Minha regra' };
+    expect(juntarAvisos(doc, { titulo: 'Olhar {bem}' }, true)).toEqual({ juntar: true, titulo: 'Minha regra' });
+    expect(juntarAvisos(doc, { titulo: 'Olhar' }, true)).toEqual({ juntar: true });
+    expect(juntarAvisos(doc, { titulo: 'Olhar {bem}' }, false)).toEqual({ juntar: false });
+  });
+  it('a opção que a pessoa escreveu fica como ela escreveu', () => {
+    expect(nomeDaOpcao('PAGAR')).toBe('A pagar');
+    expect(nomeDaOpcao('PAGAR', { opcoes_da_pessoa: true })).toBe('PAGAR');
+    expect(regraEmPalavras({ campo: 'c_tipo', op: 'igual', valor: 'PAGAR' }, modulo.campos)).toContain('PAGAR');
+  });
+  it('o número pode ser negativo onde faz sentido', async () => {
+    const { default: CamposDaRegra } = await import('@/components/makAutomacoes/CamposDaRegra');
+    const mudou = vi.fn();
+    render(<CamposDaRegra regra={{ campo: 'saldo', op: 'menor', valor: '' }} campos={[{ id: 'saldo', nome: 'Saldo', tipo: 'decimal', casas: 2 }]} onChange={mudou} />);
+    await digitar(screen.getByTestId('automacao-valor'), '-1.500,5');
+    expect(mudou).toHaveBeenLastCalledWith({ campo: 'saldo', op: 'menor', valor: '-1500.5' });
   });
 });

@@ -11,18 +11,27 @@ import { hojeNoFuso } from "@/lib/diaCivil";
 import { lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
 
+/** Saldo, variação e resultado descem abaixo de zero. */
+const PODE_SER_NEGATIVO = /saldo|variacao|resultado|diferenca|ganho|anterior|^valor$/;
+const SINAL = /^\s*[-−]/;
 /**
  * Um número: guarda o que se digita e entrega o valor como a automação o guarda.
- * @param {{ label: string, valor: string, casas?: number, span?: number, testId?: string, onChange: (v: string) => void }} props
+ * @param {{ label: string, valor: string, casas?: number, span?: number, testId?: string, comSinal?: boolean, onChange: (v: string) => void }} props `comSinal`: o teclado do celular precisa ter o menos
  */
-export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = undefined, onChange }) {
-  const deFora = /^\d+(\.\d+)?$/.test(valor) ? paraTextoDeEdicao(valor, undefined, { casasMin: 0, casasMax: casas }) : valor;
+export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = undefined, comSinal = false, onChange }) {
+  const deFora = /^-?\d+(\.\d+)?$/.test(valor) ? paraTextoDeEdicao(valor, undefined, { casasMin: 0, casasMax: casas }) : valor;
   const [digitado, setDigitado] = React.useState(/** @type {string|null} */ (null));
   const limites = { casas, inteiros: 12 };
+  /** O leitor é o dos lançamentos, que não têm sinal. */
+  const lido = (/** @type {string} */ v) => {
+    const negativo = comSinal && SINAL.test(v);
+    const r = lerNumeroLocal(negativo ? v.replace(SINAL, "") : v, undefined, limites);
+    return !r.ok ? "" : negativo && r.valor !== "0" ? `-${r.valor}` : r.valor;
+  };
   return (
     <CampoNumero
       label={label} span={span} testId={testId} locale={/** @type {any} */ (undefined)} limites={limites} value={digitado ?? deFora}
-      onChange={(v) => { setDigitado(v); const r = lerNumeroLocal(v, undefined, limites); onChange(r.ok ? r.valor : ""); }}
+      teclado={comSinal ? "text" : "decimal"} onChange={(v) => { setDigitado(v); onChange(lido(v)); }}
       onSair={() => setDigitado(null)}
     />
   );
@@ -54,20 +63,20 @@ export default function CamposDaRegra({ regra, campos, onChange }) {
   const campo = escolhas.find((c) => c.id === regra.campo);
   const rotulo = t("automation.valor", "Valor");
   const por = (/** @type {any} */ valor) => onChange({ ...regra, valor });
-  const opcoes = (campo?.opcoes ?? []).map((/** @type {string} */ o) => ({ value: o, label: nomeDaOpcao(o) }));
+  const opcoes = (campo?.opcoes ?? []).map((/** @type {string} */ o) => ({ value: o, label: nomeDaOpcao(o, campo) }));
   const valor = () => {
     if (!campo || SEM_VALOR.includes(regra.op)) return null;
     if (campo.tipo === "booleano") return <Escolha label={rotulo} value={regra.valor === false ? "nao" : "sim"} onChange={(v) => por(v === "sim")} span={5} options={[{ value: "sim", label: t("common.sim", "Sim") }, { value: "nao", label: t("common.nao", "Não") }]} />;
     if (campo.tipo === "data") return <DataDaRegra valor={regra.valor} onChange={por} />;
     if (DE_LISTA.includes(regra.op)) return <B1Field label={rotulo} span={5} hasValue={Boolean(regra.valor?.length)}><B1MultiSelecao maiusculas={false} rotulo={rotulo} opcoes={opcoes} valor={regra.valor ?? []} onChange={por} /></B1Field>;
     if (campo.tipo === "opcao") return <Escolha label={rotulo} value={regra.valor ?? ""} onChange={por} span={5} options={opcoes} />;
-    if (campo.tipo === "inteiro" || campo.tipo === "decimal") return <NumeroDaRegra label={rotulo} valor={String(regra.valor ?? "")} casas={campo.tipo === "inteiro" ? 0 : Math.min(campo.casas ?? 2, 4)} span={5} onChange={por} testId="automacao-valor" />;
+    if (campo.tipo === "inteiro" || campo.tipo === "decimal") return <NumeroDaRegra label={rotulo} valor={String(regra.valor ?? "")} casas={campo.tipo === "inteiro" ? 0 : Math.min(campo.casas ?? 2, 4)} comSinal={PODE_SER_NEGATIVO.test(campo.id)} span={5} onChange={por} testId="automacao-valor" />;
     return <CampoTexto label={rotulo} value={String(regra.valor ?? "")} onChange={por} span={5} keepCase maxLength={120} testId="automacao-valor" />;
   };
   return (
     <>
       <Escolha label={t("automation.campo", "Campo")} value={regra.campo ?? ""} onChange={(id) => onChange(regraNova(/** @type {any} */ (escolhas.find((c) => c.id === id))))} span={4} options={escolhas.map((c) => ({ value: c.id, label: c.nome }))} />
-      <Escolha label={t("automation.comparacao", "Comparação")} value={regra.op ?? ""} onChange={(op) => onChange(trocarOperador(regra, op))} span={3} options={operadoresDaTela(campo?.tipo ?? "texto").map((op) => ({ value: op, label: nomeDoOperador(op, campo?.tipo ?? "texto") }))} />
+      <Escolha label={t("automation.comparacao", "Comparação")} value={regra.op ?? ""} onChange={(op) => onChange(trocarOperador(regra, op, campo?.tipo))} span={3} options={operadoresDaTela(campo?.tipo ?? "texto").map((op) => ({ value: op, label: nomeDoOperador(op, campo?.tipo ?? "texto") }))} />
       {valor()}
     </>
   );

@@ -49,6 +49,7 @@ export function useParteAberta({ chave, querSair }) {
     /** Guardou: o endereço passa a ser o dele. @param {string} qual */
     guardou: (qual) => irPara({ [chave]: qual }, true),
     comecarCom: (/** @type {any} */ documento) => { setNova(documento); irPara({ nova: "1" }); },
-    voltar: async () => { if (!pendente.current || (await querSair())) paraALista(); },
+    /** `descartar`: a pessoa já disse que sim, na troca de fazenda. @param {{ descartar?: boolean }} [o] */
+    voltar: async (o) => { if (o?.descartar === true || !pendente.current || (await querSair())) paraALista(); },
   };
 }

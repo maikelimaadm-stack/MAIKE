@@ -83,7 +83,7 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
  * texto é válido. A conta é feita por quem usa (sem float).
  * @param {{ label: string, value: string, onChange: (v: string) => void, locale: string,
  *   limites: { casas: number, inteiros: number }, casasMin?: number, readOnly?: boolean, required?: boolean,
- *   error?: string|null, span?: number, ajuda?: string|null, testId?: string, sufixo?: string|null, onSair?: (() => void)|null, dica?: string }} props
+ *   error?: string|null, span?: number, ajuda?: string|null, testId?: string, sufixo?: string|null, onSair?: (() => void)|null, dica?: string, teclado?: 'decimal'|'text' }} props `teclado`: o de números do iPhone não tem o sinal de menos
  *   `dica` (D-PROD-760): a linha de ajuda embaixo do campo (sem erro).
  *   `onSair` (D-PROD-567): chamado ao sair do campo, depois da reescrita no formato do locale.
  */
@@ -103,6 +103,7 @@ export function CampoNumero({
   sufixo = null,
   onSair = null,
   dica = undefined,
+  teclado = "decimal",
 }) {
   const aoSair = () => {
     const r = lerNumeroLocal(value, locale, limites);
@@ -116,7 +117,7 @@ export function CampoNumero({
     <B1Field label={label} required={required} span={span} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error || undefined} dica={dica}>
       <input
         type="text"
-        inputMode="decimal"
+        inputMode={teclado}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
         onBlur={readOnly ? undefined : aoSair}

@@ -53,6 +53,14 @@ export const motivoDaLinha = (l) => frase(l.motivos.map((/** @type {any} */ m) =
   return escrito ? `${m.mensagem} ("${escrito.length > LETRAS_DO_ESCRITO ? `${escrito.slice(0, LETRAS_DO_ESCRITO)}…` : escrito}")` : m.mensagem;
 }).join('; '));
 
+/** O que falta para conferir, uma frase por coisa. @param {{ semColuna: string[], comoLer: string[], emBranco: string[], nenhumaColuna: boolean }} falta @returns {string[]} */
+export const faltaEmPalavras = ({ semColuna, comoLer, emBranco, nenhumaColuna }) => [
+  ...semColuna.map((campo) => t('importer.faltaCampo', '{{campo}}: escolha a coluna ou ponha um valor igual para todas as linhas.', { campo })),
+  ...(nenhumaColuna && !semColuna.length ? [t('importer.faltaColuna', 'Ligue pelo menos uma coluna da planilha.')] : []),
+  ...comoLer.map((coluna) => t('importer.faltaComoLer', '{{coluna}}: escolha como ler.', { coluna })),
+  ...emBranco.map((campo) => t('importer.faltaValor', '{{campo}}: ponha o valor ou tire o campo.', { campo })),
+];
+
 /** Como a coluna foi escrita, quando o conteúdo não prova. */
 export const COMO_LER = Object.freeze(/** @type {Record<string, { value: string, readonly label: string }[]>} */ ({
   data: [{ value: 'dma', get label() { return t('importer.diaPrimeiro', 'Dia primeiro: 31/12/2026'); } }, { value: 'mda', get label() { return t('importer.mesPrimeiro', 'Mês primeiro: 12/31/2026'); } }],

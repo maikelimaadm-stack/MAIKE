@@ -18,7 +18,7 @@ import { relatorioVazio } from "../../../compartilhado/plataforma/relatorios/ind
 
 const querSair = () => confirmar({ titulo: t("reports.sairSemGuardar", "Sair sem guardar?"), descricao: t("reports.sairSemGuardarNota", "As mudanças que ainda não foram guardadas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
 
-/** O relatório do endereço, com a mesa dele. @param {{ chave: string|null, novo: any, empresaId: string, aoGuardar: (chave: string) => void, aoVoltar: () => void, aoSair: () => void, pendente: React.MutableRefObject<boolean> }} props */
+/** O relatório do endereço, com a mesa dele. @param {{ chave: string|null, novo: any, empresaId: string, aoGuardar: (chave: string) => void, aoVoltar: (o?: { descartar?: boolean }) => void, aoSair: () => void, pendente: React.MutableRefObject<boolean> }} props */
 function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente }) {
   const mesa = useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar });
   pendente.current = mesa.pendente && Boolean(mesa.gravado || mesa.doc?.fonte);
@@ -45,7 +45,7 @@ export default function ParteDeRelatorios({ barra, empresaId }) {
   };
 
   if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
-  if (!parte.naLista) return <Aberto key={`${empresaId}.${parte.id ?? "novo"}`} chave={parte.id} novo={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={() => void parte.voltar()} aoSair={parte.paraALista} />;
+  if (!parte.naLista) return <Aberto key={`${empresaId}.${parte.id ?? "novo"}`} chave={parte.id} novo={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={(o) => void parte.voltar(o)} aoSair={parte.paraALista} />;
   const vendo = new URLSearchParams(search).get("ver") === "indicadores" ? "indicadores" : "relatorios";
   const trocar = (/** @type {string} */ v) => navegar(v === "indicadores" ? "?parte=relatorios&ver=indicadores" : "?parte=relatorios");
   const alto = (/** @type {string} */ nota) => (

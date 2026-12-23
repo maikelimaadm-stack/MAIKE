@@ -52,5 +52,5 @@ const OPCOES_NA_TELA = 500;
  */
 export const destinoPublico = (d, listas = null) => ({
   id: d.id, nome: d.nome, operacao: d.operacao,
-  campos: d.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, obrigatorio: c.obrigatorio === true, varios: c.varios === true, ...(listas && c.tipo === 'opcao' ? { opcoes: (listas[c.id]?.opcoes ?? []).slice(0, OPCOES_NA_TELA) } : {}) })),
+  campos: d.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, obrigatorio: c.obrigatorio === true, varios: c.varios === true, ...(c.casas !== undefined ? { casas: c.casas } : {}), ...(c.ate_hoje ? { ate_hoje: true } : {}), ...(listas && c.tipo === 'opcao' ? { opcoes: (listas[c.id]?.opcoes ?? []).slice(0, OPCOES_NA_TELA) } : {}) })),
 });

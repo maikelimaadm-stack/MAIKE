@@ -53,15 +53,33 @@ export const valorNaTela = (c, v, unidade) => {
   if (c.tipo === 'data') return parteDaData(String(v));
   if (c.tipo === 'instante') return dataHoraNaTela(new Date(v), { dateStyle: 'short', timeStyle: 'short' });
   if (c.tipo === 'booleano') return v ? t('common.sim', 'Sim') : t('common.nao', 'Não');
-  return c.tipo === 'opcao' ? nomeDaOpcao(String(v)) : String(v);
+  return c.tipo === 'opcao' && !(/** @type {any} */ (c).opcoes_da_pessoa) ? nomeDaOpcao(String(v)) : String(v);
 };
 /** O valor de uma coluna numa linha; vazio com motivo que a pessoa resolve mostra o motivo. @param {ColunaPronta} c @param {LinhaPronta} l */
 export const celulaNaTela = (c, l) => {
   if (l.tipo === 'total' && c.total === 'contagem') return t('reports.comValor', '{{n}} com valor', { n: String(l.valores[c.id] ?? 0) });
   return valorNaTela(c, l.valores[c.id], l.unidades[c.id]) || POR_QUE[l.motivos[c.id]]?.() || '';
 };
-/** A unidade que já vai escrita ao lado do número não precisa de coluna. @param {readonly ColunaPronta[]} colunas */
-export const colunasNaTela = (colunas) => colunas.filter((c) => !c.grupo || !colunas.some((x) => !x.grupo && x.unidade_de === c.campo));
+/** A unidade que já vai escrita ao lado do número não precisa de coluna, a não ser que o relatório seja só por ela. @param {readonly ColunaPronta[]} colunas */
+export const colunasNaTela = (colunas) => {
+  const aoLado = (/** @type {ColunaPronta} */ c) => Boolean(c.grupo) && colunas.some((x) => !x.grupo && x.unidade_de === c.campo);
+  return colunas.some((c) => c.grupo && !aoLado(c)) ? colunas.filter((c) => !aoLado(c)) : [...colunas];
+};
+
+const MISTURAS = Object.freeze(/** @type {Record<string, (o: { colunas: string }) => string>} */ ({
+  UNIDADES_MISTURADAS: (o) => t('reports.notaUnidades', 'Unidades diferentes não se somam: {{colunas}}. Junte ou filtre por uma só.', o),
+  MOEDAS_MISTURADAS: (o) => t('reports.notaMoedas', 'Moedas diferentes não se somam: {{colunas}}. Junte ou filtre por uma só.', o),
+}));
+/** O que a pessoa precisa saber para confiar nos números da tabela. @param {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null }} r @returns {string[]} */
+export const notasDoRelatorio = ({ colunas, linhas, total }) => {
+  const todas = total ? [...linhas, total] : linhas;
+  // O total conta cada registro uma vez. Sem ele, só se sabe que houve: as linhas chegam por página.
+  const semValor = colunas.flatMap((c) => (total?.vazios?.[c.id] ? [`${c.nome} (${escrever(String(total.vazios[c.id]), {})})`] : linhas.some((l) => l.vazios?.[c.id]) ? [c.nome] : []));
+  return [
+    ...Object.entries(MISTURAS).flatMap(([motivo, nota]) => { const quais = colunas.filter((c) => todas.some((l) => l.motivos?.[c.id] === motivo)); return quais.length ? [nota({ colunas: quais.map((c) => c.nome).join(', ') })] : []; }),
+    ...(semValor.length ? [t('reports.notaSemValor', 'Registros sem valor ficaram fora da conta: {{colunas}}.', { colunas: semValor.join(', ') })] : []),
+  ];
+};
 
 /** O indicador como o servidor o devolve. @param {{ valor: string|null, moeda?: string|null, unidade?: string|null, casas?: number }} i @param {string|null} [valor] outro valor do mesmo indicador (o de antes) */
 export const indicadorNaTela = (i, valor = i.valor) => {
@@ -70,6 +88,22 @@ export const indicadorNaTela = (i, valor = i.valor) => {
   const casas = Math.min(i.casas ?? 0, CASAS_NA_TELA);
   const numero = escrever(String(valor), { minimumFractionDigits: Math.min(casas, casasNoValor(String(valor))), maximumFractionDigits: casas });
   return i.unidade === '%' ? `${numero}%` : i.unidade && !['cab', 'dia'].includes(i.unidade) ? `${numero} ${i.unidade}` : numero;
+};
+const DO_INDICADOR = Object.freeze(/** @type {Record<string, (a: any) => string>} */ ({
+  ESTIMADO: () => t('reports.avisoEstimado', 'Valor estimado.'),
+  PERIODO_COMECA_EM: (a) => t('reports.avisoComecaEm', 'Só há dados a partir de {{dia}}.', { dia: diaNaTela(a.desde) }),
+  VALORES_VAZIOS_IGNORADOS: () => t('reports.avisoSemValor', 'Registros sem valor ficaram fora da conta.'),
+}));
+const SEM_VALOR = Object.freeze(/** @type {Record<string, () => string>} */ ({
+  UNIDADES_MISTURADAS: () => t('reports.avisoUnidades', 'Há unidades diferentes, que não se somam.'), MOEDAS_MISTURADAS: () => t('reports.avisoMoedas', 'Há moedas diferentes, que não se somam.'),
+  CONSULTA_GRANDE_DEMAIS: () => t('reports.avisoGrande', 'São dados demais. Escolha um período menor.'), PERIODO_FUTURO: () => t('reports.avisoFuturo', 'Este período ainda não começou.'),
+}));
+/** Por que o indicador está vazio, ou com que cuidado se lê. @param {any} i como o servidor o devolve @returns {string[]} */
+export const avisosDoIndicador = (i) => {
+  const vazio = (i.valor ?? null) === null ? SEM_VALOR[i.motivo]?.() : null;
+  const doValor = (i.avisos ?? []).flatMap((/** @type {any} */ a) => DO_INDICADOR[a?.codigo]?.(a) ?? []);
+  const antesEstimado = (i.comparacao?.avisos ?? []).some((/** @type {any} */ a) => a?.codigo === 'ESTIMADO') ? [t('reports.avisoAntesEstimado', 'O valor de antes é estimado.')] : [];
+  return [...new Set([...(vazio ? [vazio] : []), ...doValor, ...antesEstimado])];
 };
 /** O que subir quer dizer, só onde não há dúvida: gasto, morte e atraso subindo é ruim; receita e nascimento, bom. O resto não ganha cor. */
 const BOM_SE = Object.freeze(/** @type {Record<string, 1|-1>} */ ({

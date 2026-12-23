@@ -31,7 +31,7 @@ const SoEu = ICONE_DA_ACAO.conta.web;
 
 /**
  * Um relatório aberto: ver com os dados de agora, montar com a prévia ao lado e as versões.
- * @param {{ mesa: import("./useMesaDoRelatorio").MesaDoRelatorio, empresaId: string, aoVoltar: () => void, aoSair: () => void }} props `aoSair`: volta à lista sem perguntar
+ * @param {{ mesa: import("./useMesaDoRelatorio").MesaDoRelatorio, empresaId: string, aoVoltar: (o?: { descartar?: boolean }) => void, aoSair: () => void }} props `aoSair`: volta à lista sem perguntar
  */
 export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }) {
   const cliente = useQueryClient();
@@ -45,7 +45,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
   const situacao = definicao ? situacaoDo(definicao) : guardado ? "so_eu" : "rascunho";
   const nome = String(mesa.doc.nome || t("reports.semNomeAinda", "Relatório sem nome"));
   const ocupada = Boolean(mesa.ocupada);
-  usePublishMobileShell({ editing: false, migalha: nome, subtitle: situacao === "todos" || situacao === "so_eu" ? t("reports.quemAbreValor", "Quem abre: {{quem}}", { quem: ROTULO_DA_SITUACAO[situacao].toLowerCase() }) : ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
+  usePublishMobileShell({ editing: false, pendente: mesa.pendente && Boolean(mesa.gravado || mesa.doc.fonte), migalha: nome, subtitle: situacao === "todos" || situacao === "so_eu" ? t("reports.quemAbreValor", "Quem abre: {{quem}}", { quem: ROTULO_DA_SITUACAO[situacao].toLowerCase() }) : ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
   const abas = [
     { id: "ver", rotulo: t("automation.ver", "Ver") }, { id: "montar", rotulo: t("automation.montar", "Montar") },
     { id: "versoes", rotulo: definicao ? t("automation.versoes", "Versões") : t("automation.uso", "Uso") },
@@ -75,6 +75,11 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
     await cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] });
   };
 
+  const carregarAtual = async () => {
+    const ok = await confirmar({ titulo: t("reports.carregarAtualPergunta", "Carregar a versão atual?"), descricao: t("reports.carregarAtualNota", "O que você montou e não guardou se perde."), textoConfirmar: t("reports.carregar", "Carregar"), perigo: true });
+    if (ok) mesa.descartar();
+  };
+
   const baixaAqui = podeImprimirEExportar();
   const acoesDeVer = baixaAqui ? (
     <>
@@ -101,7 +106,13 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
           <SeloDoRelatorio situacao={situacao} />
           <div className="mk-studio__acoes">{aba === "ver" && !mesa.pendente ? <>{acoesDeVer}{publicarAqui}</> : <>{guardarAqui}{publicarAqui}</>}</div>
         </div>
-        {mesa.pendente && mesa.chave ? (
+        {mesa.mudouPorFora ? (
+          <div className="mk-studio__aviso" role="alert" data-testid="relatorio-mudou-por-fora">
+            <span>{guardado ? t("reports.mudouPorForaSoSeu", "Este relatório mudou por fora. O que você montou continua aqui; se salvar, vale o seu.") : t("reports.mudouPorFora", "Este relatório mudou por fora. O que você montou continua aqui.")}</span>
+            {guardado ? null : <Botao rotulo={t("common.ficarComAMinha", "Ficar com a minha")} onClick={mesa.manter} disabled={ocupada} />}
+            <Botao rotulo={t("reports.carregarAtual", "Carregar a versão atual")} onClick={() => void carregarAtual()} disabled={ocupada} />
+          </div>
+        ) : mesa.pendente && mesa.chave ? (
           <div className="mk-studio__aviso" role="status" data-testid="relatorio-pendente">
             <span>{t("reports.mudancasSemGuardar", "Há mudanças que ainda não foram guardadas. O que está guardado não muda.")}</span>
             <Botao rotulo={t("automation.descartar", "Descartar")} onClick={mesa.descartar} disabled={ocupada} />

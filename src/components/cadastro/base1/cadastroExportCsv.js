@@ -1,3 +1,10 @@
+import { semFormula } from "../../../../compartilhado/plataforma/relatorios/csv.js";
+
+/** Número negativo, variação com sinal e o traço de vazio começam como fórmula e não são: ficam como estão, para a planilha os ler. */
+const NAO_E_FORMULA = /^(-+|-[\s\u00a0]*(?:[A-Z]{0,3}[$€£][\s\u00a0]*|[A-Z]{3}[\s\u00a0]+)?\d[\d.,\s\u00a0]*(?:[%A-Za-zÀ-ÿ²³/]{0,12})?|\+\d[\d.,]*%)$/;
+/** O texto que a planilha leria como fórmula (nome cadastrado como `=...`) vai com apóstrofo. @param {unknown} v */
+const celulaSegura = (v) => { const s = String(v ?? ""); return NAO_E_FORMULA.test(s) ? s : semFormula(s); };
+
 const SAFE_CSV_BASENAME = (name) =>
   String(name ?? "export")
     .replace(/[/\\?%*:|"<>]/g, "_")
@@ -13,7 +20,7 @@ const SAFE_CSV_BASENAME = (name) =>
  * @param {(item: object, colId: string) => string} getFieldValue
  */
 export function exportCadastroCsv(filename, columns, rows, getFieldValue) {
-  const esc = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const esc = (s) => `"${celulaSegura(s).replace(/"/g, '""')}"`;
   const cols = columns.filter((c) => c.id !== "selecao" && c.id !== "acoes");
   const lines = [
     cols.map((c) => esc(c.label)).join(";"),

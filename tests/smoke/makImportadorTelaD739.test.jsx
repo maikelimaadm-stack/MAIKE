@@ -14,7 +14,7 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user
 vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await importOriginal()), getCurrentUser: vi.fn(async () => ({ login: 'dono', cliente_id: 'cli-1', role: 'admin' })), carregarPermissaoEfetiva: vi.fn(async () => null) }));
 
 const PLANILHA = ['Descrição;Und;Grupo;Mínimo;Preço', 'Sal mineral 80;KG;Nutrição;300;4,75', 'Milho moído;KG;Nutrição;1.500,50;1,20', 'Diesel S10;L;Combustível;;6,10', 'Fio de nylon;ROLO;Cercas;;9', 'Sal branco;KG;Nutrição;;2', 'Milho moído;KG;Nutrição;;1'].join('\n');
-let servidor; let cair; let segurar;
+let servidor; let cair; let segurar; let recusar; let chamadas;
 const comecarCom = (o) => { servidor = criarServidorDoImportador(o); };
 beforeEach(async () => {
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
@@ -26,13 +26,16 @@ beforeEach(async () => {
   comecarCom({});
   cair = null;
   segurar = null;
-  instalarBackendFake(async (req) => {
+  recusar = null;
+  ({ chamadas } = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
     await segurar?.(req);
+    const recusa = recusar?.(req);
+    if (recusa) return recusa;
     const r = await servidor.responder(req);
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
     return r ?? undefined;
-  });
+  }));
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -262,4 +265,272 @@ describe('conferir e gravar', () => {
     expect(endereco()).toContain(id);
     expect(texto(campoDa('Grupo'))).toBe('Não trazer');
   });
+});
+
+const FORA_DO_AR = { status: 500, body: { code: 'INTERNAL_ERROR', message: 'texto do servidor', request_id: 'r' } };
+const comMotivo = (motivo, message) => ({ status: 409, body: { code: 'PLATAFORMA_CONFLITO', message, details: { motivo }, request_id: 'r' } });
+const LIMITE = { status: 429, body: { code: 'RATE_LIMITED', message: 'muitas requisições; aguarde e tente de novo', details: { retry_after_segundos: 1 }, request_id: 'r' } };
+const soUmaVez = (casa, resposta) => { let foi = false; recusar = (req) => { if (foi || !casa(req)) return null; foi = true; return resposta; }; };
+const sempre = (casa, resposta) => { recusar = (req) => (casa(req) ? resposta : null); };
+const oQueDisse = async () => { const d = await screen.findByRole('alertdialog'); const frase = texto(d); await noDialogo(/OK|Entendi|Fechar/i); return frase; };
+const passo = () => screen.getByRole('tab', { selected: true }).textContent;
+const gravarAgora = async () => { await clicar(screen.getByTestId('importacao-gravar')); await noDialogo('Gravar'); };
+const pelaValor = async (campo) => { await clicar(screen.getByTestId('importacao-valor-igual')); await clicar(await screen.findByRole('menuitem', { name: campo })); };
+/** O servidor dos testes só tem produtos: aqui eles ganham uma data. */
+const comData = () => { servidor.campos.push({ id: 'validade', nome: 'Validade', tipo: 'data', sinonimos: [] }); };
+const guardarModeloCom = (colunas, padroes = {}) => servidor.modelos.push({ id: 'mod_1', destino: 'produtos', nome: 'Meu modelo', criado_por: 'u1', updatedAt: new Date(), documento: { colunas, padroes } });
+
+describe('quando algo falha', () => {
+  it('não deu para ler outra linha de títulos: fica onde estava, avisa e tenta de novo', async () => {
+    await abrirSemeada('enviada', 'FAZENDA BOA VISTA\nDescrição;Und\nSal;KG');
+    await waitFor(() => expect(texto(campoDa('Descrição'))).toBe('Nome do produto *'));
+    soUmaVez((req) => req.path.endsWith('/sugestao'), FORA_DO_AR);
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Linha dos títulos' }), /FAZENDA BOA VISTA/);
+    const aviso = await screen.findByTestId('importacao-nao-leu');
+    expect(aviso).not.toHaveTextContent(/internet/i);
+    expect(texto(screen.getByRole('combobox', { name: 'Linha dos títulos' }))).toMatch(/^2: /);
+    expect(texto(campoDa('Descrição'))).toBe('Nome do produto *');
+    await clicar(within(aviso).getByRole('button'));
+    expect(await screen.findByRole('combobox', { name: 'Campo de FAZENDA BOA VISTA' })).toBeInTheDocument();
+    expect(screen.queryByTestId('importacao-nao-leu')).toBeNull();
+  });
+  it('enquanto lê outra linha de títulos, Conferir espera', async () => {
+    await abrirSemeada('enviada', 'FAZENDA BOA VISTA\nDescrição;Und\nSal;KG');
+    let soltar = () => {};
+    segurar = (req) => (req.path.endsWith('/sugestao') ? new Promise((r) => { soltar = r; }) : null);
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Linha dos títulos' }), /FAZENDA BOA VISTA/);
+    expect(screen.getByRole('tab', { name: '2. Conferir' })).toBeDisabled();
+    expect(screen.getByTestId('importacao-conferir')).toBeDisabled();
+    await act(async () => { soltar(); });
+    expect(await screen.findByRole('combobox', { name: 'Campo de FAZENDA BOA VISTA' })).toBeInTheDocument();
+  });
+  it('gravar que falha logo no começo volta para Conferir com o motivo, sem dizer que tudo entrou', async () => {
+    await abrirSemeada('conferida');
+    soUmaVez((req) => req.path.endsWith('/gravar'), comMotivo('OUTRA_GRAVANDO', 'há outra importação gravando neste cadastro; espere ela terminar'));
+    await gravarAgora();
+    expect(await oQueDisse()).toMatch(/Não deu para gravar.*Há outra importação gravando/);
+    expect(screen.queryByText(/Todas as linhas entraram/)).toBeNull();
+    expect(passo()).toBe('2. Conferir');
+    expect(screen.getByTestId('importacao-gravar')).toBeEnabled();
+    expect(servidor.cadastro).toHaveLength(1);
+  });
+  it('gravar recusado porque o cadastro mudou volta para Colunas e pede para conferir', async () => {
+    await abrirSemeada('conferida');
+    soUmaVez((req) => req.path.endsWith('/gravar'), comMotivo('CADASTRO_MUDOU', 'uma lista mudou depois da conferência; confira de novo'));
+    await gravarAgora();
+    expect(await oQueDisse()).toMatch(/Uma lista mudou/);
+    expect(passo()).toBe('1. Colunas');
+    expect(screen.queryByTestId('importacao-gravar')).toBeNull();
+    await conferir();
+    await gravarAgora();
+    await waitFor(() => expect(servidor.cadastro).toHaveLength(4));
+  });
+  it('a resposta do último pedaço se perde: diz que terminou', async () => {
+    await abrirSemeada('conferida');
+    cair = (req) => req.path.endsWith('/gravar');
+    await gravarAgora();
+    await waitFor(() => expect(screen.getByTestId('importacao-situacao')).toHaveTextContent('Concluída'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+  it('as colunas são guardadas e a conferência cai: Gravar some até conferir de novo', async () => {
+    const id = await abrirSemeada('conferida');
+    await clicar(screen.getByRole('tab', { name: '1. Colunas' }));
+    await escolherOpcao(campoDa('Mínimo'), 'Não trazer');
+    soUmaVez((req) => req.path.endsWith('/simular'), FORA_DO_AR);
+    await clicar(screen.getByRole('tab', { name: '2. Conferir' }));
+    expect(await oQueDisse()).not.toMatch(/internet/i);
+    expect(servidor.importacoes.get(id).simulacao).toBeNull();
+    expect(screen.queryByTestId('importacao-gravar')).toBeNull();
+    expect(passo()).toBe('1. Colunas');
+    await conferir();
+    expect(screen.getByTestId('importacao-gravar')).toBeEnabled();
+  });
+  it('trocar as de nome parecido e a conferência cair também desliga Gravar, e a escolha não se perde', async () => {
+    const id = await abrirSemeada('conferida');
+    soUmaVez((req) => req.path.endsWith('/simular'), FORA_DO_AR);
+    await clicar(screen.getByRole('switch', { name: 'Gravar também as de nome parecido' }));
+    await oQueDisse();
+    expect(screen.queryByTestId('importacao-gravar')).toBeNull();
+    await conferir();
+    expect(servidor.importacoes.get(id).correspondencia.gravar_parecidas).toBe(true);
+  });
+  it('o limite de pedidos ao gravar espera e continua sozinho', async () => {
+    comecarCom({ porChamada: 2 });
+    await abrirSemeada('conferida');
+    soUmaVez((req) => req.path.endsWith('/gravar'), LIMITE);
+    await gravarAgora();
+    expect(await screen.findByText(/Continua sozinho em 1 segundos/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('importacao-situacao')).toHaveTextContent('Concluída'), { timeout: 4000 });
+    expect(servidor.cadastro).toHaveLength(4);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+  it('só fala da internet quando ninguém respondeu', async () => {
+    await abrirSemeada('conferida');
+    const nada = (req) => req.path.endsWith('/simular');
+    const conferirComFalha = async () => { await clicar(screen.getByRole('tab', { name: '1. Colunas' })); await clicar(screen.getByTestId('importacao-conferir')); return oQueDisse(); };
+    sempre(nada, FORA_DO_AR);
+    expect(await conferirComFalha()).toMatch(/Não foi possível concluir a operação/);
+    sempre(nada, LIMITE);
+    expect(await conferirComFalha()).toMatch(/Espere um minuto/);
+    sempre(nada, { status: 504, body: undefined });
+    expect(await conferirComFalha()).toMatch(/internet/i);
+  });
+  it('não abriu: diz o motivo, sem culpar a internet', async () => {
+    const id = await servidor.semear('produtos.csv', PLANILHA);
+    sempre((req) => req.path.endsWith(`/${id}`), FORA_DO_AR);
+    await abrirTela(`/makstudio?parte=importar&importacao=${id}`);
+    expect(await screen.findByText(/Não foi possível concluir a operação/)).toBeInTheDocument();
+    recusar = null;
+    await clicar(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await aberta();
+  });
+  it('as linhas que não carregaram têm como tentar de novo', async () => {
+    sempre((req) => req.path.endsWith('/linhas'), FORA_DO_AR);
+    await abrirSemeada('conferida');
+    const deNovo = await screen.findByTestId('importacao-linhas-de-novo');
+    recusar = null;
+    await clicar(deNovo);
+    await waitFor(() => expect(linhas()).toHaveLength(3));
+    expect(screen.queryByTestId('importacao-linhas-de-novo')).toBeNull();
+  });
+  it('Pausar responde na hora', async () => {
+    comecarCom({ porChamada: 1 });
+    await abrirSemeada('conferida');
+    let soltar = () => {};
+    segurar = (req) => (req.path.endsWith('/gravar') ? new Promise((r) => { soltar = r; }) : null);
+    await gravarAgora();
+    await clicar(await screen.findByTestId('importacao-pausar'));
+    expect(screen.getByTestId('importacao-pausar')).toBeDisabled();
+    expect(screen.getByTestId('importacao-pausar')).toHaveTextContent('Pausando…');
+    segurar = null;
+    await act(async () => { soltar(); });
+    expect(await screen.findByTestId('importacao-continuar')).toBeEnabled();
+  });
+});
+
+describe('o arquivo', () => {
+  const escolher = async (arquivo) => {
+    const janela = await screen.findByTestId('importacao-janela-nova');
+    await act(async () => { fireEvent.change(within(janela).getByTestId('importacao-arquivo'), { target: { files: [arquivo] } }); });
+    return within(janela);
+  };
+  it('o CSV do Android e o do Windows aparecem para escolher, e o .xls antigo é recusado com o motivo', async () => {
+    await abrirTela();
+    await enviar('a;b', 'foto.pdf');
+    const aceitos = screen.getByTestId('importacao-arquivo').getAttribute('accept').split(',');
+    expect(aceitos).toEqual(expect.arrayContaining(['.csv', 'text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel']));
+    const antigo = new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])], 'produtos.xls', { type: 'application/vnd.ms-excel' });
+    const janela = await escolher(antigo);
+    await waitFor(() => expect(janela.getByRole('alert')).toHaveTextContent('A planilha é do formato antigo (.xls) ou tem senha; salve como .xlsx, sem senha.'));
+  });
+  it('arquivo vazio, ou que o aparelho não entrega, é dito sem perguntar ao servidor', async () => {
+    await abrirTela();
+    await enviar('', 'vazia.csv');
+    expect(await screen.findByRole('alert')).toHaveTextContent('O arquivo está vazio.');
+    const preso = new File(['a;b'], 'nuvem.csv', { type: 'text/csv' });
+    const falhar = () => Promise.reject(new DOMException('x', 'NotReadableError'));
+    Object.assign(preso, { arrayBuffer: falhar, slice: () => { throw new DOMException('x', 'NotReadableError'); } });
+    const janela = await escolher(preso);
+    await waitFor(() => expect(janela.getByRole('alert')).toHaveTextContent(/Não deu para abrir o arquivo/));
+    expect(chamadas.filter((c) => c.method === 'POST' && c.path === '/plataforma/importacoes')).toEqual([]);
+  });
+});
+
+describe('o valor igual para todas', () => {
+  const gravado = () => [...servidor.linhas.values()][0].filter((l) => l.corpo).map((l) => l.corpo);
+  it('a data é escolhida no campo de data do sistema e vai sem dúvida de dia e mês', async () => {
+    comData();
+    const id = await abrirSemeada('enviada', 'Descrição;Und\nSal;KG');
+    await pelaValor('Validade');
+    const campo = within(screen.getByTestId('importacao-igual')).getByPlaceholderText(/dd\/mm/i);
+    fireEvent.change(campo, { target: { value: '05/12/2026' } });
+    expect(screen.getByTestId('importacao-previa')).toHaveTextContent('05/12/2026');
+    await conferir();
+    expect(servidor.importacoes.get(id).correspondencia.padroes).toEqual({ validade: '2026-12-05' });
+    expect(gravado()[0].validade).toBe('2026-12-05');
+  });
+  it.each([['pt-BR', 'BRL', '1.500,125', '1500.125'], ['pt-BR', 'BRL', '1,125', '1.125'], ['en-US', 'USD', '1,500.125', '1500.125'], ['en-US', 'USD', '1,500', '1500']])('o número em %s (%s) entra como foi escrito: %s', async (locale, moeda, escrito, valor) => {
+    const { usarFormatoDaEmpresa } = await import('@/lib/regional/formato');
+    usarFormatoDaEmpresa({ locale, moeda });
+    try {
+      await abrirSemeada('enviada', 'Descrição;Und\nSal;KG');
+      await pelaValor('Estoque mínimo');
+      const campo = screen.getByTestId('importacao-igual-numero');
+      fireEvent.change(campo, { target: { value: escrito } });
+      fireEvent.blur(campo);
+      expect(campo).toHaveValue(escrito);
+      await conferir();
+      expect(gravado()[0].estoque_minimo).toBe(valor);
+    } finally { usarFormatoDaEmpresa({ locale: 'pt-BR', moeda: 'BRL' }); }
+  });
+  it('número que não dá para ler, ou deixado em branco, não some calado', async () => {
+    await abrirSemeada('enviada', 'Descrição;Und\nSal;KG');
+    await pelaValor('Estoque mínimo');
+    const campo = screen.getByTestId('importacao-igual-numero');
+    fireEvent.change(campo, { target: { value: 'dez' } });
+    fireEvent.blur(campo);
+    expect(campo).toHaveValue('dez');
+    expect(screen.getByText('Digite só o número.')).toBeInTheDocument();
+    await clicar(screen.getByTestId('importacao-conferir'));
+    expect(await oQueDisse()).toMatch(/Estoque mínimo: ponha o valor ou tire o campo/);
+    expect(servidor.gravacoes).toEqual([]);
+  });
+  it('sem nenhuma coluna ligada, diz o que falta em vez de mandar', async () => {
+    await abrirSemeada('enviada', 'Descrição;Und\nSal;KG');
+    await escolherOpcao(campoDa('Descrição'), 'Não trazer');
+    await escolherOpcao(campoDa('Und'), 'Não trazer');
+    await pelaValor('Nome do produto');
+    fireEvent.change(screen.getByTestId('importacao-igual-valor'), { target: { value: 'SAL' } });
+    await pelaValor('Unidade de medida');
+    await escolherOpcao(within(screen.getAllByTestId('importacao-igual')[1]).getByRole('combobox'), 'KG');
+    await clicar(screen.getByTestId('importacao-conferir'));
+    expect(await oQueDisse()).toMatch(/Ligue pelo menos uma coluna/);
+    expect(servidor.gravacoes).toEqual([]);
+  });
+});
+
+describe('o modelo guardado', () => {
+  const COLUNAS = [{ titulo: 'descricao', campo: 'nome_produto' }, { titulo: 'und', campo: 'unidade_medida' }, { titulo: 'minimo', campo: 'estoque_minimo', formato: 'ponto' }];
+  it('o jeito de ler do modelo não vale contra o que a planilha mostra', async () => {
+    guardarModeloCom(COLUNAS);
+    await abrirSemeada('enviada', 'Descrição;Und;Mínimo\nSal;KG;1.500,50');
+    await clicar(await screen.findByTestId('importacao-modelos'));
+    await clicar(await screen.findByRole('menuitem', { name: 'Meu modelo' }));
+    await conferir();
+    expect([...servidor.linhas.values()][0].find((l) => l.corpo).corpo.estoque_minimo).toBe('1500.5');
+  });
+  it('sem prova na planilha, o jeito do modelo continua valendo', async () => {
+    guardarModeloCom(COLUNAS);
+    await abrirSemeada('enviada', 'Descrição;Und;Mínimo\nSal;KG;1.500');
+    await conferir();
+    expect([...servidor.linhas.values()][0].find((l) => l.corpo).corpo.estoque_minimo).toBe('1.5');
+  });
+  it('os valores antigos do modelo abrem nos campos certos', async () => {
+    comData();
+    guardarModeloCom(COLUNAS.slice(0, 1), { unidade_medida: 'kg', estoque_minimo: '1.500,50', validade: '05/12/2026', controla_lote: 's' });
+    const id = await abrirSemeada('enviada', 'Descrição\nSal');
+    expect(screen.getByTestId('importacao-igual-numero')).toHaveValue('1.500,5');
+    expect(screen.getAllByTestId('importacao-igual').map(texto).join(' ')).toMatch(/KG.*Sim/);
+    await conferir();
+    expect(servidor.importacoes.get(id).correspondencia.padroes).toEqual({ unidade_medida: 'KG', estoque_minimo: '1500,5', validade: '2026-12-05', controla_lote: 'Sim' });
+  });
+  it('o nome comprido do arquivo cabe no nome do modelo', async () => {
+    const id = await servidor.semear(`${'a'.repeat(120)}.csv`, PLANILHA, 'gravada');
+    await abrirTela(`/makstudio?parte=importar&importacao=${id}`);
+    await aberta();
+    await clicar(screen.getByTestId('importacao-guardar-modelo'));
+    expect(await screen.findByTestId('importacao-modelo-nome')).toHaveValue('a'.repeat(80));
+  });
+});
+
+it('a unidade cadastrada em outra tela aparece ao voltar para a planilha', async () => {
+  await abrirSemeada('enviada', 'Descrição\nSal');
+  const listaDasUnidades = async () => { const { rotulosDasOpcoes } = await import('./fixtures/gestaoBackendFake.js'); return rotulosDasOpcoes(within(screen.getByTestId('importacao-igual')).getByRole('combobox')); };
+  expect(await listaDasUnidades()).not.toContain('SC');
+  await clicar(screen.getByTestId('voltar-do-aparelho'));
+  await waitFor(() => expect(screen.queryByTestId('importacao-detalhe')).toBeNull());
+  servidor.cadastrarUnidade('SC');
+  await clicar(screen.getByTestId('avancar-do-aparelho'));
+  await aberta();
+  await waitFor(async () => expect(await listaDasUnidades()).toContain('SC'));
 });

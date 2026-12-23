@@ -10,16 +10,18 @@ import DetalheDaImportacao from "./DetalheDaImportacao";
 import JanelaDaPlanilha from "./JanelaDaPlanilha";
 import ListaDeImportacoes from "./ListaDeImportacoes";
 import { useMesaDaImportacao } from "./useMesaDaImportacao";
+import { fraseDaRecusa } from "@/services/makImportadorService";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { t } from "@/lib/i18n";
 
 const querSair = () => confirmar({ titulo: t("importer.sairPergunta", "Sair desta importação?"), descricao: t("importer.sairNota", "A planilha continua aqui para você voltar depois. O que mudou nas colunas sem conferir se perde, e uma gravação em andamento para no meio."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
 
-/** @param {{ id: string, empresaId: string, aoVoltar: () => void, pendente: React.MutableRefObject<boolean> }} props */
+/** @param {{ id: string, empresaId: string, aoVoltar: (o?: { descartar?: boolean }) => void, pendente: React.MutableRefObject<boolean> }} props */
 function Aberta({ id, empresaId, aoVoltar, pendente }) {
   const mesa = useMesaDaImportacao({ id, empresaId });
   pendente.current = mesa.ocupada === "gravar" || (mesa.mexeu && mesa.situacao === "espera");
-  if (mesa.carregando || !mesa.importacao) return <AutomacaoFechada erro={mesa.erro} aoVoltar={aoVoltar} tentar={mesa.tentarDeNovo} />;
+  const erro = mesa.erro ? { mensagemDaFila: fraseDaRecusa(mesa.erro, t("automation.naoAbriu", "Não foi possível abrir. Confira a internet e tente de novo.")) } : null;
+  if (mesa.carregando || !mesa.importacao) return <AutomacaoFechada erro={erro} aoVoltar={aoVoltar} tentar={mesa.tentarDeNovo} />;
   return <DetalheDaImportacao mesa={mesa} empresaId={empresaId} aoVoltar={aoVoltar} />;
 }
 
@@ -32,7 +34,7 @@ export default function ParteDeImportacao({ barra, empresaId }) {
   const parte = useParteAberta({ chave: "importacao", querSair });
   const [nova, setNova] = useState(false);
   if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
-  if (parte.id) return <Aberta key={`${empresaId}.${parte.id}`} id={parte.id} empresaId={empresaId} pendente={parte.pendente} aoVoltar={() => void parte.voltar()} />;
+  if (parte.id) return <Aberta key={`${empresaId}.${parte.id}`} id={parte.id} empresaId={empresaId} pendente={parte.pendente} aoVoltar={(o) => void parte.voltar(o)} />;
   return (
     <>
       <ListaDeImportacoes alto={barra} empresaId={empresaId} abrir={parte.abrir} comecar={() => setNova(true)} />

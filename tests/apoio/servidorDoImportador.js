@@ -19,7 +19,7 @@ const mesmo = (/** @type {any} */ p) => [
  *   `porChamada`: quantas linhas cada chamada grava, para ver a gravação em pedaços
  */
 export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], categorias = ['Nutrição', 'Combustível', 'Veterinário', 'Cercas'], marcas = ['Boa Safra', 'Rio Verde', 'Campo Bom', 'Forte'], cadastrados = [{ id: 'p12', nome_produto: 'SAL BRANCO', numero: 12 }], porChamada = 100 } = {}) => {
-  const listas = { unidade_medida: nomes(unidades), categoria: nomes(categorias), marca: nomes(marcas) };
+  const listas = /** @type {Record<string, any>} */ ({ unidade_medida: nomes(unidades), categoria: nomes(categorias), marca: nomes(marcas) });
   const cadastro = [...cadastrados];
   const DESTINO = /** @type {any} */ ({
     id: 'produtos', nome: 'Produtos', operacao: 'cadastros.produto.criar',
@@ -148,5 +148,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     if (ate === 'gravada') while (!(await chamar('POST', `/${id}/gravar`, { ...e, simulacao: importacao.simulacao.digest })).terminou);
     return id;
   };
-  return { responder, semear, gravacoes, cadastro, importacoes, linhas, modelos, rota };
+  /** Como se outra tela tivesse cadastrado agora. @param {string} sigla */
+  const cadastrarUnidade = (sigla) => { unidades.push(sigla); listas.unidade_medida = nomes(unidades); };
+  return { responder, semear, gravacoes, cadastro, importacoes, linhas, modelos, rota, campos: DESTINO.campos, cadastrarUnidade };
 };

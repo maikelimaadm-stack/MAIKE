@@ -1,16 +1,18 @@
 /** MAK Studio, relatórios e indicadores (D-PROD-738) — o que as telas chamam. */
 import { relatoriosDoStudio as porta } from '@/apis/mak-relatorios';
+import { mesmoDocumento } from '@/domain/makStudio/documento';
 import { lerChave, linhasDosRelatorios } from '@/domain/makRelatorios/lista';
+import { t } from '@/lib/i18n';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
-import { publicarParaTodos } from './publicarDefinicao';
+import { guardarDefinicao, publicarParaTodos } from './publicarDefinicao';
+
+export { fraseDaRecusa } from './fraseDaRecusa';
 
 const INDICADORES_POR_PEDIDO = 20;
 const LINHAS_POR_PEDIDO = 500;
 /** Mais do que isto não é folha para imprimir: baixa-se a planilha. */
 export const LINHAS_PARA_IMPRIMIR = 2000;
 
-/** A frase do servidor, pronta para a pessoa; sem ela, `padrao`. @param {unknown} erro @param {string} padrao @returns {string} */
-export const fraseDaRecusa = (erro, padrao) => { const m = /** @type {any} */ (erro)?.mensagemDaFila; return typeof m === 'string' && m ? `${m.charAt(0).toUpperCase()}${m.slice(1)}` : padrao; };
 
 /** @param {string} empresaId */
 export const listarRelatorios = async (empresaId) => linhasDosRelatorios(await porta.listar(empresaId));
@@ -46,12 +48,13 @@ export const excluirGuardado = (chave) => porta.excluirGuardado(lerChave(chave).
 
 /**
  * Publica para todos: a definição que está aberta, ou uma nova. O guardado só da pessoa continua com ela.
- * @param {{ operacao: string, empresaId: string, aberto: { definicao: any }|null, documento: any, pendente: boolean, aoCriar?: (chave: string) => void }} p @returns {Promise<string>} a chave da definição
+ * @param {{ operacao: string, empresaId: string, aberto: { definicao: any }|null, documento: any, pendente: boolean, tentada?: { operacao: string, documento: any }|null, aoCriar?: (chave: string) => void }} p @returns {Promise<string>} a chave da definição
  */
-export const publicarRelatorio = async ({ operacao, empresaId, aberto, documento, pendente, aoCriar }) => {
-  const comum = { operation_id: operacao, empresa_id: empresaId, documento };
+export const publicarRelatorio = async ({ operacao, empresaId, aberto, documento, pendente, tentada = null, aoCriar }) => {
   let id = aberto?.definicao?.id ?? null;
-  if (!id) { id = (await porta.criar(comum)).definicao.id; aoCriar?.(`d:${id}`); } else if (pendente) await porta.trocar({ ...comum, id, versao: aberto?.definicao.versao });
+  if (!id || pendente) { const d = await guardarDefinicao(porta, { operacao, empresaId, id, versao: aberto?.definicao?.versao ?? null, documento, tentada }); if (!id) aoCriar?.(`d:${d.id}`); id = String(d.id); }
+  // Sem mudança dela, publica-se o que está guardado: tem de ser o que ela viu.
+  else if (!mesmoDocumento((await porta.abrir(id)).definicao.rascunho, documento)) throw Object.assign(new Error('relatorio_mudou'), { mensagemDaFila: t('reports.mudouAntesDePublicar', 'Alguém mudou este relatório. Confira como ele ficou antes de publicar.') });
   await publicarParaTodos(porta, { id, empresaId });
   return `d:${id}`;
 };
@@ -68,5 +71,5 @@ export const indicadoresDaFazenda = async (empresaId, periodo, comparar) => {
   const definicoes = await porta.indicadores();
   const lotes = Array.from({ length: Math.ceil(definicoes.length / INDICADORES_POR_PEDIDO) }, (_, i) => definicoes.slice(i * INDICADORES_POR_PEDIDO, (i + 1) * INDICADORES_POR_PEDIDO).map((d) => d.id));
   const valores = new Map((await Promise.all(lotes.map((ids) => porta.valores(empresaId, ids, periodo, comparar)))).flat().map((v) => [v.id, v]));
-  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao }));
+  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel }));
 };

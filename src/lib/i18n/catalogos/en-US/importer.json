@@ -125,5 +125,13 @@
   "venceu": "Expired",
   "venceuNota": "This import was open for too long. Cancel it and send the spreadsheet again.",
   "verEm": "See in {{tela}}",
-  "virgulaNasCasas": "Comma for decimals: 1.234,56"
+  "virgulaNasCasas": "Comma for decimals: 1.234,56",
+  "arquivoNaoAbriu": "Could not open the file. Download it to the device, close it in other programs and choose it again.",
+  "arquivoVazio": "The file is empty.",
+  "faltaColuna": "Match at least one spreadsheet column.",
+  "faltaValor": "{{campo}}: enter a value or remove the field.",
+  "naoGravou": "Could not save",
+  "naoLeuLugar": "Could not switch, so it stayed as it was. {{motivo}}",
+  "pausando": "Pausing…",
+  "soNumero": "Enter only the number."
 }

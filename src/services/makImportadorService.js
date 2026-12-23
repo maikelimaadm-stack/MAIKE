@@ -2,8 +2,11 @@
 import { importadorDoStudio as porta } from '@/apis/mak-importador';
 import { linhaDaImportacao } from '@/domain/makImportador/palavras';
 import { bytesDoBlob, bytesParaBase64 } from '@/lib/arquivos/conteudoBinario';
+import { t } from '@/lib/i18n';
+import { passouDoLimite } from './fraseDaRecusa';
 
-export { fraseDaRecusa } from './makRelatoriosService';
+export { fraseDaRecusa, motivoDaRecusa } from './fraseDaRecusa';
+const recusaDaqui = (/** @type {string} */ frase) => Object.assign(new Error('arquivo'), { mensagemDaFila: frase });
 
 /** O histórico para aqui; o que é mais antigo continua guardado. */
 const PAGINAS_DO_HISTORICO = 5;
@@ -25,8 +28,12 @@ export const listarImportacoes = async (empresaId) => {
   return todas.map(linhaDaImportacao);
 };
 /** @param {{ empresaId: string, operacao: string, destino: string, arquivo: File }} p @returns {Promise<{ importacao: any, sugestao: any }>} */
-export const enviarPlanilha = async ({ empresaId, operacao, destino, arquivo }) =>
-  porta.ler({ empresa_id: empresaId, operation_id: operacao, destino, nome: arquivo.name, conteudo: bytesParaBase64(await bytesDoBlob(arquivo)) });
+export const enviarPlanilha = async ({ empresaId, operacao, destino, arquivo }) => {
+  // Arquivo que só está na nuvem, ou aberto em outro programa: o aparelho não entrega o conteúdo.
+  const bytes = await bytesDoBlob(arquivo).catch(() => { throw recusaDaqui(t('importer.arquivoNaoAbriu', 'Não deu para abrir o arquivo. Baixe para o aparelho, feche em outros programas e escolha de novo.')); });
+  if (!bytes.length) throw recusaDaqui(t('importer.arquivoVazio', 'O arquivo está vazio.'));
+  return porta.ler({ empresa_id: empresaId, operation_id: operacao, destino, nome: arquivo.name, conteudo: bytesParaBase64(bytes) });
+};
 /** @param {string} empresaId @param {string} id @returns {Promise<any>} */
 export const abrirImportacao = async (empresaId, id) => (await porta.abrir(empresaId, id)).importacao;
 /** @param {string} empresaId @param {string} id @param {{ aba?: number, cabecalho?: number }} lugar @returns {Promise<any>} */
@@ -39,8 +46,12 @@ export const conferirPlanilha = async (empresaId, id, correspondencia) => {
   const r = await porta.corresponder(id, { empresa_id: empresaId, ...correspondencia });
   return r.ok ? { problemas: [], importacao: (await porta.simular(empresaId, id)).importacao } : { problemas: r.problemas, importacao: null };
 };
-/** Um pedaço da gravação; repetir até terminar. @param {string} empresaId @param {string} id @param {string} conferida a impressão da conferência que a pessoa viu @returns {Promise<{ gravadas: number, recusadas: number, repetidas: number, terminou: boolean, parou: string|null, esperar_s: number|null, importacao: any }>} */
-export const gravarPedaco = (empresaId, id, conferida) => porta.gravar(empresaId, id, conferida);
+/** Um pedaço da gravação; repetir até terminar. Barrado pelo limite de pedidos, é só esperar, como quando o servidor para por ele. @param {string} empresaId @param {string} id @param {string} conferida a impressão da conferência que a pessoa viu @returns {Promise<{ gravadas: number, recusadas: number, repetidas: number, terminou: boolean, parou: string|null, esperar_s: number|null, importacao: any }>} `importacao` nula: nada mudou */
+export const gravarPedaco = (empresaId, id, conferida) => porta.gravar(empresaId, id, conferida).catch((/** @type {any} */ e) => {
+  if (!passouDoLimite(e)) throw e;
+  const espera = Number(e.details?.retry_after_segundos);
+  return { gravadas: 0, recusadas: 0, repetidas: 0, terminou: false, parou: 'limite', esperar_s: espera > 0 ? espera : null, importacao: null };
+});
 /** @param {string} empresaId @param {string} id @returns {Promise<any>} */
 export const cancelarImportacao = async (empresaId, id) => (await porta.cancelar(empresaId, id)).importacao;
 /** @param {string} empresaId @param {string} id @param {string} situacao @param {number} depois */
