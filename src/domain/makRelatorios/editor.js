@@ -6,7 +6,7 @@
  * coluna da unidade: litro não se soma com quilo, então o agrupamento por unidade entra e sai sozinho.
  */
 import { agregacoesDoTipo, ehNumerico } from '../../../compartilhado/plataforma/index.js';
-import { DERIVADAS, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
+import { DERIVADAS, LIMITES_RELATORIO, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
 import { camposParaEscolher } from '@/domain/makAutomacoes/editor';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto */
@@ -20,6 +20,7 @@ const paraVer = (campos) => camposParaEscolher(campos).filter((c) => !c.id.endsW
 const SO_DEPOIS = Object.freeze(['origem', 'detalhe', 'motivo', 'documento', 'numero', 'lancamento', 'frota', 'emissao', 'uso', 'categoria_oficial', 'custo_unitario']);
 const TEXTOS_NO_COMECO = 4;
 const NUMEROS_NO_COMECO = 2;
+const TITULO = LIMITES_RELATORIO.titulo;
 /** Num módulo criado, a quantidade e o que ele calcula dizem mais que os dois primeiros números: o preço de um não se soma. @param {readonly CampoVisto[]} numeros */
 const numerosDoComeco = (numeros) => { const contas = numeros.filter((c) => c.calculado); return (contas.length ? [...numeros.filter((c) => !c.calculado).slice(0, 1), ...contas] : numeros).slice(0, NUMEROS_NO_COMECO); };
 const COM_DIAS = Object.freeze(['ultimos_dias', 'proximos_dias']);
@@ -31,6 +32,10 @@ export const camposDo = (doc, existe) => fonteDo(doc, existe)?.campos ?? [];
 const achar = (/** @type {any} */ doc, /** @type {OQueExiste} */ existe, /** @type {any} */ id) => camposDo(doc, existe).find((c) => c.id === id);
 const ehDinheiro = (/** @type {any} */ c) => c.grandeza === 'dinheiro' || Boolean(c.grandeza?.dinheiro);
 
+/** O id de uma coluna cabe em 40 letras; o de um campo criado pode passar disso. */
+const doTamanho = (/** @type {string} */ id) => id.slice(0, 36).replace(/_+$/, '');
+/** @param {string} base @param {Set<string>} usados */
+const idLivre = (base, usados) => { let id = doTamanho(base); for (let n = 2; usados.has(id); n += 1) id = `${doTamanho(base)}_${n}`; usados.add(id); return id; };
 // ── De onde vem ──
 /** @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
 export const opcoesDeDados = (existe) => Object.entries(existe.fontes).map(([id, f]) => ({ value: id, label: f.nome })).sort((a, b) => a.label.localeCompare(b.label));
@@ -42,10 +47,13 @@ export const escolherDados = (doc, existe, fonte) => {
   const campos = paraVer(f.campos).filter((c) => !SO_DEPOIS.includes(c.id) && !f.campos.some((/** @type {any} */ x) => x.unidade_de === c.id));
   const [numeros, textos] = [campos.filter((c) => ehNumerico(c.tipo)), campos.filter((c) => !ehNumerico(c.tipo))];
   const vistos = [...textos.slice(0, TEXTOS_NO_COMECO), ...numerosDoComeco(numeros)];
+  const usados = new Set();
+  const colunas = vistos.map((c) => ({ id: idLivre(c.id, usados), campo: c.id }));
+  const doDia = colunas.find((c) => c.campo === f.data);
   return [
     { op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo: f.data ? doc.periodo ?? periodoInicial(fonte) : null, comparar: null }, { op: 'escolher_indicadores', ids: [] },
-    { op: 'definir_colunas', colunas: vistos.map((c) => ({ id: c.id, campo: c.id })) },
-    ...(f.data && vistos.some((c) => c.id === f.data) ? [{ op: 'ordenar', por: [{ coluna: f.data, sentido: 'decresce' }] }] : []),
+    { op: 'definir_colunas', colunas },
+    ...(doDia ? [{ op: 'ordenar', por: [{ coluna: doDia.id, sentido: 'decresce' }] }] : []),
   ];
 };
 /** Pode escolher período? E pode ficar sem? @param {any} doc @param {OQueExiste} existe */
@@ -77,12 +85,9 @@ export const camposDeGrupo = (doc, existe) => {
   const usados = (doc.grupos ?? []).map((/** @type {any} */ g) => g.campo);
   return paraVer(camposDo(doc, existe)).filter((c) => c.tipo !== 'instante' && c.tipo !== 'decimal' && !usados.includes(c.id) && !(doc.comparar && c.tipo === 'data')).map((c) => ({ value: c.id, label: c.nome }));
 };
-const doTamanho = (/** @type {string} */ id) => id.slice(0, 36).replace(/_+$/, '');
-/** @param {string} base @param {Set<string>} usados */
-const idLivre = (base, usados) => { let id = doTamanho(base); for (let n = 2; usados.has(id); n += 1) id = `${doTamanho(base)}_${n}`; usados.add(id); return id; };
 const idsUsados = (/** @type {any[]} */ grupos, /** @type {any[]} */ colunas) => new Set([...grupos.map(idDoGrupo), ...colunas.map((c) => c.id)]);
 /** Soma leva o nome do campo; as outras contas, o nome que o servidor dá. @param {string} conta @param {CampoVisto|undefined} campo */
-const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome } : {});
+const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome.length > TITULO ? `${campo.nome.slice(0, TITULO - 1).trimEnd()}…` : campo.nome } : {});
 const seSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && !camposDeSaldo.includes(c.id);
 /** Somar leitura de medidor ou peso médio não quer dizer nada: começam pela média. */
 const camposDeSaldo = Object.freeze(['peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias']);
@@ -97,7 +102,8 @@ export const agruparPor = (doc, existe, grupos) => {
   const era = agrupado(doc);
   if (!grupos.length) {
     const campos = [...new Set([...gruposVistos(doc, existe).map((g) => g.campo), ...doc.colunas.map((/** @type {any} */ c) => c.campo).filter(Boolean)])].filter((c) => achar(doc, existe, c));
-    return [{ op: 'agrupar', grupos: [] }, { op: 'definir_periodo', periodo: doc.periodo, comparar: null }, { op: 'definir_colunas', colunas: campos.map((campo) => ({ id: campo, campo, ...(seSoma(/** @type {any} */ (achar(doc, existe, campo))) ? { total: 'soma' } : {}) })) }, { op: 'ordenar', por: [] }];
+    const usados = new Set();
+    return [{ op: 'agrupar', grupos: [] }, { op: 'definir_periodo', periodo: doc.periodo, comparar: null }, { op: 'definir_colunas', colunas: campos.map((campo) => ({ id: idLivre(campo, usados), campo, ...(seSoma(/** @type {any} */ (achar(doc, existe, campo))) ? { total: 'soma' } : {}) })) }, { op: 'ordenar', por: [] }];
   }
   let { colunas } = doc;
   if (!era) {
