@@ -16,10 +16,10 @@ import { AppError } from '../../../shared/errors/AppError.js';
 import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { gerarRelatorio } from '../../../plataforma/relatorios/gerar.js';
 import { ehNumerico } from '../../../../../compartilhado/plataforma/index.js';
-import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, iguais, tipoDe, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, iguais, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { validarEntrada } from '../assistenteFiltros.js';
 import { linhasDoConstrutor } from './contratoConstrutor.js';
-import { campoParaIA, camposVivos, criarLeitorDeCampos, listar, pessoal, porNome, valorEscrito } from './valorDito.js';
+import { campoParaIA, camposVivos, criarLeitorDeCampos, listar, pessoal, porNome, semPessoal, valorEscrito } from './valorDito.js';
 
 /** @typedef {{ id: string, versao: number, acoes: string[], documento: any, ambiente: 'real'|'teste' }} ModuloEmUso */
 const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
@@ -119,12 +119,17 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
 
   // ─── o que a IA lê ─────────────────────────────────────────────────────────
 
+  /** O título sem o campo que a IA não lê. @param {ModuloEmUso} m @param {any} r */
+  const tituloParaIA = ({ documento: def }, r) => {
+    const livres = (def.titulo ?? []).filter((/** @type {string} */ id) => !camposVivos(def).some((c) => c.id === id && pessoal(c)));
+    return livres.length === (def.titulo ?? []).length ? r.titulo : tituloDoRegistro({ ...def, titulo: livres }, r.valores ?? {}, r.numero ?? null);
+  };
   /** @param {ModuloEmUso} m @param {any} r @param {any} fazenda @param {boolean} [comLinhas] */
   const registroParaIA = (m, r, fazenda, comLinhas = false) => ({
-    id: r.id, numero: r.numero, titulo: r.titulo, ...(m.documento.fluxo?.confirmacao === true ? { situacao: SITUACAO[r.situacao] } : {}), ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.revisar?.length ? { falta_revisar: r.revisar.map((/** @type {string} */ id) => camposVivos(m.documento).find((c) => c.id === id)?.rotulo ?? id) } : {}),
+    id: r.id, numero: r.numero, titulo: tituloParaIA(m, r), ...(m.documento.fluxo?.confirmacao === true ? { situacao: SITUACAO[r.situacao] } : {}), ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.revisar?.length ? { falta_revisar: r.revisar.map((/** @type {string} */ id) => camposVivos(m.documento).find((c) => c.id === id)?.rotulo ?? id) } : {}),
     valores: Object.fromEntries(camposVivos(m.documento).filter((c) => !vazio(r.valores?.[c.id]) && !pessoal(c)).map((c) => [c.rotulo, comLinhas && c.tipo === 'subtabela'
       ? r.valores[c.id].map((/** @type {any} */ l) => ({ linha_id: l.linha_id, ...Object.fromEntries(camposVivos(c).filter((f) => !vazio(l.valores?.[f.id]) && !pessoal(f)).map((f) => [f.rotulo, valorEscrito(f, l.valores[f.id], fazenda)])) }))
-      : valorEscrito({ ...c, campos: c.campos?.filter((/** @type {any} */ f) => !pessoal(f)) }, r.valores[c.id], fazenda)])),
+      : valorEscrito(semPessoal(c), r.valores[c.id], fazenda)])),
   });
   /** Quantos cabem na resposta. @param {Record<string, any>} base @param {string} chave @param {any[]} lista */
   const queCabem = (base, chave, lista) => {
@@ -220,15 +225,20 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
       const valores = comValores ? await leitorDe(m).lerValores(camposVivos(def), e.valores, antes?.valores ?? {}) : undefined;
       const id = antes?.id ?? randomUUID();
 
-      /** @param {any} resposta o que a rota respondeu no ensaio (desfeito): é o que vai ser gravado, com contas e valores que já vêm */
-      const linhas = (resposta) => {
+      /**
+       * @param {any} resposta o que a rota respondeu no ensaio (desfeito): é o que vai ser gravado, com contas e valores que já vêm
+       * @param {boolean} [paraIA] a pessoa vê tudo no cartão; a IA, o mesmo sem o dado pessoal, nem dentro de uma lista de itens
+       */
+      const linhas = (resposta, paraIA = false) => {
         const depois = resposta?.registro ?? null;
-        const escrito = (/** @type {any} */ r) => camposVivos(def).map((c) => [c.rotulo, valorEscrito(c, r?.valores?.[c.id], fazenda), valorEscrito(c, antes?.valores?.[c.id], fazenda), c.id]);
         const l = [{ rotulo: 'Controle', valor: `${def.nome}${m.ambiente === 'teste' ? ' (em teste: não conta como de verdade)' : ''}` }];
-        if (antes) l.push({ rotulo: 'Lançamento', valor: antes.numero ? `nº ${antes.numero} · ${antes.titulo}` : antes.titulo });
+        if (antes) { const titulo = paraIA ? tituloParaIA(m, antes) : antes.titulo; l.push({ rotulo: 'Lançamento', valor: antes.numero ? `nº ${antes.numero} · ${titulo}` : titulo }); }
         if (novo || comValores) {
-          for (const [rotulo, agora, era, campo] of escrito(depois ?? { valores: { ...(antes?.valores ?? {}), ...valores } })) {
-            if (novo ? agora : agora !== era || (depois && !iguais(depois.valores?.[campo] ?? null, antes?.valores?.[campo] ?? null))) l.push({ rotulo, valor: novo ? agora : `${era || 'vazio'} → ${agora || 'vazio'}` });
+          const [era, fica] = [antes?.valores ?? {}, depois?.valores ?? { ...(antes?.valores ?? {}), ...valores }];
+          for (const c of camposVivos(def)) {
+            if (paraIA && pessoal(c)) continue;
+            const [de, para] = [era, fica].map((v) => valorEscrito(paraIA ? semPessoal(c) : c, v[c.id], fazenda));
+            if (novo ? para : de !== para || (depois && !iguais(era[c.id] ?? null, fica[c.id] ?? null))) l.push({ rotulo: c.rotulo, valor: novo ? para : `${de || 'vazio'} → ${para || 'vazio'}` });
           }
         }
         const situacao = DEPOIS[e.acao] ?? (def.fluxo?.confirmacao === true && depois ? SITUACAO[depois.situacao] : null);
@@ -243,8 +253,7 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
       if (!feito?.preparado) return feito;
       // O número que o ensaio deu não é o que vai valer.
       if (ensaio?.registro) preparados.set(id, { modulo: m.id, registro: { ...ensaio.registro, numero: antes?.numero ?? null } });
-      const escondidos = camposVivos(def).filter(pessoal).map((c) => c.rotulo);
-      const cartao = feito.cartao && { ...feito.cartao, linhas: feito.cartao.linhas.filter((/** @type {any} */ l) => !escondidos.includes(l.rotulo)) };
+      const cartao = feito.cartao && { ...feito.cartao, linhas: linhas(ensaio, true).slice(0, 20) };
       const falta = novo && def.fluxo?.confirmacao === true;
       return { ...feito, cartao, registro: id, ...(falta ? { depois: 'Este lançamento nasce aberto. Se a pessoa já pediu para confirmar, prepare agora o passo seguinte com acao confirmar e este registro; senão, só avise.' } : {}) };
     },

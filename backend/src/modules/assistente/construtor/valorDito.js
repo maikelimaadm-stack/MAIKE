@@ -19,6 +19,8 @@ const MAX_CANDIDATOS = 12;
 export const camposVivos = (def) => vivos(def).filter((c) => c.oculto !== true);
 /** Telefone, e-mail, CPF: a pessoa vê na tela e no cartão, a IA não lê. A regra é a do próprio Studio para o que sai dele. @param {Record<string, any>} c */
 export const pessoal = (c) => tipoDe(c.tipo)?.base === 'texto' && !fonteDoModulo({ id: 'x', versao: 1, documento: { nome: 'x', campos: [{ ...c, relatorio: undefined }] } }, null).campos.some((/** @type {any} */ f) => f.id === c.id);
+/** O campo sem o dado pessoal que houver dentro de uma lista de itens. @param {Record<string, any>} c @returns {Record<string, any>} */
+export const semPessoal = (c) => (Array.isArray(c.campos) ? { ...c, campos: c.campos.filter((/** @type {any} */ f) => !pessoal(f)) } : c);
 // ─── o valor, como a pessoa fala e como ela lê ───────────────────────────────
 
 /** "1.234,5", "8,5 L", 8.5 → "1234.5", "8.5", "8.5". Sem como ler, devolve como veio e o campo recusa. @param {any} v */

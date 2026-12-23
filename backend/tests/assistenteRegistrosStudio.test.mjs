@@ -249,6 +249,21 @@ describe('lançar', () => {
     assert.equal((await registros()).length, 0);
   });
 
+  test('dado pessoal no título ou dentro de uma lista: a pessoa vê no cartão, a IA não recebe', async () => {
+    const m = await modulo({
+      formato: 1, tipo: 'modulo', nome: 'Visitas', titulo: ['c_fone', 'c_local'],
+      campos: [{ id: 'c_local', tipo: 'texto_curto', rotulo: 'Local' }, { id: 'c_fone', tipo: 'telefone', rotulo: 'Telefone' }, { id: 'c_gente', tipo: 'subtabela', rotulo: 'Contatos', campos: [{ id: 'f_nome', tipo: 'texto_curto', rotulo: 'Quem' }, { id: 'f_fone', tipo: 'telefone', rotulo: 'Número' }] }],
+    });
+    const r = await lancar(m, { c_local: 'Sede', c_fone: '65 98888-1111', c_gente: [{ linha_id: 'a1', valores: { f_nome: 'Ana', f_fone: '65 97777-2222' } }] });
+    const { volta: lida } = await passo('consultar_controle', { controle: m.id, registro: r.id });
+    assert.equal(lida.registro.titulo, 'Sede');
+    const { volta, acao, ia } = await passo('preparar_registro', { controle: m.id, registro: r.id, acao: 'alterar', valores: { Contatos: [{ linha_id: 'a1', Quem: 'Ana Paula' }] }, resumo: 'x' });
+    assert.match(linhas(acao).Contatos, /Ana, Número: .*97777-?2222 → Quem: Ana Paula, Número: .*97777-?2222/);
+    assert.match(linhas(acao).Lançamento, /98888-?1111/);
+    assert.equal(volta.cartao.linhas.find((l) => l.rotulo === 'Contatos').valor, 'Quem: Ana → Quem: Ana Paula');
+    for (const x of [lida, volta, ia.pedidos]) assert.ok(!/9777|98888/.test(JSON.stringify(x)), 'o telefone não vai para a IA');
+  });
+
   test('módulo só em teste: lança no teste, e o cartão diz', async () => {
     const m = await modulo(MADEIRA, 'teste');
     const { acao } = await passo('preparar_registro', { controle: 'madeira', acao: 'criar', valores: { Espécie: 'Teca', Volume: 1, Preço: 1 }, resumo: 'x' });
