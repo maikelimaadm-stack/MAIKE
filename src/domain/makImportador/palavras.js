@@ -1,0 +1,60 @@
+/** Importar planilha na tela (D-PROD-739): as situações da importação e das linhas, e o que se diz de cada cadastro. */
+import { t } from '@/lib/i18n';
+
+/** `espera`: a pessoa ainda não mandou gravar; `faltou`: gravou uma parte e parou. @typedef {'espera'|'faltou'|'concluida'|'cancelada'|'venceu'} SituacaoDaImportacao */
+export const ROTULO_DA_SITUACAO = Object.freeze({
+  get espera() { return t('importer.esperaVoce', 'Espera você'); }, get faltou() { return t('importer.faltaTerminar', 'Falta terminar'); }, get concluida() { return t('importer.concluida', 'Concluída'); },
+  get cancelada() { return t('importer.cancelada', 'Cancelada'); }, get venceu() { return t('importer.venceu', 'Venceu'); },
+});
+/** @param {any} i @returns {SituacaoDaImportacao} */
+export const situacaoDa = (i) => (i.vencida ? 'venceu' : i.situacao === 'CONCLUIDA' ? 'concluida' : i.situacao === 'CANCELADA' ? 'cancelada' : i.situacao === 'GRAVANDO' ? 'faltou' : 'espera');
+
+/** Quantas linhas de dados a planilha tem: as conferidas ou, antes disso, as da maior aba. @param {any} i @returns {number} */
+export const quantasLinhas = (i) => i.relatorio.linhas - i.relatorio.puladas || Math.max(0, ...i.abas.map((/** @type {any} */ a) => a.linhas - (a.cabecalho ? 1 : 0)));
+
+/**
+ * @typedef {{ id: string, arquivo: string, cadastro: string, linhas: number, gravadas: number|null, situacao: SituacaoDaImportacao, enviada: string }} LinhaDaImportacao
+ * @param {any} i @returns {LinhaDaImportacao}
+ */
+export const linhaDaImportacao = (i) => {
+  const situacao = situacaoDa(i);
+  return { id: i.id, arquivo: i.arquivo.nome, cadastro: i.destino_nome, linhas: quantasLinhas(i), gravadas: situacao === 'espera' || situacao === 'venceu' ? null : i.relatorio.gravadas, situacao, enviada: i.criado_em };
+};
+
+/** O que entrou, contado com o nome do cadastro; cadastro novo no servidor aparece como "registros". @type {Readonly<Record<string, (count: number) => string>>} */
+const CONTADOS = Object.freeze({
+  produtos: (count) => t('importer.nProdutos', { one: '{{count}} produto', other: '{{count}} produtos' }, { count }),
+  parceiros: (count) => t('importer.nParceiros', { one: '{{count}} parceiro', other: '{{count}} parceiros' }, { count }),
+  maquinas: (count) => t('importer.nMaquinas', { one: '{{count}} máquina', other: '{{count}} máquinas' }, { count }),
+});
+/** @param {string} destino @param {number} count */
+export const contado = (destino, count) => CONTADOS[destino]?.(count) ?? t('importer.nRegistros', { one: '{{count}} registro', other: '{{count}} registros' }, { count });
+
+/** A tela onde o cadastro está. @type {Readonly<Record<string, string>>} */
+export const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais' });
+
+/** @typedef {'pronta'|'gravada'|'existe'|'repetida'|'erro'|'recusada'} SituacaoDaLinha */
+export const ROTULO_DA_LINHA = Object.freeze({
+  get pronta() { return t('importer.pronta', 'Pronta'); }, get gravada() { return t('importer.gravada', 'Gravada'); }, get existe() { return t('importer.jaExiste', 'Já existe'); },
+  get repetida() { return t('importer.repetida', 'Repetida'); }, get erro() { return t('importer.comErro', 'Com erro'); }, get recusada() { return t('importer.recusada', 'Não aceita'); },
+});
+/** @param {any} l @returns {SituacaoDaLinha} */
+export const situacaoDaLinha = (l) => {
+  if (l.situacao === 'DUPLICADA') return l.motivos.some((/** @type {any} */ m) => m.codigo === 'JA_CADASTRADA') ? 'existe' : 'repetida';
+  return /** @type {Record<string, SituacaoDaLinha>} */ ({ PRONTA: 'pronta', GRAVADA: 'gravada', RECUSADA: 'recusada' })[l.situacao] ?? 'erro';
+};
+
+/** @param {string} m */
+export const frase = (m) => `${m.charAt(0).toUpperCase()}${m.slice(1)}`;
+const LETRAS_DO_ESCRITO = 40;
+/** Os motivos da linha, juntos, com o que está escrito na célula de cada um. @param {any} l */
+export const motivoDaLinha = (l) => frase(l.motivos.map((/** @type {any} */ m) => {
+  const escrito = l.celulas?.[m.coluna ?? -1] ?? '';
+  return escrito ? `${m.mensagem} ("${escrito.length > LETRAS_DO_ESCRITO ? `${escrito.slice(0, LETRAS_DO_ESCRITO)}…` : escrito}")` : m.mensagem;
+}).join('; '));
+
+/** Como a coluna foi escrita, quando o conteúdo não prova. */
+export const COMO_LER = Object.freeze(/** @type {Record<string, { value: string, readonly label: string }[]>} */ ({
+  data: [{ value: 'dma', get label() { return t('importer.diaPrimeiro', 'Dia primeiro: 31/12/2026'); } }, { value: 'mda', get label() { return t('importer.mesPrimeiro', 'Mês primeiro: 12/31/2026'); } }],
+  numero: [{ value: 'virgula', get label() { return t('importer.virgulaNasCasas', 'Vírgula nas casas: 1.234,56'); } }, { value: 'ponto', get label() { return t('importer.pontoNasCasas', 'Ponto nas casas: 1,234.56'); } }],
+}));

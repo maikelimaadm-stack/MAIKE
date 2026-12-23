@@ -1,0 +1,151 @@
+/**
+ * O servidor do importador de planilhas para os testes da tela (D-PROD-739): ler, sugerir, conferir e gravar são os REAIS; as
+ * tabelas ficam em memória e o cadastro de produtos é inventado. O caminho contra o banco está em `plataformaImportador.test.mjs`.
+ */
+import { criarGravacao } from '../../backend/src/plataforma/importador/gravar.js';
+import { comRecusa, criarImportador } from '../../backend/src/plataforma/importador/importador.js';
+import { chaveDoTexto, listaDeNomes } from '../../compartilhado/plataforma/importador/index.js';
+
+const HTTP = Object.freeze({ invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: [403, 'ACAO_NAO_PERMITIDA'], nao_encontrado: [404, 'PLATAFORMA_NAO_ENCONTRADO'], conflito: [409, 'PLATAFORMA_CONFLITO'] });
+class Recusa extends Error { /** @param {string} motivo @param {string} mensagem @param {string} especie */ constructor(motivo, mensagem, especie) { super(mensagem); this.motivo = motivo; this.especie = especie; } }
+const nomes = (/** @type {string[]} */ l) => listaDeNomes(l.map((x) => ({ valor: x, nomes: [x] })));
+const mesmo = (/** @type {any} */ p) => [
+  { chave: `nome=${p.nome_produto.toUpperCase()}`, nome: 'mesmo nome', forca: 'igual' }, ...(p.codigo_barras ? [{ chave: `barras=${p.codigo_barras}`, nome: 'mesmo código de barras', forca: 'igual' }] : []),
+  { chave: `nome~${chaveDoTexto(p.nome_produto)}`, nome: 'nome parecido com o', forca: 'parecida' },
+];
+
+/**
+ * @param {{ unidades?: string[], categorias?: string[], marcas?: string[], cadastrados?: any[], porChamada?: number }} [o]
+ *   `porChamada`: quantas linhas cada chamada grava, para ver a gravação em pedaços
+ */
+export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], categorias = ['Nutrição', 'Combustível', 'Veterinário', 'Cercas'], marcas = ['Boa Safra', 'Rio Verde', 'Campo Bom', 'Forte'], cadastrados = [{ id: 'p12', nome_produto: 'SAL BRANCO', numero: 12 }], porChamada = 100 } = {}) => {
+  const listas = { unidade_medida: nomes(unidades), categoria: nomes(categorias), marca: nomes(marcas) };
+  const cadastro = [...cadastrados];
+  const DESTINO = /** @type {any} */ ({
+    id: 'produtos', nome: 'Produtos', operacao: 'cadastros.produto.criar',
+    campos: [
+      { id: 'nome_produto', nome: 'Nome do produto', tipo: 'texto', obrigatorio: true, maximo_de_letras: 255, sinonimos: ['Produto', 'Descrição', 'Nome'] },
+      { id: 'unidade_medida', nome: 'Unidade de medida', tipo: 'opcao', obrigatorio: true, sinonimos: ['Unidade', 'Und', 'Un'] },
+      { id: 'categoria', nome: 'Categoria', tipo: 'opcao', sinonimos: ['Grupo'] }, { id: 'marca', nome: 'Marca', tipo: 'opcao', sinonimos: ['Fabricante'] },
+      { id: 'codigo_barras', nome: 'Código de barras', tipo: 'codigo', maximo_de_letras: 64, sinonimos: ['EAN'] },
+      { id: 'estoque_minimo', nome: 'Estoque mínimo', tipo: 'decimal', casas: 4, minimo: '0', maximo: '9999999999', sinonimos: ['Mínimo'] },
+      { id: 'controla_lote', nome: 'Controla lote', tipo: 'booleano', sinonimos: ['Lote'] },
+    ],
+    fora: [{ sinonimos: ['Preço', 'Valor'], motivo: 'o preço vem das entradas de estoque, não do cadastro' }],
+    chaves: mesmo, montar: (/** @type {any} */ v) => ({ corpo: { ...v } }),
+  });
+  let n = 0;
+  const novoId = (/** @type {string} */ p) => `${p}_${(n += 1)}`;
+  /** @type {Map<string, any>} */ const importacoes = new Map();
+  /** @type {Map<string, any[]>} */ const linhas = new Map();
+  /** @type {any[]} */ const modelos = [];
+  /** @type {Map<string, string>} */ const recibos = new Map();
+  const da = (/** @type {any} */ i) => linhas.get(i.id) ?? [];
+  const daAba = (/** @type {any} */ i) => (i.aba === null ? [] : da(i).filter((l) => l.aba === i.aba && l.numero > i.cabecalho));
+  const contar = (/** @type {any} */ i) => daAba(i).reduce((c, l) => ({ ...c, [l.situacao]: (c[l.situacao] ?? 0) + 1 }), /** @type {Record<string, number>} */ ({}));
+  const banco = {
+    criar: async (/** @type {any} */ _c, /** @type {any} */ { operationId, dados, linhas: lidas }) => {
+      const ja = recibos.get(operationId);
+      if (ja) return ja;
+      const id = novoId('imp');
+      recibos.set(operationId, id);
+      importacoes.set(id, { id, situacao: 'LIDA', aba: null, cabecalho: null, correspondencia: null, simulacao: null, simulacao_digest: null, simulacoes: 0, simulada_em: null, confirmado_em: null, concluida_em: null, criado_por: 'u1', confirmado_por: null, createdAt: new Date(), ...structuredClone(dados) });
+      linhas.set(id, lidas.map((/** @type {any} */ l) => ({ ...structuredClone(l), id: novoId('l'), recibo: novoId('r'), situacao: 'LIDA', corpo: null, motivos: [], avisos: [], tentativas: 0, registro_id: null })));
+      return id;
+    },
+    abrir: async (/** @type {any} */ _p, /** @type {string} */ id) => { const i = importacoes.get(id); return i ? { ...i } : null; },
+    listar: async (/** @type {any} */ _p, /** @type {string} */ empresa, /** @type {any} */ { limite }) => [...importacoes.values()].filter((i) => i.empresa_id === empresa).reverse().slice(0, limite),
+    jaImportado: async (/** @type {any} */ _p, /** @type {any} */ p) => [...importacoes.values()].filter((i) => i.arquivo_digest === p.arquivo_digest && ['GRAVANDO', 'CONCLUIDA'].includes(i.situacao)),
+    celulas: async (/** @type {any} */ i, /** @type {number} */ aba) => da(i).filter((l) => l.aba === aba),
+    linhas: async (/** @type {any} */ i, /** @type {any} */ { situacoes = null, depois = 0, limite }) => daAba(i).filter((l) => l.numero > depois && (!situacoes || situacoes.includes(l.situacao))).slice(0, limite),
+    contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [] }),
+    contarVarias: async (/** @type {any} */ _p, /** @type {string[]} */ ids) => new Map(ids.map((id) => { const { LIDA: _l, ...c } = contar(importacoes.get(id)); return [id, c]; })),
+    mapear: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ p) => { Object.assign(importacoes.get(i.id), p, { situacao: 'MAPEADA', simulacao: null, simulacao_digest: null }); for (const l of da(i)) Object.assign(l, { situacao: 'LIDA', corpo: null, motivos: [], avisos: [] }); return true; },
+    guardarSimulacao: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ { digest, simulacao, linhas: conferidas }) => {
+      Object.assign(importacoes.get(i.id), { situacao: 'SIMULADA', simulacao, simulacao_digest: digest, simulacoes: i.simulacoes + 1, simulada_em: new Date() });
+      for (const { id, ...x } of conferidas) Object.assign(da(i).find((l) => l.id === id), x);
+      return true;
+    },
+    pegarVez: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {string} */ digest) => { const x = importacoes.get(i.id); if (x.simulacao_digest !== digest) return { motivo: 'mudou' }; x.situacao = 'GRAVANDO'; x.confirmado_em ??= new Date(); return { vez: { ...x } }; },
+    soltarVez: async (/** @type {any} */ _c, /** @type {any} */ i) => { if (!daAba(i).some((l) => l.situacao === 'PRONTA')) Object.assign(importacoes.get(i.id), { situacao: 'CONCLUIDA', concluida_em: new Date() }); },
+    recibos: async () => new Set(),
+    marcarLinha: async (/** @type {any} */ i, /** @type {string} */ id, /** @type {any} */ x) => { Object.assign(da(i).find((l) => l.id === id), x); },
+    cancelar: async (/** @type {any} */ _c, /** @type {any} */ i) => { if (i.situacao === 'CONCLUIDA') return false; Object.assign(importacoes.get(i.id), { situacao: 'CANCELADA', simulacao: null }); linhas.set(i.id, da(i).filter((l) => l.situacao === 'GRAVADA')); return true; },
+    modelos: {
+      listar: async () => modelos,
+      salvar: async (/** @type {any} */ _c, /** @type {any} */ p) => { const m = { id: novoId('mod'), criado_por: 'u1', updatedAt: new Date(), ...structuredClone(p) }; modelos.push(m); return m; },
+      excluir: async () => true,
+    },
+  };
+  const impressao = (/** @type {any} */ v) => { let h = 5381; for (const c of JSON.stringify(v)) h = (h * 33 + /** @type {number} */ (c.codePointAt(0))) >>> 0; return h.toString(16).padStart(64, '0'); };
+  /** O que cada linha responde ao gravar; o teste troca para ver a falha. */
+  const rota = { gravar: async (/** @type {any} */ corpo) => { const id = novoId('p'); cadastro.push({ ...corpo, id, numero: 100 + cadastro.length }); return /** @type {any} */ ({ lancado: true, status: 201, registro: { id }, cota: null }); } };
+  const porta = {
+    recusa: (/** @type {string} */ motivo, /** @type {string} */ m, /** @type {any} */ _campo = null, { especie = 'invalido' } = {}) => new Recusa(motivo, m, especie),
+    importador: {
+      destinos: () => new Map([['produtos', DESTINO]]), operacao: () => ({}), banco, documentos: [], abrirZip: () => { throw new Error('os testes da tela usam CSV'); },
+      bytes: (/** @type {string} */ b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), digestDoArquivo: (/** @type {Uint8Array} */ b) => impressao([...b]), digest: impressao,
+      contexto: async () => ({ listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
+      existentes: async () => { const m = new Map(); for (const p of cadastro) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
+      gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _op, /** @type {any} */ { corpo }) => rota.gravar(corpo),
+    },
+  };
+  const importador = criarImportador(porta);
+  const gravar = criarGravacao(porta, importador);
+  const EU = { podeFazer: () => true, clienteId: 'cli-1' };
+  /** @type {string[]} */ const gravacoes = [];
+  /** A data que a tela mostra nas semeadas: o prazo de sete dias conta do relógio de verdade. @type {Map<string, string>} */ const enviadas = new Map();
+  const comAData = (/** @type {any} */ r) => { for (const i of [r.importacao, ...(r.importacoes ?? [])]) if (i && enviadas.has(i.id)) i.criado_em = enviadas.get(i.id); return r; };
+  const numero = (/** @type {string|null} */ v) => (v === null ? undefined : Number(v));
+
+  /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
+  const rotas = [
+    ['GET', /^\/plataforma\/importacoes\/destinos$/, async () => importador.destinos(EU)],
+    ['GET', /^\/plataforma\/importacoes\/modelos$/, async () => importador.modelos.listar(EU)],
+    ['POST', /^\/plataforma\/importacoes\/modelos$/, async (_id, { empresa_id: e, ...p }) => importador.modelos.salvar({}, EU, e, p)],
+    ['GET', /^\/plataforma\/importacoes$/, async (_id, _c, q) => importador.historico(EU, String(q.get('empresa_id')), { limite: numero(q.get('limite')) })],
+    ['POST', /^\/plataforma\/importacoes$/, async (_id, { empresa_id: e, ...p }) => comRecusa(porta, () => importador.ler({}, EU, e, p))],
+    ['GET', /^\/plataforma\/importacoes\/([^/]+)$/, async (id, _c, q) => ({ importacao: await importador.publica((await importador.abrir(EU, String(q.get('empresa_id')), id)).i) })],
+    ['GET', /^\/plataforma\/importacoes\/([^/]+)\/sugestao$/, async (id, _c, q) => importador.sugestao({}, EU, String(q.get('empresa_id')), id, { aba: numero(q.get('aba')), cabecalho: numero(q.get('cabecalho')) })],
+    ['PUT', /^\/plataforma\/importacoes\/([^/]+)\/correspondencia$/, async (id, { empresa_id: e, ...p }) => importador.corresponder({}, EU, e, id, p)],
+    ['POST', /^\/plataforma\/importacoes\/([^/]+)\/simular$/, async (id, c) => importador.simular({}, EU, c.empresa_id, id, { validar: () => [], escreverRota: null })],
+    ['POST', /^\/plataforma\/importacoes\/([^/]+)\/gravar$/, async (id, c) => gravar({}, EU, c.empresa_id, id, { simulacao: c.simulacao, limite: porChamada, escreverRota: null })],
+    ['POST', /^\/plataforma\/importacoes\/([^/]+)\/cancelar$/, async (id, c) => importador.cancelar({}, EU, c.empresa_id, id)],
+    ['GET', /^\/plataforma\/importacoes\/([^/]+)\/linhas$/, async (id, _c, q) => importador.linhas(EU, String(q.get('empresa_id')), id, { situacao: q.get('situacao') ?? undefined, depois: numero(q.get('depois')), limite: numero(q.get('limite')) })],
+  ];
+  /** @param {{ method: string, path: string, body?: any, query?: any }} req `path` sem `/api/native` @returns {Promise<{ status: number, body: any }|null>} */
+  const responder = async ({ method, path, body, query }) => {
+    for (const [metodo, caminho, fazer] of rotas) {
+      const m = metodo === method ? caminho.exec(path) : null;
+      if (!m) continue;
+      if (method !== 'GET') gravacoes.push(`${method} ${path.split('/').pop()}`);
+      try { return { status: 200, body: comAData(JSON.parse(JSON.stringify(await fazer(m[1], body, new URLSearchParams(query ?? {}))))) }; } catch (e) {
+        if (!(e instanceof Recusa)) throw e;
+        const [status, code] = HTTP[/** @type {keyof typeof HTTP} */ (e.especie)];
+        return { status: Number(status), body: { code, message: e.message, details: { motivo: e.motivo }, request_id: 'req_teste' } };
+      }
+    }
+    return null;
+  };
+  const chamar = async (/** @type {string} */ method, /** @type {string} */ caminho, /** @type {any} */ body, /** @type {any} */ query) => {
+    const r = /** @type {any} */ (await responder({ method, path: `/plataforma/importacoes${caminho}`, body, query }));
+    if (r.status !== 200) throw new Error(r.body.message);
+    return r.body;
+  };
+  /**
+   * Uma planilha já enviada, até a situação pedida. @param {string} nome @param {string} csv @param {'enviada'|'conferida'|'gravada'|'cancelada'} [ate] @param {string} [em] a data que a tela mostra @returns {Promise<string>} o id
+   */
+  const semear = async (nome, csv, ate = 'enviada', em = undefined) => {
+    const e = { empresa_id: 'emp-1' };
+    const { importacao: { id }, sugestao: s } = await chamar('POST', '', { ...e, operation_id: novoId('semente'), destino: 'produtos', nome, conteudo: btoa(String.fromCharCode(...new TextEncoder().encode(csv))) });
+    if (em) enviadas.set(id, em);
+    if (ate === 'cancelada') await chamar('POST', `/${id}/cancelar`, e);
+    if (ate !== 'conferida' && ate !== 'gravada') return id;
+    const { ok, problemas } = await chamar('PUT', `/${id}/correspondencia`, { ...e, aba: s.aba, cabecalho: s.cabecalho, colunas: s.colunas.filter((/** @type {any} */ c) => c.sugestao.campo).map((/** @type {any} */ c) => ({ coluna: c.coluna, campo: c.sugestao.campo })) });
+    if (!ok) throw new Error(problemas[0].mensagem);
+    const { importacao } = await chamar('POST', `/${id}/simular`, e);
+    if (ate === 'gravada') while (!(await chamar('POST', `/${id}/gravar`, { ...e, simulacao: importacao.simulacao.digest })).terminou);
+    return id;
+  };
+  return { responder, semear, gravacoes, cadastro, importacoes, linhas, modelos, rota };
+};
