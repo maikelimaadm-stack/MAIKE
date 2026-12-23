@@ -12,6 +12,7 @@ const serviceMock = {
   numerarLocaisSemNumero: vi.fn(),
 };
 
+vi.mock("@/lib/AuthContext", () => ({ useAuth: () => ({ clienteId: "cli-1", user: { id: "u1" } }) }));
 vi.mock("@/services/localEstoqueService", () => ({
   listarLocaisPagina: (...a) => serviceMock.listarLocaisPagina(...a),
   criarLocal: vi.fn(),

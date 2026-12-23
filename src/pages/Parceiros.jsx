@@ -24,6 +24,7 @@ import { useAcoesTelaGestao, useEmpresaRealSelecionadaId } from "@/hooks/useGest
 import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
+import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
 import { listEmpresas } from "@/services/empresaService";
 import { t } from "@/lib/i18n";
 
@@ -56,6 +57,8 @@ export default function Parceiros() {
   }, [empresas, empresaId]);
   const hoje = useDiaCivil(fusoDaFazenda);
   const podeGravar = Boolean(empresaId);
+  // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("parceiro", PARCEIROS_COLUNAS, getParceiroFieldValue);
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -72,8 +75,8 @@ export default function Parceiros() {
     duplicateLabelField: "nome",
     searchPlaceholder: t("finance.buscarParceiros", "Buscar parceiros…"),
     exportFileName: "parceiros.csv",
-    exportColumns: PARCEIROS_COLUNAS,
-    getExportFieldValue: getParceiroFieldValue,
+    exportColumns: colunas,
+    getExportFieldValue: valorDaColuna,
     getRecordTitle: (item) => (item?.id ? item.nome || t("finance.parceiro", "Parceiro") : t("inventory.novoParceiro", "Novo parceiro")),
     getRecordCode: (item) => (item?.numero_cadastro ? String(item.numero_cadastro) : undefined),
     getSearchHaystack: (p) => [p.nome, p.razao_social, p.numero_cadastro, p.cpf, p.cnpj, p.cidade].filter(Boolean).join(" "),
@@ -249,7 +252,7 @@ export default function Parceiros() {
         workspaceTitle={t("finance.parceiros", "Parceiros")}
         searchPlaceholder={t("finance.buscarParceiros", "Buscar parceiros…")}
         formId={FORMULARIO_PARCEIRO_ID}
-        columnsForCardsToolbar={PARCEIROS_COLUNAS}
+        columnsForCardsToolbar={colunas}
         controller={{ ...controller, saving }}
         listErrorMessage={listErrorMessage}
         recordCode={registroAtual?.numero_cadastro ? String(registroAtual.numero_cadastro) : undefined}
@@ -277,10 +280,12 @@ export default function Parceiros() {
             initialData={registroAtual}
             onSubmit={controller.handleSubmit}
             hoje={hoje}
+            mais={mais}
           />
         }
-        listSlot={
+        listSlot={colunasProntas ? (
           <TabelaParceiros
+            mais={mais}
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
@@ -296,7 +301,7 @@ export default function Parceiros() {
             cardsPerRow={controller.cardsPrefs.cardsPerRow}
             configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
           />
-        }
+        ) : null}
       />
       </FiltrosDaTelaContext.Provider>
     </div>

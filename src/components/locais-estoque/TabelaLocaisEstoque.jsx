@@ -1,5 +1,6 @@
 import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
+import { useGradeComMaisCampos } from "@/hooks/useMaisCampos";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
@@ -45,14 +46,18 @@ function renderCell(item, colId) {
 }
 
 export default function TabelaLocaisEstoque(props) {
+  const grade = useGradeComMaisCampos({ colunas: LOCAIS_ESTOQUE_COLUNAS, valor: getLocalEstoqueFieldValue, celula: renderCell, mais: props.mais });
   return (
     <CadastroBase1Grade
+      key={grade.chave}
       rows={props.locais}
-      columns={LOCAIS_ESTOQUE_COLUNAS}
+      columns={grade.colunas}
       storageKey="colunas_locais_estoque"
       droppableId="colunas-locais-estoque"
-      getFieldValue={getLocalEstoqueFieldValue}
-      renderCell={renderCell}
+      getFieldValue={grade.valor}
+      renderCell={grade.celula}
+      compararParaOrdenar={props.mais?.comparar}
+      cardsSubtitle={grade.naLinha}
       defaultSortKey="nome"
       emptyText={t("inventory.nenhumLocalEncontrado", "Nenhum local encontrado")}
       isLoading={props.isLoading}

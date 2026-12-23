@@ -13,7 +13,7 @@ import GerenciarTiposDialog from "@/components/patrimonio/GerenciarTiposDialog";
 import { AvisoGestao, ativoDoFiltro, filtroSituacaoDaTela } from "@/components/gestao/GestaoFormParts";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaPatrimonio, useEmpresaRealSelecionadaId } from "@/hooks/usePatrimonioSessao";
-import { comMaisColunas, comMaisValores, useMaisCampos } from "@/hooks/useMaisCampos";
+import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
 import { TELAS_PATRIMONIO } from "@/lib/patrimonioPermissions";
 import { NATUREZAS_PATRIMONIO, ROTULO_NATUREZA } from "@/lib/patrimonioDominio";
 import { ehConflitoDeVersaoPatrimonio, ehNaoEncontradoPatrimonio, mensagemErroPatrimonio } from "@/lib/patrimonioErros";
@@ -83,9 +83,7 @@ export default function BensPatrimoniaisTela() {
   const submitRef = useRef(/** @type {(forma: Record<string, any>) => void} */ (() => {}));
   const podeGravar = Boolean(empresaId);
   // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
-  const { pronto: colunasProntas, mais } = useMaisCampos("bem_patrimonial");
-  const colunas = useMemo(() => comMaisColunas(/** @type {any[]} */ (GRADE_BENS.colunas), mais), [mais]);
-  const valorDaColuna = useMemo(() => comMaisValores(GRADE_BENS.getFieldValue, mais), [mais]);
+  const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("bem_patrimonial", GRADE_BENS.colunas, GRADE_BENS.getFieldValue);
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>

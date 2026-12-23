@@ -29,7 +29,7 @@ export const ENTIDADE_OFFLINE = 'LocalEstoque';
 
 const ctx = (operation) => ({ operation, resource: RESOURCE });
 
-const CAMPOS_DE_CRIACAO = Object.freeze(['nome', 'descricao', 'capacidade', 'ativo']);
+const CAMPOS_DE_CRIACAO = Object.freeze(['nome', 'descricao', 'capacidade', 'ativo', 'extras', 'extras_versao']);
 
 const CAMPOS_DE_ATUALIZACAO = Object.freeze([...CAMPOS_DE_CRIACAO]);
 
