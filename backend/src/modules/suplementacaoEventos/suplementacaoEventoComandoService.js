@@ -45,6 +45,14 @@
  *    consumo (sem os dias sem nenhum grupo) e a relação do ciclo pelas passagens (com o farol pela faixa); e o
  *    fator aprende pela presença das passagens (só quem está no cocho no fim; pasto vazio > 3 dias sem leitura na
  *    chegada → ninguém).
+ *
+ * Baixa do depósito DENTRO do comando (`saida`, opcional: o corpo da `saida-suplementacao` sem `operation_id`): a baixa e
+ * o lançamento numa transação só — se o lançamento é recusado, o estoque não baixa. O recibo da baixa continua o dela
+ * (`saida_suplementacao`, a mesma `operation_id`), então quem já baixou no formato antigo (dois pedidos) não baixa de
+ * novo, e o cancelamento do lançamento acha a mesma prova. Com `saida`, quem preenche `movimentacao_estoque_id` e
+ * `custo_unitario_kg` do evento é o servidor, como o app antigo fazia: o fingerprint é o mesmo nos dois formatos. A
+ * resposta traz `saida { movimentacao, rateio, avisos? }`. Recusa com a baixa já gravada antes (formato antigo) leva
+ * `details.baixa_gravada`: o app oferece devolvê-la (`devolver-baixa`, `baixaSemLancamentoService.js`).
  */
 import { exigirLotesDosDocumentos } from '../../shared/lotes/loteVivo.js';
 import { TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
@@ -78,6 +86,8 @@ import { farolDoCiclo, presencaNoCiclo, ratearCicloPelasPassagens } from './sald
 import { CAMPO_BASE_CICLO, CAMPO_SOBRA_MEDIDA_FECHAMENTO } from './fatorDoGrupoCocho.js';
 import { numerarEAuditarDevolucao, registrarSobraNoEstoque } from './sobraNoEstoqueCocho.js';
 import { arredF, fracaoDe, vezesF } from '../../shared/fracaoExata.js';
+import { prepararSaidaSuplementacao } from '../movimentacoesEstoque/movimentacaoEstoqueComandoService.js';
+import { travarProdutosEstoque } from '../estoqueFisico/estoqueFisicoMotor.js';
 
 const TIPO = 'lancamento_suplementacao';
 
@@ -348,13 +358,67 @@ const fechamentoPelasPassagens = async (tx, contexto, cli, anterior, { patch, no
 };
 
 /**
+ * A baixa do depósito que veio dentro do lançamento, conferida (antes da transação): da mesma fazenda e do mesmo cocho.
+ * Sem `saida` (cocho sem depósito, ou o formato antigo em dois pedidos) → null.
+ * @param {any} contexto @param {Record<string, unknown>} entrada @param {Record<string, unknown>} evento @param {string} operationKey
+ */
+const lerSaidaDoLancamento = (contexto, entrada, evento, operationKey) => {
+  if (nulo(entrada.saida)) return null;
+  if (!objetoSimples(entrada.saida)) throw invalido('saida', 'type', 'saida deve ser um objeto');
+  const saida = /** @type {Record<string, unknown>} */ (entrada.saida);
+  if (textoOuNulo(saida.empresa_id) !== textoOuNulo(evento.empresa_id)) throw invalido('saida.empresa_id', 'empresa_divergente', 'a baixa é de outra fazenda; nada foi gravado');
+  if (textoOuNulo(saida.ponto_suplementacao_id) !== textoOuNulo(evento.ponto_suplementacao_id)) throw invalido('saida.ponto_suplementacao_id', 'cocho_divergente', 'a baixa é de outro cocho; nada foi gravado');
+  return { produtoId: textoOuNulo(saida.produto_id), executar: prepararSaidaSuplementacao(contexto, { ...saida, operation_id: operationKey }) };
+};
+
+/**
+ * Formato antigo (a baixa num pedido, o lançamento em outro): se a baixa já foi devolvida ao depósito, o lançamento que a
+ * cita não entra. Id que não é de um movimento: segue como antes.
+ * @param {any} tx @param {string} cli @param {unknown} movimentacaoId
+ */
+const recusarBaixaDevolvida = async (tx, cli, movimentacaoId) => {
+  const id = textoOuNulo(movimentacaoId);
+  if (!id) return;
+  const m = await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id } }, select: { status: true, movimento_filho_id: true } });
+  if (m?.status !== 'Estornada' || !m.movimento_filho_id) return;
+  throw new AppError('SUPLEMENTACAO_REGISTRO_CANCELADO', 'a baixa deste lançamento já voltou ao depósito; nada foi gravado agora', {
+    details: { field: 'movimentacao_estoque_id', reason: 'saida_estornada', movimentacao_id: id },
+  });
+};
+
+/** R$/kg da baixa (FIFO), como o app o gravava no lançamento. @param {any} movimento */
+const custoDaBaixa = (movimento) => {
+  const v = movimento?.valor_unitario;
+  if (nulo(v) || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+/**
+ * Os produtos do lançamento travados de uma vez (em ordem de id): o da baixa e o da devolução da sobra, que volta com o
+ * produto da baixa do lançamento anterior. Sem isto, a devolução pediria a trava do outro produto depois de a baixa já
+ * ter numerado o movimento dela.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string} ponto @param {string|null} produtoId @param {Record<string, unknown>} evento
+ */
+const travarProdutosDoLancamento = async (tx, cli, empresaId, ponto, produtoId, evento) => {
+  const produtos = [produtoId];
+  if (numeroOuZero(evento.sobra_devolvida_estoque_kg) > 0) {
+    const anterior = await ultimoEventoAtivoDoCocho(tx, cli, empresaId, ponto);
+    const baixaId = textoOuNulo(anterior?.dados?.movimentacao_estoque_id);
+    const baixa = baixaId ? await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: baixaId } }, select: { produto_id: true } }) : null;
+    produtos.push(baixa?.produto_id ?? null);
+  }
+  await travarProdutosEstoque(tx, cli, empresaId, /** @type {any[]} */ (produtos));
+};
+
+/**
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {Record<string, unknown>} entrada
  */
 export const comandoLancamentoComLotes = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const operationKey = exigirOperationId(String(entrada.operation_id ?? ''));
-  const evento = /** @type {Record<string, unknown>} */ (entrada.evento);
+  let evento = /** @type {Record<string, unknown>} */ (entrada.evento);
   const lotes = Array.isArray(entrada.lotes) ? entrada.lotes : [];
 
   if (!evento || typeof evento !== 'object') {
@@ -369,7 +433,7 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
   const anteriorInformado = conferirAnterior ? textoOuNulo(entrada.evento_anterior_id) : null;
 
   // D-PROD-437: sobra conferida (e sobra_kg pela conta), dia do lançamento e forma do fechamento — antes da transação.
-  const eventoGravado = normalizarSobraDoLancamento(evento);
+  let eventoGravado = normalizarSobraDoLancamento(evento);
   const diaLancamento = diaInformadoDoLancamento(evento.data_lancamento);
   const fechamento = lerFechamentoAnterior(entrada, {
     conferirAnterior,
@@ -377,10 +441,27 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
     ponto: textoOuNulo(evento.ponto_suplementacao_id),
   });
 
-  // Fingerprint inalterado (evento + lotes, como chegaram): os recibos antigos continuam dando replay.
-  const fingerprint = fingerprintDePayload({ evento, lotes });
+  const saida = lerSaidaDoLancamento(contexto, entrada, evento, operationKey);
+  /** A baixa desta operação: feita agora, ou a que um envio anterior já tinha gravado (`replay`). @type {any} */
+  let baixa = null;
 
-  const resultado = await emTransacao(TRANSACAO_CURTA, async (tx) => {
+  /** @param {any} tx */
+  const lancar = async (tx) => {
+    if (saida) {
+      const empresaId = String(evento.empresa_id || '').trim();
+      const ponto = textoOuNulo(evento.ponto_suplementacao_id);
+      // A trava do cocho antes da do produto: a mesma ordem do cancelamento e da devolução da sobra.
+      if (ponto) {
+        await travarCocho(tx, auth.clienteId, empresaId, ponto);
+        await travarProdutosDoLancamento(tx, auth.clienteId, empresaId, ponto, saida.produtoId, evento);
+      }
+      baixa = await saida.executar(tx);
+      const daBaixa = { movimentacao_estoque_id: baixa.body?.movimentacao?.id ?? null, custo_unitario_kg: custoDaBaixa(baixa.body?.movimentacao) };
+      evento = { ...evento, ...daBaixa };
+      eventoGravado = { ...eventoGravado, ...daBaixa };
+    }
+    // Fingerprint inalterado (evento + lotes, como o app antigo os manda): os recibos antigos continuam dando replay.
+    const fingerprint = fingerprintDePayload({ evento, lotes });
     const idem = await executarComIdempotencia(tx, {
       clienteId: auth.clienteId,
       operationKey,
@@ -420,6 +501,8 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
             });
           }
         }
+
+        if (!saida) await recusarBaixaDevolvida(tx, auth.clienteId, evento.movimentacao_estoque_id);
 
         // D-PROD-335: o código da operação fica no lançamento. O app que tentou enviar sem receber a resposta
         // (sinal fraco) confere por ele se o lançamento já está na lista do servidor — sem isso o lançamento sumia da
@@ -496,8 +579,21 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
       }
     }
     return idem;
-  });
+  };
 
-  if (resultado.replay) return { ...resultado.body, replay: true };
-  return resultado.body;
+  let resultado;
+  try {
+    resultado = await emTransacao(TRANSACAO_CURTA, lancar);
+  } catch (erro) {
+    // A transação voltou inteira, menos a baixa que um envio anterior (formato antigo) já tinha gravado: o app precisa saber.
+    const m = baixa?.replay ? baixa.body?.movimentacao : null;
+    if (m && erro instanceof AppError && erro.code !== 'CONCURRENCY_CONFLICT') erro.details = { ...(erro.details ?? {}), baixa_gravada: { movimentacao_id: m.id, quantidade: Number(m.quantidade) } };
+    throw erro;
+  }
+
+  return {
+    ...resultado.body,
+    ...(resultado.replay ? { replay: true } : {}),
+    ...(baixa ? { saida: { movimentacao: baixa.body.movimentacao, rateio: baixa.body.rateio, ...(baixa.body.avisos ? { avisos: baixa.body.avisos } : {}) } } : {}),
+  };
 };

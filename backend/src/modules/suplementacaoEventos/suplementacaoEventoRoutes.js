@@ -7,6 +7,8 @@ import { listar, criar, atualizar, excluir, mudancas } from './suplementacaoEven
 import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { comandoLancamentoComLotes } from './suplementacaoEventoComandoService.js';
 import { cancelarLancamentoCocho, elegibilidadeCancelamentoCocho, MOTIVO_MAX, MOTIVO_MIN } from './suplementacaoEventoCancelamentoService.js';
+import { devolverBaixaSemLancamento } from './baixaSemLancamentoService.js';
+import { CORPO_DA_SAIDA_SUPLEMENTACAO } from '../movimentacoesEstoque/saidaSuplementacaoSchema.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 
 const ID_SCHEMA = {
@@ -42,6 +44,19 @@ const CANCELAMENTO_SCHEMA = {
       empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
       operation_id: { type: 'string', minLength: 8, maxLength: 128, pattern: '\\S' },
       motivo: { type: 'string', minLength: MOTIVO_MIN, maxLength: MOTIVO_MAX },
+    },
+  },
+};
+
+/** `operation_id`: o código da operação que baixou o estoque (o do lançamento recusado). */
+const DEVOLVER_BAIXA_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'operation_id'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
+      operation_id: { type: 'string', minLength: 8, maxLength: 128, pattern: '\\S' },
     },
   },
 };
@@ -95,6 +110,9 @@ export const registrarSuplementacaoEventoRoutes = async (app) => {
             operation_id: { type: 'string', minLength: 8, maxLength: 128, pattern: '\\S' },
             evento: { type: 'object', minProperties: 1 },
             lotes: { type: 'array', items: { type: 'object' } },
+            // A baixa do depósito na mesma transação (o corpo da `saida-suplementacao`, sem o código). Opcional: o app
+            // antigo a manda antes, num pedido só dela.
+            saida: { anyOf: [CORPO_DA_SAIDA_SUPLEMENTACAO, { type: 'null' }] },
             // D-PROD-268 — o último lançamento ATIVO que a tela viu (null: nenhum). Opcional.
             evento_anterior_id: { anyOf: [{ type: 'string', minLength: 1, maxLength: 64 }, { type: 'null' }] },
             // D-PROD-437 — o fechamento do período anterior na mesma transação do lançamento. Opcional (apps antigos
@@ -137,6 +155,16 @@ export const registrarSuplementacaoEventoRoutes = async (app) => {
         /** @type {Record<string, unknown>} */ (request.body)
       );
       return reply.status(corpo.replay ? 200 : 201).send(corpo);
+    }
+  );
+
+  // A baixa do formato antigo que ficou sem lançamento (recusado) volta ao depósito quando a pessoa descarta o registro.
+  app.post(
+    '/suplementacao-eventos/comandos/devolver-baixa',
+    { onRequest: [app.autenticar], preHandler: [GUARDAS.suplementacaoEvento.lancamento], schema: DEVOLVER_BAIXA_SCHEMA },
+    async (request) => {
+      exigirAuthContext(request.contexto.auth);
+      return devolverBaixaSemLancamento(request.contexto, /** @type {{ empresa_id: string, operation_id: string }} */ (request.body));
     }
   );
 

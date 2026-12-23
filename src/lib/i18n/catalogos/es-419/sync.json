@@ -1,5 +1,6 @@
 {
-  "aBaixaDeKgNoEstoqueJa": "El descuento de {{quantidade}} kg en el stock YA SE HIZO y no se deshará: después, ajuste el stock. Es mejor \"Intentar de nuevo\".",
+  "aBaixaDeKgNoEstoqueJa": "El descuento de {{quantidade}} kg en el stock ya se hizo. Al eliminar, vuelve al depósito (requiere internet).",
+  "aBaixaNaoVoltouAoDeposito": "El descuento no volvió al depósito",
   "aTarefaEAsFotoSDela": "La tarea y sus {{fotos}} foto(s) se borran del celular.",
   "aTarefaSaiDoCelular": "La tarea se borra del celular.",
   "abrirAssimMesmo": "Abrir de todos modos",
@@ -42,6 +43,7 @@
   "esteRegistroTemOutroDepoisDeleQue": "Este registro tiene otro posterior que depende de él. Elimine antes: {{dependentes}}.",
   "esteTipoDeRegistroNaoSobePela": "Este tipo de registro no sube por la cola del dispositivo.",
   "excluaPrimeiroOMaisRecente": "Elimine primero el más reciente",
+  "excluirAssimMesmo": "Eliminar de todos modos",
   "excluirEsteRegistro": "¿Eliminar este registro?",
   "faltaEnviar": "Falta enviar",
   "fecharDetalhes": "Cerrar detalles",
@@ -84,6 +86,7 @@
   "registrosFicaramNoCelular_other": "{{count}} registros quedaron en el celular",
   "saiuUmaVersaoNova": "Salió una versión nueva",
   "salveOQueEstiverFazendoEToque": "Guarde lo que esté haciendo y toque Actualizar ahora.",
+  "seExcluirAssimMesmoOsKg": "{{motivo}} Si lo elimina de todos modos, los {{quantidade}} kg quedan fuera del depósito: ajuste el stock después.",
   "semInternetConecteParaPrepararOApp": "Sin internet. Conéctese para preparar la app.",
   "sincronizacaoAguardandoEnvio": "Sincronización: {{aguardando}} esperando el envío",
   "sincronizacaoEnviandoRegistroS": "Sincronización: enviando {{pendentes}} registro(s)",

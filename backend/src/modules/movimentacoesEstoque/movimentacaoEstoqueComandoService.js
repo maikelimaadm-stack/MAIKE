@@ -172,10 +172,14 @@ const relerMovimento = (tx, clienteId, id) =>
   tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id } } });
 
 /**
+ * A baixa do cocho, conferida e pronta para rodar DENTRO de uma transação: a dela (`comandoSaidaSuplementacao`) ou a do
+ * lançamento (`lancamento-com-lotes` com `saida`), em que a recusa do lançamento desfaz a baixa junto. O recibo é o
+ * mesmo nos dois (`saida_suplementacao` + `operation_id`): quem já baixou no formato antigo não baixa de novo.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {Record<string, unknown>} entrada
+ * @returns {(tx: any) => Promise<{ replay: boolean, httpStatus: number, body: any }>}
  */
-export const comandoSaidaSuplementacao = async (contexto, entrada) => {
+export const prepararSaidaSuplementacao = (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const operationKey = exigirOperationId(String(entrada.operation_id ?? ''));
@@ -209,7 +213,7 @@ export const comandoSaidaSuplementacao = async (contexto, entrada) => {
   // antigo gera operation_id NOVO a cada envio, então um commit depois do aviso
   // de falha viraria segunda baixa no reenvio. Espera longa demais → 409
   // CONCURRENCY_CONFLICT definitivo (nada gravado, nem depois).
-  const resultado = await emTransacao(TRANSACAO_CURTA, async (tx) => {
+  return async (tx) => {
     const idem = await executarComIdempotencia(tx, {
       clienteId: cli,
       operationKey,
@@ -293,8 +297,16 @@ export const comandoSaidaSuplementacao = async (contexto, entrada) => {
     // antigo: se a saída foi estornada pelo cancelamento, recusa sem gravar nada.
     if (idem.replay) await recusarReplayDeSaidaEstornada(tx, cli, idem.body);
     return idem;
-  });
+  };
+};
 
+/**
+ * A baixa sozinha (o formato em dois pedidos: baixa e, depois, o lançamento). O app novo manda as duas juntas.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {Record<string, unknown>} entrada
+ */
+export const comandoSaidaSuplementacao = async (contexto, entrada) => {
+  const resultado = await emTransacao(TRANSACAO_CURTA, prepararSaidaSuplementacao(contexto, entrada));
   if (resultado.replay) {
     return { ...resultado.body, replay: true };
   }

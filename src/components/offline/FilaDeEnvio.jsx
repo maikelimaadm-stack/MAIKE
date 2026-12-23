@@ -74,6 +74,22 @@ export default function FilaDeEnvio() {
     }
   };
 
+  /** Tira da fila; se a baixa do estoque não puder voltar ao depósito, diz por quê e pergunta antes. */
+  const descartar = async (item) => {
+    try {
+      await descartarRegistroNaoEnviado(item.id);
+    } catch (erro) {
+      if (erro?.code !== 'BAIXA_NAO_DEVOLVIDA') throw erro;
+      const assimMesmo = await confirmar({
+        titulo: t("sync.aBaixaNaoVoltouAoDeposito", "A baixa não voltou ao depósito"),
+        descricao: t("sync.seExcluirAssimMesmoOsKg", "{{motivo}} Se excluir assim mesmo, os {{quantidade}} kg ficam fora do depósito: ajuste o estoque depois.", { motivo: erro.message, quantidade: erro.quantidade }),
+        textoConfirmar: t("sync.excluirAssimMesmo", "Excluir assim mesmo"),
+        perigo: true,
+      });
+      if (assimMesmo) await descartarRegistroNaoEnviado(item.id, { semDevolverBaixa: true });
+    }
+  };
+
   const excluir = async (item) => {
     // D-PROD-311: só o último da sequência sai — com um registro posterior que depende deste,
     // a pessoa exclui primeiro o mais recente.
@@ -94,7 +110,7 @@ export default function FilaDeEnvio() {
       textoConfirmar: t("common.excluir", "Excluir"),
       perigo: true,
     });
-    if (ok) await executar(() => descartarRegistroNaoEnviado(item.id));
+    if (ok) await executar(() => descartar(item));
   };
 
   const atencao = fila.itens.filter((i) => i.estado === 'atencao');

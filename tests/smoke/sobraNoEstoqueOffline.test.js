@@ -35,11 +35,8 @@ const servidor = () => {
     const caminho = String(url).replace(`${API}/api/native`, '').split('?')[0];
     const corpo = init.body ? JSON.parse(init.body) : undefined;
     s.chamadas.push({ metodo, caminho, corpo });
-    if (metodo === 'POST' && caminho === '/movimentacoes-estoque/comandos/saida-suplementacao') {
-      return respostaJson(201, { committed: true, movimentacao: { id: `mov-${++s.n}`, valor_unitario: 2, quantidade: corpo.quantidade }, avisos: [] });
-    }
     if (metodo === 'POST' && caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes') {
-      return respostaJson(201, { committed: true, evento: { ...corpo.evento, id: `ev-${++s.n}` }, devolucao: null });
+      return respostaJson(201, { committed: true, evento: { ...corpo.evento, id: `ev-${++s.n}` }, devolucao: null, ...(corpo.saida ? { saida: { movimentacao: { id: `mov-${++s.n}`, valor_unitario: 2, quantidade: corpo.saida.quantidade }, rateio: [] } } : {}) });
     }
     if (metodo === 'GET') return respostaJson(200, []);
     return respostaJson(200, { committed: true });
@@ -126,7 +123,7 @@ describe('D-PROD-443 — a devolução da sobra no estoque que espera envio', ()
     const comandos = srv.chamadas.filter((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
     expect(comandos).toHaveLength(2);
     for (const c of comandos) {
-      expect(Object.keys(c.corpo).every((k) => ['operation_id', 'evento', 'lotes', 'evento_anterior_id', 'fechamento_anterior'].includes(k))).toBe(true);
+      expect(Object.keys(c.corpo).every((k) => ['operation_id', 'evento', 'lotes', 'saida', 'evento_anterior_id', 'fechamento_anterior'].includes(k))).toBe(true);
       expect(c.corpo.evento.devolucao_previa).toBeUndefined();
     }
   });

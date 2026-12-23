@@ -20,7 +20,11 @@ const respostaJson = (status, corpo) => ({
 
 let online = true;
 
-/** Servidor falso: deduplica os comandos pelo operation_id, como o de verdade. */
+/**
+ * Servidor falso: deduplica os comandos pelo operation_id, como o de verdade. A baixa (`saida`) vem dentro do lançamento e
+ * só fica se ele entra; a que já estava gravada (app antigo, em dois pedidos: `baixaDoAppAntigo`) não se repete, continua
+ * na recusa (`details.baixa_gravada`) e volta ao depósito com `devolver-baixa`.
+ */
 const servidor = () => {
   const s = {
     chamadas: /** @type {Array<{metodo: string, caminho: string, corpo: any}>} */ ([]),
@@ -28,6 +32,7 @@ const servidor = () => {
     baixas: new Map(),
     lancamentos: new Map(),
     falharLancamento: /** @type {null | 'rede' | string} */ (null),
+    detalhesDaRecusa: /** @type {any} */ ({}),
     /** D-PROD-300: avisos que a baixa devolve (lote vencido). */
     avisosDaBaixa: /** @type {any[]} */ ([]),
     /** D-PROD-307: quantas vezes o fechamento do período anterior devolve erro interno. */
@@ -38,22 +43,35 @@ const servidor = () => {
     falharLeituraEventos: false,
     /** D-PROD-437: lotes do período (SuplementacaoLote) que o servidor devolve. */
     lotesSupl: /** @type {any[]} */ ([]),
+    /** O motivo com que o servidor recusa devolver a baixa. */
+    recusarDevolucao: /** @type {null | 'rede' | { code: string, details: any }} */ (null),
+    /** O app antigo já tinha mandado a baixa sozinha com este código. */
+    baixaDoAppAntigo: (/** @type {string} */ operationId, quantidade = 80) => s.baixas.set(operationId, { id: `mov-${s.baixas.size + 1}`, valor_unitario: 2.5, quantidade }),
   };
   s.fetch = vi.fn(async (url, init = {}) => {
     const metodo = init.method || 'GET';
     const caminho = String(url).replace(`${API}/api/native`, '').split('?')[0];
     const corpo = init.body ? JSON.parse(init.body) : undefined;
     s.chamadas.push({ metodo, caminho, corpo });
-    if (metodo === 'POST' && caminho === '/movimentacoes-estoque/comandos/saida-suplementacao') {
-      if (!s.baixas.has(corpo.operation_id)) s.baixas.set(corpo.operation_id, { id: `mov-${s.baixas.size + 1}`, valor_unitario: 2.5 });
-      return respostaJson(201, { committed: true, movimentacao: s.baixas.get(corpo.operation_id), avisos: s.avisosDaBaixa });
+    if (metodo === 'POST' && caminho === '/suplementacao-eventos/comandos/devolver-baixa') {
+      if (s.recusarDevolucao === 'rede') throw new TypeError('Failed to fetch');
+      if (s.recusarDevolucao) return respostaJson(409, { message: 'recusado', ...s.recusarDevolucao });
+      s.baixas.delete(corpo.operation_id);
+      return respostaJson(201, { committed: true });
     }
     if (metodo === 'POST' && caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes') {
       if (s.falharLancamento === 'rede') {
         s.falharLancamento = null;
         throw new TypeError('Failed to fetch');
       }
-      if (s.falharLancamento) return respostaJson(409, { code: s.falharLancamento, message: 'o cocho mudou' });
+      const baixaAnterior = s.baixas.get(corpo.operation_id);
+      if (s.falharLancamento) {
+        return respostaJson(409, {
+          code: s.falharLancamento,
+          message: 'o cocho mudou',
+          details: { ...s.detalhesDaRecusa, ...(baixaAnterior ? { baixa_gravada: { movimentacao_id: baixaAnterior.id, quantidade: baixaAnterior.quantidade } } : {}) },
+        });
+      }
       if (s.falharComando) {
         s.falharComando -= 1;
         return respostaJson(500, { code: 'INTERNAL_ERROR', message: 'erro interno' });
@@ -62,7 +80,9 @@ const servidor = () => {
         // Replay: o fechamento é ignorado (como no servidor de verdade).
         return respostaJson(201, { committed: true, replay: true, evento: s.lancamentos.get(corpo.operation_id), fechamento: 'nenhum' });
       }
-      const ev = { ...corpo.evento, id: `ev-${s.eventos.length + 1}`, dias_periodo: null };
+      if (corpo.saida && !baixaAnterior) s.baixas.set(corpo.operation_id, { id: `mov-${s.baixas.size + 1}`, valor_unitario: 2.5, quantidade: corpo.saida.quantidade });
+      const baixa = corpo.saida ? s.baixas.get(corpo.operation_id) : null;
+      const ev = { ...corpo.evento, ...(baixa ? { movimentacao_estoque_id: baixa.id, custo_unitario_kg: baixa.valor_unitario } : {}), id: `ev-${s.eventos.length + 1}`, dias_periodo: null };
       s.eventos.push(ev);
       s.lancamentos.set(corpo.operation_id, ev);
       // D-PROD-437: o fechamento do anterior na MESMA gravação; a origem quem põe é o servidor.
@@ -78,7 +98,7 @@ const servidor = () => {
           fechamento = 'feito';
         }
       }
-      return respostaJson(201, { committed: true, evento: ev, fechamento });
+      return respostaJson(201, { committed: true, evento: ev, fechamento, ...(baixa ? { saida: { movimentacao: baixa, rateio: [], avisos: s.avisosDaBaixa } } : {}) });
     }
     if (metodo === 'PATCH' && caminho.startsWith('/suplementacao-eventos/')) {
       if (s.falharFechamento) {
@@ -171,7 +191,7 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(baixa).toMatchObject({ id: 'aguardando:op-lanc-0001:baixa', tipo_detalhado: 'suplementacao', quantidade: 80, local_estoque_origem: 'galpao', _aguardandoEnvio: true });
   });
 
-  it('LCO-02 ao voltar a internet: baixa e lançamento (com o fechamento DENTRO, D-PROD-437), na ordem e com o MESMO código', async () => {
+  it('LCO-02 ao voltar a internet: UM pedido só, com a baixa e o fechamento (D-PROD-437) DENTRO do lançamento', async () => {
     const srv = servidor();
     vi.stubGlobal('fetch', srv.fetch);
     const { sup, motor } = await carregar();
@@ -185,14 +205,17 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(resumo).toMatchObject({ aguardando: 0, atencao: 0 });
 
     const escritas = srv.chamadas.filter((c) => c.metodo !== 'GET');
-    expect(escritas[0]).toMatchObject({ caminho: '/movimentacoes-estoque/comandos/saida-suplementacao', corpo: { operation_id: 'op-lanc-0002', quantidade: 80 } });
-    expect(escritas[1]).toMatchObject({ caminho: '/suplementacao-eventos/comandos/lancamento-com-lotes', corpo: { operation_id: 'op-lanc-0002', evento_anterior_id: 'ev-1' } });
-    expect(escritas[1].corpo.evento).toMatchObject({ movimentacao_estoque_id: 'mov-1', custo_unitario_kg: 2.5 });
+    expect(escritas).toHaveLength(1);
+    expect(escritas[0]).toMatchObject({ caminho: '/suplementacao-eventos/comandos/lancamento-com-lotes', corpo: { operation_id: 'op-lanc-0002', evento_anterior_id: 'ev-1' } });
+    expect(escritas[0].corpo.saida).toEqual(saidaCorpo());
+    // A movimentação e o custo dela quem põe no evento é o servidor.
+    expect(escritas[0].corpo.evento).not.toHaveProperty('movimentacao_estoque_id');
+    expect(escritas[0].corpo.evento).not.toHaveProperty('custo_unitario_kg');
+    expect(srv.eventos[1]).toMatchObject({ movimentacao_estoque_id: 'mov-1', custo_unitario_kg: 2.5 });
     // D-PROD-437: o fechamento do anterior vai no comando, sem a origem (quem põe é o servidor) — nenhum PATCH depois.
-    expect(escritas[1].corpo.fechamento_anterior).toMatchObject({ evento_id: 'ev-1', patch_evento: { dias_periodo: 2, sobra_kg: 5 }, patches_lote: [] });
-    expect(escritas[1].corpo.fechamento_anterior.patch_evento).not.toHaveProperty('fechado_por_tipo');
-    expect(escritas[1].corpo.fechamento_anterior.patch_evento).not.toHaveProperty('fechado_por_evento_id');
-    expect(escritas).toHaveLength(2);
+    expect(escritas[0].corpo.fechamento_anterior).toMatchObject({ evento_id: 'ev-1', patch_evento: { dias_periodo: 2, sobra_kg: 5 }, patches_lote: [] });
+    expect(escritas[0].corpo.fechamento_anterior.patch_evento).not.toHaveProperty('fechado_por_tipo');
+    expect(escritas[0].corpo.fechamento_anterior.patch_evento).not.toHaveProperty('fechado_por_evento_id');
     expect(srv.eventos[0]).toMatchObject({ dias_periodo: 2, fechado_por_tipo: 'lancamento', fechado_por_evento_id: 'ev-2' });
   });
 
@@ -222,7 +245,7 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(srv.eventos.find((e) => e.id === 'ev-2')).toMatchObject({ dias_periodo: 2, fechado_por_evento_id: 'ev-3' });
   });
 
-  it('LCO-04 a rede cai depois da baixa: continua na fila; o reenvio repete a MESMA baixa (o servidor devolve a mesma) e conclui', async () => {
+  it('LCO-04 a rede cai no envio: nada baixou, continua na fila; o reenvio repete o MESMO código e baixa uma vez só', async () => {
     const srv = servidor();
     vi.stubGlobal('fetch', srv.fetch);
     const { sup, motor } = await carregar();
@@ -234,18 +257,23 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     online = true;
     srv.falharLancamento = 'rede';
     expect((await motor.sincronizar()).aguardando).toBe(1);
-    expect(srv.baixas.size).toBe(1);
+    expect(srv.baixas.size).toBe(0);
     const fila = await motor.resumoDaFila();
     // ainda dentro da espera: avança o relógio do item
     expect(fila.itens[0].confirmando).toBe(true);
+    await motor.tentarDeNovo('op-lanc-0005');
+    await motor.sincronizar();
+    expect(srv.baixas.size).toBe(1);
+    expect(srv.lancamentos.size).toBe(1);
+    expect(srv.chamadas.filter((c) => c.metodo === 'POST').map((c) => c.corpo.operation_id)).toEqual(['op-lanc-0005', 'op-lanc-0005']);
   });
 
-  it('LCO-05 o servidor recusa o lançamento depois da baixa: "precisa de atenção" com o que fazer', async () => {
+  it('LCO-05 o servidor recusa o lançamento: o estoque NÃO baixa, a lista diz o que fazer e o registro ainda se edita e se exclui', async () => {
     const srv = servidor();
     vi.stubGlobal('fetch', srv.fetch);
     const { sup, motor } = await carregar();
     online = false;
-    await sup.registrarLancamentoDoCocho(
+    const r = await sup.registrarLancamentoDoCocho(
       { saida: saidaCorpo(), evento: evento(), lotes: [], eventoAnterior: srv.eventos[0], fechamento: null },
       { operationId: 'op-lanc-0006' }
     );
@@ -254,10 +282,32 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     const resumo = await motor.sincronizar();
     expect(resumo.atencao).toBe(1);
     expect(resumo.itens[0].ultimo_erro.codigo).toBe('LANCAMENTO_DESATUALIZADO');
-    expect(resumo.itens[0].ultimo_erro.mensagem).toMatch(/baixa no estoque já foi feita/);
+    expect(resumo.itens[0].ultimo_erro.mensagem).toMatch(/Nada foi gravado e o estoque não baixou/);
+    expect(resumo.itens[0].progresso?.saida_feita).toBeUndefined();
+    expect(srv.baixas.size).toBe(0);
+    expect((await sup.lancamentoAguardandoParaEditar(r.evento)).payload.saida.quantidade).toBe(80);
+    await sup.excluirLancamentoAguardando(r.evento);
+    expect((await motor.resumoDaFila()).atencao).toBe(0);
+    expect(srv.chamadas.some((c) => c.caminho.endsWith('/devolver-baixa'))).toBe(false);
   });
 
-  it('LCO-06 o cocho mudou (outra pessoa lançou): "Tentar de novo" liga ao lançamento atual e conclui SEM baixar de novo', async () => {
+  it('LCO-05b data anterior ao último abastecimento: a lista diz a data e que o estoque não baixou', async () => {
+    const srv = servidor();
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup, motor } = await carregar();
+    online = false;
+    await sup.registrarLancamentoDoCocho(
+      { saida: saidaCorpo(), evento: evento(), lotes: [], eventoAnterior: null, fechamento: null },
+      { operationId: 'op-lanc-005b' }
+    );
+    online = true;
+    srv.falharLancamento = 'DATA_ANTERIOR_AO_ULTIMO_ABASTECIMENTO';
+    srv.detalhesDaRecusa = { ultima_data: '2026-11-20' };
+    const resumo = await motor.sincronizar();
+    expect(resumo.itens[0].ultimo_erro.mensagem).toMatch(/20\/11\/2026.*Nada foi gravado e o estoque não baixou/);
+  });
+
+  it('LCO-06 fila do app antigo (baixa já gravada) e o cocho mudou: "Tentar de novo" liga ao lançamento atual e conclui SEM baixar de novo', async () => {
     const srv = servidor();
     vi.stubGlobal('fetch', srv.fetch);
     const { sup, motor } = await carregar();
@@ -266,12 +316,14 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
       { saida: saidaCorpo(), evento: evento({ data_lancamento: '2026-11-14' }), lotes: [], eventoAnterior: srv.eventos[0], fechamento: { ...fechamento(), dataFim: '2026-11-14' } },
       { operationId: 'op-lanc-0007' }
     );
+    srv.baixaDoAppAntigo('op-lanc-0007');
     // Outra pessoa lançou no mesmo cocho (ev-2, dia 12) e o servidor passa a recusar o anterior antigo.
     srv.eventos.push({ id: 'ev-2', empresa_id: EMP, ponto_suplementacao_id: 'c1', data_lancamento: '2026-11-12', quantidade_total_kg: 60, sobra_kg: 3, dias_periodo: null, createdAt: '2026-11-12T10:00:00Z' });
     srv.falharLancamento = 'LANCAMENTO_DESATUALIZADO';
     online = true;
     let resumo = await motor.sincronizar();
     expect(resumo.atencao).toBe(1);
+    expect(resumo.itens[0].ultimo_erro.mensagem).toMatch(/baixa no estoque já foi feita/);
     expect(resumo.itens[0].progresso.saida_feita.quantidade).toBe(80);
     expect(srv.baixas.size).toBe(1);
 
@@ -297,9 +349,10 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
       { saida: saidaCorpo(), evento: evento(), lotes: [], eventoAnterior: null, fechamento: null },
       { operationId: 'op-lanc-0008' }
     );
+    srv.baixaDoAppAntigo('op-lanc-0008');
     online = true;
     srv.falharLancamento = 'LANCAMENTO_DESATUALIZADO';
-    await motor.sincronizar(); // baixa gravada no servidor, lançamento recusado
+    await motor.sincronizar(); // baixa gravada no servidor (app antigo), lançamento recusado
     // O servidor já mostra 20 kg (100 - 80): o aparelho NÃO tira os 80 de novo.
     const lotes = await estoque.comEstoqueAguardandoEnvio([
       { id: 'nf1', empresa_id: EMP, produto_id: 'prod-1', local_estoque_id: 'galpao', status: 'Disponivel', quantidade_disponivel: 20, data_documento: '2026-01-01' },
@@ -410,7 +463,7 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(visto.find((e) => e.id === 'ev-1').dias_periodo).toBe(2);
   });
 
-  it('LCO-14 com internet e produto com lote (D-PROD-300): a escolha dos lotes vai na baixa e o aviso de vencido volta no resultado', async () => {
+  it('LCO-14 com internet e produto com lote (D-PROD-300): a escolha dos lotes vai na baixa (dentro do lançamento) e o aviso de vencido volta no resultado', async () => {
     const srv = servidor();
     srv.avisosDaBaixa = [{ tipo: 'lote_vencido', lote: 'VELHO', validade: '2026-11-01' }];
     vi.stubGlobal('fetch', srv.fetch);
@@ -425,9 +478,9 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     // A baixa DESTE registro: um registro que outro caso deixou guardado sem internet
     // (o motor dele continua vivo depois do `resetModules`) pode subir por este servidor.
     const baixa = srv.chamadas.find(
-      (c) => c.caminho === '/movimentacoes-estoque/comandos/saida-suplementacao' && c.corpo?.operation_id === 'op-lanc-0014'
+      (c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes' && c.corpo?.operation_id === 'op-lanc-0014'
     );
-    expect(baixa?.corpo).toMatchObject({ operation_id: 'op-lanc-0014', lotes });
+    expect(baixa?.corpo).toMatchObject({ operation_id: 'op-lanc-0014', saida: { lotes } });
   });
 
   it('LCO-15 D-PROD-307/437: erro passageiro do servidor no comando (com o fechamento dentro) não dá o lançamento como enviado — fica na fila e grava tudo junto depois', async () => {
@@ -439,13 +492,14 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
       { saida: saidaCorpo(), evento: evento(), lotes: [{ lote_id: 'l1' }], eventoAnterior: srv.eventos[0], fechamento: fechamento() },
       { operationId: 'op-lanc-0015' }
     );
-    // Com internet: a baixa gravada; o comando falhou de passagem → nem o lançamento nem o fechamento; na fila (não perdido).
+    // Com internet: o comando falhou de passagem → nem a baixa, nem o lançamento, nem o fechamento; na fila (não perdido).
+    expect(srv.baixas.size).toBe(0);
     expect(r.aguardandoEnvio).toBe(true);
     expect(srv.lancamentos.size).toBe(0);
     expect(srv.eventos[0].dias_periodo).toBeNull();
     expect((await motor.resumoDaFila()).aguardando).toBe(1);
 
-    // A próxima passada termina: sem baixar de novo, grava o lançamento e fecha o período anterior na mesma gravação.
+    // A próxima passada termina: baixa uma vez, grava o lançamento e fecha o período anterior na mesma gravação.
     await motor.tentarDeNovo?.('op-lanc-0015');
     await motor.sincronizar();
     expect(srv.baixas.size).toBe(1);
@@ -485,8 +539,8 @@ describe('D-PROD-310 — a unidade de conversão no lançamento do cocho sem int
 
     online = true;
     await motor.sincronizar();
-    const baixa = srv.chamadas.find((c) => c.caminho === '/movimentacoes-estoque/comandos/saida-suplementacao');
-    expect(baixa.corpo).toMatchObject({ operation_id: 'op-lanc-ucl1', quantidade: 75, unidade_lancamento: 'SACO', quantidade_lancamento: '3' });
+    const comando = srv.chamadas.find((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
+    expect(comando.corpo).toMatchObject({ operation_id: 'op-lanc-ucl1', saida: { quantidade: 75, unidade_lancamento: 'SACO', quantidade_lancamento: '3' } });
   });
 });
 
@@ -507,10 +561,10 @@ describe('D-PROD-437 — o fechamento do período anterior dentro do comando do 
     );
     expect(r).toMatchObject({ aguardandoEnvio: false, fechamento: 'feito' });
     const escritas = srv.chamadas.filter((c) => c.metodo !== 'GET');
-    expect(escritas.map((c) => c.caminho)).toEqual(['/movimentacoes-estoque/comandos/saida-suplementacao', '/suplementacao-eventos/comandos/lancamento-com-lotes']);
-    const fa = escritas[1].corpo.fechamento_anterior;
+    expect(escritas.map((c) => c.caminho)).toEqual(['/suplementacao-eventos/comandos/lancamento-com-lotes']);
+    const fa = escritas[0].corpo.fechamento_anterior;
     expect(fa).toMatchObject({ evento_id: 'ev-1', patch_evento: { dias_periodo: 2, sobra_kg: 5 } });
-    expect(escritas[1].corpo.evento_anterior_id).toBe(fa.evento_id);
+    expect(escritas[0].corpo.evento_anterior_id).toBe(fa.evento_id);
     expect(fa.patches_lote.map((l) => l.id).sort()).toEqual(['ls-1', 'ls-2']);
     expect(fa.patches_lote.every((l) => l.patch && typeof l.patch === 'object')).toBe(true);
     // Nenhum updateEvento/updateLoteSuplementacao (PATCH) antes ou depois do comando.
@@ -635,5 +689,72 @@ describe('D-PROD-437 — o fechamento do período anterior dentro do comando do 
     // Base 300 − medida 40 = 260 consumidos (e não 290); o ciclo novo começa com os 10 que ficaram.
     expect(lancado.corpo.fechamento_anterior.patch_evento).toMatchObject({ dias_periodo: 2, sobra_kg: 40, sobra_informada: true });
     expect(lancado.corpo.fechamento_anterior.patch_evento.consumo_diario_grupo_kg * 2).toBeCloseTo(260, 6);
+  });
+});
+
+describe('excluir da fila o lançamento recusado cuja baixa o app antigo já tinha gravado', () => {
+  /** Um registro em "Precisa de atenção" com a baixa no servidor. */
+  const recusadoComBaixa = async (/** @type {string} */ operationId) => {
+    const srv = servidor();
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup, motor } = await carregar();
+    const fila = await import('@/services/sincronizacaoService');
+    online = false;
+    const r = await sup.registrarLancamentoDoCocho(
+      { saida: saidaCorpo(), evento: evento(), lotes: [], eventoAnterior: null, fechamento: null },
+      { operationId }
+    );
+    srv.baixaDoAppAntigo(operationId);
+    srv.falharLancamento = 'LANCAMENTO_DESATUALIZADO';
+    online = true;
+    expect((await motor.sincronizar()).atencao).toBe(1);
+    return { srv, sup, motor, fila, evento: r.evento };
+  };
+  const devolucoes = (/** @type {any} */ srv) => srv.chamadas.filter((/** @type {any} */ c) => c.caminho === '/suplementacao-eventos/comandos/devolver-baixa');
+
+  it('LCO-23 devolve a baixa ao depósito e só então tira o registro; a tela é avisada para reler o estoque', async () => {
+    const { srv, motor, fila } = await recusadoComBaixa('op-lanc-0023');
+    const [item] = (await fila.lerFilaDeEnvio()).itens;
+    expect(item.avisoAoExcluir).toMatch(/80 kg no estoque já foi feita\. Ao excluir, ela volta ao depósito/);
+    const releu = vi.fn();
+    window.addEventListener('atualizar-mapa', releu);
+    await fila.descartarRegistroNaoEnviado(item.id);
+    window.removeEventListener('atualizar-mapa', releu);
+    expect(devolucoes(srv).map((c) => c.corpo)).toEqual([{ empresa_id: EMP, operation_id: 'op-lanc-0023' }]);
+    expect(srv.baixas.size).toBe(0);
+    expect(releu.mock.calls[0][0].detail.cacheKeys).toContain('estoqueLotes');
+    expect((await motor.resumoDaFila()).atencao).toBe(0);
+  });
+
+  it('LCO-24 o servidor não pode devolver (há registro depois no depósito): o registro fica, com o motivo; "Excluir assim mesmo" tira sem devolver', async () => {
+    const { srv, motor, fila } = await recusadoComBaixa('op-lanc-0024');
+    srv.recusarDevolucao = { code: 'ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR', details: { data: '2026-11-13' } };
+    await expect(fila.descartarRegistroNaoEnviado('op-lanc-0024')).rejects.toMatchObject({ code: 'BAIXA_NAO_DEVOLVIDA', quantidade: 80 });
+    expect((await motor.resumoDaFila()).atencao).toBe(1);
+    await fila.descartarRegistroNaoEnviado('op-lanc-0024', { semDevolverBaixa: true });
+    expect((await motor.resumoDaFila()).atencao).toBe(0);
+    expect(devolucoes(srv)).toHaveLength(1);
+  });
+
+  it('LCO-25 sem rede na devolução: nada sai da fila (para tentar depois)', async () => {
+    const { srv, motor, fila } = await recusadoComBaixa('op-lanc-0025');
+    srv.recusarDevolucao = 'rede';
+    const erro = await fila.descartarRegistroNaoEnviado('op-lanc-0025').catch((/** @type {any} */ e) => e);
+    expect(erro).toBeInstanceOf(Error);
+    expect(erro.code).not.toBe('BAIXA_NAO_DEVOLVIDA');
+    expect((await motor.resumoDaFila()).atencao).toBe(1);
+  });
+
+  it.each(['sem_baixa', 'movimento_estornado', 'lancamento_gravado'])('LCO-26 nada a devolver (%s): só tira da fila', async (reason) => {
+    const { srv, motor, fila } = await recusadoComBaixa(`op-lanc-26-${reason}`);
+    srv.recusarDevolucao = { code: 'SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO', details: { reason } };
+    await fila.descartarRegistroNaoEnviado(`op-lanc-26-${reason}`);
+    expect((await motor.resumoDaFila()).atencao).toBe(0);
+  });
+
+  it('LCO-27 na tela do cocho, excluir continua mandando para Sincronização (é lá que a baixa volta)', async () => {
+    const { sup, evento: ev, srv } = await recusadoComBaixa('op-lanc-0027');
+    await expect(sup.excluirLancamentoAguardando(ev)).rejects.toThrow(/exclua lá: o estoque volta ao depósito/);
+    expect(devolucoes(srv)).toHaveLength(0);
   });
 });
