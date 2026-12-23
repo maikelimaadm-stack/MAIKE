@@ -4,6 +4,7 @@
  */
 import { ErroPlataforma, unidadeCanonica } from '../../../../compartilhado/plataforma/index.js';
 import { camposDaFonteUsados, citaAMeta, conferirAutomacao, encontrar } from '../../../../compartilhado/plataforma/automacoes/index.js';
+import { metaEscrita } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores } from '../indicadores/calcularIndicadores.js';
 
@@ -64,9 +65,9 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
     })).indicadores[0]);
     if (i.situacao === 'SEM_PERMISSAO') throw new ErroPlataforma('REGRA_NAO_VALE', `sem permissão para ver "${i.nome}"`);
     if (i.situacao !== 'OK' && i.motivo !== 'SEM_DADOS' && i.motivo !== 'VALOR_AUSENTE' && i.motivo !== 'DIVISAO_POR_ZERO') throw new ErroPlataforma(i.motivo, `"${i.nome}" não pôde ser calculado`);
-    if (indicadores.get(olhar.indicador)?.meta && !i.meta && citaAMeta(doc)) throw new ErroPlataforma('REGRA_NAO_VALE', `"${i.nome}" saiu em outra moeda, e a meta não vale para ele`);
+    if (indicadores.get(olhar.indicador)?.objetivo && !metaEscrita(i) && citaAMeta(doc)) throw new ErroPlataforma('REGRA_NAO_VALE', `"${i.nome}" saiu em outra moeda, e a meta não vale para ele`);
     return tudo(
-      achar([{ _id: 'indicador', valor: i.valor, anterior: i.comparacao?.valor ?? null, variacao: i.comparacao?.variacao_percentual ?? null, de: i.periodo?.de ?? null, ate: i.periodo?.ate ?? null, meta: i.meta?.valor ?? null }]).map((s) => ({ ...s, registro_id: null })),
+      achar([{ _id: 'indicador', valor: i.valor, anterior: i.comparacao?.valor ?? null, variacao: i.comparacao?.variacao_percentual ?? null, de: i.periodo?.de ?? null, ate: i.periodo?.ate ?? null, meta: metaEscrita(i)?.valor ?? null }]).map((s) => ({ ...s, registro_id: null })),
       i.moeda ?? f.moeda,
     );
   }

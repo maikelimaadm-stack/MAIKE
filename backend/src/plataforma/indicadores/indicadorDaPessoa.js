@@ -3,7 +3,7 @@
  * conta, a permissão, a comparação e o recorte são os mesmos; só a definição nasce do documento, a cada pedido.
  */
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { colunasDoIndicador, conferirRelatorio, paraQuemAbre } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { colunasDoIndicador, conferirRelatorio, metaEscrita, paraQuemAbre } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { montarIndicadores } from './contratoIndicador.js';
 
 /** O módulo do código dele. O módulo mostrado é o dos dados. */
@@ -42,7 +42,7 @@ export const indicadoresDosRelatorios = (relatorios, de, { existe, catalogo }) =
       id: codigo, modulo: fonte.modulo, proprio: true, nome: doc.nome, descricao: doc.descricao || `${coluna.nome}, do relatório "${doc.nome}".`, versao: 1,
       casas: soDinheiro(coluna.grandeza) ? 'moeda' : coluna.casas, ...(coluna.unidade ? { unidade: coluna.unidade } : {}), formula: coluna.formula, ...(coluna.somados.length ? { unidades: { somados: coluna.somados, mostra: coluna.unidade_de } } : {}),
       tabelas: { linhas: { fonte: doc.fonte, ...(doc.se ? { onde: doc.se } : {}), ...(doc.periodo ? { data: dataDoPeriodo(fonte, doc.periodo)?.id } : fonte.natureza === 'fato' ? { ler: 'tudo' } : {}), ...(Object.keys(doc.recorte ?? {}).length ? { recorte: doc.recorte } : {}) } },
-      ...(doc.periodo ? { periodo: { padrao, comparar_ate_hoje: true } } : {}), ...(doc.indicador.meta ? { meta: doc.indicador.meta } : {}), relatorio: { de, id },
+      ...(doc.periodo ? { periodo: { padrao, comparar_ate_hoje: true } } : {}), ...(metaEscrita(doc.indicador) ? { objetivo: metaEscrita(doc.indicador) } : {}), relatorio: { de, id },
     });
     prontos.set(codigo, montarIndicadores([definicao], catalogo).get(codigo));
   }

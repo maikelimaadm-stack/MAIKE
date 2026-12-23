@@ -12,7 +12,7 @@
  *   parametros  — números que a fazenda pode mudar na consulta, com valor padrão e faixa;
  *   proprio     — a pessoa criou, de um relatório (`indicadorDaPessoa.js`): o código não leva o módulo dos dados;
  *   unidades    — `{ somados, mostra }`: os campos que se somam e a coluna da unidade de cada um; misturou, não há número;
- *   meta        — `{ valor, quando: 'ate'|'a_partir' }`, só no período padrão;
+ *   objetivo    — a meta que ela escreveu: `{ valor, quando: 'ate'|'a_partir' }`, só no período padrão;
  *   unidade     — nome da unidade quando a grandeza não o diz (`UA/ha`, `%`);
  *   usa         — outros indicadores citados na conta (`{ indicador: 'rebanho.mortes' }`).
  *
@@ -33,7 +33,7 @@ export const DO_PERIODO = Object.freeze({ de: { tipo: 'data' }, ate: { tipo: 'da
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, casas: number|'moeda', unidade?: string,
  *   tabelas: Record<string, TabelaDoIndicador>, formula: any, alternativa?: any, usa?: string[],
  *   periodo?: { padrao: import('../../../../compartilhado/plataforma/periodos.js').PeriodoDefinido, ate_hoje?: boolean, comparar_ate_hoje?: boolean },
- *   proprio?: boolean, unidades?: { somados: Array<{ campo: string, unidade_de: string }>, mostra: string|null }, meta?: { valor: string, quando: 'ate'|'a_partir' }, relatorio?: { de: 'publicado'|'salvo', id: string },
+ *   proprio?: boolean, unidades?: { somados: Array<{ campo: string, unidade_de: string }>, mostra: string|null }, objetivo?: { valor: string, quando: 'ate'|'a_partir' }, relatorio?: { de: 'publicado'|'salvo', id: string },
  *   comeca_em?: string, parametros?: Record<string, ParametroDoIndicador>,
  * }} Indicador
  * @typedef {Indicador & { tipo: string, grandeza: any, ordem: string[], fontes: string[] }} IndicadorPronto

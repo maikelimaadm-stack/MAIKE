@@ -59,7 +59,7 @@ export const indicadorExportavel = (id, { indicadores, catalogo, permite }) => i
 export const listarIndicadores = ({ indicadores, catalogo, permite }) => [...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite })).map((i) => ({
   id: i.id, modulo: i.modulo, nome: i.nome, descricao: i.descricao, versao: i.versao, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || null), casas: i.casas,
   periodo_padrao: i.periodo?.padrao ?? null, recortes: recortesDo(i, catalogo), exportavel: indicadorExportavel(i.id, { indicadores, catalogo, permite }),
-  ...(i.proprio ? { proprio: true, meta: i.meta ?? null, relatorio: i.relatorio } : {}),
+  ...(i.proprio ? { proprio: true, meta: i.objetivo ?? null, relatorio: i.relatorio } : {}),
   parametros: Object.entries(i.parametros ?? {}).map(([id, p]) => ({ id, nome: p.nome, padrao: p.padrao, minimo: p.minimo, maximo: p.maximo })),
 }));
 
@@ -70,14 +70,14 @@ const DA_META = Object.freeze({ campos: { valor: { tipo: 'decimal' }, meta: { ti
  * @param {IndicadorPronto} i @param {string|null} valor @param {{ pedido?: any, recorte: Record<string, string>, moeda: string, moedaDaFazenda: string }} o
  */
 const metaDe = (i, valor, { pedido, recorte, moeda, moedaDaFazenda }) => {
-  if (!i.meta || (pedido && i.periodo && !mesmoPeriodo(pedido, i.periodo.padrao)) || Object.keys(recorte).length || moeda !== moedaDaFazenda) return null;
-  if (valor === null) return { ...i.meta, percentual: null, bateu: null };
-  const contas = { valor, meta: i.meta.valor };
-  const op = i.meta.quando === 'ate' ? 'menor_igual' : 'maior_igual';
+  if (!i.objetivo || (pedido && i.periodo && !mesmoPeriodo(pedido, i.periodo.padrao)) || Object.keys(recorte).length || moeda !== moedaDaFazenda) return null;
+  if (valor === null) return { ...i.objetivo, percentual: null, bateu: null };
+  const contas = { valor, meta: i.objetivo.valor };
+  const op = i.objetivo.quando === 'ate' ? 'menor_igual' : 'maior_igual';
   const bateu = avaliarFormula({ op: 'se', condicao: { campo: 'valor', op, valor: { campo: 'meta' } }, args: [{ valor: '1' }, { valor: '0' }] }, contas, DA_META);
   // De uma meta zero ou negativa não há porcentagem que se entenda.
-  const parte = Number(i.meta.valor) <= 0 ? { ok: false, valor: null } : avaliarFormula({ op: 'percentual', args: [{ campo: 'valor' }, { campo: 'meta' }] }, contas, DA_META);
-  return { ...i.meta, percentual: parte.ok ? parte.valor : null, bateu: bateu.ok ? Number(bateu.valor) === 1 : null };
+  const parte = Number(i.objetivo.valor) <= 0 ? { ok: false, valor: null } : avaliarFormula({ op: 'percentual', args: [{ campo: 'valor' }, { campo: 'meta' }] }, contas, DA_META);
+  return { ...i.objetivo, percentual: parte.ok ? parte.valor : null, bateu: bateu.ok ? Number(bateu.valor) === 1 : null };
 };
 
 /**

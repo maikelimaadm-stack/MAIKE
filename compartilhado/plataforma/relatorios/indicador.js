@@ -13,6 +13,8 @@ import { camposDoMotor, doMapa } from '../leitura.js';
 import { agrupado, colunasDoRelatorio, contaDasLinhas, especieDa, formulaDaColuna } from './colunas.js';
 
 export const METAS = Object.freeze(['ate', 'a_partir']);
+/** A meta escrita num documento ou num resultado. No servidor, `.meta` direto só se lê no erro do banco (D-PROD-253). @param {any} x @returns {{ valor: string, quando: 'ate'|'a_partir' }|null} */
+export const metaEscrita = (x) => x?.meta ?? null;
 const NUMERO = /^-?\d{1,12}(\.\d{1,6})?$/;
 const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
