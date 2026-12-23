@@ -1,12 +1,25 @@
 /** MAK Studio (D-PROD-744) — o que a tela de usar um módulo criado chama. */
 import { reduzirFoto } from '@/lib/imagens/reduzirFoto';
 import { conferirFotoEscolhida } from '@/lib/imagens/fotosDaTarefa';
+import { comoDataUrl } from '@/lib/arquivos/conteudoBinario';
 import { operacoesDoStudio } from '@/apis/mak-studio';
 import { usoDoStudio } from '@/makStudio/porta/usoNoMaike.js';
 import { LIMITES } from '../../compartilhado/makStudio/constantes.js';
+import { DEFAULT_MENU, findMenuItemByUrl } from '@/lib/menuConfig';
+import { canAccessPage } from '@/lib/permissions';
+import { ehAdministrador, getCachedUser, permissaoEfetivaGuardada } from '@/services/sessionService';
+import { enviarEstes } from '@/services/sincronizacaoService';
 import { t } from '@/lib/i18n';
 
 export { usoDoStudio };
+/** Manda estes já: os que esperavam a pessoa e, com `fotos`, também os que esperavam o Wi-Fi. @param {string[]} ids @param {{ fotos?: boolean }} [o] */
+export const enviarDoStudio = (ids, o) => enviarEstes(ids, o);
+/** Esta pessoa abre a tela do sistema? A mesma permissão do menu, a que já está no aparelho. @param {string} tela a página */
+export const podeAbrirTela = (tela) => {
+  const usuario = getCachedUser();
+  const item = findMenuItemByUrl(DEFAULT_MENU, tela);
+  return !item || ehAdministrador(usuario) || canAccessPage(permissaoEfetivaGuardada(usuario), item.id, item.moduleId);
+};
 /** @typedef {import('../../compartilhado/makStudio/uso.js').Disponivel} Disponivel */
 /** @typedef {import('../../compartilhado/makStudio/uso.js').Quem} Quem */
 
@@ -21,6 +34,26 @@ export const listarDisponiveis = async (onde) => {
 
 /** O que o registro deixou em outros módulos; só com internet. @param {{ modulo_id: string, empresa_id: string, ambiente: 'teste'|'real', registro_id: string }} onde */
 export const efeitosDoRegistro = (onde) => operacoesDoStudio.efeitos(onde);
+
+/** O que aconteceu com o registro, do mais novo para o mais antigo; só com internet. @param {{ modulo_id: string, empresa_id: string, ambiente: 'teste'|'real', registro_id: string, cursor?: string|null }} onde */
+export const historicoDoRegistro = (onde) => operacoesDoStudio.historico(onde);
+
+/** Quem lançou o registro, ou nulo quando não dá para saber agora. O que ainda não subiu é de quem está no aparelho. @param {Disponivel} modulo @param {Quem} quem @param {any} registro @returns {Promise<string|null>} */
+export const quemLancou = async (modulo, quem, registro) => {
+  if (!registro.criado_por || registro.criado_por === quem.usuario.id) return quem.usuario.rotulo;
+  return operacoesDoStudio.lancadoPor({ modulo_id: modulo.id, empresa_id: quem.empresa_id, ambiente: quem.ambiente, registro_id: registro.id }).catch(() => null);
+};
+
+/**
+ * A imagem de um arquivo do registro, pronta para mostrar (`data:`); nulo quando ela não está neste aparelho nem ao alcance.
+ * @param {{ modulo: Disponivel, quem: Quem, registroId: string|null, novas?: { get: (id: string) => any } }} uso @param {{ arquivo_id: string, mime: string }} arquivo @returns {Promise<string|null>}
+ */
+export const imagemDoArquivo = async ({ modulo, quem, registroId, novas }, arquivo) => {
+  const nova = novas?.get(arquivo.arquivo_id);
+  const r = nova ? { conteudo: nova } : registroId ? await usoDoStudio.foto(modulo, quem, registroId, arquivo.arquivo_id).catch(() => null) : null;
+  if (!r?.conteudo) return null;
+  return typeof r.conteudo === 'string' ? `data:${r.mime ?? arquivo.mime};base64,${r.conteudo}` : comoDataUrl(r.conteudo);
+};
 
 /** Do tamanho de sempre ao menor que ainda se lê: a foto precisa caber num envio, que pode sair de um sinal fraco. */
 const REDUCOES = [{}, { lado: 1280, qualidade: 0.7 }, { lado: 1024, qualidade: 0.6 }];

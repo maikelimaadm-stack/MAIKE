@@ -5,6 +5,7 @@ import { t } from '@/lib/i18n';
 import { cartaoDaTela } from '@/domain/assistente/conversaDaTela';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { camposVivos, politicaOffline } from '../../../compartilhado/makStudio/definicao.js';
+import { ondeSeUsa } from '../../../compartilhado/makStudio/ondeSeUsa.js';
 import { tipoDe, unidadeDoCampo } from '../../../compartilhado/makStudio/tipos.js';
 
 /** @typedef {import('./listaDoStudio').SituacaoDaLinha} SituacaoDaLinha */
@@ -16,12 +17,10 @@ export const ROTULO_DA_SITUACAO = {
   get desativado() { return t('studio.desativado', 'Desativado'); },
   get arquivado() { return t('studio.arquivado', 'Arquivado'); },
 };
-/** Some quando a tela de Permissões tiver uma linha para cada módulo criado. Até lá, quem publica precisa saber. */
-export const soOAdministrador = () => t('studio.soOAdministrador', 'Por enquanto, só o administrador da fazenda usa: liberar para outras pessoas em Permissões ainda não está pronto.');
+/** O módulo só chega a quem o servidor ligou o Studio; o que essa pessoa faz nele está em Permissões. */
+export const quemUsaOModulo = () => t('studio.soQuemTemLigado', 'Por enquanto, só quem tem o MAK Studio ligado usa. O que cada pessoa vê e faz fica em Permissões.');
 /** O campo criado num cadastro só chega a quem o servidor ligou o Studio. */
 export const soQuemTemOStudio = () => t('studio.soQuemTemOStudio', 'Por enquanto, só quem tem o MAK Studio ligado vê estes campos.');
-/** O aplicativo com entrada própria ainda não existe; o módulo dele, sim. */
-export const semEntradaDoAplicativo = () => t('studio.semEntradaDoAplicativo', 'O aplicativo ainda não tem uma entrada própria: por enquanto, cada módulo abre em Módulos criados, no menu.');
 /** @type {Record<import('./listaDoStudio').LinhaDoStudio['tipo'], string>} */
 export const ROTULO_DO_TIPO = {
   get modulo() { return t('studio.modulo', 'Módulo'); },
@@ -70,30 +69,63 @@ export const valorNaTela = (c, v) => {
   if (tipo?.base === 'data') return diaNaTela(String(v));
   if (tipo?.base === 'data_hora') { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : dataHoraNaTela(d, { dateStyle: 'short', timeStyle: 'short' }); }
   if (tipo?.base === 'periodo') return [v.de, v.ate].filter(Boolean).map((x) => diaNaTela(String(x))).join(' – ');
+  // A assinatura e a foto se veem no registro; na lista, só se há.
+  if (tipo?.base === 'arquivos') return tipo.id === 'assinatura' ? (v.length ? t('studio.assinado', 'Assinado') : '') : v.length ? String(v.length) : '';
   if (Array.isArray(v)) return v.map((x) => valorNaTela(c, x)).join(', ');
   return c?.opcoes?.find((/** @type {any} */ o) => o.id === v)?.rotulo ?? String(v?.rotulo ?? v);
 };
 
+/** "hoje", "hoje mais 7 dias". @param {number} [dias] */
+const hojeEmPalavras = (dias = 0) => (!dias ? t('studio.hojeMinusculo', 'hoje') : dias > 0
+  ? t('studio.hojeMais', { one: 'hoje mais {{count}} dia', other: 'hoje mais {{count}} dias' }, { count: dias }) : t('studio.hojeMenos', { one: 'hoje menos {{count}} dia', other: 'hoje menos {{count}} dias' }, { count: -dias }));
+/** "A, B ou C". @param {string[]} l */
+const umOuOutro = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${t('studio.ou', 'ou')} ${l.at(-1)}`);
+
 /**
  * Uma condição em palavras. O que a tela não sabe dizer vira "condição própria", nunca some.
- * @param {any} cond @param {readonly Record<string, any>[]} campos @returns {string}
+ * @param {any} cond @param {readonly Record<string, any>[]} campos @param {(conta: any) => string} [conta] como se lê uma conta citada nela @returns {string}
  */
-export const condicaoEmPalavras = (cond, campos) => {
+export const condicaoEmPalavras = (cond, campos, conta = () => t('studio.contaPropria', 'conta própria')) => {
   const propria = t('studio.condicaoPropria', 'condição própria');
   if (!cond || typeof cond !== 'object') return propria;
-  const junto = (/** @type {any[]} */ l, /** @type {string} */ com) => l.map((x) => condicaoEmPalavras(x, campos)).join(` ${com} `);
+  const ler = (/** @type {any} */ x) => condicaoEmPalavras(x, campos, conta);
+  // Um grupo dentro do outro vai entre parênteses: "(A ou B) e C" não é "A ou B e C".
+  const junto = (/** @type {any[]} */ l, /** @type {string} */ com) => l.map((x) => ((x?.e ?? x?.ou)?.length > 1 && l.length > 1 ? `(${ler(x)})` : ler(x))).join(` ${com} `);
   if (Array.isArray(cond.e)) return junto(cond.e, t('studio.e', 'e'));
   if (Array.isArray(cond.ou)) return junto(cond.ou, t('studio.ou', 'ou'));
+  if (cond.nao) return t('studio.naoE', 'não vale ({{condicao}})', { condicao: ler(cond.nao) });
   const c = campos.find((x) => x.id === cond.campo);
-  if (!c) return propria;
-  const [campo, valor] = [String(c.rotulo), typeof cond.valor === 'object' && cond.valor !== null && !Array.isArray(cond.valor) ? '' : valorNaTela(c, cond.valor)];
+  if (!c && !cond.expressao) return propria;
+  const campo = c ? String(c.rotulo) : conta(cond.expressao);
+  const base = tipoDe(c?.tipo)?.base;
+  const data = base === 'data' || base === 'data_hora';
+  /** @param {any} v @returns {string} */
+  const dito = (v) => {
+    if (v?.hoje === true) return hojeEmPalavras(v.dias);
+    if (v?.campo) return String(campos.find((x) => x.id === v.campo)?.rotulo ?? t('studio.campoRetirado', 'campo retirado'));
+    if (v?.expressao) return conta(v.expressao);
+    // A condição guarda só o código do cadastro.
+    if (base === 'vinculo') return t('studio.cadastroJaEscolhido', 'um cadastro já escolhido');
+    return valorNaTela(c, v);
+  };
+  if (cond.op === 'entre' && Array.isArray(cond.valor)) {
+    const [de, ate] = cond.valor;
+    if (de?.hoje && ate?.hoje && !de.dias && ate.dias > 0) return t('studio.campoNosProximosDias', { one: '{{campo}} de hoje até amanhã', other: '{{campo}} nos próximos {{count}} dias' }, { campo, count: ate.dias });
+    if (de?.hoje && ate?.hoje && !ate.dias && de.dias < 0) return t('studio.campoNosUltimosDias', { one: '{{campo}} de ontem até hoje', other: '{{campo}} nos últimos {{count}} dias' }, { campo, count: -de.dias });
+    return t('studio.campoEntre', '{{campo}} entre {{valor}} e {{ate}}', { campo, valor: dito(de), ate: dito(ate) });
+  }
+  if (base === 'logico' && typeof cond.valor === 'boolean') return t('studio.igualA', '{{campo}} é {{valor}}', { campo, valor: dito((cond.op === 'diferente') !== cond.valor) });
+  const valor = cond.valor === undefined ? '' : Array.isArray(cond.valor) ? umOuOutro(cond.valor.map(dito)) : dito(cond.valor);
   switch (cond.op) {
-    case 'maior': return t('studio.acimaDe', '{{campo}} acima de {{valor}}', { campo, valor });
+    case 'maior': return data ? t('studio.depoisDe', '{{campo}} depois de {{valor}}', { campo, valor }) : t('studio.acimaDe', '{{campo}} acima de {{valor}}', { campo, valor });
     case 'maior_igual': return t('studio.aPartirDe', '{{campo}} a partir de {{valor}}', { campo, valor });
-    case 'menor': return t('studio.abaixoDe', '{{campo}} abaixo de {{valor}}', { campo, valor });
+    case 'menor': return data ? t('studio.antesDe', '{{campo}} antes de {{valor}}', { campo, valor }) : t('studio.abaixoDe', '{{campo}} abaixo de {{valor}}', { campo, valor });
     case 'menor_igual': return t('studio.ate', '{{campo}} até {{valor}}', { campo, valor });
-    case 'igual': return t('studio.igualA', '{{campo}} é {{valor}}', { campo, valor });
-    case 'diferente': return t('studio.diferenteDe', '{{campo}} não é {{valor}}', { campo, valor });
+    case 'igual': case 'em': return t('studio.igualA', '{{campo}} é {{valor}}', { campo, valor });
+    case 'diferente': case 'nao_em': return t('studio.diferenteDe', '{{campo}} não é {{valor}}', { campo, valor });
+    case 'contem': return t('studio.contem', '{{campo}} contém {{valor}}', { campo, valor });
+    case 'nao_contem': return t('studio.naoContem', '{{campo}} não contém {{valor}}', { campo, valor });
+    case 'comeca_com': return t('studio.comecaCom', '{{campo}} começa com {{valor}}', { campo, valor });
     case 'vazio': return t('studio.semPreencher', '{{campo}} sem preencher', { campo });
     case 'nao_vazio': return t('studio.preenchido', '{{campo}} preenchido', { campo });
     default: return `${campo}: ${propria}`;
@@ -124,6 +156,17 @@ const NOME_DO_EFEITO = {
 };
 /** @param {string} tipo */
 export const nomeDoEfeito = (tipo) => NOME_DO_EFEITO[tipo] ?? tipo;
+/**
+ * Onde o campo é usado, em palavras: "Valor total", a regra "Carga pesada". O nome do registro vai à parte.
+ * @param {Record<string, any>} def @param {string} id
+ */
+export const usosEmPalavras = (def, id) => {
+  const u = ondeSeUsa(def, id);
+  return [
+    ...u.campos.map((c) => `"${c.rotulo}"`), ...u.regras.map((r) => t('studio.aRegra', 'a regra "{{mensagem}}"', { mensagem: r.mensagem })),
+    ...(u.aprovacao ? [t('studio.aAprovacao', 'a aprovação')] : []), ...(u.etapas ? [t('studio.asEtapas', 'as etapas do processo')] : []), ...u.integracoes.map((x) => nomeDoEfeito(x.tipo)),
+  ].join(', ');
+};
 /** @param {Record<string, any>|null|undefined} def @returns {any[]} */
 export const efeitosLigados = (def) => (def?.integracoes ?? []).filter((/** @type {any} */ x) => x.ativa !== false);
 

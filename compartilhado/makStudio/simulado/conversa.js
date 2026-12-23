@@ -60,8 +60,8 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
     const secoes = (def?.telas?.formulario?.secoes ?? []).map((/** @type {any} */ s) => s.id);
     return def && { def, secao: secoes.includes(aberta) ? aberta : secoes[0], app: mesa.pecas.find((p) => p.documento.tipo === 'aplicativo')?.documento ?? null, ultimo: mesa.ultimo, vocabulario };
   };
-  /** Modelo cujas palavras aparecem no pedido. @param {string} frase */
-  const modeloDito = (frase) => { const ditas = new Set(achatar(frase).split(/[^a-z0-9]+/)); return modelos.find((m) => m.palavras.some((p) => ditas.has(p))) ?? null; };
+  /** Modelo cujas palavras aparecem no pedido, inteiras e na ordem: "ordem de servico" não é qualquer ordem. @param {string} frase */
+  const modeloDito = (frase) => { const ditas = ` ${achatar(frase).replace(/[^a-z0-9]+/g, ' ')} `; return modelos.find((m) => m.palavras.some((p) => ditas.includes(` ${p} `))) ?? null; };
 
   /** As alterações de uma peça, já conferidas: ou a mesa nova, ou por que não deu. @param {Mesa} mesa @param {string} tipo @param {any[]} alteracoes @returns {{ mesa: Mesa, problemas: any[] }} */
   const naPeca = (mesa, tipo, alteracoes) => {
@@ -109,6 +109,7 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
   const comecar = (pedido, frase, r) => {
     // Pediu os próprios campos: vale o que ela pediu, não o modelo. A não ser que o chame pelo nome: aí os campos entram nele.
     const modelo = pedido.campos.length ? modelos.find((m) => achatar(m.nome) === achatar(pedido.nome)) ?? null : modeloDito(frase);
+    if (pedido.noMapa) r.nao_da.push('Mostrar no mapa ainda não dá. Para guardar o lugar de cada registro, peça um campo de posição');
     if (modelo) {
       r.modelo = modelo.id;
       r.entendi.push(`Usei o modelo pronto ${modelo.nome}. ${modelo.descricao.replace(/\.$/, '')}`);
@@ -117,7 +118,6 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
       const lida = daMesa(mesa);
       return comPedidos(pedido.offline && lida ? aplicar(mesa, lerFrase(lida, 'funcione sem internet'), r) : mesa, pedido.campos, r);
     }
-    if (pedido.noMapa) r.nao_da.push('Mostrar no mapa ainda não dá. Para guardar o lugar de cada registro, peça um campo de posição');
     const nome = pedido.nome || 'Módulo novo';
     r.entendi.push(`Criei o ${pedido.aplicativo ? 'aplicativo' : 'módulo'} "${nome}"`);
     const app = { ...appDoModulo(nome, 'modelo:principal'), ...(pedido.offline ? { funcionamento: 'offline' } : {}) };

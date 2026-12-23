@@ -140,18 +140,63 @@ describe('a conversa monta tudo o que o Studio aceita', () => {
     assert.equal(rascunho.telas.formulario.secoes.length, 2);
   });
 
+  test('etapas, quadro, calendário, assinatura e o que está dentro da lista de itens (D-PROD-815)', async () => {
+    const ENCOMENDA = [
+      { op: 'definir_dados', dados: { nome: 'Encomenda' } },
+      { op: 'definir_grupo', item: { nome: 'Chefia' } },
+      add({ tipo: 'texto_curto', rotulo: 'Cliente' }), add({ tipo: 'data', rotulo: 'Entrega' }), add({ tipo: 'decimal', rotulo: 'Peso' }),
+      add({ tipo: 'situacao', rotulo: 'Etapa', opcoes: [{ rotulo: 'Pedido' }, { rotulo: 'Cortado' }, { rotulo: 'Entregue' }] }),
+      add({ tipo: 'assinatura', rotulo: 'Quem recebeu' }),
+      add({ tipo: 'subtabela', rotulo: 'Peças', campos: [{ tipo: 'texto_curto', rotulo: 'Medida' }, { tipo: 'inteiro', rotulo: 'Quantas' }] }),
+      { op: 'definir_etapas', etapas: { campo: 'c_etapa', inicial: 'Pedido', fim: ['Entregue'], passagens: [{ de: 'Pedido', para: 'Cortado' }, { de: 'Cortado', para: 'Entregue', grupo: 'Chefia', quando: { campo: 'c_peso', op: 'nao_vazio' } }] } },
+      { op: 'definir_telas', telas: { listagem: { modo: 'quadro', quadro_por: 'c_etapa', calendario_por: 'c_entrega' } } },
+    ];
+    const { acao, l, voltou } = await pedir(ENCOMENDA);
+    assert.equal(voltou.falta_para_publicar, undefined, JSON.stringify(voltou.falta_para_publicar));
+    for (const parte of [/Pedido/, /Cortado/, /Entregue/, /Chefia/, /Peso/]) assert.match(l.Etapas, parte);
+    assert.deepEqual([l['Quadro por'], l['Calendário por']], ['Etapa', 'Entrega']);
+    assert.match(l['Quem recebeu'], /ssinatura/);
+    assert.ok(!/o_pedido|c_etapa|g_chefia/.test(JSON.stringify(l)), 'nenhum código no cartão');
+    await confirmar(acao);
+    let d = await ultima();
+    assert.deepEqual([d.rascunho.fluxo.etapas.inicial, d.rascunho.fluxo.etapas.passagens[1].grupo], ['o_pedido', 'g_chefia']);
+    await chamar('POST', `/studio/definicoes/${d.id}/publicar`, { operation_id: `op-${randomUUID()}`, versao: d.versao, para: 'teste' });
+
+    d = await ultima();
+    const muda = await pedir([
+      { op: 'adicionar_campo_do_item', lista: 'c_pecas', campo: { tipo: 'decimal', rotulo: 'Largura' } },
+      { op: 'alterar_campo_do_item', lista: 'c_pecas', campo: 'c_medida', dados: { obrigatorio: true } },
+    ], { id: d.id });
+    assert.match(JSON.stringify(muda.l), /Largura/);
+    await confirmar(muda.acao);
+    const pecas = (await ultima()).rascunho.campos.find((c) => c.id === 'c_pecas');
+    assert.deepEqual(pecas.campos.map((c) => [c.rotulo, c.obrigatorio === true]), [['Medida', true], ['Quantas', false], ['Largura', false]]);
+  });
+
   test('o vocabulário ensina tudo isso e ainda cabe na resposta', async () => {
     const ia = antiga([usar('vocabulario_construcao', { tipo: 'modulo' }), final()]);
     await perguntar('monta um controle no studio');
     const v = ia.voltou(0);
     assert.ok(ia.tamanho(0) < 14_000, String(ia.tamanho(0)));
-    for (const k of ['regra', 'aprovacao', 'formulario', 'tabela', 'quem_ve', 'sem_internet', 'conta', 'condicao']) assert.ok(v.como_escrever[k], k);
+    for (const k of ['regra', 'aprovacao', 'formulario', 'tabela', 'quem_ve', 'sem_internet', 'conta', 'condicao', 'etapas']) assert.ok(v.como_escrever[k], k);
     assert.deepEqual(v.cadastros.find((c) => c.alvo === 'bem_patrimonial').listas, ['combustiveis']);
     const cadastro = antiga([usar('vocabulario_construcao', { tipo: 'extensao' }), final()]);
     await perguntar('põe um campo novo no cadastro de produtos');
     const texto = JSON.stringify(cadastro.voltou(0));
     assert.ok(!/não é preenchido pela conversa/.test(texto), 'desde a D-PROD-781 a conversa preenche');
     assert.match(texto, /definir_grupo/);
+  });
+
+  test('módulo com muitos campos: a IA recebe a lista inteira, resumida, e nunca um texto cortado', async () => {
+    const muitos = Array.from({ length: 60 }, (_, i) => add({ tipo: 'texto_curto', rotulo: `Informação número ${i + 1}`, ajuda: 'Escreva do jeito que a pessoa falou, sem abreviar nada do que foi dito', obrigatorio: i % 2 === 0 }));
+    await confirmar((await pedir([{ op: 'definir_dados', dados: { nome: 'Ficha grande' } }, ...muitos])).acao);
+    const { id } = await ultima();
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'modulo', id }), final()]);
+    await perguntar('muda a ficha grande no studio');
+    const v = ia.voltou(0);
+    assert.equal(v.atual.campos.length, 60);
+    assert.ok(v.como_escrever && v.alteracoes.length && ia.tamanho(0) <= 14_500, String(ia.tamanho(0)));
+    assert.match(v.observacao, /muitos campos/);
   });
 
   test('aplicativo: o cartão diz o que cada item abre, os atalhos, onde abre primeiro e o que não faz sem internet', async () => {
@@ -209,7 +254,7 @@ describe('nada entra sem aparecer no cartão', () => {
     for (const m of mudancas) assert.ok(mudancasDoModulo(antes, { ...antes, ...m }).length > 0, JSON.stringify(m));
     // Texto fixo numa ligação: antes saía "[object Object]".
     const [linha] = mudancasDoModulo(antes, { ...antes, integracoes: [{ id: 'i_a', tipo: 'manutencao.tarefa', quando: { campo: 'c_a', op: 'maior', valor: '1' }, liga: { maquina: { campo: 'c_m' }, descricao: { fixo: 'Lavar' } } }] });
-    assert.equal(linha.valor, 'Abrir tarefa de manutenção, quando A maior que 1: só simulado, não lança de verdade (Máquina: Máquina, O que fazer: "Lavar")');
+    assert.equal(linha.valor, 'Abrir tarefa de manutenção, quando A maior que 1: só simulado, não lança de verdade (Máquina: Máquina, O que fazer: Lavar)');
   });
   test('toda operação de conta do motor sai em palavras', async () => {
     const { OPERACOES } = await import('../../compartilhado/plataforma/formulas.js');

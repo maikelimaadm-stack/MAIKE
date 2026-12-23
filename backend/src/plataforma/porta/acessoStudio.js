@@ -15,7 +15,7 @@ const acoesDoCadastro = (a, alvo) => {
 
 /** @param {import('./acesso.js').AcessoDaPorta} a @returns {import('../../../../compartilhado/makStudio/servico/porta.js').Acesso} */
 export const acessoDoStudio = (a) => ({
-  clienteId: a.clienteId, usuario: a.usuario, podeNaEmpresa: a.podeNaEmpresa, hoje: a.hoje,
+  clienteId: a.clienteId, usuario: a.usuario, podeNaEmpresa: a.podeNaEmpresa, hoje: a.hoje, fuso: a.fuso,
   construtor: a.acoesDe(TELAS.MAK_STUDIO, ACOES_DO_CONSTRUTOR),
   acoesDoModulo: (id) => a.acoesDe(alvoDoModulo(id), ACOES_DO_MODULO),
   acoesDoCadastro: (alvo) => acoesDoCadastro(a, alvo),

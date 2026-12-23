@@ -10,7 +10,7 @@ const def = {
   ],
 };
 const contexto = { hoje: '2026-12-23', agora: '2026-12-23T12:00:00.000Z' };
-const naTela = (entrada) => Object.fromEntries(formularioDoRegistro(def, { entrada, contexto, acoes: ['ver', 'criar', 'alterar'] }).secoes.flatMap((s) => s.grupos.flat()).map((c) => [c.id, c]));
+const naTela = (entrada) => Object.fromEntries(formularioDoRegistro(def, { entrada, contexto, acoes: ['visualizar', 'novo', 'editar'] }).secoes.flatMap((s) => s.grupos.flat()).map((c) => [c.id, c]));
 
 describe('o texto que a pessoa está digitando fica como ela digitou', () => {
   it('o espaço e a linha nova do fim continuam na tela, no campo e no item', () => {

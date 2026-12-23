@@ -270,6 +270,42 @@ test('a foto: vem junto, volta igual para quem vê o campo, e conteúdo que não
   assert.equal(certo(await agir(A, madeira, r, 'alterar', { valores: { c_destino: 'Com foto' } })).registro.valores.c_foto.length, 1, 'mudar outro campo não pede a foto de novo');
 });
 
+test('a foto que vem depois (D-PROD-812): o registro entra sem ela e para revisar; quando ela chega, uma vez só, fica conferido', async () => {
+  const id = randomUUID();
+  const c_foto = [{ arquivo_id: id, nome: 'carga.jpg', mime: 'image/jpeg', tamanho: FOTO.length }];
+  const c = comando(A, madeira, { acao: 'criar', valores: valores({ c_foto }), arquivos_depois: [id] });
+  const { registro: r } = (await enviar(A.admin, c)).corpo;
+  assert.deepEqual([r.valores.c_foto ?? [], r.revisar], [[], ['c_foto']]);
+  assert.equal((await enviar(A.admin, c)).corpo.registro.id, r.id, 'o mesmo envio não cria outro');
+  recusou(await agir(A, madeira, r, 'confirmar'), 400, 'falta_revisar');
+  const foto = { valores: { c_foto }, arquivos: [{ arquivo_id: id, mime: 'image/jpeg', conteudo: FOTO.toString('base64') }] };
+  const pronto = certo(await agir(A, madeira, r, 'alterar', foto)).registro;
+  assert.deepEqual([pronto.valores.c_foto.length, pronto.revisar ?? []], [1, []]);
+  certo(await agir(A, madeira, pronto, 'confirmar'));
+  assert.equal((await listar(A, madeira)).registros.filter((x) => x.id === r.id).length, 1);
+});
+
+test('a assinatura (D-PROD-779): um PNG só, conferido pelo conteúdo; ler o registro diz quem lançou', async () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(500, 9)]);
+  const d = await publicado(A, { formato: 1, tipo: 'modulo', nome: 'Entrega', titulo: [], campos: [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome' }, { id: 'c_ass', tipo: 'assinatura', rotulo: 'Quem recebeu', obrigatorio: true }] });
+  const uma = (o = {}) => ({ arquivo_id: randomUUID(), nome: 'assinatura.png', mime: 'image/png', tamanho: PNG.length, ...o });
+  const manda = (lista, conteudo = PNG, x = {}) => enviar(A.admin, comando(A, d, { acao: 'criar', valores: { c_nome: 'Ana', c_ass: lista }, arquivos: lista.map((f) => ({ arquivo_id: f.arquivo_id, mime: f.mime, conteudo: conteudo.toString('base64') })), ...x }));
+  recusou(await manda([]), 400, 'registro_invalido');
+  const falso = Buffer.concat([FOTO.subarray(0, 4), Buffer.alloc(PNG.length - 4, 7)]);
+  const naoEhPng = await manda([uma()], falso);
+  recusou(naoEhPng, 400, 'registro_invalido');
+  assert.match(JSON.stringify(naoEhPng.corpo), /a assinatura não chegou inteira/);
+  recusou(await manda([uma({ mime: 'image/jpeg' })], falso), 400, 'registro_invalido');
+  recusou(await manda([uma(), uma()]), 400, 'registro_invalido');
+  const f = uma();
+  const r = (await manda([f])).corpo.registro;
+  const volta = certo(await chamar(A.admin, 'GET', `/studio/registros/${r.id}/arquivos/${f.arquivo_id}?${consulta(A, d)}`));
+  assert.deepEqual([volta.mime, Buffer.from(volta.conteudo, 'base64').equals(PNG)], ['image/png', true]);
+  recusou(await agir(A, d, r, 'alterar', { valores: { c_ass: [f, uma()] } }), 400, 'registro_invalido');
+  const { nome } = await prisma().usuario.findUnique({ where: { id: A.usuario.id } });
+  assert.equal(certo(await chamar(A.admin, 'GET', `/studio/registros/${r.id}?${consulta(A, d)}`)).lancado_por, nome);
+});
+
 test('escolher cadastro: só ativos e só o que a pessoa pode ver; item de lista também é conferido', async () => {
   const d = await publicado(A, (() => {
     const c = checklist();
@@ -318,6 +354,22 @@ test('a cópia do aparelho: tudo na primeira vez, só o que mudou depois, e o ex
   const conferir = certo(await chamar(A.admin, 'POST', `${base}/mudancas/conferir`, { ids: [...criados.map((r) => r.id), 'inventado'] }));
   assert.deepEqual(conferir.ausentes.sort(), [criados[1].id, criados[4].id, 'inventado'].sort(), 'o aberto continua no aparelho, por mais antigo que seja');
   assert.equal((await chamar(B.admin, 'GET', `${base}/mudancas`)).status, 404);
+});
+
+test('a condição que esconde o cadastro leva o erro e a cópia dele, a hora de agora é a da fazenda, e sem campo marcado a busca acha pelo que se lê (D-PROD-787)', async () => {
+  const quando = { campo: 'c_tem', op: 'igual', valor: true };
+  const d = await publicado(A, { formato: 1, tipo: 'modulo', nome: 'Ronda', categoria: 'operacao', titulo: [], campos: [
+    { id: 'c_tem', tipo: 'sim_nao', rotulo: 'Usou máquina' }, { id: 'c_maquina', tipo: 'vinculo', alvo: 'bem_patrimonial', rotulo: 'Máquina', visivel_se: quando }, { id: 'c_horas', tipo: 'inteiro', rotulo: 'Horas', visivel_se: quando },
+    { id: 'c_placa', tipo: 'texto_curto', rotulo: 'Placa', somente_leitura: true, copiado_de: { vinculo: 'c_maquina', dado: 'placa' } }, { id: 'c_hora', tipo: 'hora', rotulo: 'Hora', padrao: 'agora' }, { id: 'c_quem', tipo: 'texto_curto', rotulo: 'Quem' },
+  ] });
+  await prisma().empresa.update({ where: { cliente_id_id: { cliente_id: A.c, id: A.empresa.id } }, data: { fuso_horario: 'America/Cuiaba' } });
+  const r = await novoDe(d, { c_tem: true, c_maquina: { id: maquina.id, rotulo: '' }, c_quem: 'João Ávila' });
+  assert.equal(r.valores.c_placa, 'ABC1D23');
+  const emCuiaba = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Cuiaba', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(r.criado_em));
+  assert.equal(r.valores.c_hora, emCuiaba);
+  const depois = certo(await agir(A, d, r, 'alterar', { valores: { c_tem: false, c_horas: 'x' } })).registro.valores;
+  assert.deepEqual([depois.c_maquina, depois.c_horas, depois.c_placa], [null, null, null]);
+  assert.equal((await listar(A, d, { busca: 'avila · joao' })).registros.length, 1);
 });
 
 test('versão nova: o registro feito na antiga entra marcado para revisar, e os filtros novos alcançam os antigos', async () => {
@@ -484,7 +536,40 @@ describe('os modelos prontos, no banco', () => {
     assert.equal(await prisma().operacaoFinanceira.count(), lancamentos, 'nenhum lançamento de verdade');
     recusou(await publicar(A.admin, p.d, 'todos'), 400, 'integracao_so_simulada');
   });
+
+  test('Romaneio de carga: o servidor refaz o valor de cada item e o total; retirar um campo do item guarda o que já foi lançado', async () => {
+    let d = await usar('romaneio-de-carga');
+    const [soja, diesel, deOutro] = [await produtoDe(A, 'Soja'), await produtoDe(A, 'Diesel S10'), await produtoDe(B, 'De outra fazenda')];
+    const item = (linha_id, p, o = {}) => ({ linha_id, valores: { i_produto: { id: p.id, rotulo: 'nome inventado' }, i_quantidade: '10', i_unidade: 'o_sc', i_preco: '120.5', i_valor: '1', ...o } });
+    recusou(await enviar(A.admin, comando(A, d, { acao: 'criar', valores: { c_destino: 'Porto', c_itens: [item('a', deOutro)] } })), 400, 'registro_invalido');
+    const r = await novoDe(d, { c_destino: 'Porto', c_total: '1', c_itens: [item('a', soja), item('b', diesel, { i_quantidade: '2.5' })] });
+    assert.deepEqual([r.valores.c_itens.map((l) => [l.valores.i_produto.rotulo, l.valores.i_valor]), r.valores.c_quantos, r.valores.c_total], [[['Soja', '1205'], ['Diesel S10', '301.25']], '2', '1506.25']);
+    const opcoes = certo(await chamar(A.admin, 'GET', `/studio/opcoes?${consulta(A, d, { campo_id: 'c_itens.i_produto' })}`)).itens.map((x) => x.rotulo);
+    assert.deepEqual([opcoes.includes('Soja'), opcoes.includes('De outra fazenda')], [true, false]);
+
+    const mudou = certo(await chamar(A.admin, 'PATCH', `/studio/definicoes/${d.id}`, { operation_id: op(), versao: d.versao, alteracoes: [{ op: 'remover_campo_do_item', lista: 'c_itens', campo: 'i_unidade' }, { op: 'adicionar_campo_do_item', lista: 'c_itens', campo: { tipo: 'texto_curto', rotulo: 'Lote' }, antes_de: 'i_preco' }] })).definicao;
+    assert.equal(mudou.rascunho.campos.find((c) => c.id === 'c_itens').campos.find((c) => c.id === 'i_unidade').aposentado, true);
+    d = certo(await publicar(A.admin, mudou)).definicao;
+    const depois = certo(await agir(A, d, r, 'alterar', { valores: { c_itens: [{ linha_id: 'b', valores: { ...item('b', diesel, { c_lote: 'L7' }).valores, i_unidade: undefined } }] } })).registro;
+    assert.deepEqual([depois.valores.c_itens[0].valores.i_unidade, depois.valores.c_itens[0].valores.c_lote, depois.valores.c_quantos, depois.valores.c_total], ['o_sc', 'L7', '1', '1205']);
+  });
+
+  test('o combustível de cada item segue a máquina do mesmo item', async () => {
+    const itens = { id: 'c_itens', tipo: 'subtabela', rotulo: 'Abastecidas', campos: [
+      { id: 'i_maq', tipo: 'vinculo', alvo: 'bem_patrimonial', rotulo: 'Máquina', obrigatorio: true }, { id: 'i_comb', tipo: 'vinculo', alvo: 'produto', rotulo: 'Combustível', restrito_por: { vinculo: 'i_maq', lista: 'combustiveis' } },
+    ] };
+    const d = await publicado(A, { formato: 1, tipo: 'modulo', nome: 'Comboio', categoria: 'maquinas', campos: [itens] });
+    const [diesel, adubo] = [await produtoDe(A, 'Diesel comum'), await produtoDe(A, 'Adubo')];
+    const tanque = await prisma().tanqueBem.create({ data: { cliente_id: A.c, bem_id: maquina.id, identificador: 'PRINCIPAL', capacidade_litros: '300' } });
+    await prisma().tanqueBemProduto.create({ data: { cliente_id: A.c, tanque_id: tanque.id, produto_id: diesel.id } });
+    const lancar = (...pares) => enviar(A.admin, comando(A, d, { acao: 'criar', valores: { c_itens: pares.map((p, i) => ({ linha_id: `l${i}`, valores: { i_maq: { id: maquina.id }, i_comb: { id: p.id } } })) } }));
+    const errado = await lancar(diesel, adubo);
+    recusou(errado, 400, 'registro_invalido');
+    assert.deepEqual([errado.corpo.details.erros[0].codigo, errado.corpo.details.erros[0].linha, errado.corpo.details.erros[0].item], ['fora_da_lista', 'l1', 'i_comb']);
+    assert.equal((await lancar(diesel, diesel)).status, 201);
+  });
 });
+const produtoDe = (t, nome_produto) => prisma().produto.create({ data: { cliente_id: t.c, empresa_id: t.empresa.id, unidade_principal_estoque: 'KG', numero_produto: randomUUID().slice(0, 8), nome_produto } });
 const novoDe = async (d, v, token = A.admin) => {
   const r = await enviar(token, comando(A, d, { acao: 'criar', valores: v }));
   assert.equal(r.status, 201, JSON.stringify(r.corpo));

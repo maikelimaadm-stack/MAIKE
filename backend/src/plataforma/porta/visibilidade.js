@@ -17,7 +17,7 @@ export const lista = (/** @type {readonly string[]} */ v) => Prisma.sql`${v}::te
 export const oQueVe = ({ catalogo, indicadores }, pessoa) => ({
   modulos: pessoa.modulos(),
   fontes: [
-    ...[...catalogo.values()].flatMap((f) => { const c = camposPermitidos(f, pessoa.permite); return c ? [{ id: f.id, campos: c.map((x) => x.id) }] : []; }),
+    ...[...catalogo.values()].flatMap((f) => { const c = camposPermitidos(f, pessoa.permite); return c ? [{ id: f.id, campos: [...new Set([...c.map((x) => x.id), ...(f.no_registro ?? [])])] }] : []; }),
     { id: ORIGEM_FATOS, campos: [...pessoa.fatos(), ...[...catalogo.values()].flatMap((f) => f.fatos ?? [])].map((/** @type {any} */ f) => f.tipo) },
   ],
   indicadores: [...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite: pessoa.permite })).map((i) => `indicador:${i.id}`),

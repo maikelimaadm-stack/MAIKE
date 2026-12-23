@@ -118,6 +118,11 @@ describe('fórmulas', () => {
     assert.equal(calc(dias, { entrada: '2026-12-01' }, { hoje: '2026-12-21' }).valor, '20');
     assert.deepEqual(validarFormula(dias, { campos: CAMPOS }).grandeza, { dias: 1 });
     assert.equal(calc(dias, { entrada: '2026-12-01' }).erro.codigo, 'HOJE_AUSENTE');
+    // Dias que faltam para uma data mais um prazo; a parte quebrada do prazo não conta.
+    const falta = op('dias_entre', { hoje: true }, op('somar_dias', c('entrada'), k('30.9')));
+    assert.equal(calc(falta, { entrada: '2026-12-01' }, { hoje: '2026-12-21' }).valor, '10');
+    assert.equal(calc(falta, {}, { hoje: '2026-12-21' }).motivo, 'VALOR_AUSENTE');
+    assert.deepEqual(codigos(op('somar_dias', k('1'), k('1'))), ['TIPO_INCOMPATIVEL']);
   });
   test('indicador que usa indicador', () => {
     const f = op('dividir', { indicador: 'custo.total' }, { indicador: 'rebanho.cabecas' });

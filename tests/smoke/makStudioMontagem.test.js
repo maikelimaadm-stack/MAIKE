@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import JanelaDoCampo from '@/components/makStudio/JanelaDoCampo';
-import { arvoreDaConta, camposDaCondicao, camposParaConta, condicaoEscolhida, contaEmPalavras, dadosQueFaltam, escolhaDaCondicao, medidaDaConta, moverParte, novaParte, parcelasDaConta, retirarParte, trazerDado } from '@/domain/makStudio/montagem';
+import { arvoreDaConta, camposDaCondicao, camposParaConta, condicaoNaTela, condicaoPronta, contaEmPalavras, dadosQueFaltam, escolhaDaCondicao, medidaDaConta, moverParte, novaParte, parcelasDaConta, retirarParte, trazerDado } from '@/domain/makStudio/montagem';
 import { aplicarNaDefinicao, OPERACOES_COMUNS, OPERACOES_DO_MODULO } from '../../compartilhado/makStudio/alteracoes.js';
 import { conferirModulo, moduloVazio } from '../../compartilhado/makStudio/definicao.js';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
@@ -25,7 +25,7 @@ describe('conta montada na tela', () => {
     expect(motorDe(CAMPOS).calcular(arvore, { c_bruto: '100', c_tara: '40' }, 2)).toMatchObject({ ok: true, valor: '30.00' });
   });
   it('o que a tela não monta não vira outra conta', () => {
-    for (const a of [{ op: 'se_vazio', args: [{ campo: 'c_bruto' }, { valor: '0' }] }, { op: 'somar', args: [{ campo: 'c_bruto' }, { op: 'somar', args: [{ campo: 'c_tara' }, { valor: '1' }] }] }, undefined]) expect(parcelasDaConta(a)).toBeNull();
+    for (const a of [{ op: 'se_vazio', args: [{ campo: 'c_bruto' }, { campo: 'c_tara' }] }, { op: 'somar', args: [{ campo: 'c_bruto' }, { op: 'negativo', args: [{ campo: 'c_tara' }] }] }, { agregar: 'contagem', tabela: 'c_itens' }, undefined]) expect(parcelasDaConta(a)).toBeNull();
   });
   it('a medida sai dos campos, e medidas diferentes não se somam', () => {
     expect(medidaDaConta(arvoreDaConta([p('', 'c_volume'), p('multiplicar', '', '2')]), CAMPOS)).toEqual({ grandeza: 'volume', unidade: 'm³' });
@@ -34,16 +34,17 @@ describe('conta montada na tela', () => {
   });
   it('a conta não oferece quem já depende dela', () => {
     const d = def({ campos: [...CAMPOS, { id: 'c_a', tipo: 'formula', rotulo: 'A', formula: { op: 'somar', args: [{ campo: 'c_bruto' }, { campo: 'c_tara' }] } }, { id: 'c_b', tipo: 'formula', rotulo: 'B', formula: { op: 'somar', args: [{ campo: 'c_a' }, { campo: 'c_tara' }] } }] });
-    expect(camposParaConta(d, 'c_a').map((c) => c.id)).toEqual(['c_bruto', 'c_tara', 'c_preco', 'c_volume']);
+    expect(camposParaConta(d, 'c_a').map((c) => c.id)).toEqual(['c_bruto', 'c_tara', 'c_preco', 'c_volume', 'c_pago', 'c_maquina']);
     expect(camposParaConta(d).map((c) => c.id)).toContain('c_b');
   });
 });
 
-it('condição: vai e volta; a composta fica fora', () => {
-  const sim = condicaoEscolhida({ campo: 'c_pago', op: 'igual', valor: 'sim' }, CAMPOS);
+it('condição: vai e volta, uma só ou várias', () => {
+  const sim = condicaoPronta({ campo: 'c_pago', op: 'igual', valor: 'sim' }, CAMPOS);
   expect(sim).toEqual({ campo: 'c_pago', op: 'igual', valor: true });
   expect(escolhaDaCondicao(sim, CAMPOS)).toEqual({ campo: 'c_pago', op: 'igual', valor: 'sim' });
-  expect(escolhaDaCondicao({ e: [sim] }, CAMPOS)).toBeNull();
+  const duas = { e: [sim, { campo: 'c_preco', op: 'maior', valor: '10' }] };
+  expect(condicaoPronta(condicaoNaTela(duas, CAMPOS), CAMPOS)).toEqual(duas);
 });
 
 it('número guardado não sai arredondado: ou volta igual, ou fica como está', () => {

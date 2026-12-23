@@ -8,14 +8,19 @@
 import { nativeRequest } from '../_core/nativeHttpClient.js';
 import { API_ERROR_CODES } from '../_core/ApiError.js';
 import { comMotivo } from './motivoDoServidor.js';
+import { horaDaResposta } from '@/lib/offline/horaDasRespostas';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { registrarLeiturasDependentes } from '@/lib/offline/leiturasOffline';
 import { esquecerResposta, lerResposta, listarCaminhosGuardados } from '@/lib/offline/respostasOffline';
 import { registrarFamiliaIncremental } from '@/lib/offline/sincronizacaoIncremental';
-import { classificarFalhaDeEnvio, registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { classificarFalhaDeEnvio, registrarTipoDeEnvio, registrosDoAparelhoDoTipo, sessaoDaFila } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { pedidoDaPessoa } from '@/lib/offline/sincronizacao/pedidosDaPessoa';
 import { TIPO_REGISTRO_STUDIO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { bytesDoBlob, bytesParaBase64, eBlob } from '@/lib/arquivos/conteudoBinario';
-import { tipoDeEnvioDoStudio } from '../../../compartilhado/makStudio/aparelho.js';
+import { tipoDeRede } from '@/lib/app/tipoDeRede';
+import { contadorDeCopiasDoAparelho } from '@/lib/offline/copiasDoAparelho';
+import { t } from '@/lib/i18n';
+import { oQueSegura, temQueIrAntes, tipoDeEnvioDoStudio } from '../../../compartilhado/makStudio/aparelho.js';
 import { camposVivos, politicaOffline } from '../../../compartilhado/makStudio/definicao.js';
 
 const RESOURCE = 'RegistroStudio';
@@ -33,11 +38,31 @@ const pedir = (caminho, opcoes, operacao) => nativeRequest(caminho, { ...opcoes,
 /** Leitura que pode ser feita sem internet: sem cópia guardada, `null`. @param {string} caminho @param {string} operacao */
 const lerComCopia = (caminho, operacao) => pedir(caminho, {}, operacao).catch((e) => { if (e?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE) return null; throw e; });
 
+/**
+ * De quem é a lista do que se usa: a cópia é achada pela conta da fazenda, e num aparelho dividido outra pessoa entra. Sem
+ * internet, a de quem estava antes mostraria os módulos e os campos dela.
+ */
+const DONO = 'mak_studio_de:';
+const donoDe = (/** @type {string} */ caminho) => { try { return window.localStorage.getItem(DONO + caminho); } catch { return null; } };
+/** @param {string} caminho */
+const marcarDono = (caminho) => { const eu = sessaoDaFila()?.usuario_id; if (eu) try { window.localStorage.setItem(DONO + caminho, eu); } catch { /* sem armazenamento, também não há cópia */ } };
+/** @param {string} caminho */
+const minhas = async (caminho) => {
+  const copias = contadorDeCopiasDoAparelho();
+  const r = await lerComCopia(caminho, 'disponiveisStudio');
+  const [eu, dono] = [sessaoDaFila()?.usuario_id, donoDe(caminho)];
+  if (r && contadorDeCopiasDoAparelho() === copias) marcarDono(caminho);
+  else if (eu && dono && dono !== eu) return null;
+  return r?.definicoes ?? null;
+};
+
 export const operacoesDoStudio = Object.freeze({
   /** @param {Onde} o */
-  disponiveis: async (o) => (await lerComCopia(caminhoDisponiveis(o), 'disponiveisStudio'))?.definicoes ?? null,
+  disponiveis: (o) => minhas(caminhoDisponiveis(o)),
   /** @param {OndeNoModulo & { visao: string }} o */
   lista: (o) => lerComCopia(caminhoDaLista(o), 'listaDoAparelhoStudio'),
+  /** Quando saiu o pedido que trouxe a última `lista`. @param {OndeNoModulo & { visao: string }} o */
+  listaLidaEm: (o) => horaDaResposta(getOfflineTenant(), caminhoDaLista(o)),
   /** @param {OndeNoModulo & { campo_id: string, busca?: string }} o */
   opcoes: (o) => lerComCopia(caminhoDasOpcoes(o), 'opcoesStudio'),
   /** Uma página direto do servidor, com o filtro inteiro. @param {Record<string, any>} o */
@@ -48,8 +73,12 @@ export const operacoesDoStudio = Object.freeze({
   foto: ({ registro_id, arquivo_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/arquivos/${encodeURIComponent(arquivo_id)}?${consulta(o)}`, {}, 'fotoStudio'),
   /** @param {any} comando */
   executar: (comando) => pedir('/studio/registros', { method: 'POST', body: comando }, 'executarStudio'),
-  /** O que o registro fez em outros módulos, agora. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<Array<{ chave: string, tipo: string, modo: string, estado: string }>>} */
+  /** O que o registro fez em outros módulos, agora. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<Array<{ chave: string, tipo: string, modo: string, estado: string, rascunho?: boolean }>>} */
   efeitos: async ({ registro_id, ...o }) => (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta(o)}`, { somenteRede: true }, 'efeitosDoRegistroStudio')).efeitos,
+  /** O que aconteceu com o registro, uma página por vez. @param {OndeNoModulo & { registro_id: string, cursor?: string|null }} o @returns {Promise<{ passos: import('../../../compartilhado/makStudio/servico/registros.js').Passo[], proximo: string|null }>} */
+  historico: ({ registro_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/historico?${consulta(o)}`, { somenteRede: true }, 'historicoDoRegistroStudio'),
+  /** O nome de quem lançou; só o servidor sabe o das outras pessoas. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<string|null>} */
+  lancadoPor: async ({ registro_id, ...o }) => (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta(o)}`, { somenteRede: true }, 'autorDoRegistroStudio')).lancado_por ?? null,
   /** Sempre o de agora, nunca o da cópia. @param {OndeNoModulo & { registro_id: string }} o */
   registro: async ({ registro_id, modulo_id, empresa_id, ambiente }) =>
     (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta({ modulo_id, empresa_id, ambiente })}`, { somenteRede: true }, 'registroStudio')).registro,
@@ -59,12 +88,17 @@ export const operacoesDoStudio = Object.freeze({
 export const registrarEnvioDoStudio = () => registrarTipoDeEnvio({
   ...tipoDeEnvioDoStudio({
     enviar: operacoesDoStudio.executar, versaoAtual: async (p) => (await operacoesDoStudio.registro(p)).versao,
+    registroAtual: (p) => operacoesDoStudio.registro(p).catch((e) => { if (e?.details?.motivo === 'nao_encontrado') return null; throw e; }),
+    // D-PROD-812: espera a pessoa mandar, o Wi-Fi, ou (as fotos) o registro delas subir.
+    esperar: async (p, { operationId }) => oQueSegura(p, { rede: tipoDeRede(), pedido: pedidoDaPessoa(operationId) }) !== null
+      || (p._fotos === true && temQueIrAntes(p, /** @type {any} */ (await registrosDoAparelhoDoTipo(TIPO_REGISTRO_STUDIO)))),
     paraTexto: async (conteudo) => {
       if (typeof conteudo === 'string') return conteudo;
       if (eBlob(conteudo)) return bytesParaBase64(await bytesDoBlob(conteudo));
       throw new Error('a foto não foi lida do aparelho para o envio');
     },
   }),
+  rotulo: (/** @type {any} */ p) => `${p.rotulo ?? ''}${p._fotos ? ` (${t('common.fotos', 'Fotos').toLocaleLowerCase()})` : ''}`,
   tipo: TIPO_REGISTRO_STUDIO,
 });
 registrarEnvioDoStudio();
@@ -109,6 +143,7 @@ registrarLeiturasDependentes(async ({ empresaId, ler }) => {
     usa = true;
     try {
       ficam.push(caminho, ...leiturasDosModulos(onde, (await ler(caminho)).definicoes));
+      marcarDono(caminho);
     } catch (erro) {
       if (classificarFalhaDeEnvio(erro) !== 'recusado') return [];
     }

@@ -118,8 +118,9 @@ function ModulosDoStudio({ barra }) {
     cancelar: () => atual.current.mesa.descartar(),
   }), []);
 
-  const voltar = async () => {
-    if (mesa.pendente && !(await querSair())) return;
+  /** `descartar`: a pessoa já disse que sim, na troca de fazenda. @param {{ descartar?: boolean }} [o] */
+  const voltar = async (o) => {
+    if (o?.descartar !== true && mesa.pendente && !(await querSair())) return;
     mesa.descartar();
     pendente.current = false;
     navegar("?", { replace: true });
@@ -153,7 +154,7 @@ function ModulosDoStudio({ barra }) {
             {erro ? (
               <>
                 <Nota>{fraseDaRecusa(erro, lista.data && !linha ? t("studio.naoAcheiOModulo", "Não achei este módulo. Volte para a lista e abra de novo.") : t("studio.naoDeuParaAbrir", "Não foi possível abrir. Confira a internet e tente de novo."))}</Nota>
-                <div className="mk-studio__acoes"><Botao rotulo={t("common.voltar", "Voltar")} onClick={voltar} /><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => { void lista.refetch(); if (linha) void mesa.tentarDeNovo(); }} /></div>
+                <div className="mk-studio__acoes"><Botao rotulo={t("common.voltar", "Voltar")} onClick={() => void voltar()} /><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => { void lista.refetch(); if (linha) void mesa.tentarDeNovo(); }} /></div>
               </>
             ) : <Nota>{t("common.carregando", "Carregando…")}</Nota>}
           </div>

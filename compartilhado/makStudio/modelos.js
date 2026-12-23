@@ -18,8 +18,15 @@ import { CICLO_DO_STUDIO } from './definicoes.js';
  * @typedef {{ id: string, nome: string, descricao: string, categoria: string, palavras: readonly string[], pecas: readonly Peca[] }} Modelo
  */
 
-const REFERENCIA = 'modelo:';
+export const REFERENCIA = 'modelo:';
 const copia = (/** @type {any} */ v) => JSON.parse(JSON.stringify(v));
+/**
+ * O vínculo de um módulo com ele mesmo só tem destino depois de ele nascer. @param {any} documento @param {string} chave a da peça @param {string} id @returns {any[]} as alterações
+ */
+const apontarParaSi = (documento, chave, id) => {
+  const muda = (/** @type {any} */ c, /** @type {any} */ alteracao) => (c.alvo === `modulo:${REFERENCIA}${chave}` ? [{ ...alteracao, campo: c.id, dados: { alvo: `modulo:${id}` } }] : []);
+  return (documento.campos ?? []).flatMap((/** @type {any} */ c) => [...muda(c, { op: 'alterar_campo' }), ...(c.campos ?? []).flatMap((/** @type {any} */ f) => muda(f, { op: 'alterar_campo_do_item', lista: c.id }))]);
+};
 
 /** Os módulos do conjunto, como a conferência do aplicativo os espera. @param {readonly Peca[]} pecas @param {boolean} [publicado] */
 export const modulosDasPecas = (pecas, publicado = false) => new Map(pecas.filter((p) => p.documento.tipo === 'modulo').map((p) => [p.id ?? `${REFERENCIA}${p.chave}`, { nome: String(p.documento.nome ?? ''), publicado }]));
@@ -66,7 +73,10 @@ export const guardarPecas = async (onde, { operation_id, empresa_id, pecas }) =>
   for (const p of ordem) {
     const base = { operation_id: `${operation_id}.${p.chave}`, ...daEmpresa };
     if (p.id !== undefined && !p.alteracoes?.length) { ids.set(p.chave, p.id); continue; }
-    const r = p.id === undefined ? await onde.criar({ ...base, documento: comIds(copia(p.documento)) }) : await onde.alterar({ ...base, id: p.id, versao: p.versao, alteracoes: comIds(copia(p.alteracoes)) });
+    let r = p.id === undefined ? await onde.criar({ ...base, documento: comIds(copia(p.documento)) }) : await onde.alterar({ ...base, id: p.id, versao: p.versao, alteracoes: comIds(copia(p.alteracoes)) });
+    // Repetido depois de uma queda, o que já foi apontado não volta a ser.
+    const paraSi = p.id === undefined ? apontarParaSi(r.definicao.rascunho, p.chave, r.definicao.id) : [];
+    if (paraSi.length) r = await onde.alterar({ ...base, operation_id: `${base.operation_id}.si`, id: r.definicao.id, versao: r.definicao.versao, alteracoes: paraSi });
     ids.set(p.chave, r.definicao.id);
     feitas.push({ chave: p.chave, definicao: r.definicao, problemas: r.problemas });
   }

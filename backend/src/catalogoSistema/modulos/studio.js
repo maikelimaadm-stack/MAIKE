@@ -19,6 +19,7 @@ const ACOES_DO_REGISTRO = [
   ['confirmar', 'edicao', 'Confirma um registro: passa a valer, ou espera a aprovação que o módulo pede.', 'studio.registro.confirmado', 'Confirmar lançamento', 'Confirm record'],
   ['aprovar', 'edicao', 'Aprova um registro que espera aprovação.', 'studio.registro.confirmado', 'Aprovar lançamento', 'Approve record'],
   ['recusar', 'edicao', 'Recusa um registro que espera aprovação, com o motivo.', 'studio.registro.recusado', 'Recusar lançamento', 'Reject record'],
+  ['passar', 'edicao', 'Passa um registro para outra etapa do processo.', 'studio.registro.mudou_de_etapa', 'Passar de etapa', 'Move to stage'],
   ['cancelar', 'cancelamento', 'Cancela um registro confirmado, com o motivo.', 'studio.registro.cancelado', 'Cancelar lançamento', 'Cancel record'],
   ['excluir', 'exclusao', 'Exclui um registro que não está valendo.', 'studio.registro.excluido', 'Excluir lançamento', 'Delete record'],
 ];

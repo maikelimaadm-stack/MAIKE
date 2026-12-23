@@ -16,12 +16,12 @@ import { AppError } from '../../../shared/errors/AppError.js';
 import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { gerarRelatorio } from '../../../plataforma/relatorios/gerar.js';
 import { ehNumerico } from '../../../../../compartilhado/plataforma/index.js';
-import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, iguais, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, etapaDoRegistro, etapasDe, iguais, passagensPossiveis, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { validarEntrada } from '../assistenteFiltros.js';
 import { linhasDoConstrutor } from './contratoConstrutor.js';
 import { campoParaIA, camposVivos, criarLeitorDeCampos, listar, pessoal, porNome, semPessoal, valorEscrito } from './valorDito.js';
 
-/** @typedef {{ id: string, versao: number, acoes: string[], documento: any, ambiente: 'real'|'teste' }} ModuloEmUso */
+/** @typedef {{ id: string, versao: number, acoes: string[], grupos?: any, documento: any, ambiente: 'real'|'teste' }} ModuloEmUso */
 const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 const ID = { type: 'string', minLength: 1, maxLength: 80 };
 const ACOES = Object.keys(PERMISSAO_DA_ACAO);
@@ -57,10 +57,10 @@ export const DEFINICOES_DOS_REGISTROS = Object.freeze([
   },
   {
     name: 'preparar_registro',
-    description: 'Prepara um lançamento num controle criado no MAK Studio, ou uma mudança num que já existe: criar, alterar, confirmar, aprovar, recusar, cancelar ou excluir. Mostra à pessoa um cartão com Confirmar; NÃO grava. valores vai por campo, pelo nome ou código, como a pessoa disse: { "Praga": "Formiga", "Quantidade": "8,5" }; escolha e cadastro pelo nome, data AAAA-MM-DD, data e hora AAAA-MM-DDTHH:MM no horário da fazenda, sim ou não como true ou false, lista de itens como [{ "Produto": …, "Quantidade": … }]. O que o controle preenche sozinho não vai. Para mexer num que existe, mande registro (de consultar_controle).',
+    description: 'Prepara um lançamento num controle criado no MAK Studio, ou uma mudança num que já existe: criar, alterar, confirmar, aprovar, recusar, cancelar, excluir ou passar (de etapa, com etapa: "Entregue"). Mostra à pessoa um cartão com Confirmar; NÃO grava. valores vai por campo, pelo nome ou código, como a pessoa disse: { "Praga": "Formiga", "Quantidade": "8,5" }; escolha e cadastro pelo nome, data AAAA-MM-DD, data e hora AAAA-MM-DDTHH:MM no horário da fazenda, sim ou não como true ou false, lista de itens como [{ "Produto": …, "Quantidade": … }]. O que o controle preenche sozinho não vai. Para mexer num que existe, mande registro (de consultar_controle).',
     input_schema: {
       type: 'object', additionalProperties: false, required: ['controle', 'acao', 'resumo'],
-      properties: { controle: ID, acao: { type: 'string', enum: ACOES }, registro: ID, valores: { type: 'object' }, motivo: { type: 'string', maxLength: 300 }, resumo: { type: 'string', minLength: 1, maxLength: 200, description: 'uma frase curta do que vai ser lançado ou mudado' } },
+      properties: { controle: ID, acao: { type: 'string', enum: ACOES }, registro: ID, valores: { type: 'object' }, etapa: { type: 'string', maxLength: 80, description: 'só com acao passar: para qual etapa, pelo nome' }, motivo: { type: 'string', maxLength: 300 }, resumo: { type: 'string', minLength: 1, maxLength: 200, description: 'uma frase curta do que vai ser lançado ou mudado' } },
     },
   },
 ]);
@@ -131,6 +131,9 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
       ? r.valores[c.id].map((/** @type {any} */ l) => ({ linha_id: l.linha_id, ...Object.fromEntries(camposVivos(c).filter((f) => !vazio(l.valores?.[f.id]) && !pessoal(f)).map((f) => [f.rotulo, valorEscrito(f, l.valores[f.id], fazenda)])) }))
       : valorEscrito(semPessoal(c), r.valores[c.id], fazenda)])),
   });
+  /** Em que etapa está e para quais esta pessoa pode passar. @param {ModuloEmUso} m @param {any} r */
+  const etapasAqui = (m, r) => passagensPossiveis(m.documento, r, { acoes: m.acoes, grupos: m.grupos ?? null });
+  const comEtapas = (/** @type {ModuloEmUso} */ m, /** @type {any} */ r) => (etapasDe(m.documento) ? { passa_para: etapasAqui(m, r).map((o) => o.rotulo) } : {});
   /** Quantos cabem na resposta. @param {Record<string, any>} base @param {string} chave @param {any[]} lista */
   const queCabem = (base, chave, lista) => {
     let sobra = LETRAS - JSON.stringify(base).length;
@@ -159,7 +162,7 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
       const campos = camposVivos(m.documento);
       if (e.registro) {
         const r = await lerRegistro(m, e.registro);
-        return { controle: cabecalho(m), registro: registroParaIA(m, r, fazenda, true), da_para: acoesPossiveis(m.documento, r, m.acoes) };
+        return { controle: cabecalho(m), registro: registroParaIA(m, r, fazenda, true), da_para: acoesPossiveis(m.documento, r, m.acoes), ...comEtapas(m, r) };
       }
       const { acharCampo, umaEscolha, lerDito } = leitorDe(m);
       const filtros = [];
@@ -221,8 +224,18 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
       const antes = novo ? null : await lerRegistro(m, e.registro);
       const pode = acoesPossiveis(def, antes, m.acoes);
       if (!pode.includes(e.acao)) throw erro(`não dá para ${e.acao} ${antes ? `este lançamento (${SITUACAO[antes.situacao]?.toLowerCase() ?? antes.situacao})` : 'neste controle'}; ${pode.length ? `dá para: ${pode.join(', ')}` : 'esta pessoa não pode mudar nada aqui'}`);
+      const etapas = etapasDe(def);
+      if (e.etapa && e.acao !== 'passar') throw erro('etapa só vai com acao passar');
+      /** @type {string|undefined} */ let etapa;
+      if (e.acao === 'passar') {
+        const podem = etapasAqui(m, antes);
+        const [para, ...mais] = porNome(podem, String(e.etapa ?? ''), (o) => [o.id, o.rotulo]);
+        if (!e.etapa || !para || mais.length) throw erro(podem.length ? `diga a etapa; daqui dá para passar para: ${podem.map((o) => o.rotulo).join(', ')}` : 'este lançamento não passa para nenhuma etapa por esta pessoa agora');
+        etapa = para.id;
+      }
       const fazenda = await daFazenda();
       const valores = comValores ? await leitorDe(m).lerValores(camposVivos(def), e.valores, antes?.valores ?? {}) : undefined;
+      if (antes && etapas && valores?.[etapas.campo] !== undefined && !iguais(valores[etapas.campo], etapaDoRegistro(def, antes.valores))) throw erro('a etapa não muda junto com os outros campos; use acao passar, num cartão só dela');
       const id = antes?.id ?? randomUUID();
 
       /**
@@ -233,8 +246,8 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
         const depois = resposta?.registro ?? null;
         const l = [{ rotulo: 'Controle', valor: `${def.nome}${m.ambiente === 'teste' ? ' (em teste: não conta como de verdade)' : ''}` }];
         if (antes) { const titulo = paraIA ? tituloParaIA(m, antes) : antes.titulo; l.push({ rotulo: 'Lançamento', valor: antes.numero ? `nº ${antes.numero} · ${titulo}` : titulo }); }
-        if (novo || comValores) {
-          const [era, fica] = [antes?.valores ?? {}, depois?.valores ?? { ...(antes?.valores ?? {}), ...valores }];
+        if (novo || comValores || etapa) {
+          const [era, fica] = [antes && etapas ? { ...antes.valores, [etapas.campo]: etapaDoRegistro(def, antes.valores) } : antes?.valores ?? {}, depois?.valores ?? { ...(antes?.valores ?? {}), ...valores }];
           for (const c of camposVivos(def)) {
             if (paraIA && pessoal(c)) continue;
             const [de, para] = [era, fica].map((v) => valorEscrito(paraIA ? semPessoal(c) : c, v[c.id], fazenda));
@@ -247,7 +260,7 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
         for (const a of resposta?.avisos ?? []) l.push({ rotulo: 'Atenção', valor: String(a.mensagem) });
         return linhasDoConstrutor(l);
       };
-      const corpo = { modulo_id: m.id, ambiente: m.ambiente, versao_definicao: m.versao, registro_id: id, ...(antes ? { versao_registro: antes.versao } : {}), ...(valores ? { valores } : {}), ...(e.motivo ? { motivo: String(e.motivo).trim() } : {}) };
+      const corpo = { modulo_id: m.id, ambiente: m.ambiente, versao_definicao: m.versao, registro_id: id, ...(antes ? { versao_registro: antes.versao } : {}), ...(valores ? { valores } : {}), ...(etapa ? { etapa } : {}), ...(e.motivo ? { motivo: String(e.motivo).trim() } : {}) };
       /** @type {any} */ let ensaio = null;
       const feito = await lancamentos.preparar({ operacao: `studio.registro.${e.acao}`, corpo, resumo: e.resumo }, { linhas: (/** @type {any} */ resposta) => { ensaio = resposta; return linhas(resposta); } });
       if (!feito?.preparado) return feito;

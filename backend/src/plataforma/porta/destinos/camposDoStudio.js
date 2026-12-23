@@ -5,7 +5,7 @@
  * O texto da célula vira o valor que o registro guarda, e a linha passa por `prepararRegistro`, a mesma conferência da
  * gravação. Aqui nada se completa nem se calcula: isso é da rota, que confere tudo de novo.
  */
-import { campoAutomatico, campoDe, camposVivos, casasDoCampo, lerValor, podeEditarCampo, podeVerCampo, prepararRegistro, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { campoAutomatico, campoDe, camposVivos, casasDoCampo, etapasDe, lerValor, podeEditarCampo, podeVerCampo, prepararRegistro, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { diaEHoraNoFuso } from '../../../modules/lancamentosTarefa/tarefaRegras.js';
 import { listarCadastro } from '../listaCadastros.js';
@@ -34,6 +34,7 @@ const leitura = (c) => {
     case 'texto':
       if (c.tipo === 'email') return { tipo: 'email', conteudo: 'email' };
       if (c.tipo === 'telefone') return { tipo: 'codigo', conteudo: 'telefone', ...letras(c, 30) };
+      if (c.tipo === 'codigo_lido') return { tipo: 'codigo', ...letras(c, 255) };
       return c.tipo === 'codigo' ? { tipo: 'codigo', ...letras(c, 60) } : { tipo: 'texto', ...letras(c, c.tipo === 'url' ? 2000 : 255) };
     case 'texto_longo': return { tipo: 'texto', ...letras(c, 4000) };
     case 'numero': {
@@ -67,8 +68,10 @@ export const colunasDe = (doc, grupos, prefixo = '') => {
   /** @type {Array<{ sinonimos: string[], motivo: string }>} */ const fora = [];
   /** @type {string|null} */ let impede = null;
   let escondidos = false;
+  const etapa = etapasDe(doc)?.campo;
   for (const c of camposVivos(doc)) {
     if (!podeVerCampo(c, grupos)) { escondidos = true; continue; }
+    if (c.id === etapa) { fora.push({ sinonimos: [String(c.rotulo)], motivo: 'todo registro começa na primeira etapa; passe para as outras na tela, depois de importar' }); continue; }
     const base = String(tipoDe(c.tipo)?.base);
     const le = leitura(c);
     // Sempre obrigatório, sem valor inicial e sempre à vista: a planilha tem de trazer. O que depende de outro campo se confere linha a linha.

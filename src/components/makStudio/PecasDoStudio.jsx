@@ -16,10 +16,10 @@ export function Cartao({ titulo, acao = null, testId = undefined, children }) {
   );
 }
 
-/** @param {{ rotulo: string, onClick: () => void, disabled?: boolean, comMais?: boolean, testId?: string }} props */
-export function Botao({ rotulo, onClick, disabled = false, comMais = false, testId = undefined }) {
+/** @param {{ rotulo: string, nome?: string, onClick: () => void, disabled?: boolean, comMais?: boolean, testId?: string }} props `nome`: para o leitor de tela, quando há vários iguais */
+export function Botao({ rotulo, nome = undefined, onClick, disabled = false, comMais = false, testId = undefined }) {
   return (
-    <button type="button" className="tb-btn tb-btn-gray" onClick={onClick} disabled={disabled} data-testid={testId}>
+    <button type="button" className="tb-btn tb-btn-gray" aria-label={nome} onClick={onClick} disabled={disabled} data-testid={testId}>
       {comMais ? <Novo className="h-4 w-4" aria-hidden /> : null} {rotulo}
     </button>
   );

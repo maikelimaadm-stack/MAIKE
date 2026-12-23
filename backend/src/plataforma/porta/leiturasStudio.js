@@ -3,7 +3,7 @@
  * de fatos. A lista é montada por pessoa, com a permissão dela no módulo e nos campos, relida a cada vez; só entram a
  * versão publicada para todos e os registros reais, nunca os de teste. SOMENTE LEITURA.
  */
-import { EVENTOS_DO_STUDIO, assinaturaDoIndice, diaDoRegistro, fatosDoModulo, fonteDoModulo, indiceDoRegistro, linhaDaFonte } from '../../../../compartilhado/makStudio/index.js';
+import { EVENTOS_DO_STUDIO, assinaturaDoIndice, diaDoRegistro, fatosDoModulo, fonteDoModulo, indiceDoRegistro, linhaDaFonte, podeVerCampo } from '../../../../compartilhado/makStudio/index.js';
 import { ENTIDADE_DO_REGISTRO, recebe } from '../../../../compartilhado/makStudio/servico/index.js';
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
@@ -102,7 +102,9 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
     };
     const fatos = fatosDoModulo(m.id, m.documento, grupos).map((f) => ({ ...f, nome: `${fonte.nome}: ${f.nome}`, modulo: 'studio', registro: fonte.id, de: fonte.nome }));
     const lancar = acesso.acoesDoModulo(m.id).includes('novo') ? { id: m.id, versao: m.versao, documento: m.documento, grupos, ...lancamentoDe(m.documento, grupos) } : null;
-    return Object.freeze({ ...fonte, documento: m.documento, lancar, registro: fonte.id, fatos, exportavel: acesso.acoesDoModulo(m.id).includes('exportar'), por_registro: true, ler });
+    // O que a pessoa vê no próprio registro: vale também para o aposentado, que um lançamento antigo ainda cita, e para o que não vai a relatório.
+    const no_registro = m.documento.campos.filter((/** @type {any} */ c) => podeVerCampo(c, grupos)).map((/** @type {any} */ c) => String(c.id));
+    return Object.freeze({ ...fonte, no_registro, documento: m.documento, lancar, registro: fonte.id, fatos, exportavel: acesso.acoesDoModulo(m.id).includes('exportar'), por_registro: true, ler });
   });
 };
 

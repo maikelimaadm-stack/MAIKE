@@ -63,6 +63,8 @@ export const conferirExtensao = (documento, contexto = {}) => {
   const { descricao, traducoes } = documento;
   const modulo = { ...moduloDaExtensao(documento), titulo: undefined, ...(descricao === undefined ? {} : { descricao }), ...(traducoes === undefined ? {} : { traducoes }) };
   for (const p of conferirModulo(Object.fromEntries(Object.entries(modulo).filter(([, v]) => v !== undefined)), contexto).problemas) {
+    // Todos foram retirados depois de publicados: publicar assim é o que os tira da ficha.
+    if (p.codigo === 'sem_campos' && p.caminho === 'campos' && documento.campos?.some((/** @type {any} */ c) => c?.aposentado === true)) continue;
     problemas.push(p.codigo === 'sem_campos' && p.caminho === 'campos' ? { ...p, mensagem: 'crie pelo menos um campo' } : p);
   }
   if (!Array.isArray(documento.campos)) return fim();

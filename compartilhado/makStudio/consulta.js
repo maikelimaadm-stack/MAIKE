@@ -31,6 +31,13 @@ export const operadoresDoFiltro = (campo) => {
   return coluna === 'numero' || coluna === 'data' || tipoDe(campo.tipo)?.base === 'hora' ? ['igual', 'em', 'maior_igual', 'menor_igual', 'vazio'] : ['igual', 'em', 'vazio'];
 };
 
+/** As palavras que a busca procura, todas, em qualquer ordem; no meio delas, um sinal sozinho ("·", "-") não conta. @param {unknown} texto @returns {string[]} */
+export const palavrasDaBusca = (texto) => {
+  const partes = semAcento(texto).slice(0, 100).split(' ').filter(Boolean);
+  const palavras = partes.filter((p) => /[\p{L}\p{N}]/u.test(p));
+  return (palavras.length ? palavras : partes).slice(0, 8);
+};
+
 /** O valor do filtro no formato em que o índice guarda; `null` = não serve. @param {Record<string, any>} campo @param {any} v @returns {string|null} */
 const valorDoFiltro = (campo, v) => {
   const { base, indice } = /** @type {any} */ (tipoDe(campo.tipo));
@@ -81,7 +88,7 @@ export const prepararConsulta = (def, grupos, p) => {
   return {
     ok: true,
     consulta: {
-      palavras: semAcento(p.busca).slice(0, 100).split(' ').filter(Boolean).slice(0, 8), situacoes, filtros,
+      palavras: palavrasDaBusca(p.busca), situacoes, filtros,
       // Escolha e cadastro se ordenam pelo nome, não pelo código.
       ordem: { campo: pedida.campo, coluna: coluna === 'codigo' ? 'texto' : coluna, direcao: pedida.direcao === 'asc' ? 'asc' : 'desc' },
       totais: p.com_totais ? (def.telas?.listagem?.totais ?? []).filter((/** @type {string} */ id) => usavel(id)) : [],
@@ -124,7 +131,8 @@ export const consultarPeloIndice = (registros, consulta, { limite, cursor = null
   const pagina = prontos.slice(inicio, inicio + limite).map((x) => x.r);
   return {
     registros: pagina, proximo: inicio + limite < prontos.length ? pagina[pagina.length - 1].id : null, quantidade: prontos.length,
-    totais: Object.fromEntries(totais.map((id) => [id, somar(prontos.map((x) => x.r.valores[id]))])),
+    // O cancelado aparece na lista, mas não soma.
+    totais: Object.fromEntries(totais.map((id) => [id, somar(prontos.filter((x) => x.r.situacao !== 'cancelado').map((x) => x.r.valores[id]))])),
   };
 };
 

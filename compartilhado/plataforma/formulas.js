@@ -12,6 +12,7 @@
  *   { op: 'converter', args: [a], para: 'h' }           a mesma medida em outra unidade (minuto → hora)
  *   { op: 'em_unidade', args: [a], grandeza: 'volume' } quem escreve garante a unidade de um número que a tem noutra coluna
  *   { op: 'se', condicao: <condição>, args: [então, senão] }
+ *   { op: 'somar_dias', args: [data, dias] }            outra data; a parte quebrada dos dias não conta
  *   { agregar: 'soma', tabela: 'itens', valor: <conta da linha>, peso?: <conta>, onde?: <condição da linha> }
  *   { periodo: 'anterior', de: <conta> }                a mesma conta com os valores do período de comparação
  *
@@ -33,7 +34,7 @@ import { acharCampo, ehNumerico, grandezaDoCampo, grandezaNaConta, lerDe, lerVal
 import { combinarGrandezas, converterGrandeza, lerGrandeza, mesmaGrandeza } from './grandezas.js';
 import { compilarCondicao, validarCondicao } from './condicoes.js';
 import { AGREGACOES, criarAcumulador } from './agregacoes.js';
-import { diasEntre } from './periodos.js';
+import { diasEntre, somarDias } from './periodos.js';
 
 /** Muda quando a mesma fórmula puder dar outro resultado. Fica gravada em cada definição e em cada resultado guardado. */
 export const VERSAO_MOTOR = 1;
@@ -43,7 +44,7 @@ export const PREFIXO_INDICADOR = 'indicador:';
 /** Operação → quantidade de argumentos [mínimo, máximo]. */
 export const OPERACOES = Object.freeze({
   somar: [2, 20], subtrair: [2, 2], multiplicar: [2, 20], dividir: [2, 2], percentual: [2, 2], variacao_percentual: [2, 2],
-  negativo: [1, 1], absoluto: [1, 1], arredondar: [1, 1], minimo: [2, 20], maximo: [2, 20], se: [2, 2], se_vazio: [2, 2], dias_entre: [2, 2], converter: [1, 1], em_unidade: [1, 1],
+  negativo: [1, 1], absoluto: [1, 1], arredondar: [1, 1], minimo: [2, 20], maximo: [2, 20], se: [2, 2], se_vazio: [2, 2], dias_entre: [2, 2], somar_dias: [2, 2], converter: [1, 1], em_unidade: [1, 1],
 });
 
 const ehObjeto = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -187,6 +188,10 @@ const analisar = (arvore, contexto, caminhoBase = '') => {
     };
     if (no.op === 'dias_entre') {
       return a.tipo === 'data' && b.tipo === 'data' ? { tipo: 'inteiro', grandeza: { dias: 1 } } : erro('TIPO_INCOMPATIVEL', caminho, '"dias_entre" leva duas datas');
+    }
+    if (no.op === 'somar_dias') {
+      if (a.tipo !== 'data' || !ehNumerico(b.tipo)) return erro('TIPO_INCOMPATIVEL', caminho, '"somar_dias" leva uma data e um número de dias');
+      return !Object.keys(b.grandeza ?? {}).length || mesmaGrandeza(b.grandeza, { dias: 1 }) ? { tipo: 'data', grandeza: {} } : erro('UNIDADE_INCOMPATIVEL', caminho, 'só se somam dias a uma data');
     }
     const escolhe = no.op === 'se' || no.op === 'se_vazio';
     const numericas = partes.every((p) => ehNumerico(p.tipo));
@@ -384,6 +389,7 @@ export const compilarFormula = (arvore, contexto, opcoes = {}) => {
       minimo: (x) => x.reduce((a, b) => (comparar(b, a) < 0 ? b : a)),
       maximo: (x) => x.reduce((a, b) => (comparar(b, a) > 0 ? b : a)),
       dias_entre: ([a, b]) => lerDecimal(diasEntre(a, b)),
+      somar_dias: ([a, b]) => somarDias(a, Number(b.n / b.d)),
     }[no.op];
     return (r, estado) => {
       const x = [];

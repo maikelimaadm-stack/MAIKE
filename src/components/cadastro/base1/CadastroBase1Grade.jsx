@@ -86,7 +86,7 @@ export function colunasBase1(defs) {
  * @param {import('react').RefObject<HTMLElement | null>} [props.configureColumnsAnchorRef] âncora do popover de colunas (referenceHeaders)
  * @param {boolean} [props.colunaSelecao] coluna de checkbox (SSOT `BASE1_GRADE_REFERENCE_HEADERS`)
  * @param {boolean} [props.selecaoSticky] checkbox sticky à esquerda (SSOT preset Base1)
- * @param {(a: any, b: any, colId: string) => number | null | undefined} [props.compararParaOrdenar] comparação própria da tela
+ * @param {(a: any, b: any, colId: string, direcao: 'asc'|'desc') => number | null | undefined} [props.compararParaOrdenar] comparação própria da tela
  *   para a coluna (ex.: dinheiro e dia pelo valor canônico, não pelo texto formatado); `null`/`undefined` = regra padrão da grade
  * @param {(row: object) => import('react').ReactNode} [props.renderAcoesDaLinha] opt-in (D-PROD-232): o botão ⚡ das
  *   ações da linha — na grade, na célula de seleção (cabeçalho "Ações"); nos cards, no topo do card. Padrão: desligado.
@@ -102,6 +102,8 @@ export function colunasBase1(defs) {
  *   (ver `Base1Cards`).
  * @param {(row: object) => import('react').ReactNode} [props.cardsBody] opt-in (D-PROD-267): o corpo inteiro do card,
  *   desenhado pela tela (o card mantém seleção, abrir e ⚡)
+ * @param {(p: { rows: object[], selected: Set<string>, onToggle: (id: string) => void }) => import('react').ReactNode} [props.corpoProprio] opt-in
+ *   (D-PROD-785): outra forma de ver as mesmas linhas (quadro, calendário), com a busca, os filtros e a seleção da grade
  */
 export default function CadastroBase1Grade({
   rows = EMPTY_ROWS,
@@ -138,6 +140,7 @@ export default function CadastroBase1Grade({
   quickFilterFieldOrder = undefined,
   referenceHeaders: referenceHeadersProp,
   configureColumnsAnchorRef,
+  corpoProprio = undefined,
   colunaSelecao = true,
   selecaoSticky = true,
   compararParaOrdenar,
@@ -289,7 +292,7 @@ export default function CadastroBase1Grade({
       return Number.isNaN(n) ? null : n;
     };
     s.sort((a, b) => {
-      const proprio = compararParaOrdenar?.(a, b, sortConfig.key);
+      const proprio = compararParaOrdenar?.(a, b, sortConfig.key, sortConfig.direction);
       if (typeof proprio === "number" && !Number.isNaN(proprio)) return sortConfig.direction === "asc" ? proprio : -proprio;
       const rawA = getFieldValue(a, sortConfig.key);
       const rawB = getFieldValue(b, sortConfig.key);
@@ -751,6 +754,18 @@ export default function CadastroBase1Grade({
       return n;
     });
   };
+
+  if (corpoProprio) {
+    return (
+      <>
+        {faixaDeFiltrosRapidos}
+        {isLoading && !visibleRows.length
+          ? <div className="cadastro-b1 mg-empty-state" role="status" aria-live="polite">{t("common.carregando", "Carregando…")}</div>
+          : corpoProprio({ rows: visibleRows, selected: selectedSet, onToggle })}
+        {painelFiltroPorCampo}
+      </>
+    );
+  }
 
   if (viewMode === "cards") {
     return (

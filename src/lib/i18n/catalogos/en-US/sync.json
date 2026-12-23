@@ -117,5 +117,7 @@
   "ultima": "Last",
   "ultimaTentativa": "Last attempt",
   "versaoNovaDoAppPronta": "New app version ready",
-  "voceJaEstaUsandoAVersaoNova": "You are already using the new version."
+  "voceJaEstaUsandoAVersaoNova": "You are already using the new version.",
+  "esperaOWifi": "Waiting for Wi-Fi.",
+  "esperaVoceEnviar": "Waiting for you to tap Send now."
 }

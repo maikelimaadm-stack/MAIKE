@@ -13,11 +13,13 @@ import {
   descartarDaFila,
   dependentesNaFila,
   definirSessaoDaFila,
+  sessaoDaFila,
   EVENTO_FILA_DE_ENVIO,
 } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { sincronizarTudo, iniciarSincronizacaoAutomatica } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
 import { devolverBaixaDoRegistro } from '@/services/baixaSemLancamentoService';
-import { TIPO_LANCAMENTO_COCHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { pedidoDaPessoa, pedirEnvio } from '@/lib/offline/sincronizacao/pedidosDaPessoa';
+import { TIPO_LANCAMENTO_COCHO, TIPO_REGISTRO_STUDIO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 // D-PROD-319: as tarefas presas no armazenamento antigo do aparelho sobem nas passadas da sincronização.
 import {
   listarTarefasGuardadasNoAparelho,
@@ -149,7 +151,7 @@ export const lerFilaDeEnvio = async () => {
       tipo: i.tipo,
       rotulo: i.rotulo,
       estado: i.estado === 'atencao' ? 'atencao' : confirmando ? 'confirmando' : 'aguardando',
-      motivo: i.ultimo_erro?.mensagem ?? null,
+      motivo: i.ultimo_erro?.mensagem ?? porQueEspera(i.id, i.payload),
       criado_em: i.criado_em,
       tentativas: Number(i.tentativas ?? 0),
       ultimaTentativaEm: i.ultimo_erro?.em ?? null,
@@ -159,7 +161,8 @@ export const lerFilaDeEnvio = async () => {
         : confirmando
           ? t("sync.eleJaFoiEnviadoUmaVezE", "Ele já foi enviado uma vez e o sistema não respondeu: pode já ter chegado. Se chegou, continua lá — confira depois.")
           : null,
-      detalhes: detalhesDoConteudo(i.payload),
+      // Num aparelho dividido, o registro de um módulo criado pode ter campo que esta pessoa não vê: só quem lançou lê o conteúdo.
+      detalhes: i.tipo === TIPO_REGISTRO_STUDIO && /** @type {any} */ (i.payload)?.usuario_no_aparelho !== sessaoDaFila()?.usuario_id ? [] : detalhesDoConteudo(i.payload),
       confirmando,
       progresso: i.progresso ?? {},
       ultimo_erro: i.ultimo_erro ?? null,
@@ -250,7 +253,19 @@ export const lerFilaDeEnvio = async () => {
 };
 
 /** "Enviar agora". */
-export const enviarAgora = () => sincronizarTudo({ jaEmVoltaDaRede: true });
+export const enviarAgora = async () => {
+  // D-PROD-812: o que só sobe quando a pessoa manda, sobe agora. As fotos que esperam o Wi-Fi continuam esperando.
+  await resumoDaFila().then((r) => pedirEnvio(r.itens.map((i) => i.id))).catch(() => undefined);
+  return sincronizarTudo({ jaEmVoltaDaRede: true });
+};
+/** Só estes, já. @param {string[]} ids @param {{ fotos?: boolean }} [o] `fotos`: também as que esperam o Wi-Fi */
+export const enviarEstes = (ids, o) => { pedirEnvio(ids, o); return sincronizarTudo({ jaEmVoltaDaRede: true }); };
+/** Por que um registro de módulo criado ainda não subiu, quando não é a internet. @param {string} id @param {any} payload */
+const porQueEspera = (id, payload) => {
+  const pedido = pedidoDaPessoa(id);
+  if (payload?._manual && !pedido.manual) return t("sync.esperaVoceEnviar", "Espera você tocar em Enviar agora.");
+  return payload?._so_wifi && !pedido.fotos ? t("sync.esperaOWifi", "Espera o Wi-Fi.") : null;
+};
 
 /** "Tentar de novo" em qualquer item da fila única. @param {string} id */
 export const tentarEnviarDeNovo = async (id) => {
@@ -263,6 +278,7 @@ export const tentarEnviarDeNovo = async (id) => {
   if (foto !== null) return tentarDeNovoFotosDaTarefa(foto);
   const antiga = semPrefixo(id, PREFIXO_TAREFA_ANTIGA);
   if (antiga !== null) return tentarDeNovoTarefaGuardada(comoIdDaFila(antiga));
+  pedirEnvio([id], { fotos: true });
   return tentarDeNovo(id);
 };
 

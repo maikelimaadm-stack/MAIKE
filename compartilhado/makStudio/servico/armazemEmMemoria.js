@@ -26,8 +26,8 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
   let vez = Promise.resolve();
   const novo = () => ({ definicoes: {}, versoes: [], registros: {}, efeitos: [], arquivos: {}, numeros: {}, operacoes: {}, trilha: [] });
 
-  /** @param {any} e @returns {import('./porta.js').Armazem} */
-  const armazem = (e) => ({
+  /** @param {any} e @param {import('./porta.js').Acesso} acesso @returns {import('./porta.js').Armazem} */
+  const armazem = (e, { usuario }) => ({
     lerDefinicao: async (id) => copia(e.definicoes[id] ?? null),
     listarDefinicoes: async () => copia(Object.values(e.definicoes).map((d) => sem(d, 'rascunho'))),
     detalhesDaLista: async () => copia(Object.values(e.definicoes).map((d) => {
@@ -93,6 +93,14 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
       return { repetido: false, resposta };
     },
     anotar: async (evento) => { e.trilha.push(copia(evento)); },
+    // Como no banco: a trilha diz quem e quando; aqui, o que o evento já traz e quem abriu a transação.
+    trilhaDoRegistro: async (id, { entidade, cursor, limite }) => {
+      const todas = e.trilha.map((/** @type {any} */ x, /** @type {number} */ i) => ({ ...x, n: i })).filter((/** @type {any} */ x) => x.entidade === entidade && x.id === id).reverse();
+      const daqui = todas.filter((/** @type {any} */ x) => cursor === null || x.n < Number(cursor));
+      const pagina = daqui.slice(0, limite);
+      const alterado = e.registros[id]?.alterado_em ?? '1970-01-01T00:00:00.000Z';
+      return { linhas: copia(pagina.map((/** @type {any} */ x) => ({ id: String(x.n), acao: x.acao, quem: usuario.rotulo, em: alterado, antes: x.antes ?? null, depois: x.depois ?? null }))), proximo: daqui.length > limite ? String(pagina[pagina.length - 1].n) : null };
+    },
   });
 
   return Object.freeze({
@@ -101,7 +109,7 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
       const { clienteId } = acesso;
       const rodar = async () => {
         const rascunho = copia(clientes.get(clienteId) ?? novo());
-        const r = await fazer(armazem(rascunho), acesso);
+        const r = await fazer(armazem(rascunho, acesso), acesso);
         clientes.set(clienteId, rascunho);
         return r;
       };

@@ -69,6 +69,7 @@ import { t } from "@/lib/i18n";
  *   storageKey: string,
  *   columnIds: string[],
  *   listEnabled?: boolean,
+ *   initialViewMode?: 'table'|'cards',
  *   queryKey: unknown[],
  *   fetchPage: (args: { limit: number, cursor: string|null, q?: string }) => Promise<{
  *     items: T[],
@@ -113,7 +114,7 @@ export function useCadastroBase1Controller(config) {
   const recordBeforeNewRef = useRef(/** @type {T|null} */ (null));
 
   // No celular a lista abre em linhas; no resto, em tabela (`formaInicialDaLista`, a regra de toda tela de lista).
-  const chrome = useCadastroListaChromeState();
+  const chrome = useCadastroListaChromeState({ initialViewMode: config.initialViewMode });
 
   const bumpFormEpoch = () => setFormEpoch((n) => n + 1);
 

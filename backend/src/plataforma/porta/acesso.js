@@ -111,6 +111,7 @@ export const lerAcesso = async (contexto, tx) => {
     podeNaEmpresa: (/** @type {string} */ id) => empresas.has(id),
     /** @param {string} empresaId @param {string|Date} [instante] */
     hoje: (empresaId, instante) => diaDaEmpresa(daEmpresa(empresaId), instante),
+    fuso: (/** @type {string} */ empresaId) => normalizarFusoIana(daEmpresa(empresaId).fuso_horario) || null,
   });
 };
 /** @typedef {Awaited<ReturnType<typeof lerPessoa>>} PessoaDaPorta @typedef {Awaited<ReturnType<typeof lerAcesso>>} AcessoDaPorta */
