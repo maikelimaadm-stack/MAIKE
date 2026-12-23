@@ -17,7 +17,8 @@ import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { simularRelatorio } from '../../../plataforma/relatorios/simular.js';
 import { pedidosEmLinhas } from '../assistenteLancamentos.js';
 import { CONTAS, contaEmPalavras } from './contaEmPalavras.js';
-import { comoFica, comum, conferirCom, numerosComoTexto } from './construtorStudio.js';
+import { comoFica, comum, conferirCom } from './construtorStudio.js';
+import { numerosComoTexto } from './escritaDoStudio.js';
 import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 
 /** @typedef {import('./contratoConstrutor.js').Linha} Linha @typedef {import('./contratoConstrutor.js').ContextoDoConstrutor} ContextoDoConstrutor */

@@ -20,6 +20,7 @@
  *  - `corpo` e `deCorpo`: ida e volta para o corpo da rota que grava. Quem grava por alterações (o MAK Studio) recebe também
  *    o registro lido e a lista inteira de alterações desde ele;
  *  - `normalizar(alteracoes)`: acerta, sem adivinhar, o jeito de escrever da IA antes de aplicar (opcional);
+ *  - `completar(definicao, alteracoes)`: o mesmo, para o que só se acerta olhando a definição de partida (opcional);
  *  - `mudancas(antes, depois)`: as linhas do cartão de quem altera; sem ela, a diferença entre os dois resumos;
  *  - `atual(definicao)`: a definição gravada como a IA precisa ver para citar o que existe (opcional);
  *  - `consulta`: a leitura do catálogo que traz a definição gravada, e como achá-la na resposta;
@@ -50,6 +51,7 @@ import { validarEntrada } from '../assistenteFiltros.js';
  *   alteracoes: readonly AlteracaoDeclarada[],
  *   vazia: () => Definicao,
  *   normalizar?: (alteracoes: any[]) => any[],
+ *   completar?: (definicao: Definicao, alteracoes: any[], registro?: any) => any[],
  *   aplicar: (definicao: Definicao, alteracoes: any[], registro?: any) => { ok: true, definicao: Definicao } | { ok: false, problemas: Problema[] },
  *   conferir: (definicao: Definicao, ctx: ContextoDoConstrutor) => { problemas: Problema[] } | Promise<{ problemas: Problema[] }>,
  *   vocabulario: (ctx: ContextoDoConstrutor) => any,
