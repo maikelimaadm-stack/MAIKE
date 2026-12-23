@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import B1Field, { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
@@ -78,9 +78,10 @@ const formInicial = (d) => ({
  * calcula só o que mudou (PATCH mínimo). Com o papel Funcionário (D-PROD-208),
  * a seção Funcionário: tipo (obrigatório), cargo, custo por hora e por diária.
  *
- * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string, hoje?: string }} props
+ * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string, hoje?: string, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props `mais`: os campos criados no MAK Studio (D-PROD-774)
  */
-export default function FormularioParceiro({ onSubmit, initialData = null, readOnly = false, variant = "embedded", hoje = undefined }) {
+export default function FormularioParceiro({ onSubmit, initialData = null, readOnly = false, variant = "embedded", hoje = undefined, mais = null }) {
+  const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));
   const [form, setForm] = useState(() => formInicial(initialData));
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const fisica = form.tipo_pessoa === "Física";
@@ -133,6 +134,13 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
       notifyWarning(t("common.atencao", "Atenção"), t("inventory.confiraOsCustosDoFuncionario", "Confira os custos do funcionário."));
       return;
     }
+    // O que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    if (!doStudio) {
+      setAbaAtiva("mais");
+      notifyWarning(t("common.atencao", "Atenção"), t("inventory.reviseOsCamposDestacados", "Revise os campos destacados."));
+      return;
+    }
     const papeisOrdenados = PAPEIS_PARCEIRO.map((p) => p.id).filter((id) => form.papeis.includes(id));
     /** @type {Record<string, any>} */
     const dados = { ...form, nome: form.nome.trim().toUpperCase(), papeis: papeisOrdenados };
@@ -155,7 +163,7 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
     } else {
       for (const campo of CAMPOS_FUNCIONARIO_PARCEIRO) delete dados[campo];
     }
-    onSubmit(dados);
+    onSubmit({ ...dados, ...doStudio });
   };
 
   const [abaAtiva, setAbaAtiva] = useState("identificacao");
@@ -170,10 +178,12 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
     lista.push({ id: "endereco", label: t("inventory.endereco", "Endereço") });
     lista.push({ id: "observacoes", label: t("common.observacoes", "Observações") });
     if (initialData?.id) lista.push({ id: "situacao", label: t("common.situacao", "Situação") });
-    return lista;
-  }, [funcionario, initialData?.id]);
+    if (mais) lista.push({ id: "mais", label: t("studio.maisCampos", "Mais campos") });
+    return lista.map((aba, i) => ({ ...aba, label: `${i + 1}. ${aba.label}` }));
+  }, [funcionario, initialData?.id, mais]);
 
   const renderPainel = (panelId) => {
+    if (panelId === "mais") return mais ? <mais.Bloco ref={maisRef} mais={mais} registro={initialData} editando={!readOnly} /> : null;
     if (panelId === "papeis") {
       return (
         <div className="mg-b1-form-grid w-full min-h-0">

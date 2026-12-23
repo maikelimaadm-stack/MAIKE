@@ -19,17 +19,24 @@
  */
 const ALVOS = Object.freeze({
   empresa: { nome: 'Fazenda ou empresa', tela: 'EMPRESA', porEmpresa: false, dados: {}, listas: {}, estado: 'funcional' },
-  setor: { nome: 'Propriedade ou setor', tela: 'SETORES', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
-  parceiro: { nome: 'Parceiro', tela: 'PARCEIROS', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
+  setor: {
+    nome: 'Propriedade ou setor', tela: 'SETORES', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional',
+    nomes: ['Nome do Setor/Fazenda', 'Nome', 'Sigla', 'Tipo', 'Responsável', 'Telefone', 'Área Total (ha)', 'Capacidade (animais)', 'Endereço', 'Cidade', 'Estado', 'Observações', 'Ativo'],
+  },
+  parceiro: {
+    nome: 'Parceiro', tela: 'PARCEIROS', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional',
+    nomes: ['Nome', 'Nº', 'Tipo de pessoa', 'CPF', 'CNPJ', 'RG', 'Data de nascimento', 'Razão social', 'Inscrição estadual', 'Papéis', 'Tipo do funcionário', 'Cargo', 'Custo por hora', 'Custo por diária', 'Telefone', 'E-mail', 'Responsável', 'Endereço', 'Cidade', 'Estado', 'CEP', 'Observações', 'Ativo'],
+  },
   produto: {
     nome: 'Produto', tela: 'PRODUTOS', porEmpresa: true, dados: { unidade: { nome: 'Unidade de estoque', base: 'texto' } }, listas: {}, extensivel: true, estado: 'funcional',
     nomes: ['Nome do Produto', 'Tipo de Uso', 'Código Interno', 'Código de Barras', 'Categoria', 'Unidade de Medida', 'Marca', 'Descrição', 'Estoque Mínimo', 'Estoque Atual', 'Carência (dias)', 'Quantidade por implemento cheio', 'Unidade do implemento', 'Observações', 'Controla lote', 'Controla validade', 'Ativo', 'Conversão de unidades'],
   },
-  local_estoque: { nome: 'Depósito', tela: 'LOCAIS', porEmpresa: false, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
+  local_estoque: { nome: 'Depósito', tela: 'LOCAIS', porEmpresa: false, dados: {}, listas: {}, extensivel: true, estado: 'funcional', nomes: ['Nome', 'Nº', 'Capacidade', 'Descrição', 'Ativo'] },
   bem_patrimonial: {
     nome: 'Máquina, veículo ou implemento', tela: 'PATRIMONIO_BENS', porEmpresa: true,
     dados: { placa: { nome: 'Placa', base: 'texto' }, medidor: { nome: 'Medidor atual', base: 'numero' }, codigo_frota: { nome: 'Código de frota', base: 'texto' } },
     listas: { combustiveis: { nome: 'Combustíveis aceitos', alvo: 'produto' } }, extensivel: true, estado: 'funcional',
+    nomes: ['Nome', 'Código de frota', 'Nº patrimonial', 'Tipo de bem', 'Tipo', 'Situação', 'Propriedade', 'Proprietário', 'Responsável', 'Centro de custo', 'Marca', 'Modelo', 'Ano de fabricação', 'Ano do modelo', 'Número de série', 'Chassi', 'Potência', 'Placa', 'UF da placa', 'Renavam', 'Material', 'Ano de conclusão', 'Compatibilidade', 'Especificações', 'Observações', 'Medidor', 'Custo por hora/km', 'Tanques', 'Leva produto', 'Quanto cabe no tanque', 'Data de aquisição', 'Valor de aquisição', 'Fornecedor', 'Depreciação'],
   },
   area: { nome: 'Área ou pasto', tela: 'MAPA_GERAL', porEmpresa: true, dados: { hectares: { nome: 'Hectares', base: 'numero' } }, listas: {}, estado: 'funcional' },
   ponto_mapa: { nome: 'Ponto do mapa', tela: 'MAPA_GERAL', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },

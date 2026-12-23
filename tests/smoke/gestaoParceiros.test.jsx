@@ -61,6 +61,8 @@ const montar = async () => {
   return { queryClient };
 };
 
+/** As guias têm número (D-PROD-774), que muda com os papéis: aqui vale o nome. */
+const acharGuia = (form, nome) => within(form).getAllByRole('tab').find((x) => x.textContent.trim().replace(/^\d+\. /, '') === nome) ?? null;
 const abrirRegistro = async (nome) => {
   const celula = await screen.findByText(nome);
   fireEvent.doubleClick(celula);
@@ -113,14 +115,14 @@ afterEach(() => {
  * fica visível. Abre a guia pelo papel `tab` e confere que ela ficou selecionada.
  */
 async function abrirGuia(form, nome) {
-  const guia = within(form).getByRole('tab', { name: nome });
+  const guia = acharGuia(form, nome);
   await act(async () => fireEvent.click(guia));
   expect(guia).toHaveAttribute('aria-selected', 'true');
 }
 
 /** D-PROD-168: os papéis são marcados na lista do campo "Papéis do parceiro" (a caixa de marcar fica à direita), na guia Papéis. */
 async function marcarPapel(form, nome) {
-  if (within(form).getByRole('tab', { name: 'Papéis' }).getAttribute('aria-selected') !== 'true') await abrirGuia(form, 'Papéis');
+  if (acharGuia(form, 'Papéis').getAttribute('aria-selected') !== 'true') await abrirGuia(form, 'Papéis');
   const campo = within(form).getByRole('combobox', { name: /Papéis do parceiro/ });
   if (campo.getAttribute('aria-expanded') !== 'true') fireEvent.click(campo);
   fireEvent.click(await screen.findByRole('checkbox', { name: nome }));
@@ -347,7 +349,7 @@ describe('Parceiros — papel Funcionário (D-PROD-208)', () => {
     // Sem o papel, nada do funcionário na tela.
     expect(within(form).queryByLabelText(/Tipo do funcionário/)).toBeNull();
     expect(within(form).queryByTestId('parceiro-funcionario-custo-hora')).toBeNull();
-    expect(within(form).queryByRole('tab', { name: 'Funcionário' })).toBeNull();
+    expect(acharGuia(form, 'Funcionário')).toBeNull();
     await marcarPapel(form, 'Funcionário');
     await abrirGuia(form, 'Funcionário');
     expect(within(form).getByLabelText(/Tipo do funcionário/)).toBeTruthy();
@@ -389,7 +391,7 @@ describe('Parceiros — papel Funcionário (D-PROD-208)', () => {
     // Tirar o papel: os campos somem e não vão (nem o tipo já escolhido).
     await marcarPapel(form, 'Funcionário');
     await marcarPapel(form, 'Prestador de serviço');
-    expect(within(form).queryByRole('tab', { name: 'Funcionário' })).toBeNull();
+    expect(acharGuia(form, 'Funcionário')).toBeNull();
     expect(within(form).queryByLabelText(/Tipo do funcionário/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await screen.findByText('Parceiro criado');
@@ -410,7 +412,7 @@ describe('Parceiros — papel Funcionário (D-PROD-208)', () => {
     expect(within(form).getByTestId('parceiro-funcionario-custo-diaria')).toHaveValue('160');
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
     form = screen.getByTestId('b1-form');
-    if (within(form).getByRole('tab', { name: 'Funcionário' }).getAttribute('aria-selected') !== 'true') await abrirGuia(form, 'Funcionário');
+    if (acharGuia(form, 'Funcionário').getAttribute('aria-selected') !== 'true') await abrirGuia(form, 'Funcionário');
     fireEvent.change(within(form).getByLabelText(/^Cargo/), { target: { value: 'operador' } });
     fireEvent.change(within(form).getByTestId('parceiro-funcionario-custo-diaria'), { target: { value: '170' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -425,7 +427,7 @@ describe('Parceiros — papel Funcionário (D-PROD-208)', () => {
     form = screen.getByTestId('b1-form');
     await marcarPapel(form, 'Outros');
     await marcarPapel(form, 'Funcionário');
-    expect(within(form).queryByRole('tab', { name: 'Funcionário' })).toBeNull();
+    expect(acharGuia(form, 'Funcionário')).toBeNull();
     expect(within(form).queryByTestId('parceiro-funcionario-custo-hora')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await screen.findByText('Parceiro atualizado');

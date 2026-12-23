@@ -3,6 +3,7 @@
  * para quem não tem o Studio ligado ou não criou campo nenhum: a tela fica igual a antes.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCelular } from '@/components/common/MobileSheet';
 import { useDoStudio } from '@/hooks/useModulosCriados';
 
 /** O motor do Studio só é baixado quando há campo criado; baixado uma vez, vale para todas as telas. @type {typeof import('@/components/makStudio/maisCampos')|null} */
@@ -31,3 +32,28 @@ export function useMaisCampos(alvo) {
 export const comMaisColunas = (colunas, mais) => (mais ? [...colunas, ...mais.colunas] : colunas);
 /** O texto de uma coluna, da tela ou de um campo criado. @param {(item: any, id: string) => any} valor @param {{ temColuna: (id: string) => boolean, valor: (item: any, id: string) => string }|null} mais */
 export const comMaisValores = (valor, mais) => (mais ? (/** @type {any} */ item, /** @type {string} */ id) => (mais.temColuna(id) ? mais.valor(item, id) : valor(item, id)) : valor);
+
+/**
+ * D-PROD-774 — o que a tela de um cadastro usa dos campos criados: as colunas com as deles no fim, o texto de cada uma e o `mais`.
+ * @param {string} alvo @param {any[]} colunas as da tela, sempre a mesma lista @param {(item: any, id: string) => any} valor
+ */
+export function useCadastroComMaisCampos(alvo, colunas, valor) {
+  const { pronto, mais } = useMaisCampos(alvo);
+  return useMemo(() => ({ pronto, mais, colunas: comMaisColunas(colunas, mais), valor: comMaisValores(valor, mais) }), [pronto, mais, colunas, valor]);
+}
+
+/**
+ * D-PROD-774 — a grade de um cadastro com as colunas criadas no fim. No celular, os valores abrem o detalhe da linha, porque
+ * no fim ela corta antes deles. `chave`: campos publicados de novo remontam a grade, para as colunas novas aparecerem.
+ * @param {{ colunas: any[], valor: (item: any, id: string) => any, celula: (item: any, id: string) => any, mais?: import('@/components/makStudio/maisCampos').MaisCamposDoCadastro|null }} grade
+ */
+export function useGradeComMaisCampos({ colunas, valor, celula, mais = null }) {
+  const celular = useCelular();
+  return useMemo(() => ({
+    chave: mais ? `v${mais.extensao.versao}` : '',
+    colunas: comMaisColunas(colunas, mais),
+    valor: comMaisValores(valor, mais),
+    celula: mais ? (/** @type {any} */ item, /** @type {string} */ id) => (mais.temColuna(id) ? mais.valor(item, id) || '–' : celula(item, id)) : celula,
+    naLinha: celular && mais ? (/** @type {any} */ item) => mais.naLinha(item).join(' · ') : undefined,
+  }), [colunas, valor, celula, mais, celular]);
+}

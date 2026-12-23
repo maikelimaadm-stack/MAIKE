@@ -82,12 +82,15 @@ export const listarParceirosPagina = async (empresaId, opts = {}) => {
   });
 };
 
+/** Os campos criados no MAK Studio (D-PROD-774): só vão quando a tela diz que algo mudou, com a versão em que foram preenchidos. @param {any} dados */
+const extrasDoCorpo = (dados) => (dados?.extras ? { extras: dados.extras, extras_versao: dados.extras_versao } : {});
+
 /** Corpo de criação: só campos preenchidos (o servidor completa o resto). */
 export const criarParceiro = async (empresaId, dados) => {
   const empresa = exigirEmpresa(empresaId, 'criarParceiro', RESOURCE);
   const corpo = camposAlterados({}, dados, CAMPOS_PARCEIRO.filter((c) => c !== 'ativo'));
   if (!Array.isArray(corpo.papeis)) corpo.papeis = Array.isArray(dados?.papeis) ? dados.papeis : [];
-  return createParceiro({ ...corpo, empresa_id: empresa });
+  return createParceiro({ ...corpo, ...extrasDoCorpo(dados), empresa_id: empresa });
 };
 
 /**
@@ -96,7 +99,7 @@ export const criarParceiro = async (empresaId, dados) => {
  */
 export const atualizarParceiro = async (empresaId, original, dados) => {
   const empresa = exigirEmpresa(empresaId, 'atualizarParceiro', RESOURCE);
-  const corpo = alteracoesDoParceiro(original, dados);
+  const corpo = { ...alteracoesDoParceiro(original, dados), ...extrasDoCorpo(dados) };
   if (!Object.keys(corpo).length) return { alterado: false, registro: original };
   const registro = await updateParceiro(original.id, { empresa_id: empresa, ...corpo });
   return { alterado: true, registro };

@@ -1,5 +1,6 @@
 import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
+import { useGradeComMaisCampos } from "@/hooks/useMaisCampos";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
@@ -49,14 +50,18 @@ function renderCell(item, colunaId) {
 }
 
 export default function TabelaSetores(props) {
+  const grade = useGradeComMaisCampos({ colunas: SETORES_COLUNAS, valor: getSetorFieldValue, celula: renderCell, mais: props.mais });
   return (
     <CadastroBase1Grade
+      key={grade.chave}
       rows={props.setores}
-      columns={SETORES_COLUNAS}
+      columns={grade.colunas}
       storageKey="colunas_largura_setores"
       droppableId="colunas-setores"
-      getFieldValue={getSetorFieldValue}
-      renderCell={renderCell}
+      getFieldValue={grade.valor}
+      renderCell={grade.celula}
+      compararParaOrdenar={props.mais?.comparar}
+      cardsSubtitle={grade.naLinha}
       defaultSortKey="nome"
       emptyText={t("maps.nenhumSetorEncontrado", "Nenhum setor encontrado")}
       isLoading={props.isLoading}

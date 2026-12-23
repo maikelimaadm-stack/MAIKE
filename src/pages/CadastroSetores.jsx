@@ -13,6 +13,8 @@ import TabelaSetores, { SETORES_COLUNAS, getSetorFieldValue } from "@/components
 import FormularioSetor, { FORMULARIO_SETOR_ID } from "@/components/setores/FormularioSetor";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
+import { somarEdicao } from "@/lib/offline/somarEdicao";
 import { t } from "@/lib/i18n";
 
 const SETORES_STORAGE_KEY = "colunas_largura_setores";
@@ -34,6 +36,9 @@ export default function CadastroSetores() {
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
   const prevEmpresaRef = useRef(empresaId);
 
+  // D-PROD-774: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("setor", SETORES_COLUNAS, getSetorFieldValue);
+
   const fetchSetoresPage = useCallback(
     ({ limit, cursor, q }) =>
       listarSetoresPagina(empresaId, {
@@ -46,7 +51,7 @@ export default function CadastroSetores() {
 
   const controller = useCadastroBase1Controller({
     storageKey: SETORES_STORAGE_KEY,
-    columnIds: SETORES_COLUNAS.map((c) => c.id),
+    columnIds: colunas.map((c) => c.id),
     listEnabled: Boolean(empresaId),
     queryKey: ["setores", "page", empresaId],
     offlineEntity: "Setor",
@@ -55,8 +60,8 @@ export default function CadastroSetores() {
     duplicateLabelField: "nome",
     searchPlaceholder: t("maps.buscarSetores", "Buscar setores…"),
     exportFileName: "setores.csv",
-    exportColumns: SETORES_COLUNAS,
-    getExportFieldValue: getSetorFieldValue,
+    exportColumns: colunas,
+    getExportFieldValue: valorDaColuna,
     getRecordTitle: (item) =>
       item?.id ? item.nome || "Setor / fazenda" : t("maps.novoSetorFazenda", "Novo setor / fazenda"),
     getRecordCode: (item) => (item?.sigla ? String(item.sigla) : undefined),
@@ -108,12 +113,9 @@ export default function CadastroSetores() {
     mutationFn: ({ id, data, oldData }) => atualizarSetor(id, data, { registroAnterior: oldData }),
     onSuccess: (updated, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["setores"] });
-      const merged = normalizeSetorForForm({
-        ...(controller.editingItem?.id === id ? controller.editingItem : {}),
-        id,
-        ...data,
-        ...(updated && typeof updated === "object" ? updated : {}),
-      });
+      const antes = { ...somarEdicao(controller.editingItem?.id === id ? controller.editingItem : {}, data), id };
+      // O que o servidor devolve vem inteiro; o que ficou no aparelho pode trazer só o que mudou.
+      const merged = normalizeSetorForForm(updated && typeof updated === "object" ? (updated._isOffline ? somarEdicao(antes, updated) : { ...antes, ...updated }) : antes);
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
       notifySuccess(t("common.sucesso", "Sucesso"), t("maps.setorAtualizado", "Setor atualizado"));
@@ -171,7 +173,7 @@ export default function CadastroSetores() {
       workspaceTitle={t("maps.setoresFazendas", "Setores / fazendas")}
       searchPlaceholder={t("maps.buscarSetores", "Buscar setores…")}
       formId={FORMULARIO_SETOR_ID}
-      columnsForCardsToolbar={SETORES_COLUNAS}
+      columnsForCardsToolbar={colunas}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
@@ -192,10 +194,12 @@ export default function CadastroSetores() {
           initialData={editingForForm}
           onSubmit={controller.handleSubmit}
           onCancel={controller.cancelForm}
+          mais={mais}
         />
       }
-      listSlot={
+      listSlot={colunasProntas ? (
         <TabelaSetores
+          mais={mais}
           setores={controller.visibleRows}
           onEdit={(setor) => controller.handleEdit(normalizeSetorForForm(setor))}
           onDelete={controller.handleRequestDelete}
@@ -212,7 +216,7 @@ export default function CadastroSetores() {
           cardsPerRow={controller.cardsPrefs.cardsPerRow}
           configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
         />
-      }
+      ) : null}
     />
   );
 }

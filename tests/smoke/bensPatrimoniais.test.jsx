@@ -202,10 +202,12 @@ const escolherNoSeletor = async (form, testId, nome) => {
   fireEvent.click(await screen.findByRole('option', { name: nome }));
   await waitFor(() => expect(screen.queryByTestId(`${testId}-painel`)).toBeNull());
 };
-const aba = (nome) => fireEvent.click(screen.getByRole('tab', { name: nome }));
+/** As guias têm número (D-PROD-774), que muda com o Tipo de bem: aqui vale o nome. */
+const guia = (nome) => screen.getAllByRole('tab').find((x) => x.textContent.trim().replace(/^\d+\. /, '') === nome);
+const aba = (nome) => fireEvent.click(guia(nome));
 /** Aceita um Produto no tanque `i` pelo seletor paginado (D-PROD-162). */
 const aceitarProduto = async (form, i, nome) => escolherNoSeletor(form, `bem-tanque-seletor-produto-${i}`, nome);
-const abas = () => screen.getAllByRole('tab').map((t) => t.textContent.trim());
+const abas = () => screen.getAllByRole('tab').map((t) => t.textContent.trim().replace(/^\d+\. /, ''));
 const novo = async () => {
   await screen.findByTestId('bem-nome-b1');
   fireEvent.click(screen.getByRole('button', { name: 'Novo' }));
@@ -292,7 +294,7 @@ describe('Bens — criação (corpo exato)', () => {
     await escolherNoSeletor(form, 'bem-seletor-tipo', /Trator de pneus/);
     expect(backend.chamadas.find((c) => c.path === '/bens-patrimoniais-opcoes/tipos').query).toEqual({ natureza: 'MAQUINA', limit: '50' });
     expect(backend.chamadas.filter((c) => c.path.startsWith('/bens-patrimoniais-opcoes/')).every((c) => c.query.empresa_id === undefined)).toBe(true);
-    expect(screen.queryByRole('tab', { name: 'Medições' })).toBeNull();
+    expect(guia('Medições')).toBeUndefined();
 
     aba('Operação');
     await escolherOpcao(within(form).getByRole('combobox', { name: 'Medidor' }), 'Horímetro');
@@ -456,7 +458,7 @@ describe('Bens — criação (corpo exato)', () => {
     salvar();
     expect(await screen.findByText('Revise os campos destacados.')).toBeTruthy();
     // A validação leva para a aba do primeiro erro (Operação) e marca os campos.
-    expect(screen.getByRole('tab', { name: 'Operação' }).getAttribute('aria-selected')).toBe('true');
+    expect(guia('Operação').getAttribute('aria-selected')).toBe('true');
     expect(within(form).getByText('Escolha o medidor (ou "Sem medidor")')).toBeTruthy();
     expect(within(form).getByTestId('bem-tanque-sem-produto-0')).toBeTruthy();
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });

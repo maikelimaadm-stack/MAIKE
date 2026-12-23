@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
+import SecaoMaisCampos from "@/components/cadastro/base1/SecaoMaisCampos";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
@@ -26,6 +27,7 @@ export default function FormularioSetor({
   toolbarActions = false,
   isSubmitting = false,
   readOnly = false,
+  mais = null,
 }) {
   const embedded = variant === "embedded";
   const [form, setForm] = useState(() => ({
@@ -43,6 +45,7 @@ export default function FormularioSetor({
     ativo: initialData?.ativo !== false,
   }));
   const [invalidFields, setInvalidFields] = useState([]);
+  const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));
 
   const handleChange = (field, value) => {
     const nextValue =
@@ -59,12 +62,14 @@ export default function FormularioSetor({
   const handleSubmit = (e) => {
     e.preventDefault();
     const missingFields = REQUIRED_FIELDS.filter((field) => isEmptyValue(form[field]));
-    if (missingFields.length > 0) {
+    // D-PROD-774: o que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    if (missingFields.length > 0 || !doStudio) {
       setInvalidFields(missingFields);
       notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios."));
       return;
     }
-    onSubmit(form);
+    onSubmit({ ...form, ...doStudio });
   };
 
   const selectClass = `${B1_FIELD_CTL_CLS} appearance-none`;
@@ -289,6 +294,7 @@ export default function FormularioSetor({
           readOnly={readOnly}
         />
       </B1Field>
+      <SecaoMaisCampos mais={mais} registro={initialData ?? null} editando={!readOnly} controle={maisRef} />
       {!toolbarActions ? (
         <div className="col-span-12">
           <CadastroFormActions

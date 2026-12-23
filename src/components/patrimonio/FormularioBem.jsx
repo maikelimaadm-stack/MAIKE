@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
@@ -42,6 +42,8 @@ import { simboloDaEmpresa } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
 export const FORMULARIO_BEM_ID = "formulario-bem-patrimonial-base1";
+/** A guia dos campos criados no MAK Studio. */
+const ABA_MAIS = "mais";
 const FORMULARIO_TIPO_RAPIDO_ID = "formulario-tipo-rapido-bem";
 
 /** D-PROD-202: unidade do "Custo por hora/km" pelo medidor do bem (snapshot na linha de máquina da atividade). */
@@ -184,7 +186,8 @@ function CadastroRapidoTipoBem({ pedido, onFechar, onEscolher }) {
  *   acoesCatalogo?: AcoesCatalogoDoBem,
  *   produtoRecusado?: ProdutoRecusado|null,
  *   onRetirarRecusado?: () => void,
- * }} props
+ *   mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null,
+ * }} props `mais`: os campos criados no MAK Studio (D-PROD-774)
  */
 export default function FormularioBem({
   detalhe = null,
@@ -196,12 +199,16 @@ export default function FormularioBem({
   acoesCatalogo = { criarCatalogo: false, produtosDoTanque: false },
   produtoRecusado = null,
   onRetirarRecusado = undefined,
+  mais = null,
 }) {
   const editando = Boolean(detalhe?.id);
   const [form, setForm] = useState(() => estadoInicialDoBem(editando ? detalhe : duplicarDe, { duplicar: !editando && Boolean(duplicarDe) }));
   const [aba, setAba] = useState(/** @type {string} */ (produtoRecusado ? ABAS_BEM.OPERACAO : ABAS_BEM.IDENTIFICACAO));
   const [erros, setErros] = useState(/** @type {Record<string, string>} */ ({}));
   const [cadastroRapido, setCadastroRapido] = useState(/** @type {{ nome: string, natureza: string } | null} */ (null));
+  const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));
+  // A cópia leva os campos criados, como leva os outros; sem o id, o bloco sabe que o bem ainda vai nascer.
+  const registroDoBloco = useMemo(() => (editando ? detalhe : duplicarDe ? { extras: duplicarDe.extras } : null), [editando, detalhe, duplicarDe]);
   const podeCriarCatalogo = !readOnly && acoesCatalogo.criarCatalogo === true;
 
   // O servidor recusou um Produto aceito (422): a aba dos tanques mostra qual.
@@ -301,13 +308,15 @@ export default function FormularioBem({
     if (readOnly) return;
     const novos = validarBem(form, contexto);
     const chaves = Object.keys(novos);
-    if (chaves.length) {
+    // O que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    if (chaves.length || !doStudio) {
       setErros(novos);
-      setAba(abaDoCampo(chaves[0]));
+      setAba(chaves.length ? abaDoCampo(chaves[0]) : ABA_MAIS);
       notifyWarning(t("common.atencao", "Atenção"), t("inventory.reviseOsCamposDestacados", "Revise os campos destacados."));
       return;
     }
-    onSubmit(formaDoEstado(form, contexto));
+    onSubmit({ ...formaDoEstado(form, contexto), ...doStudio });
   };
 
   /** @type {Array<{ id: string, label: string }>} */
@@ -318,6 +327,8 @@ export default function FormularioBem({
   ];
   if (cap && cap.medidor !== "PROIBIDO") abas.push({ id: ABAS_BEM.OPERACAO, label: t("inventory.operacao", "Operação") });
   abas.push({ id: ABAS_BEM.AQUISICAO, label: t("inventory.aquisicaoEDepreciacao", "Aquisição e depreciação") });
+  if (mais) abas.push({ id: ABA_MAIS, label: t("studio.maisCampos", "Mais campos") });
+  const numeradas = abas.map((a, i) => ({ ...a, label: `${i + 1}. ${a.label}` }));
 
   /** Seletor de opções da EMPRESA (responsável, parceiro, centro de custo). */
   const seletorDaEmpresa = (/** @type {{ rotulo: string, testId: string, recurso: 'responsaveis'|'parceiros'|'centros-custo', campo: 'responsavel'|'proprietario'|'centro_custo', span: number }} */ s) => (
@@ -606,6 +617,7 @@ export default function FormularioBem({
   );
 
   const renderAba = (/** @type {string} */ id) => {
+    if (id === ABA_MAIS) return mais ? <mais.Bloco ref={maisRef} mais={mais} registro={registroDoBloco} editando={!readOnly} /> : null;
     if (id === ABAS_BEM.PROPRIEDADE) return propriedade();
     if (id === ABAS_BEM.CARACTERISTICAS) return caracteristicas();
     if (id === ABAS_BEM.OPERACAO) return operacao();
@@ -632,7 +644,7 @@ export default function FormularioBem({
       <div className="mg-b1-record-form">
         <form id={FORMULARIO_BEM_ID} onSubmit={enviar} className="b1 w-full min-h-0" noValidate data-testid="b1-form" data-densidade={DENSIDADE_BASE1}>
           <Base1PanelTabs
-            tabs={abas}
+            tabs={numeradas}
             value={aba}
             onChange={setAba}
             preferenceKey="bem_patrimonial_form_panels_v1"

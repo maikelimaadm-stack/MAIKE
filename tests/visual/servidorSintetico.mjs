@@ -263,6 +263,58 @@ const semearUsoDoStudio = async () => {
 
 /** O uso como a ficha o oferece. @type {Record<string, string>} */
 const USO = { Combustível: 'Operacional', Defensivo: 'Lavoura', Suplemento: 'Nutrição Animal', Medicamento: 'Produção Animal' };
+const bem = (/** @type {string} */ id, /** @type {number} */ numero, /** @type {string} */ nome, /** @type {string} */ frota, /** @type {string} */ natureza, /** @type {string} */ tipo, /** @type {any} */ extras, /** @type {any} */ mais = {}) => ({
+  ...comum, id, numero: String(numero), nome, codigo_frota: frota, natureza, tipo: { id: `t-${tipo}`, nome: tipo, ativo: true }, propriedade: 'PROPRIO', ativo: true, versao: 1, tanques: [],
+  medidor_tipo: 'HORIMETRO', medidor: { tipo: 'HORIMETRO', leitura_inicial: '1250.0000', leitura_atual: '1300.0000', data_leitura: '2026-11-01' }, extras, ...mais,
+});
+const SEGURADORA = { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL' };
+/** D-PROD-774: as máquinas com os campos criados para elas. */
+const BENS = [
+  bem('b-trator', 1, 'TRATOR TP-02', 'TP-02', 'MAQUINA', 'Trator de pneus', { c_apolice: 'AP-1020', c_seguro: 'o_dia', c_seguradora: SEGURADORA, c_vence: '2027-06-30' }),
+  bem('b-pa', 2, 'PÁ CARREGADEIRA', 'PC-01', 'MAQUINA', 'Pá carregadeira', { c_apolice: 'AP-0877', c_seguro: 'o_venc', c_seguradora: { id: 'f2', rotulo: 'INSUMOS DO VALE' }, c_vence: '2026-09-15' }),
+  bem('b-caminhonete', 3, 'CAMINHONETE', 'UT-04', 'VEICULO', 'Caminhonete', { c_apolice: 'AP-1021', c_seguro: 'o_dia' }, { placa: 'ABC1D23', medidor_tipo: 'ODOMETRO', medidor: { tipo: 'ODOMETRO', leitura_inicial: '42000.0000', leitura_atual: '48500.0000', data_leitura: '2026-11-01' } }),
+  bem('b-rocadeira', 4, 'ROÇADEIRA', 'RC-03', 'IMPLEMENTO', 'Roçadeira', {}, { medidor_tipo: null, medidor: null }),
+];
+/** D-PROD-774: Parceiros, Setores e Depósitos, cada um com os campos que uma fazenda criaria. */
+const OUTROS_CADASTROS = [
+  {
+    alvo: 'parceiro', nome: 'Parceiros', caminho: '/parceiros', emPaginas: true,
+    campos: [
+      { id: 'c_banco', tipo: 'texto_curto', rotulo: 'Chave Pix' },
+      { id: 'c_prazo', tipo: 'lista', rotulo: 'Prazo combinado', opcoes: [{ id: 'o_30', rotulo: '30 dias' }, { id: 'o_60', rotulo: '60 dias' }] },
+      { id: 'c_desde', tipo: 'data', rotulo: 'Parceiro desde' },
+    ],
+    linhas: [
+      { ...comum, id: 'pa-1', numero_cadastro: '1', nome: 'AGROPECUÁRIA CENTRAL', tipo_pessoa: 'Jurídica', papeis: ['FORNECEDOR'], cidade: 'CUIABÁ', estado: 'MT', extras: { c_banco: 'contato@exemplo.com', c_prazo: 'o_30', c_desde: '2024-03-01' } },
+      { ...comum, id: 'pa-2', numero_cadastro: '2', nome: 'INSUMOS DO VALE', tipo_pessoa: 'Jurídica', papeis: ['FORNECEDOR'], cidade: 'RONDONÓPOLIS', estado: 'MT', extras: { c_banco: 'vendas@exemplo.com', c_prazo: 'o_60' } },
+      { ...comum, id: 'pa-3', numero_cadastro: '3', nome: 'TRANSPORTES RIO CLARO', tipo_pessoa: 'Jurídica', papeis: ['TRANSPORTADORA'], cidade: 'SINOP', estado: 'MT', extras: {} },
+    ],
+  },
+  {
+    alvo: 'setor', nome: 'Setores', caminho: '/setores',
+    campos: [
+      { id: 'c_energia', tipo: 'lista', rotulo: 'Energia', opcoes: [{ id: 'o_rede', rotulo: 'Rede' }, { id: 'o_solar', rotulo: 'Solar' }] },
+      { id: 'c_matricula', tipo: 'texto_curto', rotulo: 'Matrícula do imóvel' },
+      { id: 'c_vistoria', tipo: 'data', rotulo: 'Última vistoria' },
+    ],
+    linhas: [
+      { ...comum, id: 'se-1', numero_setor: 1, nome: 'SEDE', sigla: 'SED', tipo: 'Próprio', responsavel: 'JOÃO', endereco: 'ESTRADA DO RIO, KM 12', cidade: 'CUIABÁ', estado: 'MT', area_total: 820, extras: { c_energia: 'o_rede', c_matricula: 'M-4410', c_vistoria: '2026-10-05' } },
+      { ...comum, id: 'se-2', numero_setor: 2, nome: 'RETIRO NORTE', sigla: 'RNO', tipo: 'Arrendado', responsavel: 'PEDRO', endereco: 'ESTRADA DO RIO, KM 30', cidade: 'CUIABÁ', estado: 'MT', area_total: 460, extras: { c_energia: 'o_solar', c_matricula: 'M-5102' } },
+    ],
+  },
+  {
+    alvo: 'local_estoque', nome: 'Locais de Estoque', caminho: '/locais-estoque',
+    campos: [
+      { id: 'c_chave', tipo: 'texto_curto', rotulo: 'Quem tem a chave' },
+      { id: 'c_coberto', tipo: 'lista', rotulo: 'Cobertura', opcoes: [{ id: 'o_sim', rotulo: 'Coberto' }, { id: 'o_nao', rotulo: 'A céu aberto' }] },
+      { id: 'c_limpeza', tipo: 'data', rotulo: 'Última limpeza' },
+    ],
+    linhas: [
+      { ...comum, empresa_id: null, id: 'lo-1', numero_local: 1, nome: 'GALPÃO SEDE', capacidade: '500 SACAS', extras: { c_chave: 'JOÃO', c_coberto: 'o_sim', c_limpeza: '2026-11-03' } },
+      { ...comum, empresa_id: null, id: 'lo-2', numero_local: 2, nome: 'TANQUE DE DIESEL', capacidade: '15.000 L', extras: { c_chave: 'PEDRO', c_coberto: 'o_nao' } },
+    ],
+  },
+];
 /** D-PROD-749: campos criados em Produtos, como na imagem aprovada. */
 const semearCampos = async () => {
   const studio = criarServidorDoStudio({ agora: AGORA, cadastros: { parceiro: { f1: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL', ativo: true, dados: {}, listas: {} }, f2: { id: 'f2', rotulo: 'INSUMOS DO VALE', ativo: true, dados: {}, listas: {} } } } });
@@ -280,12 +332,22 @@ const semearCampos = async () => {
   // As listas da ficha: sem elas, os campos do sistema apareceriam vazios na foto.
   const lista = (/** @type {string} */ campo) => [...new Set(PRODUTOS.map((p) => p[campo]))].map((nome, i) => ({ ...comum, id: `${campo}-${i}`, nome, sigla: nome, descricao: nome, ativo: true, status: 'Ativo' }));
   const listas = { '/categorias': lista('categoria'), '/marcas': { items: lista('marca'), next_cursor: null, has_more: false, total: 3, limit: 500 }, '/unidades-medida': [['L', 'LITRO'], ['KG', 'QUILO'], ['UN', 'UNIDADE']].map(([sigla, descricao]) => ({ ...comum, id: `u-${sigla}`, sigla, descricao, ativo: true })) };
-  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? produtos(req)) };
+  await studio.semearExtensao('bem_patrimonial', 'Bens Patrimoniais', [
+    { id: 'c_apolice', tipo: 'texto_curto', rotulo: 'Número da apólice' },
+    { id: 'c_seguro', tipo: 'lista', rotulo: 'Situação do seguro', opcoes: [{ id: 'o_dia', rotulo: 'Em dia' }, { id: 'o_venc', rotulo: 'Vencido' }] },
+    { id: 'c_seguradora', tipo: 'vinculo', rotulo: 'Seguradora', alvo: 'parceiro' },
+    { id: 'c_vence', tipo: 'data', rotulo: 'Seguro vence em' },
+  ]);
+  const bens = studio.cadastroComExtras('bem_patrimonial', '/bens-patrimoniais', BENS, { emPaginas: true });
+  for (const c of OUTROS_CADASTROS) await studio.semearExtensao(c.alvo, c.nome, c.campos);
+  const outros = OUTROS_CADASTROS.map((c) => studio.cadastroComExtras(c.alvo, c.caminho, c.linhas, { emPaginas: c.emPaginas }));
+  const dosOutros = async (/** @type {any} */ req) => { for (const r of outros) { const x = await r(req); if (x) return x; } return null; };
+  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? (await produtos(req)) ?? (await bens(req)) ?? dosOutros(req)) };
 };
 
 /**
  * Um estado por página aberta, para um teste não ver o que o outro fez.
- * @param {{ comStudio?: boolean | 'em-uso' | 'campos' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados em Produtos
+ * @param {{ comStudio?: boolean | 'em-uso' | 'campos' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados nos cinco cadastros
  */
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
   const automacoes = comStudio === true ? semearAutomacoes() : null;

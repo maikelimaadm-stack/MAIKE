@@ -132,7 +132,7 @@ const montar = async () => {
 const mutacoes = () => backend.chamadas.filter((c) => c.method !== 'GET');
 const pedidosDeProdutos = () => backend.chamadas.filter((c) => c.path === '/bens-patrimoniais-opcoes/produtos');
 const salvar = () => fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-const aba = (nome) => fireEvent.click(screen.getByRole('tab', { name: nome }));
+const aba = (nome) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^\\d+\\. ${nome}$`) }));
 const escolherNoSeletor = async (form, testId, nome) => {
   fireEvent.click(within(form).getByTestId(testId));
   fireEvent.click(await screen.findByRole('option', { name: nome }));

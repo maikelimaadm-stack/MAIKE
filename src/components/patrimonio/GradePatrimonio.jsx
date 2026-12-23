@@ -1,6 +1,7 @@
 import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
+import { useGradeComMaisCampos } from "@/hooks/useMaisCampos";
 
 /**
  * @typedef {{
@@ -18,9 +19,11 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
  * composição de `TabelaNaturezas`, com as colunas da definição de cada tela.
  * Código em fonte mono e nome com `data-testid` estável (`<prefixo>-nome-<id>`).
  *
- * @param {{ definicao: DefinicaoGradePatrimonio } & Record<string, any>} props
+ * D-PROD-774: `mais` são os campos criados no MAK Studio (só em Bens).
+ *
+ * @param {{ definicao: DefinicaoGradePatrimonio, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null } & Record<string, any>} props
  */
-export default function GradePatrimonio({ definicao, ...props }) {
+export default function GradePatrimonio({ definicao, mais = null, ...props }) {
   const renderCell = (item, colId) => {
     if (colId === "codigo" || colId === "numero") {
       return (
@@ -38,15 +41,19 @@ export default function GradePatrimonio({ definicao, ...props }) {
     }
     return definicao.getFieldValue(item, colId) || "–";
   };
+  const grade = useGradeComMaisCampos({ colunas: definicao.colunas, valor: definicao.getFieldValue, celula: renderCell, mais });
 
   return (
     <CadastroBase1Grade
+      key={grade.chave}
       rows={props.rows}
-      columns={/** @type {any[]} */ (definicao.colunas)}
+      columns={grade.colunas}
       storageKey={definicao.storageKey}
       droppableId={definicao.droppableId}
-      getFieldValue={definicao.getFieldValue}
-      renderCell={renderCell}
+      getFieldValue={grade.valor}
+      renderCell={grade.celula}
+      compararParaOrdenar={mais?.comparar}
+      cardsSubtitle={grade.naLinha}
       defaultSortKey={definicao.defaultSortKey ?? "nome"}
       emptyText={props.emptyText}
       isLoading={props.isLoading}
