@@ -300,14 +300,15 @@ describe('automação com condição', () => {
     await perguntar('quando entrar um pedido, deixa a entrega pronta');
     const [v, pedidos] = [ia.voltou(0), ia.voltou(1)];
     assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO && ia.tamanho(1) < MAX_RESULTADO_CHARS_PADRAO, `${ia.tamanho(0)} ${ia.tamanho(1)}`);
-    const nasceu = v.fatos.find((f) => f.registro_de?.includes(F));
-    assert.ok(nasceu, JSON.stringify(v.fatos.slice(-4)));
-    assert.equal(v.lancamentos_que_deixa_prontos.find((o) => o.id === OP).nome, 'Lançar em Entregas');
-    assert.match(v.lancamentos_que_deixa_prontos.find((o) => o.id === `studio.${assinado}.criar`).nao_da_porque, /Foto do bem.*na tela/);
+    // Com três controles já não cabe por extenso: cada um vai numa linha (D-PROD-833).
+    const linha = (chave, id) => v[chave].find((l) => l.startsWith(id));
+    assert.match(linha('fatos', F), /\(criado\|alterado\|excluido\): Pedidos/);
+    assert.match(linha('lancamentos_que_deixa_prontos', OP), /: Lançar em Entregas$/);
+    assert.match(linha('lancamentos_que_deixa_prontos', `studio.${assinado}.criar`), /nao_da_porque.*Foto do bem.*na tela/);
     assert.match(JSON.stringify(pedidos.campos_do_lancamento), /c_quem\*: Quem recebe.*o_aberta=Aberta/);
 
     const { volta, acao } = await cartao('automacao', [
-      { op: 'definir_dados', dados: { nome: 'Entrega do pedido' } }, { op: 'quando_acontecer', fatos: [nasceu.id] }, { op: 'olhar_dados', fonte: F, so_do_fato: true },
+      { op: 'definir_dados', dados: { nome: 'Entrega do pedido' } }, { op: 'quando_acontecer', fatos: [`${F}.criado`] }, { op: 'olhar_dados', fonte: F, so_do_fato: true },
       { op: 'propor', proposta: { titulo: 'Entrega de {c_cliente}', operacao: OP, corpo: { c_quem: { texto: '{c_cliente}' }, c_dia: { hoje: true }, c_situacao: 'o_aberta' } } },
     ]);
     assert.equal(volta.proposto, true, JSON.stringify(volta));

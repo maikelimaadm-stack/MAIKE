@@ -190,6 +190,7 @@ export const reduzirResultado = (valor, max) => {
   if (json.length <= max) return json;
   /** @type {any} */
   let copia = JSON.parse(json);
+  let raizCortada = false;
   /** Todas as listas, da mais longa (em texto) para a mais curta. */
   const listas = () => {
     /** @type {Array<{ dono: any, chave: string | number, tamanho: number }>} */
@@ -209,10 +210,13 @@ export const reduzirResultado = (valor, max) => {
     const [maior] = listas();
     if (!maior) break;
     const lista = maior.dono === null ? copia : maior.dono[maior.chave];
-    const fica = Math.floor(lista.length / 2);
+    const fica = Math.floor(lista.length * 0.8);
     const cortada = lista.slice(0, fica);
-    const nota = { cortado: true, vieram: fica, total: lista.length };
-    if (maior.dono === null) copia = { itens: cortada, ...nota };
+    // Cortada mais de uma vez, o total continua sendo o de verdade.
+    const daRaiz = maior.dono === copia && maior.chave === 'itens' && raizCortada;
+    const nota = { cortado: true, vieram: fica, total: (daRaiz ? copia : maior.dono?.[`${String(maior.chave)}_corte`])?.total ?? lista.length };
+    if (maior.dono === null) { copia = { itens: cortada, ...nota }; raizCortada = true; }
+    else if (daRaiz) copia = { ...copia, itens: cortada, ...nota };
     else if (Array.isArray(maior.dono)) maior.dono[maior.chave] = cortada;
     else {
       maior.dono[maior.chave] = cortada;
@@ -220,10 +224,11 @@ export const reduzirResultado = (valor, max) => {
     }
     json = JSON.stringify(copia);
   }
-  if (json.length > max) {
-    // Sobrou texto longo: encurta cada texto (continua JSON válido).
+  // Sobrou texto longo (o procedimento inteiro): fica o maior começo de cada texto que ainda cabe, e continua JSON válido.
+  for (const teto of [0.9, 0.75, 0.6, 0.4, 0.2, 0.1].map((f) => Math.floor(max * f)).concat(500)) {
+    if (json.length <= max) break;
     const encurtar = (/** @type {any} */ v) => {
-      if (typeof v === 'string') return v.length > 500 ? `${v.slice(0, 500)}…` : v;
+      if (typeof v === 'string') return v.length > teto ? `${v.slice(0, teto)}… (texto cortado)` : v;
       if (Array.isArray(v)) return v.map(encurtar);
       if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, encurtar(x)]));
       return v;

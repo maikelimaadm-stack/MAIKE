@@ -53,7 +53,7 @@ import { validarEntrada } from '../assistenteFiltros.js';
  *   alteracoes: readonly AlteracaoDeclarada[],
  *   vazia: () => Definicao,
  *   normalizar?: (alteracoes: any[]) => any[],
- *   completar?: (definicao: Definicao, alteracoes: any[], registro?: any) => { alteracoes: any[], problemas?: Problema[] },
+ *   completar?: (definicao: Definicao, alteracoes: any[], registro: any, ctx: ContextoDoConstrutor) => { alteracoes: any[], problemas?: Problema[] } | Promise<{ alteracoes: any[], problemas?: Problema[] }>,
  *   aplicar: (definicao: Definicao, alteracoes: any[], registro?: any) => { ok: true, definicao: Definicao } | { ok: false, problemas: Problema[] },
  *   conferir: (definicao: Definicao, ctx: ContextoDoConstrutor) => { problemas: Problema[] } | Promise<{ problemas: Problema[] }>,
  *   copiar?: (definicao: Definicao, id: string) => { definicao: Definicao, fora?: string[], fica?: string },

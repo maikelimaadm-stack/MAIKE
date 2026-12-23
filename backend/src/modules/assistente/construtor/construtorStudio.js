@@ -84,7 +84,7 @@ const parametroParaIA = (k, x, deVerdade) => `${k}${x.obrigatorio || (x.para_lan
 /** @param {any} peca @param {boolean} modulo */
 const vocabularioCom = (peca, modulo) => (/** @type {any} */ ctx) => {
   const v = peca.vocabulario(ctx);
-  const jaExistem = ctx.existem.filter((/** @type {any} */ d) => d.tipo === peca.tipo).slice(0, 60).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
+  const jaExistem = ctx.existem.filter((/** @type {any} */ d) => d.tipo === peca.tipo).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
   if (!modulo) return { como_escrever: COMO_ESCREVER_O_APLICATIVO, icones: CATALOGO_DO_MAIKE.icones, modulos: [...ctx.modulos].map(([id, m]) => ({ id, nome: m.nome, publicado: m.publicado })), telas: v.telas, ja_existem: jaExistem, nao_da: [NAO_PUBLICA] };
   return {
     como_escrever: COMO_ESCREVER_DO_MODULO,
