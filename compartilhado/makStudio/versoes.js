@@ -62,7 +62,7 @@ const PARTES = Object.freeze({
   nome: 'o nome', nome_plural: 'o nome no plural', descricao: 'a descrição', icone: 'o ícone', categoria: 'a categoria', traducoes: 'as traduções', titulo: 'o título do registro', telas: 'as telas',
   itens: 'os módulos do aplicativo', tela_inicial: 'a tela inicial', acoes_rapidas: 'as ações rápidas', plataformas: 'as plataformas', funcionamento: 'o funcionamento sem internet',
 });
-const PARTES_COM_EFEITO = Object.freeze({ fluxo: 'a confirmação e a aprovação', regras: 'as regras', integracoes: 'as integrações', grupos_acesso: 'os grupos de acesso', offline: 'o uso sem internet' });
+const PARTES_COM_EFEITO = Object.freeze({ regras: 'as regras', integracoes: 'as integrações', grupos_acesso: 'os grupos de acesso', offline: 'o uso sem internet' });
 
 /** @param {Record<string, any>|null|undefined} antes @param {Record<string, any>} depois @returns {Mudanca[]} */
 export const compararVersoes = (antes, depois) => {
@@ -72,6 +72,10 @@ export const compararVersoes = (antes, depois) => {
   const comuns = ordem(depois).filter((/** @type {string} */ id) => ordem(antes).includes(id));
   if (!iguais(ordem(antes).filter((/** @type {string} */ id) => comuns.includes(id)), comuns)) m.push({ nivel: 'livre', codigo: 'ordem', campo: null, mensagem: 'muda a ordem dos campos' });
   for (const [k, nome] of Object.entries(PARTES)) if (!iguais(antes[k], depois[k])) m.push({ nivel: 'livre', codigo: k, campo: null, mensagem: `muda ${nome}`, ...(typeof depois[k] === 'string' ? { de: antes[k], para: depois[k] } : {}) });
+  // As etapas moram no fluxo e são outra coisa: mudar uma não é mudar a aprovação.
+  const [{ etapas: eram, ...fluxoAntes }, { etapas: sao, ...fluxoDepois }] = [antes.fluxo ?? {}, depois.fluxo ?? {}];
+  if (!iguais(eram, sao)) m.push({ nivel: 'atencao', codigo: 'etapas', campo: null, mensagem: 'muda as etapas do processo' });
+  if (!iguais(fluxoAntes, fluxoDepois)) m.push({ nivel: 'atencao', codigo: 'fluxo', campo: null, mensagem: 'muda a confirmação e a aprovação' });
   for (const [k, nome] of Object.entries(PARTES_COM_EFEITO)) if (!iguais(antes[k], depois[k])) m.push({ nivel: 'atencao', codigo: k, campo: null, mensagem: `muda ${nome}` });
   return m;
 };

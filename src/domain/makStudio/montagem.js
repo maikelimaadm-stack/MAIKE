@@ -3,123 +3,61 @@
  * formulário e o que vem de um cadastro ligado. Aqui só se traduz a escolha da pessoa para as alterações da lista
  * fechada e de volta; quem confere e calcula é o motor de sempre.
  */
-import { formatarNumero } from '@/lib/dinheiroDecimal';
 import { t } from '@/lib/i18n';
+import { operadoresDoCampo } from './condicao';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
-import { novoIdDe } from '../../../compartilhado/makStudio/constantes.js';
+import { novoIdDe, semAcento } from '../../../compartilhado/makStudio/constantes.js';
 import { camposVivos, dependenciasDosCampos } from '../../../compartilhado/makStudio/definicao.js';
-import { campoNoMotor, motorDe } from '../../../compartilhado/makStudio/motor.js';
-import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo } from '../../../compartilhado/makStudio/tipos.js';
-import { lerGrandeza } from '../../../compartilhado/plataforma/grandezas.js';
+import { motorDe } from '../../../compartilhado/makStudio/motor.js';
 
-/** Casas que um número fixo da conta aceita, e as partes inteiras de qualquer número escrito aqui. */
-export const CASAS_DA_CONTA = 8;
-export const INTEIROS_NA_TELA = 14;
-/** Dá para mostrar e guardar de volta igual? O que não dá fica como está, em vez de sair arredondado. @param {string} n @param {number} casas */
-const cabeNaTela = (n, casas) => { const m = /^-?(\d+)(?:\.(\d+))?$/.exec(n); return m !== null && m[1].length <= INTEIROS_NA_TELA && (m[2] ?? '').replace(/0+$/, '').length <= casas; };
+export * from './condicao';
+export * from './conta';
 
 /** @typedef {Record<string, any>} Campo */
-/** @typedef {{ sinal: string, campo: string, numero: string }} Parcela `campo` vazio = um número escrito (`numero`, com ponto) */
 
-/* ── A conta ─────────────────────────────────────────────────────────────────────────────────────────────── */
+/* ── O que uma conta e uma condição podem citar ─────────────────────────────────────────────────────────── */
 
-export const SINAIS = Object.freeze({ multiplicar: '×', dividir: '÷', somar: '+', subtrair: '−' });
-export const LIMITE_DE_PARCELAS = 6;
-/** @returns {Parcela[]} */
-export const contaVazia = () => [{ sinal: '', campo: '', numero: '' }, { sinal: 'multiplicar', campo: '', numero: '' }];
-
-/** Os números que entram numa conta. Fica de fora o próprio campo e o que já depende dele, que fecharia um círculo. @param {Campo} def @param {string} [id] */
-export const camposParaConta = (def, id) => {
+/** Os campos que o campo `id` pode citar. Fica de fora ele mesmo e o que já depende dele, que fecharia um círculo. @param {Campo} def @param {string} [id] */
+const camposQuePodeCitar = (def, id) => {
   const vivos = camposVivos(def);
+  if (!id) return vivos;
   const deps = dependenciasDosCampos(vivos);
   const chega = (/** @type {string} */ de, /** @type {Set<string>} */ vistos = new Set()) => de === id || (deps[de] ?? []).some((/** @type {string} */ d) => !vistos.has(d) && chega(d, vistos.add(d)));
-  return vivos.filter((c) => tipoDe(c.tipo)?.base === 'numero' && !(id && chega(c.id)));
+  return vivos.filter((c) => !chega(c.id));
 };
-/** As parcelas na ordem da tela viram a árvore do motor: cada sinal age sobre tudo o que veio antes. @param {readonly Parcela[]} parcelas */
-export const arvoreDaConta = (parcelas) => parcelas.reduce((/** @type {any} */ antes, p) => {
-  const no = p.campo ? { campo: p.campo } : { valor: p.numero };
-  return antes ? { op: p.sinal, args: [antes, no] } : no;
-}, null);
+/** Campos de que outro pode depender. @param {Campo} def @param {string} [menos] */
+export const camposDaCondicao = (def, menos) => camposQuePodeCitar(def, menos).filter((c) => operadoresDoCampo(c).length > 0);
+/** O que entra numa conta: os números e as datas, e o resto para o "se". @param {Campo} def @param {string} [id] */
+export const camposParaConta = camposDaCondicao;
 
-/** A árvore como parcelas, ou `null` quando ela diz algo que esta tela não monta (total de itens, condição, conversão…). @param {any} arvore @returns {Parcela[]|null} */
-export const parcelasDaConta = (arvore) => {
-  const folha = (/** @type {any} */ no, /** @type {string} */ sinal) => {
-    if (typeof no?.campo === 'string' && Object.keys(no).length === 1) return { sinal, campo: no.campo, numero: '' };
-    if (typeof no?.valor === 'string' && Object.keys(no).length === 1 && cabeNaTela(no.valor, CASAS_DA_CONTA)) return { sinal, campo: '', numero: no.valor };
-    return null;
-  };
-  if (!Object.hasOwn(SINAIS, String(arvore?.op)) || !Array.isArray(arvore.args) || arvore.args.length < 2) return null;
-  const [primeiro, ...outros] = arvore.args;
-  const inicio = folha(primeiro, '') ? [folha(primeiro, '')] : parcelasDaConta(primeiro);
-  const resto = outros.map((/** @type {any} */ no) => folha(no, arvore.op));
-  if (!inicio || resto.includes(null) || inicio.length + resto.length > LIMITE_DE_PARCELAS) return null;
-  return /** @type {Parcela[]} */ ([...inicio, ...resto]);
-};
+/* ── O campo entre os outros ─────────────────────────────────────────────────────────────────────────────── */
 
-/** "(Peso bruto − Tara) × Preço": o parêntese aparece quando a ordem da escola daria outro resultado. @param {any} arvore @param {readonly Campo[]} campos @returns {string} */
-export const contaEmPalavras = (arvore, campos) => {
-  const parcelas = parcelasDaConta(arvore);
-  if (!parcelas) return t('studio.contaPropria', 'conta própria');
-  const forte = (/** @type {string} */ s) => s === 'multiplicar' || s === 'dividir';
-  return parcelas.reduce((texto, p, i) => {
-    const nome = p.campo ? String(campos.find((c) => c.id === p.campo)?.rotulo ?? t('studio.campoRetirado', 'campo retirado')) : formatarNumero(p.numero, { casasMax: CASAS_DA_CONTA });
-    if (!i) return nome;
-    const anterior = parcelas[i - 1].sinal;
-    return `${forte(p.sinal) && anterior && !forte(anterior) ? `(${texto})` : texto} ${SINAIS[/** @type {keyof typeof SINAIS} */ (p.sinal)]} ${nome}`;
-  }, '');
-};
+/** Outro campo em uso com o mesmo nome: na lista, na planilha e na conversa, dois iguais não se distinguem. @param {Campo} def @param {string} nome @param {string} [id] */
+export const campoComONome = (def, nome, id) => camposVivos(def).find((c) => c.id !== id && semAcento(c.rotulo) === semAcento(nome));
 
 /**
- * O que a conta mede: dinheiro, volume em m³… É o motor quem diz, a partir dos campos citados.
- * @param {any} arvore @param {readonly Campo[]} campos @returns {{ problema: string } | { grandeza: any, unidade: string|null }}
+ * Quem usa um valor restrito fica restrito também, e quem já dependia dele vai junto: senão o valor escaparia pela conta ou
+ * pela condição. @param {Campo} def @param {Campo} campo como vai ficar @returns {{ problema: string } | { grupos: Record<string, string> }} o grupo de cada campo que passa a ter um
  */
-export const medidaDaConta = (arvore, campos) => {
-  const r = /** @type {any} */ (motorDe([...campos]).conferirFormula(arvore));
-  if (!r.ok) return { problema: r.erros.some((/** @type {any} */ e) => e.codigo === 'UNIDADE_INCOMPATIVEL') ? t('studio.medidasDiferentes', 'Esses campos medem coisas diferentes e não se somam. Troque o sinal ou o campo.') : r.erros[0]?.mensagem ?? t('studio.contaInvalida', 'Esta conta não fecha.') };
-  const chaves = Object.entries(r.grandeza ?? {});
-  if (!chaves.length) return { grandeza: null, unidade: null };
-  if (chaves.length > 1 || chaves[0][1] !== 1) return { grandeza: r.grandeza, unidade: null };
-  const [chave] = chaves[0];
-  // A unidade fica escrita como está no campo de onde ela veio ("m³", e não "m3").
-  const origem = campos.find((c) => {
-    const g = grandezaDoCampo(/** @type {any} */ (c));
-    if (typeof g !== 'string') return false;
-    try { return Object.keys(lerGrandeza(g, unidadeDoCampo(/** @type {any} */ (c)) ?? undefined))[0] === chave; } catch { return false; }
-  });
-  const [grandeza, unidade] = chave.split(':');
-  return { grandeza, unidade: origem?.unidade ?? unidade ?? null };
-};
-
-/* ── Quando o campo aparece ──────────────────────────────────────────────────────────────────────────────── */
-
-const NOME_DO_OPERADOR = {
-  get igual() { return t('studio.for', 'For'); }, get diferente() { return t('studio.naoFor', 'Não for'); },
-  get maior() { return t('studio.estiverAcimaDe', 'Estiver acima de'); }, get menor() { return t('studio.estiverAbaixoDe', 'Estiver abaixo de'); },
-  get nao_vazio() { return t('studio.estiverPreenchido', 'Estiver preenchido'); }, get vazio() { return t('studio.estiverSemPreencher', 'Estiver sem preencher'); },
-};
-/** Que comparações fazem sentido para o campo, na ordem da lista. @param {Campo|undefined} c @returns {Array<{ value: string, label: string }>} */
-export const operadoresDoCampo = (c) => {
-  // O que o motor não lê (período, posição no mapa) não serve de condição.
-  if (!c || !campoNoMotor(c)) return [];
-  const base = tipoDe(c.tipo)?.base;
-  const ops = base === 'logico' ? ['igual'] : base === 'opcao' ? ['igual', 'diferente', 'nao_vazio', 'vazio'] : base === 'numero' ? ['maior', 'menor', 'igual', 'nao_vazio', 'vazio'] : base === 'opcoes' || base === 'arquivos' || base === 'linhas' ? [] : ['nao_vazio', 'vazio'];
-  return ops.map((value) => ({ value, label: NOME_DO_OPERADOR[/** @type {keyof typeof NOME_DO_OPERADOR} */ (value)] }));
-};
-export const semValor = (/** @type {string} */ op) => op === 'vazio' || op === 'nao_vazio';
-/** Campos de que outro pode depender. @param {Campo} def @param {string} [menos] */
-export const camposDaCondicao = (def, menos) => camposVivos(def).filter((c) => c.id !== menos && operadoresDoCampo(c).length > 0);
-
-/** A condição como a tela a mostra; `null` = é mais do que ela monta. @param {any} cond @param {readonly Campo[]} campos @returns {{ campo: string, op: string, valor: string }|null} */
-export const escolhaDaCondicao = (cond, campos) => {
-  const c = campos.find((x) => x.id === cond?.campo);
-  if (!c || !operadoresDoCampo(c).some((o) => o.value === cond.op) || (cond.valor !== undefined && typeof cond.valor === 'object')) return null;
-  if (tipoDe(c.tipo)?.base === 'numero' && !semValor(cond.op) && !cabeNaTela(String(cond.valor), casasDoCampo(/** @type {any} */ (c)))) return null;
-  return { campo: c.id, op: cond.op, valor: semValor(cond.op) ? '' : typeof cond.valor === 'boolean' ? (cond.valor ? 'sim' : 'nao') : String(cond.valor ?? '') };
-};
-/** @param {{ campo: string, op: string, valor: any }} f `valor` já lido: número com ponto, id da opção, "sim"/"nao" @param {readonly Campo[]} campos */
-export const condicaoEscolhida = (f, campos) => {
-  if (semValor(f.op)) return { campo: f.campo, op: f.op };
-  return { campo: f.campo, op: f.op, valor: tipoDe(campos.find((c) => c.id === f.campo)?.tipo)?.base === 'logico' ? f.valor === 'sim' : f.valor };
+export const gruposHerdados = (def, campo) => {
+  const campos = [...camposVivos(def).filter((c) => c.id !== campo.id), campo];
+  const motor = motorDe(campos);
+  const deps = dependenciasDosCampos(campos);
+  const citados = (/** @type {Campo} */ c) => [...(deps[c.id] ?? []), ...(c.obrigatorio_se === undefined ? [] : motor.conferirCondicao(c.obrigatorio_se).dependencias)];
+  /** @type {Record<string, string>} */
+  const grupos = {};
+  const grupoDe = (/** @type {string} */ id) => grupos[id] ?? campos.find((c) => c.id === id)?.grupo_acesso;
+  const fila = [campo];
+  for (const c of fila) {
+    const deles = new Set(citados(c).map(grupoDe).filter(Boolean));
+    const meu = grupoDe(c.id);
+    if (!deles.size || (deles.size === 1 && deles.has(meu))) continue;
+    if (deles.size > 1 || meu) return { problema: t('studio.gruposDiferentes', '"{{campo}}" juntaria campos que são de grupos de acesso diferentes. Use campos do mesmo grupo.', { campo: c.rotulo }) };
+    if ((def.titulo ?? []).includes(c.id)) return { problema: t('studio.nomeDoRegistroRestrito', '"{{campo}}" faz parte do nome do registro, que todos veem, e não pode depender de um campo restrito.', { campo: c.rotulo }) };
+    [grupos[c.id]] = deles;
+    fila.push(...campos.filter((x) => citados(x).includes(c.id)));
+  }
+  return { grupos };
 };
 
 /* ── As partes do formulário ─────────────────────────────────────────────────────────────────────────────── */

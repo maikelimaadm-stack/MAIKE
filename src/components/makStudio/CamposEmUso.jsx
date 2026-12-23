@@ -7,6 +7,8 @@ import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { useCelular } from "@/components/common/MobileSheet";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
+import CampoDeAssinatura from "./CampoDeAssinatura";
+import { CodigoEmUso, PontoEmUso } from "./PontoECodigo";
 import { valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { CHAVE_DO_USO, prepararFoto, usoDoStudio } from "@/services/usoDoStudioService";
 import { ACOES_DO_MODELO } from "@/lib/base1/modeloMobile";
@@ -22,8 +24,8 @@ import { t } from "@/lib/i18n";
 /** @typedef {import("@/services/usoDoStudioService").Disponivel} Disponivel @typedef {import("@/services/usoDoStudioService").Quem} Quem */
 /**
  * @typedef {{ modulo: Disponivel, quem: Quem, registroId: string|null, valores: Record<string, any>, novas: Map<string, Blob>,
- *   aoIncluirFoto: (arquivo: { arquivo_id: string, mime: string, conteudo: Blob }) => void }} EmUso
- *   `novas`: as fotos escolhidas agora, que ainda não foram salvas
+ *   aoIncluirFoto: (arquivo: { arquivo_id: string, mime: string, conteudo: Blob }) => void, abrirLigado?: ((moduloId: string, registroId: string) => void)|null, abrem?: ReadonlySet<string> }} EmUso
+ *   `novas`: as fotos escolhidas agora, que ainda não foram salvas; `abrirLigado`: leva a um registro de outro módulo; `abrem`: os módulos que esta pessoa usa
  */
 const Camera = ICONE_DA_ACAO.tirarFoto.web;
 const Tirar = ICONE_DA_ACAO.fechar.web;
@@ -32,6 +34,29 @@ const CTL = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case");
 /** Quantas opções a janela de marcar várias mostra. */
 const MAIS_OPCOES = 200;
 const rotuloDaOpcao = (/** @type {any} */ o) => String(o?.rotulo ?? "");
+
+/**
+ * O registro de outro módulo criado, que abre com um toque; com vários, primeiro se escolhe qual. @param {{ campo: any, aoAbrir: (id: string) => void }} props
+ */
+function RegistroLigado({ campo, aoAbrir }) {
+  const celular = useCelular();
+  const [qual, setQual] = useState(false);
+  const lugar = useRef(/** @type {HTMLDivElement|null} */ (null));
+  const escolhidos = /** @type {Array<{ id: string, rotulo: string }>} */ (Array.isArray(campo.valor) ? campo.valor : [campo.valor]);
+  const texto = valorNoRegistro(campo, campo.valor);
+  const abrir = () => (escolhidos.length > 1 ? setQual(true) : aoAbrir(escolhidos[0].id));
+  const comum = { "data-testid": `uso-${campo.id}`, "aria-label": t("studio.abrirLigado", "{{campo}}: abrir {{nome}}", { campo: campo.rotulo, nome: texto }) };
+  return (
+    <>
+      {celular ? <B1Linha rotulo={campo.rotulo} valor={texto} seta="abrir" aoTocar={abrir} linhaRef={lugar} testId={`uso-${campo.id}`} aria-label={comum["aria-label"]} /> : (
+        <B1Field label={campo.rotulo} hasValue locked dica={campo.ajuda ?? undefined}>
+          <button type="button" {...comum} onClick={abrir} className={`cmd-display ${CTL} text-left`} style={{ color: "var(--ds-acento-texto)", textDecoration: "underline" }}>{texto}</button>
+        </B1Field>
+      )}
+      {escolhidos.length > 1 ? <B1Escolha aberto={qual} onFechar={() => setQual(false)} ancora={() => lugar.current} titulo={campo.rotulo} valor={null} opcoes={escolhidos.map((x) => ({ id: x.id, rotulo: rotuloDaOpcao(x) }))} onEscolher={aoAbrir} /> : null}
+    </>
+  );
+}
 
 /** O cadastro de verdade da fazenda; sem internet, o que está guardado no aparelho. @param {{ campo: any, onChange: (v: any) => void, uso: EmUso }} props */
 export function CadastroEmUso({ campo, onChange, uso }) {
@@ -43,14 +68,47 @@ export function CadastroEmUso({ campo, onChange, uso }) {
   const chave = [CHAVE_DO_USO, modulo.id, modulo.versao, quem.empresa_id, quem.ambiente, origem, depende];
   const varias = useQuery({ queryKey: [...chave, "varias"], queryFn: () => buscar("", MAIS_OPCOES), enabled: campo.multiplo && campo.editavel });
   if (!campo.editavel) {
+    const outro = String(campo.alvo ?? "").startsWith("modulo:") ? campo.alvo.slice(7) : null;
+    const abrirLigado = outro && uso.abrem?.has(outro) ? uso.abrirLigado : null;
+    if (abrirLigado && (Array.isArray(campo.valor) ? campo.valor.length : campo.valor)) return <RegistroLigado campo={campo} aoAbrir={(id) => abrirLigado(/** @type {string} */ (outro), id)} />;
     return (
       <B1Field label={campo.rotulo} required={campo.obrigatorio} hasValue locked dica={campo.ajuda ?? undefined}>
         <input type="text" readOnly aria-label={campo.rotulo} value={valorNoRegistro(campo, campo.valor)} className={CTL} data-testid={`uso-${campo.id}`} />
       </B1Field>
     );
   }
+  const escolhidos = /** @type {Array<{ id: string, rotulo: string }>} */ (campo.multiplo ? campo.valor ?? [] : []);
+  // Cadastro grande não cabe na janela de marcar: abre a lista com pesquisa, em que cada toque põe ou tira um.
+  if (campo.multiplo && varias.data?.completo === false) {
+    const marcado = (/** @type {any} */ o) => escolhidos.some((x) => x.id === o.id);
+    return (
+      <SeletorPaginadoGestao
+        rotulo={campo.rotulo}
+        testId={`uso-${campo.id}`}
+        chave={[...chave, "um-a-um", escolhidos.map((x) => x.id).join(" ")]}
+        buscar={async ({ q, limit }) => {
+          const { itens } = await buscar(q, limit);
+          // Sem pesquisa, os já escolhidos vêm primeiro: é por aqui que se tira um.
+          return { itens: q ? itens : [...escolhidos, ...itens.filter((o) => !marcado(o))], has_more: false, next_cursor: null };
+        }}
+        value={escolhidos.length ? { id: "", rotulo: escolhidos.map(rotuloDaOpcao).join(", ") } : null}
+        onChange={(o) => {
+          if (!o) { onChange(null); return; }
+          const ficam = marcado(o) ? escolhidos.filter((x) => x.id !== o.id) : [...escolhidos, { id: o.id, rotulo: rotuloDaOpcao(o) }];
+          onChange(ficam.length ? ficam : null);
+        }}
+        rotuloDaOpcao={rotuloDaOpcao}
+        detalheDaOpcao={(o) => (marcado(o) ? t("studio.escolhidoToqueParaTirar", "Escolhido. Toque para tirar") : null)}
+        obrigatorio={campo.obrigatorio}
+        permitirLimpar={!campo.obrigatorio}
+        erro={campo.erro ?? undefined}
+        dica={campo.ajuda ?? undefined}
+        maiusculas={false}
+        comNumero={false}
+      />
+    );
+  }
   if (campo.multiplo) {
-    const escolhidos = /** @type {Array<{ id: string, rotulo: string }>} */ (campo.valor ?? []);
     // O que já estava escolhido continua marcado, mesmo fora do que a lista trouxe.
     const todas = new Map([...escolhidos, ...(varias.data?.itens ?? [])].map((o) => [o.id, o]));
     return (
@@ -71,11 +129,12 @@ export function CadastroEmUso({ campo, onChange, uso }) {
       chave={chave}
       buscar={async ({ q, limit }) => ({ itens: (await buscar(q, limit)).itens, has_more: false, next_cursor: null })}
       value={campo.valor ?? null}
-      onChange={(o) => onChange(campo.origem && o ? { id: o.id, rotulo: rotuloDaOpcao(o) } : o)}
+      onChange={onChange}
       rotuloDaOpcao={rotuloDaOpcao}
       obrigatorio={campo.obrigatorio}
       permitirLimpar={!campo.obrigatorio}
       erro={campo.erro ?? undefined}
+      dica={campo.ajuda ?? undefined}
       maiusculas={false}
       comNumero={false}
     />
@@ -205,9 +264,8 @@ export function FotosEmUso({ campo, onChange, uso }) {
 /** "Marcada, a 6 m". @param {any} v */
 export const posicaoEmPalavras = (v) => (v?.precisao_m ? t("studio.posicaoMarcadaA", "Marcada, a {{metros}} m", { metros: numeroNaTela(Math.round(v.precisao_m)) }) : t("studio.posicaoMarcada", "Marcada"));
 
-/** Onde o aparelho está: um toque marca, outro marca de novo. @param {{ campo: any, onChange: (v: any) => void }} props */
-export function PosicaoEmUso({ campo, onChange }) {
-  const celular = useCelular();
+/** Pergunta ao aparelho onde ele está. @param {(v: any) => void} onChange */
+function useMarcar(onChange) {
   const [marcando, setMarcando] = useState(false);
   const vivo = useRef(true);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
@@ -223,6 +281,16 @@ export function PosicaoEmUso({ campo, onChange }) {
       onChange({ lat: lida.lat, lng: lida.lng, ...(lida.accuracy === null ? {} : { precisao_m: lida.accuracy }), em: new Date(lida.timestamp).toISOString() });
     }, (e) => falhou(mensagemErroGeolocation(e)), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   };
+  return { marcando, marcar };
+}
+
+/** @param {{ campo: any, onChange: (v: any) => void }} props */
+const PontoDoAparelho = (props) => <PontoEmUso {...props} {...useMarcar(props.onChange)} />;
+
+/** Onde o aparelho está: um toque marca, outro marca de novo. @param {{ campo: any, onChange: (v: any) => void }} props */
+export function PosicaoEmUso({ campo, onChange }) {
+  const celular = useCelular();
+  const { marcando, marcar } = useMarcar(onChange);
   const texto = marcando ? t("studio.marcando", "Marcando…") : campo.valor ? posicaoEmPalavras(campo.valor) : "";
   const dentro = campo.valor || marcando
     ? <span className="mk-studio__posicao">{campo.valor && !marcando ? <Posicao className="h-4 w-4" aria-hidden /> : null}{texto}</span>
@@ -251,6 +319,9 @@ export function useCamposEmUso(uso) {
   return useMemo(() => ({
     cadastro: (campo, onChange) => <CadastroEmUso campo={campo} onChange={onChange} uso={uso} />,
     fotos: (campo, onChange) => <FotosEmUso campo={campo} onChange={onChange} uso={uso} />,
+    assinatura: (campo, onChange) => <CampoDeAssinatura campo={campo} onChange={onChange} uso={uso} />,
     posicao: (campo, onChange) => <PosicaoEmUso campo={campo} onChange={onChange} />,
+    ponto: (campo, onChange) => <PontoDoAparelho campo={campo} onChange={onChange} />,
+    codigo: (campo, onChange) => <CodigoEmUso campo={campo} onChange={onChange} />,
   }), [uso]);
 }

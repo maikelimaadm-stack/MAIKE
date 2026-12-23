@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from "react";
 import FormularioDoModulo from "./FormularioDoModulo";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { ACOES_DO_MODULO } from "../../../compartilhado/makStudio/constantes.js";
+import { prepararRegistro } from "../../../compartilhado/makStudio/registro.js";
 import { entradaInicial, escolherCadastro, formularioDoRegistro } from "../../../compartilhado/makStudio/tela.js";
 
 /**
@@ -11,10 +13,13 @@ import { entradaInicial, escolherCadastro, formularioDoRegistro } from "../../..
 export default function PreviaDoFormulario({ definicao, novos, hoje, usuario, secao, aoMudarSecao, titulo = undefined }) {
   const contexto = useMemo(() => ({ hoje, agora: new Date().toISOString(), usuario, grupos: null }), [hoje, usuario]);
   const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ ({}));
-  const tela = useMemo(() => {
+  const { tela, regras } = useMemo(() => {
     const existem = new Set((definicao.campos ?? []).map((/** @type {any} */ c) => c.id));
     const entrada = Object.fromEntries(Object.entries({ ...entradaInicial(definicao, contexto), ...digitado }).filter(([id]) => existem.has(id)));
-    return formularioDoRegistro(definicao, { entrada, contexto, acoes: ACOES_DO_MODULO });
+    const { avisos, erros } = prepararRegistro(definicao, entrada, contexto);
+    // Só as regras: o obrigatório que falta não se cobra de quem está só olhando.
+    const regras = [...erros.filter((e) => e.codigo.startsWith("regra:")).map((e) => ({ ...e, recusa: true })), ...avisos.map((a) => ({ ...a, recusa: false }))];
+    return { tela: formularioDoRegistro(definicao, { entrada, contexto, acoes: ACOES_DO_MODULO }), regras };
   }, [definicao, digitado, contexto]);
 
   const por = (/** @type {any} */ campo, /** @type {any} */ valor) => setDigitado((d) => ({ ...d, ...(campo.controle === "cadastro" && !campo.multiplo ? escolherCadastro(definicao, campo.id, valor, tela.valores).entrada : { [campo.id]: valor }) }));
@@ -23,6 +28,7 @@ export default function PreviaDoFormulario({ definicao, novos, hoje, usuario, se
     <div className="mg-form-scroll mk-studio__previa">
       <div className="mg-b1-record-form">
         <FormularioDoModulo tela={titulo ? { ...tela, secoes: tela.secoes.map((/** @type {any} */ s) => ({ ...s, rotulo: titulo })) } : tela} secao={secao} aoMudarSecao={aoMudarSecao} por={por} novos={novos} testId="studio-previa" />
+        {regras.map((r) => <p key={r.codigo} className={cn("mk-uso__nota", r.recusa && "is-erro")} style={{ marginTop: 10 }} role="status">{r.recusa ? t("studio.recusa", "Recusa") : t("studio.avisa", "Avisa")}: {r.mensagem}</p>)}
       </div>
     </div>
   );

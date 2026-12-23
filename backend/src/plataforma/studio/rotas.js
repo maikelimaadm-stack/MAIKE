@@ -14,9 +14,10 @@
  *  POST  /studio/definicoes/:id/indice      refaz os filtros dos registros antigos depois de publicar, um lote por vez
  *  GET   /studio/disponiveis                o que a pessoa usa numa empresa: é o que o aparelho baixa
  *
- *  POST  /studio/registros                  o comando único: criar, alterar, confirmar, aprovar, recusar, cancelar, excluir
+ *  POST  /studio/registros                  o comando único: criar, alterar, confirmar, aprovar, recusar, cancelar, excluir, passar de etapa
  *  GET   /studio/registros                  a lista: busca, situação, filtros, ordem, totais e página
  *  GET   /studio/registros/:id              o registro e os pedidos de integração (simulados)
+ *  GET   /studio/registros/:id/historico    o que aconteceu com o registro, só com os campos que a pessoa vê
  *  GET   /studio/registros/:id/arquivos/:arquivo_id   uma foto
  *  GET   /studio/opcoes                     o que se pode escolher num campo de cadastro
  *  GET   /studio/fontes                     os módulos como fonte de dados para relatório e automação, por pessoa
@@ -54,8 +55,9 @@ const ONDE = { modulo_id: ID, empresa_id: ID, ambiente: { ...AMBIENTE, default: 
 const PAGINA = { limite: { type: 'integer', minimum: 1, maximum: LIMITES.registrosPorPagina, default: 50 }, cursor: { type: 'string', minLength: 1, maxLength: 600, pattern: '^[A-Za-z0-9_-]+$' } };
 const COMANDO = objeto(['operation_id', 'acao', 'modulo_id', 'versao_definicao', 'empresa_id', 'ambiente', 'registro_id'], {
   ...GRAVA, modulo_id: ID, ambiente: AMBIENTE, acao: { type: 'string', enum: Object.keys(PERMISSAO_DA_ACAO) }, versao_definicao: NUMERO, registro_id: UUID, versao_registro: NUMERO,
-  valores: { type: 'object', maxProperties: LIMITES.campos * 2 }, motivo: { type: 'string', maxLength: 300 }, criado_no_aparelho: INSTANTE, aparelho: { type: 'string', maxLength: 64 },
+  valores: { type: 'object', maxProperties: LIMITES.campos * 2 }, motivo: { type: 'string', maxLength: 300 }, etapa: ID, criado_no_aparelho: INSTANTE, aparelho: { type: 'string', maxLength: 64 },
   aplicativo_id: ID, usuario_no_aparelho: ID,
+  arquivos_depois: { type: 'array', maxItems: 40, items: UUID },
   arquivos: { type: 'array', maxItems: 40, items: objeto(['arquivo_id', 'mime', 'conteudo'], { arquivo_id: UUID, mime: { type: 'string', maxLength: 32 }, conteudo: { type: 'string', maxLength: Math.ceil(LIMITES.bytesPorArquivo / 3) * 4 } }) },
 });
 /** O teto de um pedido no servidor é 4,5 MB (as fotos vão junto, somadas até `bytesPorEnvio`). */
@@ -122,6 +124,7 @@ export const registrarRotasDoStudio = async (app, porta) => {
     return registros.listar(r.contexto, { ...q, situacoes: situacao ? [...new Set(situacao.split(','))] : [], filtros: lerFiltros(filtros), ordem: ordem ? { campo: ordem, direcao } : null });
   }));
   app.get('/studio/registros/:id', { ...de(), schema: { params: COM_ID, querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.ler(r.contexto, { ...r.query, registro_id: r.params.id })));
+  app.get('/studio/registros/:id/historico', { ...de(), schema: { params: COM_ID, querystring: objeto(['modulo_id', 'empresa_id'], { ...ONDE, ...PAGINA, limite: { type: 'integer', minimum: 1, maximum: 100, default: 30 } }) } }, responder((r) => registros.historico(r.contexto, { ...r.query, registro_id: r.params.id })));
   app.get('/studio/registros/:id/arquivos/:arquivo_id', { ...de(), schema: { params: objeto(['id', 'arquivo_id'], { id: ID, arquivo_id: ID }), querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.arquivo(r.contexto, { ...r.query, registro_id: r.params.id, arquivo_id: r.params.arquivo_id })));
   app.get('/studio/opcoes', {
     ...de(), schema: { querystring: objeto(['modulo_id', 'empresa_id', 'campo_id'], { ...ONDE, campo_id: { type: 'string', maxLength: 100, pattern: '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$' }, busca: { type: 'string', maxLength: 100 } }) },

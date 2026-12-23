@@ -12,6 +12,8 @@ import "@/styles/mak-automacoes.css";
 const ESTADO = {
   get proposto() { return t("studio.efeitoProposto", "pronta, esperando alguém confirmar"); }, get lancado() { return t("studio.efeitoLancado", "lançada"); },
   get recusado() { return t("studio.efeitoRecusado", "recusada; nada foi lançado"); }, get vencido() { return t("studio.efeitoVencido", "venceu sem ninguém confirmar"); },
+  get rascunho() { return t("studio.efeitoRascunho", "está no Financeiro como rascunho; falta confirmar lá"); },
+  get desfeito() { return t("studio.efeitoDesfeito", "foi lançada e depois excluída; não vale mais"); },
 };
 
 /** Na lista do módulo: quantos lançamentos os registros dele deixaram prontos. @param {{ moduloId: string, empresaId: string }} props */
@@ -29,7 +31,7 @@ export function EsperandoDoModulo({ moduloId, empresaId }) {
 
 /**
  * O que este registro deixou pronto em outro módulo, e o caminho para conferir. Sem internet, ou quando é só simulado, nada
- * aparece. @param {{ modulo: { id: string, documento: any }, quem: import("@/services/usoDoStudioService").Quem, registro: any }} props
+ * aparece. O registro cancelado só diz o que voltou a valer no destino. @param {{ modulo: { id: string, documento: any }, quem: import("@/services/usoDoStudioService").Quem, registro: any }} props
  */
 export default function EfeitosDoRegistro({ modulo, quem, registro }) {
   const [conferir, setConferir] = useState(false);
@@ -37,14 +39,14 @@ export default function EfeitosDoRegistro({ modulo, quem, registro }) {
   const { data } = useQuery({
     // Junto das automações: decidir um lançamento pronto refaz as duas leituras.
     queryKey: [CHAVE_DAS_AUTOMACOES, "efeitos-do-registro", registro.id, registro.versao], queryFn: () => efeitosDoRegistro({ ...onde, registro_id: registro.id }),
-    enabled: quem.ambiente === "real" && registro.situacao === "confirmado" && efeitosLigados(modulo.documento).length > 0, retry: false,
+    enabled: quem.ambiente === "real" && ["confirmado", "cancelado"].includes(registro.situacao) && efeitosLigados(modulo.documento).length > 0, retry: false,
   });
-  const visiveis = (data ?? []).filter((e) => e.modo === "proposta" && ESTADO[e.estado]);
+  const visiveis = (data ?? []).filter((e) => e.modo === "proposta" && ESTADO[e.estado] && (registro.situacao === "confirmado" || e.estado === "lancado"));
   return (
     <>
       {visiveis.map((e) => (
         <p key={e.chave} className="mk-uso__nota" role="note" data-testid="uso-efeito">
-          <span>{`${nomeDoEfeito(e.tipo)}: ${ESTADO[e.estado]}.`}</span>
+          <span>{`${nomeDoEfeito(e.tipo)}: ${ESTADO[e.rascunho ? "rascunho" : e.estado]}.`}</span>
           {e.estado === "proposto" ? <Botao rotulo={t("studio.conferir", "Conferir")} onClick={() => setConferir(true)} testId="uso-conferir-efeito" /> : null}
         </p>
       ))}

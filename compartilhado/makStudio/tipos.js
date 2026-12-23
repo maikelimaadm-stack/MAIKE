@@ -21,7 +21,7 @@ import { LIMITES, ehObjeto, semAcento, textoLimpo } from './constantes.js';
  * @typedef {{ ok: boolean, valor?: any, codigo?: string, mensagem?: string }} Leitura
  * @typedef {{ id: string, familia: string, nome: string, base: string, indice: 'texto'|'numero'|'data'|'codigo'|null,
  *   estado: 'funcional'|'preparado', automatico?: boolean, grandeza?: string, unidade?: string, casas?: number,
- *   ler: (valor: any, campo: Campo) => Leitura }} TipoDeCampo
+ *   ler: (valor: any, campo: Campo, anterior?: any) => Leitura }} TipoDeCampo
  */
 
 /** @param {any} valor @returns {Leitura} */
@@ -67,7 +67,7 @@ const numero = (o) => (/** @type {any} */ valor, /** @type {Campo} */ campo) => 
   const v = enxuto(bruto.trim());
   const casas = casasDe(campo, o.casas);
   if ((v.split('.')[1] ?? '').length > casas) return errado('casas', casas === 0 ? 'não aceita casas decimais' : `aceita até ${casas} casas decimais`);
-  if (v.startsWith('-') && !o.negativo && campo.minimo === undefined) return errado('minimo', 'não pode ser negativo');
+  if (v.startsWith('-') && !o.negativo && vazio(campo.minimo)) return errado('minimo', 'não pode ser negativo');
   if (!vazio(campo.minimo) && comparar(v, String(campo.minimo)) < 0) return errado('minimo', `deve ser no mínimo ${campo.minimo}`);
   if (!vazio(campo.maximo) && comparar(v, String(campo.maximo)) > 0) return errado('maximo', `deve ser no máximo ${campo.maximo}`);
   return certo(v);
@@ -103,15 +103,20 @@ const periodo = (valor) => {
 
 /** @param {Campo} campo @param {unknown} id */
 const opcaoDo = (campo, id) => (Array.isArray(campo.opcoes) ? campo.opcoes.find((o) => o?.id === id) : undefined);
-/** @param {any} valor @param {Campo} campo */
-const lista = (valor, campo) => {
+/** A opção desligada só vale onde já estava gravada. @param {Campo} campo @param {any} valor @param {any} anterior */
+const opcaoDesligada = (campo, valor, anterior) => opcaoDo(campo, valor)?.inativa === true && !(Array.isArray(anterior) ? anterior : [anterior]).includes(valor);
+const desligada = (/** @type {Campo} */ campo, /** @type {unknown} */ id) => errado('opcao_inativa', `não aceita mais "${opcaoDo(campo, id)?.rotulo}"`);
+/** @param {any} valor @param {Campo} campo @param {any} [anterior] */
+const lista = (valor, campo, anterior) => {
   if (typeof valor !== 'string' || !opcaoDo(campo, valor)) return errado('opcao', 'não é uma opção da lista');
-  return certo(valor);
+  return opcaoDesligada(campo, valor, anterior) ? desligada(campo, valor) : certo(valor);
 };
-/** @param {any} valor @param {Campo} campo */
-const listaMultipla = (valor, campo) => {
+/** @param {any} valor @param {Campo} campo @param {any} [anterior] */
+const listaMultipla = (valor, campo, anterior) => {
   if (!Array.isArray(valor)) return errado('formato', 'deve ser uma lista');
   if (valor.some((v) => typeof v !== 'string' || !opcaoDo(campo, v))) return errado('opcao', 'tem uma opção que não é da lista');
+  const fora = valor.find((v) => opcaoDesligada(campo, v, anterior));
+  if (fora !== undefined) return desligada(campo, fora);
   const escolhidas = new Set(valor);
   return certo(campo.opcoes.filter((/** @type {any} */ o) => escolhidas.has(o.id)).map((/** @type {any} */ o) => o.id));
 };
@@ -136,19 +141,19 @@ const vinculo = (valor, campo) => {
   return v ? certo(v) : errado('formato', 'deve ser um cadastro escolhido');
 };
 
-/** @param {RegExp} aceitos */
-const arquivos = (aceitos) => (/** @type {any} */ valor, /** @type {Campo} */ campo) => {
+/** @param {RegExp} aceitos @param {number} [teto] quantos o tipo aceita, quando não é o limite de sempre */
+const arquivos = (aceitos, teto = LIMITES.arquivosPorCampo) => (/** @type {any} */ valor, /** @type {Campo} */ campo) => {
   if (!Array.isArray(valor)) return errado('formato', 'deve ser uma lista de arquivos');
-  const max = Math.min(Number(campo.limite) || LIMITES.arquivosPorCampo, LIMITES.arquivosPorCampo);
-  if (valor.length > max) return errado('quantidade', `aceita até ${max} arquivo${max > 1 ? 's' : ''}`);
   const lidos = [];
   for (const a of valor) {
     if (!ehObjeto(a) || typeof a.arquivo_id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(a.arquivo_id)) return errado('formato', 'tem um arquivo inválido');
     if (typeof a.mime !== 'string' || !aceitos.test(a.mime)) return errado('arquivo', 'tem um arquivo de tipo não aceito');
     if (!Number.isInteger(a.tamanho) || a.tamanho < 1 || a.tamanho > LIMITES.bytesPorArquivo) return errado('arquivo', 'tem um arquivo grande demais');
-    lidos.push({ arquivo_id: a.arquivo_id, nome: String(a.nome ?? '').slice(0, 120), mime: a.mime, tamanho: a.tamanho });
+    // A mesma foto duas vezes é uma foto só.
+    if (!lidos.some((l) => l.arquivo_id === a.arquivo_id)) lidos.push({ arquivo_id: a.arquivo_id, nome: String(a.nome ?? '').slice(0, 120), mime: a.mime, tamanho: a.tamanho });
   }
-  return certo(lidos);
+  const max = Math.min(Number(campo.limite) || teto, teto);
+  return lidos.length > max ? errado('quantidade', `aceita até ${max} arquivo${max > 1 ? 's' : ''}`) : certo(lidos);
 };
 
 /** @param {any} valor */
@@ -221,12 +226,12 @@ const LISTA = [
   { id: 'vinculo', familia: 'vinculo', nome: 'Cadastro relacionado', base: 'vinculo', indice: 'codigo', estado: 'funcional', ler: vinculo },
   // Arquivos e lugar
   { id: 'foto', familia: 'arquivo', nome: 'Fotografia', base: 'arquivos', indice: null, estado: 'funcional', ler: arquivos(/^image\/(jpeg|png|webp)$/) },
-  { id: 'assinatura', familia: 'arquivo', nome: 'Assinatura', base: 'arquivos', indice: null, estado: 'preparado', ler: preparado },
+  { id: 'assinatura', familia: 'arquivo', nome: 'Assinatura', base: 'arquivos', indice: null, estado: 'funcional', ler: arquivos(/^image\/png$/, 1) },
   { id: 'documento', familia: 'arquivo', nome: 'Documento', base: 'arquivos', indice: null, estado: 'preparado', ler: preparado },
   { id: 'anexo', familia: 'arquivo', nome: 'Anexo', base: 'arquivos', indice: null, estado: 'preparado', ler: preparado },
   { id: 'gps', familia: 'lugar', nome: 'Posição GPS', base: 'gps', indice: null, estado: 'funcional', ler: gps },
-  { id: 'ponto_geografico', familia: 'lugar', nome: 'Ponto marcado no mapa', base: 'gps', indice: null, estado: 'preparado', ler: preparado },
-  { id: 'codigo_lido', familia: 'texto', nome: 'Código lido (barras ou QR)', base: 'texto', indice: 'texto', estado: 'preparado', ler: preparado },
+  { id: 'ponto_geografico', familia: 'lugar', nome: 'Ponto marcado no mapa', base: 'gps', indice: null, estado: 'funcional', ler: gps },
+  { id: 'codigo_lido', familia: 'texto', nome: 'Código lido (barras ou QR)', base: 'texto', indice: 'texto', estado: 'funcional', ler: texto({ max: LIMITES.textoCurto }) },
   // Avançados
   { id: 'formula', familia: 'avancado', nome: 'Campo calculado', base: 'numero', indice: 'numero', estado: 'funcional', casas: 2, automatico: true, ler: automatico },
   { id: 'totalizador', familia: 'avancado', nome: 'Total dos itens', base: 'numero', indice: 'numero', estado: 'funcional', casas: 2, automatico: true, ler: automatico },
@@ -244,8 +249,16 @@ export const catalogoDeTipos = () => LISTA.map((t) => Object.fromEntries(Object.
 /** Tipo que a pessoa não preenche. @param {Campo} campo */
 export const campoAutomatico = (campo) => tipoDe(campo?.tipo)?.automatico === true;
 
-/** Casas decimais do campo numérico. @param {Campo} campo */
-export const casasDoCampo = (campo) => casasDe(campo, tipoDe(campo?.tipo)?.casas ?? 0);
+/**
+ * Casas decimais do campo numérico. O total que não diz as suas tem, pelo menos, as do campo que soma: por isso `campos`, os
+ * do mesmo módulo. @param {Campo} campo @param {readonly Campo[]} [campos] @returns {number}
+ */
+export const casasDoCampo = (campo, campos = []) => {
+  const casas = casasDe(campo, tipoDe(campo?.tipo)?.casas ?? 0);
+  if (campo?.tipo !== 'totalizador' || Number.isInteger(campo.casas)) return casas;
+  const somado = campos.find((c) => c.id === campo.total?.itens)?.campos?.find((/** @type {Campo} */ f) => f.id === campo.total.campo);
+  return somado ? Math.max(casas, casasDoCampo(somado)) : casas;
+};
 
 /** Grandeza declarada do número (massa, área, dinheiro… ou expoentes, como `{ dinheiro: 1, volume: -1 }`). @param {Campo} campo */
 export const grandezaDoCampo = (campo) => campo?.grandeza ?? tipoDe(campo?.tipo)?.grandeza ?? null;
@@ -259,18 +272,18 @@ export const unidadeDoCampo = (campo) => {
 
 /**
  * Confere e limpa o valor de um campo. Vazio vira `null`; a obrigatoriedade é de quem chama.
- * @param {Campo} campo @param {any} valor @returns {Leitura}
+ * @param {Campo} campo @param {any} valor @param {any} [anterior] o que já estava gravado @returns {Leitura}
  */
-export const lerValor = (campo, valor) => {
+export const lerValor = (campo, valor, anterior) => {
   const tipo = tipoDe(campo?.tipo);
   if (!tipo) return errado('tipo_desconhecido', 'é de um tipo que não existe');
   if (tipo.automatico) return tipo.ler(valor, campo);
   if (vazio(valor)) return certo(null);
-  return tipo.ler(valor, campo);
+  return tipo.ler(valor, campo, anterior);
 };
 
-/** Resultado de conta na escala do campo, sem zeros sobrando. @param {Campo} campo @param {string} valor */
-export const naEscalaDoCampo = (campo, valor) => enxuto(decimal.escreverDecimal(decimal.lerDecimal(valor), casasDoCampo(campo)));
+/** Resultado de conta com as casas do campo, sem zeros sobrando; `null` = maior do que o banco guarda. @param {string} valor @param {number} casas @returns {string|null} */
+export const contaParaGuardar = (valor, casas) => (/^-?\d{1,30}(\.|$)/.test(valor) ? enxuto(decimal.escreverDecimal(decimal.lerDecimal(valor), casas)) : null);
 
 /** Texto como o índice o guarda: sem acento e minúsculo, para achar do jeito que se digita. @param {Campo} campo @param {any} v */
 export const textoDoIndice = (campo, v) => (tipoDe(campo.tipo)?.base === 'texto' ? semAcento(v) : String(v)).slice(0, 190);

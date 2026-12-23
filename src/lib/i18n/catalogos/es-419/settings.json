@@ -650,5 +650,14 @@
   "whatsappPedirOutro": "Pedir otro código",
   "whatsappReceber": "Recibir",
   "whatsappSemCodigo": "No pude generar el código ahora. Intente de nuevo.",
-  "whatsappSeuNumero": "Su número"
+  "whatsappSeuNumero": "Su número",
+  "acaoCriar": "Crear",
+  "acaoCancelar": "Cancelar uno confirmado",
+  "criadosNoStudio": "Creados en MAK Studio",
+  "studioSoLigado": "Por ahora, solo vale para quien tiene MAK Studio activado.",
+  "camposNovosDe": "Campos nuevos: {{nome}}",
+  "usarNome": "Usar {{nome}}",
+  "camposRestritos": "Campos restringidos: {{grupo}}",
+  "verCampos": "Ver",
+  "alterarCampos": "Ver y cambiar"
 }

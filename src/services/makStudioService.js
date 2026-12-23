@@ -36,6 +36,8 @@ const daEmpresa = (/** @type {string|null} */ empresaId) => (empresaId ? { empre
 export const criarExtensao = async ({ operacao, empresaId, documento }) => (await definicoesDoStudio.criar({ operation_id: operacao, ...daEmpresa(empresaId), documento })).definicao;
 /** @param {{ operacao: string, empresaId: string|null, id: string, versao: number, alteracoes: any[] }} p */
 export const guardarAlteracoes = ({ operacao, empresaId, ...p }) => definicoesDoStudio.alterar({ operation_id: operacao, ...daEmpresa(empresaId), ...p });
+/** Põe um documento inteiro no lugar do rascunho: é o desfazer. Se outra pessoa mudou antes, o servidor recusa. @param {{ operacao: string, empresaId: string|null, id: string, versao: number, documento: any }} p @returns {Promise<any>} a definição como ficou */
+export const trocarRascunho = async ({ operacao, empresaId, ...p }) => (await definicoesDoStudio.voltar({ operation_id: operacao, ...daEmpresa(empresaId), ...p })).definicao;
 
 /** O motivo da recusa do servidor. @param {unknown} erro @returns {string|null} */
 export const motivoDaRecusa = (erro) => { const m = /** @type {any} */ (erro)?.cause?.details?.motivo; return typeof m === 'string' ? m : null; };

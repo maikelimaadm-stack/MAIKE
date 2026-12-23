@@ -7,10 +7,10 @@
  * Chave que não está no contrato é recusada, nunca ignorada: nada entra na definição sem ser lido por alguém.
  */
 
-import { GRANDEZAS, lerGrandeza, ordenarDependencias, unidadeCanonica, unidadeEscrita } from '../plataforma/index.js';
+import { GRANDEZAS, decimal, lerGrandeza, ordenarDependencias, unidadeCanonica, unidadeEscrita } from '../plataforma/index.js';
 import { CATALOGO_VAZIO, CATEGORIAS, doCatalogo } from './catalogo.js';
 import { ACOES_DO_MODULO, FORMATO_DEFINICAO, LIMITES, ehObjeto, idValido, textoLimpo } from './constantes.js';
-import { arvoreDoTotal, contaDoCampo, motorDe, unidadeTrocada } from './motor.js';
+import { arvoreDoTotal, contaDoCampo, medidaServe, motorDe, unidadeGuardada, unidadeTrocada } from './motor.js';
 import { grandezaDoCampo, lerValor, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /**
@@ -30,11 +30,26 @@ const CORES = ['verde', 'amarelo', 'vermelho', 'azul', 'cinza'];
 
 /** Tipos que não entram numa linha de itens. */
 const FORA_DA_LINHA = new Set(['subtabela', 'totalizador', 'numero_automatico', 'foto', 'gps', 'assinatura', 'documento', 'anexo', 'ponto_geografico']);
+/** O tipo pode ser um campo de dentro de uma lista de itens? @param {unknown} tipo */
+export const cabeNoItem = (tipo) => tipoDe(tipo)?.estado === 'funcional' && !FORA_DA_LINHA.has(String(tipo));
 
 /** Os campos vivos (o aposentado só existe para ler registro antigo). @param {Definicao} def */
 export const camposVivos = (def) => (Array.isArray(def?.campos) ? def.campos.filter((c) => ehObjeto(c) && c.aposentado !== true) : []);
 /** @param {Definicao} def @param {unknown} id */
 export const campoDe = (def, id) => (Array.isArray(def?.campos) ? def.campos.find((c) => c?.id === id) : undefined);
+
+/** Quem passa uma etapa: quem altera, quem confirma ou quem aprova. */
+export const ACOES_DA_PASSAGEM = Object.freeze(['editar', 'confirmar', 'aprovar']);
+/**
+ * As etapas do processo (D-PROD-785): o campo de escolha cujas opções são as etapas, a primeira, as que encerram e as
+ * passagens aceitas (`null` = de qualquer uma para qualquer outra, menos das que encerram). Não é a situação do registro.
+ * @param {Definicao} def @returns {{ campo: string, inicial: string, fim: string[], passagens: Array<{ de: string, para: string, acao?: string, grupo?: string, quando?: any }>|null }|null}
+ */
+export const etapasDe = (def) => {
+  const e = def?.fluxo?.etapas;
+  if (!ehObjeto(e) || !camposVivos(def).some((c) => c.id === e.campo)) return null;
+  return { campo: e.campo, inicial: e.inicial, fim: Array.isArray(e.fim) ? e.fim : [], passagens: Array.isArray(e.passagens) ? e.passagens : null };
+};
 
 /** Campo que ganha linha no índice (filtro, ordenação ou vínculo). @param {Record<string, any>} campo */
 export const campoIndexado = (campo) => Boolean(tipoDe(campo?.tipo)?.indice) && (campo.filtro === true || campo.ordenavel === true || campo.tipo === 'vinculo');
@@ -151,20 +166,24 @@ export const conferirModulo = (documento, contexto = {}) => {
       const g = grandezaDoCampo(campo);
       try { lerGrandeza(g, typeof g === 'string' ? unidadeDoCampo(campo) ?? undefined : undefined); } catch { barra('medida_invalida', `${caminho}.unidade`, `a medida deve ser uma destas: ${Object.keys(GRANDEZAS).join(', ')}, com uma unidade de até 16 letras`); }
     }
+    if (naLinha && campo.copiado_de !== undefined) falta('copia_na_linha', `${caminho}.copiado_de`, `"${campo.rotulo}" está numa lista de itens, que ainda não copia dado de cadastro`);
     if (campo.grupo_acesso !== undefined && !grupos.has(campo.grupo_acesso)) falta('grupo_desconhecido', `${caminho}.grupo_acesso`, 'o grupo de acesso não existe');
     if (naLinha && campo.grupo_acesso !== undefined) falta('grupo_na_linha', `${caminho}.grupo_acesso`, 'o grupo de acesso vale para a lista de itens inteira');
 
     // Mínimo e máximo: lidos como o próprio campo os leria.
+    /** @type {Record<string, any>} */ const limites = {};
     for (const k of ['minimo', 'maximo']) {
       if (campo[k] === undefined) continue;
       const lido = ['numero', 'data'].includes(tipo.base) ? (tipo.automatico ? null : lerValor({ tipo: campo.tipo, casas: campo.casas, minimo: tipo.base === 'numero' ? '-99999999999999' : undefined }, campo[k])) : null;
       if (!lido?.ok) falta('limite_invalido', `${caminho}.${k}`, 'mínimo e máximo valem para número e data');
+      else limites[k] = lido.valor;
     }
+    if (!vazio(limites.minimo) && !vazio(limites.maximo) && (tipo.base === 'data' ? limites.minimo > limites.maximo : decimal.comparar(decimal.lerDecimal(limites.minimo), decimal.lerDecimal(limites.maximo)) > 0)) falta('limite_invertido', `${caminho}.minimo`, `o mínimo de "${campo.rotulo}" é maior que o máximo`);
 
     // Opções
     if (['opcao', 'opcoes'].includes(tipo.base)) {
       const opcoes = campo.opcoes;
-      if (!Array.isArray(opcoes) || !opcoes.length) falta('sem_opcoes', `${caminho}.opcoes`, 'a lista precisa de opções');
+      if (!Array.isArray(opcoes) || !opcoes.length) falta('sem_opcoes', `${caminho}.opcoes`, `"${campo.rotulo}" precisa de pelo menos uma opção`);
       else if (opcoes.length > LIMITES.opcoes) barra('limite', `${caminho}.opcoes`, `aceita até ${LIMITES.opcoes} opções`);
       else {
         const ids = new Set();
@@ -207,39 +226,74 @@ export const conferirModulo = (documento, contexto = {}) => {
     if (!naLinha && tipo.id === 'subtabela') {
       if (!Array.isArray(campo.campos) || !campo.campos.length) falta('sem_campos', `${caminho}.campos`, 'a lista de itens precisa de campos');
       else {
-        if (campo.campos.length > LIMITES.camposNaLinha) barra('limite', `${caminho}.campos`, `aceita até ${LIMITES.camposNaLinha} campos por item`);
+        // O que foi retirado continua ali para ler registro antigo, e não ocupa o lugar de um campo novo.
+        if (campo.campos.length > LIMITES.camposNaLinha * 2 || camposVivos(campo).length > LIMITES.camposNaLinha) barra('limite', `${caminho}.campos`, `aceita até ${LIMITES.camposNaLinha} campos por item`);
+        if (!camposVivos(campo).length) falta('sem_campos', `${caminho}.campos`, `todos os campos de "${campo.rotulo}" foram retirados; crie ou traga de volta pelo menos um`);
         const ids = new Set();
         campo.campos.forEach((f, i) => {
           const c = `${caminho}.campos[${i}]`;
           if (!ehObjeto(f) || !idValido(f.id)) { barra('id_invalido', c, 'campo com id inválido'); return; }
           if (ids.has(f.id)) barra('id_repetido', c, `o campo ${f.id} está repetido`);
           ids.add(f.id);
-          conferirCampo(f, c, true);
+          conferirSeVivo(f, c, true);
         });
         // As contas do item só enxergam o próprio item.
-        const doItem = campo.campos.filter((f) => ehObjeto(f) && f.aposentado !== true);
+        const doItem = camposVivos(campo);
+        comOsRetirados.set(doItem, campo.campos);
         const motorDoItem = motorDe(doItem);
-        doItem.forEach((f, i) => {
-          for (const k of ['visivel_se', 'obrigatorio_se']) if (f[k] !== undefined) doMotor(motorDoItem.conferirCondicao(f[k]), `${caminho}.campos[${i}].${k}`);
-          if (f.tipo === 'formula') daConta(motorDoItem.conferirFormula(f.formula), f, `${caminho}.campos[${i}].formula`);
+        campo.campos.forEach((f, i) => {
+          if (!doItem.includes(f)) return;
+          for (const k of ['visivel_se', 'obrigatorio_se']) if (f[k] !== undefined) doMotor(motorDoItem.conferirCondicao(f[k]), `${caminho}.campos[${i}].${k}`, `a condição de "${f.rotulo}"`, doItem);
+          if (f.tipo === 'formula') daConta(motorDoItem.conferirFormula(f.formula), f, `${caminho}.campos[${i}].formula`, doItem);
+          daRestricao(f, `${caminho}.campos[${i}].restrito_por`, doItem);
+          // O valor pronto entra sozinho em cada item, e ninguém conferiria se ele serve para o cadastro escolhido.
+          if (f.restrito_por !== undefined && !vazio(f.padrao)) falta('restricao_com_padrao', `${caminho}.campos[${i}].padrao`, `"${f.rotulo}" depende de outro cadastro do item e não pode já vir preenchido`);
         });
         const circulo = ordenarDependencias(dependenciasDosCampos(doItem)).ciclo;
-        if (circulo) falta('formula_em_circulo', `${caminho}.campos`, `as contas ou regras dependem uma da outra: ${circulo.join(' → ')}`);
+        if (circulo) falta('formula_em_circulo', `${caminho}.campos`, `as contas ou regras dependem uma da outra: ${nomes(circulo, doItem)}`);
       }
     } else if (campo.campos !== undefined) falta('campos_fora', `${caminho}.campos`, 'só lista de itens tem campos dentro');
     if (tipo.id !== 'formula' && campo.formula !== undefined) falta('formula_fora', `${caminho}.formula`, 'só campo calculado tem fórmula');
     if (tipo.id !== 'totalizador' && campo.total !== undefined) falta('total_fora', `${caminho}.total`, 'só total dos itens tem soma');
   };
-  /** @param {{ ok: boolean, erros: Array<{ codigo: string, mensagem: string, caminho?: string }> }} r @param {string} caminho */
-  const doMotor = (r, caminho) => {
+  /** A lista que depende do cadastro escolhido noutro campo, entre os mesmos `campos`. @param {Record<string, any>} campo @param {string} caminho @param {Array<Record<string, any>>} campos */
+  const daRestricao = (campo, caminho, campos) => {
+    const r = campo.restrito_por;
+    if (r === undefined) return;
+    const origem = ehObjeto(r) ? campos.find((c) => c.id === r.vinculo) : undefined;
+    const lista = doCatalogo(doCatalogo(catalogo.alvos, origem?.alvo)?.listas, r?.lista);
+    if (origem?.tipo !== 'vinculo' || origem === campo || !lista || campo.tipo !== 'vinculo' || campo.alvo !== lista.alvo) falta('restricao_invalida', caminho, campos === vivos ? 'a lista não depende do cadastro escolhido' : `"${campo.rotulo}" só pode depender de um cadastro do mesmo item que tenha essa lista`);
+    else if (origem.multiplo === true) falta('restricao_invalida', caminho, `"${campo.rotulo}" depende de "${origem.rotulo}", que aceita várias escolhas; deixe uma escolha só`);
+    else soChaves(r, ['vinculo', 'lista'], caminho);
+  };
+  /** Os campos pelo nome que a pessoa deu. @param {string[]} ids @param {any[]} campos */
+  const nomes = (ids, campos) => ids.map((id) => campos.find((c) => c.id === id)?.rotulo ?? id).join(' → ');
+  /** Os campos de um item, com os retirados, por lista dos vivos. @type {Map<any[], any[]>} */
+  const comOsRetirados = new Map();
+  /** O motor só conhece o código do campo; a pessoa, o nome. @param {string} mensagem @param {string} onde @param {Array<Record<string, any>>} campos */
+  const semCampo = (mensagem, onde, campos) => {
+    const id = mensagem.slice(mensagem.lastIndexOf(': ') + 2);
+    const c = campoDe({ campos: comOsRetirados.get(campos) }, id) ?? campoDe(def, id);
+    return `${onde} usa ${c ? `"${c.rotulo}", que ${c.aposentado === true ? 'foi retirado' : 'não vale aqui'}` : 'um campo que foi retirado'}`;
+  };
+  /** O aposentado só precisa continuar legível: o que nele impediria publicar não impede mais. @param {Record<string, any>} campo @param {string} caminho @param {boolean} naLinha */
+  const conferirSeVivo = (campo, caminho, naLinha) => {
+    const antes = problemas.length;
+    conferirCampo(campo, caminho, naLinha);
+    if (campo.aposentado === true) problemas.push(...problemas.splice(antes).filter((p) => p.impede === 'rascunho'));
+  };
+  /** @param {{ ok: boolean, dependencias: string[], erros: Array<{ codigo: string, mensagem: string, caminho?: string }> }} r @param {string} caminho @param {string} onde quem usa o campo, para a frase @param {Array<Record<string, any>>} [campos] os que a regra enxerga */
+  const doMotor = (r, caminho, onde, campos = vivos) => {
+    // Ele só existe depois de gravar, e a conta é feita antes: daria sempre vazio.
+    if (campos.some((c) => c.tipo === 'numero_automatico' && r.dependencias.includes(c.id))) falta('numero_automatico_na_regra', caminho, 'o número automático só nasce ao salvar e não entra em conta nem em condição; use outro campo');
     if (r.ok) return;
-    for (const e of r.erros) falta(e.codigo, e.caminho ? `${caminho}.${e.caminho}` : caminho, e.mensagem);
+    for (const e of r.erros) falta(e.codigo, e.caminho ? `${caminho}.${e.caminho}` : caminho, e.codigo === 'CAMPO_DESCONHECIDO' ? semCampo(e.mensagem, onde, campos) : e.mensagem);
     if (!r.erros.length) falta('regra_invalida', caminho, 'a regra não é válida');
   };
 
-  /** A conta vira o número do campo: tem de dar número, na medida que ele declara. @param {any} r @param {Record<string, any>} campo @param {string} caminho */
-  const daConta = (r, campo, caminho) => {
-    doMotor(r, caminho);
+  /** A conta vira o número do campo: tem de dar número, na medida que ele declara. @param {any} r @param {Record<string, any>} campo @param {string} caminho @param {Array<Record<string, any>>} [campos] */
+  const daConta = (r, campo, caminho, campos) => {
+    doMotor(r, caminho, `a conta de "${campo.rotulo}"`, campos);
     if (!r.ok) return;
     if (!['inteiro', 'decimal'].includes(r.tipo)) falta('conta_sem_numero', caminho, `a conta de "${campo.rotulo}" não dá um número`);
     else if (unidadeTrocada(campo, r)) falta('unidade_trocada', caminho, `a conta de "${campo.rotulo}" sai em ${unidadeEscrita(unidadeCanonica(r.grandeza))}, e o campo está em ${unidadeDoCampo(campo)}; use a mesma unidade`);
@@ -251,8 +305,8 @@ export const conferirModulo = (documento, contexto = {}) => {
     if (!ehObjeto(campo) || !idValido(campo.id)) { barra('id_invalido', caminho, 'campo com id inválido'); return; }
     if (ids.has(campo.id)) barra('id_repetido', caminho, `o campo ${campo.id} está repetido`);
     ids.add(campo.id);
-    conferirCampo(campo, caminho, false);
-    if (campo.substitui !== undefined && campoDe(def, campo.substitui)?.aposentado !== true) falta('substitui_invalido', `${caminho}.substitui`, 'só se substitui um campo aposentado');
+    conferirSeVivo(campo, caminho, false);
+    if (campo.substitui !== undefined && campo.aposentado !== true && campoDe(def, campo.substitui)?.aposentado !== true) falta('substitui_invalido', `${caminho}.substitui`, 'só se substitui um campo aposentado');
   });
   // Campo torto não entra em conta nenhuma: primeiro ele, depois as regras.
   if (problemas.some((p) => p.impede === 'rascunho' && p.caminho.startsWith('campos['))) return fim();
@@ -267,7 +321,7 @@ export const conferirModulo = (documento, contexto = {}) => {
     for (const k of ['visivel_se', 'obrigatorio_se']) {
       if (campo[k] === undefined) continue;
       const r = motor.conferirCondicao(campo[k]);
-      doMotor(r, `${caminho}.${k}`);
+      doMotor(r, `${caminho}.${k}`, `a condição de "${campo.rotulo}"`);
       if (r.dependencias.includes(campo.id)) falta('regra_sobre_si', `${caminho}.${k}`, 'a regra do campo não pode depender dele mesmo');
     }
     if (campo.tipo === 'formula') daConta(motor.conferirFormula(campo.formula), campo, `${caminho}.formula`);
@@ -275,39 +329,37 @@ export const conferirModulo = (documento, contexto = {}) => {
       if (!ehObjeto(campo.total)) falta('total_invalido', `${caminho}.total`, 'escolha a lista de itens e o que somar');
       else {
         soChaves(campo.total, ['itens', 'campo', 'operacao'], `${caminho}.total`);
-        if (campoDe(def, campo.total.itens)?.tipo !== 'subtabela') falta('total_invalido', `${caminho}.total`, 'o total sai de uma lista de itens');
+        const lista = campoDe(def, campo.total.itens);
+        const somado = campoDe(lista, campo.total.campo);
+        if (lista?.tipo !== 'subtabela') falta('total_invalido', `${caminho}.total`, 'o total sai de uma lista de itens');
+        else if (lista.aposentado !== true && campo.total.campo !== undefined && (!somado || somado.aposentado === true)) falta('total_invalido', `${caminho}.total`, `"${campo.rotulo}" usa ${somado ? `"${somado.rotulo}", que foi retirado` : 'um campo que não existe'} em "${lista.rotulo}"`);
         else daConta(motor.conferirFormula(arvoreDoTotal(campo.total)), campo, `${caminho}.total`);
       }
     }
     if (campo.copiado_de !== undefined) {
       const origem = ehObjeto(campo.copiado_de) ? campoDe(def, campo.copiado_de.vinculo) : undefined;
       const dado = doCatalogo(doCatalogo(catalogo.alvos, origem?.alvo)?.dados, campo.copiado_de?.dado);
-      if (origem?.tipo !== 'vinculo' || origem.multiplo === true || !dado || tipoDe(campo.tipo)?.base !== dado.base) falta('copia_invalida', `${caminho}.copiado_de`, 'só se copia um dado existente do cadastro escolhido');
+      if (origem?.tipo !== 'vinculo' || origem.aposentado === true || origem.multiplo === true || !dado || tipoDe(campo.tipo)?.base !== dado.base) falta('copia_invalida', `${caminho}.copiado_de`, 'só se copia um dado existente do cadastro escolhido');
       else soChaves(campo.copiado_de, ['vinculo', 'dado'], `${caminho}.copiado_de`);
     }
-    if (campo.restrito_por !== undefined) {
-      const origem = ehObjeto(campo.restrito_por) ? campoDe(def, campo.restrito_por.vinculo) : undefined;
-      const lista = doCatalogo(doCatalogo(catalogo.alvos, origem?.alvo)?.listas, campo.restrito_por?.lista);
-      if (origem?.tipo !== 'vinculo' || !lista || campo.tipo !== 'vinculo' || campo.alvo !== lista.alvo) falta('restricao_invalida', `${caminho}.restrito_por`, 'a lista não depende do cadastro escolhido');
-      else soChaves(campo.restrito_por, ['vinculo', 'lista'], `${caminho}.restrito_por`);
-    }
+    daRestricao(campo, `${caminho}.restrito_por`, vivos);
   });
 
   // Contas em círculo, e valor protegido escapando por conta, cópia ou regra de campo aberto a todos.
   const deps = dependenciasDosCampos(vivos);
   const circulo = ordenarDependencias(deps).ciclo;
-  if (circulo) falta('formula_em_circulo', 'campos', `as contas ou regras dependem uma da outra: ${circulo.join(' → ')}`);
+  if (circulo) falta('formula_em_circulo', 'campos', `as contas ou regras dependem uma da outra: ${nomes(circulo, vivos)}`);
   for (const c of vivos) {
     const citados = [...(deps[c.id] ?? []), ...(c.obrigatorio_se === undefined ? [] : motor.conferirCondicao(c.obrigatorio_se).dependencias)];
     for (const d of new Set(citados)) {
       const outro = campoDe(def, d);
-      if (outro?.grupo_acesso && outro.grupo_acesso !== c.grupo_acesso) falta('conta_expoe_campo', `campos.${c.id}`, `"${c.rotulo}" depende de "${outro.rotulo}", que é de acesso restrito; ponha os dois no mesmo grupo`);
+      if (outro?.grupo_acesso && outro.grupo_acesso !== c.grupo_acesso) falta('conta_expoe_campo', `campos.${c.id}`, `"${c.rotulo}" depende de "${outro.rotulo}", que é de acesso restrito; ponha os dois no mesmo grupo (na tela, abra "${c.rotulo}" e salve)`);
     }
   }
 
   // Título do registro
   if (def.titulo !== undefined) {
-    if (!Array.isArray(def.titulo) || def.titulo.length > 4) barra('formato', 'titulo', 'o título usa até 4 campos');
+    if (!Array.isArray(def.titulo) || def.titulo.length > LIMITES.camposNoTitulo) barra('formato', 'titulo', `o título usa até ${LIMITES.camposNoTitulo} campos`);
     else for (const id of def.titulo) {
       if (!existe(id)) falta('campo_desconhecido', 'titulo', `o título usa um campo que não existe: ${id}`);
       else if (campoDe(def, id)?.grupo_acesso) falta('titulo_expoe_campo', 'titulo', 'o título não pode usar campo de acesso restrito');
@@ -334,7 +386,8 @@ export const conferirModulo = (documento, contexto = {}) => {
             for (const g of s.grupos) {
               if (!Array.isArray(g)) { barra('formato', `${caminho}.grupos`, 'grupo inválido'); continue; }
               for (const id of g) {
-                if (!existe(id)) falta('campo_desconhecido', `${caminho}.grupos`, `a seção usa um campo que não existe: ${id}`);
+                // O campo aposentado guarda o lugar, para voltar a ele; nenhuma tela o mostra.
+                if (!campoDe(def, id)) falta('campo_desconhecido', `${caminho}.grupos`, `a seção usa um campo que não existe: ${id}`);
                 if (postos.has(id)) falta('repetido', `${caminho}.grupos`, `o campo ${id} aparece duas vezes`);
                 postos.add(id);
               }
@@ -345,13 +398,14 @@ export const conferirModulo = (documento, contexto = {}) => {
       if (listagem !== undefined) {
         if (!ehObjeto(listagem)) barra('formato', 'telas.listagem', 'deve ser um objeto');
         else {
-          soChaves(listagem, ['colunas', 'ordem', 'filtros_rapidos', 'agrupar', 'totais', 'modo'], 'telas.listagem');
+          soChaves(listagem, ['colunas', 'ordem', 'filtros_rapidos', 'agrupar', 'totais', 'modo', 'quadro_por', 'calendario_por'], 'telas.listagem');
           for (const [k, lista] of [['colunas', listagem.colunas], ['filtros_rapidos', listagem.filtros_rapidos], ['totais', listagem.totais]]) {
             if (lista === undefined) continue;
             if (!Array.isArray(lista)) { barra('formato', `telas.listagem.${k}`, 'deve ser uma lista'); continue; }
             for (const item of lista) {
               const id = k === 'colunas' ? item?.campo : item;
               if (k === 'colunas') { if (ehObjeto(item)) soChaves(item, ['campo', 'largura', 'visivel'], 'telas.listagem.colunas'); else { barra('formato', 'telas.listagem.colunas', 'coluna inválida'); continue; } }
+              if (campoDe(def, id)?.aposentado === true) continue;
               if (!existe(id)) falta('campo_desconhecido', `telas.listagem.${k}`, `a lista usa um campo que não existe: ${id}`);
               else if (k === 'filtros_rapidos' && !campoIndexado(campoDe(def, id))) falta('sem_indice', `telas.listagem.${k}`, `marque "${campoDe(def, id).rotulo}" como filtro para usá-lo aqui`);
               else if (k === 'totais' && !(tipoDe(campoDe(def, id)?.tipo)?.base === 'numero' && campoIndexado(campoDe(def, id)))) falta('sem_indice', `telas.listagem.${k}`, 'o total precisa de um número marcado como filtro ou ordenação');
@@ -363,7 +417,11 @@ export const conferirModulo = (documento, contexto = {}) => {
             else if (!['numero', 'criado_em', 'atualizado_em'].includes(o.campo) && !campoIndexado(campoDe(def, o.campo) ?? {})) falta('sem_indice', 'telas.listagem.ordem', 'a ordem precisa de um campo marcado como ordenação');
           }
           if (listagem.agrupar !== undefined && listagem.agrupar !== null && !existe(listagem.agrupar)) falta('campo_desconhecido', 'telas.listagem.agrupar', 'o agrupamento usa um campo que não existe');
-          if (listagem.modo !== undefined && !['tabela', 'cartoes'].includes(listagem.modo)) barra('formato', 'telas.listagem.modo', 'o modo é tabela ou cartões');
+          if (listagem.modo !== undefined && !MODOS_DA_LISTA.includes(listagem.modo)) barra('formato', 'telas.listagem.modo', 'o modo é tabela, cartões, quadro ou calendário');
+          for (const [k, modo, serve, frase] of /** @type {const} */ ([['quadro_por', 'quadro', serveDeQuadro, 'o quadro precisa de um campo de escolher uma opção'], ['calendario_por', 'calendario', serveDeCalendario, 'o calendário precisa de um campo de data']])) {
+            const id = listagem[k];
+            if (id === undefined ? listagem.modo === modo : !existe(id) || !serve(campoDe(def, id))) falta('visao_sem_campo', `telas.listagem.${k}`, frase);
+          }
         }
       }
     }
@@ -373,7 +431,7 @@ export const conferirModulo = (documento, contexto = {}) => {
   if (def.fluxo !== undefined) {
     if (!ehObjeto(def.fluxo)) barra('formato', 'fluxo', 'deve ser um objeto');
     else {
-      soChaves(def.fluxo, ['confirmacao', 'aprovacao'], 'fluxo');
+      soChaves(def.fluxo, ['confirmacao', 'aprovacao', 'etapas'], 'fluxo');
       logico(def.fluxo.confirmacao, 'fluxo.confirmacao');
       const a = def.fluxo.aprovacao;
       if (a !== undefined) {
@@ -381,10 +439,11 @@ export const conferirModulo = (documento, contexto = {}) => {
         else {
           soChaves(a, ['sempre', 'quando'], 'fluxo.aprovacao');
           logico(a.sempre, 'fluxo.aprovacao.sempre');
-          if (a.quando !== undefined) doMotor(motor.conferirCondicao(a.quando), 'fluxo.aprovacao.quando');
+          if (a.quando !== undefined) doMotor(motor.conferirCondicao(a.quando), 'fluxo.aprovacao.quando', 'a aprovação');
           if (def.fluxo.confirmacao !== true) falta('aprovacao_sem_confirmacao', 'fluxo.aprovacao', 'a aprovação acontece na confirmação; ligue a confirmação');
         }
       }
+      if (def.fluxo.etapas !== undefined) conferirEtapas(def, { barra, falta, soChaves, grupos, condicao: (quando, caminho, onde) => doMotor(motor.conferirCondicao(quando), caminho, onde) });
     }
   }
 
@@ -397,7 +456,7 @@ export const conferirModulo = (documento, contexto = {}) => {
       soChaves(r, ['id', 'quando', 'entao', 'mensagem', 'campo'], caminho);
       if (!['recusar', 'avisar'].includes(r.entao)) barra('formato', `${caminho}.entao`, 'a regra recusa ou avisa');
       textoCurto(r.mensagem, `${caminho}.mensagem`, LIMITES.ajuda, true);
-      doMotor(motor.conferirCondicao(r.quando), `${caminho}.quando`);
+      doMotor(motor.conferirCondicao(r.quando), `${caminho}.quando`, `a regra "${r.mensagem}"`);
       if (r.campo !== undefined && !existe(r.campo)) falta('campo_desconhecido', `${caminho}.campo`, 'a regra aponta para um campo que não existe');
     });
   }
@@ -407,7 +466,7 @@ export const conferirModulo = (documento, contexto = {}) => {
     if (!Array.isArray(def.integracoes) || def.integracoes.length > LIMITES.integracoes) barra('formato', 'integracoes', `até ${LIMITES.integracoes} integrações`);
     else {
       const vistas = new Set();
-      if (def.integracoes.length && def.fluxo?.confirmacao !== true) falta('integracao_sem_confirmacao', 'integracoes', 'a integração acontece na confirmação; ligue a confirmação');
+      if (def.integracoes.some((x) => x?.ativa !== false) && def.fluxo?.confirmacao !== true) falta('integracao_sem_confirmacao', 'integracoes', 'a integração acontece na confirmação; ligue a confirmação');
       def.integracoes.forEach((x, i) => {
         const caminho = `integracoes[${i}]`;
         if (!ehObjeto(x) || !idValido(x.id)) { barra('id_invalido', caminho, 'integração com id inválido'); return; }
@@ -416,21 +475,32 @@ export const conferirModulo = (documento, contexto = {}) => {
         if (vistas.has(x.id)) barra('id_repetido', caminho, `a integração ${x.id} está repetida`);
         vistas.add(x.id);
         const decl = doCatalogo(catalogo.integracoes, x.tipo);
+        // Desligada, ela não faz nada: o que falta nela só se cobra quando ligar.
+        if (x.ativa === false) { if (decl && ehObjeto(x.liga)) soChaves(x.liga, Object.keys(decl.parametros), `${caminho}.liga`); return; }
         if (!decl) { falta('integracao_desconhecida', `${caminho}.tipo`, 'a integração não existe'); return; }
-        if (x.quando !== undefined) doMotor(motor.conferirCondicao(x.quando), `${caminho}.quando`);
+        if (x.quando !== undefined) doMotor(motor.conferirCondicao(x.quando), `${caminho}.quando`, `a integração "${decl.nome}"`);
         if (!ehObjeto(x.liga)) { falta('falta', `${caminho}.liga`, 'ligue as informações da integração aos campos'); return; }
         soChaves(x.liga, Object.keys(decl.parametros), `${caminho}.liga`);
         for (const [nome, p] of Object.entries(decl.parametros)) {
           const l = x.liga[nome];
-          if (l === undefined) { if (p.obrigatorio) falta('falta', `${caminho}.liga.${nome}`, `falta ligar "${p.nome}"`); continue; }
-          if (!ehObjeto(l)) { barra('formato', `${caminho}.liga.${nome}`, 'ligação inválida'); continue; }
-          soChaves(l, ['campo', 'fixo'], `${caminho}.liga.${nome}`);
-          if (l.fixo !== undefined) { if (p.base !== 'texto' || typeof l.fixo !== 'string' || [...l.fixo].length > LIMITES.descricao) falta('ligacao_invalida', `${caminho}.liga.${nome}`, 'só texto pode ser fixo'); continue; }
-          const c = campoDe(def, l.campo);
-          const base = tipoDe(c?.tipo)?.base;
-          const serve = p.base === 'texto' ? ['texto', 'texto_longo', 'opcao'].includes(String(base)) : base === p.base;
-          if (!c || c.aposentado === true || !serve || (p.alvo && c.alvo !== p.alvo)) falta('ligacao_invalida', `${caminho}.liga.${nome}`, `"${p.nome}" precisa de um campo do tipo certo`);
+          const onde = `${caminho}.liga.${nome}`;
+          if (l === undefined) { if (p.obrigatorio) falta('falta', onde, `falta ligar "${p.nome}"`); continue; }
+          if (!ehObjeto(l)) { barra('formato', onde, 'ligação inválida'); continue; }
+          soChaves(l, ['campo', 'fixo', 'itens'], onde);
+          if (l.fixo !== undefined) {
+            if (!['texto', 'nome', 'escolha'].includes(p.base) || typeof l.fixo !== 'string' || [...l.fixo].length > LIMITES.descricao || (p.opcoes && !p.opcoes.includes(l.fixo))) falta('ligacao_invalida', onde, p.opcoes ? `"${p.nome}" deve ser ${p.opcoes.join(' ou ')}` : 'só texto pode ser fixo');
+            continue;
+          }
+          const lista = l.itens === undefined ? null : campoDe(def, l.itens);
+          if (lista !== null && p.no_item !== true) { falta('ligacao_no_item', onde, `"${p.nome}" sai do registro, e não de um item`); continue; }
+          if (lista !== null && (lista?.tipo !== 'subtabela' || lista.aposentado === true)) { falta('ligacao_invalida', onde, `"${p.nome}" sai de uma lista de itens que não existe`); continue; }
+          const campos = lista ? camposVivos(lista) : vivos;
+          const c = campoDe(lista ?? def, l.campo);
+          if (!c || c.aposentado === true || !basesDaLigacao(p).includes(String(tipoDe(c.tipo)?.base)) || (p.alvo && c.alvo !== p.alvo)) falta('ligacao_invalida', onde, `"${p.nome}" precisa de um campo do tipo certo`);
+          else if (c.multiplo === true) falta('ligacao_multipla', onde, `"${p.nome}" precisa de um campo com uma escolha só, e "${c.rotulo}" aceita várias`);
+          else if (!medidaServe(p.medida, campos, c)) falta('ligacao_sem_medida', onde, p.medida === 'dinheiro' ? `"${p.nome}" precisa de um campo em dinheiro, e "${c.rotulo}" não está` : `"${p.nome}" precisa de uma medida só, como kg, litro ou unidade, e "${c.rotulo}" não tem`);
         }
+        conferirItensDaLigacao(def, x, decl, (codigo, mensagem) => falta(codigo, `${caminho}.liga`, mensagem));
       });
     }
   }
@@ -438,6 +508,75 @@ export const conferirModulo = (documento, contexto = {}) => {
   // Uso sem internet
   if (def.offline !== undefined) conferirOffline(def.offline, { barra, soChaves, logico });
   return fim();
+};
+
+/** Que bases de campo servem a uma informação de outro módulo. @param {import('./catalogo.js').ParametroDaIntegracao} p @returns {string[]} */
+export const basesDaLigacao = (p) => (['texto', 'nome'].includes(p.base) ? ['texto', 'texto_longo', 'opcao'] : p.base === 'escolha' ? [] : [p.base]);
+/** As informações de uma ligação que saem de itens. @param {any} liga @returns {Array<[string, any]>} */
+export const ligadasAItens = (liga) => Object.entries(ehObjeto(liga) ? liga : {}).filter(([, l]) => l?.itens !== undefined);
+/**
+ * Cada item vira uma linha do lançamento: o que é da linha sai da mesma lista. @param {Definicao} def @param {any} x a integração
+ * @param {import('./catalogo.js').IntegracaoDeclarada} decl @param {(codigo: string, mensagem: string) => void} falta
+ */
+const conferirItensDaLigacao = (def, x, decl, falta) => {
+  const deItens = ligadasAItens(x.liga);
+  if (new Set(deItens.map(([, l]) => l.itens)).size > 1) falta('ligacao_de_duas_listas', `"${decl.nome}" usa itens de duas listas; escolha uma só`);
+  for (const [nome, p] of Object.entries(decl.parametros)) {
+    if (deItens.length && p.por_item && x.liga[nome] && x.liga[nome].itens === undefined) falta('ligacao_fora_do_item', `"${p.nome}" precisa sair do mesmo item que "${decl.parametros[deItens[0][0]]?.nome ?? deItens[0][0]}"`);
+  }
+  // Duas unidades para o mesmo número: a do campo já diz qual é.
+  const { quantidade: q, unidade: u } = x.liga;
+  const campos = q?.itens === undefined ? def : campoDe(def, q.itens);
+  const medida = u && q?.campo ? unidadeGuardada(camposVivos(campos), campoDe(campos, q.campo)) : null;
+  if (medida) falta('ligacao_com_duas_unidades', `"${campoDe(campos, q.campo)?.rotulo}" já está em ${medida}; tire a unidade da ligação`);
+};
+
+/** Como a lista de um módulo pode abrir. */
+export const MODOS_DA_LISTA = Object.freeze(['tabela', 'cartoes', 'quadro', 'calendario']);
+/** Campo que divide um quadro em colunas. @param {any} c */
+export const serveDeQuadro = (c) => tipoDe(c?.tipo)?.base === 'opcao';
+/** Campo que põe o registro num dia. @param {any} c */
+export const serveDeCalendario = (c) => ['data', 'data_hora'].includes(String(tipoDe(c?.tipo)?.base));
+
+/**
+ * @param {Definicao} def
+ * @param {{ barra: (c: string, k: string, m: string) => void, falta: (c: string, k: string, m: string) => void, soChaves: (o: Record<string, any>, a: readonly string[], c: string) => void,
+ *   grupos: ReadonlySet<any>, condicao: (quando: any, caminho: string, onde: string) => void }} f
+ */
+const conferirEtapas = (def, { barra, falta, soChaves, grupos, condicao }) => {
+  const [e, onde] = [def.fluxo.etapas, 'fluxo.etapas'];
+  if (!ehObjeto(e)) { barra('formato', onde, 'deve ser um objeto'); return; }
+  soChaves(e, ['campo', 'inicial', 'fim', 'passagens'], onde);
+  const listas = ['fim', 'passagens'].filter((k) => e[k] !== undefined && !Array.isArray(e[k]));
+  for (const k of listas) barra('formato', `${onde}.${k}`, 'deve ser uma lista');
+  if (listas.length) return;
+  const campo = campoDe(def, e.campo);
+  if (!campo || campo.aposentado === true || !serveDeQuadro(campo)) { falta('etapas_sem_campo', `${onde}.campo`, 'as etapas do processo usam um campo que foi retirado ou que não é de escolher uma opção; escolha outro ou retire as etapas'); return; }
+  // Escondido por uma condição, o campo sairia vazio, e o registro perderia a etapa.
+  if (campo.visivel_se !== undefined) falta('etapa_escondida', `${onde}.campo`, `"${campo.rotulo}" guarda as etapas e precisa aparecer sempre; tire a condição dele`);
+  const nome = (/** @type {any} */ id) => campo.opcoes?.find((/** @type {any} */ o) => o?.id === id)?.rotulo ?? String(id);
+  const existe = (/** @type {any} */ id) => Boolean(campo.opcoes?.some?.((/** @type {any} */ o) => o?.id === id));
+  if (!existe(e.inicial) || campo.opcoes.find((/** @type {any} */ o) => o.id === e.inicial).inativa === true) falta('etapa_inicial', `${onde}.inicial`, 'escolha em que etapa cada registro começa');
+  const fim = e.fim ?? [];
+  if (!fim.every(existe)) falta('etapa_desconhecida', `${onde}.fim`, `uma etapa que encerra o processo não existe mais em "${campo.rotulo}"`);
+  if (fim.includes(e.inicial)) falta('etapa_inicial', `${onde}.fim`, `"${nome(e.inicial)}" é onde o processo começa e não pode encerrar`);
+  if ((e.passagens ?? []).length > LIMITES.passagens) barra('limite', `${onde}.passagens`, `aceita até ${LIMITES.passagens} passagens`);
+  const vistas = new Set();
+  (e.passagens ?? []).forEach((/** @type {any} */ p, /** @type {number} */ i) => {
+    const caminho = `${onde}.passagens[${i}]`;
+    if (!ehObjeto(p)) { barra('formato', caminho, 'passagem inválida'); return; }
+    soChaves(p, ['de', 'para', 'acao', 'grupo', 'quando'], caminho);
+    if (p.acao !== undefined && !ACOES_DA_PASSAGEM.includes(p.acao)) barra('formato', `${caminho}.acao`, 'quem passa é quem altera, quem confirma ou quem aprova');
+    if (p.acao !== undefined && p.grupo !== undefined) barra('formato', caminho, 'quem passa é uma ação ou um grupo, e não os dois');
+    if (!existe(p.de) || !existe(p.para)) { falta('etapa_desconhecida', caminho, `uma passagem usa uma etapa que não existe mais em "${campo.rotulo}"`); return; }
+    const frase = `a passagem de "${nome(p.de)}" para "${nome(p.para)}"`;
+    if (p.de === p.para) falta('passagem_invalida', caminho, `${frase} fica no mesmo lugar`);
+    if (vistas.has(`${p.de} ${p.para}`)) falta('repetido', caminho, `${frase} está repetida`);
+    vistas.add(`${p.de} ${p.para}`);
+    if (fim.includes(p.de)) falta('etapa_encerrada', caminho, `"${nome(p.de)}" encerra o processo, e ${frase} sai dela`);
+    if (p.grupo !== undefined && !grupos.has(p.grupo)) falta('grupo_desconhecido', `${caminho}.grupo`, `${frase} é de um grupo de acesso que não existe`);
+    if (p.quando !== undefined) condicao(p.quando, `${caminho}.quando`, frase);
+  });
 };
 
 export const PERIODOS_OFFLINE = Object.freeze([7, 30, 90]);
@@ -477,5 +616,8 @@ export const politicaOffline = (def) => {
   });
 };
 
-/** Ações que fazem sentido neste módulo (sem confirmação não há aprovar nem cancelar). @param {Definicao} def */
-export const acoesDoModulo = (def) => ACOES_DO_MODULO.filter((a) => def?.fluxo?.confirmacao === true || !['confirmar', 'cancelar', 'aprovar'].includes(a));
+/**
+ * Ações que cabem neste módulo. Sem confirmação não se confirma; aprovar e cancelar continuam, para o registro que já
+ * esperava ou já estava confirmado quando ela foi desligada: a situação dele é que diz. @param {Definicao} def
+ */
+export const acoesDoModulo = (def) => ACOES_DO_MODULO.filter((a) => a !== 'confirmar' || def?.fluxo?.confirmacao === true);

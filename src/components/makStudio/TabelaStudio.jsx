@@ -4,6 +4,7 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { useCelular } from "@/components/common/MobileSheet";
 import SeloDaSituacao from "./SeloDaSituacao";
 import { ROTULO_DA_SITUACAO, ROTULO_DO_TIPO } from "@/domain/makStudio/textosDoStudio";
+import { ROTULO_DA_CATEGORIA } from "@/domain/makStudio/identidade";
 import { dataNaTela, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
@@ -12,6 +13,7 @@ import { t } from "@/lib/i18n";
 export const STUDIO_COLUNAS = [
   { id: "nome", get label() { return t("common.nome", "Nome"); }, default: true, sortable: true, width: 280 },
   { id: "tipo", get label() { return t("studio.tipo", "Tipo"); }, default: true, sortable: true, width: 190 },
+  { id: "categoria", get label() { return t("studio.categoria", "Categoria"); }, default: false, sortable: true, width: 150 },
   { id: "situacao", get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 150 },
   { id: "versao", get label() { return t("studio.versao", "Versão"); }, default: true, sortable: true, align: "right", width: 100, filterKind: /** @type {const} */ ("num") },
   { id: "sem_internet", get label() { return t("studio.semInternet", "Sem internet"); }, default: true, sortable: true, width: 140 },
@@ -25,6 +27,7 @@ export function valorDoStudio(l, coluna) {
   switch (coluna) {
     case "nome": return l.nome;
     case "tipo": return ROTULO_DO_TIPO[l.tipo];
+    case "categoria": return ROTULO_DA_CATEGORIA[l.categoria ?? ""] ?? "";
     case "situacao": return ROTULO_DA_SITUACAO[l.situacao];
     case "versao": return l.versao === null ? "" : String(l.versao);
     case "sem_internet": return l.sem_internet ? t("common.sim", "Sim") : t("common.nao", "Não");

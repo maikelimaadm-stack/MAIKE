@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useEmpresaSelecionadaId } from '@/hooks/useEmpresaSelecionadaId';
 import { getCachedUser } from '@/services/sessionService';
+import { ondeRoda } from '@/lib/nativo/ondeRoda';
+import { noMenu } from '@/domain/makStudio/aplicativoNoMenu';
 import { chaveDosModulos } from '@/domain/makStudio/chaves';
 
 /** O aplicativo junta módulos que já estão na lista. @param {any[]} todos */
@@ -37,6 +39,11 @@ export function useDoStudio({ ambiente = 'real', usuario = getCachedUser(), esco
   }, [isError, refetch]);
   return { consulta, ligado };
 }
+
+/** O que o menu mostra: os módulos e os aplicativos com tela de início (D-PROD-812). @param {any[]} todos */
+const doMenu = (todos) => noMenu(todos, ondeRoda());
+/** @param {{ usuario?: any }} [opcoes] */
+export const useCriadosNoMenu = (opcoes = {}) => useDoStudio({ ...opcoes, escolher: doMenu }).consulta;
 
 /** Os módulos que a pessoa usa. @param {{ ambiente?: 'real'|'teste', usuario?: any }} [opcoes] */
 export const useModulosCriados = (opcoes = {}) => useDoStudio({ ...opcoes, escolher: soModulos }).consulta;

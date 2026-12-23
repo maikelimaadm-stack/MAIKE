@@ -81,7 +81,7 @@ import { t } from '@/lib/i18n';
  *   atualiza?: string[],
  *   consultas?: string[],
  *   independente?: boolean,
- *   esperar?: (payload: any) => Promise<boolean>,
+ *   esperar?: (payload: any, contexto: {operationId: string}) => Promise<boolean>,
  *   reajustar?: (payload: any, contexto: {ultimoErro: ItemDaFila['ultimo_erro'], progresso: Record<string, unknown>}) => Promise<any>,
  *   aliviar?: (payload: any) => any,
  * }} TipoDeEnvio
@@ -203,12 +203,12 @@ const esperaPorFora = async (payload) => {
  * acima. Ex.: a ação de uma tarefa espera a criação E a edição dessa tarefa que estão na fila antiga de cadastros
  * (a edição leva a versão que a pessoa viu; se a ação fosse antes, a edição voltaria como conflito). Falha na
  * conferência não segura nada.
- * @param {TipoDeEnvio|undefined} def @param {unknown} payload
+ * @param {TipoDeEnvio|undefined} def @param {unknown} payload @param {string} operationId
  */
-const esperaDoTipo = async (def, payload) => {
+const esperaDoTipo = async (def, payload, operationId) => {
   if (typeof def?.esperar !== 'function') return false;
   try {
-    return Boolean(await def.esperar(payload));
+    return Boolean(await def.esperar(payload, { operationId }));
   } catch {
     return false;
   }
@@ -583,7 +583,7 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
   const temQueEsperar =
     referencias.some(naoConfirmado) ||
     itens.some((i) => i.estado !== 'enviado' && !semDisputa(i) && i.recursos.some((r) => recursos.includes(r))) ||
-    (podeGuardar && ((await esperaPorFora(payload)) || (await esperaDoTipo(def, payload))));
+    (podeGuardar && ((await esperaPorFora(payload)) || (await esperaDoTipo(def, payload, operationId))));
 
   /**
    * Grava o item. 'pendente' espera envio; 'enviado' guarda o resultado de um
@@ -907,7 +907,7 @@ const passada = async () => {
     }
     // D-PROD-308: cita um registro criado no aparelho que ainda está na fila antiga.
     // D-PROD-398: ou o próprio tipo pede para esperar algo da fila antiga (`esperar`).
-    if ((await esperaPorFora(item.payload)) || (await esperaDoTipo(def, item.payload))) {
+    if ((await esperaPorFora(item.payload)) || (await esperaDoTipo(def, item.payload, item.id))) {
       parar(item);
       seguradosPorFora += 1;
       continue;

@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
 import { useFilaDeGravacao } from "./useFilaDeGravacao";
-import { abrirConjunto, criarExtensao, fraseDaRecusa, guardarAlteracoes, publicarExtensao } from "@/services/makStudioService";
+import { useHistoricoDaMesa } from "./useHistoricoDaMesa";
+import { abrirConjunto, criarExtensao, fraseDaRecusa, guardarAlteracoes, publicarExtensao, trocarRascunho } from "@/services/makStudioService";
 import { CHAVE_DO_USO } from "@/domain/makStudio/chaves";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { hojeNoFuso } from "@/lib/diaCivil";
@@ -35,6 +36,9 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
   const modulo = useMemo(() => moduloDaExtensao(documento), [documento]);
   const mapa = useMemo(() => new Map(modulos.map((m) => [m.id, { nome: m.nome, publicado: m.publicado }])), [modulos]);
   const { naVez, guardando } = useFilaDeGravacao();
+  /** Quem saiu enquanto gravava não é trazido de volta. */
+  const aqui = useRef(true);
+  useEffect(() => { aqui.current = true; return () => { aqui.current = false; }; }, []);
   /** O que o servidor devolveu por último, que a tela ainda pode não ter recebido. */
   const gravada = useRef(/** @type {{ definicao: any, publicados: string[] }|null} */ (null));
   const pecaRef = useRef(peca);
@@ -43,9 +47,12 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
   const operacao = useRef({ mudanca: "", id: "" });
   const reler = useCallback(() => Promise.all([CHAVE_DO_STUDIO, CHAVE_DO_USO].map((k) => cliente.invalidateQueries({ queryKey: [k] }))), [cliente]);
 
+  const { tem: temPasso, anotar, andar: andarNoHistorico } = useHistoricoDaMesa();
+  /** A mais nova das duas: a que a tela recebeu e a que o servidor acabou de devolver. */
+  const pecaDeAgora = () => { const daTela = pecaRef.current; return gravada.current && gravada.current.definicao.versao > (daTela?.definicao.versao ?? 0) ? gravada.current : daTela; };
+
   const mudar = useCallback((/** @type {string} */ _tipo, /** @type {any[]} */ alteracoes) => naVez(async () => {
-    const daTela = pecaRef.current;
-    const peca = gravada.current && gravada.current.definicao.versao > (daTela?.definicao.versao ?? 0) ? gravada.current : daTela;
+    const peca = pecaDeAgora();
     const documento = peca?.definicao.rascunho ?? extensaoVazia(cadastro.nome, cadastro.alvo);
     const r = aplicarNaDefinicao(documento, alteracoes, { operacoes: OPERACOES_DA_EXTENSAO, publicados: peca?.publicados ?? [] });
     if (r.ok !== true) return frase(r.problemas[0].mensagem);
@@ -59,14 +66,32 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
       const comum = { operacao: operacao.current.id, empresaId };
       const definicao = peca ? (await guardarAlteracoes({ ...comum, id: peca.definicao.id, versao: peca.definicao.versao, alteracoes })).definicao : await criarExtensao({ ...comum, documento: r.definicao });
       gravada.current = { definicao, publicados: peca?.publicados ?? [] };
+      anotar({ antes: { extensao: documento }, depois: { extensao: definicao.rascunho } });
       await reler();
-      aoGuardar(definicao.id);
+      if (aqui.current) aoGuardar(definicao.id);
       return null;
     } catch (e) {
       await reler();
       return fraseDaRecusa(e, t("studio.naoDeuParaGuardar", "Não deu para guardar agora. Confira a internet e tente de novo."));
     }
-  }), [naVez, cadastro, mapa, empresaId, reler, aoGuardar]);
+  }), [naVez, cadastro, mapa, empresaId, reler, aoGuardar, anotar]);
+
+  /** Desfaz ou refaz uma mudança desta visita, trocando o rascunho no servidor. @param {"desfazer"|"refazer"} sentido @returns {Promise<string|null>} o que impediu */
+  const andar = useCallback((sentido) => naVez(() => {
+    const peca = pecaDeAgora();
+    if (!peca) return Promise.resolve(null);
+    return andarNoHistorico(sentido, { extensao: peca.definicao.rascunho }, async (para) => {
+      try {
+        const definicao = await trocarRascunho({ operacao: novoIdDoAparelho(), empresaId, id: peca.definicao.id, versao: peca.definicao.versao, documento: para.extensao });
+        gravada.current = { definicao, publicados: peca.publicados };
+        return { extensao: definicao.rascunho };
+      } catch (e) {
+        return fraseDaRecusa(e, t("studio.naoDeuParaGuardar", "Não deu para guardar agora. Confira a internet e tente de novo."));
+      } finally {
+        await reler();
+      }
+    });
+  }), [naVez, andarNoHistorico, empresaId, reler]);
 
   /** Vale para todos de uma vez. @returns {Promise<{ ok: boolean, mudou?: boolean, mensagem?: string }>} */
   const publicar = useCallback(() => naVez(async () => {
@@ -82,7 +107,8 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
 
   return {
     cadastro, carregando: Boolean(linha) && aberto.isPending, erro: aberto.data ? null : aberto.error, tentarDeNovo: aberto.refetch,
-    conjunto, modulo, hoje: hojeNoFuso(undefined), modulos: mapa, novos: /** @type {string[]} */ ([]), pendente: false, guardando, mudar, publicar,
+    conjunto, modulo, hoje: hojeNoFuso(undefined), modulos: mapa, novos: /** @type {string[]} */ ([]), pendente: false, guardando, mudar, publicar, andar, temPasso,
+    documento, efeitosLigados: /** @type {string[]} */ ([]),
   };
 }
 /** @typedef {ReturnType<typeof useMesaDaExtensao>} MesaDaExtensao */

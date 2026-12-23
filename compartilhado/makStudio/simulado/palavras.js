@@ -53,8 +53,10 @@ export const partirLista = (t) => {
 const cadastro = (/** @type {string} */ alvo) => ({ tipo: 'vinculo', alvo });
 /** Palavra no nome do campo → como ele nasce. A primeira que serve vale; a ordem importa. @type {ReadonlyArray<[RegExp, Record<string, any>]>} */
 const SUGESTOES = [
-  [/\b(assinatura|rubrica)\b/, { tipo: 'assinatura' }],
+  // "Data da assinatura" é data.
+  [/^(?!data\b|hora\b).*\b(assinatura|rubrica)\b/, { tipo: 'assinatura' }],
   [/\b(qr|codigo de barras?)\b/, { tipo: 'codigo_lido' }],
+  [/\bponto (no|do) mapa\b/, { tipo: 'ponto_geografico' }],
   [/\bpdf\b/, { tipo: 'documento' }],
   [/\b(anexo|anexos|arquivo|arquivos)\b/, { tipo: 'anexo' }],
   [/\b(fotos?|fotografias?|imagem|imagens)\b/, { tipo: 'foto' }],
@@ -92,4 +94,4 @@ const SUGESTOES = [
 /** @param {string} nome @returns {Record<string, any>} */
 export const comoNasce = (nome) => ({ ...(SUGESTOES.find(([r]) => r.test(achatar(nome)))?.[1] ?? { tipo: 'texto_curto' }) });
 /** Tipo que ainda não pode ser publicado → a capacidade do aparelho que falta. */
-export const CAPACIDADE_DO_TIPO = Object.freeze({ assinatura: 'assinatura', codigo_lido: 'codigo_qr', documento: 'documento', anexo: 'documento' });
+export const CAPACIDADE_DO_TIPO = Object.freeze({ documento: 'documento', anexo: 'documento' });

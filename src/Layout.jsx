@@ -54,12 +54,12 @@ import useDeslizarParaVoltar, { useDeslizarParaFechar } from "@/hooks/useDesliza
 import PermissionAlertDialog from "@/components/common/PermissionAlertDialog";
 import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
-import { DEFAULT_MENU, MODULOS_CRIADOS, PAGINA_DE_MODULO_CRIADO, PAGINA_DO_STUDIO, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, comModulosCriados, ehModuloCriado, flattenMenuPages, findMenuItemByUrl, getAllPages, urlDoModuloCriado } from "@/lib/menuConfig";
+import { DEFAULT_MENU, MODULOS_CRIADOS, PAGINA_DE_MODULO_CRIADO, PAGINA_DO_STUDIO, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, comModulosCriados, ehModuloCriado, flattenMenuPages, findMenuItemByUrl, getAllPages, urlDoCriado } from "@/lib/menuConfig";
 import { ACTION_LABELS, TELA_DA_LIXEIRA, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
 import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
-import { useModulosCriados } from "@/hooks/useModulosCriados";
+import { useCriadosNoMenu } from "@/hooks/useModulosCriados";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo } from "@/lib/maikeNotify";
@@ -156,11 +156,11 @@ function LayoutShell({ children, currentPageName }) {
   const isChangingEmpresa = useRef(false);
   const menuNavIntentRef = useRef(null);
 
-  // D-PROD-744: os módulos criados dividem a mesma tela; qual deles está aberto vem no endereço (`?m=`).
-  const moduloCriadoId = currentPageName === PAGINA_DE_MODULO_CRIADO ? new URLSearchParams(location.search).get("m") : null;
-  const paginaNoMenu = moduloCriadoId ? urlDoModuloCriado(moduloCriadoId) : currentPageName;
+  // D-PROD-744: os módulos criados dividem a mesma tela; qual deles está aberto vem no endereço (`?m=`; `?a=`, o início de um aplicativo).
+  const criadoAberto = currentPageName === PAGINA_DE_MODULO_CRIADO ? urlDoCriado(new URLSearchParams(location.search)) : null;
+  const paginaNoMenu = criadoAberto ?? currentPageName;
   // A versão em teste é outro lugar: clicar no módulo, no menu, sai dela.
-  const enderecoNoMenu = moduloCriadoId ? `${createPageUrl(paginaNoMenu)}${new URLSearchParams(location.search).has("teste") ? "&teste=1" : ""}` : location.pathname;
+  const enderecoNoMenu = criadoAberto ? `${createPageUrl(paginaNoMenu)}${new URLSearchParams(location.search).has("teste") ? "&teste=1" : ""}` : location.pathname;
 
   const aoClicarMenu = (event, pathnameAlvo, aoFechar) => {
     if (deveBloquearCliqueMenu(enderecoNoMenu, pathnameAlvo, menuNavIntentRef.current)) {
@@ -206,7 +206,7 @@ function LayoutShell({ children, currentPageName }) {
   }, []);
 
   // D-PROD-744: os módulos criados no MAK Studio que esta pessoa usa entram no menu; quem diz quais são é o servidor.
-  const modulosCriados = useModulosCriados({ usuario: user }).data;
+  const modulosCriados = useCriadosNoMenu({ usuario: user }).data;
   const menuItems = React.useMemo(() => comModulosCriados(DEFAULT_MENU, modulosCriados), [modulosCriados]);
 
   const [empresaSelecionada, setEmpresaSelecionada] = useState(() =>

@@ -34,12 +34,12 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 const clicar = (el) => act(async () => { fireEvent.click(el); });
 const Endereco = () => { const ir = useNavigate(); return <><output data-testid="endereco">{useLocation().search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /></>; };
-const abrirTela = async (endereco = '/makstudio') => {
+const abrirTela = async (endereco = '/makstudio', emVolta = (/** @type {any} */ tela) => tela) => {
   const { default: MakStudio } = await import('@/pages/MakStudio');
   const { default: AssistenteFlutuante } = await import('@/components/assistente/AssistenteFlutuante');
   const { default: ConfirmacaoHost } = await import('@/components/common/MaikeAvisosHost');
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-  render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}><MakStudio /><AssistenteFlutuante empresaId="emp-1" tela="MakStudio" /><ConfirmacaoHost /><Endereco /></QueryClientProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}>{emVolta(<MakStudio />)}<AssistenteFlutuante empresaId="emp-1" tela="MakStudio" /><ConfirmacaoHost /><Endereco /></QueryClientProvider></MemoryRouter>);
 };
 const gravacoes = () => backend.chamadas.filter((c) => c.method !== 'GET');
 const falar = async (texto) => {
@@ -259,7 +259,7 @@ describe('mudar na tela', () => {
     await clicar(screen.getByRole('tab', { name: 'Versões' }));
     expect(await screen.findByTestId('studio-versoes')).toHaveTextContent('Versão 1');
     // Publicado não quer dizer que já dá para usar: a tela diz.
-    expect(screen.getByTestId('studio-em-uso')).toHaveTextContent('Por enquanto, só o administrador da fazenda usa');
+    expect(screen.getByTestId('studio-em-uso')).toHaveTextContent('Por enquanto, só quem tem o MAK Studio ligado usa');
   });
 
   it('depois de publicar, os lotes que faltam do índice vão até o fim, e param se nada anda', async () => {
@@ -308,6 +308,19 @@ describe('sem perder o que estava sendo feito', () => {
     await waitFor(() => expect(screen.queryByText('Sair sem salvar?')).toBeNull());
     expect(screen.getByTestId('endereco')).toHaveTextContent('');
     expect(screen.queryByTestId('studio-detalhe')).toBeNull();
+    expect(gravacoes()).toEqual([]);
+  });
+
+  it('trocar de fazenda com proposta por guardar: a moldura fica sabendo, e descartar sai sem perguntar de novo', async () => {
+    const { MobileShellProvider, useMobileShellState } = await import('@/lib/mobileShellContext');
+    let registro = null;
+    const Moldura = () => { registro = useMobileShellState()?.record ?? null; return null; };
+    await abrirTela('/makstudio', (tela) => <MobileShellProvider>{tela}<Moldura /></MobileShellProvider>);
+    await pedir('Crie um checklist de máquinas');
+    await waitFor(() => expect(registro).toMatchObject({ editing: false, pendente: true }));
+    await act(async () => { registro.onBack({ descartar: true }); });
+    await waitFor(() => expect(screen.queryByTestId('studio-detalhe')).toBeNull());
+    expect(screen.queryByText('Sair sem salvar?')).toBeNull();
     expect(gravacoes()).toEqual([]);
   });
 
