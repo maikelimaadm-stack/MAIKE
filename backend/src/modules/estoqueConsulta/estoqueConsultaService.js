@@ -28,8 +28,9 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec } from '../financeiro/decimalFinanceiro.js';
 import { unidadePublica } from '../produtos/unidadeLancamento.js';
-import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
+import { SELECT_CONVERSOES, listarConversoesPublicas, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { ORIGEM_SAIDA_ESTOQUE, ORIGEM_SISTEMA as ORIGEM_FINANCEIRO, TIPO_DOCUMENTO_POR_ORIGEM, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
+import { observacaoDoUsuario } from '../estoqueFisico/rateioObservacoes.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { MARCA_EXCLUSAO_RECALCULO } from '../estoqueRecalculo/estoqueReplay.js';
 import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
@@ -485,6 +486,8 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
   produto_controla_lote: typeof m.produto_controla_lote === 'boolean' ? m.produto_controla_lote : null,
   // D-PROD-313: a unidade em que a quantidade foi digitada (D-PROD-310), a quantidade digitada e o fator; nulas = sem conversão.
   ...unidadePublica(m),
+  // O que a edição da transferência precisa e o movimento da lista não traz (`dadosDaEdicaoDeTransferencia`); só nela.
+  ...(m.edicao ?? {}),
 });
 
 /**
@@ -502,6 +505,44 @@ const COLUNAS_RESUMO = Prisma.sql`m.id, m.numero_movimentacao, m.data_movimentac
 
 /** D-PROD-390: o produto do movimento, pelo cadastro de hoje (mesmo tenant). */
 const JUNCAO_PRODUTO = Prisma.sql`LEFT JOIN "Produto" p ON p.cliente_id = m.cliente_id AND p.id = m.produto_id`;
+
+/**
+ * O que "Editar" e "Duplicar" uma transferência ativa precisam além da linha: a observação da pessoa, os lotes de onde
+ * saiu (perna de saída; a de entrada aponta para ela em `movimento_pai_id`) e as unidades do cadastro de hoje. Lido só
+ * para as transferências da página, por id. Põe em `edicao` de cada linha.
+ * @param {any} tx @param {string} cli @param {any[]} linhas
+ */
+const dadosDaEdicaoDeTransferencia = async (tx, cli, linhas) => {
+  const pares = linhas
+    .filter((l) => l.status === 'Ativa' && (l.tipo_detalhado === 'transferencia_enviada' || (l.tipo_detalhado === 'transferencia_recebida' && l.movimento_pai_id)))
+    .map((l) => ({ linha: l, saidaId: l.tipo_detalhado === 'transferencia_enviada' ? l.id : l.movimento_pai_id }));
+  if (!pares.length) return;
+  const saidas = new Map((await tx.movimentacaoEstoque.findMany({
+    where: { cliente_id: cli, id: { in: [...new Set(pares.map((p) => p.saidaId))] } },
+    select: { id: true, produto_id: true, observacoes: true, lotes_consumidos: true },
+  })).map((/** @type {any} */ s) => [s.id, s]));
+  const produtos = new Map((await tx.produto.findMany({
+    where: { cliente_id: cli, id: { in: [...new Set([...saidas.values()].map((s) => s.produto_id).filter(Boolean))] } },
+    select: { id: true, controla_lote: true, peso_por_saco_kg: true, unidade_principal_estoque: true, unidadesConversao: SELECT_CONVERSOES },
+  })).map((/** @type {any} */ p) => [p.id, p]));
+  const fatiasDe = (/** @type {any} */ s) => (produtos.get(s.produto_id)?.controla_lote === true && Array.isArray(s.lotes_consumidos) ? s.lotes_consumidos : []).filter((/** @type {any} */ f) => typeof f?.lote_id === 'string');
+  const loteIds = [...new Set([...saidas.values()].flatMap((s) => fatiasDe(s).map((/** @type {any} */ f) => f.lote_id)))];
+  const camadas = new Map((loteIds.length
+    ? await tx.estoqueLoteNota.findMany({ where: { cliente_id: cli, id: { in: loteIds } }, select: { id: true, lote_fabricante: true, data_validade: true } })
+    : []).map((/** @type {any} */ c) => [c.id, c]));
+  for (const { linha, saidaId } of pares) {
+    const s = saidas.get(saidaId);
+    if (!s) continue;
+    linha.edicao = {
+      observacao: observacaoDoUsuario(s.observacoes),
+      lotes: fatiasDe(s).map((/** @type {any} */ f) => ({
+        lote_id: f.lote_id, lote_fabricante: camadas.get(f.lote_id)?.lote_fabricante ?? null, data_validade: dia(camadas.get(f.lote_id)?.data_validade ?? null), quantidade: texto(f.quantidade, CASAS_QUANTIDADE),
+      })),
+      produto_unidades_conversao: listarConversoesPublicas(produtos.get(s.produto_id)).filter((/** @type {any} */ c) => c.ativa !== false),
+      produto_peso_por_saco_kg: textoOuNulo(produtos.get(s.produto_id)?.peso_por_saco_kg, CASAS_QUANTIDADE),
+    };
+  }
+};
 
 /** Campos do parente no detalhe. */
 const SELECT_RESUMO = Object.freeze({
@@ -573,6 +614,7 @@ export const movimentos = async (contexto, query = {}) => {
        ORDER BY m.data_movimentacao DESC, m.id DESC
        LIMIT ${limite + 1}`));
     const pagina = r.length > limite ? r.slice(0, limite) : r;
+    await dadosDaEdicaoDeTransferencia(tx, cli, pagina);
     return [c, r, await ajustesDeSaldoSemExcluidos(tx, cli, empresaId, pagina)];
   });
   const total = Number(/** @type {any[]} */ (contagem)[0]?.total ?? 0);
@@ -666,10 +708,12 @@ export const documentos = async (contexto, query = {}) => {
   const semExcluidos = incluirExcluidos ? Prisma.sql`AND m.id NOT IN ${IDS_ESTORNOS_DA_EXCLUSAO}` : Prisma.sql`AND m.id NOT IN ${IDS_EXCLUIDOS}`; // D-PROD-581
   const pares = paresExcluidosCte(cli, empresaId, null);
   const base = Prisma.sql`base AS (
-      SELECT m.id, m.data_movimentacao, ${CHAVE_DOCUMENTO} AS chave, (${passa}) AS passa
+      SELECT m.id, m.data_movimentacao, ${CHAVE_DOCUMENTO} AS chave, (${passa}) AS passa, ${incluirExcluidos ? Prisma.sql`(m.id NOT IN ${IDS_EXCLUIDOS})` : Prisma.sql`true`} AS vale
         FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO}
        WHERE m.cliente_id = ${cli} AND m.empresa_id = ${empresaId} ${semExcluidos}),
-    docs AS (SELECT chave, MAX(data_movimentacao) AS data FROM base GROUP BY chave HAVING bool_or(passa))`;
+    -- O documento que tem algum movimento valendo conta só por eles (os trocados na edição não dizem a data nem passam no filtro).
+    docs AS (SELECT chave, COALESCE(MAX(data_movimentacao) FILTER (WHERE vale), MAX(data_movimentacao)) AS data FROM base
+              GROUP BY chave HAVING COALESCE(bool_or(passa) FILTER (WHERE vale), bool_or(passa)))`;
   const depoisDoCursor = cursorData
     ? Prisma.sql`WHERE (d.data, d.chave) < (${comoTimestamp(cursorData)}, ${/** @type {string} */ (posicao?.[1])})`
     : Prisma.empty;
@@ -683,7 +727,8 @@ export const documentos = async (contexto, query = {}) => {
       ? /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`${pares}
         SELECT ${COLUNAS_RESUMO}, m.motivo_movimentacao, ${CHAVE_DOCUMENTO} AS chave,
                ${incluirExcluidos ? Prisma.sql`(m.id IN ${IDS_EXCLUIDOS})` : Prisma.sql`false`} AS excluido,
-               COALESCE(ee.numero, se.numero, ae.numero, ofi.numero) AS documento_numero
+               COALESCE(ee.numero, se.numero, ae.numero, ofi.numero) AS documento_numero,
+               ${incluirExcluidos ? Prisma.sql`(SELECT e.numero_movimentacao FROM "MovimentacaoEstoque" e WHERE e.cliente_id = m.cliente_id AND e.id = m.movimento_filho_id)` : Prisma.sql`NULL`} AS estorno_numero
           FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO}
           LEFT JOIN "EntradaEstoque" ee ON m.origem_sistema = ${origemDoTipo('entrada')} AND ee.cliente_id = m.cliente_id AND ee.id = m.lancamento_origem_id
           LEFT JOIN "SaidaEstoque" se ON m.origem_sistema = ${origemDoTipo('saida')} AND se.cliente_id = m.cliente_id AND se.id = m.lancamento_origem_id
@@ -694,6 +739,7 @@ export const documentos = async (contexto, query = {}) => {
            AND ${CHAVE_DOCUMENTO} IN (${Prisma.join(chaves)})
          ORDER BY m.numero_movimentacao::text, m.id`))
       : [];
+    await dadosDaEdicaoDeTransferencia(tx, cli, l);
     return [c, d, l];
   });
 
@@ -714,11 +760,26 @@ export const documentos = async (contexto, query = {}) => {
 };
 
 /**
- * O documento (a linha de cima) e os produtos (a subtabela). Na transferência, os produtos são a perna de saída.
- * @param {string} chave @param {any[]} linhas
+ * Os movimentos da última versão de um documento todo excluído: a edição estorna a versão antiga ANTES de lançar a nova,
+ * então foi trocado o movimento cujo estorno tem número menor que o de outro movimento do documento.
+ * @param {any[]} linhas
  */
-const comoDocumento = (chave, linhas) => {
+const ultimaVersao = (linhas) => {
+  const maior = Math.max(...linhas.map((l) => Number(l.numero_movimentacao)));
+  const ultimas = linhas.filter((l) => l.estorno_numero == null || !(Number(l.estorno_numero) < maior));
+  return ultimas.length ? ultimas : linhas;
+};
+
+/**
+ * O documento (a linha de cima) e os produtos (a subtabela). Na transferência, os produtos são a perna de saída.
+ * Com os excluídos à vista, o documento que ainda vale mostra e soma só o que vale: os movimentos trocados por uma edição
+ * não são outro produto dele (na lista por produto eles aparecem, marcados). Todo excluído, mostra a última versão.
+ * @param {string} chave @param {any[]} todas
+ */
+const comoDocumento = (chave, todas) => {
   const tipo = tipoDoDocumento(chave);
+  const valendo = todas.filter((l) => l.excluido !== true);
+  const linhas = valendo.length ? valendo : tipo === 'transferencia' ? todas : ultimaVersao(todas);
   const itens = (tipo === 'transferencia' ? linhas.filter((l) => l.tipo_detalhado !== 'transferencia_recebida') : linhas)
     .sort((a, b) => Number(a.numero_movimentacao) - Number(b.numero_movimentacao) || String(a.id).localeCompare(String(b.id)));
   const lista = itens.length ? itens : linhas;
@@ -744,6 +805,7 @@ const comoDocumento = (chave, linhas) => {
     motivo: primeiro.motivo_movimentacao ?? null,
     lancamento_origem_id: primeiro.lancamento_origem_id ?? null,
     // D-PROD-421: a transferência de vários produtos (as ações agem no grupo inteiro).
+    ...(primeiro.edicao ? { observacao: primeiro.edicao.observacao } : {}),
     transferencia_grupo_id: tipo === 'transferencia' && primeiro.lancamento_origem_id ? String(primeiro.lancamento_origem_id) : null,
     movimento_id: String(primeiro.id ?? ''),
     local_origem_id: primeiro.local_estoque_origem ?? null,

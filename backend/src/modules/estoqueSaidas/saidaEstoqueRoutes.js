@@ -89,6 +89,8 @@ const EDITAR = {
     additionalProperties: false,
     properties: {
       ...CRIAR.body.properties,
+      // `item_id`: a linha gravada que esta continua (null = linha nova); sem escolha de lotes, ela fica nos lotes que já tinha.
+      itens: { ...CRIAR.body.properties.itens, items: { ...ITEM, properties: { ...ITEM.properties, item_id: { anyOf: [ID, { type: 'null' }] } } } },
       versao: { type: 'integer', minimum: 1 }, motivo_edicao: { type: 'string', minLength: 1, maxLength: 500 },
     },
   },

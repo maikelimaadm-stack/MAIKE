@@ -17,7 +17,7 @@ import { formatarQtd } from '@/lib/estoqueConsultaRegras';
 import { LIMITES_ENTRADA, LOCALE_ENTRADA, paraCampo, produtoDaLinhaGravada, unidadeEstoqueDe } from '@/lib/estoqueEntradasRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
 import { mensagemDoDocumentoLigado } from '@/lib/vinculoEstoqueRegras';
-import { corpoDosLotes } from './estoqueLotesRegras.js';
+import { corpoDosLotes, linhaGravadaDe } from './estoqueLotesRegras.js';
 import { t } from '@/lib/i18n';
 
 export const MAX_ITENS_SAIDA = 50;
@@ -107,13 +107,14 @@ const opcaoOuNada = (id, nome) => (id ? { id: String(id), rotulo: String(nome ??
 /**
  * D-PROD-271 — o formulário da Saída preenchido com a versão VIGENTE (o detalhe do servidor), para a edição
  * completa. A quantidade canônica vira texto de campo ("50.0000" → "50"); o produto em saco traz o peso do saco
- * pelo fator da linha.
+ * pelo fator da linha. Produto com lote: a linha guarda de onde saiu (`gravada`) e, sem outra escolha, fica nesses lotes.
  * @param {any} s detalhe da saída
  */
 export const formularioDaSaida = (s) => {
   const itens = (Array.isArray(s?.itens) ? s.itens : []).map((/** @type {any} */ i) => ({
     ...linhaVaziaSaida(),
-    produto: produtoDaLinhaGravada(i),
+    gravada: linhaGravadaDe(i, i.local_estoque_id),
+    produto: { ...produtoDaLinhaGravada(i), controla_lote: i.controla_lote === true },
     deposito: { id: String(i.local_estoque_id), rotulo: String(i.local_estoque_nome ?? '') },
     unidade: String(i.unidade ?? ''),
     quantidade: i.quantidade != null ? paraCampo(i.quantidade) : '',
@@ -126,16 +127,29 @@ export const formularioDaSaida = (s) => {
     observacao: String(s?.observacao ?? ''),
     documento_numero: String(s?.documento_numero ?? ''),
     itens: itens.length ? itens : [linhaVaziaSaida()],
+    gravadas: itens.map((/** @type {any} */ i) => i.gravada),
   };
 };
 
+/** "Duplicar": uma saída nova com os mesmos dados; os lotes não vão (a original continua valendo). @param {any} s @param {string} hoje */
+export const formularioDaCopiaDaSaida = (s, hoje) => {
+  const { gravadas: _gravadas, ...form } = formularioDaSaida(s);
+  return { ...form, data_saida: hoje, documento_numero: '', itens: form.itens.map(({ gravada: _gravada, ...linha }) => linha) };
+};
+
+const corpoComItens = (/** @type {any} */ corpo, /** @type {any} */ form) => ({
+  ...corpo,
+  itens: corpo.itens.map((/** @type {any} */ item, /** @type {number} */ i) => (form.itens[i].produto?.controla_lote ? { ...item, item_id: form.itens[i].gravada?.item_id ?? null } : item)),
+});
+
 /**
  * D-PROD-271 — corpo do PATCH de SUBSTITUIÇÃO da saída: o MESMO corpo da criação (`montarCorpoSaida`) + a versão
- * lida e o motivo da edição.
+ * lida, o motivo da edição e, na linha de produto com lote, a gravada que ela continua (`item_id`; null = linha nova):
+ * sem `lotes`, o servidor mantém os lotes dela.
  * @param {string} empresaId @param {any} form @param {{ versao: number, motivoEdicao: string }} edicao @param {string} operationId
  */
 export const montarCorpoEdicaoSaida = (empresaId, form, edicao, operationId) => ({
-  ...montarCorpoSaida(empresaId, form, operationId),
+  ...corpoComItens(montarCorpoSaida(empresaId, form, operationId), form),
   versao: edicao.versao,
   motivo_edicao: String(edicao.motivoEdicao ?? '').trim(),
 });
