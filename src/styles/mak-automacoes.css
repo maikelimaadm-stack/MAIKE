@@ -16,6 +16,12 @@
 .mk-aut__regra.is-propria { min-height: 44px; padding: 0 0 0 12px; border: 1px solid var(--ds-borda); border-radius: 12px; }
 .mk-aut__regra.is-propria > p { min-width: 0; flex: 1 1 auto; margin: 0; overflow-wrap: anywhere; color: var(--ds-texto); font-size: 13px; }
 .mk-aut__tirar { flex: none; }
+.mk-aut__regra.is-grupo { align-items: flex-start; }
+.mk-aut__acao { display: flex; min-height: 36px; align-items: center; justify-content: space-between; grid-column: 1 / -1; color: var(--ds-texto); font-size: 13.5px; }
+.mk-aut__acao:not(:first-child) { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--ds-linha); }
+.mk-aut__cadastro { min-width: 0; grid-column: span 5; }
+.mk-aut__grade > .mk-aut__mais { grid-column: 1 / -1; justify-self: start; }
+.mk-aut__grupo { min-width: 0; flex: 1 1 auto; padding: 0 10px 6px; border: 1px solid var(--ds-borda); border-radius: 12px; }
 .mk-aut__depois { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; }
 .mk-aut__mais { display: inline-flex; min-height: 34px; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: var(--ds-acento-texto); font-size: 13px; font-weight: 600; }
 .mk-aut__modo { min-height: 34px; padding: 0; border: 0; background: transparent; color: var(--ds-texto-2); font-size: 13px; text-decoration: underline dotted; text-underline-offset: 3px; }

@@ -9,8 +9,11 @@ import { useMesaDaAutomacao } from "./useMesaDaAutomacao";
 import { useParteAberta } from "@/components/makStudio/useParteAberta";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { confirmar } from "@/lib/maikeConfirmar";
+import { copiaDoDocumento } from "@/domain/makStudio/documento";
+import { notifyWarning } from "@/lib/maikeNotify";
+import { abrirAutomacao, fraseDaRecusa } from "@/services/makAutomacoesService";
 import { t } from "@/lib/i18n";
-import { automacaoVazia } from "../../../compartilhado/plataforma/automacoes/index.js";
+import { automacaoEmBranco } from "@/domain/makAutomacoes/editor";
 
 const querSair = () => confirmar({ titulo: t("automation.sairSemSalvar", "Sair sem salvar?"), descricao: t("automation.sairSemSalvarNota", "As mudanças que ainda não foram salvas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
 
@@ -35,14 +38,18 @@ export default function ParteDeAutomacoes({ barra, empresaId }) {
   const comecar = (/** @type {"conversa"|"pronta"|"branco"} */ como) => {
     if (como === "conversa") chat.abrir();
     else if (como === "pronta") setProntas(true);
-    else comecarCom({ ...automacaoVazia(t("automation.novaAutomacao", "Nova automação")), quando: { tipo: "horario", hora: 7 } });
+    else comecarCom(automacaoEmBranco());
+  };
+
+  const duplicar = async (/** @type {string} */ id) => {
+    try { comecarCom(copiaDoDocumento((await abrirAutomacao(id)).definicao.rascunho)); } catch (e) { notifyWarning(t("common.naoDuplicou", "Não deu para duplicar"), fraseDaRecusa(e, t("automation.confiraAInternet", "Confira a internet e tente de novo."))); }
   };
 
   if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
   if (!parte.naLista) return <Aberta key={`${empresaId}.${parte.id ?? "nova"}`} id={parte.id} nova={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={(o) => void parte.voltar(o)} aoArquivar={parte.paraALista} />;
   return (
     <>
-      <ListaDeAutomacoes barra={barra} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} />
+      <ListaDeAutomacoes barra={barra} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} duplicar={(id) => void duplicar(id)} />
       {prontas ? <JanelaDeProntas comecar={comecarCom} aoFechar={() => setProntas(false)} /> : null}
     </>
   );

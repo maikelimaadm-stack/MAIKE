@@ -18,8 +18,8 @@ const nada = () => {};
 /** O botão que abriu: o "+ Nova" do computador ou o "+" do celular. */
 const botaoNovo = () => document.querySelector(".mg-act-novo, .mk-dial__fab, .mk-sheet__new");
 
-/** As automações desta fazenda. @param {{ barra: React.ReactNode, empresaId: string, abrir: (id: string) => void, comecar: (como: "conversa"|"pronta"|"branco") => void }} props */
-export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar }) {
+/** As automações desta fazenda. @param {{ barra: React.ReactNode, empresaId: string, abrir: (id: string) => void, comecar: (como: "conversa"|"pronta"|"branco") => void, duplicar: (id: string) => void }} props */
+export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, duplicar }) {
   const cliente = useQueryClient();
   const chat = useChatDaTela();
   const [menu, setMenu] = useState(false);
@@ -76,7 +76,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar }) 
         showDelete={false}
         showDuplicate={false}
         onCreate={() => setMenu(true)}
-        additionalMoreActions={[{ key: "ligar", label: marcada?.situacao === "ligada" ? t("automation.desligar", "Desligar") : t("automation.ligar", "Ligar"), simbolo: "power", hidden: !marcada?.publicada, onSelect: () => { if (marcada) void trocar(marcada); } }]}
+        additionalMoreActions={[{ key: "duplicar", label: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar"), hidden: !marcada, onSelect: () => { if (marcada) duplicar(marcada.id); } }, { key: "ligar", label: marcada?.situacao === "ligada" ? t("automation.desligar", "Desligar") : t("automation.ligar", "Ligar"), simbolo: "power", hidden: !marcada?.publicada, onSelect: () => { if (marcada) void trocar(marcada); } }]}
         deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
         contagemNomes={{ um: t("automation.automacao", "automação"), varios: t("automation.automacoesMinusculo", "automações") }}
         listBanner={(

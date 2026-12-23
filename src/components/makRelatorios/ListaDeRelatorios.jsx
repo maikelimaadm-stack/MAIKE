@@ -51,8 +51,8 @@ const LinhaCelular = (l) => (
   </div>
 );
 
-/** Os relatórios que ela abre nesta fazenda. @param {{ alto: React.ReactNode, empresaId: string, abrir: (chave: string) => void, comecar: (como: "conversa"|"pronto"|"branco") => void }} props */
-export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar }) {
+/** Os relatórios que ela abre nesta fazenda. @param {{ alto: React.ReactNode, empresaId: string, abrir: (chave: string) => void, comecar: (como: "conversa"|"pronto"|"branco") => void, duplicar: (chave: string) => void }} props */
+export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar, duplicar }) {
   const cliente = useQueryClient();
   const celular = useCelular();
   const chat = useChatDaTela();
@@ -77,7 +77,8 @@ export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar }) {
   });
   const { visibleRows } = c;
   const linhas = useMemo(() => visibleRows.map((/** @type {LinhaDoRelatorio} */ l) => ({ ...l, dados: fontes?.[l.fonte ?? ""]?.nome ?? "" })), [visibleRows, fontes]);
-  const abrirMarcado = () => { const l = c.recordNavRows.find((/** @type {any} */ x) => x.id === c.chrome.selectedIds[0]) ?? c.recordNavRows[0]; if (l) abrir(l.id); return Boolean(l); };
+  const marcado = c.recordNavRows.find((/** @type {any} */ x) => x.id === c.chrome.selectedIds[0]);
+  const abrirMarcado = () => { const l = marcado ?? c.recordNavRows[0]; if (l) abrir(l.id); return Boolean(l); };
   const itens = [
     ...(chat.existe ? [{ id: "conversa", titulo: t("automation.pedirAoMakIa", "Pedir ao MAK IA"), simbolo: sfDaAcao("criarPelaConversa") }] : []),
     { id: "pronto", titulo: t("reports.usarUmPronto", "Usar um pronto"), simbolo: sfDaAcao("usarModelo") },
@@ -92,6 +93,7 @@ export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar }) {
         workspaceTitle="MAK Studio" searchPlaceholder={buscar} formId="mak-relatorios" createLabel={novo} createText={novo} columnsForCardsToolbar={RELATORIOS_COLUNAS}
         controller={{ ...c, saving: false, handleEdit: (/** @type {any} */ l) => abrir(l.id), handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
         listErrorMessage={fraseDaRecusa(c.listaQueryError, t("reports.naoCarregou", "Não foi possível carregar os relatórios. Confira a internet e tente de novo."))}
+        additionalMoreActions={[{ key: "duplicar", label: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar"), hidden: !marcado, onSelect: () => { if (marcado) duplicar(marcado.id); } }]}
         recordForm={null} showDelete={false} showDuplicate={false} onCreate={() => setMenu(true)} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
         contagemNomes={{ um: t("reports.relatorioMinusculo", "relatório"), varios: t("reports.relatoriosMinusculo", "relatórios") }} listBanner={alto}
         listSlot={(

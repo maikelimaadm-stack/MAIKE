@@ -24,7 +24,7 @@ export default function PassoGravar({ mesa }) {
     <div className="mk-rel__ver">
       <section className="mk-studio__cartao" data-testid="importacao-andamento">
         <div className="mk-studio__cab">
-          <h3 aria-live="polite">{t("importer.entrou", "Entrou no cadastro: {{oque}}", { oque: contado(importacao.destino, gravadas) })}</h3>
+          <h3 aria-live="polite">{importacao.destino_criado ? t("importer.entrouEm", "Entrou em {{nome}}: {{oque}}", { nome: importacao.destino_nome, oque: contado(importacao.destino, gravadas) }) : t("importer.entrou", "Entrou no cadastro: {{oque}}", { oque: contado(importacao.destino, gravadas) })}</h3>
           {situacao === "cancelada" ? null : <span className="mk-studio__nota">{t("importer.quantoDeQuanto", "{{feito}} de {{total}}", { feito: numeroNaTela(gravadas), total: numeroNaTela(total) })}</span>}
         </div>
         {situacao === "cancelada" ? null : <div className="mk-imp__barra" role="progressbar" aria-valuenow={parte} aria-valuemin={0} aria-valuemax={100} aria-label={t("importer.gravando", "Gravando")}><span style={{ width: `${parte}%` }} /></div>}

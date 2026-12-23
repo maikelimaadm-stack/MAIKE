@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import ImpressaoCadastroBase1 from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
+import GraficoDoRelatorio from "./GraficoDoRelatorio";
 import { CartoesDeIndicadores, NotasDoRelatorio, PilulaDeComparacao, PilulaDePeriodo } from "./PecasDoRelatorio";
 import TabelaDoRelatorio, { textosDaLinha } from "./TabelaDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
@@ -120,6 +121,7 @@ export default function AbaVer({ mesa, ver }) {
         <>
           <CartoesDeIndicadores indicadores={resultado.indicadores} />
           {resultado.escondidas ? <Nota>{t("reports.colunasEscondidas", { one: "{{count}} coluna não aparece porque você não vê esses dados.", other: "{{count}} colunas não aparecem porque você não vê esses dados." }, { count: resultado.escondidas })}</Nota> : null}
+          {resultado.grafico ? <GraficoDoRelatorio grafico={resultado.grafico} colunas={resultado.colunas} /> : null}
           <div className="b1-tabela b1-tabela--solta mk-rel__tabela" data-testid="relatorio-tabela">
             <TabelaDoRelatorio colunas={resultado.colunas} linhas={resultado.linhas} total={resultado.total} ordem={ver.ordem} aoOrdenar={ordenar} ordenaveis={ver.ordenaveis} />
             <div className="mk-rel__pe">

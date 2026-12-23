@@ -1,5 +1,7 @@
 /** Automações na tela (D-PROD-737): os nomes curtos dos fatos, das opções gravadas, dos operadores e dos períodos. */
 import { t } from '@/lib/i18n';
+import { localeDaEmpresa } from '@/lib/regional/formato';
+import { horasDo } from '../../../compartilhado/plataforma/automacoes/definicao.js';
 
 /** @type {Readonly<Record<string, () => string>>} */
 const FATOS = Object.freeze({
@@ -14,8 +16,19 @@ const FATOS = Object.freeze({
   'atividades.lancada': () => t('automation.quandoLancarAtividade', 'Quando lançarem uma atividade'),
   'manutencao.lancada': () => t('automation.quandoLancarManutencao', 'Quando lançarem uma manutenção'),
 });
-/** Fato novo no servidor aparece com a frase dele, sem esperar a tela. @param {string} id @param {{ nome?: string }|null} [visto] */
-export const nomeDoFato = (id, visto = null) => FATOS[id]?.() ?? String(visto?.nome ?? id).replace(/\.$/, '');
+/** O que acontece com um registro de um módulo criado no Studio (D-PROD-798). @type {Readonly<Record<string, (de: string, campo: string) => string>>} */
+const DO_MODULO = Object.freeze({
+  criado: (de) => t('automation.moduloCriado', '{{de}}: quando nascer um registro', { de }),
+  alterado: (de) => t('automation.moduloAlterado', '{{de}}: quando mudarem um registro', { de }),
+  confirmado: (de) => t('automation.moduloConfirmado', '{{de}}: quando confirmarem um registro', { de }),
+  cancelado: (de) => t('automation.moduloCancelado', '{{de}}: quando cancelarem um registro', { de }),
+  aguardando_aprovacao: (de) => t('automation.moduloEspera', '{{de}}: quando um registro esperar aprovação', { de }),
+  recusado: (de) => t('automation.moduloRecusado', '{{de}}: quando recusarem um registro', { de }),
+  excluido: (de) => t('automation.moduloExcluido', '{{de}}: quando excluírem um registro', { de }),
+  mudou: (de, campo) => t('automation.moduloMudou', '{{de}}: quando mudar {{campo}}', { de, campo }),
+});
+/** Fato novo no servidor aparece com a frase dele, sem esperar a tela. @param {string} id @param {{ nome?: string, passo?: string, campo?: string, de?: string }|null} [visto] */
+export const nomeDoFato = (id, visto = null) => FATOS[id]?.() ?? (visto?.de ? DO_MODULO[visto.passo ?? '']?.(visto.de, visto.campo ?? '') : undefined) ?? String(visto?.nome ?? id).replace(/\.$/, '');
 
 /** @type {Readonly<Record<string, () => string>>} */
 const OPCOES = Object.freeze({
@@ -59,6 +72,9 @@ export const DIAS_DA_SEMANA = Object.freeze([
 ]);
 const horaCurta = (/** @type {number} */ h) => t('automation.horaCurta', '{{hora}}h', { hora: h });
 
+/** "7h e 17h", com a palavra do idioma. @param {string[]} v */
+const listaNaTela = (v) => new Intl.ListFormat(localeDaEmpresa(), { type: 'conjunction' }).format(v);
+
 /** "Todo dia, às 7h", "Segunda, às 7h", "Quando abastecerem". @param {any} quando @param {any} [fatos] os que o montador trouxe */
 export const quandoEmPalavras = (quando, fatos = null) => {
   if (!quando) return '';
@@ -67,7 +83,8 @@ export const quandoEmPalavras = (quando, fatos = null) => {
     return nomes.length > 1 ? t('automation.fatoEMais', '{{fato}} e mais {{n}}', { fato: nomes[0], n: nomes.length - 1 }) : nomes[0] ?? '';
   }
   const dias = quando.dias?.length && quando.dias.length < 7 ? DIAS_DA_SEMANA.filter((d) => quando.dias.includes(d.id)) : [];
-  const hora = horaCurta(quando.hora);
+  const hora = listaNaTela(horasDo(quando).map(horaCurta));
+  if (quando.dias_do_mes?.length) return t('automation.nosDiasDoMes', 'Dia {{dias}} de cada mês, às {{hora}}', { dias: listaNaTela([...quando.dias_do_mes].sort((a, b) => a - b).map(String)), hora });
   if (!dias.length) return t('automation.todoDiaAs', 'Todo dia, às {{hora}}', { hora });
   return t('automation.nosDiasAs', '{{dias}}, às {{hora}}', { dias: dias.length === 1 ? dias[0].nome : dias.map((d) => d.curto).join(', '), hora });
 };
@@ -92,9 +109,17 @@ export const ROTULO_DA_SITUACAO = Object.freeze({
 const OPERADORES = Object.freeze({
   igual: () => t('automation.e', 'é'), diferente: () => t('automation.naoE', 'não é'), em: () => t('automation.eUmDe', 'é um de'), nao_em: () => t('automation.naoENenhumDe', 'não é nenhum de'),
   maior: () => t('automation.maiorQue', 'maior que'), menor: () => t('automation.menorQue', 'menor que'), maior_igual: () => t('automation.aPartirDe', 'a partir de'), menor_igual: () => t('automation.ate', 'até'),
+  entre: () => t('automation.entre', 'entre'), comeca_com: () => t('automation.comecaCom', 'começa com'),
   contem: () => t('automation.contem', 'contém'), nao_contem: () => t('automation.naoContem', 'não contém'), vazio: () => t('automation.estaVazio', 'está vazio'), nao_vazio: () => t('automation.estaPreenchido', 'está preenchido'),
 });
 const DE_DATA = Object.freeze({ maior: () => t('automation.depoisDe', 'depois de'), menor: () => t('automation.antesDe', 'antes de') });
+const DE_CAMPO = Object.freeze(/** @type {Record<string, () => string>} */ ({
+  igual: () => t('automation.igualAoCampo', 'igual ao campo'), diferente: () => t('automation.diferenteDoCampo', 'diferente do campo'), maior: () => t('automation.maiorQueOCampo', 'maior que o campo'), menor: () => t('automation.menorQueOCampo', 'menor que o campo'),
+  maior_igual: () => t('automation.aPartirDoCampo', 'a partir do campo'), menor_igual: () => t('automation.ateOCampo', 'até o campo'),
+}));
+const DE_CAMPO_DATA = Object.freeze(/** @type {Record<string, () => string>} */ ({ maior: () => t('automation.depoisDoCampo', 'depois do campo'), menor: () => t('automation.antesDoCampo', 'antes do campo') }));
+/** Comparar com outro campo. @param {string} op @param {string} tipo */
+export const nomeDoOperadorDeCampo = (op, tipo) => (tipo === 'data' ? DE_CAMPO_DATA[op]?.() : undefined) ?? DE_CAMPO[op]?.() ?? op;
 /** @param {string} op @param {string} tipo */
 export const nomeDoOperador = (op, tipo) => (tipo === 'data' ? /** @type {any} */ (DE_DATA)[op]?.() : undefined) ?? OPERADORES[op]?.() ?? op;
 

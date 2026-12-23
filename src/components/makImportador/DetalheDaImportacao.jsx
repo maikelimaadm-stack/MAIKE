@@ -12,7 +12,7 @@ import PassoConferir from "./PassoConferir";
 import PassoGravar from "./PassoGravar";
 import { SeloDaImportacao } from "./PecasDaImportacao";
 import useChatDaTela from "@/hooks/useChatDaTela";
-import { ROTULO_DA_SITUACAO, TELA_DO_CADASTRO, contado, faltaEmPalavras } from "@/domain/makImportador/palavras";
+import { ROTULO_DA_SITUACAO, contado, faltaEmPalavras, telaDoDestino } from "@/domain/makImportador/palavras";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess } from "@/lib/maikeNotify";
@@ -84,7 +84,7 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
     if (r.terminou) notifySuccess(t("importer.terminou", "Importação concluída")); else if (!r.ok) await avisar(["GRAVANDO", "CONCLUIDA"].includes(r.agora?.situacao) ? t("importer.parou", "A gravação parou") : t("importer.naoGravou", "Não deu para gravar"), r.mensagem ?? "");
   };
   const comecarAGravar = async () => {
-    const ok = await confirmar({ titulo: t("importer.gravarPergunta", "Gravar {{quantos}}?", { quantos: contado(importacao.destino, prontas) }), descricao: t("importer.gravarNota", "Entram no cadastro da fazenda. Depois disso, cada um se corrige ou se exclui na própria tela."), textoConfirmar: t("importer.gravar", "Gravar") });
+    const ok = await confirmar({ titulo: t("importer.gravarPergunta", "Gravar {{quantos}}?", { quantos: contado(importacao.destino, prontas) }), descricao: importacao.destino_criado ? t("importer.gravarNotaModulo", "Entram em {{nome}}. Depois disso, cada um se corrige ou se exclui na própria tela.", { nome: importacao.destino_nome }) : t("importer.gravarNota", "Entram no cadastro da fazenda. Depois disso, cada um se corrige ou se exclui na própria tela."), textoConfirmar: t("importer.gravar", "Gravar") });
     if (!ok) return;
     setPasso("gravar");
     await gravar();
@@ -115,7 +115,7 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
   ];
   const botao = (/** @type {string} */ rotulo, /** @type {() => void} */ onClick, /** @type {any} */ Icone, /** @type {{ verde?: boolean, disabled?: boolean, testId: string }} */ { verde = false, disabled = parada, testId }) => <button type="button" className={`tb-btn ${verde ? "tb-btn-green" : "tb-btn-gray"}`} onClick={onClick} disabled={disabled} data-testid={testId}><Icone className="h-4 w-4" aria-hidden /> {rotulo}</button>;
   const cancelarAqui = botao(t("common.cancelar", "Cancelar"), () => void cancelar(), Fechar, { testId: "importacao-cancelar" });
-  const tela = TELA_DO_CADASTRO[importacao.destino];
+  const tela = telaDoDestino(importacao.destino);
   const acoes = ocupada === "gravar" ? botao(mesa.pausando ? t("importer.pausando", "Pausando…") : t("importer.pausar", "Pausar"), mesa.pausar, Fechar, { disabled: mesa.pausando, testId: "importacao-pausar" })
     : situacao === "faltou" ? <>{cancelarAqui}{botao(t("importer.continuar", "Continuar"), () => { setPasso("gravar"); void gravar(); }, Gravar, { verde: true, testId: "importacao-continuar" })}</>
       : situacao === "concluida" ? <>{botao(celular ? t("importer.guardarModeloCurto", "Guardar modelo") : t("importer.guardarModelo", "Guardar como modelo"), () => setModelo(true), Marca, { testId: "importacao-guardar-modelo" })}{tela ? botao(t("importer.verEm", "Ver em {{tela}}", { tela: importacao.destino_nome }), () => navegar(createPageUrl(tela)), Seguir, { testId: "importacao-ver" }) : null}</>

@@ -113,7 +113,7 @@ export function useMesaDaAutomacao({ id, nova, empresaId, aoGuardar }) {
   }, [aoGuardar, atual, cliente, empresaId, guardar, id, pendente]);
 
   return {
-    id, doc, existe, pessoas: montador.data?.pessoas ?? [], campos, problemas, gravada: base, pendente, mudouPorFora: rascunho.mudouPorFora, ocupada, gravando,
+    id, empresaId, doc, existe, pessoas: montador.data?.pessoas ?? [], campos, problemas, gravada: base, pendente, mudouPorFora: rascunho.mudouPorFora, ocupada, gravando,
     carregando: montador.isPending || (Boolean(id) && (aberta.isPending || !doc)), erro: montador.error ?? (aberta.data ? null : aberta.error),
     tentarDeNovo: () => { void montador.refetch(); if (id) void aberta.refetch(); },
     /** A simulação vale enquanto o rascunho é o mesmo. */

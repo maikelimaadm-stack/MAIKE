@@ -41,7 +41,7 @@ const formulaSoma = (no, coluna) => {
   if (no.agregar !== undefined) return no.agregar === 'soma' || no.agregar === 'contagem';
   const args = Array.isArray(no.args) ? no.args : [];
   const soma = (/** @type {any} */ x) => formulaSoma(x, coluna);
-  if (['somar', 'subtrair', 'negativo', 'arredondar', 'converter', 'em_unidade'].includes(no.op)) return args.length > 0 && args.every(soma);
+  if (['somar', 'subtrair', 'negativo', 'converter', 'em_unidade'].includes(no.op)) return args.length > 0 && args.every(soma);
   if (no.op === 'multiplicar') return args.filter((/** @type {any} */ x) => !constante(x)).length === 1 && args.every((/** @type {any} */ x) => constante(x) || soma(x));
   return no.op === 'dividir' && soma(args[0]) && constante(args[1]);
 };

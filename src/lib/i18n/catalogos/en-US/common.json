@@ -223,6 +223,7 @@
   "faltaPreencher": "Missing",
   "fechar": "Close",
   "fecharCancelar": "Close / cancel",
+  "ficarComAMinha": "Keep mine",
   "filtrado": "{{rotulo}}: filtered",
   "filtrar": "Filter",
   "filtrarColuna": "Filter column {{rotulo}}",
@@ -333,6 +334,7 @@
   "movimentacoesDeEstoque": "stock movements",
   "movimentacoesDoMapa": "map movements",
   "movimentacoesPecuarias": "livestock movements",
+  "muitosPedidos": "Too many requests in a short time. Wait a minute and try again.",
   "n1Atrasada": "1 overdue",
   "n1CurvaDeGanhoNaoPodeSer": "1 gain curve could not be deleted.",
   "n1EstacaoNaoPodeSerExcluida": "1 season could not be deleted.",
@@ -348,6 +350,7 @@
   "naoContem": "does not contain",
   "naoContem2": "Does not contain",
   "naoDeuParaGravarTenteDeNovo": "Couldn't record. Try again.",
+  "naoDuplicou": "Couldn't duplicate",
   "naoEPossivelExcluir": "Can't delete",
   "naoEPossivelExcluirCategoriasQueAinda": "Categories that still have subcategories can't be deleted.",
   "naoEPossivelExcluirEstePorqueExistem": "This {{entityLabel}} can't be deleted because there are {{registroTexto}} in {{label}}.",
@@ -383,6 +386,7 @@
   "nesteGrupoOIdentificadorMudaPeloManejo": "In this group, the identifier is changed through the \"Identifier\" herd work. Nothing was saved.",
   "noMes": " this month",
   "nome": "Name",
+  "nomeDaCopia": "{{nome}} (copy)",
   "nomeDoArquivo": "File name",
   "novaCategoria": "New category",
   "novaEstacao": "New season",
@@ -697,7 +701,5 @@
   "voltar": "Back",
   "voltarAoInicio": "Back to home",
   "voltarSetaAntiga": "Back (old arrow)",
-  "zerado": "at zero",
-  "muitosPedidos": "Too many requests in a short time. Wait a minute and try again.",
-  "ficarComAMinha": "Keep mine"
+  "zerado": "at zero"
 }

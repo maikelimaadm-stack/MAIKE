@@ -8,7 +8,8 @@
 import { agregacoesDoTipo, ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { comData } from '@/domain/makStudio/documento';
 import { datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
-import { DERIVADAS, LIMITES_RELATORIO, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
+import { DERIVADAS, LIMITES_RELATORIO, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, conferirRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
+import { LIMITES_DO_GRAFICO, medidaDaColuna, seSomaNoGrafico } from '../../../compartilhado/plataforma/relatorios/grafico.js';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto */
 
@@ -16,14 +17,14 @@ export const REGISTRO = '#registro';
 /** Contar linhas não olha campo nenhum. */
 export const QUANTOS = '#';
 /** Os códigos internos não dizem nada a quem lê. A data com hora fica: numa coluna ela serve, só não numa condição. @param {readonly CampoVisto[]} campos */
-const paraVer = (campos) => campos.filter((c) => !c.cadastro && !c.interno && !c.id.endsWith('_id'));
+export const paraVer = (campos) => campos.filter((c) => !c.cadastro && !c.interno && !c.id.endsWith('_id'));
 /** Existem para quem quiser incluir, mas não abrem o relatório. */
-const SO_DEPOIS = Object.freeze(['origem', 'detalhe', 'motivo', 'documento', 'numero', 'lancamento', 'frota', 'emissao', 'uso', 'categoria_oficial', 'custo_unitario']);
+export const SO_DEPOIS = Object.freeze(['origem', 'detalhe', 'motivo', 'documento', 'numero', 'lancamento', 'frota', 'emissao', 'uso', 'categoria_oficial', 'custo_unitario']);
 const TEXTOS_NO_COMECO = 4;
 const NUMEROS_NO_COMECO = 2;
 const TITULO = LIMITES_RELATORIO.titulo;
 /** Num módulo criado, a quantidade e o que ele calcula dizem mais que os dois primeiros números: o preço de um não se soma. @param {readonly CampoVisto[]} numeros */
-const numerosDoComeco = (numeros) => { const contas = numeros.filter((c) => c.calculado); return (contas.length ? [...numeros.filter((c) => !c.calculado).slice(0, 1), ...contas] : numeros).slice(0, NUMEROS_NO_COMECO); };
+export const numerosDoComeco = (numeros) => { const contas = numeros.filter((c) => c.calculado); return (contas.length ? [...numeros.filter((c) => !c.calculado).slice(0, 1), ...contas] : numeros).slice(0, NUMEROS_NO_COMECO); };
 const COM_DIAS = Object.freeze(['ultimos_dias', 'proximos_dias']);
 
 /** @param {any} doc @param {OQueExiste} existe @returns {any} */
@@ -110,16 +111,17 @@ export const camposDeGrupo = (doc, existe) => {
 const idsUsados = (/** @type {any[]} */ grupos, /** @type {any[]} */ colunas) => new Set([...grupos.map(idDoGrupo), ...colunas.map((c) => c.id)]);
 /** Soma leva o nome do campo; as outras contas, o nome que o servidor dá. @param {string} conta @param {CampoVisto|undefined} campo */
 const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome.length > TITULO ? `${campo.nome.slice(0, TITULO - 1).trimEnd()}…` : campo.nome } : {});
-const seSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && !camposDeSaldo.includes(c.id);
+/** O que vem de outro registro (o limite do cliente em cada venda) se repete de linha em linha: somar contaria várias vezes. */
+export const campoSeSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && c.ligado !== true && !camposDeSaldo.includes(c.id);
 /** Somar leitura de medidor ou peso médio não quer dizer nada: começam pela média. */
 const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias']);
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
-const contaInicial = (c) => (seSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
+const contaInicial = (c) => (campoSeSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
 
 /** As colunas da lista em que a soma no fim diz alguma coisa. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
-const colunasQueSomam = (doc, existe) => doc.colunas.filter((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return Boolean(de && seSoma(de)); });
+const colunasQueSomam = (doc, existe) => doc.colunas.filter((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return Boolean(de && campoSeSoma(de)); });
 /** Numa lista, o que se soma já vem com a soma no fim. @param {CampoVisto} c @param {Set<string>} usados */
-const colunaDaLista = (c, usados) => ({ id: idLivre(c.id, usados), campo: c.id, ...(seSoma(c) ? { total: 'soma' } : {}) });
+const colunaDaLista = (c, usados) => ({ id: idLivre(c.id, usados), campo: c.id, ...(campoSeSoma(c) ? { total: 'soma' } : {}) });
 
 /**
  * Troca os grupos da pessoa. Do registro para o grupo, os números viram soma e o resto sai; de volta, as contas viram os
@@ -273,3 +275,35 @@ export const mostrarTotal = (doc, existe, totais) => [
 export const indicadoresQueCabem = (doc, existe) => Object.entries(existe.indicadores)
   .filter(([id, i]) => !doc.indicadores.includes(id) && !(i.com_periodo && !doc.periodo && periodoDo(doc, existe).datas.length) && Object.keys(doc.recorte ?? {}).every((k) => i.recortes.includes(k)))
   .map(([id, i]) => ({ value: id, label: i.nome })).sort((a, b) => a.label.localeCompare(b.label));
+
+// ── O gráfico ──
+/** As colunas que cabem num tipo de gráfico; `junto`: só as que dividem o eixo com esta. @param {any} doc @param {OQueExiste} existe @param {string} tipo @param {string} [junto] @returns {Array<{ value: string, label: string }>} */
+export const colunasDoGrafico = (doc, existe, tipo, junto) => {
+  const prontas = colunasDoRelatorio(doc, existe).filter((c) => !c.grupo && ehNumerico(c.tipo));
+  const com = junto ? prontas.find((c) => c.id === junto) : undefined;
+  return prontas.filter((c) => (tipo !== 'pizza' || seSomaNoGrafico(doc.colunas, c.id)) && (!com || medidaDaColuna(c) === medidaDaColuna(com))).map((c) => ({ value: c.id, label: c.nome }));
+};
+/** Escolher o tipo já escolhe o que desenhar: o que estava, ou a primeira coluna que serve. @param {any} doc @param {OQueExiste} existe @param {string} tipo vazio tira @returns {any[]} */
+export const trocarGrafico = (doc, existe, tipo) => {
+  if (!tipo) return [{ op: 'definir_grafico', grafico: null }];
+  const servem = colunasDoGrafico(doc, existe, tipo).map((c) => c.value);
+  const [primeira = servem[0]] = (doc.grafico?.colunas ?? []).filter((/** @type {string} */ c) => servem.includes(c));
+  return primeira ? desenharColunas(doc, existe, tipo, [primeira]) : [];
+};
+/** @param {any} doc @param {OQueExiste} existe @param {string} tipo @param {string[]} colunas @returns {any[]} */
+export const desenharColunas = (doc, existe, tipo, colunas) => {
+  const juntas = colunasDoGrafico(doc, existe, tipo, colunas[0]).map((c) => c.value);
+  const cabem = colunas.filter((c) => juntas.includes(c)).slice(0, umaCorPorColuna(doc, existe, tipo) ? LIMITES_DO_GRAFICO.series : 1);
+  return cabem.length ? [{ op: 'definir_grafico', grafico: { tipo, colunas: cabem } }] : [];
+};
+/** Várias colunas no mesmo gráfico: só com um grupo à vista, porque o segundo já separa as cores. @param {any} doc @param {OQueExiste} existe @param {string} tipo */
+export const umaCorPorColuna = (doc, existe, tipo) => tipo !== 'pizza' && gruposVistos(doc, existe).length < 2;
+/** O que mudou no relatório pode ter deixado o gráfico sem servir: ele se ajusta, ou sai. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+export const acertarGrafico = (doc, existe) => {
+  if (!doc.grafico || !fonteDo(doc, existe) || !conferirRelatorio(doc, { existe }).problemas.some((p) => p.caminho.startsWith('grafico'))) return [];
+  const { tipo, colunas } = doc.grafico;
+  const servem = colunasDoGrafico(doc, existe, tipo).map((c) => c.value);
+  const ficam = colunas.filter((/** @type {string} */ c) => servem.includes(c));
+  const novo = desenharColunas(doc, existe, tipo, ficam.length ? ficam : servem.slice(0, 1));
+  return novo.length ? novo : trocarGrafico(doc, existe, '');
+};

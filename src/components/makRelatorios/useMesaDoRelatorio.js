@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirRelatorio, fraseDaRecusa, guardarParaMim, lerMontador, publicarRelatorio } from "@/services/makRelatoriosService";
-import { comDataEscrita, fonteDo } from "@/domain/makRelatorios/editor";
+import { acertarGrafico, comDataEscrita, fonteDo } from "@/domain/makRelatorios/editor";
+import { frase } from "@/domain/makStudio/documento";
 import { useRascunho } from "@/components/makStudio/useRascunho";
 import { CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
 import { t } from "@/lib/i18n";
@@ -9,7 +10,6 @@ import { aplicarNoRelatorio, conferirRelatorio } from "../../../compartilhado/pl
 
 export { CHAVE_DOS_RELATORIOS };
 export const semInternet = () => t("automation.confiraAInternet", "Confira a internet e tente de novo.");
-const frase = (/** @type {string} */ m) => `${m.charAt(0).toUpperCase()}${m.slice(1)}`;
 
 /** O que dá para citar e o que ela pode: muda pouco, e serve à lista e ao editor. */
 export const useMontadorDoRelatorio = () => useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "montador"], queryFn: lerMontador, staleTime: 5 * 60 * 1000 });
@@ -42,7 +42,9 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
   const mudar = useCallback((alteracoes) => {
     if (!alteracoes.length || travado.current) return;
     const r = /** @type {any} */ (aplicarNoRelatorio(atual.current, alteracoes));
-    if (r.ok) por(comDataEscrita(r.definicao, oQueExiste.current));
+    if (!r.ok) return;
+    const acerto = acertarGrafico(r.definicao, oQueExiste.current);
+    por(comDataEscrita(acerto.length ? /** @type {any} */ (aplicarNoRelatorio(r.definicao, acerto)).definicao : r.definicao, oQueExiste.current));
   }, [atual, por]);
 
   /** @param {"guardar"|"publicar"} oque @param {(criou: (chave: string) => void) => Promise<string>} fazer @returns {Promise<{ ok: boolean, mensagem?: string }>} */

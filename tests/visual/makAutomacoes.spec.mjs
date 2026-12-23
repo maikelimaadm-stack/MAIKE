@@ -55,3 +55,13 @@ test('automações: lançamentos prontos', async ({ page }) => {
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-automacoes-prontos.png');
 });
+
+test('automações: deixar pronto um registro em outro módulo', async ({ page }) => {
+  await abrir(page);
+  await page.getByText('Conferência das saídas grandes').filter({ visible: true }).first().dblclick();
+  await esperarTela(page, page.getByTestId('automacao-entao'));
+  await page.getByTestId('automacao-entao').scrollIntoViewIfNeeded();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-registro-pronto.png');
+});

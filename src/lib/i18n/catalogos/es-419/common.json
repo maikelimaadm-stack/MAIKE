@@ -223,6 +223,7 @@
   "faltaPreencher": "Falta completar",
   "fechar": "Cerrar",
   "fecharCancelar": "Cerrar / cancelar",
+  "ficarComAMinha": "Quedarme con la mía",
   "filtrado": "{{rotulo}}: filtrado",
   "filtrar": "Filtrar",
   "filtrarColuna": "Filtrar columna {{rotulo}}",
@@ -333,6 +334,7 @@
   "movimentacoesDeEstoque": "movimientos de stock",
   "movimentacoesDoMapa": "movimientos del mapa",
   "movimentacoesPecuarias": "movimientos ganaderos",
+  "muitosPedidos": "Demasiadas solicitudes en poco tiempo. Espere un minuto e intente de nuevo.",
   "n1Atrasada": "1 atrasada",
   "n1CurvaDeGanhoNaoPodeSer": "1 curva de ganancia no se pudo eliminar.",
   "n1EstacaoNaoPodeSerExcluida": "1 estación no se pudo eliminar.",
@@ -348,6 +350,7 @@
   "naoContem": "no contiene",
   "naoContem2": "No contiene",
   "naoDeuParaGravarTenteDeNovo": "No se pudo grabar. Intente de nuevo.",
+  "naoDuplicou": "No se pudo duplicar",
   "naoEPossivelExcluir": "No se puede eliminar",
   "naoEPossivelExcluirCategoriasQueAinda": "No se pueden eliminar categorías que todavía tienen subcategorías.",
   "naoEPossivelExcluirEstePorqueExistem": "No se puede eliminar este {{entityLabel}} porque existen {{registroTexto}} en {{label}}.",
@@ -383,6 +386,7 @@
   "nesteGrupoOIdentificadorMudaPeloManejo": "En este grupo el identificador se cambia con el manejo \"Identificador\". No se guardó nada.",
   "noMes": " en el mes",
   "nome": "Nombre",
+  "nomeDaCopia": "{{nome}} (copia)",
   "nomeDoArquivo": "Nombre del archivo",
   "novaCategoria": "Nueva categoría",
   "novaEstacao": "Nueva estación",
@@ -697,7 +701,5 @@
   "voltar": "Volver",
   "voltarAoInicio": "Volver al inicio",
   "voltarSetaAntiga": "Volver (flecha antigua)",
-  "zerado": "en cero",
-  "muitosPedidos": "Demasiadas solicitudes en poco tiempo. Espere un minuto e intente de nuevo.",
-  "ficarComAMinha": "Quedarme con la mía"
+  "zerado": "en cero"
 }

@@ -1,5 +1,6 @@
 /** MAK Studio, automações (D-PROD-737) — o que as telas chamam: montar, simular, publicar, ligar e decidir o que ficou pronto. */
 import { automacoesDoStudio as porta } from '@/apis/mak-automacoes';
+import { operacoesDoStudio } from '@/apis/mak-studio';
 import { linhasDasAutomacoes } from '@/domain/makAutomacoes/lista';
 import { mesmoDocumento } from '@/domain/makStudio/documento';
 import { t } from '@/lib/i18n';
@@ -13,6 +14,8 @@ export { fraseDaRecusa } from './fraseDaRecusa';
 /** @param {string} empresaId */
 export const listarAutomacoes = async (empresaId) => linhasDasAutomacoes(await porta.listar(empresaId));
 export const lerMontador = () => porta.montador();
+/** O que se pode escolher num campo de cadastro de um módulo criado. @param {{ modulo: string, empresaId: string, campo: string, busca?: string }} p @returns {Promise<Array<{ id: string, rotulo: string }>>} */
+export const opcoesDoCampo = async ({ modulo, empresaId, campo, busca }) => (await operacoesDoStudio.opcoes({ modulo_id: modulo, empresa_id: empresaId, ambiente: 'real', campo_id: campo, busca }))?.itens ?? [];
 /** @param {string} id @returns {Promise<AutomacaoAberta>} */
 export const abrirAutomacao = (id) => porta.abrir(id);
 /** @param {string} empresaId @param {any} documento */

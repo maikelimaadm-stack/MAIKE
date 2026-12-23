@@ -10,9 +10,13 @@ import DetalheDoRelatorio from "./DetalheDoRelatorio";
 import JanelaDeProntos from "./JanelaDeProntos";
 import ListaDeIndicadores from "./ListaDeIndicadores";
 import ListaDeRelatorios from "./ListaDeRelatorios";
+import ParteDosPaineis from "./ParteDosPaineis";
 import { useMesaDoRelatorio } from "./useMesaDoRelatorio";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { confirmar } from "@/lib/maikeConfirmar";
+import { copiaDoDocumento } from "@/domain/makStudio/documento";
+import { notifyWarning } from "@/lib/maikeNotify";
+import { abrirRelatorio, fraseDaRecusa } from "@/services/makRelatoriosService";
 import { t } from "@/lib/i18n";
 import { relatorioVazio } from "../../../compartilhado/plataforma/relatorios/index.js";
 
@@ -28,7 +32,7 @@ function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente 
 
 /**
  * D-PROD-738 — relatórios e indicadores dentro do MAK Studio: a lista, um relatório (`&relatorio=<chave>` ou `&nova=1`) ou os
- * indicadores (`&ver=indicadores`).
+ * indicadores (`&ver=indicadores`) e o painel de cada lista de dados (`&ver=paineis&de=<lista>`).
  * @param {{ barra: React.ReactNode, empresaId: string|null }} props `barra`: a troca de parte do Studio, que fica no alto da lista
  */
 export default function ParteDeRelatorios({ barra, empresaId }) {
@@ -44,20 +48,26 @@ export default function ParteDeRelatorios({ barra, empresaId }) {
     else comecarCom(relatorioVazio(t("reports.novoRelatorio", "Novo relatório")));
   };
 
+  const duplicar = async (/** @type {string} */ chave) => {
+    try { comecarCom(copiaDoDocumento((await abrirRelatorio(chave)).documento)); } catch (e) { notifyWarning(t("common.naoDuplicou", "Não deu para duplicar"), fraseDaRecusa(e, t("automation.confiraAInternet", "Confira a internet e tente de novo."))); }
+  };
+
   if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
   if (!parte.naLista) return <Aberto key={`${empresaId}.${parte.id ?? "novo"}`} chave={parte.id} novo={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={(o) => void parte.voltar(o)} aoSair={parte.paraALista} />;
-  const vendo = new URLSearchParams(search).get("ver") === "indicadores" ? "indicadores" : "relatorios";
-  const trocar = (/** @type {string} */ v) => navegar(v === "indicadores" ? "?parte=relatorios&ver=indicadores" : "?parte=relatorios");
+  const ver = new URLSearchParams(search).get("ver") ?? "";
+  const vendo = ["indicadores", "paineis"].includes(ver) ? ver : "relatorios";
+  const trocar = (/** @type {string} */ v) => navegar(v === "relatorios" ? "?parte=relatorios" : `?parte=relatorios&ver=${v}`);
   const alto = (/** @type {string} */ nota) => (
     <>
       {barra}
-      <div className="mk-rel__troca"><Segmento rotulo={t("reports.relatoriosOuIndicadores", "Relatórios ou indicadores")} value={vendo} onChange={trocar} testId="relatorios-troca" opcoes={[{ value: "relatorios", label: t("reports.relatorios", "Relatórios") }, { value: "indicadores", label: t("reports.indicadores", "Indicadores") }]} />{nota ? <small data-testid="indicadores-periodo">{nota}</small> : null}</div>
+      <div className="mk-rel__troca"><Segmento rotulo={t("reports.relatoriosOuIndicadores", "Relatórios ou indicadores")} value={vendo} onChange={trocar} testId="relatorios-troca" opcoes={[{ value: "relatorios", label: t("reports.relatorios", "Relatórios") }, { value: "indicadores", label: t("reports.indicadores", "Indicadores") }, { value: "paineis", label: t("reports.paineis", "Painéis") }]} />{nota ? <small data-testid="indicadores-periodo">{nota}</small> : null}</div>
     </>
   );
+  if (vendo === "paineis") return <ParteDosPaineis alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecarCom={comecarCom} />;
   if (vendo === "indicadores") return <ListaDeIndicadores alto={alto} empresaId={empresaId} />;
   return (
     <>
-      <ListaDeRelatorios alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} />
+      <ListaDeRelatorios alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} duplicar={(chave) => void duplicar(chave)} />
       {prontos ? <JanelaDeProntos comecar={comecarCom} aoFechar={() => setProntos(false)} /> : null}
     </>
   );

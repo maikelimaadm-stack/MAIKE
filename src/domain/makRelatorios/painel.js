@@ -1,0 +1,90 @@
+/**
+ * O painel de uma lista de dados (D-PROD-800): os números do período e os gráficos. Puro. Começa pronto, a partir dos campos
+ * que a lista tem; o relatório que a pessoa marcar "mostrar no painel" entra na frente e toma o lugar do pronto que separa
+ * pelo mesmo campo. Cada cartão é um relatório comum: quem abre vê com a própria permissão.
+ */
+import { t } from '@/lib/i18n';
+import { comData } from '@/domain/makStudio/documento';
+import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
+import { datasDoPeriodo } from '../../../compartilhado/plataforma/leitura.js';
+import { conferirRelatorio, relatorioVazio } from '../../../compartilhado/plataforma/relatorios/index.js';
+import { LIMITES_DO_GRAFICO } from '../../../compartilhado/plataforma/relatorios/grafico.js';
+import { SO_DEPOIS, campoSeSoma, numerosDoComeco, paraVer } from './editor';
+
+/** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('./lista').LinhaDoRelatorio} LinhaDoRelatorio */
+/** @typedef {{ id: string, grupo: string|null, titulo: string, por_tempo: boolean, documento?: any, chave?: string }} CartaoDoPainel `documento`: um pronto; `chave`: um relatório da pessoa ou de todos */
+
+export const PERIODO_DO_PAINEL = Object.freeze({ tipo: 'mes_ate_hoje' });
+const UM_ANO = Object.freeze({ tipo: 'ultimos_dias', dias: 365 });
+/** Os prontos completam o painel até aqui; com tantos da pessoa, ficam só os dela. */
+const CARTOES = 4;
+const BARRAS = 10;
+const TITULO = 60;
+/** Nas listas do sistema, os textos que juntam vários registros: um nome próprio daria uma barra para cada linha. */
+const JUNTAM = Object.freeze(['categoria', 'pasto', 'lote', 'setor', 'tipo', 'uso', 'marca', 'cidade', 'atividade', 'responsavel', 'forrageira', 'capim']);
+const curto = (/** @type {string} */ s) => (s.length > TITULO ? `${s.slice(0, TITULO - 1).trimEnd()}…` : s);
+
+/** A data por onde o painel conta: a da lista ou, sem ela, quando o registro foi criado. @param {any} f */
+const dataDo = (f) => { const datas = datasDoPeriodo(f); return f.data ?? (datas.includes('criado_em_dia') ? 'criado_em_dia' : datas[0] ?? null); };
+/** @param {any} f @param {any} periodo */
+const noPeriodo = (f, periodo) => { const campo = dataDo(f); return campo ? comData(f, campo === f.data ? periodo : { ...periodo, campo }) : null; };
+/** Os números que dizem alguma coisa somados, sem o que muda de unidade em cada linha. @param {any} f @returns {CampoVisto[]} */
+const numerosDo = (f) => numerosDoComeco(paraVer(f.campos).filter((c) => ehNumerico(c.tipo) && campoSeSoma(c) && !SO_DEPOIS.includes(c.id) && (!c.unidade_de || c.grandeza === 'dinheiro')));
+/** Por que campos separar: as escolhas primeiro, depois os nomes. O que vem de outro registro e o texto livre ficam de fora. @param {any} f @returns {CampoVisto[]} */
+const separadores = (f) => {
+  const campos = paraVer(f.campos).filter((c) => !c.ligado && !SO_DEPOIS.includes(c.id));
+  const nomes = new Set(f.campos.filter((/** @type {any} */ c) => c.interno || c.cadastro).map((/** @type {any} */ c) => c.id));
+  const situacao = campos.filter((c) => c.id === 'situacao');
+  const vinculos = campos.filter((c) => c.tipo === 'texto' && (nomes.has(c.id.replace(/_nome$/, '')) || nomes.has(`${c.id}_id`) || JUNTAM.includes(c.id)));
+  return [...campos.filter((c) => c.tipo === 'opcao' && c.id !== 'situacao' && !f.campos.some((/** @type {any} */ x) => x.unidade_de === c.id)), ...vinculos, ...situacao];
+};
+
+/**
+ * O painel que qualquer lista já tem.
+ * @param {string} fonte @param {OQueExiste} existe @returns {{ numeros: any, graficos: CartaoDoPainel[] }|null} `numeros`: o relatório de uma linha só
+ */
+export const painelPronto = (fonte, existe) => {
+  const f = Object.hasOwn(existe.fontes, fonte) ? existe.fontes[fonte] : null;
+  if (!f) return null;
+  const abre = (/** @type {any} */ d) => conferirRelatorio(d, { existe }).ok;
+  const base = { ...relatorioVazio(curto(f.nome)), fonte, periodo: noPeriodo(f, PERIODO_DO_PAINEL) };
+  const numeros = numerosDo(f);
+  const principal = numeros.filter((c) => c.calculado).pop() ?? numeros[0] ?? null;
+  const quantos = t('reports.quantos', 'Quantos');
+  const contas = [{ id: 'quantos', nome: quantos, conta: 'contagem' }, ...numeros.map((c, i) => ({ id: `total_${i + 1}`, nome: curto(c.nome), conta: 'soma', campo: c.id }))];
+  const comparar = base.periodo ? 'periodo_anterior' : null;
+  const alto = { ...base, comparar, colunas: [...contas, ...(comparar ? contas.map((c) => ({ id: `${c.id}_var`, variacao: c.id })) : [])] };
+  const conta = principal ? { ...contas[numeros.indexOf(principal) + 1], id: 'valor' } : { ...contas[0], id: 'valor' };
+  const doQue = principal ? principal.nome : quantos;
+  /** @param {string} id @param {string} titulo @param {any} mais @returns {CartaoDoPainel[]} */
+  const cartao = (id, titulo, mais) => { const documento = { ...base, nome: curto(titulo), colunas: [conta], ...mais }; return abre(documento) ? [{ id, grupo: documento.grupos[0].campo, titulo, por_tempo: documento.periodo?.tipo === UM_ANO.tipo, documento }] : []; };
+  const data = dataDo(f);
+  return {
+    numeros: abre(alto) ? alto : null,
+    graficos: [
+      ...(data ? cartao('mes', t('reports.valorPorMes', '{{oQue}} por mês', { oQue: doQue }), { periodo: noPeriodo(f, UM_ANO), grupos: [{ campo: data, por: 'mes' }], ordenar: [{ coluna: `${data}_mes`, sentido: 'cresce' }], grafico: { tipo: 'colunas', colunas: ['valor'] } }) : []),
+      ...separadores(f).slice(0, CARTOES - 1).flatMap((c) => cartao(c.id, t('reports.graficoDe', '{{oQue}} por {{eixo}}', { oQue: doQue, eixo: c.nome.toLowerCase() }), {
+        grupos: [{ campo: c.id }], ordenar: [{ coluna: 'valor', sentido: 'decresce' }],
+        ...(c.tipo === 'opcao' && (c.opcoes?.length ?? 99) <= LIMITES_DO_GRAFICO.pontos.pizza ? { grafico: { tipo: 'pizza', colunas: ['valor'] } } : { limite: BARRAS, grafico: { tipo: 'barras', colunas: ['valor'] } }),
+      })),
+    ],
+  };
+};
+/** Os da pessoa na frente; os prontos completam. @param {readonly LinhaDoRelatorio[]} dela já só os deste painel @param {readonly CartaoDoPainel[]} prontos @returns {CartaoDoPainel[]} */
+export const cartoesDoPainel = (dela, prontos) => {
+  const usados = new Set(dela.map((l) => l.painel?.grupo));
+  const meus = dela.map((l) => ({ id: l.id, chave: l.id, grupo: l.painel?.grupo ?? null, titulo: l.nome, por_tempo: l.painel?.por_tempo === true, periodo: l.periodo }));
+  return [...meus, ...prontos.filter((p) => !usados.has(p.grupo)).slice(0, Math.max(0, CARTOES - meus.length))];
+};
+/**
+ * O pedido de um cartão no período do painel. A linha do tempo tem o período dela; o que é a situação de agora não tem nenhum.
+ * @param {CartaoDoPainel & { periodo?: any }} c @param {any} periodo @returns {any}
+ */
+export const pedidoDoCartao = (c, periodo) => {
+  const seu = c.documento ? c.documento.periodo : c.periodo;
+  const { campo: _outra, ...limpo } = periodo ?? {};
+  const ajustes = seu && periodo && !c.por_tempo ? { ajustes: { periodo: { ...limpo, ...(seu.campo ? { campo: seu.campo } : {}) } } } : {};
+  if (c.documento) return { documento: c.documento, ...ajustes };
+  const [onde, id] = [String(c.chave)[0], String(c.chave).slice(2)];
+  return { ...(onde === 'g' ? { salvo: id } : { id }), ...ajustes };
+};

@@ -10,6 +10,7 @@ import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js'
 import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
 import { criarServidorDoImportador } from '../apoio/servidorDoImportador.js';
 import { aplicarNoRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { FONTE_DO_MODULO, LANCAR_CONFERENCIA } from '../apoio/moduloComoFonte.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
 import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
@@ -199,6 +200,9 @@ const semearAutomacoes = async () => {
   await servidor.semear(montar('Revisão de máquina vencida', horario(7), { op: 'olhar_dados', fonte: 'patrimonio.preventivas' }, { op: 'definir_condicao', condicao: { campo: 'situacao', op: 'igual', valor: 'VENCIDO' } }, { op: 'propor', proposta: { titulo: 'Revisão de {bem}', operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, tipo: 'PREVENTIVA', descricao: { texto: 'Revisão de {bem}' }, data: { hoje: true } } } }), ligada('2026-11-16T11:00:00.000Z', '2026-11-17T11:00:00.000Z', 2));
   await servidor.semear(montar('Abastecimento acima de 300 litros', { op: 'quando_acontecer', fatos: ['abastecimento.confirmado'] }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'quantidade', op: 'maior', valor: '300' } }, avisar('Abastecimento grande', '{bem}: {quantidade}', 'maquinas')), { publicada: true, linha: { ativo: false, falhas: 8, ultimo_erro: 'a consulta demorou demais; use um período menor', ultima_em: '2026-11-15T18:40:00.000Z' } });
   await servidor.semear(montar('Mortalidade acima de 1% no mês', horario(7, [1]), { op: 'olhar_indicador', indicador: 'rebanho.mortalidade', periodo: { tipo: 'mes_atual' } }, { op: 'definir_condicao', condicao: { campo: 'valor', op: 'maior', valor: '1' } }, avisar('Mortalidade alta', 'No mês: {valor}', 'pecuaria')));
+  await servidor.semear(montar('Conferência das saídas grandes', horario(7), { op: 'olhar_dados', fonte: Object.keys(FONTE_DO_MODULO)[0], periodo: { tipo: 'ontem' } }, { op: 'definir_condicao', condicao: { campo: 'c_quantidade', op: 'maior', valor: '20' } }, {
+    op: 'propor', proposta: { titulo: 'Conferir carga de {c_motorista_nome}', operacao: LANCAR_CONFERENCIA, corpo: { c_data: { hoje: true }, c_saida: { campo: 'registro' }, c_pedido: { texto: 'Conferir {c_quantidade} de {c_especie_nome}' }, c_volume: { campo: 'c_quantidade' }, c_tipo: 'o_pesagem' } },
+  }));
   return servidor;
 };
 
@@ -212,7 +216,7 @@ const semearRelatorios = async () => {
   await servidor.semear(montar(
     'Combustível por máquina', 'patrimonio.abastecimentos', mes, 'periodo_anterior', { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
     { op: 'definir_colunas', colunas: [soma('quantidade', 'Quantidade'), soma('custo', 'Custo'), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
-    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
+    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'colunas', colunas: ['total_custo'] } }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
   ), 'todos');
   await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
   await servidor.semear(montar('Entradas de estoque por fornecedor', 'estoque.movimentos', { tipo: 'mes_anterior' }, 'mesmo_periodo_ano_anterior', ...por('fornecedor', soma('valor', 'Valor'))), 'todos');
