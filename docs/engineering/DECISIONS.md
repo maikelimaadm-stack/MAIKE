@@ -16976,22 +16976,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Desligar:** esvaziar a chave na Vercel e publicar de novo. Nada é apagado.
 - **Testes:** `makStudioDefinicoes` (administrador fora da lista não vê o módulo no catálogo) e `assistenteConhecimentoProduto`.
 
-## D-PROD-746 — MAK Studio: depois de criar, a tela diz onde o módulo está e leva a lançar; moldura para as outras partes
-
-**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-743, D-PROD-744, D-PROD-742
-
-- **Contexto:** no primeiro uso real, Maike criou um módulo em branco e escreveu "Ele também não cria". O módulo estava salvo, como rascunho; ele tocou em Publicar, e a tela recusou com "o rascunho mudou desde o último teste", num módulo que nunca tinha ido para teste. Nada dizia que estava criado nem o passo seguinte.
-- **Decisão, faixa do próximo passo:** com o módulo salvo, uma faixa diz onde ele está (rascunho, em teste, publicado) e traz o botão que anda: Testar e lançar, Lançar em teste, Abrir e lançar. Desativado, arquivado ou com mudança por guardar, não aparece.
-- **Decisão, Testar leva a lançar:** depois de pôr em teste, abre o módulo com um lançamento novo (`&teste=1&lancar=1`, uma vez só). O aviso de teste ganha "Voltar ao MAK Studio".
-- **Decisão, Publicar sem teste não recusa:** oferece o teste. A regra do servidor não muda: para todos só vai versão testada.
-- **Decisão, em branco:** abre em Campos. Campo novo nasce com o tipo do nome, o mesmo palpite da conversa (Data vira data, Quantidade vira número), até a pessoa escolher o tipo.
-- **Conserto junto:** a caixa de confirmação do sistema estava sem fundo desde a D-PROD-641 (a regra que tira o fundo de `.cadastro-b1` pegava a caixa), e o texto se misturava com a tela de trás. Volta o fundo que ela já tinha.
-- **Decisão, conversa simulada:** entende "Me crie um controle de…", "quero lançar…" e "controle de…"; sem os campos ditos, começa com data, responsável e observações, e pergunta o resto. Pedido de mostrar no mapa é dito que ainda não dá.
-- **Decisão, moldura:** `partesDoStudio.js` lista as partes do Studio; cada uma é uma tela em arquivos próprios, baixada ao abrir (`?parte=<id>`). Com uma só, a faixa de partes não aparece.
-- **R14/R15/R16:** a mesma tela no site, iPhone e Android; no aplicativo vale depois da próxima versão da loja.
-- **Reversão:** reverter o commit. Nenhum registro muda.
-- **Testes:** `makStudioPaginaD743` (o caminho em branco inteiro), `makStudioUsoD744` (vindo do Testar), `makStudioConversa`.
-
 ## D-PROD-748 — Campos criados no MAK Studio nos cadastros que já existem: o servidor
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela, com migração EXPAND `20270203100000_campos_extras_nos_cadastros` · **Base:** D-PROD-740, D-PROD-741, D-PROD-745, D-PROD-730 · **Substitui:** D-PROD-30, só no ponto abaixo
@@ -17013,6 +16997,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora:** telas, exportação, importação, relatórios, conversa e Lotes.
 - **Reversão:** tirar a chave esconde tudo; ou reverter o commit. A coluna pode ficar; tirá-la apagaria o que foi preenchido.
 - **Testes:** backend `cadastrosCamposExtras` (rotas reais dos cinco cadastros); smoke `makStudioExtensao`; `premerge-migrate` B98a a B98c e `preflight-schema`.
+
+## D-PROD-746 — MAK Studio: depois de criar, a tela diz onde o módulo está e leva a lançar; moldura para as outras partes
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-743, D-PROD-744, D-PROD-742
+
+- **Contexto:** no primeiro uso real, Maike criou um módulo em branco e escreveu "Ele também não cria". O módulo estava salvo, como rascunho; ele tocou em Publicar, e a tela recusou com "o rascunho mudou desde o último teste", num módulo que nunca tinha ido para teste. Nada dizia que estava criado nem o passo seguinte.
+- **Decisão, faixa do próximo passo:** com o módulo salvo, uma faixa diz onde ele está (rascunho, em teste, publicado) e traz o botão que anda: Testar e lançar, Lançar em teste, Abrir e lançar. Desativado, arquivado ou com mudança por guardar, não aparece.
+- **Decisão, Testar leva a lançar:** depois de pôr em teste, abre o módulo com um lançamento novo (`&teste=1&lancar=1`, uma vez só). O aviso de teste ganha "Voltar ao MAK Studio".
+- **Decisão, Publicar sem teste não recusa:** oferece o teste. A regra do servidor não muda: para todos só vai versão testada.
+- **Decisão, em branco:** abre em Campos. Campo novo nasce com o tipo do nome, o mesmo palpite da conversa (Data vira data, Quantidade vira número), até a pessoa escolher o tipo.
+- **Conserto junto:** a caixa de confirmação do sistema estava sem fundo desde a D-PROD-641 (a regra que tira o fundo de `.cadastro-b1` pegava a caixa), e o texto se misturava com a tela de trás. Volta o fundo que ela já tinha.
+- **Decisão, conversa simulada:** entende "Me crie um controle de…", "quero lançar…" e "controle de…"; sem os campos ditos, começa com data, responsável e observações, e pergunta o resto. Pedido de mostrar no mapa é dito que ainda não dá.
+- **Decisão, moldura:** `partesDoStudio.js` lista as partes do Studio; cada uma é uma tela em arquivos próprios, baixada ao abrir (`?parte=<id>`). Com uma só, a faixa de partes não aparece.
+- **R14/R15/R16:** a mesma tela no site, iPhone e Android; no aplicativo vale depois da próxima versão da loja.
+- **Reversão:** reverter o commit. Nenhum registro muda.
+- **Testes:** `makStudioPaginaD743` (o caminho em branco inteiro), `makStudioUsoD744` (vindo do Testar), `makStudioConversa`.
 
 ## D-PROD-749 — Campos criados no MAK Studio em Produtos: a tela
 
@@ -17060,5 +17060,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** igual no site e no Android, porque é do servidor; no iPhone a conversa segue desligada (D-PROD-230).
 - **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. Os rascunhos criados continuam no Studio.
 - **Testes:** `assistenteConstrutorStudio` (novo, com a frase exata do pedido, nas duas IAs simuladas) e `assistenteConstrutor`.
+
+## D-PROD-736 — O servidor pronto para as telas de automações dentro do MAK Studio
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-731, D-PROD-740, D-PROD-744
+
+- **Contexto:** Maike aprovou o desenho da tela de automações dentro do MAK Studio. Conferindo cada pedido da tela com o servidor de verdade, faltavam peças. Relatório: [`MAIKE-STUDIO-AUTOMACOES-SERVIDOR-D736-REPORT.md`](./MAIKE-STUDIO-AUTOMACOES-SERVIDOR-D736-REPORT.md).
+- **Ligar na hora:** a linha de uma regra só nascia na passada seguinte do agendador, até cinco minutos depois de publicar. `POST /plataforma/automacoes/ligar` recebe a definição, acerta só ela e liga ou desliga nesta fazenda. A que não está publicada para todos, ou não vale nesta fazenda, é recusada.
+- **A lista inteira:** `GET /plataforma/automacoes` devolve também `definicoes`, com rascunhos e as que estão fora do ar, e diz quando cada uma roda e o que faz.
+- **Montar com as mesmas regras:** `GET /plataforma/automacoes/montador` entrega o que a pessoa pode citar e quem pode receber. A tela aplica e confere com o mesmo código do servidor, que continua conferindo tudo ao guardar.
+- **O aviso como chega:** a simulação devolve o primeiro aviso já escrito.
+- **Proposta em palavras:** cada lançamento pronto vem com as linhas que o cartão do MAK IA mostra, com nomes no lugar dos códigos. Cadastro que saiu depois aparece como "não encontrado"; quem recusa continua sendo a rota.
+- **O aparelho só recebe o que usa:** `GET /studio/disponiveis` entregava também automações e relatórios publicados, com o documento inteiro, a quem usa os módulos. Agora só módulos e aplicativos. A lista do Studio também deixa de mostrar os dois como se fossem módulos.
+- **Alternativa recusada:** deixar a tela esperar a passada do agendador e dizer "liga em alguns minutos": a pessoa publica, vê desligada e acha que falhou.
+- **R10:** `cliente_id` da sessão em toda consulta; a definição de outro cliente não é encontrada.
+- **R14/R15/R16:** servidor, igual em todo aparelho. Sem build.
+- **Reversão:** reverter o commit. Nenhum dado muda.
+- **Testes:** `plataformaAutomacoes` (a lista com rascunho, ligar depois de publicar, repetir o pedido, outra fazenda, o que a tela recebe para montar, a proposta em linhas) e `makStudioTela`.
 
 <!-- Próxima decisão: D-PROD-657 -->

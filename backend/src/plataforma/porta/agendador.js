@@ -81,13 +81,15 @@ export const agendador = Object.freeze({
   /**
    * Põe as linhas de andamento de acordo com as definições publicadas: regra nova nasce DESLIGADA em cada fazenda; versão
    * nova esquece as situações e roda com a permissão de quem publicou; regra tirada do ar (ou de uma fazenda) para.
+   * Com `so`, só aquela definição: quem acabou de publicar liga sem esperar a próxima passada.
+   * @param {{ cliente_id: string, definicao_id: string }|null} [so]
    */
-  sincronizar: async () => {
+  sincronizar: async (so = null) => {
     const prisma = getPrismaClient();
-    await vencerPropostas();
-    const publicadas = await REGRAS.publicadas(prisma);
+    if (!so) await vencerPropostas();
+    const publicadas = (await REGRAS.publicadas(prisma)).filter((r) => !so || (r.cliente_id === so.cliente_id && r.id === so.definicao_id));
     const agora = await agoraDoBanco(prisma);
-    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra' }, select: { ...LINHA, ativo: true, cursor_eventos: true } });
+    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra', ...(so ?? {}) }, select: { ...LINHA, ativo: true, cursor_eventos: true } });
     const porChave = new Map(linhas.map((l) => [`${l.cliente_id}|${l.definicao_id}|${l.empresa_id}`, l]));
     const vivas = new Set();
     for (const r of publicadas) {

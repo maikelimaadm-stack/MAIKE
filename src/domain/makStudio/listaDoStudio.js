@@ -16,8 +16,9 @@ export const situacaoDaDefinicao = (d) => {
   return d.versao_real != null ? 'publicado' : d.versao_teste != null ? 'teste' : 'rascunho';
 };
 
-/** @param {readonly DefinicaoDaLista[]} definicoes @returns {LinhaDoStudio[]} */
-export const linhasDoStudio = (definicoes) => {
+/** Automações e relatórios são definições também, mas têm a lista deles. @param {readonly DefinicaoDaLista[]} todas @returns {LinhaDoStudio[]} */
+export const linhasDoStudio = (todas) => {
+  const definicoes = todas.filter((d) => ['modulo', 'aplicativo', 'extensao'].includes(d.tipo));
   /** Aplicativo de um módulo só, por módulo; com dois aplicativos do mesmo módulo, só o primeiro junta. @type {Map<string, DefinicaoDaLista>} */
   const doModulo = new Map();
   for (const d of definicoes) if (d.tipo === 'aplicativo' && d.modulos.length === 1 && !doModulo.has(d.modulos[0])) doModulo.set(d.modulos[0], d);

@@ -7,9 +7,11 @@
  *  GET   /plataforma/propostas                    lançamentos prontos que ela pode confirmar
  *  POST  /plataforma/propostas/:id/confirmar      grava pela rota real, com a sessão dela
  *  POST  /plataforma/propostas/:id/recusar
- *  GET   /plataforma/automacoes                   andamento das regras da fazenda (administrador)
+ *  GET   /plataforma/automacoes                   o que foi montado e o andamento na fazenda (administrador)
+ *  GET   /plataforma/automacoes/montador          tudo o que a pessoa pode citar, para a tela montar e conferir na hora
  *  GET   /plataforma/automacoes/vocabulario       o que dá para citar numa regra
  *  POST  /plataforma/automacoes/simular           o que ela encontraria e quantas vezes teria avisado; não grava
+ *  POST  /plataforma/automacoes/ligar             ligar ou desligar pela definição, sem esperar a próxima passada
  *  PATCH /plataforma/automacoes/:id               ligar ou desligar
  *  GET   /plataforma/automacoes/:id/historico
  *
@@ -80,7 +82,17 @@ export const registrarRotasDaCentral = async (app, porta) => {
   app.get('/plataforma/automacoes', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrarComoMontador(request, /** @type {any} */ (request.query).empresa_id);
     const nomes = porta.existePara();
-    return { automacoes: (await porta.regras.listar(pessoa, empresaId)).map(({ documento, ...a }) => ({ ...a, resumo: documento ? resumirAutomacao(documento, nomes) : [] })) };
+    const emResumo = (/** @type {any} */ doc) => ({ quando: doc?.quando ?? null, faz: [...new Set((doc?.entao ?? []).map((/** @type {any} */ a) => a.tipo))], resumo: doc ? resumirAutomacao(doc, nomes) : [] });
+    const [linhas, definicoes] = await Promise.all([porta.regras.listar(pessoa, empresaId), porta.regras.definicoes(pessoa, empresaId)]);
+    return {
+      automacoes: linhas.map((/** @type {any} */ { documento, ...a }) => ({ ...a, ...emResumo(documento) })),
+      definicoes: definicoes.map((/** @type {any} */ { rascunho, ...d }) => ({ ...d, ...emResumo(rascunho) })),
+    };
+  });
+  app.get('/plataforma/automacoes/montador', { ...comSessao, schema: { querystring: objeto({}) } }, async (request) => {
+    const { pessoa } = await entrarComoMontador(request);
+    const pessoas = await porta.pessoasDaConta(pessoa);
+    return { existe: { ...porta.existePara(pessoa), pessoas: pessoas.map((/** @type {any} */ p) => p.id) }, pessoas };
   });
   app.get('/plataforma/automacoes/vocabulario', { ...comSessao, schema: { querystring: objeto({}) } }, async (request) => {
     const { pessoa } = await entrarComoMontador(request);
@@ -97,6 +109,11 @@ export const registrarRotasDaCentral = async (app, porta) => {
       if (e instanceof ErroPlataforma) throw porta.recusa(e.codigo, e.message, e.caminho || null);
       throw e;
     }
+  });
+  app.post('/plataforma/automacoes/ligar', { ...comSessao, schema: { body: objeto({ empresa_id: ID, operation_id: RECIBO, definicao_id: ID, ativo: { type: 'boolean' } }) } }, async (request) => {
+    const b = /** @type {any} */ (request.body);
+    const { pessoa, empresaId } = await entrarComoMontador(request, b.empresa_id);
+    return porta.regras.ligarPelaDefinicao(request.contexto, { clienteId: pessoa.clienteId, definicaoId: b.definicao_id, empresaId, ativo: b.ativo, operationId: b.operation_id });
   });
   app.patch('/plataforma/automacoes/:id', { ...comSessao, schema: { params: COM_ID, body: objeto({ empresa_id: ID, operation_id: RECIBO, ativo: { type: 'boolean' } }) } }, async (request) => {
     const b = /** @type {any} */ (request.body);

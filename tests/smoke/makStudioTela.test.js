@@ -1,6 +1,7 @@
 /** D-PROD-741 — o formulário, a lista e a consulta que saem só da definição, sem tela feita para o módulo. */
 import { describe, expect, it } from 'vitest';
 import * as S from '../../compartilhado/makStudio/index.js';
+import { linhasDoStudio } from '@/domain/makStudio/listaDoStudio';
 import { checklist, saidaDeMadeira } from '../apoio/definicoesDeTeste.js';
 
 const TODAS = ['visualizar', 'novo', 'editar', 'excluir', 'confirmar', 'cancelar', 'aprovar'];
@@ -92,5 +93,16 @@ describe('lista e consulta', () => {
     const t = performance.now();
     expect(S.consultarRegistros(def, muitos, consulta, { limite: 50 }).registros).toHaveLength(50);
     expect(performance.now() - t).toBeLessThan(2000);
+  });
+});
+
+describe('lista de quem cria', () => {
+  it('automação e relatório são definições, mas não módulos: ficam fora desta lista (D-PROD-736)', () => {
+    const d = (id, tipo) => ({ id, tipo, nome: id, situacao: 'publicado', versao_teste: 1, versao_real: 1, modulos: [], sem_internet: false, registros: 0, alterado_em: null });
+    expect(linhasDoStudio([d('m', 'modulo'), d('a', 'automacao'), d('r', 'relatorio')]).map((l) => l.id)).toEqual(['m']);
+  });
+  it('campos criados num cadastro ficam na lista, com o nome do cadastro (D-PROD-749)', () => {
+    const d = (id, tipo, o = {}) => ({ id, tipo, nome: id, situacao: 'publicado', versao_teste: 1, versao_real: 1, modulos: [], sem_internet: true, registros: 0, alterado_em: null, ...o });
+    expect(linhasDoStudio([d('m', 'modulo'), d('x', 'extensao', { alvo: 'produto' }), d('a', 'automacao')]).map((l) => [l.tipo, l.nome])).toEqual([['modulo', 'm'], ['extensao', 'Produtos']]);
   });
 });
