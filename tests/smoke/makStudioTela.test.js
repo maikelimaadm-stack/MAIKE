@@ -101,4 +101,8 @@ describe('lista de quem cria', () => {
     const d = (id, tipo) => ({ id, tipo, nome: id, situacao: 'publicado', versao_teste: 1, versao_real: 1, modulos: [], sem_internet: false, registros: 0, alterado_em: null });
     expect(linhasDoStudio([d('m', 'modulo'), d('a', 'automacao'), d('r', 'relatorio')]).map((l) => l.id)).toEqual(['m']);
   });
+  it('campos criados num cadastro ficam na lista, com o nome do cadastro (D-PROD-749)', () => {
+    const d = (id, tipo, o = {}) => ({ id, tipo, nome: id, situacao: 'publicado', versao_teste: 1, versao_real: 1, modulos: [], sem_internet: true, registros: 0, alterado_em: null, ...o });
+    expect(linhasDoStudio([d('m', 'modulo'), d('x', 'extensao', { alvo: 'produto' }), d('a', 'automacao')]).map((l) => [l.tipo, l.nome])).toEqual([['modulo', 'm'], ['extensao', 'Produtos']]);
+  });
 });

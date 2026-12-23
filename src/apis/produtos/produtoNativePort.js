@@ -54,6 +54,9 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'unidades_conversao',
   'observacoes',
   'ativo',
+  // D-PROD-749: os campos criados no MAK Studio (só os que mudaram) e a versão em que o formulário foi montado.
+  'extras',
+  'extras_versao',
 ]);
 
 const CAMPOS_DE_ATUALIZACAO = Object.freeze(

@@ -670,7 +670,7 @@ describe("L9 — a folha das linhas", () => {
 describe("as telas com linha própria", () => {
   it("Produtos: a linha do celular usa as peças da lista (nome, detalhe, estoque à direita)", () => {
     const fonte = ler("src/components/produtos/TabelaProdutos.jsx");
-    expect(fonte).toMatch(/cardsBody=\{celular \? ProdutoLinhaCelular : undefined\}/);
+    expect(fonte).toMatch(/cardsBody=\{celular \? linhaCelular : undefined\}/);
     for (const classe of ["ds-linha__conteudo", "ds-linha__texto", "ds-linha__titulo", "ds-linha__nome", "ds-linha__detalhe", "ds-linha__valor", "ds-linha__numero", "ds-linha__rotulo"]) {
       expect(fonte, classe).toContain(classe);
     }

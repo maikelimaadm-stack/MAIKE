@@ -45,6 +45,8 @@ import FormularioProduto, { FORMULARIO_PRODUTO_ID } from "../components/produtos
 import FichaProduto from "../components/produtos/FichaProduto";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { comMaisColunas, comMaisValores, useMaisCampos } from "@/hooks/useMaisCampos";
+import { somarEdicao } from "@/lib/offline/somarEdicao";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { t, tn } from "@/lib/i18n";
 
@@ -57,6 +59,11 @@ export default function Produtos() {
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
   const importInputRef = useRef(/** @type {HTMLInputElement|null} */ (null));
   const prevEmpresaRef = useRef(empresaId);
+
+  // D-PROD-749: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e nas planilhas.
+  const { pronto: colunasProntas, mais } = useMaisCampos("produto");
+  const colunas = useMemo(() => comMaisColunas(PRODUTOS_COLUNAS, mais), [mais]);
+  const valorDaColuna = useMemo(() => comMaisValores(getProdutoFieldValue, mais), [mais]);
 
   const [fichaProduto, setFichaProduto] = useState(null);
   const [showImportProgress, setShowImportProgress] = useState(false);
@@ -77,7 +84,7 @@ export default function Produtos() {
 
   const controller = useCadastroBase1Controller({
     storageKey: PRODUTOS_STORAGE_KEY,
-    columnIds: PRODUTOS_COLUNAS.map((c) => c.id),
+    columnIds: colunas.map((c) => c.id),
     listEnabled: Boolean(empresaId),
     queryKey: ["produtos", "page", empresaId],
     offlineEntity: "Produto",
@@ -86,8 +93,8 @@ export default function Produtos() {
     duplicateLabelField: "nome_produto",
     searchPlaceholder: t("inventory.buscarProdutos", "Buscar produtos…"),
     exportFileName: "produtos.csv",
-    exportColumns: PRODUTOS_COLUNAS,
-    getExportFieldValue: getProdutoFieldValue,
+    exportColumns: colunas,
+    getExportFieldValue: valorDaColuna,
     getRecordTitle: (item) => (item?.id ? item.nome_produto || t("inventory.produto", "Produto") : t("inventory.novoProduto2", "Novo produto")),
     getRecordCode: (item) => {
       if (item?.codigo_interno) return String(item.codigo_interno);
@@ -144,12 +151,9 @@ export default function Produtos() {
       atualizarProduto({ id, dados: data, oldData, empresaId, produtos: controller.visibleRows }),
     onSuccess: (updated, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["produtos"] });
-      const merged = {
-        ...(controller.editingItem?.id === id ? controller.editingItem : {}),
-        id,
-        ...data,
-        ...(updated && typeof updated === "object" ? updated : {}),
-      };
+      const antes = { ...somarEdicao(controller.editingItem?.id === id ? controller.editingItem : {}, data), id };
+      // O que o servidor devolve vem inteiro; o que ficou no aparelho pode trazer só o que mudou.
+      const merged = updated && typeof updated === "object" ? (updated._isOffline ? somarEdicao(antes, updated) : { ...antes, ...updated }) : antes;
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
       notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.produtoAtualizado", "Produto atualizado"));
@@ -231,7 +235,7 @@ export default function Produtos() {
     if (!empresaId) return;
     try {
       const todos = await listarProdutosDaEmpresa(empresaId);
-      baixarCsv(montarCsvDeProdutos(todos), `produtos_${format(new Date(), "yyyy-MM-dd")}.csv`);
+      baixarCsv(montarCsvDeProdutos(todos, mais), `produtos_${format(new Date(), "yyyy-MM-dd")}.csv`);
       toast.success(t("inventory.exportado", "Exportado!"));
     } catch {
       toast.error(t("inventory.erroAoExportar", "Erro ao exportar!"));
@@ -374,7 +378,7 @@ export default function Produtos() {
         workspaceTitle={t("inventory.produtos", "Produtos")}
         searchPlaceholder={t("inventory.buscarProdutos", "Buscar produtos…")}
         formId={FORMULARIO_PRODUTO_ID}
-        columnsForCardsToolbar={PRODUTOS_COLUNAS}
+        columnsForCardsToolbar={colunas}
         controller={screenController}
         listErrorMessage={listErrorMessage}
         recordCode={recordCode}
@@ -398,10 +402,12 @@ export default function Produtos() {
             isEditing={!!controller.editingItem?.id}
             onSubmit={controller.handleSubmit}
             onCancel={controller.cancelForm}
+            mais={mais}
           />
         }
-        listSlot={
+        listSlot={colunasProntas ? (
           <TabelaProdutos
+            mais={mais}
             produtos={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
@@ -417,7 +423,7 @@ export default function Produtos() {
             cardsPerRow={controller.cardsPrefs.cardsPerRow}
             configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
           />
-        }
+        ) : null}
       />
 
       <input
@@ -431,7 +437,7 @@ export default function Produtos() {
         disabled={showImportProgress}
       />
 
-      <FichaProduto produto={fichaProduto} open={!!fichaProduto} onClose={() => setFichaProduto(null)} />
+      <FichaProduto mais={mais} produto={fichaProduto} open={!!fichaProduto} onClose={() => setFichaProduto(null)} />
 
       {/* D-PROD-568 (R16): as janelas da importação são a janela do sistema (B1Janela), não o diálogo web: título só com
           texto, botões com alvo de 44 pt; a lista de erros continua em tabela. */}

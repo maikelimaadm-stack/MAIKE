@@ -17029,6 +17029,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit. O que foi montado continua valendo, porque o formato é o mesmo.
 - **Testes:** `makStudioMontagem` e o caminho inteiro em `makStudioPaginaD743`.
 
+## D-PROD-749 — Campos criados no MAK Studio em Produtos: a tela
+
+**Data:** 2026-12-22 · **Tipo:** visual (Studio e Produtos), sem servidor e sem banco · **Base:** D-PROD-748, D-PROD-743, D-PROD-746
+
+- **Contexto:** Maike escolheu a imagem em 22/12 ("Fazer a de Produtos"). Relatório: [`MAIKE-CAMPOS-EXTRAS-PRODUTOS-D749-REPORT.md`](./MAIKE-CAMPOS-EXTRAS-PRODUTOS-D749-REPORT.md).
+- **Decisão, onde se cria:** "+ Novo > Campos num cadastro" no MAK Studio. O cadastro abre com Prévia, Campos e Versões e um botão só, Publicar. Não há "Testar": o campo mora no cadastro de verdade, e quem confere antes é a prévia. Nada nasce no servidor antes do primeiro campo.
+- **Decisão, quais cadastros aparecem:** só os que já têm tela (`cadastrosDoStudio.js`). Hoje, Produtos. Campo criado onde não há tela não teria onde aparecer.
+- **Decisão, nome:** o campo novo não repete o de um campo do sistema nem o de outro criado, e isso se diz na hora de salvar.
+- **Decisão, em Produtos:** a ficha ganha a guia "4. Mais campos" (no celular, o último grupo), e as guias passam a ter número, como nos lançamentos. Os campos viram colunas no fim da tabela, filtros, colunas da planilha e linhas da ficha impressa. Lista e sim/não ganham pílula de filtro. No celular, os valores entram na segunda linha, logo depois da categoria (no fim, a linha cortava antes deles), e o filtro deles vem primeiro; dinheiro, data e sim/não ficam de fora dela, porque sem o nome do lado não se entendem.
+- **Decisão, coluna nova:** aparece mesmo para quem já escolheu colunas, até oito; a que a pessoa tirar continua fora. As do sistema seguem a escolha de antes.
+- **Decisão, envio:** vai só o campo que mudou, com a versão. Na cópia e na fila do aparelho as edições se somam campo a campo, sem uma apagar a outra.
+- **Decisão, quem não usa:** sem o Studio ligado ou sem campo publicado, nada é pedido nem baixado, e a tela é a de antes, menos o número nas guias.
+- **Correção junto:** editar produto sem internet dizia "Serviço de dados indisponível", embora a edição ficasse guardada: a tela tentava em seguida atualizar o nome nos outros módulos. Agora não tenta sem internet.
+- **iPhone e Android:** a mesma tela, com as peças nativas que a ficha já usa. No iPhone vale depois de um build.
+
 ## D-PROD-772 — Cadastro usado só em lançamento excluído pode ser excluído; as linhas mortas vão com ele para a lixeira
 
 **Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-730, D-PROD-770, D-PROD-287, D-PROD-760

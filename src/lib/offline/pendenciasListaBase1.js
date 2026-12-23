@@ -1,4 +1,5 @@
 import { listarItensDaFilaDeEntidades } from "@/lib/offline/offlineEntityRuntime";
+import { somarEdicao } from "@/lib/offline/somarEdicao";
 
 /**
  * Lista Base1 com a fila offline por cima (D-PROD-337 / D-PROD-328).
@@ -124,8 +125,7 @@ export function aplicarPendenciasNaListaBase1(items, pendencias, opcoes = {}) {
       if (noServidor >= 0) {
         const existing = servidor[noServidor];
         servidor[noServidor] = {
-          ...existing,
-          ...(f.dados ?? {}),
+          ...somarEdicao(existing, f.dados),
           id: existing.id ?? id,
           _isOffline: true,
         };
@@ -135,8 +135,7 @@ export function aplicarPendenciasNaListaBase1(items, pendencias, opcoes = {}) {
       if (jaCriado >= 0) {
         const existing = criados[jaCriado];
         criados[jaCriado] = {
-          ...existing,
-          ...(f.dados ?? {}),
+          ...somarEdicao(existing, f.dados),
           id: existing.id ?? id,
           _isOffline: true,
         };
@@ -155,8 +154,7 @@ export function aplicarPendenciasNaListaBase1(items, pendencias, opcoes = {}) {
       if (jaCriado >= 0) {
         const existing = criados[jaCriado];
         const atualizado = {
-          ...existing,
-          ...(f.dados ?? {}),
+          ...somarEdicao(existing, f.dados),
           id: existing.id ?? id,
           _isOffline: true,
         };
@@ -172,8 +170,7 @@ export function aplicarPendenciasNaListaBase1(items, pendencias, opcoes = {}) {
       if (noServidor >= 0) {
         const existing = servidor[noServidor];
         servidor[noServidor] = {
-          ...existing,
-          ...(f.dados ?? {}),
+          ...somarEdicao(existing, f.dados),
           id: existing.id ?? id,
           _isOffline: true,
         };

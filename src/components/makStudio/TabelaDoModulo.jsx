@@ -12,12 +12,14 @@ export const SITUACAO = "_situacao";
 const LARGURA = { numero_automatico: 84, data: 102, hora: 90, data_hora: 150, numero: 118, sim_nao: 100, escolha: 104, cadastro: 120 };
 const DIREITA = ["numero", "numero_automatico"];
 
+/** Uma coluna, a partir do campo. @param {{ id: string, rotulo: string, controle: string, largura?: number|null }} c */
+export const colunaDaTabela = (c) => ({
+  id: c.id, label: c.rotulo, default: true, sortable: true, width: c.largura ?? Math.max(LARGURA[c.controle] ?? 128, 44 + 6.3 * String(c.rotulo).length),
+  ...(DIREITA.includes(c.controle) ? { align: "right", filterKind: /** @type {const} */ ("num") } : {}), ...(c.controle === "data" ? { filterKind: /** @type {const} */ ("data") } : {}),
+});
 /** As colunas da lista de um módulo e a situação do registro no fim. @param {ReturnType<typeof import("../../../compartilhado/makStudio/tela.js").listaDoModulo>} lista */
 export const colunasDaTabela = (lista) => [
-  ...lista.colunas.map((/** @type {any} */ c) => ({
-    id: c.id, label: c.rotulo, default: true, sortable: true, width: c.largura ?? Math.max(LARGURA[c.controle] ?? 128, 44 + 6.3 * String(c.rotulo).length),
-    ...(DIREITA.includes(c.controle) ? { align: "right", filterKind: /** @type {const} */ ("num") } : {}), ...(c.controle === "data" ? { filterKind: /** @type {const} */ ("data") } : {}),
-  })),
+  ...lista.colunas.map((/** @type {any} */ c) => colunaDaTabela(c)),
   { id: SITUACAO, get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 146 },
 ];
 

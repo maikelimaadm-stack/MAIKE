@@ -113,8 +113,18 @@ function readJson(key) {
 }
 
 /**
+ * D-PROD-749: a coluna de um campo criado no MAK Studio (`aMais`) que este aparelho ainda não conhecia entra à vista, no
+ * fim; as que já vêm no sistema seguem só o que a pessoa escolheu.
+ * @param {string[]} visiveis @param {Array<{ id: string; default?: boolean; aMais?: boolean }>} dataCols @param {unknown} conhecidas
+ */
+const comAsNovas = (visiveis, dataCols, conhecidas) => {
+  const ja = new Set(Array.isArray(conhecidas) ? conhecidas : []);
+  return [...visiveis, ...dataCols.filter((c) => c.aMais && c.default !== false && !ja.has(c.id) && !visiveis.includes(c.id)).map((c) => c.id)];
+};
+
+/**
  * @param {string} storageKey
- * @param {Array<{ id: string; width?: number; default?: boolean }>} dataCols
+ * @param {Array<{ id: string; width?: number; default?: boolean; aMais?: boolean }>} dataCols
  */
 export function loadCadastroBase1ColumnPrefs(storageKey, dataCols) {
   const knownIds = dataCols.map((c) => c.id);
@@ -124,7 +134,7 @@ export function loadCadastroBase1ColumnPrefs(storageKey, dataCols) {
   const unified = readJson(`${storageKey}_prefs`);
   if (unified && typeof unified === "object" && unified.version === CADASTRO_B1_COLUMN_PREFS_VERSION) {
     const cols = unified.columns && typeof unified.columns === "object" ? unified.columns : {};
-    const colunasVisiveis = normalizeVisibleColumns(defaultVisible, cols.visible, knownIds);
+    const colunasVisiveis = comAsNovas(normalizeVisibleColumns(defaultVisible, cols.visible, knownIds), dataCols, cols.aMais);
     const autoFitKeys = normalizeAutoFitKeys(cols.autoFit ?? unified.autoFit, knownIds);
     const frozenCount = normalizeFrozenCount(cols.frozen, colunasVisiveis.length);
     return {
@@ -142,7 +152,7 @@ export function loadCadastroBase1ColumnPrefs(storageKey, dataCols) {
   const legacyFrozen = localStorage.getItem(`${storageKey}_congeladas`);
   const legacyAutoFit = readJson(`${storageKey}_autofit`);
 
-  const colunasVisiveis = normalizeVisibleColumns(defaultVisible, legacyVisible, knownIds);
+  const colunasVisiveis = comAsNovas(normalizeVisibleColumns(defaultVisible, legacyVisible, knownIds), dataCols, null);
   const autoFitKeys = normalizeAutoFitKeys(legacyAutoFit, knownIds);
   return {
     columnWidths: normalizeColumnWidths(defaults, legacyWidths, knownIds),
@@ -161,10 +171,11 @@ export function loadCadastroBase1ColumnPrefs(storageKey, dataCols) {
  *   colunasVisiveis: string[];
  *   frozenCount: number;
  *   autoFitKeys: Set<string>;
- * }} state
+ *   aMais?: string[];
+ * }} state `aMais`: as colunas de campos criados que existem agora
  */
 export function persistCadastroBase1ColumnPrefs(storageKey, state) {
-  const { columnWidths, colunasOrdem, colunasVisiveis, frozenCount, autoFitKeys } = state;
+  const { columnWidths, colunasOrdem, colunasVisiveis, frozenCount, autoFitKeys, aMais = [] } = state;
   const autoFitArr = [...autoFitKeys];
 
   const unified = {
@@ -175,6 +186,7 @@ export function persistCadastroBase1ColumnPrefs(storageKey, state) {
       visible: colunasVisiveis,
       frozen: frozenCount,
       autoFit: autoFitArr,
+      ...(aMais.length ? { aMais } : {}),
     },
   };
   localStorage.setItem(`${storageKey}_prefs`, JSON.stringify(unified));

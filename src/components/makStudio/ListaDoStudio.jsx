@@ -17,7 +17,7 @@ const nada = () => {};
 /** O botão que abriu: o "+ Novo" do computador ou o "+" do celular. */
 const botaoNovo = () => document.querySelector(".mg-act-novo, .mk-dial__fab, .mk-sheet__new");
 
-/** Os módulos e aplicativos criados. @param {{ abrir: (linha: LinhaDoStudio) => void, comecar: (como: "conversa"|"modelo"|"branco") => void, barra?: React.ReactNode }} props */
+/** Os módulos e aplicativos criados. @param {{ abrir: (linha: LinhaDoStudio) => void, comecar: (como: "conversa"|"modelo"|"branco"|"cadastro") => void, barra?: React.ReactNode }} props */
 export default function ListaDoStudio({ abrir, comecar, barra = null }) {
   const cliente = useQueryClient();
   const chat = useChatDaTela();
@@ -48,6 +48,7 @@ export default function ListaDoStudio({ abrir, comecar, barra = null }) {
     ...(chat.existe ? [{ id: "conversa", titulo: t("studio.criarPelaConversa", "Criar pela conversa"), simbolo: sfDaAcao("criarPelaConversa") }] : []),
     { id: "modelo", titulo: t("studio.usarUmModeloPronto", "Usar um modelo pronto"), simbolo: sfDaAcao("usarModelo") },
     { id: "branco", titulo: t("studio.comecarEmBranco", "Começar em branco"), simbolo: sfDaAcao("novo") },
+    { id: "cadastro", titulo: t("studio.camposNumCadastro", "Campos num cadastro"), simbolo: sfDaAcao("camposNumCadastro") },
   ];
   const escolher = (/** @type {string} */ id) => comecar(/** @type {any} */ (id));
   const fechar = useCallback(() => setMenu(false), []);

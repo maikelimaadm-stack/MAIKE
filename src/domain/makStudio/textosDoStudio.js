@@ -18,6 +18,8 @@ export const ROTULO_DA_SITUACAO = {
 };
 /** Some quando a tela de Permissões tiver uma linha para cada módulo criado. Até lá, quem publica precisa saber. */
 export const soOAdministrador = () => t('studio.soOAdministrador', 'Por enquanto, só o administrador da fazenda usa: liberar para outras pessoas em Permissões ainda não está pronto.');
+/** O campo criado num cadastro só chega a quem o servidor ligou o Studio. */
+export const soQuemTemOStudio = () => t('studio.soQuemTemOStudio', 'Por enquanto, só quem tem o MAK Studio ligado vê estes campos.');
 /** O aplicativo com entrada própria ainda não existe; o módulo dele, sim. */
 export const semEntradaDoAplicativo = () => t('studio.semEntradaDoAplicativo', 'O aplicativo ainda não tem uma entrada própria: por enquanto, cada módulo abre em Módulos criados, no menu.');
 /** @type {Record<import('./listaDoStudio').LinhaDoStudio['tipo'], string>} */
@@ -25,6 +27,7 @@ export const ROTULO_DO_TIPO = {
   get modulo() { return t('studio.modulo', 'Módulo'); },
   get aplicativo() { return t('studio.aplicativo', 'Aplicativo'); },
   get modulo_e_aplicativo() { return t('studio.moduloEAplicativo', 'Módulo e aplicativo'); },
+  get extensao() { return t('studio.camposDeCadastro', 'Campos de cadastro'); },
 };
 /** @type {Record<string, string>} */
 export const ROTULO_DO_FUNCIONAMENTO = {

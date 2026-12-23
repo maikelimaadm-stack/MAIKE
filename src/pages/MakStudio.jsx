@@ -5,6 +5,7 @@ import "@/styles/mak-studio.css";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import BarraDePartes from "@/components/makStudio/BarraDePartes";
+import DetalheDaExtensao from "@/components/makStudio/DetalheDaExtensao";
 import DetalheDoStudio from "@/components/makStudio/DetalheDoStudio";
 import JanelaDeComeco from "@/components/makStudio/JanelaDeComeco";
 import ListaDoStudio from "@/components/makStudio/ListaDoStudio";
@@ -12,6 +13,7 @@ import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import { PARTES_DO_STUDIO } from "@/components/makStudio/partesDoStudio";
 import { CHAVE_DO_STUDIO, useMesaDoStudio } from "@/components/makStudio/useMesaDoStudio";
 import { registrarConversaDaTela } from "@/domain/assistente/conversaDaTela";
+import { cadastroDoStudio } from "@/domain/makStudio/cadastrosDoStudio";
 import { cartaoDaProposta } from "@/domain/makStudio/textosDoStudio";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -44,7 +46,7 @@ export default function MakStudio() {
 
 /**
  * D-PROD-743 — MAK Studio: a lista do que foi criado e, aberto um item, a prévia, os campos, as regras, o aplicativo e as
- * versões. O endereço diz o que está aberto (`?definicao=<id>`, `?novo=1`), então o Voltar e o link funcionam. A conversa
+ * versões. O endereço diz o que está aberto (`?definicao=<id>`, `?novo=1`, `?cadastro=<código>` para campos que ainda vão nascer), então o Voltar e o link funcionam. A conversa
  * do MAK IA muda a proposta que está na prévia; nada é gravado sem o Confirmar.
  * @param {{ barra: React.ReactNode }} props
  */
@@ -58,19 +60,22 @@ function ModulosDoStudio({ barra }) {
   const { user } = useAuth();
   const chat = useChatDaTela();
   const lista = useQuery({ queryKey: [CHAVE_DO_STUDIO, "definicoes"], queryFn: listarDoStudio });
-  const linha = id ? lista.data?.linhas.find((l) => l.id === id) ?? null : null;
+  const pedido = parametros.get("cadastro");
+  const linha = lista.data?.linhas.find((l) => (id ? l.id === id : pedido !== null && l.alvo === pedido)) ?? null;
   const [secao, setSecao] = useState("");
-  const [janela, setJanela] = useState(/** @type {"branco"|"modelo"|null} */ (null));
+  const [janela, setJanela] = useState(/** @type {"branco"|"modelo"|"cadastro"|null} */ (null));
 
   const abrir = useCallback((/** @type {{ id: string }} */ l) => navegar(`?definicao=${encodeURIComponent(l.id)}`), [navegar]);
   const aoGuardar = useCallback((/** @type {string} */ feito) => { if (feito !== id) navegar(`?definicao=${encodeURIComponent(feito)}`, { replace: true }); }, [id, navegar]);
-  const naLista = !id && !novo;
+  // D-PROD-749: campos num cadastro que já existe têm mesa própria; a da conversa fica de fora.
+  const cadastro = cadastroDoStudio(linha?.alvo ?? pedido);
+  const naLista = !id && !novo && !cadastro;
   // O Voltar do aparelho muda o endereço antes de perguntar: o que estava aberto, com mudança por guardar, espera a resposta.
   const aberta = useRef(/** @type {{ search: string, linha: typeof linha }|null} */ (null));
   const pendente = useRef(false);
-  if (!naLista) aberta.current = { search, linha };
+  if (!naLista && !cadastro) aberta.current = { search, linha };
   const saindo = naLista && aberta.current !== null && pendente.current;
-  const mesa = useMesaDoStudio({ linha: saindo ? aberta.current?.linha ?? null : linha, modulos: lista.data?.modulos ?? SEM_MODULOS, empresaId, aoGuardar });
+  const mesa = useMesaDoStudio({ linha: saindo ? aberta.current?.linha ?? null : cadastro ? null : linha, modulos: lista.data?.modulos ?? SEM_MODULOS, empresaId, aoGuardar });
 
   pendente.current = mesa.pendente;
   // A proposta nasceu com a lista aberta (pela conversa, por um modelo ou em branco): abre a tela dela.
@@ -85,12 +90,14 @@ function ModulosDoStudio({ barra }) {
   useEffect(() => { if (naLista && aberta.current) void sair.current(); }, [naLista]);
 
   // A conversa lê sempre o estado de agora, sem se registrar de novo a cada mudança.
-  const atual = useRef({ mesa, secao });
-  atual.current = { mesa, secao };
+  const atual = useRef({ mesa, secao, cadastro });
+  atual.current = { mesa, secao, cadastro };
   useEffect(() => registrarConversaDaTela({
-    sugestoes,
+    sugestoes: () => (atual.current.cadastro ? [] : sugestoes()),
     nota: () => t("studio.conversaSimples", "Aqui eu ainda entendo só pedidos simples, parecidos com estes."),
     dizer: (frase) => {
+      // A conversa ainda não mexe em cadastro que já existe: aqui, quem responde é o assistente de sempre.
+      if (atual.current.cadastro) return null;
       const m = atual.current.mesa;
       const r = m.dizer(frase, atual.current.secao || undefined);
       if (r.fora) return null;
@@ -110,22 +117,28 @@ function ModulosDoStudio({ barra }) {
     pendente.current = false;
     navegar("?", { replace: true });
   };
-  const comecar = (/** @type {"conversa"|"modelo"|"branco"} */ como) => {
+  const comecar = (/** @type {"conversa"|"modelo"|"branco"|"cadastro"} */ como) => {
     if (como !== "conversa") { setJanela(como); return; }
     navegar("?novo=1");
     chat.abrir();
+  };
+
+  const escolherCadastro = (/** @type {string} */ alvo) => {
+    setJanela(null);
+    const existe = lista.data?.linhas.find((l) => l.alvo === alvo);
+    if (existe) abrir(existe); else navegar(`?cadastro=${encodeURIComponent(alvo)}`);
   };
 
   if (naLista) {
     return (
       <>
         <ListaDoStudio abrir={abrir} comecar={comecar} barra={barra} />
-        {janela ? <JanelaDeComeco como={janela} comecar={(fazer) => mesa.comecar(fazer)} aoFechar={() => setJanela(null)} /> : null}
+        {janela ? <JanelaDeComeco como={janela} comecar={(fazer) => mesa.comecar(fazer)} escolherCadastro={escolherCadastro} aoFechar={() => setJanela(null)} /> : null}
       </>
     );
   }
   const erro = id ? (lista.data ? null : lista.error) ?? mesa.erro ?? (lista.data && !linha ? new Error("nada") : null) : null;
-  if (erro || (id && (lista.isPending || mesa.carregando))) {
+  if (erro || ((id || pedido) && (lista.isPending || mesa.carregando))) {
     return (
       <CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}>
         <div className="mk-studio">
@@ -141,5 +154,7 @@ function ModulosDoStudio({ barra }) {
       </CadastroWorkspace>
     );
   }
-  return <DetalheDoStudio key={id ?? "novo"} mesa={mesa} empresaId={empresaId} usuario={{ id: String(user?.id ?? "eu"), rotulo: String(user?.nome || t("studio.voce", "Você")) }} secao={secao} aoMudarSecao={setSecao} aoVoltar={voltar} />;
+  const usuario = { id: String(user?.id ?? "eu"), rotulo: String(user?.nome || t("studio.voce", "Você")) };
+  if (cadastro) return <DetalheDaExtensao key={cadastro.alvo} cadastro={cadastro} linha={linha} modulos={lista.data?.modulos ?? SEM_MODULOS} empresaId={empresaId} usuario={usuario} aoGuardar={aoGuardar} aoVoltar={() => navegar("?", { replace: true })} />;
+  return <DetalheDoStudio key={id ?? "novo"} mesa={mesa} empresaId={empresaId} usuario={usuario} secao={secao} aoMudarSecao={setSecao} aoVoltar={voltar} />;
 }

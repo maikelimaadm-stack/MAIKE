@@ -33,6 +33,7 @@ import { classificarFalhaDeEnvio } from "@/lib/offline/sincronizacao/motorDeSinc
 import { naVezDaSincronia } from "@/lib/offline/sincronizacao/vezDaSincronia";
 import { eIdDoAparelho, novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { getOfflineTenant } from "@/lib/offline/offlineTenant";
+import { somarEdicao } from "@/lib/offline/somarEdicao";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
 import { usaSQLite } from "@/lib/armazenamento/plataforma";
 import { lerEmpresaSelecionadaIdArmazenada } from "@/lib/empresa/empresaSelecionada";
@@ -256,13 +257,13 @@ const aplicarPendentes = (items, operacoes) => {
     if (operacao.operation === "create") {
       // D-PROD-307: o registro criado offline também fica no cache: sem isto aparecia duas vezes.
       const i = proximo.findIndex((item) => item?.id === operacao.data?.id);
-      if (i >= 0) proximo[i] = { ...proximo[i], ...operacao.data };
+      if (i >= 0) proximo[i] = somarEdicao(proximo[i], operacao.data);
       else proximo.unshift(operacao.data);
       return;
     }
     if (operacao.operation === "update") {
       const i = proximo.findIndex((item) => item.id === operacao.record_id);
-      if (i >= 0) proximo[i] = { ...proximo[i], ...operacao.data };
+      if (i >= 0) proximo[i] = somarEdicao(proximo[i], operacao.data);
       return;
     }
     if (operacao.operation === "delete") {
@@ -921,8 +922,7 @@ export const createOfflineEntityAdapter = ({
         // para a fila do mesmo jeito; a tela soma o que voltou ao que ela já tem.
         if (!antesDaEdicao) return items;
         const atualizado = {
-          ...antesDaEdicao,
-          ...dados,
+          ...somarEdicao(antesDaEdicao, dados),
           id: recordId,
           updated_date: new Date().toISOString(),
           _isOffline: true,
@@ -959,7 +959,7 @@ export const createOfflineEntityAdapter = ({
           // tem ao receber o mesmo id de novo — a edição somada a ela se perderia. Vai como item próprio, depois.
           if (criacaoPendente && !criacaoPendente.ja_tentado && !estaSendoEnviado(criacaoPendente) && !doisEventos(dados, criacaoPendente.data)) {
             // D-PROD-387: a criação da fila mais o que mudou (o registro da cópia pode não existir aqui)
-            await porta.atualizarNaFila(criacaoPendente.id, { data: { ...criacaoPendente.data, ...dados, id: recordId } });
+            await porta.atualizarNaFila(criacaoPendente.id, { data: { ...somarEdicao(criacaoPendente.data, dados), id: recordId } });
             emitirMudancaDeFila();
             return registro;
           }
@@ -1025,7 +1025,7 @@ export const createOfflineEntityAdapter = ({
           // servidor); a desta foi lida da cópia do aparelho, já com a edição anterior aplicada.
           const versaoDaFila = atualizacaoPendente.data?.[CAMPO_VERSAO_ESPERADA];
           await porta.atualizarNaFila(atualizacaoPendente.id, {
-            data: { ...atualizacaoPendente.data, ...dados, ...(versaoDaFila ? { [CAMPO_VERSAO_ESPERADA]: versaoDaFila } : {}) },
+            data: { ...somarEdicao(atualizacaoPendente.data, dados), ...(versaoDaFila ? { [CAMPO_VERSAO_ESPERADA]: versaoDaFila } : {}) },
           });
           emitirMudancaDeFila();
         } else {

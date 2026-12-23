@@ -75,6 +75,10 @@
 .mk-studio__nota { margin: 0; color: var(--ds-texto-2); font-size: 13px; }
 .mk-studio__nota + .mk-studio__nota { margin-top: 6px; }
 
+/* Os campos que o sistema já tem: só para ver. */
+.mk-studio__fichas { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+.mk-studio__fichas > li { padding: 5px 11px; border-radius: 999px; background: var(--ds-superficie-2); color: var(--ds-texto-2); font-size: 12.5px; }
+
 /* A proposta que ainda não foi guardada, com o chat fechado (ou no iPhone, que não tem o chat). */
 .mk-studio__aviso {
   display: flex;
