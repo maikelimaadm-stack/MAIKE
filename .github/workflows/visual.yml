@@ -22,11 +22,12 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Fotos
-        run: npm run test:visual -- camposExtras --update-snapshots=all --reporter=line > fotos.txt 2>&1 || true
+        run: npm run test:visual -- --update-snapshots=changed --reporter=line > fotos.txt 2>&1 || true
       - name: Juntar
         run: |
           mkdir -p saida
-          find tests/visual/referencias -name 'campos-produtos-*.png' -exec cp --parents {} saida/ \;
+          git config --global --add safe.directory "$PWD"
+          git ls-files -m -o --exclude-standard tests/visual/referencias | xargs -r -d '\n' cp --parents -t saida/
           find tests/visual/.resultados -name 'test-failed-*.png' -exec cp --parents {} saida/ \; 2>/dev/null || true
           tail -c 20000 fotos.txt > saida/fotos.txt
       - uses: actions/upload-artifact@v4
