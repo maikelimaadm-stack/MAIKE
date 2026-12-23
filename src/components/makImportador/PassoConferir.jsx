@@ -44,7 +44,7 @@ function Linhas({ mesa, empresaId, quais, total }) {
   const nome = campoDoNome(entra);
   const falhou = consulta.error ? fraseDaRecusa(consulta.error, semInternet()) : "";
   const vazio = falhou || (quais === "FORA" ? t("importer.nadaDeFora", "Nenhuma linha fica de fora") : t("importer.nadaPronto", "Nenhuma linha pronta"));
-  const nomeDa = (/** @type {any} */ l) => valorDaCelula(nome, l.celulas) || t("importer.vazio", "(vazio)");
+  const nomeDa = (/** @type {any} */ l) => valorDaCelula(nome, l) || t("importer.vazio", "(vazio)");
   const mais = consulta.hasNextPage ? <Botao rotulo={consulta.isFetchingNextPage ? t("common.carregando", "Carregando…") : t("common.mostrarMais", "Mostrar mais")} onClick={() => void consulta.fetchNextPage()} disabled={consulta.isFetchingNextPage} testId="importacao-mais" /> : null;
   const deNovo = falhou ? <Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void (linhas.length ? consulta.fetchNextPage() : consulta.refetch())} disabled={consulta.isFetching} testId="importacao-linhas-de-novo" /> : null;
   const observacao = (/** @type {any} */ l) => frase(l.avisos.map((/** @type {any} */ a) => a.mensagem).join("; "));
@@ -70,7 +70,7 @@ function Linhas({ mesa, empresaId, quais, total }) {
             {linhas.map((/** @type {any} */ l) => (
               <li key={l.numero} data-testid="importacao-linha">
                 <b>{l.numero}. {nomeDa(l)}</b><span className="mk-imp__selo"><SeloDaLinha situacao={situacaoDaLinha(l)} /></span>
-                <span>{quais === "FORA" ? motivoDaLinha(l) : [...outros.map((e) => valorDaCelula(e, l.celulas)), observacao(l)].filter(Boolean).join(" · ")}</span>
+                <span>{quais === "FORA" ? motivoDaLinha(l) : [...outros.map((e) => valorDaCelula(e, l)), observacao(l)].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
           </ul>
@@ -85,7 +85,7 @@ function Linhas({ mesa, empresaId, quais, total }) {
     coluna("numero", t("importer.linha", "Linha"), 70, (l) => String(l.numero), { align: "right" }), doNome,
     ...(quais === "FORA"
       ? [coluna("situacao", t("common.situacao", "Situação"), 130, (l) => ROTULO_DA_LINHA[situacaoDaLinha(l)], { render: (/** @type {any} */ l) => <SeloDaLinha situacao={situacaoDaLinha(l)} /> }), coluna("motivo", t("importer.motivo", "Motivo"), 460, motivoDaLinha)]
-      : [...outros.map((e) => coluna(e.campo.id, e.campo.nome, 150, (l) => valorDaCelula(e, l.celulas))), ...(linhas.some((/** @type {any} */ l) => l.avisos.length) ? [coluna("observacao", t("importer.observacao", "Observação"), 320, observacao)] : [])]),
+      : [...outros.map((e) => coluna(e.campo.id, e.campo.nome, 150, (l) => valorDaCelula(e, l))), ...(linhas.some((/** @type {any} */ l) => l.avisos.length) ? [coluna("observacao", t("importer.observacao", "Observação"), 320, observacao)] : [])]),
   ];
   return (
     <div className="mk-rel__tabela" data-testid="importacao-linhas">

@@ -17802,5 +17802,7 @@ Sem migração.
 - **"Só de um":** a automação e o relatório ganham o que o indicador já tinha: escolher uma máquina, um produto ou um depósito na lista. Vai no recorte que o servidor já aceitava, e só aparece onde a lista ou o indicador se separa por isso.
 - **Depósito com produto escolhido** lista só os que têm aquele produto, mesmo com saldo zero; trocar o produto tira o depósito que não o tem.
 - **Guarda-se o código, mostra-se o nome,** lido da lista do cadastro. Quem não vê o cadastro lê "O escolhido antes", e pode tirar.
+- **As listas são as de quem só vê o estoque:** produto e depósito vêm da consulta, e não das telas de lançar, que pediriam permissão de entrada ou de saída.
+- **A escolha não se perde** ao trocar o gatilho da automação, quando a lista continua a mesma.
 - **O que mudou:** nas versões de automações e relatórios, ver o que mudou desde uma delas até o rascunho, como nos módulos.
 - **Reversão:** reverter o commit; definição com recorte continua valendo.

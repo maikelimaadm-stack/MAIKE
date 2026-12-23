@@ -154,6 +154,7 @@
   "seJaExistir": "If it already exists",
   "semDados": "no data",
   "semPermissaoAgora": "You can no longer add records here. What already went in stays in the records.",
+  "semPoderMudar": "This spreadsheet changes records that already exist, and you don't have permission to edit {{cadastro}}. Someone who can edit them continues from here.",
   "soNumero": "Enter only the number.",
   "terminou": "Import completed",
   "tirarValor": "Clear the value of {{campo}}",

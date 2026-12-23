@@ -246,6 +246,7 @@
   "oQueFaz": "What it does",
   "oQueFicaPronto": "What gets prepared",
   "oQueMeAvisa": "What alerts me",
+  "oQueMudou": "What changed",
   "odometro": "Odometer",
   "olhar": "Look at",
   "ontem": "Yesterday",
@@ -432,6 +433,5 @@
   "voltaEm": "returns on {{data}}",
   "voltarNota": "The draft becomes version {{numero}}. What is running does not change until you publish.",
   "voltarPara": "Go back to version {{numero}}?",
-  "voltouARodar": "Running again",
-  "oQueMudou": "What changed"
+  "voltouARodar": "Running again"
 }

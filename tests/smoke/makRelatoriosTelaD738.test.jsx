@@ -569,6 +569,16 @@ describe('os indicadores', () => {
     await waitFor(() => expect(backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').at(-1).query).toMatchObject({ periodo: 'ultimos_dias', dias: '180' }));
     await waitFor(async () => expect(texto(await naLista('Custo de combustível'))).toContain('Últimos 180 dias'));
   });
+  it('tirar as datas volta ao período de cada um', async () => {
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    await naLista('Custo de combustível');
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Escolher o período' }), 'Escolher as datas');
+    const ultimo = () => backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').at(-1).query;
+    await waitFor(() => expect(ultimo().periodo).toBe('intervalo'));
+    await clicar(screen.getByRole('button', { name: 'Tirar filtro de Datas' }));
+    await waitFor(async () => expect(texto(await naLista('Custo de combustível'))).toContain('Últimos 90 dias'));
+    expect(screen.queryByRole('button', { name: 'Tirar filtro de Datas' })).toBeNull();
+  });
   it('o aviso do valor aparece na lista e por extenso na janela', async () => {
     servidor = criarServidorDosRelatorios({ doIndicador: { 'patrimonio.custo_combustivel': { avisos: [{ codigo: 'PERIODO_COMECA_EM', desde: '2026-11-03' }] } } });
     await abrirTela('/makstudio?parte=relatorios&ver=indicadores');

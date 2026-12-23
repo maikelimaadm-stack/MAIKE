@@ -615,6 +615,31 @@ describe('mudar quem já está no cadastro (D-PROD-806)', () => {
     await waitFor(() => expect(screen.getByTestId('importacao-andamento').parentElement).toHaveTextContent('1 já estava igual: nada mudou nela'));
     expect(screen.getByTestId('importacao-andamento').parentElement).not.toHaveTextContent('mudou quem já estava');
   });
+  it('trocar a linha dos títulos não desfaz a escolha de mudar quem já existe', async () => {
+    await abrirSemeada('enviada', 'FAZENDA BOA VISTA\nDescrição;Mínimo\nSal branco;40');
+    await escolher('Mudar com o que a planilha traz');
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Linha dos títulos' }), /FAZENDA BOA VISTA/);
+    await screen.findByRole('combobox', { name: 'Campo de FAZENDA BOA VISTA' });
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Linha dos títulos' }), /^2: /);
+    await waitFor(() => expect(texto(campoDa('Descrição'))).toBe('Nome do produto'));
+    expect(texto(screen.getByRole('combobox', { name: 'Se já estiver no cadastro' }))).toBe('Mudar com o que a planilha traz');
+    expect(screen.queryByTestId('importacao-igual')).toBeNull();
+  });
+  it('a planilha de outra pessoa que muda o cadastro diz por que quem não pode editar não confere nem grava', async () => {
+    await abrirTela();
+    await enviar(LISTA);
+    await aberta();
+    await escolher('Mudar com o que a planilha traz');
+    await conferir();
+    const [{ id }] = [...servidor.importacoes.values()];
+    cleanup();
+    servidor.semMudar();
+    await abrirTela(`/makstudio?parte=importar&importacao=${id}`);
+    expect(await screen.findByTestId('importacao-sem-poder')).toHaveTextContent('você não tem permissão para editar Produtos');
+    expect(screen.getByTestId('importacao-gravar')).toBeDisabled();
+    await clicar(screen.getByRole('tab', { name: /Colunas/ }));
+    expect(screen.getByTestId('importacao-conferir')).toBeDisabled();
+  });
   it('quem não pode editar o cadastro não vê a escolha', async () => {
     servidor.semMudar();
     await abrirTela();

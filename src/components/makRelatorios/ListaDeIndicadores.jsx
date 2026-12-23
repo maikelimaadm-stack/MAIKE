@@ -88,7 +88,7 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
   };
   const filtros = useMemo(() => /** @type {any[]} */ ([
     { id: "periodo", rotulo: t("automation.periodo", "Período"), nome: t("reports.escolherPeriodo", "Escolher o período"), opcoes: [{ value: PADRAO, label: t("reports.oDeCadaUm", "O de cada um") }, ...escolhasDePeriodo(periodo)], valor: escolhaDoPeriodo(periodo) || PADRAO, padrao: PADRAO, onChange: (/** @type {string} */ v) => setPeriodo(v === PADRAO ? null : periodoDoTipo(v, periodo, hojeNoFuso(undefined))) },
-    ...(periodo?.tipo === "intervalo" ? [{ id: "datas", tipo: "periodo", rotulo: t("reports.datas", "Datas"), nome: t("reports.escolherDatas", "Escolher as datas"), de: periodo.de, ate: periodo.ate, testId: "indicadores-datas", onChange: (/** @type {{ de: string, ate: string }} */ { de, ate }) => setPeriodo(de && ate ? { tipo: "intervalo", de, ate } : { tipo: PADRAO }) }] : []),
+    ...(periodo?.tipo === "intervalo" ? [{ id: "datas", tipo: "periodo", rotulo: t("reports.datas", "Datas"), nome: t("reports.escolherDatas", "Escolher as datas"), de: periodo.de, ate: periodo.ate, testId: "indicadores-datas", onChange: (/** @type {{ de: string, ate: string }} */ { de, ate }) => setPeriodo(de && ate ? { tipo: "intervalo", de, ate } : null) }] : []),
     { id: "comparar", rotulo: t("reports.compararCom", "Comparar com"), nome: t("reports.compararCom", "Comparar com"), opcoes: [...COMPARACOES.map((x) => ({ value: x, label: nomeDaComparacao(x) })), { value: NAO, label: nomeDaComparacao(null) }], valor: comparacao, padrao: COMPARACOES[0], onChange: setComparacao },
   ]), [periodo, comparacao]);
   return (

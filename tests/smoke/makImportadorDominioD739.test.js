@@ -47,7 +47,10 @@ describe('o rascunho das colunas', () => {
     const entra = oQueEntra(igualParaTodas(r, 'papeis', 'Cliente'), DESTINO);
     expect(entra.map((e) => e.campo.nome)).toEqual(['Papel', 'Nome', 'Nascimento', 'Limite']);
     expect(campoDoNome(entra).campo.id).toBe('nome');
-    expect([valorDaCelula(entra[0], ['ANA']), valorDaCelula(entra[1], ['ANA']), valorDaCelula(null, ['ANA'])]).toEqual(['Cliente', 'ANA', '']);
+    const linha = { celulas: ['ANA'] };
+    expect([valorDaCelula(entra[0], linha), valorDaCelula(entra[1], linha), valorDaCelula(null, linha)]).toEqual(['Cliente', 'ANA', '']);
+    // Na linha que muda quem já existe, o valor igual para todas não entra, nem aparece.
+    expect([valorDaCelula(entra[0], { ...linha, muda: 'p1' }), valorDaCelula(entra[1], { ...linha, muda: 'p1' })]).toEqual(['', 'ANA']);
   });
 });
 

@@ -213,7 +213,7 @@ function Painel({ mesa }) {
           <div className="mk-rel__previa">
             <table>
               <thead><tr>{naPrevia.map((e) => <th key={e.campo.id} scope="col">{e.campo.nome}</th>)}</tr></thead>
-              <tbody>{sugestao.previa.slice(0, LINHAS_DA_PREVIA).map((/** @type {any} */ l) => <tr key={l.numero}>{naPrevia.map((e) => <td key={e.campo.id}>{valorDaCelula(e, l.celulas) || "–"}</td>)}</tr>)}</tbody>
+              <tbody>{sugestao.previa.slice(0, LINHAS_DA_PREVIA).map((/** @type {any} */ l) => <tr key={l.numero}>{naPrevia.map((e) => <td key={e.campo.id}>{valorDaCelula(e, l) || "–"}</td>)}</tr>)}</tbody>
             </table>
           </div>
         </Cartao>

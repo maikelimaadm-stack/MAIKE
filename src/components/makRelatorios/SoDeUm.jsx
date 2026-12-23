@@ -5,7 +5,7 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { listarBensPagina } from "@/services/bemPatrimonialService";
-import { listarDepositosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
+import { paginaDeDepositosDoEstoque, paginaDeProdutosDoEstoque } from "@/services/estoqueConsultaService";
 import { nomeNoCadastro } from "@/services/makRelatoriosService";
 import { t } from "@/lib/i18n";
 
@@ -17,11 +17,11 @@ const DE_QUAL = {
 /** Os que esta lista ou este indicador aceita. @param {readonly string[]} [campos] */
 export const separaPor = (campos = []) => Object.keys(DE_QUAL).filter((c) => campos.includes(c));
 
-/** @param {string} campo @param {string} empresaId @param {any} produto @returns {(p: { q?: string, cursor?: string|null, limit?: number }) => Promise<any>} */
-const buscador = (campo, empresaId, produto) => async (p) => {
-  if (campo === "produto_id") return listarProdutosDaEntrada(empresaId, p);
+/** @param {string} campo @param {string} empresaId @param {string|undefined} produtoId @returns {(p: { q?: string, cursor?: string|null, limit?: number }) => Promise<any>} */
+const buscador = (campo, empresaId, produtoId) => async (p) => {
+  if (campo === "produto_id") return paginaDeProdutosDoEstoque(empresaId, p);
   // Com um produto escolhido, só os depósitos que têm aquele produto, mesmo com saldo zero.
-  if (campo === "local_id") return produto ? listarDepositosDaSaida(produto, { ...p, empresaId }) : listarDepositosDaEntrada(p);
+  if (campo === "local_id") return paginaDeDepositosDoEstoque(empresaId, p, produtoId);
   const r = await listarBensPagina(empresaId, p);
   return { ...r, itens: r.items ?? [] };
 };
@@ -52,13 +52,12 @@ export default function SoDeUm({ aceitos, recorte, empresaId, onChange, testId, 
     else setAbertos((v) => v.filter((c) => c !== campo));
     onChange(o ? { ...outros, [campo]: String(o.id) } : outros);
   };
-  const produto = recorte.produto_id ? (opcoes.produto_id?.id === recorte.produto_id ? opcoes.produto_id : { id: recorte.produto_id }) : null;
   return (
     <>
       {vistos.map((campo) => (
         <SeletorPaginadoGestao
           key={campo} rotulo={DE_QUAL[campo]()} testId={`${testId}-${campo}`} chave={["mak-relatorios", "recorte", campo, empresaId, campo === "local_id" ? recorte.produto_id ?? "" : ""]}
-          buscar={buscador(campo, empresaId, produto)} value={recorte[campo] ? { id: recorte[campo], rotulo: rotuloDe(campo) } : null} onChange={(/** @type {any} */ o) => escolher(campo, o)} permitirLimpar maiusculas={false} span={span}
+          buscar={buscador(campo, empresaId, recorte.produto_id)} value={recorte[campo] ? { id: recorte[campo], rotulo: rotuloDe(campo) } : null} onChange={(/** @type {any} */ o) => escolher(campo, o)} permitirLimpar maiusculas={false} span={span}
         />
       ))}
       {faltam.length ? (

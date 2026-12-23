@@ -246,6 +246,7 @@
   "oQueFaz": "Qué hace",
   "oQueFicaPronto": "Lo que queda listo",
   "oQueMeAvisa": "Qué me avisa",
+  "oQueMudou": "Qué cambió",
   "odometro": "Odómetro",
   "olhar": "Mirar",
   "ontem": "Ayer",
@@ -432,6 +433,5 @@
   "voltaEm": "vuelve el {{data}}",
   "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que está en marcha no cambia hasta que publique.",
   "voltarPara": "¿Volver a la versión {{numero}}?",
-  "voltouARodar": "Volvió a ejecutarse",
-  "oQueMudou": "Qué cambió"
+  "voltouARodar": "Volvió a ejecutarse"
 }

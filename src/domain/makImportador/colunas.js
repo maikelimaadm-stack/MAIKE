@@ -77,6 +77,9 @@ export const rascunhoDa = (sugestao, importacao) => {
  */
 export const comOsQueExistem = (r, atualizar, destino) => comOsObrigatorios({ ...r, atualizar, ...(atualizar ? { parecidas: false, padroes: Object.fromEntries(Object.entries(r.padroes).filter(([, v]) => v.trim())) } : {}) }, destino);
 
+/** Outra pessoa pediu para mudar quem já existe, e esta não pode editar o cadastro. @param {Rascunho|null} r @param {any} destino */
+export const naoPodeMudar = (r, destino) => Boolean(r?.atualizar && !destino.muda);
+
 /** Liga a coluna ao campo, ou deixa de trazer. O campo sai de onde estava: cada um vem de um lugar só. @param {Rascunho} r @param {number} coluna @param {string} campo vazio = não trazer @returns {Rascunho} */
 export const ligar = (r, coluna, campo) => {
   const colunas = Object.fromEntries(Object.entries(r.colunas).filter(([n, c]) => Number(n) !== coluna && c.campo !== campo));
@@ -167,5 +170,5 @@ export const oQueEntra = (r, destino) => {
 };
 /** O campo que dá nome à linha: o primeiro texto obrigatório. @param {ReturnType<typeof oQueEntra>} entra */
 export const campoDoNome = (entra) => entra.find((e) => e.campo.obrigatorio && e.campo.tipo === 'texto' && e.coluna !== null) ?? entra.find((e) => e.coluna !== null) ?? null;
-/** @param {{ coluna: number|null, igual: string }|null} e @param {string[]} celulas */
-export const valorDaCelula = (e, celulas) => (e ? (e.coluna !== null && celulas[e.coluna]) || e.igual : '');
+/** O valor igual para todas é só de quem é novo: na linha que muda quem já existe, ele não entra. @param {{ coluna: number|null, igual: string }|null} e @param {{ celulas: string[], muda?: string }} linha */
+export const valorDaCelula = (e, { celulas, muda }) => (e ? (e.coluna !== null && celulas[e.coluna]) || (muda ? '' : e.igual) : '');

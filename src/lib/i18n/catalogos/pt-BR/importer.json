@@ -154,6 +154,7 @@
   "seJaExistir": "Se já estiver no cadastro",
   "semDados": "sem dados",
   "semPermissaoAgora": "Você não pode mais cadastrar aqui. O que já entrou continua no cadastro.",
+  "semPoderMudar": "Esta planilha muda quem já está no cadastro, e você não tem permissão para editar {{cadastro}}. Quem pode editar continua daqui.",
   "soNumero": "Digite só o número.",
   "terminou": "Importação concluída",
   "tirarValor": "Tirar o valor de {{campo}}",

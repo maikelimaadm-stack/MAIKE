@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
 import { gerarRelatorio, nomeNoCadastro } from '@/services/makRelatoriosService';
-import { listarDepositosDaEntrada, listarDepositosDaSaida } from '@/services/estoqueEntradasService';
+import * as estoque from '@/apis/estoque-consulta';
 import EtapaSe from '@/components/makAutomacoes/EtapaSe';
 import SoDeUm, { separaPor } from '@/components/makRelatorios/SoDeUm';
 import { acertarAcoes, escolherOlhar } from '@/domain/makAutomacoes/editor';
@@ -15,9 +15,10 @@ const PRODUTOS = [{ id: 'p1', nome: 'DIESEL', locais_estoque_ids: ['l1'] }, { id
 const DEPOSITOS = [{ id: 'l1', nome: 'GALPÃO' }, { id: 'l2', nome: 'CURRAL' }];
 const pagina = (itens) => ({ itens, has_more: false, next_cursor: null });
 vi.mock('@/services/bemPatrimonialService', async (original) => ({ ...(await original()), listarBensPagina: vi.fn(async () => ({ items: [{ id: 'b1', nome: 'TRATOR 01' }], has_more: false, next_cursor: null })) }));
-vi.mock('@/services/estoqueEntradasService', async (original) => ({
-  ...(await original()), listarProdutosDaEntrada: vi.fn(async () => pagina(PRODUTOS)), listarDepositosDaEntrada: vi.fn(async () => pagina(DEPOSITOS)),
-  listarDepositosDaSaida: vi.fn(async (p) => pagina(DEPOSITOS.filter((d) => PRODUTOS.find((x) => x.id === p.id)?.locais_estoque_ids.includes(d.id)))),
+// As listas de quem só vê o estoque: as de lançar pediriam a permissão de entrada ou de saída.
+vi.mock('@/apis/estoque-consulta', async (original) => ({
+  ...(await original()), listOpcoesProdutosEstoque: vi.fn(async () => pagina(PRODUTOS)), listOpcoesLocaisEstoque: vi.fn(async () => pagina(DEPOSITOS)),
+  listSaldoEstoque: vi.fn(async (f) => pagina(DEPOSITOS.filter((d) => PRODUTOS.find((x) => x.id === f.produto_id)?.locais_estoque_ids.includes(d.id)).map((d) => ({ produto_id: f.produto_id, local_estoque_id: d.id, local_estoque_nome: d.nome, quantidade: '0' })))),
 }));
 vi.mock('@/services/makRelatoriosService', async (original) => ({ ...(await original()), nomeNoCadastro: vi.fn(async (_e, campo) => ({ bem_id: 'CAMINHÃO', produto_id: 'SAL' })[campo] ?? '') }));
 
@@ -79,7 +80,7 @@ describe('produto e depósito juntos', () => {
     await clicar(await screen.findByText('GALPÃO'));
     expect(screen.queryByText('CURRAL')).toBeNull();
     expect(recorte).toEqual({ produto_id: 'p1', local_id: 'l1' });
-    expect(listarDepositosDaEntrada).not.toHaveBeenCalled();
+    expect(estoque.listOpcoesLocaisEstoque).not.toHaveBeenCalled();
     await clicar(screen.getByTestId('x-produto_id'));
     await clicar(await screen.findByText('SAL'));
     expect(recorte).toEqual({ produto_id: 'p2' });
@@ -89,7 +90,8 @@ describe('produto e depósito juntos', () => {
     await waitFor(() => expect(screen.getByTestId('x-produto_id')).toHaveTextContent('SAL'));
     await clicar(screen.getByTestId('x-local_id'));
     expect(await screen.findByText('CURRAL')).toBeInTheDocument();
-    expect(vi.mocked(listarDepositosDaSaida).mock.calls.at(-1)[0]).toEqual({ id: 'p2' });
+    // Os que têm registro do produto, mesmo com saldo zero.
+    expect(vi.mocked(estoque.listSaldoEstoque).mock.calls.at(-1)[0]).toMatchObject({ empresa_id: 'e1', produto_id: 'p2', somente_com_saldo: 'false' });
   });
   it('só separa pelo que a lista ou o indicador aceita', () => {
     expect(separaPor(['bem_id', 'parceiro_id'])).toEqual(['bem_id']);

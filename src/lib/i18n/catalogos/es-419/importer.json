@@ -154,6 +154,7 @@
   "seJaExistir": "Si ya está registrado",
   "semDados": "sin datos",
   "semPermissaoAgora": "Ya no puedes registrar aquí. Lo que ya entró sigue en el registro.",
+  "semPoderMudar": "Esta planilla cambia registros que ya existen y usted no tiene permiso para editar {{cadastro}}. Quien puede editarlos continúa desde aquí.",
   "soNumero": "Escriba solo el número.",
   "terminou": "Importación concluida",
   "tirarValor": "Quitar el valor de {{campo}}",
