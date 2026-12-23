@@ -2,11 +2,13 @@ import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
 import { Lock } from "lucide-react";
-import { erroDaEscolha, sugestaoFefo, textoDaQuantidadeDoLote, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import { erroDaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
 import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/ApiError";
 import "@/styles/lancar-atividade.css";
 import { LinhaItem, Resumo, Nota } from "@/components/lotes/LancLotePadrao";
-import { decimalNoCampo, digitadoComVirgula, juntarData, numeroNaTela } from "@/lib/regional/formato";
+import EntradaDecimal from "@/components/common/EntradaDecimal";
+import { lerDigitado } from "@/domain/numeroPtBR";
+import { decimalNoCampo, juntarData, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
 /** AAAA-MM-DD → dd/mm/aaaa. @param {string} dia */
@@ -124,7 +126,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
     const outros = (escolha ?? []).filter((f) => f.id !== id);
     onMudar({ lotes: valor ? [...outros, { id, quantidade: valor }] : outros, confirmaVencido: false });
   };
-  const soma = (escolha ?? []).reduce((t, f) => t + (Number(digitadoComVirgula(String(f.quantidade)).replace(",", ".")) || 0), 0);
+  const soma = (escolha ?? []).reduce((t, f) => t + (lerDigitado(f.quantidade) ?? 0), 0);
   // D-PROD-556: o desenho do lote das atividades (D-PROD-540). Automático = caixa cinza com uma linha por lote usado;
   // o vencido só com o nome em vermelho, sem aviso. "Escolher lotes" = uma linha por lote, "X de 🔒saldo" e "Usando".
   return (
@@ -184,13 +186,11 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
               total={fmt(l.quantidade_disponivel)}
               totalRotulo={t("inventory.saldoDoLote", "saldo do lote {{saldo}}", { saldo: `${fmt(l.quantidade_disponivel)} ${unidade}` })}
             >
-              <input
-                type="text"
-                inputMode="decimal"
+              <EntradaDecimal
                 className="mk-mv__qtd-ed"
-                value={qtdManual(l.id)}
+                valor={qtdManual(l.id)}
                 disabled={desabilitado}
-                onChange={(e) => mudarQtd(l.id, textoDaQuantidadeDoLote(e.target.value))}
+                onMudar={(v) => mudarQtd(l.id, v)}
                 placeholder="0"
                 aria-label={t("inventory.quantidadeDoLoteN", "Quantidade do lote {{lote}}", { lote: l.lote_fabricante ?? "" }).trim()}
                 data-testid={`${testId}-qtd-${l.id}`}

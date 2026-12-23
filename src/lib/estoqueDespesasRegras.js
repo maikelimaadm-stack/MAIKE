@@ -5,6 +5,7 @@
  */
 
 import { deUnidades, lerNumeroLocal, paraUnidades, somar } from './dinheiroDecimal.js';
+import { sinalDecimal } from './regional/formato.js';
 import { t } from '@/lib/i18n';
 
 export const LOCALE_DESPESA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
@@ -46,12 +47,12 @@ export const COBRANCAS_DESPESA = Object.freeze([
 ]);
 const lerValor = (/** @type {string} */ texto, /** @type {ContextoDespesa} */ c = {}) => lerNumeroLocal(texto, c.locale ?? LOCALE_DESPESA, c.limites ?? LIMITES_DESPESA);
 
-/** Número gravado ("123.4500") → texto do campo ("123,45"). @param {unknown} v */
+/** Número gravado ("123.4500") → texto do campo ("123,45"; "123.45" onde o decimal é ponto). @param {unknown} v */
 const paraCampo = (v) => {
   if (v === null || v === undefined || v === '') return '';
   const [inteiro, fracao = ''] = String(v).split('.');
   const casas = fracao.replace(/0+$/, '');
-  return casas ? `${inteiro},${casas.length < 2 ? casas.padEnd(2, '0') : casas}` : inteiro;
+  return casas ? `${inteiro}${sinalDecimal()}${casas.length < 2 ? casas.padEnd(2, '0') : casas}` : inteiro;
 };
 
 let sequencia = 0;

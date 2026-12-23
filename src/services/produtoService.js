@@ -30,7 +30,7 @@ import { listUnidades } from '@/apis/unidades-medida';
 import { listLocais } from '@/apis/estoque';
 import { ApiError, API_ERROR_CODES, hasApiErrorCode, getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
-import { parseDecimalPtBR } from '@/domain/numeroPtBR';
+import { lerDigitado } from '@/domain/numeroPtBR';
 import { listarMarcasAtivas } from './marcaService';
 import { t } from '@/lib/i18n';
 
@@ -142,7 +142,7 @@ export const conversoesDoFormulario = (linhas) => {
       ...(l.id ? { id: String(l.id) } : {}),
       sigla: String(l.sigla).trim().toUpperCase(),
       operacao: l.operacao === 'DIVIDE' ? 'DIVIDE' : 'MULTIPLICA',
-      fator: typeof l.fator === 'number' ? l.fator : parseDecimalPtBR(l.fator) ?? 0,
+      fator: lerDigitado(l.fator) ?? 0,
       uso_compra: l.uso_compra !== false,
       uso_venda: l.uso_venda !== false,
       ...(l.codigo_barras ? { codigo_barras: String(l.codigo_barras).trim() } : {}),
@@ -165,7 +165,7 @@ export const normalizarProduto = (formData, opcoes = {}) => {
     marca: maiusculoOuIndefinido(formData.marca),
     descricao: maiusculoOuIndefinido(formData.descricao),
     unidade_medida: maiusculoOuIndefinido(formData.unidade_medida),
-    estoque_minimo: parseDecimalPtBR(formData.estoque_minimo) ?? 0,
+    estoque_minimo: lerDigitado(formData.estoque_minimo) ?? 0,
     unidade_principal_estoque: unidadePrincipal,
     // D-PROD-288: as unidades de conversão (sigla, multiplica/divide, fator, compra/saída).
     ...conversoesDoFormulario(formData.unidades_conversao),
@@ -192,7 +192,7 @@ export const normalizarProduto = (formData, opcoes = {}) => {
 const quantidadePadraoDoFormulario = (formData) => {
   if (formData.quantidade_padrao_alterada !== true) return {};
   const texto = String(formData.quantidade_padrao ?? '').trim();
-  const numero = parseDecimalPtBR(texto);
+  const numero = lerDigitado(texto);
   return {
     quantidade_padrao: texto && numero !== null && numero > 0 ? String(Number(numero.toFixed(4))) : null,
     quantidade_padrao_unidade: formData.quantidade_padrao_unidade === 'L' ? 'L' : 'KG',

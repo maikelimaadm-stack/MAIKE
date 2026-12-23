@@ -149,7 +149,7 @@ describe('item 6 — quantidade manual do lote', () => {
     expect(textoDaQuantidadeDoLote('1.234.567')).toBe('1234567');
     expect(textoDaQuantidadeDoLote('12a3')).toBe('123');
     expect(textoDaQuantidadeDoLote('')).toBe('');
-    expect(ler('src/components/estoque/CampoLotes.jsx')).toMatch(/mudarQtd\(l\.id, textoDaQuantidadeDoLote\(e\.target\.value\)\)/);
+    expect(ler('src/components/estoque/CampoLotes.jsx')).toMatch(/<EntradaDecimal[\s\S]*?onMudar=\{\(v\) => mudarQtd\(l\.id, v\)\}/); // o filtro mora no campo (`soDecimal`)
   });
 });
 

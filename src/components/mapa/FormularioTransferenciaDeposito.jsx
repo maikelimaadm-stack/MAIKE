@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import {
   normalizeText,
   obterSaldoTransferivelProduto,
-  parseNumber,
 } from "../suplementacao/estoqueSuplementacaoUtils";
 import { registrarTransferenciaEntreLocais } from "@/services/suplementacaoEstoqueService";
 import { formatQuantidadeTecnica } from "../suplementacao/formatters";
@@ -27,8 +26,12 @@ import { hojeNoFuso } from "@/lib/diaCivil";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
-import { numeroNaTela } from "@/lib/regional/formato";
+import { lerDigitado } from "@/domain/numeroPtBR";
+import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
+
+/** Quantidade gravada → texto do campo, no formato da empresa. @param {unknown} v */
+const noCampo = (v) => (v === null || v === undefined || v === "" ? "" : decimalNoCampo(Number(v)));
 
 /**
  * D-PROD-268 — `operation_id` PERSISTIDA por envio. Antes cada clique gerava chave nova:
@@ -131,7 +134,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
     edicao ? String((direction === "entrada" ? edicao.local_origem_id : edicao.local_destino_id) ?? "") : ""
   );
   const [produtoId, setProdutoId] = useState(edicao?.produto_id ? String(edicao.produto_id) : "");
-  const [quantidade, setQuantidade] = useState(edicao ? String(edicao.unidade_lancamento ? edicao.quantidade_lancamento ?? "" : edicao.quantidade ?? "") : "");
+  const [quantidade, setQuantidade] = useState(edicao ? noCampo(edicao.unidade_lancamento ? edicao.quantidade_lancamento : edicao.quantidade) : "");
   // A data PADRÃO é o dia civil da FAZENDA (`Empresa.fuso_horario`, D-PROD-155/178), como no
   // lançamento do cocho: o dia em UTC (`toISOString`) gravava a movimentação da noite no dia seguinte.
   // Sem fuso (ou enquanto ele não chega), o relógio do navegador.
@@ -246,7 +249,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
 
     // D-PROD-310: numa unidade de conversão, a quantidade em kg/L é a mesma conta do servidor (que confere).
     const emEstoque = unidadeEscolhida ? quantidadeEmEstoque(produtoSelecionado, unidadeEscolhida, quantidadeCanonica) : null;
-    const quantidadeFinal = unidadeEscolhida ? Number(emEstoque ?? 0) : parseNumber(quantidade);
+    const quantidadeFinal = unidadeEscolhida ? Number(emEstoque ?? 0) : lerDigitado(quantidade) ?? 0;
     if (!(quantidadeFinal > 0)) return toast.error(t("inventory.informeUmaQuantidadeValida", "Informe uma quantidade válida."));
 
     // Mesma chave para o MESMO conteúdo até a resposta definitiva (D-PROD-268), dentro da janela.
@@ -372,7 +375,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
           </B1Select>
         </LancField>
         <LancField label={t("inventory.quantidade3", "Quantidade ({{unidadeEscolhida}})", { unidadeEscolhida: unidadeEscolhida || (produtoSelecionado ? rotuloDoEstoque(produtoSelecionado) : "kg") })} required>
-          <Input value={quantidade} onChange={(e) => setQuantidade(e.target.value)} type="number" step="0.0001" className={LL_CTL} placeholder="0,00" />
+          <Input value={quantidade} onChange={(e) => setQuantidade(e.target.value)} type="text" inputMode="decimal" className={LL_CTL} placeholder="0,00" />
         </LancField>
         {/* A conta para a unidade de estoque, na linha toda, só numa unidade de conversão (sem ela, a grade de sempre). */}
         {unidadeEscolhida && quantidadeCanonica ? (

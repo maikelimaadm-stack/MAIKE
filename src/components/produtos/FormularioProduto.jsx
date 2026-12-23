@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import AutocompleteGenerico from "@/components/financeiro/AutocompleteGenerico";
 import { formatarMoedaInput, parseMoedaInput } from "@/components/financeiro/moedaUtils";
 import UnidadesConversaoProduto, { linhasIniciaisConversao, errosDasConversoes } from "./UnidadesConversaoProduto";
-import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { lerDigitado, parseDecimalPtBR } from "@/domain/numeroPtBR";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
@@ -84,7 +84,7 @@ const textoDecimalParaCampo = (valor) => {
 const quantidadePadraoValida = (valor) => {
   const t = String(valor ?? "").trim();
   if (!t) return true;
-  const n = parseDecimalPtBR(t);
+  const n = lerDigitado(t);
   return n !== null && n > 0;
 };
 
