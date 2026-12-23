@@ -17082,12 +17082,19 @@ Sem migração.
 
 ## D-PROD-739 — Importar planilha dentro do MAK Studio
 
-**Data:** 2026-12-22 · **Pedido do proprietário:** importar planilha no MAK Studio; desenho aprovado em 22/12 (21h19). Parte 1, o servidor (a tela vem em PR própria, com fotos).
+**Data:** 2026-12-22 · **Pedido do proprietário:** importar planilha no MAK Studio; desenho aprovado em 22/12 (21h19). Os itens 1 a 4 são do servidor; os outros, da tela.
 
 1. **O que vem de lista se escolhe em lista.** A sugestão traz, em cada campo de escolha, os nomes que o cadastro da fazenda aceita (até 500), para o valor igual em todas as linhas.
 2. **A linha dos títulos se escolhe vendo.** A sugestão traz as vinte primeiras linhas com texto e quantas linhas de dados há abaixo da escolhida.
 3. **O que não entra se vê junto.** `situacao=FORA` nas linhas junta as com erro, as repetidas e as recusadas pelo cadastro. Linha vazia fica de fora dessa lista: não é erro de ninguém.
 4. **A data do arquivo repetido sai como a pessoa lê**, dia/mês/ano.
+5. **Três passos: Colunas, Conferir e Gravar.** O sistema sugere o campo de cada coluna, e a pessoa troca. O campo obrigatório que a planilha não traz já aparece para receber um valor igual em todas as linhas.
+6. **A dúvida é da pessoa.** Data que pode ser dia ou mês primeiro, e número que pode ser milhar ou casa, só conferem depois que ela diz como ler. O que o conteúdo já prova, a tela não pergunta.
+7. **Nada entra no cadastro sem um sim.** Conferir não grava. Gravar pergunta quantos vão entrar, e mexer nas colunas depois de conferir pede conferir de novo.
+8. **Gravar é em pedaços, com a tela aberta.** Espera quando o servidor pede, dá para pausar, e continuar segue de onde parou sem repetir. Duas falhas seguidas do servidor param e avisam, antes da terceira, em que a linha sairia da fila.
+9. **O que ficou de fora continua lá, com o motivo** e o que estava escrito na célula. Nome parecido também fica de fora, a não ser que a pessoa ligue a opção.
+10. **Guardar como modelo** é oferecido depois de gravar, quando se sabe que deu certo. A próxima planilha com os mesmos títulos já vem ligada.
+11. **No celular**, os campos ficam em listas agrupadas e as linhas em cartões. A escolha do arquivo é a do próprio aparelho.
 
 Sem migração.
 
