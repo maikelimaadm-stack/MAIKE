@@ -80,6 +80,8 @@ export function useMesaDaImportacao({ id, empresaId }) {
     setMexeu(false);
     setProblemas([]);
     guardar(r.importacao);
+    // Quem abrir de novo parte da aba e da linha de títulos conferidas, não das que o sistema tinha sugerido.
+    if (lugar.aba !== undefined) cliente.removeQueries({ queryKey: [CHAVE_DO_IMPORTADOR, "sugestao", empresaId, id, null, null], exact: true });
     return {};
   });
 

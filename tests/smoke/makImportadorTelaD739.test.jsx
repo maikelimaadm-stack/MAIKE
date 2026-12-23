@@ -37,7 +37,7 @@ beforeEach(async () => {
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const clicar = (el) => act(async () => { fireEvent.click(el); });
-const Endereco = () => { const ir = useNavigate(); const { pathname, search } = useLocation(); return <><output data-testid="endereco">{pathname}{search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /></>; };
+const Endereco = () => { const ir = useNavigate(); const { pathname, search } = useLocation(); return <><output data-testid="endereco">{pathname}{search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /><button type="button" data-testid="avancar-do-aparelho" onClick={() => ir(1)} /></>; };
 const abrirTela = async (endereco = '/makstudio?parte=importar') => {
   const { default: MakStudio } = await import('@/pages/MakStudio');
   const { default: AvisosHost } = await import('@/components/common/MaikeAvisosHost');
@@ -147,6 +147,20 @@ describe('as colunas', () => {
     await waitFor(() => expect(texto(campoDa('Descrição'))).toBe('Nome do produto *'));
     await escolherOpcao(screen.getByRole('combobox', { name: 'Linha dos títulos' }), /FAZENDA BOA VISTA/);
     expect(await screen.findByRole('combobox', { name: 'Campo de FAZENDA BOA VISTA' })).toBeInTheDocument();
+  });
+  it('conferida com outra linha de títulos, sair e abrir de novo mostra a mesma ligação', async () => {
+    const id = await abrirSemeada('enviada', 'Descrição;Und\nNome do produto;Unidade\nSal mineral;KG');
+    await waitFor(() => expect(texto(campoDa('Descrição'))).toBe('Nome do produto *'));
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Linha dos títulos' }), /^2: /);
+    await screen.findByRole('combobox', { name: 'Campo de Unidade' });
+    await conferir();
+    await clicar(screen.getByTestId('voltar-do-aparelho'));
+    await waitFor(() => expect(screen.queryByTestId('importacao-detalhe')).toBeNull());
+    await clicar(screen.getByTestId('avancar-do-aparelho'));
+    await aberta();
+    await clicar(screen.getByRole('tab', { name: '1. Colunas' }));
+    expect(texto(await screen.findByRole('combobox', { name: 'Campo de Unidade' }))).toBe('Unidade de medida *');
+    expect(servidor.importacoes.get(id).cabecalho).toBe(2);
   });
 });
 
